@@ -54,6 +54,8 @@ In a kilogram mode (`food_quantities()`, `food_prices()`, and `food_prices(units
 
 The same holds for the cluster identity `v` on household tables. `v` is joined from the country's `sample()` for **every** wave, whatever `waves=` names. So on a cold cache, a request such as `Country('Nigeria').food_coping(waves=['2011Q1'])` builds every wave's `sample` and needs every wave's cover-page sources. If one of those sources is unavailable, the request fails, even though the requested wave is complete. This was kept as the design on 2026-12-01 (GH #1897).
 
+A survey round does not always hold every column of a table. If a column that the table **requires** is missing from the rounds you ask for, it is served empty, with its usual type, and a `NullReadWarning` names it. So `Country('Panama').sample(waves=['1997'])` has a `weight` column, all missing, as the 1997 rows have in the table for all rounds. An **optional** column that none of the requested rounds provides is left out. For a table built by a script, the missing columns are listed with their reason in the country's `_/absent_columns.yml`; one that is not listed raises an error, and one that is listed but has values gives an `AbsentColumnArrivedWarning`. With `LSMS_READ_STRICT=1` the empty column raises a `NullReadError`.
+
 ### Adding a Market Index
 
 For demand-system estimation, add a region-level market identifier:

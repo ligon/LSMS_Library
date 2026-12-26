@@ -64,7 +64,7 @@ from ._relabel_sum import ATTRS_KEY as _COLLISIONS_ATTRS_KEY
 from ._relabel_sum import merge_attrs as _collisions_merge_attrs
 # The generated Country method's table-gated / value refusals (GH #1911).  Read
 # from the module, never through `ll.Country`, which tests replace with fakes.
-from .country import _check_table_kwargs
+from .country import _check_table_kwargs, _required_scheme_columns
 from .country import MarketFallbackWarning, _defer_market_fallback_warning
 from .transformations import UNIT_KG_ATTRS_KEY as _UNIT_KG_ATTRS_KEY
 from .transformations import merge_unit_kg_attrs as _unit_kg_merge_attrs
@@ -1645,6 +1645,10 @@ class Feature:
         # re-attached after assembly for the KEPT frames only -- so `attrs`
         # describes what the caller actually receives.
         captured_attrs: dict[str, dict[str, Any]] = {}
+        # {country: {column: dtype}}: required columns the country serves empty.
+        # _harmonize_country_frame drops an all-NaN column, so where no other
+        # country has it the pooled frame would lack it (issue 2471).
+        empty_required: dict[str, dict[str, Any]] = {}
         parcel_receipts = {}
         # Unlike the attrs carriers, expenditure coverage describes an
         # acquisition read and can be meaningful even with no output rows.
@@ -1737,6 +1741,10 @@ class Feature:
                 parcel_piece = _parcel_operand.is_pilot(name, self.table_name)
                 parcel_receipt = (_parcel_operand.capture_feature_piece(
                     df, country=name, table=self.table_name) if parcel_piece else None)
+                empty_required[name] = {
+                    col: df[col].dtype
+                    for col in _required_scheme_columns(c._materialization_entry(self.table_name))
+                    if col in df.columns and df[col].isna().all()}
                 # Coerce toward the canonical shape so one country's stray
                 # column / extra index level can't collapse the whole
                 # concatenated index to object tuples (GH #325).
@@ -1906,6 +1914,10 @@ class Feature:
 
         result = pd.concat(frames)
         n_kept = result.index.get_level_values("country").nunique()
+        for name in result.index.get_level_values("country").unique():
+            for col, dtype in empty_required.get(name, {}).items():
+                if col not in result.columns and col not in result.index.names:
+                    result[col] = pd.Series(pd.NA, index=result.index, dtype=object).astype(dtype)
         if pairing_report:
             # GH #2032, report only, for the KEPT countries.
             kept_pairing = set(result.index.get_level_values("country").unique())

@@ -727,3 +727,11 @@ Before linking either community file, verify the meaning and cardinality
 of the keys on both sides. The current 2005 =sample.py= and
 =cluster_features.py= use the household cover. This documentation check
 left their keys unchanged and did not test a community join.
+
+* Required columns that a round does not hold (2026-12-24, issue 2471)
+
+=absent_columns.yml= lists them: they are served empty when the round is read alone.
+- 2003 has no urban/rural variable of its own, but one could be derived.  Each of the 16 values of =STRATA= in =w2_ind_all.dta= is wholly urban or wholly rural when its PSUs are looked up in =w1_hh_all.dta= (the 2002 round, shipped in the same folder), and =UR= is constant within each of the 450 PSUs there.  The PSU is found for 1,718 of the 1,764 weighted households; the other 46 have none.
+- 2004 has neither.  1,714 of its 1,797 households keep a 2002 PSU (=m0_q01=), which gives both the 2002 stratum and the 2002 urban/rural status; the other 83 have the codes 995 and 999.
+- Both would be the status of the cluster in 2002, not of a household that has moved.  Nothing is wired.
+- 2008 and 2012 plots: the plot modules do not ask what is listed.
