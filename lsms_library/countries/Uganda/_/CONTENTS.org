@@ -4778,12 +4778,13 @@ Whether the later labels describe the survey's design strata, or
 whether a common geography would be valid for pooled analysis,
 remains open.
 
-** TODO Annual durable flows and non-consumption payments are separate, unwired inputs
+** TODO Annual durable flows and non-consumption payments are separate inputs
 
 /Recorded 2026-09-12.  Version-bound questionnaire check 2026-12-08./
 
 =nonfood_expenditures= reads the 30-day non-durable section, =GSEC14B= in 2005-06 and =GSEC15C= thereafter.
-It reads neither annual input described here.
+Since #2454 it also reads the 365-day section (=GSEC14C= in 2005-06, =GSEC15D= later).
+Non-consumption payments remain outside the table.  See “The 365-day section” below.
 The annual durable flow is also distinct from the present value of assets owned (=gsec14.dta= =h14q05=), which is a stock, not an acquisition or consumption flow.
 Non-consumption payments, such as taxes, fees, transfers and interest, are not part of a consumption total.
 
@@ -4807,8 +4808,8 @@ A missing tracked member is not evidence of zero payments or of the question not
 The published 2019-20 summaries distinguish numeric zero from system missing and have fewer valid purchase and payment amounts than Yes responses in their respective screens.
 Do not treat No as zero or Yes as complete, or join item codes across parts or waves without a checked crosswalk.
 For example, code =801= is household functions on the 2005-06 durable form, but income tax on the 2019-20 non-consumption form.
-Actual key uniqueness, visit multiplicity, numeric storage scales, skip representation and runtime source selection remain unverified.
-The instrument check used only public documentation matched to tracked sidecars, not survey data, and does not change the public table.
+The 2026-12-08 instrument check used public documentation matched to tracked sidecars.  On its own
+it did not establish key uniqueness, visit multiplicity, storage scales, skips or runtime source selection.
 
 * 2026-12-21 -- The producer's consumption aggregates: keys and coverage (GH #2166)
 
@@ -4831,7 +4832,7 @@ equal the counts in GH #2166.
 =Data1/HH/gsec1.dta=, the file =interview_date= reads; =Data/HH/gsec1.dta=
 gives the same counts, as it should: the two 2019-20 registrations are
 one set of files (see "Annual durable flows and non-consumption payments
-are separate, unwired inputs" above).  In =pov2019_20=,
+are separate inputs" above).  In =pov2019_20=,
 =nrrexp30= (labelled monthly nominal household expenditure) is missing on 25
 records and zero on 12 more; =hsize= is missing on 25 and
 positive everywhere else.
@@ -5093,7 +5094,8 @@ equals the sum of the other six in 1,373 of 1,600 households in 2018-19 and 1,70
 
 In 2019-20 the 23 households with a total below their items can be checked against the illness module.
 In 21 it agrees with the total, and exactly one item differs from it: by the whole gap in 18, and twice
-the module's amount in 8.  The items are served as recorded all the same.
+the module's amount in 8.  In 3 of the 18 the module's positive sum replaces the purchase
+and in 2 more explicit zeros remove it (“One item that is too high” below).
 
 In 2019-20 the excess is spending the household "cannot break down" (=h5q12f_1=), exactly so in 67 of
 the 73 households.  =GSEC15C= has no item for it, so it is real spending that only the total holds.
@@ -5143,14 +5145,16 @@ items is =Education Expenses, Not Itemised=.
 |                                         |       2015-16 |       2018-19 |       2019-20 |
 |-----------------------------------------+---------------+---------------+---------------|
 | households with a total                 |         2,199 |         2,240 |         2,191 |
-| total equals the items served           |         1,792 |         1,532 |         2,074 |
+| total equals the items recorded         |         1,792 |         1,532 |         2,074 |
 | total above them: households            |           245 |           609 |            90 |
 | ... by, UGX                             |   152,494,852 |   813,607,696 |   205,586,032 |
 | total below them: households            |           162 |            99 |            27 |
 | ... items exceed the total by, UGX      |   209,939,897 |    43,959,300 |    56,288,809 |
 
 The education module (=GSEC4=) also has the items.  Where the total is below them, exactly one item
-differs from the module, and by the whole gap, in 29, 49 and 15 of those households.
+differs from the module, and by the whole gap, in 29, 49 and 15 of those households.  In 21, 40 and 14
+of them the module's positive sum replaces the purchase. In a further 7 and 2 in the first two years
+we omit the purchase by inference (“One item that is too high” below).
 
 *Much of what a total holds beyond its items is an error in the total, not spending.*  Counted in money, with the education
 module (=GSEC4=, =h4q15g= summed over the household) as the check:
@@ -5233,9 +5237,9 @@ the items added up; 2005-06 without the 73 households that have code 610):
 | 2018-19 (606) |          2,225 | 2,037 |      2,121 |
 | 2019-20 (606) |          2,181 | 2,062 |      2,117 |
 
-No served table has the =GSEC4= amounts today (=individual_education= is schooling, not money; the
-=education_expenses.py= wave scripts are not declared in =data_scheme.yml=).  If they are ever served,
-the two must not be added together.
+=individual_education= measures schooling.  The =education_expenses.py= wave scripts are not declared
+in =data_scheme.yml=.  Some amounts in =nonfood_expenditures= now come from =GSEC4= (see below).
+Adding the education module to household expenditure would count the same spending twice.
 
 *Not served:*
 - Part E of the form, non-consumption spending (taxes, remittances, funerals): =GSEC14D= / =GSEC15E=, and in
@@ -5250,6 +5254,67 @@ In 2011-12 utensils have 60 rows, against more than 3,000 in the rounds beside i
 
 =labels='Aggregate'= does not use the Aggregate column of =nonfood_items_365.org= (nor that of
 =nonfood_items.org=): every item passes through unchanged, with a report.
+
+** One item that is too high
+
+/The maintainer approved correcting a single purchase on 2026-12-24./  In 78 household-rounds, the
+household's items exceed its reported total (606 education or 507 health).  The member reports give
+a lower positive amount for just one purchase.  The education module (=GSEC4=, 12 months) asks about
+current students aged three or older.  In 2019-20, the illness module (=GSEC5=, 30 days) asks about
+members who had an illness or injury and consulted someone.  The 2018-19 illness file omits the amounts.
+
+=derive_item_from_members= in =uganda.py= checks three things.
+
+1. Exactly one item differs from the sum for members by at least one shilling.
+2. The items exceed the positive household total by at least one shilling.  The gap and the
+   excess for that item differ by less than one shilling.
+3. The item is entirely purchased.  The modules ask how much the household /spent/.
+
+Where members report a positive sum, we use it for the purchase.  This comparison uses the members' item
+amounts.  The separately reported member totals agree with the household total in 77 of the 78 cases.
+One 2015-16 education sum is UGX 500 lower.
+
+|                                     | education 2015-16 | education 2018-19 | education 2019-20 | health 2019-20 |
+|-------------------------------------+-------------------+-------------------+-------------------+----------------|
+| total below its items: households   |               162 |                99 |                27 |             23 |
+| ... UGX                             |       209,939,897 |        43,959,300 |        56,288,809 |        386,882 |
+| item lowered: households            |                21 |                40 |                14 |              3 |
+| ... recorded, UGX                   |        14,900,000 |         9,620,100 |         1,233,500 |        109,500 |
+| ... served, UGX                     |        11,779,100 |         5,329,600 |           570,700 |         74,000 |
+| purchase omitted                  |                 7 |                 2 |                 0 |              2 |
+| ... recorded, UGX                   |         1,101,000 |            70,000 |                 0 |         27,000 |
+| other cases left as recorded        |               134 |                57 |                13 |             18 |
+| ... own stock or free in the item   |                 1 |                 7 |                 1 |             13 |
+| ... one item differs, not by the gap |               25 |                 8 |                 0 |              3 |
+| ... two or more items differ        |                73 |                42 |                12 |              2 |
+| ... no item differs                 |                35 |                 0 |                 0 |              0 |
+
+- In 12 of the 75 education cases the recorded purchase is ten times the members' sum.
+- /No positive member sum./  In the nine education cases all 25 current students have other expenses
+  adding up to their personal totals, but the disputed item is blank for every one.  Both forms say
+  “IF NOTHING WAS SPENT, WRITE 0” (2015-16 p. 9 and 2018-19 p. 7).  Across both files none of the
+  individual Q15 items has a recorded zero.  The 30 other members fall outside the attendance gate.
+  Both health cases have recorded zeros for the disputed item from all three eligible members.
+  Six other members skipped the questions because they reported no illness or injury (2019-20 pp. 8–9).
+  Each household total equals the sum of all the other items.  On 2026-12-26 the maintainer confirmed
+  that the two health purchases should be omitted.  Keeping them would give UGX 49,000 versus
+  UGX 22,000 recorded in total. The maintainer also approved omitting the nine education purchases
+  as an inference. The eligible students account for the full total in other items, with no lump sums,
+  and everyone else skipped Q15. Keeping the purchases would give UGX 8,854,000 against UGX 7,683,000
+  recorded in total. The excess is UGX 1,024,000 for uniforms, 132,000 for school travel and 15,000
+  for fees. We preserve the blanks in the inputs.
+- /Own stock or free./  In 20 of these 22 cases that component accounts for the whole excess.
+  In 10 (8 health and 2 education) it equals the amount bought.  The member reports cannot distinguish
+  a gift from a duplicate entry.  We retain the household figures.
+- /Two or more items differ./  When members can give only a lump sum, the form instructs the
+  interviewer to write 1 in the relevant item columns.  The rule leaves these cases alone.
+- Read the recorded household amounts and the member lines with spending through =derivation_inputs=
+  using =Uganda::nonfood_expenditures::education-item-from-members= or
+  =Uganda::nonfood_expenditures::health-item-from-members=. The 11 exclusions have no row.
+  Use =Uganda::nonfood_expenditures::health-item-not-with-members= and
+  =Uganda::nonfood_expenditures::education-item-not-with-members= to see their inputs.
+  These include all 9 health member lines with illness and consultation answers (=s5q04=, =s5q08=)
+  and all 55 education member lines with attendance (=h4q5= or =s4q05=), including skips.
 
 ** Item codes that no form names
 
