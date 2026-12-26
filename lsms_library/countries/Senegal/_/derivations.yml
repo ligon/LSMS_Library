@@ -821,7 +821,7 @@ Senegal::panel_ids::other-people-not-linked:
       basis: derived-from-data
       evidence: s01_me_sen2018.dta and s01_me_sen2021.dta, s01q01, s01q03c, 2026-12-24.
     - text: >-
-        ten match another household within one year, eight exactly.  A full-date
+        ten match 2018-19's 276-2 within one year, eight exactly.  A full-date
         comparison supports a split, and rules out an apparent match to that household's
         earlier head.  The earlier head appears in neither household today.  Keep the
         other household's existing link and give this one its own id.

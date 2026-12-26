@@ -2163,7 +2163,7 @@ none of the 16.  The reader had also made the list.
 
 *276005 has an id of its own, =E2_276005= (maintainer, 2026-12-24).*  Linked until then, flagged "Menage
 Panel".  The sole listed person is marked “still a member”.  No current member of the
-comparison group matches that person.  Ten match another 2018-19 household within one year,
+comparison group matches that person.  Ten match 2018-19 household 276-2 within one year,
 eight exactly.  A full-date check supports a split from that other household.  It also rules out
 a same-year candidate for its earlier head.  That head appears in neither household now.
 The other household keeps its existing link.  The newly separated household retains its own id.
