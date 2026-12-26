@@ -40,12 +40,54 @@ data available through native reads. No changes to farm tables or EHCVM.
 
 ## §5 Reuse decision
 
-Extend the existing tier B decisions and wave melt. Keep the existing
-sum, bill separation and price logic. Audit the coded cells against their
-native rows before choosing how to carry a decoded-only row through
-the finalizer. Reuse the derivation registry if a mark is needed.
+Extend the existing tier B decisions and keep the sum, bill separation
+and pricing paths. The wave hook sees only the decoded values. Read
+the twelve relevant original columns of each listed source to recover
+which separate streams carry codes. Reapply the same decoder to obtain
+its mask. Match passage, household and the source food label before
+pooling aliases. Require a unique match for every marked line. This
+costs two projected reads on a cold build. Warm reads use the cache.
+
+Keep a Derivation key for a coded contribution which the ordinary
+positive-answer or zero-bill rule would have missed. The finalizer
+retains this key when both amounts are empty and unions it when another
+contribution carries a measurement. The input reader exposes the
+original units, amounts and item code before label mapping. It also returns
+the served item and unit on its index, so the original contributions
+join to the pooled rows by name.
+No new numeric substitute is used. No identifiers are stored in the decisions.
 
 ## §6 Open questions for the human
 
-None on this food scope. The census and the older wave count refer to
-different grains. Reconcile them before finalizing the implementation.
+None for these food lines. The ruling distinguishes a coded answer
+from an absence of evidence. The ordinary seven-day passage treatment
+and the two-passage exposure stay in force.
+
+## §7 Checks against development
+
+There are 479,304 native rows in each file. Passage, household and the
+original item code uniquely identify them. All 1,240 source streams
+with a coded quantity or bill are on affirmative food answers. The
+number of decoded cells rises from 1,238 to 1,254. Each of the sixteen
+added codes is the exact single-precision representation of 999.9.
+See the dated country entry for their overlap with 157 previously
+dropped lines and the 143 with no previous household, food and source
+row. A synthetic test checks each representation, both passages, real
+neighbours and independent contributions on the same item.
+
+Native quantities lose twelve observations. Four sums retain their
+real amounts, a total of 17 in their respective source units. Nine
+unit values drop and four change. After conversion, the kilogram
+subtotal falls by 5,028.84 kg against cfea9c0ae, which already has
+the tea exclusion. Conversion uses pooled factors. The 2014-15
+kilogram output loses ten keys and 7,890 retained quantities change.
+At median prices one unmeasured XOF 99,990 estimate disappears and
+seven retained estimates rise by XOF 706.67 in total. Every purchase
+agrees by key. The original digest, item counts and coverage of the 21
+zero bills still pass after distinguishing the additional one from
+the raw answers.
+
+A fresh reconstruction from both native files matched all 122,323
+served quantities, payments and missing positions. Keep the live
+subset check on its own cache. A parallel full build can otherwise
+add the EHCVM-only kilograms column between two reads of EACI.
