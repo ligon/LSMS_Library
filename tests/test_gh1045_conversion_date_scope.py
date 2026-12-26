@@ -86,8 +86,16 @@ def actor(tmp_path, monkeypatch):
                           for n in ('start','end')},
             }
         path.write_text(yaml.safe_dump(spec, sort_keys=False))
-    (niger/'_/panel_ids.json').write_text('{}')
-    (niger/'_/updated_ids.json').write_text(json.dumps({w:{} for w in WAVES}))
+    # The stock 2021–22 sample needs a nonempty panel map (#2513).
+    # Link a household outside these date extracts so the four tested
+    # households keep their original IDs and remain unrelated.
+    other = 'E_903003'
+    assert other not in SAMPLE_IDS.values()
+    links = {f'{LAST},{other}': f'{MODERN},{other}'}
+    updates = {w: {} for w in WAVES}
+    updates[LAST][other] = other
+    (niger/'_/panel_ids.json').write_text(json.dumps(links))
+    (niger/'_/updated_ids.json').write_text(json.dumps(updates))
     assert not any(config.rglob('*.dta'))
     source_calls = []
     condition = {'old': 'valid', 'modern': 'valid'}

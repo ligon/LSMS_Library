@@ -69,3 +69,12 @@ actual panel weights and other waves stay separate.
   build. Otherwise it can save updated weights under yesterday’s IDs.
   The live test changes both maps, checks the resulting rows with both a
   reused and a fresh reader, removes the overrides and checks both again.
+- A joint run and a second run on this branch exposed 12 stale fixture
+  expectations. The Niger #1045 and Mali #1288 tests used empty
+  crosswalks with the real 2021–22 sample hook. Each fixture now supplies
+  one synthetic link outside the tested households and its corresponding
+  ID map. The tested households remain unlinked, with the original date
+  and parcel keys. A wholly empty panel map still raises an error.
+  Senegal #1500 pins the whole 2021–22 mapping module. Compared with the
+  old file, only the imported sample helper, its alias and its call
+  changed. The new digest still protects every byte of the food hooks.
