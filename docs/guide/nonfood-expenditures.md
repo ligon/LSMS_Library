@@ -257,7 +257,10 @@ We also omit nine education purchases in 2015-16 and 2018-19 by inference.
 Across the nine households, all 25 current students left the disputed item blank
 and reported other costs that account for their full spending. Those costs also
 account for each household total. Keeping the nine purchases would add
-UGX 1,171,000. The original answers remain available, including the blanks.
+UGX 1,171,000. For omissions the inputs include all 55 education and nine
+health member lines, including the original blank responses and the questions
+that determined who was asked. For replacements they include member lines
+with spending.
 
 ```python
 uga = ll.Country('Uganda')

@@ -1956,9 +1956,11 @@ def _recorded_total_rows(group, wave, which):
     ``which`` is ``'not-itemised'`` (every row of the group in the households with a
     served remainder), ``'contradicted'`` (the same for the households whose remainder is not
     served, see ``total_contradicted``), ``'from-members'`` or ``'not-with-members'`` (a
-    purchase replaced or removed by ``derive_item_from_members``, followed by member
-    lines with spending) or ``'total'`` (every recorded total). Select households using
-    the same decoded amounts as the build. Return the original answers."""
+    purchase replaced or removed by ``derive_item_from_members``) or ``'total'`` (every
+    recorded total). For replacements return members with spending. For omissions
+    return all members, including the answers that routed some past the questions.
+    Select households using the same decoded amounts as the build. Return the
+    original answers."""
     from lsms_library import missing_codes as _mc
     from lsms_library.paths import countries_root
     rounds = RECORDED_TOTALS[group]
@@ -2012,10 +2014,13 @@ def _recorded_total_rows(group, wave, which):
                 answers = [*asked['items'].values(),
                            *(c for c in ('h4q15g', 'h4q15g_1', 'h5q12g', 'h5q12f_1')
                              if c in members)]
-                keep = (members[asked['hhid']].isin(households)
-                        & members[answers].fillna(0).ne(0).any(axis=1))
-                if which == 'not-with-members' and 'attendance' in asked:
+                keep = members[asked['hhid']].isin(households)
+                if which == 'from-members':
+                    keep &= members[answers].fillna(0).ne(0).any(axis=1)
+                elif group == 'education':
                     answers.append(asked['attendance'])
+                else:
+                    answers.extend(['s5q04', 's5q08'])  # illness or injury, consultation
                 members = members.loc[keep, [asked['hhid'], *pid, *answers]]
                 rows = pd.concat([rows, members.assign(**{hhid: members[asked['hhid']]})])
         rows = rows.copy()

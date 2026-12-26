@@ -543,6 +543,13 @@ def test_uganda_item_from_members(built, group, wave):
     assert (was > served).all()
     # Each label must use its own member item and the purchase must be entirely paid.
     sources = _member_items(group, wave)
+    # Replacements use only member lines with spending. The complete gate history
+    # belongs to the omitted purchases below.
+    item_code = 'CEC02' if group == 'health' else 'itmcd' if wave == '2015-16' else 'CED02'
+    members = inputs[inputs[item_code].isna()]
+    costs = [c for _, c in sources.values()]
+    costs += [c for c in ('h4q15g', 'h4q15g_1', 'h5q12g', 'h5q12f_1') if c in members]
+    assert members[costs].fillna(0).ne(0).any(axis=1).all()
     for label, part in rows.groupby(level='j', observed=True):
         item, column = sources[label]
         ids = part.index.get_level_values('i')
@@ -553,11 +560,11 @@ def test_uganda_item_from_members(built, group, wave):
         assert bill['recorded'].reindex(ids).eq(was.reindex(ids)).all(), label
 
 
-#: Omitted purchases, UGX and eligible member lines with spending.
+#: Omitted purchases, UGX, eligible member lines and skips.
 UGANDA_NOT_WITH_MEMBERS = {
-    ('education', '2015-16'): (7, 1_101_000, 22),
-    ('education', '2018-19'): (2, 70_000, 3),
-    ('health', '2019-20'): (2, 27_000, 3),
+    ('education', '2015-16'): (7, 1_101_000, 22, 23),
+    ('education', '2018-19'): (2, 70_000, 3, 7),
+    ('health', '2019-20'): (2, 27_000, 3, 6),
 }
 
 
@@ -581,6 +588,15 @@ def test_uganda_item_not_with_members(built, group, wave):
     assert (was['size'] - now['size']).eq(1).all() and (now['sum'] - total).abs().max() < 1
     sources = _member_items(group, wave)
     answer = 'h5q12g' if group == 'health' else 'h4q15g'
+    gate = ('s5q04' if group == 'health' else 'h4q5' if wave == '2015-16' else 's4q05')
+    everyone = inputs.dropna(subset=[gate])
+    skipped = everyone[everyone[answer].isna()]
+    if group == 'health':
+        assert skipped['s5q04'].eq(2).all() and skipped['s5q08'].isna().all()
+    else:
+        assert skipped[gate].isin([1, 2]).all()
+    amounts = [c for _, c in sources.values()]
+    assert skipped[amounts].isna().all().all()
     checked = 0
     for label, (item, column) in sources.items():
         recorded = said[said['code'] == item].groupby('i')[['recorded', 'bought']].sum()
@@ -592,17 +608,18 @@ def test_uganda_item_not_with_members(built, group, wave):
             members = inputs.loc[inputs.index.get_level_values('i') == household].dropna(subset=[answer])
             assert len(members) and members[answer].sum() == total.loc[household]
             if group == 'health':
+                assert members[['s5q04', 's5q08']].eq(1).fillna(False).all().all()
                 assert members[column].eq(0).fillna(False).all()
             else:
-                gate = 'h4q5' if wave == '2015-16' else 's4q05'
                 assert members[gate].eq(3).fillna(False).all()
                 assert members[column].isna().all()
-                amounts = [c for _, c in sources.values()]
                 assert members[amounts].sum(axis=1).eq(members[answer]).all()
                 if 'h4q15g_1' in members:
                     assert members['h4q15g_1'].fillna(0).eq(0).all()
             checked += len(members)
-    assert (len(now), (was['sum'] - now['sum']).sum(), checked) == UGANDA_NOT_WITH_MEMBERS[group, wave]
+    assert checked + len(skipped) == len(everyone)
+    actual = len(now), (was['sum'] - now['sum']).sum(), checked, len(skipped)
+    assert actual == UGANDA_NOT_WITH_MEMBERS[group, wave]
 
 
 @pytest.mark.requires_s3

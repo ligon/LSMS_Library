@@ -5313,6 +5313,8 @@ One 2015-16 education sum is UGX 500 lower.
   =Uganda::nonfood_expenditures::health-item-from-members=. The 11 exclusions have no row.
   Use =Uganda::nonfood_expenditures::health-item-not-with-members= and
   =Uganda::nonfood_expenditures::education-item-not-with-members= to see their inputs.
+  These include all 9 health member lines with illness and consultation answers (=s5q04=, =s5q08=)
+  and all 55 education member lines with attendance (=h4q5= or =s4q05=), including skips.
 
 ** Item codes that no form names
 

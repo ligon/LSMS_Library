@@ -1160,10 +1160,12 @@ Uganda::nonfood_expenditures::health-item-not-with-members:
     item and it alone explains the excess over the positive health total (507).
     Use the one-purchase check in health-item-from-members. The table serves
     positive amounts only. derivation_inputs returns the recorded health rows
-    and the member lines with spending, including the item zeros.
+    and all nine member lines, including the illness and consultation answers,
+    three explicit item zeros and six skips.
   function: lsms_library.countries.Uganda._.uganda:derive_item_from_members
   inputs: lsms_library.countries.Uganda._.uganda:inputs_health_item_dropped
-  raw_variables: [CEC02, CEC05, CEC07, CEC09, h5q12a, h5q12b, h5q12c, h5q12d, h5q12e, h5q12f]
+  raw_variables: [CEC02, CEC05, CEC07, CEC09, s5q04, s5q08, h5q12a, h5q12b,
+                  h5q12c, h5q12d, h5q12e, h5q12f, h5q12f_1, h5q12g]
   assumptions:
     - text: The member responses and total outweigh the household item.
       basis: modelling-choice
@@ -1258,7 +1260,8 @@ Uganda::nonfood_expenditures::education-item-not-with-members:
     education total (606) when all eligible students left the item blank but itemised
     their full spending on other things. Apply the same one-purchase check as for
     education-item-from-members. derivation_inputs returns the household reports
-    and member lines with spending, including the original blank item answers.
+    and all 55 member lines, including the attendance answers and the original
+    blanks on the 25 student lines and the 30 skips.
   function: lsms_library.countries.Uganda._.uganda:derive_item_from_members
   inputs: lsms_library.countries.Uganda._.uganda:inputs_education_item_dropped
   raw_variables: [itmcd, h15dq3, h15dq4, h15dq5, CED02, CED03, CED04, CED05, h4q5, s4q05,

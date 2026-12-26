@@ -49,3 +49,10 @@
   Q15. Apply the purchase-only and single-discrepancy checks above. An absent
   module, uncertain gate, incomplete accounting or unrelated item blank is
   insufficient. Preserve the reported blanks in the registered inputs.
+
+## Replay of the routing questions
+
+- For the omitted purchases show all member lines with the questions that
+  determine eligibility. This includes 30 skips of 55 education lines and six
+  skips of nine health lines. Positive replacements retain the existing selection
+  of members with spending. Only the audit inputs change in this step.
