@@ -887,11 +887,14 @@ Malawi::crop_production::harvest-kg-factor-of-unit-text:
     figure for that crop, state, region and unit. No figure, no kilograms.
     The lines of one served row are added up, and get none if one of them has no weight.
     `u` stays Other (Specify). The texts are listed in malawi._UNIT_TEXT_FILE_CODE.
+    In derivation_inputs, region is the household cover's numeric code.
+    Columns prefixed by the factor file's name retain its original cells,
+    including numeric value codes. The matched label is in factor_region.
   function: lsms_library.countries.Malawi._.malawi:derive_kg_of_named_unit
   inputs: lsms_library.countries.Malawi._.malawi:inputs_harvest_kg_factor_of_unit_text
   raw_variables:
-    - ag_mod_g.ag_g13a, ag_g13b, ag_g13b_oth (ag_g13b_os in 2010-11), ag_g13c, ag_g0d / crop_code
-    - ag_mod_p.ag_p09a, ag_p09b, ag_p09b_oth (ag_p09b_os in 2010-11), ag_p0d / ag_p0c / crop_code
+    - ag_mod_g.ag_g13a, ag_g13b, ag_g13b_oth, ag_g13c, crop_code
+    - ag_mod_p.ag_p09a, ag_p09b, ag_p09b_oth, ag_p0c / crop_code
     - hh_mod_a_filt.region (hh_mod_a_filt_19.region for the panel)
     - ihs_seasonalcropconversion_factor_2020.crop_code, region, unit_code, condition, conversion
     - ihs_treeconversion_factor_2020.crop_code, region, unit_code, conversion
@@ -915,11 +918,14 @@ Malawi::crop_production::sold-kg-factor-of-unit-text:
     figure for that crop, state, region and unit. No figure, no kilograms.
     The lines of one sale are added up, and get none if one of them has no weight.
     `Unit_sold` stays Other (Specify). The texts are listed in malawi._UNIT_TEXT_FILE_CODE.
+    In derivation_inputs, region is the household cover's numeric code.
+    Columns prefixed by the factor file's name retain its original cells,
+    including numeric value codes. The matched label is in factor_region.
   function: lsms_library.countries.Malawi._.malawi:derive_kg_of_named_unit
   inputs: lsms_library.countries.Malawi._.malawi:inputs_sold_kg_factor_of_unit_text
   raw_variables:
-    - ag_mod_i.ag_i02a, ag_i02b, ag_i02b_oth (ag_i02b_os in 2010-11), ag_i02c, ag_i0b / crop_code
-    - ag_mod_q.ag_q02a, ag_q02b, ag_q02b_oth (ag_q02b_os in 2010-11), ag_q02c, ag_q0b / crop_code
+    - ag_mod_i.ag_i02a, ag_i02b, ag_i02b_oth, ag_i02c, crop_code
+    - ag_mod_q.ag_q02a, ag_q02b, ag_q02b_oth, ag_q02c, crop_code
     - hh_mod_a_filt.region (hh_mod_a_filt_19.region for the panel)
     - ihs_seasonalcropconversion_factor_2020.crop_code, region, unit_code, condition, conversion
     - ihs_treeconversion_factor_2020.crop_code, region, unit_code, conversion

@@ -104,6 +104,26 @@ class TestNamedUnits:
             ['Central', 'North', 'Central', 'Central', 'South', 'Central'], f)
         assert got.fillna(-1).tolist() == [10, 9, -1, -1, -1, -1]
 
+    def test_numeric_factor_answers_survive_label_matching(self, mw, factors):
+        seasonal, tree = factors
+        labels = {'seasonalcrop': {'crop_code': {12: 'MAIZE LOCAL'}, 'condition': {4: 'S: Shelled'},
+                                   'region': {91: 'North', 92: 'Central'}},
+                  'tree': {'crop_code': {7: 'MANGO'}, 'region': {27: 'Central'}}}
+        raw = mw.crop_unit_text_factors(
+            seasonal.assign(crop_code=12, condition=4, region=[91, 92, 92]),
+            tree.assign(crop_code=7, region=27), value_labels=labels)
+        pd.testing.assert_series_equal(raw['kg'], mw.crop_unit_text_factors(seasonal, tree))
+        first = 'ihs_seasonalcropconversion_factor_2020.'
+        second = 'ihs_treeconversion_factor_2020.'
+        maize = raw.loc[(1, 'shelled', 'Central', '14')]
+        assert [maize[first + col] for col in ('crop_code', 'condition', 'region', 'unit_code', 'conversion')] == [
+            12, 4, 92, '14', 10.]
+        assert pd.isna(maize[second + 'crop_code'])
+        mango = raw.loc[(1004, mw._CONDITION_UNKNOWN, 'Central', '9')]
+        assert [mango[second + col] for col in ('crop_code', 'region', 'unit_code', 'conversion')] == [
+            7, 27, '9', .25]
+        assert pd.isna(mango[first + 'condition'])
+
     def test_two_figures_for_one_unit_are_refused(self, mw, factors):
         seasonal, tree = factors
         with pytest.raises(ValueError, match='two figures'):
@@ -268,3 +288,105 @@ class TestServed:
             differs = True
         if differs:
             pytest.fail(f'{wave} {side} source weights do not exactly cover the served keys', pytrace=False)
+
+@pytest.mark.parametrize('side', SIDES)
+@pytest.mark.parametrize('source', ['in', 'factor-of'])
+def test_no_2013_unit_text_inputs(side, source):
+    import lsms_library as ll
+    key = f'{KEY}{side}-kg-{source}-unit-text'
+    with pytest.raises(KeyError, match='2013-14'):
+        ll.Country('Malawi', preload_panel_ids=False).derivation_inputs(key, wave='2013-14')
+
+
+def test_no_factor_inputs_in_another_round():
+    import lsms_library as ll
+    with pytest.raises(KeyError, match='2024-25'):
+        ll.Country('Malawi', preload_panel_ids=False).derivation_inputs(
+            KEY + 'sold-kg-factor-of-unit-text', wave='2024-25')
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('side,n_panel,n_xs', [('harvest', 7, 19), ('sold', 3, 6)])
+def test_factor_inputs_replay_both_covers_and_the_original_file_cells(mw, served, side, n_panel, n_xs):
+    import lsms_library as ll
+    from lsms_library.local_tools import get_dataframe
+
+    wave = '2019-20'
+    folder = MALAWI_.parent / wave / 'Data'
+
+    def read(name):
+        return get_dataframe(str(folder / name), convert_categoricals=False, missing_codes=False)
+
+    key = f'{KEY}{side}-kg-factor-of-unit-text'
+    lines = ll.Country('Malawi').derivation_inputs(key, wave=wave).reset_index()
+    assert len(lines) == n_panel + n_xs
+    # Re-read numeric codes independently from each cover before decoding.
+    assert pd.api.types.is_numeric_dtype(lines['region'])
+    for half, count, filename, field, scale in [
+            ('panel', n_panel, 'Panel/hh_mod_a_filt_19.dta', 'y4_hhid', 100),
+            ('xs', n_xs, 'Cross_Sectional/hh_mod_a_filt.dta', 'case_id', 1)]:
+        rows = lines[lines['half'].eq(half)]
+        assert len(rows) == count
+        cover = read(filename).dropna(subset=[field]).set_index(field)
+        codes = rows[field].map(cover['region'])
+        if not codes.eq(rows['region']).fillna(False).all():
+            pytest.fail(f'{side} {half} disagrees with the raw household cover', pytrace=False)
+        assert codes.div(scale).isin([1, 2, 3]).all()
+        assert codes.div(scale).map({1: 'North', 2: 'Central', 3: 'South'}).eq(rows['factor_region']).all()
+
+    # File prefixes distinguish each factor's crop_code and region from
+    # the identically named crop record and household cover fields.
+    recovered = pd.Series(index=lines.index, dtype=float)
+    modules = {'harvest': [('G', 'seasonalcrop', 'ag_g13a'), ('P', 'tree', 'ag_p09a')],
+               'sold': [('I', 'seasonalcrop', 'ag_i02a'), ('Q', 'tree', 'ag_q02a')]}
+    for module, kind, quantity in modules[side]:
+        name = f'ihs_{kind}conversion_factor_2020'
+        cols = ['crop_code', 'region', 'unit_code', 'conversion']
+        if kind == 'seasonalcrop':
+            cols.append('condition')
+        file = f'Cross_Sectional/{name}.dta'
+        original = read(file)[cols]
+        labels = get_dataframe(str(folder / file), categories_only=True)
+        use = lines['module'].eq(module)
+        prefixed = [f'{name}.{k}' for k in cols]
+        assert lines.loc[~use, prefixed].isna().all().all()
+        cells = lines.loc[use, prefixed].set_axis(cols, axis=1)
+        assert cells.notna().all().all()
+        assert cells['region'].map(labels['region']).eq(lines.loc[use, 'factor_region']).all()
+        assert pd.MultiIndex.from_frame(cells).isin(pd.MultiIndex.from_frame(original)).all()
+        # The selected cell belongs to this line's variety, state and container.
+        crop = lines.loc[use, 'crop_code']
+        unit = quantity[:-1] + 'b'
+        text = mw._normalise_unit_text(lines.loc[use, unit + '_oth'])
+        assert cells['unit_code'].astype(str).str.strip().eq(text.map(mw._FILE_CODE_OF_TEXT)).fillna(False).all()
+        variety = cells['crop_code'].map(labels['crop_code'])
+        if kind == 'seasonalcrop':
+            assert variety.map(mw._IHS5_SEASONAL_CROPS).eq(crop).fillna(False).all()
+            state = cells['condition'].map(labels['condition']).map(mw._IHS5_CONDITIONS)
+            assert state.eq(mw._crop_conditions(lines.loc[use, unit[:-1] + 'c'])).fillna(False).all()
+        else:
+            if module == 'P':
+                crop = crop.fillna(lines.loc[use, 'ag_p0c'])
+            recoded = (crop + 1000).replace(mw._PERENNIAL_RECODE)
+            assert variety.map(mw._IHS5_TREE_CROPS).eq(recoded).fillna(False).all()
+        assert cells['conversion'].eq(lines.loc[use, 'kg_per_unit']).all()
+        recovered.loc[use] = lines.loc[use, quantity].astype(float) * cells['conversion'].astype(float)
+    assert recovered.notna().all()
+    rows = served[served.Derivation.str.contains(key, regex=False, na=False)]
+    by = ['i', 'plot_id', 'production_obs'] if side == 'harvest' else ['i', 'crop']
+    got = lines.assign(kg=recovered).groupby(by, dropna=False)['kg'].sum()
+    want = rows.groupby(by, dropna=False)[SIDES[side][2]].sum()
+    if not (got.index.equals(want.index) and got.eq(want).fillna(False).all()):
+        pytest.fail(f'{side} published cells disagree with the served totals', pytrace=False)
+
+
+@pytest.mark.requires_s3
+def test_the_input_reader_keeps_blank_fields_of_the_other_sale_module():
+    import lsms_library as ll
+    raw = ll.Country('Malawi').derivation_inputs(KEY + 'sold-kg-in-unit-text', wave='2010-11')
+    assert len(raw) == 1
+    for module in ('i', 'q'):
+        text = f'ag_{module}02b_os'
+        assert text in raw
+        if not raw['module'].eq(module.upper()).any():
+            assert raw[text].isna().all()

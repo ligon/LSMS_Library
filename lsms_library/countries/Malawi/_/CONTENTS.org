@@ -30,6 +30,20 @@ The sale weight stays on the row that holds the sale (GH #1457).
 =harvest_kg= can use the new harvest total. =sold_kg_factors= still
 describes conversions per unit and does not read the new sale total.
 
+The four input readers raise =KeyError= for an explicitly requested
+round outside the registered waves. This includes 2013-14, which has
+no unit text. A blank answer column remains visible even if every
+selected line came from the other module.
+
+In 2019-20 the numeric =region= is the source household cover code.
+=factor_region= gives the name used for matching. The original published
+cells have the full factor-file prefix to distinguish =region= and
+=crop_code= from the same names in the survey. For example,
+=ihs_seasonalcropconversion_factor_2020.region= is the number in that
+file and =ihs_seasonalcropconversion_factor_2020.conversion= is its
+weight. The tree file has no condition field. To verify a weight,
+multiply the corresponding source quantity by the file's =conversion=.
+
 *Cover codes measured 2026-12-26.* The two 2019-20 covers encode North,
 Central and Southern differently. The cross-section uses 1, 2 and 3
 (2,176 / 3,952 / 5,306 households). The panel uses 100, 200 and 300

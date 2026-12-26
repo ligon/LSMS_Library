@@ -553,6 +553,7 @@ if wave == '2024-25':
     added|={'UNIT_TEXT_KG_KEYS','_COVERS_2019','_COVER_REGION','_CROP_2024_SOURCES','_FILE_CODE_OF_TEXT',
             '_KG_OF_TEXT','_UNIT_TEXT_FILE_CODE','_UNIT_TEXT_KG',
             'crop_unit_text_factors','cover_region','derive_kg_in_unit_text','derive_kg_of_named_unit',
+            '_unit_text_factor_key','_crop_unit_text_sources',
             '_unit_text_weights','_sum_text_kg','attach_sold_kg','_weighed_lines',
             '_inputs_harvest_text_kg','_inputs_sold_text_kg','inputs_harvest_kg_in_unit_text',
             'inputs_harvest_kg_factor_of_unit_text','inputs_sold_kg_in_unit_text',

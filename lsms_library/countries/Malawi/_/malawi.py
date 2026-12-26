@@ -1885,35 +1885,53 @@ _COVER_REGION = {
 }
 
 
-def crop_unit_text_factors(seasonal, tree):
-    """The two IHS5 crop factor files, keyed as `derive_kg_of_named_unit` looks them up.
+def crop_unit_text_factors(seasonal, tree, *, value_labels=None):
+    """Key the two IHS5 files by crop, state, region and the file's own unit code.
 
-    ``(crop code, condition, region, unit code)`` -> kilograms of one unit.  The unit code
-    is the file's own string, because '14' and '31A' to '31C' are not on the harvest form.
+    The wave script supplies labelled tables and gets a series of weights.
+    For derivation_inputs, supply numeric tables with their value labels.
+    This returns the same weight beside all the original cells under
+    file-qualified names, including the unconverted numeric codes.
     """
-    def _one(raw, crops, condition):
-        return pd.DataFrame({
-            'crop_code': raw['crop_code'].map(crops), 'condition': condition,
-            'region': raw['region'], 'unit': raw['unit_code'].astype(str).str.strip(),
+    def _one(raw, crops, file):
+        labels = None if value_labels is None else value_labels[file]
+
+        def label(field):
+            return raw[field] if labels is None else raw[field].map(labels[field])
+
+        state = (label('condition').map(_IHS5_CONDITIONS) if file == 'seasonalcrop'
+                 else _CONDITION_UNKNOWN)
+        keys = pd.DataFrame({
+            'crop_code': label('crop_code').map(crops), 'condition': state,
+            'region': label('region'), 'unit': raw['unit_code'].astype(str).str.strip(),
             'kg': pd.to_numeric(raw['conversion'], errors='coerce')})
-    out = pd.concat([
-        _one(seasonal, _IHS5_SEASONAL_CROPS, seasonal['condition'].map(_IHS5_CONDITIONS)),
-        _one(tree, _IHS5_TREE_CROPS, _CONDITION_UNKNOWN)]).dropna()
-    out = out.astype({'crop_code': 'int64'}).set_index(['crop_code', 'condition', 'region', 'unit'])['kg']
+        if labels is not None:
+            fields = ['crop_code', 'region', 'unit_code', 'conversion']
+            if file == 'seasonalcrop':
+                fields.append('condition')
+            cells = raw[fields].add_prefix(f'ihs_{file}conversion_factor_2020.')
+            keys = pd.concat([keys, cells], axis=1)
+        return keys
+
+    out = pd.concat([_one(seasonal, _IHS5_SEASONAL_CROPS, 'seasonalcrop'),
+                     _one(tree, _IHS5_TREE_CROPS, 'tree')])
+    key = ['crop_code', 'condition', 'region', 'unit']
+    out = out.dropna(subset=[*key, 'kg']).astype({'crop_code': 'int64'}).set_index(key)
     if out.index.has_duplicates:
         raise ValueError('the Malawi crop factor files print two figures for one unit')
-    return out
+    return out['kg'] if value_labels is None else out
 
 
-def cover_region(frame, field, cover):
-    """Each record's region, read from its household's cover page."""
-    region = pd.to_numeric(cover['region'], errors='coerce').map(_COVER_REGION[field])
+def cover_region(frame, field, cover, *, with_code=False):
+    """Each record's region and, for derivation_inputs, the raw cover code too."""
     household = cover[field].map(format_id)
     matched = household.notna()
-    by_household = region[matched].set_axis(household[matched])
+    by_household = cover.loc[matched, 'region'].set_axis(household[matched])
     if by_household.index.has_duplicates:
         raise ValueError('Malawi crop_production: multiple covers for a household')
-    return frame[field].map(format_id).map(by_household)
+    codes = frame[field].map(format_id).map(by_household)
+    labels = pd.to_numeric(codes, errors='coerce').map(_COVER_REGION[field])
+    return (codes, labels) if with_code else labels
 
 
 def derive_kg_in_unit_text(text):
@@ -1921,14 +1939,18 @@ def derive_kg_in_unit_text(text):
     return _normalise_unit_text(text).map(_KG_OF_TEXT).astype('Float64')
 
 
+def _unit_text_factor_key(text, crop_code, condition, region, factors):
+    return pd.MultiIndex.from_arrays([
+        pd.Series(crop_code).astype('Int64').astype(object), pd.Series(condition).astype(object),
+        pd.Series(region).astype(object), _normalise_unit_text(text).map(_FILE_CODE_OF_TEXT)
+    ], names=factors.index.names)
+
+
 def derive_kg_of_named_unit(text, crop_code, condition, region, factors):
     """Kilograms of one unit, where an OTHER (SPECIFY) text names a unit of the crop factor
     file and the file has a figure for this crop, state and region (GH #2457).  No other
     crop, state or region stands in for a missing figure."""
-    key = pd.MultiIndex.from_arrays([
-        pd.Series(crop_code).astype('Int64').astype(object), pd.Series(condition).astype(object),
-        pd.Series(region).astype(object), _normalise_unit_text(text).map(_FILE_CODE_OF_TEXT)
-    ], names=factors.index.names)
+    key = _unit_text_factor_key(text, crop_code, condition, region, factors)
     return pd.Series(factors.reindex(key).to_numpy(dtype=float),
                      index=pd.Series(text).index).astype('Float64')
 
@@ -3863,15 +3885,36 @@ def _weighed_lines(lines, h, wave, *, quantity, unit, text, code, condition):
     if wave == '2019-20':
         d = countries_root() / 'Malawi' / wave / h['dir']
         cover = get_dataframe(str(d / _COVERS_2019[h['half']]), convert_categoricals=False)
-        lines = lines.assign(region=cover_region(lines, h['hhid'], cover).to_numpy())
-        factors = crop_unit_text_factors(*(
-            get_dataframe(_ihs5_cf_path(f'ihs_{name}conversion_factor_2020.dta'))
-            for name in ('seasonalcrop', 'tree')))
+        region, label = cover_region(lines, h['hhid'], cover, with_code=True)
+        lines = lines.assign(region=region, factor_region=label)
+        files = {name: _ihs5_cf_path(f'ihs_{name}conversion_factor_2020.dta')
+                 for name in ('seasonalcrop', 'tree')}
+        labels = {name: get_dataframe(path, categories_only=True) for name, path in files.items()}
+        cells = crop_unit_text_factors(*(get_dataframe(path, convert_categoricals=False)
+                                         for path in files.values()), value_labels=labels)
+        factors = cells['kg']
     kg, source = _unit_text_weights(lines, _unit_codes(lines, unit, text)[0], text, code,
-                                    condition, 'region', factors)
-    lines = lines.assign(kg_per_unit=kg.array, kg_source=source.array)
+                                    condition, 'factor_region', factors)
     positive = pd.to_numeric(lines[quantity], errors='coerce').gt(0).fillna(False)
-    return lines[(positive & source.notna()).to_numpy(dtype=bool)]
+    keep = (positive & source.notna()).to_numpy(dtype=bool)
+    out = lines.assign(kg_per_unit=kg.array, kg_source=source.array).loc[keep]
+    if factors is not None:
+        # crop_code and region occur in both source types. Keep the
+        # original factor cells distinct from the module and cover.
+        key = _unit_text_factor_key(out[text], np.asarray(code)[keep], np.asarray(condition)[keep],
+                                    out['factor_region'].to_numpy(), factors)
+        raw = cells.drop(columns='kg').reindex(key).set_axis(out.index)
+        raw = raw.where(out['kg_source'].eq('factor'), axis=0)
+        out = pd.concat([out, raw], axis=1)
+    return out
+
+
+def _crop_unit_text_sources(wave, source):
+    """Reject explicit requests outside the four records' registered waves."""
+    sources = _CROP_2024_SOURCES if wave == '2024-25' else _CROP_SALE_SOURCES.get(wave, ())
+    if (source == 'factor' and wave != '2019-20') or not any(h.get('gtext') for h in sources):
+        raise KeyError(f'Malawi crop_production: no {source} unit text derivation in {wave}')
+    return sources
 
 
 def _inputs_harvest_text_kg(wave, source):
@@ -3879,7 +3922,7 @@ def _inputs_harvest_text_kg(wave, source):
     from lsms_library.local_tools import get_dataframe
     from lsms_library.paths import countries_root
     modern = wave == '2024-25'
-    sources = _CROP_2024_SOURCES if modern else _CROP_SALE_SOURCES[wave]
+    sources = _crop_unit_text_sources(wave, source)
     root = countries_root() / 'Malawi' / wave
     omit = ihps24_refreshed() if modern else ()
     out = []
@@ -3917,10 +3960,11 @@ def _inputs_sold_text_kg(wave, source):
     """Raw Module I / Q lines whose unit text gave the served ``Quantity_sold_kg``."""
     from lsms_library.local_tools import get_dataframe
     from lsms_library.paths import countries_root
+    sources = _crop_unit_text_sources(wave, source)
     if wave == '2024-25':
         root = countries_root() / 'Malawi' / wave
         omit = ihps24_refreshed()
-        sources, raw = _CROP_2024_SOURCES, []
+        raw = []
         for h in sources:
             for mod in ('I', 'Q'):
                 df = get_dataframe(str(root / h['dir'] / h[mod.lower()]), convert_categoricals=False)
@@ -3935,7 +3979,6 @@ def _inputs_sold_text_kg(wave, source):
                     condition_sold=_crop_conditions(df[_SALE_RAW_VARS[mod][3]])))
         raw = pd.concat(raw, ignore_index=True)
     else:
-        sources = [h for h in _CROP_SALE_SOURCES[wave] if h.get('itext')]
         raw = _crop_pieces(wave)[2]
     out = []
     for h in sources:
@@ -3946,7 +3989,7 @@ def _inputs_sold_text_kg(wave, source):
                                       text=h[f'{mod.lower()}text'], code=lines['_crop_code'],
                                       condition=lines['condition_sold']))
     out = pd.concat(out, ignore_index=True)
-    out = out[out['kg_source'].eq(source)].dropna(axis=1, how='all')
+    out = out[out['kg_source'].eq(source)]
     return out.drop(columns='_crop_code').set_index(['t', 'i', 'crop'])
 
 
