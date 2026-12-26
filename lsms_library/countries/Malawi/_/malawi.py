@@ -1816,6 +1816,194 @@ def _unit_codes(df, unit, unit_text):
     return _recover_unit_code(code, df[unit_text])
 
 
+# --- kilograms from the unit text of an OTHER (SPECIFY) crop line (GH #2457) --
+#
+# A line coded 13 OTHER (SPECIFY) states its unit in words.  Where the words state
+# a weight, or name a unit that the crop factor file of its own round lists, the
+# line gets kilograms.  `u` / `Unit_sold` stay 'Other (Specify)': the text is not
+# recoded, unlike the two units of `_UNIT_TEXT_RECODE`, which run first.
+#
+# The lists hold every text read, one by one.  Left out on purpose:
+#   * a volume ('5L BUCKET', '40 LITERS BASIN'): these crops are solids;
+#   * a text with a count of its own beside the answered quantity ('1 90 KG', '1 TON',
+#     '8 BALES OF 110 KG', '276 KILOGRAMS', '100KG SHELLED & 150KG UNSHELLED');
+#   * a text whose weight is not clear ('09KG BAG', '50KG AND HALF', 'BAGS AND 25KG',
+#     'HALF KG', '90'), or is of another crop ('SACK OF 50KG MAIZE', used for mango);
+#   * 'GRAM' / 'GRAMS', where sales conflict with the apparent unit;
+#   * a lorry ('3 TON TRUCK', 'LAND LOVER') and doubtful spellings ('TAN', 'TORNES').
+#: Kilograms of one unit, as the text states them.
+_UNIT_TEXT_KG = {
+    5: ('5KG BUCKET',),
+    10: ('10 KG BAG',),
+    20: ('20 KG BAG',),
+    25: ('25KG BAG', 'HALF BAG OF 50KG', 'HALF50KGBAG'),
+    30: ('30 KG BAG',),
+    45: ('45KG',),
+    50: ('50 KG BAG', '50KG BAG', '50KGBAG', '50KG SUCKS',
+         '50KG SUCK OF SWEET POTATO', '50KG SUCKS OF SWEET POTATO'),
+    60: ('60KG BAG', '60KG BAGS', '60KG', '60 KILOGRAM', '60 KILOGRAMS'),
+    70: ('70 KG BAG', '70KG BAG', '70 KG BAGS', '70KG BAGS', '70KG', '70 KGS'),
+    75: ('75 KG BAG', '75KG BAG', '75 KG BAGS'),
+    78: ('78KG BAG',),
+    80: ('80 KG BAG', '80KG BAG', '80 KG BAGS', '80 KG BALE'),
+    85: ('85 KG BAG', '85 KG BALE'),
+    90: ('90 KGS BAGS', '90 KILLOGRAM BAGS'),
+    100: ('100 KG BAG', '100KG BAG'),
+    120: ('120 KG BAGS', '120KGBALE'),
+    1000: ('TON', 'TONS', 'TONE', 'TONES', 'TONNE', 'TONNES'),
+}
+#: The unit code of the crop factor file that a text names.  Whether the file has a
+#: figure depends on the crop, its state and the region.
+_UNIT_TEXT_FILE_CODE = {
+    '4': ('PAIL (SMALL)', 'SMALL PAIL'),
+    '5': ('PAIL (LARGE)', 'PAIL LARGE', 'LARGE PAIL', 'LARGE PAILS'),
+    '14': ('PAIL (MEDIUM)', 'PAIL( MEDIUM)', 'PAIL MEDIUM', 'MEDIUM PAIL'),
+    '8': ('BUNCH', 'BUNCHES'),
+    '9': ('PIECE', 'PIECES'),
+    '10': ('BALE', 'BALES'),
+    '12': ('OX-CART', 'OXCART', 'OXCRART'),
+    '31B': ('MEDIUM BUNDLE', 'MEDIUM BUNDLES'),
+    '31C': ('LARGE BUNDLE', 'LARGE BUNDLES', 'LARGE BUNDLES SUGARCANE',
+            'LARGE BUNDLES OF SUGARCANE'),
+    '98': ('HEAP', 'HEAPS'),
+}
+_KG_OF_TEXT = {text: kg for kg, texts in _UNIT_TEXT_KG.items() for text in texts}
+_FILE_CODE_OF_TEXT = {text: code for code, texts in _UNIT_TEXT_FILE_CODE.items()
+                      for text in texts}
+#: Registry keys, by the side of the row and the source of the weight.
+UNIT_TEXT_KG_KEYS = {
+    ('harvest', 'text'): 'Malawi::crop_production::harvest-kg-in-unit-text',
+    ('harvest', 'factor'): 'Malawi::crop_production::harvest-kg-factor-of-unit-text',
+    ('sale', 'text'): 'Malawi::crop_production::sold-kg-in-unit-text',
+    ('sale', 'factor'): 'Malawi::crop_production::sold-kg-factor-of-unit-text',
+}
+#: The 2019-20 covers use different codes. Both call the third
+#: region Southern, which the crop factor files call South.
+_COVER_REGION = {
+    'case_id': {1: 'North', 2: 'Central', 3: 'South'},
+    'y4_hhid': {100: 'North', 200: 'Central', 300: 'South'},
+}
+
+
+def crop_unit_text_factors(seasonal, tree):
+    """The two IHS5 crop factor files, keyed as `derive_kg_of_named_unit` looks them up.
+
+    ``(crop code, condition, region, unit code)`` -> kilograms of one unit.  The unit code
+    is the file's own string, because '14' and '31A' to '31C' are not on the harvest form.
+    """
+    def _one(raw, crops, condition):
+        return pd.DataFrame({
+            'crop_code': raw['crop_code'].map(crops), 'condition': condition,
+            'region': raw['region'], 'unit': raw['unit_code'].astype(str).str.strip(),
+            'kg': pd.to_numeric(raw['conversion'], errors='coerce')})
+    out = pd.concat([
+        _one(seasonal, _IHS5_SEASONAL_CROPS, seasonal['condition'].map(_IHS5_CONDITIONS)),
+        _one(tree, _IHS5_TREE_CROPS, _CONDITION_UNKNOWN)]).dropna()
+    out = out.astype({'crop_code': 'int64'}).set_index(['crop_code', 'condition', 'region', 'unit'])['kg']
+    if out.index.has_duplicates:
+        raise ValueError('the Malawi crop factor files print two figures for one unit')
+    return out
+
+
+def cover_region(frame, field, cover):
+    """Each record's region, read from its household's cover page."""
+    region = pd.to_numeric(cover['region'], errors='coerce').map(_COVER_REGION[field])
+    household = cover[field].map(format_id)
+    matched = household.notna()
+    by_household = region[matched].set_axis(household[matched])
+    if by_household.index.has_duplicates:
+        raise ValueError('Malawi crop_production: multiple covers for a household')
+    return frame[field].map(format_id).map(by_household)
+
+
+def derive_kg_in_unit_text(text):
+    """Kilograms of one unit, where an OTHER (SPECIFY) text states them (GH #2457)."""
+    return _normalise_unit_text(text).map(_KG_OF_TEXT).astype('Float64')
+
+
+def derive_kg_of_named_unit(text, crop_code, condition, region, factors):
+    """Kilograms of one unit, where an OTHER (SPECIFY) text names a unit of the crop factor
+    file and the file has a figure for this crop, state and region (GH #2457).  No other
+    crop, state or region stands in for a missing figure."""
+    key = pd.MultiIndex.from_arrays([
+        pd.Series(crop_code).astype('Int64').astype(object), pd.Series(condition).astype(object),
+        pd.Series(region).astype(object), _normalise_unit_text(text).map(_FILE_CODE_OF_TEXT)
+    ], names=factors.index.names)
+    return pd.Series(factors.reindex(key).to_numpy(dtype=float),
+                     index=pd.Series(text).index).astype('Float64')
+
+
+def _unit_text_weights(df, ucode, unit_text, crop_code, condition, region, factors):
+    """Per line, ``(kilograms of one unit, 'text' / 'factor' / NA)``.
+
+    Only a line still coded 13 is read: a listed code wins over the text."""
+    none = (pd.Series(pd.NA, index=df.index, dtype='Float64'),
+            pd.Series(pd.NA, index=df.index, dtype='string'))
+    if unit_text is None:
+        return none
+    text = df[unit_text].where((ucode == _UNIT_OTHER_SPECIFY).fillna(False).astype(bool))
+    kg = derive_kg_in_unit_text(text)
+    source = none[1].mask(kg.notna(), 'text')
+    if factors is not None:
+        named = derive_kg_of_named_unit(text, np.asarray(crop_code), np.asarray(condition),
+                                        df[region].to_numpy(), factors)
+        source = source.mask(kg.isna() & named.notna(), 'factor')
+        kg = kg.fillna(named)
+    return kg, source
+
+
+def _sum_text_kg(frame, keys, amount):
+    """Kilograms per group of ``keys``, and whether each source of a weight was used.
+
+    A group in which one line with a positive ``amount`` has no weight gets no kilograms."""
+    quantity = pd.to_numeric(frame[amount], errors='coerce').astype('Float64')
+    positive = quantity.gt(0).fillna(False)
+    work = frame[keys].assign(kg=(quantity * frame['_kg_per_unit']).where(positive),
+                              text=positive & frame['_kg_source'].eq('text').fillna(False),
+                              factor=positive & frame['_kg_source'].eq('factor').fillna(False))
+    work['unweighed'] = positive & work['kg'].isna()
+    grouped = work.groupby(keys, as_index=False, dropna=False)
+    out = grouped['kg'].sum(min_count=1)
+    flags = grouped[['text', 'factor', 'unweighed']].any()
+    out['kg'] = out['kg'].mask(flags['unweighed'])
+    for source in ('text', 'factor'):
+        out[source] = (flags[source] & out['kg'].notna()).to_numpy(dtype=bool)
+    return out
+
+
+def attach_sold_kg(frame, sale_pieces):
+    """``Quantity_sold_kg`` of the rows that hold a sale whose unit text has a weight.
+
+    ``frame`` still has ``_crop_code`` and its ``Derivation``.  A sale is one record of
+    `_sale_block` and lies on one row, so its own key finds it wherever it was placed.
+    """
+    keys = ['i', '_crop_code', 'u', 'condition_sold']
+    frame = frame.assign(Quantity_sold_kg=pd.array([pd.NA] * len(frame), dtype='Float64'))
+    if not sale_pieces:
+        return frame
+    sold = pd.concat(sale_pieces, ignore_index=True)
+    if 'sold_kg' not in sold:
+        return frame
+    sold = sold[sold['sold_kg'].notna()]
+    kinds = {'i': 'string', '_crop_code': 'Int64', 'u': 'string', 'condition_sold': 'string'}
+    if sold.duplicated(keys).any():
+        raise ValueError('Malawi crop_production: a sale has its kilograms twice')
+    rows = (frame[['i', '_crop_code', 'Unit_sold', 'Condition_sold']]
+            .set_axis(keys, axis=1).astype(kinds).reset_index(names='_row'))
+    hit = rows.merge(sold[keys + ['sold_kg', '_sold_kg_text', '_sold_kg_factor']].astype(kinds),
+                     on=keys, how='inner')
+    if len(hit) != len(sold) or hit.duplicated(keys).any():
+        raise ValueError(f'Malawi crop_production: {len(sold)} sales have kilograms and '
+                         f'{len(hit)} rows would hold them')
+    at = hit['_row'].to_numpy()
+    frame.loc[at, 'Quantity_sold_kg'] = hit['sold_kg'].to_numpy()
+    for source in ('text', 'factor'):
+        marked = frame.index.isin(at[hit[f'_sold_kg_{source}'].to_numpy(dtype=bool)])
+        frame['Derivation'] = union_derivation_key(frame['Derivation'], marked,
+                                                   UNIT_TEXT_KG_KEYS['sale', source])
+    return frame
+
+
 def _recovered_counts(recovered_to):
     """``{3: n, 11: n}`` from a ``recovered_to`` Series."""
     vc = recovered_to.dropna().astype(int).value_counts()
@@ -1826,7 +2014,8 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
                    plant_m=None, plant_y=None, harv_m=None, intercrop=None,
                    perennial=False, t=None, unit_text=None, crop_text=None,
                    crop_text_reason=None, source_ref=None, condition_native=None,
-                   condition_native_labels=None, value=None):
+                   condition_native_labels=None, value=None,
+                   region=None, unit_factors=None):
     """Reshape one harvest module (G or P) to canonical long rows.
 
     All keyword args are RAW column names in ``df`` (or None when the
@@ -1862,6 +2051,9 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
     (BASKET (DENGU)) -- the two codes the IHS4/IHS5 lists dropped -- is
     served that code's label (GH #856, ``_UNIT_TEXT_RECODE``); the count
     rides on ``attrs['unit_text_recovered']``.  ``Quantity`` never moves.
+    A line that stays 13 gets kilograms where its text has a weight (GH #2457,
+    `_unit_text_weights`): stated in the text, or, with ``unit_factors``
+    (`crop_unit_text_factors`) and ``region`` (a column), in the crop factor file.
 
     ``crop_text`` is the row's crop specify-text column: 2010-11 Module G's own
     ``ag_g0d_os``, or in 2016-17 / 2019-20 the plot's single Module D "Other
@@ -1990,6 +2182,9 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
         'condition_native': native_condition.values,
         'Value_harvested': value_harvested.values,
     })
+    kg, kg_source = _unit_text_weights(df, ucode, unit_text, crop_code_int, crop_condition,
+                                       region, unit_factors)
+    out['_kg_per_unit'], out['_kg_source'] = kg.array, kg_source.array
     # Drop rows with no crop identity (crop code missing) — not a planted
     # item.  Keep rows with a crop even if Quantity is NaN (reported "no
     # harvest yet"/refused are legitimately item rows).
@@ -2017,7 +2212,7 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
 
 def _sale_block(df, *, hhid, cropcode, sold_flag, qty_sold, value_sold,
                 unit_sold=None, condition=None, perennial=False,
-                unit_sold_text=None):
+                unit_sold_text=None, region=None, unit_factors=None):
     """Reshape one sale module (I or Q) to (i, _crop_code, u, condition_sold).
 
     Returns a DataFrame with columns [i, _crop_code, u, condition_sold,
@@ -2102,12 +2297,19 @@ def _sale_block(df, *, hhid, cropcode, sold_flag, qty_sold, value_sold,
         '_quantity_recorded': qs.notna().values,
         '_value_recorded': vs.notna().values,
     })
+    kg, kg_source = _unit_text_weights(df, ucode, unit_sold_text, crop_code_int, cond_sold,
+                                       region, unit_factors)
+    out['_kg_per_unit'], out['_kg_source'] = kg.array, kg_source.array
     keep = out['_crop_code'].notna().to_numpy()
     out = out[keep]
     grp = out.groupby(['i', '_crop_code', 'u', 'condition_sold'],
                       as_index=False, dropna=False).agg(
         {'Quantity_sold': 'sum', 'Value_sold': 'sum', '_from_module_q': 'max',
          '_quantity_recorded': 'max', '_value_recorded': 'max'})
+    # GH #2457: the kilograms the unit text gives, for `attach_sold_kg`.
+    weighed = _sum_text_kg(out, ['i', '_crop_code', 'u', 'condition_sold'], 'Quantity_sold')
+    for column, name in (('kg', 'sold_kg'), ('text', '_sold_kg_text'), ('factor', '_sold_kg_factor')):
+        grp[name] = weighed[column].array
     # Counted on the module's LINES, before the groupby sums them.
     grp.attrs['unit_text_recovered'] = _recovered_counts(recovered_to[keep])
     return grp
@@ -2758,6 +2960,15 @@ def _consolidate_harvest(harvest_pieces):
     if not out[keys].equals(worth[keys]):                  # pragma: no cover
         raise AssertionError('_consolidate_harvest: group order differs between reducers')
     out['Value_harvested'] = worth['Value_harvested'].array
+    # GH #2457: kilograms from the unit text.
+    if '_kg_per_unit' not in harv:
+        harv['_kg_per_unit'], harv['_kg_source'] = pd.NA, pd.NA
+    weighed = _sum_text_kg(harv.astype({'_kg_per_unit': 'Float64', '_kg_source': 'string'}),
+                           keys, 'Quantity')
+    if not out[keys].equals(weighed[keys]):                # pragma: no cover
+        raise AssertionError('_consolidate_harvest: group order differs between reducers')
+    out['Quantity_kg'] = weighed['kg'].array
+    out['_kg_text'], out['_kg_factor'] = weighed['text'].array, weighed['factor'].array
     lines = grouped.size()['size'].to_numpy()
     out.attrs['condition_native_mixed'] = {
         'groups_answers_differ': int(differ.sum()),
@@ -2916,6 +3127,10 @@ def _farm_level_sales(t, decisions, harv=None):
         'crop_variety': _map_codes(code, _malawi_code_map(_VARIETY_TABLE)),
         # A harvest answer: a sale states none (GH #2193).
         'condition_native': pd.Series(pd.NA, index=sale.index, dtype='string'),
+        # A harvest's kilograms (GH #2457): this row has no harvest.
+        'Quantity_kg': pd.Series(pd.NA, index=sale.index, dtype='Float64'),
+        '_kg_text': False,
+        '_kg_factor': False,
         # The value of a harvest: this row has none (GH #2011).
         'Value_harvested': pd.Series(pd.NA, index=sale.index, dtype='Float64'),
         'planting_month': pd.Series(pd.NA, index=sale.index, dtype='Int64'),
@@ -3170,7 +3385,6 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
     if farm is not None and len(farm):
         harv = pd.concat([harv, farm[harv.columns]], ignore_index=True)
 
-    harv = harv.drop(columns=['_crop_code'])
     harv['t'] = t
 
     # These columns are promoted by the framework. Refuse a repeated full
@@ -3191,6 +3405,12 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
     named = harv.pop(_CROP_TEXT_WITNESS).to_numpy(dtype=bool)
     harv['Derivation'] = union_derivation_key(harv['Derivation'], named,
                                               CROP_TEXT_KEYS['crop_production'])
+    # GH #2457: kilograms from the unit text, on either side of the row.
+    for source in ('text', 'factor'):
+        harv['Derivation'] = union_derivation_key(
+            harv['Derivation'], harv.pop(f'_kg_{source}').to_numpy(dtype=bool),
+            UNIT_TEXT_KG_KEYS['harvest', source])
+    harv = attach_sold_kg(harv, sale_pieces).drop(columns='_crop_code')
 
     harv['Value_harvested_check'] = harvest_value_check(harv)
 
@@ -3245,8 +3465,8 @@ def crop_source_fingerprint(data_path, *, script_path):
 
 #: GH #856: the unit specify-text columns the 2016-17 / 2019-20 scripts hand
 #: `_harvest_block` (``unit_text``) and `_sale_block` (``unit_sold_text``).
-#: 2010-11 has none of the recovered strings and 2013-14 ships no text, so
-#: their halves name none (`dict.get` -> None).
+#: 2010-11 spells the columns `_os` and has none of the recovered strings; 2013-14
+#: ships no text, so its half names none (`dict.get` -> None).
 _UNIT_TEXT_COLS = dict(gtext='ag_g13b_oth', ptext='ag_p09b_oth',
                        itext='ag_i02b_oth', qtext='ag_q02b_oth')
 
@@ -3255,7 +3475,9 @@ _CROP_SALE_SOURCES = {
                      g='ag_mod_g.dta', p='ag_mod_p.dta', i='ag_mod_i.dta', q='ag_mod_q.dta',
                      hhid='case_id', prefix='', plot='named',
                      gplot='ag_g0b', gcrop='ag_g0d', pplot='ag_p0b', pcrop='ag_p0d',
-                     icrop='ag_i0b', qcrop='ag_q0b', gcrop_text='ag_g0d_os')],
+                     icrop='ag_i0b', qcrop='ag_q0b', gcrop_text='ag_g0d_os',
+                     gtext='ag_g13b_os', ptext='ag_p09b_os',
+                     itext='ag_i02b_os', qtext='ag_q02b_os')],
     '2013-14': [dict(half='full', dir='Data',
                      g='AG_MOD_G_13.dta', p='AG_MOD_P_13.dta', i='AG_MOD_I_13.dta', q='AG_MOD_Q_13.dta',
                      hhid='y2_hhid', prefix='', plot='named',
@@ -3616,6 +3838,132 @@ def inputs_cowpea_from_crop_text(wave):
         out.append(lines.drop(columns=[c for c in ('_hh', '_k_g', '_k_p', '_crop_text')
                                        if c in lines.columns]))
     return pd.concat(out, ignore_index=True).set_index(['t', 'i', 'crop'])
+
+
+#: 2024-25 has its own reader of the crop modules, so it is not in `_CROP_SALE_SOURCES`.
+#: The prefix is `CS_24`, which is defined further down.
+_CROP_2024_SOURCES = [
+    dict(half='xs', dir='Data/Cross_Sectional', g='ag_mod_g.dta', p='ag_mod_p.dta',
+         i='ag_mod_i.dta', q='ag_mod_q.dta', cover='hh_mod_a_filt.dta',
+         hhid='case_id', prefix='cs-24-', plot='garden', gcrop='crop_code', pcrop='ag_p0c',
+         **_UNIT_TEXT_COLS),
+    dict(half='panel', dir='Data/Panel', g='ag_mod_g_24.dta', p='ag_mod_p_24.dta',
+         i='ag_mod_i_24.dta', q='ag_mod_q_24.dta', cover='hh_mod_a_filt_24.dta',
+         hhid='y5_hhid', prefix='', plot='garden', gcrop='crop_code', pcrop='crop_code',
+         **_UNIT_TEXT_COLS)]
+#: The covers that give a 2019-20 line its region, per half.
+_COVERS_2019 = {'xs': 'hh_mod_a_filt.dta', 'panel': 'hh_mod_a_filt_19.dta'}
+
+
+def _weighed_lines(lines, h, wave, *, quantity, unit, text, code, condition):
+    """The raw lines whose unit text has a weight, with that weight and its source."""
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    factors = None
+    if wave == '2019-20':
+        d = countries_root() / 'Malawi' / wave / h['dir']
+        cover = get_dataframe(str(d / _COVERS_2019[h['half']]), convert_categoricals=False)
+        lines = lines.assign(region=cover_region(lines, h['hhid'], cover).to_numpy())
+        factors = crop_unit_text_factors(*(
+            get_dataframe(_ihs5_cf_path(f'ihs_{name}conversion_factor_2020.dta'))
+            for name in ('seasonalcrop', 'tree')))
+    kg, source = _unit_text_weights(lines, _unit_codes(lines, unit, text)[0], text, code,
+                                    condition, 'region', factors)
+    lines = lines.assign(kg_per_unit=kg.array, kg_source=source.array)
+    positive = pd.to_numeric(lines[quantity], errors='coerce').gt(0).fillna(False)
+    return lines[(positive & source.notna()).to_numpy(dtype=bool)]
+
+
+def _inputs_harvest_text_kg(wave, source):
+    """Raw Module G / P lines whose unit text gave the served ``Quantity_kg``."""
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    modern = wave == '2024-25'
+    sources = _CROP_2024_SOURCES if modern else _CROP_SALE_SOURCES[wave]
+    root = countries_root() / 'Malawi' / wave
+    omit = ihps24_refreshed() if modern else ()
+    out = []
+    for h in sources:
+        if not h.get('gtext'):
+            continue
+        for mod, qty, unit, cond in (('g', 'ag_g13a', 'ag_g13b', 'ag_g13c'),
+                                     ('p', 'ag_p09a', 'ag_p09b', None)):
+            df = get_dataframe(str(root / h['dir'] / h[mod]), convert_categoricals=False)
+            if wave == '2010-11':
+                df = drop_repeated_records(df)
+            if modern:
+                df = df[~_crop_2024_ids(df, h['hhid']).isin(omit)]
+            crop = h[f'{mod}crop'] or ('ag_p0c' if 'ag_p0c' in df.columns else 'crop_code')
+            label, code = _crop_codes(df[crop], perennial=mod == 'p')
+            state = (_crop_conditions(df[cond]) if cond
+                     else pd.Series(_CONDITION_UNKNOWN, index=df.index))
+            plot = (df['gardenid'].apply(format_id) + '_' + df['plotid'].apply(format_id)
+                    if h['plot'] == 'garden' else df[h[f'{mod}plot']].apply(format_id))
+            keep = [c for c in (h['hhid'], 'gardenid', 'plotid', h.get(f'{mod}plot'), crop,
+                                qty, unit, h[f'{mod}text'], cond) if c in df.columns]
+            lines = df[keep].assign(
+                t=wave, i=(h['prefix'] + df[h['hhid']].apply(format_id)).astype('string'),
+                plot_id=_plot_ids(plot).to_numpy(),
+                production_obs=('reported:' + mod.upper() + ':'
+                                + df[crop].apply(format_id).astype('string')),
+                recorded_crop=label.to_numpy(), module=mod.upper(), half=h['half'])
+            out.append(_weighed_lines(lines, h, wave, quantity=qty, unit=unit,
+                                      text=h[f'{mod}text'], code=code, condition=state))
+    out = pd.concat(out, ignore_index=True)
+    return out[out['kg_source'].eq(source)].set_index(['t', 'i', 'plot_id', 'production_obs'])
+
+
+def _inputs_sold_text_kg(wave, source):
+    """Raw Module I / Q lines whose unit text gave the served ``Quantity_sold_kg``."""
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    if wave == '2024-25':
+        root = countries_root() / 'Malawi' / wave
+        omit = ihps24_refreshed()
+        sources, raw = _CROP_2024_SOURCES, []
+        for h in sources:
+            for mod in ('I', 'Q'):
+                df = get_dataframe(str(root / h['dir'] / h[mod.lower()]), convert_categoricals=False)
+                df = df[~_crop_2024_ids(df, h['hhid']).isin(omit)]
+                label, code = _crop_codes(df['crop_code'], perennial=mod == 'Q')
+                if mod == 'I':
+                    label = code.map(_CROPS_2024).fillna(label)
+                names = [*_SALE_RAW_VARS[mod], h[f'{mod.lower()}text']]
+                raw.append(df[[h['hhid'], 'crop_code', *names]].assign(
+                    t=wave, i=(h['prefix'] + df[h['hhid']].apply(format_id)).astype('string'),
+                    crop=label, _crop_code=code, module=mod, half=h['half'],
+                    condition_sold=_crop_conditions(df[_SALE_RAW_VARS[mod][3]])))
+        raw = pd.concat(raw, ignore_index=True)
+    else:
+        sources = [h for h in _CROP_SALE_SOURCES[wave] if h.get('itext')]
+        raw = _crop_pieces(wave)[2]
+    out = []
+    for h in sources:
+        for mod in ('I', 'Q'):
+            lines = raw[raw['half'].eq(h['half']) & raw['module'].eq(mod)]
+            _, quantity, unit, _, _ = _SALE_RAW_VARS[mod]
+            out.append(_weighed_lines(lines, h, wave, quantity=quantity, unit=unit,
+                                      text=h[f'{mod.lower()}text'], code=lines['_crop_code'],
+                                      condition=lines['condition_sold']))
+    out = pd.concat(out, ignore_index=True)
+    out = out[out['kg_source'].eq(source)].dropna(axis=1, how='all')
+    return out.drop(columns='_crop_code').set_index(['t', 'i', 'crop'])
+
+
+def inputs_harvest_kg_in_unit_text(wave):
+    return _inputs_harvest_text_kg(wave, 'text')
+
+
+def inputs_harvest_kg_factor_of_unit_text(wave):
+    return _inputs_harvest_text_kg(wave, 'factor')
+
+
+def inputs_sold_kg_in_unit_text(wave):
+    return _inputs_sold_text_kg(wave, 'text')
+
+
+def inputs_sold_kg_factor_of_unit_text(wave):
+    return _inputs_sold_text_kg(wave, 'factor')
 
 
 def _inputs_sale_basis(wave, outcome, *, pieces=None):

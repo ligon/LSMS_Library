@@ -1,6 +1,66 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-24 -- crop units under OTHER (SPECIFY) (GH #2457)
+
+A code-13 crop unit can name a container, a weight, a line total or a
+vehicle. The 2026-12-24 decision permits two sources of weight. The
+lists =_UNIT_TEXT_KG= and =_UNIT_TEXT_FILE_CODE= in =malawi.py= give the
+accepted spellings. Capitalization and repeated spaces are normalized.
+
+1. A listed code takes precedence. The existing GH #856 recovery of
+   =90 kg Bag= and =Basket (Dengu)= runs first.
+2. A remaining code-13 line can state the weight of one unit. Examples
+   include a 70 kg bag and a tonne. The calculation assumes that the
+   quantity counts units. A tonne means 1,000 kg.
+3. A named container can use a published conversion for that exact crop,
+   state and region in the same round. Only 2019-20 has these files.
+4. Other answers get no weight. This includes volumes for solids, a mix
+   of states or sizes, possible line totals, and containers for which no
+   matching reference exists. Neither a price nor an average supplies a
+   missing conversion.
+
+The new =Quantity_kg= and =Quantity_sold_kg= columns hold separate totals.
+They do not replace =Quantity=, =Quantity_sold= or the two original units.
+Each contributing positive line needs a weight. A zero line needs none.
+Four =Derivation= keys distinguish harvest from sale and explicit weight
+from published conversion. =derivation_inputs= returns the source lines.
+A sale keeps its own unit and condition even where the harvest differs.
+The sale weight stays on the row that holds the sale (GH #1457).
+=harvest_kg= can use the new harvest total. =sold_kg_factors= still
+describes conversions per unit and does not read the new sale total.
+
+*Cover codes measured 2026-12-26.* The two 2019-20 covers encode North,
+Central and Southern differently. The cross-section uses 1, 2 and 3
+(2,176 / 3,952 / 5,306 households). The panel uses 100, 200 and 300
+(360 / 1,450 / 1,368). The crop files spell the last region South.
+Use the household's current cover, separately by half, before applying
+the cross-section prefix. The sampling EA can point to another region.
+Using only the cross-section codes would miss the seven harvest rows
+and three sales on those rows with a matching panel conversion.
+
+| Wave    | Other harvest rows | With kg | Harvest kg | Other sale rows | With kg |   Sale kg |
+|---------+--------------------+---------+------------+-----------------+---------+-----------|
+| 2010-11 |                248 |       6 |    5,380.0 |             106 |       1 |  16,000.0 |
+| 2013-14 |                218 |       0 |            |              59 |       0 |           |
+| 2016-17 |                530 |      80 |   58,392.5 |             130 |      21 |  21,895.0 |
+| 2019-20 |                530 |     131 |  112,405.6 |             160 |      37 | 798,169.3 |
+| 2024-25 |                573 |     102 |  180,260.0 |             177 |      45 | 128,835.0 |
+
+These are the rows served as =Other (Specify)=. In 2010-11 the text
+fields end in =_os=. In 2013-14 there is no unit text. For 2024-25 the
+GH #856 recovery now includes the G and I texts. On the harvest side
+26 rows move to =90 kg Bag= and 47 to =Basket (Dengu)=. The corresponding
+sale counts are 11 and two. The crop code itself is unchanged.
+
+*Caution on totals.* The survey cannot establish that the quantity
+always counts containers. A reported count may itself be a weight.
+One 2019-20 sugar cane sale expressed in tonnes accounts for about 94%
+of the sale kilograms shown for that round. Other large weights occur
+in 2016-17 cassava, 2019-20 beans and 2024-25 sugar cane and maize.
+The stated counts and amounts remain as recorded. See the ledger
+=2457-malawi-crop-other-unit.md= for the checks.
+
 * 2026-12-24 -- what households paid for inputs: =Value_purchased= (GH #2395, step 1)
 
 =plot_inputs.Value_purchased= is what the household paid, in kwacha: a blank is missing, a 0 is 0.
