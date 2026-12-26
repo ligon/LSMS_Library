@@ -482,6 +482,13 @@ a `currency` index level everywhere; `currency=None` leaves it out
 question codes, such as Malawi's `ag_h10` or Burkina Faso's `s16bq09c`, stay in local
 currency although the row carries the new label.
 
+If the table has no declared monetary columns, `Feature` warns once per call
+and leaves the result unchanged. For example, `Feature('labor')(numeraire='FX')`
+leaves `Earnings` in each country's local currency. If a monetary table lacks
+convertible columns in one country's data, the warning names that country
+and its rows retain their original currency label. Both warnings use
+`lsms_library.errors.NumeraireUnavailableWarning`.
+
 Two values are not yet checked up front, because their rules live in the
 transforms and run after each country's read: a `units=` mode the table does
 not have (`units='bogus'`) and an `age_cuts=` tuple that is not strictly

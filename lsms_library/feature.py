@@ -28,6 +28,7 @@ from .currency import CURRENCY_LEVEL, is_monetary_table
 from .paths import countries_root
 from .catalog import _is_registered
 from .errors import LabelUnavailableError, UnitsUnavailableError, PeriodUnavailableError
+from .errors import NumeraireUnavailableWarning
 from . import _parcel_operand
 from . import crop_expenditures as _crop_expenditures
 from . import population as _population
@@ -1447,8 +1448,9 @@ class Feature:
         numeraire : str, optional
             Convert monetary columns to a comparable basis -- a target column of
             ``conversion_factors.org`` (e.g. ``'PPP-2017'``).  Supersedes
-            ``currency`` (the converted frame is labelled with the target).  A
-            no-op for non-monetary tables.  See
+            ``currency`` (the converted frame is labelled with the target).
+            If the table has no monetary columns, warn once with
+            ``NumeraireUnavailableWarning`` and leave all amounts unchanged. See
             :func:`lsms_library.conversion.convert`.
         **kwargs
             Any other per-feature option the underlying
@@ -1558,7 +1560,16 @@ class Feature:
         alignment_report: dict[str, Any] = {}
         pairing_report: dict[str, Any] = {}   # GH #2032
 
-        # numeraire supersedes currency; both are no-ops for non-monetary tables.
+        # A request for conversion can otherwise leave money such as labor
+        # earnings in several currencies with no indication at all.
+        if numeraire is not None and not monetary:
+            warnings.warn(
+                f"Feature({self.table_name!r}) has no declared monetary columns. "
+                f"Nothing was converted to {numeraire!r}. Any amounts remain "
+                "in each country's local currency.",
+                NumeraireUnavailableWarning, stacklevel=2,
+            )
+        # On monetary tables numeraire supersedes currency.
         # Either way the output carries a `currency` index level (relabelled to
         # the basis token for numeraire), so widen the canonical index to keep it.
         use_numeraire = numeraire if monetary else None
