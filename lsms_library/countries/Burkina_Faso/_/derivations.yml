@@ -447,7 +447,7 @@ Burkina_Faso::sample::region-milieu-stratum:
   since: '2026-11-04'
 
 # GH #2425 (maintainer, 2026-12-24): of the 3,227 households of the 2021-22 panel
-# component, 14 have nobody left from the 2018-19 list and get an id of their own; three more
+# component, 14 have nobody left from the 2018-19 list and get an id of their own; six more
 # are corrected by name, by their people.
 Burkina_Faso::panel_ids::all-preloaded-left-not-linked:
   waves: ['2021-22']
@@ -511,16 +511,19 @@ Burkina_Faso::panel_ids::linked-by-people-not-number:
   waves: ['2021-22']
   rows: 0
   rule: >-
-    Three named exceptions to the 2018-19 number the 2021-22 cover gives (grappe_EHCVM1,
+    Six named exceptions to the 2018-19 number the 2021-22 cover gives (grappe_EHCVM1,
     menage_EHCVM1).  Household 457-40 is linked to 2018-19's (457, 96), id 457096, and not
     to (457, 85); household 166-41 to (166, 96), id 166096, and not to (166, 19): in each case
     the people are those of the first and not of the second, which the cover names.  Today's
     457-42, which the cover links to (457, 96), has none of its people and is served as
-    E2_457042.  So 2 households are linked to another number, 1 has an id of its own, and no
-    2021-22 household has the ids 457085 and 166019.
+    E2_457042.  Two hold the people of two 2018-19 households, and the id follows the head:
+    575-101 is linked to (575, 31), id 575031, and not to (575, 29); 118-111 to (118, 49), id
+    118049, and not to (118, 50).  71-91 is linked to (71, 141), id 710141, and not to (71, 140).
+    So 5 households are linked to another number, 1 has an id of its own, and no 2021-22 household
+    has the ids 457085, 166019, 575029, 118050 and 710140.
   function: lsms_library.countries.Burkina_Faso._.panel_ids:linked_by_people
   inputs: lsms_library.countries.Burkina_Faso._.panel_ids:inputs_linked_by_people
-  raw_variables: [grappe_EHCVM1, menage_EHCVM1, s01q00a, pid, s01q00aa, s01q00b_autre, s01q00d, s01q01, s01q02, s01q03c, s01q14]
+  raw_variables: [grappe_EHCVM1, menage_EHCVM1, s00q07d, s00q07e, s00q08, s01q00a, pid, s01q00aa, s01q00b_autre, s01q00d, s01q01, s01q02, s01q03c, s01q14]
   assumptions:
     - text: >-
         457-40 is 2018-19's (457, 96).  All four people of (457, 96) are there, each with the
@@ -569,12 +572,37 @@ Burkina_Faso::panel_ids::linked-by-people-not-number:
       basis: derived-from-data
       evidence: the same files and variables, 2026-12-24.
     - text: >-
-        in these three the people decide, not the number.  By name, not a rule.
+        575-101 holds people of both.  All six of (575, 31) are there within one year of birth, five
+        exactly.  Of six on the cover's roster two are marked as still there.  The household
+        follows the head.  Restricting the first comparison to those born by 2018 gives five
+        matches within one year, four exactly.
+      basis: derived-from-data
+      evidence: the same files and variables, 2026-12-24.
+    - text: >-
+        118-111 holds people of both.  All five of (118, 49) are there within one year, three
+        exactly.  Both people on the cover's roster are marked as still there.  The
+        household follows the head.
+      basis: derived-from-data
+      evidence: the same files and variables, 2026-12-24.
+    - text: >-
+        71-91 is 2018-19's (71, 141); the weakest of the six with 166-41, judged with the numbers in
+        view.  Of eight people five are there within one year and three exactly.  The best
+        other household of the grappe has two exact matches.  Of four on the cover's
+        roster three are recorded as gone.  The cover says panel, interviewed in 2018-19
+        (s00q07d), but also another
+        dwelling (s00q07e Non) and "ménage de remplacement" (s00q08).
+      basis: derived-from-data
+      evidence: the same files and variables, and Data/Panel/s00_me_bfa2021.dta, 2026-12-24.
+    - text: >-
+        in these six the people decide, not the number, and where two 2018-19 households live
+        together the head does.  By name, not a rule: 161-128 and 396-80, which also hold people of
+        two, keep the number on their cover.
       basis: modelling-choice
       evidence: >-
         maintainer, 2026-12-24 (GH #2425).  GH #2430 will set one policy for every country.
   validated_against: >-
-    tests/test_gh2425_burkina_panel_unlink.py recounts the matches from the raw rosters.
+    tests/test_gh2425_burkina_panel_unlink.py and tests/test_gh2425_ehcvm_people_links.py recount the
+    matches from the raw rosters.
   contents: 'Burkina_Faso/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
   since: '2026-12-24'
 

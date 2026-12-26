@@ -1,11 +1,12 @@
 """GH #2425: a Burkina Faso 2021-22 household with nobody left from the 2018-19 list has
-its own id, and three households are linked by their people and not by the cover's number.
+its own id, and six households are linked by their people and not by the cover's number.
 
 The 2021-22 panel component names each household's 2018-19 number; households were
 renumbered in between (GH #1245).  Maintainer, 2026-12-24: the 14 of 3,227 whose whole
 pre-loaded roster is gone get an ``E2_`` id in every 2021-22 table and leave
 ``panel_ids.json``; so does 457-42, whose number belongs to 457-40's people, and 166-41 is
-linked to the household its people are.  No 2021-22 household outside ``panel_ids.json`` may share an id with a
+linked to the household its people are, as are 575-101, 118-111 and 71-91 (whose people
+``tests/test_gh2425_ehcvm_people_links.py`` counts).  No 2021-22 household outside ``panel_ids.json`` may share an id with a
 2018-19 household.
 
 ``TestCommitted`` reads the committed files and invented covers, no microdata.
@@ -34,7 +35,8 @@ PANEL, LEFT, CROSS_SECTION = 3227, 14, 7176
 KEY = "Burkina_Faso::panel_ids::all-preloaded-left-not-linked"
 PEOPLE = "Burkina_Faso::panel_ids::linked-by-people-not-number"
 #: Linked by their people; and the household whose number went to 457-40.
-RELINKED = {"457040": "457096", "166041": "166096"}
+RELINKED = {"457040": "457096", "166041": "166096", "71091": "710141", "118111": "118049",
+            "575101": "575031"}
 DISPLACED = "457042"
 OWN = LEFT + 1
 LINKED = PANEL - OWN
@@ -112,10 +114,11 @@ class TestCommitted:
         served = list(updated[NEW].values())
         assert len(served) == len(set(served)) == PANEL
 
-    def test_the_three_by_name(self):
+    def test_the_six_by_name(self):
         _, links, own = _committed()
         assert {k: links[k] for k in RELINKED} == RELINKED and DISPLACED in own
-        assert not {"457085", "166019"} & set(links.values())    # nobody has these two ids
+        nobodys = {"457085", "166019", "575029", "118050", "710140"}
+        assert not nobodys & {*links.values(), *own.values()}
 
     def test_id_walk_can_always_tell_a_raw_frame_from_a_walked_one(self):
         updated, links, own = _committed()
@@ -174,6 +177,9 @@ class TestCommitted:
         monkeypatch.setattr(gen, "LINKED_BY_PEOPLE", {(1, 5): (1, 1)})
         with pytest.raises(AssertionError, match="served under one id"):
             gen.check(*gen.crosswalk(self.C18, self.C21, self.ROSTER)[:4])
+        monkeypatch.setattr(gen, "LINKED_BY_PEOPLE", {(1, 5): (2, 1)})
+        with pytest.raises(AssertionError, match="another grappe"):
+            gen.crosswalk(self.C18, self.C21, self.ROSTER)
         monkeypatch.setattr(gen, "LINKED_BY_PEOPLE", {(1, 1): (1, 1)})
         with pytest.raises(AssertionError, match="lost its whole"):
             gen.crosswalk(self.C18, self.C21, self.ROSTER)
@@ -223,7 +229,7 @@ class TestAgainstTheFiles:
         _, links, own = _committed()
         assert set(own) == left | {DISPLACED}
         assert set(links) == set(number(cover)) - left - {DISPLACED}
-        # Everyone but the three by name has the 2018-19 number the cover gives.
+        # Everyone but the six by name has the 2018-19 number the cover gives.
         ids = {f"{g}0{m:02d}": (g, m) for g, m in
                get_dataframe(C_DIR / OLD / "Data" / "s00_me_bfa2018.dta")[["grappe", "menage"]]
                .astype(int).itertuples(index=False)}
@@ -237,7 +243,7 @@ class TestAgainstTheFiles:
         assert counts == gen.EXPECTED
         assert (links, own) == _committed()[1:]
 
-    def test_the_people_of_the_three_by_name(self):
+    def test_the_people_of_the_first_three_by_name(self):
         """The evidence in the registry, recounted: (people then, matched within one year)."""
         then = get_dataframe(C_DIR / OLD / "Data" / "s01_me_bfa2018.dta", convert_categoricals=False)
         now = get_dataframe(C_DIR / NEW / "Data" / "Panel" / "s01_me_bfa2021.dta",
@@ -295,11 +301,12 @@ class TestAgainstTheFiles:
         heads = left["head_s01q00d"].groupby(level="i").agg(["nunique", "first"])
         assert heads["nunique"].eq(1).all() and Counter(heads["first"]) == {2: 13, 1: 1}
         ids = got[PEOPLE].reset_index()[["t", "i"]].groupby("t")["i"].agg(set)
-        assert ids[NEW] == {"457096", "166096", "E2_457042"}
-        assert ids[OLD] == {"457085", "457096", "166019", "166096"}
-        # The head's own code, not another member's: two heads are on the list, so blank.
+        assert ids[NEW] == {*RELINKED.values(), "E2_457042"}
+        assert ids[OLD] == {*RELINKED.values(), "457085", "166019", "575029", "118050", "710140"}
+        # The head's own code, not another member's: four heads are on the list, so blank.
         heads = got[PEOPLE].xs(NEW, level="t")["head_s01q00d"].fillna(0).groupby(level="i").agg(set)
-        assert heads.to_dict() == {"457096": {0}, "166096": {0}, "E2_457042": {2}}
+        assert heads.to_dict() == {"457096": {0}, "166096": {0}, "710141": {0}, "575031": {0},
+                                   "118049": {2}, "E2_457042": {2}}
 
     def test_no_served_id_outside_the_crosswalk_is_a_2018_19_id(self):
         """`sample`, a YAML table, and two 2021-22 script tables."""

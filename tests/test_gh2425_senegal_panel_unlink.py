@@ -5,7 +5,9 @@ Both waves build ``i`` from ``(grappe, menage)``, so a recurring number is one i
 Maintainer, 2026-12-24: the 69 whose whole pre-loaded roster is gone and 6 of the 10 with no
 pre-loaded roster get an ``E2_`` id in every 2021-22 table; the other 4 are linked by name,
 the 225 with somebody left stay linked, and three households are linked to the 2018-19
-household whose people they have: 585003 and 585010 crosswise, 404003 to 404012.  All links
+household whose people they have: 585003 and 585010 crosswise, 404003 to 404012.  Ten with a
+number 2018-19 does not use are linked by their people, and 276005, whose people are others, has
+an id of its own (``tests/test_gh2425_ehcvm_people_links.py`` has their evidence).  All links
 are listed in ``panel_ids.json``.  No 2021-22 household outside ``panel_ids.json`` may share
 an id with a 2018-19 household.
 
@@ -34,8 +36,14 @@ PREFIX = "E2_"
 PEOPLE = {"404003": "404012", "585003": "585010", "585010": "585003"}
 SWAPPED = {"585003", "585010"}
 NAMES = {"368003", "368006", "495005", "539008"}
-FLAGGED, REMAIN, LEFT, NO_ROSTER = 6125, 225, 69, 6
-LINKED, OWN = FLAGGED + REMAIN + len(NAMES) + len(PEOPLE), LEFT + NO_ROSTER
+#: Ten with a new number: 2021-22 number -> 2018-19 id.  And one that has other people.
+FOUND = {"84013": "84002", "105014": "105005", "115013": "115008", "316013": "316011",
+         "421013": "421010", "446013": "446010", "446014": "446008", "456014": "456009",
+         "571014": "571005", "577013": "577009"}
+OTHERS = "276005"
+FLAGGED, REMAIN, LEFT, NO_ROSTER = 6124, 225, 69, 6
+LINKED = FLAGGED + REMAIN + len(NAMES) + len(PEOPLE) + len(FOUND)
+OWN = LEFT + NO_ROSTER + 1
 KEYS = {"all-preloaded-left-not-linked": LEFT,
         "no-preloaded-roster-not-linked": NO_ROSTER,
         "no-preloaded-roster-linked-by-name": len(NAMES),
@@ -96,9 +104,9 @@ class TestCommitted:
     def test_the_two_files(self):
         updated, links, own = _committed()
         assert set(updated) == {OLD, NEW} and updated[OLD] == {}
-        assert (len(links), len(own)) == (LINKED, OWN) == (6357, 75)
+        assert (len(links), len(own)) == (LINKED, OWN) == (6366, 76)
         assert {"29003", "539010", "400012"} <= set(own) and all(links[k] == k for k in NAMES)
-        assert {k: v for k, v in links.items() if k != v} == PEOPLE
+        assert {k: v for k, v in links.items() if k != v} == PEOPLE | FOUND and OTHERS in own
         assert "404003" not in links.values() and all(k.isdecimal() for k in links)
         assert all(updated[NEW][k] == v for k, v in links.items())
         assert all(v == PREFIX + k and k.isdecimal() for k, v in own.items())
@@ -106,8 +114,8 @@ class TestCommitted:
     def test_id_walk_can_always_tell_a_raw_frame_from_a_walked_one(self):
         updated, links, own = _committed()
         raw_only, walked_only, chained = _walk_partition(updated[NEW])
-        assert raw_only == frozenset(own) | {"404003"}
-        assert walked_only == frozenset(own.values()) | {"404012"}
+        assert raw_only == frozenset(own) | {"404003"} | frozenset(FOUND)
+        assert walked_only == frozenset(own.values()) | {"404012"} | frozenset(FOUND.values())
         assert chained == SWAPPED
 
     def test_a_frame_of_the_swapped_two_alone_is_refused_unless_said_to_be_raw(self):
@@ -153,9 +161,9 @@ class TestCommitted:
         links, own, base, cur, counts = gen.crosswalk(self.COVER_18, self.COVER_21, self.ROSTER)
         assert links == {"1001": "1001", "1002": "1002"}
         assert own == {k: PREFIX + k for k in ("2001", "3001", "4001")}
-        assert counts == {"linked_by_people": 0, "panel": 1, "members_remain": 1,
-                          "all_preloaded_left": 2, "no_preloaded_roster": 1,
-                          "linked_by_name": 0, "new_key": 1, "linked": 2}
+        assert counts == {"linked_by_people": 0, "other_people": 0, "panel": 1,
+                          "members_remain": 1, "all_preloaded_left": 2, "no_preloaded_roster": 1,
+                          "linked_by_name": 0, "found_by_people": 0, "new_key": 1, "linked": 2}
         gen.check(links, own, base, cur)
 
     def test_the_name_links_only_a_household_without_a_preloaded_roster(self, gen):
@@ -171,11 +179,13 @@ class TestCommitted:
         assert set(links) == {"495001"} and set(own) == {"495005", "495006"}
 
     def test_a_household_linked_by_people_leaves_the_ordinary_rule(self, gen, monkeypatch):
-        """(1,1), flagged panel, and (2,1), all gone, changed places."""
-        monkeypatch.setattr(gen, "LINKED_BY_PEOPLE", {(1, 1): (2, 1), (2, 1): (1, 1)})
-        links, own, base, cur, counts = gen.crosswalk(self.COVER_18, self.COVER_21, self.ROSTER)
-        assert links == {"1001": "2001", "1002": "1002", "2001": "1001"}
-        assert set(own) == {"3001", "4001"} and counts["linked_by_people"] == 2
+        """(1,1), flagged panel, and (1,2), here all gone, changed places."""
+        roster = self.ROSTER.assign(s01q00aa=[1, 2, 2, 2, None, None, 2, 2])
+        assert "1002" in gen.crosswalk(self.COVER_18, self.COVER_21, roster)[1]
+        monkeypatch.setattr(gen, "LINKED_BY_PEOPLE", {(1, 1): (1, 2), (1, 2): (1, 1)})
+        links, own, base, cur, counts = gen.crosswalk(self.COVER_18, self.COVER_21, roster)
+        assert links == {"1001": "1002", "1002": "1001"}
+        assert set(own) == {"2001", "3001", "4001"} and counts["linked_by_people"] == 2
         gen.check(links, own, base, cur)
         monkeypatch.setattr(gen, "LINKED_BY_PEOPLE", {(1, 1): (1, 2)})
         with pytest.raises(AssertionError, match="served under one id"):
@@ -249,8 +259,9 @@ class TestAgainstTheFiles:
         assert (len(remain), len(left), len(none)) == (REMAIN, LEFT + 1, NO_ROSTER + len(NAMES))
         _, links, own = _committed()
         assert none & set(links) == NAMES and left & set(links) == {"585003"}
-        assert set(links) == panel | remain | NAMES | set(PEOPLE)
-        assert set(own) == (left | none) - NAMES - set(PEOPLE)
+        assert set(links) == (panel - {OTHERS}) | remain | NAMES | set(PEOPLE) | set(FOUND)
+        assert set(FOUND) <= nouveau - base and OTHERS in panel
+        assert set(own) == ((left | none) - NAMES - set(PEOPLE)) | {OTHERS}
 
     @pytest.fixture(scope="class")
     def rosters(self, files):
@@ -299,6 +310,7 @@ class TestAgainstTheFiles:
         """The files do not show that another family moved in: s01q00d, 1 new, 2 forgotten."""
         roster = files[2]
         by, (_, links, own) = _ids(roster), _committed()
+        del own[OTHERS]                                       # its head is on the list
         listed = set(by[roster["s01q00aa"].notna()])
         left, here = by.isin(set(own) & listed), roster["s01q00aa"].ne(2)
         head = here & roster["s01q02"].eq(1)
