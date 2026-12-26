@@ -72,7 +72,8 @@ EXPECTED_TOTALS = {
     # Exclude the repeated health total (507). Three corrected 2019-20 purchases
     # lower expenditure by a further 35,500. See UGANDA_FROM_MEMBERS.
     ('Uganda', '2018-19'): 662481985.0,
-    ('Uganda', '2019-20'): 670077300.0,
+    # Two further health purchases without member spending account for 27,000.
+    ('Uganda', '2019-20'): 670050300.0,
     ('Nigeria', '2010Q3'): 124489779.1,  # GH #2161: s8q4 999 served as recorded (2026-12-22)
     ('Nigeria', '2011Q1'): 264207232.0,
     ('Nigeria', '2012Q3'): 308827687.0,
@@ -372,6 +373,7 @@ def test_the_one_item_that_is_too_high():
             'by-1': ((101., 20.), 101., 120., (100., 20.)),
             'gap-off-by-one': ((100., 20.), 100., 51., (30., 20.)),
             'gap-within-one': ((100., 20.), 100., 50.5, (30., 20.)),
+            'no-item-answer': ((100., 20.), 100., 20., (None, 20.)),
             'not-in-module': ((100., 20.), 100., 20., None)}
     rows = pd.DataFrame([(h, c, v, b) for h, ((one, two), bought, total, _) in said.items()
                          for c, v, b in ((1, one, bought), (2, two, two), (9, total, total))],
@@ -383,6 +385,8 @@ def test_the_one_item_that_is_too_high():
     none = derive_item_from_members(rows[rows['h'] == 'two-differ'], 'h', 'item', 'amount',
                                     'bought', 9, module)
     assert none.empty
+    assert derive_item_from_members(rows.iloc[:0], 'h', 'item', 'amount', 'bought', 9, module).empty
+    assert derive_item_from_members(rows, 'h', 'item', 'amount', 'bought', 9, module.iloc[:0]).empty
 
 
 #: Households whose education total is contradicted, and what it holds beyond the items.
@@ -524,6 +528,47 @@ def test_uganda_item_from_members(built, group, wave):
         assert members.reindex(ids).eq(served.reindex(ids)).all(), label
         assert bill['bought'].reindex(ids).eq(was.reindex(ids)).all(), label
         assert bill['recorded'].reindex(ids).eq(was.reindex(ids)).all(), label
+
+
+#: Omitted purchases, UGX and eligible member lines with spending.
+UGANDA_NOT_WITH_MEMBERS = {
+    ('health', '2019-20'): (2, 27_000, 3),
+}
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('group, wave', sorted(UGANDA_NOT_WITH_MEMBERS))
+def test_uganda_item_not_with_members(built, group, wave):
+    """Only the disputed item is absent, and the original member answers are recoverable."""
+    import lsms_library as ll
+    code, items, _ = UGANDA_TOTALS[group]
+    key = f'Uganda::nonfood_expenditures::{group}-item-not-with-members'
+    df = _frame(built, 'Uganda').xs(wave, level='t', drop_level=False)
+    inputs = ll.Country('Uganda').derivation_inputs(key, wave=wave)
+    said = _recorded_items(inputs)
+    total = said[said['code'] == code].groupby('i')['recorded'].sum()
+    said = said[(said['code'] != code) & said['recorded'].gt(0)]
+    was = said.groupby('i')['recorded'].agg(['size', 'sum'])
+    j = df.index.get_level_values('j')
+    rows = df[j.isin(items | {REST[group]}) & df.index.get_level_values('i').isin(total.index)]
+    assert rows['Derivation'].isna().all()
+    now = rows.groupby(level='i')['Expenditure'].agg(['size', 'sum'])
+    assert (was['size'] - now['size']).eq(1).all() and (now['sum'] - total).abs().max() < 1
+    sources = _member_items(group, wave)
+    answer = 'h5q12g'
+    checked = 0
+    for label, (item, column) in sources.items():
+        recorded = said[said['code'] == item].groupby('i')[['recorded', 'bought']].sum()
+        served = rows[rows.index.get_level_values('j') == label].groupby(level='i')['Expenditure'].sum()
+        assert served.eq(recorded['recorded'].reindex(served.index)).all()
+        absent = recorded.index.difference(served.index)
+        assert recorded.loc[absent, 'bought'].eq((was['sum'] - now['sum']).reindex(absent)).all()
+        for household in absent:
+            members = inputs.loc[inputs.index.get_level_values('i') == household].dropna(subset=[answer])
+            assert len(members) and members[answer].sum() == total.loc[household]
+            assert members[column].eq(0).fillna(False).all()
+            checked += len(members)
+    assert (len(now), (was['sum'] - now['sum']).sum(), checked) == UGANDA_NOT_WITH_MEMBERS[group, wave]
 
 
 @pytest.mark.requires_s3

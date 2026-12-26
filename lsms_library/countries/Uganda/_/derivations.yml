@@ -1080,7 +1080,8 @@ Uganda::nonfood_expenditures::health-not-itemised:
     spending (code 507) minus the sum of its health items (501 to 506 and 5041), where that is
     positive.  Amounts are purchases, own production and gifts added up.  Where the total
     equals the items or is below them there is no such row, and the items are served as
-    recorded, except one that is too high (Uganda::nonfood_expenditures::health-item-from-members).
+    recorded except for a single purchase replaced or removed by the member check
+    (health-item-from-members or health-item-not-with-members).
   function: lsms_library.countries.Uganda._.uganda:derive_not_itemised
   inputs: lsms_library.countries.Uganda._.uganda:inputs_health_not_itemised
   raw_variables: [CEC02, CEC05, CEC07, CEC09]
@@ -1106,8 +1107,9 @@ Uganda::nonfood_expenditures::health-not-itemised:
         of these items are probably too high.  It asks the same items, and in 20 of those 21
         exactly one differs: by the whole gap in 18, and twice the module's amount in 8.  In 3 of the
         18 the item was only bought and the positive module sum replaces it
-        (Uganda::nonfood_expenditures::health-item-from-members).  All other amounts are served
-        as recorded; 2018-19 releases no such variables.  As recorded, the items exceed the total
+        (Uganda::nonfood_expenditures::health-item-from-members).  Two further purchases
+        are omitted (health-item-not-with-members).  The rest are unchanged.
+        The 2018-19 release lacks the member amounts.  As recorded, the items exceed the total
         by UGX 2,708,700 (2018-19) and 386,882 (2019-20).
   contents: 'Uganda/_/CONTENTS.org, "The health total is not an item"'
   since: '2026-12-24'
@@ -1121,7 +1123,7 @@ Uganda::nonfood_expenditures::health-item-from-members:
     only where (1) exactly one item differs from the module, by 1 shilling or more; (2) the items
     exceed the recorded total (code 507) by exactly the excess of that item, less than 1 shilling
     apart; and (3) the item was only bought, with nothing from own stock or received free.  All
-    other items are served as recorded.  derivation_inputs returns the household's health rows
+    other items in that household are served as recorded.  derivation_inputs returns the household's health rows
     with the recorded amounts, and after them member rows with a nonzero expense.
   function: lsms_library.countries.Uganda._.uganda:derive_item_from_members
   inputs: lsms_library.countries.Uganda._.uganda:inputs_health_item
@@ -1148,6 +1150,35 @@ Uganda::nonfood_expenditures::health-item-from-members:
         whole excess.
   contents: 'Uganda/_/CONTENTS.org, "One item that is too high"'
   since: '2026-12-24'
+
+Uganda::nonfood_expenditures::health-item-not-with-members:
+  waves: ['2019-20']
+  rows: 0
+  columns: [Expenditure]
+  rule: >-
+    A DELETION. Omit a purchase when the members explicitly report zero for that
+    item and it alone explains the excess over the positive health total (507).
+    Use the one-purchase check in health-item-from-members. The table serves
+    positive amounts only. derivation_inputs returns the recorded health rows
+    and the member lines with spending, including the item zeros.
+  function: lsms_library.countries.Uganda._.uganda:derive_item_from_members
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_health_item_dropped
+  raw_variables: [CEC02, CEC05, CEC07, CEC09, h5q12a, h5q12b, h5q12c, h5q12d, h5q12e, h5q12f]
+  assumptions:
+    - text: The member responses and total outweigh the household item.
+      basis: modelling-choice
+      evidence: >-
+        Two households. Other purchases sum to UGX 22,000, exactly their totals.
+        Keeping the two disputed items would add UGX 27,000. The maintainer
+        approved the exclusions on 2026-12-26.
+    - text: A zero at this question is a reported answer.
+      basis: questionnaire
+      evidence: >-
+        2019-20 pp. 8-9, GSEC5 Q12. The form says "IF NOTHING WAS SPENT, WRITE 0".
+        All three eligible members report zero on the disputed items. Six others
+        skip the module's cost questions because they report no illness or injury.
+  contents: 'Uganda/_/CONTENTS.org, "One item that is too high"'
+  since: '2026-12-26'
 
 Uganda::nonfood_expenditures::health-total-not-served:
   waves: ['2018-19', '2019-20']

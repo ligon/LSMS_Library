@@ -29,3 +29,11 @@
   remain as recorded.
 - Check the four raw pairs and the public table before and after, including
   untouched waves, return keys, input lines and cache invalidation.
+
+## Two health purchases with recorded zeros
+
+- The 2019-20 illness module has explicit zeros for the disputed items on all
+  three eligible lines. The other purchases sum to the recorded totals.
+  On 2026-12-26 the maintainer confirmed excluding these two lines (UGX 27,000).
+- A missing answer cannot justify an omission by itself. Sum the original item
+  cells with `min_count=1`, and keep those zeros in the replay of the inputs.

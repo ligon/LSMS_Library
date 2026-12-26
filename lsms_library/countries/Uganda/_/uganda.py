@@ -1702,7 +1702,7 @@ def derive_not_itemised(rows, hhid, item, value, total, parts, module=None, cont
 
     ``rows`` has one amount per (household, item).  Returns total minus the sum of ``parts``
     where that is positive.  A total equal to its parts, or below them, leaves nothing: the
-    parts are served as they are.  With ``module`` (see ``total_contradicted``) a total that
+    one-purchase check is separate. With ``module`` (see ``total_contradicted``) a total that
     the member questions contradict leaves nothing either; ``contradicted=True`` returns
     those households instead."""
     amount = rows.groupby([hhid, item])[value].sum(min_count=1).reset_index()
@@ -1728,8 +1728,8 @@ def derive_item_from_members(rows, hhid, item, value, bought, total, module):
     - the item was only bought.  The module asks what the household spent, so an amount
       received free or taken from own stock says nothing about an error.
 
-    Households absent from the module are excluded. A zero item sum can also mean
-    that all its member cells are blank. The caller decides which sums to serve."""
+    An absent household or a missing amount for the disputed item cannot supply a
+    replacement. A reported zero removes the purchase from this positive-only table."""
     amount = rows.groupby([hhid, item])[[value, bought]].sum()
     whole = amount[value].unstack(item).fillna(0)
     other = (amount[value] - amount[bought]).unstack(item).fillna(0)
@@ -1744,7 +1744,10 @@ def derive_item_from_members(rows, hhid, item, value, bought, total, module):
              & (excess.sum(axis=1) - over).abs().lt(1))
     found = excess[right].stack().dropna().index
     free = other.reindex(columns=codes, fill_value=0).stack()
-    return said.stack().reindex(found[free.reindex(found).eq(0).to_numpy()])
+    # A blank contributes nothing to the comparison but cannot by itself justify
+    # deleting a purchase. Take the replacement from the original member sums.
+    chosen = found[free.reindex(found).eq(0).to_numpy()]
+    return module.stack().reindex(chosen).dropna()
 
 
 def _module_total(fn, module):
@@ -1759,7 +1762,7 @@ def _module_items(fn, module):
     rows = get_dataframe(fn, convert_categoricals=False)
     answers = pd.DataFrame({code: pd.to_numeric(rows[name], errors='coerce')
                             for code, name in module['items'].items()})
-    return answers.groupby(rows[module['hhid']]).sum()
+    return answers.groupby(rows[module['hhid']]).sum(min_count=1)
 
 
 def nonfood_expenditures(*, last_365_days=None, **last_30_days):
@@ -1880,7 +1883,8 @@ def _nonfood_section(fn='', purchased=None, away=None, produced=None,
             fixed = derive_item_from_members(df, 'HHID', 'itmcd', 'total', 'purchased',
                                              total['total'], _module_items(total['module_fn'],
                                                                            asked))
-            fixed = fixed[fixed > 0]
+            if total['total'] != 507:
+                fixed = fixed[fixed > 0]
             pairs = pd.MultiIndex.from_frame(df[['HHID', 'itmcd']])
             fixed = fixed.rename('total').rename_axis(['HHID', 'itmcd']).reset_index()
             df = pd.concat([df[~pairs.isin(pd.MultiIndex.from_frame(fixed[['HHID', 'itmcd']]))],
@@ -1932,15 +1936,14 @@ def _recorded_total_rows(group, wave, which):
 
     ``which`` is ``'not-itemised'`` (every row of the group in the households with a
     served remainder), ``'contradicted'`` (the same for the households whose remainder is not
-    served, see ``total_contradicted``), ``'from-members'`` (the same for households where
-    one purchase is served at the members' positive sum, followed by the members' rows
-    with spending, see ``derive_item_from_members``) or ``'total'`` (every recorded total).
-    Households are
-    chosen on the read the build makes, with the missing codes decoded."""
+    served, see ``total_contradicted``), ``'from-members'`` or ``'not-with-members'`` (a
+    purchase replaced or removed by ``derive_item_from_members``, followed by member
+    lines with spending) or ``'total'`` (every recorded total). Select households using
+    the same decoded amounts as the build. Return the original answers."""
     from lsms_library import missing_codes as _mc
     from lsms_library.paths import countries_root
     rounds = RECORDED_TOTALS[group]
-    by_member = which == 'from-members'
+    by_member = which in ('from-members', 'not-with-members')
     if by_member:
         rounds = {w: spec for w, spec in rounds.items() if 'module' in spec}
     if wave is not None and wave not in rounds:
@@ -1973,7 +1976,8 @@ def _recorded_total_rows(group, wave, which):
                 read = read.assign(**{item: pd.to_numeric(read[item], errors='coerce')})
                 fixed = derive_item_from_members(read, hhid, item, 'amount', values[0],
                                                  spec['total'], module)
-                households = fixed[fixed.gt(0)].index.get_level_values(0)
+                chosen = fixed.gt(0) if which == 'from-members' else fixed.eq(0)
+                households = fixed[chosen].index.get_level_values(0)
             else:
                 households = derive_not_itemised(
                     read, hhid, item, 'amount', spec['total'], spec['parts'], module,
@@ -2033,6 +2037,11 @@ def inputs_health_item(wave=None):
     """The health rows and the illness module's answers of each household with an item served
     at the module's amount."""
     return _recorded_total_rows('health', wave, 'from-members')
+
+
+def inputs_health_item_dropped(wave=None):
+    """The health purchases omitted because the member answers are zero."""
+    return _recorded_total_rows('health', wave, 'not-with-members')
 
 
 def inputs_education_total(wave=None):

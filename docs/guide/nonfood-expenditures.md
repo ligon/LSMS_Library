@@ -249,12 +249,15 @@ item, and `Derivation` identifies the correction. We leave purchases that includ
 a gift or own stock unchanged. The rule uses members’ item amounts. In one case
 the sum of their separate totals differs from the household total by UGX 500.
 
-You can retrieve the household amounts and the member reports with spending.
+Two further health purchases would put item sums above the reported totals
+by UGX 27,000. All three eligible members explicitly reported zero on the
+items in question. We omit the purchases. The original answers remain available.
 
 ```python
 uga = ll.Country('Uganda')
 uga.derivation_inputs('Uganda::nonfood_expenditures::education-item-from-members')
 uga.derivation_inputs('Uganda::nonfood_expenditures::health-item-from-members')
+uga.derivation_inputs('Uganda::nonfood_expenditures::health-item-not-with-members')
 ```
 
 Some items have another name here than in the released files, because the amounts contradict the

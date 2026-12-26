@@ -5095,7 +5095,7 @@ equals the sum of the other six in 1,373 of 1,600 households in 2018-19 and 1,70
 In 2019-20 the 23 households with a total below their items can be checked against the illness module.
 In 21 it agrees with the total, and exactly one item differs from it: by the whole gap in 18, and twice
 the module's amount in 8.  In 3 of the 18 the module's positive sum replaces the purchase
-(“One item that is too high” below).
+and in 2 more explicit zeros remove it (“One item that is too high” below).
 
 In 2019-20 the excess is spending the household "cannot break down" (=h5q12f_1=), exactly so in 67 of
 the 73 households.  =GSEC15C= has no item for it, so it is real spending that only the total holds.
@@ -5280,7 +5280,7 @@ One 2015-16 education sum is UGX 500 lower.
 | item lowered: households            |                21 |                40 |                14 |              3 |
 | ... recorded, UGX                   |        14,900,000 |         9,620,100 |         1,233,500 |        109,500 |
 | ... served, UGX                     |        11,779,100 |         5,329,600 |           570,700 |         74,000 |
-| no positive member sum, retained    |                 7 |                 2 |                 0 |              2 |
+| no positive member sum             |                 7 |                 2 |                 0 |              2 |
 | ... recorded, UGX                   |         1,101,000 |            70,000 |                 0 |         27,000 |
 | other cases left as recorded        |               134 |                57 |                13 |             18 |
 | ... own stock or free in the item   |                 1 |                 7 |                 1 |             13 |
@@ -5295,7 +5295,9 @@ One 2015-16 education sum is UGX 500 lower.
   individual Q15 items has a recorded zero.  The 30 other members fall outside the attendance gate.
   Both health cases have recorded zeros for the disputed item from all three eligible members.
   Six other members skipped the questions because they reported no illness or injury (2019-20 pp. 8–9).
-  Each household total equals the sum of all the other items.  These 11 purchases remain as recorded.
+  Each household total equals the sum of all the other items.  On 2026-12-26 the maintainer confirmed
+  that the two health purchases should be omitted.  Keeping them would give UGX 49,000 versus
+  UGX 22,000 recorded in total.  The nine education purchases remain as recorded.
 - /Own stock or free./  In 20 of these 22 cases that component accounts for the whole excess.
   In 10 (8 health and 2 education) it equals the amount bought.  The member reports cannot distinguish
   a gift from a duplicate entry.  We retain the household figures.
@@ -5303,7 +5305,8 @@ One 2015-16 education sum is UGX 500 lower.
   interviewer to write 1 in the relevant item columns.  The rule leaves these cases alone.
 - Read the recorded household amounts and the member lines with spending through =derivation_inputs=
   using =Uganda::nonfood_expenditures::education-item-from-members= or
-  =Uganda::nonfood_expenditures::health-item-from-members=.
+  =Uganda::nonfood_expenditures::health-item-from-members=.  The two exclusions have no row.
+  Use =Uganda::nonfood_expenditures::health-item-not-with-members= to see their inputs.
 
 ** Item codes that no form names
 
