@@ -436,6 +436,10 @@ Data Scheme:
     # then it was copied onto plot rows.  A 2014-15 pair whose s2dq08
     # is unanswered on every line but records a positive quantity bought is
     # served as bought (ruling 2026-12-22).
+    # 2014-15, the maintainer's rule for the round (2026-12-24, GH #2482,
+    # CONTENTS.org): a number code or 'Manquant' makes only that answer missing,
+    # and the line stays, so a row can have no amount and no answer at all.  An
+    # organic plot row whose acquisition mode is 'Manquant' has Purchased NA.
     # Improved is set on seed rows (s1eq04 / s11cq10).
     #
     # Applied = the survey's REPORTED plot-level group use answer (s2cq21 /
@@ -483,6 +487,9 @@ Data Scheme:
     # What the household paid, CFA (GH #2214, ruling U11 2026-12-21, Uganda's
     # column): 2017-18 seed rows, s11cq13 "Montant payé pour ces semences", and
     # 2017-18 Farm-level rows, s7bq09c, the s7b purchase's value (ruling P8);
+    # 2014-15 seed rows, s1eq06, spent on that seed (GH #2482, 2026-12-24).  No
+    # seed row of either round says how much was BOUGHT: Quantity beside the payment
+    # is what was USED on the plot, so payment over Quantity is no price;
     # 2014-15 Farm-level rows, s2dq09c, its codes 99,999 / 999,998 / 999,999
     # decoded per line at the read (tier B; rulings (c) and 2, 2026-12-22;
     # 999,998 since the round-3 review of PR #2260, R1); EHCVM s16b rows

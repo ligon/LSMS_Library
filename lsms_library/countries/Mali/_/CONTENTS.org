@@ -5207,7 +5207,8 @@ The served table:
   - True 1,627: Urea 674, DAP 339, Other inorganic 281, Manure 139, NPK 108, Compost 54, Other
     organic 32 (the 1,624 Oui pairs and the 3 unanswered positive ones).
   - False 1,591: the 1,689 less 98 pairs with no positive plot quantity.
-  - NA 19, each recording 0.
+  - NA 19, each recording 0.  /49 since 2026-12-24, so 3,267 rows in all (GH #2482, below): the 30
+    pairs whose only line answers =Manquant= and records no amount have their row now./
 - =Quantity_purchased= is 324,610.5 on the 1,592 True rows with an amount (324,077.5 on 1,589
   Oui pairs, 533 on the 3 unanswered ones), and 0 on the 19 NA rows.  That is s2d's own total,
   matched pair by pair and household by household (862 households).
@@ -5231,7 +5232,8 @@ added and 3 plot rows gone.
   True, 1,127 False; Urea 2,152, DAP 902, Other inorganic 548, NPK 476).  =Quantity_purchased=
   goes to NA on 3,420 rows.
 - No inorganic plot row now carries =Purchased= (11,313 rows).  Organic plot rows keep their
-  own answer (3,600 False, 419 True).
+  own answer (3,600 False, 419 True).  /3,328 False since 2026-12-24 (GH #2482, below): 272 of
+  the 3,600 were =Manquant=, which is no answer./
 - No other column or index moves.  2017-18, 2018-19 and 2021-22 are frame-equal.
 
 *Round 4 (2026-12-22), cold, against the round's merge base (=44c60bdda=: GitHub development
@@ -5256,7 +5258,8 @@ Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= 
 - =EACI14_326006= and =EACI14_326009= (F3): each purchase is now served once, at its recorded
   amount.
   - 326006: Urea 900 kg (270,000 CFA) and Other inorganic 1,750 kg (525,000).  Its DAP line
-    records the 9,999 and 999,999 codes and no =s2dq08= answer, so it has no row.
+    records the 9,999 and 999,999 codes and no =s2dq08= answer, so it has no row.  /It has one
+    since 2026-12-24, with nothing on it (GH #2482, below)./
   - 326009: Urea 1,750 kg and DAP 2,000 kg, with values recorded as 0.
   Their plot applications still sum several =s2c= lines on one plot key (326006 =1_1= DAP 401.5,
   over six lines).  That is the repeated-key collapse recorded in the =s2c= repeats paragraph
@@ -5290,7 +5293,118 @@ Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= 
   Manure 32; =Charretée= Manure 89; re-measured after ruling 3).  It files no report on the
   served data.  As a positive control, one =Kg= Urea purchase set to 1,000 times its cell's p90
   (400 kg) is named.  Under =LSMS_QUANTITY_STRICT= 2014-15 still raises, on the 53 =Quantity=
-  offenders it already had.
+  offenders it already had.  /2 since 2026-12-24 (GH #2482, next entry): 51 of the 53 were the
+  code 9,999.9./
+
+
+* 2026-12-24 -- 2014-15: the rule for missing answers, and =plot_inputs= (GH #2482)
+
+*The rule, for every table of this round* (maintainer, 2026-12-24):
+1. Number codes always mean missing, in any quantity or payment: 999.9, 9,999, 9,999.9, 99,999,
+   999,998, 999,999, and the variants 999.8 and 9,999.8.
+2. "Manquant" always means missing, never "no".
+3. Only that answer becomes missing.  The line stays.
+99 and 999 are not in the rule; they are left as they are treated today.
+
+This entry applies it to =plot_inputs=.  The other tables of the round are not done.
+
+*The idiosyncrasy.*  EAC-I 2014-15 writes a missing amount in several ways, sometimes on one plot:
+9,999 and 9,999.9, and in one household also 9,999.8 and 999.8.  The last three are in
+single precision in the files (9999.900390625).  The script blanked 9,999 only, and dropped a
+row when nothing else was recorded on it.  So one spelling was served as an amount and another
+took the line out of the table.  And "how did you obtain this manure" answered =Manquant= was
+served as =Purchased= False.
+
+*What changed.*  Nine tier-B decisions in =_/missing_codes.yml=, decoded by =get_dataframe=, each
+with its evidence.  Lines of the files that hold a code, and what was served before:
+
+| input               | variable  | 9,999 | 9,999.9 | others | lines | served with the code | served empty | no row |
+|---------------------+-----------+-------+---------+--------+-------+----------------------+--------------+--------|
+| Seed                | =s1eq05a= |   299 |      81 |        |   380 |                   81 |          160 |    139 |
+| Manure              | =s2cq08a= |     8 |      19 |        |    27 |                   19 |              |      8 |
+| Compost             | =s2cq14a= |     3 |       4 |        |     7 |                    4 |              |      3 |
+| Other organic       | =s2cq20a= |    10 |      13 |        |    23 |                   13 |              |     10 |
+| Urea                | =s2cq25a= |     5 |       2 |        |     7 |                    2 |              |      5 |
+| DAP                 | =s2cq25c= |     1 |       3 |      1 |     5 |                    4 |              |      1 |
+| NPK                 | =s2cq25e= |     2 |       1 |      3 |     6 |                    4 |              |      2 |
+| Other inorganic     | =s2cq25g= |     2 |       2 |      3 |     7 |                    5 |              |      2 |
+| Other phytosanitary | =s2cq29g= |     1 |         |        |     1 |                      |              |      1 |
+|---------------------+-----------+-------+---------+--------+-------+----------------------+--------------+--------|
+| all                 |           |   331 |     125 |      7 |   463 |                  132 |          160 |    171 |
+
+All 463 have their row now, with =Quantity= NA.  Measured cold against =1f2ab43e6=, 2014-15:
+- 132 amounts become missing;
+- 171 plot rows are new, the last column of the table;
+- =Purchased= goes from False to NA on 272 plot rows (Manure 148, Compost 42, Other organic 82).
+  Of these, 83 stand beside a real positive amount.  The 21 new rows of the same three inputs
+  answer =Manquant= too;
+- 30 Farm-level rows are new.  They are purchase lines (=EACIS2D_p2.dta=) of an input the
+  household used, where "did you buy" is =Manquant= and the quantity and the value are codes.
+Rows go from 309,317 to 309,518.  The other waves and the other 28 tables do not move.
+
+*What a row without an amount says.*  Only that the line exists.  On 47 of the 83 plot lines the
+answer on use is =Manquant= too; on the other 36 it is Oui.  Do not count such a row as a use.
+The seed roster lists the crops of a plot and does not ask about use.
+
+*Where the purchase file says "bought".*  For 48 of the 293 =Manquant= answers (Manure 28, Compost
+10, Other organic 10) =s2d= says that the household bought the input.  The plot row still serves
+NA.  The question is how the manure of this plot was obtained, and =s2d= does not name a plot; the
+purchase stands on the household's Farm-level row (=Purchased= True, with its quantity and value).
+
+*How.*  =2014-15/_/plot_inputs.py= marks a line that held a code (=_recorded_answer=, the marker of
+the recorded "did not buy" rows), and a =s2d= pair with a =Manquant= answer, so that
+=mali.plot_inputs_finalize= keeps the row.  A plot line that held a code counts as an application
+of the input when a "did not buy" is served, as it did while 9,999.9 was an amount: three manure
+rows depend on this rule, and all three plots answer
+Oui on use.  Review finding F2 above counts 7 "did not buy" pairs with only a code on their plots;
+counted again from the files there is one without a row (Manure, 99).
+
+*Left as they are.*
+- 99 and 999: an amount of 99 (Manure 4 lines, Urea 1) or 999 (Other phytosanitary 1) with nothing
+  else recorded still has no row.
+- The answer on the use of inorganic fertilizer or phytosanitary products is =Manquant= on 129 and
+  33 plots.  That answer names no input, so such a plot has no row for the question, as the 210
+  plots without an answer have none.  Its amounts all have their rows.
+- Site Q now flags two amounts of the wave, down from 53. These are 8,000 sacks
+  of manure and 2,004 carts of urea.
+
+
+* 2026-12-24 -- 2014-15 =plot_inputs=: what was spent on seed is =Value_purchased= (GH #2482)
+
+*The idiosyncrasy.*  The seed roster (=EACIS1E_p2.dta=, form 1E) asks what was spent on the seed of
+each plot and crop, "Combien avez vous dépensez pour l'achat des semences?" (=s1eq06=).  It asks
+neither whether seed was bought nor how much.  The script said that purchases are not asked here,
+and served the payment nowhere.
+
+*What changed.*  =s1eq06= is =Value_purchased= on the row of that seed, as in 2017-18.  The 10,018
+lines of the file:
+
+| recorded              |  lines | served          |
+|-----------------------+--------+-----------------|
+| an amount above 2 CFA |  3,376 | 17,345,167 CFA  |
+| 0                     |  5,808 | 0               |
+| blank                 |     35 | NA              |
+| 999,999               |    734 | NA              |
+| 999,998               |     13 | NA              |
+| 99,999                |      2 | NA              |
+| 1 or 2                |     50 | NA              |
+
+- The payments are 6 to 180,000 CFA, of 942 households.
+- Three plots list one crop twice or three times. Adding each line once gives
+  10,014 rows, of which 3,373 have a positive payment.
+- Both 99,999 amounts are for local millet seed, beside 1 and 7 kg used.
+- /1 and 2 CFA are missing in this variable only/ (maintainer, 2026-12-24).  No document explains
+  them.  They are 30 and 20 lines of 19 households; no payment is 3, 4 or 5; nine households have
+  only 1s or only 2s; eight of the 1s stand beside a quantity of 9999.  They are not part of the
+  rule above, so do not carry them over to another variable.
+
+*Not a price.*  =Quantity= on the row is the seed USED on the plot, from whatever source.  A household
+can have bought part of it, or more.  Ten payments (89,415 CFA) stand beside a quantity of 0.  So
+=Value_purchased= over =Quantity= is no price of seed.  =Purchased= and =Quantity_purchased= stay NA:
+not asked.  A 0 says that nothing was spent, not where the seed came from.
+
+Measured cold against the commit before: 9,180 cells of =Value_purchased=, on 2014-15 seed rows, and
+nothing else in any of Mali's 29 tables.
 
 
 * 2026-12-23 -- =plot_inputs=: the s16b amount paid is =Value_purchased= (GH #2214)

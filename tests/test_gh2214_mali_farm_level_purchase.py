@@ -48,6 +48,12 @@ S2D = "2014-15/Data/EACIS2D_p2.dta"
 # oracle below does not read them from the file it checks.
 S2D_DECISIONS = {"s2dq09a": [9999], "s2dq09c": [99999, 999998, 999999]}
 VALUE_CODES_2014 = S2D_DECISIONS["s2dq09c"]
+# The codes of s2c's plot quantities, three of them in single precision, and their columns
+# (GH #2482; tests/test_gh2482_mali_2014_missing_answers.py).
+PLOT_CODES_2014 = [9999.0, 9999.900390625, 9999.7998046875, 999.7999877929688]
+PLOT_QUANTITY_2014 = {"Manure": "s2cq08a", "Compost": "s2cq14a", "Other organic": "s2cq20a",
+                      "Urea": "s2cq25a", "DAP": "s2cq25c", "NPK": "s2cq25e",
+                      "Other inorganic": "s2cq25g"}
 
 
 class TestScript:
@@ -362,8 +368,10 @@ class TestLabels:
 def _achat_by_plot(s2c, eaci14_i):
     """Organic plot rows' own acquisition answer ('Achat' -> True), per (i, plot, input).
 
-    Over the s2c lines the finalizer keeps (a non-sentinel quantity, or an 'Achat'), then
-    the finalizer's collapse of lines sharing a plot key (the any-True max)."""
+    'Manquant' is no answer (NA), and a line whose quantity is a code of the round keeps its
+    row (GH #2482).  Over the s2c lines the finalizer keeps (a quantity other than its own
+    99 / 999, or an 'Achat'), then its collapse of lines sharing a plot key (the any-True max).
+    *s2c* is read natively."""
     s2c = s2c.copy()
     s2c["i"] = [eaci14_i(pd.Series([g, m])) for g, m in zip(s2c["grappe"], s2c["menage"])]
     f = s2c["s2cq01"].astype("Int64").astype("string")
@@ -373,9 +381,10 @@ def _achat_by_plot(s2c, eaci14_i):
     for label, col, qcol in (("Manure", "s2cq07", "s2cq08a"), ("Compost", "s2cq13", "s2cq14a"),
                              ("Other organic", "s2cq19", "s2cq20a")):
         answer = s2c[col].astype("string").str.strip()
-        achat = answer.eq("Achat").astype("boolean").where(s2c[col].notna(), pd.NA)
+        said = (s2c[col].notna() & answer.ne("Manquant")).fillna(False).astype(bool)
+        achat = answer.eq("Achat").astype("boolean").where(said, pd.NA)
         qty = pd.to_numeric(s2c[qcol], errors="coerce")
-        kept = (qty.notna() & ~qty.isin(CODES)) | achat.eq(True).fillna(False)
+        kept = (qty.notna() & ~qty.isin([99, 999])) | achat.eq(True).fillna(False)
         out.append(pd.DataFrame({"i": s2c["i"].astype(str), "plot_id": s2c["plot_id"],
                                  "input": label, "achat": achat})[kept.to_numpy()])
     frame = pd.concat(out, ignore_index=True).dropna(subset=["plot_id"])
@@ -437,14 +446,27 @@ class TestOracle2014:
         raw["used"] = used.eq("Oui").fillna(False).astype(bool)
         raw["oui"] = answer.eq("Oui").fillna(False).astype(bool)
         raw["non"] = answer.eq("Non").fillna(False).astype(bool)
-        s2c = get_dataframe(str(ROOT / "2014-15" / "Data" / "EACIS2C_p2.dta"))
+        raw["manquant"] = answer.eq("Manquant").fillna(False).astype(bool)
+        # Natively: a plot line whose quantity is a code keeps its row (GH #2482).
+        s2c = get_dataframe(str(ROOT / "2014-15" / "Data" / "EACIS2C_p2.dta"),
+                            missing_codes=False)
+        ids = pd.Series([eaci14_i(pd.Series([g, m]))
+                         for g, m in zip(s2c["grappe"], s2c["menage"])], index=s2c.index)
+        coded = {(str(i), kind) for kind, column in PLOT_QUANTITY_2014.items()
+                 for i in ids[pd.to_numeric(s2c[column], errors="coerce").isin(PLOT_CODES_2014)]}
+        raw["coded_plot"] = [(str(i), str(k)) in coded for i, k in zip(raw["i"], raw["input"])]
         return served, raw, _achat_by_plot(s2c, eaci14_i)
 
     @staticmethod
     def _slots(served, raw):
         if "Derivation" not in served.columns:
             served = served.assign(Derivation=pd.NA)
-        return _slots(served, raw)
+        slot = _slots(served, raw)
+        # A plot row whose quantity was a code is an application too (GH #2482, 2026-12-24):
+        # its amount is missing, its row is served.
+        slot["applied"] |= raw.groupby(["i", "input"])["coded_plot"].max()
+        slot["recorded_no"] = slot["non"] & ~slot["oui"] & slot["applied"]
+        return slot
 
     def test_the_read_blanks_exactly_the_decided_codes(self):
         """Decoded against native: ``get_dataframe`` blanks the decided codes of s2dq09a and
@@ -582,11 +604,17 @@ class TestOracle2014:
         assert (true == (oui | (no_answer & positive))).all()
         assert (true & no_answer).any()
         assert (joined.loc[false, "non"] & ~joined.loc[false, "oui"]).all()
-        # Still NA: no answer and no positive quantity, served only for a recorded 0.
+        # Still NA: no answer and no positive quantity.  Served for a recorded 0, or because
+        # the answer is 'Manquant': the line stays, with no quantity and no value (GH #2482).
         unanswered = purchased.isna().to_numpy()
         assert (unanswered == (no_answer & ~positive)).all()
-        assert unanswered.any() and joined.loc[unanswered, "qty"].eq(0).all()
-        assert joined.loc[unanswered, "Quantity_purchased"].eq(0).all()
+        missing = raw.groupby(["i", "input"])["manquant"].max()
+        missing = {f"{i}|{k}" for (i, k), m in missing.items() if m}
+        empty = joined[unanswered & joined["qty"].isna().to_numpy()]
+        assert joined.loc[unanswered, "qty"].dropna().eq(0).all()
+        assert (int(unanswered.sum()), len(empty)) == (49, 30)
+        assert missing <= set(joined["key"]) and set(empty["key"]) <= missing
+        assert empty[["Quantity_purchased", "Value_purchased", "Unit_purchased"]].isna().all(axis=None)
 
     def test_a_recorded_no_is_served_where_the_input_was_applied(self, frames):
         served, raw, _ = frames
