@@ -120,3 +120,13 @@ Extended cluster keys.
   unchanged and comment-only controls passed. The direct checks also
   compared Make and no-cache results for the first round, a mixed
   subset and the full table.
+
+### Installation paths and cache keys
+
+The early producer imports `fertilizer_products`. The build registry
+follows this function and includes its referenced constants. Reading
+the absolute directory from a module constant put the install location
+in all 30 Tanzania table keys. Resolve the same directory at lookup
+time. The source files and the product mapping stay the same.
+The regression checks the lookup's serialized dependencies for this
+path, following `test_no_absolute_path_or_dunder_leak`.

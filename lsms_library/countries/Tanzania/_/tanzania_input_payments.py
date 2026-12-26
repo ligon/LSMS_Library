@@ -87,8 +87,11 @@ def fertilizer_products():
     """The numbered products in the NPS agriculture forms."""
     # derivation_inputs can run outside a wave folder. Read the same
     # Tanzania table in both entry points, as tanzania_nps_plots does.
+    # A module constant holding this path makes the build fingerprint
+    # depend on the checkout. Resolve it here, alongside the lookup.
+    directory = str(Path(__file__).resolve().parent)
     labels = get_categorical_mapping(tablename='harmonize_input', idxvars='Code',
-                                     dirs=[_COUNTRY], **{'Preferred Label': 'Preferred Label'})
+                                     dirs=[directory], **{'Preferred Label': 'Preferred Label'})
     return {int(k): str(v).strip() for k, v in labels.items()
             if str(k).strip().isdigit() and pd.notna(v) and str(v).strip() not in ('', '---')}
 

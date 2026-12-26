@@ -2509,7 +2509,7 @@ The short rains use =AG_SEC_3B= and =AG_SEC_4B=. See "Both seasons" below for th
 The 2019-20 key is =(sdd_hhid, plotnum)=; 2020-21 uses =(y5_hhid, plot_id)=.
 The helper's grain is =(t, i, plot_id, input, crop)=; non-seed inputs deliberately have no crop value.
 The country concatenator applies the existing UPHI ID walk and the API joins =v= from =sample()=.
-The older four rounds remain deferred for this feature.
+For 2008-09 through 2014-15, see “Plot inputs in the first four rounds” below.
 
 Total seed quantity/unit are =ag4a_10_1/2=.
 Purchased seed quantity/unit, =ag4a_10c_1/2=, are a separate channel: a known purchase unit does not establish the total-quantity unit.

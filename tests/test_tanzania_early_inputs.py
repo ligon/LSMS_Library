@@ -2,6 +2,7 @@
 from collections import Counter
 import hashlib
 import json
+from pathlib import Path
 import warnings
 
 import pandas as pd
@@ -279,6 +280,18 @@ def test_no_degraded_fingerprint_on_the_early_producer():
 
     script = countries_root() / 'Tanzania/2008-15/_/plot_inputs.py'
     assert framework_imports_fingerprint((str(script),))
+
+
+def test_input_lookup_fingerprint_is_independent_of_checkout():
+    # The early producer imports this lookup. A directory in its closure
+    # would also invalidate unrelated tables when the package moves.
+    from lsms_library._build_registry import _closure_parts
+    from lsms_library.countries.Tanzania._ import tanzania_input_payments as payments
+
+    parts = _closure_parts(inputs.fertilizer_products, set())
+    assert parts
+    directory = str(Path(payments.__file__).resolve().parent)
+    assert all(directory not in part for part in parts)
 
 
 @pytest.fixture(scope='module')
