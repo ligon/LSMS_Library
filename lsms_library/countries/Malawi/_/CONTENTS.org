@@ -9304,3 +9304,52 @@ value, row or index moved.  This supersedes "No =Derivation= key is stamped" in 
   2016-17, and 497 (Cross_Sectional) and 131 (Panel) in 2019-20.  All 543 such
   cells in the 2016-17 cross-section have positive weeks and contribute 38,124
   person-days.
+
+* 2026-12-26 -- plot_inputs, written units in D, G, H and F (GH #2457)
+
+The #1190 note above says “The 863 =Other (Specify)= purchases carry a
+text this does not read.”  We now read that text where it gives a unit.
+A numeric unit code on the list still takes precedence.  To see the
+original answers, use =derivation_inputs= for
+=Malawi::plot_inputs::written-unit= and a wave.  The answers retain
+their field names, including the two separate other-unit fields for
+F07 in the 2016-17 cross-section.  The 2013-14 files have no such text.
+
+D37 is manure applied on a plot.  F purchases, including purchases of
+manure, belong to the household.  G04 gives seed planted on a plot.  H
+records household acquisitions.  An H unit describes both its acquisition
+and a copy of that amount where #1190 could attach it to a G line.  The
+planted amount keeps its own unit.  Read the weights on the acquisition
+or its attached copy once.  The purchase corrections in #2476 still
+precede the reading of a unit.
+
+A single stated mass gives the mass of one counted unit.  A name from
+the harvest list gives a seed unit without a weight.  A leading one can
+name the unit as in #2474.  We give no weight to a vehicle's capacity,
+a volume of solids or a description with several amounts.  The two
+nonstandard tonne spellings are admitted only for D37.  The maintainer
+reviewed the following exceptions individually.
+
+- Of 57 manure lines in single tonnes, nine exceeded 20 tonnes per
+  hectare.  Those nine and one further application on the same farm
+  retain their counts without a weight.  They account for 275 tonnes
+  under a literal reading.  The remaining 47 account for 189 tonnes.
+  One separate line with a multiple-tonne unit also remains unweighted.
+  This review sets no threshold for other records.
+- On three further lines the number in the unit appears to repeat the
+  amount.  They retain =Other (Specify)=.  The exceptions refer to the
+  original release file and line before removal of repeats or allocation
+  of 2024-25 records to the cross-section and panel.
+
+Of 14,765 retained answers, 2,096 state accepted masses and 735 supply
+seed names.  One G line has a name but no answer after decoding its
+missing amount (#2161), so it remains absent (#1174).  Unit labels change
+on 2,881 existing rows, including ten with an earlier cowpea derivation.
+There are 2,581 changes to =u=, 232 to =Acquisition_unit=, 123 to
+=Unit_purchased= and 95 to =Unit_received_as_gift=.  These counts overlap.
+
+The 148 weighed G amounts add 27,495.407 kg to =seed_kg= and bring 98
+additional plots into that result.  No nitrogen estimate, fertilizer
+rate, quantity or payment changes.  Five purchase flags and six use
+flags change in the quantity audit because its comparisons use the
+reported unit.  All are seed rows.  The audit changes no answer.

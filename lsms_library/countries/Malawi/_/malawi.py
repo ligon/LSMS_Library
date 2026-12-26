@@ -5490,6 +5490,295 @@ def inputs_coupon_purchase_repeated(wave):
     return rows.set_index(['t', 'i', 'input_obs']).dropna(axis=1, how='all')
 
 
+# Written units on the rainy-season inputs (#2457). Read them after
+# assembly, including the two payment checks, so the new label cannot
+# change which household, plot or purchase owns a recorded amount.
+WRITTEN_INPUT_UNIT = 'Malawi::plot_inputs::written-unit'
+
+# The reviewed exceptions are physical release positions, before any
+# duplicate or panel-ownership filter. Each set is bound to its source
+# sidecar. These are individual readings, not a general size threshold.
+_REVIEWED_INPUT_EXCEPTIONS = {
+    ('2010-11', 'Full_Sample', 'ag_d37b'): (
+        '354acb2a75ebaf37ce3928f937b39991629c489b3a24c9f30f5b07910ea59a36', {10973, 10921, 8293}),
+    ('2016-17', 'Cross_Sectional', 'ag_d37b'): (
+        '1685c1c689e958772ed314074e65fba03661c6cb36a9bb996ee6a5005df474b4', {8603}),
+    ('2016-17', 'Cross_Sectional', 'ag_h07b'): (
+        '8fb18688fa5e1fb39c2d596ece45ca9fdfa83e849c24c4dc8d811b219e40fa8b', {12668}),
+    ('2019-20', 'Cross_Sectional', 'ag_d37b'): (
+        'f820e2cfdb21e45d3b434d07583a5ffad81063673018d0d4d2565d1f7284bb0c', {11640, 9387}),
+    ('2024-25', 'Cross_Sectional', 'ag_d37b'): (
+        '7a814bb7c11ebb08a3571a56c9c8992f4c6c2e7af075a931c9206a3dba86beb0', {5741, 6640, 7252, 7704, 7705, 4924}),
+    ('2024-25', 'Panel', 'ag_f07b'): (
+        '47153cc011f9a6da62194ef5c47e8c5b24fe8e4b7a549fa02e6f2ea811987947', {8604}),
+}
+
+
+def _written_unit_label(text, field):
+    """A stated mass, or a harvest-list name for seed. Never guess a weight."""
+    from lsms_library.transformations import KNOWN_METRIC, _parse_explicit_metric
+
+    label = _clean_freetext_unit(text)
+    if pd.isna(label):
+        return None
+    key = _specify_text(label).replace('-', '')
+    if field.startswith(('ag_g', 'ag_h')):
+        for name in _malawi_code_map('harmonize_crop_unit').values():
+            if name == 'Other (Specify)' or _states_metric_amount(name):
+                continue
+            stem = _specify_text(name).replace('-', '')
+            if key in (stem, stem + 'S'):
+                return name
+    if field == 'ag_d37b' and key in ('TON', 'TONES'):
+        return 'Tonne'
+    # Food's leading-amount reader also knows volumes. Admit only a
+    # single explicit mass here. A vehicle's carrying capacity is not
+    # a report of the weight of its load.
+    # "1 pail" is a count and "1 20 kg bag" names a 20 kg unit. In
+    # "1 kg bag" the leading one specifies the mass and must survive.
+    mass = r'(?:kgs?|kilogram(?:me)?s?|g|grams?|tonnes?)'
+    s = str(text).strip().lower()
+    if not re.fullmatch(rf'1\s+{mass}\s*(?:bags?|packets?|sacks?|plates?)?\.?', s):
+        s = label.lower()
+    if re.search(r'car|truck|lorry|tractor|vehicle|pickup|van|tipper|motor', s):
+        return None
+    if s in ('gram', 'grams', 'kg', 'kilogram', 'kilograms', 'kilogramme',
+             'kilogrammes', 'tonne', 'tonnes'):
+        kg = KNOWN_METRIC.get(s)
+    else:
+        if (len(re.findall(r'\d+(?:[.,]\d+)?', s)) != 1
+                or not re.search(rf'\b\d+(?:[.,]\d+)?\s*{mass}(?=\b|bags?\b|packets?\b)', s)):
+            return None
+        kg = _metric_kg_factor(s) or _parse_explicit_metric(s, volume_as_mass=False)
+    if not kg or kg <= 0:
+        return None
+    if kg == 1000:
+        return 'Tonne'
+    pack = next((word for token, word in [('bag', ' Bag'), ('sack', ' Sack'),
+                                          ('packet', ' Packet'), ('plate', ' Plate')]
+                 if token in s), '')
+    if not pack and kg in (1, .001):
+        return 'Kilogramme' if kg == 1 else 'Gram'
+    return (f'{kg * 1000:g} g' if kg < 1 else f'{kg:g} kg') + pack
+
+
+def derive_written_input_unit(lines):
+    """A new unit label per native answer, missing where no recovery is justified."""
+    labels = pd.Series(pd.NA, index=lines.index, dtype='string')
+    for (field, written), group in lines.groupby(['Unit_field', 'Text_field']):
+        other = 9 if field.startswith(('ag_g', 'ag_h')) else 13
+        allowed = group[field].eq(other)
+        if field == 'ag_d37b':
+            allowed &= group['ag_d36'].eq(1)
+        text = group.loc[allowed, written].dropna()
+        choices = {answer: _written_unit_label(answer, field) for answer in text.unique()}
+        labels.loc[text.index] = text.map(choices).astype('string')
+    for (wave, half, field), (digest, rows) in _REVIEWED_INPUT_EXCEPTIONS.items():
+        hit = (lines['Wave'].eq(wave) & lines['Source_half'].eq(half)
+               & lines['Unit_field'].eq(field) & lines['Source_row'].isin(rows))
+        reference = lines.loc[hit, 'Reference'].astype('string')
+        if hit.any() and not reference.str.endswith(':' + digest, na=False).all():
+            raise ValueError('Malawi written input exceptions require the reviewed source')
+        labels.loc[hit] = pd.NA
+    return labels
+
+
+def _unit_specs(wave):
+    if wave == '2024-25':
+        for half, hhid, prefix, suffix in [('Cross_Sectional', 'case_id', CS_24, ''),
+                                           ('Panel', 'y5_hhid', '', '_24')]:
+            yield dict(half=half, hhid=hhid, prefix=prefix,
+                       g=f'Data/{half}/ag_mod_g{suffix}.dta',
+                       gcrop='crop_code', hcrop='crop_code', **_H_SLOTS_XS)
+    else:
+        yield from _SEED_LINE_SOURCES[wave]
+
+
+def _unit_columns(raw):
+    """Only the text for a served unit field. F38, for example, is a free receipt."""
+    return [c for c in raw if re.fullmatch(
+        r'ag_(?:d37|g04|h(?:07|16|26|36|38)|f(?:07|16|26|36))b_(?:os|oth(?:_[12])?)', c)]
+
+
+def _input_unit_lines(wave, half, d, g, h, f, *, positions=None):
+    """The four modules as admitted by the driver, with original release positions."""
+    from lsms_library.paths import countries_root
+
+    spec = next(s for s in _unit_specs(wave) if s['half'] == half)
+    positions = positions or {}
+    root = countries_root() / 'Malawi' / wave
+    out = []
+    # For an H answer the plot-level copy is possible only on a sole G
+    # observation of that native crop in the same half. The assembled
+    # frame below remains decisive about whether it was actually copied.
+    _, seed = _seed_crop_identity(g[spec['gcrop']])
+    for module, raw in [('d', d), ('g', g), ('h', h), ('f', f)]:
+        source = spec['g'].replace('ag_mod_g', 'ag_mod_' + module)
+        ref = _seed_source_reference(root / source)
+        rows = positions.get(module, raw.get('_source_row', np.arange(len(raw))))
+        ids = raw['hhid'].astype('string')
+        record = pd.Series(rows, index=raw.index, dtype='Int64')
+        obs = 'row:' + ref + ':' + record.astype('string')
+        if module == 'g':
+            keys = pd.DataFrame({'i': ids, 'crop': seed, 'obs': obs})
+            keys = keys.dropna()
+            unique = keys.loc[~keys.duplicated(['i', 'crop'], keep=False)]
+            sole = unique.set_index(['i', 'crop'])['obs']
+        if module == 'h':
+            _, native = _seed_crop_identity(h[spec['hcrop']])
+            twins = pd.MultiIndex.from_arrays([ids, native])
+            planted = pd.Series(sole.reindex(twins).array, index=raw.index)
+        for col in _unit_columns(raw):
+            field = col.split('_oth')[0].split('_os')[0]
+            amount = field[:-1] + 'a'
+            code = 9 if module in ('g', 'h') else 13
+            keep = raw[field].eq(code) & raw[col].astype('string').str.strip().ne('')
+            if module == 'd':
+                keep &= raw['ag_d36'].eq(1)
+            if not keep.any():
+                continue
+            part = pd.DataFrame({
+                'Wave': wave, 'i': ids[keep], 'Source_half': half, 'Reference': ref,
+                'Source_row': record[keep], 'Unit_field': field, 'Text_field': col,
+                field: raw.loc[keep, field], col: raw.loc[keep, col],
+                amount: raw.loc[keep, amount], 'Amount': raw.loc[keep, amount],
+                'input_obs': obs[keep], 'plot_id': 'Farm-level', 'Seed_copy': pd.NA})
+            if module == 'g':
+                part[spec['gcrop']] = g.loc[keep, spec['gcrop']]
+                part['plot_id'] = (g['ag_g0b'].map(format_id) if wave == '2010-11'
+                                   else g['gardenid'].map(format_id) + '_' + g['plotid'].map(format_id))
+            if module == 'd':
+                part['ag_d36'] = d.loc[keep, 'ag_d36']
+                part['plot_id'] = (d['ag_d00'].map(format_id) if wave == '2010-11'
+                                   else d['gardenid'].map(format_id) + '_' + d['plotid'].map(format_id))
+                part['input_obs'] = 'unresolved_observation'
+            if module in ('h', 'f'):
+                part['input_obs'] += '/field:' + amount
+            if module == 'h':
+                part[spec['hcrop']] = h.loc[keep, spec['hcrop']]
+                if field == 'ag_h38b':
+                    part['ag_h37'] = h.loc[keep, 'ag_h37']
+                    part['Seed_copy'] = planted[keep]
+                elif field in spec['u']:
+                    value = spec['v'][spec['u'].index(field)]
+                    part[value] = raw.loc[keep, value]
+                    part['Seed_copy'] = planted[keep].where(
+                        part[value].notna() & part[value].ne(0))
+            out.append(part)
+    if not out:
+        return pd.DataFrame()
+    lines = pd.concat(out, ignore_index=True)
+    if lines.duplicated(['Unit_field', 'Source_row']).any():
+        raise ValueError('Malawi input has multiple descriptions of one unit')
+    return lines
+
+
+def inputs_written_input_unit(wave):
+    """Read native other-unit answers under the driver's ownership and repeat rules."""
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+
+    root = countries_root() / 'Malawi' / wave
+    if wave == '2024-25':
+        covers = [get_dataframe(root / f'Data/{path}', convert_categoricals=False) for path in
+                  ('Cross_Sectional/hh_mod_a_filt.dta', 'Panel/hh_mod_a_filt_24.dta')]
+        xs, panel, refresh = _crop_2024_covers(*covers, table='plot_inputs')
+    lines = []
+    for spec in _unit_specs(wave):
+        half = spec['half']
+        files = []
+        for module in 'dghf':
+            path = root / spec['g'].replace('ag_mod_g', 'ag_mod_' + module)
+            if (wave, half, module) == ('2016-17', 'Cross_Sectional', 'd'):
+                data = read_module_d_columns(path, ['case_id', 'gardenid', 'plotid', 'ag_d36',
+                                                    'ag_d37a', 'ag_d37b', 'ag_d37b_oth'])
+            else:
+                data = get_dataframe(path, convert_categoricals=False)
+            keep = (~data.duplicated().to_numpy() if wave == '2010-11'
+                    else np.ones(len(data), dtype=bool))
+            data = data.loc[keep].copy()
+            data['_source_row'] = np.flatnonzero(keep)
+            if wave == '2024-25':
+                modern = half == 'Cross_Sectional'
+                data = _crop_2024_select(data, spec['hhid'], xs if modern else panel,
+                                         omit=() if modern else refresh, prefix=spec['prefix'],
+                                         table='plot_inputs')
+            else:
+                data['hhid'] = spec['prefix'] + data[spec['hhid']].map(format_id)
+            files.append(data)
+        lines.append(_input_unit_lines(wave, half, *files))
+    return pd.concat(lines, ignore_index=True).assign(t=wave).set_index(
+        ['t', 'i', 'input_obs', 'plot_id'])
+
+
+def with_written_input_units(frame, answers):
+    """Change units on existing answers only, after deciding ownership and payments."""
+
+    lines = pd.concat(answers, ignore_index=True)
+    if lines.empty:
+        return frame
+    lines['label'] = derive_written_input_unit(lines)
+    lines = lines.dropna(subset=['label'])
+    if lines.empty:
+        return frame
+
+    keys = frame.index.to_frame(index=False)
+    out = frame.copy()
+    changed = np.zeros(len(out), dtype=bool)
+    # G, H and F use physical records. The one organic D use is at plot grain.
+    physical = keys.index[keys.input_obs.ne('unresolved_observation')]
+    organic = keys.index[keys.input.eq('Organic Fertilizer') & keys.input_obs.eq('unresolved_observation')]
+    by_obs = pd.Series(physical, index=keys.loc[physical, 'input_obs'])
+    by_plot = pd.Series(organic, index=pd.MultiIndex.from_frame(keys.loc[organic, ['i', 'plot_id']]))
+    if by_obs.index.has_duplicates or by_plot.index.has_duplicates:
+        raise ValueError('Malawi written unit lacks a unique answer')
+
+    def patch(part, positions, column, quantity, *, attached=False):
+        if not len(part):
+            return
+        old = (keys['u'] if column == 'u' else out[column]).copy()
+        if attached:
+            take = positions.notna() & positions.map(old.reset_index(drop=True)).eq('Other (Specify)')
+            part, positions = part[take], positions[take]
+        if positions.isna().any() or positions.duplicated().any():
+            raise ValueError('Malawi written unit must identify one existing line')
+        p = positions.to_numpy(dtype=int)
+        old_values = old.iloc[p]
+        q = out[quantity].iloc[p].astype('Float64').reset_index(drop=True)
+        if (not old_values.eq('Other (Specify)').fillna(False).all()
+                or not q.equals(part['Amount'].astype('Float64').reset_index(drop=True))
+                or not keys['i'].iloc[p].astype('string').reset_index(drop=True).equals(
+                    part['i'].astype('string').reset_index(drop=True))):
+            raise ValueError('Malawi written unit disagrees with the recorded answer')
+        old.iloc[p] = part['label'].to_numpy()
+        if column == 'u':
+            keys['u'] = old
+        else:
+            out[column] = old
+        changed[p] = True
+
+    ready = lines.Unit_field.str[3]
+    manure = lines[ready.eq('d')]
+    loc = by_plot.reindex(pd.MultiIndex.from_frame(manure[['i', 'plot_id']]))
+    patch(manure, loc, 'u', 'Quantity')
+    for module, column, quantity in [('g', 'u', 'Quantity'), ('h', 'Acquisition_unit', 'Acquisition_quantity'),
+                                      ('f', 'Unit_purchased', 'Quantity_purchased')]:
+        part = lines[ready.eq(module)]
+        patch(part, part['input_obs'].map(by_obs), column, quantity)
+    for gift, kind in [(True, 'received_as_gift'), (False, 'purchased')]:
+        part = lines[ready.eq('h') & lines.Unit_field.eq('ag_h38b').eq(gift)]
+        patch(part, part['Seed_copy'].map(by_obs), 'Unit_' + kind, 'Quantity_' + kind, attached=True)
+
+    # A unit in the index does not create a payload on a seed line that
+    # would otherwise be deleted (GH #1174). Retain existing keys (#1228).
+    live = out.drop(columns='Derivation').notna().any(axis=1).to_numpy()
+    out['Derivation'] = union_derivation_key(out['Derivation'], changed & live, WRITTEN_INPUT_UNIT)
+    out.index = pd.MultiIndex.from_frame(keys)
+    if not out.index.is_unique:
+        raise ValueError('Malawi written units made two input observations collide')
+    return out
+
+
 def _append_input_purchases(frame, purchases):
     """Append the Module F and E rows after the seed rows, then correct the reviewed payments
     (:func:`_correct_input_payments`).  Nothing else of an existing row, and no dtype, moves."""

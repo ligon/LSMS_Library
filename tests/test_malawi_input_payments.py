@@ -92,6 +92,7 @@ SEED_ADDED = {'2010-11': (28, 13, 14), '2013-14': (22, 23, 2), '2016-17': (137, 
 NO_INPUT = {'2010-11': (34, 0), '2013-14': (27, 1), '2016-17': (1, 0), '2024-25': (39, 0)}
 NO_INPUT_KEY = 'Malawi::plot_inputs::purchase-line-no-input'
 TEXT_KEY = 'Malawi::plot_inputs::coupon-seed-from-text'
+UNIT_KEY = 'Malawi::plot_inputs::written-unit'
 SMALL_KEY = 'Malawi::plot_inputs::payment-in-thousands'
 REPEATED_KEY = 'Malawi::plot_inputs::coupon-purchase-repeated'
 # The 55 payments in thousands of kwacha: (wave, release file) -> {release row: payment as recorded}.
@@ -448,6 +449,24 @@ def _same(a, b):
     return (pd.isna(a) and pd.isna(b)) or (pd.notna(a) and pd.notna(b) and float(a) == float(b))
 
 
+@pytest.fixture(scope='module')
+def written(country):
+    """A separate, source-bound lookup. A served key never decides its own expectation."""
+    changes = {}
+    record = country.derivations()[UNIT_KEY]
+    for wave, n in [('2010-11', 0), ('2016-17', 6), ('2019-20', 4), ('2024-25', 7)]:
+        native = country.derivation_inputs(UNIT_KEY, wave=wave)
+        labels = record.resolve('function')(native)
+        found = labels[native['Unit_field'].str.startswith(('ag_f', 'ag_h'))].dropna()
+        assert found.index.is_unique
+        assert int(native.loc[found.index, 'Unit_field'].str.startswith('ag_f').sum()) == n
+        for obs, value in zip(found.index.get_level_values('input_obs'), found):
+            assert obs not in changes
+            changes[obs] = value
+    assert len(changes) == 17 + 232
+    return changes
+
+
 @pytest.mark.requires_s3
 class TestReleased:
 
@@ -463,7 +482,7 @@ class TestReleased:
 
     @pytest.mark.parametrize('role', [ROLE, COUPON])
     @pytest.mark.parametrize('wave', WAVES)
-    def test_every_recorded_purchase_is_one_row_and_as_recorded(self, served, country, wave, role):
+    def test_every_recorded_purchase_is_one_row_and_as_recorded(self, served, country, wave, role, written):
         moved, (want, _) = country.updated_ids.get(wave, {}), _purchases_in_the_files(wave, role)
         got, repeated = self._rows(served, country, wave, role), _repeated_in_the_files(wave)
         assert set(got) == set(want) and len(repeated) == REPEATED[wave]
@@ -474,6 +493,9 @@ class TestReleased:
                 corrected[key], paid = SMALL_KEY, paid * 1000
             elif role == ROLE and key in repeated:
                 corrected[key], qty, unit, paid = REPEATED_KEY, None, None, None
+            if r.input_obs in written:
+                assert role == ROLE and unit == 'Other (Specify)' and key not in corrected
+                corrected[key], unit = UNIT_KEY, written[r.input_obs]
             assert corrected.get(key) == (None if pd.isna(r.Derivation) or r.Derivation == TEXT_KEY else r.Derivation), key
             assert (r.i, r.input, r.crop) == (moved.get(i, i), name, crop), key
             assert _same(r.Quantity_purchased, qty) and _same(r.Value_purchased, paid), key
@@ -505,14 +527,18 @@ class TestReleased:
         assert (flat['crop'].eq('(not crop-specific)') == flat['input'].ne('Seed')).all() and served.index.is_unique
 
     @pytest.mark.parametrize('wave', WAVES)
-    def test_every_seed_purchase_has_a_row(self, served, country, wave):
+    def test_every_seed_purchase_has_a_row(self, served, country, wave, written):
         # The payment as recorded, 0 included, beside its quantity; free seed is not a purchase.
         moved, want = country.updated_ids.get(wave, {}), _seed_in_the_files(wave)
         got = {k: r for k, r in self._rows(served, country, wave, SEED_ROLE).items() if k[2] in dict(SEED_SLOTS)}
         assert set(got) == set(want)
         for key, (i, code, qty, paid) in want.items():
             r, small = got[key], _entered_in_thousands(wave, key, paid)
-            assert (r.Derivation == SMALL_KEY) if small else pd.isna(r.Derivation), key
+            if r.input_obs in written:
+                assert not small and r.Derivation == UNIT_KEY
+                assert r.Acquisition_unit == written[r.input_obs]
+            else:
+                assert (r.Derivation == SMALL_KEY) if small else pd.isna(r.Derivation), key
             native = getattr(r, dict(SEED_SLOTS)[key[2]])
             assert _same(native, paid), key                  # the answer as recorded is on the row too
             paid = paid * 1000 if small else paid
