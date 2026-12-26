@@ -55,6 +55,25 @@ def test_a_round_without_any_days_has_no_total_and_no_warning():
     assert out.empty and not seen
 
 
+@pytest.mark.parametrize('origin', [None, pd.NA, float('nan')])
+def test_missing_country_metadata_keeps_the_sum_and_omits_the_label(origin):
+    data = _frame(HIRED)
+    data.attrs['country'] = origin
+    out, seen = _caught(data)
+    assert out.Total_labor_days.sum() == 7
+    assert seen[0].message.rounds == {(None, 'w2'): ('hired', 'other')}
+    assert 'in w2' in str(seen[0].message)
+
+
+def test_only_rows_that_enter_a_household_sum_count_as_coverage():
+    rows = [('w1', None, '1', 'family', 2.0), (None, 'b', '1', 'hired', 4.0)]
+    empty, seen = _caught(_frame(rows))
+    assert empty.empty and not seen
+    out, seen = _caught(_frame(rows + [('w1', 'a', '1', 'hired', 3.0)]))
+    assert out.Total_labor_days.to_dict() == {('w1', 'a'): 3.0}
+    assert seen[0].message.rounds == {(None, 'w1'): ('hired',)}
+
+
 @pytest.mark.parametrize('column', [False, True])
 def test_pooled_countries_are_judged_apart(column):
     """Atlantis' family days do not stand in for Utopia's in the same round."""

@@ -8254,8 +8254,8 @@ class LaborSourceCoverageWarning(UserWarning):
 def _rounds_without_family_days(plot_labor):
     """``{(country, t): (source, ...)}`` for the rounds with no family days.
 
-    A round is a ``(country, t)`` with at least one non-missing ``PersonDays``;
-    its sources are those of the non-missing cells, 0 included.  A 0 is an
+    A round is a ``(country, t)`` with at least one contribution to a total.
+    Rows with missing grouping keys do not enter that sum. A 0 is an
     answer (nobody of the family worked), and a missing cell enters no total,
     so a round whose family cells are all missing is listed.  A frame with no
     ``source`` level does not say, and lists none.
@@ -8264,6 +8264,11 @@ def _rounds_without_family_days(plot_labor):
     if 'source' not in names or 't' not in names:
         return {}
     keep = pd.to_numeric(plot_labor['PersonDays'], errors='coerce').notna().to_numpy()
+    # The sum in _labor_days_by_source groups on the t and i levels
+    # present and pandas drops null grouping keys.
+    for key in ('t', 'i'):
+        if key in names:
+            keep = keep & plot_labor.index.get_level_values(key).notna()
     # Match per_country's precedence, including a country column on a frame
     # that still has the same (t, i) keys in several countries.
     index = plot_labor.index[keep]
@@ -8273,6 +8278,8 @@ def _rounds_without_family_days(plot_labor):
         origin = plot_labor['country'].to_numpy()[keep]
     else:
         origin = _one_country(plot_labor)
+        if not pd.api.types.is_scalar(origin) or pd.isna(origin):
+            origin = None
     cells = pd.DataFrame({'country': origin, 't': index.get_level_values('t'),
                           'source': index.get_level_values('source')})
     found = {}
@@ -8289,7 +8296,7 @@ def _warn_labor_sources(plot_labor):
     if not rounds:
         return
     named = ', '.join(
-        f"{f'{country} ' if country else ''}{t} ({', '.join(sources)} only)"
+        f"{f'{country} ' if country is not None else ''}{t} ({', '.join(sources)} only)"
         for (country, t), sources in rounds.items())
     warnings.warn(LaborSourceCoverageWarning(
         f"total_labor_days found no family days in {named}. These totals omit "
