@@ -186,7 +186,7 @@ def _pieces(with_derivation=True):
         # t, i, plot_id, source, PersonDays, Wage, Derivation
         ("2017-18", "h", "1_1", "family", 4.0, NAN, "k"),
         ("2017-18", "h", "1_1", "family", 6.0, NAN, MDS),
-        ("2017-18", "h", "1_2", "hired", 99.0, 500.0, "k"),   # a sentinel sum: blanked
+        ("2017-18", "h", "1_2", "hired", 99.0, 500.0, "k"),   # raw sentinel, no computed-day instruction
         ("2017-18", "h", "1_2", "hired", 2.0, NAN, MDS),
         ("2017-18", "h", "1_3", "hired", 99.0, 700.0, "k"),   # blanked; the Wage keeps the row
         ("2017-18", "h", "1_4", "other", 0.0, NAN, "k"),      # no content: dropped
@@ -394,6 +394,50 @@ def test_mali_eaci_script_keys_every_line(wave):
          + head, ns)
     got = ns["_keys"](pd.Series([4.0, NAN, 0.0]))
     assert got[0] == WTD and pd.isna(got[1]) and got[2] == WTD
+
+
+@pytest.mark.parametrize("wave", EACI_WTD_WAVES)
+def test_mali_eaci_masks_worker_and_day_answers_before_the_passage_sum(mali, wave):
+    """An answer of 99 is missing. A passage with 7 × 12 + 3 × 5 contributes 99."""
+    path = ROOT / "Mali" / wave / "_" / "plot_labor.py"
+    script = path.read_text()
+    ns = _script("Mali", wave, "pieces = []")
+    _, ids, files = mali._EACI_PLOT_LABOR[wave]
+    frames = {}
+    for passage, (filename, (field, parcel), blocks) in enumerate(files):
+        raw = pd.DataFrame({ids[0]: 1, ids[1]: 1, field: 1, parcel: [1, 2, 3, 4]})
+        for source, gate, pairs, wages in blocks:
+            raw[gate] = 1
+            for workers, days in pairs:
+                raw[workers] = raw[days] = NAN
+            for wage in wages:
+                raw[wage] = NAN
+        # The same exercise covers the family, hired and other grids.
+        for source, gate, pairs, wages in blocks[:3]:
+            (a, b), (c, d) = pairs[:2]
+            if passage == 0:
+                raw[a], raw[b] = [7, 99, 2, 25], [12, 4, 999, 39]
+                raw[c], raw[d] = [3, 2, NAN, 3], [5, 7, NAN, 8]
+                if wages:
+                    raw[wages[0]] = [10, 999999, 5, NAN]
+            else:
+                raw[a], raw[b] = [NAN, 2, NAN, NAN], [NAN, 3, NAN, NAN]
+        frames[filename] = raw
+
+    saved = {}
+    ns["get_dataframe"] = lambda name, **kw: frames[Path(name).name].copy()
+    ns["to_parquet"] = lambda df, name: saved.update(result=df)
+    exec(compile(script[script.index("pieces = []"):], str(path), "exec"), ns)
+    result = saved["result"].reset_index().set_index(["source", "plot_id"])
+    assert len(result) == 10
+    for source in ("family", "hired", "other"):
+        rows = result.loc[source].loc[["1_1", "1_2", "1_4"]]
+        assert rows.PersonDays.tolist() == [99, 20, 999]
+        assert rows.Derivation.eq(WTD).all()
+    assert result.loc[("hired", "1_1"), "Wage"] == 10
+    assert pd.isna(result.loc[("hired", "1_2"), "Wage"])
+    paid = result.loc[("hired", "1_3")]
+    assert paid.Wage == 5 and pd.isna(paid.PersonDays) and pd.isna(paid.Derivation)
 
 
 def test_mali_2017_block_gate_no_beside_a_product_is_overruled():
@@ -613,9 +657,8 @@ def _niger_ecvma_lines(niger, flat):
 def _mali_eaci_lines(mali, flat):
     """Mali's EAC-I lines as the wave scripts form them: per file and source,
     the a x b products of every block summed (min_count=1) over the summed
-    cells, then plot_labor_finalize's rules -- a line equal to a sentinel is
-    blanked, and a line with neither a positive day nor a positive wage is
-    dropped."""
+    cells. The source answers are already masked. Keep their products and
+    sums, apply the wage mask, and require positive days or a positive wage."""
     sentinels = mali._LABOR_SENTINELS
     pieces = []
     for t, (_id, _cols, files) in mali._EACI_PLOT_LABOR.items():
@@ -633,7 +676,6 @@ def _mali_eaci_lines(mali, flat):
                                             g[[f"{b}_summed" for _a, b in pairs]])
                 wage = (_num(g[[f"{w}_summed" for w in wages]]).sum(axis=1, min_count=1)
                         if wages else pd.Series(NAN, index=g.index))
-                days = days.mask(days.isin(sentinels))
                 wage = wage.mask(wage.isin(sentinels))
                 keep = (days.fillna(0).gt(0) | wage.fillna(0).gt(0)).to_numpy()
                 go = np.zeros(len(g), dtype=bool)

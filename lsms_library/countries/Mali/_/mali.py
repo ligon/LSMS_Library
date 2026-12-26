@@ -2227,7 +2227,7 @@ def _labor_source_labels(series):
     return out.astype('string').where(out.notna(), pd.NA)
 
 
-def plot_labor_finalize(df):
+def plot_labor_finalize(df, *, days_are_totals=False):
     """Common post-processing for a plot_labor wave DataFrame.
 
     Expects raw columns already assembled, one row per
@@ -2235,9 +2235,13 @@ def plot_labor_finalize(df):
         t, i, plot, source (harmonize_labor_source Code: family/hired/other),
         PersonDays (reported person-days for that split), Wage (reported cash
         wage for hired rows; NA otherwise).
-    Maps the source code -> Preferred Label, coerces the reported columns to
-    numeric (clearing the EACI Manquant sentinels), drops content-free rows
-    (a source/split with no reported person-days and no wage), sets the
+    Maps the source code -> Preferred Label and clears missing codes on
+    reported cells. Both EAC-I waves set ``days_are_totals`` after clearing
+    the worker and day answers and summing their products. A passage sum
+    can legitimately equal a missing code, including 99. Wages keep their
+    separate mask in either case.
+
+    Drops splits without positive days or a positive wage, sets the
     (t, i, plot, source) index, and collapses to ONE row per (plot, source)
     by SUMMING the reported person-days over passages and gender splits
     (min_count=1 so an all-NA group stays NA, not a spurious 0) and summing
@@ -2256,7 +2260,8 @@ def plot_labor_finalize(df):
         if c not in df.columns:
             df[c] = pd.NA
         df[c] = pd.to_numeric(df[c], errors='coerce')
-        df.loc[df[c].isin(_LABOR_SENTINELS), c] = pd.NA
+        if c == 'Wage' or not days_are_totals:
+            df.loc[df[c].isin(_LABOR_SENTINELS), c] = pd.NA
 
     # Drop content-free rows: a (plot, source, split) for which the survey
     # reported neither person-days nor a wage.  A reported positive
@@ -2457,8 +2462,8 @@ def plot_labor_inputs(wave=None):
     days cells and wage cells (``_EACI_PLOT_LABOR``), read as the scripts
     read them (value labels converted; none of these cells carries one), and
     each again as the scripts sum it, ``<name>_summed`` (numeric, the
-    ``_LABOR_SENTINELS`` blank); ``plot_labor_finalize`` then blanks a summed
-    line equal to a sentinel too.  The lines' gates ("did you use this
+    ``_LABOR_SENTINELS`` blank). The finalizer preserves computed days
+    and still masks wage codes. The lines' gates ("did you use this
     labour?") are labelled, so they are read as codes (1 Oui, 2 Non, 9),
     without the labels.  EHCVM (2018-19, 2021-22): the six
     phase gates, the member id and day cells of 16A.33 / 35 / 37, and the

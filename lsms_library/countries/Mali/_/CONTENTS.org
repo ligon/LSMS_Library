@@ -2008,10 +2008,10 @@ at two passages; EHCVM (2018-19, 2021-22) asks family days per member and =a x b
 non-family category, over three phases.  EAC-I's gates ("did you use this labour?") carry
 value labels, and the wave scripts read with labels, so the registry reads the gates again as
 codes (1 Oui, 2 Non, 9); no persons, days or pay cell carries a label (measured: the two reads
-give the same numbers).  =plot_labor_finalize= masks the sentinels (99, 999, ...) twice: on each
-cell, and again on each SUMMED line, so a line whose products add up to 99 is blanked (13
-lines in 2014-15, 148 in 2017-18, every one at 99: =scripts-plk/plk_sent.py=; a pre-existing
-defect, not changed here); a blanked line adds no key.
+give the same numbers).  At this checkpoint the scripts masked source cells
+and =plot_labor_finalize= masked each summed line again. That removed 13
+sums of 99 days in 2014-15 and 148 in 2017-18 (=scripts-plk/plk_sent.py=).
+The 2026-12-26 correction below restores those contributions.
 
 - *Member-day sums (ruling U3 / Q5, GH #2142).*  Every EHCVM =family= row carries
   =::plot_labor::member-day-sum=: the sum of =s16aq33b_*=, =s16aq35b_*=, =s16aq37b_*= over the
@@ -2061,6 +2061,27 @@ defect, not changed here); a blanked line adds no key.
   Still open from #2007's report (its count, not re-measured here): 1,045, 337 and 166 of the
   contradicting slots (a, b, c) also hold a positive third-column amount, which looks like pay,
   so whether these rows are mutual aid at all (field alignment) is not established.
+
+** 2026-12-26 -- EAC-I =plot_labor= keeps sums of 99 person-days
+
+The worker and day fields have missing codes such as 99 and 999. Each
+passage script clears those codes before multiplying workers by days.
+For example, 7 workers for 12 days and 3 workers for 5 days give 99
+person-days. The finalizer now keeps the computed sum. Both EAC-I
+rounds still use workers times days under G9 Q1, including the 2017-18
+child grid's count and days columns. Wages follow their existing rule.
+
+| Round   | Sums of 99 | Additional days | Rows before | Rows after |
+|---------+------------+-----------------+-------------+------------|
+| 2014-15 |         13 |           1,287 |      14,843 |     14,843 |
+| 2017-18 |        148 |          14,652 |      37,214 |     37,217 |
+
+In 2014-15 each of the 13 plots already had days under that labour
+source from its other passage. In 2017-18 three plot and source pairs
+return to the table and 145 other rows gain days. Every added row
+carries =::plot_labor::workers-times-days=. All 1,514 rows carrying
+=::plot_labor::gate-overruled= retain their keys. The two EHCVM rounds
+are unchanged. Across all four rounds the table now has 73,468 rows.
 
 * 2026-10-21 -- community-price country concatenator retired (GH #1091, Mali portion)
 
