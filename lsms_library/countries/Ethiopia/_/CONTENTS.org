@@ -8354,3 +8354,114 @@ post-harvest line per crop, and carries the keys of the lines with an answer.
 - /Not changed/: in 2013-14's post-planting file the days of member slot 7 are
   =pp_s3q27_ca=; the column map names =pp_s3q27_ka=, so the slot is skipped (11 days on
   3 plots).
+
+* 2026-12-26 -- =labor=, annual wage jobs in household section 4 (GH #2275)
+
+Each row identifies a job in the preceding twelve months. The unit of
+its last payment can be as short as an hour. Section 4 covers household
+members aged seven and over. The household interview supplies one =t= per
+wave. The farm questionnaire's planting and harvest visits do not apply.
+A job can have ended before the week in =people_last7days=. Use the roster
+as the population, including those with no recorded annual wage job.
+
+The two earlier job slots and the later main slot ask about employment
+for someone outside the household. The annual questions exclude temporary
+work. Separate blocks for temporary public works and casual labour ask
+about days and total income. They supply no extra =labor= slots.
+
+- In 2011-12 through 2015-16, =main_12m= is the main job (=hh_s4q09=
+  through =hh_s4q19=) and =secondary_12m= is the second job (=hh_s4q20=
+  through =hh_s4q30=). The wage and period pairs are 16/17 and 27/28,
+  the allowances and periods 18/19 and 29/30. In 2015-16 the payment
+  methods numbered 17b and 28b on the form are =hh_s4q17a= and
+  =hh_s4q28a= in the file. The two earlier forms lack the method.
+- In 2018-19 and 2021-22 only =main_12m= is available here. The annual
+  screen is =s4q33b=, employer =s4q34=, schedule 37-39, wage and period
+  40/41, method 42, and usual allowances and period 43/44.
+- Use the roster identifiers. In 2013-14 and 2015-16 the pair is
+  =household_id2= and =individual_id2=, preserving the urban refresh and
+  split households. The other waves use the unsuffixed pair. The new
+  panel starts in 2018-19. Of those reporting positive wages, 863 have
+  the same =(i, pid)= in both 2018-19 and 2021-22. This identifies a
+  person without establishing that the employer or job stayed the same.
+
+** Amounts and time
+
+=Earnings= is the last payment in nominal birr (=Currency= is ETB).
+The forms specify gross salary for the main job from 2015-16 on.
+=EarningsUnit= is the period a payment covers. The 2011-12 form asks
+about the period of each salary payment, the other forms about that
+last payment. Each form gives one category, with no additional count.
+The =UnitCode= columns retain 1 hour, 2 day, 3 week, 4 fortnight,
+5 month, 6 quarter, 7 half year and 8 year. =MonthsPerYear=,
+=WeeksPerMonth= and =HoursPerWeek= describe work on the job.
+They are not multipliers applied to pay.
+
+=OtherPay= is the usual value of allowances and gratuities outside
+the wage, including payments in goods or services. The forms combine
+cash and in-kind amounts here. Among positive allowances, =OtherPayUnit=
+differs from the wage period in 232 of 500 cases in 2018-19 and 250 of
+439 in 2021-22. Do not add these amounts without aligning periods.
+
+** Job records, screens and missing answers
+
+=JobScreen= retains the original answer (1 Yes, 2 No, otherwise blank).
+An affirmative screen, a recorded employer or a positive payment in
+the wage block identifies an employee. =EmploymentStatus= is inferred
+from this evidence in that block. The separate =EmployerType= question
+describes the employer. Its code 5 means a public works program through
+2015-16 and an NGO thereafter. In 2011-12 one secondary job has code 9
+without a label. In 2013-14 one secondary allowance period has code 0.
+The original codes remain visible and the corresponding labels are empty.
+
+An explicit wage of zero, a positive coded occupation or industry, or
+a positive work duration also retains a job slot. Six early slots have
+only work details, four with blank screens and two with negative screens.
+Their status and both payments stay blank. The two 2011-12 secondary
+slots have =Occupation= alone. In 2013-14 the main slot has both codes
+and all three durations, and the three secondary slots have two
+occupation codes and one industry code between them, plus one report of
+weeks. =Occupation= and =Industry= are the original numeric codes for the
+first three interviews. Every later record has an affirmative screen.
+Later occupation and industry codes are outside this table. Five
+=s4q34b= and two =s4q34d= codes in 2018-19 are unlabelled -99.
+
+No job is inferred solely from a period, payment method, free text,
+zero duration or zero allowance. In 2011-12, 79 secondary allowance
+periods have no other coded detail and 7 main allowances of zero have
+no supporting job. A further 13 such zeros occur in 2013-14. In 2015-16
+three negative secondary screens have only ancillary or zero answers.
+
+A written amount wins over a conflicting screen. An employee label on
+such a record follows the wage detail and leaves the conflict visible.
+=EarningsResponse= and
+=OtherPayResponse= distinguish =amount= (positive), =zero=, =not-asked=
+(blank under the questionnaire skip at No), and =no-answer= (other blank).
+The skip describes the form. It cannot establish what the interviewer
+did. Of 56 retained negative screens, 46 have positive wages. Of 29 blank
+screens, 16 do. The one 2018-19 affirmative screen without any subsequent
+wage-job answers remains a row with both responses =no-answer=.
+
+** Checks against the original answers
+
+=Period= counts positive wages with a readable period. =Both= also
+requires a recognized employer type. =Extra= counts positive allowances.
+
+| Wave    | Job       | Slots | Positive | Zero | Blank | Period | Both | Extra |
+|-
+| 2011-12 | main      |   694 |      661 |    7 |    26 |    661 |  660 |    91 |
+| 2011-12 | secondary |    32 |       29 |    0 |     3 |     29 |   28 |     0 |
+| 2013-14 | main      |  1705 |     1652 |    2 |    51 |   1649 | 1639 |   363 |
+| 2013-14 | secondary |    61 |       57 |    0 |     4 |     57 |   57 |     3 |
+| 2015-16 | main      |  1406 |     1402 |    3 |     1 |   1400 | 1400 |   288 |
+| 2015-16 | secondary |    40 |       38 |    0 |     2 |     38 |   38 |     3 |
+| 2018-19 | main      |  2562 |     2561 |    0 |     1 |   2561 | 2561 |   500 |
+| 2021-22 | main      |  2030 |     2030 |    0 |     0 |   2030 | 2030 |   439 |
+| Total   |           |  8530 |     8430 |   12 |    88 |   8425 | 8413 |  1687 |
+
+Seven reports exceed twelve months and fourteen exceed five weeks per
+month. The largest reports are 42 months and 43 weeks per month. The
+weekly-hours caveat under #2161 above concerns =people_last7days=.
+In 2013-14 two =hh_s4q15= and one =hh_s4q26= answers in the annual job
+blocks are 99. These have no missing-code decision. They remain 99, and
+two 2011-12 wage payments of 999 remain 999.

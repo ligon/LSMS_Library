@@ -336,6 +336,7 @@
   "tests/test_gh2209_planned_crop_sales.py": 155,
   "tests/test_gh2210_metrology_sales.py": 62,
   "tests/test_gh2264_crop_disposition_uses.py": 127,
+  "tests/test_gh2275_ethiopia_employee_pay_live.py": 65,
   "tests/test_gh2291_malawi_household_residence.py": 30,
   "tests/test_gh2293_uganda_plantings.py": 79,
   "tests/test_gh2294_ethiopia_malawi_household_rainfall.py": 68,

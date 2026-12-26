@@ -58,3 +58,41 @@ No global decision on converting job pay, owner income or the meaning
 of coded answers in other countries is part of this change. Establish
 the interpretation of the early Ethiopian entries from those forms
 and published files first.
+
+## §7 Evidence and review points
+
+Compared the five section 4 household forms, file metadata and original
+answers. The 2015-16 form labels the two method questions 17b and 28b.
+Their source variable names end in 17a and 28a. Later employer code 5
+is an NGO. The five waves span two panels and change identifier fields. The
+country notes record these details and per-job counts.
+
+- 8,530 records, all with a matching roster entry. 8,430 positive wages,
+  12 written zeros, 88 blanks. Five positive wages have no period and
+  twelve more with a period lack a decoded employer. Employment as an
+  employee follows the annual wage screen, employer or positive payment.
+  Six records have coded job details alone and retain a blank status.
+  The early occupation and industry codes preserve this evidence.
+  No text fields are needed or served.
+- Among the 4,592 records in the later pair, 4,591 have a positive payment
+  and a period. The other answered Yes in 2018-19 with no further details.
+  863 paid household and person keys occur in both rounds. Of the 939
+  positive allowances, 482 cover another period than the last wage.
+- The shared index includes v in the order callers already saw. A shared
+  numeric Earnings declaration recast GhanaLSS float64 to nullable Float64
+  in a trial. Country-specific declarations preserve all ten existing
+  comparisons of default and requested country and pooled outputs,
+  including dtypes and index order. The newly registered index also makes
+  the null-key audit report 20 existing GhanaLSS jobs missing v, one in
+  1987-88 and 19 in 1988-89. Strict reads raised NullReadError before and
+  after, including each wave alone. The rows are retained by default.
+- Pooling the three providers gives 59,813 jobs in either country order.
+  Labor remains outside table conversion. Currency on the Ethiopian jobs
+  identifies the original money. An explicit standalone conversion must
+  name both payments as only Earnings appears elsewhere as a registered
+  monetary column. See docs/guide/feature.md. Any future change to how
+  job money is converted requires a separate decision.
+- The country schema, mapping and wave resources change the input hashes
+  of the 31 existing Ethiopian tables and 155 wave builds. The additional
+  table and its five waves leave every other country and all 55 build
+  and 38 framework import fingerprints unchanged.
