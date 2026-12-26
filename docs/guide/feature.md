@@ -265,6 +265,8 @@ review = inputs.loc[high.any(axis=1)]
 The 2015-16 form asks for daily pay for each hired group. `Wage` multiplies
 that amount by days worked, once for each group. Some households may have
 reported a rate per worker. The survey has no field to identify them.
+To inspect the original days and rates behind each calculation, use
+`ll.Country('Nigeria').derivation_inputs('Nigeria::plot_labor::group-day-pay')`.
 
 ### Malawi's harvest values need their check column
 

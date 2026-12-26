@@ -8653,8 +8653,9 @@ The words are GhanaSPS's (2009-10, its coarse four); =Farm-level= means "not res
 Slots five to eight are 17,458 of the 260,389 and 33,298 of the 548,092.  322 plots had
 no family row before.
 
-/The two parts are not copies of each other./  5,317 plots record family days in both;
-580 have the same total, and the two correlate at 0.64.
+/The two stages differ./  5,319 plots have a family row in both stages and
+581 have equal totals. Among the 5,317 with positive family days in both
+stages, 580 have equal totals. The correlation is 0.64.
 
 /Comparing rounds./  Use =stage= = =harvesting= for 2015-16 beside 2010-11 and 2012-13.
 2018-19 asks about both kinds of work at once.  The planting visit's labour
