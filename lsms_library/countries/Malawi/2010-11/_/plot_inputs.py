@@ -37,7 +37,7 @@ from malawi import (_fertilizer_block, _organic_block, _pesticide_block,
                     assemble_plot_inputs, drop_repeated_records,
                     _seed_source_reference, _seed_acquisition_block,
                     _append_seed_acquisitions, _input_purchase_block,
-                    _append_input_purchases)
+                    _append_input_purchases, _input_unit_lines, with_written_input_units)
 
 
 WAVE = '2010-11'
@@ -119,6 +119,10 @@ df = _append_input_purchases(df, [_input_purchase_block(
     source_ref=_seed_source_reference(F_SOURCE, script_path=__file__)), _input_purchase_block(
     e, t=WAVE, row_positions=e_rows, code=e['ag_e07'], coupon=True,
     source_ref=_seed_source_reference(E_SOURCE, script_path=__file__))])
+
+units = _input_unit_lines(WAVE, 'Full_Sample', d, g, h, f,
+                          positions={'g': g_rows, 'h': h_rows, 'f': f_rows})
+df = with_written_input_units(df, [units])
 
 assert df.index.is_unique, f"Non-unique source-observation grain in plot_inputs {WAVE}"
 assert len(df) > 0, f"plot_inputs {WAVE} produced no rows"
