@@ -91,3 +91,19 @@ A fresh reconstruction from both native files matched all 122,323
 served quantities, payments and missing positions. Keep the live
 subset check on its own cache. A parallel full build can otherwise
 add the EHCVM-only kilograms column between two reads of EACI.
+
+## §8 Purchase-gap evidence (#2147)
+
+The full suite found a missing donor classification. All 159 wave
+contributions marked for a coded answer lack both a quantity and a
+payment. Eight of the 150 marked pooled keys also have a measured
+contribution. Only one contains both a positive purchase quantity
+and a payment. These are the household's own observations. Classify
+the key as `own-evidence` per R7. The ordinary eligibility conditions
+still exclude a missing-only line.
+
+A before/after run on 122,323 rows gave identical values under
+`purchase_gap_median` and the same 99,126 eligible donors. The count
+of unclassified donors fell from one to zero. The #876 test now
+expects precisely the EAC-I mark in 2014–15, checks its count and
+still rejects all keys in Burkina Faso 2014.

@@ -6778,6 +6778,10 @@ give 159 contributions with neither a quantity nor a bill. The
 The index adds passage and native food code. The key survives pooling
 on 150 rows. Eight also carry measurements from another contribution.
 The other 142 have both answers missing.
+Of the eight, one has a measured purchase with both positive quantity
+and payment from this household. For purchase-gap valuation the key
+therefore counts as =own-evidence= (#2147). None of the 159 coded
+contributions alone provides a price.
 
 Compared with =cfea9c0ae=, the Country table for 2014-15 goes from
 122,180 to 122,323 rows. Ten keys with only the coded quantity leave

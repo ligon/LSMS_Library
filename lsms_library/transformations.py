@@ -3599,6 +3599,9 @@ PURCHASE_GAP_DONOR_CLASSES = {
     # Released quantities rounded; the unit value is the household's own.
     'Guinea-Bissau::food_acquired::s07b-quantities-rounded-to-even': 'own-evidence',
     'Guinea-Bissau::food_acquired::s07bq03a-rounded-to-zero-withheld': 'withheld',
+    # Mali EAC-I keeps a missing-code passage (#2482). Any usable price
+    # on the pooled row comes from that household's own measured purchase.
+    'Mali::food_acquired::coded-acquisition': 'own-evidence',
     # The last-purchase quantity s07bq07a, the price's denominator, is flagged.
     'Niger::food_acquired::computed-last-purchase-quantity': 'suspect-lot',
     # Revalued at other households' median (GH #1708, #2084).
