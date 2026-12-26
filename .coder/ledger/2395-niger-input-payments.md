@@ -363,3 +363,20 @@ New among the repeats, 10 lines, 159,650 FCFA.  Same seed, quantity and payment,
 > 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 >
 > https://claude.ai/code/session_01HmzFWoGG8DRRg34nQsFnAE
+
+## Q42 resumption on cfea9c0ae, after #2479 and #2488
+
+Sections 1–8 and the draft above describe the earlier payment change.
+Section 9 records the separate decision on 14 reported uses. Its scope
+was confirmed on 2026-12-24. The recorded quantity, unit and purchase
+answers must remain accessible through the derivation inputs. Keep
+#2479's crop match, the 2014–15 purchase units, and #2488's crop accounts
+intact.
+
+Use the payment tests, derivation registry and producer ownership from
+#1742. Bind the exact approved lines by section without publishing a
+household list. Check the household and input keys, crop, reported
+quantity and unit, and purchase answers. Inspect both schedules, the
+2B area and sowing responses and the 2E harvest before interpreting
+the lone rainy 99. Verify the keyed changes, downstream totals and
+build fingerprints.
