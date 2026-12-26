@@ -21,9 +21,9 @@ The operations, one registry key each (``::plot_inputs::<operation>``, lsms_libr
 | ``payment-hundredfold`` | bought | s16bq09c / 100 |
 | ``purchase-prices-no-other-household`` | bought | nothing; the line is marked |
 
-The payment is never changed except by ``payment-hundredfold``.  ``purchase-prices-no-other-household``
+Only one operation changes a payment, ``payment-hundredfold``.  ``purchase-prices-no-other-household``
 marks a purchase that is served as recorded, but whose payment must not price another household's
-purchase. These are two DAP purchases in Mali.
+purchase. These are one DAP and one urea purchase in Mali.
 
 How a wave script uses it:
 1. :func:`correct_s16b` corrects the s16b frame(s) it has just read, BEFORE any of its own logic, so

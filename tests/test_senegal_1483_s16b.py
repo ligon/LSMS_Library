@@ -450,6 +450,7 @@ def correct_s16b(data, *, country, wave):
     assert (country, wave) == ('Senegal', '2021-22')
     return data, ()
 
+
 def stamp_s16b(data, reviewed, *, country, wave):
     assert (country, wave, reviewed) == ('Senegal', '2021-22', ())
     return data

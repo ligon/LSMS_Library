@@ -669,6 +669,8 @@ class TestServed:
 
     def _inputs(self):
         s16b = _raw("s16b_me_civ2021.dta")
+        from tests.s16b_oracle import reviewed_answers
+        s16b = reviewed_answers(s16b, "CotedIvoire", "2021-22")
         whole = s16b[s16b["s16bq01"].notna()]
         distinct = whole.groupby(["grappe", "menage"])["s16bq01"].nunique()
         damaged = distinct[distinct < 24].index

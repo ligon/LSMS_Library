@@ -88,6 +88,8 @@ def _run_script(monkeypatch, codes, *, seed_override=None, purchased=False,
         assert Path(filename).name == 's16b_me_bfa2018.dta'
         return (labelled if convert_categoricals else numeric).copy()
 
+    from tests.s16b_oracle import invented_s16b
+    invented_s16b(monkeypatch, 'Burkina_Faso', '2018-19')
     monkeypatch.setattr(local_tools, 'get_dataframe', source)
     monkeypatch.setattr(local_tools, 'get_categorical_mapping',
                         lambda *, tablename, **kwargs: maps[tablename])
@@ -171,6 +173,9 @@ def test_every_real_native_line_and_full_payload_survives(actual_country):
     source = _root() / '2018-19' / 'Data' / 's16b_me_bfa2018.dta'
     raw = local_tools.get_dataframe(source, convert_categoricals=False)
     labelled = local_tools.get_dataframe(source, convert_categoricals=True)
+    from tests.s16b_oracle import reviewed_answers
+    raw = reviewed_answers(raw, 'Burkina_Faso', '2018-19')
+    labelled = reviewed_answers(labelled, 'Burkina_Faso', '2018-19', labels=True)
     raw = raw.loc[raw['s16bq02'] == 1]
     labelled = labelled.loc[raw.index]
     native_key = ['grappe', 'menage', 's16bq01']

@@ -125,7 +125,7 @@
   rule: >-
     A purchase of inorganic fertilizer whose number counts 50 kg sacks is served in kilograms:
     Quantity_purchased is the filed s16bq09a times 50 and Unit_purchased is the kilogram label of
-    the purchase list.  The payment (Value_purchased) and every other column are served as filed.
+    the purchase list. This operation preserves the payment. The use has a separate decision.
     242 lines: question 35's 235 purchases recorded in "Kilogramme" at 20 or more times the
     median price per kilogram of the same input among the wave's purchases by the kilogram, and
     question 41c's 7 recorded in "Tonne" at a 50 kg sack's price (25 to 100 times that median)
@@ -143,12 +143,11 @@
         price per kilogram by 50.
       basis: derived-from-data
       evidence: >-
-        the frozen criteria and line lists of GH #2214 part 2 (2026-12-24), summarised in the
-        ledger, sections 2 and 3; the plot reports read from s16a_me_*.dta (s16aq29a1-d2).
+        The plot reports in s16a_me_*.dta, questions s16aq29a1 through s16aq29d2.
+        See sections 2 and 3 of the GH #2214 ledger for the selection criteria.
     - text: >-
-        the sack is 50 kg, the size the EHCVM purchase cards print where they print a sack
-        (Sac(50kg), Sac(100kg)); the 2018-19 cards of Mali, Senegal and Togo's use list print no
-        sack.  The size is an assumption, not a recorded fact.
+        Assume a 50 kg sack. Some EHCVM cards list 50 kg and 100 kg sacks. Others
+        omit sacks altogether. The affected lines do not identify a size.
       basis: modelling-choice
       evidence: "maintainer ruling 2026-12-24 (50 kg sacks: number x 50, Kilogramme, payment unchanged)"
   validated_against: >-
@@ -175,7 +174,7 @@
         disagrees.  A tonne at a kilogram's price is not a tonne.
       basis: derived-from-data
       evidence: >-
-        the frozen question-41 purchase criteria (2026-12-24), rules 1 to 3; ledger, section 3.
+        The price and quantity comparisons of 24 December 2026, question 41c. See ledger section 3.
   since: '2026-12-24'
 
 ::plot_inputs::purchase-tonne-read-as-litre:
@@ -217,7 +216,7 @@
         number at 20 to 100 times the kilogram median.
       basis: derived-from-data
       evidence: >-
-        the frozen question-35 and Tonne criteria (2026-12-24); ledger, sections 2 and 3.
+        The paired observations for questions 35 and 41b, 24 December 2026. See ledger sections 2 and 3.
     - text: the sack is 50 kg (as ::plot_inputs::purchase-in-50kg-sacks)
       basis: modelling-choice
       evidence: "maintainer ruling 2026-12-24"
@@ -265,7 +264,7 @@
         kilograms, or its purchase is that number at a kilogram's price; 50 tonnes or more of
         fertilizer is not what a farm household applies.
       basis: derived-from-data
-      evidence: "the frozen Tonne criteria (2026-12-24), form R1; ledger, section 3; maintainer ruling 2026-12-24 (41a)"
+      evidence: "The comparison of purchases and plot reports on 24 December 2026, question 41a. See ledger section 3."
   since: '2026-12-24'
 
 ::plot_inputs::use-tonne-read-as-litre:
@@ -314,8 +313,7 @@
   raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq08, s16bq09a, s16bq09b, s16bq09c]
   assumptions:
     - text: >-
-        a payment that no reading of the unit makes a price says nothing about what the input
-        costs others
+        Neither payment supports an estimate of what another household would pay.
       basis: modelling-choice
       evidence: "Two exceptions reviewed on 24 December 2026, question 41."
   since: '2026-12-24'
