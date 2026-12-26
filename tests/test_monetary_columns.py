@@ -28,6 +28,8 @@ NOTE = re.compile(r'(in|of) local currency|\b(birr|naira|kwacha|cedis?|shillings
 
 #: (table, column): why it is not marked.
 EXCEPTIONS = {
+    ('labor', 'EarningsUnitCode'): 'survey code for a period',
+    ('labor', 'OtherPay'): 'native job payment like labor.Earnings, outside table conversion',
     ('crop_expenditures', 'Price_households'): 'count of other households that supplied a price',
     ('consumption', 'Consumption'): 'nominal and deflated rows share it; `Currency` states the unit',
     ('consumption', 'FoodPriceIndex'): 'an index, not an amount',
