@@ -20,7 +20,7 @@ Independent Wave Leaves:
   plot_inputs:
     make: "59812b5bb240b8b3a72b87e232a071a5c13eab6ecc4c86fb0d0946f48fb6ae10"
     scripts:
-      "2011-12": "6174332b7257aaf19de931669cbc9967815512c5b8c9e426cd48d8fe561aa396"
+      "2011-12": "35a75b4cb4ae657f20f509ef82107e512886e39441d63263d341a22fb94b4c5f"
       "2014-15": "6269afa11f14b5c8601919f6f68cd4f6e4952734691ad18238a9a81401300a64"
       "2018-19": "74ec7ce46beb6b33fcd956cb40938d8b7a4542300e1fc399eb23935f1412bfca"
       "2021-22": "0a88843a641e236753e1b393d8550a0dc6dd2c35c0d7ec21302602b98802d2ae"
@@ -500,10 +500,12 @@ Data Scheme:
     # the unit of use, but on many lines the number written was the code of the
     # unit (CONTENTS.org, 2026-12-24).  So NA there means NOT RECORDED: do not
     # read it as "same unit as `u`", and do not fill it from `u`.
-    # Three keys in Derivation mark the 2011-12 answers served as missing (GH
+    # Four keys in Derivation mark the 2011-12 answers served as missing (GH
     # #2395, #2475; _/derivations.yml): a purchase, and a use, filed with the
     # same numbers in both seasons stay on the dry-season row, the earlier one
-    # (84 and 80 rainy rows); a unit code is not a quantity bought (565 rows).
+    # (84 and 80 rainy rows); a unit code is not a quantity bought (565 rows);
+    # 99 used is treated as unknown on 14 reviewed lines, including one
+    # ambiguous report of millet seed in the rainy season.
     Unit_purchased:
       type: str
       optional: true
