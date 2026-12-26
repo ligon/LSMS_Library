@@ -31,7 +31,7 @@ Use the dictionary form to target other mapped columns or index levels.
 | `labels=` | tables with a mapped level | relabel `j` (scalar form) or any level (dict form) |
 | `units=` | `food_prices`, `food_quantities`, `food_acquired`, `crop_expenditures` | price or quantity basis. On acquisitions and `crop_expenditures` only `'iu'` is available |
 | `view=` | `crop_expenditures` | `'households'` (default) or `'purchases'`, one row per recorded purchase; see [crop input costs](crop-expenditures.md) |
-| `metrology=` | `food_acquired`, `food_quantities` with `units='iu'`; `crop_expenditures` | choose the live ladder or the reports in a [saved fit](metrology.md); on `crop_expenditures`, prices or unit sizes from a fit |
+| `metrology=` | `food_acquired` and `food_quantities` with `units='iu'`, plus `crop_expenditures` | For food, [choose a live estimator](metrology.md#choose-a-back-up-estimator) or use the reports from a [saved fit](metrology.md#fit-prices-and-unit-equivalents). For `crop_expenditures`, use prices or unit sizes from a fit. |
 | `allow_inferred=` | the same two IU views | include price equivalents (default) or restrict to physical conversions |
 | `volume_as_mass=` | `food_prices`, `food_quantities` | approximate litres as kg outside IU mode |
 | `currency=` | monetary tables | attach the ISO 4217 code as `'index'` or `'column'` |
@@ -250,9 +250,9 @@ labels : str or dict, optional
     ``Feature`` degrades over both.  A plain ``KeyError`` means
     the mapping table is MALFORMED (no ``Preferred Label``, or
     no key column left), which stays loud.
-metrology : Metrology, optional
-    With units='iu', use the attached food reports of this fit.
-    By default use the country's food ladder over all waves.
+metrology : Metrology or Metrology.ladder(), optional
+    With units='iu', select a pinned fit or a live food ladder.
+    By default use the current ladder over all waves.
 allow_inferred : bool, optional
     Set False with units='iu' to exclude economic equivalents.
     International units always keep litres separate from kg.
