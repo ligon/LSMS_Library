@@ -2651,6 +2651,28 @@ The 2021-22 =community_prices= question stays =unsure= (the GH #821 entries abov
 
 Ledger: =.coder/ledger/2297-market-prices-mali.md=.
 
+* 2026-12-26 -- EAC-I 2014-15 coded nonresponse in coping and housing (GH #2482)
+
+The maintainer's decision is to retain these rows. A reported =Manquant=
+(code 9) leaves the answer missing and sets the corresponding indicator
+to True. False means that the household reported a day count or material.
+A blank question has no recorded code. In pooled reads the indicators are
+missing outside this round.
+
+In =EACIMEN_p2.dta=, =s17q02a= to =s17q02e= record 149, 151, 152, 153
+and 154 missing day counts respectively. The 759 restored =food_coping=
+rows have =DaysMissingCode= True. The other 18,261 answers, including
+15,839 zeroes, have it False. A genuinely blank or invalid count still
+gives no row. Each of the 3,804 households now has five rows. Of the
+159 households with missing answers, 146 had no rows at the October
+checkpoint below. All 3,645 complete rCSI scores stay unchanged.
+
+In =EACIMEN_p1.dta=, =s07q11= and =s07q12= formerly gave the literal
+label =Manquant= for 22 roofs and 20 floors. =RoofMissingCode= and
+=FloorMissingCode= identify those responses independently. They concern
+25 households, with both materials missing for 17. The indicators keep
+all 3,804 households in =housing= even when both answers are missing.
+
 * 2026-10-31 -- Actual food_coping compiler checkpoint (GH #1287)
 
 At source =3dfef588=, the existing explicit owned
