@@ -517,8 +517,9 @@
     and 1,150 of 1,848 of Mali's 2017-18 post-planting hired and mutual-aid
     cells (2,030 of 56,770 family cells), and on 1,177 of 2,052 and 806 of
     1,065 of 2014-15's (6,120 of 19,356 family cells).  Mali's EAC-I masks
-    a cell of 99, 999, ... before multiplying, and plot_labor_finalize
-    blanks a summed line equal to one of those codes again; the EHCVM waves mask nothing.
+    worker and day answers of 99, 999, ... before multiplying. The sum
+    of the products is retained even when it equals one of those codes.
+    The EHCVM waves mask nothing.
     Outside those forms b is also often below a, so it is not read as a total
     there either: on 3,252 of Nigeria's 8,183 hired category cells of 2010-11
     to 2015-16 with a worker count above 0, and on 22,385 of Ethiopia's 62,090
