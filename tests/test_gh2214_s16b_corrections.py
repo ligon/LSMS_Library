@@ -106,6 +106,7 @@ def _served(**kw):
     frame = pd.DataFrame({'t': ['2018-19'] * 3, 'i': ['1002', '1002', '4005'],
                           'input': ['Urea', 'NPK', 'Urea'], 'crop': ['(not crop-specific)'] * 3,
                           'u': ['Kilogramme'] * 3, 'Quantity': [2.0, 4.0, 1.0],
+                          'Unit_purchased': ['Kg'] * 3,
                           'Quantity_purchased': [100.0, 4.0, 1.0], 'Value_purchased': [30000.0, 60000.0, 400.0]})
     for k, v in kw.items():
         frame.loc[0, k] = v
@@ -198,6 +199,22 @@ def test_apply_then_stamp(monkeypatch):
                             sc.correction_key(BUY[0]), sc.correction_key(USE[0])])
     assert stamped.Derivation.iloc[1:].isna().all()
     assert frame.iloc[0].Derivation == 'Xland::plot_inputs::existing'
+
+
+def test_misaligned_labels_and_wrong_served_unit_are_refused(monkeypatch):
+    raw = _codes()
+    _review(monkeypatch, raw)
+    mixed = _labels(raw).iloc[[1, 0, 2]].reset_index(drop=True)
+    with pytest.raises(sc.S16bCorrectionError, match='labels do not match'):
+        sc.correct_s16b(raw, mixed, **WHERE)
+    _, lines = sc.correct_s16b(raw, **WHERE)
+    with pytest.raises(sc.S16bCorrectionError, match='Unit_purchased'):
+        sc.stamp_s16b(_served(Unit_purchased='Tonne'), lines, **WHERE)
+
+
+def test_uncovered_earlier_wave_does_not_read_a_later_round():
+    inputs = sc.inputs_purchase_in_50kg_sacks('Mali', wave='2014-15')
+    assert inputs.empty and inputs.index.names == ['t', 'i', 'input', 'crop']
 
 
 def test_use_unit_comes_from_the_local_label(monkeypatch):

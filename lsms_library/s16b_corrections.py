@@ -259,7 +259,6 @@ def _same(a, b) -> bool:
     return (pd.isna(a) and pd.isna(b)) or (pd.notna(a) and pd.notna(b) and float(a) == float(b))
 
 
-
 def _numbers(frame: pd.DataFrame, name: str) -> np.ndarray:
     return pd.to_numeric(frame[name], errors="coerce").to_numpy(dtype=float)
 
@@ -319,6 +318,14 @@ def correct_s16b(codes: pd.DataFrame, labels: pd.DataFrame | None = None, *, cou
         return (codes, lines) if labels is None else (codes, labels, lines)
     where = f"{country} {wave}:"
     positions = _locate(codes, lines, where)
+    if labels is not None:
+        # A second read with Stata labels must still describe the same lines.
+        # The item and unit codes are translated, so check the untranslated
+        # household identifiers and amounts before writing either frame.
+        for name in ("grappe", "menage", "s16bq03a", "s16bq09a", "s16bq09c"):
+            if not np.array_equal(_numbers(codes, name)[positions],
+                                  _numbers(labels, name)[positions], equal_nan=True):
+                raise S16bCorrectionError(f"{where} labels do not match codes on {name}")
     out = codes.copy()
     out_labels = None if labels is None else labels.copy()
     for row, pos in zip(lines.itertuples(index=False), positions):
@@ -382,6 +389,12 @@ def stamp_s16b(frame: pd.DataFrame, lines: pd.DataFrame, *, country: str, wave: 
             served = out[SERVED[name]].iloc[pos]
             if not _same(served, value):
                 raise S16bCorrectionError(f"{label}: {SERVED[name]} does not match the correction")
+        if OPERATIONS[row.operation][2]:
+            column = "u" if target == "s16bq03a" else "Unit_purchased"
+            unit = flat[column].iloc[pos] if column in names else out[column].iloc[pos]
+            pattern = _LITRE if row.operation.endswith("as-litre") else _KILOGRAM
+            if not pattern.fullmatch(str(unit).strip()):
+                raise S16bCorrectionError(f"{label}: {column} does not match the correction")
         for name in FILED:
             if name in out.columns:
                 _assign(out, pos, name, getattr(row, name))
@@ -446,7 +459,9 @@ def _inputs(operation, country, wave=None):
               if (country, w) in REVIEWED and any(key[0] == operation for key in REVIEWED[country, w][1])]
     frames = [f for f in frames if len(f)]
     if not frames:
-        return inputs_for(country, waves[0], operation) if waves else pd.DataFrame()
+        # An explicitly requested earlier round may have no s16b file.
+        return pd.DataFrame(columns=[*_ID, "s16bq02", *FILED, "operation"],
+                            index=pd.MultiIndex.from_arrays([[]] * 4, names=["t", "i", "input", "crop"]))
     return pd.concat(frames)
 
 

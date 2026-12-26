@@ -19,7 +19,7 @@ from burkina_faso import (i, ehcvm_s16a_plot_inputs,
                           ehcvm_plot_inputs_with_parcels)
 from s16b_2021 import build_s16b_candidate
 
-def _write_wave(frame, filename):
+def _write_wave(frame, filename, *, reviewed):
     # The Country read-time table named 'u' does not reach these payload
     # columns. Use the same vocabulary, retaining their independent roles.
     for column in ('Unit_purchased', 'Unit_received_as_gift'):
@@ -38,9 +38,6 @@ def _write_wave(frame, filename):
     return to_parquet(frame, filename)
 
 
-SOURCE = '../Data/Panel/s16b_me_bfa2021.dta'
-raw, reviewed = correct_s16b(get_dataframe(SOURCE, convert_categoricals=False),
-                            country='Burkina_Faso', wave='2021-22')
-build_s16b_candidate(read=lambda path, **kwargs: raw, write=_write_wave,
+build_s16b_candidate(read=get_dataframe, write=_write_wave, correct=correct_s16b,
                      get_map=get_categorical_mapping, id_fn=i, format_id=format_id,
-                     source_path=SOURCE)
+                     source_path='../Data/Panel/s16b_me_bfa2021.dta')
