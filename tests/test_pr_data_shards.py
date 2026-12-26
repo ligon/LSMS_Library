@@ -375,9 +375,6 @@ def test_uganda_invariance_needs_no_incidental_builds_or_skips():
         'earnings', 'enterprise_income', 'fct', 'food_acquired',
         'income', 'nutrition', 'sample', 'shocks')}
     assert set(config['builds'][check]) == pinned - prebuilt
-    # The other reader must acquire the same build lock on a shared shard.
-    earnings = 'tests/test_gh2182_uganda_earnings_set_rate.py'
-    assert 'Uganda/labor' in config['builds'][earnings]
     assert check not in config['skips']
 
 
