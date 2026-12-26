@@ -226,7 +226,16 @@ class TestSeasons:
         for season, lines in (('long rains', long), ('short rains', short)):
             got = out.xs(season, level='season').reset_index()
             got['input_obs'] = got['input_obs'].str.replace('4B', '4A')
-            pd.testing.assert_frame_equal(got, _build(*lines)[1].reset_index())
+            expected = _build(*lines)[1].reset_index()
+            letter = 'a' if season == 'long rains' else 'b'
+            expected['SourceMember'] = pd.array([
+                f'5639/ag_sec_{4 if item == "Seed" else 3}{letter}.dta' for item in expected['input']
+            ], dtype='string')
+            expected['season_year'] = pd.Series(pd.NA, index=expected.index, dtype='Int64')
+            expected['VoucherReceipt'] = pd.Series('unasked', index=expected.index, dtype='string')
+            for slot in ('VoucherReceipt1', 'VoucherReceipt2'):
+                expected[slot] = pd.Series(pd.NA, index=expected.index, dtype='string')
+            pd.testing.assert_frame_equal(got, expected)
 
     def test_a_refusal_names_its_season(self):
         bad = [UREA, {**UREA, 'plot': 2, 'ag3a_47': 2}]

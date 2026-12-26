@@ -222,12 +222,12 @@ Index Info:
     # through `missing_level_sentinels`, not excluded."  Benin, Burkina_Faso,
     # CotedIvoire, Guinea-Bissau, Niger, Senegal and Togo declare
     # (t, i, input, crop, u) -- EHCVM records inputs at the HOUSEHOLD x input
-    # grain (their data_scheme.yml GRAIN NOTEs).  The other seven carry
-    # `plot_id`; Ethiopia / GhanaLSS / Uganda spell the crop axis `j`, the rest
-    # `crop` (aliased below); six of them carry `u` as a COLUMN (promoted
-    # below); only Uganda carries `season`.  `u` and `season` are canonical
-    # because Malawi and the EHCVM seven key rows on `u`, and Uganda on
-    # `season` -- dropping either would collapse distinct reported line-items.
+    # grain (their data_scheme.yml GRAIN NOTEs). Plot-level surveys
+    # can declare `crop` (aliased to `j` below) and carry `u` as a
+    # column (promoted below). Malawi and the EHCVM surveys key rows on
+    # `u`. Tanzania keys rows on both `u` and `season` (GH #637, #2097).
+    # Uganda also keys rows on `season`. Both levels preserve distinct
+    # reports that share a plot, crop and input.
     #
     # USE ANSWERS on `input` (GH #1118, maintainer decision 2026-10-22).  An
     # `input` label ending in `?` (`transformations.is_use_answer_label`) is

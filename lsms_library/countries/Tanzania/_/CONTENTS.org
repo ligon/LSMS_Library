@@ -77,8 +77,9 @@ Refresh (2862) and Extended (3455).
 - R4 3B Q60/62/63 retain older pesticide/herbicide labels while both
   questionnaires p.12 ask about herbicide there and pesticide at Q65a/b/c.
   The two gates can both be yes. R4 Q10c seed purchase quantity has a
-  separate unit, differing from total seed on 20 long and 5 short reports.
-  One positive long-rain purchase has no unit. As in #1188, retain its own
+  separate unit, differing from total seed on 20 long and 5 short Refresh
+  reports and three Extended reports. One positive long-rain purchase
+  has no unit. As in #1188, retain its own
   unit and leave the missing one unresolved.
 
 - Short rains use the preceding 2A roster plus 2B additions. The two R4
@@ -2697,8 +2698,9 @@ fertilizer_rate(inputs, tza.plot_features())
 
 ** What households paid: =Value_purchased= (GH #2395, step 1, 2026-12-24)
 
-=Value_purchased= is what the household paid for the purchased part of the input, in shillings as
-recorded except for twelve payments inferred to be in thousands of shillings.
+In 2019-20 and 2020-21, =Value_purchased= is what the household paid for the purchased
+part of the input, in shillings as recorded except for twelve payments inferred to be
+in thousands of shillings.
 A blank is missing and a recorded 0 stays 0.
 Two numbers with a stroke (12 / 95) are 2019-20 / 2020-21.  Down to "The short rains", everything is about the
 long rains.
@@ -2831,10 +2833,158 @@ The table gives the amounts as recorded, before the one correction below.
   repeats the quantity, a pulse purchase may have the quantity and payment transposed,
   and a large maize quantity may be in grams. The fifth is a pesticide payment.
 
-*Not served, and asked by the survey:* the four rounds of 2008-15, which =plot_inputs= does not build yet.  Payments
-above 0 in the long rains: 2,683 / 2,858 / 4,025 in the first three (=NPS-R1= to =NPS-R3=), and in 2014-15 3,031 in the
-Refresh sample (=NPS-R4=) and 761 in the Extended sample (=2014-15-EXT=).  In the short rains: 906 / 799 / 1,056, and
-671 and 150.
+** Plot inputs in the first four rounds (GH #2097, #2395, 2026-12-26)
+
+The original agriculture releases supply both seasons of =plot_inputs=
+from 2008-09 through 2014-15. There are 20 source files. Each sample has
+plot questions in sections 3A and 3B and seed questions by plot and crop
+in 4A and 4B. =SourceMember= gives the World Bank catalogue and filename,
+including in the two later waves. This distinguishes the 2014-15 Refresh
+(2862) and Extended (3455) samples.
+
+| Round   | Long rows | Short rows | Long payments (TZS) | Short payments (TZS) |
+|---------+-----------+------------+---------------------+----------------------|
+| 2008-09 |     7,025 |      2,324 |          53,127,795 |           10,915,390 |
+| 2010-11 |     7,787 |      2,111 |          76,586,902 |           13,394,300 |
+| 2012-13 |    10,202 |      2,559 |         151,895,249 |           19,392,075 |
+| 2014-15 |     9,209 |      2,027 |         117,534,622 |           16,450,174 |
+
+The 43,244 rows include 16,916 positive payments and 7,012 recorded
+zeros. Across all six waves there are 54,823 rows and payments total
+665,068,987 shillings. The following rules apply to rounds 1–4.
+
+*** Which interview, season and input
+
+Follow =plot_features= and =crop_production= in matching the original
+interview to the UPD cover before panel linking. A split-off can repeat
+a historical interview on the tracking lines (#114). The two R3 input
+rows affected by #449 carry =y3-hhid-upd-correction= in =Derivation=.
+The 226 rows without a cluster belong to 48 Extended households whose
+=sample= also lacks =v= (#323). They stay in the table. A strict read
+requiring a complete index will reject the full table.
+
+The short-rains household report gives =season_year= on 8,973 of 9,021
+short-rains rows (#2284). Disagreement leaves it blank on 48 rows from
+23 interviews. Unreported years stay blank. The year also stays blank on
+the long rains and in both recent waves. The input season comes from
+the section, even when a source label names a different season.
+
+Keep a seed row for each recorded crop observation, subject to the
+purchase question below. As for crops, the 25 rows in repeated native
+plot–crop groups have a zero-based =/row:n= suffix in release order.
+Round 1 through round 3 ask a single question about crop protection
+with codes for pesticide, herbicide, fungicide and other products.
+In round 4 the herbicide and pesticide gates are independent. The 3B
+labels at Q60, Q62 and Q63 can mislead. Use the herbicide questions
+there and the pesticide questions at Q65a/b/c (#2118).
+
+*** What was bought
+
+In round 1 and round 2 =Purchased= retains all 15,480 seed purchase
+answers, 4,586 Yes and 10,894 No. The 41 unanswered gates have no
+payment and supply no row. The questionnaire asks neither quantity
+used nor quantity bought. Both fields and =Unit_purchased= stay blank,
+and =u= is =Unknown=. On the seed bought, Q22 and Q23 respectively
+code 1 traditional and 2 improved. From round 3, Q8 describes seed
+used and reverses these codes. Code 3 identifies recycled improved
+seed. Of the three amounts, round 3 asks for quantity used and payment.
+
+In round 4 the seed quantity bought at Q10c has its own unit. It
+differs from the unit of the seed used on 25 Refresh and three Extended
+rows. One positive purchase quantity lacks a unit and keeps that blank.
+Likewise the 99 round-2 organic fertilizer quantities bought retain
+their amounts with =Unit_purchased= blank. The label and form conflict
+on Q42 (#2111).
+
+Organic fertilizer uses the direct purchase answer in all four rounds.
+For inputs without a direct purchase question, a positive payment or
+positive quantity bought sets =Purchased= to True. An observed zero with
+neither answer positive gives False. If both answers are absent, it
+stays blank. Two fertilizer slots naming the same product on one plot
+in one season give a single row (#637). Add reported quantities and
+payments separately, leaving an entirely missing amount blank. Either
+positive slot gives True, two False answers give False and other pairs
+give a blank. For example a zero and a missing payment add to zero
+while purchase status stays unknown.
+
+*** Voucher or certificate receipt
+
+=VoucherReceipt1= holds the seed or first fertilizer answer and
+=VoucherReceipt2= the second fertilizer answer. Empty slots stay
+blank. =VoucherReceipt= reports =yes=, =no= or =mixed= when answers
+disagree. It distinguishes =missing= for a blank eligible response,
+=skipped= for a negative gate, =unknown eligibility= for an unanswered
+gate, and =unasked= for no such question. A recorded answer takes
+precedence. All 5,643 skips on served rows are round-2 seed reports
+of no purchase. Eight eligible responses are missing. Round 1 and
+both recent waves have no direct plot or crop receipt question.
+
+There are 1,081 Yes responses (819 fertilizer and 262 seed). Of the
+22 paired product rows, 18 have two No answers, two have two Yes
+answers and two Extended long-rains rows have one of each. This leaves
+1,077 =yes= and two =mixed= rows with at least one Yes. The original
+Yes responses include 26 with a zero payment and seven without a payment.
+Receipt alone establishes neither redemption nor payment and changes
+no amount.
+
+- [[https://microdata.worldbank.org/catalog/1050/download/30527#page=11][Round 2, pp. 10–11]] asks Q48/55 after fertilizer use.
+  [[https://microdata.worldbank.org/catalog/1050/download/30527#page=19][Seed Q20 on p. 19]] follows the purchase gate.
+- [[https://microdata.worldbank.org/catalog/2252/download/34039#page=11][Round 3, pp. 11–12]] asks Q50/57 after use.
+  [[https://microdata.worldbank.org/catalog/2252/download/34039#page=19][Seed Q11 on p. 19]] precedes the payment question.
+  The [[https://microdata.worldbank.org/catalog/2252/download/34039#page=30][household section on p. 30]] separates receipt and redemption.
+- In round 4 the [[https://microdata.worldbank.org/catalog/2862/download/46536#page=19][Refresh]] and [[https://microdata.worldbank.org/catalog/3455/download/46553#page=19][Extended]] forms retain the fertilizer questions on pp. 11–12.
+  They ask about seed at Q13a on p. 19 without a positive-payment gate.
+
+*** Inferred amounts and access to original answers
+
+The original 52 payment questions contain 16,940 positive answers
+totalling 458,887,345 shillings and 7,016 zeros. Before combining
+matching fertilizer slots, the following decisions apply to specific
+answers only. There is no cut-off for other quantities or payments.
+Each reviewed entry is checked against its release, position, original
+keys and answers before serving. Changes or repeats stop the build.
+
+- =fertilizer-grams= divides eleven amounts by 1,000. They total
+  550,000 in the nominal kilogram fields. Reading these entries as
+  grams gives 550 kg. The resulting payment per kilogram used is
+  0.73 to 1.40 times other households' median by round and product.
+- =early-payment-thousandfold= treats seven payments as thousands of
+  shillings. Four fertilizer payments total 434 before and 434,000
+  after. Three round-3 seed payments total 8 before and 8,000 after.
+  None has a purchase quantity that can verify a price. Seed used
+  can include retained seed. Even after scaling, one payment per
+  unit used is one eighth of the median for other households with
+  the same crop, seed type and unit.
+- =payment-99-missing= leaves four round-1 long-rains payments blank.
+  Treating 99 as missing is an inference. The payment questions have
+  no such label. Two seed purchase Yes answers remain, and the
+  fertilizer and crop protection purchase indicators stay blank.
+- =unconfirmed-use-withheld= withholds two payments totalling 32,000
+  shillings with neither a named fertilizer nor confirmed use. One
+  round-2 use answer is blank. The Extended answer is No, alongside
+  a reported quantity and a No for voucher receipt.
+- One Extended long-rains slot confirms use and leaves the product
+  blank. It takes the existing =Other Fertilizer= label. The mark
+  =fertilizer-type-unreported= distinguishes it from the eight explicit
+  Other responses. The raw reader retains the blank type.
+
+The result is 458,887,345 + 442 × 999 − 4 × 99 − 32,000 = 459,296,507
+shillings. =Derivation= uses the prefix =Tanzania::plot_inputs::= on
+each marked row. The same prefix gives access to the two withheld
+answers and to =season-year-conflict-withheld=, which covers all 77
+conflicting interviews including those without a short-rains input.
+
+#+begin_src python
+tza = ll.Country('Tanzania')
+prefix = 'Tanzania::plot_inputs::'
+answers = tza.derivation_inputs(prefix + 'unconfirmed-use-withheld')
+amounts = tza.derivation_inputs(prefix + 'early-payment-thousandfold')
+#+end_src
+
+The shared =2008-15= script supplies all four visits and both R4
+samples. It joins the two recent scripts under
+=Independent Wave Leaves= (#1831). The old absence for this folder no longer
+applies to =plot_inputs=.
 
 ** Crop markers (GH #1119, source implementation 2026-10-30)
 
@@ -3773,6 +3923,10 @@ for rounds 1-4, so this check does not apply to it; the table is protected
 instead as three owned leaves in =Independent Wave Leaves= ("Publication"
 in the entry "plot_features: both seasons, NPS rounds 1-4").  It still
 describes =plot_inputs= and =plot_labor=, which =2008-15/= does not build.]
+
+[2026-12-26, GH #2097. Only =plot_labor= retains this absence.
+=plot_inputs= now has its own script for the shared folder. See
+"Plot inputs in the first four rounds".]
 
 * 2026-10-30 -- Four actual agriculture compiler cells (GH #1287)
 
@@ -6134,7 +6288,7 @@ round 2's =ag4b_06=, rounds 3-4's =ag4b_19= and =ag4b_21=, and 2019-20's 4B
 gate all name the long rainy season (#2107).  A new optional column,
 =SourceMember=, names the WB catalogue and member of the harvest record,
 with the sale's member after =+= where a sale is served on the row
-(=76/NPS-R1/SEC_4B.dta+76/NPS-R1/SEC_5B.dta=); a Farm-level row names its
+(=76/SEC_4B.dta+76/SEC_5B.dta=); a Farm-level row names its
 sale member.  =v= is NA on 363 rows, those of the 50 Extended households
 with two origin EAs, as in =plot_features=.
 

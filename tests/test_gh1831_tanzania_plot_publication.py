@@ -44,6 +44,10 @@ def stock(tmp_path, monkeypatch):
         target = tz / folder / "_"
         target.mkdir(parents=True)
         for file in (SOURCE / folder / "_").iterdir():
+            # The four-round leaf reads pinned NPS members. The mixed
+            # test installs an independent generated UPD leaf in its place.
+            if (folder, file.name) == ("2008-15", "plot_inputs.py"):
+                continue
             if file.is_file() and (file.suffix in {".py", ".org", ".yml"} or file.name == "Makefile"):
                 shutil.copyfile(file, target / file.name)
 
@@ -206,7 +210,8 @@ def _answer(frame, table, waves):
         prefix = (f"fixture-panel-{suffix}", wave, f"cluster-{suffix}")
         if table == "plot_inputs":
             columns = ["Quantity", "Purchased", "Quantity_purchased", "Unit_purchased", "Improved",
-                       "Value_purchased", "Derivation"]
+                       "Value_purchased", "Derivation", "SourceMember", "season_year",
+                       "VoucherReceipt", "VoucherReceipt1", "VoucherReceipt2"]
             names_tail = ["input", "crop", "u", "season", "input_obs"]
             long, short = "long rains", "short rains"
             rows = [
@@ -223,6 +228,12 @@ def _answer(frame, table, waves):
                 ((plot, "Urea", "(not crop-specific)", "Kg", short, "unresolved_observation"),
                  (100. + k, True, None, None, None, 401., None)),
             ]
+            def source(index):
+                part = "4" if index[1] == "Seed" else "3"
+                part += "A" if index[4] == long else "B"
+                return f"3885/AG_SEC_{part}.dta" if k == 0 else f"5639/ag_sec_{part.lower()}.dta"
+            rows = [(key, (*observed, source(key), None, "unasked", None, None))
+                    for key, observed in rows]
         else:
             # GH #2115, ruling A1 (c) (2026-12-19): the fixture's plot 17
             # answers the hire question No beside 31 + 32 + 33 recorded days

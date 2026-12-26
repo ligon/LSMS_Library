@@ -83,6 +83,16 @@ _PLOT_PAYMENTS = (('ag3a_41', 'ag3a_45', 'Organic Fertilizer'),
                   ('ag3a_65a', 'ag3a_65c', 'Pesticide'))
 
 
+def fertilizer_products():
+    """The numbered products in the NPS agriculture forms."""
+    # derivation_inputs can run outside a wave folder. Read the same
+    # Tanzania table in both entry points, as tanzania_nps_plots does.
+    labels = get_categorical_mapping(tablename='harmonize_input', idxvars='Code',
+                                     dirs=[_COUNTRY], **{'Preferred Label': 'Preferred Label'})
+    return {int(k): str(v).strip() for k, v in labels.items()
+            if str(k).strip().isdigit() and pd.notna(v) and str(v).strip() not in ('', '---')}
+
+
 def payment_lines(sec3a, sec4a, colmap):
     """One line per recorded payment: ``KEYS`` + ``question`` + ``Value_purchased`` + ``used``.
 
@@ -100,12 +110,7 @@ def payment_lines(sec3a, sec4a, colmap):
             'Value_purchased': pd.to_numeric(raw[column], errors='coerce').astype('Float64')})
         return out.dropna(subset=['Value_purchased'])
 
-    # derivation_inputs can run outside a wave folder. Read the same
-    # Tanzania table in both entry points, as tanzania_nps_plots does.
-    labels = get_categorical_mapping(tablename='harmonize_input', idxvars='Code',
-                                     dirs=[_COUNTRY], **{'Preferred Label': 'Preferred Label'})
-    products = {int(k): str(v).strip() for k, v in labels.items()
-                if str(k).strip().isdigit() and pd.notna(v) and str(v).strip() not in ('', '---')}
+    products = fertilizer_products()
     pieces = []
     for used, paid, name in _PLOT_PAYMENTS:
         if name.startswith('ag3a_'):
@@ -240,6 +245,21 @@ def modern_plot_inputs(t, long, short, colmap):
         table = table.reset_index().assign(season=season)
         if season == SHORT:
             table['input_obs'] = table['input_obs'].str.replace(r'^reported:4A:', 'reported:4B:', regex=True)
+        # Later questionnaires have no direct voucher receipt question.
+        # A reason for choosing the product is a different answer.
+        cat = {'2019-20': '3885', '2020-21': '5639'}[t]
+        letter = 'A' if season == LONG else 'B'
+        if t == '2020-21':
+            letter = letter.lower()
+        name = _FILES[t][0]
+        table['SourceMember'] = table['input'].eq('Seed').map({
+            False: f'{cat}/{name.format("3" + letter)}',
+            True: f'{cat}/{name.format("4" + letter)}',
+        }).astype('string')
+        table['season_year'] = pd.Series(pd.NA, index=table.index, dtype='Int64')
+        table['VoucherReceipt'] = pd.Series('unasked', index=table.index, dtype='string')
+        for slot in ('VoucherReceipt1', 'VoucherReceipt2'):
+            table[slot] = pd.Series(pd.NA, index=table.index, dtype='string')
         seasons.append(table.set_index(INDEX))
     return pd.concat(seasons)
 

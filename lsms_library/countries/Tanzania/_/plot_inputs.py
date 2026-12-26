@@ -9,10 +9,8 @@ ruling of 2026-11-03; ``season``, 'long rains' or 'short rains', since GH #2097,
 parquets and applies cross-wave id_walk so the household index uses the
 panel canonical id scheme.
 
-Only 2019-20 (NPS-SDD Extended Panel) and 2020-21 (NPS Y5 Refresh Panel)
-are built.  The four 2008-15 NPS rounds are deferred, as for plot_features /
-crop_production (GH #167): their agriculture sections are held under
-2008-15/Data/NPS-R1..R4/ but no wave script reads them.
+The shared 2008-15 producer supplies rounds 1–4, including both 2014–15
+samples. 2019–20 and 2020–21 each have their own producer.
 """
 import json
 
@@ -23,7 +21,7 @@ from lsms_library.local_tools import get_dataframe, to_parquet
 from tanzania import id_walk
 
 
-WAVES = ['2019-20', '2020-21']
+WAVES = ['2008-15', '2019-20', '2020-21']
 
 # GH #1287: declarations belong to logical waves; readers use physical folders.
 country = Country('Tanzania', preload_panel_ids=False)
