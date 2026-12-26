@@ -25,6 +25,7 @@ import lsms_library.local_tools as tools
 from lsms_library.ehcvm import (derive_unknown_manure_total, served_unit_labels,
                                 stamp_unknown_manure_total)
 from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library.s16b_corrections import correct_s16b, stamp_s16b
 from mapping import UNKNOWN_MANURE_TOTAL_EXCEPTIONS, household_ids
 
 CROP_NA = '(not crop-specific)'
@@ -47,6 +48,8 @@ def _units(series):
 src = get_dataframe('../Data/s16b_me_tgo2021.dta', convert_categoricals=True)
 codes = get_dataframe('../Data/s16b_me_tgo2021.dta', convert_categoricals=False)
 s16a = get_dataframe('../Data/s16a_me_tgo2021.dta', convert_categoricals=False)
+# GH #2214. Check the reviewed source lines before mapping units.
+codes, src, reviewed = correct_s16b(codes, src, country='Togo', wave='2021-22')
 
 applied = (codes['s16bq02'] == 1).values
 src, codes = src[applied], codes[applied]
@@ -80,6 +83,7 @@ df = pd.DataFrame({
     'Unit_received_as_gift': _units(src['s16bq07b']).values,
 }).set_index(['t', 'i', 'input', 'crop', 'u'])
 df = stamp_unknown_manure_total(df, blank, 'Togo')
+df = stamp_s16b(df, reviewed, country='Togo', wave='2021-22')
 
 assert len(df) > 0, 'plot_inputs 2021-22 produced no rows'
 duplicated = df.index[df.index.duplicated()]

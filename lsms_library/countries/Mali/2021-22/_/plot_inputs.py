@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / '_'))
 
 from lsms_library._parcel_operand import attach_wave, capture_wave
 from lsms_library.ehcvm import derive_unknown_manure_total, stamp_unknown_manure_total
+from lsms_library.s16b_corrections import correct_s16b, stamp_s16b
 from lsms_library.local_tools import get_dataframe, to_parquet
 from mali import (_EHCVM_INORGANIC_SLOTS, _ehcvm_parcel_inputs, _input_labels,
                   applied_s16b_lines, ehcvm21_i as household_id, ehcvm_acquisition_units,
@@ -87,6 +88,8 @@ def ehcvm_2021_parcel_inputs(raw):
 
 def build():
     raw = get_dataframe('../Data/s16b_me_mli2021.dta', convert_categoricals=False)
+    # GH #2214. Check the reviewed source lines before mapping units.
+    raw, reviewed = correct_s16b(raw, country='Mali', wave='2021-22')
     household = s16b_plot_inputs_for_wave(raw, '2021-22', household_id=household_id)
     # GH #2299: the purchase and gift units in the applied u's spelling (Kg, Charretée).
     household = ehcvm_acquisition_units(household, '2021-22')
@@ -99,6 +102,7 @@ def build():
     household = stamp_unknown_manure_total(household, blank, 'Mali')
     parcels = ehcvm_2021_parcel_inputs(s16a)
     frame = ehcvm_plot_inputs_with_parcels(household, parcels)
+    frame = stamp_s16b(frame, reviewed, country='Mali', wave='2021-22')
     attach_wave(frame, source_evidence, country='Mali',
                 wave='2021-22', table='plot_inputs')
     to_parquet(frame, 'plot_inputs.parquet')

@@ -46,6 +46,7 @@ import lsms_library.local_tools as tools
 from lsms_library.country import most_complete_row
 from lsms_library.ehcvm import served_unit_labels
 from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library.s16b_corrections import correct_s16b, stamp_s16b
 from mapping import household_ids
 from cotedivoire import derive_fertilizer_payment_at_sack_price
 
@@ -71,6 +72,8 @@ def _units(series):
 
 src = get_dataframe('../Data/s16b_me_civ2021.dta', convert_categoricals=True)
 codes = get_dataframe('../Data/s16b_me_civ2021.dta', convert_categoricals=False)
+# GH #2214. Check the reviewed source lines before mapping units.
+codes, src, reviewed = correct_s16b(codes, src, country='CotedIvoire', wave='2021-22')
 
 distinct = codes[codes['s16bq01'].notna()].groupby(['grappe', 'menage'])['s16bq01'].transform('nunique')
 damaged = codes.loc[distinct.index[distinct < 24], ['grappe', 'menage']].drop_duplicates()
@@ -117,4 +120,5 @@ discarded = collides & ~np.isin(np.arange(len(df)), kept.to_numpy())
 df['Value_purchased'] = df['Value_purchased'].mask(discarded)
 # GH #2214 (maintainer, 2026-12-24): the pinned payments, after the masking above.
 df = derive_fertilizer_payment_at_sack_price(df, codes, '2021-22')
+df = stamp_s16b(df, reviewed, country='CotedIvoire', wave='2021-22')
 to_parquet(df, 'plot_inputs.parquet')

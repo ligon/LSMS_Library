@@ -53,6 +53,7 @@ import pandas as pd
 import lsms_library.local_tools as tools
 from lsms_library.ehcvm import served_unit_labels
 from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library.s16b_corrections import correct_s16b, stamp_s16b
 
 
 # Sentinel for the `crop` index level on input rows that are NOT
@@ -155,6 +156,8 @@ def _finish_plot_inputs(df, t):
 
 src = get_dataframe('../Data1/s16b_me_tgo2018.dta', convert_categoricals=True)
 srcn = get_dataframe('../Data1/s16b_me_tgo2018.dta', convert_categoricals=False)
+# GH #2214. Check the reviewed source lines before mapping units.
+srcn, src, reviewed = correct_s16b(srcn, src, country='Togo', wave='2018')
 
 input_map = _maybe_map('harmonize_input')
 unit_map = _maybe_map('u')
@@ -222,4 +225,5 @@ assert dups.empty, (
     f"Split the offending Preferred Label rather than letting a row disappear."
 )
 
+df = stamp_s16b(df, reviewed, country='Togo', wave='2018')
 to_parquet(df, 'plot_inputs.parquet')

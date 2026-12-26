@@ -113,6 +113,213 @@
       basis: modelling-choice
       evidence: "maintainer ruling on GH #1964, 2026-12-21, answer 2"
 
+# EHCVM section 16B, GH #2214. The maintainer approved questions 35 and
+# 41 on 24 December 2026. _s16b_decisions.py lists reviewed positions.
+# s16b_corrections.py verifies both the instructions and the original answers.
+# Each operation has its own key. derivation_inputs exposes the source lines
+# at the served (t, i, input, crop). See .coder/ledger/sweep-ehcvm-sack-units-20261224.md.
+
+::plot_inputs::purchase-in-50kg-sacks:
+  countries: [Benin, Burkina_Faso, CotedIvoire, Mali, Senegal, Togo]
+  columns: [Quantity_purchased, Unit_purchased]
+  rule: >-
+    A purchase of inorganic fertilizer whose number counts 50 kg sacks is served in kilograms:
+    Quantity_purchased is the filed s16bq09a times 50 and Unit_purchased is the kilogram label of
+    the purchase list.  The payment (Value_purchased) and every other column are served as filed.
+    242 lines: question 35's 235 purchases recorded in "Kilogramme" at 20 or more times the
+    median price per kilogram of the same input among the wave's purchases by the kilogram, and
+    question 41c's 7 recorded in "Tonne" at a 50 kg sack's price (25 to 100 times that median)
+    with a second source that agrees.
+  function: lsms_library.s16b_corrections:derive_50kg_sacks
+  inputs: lsms_library.s16b_corrections:inputs_purchase_in_50kg_sacks
+  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq08, s16bq09a, s16bq09b, s16bq09c]
+  assumptions:
+    - text: >-
+        The number bought counts sacks. Of the 235 purchases in question 35,
+        208 have the same number of sacks in the plot reports, 10 have a different
+        number of sacks, 10 mix kilograms and sacks, six agree at 50 kg per sack,
+        and one has another number of kilograms. No plot report gives the number
+        bought in kilograms. Reading the number as 50 kg sacks divides the implied
+        price per kilogram by 50.
+      basis: derived-from-data
+      evidence: >-
+        the frozen criteria and line lists of GH #2214 part 2 (2026-12-24), summarised in the
+        ledger, sections 2 and 3; the plot reports read from s16a_me_*.dta (s16aq29a1-d2).
+    - text: >-
+        the sack is 50 kg, the size the EHCVM purchase cards print where they print a sack
+        (Sac(50kg), Sac(100kg)); the 2018-19 cards of Mali, Senegal and Togo's use list print no
+        sack.  The size is an assumption, not a recorded fact.
+      basis: modelling-choice
+      evidence: "maintainer ruling 2026-12-24 (50 kg sacks: number x 50, Kilogramme, payment unchanged)"
+  validated_against: >-
+    tests/test_gh2214_s16b_corrections.py: each listed line holds its filed answers in the file,
+    the served row carries the key and the corrected number, no other row moves, and an edited
+    list or file raises.
+  since: '2026-12-24'
+
+::plot_inputs::purchase-unit-read-as-kilogram:
+  countries: [Benin, Burkina_Faso, CotedIvoire, Mali, Senegal, Togo]
+  columns: [Unit_purchased]
+  rule: >-
+    A purchase of inorganic fertilizer recorded in "Tonne" (s16bq09b 3) whose number is
+    kilograms is served with the kilogram unit; the number and the payment are served as filed.
+    26 purchases meet these criteria (question 41c).
+  function: lsms_library.s16b_corrections:derive_unit_read_as
+  inputs: lsms_library.s16b_corrections:inputs_purchase_unit_read_as_kilogram
+  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq08, s16bq09a, s16bq09b, s16bq09c]
+  assumptions:
+    - text: >-
+        the number is kilograms where the payment per unit is 0.5 to 2 times the wave's median
+        price per kilogram of the input, at least one source independent of the payment agrees
+        (the use in a unit of stated mass, or the household's s16a plot amounts), and no source
+        disagrees.  A tonne at a kilogram's price is not a tonne.
+      basis: derived-from-data
+      evidence: >-
+        the frozen question-41 purchase criteria (2026-12-24), rules 1 to 3; ledger, section 3.
+  since: '2026-12-24'
+
+::plot_inputs::purchase-tonne-read-as-litre:
+  countries: [Benin, Burkina_Faso, CotedIvoire, Mali, Togo]
+  columns: [Unit_purchased]
+  rule: >-
+    A purchase of a phytosanitary product (s16bq01 7 to 10) recorded in "Tonne" whose use is the
+    same number in "Litre" is served in litres; the number and the payment are served as filed.
+    104 purchases meet these criteria (question 41d).
+  function: lsms_library.s16b_corrections:derive_unit_read_as
+  inputs: lsms_library.s16b_corrections:inputs_purchase_tonne_read_as_litre
+  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq08, s16bq09a, s16bq09b, s16bq09c]
+  assumptions:
+    - text: >-
+        Tonne is code 3 and Litre code 4 on both unit lists, and a liquid pesticide is bought by
+        the litre: where one side of the line is the same number in litres, the other side's
+        "Tonne" is the neighbouring code keyed for "Litre".
+      basis: derived-from-data
+      evidence: "value labels of s16bq03b and s16bq09b in the s16b_me_*.dta files; maintainer ruling 2026-12-24 (41d)"
+  since: '2026-12-24'
+
+::plot_inputs::use-in-50kg-sacks:
+  countries: [Benin, Burkina_Faso, CotedIvoire, Mali, Senegal, Togo]
+  columns: [Quantity, u]
+  rule: >-
+    A use of inorganic fertilizer whose number counts 50 kg sacks is served in kilograms:
+    Quantity is the filed s16bq03a times 50 and u the kilogram label of the use list.  162
+    lines: question 35's 138 uses that repeat, in "Kilogramme", the number of a purchase at a
+    sack's price, and its 5 uses that repeat it under another unit (Gramme, Litre, Charrette);
+    question 41b's 19 uses recorded in "Tonne" whose s16a plot reports give that many sacks and
+    whose purchase is that number at a sack's price.
+  function: lsms_library.s16b_corrections:derive_50kg_sacks
+  inputs: lsms_library.s16b_corrections:inputs_use_in_50kg_sacks
+  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq08, s16bq09a, s16bq09b, s16bq09c, s16aq29a1, s16aq29a2, s16aq29b1, s16aq29b2, s16aq29c1, s16aq29c2, s16aq29d1, s16aq29d2]
+  assumptions:
+    - text: >-
+        a use that repeats the number of a purchase of sacks counts the same sacks.  For the 19
+        uses in "Tonne", the plot reports give the same number of "Sac" and the purchase is that
+        number at 20 to 100 times the kilogram median.
+      basis: derived-from-data
+      evidence: >-
+        the frozen question-35 and Tonne criteria (2026-12-24); ledger, sections 2 and 3.
+    - text: the sack is 50 kg (as ::plot_inputs::purchase-in-50kg-sacks)
+      basis: modelling-choice
+      evidence: "maintainer ruling 2026-12-24"
+  since: '2026-12-24'
+
+::plot_inputs::use-from-plot-sacks:
+  countries: [Benin, Mali, Senegal, Togo]
+  columns: [Quantity, u]
+  rule: >-
+    Ten uses of inorganic fertilizer beside a purchase of sacks, recorded as another number, are
+    served as 50 kg times the sacks the household's s16a plot reports give for that fertilizer,
+    in kilograms; u is the kilogram label of the use list.  On all ten the plot reports give,
+    all in "Sac", the number of sacks bought. Check those reports on every build.
+    One NPK use in Senegal 2021-22 could also represent 100 kg sacks. We use 50 kg
+    consistently. At 100 kg the implied weight would double.
+  function: lsms_library.s16b_corrections:derive_use_from_plot_sacks
+  inputs: lsms_library.s16b_corrections:inputs_use_from_plot_sacks
+  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq08, s16bq09a, s16bq09b, s16bq09c, s16aq29a1, s16aq29a2, s16aq29b1, s16aq29b2, s16aq29c1, s16aq29c2, s16aq29d1, s16aq29d2]
+  assumptions:
+    - text: >-
+        The plot reports give the number of sacks bought. They disagree with
+        the recorded use. None of the ten reports a fertilizer gift (s16bq05).
+      basis: derived-from-data
+      evidence: "Independent checks on s16a and s16b, 24 December 2026. See ledger section 3."
+    - text: the sack is 50 kg (as ::plot_inputs::purchase-in-50kg-sacks)
+      basis: modelling-choice
+      evidence: "Maintainer decision on 24 December 2026, with the Senegal 2021-22 ambiguity recorded."
+  since: '2026-12-24'
+
+::plot_inputs::use-unit-read-as-kilogram:
+  countries: [Benin, Burkina_Faso, CotedIvoire, Guinea-Bissau, Mali, Senegal, Togo]
+  columns: [u]
+  rule: >-
+    A use of inorganic fertilizer recorded in "Tonne" (or "Tonelada") whose number is kilograms
+    is served with the kilogram unit of the use list; the number is served as filed.  22 lines:
+    question 41a's 21 (50 or more "Tonne", with evidence that the number is kilograms) and
+    one Senegal 2018-19 DAP use recorded as grams where the plots and price
+    agree in kilograms.
+  function: lsms_library.s16b_corrections:derive_unit_read_as
+  inputs: lsms_library.s16b_corrections:inputs_use_unit_read_as_kilogram
+  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq08, s16bq09a, s16bq09b, s16bq09c]
+  assumptions:
+    - text: >-
+        the number is kilograms where the household's s16a plot amounts give that number in
+        kilograms, or its purchase is that number at a kilogram's price; 50 tonnes or more of
+        fertilizer is not what a farm household applies.
+      basis: derived-from-data
+      evidence: "the frozen Tonne criteria (2026-12-24), form R1; ledger, section 3; maintainer ruling 2026-12-24 (41a)"
+  since: '2026-12-24'
+
+::plot_inputs::use-tonne-read-as-litre:
+  countries: [Benin, Burkina_Faso, CotedIvoire, Guinea-Bissau, Mali, Togo]
+  columns: [u]
+  rule: >-
+    A use of a phytosanitary product (s16bq01 7 to 10) recorded in "Tonne" ("Tonelada") whose
+    purchase is the same number in "Litre" ("Litro") is served in litres; the number is served
+    as filed. 70 uses qualify (question 41d).
+  function: lsms_library.s16b_corrections:derive_unit_read_as
+  inputs: lsms_library.s16b_corrections:inputs_use_tonne_read_as_litre
+  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq08, s16bq09a, s16bq09b, s16bq09c]
+  assumptions:
+    - text: as ::plot_inputs::purchase-tonne-read-as-litre, on the use side
+      basis: derived-from-data
+      evidence: "value labels of s16bq03b and s16bq09b; maintainer ruling 2026-12-24 (41d)"
+  since: '2026-12-24'
+
+::plot_inputs::payment-hundredfold:
+  countries: [CotedIvoire]
+  columns: [Value_purchased]
+  rule: >-
+    One 2021-22 Côte d’Ivoire purchase of animal waste has a payment recorded
+    a hundred times too high. Divide s16bq09c by 100. Retain quantity and unit.
+  function: lsms_library.s16b_corrections:derive_payment_hundredfold
+  inputs: lsms_library.s16b_corrections:inputs_payment_hundredfold
+  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq08, s16bq09a, s16bq09b, s16bq09c]
+  assumptions:
+    - text: >-
+        The implied price of animal waste exceeds ten times the wave's
+        median urea price per kilogram. The factor is an inference. The cause
+        of the discrepancy is unknown.
+      basis: derived-from-data
+      evidence: "Maintainer decision on 24 December 2026, question 35."
+  since: '2026-12-24'
+
+::plot_inputs::purchase-prices-no-other-household:
+  countries: [Mali]
+  columns: [Value_purchased]
+  rule: >-
+    Retain one DAP purchase in Mali 2018-19 and one urea purchase in Mali
+    2021-22. No plausible reading in kilograms, sacks or tonnes supports
+    borrowing either price for another household. Only the key changes.
+  function: lsms_library.s16b_corrections:mark_prices_no_other_household
+  inputs: lsms_library.s16b_corrections:inputs_prices_no_other_household
+  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b, s16bq08, s16bq09a, s16bq09b, s16bq09c]
+  assumptions:
+    - text: >-
+        a payment that no reading of the unit makes a price says nothing about what the input
+        costs others
+      basis: modelling-choice
+      evidence: "Two exceptions reviewed on 24 December 2026, question 41."
+  since: '2026-12-24'
+
 ::interview_date::date-day-imputed:
   columns: [Int_t]
   rule: >-
