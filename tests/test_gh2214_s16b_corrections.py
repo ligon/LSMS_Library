@@ -301,6 +301,21 @@ def test_plot_sacks_require_agreement(monkeypatch, amount, code, unit, gift, val
             sc.correct_s16b(raw, **WHERE)
 
 
+@pytest.mark.parametrize('field', ['grappe', 'menage', 's16aq29a1'])
+def test_plot_sacks_require_the_same_plot_order(monkeypatch, field):
+    from lsms_library import local_tools
+    numbers = pd.DataFrame({'grappe': [1, 2], 'menage': [3, 4], 's16aq29a1': [1., 2.]})
+    labels = numbers.copy()
+    labels[field] = labels[field].iloc[::-1].to_numpy()
+
+    def read(path, convert_categoricals):
+        return labels if convert_categoricals else numbers
+
+    monkeypatch.setattr(local_tools, 'get_dataframe', read)
+    with pytest.raises(sc.S16bCorrectionError, match=field):
+        sc._plot_pair('a', ['a'])
+
+
 def test_only_the_household_row_is_stamped_and_keeps_raw_transport(monkeypatch):
     raw = _codes()
     _review(monkeypatch, raw)
@@ -479,7 +494,6 @@ class TestReleased:
             want = sorted(zip(lines['grappe'].astype(int), lines['menage'].astype(int), lines['s16bq01'].astype(int),
                               lines[col].astype(float)))
             assert got == want, (country, op)
-
 
     def test_replay_the_ten_plot_sums_from_all_filed_answers(self):
         from lsms_library.local_tools import get_dataframe

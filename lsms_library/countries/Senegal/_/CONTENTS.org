@@ -2002,6 +2002,21 @@ and =Feature('plot_inputs')='s other columns.  The wave scripts are build inputs
 their wave (and =_/s16b_2021.py= is a country module), so 24 of 24 =Country._table_cache_hash=
 and 48 of 48 =Wave._input_hash= move; no other country, 0 =build_transforms_fingerprint=.
 
+* 2026-12-26 -- Reviewed household units in =plot_inputs= (GH #2214)
+
+The earlier notes give the original 16B answers. The review affects
+11 records in 2018-19 and seven in 2021-22. Fifteen purchases and one
+use are read as counts of 50 kg sacks, and four unit codes as kilograms.
+Two further 2021-22 NPK uses take the 16A sack counts, corroborated by
+each purchase. One could plausibly use 100 kg sacks, which would double
+the assigned amount. Both use 50 kg here. Raw 2021-22 transport columns
+and all payments remain intact. The interpretation of =Sac Gros= on
+other 2021-22 uses is still open (GH #2485).
+
+These are line-specific inferences. =Derivation= identifies each
+operation and =Country.derivation_inputs= returns the original answers.
+See =.coder/ledger/sweep-ehcvm-sack-units-20261224.md= for the evidence.
+
 * 2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)
 
 Both waves build =i= from =(grappe, menage)=, so a number that recurs is one id string.  The

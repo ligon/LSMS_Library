@@ -246,13 +246,24 @@ def corrections(country: str, wave: str, codes=None) -> pd.DataFrame:
     return lines
 
 
-def _check_plot_sacks(country, wave, lines):
+def _plot_pair(path, letters, **read_options):
+    """Require aligned numeric and labelled reads before interpreting units."""
     from .local_tools import get_dataframe
+    numbers = get_dataframe(str(path), convert_categoricals=False, **read_options)
+    labels = get_dataframe(str(path), convert_categoricals=True, **read_options)
+    amounts = [f"s16aq29{x}1" for x in sorted(set(letters))]
+    for field in ("grappe", "menage", *amounts):
+        if not np.array_equal(_numbers(numbers, field), _numbers(labels, field), equal_nan=True):
+            raise S16bCorrectionError(f"s16a plot sacks: labelled read differs on {field}")
+    return numbers, labels
+
+
+def _check_plot_sacks(country, wave, lines):
     from .paths import countries_root
     path = countries_root() / country / wave / SOURCES[country, wave][1]
-    numbers = get_dataframe(str(path), convert_categoricals=False)
-    labels = get_dataframe(str(path), convert_categoricals=True)
-    for row in lines[lines["plot_sacks"].notna()].itertuples():
+    uses = lines[lines["plot_sacks"].notna()]
+    numbers, labels = _plot_pair(path, uses["s16bq01"].map(S16A_LETTER))
+    for row in uses.itertuples():
         total, sacks = _plot_sacks(numbers, labels, row.grappe, row.menage, row.s16bq01)
         if not sacks or total != row.plot_sacks:
             raise S16bCorrectionError(f"{country} {wave}: s16a plot sacks disagree with s16b")
@@ -286,7 +297,7 @@ def _locate(codes: pd.DataFrame, lines: pd.DataFrame, where: str) -> list:
 
 def _plot_sacks(s16a: pd.DataFrame, s16a_labels: pd.DataFrame, grappe, menage, code) -> tuple:
     """The household's positive s16a amounts of the fertilizer, and whether every one is in sacks
-    (a unit labelled "Sac", any code)."""
+    (code 3, labelled "Sac" or "3. Sac")."""
     x = S16A_LETTER[int(code)]
     amount = _numbers(s16a, f"s16aq29{x}1")
     codes = _numbers(s16a, f"s16aq29{x}2")
@@ -411,9 +422,7 @@ def stamp_s16b(frame: pd.DataFrame, lines: pd.DataFrame, *, country: str, wave: 
 # --------------------------------------------------------------------------- registry inputs
 def _plot_inputs(out, lines, path):
     """Attach the household's aligned, unfiltered 16A answers in source order."""
-    from .local_tools import get_dataframe
-    plots = get_dataframe(str(path), convert_categoricals=False, missing_codes=False)
-    labels = get_dataframe(str(path), convert_categoricals=True)
+    plots, labels = _plot_pair(path, S16A_LETTER.values(), missing_codes=False)
     grappe, menage = (_numbers(plots, name) for name in ("grappe", "menage"))
     extra = {name: [] for name in ("s16a_record", *PLOT_FIELDS, "s16a_amounts")}
     for row in lines.itertuples(index=False):
