@@ -1080,7 +1080,7 @@ Uganda::nonfood_expenditures::health-not-itemised:
     spending (code 507) minus the sum of its health items (501 to 506 and 5041), where that is
     positive.  Amounts are purchases, own production and gifts added up.  Where the total
     equals the items or is below them there is no such row, and the items are served as
-    recorded.
+    recorded, except one that is too high (Uganda::nonfood_expenditures::health-item-from-members).
   function: lsms_library.countries.Uganda._.uganda:derive_not_itemised
   inputs: lsms_library.countries.Uganda._.uganda:inputs_health_not_itemised
   raw_variables: [CEC02, CEC05, CEC07, CEC09]
@@ -1099,16 +1099,54 @@ Uganda::nonfood_expenditures::health-not-itemised:
         GSEC5 2019-20 has "expenditures that cannot be broken down" (h5q12f_1), and GSEC15C has
         no item for it.  It equals the excess exactly in 67 of the 73 households that have one.
         2018-19 releases no such variable, so there the reading rests on 2019-20.
-    - text: Where the total is below its items (49 and 23 households) the items are right.
+    - text: Keep the reported items unless one purchase is contradicted by the member reports.
       basis: modelling-choice
       evidence: >-
         In 21 of the 23 households of 2019-20 the illness module agrees with the total, so some
         of these items are probably too high.  It asks the same items, and in 20 of those 21
-        exactly one differs: by the whole gap in 18, and twice the module's amount in 8.  So in 2019-20
-        the files do name the item; 2018-19 releases no such variables.  The amounts are served
-        as recorded in both rounds.  The items exceed the total by UGX 2,708,700 (2018-19) and
-        386,882 (2019-20).
+        exactly one differs: by the whole gap in 18, and twice the module's amount in 8.  In 3 of the
+        18 the item was only bought and the positive module sum replaces it
+        (Uganda::nonfood_expenditures::health-item-from-members).  All other amounts are served
+        as recorded; 2018-19 releases no such variables.  As recorded, the items exceed the total
+        by UGX 2,708,700 (2018-19) and 386,882 (2019-20).
   contents: 'Uganda/_/CONTENTS.org, "The health total is not an item"'
+  since: '2026-12-24'
+
+Uganda::nonfood_expenditures::health-item-from-members:
+  waves: ['2019-20']
+  columns: [Expenditure]
+  rule: >-
+    Substitute the positive sum of members' reports for one health purchase.  The illness
+    module (GSEC5) asks the same spending for each member who consulted someone.  Used
+    only where (1) exactly one item differs from the module, by 1 shilling or more; (2) the items
+    exceed the recorded total (code 507) by exactly the excess of that item, less than 1 shilling
+    apart; and (3) the item was only bought, with nothing from own stock or received free.  All
+    other items are served as recorded.  derivation_inputs returns the household's health rows
+    with the recorded amounts, and after them member rows with a nonzero expense.
+  function: lsms_library.countries.Uganda._.uganda:derive_item_from_members
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_health_item
+  raw_variables: [CEC02, CEC05, CEC07, CEC09, h5q12a, h5q12b, h5q12c, h5q12d, h5q12e, h5q12f]
+  assumptions:
+    - text: The module's items are the items of the 30-day section.
+      basis: questionnaire
+      evidence: >-
+        Uganda household questionnaire 2019-20 p. 9 and p. 21: consultation, medicines, hospital or
+        clinic charges, traditional doctors, transport and other costs over 30 days.  Members who
+        report no illness or injury, or no consultation, skip Q12.  The file's codes 505 (others) and 506 (transport) are settled in
+        CONTENTS.org, "The health total is not an item".
+    - text: The module's amount is right and the item is wrong.
+      basis: modelling-choice
+      evidence: >-
+        3 households.  The recorded total agrees with the module and not with the item, and every
+        other item agrees with the module.  The maintainer approved correction of the single
+        purchase on 2026-12-24.  The library checks conditions 2 and 3.
+    - text: An item with an amount received free or from own stock is not touched.
+      basis: questionnaire
+      evidence: >-
+        The module asks "How much has your household spent", so it does not see such an amount.  13
+        households meet the other two conditions, and in each the free or own-stock amount is the
+        whole excess.
+  contents: 'Uganda/_/CONTENTS.org, "One item that is too high"'
   since: '2026-12-24'
 
 Uganda::nonfood_expenditures::health-total-not-served:
@@ -1138,7 +1176,8 @@ Uganda::nonfood_expenditures::education-not-itemised:
     spending over 365 days (code 606) minus the sum of its education items (601 to 605 and
     607, and their sub-codes), where that is positive.  Amounts are purchases, own production
     and gifts added up.  Where the total equals the items or is below them there is no such
-    row, and the items are served as recorded.  Nor is there one where the education module
+    row, and the items are served as recorded, except one that is too high
+    (Uganda::nonfood_expenditures::education-item-from-members).  Nor is there one where the education module
     contradicts the total (Uganda::nonfood_expenditures::education-total-contradicted).
   function: lsms_library.countries.Uganda._.uganda:derive_not_itemised
   inputs: lsms_library.countries.Uganda._.uganda:inputs_education_not_itemised
@@ -1164,15 +1203,59 @@ Uganda::nonfood_expenditures::education-not-itemised:
         and 149.7 million; one household of 2019-20 has 122,994,000).  The items equal the module in 30,
         35 and 6 households (UGX 2.6, 124.5 and 132.3 million), so there only the total differs.
         Both groups are left out.
-    - text: Where the total is below its items (162, 99 and 27 households) the items are right.
+    - text: Keep the reported items unless one purchase is contradicted by the member reports.
       basis: modelling-choice
       evidence: >-
         GSEC4 agrees with the total more often than with the items (47 against 31 of 157, 83
         against 0 of 99, 23 against 0 of 27), so some of these items are probably too high.
         GSEC4 also has the items.  Exactly one differs from it, and by the whole gap, in 29 of
-        162, 49 of 99 and 15 of 27 households; in the others it does not single one out.  The
-        amounts are served as recorded.
+        162, 49 of 99 and 15 of 27 households; in the others it does not single one out.  In 21, 40
+        and 14 of them the item was only bought and the positive module sum replaces it
+        (Uganda::nonfood_expenditures::education-item-from-members).  All other amounts are
+        served as recorded.
   contents: 'Uganda/_/CONTENTS.org, "The 365-day section"'
+  since: '2026-12-24'
+
+Uganda::nonfood_expenditures::education-item-from-members:
+  waves: ['2015-16', '2018-19', '2019-20']
+  columns: [Expenditure]
+  rule: >-
+    Substitute the positive sum of members' reports for one education purchase.  The education
+    module (GSEC4) asks the same spending for each current student aged three or older.
+    Used only where (1) exactly one item differs from the module, by 1 shilling or more; (2) the
+    items exceed the recorded total (code 606) by exactly the excess of that item, less than 1
+    shilling apart; and (3) the item was only bought, with nothing from own stock or received
+    free.  All other items are served as recorded.  derivation_inputs returns the household's
+    education rows with the recorded amounts, and after them member rows with a nonzero expense.
+  function: lsms_library.countries.Uganda._.uganda:derive_item_from_members
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_education_item
+  raw_variables: [itmcd, h15dq3, h15dq4, h15dq5, CED02, CED03, CED04, CED05, h4q15a, h4q15b,
+                  h4q15c, h4q15d, h4q15e, h4q15f, h4q15h, h4q15i, h4q15j, h4q15k, s4h15f]
+  assumptions:
+    - text: The module's items are the items of the 365-day section.
+      basis: questionnaire
+      evidence: >-
+        Uganda household questionnaires 2015-16 p. 9 and p. 18, 2018-19 p. 7 and p. 25, 2019-20 p. 7
+        and p. 25.  Both ask for 12 months or 365 days, and name the same items: school and
+        registration fees (split into three from 2018-19), uniforms, books, transport, boarding, day
+        care, others.  GSEC4 asks it of usual and regular members of 3 years and more who attend
+        school.
+    - text: The module's amount is right and the item is wrong.
+      basis: modelling-choice
+      evidence: >-
+        21, 40 and 14 households.  In 12 the purchase is ten times the members' item sum.
+        In 74 of 75 the member totals sum to code 606.  In one 2015-16 case their sum
+        is UGX 500 lower.  All other items agree with the members.  The test concerns
+        the item sums and does not use the member totals.  The maintainer approved
+        correction of the single purchase on 2026-12-24.  The library checks conditions
+        2 and 3.
+    - text: An item with an amount received free or from own stock is not touched.
+      basis: questionnaire
+      evidence: >-
+        The module asks "How much has this household spent", so it does not see such an amount.  9
+        households (1, 7 and 1) meet the other two conditions; in 7 the free or own-stock amount is the
+        whole excess.
+  contents: 'Uganda/_/CONTENTS.org, "One item that is too high"'
   since: '2026-12-24'
 
 Uganda::nonfood_expenditures::education-total-contradicted:

@@ -18,7 +18,7 @@ myvars = dict(fn='../Data/HH/gsec15c.dta',
               # 4651 is motorcycle taxi fares in this round, whatever its label says; repairs are
               # 4624 (_/CONTENTS.org, "In 2019-20, code 4651 is motorcycle taxi fares").
               recode={506: 5041, 4651: 465},
-              total=recorded_total('health', round))
+              total=recorded_total('health', round, '../Data/HH/gsec5.dta'))
 
 # The 365-day section, served with RecallWindow '12 months'.
 myvars['last_365_days'] = dict(
