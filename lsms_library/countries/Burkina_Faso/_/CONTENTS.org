@@ -6574,3 +6574,22 @@ household outside it under a 2018-19 id.  One wave's own frame
 15 included.  One ruling for the EHCVM countries together is pending.
 
 Cost: a Burkina_Faso re-warm.  Ledger: =.coder/ledger/2425-burkina-panel-unlink.md=.
+
+* 2026-12-21 -- Evidence for the 2018-19 food unit codes (#1452, #1598)
+
+The two rounds share weights by code.  The test comparing unit labels
+can compare only codes that have labels on both sides.  Of 106,799
+positive earlier responses matched to a weight, 15,485 lie outside
+that comparison.
+
+- In 4,995 cases code 108 is =Boîte de tomate= in 2018-19 and lacks a
+  label in the later data.  The 2021-22 questionnaire confirms the unit.
+- The 2018-19 household questionnaire leaves the EHCVM unit template
+  blank.  Benin's completed template corroborates 10,361 of the other
+  10,490 records.  This is evidence from a related questionnaire.
+- For the remaining 129 records on 148 (=Verre=), 254 (=Demi=) and
+  255 (=Entier=), only the later questionnaire lists the codes.
+
+The maintainer retained the existing weights on 21 December.  This
+decision concerns Burkina Faso.  Senegal has separate issues at codes
+994 and 1000.

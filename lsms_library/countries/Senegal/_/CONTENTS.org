@@ -2104,3 +2104,19 @@ asks =b= as the category's total days, so the product conflicts with it, as in M
 Niger and Burkina Faso; but =b= is below the number of workers, impossible for a total,
 on 2,503 of the 6,555 cells with both. No gate answered No has a recorded day, and such
 a plot gets no row, so there is no gate key. =derivation_inputs= returns the 16A cells.
+
+* 2026-12-21 -- Two uncertain unit labels in the 2018-19 food weights (#1452)
+
+The 2018-19 household form leaves both unit lists blank.  Its 2021-22
+counterpart prints a generic list ending at 19.  The data codes reach
+1000.  Two matches to 2021-22 weights need further confirmation.
+
+- Code 994 (=Bouteille de 1l=) has no later consumption-unit label.
+  The lookup applies to 408 positive earlier responses, giving 958 kg.
+- Code 1000 labels a 19-litre bottle on the earlier form and the later
+  purchase field, and 20 litres in the later consumption field and on
+  the earlier price form.  This affects 45 responses, giving 2,281 kg.
+  Of the 45, 42 concern bottled water.
+
+These counts describe the earlier source quantities times the weights.
+Both codes keep their existing treatment pending further evidence.
