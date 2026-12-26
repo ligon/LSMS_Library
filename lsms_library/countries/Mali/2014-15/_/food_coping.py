@@ -13,13 +13,13 @@ CSI order:
     s17q02d  Réduire les quantités (adultes, p/ enfants) -> RestrictAdults
     s17q02e  Emprunter de la nourriture / compter sur l'aide -> BorrowFood
 
-Loaded with convert_categoricals=False so the day-counts arrive as
-integers; the residual code 9 is the survey's "Manquant" (missing)
-sentinel and is dropped to NaN.  Recall window: last 7 days.
+On the numeric read, Tier A decodes code 9 ("Manquant"). Keep the
+strategy row and mark DaysMissingCode True for this recorded answer,
+False for a valid day count, including zero. Blank questions stay out.
 
-Output is long-form: one row per (t, i, Strategy) with column Days
-(Int64, 0-7).  ``i`` is the EACI composite household id built with
-Mali's i() formatter so it matches household_roster().i for this wave.
+Output is long-form, one row per (t, i, Strategy) with Days
+(Int64, 0-7 or missing) and DaysMissingCode. The EAC-I household
+identifier matches household_roster().i for this wave.
 ``v`` is NOT baked in — the framework joins it from sample().
 """
 import sys
@@ -27,6 +27,7 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 
+from lsms_library import missing_codes
 from lsms_library.local_tools import get_dataframe, to_parquet
 from mali import eaci14_i as mali_i
 
@@ -41,25 +42,33 @@ STRATEGY = {
     's17q02e': 'BorrowFood',
 }
 
-src = get_dataframe('../Data/EACIMEN_p2.dta', convert_categoricals=False)
+with missing_codes.collect_masks() as masks:
+    src = get_dataframe('../Data/EACIMEN_p2.dta', convert_categoricals=False)
 
-src = src.copy()
-src['i'] = src.apply(lambda r: mali_i(pd.Series([r['grappe'], r['menage']])),
-                     axis=1)
+household = src.apply(lambda r: mali_i(pd.Series([r['grappe'], r['menage']])), axis=1)
+pieces = []
+for question, strategy in STRATEGY.items():
+    days = pd.to_numeric(src[question], errors='coerce')
+    # Native reads still have the 9. On a decoded read, distinguish it
+    # from a genuine blank using the mask of this same source column.
+    coded = days.eq(9).fillna(False)
+    for mask in masks:
+        if question in mask:
+            hit = mask[question].copy()
+            skips = mask.attrs.get(missing_codes.SKIP_ONLY_ATTR, {}).get(question, ())
+            if skips:
+                hit.iloc[list(skips)] = False
+            coded |= hit
+    keep = coded | days.isin(range(8))
+    pieces.append(pd.DataFrame({
+        't': WAVE,
+        'i': household[keep],
+        'Strategy': strategy,
+        'Days': days.mask(coded)[keep].astype('Int64'),
+        'DaysMissingCode': coded[keep].astype('boolean'),
+    }))
 
-cols = list(STRATEGY)
-long = src.melt(id_vars=['i'], value_vars=cols,
-                var_name='Strategy', value_name='Days')
-long['Strategy'] = long['Strategy'].map(STRATEGY)
-
-# 9 == "Manquant" (missing); valid day-counts are 0-7.
-long['Days'] = pd.to_numeric(long['Days'], errors='coerce')
-long.loc[(long['Days'] < 0) | (long['Days'] > 7), 'Days'] = pd.NA
-long = long.dropna(subset=['Days'])
-long['Days'] = long['Days'].astype('Int64')
-
-long['t'] = WAVE
-df = long.set_index(['t', 'i', 'Strategy'])[['Days']].sort_index()
+df = pd.concat(pieces).set_index(['t', 'i', 'Strategy']).sort_index()
 
 assert df.index.is_unique, "Non-unique (t, i, Strategy) index in food_coping 2014-15"
 assert len(df) > 0, "food_coping 2014-15 produced no rows"

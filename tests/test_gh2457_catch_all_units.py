@@ -485,7 +485,7 @@ OWN = {'survey_kg', 'metric', 'reported', 'shipped', 'none'}
 #: the rule and none weighs now.
 REFUSED = {('Burkina_Faso', 'food_acquired'): 1839, ('Burkina_Faso', 'crop_production'): 659,
            ('Ethiopia', 'food_acquired'): 2600, ('GhanaLSS', 'food_acquired'): 20161,
-           ('GhanaSPS', 'food_acquired'): 5049, ('Mali', 'food_acquired'): 11094,
+           ('GhanaSPS', 'food_acquired'): 5049, ('Mali', 'food_acquired'): 11117,
            ('Mali', 'crop_production'): 534, ('Niger', 'food_acquired'): 3196,
            ('Nigeria', 'food_acquired'): 14762, ('Uganda', 'food_acquired'): 688,
            ('Uganda', 'crop_production'): 741,
@@ -514,7 +514,7 @@ def test_the_served_table_averages_no_catch_all(country, table):
         # GH #2466 had already withheld estimated weights on 2014–15 tea.
         tea = at & (df.index.get_level_values('j') == 'Thé')
         assert tea.sum() == 59
-        assert f.attrs[ATTR]['rows_matched'] == int(at.sum()) == 11_153
+        assert f.attrs[ATTR]['rows_matched'] == int(at.sum()) == 11_176
         assert df.index.get_level_values('t')[tea].unique().tolist() == ['2014-15']
         assert f.loc[at, 'KgFactorSource'].eq('none').all()
     assert not unclassified(country, set(units))
@@ -537,7 +537,7 @@ def test_mali_autre_alone_explains_the_change_to_the_2014_15_bill():
     now = T.food_acquired_valued(food, 'median_price', geo=geo)
     before.index = food.index
     other = np.asarray(labels == 'Autre') & before.ValuationSource.eq('median_price').to_numpy()
-    assert other.sum() == 2_085
+    assert other.sum() == 2_084
     assert now.Expenditure[other].isna().all()
     assert now.ValuationSource[other].eq('none').all()
     assert before[~other].equals(now[~other])
@@ -548,8 +548,8 @@ def test_mali_autre_alone_explains_the_change_to_the_2014_15_bill():
 
     previous = bills_at_served_grain(before)
     expected = bills_at_served_grain(before[~other])
-    assert len(previous) == 108_506
-    assert previous.sum() == pytest.approx(223_627_807.30135921, abs=.01)
-    assert len(previous.index.difference(expected.index)) == 1_748
+    assert len(previous) == 108_505
+    assert previous.sum() == pytest.approx(223_528_523.96558446, abs=.01)
+    assert len(previous.index.difference(expected.index)) == 1_747
     assert (previous.reindex(expected.index) > expected).sum() == 337
     assert expected.equals(bills_at_served_grain(now))

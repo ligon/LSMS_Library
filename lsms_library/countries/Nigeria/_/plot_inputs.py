@@ -33,10 +33,12 @@ quantity at this grain and is left to a transformation (used_machinery),
 not stored as a flag-only row.
 
 Columns (reported): Quantity + u (native unit), Purchased (bool) +
-Quantity_purchased, Improved (bool, seed rows).  One construction: 2012-13's
-free fertilizer amount is read in hundredths of a kilogram (ruling 2026-12-23,
-GH #2373), and every row it reaches carries `Derivation` =
-Nigeria::plot_inputs::w2-free-fertilizer-hundredths (NA on every other row).
+Quantity_purchased, Improved (bool, seed rows). Two constructions carry
+`Derivation` keys. The 2012-13 free fertilizer amount is read in hundredths
+of a kilogram (GH #2373, Nigeria::plot_inputs::w2-free-fertilizer-hundredths).
+Three seed rows in 2010Q3 use the crop name written beside a blank code
+to assign Other Crop (GH #2374, Nigeria::plot_inputs::seed-named-crop-blank-code).
+Other rows have a blank `Derivation`.
 
 Per-wave source structure
 -------------------------

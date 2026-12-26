@@ -911,13 +911,12 @@
 #     and 2020-21 columns carry the same raw integer code; plot_inputs.py
 #     resolves code -> Preferred Label in-script via
 #     _plot_harmonized_codes('harmonize_input').
-#   * The five NON-coded input categories the questionnaire records as their
-#     OWN modules (seed, organic fertilizer, herbicide, pesticide) -- plot_inputs.py
-#     emits these canonical Preferred Labels DIRECTLY as the (input) value, so
-#     they need no code; they are listed here (Code blank) only to document the
-#     full shared input taxonomy.  Fertilizer-product / category names are the
-#     parity input taxonomy reused across waves (and intended to be reused
-#     across countries for GAP 2).
+#   * The 2019-20 and 2020-21 modules for seed, organic fertilizer,
+#     herbicide and pesticide emit these four Preferred Labels directly.
+#     Their Code cells are blank. In the original rounds, the fertilizer
+#     products use the same numbered rows. Rounds 1–3 also ask a single
+#     crop protection question with its own codes. Its answers include
+#     Fungicide and Other crop protection (tanzania_nps_inputs.CHEMICALS).
 #+name: harmonize_input
 | Code | Preferred Label | 2019-20 | 2020-21 |
 |------+-----------------+---------+---------|

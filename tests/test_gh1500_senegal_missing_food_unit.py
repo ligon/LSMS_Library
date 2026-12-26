@@ -338,7 +338,9 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # function in the module changed, food hooks included.  Re-pinned 2026-12-23
         # (issue 2343): one function appended, inputs_unknown_manure_total (plot_inputs'
         # derivation_inputs); no hook changed.
-        '2021-22/_/mapping.py': 'ef7002dbe10a745d6e9b42f7c1774ae3d84f8dc6ba851785ec23c56b556adf18',
+        # Re-pinned 2026-12-26 (#2513). Only sample's imported helper
+        # and the call to it changed. All food hooks are byte-identical.
+        '2021-22/_/mapping.py': '288332b63aaf7d2ff41c6219b3dbe63bd9c0ea810cb6e0f75ec444ddb8c20351',
         # Re-pinned 2026-11-13 (GH #1118 / #1119, stream manquant): the plot_inputs
         # comment in data_scheme.yml now names the Unknown fill, and
         # harmonize_seed_crop maps maize / cowpea seed to crop_production's 'Maïs'

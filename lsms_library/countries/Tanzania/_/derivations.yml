@@ -704,3 +704,223 @@ Tanzania::household_residence::baseline-distance-band:
     tests/test_gh2290_tanzania_household_residence.py.
   contents: 'Tanzania/_/CONTENTS.org, "2026-12-24 -- household_residence (GH #2290)"'
   since: '2026-12-24'
+
+Tanzania::plot_inputs::payment-thousandfold:
+  waves: ['2019-20', '2020-21']
+  columns: [Value_purchased]
+  rule: >-
+    Multiply twelve specific payments by 1,000. This is an inference about the
+    units of the recorded amounts. The eleven long-rains payments, five in
+    2019-20 and six in 2020-21, total 785 shillings as recorded and 785,000
+    as served. The 2020-21 short-rains DAP payment changes from 32 to 32,000.
+    tanzania_input_payments.IN_THOUSANDS records a fingerprint of each reviewed
+    source answer before the household identifiers change. For each listed
+    household present in either section of that season the answer must
+    match exactly once.
+    All other payments retain the reported amount.
+  function: lsms_library.countries.Tanzania._.tanzania_input_payments:derive_payment_thousandfold
+  inputs: lsms_library.countries.Tanzania._.tanzania_input_payments:inputs_payment_thousandfold
+  raw_variables:
+    - AG_SEC_3A.ag3a_47 / ag3a_48 / ag3a_49 / ag3a_51 (first fertilizer use, product, kg, shillings)
+    - AG_SEC_3A.ag3a_54 / ag3a_55 / ag3a_56 / ag3a_58 (second fertilizer use, product, kg, shillings)
+    - ag_sec_3b.ag3b_47 / ag3b_48 / ag3b_49 / ag3b_51 (first fertilizer use, product, kg, shillings)
+    - AG_SEC_4A.cropid / ag4a_08 / ag4a_10_1 / ag4a_10_2 / ag4a_10c_1 / ag4a_10c_2 / ag4a_12 (crop, seed type, amounts and units used and bought, shillings)
+  assumptions:
+    - text: >-
+        Treat eleven long-rains payments as amounts in thousands of shillings.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer decision of 2026-12-24 (GH #2395). For five of the eleven,
+        another plot of the same household has the same amount of the same
+        input at exactly 1,000 times the payment. A sixth matches a price in
+        these pairs. For the other five, multiplying by 1,000 gives 0.7 to 1.1
+        times the median price in the wave for that input, crop and seed kind.
+    - text: >-
+        Treat one 2020-21 short-rains DAP payment as an amount in thousands.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer decision of 2026-12-26 (GH #2395). The same plot reports
+        the same amount of DAP in the long rains for 1,000 times the payment.
+        The inferred 1,280 shillings per kilogram used compares with a median
+        of 1,450 on 22 short-rains lines from other households. The amount
+        bought was not asked. This comparison cannot establish the price.
+    - text: >-
+        Three less certain seed payments stay as recorded.
+      basis: modelling-choice
+      evidence: >-
+        No matching plot of the same household supports the correction.
+        The proposed new prices are half or twice the median.
+  validated_against: >-
+    tests/test_tanzania_input_payments.py checks the twelve reviewed lines and
+    accounts for every other payment in the four sections in both waves.
+  contents: 'Tanzania/_/CONTENTS.org, "What households paid"'
+  since: '2026-12-24'
+
+# Original NPS agriculture rounds (Q38b). The shared script checks
+# tanzania_nps_inputs.REVIEWED before the household panel walk.
+Tanzania::plot_inputs::fertilizer-grams:
+  waves: ['2008-09', '2010-11', '2014-15']
+  columns: [Quantity]
+  rule: >-
+    Divide eleven specific fertilizer amounts by 1,000. These amounts
+    total 550,000 as recorded in nominal kilogram fields and 550 kg
+    as served. There is no threshold for other answers.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_inputs:derive_fertilizer_kg
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_inputs:inputs_fertilizer_grams
+  raw_variables:
+    - R1 hhid, plotnum, s3aq43, s3aq44, s3aq45, s3aq46
+    - R2 y2_hhid, plotnum, ag3a_45 through ag3a_49, ag3a_52 through ag3a_56, ag3b_45 through ag3b_49
+    - R4 y4_hhid, plotnum, ag3a_47, ag3a_48, ag3a_49, ag3a_50, ag3a_51 in both samples
+  assumptions:
+    - text: The eleven selected entries are in grams.
+      basis: modelling-choice
+      evidence: >-
+        Decision of 2026-12-26. After conversion, payment per kilogram
+        used is 0.73 to 1.40 times the median for the product in the
+        same round among other households. The amount bought is unknown.
+  validated_against: 'tests/test_tanzania_early_inputs.py checks all eleven quantities against the original slots.'
+  contents: 'Tanzania/_/CONTENTS.org, "Plot inputs in the first four rounds"'
+  since: '2026-12-26'
+
+Tanzania::plot_inputs::early-payment-thousandfold:
+  waves: ['2008-09', '2010-11', '2012-13']
+  columns: [Value_purchased]
+  rule: >-
+    Multiply seven specific payments by 1,000. Four fertilizer payments
+    total 434 shillings in the files and three seed payments total 8.
+    The combined amount served is 442,000 shillings.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_inputs:derive_early_payment
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_inputs:inputs_early_thousands
+  raw_variables:
+    - R1 hhid, plotnum, s3bq43, s3bq44, s3bq45, s3bq46
+    - R2 y2_hhid, plotnum, ag3a_52, ag3a_53, ag3a_54, ag3a_55, ag3a_56
+    - R3 y3_hhid, plotnum, ag3a_47 through ag3a_51, ag3a_54 through ag3a_58
+    - R3 y3_hhid, plotnum, zaocode, ag4a_08, ag4a_10_1, ag4a_10_2, ag4a_11, ag4a_12
+  assumptions:
+    - text: These seven payments are in thousands of shillings.
+      basis: modelling-choice
+      evidence: >-
+        Decision of 2026-12-26. The ratios of scaled fertilizer payments per
+        kilogram used to other households' medians run from 0.63 to 1.29.
+        The seed amounts are used quantities, which can include retained
+        seed. No purchase quantities verify the inferred seed payments.
+        One scaled payment per unit used is still one eighth of the
+        median for the same crop, seed type and unit in other households.
+  validated_against: 'tests/test_tanzania_early_inputs.py checks the seven marked rows and the unscaled controls.'
+  contents: 'Tanzania/_/CONTENTS.org, "Plot inputs in the first four rounds"'
+  since: '2026-12-26'
+
+Tanzania::plot_inputs::payment-99-missing:
+  waves: ['2008-09']
+  columns: [Value_purchased, Purchased]
+  rule: >-
+    Leave four specific payments recorded as 99 blank. Two seed purchase
+    answers remain Yes. Purchase status for the other two is unknown.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_inputs:derive_early_payment
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_inputs:inputs_payment_99
+  raw_variables:
+    - hhid, plotnum, s3aq43, s3aq44, s3aq45, s3aq46
+    - hhid, plotnum, s3aq49, s3aq50, s3aq51_amount, s3aq51_measure, s3aq52
+    - hhid, plotnum, zaocode, s4aq19, s4aq20, s4aq22
+  assumptions:
+    - text: Only these four payments of 99 represent missing values.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer decision of 2026-12-26. Other variables in this
+        release can use 99 as a missing code. These payment fields have
+        no such label, so the treatment is an inference.
+  validated_against: 'tests/test_tanzania_early_inputs.py checks all four reported amounts, their purchase gates and their marks.'
+  contents: 'Tanzania/_/CONTENTS.org, "Plot inputs in the first four rounds"'
+  since: '2026-12-26'
+
+Tanzania::plot_inputs::unconfirmed-use-withheld:
+  waves: ['2010-11', '2014-15']
+  columns: [Value_purchased, Quantity]
+  rows: 0
+  rule: >-
+    Withhold exactly two fertilizer slots with a positive payment but
+    neither a named product nor confirmed use. Their combined recorded
+    payment is 32,000 shillings. Preserve their answers in the inputs
+    reader, including the original quantities and receipt responses.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_inputs:derive_confirmed_inputs
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_inputs:inputs_unconfirmed
+  raw_variables:
+    - R2 y2_hhid, plotnum, ag3b_45, ag3b_46, ag3b_47, ag3b_48, ag3b_49
+    - R4 Extended y4_hhid, plotnum, ag3a_54, ag3a_55, ag3a_56, ag3a_57, ag3a_58
+  assumptions:
+    - text: A payment alone cannot identify the fertilizer or establish use.
+      basis: modelling-choice
+      evidence: >-
+        Decision of 2026-12-26. The R2 slot lacks a use answer. The
+        Extended slot says No to use and No to voucher receipt.
+  validated_against: 'tests/test_tanzania_early_inputs.py reconciles the two withheld amounts and protects the other slot.'
+  contents: 'Tanzania/_/CONTENTS.org, "Plot inputs in the first four rounds"'
+  since: '2026-12-26'
+
+Tanzania::plot_inputs::fertilizer-type-unreported:
+  waves: ['2014-15']
+  columns: [input]
+  rule: >-
+    Use Other Fertilizer for a slot that confirms inorganic fertilizer
+    use but has no product response. The mark distinguishes this row
+    from an explicit Other response.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_inputs:derive_fertilizer_label
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_inputs:inputs_fertilizer_type
+  raw_variables: [y4_hhid, plotnum, ag3a_47, ag3a_48, ag3a_49, ag3a_50, ag3a_51]
+  assumptions:
+    - text: A blank type on a confirmed use can carry the established residual label.
+      basis: modelling-choice
+      evidence: >-
+        One Extended report in section 3A. This follows the modern
+        plot_inputs_for_wave reading and preserves the blank type in the reader.
+  validated_against: 'tests/test_tanzania_early_inputs.py checks explicit Other and unreported answers separately.'
+  contents: 'Tanzania/_/CONTENTS.org, "Plot inputs in the first four rounds"'
+  since: '2026-12-26'
+
+Tanzania::plot_inputs::y3-hhid-upd-correction:
+  waves: ['2012-13']
+  columns: [i]
+  rule: >-
+    Apply the same UPD corrections to the original R3 household keys
+    as in plot_features and crop_production. Mark the two input rows
+    that change and return their original y3_hhid in the reader.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_plots:derive_corrected_y3_hhid
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_inputs:inputs_y3_hhid_correction
+  raw_variables: [y3_hhid]
+  assumptions:
+    - text: The corrected key identifies the same household.
+      basis: questionnaire
+      evidence: 'WB 3814 NPS-UPD Basic Information Document, page 14, Revisions to disseminated NPS data.'
+  validated_against: 'tests/test_tanzania_early_inputs.py checks both records through the panel walk.'
+  contents: 'Tanzania/_/CONTENTS.org, "Plot inputs in the first four rounds"'
+  since: '2026-12-26'
+
+Tanzania::plot_inputs::season-year-conflict-withheld:
+  waves: ['2008-09', '2010-11', '2012-13', '2014-15']
+  columns: [season_year]
+  rows: 0
+  rule: >-
+    Leave the short-rains year blank if the same household reports more
+    than one year. As in plot_features and crop_production, keep all
+    rows and other answers. Conflicts affect 48 rows of 23 households.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_plots:season_years
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_plots:inputs_season_year_conflict
+  raw_variables:
+    - 2008-09 s3aq64 (3A), s3bq65 (3B), hhid
+    - 2010-11 ag2a_11 (filter), ag3a_73 (3A), ag3b_74 (3B), y2_hhid
+    - 2012-13 ag2a_11 (filter), ag3a_75 (3A), ag3b_76 (3B), y3_hhid
+    - 2014-15 ag2a_11 (filter), ag3a_75 (3A), ag3b_76 (3B), y4_hhid in each sample
+  assumptions:
+    - text: The household has one last completed short-rains season.
+      basis: modelling-choice
+      evidence: >-
+        GH #2284 and the decision of 2026-12-26. When the answers
+        conflict there is no basis for preferring one over the others.
+    - text: Read year codes against the years printed in each questionnaire.
+      basis: questionnaire
+      evidence: >-
+        The forms for WB 76, 1050, 2252, 2862 and 3455. Both R4
+        samples have older year labels in 3B.
+  validated_against: 'tests/test_tanzania_early_inputs.py compares years by sample and checks all withheld answers.'
+  contents: 'Tanzania/_/CONTENTS.org, "Plot inputs in the first four rounds"'
+  since: '2026-12-26'

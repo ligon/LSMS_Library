@@ -109,6 +109,76 @@ instrument's land keys and definitions, without making crop occurrence
 entropy or differently recorded harvest conditions comparable across countries.
 Other transforms have their own documented grouping and joining contracts.
 
+### Employee pay by job
+
+`labor` keeps the household, person, interview and job together. In Ethiopia
+the interview covers jobs held in the past twelve months. `Earnings`
+reports the **last wage payment** where known. Its period can be a day
+even for a job held throughout the year.
+`OtherPay` is the usual allowance or gratuity, including the value of any
+goods or services. Check its period separately. In 2018-19 and 2021-22,
+482 of 939 positive allowances have a different period from the wage.
+
+```python
+import lsms_library as ll
+
+jobs = ll.Feature('labor')(['Ethiopia'], waves=['2018-19', '2021-22'])
+paid = jobs.loc[jobs.Earnings.gt(0)]
+paid.groupby(['t', 'job', 'EarningsUnit'], dropna=False, observed=True).size()
+```
+
+The two interviews contain 4,591 positive wage payments with a known period
+and employer type. A further worker answered the employment screen in
+2018-19 and left the payment blank. `EarningsResponse` distinguishes an
+amount, a recorded zero, a blank on a questionnaire skip and other blanks.
+Check `JobScreen` for conflicting answers in the first three interviews,
+which also have a secondary job slot. Six records have work details alone
+and leave both pay and `EmploymentStatus` blank. When the selection covers
+only the later pair of interviews as above, `Feature` warns and drops
+the two empty columns `Occupation` and `Industry`. Use the roster for
+the full set of people, including those with no recorded job.
+
+Amounts are native to each survey. Ethiopia supplies `Currency='ETB'`.
+GhanaLSS and Uganda leave this column blank in a mixed result. The units
+and basis of pay can also differ. Uganda reports a set rate, and GhanaLSS
+includes links from an annual job to the same job in the past week.
+`Feature('labor')` leaves amounts in their original currencies even with
+`numeraire=`. The Country method rejects that keyword. For Ethiopia, pass
+**both** columns to `ll.convert`. Its automatic column selection
+currently converts `Earnings` alone, leaving `OtherPay` in birr. Lowercase
+`currency` labels the conversion target. Uppercase `Currency` continues
+to identify the original currency.
+
+**Choose the date for the exchange rate.** The default lookup uses
+`interview_date` where available. In Ethiopia, 2018-19 dates come from
+household interviews. In 2021-22 the available dates come from the
+post-harvest visit to farm holders. Neither records the day of payment.
+Some dates fall outside fieldwork, and a missing date uses 1 January
+of the first year in the wave label. **Of the 2,030 positive wages in
+2021-22, 1,813 use the 2021 fallback, 213 use the 2022 rate and four use
+the 2014 rate** with the default lookup below.
+
+```python
+money = ['Earnings', 'OtherPay']
+fx = ll.convert(jobs, 'FX', columns=money)
+```
+
+For a comparison at one rate per wave, choose reference dates explicitly.
+This example uses 1 January 2019 and 1 January 2022 to compare the annual
+rates for those years. Substitute dates appropriate to your analysis.
+Supply a date for every household and wave to avoid the fallback.
+
+```python
+import pandas as pd
+
+reference = {'2018-19': pd.Timestamp('2019-01-01'),
+             '2021-22': pd.Timestamp('2022-01-01')}
+keys = jobs.index.to_frame(index=False)
+dates = {(str(i), str(t)): reference[t] for i, t in zip(keys['i'], keys['t'])}
+fx_by_wave = ll.convert(jobs, 'FX', columns=money,
+                        interview_dates={'Ethiopia': dates})
+```
+
 ### Reported crop revenue and harvest valuation
 
 `gross_crop_revenue` sums reported `Value_sold` by default. It does not
@@ -185,7 +255,9 @@ the omitted amounts. See the [2011 dictionary][nigeria-a3-w1] and the
 [nigeria-a3-w1]: https://microdata.worldbank.org/catalog/1002/data-dictionary/F6?file_name=secta3_harvestw1
 [nigeria-a3-w2]: https://microdata.worldbank.org/catalog/1952/data-dictionary/F99?file_name=secta3_harvestw2
 
-### Plot labour: two rounds serve hired days only
+<a id="plot-labour-two-rounds-serve-hired-days-only"></a>
+
+### Plot labour coverage by round
 
 `plot_labor` distinguishes family, hired and other labour. A plot can
 have several rows for the same source. Keep the full index to distinguish
@@ -194,16 +266,21 @@ them. For a calculated `PersonDays` value, check `Derivation` for the rule.
 For example, a rule can sum the days reported for each family member or
 multiply the weeks worked by the days per week.
 
-Two rounds serve hired labour alone. Plot and household totals, including
-those from `transformations.total_labor_days`, leave out most of the work
-in these rounds. Compare hired days separately.
+Four rounds omit family days. In these rounds a household total covers only
+hired or exchange work. Compare the same source across rounds.
 
-| round | why there is no family row |
-|---|---|
-| Nigeria 2023-24 (`t = '2024Q1'`) | the form asks days *per week*, and no released file gives the number of weeks |
-| Uganda 2018-19 | the released files hold no family days |
+| Round | Days available | Why family days are missing |
+|---|---|---|
+| Nigeria 2023-24 (`t = '2024Q1'`) | Hired | The form asks for days *per week* and the released files omit the number of weeks. |
+| Uganda 2018-19 | Hired | Neither visit's file contains family days. |
+| GhanaLSS 1987-88 and 1988-89 | Exchange | The farm section gives days for exchange labour only. It records hired labour as a cost. |
 
-Check a frame before you add up its sources:
+`transformations.total_labor_days` issues one `LaborSourceCoverageWarning`
+per call when a round has reported days but no family days. A recorded zero
+counts as a response. The warning's `rounds` attribute lists the sources
+summed for each affected country and round. A frame filtered to hired work
+alone can also trigger it. Use `total_hired_labor_days` for that calculation.
+You can inspect the sources directly with a grouped sum.
 
 ```python
 import lsms_library as ll
@@ -229,6 +306,44 @@ c = ll.Country('Nigeria')
 c.derivation_inputs('Nigeria::plot_labor::w5-hired-since-last-phone-call')
 c.derivation_inputs('Nigeria::plot_labor::w5-family-days-per-week')  # the family answers
 ```
+
+### Nigerian labour by stage
+
+`stage` says which work a row covers. The planting visit's labour is in no row.
+
+| round | `stage` | the question |
+|---|---|---|
+| 2010-11, 2012-13 | `harvesting` | harvest work only |
+| 2015-16 | `harvesting` | harvesting and threshing |
+| 2015-16 | `field_management` | weeding, ridging and fertilizing between planting and harvesting |
+| 2018-19, 2023-24 | `Farm-level` | all work since the last interview, not split by stage |
+
+So a plot of 2015-16 has up to two rows per source. Compare rounds on the same
+work. Add the stages for one row per plot and source.
+
+```python
+labor = ll.Country('Nigeria').plot_labor()
+harvest = labor.xs('harvesting', level='stage')        # 2010-11, 2012-13, 2015-16
+by_source = labor.groupby(['t', 'v', 'i', 'plot_id', 'source'])[['PersonDays', 'Wage']].sum(min_count=1)
+```
+
+**Review high reports before comparing rounds.** In 2015-16, 271 individual
+reports exceed 180 days on one plot in one stage. The library retains all
+reported days. The derivation inputs flag 61 harvest reports (`sa2q1a`
+through `sa2q1h`) and 210 earlier reports (`sa2q1b_a` through `sa2q1b_h`).
+A blank flag means the member slot has no day contribution.
+
+```python
+inputs = ll.Country('Nigeria').derivation_inputs('::plot_labor::weeks-times-days', wave='2015-16')
+high = inputs.filter(regex='_over_180_days$')
+review = inputs.loc[high.any(axis=1)]
+```
+
+The 2015-16 form asks for daily pay for each hired group. `Wage` multiplies
+that amount by days worked, once for each group. Some households may have
+reported a rate per worker. The survey has no field to identify them.
+To inspect the original days and rates behind each calculation, use
+`ll.Country('Nigeria').derivation_inputs('Nigeria::plot_labor::group-day-pay')`.
 
 ### Malawi's harvest values need their check column
 
@@ -482,6 +597,13 @@ a `currency` index level everywhere; `currency=None` leaves it out
 question codes, such as Malawi's `ag_h10` or Burkina Faso's `s16bq09c`, stay in local
 currency although the row carries the new label.
 
+If the table has no declared monetary columns, `Feature` warns once per call
+and leaves the result unchanged. For example, `Feature('labor')(numeraire='FX')`
+leaves `Earnings` in each country's local currency. If a monetary table lacks
+convertible columns in one country's data, the warning names that country
+and its rows retain their original currency label. Both warnings use
+`lsms_library.errors.NumeraireUnavailableWarning`.
+
 Two values are not yet checked up front, because their rules live in the
 transforms and run after each country's read: a `units=` mode the table does
 not have (`units='bogus'`) and an `age_cuts=` tuple that is not strictly
@@ -529,6 +651,7 @@ Most tables declared in a country's `data_scheme.yml` can be used with
 | `food_expenditures`          | Derived food spending               |
 | `shocks`                     | Household shocks and coping         |
 | `individual_education`       | Educational attainment              |
+| `labor`                      | Jobs, pay periods and hours         |
 
 !!! note "Country-level-only tables are not `Feature` tables"
 

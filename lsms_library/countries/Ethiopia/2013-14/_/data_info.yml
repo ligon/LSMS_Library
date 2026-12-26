@@ -127,6 +127,38 @@ individual_education:
             - hh_s2q05
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
 
+labor:
+    # Annual wage jobs, distinct from the seven-day questions in the
+    # same section. Keep numeric period and employer codes (GH #2275).
+    file: sect4_hh_w2.dta
+    converted_categoricals: false
+    idxvars:
+        i: household_id2
+        pid: individual_id2
+    myvars:
+        main_gate: hh_s4q09
+        main_occupation: hh_s4q10_b
+        main_industry: hh_s4q11_b
+        main_employer: hh_s4q12
+        main_months: hh_s4q13
+        main_weeks: hh_s4q14
+        main_hours: hh_s4q15
+        main_pay: hh_s4q16
+        main_period: hh_s4q17
+        main_other: hh_s4q18
+        main_other_period: hh_s4q19
+        secondary_gate: hh_s4q20
+        secondary_occupation: hh_s4q21_b
+        secondary_industry: hh_s4q22_b
+        secondary_employer: hh_s4q23
+        secondary_months: hh_s4q24
+        secondary_weeks: hh_s4q25
+        secondary_hours: hh_s4q26
+        secondary_pay: hh_s4q27
+        secondary_period: hh_s4q28
+        secondary_other: hh_s4q29
+        secondary_other_period: hh_s4q30
+
 shocks:
     file: sect8_hh_w2.dta
     idxvars:

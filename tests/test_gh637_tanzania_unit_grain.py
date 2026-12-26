@@ -96,7 +96,8 @@ from lsms_library.transformations import U_UNKNOWN
 TZ = countries_root() / 'Tanzania'
 KEY5 = ['t', 'i', 'plot_id', 'input', 'crop']
 KEY6 = KEY5 + ['u']
-KEY7 = KEY6 + ['input_obs']          # served index since the round-4 ruling
+KEY7 = KEY6 + ['input_obs']          # what the builder of one season returns
+KEY8 = KEY6 + ['season', 'input_obs']   # served index since GH #2097
 UNRESOLVED = 'unresolved_observation'
 
 
@@ -270,7 +271,7 @@ def test_declared_index_carries_u():
     scheme = load_yaml(TZ / '_' / 'data_scheme.yml')['Data Scheme']
     pi = scheme['plot_inputs']
     levels = [x.strip() for x in pi['index'].strip('()').split(',')]
-    assert levels == KEY7
+    assert levels == KEY8
     assert 'u' not in pi, "u is an index level; it must not also be declared a column"
     # crop_production: u stays a (constant 'kg') column; its grain is the
     # NATIVE record since the round-3 rulings (production_obs, GH #1198 level),

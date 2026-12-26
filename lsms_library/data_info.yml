@@ -4,6 +4,7 @@ Single Index:
   j: expenditure item
   t: wave
   pid: individual id
+  job: job slot and reference period within the person
   # `plot_id` -- plot.  Two sentinels, and they mean different things
   # (GH #1120 D3 / GH #1119, @ligon 2026-10-23):
   #   Farm-level   -- STRUCTURAL: the record is household-grain by design and
@@ -52,6 +53,8 @@ Single Index:
   production_obs: native crop observation or explicitly unresolved coordinate
   input_obs: source-release-qualified original input row or unresolved coordinate
   labor_obs: source-release-qualified original labor row or unresolved coordinate
+  asked: scope of a transfer question
+  transfer_obs: source record behind the transfer answer, including any repeat
   # planting_obs (GH #2293): reported:crop_code:<n>, the crop code of the line.
   planting_obs: native planting-roster line or unresolved coordinate
   # price_obs (GH #2297): one price a price collector recorded.  Same spelling as
@@ -119,6 +122,9 @@ Index Info:
     # sample() (the countries declare (t, i, ...)); the levels' vocabularies
     # are under `Columns: farm_participation`.
     farm_participation: (t, v, i, activity, reference, instrument, visit)
+    # GH #2276 and #2181. A transfer answer concerns one question scope
+    # and one source record. Keep the cluster that Country joins from sample.
+    private_transfers: (t, v, i, asked, transfer_obs)
     # GH #449: GPS-derived covariates keep their interviewed geovar grain.
     # Survey cluster linkage is a separate explicit join to sample().
     household_geovariables: (t, i)
@@ -150,6 +156,9 @@ Index Info:
     # declare -- and `plot` is the alias.
     livestock: (t, i, animal)
     people_last7days: (t, v, i, pid)
+    # Preserve the existing GhanaLSS and Uganda Feature order, including
+    # the sample cluster and the annual versus weekly job level (GH #2275).
+    labor: (i, t, v, pid, job)
     # GH #817: `nonfood_expenditures` shipped in two shapes -- Togo long
     # (t, i, j), Uganda/Nigeria a WIDE item-by-household matrix with `m` baked
     # into the index -- and had no entry here, so nothing checked the cross-
@@ -205,7 +214,8 @@ Index Info:
     crop_expenditures: (t, v, i, input, j, grade, u)
     # GH #569 (ruling @ligon, 2026-10-18): "`plot_labor` keeps `stage` and
     # `worker` as index levels, with a sentinel where a country lacks them."
-    # Twelve of the fifteen declaring countries emit (t, i, plot_id, source);
+    # Twelve of the fifteen declaring countries emitted (t, i, plot_id, source)
+    # then (Nigeria has added `stage` since);
     # GhanaLSS adds `stage` + `worker`, GhanaSPS `season` + `stage`, Uganda
     # `season`.  Before registration the MODAL shape won and all three were
     # EXCLUDED from Feature('plot_labor') (265,806 rows); registering without
@@ -222,12 +232,12 @@ Index Info:
     # through `missing_level_sentinels`, not excluded."  Benin, Burkina_Faso,
     # CotedIvoire, Guinea-Bissau, Niger, Senegal and Togo declare
     # (t, i, input, crop, u) -- EHCVM records inputs at the HOUSEHOLD x input
-    # grain (their data_scheme.yml GRAIN NOTEs).  The other seven carry
-    # `plot_id`; Ethiopia / GhanaLSS / Uganda spell the crop axis `j`, the rest
-    # `crop` (aliased below); six of them carry `u` as a COLUMN (promoted
-    # below); only Uganda carries `season`.  `u` and `season` are canonical
-    # because Malawi and the EHCVM seven key rows on `u`, and Uganda on
-    # `season` -- dropping either would collapse distinct reported line-items.
+    # grain (their data_scheme.yml GRAIN NOTEs). Plot-level surveys
+    # can declare `crop` (aliased to `j` below) and carry `u` as a
+    # column (promoted below). Malawi and the EHCVM surveys key rows on
+    # `u`. Tanzania keys rows on both `u` and `season` (GH #637, #2097).
+    # Uganda also keys rows on `season`. Both levels preserve distinct
+    # reports that share a plot, crop and input.
     #
     # USE ANSWERS on `input` (GH #1118, maintainer decision 2026-10-22).  An
     # `input` label ending in `?` (`transformations.is_use_answer_label`) is
@@ -422,11 +432,11 @@ Index Info:
   # use, so a household total takes one grain or the other, NEVER their sum,
   # and no household amount is allocated to a parcel.  plot_labor `stage` /
   # `worker: Farm-level` marks a plot's labour as NOT RESOLVED on that axis
-  # (13 of 15 countries for `stage`, 14 for `worker`) -- not as the total over
-  # every stage / worker type.  The two differ: Nigeria's plot_labor is the
-  # post-harvest labour roster alone (Nigeria/_/data_scheme.yml, plot_labor:
-  # "PP-round plot labor (sect11c1_planting{wN}) is NOT folded in"), so its
-  # `stage: Farm-level` rows cover only what that roster asks about.  Read the
+  # (12 of 15 countries for `stage`, 14 for `worker`) -- not as the total over
+  # every stage / worker type.  The two differ: Nigeria writes `Farm-level`
+  # itself for 2018-19 and 2023-24, whose post-harvest form asks about all work
+  # since the last interview; the planting visit's labour is not in the table
+  # (Nigeria/_/data_scheme.yml, plot_labor), so the rows do not cover it.  Read the
   # country's data_scheme.yml for what an unresolved row does cover.
   # community_prices (GH #840):
   #   variety  -- `unknown_variety`, the condition/season spelling: the
@@ -2116,6 +2126,60 @@ Columns:
         Postgraduate: []
         Doctorate: []
         Unknown: []
+  private_transfers:
+    # The Uganda instrument has one joint cash-or-goods question for each
+    # of two origins. An absent origin record supplies no answer or row.
+    asked:
+      type: str
+      note: Index level. The joint cash or goods gate has scope any.
+    transfer_obs:
+      type: str
+      note: Index level. Uganda uses local or abroad, with -2 on the second copy.
+    Response:
+      type: str
+      required: true
+      note: >-
+        Reported amounts retain each original component. In Uganda a plain No
+        gives gate-no and two derived zeros. A blank gate gives blank. A Yes
+        without amounts gives gate-yes-blank if the fields were released,
+        not-released if both fields are absent from the release. A recorded
+        amount after No or two recorded zeros after Yes gives contradicts-gate.
+      spellings:
+        reported: []
+        gate-no: []
+        gate-yes-blank: []
+        blank: []
+        contradicts-gate: []
+        not-released: []
+    Question:
+      type: str
+      required: true
+      note: Original file and variable of the gate.
+    Received:
+      type: bool
+      note: Yes or No as answered, missing for a blank gate.
+    Scope:
+      type: str
+      note: What the source categories include. Uganda combines remittances and assistance.
+    Origin:
+      type: str
+      note: Uganda distinguishes domestic from abroad.
+    AmountPeriod:
+      type: str
+      note: Period covered by the amounts. Uganda asks for the last 12 months.
+    Cash:
+      type: float
+      note: Money received over AmountPeriod in local currency.
+    InKind:
+      type: float
+      note: Estimated value of goods received in local currency. Uganda does not separate food.
+    Repeated:
+      type: bool
+      note: True for each copy of a repeated source record.
+    Derivation:
+      type: str
+      optional: true
+      note: Registry key for the two zeros derived from a plain No.
   earnings:
     Derivation:
       type: str
@@ -2128,6 +2192,73 @@ Columns:
         `Uganda::earnings::set-rate-estimate` and
         `Uganda::earnings::partial-sum` (GH #2182 stage 2).
   labor:
+    # GH #2275. The annual wage block in Ethiopia adds job details.
+    # Other providers can have a different basis for their pay and hours.
+    # Keep Earnings, EarningsUnit, WeeksPerMonth, HoursPerWeek, Occupation
+    # and Industry in the country schemes. A shared declaration would recast
+    # existing GhanaLSS Earnings from float64 to nullable Float64.
+    JobScreen:
+      type: str
+      optional: true
+      note: Original annual screen for this job (Yes, No or blank).
+    EmploymentStatus:
+      type: str
+      optional: true
+      note: >-
+        In Ethiopia the annual wage block establishes employee status
+        from a positive screen, a recorded employer or positive pay.
+        Job codes or hours alone leave status blank.
+    EmployerTypeCode:
+      type: int
+      optional: true
+      note: Original employer code, including any value without a label.
+    EmployerType:
+      type: str
+      optional: true
+      note: In Ethiopia 5 changes from public works to NGO in 2018-19.
+    Currency:
+      type: str
+      optional: true
+      note: Original ISO 4217 currency of the job payments where supplied.
+    EarningsBasis:
+      type: str
+      optional: true
+      note: Which payment Earnings measures, where supplied.
+    EarningsResponse:
+      type: str
+      optional: true
+      note: >-
+        In Ethiopia amount and zero are recorded answers. For a blank,
+        not-asked denotes the questionnaire skip at a negative gate,
+        no-answer any other absence on a retained job.
+    EarningsUnitCode:
+      type: int
+      optional: true
+      note: Survey code for the wage period.
+    PaymentMethodCode: {type: int, optional: true}
+    PaymentMethod:
+      type: str
+      optional: true
+      note: How the wage payment was made, where asked.
+    OtherPay:
+      type: float
+      optional: true
+      note: >-
+        In Ethiopia, usual allowances and gratuities in birr, including
+        goods and services, outside the reported wage. See OtherPayUnit.
+    OtherPayResponse:
+      type: str
+      optional: true
+      note: Same distinctions as EarningsResponse, for OtherPay alone.
+    OtherPayUnitCode: {type: int, optional: true}
+    OtherPayUnit:
+      type: str
+      optional: true
+      note: Period of OtherPay, recorded separately from EarningsUnit.
+    MonthsPerYear:
+      type: float
+      optional: true
+      note: Months worked in this job in the past twelve.
     Derivation:
       type: str
       optional: true
@@ -4249,6 +4380,9 @@ Feature Vocabulary:
   - housing
   - individual_education
   - interview_date
+  # GH #2275 adds a third country (Ethiopia) to GhanaLSS and Uganda.
+  # Other countries with an as-yet unwired job module grade undeclared.
+  - labor
   - life_satisfaction
   - livestock
   - months_food_inadequate

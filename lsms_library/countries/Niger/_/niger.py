@@ -1,4 +1,5 @@
 from pathlib import Path
+import hashlib
 import warnings
 
 import pandas as pd
@@ -1998,19 +1999,28 @@ def _ecvma_input_observations(households, slots, source_path, *, script_path):
 PURCHASE_IN_BOTH_SEASONS = 'Niger::plot_inputs::purchase-in-both-seasons'
 USE_IN_BOTH_SEASONS = 'Niger::plot_inputs::use-in-both-seasons'
 UNIT_CODE_AS_QUANTITY_BOUGHT = 'Niger::plot_inputs::unit-code-as-quantity-bought'
+QUANTITY_USED_99 = 'Niger::plot_inputs::quantity-used-99-unknown'
 #: Key -> the columns that are missing on its lines.
 _ECVMA_2011_WITHHELD = {
     PURCHASE_IN_BOTH_SEASONS: ['Quantity_purchased', 'Value_purchased'],
     USE_IN_BOTH_SEASONS: ['Quantity'],
     UNIT_CODE_AS_QUANTITY_BOUGHT: ['Quantity_purchased'],
+    QUANTITY_USED_99: ['Quantity'],
 }
 #: Section -> key -> its lines in the released files.  Other files need a new look, not these rules.
 _ECVMA_2011_RULED = {
-    '2C': {PURCHASE_IN_BOTH_SEASONS: 84, USE_IN_BOTH_SEASONS: 80, UNIT_CODE_AS_QUANTITY_BOUGHT: 350},
-    '3C': {UNIT_CODE_AS_QUANTITY_BOUGHT: 215},
+    '2C': {PURCHASE_IN_BOTH_SEASONS: 84, USE_IN_BOTH_SEASONS: 80, UNIT_CODE_AS_QUANTITY_BOUGHT: 350,
+           QUANTITY_USED_99: 1},
+    '3C': {UNIT_CODE_AS_QUANTITY_BOUGHT: 215, QUANTITY_USED_99: 13},
 }
 #: Section -> the prefix of its variables and its file.
 _ECVMA_2011_INPUTS = {'2C': ('as02cq', 'ecvmaas2c_p1.dta'), '3C': ('as03cq', 'ecvmaas3c_p1.dta')}
+# Every used line reporting 99 in 5a was reviewed together in its section.
+# Keep the approved sets exact without listing the households.
+_ECVMA_2011_USED_99_SHA256 = {
+    '2C': 'cca841641e76b34c4d9886e83f672b8aa9d4b5284a8b43810eb645d93dfd9be6',
+    '3C': '067483076dcbf76a408830717097fbd1e3ffb0dde8c3c60a65f537f35b380de2',
+}
 
 
 def _ecvma_2011_answers(raw, section):
@@ -2081,6 +2091,38 @@ def derive_unit_code_as_quantity_bought(raw, section):
     return pd.Series(raw.index.isin(x.index[own | x['bought'].eq(99)]), index=raw.index)
 
 
+def _used_99_digest(lines, section):
+    """Bind a section's approved keys and answers, independent of row order.
+
+    Numeric reads may store an integer as a float or a nullable integer.
+    Encode numbers exactly as the binary doubles read from the forms, and
+    missing answers as JSON null. Keep repetitions in the sorted list.
+    """
+    prefix, _ = _ECVMA_2011_INPUTS[section]
+    columns = ['hid', *(prefix + q for q in ('02', '03', '04', '05a', '05b', '07', '08a', '08b'))]
+    records = []
+    for row in lines[columns].itertuples(index=False, name=None):
+        answers = [None if pd.isna(v) else float(v).hex() for v in row]
+        records.append(json.dumps(answers, separators=(',', ':')))
+    payload = '\n'.join([section, *sorted(records)])
+    return hashlib.sha256(payload.encode('ascii')).hexdigest()
+
+
+def derive_quantity_used_99(raw, section):
+    """Return the lines approved for Niger::plot_inputs::quantity-used-99-unknown.
+
+    Supply the numeric read of a complete section. A different set of
+    candidates needs a new review. The build also checks the counts,
+    including the case where a section loses every candidate.
+    """
+    prefix, _ = _ECVMA_2011_INPUTS[section]
+    selected = (raw[prefix + '03'].eq(1) & raw[prefix + '05a'].eq(99)).fillna(False)
+    if selected.any() and _used_99_digest(raw.loc[selected], section) != _ECVMA_2011_USED_99_SHA256[section]:
+        raise AssertionError(f'plot_inputs 2011-12: the released lines changed in {section}. '
+                             'Review the quantities used of 99 before applying the ruling.')
+    return selected.astype(bool)
+
+
 def ecvma_2011_input_rulings(rainy, dry):
     """``{section: {key: lines}}``: the lines of 2C and 3C with an answer to withhold.
 
@@ -2090,8 +2132,10 @@ def ecvma_2011_input_rulings(rainy, dry):
     twice = derive_purchase_in_both_seasons(rainy, dry)
     return {'2C': {PURCHASE_IN_BOTH_SEASONS: twice,
                    USE_IN_BOTH_SEASONS: derive_use_in_both_seasons(rainy, dry),
-                   UNIT_CODE_AS_QUANTITY_BOUGHT: derive_unit_code_as_quantity_bought(rainy, '2C') & ~twice},
-            '3C': {UNIT_CODE_AS_QUANTITY_BOUGHT: derive_unit_code_as_quantity_bought(dry, '3C')}}
+                   UNIT_CODE_AS_QUANTITY_BOUGHT: derive_unit_code_as_quantity_bought(rainy, '2C') & ~twice,
+                   QUANTITY_USED_99: derive_quantity_used_99(rainy, '2C')},
+            '3C': {UNIT_CODE_AS_QUANTITY_BOUGHT: derive_unit_code_as_quantity_bought(dry, '3C'),
+                   QUANTITY_USED_99: derive_quantity_used_99(dry, '3C')}}
 
 
 def check_ecvma_2011_input_rulings(rulings):
@@ -2125,7 +2169,10 @@ def _ecvma_2011_filed(wave, key):
     raw = {section: tools.get_dataframe(str(data / name), convert_categoricals=False)
            for section, (_, name) in _ECVMA_2011_INPUTS.items()}
     out = {}
-    for section, keys in ecvma_2011_input_rulings(raw['2C'], raw['3C']).items():
+    rulings = ecvma_2011_input_rulings(raw['2C'], raw['3C'])
+    if key == QUANTITY_USED_99:
+        check_ecvma_2011_input_rulings(rulings)
+    for section, keys in rulings.items():
         prefix, name = _ECVMA_2011_INPUTS[section]
         if key not in keys:
             continue
@@ -2164,6 +2211,13 @@ def inputs_unit_code_as_quantity_bought(wave):
     3C, each under its own names, on the served row."""
     filed, _ = _ecvma_2011_filed(wave, UNIT_CODE_AS_QUANTITY_BOUGHT)
     return pd.concat([filed['2C'], filed['3C']])
+
+
+def inputs_quantity_used_99(wave):
+    """The registry ``inputs`` callable of quantity-used-99-unknown: the filed lines, under their own
+    names, on the served row."""
+    filed, _ = _ecvma_2011_filed(wave, QUANTITY_USED_99)
+    return pd.concat(list(filed.values()))
 
 
 _PLOT_INPUT_KEYS = ['t', 'i', 'plot_id', 'input', 'crop', 'u', 'input_obs']

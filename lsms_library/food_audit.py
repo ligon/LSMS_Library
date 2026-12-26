@@ -1103,10 +1103,13 @@ def ehcvm_unit_weight_spread(country, **kwargs):
     from .paths import countries_root
 
     if country not in NSU_TABLES:
-        raise ValueError(f"{country!r} ships no EHCVM unit-weight table: {sorted(NSU_TABLES)}")
+        raise ValueError(f"{country!r} uses no EHCVM unit-weight table. Supported countries are {sorted(NSU_TABLES)}")
     spec = NSU_TABLES[country]
     path = countries_root() / country / NSU_TABLE_WAVE / "Data" / spec["table"]
     table = get_dataframe(path, convert_categoricals=False, missing_codes=False)
+    if spec["per_kg"] != 1000.0:   # the screen reads grams; Benin's table is in kilograms
+        table = table.assign(**{spec["weight"]: pd.to_numeric(
+            table[spec["weight"]], errors="coerce") * (1000.0 / spec["per_kg"])})
     if "strate" in table.columns:
         kwargs.setdefault("stratum", "strate")
     return unit_weight_spread(table, product=spec["product"], unit=spec["unit"],

@@ -44,6 +44,7 @@ from .currency import (
     CURRENCY_LEVEL,
     _all_monetary_columns,
 )
+from .errors import NumeraireUnavailableWarning
 from .local_tools import df_from_orgfile
 
 #: Columns of conversion_factors.org that are not conversion targets.
@@ -216,8 +217,14 @@ def convert(df: pd.DataFrame, to: str, *, country: str | None = None,
         columns = _all_monetary_columns()
     money = [c for c in df.columns if c in set(columns)]
     if not money:
-        warnings.warn(f"convert(to={to!r}): no monetary columns found in frame; "
-                      "returning unchanged")
+        # A pooled frame's country index takes precedence over either hint.
+        origin = country if country is not None else df.attrs.get("country")
+        where = f" for {origin}" if "country" not in names and origin is not None else ""
+        warnings.warn(
+            f"convert(to={to!r}): no monetary columns found in frame{where}. "
+            "Amounts and currency labels are unchanged.",
+            NumeraireUnavailableWarning, stacklevel=2,
+        )
         return df
 
     # Per-row country.
