@@ -1300,11 +1300,6 @@ def nsu_codes_read_by_label(older: dict, table: dict, serve=None) -> frozenset:
     return frozenset(c for c in codes if a[c] is not None and a[c] == b[c])
 
 
-def _contains_words(part, whole) -> bool:
-    """Whether label key ``part`` is a run of whole words of label key ``whole``."""
-    return part is not None and whole is not None and f" {part} " in f" {whole} "
-
-
 def check_nsu_translation(translate: dict, older: dict, table: dict, *, serve=None) -> dict:
     """``translate`` (one wave's entry of ``NSU_TABLES[c]['translate']``), checked against
     the two waves' value labels, and returned with integer codes.
@@ -1312,7 +1307,7 @@ def check_nsu_translation(translate: dict, older: dict, table: dict, *, serve=No
     ``older`` and ``table`` are ``{variable: {code: label}}`` for the older wave's source
     and the table wave's.  A ``units`` entry ``{o: n}`` needs ``s07bq03b`` label ``o`` in the
     older wave to be label ``n`` in the table wave, up to spelling (:func:`_label_key`).  A
-    ``pairs`` entry ``{(u, z): (n, m)}`` needs the table wave's unit ``n`` to name both the
+    ``pairs`` entry ``{(u, z): (n, m)}`` requires the full label of unit ``n`` to combine the
     table wave's unit ``u`` and the older wave's size ``z``, as 2021-22's ``tongolo avec 1
     brassée`` (217) names ``Tongolo`` (146) and 2018-19's size 8, ``Avec 1 Brassée``.  The
     base unit must carry between the two waves under the same label comparison as
@@ -1343,8 +1338,9 @@ def check_nsu_translation(translate: dict, older: dict, table: dict, *, serve=No
             raise UnitCodeTranslationError(
                 f"unverified base unit or destination size for {(u, z)} to {(n, m)}")
         whole = _label_key(u_new.get(n))
-        if not (_contains_words(_label_key(u_new.get(u)), whole)
-                and _contains_words(_label_key(z_old.get(z)), whole)):
+        base = _label_key(u_new.get(u))
+        size = _label_key(z_old.get(z))
+        if not base or not size or whole != f"{base} {size}":
             raise UnitCodeTranslationError(
                 f"unit {u} at size {z} ({u_new.get(u)!r}, {z_old.get(z)!r}) is not the "
                 f"table wave's unit {n} ({u_new.get(n)!r})")
@@ -1463,8 +1459,6 @@ def _national_cells(tab: pd.DataFrame, weights: pd.Series) -> pd.DataFrame:
     """Benin has a single national record for each product, unit and size."""
     fields = list(_BENIN_NATIONAL_FIELDS)
     cells = tab[fields].copy()
-    if cells.duplicated(fields[:3]).any():
-        raise UnitWeightJoinError("Benin national weights require a unique key")
     cells.index = pd.MultiIndex.from_frame(cells[fields[:3]], names=weights.index.names)
     return cells.reindex(weights.index)
 
@@ -1511,6 +1505,10 @@ def _nsu_read(country: str, wave: str, *, trace_benin=False):
     tab = get_dataframe(table_path, convert_categoricals=False)
     keyed = dict(product=spec["product"], unit=spec["unit"], size=spec["size"],
                  weight=spec["weight"], year=spec["year"], per_kg=spec["per_kg"])
+    # The national file gives one value for each key. Check it before
+    # any reduction so that builds and provenance reject the same errors.
+    if country == "Benin" and tab.duplicated([spec["product"], spec["unit"], spec["size"]]).any():
+        raise UnitWeightJoinError("Benin national weights require a unique key")
     weights = nsu_unit_weights(tab, **keyed)
     if trace_benin:
         cells = _national_cells(tab, weights)

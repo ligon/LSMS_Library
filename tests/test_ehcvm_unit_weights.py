@@ -409,6 +409,21 @@ class TestUnitCodeTranslation:
         with pytest.raises(UnitCodeTranslationError):
             self._check(bad, self.OLDER, self.TABLE)
 
+    @pytest.mark.parametrize('code,qualifier', [(217, 'demi '), (218, 'deux ')])
+    def test_an_extra_qualifier_changes_the_measure(self, code, qualifier):
+        from copy import deepcopy
+        table = deepcopy(self.TABLE)
+        table['s07bq03b'][code] = qualifier + table['s07bq03b'][code]
+        with pytest.raises(UnitCodeTranslationError):
+            self._check(self.MOVED, self.OLDER, table)
+
+    def test_benin_rejects_a_repeated_national_key_when_building(self, monkeypatch):
+        _, raw, table = _wide()
+        table = pd.concat([table, table.iloc[:1].assign(W=753)], ignore_index=True)
+        _fake_spec(monkeypatch, raw, table, country='Benin')
+        with pytest.raises(UnitWeightJoinError, match='unique key'):
+            ehcvm._nsu_read('Benin', WAVE)
+
     def test_the_refusal_is_none_of_what_the_derived_paths_catch(self):
         assert not issubclass(UnitCodeTranslationError, (RuntimeError, ValueError, KeyError))
 

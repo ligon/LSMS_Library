@@ -2005,7 +2005,8 @@ codes in the 2021-22 household file.
 ** What the national figures cover
 
 A key is a product, unit and size.  There are 3,477 distinct national
-keys, with a single weight for each.  The regional file split by
+keys, with a single weight for each.  A repeated national key stops
+the build and the input reader.  The regional file split by
 =milieu= and the department file each have 1,948 keys.  The commune
 file has 747.  On the 1,946 overlapping national and regional keys,
 1,207 agree to within one percent of the regional median.  The
@@ -2065,7 +2066,7 @@ applied once at a matching size unless the table gives a complete pair.
 
 The unit table maps =Tongolo= and =Tohoungolo= to the same name.
 Before the two pair translations the reader checks both base
-units, the later label's words for the base and the older size, and
+units, the full later label against the base plus the older size, and
 the target size 0 (=Unité de taille unique=).  Size 7, =Sans brassée=,
 has a separate code 216 on the 2021-22 form.  No response or table
 weight uses that code.  The 16,258 responses on (146, 7) receive no

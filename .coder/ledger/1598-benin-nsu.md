@@ -45,3 +45,13 @@ The maintainer approved the national table and a label comparison for
 (R-S7) includes Gobelet. Size 7 stays withheld. The other country notes
 record remaining source questions for Togo, Guinea-Bissau (#1727),
 Côte d’Ivoire and Senegal. No table is added for those cases.
+
+## §7 Review
+
+The original label check accepted a changed container with an extra
+qualifier, and the build could reduce a duplicate national key before
+the input reader rejected it. Two qualified labels and a duplicated
+record each failed the new tests before the revision. All 34 selected
+checks passed after requiring the full normalized phrase and checking
+uniqueness on the shared read. No source in this release has either
+problem.
