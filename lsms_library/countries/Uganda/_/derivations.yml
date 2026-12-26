@@ -1,3 +1,43 @@
+Uganda::private_transfers::gate-zero:
+  waves: ['2005-06', '2009-10', '2010-11', '2011-12', '2013-14', '2015-16', '2018-19', '2019-20']
+  columns: [Cash, InKind]
+  rows: {Response: gate-no}
+  rule: >-
+    An explicit No to remittances and assistance from this origin in the
+    past 12 months supplies zero for both cash and the value of goods when
+    neither has a recorded amount. A recorded zero is an amount. Leave
+    each component as recorded in every other case. A missing origin,
+    blank gate or Yes never supplies a zero. Keep each repeated answer.
+  function: lsms_library.countries.Uganda._.uganda_transfers:transfer_responses
+  inputs: lsms_library.countries.Uganda._.uganda_transfers:inputs_gate_zero
+  raw_variables: [h10q2, h10q3, h10q4, h10q5, h11aq03, h11aq04, h11aq05,
+                  h11aq06, h11q2, h11q4, h11q5, h11q6, s11q3, s11q4, s11q5,
+                  s11q6, IncomeSource, s11q04, s11q05, s11q06]
+  assumptions:
+    - text: >-
+        The receipt question covers cash or goods together, separately
+        for local and foreign receipts. A No moves to the next source.
+      basis: questionnaire
+      evidence: >-
+        2005-06 interviewer manual pp. 26–27, 2009-10 DDI description of
+        GSEC11 on p. 43 and household questionnaires for 2010-11 p. 24,
+        2011-12 p. 23, 2013-14 p. 28, 2015-16 p. 32, 2018-19 and 2019-20
+        pp. 37–38. The 2018-19 form specifies 1 Yes and 2 No.
+    - text: >-
+        The 2018-19 transfer file omits both amount fields printed on
+        the form. Every No in this file therefore lacks an amount.
+      basis: derived-from-data
+      evidence: >-
+        GSEC7_2 contains only hhid, IncomeSource and s11q04.
+        Of its 6,346 local and foreign answers, 5,162 are No.
+    - text: >-
+        Interpret a No without amounts as two zeros even when both
+        amount fields are absent from the release.
+      basis: modelling-choice
+      evidence: >-
+        Decision of 2026-12-26 for #2276 and #2181. The six No answers
+        with recorded amounts in the other rounds stay outside this rule.
+
 Uganda::earnings::gate-zero:
   waves: ['2009-10', '2010-11', '2011-12', '2013-14', '2015-16', '2018-19', '2019-20']
   columns: [Earnings]

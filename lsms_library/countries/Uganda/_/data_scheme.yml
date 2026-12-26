@@ -167,6 +167,25 @@ Data Scheme:
   # food_expenditures, food_prices, food_quantities are derived at
   # runtime from food_acquired — see _FOOD_DERIVED in country.py.
   panel_ids: !make
+  private_transfers:
+    # GH #2276 and #2181. One answer per origin over the past 12 months.
+    # Remittances and assistance are combined. Exclude separate public
+    # programmes, inheritance and payments sent. Both 2010-11 repetitions
+    # retain their own transfer_obs. The 2018-19 release omits both amounts.
+    index: (t, i, asked, transfer_obs)
+    Received: bool
+    Response: str
+    Cash: float
+    InKind: float
+    AmountPeriod: str
+    Origin: str
+    Scope: str
+    Question: str
+    Repeated: bool
+    Derivation:
+      type: str
+      optional: true
+    materialize: make
   income:
     materialize: make
     index: (t, i)
