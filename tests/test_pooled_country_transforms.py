@@ -40,7 +40,7 @@ ELSEWHERE = {
         missing_codes nigeria_harvest planned_crop_sales shock_events recall_table coordinates''',
     'given the country by name, called by Country on its own frame': '''comparable_sets
         crop_expenditures currency derivations diagnostics null_index_audit null_read_audit population recall
-        sampling unknown_age_audit''',
+        sampling unknown_age_audit absent_columns''',
     'take a pooled frame, tested in test_gh2210_metrology_sales and test_food_iu_api':
         'metrology',
     'no transform of a served table': '''capability catalog catalog_relations cli

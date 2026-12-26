@@ -116,6 +116,14 @@ Data Scheme:
     index: (t, i)
     Roof: str
     Floor: str
+    # EAC-I 2014-15 only. True marks an explicit Manquant with the material
+    # missing, False an observed material. Blank or out of scope gives NA.
+    RoofMissingCode:
+      type: bool
+      optional: true
+    FloorMissingCode:
+      type: bool
+      optional: true
   shocks:
     index: (t, i, Shock)
     AffectedIncome: bool
@@ -148,13 +156,17 @@ Data Scheme:
     # day-counts (#332).  EACI 2014-15 household questionnaire Section 17
     # ("Sécurité alimentaire"), recall = last 7 days.  s17q02a..s17q02e
     # are "nombre de jours" (0-7) the HH used each of the five canonical
-    # CSI strategies; survey code 9 ("Manquant") is dropped.  Long-form:
+    # CSI strategies. DaysMissingCode is True for code 9 ("Manquant"),
+    # with Days missing. False means an observed 0-7, including 0. Long-form:
     # one row per (t, i, Strategy).  EACI 2014-15 ONLY — the EHCVM waves
     # (2018-19, 2021-22) use the FAO FIES instrument (food_security) and
     # have no day-count coping block.  Built by a wave script + a
     # country-level concatenator (reshape -> materialize: make).
     index: (t, i, Strategy)
     Days: int
+    DaysMissingCode:
+      type: bool
+      optional: true
     materialize: make
   plot_features:
     # Lasting parcel-level characteristics from the EHCVM agriculture

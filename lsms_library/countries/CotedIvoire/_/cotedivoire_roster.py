@@ -6,6 +6,7 @@ are in code 10, ``AUTRE PARENTS DU CHEF, SON EPOUSE OU MARI``, and code 7,
 told apart, where possible, by who the person's parents and spouse are: section 1B
 gives the line numbers of a father (``FID``) and mother (``MID``) who live in the
 household, and section 1A that of the spouse (``SID``).
+The wife of the head's brother, also in code 7, is served as a sister-in-law.
 
 No other code is touched, and every person of code 7, and of code 10 where a relationship
 is served, carries a key of ``_/derivations.yml``.  See ``_/CONTENTS.org``, "Codes 7 and
@@ -31,11 +32,12 @@ SERVED = {
     'CotedIvoire::household_roster::code-10-stepchild': (10, 'Stepchild'),
     'CotedIvoire::household_roster::code-7-stepchild': (7, 'Stepchild'),
     'CotedIvoire::household_roster::code-7-in-law-by-spouse': (7, 'Son/Daughter-In-Law'),
+    'CotedIvoire::household_roster::code-7-sibling-spouse': (7, 'Brother/Sister-In-Law'),
     'CotedIvoire::household_roster::code-7-in-law-by-marriage': (7, 'Son/Daughter-In-Law'),
     'CotedIvoire::household_roster::code-7-undecided': (7, 'Stepchild Or Child-In-Law'),
 }
-(GRANDCHILD, STEPCHILD_10, STEPCHILD_7, IN_LAW_BY_SPOUSE, IN_LAW_BY_MARRIAGE,
- UNDECIDED) = SERVED
+(GRANDCHILD, STEPCHILD_10, STEPCHILD_7, IN_LAW_BY_SPOUSE, SIBLING_SPOUSE,
+ IN_LAW_BY_MARRIAGE, UNDECIDED) = SERVED
 
 
 def _key(code, head_is_parent, head_spouse_is_parent, near_head, parents, spouses, married):
@@ -46,8 +48,10 @@ def _key(code, head_is_parent, head_spouse_is_parent, near_head, parents, spouse
         return GRANDCHILD if 3 in parents and not head_is_parent and not near_head else None
     if parents:                                     # a blood relative's child, or unclear
         return UNDECIDED
-    if spouses & {3, 5, 6}:                         # the head's child, sibling or nephew
+    if spouses & {3, 6}:                            # the head's child or nephew
         return IN_LAW_BY_SPOUSE
+    if 5 in spouses:                                # the head's sibling
+        return SIBLING_SPOUSE
     return IN_LAW_BY_MARRIAGE if married or spouses else UNDECIDED
 
 
@@ -150,5 +154,6 @@ inputs_grandchild = _inputs(GRANDCHILD)
 inputs_stepchild_10 = _inputs(STEPCHILD_10)
 inputs_stepchild_7 = _inputs(STEPCHILD_7)
 inputs_in_law_by_spouse = _inputs(IN_LAW_BY_SPOUSE)
+inputs_sibling_spouse = _inputs(SIBLING_SPOUSE)
 inputs_in_law_by_marriage = _inputs(IN_LAW_BY_MARRIAGE)
 inputs_undecided = _inputs(UNDECIDED)

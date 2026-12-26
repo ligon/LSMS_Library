@@ -55,7 +55,11 @@ No purchase loses one. Own-produced rows gain 50,632 (289,053 to 339,685). The m
 
 `labels=` works as before and finds more names: with `labels='Aggregate'`, 250,342 price rows keep their name instead of 288,387; most of these are not food.
 
-Merged names: only guinea corn and sorghum (1998-99), as in the household data. Split names: smoked and dried fish (1987-88, 1988-89). The reasons for each case are in `CONTENTS.org`.
+Guinea corn and sorghum share one name in 1998-99, as in the household data.
+In 2016-17, live broilers (220 prices), local birds (455) and layers (191)
+share `Chicken (live)`. The rows remain distinct through `obs` and
+`Description`. The 1987-88 and 1988-89 price lists distinguish smoked fish
+from dried fish. The reasons for each case are in `CONTENTS.org`.
 
 ## 5 Judgements
 - "SHEEP - LIVE" (2016-17, 197 prices) is `Mutton`, because "GOAT - LIVE" is `Goat`. It was `Goat`.

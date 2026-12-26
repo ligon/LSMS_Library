@@ -21,7 +21,8 @@ GROUPS = {
     'code-10-grandchild': (10, ('Grandchild', -2, 0, 'consanguineal'), (533, 574, 452, 395)),
     'code-10-stepchild': (10, STEP, (46, 60, 30, 41)),
     'code-7-stepchild': (7, STEP, (4, 1, 9, 11)),
-    'code-7-in-law-by-spouse': (7, IN_LAW, (103, 111, 74, 61)),
+    'code-7-in-law-by-spouse': (7, IN_LAW, (98, 108, 70, 58)),
+    'code-7-sibling-spouse': (7, ('Brother/Sister-In-Law', 0, 1, 'affinal'), (5, 3, 4, 3)),
     'code-7-in-law-by-marriage': (7, IN_LAW, (23, 10, 6, 8)),
     'code-7-undecided': (7, ('Stepchild Or Child-In-Law', -1, 0, None), (42, 4, 8, 5)),
 }
@@ -64,7 +65,13 @@ HOUSEHOLD = {
     16: (10, None, None, 3, 20, None),                          # shares a mother with the head
     17: (7, None, 1, None, 2, 'code-7-stepchild'),              # the parent outweighs marriage
     18: (7, 12, 1, None, None, 'code-7-in-law-by-spouse'),      # a nephew's wife
+    19: (7, None, 1, None, None, 'code-7-sibling-spouse'),      # only the husband names her
     20: (4, None, 4, None, None, None),
+    21: (5, 19, 1, None, 20, None),
+    22: (7, 21, 1, None, 2, 'code-7-stepchild'),                # the parent outweighs marriage
+    23: (7, 21, 1, None, None, 'code-7-sibling-spouse'),        # only the wife names him
+    24: (7, 21, 1, None, None, 'code-7-in-law-by-spouse'),      # a child link takes precedence
+    25: (3, 24, 1, 1, 2, None),
 }
 
 
@@ -83,6 +90,8 @@ def test_the_rule_on_one_household():
     assert {n: k if pd.isna(k) else k.removeprefix(PREFIX) for n, k in first['Derivation'].items()
             if pd.notna(k)} == {n: b for n, b in expected.items() if b}
     assert set(first.index) == set(expected)
+    # Each parent keeps its own columns: line 5's father is a child, the mother an in-law.
+    assert first.loc[5, ['FID', 'FID.REL', 'MID', 'MID.REL']].tolist() == [3, 3, 4, 7]
     second = served[served['NH'].eq(2)].set_index('PID')['Derivation']
     assert pd.isna(second[5]) and second[10] == PREFIX + 'code-7-undecided'
 
@@ -125,6 +134,28 @@ def test_each_group_is_served_with_its_key(built):
 
 
 @pytest.mark.requires_s3
+def test_the_links_come_back_as_recorded(built):
+    """A father's line is not returned as the mother's, nor the other way round."""
+    _, raw, inputs = built
+    answers = pd.concat(inputs.values())
+    for wave, (_, parents) in raw.items():
+        parents = parents.dropna(subset=['CLUST', 'NH', 'PID'])
+        parents.index = pd.MultiIndex.from_arrays([
+            [wave] * len(parents),
+            [local_tools.format_id(c) + local_tools.format_id(h, zeropadding=3)
+             for c, h in zip(parents['CLUST'], parents['NH'])],
+            [local_tools.format_id(p) for p in parents['PID']]], names=['t', 'i', 'pid'])
+        recorded = parents[~parents.index.duplicated()]
+        here = answers[answers.index.get_level_values('t') == wave]
+        assert here['FID'].count() > 100 and here['MID'].count() > 100
+        for column in ('FRES', 'FID', 'MRES', 'MID'):
+            expected = recorded[column].reindex(here.index)
+            actual = here[column].astype(float)
+            assert actual.isna().equals(expected.isna()), (wave, column)
+            assert actual.equals(expected.astype(float)), (wave, column)
+
+
+@pytest.mark.requires_s3
 def test_the_links_say_so_when_read_another_way(built):
     """The same groups from joins of the raw files, without the library's rule."""
     roster, raw, _ = built
@@ -145,14 +176,25 @@ def test_the_links_say_so_when_read_another_way(built):
         wed = people.dropna(subset=['SID'])[[*home, 'PID', 'SID']]
         wed = pd.concat([wed, wed.rename(columns={'PID': 'SID', 'SID': 'PID'})])
         wed = wed.merge(code.rename(columns={'PID': 'SID', 'REL': 'spouse_code'}))
-        kin = wed[wed['spouse_code'].isin([3, 5, 6]) & wed['PID'].ne(wed['SID'])]
-        by_spouse = person.index.isin(pd.MultiIndex.from_frame(kin[[*home, 'PID']]))
+        wed = wed[wed['PID'].ne(wed['SID'])]
+
+        def wed_to(codes):
+            rows = wed[wed['spouse_code'].isin(codes)]
+            return person.index.isin(pd.MultiIndex.from_frame(rows[[*home, 'PID']]))
+
+        by_child, by_sibling = wed_to([3, 6]), wed_to([5])
         head, wife, child, anyone = having([1]), having([2]), having([3]), having(range(1, 14))
         is7, is10 = person['REL'].eq(7), person['REL'].eq(10)
+        # The 31 raw links include a parent-linked person outside the 30 spouse rulings.
+        with_nephew = is7 & wed_to([6])
+        assert with_nephew.sum() == {'1985-86': 17, '1986-87': 9,
+                                     '1987-88': 0, '1988-89': 5}[wave]
+        assert (with_nephew & anyone).sum() == int(wave == '1985-86')
         found = {'code-10-grandchild': is10 & child & ~head & ~wife,
                  'code-10-stepchild': is10 & wife & ~head,
                  'code-7-stepchild': is7 & wife & ~head,
-                 'code-7-in-law-by-spouse': is7 & ~anyone & by_spouse}
+                 'code-7-in-law-by-spouse': is7 & ~anyone & by_child,
+                 'code-7-sibling-spouse': is7 & ~anyone & by_sibling & ~by_child}
         for name, mask in found.items():
             rows = person.index[mask]
             here = {(local_tools.format_id(c) + local_tools.format_id(h, zeropadding=3),

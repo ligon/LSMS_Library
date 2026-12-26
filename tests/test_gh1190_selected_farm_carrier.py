@@ -340,6 +340,15 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
 
     _reverse_modern_perennial_sale_hooks(new)
     modern = {
+        # GH #2457. Identify the new readers by exact signatures. None of
+        # the existing Module H assembly or payment functions is exempted.
+        '_written_unit_label': 'text, field',
+        'derive_written_input_unit': 'lines',
+        '_unit_specs': 'wave',
+        '_unit_columns': 'raw',
+        '_input_unit_lines': 'wave, half, d, g, h, f, *, positions=None',
+        'inputs_written_input_unit': 'wave',
+        'with_written_input_units': 'frame, answers',
         '_crop_2024_seed_labels': 'label, native',
         '_crop_2024_ids': 'frame, field',
         # GH #1275 (MW24 review N3): the keyword table names the caller's
@@ -470,6 +479,7 @@ out['Derivation'] = out['Derivation'].astype('string')
 
     added={'SEED_ACQUISITION_ROLE','_seed_acquisition_block','_append_seed_acquisitions'}
     added|={'_CROPS_2024','_H_2024_FIELDS'}
+    added|={'WRITTEN_INPUT_UNIT', '_REVIEWED_INPUT_EXCEPTIONS'}
     # Allow only the self-contained newest-wave dispatch. The historical
     # replay body, including its reader and binding map, is still compared.
     replay, = [n for n in new.body if getattr(n, 'name', None) == 'inputs_seed_line_no_payload']

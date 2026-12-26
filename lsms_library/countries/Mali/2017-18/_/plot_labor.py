@@ -199,7 +199,8 @@ pieces.append(pd.DataFrame({'t': WAVE, 'i': ph['i'], 'plot_id': ph['plot_id'],
                                 ph_codes, ph, ('s7eq08', 's7eq09'), ('s7eq14', 's7eq15')))}))
 
 df = pd.concat(pieces, ignore_index=True)
-df = plot_labor_finalize(df)
+# _num masked each answer before the products were summed.
+df = plot_labor_finalize(df, days_are_totals=True)
 
 assert len(df) > 0, "plot_labor 2017-18 produced no rows"
 assert df.index.is_unique, "Non-unique (t,i,plot,source) in plot_labor 2017-18"

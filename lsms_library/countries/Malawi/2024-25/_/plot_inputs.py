@@ -15,6 +15,7 @@ from lsms_library.local_tools import get_dataframe, to_parquet
 sys.path.append(str(Path(__file__).resolve().parents[2] / '_'))
 from malawi import (CS_24, _E_2024_FIELDS, _F_2024_FIELDS, _H_2024_FIELDS, _H_SLOTS_XS,
                     _append_input_purchases, _append_seed_acquisitions,
+                    _input_unit_lines, _unit_columns, with_written_input_units,
                     _crop_2024_covers, _crop_2024_ids, _crop_2024_require_columns,
                     _crop_2024_seed_labels, _crop_2024_select, _fertilizer_block,
                     _input_purchase_block, _organic_block, _pesticide_block,
@@ -46,7 +47,10 @@ def _read(relative):
 
 def _owned(relative, id_field, columns, owner):
     raw = _read(relative)
-    fields = [id_field, *columns]
+    # Retain written answers here only. The published native H columns
+    # and the disclosure of otherwise empty G records stay unchanged.
+    texts = [c for c in _unit_columns(raw) if c.split('_oth')[0] in columns]
+    fields = [id_field, *columns, *texts]
     _crop_2024_require_columns(raw, fields, relative)
     # Assign physical positions before discarding Panel duplicates.
     raw = raw.loc[:, fields].assign(_source_row=np.arange(len(raw)))
@@ -73,7 +77,7 @@ def _module_d(d):
     return [fertilizer, organic, pesticides]
 
 
-def _prefinal():
+def _prefinal(unit_lines=None):
     xs_cover = _read('../Data/Cross_Sectional/hh_mod_a_filt.dta')
     pn_cover = _read('../Data/Panel/hh_mod_a_filt_24.dta')
     xs_ids, pn_ids, refresh = _crop_2024_covers(xs_cover, pn_cover, table='plot_inputs')
@@ -105,6 +109,8 @@ def _prefinal():
             h, t=WAVE, source_half=half, row_positions=h['_source_row'].tolist(),
             source_ref=_seed_source_reference(h_file, script_path=__file__)))
         f = _owned(f_file, id_field, _F_2024_FIELDS, owner)
+        if unit_lines is not None:
+            unit_lines.append(_input_unit_lines(WAVE, half, d, g, h, f))
         bought.append(_input_purchase_block(
             f, t=WAVE, row_positions=f['_source_row'].tolist(), code=f['ag_f0c'],
             source_ref=_seed_source_reference(f_file, script_path=__file__)))
@@ -118,11 +124,12 @@ def _prefinal():
 
 
 def build_plot_inputs():
-    plot, components, bought, _ = _prefinal()
+    unit_lines = []
+    plot, components, bought, _ = _prefinal(unit_lines)
     out = _append_input_purchases(_append_seed_acquisitions(plot, components), bought)
     if list(out.index.names) != _GRAIN or not out.index.is_unique or out.empty:
         raise ValueError('Malawi 2024-25 plot_inputs has empty or non-unique source grain')
-    return out
+    return with_written_input_units(out, unit_lines)
 
 
 def inputs_seed_deletions():

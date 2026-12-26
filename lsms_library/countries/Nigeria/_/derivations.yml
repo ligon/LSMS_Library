@@ -1919,6 +1919,33 @@ Nigeria::food_acquired::w5-metric-conflict:
   contents: Nigeria/_/CONTENTS.org, W5 direct metric conflicts (GH #2019)
   since: '2026-12-16'
 
+Nigeria::plot_labor::group-day-pay:
+  waves: ['2015-16']
+  columns: [Wage]
+  rows: {t: '2016Q1', source: hired}
+  rule: >-
+    For each stage separately, multiply days by the daily pay of the entire
+    group and sum over men, women and children with both answers. Keep
+    recorded zeros. Leave Wage missing if no group has both answers.
+    Worker counts enter PersonDays only.
+  function: lsms_library.countries.Nigeria._.nigeria:_hired_cash_whole_group
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w3_group_pay
+  raw_variables: [sa2q1d, sa2q1g, sa2q1j, sa2q1e, sa2q1h, sa2q1k,
+                  sa2q3, sa2q6, sa2q9, sa2q4, sa2q7, sa2q10]
+  assumptions:
+    - text: >-
+        The rate covers the group. Some respondents may have quoted a
+        per-worker rate instead. The file cannot identify those respondents.
+      basis: questionnaire
+      evidence: >-
+        Nigeria GHS-Panel 2015-16 post-harvest agriculture questionnaire,
+        section A2, pp. 11 and 15, asks for total daily pay in both blocks.
+  validated_against: >-
+    The released days and daily rates in secta2_harvestw3 reproduce each
+    Wage and sum to 57,305,793 naira before harvest and 28,896,180 at harvest.
+  contents: Nigeria/_/CONTENTS.org, 2015-16 group pay
+  since: '2026-12-26'
+
 # GH #2005.  The 2023-24 post-harvest labour block.  Hired days are served as
 # the household gave them; on a plot of the mixed-mode phone study they are
 # counted from the last phone call, except household 189131, plots 1 and 2,

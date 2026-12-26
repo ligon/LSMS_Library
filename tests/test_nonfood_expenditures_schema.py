@@ -69,10 +69,11 @@ EXPECTED_TOTALS = {
     ('Uganda', '2011-12'): 439852688.7,
     ('Uganda', '2013-14'): 537600540.0,
     ('Uganda', '2015-16'): 579731192.0,
-    # Without the health total (code 507), which counted its own items twice; it was
-    # 740,118,640 and 757,038,419.
+    # Exclude the repeated health total (507). Three corrected 2019-20 purchases
+    # lower expenditure by a further 35,500. See UGANDA_FROM_MEMBERS.
     ('Uganda', '2018-19'): 662481985.0,
-    ('Uganda', '2019-20'): 670112800.0,
+    # Two further health purchases without member spending account for 27,000.
+    ('Uganda', '2019-20'): 670050300.0,
     ('Nigeria', '2010Q3'): 124489779.1,  # GH #2161: s8q4 999 served as recorded (2026-12-22)
     ('Nigeria', '2011Q1'): 264207232.0,
     ('Nigeria', '2012Q3'): 308827687.0,
@@ -217,9 +218,10 @@ UGANDA_12_MONTHS = {
     '2010-11': 2350988995.0,
     '2011-12': 2526830650.0,
     '2013-14': 3354672075.0,
-    '2015-16': 3921320102.0,
-    '2018-19': 4180628668.0,
-    '2019-20': 4093583730.0,
+    # Seven and two omitted purchases account for UGX 1,101,000 and 70,000.
+    '2015-16': 3917098202.0,
+    '2018-19': 4176268168.0,
+    '2019-20': 4092920930.0,
 }
 
 
@@ -356,6 +358,60 @@ def test_a_total_the_member_questions_contradict_leaves_nothing():
     assert set(served.index) == set(said) - set(left.index)
 
 
+def test_uganda_blank_education_item_needs_a_complete_account(monkeypatch):
+    """Only fully accounted students and known skips justify this inference."""
+    from lsms_library.countries.Uganda._ import uganda
+    # Every household has a student reporting 20 in fees and a blank for books.
+    # Vary the second member's gate, fees, total and unallocated amount.
+    second = {'two-students': (3, 10, 10, None), 'skip': (1, None, None, None),
+              'past': (2, None, None, None), 'absent': (3, None, None, None),
+              'unreconciled': (3, 10, 15, None), 'unknown': (None, None, None, None),
+              'lump': (3, 10, 10, 5), 'zero': (3, 0, 0, None),
+              'stray': (1, 10, 10, None)}
+    rows = [(k, 3, 20, 20, None) for k in second] + [(k, *x) for k, x in second.items()]
+    rows += [('nobody', 1, None, None, None)]
+    data = pd.DataFrame(rows, columns=['id', 'gate', 'fees', 'total', 'h4q15g_1'])
+    data['books'] = None
+    monkeypatch.setattr(uganda, 'get_dataframe', lambda *a, **k: data)
+    spec = {'items': {1: 'fees', 2: 'books'}, 'value': 'total', 'hhid': 'id'}
+    assert uganda._module_items('plain', spec)[2].isna().all()
+    found = uganda._module_items('with gate', {**spec, 'attendance': 'gate'})
+    assert found[2].dropna().to_dict() == {'two-students': 0, 'skip': 0, 'past': 0}
+    assert found.at['two-students', 1] == 30 and data['books'].isna().all()
+
+
+def test_the_one_item_that_is_too_high():
+    from lsms_library.countries.Uganda._.uganda import derive_item_from_members
+    # household: (items 1 and 2, bought part of item 1, recorded total, module's items 1 and 2)
+    said = {'one-high': ((100., 20.), 100., 50., (30., 20.)),
+            'module-zero': ((100., 20.), 100., 20., (0., 20.)),
+            'received-free': ((100., 20.), 30., 50., (30., 20.)),
+            'free-and-too-high': ((100., 20.), 90., 50., (30., 20.)),
+            'two-differ': ((100., 20.), 100., 50., (35., 15.)),
+            'total-says-otherwise': ((100., 20.), 100., 60., (30., 20.)),
+            'one-low': ((30., 20.), 30., 120., (100., 20.)),
+            'total-equals-items': ((100., 20.), 100., 120., (30., 20.)),
+            'no-total': ((20., 0.), 20., 0., (0., 0.)),
+            'less-than-1': ((100.4, 20.), 100.4, 120., (100., 20.)),
+            'by-1': ((101., 20.), 101., 120., (100., 20.)),
+            'gap-off-by-one': ((100., 20.), 100., 51., (30., 20.)),
+            'gap-within-one': ((100., 20.), 100., 50.5, (30., 20.)),
+            'no-item-answer': ((100., 20.), 100., 20., (None, 20.)),
+            'not-in-module': ((100., 20.), 100., 20., None)}
+    rows = pd.DataFrame([(h, c, v, b) for h, ((one, two), bought, total, _) in said.items()
+                         for c, v, b in ((1, one, bought), (2, two, two), (9, total, total))],
+                        columns=['h', 'item', 'amount', 'bought'])
+    module = pd.DataFrame({h: m for h, (*_, m) in said.items() if m}, index=[1, 2]).T
+    got = derive_item_from_members(rows, 'h', 'item', 'amount', 'bought', 9, module)
+    assert got.to_dict() == {('one-high', 1): 30., ('module-zero', 1): 0.,
+                             ('by-1', 1): 100., ('gap-within-one', 1): 30.}
+    none = derive_item_from_members(rows[rows['h'] == 'two-differ'], 'h', 'item', 'amount',
+                                    'bought', 9, module)
+    assert none.empty
+    assert derive_item_from_members(rows.iloc[:0], 'h', 'item', 'amount', 'bought', 9, module).empty
+    assert derive_item_from_members(rows, 'h', 'item', 'amount', 'bought', 9, module.iloc[:0]).empty
+
+
 #: Households whose education total is contradicted, and what it holds beyond the items.
 UGANDA_CONTRADICTED = {'2015-16': (33, 18_218_500), '2018-19': (46, 371_217_500),
                        '2019-20': (7, 149_999_900)}
@@ -408,11 +464,162 @@ def test_uganda_totals_are_counted_once(built, group, wave):
     rest = df[j == REST[group]]
     key = f'Uganda::nonfood_expenditures::{group}-not-itemised'
     assert len(rest) and rest['Derivation'].eq(key).fillna(False).all()
-    assert df.loc[~j.isin(REST.values()), 'Derivation'].isna().all()
+    others = df.loc[~j.isin(REST.values()), 'Derivation'].dropna()
+    expected = {f'Uganda::nonfood_expenditures::{kind}-item-from-members': n
+                for (kind, t), (n, _, _) in UGANDA_FROM_MEMBERS.items() if t == wave}
+    assert others.value_counts().to_dict() == expected
+    for kind, (_, labels, _) in UGANDA_TOTALS.items():
+        keyed = others[others == f'Uganda::nonfood_expenditures::{kind}-item-from-members']
+        assert keyed.index.get_level_values('j').isin(labels).all()
     households = rest.index.get_level_values('i')
     assert (served[households] - total[households]).abs().max() < 0.5
     inputs = uga.derivation_inputs(key, wave=wave)
     assert set(inputs.index.get_level_values('i')) == set(households)
+
+
+#: Items served at the amount the members give: (rows, UGX served, UGX recorded).
+UGANDA_FROM_MEMBERS = {
+    ('education', '2015-16'): (21, 11_779_100, 14_900_000),
+    ('education', '2018-19'): (40, 5_329_600, 9_620_100),
+    ('education', '2019-20'): (14, 570_700, 1_233_500),
+    ('health', '2019-20'): (3, 74_000, 109_500),
+}
+
+
+def _recorded_items(rows):
+    """The household section's rows of ``rows``: (i, code) -> (amount, bought)."""
+    item, *values = next(c for c in (('CEC02', 'CEC05', 'CEC07', 'CEC09'),
+                                     ('CED02', 'CED03', 'CED04', 'CED05'),
+                                     ('itmcd', 'h15dq3', 'h15dq4', 'h15dq5')) if c[0] in rows)
+    rows = rows[rows[item].notna()]
+    return pd.DataFrame({'i': rows.index.get_level_values('i'), 'code': rows[item].to_numpy(),
+                         'recorded': rows[values].sum(axis=1).to_numpy(),
+                         'bought': rows[values[0]].fillna(0).to_numpy()})
+
+
+def _member_items(group, wave):
+    """Match the issued household code and member question for each label independently."""
+    if group == 'health':
+        # Despite the printed form, the file puts transport in 506 and the total in 507.
+        return {'Consultation Fees': (501, 'h5q12a'), 'Medicines': (502, 'h5q12b'),
+                'Hospital/Clinic Charges': (503, 'h5q12c'),
+                'Traditional Doctors Fees/Medicines': (504, 'h5q12d'),
+                'Other Health/Medical Care': (505, 'h5q12f'),
+                'Transport to and From Health Facility': (506, 'h5q12e')}
+    codes = (6021, 6031, 6041) if wave == '2019-20' else (602, 603, 604)
+    mapping = {'Boarding and Lodging': (codes[0], 'h4q15e'),
+               'School Uniform': (codes[1], 'h4q15b'),
+               'Books and School Supplies': (codes[2], 'h4q15c'),
+               'Travel to and From School': (607, 'h4q15d')}
+    if wave == '2015-16':
+        return {**mapping, 'School Fees Including PTA': (601, 'h4q15a'),
+                'Other Educational Expenses': (605, 'h4q15f')}
+    return {**mapping, 'School Fees': (6011, 'h4q15h'), 'Registration Fees': (6012, 'h4q15i'),
+            'Exam Fees': (6013, 'h4q15j'), 'Other Educational Expenses': (6051, 's4h15f'),
+            'Day Care': (6052, 'h4q15k')}
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('group, wave', sorted(UGANDA_FROM_MEMBERS))
+def test_uganda_item_from_members(built, group, wave):
+    """The one item that is too high has the members' amount, and the total then agrees."""
+    import lsms_library as ll
+    code, items, _ = UGANDA_TOTALS[group]
+    key = f'Uganda::nonfood_expenditures::{group}-item-from-members'
+    df = _frame(built, 'Uganda').xs(wave, level='t', drop_level=False)
+    rows = df[df['Derivation'].eq(key).fillna(False)]
+    inputs = ll.Country('Uganda').derivation_inputs(key, wave=wave)
+    served = rows.groupby(level='i')['Expenditure'].sum()
+    assert len(served) == len(rows) and set(inputs.index.get_level_values('i')) == set(served.index)
+
+    said = _recorded_items(inputs)
+    total = said[said['code'] == code].groupby('i')['recorded'].sum()
+    said = said[said['code'] != code]
+    j = df.index.get_level_values('j')
+    now = df[j.isin(items)].groupby(level='i')['Expenditure'].sum()
+    assert (now[total.index] - total).abs().max() < 1
+    was = served + said.groupby('i')['recorded'].sum() - now[served.index]
+    assert (len(rows), served.sum(), was.sum()) == UGANDA_FROM_MEMBERS[group, wave]
+    assert (was > served).all()
+    # Each label must use its own member item and the purchase must be entirely paid.
+    sources = _member_items(group, wave)
+    # Replacements use only member lines with spending. The complete gate history
+    # belongs to the omitted purchases below.
+    item_code = 'CEC02' if group == 'health' else 'itmcd' if wave == '2015-16' else 'CED02'
+    members = inputs[inputs[item_code].isna()]
+    costs = [c for _, c in sources.values()]
+    costs += [c for c in ('h4q15g', 'h4q15g_1', 'h5q12g', 'h5q12f_1') if c in members]
+    assert members[costs].fillna(0).ne(0).any(axis=1).all()
+    for label, part in rows.groupby(level='j', observed=True):
+        item, column = sources[label]
+        ids = part.index.get_level_values('i')
+        members = inputs[column].groupby(level='i').sum(min_count=1)
+        bill = said[said['code'] == item].groupby('i')[['recorded', 'bought']].sum()
+        assert members.reindex(ids).eq(served.reindex(ids)).all(), label
+        assert bill['bought'].reindex(ids).eq(was.reindex(ids)).all(), label
+        assert bill['recorded'].reindex(ids).eq(was.reindex(ids)).all(), label
+
+
+#: Omitted purchases, UGX, eligible member lines and skips.
+UGANDA_NOT_WITH_MEMBERS = {
+    ('education', '2015-16'): (7, 1_101_000, 22, 23),
+    ('education', '2018-19'): (2, 70_000, 3, 7),
+    ('health', '2019-20'): (2, 27_000, 3, 6),
+}
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('group, wave', sorted(UGANDA_NOT_WITH_MEMBERS))
+def test_uganda_item_not_with_members(built, group, wave):
+    """Only the disputed item is absent, and the original member answers are recoverable."""
+    import lsms_library as ll
+    code, items, _ = UGANDA_TOTALS[group]
+    key = f'Uganda::nonfood_expenditures::{group}-item-not-with-members'
+    df = _frame(built, 'Uganda').xs(wave, level='t', drop_level=False)
+    inputs = ll.Country('Uganda').derivation_inputs(key, wave=wave)
+    said = _recorded_items(inputs)
+    total = said[said['code'] == code].groupby('i')['recorded'].sum()
+    said = said[(said['code'] != code) & said['recorded'].gt(0)]
+    was = said.groupby('i')['recorded'].agg(['size', 'sum'])
+    j = df.index.get_level_values('j')
+    rows = df[j.isin(items | {REST[group]}) & df.index.get_level_values('i').isin(total.index)]
+    assert rows['Derivation'].isna().all()
+    now = rows.groupby(level='i')['Expenditure'].agg(['size', 'sum'])
+    assert (was['size'] - now['size']).eq(1).all() and (now['sum'] - total).abs().max() < 1
+    sources = _member_items(group, wave)
+    answer = 'h5q12g' if group == 'health' else 'h4q15g'
+    gate = ('s5q04' if group == 'health' else 'h4q5' if wave == '2015-16' else 's4q05')
+    everyone = inputs.dropna(subset=[gate])
+    skipped = everyone[everyone[answer].isna()]
+    if group == 'health':
+        assert skipped['s5q04'].eq(2).all() and skipped['s5q08'].isna().all()
+    else:
+        assert skipped[gate].isin([1, 2]).all()
+    amounts = [c for _, c in sources.values()]
+    assert skipped[amounts].isna().all().all()
+    checked = 0
+    for label, (item, column) in sources.items():
+        recorded = said[said['code'] == item].groupby('i')[['recorded', 'bought']].sum()
+        served = rows[rows.index.get_level_values('j') == label].groupby(level='i')['Expenditure'].sum()
+        assert served.eq(recorded['recorded'].reindex(served.index)).all()
+        absent = recorded.index.difference(served.index)
+        assert recorded.loc[absent, 'bought'].eq((was['sum'] - now['sum']).reindex(absent)).all()
+        for household in absent:
+            members = inputs.loc[inputs.index.get_level_values('i') == household].dropna(subset=[answer])
+            assert len(members) and members[answer].sum() == total.loc[household]
+            if group == 'health':
+                assert members[['s5q04', 's5q08']].eq(1).fillna(False).all().all()
+                assert members[column].eq(0).fillna(False).all()
+            else:
+                assert members[gate].eq(3).fillna(False).all()
+                assert members[column].isna().all()
+                assert members[amounts].sum(axis=1).eq(members[answer]).all()
+                if 'h4q15g_1' in members:
+                    assert members['h4q15g_1'].fillna(0).eq(0).all()
+            checked += len(members)
+    assert checked + len(skipped) == len(everyone)
+    actual = len(now), (was['sum'] - now['sum']).sum(), checked, len(skipped)
+    assert actual == UGANDA_NOT_WITH_MEMBERS[group, wave]
 
 
 @pytest.mark.requires_s3
@@ -442,7 +649,7 @@ UGANDA_365_ITEMS = {
     ('2018-19', 'Bed Sheets'): (1270, 29_704_400),                      # 3031
     ('2018-19', 'Curtains, etc'): (328, 8_146_200),                     # 303
     ('2019-20', 'Boarding and Lodging'): (168, 127_656_000),            # 6021
-    ('2019-20', 'School Uniform'): (1428, 84_316_200),                  # 6031
+    ('2019-20', 'School Uniform'): (1428, 84_315_200),                  # 6031
 }
 
 
