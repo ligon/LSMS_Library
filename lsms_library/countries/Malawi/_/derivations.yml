@@ -821,6 +821,125 @@ Malawi::crop_production::sale-other-unit-single-row:
   contents: 'Malawi/_/CONTENTS.org, "2026-11-04 -- sales no harvest row holds: Farm-level (GH #1457)"'
   since: '2026-11-10'
 
+# GH #2457.  Kilograms of a crop line whose unit is OTHER (SPECIFY), read from the unit text.
+Malawi::crop_production::harvest-kg-in-unit-text:
+  waves: ['2010-11', '2016-17', '2019-20', '2024-25']
+  columns: [Quantity_kg]
+  rule: >-
+    A harvest line of Module G / P with unit 13 OTHER (SPECIFY) whose text states the weight of
+    one unit ("70 KG BAG", "TONNES") gets quantity times that weight. The lines of one served row are added up,
+    and get no kilograms if one of them has no weight. `u` stays Other (Specify).
+    The texts read are listed one by one in malawi._UNIT_TEXT_KG.
+  function: lsms_library.countries.Malawi._.malawi:derive_kg_in_unit_text
+  inputs: lsms_library.countries.Malawi._.malawi:inputs_harvest_kg_in_unit_text
+  raw_variables:
+    - ag_mod_g.ag_g13a, ag_g13b, ag_g13b_oth (ag_g13b_os in 2010-11), ag_g13c, ag_g0d / crop_code
+    - ag_mod_p.ag_p09a, ag_p09b, ag_p09b_oth (ag_p09b_os in 2010-11), ag_p0d / ag_p0c / crop_code
+  assumptions:
+    - text: the answered quantity counts units of the stated weight; it is not already the total.
+      basis: modelling-choice
+      evidence: >-
+        GH #2457. The accepted texts exclude mixed states and counts. A quantity could
+        still be a total. See the crop-unit caveat in Malawi/_/CONTENTS.org, 2026-12-24.
+    - text: a bag of a stated weight holds that weight of any crop in any state, and a ton is 1,000 kg.
+      basis: modelling-choice
+      evidence: >-
+        GH #2457, rule 3. The 2019-20 crop factor file gives a 50 kg bag another weight for
+        some crops; the respondent's own text is used, not that figure.
+  validated_against: tests/test_gh2457_malawi_crop_unit_text.py
+  contents: 'Malawi/_/CONTENTS.org, "2026-12-24 -- crop units under OTHER (SPECIFY)"'
+  since: '2026-12-24'
+
+Malawi::crop_production::sold-kg-in-unit-text:
+  waves: ['2010-11', '2016-17', '2019-20', '2024-25']
+  columns: [Quantity_sold_kg]
+  rule: >-
+    A sale line of Module I / Q with unit 13 OTHER (SPECIFY) whose text states the weight of
+    one unit ("70 KG BAG", "TONNES") gets quantity times that weight. The lines of one sale are added up,
+    and get no kilograms if one of them has no weight. `Unit_sold` stays Other (Specify).
+    The texts read are listed one by one in malawi._UNIT_TEXT_KG.
+  function: lsms_library.countries.Malawi._.malawi:derive_kg_in_unit_text
+  inputs: lsms_library.countries.Malawi._.malawi:inputs_sold_kg_in_unit_text
+  raw_variables:
+    - ag_mod_i.ag_i02a, ag_i02b, ag_i02b_oth (ag_i02b_os in 2010-11), ag_i02c, ag_i0b / crop_code
+    - ag_mod_q.ag_q02a, ag_q02b, ag_q02b_oth (ag_q02b_os in 2010-11), ag_q02c, ag_q0b / crop_code
+  assumptions:
+    - text: the answered quantity counts units of the stated weight; it is not already the total.
+      basis: modelling-choice
+      evidence: >-
+        GH #2457. The accepted texts exclude mixed states and counts. A quantity could
+        still be a total. See the crop-unit caveat in Malawi/_/CONTENTS.org, 2026-12-24.
+    - text: a bag of a stated weight holds that weight of any crop in any state, and a ton is 1,000 kg.
+      basis: modelling-choice
+      evidence: >-
+        GH #2457, rule 3. The 2019-20 crop factor file gives a 50 kg bag another weight for
+        some crops; the respondent's own text is used, not that figure.
+  validated_against: tests/test_gh2457_malawi_crop_unit_text.py
+  contents: 'Malawi/_/CONTENTS.org, "2026-12-24 -- crop units under OTHER (SPECIFY)"'
+  since: '2026-12-24'
+
+Malawi::crop_production::harvest-kg-factor-of-unit-text:
+  waves: ['2019-20']
+  columns: [Quantity_kg]
+  rule: >-
+    A harvest line of Module G / P with unit 13 OTHER (SPECIFY) whose text names a unit of the
+    round's own crop factor file ("PAIL MEDIUM", "PIECES") gets quantity times the file's
+    figure for that crop, state, region and unit. No figure, no kilograms.
+    The lines of one served row are added up, and get none if one of them has no weight.
+    `u` stays Other (Specify). The texts are listed in malawi._UNIT_TEXT_FILE_CODE.
+    In derivation_inputs, region is the household cover's numeric code.
+    Columns prefixed by the factor file's name retain its original cells,
+    including numeric value codes. The matched label is in factor_region.
+  function: lsms_library.countries.Malawi._.malawi:derive_kg_of_named_unit
+  inputs: lsms_library.countries.Malawi._.malawi:inputs_harvest_kg_factor_of_unit_text
+  raw_variables:
+    - ag_mod_g.ag_g13a, ag_g13b, ag_g13b_oth, ag_g13c, crop_code
+    - ag_mod_p.ag_p09a, ag_p09b, ag_p09b_oth, ag_p0c / crop_code
+    - hh_mod_a_filt.region (hh_mod_a_filt_19.region for the panel)
+    - ihs_seasonalcropconversion_factor_2020.crop_code, region, unit_code, condition, conversion
+    - ihs_treeconversion_factor_2020.crop_code, region, unit_code, conversion
+  assumptions:
+    - text: the respondent's pail, piece, bale, bunch, heap, bundle or ox-cart is the one the file weighed.
+      basis: modelling-choice
+      evidence: GH #2457, rule 2 (the survey's own figure for the unit that the text names).
+    - text: the factor file is used only in the round that ships it; earlier and later rounds get no figure.
+      basis: modelling-choice
+      evidence: GH #2457; Malawi/_/CONTENTS.org, 2026-12-24.
+  validated_against: tests/test_gh2457_malawi_crop_unit_text.py
+  contents: 'Malawi/_/CONTENTS.org, "2026-12-24 -- crop units under OTHER (SPECIFY)"'
+  since: '2026-12-24'
+
+Malawi::crop_production::sold-kg-factor-of-unit-text:
+  waves: ['2019-20']
+  columns: [Quantity_sold_kg]
+  rule: >-
+    A sale line of Module I / Q with unit 13 OTHER (SPECIFY) whose text names a unit of the
+    round's own crop factor file ("PAIL MEDIUM", "PIECES") gets quantity times the file's
+    figure for that crop, state, region and unit. No figure, no kilograms.
+    The lines of one sale are added up, and get none if one of them has no weight.
+    `Unit_sold` stays Other (Specify). The texts are listed in malawi._UNIT_TEXT_FILE_CODE.
+    In derivation_inputs, region is the household cover's numeric code.
+    Columns prefixed by the factor file's name retain its original cells,
+    including numeric value codes. The matched label is in factor_region.
+  function: lsms_library.countries.Malawi._.malawi:derive_kg_of_named_unit
+  inputs: lsms_library.countries.Malawi._.malawi:inputs_sold_kg_factor_of_unit_text
+  raw_variables:
+    - ag_mod_i.ag_i02a, ag_i02b, ag_i02b_oth, ag_i02c, crop_code
+    - ag_mod_q.ag_q02a, ag_q02b, ag_q02b_oth, ag_q02c, crop_code
+    - hh_mod_a_filt.region (hh_mod_a_filt_19.region for the panel)
+    - ihs_seasonalcropconversion_factor_2020.crop_code, region, unit_code, condition, conversion
+    - ihs_treeconversion_factor_2020.crop_code, region, unit_code, conversion
+  assumptions:
+    - text: the respondent's pail, piece, bale, bunch, heap, bundle or ox-cart is the one the file weighed.
+      basis: modelling-choice
+      evidence: GH #2457, rule 2 (the survey's own figure for the unit that the text names).
+    - text: the factor file is used only in the round that ships it; earlier and later rounds get no figure.
+      basis: modelling-choice
+      evidence: GH #2457; Malawi/_/CONTENTS.org, 2026-12-24.
+  validated_against: tests/test_gh2457_malawi_crop_unit_text.py
+  contents: 'Malawi/_/CONTENTS.org, "2026-12-24 -- crop units under OTHER (SPECIFY)"'
+  since: '2026-12-24'
+
 # GH #827 (2026-10-23).  community_prices: the Module CK form strikes out the
 # NUMBER OF UNITS and UNIT CODES cells on 17 items whose text names the unit.
 # The unit is supplied by malawi._CK_ITEM_FIXED_UNIT (an index value, so it is
