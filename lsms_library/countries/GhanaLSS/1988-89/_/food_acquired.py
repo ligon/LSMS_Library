@@ -33,7 +33,7 @@ Output:
              visit" recall, but it is present, and it is written as the
              INTEGER 1 -- the library's single-recall convention (cf.
              build_transforms.add_visit_level).  See VISIT below.
-  - columns: [Quantity, Expenditure, Derivation]
+  - columns: [Quantity, Expenditure, Derivation, Price]; Price is empty
   - i = household id (built via the wave's canonical mapping.i() helper so the
         keys match sample/roster), j = harmonized food item, u = 'Value',
         s in {purchased, produced}, t = '1988-89'.
@@ -170,6 +170,10 @@ assert f.index.is_unique, 'non-unique (t, i, j, u, s, visit) after the collapse'
 produced_mask = f.index.get_level_values('s') == 'produced'
 f['Derivation'] = pd.Series(np.where(produced_mask, DERIVATION_12B, None),
                             index=f.index, dtype='string')
+
+# Neither section asks a price.  The column is there, empty, so that this round
+# read on its own has the table's shape (issue 2471).
+f['Price'] = np.nan
 
 # Lcp: the wave vocabulary -> the COUNTRY harmonize_food axis.
 # Pure rename; an unmapped label raises rather than passing through.

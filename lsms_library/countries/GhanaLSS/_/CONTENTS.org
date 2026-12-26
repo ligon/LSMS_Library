@@ -2394,6 +2394,13 @@ print(pd.read_parquet('../var/food_expenditures.parquet').describe())
 #+end_src
 
 
+*** food_acquired: 1987-88 and 1988-89 have no price, and =Price= is an empty column (issue 2471, 2026-12-24)
+
+Sections 12A and 12B of these rounds ask what was spent and what own produce was worth, never a price.
+Both wave scripts write =Price= all the same, empty.  =Price= is a required column, so without it either
+round read alone in an empty data folder stopped as a failed build, while the call for all rounds worked.
+Do not mark =Price= =optional=: that turns the check off for the five rounds that do record it.
+
 *** food_prices returns ONE wave, and the other six are CORRECTLY empty (GH #770, 2026-09-05)
 
 *Read this before filing =GhanaLSS/food_prices= as broken.*  After GH #770
