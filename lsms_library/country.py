@@ -892,6 +892,11 @@ _U_SENTINEL_PROTECTED_METHODS = frozenset({'food_quantities', 'food_prices'})
 # ---------------------------------------------------------------------------
 _LABEL_SELECTION: ContextVar = ContextVar("lsms_label_selection", default=None)
 
+# GH #1710: the Value-only view needs to distinguish an absent measure
+# from one that was supplied but has no observations. Keep that request
+# out of the cache key for the same reason as _LABEL_SELECTION.
+_AGGREGATE_ASSETS: ContextVar = ContextVar("lsms_aggregate_assets", default=None)
+
 
 class _OrdinaryCountryProducer(Enum):
     """Known producer custody, distinct from completed waves or food receipts."""
@@ -966,6 +971,16 @@ def _label_selection(method_name: str | None, labels: dict | None):
         yield
     finally:
         _LABEL_SELECTION.reset(token)
+
+
+@contextmanager
+def _asset_view(owner, aggregate: bool):
+    """Scope the Value requirement to this Country's asset read."""
+    token = _AGGREGATE_ASSETS.set(owner if aggregate else None)
+    try:
+        yield
+    finally:
+        _AGGREGATE_ASSETS.reset(token)
 
 
 # ---------------------------------------------------------------------------
@@ -6470,7 +6485,7 @@ class Country:
             # Issue 2471: a REQUIRED column these rounds do not provide is served
             # empty.  After the `dropna` and the coping rules above, which must see
             # only what was provided; before SITE B below, which reports it.
-            df = self._serve_absent_required(df, scheme_entry, method_name)
+            df = Country._serve_absent_required(self, df, scheme_entry, method_name)
 
             # Post-condition: the `s` (acquisition source) axis is canonical.
             # Runs here -- after mappings/spellings/dropna -- so it validates the
@@ -6739,6 +6754,10 @@ class Country:
             return df
         listed = absent_columns(self.name, method_name)
         absent = [c for c in required if c not in df.columns and c not in df.index.names]
+        if method_name == 'assets' and _AGGREGATE_ASSETS.get() is self and 'Value' in absent:
+            # Leave this structural error to _aggregate_asset_labels. A
+            # synthesized column would make a broken result look valid.
+            absent.remove('Value')
         if not absent and not listed:
             return df
         if listed:
@@ -12571,8 +12590,10 @@ class Country:
                 # lsms_cache_hash for a change that cannot alter a cached byte.
                 # GH #1829: a proven-empty script visit is answered before it
                 # reaches the builder; everything else is _aggregate_wave_data.
+                aggregate_assets = name == 'assets' and j_labels in {'Aggregate', 'Aggregate Label'}
+                asset_view = _asset_view(self, aggregate_assets) if name == 'assets' else nullcontext()
                 try:
-                    with _label_selection(name, map_labels):
+                    with _label_selection(name, map_labels), asset_view:
                         if units == 'iu' and name == 'food_acquired':
                             # Match the derived food table's #1487 evidence scope.
                             from ._food_iu import annotate_food
@@ -12629,7 +12650,7 @@ class Country:
                         from .consumption import serve as _serve_consumption
                         value = _serve_consumption(value, self.name, harmonised=harmonised)
                     if isinstance(value, pd.DataFrame):
-                        if name == 'assets' and j_labels in {'Aggregate', 'Aggregate Label'}:
+                        if aggregate_assets:
                             value = self._aggregate_asset_labels(value)
                         elif (j_labels is not None and not value.empty
                               and (crop := _j_alias_level(name, value))):

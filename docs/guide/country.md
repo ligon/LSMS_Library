@@ -62,6 +62,11 @@ table. A `NullReadWarning` identifies it. With `LSMS_READ_STRICT=1` this
 raises `NullReadError`. `Feature` keeps these required columns even if
 every selected value is missing.
 
+An explicit `assets(labels='Aggregate')` request sums only the supplied
+`Value` measure. A nonempty result missing that required column still
+raises `KeyError`. If the column is present but a group has no reported
+values, its total stays missing.
+
 The strict check also applies to tables a calculation reads. For
 example, with strict reads enabled, valuing total food acquisition
 at median prices can stop at missing cluster coordinates in Niger

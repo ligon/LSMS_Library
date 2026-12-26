@@ -84,3 +84,25 @@ The focused run passed 580 tests. The country notes distinguish coverage
 of Albanian covers from that of the weighted sample, document a possible
 Panama weight and record why additional survey fields in GhanaLSS, Iraq
 and Tajikistan cannot simply be substituted.
+
+## §8 Aggregate and pooled reads
+
+The combined drafts exposed 26 finalizer calls bound to stand-ins without
+the new helper. Resolve the helper on Country so these calls still reach
+the same checks. Place absent_columns in the module audit with the other
+per-country read functions.
+
+The Value-only asset view has an earlier structural requirement
+(`1710-asset-aggregate.md`, §5). A missing required Value column raises
+KeyError. A supplied column with only nulls keeps its null totals. Scope
+that distinction to the requesting Country during an aggregate read,
+following the existing label-selection context, and leave the original
+error and empty-result handling in _aggregate_asset_labels. Three
+single-round label forms failed to raise on the previous revision.
+
+Mali's S05 has two price slots and no quantity field. EAC-I reports
+quantity, making it required in the shared scheme. The earlier S05 test
+and notes described a three-column Feature projection. The new tests
+compare all four columns, including Quantity and the native product code,
+and separately check the original projection for a provider without
+declared requirements. Neither source nor the label crosswalk changes.

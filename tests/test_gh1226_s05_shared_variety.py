@@ -200,8 +200,10 @@ def test_mali_generated_cold_country_and_warm_optional_feature(public_owner, sha
             assert set(idx.loc[idx.j.eq(SHARED), 'variety']) == {'5', '6', '101', '102', '103'}
             pd.testing.assert_frame_equal(
                 opt.reset_index(drop=True), frame.reset_index(drop=True), check_exact=True)
+            # A required float even though S05 does not report a quantity
+            # (GH #2471). Pooling must retain the column and its missing mask.
             pd.testing.assert_frame_equal(
-                feature.xs('Mali', level='country'), opt.drop(columns='Quantity'), check_exact=True)
+                feature.xs('Mali', level='country'), opt, check_exact=True)
         # Mali's own wave column marks presence, so it is the Preferred view.
         for selector in ('2018-19', '2018-19 Label', {'j': '2018-19'}):
             opt = country.community_prices(labels=selector, **options)
@@ -209,7 +211,7 @@ def test_mali_generated_cold_country_and_warm_optional_feature(public_owner, sha
             pd.testing.assert_frame_equal(opt, frame, check_exact=True)
             assert opt.attrs['labels_unmatched']['n_unmatched'] == frame.index.get_level_values('j').nunique()
             pd.testing.assert_frame_equal(
-                feature.xs('Mali', level='country'), frame.drop(columns='Quantity'),
+                feature.xs('Mali', level='country'), frame,
                 check_exact=True)
     assert cache.read_bytes() == before and len(launches) == 1 and len(reads) == 2
 
