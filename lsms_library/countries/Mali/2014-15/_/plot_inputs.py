@@ -16,9 +16,9 @@ Sources (post-harvest passage 2; cultivation passage 1):
 plot = "{field}_{parcel}" (s1eq01_s1eq02 for seed; s2cq01_s2cq02 for
 fertilizer) — the SAME plot id as crop_production / plot_features.
 
-REPORTED item-level columns only — Quantity / u / Purchased /
-Quantity_purchased / Improved / crop.  NO seed_kg / nitrogen_kg / any-use
-flags / fertilizer totals (those are transformations over these rows).
+Reported item-level answers include Applied, Improved, quantities,
+units, purchase status and spending. Seed mass, nitrogen mass and
+fertilizer totals are separate transformations over these rows.
 
 Variable map traced from MLI_EACI1.do (WB harmonised input section):
   seed: crop=s1eq03b improved=s1eq04 qty=s1eq05a unit=s1eq05b
@@ -106,8 +106,11 @@ s1e['i'] = _hhid(s1e)
 # improved: WB recode s1eq04 (2/5 -> improved, 1=Locales -> not improved).
 improved_raw = s1e['s1eq04'].astype('string').str.strip()
 improved = pd.Series(pd.NA, index=s1e.index, dtype='boolean')
-improved = improved.mask(improved_raw.eq('Locales'), False)
+improved = improved.mask(improved_raw.eq('Locales').fillna(False), False)
 improved = improved.mask(improved_raw.str.startswith('Améliorées').fillna(False), True)
+# The seed roster records the uncultivated plot even though it has no
+# variety, quantity or payment. A blank variety says nothing about seed type.
+uncultivated = s1e['s1eq03b'].astype('string').str.strip().eq('Non-Exploitée').fillna(False)
 seed = pd.DataFrame({
     't': WAVE,
     'i': s1e['i'],
@@ -120,7 +123,8 @@ seed = pd.DataFrame({
     'Quantity_purchased': pd.NA,   # nor how much; s1eq05a is what was used
     'Value_purchased': pd.to_numeric(s1e['s1eq06'], errors='coerce'),   # 0 stays 0
     'Improved': improved,
-    '_recorded_answer': _s1e_coded('s1eq05a') | _s1e_coded('s1eq06'),
+    '_recorded_answer': (_s1e_coded('s1eq05a') | _s1e_coded('s1eq06')
+                         | (uncultivated & improved_raw.isna())),
 })
 pieces.append(seed)
 
@@ -181,13 +185,12 @@ pieces.append(_fert_slot('other_phytosanitary', 's2cq29g', 's2cq29h'))
 # phytosanitary products on this plot?" once per plot, then a quantity per
 # TYPE.  A type row with Quantity 0 is, almost always, that type not used
 # inside a "yes" for its group, so the group answer itself is served on its
-# own row, yes AND no (maintainer decision on GH #1118, 2026-10-22).  Not
-# always: a 'Manquant' answer drops (below), so a type row under it -- zero
-# OR positive -- has no answer row (2014-15 only; counts in Mali CONTENTS.org).
+# own row, yes AND no (GH #1118). In this round 'Manquant' also has a
+# row, with Applied missing (GH #2482). A blank question has no row.
+# Keep each reported type quantity independently, including zeroes.
 # No quantity, no unit (u -> Unknown in plot_inputs_finalize), no crop
 # (crop -> CROP_NA there), no purchase (s2d is keyed on type codes, and is
-# served on its own Farm-level rows).  A missing answer carries no content and
-# drops.
+# served on its own Farm-level rows).
 def _use_slot(code, flag_col):
     return pd.DataFrame({
         't': WAVE,
@@ -201,6 +204,7 @@ def _use_slot(code, flag_col):
         'Quantity_purchased': pd.NA,
         'Improved': pd.NA,
         'Applied': _yes(s2c[flag_col]),
+        '_recorded_answer': s2c[flag_col].astype('string').str.strip().eq('Manquant').fillna(False),
     })
 
 
@@ -322,7 +326,10 @@ assert not df['plot_id'].astype('string').eq(FARM_LEVEL).any(), \
 # plot", Oui.
 _plot_q = pd.to_numeric(df['Quantity'], errors='coerce')
 _applied = df.loc[_plot_q.gt(0) & ~_plot_q.isin([99, 999, 9999, 99999]), ['i', 'input']]
-_coded = df.loc[df['_recorded_answer'].astype('boolean').fillna(False), ['i', 'input']]
+# Only coded quantities of types asked in s2d count here. The retention
+# markers for a group question or an uncultivated seed line imply no use.
+_coded = df.loc[df['input'].isin(_S2D_TYPE.values())
+                & df['_recorded_answer'].astype('boolean').fillna(False), ['i', 'input']]
 _applied = pd.MultiIndex.from_frame(pd.concat([_applied, _coded]).drop_duplicates())
 _did_not_buy = hh_purch['Purchased'].astype('boolean').eq(False).fillna(False)
 _applied_somewhere = pd.MultiIndex.from_frame(hh_purch[['i', 'input']]).isin(_applied)

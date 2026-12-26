@@ -440,20 +440,17 @@ Data Scheme:
     # CONTENTS.org): a number code or 'Manquant' makes only that answer missing,
     # and the line stays, so a row can have no amount and no answer at all.  An
     # organic plot row whose acquisition mode is 'Manquant' has Purchased NA.
-    # Improved is set on seed rows (s1eq04 / s11cq10).
+    # Improved is set on seed rows (s1eq04 / s11cq10). In 2014-15 the 35
+    # uncultivated plots keep their row with a blank classification (NA).
     #
     # Applied = the survey's REPORTED plot-level group use answer (s2cq21 /
     #         s7dq22 inorganic fertilizer, s2cq26 / s7dq27 phytosanitary
     #         products), Oui -> True, Non -> False, on its own row with input
     #         'Inorganic Fertilizer?' / 'Phytosanitary products?' (no Quantity,
-    #         u = Unknown).  NA on every type row.  A missing answer
-    #         ('Manquant' / blank) is no row.  An inorganic / phytosanitary
-    #         type row's Quantity 0 sits under a "yes" for its group on
-    #         39,320 of 39,907 such rows (98.5%); the other 587 (2014-15) sit
-    #         under a 'Manquant' answer and so have no answer row, and 30
-    #         2014-15 plots with a positive inorganic quantity have no answer
-    #         row either (GH #1118, maintainer decision 2026-10-22; counts in
-    #         CONTENTS.org).
+    #         u = Unknown).  NA on every type row. A blank question has
+    #         no row. In 2014-15 an explicit 'Manquant' keeps its group
+    #         row with Applied NA (#2482). The individual type quantities
+    #         still stand, including 587 zeroes and 42 positive amounts.
     #         Counting plots by input label must filter Applied: these rows
     #         carry the "no" answers too.  REQUIRED, unlike Ethiopia's and
     #         Malawi's optional Applied: optional would drop it from

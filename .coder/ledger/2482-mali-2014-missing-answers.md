@@ -40,12 +40,21 @@ The other tables of the round are a later PR (GH #2482).
 | "Manquant" on how a plot's manure was obtained | NA in the script | the household purchase file may say "bought" (48 of 293), but it names no plot; the purchase stands on the Farm-level row |
 
 ## §6 Open questions for the human
-None for this PR. For the census of the round: 35 seed lines of plots "Non-Exploitée" have no answer on the type of seed and are served as not improved.
+Resolved 26 December 2026. Keep the 35 "Non-Exploitée" seed lines with
+their blank classification missing. Keep 129 inorganic and 33 phytosanitary
+group answers marked "Manquant" with `Applied` missing. Leave genuinely
+blank group questions out. Preserve the separate type quantities.
+
+The #1118 group-answer convention distinguishes a measured quantity from
+the plot's answer about use. Use the marker in §2 for the additional
+records. Only a coded **type amount** can supply the existing application
+evidence for a Farm-level "did not buy" row. The new records supply none.
+The shared finalizer, quantity decisions and purchase rules stay unchanged.
 
 ---
 ### Phase 3: verification
 
-**Combined change, measured cold against `cfea9c0ae`**. Of Mali's 29 registered
+**First two steps, measured cold against `cfea9c0ae`**. Of Mali's 29 registered
 base tables only `plot_inputs` changes, and only in 2014-15.
 - 132 amounts become missing (125 of 9,999.9, 6 of 9,999.8, 1 of 999.8). The 331 lines with 9,999 had no amount already.
 - 201 new rows, 309,317 to 309,518, none lost: 171 plot rows (seed 139, manure 8, compost 3, other organic 10, urea 5, DAP 1, NPK 2, other inorganic 2, other phytosanitary 1) and 30 Farm-level rows (urea 9, DAP 9, NPK 6, other inorganic 6).
@@ -59,3 +68,11 @@ base tables only `plot_inputs` changes, and only in 2014-15.
   with no use in that unit. The missing codes remove 79 positive uses and
   change four quantities on retained rows. No retained use with the same
   quantity changes price or value. All other rounds match exactly.
+
+**26 December follow-up against the seed-payment build.** Three
+regressions failed before the correction. The two group questions now
+retain all 162 explicit missing codes. The 210 blanks on each question
+remain absent. The 35 uncultivated plots retain their seed rows with
+`Improved` missing. All 648 related type quantities match the source
+after decoding the codes in §1. The 2014–15 count rises from 54,939
+to 55,101. The four-wave count rises from 309,518 to 309,680.

@@ -571,7 +571,9 @@ Whether such rows belong in =plot_inputs= at all was left open by #1118; the zer
 
 *Resolved 2026-10-22 (maintainer decision): the group answers are served explicitly, and the zero rows stay.*
 Each EAC-I plot's two group answers are their own =plot_inputs= rows: =input= =Inorganic Fertilizer?= (=s2cq21= / =s7dq22=) and =Phytosanitary products?= (=s2cq26= / =s7dq27=), with =Applied= =True= (=Oui=) or =False= (=Non=), no =Quantity=, =u= = =Unknown=, no purchase.
-A missing answer is no row. =Applied= is NA on every type row.
+At this checkpoint a missing answer had no row. Since 26 December 2026,
+the 2014-15 =Manquant= answers each have a row with =Applied= missing
+(GH #2482, below). =Applied= is NA on every EAC-I type row.
 66,082 rows are added (2014-15: 9,200 inorganic / 9,296 phytosanitary; 2017-18: 23,793 each); every existing row is unchanged, and =nitrogen_kg= / =seed_kg= totals are identical.
 Two things to know when using them:
 - The trailing =?= is a library-wide convention (=transformations.is_use_answer_label=, documented beside the =plot_inputs= index in =lsms_library/data_info.yml=): a label ending in =?= is a use ANSWER, not an input.  =nitrogen_kg= skips such rows before label matching, so they add no mass, no matched/unmatched tally entry and no =NutrientCoverageWarning=; since 2026-10-23 the tally counts the skip as =use_answer_rows= (66,082 on =Country('Mali').plot_inputs()=).  The =?= also keeps them apart from Uganda's =Inorganic Fertilizer= (an application of unrecorded type, with a quantity).
@@ -582,6 +584,8 @@ The existing duplicate collapse sums their quantities and reduces their flags wi
 Evidence: =slurm_logs/isa_backlog_2026-10-21/1118-mali-use-flags/=.
 
 *Where a type row has no answer row (re-measured 2026-10-23, =zero_rows_check.py=).*
+The following counts describe the October build. The 26 December 2026
+entry below updates the 2014-15 missing answers and positive amounts.
 "Zero under a yes" is the rule, not a guarantee.
 Of the 39,907 served inorganic / phytosanitary type rows with =Quantity == 0=, 39,320 (98.5%) sit under a =yes= answer row (inorganic 22,390 of 22,845; phytosanitary 16,930 of 17,062).
 The other 587 are all 2014-15 -- 455 inorganic, 132 phytosanitary -- and sit under a =Manquant= group answer, which serves no answer row (=flags_1118.py=).
@@ -5363,8 +5367,8 @@ counted again from the files there is one without a row (Manure, 99).
 - 99 and 999: an amount of 99 (Manure 4 lines, Urea 1) or 999 (Other phytosanitary 1) with nothing
   else recorded still has no row.
 - The answer on the use of inorganic fertilizer or phytosanitary products is =Manquant= on 129 and
-  33 plots.  That answer names no input, so such a plot has no row for the question, as the 210
-  plots without an answer have none.  Its amounts all have their rows.
+  33 plots. Those questions still had no row on 24 December. The decision of
+  26 December below restores them. The 210 blanks in each question stay out.
 - Site Q now flags two amounts of the wave, down from 53. These are 8,000 sacks
   of manure and 2,004 carts of urea.
 
@@ -5415,6 +5419,29 @@ The 2014-15 household view adds 2,190 rows of spending without a use in the
 same unit. Decoding the missing quantities removes 79 positive uses from
 this view and changes four other quantities. Where a positive quantity is
 unchanged, its price and value are unchanged too.
+
+* 2026-12-26 -- EAC-I 2014-15 group use and uncultivated seed lines (GH #2482)
+
+The group questions =s2cq21= and =s2cq26= in =EACIS2C_p2.dta= distinguish
+a recorded =Manquant= from an unasked question. By the maintainer's
+decision, the 129 inorganic fertilizer and 33 phytosanitary =Manquant=
+answers each keep a row with =Applied= missing. The 210 blanks in each
+question stay out. An explicit =Non= still gives =False=. Use =Applied=
+to select reported use. A row alone is insufficient.
+
+The group question leaves each type quantity independent. Of the 516
+inorganic slots on those 129 plots, 455 have a recorded zero, 42 have a
+positive quantity on 25 plots and 19 have a missing code on five plots.
+The October count of 57 positives on 30 plots included 15 codes since
+cleared by the December rule. All 132 phytosanitary slots are zero.
+Keeping the group answer supplies no evidence for a household purchase.
+
+In =EACIS1E_p2.dta= the 35 lines marked =Non-Exploitée= have a blank
+seed variety (=s1eq04=), quantity, unit and payment. They keep their
+seed row, with =Improved= missing. Previously a comparison with =Locales=
+on a blank set it to =False=. This correction applies only to 2014-15.
+The round now has 55,101 rows, up from 54,939. No purchase amount,
+use quantity or unit changes.
 
 
 * 2026-12-23 -- =plot_inputs=: the s16b amount paid is =Value_purchased= (GH #2214)

@@ -109,6 +109,64 @@ def _text(column):
 @pytest.mark.requires_s3
 class TestLines:
 
+    def test_uncultivated_seed_lines_keep_their_blank_variety(self, frames):
+        served, s1e, *_ = frames
+        keys = ["i", "plot_id"]
+        raw = s1e[s1e["s1eq04"].isna()]
+        assert len(raw) == 35 and _text(raw["s1eq03b"]).eq("Non-Exploitée").all()
+        assert raw[["s1eq05a", "s1eq05b", "s1eq06"]].isna().all().all()
+        seed = served[served["input"].eq("Seed")]
+        rows = seed[seed["crop"].eq("Non-Exploitée")]
+        assert len(rows) == len(raw)
+        assert set(map(tuple, rows[keys].values)) == set(map(tuple, raw[keys].values))
+        assert rows["u"].eq("Unknown").all()
+        assert rows[["Improved", "Quantity", "Value_purchased", "Purchased"]].isna().all().all()
+
+    @pytest.mark.parametrize("column,label,count", [
+        ("s2cq21", "Inorganic Fertilizer?", 129),
+        ("s2cq26", "Phytosanitary products?", 33),
+    ])
+    def test_group_answers_keep_manquant_and_exclude_unasked(self, frames, column, label, count):
+        served, _, s2c, _ = frames
+        keys = ["i", "plot_id"]
+        answer = _text(s2c[column])
+        assert set(answer.dropna()) == {"Oui", "Non", "Manquant"}
+        assert answer.isna().sum() == 210 and answer.eq("Manquant").sum() == count
+        flags = answer.map({"Oui": True, "Non": False}).astype("boolean")
+        # The repeated lines on five plots have separate answers. Any Yes wins.
+        want = s2c.assign(Applied=flags).loc[answer.notna()].groupby(keys)["Applied"].max()
+        rows = served[served["input"].eq(label)].set_index(keys, verify_integrity=True)
+        assert rows["Applied"].isna().sum() == count
+        pd.testing.assert_series_equal(rows["Applied"].sort_index(), want.sort_index(),
+                                       check_index_type=False)
+        assert rows["u"].eq("Unknown").all() and rows["crop"].eq("(not crop-specific)").all()
+        assert rows[["Quantity", "Improved", "Purchased", "Quantity_purchased",
+                     "Unit_purchased", "Value_purchased"]].isna().all().all()
+
+    def test_type_quantities_survive_an_unanswered_group_question(self, frames):
+        served, _, s2c, _ = frames
+        keys = ["i", "plot_id"]
+        plots = s2c.set_index(keys)
+        types = served[served["plot_id"].ne(FARM)].set_index(keys + ["input"])
+        for question, stem, labels, counts in [
+            ("s2cq21", "s2cq25", ["Urea", "DAP", "NPK", "Other inorganic"], (455, 42, 19)),
+            ("s2cq26", "s2cq29", ["Pesticide", "Fungicide", "Herbicide", "Other phytosanitary"],
+             (132, 0, 0)),
+        ]:
+            group = plots.loc[_text(plots[question]).eq("Manquant")]
+            assert group.index.is_unique
+            quantities = []
+            for suffix, label in zip("aceg", labels):
+                raw = group[stem + suffix].astype(float)
+                want = raw.mask(raw.isin(list(SPELLED)))
+                rows = types.xs(label, level="input").loc[group.index]
+                assert rows["Applied"].isna().all()
+                pd.testing.assert_series_equal(rows["Quantity"].astype(float), want,
+                                               check_names=False, check_index_type=False)
+                quantities.append(want)
+            block = pd.concat(quantities)
+            assert (block.eq(0).sum(), block.gt(0).sum(), block.isna().sum()) == counts
+
     @staticmethod
     def _slots(s1e, s2c):
         """``(input, lines, variable)`` of the nine quantities."""
