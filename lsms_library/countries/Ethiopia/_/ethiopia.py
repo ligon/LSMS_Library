@@ -5118,13 +5118,20 @@ def anthropometry_for_wave(t, health, roster, colmap):
 LABOR_SOURCES = ('family', 'hired', 'other')
 
 
+#: Days per week of the seventh member in 2013-14's post-planting roster: the
+#: file calls the column after `_z` `_ca`, not `_ka` as the post-harvest one does.
+#: No other wave's post-planting roster has a seventh member.
+_LABOR_DAYS_COLUMN = {'pp_s3q27_ka': 'pp_s3q27_ca'}
+
+
 def labor_family_triples(prefix, n_members, sep='_'):
     """Generate the (did, weeks, days) column triples for an ESS family-labor
     block.  The §3-PP / §10-PH family roster lays each member's sub-columns
     out at a stride of 4 letters: a=did-work, b=#weeks, c=days/week, d=hours
     (then e,f,g,h for the next member, ...).  After 'z' the ESS questionnaire
     continues 'ka','la','ma','na','oa','pa' (the W1/W2 PH family block uses
-    up to that extension for its 8 member slots).  We only need (did, weeks,
+    up to that extension for its 8 member slots). The 2013-14 planting
+    roster uses ``ca`` for member seven's days. We only need (did, weeks,
     days) -- person-days = weeks * days, gated on did != 0.
 
     Parameters
@@ -5132,8 +5139,8 @@ def labor_family_triples(prefix, n_members, sep='_'):
     prefix : str
         Column stem, e.g. ``'pp_s3q27'`` (W1-W3) or ``'s3q29'`` (W4-W5).
     n_members : int
-        Number of member slots the wave records (6 PP / 8 PH for W1-W2;
-        4 for W3-W5).
+        Number of member slots the wave records (6 PP / 8 PH for W1,
+        7 PP / 8 PH for W2, 4 for W3-W5).
     sep : str
         Separator between stem and letter -- ``'_'`` for the hh_/pp_/ph_
         waves (W1-W3), ``''`` for the bare-stem waves (W4-W5).
@@ -5144,9 +5151,10 @@ def labor_family_triples(prefix, n_members, sep='_'):
     out = []
     for m in range(n_members):
         i = m * 4
+        days = f'{prefix}{sep}{seq[i + 2]}'
         out.append((f'{prefix}{sep}{seq[i]}',
                     f'{prefix}{sep}{seq[i + 1]}',
-                    f'{prefix}{sep}{seq[i + 2]}'))
+                    _LABOR_DAYS_COLUMN.get(days, days)))
     return out
 
 
@@ -5203,9 +5211,7 @@ def plot_labor_colmap(wave):
 
 def _slots_in(df, members):
     """The (id, weeks, days) triples whose three columns the file carries, as
-    the builder reads them.  It skips 2013-14's post-planting slot 7, whose days
-    are ``pp_s3q27_ca`` in the file and ``pp_s3q27_ka`` in the column map (11
-    days on 3 plots; GH #2142, not changed)."""
+    the builder reads them."""
     return [slot for slot in members if set(slot) <= set(df.columns)]
 
 

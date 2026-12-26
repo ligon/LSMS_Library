@@ -409,7 +409,8 @@ def test_the_purchase_and_gift_units_are_on_the_served_u_axis(malawi):
 @pytest.mark.requires_s3
 def test_every_served_purchase_row_says_its_unit_or_why_not():
     from lsms_library.country import Country
-    pi = Country('Malawi').plot_inputs()
+    country = Country('Malawi')
+    pi = country.plot_inputs()
     bought = pi[pi['Purchased'].fillna(False).astype(bool)]
     assert len(bought) > 0
     # unit and amount are present together: a blank pair is the refusal, nothing else
@@ -422,4 +423,32 @@ def test_every_served_purchase_row_says_its_unit_or_why_not():
     u = set(pi.index.get_level_values('u').astype(str))
     for column in ('Unit_purchased', 'Unit_received_as_gift'):
         # a code without a label is served as its number (two Module F lines, code 0)
-        assert {x for x in pi[column].dropna().astype(str) if ' unit code ' not in x} <= u, column
+        names = pi[column].dropna().astype(str)
+        named = names[~names.str.contains(' unit code ', regex=False)]
+        outside = named[~named.isin(u)]
+        if column == 'Unit_received_as_gift':
+            assert outside.empty
+            continue
+        # Three written units appear only on acquisitions (#2457). Verify
+        # the exact five records against H and F, including the copied units.
+        key = 'Malawi::plot_inputs::written-unit'
+        rows = pi.loc[outside.index].reset_index()
+        assert rows['t'].value_counts().to_dict() == {'2016-17': 2, '2024-25': 3}
+        assert outside.nunique() == 3
+        assert rows['Derivation'].str.contains(key, regex=False, na=False).all()
+        for wave, actual in rows.groupby('t'):
+            src = country.derivation_inputs(key, wave=wave)
+            label = country.derivations()[key].resolve('function')(src)
+            src = src.assign(unit=label).reset_index()
+            seed = wave == '2016-17'
+            is_purchase = src['Unit_field'].str.startswith('ag_h' if seed else 'ag_f')
+            src = src[is_purchase & ~src['Unit_field'].eq('ag_h38b') & src.unit.notna()]
+            src = src[~src.unit.isin(u)]
+            if seed:
+                assert actual['Carrier_role'].isna().all()
+                src = src.dropna(subset=['Seed_copy']).assign(input_obs=src.Seed_copy)
+            else:
+                assert actual['Carrier_role'].eq('reported_F_purchase').fillna(False).all()
+            paired = actual.merge(src, how='left', on=['i', 'input_obs'], validate='one_to_one')
+            assert paired['Unit_purchased'].eq(paired.unit).fillna(False).all()
+            assert paired['Quantity_purchased'].eq(paired.Amount).fillna(False).all()
