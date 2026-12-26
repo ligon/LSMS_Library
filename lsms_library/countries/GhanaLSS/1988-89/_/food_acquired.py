@@ -26,9 +26,8 @@ The raw answers come back by name from
 Country('GhanaLSS').derivation_inputs(DERIVATION_12B).
 
 Output:
-  - index  : (t, i, j, u, s, visit)   -- NO v (framework would join from
-             sample(), but this wave declares no sample, so v is unavailable;
-             nothing to join).  visit is KEPT as its own index level (design
+  - index  : (t, i, j, u, s, visit). The API joins v from sample().
+             visit is KEPT as its own index level (design
              doc D1): this 1980s wave has a single, degenerate "since my last
              visit" recall, but it is present, and it is written as the
              INTEGER 1 -- the library's single-recall convention (cf.

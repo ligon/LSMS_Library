@@ -20,6 +20,7 @@ import pytest
 from lsms_library.paths import countries_root
 
 NO_PRICE = ['1987-88', '1988-89']
+PRODUCED = 'GhanaLSS::food_acquired::12b-fortnight'
 
 
 @pytest.mark.parametrize('wave', NO_PRICE)
@@ -53,6 +54,9 @@ def test_the_round_file_has_an_empty_price(monkeypatch, wave):
     assert sorted(got.index.get_level_values('s')) == ['produced', 'purchased']
     assert got['Price'].dtype == np.float64 and got['Price'].isna().all()
     assert got['Expenditure'].notna().all()
+    assert set(got.index.unique('visit')) == {1}
+    assert got.xs('produced', level='s')['Derivation'].tolist() == [PRODUCED]
+    assert got.xs('purchased', level='s')['Derivation'].isna().all()
 
 
 READ = """
@@ -97,7 +101,13 @@ def together():
 def test_a_round_read_alone_is_that_round_of_the_table(tmp_path, together, wave):
     alone = _alone(tmp_path, wave)
     whole = together[together.index.get_level_values('t') == wave]
-    assert len(alone) and set(alone.columns) == set(whole.columns)
+    assert len(alone) == {'1987-88': 71_605, '1988-89': 72_649}[wave]
+    assert set(alone.columns) == set(whole.columns)
+    assert set(alone.index.unique('t')) == {wave}
+    assert alone.index.is_unique and set(alone.index.unique('visit')) == {1}
+    assert set(alone.index.unique('s')) == {'purchased', 'produced'}
+    assert alone.xs('produced', level='s')['Derivation'].eq(PRODUCED).fillna(False).all()
+    assert alone.xs('purchased', level='s')['Derivation'].isna().all()
     text = [c for c in whole.columns if not pd.api.types.is_numeric_dtype(whole[c])]
 
     def plain(df):

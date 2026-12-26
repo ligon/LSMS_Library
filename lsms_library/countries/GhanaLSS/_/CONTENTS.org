@@ -4840,7 +4840,7 @@ form's slot; larger values occur only where the source holds more than one
 record for a (cluster, item, unit) and are enumerated deterministically
 (interview month, then description/brand, then slot).  A fourth cause is the
 =j= axis itself: where several price items fold onto one label (Nescafe tin
-+ sachet -> =Coffee=; the five chocolate drinks -> =Chocolate Drink=, 5 x 9
++ sachet -> =Coffee=; the five chocolate drinks -> =Chocolate=, 5 x 9
 rows = =obs= 45 in 1998-99) the rows stack under one (v, j, u) and
 =Description= tells the items apart.  Share of rows at =obs= <= 3: 1987-88
 98%, 1988-89 97%, 1991-92 90%, 1998-99 88%, 2012-13 87%, 2016-17 81%.
@@ -6171,8 +6171,9 @@ money in the section.  A code without a label now stops the build
 Sweetened, 070 in 1998-99, is =Milk (tinned, condensed/unsweetened)=, the name of 2005-06's
 "tinned milk (condensed)".  Despite its name, that food is now condensed or sweetened milk:
 070 in 1998-99, 48 in 2005-06 and 2012-13, 401 and 402 in 2016-17 (402 is "other tinned
-milk").  1987-88 and 1988-89 have one code for all milk; their price survey's "Evaporated
-milk IDEAL" is served as =Milk=.
+milk").  In 1987-88 and 1988-89 the household list combines milk and milk powder
+under =Milk=. The price survey's "Evaporated milk IDEAL" is served as
+=Milk (evaporated)=.
 
 *Not affected.*  Section 8H (own production) has its own code list, =Code_8h=, which
 agrees with the questionnaire and the guide.  The price survey has its own list too.
