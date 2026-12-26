@@ -1652,11 +1652,13 @@ RECORDED_TOTALS = {
                     # The section has the household as `hh`; the table serves GSEC1's HHID.
                     'ids': ('gsec1.dta', 'hh', 'HHID'),
                     'module': {'source': ('gsec4.dta',), 'hhid': 'hh', 'value': 'h4q15g',
+                               'attendance': 'h4q5',
                                'items': {601: 'h4q15a', 602: 'h4q15e', 603: 'h4q15b',
                                          604: 'h4q15c', 605: 'h4q15f', 607: 'h4q15d'}},
                     'parts': (601, 602, 603, 604, 605, 607)},
         '2018-19': {'source': ('GSEC15D.dta',), 'hhid': 'hhid', 'item': 'CED02',
                     'module': {'source': ('GSEC4.dta',), 'hhid': 'hhid', 'value': 'h4q15g',
+                               'attendance': 's4q05',
                                'items': {6011: 'h4q15h', 6012: 'h4q15i', 6013: 'h4q15j',
                                          602: 'h4q15e', 603: 'h4q15b', 604: 'h4q15c',
                                          6051: 's4h15f', 6052: 'h4q15k', 607: 'h4q15d'}},
@@ -1729,7 +1731,8 @@ def derive_item_from_members(rows, hhid, item, value, bought, total, module):
       received free or taken from own stock says nothing about an error.
 
     An absent household or a missing amount for the disputed item cannot supply a
-    replacement. A reported zero removes the purchase from this positive-only table."""
+    replacement. A zero removes the purchase from this positive-only table.
+    See ``_module_items`` for the separate inference from education answers."""
     amount = rows.groupby([hhid, item])[[value, bought]].sum()
     whole = amount[value].unstack(item).fillna(0)
     other = (amount[value] - amount[bought]).unstack(item).fillna(0)
@@ -1762,7 +1765,25 @@ def _module_items(fn, module):
     rows = get_dataframe(fn, convert_categoricals=False)
     answers = pd.DataFrame({code: pd.to_numeric(rows[name], errors='coerce')
                             for code, name in module['items'].items()})
-    return answers.groupby(rows[module['hhid']]).sum(min_count=1)
+    household = rows[module['hhid']]
+    sums = answers.groupby(household).sum(min_count=1)
+    if 'attendance' in module:
+        # Education 2015-16 and 2018-19. GSEC4 has no recorded item zeros.
+        # Infer no spending for an entirely blank item only if every current
+        # student accounted for the full total in other items, and everyone
+        # else was routed past Q15. Keep the original blanks in the inputs.
+        gate = pd.to_numeric(rows[module['attendance']], errors='coerce')
+        total = pd.to_numeric(rows[module['value']], errors='coerce')
+        spent = answers.sum(axis=1, min_count=1)
+        complete = gate.eq(3) & spent.gt(0) & spent.eq(total)
+        skipped = gate.isin([1, 2]) & spent.isna() & total.isna()
+        eligible = (complete | skipped).fillna(False)
+        if 'h4q15g_1' in rows:
+            lump = pd.to_numeric(rows['h4q15g_1'], errors='coerce')
+            eligible &= lump.fillna(0).eq(0)
+        infer = eligible.groupby(household).all() & complete.groupby(household).any()
+        sums.loc[infer] = sums.loc[infer].fillna(0)
+    return sums
 
 
 def nonfood_expenditures(*, last_365_days=None, **last_30_days):
@@ -1883,8 +1904,6 @@ def _nonfood_section(fn='', purchased=None, away=None, produced=None,
             fixed = derive_item_from_members(df, 'HHID', 'itmcd', 'total', 'purchased',
                                              total['total'], _module_items(total['module_fn'],
                                                                            asked))
-            if total['total'] != 507:
-                fixed = fixed[fixed > 0]
             pairs = pd.MultiIndex.from_frame(df[['HHID', 'itmcd']])
             fixed = fixed.rename('total').rename_axis(['HHID', 'itmcd']).reset_index()
             df = pd.concat([df[~pairs.isin(pd.MultiIndex.from_frame(fixed[['HHID', 'itmcd']]))],
@@ -1946,8 +1965,10 @@ def _recorded_total_rows(group, wave, which):
     by_member = which in ('from-members', 'not-with-members')
     if by_member:
         rounds = {w: spec for w, spec in rounds.items() if 'module' in spec}
+    if which == 'not-with-members' and group == 'education':
+        rounds = {w: spec for w, spec in rounds.items() if 'attendance' in spec['module']}
     if wave is not None and wave not in rounds:
-        raise ValueError(f'the {group} total is recorded in {sorted(rounds)}, not {wave!r}')
+        raise ValueError(f'the {group} check covers {sorted(rounds)}, not {wave!r}')
     frames = []
     for w in ([wave] if wave else rounds):
         spec = rounds[w]
@@ -1993,6 +2014,8 @@ def _recorded_total_rows(group, wave, which):
                              if c in members)]
                 keep = (members[asked['hhid']].isin(households)
                         & members[answers].fillna(0).ne(0).any(axis=1))
+                if which == 'not-with-members' and 'attendance' in asked:
+                    answers.append(asked['attendance'])
                 members = members.loc[keep, [asked['hhid'], *pid, *answers]]
                 rows = pd.concat([rows, members.assign(**{hhid: members[asked['hhid']]})])
         rows = rows.copy()
@@ -2037,6 +2060,11 @@ def inputs_health_item(wave=None):
     """The health rows and the illness module's answers of each household with an item served
     at the module's amount."""
     return _recorded_total_rows('health', wave, 'from-members')
+
+
+def inputs_education_item_dropped(wave=None):
+    """The education purchases omitted by inference, with blanks as recorded."""
+    return _recorded_total_rows('education', wave, 'not-with-members')
 
 
 def inputs_health_item_dropped(wave=None):

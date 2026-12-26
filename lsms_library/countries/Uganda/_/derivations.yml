@@ -1207,8 +1207,9 @@ Uganda::nonfood_expenditures::education-not-itemised:
     spending over 365 days (code 606) minus the sum of its education items (601 to 605 and
     607, and their sub-codes), where that is positive.  Amounts are purchases, own production
     and gifts added up.  Where the total equals the items or is below them there is no such
-    row, and the items are served as recorded, except one that is too high
-    (Uganda::nonfood_expenditures::education-item-from-members).  Nor is there one where the education module
+    row. The other items stay as recorded except for a purchase replaced or removed
+    by the member check (education-item-from-members or education-item-not-with-members).
+    Nor is there one where the education module
     contradicts the total (Uganda::nonfood_expenditures::education-total-contradicted).
   function: lsms_library.countries.Uganda._.uganda:derive_not_itemised
   inputs: lsms_library.countries.Uganda._.uganda:inputs_education_not_itemised
@@ -1242,10 +1243,44 @@ Uganda::nonfood_expenditures::education-not-itemised:
         GSEC4 also has the items.  Exactly one differs from it, and by the whole gap, in 29 of
         162, 49 of 99 and 15 of 27 households; in the others it does not single one out.  In 21, 40
         and 14 of them the item was only bought and the positive module sum replaces it
-        (Uganda::nonfood_expenditures::education-item-from-members).  All other amounts are
-        served as recorded.
+        (Uganda::nonfood_expenditures::education-item-from-members). In seven and two
+        further households in the first two rounds we infer no spending on one item
+        (education-item-not-with-members). All other amounts are served as recorded.
   contents: 'Uganda/_/CONTENTS.org, "The 365-day section"'
   since: '2026-12-24'
+
+Uganda::nonfood_expenditures::education-item-not-with-members:
+  waves: ['2015-16', '2018-19']
+  rows: 0
+  columns: [Expenditure]
+  rule: >-
+    A DELETION. Omit the one purchase explaining the entire excess over the positive
+    education total (606) when all eligible students left the item blank but itemised
+    their full spending on other things. Apply the same one-purchase check as for
+    education-item-from-members. derivation_inputs returns the household reports
+    and member lines with spending, including the original blank item answers.
+  function: lsms_library.countries.Uganda._.uganda:derive_item_from_members
+  inputs: lsms_library.countries.Uganda._.uganda:inputs_education_item_dropped
+  raw_variables: [itmcd, h15dq3, h15dq4, h15dq5, CED02, CED03, CED04, CED05, h4q5, s4q05,
+                  h4q15a, h4q15b, h4q15c, h4q15d, h4q15e, h4q15f, h4q15g, h4q15g_1,
+                  h4q15h, h4q15i, h4q15j, h4q15k, s4h15f]
+  assumptions:
+    - text: The blank on this item implies no spending only under the stated checks.
+      basis: modelling-choice
+      evidence: >-
+        In seven households in 2015-16 and two in 2018-19, all 25 current students
+        report other items summing exactly to their individual totals. None reports a
+        lump sum. Those costs sum to each household total, UGX 7,683,000 together.
+        Counting the nine disputed purchases would add UGX 1,171,000. The maintainer
+        approved the inference on 2026-12-26.
+    - text: Q15 applies to current students. The released items have no explicit zeros.
+      basis: questionnaire
+      evidence: >-
+        GSEC4 Q5 and Q15, 2015-16 p. 9 and 2018-19 p. 7. Despite the instruction
+        "IF NOTHING WAS SPENT, WRITE 0", no individual Q15 item has a recorded zero
+        in either file. Thirty other members skip Q15 due to their attendance answer.
+  contents: 'Uganda/_/CONTENTS.org, "One item that is too high"'
+  since: '2026-12-26'
 
 Uganda::nonfood_expenditures::education-item-from-members:
   waves: ['2015-16', '2018-19', '2019-20']

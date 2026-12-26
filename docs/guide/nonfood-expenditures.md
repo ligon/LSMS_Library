@@ -251,13 +251,20 @@ the sum of their separate totals differs from the household total by UGX 500.
 
 Two further health purchases would put item sums above the reported totals
 by UGX 27,000. All three eligible members explicitly reported zero on the
-items in question. We omit the purchases. The original answers remain available.
+items in question. We omit the purchases.
+
+We also omit nine education purchases in 2015-16 and 2018-19 by inference.
+Across the nine households, all 25 current students left the disputed item blank
+and reported other costs that account for their full spending. Those costs also
+account for each household total. Keeping the nine purchases would add
+UGX 1,171,000. The original answers remain available, including the blanks.
 
 ```python
 uga = ll.Country('Uganda')
 uga.derivation_inputs('Uganda::nonfood_expenditures::education-item-from-members')
 uga.derivation_inputs('Uganda::nonfood_expenditures::health-item-from-members')
 uga.derivation_inputs('Uganda::nonfood_expenditures::health-item-not-with-members')
+uga.derivation_inputs('Uganda::nonfood_expenditures::education-item-not-with-members')
 ```
 
 Some items have another name here than in the released files, because the amounts contradict the

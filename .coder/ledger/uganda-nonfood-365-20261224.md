@@ -37,3 +37,15 @@
   On 2026-12-26 the maintainer confirmed excluding these two lines (UGX 27,000).
 - A missing answer cannot justify an omission by itself. Sum the original item
   cells with `min_count=1`, and keep those zeros in the replay of the inputs.
+
+## Nine education purchases with blank member items
+
+- On 2026-12-26 the maintainer chose to omit all nine as a documented inference.
+  Keeping the purchases would give UGX 8,854,000 against 7,683,000 in household
+  totals. No individual Q15 item has a recorded zero in either file despite the
+  printed instruction. See the country note for the attendance gate and totals.
+- Require all current students to have positive itemised spending accounting for
+  their full totals, no separate lump sum, and all other members to have skipped
+  Q15. Apply the purchase-only and single-discrepancy checks above. An absent
+  module, uncertain gate, incomplete accounting or unrelated item blank is
+  insufficient. Preserve the reported blanks in the registered inputs.

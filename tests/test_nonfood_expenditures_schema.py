@@ -218,8 +218,9 @@ UGANDA_12_MONTHS = {
     '2010-11': 2350988995.0,
     '2011-12': 2526830650.0,
     '2013-14': 3354672075.0,
-    '2015-16': 3918199202.0,
-    '2018-19': 4176338168.0,
+    # Seven and two omitted purchases account for UGX 1,101,000 and 70,000.
+    '2015-16': 3917098202.0,
+    '2018-19': 4176268168.0,
     '2019-20': 4092920930.0,
 }
 
@@ -355,6 +356,28 @@ def test_a_total_the_member_questions_contradict_leaves_nothing():
     left = derive_not_itemised(rows, 'h', 'item', 'amount', 9, (1,), module, contradicted=True)
     assert left.to_dict() == {'items-agree': 30., 'ten-times': 910.}
     assert set(served.index) == set(said) - set(left.index)
+
+
+def test_uganda_blank_education_item_needs_a_complete_account(monkeypatch):
+    """Only fully accounted students and known skips justify this inference."""
+    from lsms_library.countries.Uganda._ import uganda
+    # Every household has a student reporting 20 in fees and a blank for books.
+    # Vary the second member's gate, fees, total and unallocated amount.
+    second = {'two-students': (3, 10, 10, None), 'skip': (1, None, None, None),
+              'past': (2, None, None, None), 'absent': (3, None, None, None),
+              'unreconciled': (3, 10, 15, None), 'unknown': (None, None, None, None),
+              'lump': (3, 10, 10, 5), 'zero': (3, 0, 0, None),
+              'stray': (1, 10, 10, None)}
+    rows = [(k, 3, 20, 20, None) for k in second] + [(k, *x) for k, x in second.items()]
+    rows += [('nobody', 1, None, None, None)]
+    data = pd.DataFrame(rows, columns=['id', 'gate', 'fees', 'total', 'h4q15g_1'])
+    data['books'] = None
+    monkeypatch.setattr(uganda, 'get_dataframe', lambda *a, **k: data)
+    spec = {'items': {1: 'fees', 2: 'books'}, 'value': 'total', 'hhid': 'id'}
+    assert uganda._module_items('plain', spec)[2].isna().all()
+    found = uganda._module_items('with gate', {**spec, 'attendance': 'gate'})
+    assert found[2].dropna().to_dict() == {'two-students': 0, 'skip': 0, 'past': 0}
+    assert found.at['two-students', 1] == 30 and data['books'].isna().all()
 
 
 def test_the_one_item_that_is_too_high():
@@ -532,6 +555,8 @@ def test_uganda_item_from_members(built, group, wave):
 
 #: Omitted purchases, UGX and eligible member lines with spending.
 UGANDA_NOT_WITH_MEMBERS = {
+    ('education', '2015-16'): (7, 1_101_000, 22),
+    ('education', '2018-19'): (2, 70_000, 3),
     ('health', '2019-20'): (2, 27_000, 3),
 }
 
@@ -555,7 +580,7 @@ def test_uganda_item_not_with_members(built, group, wave):
     now = rows.groupby(level='i')['Expenditure'].agg(['size', 'sum'])
     assert (was['size'] - now['size']).eq(1).all() and (now['sum'] - total).abs().max() < 1
     sources = _member_items(group, wave)
-    answer = 'h5q12g'
+    answer = 'h5q12g' if group == 'health' else 'h4q15g'
     checked = 0
     for label, (item, column) in sources.items():
         recorded = said[said['code'] == item].groupby('i')[['recorded', 'bought']].sum()
@@ -566,7 +591,16 @@ def test_uganda_item_not_with_members(built, group, wave):
         for household in absent:
             members = inputs.loc[inputs.index.get_level_values('i') == household].dropna(subset=[answer])
             assert len(members) and members[answer].sum() == total.loc[household]
-            assert members[column].eq(0).fillna(False).all()
+            if group == 'health':
+                assert members[column].eq(0).fillna(False).all()
+            else:
+                gate = 'h4q5' if wave == '2015-16' else 's4q05'
+                assert members[gate].eq(3).fillna(False).all()
+                assert members[column].isna().all()
+                amounts = [c for _, c in sources.values()]
+                assert members[amounts].sum(axis=1).eq(members[answer]).all()
+                if 'h4q15g_1' in members:
+                    assert members['h4q15g_1'].fillna(0).eq(0).all()
             checked += len(members)
     assert (len(now), (was['sum'] - now['sum']).sum(), checked) == UGANDA_NOT_WITH_MEMBERS[group, wave]
 

@@ -5153,7 +5153,8 @@ items is =Education Expenses, Not Itemised=.
 
 The education module (=GSEC4=) also has the items.  Where the total is below them, exactly one item
 differs from the module, and by the whole gap, in 29, 49 and 15 of those households.  In 21, 40 and 14
-of them the module's positive sum replaces the purchase (“One item that is too high” below).
+of them the module's positive sum replaces the purchase. In a further 7 and 2 in the first two years
+we omit the purchase by inference (“One item that is too high” below).
 
 *Much of what a total holds beyond its items is an error in the total, not spending.*  Counted in money, with the education
 module (=GSEC4=, =h4q15g= summed over the household) as the check:
@@ -5269,7 +5270,7 @@ members who had an illness or injury and consulted someone.  The 2018-19 illness
    excess for that item differ by less than one shilling.
 3. The item is entirely purchased.  The modules ask how much the household /spent/.
 
-The purchase is then served at the members' positive sum.  This comparison uses the members' item
+Where members report a positive sum, we use it for the purchase.  This comparison uses the members' item
 amounts.  The separately reported member totals agree with the household total in 77 of the 78 cases.
 One 2015-16 education sum is UGX 500 lower.
 
@@ -5280,7 +5281,7 @@ One 2015-16 education sum is UGX 500 lower.
 | item lowered: households            |                21 |                40 |                14 |              3 |
 | ... recorded, UGX                   |        14,900,000 |         9,620,100 |         1,233,500 |        109,500 |
 | ... served, UGX                     |        11,779,100 |         5,329,600 |           570,700 |         74,000 |
-| no positive member sum             |                 7 |                 2 |                 0 |              2 |
+| purchase omitted                  |                 7 |                 2 |                 0 |              2 |
 | ... recorded, UGX                   |         1,101,000 |            70,000 |                 0 |         27,000 |
 | other cases left as recorded        |               134 |                57 |                13 |             18 |
 | ... own stock or free in the item   |                 1 |                 7 |                 1 |             13 |
@@ -5297,7 +5298,11 @@ One 2015-16 education sum is UGX 500 lower.
   Six other members skipped the questions because they reported no illness or injury (2019-20 pp. 8–9).
   Each household total equals the sum of all the other items.  On 2026-12-26 the maintainer confirmed
   that the two health purchases should be omitted.  Keeping them would give UGX 49,000 versus
-  UGX 22,000 recorded in total.  The nine education purchases remain as recorded.
+  UGX 22,000 recorded in total. The maintainer also approved omitting the nine education purchases
+  as an inference. The eligible students account for the full total in other items, with no lump sums,
+  and everyone else skipped Q15. Keeping the purchases would give UGX 8,854,000 against UGX 7,683,000
+  recorded in total. The excess is UGX 1,024,000 for uniforms, 132,000 for school travel and 15,000
+  for fees. We preserve the blanks in the inputs.
 - /Own stock or free./  In 20 of these 22 cases that component accounts for the whole excess.
   In 10 (8 health and 2 education) it equals the amount bought.  The member reports cannot distinguish
   a gift from a duplicate entry.  We retain the household figures.
@@ -5305,8 +5310,9 @@ One 2015-16 education sum is UGX 500 lower.
   interviewer to write 1 in the relevant item columns.  The rule leaves these cases alone.
 - Read the recorded household amounts and the member lines with spending through =derivation_inputs=
   using =Uganda::nonfood_expenditures::education-item-from-members= or
-  =Uganda::nonfood_expenditures::health-item-from-members=.  The two exclusions have no row.
-  Use =Uganda::nonfood_expenditures::health-item-not-with-members= to see their inputs.
+  =Uganda::nonfood_expenditures::health-item-from-members=. The 11 exclusions have no row.
+  Use =Uganda::nonfood_expenditures::health-item-not-with-members= and
+  =Uganda::nonfood_expenditures::education-item-not-with-members= to see their inputs.
 
 ** Item codes that no form names
 
