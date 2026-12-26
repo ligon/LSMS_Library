@@ -39,7 +39,6 @@ from __future__ import annotations
 
 import hashlib
 import re
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -401,12 +400,17 @@ def inputs_for(country: str, wave: str, operation: str | None = None) -> pd.Data
     from .paths import countries_root
     if (country, wave) not in SOURCES:
         raise KeyError(f"No s16b corrections for {country} {wave}")
-    codes = _source(country, wave, 0)
-    lines = corrections(country, wave, codes)
+    # derivation_inputs reads native answers, including numeric missing
+    # codes. Verify the same decoded view as the wave build, but expose
+    # the original cells to the caller (notably Côte d’Ivoire 2018-19).
+    from .missing_codes import decode
+    b, a = SOURCES[country, wave]
+    here = countries_root() / country / wave
+    codes = get_dataframe(str(here / b), convert_categoricals=False, missing_codes=False)
+    decoded, _, _ = decode(codes, country, f"{wave}/{b}")
+    lines = corrections(country, wave, decoded)
     if operation is not None:
         lines = lines[lines["operation"] == operation].reset_index(drop=True)
-    here = Path(countries_root()) / country / wave
-    a = SOURCES[country, wave][1]
     positions = _locate(codes, lines, f"{country} {wave}:")
     keep = ["grappe", "menage", "s16bq01", "s16bq02"] + list(FILED)
     out = codes.iloc[positions][keep].reset_index(drop=True)

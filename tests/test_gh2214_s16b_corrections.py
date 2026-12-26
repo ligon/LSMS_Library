@@ -5,7 +5,6 @@ from functools import lru_cache
 import re
 import warnings
 
-import numpy as np
 import pandas as pd
 import pytest
 
@@ -159,6 +158,28 @@ def _review(monkeypatch, frame, *groups):
 BUY = ('purchase-in-50kg-sacks', 'Urea', '(not crop-specific)', 2, 'Kilogramme')
 USE = ('use-in-50kg-sacks', *BUY[1:])
 WHERE = dict(country='Xland', wave='2018-19')
+
+
+def test_replay_checks_decoded_data_and_returns_original_codes(monkeypatch):
+    from lsms_library import local_tools, missing_codes
+    missing = _codes(s16bq03a=float('nan'))
+    raw = _codes(s16bq03a=999)
+    _review(monkeypatch, missing)
+    monkeypatch.setitem(sc.SOURCES, ('Xland', '2018-19'), ('Data/b.dta', 'Data/a.dta'))
+
+    def read(path, **kw):
+        assert kw['missing_codes'] is False
+        return raw
+
+    def decode(source, country, file):
+        assert source is raw and country == 'Xland' and file == '2018-19/Data/b.dta'
+        return missing, None, []
+
+    monkeypatch.setattr(local_tools, 'get_dataframe', read)
+    monkeypatch.setattr(missing_codes, 'decode', decode)
+    result = sc.inputs_for('Xland', '2018-19', BUY[0])
+    assert result.s16bq03a.tolist() == [999]
+    assert result.s16bq09a.tolist() == [2]
 
 
 def test_apply_then_stamp(monkeypatch):
