@@ -2037,7 +2037,7 @@ served rows gain =Experienced= (all True), =Year= (2020: 238, 2021: 4,826, 2022:
 plus 38 NaN-key rows), and the collapse still keeps the same row of each tuple.  The date report: 7,588 parsed, 0 out of
 range, 0 before 2018.  *Which row of a damaged key is the household's is with the maintainer* (ledger
 =.coder/ledger/sweep-ehcvm-b-20261220.md= §6 Q1).  Until then the cross-wave gap is wider: 2018-19 serves every
-reported shock and 2021-22 only those of the last twelve months.
+reported shock and 2021-22 only those of the last twelve months.  This provisional rule is superseded below.
 
 *Option 25 (GH #1731).*  The 2021-22 hook places =Autre stratégie= with =ehcvm.derive_coping_autre_rank= and stamps
 =CotedIvoire::shocks::code25-rank-inferred= where it sits beside a ranked strategy, as Togo's hook does (including a
@@ -2072,13 +2072,67 @@ count what the tie-break cannot settle and to stop if anything stays undecided. 
 - The key-less rows: 69 reported shocks have no =menage= (31 not followed up, which the ruling names, and 38 followed
   up, which core's collapse already deletes as NaN keys).
 So nothing was changed: 2021-22 keeps the followed-up rows, as above, and the options for the 57 keys are with the
-maintainer again (ledger §6 Q1, "undecided after the tie-break").
+maintainer again (ledger §6 Q1, "undecided after the tie-break").  The later decision is recorded below.
 
 *=Non-concerné= is kept* (ruled 2026-12-20, GH #2159, option (a)): the generated tier-A table is the record.
 =_/missing_codes_tier_a.yml= lists code 4 of =s14q04a= .. =f= (2018-19; also Stata =.d=, its second spelling, in five
 of the six) and of =s14bq04a= .. =f= (2021-22) as =skip= with =role: keep=, so the decode leaves it to the =Affected*=
 mappings, which serve it =False=.  No curated =_/missing_codes.yml= entry is written: the curated schema has no keep
 decision, and the loader refuses a curated entry on a code the generated table holds.  No hash moves.
+
+* 2026-12-20 -- shocks 2021-22: the damaged keys settled as ruled (GH #1958)
+
+The form asks about effects and coping only for the last twelve months.
+Requiring those answers lost earlier shocks.  The 2021-22 file also
+repeats a household's block of 22 questions up to nine times.  There is
+no reliable block number.  The resolution below applies to individual
+household and shock keys.  It can retain reports from different blocks
+for a household.  The 2018-19 file has complete, unique keys.
+
+The maintainer approved these steps on 20 December (Q1 and G11).
+The cover is =s00_me_civ2021.dta=.  Its 13,693 households have one
+interview round (=vague=) each, coded 1 or 2.  A blank or repeated
+cover key or an invalid cover round stops the comparison.
+
+1. Drop a row if either the household or the shock is missing.
+2. Where the block repeats, prefer a row matching the cover's round.
+   Drop a row from another or missing round only when an agreeing
+   row holds the same key.  The cover resolves 22 of 168 households.
+   In 128 every row agrees, in two several blocks agree, in 14 none
+   agree and two have no cover record.
+3. Apply the occurrence and coping rules separately to each remaining
+   record.  Where several reports remain, keep the one with the most
+   answered output fields, excluding =Derivation=.  Ties keep the first
+   report in file order.  Of 60 repeated keys, 57 differ on the source
+   answers and 53 differ after mapping.  The comparison selects the
+   first report in 35 cases and a later report in 25.
+
+Of 306,812 rows, the following records leave the comparison.
+
+| Reason                         | Rows | Reported shocks | Followed up |
+|--------------------------------+------+-----------------+-------------|
+| Missing key                    | 1408 |              69 |          38 |
+| Another record matches cover   |  528 |               3 |           0 |
+| Another report retained        |   73 |              73 |          22 |
+| Repeated key with empty output | 7194 |               0 |           0 |
+
+The first three rows correspond to the registered deletions
+=CotedIvoire::shocks::keyless-row-dropped=,
+=CotedIvoire::shocks::repeated-block-off-cover-vague-dropped= and
+=CotedIvoire::shocks::repeated-key-less-complete-row-dropped=.
+=derivation_inputs= returns the omitted source rows with their
+zero-based =Source_row= in section 14b.  The cover comparison also
+includes the original interview round as =Cover_vague= next to the
+section's =vague=.  The retained report keeps its recorded answers.
+
+The previous 7,528 observations remain.  The 7,800 added reports lack
+follow-ups.  The result has 15,328 shocks in 7,859 households.  There
+are 155 reports dated before the 2018 start of the recall window.
+Their dates remain as reported.  The 2018-19 result still contains
+15,762 shocks in 8,132 households.
+
+See =tests/test_gh1958_civ_shock_keys_settled.py= and
+=tests/test_gh1958_civ_shocks_occurrence.py= for the source comparisons.
 
 * 2026-11-13 -- =plot_inputs=: a missing unit is =Unknown= in both waves (GH #1118)
 

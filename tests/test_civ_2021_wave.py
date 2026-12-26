@@ -352,21 +352,28 @@ class TestServed:
         s14 = _raw("s14b_me_civ2021.dta", labels=labels)
         return s14[s14[[f"s14bq04{x}" for x in "abcde"]].notna().any(axis=1)]
 
-    def test_a_shock_row_is_a_followup_of_the_file(self):
-        """7,588 follow-ups; 38 have no menage; the rest land on one key per (i, shock)."""
+    def test_every_followed_up_key_is_served_and_every_served_key_was_reported(self):
+        """7,588 follow-ups, 38 with no menage.  Ruled 2026-12-20: every reported shock is
+        served once its key is settled, so the served keys lie between the followed-up keys
+        and the reported keys, and each is served once."""
         fu = self._followups()
         assert len(fu) == 7588
-        keyed = fu[fu["menage"].notna()]
         assert fu["menage"].isna().sum() == 38
+        s14 = _raw("s14b_me_civ2021.dta")
+        labels = _raw("s14b_me_civ2021.dta", labels=True)["s14bq01"].astype(str)
+        reported = s14[(s14["s14bq02"] == 1) & s14["menage"].notna()]
+        keyed = fu[fu["menage"].notna()]
+        low = set(zip(_ids(keyed), labels.loc[keyed.index]))
+        high = set(zip(_ids(reported), labels.loc[reported.index]))
         s = _served("shocks")
         assert s.index.is_unique
-        labels = _raw("s14b_me_civ2021.dta", labels=True).loc[keyed.index, "s14bq01"].astype(str)
-        expected = set(zip(_ids(keyed), labels))
         got = set(zip(s.index.get_level_values("i"), s.index.get_level_values("Shock")))
-        assert got == expected
+        assert low <= got <= high
+        assert len(low) < len(got)
 
-    def test_a_junk_vague_does_not_cost_a_row(self):
-        """`vague` is not read: the 21 rows with 3, 4, 7, 8, 107, 343 keep their household."""
+    def test_a_junk_vague_does_not_cost_a_household(self):
+        """`vague` is read only to settle a repeated block: the 21 follow-ups with 3, 4, 7,
+        8, 107 or 343 keep their household."""
         fu = self._followups()
         junk = fu[fu["vague"].notna() & ~fu["vague"].isin([1, 2]) & fu["menage"].notna()]
         assert len(junk) == 21
@@ -385,8 +392,14 @@ class TestServed:
         herd = fu["s14bq04d"].astype(str).map(effect)
         assert source.sum() != herd.sum()
         s = _served("shocks")
-        unique = ~pd.Series(list(zip(fu["grappe"], fu["menage"], fu["s14bq01"]))).duplicated(keep=False).to_numpy()
-        got = pd.Series(s[column].astype(bool).to_numpy(),
+        # Keys held by one row of the whole file, so no settlement step chose among rows.
+        s14 = _raw("s14b_me_civ2021.dta", labels=True)
+        s14 = s14[s14["menage"].notna()]
+        once = pd.Series(list(zip(s14["grappe"], s14["menage"], s14["s14bq01"].astype(str))))
+        once = set(once[~once.duplicated(keep=False)])
+        unique = np.array([k in once for k in zip(fu["grappe"], fu["menage"],
+                                                  fu["s14bq01"].astype(str))])
+        got = pd.Series(s[column].to_numpy(),
                         index=pd.MultiIndex.from_arrays([s.index.get_level_values("i"),
                                                          s.index.get_level_values("Shock")]))
         want = pd.Series(source[unique].astype(bool).to_numpy(),
