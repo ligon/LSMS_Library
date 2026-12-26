@@ -8,28 +8,7 @@ COUNTRY := $(shell basename "$$(cd .. && pwd)")
 LSMS_DATA_ROOT ?= $(if $(LSMS_DATA_DIR),$(LSMS_DATA_DIR),$(if $(XDG_DATA_HOME),$(XDG_DATA_HOME),$(HOME)/.local/share)/lsms_library)
 VAR_DIR ?= $(LSMS_DATA_ROOT)/$(COUNTRY)/var
 
-var = $(VAR_DIR)/shocks.parquet
-
-
-all: $(parquet) $(var)
-
-food_acquired = $(shell find $(rounds) -name food_acquired.py)
-food_acquired_parquet := $(food_acquired:.py=.parquet)
-
-../%/_/food_acquired.parquet: $(food_acquired)
-	(cd $(@D) && python food_acquired.py)
-
-$(VAR_DIR)/food_acquired.parquet: food_acquired.py $(food_acquired_parquet)
-	python food_acquired.py
-
-shocks = $(shell find $(rounds) -name shocks.py)
-shocks_parquet := $(shocks:.py=.parquet)
-
-$(VAR_DIR)/shocks.parquet: shocks.py $(shocks_parquet)
-	python shocks.py
-
-../%/_/shocks.parquet:
-	(cd $(@D) && python shocks.py)
+all: $(parquet)
 
 # livestock (GAP 4, item-level).  Script-path wave table: each wave's
 # _/livestock.py reads its s17 roster and writes the wave-level parquet via

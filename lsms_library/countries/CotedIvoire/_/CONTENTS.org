@@ -118,7 +118,7 @@ All 1985-89 waves use =i = [CLUST, NH]= formatted via the =cotedivoire.i()= func
 
 ** Key Variable Mapping (1985-89 roster)
 
-REL codes (F01A / SEC01A), as question 3 of section 1A prints them in all four years:
+REL codes (F01A / SEC01A), as question 3 of section 1A prints them in all four years (for codes 7 and 10, see also below):
 | Code | Questionnaire                             | Label                            | Kinship tuple          |
 |------+-------------------------------------------+----------------------------------+------------------------|
 |    1 | CHEF                                      | Head                             | [0, 0, consanguineal]  |
@@ -163,7 +163,9 @@ The form has no code for a grandchild or a stepchild.  Grandchildren are in code
 means a stepchild or a child-in-law.  Section 1B gives the line numbers of a father and own mother who live in the
 household, and section 1A that of the spouse, so many people can be told apart.  =Relationship= is then a derived value:
 its key is in =Derivation=, and =Country('CotedIvoire').derivation_inputs(key)= returns the recorded code (=REL=) and
-the links.  The rule is =_/cotedivoire_roster.py=.
+the links.  The rule in =_/cotedivoire_roster.py= reads spouse links in either direction.  Parents take
+precedence.  For code 7 without a parent link, a spouse coded as the head's child or nephew takes precedence over
+a spouse coded as the head's sibling.
 
 | code | what the household shows                              | served as                 | people | 1985-86 | 1986-87 | 1987-88 | 1988-89 |
 |------+-------------------------------------------------------+---------------------------+--------+---------+---------+---------+---------|
@@ -171,7 +173,8 @@ the links.  The rule is =_/cotedivoire_roster.py=.
 |   10 | a parent is the head's spouse, and the head is not one | Stepchild                |    177 |      46 |      60 |      30 |      41 |
 |   10 | anything else                                         | as recorded, blank tuple  |  4,636 |   1,472 |   1,438 |     885 |     841 |
 |    7 | a parent is the head's spouse, and the head is not one | Stepchild                |     25 |       4 |       1 |       9 |      11 |
-|    7 | the spouse is the head's child, nephew or sibling     | Son/Daughter-In-Law       |    349 |     103 |     111 |      74 |      61 |
+|    7 | the spouse is the head's child or nephew              | Son/Daughter-In-Law       |    334 |      98 |     108 |      70 |      58 |
+|    7 | the spouse is the head's sibling                      | Brother/Sister-In-Law     |     15 |       5 |       3 |       4 |       3 |
 |    7 | none of these, but has been married                   | Son/Daughter-In-Law       |     47 |      23 |      10 |       6 |       8 |
 |    7 | anything else                                         | Stepchild Or Child-In-Law |     59 |      42 |       4 |       8 |       5 |
 
@@ -179,9 +182,15 @@ the links.  The rule is =_/cotedivoire_roster.py=.
   bound: 3,462 people of code 10 have no link at all, or no section 1B answers.
 - 401 people of code 10 look like children or grandchildren of the head's nephew or niece.  They are left as recorded: it rests on
   code 6 meaning the head's own nephew.
-- *45 people of code 7 are wives of the head's nephew (30) or brother (15)*, not of a son.  They are served as recorded.
-  =Generation= -1 is right for the nephews' wives, whose =Distance= should be 1.  It is wrong for the brothers' wives, who belong in
-  code 8 (=Generation= 0, =Distance= 1), like 139 other siblings' spouses.
+- *15 people of code 7 are wives of the head's brother.*  They are served as =Brother/Sister-In-Law= (=Generation= 0, =Distance= 1),
+  where the survey puts 139 other siblings' spouses (code 8).  The maintainer approved this reading on 2026-12-24.
+  Four husbands are over 20 years younger than the head.  In those cases the husband's code may be wrong.
+- *31 people of code 7 have a spouse recorded as a nephew (code 6).*  One also has a parent link, which takes precedence,
+  leaving 30 classified as =Son/Daughter-In-Law= from the spouse link.  Their =Generation= -1 agrees with the nephew's,
+  but their =Distance= 0 differs from the nephew's 1.
+- *Two 1985-86 code-10 relationships remain uncertain.*  Both =Stepchild= labels depend on mother links in a
+  household with inconsistent line references.  One implied age gap is only ten years.  The source does not
+  establish another parent.  On 2026-12-26 the maintainer chose to retain the recorded links and both labels.
 - Stepchildren also sit in codes 3 (31), 5 (4), 6 (82), 8 (3) and 13 (17).  Those codes are served as recorded.  For code 6 both can be true,
   if a man married his brother's widow.
 
@@ -221,7 +230,9 @@ gave them no age.  It now passes the months to =age_handler=, only for people wi
 - Housing (Roof/Floor): F02A has dwelling type (DOMICILE) but not material
 - interview_date: date split across DAY1/MO1/YR1 — YAML path can't construct datetime
   (would need a Python script; not yet implemented)
-- shocks, assets, food_acquired: not attempted yet (complex multi-file modules)
+- shocks, assets, food_acquired: not attempted yet (complex multi-file modules).  A request for one of these waves alone returns
+  0 rows.  Earlier, requests for =food_acquired= or =shocks= failed because =_/Makefile= still had rules for two
+  deleted country scripts.  EHCVM rounds continue to use their YAML definitions.
 - community module: *available but NOT wired* — see the next section.
 
 GH #592 evidence for the GPS line above (2026-10-23).  "Predates GPS
