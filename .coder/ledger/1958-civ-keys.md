@@ -48,3 +48,16 @@ The maintainer selected the matching cover round where one exists,
 then the most complete remaining report under G11 on 20 December 2026.
 A tied score keeps the first record in the file. The counts in
 `CONTENTS.org` distinguish those choices from observed answers.
+
+## §7 Review
+
+The first run counted dates on 73 reports that lost the key comparison.
+The date score now checks each component of the ISO date for use in the
+row comparison, then validates it against the shared parser on retained
+records. Only the latter files reports. Both a cold read and a repeated
+read counted 15,328 years and months with 155 early dates. A discarded
+early date alone raises no warning. All 28 checks in the new test module
+passed in 120 seconds. Source and mapped views now come from a single
+read so two records under the same key cannot trade positions between
+reads. Their original row positions and question numbers are tested
+against the survey file.

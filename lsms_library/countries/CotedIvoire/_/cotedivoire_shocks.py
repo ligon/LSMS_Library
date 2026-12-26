@@ -25,13 +25,10 @@ What each wave asks (``countries/CotedIvoire/_/CONTENTS.org``, GH #1958 entry):
   ``ShockDate``): occurrence, then the date of every reported shock;
   effects and coping were recorded for 7,588 of the 15,473 reported shocks,
   as in the EHCVM-2 instrument of Niger and Mali, which asks them only of a
-  shock of the last twelve months.  THIS
-  FILE'S KEYS ARE DAMAGED, and the rule refuses the unfollowed rows it would
-  add (31 of them have no complete (i, Shock) key, 66 share one with another
-  reported shock).  So the wave hook still serves the followed-up rows only,
-  and runs the rule on them: they gain ``Experienced``, ``Year`` and
-  ``Month``, and no row is added until the key question is ruled
-  (``CONTENTS.org``, "=shocks=: this file's keys are damaged").
+  shock of the last twelve months. The 2021–22 wave resolves keyless
+  and repeated reports before publishing 15,328 shocks. Its date
+  counts exclude the records removed during that comparison. See
+  ``CONTENTS.org`` under “shocks 2021-22” for the three decisions.
 
 The rule writes ``Experienced`` only on the rows it serves and leaves the
 others' new columns NA.  A row it does not serve therefore carries nothing,

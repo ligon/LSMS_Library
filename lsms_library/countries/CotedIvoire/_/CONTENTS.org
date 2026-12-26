@@ -1414,7 +1414,8 @@ months; the framework drops the rest, and the hook drops them first so the grain
 serves 13,778 of its 15,762 reported shocks, so a cross-wave incidence reads as a false fall.  With the maintainer.
 [2026-12-20: 2018-19 now serves all 15,762 (GH #1958); this wave still serves its 7,528 followed-up rows, now with
 =Experienced=, =Year= and =Month=, because the occurrence rule refuses the rows it would add here.  See the 2026-12-20
-section "shocks: the occurrence rule, and option 25 registered".]
+section "shocks: the occurrence rule, and option 25 registered".
+The later ruling in "shocks 2021-22" supersedes this provisional count.]
 | of the 7,588 follow-up rows                                              | rows | what happens |
 |--------------------------------------------------------------------------+------+--------------|
 | no =menage=                                                              |   38 | no household, deleted by core's audited collapse |
@@ -2128,7 +2129,8 @@ section's =vague=.  The retained report keeps its recorded answers.
 The previous 7,528 observations remain.  The 7,800 added reports lack
 follow-ups.  The result has 15,328 shocks in 7,859 households.  There
 are 155 reports dated before the 2018 start of the recall window.
-Their dates remain as reported.  The 2018-19 result still contains
+The date audit counts only retained reports.  Their dates remain as
+reported.  The 2018-19 result still contains
 15,762 shocks in 8,132 households.
 
 See =tests/test_gh1958_civ_shock_keys_settled.py= and

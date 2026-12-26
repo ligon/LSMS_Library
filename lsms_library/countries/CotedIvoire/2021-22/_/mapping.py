@@ -313,7 +313,7 @@ def _coping_positions(df):
             if rank is not None:
                 ranked[rank] = COPING_LABELS[int(c.replace('Cope', ''))]
         held = {k + 1 for k in range(3) if not pd.isna(ranked[k])}
-        autre = row['Cope25'] == 'Oui'
+        autre = pd.notna(row['Cope25']) and row['Cope25'] == 'Oui'
         # GH #1731: beside a ranked strategy the position is inferred, and the
         # row carries the registered key.  Alone, option 25 is not in doubt.
         if autre and held:
@@ -331,6 +331,38 @@ def _coping_positions(df):
     if any(not pd.isna(d) for d in derivation):
         df['Derivation'] = pd.array(derivation, dtype='string')
     return df.drop(columns=cope)
+
+
+_shock_date_parts = _formatting_leaf.load_callable(
+    _ShockPath(__file__).absolute().parents[2] / '_' / 'cotedivoire_shocks.py',
+    '_date_parts')
+
+
+def _score_shock_rows(work):
+    """Project the two date fields for scoring without filing a date report.
+
+    Each answered component counts once in the comparison. The ordinary
+    occurrence rule recognises the original date as follow-up evidence.
+    The survey date is a fixed-width numeric YYYY-MM-DD. Only a year
+    1000 through the last interview year or a month 1 through 12 survives
+    the calendar checks. Compare this projection with the actual parser
+    on the retained records below.
+    """
+    from lsms_library.shock_events import _last_year
+
+    if 'ShockDate' not in work:
+        return _experienced_shocks(work)
+    scoring = work.rename(columns={'ShockDate': '_fu_recorded_date'})
+    parts = [_shock_date_parts(v) for v in scoring['_fu_recorded_date']]
+    for pos, column, low, high in [(0, 'Year', 1000, _last_year('2021-22')),
+                                   (1, 'Month', 1, 12)]:
+        values = pd.array([pair[pos] for pair in parts], dtype='Int64')
+        values[(values < low) | (values > high)] = pd.NA
+        scoring['_score_' + column] = values
+    result = _experienced_shocks(scoring)
+    for column in ('Year', 'Month'):
+        result[column] = result.pop('_score_' + column)
+    return result
 
 
 def settle_shock_keys(df, cover_vague):
@@ -390,7 +422,7 @@ def settle_shock_keys(df, cover_vague):
     work = df[left].drop(columns=[SHOCK_VAGUE])
     work = _coping_positions(work)
     work = work.set_index(pd.Index(rows, name='_row'), append=True)
-    out = _experienced_shocks(work)
+    out = _score_shock_rows(work)
     served = out.notna().any(axis=1).to_numpy()
     okeys = out.index.droplevel([lvl for lvl in out.index.names if lvl not in ('i', 'Shock')])
     okeys = okeys.reorder_levels(['i', 'Shock'])
@@ -418,7 +450,14 @@ def settle_shock_keys(df, cover_vague):
     less_complete[rows[less_local]] = True
     unserved_repeat = np.zeros(n, dtype=bool)
     unserved_repeat[rows[unserved_local]] = True
-    final = out[~(less_local | unserved_local)].droplevel('_row')
+    keep = ~(less_local | unserved_local)
+    # Only this pass files the date counts. Never include a displaced
+    # record in a warning about a date that is being kept.
+    final = _experienced_shocks(work[keep])
+    for name in ('Year', 'Month'):
+        if not final[name].equals(out.loc[keep, name]):
+            raise ShockMembershipError('CotedIvoire shocks: date score differs from served date')
+    final = final.droplevel('_row')
     if not final.index.is_unique:
         raise ShockMembershipError('CotedIvoire 2021-22 shocks: a key is still repeated after '
                                    'the ruled settlement (2026-12-20)')
@@ -472,26 +511,21 @@ def _shock_reads(wave='2021-22'):
 
     wave_obj = Country('CotedIvoire')[wave]
     info = dict(wave_obj.resources['shocks'])
-    frames = []
-    for myvars in (info['myvars'],
-                   {**{raw: raw for raw in SHOCK_SOURCES.values()},
-                    'grappe': 'grappe', 'menage': 'menage'}):
-        mapping = wave_obj.column_mapping('shocks', {**info, 'myvars': myvars})
-        mapping.pop('df_edit', None)
-        mapping.pop('datetime_specs', None)
-        (filename, cols), = mapping.items()
-        extra = {k: cols[k] for k in ('stata_missing_map',) if k in cols}
-        frame = df_data_grabber(str(wave_obj.file_path / 'Data' / filename),
-                                cols['idxvars'], **cols['myvars'], **extra)
-        # `t` first, as Wave.grab_data's check_adding_t hands the frame to the hook.
-        names = list(frame.index.names)
-        frame = frame.reset_index()
-        frame['t'] = wave
-        frames.append(frame.set_index(['t'] + names))
-    hook, raw = frames
-    if not hook.index.equals(raw.index):
-        raise ValueError('CotedIvoire 2021-22 shocks: the two reads of the shocks file do '
-                         'not align row for row')
+    # Read both views together. A key can occur up to nine times and
+    # index equality would allow the order within a key to change.
+    native = {field: field for field in (*SHOCK_SOURCES.values(), 'grappe', 'menage', 's14bq01')}
+    mapped = info['myvars']
+    mapping = wave_obj.column_mapping('shocks', {**info, 'myvars': {**mapped, **native}})
+    mapping.pop('df_edit', None)
+    mapping.pop('datetime_specs', None)
+    (filename, cols), = mapping.items()
+    extra = {k: cols[k] for k in ('stata_missing_map',) if k in cols}
+    frame = df_data_grabber(str(wave_obj.file_path / 'Data' / filename),
+                            cols['idxvars'], **cols['myvars'], **extra)
+    frame = frame.set_index(pd.Index([wave] * len(frame), name='t'), append=True)
+    frame = frame.reorder_levels(['t', 'i', 'Shock'])
+    hook = frame[list(mapped)]
+    raw = frame[list(native)].copy()
     return wave_obj, hook, raw
 
 

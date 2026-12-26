@@ -307,3 +307,116 @@ def test_dropped_records_retain_positions_and_the_cover_answer(monkeypatch):
     pd.testing.assert_frame_equal(dropped[['vague']], raw.iloc[positions])
     np.testing.assert_array_equal(dropped['Cover_vague'],
                                   dropped.index.get_level_values('i').map(COVER))
+
+
+def test_discarded_dates_do_not_count_or_warn():
+    from lsms_library.datetime_parse import datetime_reports, _clear_datetime_reports
+    from lsms_library.shock_events import ShockDateWarning
+
+    frame = _frame([('H2', 'A', 2, 'Oui', '2010-05-15', False),
+                    ('H2', 'A', 2, 'Oui', '2021-06-15', True)])
+    _clear_datetime_reports()
+    try:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always', ShockDateWarning)
+            result = _settle(frame)
+        assert result['served'].Year.tolist() == [2021]
+        assert not [r for r in caught if issubclass(r.category, ShockDateWarning)]
+        assert sorted((r['column'], r['parsed'], r['outside_window'])
+                      for r in datetime_reports(COUNTRY, 'shocks')) == [
+                          ('Month', 1, 0), ('Year', 1, 0)]
+    finally:
+        _clear_datetime_reports()
+
+
+def test_retained_early_date_still_warns_once():
+    from lsms_library.datetime_parse import datetime_reports, _clear_datetime_reports
+    from lsms_library.shock_events import ShockDateWarning
+
+    frame = _frame([('H2', 'A', 2, 'Oui', '2010-05-15', True),
+                    ('H2', 'A', 2, 'Oui', '2021-06-15', False)])
+    _clear_datetime_reports()
+    try:
+        with pytest.warns(ShockDateWarning, match='1 recorded year') as caught:
+            result = _settle(frame)
+        assert len(caught) == 1
+        assert result['served'].Year.tolist() == [2010]
+        assert sorted((r['column'], r['parsed'], r['outside_window'])
+                      for r in datetime_reports(COUNTRY, 'shocks')) == [
+                          ('Month', 1, 0), ('Year', 1, 1)]
+    finally:
+        _clear_datetime_reports()
+
+
+def test_an_unanswered_option_25_leaves_the_first_strategy_alone():
+    frame = _frame([('H2', 'A', 2, 'Oui', '2021-06-15', True)])
+    frame['Cope1'] = 'Première stratégie'
+    frame['Cope25'] = pd.NA
+    served = _settle(frame)['served']
+    assert served.HowCoped0.tolist() == [M.COPING_LABELS[1]]
+    assert 'Derivation' not in served
+
+
+@pytest.mark.requires_s3
+def test_dropped_records_include_original_question_and_position(settlement):
+    from lsms_library.derivations import records_for
+    from lsms_library.local_tools import get_dataframe
+
+    raw, result = settlement
+    source = get_dataframe(ROOT / COUNTRY / WAVE / 'Data' / 's14b_me_civ2021.dta')
+    assert len(source) == len(raw)
+    registry = records_for(COUNTRY, 'shocks')
+    for key, step in ((M.KEY_SHOCK_KEYLESS, 'keyless'),
+                      (M.KEY_SHOCK_OFF_COVER, 'off_cover'),
+                      (M.KEY_SHOCK_LESS_COMPLETE, 'less_complete')):
+        rows = raw.loc[result[step]]
+        assert set(registry[key].raw_variables) <= set(rows)
+        np.testing.assert_array_equal(rows.Source_row, np.flatnonzero(result[step]))
+        codes = ['grappe', 'menage', 'vague', 's14bq01', 's14bq02', 's14bq03']
+        pd.testing.assert_frame_equal(rows[codes].reset_index(drop=True),
+                                     source.iloc[rows.Source_row][codes].reset_index(drop=True),
+                                     check_dtype=False, check_categorical=False)
+
+
+@pytest.mark.requires_s3
+def test_public_dates_match_retained_reports_on_cold_and_cached_reads(tmp_path, monkeypatch):
+    from lsms_library import Country
+    from lsms_library.datetime_parse import datetime_reports, _clear_datetime_reports
+    from lsms_library.shock_events import ShockDateWarning
+
+    monkeypatch.setenv('LSMS_DATA_DIR', str(tmp_path))
+    monkeypatch.delenv('LSMS_NO_CACHE', raising=False)
+    monkeypatch.delenv('LSMS_BUILD_BACKEND', raising=False)
+    frames = []
+    try:
+        for _ in range(2):
+            _clear_datetime_reports()
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter('always', ShockDateWarning)
+                frame = Country(COUNTRY).shocks(waves=[WAVE])
+            frames.append(frame)
+            alerts = [r for r in caught if issubclass(r.category, ShockDateWarning)]
+            assert len(alerts) == 1
+            assert '155 recorded year(s)' in str(alerts[0].message)
+            assert len(frame) == 15328
+            assert (frame.Year < 2018).sum() == 155
+            counts = [(r['column'], r['parsed'], r['outside_window'])
+                      for r in datetime_reports(COUNTRY, 'shocks')]
+            assert sorted(counts) == [('Month', 15328, 0), ('Year', 15328, 155)]
+        pd.testing.assert_frame_equal(*frames)
+    finally:
+        _clear_datetime_reports()
+
+
+@pytest.mark.parametrize('date,expected', [
+    ('2010-09-10', (2010, 9)), ('2023-12-31', (None, 12)),
+    ('9999-01-01', (None, 1)), ('0000-01-01', (None, 1)),
+    ('2022-13-01', (2022, None)), ('2018-00-01', (2018, None)),
+    ('', (None, None))])
+def test_score_keeps_only_the_components_the_survey_rule_will_serve(date, expected):
+    frame = _frame([('H2', 'A', 2, 'Oui', date, True)])
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        result = _settle(frame)['served']
+    assert tuple(None if pd.isna(v) else int(v) for v in
+                 result.iloc[0][['Year', 'Month']]) == expected
