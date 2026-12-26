@@ -41,13 +41,13 @@ FOOD_ACQUIRED_DERIVATION = _derivation_key('Niger')
 # is a construction, so `sample` carries its registry key: see
 # lsms_library/ehcvm.py and Niger/_/derivations.yml.
 from lsms_library.ehcvm import (  # noqa: E402
-    stamp_region_milieu_stratum as _stamp_region_milieu_stratum,
+    sample_with_linked_proxy as _sample_with_linked_proxy,
     strata_label,
 )
 
 
 def sample(df):
-    return _stamp_region_milieu_stratum(df, 'Niger')
+    return _sample_with_linked_proxy(df, 'Niger')
 
 
 def subjective_well_being(df):

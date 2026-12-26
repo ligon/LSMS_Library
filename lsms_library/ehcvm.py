@@ -882,6 +882,41 @@ def stamp_region_milieu_stratum(df: pd.DataFrame, country: str) -> pd.DataFrame:
     return out
 
 
+def sample_with_linked_proxy(df: pd.DataFrame, country: str) -> pd.DataFrame:
+    """Stamp strata and restrict the 2021–22 proxy to links to 2018–19.
+
+    Senegal, Niger and Mali repeat a cross-sectional weight in panel_weight.
+    Use the original IDs here, before id_walk. The rename map also assigns
+    fresh IDs to unrelated households. Country normalises each weight over
+    its own nonmissing values after reading the raw cache.
+    """
+    from .country import _read_crosswalk_json
+    from .errors import CrosswalkFormatError
+    from .paths import countries_root
+
+    out = stamp_region_milieu_stratum(df, country)
+    if "panel_weight" not in out:  # unavailable weights file
+        return out
+
+    path = countries_root() / country / "_" / "panel_ids.json"
+    links = _read_crosswalk_json(path, "panel_ids")
+    linked = set()
+    for key, value in links.items():
+        wave, _, source = key.partition(",")
+        if wave != "2021-22":  # Niger also has 2014–15 links to 2011–12
+            continue
+        if (not source or not isinstance(value, str)
+                or not value.startswith("2018-19,") or not value.partition(",")[2]):
+            raise CrosswalkFormatError(f"{country}/panel_ids.json: invalid 2021-22 link")
+        linked.add(source)
+    if not linked:
+        raise CrosswalkFormatError(f"{country}/panel_ids.json: no 2021-22 links")
+
+    ids = out.index.get_level_values("i") if "i" in out.index.names else out["i"]
+    out["panel_weight"] = out["panel_weight"].where(pd.Index(ids).astype(str).isin(linked))
+    return out
+
+
 def inputs_region_milieu_stratum(country: str, wave: str) -> pd.DataFrame:
     """The raw cover-page answers behind one wave's ``strata``, at ``(t, i)``.
 

@@ -488,7 +488,8 @@ class TestAgainstTheFiles:
             assert ids[t][NEW] & set(own.values()), t         # each table holds some of the 29
         assert set(RENUMBERED.values()) | set(PEOPLE.values()) <= ids["housing"][NEW]
         flat = tables["sample"].reset_index()
-        assert flat.loc[flat["t"] == NEW, "panel_weight"].notna().all()   # no ruling: unchanged
+        later = flat.loc[flat["t"] == NEW]
+        assert later["panel_weight"].notna().equals(later["i"].isin(links.values()))
 
     def test_empty_forms_do_not_stop_a_table(self):
         """s20a has blank rows for 347 numbers that are not on the cover, 95-4 and 479-6 among

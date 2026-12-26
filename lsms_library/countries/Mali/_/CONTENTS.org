@@ -7071,6 +7071,24 @@ Same good, checked on the labels, the units and the price in the same cluster an
   last row of a name, so it still gives the household's label for a food.  Tea has three
   spellings, and the last is =Thé=, that of the two later waves: the 2014-15 rows get it too.
 
+* 2026-12-26 -- =sample= limits the 2021-22 panel proxy to linked households
+
+The cross-sectional weight =hhweight= supplies =weight= for every household.
+By the maintainer’s decision, it also supplies =panel_weight= only when
+=_/panel_ids.json= links the original 2021-22 household to 2018-19.
+Other households keep their rows and have missing =panel_weight=. A new
+identifier in =updated_ids.json= alone does not establish a link.
+
+At the 24 December count, the number of =Oui= flags happened to equal the
+number linked. Seventeen linked households had =Non=, and seventeen =Oui=
+households had no link. Matching the count alone can give the wrong answer.
+
+The wave hook applies the rule before household IDs change. =sample()=
+divides each weight column by its own mean over the available values,
+including when 2021-22 is requested alone. The proxy therefore changes
+scale when the set of links changes. It carries no attrition adjustment.
+See =.coder/ledger/ehcvm-panel-proxies.md=.
+
 * 2026-12-24 -- which 2018-19 household a 2021-22 household is (GH #2425)
 
 Maintainer, 2026-12-24.  =_/panel_ids.py= links a household flagged =PanelHH= = Oui to the 2018-19
