@@ -29,6 +29,14 @@ def _factor(s):
     ('2.5 kg', '2.5 kg', 2.5),
     ('GRAMS', 'Gram', .001),
     ('1 Kilogram', 'Kilogramme', 1),
+    ('1 kg bag', '1 kg Bag', 1),
+    ('1 KG BAG.', '1 kg Bag', 1),
+    ('1 gram packet', '1 g Packet', .001),
+    ('1 g packet', '1 g Packet', .001),
+    ('1 g', 'Gram', .001),
+    ('1 kilogramme plate', '1 kg Plate', 1),
+    ('1 20 kg bag', '20 kg Bag', 20),
+    ('1 5 g packet', '5 g Packet', .005),
     ('tonnes', 'Tonne', 1000),
     ('1 pail (small)', 'Pail (Small)', None),
     ('OX CART', 'Ox-Cart', None),
@@ -52,6 +60,23 @@ def test_ambiguous_words_do_not_become_mass(answer):
 def test_a_harvest_name_is_specific_to_seed():
     for field in ['ag_d37b', 'ag_f07b']:
         assert mw._written_unit_label('Pail Large', field) is None
+    assert mw._written_unit_label('1 pail', 'ag_g04b') == mw._written_unit_label('pail', 'ag_g04b')
+
+
+def test_a_repeated_plot_record_does_not_move_the_following_exception(monkeypatch):
+    d = pd.DataFrame({'hhid': 'farm', 'ag_d00': [1, 1, 2], 'ag_d36': 1, 'ag_d37a': 2,
+                      'ag_d37b': 13, 'ag_d37b_os': '10 kg bag'}, index=[10, 12, 13])
+    g = pd.DataFrame({'hhid': ['farm'], 'ag_g0d': [1]})
+    h = pd.DataFrame({'hhid': ['farm'], 'ag_h0b': [1]})
+    f = pd.DataFrame({'hhid': ['farm']})
+    positions = np.flatnonzero(~d.duplicated())
+    lines = mw._input_unit_lines('2010-11', 'Full_Sample', mw.drop_repeated_records(d), g, h, f,
+                                 positions={'d': positions})
+    assert lines.Source_row.tolist() == [0, 2]
+    digest = lines.Reference.iloc[0].rsplit(':', 1)[-1]
+    monkeypatch.setattr(mw, '_REVIEWED_INPUT_EXCEPTIONS',
+                        {('2010-11', 'Full_Sample', 'ag_d37b'): (digest, {2})})
+    assert mw.derive_written_input_unit(lines).dropna().to_dict() == {0: '10 kg Bag'}
 
 
 def test_the_code_wins_over_text_and_the_review_belongs_to_one_source(monkeypatch):
@@ -161,21 +186,21 @@ def test_all_released_written_units_and_their_coverage():
         served = c.plot_inputs().reset_index()
     marked = served.Derivation.str.contains(KEY, regex=False, na=False)
     assert served.loc[marked, 't'].value_counts().to_dict() == {
-        '2010-11': 81, '2016-17': 720, '2019-20': 1035, '2024-25': 1043}
+        '2010-11': 83, '2016-17': 720, '2019-20': 1035, '2024-25': 1043}
     assert int(served.loc[marked, 'Derivation'].str.contains('cowpea-from-crop-text').sum()) == 10
     lines = pd.concat([c.derivation_inputs(KEY, wave=w) for w in
                        ['2010-11', '2016-17', '2019-20', '2024-25']])
     assert len(lines) == 14765 and lines.index.is_unique
     v = c.derivations()[KEY].resolve('function')(lines)
-    assert v.notna().sum() == 2829
+    assert v.notna().sum() == 2831
     rows = lines.assign(label=v).reset_index()
     rows['kg'] = rows['label'].map(_factor).astype(float)
     rows['module'] = rows['Unit_field'].str[3]
     assert rows.loc[rows.kg.notna(), 'module'].value_counts().to_dict() == {
-        'd': 1877, 'g': 146, 'h': 54, 'f': 17}
+        'd': 1877, 'g': 148, 'h': 54, 'f': 17}
     masses = (rows.kg * rows.Amount.astype(float)).groupby(rows.module).sum()
     assert masses.to_dict() == pytest.approx(
-        {'d': 619684.5, 'g': 27493.407, 'h': 8811.501, 'f': 26360.})
+        {'d': 619684.5, 'g': 27495.407, 'h': 8811.501, 'f': 26360.})
     tonnes = rows[rows.module.eq('d') & rows.kg.eq(1000)]
     assert len(tonnes) == 47 and tonnes.Amount.sum() == 189
     for field, part in rows.groupby('Text_field'):

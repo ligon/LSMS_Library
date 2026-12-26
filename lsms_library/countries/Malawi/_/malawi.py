@@ -5534,7 +5534,12 @@ def _written_unit_label(text, field):
     # Food's leading-amount reader also knows volumes. Admit only a
     # single explicit mass here. A vehicle's carrying capacity is not
     # a report of the weight of its load.
-    s = label.lower()
+    # "1 pail" is a count and "1 20 kg bag" names a 20 kg unit. In
+    # "1 kg bag" the leading one specifies the mass and must survive.
+    mass = r'(?:kgs?|kilogram(?:me)?s?|g|grams?|tonnes?)'
+    s = str(text).strip().lower()
+    if not re.fullmatch(rf'1\s+{mass}\s*(?:bags?|packets?|sacks?|plates?)?\.?', s):
+        s = label.lower()
     if re.search(r'car|truck|lorry|tractor|vehicle|pickup|van|tipper|motor', s):
         return None
     if s in ('gram', 'grams', 'kg', 'kilogram', 'kilograms', 'kilogramme',
@@ -5542,8 +5547,7 @@ def _written_unit_label(text, field):
         kg = KNOWN_METRIC.get(s)
     else:
         if (len(re.findall(r'\d+(?:[.,]\d+)?', s)) != 1
-                or not re.search(r'\b\d+(?:[.,]\d+)?\s*(?:kgs?|kilogram(?:me)?s?|g|grams?|tonnes?)'
-                                 r'(?=\b|bags?\b|packets?\b)', s)):
+                or not re.search(rf'\b\d+(?:[.,]\d+)?\s*{mass}(?=\b|bags?\b|packets?\b)', s)):
             return None
         kg = _metric_kg_factor(s) or _parse_explicit_metric(s, volume_as_mass=False)
     if not kg or kg <= 0:

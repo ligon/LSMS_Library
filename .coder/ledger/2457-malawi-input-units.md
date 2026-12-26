@@ -70,7 +70,7 @@ The purchase-code test and the exact inverse check of the original
 assembly remain in place.
 
 Comparing all 368,509 rows of Country and Feature in the same order gave
-2,879 changed rows in 2,038 households. Differences were confined to
+2,881 changed rows in 2,040 households. Differences were confined to
 unit labels and Derivation. The cold and warm frames agree. Ten rows
 retain an earlier derivation key. Replacing the two unit columns with
 their previous labels restores all purchase and use audit flags. The
@@ -84,7 +84,7 @@ computed per kilogram are finite wherever a newly identified mass and a
 nonzero quantity permit that comparison. Reported values, including zeros
 and all #2476 exceptions, remain unchanged.
 
-The additional 27,493.407 kg in seed_kg reconcile by plot with and
+The additional 27,495.407 kg in seed_kg reconcile by plot with and
 without volume equivalence. Nitrogen, fertilizer rates, crop_production,
 plot_features, cluster_features and sample agree exactly. All 24 Make
 probes and 14 independently rebuilt wave outputs were checked. The same
@@ -95,3 +95,11 @@ The tests rejected 18 deliberate faults in the source selection, label
 reader, quantity checks, household and source binding, preservation of
 payments and earlier provenance, attachment to the planted line and
 exclusion of an empty line.
+
+Independent review located two otherwise missed seed units. A leading
+one is part of a mass when followed by a metric and a container. It
+still falls away before a named unit or a second, explicit mass. The
+two additional one-kilogram units enter the totals above. Six added
+synthetic examples failed before this distinction. A separate duplicate
+record control checks that the 2010–11 D positions used for the exceptions
+refer to the file before duplicate removal, as for G, H and F.

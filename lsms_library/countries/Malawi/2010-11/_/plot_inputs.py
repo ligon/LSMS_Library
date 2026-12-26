@@ -60,6 +60,7 @@ e = get_dataframe(E_SOURCE, convert_categoricals=False)
 # malawi.drop_repeated_records).
 # Capture release positions before the full-record policy, without adding a
 # unique column that would defeat it. Never use retained DataFrame labels.
+d_rows = np.arange(len(d))[~d.duplicated().to_numpy()]
 g_rows = np.arange(len(g))[~g.duplicated().to_numpy()]
 h_rows = np.arange(len(h))[~h.duplicated().to_numpy()]
 f_rows = np.arange(len(f))[~f.duplicated().to_numpy()]
@@ -121,7 +122,7 @@ df = _append_input_purchases(df, [_input_purchase_block(
     source_ref=_seed_source_reference(E_SOURCE, script_path=__file__))])
 
 units = _input_unit_lines(WAVE, 'Full_Sample', d, g, h, f,
-                          positions={'g': g_rows, 'h': h_rows, 'f': f_rows})
+                          positions={'d': d_rows, 'g': g_rows, 'h': h_rows, 'f': f_rows})
 df = with_written_input_units(df, [units])
 
 assert df.index.is_unique, f"Non-unique source-observation grain in plot_inputs {WAVE}"

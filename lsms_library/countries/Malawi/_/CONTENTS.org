@@ -9341,14 +9341,14 @@ reviewed the following exceptions individually.
   original release file and line before removal of repeats or allocation
   of 2024-25 records to the cross-section and panel.
 
-Of 14,765 retained answers, 2,094 state accepted masses and 735 supply
+Of 14,765 retained answers, 2,096 state accepted masses and 735 supply
 seed names.  One G line has a name but no answer after decoding its
 missing amount (#2161), so it remains absent (#1174).  Unit labels change
-on 2,879 existing rows, including ten with an earlier cowpea derivation.
-There are 2,579 changes to =u=, 232 to =Acquisition_unit=, 123 to
+on 2,881 existing rows, including ten with an earlier cowpea derivation.
+There are 2,581 changes to =u=, 232 to =Acquisition_unit=, 123 to
 =Unit_purchased= and 95 to =Unit_received_as_gift=.  These counts overlap.
 
-The 146 weighed G amounts add 27,493.407 kg to =seed_kg= and bring 96
+The 148 weighed G amounts add 27,495.407 kg to =seed_kg= and bring 98
 additional plots into that result.  No nitrogen estimate, fertilizer
 rate, quantity or payment changes.  Five purchase flags and six use
 flags change in the quantity audit because its comparisons use the
