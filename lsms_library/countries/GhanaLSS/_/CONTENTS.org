@@ -4729,6 +4729,14 @@ has one row per household.  =IDFARM= also appears in =Y07.DCT= (Section 7,
 "Respondents for round two") alongside =FARMSE= and =BUSSE=/=BID1..BID5=, which
 is where Section 7 records *who* answers the agriculture module.
 
+** 1998-99 plot tenure (GH #2471)
+
+In =1998-99/Data/SEC8B.DTA=, =s8bq5= asks whether a household member
+owns the farm (10,569 answers) and =s8bq8= asks how the land was obtained
+(7,178 answers). Neither variable carries value labels. The four codes
+in =s8bq8= need their own GLSS4 interpretation. =plot_features= leaves
+=Tenure= empty for this round.
+
 ** 2005-06 DOES ship Section 8 agriculture
 
 An earlier =data_scheme.yml= comment said "2005-06 lacks Section 8 agriculture

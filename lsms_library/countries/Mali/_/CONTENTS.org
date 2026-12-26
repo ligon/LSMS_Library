@@ -2497,10 +2497,10 @@ row, never =NumberOfUnits=, never one, and never inferred from a unit label.
 No per-kg price is computed, and there is no numeric derivation to register.
 Niger's separately grounded one-item derivation is not Mali evidence.
 EAC-I's quantity sentinels and positive-price eligibility remain EAC-I-only.
-The required country-wide Quantity declaration is retained because EAC-I
-reports it: a 2018-19-only Country call emits =NullReadWarning= (strict reads
-raise). Existing Feature assembly drops an entirely missing column, so the
-2018-19-only Feature returns Price and Description without Quantity.
+EAC-I reports =Quantity=, so the country scheme requires that column.
+Even for 2018-19 alone, =Country= and =Feature= both keep the empty
+=Quantity= column alongside =Price=, =Description= and =SourceProductCode=
+(GH #2471). The country read emits =NullReadWarning= and raises in strict mode.
 
 =s05q01='s product CODE is =variety=, preserving the source's finer identity
 when the existing =harmonize_food= table maps multiple source products to the
