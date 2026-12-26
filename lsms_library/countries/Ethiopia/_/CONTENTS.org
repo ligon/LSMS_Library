@@ -8351,6 +8351,10 @@ post-harvest line per crop, and carries the keys of the lines with an answer.
   (24, 78, 6) have no complete pair.
 - The five wave scripts take their column map from =ethiopia.plot_labor_colmap=, which
   =derivation_inputs= uses too.
-- /Not changed/: in 2013-14's post-planting file the days of member slot 7 are
-  =pp_s3q27_ca=; the column map names =pp_s3q27_ka=, so the slot is skipped (11 days on
-  3 plots).
+
+* 2026-12-26 -- plot_labor 2013-14 counts the seventh member at planting
+
+=sect3_pp_w2.dta= names the days per week of household member 7 =pp_s3q27_ca= (label "HH
+Member #7 working on field (Days/Week)").  The builder looked for =pp_s3q27_ka=, the name
+the post-harvest file uses in that place, and skipped the member. This adds
+11 family days on 3 plots. Only this wave has a seventh member at planting.

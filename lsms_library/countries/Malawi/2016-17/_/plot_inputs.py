@@ -43,6 +43,7 @@ from lsms_library.local_tools import get_dataframe, to_parquet, format_id
 from malawi import (_fertilizer_block, _organic_block, _pesticide_block,
                     _seed_block, _seed_purchase_block, _seed_gift_block,
                     assemble_plot_inputs, _seed_source_reference,
+                    _input_unit_lines, with_written_input_units,
                     _seed_acquisition_block, _append_seed_acquisitions,
                     _input_purchase_block, _append_input_purchases,
                     attach_module_d_text, read_module_d_columns, D20_COLUMNS, D20_TEXT_COL)
@@ -61,7 +62,7 @@ E_PANEL_SOURCE = '../Data/Panel/ag_mod_e2_16.dta'
 # Module D columns needed for the input blocks (avoid the latin-1 free-text
 # column by restricting the read).
 _D_USECOLS = ['case_id', 'y3_hhid', 'gardenid', 'plotid',
-              'ag_d36', 'ag_d37a', 'ag_d37b', 'ag_d38',
+              'ag_d36', 'ag_d37a', 'ag_d37b', 'ag_d37b_oth', 'ag_d38',
               'ag_d39a', 'ag_d39d', 'ag_d39e',
               'ag_d39g', 'ag_d39j', 'ag_d40',
               'ag_d41a', 'ag_d41b', 'ag_d41c',
@@ -166,17 +167,21 @@ df = _append_seed_acquisitions(df, [
         source_ref=_seed_source_reference(H_PANEL_SOURCE, script_path=__file__)),
 ])
 
-purchases = []
+purchases, units = [], []
 for source, hhid, prefix, code in ((F_XS_SOURCE, 'case_id', 'cs-17-', 'ag_f0c'),
                                    (F_PANEL_SOURCE, 'y3_hhid', '', 'ag_f0c'),
                                    (E_XS_SOURCE, 'case_id', 'cs-17-', 'ag_e07'),
                                    (E_PANEL_SOURCE, 'y3_hhid', '', 'ag_e07')):
     f = get_dataframe(source, convert_categoricals=False)
     f['hhid'] = prefix + f[hhid].apply(format_id)
+    if source == F_XS_SOURCE:
+        units.append(_input_unit_lines(WAVE, 'Cross_Sectional', d_xs, g_xs, h_xs, f))
+    elif source == F_PANEL_SOURCE:
+        units.append(_input_unit_lines(WAVE, 'Panel', d_pn, g_pn, h_pn, f))
     purchases.append(_input_purchase_block(
         f, t=WAVE, row_positions=range(len(f)), code=f[code], coupon=code == 'ag_e07',
         source_ref=_seed_source_reference(source, script_path=__file__)))
-df = _append_input_purchases(df, purchases)
+df = with_written_input_units(_append_input_purchases(df, purchases), units)
 
 assert df.index.is_unique, f"Non-unique source-observation grain in plot_inputs {WAVE}"
 assert len(df) > 0, f"plot_inputs {WAVE} produced no rows"
