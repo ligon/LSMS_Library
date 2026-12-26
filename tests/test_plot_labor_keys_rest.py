@@ -30,6 +30,7 @@ NAN = np.nan
 MDS, WTD, WPD, GZ = (L.MEMBER_DAY_SUM, L.WORKERS_TIMES_DAYS, L.WEEKS_TIMES_DAYS,
                      L.GATE_ZERO)
 W5_WINDOW = "Nigeria::plot_labor::w5-hired-since-last-phone-call"
+W3_PAY = "Nigeria::plot_labor::group-day-pay"
 ROOT = Path(countries_root())
 requires_s3 = pytest.mark.requires_s3
 
@@ -441,6 +442,15 @@ def test_the_inputs_reproduce_every_keyed_row(country):
     want = _expected(country, inputs, levels)
     if country in ("GhanaSPS", "Malawi"):  # a 0 is served only beside a wage (Malawi)
         want = want[(want["PersonDays"] > 0) | want.index.isin(served.index)]
+    if country == "Nigeria":
+        # Replay PersonDays independently of the 2015-16 Wage calculation.
+        paid = ((served.index.get_level_values("t") == "2016Q1")
+                & (served.index.get_level_values("source") == "hired")
+                & served["Wage"].notna())
+        marked = served["Derivation"].str.contains(W3_PAY, regex=False, na=False)
+        assert (paid == marked).all()
+        served.loc[paid, "Derivation"] = served.loc[paid, "Derivation"].map(
+            lambda key: D.union_keys(k for k in key.split("+") if k != W3_PAY))
     got = served[served["Derivation"].notna()]
     keys = KEYS[country] | ({W5_WINDOW} if country == "Nigeria" else set())
     assert set(got["Derivation"].str.split("+").explode()) == keys

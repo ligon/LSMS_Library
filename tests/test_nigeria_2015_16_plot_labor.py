@@ -9,6 +9,8 @@ import pandas as pd
 import pytest
 
 from lsms_library.countries.Nigeria._ import nigeria as ng
+from lsms_library.derivations import union_keys
+from lsms_library.labor_days import WORKERS_TIMES_DAYS
 
 T = '2016Q1'
 
@@ -47,7 +49,21 @@ def test_the_work_before_the_harvest_has_its_own_rows():
     assert got.PersonDays.to_dict() == {'family': 6 * 5 + 2 * 3, 'hired': 3 * 4 + 2 * 1, 'other': 3}
     # "how much in TOTAL would you pay per day to the hired men": no worker count
     assert got.Wage.hired == 4 * 3000 + 1 * 800
+    assert got.Derivation.hired == union_keys([WORKERS_TIMES_DAYS, ng.W3_GROUP_PAY_KEY])
     assert got.Wage.drop('hired').isna().all()
+
+
+def test_a_wage_and_a_person_day_sum_require_different_pairs():
+    raw = pd.DataFrame([
+        _field(plotid=1, sa2q1c=2, sa2q1d=3),
+        _field(plotid=2, sa2q1c=2, sa2q1d=3, sa2q1e=0),
+        _field(plotid=3, sa2q1c=2, sa2q1f=np.nan, sa2q1g=3, sa2q1h=400),
+    ])
+    hired = ng.plot_labor_w3_field(T, raw).xs('hired', level='source')
+    assert hired.Derivation.tolist() == [
+        WORKERS_TIMES_DAYS, union_keys([WORKERS_TIMES_DAYS, ng.W3_GROUP_PAY_KEY]),
+        ng.W3_GROUP_PAY_KEY]
+    np.testing.assert_allclose(hired.Wage, [np.nan, 0, 1200])
 
 
 def test_harvest_pay_is_the_whole_groups_only_where_the_form_says_so():
@@ -101,6 +117,36 @@ def test_the_shared_table_keeps_both_stages(served):
     f = ll.Feature('plot_labor')(['Nigeria'])
     assert len(f) == len(served) and f.PersonDays.sum() == served.PersonDays.sum()
     assert set(f.index.get_level_values('stage')) == {'field_management', 'harvesting', 'Farm-level'}
+
+
+@pytest.mark.requires_s3
+def test_group_pay_replays_from_both_question_blocks(served):
+    import lsms_library as ll
+    country = ll.Country('Nigeria')
+    data = country.derivation_inputs(ng.W3_GROUP_PAY_KEY)
+    assert data.index.is_unique and set(data.index.get_level_values('t')) == {T}
+    assert len(data.columns) == 12
+    common = country.derivation_inputs('::plot_labor::workers-times-days', wave=T)
+    pd.testing.assert_frame_equal(common[data.columns], data)
+    paid = ((served.index.get_level_values('t') == T)
+            & (served.index.get_level_values('source') == 'hired')
+            & served.Wage.notna())
+    marked = served.Derivation.str.contains(ng.W3_GROUP_PAY_KEY, regex=False, na=False)
+    assert (paid == marked).all()
+    for stage, pairs, total in [
+            ('field_management', [('1d', '1e'), ('1g', '1h'), ('1j', '1k')], 57305793),
+            ('harvesting', [('3', '4'), ('6', '7'), ('9', '10')], 28896180)]:
+        terms = [data['sa2q' + d].astype(float) * data['sa2q' + p].astype(float)
+                 for d, p in pairs]
+        expected = pd.concat(terms, axis=1).sum(axis=1, min_count=1)
+        hired = served.xs((T, stage, 'hired'), level=['t', 'stage', 'source'])
+        wage = hired.Wage.droplevel('v').astype(float)
+        expected = expected.droplevel('t')
+        assert expected.index.difference(wage.index).empty
+        assert wage.index.difference(expected.index).empty
+        pd.testing.assert_series_equal(wage, expected.reindex(wage.index),
+                                       check_names=False, check_exact=True)
+        assert wage.sum() == total
 
 
 @pytest.mark.requires_s3

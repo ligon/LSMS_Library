@@ -184,12 +184,13 @@ def test_the_earlier_rounds_and_the_harvest_block(served):
                  & (served.index.get_level_values('stage') != 'field_management')]
     got = old.groupby(['t', 'source']).PersonDays.agg(['size', 'sum'])
     assert {k: tuple(v) for k, v in got.iterrows()} == EARLIER
-    # GH #2142 keys these constructions too. Neither W5-specific key
-    # belongs on an earlier plot. The 632 zeros without a sum stay unkeyed.
+    # The 2,123 W3 harvest pay calculations also carry the Wage key.
+    # Neither W5-specific key belongs on an earlier plot.
     assert old.Derivation.dropna().value_counts().to_dict() == {
         '::plot_labor::weeks-times-days': 15507,
         '::plot_labor::member-day-sum': 22200,
-        PRODUCT_KEY: 13154,
+        PRODUCT_KEY: 13154 - 2123,
+        union_keys([PRODUCT_KEY, ng.W3_GROUP_PAY_KEY]): 2123,
         '::plot_labor::gate-zero': 7894,
     }
     assert old.Derivation.isna().sum() == 632

@@ -8669,7 +8669,15 @@ identify them. The threshold is a prompt for review. The reports are uncapped.
 /Pay before the harvest./  The form asks "Normally, how much in TOTAL would you pay per
 day to the hired men".  =Wage= is therefore days x answer, with no worker count.
 
-* 2026-12-24 -- plot_labor: 2015-16's pay is the whole group's, not one worker's
+* 2026-12-24 -- plot_labor: 2015-16 group pay
+
+Section A2 of the post-harvest agriculture questionnaire (pp. 11 and 15)
+asks for each group's total daily pay in both stages. Each constructed
+=Wage= carries =Nigeria::plot_labor::group-day-pay= alongside any key
+for =PersonDays=. Its =derivation_inputs= give the original pairs for the
+same plot. Before harvest they are =sa2q1d/e=, =sa2q1g/h= and =sa2q1j/k=.
+At harvest they are =sa2q3/4=, =sa2q6/7= and =sa2q9/10=. A group needs both
+days and pay to contribute. The totals are ₦57,305,793 and ₦28,896,180.
 
 The harvest question (q.4, 7, 10) reads "Normally, how much in TOTAL would you pay per
 day to the hired men to work on [PLOT] for harvesting and threshing?".  =Wage= multiplied

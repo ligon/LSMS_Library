@@ -38,8 +38,10 @@ The maintainer approved both stages and the daily group rate on 26 December.
 Flag reports over 180 days in the derivation inputs. Keep the original values
 and document ambiguity in the rates.
 
-### Prior measurements at `f1d2d6fc8`
-Only `t='2016Q1'` moves; every old row is kept and no `Derivation` changes. 62,821 rows become 80,294.
+### Measurements against development at `cfea9c0ae`
+Every old row is retained. Only `t='2016Q1'` changes values. The table grows from
+62,821 to 80,294 rows. Keep all PersonDays keys and attach
+`Nigeria::plot_labor::group-day-pay` to the constructed wages in both stages.
 
 | 2015-16 | before | after |
 |---|---|---|
@@ -50,9 +52,10 @@ Only `t='2016Q1'` moves; every old row is kept and no `Derivation` changes. 62,8
 | `total_labor_days`, sum (2,870 households) | 281,260 | 915,307 |
 | `total_labor_days`, household median | 53 | 182 |
 | harvest `Wage`, sum | 150,643,984 | 28,896,180 |
+| pre-harvest `Wage`, sum | unavailable | 57,305,793 |
 | harvest `Wage`, median above 0 | 18,000 | 6,000 |
 | harvest pay per worker per day, median | 2,000 | 611 (2012-13: 800; 2018-19: 1,000) |
 
-`Wage` changes on 1,890 of the 2,123 hired harvest rows that have one (median ratio 3). The corrected
-figure is a little low, because some 2015-16 answers are probably one worker's pay. No library function
+`Wage` changes on 1,890 of the 2,123 hired harvest rows that have one (median ratio 3).
+Both estimates can be low if respondents quoted one worker's pay. No library function
 computes from `plot_labor.Wage`; `currency.py` lists it as money, so `currency=` calls convert it.

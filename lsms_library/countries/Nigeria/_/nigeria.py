@@ -3573,6 +3573,9 @@ def at_labor_stage(frame, stage):
             .reorder_levels(PLOT_LABOR_INDEX).sort_index())
 
 
+W3_GROUP_PAY_KEY = 'Nigeria::plot_labor::group-day-pay'
+
+
 def _hired_cash_whole_group(df, d_cols, w_cols):
     """Sum of days times daily group pay. Missing if no group reports both."""
     total = pd.Series(0.0, index=df.index)
@@ -3582,6 +3585,15 @@ def _hired_cash_whole_group(df, d_cols, w_cols):
         total = total.add(pay.fillna(0.0), fill_value=0.0)
         any_pay = any_pay | pay.notna()
     return total.where(any_pay, np.nan)
+
+
+def _w3_hired_keys(df, counts, days, wage):
+    """Tag each sum independently. A days/pay pair needs no worker count."""
+    from lsms_library.derivations import union_keys
+    keys = _mwc_keys(df, counts, days)
+    paid = wage.notna()
+    keys.loc[paid] = keys.loc[paid].map(lambda k: union_keys([k, W3_GROUP_PAY_KEY]))
+    return keys
 
 
 # 2015-16's questions on the work between planting and harvesting: family
@@ -3601,14 +3613,15 @@ def plot_labor_w3_field(t, df):
     men", so the pay of the group is days * answer.
     """
     other = _mwc_days_direct(df, W3_FIELD_OTHER)
+    wage = _hired_cash_whole_group(df, W3_FIELD_HIRED[1], W3_FIELD_PAY)
     return _plot_labor_assemble(
         t, df['hhid'], df['plotid'],
         _family_days_wide(df, W3_FAMILY_SLOTS, **W3_FIELD_SLOT),
         _mwc_days(df, *W3_FIELD_HIRED), other,
-        _hired_cash_whole_group(df, W3_FIELD_HIRED[1], W3_FIELD_PAY),
+        wage,
         {LABOR_FAMILY: _family_wide_keys(df, W3_FAMILY_SLOTS, W3_FIELD_SLOT['id_t'],
                                           W3_FIELD_SLOT['d_t']),
-         LABOR_HIRED: _mwc_keys(df, *W3_FIELD_HIRED),
+         LABOR_HIRED: _w3_hired_keys(df, *W3_FIELD_HIRED, wage),
          LABOR_OTHER: line_keys(other.notna(), {MEMBER_DAY_SUM: True})})
 
 
@@ -3627,7 +3640,8 @@ def plot_labor_wide(t, df, slots=('a', 'b', 'c', 'd'), group_pay=False):
     wage = (_hired_cash_whole_group(df, days, rates) if group_pay
             else _hired_cash(df, counts, days, rates))
     keys = {LABOR_FAMILY: _family_wide_keys(df, slots),
-            LABOR_HIRED: _mwc_keys(df, counts, days),
+            LABOR_HIRED: (_w3_hired_keys(df, counts, days, wage) if group_pay
+                          else _mwc_keys(df, counts, days)),
             LABOR_OTHER: line_keys(other.notna(), {MEMBER_DAY_SUM: True})}
     return _plot_labor_assemble(t, df['hhid'], df['plotid'],
                                 family, hired, other, wage, keys)
@@ -3734,7 +3748,7 @@ def plot_labor_inputs(wave=None):
     slots = [f'sa2q1{let}' for let in W3_FAMILY_SLOTS]          # harvest
     slots += [f'sa2q1b_{let}' for let in W3_FAMILY_SLOTS]      # 2015-16, before it
     wide = [f'{slot}{n}' for slot in slots for n in (1, 2, 3)]
-    wide += [c for cols in (*W3_FIELD_HIRED, W3_FIELD_OTHER) for c in cols]
+    wide += [c for cols in (*W3_FIELD_HIRED, W3_FIELD_PAY, W3_FIELD_OTHER) for c in cols]
     wide += [f'sa2q{n}' for n in range(2, 11)] + [f'sa2q12{g}' for g in 'abc']
     split = ['indiv', 'sa2aq1b'] + [f'sa2bq{n}' for n in range(2, 11)]
     split += [f'sa2bq{n}{g}' for n in (14, 15) for g in 'abc']
@@ -3763,6 +3777,15 @@ def plot_labor_inputs(wave=None):
             return hired
         frames.append(hired.droplevel(['stage', 'source']))
     return pd.concat(frames)
+
+
+def inputs_w3_group_pay(wave=None):
+    """Both stages' days and daily group pay on the same plot record."""
+    if wave not in (None, '2015-16', '2016Q1'):
+        raise KeyError(f'Group pay applies only to 2015-16, got {wave!r}')
+    fields = [*W3_FIELD_HIRED[1], *W3_FIELD_PAY,
+              'sa2q3', 'sa2q6', 'sa2q9', 'sa2q4', 'sa2q7', 'sa2q10']
+    return plot_labor_inputs('2015-16')[fields]
 
 
 # W5 (2023-24) post-harvest labour, GH #2005.  Only the HIRED block is served.
