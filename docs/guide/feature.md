@@ -120,10 +120,11 @@ goods or services. Check its period separately. In 2018-19 and 2021-22,
 482 of 939 positive allowances have a different period from the wage.
 
 ```python
+import lsms_library as ll
+
 jobs = ll.Feature('labor')(['Ethiopia'], waves=['2018-19', '2021-22'])
 paid = jobs.loc[jobs.Earnings.gt(0)]
 paid.groupby(['t', 'job', 'EarningsUnit'], dropna=False, observed=True).size()
-fx = ll.convert(jobs, 'FX', columns=['Earnings', 'OtherPay'])
 ```
 
 The two interviews contain 4,591 positive wage payments with a known period
@@ -143,10 +144,40 @@ and basis of pay can also differ. Uganda reports a set rate, and GhanaLSS
 includes links from an annual job to the same job in the past week.
 `Feature('labor')` leaves amounts in their original currencies even with
 `numeraire=`. The Country method rejects that keyword. For Ethiopia, pass
-**both** columns to `ll.convert` as above. Its automatic column selection
+**both** columns to `ll.convert`. Its automatic column selection
 currently converts `Earnings` alone, leaving `OtherPay` in birr. Lowercase
 `currency` labels the conversion target. Uppercase `Currency` continues
 to identify the original currency.
+
+**Choose the date for the exchange rate.** The default lookup uses
+`interview_date` where available. In Ethiopia, 2018-19 dates come from
+household interviews. In 2021-22 the available dates come from the
+post-harvest visit to farm holders. Neither records the day of payment.
+Some dates fall outside fieldwork, and a missing date uses 1 January
+of the first year in the wave label. **Of the 2,030 positive wages in
+2021-22, 1,813 use the 2021 fallback, 213 use the 2022 rate and four use
+the 2014 rate** with the default lookup below.
+
+```python
+money = ['Earnings', 'OtherPay']
+fx = ll.convert(jobs, 'FX', columns=money)
+```
+
+For a comparison at one rate per wave, choose reference dates explicitly.
+This example uses 1 January 2019 and 1 January 2022 to compare the annual
+rates for those years. Substitute dates appropriate to your analysis.
+Supply a date for every household and wave to avoid the fallback.
+
+```python
+import pandas as pd
+
+reference = {'2018-19': pd.Timestamp('2019-01-01'),
+             '2021-22': pd.Timestamp('2022-01-01')}
+keys = jobs.index.to_frame(index=False)
+dates = {(str(i), str(t)): reference[t] for i, t in zip(keys['i'], keys['t'])}
+fx_by_wave = ll.convert(jobs, 'FX', columns=money,
+                        interview_dates={'Ethiopia': dates})
+```
 
 ### Reported crop revenue and harvest valuation
 

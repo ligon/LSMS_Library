@@ -96,3 +96,18 @@ country notes record these details and per-job counts.
   of the 31 existing Ethiopian tables and 155 wave builds. The additional
   table and its five waves leave every other country and all 55 build
   and 38 framework import fingerprints unchanged.
+
+## §8 Dating the explicit conversion
+
+A replay of the guide on the two later rounds showed how much the date
+source matters. The household module records no wage payment day.
+The 2021-22 lookup draws on the farm holder's visit and 1,813 of 2,030
+positive wages use a nominal 2021 date. Four use a date in 2014. The
+country note records every FX factor used by the wage and allowance
+answers. Supplying 2019 and 2022 reference dates in an example changes
+the factors on four and 1,817 positive wages respectively. These are
+analyst choices. Neither the automatic lookup nor any date is changed.
+
+The synthetic conversion test now supplies an empty interview map and
+refuses a real interview lookup. Its earlier form needlessly attempted
+to load survey dates for invented keys.

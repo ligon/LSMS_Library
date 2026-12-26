@@ -144,10 +144,17 @@ def test_all_period_labels_and_code_without_label():
         assert table[column + 'Code'].tolist() == list(range(1, 10))
 
 
-def test_standalone_conversion_can_target_both_amounts():
+def test_standalone_conversion_can_target_both_amounts(monkeypatch):
+    def unexpected_lookup(*args, **kwargs):
+        pytest.fail('synthetic pay conversion attempted a survey date lookup')
+
+    monkeypatch.setattr('lsms_library.conversion._interview_dates', unexpected_lookup)
     rows = pay.labor(forms(dict(main_gate=1, main_pay=300, main_other=20),
                            dict(main_gate=1)))
-    converted = ll.convert(rows, 'FX', country='Ethiopia', columns=['Earnings', 'OtherPay'])
+    # These synthetic households have no survey interview. Skip the
+    # automatic interview_date read and request wave-nominal dates.
+    converted = ll.convert(rows, 'FX', country='Ethiopia',
+                           columns=['Earnings', 'OtherPay'], interview_dates={})
     assert converted.Currency.tolist() == ['ETB', 'ETB']
     assert converted.currency.tolist() == ['FX', 'FX']
     assert converted.Earnings.iloc[0] != 300 and converted.OtherPay.iloc[0] != 20

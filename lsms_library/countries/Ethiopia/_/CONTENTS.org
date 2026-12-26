@@ -8465,3 +8465,26 @@ weekly-hours caveat under #2161 above concerns =people_last7days=.
 In 2013-14 two =hh_s4q15= and one =hh_s4q26= answers in the annual job
 blocks are 99. These have no missing-code decision. They remain 99, and
 two 2011-12 wage payments of 999 remain 999.
+
+** Exchange rates on an explicit conversion
+
+=Currency= records the original ETB denomination. =labor= serves native
+payments. To convert wages and allowances together, supply both names
+to =ll.convert=. Its automatic column selection covers =Earnings= alone.
+The lowercase =currency= field identifies the conversion target.
+
+Neither the household date in 2018-19 nor the farm holder's post-harvest
+date in 2021-22 dates the payment. With the ordinary =interview_date=
+lookup (see #1038 above), the FX factors below are in birr per dollar.
+
+| Positive wages | Rate for 2019 or 2022 | Nominal fallback | Out-of-window factor |
+|-
+| 2018-19, 2561 | 2557 at 29.070 (2019) | 3 at 27.429 (2018) | 1 at 19.586 (2014) |
+| 2021-22, 2030 | 213 at 51.756 (2022) | 1813 at 43.734 (2021) | 4 at 19.586 (2014) |
+
+The same lookup applies to positive allowances. In 2018-19, 499 use
+the 2019 factor and one the 2014 factor. In 2021-22, 38 use 2022,
+400 use 2021 and one uses 2014. The first three interviews have no
+=interview_date= table and fall back to 1 January in the first year
+of the wave label. A caller can supply explicit =(i, t)= reference
+dates for a particular comparison. The Feature guide shows an example.
