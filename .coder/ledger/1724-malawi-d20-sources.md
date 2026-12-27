@@ -50,4 +50,11 @@ release for the comparison.
 
 ### Phase 3 — verification
 
-Pending released-data checks.
+On `a2c557881`, all 216 tests passed without skips in the new
+`test_gh1724_malawi_d20_sources.py` and the existing #1724 modern crop
+and code 49, #1228 cowpea label, #2457 crop unit text and #856 Malawi
+unit text modules. The aggregate checks include all 36,405 G harvests
+and 8,786 I sales, using the country ID walk for retained panel records.
+Build fingerprints matched development across 601 country tables, 2,578
+wave entries (including 30 null in both), 56 transform entries and 38
+framework entries. The full repository suite was outside this check.
