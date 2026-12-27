@@ -53,6 +53,52 @@ def _report(doc):
                 value=doc["value"], quantity=doc["quantity"])
 
 
+_HARVEST_CHECKS = (
+    "kg_per_unit", "KgFactorSource", "kg_label", "kg_label_ratio", "kg_used_off_label",
+    "kg_survey", "kg_survey_off_label", "kg_reported_refused", "kg_reported_refused_reason",
+    "kg_shipped_refused", "kg_shipped_refused_reason", "kg_shipped_refused_source",
+)
+
+
+def _with_harvest_checks(report, factors, source_index):
+    """Attach caller-supplied harvest diagnostics to the selected sales (GH #2128)."""
+    if not isinstance(factors, pd.DataFrame):
+        raise TypeError("Supply the DataFrame returned by harvest_kg_factors")
+    if not factors.columns.is_unique or not set(_HARVEST_CHECKS).issubset(factors.columns):
+        raise ValueError("Expected the diagnostic columns from harvest_kg_factors")
+    idx = factors.index
+    if not isinstance(idx, pd.MultiIndex) or not idx.is_unique:
+        raise ValueError("harvest_factors requires unique multi-level crop keys")
+    keys = report.index
+    if "country" not in idx.names:
+        # The sale fit prepends country to a Country table. Only undo that
+        # for an unambiguous source, even when the caller filters the report.
+        countries = source_index.get_level_values("country").unique()
+        if len(countries) != 1 or factors.attrs.get("country", countries[0]) != countries[0]:
+            raise ValueError("harvest_factors must identify the same country as the sale report")
+        keys = keys.droplevel("country")
+    if idx.nlevels != keys.nlevels or set(idx.names) != set(keys.names):
+        raise ValueError("harvest_factors must have all the original crop index levels")
+    # Keep every native coordinate. A household can have several plots,
+    # seasons or reports of the same crop. Unsold harvests need no sale.
+    pos = idx.get_indexer(keys.reorder_levels(idx.names))
+    if (pos < 0).any():
+        raise ValueError("harvest_factors is missing a selected sale key")
+
+    checks = factors.loc[:, list(_HARVEST_CHECKS)].iloc[pos].copy()
+    checks.index = report.index
+    # Both upstream flags use False for untested rows. Distinguish these
+    # from an observed ratio inside the band. A volume states no mass.
+    checks["kg_used_off_label"] = checks.kg_used_off_label.astype("boolean").where(
+        checks.kg_label_ratio.notna())
+    checks["kg_survey_off_label"] = checks.kg_survey_off_label.astype("boolean").where(
+        checks.kg_survey.notna() & checks.kg_label.notna())
+    checks = checks.add_prefix("harvest_")
+    if not report.columns.intersection(checks.columns).empty:
+        raise ValueError("The sale report already contains harvest diagnostic columns")
+    return report.assign(**checks)
+
+
 def _record_claims(view, evidence, training, independent):
     """Check explicit groups and repeated bills even when the role name changes."""
     for idx, state, group in zip(evidence.index, evidence.evaluation, evidence.group):
@@ -260,13 +306,22 @@ class Metrology:
         parts = [getattr(f, table)(targets).drop(columns="fit_id") for f in fits]
         return pd.concat(parts, keys=ids, names=["fit_id"])
 
-    def measurements(self, table, *, role, countries=None, waves=None):
+    def measurements(self, table, *, role, countries=None, waves=None, harvest_factors=None):
         """Original records alongside predictions for one role, on the original index.
 
         Coded, physically measured and price-equivalent quantities occupy
         separate columns. Only held-out or external bills with a supported
         positive count and price can receive a validation ratio.
+
+        For crop sales, pass the result of ``harvest_kg_factors`` on the same
+        native table as ``harvest_factors``. Columns prefixed ``harvest_``
+        show the factor used, the harvest label comparison, the separate
+        survey-total check and refused candidates. Untested label comparisons
+        have missing flags. All selected sales must match on their full keys.
+        These annotations are supplied at read time and stay outside the fit.
         """
+        if harvest_factors is not None and (table, role) != ("crop_production", "sale"):
+            raise ValueError("harvest_factors applies only to crop_production sales")
         doc = json.loads(self._payload)
         # The attached reports can dominate the file. Decode it once for
         # both lookups and release the raw records before joining annotations.
@@ -329,7 +384,10 @@ class Metrology:
             physical_quantity=usable * k.factor.where(k.factor_status.eq("weighed")),
             equivalent_quantity=equivalent_count * k.price_equivalent,
             check_status=why, check_ratio=ratio)
-        return self._identified(out, meta)[list(rows) + MEASURES]
+        report = self._identified(out, meta)[list(rows) + MEASURES]
+        if harvest_factors is not None:
+            return _with_harvest_checks(report, harvest_factors, spec["rows"].index)
+        return report
 
     @staticmethod
     def ladder(*, inference="median_price_ratio"):
