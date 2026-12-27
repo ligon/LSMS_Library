@@ -360,7 +360,18 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         '_/categorical_mapping.org': '6f4f1773a769606bf3263dc4dd3118df7fccd69438e0038381a52c579f069261',
     }
     for rel, digest in protected.items():
-        assert hashlib.sha256((COUNTRY / rel).read_bytes()).hexdigest() == digest, rel
+        source = (COUNTRY / rel).read_bytes()
+        if rel == '_/data_scheme.yml':
+            # #2210 adds only the unit of sale to crop_production. Check the
+            # complete insertion and keep the original digest for the rest.
+            sold = b'    Quantity_sold: float\n'
+            unit = (b'    # The sale has its own unit (s16cq16b) on this plot-crop row.\n'
+                    b'    Unit_sold:\n'
+                    b'      type: str\n'
+                    b'      optional: true\n')
+            assert source.count(sold + unit) == 1
+            source = source.replace(sold + unit, sold)
+        assert hashlib.sha256(source).hexdigest() == digest, rel
     text = (COUNTRY / '2018-19' / '_' / 'data_info.yml').read_text(encoding='utf-8')
     block = text.split('\nfood_acquired:\n', 1)[1].split('\nassets:', 1)[0]
     assert '    file: s07b_me_sen2018.dta\n' in block
