@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """Shared build-path code for the EHCVM 2018+ (WAEMU/UEMOA) waves.
 
-Eight countries field the *same* instrument -- Togo, Benin, Guinea-Bissau,
-Senegal, Mali, Niger, Burkina Faso and Cote d'Ivoire -- across twelve waves,
-and their ``food_acquired`` blocks in ``data_info.yml`` are byte-for-byte the
-same shape.  Code that is genuinely shared between them lives here rather than
-being copied twelve times into ``<wave>/_/mapping.py``.
+Togo, Benin, Guinea-Bissau, Senegal, Mali, Niger, Burkina Faso and Côte
+d'Ivoire share the EHCVM instrument. Both rounds use the sample helpers
+below. The original food checks in GH #876 covered twelve waves.
 
 Deliberately NOT in :mod:`lsms_library.build_transforms`: nothing here is
 ``@build_transform``-tagged, so it costs no corpus-wide re-warm.  A wave's
@@ -810,22 +808,25 @@ def inputs_last_purchase(country: str, wave: str) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
-# sample.strata: the documented stratum, region x milieu (GH #812)
+# sample.strata: the library's region x milieu label (GH #812, #1575, #1577)
 # ---------------------------------------------------------------------------
 #
-# Used by Senegal, Mali, Niger and Burkina Faso.  Benin, Togo, Guinea-Bissau and
-# Cote d'Ivoire serve the region alone (`strata: s00q01`) and do not import this.
-# No EHCVM household file records a stratum; the BIDs say it is the combination
-# of region and area of residence.  Labels and never codes: `s00q01` 1 is Boucle
-# du Mouhoun in Burkina's 2018-19 cover and Hauts-Bassins in its 2021-22 cover.
+# All eight EHCVM surveys use both cover labels in both rounds.  Check each
+# wave's served_strata record in _/sampling.yml for the exact derivation.
+# The survey design needs separate evidence.  Even the codes can change
+# meaning between rounds.  In Burkina Faso, s00q01 = 1 means Boucle du
+# Mouhoun in 2018-19 and Hauts-Bassins in 2021-22.
 
 #: The cover-page variables a stratum is built from: region, then milieu.
 STRATUM_RAW_VARIABLES = ("s00q01", "s00q04")
 
 
 class StratumError(Exception):
-    """A wave's ``strata`` cannot be served: a code where a label belongs, or a
-    cluster holding two strata.
+    """A stratum failed a check required by the wave.
+
+    The shared formatter requires labels. Niger's 2014-15 cluster lookup
+    also requires one stratum per cluster. Household-level cover labels can
+    vary within a cluster, as in Côte d'Ivoire's 2018-19 EHCVM.
 
     Subclasses ``Exception``, not ``ValueError``.  ``Country._join_v_from_sample``
     catches ``ValueError`` and logs it at INFO, so a refusal in ``sample()`` would
@@ -837,18 +838,17 @@ class StratumError(Exception):
 
 
 def stratum_derivation_key(country: str) -> str:
-    """The registry key for one country's region x milieu ``strata``."""
+    """Default key. Côte d'Ivoire 2021-22 registers its uppercasing separately."""
     return f"{country}::sample::region-milieu-stratum"
 
 
 def derive_region_milieu_stratum(region, milieu):
     """``'<region label> <milieu label>'``, as the cover page writes them.
 
-    NA where either is missing or blank.  A number is REFUSED: a code that lost
-    its value label would otherwise be served as a label, and codes do not carry
-    across waves.  Region spellings are left as the file has them here; the
-    country's ``#+name: strata`` table folds them at read time, row for row its
-    ``Region`` table, so the region part of ``strata`` is ``cluster_features.Region``.
+    Missing or blank inputs give NA. A numeric input raises ``StratumError``
+    because the same code can carry different labels in different waves.
+    This function strips surrounding whitespace. Wave formatters and any
+    country-specific mappings determine the spelling returned to callers.
 
     No options, by design (``SkunkWorks/derived_values.org``).  A user who wants
     another stratification re-derives it from ``Country(c).derivation_inputs(key)``.
