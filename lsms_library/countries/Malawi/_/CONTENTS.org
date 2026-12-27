@@ -1596,6 +1596,10 @@ dry-season or tree crops.
 
 * 2026-11-26 -- 2024-25 crop_production covers rainy harvest and sales (GH #1724 / #1275)
 
+/Historical scope./ The 2026-12-06 entry below adds perennial P/Q. The
+2026-12-24 decision in the GH #2457 entry above extends written-unit
+recovery to rainy G/I. See the 2026-12-27 check below for current counts.
+
 The 2024-25 producer reports the rainy-season G13 actual harvest and Module I
 household-crop sales only. It keeps IHS6 in full for the 815 refresh interviews
 shared with IHPS and includes distinct retained IHPS interviews. The cover
@@ -1616,6 +1620,52 @@ rows. G and I retain separate native codes 48 / 49 for the two Other slots and
 code 50 directly names =Cowpea (Khobwe)=. Neither D text nor the legacy
 unit-text recodes are used. No conversion, sampling-weight, or historical
 crop decisions follow from this coverage.
+
+* 2026-12-27 -- 2024-25 D20 ranks, crop names and rainy units (GH #1724)
+
+The joint agriculture enumerator manual (pp. 11 and 19) ties the crops
+listed in G to D20 on the same plot. The two v01 releases differ in how
+they record the second Other crop. The following counts use the household,
+garden and plot in each release. The last row overlaps the first.
+
+| Release             | D plots | G lines |   G48 | G49 | Both |
+|---------------------+---------+---------+-------+-----+------|
+| IHS6                |  18,783 |  31,745 | 1,034 | 204 |  160 |
+| IHPS retained       |   2,871 |   4,660 |   120 |  22 |    7 |
+| IHPS copies omitted |   1,306 |   2,179 |    57 |   4 |    2 |
+
+Every G line has exactly one matching crop among the five ranked fields
+=ag_d20a= through =ag_d20e= except the panel G49 lines. Those have none.
+Panel =ag_d20__49= is positive on exactly the 22 retained G49 plots, zero
+on the 2,781 other retained plots with a G record and missing on the 68
+without G. In each release a nonblank =ag_d20_oth= coincides with G48 and
+a nonblank =ag_d20b_oth= with G49.
+
+The 815 shared interviews let us compare all 1,306 D plots directly.
+On four plots IHS6 has code 49 in a rank which is blank in the IHPS
+copy. On all four the panel auxiliary equals that rank's position in
+IHS6. All other ranks agree. The second write-ins differ on three of
+the four pairs. One difference remains after normalizing case and
+whitespace. IHS6 supplies the entire shared interview. The retained
+panel has no IHS6 copy for this check. These comparisons give no rule
+for reconstructing a missing rank or assigning a written name. R41
+still needs the producer's panel v01 export definition and write-in
+binding.
+
+The earlier 106 / 17 count for a single first text matching the older
+cowpea rule included 11 omitted copies in the 17. Six are retained.
+The seven IHS6 matches on the second text include four with that text
+alone and three with both fields filled. The 273 panel G lines on code
+50 include 76 omitted copies. G and I keep both Other codes and use
+the reported code 50 for cowpea, with no crop-text derivation.
+
+The later GH #2457 decision supersedes the earlier hold on reading
+=ag_g13b_oth= and =ag_i02b_oth=. The existing GH #856 rule recognizes
+units on 73 of 510 G lines and 13 of 143 positive I records coded 13.
+The other 437 and 130 retain =Other (Specify)= as their unit. See the
+GH #2457 entry above for the separate weight calculation. All 8,786
+positive I records still use =Farm-level=. Dry-season production remains
+outside this table.
 
 * 2026-12-06 -- 2024-25 perennial harvest and sales (GH #1724)
 
