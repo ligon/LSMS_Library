@@ -341,6 +341,35 @@ class TestServed:
         assert over.groupby(['t', 'season']).size().to_dict() == {('2009-10', 'B'): 33}
         assert over['Percent'].max() == 320
 
+    def test_loss_notes_match_released_q16_and_served_percent(self, served):
+        """Read Q16 independently of CROP_USES, including both wide condition slots."""
+        from lsms_library.local_tools import get_dataframe
+
+        flat, _ = served
+        records = flat.attrs[U.ATTRS_KEY]['Uganda']
+        assert '33 visit B answers to a5bq16' in records['2009-10']['note']
+        lost = flat[flat['use'].eq('lost')]
+        total = 0
+        for wave in WAVES:
+            counts = []
+            for visit, path in sorted(ug._agsec5_paths(wave).items()):
+                raw = get_dataframe(path, convert_categoricals=False, missing_codes=False)
+                q16 = raw.filter(regex=rf'^[as]5{visit.lower()}q16(?:_\d+)?$')
+                rows = lost[lost['t'].eq(wave) & lost['season'].eq(visit)]
+                if (wave, visit) == ('2018-19', 'A'):
+                    assert len(q16.columns) == 0 and rows.empty
+                    continue
+                assert len(q16.columns) == (2 if wave in ('2018-19', '2019-20') else 1)
+                raw_count = int((q16.gt(0) & q16.le(1)).sum().sum())
+                low = rows['Percent'].gt(0) & rows['Percent'].le(1)
+                assert low.sum() == raw_count, (wave, visit)
+                assert rows.loc[low, 'Response'].eq('reported').all()
+                total += raw_count
+                counts.append(f'{raw_count} in visit {visit}')
+            statement = ' and '.join(counts)
+            assert f'Q16 (lost) answers in (0, 1] was {statement}.' in records[wave]['note']
+        assert total == 250
+
     def test_uses_beside_no_harvest_quantity(self, served):
         """The count the ruling asks for: a positive use, and Q6 blank or 0."""
         flat, harvest = served

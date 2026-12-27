@@ -10852,6 +10852,22 @@ damaged entries, not percentages: 31 of them are only 111, 113, 121, 122, 161, 1
 one unit throughout), the loss equals that part, to within 2%, as a quantity only in 186, as a percentage only in 95, either way in
 29 and neither way in 413.  Every form asks for a percentage, and =Percent= serves the answer as one.
 
+*Q16 answers above zero and at most one.*  The released AGSEC5A and AGSEC5B files contain
+250 such answers, counting each recorded condition slot.  The values alone cannot tell us
+whether respondents meant fractions.  =Percent= keeps the answers as recorded.  Read the
+counts for each wave in =frame.attrs['crop_disposition_uses']['Uganda'][wave]['note']= on
+the =crop_disposition= frame.  These are counts for the full release, even on a subset.
+
+| Wave    | Visit A       | Visit B |
+|---------+---------------+---------|
+| 2009-10 |            44 |      46 |
+| 2010-11 |            18 |      22 |
+| 2011-12 |            15 |       3 |
+| 2013-14 |            51 |      17 |
+| 2015-16 |             9 |       5 |
+| 2018-19 | undistributed |      11 |
+| 2019-20 |             6 |       3 |
+
 *99999 in the 2010-11 visit-A seed question* (=a5aq15=, 28 records): served =coded=, with no quantity.  It
 is an unexplained code.  In support, not proof: the visit-B form (p. 17) tells the interviewer to write 99999
 where there was no harvest and no loss, the visit-A form (p. 11) does not; 26 of the 28 have a blank harvest
