@@ -45,4 +45,13 @@ fields still require a separate decision. No yield or parcel link is implied.
 
 ### Phase 3 — verification
 
-Pending the isolated test and integration checks.
+- `test_wave_decodes_cycle_area_before_combining_seasons` — OK (§§2–5).
+  The six tests without credentials passed. A second selection of 399 tests
+  covering the live 3E source, dry-season harvests, missing codes and schema
+  checks passed with no skips. The synthetic test includes a repeated line,
+  a rainy record with the same line number, both retained codes and the 999
+  decode. The three-cycle harvest grows while the area stays fixed.
+- `cycle_area_native` notes — OK (§§3–4). The comments and schema description
+  now distinguish the reader from the common tail. There are no runtime
+  changes. The configuration comments move 27 Niger country and 108 Niger
+  wave cache hashes, the same set affected by #2335. Shared hashes agree.
