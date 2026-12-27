@@ -2161,6 +2161,8 @@ Columns:
         Ethiopia applies the gate to the stated total for one gift type.
         In Malawi a negative child eligibility screen gives a blank receipt
         answer. Each plain No to a receipt question gives gate-no.
+        A recorded amount with a blank or unrecognized screen is
+        reported, with the screen retained in Routing.
         Tanzania checks for a numbered sender or sender details as well as
         amounts before assigning gate-no. See the transfers guide.
       spellings:

@@ -244,14 +244,18 @@ are local to an interview. `LineFromOrder` marks rows numbered by file
 order. A household without eligible children has one `children` row
 with `Routing="skipped-after-no"`. Its `Received` and amounts stay
 blank. A plain No to a receipt question gives zero for that question
-only. Use `Response` to find contradictory and missing answers.
+only. Five amounts in 2010–11 accompany blank or unrecognized receipt
+answers. Their `Response` is `reported`, `Received` stays blank and
+`Routing` identifies the reason.
 
 For each child, `InKind` is the reported 12-month goods value. `Cash`
 uses the 12-month amount when present and otherwise the monthly amount.
 `BothPeriods` flags 701 pairs, including 28 with positive monthly cash
 and zero over 12 months. Of the 1,013 Yes answers with neither amount,
 991 occur in 2024–25. An amount received outside banks may cover only
-part of a transfer. It cannot supply a missing total.
+part of a transfer. It cannot supply a missing total. `NonbankConflict`
+marks 1,829 positive entries after No to using that channel and 85
+after No to receiving cash. The latter have no currency or cash total.
 
 The following retrieves both reported periods before conversion.
 

@@ -93,6 +93,25 @@ def test_child_details_after_no_and_out_of_list_codes():
     assert child.index.get_level_values('transfer_obs').unique().tolist() == ['child-row-1']
     assert pd.isna(child.iloc[0].Received) and child.iloc[0].Cash == 10
     assert child.iloc[0].Routing == 'unrecognized' and child.iloc[1].InKind == 3
+    assert child.iloc[0].Response == 'reported'
+
+
+def test_missing_gate_preserves_zero_and_distinguishes_absent_amount():
+    data = tr.private_transfers(_sections(
+        {'o00': 1, 'o11': None, 'o14': None, 'o15': None, 'o17': 0}))
+    child = data.loc[data.ChildScreen.notna()]
+    assert len(child) == 2 and child.Received.isna().all()
+    assert child.Routing.eq('unanswered').all()
+    assert child.xs('cash', level='asked').Response.item() == 'blank'
+    goods = child.xs('in_kind', level='asked')
+    assert goods.Response.item() == 'reported' and goods.InKind.item() == 0
+
+
+def test_child_cash_before_the_child_questions():
+    data = tr.inputs_child_cash('2004-05')
+    assert data.empty
+    assert data.index.names == ['t', 'i', 'asked', 'transfer_obs']
+    assert str(data.Selected.dtype) == 'boolean'
 
 
 def test_fail_on_an_absent_section_or_a_duplicate_child():

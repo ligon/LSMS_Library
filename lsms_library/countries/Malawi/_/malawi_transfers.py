@@ -70,7 +70,9 @@ def _respond(rows, recorded, zero, *, other_evidence=False):
     derive = no & ~conflict
     response = pd.Series('blank', index=rows.index, dtype='string')
     response.loc[yes] = 'gate-yes-blank'
-    response.loc[yes & recorded] = 'reported'
+    # A recorded amount survives a blank or unrecognised screen (O, 2010).
+    # Routing preserves the screen and an explicit No takes precedence below.
+    response.loc[recorded] = 'reported'
     response.loc[conflict] = 'contradicts-gate'
     response.loc[derive] = 'gate-no'
     rows['Response'] = response
@@ -293,4 +295,8 @@ def inputs_gift_parts(wave):
 
 
 def inputs_child_cash(wave):
+    if wave == '2004-05':
+        # Only the joint household gift question exists in this round.
+        return pd.DataFrame(index=pd.MultiIndex.from_tuples([], names=_INDEX),
+                            columns=['Selected'], dtype='boolean')
     return _inputs(wave, _PERIOD)

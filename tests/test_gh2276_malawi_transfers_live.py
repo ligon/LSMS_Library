@@ -106,6 +106,16 @@ def test_response_scope_and_ambiguous_inputs(tables):
     assert data.ChildScreenConflict.sum() == 12
     assert data.LineFromOrder.sum() == 7744
     assert data.NonbankConflict.sum() == 1914
+    conflict = data.loc[data.NonbankConflict.fillna(False)]
+    assert (conflict.Received.eq(False) & conflict.Cash.isna()).sum() == 85
+    assert conflict.Received.eq(True).sum() == 1829
+    unknown = data.loc[data.Received.isna() & data[['Cash', 'InKind']].notna().any(axis=1)]
+    assert len(unknown) == 5 and unknown.Response.eq('reported').all()
+    assert set(unknown.index.get_level_values('t')) == {'2010-11'}
+    invalid = unknown.loc[unknown.Routing.eq('unrecognized')]
+    assert len(invalid) == 4
+    assert invalid.Cash.gt(0).sum() == 1 and invalid.InKind.eq(0).sum() == 3
+    assert unknown.loc[unknown.Routing.eq('unanswered'), 'InKind'].item() > 0
     assert data.OffPeriodRoute.sum() == 21
     assert data.PartialAmount.sum() == 276
     assert data.SplitStatus.value_counts().to_dict() == {

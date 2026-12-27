@@ -532,7 +532,9 @@ the year only. Keep six lines with child details despite a negative
 eligibility screen. A pure skip has unknown =Received= with
 =Routing= set to =skipped-after-no=. In 2010, one cash gate and three
 in-kind gates use unrecognised codes. Keep the amounts. A further
-blank in-kind gate accompanies a positive amount.
+blank in-kind gate accompanies a positive amount. All five have
+=Response= set to =reported=, including three explicit zeros. Their
+=Received= remains unknown and =Routing= records the screen.
 
 O11 and O15 are distinct cash and goods questions. Of 701 children
 with both O13 monthly and O14 annual cash amounts, 349 have a 12-fold
@@ -541,9 +543,11 @@ the stated annual amount if present, otherwise the monthly amount.
 The 2024 O12 frequency codes changed. Among children with neither
 amount despite a Yes in 2024, 509 are annual senders, 451 twice-yearly
 senders and 31 use Other. Keep all 991 blank. A nonbank component exists
-for 440 of these and cannot supply the total. In 2016 a positive nonbank
-entry without currency follows 85 No answers. Flag the conflicts and
-leave =Cash= missing. Never add the component to an amount.
+for 440 of these and cannot supply the total. =NonbankConflict= marks
+1,914 positive amounts without a matching Yes to O14_2. In 2016 and
+2019, 1,829 follow a No to O14_2. The other 85 in 2016 follow a No to
+cash receipt in O11 and a blank O14_2. These 85 have no currency and
+=Cash= stays missing. Never add the component to an amount.
 
 Use =derivation_inputs= with the =Malawi::private_transfers::= keys
 =gate-zero=, =gift-parts= and =child-cash= for the original fields.
