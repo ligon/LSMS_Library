@@ -8,6 +8,7 @@ import yaml
 from lsms_library import Country, country, local_tools
 from lsms_library.countries.Tanzania._ import tanzania_geovariables as geo
 from lsms_library.countries.Tanzania._ import tanzania_nps_plots as plots
+from lsms_library.source_access import WaveSources
 
 
 # Independent, source-specific expectations. The member paths below are
@@ -224,18 +225,20 @@ def test_w3_household_only_corrections_preserve_source_and_raw_input_walk(monkey
 
     # The input reader follows the same admission rules. The framework
     # walks the UPD number once and leaves the original answer untouched.
-    def selected(w, path, columns, checksum):
-        assert w.year == wave
-        if path == "upd4_hh_a.dta":
+    def selected(sources, path, columns, *, checksum):
+        assert sources._wave.year == wave
+        if path == "Data/upd4_hh_a.dta":
             assert checksum == "dd8133164050755f4e2e33d37f08daa3"
             assert tuple(columns) == ("round", "r_hhid")
             return cover
-        assert path == "NPS-R3/HouseholdGeovars_Y3.dta"
+        assert path == "Data/NPS-R3/HouseholdGeovars_Y3.dta"
         assert checksum == "255b31633e2b54ec44f9d7fc45ce62b5"
         assert list(columns) == ["y3_hhid", *HH_FIELDS]
         return raw
 
-    monkeypatch.setattr(geo, "_read_selected", selected)
+    # The derivation registry loads a fresh copy of the country module by
+    # path. Intercept the source reader common to both copies.
+    monkeypatch.setattr(WaveSources, "read", selected)
     monkeypatch.setattr(Country, "updated_ids", property(lambda self: walk))
     c = Country("Tanzania", preload_panel_ids=False)
     record = c.derivations("household_geovariables")[key]
