@@ -35,6 +35,8 @@ def test_two_jobs_hours_alone_and_job_screen(wave):
     assert out.Currency.eq('XOF').all()
     m = out.xs('main_12m', level='job')
     assert m.index.tolist() == list('abcde')
+    assert m.EmploymentStatus.dropna().to_dict() == {
+        'a': 'employee', 'b': 'family worker', 'd': 'employee'}
     assert m.EarningsResponse.tolist() == [
         'amount', 'status-conflict', 'no-answer', 'zero', 'status-conflict']
     assert m.Earnings.dropna().to_dict() == {'a': 4000, 'd': 0}
@@ -43,6 +45,7 @@ def test_two_jobs_hours_alone_and_job_screen(wave):
     assert m.JobScreen.isna().all()
     s = out.xs('secondary_12m', level='job')
     assert s.index.tolist() == list('abf')
+    assert s.EmploymentStatus.dropna().to_dict() == {'a': 'employer', 'f': 'employee'}
     assert s.vague.tolist() == [1, 1, 2]
     assert s.EarningsResponse.tolist() == ['not-asked', 'no-answer', 'amount']
     assert s.JobScreen.dropna().to_dict() == {'a': 'Yes', 'b': 'Yes'}

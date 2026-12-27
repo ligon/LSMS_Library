@@ -55,10 +55,29 @@ This decision is an inference. Leave all other questions alone.
 
 The maintainer approved the two jobs, both rounds and samples, status
 categories 1–6 as employees, separate treatment of conflicting entries
-and the salary code above. Check the nine affirmative secondary screens
-without a salary or worker status and the different wording of the
-2021–22 secondary payment label against the questionnaire.
+and the salary code above. Keep nine affirmative secondary screens
+without a salary or worker status, one main record with only hours
+and two Mali secondary jobs missing from the main file. Use the
+questionnaire period for the 2021–22 secondary payment despite the
+annual wording on the data label.
 
 ### Phase 3 — verification
 
-Pending the source, cold, warm, pooled, regression and fingerprint checks.
+Reconstructed each job from the original fields and checked roster,
+Country and Feature keys and values for all 139,945 records. The 14,705
+positive employee salaries include 14,704 with a period. In Niger
+2021–22 one positive salary lacks a period and one positive payment
+with a period belongs to a family worker. Only 18 of 1,084 employee
+zeros have a period. Keep the 3,208 decoded nonresponses distinct from
+zero. Exclude four payments from earnings where status conflicts.
+
+The separate cold and warm checks and 16 regression comparisons
+covered the three samples, rosters, seven-day and date tables and
+the original three labor providers alone and pooled (59,813 jobs).
+Keys and values agree. The audit of a shared native file can now
+mention salary nonresponse on a read for another purpose.
+
+The fingerprint comparison changed 85 existing country and 311
+existing wave hashes in these three countries. Three country tables
+and eleven wave hashes were added, including the older waves without
+a declared job source. No change to shared transform hashes.
