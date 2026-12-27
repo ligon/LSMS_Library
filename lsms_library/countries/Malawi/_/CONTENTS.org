@@ -572,11 +572,10 @@ missing Module X row as NO.  Counts and method:
 
 * 2026-12-21 -- 2016-17 Module F: purchase amounts after a printed "No" skip (GH #2006)
 
-[2026-12-24: =plot_inputs= reads Module F now, by the rule at the end; entry above.]
-Sue (AgW docs owner).  Documentation only; no served value changes.  No
-Malawi table reads Agriculture Module F (other inputs) in any wave: the
-only matches for =ag_mod_f= or =ag_f[0-9]= under =lsms_library/countries/Malawi=
-are DVC sidecars; =plot_inputs= reads Modules D and H.
+*Updated 2026-12-27.*  The original note predated the Module F reader.
+Since 2026-12-24 =plot_inputs= serves the reported purchases and marks
+those recorded after a No.  The published panel form is held.  The
+disagreement is already present in the released files.
 
 *The question.*  The printed IHS4 agriculture questionnaire
 (=2016-17/Documentation/fourth_integrated_household_survey_2016_2017_agriculture_questionnaire.pdf=,
@@ -595,10 +594,18 @@ settles the cross-section's F04 as the unsubsidised-or-credit purchase gate
 the reporter took it to be.  The module also notes "CONCERNING PANEL
 HOUSEHOLDS, ALL QUESTIONS ARE ADMINISTERED IN VISIT 1", and F05 routes a
 non-cross-sectional household to F15-F19, the branch the panel file's
-=ag_f16a= / =ag_f19= fill.  But the panel was fielded under the IHPS 2016
-questionnaire, which is not held, so that the panel's F04 was worded and
-routed as printed is an inference, not a reading; a panel F04 fielded
-differently is one live explanation of the 73% below.
+=ag_f16a= / =ag_f19= fill.
+
+*The panel's published routing.*  Both IHPS catalogues distribute that same
+agriculture form for 2016 ([[https://microdata.worldbank.org/catalog/3819/download/49069][3819]], [[https://microdata.worldbank.org/catalog/2939/download/48104][2939]]).
+Both PDFs match the held PDF byte for byte (MD5
+=15107f083eac4477bd4d25fc0e33fc2b=).  The [[https://microdata.worldbank.org/catalog/3819/download/49087][enumerator manual]], pp. 28–29,
+describes F06–F36 as purchases without coupons, including credit.
+The [[https://microdata.worldbank.org/catalog/3819/download/49085][IHPS 2016 Basic Information Document]], pp. 15–16, assigns the rainy-season
+module to Visit 1.  Its discussion of data checks and skips on pp. 24–26
+does not establish how F04 was programmed or exported.  The held panel
+release is catalogue 3819 v06 (GH #1277).  The [[https://microdata.worldbank.org/catalog/3819/variable/F227/V8068?name=ag_f04][v07 dictionary]] has the same
+F04 counts, including 20,444 missing.
 
 *What the files hold* (counted on 2026-12-21; the panel counts equal
 GH #2006's).  =Panel/ag_mod_f_16.dta=: =ag_f04= is Yes 787, No 1,752.  Of
@@ -609,17 +616,56 @@ is not clean either: 818 rows answer F03 Yes and skip F04 as printed, but
 71 answer F03 Yes and then F04 (36 Yes, 35 No); 1,628 of the positive
 =ag_f19= follow F03 No and 40 follow F03 Yes.
 =Cross_Sectional/ag_mod_f.dta=: F03 Yes skips F04 on all 3,819 rows; F03
-No gives F04 Yes 6,949, No 3,609, blank 1; and 262 of the 6,962 positive
-=ag_f10= (F10, the cross-section's value) follow F04 = No.  Why 73% of the
-panel's first-source amounts follow a No that should have ended the row,
-against 3.8% in the cross-section, is not established.
+No gives F04 Yes 6,949, No 3,609, blank 1.  Of the 6,962 positive
+=ag_f10= (F10, the cross-section's value), 262 follow F04 = No.
+That is 3.8% of positive F10 amounts, compared with 73% of positive F19
+amounts in the panel.
 
-Rule for a paid-input reader (GH #2006 asked for one; =plot_inputs= since 2026-12-24):
-keep =ag_f03= / =ag_f04= and the amounts as recorded, flag an amount
-recorded after F04 = No as contradicting the printed skip rather than
-choosing between them, and never read F04 = No as a known zero or accept
-every amount without the flag.  Counts and method:
-=.coder/ledger/sweep-agw-docs-20261221.md=.
+*Input type and interview dates.*  For this check a detail means a
+quantity or value is present, including zero.  None of the panel's 471
+No answers on organic fertilizer (code 0) has a first-source detail.
+For other inputs, 1,253 of 1,281 No answers have one and 333 of 704 Yes
+answers have neither.  The 1,222 positive first payments after No come
+from 710 households.
+
+In the cross-section, join =ag_metadata.dta= by =case_id= and use
+=ag_moduleF_start_date=.  All 8,204 answers for inputs other than
+organic fertilizer have a date.  The pattern changes during fieldwork.
+
+| Module F start             | F04 answered | No, F07a or F10 present | Yes, both missing |
+|----------------------------+--------------+-------------------------+-------------------|
+| April 2016                 |          212 |                     103 |               107 |
+| May to October 2016        |        3,429 |                     169 |                83 |
+| November 2016 to May 2017  |        4,563 |                       0 |                 0 |
+
+The panel's =ag_meta_16.dta= cannot support the same comparison.
+Of 1,918 households in Module F, 1,485 have two distinct F start dates,
+407 have one and 26 have none (18 without a usable date, eight absent
+from the metadata).  For 1,149, the two dates match both interview
+dates on the household cover.  The released F answers do not
+identify a visit.  Neither the dates nor the presence of a detail tells
+us which answer, if either, was recorded in error.
+
+*Payments after F04 No.*  To reproduce the public counts below, select
+2016-17 =plot_inputs= rows with =Carrier_role= equal to =reported_F_purchase=
+and =Binding_status= equal to =recorded_after_No_to_purchase=.
+All 1,558 rows retain =Purchased=False=.  The suffix of =input_obs=
+names the quantity field.  The amounts are in kwacha.
+
+| Source and fields | Rows | Positive in file | Sum in file | Positive served | Sum served | Served zero | Served missing |
+|-------------------+------+------------------+-------------+-----------------+------------+-------------+----------------|
+| Panel F16a/F19    | 1253 |             1222 |  31,108,555 |            1220 | 31,097,055 |          29 |              4 |
+| Panel F26a/F29    |   31 |               31 |     252,450 |              31 |    252,450 |           0 |              0 |
+| Panel F36a        |    2 |                — |           — |               — |          — |           0 |              2 |
+| IHS4 F07a/F10     |  272 |              262 |   3,005,172 |             262 |  3,047,130 |           9 |              1 |
+
+The third source has no payment question.  Two first-source payments
+totalling MWK 11,500 repeat coupon purchases and count on the Module E
+rows alone.  One F10 payment of 42 is served as 42,000.  The two
+corrections are marked in =Derivation= under the 2026-12-24 ruling
+above.  A No on its own supplies no amount.  Keep the flags when
+evaluating these payments.  See =tests/test_malawi_input_payments.py=
+and =.coder/ledger/2006-malawi-inputs.md=.
 
 * 2026-12-12 -- Household 312011040112 served its draw EA (GH #1577, Fix v and stratum)
 
