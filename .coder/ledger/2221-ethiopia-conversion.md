@@ -55,4 +55,19 @@ fallback policy for households without a date is outside this decision.
 
 ### Phase 3 — verification
 
-Pending the focused tests and the comparison with unmodified conversions.
+The cold public food check covered 74,718 rows and 4,937 households. All
+201 amounts for the 18 affected households now use the annual fieldwork
+rate. The separate 3,465 households lacking a date still use 2021. The
+original date table and warning counts survived warm and cold reads.
+
+A separate replay of the original date map through `convert`, against
+automatic FX and PPP-2017, found exactly 1,006 different amounts in ten
+views. Some views cover the same transactions. Explicitly converting the
+two labor columns also changes four earnings and one other payment. The
+amounts outside the selected households, keys and nonmonetary fields
+matched throughout. Pooled and single-country conversions agreed.
+
+The conversion, date and Feature checks passed (197 passes and a cold
+cache skip, then the warm date module passed). The final conversion and
+date run passed 30 with the same skip, then all six date tests passed
+warm. The API audit passed. No country or wave build hash changed.
