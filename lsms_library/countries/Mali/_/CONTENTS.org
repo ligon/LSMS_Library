@@ -7624,8 +7624,18 @@ unchanged =Other inorganic= purchase. No payment is dropped. Nitrogen
 estimates rise from 42,273.27 kg on 1,532 plots to 45,588.19 kg on 1,603.
 
 The other 53 cheap purchases, including two in the eight clusters, and the
-isolated DAP answers outside them still lack sufficient support. Harvest
-and seed units have separate questions and no corresponding evidence.
+isolated DAP answers outside them still lack sufficient support.
+
+Keep harvest and seed units as recorded. In the eight clusters Q7F.13 has
+100 =Sac= harvests (median 100 kg per sack). Reading the counts as kg would
+put 97 of 98 comparable finished harvests below a tenth of the median kg/ha
+for the same crop and state elsewhere. The remaining count matches the
+Q11C.16 forecast converted to kg. There is no sale quantity to check it
+against. Q11C.11 records 231 positive seed quantities in kg and one in
+grams. Reading the gram entry as kg puts both seed kg/ha and payment per
+kg used within a factor of two of the medians for the same crop and seed
+type elsewhere. The survey asks how much seed was used and how much was
+paid, but not how much was bought.
 
 * 2026-12-24 -- six households the survey marks as new are linked by their people (GH #2425)
 

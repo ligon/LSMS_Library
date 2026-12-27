@@ -87,3 +87,24 @@ for those cases.
   `bench/research/crop_expenditures/hidden.py` (§5). Of 5,053 complete
   purchases, 98.35% were priced across splits, with a median error factor
   of 1.029. The inferred units themselves still require the judgement in §4.
+
+## Follow-up on harvest and seed units, 27 December 2026
+
+Matched Q11C to Q7F by farm, field, parcel and crop on all 244 lines in
+the eight clusters. For kg/ha compare single crops occupying the whole
+GPS-measured parcel. Use medians from at least ten farms outside the eight
+clusters, matching crop and harvest state or crop and local/improved seed.
+
+- Of 100 harvests in sacks, one was unfinished and one lacked enough
+  peers. On 98 comparable lines the median ratio to peer kg/ha is 0.97
+  using reported factors and 0.01 reading counts as kg. One exceeds ten
+  times the median and its count equals Q11C.16 quantity times the reported
+  kg equivalent. Both visits say sack with the same factor. A forecast
+  cannot establish the harvest. The #1755 price check covered 59 factors
+  and flagged none. Separately, three of these clusters account for 100 of
+  the 101 cart entries with quantity and factor both 100 (#1753).
+- Q11C.11 offers only grams and kilograms. Of 35 positive payments, 34
+  have comparable plot rates. The gram line has under 1% of the median
+  kg/ha and over 100 times the median payment per kg used. These measures
+  share the same quantity. Q11C.13 supplies no purchased quantity (#2214).
+  No harvest, seed or fertilizer decision changes.
