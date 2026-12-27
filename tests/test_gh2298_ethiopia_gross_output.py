@@ -650,6 +650,24 @@ def test_past_uses_keep_gated_zeros_and_refuse_duplicates_or_inconsistent_inputs
         G.past_use_comparison(cd, cp)
 
 
+def test_past_use_comparison_needs_the_full_set_of_potential_sales(monkeypatch):
+    rows = _past_line('a') + _past_line('b')
+    cd, cp = _past_frames(monkeypatch, rows, [harvest('a', 4., t=W2)])
+    cd.attrs[V.ATTRS_KEY]['Ethiopia']['waves'] = {W2: {'rows': {'reported': len(rows)}}}
+    with pytest.raises(V.GrossOutputCheckError, match='whole valued frame'):
+        G.past_use_comparison(cd.iloc[:4], cp)
+    cd.attrs = {}
+    with pytest.raises(V.GrossOutputCheckError, match='valuation record'):
+        G.past_use_comparison(cd, cp)
+
+
+def test_past_use_comparison_accepts_only_the_two_partly_planned_waves(monkeypatch):
+    cd, cp = _past_frames(monkeypatch, _past_line('a', W5), [harvest('a', 10., t=W5)])
+    out = G.past_use_comparison(cd, cp)
+    assert out.empty and list(out.index.names) == ['t', 'i', 'j']
+    assert 'past_uses' in out and out.attrs[G.PAST_USE_ATTRS_KEY]['Ethiopia'] == {}
+
+
 @pytest.mark.parametrize('wave', [W2, W3])
 def test_either_past_reason_counts_after_the_full_repeat_rule(monkeypatch, wave):
     import lsms_library.local_tools as tools
@@ -720,10 +738,104 @@ def _raw(wave):
     """Sections 9 and 11 from the source files, not through the module's reader."""
     from lsms_library.local_tools import get_dataframe
     from lsms_library.paths import countries_root
-    n = {W4: 4, W5: 5}[wave]
+    n = {W2: 2, W3: 3, W4: 4, W5: 5}[wave]
     base = countries_root() / 'Ethiopia' / wave / 'Data'
     return [get_dataframe(str(base / f'{s}_ph_w{n}.dta'), convert_categoricals=False,
                           missing_codes=False) for s in ('sect9', 'sect11')]
+
+
+@pytest.mark.requires_s3
+def test_past_subtotals_at_the_recorded_household_crops(served):
+    """Reconstruct the population from both files and the subtotal by question."""
+    from lsms_library.country import Country
+    from lsms_library.local_tools import format_id, get_formatting_functions, id_walk
+    from lsms_library.paths import countries_root
+    _, cd, cp, table, ordinary = served
+    country = Country('Ethiopia')
+    helpers = get_formatting_functions(countries_root() / 'Ethiopia' / '_' / 'ethiopia.py',
+                                       '_past_use_test')
+    got = G.past_use_comparison(cd, cp, shipped_factors=table)
+    summary = got.attrs[G.PAST_USE_ATTRS_KEY]['Ethiopia']
+    json.dumps(summary)
+    assert list(summary) == [W2, W3]
+    assert len(got) == 18036 + 17860
+    assert bool(got.index.is_unique)
+    for wave, lines, shares, other in ((W2, 9474, 56400, 74002), (W3, 8167, 49002, 73350)):
+        rec = summary[wave]
+        assert rec['included'] == dict(sold=lines, seed=lines, lost=lines, stored=lines)
+        assert rec['excluded'] == dict(section_12=other, section_11_shares=shares,
+                                       other_section_11_amounts=4 * lines)
+        s9, s11 = _raw(wave)
+        s9 = s9.drop_duplicates()
+        labels = helpers['_eth_crop_label_map_for_wave'](wave)
+
+        def keys(frame):
+            crop = frame.crop_code.map(lambda k: labels.get(int(k), str(int(k))))
+            rows = pd.DataFrame(dict(t=wave, i=frame.household_id2.map(format_id), j=crop))
+            return id_walk(rows.set_index(['t', 'i', 'j']), country.updated_ids, state='raw').index
+
+        fields = keys(s9)
+        all_crops = fields.unique().union(keys(s11).unique())
+        here = got.loc[[wave]]
+        same = here.index.sort_values().equals(all_crops.sort_values())
+        assert same                             # do not print identifiers on failure
+        assert int(here['fields'].sum()) == len(s9)
+        first, second = (s9[col].eq(7) for col in ('ph_s9q10_a', 'ph_s9q10_b'))
+        either = fields[first | second].unique()
+        assert len(either.difference(fields[first])) == {W2: 20, W3: 18}[wave]
+        assert int(here.loc[either, 'reason'].eq('known_unfinished').sum()) == len(either)
+        assert set(ordinary.loc[[wave], 'reason']) == {'planned_uses'}
+
+        # Re-sum the four question stems, irrespective of the use or timing
+        # labels. Use recorded amounts on both sides when the unit is common.
+        d = cd.xs(wave, level='t', drop_level=False).reset_index()
+        past = d[d.source_variable.isin(['ph_s11q03', 'ph_s11q14', 'ph_s11q15', 'ph_s11q19'])]
+        assert len(past) == 4 * len(s11)
+        assert set(past.use_timing) == {'realised'}
+        sums = past.groupby(['t', 'i', 'j'], observed=True)[['Quantity', 'Quantity_kg']].sum()
+        compared = here[here.status.eq('compared')]
+        sums = sums.reindex(compared.index)
+        native = compared.basis.isin(['same_unit', 'recorded_kg'])
+        expected = sums.Quantity.where(native, sums.Quantity_kg)
+        matches = np.allclose(compared.past_uses.astype(float), expected.astype(float), rtol=1e-9)
+        assert matches
+        amounts = pd.Series(s9.ph_s9q04_a.to_numpy(float), index=fields)
+        harvest = amounts.groupby(level=[0, 1, 2]).sum()
+        same = np.allclose(compared.harvest[native].astype(float),
+                           harvest.reindex(compared.index[native]), rtol=1e-9)
+        assert same
+        assert len(compared) + sum(rec['not_comparable'].values()) == len(here)
+        assert int(here.past_uses.notna().sum()) == len(compared)
+
+
+@pytest.mark.requires_s3
+def test_the_past_comparison_shares_the_valuations_sales_and_unit_weights(served):
+    """Section 12 sales can support a unit weight but cannot vote twice."""
+    from lsms_library.country import Country
+    _, cd, cp, table, _ = served
+    country = Country('Ethiopia')
+    d, h = (x[x.index.get_level_values('t').isin([W2, W3])].reset_index() for x in (cd, cp))
+    h = h[h['plot_id'].astype(str) != 'Farm-level'].reset_index(drop=True)
+    sales = G._past_sale_donors(country, d)
+    meta = cd.attrs[V.ATTRS_KEY]['Ethiopia']
+    for wave in (W2, W3):
+        sources = (meta['waves'][wave]['donors'], meta['extra_sale_donors']['waves'][wave])
+        expected = sum(s['sales_priced'] - s['excluded_site_q'] - s['excluded_sale_price']
+                       for s in sources)
+        assert int(sales.t.eq(wave).sum()) == expected
+    kg, layer = G._harvest_kilograms(country, sales, h, table, screened_sales=True)
+    sides = {}
+    for name, rows, mass, source in (
+            ('harvest', h, kg, layer),
+            ('use', d, V._floats(d, 'Quantity_kg'), V._strings(d['KgSource']))):
+        amount = V._floats(rows, 'Quantity')
+        f = rows[['t', 'j', 'u']].assign(factor=mass / np.where(amount > 0, amount, np.nan),
+                                         layer=source)
+        f = f[np.isfinite(f.factor) & f.layer.isin(V.KG_DERIVED_LAYERS)]
+        sides[name] = f.groupby(['t', 'j', 'u', 'layer'], observed=True)['factor'].first()
+    both = pd.concat(sides, axis=1).dropna()
+    assert {'price_implied', 'metric'} <= set(both.index.get_level_values('layer'))
+    np.testing.assert_allclose(both.harvest, both.use, rtol=1e-9)
 
 
 @pytest.mark.requires_s3
