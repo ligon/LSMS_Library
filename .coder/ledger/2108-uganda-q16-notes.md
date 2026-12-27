@@ -28,7 +28,9 @@ the existing public uses notes. Leave all answers as released.
 
 Per STANDING §4 and CLAUDE.md, keep observations, codes and missingness intact.
 2018–19 visit A asks Q16 but its release omits it. The last two waves use
-condition slots. The note describes the whole wave even after a row selection.
+condition slots. In 2019–20 visit A, the additional 5A1 PART follow-ups
+are outside the table under #647. The note describes the whole wave
+even after a row selection.
 
 ## §5 Reuse
 
@@ -40,3 +42,16 @@ screening rule, warning, field, transformation or build dependency.
 
 The numbers cannot establish whether a respondent intended a fraction.
 The separate 2010–11 visit A Q15 code still needs direct documentary evidence.
+
+### Phase 3 — verification
+
+- `crop_disposition_uses.yml` and `CONTENTS.org` — OK (§§2–5).
+  The seven notes retain the existing text. Country and Feature
+  return the same counts. A one-wave read carries only its own note.
+- `test_loss_notes_match_released_q16_and_served_percent` — OK (§§3–6).
+  Independent reads of the fourteen files confirm thirteen visits
+  with Q16, 250 values in (0, 1] and no Q16 column for 2018–19 visit A.
+  All 121,283 ordinary answers match the served values by wave and visit.
+  The 5A1 questions have 94 and 3 recorded responses, all zero. They
+  remain separate per §4 and `SkunkWorks/crop_disposition.org:76–77`.
+  All 33 answers above 100 and the 28 coded seed responses remain.
