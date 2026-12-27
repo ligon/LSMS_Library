@@ -928,3 +928,41 @@ Ethiopia::plot_inputs::seed-payment-hundredfold:
     payment, and every household's total is recomputed from section 5).
   contents: 'Ethiopia/_/CONTENTS.org, "2026-12-24 -- what households paid: =Value_purchased= (GH #2395, step 1)"'
   since: '2026-12-24'
+
+Ethiopia::plot_inputs::seed-purchase-grams-tenfold:
+  waves: ['2011-12']
+  columns: [Quantity_purchased]
+  rule: >-
+    On a 2011–12 field and crop, require Q3 Yes to buying seed, Q13 and Q17 No to free
+    seed and seed from a previous season, and no positive amount in Q14 or Q18.
+    Q5 and Q19 must have equal kg components, counting a blank beside positive grams
+    as zero. If Q5 grams are an integer from 1 to 99 and Q19 grams equal ten times
+    that amount, multiply the Q5 grams alone by ten before combining kg and grams.
+    Preserve Q19 seed used and the recorded payment.
+  function: lsms_library.countries.Ethiopia.2011-12._.mapping:derive_seed_purchase_grams_tenfold
+  inputs: lsms_library.countries.Ethiopia.2011-12._.mapping:inputs_seed_purchase_grams_tenfold
+  raw_variables:
+    - sect5_pp_w1.dta household_id, holder_id, parcel_id, field_id, crop_code
+    - pp_s5q03, pp_s5q05_a, pp_s5q05_b (purchase, kg and grams bought)
+    - pp_s5q13, pp_s5q14_a, pp_s5q14_b (free seed, kg and grams)
+    - pp_s5q17, pp_s5q18_a, pp_s5q18_b (previous-season seed, kg and grams)
+    - pp_s5q19_a, pp_s5q19_b (kg and grams used)
+  assumptions:
+    - text: >-
+        In these circumstances the amount bought probably equals the amount used and the
+        scale error is in the grams bought. The release does not establish the cause.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer decision on GH #2432, 2026-12-27. Of 1,252 field-crop lines with
+        matching kg and both gram amounts positive, 1,030 show the tenfold pattern.
+        Of these, 962 explicitly deny both other sources. Two have no mapped crop.
+    - text: A blank kg box beside positive grams represents a sub-kilogram amount.
+      basis: modelling-choice
+      evidence: >-
+        The same decision includes 85 such purchases, 43 with one kg box blank and
+        42 with both blank. The raw boxes remain available separately.
+  validated_against: >-
+    tests/test_gh2395_ethiopia_input_payments.py checks the 960 rows against the original
+    components, the excluded purchases and the earlier expenditure and quantity totals.
+  contents: 'Ethiopia/_/CONTENTS.org, "2011–12 seed purchases in grams (GH #2432)"'
+  since: '2026-12-27'
