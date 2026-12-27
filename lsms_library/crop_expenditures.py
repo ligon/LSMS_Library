@@ -1088,8 +1088,9 @@ def serve(country: Any, *, waves=None, view: str = 'households', units=None, met
     if market is not None and len(out):
         out = country._add_market_index(out, column=market, table=TABLE)
     if numeraire is not None and len(out):
-        from .conversion import convert
-        out = convert(out, to=numeraire, country=country.name)
+        from .conversion import _conversion_table, convert
+        with _conversion_table(TABLE):
+            out = convert(out, to=numeraire, country=country.name)
     out.attrs[ATTRS_KEY] = record
     return out
 

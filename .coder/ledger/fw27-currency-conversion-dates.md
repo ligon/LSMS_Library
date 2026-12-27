@@ -22,7 +22,7 @@ Address two read-time currency-conversion date issues without moving any build/c
   - `interview_dates={}` forces `wave_nominal` (`tests/test_conversion.py:205`, `tests/test_gh1045_conversion_date_scope.py:176`).
   - Frames with no non-null household `i` do not call `Country(country).interview_date()` (`tests/test_gh1045_conversion_date_scope.py:324-328`).
   - `tests/test_gh2297_market_prices.py::test_the_guides_conversion_by_year` and `docs/guide/market-prices.md:74-97` explicitly existed as a temporary workaround until `#2334` was fixed (`GH #2334`, "Until then").
-- **Curated documented fieldwork windows (`lsms_library/conversion/fieldwork_windows.yml`):** Every entry cites an exact held report/DDI/BID locator already verified in `countries/{C}/_/CONTENTS.org` or `population.yml` (`Afghanistan 2016-17`, `Afghanistan 2020`, `Cambodia 2019-20`, `China 1995-97`, `Ethiopia 2013-14`, `Ethiopia 2018-19`, `Ethiopia 2021-22`, `India 1997-98`, `Niger 2011-12`, `Togo 2018`).
+- **Curated documented fieldwork windows (`lsms_library/conversion/fieldwork_windows.yml`):** Every entry is an active configured monetary country and cites an exact held report/DDI/BID locator already verified in `countries/{C}/_/CONTENTS.org` or `population.yml` (`Cambodia 2019-20`, `Ethiopia 2018-19`, `Ethiopia 2021-22`, `India 1997-98`, `Niger 2011-12`, `Togo 2018`). Inert/unconfigured countries (`Afghanistan`) and multi-instrument multi-year folds (`China 1995-97`, `Ethiopia 2013-14`) are deliberately excluded.
 
 ## §4 Verification plan
 

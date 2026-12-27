@@ -12469,8 +12469,9 @@ class Country:
                             if market is not None:
                                 value = self._add_market_index(value, column=market, table=name)
                             if numeraire is not None:
-                                from .conversion import convert as _convert
-                                value = _convert(value, to=numeraire, country=self.name)
+                                from .conversion import _conversion_table, convert as _convert
+                                with _conversion_table(name):
+                                    value = _convert(value, to=numeraire, country=self.name)
                             if _val_attrs:
                                 value.attrs.update(_val_attrs)
                             if name == 'food_expenditures':
@@ -12718,8 +12719,9 @@ class Country:
                     if market is not None and isinstance(value, pd.DataFrame) and not value.empty:
                         value = self._add_market_index(value, column=market, table=name)
                     if numeraire is not None and isinstance(value, pd.DataFrame) and not value.empty:
-                        from .conversion import convert as _convert
-                        value = _convert(value, to=numeraire, country=self.name)
+                        from .conversion import _conversion_table, convert as _convert
+                        with _conversion_table(name):
+                            value = _convert(value, to=numeraire, country=self.name)
                     return value
                 if (period is not None and isinstance(result, pd.DataFrame)
                         and not result.empty):

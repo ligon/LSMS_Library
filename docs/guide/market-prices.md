@@ -73,27 +73,17 @@ collected.
 
 ## Converting to another currency or price level
 
-**`numeraire=` uses one factor for the whole wave, that of its first year.** For
-Mali 2021-22 that is 2021. It is right for the 16,408 prices of December 2021 and
-wrong for the 158,944 (91%) collected in 2022, which come out too high:
+`market_prices(numeraire=...)` — through either `Country` or `Feature` —
+converts each observation as of its declared `Year` and `Month` of collection
+(`Conversion Dates:` in `lsms_library/data_info.yml`), so December 2021 and
+2022 readings within a `2021-22` wave each receive their own collection period's
+factor. Rows whose `Year` is blank fall back to the wave's fieldwork midpoint
+(where available) or nominal start year. `df.attrs['conversion']['date_sources']`
+records how many rows were dated by each source (`row_date`, `fieldwork_midpoint`,
+`wave_nominal`, `interview_date`).
 
-| `numeraire=` | 2022 prices too high by |
-|---|---|
-| `FX` | 12.5% |
-| `PPP-2011`, `PPP-2017`, `PPP-2021`, `LCU-real-2017` | 9.6% |
-| `USD-real-2017` | 21.5% |
-
-No warning is given. To use the factor of the year each price was collected, leave
-out `numeraire=` and put `Year` in the place of the wave:
-
-```python
-from lsms_library.conversion import convert
-
-p = ll.Country('Mali').market_prices()
-by_year = p.rename_axis(index={'t': 'wave'}).set_index(
-    p['Year'].astype(str).rename('t'), append=True)
-p['Price_FX'] = convert(by_year, 'FX', country='Mali')['Price'].to_numpy()
-```
+For standalone calls to `lsms_library.conversion.convert`, pass
+`table='market_prices'` so the declared `Year` and `Month` columns are used.
 
 ## Before you use Mali's prices
 

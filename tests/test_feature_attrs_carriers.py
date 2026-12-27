@@ -75,7 +75,7 @@ class TestTheRegistry:
              "missing_codes", "labels_collisions", "crop_disposition_valuation",
              "crop_disposition_uses", "consumption_harmonised",
              "farm_participation", "unknown_age_members",
-             "valuation", "crop_expenditures"]
+             "valuation", "crop_expenditures", "conversion"]
 
     def test_feature_did_not_import_the_SHADOWING_callables(self):
         """`lsms_library` binds public callables over two of its own submodule
@@ -115,6 +115,8 @@ class TestTheRegistry:
         assert F._ATTRS_CARRIERS[18].per_country
         assert F._ATTRS_CARRIERS[19].keys == ("crop_expenditures",)
         assert not F._ATTRS_CARRIERS[19].per_country
+        assert F._ATTRS_CARRIERS[20].keys == ("conversion",)
+        assert not F._ATTRS_CARRIERS[20].per_country
 
     def test_the_captured_keys_are_exactly_the_carriers_keys(self):
         """The capture at the top of the country loop and the re-attach after
@@ -130,7 +132,7 @@ class TestTheRegistry:
             "missing_codes", "labels_collisions", "crop_disposition_valuation",
             "crop_disposition_uses", "consumption_harmonised",
             "farm_participation", "unknown_age_members",
-            *T.VALUATION_CARRIED_ATTRS, "crop_expenditures"}
+            *T.VALUATION_CARRIED_ATTRS, "crop_expenditures", "conversion"}
 
     def test_each_carrier_delegates_to_its_own_modules_merge(self):
         """The union rule belongs to the module that defines the record.
@@ -162,7 +164,9 @@ class TestTheRegistry:
                                (F._ATTRS_CARRIERS[17],
                                 sys.modules["lsms_library.unknown_age_audit"].merge_attrs),
                                (F._ATTRS_CARRIERS[19],
-                                sys.modules["lsms_library.crop_expenditures"].merge_attrs)):
+                                sys.modules["lsms_library.crop_expenditures"].merge_attrs),
+                               (F._ATTRS_CARRIERS[20],
+                                sys.modules["lsms_library.conversion"].merge_attrs)):
             closed_over = {c.cell_contents for c in carrier.attach.__closure__}
             assert merge in closed_over, \
                 f"{carrier.name} does not call its module's merge_attrs"

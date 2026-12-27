@@ -91,22 +91,25 @@ def test_the_column_check_is_case_sensitive(wave_module, change):
     assert 'A B' not in str(err.value) and 'PRIX' not in str(err.value)
 
 
-def test_the_guides_conversion_by_year(wave_module):
-    """docs/guide/market-prices.md: `numeraire=` (convert on `t`) gives every row the
-    2021 factor; with `Year` in the place of the wave each row gets its own year's."""
+def test_convert_uses_declared_market_prices_row_dates(wave_module):
+    """GH #2334: market_prices declares (Year, Month) under Conversion Dates, so
+    2021 and 2022 readings in a 2021-22 wave convert on their own collection year."""
     lab, num = _pair(ROWS)
     num['annee'] = [2021, 2022] * 3
     p = wave_module.market_price_observations(lab, num, 'x', FOODS)
-    by_year = p.rename_axis(index={'t': 'wave'}).set_index(
-        p['Year'].astype(str).rename('t'), append=True)
     mali = _load_factors().query("Country == 'Mali'")
     fx = mali.set_index(mali['_date'].dt.year)['FX'].astype(float)
     assert fx[2021] != fx[2022]
 
-    def lcu_per_dollar(frame):
-        return p['Price'].to_numpy() / convert(frame, 'FX', country='Mali')['Price'].to_numpy(float)
-    assert lcu_per_dollar(p) == pytest.approx([fx[2021]] * 6)
-    assert lcu_per_dollar(by_year) == pytest.approx([fx[2021], fx[2022]] * 3)
+    converted = convert(p, 'FX', country='Mali', table='market_prices')
+    lcu_per_dollar = p['Price'].to_numpy() / converted['Price'].to_numpy(float)
+    assert lcu_per_dollar == pytest.approx([fx[2021], fx[2022]] * 3)
+    assert converted.attrs['conversion']['date_sources'] == {
+        'interview_date': 0,
+        'row_date': 6,
+        'fieldwork_midpoint': 0,
+        'wave_nominal': 0,
+    }
 
 
 def test_an_unmatched_food_or_a_blank_key_is_refused(wave_module):

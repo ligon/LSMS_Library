@@ -74,6 +74,7 @@ NOT_CARRIED = {
         "written by food valuation= only; the roster has no valuation"),
     "valuation_prior_donors": "written by food valuation= only; the roster has no valuation",
     "crop_expenditures": "counts by step and note (GH #2395), attached only to that table",
+    "conversion": "written by conversion.convert (numeraire=) only; the roster is not monetary",
 }
 
 
