@@ -867,6 +867,32 @@ variable:
 The 2017-18 wave may also predate the EHCVM template; check its
 wave-level =data_info.yml= for the applicable variable name.
 
+* EHCVM annual jobs (GH #2275)
+=labor= takes worker status and pay together from sections 4B and 4C
+of the 2018–19 and 2021–22 household files. Q39 and Q57 give status.
+Q43 and Q58 ask for salary and period for employees (categories 1–6).
+The 2021–22 Q58 data label mentions income over twelve months. The
+household form (first fieldwork phase, PDF pp. 27 and 31) asks for salary
+for the stated period. Use the form and retain the original period.
+The twelve months refer to the job window. Do not annualize the amount.
+
+In 2021–22 two people in section 4C have no 4B row. Keep those secondary
+jobs with an unanswered Q50 and take =vague= from 4C. The two files have
+different populations even though all jobs link to the household roster.
+The 1,484 main-job answers of 9999 lack a period. The one secondary 9999
+has a period, which remains on the job after the amount is set missing.
+The older note on seven-day activities described the EHCVM labor module
+as absent. Both EHCVM rounds do have section 4. The seven-day table
+continues to cover the two EACI rounds only.
+
+On 27 December 2026 the maintainer classified 9999 as missing in these
+salary fields. This is an inference. Of the 3,208 such answers across
+Burkina Faso, Mali and Niger, 3,207 lack a period. Printed 9999
+instructions for adjacent questions do not establish a salary code.
+The decision in =missing_codes.yml= leaves bonuses, benefits, food
+and transfers alone. Inspect the original with
+=get_dataframe(..., missing_codes=False)=.
+
 * 2026-12-20 -- household_roster: =Age= keeps its fraction (GH #2057, ruling Q-2057)
 
 This country's =data_scheme.yml= declares =household_roster= =Age: int=; the

@@ -622,6 +622,20 @@ Data Scheme:
     PersonDays: float
     Wage: float
     materialize: make
+  labor:
+    # Annual jobs from sections 4B and 4C. Keep the household roster keys.
+    index: (t, v, i, pid, job)
+    vague: int
+    JobScreen: str
+    EmploymentStatusCode: int
+    EmploymentStatus: str
+    Currency: str
+    EarningsBasis: str
+    Earnings: float
+    EarningsResponse: str
+    EarningsUnitCode: int
+    EarningsUnit: str
+
   people_last7days:
     # Per-individual 7-day activity / time-use, GAP 3b (parity loop).  One
     # row per (t, i, pid), mirroring Uganda's per-individual labor feature
@@ -630,8 +644,9 @@ Data Scheme:
     # roll-up (nb_members_working_age etc., which are transformations).  The
     # individual labor/time-use module lives in the EACI waves only (2014-15
     # EACIIND_p1 s04 block; 2017-18 eaci17_s04p1 s4 block, merged with
-    # eaci17_s01p1 for age).  The EHCVM waves (2018-19, 2021-22) carry no
-    # individual labor module — deferred (the same wave split as plot_labor).
+    # eaci17_s01p1 for age). EHCVM section 4 is present in the later
+    # rounds. The annual jobs are served through labor above. Seven-day
+    # activity for these rounds remains outside this table.
     #
     # pid — the individual key, matching household_roster's pid (2014-15:
     #       grappe-menage-s01q00; 2017-18: grappe-exploitation-codeid).  v
