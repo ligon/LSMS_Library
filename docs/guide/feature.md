@@ -122,6 +122,11 @@ answers = nga.derivation_inputs(key, wave='2023-24')
 quantity. Prefilled answers do not establish earlier amounts. Seed rows
 come from the planting visit and keep their own coverage.
 
+The period flag stays on `plot_inputs`. Neither `nitrogen_kg` nor
+`fertilizer_rate` carries it forward. With the default conversions,
+`ll.transformations.nitrogen_kg(since_call)` gives 66.18 kg of nitrogen
+across nine plots. Eight of those plots contribute to application rates.
+
 In Malawi 2004–05 each rainy plot or dimba garden has its own identifier.
 The `season` column on `Country.plot_inputs()` becomes the `season` level
 on `Feature('plot_inputs')`. Fertilizer quantities describe applications.

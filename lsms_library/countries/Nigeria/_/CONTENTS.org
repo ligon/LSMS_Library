@@ -8578,10 +8578,17 @@ including nitrogen and rates, may omit use before the last phone call.
 The 1,514 rows on 724 plots carry
 =Nigeria::plot_inputs::w5-inputs-since-last-phone-call= in =Derivation=.
 They comprise 390 herbicide, 176 pesticide, 268 NPK, 229 urea, two other
-inorganic, 257 organic and 192 own plus rented traction days records.
+inorganic, 257 organic and 192 traction records (own plus rented days).
 No earlier quantity is added.  The seed module is separate.
 =derivation_inputs= with this key returns all 1,483 plots, including the
 26 with machinery use alone, their original unit codes and prefills.
+
+Filter on =Derivation= before calculating nitrogen or rates.  The outputs
+do not carry the period flag.  At the default shares, six NPK quantities
+(300 kg at 17%) and three urea quantities (33 kg at 46%) contribute
+66.18 kg of nitrogen across nine plots, eight with a rate.  Two additional
+Site Q flags are for large NPK amounts in =Sack/Bag= and contribute no
+kilograms under the default conversion.
 
 * 2026-12-24 -- plot_labor: 2023-24 hired labour is served, alone (GH #2005)
 
