@@ -1,5 +1,7 @@
 {
-  "_comment": "GH #2211 ruling 2. Reviewed interviewed cover and additional screen households. Counts are checked at build time. The EHCVM covers include selected and replacement interviews.",
+  "_comment": "GH #2211 ruling 2. Counts checked at build time. EAC-I includes 13 conflicting second interviews in 2014-15 and eight outside households in the 2017-18 parcel extract. The EHCVM covers include selected and replacement interviews.",
+  "2014-15": {"cover": 3804, "outside_cover": 0, "not_interviewed": 0},
+  "2017-18": {"cover": 8390, "outside_cover": 8, "not_interviewed": 0},
   "2018-19": {"cover": 6602, "outside_cover": 0, "not_interviewed": 0},
   "2021-22": {"cover": 6143, "outside_cover": 0, "not_interviewed": 0}
 }

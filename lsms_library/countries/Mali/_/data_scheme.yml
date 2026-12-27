@@ -524,7 +524,8 @@ Data Scheme:
       optional: true
     materialize: make
   farm_participation:
-    # GH #2211. EHCVM 2018-19 has 16A.00, 17.00 and 18.01. In 2021-22
+    # GH #2211. EAC-I keeps seven questions in 2014-15 and three in 2017-18,
+    # distinguishing passages. EHCVM 2018-19 has 16A.00, 17.00 and 18.01. In 2021-22
     # only 16A.00 is released. YAML hooks use the shared question builder
     # and reviewed farm_participation_spine.json. Join v from sample().
     index: (t, i, activity, reference, instrument, visit)
