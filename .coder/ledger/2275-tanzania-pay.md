@@ -53,4 +53,25 @@ unstated window on later secondary jobs remains unknown. No open decision.
 
 ### Phase 3 — verification
 
-Pending source, API and regression checks.
+- `_fields`, `source_columns` and the three wave scripts — OK (§§2–5).
+  The released Section E fields reproduce the screens, schedules, employers,
+  no-pay reasons and unit codes on every job. Neither general self-employment
+  nor the separate Extended file adds a job.
+- `labor`, `TanzaniaLaborError` — OK (§§2, 4). Reject unidentified people and
+  duplicate person keys before expanding slots. All 16,443 jobs join the
+  served roster, including 79 where the sample supplies no cluster.
+- `_job`, `_response` — OK (§§3–6). There are 16,046 primary amounts including
+  26 zeros, 16,028 with a period and 16,023 with both a period and a status
+  category. The last count includes combined employee or apprentice status.
+  The separate own-account columns hold 91 primary and eight additional
+  payments. The two payment flags overlap on four of the ten R1 jobs with
+  contradictions. The 39 and 37 unmatched Yes answers keep blank pay.
+- `data_scheme.yml` — OK (§§2–5). Single-round, expanded, warm, trusted and
+  Feature reads agree. The normal labor API keeps TZS. Explicit conversion
+  with all four amount columns agrees with FX and PPP-2017 factors. The
+  sanity checks and Tanzania Feature audit have no failures. Warnings
+  include missing clusters, cluster identity, population and constant fields.
+- `test_gh2275_tanzania_pay.py` and `test_gh2275_tanzania_pay_live.py` — OK
+  (§§2–6). Synthetic and source reconciliation tests pass together with the
+  Ethiopia pay, monetary-column, schema, participation and panel-link checks
+  (450 tests). The strict API audit passes.
