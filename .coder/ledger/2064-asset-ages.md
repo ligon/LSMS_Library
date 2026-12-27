@@ -1,7 +1,8 @@
 # Prior-Art Ledger — asset ages and amounts (#2063, #2064, #2065)
 
 Search tier used was ripgrep and Git history, including #1983, #2161,
-#2248 and #2328. See STANDING.md §0 for the shared machinery.
+#2248 and #2328. Source line numbers refer to development at 5d46293a5.
+See STANDING.md §0 for the shared machinery.
 
 ## §1 Task, restated
 
@@ -47,4 +48,16 @@ or a missing reason for the monetary entries.
 
 ### Phase 3 — verification
 
-Pending the focused tests and comparison with the held source files.
+- `suspect_asset_ages` — OK (§§3–5). The cold build, repeat Country
+  reads and pooled Feature returned 582,364 items. The selected rows
+  match the sources on both routes by item key and multiplicity. Four
+  resemble years and 19 are larger. One larger answer matches the
+  purchase amount. No answer matches resale.
+- `test_gh2064_asset_ages.py` — OK (§4). Synthetic tests cover duplicate
+  keys, missing values, scope and both thresholds. The held-data test
+  distinguishes the 18 cross-sectional from the two panel-only entries
+  in Malawi 2024–25. All 112 focused tests passed including #1275, #2058,
+  Nigeria's #2161 regression and the missing-code reader.
+- Malawi amounts — OK (§§2–3). Native rereads recover the 49 values
+  identified in the guide. Both public routes preserve the 588 other
+  high answers on the original keys, including repeated keys.
