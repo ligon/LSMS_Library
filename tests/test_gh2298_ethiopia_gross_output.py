@@ -618,7 +618,6 @@ def test_past_uses_exclude_plans_shares_other_periods_and_other_countries(monkey
 
 @pytest.mark.parametrize('answer', [
     dict(Quantity=np.nan, Quantity_kg=np.nan, Percent=10.),  # percentage only
-    dict(Quantity=0., Quantity_kg=5., KgSource='survey_kg'),
     dict(Quantity=1., Response='contradicts-gate'),
     dict(Quantity=np.nan, Response='blank'),
     dict(Quantity=np.nan, Response='coded'),
@@ -633,6 +632,26 @@ def test_a_partial_past_subtotal_is_never_compared(monkeypatch, answer):
     a = one(got, 'a', W3)
     assert a['reason'] == 'use_amount_unknown'
     assert pd.isna(a['past_uses']) and pd.isna(a['past_uses_over_harvest'])
+
+
+@pytest.mark.parametrize('answer,reason', [
+    (dict(Quantity=0., Quantity_kg=5., KgSource='survey_kg'), 'use_zero_kg_positive'),
+    (dict(Quantity=0., Percent=10.), 'loss_zero_percent_positive'),
+    (dict(Quantity=1., Quantity_kg=2., KgSource='survey_kg'), 'use_weight_conflict'),
+    (dict(Quantity=1., u='Quintal', Quantity_kg=99., KgSource='survey_kg'),
+     'use_weight_conflict'),
+])
+def test_past_comparison_names_a_conflict_even_with_a_common_unit(monkeypatch, answer, reason):
+    rows = _past_line('a')
+    rows[2].update(answer)
+    rows += _past_line('a', obs='reported:s11:1:2:#2')
+    crop = harvest('a', 1., answer.get('u', 'Kg'), t=W2)
+    cd, cp = _past_frames(monkeypatch, rows, [crop])
+    before = cd.copy()
+    a = one(G.past_use_comparison(cd, cp), 'a', W2)
+    assert a['reason'] == reason
+    assert pd.isna(a['harvest']) and pd.isna(a['past_uses'])
+    assert cd.equals(before)
 
 
 def test_past_uses_keep_gated_zeros_and_refuse_duplicates_or_inconsistent_inputs(monkeypatch):
@@ -675,6 +694,7 @@ def test_either_past_reason_counts_after_the_full_repeat_rule(monkeypatch, wave)
                         (2, 1, 8., 1, 7, 4), (3, 1, 9., 1, 2, 3)],
                        columns=['household_id2', 'ph_s9q03', 'ph_s9q04_a',
                                 'ph_s9q10_a', 'ph_s9q10_b', 'ph_s9q06']).assign(crop_code=2)
+    raw = raw.assign(ph_s9q06_other='', ph_s9qo6_other='', ph_s9q10_a_other='')
     monkeypatch.setattr(tools, 'get_dataframe', lambda *a, **k: raw)
     monkeypatch.setattr(tools, 'get_formatting_functions', lambda *a, **k: {
         '_eth_crop_label_map_for_wave': lambda w: {2: 'Maize'}})
@@ -682,6 +702,28 @@ def test_either_past_reason_counts_after_the_full_repeat_rule(monkeypatch, wave)
     assert got['unfinished'].tolist() == [True, True, False]
     assert got['state_unconverted'].tolist() == [False, False, True]
     assert got['lines'].tolist() == [1, 1, 1]
+
+
+def test_past_harvest_reads_only_whole_listed_answers_and_keeps_amounts(monkeypatch):
+    import lsms_library.local_tools as tools
+    ready = G.CHECKED_WAVES[W4]['write_in']['s9q12_os'][0]
+    unthreshed = next(k for k, v in G.CONDITION_WRITE_INS.items() if v == 'unthreshed')
+    raw = pd.DataFrame(dict(
+        household_id2=range(1, 6), crop_code=2, ph_s9q03=[1, 1, np.nan, np.nan, 2],
+        ph_s9q04_a=[2., 2., 2., np.nan, 2.], ph_s9q10_a=8, ph_s9q10_b=1, ph_s9q06=5,
+        ph_s9q10_a_other=[ready, '', ready + '?', '', ''],
+        ph_s9q06_other=['', unthreshed, unthreshed + '?', '', '']))
+    monkeypatch.setattr(tools, 'get_dataframe', lambda *a, **k: raw)
+    monkeypatch.setattr(tools, 'get_formatting_functions', lambda *a, **k: {
+        '_eth_crop_label_map_for_wave': lambda w: {2: 'Maize'}})
+    s9 = G._section9(FakeEthiopia(), [W2])
+    rows = [r for i in range(1, 6) for r in _past_line(str(i))]
+    cd, cp = _past_frames(monkeypatch, rows, [harvest(str(i), 2., t=W2) for i in (1, 2, 3, 5)])
+    monkeypatch.setattr(G, '_section9', lambda *args: s9)
+    got = G.past_use_comparison(cd, cp)
+    assert got.reason.dropna().tolist() == ['known_unfinished', 'harvest_state_unconverted',
+                                            'harvest_amount_unknown', 'harvest_gate_conflict']
+    assert one(got, '3', W2)['harvest'] == 2.
 
 
 def test_past_harvest_prices_count_only_eligible_section_12_sales_once(monkeypatch):
@@ -750,7 +792,7 @@ def test_past_subtotals_at_the_recorded_household_crops(served):
     from lsms_library.country import Country
     from lsms_library.local_tools import format_id, get_formatting_functions, id_walk
     from lsms_library.paths import countries_root
-    _, cd, cp, table, ordinary = served
+    shipped, cd, cp, table, ordinary = served
     country = Country('Ethiopia')
     helpers = get_formatting_functions(countries_root() / 'Ethiopia' / '_' / 'ethiopia.py',
                                        '_past_use_test')
@@ -784,6 +826,8 @@ def test_past_subtotals_at_the_recorded_household_crops(served):
         either = fields[first | second].unique()
         assert len(either.difference(fields[first])) == {W2: 20, W3: 18}[wave]
         assert int(here.loc[either, 'reason'].eq('known_unfinished').sum()) == len(either)
+        assert rec['population']['known unfinished'] == {W2: 421, W3: 336}[wave]
+        assert int(here.reason.eq('harvest_gate_conflict').sum()) == {W2: 2, W3: 0}[wave]
         assert set(ordinary.loc[[wave], 'reason']) == {'planned_uses'}
 
         # Re-sum the four question stems, irrespective of the use or timing
@@ -806,6 +850,18 @@ def test_past_subtotals_at_the_recorded_household_crops(served):
         assert same
         assert len(compared) + sum(rec['not_comparable'].values()) == len(here)
         assert int(here.past_uses.notna().sum()) == len(compared)
+
+        # W2's unit code 6 was also served as a quintal before GH #2254.
+        # Check the other crops independently of which unit map is installed.
+        if wave == W2:
+            affected = fields[s9.ph_s9q04_b.eq(6)]
+            compared = compared[~compared.index.isin(affected)]
+            counts = (6098, 780) if shipped else (5252, 564)
+        else:
+            counts = (6851, 998) if shipped else (5583, 679)
+        scale = np.maximum(compared.harvest, compared.past_uses)
+        higher = int((compared.past_uses_minus_harvest > 1e-6 * scale).sum())
+        assert (len(compared), higher) == counts
 
 
 @pytest.mark.requires_s3

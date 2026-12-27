@@ -34,7 +34,7 @@ For 2013-14 and 2015-16, :func:`past_use_comparison` separately compares only
 the four section 11 amounts with realised timing (GH #2338). This subtotal
 omits consumption, gifts and reimbursements, input repayments and animal feed.
 
-The two waves do not record the reason alike: the 2018-19 form allows two reasons
+The two later waves record the reason differently. The 2018-19 form allows two reasons
 per field and the released file holds one (``s9q12``), while 2021-22 has a yes / no
 answer on each reason (``s9q12a``-``h``), so 2018-19 can miss an unfinished harvest.
 In both, a field with nothing harvested skips the question, so its crop may simply
@@ -65,6 +65,7 @@ COUNTRY = 'Ethiopia'
 _PAST_FILES = {'2013-14': 'sect9_ph_w2.dta', '2015-16': 'sect9_ph_w3.dta'}
 _PAST_USES = ('sold', 'seed', 'lost', 'stored')
 PAST_USE_ATTRS_KEY = 'crop_past_uses'
+_NOT_READY = ('NOT READY/NOT FINISHED',)
 
 #: ``status`` values.
 COMPARED = 'compared'
@@ -96,8 +97,8 @@ STILL_ON_THE_FIELD = (
 #: are listed, with counts, in Ethiopia's ``CONTENTS.org``.
 CHECKED_WAVES: dict[str, dict[str, Any]] = {
     '2018-19': dict(file='sect9_ph_w4.dta', unfinished=('s9q12', 7),
-                    write_in={'s9q12_os': ('NOT READY/NOT FINISHED',),
-                              's9q14_os': ('NOT READY/NOT FINISHED',),
+                    write_in={'s9q12_os': _NOT_READY,
+                              's9q14_os': _NOT_READY,
                               's9q07_os': STILL_ON_THE_FIELD}),
     '2021-22': dict(file='sect9_ph_w5.dta', unfinished=('s9q12g', 1),
                     write_in={'s9q07_os': STILL_ON_THE_FIELD}),
@@ -209,33 +210,46 @@ def _section9(country, waves) -> pd.DataFrame:
             convert_categoricals=False)
         raw = raw[~raw.duplicated(keep='first')]
         number = lambda col: pd.to_numeric(raw[col], errors='coerce').to_numpy(dtype=float)  # noqa: E731
+        words = lambda col: raw[col].astype('string').str.strip()  # noqa: E731
         if early:
             hh, crop_col, gate, qty = 'household_id2', 'crop_code', 'ph_s9q03', 'ph_s9q04_a'
             unfinished = (number('ph_s9q10_a') == 7) | (number('ph_s9q10_b') == 7)
-            condition = pd.Series(number('ph_s9q06')).map(CONDITIONS).fillna('not recorded')
+            # Only the listed answers, written out in full (GH #2338).
+            if wave == '2013-14':
+                unfinished |= words('ph_s9q10_a_other').isin(_NOT_READY).to_numpy(dtype=bool)
+            state = 'ph_s9q06'
+            other = 'ph_s9q06_other' if wave == '2013-14' else 'ph_s9qo6_other'
         else:
             hh, crop_col, gate, qty = 'household_id', 's9q00b', 's9q04', 's9q05a'
             spec = CHECKED_WAVES[wave]
             variable, code = spec['unfinished']
-            words = lambda col: raw[col].astype('string').str.strip()  # noqa: E731
             unfinished = number(variable) == code
             for column, texts in spec['write_in'].items():
                 unfinished |= words(column).isin(texts).to_numpy(dtype=bool)
-            condition = pd.Series(number('s9q07')).map(CONDITIONS).fillna('not recorded')
-            in_words = words('s9q07_os').reset_index(drop=True).map(CONDITION_WRITE_INS)
-            condition = condition.mask((condition == 'other') & in_words.notna(), in_words)
+            state, other = 's9q07', 's9q07_os'
+        condition = pd.Series(number(state)).map(CONDITIONS).fillna('not recorded')
+        in_words = words(other).reset_index(drop=True).map(CONDITION_WRITE_INS)
+        condition = condition.mask((condition == 'other') & in_words.notna(), in_words)
         crop_map = helpers['_eth_crop_label_map_for_wave'](wave)
         crop = pd.Series(number(crop_col)).map(
             lambda c: None if pd.isna(c) else crop_map.get(int(c), str(int(c))))
         amount = number(qty)
         quantity = np.isfinite(amount)
+        gate_code = number(gate)
+        missing = (gate_code == 1) & ~quantity
+        extra = {}
+        if early:
+            # A missing gate permits a recorded amount. Only an explicit
+            # No accounts for a blank amount. No beside a positive conflicts.
+            missing |= ~np.isfinite(gate_code) & ~quantity
+            extra['harvest_gate_conflict'] = (gate_code == 2) & (amount > 0)
         parts.append(pd.DataFrame({
             't': wave, 'i': raw[hh].map(tools.format_id).to_numpy(),
             'j': crop.to_numpy(dtype=object), 'lines': 1,
-            'fields_not_harvested': number(gate) == 2,
+            'fields_not_harvested': gate_code == 2,
             'lines_with_quantity': quantity, 'quantity': np.nan_to_num(amount),
-            'lines_harvested_without_quantity': (number(gate) == 1) & ~quantity,
-            'unfinished': unfinished,
+            'lines_harvested_without_quantity': missing,
+            'unfinished': unfinished, **extra,
             'harvest_condition': condition.where(np.nan_to_num(amount) > 0).to_numpy(
                 dtype=object)}))
     out = pd.concat(parts, ignore_index=True)
@@ -248,6 +262,8 @@ def _section9(country, waves) -> pd.DataFrame:
     g = out.groupby(_KEYS, observed=True)
     counts = ['lines', 'fields_not_harvested', 'lines_with_quantity',
               'lines_harvested_without_quantity']
+    if 'harvest_gate_conflict' in out:
+        counts.append('harvest_gate_conflict')
     found = g['harvest_condition']
     return pd.concat([
         g[counts].sum().astype(int), g['quantity'].sum(), g[['unfinished', 'state_unconverted']].any(),
@@ -588,6 +604,27 @@ def _past_scope(cd):
     return include.to_numpy(dtype=bool), incomplete
 
 
+def _past_conflicts(country, cd, q, kg, keys):
+    """Conflicting answers preclude comparisons even in a common native unit."""
+    from . import crop_valuation as V
+
+    # Only the stated mass can conflict with a directly recorded weight.
+    # A shipped conversion or a price estimate is no second observation.
+    recorded = (V._strings(cd['KgSource']) == 'survey_kg') & (kg > 0)
+    stated, *_ = V._stated_kilograms(
+        country, cd['u'].to_numpy(dtype=object), q, np.full(len(q), 'NA', dtype=object),
+        np.flatnonzero(recorded & (q > 0)), t=V._strings(cd['t']), crop=V._strings(cd['j']))
+    disagree = np.isfinite(stated) & ~np.isclose(stated, kg, rtol=_SAME, atol=0)
+    loss = (V._strings(cd['use']) == 'lost') & (V._floats(cd, 'Percent') > 0)
+
+    def any_line(mask):
+        return keys.isin(pd.MultiIndex.from_frame(cd.loc[mask, _KEYS]))
+
+    return (('use_zero_kg_positive', any_line((q == 0) & recorded)),
+            ('loss_zero_percent_positive', any_line((q == 0) & loss)),
+            ('use_weight_conflict', any_line(disagree)))
+
+
 def _past_summary(cd, include, out):
     """Partition the input rows and household-crops, with no judgement of a gap."""
     summary = {}
@@ -636,6 +673,14 @@ def past_use_comparison(crop_disposition: pd.DataFrame, crop_production: pd.Data
     and ``past_uses_over_harvest`` describe the subtotal. Value and weight
     coverage also refer only to its parts. Wave counts, including exclusions,
     are in ``attrs['crop_past_uses']['Ethiopia']``.
+
+    A missing harvest gate retains a recorded quantity. A No beside a
+    positive harvest gives ``harvest_gate_conflict``. A zero use with positive
+    recorded kilograms gives ``use_zero_kg_positive``, a zero loss with a
+    positive percentage ``loss_zero_percent_positive``. Where positive
+    recorded kilograms disagree with the quantity in a unit stating its
+    mass, the reason is ``use_weight_conflict``. The first applicable reason
+    is shown. No amount is inferred from a percentage.
     """
     from . import crop_valuation as V
     from . import quantity_audit as qa
@@ -705,10 +750,9 @@ def _checked(country, cd, cp, s9, shipped_factors, V, qa, *, past=None) -> pd.Da
     use_kg = V._floats(cd, 'Quantity_kg')
     unknown = np.isin(resp, V.UNKNOWN_RESPONSES)
     if past is not None:
-        # A percentage alone can make a W2 loss "reported". No amount
-        # follows from it. W2 also records positive kg beside a zero.
+        # A percentage alone can make a W2 loss "reported".
         unknown |= ((resp != 'gate-no') & (~np.isfinite(q) | (q < 0)))
-        unknown |= ((resp == 'gate-no') & (q > 0)) | ((q == 0) & (use_kg > 0))
+        unknown |= (resp == 'gate-no') & (q > 0)
     uses = _amounts(cd, q, positive, unknown, use_kg,
                     _name_stated(country, cd, q, use_kg, V._strings(cd['KgSource'])),
                     flagged_use,
@@ -753,10 +797,14 @@ def _checked(country, cd, cp, s9, shipped_factors, V, qa, *, past=None) -> pd.Da
 
     absent_use = d['w_rows'].isna().to_numpy()
     unknown_use = count('w_unknown') > 0
+    harvest_conflicts, use_conflicts = (), ()
     if past is not None:
         partial = keys.isin(incomplete)
         absent_use = absent_use & ~partial
         unknown_use |= partial
+        if 'harvest_gate_conflict' in d:
+            harvest_conflicts = (('harvest_gate_conflict', count('harvest_gate_conflict') > 0),)
+        use_conflicts = _past_conflicts(country, cd, q, use_kg, keys)
     reason = np.full(len(d), None, dtype=object)
     for code, hit in (
             ('known_unfinished', unfinished),
@@ -764,9 +812,11 @@ def _checked(country, cd, cp, s9, shipped_factors, V, qa, *, past=None) -> pd.Da
             ('harvest_lines_do_not_match',
              (count('served_lines') != count('lines_with_quantity'))
              | ~np.isclose(count('served_quantity'), count('quantity'), rtol=_SAME, atol=0)),
+            *harvest_conflicts,
             ('harvest_amount_unknown', count('lines_harvested_without_quantity') > 0),
             ('nothing_harvested', count('lines_with_quantity') == 0),
             ('no_use_line', absent_use),
+            *use_conflicts,
             ('use_amount_unknown', unknown_use),
             ('harvest_state_unconverted', d['state_unconverted'].astype(
                 'boolean').fillna(False).to_numpy(dtype=bool)),
