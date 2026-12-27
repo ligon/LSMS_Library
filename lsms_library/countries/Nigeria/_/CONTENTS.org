@@ -8410,8 +8410,7 @@ e-wallet plots, 18 also give a first ordinary purchase.  Eight have the
 same type, four agree on amount and unit, three also agree on payment.
 We keep both reports.  One e-wallet purchase lacks a type.  Together
 with #2373's 17 cases this gives 10, 5 and 3 untyped positive answers.
-The build
-warns and =derivation_inputs= for
+The build warns and =derivation_inputs= for
 =Nigeria::plot_inputs::fertilizer-untyped-not-served= returns them.
 
 The #2373 entry said "W3 organic rows serve =Purchased= NA."  This
@@ -8424,12 +8423,13 @@ Q41 is transport.  One purchase differs in unit from use and four exceed
 use in the same unit.
 
 *Do not sum across units.*  Five ordinary W3 records mix units of use.
-The existing rule keeps the largest numeric amount and its unit.  For
-example the NPK case in #2373 serves use of 3,000 g beside a purchase of
-1,000 kg.  Folding the subsidy into ordinary purchases would mix grams
-and kg in another case.  W4 and W5 have household purchase records with
-no allocation here to a plot.  No seed, chemical or traction costs
-enter these fertilizer bills.
+The existing rule keeps the largest numeric amount and its unit.  One
+urea row thus carries use in grams and a purchase in kg.  The #2373 NPK
+example above has grams on both sides, with 2,000 g from a nonpurchase
+channel and 1,000 g purchased giving 3,000 g of use.  Folding the subsidy
+into ordinary purchases would mix grams and kg on one line.  W4 and W5
+have household purchase records with no allocation here to a plot.
+No seed, chemical or traction costs enter these fertilizer bills.
 
 * 2026-12-23 -- A seed line whose =s11eq3= says yes stays (GH #2273 review)
 

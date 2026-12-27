@@ -160,8 +160,23 @@ def test_every_ordinary_purchase(delivered, wave, name, channels, count):
     elif wave == '2012-13':
         assert raw.s11dq15.eq(4).sum() == 43
     else:
-        assert (rows.u.eq('g') & rows.Unit_purchased.eq('Kg')
-                & rows.Quantity.eq(3000) & rows.Quantity_purchased.eq(1000)).sum() == 1
+        # The NPK example in #2373 has grams on both sides. The one
+        # ordinary g/Kg mismatch is a urea purchase.
+        npk = rows.xs('NPK', level='input')
+        example = npk.loc[npk.Quantity.eq(3000) & npk.Quantity_purchased.eq(1000)]
+        assert example.u.tolist() == example.Unit_purchased.tolist() == ['g']
+        at = pd.MultiIndex.from_frame(keys).isin(example.index)
+        assert at.sum() == 1
+        grams = ((raw.s11dq3.eq(1) & raw.s11dq4b.eq(2) & raw.s11dq4a.eq(2000))
+                 | (raw.sect11dq7.eq(1) & raw.sect11dq8b.eq(2) & raw.sect11dq8a.eq(2000)))
+        assert grams.loc[at].fillna(False).all()
+        urea = (raw.s11dq3.eq(2) & raw.s11dq4b.eq(2) & raw.s11dq15.eq(2)
+                & raw.s11dq16b.eq(1) & raw.s11dq4a.gt(raw.s11dq16a))
+        assert urea.sum() == 1
+        paid = rows.loc[expected.index]
+        mismatch = paid.loc[paid.u.eq('g') & paid.Unit_purchased.eq('Kg')]
+        source = keys.loc[urea].assign(input='Urea').set_index(KEYS)
+        assert list(mismatch.index) == list(source.index)
 
 
 @pytest.mark.requires_s3
