@@ -8,7 +8,7 @@ import pytest
 
 from lsms_library import Country, Feature
 from lsms_library.countries.Uganda._ import uganda_transfers as tr
-from lsms_library.currency import _monetary_columns
+from lsms_library.currency import _load_country_scheme, _monetary_columns
 from lsms_library.local_tools import scan_script_data_refs
 from lsms_library.paths import countries_root
 from tests.served_data import held
@@ -34,7 +34,8 @@ def test_gate_zeros_are_documented_and_replayable():
         assert function.__name__ == name
         assert Path(function.__code__.co_filename).resolve() == Path(tr.__file__).resolve()
     assert record['waves'] == WAVES
-    assert _monetary_columns('private_transfers', 'Uganda') == {'Cash', 'InKind'}
+    registered = _monetary_columns('private_transfers', 'Uganda')
+    assert registered.intersection(_load_country_scheme('Uganda')['private_transfers']) == {'Cash', 'InKind'}
 
 
 def test_convert_scales_both_amounts_once_and_preserves_missing_goods():

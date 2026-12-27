@@ -2201,6 +2201,36 @@ Columns:
     InKind:
       type: float
       note: Estimated value of goods received in local currency. Uganda does not separate food.
+    Food:
+      type: float
+      optional: true
+      monetary: true
+      note: Reported value of food received in local currency, or a derived zero for that question.
+    NonFood:
+      type: float
+      optional: true
+      monetary: true
+      note: Value of nonfood goods received in local currency, separate from cash.
+    AmountRural:
+      type: float
+      optional: true
+      monetary: true
+      note: Part of the reported amount from rural areas within Ethiopia.
+    AmountUrban:
+      type: float
+      optional: true
+      monetary: true
+      note: Part of the reported amount from urban areas within Ethiopia.
+    AmountAbroad:
+      type: float
+      optional: true
+      monetary: true
+      note: Part of the reported amount from other countries, valued in local currency.
+    Combined:
+      type: float
+      optional: true
+      monetary: true
+      note: One joint value for cash and goods in local currency, with no split available.
     Repeated:
       type: bool
       note: True for each copy of a repeated source record.
