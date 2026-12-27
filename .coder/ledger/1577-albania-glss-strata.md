@@ -48,4 +48,11 @@ sample membership were authorized.
 
 ### Phase 3 — verification
 
-Pending served and synthetic checks.
+At 256233c5e the sampling tests passed in both selections (390 synthetic
+and 9 data checks). On an isolated cold build the Albanian producer
+comparison reproduced cluster, settlement, stratum and both weights in
+all six waves, including all 46 missing codes in 2003. The two early
+GhanaLSS waves contributed exactly the 6,345 missing stratum values in
+the 56,334-row table. Verified the source dictionaries, Appendix I and
+the Country and Feature frames, including wave-restricted metadata.
+Only the six records, their documentation and their tests change.
