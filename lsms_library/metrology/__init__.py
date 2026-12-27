@@ -336,8 +336,9 @@ class Metrology:
         """Choose how live food IU reads fill gaps after physical evidence.
 
         The default uses the existing price ratios. Use "item_unit" for
-        purchase-based item-specific ratios only, None for no inference,
-        or pass a function of the supplied food reports. Return a Series
+        purchase-based item-specific ratios only, "published" to borrow
+        a compatible weight from a documented survey round, or None for
+        no inference. A function of the supplied reports can return a Series
         of kg per native unit on the same index, or a Metrology fit on
         those reports. Missing predictions leave a gap. A list or tuple
         tries each estimator in order on remaining gaps.

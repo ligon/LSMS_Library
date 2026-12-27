@@ -31,6 +31,17 @@ interfaces supply them automatically. The country name defaults to
 `food.attrs["country"]` when present. For a pooled frame with a
 `country` column or index level, use the Feature provider instead.
 
+The optional `"published"` step uses an explicitly matched schedule
+for positive counts. The [current match](../guide/metrology.md#borrow-a-published-weight)
+uses Malawi's 2010–11 table for 2004–05. Country and Feature reads
+look up the household's `Region` in `sample` for the target wave.
+For a standalone frame, include `Region` as a column or index level,
+or pass the `Country` object as `country=` for the sample lookup.
+Missing geography leaves a gap. The returned `iu_source` is `borrowed`,
+`iu_rung` is `published/2010-11` and `Quantity_iu_se` is missing.
+The reader never adds a borrowed weight to an estimator's inputs.
+`allow_inferred=False` disables this step along with all other back-ups.
+
 A callable takes one DataFrame. It receives the usable mass reports
 with their original keys, columns for any supplied hierarchy and
 screened amounts. Currency in an index moves to a column. Repeated
