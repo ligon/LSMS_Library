@@ -1,4 +1,4 @@
-"""Niger 2011–12 section 3E cycle area (GH #1529 and #2161).
+"""Niger 2011–12 section 3E timing responses and cycle area (#1529 and #2161).
 
 R37 (a) introduced the area without multiplying by the cycle count.
 The later #2161 ruling decodes 999 on read. Zero and 99 remain.
@@ -26,6 +26,13 @@ COUNTRY = "Niger"
 TABLE = "crop_production"
 WAVE = "2011-12"
 COLUMN = "cycle_area_native"
+TIMING = {
+    "as03eq04a": "first_planting_month_native",
+    "as03eq04b": "first_planting_year_native",
+    "as03eq05": "weeks_to_harvest_native",
+    "as03eq06": "cycle_count_native",
+    "as03eq07": "weeks_to_replant_native",
+}
 DRY = "NER_2011_ECVMA_v01_M_Stata8/ecvmaas3e_p1.dta"
 
 
@@ -46,6 +53,18 @@ def _scheme_entry():
 
 
 class TestDeclared:
+    def test_timing_fields_are_optional_native_integers(self):
+        path = Path(__file__).resolve().parents[1] / "lsms_library" / "data_info.yml"
+        canonical = yaml.safe_load(path.read_text(encoding="utf-8"))["Columns"][TABLE]
+        scheme = _scheme_entry()
+        for column in TIMING.values():
+            assert scheme[column] == {"type": "int", "optional": True}
+            assert column not in scheme["index"]
+            assert canonical[column]["type"] == "int"
+            assert canonical[column]["optional"] is True
+        for key, record in records_for(COUNTRY, TABLE).items():
+            assert not set(TIMING.values()).intersection(record.get("columns") or []), key
+
     def test_declared_optional_float_column(self):
         entry = _scheme_entry()
         assert entry[COLUMN] == {"type": "float", "optional": True}
@@ -99,11 +118,18 @@ def test_wave_decodes_cycle_area_before_combining_seasons(tmp_path, monkeypatch,
         "as02eq06": {1: "Mil"}, "as02eq07b": {1: "Kg"}, "as02eq12b": {1: "Kg"},
     })
     dry = pd.DataFrame([
-        dict(hid=1, as03eq01=line, as03eq03=1, as03eq06=cycles, as03eq08=area,
+        dict(hid=1, as03eq01=line, as03eq03=1,
+             as03eq04a=month, as03eq04b=year, as03eq05=weeks,
+             as03eq06=cycles, as03eq07=gap, as03eq08=area,
              as03eq09a=10, as03eq09b=1, as03eq09c=10,
              as03eq11a=1, as03eq11b=1, as03eq11c=1, as03eq12=50)
-        for line, cycles, area in [(1, 2, 999), (2, 1, 0), (3, 2, 99), (4, 3, 2500),
-                                   (4, 3, 2500)]  # One exact repeat, as in the release.
+        for line, month, year, weeks, cycles, gap, area in [
+            (1, 11, 2010, 12, 2, 0, 999),
+            (2, 1, 2011, 0, 1, np.nan, 0),
+            (3, 9, 2010, 99, 2, 90, 99),
+            (4, 11, 2011, 8, 3, 99, 2500),
+            (4, 11, 2011, 8, 3, 99, 2500),  # exact repeat
+        ]
     ])
     dry.to_stata(tmp_path / Path(DRY).name, version=118, write_index=False, value_labels={
         "as03eq03": {1: "Mil"}, "as03eq09b": {1: "Kg"}, "as03eq11b": {1: "Kg"},
@@ -141,6 +167,16 @@ def test_wave_decodes_cycle_area_before_combining_seasons(tmp_path, monkeypatch,
     )
     assert lines["Quantity"].tolist() == [20, 10, 20, 30]
     assert lines["Quantity_kg"].tolist() == [20, 10, 20, 30]
+    assert lines["Quantity_sold"].tolist() == [1, 1, 1, 1]
+    assert lines["Value_sold"].tolist() == [50, 50, 50, 50]
+    columns = list(TIMING.values())
+    assert got.loc["reported:1", columns].isna().all()
+    expected = pd.DataFrame(
+        [[11, 2010, 12, 2, 0], [1, 2011, 0, 1, pd.NA],
+         [9, 2010, 99, 2, 90], [11, 2011, 8, 3, 99]],
+        columns=columns, dtype="Int64",
+    )
+    pd.testing.assert_frame_equal(lines[columns].reset_index(drop=True), expected)
 
 
 def _read(wave, name, **kw):
@@ -210,3 +246,18 @@ class TestServed:
         frame = built.reset_index()
         off = ~((frame["t"] == WAVE) & (frame["plot_id"] == "Farm-level"))
         assert frame.loc[off, COLUMN].isna().all()
+        assert frame.loc[off, list(TIMING.values())].isna().all().all()
+
+    def test_timing_matches_every_reported_line(self, built, dry_source):
+        # The household and crop alone would conflate eight lines.
+        got = self._dry(built)[list(TIMING.values())]
+        assert got.index.is_unique and len(got) == 575
+        assert set(got.index) == set(dry_source.index)
+        expected = dry_source[list(TIMING)].rename(columns=TIMING).astype("Int64")
+        pd.testing.assert_frame_equal(got, expected.reindex(got.index), check_exact=True)
+        assert got["cycle_count_native"].value_counts().to_dict() == {1: 526, 2: 37, 3: 8, 4: 4}
+        gap = got["weeks_to_replant_native"]
+        assert (gap.isna() == got["cycle_count_native"].eq(1)).all()
+        assert gap.eq(0).sum() == 3 and gap.eq(99).sum() == 1
+        weeks = got["weeks_to_harvest_native"]
+        assert weeks.eq(0).sum() == 9 and weeks.eq(99).sum() == 1

@@ -5471,6 +5471,44 @@ Cost: every Niger table re-warms (the wave script, =niger.py= and
 =_/data_scheme.yml= are build inputs of each).  Tests:
 =tests/test_gh1529_niger_3e_cycle_area.py=.
 
+* 2026-12-27 -- First planting, harvest and second planting in section 3E (GH #1529)
+
+The 2011-12 first visit asked about the 2010/11 dry season, with all
+parcels of each crop combined. Both released versions of the 3E file agree
+on 576 rows and 37 fields when read as codes. The producer reads the
+French-labelled file and removes one exact repeat. The 575 =Farm-level=
+lines cover 271 households and 567 household-crop pairs. Four pairs each
+have three lines with the same timing answers but different areas and
+harvests. Keep =production_obs= in the key.
+
+Questions 3E.4–7 add five optional integers to =crop_production=. See
+the French and English visit 1 agricultural forms, PDF p. 28. These
+fields are empty on the rainy-season lines and in other waves.
+
+| Source    | Column                         | Recorded responses |
+|-----------+--------------------------------+--------------------|
+| as03eq04a | first_planting_month_native    | 575 first sowing or transplant months, 1–12 |
+| as03eq04b | first_planting_year_native     | 394 in 2010 and 181 in 2011 |
+| as03eq05  | weeks_to_harvest_native        | 575 intervals from first planting to harvest |
+| as03eq06  | cycle_count_native             | 526 one, 37 two, 8 three and 4 four cycles |
+| as03eq07  | weeks_to_replant_native        | 49 intervals from first harvest to second planting |
+
+The first planting dates range from January 2010 to November 2011.
+On 528 lines they fall in August 2010 through April 2011. One month
+falls after the first visit's fieldwork (18 July to 17 September 2011,
+Basic Information Document p. 11). On 26 lines the reported wait to
+harvest exceeds even the time from the start of the reported planting
+month to 17 September. Keep these responses. No planting day or harvest
+date is inferred.
+
+The wait to harvest includes nine zeros and eight intervals above 52
+weeks, one of them 99. The replanting interval includes three zeros,
+one 90 and one 99. Neither interval has a documented missing code for
+99. The 526 single-cycle lines skip 3E.7. The cycle count already enters
+the harvest totals. The sale and area answers stay unscaled. Agreement
+between releases on the numbers does not settle the meaning of 3E.8
+or make the area suitable for a parcel yield.
+
 * 2026-12-11 -- 2018-19 crop kilograms: the food NSU weights were measured and not adopted (GH #1555, ruling R38)
 
 [2026-12-13. The maintainer adopted this method for =Tia= of =Grain=

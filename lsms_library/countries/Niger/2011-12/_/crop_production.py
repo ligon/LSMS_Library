@@ -158,6 +158,13 @@ dry_df = pd.DataFrame({
     # release label says average area per cycle, while the form and manual
     # refer to the first cycle. No parcel or yield calculation uses this field.
     'cycle_area_native': dryn['as03eq08'].values,
+    # Keep the reported components on each crop line. Weeks are intervals,
+    # even where a zero or a long answer makes the chronology doubtful.
+    'first_planting_month_native': dryn['as03eq04a'].values,
+    'first_planting_year_native': dryn['as03eq04b'].values,
+    'weeks_to_harvest_native': dryn['as03eq05'].values,
+    'cycle_count_native': dryn['as03eq06'].values,
+    'weeks_to_replant_native': dryn['as03eq07'].values,
 })
 masked_sold_kg = set(zip(dry_df.loc[_sold_kg_masked, 'i'],
                          dry_df.loc[_sold_kg_masked, 'production_obs']))

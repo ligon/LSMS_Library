@@ -325,11 +325,9 @@ Data Scheme:
     # hh-crop-sale-single-row, and otherwise on ONE plot_id = 'Farm-level' row
     # with no harvest Quantity (GH #1457).  EXCLUDE plot_id == 'Farm-level' for
     # plot-grain work; KEEP it for household or crop totals.
-    # Columns intentionally OMITTED (no Niger wave records them, so an
-    # all-NaN column would just trip the sanity checker — GAP rule "only
-    # include columns the source actually records"): planting_month (no
-    # planting-date question in any harvest module) and a perennial flag
-    # (the perennial-crop roster is a separate, un-wired instrument).
+    # Section 3E asks when the first cycle was planted. Its two responses
+    # are carried separately from planting_month (#1529). The perennial
+    # roster is a separate instrument and supplies no flag here.
     # harvest_start_month is recorded only in 2014-15 (AS02EQ06A, 2E.6a "En
     # quel mois avez-vous commencé la récolte"); intercropped only in the
     # EHCVM waves (s16cq07).  Both are present in >=1 wave so they are carried
@@ -447,6 +445,22 @@ Data Scheme:
     # every other row and wave.  `optional` because only one module asks it.
     cycle_area_native:
       type: float
+      optional: true
+    # First planting and cycle questions, 2011-12 section 3E only.
+    first_planting_month_native:
+      type: int
+      optional: true
+    first_planting_year_native:
+      type: int
+      optional: true
+    weeks_to_harvest_native:
+      type: int
+      optional: true
+    cycle_count_native:
+      type: int
+      optional: true
+    weeks_to_replant_native:
+      type: int
       optional: true
     materialize: make
 

@@ -1386,8 +1386,8 @@ def _finish_crop_production(df, t):
     # start month was served there until GH #1045 ruling R6 (@ligon 2026-12-11),
     # and no wave's harvest END month (2014-15 AS02EQ06B) is read.  Both are
     # Float64 here; the canonical text carrier applies at the API (GH #1535).
-    # planting_month / perennial are omitted from the schema entirely — no Niger
-    # harvest module records them.
+    # Section 3E's first planting is specific to that cycle. Its month and
+    # year stay separate from the common planting and harvest months.
     for col in ('harvest_start_month', 'harvest_month'):
         if col not in df.columns:
             df[col] = pd.NA
@@ -1401,6 +1401,15 @@ def _finish_crop_production(df, t):
         df['cycle_area_native'] = pd.NA
     df['cycle_area_native'] = pd.to_numeric(df['cycle_area_native'],
                                             errors='coerce').astype('Float64')
+    # Section 3E.4–7 (#1529). Keep zero, long intervals and the 3E.7
+    # blank for crops with only one production cycle.
+    cycle_fields = ('first_planting_month_native', 'first_planting_year_native',
+                    'weeks_to_harvest_native', 'cycle_count_native',
+                    'weeks_to_replant_native')
+    for col in cycle_fields:
+        if col not in df:
+            df[col] = pd.NA
+        df[col] = df[col].astype('Int64')
     df['t'] = t
     df['crop'] = df['crop'].astype('string')
     df['u'] = df['u'].astype('string')
@@ -1447,7 +1456,7 @@ def _finish_crop_production(df, t):
             'Quantity', 'Quantity_kg', 'Quantity_sold', 'Quantity_sold_kg', 'Value_sold',
             'Unit_sold', 'Condition_sold',
             'harvest_start_month', 'harvest_month', 'intercropped', 'condition_native',
-            'condition_sold_native', 'cycle_area_native']
+            'condition_sold_native', 'cycle_area_native', *cycle_fields]
     df = df[[c for c in keep if c in df.columns]]
     df = df.set_index(['t', 'i', 'plot_id', 'crop', 'u', 'condition', 'production_obs'])
     return df

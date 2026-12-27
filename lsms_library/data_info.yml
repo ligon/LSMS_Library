@@ -3157,6 +3157,39 @@ Columns:
         grain, in the survey's own words, with no `spellings` block because the
         labels are not a vocabulary.  NA on a row with no sale, and where nothing
         was folded.  First instance: Niger 2018-19 `s16cq16c`.
+    first_planting_month_native:
+      type: int
+      optional: true
+      note: |
+        Month of the first sowing or transplant for this crop, reported
+        across parcels in Niger 2011-12 section 3E (as03eq04a, #1529).
+        Read with first_planting_year_native. No day is assigned.
+    first_planting_year_native:
+      type: int
+      optional: true
+      note: |
+        Year of that first sowing or transplant (Niger 2011-12, as03eq04b).
+        Keep the reported year even outside the stated dry season.
+    weeks_to_harvest_native:
+      type: int
+      optional: true
+      note: |
+        Weeks from first planting to harvest (Niger 2011-12, as03eq05).
+        Zero, 99 and intervals inconsistent with fieldwork dates are
+        retained. Do not infer a harvest date from this answer.
+    cycle_count_native:
+      type: int
+      optional: true
+      note: |
+        Number of production cycles reported for the crop (Niger 2011-12,
+        as03eq06). Quantity and Quantity_kg already include this multiplier.
+        Never apply it to cycle_area_native or to recorded sales.
+    weeks_to_replant_native:
+      type: int
+      optional: true
+      note: |
+        Weeks from the first harvest to the second planting (Niger 2011-12,
+        as03eq07). Blank for a single cycle. Zero, 90 and 99 are retained.
     cycle_area_native:
       type: float
       optional: true
