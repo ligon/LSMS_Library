@@ -6316,6 +6316,94 @@ A =correctly-empty= classification for W5 PP standard housing is a
 supported decision candidate, not applied here. No grade, source pin,
 served table, earlier visit, or plot-area policy is changed.
 
+* 2026-12-27 -- Gifts by recipient and same-town transfers (GH #2276)
+
+=Country('Nigeria').private_transfers()= and =Feature('private_transfers')=
+keep each cash (=asked=cash=) or goods (=asked=in_kind=) question over
+the previous twelve months. The first three harvest interviews ask only
+about gifts from abroad. The fourth also asks about transfers within
+Nigeria. The fifth asks at planting. No transfer is inferred for the
+other visit of a wave.
+
+| Visit  | Member records | Answers | Abroad cash Yes | Goods Yes | Domestic cash Yes | Goods Yes | Households with a type Yes |
+|--------+----------------+---------+-----------------+-----------+-------------------+-----------+----------------------------|
+| 2011Q1 |          18824 |   37648 |             139 |        50 |                   |           |                        103 |
+| 2013Q1 |          27395 |   54790 |             109 |        58 |                   |           |                        101 |
+| 2016Q1 |          25737 |   51474 |             224 |       120 |                   |           |                        172 |
+| 2019Q1 |          19017 |   76068 |             262 |        57 |              1889 |       792 |                       1626 |
+| 2023Q3 |          27421 |  109684 |             395 |       118 |              2749 |      1789 |                       2031 |
+| 2023Q3, same town |    |    9542 |                 |           |               275 |       459 |                        610 |
+
+=transfer_obs= uses =person-N-abroad= or =person-N-domestic= where N is
+the roster member in =Recipient=. Neither that ID nor the respondent's
+ID identifies the sender. The member and household answers in 2023Q3
+come from separate files. Section 11, described under housing below,
+uses the variable =Sec13__id=. Codes 105 and 106 concern transfers in
+the same city, town or village, excluding those already in section 1E.
+Code 105 also excludes labor payments. These =same-town= records leave
+=Recipient= blank. Keep all 31 cash and 37 goods blanks. Of the 610
+households with a Yes, 432 also have a Yes in 1E. In all, 2,209
+households report at least one type of receipt at this visit.
+
+** Receipt, skip and conflict
+
+=Question= and =Received= give the detailed question and its direct
+answer. =OverallQuestion= and =OverallReceived= preserve W1–3 Q1. A
+broad No normally skips the detail (=Routing= is =skipped-after-no=).
+Seven W3 goods answers explicitly repeat that No. One W2 goods No has
+a blank broad answer. A plain No supplies zero only on the covered
+component, with =Response= set to =gate-no=. Use
+=country.derivation_inputs('Nigeria::private_transfers::gate-zero')=
+to retrieve the source fields for every such answer under their native
+names. Pass =wave='2015-16'= or =wave='2016Q1'= for W3.
+
+In W1–3, 8, 3 and 264 people answered Yes to Q1 and No to both types.
+These 275 people span 5, 2 and 57 household-visits. All 550 answers
+remain =contradicts-gate= with missing amounts. One W1 cash Yes has
+two reported zeros. Both stay zero and receive the same conflict flag.
+One broad W1 Yes has two blank gates. Two W2 goods answers have a
+blank gate and reported amounts. Both keep =Received= missing and
+=Response= set to =reported=. A W3 cash Yes lacks an amount and gives
+=gate-yes-blank=. Other unreported answers stay =blank=.
+
+=Routing= distinguishes an answered detail, a skip after No, blank
+detail and broad question (=overall-blank=), and other unanswered
+questions. In W4, Q1 checkboxes agree with all 76,068 repeated answers.
+In W5 section 1E, 6,634 members have four blank gates (=four-blank=).
+They coincide with members under ten in the roster. This suggests a
+skip. The table retains the blanks. The early forms specify an age
+threshold, yet 549 and 32 members under ten have recorded answers in
+W1 and W2. No age rule replaces any response.
+
+** Currency and transmission
+
+=Cash= and =InKind= are in naira. Use =currency='column'= on the
+country method to see NGN. Only the local columns enter a currency
+conversion. =ForeignAmount= can be a second statement of the same
+gift. Never add the two statements. In W1 and W2 there are 65 and 38
+cash reports and 23 and 30 goods reports with both positive. Another
+6 and 10 cash reports and one W2 goods report have only a positive
+foreign amount.
+
+W1 labels Q4 and Q9 as “(NAIRA)”, but the form pp. 44–45 asks for the
+amount “in a foreign currency”. The paired naira fields are Q3 and Q8.
+W2 uses Q3 and Q7 locally, Q4a and Q8a for foreign amounts. Keep zeros,
+amounts without a currency and currency answers without amounts.
+=AmountCurrencyCode= records the unit question on the foreign field in
+W1–2, then on the single amount from abroad in W3–4. Codes 1, 2 and 3
+give USD, EUR and GBP in =ForeignCurrency=. Other or missing codes leave
+the ISO field blank. W3 code 5 and W4 code 4 mean naira. The 21 and
+23 non-naira amounts in those interviews remain separate.
+
+=ChannelQuestion=, =ChannelCodes= and =Channels= describe delivery.
+Keep W1 Q11 and W2–3 Q9 on the goods answer. W4 permits several
+channels for a gift from abroad. There are 22 such cash answers and
+11 for goods. Codes are comma-separated in numeric order, with labels
+in the same order. Domestic Q13 gives one cash route, including 14 by
+association or religious organization. The route alone identifies
+neither a sender nor a government programme. See harvest household
+forms pp. 44–45, 46–47, 34–35 and 32–35, then planting pp. 43–45 and 113.
+
 * 2026-12-01 -- opposite-visit =housing= cells are =correctly-empty= (GH #1898)
 
 Ruled by @ligon on 2026-12-01, in the split of GH #587: the five Nigeria

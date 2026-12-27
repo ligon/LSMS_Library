@@ -38,6 +38,23 @@ consumption:
         totcons: totcons
         hhsize: hhsize
 
+private_transfers:
+    # GH #2276. Section 6, at the harvest visit only.
+    file:
+        - sect6_harvestw3.dta: {t: '2016Q1'}
+    converted_categoricals: false
+    idxvars: {t: hhid, i: hhid}
+    myvars:
+        indiv: indiv
+        s6q1: s6q1
+        s6q2: s6q2
+        s6q4a: s6q4a
+        s6q4b: s6q4b
+        s6q5: s6q5
+        s6q8a: s6q8a
+        s6q8b: s6q8b
+        s6q9: s6q9
+
 shocks:
     # GH #1562: once, under the post-harvest quarter; s15aq5d is the fourth
     # ranked column.  See 2010-11/_/data_info.yml.

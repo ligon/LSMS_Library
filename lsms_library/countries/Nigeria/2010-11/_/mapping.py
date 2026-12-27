@@ -20,7 +20,7 @@
 # This module is also loaded by `Wave.formatting_functions` for every
 # 2010-11 YAML build, so it must stay import-cheap (no data reads at import)
 # and must not define a callable named after a 2010-11 table or column --
-# except a deliberate table hook.  It holds one: `assets` (GH #1730), which
+# except a deliberate table hook. For example, `assets` (GH #1730)
 # moved here from the former wave module `2010-11.py` so that a single module
 # defines it (`Wave.formatting_functions` merges the two in set order).
 import contextlib
@@ -172,6 +172,12 @@ def assets(df):
     grid = out['Quantity'].to_numpy(dtype=float, na_value=np.nan)
     out['Value'] = out['Value'].where((n_units == grid) & (n_priced == n_units))
     return out.drop(columns=ASSET_UNIT)
+
+
+def private_transfers(df):
+    """Section 6 receipt questions (GH #2276)."""
+    from nigeria_transfers import private_transfers as rule
+    return rule(df)
 
 
 def shocks(df):

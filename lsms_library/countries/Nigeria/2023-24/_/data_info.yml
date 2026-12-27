@@ -49,6 +49,27 @@ consumption:
         totcons_adj: totcons_adj
         hhsize: hhsize
 
+private_transfers:
+    # GH #2276. Member and same-town household answers stay separate.
+    file:
+        - Post Planting Wave 5/Household/sect1e_plantingw5.dta: {t: '2023Q3'}
+        - Post Planting Wave 5/Household/sect11_plantingw5.dta: {t: '2023Q3'}
+    converted_categoricals: false
+    idxvars: {t: hhid, i: hhid}
+    myvars:
+        indiv: indiv
+        s1eq1__1: s1eq1__1
+        s1eq1__2: s1eq1__2
+        s1eq1__3: s1eq1__3
+        s1eq1__4: s1eq1__4
+        s1eq3: s1eq3
+        s1eq6: s1eq6
+        s1eq8: s1eq8
+        s1eq10: s1eq10
+        Sec13__id: Sec13__id
+        s13q1: s13q1
+        s13q2: s13q2
+
 shocks:
     # GH #1917 (ruling 2026-12-10): post-harvest Section 12, "Economic shocks"
     # (sect12_harvestw5, ghs_panel_w5_ph_household_questionnaire.pdf pp.

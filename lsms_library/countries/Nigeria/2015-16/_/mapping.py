@@ -109,6 +109,12 @@ def inputs_c8_household_numbering(wave='2015-16'):
     return pd.concat(pieces).set_index(['t', 'v', 'j', 'u', 'variety', 'obs']).sort_index()
 
 
+def private_transfers(df):
+    """Section 6 receipt questions (GH #2276)."""
+    from nigeria_transfers import private_transfers as rule
+    return rule(df)
+
+
 def shocks(df):
     """W3 shocks: one row per experienced shock (GH #1917).
 

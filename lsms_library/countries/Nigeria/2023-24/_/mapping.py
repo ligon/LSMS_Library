@@ -195,6 +195,12 @@ def inputs_c8_unrecorded_size_drop(wave):
 SHOCK_YEAR = {'0. 2022': 2022, '1. 2023': 2023, '2. 2024': 2024}
 
 
+def private_transfers(df):
+    """Sections 1E and 11 receipt questions (GH #2276)."""
+    from nigeria_transfers import private_transfers as rule
+    return rule(df)
+
+
 def shocks(df):
     """W5 shocks: Year and the two effects decoded, then the GH #1917 rule.
 

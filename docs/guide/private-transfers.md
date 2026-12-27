@@ -1,9 +1,10 @@
 # Transfers received
 
-Use `private_transfers` for household answers about transfers received
+Use `private_transfers` for answers about transfers received
 over the last 12 months. Uganda asks about cash and goods together.
 Burkina Faso, Mali and Niger list individual cash transfers. Ethiopia
-separates three kinds of gifts. Tanzania changes from household
+separates three kinds of gifts. Nigeria asks individual recipients and,
+in the last round, households as well. Tanzania changes from household
 questions to a list of senders. Check
 `asked`, `transfer_obs` and `AmountPeriod` before comparing the surveys.
 
@@ -172,8 +173,10 @@ for name in countries:
 ## Ethiopia
 
 All five surveys from 2011–12 to 2021–22 ask about receipts from
-individuals over the past 12 months. Each household with the section
-has one row per question. Use the column matching the question.
+individuals over the past 12 months. When comparing receipt rates,
+remember that the 2021–22 form asks about “regular income” in its
+first question. Each household with the section has one row per
+question. Use the column matching the question.
 
 | `asked` | `transfer_obs` | Total |
 |---|---|---|
@@ -209,6 +212,44 @@ zero. It stays zero, the other two stay blank and `SplitStatus` is
 `partial`. Retrieve the original answers with
 `derivation_inputs("Ethiopia::private_transfers::gate-zero")`.
 
+## Nigeria
+
+The 2011Q1, 2013Q1 and 2016Q1 harvest visits ask about gifts from
+abroad. The 2019Q1 harvest and 2023Q3 planting visits also ask about
+transfers within Nigeria. Each question covers the past twelve months.
+`asked` distinguishes cash from goods (`in_kind`). The roster member in
+`Recipient` received the gift. `transfer_obs` includes that member and
+the origin. Several people can answer for one household.
+
+The 2023Q3 household section has two more questions about gifts within
+the same city, town or village. Look for `transfer_obs='same-town'` and
+a blank `Recipient`. These questions exclude gifts already reported in
+the member section. Of the 610 households reporting same-town receipts,
+432 also report a receipt in the member section. Counting each household
+once gives 2,209 with any receipt.
+
+`Received` gives the direct answer. In the early visits,
+`OverallReceived` gives the preceding question about either kind of
+gift. A broad No normally skips both follow-ups. Only a clear No supplies
+zero on the component in question. In 275 member interviews a Yes
+followed by two No answers gives two `contradicts-gate` rows. Both amounts
+stay missing. One cash Yes with two written zeros retains both zeros.
+Inspect `Routing` for skips and blanks. Use
+`derivation_inputs("Nigeria::private_transfers::gate-zero")` for the
+original answers behind every inferred zero.
+
+**Never add the foreign and local statements of a gift.** `Cash` and
+`InKind` hold the naira amounts. The first questionnaire asks for a
+foreign amount in Q4 and Q9 even though the release labels both fields
+as naira. `ForeignAmount`, the original unit code in
+`AmountCurrencyCode` and the identified `ForeignCurrency` remain outside
+currency conversion. An unlabelled amount stays unlabelled.
+
+`ChannelCodes` and `Channels` describe delivery. A transfer may travel
+through a relative or an association without identifying the sender.
+In 2019Q1, 22 cash and 11 in-kind gifts from abroad have several routes.
+Each gift retains one amount.
+
 ## Tanzania
 
 Five rounds have a transfer section. The 2008–09 survey has none.
@@ -236,7 +277,11 @@ No with no sender details gives zero only for the components covered
 by that question. The inputs to all 19,315 such answers are available
 through `derivation_inputs("Tanzania::private_transfers::gate-zero")`.
 
+## Currency conversion
+
 Use `numeraire="FX"` or `numeraire="PPP-2017"` on the public table
-to convert totals and their parts together. `SplitStatus` continues
-to describe the original amounts. `derivation_inputs` retains the
-original codes and any amounts in local currency.
+to convert amounts reported in local currency. Ethiopia’s totals and
+origin amounts convert together. `SplitStatus` continues to describe
+the original amounts. Nigeria’s separate `ForeignAmount` stays in the
+reported currency. `derivation_inputs` retains the original codes
+and amounts.

@@ -75,6 +75,25 @@ consumption:
         totcons: totcons
         hhsize: hhsize
 
+private_transfers:
+    # GH #2276. Section 6, at the harvest visit only.
+    file:
+        - Post Harvest Wave 1/Household/sect6_harvestw1.dta: {t: '2011Q1'}
+    converted_categoricals: false
+    idxvars: {t: hhid, i: hhid}
+    myvars:
+        indiv: indiv
+        s6q1: s6q1
+        s6q2: s6q2
+        s6q3: s6q3
+        s6q4: s6q4
+        s6q5: s6q5
+        s6q6: s6q6
+        s6q8: s6q8
+        s6q9: s6q9
+        s6q10: s6q10
+        s6q11: s6q11
+
 shocks:
     # GH #1562 (ruling 2026-11-13).  Read ONCE, under the post-harvest quarter
     # whose file this is, as individual_education is; unpinned, the block was

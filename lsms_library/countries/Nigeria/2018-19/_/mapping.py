@@ -208,6 +208,12 @@ class ShocksCopingError(Exception):
     fallback must not read the refusal as absence)."""
 
 
+def private_transfers(df):
+    """Section 6 receipt questions (GH #2276)."""
+    from nigeria_transfers import private_transfers as rule
+    return rule(df)
+
+
 def shocks(df):
     """HowCopedSet from s15aq7_1..4 (``Cope1..4``); HowCoped0..2 present and NA.
 
