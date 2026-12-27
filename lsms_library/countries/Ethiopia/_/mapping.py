@@ -6,6 +6,7 @@ after a YAML variable becomes that variable's formatter.  So this namespace
 binds the hooks and nothing else callable; helpers live in their own modules.
 
 - ``labor``: the annual wage jobs (GH #2275, ``ethiopia_employee_pay.py``).
+- ``private_transfers`` handles gifts from individuals (#2276).
 - ``nonfood_expenditures``: the last-month and last-12-months item lists
   (GH #2327, ``ethiopia_nonfood.py``), the hook of every wave's
   nonfood_expenditures block.
@@ -40,3 +41,6 @@ household_rainfall = _leaf.load_callable(
 
 labor = _leaf.load_callable(
     _pathlib.Path(__file__).with_name('ethiopia_employee_pay.py'), 'labor')
+
+private_transfers = _leaf.load_callable(
+    _pathlib.Path(__file__).with_name('ethiopia_transfers.py'), 'private_transfers')

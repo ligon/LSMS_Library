@@ -12,6 +12,32 @@
 #
 # Sibling of population.yml and recall.yml: a .yml here moves no cache hash.
 
+Ethiopia::private_transfers::gate-zero:
+  waves: ['2011-12', '2013-14', '2015-16', '2018-19', '2021-22']
+  columns: [Cash, Food, NonFood]
+  rows: {Response: gate-no}
+  rule: >-
+    A No to question 1 with an empty question 2 and no nonzero part
+    in question 4 supplies a zero only in the amount column asked
+    about on that line. Item 101
+    supplies Cash, 102 Food and 103 NonFood. Preserve all reported
+    amounts and leave unreported origin amounts missing. One 2013-14
+    food response records one zero part and leaves the other two blank.
+    It keeps that part and its partial status alongside the derived total.
+  function: lsms_library.countries.Ethiopia._.ethiopia_transfers:private_transfers
+  inputs: lsms_library.countries.Ethiopia._.ethiopia_transfers:inputs_gate_zero
+  raw_variables: [hh_s12q00, hh_s12q01, hh_s12q02, hh_s12q04_a, hh_s12q04_b,
+                  hh_s12q04_c, source_cd, s13q01, s13q02, s13q04a, s13q04b, s13q04c]
+  assumptions:
+    - text: >-
+        The form asks about each form of receipt separately over the
+        last 12 months. A negative answer skips to the next income source.
+      basis: questionnaire
+      evidence: >-
+        Ethiopia household questionnaires for 2011-12 p. 37, 2013-14
+        p. 35, 2015-16 p. 45 and 2018-19 p. 66 (PDF pages), and the
+        2021-22 household workbook, Sect13-Other Income rows 3–11.
+
 Ethiopia::crop_production::sect12-sale-period:
   waves: ['2011-12', '2013-14', '2015-16']
   columns: [Quantity_sold, Value_sold]

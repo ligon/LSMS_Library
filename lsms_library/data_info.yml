@@ -2134,13 +2134,16 @@ Columns:
     # of two origins. An absent origin record supplies no answer or row.
     asked:
       type: str
-      note: Index level. Uganda asks about any cash or goods (any). EHCVM asks about money (cash).
+      note: >-
+        Index level for the question. A joint question uses any. Separate
+        questions use cash, in_kind, food or nonfood according to the form.
     transfer_obs:
       type: str
       note: >-
         Index level. Uganda uses local or abroad, with -2 on the second copy.
         EHCVM uses transfer-N for source number N and household for an
-        answer without any listed transfers.
+        answer without any listed transfers. Ethiopia uses the source
+        item code. Tanzania uses household or sender-N.
     Response:
       type: str
       required: true
@@ -2153,6 +2156,9 @@ Columns:
         EHCVM uses gate-no for cash alone, blank for unanswered questions
         even if a computed flag is zero, gate-yes-blank for a missing list
         or amount after Yes, and contradicts-gate for a recorded zero after Yes.
+        Ethiopia applies the gate to the stated total for one gift type.
+        Tanzania checks for a numbered sender or sender details as well as
+        amounts before assigning gate-no. See the transfers guide.
       spellings:
         reported: []
         gate-no: []
@@ -2163,10 +2169,10 @@ Columns:
     Question:
       type: str
       required: true
-      note: Original file and variable of the gate.
+      note: Original file and variable for the gate or direct amount question.
     Received:
       type: bool
-      note: Yes or No as answered, missing for a blank gate.
+      note: Yes or No as answered, missing for a blank or unasked gate.
     Scope:
       type: str
       note: What the source categories include. Uganda combines remittances and assistance.
@@ -2176,11 +2182,19 @@ Columns:
     OriginCode:
       type: int
       optional: true
-      note: EHCVM sender residence code. The country list differs by round.
+      note: Original sender location code. The vocabulary varies by survey and question.
     SenderRelationCode:
       type: int
       optional: true
-      note: EHCVM relationship of the sender to the beneficiary.
+      note: Original code for the sender's relationship to the recipient.
+    OriginAmbiguous:
+      type: bool
+      optional: true
+      note: A Tanzanian foreign cash answer whose specific origin code is unclear.
+    InstitutionalSender:
+      type: bool
+      optional: true
+      note: Tanzania identifies an NGO or a religious institution as the sender.
     Frequency:
       type: str
       optional: true
@@ -2192,7 +2206,8 @@ Columns:
     AmountPeriod:
       type: str
       note: >-
-        Uganda asks for the last 12 months. In EHCVM, regular payments
+        Uganda, Tanzania and Ethiopia ask for the last 12 months.
+        In EHCVM, regular payments
         cover their stated period. Irregular payments and a confirmed No
         cover the last 12 months. No amount is annualized.
     Cash:
@@ -2226,6 +2241,10 @@ Columns:
       optional: true
       monetary: true
       note: Part of the reported amount from other countries, valued in local currency.
+    SplitStatus:
+      type: str
+      optional: true
+      note: Completeness of the Ethiopian origin split and agreement with the stated total.
     Combined:
       type: float
       optional: true

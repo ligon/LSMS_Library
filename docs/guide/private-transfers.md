@@ -2,7 +2,9 @@
 
 Use `private_transfers` for household answers about transfers received
 over the last 12 months. Uganda asks about cash and goods together.
-Burkina Faso, Mali and Niger list individual cash transfers. Check
+Burkina Faso, Mali and Niger list individual cash transfers. Ethiopia
+separates three kinds of gifts. Tanzania changes from household
+questions to a list of senders. Check
 `asked`, `transfer_obs` and `AmountPeriod` before comparing the surveys.
 
 ## Uganda
@@ -166,3 +168,75 @@ for name in countries:
     unanswered = raw.loc[raw.s13q09.eq(0) & raw[components].isna().all(axis=1)]
     assert not unanswered.Selected.any()
 ```
+
+## Ethiopia
+
+All five surveys from 2011–12 to 2021–22 ask about receipts from
+individuals over the past 12 months. Each household with the section
+has one row per question. Use the column matching the question.
+
+| `asked` | `transfer_obs` | Total |
+|---|---|---|
+| `cash` | `101` | `Cash` |
+| `food` | `102` | `Food` |
+| `nonfood` | `103` | `NonFood` |
+
+The three origin amounts are parts of that same total. **Do not add
+them to it.** For example, the following counts complete food splits
+that disagree with the household's own food total.
+
+```python
+import lsms_library as ll
+
+gifts = ll.Country("Ethiopia").private_transfers()
+food = gifts.xs("food", level="asked")
+disagreements = food["SplitStatus"].eq("differs").sum()
+```
+
+`AmountRural` and `AmountUrban` cover receipts within Ethiopia.
+`AmountAbroad` covers other countries. All three are values in birr
+before conversion. `SplitStatus` compares the three reported amounts
+to the stated total in birr. Across the three types, 96 complete sums
+differ, including six positive sums alongside a Yes and a reported
+total of zero. Both answers survive. Of 57 Yes answers without a full
+split, 56 have no parts (`absent`) and one has some (`partial`).
+
+The section covers 25,914 interviews and 77,742 questions. A blank
+answer stays blank in all 231 cases. The 216 interviews without a
+section supply no rows. Each of 70,720 No answers gives a derived zero
+for its own total. In one 2013–14 food answer a single part is already
+zero. It stays zero, the other two stay blank and `SplitStatus` is
+`partial`. Retrieve the original answers with
+`derivation_inputs("Ethiopia::private_transfers::gate-zero")`.
+
+## Tanzania
+
+Five rounds have a transfer section. The 2008–09 survey has none.
+The questions refer to the last 12 months.
+
+In 2010–11 the domestic question asks for one value covering money
+and goods. Use `Combined`, including its 3,916 reported zeros. Two
+blanks remain missing. There is no Yes or No question for that
+amount, so `Received` is blank even when a value was reported. For
+foreign transfers the form asks separately about cash and goods.
+The eight ambiguous location codes on foreign cash rows have
+`OriginAmbiguous=True`. The question establishes that the money
+came from abroad.
+
+Later rounds ask about receipts jointly and list senders. Use
+`transfer_obs` to keep the senders apart. `InstitutionalSender`
+identifies 15 NGO or religious institution entries. The sender code
+and location code use the vocabulary of the original question.
+The two 2014–15 samples and the 2020–21 urban booster are included.
+
+The 28,764 rows include five `contradicts-gate` answers. Two report
+cash after No and three report two zeros after Yes. The amounts
+stand as reported. Three other Yes answers lack amounts. A plain
+No with no sender details gives zero only for the components covered
+by that question. The inputs to all 19,315 such answers are available
+through `derivation_inputs("Tanzania::private_transfers::gate-zero")`.
+
+Use `numeraire="FX"` or `numeraire="PPP-2017"` on the public table
+to convert totals and their parts together. `SplitStatus` continues
+to describe the original amounts. `derivation_inputs` retains the
+original codes and any amounts in local currency.

@@ -126,6 +126,37 @@ Tanzania::sample::split-off-parent-cluster:
   contents: 'Tanzania/_/CONTENTS.org, "District and Region labels for market= (GH #1441)"'
   since: '2026-11-04'
 
+Tanzania::private_transfers::gate-zero:
+  waves: ['2010-11', '2012-13', '2014-15', '2019-20', '2020-21']
+  columns: [Cash, InKind]
+  rows: {Response: gate-no}
+  rule: >-
+    A No with no amount or sender details supplies zero only for the component
+    covered by the question. In 2010-11 hq_16 covers foreign cash and
+    hq_17 covers foreign goods. The domestic combined value has no gate.
+    From 2012-13 the single gate covers both cash and goods. Preserve all
+    written amounts, including zeros, even after No. A blank or a Yes
+    leaves each unreported amount missing.
+  function: lsms_library.countries.Tanzania._.tanzania_transfers:transfer_responses
+  inputs: lsms_library.countries.Tanzania._.tanzania_transfers:inputs_gate_zero
+  raw_variables: [hq_16, hq_17, hq_15, hq_27, hq_30, hq_31, hq_19, hq_23,
+                  hh_q14, hh_q23, hh_q26, hh_q16, hh_q20, sourceid]
+  assumptions:
+    - text: R2 has separate foreign questions. Later rounds have a joint gate.
+      basis: questionnaire
+      evidence: >-
+        R2 form p. 43, uniform panel questionnaire pp. 121–126,
+        R4 form pp. 44–45 and manual pp. 81–83, SDD pp. 67–68
+        and Y5 pp. 52–53. Each asks about the past twelve months.
+    - text: A No without amounts or sender details is zero for just the question asked.
+      basis: modelling-choice
+      evidence: >-
+        Decision of 2026-12-27 for #2276. Two No answers with positive
+        payments in 2014-15 remain outside this rule.
+  validated_against: tests/test_gh2276_tanzania_transfers_live.py
+  contents: 'Tanzania/_/CONTENTS.org, Section Q transfers received (GH #2276)'
+  since: '2026-12-27'
+
 # GH #1457 (bulk ruling 2026-11-04, extending #843 option (d)).  Own module because
 # tests/test_gh905_tanzania_signed_sums.py pins tanzania.py's digest.
 Tanzania::crop_production::hh-crop-sale-single-row:

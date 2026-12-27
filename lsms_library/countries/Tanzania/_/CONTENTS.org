@@ -349,6 +349,100 @@ In the original R3 (2252) and R4 Refresh (2862) perennial-crop forms, 6A and 6B 
 
 The source metadata for 6B in several releases repeats 6A's fruit wording. The [[https://microdata.worldbank.org/catalog/2252/download/34039#page=27][R3]] and [[https://microdata.worldbank.org/catalog/2862/download/46536#page=27][R4]] English forms both distinguish 6A fruit and 6B permanent crops. Use the section for context.
 
+* 2026-12-27 -- Section Q transfers received (GH #2276)
+
+=Country('Tanzania').private_transfers()= and
+=Feature('private_transfers')(['Tanzania'])= cover the five released
+rounds beginning in 2010-11. Each question covers the last 12 months.
+The 2008-09 workbook has no remittance module. Use =Question= to find
+the household question and =asked= to identify its scope. The value of
+goods is an amount in TZS, like cash. Use =currency='column'= for the
+original unit or =numeraire='FX'= to convert the three amount columns.
+
+** Three questions in 2010-11
+
+The R2 English form p. 43 and uniform panel questionnaire (UPQ)
+pp. 121–126 identify a domestic question and two foreign questions.
+
+- =hq_08= asks for domestic remittances in cash and goods together.
+  Keep =asked= as =any=, =transfer_obs= as =household= and the single
+  amount as =Combined=. Leave =Received= blank because the form asks
+  directly for an amount. Six positive totals, 3,916 written zeros and
+  two blanks are preserved. All six positives come from households
+  answering No to both foreign questions.
+- =hq_16= asks about foreign cash (=asked= is =cash=). Each of the 35
+  positive amounts in =hq_27= has a =sourceid= and a sender relationship
+  in =hq_19=. Keep =sender-N= for source number N. Eight values of 11
+  in =hq_23= are ambiguous. The printed foreign list runs from 1 to 10.
+  The goods list in the release calls 11 Other and the later location
+  list uses 11 for a domestic region. Set =OriginAmbiguous= on those
+  eight. The question itself establishes =abroad= even on the one
+  positive answer with a blank location.
+- =hq_17= asks about foreign goods (=asked= is =in_kind=). All 16
+  positive values in =hq_30= have their own country code in =hq_31=.
+  The question asks about all items. Keep the =household= key and
+  leave the sender relationship blank. Ten households report goods
+  alone. The other six give the same country for goods and cash,
+  which cannot establish that the sender was the same.
+
+** One household gate from 2012-13
+
+UPD =hq_15= and the later =hh_q14= ask about remittances or assistance
+in cash or goods (=asked= is =any=). Repeat the answer for each
+=sender-N=, or keep one =household= row without a source number. Count
+distinct households within a wave when estimating participation. A
+person deciding how to use a payment need not be its recipient.
+
+UPD =hq_27= and =hq_30= record cash and the value of goods. Their
+equivalents are =hh_q23= and =hh_q26= in SDD and Y5. Keep written zeros
+and missing components. A missing split cannot be inferred from the
+other answer. Keep =SenderRelationCode= (=hq_19= or =hh_q16=) and
+=OriginCode= (=hq_23= or =hh_q20=). Locations 1–26 and 51–55 are
+domestic and 61–71 are abroad. Unknown locations remain blank.
+=InstitutionalSender= marks the NGO or religious institution code 12
+on one SDD and 14 Y5 payments. False means another listed relationship
+was recorded. Leave it blank for an unknown relationship. Exclude
+separately identified public programmes and outgoing payments.
+
+** Answers, missing values and checks
+
+| Wave and question | Households | Rows | Yes households | Plain No | Blank | Positive cash | Positive goods |
+|-------------------+------------+------+----------------+----------+-------+---------------+----------------|
+| 2010-11 domestic  |       3924 | 3924 |                |          |     2 |               |                |
+| 2010-11 cash      |       3924 | 3924 |             35 |     3884 |     5 |            35 |                |
+| 2010-11 goods     |       3924 | 3924 |             16 |     3906 |     2 |               |             16 |
+| 2012-13           |       5010 | 5474 |           1074 |     3936 |     0 |          1302 |            654 |
+| 2014-15           |       4341 | 5042 |           1399 |     2940 |     0 |          1777 |            976 |
+| 2019-20           |       1184 | 1393 |            365 |      817 |     2 |           517 |            303 |
+| 2020-21           |       4709 | 5083 |            876 |     3832 |     1 |          1108 |            642 |
+
+The 28,764 rows have 9,429 =reported=, 12 =blank=, three
+=gate-yes-blank= and five =contradicts-gate= responses in addition to
+the 19,315 =gate-no= rows. Two Yes answers without amounts in 2012-13
+have source numbers and the third has none. Three Yes answers have
+two written zeros. Two No answers in 2014-15 Refresh have positive
+cash. Preserve both sides of all five disagreements.
+
+Only a plain No with no sender evidence or amount produces zeros for
+the question's own components. These include 15,409 cash and 15,431
+goods zeros. Use =derivation_inputs('Tanzania::private_transfers::gate-zero')=
+to inspect the source gates and blank fields. A No to foreign cash in
+2010-11 can coexist with a positive answer to the separate goods question.
+
+As in [[#issue-114][#114]], earlier answers can repeat on several UPHI
+lines. Require matching Q1 and Q2 keys, complete sender lists on each
+copy and exact agreement on every field used. This leaves 13,275 unique
+household-round answers from 23,122 Q1 lines and 14,440 distinct Q2 rows
+from 24,756. =Repeated= is false because no duplicate questionnaire
+line remains. UPD includes both 2014-15 samples. The separate Extended
+release repeats 989 gates and 1,139 detail rows. Keep the 60 responses
+on 59 households with unknown cluster. Y5 includes the Booster sample.
+
+The UPQ supplies the round-specific evidence for R3. No separate R3
+form was available. See also the R4 form pp. 44–45 and interviewer
+manual pp. 81–83, SDD pp. 67–68 and Y5 pp. 52–53. The source comparison
+is in =tests/test_gh2276_tanzania_transfers_live.py=.
+
 * 2026-12-24 -- =consumption=: the released household aggregates (GH #2212)
 
 Amounts are shillings per year for the whole household; size is =hhsize=.  2008-09, 2010-11

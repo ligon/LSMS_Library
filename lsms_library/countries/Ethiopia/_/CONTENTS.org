@@ -8397,6 +8397,53 @@ Member #7 working on field (Days/Week)").  The builder looked for =pp_s3q27_ka=,
 the post-harvest file uses in that place, and skipped the member. This adds
 11 family days on 3 plots. Only this wave has a seventh member at planting.
 
+* 2026-12-27 -- Gifts from individuals in the household questionnaire (GH #2276)
+
+** What was asked
+
+The three household questions in =private_transfers= cover the last 12
+months. Item 101 asks about cash, 102 about food and 103 about other
+goods. Items 102 and 103 ask for the value in birr. The last survey
+uses “regular income” in question 1. Keep that qualification when
+comparing receipt rates. The separate aid items for organizations
+and government are outside these three questions. Question 3 refers
+to management of the resources. It does not identify a sender or an
+individual beneficiary.
+
+| Wave | Household file | Form | Households | Yes | No | Blank |
+|------+----------------+------+------------+-----+----+-------|
+| 2011-12 | sect12_hh_w1 | p. 37 | 3969 | 955 | 10952 | 0 |
+| 2013-14 | sect12_hh_w2 | p. 35 | 5262 | 1651 | 14135 | 0 |
+| 2015-16 | sect12_hh_w3 | p. 45 | 4954 | 1294 | 13568 | 0 |
+| 2018-19 | sect13_hh_w4_v2 | p. 66 | 6770 | 1432 | 18710 | 168 |
+| 2021-22 | sect13_hh_w5 | Sect13-Other Income, rows 3–11 | 4959 | 1459 | 13355 | 63 |
+
+Page references are to the English household PDFs. The last locator
+is in the household workbook. The second and third files key households
+by =household_id2=. The others use =household_id=. Across the five waves,
+216 interviews in the sample have no household section here (0, 25, 27,
+124 and 40). They contribute no answers.
+
+** Totals and origin amounts
+
+Question 2 supplies the total. The three parts from question 4 refer
+to rural Ethiopia, urban Ethiopia and other countries. They are a
+breakdown of the same receipt. Never add them to its total. Also check
+for overlap before combining food gifts with food acquisition.
+
+On 96 complete splits the parts disagree with the total. Their sum
+exceeds the total on 47 and falls short on 49. The six reported zero
+cash amounts beside Yes all have a positive split. Keep both and flag
+the conflict. Of the 57 incomplete splits after Yes, 56 have no parts
+and one has some. A missing part stays missing.
+
+The decision of 2026-12-27 assigns a marked zero to the corresponding
+total on each of the 70,720 No answers. In 2013-14 one No to food has
+one written zero in question 4. Retain its zero and two blanks and mark
+the split partial. The 231 blank screens stay unanswered. The inputs
+for =Ethiopia::private_transfers::gate-zero= preserve the item, gate,
+original total and all three parts under the wave's own field names.
+
 * 2026-12-26 -- =labor=, annual wage jobs in household section 4 (GH #2275)
 
 Each row identifies a job in the preceding twelve months. The unit of

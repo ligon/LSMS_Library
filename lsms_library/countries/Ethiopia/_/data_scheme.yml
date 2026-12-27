@@ -635,6 +635,23 @@ Data Scheme:
       optional: true
     materialize: make
 
+  private_transfers:
+    # Sections 12 and 13 ask separately about cash, food and other
+    # goods from individuals. The three origin amounts split a total.
+    index: (t, i, asked, transfer_obs)
+    Received: bool
+    Response: str
+    Question: str
+    Scope: str
+    AmountPeriod: str
+    Cash: float
+    Food: {type: float, monetary: true}
+    NonFood: {type: float, monetary: true}
+    AmountRural: {type: float, monetary: true}
+    AmountUrban: {type: float, monetary: true}
+    AmountAbroad: {type: float, monetary: true}
+    SplitStatus: str
+
   labor:
     # ESS section 4, annual main and, in waves 1-3, secondary wage jobs.
     # Separate from the seven-day records below. See CONTENTS.org (#2275).
