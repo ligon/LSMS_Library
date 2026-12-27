@@ -9119,6 +9119,25 @@ entries are refresh copies, leaving 20 served under the #1275 ownership
 rule. Only two of the 20 are in the range 1900 through 2024. Treating
 the whole pattern as year of acquisition would be unjustified.
 
+The optional =diagnostics.suspect_asset_ages= check (#2065) retains
+the reported durations, including two from panel-only interviews.
+Module L asks for age in years (2019-20 pp. 51–52, 2024-25 pp. 63–64).
+Of the 21 durations at least 1900 across both rounds, only one equals the
+purchase amount. None equals resale. There is no reliable replacement.
+
+The #2161 ruling below governs the separate amounts in #2063.
+The 2004-05 =m05a= and 2010-11 =hh_l05= resale fields and 2010-11
+=hh_l07= purchase field are 32-bit integers with room to display larger
+numbers. The dictionaries and forms examined give no field-specific
+ceiling, imputation rule for these entries or explicit code for missing.
+Resale asks about one item, purchase about spending over twelve months.
+The reader marks the six and 34 resale amounts of 999,999, two purchases
+of 999,999 and three purchases of 9,999,999 as inferred missing. The
+same ruling covers one purchase of 9,999 in 2016-17 and three resale
+amounts of 9,999 in 2019-20. All 588 other amounts of at least 100,000
+in the three early fields remain as reported. Use =wave.sources.read=
+to inspect the original values.
+
 * 2026-12-18 -- Module G =ag_g13_1=: values equal to the count, and the 50 kg maize bags (GH #2034)
 
 =ag_g13_1= is the rainy-season estimated value of a plot-crop's harvest.

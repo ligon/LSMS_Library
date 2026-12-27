@@ -1845,6 +1845,11 @@ Separately, one positive-quantity 2021-22 line has =s12q07= between
 to the 9,999 amount. Neither a calendar-year interpretation nor a
 specific missing reason is established.
 
+The optional =diagnostics.suspect_asset_ages= check (#2064) selects
+this one owned item. The household form (2021-22 pp. 64–65) asks for
+elapsed years. The check keeps the release's answer and treats each
+line separately because mapped =(t,i,j)= keys can repeat.
+
 * 2026-12-18 -- shocks: every reported shock, and option 25 registered (GH #1958, #1731)
 
 Ruling @ligon 2026-12-10 (GH #1917, A2 (a) and A3) and 2026-12-11 (item 4), as landed for
