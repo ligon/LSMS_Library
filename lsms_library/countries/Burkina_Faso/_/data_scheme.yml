@@ -525,14 +525,9 @@ Data Scheme:
     materialize: make
 
   farm_participation:
-    # GH #2211 stage 1 (rulings 2026-12-21, SkunkWorks/farm_participation.org):
-    # one row per household and screen question.  2021-22 only, and only
-    # 16A.00 (crops / campaign / plot-roster), from the Panel and
-    # Cross_Section s16a parcel rosters; 17.00 is not released (ruling 11)
-    # and 18.01 has no s18q01 in the cross-section and is blank on every
-    # panel household.  2018-19 is stage 2.  Shared builder
-    # lsms_library/farm_participation.py; reviewed spine counts
-    # _/farm_participation_spine.json.  `v` is joined from sample().
+    # GH #2211. EHCVM 2018-19 releases 16A.00 and 17.00. The 2021-22
+    # Panel and Cross_Section have 16A.00 only. No fishing gate is answered
+    # in either release. Wave scripts check farm_participation_spine.json.
     index: (t, i, activity, reference, instrument, visit)
     Response: str
     Question: str

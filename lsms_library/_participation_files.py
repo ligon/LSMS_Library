@@ -1,0 +1,52 @@
+"""Input checks shared by the EHCVM and EAC-I participation screens (#2211)."""
+from dataclasses import replace
+
+from . import farm_participation as fp
+
+
+def split_files(df, wave, fields):
+    """Recover the file of each row in a YAML file list, including blank rows.
+
+    A column missing from one file in the list becomes NaN. Check its origin
+    and refuse a wholly missing column before interpreting individual blanks.
+    The markers are assigned independently of the answers, as in Mali 2021–22.
+    """
+    rows = df.reset_index()
+    variables = set().union(*fields.values())
+    missing = (variables | {'i', 't', '_fp_file'}) - set(rows)
+    if missing:
+        raise ValueError(f'{fp.TABLE} {wave}: missing columns {sorted(missing)}')
+    if not rows['t'].isin([wave]).all():
+        raise ValueError(f'{fp.TABLE} {wave}: a row of another wave')
+    origin = rows.pop('_fp_file')
+    if not origin.isin(fields).all():
+        raise ValueError(f'{fp.TABLE} {wave}: unknown source file')
+    parts = {}
+    for name, own in fields.items():
+        part = rows.loc[origin.eq(name)]
+        if part.empty:
+            raise ValueError(f'{fp.TABLE} {wave}: no {name} rows')
+        for var in variables:
+            has_value = part[var].notna().any()
+            if var in own and not has_value:
+                raise ValueError(f'{fp.TABLE} {wave}: no {var} on any {name} row')
+            if var not in own and has_value:
+                raise ValueError(f'{fp.TABLE} {wave}: {var} on a {name} row')
+        parts[name] = part
+    return parts
+
+
+# Exact 17.00 dictionary, also used by EAC-I 2017–18 Q8A.00.
+FRENCH_ANIMALS = {
+    '1': "Possède des animaux qu'il a confié, ou élevé des animaux qui lui appartiennent "
+         "ou qui appartiennent à un autre ménage",
+    '2': "Ne possède et n'élève pas d'animaux",
+}
+
+
+def livestock_labels(screen, var, expected):
+    """Translate only a reviewed source dictionary, preserving the raw codes."""
+    if screen.labels.get(var) != expected:
+        raise ValueError(f'{fp.TABLE}: review changed value labels of {screen.name}.{var}')
+    labels = {**expected, '1': 'Oui', '2': 'Non'}
+    return replace(screen, labels={**screen.labels, var: labels})

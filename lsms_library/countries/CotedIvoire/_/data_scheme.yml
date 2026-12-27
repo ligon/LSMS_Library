@@ -133,6 +133,23 @@ Data Scheme:
     aggregation:
       visit: first
 
+  farm_participation:
+    # GH #2211. EHCVM household questions, one row per activity and interview.
+    # The wave checks farm_participation_spine.json. Join v from sample().
+    index: (t, i, activity, reference, instrument, visit)
+    Response: str
+    Question: str
+    Retrospective: bool
+    Code:
+      type: str
+      optional: true
+    Season:
+      type: str
+      optional: true
+    Routing:
+      type: str
+      optional: true
+
   livestock:
     # Item-level livestock roster (GAP 4).  One row per REPORTED
     # (household, species) the household owns/raises, from EHCVM §17

@@ -679,3 +679,14 @@ def inputs_unknown_manure_total(wave='2021-22'):
                       .astype('string').to_numpy())
     return _unknown_manure_total_inputs(codes, s16a, wave,
                                         exceptions=UNKNOWN_MANURE_TOTAL_EXCEPTIONS)
+
+
+# GH #2211. File markers for data_info.yml and the shared EHCVM screen builder.
+import lsms_library.ehcvm_participation as _participation  # noqa: E402
+from lsms_library.ehcvm_participation import (  # noqa: E402, F401
+    _fp_cover, _fp_crops,
+)
+
+
+def farm_participation(df):
+    return _participation.from_yaml('Togo', '2021-22', df)

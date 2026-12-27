@@ -643,3 +643,14 @@ def planned_crop_sales(df):
             units=lambda f: _MALI_PLANNED['ehcvm_unit_labels'](lab[f]),
             conditions=lambda f: _MALI_PLANNED['ehcvm_crop_sold_conditions'](num[f]),
             condition_labels=lambda f: _MALI_PLANNED['ehcvm_crop_condition_labels'](lab[f]))
+
+
+# GH #2211. File markers for data_info.yml and the shared EHCVM screen builder.
+import lsms_library.ehcvm_participation as _participation  # noqa: E402
+from lsms_library.ehcvm_participation import (  # noqa: E402, F401
+    _fp_cover, _fp_crops, _fp_livestock, _fp_fishing,
+)
+
+
+def farm_participation(df):
+    return _participation.from_yaml('Mali', '2018-19', df)
