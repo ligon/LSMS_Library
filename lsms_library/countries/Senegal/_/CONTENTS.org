@@ -2241,3 +2241,15 @@ counterpart prints a generic list ending at 19.  The data codes reach
 
 These counts describe the earlier source quantities times the weights.
 Both codes keep their existing treatment pending further evidence.
+
+* 2026-12-27 -- 2018-19 recorded sale units in =crop_production= (GH #2210)
+
+Q2210-11 supersedes the 21 December account of borrowing harvest units.
+=Quantity_sold= has its own =Unit_sold= from =s16cq16b= on the same
+plot and crop. Harvest =Quantity= remains in =u=.
+
+Read all 3,479 unit answers, including the nine without a positive
+quantity. The two questions use different lists. Code 2 is =Sac (25 Kg)=
+on the sale list and =Unité= on the harvest list. The sale list also
+distinguishes sack sizes in kg where the harvest list uses words such as
+=Sac moyen=. A difference in wording alone cannot establish an error.

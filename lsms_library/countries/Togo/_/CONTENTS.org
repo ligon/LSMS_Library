@@ -2156,3 +2156,15 @@ Choosing the published mean or a median changes the factors.  The
 20 December ruling leaves these weights outside the lookup.  A future
 implementation would also have to preserve row identity through the
 quantity edits and subset reads in this wave.
+
+* 2026-12-27 -- 2018 recorded sale units in =crop_production= (GH #2210)
+
+Q2210-11 supersedes the 21 December account of borrowing harvest units.
+=Quantity_sold= has its own =Unit_sold= from =s16cq16b= on the same
+plot and crop. Harvest =Quantity= remains in =u=.
+
+The file records 6,279 sale units. The sale list spells a 100 kg sack
+=Sac (100 Kg)= where the harvest list has =Sac - 100 Kg=. Keep the sale
+spelling. Five more reports have a positive quantity or value and no unit
+answer, one of them with positive quantity. Those five keep =Unit_sold=
+blank and Metrology still borrows =u= for them under Q2210-2.

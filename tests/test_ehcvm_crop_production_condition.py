@@ -378,7 +378,10 @@ class TestFirstRoundSaleUnit:
             "Quantity_sold": raw.s16cq16a, "Value_sold": raw.s16cq17,
             "Quantity": raw.s16cq12a,
         }).set_index(["t", "i"])
-        expected = tools.id_walk(expected, ll.Country(country).updated_ids, state="raw").reset_index()
+        walk = ll.Country(country).updated_ids
+        if walk:
+            expected = tools.id_walk(expected, walk, state="raw")
+        expected = expected.reset_index()
         served = built(country).xs(wave, level="t").reset_index()
 
         def sales(frame):
@@ -395,7 +398,6 @@ class TestFirstRoundSaleUnit:
         assert sum((actual - reference).values()) == 0
         assert sum((reference - actual).values()) == 0
         assert served.Unit_sold.notna().sum() == code.notna().sum()
-
 
 
 class TestCotedIvoireUnlabelledCodes:
