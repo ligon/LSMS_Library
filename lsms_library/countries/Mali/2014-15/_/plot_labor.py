@@ -174,7 +174,8 @@ pieces.append(pd.DataFrame({
 }))
 
 df = pd.concat(pieces, ignore_index=True)
-df = plot_labor_finalize(df)
+# _num masked each answer before the products were summed.
+df = plot_labor_finalize(df, days_are_totals=True)
 
 assert len(df) > 0, "plot_labor 2014-15 produced no rows"
 assert df.index.is_unique, "Non-unique (t,i,plot,source) in plot_labor 2014-15"

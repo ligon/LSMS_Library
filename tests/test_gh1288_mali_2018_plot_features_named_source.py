@@ -35,8 +35,13 @@ def fixture(tmp_path, wave):
     source = config / wave / 'Documentation' / 'SOURCE.org'
     source.parent.mkdir()
     shutil.copyfile(STOCK / wave / 'Documentation' / source.name, source)
-    for name in ('panel_ids', 'updated_ids'):
-        (config / '_' / (name + '.json')).write_text('{}')
+    # The sample hook checks the 2021–22 panel map (#2513). Household 4
+    # links to its earlier key. The two plots below belong to household 3,
+    # which stays unlinked and keeps its wave-specific ID.
+    links = {'2021-22,EHCVM21_12004': '2018-19,12004'}
+    updates = {'2018-19': {}, '2021-22': {'EHCVM21_12004': '12004'}}
+    (config / '_/panel_ids.json').write_text(json.dumps(links))
+    (config / '_/updated_ids.json').write_text(json.dumps(updates))
     dvc = config.parent / '.dvc'
     dvc.mkdir()
     (dvc / 'config').write_text('[core]\n    no_scm = true\n')

@@ -77,8 +77,9 @@ Refresh (2862) and Extended (3455).
 - R4 3B Q60/62/63 retain older pesticide/herbicide labels while both
   questionnaires p.12 ask about herbicide there and pesticide at Q65a/b/c.
   The two gates can both be yes. R4 Q10c seed purchase quantity has a
-  separate unit, differing from total seed on 20 long and 5 short reports.
-  One positive long-rain purchase has no unit. As in #1188, retain its own
+  separate unit, differing from total seed on 20 long and 5 short Refresh
+  reports and three Extended reports. One positive long-rain purchase
+  has no unit. As in #1188, retain its own
   unit and leave the missing one unresolved.
 
 - Short rains use the preceding 2A roster plus 2B additions. The two R4
@@ -2504,10 +2505,11 @@ Validation here uses generated operands.
 * plot_inputs: total units and duplicate crops (GH #1118, #637)
 
 The two modern waves use long-rainy-season =AG_SEC_3A= plot inputs and =AG_SEC_4A= seed records.
+The short rains use =AG_SEC_3B= and =AG_SEC_4B=. See "Both seasons" below for the new key.
 The 2019-20 key is =(sdd_hhid, plotnum)=; 2020-21 uses =(y5_hhid, plot_id)=.
 The helper's grain is =(t, i, plot_id, input, crop)=; non-seed inputs deliberately have no crop value.
 The country concatenator applies the existing UPHI ID walk and the API joins =v= from =sample()=.
-The older four rounds remain deferred for this feature.
+For 2008-09 through 2014-15, see “Plot inputs in the first four rounds” below.
 
 Total seed quantity/unit are =ag4a_10_1/2=.
 Purchased seed quantity/unit, =ag4a_10c_1/2=, are a separate channel: a known purchase unit does not establish the total-quantity unit.
@@ -2626,17 +2628,89 @@ On those rows =Quantity_purchased= and =Quantity= are in different units; no con
 Where the 6-level collapse sums two lumped codes' purchased quantities, it requires their purchase units to agree and raises otherwise.  No group in either wave disagrees (0 of 11 / 86 lumped Seed groups).
 Served rows are unchanged otherwise: index identical and every other column frame-equal to =5239daecd=.
 
+** Both seasons and =season= in the key (GH #2097, 2026-12-26)
+
+=plot_inputs= of 2019-20 and 2020-21 now has the short rains (=AG_SEC_3B= per plot, =AG_SEC_4B= seed) beside the
+long rains (=3A=, =4A=).  The key is =(t, i, plot_id, input, crop, u, season, input_obs)=, with =long rains= and
+=short rains= as in =plot_features=. Existing rows gain =long rains=. We scale eleven long-rains
+payments and one short-rains payment as explained below. The quantities are unchanged. Paired figures give 2019-20 / 2020-21.
+
+| Season | Rows          | Seed          | Organic fertilizer | Inorganic fertilizer | Herbicide | Pesticide |
+|--------+---------------+---------------+--------------------+----------------------+-----------+-----------|
+| Long   | 1,786 / 8,029 | 1,379 / 5,606 | 96 / 631           | 159 / 901            | 33 / 286  | 119 / 605 |
+| Short  | 326 / 1,438   | 290 / 1,129   | 23 / 104           | 2 / 95               | 1 / 24    | 10 / 86   |
+
+- *The idiosyncrasy: the survey asks the two seasons in separate sections, about the same plots.*  103 / 422 plots
+  have inputs in both.  In 85 / 480 cases a plot has the same input (seed: the same crop code) in both.  Each season
+  is built by itself (=modern_plot_inputs=), so these are two rows and nothing is added.
+- The 21 plot and six seed questions used here have matching codes across the two seasons in each round.
+  In 2020-21 the zero for purchased seed quantity has an English label in =ag4a_10c_1= (“none”)
+  and a Kiswahili label in =ag4b_10c_1= (“hakuna”). Both record no purchase quantity.
+- *A reason for choosing an input does not establish whether a voucher was redeemed.*
+  In =3A= and =3B= the data labels for Q52, Q64 and Q65d include code 2, “Received voucher”.
+  The [[https://microdata.worldbank.org/catalog/3885/download/54805#page=8][SDD questionnaire, pp. 8–10]] skips code 2.
+  The [[https://microdata.worldbank.org/catalog/5639/download/60750#page=9][2020–21 questionnaire, pp. 9–11]] prints it.
+  No one selected that code among the 278 and 1,684 recorded reasons respectively.
+  Neither a different reason nor a missing answer rules out a subsidy.
+- A seed row names its section in =input_obs=, for example =reported:4A:11= or =reported:4B:11=,
+  as in =crop_production=.
+- 42 / 176 of the 138 / 545 households with inputs in the short rains have none in the long rains.
+- *The year.*  The long rains of 2019-20 and 2020-21 are those of 2018 and 2020.  For the short rains see "Which
+  calendar year each season covers": the forms and files contradict each other in 2019-20, whose =3B= labels
+  even say "long rainy season 2018", copied from =3A=.  The rows come from the section of the short rains.
+- *The same answer in both seasons.* On 211 occasions a plot has a positive payment
+  for the same input in both seasons. After the eleven long-rains corrections,
+  117 pairs have equal payments and 109 also have equal quantities. Scaling the
+  short-rains DAP payment below raises these counts to 118 and 110. The 118
+  pairs (2 / 116 across 64 households) could reflect repeated reporting or
+  separate purchases. Both seasons stay in the table. If every pair were
+  one purchase, 3,892,100 of the 21,668,156 short-rains shillings would be
+  counted twice.
+
+*** What a rate per hectare means
+
+=nitrogen_kg=, =seed_kg= and =fertilizer_rate= have one row per plot and round.  They add a plot's seasons, and
+=fertilizer_rate= divides by the area of the plot once.  So the rate is kilograms per hectare of land over the year,
+as in Uganda and as =yield_kg= does (settled 2026-12-24).  It is not the rate of one application.
+
+| Nitrogen, all plots with a rate  | 2019-20       | 2020-21       |
+|----------------------------------+---------------+---------------|
+| Plots, long rains only           | 113           | 612           |
+| Plots, both seasons              | 115           | 648           |
+| Middle rate, long rains only     | 32.95 kg/ha   | 35.45 kg/ha   |
+| Middle rate, both seasons        | 32.45 kg/ha   | 36.69 kg/ha   |
+
+In 2020-21 35 plots have nitrogen in both seasons.  Their middle rate goes from 38.5 to 77.1 kg per hectare (51.2 for
+the short rains alone).  In 2019-20 there is no such plot.  Nitrogen goes from 3,510 to 3,526 kg in 2019-20 and from
+15,966 to 17,665 kg in 2020-21.  Seed goes from 25,426 to 29,068 kg (857 to 942 plots) and from 500,941 to 515,801 kg
+(3,522 to 3,887 plots). One doubtful amount contributes 1,500 kg of the rise in 2019-20.
+
+For one season, filter =plot_inputs= before the call and leave =plot_features= whole.  The survey measures a plot
+once, so the area is on the row of the long rains only:
+
+#+begin_src python
+tza = ll.Country('Tanzania')
+inputs = tza.plot_inputs().xs('short rains', level='season', drop_level=False)
+fertilizer_rate(inputs, tza.plot_features())
+#+end_src
+
+=tests/test_tanzania_input_payments.py= runs this example on invented plots.
+
 ** What households paid: =Value_purchased= (GH #2395, step 1, 2026-12-24)
 
-=Value_purchased= is what the household paid for the purchased part of the input, in shillings as
-recorded: a blank is missing, a 0 is 0.  Nothing is imputed, and no row or other column changes.
-Two numbers with a stroke (12 / 95) are 2019-20 / 2020-21.
+In 2019-20 and 2020-21, =Value_purchased= is what the household paid for the purchased
+part of the input, in shillings as recorded except for twelve payments inferred to be
+in thousands of shillings.
+A blank is missing and a recorded 0 stays 0.
+Two numbers with a stroke (12 / 95) are 2019-20 / 2020-21.  Down to "The short rains", everything is about the
+long rains.
 
 *The idiosyncrasy: the payment is asked per plot.*  Malawi, and Ethiopia for seed, ask it per household, so there it
 needs =Farm-level= rows.  Here it is on the same line as the use (=ag3a_45=, =51=, =58=, =63=, =65c= per plot;
 =ag4a_12= per plot and crop), so it goes on the row that is already served.
 =_/tanzania_input_payments.py= does it.  It refuses a negative payment, a payment above 0 that has no row or is on an
-input marked as not used, and any payment that has two rows.  The files hold none of these.
+input not marked as used (No, or no answer), and any payment that has two rows.  The files hold none of these, in either season.
+The shillings in the table are as recorded, before the correction of eleven payments below.
 
 | Wave    | Input                | With payment | Payment of 0 | Amount bought and unit | Shillings   |
 |---------+----------------------+--------------+--------------+------------------------+-------------|
@@ -2665,24 +2739,28 @@ input marked as not used, and any payment that has two rows.  The files hold non
 - On the 7 plots with one product in both fertilizer slots the two payments are added, as the two amounts
   are (ruling of 2026-10-23 above).  Four of the seven pairs, all of 2020-21, have the same amount and the same
   payment.  If each is one purchase entered twice, 154,100 shillings are counted twice.
-- *The same payment on several plots is served on each, as recorded* (settled 2026-12-24).  33 / 221 times a
-  household has the same payment for an input (seed by crop) on two or more plots.  If every case were one
-  purchase, 1.7 / 7.1 million shillings (5 percent of both waves' money) would be counted more than once.
+- *The same payment on several plots is served on each, as recorded* (settled 2026-12-24).
+  Before correcting the eleven payments below, a household has the same positive payment for
+  an input on two or more plots 33 / 221 times. Seed is counted by native crop code. If every case
+  were one purchase, 1.7 / 7.1 million shillings would be counted more than once. After correction
+  the counts are 35 / 224 and the amounts beyond the first are 1,815,500 / 7,270,900 shillings.
+  The comparisons below refer to the original amounts.
   - *Fertilizer* (79 of the 254 cases, 4.2 million): the amounts per hectare support a payment for each plot.
-    In the 52 cases with the same kilograms on each plot and known areas, the household used 1.3 times the usual
+    In the 52 cases with the same kilograms on each plot, known areas and the same payment on all the household's
+    plots with that fertilizer, the household used 1.3 times the usual
     amount of one-plot households if every plot got its kilograms, and 0.6 times if it was one purchase.  Other
     households with several plots used 1.1 times.  Most cases are one 50 or 25 kg bag on each plot.
   - The price does not decide it.  In 73 of the 79 the kilograms are the same too, so one line written twice
     would cost the usual price as well.
-  - Three cases have different kilograms and fit one payment for both plots better (served as 3149-001, 4332-001
-    and 6016-001, in the files 3149-001-01, 4332-001-01 and 6016-001-02, all of 2020-21; 237,500 shillings).  They
-    stay as recorded too.
+  - Three fertilizer cases in 2020-21 have different kilograms and fit one payment for both plots
+    better. Their combined 237,500 shillings stay as recorded. Two further fertilizer quantities
+    might have been reported in bags.
   - *Seed* stays open: the same comparison gives 1.3 and 0.7, against 1.0.
   - The review of #2477 counted all inputs together, by another method: about 1.2 times the usual amount per hectare
     against about 0.6, over 172 cases.  Urea alone points the other way (about 1.6 against 0.8, 26 cases).  In about 158 of
     174 cases the amount is repeated too, so if a line is a copy, =Quantity= is counted twice as well.
 
-*Payments that look wrong are served as recorded.*  Against the usual price of the same input, crop
+*Eleven long-rains payments are inferred to be in thousands.*  Against the usual price of the same input, crop
 and unit in the same wave (at least 5 purchases), 6 / 65 payments are 10 times too high or more and
 19 / 118 are a tenth or less.
 - *20 payments below 1,000 shillings, for an input in kilograms, are less than a hundredth of the usual price*
@@ -2692,9 +2770,20 @@ and unit in the same wave (at least 5 purchases), 6 / 65 payments are 10 times t
     price in the wave, for seed of the same crop and kind (improved or not).  Eight are seed and six
     are fertilizer, where the quantity is the amount used.  On five, another plot of the household has the same
     amount of the same input for exactly 1,000 times the payment.
-  - One is probably in grams: household 9055-001-99 of 2020-21, 250 "kg" of pulse seed for 350 shillings on a plot of
-    0.03 hectares, beside 250 "kg" of maize seed for 250.  As 250 grams it costs 0.7 of the usual price.
-  - On the other five the payment repeats the quantity (3 kg, 3 shillings; the maize seed just named is one).
+  - The library multiplies *eleven of the 14* by 1,000 (decision of 2026-12-24) and records
+    =Tanzania::plot_inputs::payment-thousandfold= in =Derivation=. Five have the matching
+    plot evidence above. A sixth matches a price in one of these pairs. The other five then
+    cost 0.7 to 1.1 times the median. The eleven include five payments in 2019-20 and
+    six in 2020-21. Their total rises from 785 to 785,000 shillings.
+    =derivation_inputs= returns the corresponding lines in the released files.
+    The code verifies the original household, plot, input, question, quantities, units
+    and amounts before applying the household id map. A change to a reviewed answer
+    on a listed household stops the build.
+  - Three seed payments in 2020-21 remain as recorded. Multiplying them by 1,000
+    would put them at half or twice the usual price.
+  - One 2020-21 pulse seed quantity may be in grams. Reading it that way would put the price
+    at 0.7 times the usual price. The quantity and payment stay as reported.
+  - On five more lines the payment repeats the quantity.
 - Many of the others are herbicide and pesticide whose unit looks wrong (500 "litres" for 13,000 shillings, 10
   "millilitres" for 5,000), and seed whose unit is =Unknown=.
 - *No group of payments 100 or 1,000 times too high was found*, unlike Ethiopia's 2015-16.  20 payments, all
@@ -2702,11 +2791,200 @@ and unit in the same wave (at least 5 purchases), 6 / 65 payments are 10 times t
   different case: 352,800 shillings for 0.15 kg of vegetable seed, 600,000 for 10 kg of urea, 1,250,000 for 1 litre of
   pesticide, and 40,000 for pulse seed whose unit is =Unknown=.  In three others the "millilitres" of pesticide are litres.
 
-*Not served, and asked by the survey:*
-- The short rains (=AG_SEC_3B= / =4B=): 122 / 676 payments, 1.4 / 20.2 million shillings.  =plot_inputs= holds
-  the long rains only.  So a household's total here is not its total for the year.
-- The four rounds of 2008-15 (=NPS-R1= to =NPS-R4=), which =plot_inputs= does not build.  Payments above 0 in the
-  long rains: 2,683 / 2,858 / 4,025 / 3,031; in the short rains 906 / 799 / 1,056 / 671.
+*The short rains* (=ag3b_45=, =51=, =58=, =63=, =65c= and =ag4b_12=).
+The table gives the amounts as recorded, before the one correction below.
+
+| Wave    | Input                | With payment | Payment of 0 | Amount bought and unit | Shillings  |
+|---------+----------------------+--------------+--------------+------------------------+------------|
+| 2019-20 | Seed                 |          106 |            3 |                    106 | 1,113,407  |
+| 2019-20 | Organic fertilizer   |            3 |            0 |                      3 | 70,000     |
+| 2019-20 | Inorganic fertilizer |            2 |            0 |              not asked | 73,400     |
+| 2019-20 | Herbicide            |            1 |            0 |              not asked | 6,500      |
+| 2019-20 | Pesticide            |           10 |            0 |              not asked | 158,500    |
+| 2020-21 | Seed                 |          451 |            1 |                    451 | 9,706,199  |
+| 2020-21 | Organic fertilizer   |           15 |            0 |                     15 | 2,205,000  |
+| 2020-21 | Inorganic fertilizer |           95 |            0 |              not asked | 6,200,132  |
+| 2020-21 | Herbicide            |           24 |            0 |              not asked | 449,500    |
+| 2020-21 | Pesticide            |           86 |            1 |              not asked | 1,653,550  |
+
+- 72 / 300 households paid something.  Of the purchases of seed and organic fertilizer, 2 / 10 have =Unknown= as
+  their unit.
+- As in the long rains, payment divided by =Quantity= is a price only if all that was used was bought.
+- On 5 plots of 2020-21 the same product is in both fertilizer slots, and all five have the same amount and the same
+  payment twice.  They are added, as in the long rains.  If each is one purchase, 149,500 shillings are counted twice.
+- 1 / 48 times a household has the same payment for an input on two or more plots (6,500 / 1,249,500 shillings beyond
+  the first).
+- The library serves one 2020-21 DAP payment of 32 shillings as 32,000
+  (decision of 2026-12-26). This is an inference that the amount was
+  recorded in thousands. The same plot reports the same quantity in the
+  long rains and a payment of 32,000. The inferred payment is 1,280
+  shillings per kilogram used. Among other households, the median in
+  the short rains is 1,450 on 22 DAP lines, and 1,400 on 221 lines
+  across both seasons. The quantity bought was not asked.
+  The correction raises 2020-21 short-rains inorganic fertilizer payments
+  from 6,200,132 to 6,232,100 shillings. The short-rains total for
+  that round becomes 20,246,349 shillings.
+  =Tanzania::plot_inputs::payment-thousandfold= marks the corrected row.
+  Its =derivation_inputs= include the original =ag3b_47=, =ag3b_48=,
+  =ag3b_49= and =ag3b_51= alongside the eleven long-rains responses.
+  The two seasons retain separate rows.
+- Five other short-rains cases stay as recorded. Four involve seed.
+  A sunflower price may be in thousands, one maize payment
+  repeats the quantity, a pulse purchase may have the quantity and payment transposed,
+  and a large maize quantity may be in grams. The fifth is a pesticide payment.
+
+** Plot inputs in the first four rounds (GH #2097, #2395, 2026-12-26)
+
+The original agriculture releases supply both seasons of =plot_inputs=
+from 2008-09 through 2014-15. There are 20 source files. Each sample has
+plot questions in sections 3A and 3B and seed questions by plot and crop
+in 4A and 4B. =SourceMember= gives the World Bank catalogue and filename,
+including in the two later waves. This distinguishes the 2014-15 Refresh
+(2862) and Extended (3455) samples.
+
+| Round   | Long rows | Short rows | Long payments (TZS) | Short payments (TZS) |
+|---------+-----------+------------+---------------------+----------------------|
+| 2008-09 |     7,025 |      2,324 |          53,127,795 |           10,915,390 |
+| 2010-11 |     7,787 |      2,111 |          76,586,902 |           13,394,300 |
+| 2012-13 |    10,202 |      2,559 |         151,895,249 |           19,392,075 |
+| 2014-15 |     9,209 |      2,027 |         117,534,622 |           16,450,174 |
+
+The 43,244 rows include 16,916 positive payments and 7,012 recorded
+zeros. Across all six waves there are 54,823 rows and payments total
+665,068,987 shillings. The following rules apply to rounds 1–4.
+
+*** Which interview, season and input
+
+Follow =plot_features= and =crop_production= in matching the original
+interview to the UPD cover before panel linking. A split-off can repeat
+a historical interview on the tracking lines (#114). The two R3 input
+rows affected by #449 carry =y3-hhid-upd-correction= in =Derivation=.
+The 226 rows without a cluster belong to 48 Extended households whose
+=sample= also lacks =v= (#323). They stay in the table. A strict read
+requiring a complete index will reject the full table.
+
+The short-rains household report gives =season_year= on 8,973 of 9,021
+short-rains rows (#2284). Disagreement leaves it blank on 48 rows from
+23 interviews. Unreported years stay blank. The year also stays blank on
+the long rains and in both recent waves. The input season comes from
+the section, even when a source label names a different season.
+
+Keep a seed row for each recorded crop observation, subject to the
+purchase question below. As for crops, the 25 rows in repeated native
+plot–crop groups have a zero-based =/row:n= suffix in release order.
+Round 1 through round 3 ask a single question about crop protection
+with codes for pesticide, herbicide, fungicide and other products.
+In round 4 the herbicide and pesticide gates are independent. The 3B
+labels at Q60, Q62 and Q63 can mislead. Use the herbicide questions
+there and the pesticide questions at Q65a/b/c (#2118).
+
+*** What was bought
+
+In round 1 and round 2 =Purchased= retains all 15,480 seed purchase
+answers, 4,586 Yes and 10,894 No. The 41 unanswered gates have no
+payment and supply no row. The questionnaire asks neither quantity
+used nor quantity bought. Both fields and =Unit_purchased= stay blank,
+and =u= is =Unknown=. On the seed bought, Q22 and Q23 respectively
+code 1 traditional and 2 improved. From round 3, Q8 describes seed
+used and reverses these codes. Code 3 identifies recycled improved
+seed. Of the three amounts, round 3 asks for quantity used and payment.
+
+In round 4 the seed quantity bought at Q10c has its own unit. It
+differs from the unit of the seed used on 25 Refresh and three Extended
+rows. One positive purchase quantity lacks a unit and keeps that blank.
+Likewise the 99 round-2 organic fertilizer quantities bought retain
+their amounts with =Unit_purchased= blank. The label and form conflict
+on Q42 (#2111).
+
+Organic fertilizer uses the direct purchase answer in all four rounds.
+For inputs without a direct purchase question, a positive payment or
+positive quantity bought sets =Purchased= to True. An observed zero with
+neither answer positive gives False. If both answers are absent, it
+stays blank. Two fertilizer slots naming the same product on one plot
+in one season give a single row (#637). Add reported quantities and
+payments separately, leaving an entirely missing amount blank. Either
+positive slot gives True, two False answers give False and other pairs
+give a blank. For example a zero and a missing payment add to zero
+while purchase status stays unknown.
+
+*** Voucher or certificate receipt
+
+=VoucherReceipt1= holds the seed or first fertilizer answer and
+=VoucherReceipt2= the second fertilizer answer. Empty slots stay
+blank. =VoucherReceipt= reports =yes=, =no= or =mixed= when answers
+disagree. It distinguishes =missing= for a blank eligible response,
+=skipped= for a negative gate, =unknown eligibility= for an unanswered
+gate, and =unasked= for no such question. A recorded answer takes
+precedence. All 5,643 skips on served rows are round-2 seed reports
+of no purchase. Eight eligible responses are missing. Round 1 and
+both recent waves have no direct plot or crop receipt question.
+
+There are 1,081 Yes responses (819 fertilizer and 262 seed). Of the
+22 paired product rows, 18 have two No answers, two have two Yes
+answers and two Extended long-rains rows have one of each. This leaves
+1,077 =yes= and two =mixed= rows with at least one Yes. The original
+Yes responses include 26 with a zero payment and seven without a payment.
+Receipt alone establishes neither redemption nor payment and changes
+no amount.
+
+- [[https://microdata.worldbank.org/catalog/1050/download/30527#page=11][Round 2, pp. 10–11]] asks Q48/55 after fertilizer use.
+  [[https://microdata.worldbank.org/catalog/1050/download/30527#page=19][Seed Q20 on p. 19]] follows the purchase gate.
+- [[https://microdata.worldbank.org/catalog/2252/download/34039#page=11][Round 3, pp. 11–12]] asks Q50/57 after use.
+  [[https://microdata.worldbank.org/catalog/2252/download/34039#page=19][Seed Q11 on p. 19]] precedes the payment question.
+  The [[https://microdata.worldbank.org/catalog/2252/download/34039#page=30][household section on p. 30]] separates receipt and redemption.
+- In round 4 the [[https://microdata.worldbank.org/catalog/2862/download/46536#page=19][Refresh]] and [[https://microdata.worldbank.org/catalog/3455/download/46553#page=19][Extended]] forms retain the fertilizer questions on pp. 11–12.
+  They ask about seed at Q13a on p. 19 without a positive-payment gate.
+
+*** Inferred amounts and access to original answers
+
+The original 52 payment questions contain 16,940 positive answers
+totalling 458,887,345 shillings and 7,016 zeros. Before combining
+matching fertilizer slots, the following decisions apply to specific
+answers only. There is no cut-off for other quantities or payments.
+Each reviewed entry is checked against its release, position, original
+keys and answers before serving. Changes or repeats stop the build.
+
+- =fertilizer-grams= divides eleven amounts by 1,000. They total
+  550,000 in the nominal kilogram fields. Reading these entries as
+  grams gives 550 kg. The resulting payment per kilogram used is
+  0.73 to 1.40 times other households' median by round and product.
+- =early-payment-thousandfold= treats seven payments as thousands of
+  shillings. Four fertilizer payments total 434 before and 434,000
+  after. Three round-3 seed payments total 8 before and 8,000 after.
+  None has a purchase quantity that can verify a price. Seed used
+  can include retained seed. Even after scaling, one payment per
+  unit used is one eighth of the median for other households with
+  the same crop, seed type and unit.
+- =payment-99-missing= leaves four round-1 long-rains payments blank.
+  Treating 99 as missing is an inference. The payment questions have
+  no such label. Two seed purchase Yes answers remain, and the
+  fertilizer and crop protection purchase indicators stay blank.
+- =unconfirmed-use-withheld= withholds two payments totalling 32,000
+  shillings with neither a named fertilizer nor confirmed use. One
+  round-2 use answer is blank. The Extended answer is No, alongside
+  a reported quantity and a No for voucher receipt.
+- One Extended long-rains slot confirms use and leaves the product
+  blank. It takes the existing =Other Fertilizer= label. The mark
+  =fertilizer-type-unreported= distinguishes it from the eight explicit
+  Other responses. The raw reader retains the blank type.
+
+The result is 458,887,345 + 442 × 999 − 4 × 99 − 32,000 = 459,296,507
+shillings. =Derivation= uses the prefix =Tanzania::plot_inputs::= on
+each marked row. The same prefix gives access to the two withheld
+answers and to =season-year-conflict-withheld=, which covers all 77
+conflicting interviews including those without a short-rains input.
+
+#+begin_src python
+tza = ll.Country('Tanzania')
+prefix = 'Tanzania::plot_inputs::'
+answers = tza.derivation_inputs(prefix + 'unconfirmed-use-withheld')
+amounts = tza.derivation_inputs(prefix + 'early-payment-thousandfold')
+#+end_src
+
+The shared =2008-15= script supplies all four visits and both R4
+samples. It joins the two recent scripts under
+=Independent Wave Leaves= (#1831). The old absence for this folder no longer
+applies to =plot_inputs=.
 
 ** Crop markers (GH #1119, source implementation 2026-10-30)
 
@@ -3645,6 +3923,10 @@ for rounds 1-4, so this check does not apply to it; the table is protected
 instead as three owned leaves in =Independent Wave Leaves= ("Publication"
 in the entry "plot_features: both seasons, NPS rounds 1-4").  It still
 describes =plot_inputs= and =plot_labor=, which =2008-15/= does not build.]
+
+[2026-12-26, GH #2097. Only =plot_labor= retains this absence.
+=plot_inputs= now has its own script for the shared folder. See
+"Plot inputs in the first four rounds".]
 
 * 2026-10-30 -- Four actual agriculture compiler cells (GH #1287)
 
@@ -6006,7 +6288,7 @@ round 2's =ag4b_06=, rounds 3-4's =ag4b_19= and =ag4b_21=, and 2019-20's 4B
 gate all name the long rainy season (#2107).  A new optional column,
 =SourceMember=, names the WB catalogue and member of the harvest record,
 with the sale's member after =+= where a sale is served on the row
-(=76/NPS-R1/SEC_4B.dta+76/NPS-R1/SEC_5B.dta=); a Farm-level row names its
+(=76/SEC_4B.dta+76/SEC_5B.dta=); a Farm-level row names its
 sale member.  =v= is NA on 363 rows, those of the 50 Extended households
 with two origin EAs, as in =plot_features=.
 

@@ -99,6 +99,12 @@ crop_2024_sidecars := ../2024-25/Data/Cross_Sectional/hh_mod_a_filt.dta.dvc \
     ../2024-25/Data/Cross_Sectional/ag_mod_q.dta.dvc \
     ../2024-25/Data/Panel/ag_mod_q_24.dta.dvc
 $(LSMS_DATA_ROOT)/$(COUNTRY)/2024-25/_/crop_production.parquet: $(crop_2024_sidecars)
+# 2019-20 weighs named units with its own crop factor files, by region (GH #2457).
+crop_2019_sidecars := ../2019-20/Data/Cross_Sectional/ihs_seasonalcropconversion_factor_2020.dta.dvc \
+    ../2019-20/Data/Cross_Sectional/ihs_treeconversion_factor_2020.dta.dvc \
+    ../2019-20/Data/Cross_Sectional/hh_mod_a_filt.dta.dvc \
+    ../2019-20/Data/Panel/hh_mod_a_filt_19.dta.dvc
+$(LSMS_DATA_ROOT)/$(COUNTRY)/2019-20/_/crop_production.parquet: $(crop_2019_sidecars)
 
 $(VAR_DIR)/crop_production.parquet: crop_production.py $(crop_production_parquet)
 	python crop_production.py

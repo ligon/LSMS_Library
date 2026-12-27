@@ -29,15 +29,15 @@ Independent Wave Leaves:
     scripts:
       "2019-20": "3a954b15332f2518cf5b2e384fd11b1bfa2c5f9f0f1721c1a5523feb9edbe9e7"
       "2020-21": "0a5e4be93206d7606d1f1f90de570d09e68dc2d6821b96cb430cb092af7af8f3"
-  # GH #1831: only admitted modern plot leaves can produce. A reviewed UPD
-  # absence is neutral only for mixed ordinary publication with their rows.
+  # As for crop_production, one plot_inputs script owns four logical
+  # visits. A narrow call cannot replace a verified wider country file.
   plot_inputs:
-    absent_alias_groups:
-      "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]
     make: "8f1de8bc11af3041210dc83c4f3694c5bcf9df2cc656cd93b94484b058caf150"
     scripts:
-      "2019-20": "e9d7e65b85c5d0c909c1a35a24474233f31f4d06c65969990ece9592a3813378"
-      "2020-21": "6526973b65c699de28b888974da73ba48264098cd7b99e1bc737a094275eba84"
+      "2008-15": "40aeabcb957e5cdbb36078e7fe6165367b3fb0b3f94d589d0e4e85dd9363d5c7"
+      "2019-20": "b26ec99b79e1655f04c2b091abc617bbce5bd8d0c984b5866e621c7dc2c2a070"
+      "2020-21": "b7ea3c0eb49e0574ff170cd9b7ea29ab10408fbf97fbfb024ad608ea27f34db9"
+  # Only plot_labor still has a reviewed 2008-15 absence here.
   plot_labor:
     absent_alias_groups:
       "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]
@@ -417,24 +417,30 @@ Data Scheme:
 
   plot_inputs:
     # Item-level plot inputs (parity-loop GAP 2) at the natural grain
-    # (t, i, plot_id, input, crop, u) -- one row per input applied to a plot,
-    # per recorded unit.
-    # Stacks the AG_SEC_3A plot-detail input modules (organic fertilizer
+    # (t, i, plot_id, input, crop, u, season, input_obs). Each season
+    # keeps the recorded unit and the native seed crop observation.
+    # NPS rounds 1–4 use the original agriculture releases. In 2008-09
+    # and 2010-11 a seed row is a Yes or No answer to the purchase question,
+    # with no reported quantity used or purchased. Improved describes
+    # the seed purchased there, and the seed used from 2012-13 onward.
+    # In 2019-20 and 2020-21 stack the AG_SEC_3A plot inputs (organic fertilizer
     # ag3a_41..45; inorganic fertilizer type 1 ag3a_47..51 and type 2
     # ag3a_54..58; herbicide ag3a_60..63; pesticide ag3a_65a..65c) and the
     # AG_SEC_4A seasonal-crop seed module (ag4a_08 improved; ag4a_10_1/2 qty+unit;
-    # ag4a_10c_1/2 purchased qty+unit; ag4a_12 amount paid).
+    # ag4a_10c_1/2 purchased qty+unit; ag4a_12 amount paid); the short rains ask
+    # the same as ag3b_ / ag4b_ (AG_SEC_3B / AG_SEC_4B).
     #   input : the input identity on the shared harmonize_input labels -- Seed /
     #           Organic Fertilizer / a named inorganic-fertilizer product (Urea,
     #           DAP, NPK, CAN, SA, TSP, MRP, Other Fertilizer from ag3a_48/55) /
-    #           Herbicide / Pesticide.
+    #           Herbicide / Pesticide. Rounds 1–3 have one crop protection
+    #           question with two additional labels, Fungicide and Other
+    #           crop protection.
     #   crop  : seed rows ONLY -- the canonical harmonize_food/harmonize_crop
     #           Preferred Label of the crop the seed was sown for (NPS seed is
-    #           reported per plot-crop), so plot_inputs.crop joins crop_production.j
-    #           and food_acquired.j.  pd.NA for plot-level inputs (fertilizer /
-    #           herbicide / pesticide).  ~23% of rows are non-seed -> the crop
-    #           index level is partially null by construction.
-    #   u     : native unit, an INDEX level (GH #637) -- 'kg' for fertilizer
+    #           reported per plot-crop). GH #1119 sets '(not crop-specific)' on
+    #           fertilizer, herbicide and pesticide rows. A seed row without
+    #           a recorded crop uses 'unknown_crop'.
+    #   u     : native unit, an INDEX level (GH #637) -- 'Kg' for fertilizer
     #           (the questionnaire records fertilizer in KG); native
     #           litre/millilitre/bucket/cup for seed / herbicide / pesticide,
     #           harmonized by the country u table; 'Unknown' where the unit is
@@ -442,13 +448,17 @@ Data Scheme:
     #           plot_inputs index and in Malawi / the EHCVM countries: two seed
     #           crop codes sharing one label (Beans + Cowpeas -> Pulses) in two
     #           different units are two rows, never one incommensurable sum
-    #           (2020-21: 10 such groups; 2019-20: 1).
+    #           (one group in 2019-20 and 10 in 2020-21 in the long rains,
+    #           two and one respectively in the short rains).
     #   input_obs : the canonical native-observation level (GH #637 ruling,
-    #           @ligon 2026-11-03).  Seed rows are reported:4A:<cropid>, the
-    #           AG_SEC_4A crop code, so lumped codes keep their own row,
-    #           quantity, unit and Improved answer (no sum, no OR); a repeated
-    #           native record raises.  AG_SEC_3A plot-level inputs (and a
-    #           seed record without a crop code) are unresolved_observation
+    #           @ligon 2026-11-03).  Seed rows are reported:4A:<cropid> (short rains
+    #           reported:4B:<cropid>), the section's own crop code, so lumped codes keep their own row,
+    #           quantity, unit and Improved answer (no sum, no OR).
+    #           The original releases use zaocode and append /row:n in
+    #           release order to every repeat, as in crop_production.
+    #           In the two recent waves a repeated native record raises.
+    #           AG_SEC_3A and 3B plot-level inputs (and a seed record
+    #           without a crop code) are unresolved_observation
     #           and keep the existing reduction, e.g. the signed type-1 /
     #           type-2 fertilizer sum.  The LEVEL follows Malawi / Niger /
     #           Uganda; the TOKEN follows Tanzania's own
@@ -457,41 +467,67 @@ Data Scheme:
     #           A native crop code is an instrument ID: unlike a constructed
     #           row number it cannot shift between source releases, so it
     #           needs no release qualifier.
-    # Only 2019-20 and 2020-21 are built; 2008-15 is deferred (same as
-    # plot_features / crop_production, GH #167): the agriculture sections of
-    # its four rounds are held under 2008-15/Data/NPS-R1..R4/ but not wired.
-    # SEASON SCOPE: long-rainy-season modules (AG_SEC_3A / AG_SEC_4A) only,
-    # matching crop_production's long-rainy + perennial scope; the short-rainy
-    # AG_SEC_3B / AG_SEC_4B inputs are not stacked (few short-season plots use
-    # inputs -- e.g. 2 inorganic-fertilizer plots in 2019-20 3B).  This is why
-    # per-plot input coverage is ~half the WB Plot_dataset, which counts both
-    # seasons as separate plot-season rows.
-    # STORES REPORTED VALUES ONLY -- seed_kg / nitrogen_kg / any-use flags /
-    # fertilizer totals are transformations over these rows, NOT columns here.
-    index: (t, i, plot_id, input, crop, u, input_obs)
+    #   season : 'long rains' or 'short rains', as in plot_features (GH #2097,
+    #           2026-12-24).  A plot can have the same input in both, and nothing
+    #           is added across seasons here.  nitrogen_kg, seed_kg and
+    #           fertilizer_rate do add a plot's seasons; to get one season, filter
+    #           this level first (CONTENTS.org).
+    # The marked corrections are documented in CONTENTS.org and derivations.yml.
+    # For the original rounds, the 2008-15 folder covers both samples
+    # of 2014-15 and all three earlier waves (GH #2097).
+    # seed_kg, nitrogen_kg, any-use flags and fertilizer totals are derived
+    # from these rows after the table is built.
+    index: (t, i, plot_id, input, crop, u, season, input_obs)
     Quantity: float
     Purchased: bool
     Quantity_purchased: float
     # The unit Quantity_purchased is recorded in, canonicalised at build time
     # to the u Preferred Label (GH #637 ruling 2026-10-23; Burkina #1188
-    # precedent).  Seed: its own unit ag4a_10c_2 -- NOT necessarily u, which
-    # describes Quantity (they differ on 1 / 11 held seed records); OTHER
-    # (SPECIFY) is 'Unknown'.  Organic fertilizer: 'Kg' (the question asks
-    # in KG).  NA where no purchased quantity / unit is recorded.  No
+    # precedent). Seed uses ag4a_10c_2 or ag4b_10c_2. This can differ from
+    # u, which describes Quantity. OTHER (SPECIFY) is 'Unknown'.
+    # Organic fertilizer uses 'Kg' except in 2010-11, where the form and
+    # data label disagree on Q42 (#2111). Its purchase unit stays blank.
+    # NA where no purchased quantity / unit is recorded. No
     # conversion between the two units is implied.
     Unit_purchased:
       type: str
       optional: true
-    # GH #2395: what the household paid for the purchased part, in shillings as
-    # recorded (ag3a_45 / 51 / 58 / 63 / 65c, ag4a_12): blank is missing, 0 is 0.
-    # Built by _/tanzania_input_payments.py.  Seed and organic fertilizer have
-    # the amount bought beside it.  Inorganic fertilizer, herbicide and pesticide
-    # do not: the survey asks only the amount USED, which is not what was paid for
-    # where part of it was not bought.
+    # GH #2395: what the household paid, in shillings. In the two recent
+    # waves this is 3A/3B Q45, 51, 58, 63 and 65c and 4A/4B Q12. Earlier
+    # questions vary by round (tanzania_nps_inputs.PLOT and SEED).
+    # A blank is missing and 0 is 0.
+    # Twelve modern payments and seven early payments are inferred to
+    # be in thousands. Four specific 2008-09 payments of 99 are inferred
+    # missing. All these decisions appear in Derivation.
+    # The survey asks the amount bought for organic fertilizer, and
+    # for seed from 2014-15 onward. For inorganic fertilizer and crop
+    # protection products it asks only
+    # the amount used, which can include inputs the household did not buy.
     Value_purchased:
       type: float
       optional: true
     Improved: bool
+    # World Bank catalogue number and the original member name.
+    SourceMember: str
+    # Short-rains household report only, in rounds 1–4. Unverified.
+    # NA on conflicts and unreported years, as in crop_production.
+    season_year:
+      type: int
+      optional: true
+    # Receipt of a voucher or certificate, independent of use or redemption.
+    # An unasked question is distinct from a reported No, a skip or a
+    # blank response. Mixed means the two fertilizer slots disagree.
+    VoucherReceipt:
+      type: str
+      optional: true
+    # The seed answer or first fertilizer slot, then the second fertilizer
+    # slot. Empty where that slot has no question for the product on the row.
+    VoucherReceipt1:
+      type: str
+      optional: true
+    VoucherReceipt2:
+      type: str
+      optional: true
     materialize: make
 
   plot_labor:

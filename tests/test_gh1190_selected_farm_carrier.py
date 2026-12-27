@@ -340,6 +340,15 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
 
     _reverse_modern_perennial_sale_hooks(new)
     modern = {
+        # GH #2457. Identify the new readers by exact signatures. None of
+        # the existing Module H assembly or payment functions is exempted.
+        '_written_unit_label': 'text, field',
+        'derive_written_input_unit': 'lines',
+        '_unit_specs': 'wave',
+        '_unit_columns': 'raw',
+        '_input_unit_lines': 'wave, half, d, g, h, f, *, positions=None',
+        'inputs_written_input_unit': 'wave',
+        'with_written_input_units': 'frame, answers',
         '_crop_2024_seed_labels': 'label, native',
         '_crop_2024_ids': 'frame, field',
         # GH #1275 (MW24 review N3): the keyword table names the caller's
@@ -470,6 +479,7 @@ out['Derivation'] = out['Derivation'].astype('string')
 
     added={'SEED_ACQUISITION_ROLE','_seed_acquisition_block','_append_seed_acquisitions'}
     added|={'_CROPS_2024','_H_2024_FIELDS'}
+    added|={'WRITTEN_INPUT_UNIT', '_REVIEWED_INPUT_EXCEPTIONS'}
     # Allow only the self-contained newest-wave dispatch. The historical
     # replay body, including its reader and binding map, is still compared.
     replay, = [n for n in new.body if getattr(n, 'name', None) == 'inputs_seed_line_no_payload']
@@ -549,6 +559,38 @@ if wave == '2024-25':
     # GH #2457 (2026-12-24): food units written as text; called by the 2019-20 food script only.
     added|={'_specify_text','_states_metric_amount','specify_text_factors','attach_specify_factors',
             'solid_volume_label'}
+    # GH #2457 (2026-12-24): kilograms from the unit text of OTHER (SPECIFY) crop lines.
+    added|={'UNIT_TEXT_KG_KEYS','_COVERS_2019','_COVER_REGION','_CROP_2024_SOURCES','_FILE_CODE_OF_TEXT',
+            '_KG_OF_TEXT','_UNIT_TEXT_FILE_CODE','_UNIT_TEXT_KG',
+            'crop_unit_text_factors','cover_region','derive_kg_in_unit_text','derive_kg_of_named_unit',
+            '_unit_text_factor_key','_crop_unit_text_sources',
+            '_unit_text_weights','_sum_text_kg','attach_sold_kg','_weighed_lines',
+            '_inputs_harvest_text_kg','_inputs_sold_text_kg','inputs_harvest_kg_in_unit_text',
+            'inputs_harvest_kg_factor_of_unit_text','inputs_sold_kg_in_unit_text',
+            'inputs_sold_kg_factor_of_unit_text'}
+    # Undo only the two keywords and the two kg calculations in the sale block.
+    # Its sale keys, recorded-amount flags and groupby must still match exactly.
+    sale, = [n for n in new.body if getattr(n, 'name', None) == '_sale_block']
+    assert [a.arg for a in sale.args.kwonlyargs[-2:]] == ['region', 'unit_factors']
+    assert [ast.literal_eval(a) for a in sale.args.kw_defaults[-2:]] == [None, None]
+    del sale.args.kwonlyargs[-2:]
+    del sale.args.kw_defaults[-2:]
+    for fragment in (
+        """
+kg, kg_source = _unit_text_weights(df, ucode, unit_sold_text, crop_code_int, cond_sold,
+                                    region, unit_factors)
+out['_kg_per_unit'], out['_kg_source'] = kg.array, kg_source.array
+""",
+        """
+weighed = _sum_text_kg(out, ['i', '_crop_code', 'u', 'condition_sold'], 'Quantity_sold')
+for column, name in (('kg', 'sold_kg'), ('text', '_sold_kg_text'), ('factor', '_sold_kg_factor')):
+    grp[name] = weighed[column].array
+""",
+    ):
+        pair = [ast.dump(n) for n in ast.parse(fragment).body]
+        index, = [i for i, node in enumerate(sale.body) if ast.dump(node) == pair[0]]
+        assert ast.dump(sale.body[index + 1]) == pair[1]
+        del sale.body[index:index + 2]
     # ... and the definitions it changed, named exactly and dropped from BOTH sides,
     # so every other definition of malawi.py is still compared as an AST.
     # GH #1724 transports the existing text witness across the same harvest,

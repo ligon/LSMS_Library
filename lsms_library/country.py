@@ -92,6 +92,8 @@ from ._build_registry import (
     build_transform, build_transforms_fingerprint,
     explicit_build_dependency_fingerprint, framework_imports_fingerprint,
 )
+from .absent_columns import (absent_columns, check_against_scheme, listed_for,
+                             report_arrivals)
 from .null_read_audit import check_declared_columns
 from . import crop_expenditures as _crop_expenditures
 from . import datetime_parse as _datetime_parse
@@ -890,6 +892,11 @@ _U_SENTINEL_PROTECTED_METHODS = frozenset({'food_quantities', 'food_prices'})
 # ---------------------------------------------------------------------------
 _LABEL_SELECTION: ContextVar = ContextVar("lsms_label_selection", default=None)
 
+# GH #1710: the Value-only view needs to distinguish an absent measure
+# from one that was supplied but has no observations. Keep that request
+# out of the cache key for the same reason as _LABEL_SELECTION.
+_AGGREGATE_ASSETS: ContextVar = ContextVar("lsms_aggregate_assets", default=None)
+
 
 class _OrdinaryCountryProducer(Enum):
     """Known producer custody, distinct from completed waves or food receipts."""
@@ -964,6 +971,16 @@ def _label_selection(method_name: str | None, labels: dict | None):
         yield
     finally:
         _LABEL_SELECTION.reset(token)
+
+
+@contextmanager
+def _asset_view(owner, aggregate: bool):
+    """Scope the Value requirement to this Country's asset read."""
+    token = _AGGREGATE_ASSETS.set(owner if aggregate else None)
+    try:
+        yield
+    finally:
+        _AGGREGATE_ASSETS.reset(token)
 
 
 # ---------------------------------------------------------------------------
@@ -2491,6 +2508,15 @@ class Wave:
             parts.append("parent_cmap=" + (cached_file_hash(fallback) or "none"))
             parts += _categorical_dir_hash_parts("parent_cmap", parent)
 
+        # Three EHCVM sample hooks read panel_ids before caching. The
+        # committed map is in binp below. A private JSON takes precedence
+        # (GH #1468) and must invalidate both tiers on change or removal.
+        if table == "sample" and self.year == "2021-22":
+            from .ehcvm import _panel_proxy_maps
+            override = _panel_proxy_maps(self.country.name).get("panel_ids")
+            if override is not None and override.parent != cdir:
+                parts.append("private-panel-ids=" + (cached_file_hash(override) or "none"))
+
         data_info = _parse_data_info_cached(wave_dir / "data_info.yml", di_hash)
         block = data_info.get(table) if isinstance(data_info, dict) else None
         if block:
@@ -3846,7 +3872,7 @@ _STOCK_WAVE_INPUT_HASH = Wave._input_hash
 # recheck. Any executable Makefile edit must renew it, after
 # the same recheck (a comment-only edit leaves the digest unchanged);
 # tests/test_gh1742_malawi_cluster_empty_digest.py fails until then.
-_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST = '99aeb0df90dcad269db6aefb675cc8b885ca2ab044a90e8b230487a6f5e8972e'
+_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST = '9f84dec41495c49a98e61e406893e4997bb80384cc18237beebb421b18d8829b'
 
 
 def _stock_explicit_yaml_wrapper(method_name, wave, getter=None):
@@ -6465,6 +6491,11 @@ class Country:
             # so the parquet keeps the released pair and no hash moves.
             df = withhold_zero_pairs(df, country=self.name, table=method_name)
 
+            # Issue 2471: a REQUIRED column these rounds do not provide is served
+            # empty.  After the `dropna` and the coping rules above, which must see
+            # only what was provided; before SITE B below, which reports it.
+            df = Country._serve_absent_required(self, df, scheme_entry, method_name)
+
             # Post-condition: the `s` (acquisition source) axis is canonical.
             # Runs here -- after mappings/spellings/dropna -- so it validates the
             # frame the caller actually receives, and so a country's
@@ -6717,6 +6748,67 @@ class Country:
 
         return df
 
+    def _serve_absent_required(self, df: pd.DataFrame, scheme_entry: Any,
+                               method_name: str) -> pd.DataFrame:
+        """Add, empty and typed, the REQUIRED columns the rounds in *df* lack.
+
+        A round built from ``data_info.yml`` needs no declaration; one built by
+        a script needs an entry in ``_/absent_columns.yml``, and without it the
+        column stays missing, so ``_assert_built_required_columns`` raises.  See
+        :mod:`lsms_library.absent_columns`.  Read path only: the parquet keeps
+        what was built, and optional columns keep the #1742 rule.
+        """
+        required = _required_scheme_columns(scheme_entry)
+        if not required or not len(df) or 't' not in df.index.names:
+            return df
+        listed = absent_columns(self.name, method_name)
+        absent = [c for c in required if c not in df.columns and c not in df.index.names]
+        if method_name == 'assets' and _AGGREGATE_ASSETS.get() is self and 'Value' in absent:
+            # Leave this structural error to _aggregate_asset_labels. A
+            # synthesized column would make a broken result look valid.
+            absent.remove('Value')
+        if not absent and not listed:
+            return df
+        if listed:
+            check_against_scheme(listed, country=self.name, table=method_name,
+                                 waves=self.waves, required=required)
+            report_arrivals(df, listed, country=self.name, table=method_name)
+        rounds = set(map(str, df.index.get_level_values('t').dropna().unique()))
+        if not rounds:
+            return df
+        everywhere = listed_for(listed, rounds)
+        # A cached table for all rounds carries a listed column empty, at its own
+        # place; a cold round lacks it.  Both get it at the end.
+        moved = [c for c in required if c in everywhere and c in df.columns
+                 and not df[c].notna().any()]
+        if absent and not set(absent) <= everywhere:
+            backend = scheme_entry.get('materialize')
+            backend = backend.lower() if isinstance(backend, str) else None
+            known = set(map(str, self.waves))
+            scripted = [w for w in (rounds if set(rounds) <= known else self.waves)
+                        if self._is_script_path(method_name, backend, [w])]
+            unlisted = [c for c in absent
+                        if any(c not in listed.get(str(w), ()) for w in scripted)]
+            if unlisted and getattr(self, 'assume_cache_fresh', False):
+                # A cold build can publish its pre-finalize parquet before
+                # failing the script check. Trusting the fingerprint on the
+                # next read must not turn that failure into a successful read.
+                self._assert_built_required_columns(
+                    df, method_name, {c: scheme_entry[c] for c in unlisted},
+                    is_script_path=True)
+            absent = [c for c in absent if c not in unlisted]
+        added = [c for c in required if c in moved or c in absent]
+        if not added:
+            return df
+        # GH #1218 already handles extended declarations and microsecond
+        # dates. Use only the dtypes, never its zero-row coverage marker.
+        empty = _empty_declared_frame({c: scheme_entry[c] for c in added})
+        _enforce_canonical_dtypes(empty, method_name, country=self.name)
+        result = df.drop(columns=moved)
+        for col in added:
+            result[col] = pd.Series(index=df.index, dtype=empty[col].dtype)
+        return result
+
     @cached_property
     def _country_cache_dependencies(self) -> dict[str, tuple[str, ...]]:
         """Opt-in L2-country build dependencies, independent of output columns."""
@@ -6853,6 +6945,13 @@ class Country:
                 # since the Makefile is edited rarely).
                 "cmake=" + (cached_file_hash(cdir / "Makefile") or "none"),
             ]
+            # A paired rename takes effect on the country rows, after the
+            # wave-level sample proxy has been masked on original keys.
+            if method_name == "sample" and "2021-22" in self.waves:
+                from .ehcvm import _panel_proxy_maps
+                override = _panel_proxy_maps(self.name).get("updated_ids")
+                if override is not None and override.parent != cdir:
+                    country_parts.append("private-updated-ids=" + (cached_file_hash(override) or "none"))
             # The prepared-Wave collectors choose which physical evidence
             # becomes the Country footer. A later warm read can validate the
             # report fields, but cannot reconstruct that original path.
@@ -7764,8 +7863,9 @@ class Country:
                 f"this almost always means a STALE script-written wave "
                 f"parquet shadowed a wave-script fix (residual cache hazard, "
                 f"GH #479) -- run `lsms-library cache clear --country "
-                f"{self.name}` and rebuild. If the column is genuinely "
-                f"unavailable for this country, mark it `optional: true` in "
+                f"{self.name}` and rebuild. If the released files of these rounds "
+                f"do not hold the column, list it in {self.name}/_/absent_columns.yml; "
+                f"if the country never has it, mark it `optional: true` in "
                 f"{self.name}/_/data_scheme.yml."
             )
 
@@ -8716,6 +8816,18 @@ class Country:
         reuses the builder's own slice, index normalisation and finalizer, so
         it determines no cached byte.
         """
+        # A reused Country may still hold the previous ID walk. Refresh it
+        # before building a new sample, or even a fresh instance will read
+        # the new weights under the previous IDs from the country cache.
+        if method_name == "sample" and "2021-22" in self.waves and not self.assume_cache_fresh:
+            from .ehcvm import _panel_proxy_maps
+            maps = _panel_proxy_maps(self.name)
+            if maps:
+                keys = tuple(cached_file_hash(path) for path in maps.values())
+                if self._panel_ids_attempted and self.__dict__.get("_sample_map_hashes") != keys:
+                    self._compute_panel_ids()
+                self._sample_map_hashes = keys
+
         selected = None if waves is None else (waves if isinstance(waves, list) else list(waves))
         # Default Country is the report consumer. #891's ordinary cold
         # union can load additional logical waves without asking to serve them.
@@ -12508,8 +12620,10 @@ class Country:
                 # lsms_cache_hash for a change that cannot alter a cached byte.
                 # GH #1829: a proven-empty script visit is answered before it
                 # reaches the builder; everything else is _aggregate_wave_data.
+                aggregate_assets = name == 'assets' and j_labels in {'Aggregate', 'Aggregate Label'}
+                asset_view = _asset_view(self, aggregate_assets) if name == 'assets' else nullcontext()
                 try:
-                    with _label_selection(name, map_labels):
+                    with _label_selection(name, map_labels), asset_view:
                         if units == 'iu' and name == 'food_acquired':
                             # Match the derived food table's #1487 evidence scope.
                             pool = (waves is not None and set(waves) < set(self.waves)
@@ -12565,7 +12679,7 @@ class Country:
                         from .consumption import serve as _serve_consumption
                         value = _serve_consumption(value, self.name, harmonised=harmonised)
                     if isinstance(value, pd.DataFrame):
-                        if name == 'assets' and j_labels in {'Aggregate', 'Aggregate Label'}:
+                        if aggregate_assets:
                             value = self._aggregate_asset_labels(value)
                         elif (j_labels is not None and not value.empty
                               and (crop := _j_alias_level(name, value))):
@@ -12978,6 +13092,9 @@ class Country:
                     "also left unvalued, and counted per tail in\n"
                     "``attrs['valuation_sources']``\n"
                     "(``purchase_gaps_quantity_implausibly_high`` and ``_low``).\n"
+                    "Gaps in a unit recorded only as \"other\" stay unvalued\n"
+                    "(``purchase_gaps_unit_catch_all``). Purchases in such units\n"
+                    "do not contribute to median prices (issue 2457).\n"
                     "A purchase whose quantity Site Q flags, amounts estimated\n"
                     "from other households, flagged quantities, withheld values\n"
                     "and filled amounts never serve as prices.  Since 2026-12-20\n"
@@ -13041,6 +13158,13 @@ class Country:
                     "Among rows with a usable quantity, it counts exclusions\n"
                     "for unit alone in ``candidates_without_unit`` and\n"
                     "``purchases_without_unit``.\n"
+                    "``median_price`` and ``purchase_gap_median`` skip donors and\n"
+                    "recipients in a unit recorded only as \"other\". The label\n"
+                    "does not establish a common size across households.\n"
+                    "``purchases_unit_catch_all`` counts paid purchases in these\n"
+                    "units and ``candidates_unit_catch_all`` counts potential\n"
+                    "recipients of ``median_price``. ``own_price`` can still use a\n"
+                    "household's own eligible purchases.\n"
                     "\n"
                     "``roles`` entries for ``produced`` and ``inkind`` give the\n"
                     "reviewed source and counts of acquisition rows,\n"
@@ -13594,8 +13718,11 @@ def _coerce_datetime_column(s: pd.Series, *, country: str | None = None,
         # served exactly as the parquet stores it -- no re-parse, no
         # resolution change.
         return s
-    if s.empty:
-        # GH #1225: retain metadata and the build parser's microsecond dtype.
+    if s.empty or s.isna().all():
+        # GH #1225, #2471: an empty or entirely null non-date input has
+        # no resolution to preserve. Use the build parser's microseconds.
+        # This includes text from a pooled cache, restricted to a wave
+        # without this column. Already typed dates still pass through above.
         out = pd.Series(index=s.index, name=s.name, dtype='datetime64[us]')
         out.attrs = s.attrs.copy()
         return out

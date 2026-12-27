@@ -302,9 +302,9 @@ def _purchase_counts(original, valued=None):
             dtype=float, na_value=np.nan)
         gap_levels = list(valued.attrs["valuation_purchase_gaps"]["levels"])
         # Ruling R11: gaps left blank because Site Q flags their quantity,
-        # in either tail.  Counted here as well, per tail, so Feature keeps
-        # them.
-        from .transformations import PURCHASE_GAP_WITHHELD
+        # in either tail, and gaps in a unit recorded only as "other" (issue
+        # 2457).  Counted here as well, per reason, so Feature keeps them.
+        from .transformations import PURCHASE_GAP_WITHHELD, VALUATION_CATCH_ALL
         reasons = (valued["valuation_withheld"].to_numpy(dtype=object, na_value=None)
                    if "valuation_withheld" in valued.columns
                    else np.full(len(valued), None, dtype=object))
@@ -379,7 +379,7 @@ def _purchase_counts(original, valued=None):
                                   if filled.any() and "Derivation" in original else {}),
                 "remaining_gaps": int(remaining.sum()),
                 **{"withheld_" + r: int((gap & (reasons[buyers] == r)).sum())
-                   for r in PURCHASE_GAP_WITHHELD.values()},
+                   for r in (*PURCHASE_GAP_WITHHELD.values(), VALUATION_CATCH_ALL)},
                 "households_with_payment_and_gap": int((with_money & with_remaining).sum()),
                 "households_completed": int((with_money & with_gaps & ~with_remaining).sum()),
                 "households_with_gap_and_no_payment": int((with_remaining & ~with_money).sum()),

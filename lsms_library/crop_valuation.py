@@ -69,8 +69,8 @@ neither donates nor is valued, since nothing says which answer to believe; it is
 flags on ``Quantity``, ``Quantity_kg`` (either tail) or ``Value`` (upper tail)
 never donates (GH #2263).  A per-unit donor
 needs a usable unit (``quantity_audit._usable_units``) that is not the
-country's catch-all (#2261's ``PRICE_IMPLIED_CATCH_ALL_UNITS``, read, never
-copied).  A per-kilogram donor needs kilograms and must not carry the F4 sack
+country's catch-all (``transformations.catch_all_units``, the shared list,
+read, never copied).  A per-kilogram donor needs kilograms and must not carry the F4 sack
 signature (:func:`f4_signature`).  The price-implied kilograms read the same
 donors, F4 sacks left out (their price per kilogram is the one Q6 (b) bars).  A use row whose ``Quantity`` or
 ``Quantity_kg`` Site Q flags is not valued and is counted
@@ -502,21 +502,18 @@ def check_valuation(valuation: Any) -> str:
 
 
 # ---------------------------------------------------------------------------
-# the catch-all list is #2261's (merged 2026-12-22)
+# the catch-all list is transformations.CATCH_ALL_UNITS (issue 2457)
 # ---------------------------------------------------------------------------
 
 def _catch_all_units(country: str) -> tuple[tuple[str, ...], bool]:
-    """``(labels, available)``: #2261's catch-all units for *country*.
+    """``(labels, available)``: the catch-all units of *country*.
 
-    Read from ``transformations.PRICE_IMPLIED_CATCH_ALL_UNITS``; never copied
-    here (ruling Q2 (a)).  ``available`` is False only where the table is
-    absent (a ``transformations`` older than #2261), and the record says so.
+    ``transformations.catch_all_units``, the one shared list (issue 2457);
+    never copied here (ruling Q2 (a)).  ``available`` is always True since the
+    list and this module ship together; it stays in the record's shape.
     """
-    from . import transformations
-    table = getattr(transformations, 'PRICE_IMPLIED_CATCH_ALL_UNITS', None)
-    if table is None:
-        return (), False
-    return tuple(table.get(country, ())), True
+    from .transformations import catch_all_units
+    return catch_all_units(country), True
 
 
 def _in_labels(labels: np.ndarray, listed: Iterable[str]) -> np.ndarray:
@@ -1613,7 +1610,7 @@ def _record(valuation, t, use, vsource, value, withheld, kg_source, fill_kg, *,
             'neighbour_band': list(NEIGHBOUR_BAND), 'min_neighbours': MIN_NEIGHBOURS},
         'geography': rungs + ['national'],
         'catch_all_units': (list(catch_labels) if catch_known
-                            else 'not read: no PRICE_IMPLIED_CATCH_ALL_UNITS (#2261) here'),
+                            else 'not read: no catch-all list here'),
         'state_conversion': ('refused, ruling Q3 (2026-12-22): such rows are '
                              'no_sale_in_state / sale_in_state_other_unit_no_kg'),
         'food_purchase_rung': ('refused, ruling Q5 (2026-12-22): purchase prices run '

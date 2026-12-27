@@ -40,7 +40,7 @@ ELSEWHERE = {
         missing_codes nigeria_harvest planned_crop_sales shock_events recall_table coordinates''',
     'given the country by name, called by Country on its own frame': '''comparable_sets
         crop_expenditures currency derivations diagnostics null_index_audit null_read_audit population recall
-        sampling unknown_age_audit''',
+        sampling unknown_age_audit absent_columns''',
     'take a pooled frame, tested in test_gh2210_metrology_sales and test_food_iu_api':
         'metrology',
     'no transform of a served table': '''capability catalog catalog_relations cli
@@ -328,6 +328,7 @@ REFUSES = {
 
 #: name -> why no pooled call is made here.
 OTHER = {
+    'catch_all_units': 'takes a country name, not a frame',
     # tested on several countries elsewhere: 'tests/<file>::<test>'
     'convert': 'tests/test_gh1045_conversion_date_scope.py::'
                'test_valid_mixed_countries_lookup_uses_each_own_waves',

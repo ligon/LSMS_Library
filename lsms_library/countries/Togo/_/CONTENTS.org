@@ -2129,3 +2129,16 @@ in Mali, Niger and Burkina Faso; but =b= is below the number of workers, impossi
 a total, on 2,278 of 14,536 cells with both in 2018 and 4,212 of 16,682 in 2021-22. No
 gate answered No has a recorded day, and such a plot gets no row, so there is no gate
 key. =derivation_inputs= returns the 16A cells.
+
+* 2026-12-20 -- Why the food weights remain open (#1598)
+
+The 2021-22 file =ehcvm_nsu_tgo2021.dta= contains 29,685 market
+weighings for 1,246 product, unit and size combinations.  =poids=
+records kilograms and =q110a= records grams.  =poids_moyen= matches
+the mean across all weighings for each of the 1,246 combinations.
+The median of the weighings agrees within one percent with the median
+of regional and residence group medians on just 698 combinations.
+Choosing the published mean or a median changes the factors.  The
+20 December ruling leaves these weights outside the lookup.  A future
+implementation would also have to preserve row identity through the
+quantity edits and subset reads in this wave.

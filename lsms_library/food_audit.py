@@ -161,11 +161,12 @@ class _Support:
         self.area_counts = {(area, kind): np.full(len(frame), np.nan)
                             for area in self.areas for kind in ("same", "unknown")}
 
-    def prepare(self, candidate, has_quantity, has_unit):
-        self.eligible = candidate & has_quantity & has_unit
+    def prepare(self, candidate, has_quantity, has_unit, catch_all):
+        self.eligible = candidate & has_quantity & has_unit & ~catch_all
         self.status = np.select(
-            [candidate & ~has_quantity, candidate & ~has_unit, self.eligible],
-            ["missing_quantity", "missing_unit", "no_donor"],
+            [candidate & ~has_quantity, candidate & ~has_unit, candidate & catch_all,
+             self.eligible],
+            ["missing_quantity", "missing_unit", "unit_catch_all", "no_donor"],
             default="missing_payment",
         )
         # GH #2084: the last count column; observe_prior fills it, and it
@@ -447,6 +448,8 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     marks quantity_implausibly_high or quantity_implausibly_low where the
     acquisition's own quantity is one Site Q flags (ruling Q-2084r): such
     an acquisition is left unvalued, as the purchase-gap rung leaves a gap.
+    unit_catch_all identifies an acquisition in a unit recorded only as
+    "other", which the median skips (GH #2457).
 
     by_support reports the unweighted amount and share of all imputed
     money for each selected level and number of prices within a round.
@@ -1100,10 +1103,13 @@ def ehcvm_unit_weight_spread(country, **kwargs):
     from .paths import countries_root
 
     if country not in NSU_TABLES:
-        raise ValueError(f"{country!r} ships no EHCVM unit-weight table: {sorted(NSU_TABLES)}")
+        raise ValueError(f"{country!r} uses no EHCVM unit-weight table. Supported countries are {sorted(NSU_TABLES)}")
     spec = NSU_TABLES[country]
     path = countries_root() / country / NSU_TABLE_WAVE / "Data" / spec["table"]
     table = get_dataframe(path, convert_categoricals=False, missing_codes=False)
+    if spec["per_kg"] != 1000.0:   # the screen reads grams; Benin's table is in kilograms
+        table = table.assign(**{spec["weight"]: pd.to_numeric(
+            table[spec["weight"]], errors="coerce") * (1000.0 / spec["per_kg"])})
     if "strate" in table.columns:
         kwargs.setdefault("stratum", "strate")
     return unit_weight_spread(table, product=spec["product"], unit=spec["unit"],

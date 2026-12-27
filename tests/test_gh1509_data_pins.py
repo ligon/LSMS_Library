@@ -34,27 +34,37 @@ pytestmark = [pytest.mark.requires_s3, pytest.mark.slow]
 #: GhanaSPS moved 1_438_671.82 -> 1_438_581.19 (and ``unit`` 281_085 -> 281_084)
 #: by GH #2161 (maintainer ruling 2026-12-21): one food line's code-shaped
 #: quantity is decoded at the read.  Measured warm at the branch head.
-GHANASPS_KG = 1_438_581.1921064546
+#: Issue 2457 (2026-12-24): the 5,049 ``Other`` rows of 2013-14 have no averaged
+#: weight (was 1_438_581.19; ``unit`` 281_084, ``item_unit`` 92_855).
+GHANASPS_KG = 1_418_145.1441629913
 #: GhanaLSS moved 10_209_229.94 -> 10_209_150.72 by GH #2393: own-produced
 #: palm oil of 1991-92 and 1998-99 is palm oil, not palm kernel oil, so palm
 #: oil's own estimates move.  154 rows move to ``item_unit_nonpurchase``, 4
 #: from ``unit`` and 150 from ``unit_nonpurchase``.  Measured cold.
-GHANALSS_KG = 10_209_150.722280683
+#: Issue 2457: so have the 20,161 ``Other Unit`` rows of 2016-17 (was
+#: 10_209_150.72; ``unit`` 814_836, ``item_unit`` 532_603, ``item_unit_tight`` 5_980).
+GHANALSS_KG = 10_197_726.587048467
 #: ``attrs['kg_factor_sources']`` on GhanaLSS ``food_quantities``.
-GHANALSS_SOURCES = {'item_unit_nonpurchase': 288_017, 'unit': 814_836,
-                    'unit_nonpurchase': 28_789, 'item_unit': 532_603,
-                    'item_unit_tight': 5_980}
-GHANASPS_SOURCES = {'item_unit_nonpurchase': 0, 'unit': 281_084,
-                    'unit_nonpurchase': 0, 'item_unit': 92_855,
+GHANALSS_SOURCES = {'item_unit_nonpurchase': 288_017, 'unit': 798_346,
+                    'unit_nonpurchase': 28_789, 'item_unit': 529_055,
+                    'item_unit_tight': 5_857}
+GHANASPS_SOURCES = {'item_unit_nonpurchase': 0, 'unit': 276_559,
+                    'unit_nonpurchase': 0, 'item_unit': 92_331,
                     'item_unit_tight': 2_855}
 #: ``nutrition()`` column totals.
 #: GhanaLSS moved 15_503_685_126.75 -> 15_502_229_331.09 by GH #2393 (above).
-GHANALSS_ENERGY = 15_502_229_331.09193
+#: Issue 2457: was 15_502_229_331.09, before the 2016-17 ``Other Unit`` rows left.
+GHANALSS_ENERGY = 15_455_968_761.197968
 # Keep the #1509 total and the #1990 oil contribution separately checkable.
 UGANDA_ENERGY = 2_065_011_048.4727514
 # GH #1990 restored 62.89 litres of oil in 2019-20. At the existing 1 kg
 # per litre, both cold builds gain 555,947.6 kcal across 442 households.
 UGANDA_OIL_KCAL_1990 = 62.89 * 8_840
+# Issue 2457 removes the inferred weights on 688 Others specify purchases
+# and other acquisitions from 2005-06 to 2015-16. Withholding just those
+# weights at cfea9c0ae reproduces the new matrix exactly. The loss includes
+# 1,446.511628 kcal on three rows with no other convertible food.
+UGANDA_OTHER_UNIT_KCAL_2457 = -1_535_077.1967647076
 
 
 def _country(name):
@@ -87,7 +97,7 @@ def test_kilograms_and_rungs(name, kg, sources):
 
 @pytest.mark.parametrize('name, energy', [
     ('GhanaLSS', GHANALSS_ENERGY),
-    ('Uganda', UGANDA_ENERGY + UGANDA_OIL_KCAL_1990),
+    ('Uganda', UGANDA_ENERGY + UGANDA_OIL_KCAL_1990 + UGANDA_OTHER_UNIT_KCAL_2457),
 ])
 def test_nutrition_energy_total(name, energy):
     n = _country(name).nutrition()

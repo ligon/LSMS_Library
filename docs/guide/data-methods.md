@@ -464,6 +464,9 @@ whose quantity Site Q flags as implausibly high or low is
 also left unvalued, and counted per tail in
 ``attrs['valuation_sources']``
 (``purchase_gaps_quantity_implausibly_high`` and ``_low``).
+Gaps in a unit recorded only as "other" stay unvalued
+(``purchase_gaps_unit_catch_all``). Purchases in such units
+do not contribute to median prices (issue 2457).
 A purchase whose quantity Site Q flags, amounts estimated
 from other households, flagged quantities, withheld values
 and filled amounts never serve as prices.  Since 2026-12-20
@@ -528,6 +531,13 @@ without a usable quantity (``candidates_without_quantity``).
 Among rows with a usable quantity, it counts exclusions
 for unit alone in ``candidates_without_unit`` and
 ``purchases_without_unit``.
+``median_price`` and ``purchase_gap_median`` skip donors and
+recipients in a unit recorded only as "other". The label
+does not establish a common size across households.
+``purchases_unit_catch_all`` counts paid purchases in these
+units and ``candidates_unit_catch_all`` counts potential
+recipients of ``median_price``. ``own_price`` can still use a
+household's own eligible purchases.
 
 ``roles`` entries for ``produced`` and ``inkind`` give the
 reviewed source and counts of acquisition rows,
