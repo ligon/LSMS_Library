@@ -56,8 +56,20 @@ The maintainer approved the two returns on 2026-12-27. Preserve the survey's
 coded options. Exclude unverified area write-ins, retaining code 11 and its
 label. The national harvest conversion table belongs to a different module.
 
-### Verification
+### Phase 3 — verification
 
-Check source equality, missing and repeated keys, routing and joint counts,
-cold and warm calls, Feature assembly, existing Ethiopia tables and build
-fingerprints against the starting commit.
+| Addition | Verdict |
+|---|---|
+| Country and canonical schemas, wave YAML | OK (§§2–5). The native line keys survive both public APIs. Only 2021–22 binds the files. The earlier wave selection returns zero rows. |
+| `_household_ag_roster` | OK (§§2, 4). Missing and duplicate keys raise. Source and reference preserve the crop line with no answers and the 112 blank counts. |
+| `_household_ag_label` | OK (§§2, 6). Uses the existing code parser and label reader. An unknown code fails. The 25 Other areas have the coded response only. |
+| `household_crop_production` | OK (§§3–5). All 1,096 lines match the file, including 42 zero quantities. Both mixed fields repeat area and unit. The five flags follow the value labels. |
+| `household_livestock` | OK (§§3–5). All 46,000 lines match Q2. The 461 positive households answering No to cropping are outside the main livestock return. |
+| `test_farm_participation.py` additions and country examples | OK (§§1, 4). The screen links both sets of households. Both examples agree on cold, warm, Make and no-cache reads. |
+
+The Feature audit identified constant `SourceMember` and `Reference` in each
+single-file return. They identify the questionnaire and timing on every row.
+Requesting all waves after a 2021–22-only build also triggered the ordinary
+coverage rebuild. Against `5d46293a5`, 32 existing Ethiopia country fingerprints
+and 32 Ethiopia 2021–22 wave fingerprints changed. No other country, earlier
+wave, existing transform fingerprint or framework import fingerprint changed.
