@@ -89,6 +89,11 @@ def test_each_inference_joins_to_the_original_sack_answers(served, marker, unit,
             assert possible.all() and raw.slot_agrees.all()
             assert (raw.q / raw.area_ha <= raw.threshold_kg_per_ha).all()
             assert len(raw.index.droplevel('plot_id').unique()) == 49
+            components = raw.explode(['s7bq01', 's7bq09a', 's7bq09b', 's7bq09c'])
+            assert components.s7bq09b.eq('Sac').all()
+            assert m._s7b_slot(components.s7bq01).eq(components.s7bq01.map(m._s7b_type)).all()
+            prices = components.s7bq09c / components.s7bq09a
+            assert (prices / components.kg_median).between(.5, 2).all()
         else:
             assert not (possible & raw.slot_agrees).any()
             assert (possible & ~raw.slot_agrees).sum() == 8

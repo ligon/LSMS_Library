@@ -7614,6 +7614,8 @@ pass on the purchase labels alone. The farm projection counts Complexe as
 all numeric answers and the earlier tonne decisions. Each of these three
 keys has prefix =Mali::plot_inputs::=. Use =Country.derivation_inputs= for
 the original answers and checks, including multiple Q7B lines per farm key.
+On a plot's input record the four Q7B fields are aligned tuples, in file
+order. Explode them together to inspect the purchase behind the inference.
 
 The other 53 cheap purchases, including two in the eight clusters, and the
 isolated DAP answers outside them still lack sufficient support. Harvest

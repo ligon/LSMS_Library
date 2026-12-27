@@ -605,12 +605,17 @@ def inputs_sac_purchase(wave=_TONNE_WAVE):
 
 
 def _sac_plot_inputs(wave, as_kg):
-    """Q7D.26 answers, original parcel-area operands and purchase checks."""
+    """Original Q7D.26 answer and area, plus Q7B components in file order.
+
+    The four Q7B columns hold aligned tuples. Explode them together to
+    read each contributing purchase line beside the plot it supports.
+    """
     s7d = _tonne_raw(wave, 'eaci17_s07dp2.dta')
     s7b = _tonne_raw(wave, 'eaci17_s07bp2.dta')
     s7c1 = _tonne_raw(wave, 'eaci17_s07c1p2.dta')
     s11b = _tonne_raw(wave, 'eaci17_s11bp1.dta')
-    purchases = derive_sac_purchases(_mineral_purchases(s7b))
+    lines = _mineral_purchases(s7b)
+    purchases = derive_sac_purchases(lines)
     records = _with_area(_q7d26_records(s7d), _parcel_area(s7c1, s11b))
     uses = derive_sac_uses(records, purchases)
     selected = uses[uses['as_kg'].eq(as_kg)]
@@ -619,9 +624,15 @@ def _sac_plot_inputs(wave, as_kg):
     for col in ('q', 'unit', 'sac_sum', 'dose_kg_per_ha', 'threshold_kg_per_ha',
                 'doses_ok', 'other_units', 'infer', 'slot_agrees'):
         out[col] = selected[col].to_numpy()
-    references = purchases.reindex(pd.MultiIndex.from_frame(selected[_HH_SLOT]))
+    keys = pd.MultiIndex.from_frame(selected[_HH_SLOT])
+    references = purchases.reindex(keys)
     for col in ('price', 'kg_median', 'sack_median'):
         out[col] = references[col].to_numpy()
+    answers = lines[lines['q'].notna() | lines['paid'].notna()].set_index(_HH_SLOT)
+    fields = answers[_Q7B_PURCHASE[2:]].astype(object)
+    components = fields.groupby(level=_HH_SLOT).agg(tuple).reindex(keys)
+    for field in components:
+        out[field] = [v if isinstance(v, tuple) else () for v in components[field]]
     out['cluster_count'] = selected['grappe'].map(purchases.groupby(level='grappe').size()).to_numpy()
     out.index = _tonne_served_index(selected, wave)
     return out

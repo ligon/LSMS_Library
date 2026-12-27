@@ -956,7 +956,12 @@ def test_served_totals(served):
         def keys(df):
             return pd.MultiIndex.from_frame(df.index.to_frame(index=False)[['i', 'input']])
         affected = keys(reported[buy | use])
-        unrelated = lambda x: x.loc[~keys(x).isin(affected), ['Price', 'Value']].sort_index()
+
+        def unrelated(x):
+            # Country presents i before t. The builder orders t, v, i.
+            d = x.loc[~keys(x).isin(affected)].reset_index()
+            d[X.HOUSEHOLD_LEVELS] = d[X.HOUSEHOLD_LEVELS].astype('string')
+            return d.set_index(X.HOUSEHOLD_LEVELS)[['Price', 'Value']].astype(float).sort_index()
         pd.testing.assert_frame_equal(unrelated(actual), unrelated(original), check_exact=True)
     assert got == SERVED[c.name]
 
