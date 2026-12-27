@@ -3617,7 +3617,8 @@ def inputs_cs07_inferred_grams(wave):
 
     ``u`` gives the recorded unit in library spelling. The native price, weight
     and unit code for each ``obs`` are in its :data:`CS07_TRIPLES` columns.
-    The second 2014-15 grid uses capitalized names, returned in lower case.
+    The 2014-15 second visit uses upper-case CS07Q names. Preserve the
+    spelling in each file and leave the other visit's columns empty.
     """
     frames = []
     for codes, slots in _cs07_source_slots(wave):
@@ -3635,8 +3636,11 @@ def inputs_cs07_inferred_grams(wave):
         maps = _community_prices_maps(dirs=[root / wave / '_', root / '_'])
         second = _cs07_2014_visit2(labels, codes, *maps)
         selected = second.loc[_cs07_reviewed_grams(second, wave)]
-        second_inputs = selected.join(codes.rename(columns=str.lower), on='source_row',
-                                      validate='many_to_one')
+        second_inputs = selected.join(codes, on='source_row', validate='many_to_one')
+        # Product, variety and unit codes need nulls on the other visit.
+        native_codes = ('cs07q01', 'cs07q02', 'cs07q03')
+        reviewed = reviewed.astype({k: 'Int64' for k in native_codes})
+        second_inputs = second_inputs.astype({k.upper(): 'Int64' for k in native_codes})
         reviewed = pd.concat([reviewed, second_inputs], ignore_index=True)
     return reviewed.assign(t=wave).set_index(['t', 'v', 'variety', 'visit', 'obs'])
 

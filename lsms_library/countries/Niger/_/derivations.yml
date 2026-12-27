@@ -240,13 +240,16 @@ Niger::community_prices::inferred-grams:
     that variety in that visit. The 43 also match a one-kg price in another
     community and a gram quote within 10% in price and weight.
     Check the reviewed slots and answers before changing any unit.
-    In 2014-15 apply the inference separately to each slot sharing cs07q03.
+    In 2014-15 apply the inference separately to each slot sharing a unit.
     The inputs return the original unit and source fields keyed by t, v,
-    variety, visit and obs, using lower-case column names for both visits.
+    variety, visit and obs. The unit code in 2014-15 is cs07q03 in visit 1
+    and CS07Q03 in visit 2.
   function: lsms_library.countries.Niger._.niger:derive_cs07_inferred_grams
   inputs: lsms_library.countries.Niger._.niger:inputs_cs07_inferred_grams
   raw_variables: [grappe, numquest, cs07q01, cs07q02, cs07q03, cs07q04, cs07q05,
-                  cs07q06, cs07q07, cs07q08, cs07q09, cs07q10, cs07q11]
+                  cs07q06, cs07q07, cs07q08, cs07q09, cs07q10, cs07q11,
+                  CS07Q01, CS07Q02, CS07Q03, CS07Q04, CS07Q05, CS07Q06,
+                  CS07Q07, CS07Q08, CS07Q09]
   assumptions:
     - text: >-
         The one-kilogram quotes for the same variety in the same passage

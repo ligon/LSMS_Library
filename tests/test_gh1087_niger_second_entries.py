@@ -378,6 +378,14 @@ class TestServed:
         assert len(inputs) == (20 if wave == "2011-12" else 63)
         raw = _original_scope(inputs).reset_index()
         assert raw["t"].eq(wave).all() and raw["u"].eq("Kg").all()
+        if wave == "2014-15":
+            native, _ = _raw(wave, GRIDS[wave][0][0][0])
+            expected = native.iloc[raw["source_row"]].reset_index(drop=True)
+            pd.testing.assert_frame_equal(raw[native.columns], expected, check_dtype=False, check_exact=True)
+            assert raw.filter(regex="^CS07Q").isna().all().all()
+            for prefix in ("cs07q", "CS07Q"):
+                for suffix in ("01", "02", "03"):
+                    assert str(inputs[prefix + suffix].dtype) == "Int64"
         linked = chosen.merge(raw, on=key, validate="one_to_one", suffixes=("", "_raw"))
         assert len(linked) == len(raw) == 20
         for slot, (p, q, u) in enumerate(GRIDS[wave][1], start=1):
@@ -389,7 +397,9 @@ class TestServed:
     def test_2014_visit2_keeps_every_priced_slot_and_its_original_basis(self, served):
         country, df = served
         wave = "2014-15"
-        codes, labels = (g.rename(columns=str.lower) for g in _raw(wave, SECOND_GRID))
+        native, labels = _raw(wave, SECOND_GRID)
+        codes = native.rename(columns=str.lower)
+        labels = labels.rename(columns=str.lower)
         assert codes["passage"].eq(2).all() and len(codes) == 19800
         assert not codes.duplicated(["grappe", "numquest", "cs07q02"]).any()
         # Every form contains all 90 varieties, so order within variety
@@ -448,8 +458,22 @@ class TestServed:
         linked = rows[changed].merge(inputs, on=key, validate="one_to_one", suffixes=("", "_src"))
         assert len(linked) == len(inputs) == 43 and linked["u_src"].eq("Kg").all()
         assert linked["row"].eq(linked["source_row"]).all()
-        expected = codes.iloc[linked["row"]].reset_index(drop=True)
-        pd.testing.assert_frame_equal(linked[codes.columns], expected, check_dtype=False, check_exact=True)
+        expected = native.iloc[linked["row"]].reset_index(drop=True)
+        pd.testing.assert_frame_equal(linked[native.columns], expected, check_dtype=False, check_exact=True)
+        assert linked.filter(regex="^cs07q").isna().all().all()
+        assert linked["CS07Q03"].eq(1).all()
+
+    def test_pooled_grams_inputs_preserve_each_answer(self, served):
+        country, _ = served
+        pooled = country.derivation_inputs(GRAMS)
+        assert len(pooled) == 83 and pooled.index.is_unique
+        # Lower-case cs07q03 is a price in 2011-12 and a unit code in
+        # 2014-15 visit 1. Combining the waves must preserve both.
+        assert str(pooled["cs07q03"].dtype) == "Float64"
+        for wave in GRIDS:
+            source = country.derivation_inputs(GRAMS, wave=wave)
+            pd.testing.assert_frame_equal(pooled.loc[source.index, source.columns], source,
+                                          check_dtype=False, check_exact=True)
 
     @pytest.mark.parametrize("wave", sorted(GRIDS))
     def test_the_registered_inputs_are_the_slots_that_left(self, served, wave):

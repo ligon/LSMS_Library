@@ -3203,7 +3203,8 @@ original = ll.Country('Niger').derivation_inputs(key)
 
 The inputs include =u= as recorded (=Kg=) and the source variables.
 The unit code 1 is in =cs07q05=, =cs07q08= or =cs07q11= according to
-=obs= in 2011-12. In 2014-15 one answer, =cs07q03=, covers three slots.
+=obs= in 2011-12. In 2014-15 one answer, =cs07q03= in visit 1 or
+=CS07Q03= in visit 2, covers three slots.
 Review each slot separately even when its unit is shared.
 
 *How to check a price grid.* Compare positive prices for the same
@@ -3281,7 +3282,9 @@ questionnaires above. We infer grams for these 43 slots only, with a
 separate check of their keys and answers and the same derivation key
 as above. The sum of weights is 42,854 g and of quotes 51,350 FCFA.
 One sibling sharing the source unit reports 1 kg and stays in kg.
-Inputs preserve all codes and answers under lower-case column names.
+Inputs preserve all codes and answers under their source names.
+The =cs07q= fields are populated in visit 1, the =CS07Q= fields in
+visit 2. Fields specific to the other visit are blank.
 Two more mutton and two chicken readings lack a matching one-kg price.
 Keep their reported kilograms, as for the large sack quantities.
 
