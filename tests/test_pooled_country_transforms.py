@@ -335,6 +335,8 @@ OTHER = {
                'test_valid_mixed_countries_lookup_uses_each_own_waves',
     'household_crop_check': 'tests/test_gh2298_ethiopia_gross_output.py::'
                             'test_another_countrys_rows_are_not_read',
+    'past_use_comparison': 'tests/test_gh2298_ethiopia_gross_output.py::'
+                           'test_past_uses_exclude_plans_shares_other_periods_and_other_countries',
     'audit_survey_kg_prices': 'tests/test_gh1559_survey_kg_price_screen.py::'
                               'test_a_feature_frame_keeps_countries_apart',
     'audit_reported_kg_factor_prices': 'tests/test_gh1755_reported_kg_factor_price_screen.py::'

@@ -7909,6 +7909,104 @@ comparisons rest on, and how the uses' sum stands to the harvest:
 - Section 11 also asks the total harvested in the last twelve months, by crop (Q3,
   =s11q03a1= / =s11q03a2=).  No served table carries it and it is not used here.
 
+* Past uses beside the harvest in 2013-14 and 2015-16 (GH #2338, 2026-12-27)
+
+The ordinary =household_crop_check= still returns =not checked= with
+=planned_uses= in both waves. For a separate comparison of amounts already
+used, supply the whole valued disposition and production tables.
+
+#+begin_src python
+import lsms_library as ll
+from lsms_library.ethiopia_gross_output import past_use_comparison
+
+country = ll.Country('Ethiopia')
+waves = ['2013-14', '2015-16']
+uses = country.crop_disposition(waves=waves, valuation='sale_price')
+harvest = country.crop_production(waves=waves)
+past = past_use_comparison(uses, harvest)
+summary = past.attrs['crop_past_uses']['Ethiopia']
+#+end_src
+
+Read =past_uses= beside =harvest= in =unit= for each household and crop.
+Section 11 records Q3 sales, Q14 seed saved, Q15 losses and Q19 stock as
+past amounts. These four make up the subtotal. Consumption, gifts and
+reimbursements, input repayments and feed can include plans. They may
+explain why a subtotal falls short of the harvest. A subtotal above harvest
+merits investigation. The comparison supplies no correction.
+
+The post-harvest forms cover these questions on pp. 10–13 and 13–16
+respectively. Only section 11 amounts with =use_timing= set to =realised=
+qualify. A share supplies no quantity. Section 12 can cover a different
+period or overlap a section 11 crop. None of its answers enter the subtotal.
+
+| Source records or amounts                       | 2013-14 | 2015-16 |
+|-------------------------------------------------+---------+---------|
+| Section 9 fields after dropping exact repeats    |  29,575 |  30,322 |
+| Of these, fields without a household key        |       0 |       1 |
+| Section 11 lines                                |   9,474 |   8,167 |
+| Past amounts considered                         |  37,896 |  32,668 |
+| Amounts mixing past and planned uses excluded    |  37,896 |  32,668 |
+| Section 11 shares excluded                      |  56,400 |  49,002 |
+| Section 12 rows excluded                        |  74,002 |  73,350 |
+
+- One 2015-16 field lacks a usable =household_id2=. It has a No at Q3
+  and no amount. The summary counts it in =unkeyed_fields=, separately
+  from the 30,321 fields that belong to a household. Section 11 records
+  without a crop code retain the established =unknown_crop= label.
+- A household-crop is *known unfinished* if either section 9 reason for
+  harvesting less than planted (=ph_s9q10_a= or =ph_s9q10_b=) is 7 on
+  any field. The second reason alone identifies 20 and 18 household-crops.
+  In 2013-14, 47 first-reason write-ins match the listed answer exactly.
+  They identify another 24 household-crops, all absent from section 11.
+  A crop without this evidence is *not known unfinished*.
+- Section 9 Q6 records condition. The condition write-in fields are
+  =ph_s9q06_other= and =ph_s9qo6_other= respectively. One 2013-14 answer
+  matches the listed unthreshed condition. As in GH #2298, an amount
+  measured cut or unthreshed has no comparable condition in section 11.
+- Of 121 blank harvest gates in 2013-14, 72 have quantities, which count.
+  The other 49 leave the amount unknown. A No with a positive harvest
+  gives =harvest_gate_conflict= on two fields.
+- The four uses must be accounted for on each section 11 line, including
+  repeats. A No to sale or storage accounts for zero. Unknown amounts,
+  including a loss with only a percentage, preclude comparison.
+- Seven 2013-14 uses have positive recorded kilograms beside zero
+  (=use_zero_kg_positive=). Positive loss percentages accompany a zero
+  loss on 4 and 78 lines (=loss_zero_percent_positive=).
+  In 2013-14, 180 positive seed or loss amounts in kilograms or quintals
+  disagree with the separately recorded positive kilograms by more than
+  one part per million (=use_weight_conflict=). These cover 179 lines and
+  178 household-crops. The report withholds the comparison even in one
+  common unit. It gives the first applicable =reason= and leaves every
+  reported amount, weight and valuation intact.
+- Use the same optional =shipped_factors= in both calls that take it,
+  =crop_disposition= and =past_use_comparison=. The valuation's eligible
+  sales supply any price-implied weights. Section 12 sales can qualify
+  once through =crop_production=, with its own quantity and sale price
+  checks. The copies in disposition cannot vote again. In 2013-14,
+  =survey_kg= identifies use weights recorded beside a local amount.
+  The independent section 9 field weight estimate supplies no conversion.
+- Keep =crop_disposition= in Birr with the original cluster =v=. The
+  valuation screens sale prices against other sellers and neighbours
+  before currency conversion or market grouping. The comparison needs
+  those same clusters and amounts to combine both sources of prices.
+  It accepts =currency='index'= and =currency='column'= in ETB.
+  Omit =numeraire=, =market= and =holdout=.
+
+With Kurbet separate from Quintal (GH #2254), the results are as follows.
+The optional table is =crop_conversion_factors(by_code=False)=. Above
+counts a subtotal exceeding the harvest by more than one part per million
+of the larger amount, as in GH #2298. The old quintal label adds one
+2013-14 comparison below harvest under either option.
+
+| Household-crops                     | 2013-14 | 2015-16 |
+|-------------------------------------+---------+---------|
+| In either section                   |  18,036 |  17,860 |
+| Known unfinished                    |     421 |     336 |
+| Compared without the optional table |   5,252 |   5,583 |
+| Above harvest without the table     |     564 |     679 |
+| Compared with the optional table    |   6,098 |   6,851 |
+| Above harvest with the table        |     780 |     998 |
+
 * 2026-12-22 -- =crop_disposition=: Site Q and valuation (GH #2015, #2263, #2264)
 
 Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
