@@ -8039,6 +8039,37 @@ puts 48.8% of 1,230 held-out recorded sales within 1.25x under the rulings (46.9
 before them). The sold side (Q2138-1): 1 refused =KgFactor_sold= (2019Q1, =Kg= at 0.7,
 =kg_unit_not_one=). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
 
+* 2026-12-27 -- Seed use on each retained planting line (GH #2252)
+
+=plot_inputs.Applied= carries =s11eq3= from section 11E of the planting
+questionnaires (W1 p. 20, W2 p. 26, W3 p. 16). The question refers to
+the plot. Flap C asks for one row per crop, and 265 served plots have both
+answers. In W3, two different codes with the same harmonized crop label
+on one plot even have opposite answers. Keep =input_obs= to tell them apart.
+W1 and W2 ask about use since the beginning of the new year, W3 since
+the start of the agricultural season.
+
+| Visit  | Yes   |  No | Blank | Otherwise empty No lines excluded |
+|--------+-------+-----+-------+-----------------------------------|
+| 2010Q3 | 11248 |   0 |     0 |                               847 |
+| 2012Q3 | 11606 |   1 |     0 |                               839 |
+| 2015Q3 | 10881 | 899 |    18 |                                35 |
+
+The #2273 rule below still decides which lines to retain. It keeps
+the 39 otherwise empty Yes lines. All 900 retained No lines also
+answer No to purchasing seed. They have no quantity. Eleven of the
+18 unanswered lines have a positive quantity. Neither a quantity nor
+a purchase fills a missing use answer. Other inputs and W4/W5 seed
+have missing =Applied=. Section 11F has no corresponding use question
+and the W4/W5 household seed questions lack a plot identifier.
+
+=seed_kg= now counts these 900 lines under =lines_nil['not_applied']=.
+Of the 1,855 lines without quantities, 955 remain omissions (948 Yes
+and seven blanks). The same 4,889 plots have totals. Of those, 787
+have partial totals, down from 789. Plots with omissions and no total
+fall from 25,701 to 25,471. The older 5,546 figure predates #2273
+and #2351. No quantity or weight changes.
+
 * 2026-12-23 -- Every seed line of =plot_inputs= is served, named by =input_obs= (GH #2351)
 
 *The idiosyncrasy.*  The seed roster asks one line per crop CODE on a plot, and

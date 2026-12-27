@@ -71,9 +71,12 @@ crop's own use answer in `Applied` for each visit from 2011–12 through
 2019–20. Among 35,871 lines without a quantity, 35,075 have a No answer
 and count as nil. The 244 Yes and 552 unknown answers still count as
 omissions. A reported quantity that converts to kilograms still enters
-the total even when `Applied` is false. In Nigeria, 2 of its 789
-partial seed plots, and 230 of its 25,701 `none` seed plots, omit only lines
-the household said used no seed. Ethiopia's seed lines with no quantity are mostly tree crops (coffee,
+the total even when `Applied` is false. Nigeria records `Applied` on each
+retained seed line in 2010Q3, 2012Q3 and 2015Q3. Of 1,855 lines without
+a quantity, 900 report No and count as nil. The other 955 remain
+omissions. Keep `input_obs` when comparing answers, as two lines on
+the same plot can have the same crop label and different replies.
+Ethiopia's seed lines with no quantity are mostly tree crops (coffee,
 enset, chat, banana), which may be the same case; that is not established.
 A "plot" is the transform's own key. Where a country has no plot level
 (Benin, Cote d'Ivoire, Guinea-Bissau, Senegal and Togo) it is a household,
