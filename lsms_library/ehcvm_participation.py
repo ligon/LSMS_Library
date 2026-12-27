@@ -8,11 +8,12 @@ files for the form and campaign comparisons.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
+from typing import NamedTuple
 
-from . import farm_participation as fp
 from ._participation_files import FRENCH_ANIMALS, livestock_labels, split_files
+from .farm_participation import TABLE, Question, Source, build, check_spine, load_spine, read_screen
 from .local_tools import get_dataframe
 from .paths import countries_root
 
@@ -28,8 +29,8 @@ _PORTUGUESE = {
 }
 
 
-@dataclass(frozen=True)
-class _Release:
+class _Release(NamedTuple):
+    """Keep the option dictionaries and groups in the build fingerprint."""
     suffix: str
     # Fieldwork groups where the campaign label agrees with the instruments.
     groups: tuple[int, ...]
@@ -103,13 +104,13 @@ def from_files(country, wave, formatter, filenames):
     expected = {name: folder / release.directory / f'{name}_me_{release.suffix}.dta'
                 for name in fields}
     if paths != expected or len(paths) != len(filenames):
-        raise ValueError(f'{fp.TABLE} {country} {wave}: unexpected file list')
+        raise ValueError(f'{TABLE} {country} {wave}: unexpected file list')
     parts = {}
     for name, path in paths.items():
         df = get_dataframe(str(path), convert_categoricals=False, missing_codes=False)
         keys = df[['grappe', 'menage']]
         if keys.isna().any().any():
-            raise ValueError(f'{fp.TABLE} {country} {wave}: incomplete {name} key')
+            raise ValueError(f'{TABLE} {country} {wave}: incomplete {name} key')
         parts[name] = df[['vague', fields[name]]].assign(i=keys.apply(formatter, axis=1))
     return _build(country, wave, parts, paths)
 
@@ -118,7 +119,7 @@ def _build(country, wave, parts, paths):
     release = _RELEASES[country, wave]
     fields = _fields(wave, release)
     cover = parts['s00'].set_index('i')
-    where = f'{fp.TABLE} {country} {wave}'
+    where = f'{TABLE} {country} {wave}'
     if cover.index.hasnans or not cover.index.is_unique:
         raise ValueError(f'{where}: a blank or repeated cover household')
     if not cover['vague'].isin([1, 2]).all():
@@ -144,11 +145,11 @@ def _build(country, wave, parts, paths):
         if not part['vague'].isin([1, 2]).all() or not part['vague'].eq(
                 part['i'].map(cover['vague'])).all():
             raise ValueError(f'{where}: {name} fieldwork group differs from cover')
-        screen = fp.read_screen(paths[name].stem, paths[name], frame=part, ids=part['i'],
-                                columns=[var])
+        screen = read_screen(paths[name].stem, paths[name], frame=part, ids=part['i'],
+                             columns=[var])
         # Each file is a separate module. Presence in one never proves a
         # skip in another. Blank questions have no released routing flag.
-        source = fp.Source(name, var, absent=(), blank='unobserved')
+        source = Source(name, var, absent=(), blank='unobserved')
         if name == 's16a':
             # Vague identifies the form version only. It is neither a visit
             # number nor evidence of an answer. Use no period on disputes.
@@ -156,14 +157,14 @@ def _build(country, wave, parts, paths):
             periods = part['vague'].map({group: season for group in release.groups})
             screen = replace(screen, frame=screen.frame.assign(_campaign=periods.to_numpy()))
             source = replace(source, season_var='_campaign')
-            question = fp.Question('crops', 'campaign', 'plot-roster', (source,))
+            question = Question('crops', 'campaign', 'plot-roster', (source,))
         elif name == 's17':
             screen = livestock_labels(screen, var, release.livestock)
-            question = fp.Question('livestock', '12_months', 'agriculture-module', (source,))
+            question = Question('livestock', '12_months', 'agriculture-module', (source,))
         else:
-            question = fp.Question('fishing', '12_months', 'agriculture-module', (source,))
+            question = Question('fishing', '12_months', 'agriculture-module', (source,))
         screens[name] = screen
         questions.append(question)
-    result, counts = fp.build(wave, spine, screens, questions)
-    fp.check_spine(wave, counts, (~interviewed).sum(), fp.load_spine(countries_root() / country))
+    result, counts = build(wave, spine, screens, questions)
+    check_spine(wave, counts, (~interviewed).sum(), load_spine(countries_root() / country))
     return result
