@@ -641,8 +641,8 @@ Data Scheme:
     # row per (t, i, pid), mirroring Uganda's per-individual labor feature
     # so the six labor-gap countries match the one we already have.  The
     # REPORTED per-individual values the survey records, NOT any household
-    # roll-up (nb_members_working_age etc., which are transformations).  The
-    # individual labor/time-use module lives in the EACI waves only (2014-15
+    # roll-up (nb_members_working_age etc., which are transformations).
+    # This table serves the EACI waves only (2014-15
     # EACIIND_p1 s04 block; 2017-18 eaci17_s04p1 s4 block, merged with
     # eaci17_s01p1 for age). EHCVM section 4 is present in the later
     # rounds. The annual jobs are served through labor above. Seven-day
