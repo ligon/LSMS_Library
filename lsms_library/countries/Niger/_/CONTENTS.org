@@ -5630,6 +5630,24 @@ The sale-price screen has no price-implied comparator for these Tia lines.
 The ruling's 814,859 kg for 2021-22 predates GH #1436. Both cold builds
 give 2,954,596.86 kg for that wave.
 
+* 2026-12-27 -- EHCVM crop lines retain the harvest answer (GH #2203)
+
+=HarvestStatusCode= and =HarvestStatus= record the code and label of
+=s16cq10= in 2018-19 and =s16cq11= in 2021-22. Of the 48 and 44 Non
+answers, respectively, 23 and 20 have no harvest quantity. The remaining
+25 and 24 still carry the harvest-to-date key.
+
+In 2021-22 the file labels 979 answers of 3 as Récolte nulle. Eight of
+those lines give a positive =Quantity=. They have =HarvestStatusConflict=
+true, with both answers left intact. Other labelled answers have the flag
+false. In 2018-19 the file gives code 3 on 351 lines without a label.
+Keep that code alone. Leave both the label and the flag blank.
+
+The 2021-22 link uses the original 16C row position in =production_obs=,
+before any filtering. As elsewhere the country table applies the GH #2425
+household mapping. A separate Farm-level sale has no 16C line of its own.
+All three fields are blank there and in the earlier ECVMA rounds.
+
 * 2026-12-21 -- EHCVM crop_production: unfinished harvests carry harvest-to-date (GH #2203)
 
 *The idiosyncrasy.*  The EHCVM "finished?" gate moved between the instruments.  2018-19 asks

@@ -50,4 +50,21 @@ contradictory answers is correct. Both matters remain explicit.
 
 ### Phase 3 — verification
 
-Pending comparison with the original frames and source files.
+The original columns, types, order and index agreed on cold and warm
+Country reads of 56,580 Burkina Faso and 49,042 Niger rows, and on the
+105,622 pooled rows. There are 42,237 status codes, 392 without labels,
+and eight conflicts. Applied the existing #2425 ID mapping once when
+matching the 2021–22 source to the served households. All 12,933 original
+positions agree on code, label, plot, quantity and flag. The focused
+suite passed 145 checks including the retained-leaf and pin checks.
+Nine Niger observations tests require an authentication check outside
+the local pytest configuration. Their assertions also passed when
+replayed directly on the private four-wave build. Both relative
+Burkina Faso Make targets resolve to the wave
+script in its own directory. The 2018–19 source is still 16C alone.
+The 2021–22 leaves still read panel 16C and 16D. All three source
+sidecars, the operational Make digest and the 2021–22 script are
+unchanged. Only the reviewed 2018–19 producer pin moved.
+
+The two country registries move 56 country and 83 wave hashes in those
+countries. No other country, build transform or framework hash moved.
