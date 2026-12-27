@@ -108,7 +108,10 @@ for evidence requirements.
 | Tanzania | `strataid` gives codes in the four pooled UPD rounds and labels in 2019–20 and 2020–21. The 2014–15 refresh and 2020–21 booster have missing codes. |
 | Ethiopia ESS | The registered construction uses `saq01` with the residence category from `rural` in waves 1–3 and `saq14` in waves 4–5. Check its region-only fallback. |
 | Malawi | IHS2 uses the cover's `strata` labels with the district spelling map. IHS3 uses district. Check each component for later waves. |
-| EHCVM | Both rounds in Benin, Burkina Faso, Côte d'Ivoire, Guinea-Bissau, Mali, Niger, Senegal and Togo combine the region or department label (`s00q01`) with the household's milieu (`s00q04`). Côte d'Ivoire 2021–22 has its own derivation key for uppercasing the region. |
+| EHCVM | The 2018 and 2021 survey editions in Benin, Burkina Faso, Côte d'Ivoire, Guinea-Bissau, Mali, Niger, Senegal and Togo combine the region or department label (`s00q01`) with the household's milieu (`s00q04`). Côte d'Ivoire 2021–22 has its own derivation key for uppercasing the region. |
+
+Use each country's own wave keys. For the first EHCVM edition Togo uses
+`2018` and the other seven use `2018-19`.
 
 **Malawi panel and cross-section.** The 2013–14 panel serves its cover's
 six `stratum` classes. The 2016–17 and 2019–20 panel components carry
@@ -352,7 +355,17 @@ Strata labels typically vary across waves (case, spelling, whitespace). Add a `#
 
 The library auto-applies this mapping when the column name (`strata`) matches a table name in `categorical_mapping.org` (case-insensitive). The framework strips leading/trailing whitespace from string columns before matching, so space-padded labels from Stata files are handled automatically.
 
-**Naming the table after the column.** Auto-discovery is keyed on column name, so a single table normalises *one* column. If the same vocabulary covers multiple columns (e.g. a country whose `strata` and `District` columns share the same district names), name the table after the column most callers will use and reach the other column via an explicit `mappings:` clause in `data_info.yml`. Malawi names its table `#+name: district` (because `cluster_features.District` and `sample.District` both auto-pick it up) and then the `sample.strata` field uses `mappings: ['district', 'Alternate Spelling', 'Preferred Label']` to share the same vocabulary where strata is the district: 2004-05, 2010-11 and the cross-section halves. The IHPS panel rows do not keep it: 2013-14 and 2024-25 serve the panel cover's own design stratum (`stratum`, and a Panel-file `strata` override folded to 2013-14's spelling by a wave-local `mapping.py` function, GH #1577), and the 2016-17 and 2019-20 `sample` hooks replace the district on the IHPS rows with 2013-14's stratum, a registered derivation (ruling A (a)). A spelling fold belongs in the wave when only one wave needs it: a country `strata` table would be auto-applied to every wave's `strata`, district labels included.
+**Using the same mapping for two columns.** A mapping named `district`
+applies to `District` by name. Malawi also selects it explicitly with
+`mappings: ['district', 'Alternate Spelling', 'Preferred Label']` for
+`sample.strata`. Check the input before interpreting the result. In
+2004–05 the source is the IHS2 cover's labelled `strata` and the
+mapping drops the non-city qualifier on some labels. In 2010–11 the
+source is the recorded district (`hh_a01`). The later cross-section
+rows also use district. See the component rules above for the panel.
+Keep a wave-specific adjustment such as the 2024–25 panel spelling
+change in that wave's `mapping.py`. A country `strata` table would
+affect other waves too.
 
 **Note:** Different waves may use genuinely different stratification schemes (e.g., Uganda 2009-10 has 6 strata while 2013-14 has 10 sub-regions). Do not force-harmonize across different schemes --- just fix cosmetic issues (case, whitespace, typos) within each scheme.
 

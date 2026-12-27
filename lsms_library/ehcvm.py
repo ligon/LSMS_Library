@@ -2,8 +2,9 @@
 """Shared build-path code for the EHCVM 2018+ (WAEMU/UEMOA) waves.
 
 Togo, Benin, Guinea-Bissau, Senegal, Mali, Niger, Burkina Faso and Côte
-d'Ivoire share the EHCVM instrument. Both rounds use the sample helpers
-below. The original food checks in GH #876 covered twelve waves.
+d'Ivoire share the EHCVM instrument. The 2018 and 2021 survey editions use
+the sample helpers below. The original food checks in GH #876 covered
+twelve waves.
 
 Deliberately NOT in :mod:`lsms_library.build_transforms`: nothing here is
 ``@build_transform``-tagged, so it costs no corpus-wide re-warm.  A wave's
@@ -811,7 +812,7 @@ def inputs_last_purchase(country: str, wave: str) -> pd.DataFrame:
 # sample.strata: the library's region x milieu label (GH #812, #1575, #1577)
 # ---------------------------------------------------------------------------
 #
-# All eight EHCVM surveys use both cover labels in both rounds.  Check each
+# All eight countries use both cover labels in each EHCVM edition. Check each
 # wave's served_strata record in _/sampling.yml for the exact derivation.
 # The survey design needs separate evidence.  Even the codes can change
 # meaning between rounds.  In Burkina Faso, s00q01 = 1 means Boucle du
@@ -828,12 +829,9 @@ class StratumError(Exception):
     also requires one stratum per cluster. Household-level cover labels can
     vary within a cluster, as in Côte d'Ivoire's 2018-19 EHCVM.
 
-    Subclasses ``Exception``, not ``ValueError``.  ``Country._join_v_from_sample``
-    catches ``ValueError`` and logs it at INFO, so a refusal in ``sample()`` would
-    be loud only on a direct call, and every household table would come back with
-    no ``v`` (measured by injection: Niger ``household_roster`` 121,956 rows, Mali
-    220,732).  Defined here rather than in a by-path ``mapping.py`` so it pickles
-    across parallel wave workers (GH #1524).
+    ``Country._join_v_from_sample`` propagates errors raised by sample
+    checks (GH #1546). Defining the exception here lets parallel wave
+    workers pickle it (GH #1524).
     """
 
 

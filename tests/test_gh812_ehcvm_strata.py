@@ -1,12 +1,11 @@
 """What ``sample.strata`` holds in the EHCVM waves (GH #812, ruling option W2, 2026-11-04).
 
-Senegal, Mali, Niger and Burkina Faso serve region x milieu as a LABEL, the documented
-stratum, and register it as a derivation because no household file records a stratum.
-Niger 2014-15 reads ``strate``, which a file does record.  Mali 2014-15 stays empty.
-Benin, Togo, Guinea-Bissau and Cote d'Ivoire add their documented 2018
-region x milieu combination under the user-selected GH #1575 rollout (2026-11-10),
-and Benin, Togo and Cote d'Ivoire extend it to their 2021-22 waves under the ruling
-of 2026-11-12, "Same rule as #1575" (GH #1697).  Guinea-Bissau 2021-22 is not wired.
+All eight EHCVM countries register a region or department × milieu label
+for both survey editions. Benin, Togo, Guinea-Bissau and Côte d'Ivoire
+joined the original four under GH #1575, #1697 and #1752. Guinea-Bissau
+includes 2021-22. Côte d'Ivoire 2021-22 has a distinct derivation for
+uppercasing the region. Earlier surveys differ. Niger 2014-15 reads
+``strate`` directly and Mali 2014-15 has no served stratum.
 
 The classes marked ``requires_s3`` read the covers directly and import nothing from
 ``countries/``; the allocation tables are transcribed from the BIDs.  The others use
