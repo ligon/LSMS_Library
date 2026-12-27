@@ -5639,6 +5639,26 @@ and 2 in Mbeya in 2008-09 to 2014-15, and 2 in Mbeya plus 1 in Songwe in
 Tanzania fill today (131 fills either way).  The Region labels' own source
 (cluster code prefix or a reported region) was not checked.
 
+* 2026-12-27 -- Labelled missing codes in original NPS files (GH #2158)
+
+In the original R1 and R2 plot questionnaires, worker numbers and days
+occupy different columns of the same grid. Code 99 means missing in
+the 108 labelled worker positions. The 120 family-day fields and the
+12 R2 ridging worker slots (37–42 each season) carry no such label.
+Preserve the distinction when reading the original answers.
+
+Regenerating the Tier A file after #2127 added 123 =decode= and 55
+=keep= entries from 22 files. On direct numeric reads, 22,371 additional
+code-99 cells become missing. Of these, 16,707 are worker numbers
+(16,702 in R1 and five in R2), 151 are R1 planting decision-maker
+numbers and 5,513 are unknown R2 birth months. These are cell counts
+in the source files before the library selects eligible rows.
+
+The R2 household roster labels only the unknown month in =hh_b03_2=.
+The R3 roster also labels each month, so the same field retains its
+unknown category in R3. Use =missing_codes=False= for native codes.
+The Tier B decisions below are unchanged.
+
 * 2026-12-21 -- Code-shaped values decoded under GH #2161
 
 Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
