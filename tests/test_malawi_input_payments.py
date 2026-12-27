@@ -552,6 +552,9 @@ class TestReleased:
         """The two dates in the metadata do not identify the visit of a released F row."""
         raw = _raw('2016-17', 'Panel/ag_mod_f_16.dta')
         assert raw.ag_f04.value_counts().to_dict() == {1: 787, 2: 1752}
+        answers = raw.loc[raw.ag_f04.notna()]
+        assert answers.ag_f0c.notna().all()
+        assert not answers.duplicated(['y3_hhid', 'ag_f0c']).any()
         assert raw.loc[raw.ag_f04.eq(2) & raw.ag_f19.gt(0), 'y3_hhid'].nunique() == 710
         organic, details = raw.ag_f0c.eq(0), raw.ag_f16a.notna() | raw.ag_f19.notna()
         for group, want in [(organic, (471, 0, 83, 1)), (~organic, (1281, 1253, 704, 333))]:
@@ -563,17 +566,23 @@ class TestReleased:
         n = dates.groupby(meta.y3_hhid).nunique().reindex(raw.y3_hhid.unique())
         assert n.isna().sum() == 8
         assert n.value_counts().to_dict() == {0: 18, 1: 407, 2: 1485}
-        cover = _raw('2016-17', 'Panel/hh_mod_a_filt_16.dta').set_index('y3_hhid', verify_integrity=True)
+        cover = _raw('2016-17', 'Panel/hh_mod_a_filt_16.dta').set_index('y3_hhid')
+        assert cover.index.is_unique
         matches = {}
         for col in ('interviewdate_v1', 'interviewdate_v2'):
             visit = pd.to_datetime(meta.y3_hhid.map(cover[col]), format='%Y-%m-%d', errors='coerce')
             matches[col] = dates.eq(visit).groupby(meta.y3_hhid).any()
-        assert pd.DataFrame(matches).all(axis=1).sum() == 1149
+        both = pd.DataFrame(matches).all(axis=1)
+        assert both.sum() == 1149
+        assert n.reindex(both.index)[both].eq(2).all()
 
     def test_2016_cross_section_gate_by_module_f_date(self):
         raw = _raw('2016-17', 'Cross_Sectional/ag_mod_f.dta')
+        assert raw.ag_f04.value_counts().to_dict() == {1: 6949, 2: 3609}
+        assert raw.loc[raw.ag_f04.notna(), 'ag_f0c'].notna().all()
         raw = raw.loc[raw.ag_f04.isin([1, 2]) & raw.ag_f0c.ne(0)]
-        meta = _raw('2016-17', 'Cross_Sectional/ag_metadata.dta').set_index('case_id', verify_integrity=True)
+        meta = _raw('2016-17', 'Cross_Sectional/ag_metadata.dta').set_index('case_id')
+        assert meta.index.is_unique
         dates = pd.to_datetime(raw.case_id.map(meta.ag_moduleF_start_date), format='%Y-%m-%d')
         assert dates.notna().all() and len(dates) == 8204
         details = raw.ag_f07a.notna() | raw.ag_f10.notna()
