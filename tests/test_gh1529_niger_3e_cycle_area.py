@@ -1,16 +1,16 @@
-"""Niger 2011-12: section 3E's ``as03eq08`` served as recorded -- GH #1529.
+"""Niger 2011–12 section 3E cycle area (GH #1529 and #2161).
 
-Ruling @ligon 2026-12-11 (R37 (a)): serve 3E.8 ``as03eq08`` as a raw column on the
-section-3E (``plot_id = 'Farm-level'``) rows of ``crop_production``, keep its literal
-999 (and 0) and say so, and never multiply it by the cycle count ``as03eq06``.  The
-column is ``cycle_area_native``: a decode, not a registered derivation, because
-nothing is computed and the name claims no window or unit.
+R37 (a) introduced the area without multiplying by the cycle count.
+The later #2161 ruling decodes 999 on read. Zero and 99 remain.
+The common tail only casts the result to a nullable numeric type.
 
 Two tiers: config and synthetic (no microdata), and ``TestServed``, whose oracle reads
 the source through ``get_dataframe`` and imports nothing from ``Niger/_/``.
 """
 from __future__ import annotations
 
+import runpy
+import sys
 import warnings
 from pathlib import Path
 
@@ -32,7 +32,6 @@ DRY = "NER_2011_ECVMA_v01_M_Stata8/ecvmaas3e_p1.dta"
 @pytest.fixture(scope="module")
 def niger():
     """``Niger/_/niger.py``, imported as the wave scripts do; no data at import."""
-    import sys
     sys.path.insert(0, str(countries_root() / COUNTRY / "_"))
     try:
         import niger as module
@@ -83,6 +82,65 @@ class TestTail:
     def test_a_wave_without_it_carries_na(self, niger):
         got = niger._finish_crop_production(self._frame(), WAVE)[COLUMN]
         assert got.dtype == "Float64" and got.isna().all()
+
+
+def test_wave_decodes_cycle_area_before_combining_seasons(tmp_path, monkeypatch, niger):
+    """Run the real reader, source-specific missing policy and script offline."""
+    from lsms_library import local_tools
+
+    # One household has both 2E line 1 and 3E line 1. Only 3E asks cycle area.
+    wet = pd.DataFrame([
+        dict(hid=1, as02eq01=1, as02eq03=2, as02eq0=1, as02eq06=1,
+             as02eq07a=20, as02eq07b=1, as02eq07c=20,
+             as02eq12a=2, as02eq12b=1, as02eq12c=2, as02eq13=100)
+    ])
+    wet_name = "ecvmaas2e_p2.dta"
+    wet.to_stata(tmp_path / wet_name, version=118, write_index=False, value_labels={
+        "as02eq06": {1: "Mil"}, "as02eq07b": {1: "Kg"}, "as02eq12b": {1: "Kg"},
+    })
+    dry = pd.DataFrame([
+        dict(hid=1, as03eq01=line, as03eq03=1, as03eq06=cycles, as03eq08=area,
+             as03eq09a=10, as03eq09b=1, as03eq09c=10,
+             as03eq11a=1, as03eq11b=1, as03eq11c=1, as03eq12=50)
+        for line, cycles, area in [(1, 2, 999), (2, 1, 0), (3, 2, 99), (4, 3, 2500),
+                                   (4, 3, 2500)]  # One exact repeat, as in the release.
+    ])
+    dry.to_stata(tmp_path / Path(DRY).name, version=118, write_index=False, value_labels={
+        "as03eq03": {1: "Mil"}, "as03eq09b": {1: "Kg"}, "as03eq11b": {1: "Kg"},
+    })
+
+    wave_dir = countries_root() / COUNTRY / WAVE
+    data = (wave_dir / "Data" / Path(DRY).parent).resolve()
+
+    def generated_blob(path):
+        # Keep the logical survey path all the way to apply_on_read.
+        source = Path(path).resolve()
+        assert source in {data / wet_name, data / Path(DRY).name}
+        return tmp_path / source.name
+
+    written = {}
+    monkeypatch.chdir(wave_dir / "_")
+    monkeypatch.setattr(sys, "path", list(sys.path))  # The script appends to sys.path.
+    monkeypatch.setitem(sys.modules, "niger", niger)
+    monkeypatch.setattr(local_tools, "_ensure_dvc_pulled", lambda path: None)
+    monkeypatch.setattr(local_tools, "_dvc_cache_path", generated_blob)
+    monkeypatch.setattr(local_tools, "to_parquet", lambda df, name: written.update({name: df}))
+    runpy.run_path(str(wave_dir / "_" / "crop_production.py"))
+
+    got = written["crop_production.parquet"].reset_index().set_index("production_obs")
+    assert got.index.is_unique
+    dry_keys = [f"reported:3E:{n}" for n in range(1, 5)]
+    assert set(got.index) == {"reported:1", *dry_keys}
+    assert got[COLUMN].dtype == "Float64"
+    assert pd.isna(got.loc["reported:1", COLUMN])
+    lines = got.loc[dry_keys]
+    assert lines["plot_id"].eq("Farm-level").all()
+    pd.testing.assert_series_equal(
+        lines[COLUMN].reset_index(drop=True),
+        pd.Series([pd.NA, 0, 99, 2500], name=COLUMN, dtype="Float64"),
+    )
+    assert lines["Quantity"].tolist() == [20, 10, 20, 30]
+    assert lines["Quantity_kg"].tolist() == [20, 10, 20, 30]
 
 
 def _read(wave, name, **kw):

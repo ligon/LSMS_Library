@@ -3227,17 +3227,16 @@ Columns:
       type: float
       optional: true
       note: |
-        An area the survey recorded for a crop's cultivation cycle, served
-        exactly as recorded, in the survey's own units and codes, at the
-        native grain.  It is not a parcel or plot area, not a yield
-        denominator, and never multiplied by a cycle count (on a multi-cycle
-        row `Quantity` may be, so the two can sit in different windows).
-        Which cycle, and the unit, are instrument-specific and may be
-        disputed; see the country's CONTENTS.  A literal code such as 999 is
-        served as recorded where no document defines it.  NA where the wave
-        records no such area.  No `spellings` block, and no Site Q screen.
-        First instance: Niger 2011-12 3E `as03eq08`, on the `Farm-level`
-        rows (ruling @ligon 2026-12-11, GH #1529, R37 (a)).
+        Area reported for a crop's cultivation cycle, in the survey's
+        own units after source-specific missing codes are decoded. The
+        crop line can span several parcels. Never multiply this area
+        by cycle count or use it as a plot area or yield denominator.
+        `Quantity` may cover multiple cycles. Consult the country's
+        CONTENTS for the reference period and units. NA where unasked.
+        No `spellings` block or Site Q screen.
+        Niger 2011-12 section 3E records `as03eq08` on `Farm-level` rows
+        (GH #1529, R37 (a)). GH #2161 decodes 999 as missing and retains
+        both 99 and zero.
   crop_expenditures:
     # GH #2395.  Calculated when asked for from the served plot_inputs and, for seed,
     # crop_production: lsms_library/crop_expenditures.py, docs/guide/crop-expenditures.md.

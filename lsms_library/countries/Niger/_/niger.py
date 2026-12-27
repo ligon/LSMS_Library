@@ -1395,10 +1395,8 @@ def _finish_crop_production(df, t):
     if 'intercropped' not in df.columns:
         df['intercropped'] = pd.NA
     df['intercropped'] = df['intercropped'].astype('boolean')
-    # cycle_area_native (GH #1529, ruling @ligon 2026-12-11, R37 (a)): section 3E's
-    # as03eq08 on the 2011-12 Farm-level rows, AS RECORDED -- no code cleared (its
-    # literal 999 and 0 stay), never multiplied by the cycle count.  NA on every other
-    # row.  Only a numeric cast here; nothing is masked.
+    # Only section 3E in 2011-12 supplies an area (#1529). The reader handles
+    # as03eq08 code 999 (#2161). This common tail only supplies the dtype.
     if 'cycle_area_native' not in df.columns:
         df['cycle_area_native'] = pd.NA
     df['cycle_area_native'] = pd.to_numeric(df['cycle_area_native'],
