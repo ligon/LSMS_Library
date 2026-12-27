@@ -293,8 +293,8 @@ _FP_ANIMALS = 'EACIS4A_p2'
 _FP_FIELDS = {
     _FP_COVER1: ('s00q09', 's00q25', 's00q30'),
     _FP_COVER2: ('s00q09', 's00q25', 's00q30', 's00q31', 's00q33'),
-    _FP_FISHING1: ('s15q01',),
-    _FP_FISHING2: ('s15q01',),
+    _FP_FISHING1: ('s00q09', 's15q01'),
+    _FP_FISHING2: ('s00q09', 's15q01'),
     _FP_TREES: ('s3bq',),
     _FP_ANIMALS: ('s4aq0',),
 }
@@ -331,6 +331,11 @@ def farm_participation(df):
     screens = _fp_files.passage_screens(df, wave, country, _FP_FIELDS, _FP_COVER1, _FP_COVER2)
     first = screens[_FP_COVER1].frame
     second = screens[_FP_COVER2].frame
+    # The household files carry the selection result of their own passage.
+    # These copies agree exactly. The two passages differ on 57 households.
+    for cover, household in ((_FP_COVER1, _FP_FISHING1), (_FP_COVER2, _FP_FISHING2)):
+        _fp.assert_copies_equal(screens[cover], screens[household],
+                                [('s00q09', 's00q09')], households=first.index)
     # The 13 exceptional P2 results still have complete or partial interviews,
     # both dates, rosters and food reports. Keep their released answers on the
     # original keys, without assuming respondent continuity (CONTENTS.org).
