@@ -4970,9 +4970,8 @@ def response_status_label(code):
 # codes: the item code and each acquisition source's OWN unit code (and, on
 # W3 code 900, that source's own Other text, matched literally).
 #
-# * Metric codes 1-4 (Kg, g, l, cl) are NOT read from a table: the kg ladder
-#   reads their label itself (#1452's `_EXACT_METRIC_LABELS`; the #1035
-#   litre decision), and the tables say 1 / 0.001 / 1 / 0.01 there anyway.
+# * Metric codes 1-4 have a separate purchase rule (#2444). The kg ladder
+#   still reads the label itself, including the #1035 litre decision.
 # * W3 uses the row's OWN-ZONE column.  W4's per-row *_cvn is the World
 #   Bank applying this same table, and on the rows where zone and national
 #   differ it equals the own-zone value on 16,595 of 16,595 (2018Q3) and
@@ -5009,8 +5008,13 @@ FOOD_CONVERSION_KEYS = {
     '2016Q1': 'Nigeria::food_acquired::w3-food-conversion',
 }
 
-#: Food unit codes no conversion table is read for (Kg, g, l, cl in W2/W3).
-FOOD_CONVERSION_METRIC_CODES = frozenset((1, 2, 3, 4))
+#: Kg (litres for a volume) per unit of the W2 and W3 cards. W1's 4 is ml.
+FOOD_METRIC_SCALE = {1: 1.0, 2: 0.001, 3: 1.0, 4: 0.01}
+FOOD_CONVERSION_METRIC_CODES = frozenset(FOOD_METRIC_SCALE)
+PURCHASE_METRIC_KEYS = {
+    '2012-13': 'Nigeria::food_acquired::w2-metric-unit',
+    '2015-16': 'Nigeria::food_acquired::w3-metric-unit',
+}
 
 #: GH #1502 red team F1 (ruling @ligon 2026-11-13, "Re-read solids as grams").
 #: W2's g_cl = 0 ("centilitre") class holds solids at ~10x every reference
@@ -5058,6 +5062,45 @@ W3_CONVERSION_ZONES = {1: 'conv_NC_1', 2: 'conv_NE_2', 3: 'conv_NW_3',
 
 _OTHER_SPECIFY_UNIT = 900
 _NO_OTHER = ''               # the Other key of every row off code 900
+
+
+def food_metric_match(table, t, item, unit, zone):
+    """Exact metric scale and origin for the answer's own unit (#2352, #2444).
+
+    W2's container tables have no metric rows. W3 needs a unique item/unit
+    control in the household's zone. Keep the released controls for replay,
+    but use the exact scale of the unit rather than its float32 rounding.
+    """
+    code = pd.to_numeric(unit, errors='coerce')
+    scale = code.map(FOOD_METRIC_SCALE)
+    if t in ('2012Q3', '2013Q1'):
+        match = pd.DataFrame(index=unit.index)
+        source = 'metric-unit'
+    elif t in ('2015Q3', '2016Q1'):
+        keys = ['item_cd', 'unit_cd']
+        controls = table.loc[table['unit_cd'].isin(FOOD_CONVERSION_METRIC_CODES)]
+        controls = controls.loc[~controls.duplicated(keys, keep=False)]
+        asked = pd.MultiIndex.from_arrays([pd.to_numeric(item, errors='coerce'), code])
+        match = controls.set_index(keys, drop=False).filter(regex='^(conv_|unit_cd$)').reindex(asked)
+        match.index = unit.index
+        # The zone columns are float32, the national column float64.
+        # No national fallback, even where all the other zones agree.
+        z = pd.to_numeric(zone, errors='coerce')
+        valid = pd.Series(False, index=unit.index)
+        for number, column in W3_CONVERSION_ZONES.items():
+            control = pd.to_numeric(match[column], errors='coerce')
+            expected = scale.astype('float32') if control.dtype == np.float32 else scale
+            valid |= (z == number) & control.eq(expected)
+        if 'conv_national' in match:
+            valid &= match['conv_national'].eq(scale)
+        scale = scale.where(valid)
+        source = 'conversion-table'
+    else:
+        raise KeyError(f'Nigeria: no W2/W3 metric rule for {t!r}')
+    match['kg_per_unit'] = scale
+    match['KgFactorSource'] = pd.Series(source, index=unit.index, dtype='string').where(
+        scale.notna())
+    return match
 
 
 def food_conversion_table(table, t):
@@ -5166,9 +5209,7 @@ def food_conversion_kg_per_unit(table, t, item, unit, other=None, zone=None):
 
 
 def derive_food_conversion_kg(quantity, kg_per_unit):
-    """``Quantity_kg = Quantity x kg_per_unit``: the shipped table's factor,
-    by round (GH #1502).  NaN where the row has no positive quantity or the
-    table no factor for its native item, unit (and Other) key."""
+    """Multiply a positive amount by its supported factor (#1502, #2444)."""
     q = pd.to_numeric(pd.Series(quantity), errors='coerce').to_numpy(dtype='float64')
     f = pd.to_numeric(pd.Series(kg_per_unit), errors='coerce').to_numpy(dtype='float64')
     return np.where((q > 0) & (f > 0), q * f, np.nan)
@@ -5596,7 +5637,7 @@ def _carries_key(derivation, key=None):
 
 
 def inputs_food_acquired_conversion(wave, rounds=None, key=None):
-    """The registry `inputs` callable of the GH #1502 table conversions.
+    """The registry `inputs` callable of the #1502 and #2444 conversions.
 
     One row per DERIVED served row of the wave's rounds (both, or those in
     ``rounds``; only the rows carrying ``key`` when one is named), indexed
@@ -5606,14 +5647,22 @@ def inputs_food_acquired_conversion(wave, rounds=None, key=None):
     Other) variables -- plus ``quantity`` (that source's quantity), and the
     table's ``kg_per_unit``, raw ``conv`` and ``g_cl`` (W2), ``as_grams``
     (W2: a centilitre-class solid read as grams) and ``note`` (W3).
+    Metric purchases carry Q4, the factor source and W3's control columns.
     `derive_food_conversion_kg` on ``quantity`` and ``kg_per_unit``
     reproduces the served ``Quantity_kg``.
     """
     import contextlib
     from lsms_library.local_tools import get_dataframe
+    from lsms_library.missing_codes import decode
     from lsms_library.paths import countries_root
     from lsms_library.transformations import U_UNKNOWN
     folder = wave if wave in Waves else wave_folder_map[wave]
+    metric = key in PURCHASE_METRIC_KEYS.values()
+    if metric:
+        if key != PURCHASE_METRIC_KEYS.get(folder):
+            raise KeyError(f'{key} does not apply to {wave!r}')
+        if wave in wave_folder_map:
+            rounds = (wave,)
     here = countries_root() / 'Nigeria' / folder / '_'
     frames = []
     for t in (PP_QUARTER[folder], PH_QUARTER[folder]):
@@ -5621,32 +5670,50 @@ def inputs_food_acquired_conversion(wave, rounds=None, key=None):
             continue
         sp = FOOD_CONVERSION_SOURCES[t]
         with contextlib.chdir(here):
-            served = food_acquired_for_wave(sp['fn'], t, sp['sources'],
-                                            sp['expenditure'],
-                                            conversion=sp['conversion'])
             df = get_dataframe(sp['fn'])
             table = _read_conversion_table(sp['conversion'])
-        derived = served.index[_carries_key(served['Derivation'], key)]
+        answers, sources = df, sp['sources']
+        if metric:
+            # Registry reads return stored answers (#1983). Apply the same
+            # missing codes as the build to select rows, including W2's
+            # Q3a = 999. Retain the original columns in the result.
+            file = os.path.normpath(os.path.join(folder, '_', sp['fn']))
+            answers, _, _ = decode(df, 'Nigeria', file)
+            sources = {'purchased': sources['purchased']}
+        served = _food_acquired_rows(answers, t, sources, sp['expenditure'], table)
+        # The W3 container entry calls this reader directly, without a key.
+        selected = _carries_key(served['Derivation'], key)
+        if key is None:
+            selected &= ~_carries_key(served['Derivation'], PURCHASE_METRIC_KEYS[folder])
+        derived = served.index[selected]
         food_labels = harmonized_food_labels(t)
         unit_codes = food_unit_labels(t)
         i = df['hhid'].astype(int).astype(str)
         j = df['item_cd'].replace(food_labels)
-        for s, spec in sp['sources'].items():
+        for s, spec in sources.items():
             u = df[spec['unit']].map(unit_codes)
             u = u.where(u.notna(), df[spec['unit']].map(format_id)).fillna(U_UNKNOWN)
             cols = [c for c in ('hhid', 'item_cd', 'zone', spec['quantity'],
                                 spec['unit'], spec.get('other')) if c]
+            if metric:
+                cols.append(sp['expenditure'])
+                match = food_metric_match(table, t, answers['item_cd'], answers[spec['unit']],
+                                          answers.get('zone'))
+            else:
+                match = food_conversion_match(
+                    table, t, df['item_cd'], df[spec['unit']],
+                    df[spec['other']] if spec.get('other') else None, df.get('zone'))
             piece = df[cols].copy()
-            piece['quantity'] = pd.to_numeric(df[spec['quantity']], errors='coerce')
-            match = food_conversion_match(
-                table, t, df['item_cd'], df[spec['unit']],
-                df[spec['other']] if spec.get('other') else None, df.get('zone'))
-            for c in ('kg_per_unit', 'conv', 'g_cl', 'as_grams', 'as_centilitres', 'note'):
+            piece['quantity'] = pd.to_numeric(answers[spec['quantity']], errors='coerce')
+            for c in match:
                 piece[c] = match[c].to_numpy()
             piece.index = pd.MultiIndex.from_arrays(
                 [[t] * len(df), i.values, j.values, u.values, [s] * len(df)],
                 names=['t', 'i', 'j', 'u', 's'])
-            frames.append(piece[piece.index.isin(derived)])
+            keep = piece.index.isin(derived)
+            if metric:
+                keep &= piece['quantity'].gt(0).to_numpy(dtype=bool)
+            frames.append(piece[keep])
     if not frames:
         return pd.DataFrame()
     return pd.concat(frames).sort_index()
@@ -5668,6 +5735,16 @@ def inputs_food_acquired_w2_cl_as_grams(wave='2012-13'):
     """`inputs` of `Nigeria::food_acquired::w2-cl-class-read-as-grams`: the W2
     centilitre-class solids of both rounds, with the raw ``conv`` and ``g_cl``."""
     return inputs_food_acquired_conversion(wave, key=W2_CL_AS_GRAMS_KEY)
+
+
+def inputs_w2_metric_purchases(wave='2012-13'):
+    """W2 purchase answers with the scale of their reported metric unit."""
+    return inputs_food_acquired_conversion(wave, key=PURCHASE_METRIC_KEYS['2012-13'])
+
+
+def inputs_w3_metric_purchases(wave='2015-16'):
+    """W3 purchase answers with the matching released metric controls."""
+    return inputs_food_acquired_conversion(wave, key=PURCHASE_METRIC_KEYS['2015-16'])
 
 
 def food_acquired_for_wave(fn, t, sources, expenditure,
@@ -5704,7 +5781,8 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
         (item, own unit[, Other]) key the table covers carries
         ``Quantity_kg = Quantity x kg_per_unit`` and ``Derivation`` the
         round's :data:`FOOD_CONVERSION_KEYS` key; see
-        :func:`food_conversion_table`.  Not combined with ``kg_factor``.
+        :func:`food_conversion_table`. Metric purchases use
+        :func:`food_metric_match` (#2444). Not combined with ``kg_factor``.
 
     Returns
     -------
@@ -5718,8 +5796,6 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
         tail (GH #251).
     """
     from lsms_library.local_tools import get_dataframe
-    from lsms_library.transformations import (
-        U_UNKNOWN, _finalize_canonical_food_acquired)
 
     # W1–4 build from numeric CSVs. W5 uses the two native Stata files.
     # Retain codes so size 0, unit 900 and the quarter-specific item labels
@@ -5732,7 +5808,14 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
             raise ValueError('a conversion table and a per-row kg factor are '
                              'two sources of the same Quantity_kg')
         table = get_dataframe(conversion, convert_categoricals=False)
+    return _food_acquired_rows(df, t, sources, expenditure, table, item, hhid)
 
+
+def _food_acquired_rows(df, t, sources, expenditure, table, item='item_cd', hhid='hhid'):
+    """Select, convert and collapse the same contributors in the build and replay."""
+    from lsms_library.transformations import U_UNKNOWN, _finalize_canonical_food_acquired
+
+    w5 = t in ('2023Q3', '2024Q1')
     E = pd.to_numeric(df[expenditure], errors='coerce')
     active = E.gt(0)
     for spec in sources.values():
@@ -5795,13 +5878,18 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
                 table, t, df[item], df[spec['unit']],
                 df[spec['other']] if spec.get('other') else None,
                 df['zone'] if 'zone' in df.columns else None)
-            piece['Quantity_kg'] = derive_food_conversion_kg(
-                q.values, match['kg_per_unit'].to_numpy(dtype='float64'))
-            tabled = np.isfinite(piece['Quantity_kg'].to_numpy())
-            piece['_tabled'] = tabled
             # The W2 centilitre-class solids read as grams carry their own key.
             key = np.where(match['as_grams'].to_numpy(dtype=bool),
                            W2_CL_AS_GRAMS_KEY, FOOD_CONVERSION_KEYS[t])
+            factor = match['kg_per_unit']
+            if s == 'purchased':
+                metric = food_metric_match(table, t, df[item], df[spec['unit']],
+                                           df.get('zone'))['kg_per_unit']
+                factor = factor.fillna(metric)
+                key = np.where(metric.notna(), PURCHASE_METRIC_KEYS[wave_folder_map[t]], key)
+            piece['Quantity_kg'] = derive_food_conversion_kg(q, factor)
+            tabled = np.isfinite(piece['Quantity_kg'].to_numpy())
+            piece['_tabled'] = tabled
             piece['_key'] = pd.Series(np.where(tabled, key, None),
                                       dtype='string').values
         pieces.append(piece)

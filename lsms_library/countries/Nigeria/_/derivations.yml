@@ -1166,8 +1166,8 @@ Nigeria::food_acquired::w2-pp-food-conversion: &w2_food_conversion
     post-harvest (2013Q1) reads food_conv_w2ph.csv, keyed on nsu_cd.  The
     tables cover only the non-metric codes 5-16 (mudu, olodo, congo, paint
     rubber, three derica sizes, milk cup, cigarette cup, tiya, kobiowu,
-    piece); the metric codes 1-4 keep their label rung.  Every other row
-    keeps Quantity_kg NA.  Stamped after the build's duplicate-key collapse;
+    piece). Metric purchases use w2-metric-unit (#2444).
+    Stamped after the build's duplicate-key collapse;
     a served key whose contributors the table does not all cover keeps
     Quantity_kg NA (0 such keys).
   function: lsms_library.countries.Nigeria._.nigeria:derive_food_conversion_kg
@@ -1335,9 +1335,9 @@ Nigeria::food_acquired::w3-food-conversion:
     Other text (q3b_os / q6b_os / q7b_os), matched literally; a blank Other
     is no key -- in the household's OWN-ZONE column (conv_NC_1 ... conv_SW_6
     by `zone`).  No national fill for a row with no zone, no fill from another
-    item, unit or wave.  The metric codes 1-4 (Kg, g, l, cl) keep their label
-    rung; the table's two rows with no factor give none.  Every other row
-    keeps Quantity_kg NA.  Stamped after the build's duplicate-key collapse;
+    item, unit or wave. Metric purchases use w3-metric-unit (#2444).
+    The table's two rows with no factor give none.
+    Stamped after the build's duplicate-key collapse;
     a served key whose contributors the table does not all cover keeps
     Quantity_kg NA (0 such keys).
   function: lsms_library.countries.Nigeria._.nigeria:derive_food_conversion_kg
@@ -1403,6 +1403,66 @@ Nigeria::food_acquired::w3-food-conversion:
     Nigeria/_/CONTENTS.org, "food_acquired: the World Bank's own W2 / W3 food
     conversion tables" (GH #1502)
   since: '2026-11-13'
+
+Nigeria::food_acquired::w2-metric-unit:
+  waves: ['2012-13']
+  columns: [Quantity_kg]
+  rows: {t: ['2012Q3', '2013Q1'], s: purchased}
+  rule: >-
+    Multiply the positive purchase amount Q3a by kg_per_unit from Q3b.
+    Codes 1, 2, 3 and 4 mean kg, g, litres and centilitres, with factors
+    1, 0.001, 1 and 0.01. The inputs report KgFactorSource = metric-unit.
+    Q4 is the recorded bill and need not be positive. Q5 is food eaten
+    from purchases and does not enter this calculation.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_food_conversion_kg
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w2_metric_purchases
+  raw_variables: [hhid, item_cd, zone, s7bq3a, s7bq3b, s7bq4, s10bq3a, s10bq3b, s10bq4]
+  assumptions:
+    - text: Use the stated unit directly. Neither W2 table has metric controls.
+      basis: derived-from-data
+      evidence: >-
+        food_conv_w2pp.csv (417 rows) and food_conv_w2ph.csv (453 rows)
+        cover only codes 5 to 16. See the W2 unit card and food_consumed.
+    - &metric_litres
+      text: >-
+        A litre counts as 1 kg in this total. The volume remains a litre
+        for Metrology. The kg estimators retain their volume_as_mass setting.
+      basis: modelling-choice
+      evidence: Nigeria food_consumed (#2352) and the volume option (#1035).
+  validated_against: >-
+    85,593 supported Q3 answers including 85,489 with positive bills.
+    The five Q3a values of 999 in 2012Q3 remain missing (#2161).
+  contents: Nigeria/_/CONTENTS.org, metric purchases (#2444)
+  since: '2026-12-27'
+
+Nigeria::food_acquired::w3-metric-unit:
+  waves: ['2015-16']
+  columns: [Quantity_kg]
+  rows: {t: ['2015Q3', '2016Q1'], s: purchased}
+  rule: >-
+    Multiply the positive purchase amount Q3a by the exact metric scale
+    of Q3b (kg 1, g 0.001, litre 1, centilitre 0.01). Require a unique
+    item_cd and unit_cd in food_conv_w3.dta with a matching control in
+    the household's zone. No national fallback. The inputs report
+    KgFactorSource = conversion-table and retain the control columns.
+    Keep the Q4 bill, including a blank. Q5 is a separate answer.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_food_conversion_kg
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w3_metric_purchases
+  raw_variables: [hhid, item_cd, zone, s7bq3a, s7bq3b, s7bq3b_os, s7bq4,
+                  s10bq3a, s10bq3b, s10bq3b_os, s10bq4, unit_cd, conv_national,
+                  conv_NC_1, conv_NE_2, conv_NW_3, conv_SE_4, conv_SS_5, conv_SW_6]
+  assumptions:
+    - text: Use the exact metric scale when the released controls agree at their stored precision.
+      basis: derived-from-data
+      evidence: >-
+        All 224 metric rows in food_conv_w3.dta agree with the scale in
+        conv_national (float64) and in each of the six zone columns (float32).
+    - *metric_litres
+  validated_against: >-
+    34,940 supported Q3 answers including 34,920 with positive bills.
+    Seven purchases have no control for that food and unit.
+  contents: Nigeria/_/CONTENTS.org, metric purchases (#2444)
+  since: '2026-12-27'
 
 # GH #1518 (ruling @ligon 2026-11-12, decided with #1502): the harvest-side W3
 # table, as the line's Quantity_kg (the harvest ladder's survey_kg rung).
