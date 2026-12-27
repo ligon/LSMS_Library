@@ -1,5 +1,5 @@
 """farm_participation (GH #2211): the shared builder, its registration, and the
-delivered stage-1 cells.
+delivered questions.
 
 Three tiers:
 
@@ -8,7 +8,7 @@ Three tiers:
   assertion (ruling 4), the id bridge (ruling 5), the disagreement count
   (ruling 6) and the attrs a frame carries;
 * config -- the canonical registration in ``data_info.yml`` agrees with the
-  module's vocabularies in both directions, the four countries declare the
+  module's vocabularies in both directions, the countries declare the
   table on their route, the reviewed spine files name exactly the waves that
   build it, the read side moves no build fingerprint, and the mapping.py
   hooks of Mali and Ethiopia refuse a row they cannot place;
@@ -31,12 +31,14 @@ from lsms_library import farm_participation as fp
 from lsms_library.paths import countries_root
 from tests.served_data import held
 
-COUNTRIES = ('Malawi', 'Burkina_Faso', 'Mali', 'Tanzania', 'Ethiopia')
+COUNTRIES = ('Malawi', 'Burkina_Faso', 'Mali', 'Tanzania', 'Ethiopia', 'Niger',
+             'Senegal', 'Benin', 'Togo', 'CotedIvoire', 'Guinea-Bissau')
 # How each country builds its waves: a wave script under `materialize: make`,
 # or (Mali, ruling Q10 (d) of 2026-12-22; Ethiopia, GH #2347) a data_info.yml
 # entry and a mapping.py hook, which leaves the Makefile and its digest pins alone.
 ROUTE = {'Malawi': 'make', 'Burkina_Faso': 'make', 'Mali': 'yaml', 'Tanzania': 'make',
-         'Ethiopia': 'yaml'}
+         'Ethiopia': 'yaml', 'Niger': 'yaml', 'Senegal': 'make', 'Benin': 'yaml',
+         'Togo': 'yaml', 'CotedIvoire': 'yaml', 'Guinea-Bissau': 'yaml'}
 # One folder that builds several waves (Tanzania's wave_folder_map).
 FOLDER_WAVES = {('Tanzania', '2008-15'): {'2008-09', '2010-11', '2012-13', '2014-15'}}
 YES_NO = {'1': 'Yes', '2': 'No'}
@@ -635,6 +637,114 @@ class TestEthiopiaHook:
             ethiopia_hook.farm_participation(frame())
 
 
+class TestEhcvmScreens:
+    """Mali's 2018-19 release has all three questions and a short 17.00 card."""
+
+    @pytest.fixture
+    def rows(self, monkeypatch):
+        labels = {
+            's16Aq00': {'0': 'Non', '1': 'Oui'},
+            's17q00': {'1': 'Poss', '2': 'Ne poss', '-999999999': 'missing'},
+            's18q01': {'1': 'Oui', '2': 'Non', '-999999999': 'missing'},
+        }
+        monkeypatch.setattr(fp, 'read_labels', lambda path: labels)
+        monkeypatch.setattr(fp, '_load_spine', lambda path: {
+            '2018-19': {'cover': 3, 'outside_cover': 0, 'not_interviewed': 0}})
+        rows = [
+            ('a', 1, 's00', 's00q08', 1), ('b', 2, 's00', 's00q08', 2),
+            ('c', 1, 's00', 's00q08', 1),
+            ('a', 1, 's16a', 's16Aq00', 0), ('b', 2, 's16a', 's16Aq00', 1),
+            ('b', 2, 's16a', 's16Aq00', 1),
+            ('a', 1, 's17', 's17q00', 1), ('b', 2, 's17', 's17q00', np.nan),
+            ('c', 1, 's17', 's17q00', 1),
+            ('b', 2, 's18_1', 's18q01', 2), ('c', 1, 's18_1', 's18q01', np.nan),
+        ]
+        return pd.DataFrame([{'t': '2018-19', 'i': i, 'vague': group, '_fp_file': name, var: value}
+                             for i, group, name, var, value in rows])
+
+    @staticmethod
+    def _build(rows):
+        from lsms_library.ehcvm_participation import from_yaml
+        return from_yaml('Mali', '2018-19', rows.set_index(['t', 'i'])).reset_index()
+
+    def test_answer_absence_and_campaign_disagreement(self, rows):
+        out = self._build(rows).set_index(['i', 'activity'])
+        assert out.index.is_unique and len(out) == 9
+        assert out['Routing'].isna().all() and set(out['visit']) == {1}
+        assert out.loc[('a', 'crops'), 'Response'] == 'no'
+        assert out.loc[('a', 'crops'), 'Code'] == '0'
+        assert out.loc[('a', 'livestock'), 'Response'] == 'yes'
+        assert out.loc[('a', 'livestock'), 'Question'] == 's17_me_mli2018.s17q00'
+        assert out.loc[('b', 'crops'), 'Response'] == 'yes'
+        assert out.loc[('b', 'fishing'), 'Code'] == '2'
+        # Missing roster, blank species answer, missing fishing row and blank fishing row.
+        for key in [('c', 'crops'), ('b', 'livestock'), ('a', 'fishing'), ('c', 'fishing')]:
+            assert out.loc[key, 'Response'] == 'unobserved'
+            assert pd.isna(out.loc[key, 'Code'])
+        assert out['Season'].dropna().to_dict() == {('a', 'crops'): '2017/18'}
+
+    @pytest.mark.parametrize('row,field,value,match', [
+        (0, 't', '2018', 'another wave'),
+        (0, '_fp_file', 'other', 'unknown source'),
+        (0, 's17q00', 1, 's17q00 on'),
+        (0, 's00q08', np.nan, 'interview results'),
+        (0, 's00q08', 3, 'outside interviewed'),
+        (0, 'i', 'b', 'repeated cover'),
+        (3, 'vague', 2, 'differs from cover'),
+        (9, 's18q01', np.nan, 'no s18q01'),
+    ])
+    def test_bad_source(self, rows, row, field, value, match):
+        rows.loc[row, field] = value
+        with pytest.raises(ValueError, match=match):
+            self._build(rows)
+
+    def test_livestock_card_must_match_in_full(self, rows, monkeypatch):
+        read = fp.read_labels
+        monkeypatch.setattr(fp, 'read_labels', lambda path: {
+            **read(path), 's17q00': {'1': 'Poss', '2': 'Ne poss'}})
+        with pytest.raises(ValueError, match='value labels.*s17q00'):
+            self._build(rows)
+        assert fp.label_class('Poss') is None
+
+    @pytest.mark.parametrize('entry', ['Mali/2018-19/_/mapping.py',
+                                       'Senegal/2018-19/_/farm_participation.py'])
+    def test_period_choices_reach_both_build_routes(self, monkeypatch, entry):
+        from lsms_library import _build_registry, ehcvm_participation as eh
+        fingerprint = _build_registry.framework_imports_fingerprint.__wrapped__
+        paths = (str(countries_root() / entry),)
+        original = fingerprint(paths)
+        key = (entry.split('/')[0], '2018-19')
+        monkeypatch.setitem(eh._RELEASES, key, eh._RELEASES[key]._replace(groups=()))
+        assert original and fingerprint(paths) != original
+
+
+def test_mali_parcel_copies_retain_missing_positions_and_agree_with_covers():
+    from lsms_library.local_tools import get_formatting_functions
+    hook = get_formatting_functions(countries_root() / 'Mali' / '2017-18' / '_' / 'mapping.py',
+                                    '_eaci17_gates')['_check_fp_copies']
+    crop = 's11bq00_exploite_ldp1'
+    other = 's07cq00_exploite'
+    parcel = 'eaci17_s07c2p2'
+    screens = {
+        'eaci17_s00p1': _screen('p1', [('a', {'s11bq00': 1})]),
+        'eaci17_s00p2': _screen('p2', [('a', {'s8aq00': 2})]),
+        parcel: _screen(parcel, [
+            ('a', {crop: 1, other: 1, 's8aq00': 2, 'resultat_iview': 1}),
+            ('a', {crop: np.nan, other: np.nan, 's8aq00': np.nan, 'resultat_iview': np.nan}),
+            ('extra', {crop: 1, other: 1, 's8aq00': np.nan, 'resultat_iview': 2}),
+        ]),
+    }
+    hook(screens)
+    frame = screens[parcel].frame
+    frame.iloc[1, frame.columns.get_loc(other)] = 1
+    with pytest.raises(ValueError, match='crop copies differ'):
+        hook(screens)
+    frame.iloc[1, frame.columns.get_loc(other)] = np.nan
+    frame.loc['a', 's8aq00'] = 1
+    with pytest.raises(ValueError, match='s8aq00.*differ'):
+        hook(screens)
+
+
 # ---------------------------------------------------------------------------
 # data-gated: every count the build serves
 # ---------------------------------------------------------------------------
@@ -734,11 +844,104 @@ DELIVERED = {
             'permanent_crops/12_months/cover/1': {'no': 7830 + 1800, 'yes': 4243 + 963},
         }),
     },
-    # the explicit No of the e92cd6f77 table: 2,817 cross-section + 1,117 panel
-    'Burkina_Faso': {'2021-22': _wave(10403, 0, 0, {
-        'crops/campaign/plot-roster/1': {'no': 2817 + 1117, 'yes': 6469}})},
-    'Mali': {'2021-22': _wave(6143, 0, 0, {
-        'crops/campaign/plot-roster/1': {'no': 3286, 'yes': 2857}})},
+    'Burkina_Faso': {
+        '2018-19': _wave(7010, 0, 0, {
+            'crops/campaign/plot-roster/1': {'no': 4, 'yes': 4559, 'unobserved': 2447},
+            'livestock/12_months/agriculture-module/1': {'yes': 4535, 'unobserved': 2475},
+        }),
+        # the explicit No of the e92cd6f77 table: 2,817 cross-section + 1,117 panel
+        '2021-22': _wave(10403, 0, 0, {
+            'crops/campaign/plot-roster/1': {'no': 2817 + 1117, 'yes': 6469}}),
+    },
+    'Mali': {
+        '2014-15': _wave(3804, 0, 0, {
+            'crops/current/cover/1': {'yes': 2299, 'no': 1505},
+            'fishing/12_months/agriculture-module/1': {'yes': 185, 'no': 3577, 'no-answer': 42},
+            'agriculture/current/cover/2': {'yes': 2, 'no': 1463, 'not-asked': 2339},
+            'livestock/current/cover/2': {'yes': 105, 'no': 1358, 'not-asked': 2341},
+            'permanent_crops/12_months/agriculture-module/2': {
+                'yes': 222, 'no': 2118, 'not-asked': 1463, 'unobserved': 1},
+            'livestock/current/agriculture-module/2': {
+                'yes': 2067, 'no': 378, 'not-asked': 1358, 'unobserved': 1},
+            'fishing/3_months/agriculture-module/2': {'yes': 159, 'no': 3639, 'no-answer': 6},
+        }, {'livestock/current': {'agriculture-module@2|cover@2': 2}}),
+        '2017-18': _wave(8390, 8, 0, {
+            'crops/current/cover/1': {'yes': 6293 + 8, 'no': 2097},
+            'livestock/current/agriculture-module/2': {'yes': 6100 + 7, 'no': 2290, 'unobserved': 1},
+            'fishing/12_months/agriculture-module/2': {'yes': 476, 'no': 7909, 'unobserved': 5 + 8},
+        }),
+        '2018-19': _wave(6602, 0, 0, {
+            'crops/campaign/plot-roster/1': {'yes': 3215, 'unobserved': 3387},
+            'livestock/12_months/agriculture-module/1': {'yes': 3788, 'unobserved': 2814},
+            'fishing/12_months/agriculture-module/1': {'yes': 224, 'no': 6378},
+        }),
+        '2021-22': _wave(6143, 0, 0, {
+            'crops/campaign/plot-roster/1': {'no': 3286, 'yes': 2857}}),
+    },
+    'Niger': {
+        '2018-19': _wave(6024, 0, 0, {
+            'crops/campaign/plot-roster/1': {'no': 1, 'yes': 3618, 'unobserved': 2405},
+            'livestock/12_months/agriculture-module/1': {'yes': 3923, 'unobserved': 2101},
+        }),
+        '2021-22': _wave(6622, 0, 0, {
+            'crops/campaign/plot-roster/1': {'yes': 3468, 'unobserved': 3154},
+        }),
+    },
+    'Benin': {
+        '2018-19': _wave(8012, 0, 0, {
+            'crops/campaign/plot-roster/1': {'yes': 3775, 'unobserved': 4237},
+            'livestock/12_months/agriculture-module/1': {'yes': 3651, 'unobserved': 4361},
+            'fishing/12_months/agriculture-module/1': {'yes': 201, 'no': 7811},
+        }),
+        '2021-22': _wave(8032, 0, 0, {
+            'crops/campaign/plot-roster/1': {'yes': 3687, 'unobserved': 4345},
+            'fishing/12_months/agriculture-module/1': {'yes': 161, 'no': 7871},
+        }),
+    },
+    'Senegal': {
+        '2018-19': _wave(7156, 0, 0, {
+            'crops/campaign/plot-roster/1': {'yes': 2892, 'no': 31, 'unobserved': 4233},
+            'livestock/12_months/agriculture-module/1': {'yes': 3878, 'unobserved': 3278},
+            'fishing/12_months/agriculture-module/1': {'yes': 128, 'no': 7027, 'unobserved': 1},
+        }),
+        '2021-22': _wave(7120, 0, 0, {
+            'crops/campaign/plot-roster/1': {'yes': 2650, 'unobserved': 4470},
+            'fishing/12_months/agriculture-module/1': {'yes': 101, 'no': 7019},
+        }),
+    },
+    'Togo': {
+        '2018': _wave(6171, 0, 0, {
+            'crops/campaign/plot-roster/1': {'yes': 3495, 'unobserved': 2676},
+            'livestock/12_months/agriculture-module/1': {'yes': 2596, 'unobserved': 3575},
+            'fishing/12_months/agriculture-module/1': {'yes': 64, 'no': 6104, 'unobserved': 3},
+        }),
+        '2021-22': _wave(6462, 0, 0, {
+            'crops/campaign/plot-roster/1': {'yes': 3772, 'unobserved': 2690},
+        }),
+    },
+    'CotedIvoire': {
+        '2018-19': _wave(12992, 0, 0, {
+            'crops/campaign/plot-roster/1': {'yes': 7063, 'unobserved': 5929},
+            'livestock/12_months/agriculture-module/1': {'yes': 3030, 'unobserved': 9962},
+            'fishing/12_months/agriculture-module/1': {'yes': 241, 'no': 12751},
+        }),
+        '2021-22': _wave(12965, 0, 728, {
+            'crops/campaign/plot-roster/1': {'yes': 7569, 'no': 5396},
+            'livestock/12_months/agriculture-module/1': {'yes': 2675, 'no': 10290},
+            'fishing/12_months/agriculture-module/1': {'yes': 124, 'no': 12841},
+        }),
+    },
+    'Guinea-Bissau': {
+        '2018-19': _wave(5351, 0, 0, {
+            'crops/campaign/plot-roster/1': {'yes': 3615, 'unobserved': 1736},
+            'livestock/12_months/agriculture-module/1': {'yes': 3521, 'unobserved': 1830},
+            'fishing/12_months/agriculture-module/1': {'yes': 932, 'no': 4419},
+        }),
+        '2021-22': _wave(5351, 0, 0, {
+            'crops/campaign/plot-roster/1': {'yes': 3580, 'no': 1771},
+            'fishing/12_months/agriculture-module/1': {'yes': 734, 'no': 4617},
+        }),
+    },
     # Counted from the raw files before the build (2026-12-23).
     'Tanzania': {
         # SEC_A_T: two households blank throughout; the strays 4, 3, 7, 3 and 5
@@ -821,6 +1024,13 @@ def test_delivered(country):
         assert blank == {'2012-13': 6, '2014-15': 59}
         assert rec.pop('2019-20')['not_served'] == fp.load_not_served(
             countries_root() / country)['2019-20']
+    elif country == 'Mali':
+        # The parcel extract adds eight households to 2017-18. The clusters
+        # of all interviewed covers, including 2021-22, are still required.
+        outside = flat[flat['v'].isna()]
+        assert len(outside) == 24 and set(outside['t']) == {'2017-18'}
+        assert outside.groupby('i').size().value_counts().to_dict() == {3: 8}
+        assert outside['Response'].value_counts().to_dict() == {'yes': 15, 'unobserved': 9}
     else:
         assert flat['v'].notna().all()
     assert set(flat['Response']) <= set(fp.RESPONSES)
@@ -833,6 +1043,42 @@ def test_delivered(country):
         for question, counts in want[t]['responses'].items():
             assert rec[t]['responses'][question] == counts, (t, question)
         assert rec[t] == want[t], t
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('country,agreed', [
+    ('Burkina_Faso', 0), ('Mali', 1566), ('Niger', 1781), ('Benin', 1820),
+    ('Senegal', 2923), ('Togo', 1752), ('CotedIvoire', 3535), ('Guinea-Bissau', 0),
+])
+def test_ehcvm_sample_and_crop_period(country, agreed):
+    """Match every question to sample after the panel walk, including explicit No."""
+    from lsms_library import Country
+    flat = _delivered(country).reset_index()
+    with held(f'{country} sample'):
+        sample = Country(country).sample(waves=list(DELIVERED[country])).reset_index()
+    joined = flat.merge(sample[['t', 'i', 'v']], how='outer', on=['t', 'i'],
+                        validate='many_to_one', suffixes=('', '_sample'), indicator=True)
+    both = joined['_merge'].eq('both')
+    assert len(joined) == len(flat)
+    assert joined.loc[both, 'v'].eq(joined.loc[both, 'v_sample']).all()
+    # Only the supplemental EAC-I keys lack a sample row.
+    assert joined['_merge'].eq('left_only').equals(joined['v'].isna())
+    assert (~both).sum() == (24 if country == 'Mali' else 0)
+
+    assert flat['Retrospective'].notna().all() and not flat['Retrospective'].any()
+    assert flat['Routing'].notna().eq(flat['Response'].eq('not-asked')).all()
+    assert flat.loc[flat['reference'].ne('campaign'), 'Season'].isna().all()
+    ehcvm = flat[flat['t'].isin(['2018', '2018-19', '2021-22'])]
+    assert set(ehcvm['visit']) == {1}
+    assert ehcvm['Code'].notna().eq(ehcvm['Response'].isin(['yes', 'no'])).all()
+    crops = ehcvm[ehcvm['activity'].eq('crops')]
+    assert crops.loc[crops['Response'].eq('unobserved'), 'Season'].isna().all()
+    early = crops[crops['t'].ne('2021-22')]
+    assert early['Season'].value_counts().to_dict() == ({'2017/18': agreed} if agreed else {})
+    assert early.loc[early['Response'].eq('no'), 'Code'].eq('0').all()
+    later = crops[crops['t'].eq('2021-22')]
+    assert later.loc[later['Response'].eq('no'), 'Code'].eq('2').all()
+    assert later.loc[later['Code'].notna(), 'Season'].fillna('').eq('2021/22').all()
 
 
 # interview_status 5, "Panel A - Only Visit 1": no visit 2 took place, so
