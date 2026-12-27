@@ -94,9 +94,13 @@ def test_w5_postharvest_requires_the_annual_rate(monkeypatch, annual):
     index = pd.MultiIndex.from_tuples(list(dates), names=["i", "t"])
     frame = pd.DataFrame({"Expenditure": [30., 30.]}, index=index)
     if annual is None:
+        # A missing wave year and a missing proxy factor for the same
+        # country must both be reportable in one warning.
+        frame.loc[("c", "undated"), "Expenditure"] = 30.
         with pytest.warns(UserWarning, match="no factor.*Ethiopia.*2022"):
             out = convert(frame, "FX", country="Ethiopia")
         assert pd.isna(out.Expenditure.iloc[0])
+        assert pd.isna(out.Expenditure.iloc[2])
     else:
         out = convert(frame, "FX", country="Ethiopia")
         assert out.Expenditure.iloc[0] == 5.

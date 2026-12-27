@@ -4267,8 +4267,9 @@ post-planting cover's =InterviewDate= is =**CONFIDENTIAL**= on all 2,110.  W5 th
 the post-harvest agriculture cover, which is HOLDER-grain (1,596 rows,
 1,581 households; 13 households on more than one holder row -- the 10
 disagreeing ones are the =GrainCollapseWarning= every read emits).  So
-W5's =interview_date= is the post-harvest visit (Mar-Jul 2022) for 1,475
-of 4,959 households, where W4's is the household-module interview for
+W5's =interview_date= records the post-harvest visit (Mar-Jul 2022) for
+1,474 of 4,959 household-cover households plus one outside that cover.
+W4's is the household-module interview for
 6,762 of 6,770.  The two waves are not measuring the same event.  One W5
 household (=040804088800112044=) is in the post-harvest cover but not the
 household cover, so it has no =v= (the =NullIndexKeyWarning=).
@@ -6995,7 +6996,8 @@ the "If free" sentence; do not read the meaning off the labels.
   above for that table.  W4 has it in small: 9 households with an amount have a 2014
   =interview_date= and so the 2014 rate (19.586 Birr per dollar, not 29.070), and 2 have no date
   and take the nominal 2018 rate (27.429).  In W5, of 2,686 households with an
-  amount, 4 have a 2014 date, and 1,866 have no date and take the nominal 2021 rate (43.734, not
+  amount, 4 have a 2014 date (six amounts now use the 2022 rate under GH #2221),
+  and 1,866 have no date and take the nominal 2021 rate (43.734, not
   51.756).
 
 * 2026-12-21 -- The crop code, served (GH #2133)

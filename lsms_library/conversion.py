@@ -315,9 +315,12 @@ def convert(df: pd.DataFrame, to: str, *, country: str | None = None,
 
     n_missing = int(factor.isna().sum())
     if n_missing:
-        examples = sorted({(c, 2022 if p in proxy_rows else q.year if pd.notna(q) else None)
-                           for p, (c, q, f) in enumerate(zip(countries, qdates, factor_vals))
-                           if pd.isna(f)})[:5]
+        missing = set()
+        for p, (c, q, f) in enumerate(zip(countries, qdates, factor_vals)):
+            if pd.isna(f):
+                year = q.year if pd.notna(q) else None
+                missing.add((c, 2022 if p in proxy_rows else year))
+        examples = sorted(missing, key=lambda pair: (pair[0], pair[1] or 0))[:5]
         warnings.warn(
             f"convert(to={to!r}): no factor for {n_missing} row(s) at/before "
             f"their query date -> NA; e.g. {examples}"
