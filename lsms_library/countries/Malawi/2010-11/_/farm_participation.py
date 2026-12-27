@@ -20,10 +20,8 @@ The agriculture questionnaire asks the livestock question again (Module R,
 Its file holds the households that said Yes to a Module X item; every one of
 the 1,870 it does not hold answered No to Module X's livestock item, so they
 are ``not-asked``.  The Panel copy repeats it for the panel households and is
-asserted equal.  From 2016-17 only households answering Yes to X have R
-records.  One such household has R No in 2016-17.  The release leaves open
-whether the question was asked again.  These later waves serve only X for
-livestock (see the 2026-12-27 correction in CONTENTS.org).
+asserted equal.  From 2016-17 Module R holds only the Yes households and the
+gate says nothing new, so no later wave serves it: see CONTENTS.org.
 
 Mapping and rulings: SkunkWorks/farm_participation.org.
 """

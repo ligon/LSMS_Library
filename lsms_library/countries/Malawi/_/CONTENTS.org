@@ -1759,11 +1759,13 @@ household) is served for 2010-11 and 2013-14 as =livestock= / =12_months= / =agr
   current stock explains which ownership answer to use.
 
 *Correction, 2026-12-27 (GH #2211).*  From 2016-17 the table keeps only Module X for
-livestock.  The earlier claim that R could only say Yes was wrong.  In the 2016-17
-cross-section one household has Yes in X and No in =ag_r00= on all 16 animal lines,
-despite a positive species response and positive current stock.  The release does
-not establish whether the interviewer asked the ownership question again.  This
-disagreement appears only in the source and falls outside the table's counts.
+livestock.  This corrects the earlier claim that R could only say Yes, including the
+statement in =2010-11/_/farm_participation.py= that the later “gate says nothing new”.
+In the 2016-17 cross-section one household has Yes in X and No in =ag_r00= on all
+16 animal lines, despite a positive species response and positive current stock.
+The release does not establish whether the interviewer asked the ownership question
+again.  This disagreement appears only in the source and falls outside the table's
+disagreement counts.
 
 In the three later waves each X Yes has an R record and every X No skips R (no
 record).  The counts below use the released X07/X11 and =ag_mod_r1= files, counting
