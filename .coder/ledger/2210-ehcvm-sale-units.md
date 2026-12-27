@@ -56,4 +56,21 @@ and any new conversion rules outside this change.
 
 ### Phase 3 — verification
 
-Pending implementation and independent checks.
+- Benin `_sale_units` — OK (§§2–5). The two lists recover all 4,881
+  answers, including 2,865 recorded with high codes. A missing answer
+  remains missing and an unlabelled code fails the build.
+- The five wave scripts and registries — OK (§§1–4). Source comparisons
+  included incomplete sales. All 29,119 unit answers reached both the
+  country tables and the assembled Feature. The sale fit retains 29,113
+  of those answers after its own inclusion rule. Five Togo reports still
+  borrow the harvest unit and one Benin report has neither unit.
+- On 106,982 rows the ordered keys, original fields other than `Unit_sold`,
+  later waves and harvest factor frames matched `5d46293a5` by digest.
+  Changes in sold factors and in the sale fit are expected. The five
+  registries and builders change 116 country and 116 wave fingerprints,
+  confined to these five countries. No shared build transform or framework
+  fingerprint changed.
+- `TestFirstRoundSaleUnit` — OK (§§2–5). The source check walks only
+  countries with a panel crosswalk. The focused suite passed 478 tests
+  with no skips, including EHCVM crop-condition checks, Metrology sale
+  tests, kilogram conversions and median-price valuation.
