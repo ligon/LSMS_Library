@@ -77,6 +77,83 @@ by_country = ll.Feature("food_quantities")(["Uganda"], units="iu")
 print(by_country.attrs["iu_coverage"]["Uganda"]["unresolved"])
 ```
 
+## Choose a back-up estimator
+
+Use `Metrology.ladder(inference=...)` to change how the live reader fills
+gaps. Definitions, usable survey totals and country declarations keep
+priority. `allow_inferred=False` skips all price inference, including any
+user function. The choice affects `food_acquired` and `food_quantities`
+with `units="iu"`. It leaves saved fits and the `"kgs"` reader alone.
+
+| Choice | What fills a gap |
+| --- | --- |
+| `"median_price_ratio"` | The current default. The full food price ladder includes estimates specific to a food, estimates across foods and the disclosed non-purchase fallbacks. |
+| `"item_unit"` | Only the food-specific purchase ratios, including the small-sample `item_unit_tight` rule. |
+| A function | Its estimates on the supplied country reports. |
+| A list or tuple | The first available estimate for each report, in the given order. |
+| `None` | No price inference. |
+
+For example, try food-specific purchase ratios first, HCD second and
+the remaining price ratios last. These penalties illustrate a choice
+for a village market. Choose a stable market identifier and penalties
+appropriate to the survey. A village code can change meaning over time.
+
+```python
+from functools import partial
+
+hcd = partial(ll.Metrology.hierarchical_capeau_dercon,
+              market="v", unit="kg", penalties=[(1., 4.)],
+              price_penalties=(8.,))
+policy = ll.Metrology.ladder(inference=["item_unit", hcd, "median_price_ratio"])
+
+erhs = ll.Country("EthiopiaRHS")
+with policy.as_default():
+    rows = erhs.food_acquired(waves=["1997"], units="iu")
+    totals = erhs.food_quantities(waves=["1997"], units="iu")
+print(rows.iu_rung.value_counts())
+```
+
+The block sets the default in the current Python context for both
+`Country` and `Feature`. Leaving the block restores the previous choice.
+An explicit `metrology=policy` on a country or `provider=policy` on a
+Feature takes precedence. To select the original policy inside the
+block use `metrology=ll.Metrology.ladder()`.
+
+A user function receives a copy of the eligible reports across waves.
+It can return a `Metrology` fit on those reports or a Series of positive
+kg equivalents per **one** native unit, on the exact index it received.
+Leave missing estimates as missing so another estimator can try.
+For example, a single policy can select a different model by country.
+
+```python
+import pandas as pd
+
+def local_model(food):
+    if food.attrs["country"] == "EthiopiaRHS":
+        return hcd(food)
+    return pd.Series(float("nan"), index=food.index)
+
+by_survey = ll.Metrology.ladder(inference=[local_model, "median_price_ratio"])
+amounts = by_survey.feature("food_quantities")(["EthiopiaRHS"], units="iu")
+```
+
+Every function sees the same original evidence, including exact sizes
+and unpriced requests. Earlier guesses never become new observations.
+The live reader excludes unusable counts, ambiguous or missing units,
+volumes, conflicting weights, country vetoes and incomplete index keys
+from functions. An “other, specify” unit can describe different containers
+on different reports. The reader keeps that report’s own weight but
+excludes the unit from price inference. The built-in ratio can still
+serve a report with a missing village. The reader preserves the original
+rows throughout.
+Use `iu_rung` to identify a particular estimate. A price equivalent can
+differ from physical mass because of quality or a bulk discount.
+
+These calls fit anew. For repeated analysis on fixed evidence, use a
+saved fit as described below. The paired comparison in
+`bench/research/metrology_inference.md` covers the existing ratios,
+HCD and the proposed order of back-ups.
+
 ## Fit prices and unit equivalents
 
 A `Metrology` result fixes the evidence, the estimates and any attached

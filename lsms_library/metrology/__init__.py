@@ -332,14 +332,23 @@ class Metrology:
         return self._identified(out, meta)[list(rows) + MEASURES]
 
     @staticmethod
-    def ladder():
-        """Use the live country ladder for food in international units.
+    def ladder(*, inference="median_price_ratio"):
+        """Choose how live food IU reads fill gaps after physical evidence.
 
-        This provider reads the current country tables. It has no saved
-        fit ID. It is the default for ``units='iu'`` without a provider.
+        The default uses the existing price ratios. Use "item_unit" for
+        purchase-based item-specific ratios only, None for no inference,
+        or pass a function of the supplied food reports. Return a Series
+        of kg per native unit on the same index, or a Metrology fit on
+        those reports. Missing predictions leave a gap. A list or tuple
+        tries each estimator in order on remaining gaps.
+
+        Use the result as the Country metrology= argument, a Feature
+        provider, or in ``with ladder.as_default():`` for a local default.
+        A live ladder has no saved fit ID.
         """
         from ._food import FoodLadder
-        return FoodLadder()
+        from ._inference import choices
+        return FoodLadder(choices(inference))
 
     @staticmethod
     def capeau_dercon(food, *, unit=None, country=None, currency=None, market=None,
