@@ -504,7 +504,8 @@ def test_niger_community_prices_serve_999_grams():
     """The built table: 999 g readings are served (2011-12 18: the 20 native
     gram cells, less P2 rows 13540 and 13541, which are the same line, and
     less grappe 2's petrol, decoded under item J (a) on 2026-12-22; 2014-15
-    8), and no Kg or Unite reading of 999 is served."""
+    8 in visit 1 and 2 more in visit 2), and no Kg or Unite reading of
+    999 is served."""
     import warnings
     import lsms_library as ll
     with warnings.catch_warnings():
@@ -512,8 +513,12 @@ def test_niger_community_prices_serve_999_grams():
         df = ll.Country('Niger').community_prices(waves=['2011-12', '2014-15'])
     flat = df.reset_index()
     at = flat[flat['Quantity'].eq(999)]
-    got = at.groupby(['t', 'u']).size().to_dict()
+    second = at['t'].eq('2014-15') & at['visit'].eq(2)
+    got = at[~second].groupby(['t', 'u']).size().to_dict()
     assert got == {('2011-12', 'Gramme'): 18, ('2014-15', 'Gramme'): 8}, got
+    assert at.loc[second, 'u'].tolist() == ['Gramme'] * 2
+    assert at.groupby(['t', 'u']).size().to_dict() == {
+        ('2011-12', 'Gramme'): 18, ('2014-15', 'Gramme'): 10}
     assert not at['u'].isna().any()   # the missing-unit electricity 999 is not served
     assert not flat['Quantity'].isin([9998, 9997]).any()
 
