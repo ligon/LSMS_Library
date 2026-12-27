@@ -64,6 +64,8 @@ def _run(monkeypatch, *, missing=False, unit_map=None):
         assert role[0] == 's16b_me_bfa2018.dta'
         return (labelled if convert_categoricals else numeric).copy()
 
+    from tests.s16b_oracle import invented_s16b
+    invented_s16b(monkeypatch, 'Burkina_Faso', '2018-19')
     monkeypatch.setattr(local_tools, 'get_dataframe', source)
     monkeypatch.setattr(local_tools, 'get_categorical_mapping',
                         lambda *, tablename, **kwargs: maps[tablename])

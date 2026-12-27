@@ -30,6 +30,7 @@ import lsms_library.local_tools as tools
 from lsms_library.ehcvm import (derive_unknown_manure_total, served_unit_labels,
                                 stamp_unknown_manure_total)
 from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library.s16b_corrections import correct_s16b, stamp_s16b
 from mapping import UNKNOWN_MANURE_TOTAL_EXCEPTIONS, household_ids
 
 CROP_NA = '(not crop-specific)'
@@ -51,6 +52,8 @@ def _units(series):
 
 src = get_dataframe('../Data/s16b_me_ben2021.dta', convert_categoricals=True)
 codes = get_dataframe('../Data/s16b_me_ben2021.dta', convert_categoricals=False)
+# GH #2214. Check the reviewed source lines before mapping units.
+codes, src, reviewed = correct_s16b(codes, src, country='Benin', wave='2021-22')
 s16a = get_dataframe('../Data/s16a_me_ben2021.dta', convert_categoricals=False)
 
 applied = (codes['s16bq02'] == 1).values
@@ -92,4 +95,5 @@ assert duplicated.empty, (
     f'plot_inputs 2021-22: {len(duplicated)} duplicate tuples on (t, i, input, crop, u): '
     'two reported input lines collide on one key.  Split the bucket in '
     'harmonize_seed_crop rather than letting a row disappear.')
+df = stamp_s16b(df, reviewed, country='Benin', wave='2021-22')
 to_parquet(df, 'plot_inputs.parquet')

@@ -310,7 +310,9 @@ class TestReleased:
 
     def test_exactly_the_ruled_rows_are_marked_and_corrected(self):
         served = _served()
-        marked = served[served["Derivation"].notna()]
+        # The s16b line corrections of questions 35 / 41 (::plot_inputs::..., GH #2214 part 2)
+        # carry keys of their own, on other lines: tests/test_gh2214_s16b_corrections.py.
+        marked = served[served["Derivation"].isin([SACK, HERBICIDE]).fillna(False)]
         assert len(marked) == 17
         assert marked["Derivation"].value_counts().to_dict() == {SACK: 16, HERBICIDE: 1}
         got = {}
@@ -365,6 +367,7 @@ class TestReleased:
 
     def test_no_other_row_is_marked_in_any_wave(self):
         served = _served()
-        marked = served["Derivation"].notna()
+        keys = served["Derivation"].astype("string").fillna("").str.split("+")
+        marked = keys.map(lambda k: bool({SACK, HERBICIDE} & set(k))).astype(bool)
         assert set(served.index.get_level_values("t")[marked]) == {"2018-19", "2021-22"}
         assert int(marked.sum()) == len(RULED)

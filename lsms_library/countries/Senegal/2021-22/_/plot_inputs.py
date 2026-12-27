@@ -10,6 +10,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / '_'))
 
 from lsms_library.ehcvm import derive_unknown_manure_total, stamp_unknown_manure_total
+from lsms_library.s16b_corrections import correct_s16b, stamp_s16b
 from lsms_library.local_tools import get_dataframe, get_categorical_mapping, to_parquet
 from senegal import i
 from s16b_2021 import s16b_plot_inputs
@@ -21,6 +22,8 @@ def build():
         **{'Preferred Label': 'Preferred Label'})
         for name in ('harmonize_input', 'harmonize_seed_crop', 'u')}
     raw = get_dataframe('../Data/s16b_me_sen2021.dta', convert_categoricals=False)
+    # GH #2214. Check the reviewed source lines before mapping units.
+    raw, reviewed = correct_s16b(raw, country='Senegal', wave='2021-22')
     frame = s16b_plot_inputs(raw, household_id=i,
                             input_map=maps['harmonize_input'],
                             seed_crop_map=maps['harmonize_seed_crop'], unit_map=maps['u'])
@@ -30,6 +33,7 @@ def build():
     s16a = get_dataframe('../Data/s16a_me_sen2021.dta', convert_categoricals=False)
     frame = stamp_unknown_manure_total(frame, derive_unknown_manure_total(frame, s16a),
                                        'Senegal')
+    frame = stamp_s16b(frame, reviewed, country='Senegal', wave='2021-22')
     to_parquet(frame, 'plot_inputs.parquet')
 
 

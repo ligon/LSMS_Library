@@ -6466,6 +6466,20 @@ Niger, Senegal and Togo 2021-22 (=lsms_library.ehcvm.derive_unknown_manure_total
 coded parcel; this household is its test case for that condition
 (=tests/test_gh2343_manure_total_98.py=).  No Burkina Faso table changes.
 
+* 2026-12-26 -- Reviewed household units in =plot_inputs= (GH #2214)
+
+The manure total of 98 above stands. Separate review of 16B changes
+74 household records in 2018-19 and one in the 2021-22 panel. There
+are 39 fertilizer purchases and 34 uses counted as 50 kg sacks, 12
+changes to kilogram units and 24 crop protection quantities read as
+litres. The original 2021-22 transport fields, parcel quantities in
+16A, gifts and payments stay as filed. The household amounts are on
+=Farm-level= rows. Adding them to parcels would count uses twice.
+
+These are line-specific inferences. =Derivation= identifies each
+operation and =Country.derivation_inputs= returns the original answers.
+See =.coder/ledger/sweep-ehcvm-sack-units-20261224.md= for the evidence.
+
 * 2026-12-24 -- 2014: a reported =Y09C= far from its sack's stated mass is refused (GH #2216)
 
 =harvest_kg_factors= now also refuses a reported =KgFactor= (and =KgFactor_sold=)

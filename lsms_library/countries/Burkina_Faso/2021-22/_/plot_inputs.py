@@ -14,11 +14,12 @@ from lsms_library.ehcvm import served_unit_labels
 from lsms_library._parcel_operand import attach_wave, capture_wave
 from lsms_library.local_tools import (get_dataframe, to_parquet,
                                       get_categorical_mapping, format_id)
+from lsms_library.s16b_corrections import correct_s16b, stamp_s16b
 from burkina_faso import (i, ehcvm_s16a_plot_inputs,
                           ehcvm_plot_inputs_with_parcels)
 from s16b_2021 import build_s16b_candidate
 
-def _write_wave(frame, filename):
+def _write_wave(frame, filename, *, reviewed):
     # The Country read-time table named 'u' does not reach these payload
     # columns. Use the same vocabulary, retaining their independent roles.
     for column in ('Unit_purchased', 'Unit_received_as_gift'):
@@ -31,11 +32,12 @@ def _write_wave(frame, filename):
     parcels = ehcvm_s16a_plot_inputs(parcel_source, '2021-22')
     # Keep sanctioned caller inference in this wave, not the country helper.
     frame = ehcvm_plot_inputs_with_parcels(frame, parcels)
+    frame = stamp_s16b(frame, reviewed, country='Burkina_Faso', wave='2021-22')
     attach_wave(frame, source_evidence, country='Burkina_Faso',
                 wave='2021-22', table='plot_inputs')
     return to_parquet(frame, filename)
 
 
-build_s16b_candidate(read=get_dataframe, write=_write_wave,
+build_s16b_candidate(read=get_dataframe, write=_write_wave, correct=correct_s16b,
                      get_map=get_categorical_mapping, id_fn=i, format_id=format_id,
                      source_path='../Data/Panel/s16b_me_bfa2021.dta')

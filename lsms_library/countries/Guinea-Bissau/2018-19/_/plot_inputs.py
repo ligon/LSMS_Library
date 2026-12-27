@@ -53,6 +53,7 @@ import pandas as pd
 
 import lsms_library.local_tools as tools
 from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library.s16b_corrections import correct_s16b, stamp_s16b
 
 
 # Sentinel for the `crop` index level on input rows that are NOT
@@ -175,6 +176,8 @@ def _finish_plot_inputs(df, t):
 
 src = get_dataframe('../Data/s16b_me_gnb2018.dta', convert_categoricals=True)
 srcn = get_dataframe('../Data/s16b_me_gnb2018.dta', convert_categoricals=False)
+# GH #2214. Check the reviewed source lines before mapping units.
+srcn, src, reviewed = correct_s16b(srcn, src, country='Guinea-Bissau', wave='2018-19')
 
 input_map = _safe_map('harmonize_input')        # the three inorganic labels (GH #1107)
 unit_map = _safe_map('u')                        # present in GNB
@@ -222,4 +225,5 @@ assert len(df) > 0, 'plot_inputs 2018-19 produced no rows'
 # GH #323: a label table that made two reported line-items share a key would let
 # the framework's collapse destroy one.  Fail the build instead (Togo's guard).
 assert df.index.is_unique, 'plot_inputs 2018-19: (t, i, input, crop, u) is not unique'
+df = stamp_s16b(df, reviewed, country='Guinea-Bissau', wave='2018-19')
 to_parquet(df, 'plot_inputs.parquet')

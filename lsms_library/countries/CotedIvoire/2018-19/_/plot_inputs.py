@@ -44,6 +44,7 @@ from cotedivoire import (derive_fertilizer_payment_at_sack_price,
                          derive_herbicide_purchase_thousandfold)
 from lsms_library.ehcvm import served_unit_labels
 from lsms_library.local_tools import get_dataframe, to_parquet, format_id, get_categorical_mapping
+from lsms_library.s16b_corrections import correct_s16b, stamp_s16b
 
 
 # Sentinel for the `crop` index level on non-crop-specific input rows.  A
@@ -133,6 +134,8 @@ def _finish_plot_inputs(df, t):
 
 src = get_dataframe('../Data/Menage/s16b_me_CIV2018.dta', convert_categoricals=True)
 srcn = get_dataframe('../Data/Menage/s16b_me_CIV2018.dta', convert_categoricals=False)
+# GH #2214. Check the reviewed source lines before mapping units.
+srcn, src, reviewed = correct_s16b(srcn, src, country='CotedIvoire', wave='2018-19')
 
 input_map = _label_map('harmonize_input')
 unit_map = _label_map('u')
@@ -186,4 +189,5 @@ assert dups.empty, (
     f"CotedIvoire plot_inputs 2018-19: {len(dups)} duplicate tuple(s) on "
     "(t, i, input, crop, u); distinct reported input identities collide"
 )
+df = stamp_s16b(df, reviewed, country='CotedIvoire', wave='2018-19')
 to_parquet(df, 'plot_inputs.parquet')

@@ -300,7 +300,7 @@ class TestServed:
 
     @pytest.mark.parametrize('country', sorted(FILES))
     def test_every_other_line_is_served_as_released(self, country):
-        """Every served s16b line, household by household, against the released file.
+        """Every served s16b line, household by household, after the #2214 adjustments.
 
         Review of PR #2394 (finding 1): the registry says every other row equals the released
         ``s16bq03a``, which counting 98s and 99s does not check (blanking every 100 in Senegal
@@ -315,7 +315,9 @@ class TestServed:
         """
         from collections import Counter
         frame, _ = _served(country)
-        b = _applied(_read(country, 's16b_me_{tag}.dta', convert_categoricals=False))
+        from tests.s16b_oracle import reviewed_answers
+        raw = _read(country, 's16b_me_{tag}.dta', convert_categoricals=False)
+        b = _applied(reviewed_answers(raw, country, WAVE))
         a = _read(country, 's16a_me_{tag}.dta', convert_categoricals=False)
         hit = pd.to_numeric(a['s16aq24a'], errors='coerce').eq(98)
         coded = set(zip(a.loc[hit, 'grappe'], a.loc[hit, 'menage']))

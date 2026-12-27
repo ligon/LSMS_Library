@@ -54,6 +54,8 @@ def test_actual_wrapper_helper_writer_resolves_private_wave_and_keeps_payload(mo
         writes.append(frame.copy(deep=True))
         path.write_bytes(b'inert private parquet-leaf witness')
 
+    from tests.s16b_oracle import invented_s16b
+    invented_s16b(monkeypatch, 'Burkina_Faso', '2021-22')
     monkeypatch.setattr(local_tools, 'get_dataframe', invented_leaf)
     monkeypatch.setattr(pd.DataFrame, 'to_parquet', parquet_leaf)
     # Outside a table call, to_parquet stamps the missing-code reports this

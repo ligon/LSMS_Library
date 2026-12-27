@@ -571,7 +571,16 @@ def test_actual_driver_extraction_uses_own_sources_and_refuses_before_write(adap
         return household
 
     path = COUNTRY / wave / '_/plot_inputs.py'
+    def correct(data, **scope):
+        assert scope == dict(country='Mali', wave=wave)
+        return data, ()
+
+    def mark(frame, reviewed, **scope):
+        assert scope == dict(country='Mali', wave=wave) and reviewed == ()
+        return frame
+
     ns = _extract(path, ['build'], {'get_dataframe': getter, 'to_parquet': writer,
+        'correct_s16b': correct, 'stamp_s16b': mark,
         'applied_s16b_lines': applied, 'derive_unknown_manure_total': derive,
         'stamp_unknown_manure_total': stamp,
         'household_id': formatters[wave], 's16b_plot_inputs_for_wave': module.s16b_plot_inputs_for_wave,

@@ -45,6 +45,7 @@ import pandas as pd
 import lsms_library.local_tools as tools
 from lsms_library.ehcvm import served_unit_labels
 from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library.s16b_corrections import correct_s16b, stamp_s16b
 
 
 # See _finish_plot_inputs: a non-null token keeps non-crop-specific rows from
@@ -149,6 +150,8 @@ def _finish_plot_inputs(df, t):
 
 src = get_dataframe('../Data/s16b_me_sen2018.dta', convert_categoricals=True)
 srcn = get_dataframe('../Data/s16b_me_sen2018.dta', convert_categoricals=False)
+# GH #2214. Check the reviewed source lines before mapping units.
+srcn, src, reviewed = correct_s16b(srcn, src, country='Senegal', wave='2018-19')
 
 input_map, unit_map, seed_crop_map = _input_maps()
 
@@ -195,4 +198,5 @@ assert dups.empty, (
     f"Senegal plot_inputs 2018-19: {len(dups)} duplicate tuple(s) on "
     "(t, i, input, crop, u); distinct reported input identities collide"
 )
+df = stamp_s16b(df, reviewed, country='Senegal', wave='2018-19')
 to_parquet(df, 'plot_inputs.parquet')

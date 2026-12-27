@@ -165,7 +165,8 @@ def adapt_s16b_2021(source, *, cards, input_map, seed_crop_map, unit_map,
     return out
 
 
-def build_s16b_candidate(*, read, write, get_map, id_fn, format_id, source_path=SOURCE):
+def build_s16b_candidate(*, read, write, get_map, id_fn, format_id, source_path=SOURCE,
+                         correct=None):
     """Minimal injected driver; only explicit caller-provided IO leaves run.
 
     The own2021 wave wrapper supplies sanctioned leaves. Pure controls supply
@@ -183,9 +184,12 @@ def build_s16b_candidate(*, read, write, get_map, id_fn, format_id, source_path=
                           **{'Preferred Label': 'Preferred Label'})
             for name in ('harmonize_input', 'harmonize_seed_crop', 'u')}
     source = read(source_path, convert_categoricals=False)
+    evidence = {}
+    if correct is not None:
+        source, evidence['reviewed'] = correct(source, country='Burkina_Faso', wave='2021-22')
     out = adapt_s16b_2021(source, cards=cards,
                          input_map=maps['harmonize_input'],
                          seed_crop_map=maps['harmonize_seed_crop'],
                          unit_map=maps['u'], id_fn=id_fn)
-    write(out, 'plot_inputs.parquet')
+    write(out, 'plot_inputs.parquet', **evidence)
     return out

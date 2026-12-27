@@ -24,7 +24,9 @@ on their own (test_damaged_households_keep_only_their_own_amounts).
 
 ``TestConfig`` and ``TestFinalize`` read no survey file.  ``TestOracle`` (``requires_s3``)
 compares the served column with the source files, on the s16b cells household by household;
-it pins no count but the 9,999 payments the rulings name (NINES).
+it pins the 9,999 payments the rulings name (NINES). The comparison applies
+the separate decisions on sacks, unit codes and the hundredfold payment to
+the recorded answers by position before grouping by household.
 """
 from __future__ import annotations
 
@@ -165,6 +167,8 @@ def _oracle_cell(country, wave):
         recorded = pd.to_numeric(raw["s16bq09c"], errors="coerce")
         if country == "CotedIvoire":
             raw = _civ_corrected(raw, wave)
+        from tests.s16b_oracle import reviewed_answers
+        raw = reviewed_answers(raw, country, wave)
         value = pd.to_numeric(raw["s16bq09c"], errors="coerce")
         if (country, wave) == ("CotedIvoire", "2021-22"):
             # The script's own rule: fewer than 24 distinct input codes in a household.
@@ -355,6 +359,9 @@ class TestOracle:
         raw, gate, served = cell["raw"], cell["gate"], cell["served"]
         labels = get_dataframe(str(ROOT / "Benin" / "2021-22" / S16B["Benin", "2021-22"]),
                                convert_categoricals=True)
+
+        from tests.s16b_oracle import reviewed_answers
+        labels = reviewed_answers(labels, "Benin", "2021-22", labels=True)
 
         def spelled(column):
             text = labels[column].astype("string").str.strip().str.replace(

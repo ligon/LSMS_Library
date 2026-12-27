@@ -42,6 +42,8 @@ class TestServed:
     def frames(self):
         s16b = get_dataframe(countries_root() / "Benin" / WAVE / "Data" / "s16b_me_ben2018.dta",
                              convert_categoricals=False)
+        from tests.s16b_oracle import reviewed_answers
+        s16b = reviewed_answers(s16b, 'Benin', WAVE)
         s16b = s16b[s16b["s16bq02"] == 1]
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -72,6 +74,8 @@ class TestServed:
         _, p = frames
         path = countries_root() / "Benin" / WAVE / "Data" / "s16b_me_ben2018.dta"
         labels = get_dataframe(path, convert_categoricals=True)
+        from tests.s16b_oracle import reviewed_answers
+        labels = reviewed_answers(labels, 'Benin', WAVE, labels=True)
         labels = labels[(get_dataframe(path, convert_categoricals=False)["s16bq02"] == 1).to_numpy()]
         u = set(p.index.get_level_values("u").astype(str))
         for col, raw in (("Unit_purchased", "s16bq09b"), ("Unit_received_as_gift", "s16bq07b")):

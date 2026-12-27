@@ -147,6 +147,18 @@ NOTE_SEP = '; '
 #: not prices nobody else.  ``own``: corrected from the household's own answers, or a change of
 #: label, so still its own evidence.  ``not-a-payment``: the key speaks of the quantity used.
 PAYMENT_CLASSES = {
+    # EHCVM section 16B. Use corrections leave payments alone. Unit
+    # corrections interpret the household's own answers. Keep the uncertain
+    # payment and both implausible prices out of the pool for other farms.
+    '::plot_inputs::use-in-50kg-sacks': 'not-a-payment',
+    '::plot_inputs::use-from-plot-sacks': 'not-a-payment',
+    '::plot_inputs::use-unit-read-as-kilogram': 'not-a-payment',
+    '::plot_inputs::use-tonne-read-as-litre': 'not-a-payment',
+    '::plot_inputs::purchase-in-50kg-sacks': 'own',
+    '::plot_inputs::purchase-unit-read-as-kilogram': 'own',
+    '::plot_inputs::purchase-tonne-read-as-litre': 'own',
+    '::plot_inputs::payment-hundredfold': 'estimated',
+    '::plot_inputs::purchase-prices-no-other-household': 'suspect',
     'Mali::plot_inputs::tonne-code-reunited': 'own',
     'Mali::plot_inputs::tonne-code-withheld': 'own',
     'Mali::plot_inputs::organic-total-98-unknown': 'not-a-payment',

@@ -187,6 +187,8 @@ def test_fabricated_marginals_and_complete_ordinal_keys(driver):
 
 
 def test_actual_two_source_driver_keep_households_exact(driver, monkeypatch):
+    from tests.s16b_oracle import invented_s16b
+    invented_s16b(monkeypatch, "Mali", WAVE)
     farm = public_native(WAVE)
     parcel = raw(dict(s16aq27=1, s16aq29d1=10, s16aq29d2=1, s16aq22=1))
     for field, value in {'s16aq47': 1, 's16aq45': 1, 's16aq09a': 1,

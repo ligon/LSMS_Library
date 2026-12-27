@@ -2118,6 +2118,20 @@ and =Feature('plot_inputs')='s other columns.  The wave scripts are build inputs
 their wave, so 23 of 23 =Country._table_cache_hash= and 46 of 46 =Wave._input_hash= move; no other
 country, 0 =build_transforms_fingerprint=.
 
+* 2026-12-26 -- Reviewed household units in =plot_inputs= (GH #2214)
+
+The earlier payment and manure notes describe the original quantities.
+There are 38 reviewed 16B records in 2018 (=Data1=) and 27 in 2021-22.
+On 32 purchases and 15 uses the number counts 50 kg sacks. Eleven
+changes concern kilogram units and 22 herbicide or pesticide quantities
+are read as litres. One 2021-22 urea use takes the count of sacks from
+the 16A plots. A urea amount recorded in =Charrette= now contributes
+to a household nitrogen total. No gift or payment changes.
+
+These are line-specific inferences. =Derivation= identifies each
+operation and =Country.derivation_inputs= returns the original answers.
+See =.coder/ledger/sweep-ehcvm-sack-units-20261224.md= for the evidence.
+
 * 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
 
 =Derivation= now carries a registry key (=lsms_library/derivations.yml=); no served

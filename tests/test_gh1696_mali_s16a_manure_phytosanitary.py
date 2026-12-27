@@ -150,6 +150,8 @@ def test_missing_household_field_duplicate_keys_and_empty_placeholders(mali, sou
 @pytest.fixture
 def wave_io(mali, source, monkeypatch):
     """Exact source routing with fabricated frames. No provider is called."""
+    from tests.s16b_oracle import invented_s16b
+    invented_s16b(monkeypatch, "Mali", WAVE)
     household = public_native(WAVE)
     household.attrs = {'fabricated': {'answers': [True, None]}}
     # This fixture's 12003 household overlaps the invented parcels.
