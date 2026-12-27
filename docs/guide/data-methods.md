@@ -32,7 +32,7 @@ Use the dictionary form to target other mapped columns or index levels.
 | `units=` | `food_prices`, `food_quantities`, `food_acquired`, `crop_expenditures` | price or quantity basis. On acquisitions and `crop_expenditures` only `'iu'` is available |
 | `view=` | `crop_expenditures` | `'households'` (default) or `'purchases'`, one row per recorded purchase; see [crop input costs](crop-expenditures.md) |
 | `metrology=` | `food_acquired` and `food_quantities` with `units='iu'`, plus `crop_expenditures` | For food, [choose a live estimator](metrology.md#choose-a-back-up-estimator) or use the reports from a [saved fit](metrology.md#fit-prices-and-unit-equivalents). For `crop_expenditures`, use prices or unit sizes from a fit. |
-| `allow_inferred=` | the same two IU views | include price equivalents (default) or restrict to physical conversions |
+| `allow_inferred=` | the same two IU views | set to `False` to exclude price equivalents and any borrowing requested on the live ladder |
 | `volume_as_mass=` | `food_prices`, `food_quantities` | approximate litres as kg outside IU mode |
 | `currency=` | monetary tables | attach the ISO 4217 code as `'index'` or `'column'` |
 | `numeraire=` | monetary tables | convert monetary columns to a common numeraire |
@@ -254,7 +254,8 @@ metrology : Metrology or Metrology.ladder(), optional
     With units='iu', select a pinned fit or a live food ladder.
     By default use the current ladder over all waves.
 allow_inferred : bool, optional
-    Set False with units='iu' to exclude economic equivalents.
+    Set False with units='iu' to exclude economic equivalents
+    and any borrowing selected on the live ladder.
     International units always keep litres separate from kg.
 units : {'kgs', 'units', 'iu'}, optional
     Quantity basis.  Default ``'kgs'`` (kilograms

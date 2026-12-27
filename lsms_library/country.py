@@ -12276,7 +12276,7 @@ class Country:
                             # A separate read-time view keeps this option out of
                             # the build dependencies of nutrition scripts (#1509).
                             transform_fn = ladder.apply
-                            transform_kwargs['country'] = self.name
+                            transform_kwargs['country'] = self
                             transform_kwargs['allow_inferred'] = allow_inferred
                         else:
                             if units is not None:
@@ -12632,7 +12632,7 @@ class Country:
                                 reports = self._serve_with_proven_empty_visits(
                                     None if pool else waves, name, currency=currency)
                             result = ladder.apply(
-                                reports, country=self.name, serve_waves=waves if pool else None,
+                                reports, country=self, serve_waves=waves if pool else None,
                                 unit_kg=self._unit_kg_factors(),
                                 no_kg=self._no_kg_factor_cells(),
                                 allow_inferred=allow_inferred)
@@ -12895,7 +12895,8 @@ class Country:
                     "    With units='iu', select a pinned fit or a live food ladder.\n"
                     "    By default use the current ladder over all waves.\n"
                     "allow_inferred : bool, optional\n"
-                    "    Set False with units='iu' to exclude economic equivalents.\n"
+                    "    Set False with units='iu' to exclude economic equivalents\n"
+                    "    and any borrowing selected on the live ladder.\n"
                     "    International units always keep litres separate from kg.\n"
                 )
             if name in {'food_prices', 'food_quantities'}:
