@@ -106,7 +106,7 @@ def _finish_crop_production(df, t):
     df['u'] = df['u'].astype('string')
     df = df[df['crop'].notna()]
     keep = ['t', 'i', 'plot_id', 'crop', 'u', 'condition', 'Quantity',
-            'Quantity_sold', 'Value_sold', 'harvest_month', 'intercropped',
+            'Quantity_sold', 'Unit_sold', 'Value_sold', 'harvest_month', 'intercropped',
             'condition_native']
     df = df[[c for c in keep if c in df.columns]]
     df['condition'] = df['condition'].astype('string')
@@ -145,6 +145,7 @@ df = pd.DataFrame({
     'condition_native': _crop_condition_labels(src['s16cq12c']).values,
     'Quantity':      src['s16cq12a'].values,
     'Quantity_sold': src['s16cq16a'].values,
+    'Unit_sold':     _label_map(src['s16cq16b'], unit_map).values,
     'Value_sold':    src['s16cq17'].values,
     'intercropped':  intercropped.values,
 })

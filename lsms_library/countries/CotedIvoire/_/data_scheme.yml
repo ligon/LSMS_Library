@@ -227,8 +227,8 @@ Data Scheme:
     # 2021-22 (GH #1697) splits the module: s16c holds the harvest and s16d, with no
     # plot, the dispositions.  A sale goes on the household's single harvest row for the
     # crop, keyed hh-crop-sale-single-row, else on one row with plot_id = 'Farm-level' and
-    # u = 'Unknown' (option (d), @ligon 2026-11-03).  Unit_sold is the sold unit there;
-    # 2018-19's sold unit is not read, so it is NA on 2018-19.  s16cq16a is filled only on
+    # u = 'Unknown' (option (d), @ligon 2026-11-03).  Unit_sold records the sale unit in both waves.
+    # In 2018-19 it comes from s16cq16b.  In 2021-22 s16cq16a is filled only on
     # unfinished rows: those are keyed harvest-to-date, and a finished crop's total comes
     # from s16d under harvest-from-dispositions (GH #1437's rule).  condition reads
     # s16cq16d through 2021-22/_/categorical_mapping.org.

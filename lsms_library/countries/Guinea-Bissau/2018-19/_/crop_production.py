@@ -107,7 +107,7 @@ def _finish_crop_production(df, t):
     df['u'] = df['u'].astype('string')
     df = df[df['crop'].notna()]
     keep = ['t', 'i', 'plot_id', 'crop', 'u', 'Quantity',
-            'Quantity_sold', 'Value_sold', 'harvest_month', 'intercropped']
+            'Quantity_sold', 'Unit_sold', 'Value_sold', 'harvest_month', 'intercropped']
     df = df[[c for c in keep if c in df.columns]]
     df = df.set_index(['t', 'i', 'plot_id', 'crop', 'u'])
     return df
@@ -139,6 +139,7 @@ df = pd.DataFrame({
     'u':             _unit_labels(src['s16cq12b'], unit_map).values,
     'Quantity':      src['s16cq12a'].values,
     'Quantity_sold': src['s16cq16a'].values,
+    'Unit_sold':     _unit_labels(src['s16cq16b'], unit_map).values,
     'Value_sold':    src['s16cq17'].values,
     'intercropped':  intercropped.values,
 })
