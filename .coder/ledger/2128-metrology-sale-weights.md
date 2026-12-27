@@ -55,4 +55,21 @@ were approved on 27 December 2026.
 
 ### Phase 3 — verification
 
-Pending implementation and verification.
+- `_with_harvest_checks` and `Metrology.measurements` — OK (§§1–5).
+  The alignment uses all the sale index levels. It keeps the underlying
+  survey check separate, leaving its flag missing when the comparison was
+  with a volume or an overriding declaration. The saved fit is unchanged.
+- The four sale regression tests — OK (§4). They include a sale per sack
+  with a refused harvest weight of 100 kg per gram, a retained factor of
+  one for a 100 kg sack, two countries sharing local coordinates, missing
+  and duplicate keys, a reversed index and a round trip through a fit file.
+- Country checks on Uganda, Burkina Faso and Mali reproduced all 68,041
+  reports. In a separate pooled run on 263,683 harvests, withholding every
+  fifth household gave 12,989 sale comparisons. Checked the annotations
+  against a separate full-key join, including filtered and reversed inputs.
+  This compares measurements on a common key. We make no claim that a
+  sale price identifies which harvest weight is correct.
+- The Malawi guide example gave 5,187 held-out comparisons on 38,987
+  sales. The API audit and 388 tests passed with no skips. The hash census
+  against `5d46293a5` found no changes in 601 country and 2,578 wave entries,
+  56 build fingerprints or 38 framework import fingerprints.
