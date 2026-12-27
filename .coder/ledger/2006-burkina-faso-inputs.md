@@ -46,4 +46,24 @@ comparison alone cannot identify a corrected amount or establish nonresponse.
 
 ### Phase 3 — verification
 
-Pending the released-data checks.
+- **OK (§§2–4)**. The `emc` fixture compares the requested fields with and
+  without missing-code decoding. All 138,242 records agree.
+- **OK (§§3–4)**. `test_use_and_purchase_skips_overlap` reproduces the five
+  positive payments after Non and distinguishes six after a blank W8, two
+  quantities without a payment after Non and one payment after Non to both
+  W2 and W8. Repeated household/input keys contribute no W9 details.
+- **OK (§5)**. `test_positive_amounts_after_non` checks three within-household
+  matches across inputs and the 65 same-input, same-unit, same-quantity
+  comparisons for the largest amount. No record was reassigned or dropped.
+- **OK (§5)**. Joint command on `72fea6fe1` (76 passed, no skips, three
+  warnings from Google API Core and pandas).
+
+```sh
+python -m pytest -n 2 --dist=loadfile --timeout=1200 --timeout-method=thread \
+  -q -ra --tb=line --show-capture=no tests/test_malawi_input_payments.py \
+  tests/test_burkina_faso_2014_input_payments.py
+```
+
+The cache comparison with `5d46293a5` found no change in 601 country entries,
+2,578 wave entries (including 30 nulls), 56 transform fingerprints or 38
+framework import fingerprints. Neither run reported an error.
