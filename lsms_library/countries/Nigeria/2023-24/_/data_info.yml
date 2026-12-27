@@ -16,6 +16,25 @@ Wave: 2023-24
 # and the "Sampling Design" section of ../../_/CONTENTS.org (the composite
 # state/lga/ea `v`, GH #323, and the `moved-{hhid}` singleton are unchanged).
 
+labor:
+    # Section 4A. Q42 gives the status on the job paid in Q47 (GH #2275).
+    file:
+        - Post Planting Wave 5/Household/sect4a_plantingw5.dta: {t: '2023Q3'}
+        - Post Harvest Wave 5/Household/sect4a_harvestw5.dta: {t: '2024Q1'}
+    converted_categoricals: false
+    idxvars: {t: hhid, i: hhid, pid: indiv}
+    myvars:
+        recent: s4aq4
+        status: s4aq42
+        screen: s4aq51
+        employer: s4aq52
+        apprentice: s4aq53
+        amount: s4aq47
+        period: s4aq47_tunit
+        extra: s4aq48
+        benefit: s4aq49a
+        span: s4aq49b
+
 individual_education:
     # GH #171: highest education level completed per household member.
     # Post-harvest section 2 (sect2_harvestw5) s2q9, full coverage.  The

@@ -4863,6 +4863,88 @@ is only what a public release ships.  Togo's =Data1/= was read by hand.  Evidenc
   =interview_status= (panel and visit pattern), Albania =OUTCOME= / =m1_q24=
   (individuals).
 
+* 2026-12-27 -- Main jobs and pay in both W4 and W5 visits (GH #2275)
+
+=Country('Nigeria').labor()= and =Feature('labor')(['Nigeria'])= give
+one =main= job per recorded member and visit. Keep =t= with =i=, =v=,
+=pid= and =job=. The two interviews can refer to different jobs. The
+earlier surveys have different employer lists and job gates and need
+separate review. The one-visit =people_last7days= series below is
+unchanged.
+
+| Visit  | Jobs | Positive wages with period | Zero | Wage blank | Other jobs | Additional wage payments |
+|--------+------+----------------------------+------+------------+------------+--------------------------|
+| 2018Q3 | 1424 |                       1418 |    4 |          2 |          0 |              172 in kind |
+| 2019Q1 | 1525 |                       1520 |    4 |          1 |          0 |                266 mixed |
+| 2023Q3 | 9219 |                       1338 |  110 |          0 |       7771 |                326 mixed |
+| 2024Q1 | 7772 |                       1424 |   75 |          0 |       6273 |                237 mixed |
+
+** Which job was paid
+
+In W4, section 3 opens the main wage job at Q12b1 (=JobScreen=).
+It agrees with Q4 for all 54,164 people, including 44,231 No and 6,984
+blank answers. Q15 gives the employer and Q15b1 distinguishes apprentices
+(125 at planting and 155 at harvest). The wage block establishes employee
+status for the others. There is no separate numeric status code in W4.
+Q21a/b asks for the last cash payment or the amount expected if not yet
+paid. Q23–24 asks for the last in-kind payment at planting (=InKindPay=)
+and allowances including goods and services at harvest (=OtherPay=).
+Three Yes answers to the first question lack an amount. See household
+forms pp. 14–16 and 22–25.
+
+In W5, section 4A, Q42 records the status on the main job
+(=EmploymentStatusCode= and =EmploymentStatus=). Use 3 for an employee
+and 4 for an apprentice or intern. Q51 (=JobScreen=) checks those two
+statuses. A No to Q51 can mean another job or no recorded job. The
+separate Q53 answer (=Apprentice=) is Yes for 182 employees and No for
+55 apprentices or interns. Q52 employer code 96 means Other in both
+releases, eleven reports per visit, even though the planting form
+prints 99. Keep the survey code paired with the employer label for that
+visit. W4 code 6 is an NGO and W5 code 6 is a farm.
+
+Q47 asks for usual or expected earnings including net profit for a
+household business. Keep owners (1), workers in a family business or
+farm (2) and helpers of a family member working elsewhere (5) separate.
+Their 14,044 amounts and 494 additional payments are =NonEmployeePay=
+and =NonEmployeeOtherPay=. One positive harvest amount lacks a period.
+Q4 (=WageWorkLast7Days=) asks about work for someone outside the
+household. Of these other jobs, 693 at planting and 350 at harvest
+have a Yes to Q4. Their status still comes from Q42. See both W5
+household forms pp. 59–61.
+
+** Reading a payment
+
+=EarningsBasis= describes the primary question. It permits expected pay
+in all four visits. The forms do not distinguish it from realized pay.
+The amounts are in naira (=NGN=) and the library leaves them in that
+currency. Each payment has its own =UnitCode=, =Unit= and =Count=.
+A reported interval covers one unit. A missing interval leaves all
+three fields blank. The periods on the primary and additional wage
+payments differ in 111, 187, 189 and 143 cases with both periods known.
+
+W5 Q49b code 6 has conflicting labels in 2023Q3. The released file says
+“ONE QUARTER (4 MONTHS)” and the planting form p. 60 says “ONE QUARTER
+(3 MONTHS)”. All 106 answers retain code 6 and the unit =Quarter (4
+months in file, 3 on form)=, including 50 on wage jobs and 56 on other
+jobs. The 55 harvest answers and Q47 in both visits agree with their
+forms and use =Quarter=. No period is converted.
+
+Each =Response= is =amount= or =zero= for a recorded payment.
+=not-asked= denotes a No on the additional payment screen, a component
+outside this job category or an absent question on this form.
+=no-answer= is a blank on an applicable question. To inspect the
+original numeric answers for *all* members including No and blank
+screens, use the visit's source IDs and apply the household walk once.
+
+#+begin_src python
+from lsms_library import Country
+from lsms_library.countries.Nigeria._.nigeria_employee_pay import labor_inputs
+from lsms_library.local_tools import id_walk
+
+country = Country('Nigeria')
+answers = id_walk(labor_inputs('2023Q3'), country.updated_ids, state='raw')
+#+end_src
+
 * 2026-12-21 -- people_last7days W5: the work flags from the direct questions (GH #2188)
 
 *RULED (@ligon, 2026-12-21, P4 (a)).*  W5 is the only wave on the post-harvest

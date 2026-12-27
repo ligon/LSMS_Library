@@ -939,6 +939,52 @@ Data Scheme:
     Wage: float
     materialize: make
 
+  labor:
+    # GH #2275. Section 3 (W4) and 4A (W5), both visits. A count of
+    # one means one recorded payment interval. See CONTENTS.org for
+    # the different questions and 2023Q3 Q49b's disputed quarter.
+    index: (t, i, pid, job)
+    JobScreen: str
+    WageWorkLast7Days: bool
+    EmploymentStatusCode: {type: int, optional: true}
+    EmploymentStatus: str
+    Apprentice: bool
+    EmployerTypeCode: int
+    EmployerType: str
+    Currency: str
+    EarningsBasis: str
+    Earnings: float
+    EarningsResponse: str
+    EarningsCount: int
+    EarningsUnitCode: int
+    EarningsUnit: str
+    # W4 post-planting asks for payments in kind only.
+    InKindPayScreen: {type: str, optional: true}
+    InKindPay: {type: float, optional: true}
+    InKindPayResponse: str
+    InKindPayCount: {type: int, optional: true}
+    InKindPayUnitCode: {type: int, optional: true}
+    InKindPayUnit: {type: str, optional: true}
+    # Later visits ask for allowances including goods and services.
+    OtherPayScreen: {type: str, optional: true}
+    OtherPay: {type: float, optional: true}
+    OtherPayResponse: str
+    OtherPayCount: {type: int, optional: true}
+    OtherPayUnitCode: {type: int, optional: true}
+    OtherPayUnit: {type: str, optional: true}
+    # W5 Q42 codes 1, 2 and 5. No owner or family income in Earnings.
+    NonEmployeePay: {type: float, optional: true}
+    NonEmployeePayResponse: str
+    NonEmployeePayCount: {type: int, optional: true}
+    NonEmployeePayUnitCode: {type: int, optional: true}
+    NonEmployeePayUnit: {type: str, optional: true}
+    NonEmployeeOtherPayScreen: {type: str, optional: true}
+    NonEmployeeOtherPay: {type: float, optional: true}
+    NonEmployeeOtherPayResponse: str
+    NonEmployeeOtherPayCount: {type: int, optional: true}
+    NonEmployeeOtherPayUnitCode: {type: int, optional: true}
+    NonEmployeeOtherPayUnit: {type: str, optional: true}
+
   people_last7days:
     # Item-level reported 7-day labor activity (GAP 3, grain 1) at natural
     # grain (t, i, pid) [individual].  Nigeria LACKS this feature; built

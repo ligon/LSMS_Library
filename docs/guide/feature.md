@@ -186,6 +186,29 @@ zeros have a period. Filter on the period and amount on the same job.
   absent from the main file. The table keeps all these records. A person
   without a recorded job has no row.
 
+In **Nigeria**, both planting and harvest in 2018–19 and 2023–24 report
+the main job. `Earnings` is the last cash payment in the earlier round
+and usual earnings in the later one. Both questions allow expected pay.
+Among the 5,896 employee and apprentice jobs, 5,700 have positive pay and
+a period, 193 report zero and three leave pay blank. Each reported period
+has a count of one. Missing periods stay blank.
+
+Use the worker's status on this job. The 14,044 other jobs in 2023–24
+include work on a family farm and helping a relative who works elsewhere.
+Their answers are in `NonEmployeePay` and `NonEmployeeOtherPay`. The form
+asks for net profit for a household business. The general seven-day work
+answer can be Yes on these jobs.
+
+Check each additional payment separately. The first visit asks only
+about payment in kind (`InKindPay`). Later visits ask about allowances
+including goods and services (`OtherPay`). In 2023Q3, 106 additional
+payments have Q49b code 6, a quarter of **four months** in the file and
+**three months** on the form. The unit label preserves both descriptions.
+The 55 harvest answers agree with the form. No interval is converted.
+All amounts are in naira (`Currency='NGN'`). Nigeria's
+visit notes in `_/CONTENTS.org`
+show how to retrieve the original screens for all members.
+
 Amounts are native to each survey. Ethiopia supplies `Currency='ETB'`.
 GhanaLSS and Uganda leave this column blank in a mixed result. The units
 and basis of pay can also differ. Uganda reports a set rate, and GhanaLSS

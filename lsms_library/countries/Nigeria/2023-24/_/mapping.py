@@ -256,6 +256,12 @@ def consumption(df):
     return _melt_aggregates(df, **_CONSUMPTION)
 
 
+def labor(df):
+    """Section 4A main jobs in the two visits (GH #2275)."""
+    from nigeria_employee_pay import labor as rule
+    return rule(df)
+
+
 def food_consumed(df):
     """Food eaten in seven days, by source (issue 2352).
 
