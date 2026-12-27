@@ -7,7 +7,7 @@ Independent Wave Leaves:
   crop_production:
     make: 551e383a8b76751827821af2c8cfb9a47202f5ec912607b4ba1e7ffd246bd777
     scripts:
-      '2018-19': 49f5d944b38aa46e19e769abac6a8dffd9874a013eeb883be61d888a4efa7a2d
+      '2018-19': d21bbf387e65ab41e5b4df41c99f977e71ddc1332cd9786dab10e22113a8ac62
       '2021-22': 2ca79249b4f4655d724302912ba626f9765fa0af047558ee27cc82b16aafae92
   # GH #1831: positive EHCVM plot leaves, not 2014 EMC or the country compiler.
   plot_features:
@@ -356,6 +356,15 @@ Data Scheme:
       type: float
       optional: true
     intercropped: bool
+    HarvestStatusCode:
+      type: int
+      optional: true
+    HarvestStatus:
+      type: str
+      optional: true
+    HarvestStatusConflict:
+      type: bool
+      optional: true
     # condition_native (GH #1436, ruling @ligon 2026-11-04) is the state label as
     # recorded (s16cq12c), the answer the `condition` fold cannot show.  `optional`
     # because a blank state is NA, never a sentinel.

@@ -40,7 +40,8 @@ import sys
 
 sys.path.append('../../_/')
 import pandas as pd
-from lsms_library.ehcvm import crop_condition_codes, crop_condition_labels, stamp_harvest_to_date
+from lsms_library.ehcvm import (crop_condition_codes, crop_condition_labels,
+                                stamp_harvest_to_date, _serve_harvest_status)
 
 from lsms_library.local_tools import (get_dataframe, to_parquet, format_id,
                                        get_categorical_mapping)
@@ -135,7 +136,7 @@ def _finish_crop_production(df, t):
     keep = ['t', 'i', 'plot_id', 'crop', 'u', 'condition', 'Quantity',
             'Quantity_sold', 'Value_sold', 'Unit_sold', 'harvest_month',
             'intercropped', 'condition_native', 'Condition_sold', 'condition_sold_native',
-            'finished']
+            'finished', 'HarvestStatusCode']
     df = df[[c for c in keep if c in df.columns]]
     df['condition'] = df['condition'].astype('string')
     df['condition_native'] = df['condition_native'].astype('string')
@@ -188,6 +189,7 @@ df = pd.DataFrame({
     'condition_sold_native': _crop_condition_labels(src['s16cq16c']).values,
     'intercropped':  intercropped.values,
     'finished':      finished.values,
+    'HarvestStatusCode': src_codes['s16cq10'].values,
 })
 
 check_plate_codes(src_codes['s16cq12b'], df['u'])
@@ -195,7 +197,8 @@ check_plate_codes(src_codes['s16cq16b'], df['Unit_sold'])
 df = add_emc_plate_kg(_finish_crop_production(df, '2018-19'))
 # After the tail and the plate kilograms, so the key rides on served rows and joins
 # whatever the row already carries (derivations.MULTI_SEP, sorted).
-df = stamp_harvest_to_date(df, KEY_HARVEST_TO_DATE).drop(columns='finished')
+df = stamp_harvest_to_date(df, KEY_HARVEST_TO_DATE)
+df = _serve_harvest_status(df, labelled_three=False)
 
 assert len(df) > 0, 'crop_production 2018-19 produced no rows'
 to_parquet(df, 'crop_production.parquet')
