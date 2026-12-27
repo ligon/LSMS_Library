@@ -929,40 +929,59 @@ def served(request):
         return c, c.plot_inputs(), c.crop_expenditures(), c.crop_expenditures(view='purchases')
 
 
+def _reported_sacks(c, plots, out):
+    """Undo only the three #2451 labels for the original #2395 comparison."""
+    wave = '2017-18'
+    actual = out.xs(wave, level='t', drop_level=False)
+    reported = plots.xs(wave, level='t', drop_level=False).copy()
+    buy = reported.Derivation.eq('Mali::plot_inputs::purchase-sac-as-kilogram').fillna(False)
+    use = reported.Derivation.isin(['Mali::plot_inputs::use-sac-as-kilogram',
+                                    'Mali::plot_inputs::use-sac-withheld'])
+    assert (buy.sum(), use.sum()) == (90, 303)
+    reported.loc[buy, 'Unit_purchased'] = 'Sac'
+    reported.loc[use, 'u'] = 'Sac'
+    reported.loc[buy | use, 'Derivation'] = pd.NA
+    original = X.build(reported, c.crop_production(waves=[wave]), c.cluster_features(waves=[wave]), c.name)
+    assert original.Value.sum() == pytest.approx(858894826.06, abs=.01)
+    assert actual.Value.sum() == pytest.approx(857556387.17, abs=.01)
+    assert original.Expenditure.sum() == actual.Expenditure.sum() == 294277530
+
+    def pairs(df):
+        return pd.MultiIndex.from_frame(df.index.to_frame(index=False)[['i', 'input']])
+
+    affected = pairs(reported[buy | use])
+    sums = ['Quantity', 'Quantity_purchased', 'Expenditure']
+    money = ['Price', 'Value']
+
+    def compare(d):
+        # Country presents i before t. The builder orders t, v, i.
+        rows = d.reset_index()
+        rows[X.HOUSEHOLD_LEVELS] = rows[X.HOUSEHOLD_LEVELS].astype('string')
+        indexed = rows.set_index(X.HOUSEHOLD_LEVELS)[sums + money].astype(float).sort_index()
+        by_item = indexed.groupby(level=X.HOUSEHOLD_LEVELS[:-1])
+        totals = by_item[sums].sum(min_count=1)
+        totals['payments'] = by_item.Expenditure.count()
+        return indexed.loc[~pairs(indexed).isin(affected), money], totals, by_item.size()
+
+    previous, before, n = compare(original)
+    current, after, m = compare(actual)
+    pd.testing.assert_frame_equal(previous, current, check_exact=True)
+    pd.testing.assert_frame_equal(before, after, check_exact=True)
+    # A purchase in a different unit from the use occupies its own row.
+    assert (len(original), len(actual)) == (30844, 30852)
+    assert ((m - n).eq(1).sum(), (m - n).eq(-1).sum()) == (14, 6)
+    assert before.payments.sum() == 7201
+    return original[original.Quantity.gt(0)]
+
+
 def test_served_totals(served):
     c, plots, out, _ = served
     used = out[out.Quantity.gt(0)]
     got = {t: (round(float(d.Value.sum()) / 1e6, 1), len(d), int(d.Value.notna().sum())) for t, d in used.groupby('t')}
     if c.name == 'Mali':
-        # Keep the original #2395 controls alongside the #2451 interpretation.
-        wave = '2017-18'
-        actual = out.xs(wave, level='t', drop_level=False)
-        assert got[wave] == (857.6, 28970, 27415)
-        assert actual.Value.sum() == pytest.approx(857556387.17, abs=.01)
-        reported = plots.xs(wave, level='t', drop_level=False).copy()
-        buy = reported.Derivation.eq('Mali::plot_inputs::purchase-sac-as-kilogram').fillna(False)
-        use = reported.Derivation.isin(['Mali::plot_inputs::use-sac-as-kilogram',
-                                         'Mali::plot_inputs::use-sac-withheld'])
-        assert (buy.sum(), use.sum()) == (90, 303)
-        reported.loc[buy, 'Unit_purchased'] = 'Sac'
-        reported.loc[use, 'u'] = 'Sac'
-        reported.loc[buy | use, 'Derivation'] = pd.NA
-        original = X.build(reported, c.crop_production(waves=[wave]), c.cluster_features(waves=[wave]), c.name)
-        assert original.Value.sum() == pytest.approx(858894826.06, abs=.01)
-        assert original.Expenditure.sum() == actual.Expenditure.sum() == 294277530
-        before = original[original.Quantity.gt(0)]
-        got[wave] = (round(float(before.Value.sum()) / 1e6, 1), len(before), int(before.Value.notna().sum()))
-
-        def keys(df):
-            return pd.MultiIndex.from_frame(df.index.to_frame(index=False)[['i', 'input']])
-        affected = keys(reported[buy | use])
-
-        def unrelated(x):
-            # Country presents i before t. The builder orders t, v, i.
-            d = x.loc[~keys(x).isin(affected)].reset_index()
-            d[X.HOUSEHOLD_LEVELS] = d[X.HOUSEHOLD_LEVELS].astype('string')
-            return d.set_index(X.HOUSEHOLD_LEVELS)[['Price', 'Value']].astype(float).sort_index()
-        pd.testing.assert_frame_equal(unrelated(actual), unrelated(original), check_exact=True)
+        assert got['2017-18'] == (857.6, 28970, 27415)
+        before = _reported_sacks(c, plots, out)
+        got['2017-18'] = (round(float(before.Value.sum()) / 1e6, 1), len(before), int(before.Value.notna().sum()))
     assert got == SERVED[c.name]
 
 

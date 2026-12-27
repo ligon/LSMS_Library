@@ -7589,6 +7589,7 @@ below one tenth of the product's original sack median. The price screen alone
 cannot establish a kilogram unit. Of 2,903 positive sack purchases with a
 payment, 2,902 pass the purchase quantity check. Eight clusters have at least
 three eligible purchases, every one below that price threshold.
+=Sachet= is a separate Q7B unit and contributes no sack price.
 
 Of the 92 such farm purchases, 90 also cost between half and twice the
 product's wave median per kilogram, both in aggregate and on each contributing

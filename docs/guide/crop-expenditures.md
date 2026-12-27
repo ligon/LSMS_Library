@@ -39,7 +39,7 @@ value = costs.Value[~costs.Price_note.str.contains(against, na=False)]
 | Burkina Faso | 2018-19 | 21,810, 509.7 | 2,049, 43.7 | 1,614, 29.8 |
 | | 2021-22 | 11,157, 293.8 | 303, 16.7 | 31, 1.5 |
 | Mali | 2014-15 | 5,863, 67.0 | 55, 2.7 | 21, 0.9 |
-| | 2017-18 | 27,432, 858.9 | 67, 6.2 | 25, 3.7 |
+| | 2017-18 | 27,415, 857.6 | 67, 6.2 | 25, 3.7 |
 | | 2018-19 | 10,933, 561.4 | 437, 35.7 | 97, 10.5 |
 | | 2021-22 | 11,211, 544.0 | 346, 36.6 | 84, 20.2 |
 | Niger | 2011-12 | 5,563, 26.0 | 0, 0 | 0, 0 |
@@ -51,7 +51,7 @@ In Burkina Faso 2018-19, 1,529 of the 1,614 are compost carts.
 Of those, 1,499 draw on eight other households and 30 draw on three.
 
 Apply these exclusions to estimated values alone. In Mali, dropping every
-row with a note would also discard 228 million of the 1,034 million CFA
+row with a note would also discard 229 million of the 1,034 million CFA
 in recorded payments, mostly purchases without a use in the same unit.
 
 This does not catch every error. The most useful mark, `plots disagree`, compares a
@@ -70,7 +70,7 @@ households interviewed:
 | Burkina Faso | 2018-19 | 336.9 | 509.7 | 22,877 | 21,810 |
 | | 2021-22 | 219.5 | 293.8 | 12,218 | 11,157 |
 | Mali | 2014-15 | 89.9 | 67.0 | 9,525 | 5,863 |
-| | 2017-18 | 294.3 | 858.9 | 28,970 | 27,432 |
+| | 2017-18 | 294.3 | 857.6 | 28,970 | 27,415 |
 | | 2018-19 | 334.0 | 561.4 | 12,504 | 10,933 |
 | | 2021-22 | 315.6 | 544.0 | 12,401 | 11,211 |
 | Niger | 2011-12 | 36.1 | 26.0, seed only | 9,149 | 5,563 |
@@ -128,6 +128,25 @@ the Burkina Faso and Mali tables stays the same. Two unusually priced
 Mali purchases, one of DAP and one of urea, remain in the accounts but
 cannot supply a price to another household.
 
+In Mali 2017-18, eight clusters had at least three eligible mineral
+fertilizer purchases recorded in sacks, all below a tenth of the
+product's median sack price. For 90 purchases, the price on the total
+and each contributing line supports a kilogram unit. Each purchase can
+price only the buyer's own use. The unit warning still counts the
+original sacks to preserve the checks on manure and other organic inputs.
+
+Of 303 plot answers in sacks in those clusters, 164 have a supporting
+purchase under both product classifications, at least 25 reported
+across plots for that input and plausible doses as kilograms. The
+other 139 retain their amounts with unit `Unknown`. To review the original entries,
+call `mali.derivation_inputs()` with `Mali::plot_inputs::purchase-sac-as-kilogram`,
+`Mali::plot_inputs::use-sac-as-kilogram` or `Mali::plot_inputs::use-sac-withheld`.
+
+The 27 December 2026 correction reduced the estimated value of use from
+858.9 to 857.6 million CFA, leaving all 294.3 million in payments intact.
+Fourteen purchases now have a different unit from the use and occupy
+their own row. Six others now share a row with the use.
+
 ### Where a price comes from
 
 The first step that has an answer:
@@ -160,7 +179,7 @@ Rows with a use but no value:
 |---|---|
 | `quantity implausible`, `use over 100 times the usual` | far beyond what others use |
 | `plots disagree, total too high` | the household's total is over 10 times its own plot answers |
-| `unit doubtful` | the cluster seems to have written kilograms as sacks (64 of the 65 rows are in Mali 2017-18) |
+| `unit doubtful` | the cluster seems to have written kilograms as sacks (18 uses in Mali 2017-18, all manure or other organic fertilizer) |
 | `price unlike other rounds` | see manure, below; other rows with this note keep their value |
 | `mixed category` | "other fertilizer" and the like, where other households' purchases say too little; only an own purchase prices it |
 | `price as high as fertilizer` | compost in kilograms (Mali 2014-15 and 2017-18) and in sacks (2017-18), see below; only an own purchase prices it |
@@ -231,16 +250,18 @@ flag estimates that use these medians through a stated size.
   value (it would have been 9.1 million). Ten more uses belong to households that
   bought compost in kilograms themselves, and keep their own price.
 * **Compost, Mali 2017-18.** It is as dear there: 240 per kilogram (5 purchases) and
-  11,833 per sack (30), where a sack of urea costs 11,500 (1,354) and a cart of compost 500
+  11,833 per sack (30), where a sack of urea costs 11,500 (1,321 after the
+  2017-18 unit correction, 1,354 as recorded) and a cart of compost 500
   (7). So 120 uses in kilograms and sacks that only other households could price have
   no value (it would have been 17.6 million). Another 26 belong to households that
   bought compost in that unit, and keep their own price.
 * **Other organic fertilizer, Mali 2017-18.** The questionnaire means a factory product
   here (Sabunyuma, Orgafer, Profeba). It costs 11,000 a sack (34 purchases), and its 164
   uses priced from others keep their value, 19.3 million.
-* **Fertilizer, Mali 2017-18.** Some households outside the marked clusters also
-  wrote kilograms as sacks. Nine of the ten largest values look like that; the tenth
-  has a payment for all its 150 sacks.
+* **Fertilizer, Mali 2017-18.** Fifty-three more purchases have unusually low
+  sack prices, including two in the eight clusters. Evidence for changing
+  their units is insufficient. In the original review, nine of the ten
+  largest estimates suggested kilograms entered as sacks.
 * **Seed, Mali 2014-15.** The survey reports how much seed the household used
   on a plot and how much it spent on seed. It gives no quantity bought. The
   3,373 positive payments add 17.3 million CFA to `Expenditure`. They cannot
@@ -282,7 +303,9 @@ quantity and usable unit. These yield 2,842 distinct household purchase
 keys after combining lines in the same unit.
 
 In Mali 2017-18, 193 lines of "other inorganic" fertilizer already add up several
-purchases. Nothing in `plot_inputs` marks them.
+purchases. For purchases inferred as kilograms, the individual Q7B lines are
+available via `mali.derivation_inputs('Mali::plot_inputs::purchase-sac-as-kilogram')`.
+The inference key indicates a unit decision, independent of the number of lines.
 
 ## Options
 
@@ -348,7 +371,7 @@ error measures use priced purchases only.
 | Burkina Faso | 2018-19 | 7,689 | 95% | 1.14 | 1.9% |
 | | 2021-22 | 5,003 | 95% | 1.20 | 1.1% |
 | Mali | 2014-15 | 1,522 | 93% | 1.08 | 9.5% |
-| | 2017-18 | 5,053 | 98% | 1.02 | 1.4% |
+| | 2017-18 | 5,053 | 98% | 1.03 | 1.3% |
 | | 2018-19 | 5,359 | 96% | 1.14 | 3.7% |
 | | 2021-22 | 4,790 | 96% | 1.20 | 2.8% |
 | Niger | 2014-15 | 2,842 | 94% | 1.25 | 4.4% |
@@ -358,6 +381,10 @@ error measures use priced purchases only.
 These are averages of four five-way household splits from
 `bench/research/crop_expenditures/hidden.py`. Niger 2011-12 has no
 complete purchase against which to score an estimate.
+
+For Mali 2017-18 the same four splits after the 27 December 2026 unit
+correction give 1.03 and 1.3%, compared with 1.02 and 1.4% on the
+reported units. The fraction priced still rounds to 98%.
 
 Repeating the same four splits after the EHCVM unit corrections
 reduced the share more than ten times off from 2.6% to 1.9% in Burkina

@@ -15,6 +15,13 @@ UNKNOWN = 'Mali::plot_inputs::use-sac-withheld'
 FARM = 'Farm-level'
 
 
+def test_packet_is_neither_a_sack_nor_a_vote_for_the_cluster():
+    raw = pd.DataFrame(dict(grappe=1, exploitation=[1, 2, 3, 4], s7bq01='Engrais inorganiques - Urée',
+                            s7bq09a=10, s7bq09b=['Sac', 'Sac', 'Sachet', 'Kilogramme'], s7bq09c=2000))
+    found = m.derive_sac_purchases(m._mineral_purchases(raw))
+    assert len(found) == 2 and found.cluster_count.eq(2).all()
+
+
 def test_every_price_must_agree_in_a_cluster_with_at_least_three_purchases():
     # A crossed line pair averages 200 but contains a 90. The other two
     # prices in the same cluster sit on the inclusive kilogram boundaries.
@@ -62,6 +69,9 @@ def test_each_inference_joins_to_the_original_sack_answers(served, marker, unit,
     rows = plots[plots.Derivation.eq(marker).fillna(False)].reset_index().set_index(list(raw.index.names))
     assert rows.index.is_unique and len(rows) == expected and set(rows.index) == set(raw.index)
     if marker == PURCHASE:
+        sales = m._mineral_purchases(m._tonne_raw('2017-18', 'eaci17_s07bp2.dta'))
+        sacks = m.derive_sac_purchases(sales)
+        assert (len(sacks), sacks.low.sum(), sacks.unanimous.sum(), sacks.infer.sum()) == (2902, 143, 92, 90)
         assert len(raw) == 109 and raw.s7bq09b.astype('string').eq('Sac').all()
         assert raw.grappe.nunique() == 8 and raw.index.unique('i').size == 40
         assert raw.cluster_count.ge(3).all() and raw.cluster_count.eq(raw.cluster_low).all()
@@ -111,4 +121,7 @@ def test_the_raw_and_inferred_unit_views_keep_the_quantity_checks(served):
         assert not audit.implausible_quantities(d, 'Quantity', table='plot_inputs').any()
         n = transformations.nitrogen_kg(d).Nitrogen_kg
         assert len(n) == count and n.sum() == pytest.approx(total, abs=.01)
+    extra = plots[audit.implausible_purchases(plots) & ~audit.implausible_purchases(raw)]
+    assert len(extra) == 1 and extra.Derivation.isna().all()
+    assert extra.index.get_level_values('input').tolist() == ['Other inorganic']
     assert transformations.seed_kg(raw).equals(transformations.seed_kg(plots))

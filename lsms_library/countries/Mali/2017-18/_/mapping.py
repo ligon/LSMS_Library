@@ -481,7 +481,9 @@ def _mineral_purchases(s7b):
     lines['slot_agrees'] = lines['input'].eq(_s7b_slot(lines['s7bq01']))
     lines['q'] = _tonne_num(lines['s7bq09a']).astype(float)
     lines['paid'] = _tonne_num(lines['s7bq09c']).astype(float)
-    lines['unit'] = _s7b_unit(lines['s7bq09b'])
+    # Only these literals enter the price comparison. The Q7B card
+    # distinguishes Sac from Sachet, which shares its first three letters.
+    lines['unit'] = _tonne_lab(lines['s7bq09b']).map({'Sac': 'sac', 'Kilogramme': 'kg'}).fillna('')
     return lines
 
 
