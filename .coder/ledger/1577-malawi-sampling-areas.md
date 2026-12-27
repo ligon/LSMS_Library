@@ -53,4 +53,18 @@ would each require a decision.
 
 ### Phase 3 — verification
 
-Pending the new regression and guide checks.
+OK at `b6acdf782` against `5d46293a5`. The new regression in
+`tests/test_gh1577_malawi_strata_sources.py` compares the issued and
+served labels, checks the camp exception in IHS6 and verifies the
+retained panel join against the IHS3 household link. The optional example
+in `docs/guide/feature.md` reproduced 1,948 interviews and 532 differences.
+The country notes and `sampling.yml` comments describe the two sources.
+
+The new and existing Malawi checks for sample, design, carried and native
+strata, cluster geography and panel identity passed, including the selected
+cases in `tests/test_sample.py` and `tests/test_sampling.py` (213 passed,
+no skips). Compared the full 71,954-row sample cold, warm and via Feature,
+the 806 current clusters, all 14,836 current Region market labels, parsed
+sampling metadata and the example results between revisions. All matched.
+The build fingerprint comparison also matched for 601 tables and 2,578
+wave entries. The full repository test suite was outside this check.
