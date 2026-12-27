@@ -839,6 +839,44 @@ refusals. The 17 and 47 that remain on partially answered forms are missing
 in the Boolean items. The score counts the affirmative answers available.
 The one excluded 2018-19 form has eight blank items.
 
+* EHCVM cash transfers received (GH #2276)
+
+=private_transfers= covers money received from people outside the
+household over the last 12 months. The 2018–19 questionnaires,
+sheet =S13a_Transferts=, and 2021–22 questionnaires, pp. 67–68,
+ask for a regular amount per payment or the irregular 12-month
+total. Keep the frequency and the original amount in XOF. Only
+a complete No supplies a zero, for cash alone.
+
+The household flags are =s13aq04= and =s13q09=. Each numbered
+receipt keeps its source number (=s13aq04a= or =s13q09a=), the
+sender's relationship to the beneficiary and residence codes
+(07 and 14, then 12 and 19), amount and frequency (17a/b, then
+22a/b). Households with no list retain one =household= row.
+=Burkina_Faso::private_transfers::gate-zero= returns all household
+answers through =derivation_inputs=. Filter =Selected= for the
+derived cash zeros.
+
+There are 3,619 listed transfers and 4,646 plain No answers in
+2018–19. In 2021–22 the panel contributes 1,739 transfers and
+2,198 plain No answers, the cross-section 3,715 transfers and
+4,982 plain No answers. One additional cross-section household has
+=s13q09= equal to zero with all eight preceding answers missing.
+Its receipt status and cash stay blank. Use the same =CS_= key on
+both files in the cross-section. Five panel transfers lack both
+amount and frequency. Each keeps its own number.
+
+Ten 2021–22 amounts equal 9,999. The form uses this value for
+unknown sender age. We found no such instruction for the amount.
+Retain all ten as reported, with their frequencies. All five panel
+lines are irregular. The cross-section has three irregular, one
+quarterly and one yearly. See the interviewer manual, section 13,
+pp. 107–110, especially the distinction between a regular amount
+per payment and the irregular 12-month amount at 13.22.
+
+Residence codes 1–3 and 5 (Burkina Faso) are domestic. Six 2021–22
+lines lack an origin, five in the panel and one in the cross-section.
+
 * 2026-12-21 -- =consumption=: the EHCVM welfare aggregates (GH #2212, #2166)
 
 =consumption= serves the producer's own household consumption aggregates

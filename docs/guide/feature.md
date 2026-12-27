@@ -664,6 +664,7 @@ Most tables declared in a country's `data_scheme.yml` can be used with
 | `food_acquired`              | Food acquisition with units         |
 | `food_expenditures`          | Derived food spending               |
 | `shocks`                     | Household shocks and coping         |
+| [`private_transfers`](private-transfers.md) | Cash receipts and Uganda's cash or goods questions |
 | `individual_education`       | Educational attainment              |
 | `labor`                      | Jobs, pay periods and hours         |
 
