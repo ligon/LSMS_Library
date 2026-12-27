@@ -1250,6 +1250,39 @@ _BASELINE_UNIT_CONVERSION = {
 }
 
 
+# These keys restate an already coded metric quantity. They add no
+# independent weight to the purchase evidence (#2444).
+_METRIC_PURCHASE_KEYS = frozenset({
+    'Nigeria::food_acquired::w2-metric-unit',
+    'Nigeria::food_acquired::w3-metric-unit',
+})
+
+
+def _without_metric_totals(df):
+    """Keep metric restatements on the label path, including volume opt-out.
+
+    A second copy of a litre quantity would enter the price-per-kg baseline
+    as a weighed purchase and change inferred factors even for other waves.
+    Genuine survey totals retain priority. Match whole keys in a key union.
+    """
+    if 'Quantity_kg' not in df or 'Derivation' not in df:
+        return df
+    from .derivations import MULTI_SEP
+
+    names = df['Derivation']
+    marked = [name for name in names.unique() if isinstance(name, str)
+              and not _METRIC_PURCHASE_KEYS.isdisjoint(name.split(MULTI_SEP))]
+    if not marked:
+        return df
+    kg = df['Quantity_kg']
+    mask = names.isin(marked).to_numpy() & kg.notna().to_numpy()
+    if not mask.any():
+        return df
+    out = df.copy(deep=False)
+    out['Quantity_kg'] = kg.mask(mask)
+    return out
+
+
 def _kg_inference_frame(df, quantity, unit_col):
     """Shared preparation for both arms of :func:`conversion_to_kgs`.
 
@@ -1259,7 +1292,7 @@ def _kg_inference_frame(df, quantity, unit_col):
     :data:`_BASELINE_UNIT_CONVERSION` where the label is metric, else from a
     survey-supplied ``Quantity_kg``.
     """
-    v = df.copy()
+    v = _without_metric_totals(df).copy()
     v = v.replace(0, np.nan)
     #convert the value type in index level 'u' to be string
     v = v.reset_index(unit_col)
@@ -3012,6 +3045,7 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
                            tight_tolerance=tight_tolerance,
                            baseline_max_spread=baseline_max_spread, no_kg=no_kg,
                            serve_waves=serve_waves)
+    df = _without_metric_totals(df)
     idx_names = list(df.index.names or [])
     seeded = _seeded_kg_factors(df, volume_as_mass=volume_as_mass, unit_kg=unit_kg)
 
@@ -3521,7 +3555,7 @@ def _apply_kg_conversion(df, factors):
     sources in one wave), so label alignment would fan the frame out.  The
     caller must pass a Series built from THIS frame --
     :func:`food_kg_factors` returns one."""
-    v = df.copy()
+    v = _without_metric_totals(df).copy()
     if 'u' in v.index.names:
         units = v.index.get_level_values('u').astype(str).str.lower()
     else:
@@ -3649,6 +3683,8 @@ PURCHASE_GAP_DONOR_CLASSES = {
     'Niger::food_acquired::computed-last-purchase-quantity': 'suspect-lot',
     # Revalued at other households' median (GH #1708, #2084).
     'Niger::food_acquired::flagged-purchase-local-median': 'estimated-from-others',
+    # Only the metric total is derived. The purchase quantity and bill are reported.
+    **dict.fromkeys(sorted(_METRIC_PURCHASE_KEYS), 'own-evidence'),
     # The household's own most recent purchase, its quantity and cost.
     'Nigeria::food_acquired::w4-last-purchase-30d': 'own-evidence',
     'Nigeria::food_acquired::w5-last-purchase-30d': 'own-evidence',

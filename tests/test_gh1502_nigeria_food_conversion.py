@@ -42,7 +42,7 @@ def w3_table():
         # item 13, unit 20 (small congo): zone values differ from national
         dict(item_cd=13, unit_cd=20, unit_other='', conv_national=1.5,
              **{z: 1.0 + k / 10 for k, z in enumerate(ZONES)}, note=''),
-        # item 13, Kg: a metric control, never read from the table
+        # item 13, Kg: supports metric purchases under #2444
         dict(item_cd=13, unit_cd=1, unit_other='', conv_national=1.0,
              **{z: 1.0 for z in ZONES}, note=''),
         # item 13, code 900: two Other texts, one key each
@@ -216,11 +216,12 @@ def test_repeated_table_key_is_refused(nigeria):
         nigeria.food_conversion_table(tab, '2013Q1')
 
 
-def test_builder_serves_table_kg_with_key_and_leaves_metric_rows(nigeria, tmp_path):
+def test_builder_distinguishes_container_and_metric_purchase_keys(nigeria, tmp_path):
     fn = w3_food_csv(tmp_path, [
         # hhid, item, zone, q3a, q3b, q3b_os, q4, q6a, q6b, q6b_os, q7a, q7b, q7b_os
         [1, 13, 2, 2.0, 20, '', 300, 1.0, 900, 'WRAP', np.nan, np.nan, ''],
         [2, 13, 2, 3.0, 1, '', 600, np.nan, np.nan, '', 4.0, 900, ''],
+        [3, 13, 2, 3.0, 2, '', 600, np.nan, np.nan, '', np.nan, np.nan, ''],
     ])
     conv = tmp_path / 'conv.csv'
     w3_table().to_csv(conv, index=False)
@@ -230,11 +231,14 @@ def test_builder_serves_table_kg_with_key_and_leaves_metric_rows(nigeria, tmp_pa
     assert out.loc[('1', 'purchased'), 'Quantity_kg'] == pytest.approx(2.0 * 1.1)
     assert out.loc[('1', 'produced'), 'Quantity_kg'] == pytest.approx(0.3)
     assert out.loc[('1', 'purchased'), 'Derivation'] == W3_KEY
-    # Kg keeps its label rung; a code-900 row with no Other text is no key
-    assert np.isnan(out.loc[('2', 'purchased'), 'Quantity_kg'])
-    assert pd.isna(out.loc[('2', 'purchased'), 'Derivation'])
+    assert out.loc[('2', 'purchased'), 'Quantity_kg'] == 3.0
+    assert out.loc[('2', 'purchased'), 'Derivation'] == 'Nigeria::food_acquired::w3-metric-unit'
+    # The table has no gram control. A code-900 row with blank Other is no key either.
+    assert np.isnan(out.loc[('3', 'purchased'), 'Quantity_kg'])
+    assert pd.isna(out.loc[('3', 'purchased'), 'Derivation'])
     assert np.isnan(out.loc[('2', 'inkind'), 'Quantity_kg'])
-    assert len(out) == 4
+    assert pd.isna(out.loc[('2', 'inkind'), 'Derivation'])
+    assert len(out) == 5
 
 
 def test_partly_tabled_key_gets_no_partial_sum(nigeria, tmp_path):
