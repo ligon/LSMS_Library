@@ -19,6 +19,7 @@ The harvest keeps its own unit on the index.
 | `_unit_labels`, `_label_map`, `_map_labels` | The respective first-round wave scripts | Map source unit labels, preserving blanks and unmapped labels | Reuse |
 | `get_dataframe(categories_only=True)` | `local_tools.py`, also used in `farm_participation.read_labels` | Stata value labels keyed by variable and code | Reuse for Benin |
 | `sold_kg_factors` and `median_price_valuation` | `transformations.py` | Use the sale unit where available | Exercise without changing |
+| `CATCH_ALL_UNITS` | `transformations.py` and `test_gh2457_catch_all_units.py` | Name every newly served generic unit in its own country | Include Senegal's sale label under the standing rule |
 | `_fit_sales` and `_audit_crop_sales` | `metrology/_fit_sales.py`, `quantity_audit.py` | Select the sale unit and identify the source or audit group | Check the new inputs |
 
 ## §3 Definitions and conventions in force

@@ -2253,3 +2253,9 @@ quantity. The two questions use different lists. Code 2 is =Sac (25 Kg)=
 on the sale list and =Unité= on the harvest list. The sale list also
 distinguishes sack sizes in kg where the harvest list uses words such as
 =Sac moyen=. A difference in wording alone cannot establish an error.
+
+The sale list uses =Autre (à préciser)= on 414 reports. Keep that answer.
+It names no particular container, so the shared rule for generic units
+(GH #2457) bars an average or a price-implied weight. A household's own
+recorded weight remains eligible. =Autre (à spécifier)=, already covered
+by the same rule, is a different spelling in another module.
