@@ -23,10 +23,13 @@ A pinned `Metrology` result always serves its own reports.
 
 `ladder.apply(food, *, country=None, unit_kg=None, no_kg=None, serve_waves=None, allow_inferred=True)`
 annotates an in-memory native frame for one country. It uses the supplied
-waves for estimation and slices by `serve_waves` afterward. Pass any
+waves for estimation and slices by `serve_waves` afterward. If `t`
+or `u` is a column, the ladder moves it into the index for estimation
+and returns the reports with their original columns and index. Pass any
 country declarations and vetoes with the frame. The Country and Feature
 interfaces supply them automatically. The country name defaults to
-`food.attrs["country"]` when present.
+`food.attrs["country"]` when present. For a pooled frame with a
+`country` column or index level, use the Feature provider instead.
 
 A callable takes one DataFrame. It receives the usable mass reports
 with their original keys, columns for any supplied hierarchy and
@@ -34,7 +37,9 @@ screened amounts. Currency in an index moves to a column. Repeated
 keys get a temporary positional level. A returned Series must keep
 the exact index and order and provide positive finite kg per unit or
 missing values. The reader multiplies the factor by the count.
-A returned fit must attach those same `food_acquired` acquisition rows.
+A returned fit must contain the same `food_acquired` acquisition rows,
+including their original columns and values. If a bill or a field that
+determines donor eligibility disappears, fit the model again.
 The reader uses its kg `price_equivalent` and propagates any
 `equivalent_se_log` to the amount. Direct Series predictions have
 unknown uncertainty. Both appear as `price_equivalent` in `iu_source`.

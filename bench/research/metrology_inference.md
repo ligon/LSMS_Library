@@ -67,6 +67,13 @@ lot before taking its median. Its scale therefore shares the same
 weighing error as the mass comparison. These are two outcomes from
 one source.
 
+These results use the revised household links from #2500. The links
+change which purchases stay together when tuning the model. Repeating
+the comparison with the old links gives the same purchase counts, the
+same 198 reference cells and the same median absolute log errors for
+kilograms per Tiya under the survey schedule, the ratio and the ordered
+policy. Some HCD estimates change.
+
 The comparison of 33 products starts with 81,051 purchases in 2018–19
 and 2021–22. The donor rule removes 6,294. There are 5,522 eligible
 whole Tiya reports behind the matched targets. The broader purchase
@@ -90,19 +97,19 @@ whether one household's container was unusually large or small.
 | Method | Scored cells | MedAE | MAE | Signed | MAD | P90 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Ratio, common | 131 | 0.484 | 0.443 | −0.261 | 0.335 | 0.799 |
-| HCD | 131 | 0.357 | 0.455 | −0.044 | 0.351 | 0.924 |
-| Spatial HCD | 131 | 0.363 | 0.460 | −0.078 | 0.349 | 0.932 |
+| HCD | 131 | 0.364 | 0.481 | −0.044 | 0.372 | 1.019 |
+| Spatial HCD | 131 | 0.379 | 0.503 | −0.078 | 0.354 | 1.134 |
 | Ordered, common | 131 | 0.289 | 0.415 | −0.059 | 0.300 | 0.923 |
 | Supplied schedule, all | 198 | 0.159 | 0.239 | −0.032 | 0.148 | 0.547 |
 | Ratio, all | 198 | 0.540 | 0.623 | −0.091 | 0.483 | 1.429 |
-| HCD first, ratio on gaps | 198 | 0.436 | 0.630 | 0.128 | 0.461 | 1.445 |
+| HCD first, ratio on gaps | 198 | 0.462 | 0.648 | 0.128 | 0.492 | 1.445 |
 | Ordered, all | 198 | 0.378 | 0.604 | 0.049 | 0.404 | 1.445 |
 
 The reason for the order is visible in the **source of the ratio**.
 
 | Available evidence | Cells | Ratio MedAE | HCD MedAE |
 | --- | ---: | ---: | ---: |
-| Food-specific purchase estimate | 59 | 0.166 | 0.315 |
+| Food-specific purchase estimate | 59 | 0.166 | 0.328 |
 | Only the cross-food ratio, HCD identified | 72 | 0.602 | 0.439 |
 | Only the cross-food ratio, HCD unavailable | 67 | 0.981 | — |
 
@@ -116,7 +123,7 @@ with a configured HCD function.
 
 Giving each of the 17 foods on common support one vote changes the
 ranking. Averaging their individual MedAEs gives 0.349 for the ratio,
-0.384 for HCD and 0.323 for the ordered policy. Dropping one food at
+0.407 for HCD and 0.323 for the ordered policy. Dropping one food at
 a time, with the fits held fixed, reduces the ordered policy's median
 error relative to the ratio by 0.099 to 0.206 over the remaining
 full sample. Restricting market lots to `releve1 = oui` leaves 190
@@ -141,16 +148,16 @@ matched Niger cells and 126 Ethiopian district quotes.
 | Conversion supplying the offset | Niger free | Niger pooled | EthiopiaRHS free | EthiopiaRHS pooled |
 | --- | ---: | ---: | ---: | ---: |
 | Ratio | 0.503 | 0.502 | 0.189 | 0.165 |
-| HCD with free prices | 0.373 | 0.373 | 0.223 | 0.198 |
-| Spatial HCD | 0.397 | 0.400 | 0.197 | 0.147 |
+| HCD with free prices | 0.398 | 0.399 | 0.223 | 0.198 |
+| Spatial HCD | 0.427 | 0.426 | 0.197 | 0.147 |
 | Ordered | 0.286 | 0.286 | 0.185 | 0.168 |
 
 In Niger the price advantage is weaker outside common support. Across
 198 targets the ordered policy brings free-price MedAE from 0.542
 to 0.503, with MAE from 0.609 to 0.592. Omitting one food at a time
 can reverse the median gain. The price P90 increases from 1.233 to
-1.385. On the 131 common cells HCD improves the signed median from
-0.218 to 0.023, with nearly unchanged MAE (0.529 versus 0.532).
+1.385. On the 131 common cells HCD reduces the signed median from
+0.21791 to 0.01650 while increasing MAE from 0.529 to 0.556.
 
 For EthiopiaRHS use ten foods outside the maize pilot in 1994a,
 1994b, 1995 and 1997. There are 16,244 matched purchases. For scoring
@@ -165,9 +172,9 @@ To distinguish getting the national price right from measuring
 wave on common support. Compare squared error with a price constant
 across places. In EthiopiaRHS, spatial HCD reduces this error by
 8.3%, while the ratio increases it by 21.6% and free HCD by 86.5%.
-In Niger these gains are smaller at 4.0% for spatial HCD, 3.9%
-for the ratio and 1.5% for free HCD. The ordered policy gains 7.9%
-in Niger but loses 18.5% in EthiopiaRHS.
+In Niger, spatial HCD reduces squared error by 3.3% and the ratio by
+3.9%. Free HCD increases it by 2.8%. The ordered policy reduces it
+by 7.9% in Niger and increases it by 18.5% in EthiopiaRHS.
 
 ## What earlier waves buy
 
@@ -179,10 +186,10 @@ across rows would change the set of targets.
 | Target and model | Latest only | Panel | Latest MedAE | Panel MedAE | Latest MAE | Panel MAE |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Niger kg, ratio | 198 | 198 | 0.506 | 0.540 | 0.624 | 0.623 |
-| Niger kg, HCD | 120 | 131 | 0.296 | 0.352 | 0.530 | 0.456 |
+| Niger kg, HCD | 120 | 131 | 0.296 | 0.356 | 0.530 | 0.484 |
 | Niger kg, ordered | 198 | 198 | 0.430 | 0.378 | 0.711 | 0.604 |
 | Niger price, ratio | 198 | 198 | 0.536 | 0.542 | 0.638 | 0.609 |
-| Niger price, HCD | 120 | 131 | 0.317 | 0.304 | 0.555 | 0.471 |
+| Niger price, HCD | 120 | 131 | 0.317 | 0.311 | 0.555 | 0.498 |
 | EthiopiaRHS price, ratio | 132 | 132 | 0.224 | 0.205 | 0.382 | 0.359 |
 | EthiopiaRHS price, HCD | 112 | 126 | 0.214 | 0.182 | 0.312 | 0.287 |
 | EthiopiaRHS price, spatial HCD | 123 | 132 | 0.155 | 0.139 | 0.233 | 0.217 |
@@ -192,7 +199,7 @@ product-specific information over the connected markets even when
 the country ratio falls back to a generic unit. Earlier waves expand
 its reach. For Niger weights the HCD median gets worse on common
 support, even as the mean improves and P90 falls from 1.253 to
-0.972. Repeated households define validation groups. This exercise
+1.035. Repeated households define validation groups. This exercise
 does not identify a separate gain from household fixed effects.
 
 ## A transfer check in Uganda

@@ -4,7 +4,10 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from ..transformations import _declared_no_kg_mask, _unit_sentinel_mask
+from ..transformations import (
+    _declared_no_kg_mask, _food_unit_catch_all_mask, _unit_sentinel_mask,
+)
+from ._contract import MEASURES
 from ._frames import _numeric
 
 
@@ -58,6 +61,12 @@ def _from_fit(fit, frame):
         raise ValueError("Inference must return a fit on the supplied reports in order")
     # The same keys can survive changes to amounts, geography, currency
     # or donor eligibility. A live call must use the supplied snapshot.
+    # Also check the reverse direction. A previous fit can have bills
+    # or donor information that are absent from the current reports.
+    # Currency is a target field. Check its values below when supplied.
+    for key in m.columns.difference(MEASURES):
+        if key not in frame:
+            raise ValueError(f"Inference returned a fit with unexpected {key}")
     for key, original in frame.items():
         if key not in m:
             raise ValueError(f"Inference returned a fit without {key}")
@@ -101,6 +110,7 @@ def estimate(reports, no_kg, *, steps, country):
     se = np.full(len(kg), np.nan)
     eligible = (reports.valid & ~reports.blocked & ~reports.volume & ~reports.conflict
                 & ~_unit_sentinel_mask(reports.work)
+                & ~_food_unit_catch_all_mask(reports.work)
                 & ~_declared_no_kg_mask(reports.work, no_kg)[0])
     missing = (eligible & ~physical & ~np.isfinite(reports.coded)
                & ~np.isfinite(reports.total))

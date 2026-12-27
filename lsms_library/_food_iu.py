@@ -163,6 +163,10 @@ class _Reports:
         # A value-only instrument can have no unit field at all. A
         # temporary missing level leaves its original report unchanged.
         self.work, _ = T._with_u_in_index(df if self.has_unit else df.assign(u=pd.NA))
+        # Keep round-specific unit rules and wave selection in sync even
+        # when the caller has moved t out of the native index.
+        if "t" in self.work and "t" not in self.work.index.names:
+            self.work = self.work.set_index("t", append=True)
         self.seeds, scale, self.volume, currency, self.ambiguous = _unit_info(
             self.work.index.get_level_values("u"), unit_kg
         )
@@ -279,7 +283,7 @@ def annotate_food(df, *, unit_kg=None, no_kg=None, serve_waves=None, allow_infer
     # (#1487). A join on a repeated native index would multiply reports.
     if serve_waves is not None:
         serve_waves = tuple(serve_waves)
-    rows = T._served_rows(df, serve_waves)
+    rows = T._served_rows(reports.work, serve_waves)
     if rows is None:
         rows = slice(None)
     if not reports.has_unit or "Quantity" not in df:

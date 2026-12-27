@@ -119,3 +119,28 @@ EthiopiaRHS rows. The Uganda sensitivity kept all five HCD training
 and scoring inputs identical. See [the aggregate results](../../bench/research/metrology_inference.md)
 for the empirical comparison. The ordering suggested by Niger remains
 exploratory. No supplied survey weights were replaced.
+
+### Review with the other development changes
+
+- Use `_pooled.has_country` in `FoodLadder.apply` so a country column
+  cannot mix the prices of one country with the units of another. An
+  explicit single country supplies the unit rules for a copy of the
+  reports. The caller keeps its original metadata.
+- Use `transformations._food_unit_catch_all_mask` from #2502 in the live
+  estimation path alongside the existing missing-unit and country
+  checks. A respondent's own measured mass survives. A callback cannot
+  give all “other” responses a shared weight. This includes the round-specific
+  EthiopiaRHS food units 31 and 95. See the #2457 ledger.
+- Keep `t` with `u` in the working index of `_Reports`. Otherwise
+  `evidence` drops a round stored in a column before the ratio sees
+  the survey's unit rules. Filter on that same working index for
+  `serve_waves` and take the selected rows from the original frame.
+- Check both directions of the live evidence comparison in
+  `_from_fit`. The attached measurement includes the report columns
+  plus `_contract.MEASURES`. A bill, weight, covariate or donor flag
+  in a fit from a previous call must still be present. Currency is a
+  target field and is compared when supplied.
+- Repeating the Niger exercise with the #2500 household links alone
+  reproduced all the scores of the combined checkout. Updated the
+  comparison tables to use those links. EthiopiaRHS results agreed
+  across the original and combined checkouts.

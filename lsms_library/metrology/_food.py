@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from .._food_iu import IU_COLUMNS, _Reports, _mass_conflict, annotate_food
+from .._pooled import has_country
 from ..transformations import _unit_sentinel_mask
 from ._contract import MEASURES
 from ._inference import RATIO, estimate
@@ -136,9 +137,15 @@ class FoodLadder:
               serve_waves=None, allow_inferred=True):
         """Annotate one country's reports. Pass country declarations for raw frames."""
         check_food_request(self, allow_inferred, None, None)
-        if "country" in food.index.names:
+        if has_country(food):
             raise ValueError("Use one country's native food reports or a Feature provider")
-        country = country if country is not None else food.attrs.get("country")
+        # The built-in ratio and the custom estimators consult the same
+        # country-specific unit rules. Leave the caller's metadata intact.
+        if country is None:
+            country = food.attrs.get("country")
+        elif country != food.attrs.get("country"):
+            food = food.copy(deep=False)
+            food.attrs["country"] = country
         infer = None
         if self.inference and self.inference != (RATIO,):
             infer = partial(estimate, steps=self.inference, country=country)

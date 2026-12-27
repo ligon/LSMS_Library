@@ -181,3 +181,80 @@ def test_panel_support_with_a_free_local_price_and_no_market_in_the_other_wave()
     np.testing.assert_allclose(panel.Quantity_iu, [5., 5.])
     assert method.apply(frame.iloc[2:]).Quantity_iu.isna().all()
     pd.testing.assert_frame_equal(panel, method.apply(frame).iloc[2:])
+
+
+@pytest.mark.parametrize("column", ["Expenditure", "Derivation", "Quantity_kg", "District"])
+def test_a_fit_must_not_keep_evidence_removed_from_the_reports(column):
+    frame = reports(["Kg", "basket"], bill=[10., 85.], Derivation="reported",
+                    Quantity_kg=[1., np.nan], District="North")
+    stale = Metrology.capeau_dercon(frame)
+    method = Metrology.ladder(inference=lambda d: stale)
+    with pytest.raises(ValueError, match=f"unexpected {column}"):
+        method.apply(frame.drop(columns=column))
+
+
+def test_a_country_column_cannot_pool_one_countrys_price_with_anothers_baskets():
+    frame = pd.concat({"Uganda": reports(["Kg"] * 8, bill=10.),
+                       "Niger": reports(["basket"] * 8, bill=70.)},
+                      names=["country"]).reset_index("country")
+    frame.attrs.clear()
+    for method in [Metrology.ladder(), Metrology.ladder(inference=lambda d: pytest.fail())]:
+        with pytest.raises(ValueError, match="one country"):
+            method.apply(frame)
+
+
+def test_live_price_functions_cannot_treat_different_other_units_as_one_size():
+    frame = reports(["Kg", "Others specify", "Others specify", "Other (Specify)",
+                     "Others specify", "2 kg", "basket"],
+                    bill=[10., 30., None, None, 40., 20., 50.],
+                    Quantity_kg=[1., None, None, None, 7., None, None])
+
+    def fit(d):
+        assert d.index.unique("u").tolist() == ["Kg", "2 kg", "basket"]
+        return Metrology.capeau_dercon(d)
+
+    for step in (fit, lambda d: pd.Series(5., index=d.index)):
+        result = Metrology.ladder(inference=[step, "median_price_ratio"]).apply(frame)
+        pd.testing.assert_index_equal(result.index, frame.index)
+        np.testing.assert_allclose(result.Quantity_iu, [1., np.nan, np.nan, np.nan, 7., 2., 5.])
+        assert result.iu_rung.iloc[1:5].tolist() == ["none", "none", "none", "survey_kg"]
+
+
+def test_explicit_country_selects_the_same_other_unit_rule_for_all_estimators():
+    frame = reports(["Kg"] * 10 + ["Autre"] * 10, bill=[10.] * 10 + [30.] * 10)
+    for method in [Metrology.ladder(),
+                   Metrology.ladder(inference=lambda d: pd.Series(3., index=d.index))]:
+        result = method.apply(frame, country="Niger")
+        assert result.Quantity_iu.iloc[10:].isna().all()
+        assert frame.attrs["country"] == "Uganda"
+        np.testing.assert_allclose(method.apply(frame).Quantity_iu.iloc[10:], 3.)
+        anonymous = frame.copy()
+        anonymous.attrs.clear()
+        assert method.apply(anonymous).Quantity_iu.iloc[10:].isna().all()
+
+
+def test_custom_inference_excludes_ethiopiarhs_other_codes_in_their_food_rounds():
+    frame = reports(["31", "95", "95", "95", "31", "37", "83"],
+                    t=["1994a", "1994b", "1995", "1997", "1989", "1994a", "1994b"],
+                    Quantity_kg=[None, 4., None, None, None, None, None])
+
+    def fit(d):
+        assert d.index.unique("i").tolist() == [4, 5, 6]
+        return pd.Series(3., index=d.index)
+
+    result = Metrology.ladder(inference=fit).apply(frame, country="EthiopiaRHS")
+    np.testing.assert_allclose(result.Quantity_iu, [np.nan, 4., np.nan, np.nan, 3., 3., 3.])
+    assert result.iu_rung.iloc[:4].tolist() == ["none", "survey_kg", "none", "none"]
+
+
+@pytest.mark.parametrize("columns", [["t"], ["t", "u"]])
+def test_round_in_a_column_still_limits_other_units_and_wave_selection(columns):
+    frame = reports(["Kg"] * 8 + ["31"] * 8 + ["Kg"],
+                    t=["1994a"] * 16 + ["1995"], bill=[10.] * 8 + [70.] * 8 + [10.])
+    frame = frame.reset_index(columns)
+    for ladder in (Metrology.ladder(), Metrology.ladder(inference="item_unit"),
+                   Metrology.ladder(inference=lambda d: pd.Series(7., index=d.index))):
+        result = ladder.apply(frame, country="EthiopiaRHS", serve_waves=["1994a"])
+        pd.testing.assert_frame_equal(result[frame.columns], frame.iloc[:16])
+        assert result.Quantity_iu.iloc[:8].eq(1.).all()
+        assert result.Quantity_iu.iloc[8:].isna().all()

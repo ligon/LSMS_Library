@@ -141,8 +141,11 @@ Every function sees the same original evidence, including exact sizes
 and unpriced requests. Earlier guesses never become new observations.
 The live reader excludes unusable counts, ambiguous or missing units,
 volumes, conflicting weights, country vetoes and incomplete index keys
-from functions. The built-in ratio can still serve a report with a
-missing village. The reader preserves the original rows throughout.
+from functions. An “other, specify” unit can describe different containers
+on different reports. The reader keeps that report’s own weight but
+excludes the unit from price inference. The built-in ratio can still
+serve a report with a missing village. The reader preserves the original
+rows throughout.
 Use `iu_rung` to identify a particular estimate. A price equivalent can
 differ from physical mass because of quality or a bulk discount.
 
