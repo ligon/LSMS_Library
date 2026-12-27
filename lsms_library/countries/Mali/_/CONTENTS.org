@@ -7618,6 +7618,11 @@ the original answers and checks, including multiple Q7B lines per farm key.
 On a plot's input record the four Q7B fields are aligned tuples, in file
 order. Explode them together to inspect the purchase behind the inference.
 
+The revised units change the comparison groups for the quantity audit.
+It flags five purchases instead of four. The additional flag is on an
+unchanged =Other inorganic= purchase. No payment is dropped. Nitrogen
+estimates rise from 42,273.27 kg on 1,532 plots to 45,588.19 kg on 1,603.
+
 The other 53 cheap purchases, including two in the eight clusters, and the
 isolated DAP answers outside them still lack sufficient support. Harvest
 and seed units have separate questions and no corresponding evidence.

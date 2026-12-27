@@ -60,3 +60,30 @@ the gift and sack changes in disjoint sections.
 None for this change. The remaining 53 low-price pairs and an isolated DAP
 case outside this cluster pattern remain unresolved. No speculative mapping
 for those cases.
+
+## Phase 3 verification
+
+- `_s7b_type`, `_mineral_purchases`, `derive_sac_purchases` — OK (§§2–4).
+  One purchase classification. The Q7B card also contains Sachet. A prefix
+  match for Sac would admit it, so only the exact price units qualify.
+  Site Q removes one of 2,903 sack pairs before the cluster check.
+- `derive_sac_uses`, `_apply_sac_code_rules` — OK (§§2–4). The #1482 area
+  and dose reference, 594.588 kg/ha, applies to the positive original Sac
+  entries in scope. The 22 reunited and 48 withheld tonne answers survive.
+  The two product mappings agree on 164 inferred parcels. Eight apparent
+  matches by the purchase labels alone are in the 139 withheld units.
+- `_tonne_served_index`, `_attach_parcel_operands`, `inputs_sac_purchase`,
+  `inputs_sac_use`, `inputs_sac_withheld` and their registry entries — OK
+  (§§2, 3, 5). The raw keys match the served rows. All 109 Q7B purchase
+  lines join to 90 farm keys. Both parcel branches expose the original
+  Q7D answers, parcel area inputs and linked Q7B components.
+- `PAYMENT_CLASSES`, `_unit_doubtful` — OK (§§4–5). The two expenditure
+  views keep 294,277,530 CFA in payments. The 18 doubtful manure and other
+  organic uses remain unpriced. All 30,690 unrelated household rows and
+  8,591 unrelated purchase rows agree column by column. The revised unit
+  keys split 14 rows and combine six. Every household and product retains
+  the same quantities, number of payments and cash total.
+- The guide comparison uses the four original household splits from
+  `bench/research/crop_expenditures/hidden.py` (§5). Of 5,053 complete
+  purchases, 98.35% were priced across splits, with a median error factor
+  of 1.029. The inferred units themselves still require the judgement in §4.
