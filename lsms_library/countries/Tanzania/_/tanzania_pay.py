@@ -214,7 +214,8 @@ def labor(source, folder):
     waves = source['round'].map(_UPD) if folder == '2008-15' else folder
     people = source.assign(t=waves, i=source[hh].map(format_id), pid=source[person].map(format_id))
     keys = ['t', 'i', 'pid']
-    if people[keys].isna().any().any() or people.duplicated(keys).any():
+    invalid = people[keys].isna() | people[keys].isin(['', '.'])
+    if invalid.any().any() or people.duplicated(keys).any():
         raise TanzaniaLaborError('Tanzania/labor: expected one section E row per identified person')
     jobs = []
     for wave, group in people.set_index(keys).groupby(level='t', sort=False):

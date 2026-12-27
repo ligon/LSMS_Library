@@ -33,7 +33,7 @@ def served():
 
 def _section(raw, n, wave):
     if n <= 4:
-        early = raw.loc[raw['round'].eq(n)]
+        early = raw.loc[raw['round'].eq(n)].copy()
         return early.assign(t=wave, i=early.r_hhid.map(format_id), pid=early.UPI.map(format_id))
     hh, member = ('sdd_hhid', 'sdd_indid') if n == 5 else ('y5_hhid', 'indidy5')
     return raw.assign(t=wave, i=raw[hh].map(format_id), pid=raw[member].map(format_id))
@@ -162,7 +162,7 @@ def test_country_feature_and_native_currency(served):
     feature = ll.Feature('labor')
     same = feature(['Tanzania']).droplevel('country').equals(table)
     assert same
-    for target in ['FX', 'PPP']:
+    for target in ['FX', 'PPP-2017']:
         with pytest.raises(TypeError, match='numeraire'):
             country.labor(numeraire=target)
         with pytest.warns(NumeraireUnavailableWarning, match='labor.*local currency'):

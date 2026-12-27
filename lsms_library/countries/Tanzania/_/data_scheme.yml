@@ -166,7 +166,7 @@ Data Scheme:
     JobWindow: str
     JobScreen: str
     WorkLast7Days: str
-    WorkLast12Months: str
+    WorkLast12Months: {type: str, optional: true}  # UPD only
     JobCheckCode: {type: int, optional: true}
     SameJob: {type: str, optional: true}
     ScreenOnly: bool
@@ -178,13 +178,15 @@ Data Scheme:
     EmployerType: str
     PayScreen: str
     OtherPayScreen: str
-    NoPayReasonCode: int
-    NoPayReason: str
+    # Every 2019-20 wage job has a positive payment screen.
+    NoPayReasonCode: {type: int, optional: true}
+    NoPayReason: {type: str, optional: true}
     PayConflict: bool
     OtherPayConflict: bool
-    MonthsPerYear: float
-    WeeksPerMonth: float
-    HoursPerWeek: float
+    # The first round records only hours last week.
+    MonthsPerYear: {type: float, optional: true}
+    WeeksPerMonth: {type: float, optional: true}
+    HoursPerWeek: {type: float, optional: true}
     HoursLastWeek: float
     Currency: str
     EarningsBasis: str
