@@ -1464,7 +1464,7 @@ Pesticide) rows via the shared =harmonize_crop= labels.
     =s5q0B=); the seed block drops =s4q15==1= (immature / cut-green rows).
     DAP nearly disappears by W5 (3 rows) as NPS displaces it.
 
-** Columns (all REPORTED, item-level)
+** Columns (item-level)
 
 =Quantity= + =u= (applied kg; =u='Kg'= for every ESS input quantity),
 =Purchased= (seed purchased y/n), =Quantity_purchased= (seed + fertilizer
@@ -1473,7 +1473,7 @@ purchased kg where recorded), =Value_purchased= (Birr paid for the purchase, see
 =Applied= (the reported applied/used dummy -- the sole datum for organic /
 pesticide rows, which carry NO quantity in ESS; also set for fertilizer rows
 that report use without a kg; NaN for seed rows), =Derivation= (the registry key
-of a payment that was divided by 100).  NO =nitrogen_kg= /
+of a payment divided by 100 or a 2011–12 seed purchase with inferred grams).  NO =nitrogen_kg= /
 =seed_kg= sums, NO any-use roll-up flags, NO fertilizer totals -- those are
 =transformations= over these item rows (GAP 2 / GAP 7).
 
@@ -1772,7 +1772,8 @@ by one and are doubtful:
   EA are at 1,500.  Onion has two groups of prices in that wave, 5 to 33 and 100 to 1,700, which may be
   bulbs and true seed.
 
-*The other waves are listed, not changed.*  The same rule on their seed payments:
+*The other waves' payments are left alone.*  The same rule on their seed payments,
+using the quantities as originally recorded:
 
 | Wave    | Lines at 30 times the usual price or more |    Birr | Lines the rule fits |    Birr | Why they are left                                       |
 |---------+-------------------------------------------+---------+---------------------+---------+---------------------------------------------------------|
@@ -1851,9 +1852,7 @@ always =Kg=, the unit printed on the form (there is no =Unit_purchased= here).
   A No without kilograms is still served as 0 kg.  The other waves have no such line.
 - =s3q21d= (Urea, 2018-19) is text.  Five answers are not numbers and are served NA: =21o=, =6o=,
   =15o=, =6,3= and =2o=.
-- *2011-12 seed purchases in grams look ten times too small* (GH #2432).  =pp_s5q05_b= is a tenth of the
-  grams used on 1,052 of 1,344 comparable lines (2013-14: 2 of 925; 2015-16: 4 of 1,227).  This is in
-  =Quantity_purchased= already, is not changed here, and makes that wave's prices per kg too high.
+- The 2011–12 seed grams are treated separately below (GH #2432).  The payment stays as recorded.
 - 2011-12 records the seed purchase per field, but 123 holder-crops give the same payment on each of
   several fields (91 with the same quantity too).  Those may be one purchase written several times.
 - *Fertilizer is asked per field, and some holders give the same payment on every field they bought
@@ -1875,6 +1874,49 @@ always =Kg=, the unit printed on the form (there is no =Unit_purchased= here).
 
 Tests: =tests/test_gh2395_ethiopia_input_payments.py=.  Ledger:
 =.coder/ledger/sweep-ethiopia-input-payments-20261224.md=.
+
+** 2011–12 seed purchases in grams (GH #2432)
+
+The 2011–12 post-planting file records purchases and use on the same field and crop.
+Of 1,344 lines with positive grams bought and used, 1,052 record exactly ten times as
+many grams used as bought (2013–14 had 2 of 925, 2015–16 had 4 of 1,227).
+Requiring equal kg components leaves 1,030 of 1,252.  A blank kg box beside positive
+grams counts as zero in this comparison.  Of the 1,030 purchases, 16 report another
+positive amount of seed, 17 say Yes to previous-season seed with its amounts blank,
+and 35 leave a sourcing question blank.  Keep those purchases as recorded.
+
+The December 27, 2026 ruling corrects only the remaining 962 source lines in
+=sect5_pp_w1= with a Yes to buying (Q3), explicit No to both free seed (Q13)
+and previous-season seed (Q17), and no positive amount of either (Q14, Q18).
+Two have no mapped crop.  On the 960 served lines, multiply only the 1–99 whole
+grams bought (=pp_s5q05_b=) by ten.  This makes the resulting purchase equal to
+the amount used (Q19).  Of these lines 43 have one blank kg component and 42
+have both blank.  The kg and gram boxes remain separately recoverable.
+
+This is an inference.  The survey does not establish how the discrepancy arose.
+The change adds 422.685 kg of purchases over 487 households.  Recorded payments and
+seed used stay the same.  Among the 956 affected lines with positive payment,
+median Birr per kg falls from 15.60 to 10.00.  Among the 254 with positive payment
+and no whole kg it falls from 104.42 to 10.44.  Price plays no part in selection.
+There is no Ethiopia =crop_expenditures= table.  Applying the #2395 payment screen
+to the revised quantities as a diagnostic would flag 71 payments for 163,411 Birr,
+against 69 for 148,365 before.  No 2011–12 payment is divided.
+
+#+begin_src python
+import lsms_library as ll
+
+et = ll.Country('Ethiopia')
+key = 'Ethiopia::plot_inputs::seed-purchase-grams-tenfold'
+plots = et.plot_inputs(waves=['2011-12'])
+inferred = plots[plots.Derivation.eq(key).fillna(False)]
+answers = et.derivation_inputs(key)
+recorded_kg = answers.pp_s5q05_a.fillna(0) + answers.pp_s5q05_b / 1000
+assert len(inferred) == len(answers) == 960
+#+end_src
+
+Tests in =tests/test_gh2395_ethiopia_input_payments.py= independently select the
+field-crop lines and reverse the addition for the original household totals.
+See =.coder/ledger/2432-ethiopia-seed-grams.md=.
 
 * Files in Ethiopia/<SOMEYEAR>/_/
 ** DONE household_characteristics.py

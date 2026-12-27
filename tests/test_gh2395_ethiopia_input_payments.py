@@ -761,7 +761,7 @@ class TestReleased:
         assert keyed['Value_purchased'].reindex(lines.index).ge(lines['Value_purchased'] - 1e-6).all()
 
     def test_the_seed_rule_on_the_other_waves(self):
-        # Listed in CONTENTS.org, not divided.  (2011-12 waits for #2432.)
+        # Listed in CONTENTS.org. W1 has its own diagnostic after #2432.
         eth, named = _module(), {}
         for wave in WAVES[1:]:
             s5 = _raw(wave, 5)
