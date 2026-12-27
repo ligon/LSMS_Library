@@ -25,6 +25,10 @@ Paths are relative to lsms_library except for the research driver.
 | published_food_factors, attach_food_factors, attach_specify_factors | countries/Malawi/_/malawi.py:599,638,695 | regional tables and exact text | test_gh2398_malawi_kg_join, test_malawi_other_unit_text |
 | match_ihs5_factors, derive_borrowed_food | countries/Malawi/2024-25/_/food_borrowing.py:140,168 | existing audited cross-wave rule | test_malawi_food_borrowing |
 | nsu_unit_weights, inputs_unit_weight | ehcvm.py:1161,1708 | source year and table coverage | test_ehcvm_unit_weights |
+| _key_values, _identified, _implied_kg_factors, _purchase_rows | transformations.py:3715,3737,6821,2658 | preserve exact keys, implied factors and purchase screen | test_food_kg_inference, test_food_iu_api |
+| load_categorical_level, resolve_callable | local_tools.py:3271, derivations.py:612 | read the same country files and code as a survey | test_derivations |
+| _normalize_label_key, is_other_specify_code | countries/Malawi/_/malawi.py:770,137 | source spellings and IHS5 text veto | test_malawi_other_unit_text |
+| food_conversion_table, harmonized_food_labels, food_unit_labels | countries/Nigeria/_/nigeria.py:5063,644,4767 | W2 codes, mass and volume | test_nigeria_kg_factor |
 | _scores | bench/research/metrology_race.py:49 | paired log errors and coverage | test_metrology_inference_race |
 
 ## §3 Definitions in force
@@ -64,6 +68,41 @@ Paths are relative to lsms_library except for the research driver.
 
 ## §6 Open questions
 
-How often do actual tables cover gaps? How portable are the factors
-across waves and regions? Does the evidence warrant a new default?
-The first two questions can be measured before deciding the third.
+The [comparison](../../bench/research/published_food_weights.md) favors
+a compatible schedule before either price rung. Only IHS2 has a reviewed
+transfer in this option. There is no weighing of IHS2 bunches against
+which to validate transport over time. Keep the shipped default. W2
+pieces in Nigeria and EHCVM transfers into older instruments require
+separate evidence.
+
+### Phase 3 — verification
+
+- `_malawi_table`, `_ihs3_cells`, `_ihs3`, `_region`,
+  `published_weights` — OK (§§2–5). Use Appendix D, the concordance,
+  six exact unsized unit codes and the household's IHS2 region.
+- `Metrology.ladder`, `choices`, `PUBLISHED`, `_eligible` and `estimate`
+  — OK (§§2,4–5). The new step consumes positive gaps. Existing vetoes,
+  estimator inputs and the order set by the caller remain in force.
+- `Country.__getattr__`, `FoodLadder.apply`, `annotate_food`,
+  `_Reports.serve` and `FoodView.description` — OK (§§3–5). The two
+  live IU views can obtain geography. A borrowed amount carries the
+  source wave and no SE. The survey's own Derivation stays unchanged.
+- `_applications`, `_local`, `_overlap`, `_count`, `census` — OK
+  (§§1–4). Identify table use separately from a line-level mass, count
+  each matching gap once and separate same-round evidence.
+- `_holdout`, `_reference`, `_compare`, `_ihs5_cells`, `_malawi_pairs`,
+  `_bunch_prices`, `malawi`, `_w2_table`, `nigeria` — OK (§§2–5).
+  Hide all target uses, preserve purchase evidence, require a unique
+  regional reference and reuse the paired log scores.
+- Guide, API and data-methods generator and output — OK (§§1,4).
+  Both orders, the scope, missing uncertainty and opt-out are documented.
+- Tests in `test_metrology_published` and `test_published_food_weights`
+  — OK (§§1–5). Cover priorities, provenance, vetoes, sample geography,
+  alignment, duplication, fallback, count and validation logic.
+
+The broader selection passed 1,301 tests plus 21 survey tests for
+#1035, #1452 and #1487. The final focused rerun passed 419 tests.
+Strict API audit and docs build passed. In Malawi, checked IU quantities,
+Country/Feature agreement and single-wave equality to the all-wave
+slice. The driver returned 20 country tables, with Nepal and Peru
+unavailable. No build-time function, saved fit or legacy kg path changed.
