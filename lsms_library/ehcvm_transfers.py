@@ -187,4 +187,7 @@ def private_transfers(df, country, wave):
     rows.loc[no, 'AmountPeriod'] = '12 months'
     rows.loc[no, 'Response'] = 'gate-no'
     rows.loc[no, 'Derivation'] = f'{country}::private_transfers::gate-zero'
-    return rows.set_index(['asked', 'transfer_obs'], append=True, verify_integrity=True)
+    result = rows.set_index(['asked', 'transfer_obs'], append=True)
+    if not result.index.is_unique:
+        raise TransferError('Duplicate household and transfer key')
+    return result

@@ -8,7 +8,7 @@ from lsms_library import Country, Feature, _build_registry
 from lsms_library import ehcvm_transfers as tr
 from lsms_library.currency import _monetary_columns
 from lsms_library.diagnostics import is_this_feature_sane
-from lsms_library.local_tools import _collect_file_paths_from_block
+from lsms_library.local_tools import _collect_file_paths_from_block, get_dataframe, id_walk
 from lsms_library.paths import countries_root
 
 TABLE = 'private_transfers'
@@ -206,6 +206,44 @@ class TestServed:
         if arm:
             assert x.i.str.startswith('CS_').eq(arm == 'Cross_Section/').all()
 
+    @pytest.mark.parametrize('name,t,arm', COUNTS)
+    def test_numbered_transfers_match_the_source(self, frames, name, t, arm):
+        # Independent source keys, before the usual panel walk. Ignore empty
+        # placeholders before that walk, including Niger's 347 unmatched slots.
+        prefix = 's13a' if t == OLD else 's13'
+        file = f'{prefix}_2_me_{COUNTRIES[name]}{t[:4]}.dta'
+        path = countries_root() / name / t / 'Data' / arm / file
+        suffixes = ('04a', '07', '14', '17a', '17b') if t == OLD else ('09a', '12', '19', '22a', '22b')
+        fields = [f'{prefix}q{x}' for x in suffixes]
+        raw = get_dataframe(path, columns=['grappe', 'menage', *fields],
+                            convert_categoricals=False, missing_codes=False)
+        x = raw.loc[raw[fields].notna().any(axis=1)].copy()
+        cluster = x.grappe.astype(int).astype(str)
+        number = x.menage.astype(int).astype(str)
+        i = cluster + '0' + number.str.zfill(2)
+        if arm:
+            i = ('CS_' if arm == 'Cross_Section/' else '') + cluster + number.str.zfill(3)
+        elif name == 'Niger':
+            i = 'E_' + i
+        elif name == 'Mali' and t == NEW:
+            i = 'EHCVM21_' + i
+        original = x[fields[1:]].copy()
+        original.columns = ['SenderRelationCode', 'OriginCode', 'Cash', 'FrequencyCode']
+        obs = 'transfer-' + x[fields[0]].astype(int).astype(str)
+        keys = ['t', 'i', 'transfer_obs']
+        original = original.assign(t=t, i=i, transfer_obs=obs).set_index(keys)
+        original = id_walk(original, Country(name).updated_ids, state='raw')
+        frame = frames[name].reset_index()
+        listed = frame.t.eq(t) & frame.Question.str.startswith(arm) & frame.transfer_obs.ne('household')
+        got = frame.loc[listed].set_index(keys)
+        same = (got.index.is_unique and original.index.is_unique
+                and len(got) == len(original) and got.index.isin(original.index).all())
+        assert same
+        original = original.reindex(got.index)
+        for col in original:
+            equal = (got[col].eq(original[col]) | (got[col].isna() & original[col].isna()))
+            assert equal.fillna(False).all(), col
+
     @pytest.mark.parametrize('name', COUNTRIES)
     def test_every_household_and_every_selected_zero_rejoins(self, frames, name):
         c = Country(name)
@@ -218,6 +256,7 @@ class TestServed:
         sample = c.sample(waves=[OLD, NEW]).reset_index()
         keys = ['t', 'i', 'v']
         assert x.set_index(keys).index.isin(sample.set_index(keys).index).all()
+        assert len(sample) == len(x[keys].drop_duplicates())
         key = f'{name}::{TABLE}::gate-zero'
         inputs = c.derivation_inputs(key)
         assert inputs.index.is_unique
@@ -243,6 +282,15 @@ class TestServed:
             flag = raw.loc[blank, fields[-1]]
             assert flag.isna().all() if wave == OLD else flag.eq(0).all()
             assert tr.derive_gate_zero(raw, wave).notna().eq(raw.Selected).all()
+            negative = raw.loc[raw.Selected]
+            assert negative[fields[-1]].eq(0).all()
+            required = fields[:-1] if wave == OLD else fields[4:8]
+            assert negative[required].isin([2]).all(axis=None)
+            if wave == NEW:
+                for screen, answer in [('s13q01', 's13q02'), ('s13q03', 's13q04')]:
+                    skip = negative[screen].eq(2) & negative[answer].isna()
+                    no = negative[screen].eq(1) & negative[answer].eq(2)
+                    assert (skip | no).fillna(False).all()
 
     def test_pooled_currency_subset_and_warm_read(self, frames):
         f = Feature(TABLE)(list(COUNTRIES))
