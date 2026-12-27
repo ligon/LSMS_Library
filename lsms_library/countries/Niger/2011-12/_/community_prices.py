@@ -25,6 +25,9 @@ at all, and none of them carries a usable Quantity either -- neither a unit
 nor a weight, so no basis to be a price OF anything.  See
 niger.py::_finish_community_prices.
 
+For 20 reviewed weights reported in Kg we infer Gramme after comparing
+the entries. Derivation identifies those slots (GH #2335).
+
 CLUSTER-level feature (no household i): `v` is declared in the index, NOT
 framework-joined.  Index = (t, v, j, u, variety, visit, obs).
 """
@@ -35,7 +38,8 @@ import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet
 from niger import (CS07_TRIPLES, _community_prices_maps,
-                   _community_price_triples, _finish_community_prices)
+                   _community_price_triples, _finish_community_prices,
+                   derive_cs07_inferred_grams)
 
 
 item_map, unit_map = _community_prices_maps()
@@ -53,6 +57,7 @@ for fn, passage in [('../Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta', 1
                                            passage=passage, codes=codes))
 
 df = pd.concat(pieces, ignore_index=True)
+df = derive_cs07_inferred_grams(df, '2011-12')
 df = _finish_community_prices(df, '2011-12')
 
 assert len(df) > 0, 'community_prices 2011-12 produced no rows'

@@ -7,6 +7,9 @@ first-entry row is a copy (GH #840).  One that repeats nothing is not served, an
 every served row of its record says so in ``second_entry_disagrees``.  2018-19 s05
 is a different mechanism and keeps ``obs`` 3 / 4.
 
+GH #2335 changes the served unit for 40 first-entry readings after that
+comparison. Check both the review boundary and the native inputs.
+
 Two tiers: config and synthetic (no microdata), and ``TestServed``, whose oracle
 reads the raw grids through ``get_dataframe`` and imports nothing from ``Niger/_/``.
 """
@@ -24,6 +27,7 @@ from lsms_library.paths import countries_root
 
 COUNTRY = "Niger"
 KEY = "Niger::community_prices::first-entry-of-duplicate"
+GRAMS = "Niger::community_prices::inferred-grams"
 FLAG = "second_entry_disagrees"
 LEVELS = ["t", "v", "j", "u", "variety", "visit", "obs"]
 
@@ -116,6 +120,39 @@ class TestRule:
         out = niger._s05_community_prices(codes, labels, {1: "Mil"}, {1000: "Kg"})
         assert sorted(out["obs"]) == [1, 2, 3]
         assert FLAG not in out.columns
+
+
+def test_inferred_grams_require_the_reviewed_slots_and_answers(niger, monkeypatch):
+    wave = "2014-15"
+    rows = [_slots(v=str(i), variety="7042", Quantity=1000) for i in range(20)]
+    rows += [
+        _slots(variety="7042", Quantity=1, slot=2),
+        _slots(variety="7042", Quantity=999, slot=3),
+        _slots(variety="7042", Quantity=1000, Price=1, v="20"),
+        _slots(variety="7042", Quantity=1000, visit=2),
+        _slots(variety="7031", Quantity=1000),
+        _slots(variety="7042", Quantity=pd.NA, v="21"),
+        _slots(variety="7042", Quantity=1000, u="Gramme", v="22"),
+        _slots(variety="7011", Quantity=1),
+        _slots(variety="7011", Quantity=1000, v="23"),
+    ]
+    first = niger.derive_cs07_first_entry(pd.DataFrame(rows))
+    fields = ["v", "variety", "visit", "obs", "Price", "Quantity"]
+    signature = niger._reviewed_answers_digest(first.iloc[:20][fields], wave)
+    monkeypatch.setitem(niger._CS07_GRAMS_SHA256, wave, signature)
+    out = niger.derive_cs07_inferred_grams(first.iloc[::-1], wave).sort_index()
+    assert out["u"].iloc[:20].eq("Gramme").all()
+    assert out["Derivation"].iloc[:20].tolist() == [GRAMS] * 20
+    assert out["Derivation"].iloc[20:].isna().all()
+    pd.testing.assert_frame_equal(out.iloc[20:][first.columns], first.iloc[20:])
+    # Same count with a different slot or answer, or a new conflict.
+    for field, value in [("v", "24"), ("Quantity", 1001), (FLAG, True)]:
+        changed = first.copy()
+        changed.loc[0, field] = value
+        with pytest.raises(AssertionError, match="GH #2335"):
+            niger.derive_cs07_inferred_grams(changed, wave)
+    with pytest.raises(AssertionError, match="GH #2335"):
+        niger.derive_cs07_inferred_grams(first.iloc[1:], wave)
 
 
 class TestBlindSpot:
@@ -266,6 +303,47 @@ class TestServed:
         s05 = df.xs("2018-19", level="t")
         assert s05[FLAG].isna().all()
         assert set(s05.index.get_level_values("obs")) == {1, 2, 3, 4}
+
+    @pytest.mark.parametrize("wave,counts", [("2011-12", {1: 4, 2: 16}), ("2014-15", {1: 20})])
+    def test_only_reviewed_kg_slots_change_unit_and_return_raw_answers(self, served, wave, counts):
+        country, df = served
+        assert df.attrs["derivations"][COUNTRY][GRAMS]["rows"] == 40
+        got = df.xs(wave, level="t").reset_index()
+        oracle = _oracle(wave)
+        first = oracle[oracle["rank"] == 0].rename(columns={"slot": "obs"})
+        key = ["v", "variety", "visit", "obs"]
+        rows = got.merge(first, on=key, suffixes=("", "_o"), validate="one_to_one")
+        assert len(rows) == len(first) == len(got)
+        pd.testing.assert_series_equal(rows["Quantity"].astype("Float64"),
+                                       rows["Quantity_o"].astype("Float64"),
+                                       check_names=False, check_exact=True)
+        # Use the source description independently of the builder's code list.
+        kg = rows["unit"].eq("kilogramme")
+        q = rows["Quantity_o"]
+        by_kilo = rows["label"].str.contains("au kilo", case=False, na=False)
+        candidates = rows[kg & by_kilo & q.between(500, 2000) & q.ne(999)]
+        assert len(candidates) == (20 if wave == "2011-12" else 23)
+        bounds = (rows[kg & q.eq(1)].groupby(["variety", "visit"])["Price_o"]
+                  .agg(["min", "max"]))
+        priced = candidates.join(bounds, on=["variety", "visit"])
+        chosen = priced[priced["Price_o"].between(priced["min"], priced["max"])]
+        assert chosen.groupby("visit").size().to_dict() == counts
+        assert not chosen[FLAG].any()
+        changed = rows.index.isin(chosen.index)
+        assert rows.loc[changed, "Derivation"].tolist() == [GRAMS] * 20
+        assert rows.loc[~changed, "Derivation"].isna().all()
+        assert rows.loc[changed, "u"].eq("Gramme").all()
+        assert rows.loc[kg & ~changed, "u"].eq("Kg").all()
+
+        raw = country.derivation_inputs(GRAMS, wave=wave).reset_index()
+        assert raw["t"].eq(wave).all() and raw["u"].eq("Kg").all()
+        linked = chosen.merge(raw, on=key, validate="one_to_one", suffixes=("", "_raw"))
+        assert len(linked) == len(raw) == 20
+        for slot, (p, q, u) in enumerate(GRIDS[wave][1], start=1):
+            part = linked[linked["obs"] == slot]
+            assert part[u].eq(1).all()
+            assert part[p].eq(part["Price"]).all()
+            assert part[q].eq(part["Quantity"]).all()
 
     @pytest.mark.parametrize("wave", sorted(GRIDS))
     def test_the_registered_inputs_are_the_slots_that_left(self, served, wave):
