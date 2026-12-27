@@ -784,17 +784,18 @@ def test_harvest_factors_require_complete_unambiguous_survey_keys():
 def test_feature_harvest_factors_follow_country_and_only_need_selected_sales():
     feat = _feature(Aland=_crop(), Bland=_crop())
     fit = _fit(feat, country=None)
-    wave = feat.index.get_level_values("t")
     country = feat.index.get_level_values("country")
-    feat["KgFactor"] = np.where((country == "Aland") & (wave == W), 0.95, 1.0)
+    # Give a sack on the same local key a different measured mass in each country.
+    feat["KgFactor"] = np.where(feat.index.get_level_values("i") == "s0",
+                                np.where(country == "Aland", 40.0, 55.0), np.nan)
     factors = T.harvest_kg_factors(feat)
     selected = factors.loc[country == "Aland"]
     options = dict(role="sale", countries=["Aland"], waves=[W])
     with pytest.raises(ValueError, match="country"):
         fit.measurements("crop_production", harvest_factors=selected.droplevel("country"), **options)
     full = fit.measurements("crop_production", role="sale", harvest_factors=factors.iloc[::-1])
-    k0 = full.xs("k0", level="i").harvest_kg_per_unit
-    assert k0.xs("Aland", level="country").item() == pytest.approx(0.95)
-    assert k0.xs("Bland", level="country").item() == pytest.approx(1.0)
+    sack = full.xs("s0", level="i").harvest_kg_per_unit
+    assert sack.xs("Aland", level="country").item() == 40.0
+    assert sack.xs("Bland", level="country").item() == 55.0
     directly = fit.measurements("crop_production", harvest_factors=selected, **options)
     pd.testing.assert_frame_equal(directly, full.xs("Aland", level="country", drop_level=False))
