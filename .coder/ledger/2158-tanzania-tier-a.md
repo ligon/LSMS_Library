@@ -50,4 +50,27 @@ None. The December 17 rule and December 27 request cover this regeneration.
 
 ### Phase 3 — verification
 
-Pending regeneration and cold comparison.
+- `Tanzania/_/missing_codes_tier_a.yml` — OK (§§2–5). Two independent
+  generator runs produced identical bytes from 379 readable files. Use
+  `python scripts/generate_missing_codes.py --countries Tanzania --out-dir "$out"`
+  and compare the resulting country file. Its SHA-256 is
+  `4c842f47f74d0cc2d2f5d0a07ebac7b99a10f338435f144fad2f0a305380f6d9`.
+  All former entries remain. The additional 178 variables in 22 files
+  comprise 123 `decode` and 55 `keep`.
+- Numeric and labelled reads — OK (§§3–4). Independent source projections
+  confirmed 22,371 exact 99s newly missing across 66 variables. Of these,
+  16,707 are worker numbers, 151 are planting decision-maker numbers, and
+  5,513 are unknown birth months. All 23,477 cells in the listed `keep`
+  categories stayed unchanged. See the #2158 section in the country notes.
+- Public output — OK (§4). Compared with `5d46293a5`, all 30 Tanzania
+  Country results on `2aa690b45` matched in index, types, every cell and
+  null masks. Only Tanzania changed in the cache probe, with 30 of 601
+  table hashes and 180 of 2,578 wave hashes affected. All 56 transform and
+  38 framework import fingerprints were unchanged. The missing-code,
+  residence, review and fresh-process replay suites passed 140 focused
+  tests with `-m 'not requires_s3'`.
+- Separate #2097 check — OK (§4). In two isolated roots at `283691607`
+  with only the generated file varied, all 64,919 labor rows and all
+  66,363 × 944 input cells matched. Native inputs retain 16,707 worker
+  codes of 99. The 698 withheld-day, 132 worker/day mismatch and 925
+  incomplete-row flags were unchanged.
