@@ -507,6 +507,9 @@ Data Scheme:
     Value_purchased:
       type: float
       optional: true
+    # GH #2391. EAC-I Farm-level s2d/s7b and EHCVM s16b use 05 for
+    # receipt, 07a/b for amount and unit. Only 2014-15 gives a value
+    # (s2dq07c). EAC-I retains a gift even without a purchase or plot.
     Received_as_gift:
       type: bool
       optional: true
@@ -515,6 +518,9 @@ Data Scheme:
       optional: true
     Unit_received_as_gift:
       type: str
+      optional: true
+    Value_received_as_gift:
+      type: float
       optional: true
     Input_native:
       type: str

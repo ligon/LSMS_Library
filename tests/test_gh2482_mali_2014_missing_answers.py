@@ -267,6 +267,10 @@ class TestLines:
         assert len(lines) == 61 and _text(lines["s2dq02"]).eq("Oui").all()
         assert set(lines["i"]) <= set(farm["i"])
         empty = farm[farm["Purchased"].isna() & farm["Quantity_purchased"].isna()]
+        gifts = empty["input"].isin(["Produits phytosanitaires", "Other phytosanitary"])
+        assert gifts.sum() == 62
+        assert empty.loc[gifts, ["Value_purchased", "Unit_purchased"]].isna().all(axis=None)
+        empty = empty[~gifts]
         assert len(empty) == 30 and set(empty["i"]) <= set(lines["i"])
         assert empty[["Value_purchased", "Unit_purchased"]].isna().all(axis=None)
 

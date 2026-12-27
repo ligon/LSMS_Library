@@ -1749,6 +1749,70 @@ def _input_labels(series):
     return out.astype('string')
 
 
+_GIFT_FIELDS = ('Received_as_gift', 'Quantity_received_as_gift',
+                'Unit_received_as_gift', 'Value_received_as_gift')
+
+
+def eaci_farm_gifts(farm, roster, wave, *, coded=False):
+    """Join Q05/Q07 to the farm roster before the EAC-I row admission test.
+
+    The receipt answer, quantity, unit and value can each stand alone. Several
+    source types share an input. An explicit missing answer beside a No leaves
+    receipt unknown unless another line says Yes. A No alone adds no new key.
+    """
+    prefix = {'2014-15': 's2dq', '2017-18': 's7bq'}[wave]
+    keys = ['i', 'input']
+    gate = roster[prefix + '05'].astype('string').str.strip().replace('', pd.NA)
+    raw = roster[prefix + '07b'].astype('string').str.strip().replace('', pd.NA)
+    unit = _unit_labels(raw)
+    if (raw.notna() & raw.ne('Manquant') & unit.isna()).any():
+        raise ValueError(f'{prefix}07b gift unit outside the Mali u table')
+    if (gate.notna() & ~gate.isin(['Oui', 'Non', 'Manquant'])).any():
+        raise ValueError(f'unrecognized {prefix}05 gift answer')
+
+    lines = roster[keys].copy()
+    lines['answer'] = gate.map({'Oui': True, 'Non': False}).astype('boolean')
+    lines['missing'] = gate.eq('Manquant')
+    lines['amount'] = pd.to_numeric(roster[prefix + '07a'], errors='coerce')
+    lines['unit'] = unit
+    if wave == '2014-15':
+        lines['value'] = pd.to_numeric(roster['s2dq07c'], errors='coerce')
+    else:
+        # Neither Q7B.07 on the printed form nor the release has a value field.
+        lines['value'] = float('nan')
+    lines['detail'] = (gate.isin(['Oui', 'Manquant']) | lines['amount'].notna()
+                       | raw.notna() | lines['value'].notna() | coded)
+    lines = lines[gate.notna() | lines['detail']]
+    if lines['input'].isna().any():
+        raise ValueError(f'{wave} gift answer without an input type')
+
+    groups = lines.groupby(keys)
+    answer = groups['answer'].max()
+    gifts = pd.DataFrame({
+        'Received_as_gift': answer.mask(groups['missing'].any() & ~answer.fillna(False)),
+        'Quantity_received_as_gift': groups['amount'].sum(min_count=1),
+        'Value_received_as_gift': groups['value'].sum(min_count=1),
+        '_gift_detail': groups['detail'].any(),
+    })
+    # Keep a unit-only answer. A line with an amount but no unit cannot
+    # borrow one from another line. Retain reported totals even on conflicts.
+    named = lines[lines['amount'].notna() | lines['unit'].notna()]
+    units = named.groupby(keys)['unit']
+    gifts['Unit_received_as_gift'] = units.first().where(
+        units.nunique().eq(1) & units.count().eq(units.size()))
+
+    farm = farm.set_index(keys)
+    # The 2014 purchase projection omits the phytosanitary roster. Add only
+    # its gift records, with all purchase fields missing.
+    gifts = gifts[gifts['_gift_detail'] | gifts.index.isin(farm.index)]
+    out = farm.join(gifts, how='outer', validate='one_to_one')
+    out['t'] = wave
+    out['plot_id'] = FARM_LEVEL
+    out['_recorded_answer'] = (out['_recorded_answer'].astype('boolean').fillna(False)
+                               | out.pop('_gift_detail').astype('boolean').fillna(False))
+    return out.reset_index()
+
+
 def plot_inputs_finalize(df):
     """Common post-processing for a plot_inputs wave DataFrame.
 
@@ -1846,6 +1910,10 @@ def plot_inputs_finalize(df):
         out[c] = g[c].sum(min_count=1)
     out = out[['Quantity', 'u', 'Purchased', 'Quantity_purchased', 'Improved',
                'Applied'] + money]
+    # Already reduced to one farm row per input by eaci_farm_gifts. No
+    # application-quantity sentinel applies to a gift or its recorded value.
+    if 'Received_as_gift' in df:
+        out[list(_GIFT_FIELDS)] = g[list(_GIFT_FIELDS)].first()
     # GH #1118 under the #1041 ruling: a retained record with no unit carries
     # the canonical sentinel, never NaN.  Filled AFTER the collapse so a blank
     # duplicate cannot displace a real unit via g['u'].first().  Measured on

@@ -5356,6 +5356,45 @@ Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= 
   code 9,999.9./
 
 
+* 2026-12-27 -- EAC-I farm input gifts in =plot_inputs= (GH #2391)
+
+Use the =Farm-level= rows for these answers. Q05 asks whether the household
+received the input as a gift. Q07a/b gives the quantity and unit. Q08 and Q09
+concern purchases. A gift can occur with a purchase, without one, or with no
+corresponding plot. No gift field is allocated to a plot.
+
+*A separate value.* In 2014-15 the agricultural form p.12 and the passage 2
+manual p.58 also ask the total gift value (=s2dq07c=). The 126 positive gift
+values in 91 households total 1,852,850 CFA. Another 48 are zero. On 25 lines
+the household reports both a positive gift value and a positive purchase
+payment. Ten are equal. =Value_received_as_gift= carries only Q07c and follows
+currency conversion. Expenditure still uses =Value_purchased=. The 2017-18
+manual p.23 mentions entering a value, but the printed Q7B.07 (p.14) and
+=eaci17_s07bp2.dta= contain only a quantity and a unit. Leave the value blank.
+
+*2014-15 codes.* Of the 118 quantities of 9,999 in =EACIS2D_p2.dta=, 97
+accompany 999,999 in the value. Of the 100 values of 999,999, 99 have
+=Manquant= in the unit. Apply the round's missing-answer rule below to each
+field on each line, before summing by household and input. A missing receipt
+answer accompanies 12 positive amounts. Preserve both facts. For pooled lines
+any Oui establishes receipt, then an explicit Manquant leaves it unknown, then
+Non establishes no receipt. A No alone adds no row.
+
+*A truncated type.* The three printed crop-protection types 13–15 all read
+=Produits phytosanitaires= on the released roster, even without value-label
+decoding. Keep that general label on the 69 gift lines. The six
+=Autres produits phytosani= lines use =Other phytosanitary=. The 62 resulting
+gift rows have all purchase columns blank. The separate 2014-15 purchase
+projection covers fertilizers only. It would be misleading to select part of
+the other purchase roster based on who received gifts.
+
+Gifts add 13 more fertilizer rows in 2014-15 and 25 rows in 2017-18 with a
+recorded purchase No. As for purchases, keep the sum of reported amounts but
+leave the unit blank when they differ or an amount lacks a unit. One pooled
+2014-15 gift has differing units. Keep a unit reported alone, including the
+seven such answers in 2017-18. The other 448 of 455 affirmative answers
+that round have positive quantities.
+
 * 2026-12-24 -- 2014-15: the rule for missing answers, and =plot_inputs= (GH #2482)
 
 *The rule, for every table of this round* (maintainer, 2026-12-24):

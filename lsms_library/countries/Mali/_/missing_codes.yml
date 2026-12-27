@@ -143,6 +143,28 @@ decisions:
       - kind: documentation
         locator: "Mali/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
 
+  # Q2D.07 gifts. Decode before pooling lines, as for purchases below.
+  - file: 2014-15/Data/EACIS2D_p2.dta
+    variable: s2dq07a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2391, GH #2482 round rule. 118 lines report 9,999. On 97 the unit is Manquant, on 97 the value is 999,999."
+      - kind: documentation
+        locator: "Mali/_/CONTENTS.org, 2026-12-27 farm input gifts"
+  - file: 2014-15/Data/EACIS2D_p2.dta
+    variable: s2dq07c
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2391, GH #2482 round rule. 100 lines report 999,999. On 99 the unit is Manquant, on 97 the amount is 9,999."
+      - kind: documentation
+        locator: "Mali/_/CONTENTS.org, 2026-12-27 farm input gifts"
+
   # EAC-I 2014-15 household input purchases, s2d (GH #2214, ruling (c) and ruling 2,
   # maintainer 2026-12-22): blanked on each line before plot_inputs sums a
   # (household, input) pair's lines; until ruling 2 the masks were in the
