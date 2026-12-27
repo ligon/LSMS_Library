@@ -272,8 +272,10 @@ The two 2014–15 samples and the 2020–21 urban booster are included.
 
 The 28,764 rows include five `contradicts-gate` answers. Two report
 cash after No and three report two zeros after Yes. The amounts
-stand as reported. Three other Yes answers lack amounts. A plain
-No with no sender details gives zero only for the components covered
+stand as reported. Three 2012–13 sender rows have Yes without an
+amount. One of the three households reports a receipt on another
+sender row, so only two lack amounts altogether. A plain No
+with no sender details gives zero only for the components covered
 by that question. The inputs to all 19,315 such answers are available
 through `derivation_inputs("Tanzania::private_transfers::gate-zero")`.
 
