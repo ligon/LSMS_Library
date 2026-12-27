@@ -59,8 +59,8 @@ positions agree on code, label, plot, quantity and flag. The focused
 suite passed 145 checks including the retained-leaf and pin checks.
 Nine Niger observations tests require an authentication check outside
 the local pytest configuration. Their assertions also passed when
-replayed directly on the private four-wave build. Both relative
-Burkina Faso Make targets resolve to the wave
+replayed directly on the four-wave build in the combined rehearsal
+with the other proposed changes. Both relative Burkina Faso Make targets resolve to the wave
 script in its own directory. The 2018–19 source is still 16C alone.
 The 2021–22 leaves still read panel 16C and 16D. All three source
 sidecars, the operational Make digest and the 2021–22 script are

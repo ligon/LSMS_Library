@@ -9,7 +9,8 @@ recorded.  The gate moved between the two EHCVM instruments: 2018-19 asks it at
 
 ``TestScripts`` and ``TestRegistry`` read no survey file.  ``TestOracle``
 (``requires_s3``) builds each wave and derives the expected rows from the s16c file
-itself, importing nothing from the country's ``_/``; it pins no count.
+itself. It checks the status even on rows with no quantity, and verifies
+the eight conflicting no-harvest answers in Niger 2021-22.
 """
 from __future__ import annotations
 
