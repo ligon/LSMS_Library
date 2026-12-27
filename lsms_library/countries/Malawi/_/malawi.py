@@ -1598,7 +1598,8 @@ def derive_cowpea_from_crop_text(label, df, cropcode, crop_text, *, t=None, hhid
     matched = text.map(recode).astype('string')
     if t == '2016-17' and crop_text == D20_TEXT_COL and hhid is not None:
         ihs4 = df[hhid].astype('string').str.startswith('cs-17-', na=False)
-        matched.loc[ihs4 & text.eq('COWPEAS(NSEULA)')] = 'Cowpea (Khobwe)'
+        compound = text.eq('COWPEAS(NSEULA)').fillna(False)
+        matched.iloc[ihs4.to_numpy(dtype=bool) & compound.to_numpy(dtype=bool)] = 'Cowpea (Khobwe)'
     code = pd.to_numeric(df[cropcode], errors='coerce')
     named = (code.eq(_CROP_OTHER_SPECIFY).fillna(False).to_numpy(dtype=bool)
              & matched.notna().to_numpy(dtype=bool))
