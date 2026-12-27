@@ -17,6 +17,7 @@ from lsms_library import crop_valuation as V
 from lsms_library.countries.Uganda._ import uganda as ug
 from lsms_library.paths import countries_root
 from lsms_library.yaml_utils import load_yaml
+from tests.released_data import names_no_household, same_numbers
 from tests.served_data import held
 
 WAVES = ['2009-10', '2010-11', '2011-12', '2013-14', '2015-16', '2018-19', '2019-20']
@@ -341,6 +342,7 @@ class TestServed:
         assert over.groupby(['t', 'season']).size().to_dict() == {('2009-10', 'B'): 33}
         assert over['Percent'].max() == 320
 
+    @names_no_household
     def test_loss_notes_match_released_q16_and_served_percent(self, served):
         """Read Q16 independently of CROP_USES, including both wide condition slots."""
         from lsms_library.local_tools import get_dataframe
@@ -354,16 +356,35 @@ class TestServed:
             counts = []
             for visit, path in sorted(ug._agsec5_paths(wave).items()):
                 raw = get_dataframe(path, convert_categoricals=False, missing_codes=False)
-                q16 = raw.filter(regex=rf'^[as]5{visit.lower()}q16(?:_\d+)?$')
+                fields = set(raw.filter(regex=r'^[as]5[ab]q16(?:_.*)?$').columns)
                 rows = lost[lost['t'].eq(wave) & lost['season'].eq(visit)]
                 if (wave, visit) == ('2018-19', 'A'):
-                    assert len(q16.columns) == 0 and rows.empty
+                    absent = rows.empty
+                    assert not fields and absent
                     continue
-                assert len(q16.columns) == (2 if wave in ('2018-19', '2019-20') else 1)
+                if wave in ('2018-19', '2019-20'):
+                    ordinary = [f's5{visit.lower()}q16_{slot}' for slot in (1, 2)]
+                else:
+                    ordinary = [f'a5{visit.lower()}q16']
+                # The 2019-20 DDI labels _11 and _21 as 5A1 PART follow-ups.
+                # GH #647 keeps them separate from the two ordinary conditions.
+                part = {}
+                if (wave, visit) == ('2019-20', 'A'):
+                    part = {'s5aq16_11': 94, 's5aq16_21': 3}
+                assert fields == set(ordinary) | set(part), (wave, visit)
+                for column, n in part.items():
+                    answers = raw[column].dropna()
+                    assert (answers.size, answers.eq(0).sum()) == (n, n)
+                q16 = raw[ordinary]
+                source = pd.concat([q16[name].dropna() for name in ordinary]).sort_values()
+                reported = rows.loc[rows['Response'].eq('reported'), 'Percent'].sort_values()
+                agrees = same_numbers(source, reported)
+                assert agrees, (wave, visit)
                 raw_count = int((q16.gt(0) & q16.le(1)).sum().sum())
                 low = rows['Percent'].gt(0) & rows['Percent'].le(1)
                 assert low.sum() == raw_count, (wave, visit)
-                assert rows.loc[low, 'Response'].eq('reported').all()
+                all_reported = rows.loc[low, 'Response'].eq('reported').all()
+                assert all_reported
                 total += raw_count
                 counts.append(f'{raw_count} in visit {visit}')
             statement = ' and '.join(counts)

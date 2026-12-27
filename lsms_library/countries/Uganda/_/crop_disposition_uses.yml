@@ -165,7 +165,9 @@
 '2019-20':
   instrument: UNPS agriculture section 5A (visit A, season A), one record per harvest record of a crop on a plot
   source: UNPS 2019-20 agriculture questionnaire, section 5A pp. 14-15, 5B pp. 25-26
-  note: The number of Q16 (lost) answers in (0, 1] was 6 in visit A and 3 in visit B.
+  note: >-
+    The number of Q16 (lost) answers in (0, 1] was 6 in visit A and 3 in visit B.
+    Visit A counts the two ordinary conditions. The separate 5A1 part-harvest questions are excluded.
   uses:
     consumed: {question: s5aq13, shipped: true}
     given: {question: s5aq12, shipped: true}
