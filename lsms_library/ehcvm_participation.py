@@ -85,25 +85,26 @@ def _fields(wave, release):
     return fields
 
 
+def _paths(country, wave, release, fields):
+    folder = countries_root() / country / wave / release.directory
+    return {name: folder / f'{name}_me_{release.suffix}.dta' for name in fields}
+
+
 def from_yaml(country, wave, df):
     """The file list supplies raw codes and the wave's own formatted i."""
     release = _RELEASES[country, wave]
     fields = _fields(wave, release)
     parts = split_files(df, wave, {name: (var, 'vague') for name, var in fields.items()})
-    folder = countries_root() / country / wave / release.directory
-    paths = {name: folder / f'{name}_me_{release.suffix}.dta' for name in fields}
-    return _build(country, wave, parts, paths)
+    return _build(country, wave, parts, _paths(country, wave, release, fields))
 
 
 def from_files(country, wave, formatter, filenames):
     """Burkina Faso and Senegal declare literal source paths in wave scripts."""
     release = _RELEASES[country, wave]
     fields = _fields(wave, release)
-    folder = countries_root() / country / wave
-    paths = {Path(f).stem.split('_me_')[0]: (folder / '_' / f).resolve() for f in filenames}
-    expected = {name: folder / release.directory / f'{name}_me_{release.suffix}.dta'
-                for name in fields}
-    if paths != expected or len(paths) != len(filenames):
+    paths = _paths(country, wave, release, fields)
+    expected = {Path('..') / release.directory / path.name for path in paths.values()}
+    if set(map(Path, filenames)) != expected or len(paths) != len(filenames):
         raise ValueError(f'{TABLE} {country} {wave}: unexpected file list')
     parts = {}
     for name, path in paths.items():
@@ -155,6 +156,7 @@ def _build(country, wave, parts, paths):
             # number nor evidence of an answer. Use no period on disputes.
             season = '2021/22' if wave == '2021-22' else '2017/18'
             periods = part['vague'].map({group: season for group in release.groups})
+            periods = periods.where(part[var].notna())
             screen = replace(screen, frame=screen.frame.assign(_campaign=periods.to_numpy()))
             source = replace(source, season_var='_campaign')
             question = Question('crops', 'campaign', 'plot-roster', (source,))

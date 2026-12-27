@@ -683,6 +683,12 @@ class TestEhcvmScreens:
             assert pd.isna(out.loc[key, 'Code'])
         assert out['Season'].dropna().to_dict() == {('a', 'crops'): '2017/18'}
 
+    def test_a_blank_gate_in_an_agreed_group_has_no_season(self, rows):
+        rows.loc[3, 's16Aq00'] = np.nan
+        crop = self._build(rows).set_index(['i', 'activity']).loc[('a', 'crops')]
+        assert crop['Response'] == 'unobserved'
+        assert pd.isna(crop['Season'])
+
     @pytest.mark.parametrize('row,field,value,match', [
         (0, 't', '2018', 'another wave'),
         (0, '_fp_file', 'other', 'unknown source'),
