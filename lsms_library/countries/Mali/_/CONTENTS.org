@@ -953,6 +953,70 @@ released non-interviews only (ruling Q5, 2026-12-22): none here.
   (fishing), and no fishing row is served (ruling Q7 (a), 2026-12-22).  Stage 1 serves the
   cultivation gate only (ruling 11; 2014-15, 2017-18, 2018-19, livestock and fishing are
   stage 2).
+
+* farm_participation in EAC-I and the earlier EHCVM (GH #2211, 2026-12-27)
+
+** EAC-I 2014-15
+
+Keep both passages on all 3,804 =EACI14_= keys. The household file
+repeats =s00q09= from its own cover exactly. The result differs across
+passages for 57 keys. In passage 2, 11 abandonment and two refusal or
+absence codes coexist with dated interviews, rosters and food reports.
+Eleven interviews are marked complete and two partial. The 13 have
+nine Yes, 30 No and 26 documented skips across five questions.
+Keep the released answers without claiming continuity of the respondent.
+
+The first cover's =s00q30= asks about cultivation. The second cover's
+=s00q30= checks completion of a previous form. Its 2,339 Yes bypass
+=s00q31= (agriculture) and =s00q33= (livestock). Two Yes to Q31 also
+bypass Q33. The 1,463 No to Q31 bypass the permanent-crop gate
+=EACIS3B_p2.s3bq= and the 1,358 No to Q33 bypass the livestock gate
+=EACIS4A_p2.s4aq0=. One other interview has no answer to either module
+gate and no proof of a skip. Keep both livestock answers when the
+cover and module differ, as they do twice.
+
+Fishing =s15q01= is a 12-month question at visit 1 and a three-month
+question at visit 2. Both file labels say 12 months. The first question
+column on the household forms (MEN_LOURD P1 p.55 and P2 p.25) gives the
+different windows. Keep code 9 as =no-answer=, 42 times at visit 1 and
+six at visit 2. Questions on slaughter and on planting fruit trees in
+the last five years are outside these seven screens.
+
+** EAC-I 2017-18
+
+The 8,390 covered =EACI17_= households include both questionnaire types.
+Use =s11bq00= for cultivation at visit 1, =s8aq00= for the visit 2
+livestock module question carried on the second cover, and =s6aq01=
+for 12-month fishing at visit 2. Five fishing modules have neither a
+respondent nor another answer. Their gates remain =unobserved=.
+
+The 24,522 rows of =eaci17_s07c2p2= repeat the loaded first-passage
+cultivation answer in two columns, including the same blanks. The
+cultivation and livestock copies agree with the covers wherever both
+answer. Count each answer once. The parcel extract also contains 65
+rows for eight further interviews, seven selected and one replacement.
+Those keys supply eight crop Yes, seven livestock Yes and nine
+unobserved rows across the three questions. They have no sample match,
+cluster or weight. Preserve their keys and the absent cluster.
+
+** EHCVM 2018-19
+
+Of 6,602 interviews, 3,215 have an affirmative 16A.00 and 3,788 an
+affirmative 17.00. The other 3,387 and 2,814 answers are unobserved.
+The livestock dictionary truncates both answers. Verify all the labels,
+including the unused missing code, before classifying the original codes.
+Fishing 18.01 has 224 Yes and 6,378 No.
+
+The crop gate and surrounding sowing and harvest questions name 2017/18
+then 2018/19 in the two workbooks. The pooled label says 2017/18.
+Only the 1,566 first-group answers receive that =Season=. Leave the
+1,649 second-group periods blank. Among 16A respondents, first contacts
+fall in October–December 2018 and April–June 2019. The January 2017
+second start in the cover belongs to a household without a 16A answer.
+The two starts share a calendar day for 2,822 of 6,602 covers, fewer
+than half. Neither this comparison nor the date of interview supplies
+a planting year or an answer to a missing gate.
+
 * plot_features (GH #167)
 
 Mali is the EHCVM reference implementation for =plot_features=; the

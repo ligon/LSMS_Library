@@ -1370,6 +1370,25 @@ exact before/after. No2021 header, table/API or policy/held-list change. The
 remaining documentary question is this release's own q47 export/cleaning and
 fielded-version definition, not a presumed own47a relation.
 
+* EHCVM farm_participation (GH #2211, 2026-12-27)
+
+Use =Data1= for the 2018 wave. Of 6,171 interviewed households,
+3,495 report cultivation and 2,596 report livestock. Only affirmative
+answers to those questions are released. The livestock affirmative
+label is truncated. Fishing 18.01 has 64 Yes and 6,104 No. Three
+partial interviews have no fishing row and neither other gate. Retain
+all three unobserved responses for each.
+
+The pooled 16A label and first-group workbook say 2017/18. Both
+versions of the second-group workbook say 2018/19 for cultivation
+and inputs but retain 2017/18 for harvest in 16C. Keep 2017/18 for
+1,752 first-group answers and leave the 1,743 disputed periods blank.
+
+In 2021-22, 3,772 of 6,462 households report cultivation for 2021/22.
+There is no 17.00 household answer. The fishing file covers all 6,462
+households but lacks =s18q01=. Neither module supplies a participation
+row in this wave.
+
 * 2026-11-10 — GH #1575 normal sample validation completed
 
 The construction-stage pending/UNRUN wording above records the state at

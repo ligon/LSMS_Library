@@ -1311,6 +1311,26 @@ code list and table: see "2021-22 wired".
 
 *Cost:* one CotedIvoire re-warm (=data_scheme.yml=, =categorical_mapping.org= and the wave script).
 
+* EHCVM farm_participation (GH #2211, 2026-12-27)
+
+Use the earlier files in =Data/Menage=. Of 12,992 interviews, 7,063
+have a crop Yes and 3,030 a livestock Yes. Missing rosters leave the
+others unobserved. Fishing has 241 Yes and 12,751 No. Both earlier
+workbook records point to one file. It agrees with the pooled 16A
+label on 2017/18, but the CAPI campaign substitution (p.6) changes
+to 2018/19 for group 2. Keep 2017/18 for 3,535 first-group answers
+and leave the 3,528 disputed periods blank.
+
+In 2021-22, exclude the 728 =s00q08= code 3 noninterviews. They have
+no first or second start, sample match or gate row. Some have end
+dates and =s00q27= even marks 259 complete and 447 partial. That
+field cannot establish eligibility. All 12,965 interviewed households
+answer all three questions. There are 7,569 Yes and 5,396 No for
+cultivation in 2021/22, 2,675 Yes and 10,290 No for livestock, and
+124 Yes and 12,841 No for fishing. The livestock gate repeats on 13
+species rows per interview. It is the only released household 17.00
+among these eight countries in 2021-22.
+
 * 2026-11-04 -- 2021-22 wired (GH #552)
 
 Every table 2018-19 serves, but =plot_labor=, whose days and wages the file does not ship.

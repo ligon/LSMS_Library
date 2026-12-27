@@ -347,10 +347,11 @@ No household gives two different 16A.00 answers in any of the 17 =s16a= files co
 
 The first six rows are #2186's and the docs lane's (=e92cd6f77=); the other ten cells are counts only, and I read those countries' CONTENTS by grep for =s16a= / 16A only.
 What I add:
-- The second-visit start date =s00q24a=, which the published Vague 1 Designer uses to gate Section 16C (Niger CONTENTS, GH #1555), is never null and never equal to the first-visit date =s00q23a= for any cover household in Burkina, Mali and Niger 2018-19 and Niger 2021-22.
-  So it does not separate the households without a 16A row, and it is not the =visite2= flag.
+- The complete second-contact start =s00q24a= differs from =s00q23a= in Burkina, Mali and Niger 2018-19 and Niger 2021-22.
+  On rechecking (2026-12-27), 3,574 / 2,822 / 2,521 / 338 pairs respectively share a calendar day. One Burkina second start is unparseable.
+  The timestamp gates Section 16C in one Designer (Niger CONTENTS, GH #1555). It cannot establish a 16A answer or the missing =visite2= flag.
   Interview results do not separate them either: both groups appear under every code of =s00q08=, =s00q27= and =vague=.
-- CotedIvoire 2021-22 is the exception that shows what a clean release looks like: its 728 households without a 16A row are exactly the 728 with =s00q08= = 3 "Non rempli" and blank visit dates.
+- CotedIvoire 2021-22 has 728 covers without a 16A row, exactly the 728 with =s00q08= code 3 and no visit starts. Some have recorded end dates.
 - Livestock: every 2018-19 =s17_me= is one row per species and carries only =s17q00= = 1 (Burkina 4,535 households, Mali 3,788, Niger 3,923; Senegal has 3 blank rows).
   The 17.00 No is not released in 2018-19.
   In 2021-22 only CotedIvoire releases =s17q00= (2,675 Yes, 10,290 No).
@@ -537,9 +538,51 @@ The gate is the same question with different codes (0/1 in 2018-19, 1/2 in 2021-
 What differs is the release:
 - 2018-19 releases 16A rows only for households with a parcel row, almost all Oui (Burkina 4, Niger 1, Senegal 31 Non).
 - 2021-22 releases a row with the No for every household in Burkina, Mali, CotedIvoire and Guinea-Bissau; Benin, Niger, Senegal and Togo stay positive-only.
-- 17.00 is released in 2018-19 only as Yes, on species rows; in 2021-22 it is released only by CotedIvoire, though the Burkina and Mali 2021-22 forms print it (the other 2021-22 forms were not read).
-So for crops the table serves =yes= / =unobserved= in 2018-19, plus the few explicit =no= (Burkina 4, Niger 1, Senegal 31), and =yes= / =no= in Burkina and Mali 2021-22.
-For livestock it serves =yes= / =unobserved= in 2018-19 and nothing in 2021-22 unless a per-species derivation is ruled in (open question 11).
+- 17.00 has only affirmative answers in 2018-19. Only CotedIvoire releases it in 2021-22. Ruling 11 keeps the household gate separate from species answers.
+
+** As built, 2026-12-27 (GH #2211)
+
+Each interviewed household has one row per released question, including
+=unobserved= where a roster is absent or a blank lacks routing evidence.
+Keep =visit= 1. The fieldwork group (=vague=) identifies neither a return
+visit nor a planting date. The parcel and livestock rosters may
+repeat the same household answer many times. Count each answer once.
+
+The pooled earlier 16A.00 label says 2017/18. Keep that =Season= only
+where the question wording and campaign evidence agree. The numbers
+below include the explicit No answers. The country CONTENTS files give
+the detailed comparisons, including Burkina GH #1482 and Niger GH #1555.
+
+| Earlier survey | Answered, group 1 / 2 | Disputed periods left blank |
+|----------------+-----------------------+-----------------------------|
+| Burkina Faso   | 2,293 / 2,270         | both groups, 4,563          |
+| Mali           | 1,566 / 1,649         | group 2, 1,649              |
+| Niger          | 1,781 / 1,838         | group 2, 1,838              |
+| Benin          | 1,820 / 1,955         | group 2, 1,955              |
+| Senegal        | 1,464 / 1,459         | none                        |
+| Togo           | 1,752 / 1,743         | group 2, 1,743              |
+| CotedIvoire    | 3,535 / 3,528         | group 2, 3,528              |
+| Guinea-Bissau  | 1,782 / 1,833         | both groups, 3,615          |
+
+Of 32,268 earlier answers, 13,377 retain 2017/18 and 18,891 have a
+disputed period. Later answers use 2021/22. A blank =Season= never
+changes the response. Fishing and livestock use =12_months=.
+
+The 2026-12-27 ruling on 18.01 clarifies Q7 of 2026-12-22. Burkina and
+Mali have no 2021-22 answers, as do Niger and Togo. Benin, Senegal,
+CotedIvoire and Guinea-Bissau supply 33,468 recorded fishing answers
+in 2021-22, including 1,120 Yes. Serve them all.
+
+** Mali EAC-I (2026-12-27, GH #2211)
+
+The two passages are separate visits. Keep all seven 2014-15 questions,
+including both current livestock answers and 12-month then three-month
+fishing. The second household form resolves the fishing window. Retain
+the 13 conflicting interview results and the two livestock disagreements.
+In 2017-18 keep three questions. Check copies in the parcel extract and
+include the eight additional households with no sample match. Five blank
+fishing modules leave the answer unobserved. See Mali CONTENTS for the
+passage-specific routing, copies and source conflicts.
 
 * 7. Coverage
 
