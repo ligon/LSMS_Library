@@ -88,6 +88,19 @@
 #     (ruling B (c), 2026-12-12).  The Panel cover's stratum of all 2,763
 #     IHPS 2024 households rides in the optional `ihps_strata` column, beside
 #     `ihps_weight`.  One tag cannot describe the wave.
+#
+# GH #1962, checked 2026-12-27. The IHPS 2016 BID (pp. 5, 26–29) and
+# the IHPS 2019 BID (catalogue 3819, document 49109, pp. 5–7, 23–25,
+# 30–33) describe the design and baseline EA. Neither identifies a stratum
+# variable for those two rounds. The 3819 v07 DDI lists all 197 held v06
+# file stems among 396 files. It names a baseline stratum in the 2010
+# and 2013 files only (F1, F2, F3, F87). This compares names across
+# releases, without validating the unheld v06 files. See CONTENTS.org,
+# "Evidence for the carried stratum".
+#
+# GH #1577. The separate IHS6 cover field `strata` holds text codes.
+# They match the district codes except at Dzaleka camp (999 for district
+# 401). The served IHS6 labels still come from `district`.
 
 Sampling:
 

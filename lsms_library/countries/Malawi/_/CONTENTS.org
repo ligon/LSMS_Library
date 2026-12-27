@@ -644,7 +644,13 @@ every amount without the flag.  Counts and method:
 - 2024-25: the Panel file's =strata= override goes through =mapping.py='s =ihps_stratum_spelling=, ='North_Urban'= -> ='North - Urban'= and so on for the six; any other label raises =IhpsStratumSpellingError=.  A wave-local fold, not a country =strata= table: a table named =strata= would be auto-applied to every wave's =strata=, the district labels included.
 - 2024-25 =ihps_strata= (declared =optional: true= in =_/data_scheme.yml=): the same folded Panel-cover value, read from the Panel file only, moved by the =sample= hook onto the 815's IHS6 rows beside =ihps_hhid= / =ihps_weight=.  With =ihps_weight= it rebuilds the IHPS 2024 cross-section's design: =s[s.ihps_weight.notna()]=, weight =ihps_weight=, strata =ihps_strata=.  A recorded value: no =Derivation= key.  Null on IHS6-only households and in every other wave.
 
-*Idiosyncrasy: the IHS6 cover has a =strata= variable of its own.*  =Cross_Sectional/hh_mod_a_filt.dta= (2024-25, 12,888 households) carries =strata= besides =district= (pool run =mwa-measure4-1=): 33 distinct numeric codes (=102=, =206=, =210=, =999= ...; pool run =mwa-compare-1=), not examined further.  So =ihps_strata= is declared in the Panel file's override and NOT in =myvars=, which would read the IHS6 variable on every IHS6 row.  IHS6 rows serve the district, as before.
+*Idiosyncrasy: the IHS6 cover has a =strata= variable of its own.*  The
+2024-25 cross-section carries both =district= and =strata=.  This note
+previously called the 33 codes numeric.  The 2026-12-27 check under
+“Strata” below finds that Stata stores them as unlabelled strings, with a
+separate code for Dzaleka camp.  Declaring =ihps_strata= in the Panel
+file's override keeps the IHS6 field out of that column.  IHS6 rows
+continue to serve the district.
 
 *Idiosyncrasy: one IHPS household's =ea_id= is not its baseline EA.*  [2026-12-12, superseded by the ruling "Fix v and stratum" (entry above): the household is now served its draw EA, 31201104, as =v=, and ='South - Rural'=.  What follows records the rule before that ruling.]  =ea_id= on the IHPS covers is the IHS3 baseline EA, movers and split-offs included (IHPS 2016 BID pp. 28-29), and =case_id= is that EA + household number.  Measured on the 2016-17 and 2019-20 Panel covers (pool runs =mwa-measure-1=, =mwa-measure3-1=): 0 of 2,508 and 1 of 3,178 rows have an =ea_id= other than their =case_id='s EA.  The one is household =312011040112= (already recorded above under GH #1136 as moving between two existing ids): EA 31201104 (='South - Rural'=) in 2013-14 and 2016-17, EA 31441389 (='South - Urban'=) in 2019-20.  The rule keys on the row's =ea_id=, as the ruling names it, so this household is served ='South - Urban'= in 2019-20 and every served cluster stays inside one stratum.  Registered as the derivation's fifth assumption (=modelling-choice=); keyed on its 2013-14 EA it would be ='South - Rural'= and cluster 31441389 would hold two strata.  Not a ruling: flagged for one.
 
@@ -782,7 +788,10 @@ Search: =/strat/i= over the extracted text of every page, then each hit read.  H
 - IHPS 2024 report (=2024-25/Documentation/integrated_household_panel_survey_report.pdf=; =4d417553f6c15de9b5ac936e864abc8f=): design text (pp. 18-19).
 No IHPS 2019 BID is held.  =2019-20/Documentation/= has the IHS5 BID and DDI 3818, which describe the IHS5 cross-section's strata, the four cities and the rural districts (DDI 3818 p. 13).
 These documents do not list variables exhaustively: none names the =stratum= that 2013-14's cover ships, or the =strata= that 2024-25's ships.  So this absence is weak evidence, and the carried-forward stratum stays a registered construction.
-Still open under GH #1962: comparing the IHPS release 3819 file list with the 197 members held (99 + 98 of 396), and the =_/sampling.yml= header.  Nothing was acquired.]
+The file list comparison and the =_/sampling.yml= header were outstanding
+on 2026-12-18.  See the 2026-12-27 comparison under “Strata” below for
+catalogue 3819 v07 and the separate 2019 panel BID.  No survey files
+were acquired.]
 
 Served (cold, the commit before against the commit after): 2013-14's 4,000 rows go from 31 district labels to the 6 strata (241 / 657 / 373 / 1,111 / 462 / 1,156 households, 0 null), and 2024-25's 1,948 retained-household rows from district to the 6 strata.
 IHS6 households keep the IHS6 district, and that includes the 815 refreshment interviews: the =sample= hook keeps their IHS6 row, even though the Panel cover also gives them the six-class =strata=.
@@ -4766,20 +4775,102 @@ Malawi has six waves from two survey programs:
 
 ** Strata
 
-The name =sample().strata= does not by itself identify the survey's design strata.
-In 2004-05 the library reads the IHS2 cover's =strata= (30 occupied labels), not its =dist= (26 codes).
-In 2010-11 it reads =hh_a01= (31 occupied labels).
-In 2013-14 it reads =district= rather than the panel cover's separate six-class =stratum= (region x rural).
-[Superseded 2026-12-11 (GH #1577): 2013-14 reads =stratum=, bare, and 2024-25's retained IHPS households read the Panel cover's =strata=; see the entry at the top.]
-Every one of the 31 served district labels in that wave spans more than one recorded =stratum= value.
-The mixed waves from 2016-17 onward read each component cover's own =district=.
+*** Which label reaches =sample().strata= (GH #1577, checked 2026-12-27)
 
-All these paths use the =district= table in =categorical_mapping.org=.
-An exact cover projection for #1577 (2026-11-25) found that the mapping preserves the number of occupied labels in the first two waves, but not always later.
-The 2016-17 panel cover has 29 distinct source labels and 28 mapped labels.
-These are counts of labels, not evidence that the survey combined design strata.
-The two 2024-25 covers give different released district labels for 32 of the 815 shared interviews, and agree for all 815 after the current mapping.
-The loader still keeps IHS6's value on shared interviews and does not take the panel district in its place.
+The earlier account that the mixed waves take both components' districts
+predates rulings A(a) and B(c).  Only the IHS cross-sections in those
+waves use the district for =strata=.  These counts compare each occupied
+source label to its served value after the =district= table in
+=categorical_mapping.org=.  The number of distinct labels is unchanged
+in each row.
+
+| IHS wave | Source field | Interviews | Labels | Interviews relabelled |
+|----------+--------------+------------+--------+------------------------|
+| 2004-05  | strata       |     11,280 |     30 |                  1,680 |
+| 2010-11  | hh_a01       |     12,271 |     31 |                  1,149 |
+| 2016-17  | district     |     12,447 |     32 |                    767 |
+| 2019-20  | district     |     11,434 |     32 |                    688 |
+| 2024-25  | district     |     12,888 |     33 |                    752 |
+
+IHS2 supplies its own labelled stratum.  Removing “non-city” from
+Lilongwe (960), Zomba (480) and Blantyre (240) leaves the three city
+labels distinct.  The separate =dist= field has only 26 codes.  IHS3
+supplies the district as a proxy.  Its three changes are spellings of
+Nkhotakota, Blantyre and Nkhata Bay.
+
+*IHS6.*  The [[https://microdata.worldbank.org/catalog/8507/data-dictionary/F1][cross-section cover]] has a separate
+=strata= field.  In the held v01 release it consists of strings without
+value labels.  For the 12,502 regular interviews in 782 enumeration areas
+(EAs), the string equals the digits of =district=.  This includes a
+distinct code for Likoma.  For all 386 interviews in 24 EAs in Dzaleka
+camp, =strata= is ="999"= and =district= is 401.  The two fields therefore
+identify the same 33 groups in this file.  =sample= reads =district=.
+The [[https://microdata.worldbank.org/catalog/8507/download/359621#page=24][IHS6 report (Box 1.1)]] describes the separate camp frame, discusses
+grouping Likoma with Nkhata Bay for stratification and identifies Likoma
+as a separate IHS6 estimation domain.  The observed code groups alone
+cannot establish the sampling design.
+
+*Panel.*  The 2013-14 panel serves its own six-class =stratum=, the only
+wave tagged =native-label=.  Every one of its 31 district labels spans
+more than one stratum.  The next two panels carry this stratum forward
+by draw EA.  In 2024-25 the retained panel serves the Panel cover's own
+six classes with spelling aligned to 2013-14.  The 815 refresh interviews
+retain the IHS6 district and carry the panel stratum separately in
+=ihps_strata=.  The two covers differ in district spelling for 32 of the
+815 and agree for all 815 after mapping.
+
+District aliases can also merge labels.  In the 2016-17 panel, district
+codes 206 and 210, labelled =Lilonge Non-City= and =Lilongewe=, both become
+Lilongwe.  That reduces 29 occupied names to 28.  All 2,508 district
+codes match the household's 2010 district code, but the 317 with code
+210 have the label Lilongwe City in 2010.  This concerns the displayed
+=District=, separate from the carried panel stratum.
+
+*** Evidence for the carried stratum (GH #1962, checked 2026-12-27)
+
+The [[https://microdata.worldbank.org/catalog/3819/download/49109][2019 IHPS Basic Information Document]] explains the six strata and
+their allocation on pp. 5–7, the baseline EA and =qx_type= on pp. 23–25,
+and the weights on pp. 30–33.  =qx_type= distinguishes the two panel
+subsamples.  Neither this document nor the held 2016 panel BID names a
+released stratum field for those two rounds.
+
+In the [[https://microdata.worldbank.org/metadata/export/3819/ddi][catalogue 3819 v07 DDI]], all 99 held 2016 and 98 held 2019 file
+stems match names in its 396-file list.  A search of all 14,372 variable
+names and labels finds the baseline =stratum= in the 2010 cover and two
+2010 geovariable files (F3, F1 and F2) and the 2013 cover (F87).  No
+equivalent is identified for 2016 or 2019, including in the covers F397
+and F398.  The 197 local files are v06.  A v07 name match cannot verify
+the contents of the other 199 v06 members.  No new files were added and
+the existing derivation stands.
+
+*** The 51 retained sampling areas (GH #1275, checked 2026-12-27)
+
+The held 2024 Panel cover (8520 v01) identifies =ea_id= as the baseline
+EA and =case_id= as the IHS3 baseline household identifier.  The 2024
+IHPS BID, §8.2 (PDF p. 43), explains the household link.  Joining by
+=case_id= to the 2010-11 IHS3 cover finds all 1,948 retained interviews
+in 708 original households.  Their 51 EAs cover 27 districts.  Every
+linked EA agrees with the 2010 EA and the first eight digits of the
+baseline identifier.  The 815 refresh interviews have a blank =y4_hhid=
+and account for all missing =dist_to_IHS3location= values.
+
+Each of the 768 IHS3 EAs has one set of region, district and rural
+labels.  The 2024 fields =region_orig= and =reside_orig= describe the
+sampling location and agree with those original labels on all 1,948
+retained interviews.  There is no corresponding district-of-origin
+field on this cover.  Use IHS3 =hh_a01= for the baseline district.  The
+six original classes contain 3, 3, 6, 15, 6 and 18 retained EAs, as in
+IHPS BID Table 3.1 (PDF p. 17).
+
+Compared with the original labels, the current household labels differ
+on Region for 139, District for 455 and Rural for 314.  The groups
+overlap, with 532 interviews differing on at least one.  These are
+label differences.  They cannot identify movers or local markets.
+The optional join in =docs/guide/feature.md= selects the 2024-25 rows
+with =SampleComponent= equal to =IHPS= and matches on =v=.  Ordinary
+=cluster_features= still serves the 806 IHS6 EAs under R23(a).
+The household =market='Region'= still uses the household's current
+cover label.  See =tests/test_gh1577_malawi_strata_sources.py=.
 
 ** Cluster (PSU)
 - 2004-05: =psu= (string, 564 unique EAs)  -- *was* =ea=; see below
