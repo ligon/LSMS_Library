@@ -4425,7 +4425,7 @@ For rural households the data agree with it in direction (not during Lent). For 
 The cautious bound, for any household, is the whole documented visit: 6A asked April to June 2022, recall from about 25 March.
 Treat a household's day as unknown.
 
-*Money conversion.* A monetary W5 table requested with =numeraire== (=conversion.convert=) uses an annual factor, looked up as of the served =interview_date= where one exists (=conversion._query_dates=).
+*Money conversion before GH #2221.* A monetary W5 table requested with =numeraire== (=conversion.convert=) used an annual factor, looked up as of the served =interview_date= where one existed (=conversion._query_dates=).
 Served W5 =food_expenditures= covers 4,937 households (measured at =04325397a=):
 - 1,454 have an in-window PH date and get the 2022 factor (FX 51.756, PPP-2017 22.124). The factors are annual, so this is the factor the documented 6A window would give.
 - 18 have only an out-of-window PH date, in 2014, and get the 2014 factor (FX 19.586, PPP-2017 6.349). Their converted values are 2.6 times (FX) and 3.5 times (PPP-2017) what the 2022 factor gives.
@@ -4433,6 +4433,35 @@ Served W5 =food_expenditures= covers 4,937 households (measured at =04325397a=):
   This is a separate case from the fallback. It follows from serving their dates as recorded: GH #1055's keep-and-document ruling, with the out-of-window values counted and kept under GH #1056 (above).
 - 3,465 have no served date and fall back to 1 January 2021, the first year in the wave label (FX 43.734, PPP-2017 16.524). That fallback is tracked in GH #2197.
 - The counts from the raw files differ: 1,474 of the 4,959 household-cover households have a PH date, and 3,485 do not. 22 household-cover households, 2 of them dated, are not in served =food_expenditures=.
+
+** 2026-12-27 -- Annual conversion for W5 post-harvest timestamps in 2014 (GH #2221)
+
+The maintainer chose the annual 2022 rate wherever automatic money
+conversion would use those 18 dates. The underlying =interview_date=
+answers, counts, warnings and strict-mode error stay in place (#1055,
+#1056). Explicit =interview_dates= overrides still take precedence.
+The separate 3,465-household fallback in =food_expenditures= stays at
+2021 (#2197). The remaining 1,472 households now use the 2022 rate.
+
+The 18 dates cannot establish an interview day. All 18 households link
+to earlier-wave visits in 2019. Reading year, month and day as Ethiopian
+would place nine post-harvest visits 21–129 days before those holders'
+livestock interviews. Two would fall in December 2021 only 15 days
+after the first visit. Seven could fall on 19 March 2022. The livestock
+comparison above and the W4 control give no basis for applying a single
+calendar conversion to the group.
+
+The held household and post-harvest forms ask Q20. The enumerator
+manual (pp. 20 and 69) specifies no calendar there. The Basic Information
+Document (pp. 14–15 and 22) places post-harvest and household fieldwork
+in 2022. The household file omits Q20. The available date is for a
+holder visit and cannot establish a purchase, pay or food interview day.
+
+The annual rate is selected directly from the factor table. An affected
+result reports =attrs['conversion']['annual_proxy']=, including the
+number of rows with this lookup. The 201 food expenditures are part of
+1,006 values changed across ten views at the time of the decision.
+Several views include the same transaction. No nominal amounts change.
 
 * Nine country concatenators use actual declarations (GH #1287, 2026-10-29)
 
@@ -8522,11 +8551,11 @@ lookup (see #1038 above), the FX factors below are in birr per dollar.
 | Positive wages | Rate for 2019 or 2022 | Nominal fallback | Out-of-window factor |
 |-
 | 2018-19, 2561 | 2557 at 29.070 (2019) | 3 at 27.429 (2018) | 1 at 19.586 (2014) |
-| 2021-22, 2030 | 213 at 51.756 (2022) | 1813 at 43.734 (2021) | 4 at 19.586 (2014) |
+| 2021-22, 2030 | 217 at 51.756 (2022), including 4 under #2221 | 1813 at 43.734 (2021) | 0 |
 
 The same lookup applies to positive allowances. In 2018-19, 499 use
-the 2019 factor and one the 2014 factor. In 2021-22, 38 use 2022,
-400 use 2021 and one uses 2014. The first three interviews have no
+the 2019 factor and one the 2014 factor. In 2021-22, 39 use 2022
+(one under #2221) and 400 use 2021. The first three interviews have no
 =interview_date= table and fall back to 1 January in the first year
 of the wave label. A caller can supply explicit =(i, t)= reference
 dates for a particular comparison. The Feature guide shows an example.

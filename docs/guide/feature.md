@@ -167,10 +167,13 @@ to identify the original currency.
 `interview_date` where available. In Ethiopia, 2018-19 dates come from
 household interviews. In 2021-22 the available dates come from the
 post-harvest visit to farm holders. Neither records the day of payment.
-Some dates fall outside fieldwork, and a missing date uses 1 January
-of the first year in the wave label. **Of the 2,030 positive wages in
-2021-22, 1,813 use the 2021 fallback, 213 use the 2022 rate and four use
-the 2014 rate** with the default lookup below.
+Some dates fall outside fieldwork. For 2021-22 only, the automatic
+lookup uses the annual 2022 fieldwork rate when a post-harvest date
+reads 2014. Of the 2,030 positive wages in that round, 1,813 have no
+date and use the 2021 fallback. The other 217 use the 2022 rate,
+including four covered by this exception. Check
+`fx.attrs['conversion'].get('annual_proxy')` for the number of affected
+rows, including rows without positive wages.
 
 ```python
 money = ['Earnings', 'OtherPay']

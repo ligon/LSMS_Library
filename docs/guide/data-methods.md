@@ -61,6 +61,20 @@ from `lsms_library.conversion.conversion_targets()`:
 FX, LCU-real-2017, PPP-2011, PPP-2017, PPP-2021, USD-real-2017
 ```
 
+The default lookup uses the most recent factor on or before the household
+interview date. With no date it uses 1 January of the wave's first year.
+In Ethiopia's 2021–22 round, 18 households have a post-harvest timestamp
+from 2014. Automatic conversion uses the annual 2022 fieldwork rate for
+these households. It preserves the recorded dates and parser warnings.
+The fieldwork year is an estimate for conversion. A purchase or payment
+could have occurred earlier.
+
+On affected results, `df.attrs['conversion']['annual_proxy']` reports
+the country, wave, recorded year, rate year and number of rows. This count
+includes rows with missing amounts. An explicit `ll.convert` date map
+overrides the automatic lookup. Use `interview_dates={}` for the nominal
+wave dates alone.
+
 
 ## `food_prices()`
 
