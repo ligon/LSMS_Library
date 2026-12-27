@@ -34,8 +34,8 @@ and `2425-tanzania-missing-links.md`.
 - NPS UPD Basic Information Document, pp. 12 and 14. Use the interviewed
   household key in its round. Apply only the two published changes.
   The maintainer approved these for the household table on 2026-12-27.
-- The former permission for agricultural plots (#2097) is separate.
-  The two entries for the geovariable table have their own provenance.
+- The earlier permission for agricultural plots (#2097) is separate.
+  The two household rows share one table-specific provenance key.
 
 ## §4 Invariants and assumptions
 
@@ -66,4 +66,27 @@ and W2 revision provenance remain open under #449.
 
 ### Phase 3 — verification
 
-Pending source, Country, Feature, Make and cache comparisons.
+- `bridge_native` and `BridgeResult.corrected_positions` — OK (§§2–4).
+  Reuse `derive_corrected_y3_hhid` on W3 household keys. No plot or
+  earlier-wave substitution. The published replacements are checked
+  against the same-round cover, its committed map and the native keys.
+  Repeated cover membership never duplicates an observation.
+- `_serving_fields` and `inputs_y3_hhid_correction` — OK (§§3–5). The
+  `Tanzania::household_geovariables::y3-hhid-upd-correction` marker is
+  confined to the two restored rows. Both input keys join after one
+  ID walk, matching levels by name. Existing malformed, duplicate and
+  unmatched cases and the separate plot bridge remain covered by the
+  two #449 suites. The focused source-free selection passed 136 tests.
+- Native comparison at `6c7716e38` — OK (§4). An independent projection
+  selected only the keys and allowed fields at decode. The API reader
+  selected the same fields after decoding its sealed snapshot. Cold
+  Country, Feature and Make each matched all 11,895 household and 10,992
+  plot rows by key and field, including null masks. The W2 plot
+  distance is stored as text. All 4,724 values agreed exactly after
+  numeric conversion. All 11,895 households joined the sample. The 47
+  excluded W3 plot lines had blank keys and no projected values.
+  Warm reads preserved the country parquet and the values. Requests
+  for W4 or later yielded no rows.
+- Cache scope — OK (§4). Only Tanzania changed, in 30 of 601 table
+  hashes and 180 of 2,578 wave hashes. All 56 build transform and
+  38 framework import fingerprints matched development.
