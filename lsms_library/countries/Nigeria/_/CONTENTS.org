@@ -5025,11 +5025,13 @@ item to =i=, both backwards -- and the rest of each script compensated
 (=x['j'] = x['j'].astype(int).astype(str)= was casting the *household*).  Fixed
 in #817.  *Check which level an older script or notebook thought was which.*
 
-** =aggregate_items.json= is a FOOD map.  Do not wire it to this table.
+** =aggregate_items.json= was a legacy FOOD map (retired 2026-12-27, GH #787).  Do not wire it to this table.
 
-=Nigeria/_/aggregate_items.json= has one key, =Aggregated Label=, and its
-values are food items (=Eggs=, =Apples=, =Avocado pear=, ...).  It is consumed
-by =food_quantities.py= and =unitvalues.py=.  A commented-out
+=Nigeria/_/aggregate_items.json= had one key, =Aggregated Label=, and its
+values were food items (=Eggs=, =Apples=, =Avocado pear=, ...).  It was
+retired on 2026-12-27 (GH #787): =food_quantities.py=, =unitvalues.py= and
+=demands.org= now read =Aggregate Label= directly from =categorical_mapping.org=
+(=harmonize_food=).  A commented-out
 =x.rename(columns=lbl['Aggregated Label'])= sat in the nonfood country script
 for years looking like scaffolding for a non-food aggregation; it was pointing
 at the wrong file entirely and has been removed rather than revived.
@@ -6056,11 +6058,11 @@ the only shared label whose two rows disagreed.  The palm-oil crop rows
 cell or Preferred Label moves, and no build reads the Aggregate column.  Every
 Preferred Label now has one Aggregate, and all 41 shared labels agree.
 =Ogbono= is no longer an Aggregate.  This is curation (a crosswalk bucket),
-not a derivation: no value is computed and no registry entry applies.  The
-legacy food map =aggregate_items.json= (see "a FOOD map" above) still puts
-both Ogbonos under "Ogbono".  It is untouched; only the Makefile-only
-=food_quantities.py= / =unitvalues.py= read it (=demands.org= also opens it,
-as a document, not a build).
+not a derivation: no value is computed and no registry entry applies.  On
+2026-12-27 (GH #787), the legacy food map =aggregate_items.json= (which had
+still grouped both Ogbonos under "Ogbono") was deleted and =food_quantities.py=,
+=unitvalues.py= and =demands.org= were repointed to =categorical_mapping.org=
+(=harmonize_food=).
 
 *Cache.*  =categorical_mapping.org= is a build input.  Every Nigeria hash
 moves (25 of 25 =_table_cache_hash=, 250 of 250 =Wave._input_hash=); no
