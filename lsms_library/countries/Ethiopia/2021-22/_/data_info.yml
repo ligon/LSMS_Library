@@ -406,3 +406,35 @@ farm_participation:
             - mappings: _fp_cover_row
         saq13: saq13
         s12cq01: s12cq01
+
+household_crop_production:
+    # Section 12C after a Yes to s12cq01. Keep the field and crop line
+    # numbers even when the crop code, area, output and inputs are blank.
+    converted_categoricals: false
+    file: sect12c_hh_w5.dta
+    idxvars:
+        i: household_id
+        field_id: field_id
+        crop_id: crop_id
+    myvars:
+        CropCode: s12cq01b
+        ReportedArea: s12cq02a
+        AreaUnitCode: s12cq02b
+        Quantity: s12cq07a
+        UnitCode: s12cq07b
+        UsedIrrigation: s12cq08a
+        UsedFertilizer: s12cq08b
+        UsedImprovedSeed: s12cq08c
+        UsedCropProtection: s12cq08d
+        UsedHiredLabor: s12cq08e
+
+household_livestock:
+    # Section 12D starts with Q2. Keep all livestock categories including
+    # those with an explicit zero or a blank current count.
+    converted_categoricals: false
+    file: sect12d_hh_w5.dta
+    idxvars:
+        i: household_id
+        livestock_code: Livestock_code
+    myvars:
+        HeadCount: s12dq02

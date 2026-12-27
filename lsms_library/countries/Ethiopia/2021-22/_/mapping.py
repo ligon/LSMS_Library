@@ -9,7 +9,8 @@ FIES item columns have been mapped to True/False/NaN, and it:
   2. adds ``FIES_score`` = count of True across the 8 items (NaN only
      when all 8 items are NaN).
 
-``farm_participation`` is the hook of that table (GH #2347).
+``farm_participation`` reads the crop screen (GH #2347). The two household
+agriculture rosters keep their own released lines (GH #2436, #2437).
 """
 
 import pandas as pd
@@ -187,4 +188,53 @@ def farm_participation(df):
     out, counts = _fp.build(_FP_WAVE, cover.frame.index, {_FP_SCREEN: screen, **split}, questions)
     # The cover releases no interview result, so no non-interview is known.
     _fp.check_spine(_FP_WAVE, counts, 0, _fp.load_spine(countries_root() / 'Ethiopia'))
+    return out
+
+
+def _household_ag_roster(df, filename, keys, reference):
+    """Keep each line, even if every response on it is blank."""
+    from lsms_library.paths import countries_root
+
+    if list(df.index.names) != ['t', 'i', *keys]:
+        raise ValueError(f'{filename}: unexpected household roster key')
+    if df.index.to_frame(index=False).isna().any(axis=None) or not df.index.is_unique:
+        raise ValueError(f'{filename}: missing or repeated household roster key')
+    if not df.index.get_level_values('t').isin([_FP_WAVE]).all():
+        raise ValueError(f'{filename}: a row of another wave')
+
+    labels = _fp.read_labels(countries_root() / 'Ethiopia' / _FP_WAVE / 'Data' / filename)
+    return df.assign(SourceMember=f'6161/{filename}', Reference=reference), labels
+
+
+def _household_ag_label(codes, labels, variable):
+    """Read the file's own label, preserving a missing code as a missing label."""
+    names = codes.map(_fp.code_str).map(labels[variable]).astype('string')
+    if (codes.notna() & names.isna()).any():
+        raise ValueError(f'Ethiopia 2021-22: unlabelled code in {variable}')
+    return names
+
+
+def household_crop_production(df):
+    """12C, one row per household field and crop line, including repeated field area."""
+    out, labels = _household_ag_roster(
+        df, 'sect12c_hh_w5.dta', ['field_id', 'crop_id'], '12_months')
+    for name, var in [('Crop', 's12cq01b'), ('AreaUnit', 's12cq02b'), ('Unit', 's12cq07b')]:
+        out[name] = _household_ag_label(out[name + 'Code'], labels, var)
+
+    for name, var in [('UsedIrrigation', 's12cq08a'), ('UsedFertilizer', 's12cq08b'),
+                      ('UsedImprovedSeed', 's12cq08c'), ('UsedCropProtection', 's12cq08d'),
+                      ('UsedHiredLabor', 's12cq08e')]:
+        answer = _household_ag_label(out[name], labels, var).map(_fp.label_class)
+        if (out[name].notna() & answer.isna()).any():
+            raise ValueError(f'Ethiopia 2021-22: expected Yes or No in {var}')
+        out[name] = answer.map({'yes': True, 'no': False}).astype('boolean')
+    return out
+
+
+def household_livestock(df):
+    """12D Q2, current holdings in each reported class, including bee colonies."""
+    out, labels = _household_ag_roster(
+        df, 'sect12d_hh_w5.dta', ['livestock_code'], 'current')
+    codes = out.index.to_frame(index=True)['livestock_code']
+    out['Species'] = _household_ag_label(codes, labels, 'Livestock_code')
     return out

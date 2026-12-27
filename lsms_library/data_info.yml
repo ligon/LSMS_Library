@@ -38,6 +38,9 @@ Single Index:
   # 1987-88 / 1988-89 are Farm-level, so a blanket filter there deletes every crop
   # record.  A value sum keeps every such row's value where present.
   plot_id: plot id
+  field_id: field line within a household questionnaire
+  crop_id: crop line within a household field
+  livestock_code: livestock category in the household questionnaire
   int_t: interview date
   # Opaque crop-observation coordinate within the full native key (GH1198).
   # reported:<ID> is an instrument ID; slot:<n> is a mapped condition slot.
@@ -122,6 +125,10 @@ Index Info:
     # sample() (the countries declare (t, i, ...)); the levels' vocabularies
     # are under `Columns: farm_participation`.
     farm_participation: (t, v, i, activity, reference, instrument, visit)
+    # Ethiopia 2021-22, household questionnaire sections 12C and 12D.
+    # Its field numbers are local to the household, outside the holder survey.
+    household_crop_production: (t, v, i, field_id, crop_id)
+    household_livestock: (t, v, i, livestock_code)
     # GH #2276 and #2181. A transfer answer concerns one question scope
     # and one source record. Keep the cluster that Country joins from sample.
     private_transfers: (t, v, i, asked, transfer_obs)
@@ -1619,6 +1626,65 @@ Columns:
         cover: []
         agriculture-module: []
         plot-roster: []
+  household_crop_production:
+    # GH #2436. The household questionnaire lists crops only after a Yes
+    # to the 12C screen in farm_participation. Retain even a blank line.
+    CropCode:
+      type: int
+      required: true
+      note: The reported crop code. The index crop_id identifies the roster line.
+    Crop: {type: str, required: true, note: Label for CropCode in the household file.}
+    ReportedArea:
+      type: float
+      required: true
+      note: |
+        Whole field in AreaUnit. The same area can appear on several crop
+        lines. Check agreement and count it once per household field.
+    AreaUnitCode: {type: int, required: true}
+    AreaUnit: {type: str, required: true, note: Reported field area unit.}
+    Quantity:
+      type: float
+      required: true
+      note: Crop production in Unit during the preceding 12 months. Zero is a report.
+    UnitCode: {type: int, required: true}
+    Unit: {type: str, required: true, note: Reported production unit and size where stated.}
+    UsedIrrigation: {type: bool, required: true}
+    UsedFertilizer: {type: bool, required: true}
+    UsedImprovedSeed: {type: bool, required: true}
+    UsedCropProtection:
+      type: bool
+      required: true
+      note: One question covers pesticides, herbicides and fungicides.
+    UsedHiredLabor: {type: bool, required: true}
+    SourceMember: {type: str, required: true, note: Catalogue number and household file.}
+    Reference:
+      type: str
+      required: true
+      note: Recall period for production and input use. No crop season is assigned.
+      spellings:
+        12_months: []
+  household_livestock:
+    # GH #2437. The same household route as the 12C screen, including No
+    # and blank crop answers. The preceding year's livestock gate is absent.
+    Species:
+      type: str
+      required: true
+      note: The file's label for livestock_code, including age and sex classes.
+    HeadCount:
+      type: float
+      required: true
+      note: |
+        Number currently held, including animals kept for other households.
+        Code 16 counts bee colonies. A blank leaves the count unknown.
+        Only 16 distinct categories with 16 recorded zeros support a negative
+        for current holdings in the Ethiopia 2021-22 household questionnaire.
+    SourceMember: {type: str, required: true, note: Catalogue number and household file.}
+    Reference:
+      type: str
+      required: true
+      note: The time of the household interview.
+      spellings:
+        current: []
   shocks:
     AffectedIncome:
       type: bool
