@@ -97,6 +97,24 @@ def test_two_purchase_lines_add_up_and_stay_apart_in_the_purchase_view():
     assert lines.Expenditure.tolist() == [1000, 3000] and list(lines.index.get_level_values('purchase_obs')) == [1, 2]
 
 
+def test_mali_sack_inference_prices_only_the_buyer_and_keeps_the_original_warning():
+    marker = 'Mali::plot_inputs::purchase-sac-as-kilogram'
+    composite = union_keys([marker, 'Mali::plot_inputs::tonne-code-reunited'])
+    rows = [*buyers(3, 240, Derivation=composite), line('uses-kg', 3),
+            *buyers(6, 11500, v='v2', prefix='s', u='Sac'),
+            *buyers(3, 500, v='v2', prefix='m', input='Manure', u='Sac'),
+            line('uses-manure', 2, input='Manure', u='Sac')]
+    out = table(rows, country='Mali')
+    assert of(out, 'b0').Price == 240
+    assert pd.isna(of(out, 'uses-kg').Price)
+    manure = of(out, 'uses-manure')
+    assert X.DOUBTFUL in notes(manure) and pd.isna(manure.Value)
+    # After holding one buyer out only two original Sac observations remain.
+    held_out = table(rows, country='Mali', held_out=['b0'])
+    assert of(held_out, 'uses-manure').Value == 1000
+    assert X.DOUBTFUL not in notes(of(held_out, 'uses-manure'))
+
+
 def test_what_pair_says_of_a_purchase():
     rows = [line('a', 1, 100, 1), line('b', 1, 100), line('c', 1, np.nan, 5), line('d', 1, 0, 5),
             line('e', 1, 100, 5, bought_u='Unknown'), line('f', 1, Purchased=True) | {'Purchased': True},
@@ -908,9 +926,34 @@ def served(request):
 
 
 def test_served_totals(served):
-    c, _, out, _ = served
+    c, plots, out, _ = served
     used = out[out.Quantity.gt(0)]
     got = {t: (round(float(d.Value.sum()) / 1e6, 1), len(d), int(d.Value.notna().sum())) for t, d in used.groupby('t')}
+    if c.name == 'Mali':
+        # Keep the original #2395 controls alongside the #2451 interpretation.
+        wave = '2017-18'
+        actual = out.xs(wave, level='t', drop_level=False)
+        assert got[wave] == (857.6, 28970, 27415)
+        assert actual.Value.sum() == pytest.approx(857556387.17, abs=.01)
+        reported = plots.xs(wave, level='t', drop_level=False).copy()
+        buy = reported.Derivation.eq('Mali::plot_inputs::purchase-sac-as-kilogram').fillna(False)
+        use = reported.Derivation.isin(['Mali::plot_inputs::use-sac-as-kilogram',
+                                         'Mali::plot_inputs::use-sac-withheld'])
+        assert (buy.sum(), use.sum()) == (90, 303)
+        reported.loc[buy, 'Unit_purchased'] = 'Sac'
+        reported.loc[use, 'u'] = 'Sac'
+        reported.loc[buy | use, 'Derivation'] = pd.NA
+        original = X.build(reported, c.crop_production(waves=[wave]), c.cluster_features(waves=[wave]), c.name)
+        assert original.Value.sum() == pytest.approx(858894826.06, abs=.01)
+        assert original.Expenditure.sum() == actual.Expenditure.sum() == 294277530
+        before = original[original.Quantity.gt(0)]
+        got[wave] = (round(float(before.Value.sum()) / 1e6, 1), len(before), int(before.Value.notna().sum()))
+
+        def keys(df):
+            return pd.MultiIndex.from_frame(df.index.to_frame(index=False)[['i', 'input']])
+        affected = keys(reported[buy | use])
+        unrelated = lambda x: x.loc[~keys(x).isin(affected), ['Price', 'Value']].sort_index()
+        pd.testing.assert_frame_equal(unrelated(actual), unrelated(original), check_exact=True)
     assert got == SERVED[c.name]
 
 
@@ -1030,6 +1073,22 @@ def test_the_listed_fertilizer_prices_are_what_the_purchases_show(served):
     c, _, out, lines = served
     lines = lines[lines.pair.eq('complete')].reset_index()
     lines['price'] = (lines.Expenditure / lines.Quantity_purchased).astype(float)
+    if c.name == 'Mali':
+        def counts_and_medians():
+            p = lines[lines.t.eq('2017-18') & lines.input.isin(['Urea', 'DAP', 'NPK', 'Other inorganic'])
+                      & lines.u.isin(['Sac', 'Kg'])]
+            return {(i, u): (len(g), g.price.median()) for (i, u), g in p.groupby(['input', 'u'], observed=True)}
+        assert counts_and_medians() == {
+            ('Urea', 'Kg'): (196, 240), ('DAP', 'Kg'): (112, 240), ('NPK', 'Kg'): (27, 240),
+            ('Other inorganic', 'Kg'): (95, 240), ('Urea', 'Sac'): (1321, 11500),
+            ('DAP', 'Sac'): (602, 11500), ('NPK', 'Sac'): (276, 11575), ('Other inorganic', 'Sac'): (614, 11500)}
+        inferred = lines.Derivation.eq('Mali::plot_inputs::purchase-sac-as-kilogram').fillna(False)
+        assert inferred.sum() == 90 and lines.loc[inferred, 'u'].eq('Kg').all()
+        lines.loc[inferred, 'u'] = 'Sac'
+        assert counts_and_medians() == {
+            ('Urea', 'Kg'): (163, 240), ('DAP', 'Kg'): (92, 240), ('NPK', 'Kg'): (25, 240),
+            ('Other inorganic', 'Kg'): (60, 245), ('Urea', 'Sac'): (1354, 11500),
+            ('DAP', 'Sac'): (622, 11500), ('NPK', 'Sac'): (278, 11500), ('Other inorganic', 'Sac'): (649, 11500)}
     out = out[out.Quantity.gt(0)].reset_index()
     #: (round, unit) -> purchases of a cart, uses at their own price, uses without a value
     uses = {('2014-15', 'Kg'): (16, 10, 21), ('2017-18', 'Kg'): (7, 2, 69), ('2017-18', 'Sac'): (7, 24, 51)}

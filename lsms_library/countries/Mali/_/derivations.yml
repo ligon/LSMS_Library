@@ -985,6 +985,85 @@ Mali::plot_inputs::tonne-code-withheld:
   contents: 'Mali/_/CONTENTS.org, "2026-12-11 -- plot_inputs: the Tonne-coded Q7D.26 rows (GH #1482)"'
   since: '2026-12-11'
 
+# GH #2451. The original units survive in derivation_inputs.
+Mali::plot_inputs::purchase-sac-as-kilogram:
+  waves: ['2017-18']
+  columns: [Unit_purchased]
+  rule: >-
+    For mineral fertilizer, count positive Q7B.09 household and input purchases in
+    Sac after Site Q. Require at least three in the cluster, all priced below a
+    tenth of their input's original wave sack median. Infer Kg for a purchase
+    priced from half to twice its input's eligible Kg median, inclusive, both on
+    the aggregate and every contributing line. Keep quantity and payment. The
+    payment may price this household only. The original unit remains evidence
+    for the crop_expenditures unit warning.
+  function: lsms_library.countries.Mali.2017-18._.mapping:derive_sac_purchases
+  inputs: lsms_library.countries.Mali.2017-18._.mapping:inputs_sac_purchase
+  raw_variables: [grappe, exploitation, s7bq01, s7bq09a, s7bq09b, s7bq09c]
+  assumptions:
+    - text: Q7B.09 distinguishes kilograms and sacks and asks for total payment.
+      basis: questionnaire
+      evidence: "EAC-I 2017-18 passage 2 form p.14 and manual pp.22–23."
+    - text: Eight clusters have 92 uniformly cheap pairs. Ninety have kilogram-like prices on all lines.
+      basis: derived-from-data
+      evidence: "eaci17_s07bp2, GH #2451. Median price 220 CFA against 240–245 per Kg."
+    - text: The joint price and cluster checks justify a marked unit inference.
+      basis: modelling-choice
+      evidence: "Maintainer decision 2026-12-27, GH #2451."
+  validated_against: "90 pairs in 40 households, 109 source lines and CFA 3,148,500 paid."
+  contents: "Mali/_/CONTENTS.org, GH #2451"
+  since: '2026-12-27'
+
+Mali::plot_inputs::use-sac-as-kilogram:
+  waves: ['2017-18']
+  columns: [u]
+  rule: >-
+    For a positive Q7D.26 Sac use, require the same household to have a
+    purchase-sac-as-kilogram purchase for that input under both product
+    mappings. Across its plots require at least 25 reported Sac, no positive
+    units except Sac or kilogram, and every Sac dose as kg/ha at or below
+    the wave p99 of original kilogram answers. Serve Kg, quantity unchanged.
+  function: lsms_library.countries.Mali.2017-18._.mapping:derive_sac_uses
+  inputs: lsms_library.countries.Mali.2017-18._.mapping:inputs_sac_use
+  raw_variables: &sac_plot_fields
+    [grappe, exploitation, s7dq01, s7dq02, s7dq26a1, s7dq26a2, s7dq26b1, s7dq26b2,
+     s7dq26c1, s7dq26c2, s7dq26d1, s7dq26d2, s7c1q07, s7c1q11a, s7c1q11b,
+     s11bq07, s11bq11a, s11bq11b, s7bq01, s7bq09a, s7bq09b, s7bq09c]
+  assumptions:
+    - text: The corresponding unit is requested on each plot.
+      basis: questionnaire
+      evidence: "EAC-I 2017-18 passage 2 manual p.27, Q7D.26."
+    - text: "The #1482 parcel areas give a 594.59 kg/ha p99 over 2,347 original kilogram answers."
+      basis: derived-from-data
+      evidence: "eaci17_s07dp2, eaci17_s07c1p2 and eaci17_s11bp1. See tonne-code-withheld."
+    - text: >-
+        The two product mappings must agree. Complexe purchases are in Other
+        inorganic but the independent parcel comparison assigns them to NPK.
+        The quantity cutoff is on the household and input total.
+      basis: modelling-choice
+      evidence: "Maintainer decision 2026-12-27, GH #2451."
+  validated_against: "164 plots, 49 household and input combinations. Q7B lines via inputs_sac_purchase."
+  contents: "Mali/_/CONTENTS.org, GH #2451"
+  since: '2026-12-27'
+
+Mali::plot_inputs::use-sac-withheld:
+  waves: ['2017-18']
+  columns: [u]
+  rule: >-
+    Serve Unknown on all other originally positive Q7D.26 Sac entries
+    in the eight unanimous clusters defined by purchase-sac-as-kilogram.
+    Retain the reported quantities. Earlier tonne decisions are unchanged.
+  function: lsms_library.countries.Mali.2017-18._.mapping:derive_sac_uses
+  inputs: lsms_library.countries.Mali.2017-18._.mapping:inputs_sac_withheld
+  raw_variables: *sac_plot_fields
+  assumptions:
+    - text: Cluster evidence alone cannot distinguish a genuine sack from a kilogram entry.
+      basis: modelling-choice
+      evidence: "Maintainer decision 2026-12-27, GH #2451. See use-sac-as-kilogram."
+  validated_against: "139 of 303 original positive Sac answers, including eight with conflicting mappings."
+  contents: "Mali/_/CONTENTS.org, GH #2451"
+  since: '2026-12-27'
+
 # GH #2343 (maintainer ruling 2026-12-23): an organic-fertilizer total of 98 carried up
 # from the 16A.24 corralling code.  The row stays, with its unit and this key; the released
 # 98 is in derivation_inputs.
@@ -1234,7 +1313,8 @@ Mali::crop_expenditures::compost-priced-as-fertilizer:
       basis: derived-from-data
       evidence: "GH #2395, maintainer ruling 2026-12-24; ledger 2395 §4.10; tests/test_crop_expenditures.py recalculates the figures"
     - text: >-
-        2017-18 is the same: compost costs 240 CFA per Kg (median of 5 purchases), as urea (163),
+        In the reported units before GH #2451, compost in 2017-18 costs 240 CFA per Kg
+        (median of 5 purchases), as urea (163),
         DAP (92) and NPK (25) do, and 11,833 per Sac (30), where they cost 11,500 (1,354, 622 and
         278).  A cart costs 500 (7).  Of the 30, 19 pay 11,000 to 16,250 for a sack, 16 of them in
         clusters 773 and 774.  "Other organic" costs 11,000 per Sac (34) and keeps its value: the

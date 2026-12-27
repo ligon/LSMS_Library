@@ -163,7 +163,7 @@ class TestFinalize:
 
 
 def _s7b_type():
-    src = SCRIPT.read_text(encoding="utf-8")
+    src = (SCRIPT.parent / "mapping.py").read_text(encoding="utf-8")
     start = src.index("def _s7b_type(label):")
     ns = {"pd": pd}
     exec(src[start:src.index("\n\n\n", start)], ns)
@@ -318,6 +318,11 @@ class TestOracle:
         farm.index = farm["i"].astype(str) + "|" + farm["input"].astype(str)
         got = farm["Unit_purchased"]
         want = agreed.reindex(farm.index)
+        # #2451 changes just the inferred purchase units. Account for
+        # precisely these 90 rows and prove every recorded unit underneath.
+        marked = farm["Derivation"].eq("Mali::plot_inputs::purchase-sac-as-kilogram").fillna(False)
+        assert marked.sum() == 90 and want[marked].eq("Sac").all() and got[marked].eq("Kg").all()
+        want = want.mask(marked, "Kg")
         assert (got.isna().to_numpy() == want.isna().to_numpy()).all()
         both = got.notna().to_numpy()
         assert both.any()

@@ -51,7 +51,7 @@ import pandas as pd
 from lsms_library.local_tools import get_dataframe, to_parquet
 from mali import (CROP_NA, FARM_LEVEL, _input_labels, _unit_labels, eaci17_i as mali_i,
                   plot_inputs_finalize)
-from mapping import _CROP_NA, _apply_tonne_code_rules
+from mapping import _CROP_NA, _apply_tonne_code_rules, _apply_sac_code_rules, _s7b_type
 
 WAVE = '2017-18'
 
@@ -178,33 +178,6 @@ pieces.append(_use_slot('phytosanitary', 's7dq27'))
 # --- household input purchases (s7b): qty per type; HOUSEHOLD grain ---
 s7b = get_dataframe('../Data/eaci17_s07bp2.dta').copy()
 s7b['i'] = _hhid(s7b)
-
-
-def _s7b_type(label):
-    s = str(label)
-    if 'Urée' in s:
-        return 'urea'
-    if 'DAP' in s:
-        return 'dap'
-    if 'NPK' in s:
-        return 'npk'
-    if s.startswith('Engrais inorganiques') or s.startswith('Autres engrais inorganiques'):
-        return 'other_inorganic'
-    if 'Fumure' in s:
-        return 'manure'
-    if 'Compost' in s:
-        return 'compost'
-    if s.startswith('Engrais organiques'):
-        return 'other_organic'
-    if 'Pesticides' in s:
-        return 'pesticide'
-    if 'Fongicides' in s:
-        return 'fungicide'
-    if 'Herbicides' in s:
-        return 'herbicide'
-    if 'phytosanitaires' in s:
-        return 'other_phytosanitary'
-    return pd.NA
 
 
 s7b['input'] = s7b['s7bq01'].astype('string').map(_s7b_type)
@@ -334,6 +307,10 @@ _on_farm = _keys['plot_id'].eq(FARM_LEVEL).to_numpy()
 _unit = _keys[['i', 'input']].astype(str).merge(
     _units, on=['i', 'input'], how='left', validate='many_to_one')['Unit_purchased']
 df['Unit_purchased'] = _unit.where(_on_farm).astype('string').to_numpy()
+
+# Both reported units now exist. Only positive answers originally coded
+# Sac qualify, so no earlier tonne decision can trigger this rule.
+df = _apply_sac_code_rules(df, s7b, s7d, s7c1, s11b)
 
 assert len(df) > 0, "plot_inputs 2017-18 produced no rows"
 assert df.index.is_unique, "Non-unique (t,i,plot,input,crop) in plot_inputs 2017-18"

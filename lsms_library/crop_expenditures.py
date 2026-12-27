@@ -142,6 +142,8 @@ NOTES = (NOT_USED, QUANTITY, HUNDRED, NO_UNIT, MIXED, FERTILIZER_PRICE, PURCHASE
          PLOTS_PAID, PLOTS_HIGH, PLOTS_LOW, ROUNDS)
 NOTE_SEP = '; '
 
+_MALI_SACK_PURCHASE = 'Mali::plot_inputs::purchase-sac-as-kilogram'
+
 #: Which corrected payments may price OTHER households.  Every key a country registers on the
 #: payment or the quantity bought in ``plot_inputs`` must be here (a test compares); a key that is
 #: not prices nobody else.  ``own``: corrected from the household's own answers, or a change of
@@ -161,6 +163,9 @@ PAYMENT_CLASSES = {
     '::plot_inputs::purchase-prices-no-other-household': 'suspect',
     'Mali::plot_inputs::tonne-code-reunited': 'own',
     'Mali::plot_inputs::tonne-code-withheld': 'own',
+    _MALI_SACK_PURCHASE: 'suspect',
+    'Mali::plot_inputs::use-sac-as-kilogram': 'not-a-payment',
+    'Mali::plot_inputs::use-sac-withheld': 'not-a-payment',
     'Mali::plot_inputs::organic-total-98-unknown': 'not-a-payment',
     'Niger::plot_inputs::organic-total-98-unknown': 'not-a-payment',
     # In 2011-12 the second report of a purchase is suppressed, and an
@@ -603,6 +608,16 @@ def _unit_doubtful(rows: pd.DataFrame, evidence: pd.DataFrame) -> np.ndarray:
     Three or more purchases there by OTHER households in that unit, seed left out, at least half of
     them more than ten times below their country median.
     """
+    # GH #2451. Only for this test, count the originally reported sacks.
+    # Otherwise a corrected mineral purchase can silently clear the warning
+    # on a different product, including manure. Work on the already screened
+    # evidence so a held-out household never influences the test.
+    from .derivations import MULTI_SEP
+    marked = {d for d in evidence.Derivation.unique() if _MALI_SACK_PURCHASE in d.split(MULTI_SEP)}
+    if marked:
+        evidence = evidence.copy()
+        evidence.loc[evidence.Derivation.isin(marked), 'unit'] = 'Sac'
+        evidence['too_low'], _ = _far_from_country(evidence, ['t', *GOOD, 'unit'])
     by = ['t', 'v', 'unit']
     e = evidence[evidence.input.ne(SEED)]
     cell, own = (e.groupby(k).too_low.agg(['sum', 'size']) for k in (by, [*by, 'i']))
