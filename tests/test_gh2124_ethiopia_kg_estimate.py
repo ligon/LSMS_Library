@@ -91,6 +91,12 @@ CASE_UNITS = pd.Series(["1. Kilogram", "2. KUINTAL", "ESIR", "1. Kilogram", "1. 
                        dtype=object)
 
 
+def test_kurbet_is_distinct_from_quintal(eth):
+    labels = pd.Series(["6. KURBET", "Kurbet", "2. KUINTAL", "Quntal", "Quintal"])
+    assert eth._clean_unit_label(labels).tolist() == [
+        "Kurbet", "Kurbet", "Quintal", "Quintal", "Quintal"]
+
+
 def test_the_estimate_is_served_as_recorded_on_its_line(eth):
     df = _build(eth, _harvest(CASES), units=CASE_UNITS)
     flat = df.reset_index()
@@ -351,6 +357,8 @@ def _lines(wave):
         "plot_id": fid("holder_id") + "_" + fid("parcel_id") + "_" + fid("field_id"),
         "production_obs": f"reported:{line}:" + pd.to_numeric(raw[line], errors="coerce")
                           .astype("Int64").astype("string"),
+        "raw_unit": pd.to_numeric(raw[unit], errors="coerce"),
+        "raw_quantity": pd.to_numeric(raw[qty], errors="coerce"),
         "raw_estimate": pd.to_numeric(raw[est], errors="coerce"),
     })
     return out.dropna(subset=["production_obs"])
@@ -390,6 +398,20 @@ def test_served_estimate_is_the_section9_value_row_for_row(served, wave):
     fn, *_, est, _ = S9[wave]
     assert set(m["Quantity_kg_estimate_source"].dropna()) == {f"{fn}:{est}"}
     assert m["Quantity_kg_estimate_source"].isna().tolist() == np.isnan(want).tolist()
+    if wave == "2013-14":
+        kurbet = m["raw_unit"].eq(6).fillna(False)
+        assert int(kurbet.sum()) == 3
+        assert m["u"].eq("Kurbet").fillna(False).tolist() == kurbet.tolist()
+        quintal = m["raw_unit"].eq(2).fillna(False)
+        assert m["u"].eq("Quintal").fillna(False).tolist() == quintal.tolist()
+        rows = m[kurbet]
+        np.testing.assert_array_equal(rows["Quantity"].to_numpy(float),
+                                      rows["raw_quantity"].to_numpy(float))
+        assert sorted(zip(rows["Quantity"], rows["Quantity_kg_estimate"])) == [
+            (1, 28), (1, 30), (6, 30)]
+        assert rows[["Unit_cf_code", "Unit_cf"]].isna().all().all()
+    else:
+        assert not m["u"].eq("Kurbet").any()
 
 
 @pytest.mark.requires_s3
@@ -402,14 +424,21 @@ def test_the_issue_counts_from_the_served_table(served, wave):
     both = (q > 0) & (e > 0)
     kg = both & (g["u"] == "Kg")
     r = e[kg] / q[kg]
-    qn = both & (g["u"] == "Quintal")
+    # GH #2254. Retain the exact historical #2124 comparison on the union
+    # of the two labels under the old assumption, then test the split.
+    qn = both & g["u"].isin(["Quintal", "Kurbet"])
     rq = e[qn] / (100.0 * q[qn])
+    outside = (rq < 0.5) | (rq > 2)
     got = (int(both.sum()), int(kg.sum()), int((r == 1).sum()), int(((r < 0.5) | (r > 2)).sum()),
-           int(qn.sum()), int(((rq < 0.5) | (rq > 2)).sum()))
+           int(qn.sum()), int(outside.sum()))
     assert got == COUNTS[wave]
+    if wave == "2013-14":
+        quintal = g.loc[qn, "u"].eq("Quintal")
+        assert (int(quintal.sum()), int((outside & quintal).sum())) == (5064, 272)
+        assert (int((~quintal).sum()), int((outside & ~quintal).sum())) == (3, 3)
 
 
-def test_quintal_discrepancies_total_645_of_13972():
+def test_historical_discrepancies_total_645_of_13972():
     assert sum(c[5] for c in COUNTS.values()) == 645
     assert sum(c[4] for c in COUNTS.values()) == 13972
 

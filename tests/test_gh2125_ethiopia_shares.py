@@ -406,6 +406,39 @@ class TestServed:
             lost = mine[mine['use'].eq('lost') & mine['Percent'].notna()]
             assert lost['Quantity'].isna().all() and lost['Percent'].max() <= 100
 
+    def test_kurbet_amounts_retain_their_recorded_kilograms(self, mod, flat):
+        """GH #2254. Check every recorded unit 6 against its own W2 line."""
+        from lsms_library.local_tools import format_id
+
+        kurbet = flat['u'].eq('Kurbet').fillna(False)
+        native = flat['u_native'].str.contains('kurbet', case=False, na=False)
+        assert (kurbet == native).all()
+        rows = flat[kurbet]
+        assert len(rows) == 176 and set(rows['t']) == {'2013-14'}
+        assert set(rows['u_source']) == {'recorded'}
+        assert set(rows['use_timing']) == {'realised-or-planned'}
+        for section, stem, use, count in [(11, 'ph_s11q10', 'given', 1),
+                                          (12, 'ph_s12q10a', 'consumed', 175)]:
+            raw = _source(mod, '2013-14', section)
+            # Keep the position among repeats in the full file, before
+            # selecting code 6. A holder can list the same crop twice.
+            group = raw.groupby(['household_id2', 'holder_id', 'crop_code'], dropna=False)
+            obs = (f'reported:s{section}:' + raw['holder_id'].map(format_id) + ':'
+                   + raw['crop_code'].map(format_id))
+            repeat = group['holder_id'].transform('size').gt(1)
+            obs = obs.where(~repeat, obs + ':#' + (group.cumcount() + 1).astype('string'))
+            qty, kg = stem + '_1', stem + '_3'
+            selected = raw[stem + '_2'].eq(6)
+            assert int(repeat[selected].sum()) == (2 if section == 12 else 0)
+            source = raw.assign(production_obs=obs).loc[selected, ['production_obs', qty, kg]]
+            mine = rows[rows['section'].eq(section) & rows['use'].eq(use)]
+            matched = mine.merge(source, on='production_obs', validate='one_to_one')
+            assert len(source) == len(matched) == len(mine) == count
+            for served, recorded in [('Quantity', qty), ('Quantity_kg', kg)]:
+                assert matched[served].gt(0).all()
+                np.testing.assert_array_equal(matched[served].to_numpy(float),
+                                              matched[recorded].to_numpy(float))
+
     def test_section_12_keys_and_their_inputs(self, country, flat):
         key = flat['Derivation'].astype('string').fillna('')
         on = key.str.contains(PERIOD_KEY, regex=False)
@@ -450,6 +483,10 @@ class TestServed:
             frame.attrs = dict(served.attrs)
             return _held(lambda: V.value_disposition(country, frame))
         whole = valued(served)
+        kurbet = whole[whole['u'].eq('Kurbet')]
+        assert len(kurbet) == 176 and set(kurbet['KgSource']) == {'survey_kg'}
+        np.testing.assert_array_equal(kurbet['Quantity_kg'].to_numpy(float),
+                                      served.loc[kurbet.index, 'Quantity_kg'].to_numpy(float))
         no_share = valued(served[~is_share(use)])
         assert whole.loc[no_share.index, columns].equals(no_share[columns])
         share = whole[is_share(whole.index.get_level_values('use'))]
