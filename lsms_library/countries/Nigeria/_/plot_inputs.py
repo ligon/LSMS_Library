@@ -33,13 +33,11 @@ quantity at this grain and is left to a transformation (used_machinery),
 not stored as a flag-only row.
 
 Columns (reported): Quantity + u (native unit), Purchased (bool) +
-Quantity_purchased, Improved (bool, seed rows). Three constructions carry
+Quantity_purchased, Improved (bool, seed rows). Constructions carry
 `Derivation` keys. The 2012-13 free fertilizer amount is read in hundredths
 of a kilogram (GH #2373, Nigeria::plot_inputs::w2-free-fertilizer-hundredths).
 Three seed rows in 2010Q3 use the crop name written beside a blank code
 to assign Other Crop (GH #2374, Nigeria::plot_inputs::seed-named-crop-blank-code).
-In 2023Q3, the m answers have an inferred shorter reference period
-(GH #2435, Nigeria::plot_inputs::w5-inputs-since-last-phone-call).
 Other rows have a blank `Derivation`.
 
 Per-wave source structure
@@ -60,15 +58,19 @@ plot_features; plot_id aligns via format_id with crop_production too).
   W3 2015-16  seeds  sect11e_plantingw3   ferts secta11d_harvest pest secta11c2_harvest
   W4 2018-19  seeds  sect11f_plantingw4   ferts secta11c2_harvest (wide-typed)
   W5 2023-24  seeds  sect11f_plantingw5   ferts secta11c2_harvest (wide-typed)
+
+In 2023Q3, the m answers have an inferred shorter reference period
+(GH #2435, Nigeria::plot_inputs::w5-inputs-since-last-phone-call).
 """
 import sys
 
 sys.path.append('../../_/')
 import pandas as pd
+from nigeria import derive_w5_phone_inputs
 
 # LSMS_COUNTRY_FALLBACK: owned-output-v1
 from lsms_library.local_tools import country_script_output, get_dataframe, to_parquet
-from nigeria import (PP_QUARTER, _crop_labels, seed_rows_for_wave, derive_w5_phone_inputs,
+from nigeria import (PP_QUARTER, _crop_labels, seed_rows_for_wave,
                      fert_rows_long_typed, fert_rows_wide_typed, chem_rows,
                      assemble_plot_inputs, INPUT_NPK, INPUT_UREA,
                      INPUT_FERT_OTHER, INPUT_ORGANIC, INPUT_PESTICIDE,
