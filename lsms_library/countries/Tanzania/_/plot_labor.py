@@ -1,17 +1,7 @@
-"""Concatenate wave-level plot_labor data for Tanzania NPS
-(parity-loop GAP 3).
+"""Concatenate both seasons of all six NPS waves at plot/source grain.
 
-Each buildable wave's ``Tanzania/<wave>/_/plot_labor.py`` produces a parquet
-with index ``(t, i, plot_id, source)`` and the canonical reported columns from
-data_scheme.yml (PersonDays, Wage).  This script concatenates the per-wave
-parquets and applies cross-wave id_walk so the household index uses the panel
-canonical id scheme.
-
-Only 2019-20 (NPS-SDD Extended Panel) and 2020-21 (NPS Y5 Refresh Panel) are
-built.  The four 2008-15 NPS rounds are deferred, as for plot_features /
-crop_production / plot_inputs (GH #167): their agriculture sections, 3A and
-3B included, are held under 2008-15/Data/NPS-R1..R4/ but no wave script reads
-them.
+The 2008–15 producer owns four logical visits and both 2014–15 samples.
+All three producers retain interview household keys until this panel walk.
 """
 import json
 
@@ -22,7 +12,7 @@ from lsms_library.local_tools import get_dataframe, to_parquet
 from tanzania import id_walk
 
 
-WAVES = ['2019-20', '2020-21']
+WAVES = ['2008-15', '2019-20', '2020-21']
 
 # GH #1287: declarations belong to logical waves; readers use physical folders.
 country = Country('Tanzania', preload_panel_ids=False)

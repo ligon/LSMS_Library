@@ -46,7 +46,7 @@ def stock(tmp_path, monkeypatch):
         for file in (SOURCE / folder / "_").iterdir():
             # The four-round leaf reads pinned NPS members. The mixed
             # test installs an independent generated UPD leaf in its place.
-            if (folder, file.name) == ("2008-15", "plot_inputs.py"):
+            if folder == "2008-15" and file.name in ("plot_inputs.py", "plot_labor.py"):
                 continue
             if file.is_file() and (file.suffix in {".py", ".org", ".yml"} or file.name == "Makefile"):
                 shutil.copyfile(file, target / file.name)
@@ -146,6 +146,29 @@ def stock(tmp_path, monkeypatch):
         short.update({"ag3b_49": [100 + k, 0], "ag3b_54": [2, 2], "ag3b_55": [0, 0],
                       "ag3b_56": [0, 0], "ag3b_58": [0, 0], "ag3b_51": [401, 0], "ag3b_60": [2, 2],
                       "ag3b_62_1": [0, 0]})
+        blank = float("nan")
+        short.update({"ag3b_72a": [1, blank], "ag3b_72e": [2, blank],
+                      "ag3b_72i": [2, blank], "ag3b_73": [1, blank]})
+        for task in "bfj":
+            for slot in range(1, 11):
+                short[f"ag3b_72{task}_{slot}"] = [blank, blank]
+        short["ag3b_72b_1"] = [4, blank]
+        for task in (1, 2, 3):
+            for suffix in "abcd":
+                short[f"ag3b_74_{task}{suffix}"] = [0., blank]
+        short.update({"ag3b_74_1a": [7., blank], "ag3b_74_3d": [725., blank]})
+        days = {f"ag3b_72{task}_{slot}": [blank, blank]
+                for task in "cgkdhl" for slot in range(1, 11)}
+        days["ag3b_72c_1"] = [19., blank]
+        if k == 0:
+            time = {c: v for c, v in short.items()
+                    if c.startswith("ag3b_72") or c in (native_i, native_plot)}
+            _stata(tz, wave, "AG_SEC_3B_time.dta", {**time, **days})
+            for question in ("03", "10", "18", "15", "25", "28a", "28d"):
+                short[f"ag3b_{question}"] = [1., blank]
+        else:
+            short.update(days)
+            short["ag3b_00"] = [1, 2]
         _stata(tz, wave, stem + ("3B.dta" if k == 0 else "3b.dta"), short)
         _stata(tz, wave, stem + ("4B.dta" if k == 0 else "4b.dta"), {
             native_i: [raw_i], native_plot: [plot], "cropid": [31],
@@ -240,8 +263,8 @@ def _answer(frame, table, waves):
             # and 34 + 35 TSH.  Reported days win, so it serves 96 days and
             # 69 TSH (it served 0 and 0 while the gate won), and Derivation
             # names the contradiction (GH #2115 / #2142 added the column).
-            columns = ["PersonDays", "Wage", "Derivation"]
-            names_tail = ["source"]
+            columns = ["PersonDays", "Wage", "Derivation", "SourceMember", "season_year"]
+            names_tail = ["source", "season"]
             # Every served day count is a member-day sum (GH #2142, U3).
             mds = "::plot_labor::member-day-sum"
             rows = [((plot, "hired"), (5. + k, 114. + k, mds)),
@@ -251,6 +274,14 @@ def _answer(frame, table, waves):
             if k == 0:
                 # Plot 17's listed members recorded zero days: served as 0.
                 rows.append(((other, "family"), (0., None, mds)))
+            a = "3885/AG_SEC_3A.dta" if k == 0 else "5639/ag_sec_3a.dta"
+            family = a.replace(".dta", "_time.dta") if k == 0 else a
+            rows = [((*key, "long rains"), (*values, family if key[1] == "family" else a, None))
+                    for key, values in rows]
+            b = "3885/AG_SEC_3B.dta" if k == 0 else "5639/ag_sec_3b.dta"
+            family = b.replace(".dta", "_time.dta") if k == 0 else b
+            rows += [((plot, "family", "short rains"), (19., None, mds, family, None)),
+                     ((plot, "hired", "short rains"), (7., 725., mds, b, None))]
         cells.extend((prefix + key, values) for key, values in rows)
     assert frame.index.names == names + names_tail and frame.index.is_unique
     assert list(frame.columns) == columns
@@ -293,7 +324,7 @@ def _trace(table, target, monkeypatch, checkpoint):
             trace["writes"].append(attempt)
             assert frame.index.names == (["t", "i", "plot_id"]
                                          + (["input", "crop", "u", "season", "input_obs"]
-                                            if table == "plot_inputs" else ["source"]))
+                                            if table == "plot_inputs" else ["source", "season"]))
             assert frame.attrs.get("id_converted") is True
             checkpoint(attempt)
         return write(frame, path, *args, **kwargs)

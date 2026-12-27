@@ -37,14 +37,13 @@ Independent Wave Leaves:
       "2008-15": "40aeabcb957e5cdbb36078e7fe6165367b3fb0b3f94d589d0e4e85dd9363d5c7"
       "2019-20": "b26ec99b79e1655f04c2b091abc617bbce5bd8d0c984b5866e621c7dc2c2a070"
       "2020-21": "b7ea3c0eb49e0574ff170cd9b7ea29ab10408fbf97fbfb024ad608ea27f34db9"
-  # Only plot_labor still has a reviewed 2008-15 absence here.
+  # GH #2097, #1831. All three folders now own a labor producer.
   plot_labor:
-    absent_alias_groups:
-      "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]
     make: "8f1de8bc11af3041210dc83c4f3694c5bcf9df2cc656cd93b94484b058caf150"
     scripts:
-      "2019-20": "05f3646ad7079188e8456e4c1b2999f38d9f96038fa517ab4206cb5c9a19b776"
-      "2020-21": "b1a92c84f2b096c23fc78583c32aa39a8daa2a1e5a5ef9e5db82284dc9a0da4e"
+      "2008-15": "b3ff16b936ecfaa85c6c77efb5aceef82b3dad9ff8ba3e788de5678b25875c5a"
+      "2019-20": "216a5d5b26b45b0f145441a181e23f915e551a5fd4be3721cf9bc01836d58ef7"
+      "2020-21": "1653dedef6719f8aa5000fad728f4601af4f4ad445c67e55b8e382b58d3a0ff1"
   # GH #2097: every physical folder produces plot_features, 2008-15 included
   # (one script, four NPS rounds).  All three leaves are owned, so a narrower
   # request cannot replace a wider country file (#1831).
@@ -531,50 +530,20 @@ Data Scheme:
     materialize: make
 
   plot_labor:
-    # Item-level plot labor (parity-loop GAP 3, first of TWO labor grains) at
-    # the natural grain (t, i, plot_id, source) -- one row per (plot, source).
-    # Source from AG_SEC_3A; aligns plot_id with crop_production / plot_inputs
-    # so plot_labor joins them on (t, i, plot_id).
-    #   source : the labor source -- 'family' (household members' own days) or
-    #            'hired' (paid labor).  The GAP-3 schema also allows
-    #            'other'/'exchange' cross-country, but the NPS-SDD / Y5 AG_SEC_3A
-    #            instrument records NO free / exchange labor block, so no 'other'
-    #            rows arise for Tanzania (we do not fabricate them).  No raw-code
-    #            mapping is needed: the wave script emits the canonical 'family'
-    #            / 'hired' label directly.
-    #   PersonDays : REPORTED person-days of that source on the plot --
-    #                hired = Sum over the three farm tasks (Land Prep / Weeding /
-    #                Harvest) of the per-gender day cells ag3a_74_{1,2,3}{a,b,c};
-    #                family = Sum over members and tasks of the reported day
-    #                cells ag3a_72c_*/72g_*/72k_* (2020-21: ag_sec_3a.dta;
-    #                2019-20: AG_SEC_3A_time.dta, merged onto AG_SEC_3A,
-    #                GH #2003).
-    #   Wage       : REPORTED cash wage PAID to hired labor (TSH), Sum over tasks
-    #                of ag3a_74_{1,2,3}d.  NaN for family rows (no cash wage).
-    # STORES REPORTED PERSON-DAYS / WAGE ONLY -- the WB aggregates
-    # total_labor_days / total_family_labor_days / total_hired_labor_days (sums
-    # over source) and hired_labor_value (median-wage valuation over the hired
-    # rows) are TRANSFORMATIONS, NEVER stored here.
-    # A per-cell plausibility clamp (>730 person-days per gender/task -> NaN)
-    # drops the ~0.7% of hired cells where a TSH value was typed into a day field
-    # (2020-21 ag3a_74_1c reaches 450000) -- same discipline livestock /
-    # plot_features use (GH #167).
-    # WAVE SCOPE: only 2019-20 (NPS-SDD Extended Panel) and 2020-21 (NPS Y5
-    # Refresh Panel) are built.  2008-15 is deferred (same as plot_features /
-    # crop_production / plot_inputs, GH #167): Sections 3A and 3B of all four
-    # rounds are held under 2008-15/Data/NPS-R1..R4/ but not wired.  FAMILY
-    # rows are emitted for
-    # both waves.  In 2019-20 AG_SEC_3A holds only the worker ROSTER IDs
-    # (ag3a_72b/f/j_*), never summed as days (the WB NPS5.do erroneously
-    # rowtotals them); the day slots are in the companion AG_SEC_3A_time.dta,
-    # which the wave script merges one-to-one on (sdd_hhid, plotnum)
-    # (GH #2003, 2026-12-18; before that 2019-20 carried HIRED rows only).
-    # Hours per day (ag3a_72d/h/l_*) are not read in either wave.
-    # v (cluster) joins from sample() at API time --
-    # plot_labor is NOT in the framework _no_v_join set.
-    index: (t, i, plot_id, source)
+    # One row per plot, source (family or hired) and rainy season.
+    # Sections 3A/B record task days. Wage is the task payments in TZS
+    # (including in-kind payments where asked), blank for family work.
+    # SourceMember identifies the original release and the member holding
+    # the day cells. SDD family days come from the two time files (#2003).
+    # A marked partial sum can be zero. A worker or hire answer without
+    # usable days retains NA. See #2115 and #2116 in CONTENTS.org.
+    index: (t, i, plot_id, source, season)
     PersonDays: float
     Wage: float
+    SourceMember: str
+    season_year:
+      type: int
+      optional: true
     materialize: make
 
   people_last7days:

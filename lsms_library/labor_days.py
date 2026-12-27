@@ -359,5 +359,9 @@ def plot_labor_inputs(country: str, wave: str | None = None) -> pd.DataFrame:
     """
     from .derivations import resolve_callable
     module = str(country).replace(" ", "_").lower()
+    if country == "Tanzania":
+        # Both sections in all six waves. The original country helper
+        # covers only the long rains in SDD and Y5.
+        module = "tanzania_nps_labor"
     spec = f"lsms_library.countries.{country}._.{module}:plot_labor_inputs"
     return resolve_callable(spec)(wave)

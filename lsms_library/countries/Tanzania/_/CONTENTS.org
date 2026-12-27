@@ -121,6 +121,94 @@ same-release household cover nor the same-round UPD cover. Two further
 unmatched UPD keys occur in the original household cover (#449).
 Keep these discrepancies separate when attaching a short-rain year.
 
+** Plot labor by rainy season (GH #2097, #2115, #2116, 2026-12-27)
+
+=plot_labor= has one row per household, plot, source and season with
+labor evidence. Select =long rains= when comparing the last two waves
+with the series described in the December 18–20 notes below. Household
+totals now include both seasons. Join =plot_features= on the plot and
+season. Keep =source= (family or hired) separate.
+
+Section 3A covers the long rains. For 3B follow the same short-rains
+population as =plot_features=. In rounds 1–4 include plots cultivated
+in 3B and new plots (in roster 2B or reported new at 3B Q1b). A new
+plot can have a negative cultivation answer. A 3B labor answer alone
+does not override the population. In 2019–20 (SDD) use a response to
+any lasting plot question in 3B, and in 2020–21 (Y5) use =ag3b_00= Yes.
+The SDD label on =ag3b_73= says "long rainy season 2018" despite the
+short-rains section. The =season_year= column follows the household
+consensus described below for the first four short-rains rounds only.
+
+| Round | Family days | Hired gate / grid | Tasks |
+|-------+-------------+-------------------+-------|
+| 1     | Q61         | Q62 / Q63         |     3 |
+| 2     | Q70         | Q71 / Q72         |     4 |
+| 3     | Q72         | Q73 / Q74         |     4 |
+| 4     | Q72         | Q73 / Q74         |     3 |
+| SDD, Y5 | Q72       | Q73 / Q74         |     3 |
+
+See the [[file:../../../../examples/tanzania_nps/fields.md][question map]] for the exact day, worker and pay positions. In
+rounds 2 and 3 weeding and other maintenance are separate. Round 4
+combines them. Its extra 3B hired block at positions 9–12 is empty.
+Each task payment contributes once to =Wage= in shillings. The
+Extended, SDD and Y5 agriculture forms (PDF pp. 15, 12 and 13 at Q74)
+include payments in kind, so the earlier cash-only description is
+too narrow. No wage is assigned to a family row.
+
+Family time in SDD comes from =AG_SEC_3A_time= and =AG_SEC_3B_time=.
+In 3B, both files agree on all 2,305 plot keys and 36 shared columns.
+On seven plots there are 20 day slots with no listed worker, totaling
+66 days. On 24 other plots there are 105 listed workers without days.
+Sixteen of those plots have no day count at all. On every affected
+plot and task the number of day slots filled matches the 3A worker
+count. That coincidence does not establish whose days they were.
+Keep the day on the 3B plot and task. Do not join these slots to a
+person. The existing refusal of a listed worker without days remains
+in force for 3A and both Y5 seasons.
+
+=PersonDays= adds only reported, usable day cells. Hours per day and
+worker codes have separate positions. A hired No fills zero days only
+when every raw day cell is blank. Only then does a blank hired wage
+become zero. An affirmative hire without counts keeps blank days.
+Reported days survive an absent gate or a No. In SDD and Y5 three
+family task negatives together over blank days also give a keyed
+zero. Earlier rounds have no family gates. An unused roster alone
+does not create a family row.
+
+Three Tanzania keys supplement the shared sum and gate keys.
+
+- =day-99-withheld= marks a first-round day answer of exactly 99 in
+  either source, withheld under ruling 13 of December 23. Worker
+  code 99 is labelled missing in rounds 1 and 2. This says nothing
+  about 99 days, which remain unresolved, or a payment of 99.
+- =worker-day-mismatch= marks either direction of an unmatched
+  family worker and day pair.
+- =incomplete-days= marks a gap in the new series. Examples include
+  a hired grid with blank positions, a worker without days or a
+  withheld day. A partial sum of zero is possible. With no usable
+  answers the count stays blank. The 0–730 day rule excludes two
+  SDD short-rains hired cells on one plot. The existing long-rains
+  keys are unchanged, including nine Y5 plots with ten excluded cells.
+
+=Country('Tanzania').derivation_inputs('::plot_labor::member-day-sum')=
+returns the recorded fields and each day again as summed under
+=<name>_clamped=. Use =Eligible= before reproducing the served rows.
+=Listed2B= records short-rains roster membership for rounds 1–4.
+=SourceMember= and =FamilyMember= name the main and family-day files,
+with one-based =SourceRow= and =FamilyRow=. The served =SourceMember=
+names the file supplying that source's days. The catalog numbers 2862
+and 3455 distinguish Refresh and Extended in 2014–15. The public reader
+walks =i= to the panel key and keeps the original household field.
+
+All 64,919 labor rows join =sample()= and =plot_features()= at the
+corresponding household and plot-season. In Extended, 234 rows on 49
+households inherit an unknown =v= from =sample()= because the tracking
+lines give different origin clusters (#323). Ordinary reads warn and
+keep those rows. With =LSMS_READ_STRICT=1= a request including
+2014–15 raises =NullIndexKeyError=. Group by cluster with =dropna=False=
+to retain them. Among rows with a cluster, 72 on 23 SDD households
+in 19 clusters lack an entry in =cluster_features()=.
+
 ** Which calendar year each season covers (GH #2284, 2026-12-22)
 The long rains have one year per round, printed on the form (a few
 leftover headings and questions disagree; see "Unresolved" below).  The
