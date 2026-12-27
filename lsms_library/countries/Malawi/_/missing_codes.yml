@@ -268,3 +268,37 @@ decisions:
         locator: "Malawi/2004-05/Documentation/IHS-2 HH questionnaire final draft.pdf, Module M, M04 'What is the age of this [ITEM]? IF MORE THAN ONE ITEM, AVERAGE AGE.', YEARS; no code is printed"
       - kind: documentation
         locator: "Malawi/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161' (asset ages, 2026-12-22)"
+
+  - file: 2016-17/Data/Cross_Sectional/hh_mod_e.dta
+    variable: hh_e25
+    codes: [9999]
+    meaning: missing
+    tier: B
+    pair: {variable: hh_e26b, policy: keep}
+    evidence: &wage_2275
+      - kind: documentation
+        locator: "Malawi/_/CONTENTS.org, annual wage jobs (GH #2275), 27 December 2026 ruling. Missing wage inferred, both period fields retained."
+
+  - file: 2016-17/Data/Panel/hh_mod_e_16.dta
+    variable: hh_e25
+    codes: [9999]
+    meaning: missing
+    tier: B
+    pair: {variable: hh_e26b, policy: keep}
+    evidence: *wage_2275
+
+  - file: 2019-20/Data/Cross_Sectional/HH_MOD_E.dta
+    variable: hh_e25
+    codes: [9999]
+    meaning: missing
+    tier: B
+    pair: {variable: hh_e26b, policy: keep}
+    evidence: *wage_2275
+
+  - file: 2019-20/Data/Panel/hh_mod_e_19.dta
+    variable: hh_e25
+    codes: [9999]
+    meaning: missing
+    tier: B
+    pair: {variable: hh_e26b, policy: keep}
+    evidence: *wage_2275

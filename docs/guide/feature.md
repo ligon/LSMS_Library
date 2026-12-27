@@ -186,6 +186,26 @@ zeros have a period. Filter on the period and amount on the same job.
   absent from the main file. The table keeps all these records. A person
   without a recorded job has no row.
 
+In **Malawi**, the main job and, from 2010–11, the secondary job
+cover wage employment in the last 12 months. Read `Earnings` in MWK
+with **both** `EarningsCount` and `EarningsUnit`. A payment for three
+days differs from a daily rate. `OtherPay` covers the usual allowances
+and gratuities, including goods. It has its own count and unit. Check
+`EarningsPeriodIssue` and `OtherPayPeriodIssue` before calculating any
+rates. The library preserves zero counts, periods longer than a year
+and incomplete answers. `over-31` marks another long count, which may
+be reasonable for days.
+
+An employer, positive pay or a Yes to the wage question supports
+`EmploymentStatus='employee'`. `Apprentice` gives a separate answer.
+Seven jobs have work details alone and leave status blank. The 20
+`JobScreenConflict` records include 17 discrepancies with an enumerator
+check and three wages after No. Missing wages include 16 payments of
+9,999 treated as unknown by inference. All retain their periods.
+A separate allowance of 9,999 keeps its reported value. Inspect the
+original fields at person level, including the wage screens, with
+`ll.Country('Malawi').derivation_inputs('Malawi::labor::wage-job', wave='2016-17')`.
+
 In **Nigeria**, both planting and harvest in 2018–19 and 2023–24 report
 the main job. `Earnings` is the last cash payment in the earlier round
 and usual earnings in the later one. Both questions allow expected pay.
@@ -214,9 +234,9 @@ GhanaLSS and Uganda leave this column blank in a mixed result. The units
 and basis of pay can also differ. Uganda reports a set rate, and GhanaLSS
 includes links from an annual job to the same job in the past week.
 `Feature('labor')` leaves amounts in their original currencies even with
-`numeraire=`. The Country method rejects that keyword. For Ethiopia, pass
+`numeraire=`. The Country method rejects that keyword. For Ethiopia and Malawi, pass
 **both** columns to `ll.convert`. Its automatic column selection
-currently converts `Earnings` alone, leaving `OtherPay` in birr. Lowercase
+currently converts `Earnings` alone, leaving `OtherPay` in local currency. Lowercase
 `currency` labels the conversion target. Uppercase `Currency` continues
 to identify the original currency.
 

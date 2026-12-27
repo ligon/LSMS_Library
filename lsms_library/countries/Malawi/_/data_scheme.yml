@@ -773,6 +773,35 @@ Data Scheme:
     PersonDays: float
     Wage: float
     materialize: make
+  labor:
+    # Section E wage jobs over 12 months. Each payment has its own count.
+    index: (t, i, pid, job)
+    SampleComponent: str
+    Visit: {type: int, optional: true}
+    QuestionnaireType: {type: int, optional: true}
+    InterviewStatusCode: {type: int, optional: true}
+    JobScreen: str
+    JobScreenCheck: {type: str, optional: true}
+    JobScreenConflict: bool
+    EmploymentStatus: str
+    Apprentice: {type: bool, optional: true}
+    EmployerTypeCode: int
+    EmployerType: str
+    Currency: str
+    EarningsBasis: str
+    Earnings: float
+    EarningsResponse: str
+    EarningsCount: int
+    EarningsUnitCode: int
+    EarningsUnit: str
+    EarningsPeriodIssue: str
+    OtherPay: float
+    OtherPayResponse: str
+    OtherPayCount: int
+    OtherPayUnitCode: int
+    OtherPayUnit: str
+    OtherPayPeriodIssue: str
+
   people_last7days:
     # Item-level (t, i, pid) 7-day individual time-use feature for the
     # IHS3+/IHPS waves (2010-11, 2013-14, 2016-17, 2019-20, 2024-25); GAP 3

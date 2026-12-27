@@ -397,13 +397,26 @@ def test_every_curated_decision_names_a_file_the_library_can_fetch():
     # Burkina Faso has two files per job in the second round.
     shipped = []
     salaries = []
+    malawi = []
     for country, path, d in _shipped():
         if country in {'Burkina_Faso', 'Mali', 'Niger'} and d.variable in {'s04q43', 's04q58'}:
             _check_curated_file(country, path, d)
             assert d.codes == (9999,)
             salaries.append((country, d.variable))
+        elif country == 'Malawi' and d.variable == 'hh_e25':
+            _check_curated_file(country, path, d)
+            assert d.codes == (9999,)
+            assert d.tier == 'B' and d.meanings == ('missing',)
+            assert d.pair == {'variable': 'hh_e26b', 'policy': 'keep'}
+            malawi.append(d.file)
         else:
             shipped.append((country, path, d))
+    assert sorted(malawi) == [
+        '2016-17/Data/Cross_Sectional/hh_mod_e.dta',
+        '2016-17/Data/Panel/hh_mod_e_16.dta',
+        '2019-20/Data/Cross_Sectional/HH_MOD_E.dta',
+        '2019-20/Data/Panel/hh_mod_e_19.dta',
+    ]
     assert sorted(salaries) == sorted(
         (country, variable)
         for country, n in [('Burkina_Faso', 3), ('Mali', 2), ('Niger', 2)]

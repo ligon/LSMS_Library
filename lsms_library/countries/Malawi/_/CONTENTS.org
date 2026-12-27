@@ -8956,6 +8956,52 @@ households, no blank code, no repeated (household, code).
   247e36939, which screens the livestock head columns; base =4a71be85a= already
   warns for 2016-17 and 2019-20.
 
+* 2026-12-27 -- Section E annual wage jobs (GH #2275)
+
+=labor= keeps a =main_12m= job and, from 2010-11, a =secondary_12m=
+job on the roster's person key. Section E asks about the last 12 months.
+The last wage is =Earnings=. The usual allowances and gratuities in
+=OtherPay= can include goods. Each amount keeps its own period count
+and unit. Read 3 as day, 4 as week and 5 as month. A zero count,
+incomplete period, span over a year or other count above 31 is marked
+in the corresponding =PeriodIssue= column. A long day count can be real.
+No payment has been annualized. Ganyu has a separate daily-rate question.
+The seven-day hours below still include it.
+
+*Which job.* E18 is the main wage screen in 2004-05 and 2010-11. From
+2013-14 the direct answer is E06_4. E18 in the 2013 file is an enumerator
+check. Among 17 affirmative answers, 15 checks say No and two checks
+are blank. Three 2016-17 panel members report No and give both an
+employer and a positive wage. Keep these 20 conflicts. E32 opens the
+second job. A Yes, an employer or a positive payment identifies an
+employee by inference. Seven other rows have only occupation, industry
+or work details and keep unknown status. An apprenticeship flag is
+separate. Payments to the employer for training are outflows.
+
+*Employer and wages.* The 2010-11 E35 label refers to the main employer.
+The form places it in the second job. Use each job's employer codes.
+In 2019-20 the form prints 3 against all three government categories.
+The released main job codes 9, 10 and 11 distinguish federal, provincial
+and local government. In 2024-25 the form prints one government
+category and the file distinguishes central (9) and local (11). The
+second job still uses 3. In 2004-05 code 6 means Other and codes 7
+and 8 identify religious organisations and political parties.
+
+*Inference on E25 alone.* Under the 27 December ruling, 16 wages of
+9,999 MWK are missing, 13 in 2016-17 and three in 2019-20. The files
+give every one a plausible period and no nonresponse label. Keep the
+periods and the separate E27 allowance of 9,999 as reported. The
+original answers, including screens without a job, are available via
+=derivation_inputs('Malawi::labor::wage-job', wave=...)=.
+
+The six waves have 19,918 main and 262 secondary jobs. The 2010-11
+full sample contains every wage job in the panel file plus one in a
+panel household. In 2013-14 use hh_e01. In the later panel use id_code.
+As for the roster, IHS6 owns the 815 repeated interviews. See the
+household questionnaires on PDF pp.14–15 (2004), 18–22 (2010), 17
+and 19–24 (2013), 15 and 19–24 (2016), 16 and 23–28 (2019), 18 and
+23–28 (2024) and the IHS6 household enumerator manual, p.50.
+
 * 2026-12-11 -- 2024-25 people_last7days: Module E 7-day hours (GH #1275, R25 a)
 
 =2024-25/_/people_last7days.py= serves the three 7-day hours totals and the

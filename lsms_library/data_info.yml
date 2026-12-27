@@ -2216,7 +2216,7 @@ Columns:
       type: str
       optional: true
       note: >-
-        In Ethiopia the annual wage block establishes employee status
+        In Ethiopia and Malawi the annual wage block establishes employee status
         from a positive screen, a recorded employer or positive pay.
         Job codes or hours alone leave status blank. In the EHCVM the
         status is the worker's own category on this particular job.
@@ -2240,13 +2240,29 @@ Columns:
       type: str
       optional: true
       note: >-
-        In Ethiopia amount and zero are recorded answers. For a blank,
+        In Ethiopia and Malawi, amount and zero are recorded answers. For a blank,
         not-asked denotes the questionnaire skip at a negative gate,
         no-answer any other absence on a retained job. In the EHCVM,
         not-asked marks a worker outside the employee categories.
         A payment outside those categories or without a worker status
         is a status-conflict. Earnings is blank in either case.
         Employee nonresponse, including the 9999 code, is no-answer.
+    JobScreenCheck:
+      type: str
+      optional: true
+      note: The 2013 Malawi enumerator check of the wage-work screen.
+    JobScreenConflict:
+      type: bool
+      optional: true
+      note: Malawi flags a missing or negative check after Yes, or payment after No.
+    EarningsPeriodIssue:
+      type: str
+      optional: true
+      note: Malawi flags a nonpositive count, incomplete period, span over a year or count above 31.
+    OtherPayPeriodIssue:
+      type: str
+      optional: true
+      note: The same checks applied to the allowance period.
     EarningsUnitCode:
       type: int
       optional: true
@@ -2260,7 +2276,7 @@ Columns:
       type: float
       optional: true
       note: >-
-        In Ethiopia, usual allowances and gratuities in birr, including
+        In Ethiopia and Malawi, usual allowances and gratuities in local currency, including
         goods and services, outside the reported wage. See OtherPayUnit.
     OtherPayResponse:
       type: str

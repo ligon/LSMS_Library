@@ -73,6 +73,29 @@ cluster_features:
         # through; the other Malawi waves now do the same.  GH #602.
         Rural: reside
 
+labor:
+    # Annual wage jobs and their payment periods (GH #2275).
+    file: sec_e.dta
+    converted_categoricals: false
+    idxvars:
+        i: case_id
+        pid: memid
+    myvars:
+        e18: e18
+        e19: e19
+        e20: e20
+        e21: e21
+        e22a: e22a
+        e23: e23
+        e24: e24
+        e25: e25
+        e26a: e26a
+        e26b: e26b
+        e27: e27
+        e28a: e28a
+        e28b: e28b
+
+
 household_roster:
     file: sec_b.dta
     idxvars:

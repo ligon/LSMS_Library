@@ -1583,6 +1583,27 @@ Malawi::sample::ihps-v-draw-ea:
   contents: 'Malawi/_/CONTENTS.org, "2026-12-12 -- Household 312011040112 served its draw EA (GH #1577, Fix v and stratum)"'
   since: '2026-12-12'
 
+Malawi::labor::wage-job:
+  waves: ['2004-05', '2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
+  columns: [EmploymentStatus]
+  rule: >-
+    Identify an employee from a Yes on the annual wage-job question, an
+    employer code or positive earnings or allowances for that job. Sparse
+    details alone leave status unknown. Retain apprenticeship separately.
+  function: lsms_library.countries.Malawi._.malawi_employee_pay:labor
+  inputs: lsms_library.countries.Malawi._.malawi_employee_pay:labor_inputs
+  raw_variables: [e18, e21, e25, e27, hh_e06_4, hh_e18, hh_e21, hh_e25, hh_e27,
+                  hh_e32, hh_e35, hh_e39, hh_e41]
+  assumptions:
+    - text: >-
+        The questions identify a wage job and employer type. Worker status
+        follows from the evidence on that job, including paid apprentices.
+      basis: modelling-choice
+      evidence: >-
+        Household Section E (2004-05 pp. 14–15, 2010-11 pp. 18–22, 2013-14
+        and 2016-17 pp. 19–24, 2019-20 and 2024-25 pp. 23–28). GH #2275.
+  since: '2026-12-27'
+
 Malawi::household_residence::baseline-distance-band:
   waves: ['2013-14', '2016-17', '2019-20']
   columns: [BaselineDistance]
