@@ -107,6 +107,10 @@ def test_mali_sack_inference_prices_only_the_buyer_and_keeps_the_original_warnin
     out = table(rows, country='Mali')
     assert of(out, 'b0').Price == 240
     assert pd.isna(of(out, 'uses-kg').Price)
+    # A Q07 receipt in the original unit has no bearing on these Q09 purchases.
+    gifts = [dict(r, Received_as_gift=True, Quantity_received_as_gift=3, Unit_received_as_gift='Sac')
+             if 'Derivation' in r else r for r in rows]
+    pd.testing.assert_frame_equal(table(gifts, country='Mali'), out, check_exact=True)
     manure = of(out, 'uses-manure')
     assert X.DOUBTFUL in notes(manure) and pd.isna(manure.Value)
     # After holding one buyer out only two original Sac observations remain.
