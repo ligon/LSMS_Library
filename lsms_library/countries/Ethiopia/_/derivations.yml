@@ -37,6 +37,22 @@ Ethiopia::private_transfers::gate-zero:
         Ethiopia household questionnaires for 2011-12 p. 37, 2013-14
         p. 35, 2015-16 p. 45 and 2018-19 p. 66 (PDF pages), and the
         2021-22 household workbook, Sect13-Other Income rows 3–11.
+    - text: >-
+        One 2013-14 food gift answer records a zero for one origin
+        after No. The total and the other two origins are blank.
+      basis: derived-from-data
+      evidence: >-
+        The five-wave check of 70,720 negative answers found just
+        this one with an origin amount. See the source replay in
+        tests/test_gh2276_ethiopia_transfers.py.
+    - text: >-
+        After No, derive a zero total if the total is blank and
+        every origin amount is either blank or zero. Keep any
+        recorded zeros and leave missing origin amounts blank.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer decision for #2276 on 2026-12-27, including the
+        incomplete 2013-14 food split.
 
 Ethiopia::crop_production::sect12-sale-period:
   waves: ['2011-12', '2013-14', '2015-16']

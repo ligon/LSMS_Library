@@ -18,6 +18,12 @@ COUNTS = {  # households with a section, Yes, No, blank, different complete spli
 }
 
 
+def test_negative_answer_separates_routing_observation_and_choice():
+    record = derivation_records("Ethiopia")[KEY]
+    bases = {item["basis"] for item in record["assumptions"]}
+    assert bases == {"questionnaire", "derived-from-data", "modelling-choice"}
+
+
 def _run(frame):
     record = derivation_records("Ethiopia")[KEY]
     assert set(record.waves) == set(COUNTS)
