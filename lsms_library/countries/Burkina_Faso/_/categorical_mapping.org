@@ -427,6 +427,46 @@
 | verre                     | Verre           |
 | yoruba                    | Yorouba         |
 
+* 2021-22 market prices (GH #2297)
+
+Only =market_prices= reads these tables. Its =prod_lbl_menage= is a
+household product label on the price form. Of the 77 food codes, 67
+already reach a section 7B spelling via =harmonize_food= or exact text.
+The other ten are below. Use labels because 36 of the 67 reach a food
+listed under a different code. Both the price description and the variety
+identify =Mil= as petit mil and =chinsard= as chinchard. For =Autre Riz
+importé= the household product and variety indicate imported rice, while
+the price description permits local or imported broken rice. Keep both.
+
+#+name: market_price_food
+| Original Label                       | Preferred Label        |
+|--------------------------------------+------------------------|
+| Riz local (bagré et sourou)          | Riz local              |
+| Autre Riz local                      | Riz local              |
+| Riz importé log grain                | Riz importé            |
+| Autre Riz importé                    | Riz importé            |
+| Mil                                  | Petit mil              |
+| Viande de bœuf                       | Viande de boeuf        |
+| Poisson frais chinsard               | Poisson frais          |
+| Autre poisson frais                  | Autres poissons frais  |
+| Sucre morceaux                       | Sucre en morceaux      |
+| Café soluble (Nescafé, Chicorée, etc) | Café                   |
+
+Require both the label and code. Each preferred spelling agrees with =u=
+above and =ehcvm_units= for the same code. The price file also uses 147 for
+=m=, =annee=, =rouleau= and =tube=. Keep those four labels distinct.
+
+#+name: market_price_units
+| Original Label | Code | Preferred Label |
+|----------------+------+-----------------|
+| kg             |  100 | Kg              |
+| l              |  101 | Litre           |
+| boite          |  107 | Boîte           |
+| carton         |  118 | Carton          |
+| plaquette      |  130 | Plaquette       |
+| sachet         |  139 | Sachet          |
+| unite          |  147 | Unité           |
+
 * Region
 
 GH #811 (sibling of the Guinea-Bissau case), 2026-09-24.

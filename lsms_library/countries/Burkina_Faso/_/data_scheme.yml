@@ -631,6 +631,35 @@ Data Scheme:
     SourceRow: {type: int, optional: true}
     materialize: make
 
+  market_prices:
+    # GH #2297. Three slots per form in 2021-22 Cross_Section only.
+    # A flag or weight can be the only answer. RecordedWeight has no
+    # verified unit and Quantity is blank. No household or cluster join.
+    index: (t, Region, Rural, j, u, price_obs)
+    Price: float
+    Quantity: {type: float, optional: true}
+    Reading: {type: int, optional: true}
+    RecordedWeight: {type: float, optional: true}
+    ReadingFlag: {type: str, optional: true}
+    Year: {type: int, optional: true}
+    Month: {type: int, optional: true}
+    Variety: {type: str, optional: true}
+    Description: {type: str, optional: true}
+    SourceProductCode: {type: str, optional: true}
+    SourceUnit: {type: str, optional: true}
+    SourceUnitCode: {type: str, optional: true}
+    CollectionPeriod: {type: str, optional: true}
+    RegionCode: {type: str, optional: true}
+    ProvinceCode: {type: str, optional: true}
+    CommuneCode: {type: str, optional: true}
+    MarketCode: {type: str, optional: true}
+    SeriesCode: {type: str, optional: true}
+    HouseholdProduct: {type: str, optional: true}
+    HouseholdVariety: {type: str, optional: true}
+    VarietyID: {type: str, optional: true}
+    ProductType: {type: str, optional: true}
+    materialize: make
+
   planned_crop_sales:
     # GH #2209.  What the household plans to sell LATER from the stock it holds, and the
     # unit price it expects.  A forecast: never add it to harvest, sales or stocks.
