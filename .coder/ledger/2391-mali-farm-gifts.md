@@ -55,3 +55,20 @@ schemas. Reuse the existing currency machinery without changing its defaults.
 None for this change. The maintainer approved the separate monetary field,
 currency support, coarse label and missing farm rows on 27 December 2026.
 The remaining phytosanitary purchase roster is a separate question.
+
+## Phase 3 verification
+
+- eaci_farm_gifts and plot_inputs_finalize agree with §§2–5. Each gift comes
+  from the household roster. Explicit missing codes, zeros, mixed units and
+  the seven 2017–18 unit-only answers survive independent line checks.
+- The new value field and monetary flags agree with §§2 and 4. Both public
+  paths convert all 172 reported pair values. No gift value is supplied in
+  the three other rounds.
+- The original purchase universe and expanded admission agree with §4. The
+  release yields 75 and 25 extra farm rows. Removing the 100 rows and gift
+  columns reproduced both expenditure views exactly over the two rounds,
+  including 43,578 household rows and 14,109 purchase rows. Seed and nitrogen
+  totals and per-plot results were unchanged.
+- No contradictions or duplicate machinery found. The per-unit agreement
+  rule follows #2299. The general reduce_to_agreed hook would instead issue
+  a grain warning and raise under strict mode on the known conflict.
