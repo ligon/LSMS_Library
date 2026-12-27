@@ -4,7 +4,7 @@ and the GH #2364 area rulings, ``niger.ecvma_area_rulings``.
 
 1. the builder on synthetic rosters (data-free);
 2. the declarations and the decision list (data-free);
-3. both wave scripts run on the held files (data-gated: skipped without them).
+3. both wave scripts and the positive activity crosswalk on the held files.
 """
 from __future__ import annotations
 
@@ -419,3 +419,110 @@ def test_derivation_inputs_reproduce_the_ten_areas(niger):
     for key, (first, second) in niger.ECVMA_SECOND_VISIT_AREA.items():
         assert area[("2011-12", *key)] == second / 10000
         assert rows.loc[("2011-12", *key), "as01q09"] == first
+
+
+def _second_visit_roster(niger, wave, updated_ids):
+    """Include keys outside plot_features, carrying multiplicity through the ID walk."""
+    from lsms_library.local_tools import get_dataframe, id_walk
+
+    if wave == "2011-12":
+        source = NIGER / wave / "Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas1_p2_en.dta"
+        field, parcel, gps, rainy = "as01q03", "as01q05", "as01q09", "as02aq04"
+    else:
+        source = NIGER / wave / "Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS1P2.dta"
+        field, parcel, gps, rainy = "AS01Q01", "AS01Q03", "AS01Q07", "AS01Q10B"
+    raw = get_dataframe(source, convert_categoricals=False, missing_codes=False)
+    decoded = get_dataframe(source, convert_categoricals=False)
+    if wave == "2011-12":
+        hh = raw["hid"].map(niger.i, na_action="ignore")
+    else:
+        household = raw[["GRAPPE", "MENAGE", "EXTENSION"]]
+        assert household.notna().all().all()
+        hh = household.apply(niger.i, axis=1)
+    keys = niger._ecvma_keys(raw, hh, field, parcel)
+    complete = keys.notna().all(axis=1)
+    assert (~complete).sum() == (1630 if wave == "2011-12" else 0)
+    area, status = niger._ecvma_status(wave, "second_gps", decoded[gps], raw[gps])
+    second = keys.assign(t=wave, area=area, status=status, use=raw[rainy],
+                         before=raw["AS01Q10A"] if wave == "2014-15" else pd.NA)
+    if wave == "2014-15":
+        # An order above the last first-visit number is only a consistency check.
+        # Compare within the native household before the panel walk.
+        first = get_dataframe(source.with_name("ECVMA2_AS1P1.dta"), convert_categoricals=False)
+        last = first.groupby(["GRAPPE", "MENAGE", "EXTENSION"])["AS01QA"].max()
+        limit = household.join(last.rename("last"), on=list(household))["last"]
+        second["above_last"] = raw["AS01QA"].gt(limit).astype("boolean").where(limit.notna())
+    return id_walk(second[complete].set_index(["t", "i", "plot_id"]), updated_ids, state="raw")
+
+
+@pytest.mark.requires_s3
+def test_positive_activity_outside_the_first_roster(niger):
+    """GH #2363. Each count is of distinct keys, even on repeated work lines (#2249)."""
+    import lsms_library as ll
+
+    def table(name):
+        data = ll.Feature(name)(["Niger"], waves=list(OLD))
+        return data.reset_index().set_index(["t", "i", "plot_id"])
+
+    def positive(data, column):
+        values = data[column].astype(float)
+        parcel = data.index.get_level_values("plot_id") != "Farm-level"
+        return data.index[parcel & np.isfinite(values) & (values > 0)].unique()
+
+    plots = table("plot_features")
+    work = positive(table("plot_labor"), "PersonDays")
+    harvest = positive(table("crop_production"), "Quantity")
+    updated_ids = ll.Country("Niger").updated_ids
+    # For work, harvest and their union, count positive keys, keys off the
+    # first list and how many of those appear once on the second list.
+    # The last two counts split those matches by positive GPS and a "no"
+    # answer to prior coverage. These groups can overlap.
+    expected = {
+        "2011-12": [(6407, 1, 1, 1, None), (5097, 3, 0, 0, None), (6412, 4, 1, 1, None)],
+        "2014-15": [(5240, 87, 62, 26, 12), (4233, 90, 53, 19, 11), (5287, 123, 68, 26, 13)],
+    }
+    for wave in OLD:
+        first = plots.xs(wave, level="t", drop_level=False)
+        second = _second_visit_roster(niger, wave, updated_ids)
+        repeated = second.index.duplicated(keep=False)
+        unique = second[~repeated]
+        assert first.index.is_unique
+        ambiguous = second.index[repeated].unique()
+        assert len(ambiguous) == (0 if wave == "2011-12" else 10)
+        assert ambiguous.isin(first.index).all()
+        assert ambiguous.isin(work).all() and ambiguous.isin(harvest).all()
+        assert np.array_equal(first.index.isin(unique.index), first["SecondVisitLink"] == "unique")
+        assert np.array_equal(first.index.isin(ambiguous), first["SecondVisitLink"] == "ambiguous")
+        assert len(unique.index.difference(first.index)) == (1 if wave == "2011-12" else 140)
+
+        def matches(keys, counts):
+            active = keys[keys.get_level_values("t") == wave]
+            absent = active.difference(first.index)
+            linked = unique[unique.index.isin(absent)]
+            assert (len(active), len(absent), len(linked), linked["area"].gt(0).sum(),
+                    linked["before"].eq(2).sum() if wave == "2014-15" else None) == counts
+            assert linked["use"].eq(1).fillna(False).all()
+            return linked
+
+        # Keep the intersection in each activity, then count it once in the union.
+        matches(work, expected[wave][0])
+        matches(harvest, expected[wave][1])
+        linked = matches(work.union(harvest), expected[wave][2])
+        first_no = first["RainySeasonUse"].eq("no")
+        later = first.loc[first_no & first.index.isin(harvest), "SecondVisitRainySeasonUse"]
+        responses = later.astype("string").fillna("unlinked").value_counts().to_dict()
+        if wave == "2011-12":
+            assert responses == {"yes": 87}
+            assert linked["before"].isna().all()
+            assert linked["status"].tolist() == ["recorded"]
+        else:
+            assert responses == {"yes": 28, "no": 4, "unlinked": 1}
+            assert linked["before"].value_counts().to_dict() == {1: 55, 2: 13}
+            above = linked[linked["above_last"].fillna(False)]
+            assert above["before"].value_counts().to_dict() == {1: 19, 2: 10}
+            assert above.loc[above["before"].eq(2), "area"].eq(0).sum() == 10
+            assert linked["status"].value_counts().to_dict() == {
+                "recorded": 26, "zero": 41, "filler_1": 1}
+            assert linked["area"].eq(0).sum() == 41 and linked["area"].isna().sum() == 1
+            assert (linked["before"].eq(2) & linked["area"].gt(0)).sum() == 2
+            assert first["SecondVisitSurveyedBefore"].eq("no").sum() == 266
