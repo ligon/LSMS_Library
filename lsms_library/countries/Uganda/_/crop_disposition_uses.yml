@@ -9,7 +9,9 @@
 '2009-10':
   instrument: UNPS agriculture section 5A (visit A, season A), one record per harvest record of a crop on a plot
   source: DDI, AGSEC5A and AGSEC5B, pp. 107-110; no agriculture form is held
-  note: 33 visit B answers to a5bq16 (lost) are above 100 percent, the largest 320; served as recorded
+  note: >-
+    33 visit B answers to a5bq16 (lost) are above 100 percent, the largest 320; served as recorded.
+    The number of Q16 (lost) answers in (0, 1] was 44 in visit A and 46 in visit B.
   uses:
     consumed: {question: a5aq13, shipped: true}
     given: {question: a5aq12, shipped: true}
@@ -34,7 +36,9 @@
 '2010-11':
   instrument: UNPS agriculture section 5A (visit A, season A), one record per harvest record of a crop on a plot
   source: UNPS 2010-11 agriculture questionnaire, section 5A pp. 11-12, 5B pp. 17-18
-  note: 28 visit A answers to a5aq15 (seed) are 99999, which the visit A form does not explain; served as coded, with no amount
+  note: >-
+    28 visit A answers to a5aq15 (seed) are 99999, which the visit A form does not explain; served as coded, with no amount.
+    The number of Q16 (lost) answers in (0, 1] was 18 in visit A and 22 in visit B.
   uses:
     consumed: {question: a5aq13, shipped: true}
     given: {question: a5aq12, shipped: true}
@@ -59,6 +63,7 @@
 '2011-12':
   instrument: UNPS agriculture section 5A (visit A, season A), one record per harvest record of a crop on a plot
   source: UNPS 2011-12 agriculture questionnaire, section 5A pp. 13-14, 5B pp. 21-22
+  note: The number of Q16 (lost) answers in (0, 1] was 15 in visit A and 3 in visit B.
   uses:
     consumed: {question: a5aq13, shipped: true}
     given: {question: a5aq12, shipped: true}
@@ -83,6 +88,7 @@
 '2013-14':
   instrument: UNPS agriculture section 5A (visit A, season A), one record per harvest record of a crop on a plot
   source: UNPS 2013-14 agriculture questionnaire, section 5A pp. 13-14, 5B pp. 21-22
+  note: The number of Q16 (lost) answers in (0, 1] was 51 in visit A and 17 in visit B.
   uses:
     consumed: {question: a5aq13, shipped: true}
     given: {question: a5aq12, shipped: true}
@@ -107,6 +113,7 @@
 '2015-16':
   instrument: UNPS agriculture section 5A (visit A, season A), one record per harvest record of a crop on a plot
   source: variable labels of AGSEC5A.dta and AGSEC5B.dta; no agriculture form is held
+  note: The number of Q16 (lost) answers in (0, 1] was 9 in visit A and 5 in visit B.
   uses:
     consumed: {question: a5aq13, shipped: true}
     given: {question: a5aq12, shipped: true}
@@ -131,7 +138,9 @@
 '2018-19':
   instrument: UNPS agriculture section 5A (visit A, season A), one record per harvest record of a crop on a plot
   source: UNPS 2018-19 agriculture questionnaire, section 5A pp. 14-15, 5B pp. 25-26
-  note: the visit A form asks every use; the released AGSEC5A.dta carries only Q12 (given) and the sale
+  note: >-
+    the visit A form asks every use; the released AGSEC5A.dta carries only Q12 (given) and the sale.
+    The number of Q16 (lost) answers in (0, 1] was 11 in visit B.
   uses:
     consumed: {question: s5aq13, shipped: false}
     given: {question: s5aq12, shipped: true}
@@ -156,6 +165,9 @@
 '2019-20':
   instrument: UNPS agriculture section 5A (visit A, season A), one record per harvest record of a crop on a plot
   source: UNPS 2019-20 agriculture questionnaire, section 5A pp. 14-15, 5B pp. 25-26
+  note: >-
+    The number of Q16 (lost) answers in (0, 1] was 6 in visit A and 3 in visit B.
+    Visit A counts the two ordinary conditions. The separate 5A1 part-harvest questions are excluded.
   uses:
     consumed: {question: s5aq13, shipped: true}
     given: {question: s5aq12, shipped: true}
