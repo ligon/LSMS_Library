@@ -6055,7 +6055,7 @@ CATCH_ALL_UNITS = {
     'Mali': ('Autre',),
     'Niger': ('Autre',),
     'Nigeria': ('other specify', 'other'),
-    'Senegal': ('Autres', 'Autre (à spécifier)'),
+    'Senegal': ('Autres', 'Autre (à spécifier)', 'Autre (à préciser)'),
     'Togo': ('Autre à préciser', 'Autres'),
     'Uganda': ('Others specify',),
 }

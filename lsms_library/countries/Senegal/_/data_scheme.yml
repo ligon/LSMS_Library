@@ -208,6 +208,10 @@ Data Scheme:
     index: (t, i, plot_id, crop, u, condition)
     Quantity: float
     Quantity_sold: float
+    # The sale has its own unit (s16cq16b) on this plot-crop row.
+    Unit_sold:
+      type: str
+      optional: true
     Value_sold: float
     harvest_month:
       type: float

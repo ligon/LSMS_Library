@@ -2097,3 +2097,15 @@ weight.  Of 4,427 responses on translated units, 4,366 receive one.
 =nsu_codes_carry= and =nsu_codes_translated= distinguish the two
 routes.  See =tests/test_ehcvm_unit_weights.py= for the code checks,
 table comparisons and the individual weights behind each median.
+
+* 2026-12-27 -- 2018-19 recorded sale units in =crop_production= (GH #2210)
+
+Q2210-11 supersedes the 21 December account of borrowing harvest units.
+=Quantity_sold= has its own =Unit_sold= from =s16cq16b= on the same
+plot and crop. Harvest =Quantity= remains in =u=.
+
+The 4,881 sale units use two lists. Of these, 2,016 have labels on
+=s16cq16b= itself. The other 2,865 codes are in the 100+ range labelled on
+=s16cq12b=. We look up the sale code on that list independently of the
+household's harvest answer. Both 33 and 135 mean =Sac (100 Kg)=. A sale
+with a value and no recorded unit keeps =Unit_sold= blank.

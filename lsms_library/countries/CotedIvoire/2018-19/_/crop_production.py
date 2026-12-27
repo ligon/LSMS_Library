@@ -2,7 +2,7 @@
 
 Single source file: ../Data/Menage/s16c_me_CIV2018.dta (agriculture
 crop/harvest module).  One row per reported (field, parcel, crop) harvest
-record.  Harvest qty + unit (s16cq12a / s16cq12b), sold qty (s16cq16a), sale
+record.  Harvest qty + unit (s16cq12a / s16cq12b), sold qty + unit (s16cq16a / s16cq16b), sale
 value (s16cq17), and the intercrop flag (s16cq07) are ALL recorded at this
 plot-crop grain in 2018-19, so no cross-file join is needed.  This is the
 CotedIvoire analogue of Niger's EHCVM 2018-19 s16c crop module; the column
@@ -120,7 +120,7 @@ def _finish_crop_production(df, t):
     # crop grown / reported on the line).
     df = df[df['crop'].notna() & df['i'].notna()]
     keep = ['t', 'i', 'plot_id', 'crop', 'u', 'condition', 'Quantity',
-            'Quantity_sold', 'Value_sold', 'harvest_month', 'intercropped',
+            'Quantity_sold', 'Unit_sold', 'Value_sold', 'harvest_month', 'intercropped',
             'condition_native']
     df = df[[c for c in keep if c in df.columns]]
     df['condition'] = df['condition'].astype('string')
@@ -158,6 +158,7 @@ df = pd.DataFrame({
     'condition_native': _crop_condition_labels(src['s16cq12c'], src_codes['s16cq12c']).values,
     'Quantity':      pd.to_numeric(src_codes['s16cq12a'], errors='coerce').values,
     'Quantity_sold': pd.to_numeric(src_codes['s16cq16a'], errors='coerce').values,
+    'Unit_sold':     _map_labels(src['s16cq16b'], unit_map).values,
     'Value_sold':    pd.to_numeric(src_codes['s16cq17'], errors='coerce').values,
     'intercropped':  intercropped.values,
 })
