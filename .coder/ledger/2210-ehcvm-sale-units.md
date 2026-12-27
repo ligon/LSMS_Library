@@ -68,10 +68,18 @@ and any new conversion rules outside this change.
 - On 106,982 rows the ordered keys, original fields other than `Unit_sold`,
   later waves and harvest factor frames matched `5d46293a5` by digest.
   Changes in sold factors and in the sale fit are expected. The five
-  registries and builders change 116 country and 116 wave fingerprints,
-  confined to these five countries. No shared build transform or framework
-  fingerprint changed.
+  registries and builders alone change 116 country and 116 wave fingerprints.
 - `TestFirstRoundSaleUnit` — OK (§§2–5). The source check walks only
   countries with a panel crosswalk. The focused suite passed 478 tests
   with no skips, including EHCVM crop-condition checks, Metrology sale
   tests, kilogram conversions and median-price valuation.
+- The first GitHub run exposed two file digest checks for the former unit
+  projections. Check the exact extensions and verify the original digests
+  after reversing just those edits. The 354 additional checks passed.
+- Senegal's 414 `Autre (à préciser)` sale answers require the existing
+  catch-all rule (#2457). Updated the country list, retained all reports and
+  verified that none gains an inferred weight. The targeted 14 checks passed.
+  The shared module also enters the Ethiopia, GhanaLSS and Uganda build
+  fingerprints. Relative to 5d46293a5 this brings the total to 207 country
+  and 726 wave fingerprints. These same three countries already rebuild
+  with #2523. No build transform registry entry changed.
