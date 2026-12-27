@@ -492,6 +492,67 @@ the year it ENDS: the label of =h2016_tot= is "starting July 2015".  In the 2010
 - The average moves between waves: the same household's average annual total differs by a
   median 40 mm.  Compare a year with the average of its own wave.
 
+* 2026-12-27 -- Incoming private transfers (GH #2276)
+
+=private_transfers= keeps incoming gifts apart from assistance programmes
+and outgoings. Each question has its own =asked= and =transfer_obs=.
+The period of the question is 12 months. A child may report a monthly
+cash amount. Read =AmountPeriod= with =Cash=. Do not add parts to totals.
+
+*In 2004-05* Section X has one receipt gate for cash or goods. X02
+gives cash. X03 and X04 give the estimated value of food and other
+goods. =InKind= adds the reported parts. Of 8,563 Yes answers, 32 have
+only one part and six have neither. Keep both original components. On
+a plain No, zero follows from the household's answer.
+
+*From 2010-11* Section P items 101, 102 and 103 ask separately about
+cash, food and other goods received from individuals. The 2010 form
+excludes remittances from children of the head and spouse. Later forms
+refer to the people listed in O. Retain both sections. Of 60,674
+interviews, 6,248 report cash from O alone and 3,201 from both sections.
+
+The reported rural, urban and foreign P03 amounts contribute to the
+corresponding =Cash=, =Food= or =NonFood= total. Among 39,119 Yes answers,
+244 have incomplete amounts and four have none. A single reported zero
+still counts as a part. As in X, mark an incomplete sum =PartialAmount=
+and leave an entirely unreported amount blank. The form skips P02
+for gifts, yet six zeros appear after No in 2010 and one positive food
+total disagrees with three zeros in 2013. Keep the parts and flag the
+disagreement. Nine negative gates have amounts including three positives.
+P01_1 in 2019 and 2024 identifies the main beneficiary. Three references
+in one 2024 panel household do not match its roster. Flag them, without
+substituting a person. P04 concerns control of the money.
+
+*Section O* asks about nonresident children aged at least 15. The early
+O0a is a respondent and O01_2 is a previous roster reference. The
+2010 O0b carries an unrelated farm-tools dictionary. Use the numeric
+line where available. In 2013 no reliable current line was released.
+A =child-row-= number reflects source order within the household and
+the year only. Keep six lines with child details despite a negative
+eligibility screen. A pure skip has unknown =Received= with
+=Routing= set to =skipped-after-no=. In 2010, one cash gate and three
+in-kind gates use unrecognised codes. Keep the amounts. A further
+blank in-kind gate accompanies a positive amount.
+
+O11 and O15 are distinct cash and goods questions. Of 701 children
+with both O13 monthly and O14 annual cash amounts, 349 have a 12-fold
+relation and 28 have positive monthly cash beside annual zero. Keep
+the stated annual amount if present, otherwise the monthly amount.
+The 2024 O12 frequency codes changed. Among children with neither
+amount despite a Yes in 2024, 509 are annual senders, 451 twice-yearly
+senders and 31 use Other. Keep all 991 blank. A nonbank component exists
+for 440 of these and cannot supply the total. In 2016 a positive nonbank
+entry without currency follows 85 No answers. Flag the conflicts and
+leave =Cash= missing. Never add the component to an amount.
+
+Use =derivation_inputs= with the =Malawi::private_transfers::= keys
+=gate-zero=, =gift-parts= and =child-cash= for the original fields.
+=Selected= marks rows using the rule. The 2010 full sample already
+contains the panel. The 815 2024 refreshment interviews belong to
+IHS6, as for the roster. See the household forms on PDF p.46 (2004),
+pp.50–52 (2010), 52–54 (2013), 54–56 (2016), 63–65 (2019) and
+74–76 (2024), and the IHS6 household enumerator manual pp.76–77.
+
 * 2026-12-24 -- =consumption=: the released household aggregates (GH #2212)
 
 All six waves ship one.  Each wave's =mapping.py= (2004-05: =2004-05.py=) names the series

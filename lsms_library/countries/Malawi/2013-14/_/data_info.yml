@@ -26,6 +26,34 @@ sample:
         Region: region
         District: district
 
+private_transfers:
+    # Stack donors and gifts. Joining P and O would multiply answers (GH #2276).
+    file:
+        - HH_MOD_P_13.dta
+        - HH_MOD_O_13.dta
+    converted_categoricals: false
+    idxvars:
+        i: y2_hhid
+    myvars:
+        qx_type: qx_type
+        interview_status: interview_status
+        p0a: hh_p0a
+        p01: hh_p01
+        p02: hh_p02
+        p03a: hh_p03a
+        p03b: hh_p03b
+        p03c: hh_p03c
+        o00: hh_o00
+        o07b: hh_o07b
+        o11: hh_o11
+        o12: hh_o12
+        o13: hh_o13
+        o14: hh_o14
+        o15: hh_o15
+        o16: hh_o16
+        o17: hh_o17
+
+
 interview_date:
     # food_day and food_month (GH #2234) are the enumerator's start date of
     # Module G, food consumption, which has no year box.  Not hh_g_start: that

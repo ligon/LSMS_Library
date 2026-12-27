@@ -122,6 +122,42 @@ Data Scheme:
   panel_ids:
     index: (t, i)
     previous_i: str
+  private_transfers:
+    # Incoming private receipts, including the original partial splits.
+    index: (t, i, asked, transfer_obs)
+    SampleComponent: str
+    Visit: {type: int, optional: true}
+    QuestionnaireType: {type: int, optional: true}
+    InterviewStatusCode: {type: int, optional: true}
+    Question: str
+    Received: bool
+    Response: str
+    Routing: str
+    Scope: str
+    Recipient: {type: str, optional: true}
+    RecipientUnmatched: {type: bool, optional: true}
+    Origin: {type: str, optional: true}
+    OriginCode: {type: int, optional: true}
+    FrequencyCode: {type: int, optional: true}
+    Frequency: {type: str, optional: true}
+    AmountPeriod: str
+    Cash: float
+    InKind: float
+    Food: {type: float, monetary: true}
+    NonFood: {type: float, monetary: true}
+    AmountRural: {type: float, monetary: true, optional: true}
+    AmountUrban: {type: float, monetary: true, optional: true}
+    AmountAbroad: {type: float, monetary: true, optional: true}
+    SplitStatus: {type: str, optional: true}
+    PartialAmount: bool
+    ChildScreen: {type: bool, optional: true}
+    ChildScreenConflict: {type: bool, optional: true}
+    LineFromOrder: {type: bool, optional: true}
+    BothPeriods: {type: bool, optional: true}
+    OffPeriodRoute: {type: bool, optional: true}
+    NonbankConflict: {type: bool, optional: true}
+    Repeated: bool
+
   # GH #2212: the household consumption aggregates released with each wave,
   # served long (lsms_library/consumption.py; each wave's mapping.py names its
   # series).  The unit is the read-time Currency column.

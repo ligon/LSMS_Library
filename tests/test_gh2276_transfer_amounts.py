@@ -11,7 +11,7 @@ PARTS = ["AmountRural", "AmountUrban", "AmountAbroad"]
 
 
 @pytest.mark.parametrize("country", [None, "Uganda", "Burkina_Faso", "Mali", "Niger",
-                                     "Ethiopia", "Tanzania", "Nigeria"])
+                                     "Ethiopia", "Tanzania", "Nigeria", "Malawi"])
 def test_transfer_currency_registry(country):
     assert _monetary_columns("private_transfers", country) == set(TOTALS + PARTS)
 

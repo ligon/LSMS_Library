@@ -2143,7 +2143,9 @@ Columns:
         Index level. Uganda uses local or abroad, with -2 on the second copy.
         EHCVM uses transfer-N for source number N and household for an
         answer without any listed transfers. Ethiopia uses the source
-        item code. Tanzania uses household or sender-N.
+        item code. Malawi uses household in 2004, gift item codes, child-N
+        or child-row-N for child receipts and children for a household
+        that skipped the child list. Tanzania uses household or sender-N.
     Response:
       type: str
       required: true
@@ -2157,6 +2159,8 @@ Columns:
         even if a computed flag is zero, gate-yes-blank for a missing list
         or amount after Yes, and contradicts-gate for a recorded zero after Yes.
         Ethiopia applies the gate to the stated total for one gift type.
+        In Malawi a negative child eligibility screen gives a blank receipt
+        answer. Each plain No to a receipt question gives gate-no.
         Tanzania checks for a numbered sender or sender details as well as
         amounts before assigning gate-no. See the transfers guide.
       spellings:
@@ -2198,16 +2202,17 @@ Columns:
     Frequency:
       type: str
       optional: true
-      note: EHCVM payment frequency, including Irregular.
+      note: Reported payment frequency. Malawi distinguishes cash and goods from children.
     FrequencyCode:
       type: int
       optional: true
-      note: Original EHCVM frequency code (1 through 5).
+      note: Original frequency code. Malawi changes the cash codes in 2024–25.
     AmountPeriod:
       type: str
       note: >-
         Uganda, Tanzania and Ethiopia ask for the last 12 months.
-        In EHCVM, regular payments
+        Malawi uses 12 months except for monthly cash from children with
+        no annual amount. In EHCVM, regular payments
         cover their stated period. Irregular payments and a confirmed No
         cover the last 12 months. No amount is annualized.
     Cash:
@@ -2215,12 +2220,15 @@ Columns:
       note: Money received over AmountPeriod in local currency.
     InKind:
       type: float
-      note: Estimated value of goods received in local currency. Uganda does not separate food.
+      note: >-
+        Estimated value of goods received in local currency. Uganda
+        does not separate food. In Malawi in 2004–05 this is the sum
+        of the recorded food and other goods values.
     Food:
       type: float
       optional: true
       monetary: true
-      note: Reported value of food received in local currency, or a derived zero for that question.
+      note: Value of food received in local currency, including a sum of parts in Malawi.
     NonFood:
       type: float
       optional: true
@@ -2230,12 +2238,12 @@ Columns:
       type: float
       optional: true
       monetary: true
-      note: Part of the reported amount from rural areas within Ethiopia.
+      note: Part of the reported amount from domestic rural areas in Ethiopia or Malawi.
     AmountUrban:
       type: float
       optional: true
       monetary: true
-      note: Part of the reported amount from urban areas within Ethiopia.
+      note: Part of the reported amount from domestic urban areas in Ethiopia or Malawi.
     AmountAbroad:
       type: float
       optional: true
@@ -2244,7 +2252,18 @@ Columns:
     SplitStatus:
       type: str
       optional: true
-      note: Completeness of the Ethiopian origin split and agreement with the stated total.
+      note: >-
+        Completeness of the origin split and agreement with the stated
+        total in Ethiopia and Malawi. Malawi normally lacks a separate
+        total even for complete splits (no-total).
+    PartialAmount:
+      type: bool
+      optional: true
+      note: A Malawi gift value sums fewer than all the requested parts.
+    BothPeriods:
+      type: bool
+      optional: true
+      note: Malawi reports both monthly and annual cash from the same child.
     Combined:
       type: float
       optional: true
@@ -2256,7 +2275,9 @@ Columns:
     Derivation:
       type: str
       optional: true
-      note: Registry key for a plain No giving zero cash and, in Uganda, zero goods.
+      note: >-
+        Registry key for amounts derived from a plain No, sums of
+        reported parts or the selection of a reported payment period.
   earnings:
     Derivation:
       type: str

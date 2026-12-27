@@ -1034,6 +1034,66 @@ Malawi::community_prices::struck-item-one-unit:
   contents: 'Malawi/_/CONTENTS.org, "the 38,506 unit-less rows: why, and what is served (GH #827)"'
   since: '2026-10-23'
 
+Malawi::private_transfers::gate-zero:
+  waves: ['2004-05', '2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
+  columns: [Cash, Food, NonFood, InKind]
+  rows: {Response: gate-no}
+  rule: >-
+    An explicit No with no competing evidence gives zero only for the
+    question asked. X01 covers all forms of receipt. In P and O keep
+    the other forms blank. A negative child eligibility screen alone
+    does not establish nonreceipt.
+  function: lsms_library.countries.Malawi._.malawi_transfers:private_transfers
+  inputs: lsms_library.countries.Malawi._.malawi_transfers:inputs_gate_zero
+  raw_variables: [x01, x02, x03, x04, hh_p0a, hh_p01, hh_p02, hh_p03a, hh_p03b,
+                  hh_p03c, hh_o00, hh_o0a, hh_o11, hh_o13, hh_o14, hh_o14_2,
+                  hh_o14_4a, hh_o15, hh_o17]
+  assumptions:
+    - text: A plain No skips the question about the amount.
+      basis: questionnaire
+      evidence: >-
+        Household questionnaires, 2004-05 p.46, 2010-11 pp.50–52,
+        2013-14 pp.52–54, 2016-17 pp.54–56, 2019-20 pp.63–65,
+        2024-25 pp.74–76. GH #2276.
+  since: '2026-12-27'
+
+Malawi::private_transfers::gift-parts:
+  waves: ['2004-05', '2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
+  columns: [Cash, Food, NonFood, InKind]
+  rule: >-
+    In IHS2, InKind is food plus other goods. From IHS3, sum the rural,
+    urban and foreign components for each of cash, food and other goods.
+    A missing part gives a flagged partial sum. Never sum an empty set.
+  function: lsms_library.countries.Malawi._.malawi_transfers:private_transfers
+  inputs: lsms_library.countries.Malawi._.malawi_transfers:inputs_gift_parts
+  raw_variables: [x01, x02, x03, x04, hh_p0a, hh_p01, hh_p02, hh_p03a, hh_p03b, hh_p03c]
+  assumptions:
+    - text: A sum of available parts can understate the total.
+      basis: modelling-choice
+      evidence: >-
+        GH #2276, 27 December 2026. Section X separates the two kinds of
+        goods. Section P routes the three gift questions to P03a–c.
+  since: '2026-12-27'
+
+Malawi::private_transfers::child-cash:
+  waves: ['2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
+  columns: [Cash, AmountPeriod]
+  rule: >-
+    Report the annual amount if present, otherwise the monthly amount.
+    Keep each period as recorded. Preserve both amounts in the inputs.
+  function: lsms_library.countries.Malawi._.malawi_transfers:private_transfers
+  inputs: lsms_library.countries.Malawi._.malawi_transfers:inputs_child_cash
+  raw_variables: [hh_o00, hh_o0a, hh_o0b, hh_o11, hh_o12, hh_o13, hh_o14,
+                  hh_o14_2, hh_o14_3, hh_o14_4a]
+  assumptions:
+    - text: These measure the same child's remittance over different periods.
+      basis: questionnaire
+      evidence: Household Section O, questions 13 and 14. IHS6 enumerator manual p.76.
+    - text: Prefer the stated annual amount even when it disagrees with monthly pay.
+      basis: modelling-choice
+      evidence: GH #2276, 27 December 2026. Neither multiply by 12 nor add a nonbank component.
+  since: '2026-12-27'
+
 # GH #1174 (approved by the maintainer on 2026-11-05).  plot_inputs: a Module G line with no
 # seed answer has no payload, so _finalize_result's dropna(how='all') removes it.  Whether
 # such a line is "seed not used" or "amount unknown" is not settled by the instrument, so

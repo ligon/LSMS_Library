@@ -1,12 +1,15 @@
 # Transfers received
 
-Use `private_transfers` for answers about transfers received
-over the last 12 months. Uganda asks about cash and goods together.
-Burkina Faso, Mali and Niger list individual cash transfers. Ethiopia
-separates three kinds of gifts. Nigeria asks individual recipients and,
-in the last round, households as well. Tanzania changes from household
-questions to a list of senders. Check
-`asked`, `transfer_obs` and `AmountPeriod` before comparing the surveys.
+Use `private_transfers` to see who received transfers and the amounts
+reported for each period. Most questions cover the last 12 months.
+Uganda asks about cash and goods together. Burkina Faso, Mali and
+Niger list individual cash transfers. Ethiopia separates three kinds
+of gifts. Malawi asks households about gifts and, from 2010–11,
+receipts from children living elsewhere. These cash receipts can be
+monthly. Nigeria asks individual recipients and, in the last round,
+households as well. Tanzania changes from household questions to a
+list of senders. Check `asked`, `transfer_obs` and `AmountPeriod`
+before comparing the surveys.
 
 ## Uganda
 
@@ -212,6 +215,59 @@ zero. It stays zero, the other two stay blank and `SplitStatus` is
 `partial`. Retrieve the original answers with
 `derivation_inputs("Ethiopia::private_transfers::gate-zero")`.
 
+## Malawi
+
+In 2004–05, each household answered one question (`asked="any"`)
+about gifts from friends or relatives living elsewhere. `Cash`,
+`Food` and `NonFood` cover the last 12 months. `InKind` adds the
+two goods amounts. In 32 cases it includes only one recorded part.
+A sum of incomplete parts has `PartialAmount=True`. With no parts
+it stays blank unless the household explicitly answered No.
+
+From 2010–11, Section P asks separately about gifts of cash, food
+and other goods (`transfer_obs` 101, 102 and 103). `Cash`, `Food`
+or `NonFood` sums the reported amounts from rural areas, urban areas
+and abroad. **Count the sum or its parts only once.** Of 39,119 Yes
+answers, 244 have partial sums and four have no amount. The form
+skips the separate total question for gifts. Seven totals appear
+anyway, including one that disagrees with the parts (`SplitStatus`
+of `differs`). `Recipient` identifies the main beneficiary where a
+roster link is available in 2019–20 and 2024–25.
+
+Section O asks about nonresident children aged at least 15. Keep
+these receipts apart from the Section P gifts, which ask respondents
+to exclude child remittances. In 3,201 interviews the household reports
+cash in both sections. The answers alone cannot rule out overlap.
+
+Each listed child has separate cash and goods questions. Child numbers
+are local to an interview. `LineFromOrder` marks rows numbered by file
+order. A household without eligible children has one `children` row
+with `Routing="skipped-after-no"`. Its `Received` and amounts stay
+blank. A plain No to a receipt question gives zero for that question
+only. Use `Response` to find contradictory and missing answers.
+
+For each child, `InKind` is the reported 12-month goods value. `Cash`
+uses the 12-month amount when present and otherwise the monthly amount.
+`BothPeriods` flags 701 pairs, including 28 with positive monthly cash
+and zero over 12 months. Of the 1,013 Yes answers with neither amount,
+991 occur in 2024–25. An amount received outside banks may cover only
+part of a transfer. It cannot supply a missing total.
+
+The following retrieves both reported periods before conversion.
+
+```python
+import lsms_library as ll
+
+mw = ll.Country("Malawi")
+cash = mw.derivation_inputs("Malawi::private_transfers::child-cash",
+                            wave="2024-25")
+amounts = cash[["hh_o13", "hh_o14"]]
+```
+
+Use the same method with `Malawi::private_transfers::gift-parts`
+or `Malawi::private_transfers::gate-zero` for the gift amounts and
+the gates that supply zeros. `Selected` marks rows using each rule.
+
 ## Nigeria
 
 The 2011Q1, 2013Q1 and 2016Q1 harvest visits ask about gifts from
@@ -282,8 +338,8 @@ through `derivation_inputs("Tanzania::private_transfers::gate-zero")`.
 ## Currency conversion
 
 Use `numeraire="FX"` or `numeraire="PPP-2017"` on the public table
-to convert amounts reported in local currency. Ethiopia’s totals and
-origin amounts convert together. `SplitStatus` continues to describe
+to convert amounts reported in local currency. In Ethiopia and Malawi,
+totals and origin amounts convert together. `SplitStatus` continues to describe
 the original amounts. Nigeria’s separate `ForeignAmount` stays in the
 reported currency. `derivation_inputs` retains the original codes
 and amounts.

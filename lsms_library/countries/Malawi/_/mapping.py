@@ -19,6 +19,9 @@ import pathlib as _pathlib
 import lsms_library._formatting_leaf as _leaf
 
 
+private_transfers = _leaf.load_callable(
+    _pathlib.Path(__file__).with_name('malawi_transfers.py'), 'private_transfers')
+
 shocks = _leaf.load_callable(
     _pathlib.Path(__file__).with_name('malawi_shocks.py'), 'experienced_shocks')
 

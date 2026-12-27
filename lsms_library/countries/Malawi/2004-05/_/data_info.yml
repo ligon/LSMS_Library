@@ -39,6 +39,19 @@ sample:
         Region: region
         District: dist
 
+private_transfers:
+    # Incoming gifts and their separate amounts (GH #2276).
+    file: sec_x.dta
+    converted_categoricals: false
+    idxvars:
+        i: case_id
+    myvars:
+        x01: x01
+        x02: x02
+        x03: x03
+        x04: x04
+
+
 interview_date:
     file: sec_a.dta
     idxvars:
