@@ -889,12 +889,17 @@ def test_past_subtotals_at_the_recorded_household_crops(served):
         assert len(compared) + sum(rec['not_comparable'].values()) == len(here)
         assert int(here.past_uses.notna().sum()) == len(compared)
 
-        # W2's unit code 6 was also served as a quintal before GH #2254.
-        # Check the other crops independently of which unit map is installed.
+        # Before GH #2254 the W2 code 6 alias implied 100 kg per unit.
+        # Only one comparison depended on it, a shortfall.
         if wave == W2:
             affected = fields[s9.ph_s9q04_b.eq(6)]
-            compared = compared[~compared.index.isin(affected)]
-            counts = (6098, 780) if shipped else (5252, 564)
+            kurbet = cp.xs(W2, level='t').index.get_level_values('u') == 'Kurbet'
+            assert int(kurbet.sum()) in (0, 3)
+            prior = int(not kurbet.any())
+            legacy = compared[compared.index.isin(affected)]
+            assert len(affected) == 3 and len(legacy) == prior
+            assert int(legacy.past_uses_minus_harvest.lt(0).sum()) == prior
+            counts = (6098 + prior, 780) if shipped else (5252 + prior, 564)
         else:
             counts = (6851, 998) if shipped else (5583, 679)
         scale = np.maximum(compared.harvest, compared.past_uses)

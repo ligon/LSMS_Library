@@ -7929,6 +7929,21 @@ period or overlap a section 11 crop. None of its answers enter the subtotal.
   It accepts =currency='index'= and =currency='column'= in ETB.
   Omit =numeraire=, =market= and =holdout=.
 
+With Kurbet separate from Quintal (GH #2254), the results are as follows.
+The optional table is =crop_conversion_factors(by_code=False)=. Above
+counts a subtotal exceeding the harvest by more than one part per million
+of the larger amount, as in GH #2298. The old quintal label adds one
+2013-14 comparison below harvest under either option.
+
+| Household-crops                     | 2013-14 | 2015-16 |
+|-------------------------------------+---------+---------|
+| In either section                   |  18,036 |  17,860 |
+| Known unfinished                    |     421 |     336 |
+| Compared without the optional table |   5,252 |   5,583 |
+| Above harvest without the table     |     564 |     679 |
+| Compared with the optional table    |   6,098 |   6,851 |
+| Above harvest with the table        |     780 |     998 |
+
 * 2026-12-22 -- =crop_disposition=: Site Q and valuation (GH #2015, #2263, #2264)
 
 Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:

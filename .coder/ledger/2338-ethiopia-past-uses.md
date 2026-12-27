@@ -56,12 +56,39 @@ and crop. Preserve the ordinary gross-output check and valuation.
 | Weight sources | Extend the separate report for survey_kg | W2 records kilograms alongside native amounts in section 11. |
 | Price screen | Share a private helper with valuation | Avoid two implementations of the same eligibility and local price checks. |
 | Field status and condition | Extend _section9 | Preserve both Q10 reasons and the existing description of fields and conditions. |
+| Currency and clusters | Check currency_for and the original valuation record | Section 12 prices are in Birr. The neighbour check requires the original cluster. |
 
 ## §6 Open questions for the human
 
 None. The 2026-12-27 decision authorizes a separate past-only comparison.
 Its differences are descriptive. A smaller subtotal may reflect any omitted use.
+The same day's follow-up authorizes withholding conflicts with explicit
+reasons and recognizing exact listed-answer matches. Keep recorded harvest
+amounts beside a missing gate. A blank gate and blank amount leave the
+harvest unknown. No change to any served amount or earlier comparison.
 
 ### Phase 3 — verification
 
-Pending source replay and regression checks.
+- Replayed both post-harvest files per wave, preserving the full-row
+  repeat rule and the existing unknown_crop label. All 29,575 W2 and
+  30,321 keyed W3 field records match. One further W3 field has no
+  usable household ID, an explicit No and no quantity. Count it in
+  unkeyed_fields without creating a household.
+- Verified the four recorded amounts for all 3,217 W2 and 3,701 W3
+  common-unit subtotals. No compared group includes a disputed amount
+  or an unfinished or unconverted harvest.
+- The native answer check finds 180 conflicting positive reported weights
+  on 178 W2 household-crops. Seven W2 uses have a zero amount and
+  positive kilograms. Four W2 and 78 W3 losses have zero amounts and
+  positive percentages. First-reason counts need not equal these
+  totals because a group can have several grounds for exclusion.
+- Replayed the separate Kurbet unit from GH #2254. This removes one W2
+  comparison, a shortfall. With that change 5,252 and 5,583 household-crops
+  compare, or 6,098 and 6,851 with the label-keyed crop factors. See the
+  country notes for the source populations and differences.
+- The ordinary check still covers 66,558 household-crops. After extracting
+  the price screen, the sale-price valuation and both ordinary checks,
+  with and without factors, matched the development base including their
+  records. Tests are in test_gh2298_ethiopia_gross_output,
+  test_gh2125_ethiopia_shares, test_gh2015_crop_valuation and
+  test_pooled_country_transforms.
