@@ -51,4 +51,17 @@ None. On 2026-12-27 the maintainer authorized the split on all affected records 
 
 ### Phase 3 — verification
 
-Pending source replay, comparison with the frozen development base and tests.
+- _clean_unit_label — OK (§§2–5). Removing only the synonym changed the
+  unit on exactly three harvests and 176 uses across all five waves.
+  The native answers, estimates and 4,157 conversion entries matched
+  frozen development under the unchanged Country and Feature contracts.
+- The GH #2124 and shipped tests — OK (§§3–4). A separate source replay
+  matched the three section 9 keys. The default, shipped and price-implied
+  options no longer give those rows kilograms. Every other row of each
+  factor result matched the base. The historical combined figures are
+  still tested alongside the split.
+- The GH #2125 tests — OK (§§2–4). Source replay uses section 11 Q10 and
+  section 12 Q10a, including two rows on repeated holder-crop keys.
+  All 176 retain their recorded weight and amount. Both 2013–14 valued
+  returns, with and without the label-keyed factor table, matched the
+  base after the authorized label change.
