@@ -8873,7 +8873,7 @@ pool run =mw24-native-1=), and served (pool runs =mw24-vb-head-1=,
 | GPS positive / recorded zero / blank  | 18,135 / 9 / 3,510                        |
 | =Area= non-null / =Area= == 0, served | 21,624 / 10                               |
 | =Area= from the estimate (GPS blank)  | 3,480: 74 hectare or m2, 5 blank unit     |
-| Country rows                          | 21,624 (30 with no area at all omitted)   |
+| Country rows before adding Module D   | 21,624 (30 with no area at all omitted)   |
 | unit 1 / 2 / 3 / 4 Other / blank      | 21,131 / 219 / 254 / 21 / 29              |
 | GPS above the 2,500-acre clamp        | 0                                         |
 
@@ -8894,10 +8894,10 @@ pool run =mw24-native-1=), and served (pool runs =mw24-vb-head-1=,
 - *Before GH #1967 E =AreaUnit= said =acres= on every row with an =Area=*,
   including the 74 whose =Area= came from a hectare or square-metre estimate.
   The helper used the GPS instrument's unit in every wave.
-- *Module D is not wired for this wave.*  The ruling covers Module C area;
-  =SoilType=, =Irrigated=, =Fallow=, =ErosionProtection= (and =Tenure=,
-  =TenureSystem=, =PlotOwned=, absent as in IHS4/IHS5) are NA, so Site B
-  reports them per wave.  The held v01 Module D files carry =ag_d14=, =ag_d25a=
+- *The initial build used only Module C.*  Under R24(a), =SoilType=,
+  =Irrigated=, =Fallow=, =ErosionProtection=, =Tenure=, =TenureSystem= and
+  =PlotOwned= were all NA in this wave.  See the 2026-12-27 update below.
+  The held v01 Module D files carry =ag_d14=, =ag_d25a=
   and =ag_d28a= with the 2019-20 value labels (=ag_d14= adds code 8
   "Residential"); =ag_d21= (soil type) is absent from both halves.
 - The plot key is =gardenid_plotid=, the 2024-25 =plot_inputs= key.  No key is
@@ -8909,6 +8909,43 @@ pool run =mw24-native-1=), and served (pool runs =mw24-vb-head-1=,
   no =plot_inputs= row (2019-20: 732).
 - The 2024-25 script is enrolled in =Independent Wave Leaves=, as
   =plot_inputs='s 2024-25 is.
+
+** 2026-12-27 -- Rainy plot answers in Module D (GH #1275)
+
+Both v01 releases pair C and D one to one by household, garden and plot.
+On all 1,306 shared plots both copies agree on C04a/b/c, D14, D25a/b,
+D28a/b, D29 and D30.  IHS6 still supplies the shared interviews.
+The 2026-12-27 decision uses three questions on pp. 8–9 of the agriculture
+questionnaire.  Applying the rules to the 21,654 retained plots gives
+the following unweighted counts.
+
+| Field               |  True |  False | Blank | Source                           |
+|---------------------+-------+--------+-------+----------------------------------|
+| =Fallow=            |   131 | 21,521 |     2 | D14 code 4                       |
+| =ErosionProtection= | 8,757 | 12,741 |   156 | D25a other than 1                |
+| =Irrigated=         |   209 | 21,202 |   243 | Either D28a or D28b other than 7 |
+
+D14 code 8 is “Dwelling” on the form and “Residential” in both files.
+These 107 plots are nonfallow.  D25 asks about erosion control or water
+harvesting.  The first answer is present exactly for D14 codes 1–4.
+All 666 second answers accompany a first answer naming a facility.
+Neither file contains D21 or D03.  =SoilType=, =Tenure=, =TenureSystem=
+and =PlotOwned= remain missing.
+
+*Irrigation differs from earlier waves.*  D28 allows two systems, yet
+prints a skip to D31 for code 7 (rainfed or no irrigation).  Count any
+reported system in either slot in 2024-25.  A 7 alone means false and
+two blanks stay blank.  Using D28a alone as in 2019-20 would give 148
+positives.  A further 58 list 7 then a system, and three list only a
+second system.  The reverse order (system then 7) occurs 35 times.
+Exactly the same 209 plots report an irrigation method at D29.  Neither
+D29 nor D30 fills a blank system.
+
+Module D adds 30 plots with no area to the former 21,624, all nonfallow.
+They belong to 12 households already represented and 12 more households,
+bringing coverage from 11,004 to 11,016.  =nb_plots= counts the added
+plots.  =farm_size= and all area fields on previously served plots stay
+unchanged.  Of the 21,654 plot keys, 21,157 now match =plot_inputs=.
 
 * 2026-12-11 -- 2024-25 livestock: Module R1, and code 318 served as =Other= (GH #1275, R22 a)
 
