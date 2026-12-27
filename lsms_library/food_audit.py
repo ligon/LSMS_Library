@@ -7,7 +7,9 @@ input currency and recall period. Keep the row output private.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from decimal import Decimal
 from numbers import Integral, Real
+import re
 
 import numpy as np
 import pandas as pd
@@ -282,8 +284,54 @@ def _exact_key(x):
     return (type(x).__name__, x)
 
 
-def _current_areas(frame, current):
-    """Per-acquisition current-area codes from a (t, i) table (GH #2085).
+_NUMERIC_AREA_TEXT = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)")
+
+
+def _normalized_area_spelling(x):
+    """Canonical (strip, casefold, exact Decimal) spelling for collision detection (GH #2250)."""
+    if isinstance(x, (bool, np.bool_)):
+        return ("text", str(bool(x)).casefold())
+    if isinstance(x, Integral):
+        d = Decimal(int(x))
+        return ("num", Decimal(0) if d == 0 else d)
+    if isinstance(x, Decimal):
+        if not x.is_finite():
+            return ("text", str(x).casefold())
+        return ("num", Decimal(0) if x == 0 else x)
+    if isinstance(x, Real):
+        val = float(x)
+        if not np.isfinite(val):
+            return ("text", str(val).casefold())
+        d = Decimal(str(val))
+        return ("num", Decimal(0) if d == 0 else d)
+    s = str(x).strip()
+    if _NUMERIC_AREA_TEXT.fullmatch(s):
+        d = Decimal(s)
+        return ("num", Decimal(0) if d == 0 else d)
+    return ("text", s.casefold())
+
+
+def _food_country(food, frame):
+    """Single country label from the food input, or None when unspecified (GH #2250)."""
+    ax = _axis(frame, "country")
+    from_axis = ax[0] if ax is not None and len(ax) else None
+    from_obj = None if isinstance(food, pd.DataFrame) else getattr(food, "name", None)
+    from_attr = frame.attrs.get("country")
+    if isinstance(from_obj, str) and not from_obj.strip():
+        from_obj = None
+    if isinstance(from_attr, str) and not from_attr.strip():
+        from_attr = None
+    candidates = [c for c in (from_axis, from_obj, from_attr)
+                  if c is not None and not pd.isna(c)]
+    if not candidates:
+        return None
+    if len({_exact_key(c) for c in candidates}) > 1:
+        raise ValueError("Conflicting country labels on the food input.")
+    return candidates[0]
+
+
+def _current_areas(frame, current, *, food_country=None):
+    """Per-acquisition current-area codes from a (t, i) table (GH #2085, #2250).
 
     Returns {area name: int64 codes aligned to the acquisitions}, -1 where
     the household's current label is missing, blank, in conflict across its
@@ -297,6 +345,27 @@ def _current_areas(frame, current):
     households = _axis(frame, "i")
     if households is None:
         raise ValueError("current= needs household identifiers 'i' on the acquisitions.")
+    cur_country = _axis(current, "country")
+    if cur_country is not None:
+        if pd.isna(cur_country).any():
+            raise ValueError("Provide a known country for each current= row.")
+        if food_country is not None:
+            target = _exact_key(food_country)
+            keep = np.fromiter((_exact_key(c) == target for c in cur_country),
+                               dtype=bool, count=len(cur_country))
+            if not keep.any():
+                raise ValueError(f"current= has no rows for country {food_country!r}.")
+            current = current.iloc[keep]
+        else:
+            raise ValueError("current= declares a country; "
+                             "specify the country on the food input.")
+        if "country" in current.columns:
+            current = current.drop(columns=["country"])
+        if "country" in current.index.names:
+            if isinstance(current.index, pd.MultiIndex):
+                current = current.droplevel("country")
+            else:
+                current = current.reset_index(drop=True)
     names = current.index.names
     if any(names.count(k) + current.columns.tolist().count(k) != 1 for k in ("t", "i")):
         raise ValueError("Index current= by (t, i), each exactly once.")
@@ -309,6 +378,18 @@ def _current_areas(frame, current):
         if isinstance(x, str):
             return bool(x.strip())
         return x is not None and not pd.isna(x)
+
+    for area in areas:
+        by_norm: dict[tuple, dict[tuple, object]] = {}
+        for x in current[area].to_numpy(dtype=object):
+            if known(x):
+                by_norm.setdefault(_normalized_area_spelling(x), {}).setdefault(_exact_key(x), x)
+        for variants in by_norm.values():
+            if len(variants) > 1:
+                raise ValueError(
+                    f"Distinct current= {str(area)!r} labels share a normalized "
+                    f"spelling: {list(variants.values())!r}."
+                )
 
     labels = {area: [_exact_key(x) if known(x) else None
                      for x in current[area].to_numpy(dtype=object)]
@@ -464,12 +545,14 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     cannot establish how many independent prices underlie those inputs.
     No scenario changes the rows or the serving rule.
 
-    current= (GH #2085) is an optional table indexed by (t, i) whose
-    columns give each household's reported location, for example
+    current= (GH #2085, #2250) is an optional table indexed by (t, i) -- or
+    (country, t, i), sliced to the food input's country -- whose columns give
+    each household's reported location, for example
     Country("Malawi").sample(waves=w)[["District", "Region"]] (the cover
-    labels). Those are a wave's reported labels, which need not be where a
-    household lived that wave: Malawi's 2016-17 panel cover records the
-    baseline location (docs/guide/country.md). current= never enters the ladder. A sampling cluster v can hold
+    labels). Every non-key column of current= is treated as an area, so select
+    only the area columns. Those are a wave's reported labels, which need not
+    be where a household lived that wave: Malawi's 2016-17 panel cover records
+    the baseline location (docs/guide/country.md). current= never enters the ladder. A sampling cluster v can hold
     households that have since moved (Malawi's retained IHPS panel), so a
     price matched on v need not come from the recipient's current area.
     For each area column and each imputed acquisition, rows then show
@@ -501,7 +584,8 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
         geo = food._valuation_geo(waves)
     _check_geo_map(geo)
     scope = _scope(frame)
-    areas = None if current is None else _current_areas(frame, current)
+    areas = (None if current is None
+             else _current_areas(frame, current, food_country=_food_country(food, frame)))
     observer = _Support(frame, areas)
     rows = tr.food_acquired_valued(
         frame, "median_price", geo=geo, threshold=threshold, _support=observer)

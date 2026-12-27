@@ -624,7 +624,10 @@ print(support.by_current_area)
 For each imputed acquisition, `donor_households_same_District` counts
 donor households that report the recipient’s current district, and
 `donor_households_unknown_District` counts donors with no usable label.
-`current_District_support` is `same`, `elsewhere` or `unknown`. A
+`current_District_support` is `same`, `elsewhere` or `unknown`. Every
+non-key column of `current=` is treated as an area, so select only the
+area columns (a `country` index level or column on `current=` is sliced
+to the food input's country and dropped). A
 district is compared within its region. Missing, blank or conflicting
 labels count as unknown. The labels say where the cover places a
 household, which is not always where it lives now: Malawi’s 2016–17

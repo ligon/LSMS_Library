@@ -9,6 +9,7 @@ import pandas as pd
 
 from .._food_iu import IU_COLUMNS, _Reports, explicit_unit
 from ..currency import currency_for
+from ..feature import PAIRING_ATTR
 from ..transformations import (PURCHASE_GAP_NON_DONOR_CLASSES, _is_currency_denominated,
                                _purchase_gap_donors, _unit_sentinel_mask)
 from ._capeau_dercon import estimate
@@ -27,6 +28,43 @@ def _aligned(value, index, name, *, boolean=False):
     if boolean or not label(value):
         raise TypeError(f"Supply {name} as an aligned Series" + ("" if boolean else " or label"))
     return value
+
+
+def _check_common_grain_pairing(food: pd.DataFrame, rows: pd.DataFrame) -> None:
+    """Refuse common-grain Feature sums that collapsed multi-visit reports (GH #2032)."""
+    pairing = food.attrs.get(PAIRING_ATTR)
+    if not isinstance(pairing, dict) or not pairing:
+        return
+    present = [str(c) for c in rows.index.get_level_values("country").unique()]
+    if "groups_summed" in pairing:
+        records = [(present[0], pairing)]
+    else:
+        from ..catalog import countries
+        present_set = set(present)
+        has_country_axis = (
+            "country" in (food.index.names or []) or "country" in food.columns
+        )
+        known_countries = set(countries()) | {str(c) for c in pairing}
+        if not has_country_axis and not (present_set <= known_countries):
+            records = [(str(c), rec) for c, rec in pairing.items()
+                       if isinstance(rec, dict)]
+        else:
+            records = [(str(c), rec) for c, rec in pairing.items()
+                       if str(c) in present_set and isinstance(rec, dict)]
+    collapsed = [(c, rec) for c, rec in records if (rec.get("groups_summed") or 0) > 0]
+    if not collapsed:
+        return
+    details = ", ".join(
+        f"{c} (groups_summed={rec.get('groups_summed', 0)}, "
+        f"quantity_with_amount_only={rec.get('quantity_with_amount_only', 0)}, "
+        f"pair_with_partial={rec.get('pair_with_partial', 0)})"
+        for c, rec in collapsed
+    )
+    raise ValueError(
+        f"Cannot fit unit prices on a common-grain summed food_acquired frame: "
+        f"{details}. Pass native Country(name).food_acquired() reports so each "
+        f"visit's quantity and payment stay at their reported grain."
+    )
 
 
 def _report_index(food, country, currency):
@@ -53,6 +91,7 @@ def _report_index(food, country, currency):
     rows = rows.reorder_levels(names)
     if not all(label(c) for c in rows.index.get_level_values("country").unique()):
         raise ValueError("Use a country label for each report")
+    _check_common_grain_pairing(food, rows)
     if "Quantity_kg" in rows:
         _numeric(rows.Quantity_kg, "Quantity_kg")
     if "currency" in names or "currency" in rows:

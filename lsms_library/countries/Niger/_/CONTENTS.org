@@ -6304,7 +6304,13 @@ ECVMA-only read is a known, documented failure: =optional:= is country-grain
 and would disarm Site B for the EHCVM waves, which do ask the question
 (=s16aq20=).  A way to record a column as not asked, per wave, is a
 follow-up issue (drafted in the lane ledger); Niger 2014-15 =Latitude= is
-the same wave-grain gap (CLAUDE.md, "Known granularity mismatch").  Site Q (lower tail of =Area=): 10 rows in
+the same wave-grain gap (CLAUDE.md, "Known granularity mismatch").  *Update
+(2026-12-27, issue 2281):* =Niger/_/absent_columns.yml= now records
+=plot_features.SoilFertility= in =2011-12= and =2014-15= as =status:
+not-asked= and =cluster_features.Latitude= / =Longitude= in =2014-15= as
+=status: asked-not-distributed= with their questionnaire/release evidence,
+suppressing Site B only on those cells while keeping the EHCVM waves
+guarded and warning on arrival.  Site Q (lower tail of =Area=): 10 rows in
 2011-12 and 8 in 2014-15; no upper-tail ECVMA row.  An all-waves frame now
 spans the declared 2014-15 -> 2018-19 cluster boundary, so it also carries
 Site C's =ClusterIdentityWarning=.

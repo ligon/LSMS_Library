@@ -301,13 +301,27 @@ def audit_declared_columns(df: Any, required: list[str], *, country: str,
     if not cols:
         return []
 
+    names = list(df.index.names or [])
+    suppressed: dict[str, dict[str, dict[str, str]]] = {}
+    waves_in_df: list[str] = []
+    has_na_t = False
+    if "t" in names and country and country != "?":
+        from .absent_columns import site_b_absent_columns
+        suppressed = site_b_absent_columns(country, table)
+        t_vals = df.index.get_level_values("t")
+        has_na_t = bool(t_vals.isna().any())
+        waves_in_df = [str(w) for w in t_vals.dropna().unique()]
+        if suppressed and waves_in_df and not has_na_t:
+            cols = [c for c in cols if any(c not in suppressed.get(w, ()) for w in waves_in_df)]
+            if not cols:
+                return []
+
     reports: list[dict[str, Any]] = []
     present = df[cols].notna()
     whole = [c for c in cols if not bool(present[c].any())]
 
     per_wave: dict[str, list[str]] = {}
     partial = [c for c in cols if c not in whole]
-    names = list(df.index.names or [])
     if partial and "t" in names:
         try:
             by_wave = present[partial].groupby(
@@ -316,11 +330,20 @@ def audit_declared_columns(df: Any, required: list[str], *, country: str,
             by_wave = None
         if by_wave is not None:
             for t, row in by_wave.iterrows():
-                empty = [c for c in partial if not bool(row[c])]
+                w_str = str(t)
+                excused = suppressed.get(w_str, ())
+                empty = [c for c in partial if c not in excused and not bool(row[c])]
                 if empty:
-                    per_wave[str(t)] = empty
+                    per_wave[w_str] = empty
 
+    by_col: dict[str, list[str]] = {}
     for col in whole:
+        if suppressed and waves_in_df and not has_na_t:
+            excused_waves = [w for w in waves_in_df if col in suppressed.get(w, ())]
+            unexcused_waves = [w for w in waves_in_df if col not in suppressed.get(w, ())]
+            if excused_waves and unexcused_waves:
+                by_col.setdefault(col, []).extend(unexcused_waves)
+                continue
         reports.append({
             "site": "built-table",
             "country": country,
@@ -330,7 +353,6 @@ def audit_declared_columns(df: Any, required: list[str], *, country: str,
             "waves": None,
             "rows": int(len(df)),
         })
-    by_col: dict[str, list[str]] = {}
     for t, empty in per_wave.items():
         for col in empty:
             by_col.setdefault(col, []).append(t)
@@ -398,8 +420,10 @@ def _format_null_read_report(report: dict[str, Any]) -> str:
         f"does not exist for this country, mark the column `optional: true` in "
         f"{report.get('country')}/_/data_scheme.yml -- but note `optional:` is "
         f"COUNTRY-grain while this finding may be WAVE-grain, so do not reach "
-        f"for it to silence a single wave. Set {_READ_STRICT_ENV}=1 to make "
-        f"this fatal."
+        f"for it to silence a single wave; for an evidenced single-wave absence "
+        f"(`not-asked` or `asked-not-distributed`), record `status` and "
+        f"`evidence` in {report.get('country')}/_/absent_columns.yml (GH #2281). "
+        f"Set {_READ_STRICT_ENV}=1 to make this fatal."
     )
 
 
@@ -497,10 +521,11 @@ def check_declared_columns(df: Any, required: list[str], *, country: str,
 
     Returns *df* unchanged -- always, and by contract.
     """
+    from .absent_columns import AbsentColumnConfigError
     try:
         reports = audit_declared_columns(df, required, country=country,
                                          table=table)
-    except NullReadError:
+    except (NullReadError, AbsentColumnConfigError):
         raise
     except Exception as exc:                                   # noqa: BLE001
         warnings.warn(
