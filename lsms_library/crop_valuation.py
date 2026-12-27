@@ -905,6 +905,36 @@ def _judge_sale_prices(hh, t, crop, state, u, value, quantity, kg, *, judged, vo
     return ratio, by
 
 
+def _screen_sale_prices(country, hh, t, crop, state, u_raw, u, value, q, kg0, v, *,
+                        judged, offered, usable, f4):
+    """Price verdicts shared by valuation and Ethiopia's past-use report.
+
+    Only *offered* sales vote. Copies of sales from another table may still
+    be *judged* so their recorded rows can carry a caution.
+    """
+    own_kg = kg0.copy()
+    stated, layer, *_ = _stated_kilograms(country, u_raw, q, state,
+                                          np.flatnonzero(judged & ~np.isfinite(kg0)),
+                                          t=t, crop=crop)
+    own_kg[layer != None] = stated[layer != None]                        # noqa: E711
+    prices = {'votes': offered, 'per_unit': usable,
+              'per_kg': np.isfinite(own_kg) & (own_kg > 0) & ~f4}
+    ratio, compared = _judge_sale_prices(
+        hh, t, crop, state, u, value, q, own_kg, judged=judged, **prices)
+    with np.errstate(invalid='ignore'):
+        too_low, too_high = ratio < SALE_PRICE_BAND[0], ratio > SALE_PRICE_BAND[1]
+        # kept where the neighbours' median, on the basis that failed it, supports it
+        local, local_by = _judge_sale_prices(
+            hh, t, crop, state, u, value, q, own_kg, judged=too_low | too_high,
+            within=(_tokens(v, 'v'),), least=MIN_NEIGHBOURS, **prices)
+        kept = ((local >= NEIGHBOUR_BAND[0]) & (local <= NEIGHBOUR_BAND[1])
+                & (local_by == compared))
+    too_low, too_high = too_low & ~kept, too_high & ~kept
+    caution = np.select([too_high, too_low, judged & (compared == None)],  # noqa: E711
+                        SALE_PRICE_CAUTIONS, None).astype(object)
+    return offered & ~(too_high | too_low), caution, compared, kept
+
+
 def _selling_households(geo, keys, donor, hh, level, recipients):
     """The households whose sales are in the cell that priced each recipient."""
     out = np.full(len(hh), np.nan)
@@ -1217,26 +1247,9 @@ def value_disposition(country, df: pd.DataFrame, *, valuation: str = 'sale_price
     # so that their served rows say so too.
     offered = donor
     judged = priced_sale0 & ~(flag_high | flag_low | flag_value) & ~held
-    own_kg = kg0.copy()
-    stated, layer, *_ = _stated_kilograms(country, u_raw, q, state,
-                                          np.flatnonzero(judged & ~survey_kg), t=t, crop=crop)
-    own_kg[layer != None] = stated[layer != None]                        # noqa: E711
-    prices = {'votes': offered, 'per_unit': usable,
-              'per_kg': np.isfinite(own_kg) & (own_kg > 0) & ~f4}
-    ratio, compared = _judge_sale_prices(
-        hh, t, crop, state, u, value0, q, own_kg, judged=judged, **prices)
-    with np.errstate(invalid='ignore'):
-        too_low, too_high = ratio < SALE_PRICE_BAND[0], ratio > SALE_PRICE_BAND[1]
-        # kept where the neighbours' median, on the basis that failed it, supports it
-        local, local_by = _judge_sale_prices(
-            hh, t, crop, state, u, value0, q, own_kg, judged=too_low | too_high,
-            within=(_tokens(v, 'v'),), least=MIN_NEIGHBOURS, **prices)
-        kept = ((local >= NEIGHBOUR_BAND[0]) & (local <= NEIGHBOUR_BAND[1])
-                & (local_by == compared))
-    too_low, too_high = too_low & ~kept, too_high & ~kept
-    caution = np.select([too_high, too_low, judged & (compared == None)],  # noqa: E711
-                        SALE_PRICE_CAUTIONS, None).astype(object)
-    donor = offered & ~(too_high | too_low)
+    donor, caution, compared, kept = _screen_sale_prices(
+        country, hh, t, crop, state, u_raw, u, value0, q, kg0, v,
+        judged=judged, offered=offered, usable=usable, f4=f4)
     failing = offered & ~donor
 
     # kilograms: the served ones first, then a shipped factor the caller

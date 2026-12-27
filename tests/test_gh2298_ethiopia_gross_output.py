@@ -18,7 +18,7 @@ import pytest
 from lsms_library import crop_valuation as V
 from lsms_library import ethiopia_gross_output as G
 
-W4, W5 = '2018-19', '2021-22'
+W2, W3, W4, W5 = '2013-14', '2015-16', '2018-19', '2021-22'
 FACTORS = pd.DataFrame(
     [(w, 'Maize', 'Esir', 12.0) for w in (W4, W5)],
     columns=['t', 'j', 'u', 'KgFactor']).set_index(['t', 'j', 'u'])
@@ -572,6 +572,98 @@ def test_gross_output_check_hands_on_the_factor_table(monkeypatch):
         out = V.gross_output_check(cd, cp)
     assert 'pass the same table' in out.attrs[V.GROSS_OUTPUT_NOT_BUILT_KEY]['Ethiopia'][
         'summary_missing']
+
+
+def _past_line(i, t=W2, *, obs='reported:s11:1:2', **answers):
+    """An answered section 11 line. Amounts the test omits are explicit zeros."""
+    rows = []
+    for name in ('sold', 'seed', 'lost', 'stored'):
+        amount = dict(q=0., kg=0., source='zero')
+        amount.update(answers.get(name, {}))
+        rows.append(dict(use(i, t=t, obs=obs, use=name, **amount), use_timing='realised'))
+    return rows
+
+
+def _past_frames(monkeypatch, uses, crops, **kwargs):
+    monkeypatch.setattr(V, '_extra_sale_donors', lambda *args: None)
+    return run(monkeypatch, uses, crops, frame=True, **kwargs)
+
+
+def test_past_uses_exclude_plans_shares_other_periods_and_other_countries(monkeypatch):
+    line = _past_line('a', sold=dict(q=2., kg=2., source='metric'),
+                      seed=dict(q=1., u='Tasa', kg=3., source='survey_kg'),
+                      lost=dict(q=1., kg=1., source='metric'),
+                      stored=dict(q=0., response='gate-no'))
+    for name in ('consumed', 'given', 'input_repayment', 'animal_feed', 'share_sold'):
+        line.append(dict(use('a', 1000., t=W2, use=name, obs='reported:s11:1:2'),
+                         use_timing='realised-or-planned'))
+    line.append(dict(use('a', 999., t=W2, use='stored', obs='reported:s12:1:2'),
+                     use_timing='realised'))
+    cd, cp = _past_frames(monkeypatch, line, [harvest('a', 8., t=W2)])
+    pooled = [pd.concat({'Ethiopia': x, 'Mali': x}, names=['country']) for x in (cd, cp)]
+    pooled[0].attrs = dict(cd.attrs)
+    got = G.past_use_comparison(*pooled)
+    assert len(got) == 1
+    a = one(got, 'a', W2)
+    assert (a['harvest'], a['past_uses'], a['unit'], a['basis']) == (8., 6., 'Kg', 'survey_kg')
+    assert (a['past_uses_minus_harvest'], a['past_uses_over_harvest']) == (-2., .75)
+    assert (a['past_use_layer'], a['past_parts'], a['past_parts_kg']) == ('survey_kg', 3, 3)
+    assert (a['past_value_class'], a['past_kg_class']) == ('none', 'full')
+    record = got.attrs[G.PAST_USE_ATTRS_KEY]['Ethiopia'][W2]
+    assert record['excluded'] == dict(section_12=1, section_11_shares=1,
+                                      other_section_11_amounts=4)
+    assert record['compared']['past_uses_less'] == 1
+    assert one(G.household_crop_check(cd, cp), 'a', W2)['reason'] == 'planned_uses'
+
+
+@pytest.mark.parametrize('answer', [
+    dict(Quantity=np.nan, Quantity_kg=np.nan, Percent=10.),  # percentage only
+    dict(Quantity=0., Quantity_kg=5., KgSource='survey_kg'),
+    dict(Quantity=1., Response='contradicts-gate'),
+    dict(Quantity=np.nan, Response='blank'),
+    dict(Quantity=np.nan, Response='coded'),
+    dict(Quantity=np.nan, Response='gate-yes-blank'),
+    dict(Quantity=999., use_timing='realised-or-planned'),
+])
+def test_a_partial_past_subtotal_is_never_compared(monkeypatch, answer):
+    rows = _past_line('a', W3)
+    rows[2].update(answer)
+    rows += _past_line('a', W3, obs='reported:s11:1:2:#2', seed=dict(q=1., kg=1., source='metric'))
+    got = G.past_use_comparison(*_past_frames(monkeypatch, rows, [harvest('a', 7., t=W3)]))
+    a = one(got, 'a', W3)
+    assert a['reason'] == 'use_amount_unknown'
+    assert pd.isna(a['past_uses']) and pd.isna(a['past_uses_over_harvest'])
+
+
+def test_past_uses_keep_gated_zeros_and_refuse_duplicates_or_inconsistent_inputs(monkeypatch):
+    rows = _past_line('a', W2, sold=dict(response='gate-no'), stored=dict(response='gate-no'))
+    cd, cp = _past_frames(monkeypatch, rows, [harvest('a', 4., t=W2)])
+    assert one(G.past_use_comparison(cd, cp), 'a', W2)['past_uses'] == 0.
+    with pytest.raises(V.GrossOutputCheckError, match='twice'):
+        G.past_use_comparison(pd.concat([cd, cd]), cp)
+    with pytest.raises(V.GrossOutputCheckError, match='past_use_comparison: shipped_factors='):
+        G.past_use_comparison(cd, cp, shipped_factors=FACTORS)
+    with pytest.raises(V.GrossOutputCheckError, match='no crop_production'):
+        G.past_use_comparison(cd, cp.iloc[:0])
+    cd.attrs[V.ATTRS_KEY]['Ethiopia']['holdout'] = {'households': 1}
+    with pytest.raises(V.GrossOutputCheckError, match='holdout'):
+        G.past_use_comparison(cd, cp)
+
+
+@pytest.mark.parametrize('wave', [W2, W3])
+def test_either_past_reason_counts_after_the_full_repeat_rule(monkeypatch, wave):
+    import lsms_library.local_tools as tools
+    raw = pd.DataFrame([(1, 1, 7., 7, 1, 1), (1, 1, 7., 7, 1, 1),
+                        (2, 1, 8., 1, 7, 4), (3, 1, 9., 1, 2, 3)],
+                       columns=['household_id2', 'ph_s9q03', 'ph_s9q04_a',
+                                'ph_s9q10_a', 'ph_s9q10_b', 'ph_s9q06']).assign(crop_code=2)
+    monkeypatch.setattr(tools, 'get_dataframe', lambda *a, **k: raw)
+    monkeypatch.setattr(tools, 'get_formatting_functions', lambda *a, **k: {
+        '_eth_crop_label_map_for_wave': lambda w: {2: 'Maize'}})
+    got = G._section9(FakeEthiopia(), [wave])
+    assert got['unfinished'].tolist() == [True, True, False]
+    assert got['state_unconverted'].tolist() == [False, False, True]
+    assert got['lines'].tolist() == [1, 1, 1]
 
 
 def _ethiopia(shipped):
