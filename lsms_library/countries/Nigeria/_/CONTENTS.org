@@ -427,8 +427,10 @@ W5 PP pp. 77-97 and PH pp. 65-85.
   2012Q3 and three more of 2013Q1 in grams.  The parts sum to it at every visit.
 - The CSV files are read for W3 and W4, as =food_acquired= does.  The =.dta= twins hold the
   same numbers as 32-bit floats (0.02 reads as 0.019999999552965164).
-- =nigeria.food_conversion_table= leaves out the W3 table's metric rows, so =food_acquired=
-  has no =Quantity_kg= on them.  The table has one for every metric food served here but one
+- =nigeria.food_conversion_table= handles containers.  Since GH #2444
+  =food_acquired= purchases and =food_consumed= share the separate metric
+  checks in =nigeria.food_metric_match=.  The W3 table has a control for
+  every metric food served here but one
   (2015Q3, 140052, a litre of item 101, which gets no kilograms), at 1,
   0.001, 1 and 0.01 in every zone, and that is what =food_consumed= serves.
 - *Wave 2's kilograms.*  =food_conv_w2pp.csv= and =food_conv_w2ph.csv= have no metric rows at
@@ -941,6 +943,48 @@ estimate" below.  The quantity-mode split was run first and is disclosed in
 that key's assumptions; the food side's below-one-container rule is NOT
 applied on the crop side.]
 
+* food_acquired metric purchases (GH #2444, 2026-12-27)
+
+In W2 and W3, Q3a and Q3b give the amount bought and its unit.  Q4 is
+the bill for that purchase.  Q5 records how much the household ate from
+purchases, with its own unit, in =food_consumed=.  Use the Q3 amount for
+the buyer's unit value.  A missing or zero bill leaves the purchase amount
+intact.  Own production and gifts keep their earlier acquisition treatment.
+
+| Visit  | Positive metric bills | With kg | Positive Q3 with kg and no positive bill |
+|--------+-----------------------+---------+-----------------------------------------|
+| 2012Q3 |                41,742 |  41,736 |                                      66 |
+| 2013Q1 |                43,762 |  43,753 |                                      38 |
+| 2015Q3 |                18,508 |  18,505 |                                       9 |
+| 2016Q1 |                16,419 |  16,415 |                                      11 |
+
+The 120,533 converted purchases include 85 blank bills and 39 zero bills.
+Of the positive metric bills, 22 still have no =Quantity_kg=.
+
+- W2 has ten blank Q3 amounts and five 2012Q3 answers of 999, a missing
+  code (GH #2161).  The two W2 tables contain no metric rows.  The purchase
+  uses the unit's own scale (=metric-unit=).
+- W3 requires the released table's item and Q3 unit in the household's
+  zone (=conversion-table=).  All 224 metric pairs are unique.  Each
+  national factor and all six zone factors agree with the unit scale at
+  their stored precision (float64 and float32 respectively).  Seven
+  purchases have no listed pair.  In 2015Q3 they are litres of items 30
+  and 121 and grams of 152.  In 2016Q1 they are litres of 25, 28 and 42
+  and grams of 11.  These differ from the one missing Q5 pair above.
+
+Codes 1–4 give 1, 0.001, 1 and 0.01 kg per kg, gram, litre and centilitre.
+Here 1 litre counts as 1 kg.  W1 code 4 means millilitres.  For the
+original Q3 and Q4 answers, =kg_per_unit=, =KgFactorSource= and W3
+controls, pass the row's =Derivation= key to =Country.derivation_inputs=.
+The two keys are =Nigeria::food_acquired::w2-metric-unit= and
+=Nigeria::food_acquired::w3-metric-unit=.
+
+Keep =Derivation= when passing a frame to the kilogram estimators.  The
+keys identify a restatement of the metric amount.  Counting it again as
+an independent weight would change price estimates even in other rounds.
+The estimators still use the label and respect =volume_as_mass=False=,
+which allows price inference for volumes.  Metrology keeps litres.
+
 * food_acquired: the World Bank's own W2 / W3 food conversion tables (GH #1502, 2026-11-13)
 
 /Ruling (@ligon, 2026-11-12, "Wire W2 and W3")/: serve the World Bank's own W2
@@ -959,9 +1003,10 @@ served =u=:
 | =2015-16/Data/food_conv_w3.dta= (1,029 rows) | 2015Q3, 2016Q1 | =item_cd=, =unit_cd=, =unit_other= (code 900 only) | kg (or l) per unit, =conv_national= and six zone columns, a =note= |
 
 - The W2 tables cover only the non-metric codes 5-16; W3's metric rows are
-  controls (Kg 1, g 0.001, l 1, cl 0.01).  *Metric codes 1-4 are not read
-  from any table*: they keep the label rung (#1452's =_EXACT_METRIC_LABELS=,
-  the #1035 litre decision).
+  controls (Kg 1, g 0.001, l 1, cl 0.01).  Under #1502 metric codes 1–4
+  kept only the label rung (#1452's =_EXACT_METRIC_LABELS=, the #1035
+  litre decision).  GH #2444 above adds purchase totals while preserving
+  that estimation rule.
 - *W2 PP's own documentation does not survive*: the World Bank catalog
   describes 385 cases keyed =nsu_cd=, the held file has 417 keyed =s7bq2b=,
   and only the PH file's =g_cl= is documented (catalog 1952 V3262: 0
