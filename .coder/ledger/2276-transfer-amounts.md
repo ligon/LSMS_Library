@@ -43,4 +43,9 @@ Resolved in the decisions on #2276 for Ethiopia and Tanzania.
 
 ### Phase 3 — verification
 
-Pending four-country regression and explicit factor checks.
+The 102 regression checks at 803f1c178 passed, including local currency,
+FX and PPP-2017 examples. The independent repeat passed all 29 selected
+checks. In separate integration tests both automatic paths agreed with
+explicit conversion of all six Ethiopian columns and the three Tanzania
+amounts. Tanzania includes 3,922 combined amounts. The counts of present
+fields, zero amounts and unknown amounts were preserved.
