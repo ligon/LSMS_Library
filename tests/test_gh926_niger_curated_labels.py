@@ -1,13 +1,15 @@
-"""Protect the current Niger curated-label lookup and Original display (#926)."""
+"""Protect the Niger curated-label forward lookup and unconditional refusal of
+ambiguous Original reversals (#926, #787)."""
 import pandas as pd
 import pytest
 
 from lsms_library import Country
-from lsms_library.country import LabelAmbiguousWarning
+from lsms_library.country import LabelAmbiguousError
 from lsms_library.local_tools import df_data_grabber
 
 
-def test_niger_raw_and_clean_keys_converge_before_hook_but_original_is_a_display(tmp_path):
+def test_niger_raw_and_clean_keys_converge_before_hook_and_original_reversal_refuses(
+        tmp_path):
     country = Country('Niger')
     wave = country['2018-19']
     spec = wave.resources['food_acquired']
@@ -26,15 +28,12 @@ def test_niger_raw_and_clean_keys_converge_before_hook_but_original_is_a_display
     assert wide.index.duplicated(keep=False).tolist() == [True, True]
     assert wide.index.get_level_values('j').tolist() == [clean, clean]
     assert wide['Quantity'].tolist() == [2.0, 3.0]
-    # Ruling R15 (a), @ligon 2026-12-11: the curated damaged keys are KEPT, so
-    # the clean Preferred Label still has more than one Original target and is
-    # still served the last row's (the raw spelling) -- now with a warning and
-    # an attrs report naming every target, instead of silently.
-    with pytest.warns(LabelAmbiguousWarning, match='MORE THAN ONE target'):
-        original = country._relabel_j(wide, 'Original', reaggregate=False)
-    assert original.index.get_level_values('j').tolist() == [raw, raw]
-    assert original['Quantity'].tolist() == [2.0, 3.0]
-    report = original.attrs['labels_ambiguous']
+    # Ruling 2026-12-27 (GH #787, superseding R15 (a)): the curated damaged
+    # keys are KEPT for forward decoding, and reversing Preferred Label ->
+    # Original is refused unconditionally with LabelAmbiguousError.
+    with pytest.raises(LabelAmbiguousError, match='MORE THAN ONE target') as exc_info:
+        country._relabel_j(wide, 'Original', reaggregate=False)
+    report = exc_info.value.report
     entry = report['ambiguous'][clean]
     assert entry['served'] == raw and entry['rows'] == 2
     assert raw in entry['targets'] and len(entry['targets']) > 1
