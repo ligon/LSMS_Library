@@ -5420,6 +5420,13 @@ rows with any follow-up).
 
 * 2026-12-11 -- crop_production: section 3E's area is served as recorded (GH #1529, ruling R37 (a))
 
+*Update for GH #2161, 2026-12-21.*  The later ruling supersedes the
+treatment of 999 below.  =get_dataframe= decodes the 41 occurrences in
+=as03eq08= as missing by default.  The single 99 and all 60 zeros remain.
+Use =missing_codes=False= to inspect the recorded answers.  The first-cycle
+versus average-area question remains open.  The 3E.6 cycle count already
+enters the harvest total and is available through =derivation_inputs=.
+
 *RULED (@ligon, 2026-12-11, R37 (a)).*  3E.8 =as03eq08= (=ecvmaas3e_p1.dta=, the
 2010/11 contre-saison asked in passage 1) is served as recorded in the new
 column =cycle_area_native= on the 2011-12 =plot_id = 'Farm-level'= rows, the
