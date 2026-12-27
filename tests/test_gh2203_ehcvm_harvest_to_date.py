@@ -137,6 +137,7 @@ class TestOracle:
         g = pd.to_numeric(num[gate], errors="coerce")
         expected = crop & g.eq(2) & q.notna()
         return dict(country=country, wave=wave, key=key, gate=gate, served=served,
+                    renamed=(c.updated_ids or {}).get(wave, {}),
                     inputs=inputs, lab=lab, num=num, q=q, g=g, crop=crop, expected=expected)
 
     def test_the_label_non_is_code_2(self, cell):
@@ -163,6 +164,9 @@ class TestOracle:
         prefix = "E_" if cell["country"] == "Niger" else ""
         hh = prefix + num["grappe"].map(format_id) + "0" + num["menage"].map(
             lambda x: format_id(x, zeropadding=2))
+        # The 2021-22 country result uses the reviewed IDs (#2425). Apply
+        # this once, including renames which do not signify a panel link.
+        hh = hh.map(lambda i: cell["renamed"].get(i, i))
         plot = num["s16cq02"].map(format_id) + "_" + num["s16cq03"].map(format_id)
         raw = pd.DataFrame({"i": hh, "plot_id": plot, "Quantity": cell["q"],
                             "HarvestStatusCode": gate, "HarvestStatus": label})
@@ -175,7 +179,8 @@ class TestOracle:
         # Report a count only, so a failing assertion includes no household keys.
         actual = records(observed)
         source = records(raw[have])
-        assert sum((source - actual).values()) == sum((actual - source).values()) == 0
+        unmatched = sum((source - actual).values()) + sum((actual - source).values())
+        assert unmatched == 0
         if late:
             # These observation tokens encode the original unfiltered position.
             pos = observed.production_obs.str.rsplit(":", n=1).str[-1].astype(int)
