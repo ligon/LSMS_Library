@@ -876,7 +876,7 @@ French names (with a handful of preserved local-language entries for
 which a follow-up =u= table could be added if the harmonization plan
 requires it).
 
-** Curated raw keys also support the Original view (GH #926)
+** Curated raw keys and refusal of the ambiguous Original reversal (GH #926, GH #787)
 
 =food_acquired(labels='Original')= attempts to reverse the many-to-one country
 crosswalk (`Original Label -> Preferred Label`). Because both damaged and clean
@@ -900,11 +900,10 @@ default output alone.
 *Held-release check, 2026-12-07 (GH #926).*
 All 49 retained damaged product keys occur in the registered 2018-19 S07B, on 35,460 of 107,269 source records.
 Deleting those rows removes those exact lookup hits but leaves the product-label projection after the 2018-19 decode unchanged.
-The registered 2021-22 S07B has no product string changed by that decoder, but the country-wide reverse =Original= lookup still selects 29 of the older damaged spellings on its actual preferred product inputs (13,912 positive-consumption source records).
-The same projection selects 34 such spellings in 2018-19 (12,963 positive-consumption source records).
+The registered 2021-22 S07B has no product string changed by that decoder, whereas a last-row-wins reverse =Original= lookup would have selected 29 of the older damaged spellings on its actual preferred product inputs (13,912 positive-consumption source records) and 34 such spellings in 2018-19 (12,963 positive-consumption source records) -- precisely why =labels='Original'= is refused under the 2026-12-27 ruling rather than fabricating per-row raw spellings by table row order.
 These are source-record projections, not counts of served rows after reshape and aggregation.
 The older-wave NSU release comparison found no changed factor when those 49 keys or the one key in the invented stem case were omitted.
-Neither result changes the encoding or the supported =Original= display.
+Neither result changes the forward encoding or the retention of the 49 curated raw keys.
 
 * The =u= sentinel: a quantity recorded with no unit (GH #842 / #847)
 

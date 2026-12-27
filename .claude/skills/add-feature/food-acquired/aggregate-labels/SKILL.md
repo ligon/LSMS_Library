@@ -26,8 +26,8 @@ then bare **`'Aggregate'`** (both spellings are in use) — builds a
 `False` elsewhere incl. `food_acquired` → rename only, preserving per-`u`/`s`
 rows. `Price` is never summed. `labels=None`/`'Preferred'` is a no-op.
 
-Two read-path reports, both fatal under `LSMS_LABELS_STRICT=1`. Read
-`docs/guide/label-selection.md` for the fields.
+Read-path diagnostics and refusal on scalar `labels=` (see
+`docs/guide/label-selection.md` for the fields):
 
 - A `j` the column does not label passes through unrenamed:
   `LabelPassThroughWarning`, `attrs['labels_unmatched']` (fatal under `LSMS_LABELS_STRICT=1`).

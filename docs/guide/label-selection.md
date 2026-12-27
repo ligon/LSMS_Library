@@ -195,9 +195,10 @@ Mali `Code` 69, Nigeria `Aggregate` 1 (and its wave columns `2011Q1` 37,
 `2013Q1` 40, `2016Q1` 42, `2019Q1` 42 and `2012Q3` 1),
 Ethiopia `2015-16` 1, Malawi `2016-17` 1, Uganda and Tanzania 0. Most are
 several raw spellings of one Preferred Label, reversed into a display
-column. Niger's 49 curated damaged keys are kept by the ruling, so
-`labels='Original'` still serves the damaged spelling where it is the last
-row. At that commit the one conflict on a curated bucket column was
+column. Niger's 49 curated damaged keys are kept by the ruling for forward
+lookup (`Original Label -> Preferred Label`) and older-wave NSU stem matching,
+while reversing `labels='Original'` on served ambiguous labels is refused with
+`LabelAmbiguousError`. At that commit the one conflict on a curated bucket column was
 Nigeria's `Unground Ogbono` (food code 142 `Unground Ogbono`, crop code 3190
 `Ogbono`); `tests/test_food_labels.py` keeps it as a fixture case.
 Mali's `Code` has 71 such labels since 2026-12-24, tea among them: the household

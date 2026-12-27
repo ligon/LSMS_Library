@@ -5912,10 +5912,11 @@ class Country:
         value ``X`` resolves to the column ``'X Label'`` (first) or bare
         ``'X'`` of ``food_items`` / ``harmonize_food`` under
         :attr:`categorical_mapping`, keyed on ``'Preferred Label'`` (the
-        served ``j``).  So every TEXT column of the crosswalk is selectable
-        -- ``'Original'`` on the EHCVM countries, per-wave columns such as
-        ``'2004-05'`` on Malawi, ``'FTC'`` on Tanzania -- not only
-        ``'Aggregate'``; the bare fallback is documented in
+        served ``j``).  So every TEXT column of the crosswalk that is
+        well-defined on the served ``Preferred Label`` values is selectable
+        -- e.g. ``'Demand'`` on Nigeria, ``'GD Category'`` on Malawi,
+        ``'FTC'`` on Tanzania -- not only ``'Aggregate'``; the bare fallback
+        is documented in
         ``.claude/skills/add-feature/food-acquired/aggregate-labels/SKILL.md``.
         A **numeric** column (``Code``, ``FTC Code``, ``FDC ID``, a float
         year column) is NOT a label and is refused with
@@ -14163,24 +14164,14 @@ class LabelPassThroughError(RuntimeError):
 
 
 class LabelAmbiguousWarning(RuntimeWarning):
-    """``labels=X`` renamed a ``j`` whose Preferred Label has MORE THAN ONE
-    distinct target in column ``X`` (GH #787 item 1, #926; ruling R15 (a),
-    @ligon 2026-12-11).
+    """Historical warning from R15 (a) (@ligon 2026-12-11, GH #787 / #926),
+    retained for backward API and warning-filter compatibility.
 
-    The served target is the crosswalk's LAST row for that Preferred Label --
-    row order chose it, not a curation decision -- and that is unchanged; the
-    warning and ``result.attrs['labels_ambiguous']`` say which labels, which
-    targets and how many rows.
-
-    A sibling of :class:`LabelPassThroughWarning`, not a subclass: a pass-
-    through leaves a ``j`` UNRENAMED, an ambiguity renames every ``j`` but
-    to a target the table does not determine, and a caller filtering one
-    (``warnings.simplefilter("error", LabelPassThroughWarning)``) must not
-    catch the other.  Both are made fatal by the one ``LSMS_LABELS_STRICT``
-    lever (:class:`LabelAmbiguousError`), as Site I's ``NullIndexKeyWarning``
-    shares ``LSMS_READ_STRICT`` with ``NullReadWarning``: they are two
-    readings of one concern, a ``labels=`` answer the crosswalk does not
-    fully determine.
+    Superseded on 2026-12-27: :meth:`Country._relabel_j` now raises
+    :class:`LabelAmbiguousError` unconditionally whenever a served
+    ``Preferred Label`` maps to more than one distinct target in column ``X``
+    (carrying the structured report on ``err.report``).  Remains a sibling of
+    :class:`LabelPassThroughWarning`, not a subclass.
     """
 
 
@@ -14292,19 +14283,19 @@ def _audit_label_pass_through(j_values, rdict: dict, *, country: str,
 
 def _audit_label_ambiguity(j_values, keys, targets, rdict: dict, *,
                            country: str, labels: str, column: str,
-                           n_examples: int = 10) -> dict | None:
-    """Report the served ``j`` whose Preferred Label has more than one target.
+                           n_examples: int = 10) -> None:
+    """Refuse with :class:`LabelAmbiguousError` if any served ``j`` has more
+    than one distinct target in *column*.
 
     *keys* / *targets* are the crosswalk's surviving ``(Preferred Label,
     target)`` pairs in table order (blank keys and targets already removed,
-    exactly as ``rdict`` was built from them), and *rdict* is the rename map
-    actually applied -- so ``rdict[label]`` is the served target, the LAST
-    surviving row's.  Pure reporting: never chooses, renames or drops.
+    exactly as ``rdict`` was built from them), and *rdict* holds the last-row
+    candidate ``rdict[label]`` recorded as ``served`` in the conflict report.
 
     Returns ``None`` when no SERVED ``j`` is ambiguous (a conflict confined to
     a label the frame does not carry changes nothing served, exactly as a
-    fully covered axis emits no pass-through report).  Otherwise the dict
-    :meth:`Country._relabel_j` stamps on ``attrs['labels_ambiguous']``::
+    fully covered axis emits no pass-through report).  Otherwise raises
+    :class:`LabelAmbiguousError` with ``err.report`` set to::
 
         {'labels': 'Original', 'column': 'Original Label',
          'n_ambiguous': 2, 'n_values': 76, 'rows': 1234, 'row_share': 0.05,
