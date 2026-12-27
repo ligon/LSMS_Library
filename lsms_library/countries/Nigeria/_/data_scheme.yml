@@ -741,7 +741,7 @@ Data Scheme:
     # quarter (2010Q3 / 2012Q3 / 2015Q3 / 2018Q3 / 2023Q3), matching
     # plot_features; plot_id aligns with crop_production via format_id.
     # Country-level script (_/plot_inputs.py) reshapes the per-acquisition-
-    # channel modules into one row per input applied to a plot ->
+    # channel modules into plot input rows (line exceptions below) ->
     # materialize: make.  Stores REPORTED item-level fields ONLY -- no
     # seed_kg / nitrogen_kg conversion, no inorganic/organic any-use flags,
     # no fertilizer totals (those are transformations over these rows).
@@ -753,7 +753,7 @@ Data Scheme:
     # crop_production resolves crops via harmonize_food).  `crop` (index)
     # is the seed's crop on the shared harmonize_food Preferred Label (so
     # seed rows join food_acquired.j / crop_production.crop); non-seed
-    # crop-agnostic inputs carry crop = 'n/a'.  u is normalized to the
+    # crop-agnostic inputs carry crop = '(not crop-specific)'. u is normalized to the
     # shared `u` table base labels (chemicals: Kg/g/l/cl; animal traction:
     # days).
     #
@@ -773,14 +773,25 @@ Data Scheme:
     # input_obs (GH #2351) is the canonical input-observation level: the seed
     # line.  Several crop codes share one label (yams 1120-1124) and the W1-W3
     # roster can repeat a code on a plot.  reported:crop_id:<cropid> in W1-W3,
-    # reported:crop_code:<code> in W4/W5; other inputs have one row per plot
-    # and carry unresolved_observation.  Sum over it for a plot-crop total.
+    # reported:crop_code:<code> in W4/W5. Each typed W3 e-wallet purchase
+    # is row:<DVC fingerprint>:<zero-based position>/field:s11dq5c1.
+    # The other nonseed rows carry unresolved_observation. Combine only
+    # amounts known to be in the same unit.
     index: (t, i, plot_id, input, crop, input_obs)
     Quantity: float
     u: str
     Purchased: bool
     Quantity_purchased: float
     Improved: bool
+    # W1–W3 fertilizer only. Purchase quantities can differ in unit
+    # from use. The naira bill excludes transport and financing. A
+    # two-source bill requires both amounts (GH #2390).
+    Unit_purchased:
+      type: str
+      optional: true
+    Value_purchased:
+      type: float
+      optional: true
     materialize: make
 
   food_coping:

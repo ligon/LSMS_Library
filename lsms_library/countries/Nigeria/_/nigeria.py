@@ -2150,6 +2150,12 @@ FERT_TYPE_LABELS = {'npk': INPUT_NPK, 'urea': INPUT_UREA,
 W2_FREE_FERT_KEY = 'Nigeria::plot_inputs::w2-free-fertilizer-hundredths'
 #: Positive amounts with no type answer: not served (rows: 0).
 FERT_UNTYPED_KEY = 'Nigeria::plot_inputs::fertilizer-untyped-not-served'
+FERT_PAYMENT_KEY = 'Nigeria::plot_inputs::fertilizer-payment-sum'
+
+# GH #2390. W3 Q12 and Q24 exclude the e-wallet purchase. Keep its answers
+# on their own line, even where the ordinary purchase has the same type.
+W3_EWALLET = dict(type='s11dq5b', qty='s11dq5c1', unit='s11dq5c2',
+                  value='s11dq5d', purchased=True)
 
 #: W1-W3 fertilizer, one type answer and one amount per acquisition channel
 #: (left over, free, first and second purchase): {folder: (file under Data/,
@@ -2163,21 +2169,22 @@ FERT_LONG_SOURCES = {
     '2010-11': ('Post Planting Wave 1/Agriculture/sect11d_plantingw1.dta', [
         dict(type='s11dq3', qty='s11dq4', unit=None, purchased=False),
         dict(type='s11dq7', qty='s11dq8', unit=None, purchased=False),
-        dict(type='s11dq14', qty='s11dq15', unit=None, purchased=True),
-        dict(type='s11dq25', qty='s11dq26', unit=None, purchased=True),
+        dict(type='s11dq14', qty='s11dq15', unit=None, purchased=True, value='s11dq18'),
+        # W1 form pp. 17–18. The Q29 variable label names seed transport in error.
+        dict(type='s11dq25', qty='s11dq26', unit=None, purchased=True, value='s11dq29'),
     ]),
     '2012-13': ('Post Planting Wave 2/Agriculture/sect11d_plantingw2.dta', [
         dict(type='s11dq3', qty='s11dq4', unit=None, purchased=False),
         dict(type='s11dq7', qty='s11dq8', unit=None, purchased=False,
              derivation=W2_FREE_FERT_KEY),
-        dict(type='s11dq15', qty='s11dq16', unit=None, purchased=True),
-        dict(type='s11dq27', qty='s11dq28', unit=None, purchased=True),
+        dict(type='s11dq15', qty='s11dq16', unit=None, purchased=True, value='s11dq19'),
+        dict(type='s11dq27', qty='s11dq28', unit=None, purchased=True, value='s11dq29'),
     ]),
     '2015-16': ('secta11d_harvestw3.dta', [
         dict(type='s11dq3', qty='s11dq4a', unit='s11dq4b', purchased=False),
         dict(type='sect11dq7', qty='sect11dq8a', unit='sect11dq8b', purchased=False),
-        dict(type='s11dq15', qty='s11dq16a', unit='s11dq16b', purchased=True),
-        dict(type='s11dq27', qty='s11dq28a', unit='s11dq28b', purchased=True),
+        dict(type='s11dq15', qty='s11dq16a', unit='s11dq16b', purchased=True, value='s11dq19'),
+        dict(type='s11dq27', qty='s11dq28a', unit='s11dq28b', purchased=True, value='s11dq29'),
     ]),
 }
 
@@ -2220,6 +2227,22 @@ def _fert_untyped(df, ch):
     return (q.fillna(0) > 0) & ~_fert_answered(df[ch['type']])
 
 
+def derive_fertilizer_payment_sum(bills):
+    """Total in naira only if every purchase of this type has a payment.
+
+    A recorded zero counts. A partial sum would understate the purchase.
+    """
+    return bills.sum(min_count=max(1, len(bills)))
+
+
+def _fert_number(df, dec, column):
+    """Require an amount rather than the label of a coded answer."""
+    if not all(column in frame and pd.api.types.is_numeric_dtype(frame[column])
+               for frame in (df, dec)):
+        raise FertilizerChannelError(f'plot_inputs fertilizer: expected numeric {column}')
+    return df[column].astype('Float64')
+
+
 def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
     """Build fertilizer rows for waves where each acquisition channel
     records a fertilizer TYPE code + a single quantity/unit (W1/W2/W3).
@@ -2245,9 +2268,11 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
 
     df  : raw frame (convert_categoricals=False; numeric type/qty codes).
     dec : decoded frame (convert_categoricals=True; type and unit LABELS).
-    channels : list of dicts {qty, unit, type, purchased}.
+    channels : list of dicts {qty, unit, type, purchased}, optionally with
+    the payment column in `value` on each purchase channel (GH #2390).
     Returns DataFrame [i, plot, input, crop, Quantity, u, Purchased,
-    Quantity_purchased, Improved].
+    Quantity_purchased, Improved]. When payment fields are specified, also
+    return Unit_purchased and Value_purchased. Use may be in another unit.
     """
     i = df[hhid].apply(format_id)
     plot_id = df[plot].apply(format_id)
@@ -2262,6 +2287,7 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
             + _name_lines(base, repeated, {'i': 'household', 'plot_id': 'plot'}))
 
     # Build a per-channel long frame, then split by resolved type label.
+    bills = any(ch.get('value') for ch in channels)
     chan_frames = []
     for ch in channels:
         where = f"plot_inputs fertilizer {ch['type']}/{ch['qty']}"
@@ -2301,12 +2327,20 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
                           where=f"plot_inputs fertilizer {ch['unit']}")
              if ch.get('unit') and ch['unit'] in dec.columns
              else pd.Series('Kg', index=df.index, dtype='string'))
-        chan_frames.append(pd.DataFrame({
+        part = pd.DataFrame({
             'i': base['i'].values, 'plot_id': base['plot_id'].values,
             'type': typ.values, 'qty': q.values, 'u': u.values,
             'purchased': bool(ch.get('purchased', False)),
             'derivation': pd.Series(key, index=df.index, dtype='string').values,
-        }, index=df.index))
+        }, index=df.index)
+        if bills and ch.get('purchased'):
+            if not ch.get('value') or (ch.get('unit') and ch['unit'] not in dec):
+                raise FertilizerChannelError(f'{where}: missing payment or unit column')
+            part['payment'] = _fert_number(df, dec, ch['value'])
+            # W1/W2 specify kg in the question. Do not infer a unit on
+            # a blank amount. W3 has its own unit answers.
+            part['purchase_unit'] = u if ch.get('unit') else u.where(q.notna())
+        chan_frames.append(part)
     if not chan_frames:
         return pd.DataFrame(columns=['i', 'plot_id', 'input', 'crop', 'Quantity',
                                      'u', 'Purchased', 'Quantity_purchased',
@@ -2318,7 +2352,7 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
     # positive purchased-channel quantity.  A row whose Quantity takes an amount
     # a channel rule produced carries that rule's key (summed with a purchase
     # or not); the column exists only where a channel has a rule.
-    stamps = any(ch.get('derivation') for ch in channels)
+    stamps = bills or any(ch.get('derivation') for ch in channels)
     recs = []
     for (i_, p_, typ), g in long.groupby(['i', 'plot_id', 'type']):
         gg = g[g['qty'].notna() & (g['qty'] > 0)]
@@ -2343,19 +2377,49 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
                'Quantity': qty, 'u': uu, 'Purchased': purchased,
                'Quantity_purchased': pqsum, 'Improved': pd.NA}
         if stamps:
-            from lsms_library.derivations import MULTI_SEP
-            keys = sorted(set(used['derivation'].dropna()))
-            rec['Derivation'] = MULTI_SEP.join(keys) if keys else pd.NA
+            from lsms_library.derivations import union_keys
+            rec['Derivation'] = union_keys(used['derivation'])
+        if bills:
+            purchases = g.loc[g['purchased']]
+            units = purchases['purchase_unit'].dropna().unique()
+            if len(units) > 1:
+                raise FertilizerChannelError(
+                    'plot_inputs fertilizer: cannot sum purchases in different units')
+            rec['Unit_purchased'] = units[0] if len(units) else pd.NA
+            total = derive_fertilizer_payment_sum(purchases['payment'])
+            rec['Value_purchased'] = total
+            if len(purchases) > 1 and pd.notna(total):
+                rec['Derivation'] = union_keys([rec['Derivation'], FERT_PAYMENT_KEY])
         recs.append(rec)
     out = pd.DataFrame.from_records(recs)
     if len(out):
         if stamps:
             out['Derivation'] = out['Derivation'].astype('string')
+        if bills:
+            out['Value_purchased'] = out['Value_purchased'].astype('Float64')
+            out['Unit_purchased'] = out['Unit_purchased'].astype('string')
         out['Quantity'] = out['Quantity'].astype('Float64')
         out['Quantity_purchased'] = out['Quantity_purchased'].astype('Float64')
         out['u'] = out['u'].astype('string')
         out['Purchased'] = out['Purchased'].astype('boolean')
         out['Improved'] = out['Improved'].astype('boolean')
+    return out
+
+
+def w3_ewallet_rows(raw, dec, source_ref):
+    """One separately keyed purchase and use per typed W3 e-wallet answer."""
+    if not isinstance(source_ref, str) or not re.fullmatch(
+            r'dvc:secta11d_harvestw3\.dta:[0-9a-f]{64}', source_ref):
+        raise FertilizerChannelError('W3 e-wallet lines require the secta11d release sidecar')
+    out = fert_rows_long_typed(raw, dec, 'hhid', 'plotid', [W3_EWALLET], FERT_TYPE_LABELS)
+    if out.empty:
+        return out
+    # Positions in the complete file, before any filter or sorting.
+    plots = _fert_line_index(raw, '2015-16').droplevel('t')
+    pos = plots.get_indexer(pd.MultiIndex.from_frame(out[['i', 'plot_id']]))
+    if (pos < 0).any():
+        raise FertilizerChannelError('W3 e-wallet line has no source plot')
+    out['input_obs'] = [f'row:{source_ref}:{p}/field:s11dq5c1' for p in pos]
     return out
 
 
@@ -2403,12 +2467,29 @@ def inputs_w2_free_fertilizer_hundredths(wave):
     return trace.sort_index()
 
 
+def inputs_fertilizer_payment_sum(wave):
+    """Both commercial purchases of one type, including incomplete pairs."""
+    raw, dec, channels = _fert_long_lines(wave)
+    purchases = [ch for ch in channels if ch['purchased']]
+    left, right = (dec[ch['type']].map(_fert_type_label).map(FERT_TYPE_LABELS)
+                   for ch in purchases)
+    paired = left.notna() & left.eq(right)
+    cols = ['hhid', 'plotid'] + [ch[k] for ch in purchases
+                               for k in ('type', 'qty', 'unit', 'value') if ch.get(k)]
+    trace = raw.loc[paired, cols].copy()
+    trace['complete'] = trace[[ch['value'] for ch in purchases]].notna().all(axis=1)
+    trace.index = _fert_line_index(trace, wave, left.loc[paired].rename('input'))
+    return trace.sort_index()
+
+
 def inputs_fertilizer_untyped_not_served(wave):
     """The W1-W3 fertilizer lines with a positive amount and no type answer,
     which `fert_rows_long_typed` does not serve: the whole source line, under
     its own variable names, once per such channel (`channel` names the amount's
     variable).  The predicate is the build's own (`_fert_untyped`)."""
     raw, _, channels = _fert_long_lines(wave)
+    if wave == '2015-16':
+        channels = [*channels, W3_EWALLET]
     parts = []
     for ch in channels:
         hit = raw.loc[_fert_untyped(raw, ch)].copy()
@@ -2445,6 +2526,18 @@ def fert_rows_wide_typed(df, dec, hhid, plot, specs):
             'Quantity_purchased': pd.Series(pd.NA, index=df.index, dtype='Float64').values,
             'Improved': pd.Series(pd.NA, index=df.index, dtype='boolean').values,
         }, index=df.index)
+        if sp.get('purchase_qty'):
+            bought = _fert_number(df, dec, sp['purchase_qty'])
+            unit = sp['purchase_unit']
+            if unit not in dec:
+                raise FertilizerChannelError(f'plot_inputs fertilizer: no column {unit}')
+            piece['Purchased'] = bought.gt(0)
+            piece['Quantity_purchased'] = bought
+            piece['Unit_purchased'] = _canon_units(
+                dec[unit], canon=_canon_input_unit, where=f'plot_inputs fertilizer {unit}')
+            piece['Value_purchased'] = _fert_number(df, dec, sp['value'])
+            if ((bought.notna() | piece['Value_purchased'].notna()) & q.isna()).any():
+                raise FertilizerChannelError('W3 organic purchase without its use row')
         # keep rows where the type's quantity was recorded (>0 or non-null)
         piece = piece[piece['Quantity'].notna()]
         pieces.append(piece)
@@ -2520,8 +2613,8 @@ def assemble_plot_inputs(t, parts):
     """Concatenate the per-module row frames for one wave, attach `t`, and set
     the (t, i, plot_id, input, crop, input_obs) index.  A repeated key raises.
 
-    `input_obs` names each seed line (GH #2351).  A part with no such column
-    (every input but seed: one row per plot) is given CROP_OBS_NA; a seed line
+    `input_obs` names each seed line (GH #2351) and W3 e-wallet answer
+    (GH #2390). A part with no such column is given CROP_OBS_NA. A line
     whose token is missing is refused.
 
     Constructors carry `_crop_label` separately from their legacy crop key.
@@ -2530,6 +2623,7 @@ def assemble_plot_inputs(t, parts):
     """
     parts = [p for p in parts if p is not None and len(p)]
     payload = ['Quantity', 'u', 'Purchased', 'Quantity_purchased', 'Improved']
+    payload += [c for c in ('Unit_purchased', 'Value_purchased') if any(c in p for p in parts)]
     grain = ['i', 'plot_id', 'input', 'crop', 'input_obs']
     cols = grain + payload
     if not parts:

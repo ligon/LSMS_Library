@@ -2103,16 +2103,47 @@ Nigeria::plot_inputs::w2-free-fertilizer-hundredths:
   contents: Nigeria/_/CONTENTS.org, "2012-13 free fertilizer is read in hundredths of a kilogram"
   since: '2026-12-23'
 
+Nigeria::plot_inputs::fertilizer-payment-sum:
+  waves: ['2010-11', '2012-13', '2015-16']
+  columns: [Value_purchased]
+  rows: {t: ['2010Q3', '2012Q3', '2015Q3']}
+  rule: >-
+    When both commercial sources report the same fertilizer type on a
+    plot, add their recorded payments in naira. A zero is an answer.
+    Leave the total blank if either bill is missing. The key marks
+    completed sums only. The inputs include the incomplete pairs too.
+    Transport, financing and W3's separate e-wallet purchase are excluded.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_fertilizer_payment_sum
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_fertilizer_payment_sum
+  raw_variables:
+    - 2010-11 hhid, plotid, s11dq14, s11dq15, s11dq18, s11dq25, s11dq26, s11dq29
+    - 2012-13 hhid, plotid, s11dq15, s11dq16, s11dq19, s11dq27, s11dq28, s11dq29
+    - 2015-16 hhid, plotid, s11dq15, s11dq16a, s11dq16b, s11dq19, s11dq27, s11dq28a, s11dq28b, s11dq29
+  assumptions:
+    - text: >-
+        Q29 is the second fertilizer purchase value even in W1, where the
+        variable label mentions seed transport. The commercial purchase
+        questions refer to distinct sources.
+      basis: questionnaire
+      evidence: >-
+        Agriculture Section 11D, W1 planting form pp. 17–18 (transport at
+        Q27), W2 planting pp. 20–22 and W3 harvest pp. 24–26. W3 Q12
+        and Q24 exclude the e-wallet subsidy. Maintainer ruling on
+        2026-12-27 (GH #2390).
+  validated_against: >-
+    Both payment answers on the matching source rows in the three files.
+  contents: Nigeria/_/CONTENTS.org, "Fertilizer purchases (GH #2390)"
+  since: '2026-12-27'
+
 Nigeria::plot_inputs::fertilizer-untyped-not-served:
   waves: ['2010-11', '2012-13', '2015-16']
-  columns: [Quantity, Quantity_purchased, Purchased]
+  columns: [Quantity, Quantity_purchased, Purchased, Unit_purchased, Value_purchased]
   rows: 0
   rule: >-
     A DELETION.  A positive fertilizer amount whose channel has no type
-    answer is not served: plot_inputs rows are one per (plot, input), and the
-    line does not say which input.  The line answers yes to fertilizer use and
-    to its channel and records the amount; only the type is blank.  10 lines
-    in 2010-11, 5 in 2012-13 and 2 in 2015-16; fert_rows_long_typed warns with
+    answer is not served. The line does not identify the input.
+    There are 10 lines in 2010-11, 5 in 2012-13 and 3 in 2015-16, including
+    one e-wallet purchase (GH #2390).  fert_rows_long_typed warns with
     each one named (FertilizerChannelWarning), and derivation_inputs returns
     them, by the build's own predicate.
   function: lsms_library.countries.Nigeria._.nigeria:fert_rows_long_typed
@@ -2120,21 +2151,22 @@ Nigeria::plot_inputs::fertilizer-untyped-not-served:
   raw_variables:
     - 2010-11 sect11d_plantingw1 hhid, plotid and type/amount s11dq3/s11dq4, s11dq7/s11dq8, s11dq14/s11dq15, s11dq25/s11dq26
     - 2012-13 sect11d_plantingw2 hhid, plotid and type/amount s11dq3/s11dq4, s11dq7/s11dq8, s11dq15/s11dq16, s11dq27/s11dq28
-    - 2015-16 secta11d_harvestw3 hhid, plotid and type/amount s11dq3/s11dq4a, sect11dq7/sect11dq8a, s11dq15/s11dq16a, s11dq27/s11dq28a
+    - 2015-16 secta11d_harvestw3 hhid, plotid and type/amount s11dq3/s11dq4a, sect11dq7/sect11dq8a, s11dq15/s11dq16a, s11dq27/s11dq28a, s11dq5b/s11dq5c1
   assumptions:
     - text: >-
         an amount whose type is not recorded is kept out rather than served
-        under a guessed input.  The 12 purchases among them cost 80-160 naira
+        under a guessed input.  The 12 ordinary purchases cost 80-160 naira
         per kg, the price of NPK and urea in these waves, so most are probably
         inorganic fertilizer, but the line does not say which, and the
         nitrogen share depends on it.
       basis: modelling-choice
       evidence: >-
-        Ruling of the maintainer, 2026-12-23 (GH #2373); the 17 lines and what
-        each records are listed in Nigeria/_/CONTENTS.org, "Amounts with no
-        type answer".
+        Rulings of the maintainer on 2026-12-23 (GH #2373, 17 ordinary
+        lines) and 2026-12-27 (GH #2390, one e-wallet line). See
+        Nigeria/_/CONTENTS.org, "Amounts with no type answer" and
+        "Fertilizer purchases".
   validated_against: >-
     The lines derivation_inputs returns are the lines the build's warning
-    counts: 10 / 5 / 2 by wave.
+    counts: 10 / 5 / 3 by wave.
   contents: Nigeria/_/CONTENTS.org, "Amounts with no type answer"
   since: '2026-12-23'
