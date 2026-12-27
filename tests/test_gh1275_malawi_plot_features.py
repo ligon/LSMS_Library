@@ -81,7 +81,9 @@ def test_older_wave_area_rule_and_ownership(modern_area, monkeypatch):
     files, calls = modern_area
     out = _run(monkeypatch)
     assert list(out.index.names) == ['t', 'i', 'plot_id'] and out.index.is_unique
-    assert sorted(calls) == sorted(files)  # both covers and both C/D pairs, once each
+    # Both covers and both C/D pairs. ihps24_refreshed also reads the
+    # panel cover independently to validate the refreshment bridge.
+    assert sorted(calls) == sorted([*files, f'{PN}/hh_mod_a_filt_24.dta'])
     rows = out.droplevel('t')
     assert set(rows.index) == {('cs-24-shared', '1_1'), ('cs-24-own', '1_1'), ('cs-24-own', '1_2'),
                                ('cs-24-own', '2_1'), ('retained', '1_1')}

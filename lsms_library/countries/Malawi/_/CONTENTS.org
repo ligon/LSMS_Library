@@ -8946,6 +8946,9 @@ They belong to 12 households already represented and 12 more households,
 bringing coverage from 11,004 to 11,016.  =nb_plots= counts the added
 plots.  =farm_size= and all area fields on previously served plots stay
 unchanged.  Of the 21,654 plot keys, 21,157 now match =plot_inputs=.
+That includes all 29 previously unmatched rainy input keys in the
+current release.  The remaining 9,736 unmatched input keys are all
+=Farm-level=, the household records without a plot.
 
 * 2026-12-11 -- 2024-25 livestock: Module R1, and code 318 served as =Other= (GH #1275, R22 a)
 
