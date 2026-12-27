@@ -5668,7 +5668,8 @@ positive quantities stay unkeyed (a recorded "no harvest" with a quantity, which
 does not adjudicate).  The answer is attached after the shared =niger.py= tail (by position
 in 2018-19, by the line's =production_obs= token in 2021-22), so =niger.py=, shared with the
 ECVMA waves, is not edited and their fingerprints do not move.  The ECVMA waves ask no such
-question.  =inputs_harvest_to_date= in =2018-19/_/mapping.py= serves both waves.  Measured
+16C question. See the separate 2014-15 ECVMA question 2E.7d above.
+=inputs_harvest_to_date= in =2018-19/_/mapping.py= serves both waves.  Measured
 2026-12-21 on the held s16c files.
 
 
