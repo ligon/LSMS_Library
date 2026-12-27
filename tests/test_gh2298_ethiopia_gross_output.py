@@ -893,9 +893,10 @@ def test_past_subtotals_at_the_recorded_household_crops(served):
         # Only one comparison depended on it, a shortfall.
         if wave == W2:
             affected = fields[s9.ph_s9q04_b.eq(6)]
-            kurbet = cp.xs(W2, level='t').index.get_level_values('u') == 'Kurbet'
-            assert int(kurbet.sum()) in (0, 3)
-            prior = int(not kurbet.any())
+            units = cp.xs(W2, level='t').index.get_level_values('u')
+            kurbet = int(pd.Series(units).eq('Kurbet').sum())
+            assert kurbet in (0, 3)
+            prior = int(kurbet == 0)
             legacy = compared[compared.index.isin(affected)]
             assert len(affected) == 3 and len(legacy) == prior
             assert int(legacy.past_uses_minus_harvest.lt(0).sum()) == prior
