@@ -1366,3 +1366,11 @@ def inputs_planned_crop_sales_crop_code_from_text(wave):
     out = inputs_crop_disposition_crop_code_from_text(wave)
     out = out.assign(plot_id=_planned_crop_sales.FARM_LEVEL)
     return out.set_index('plot_id', append=True).reorder_levels(['t', 'i', 'plot_id', 'crop'])
+
+
+from lsms_library.ehcvm_transfers import private_transfers as _transfers  # noqa: E402
+
+
+def private_transfers(df):
+    """Join the household questions to the numbered cash receipts (#2276)."""
+    return _transfers(df, 'Burkina_Faso', '2021-22')

@@ -666,3 +666,11 @@ def inputs_unknown_manure_total(wave='2021-22'):
                                                      household_id=country['ehcvm21_i'])
     return unknown_manure_total_inputs(country['applied_s16b_lines'](raw, household), s16a,
                                        wave)
+
+
+from lsms_library.ehcvm_transfers import private_transfers as _transfers  # noqa: E402
+
+
+def private_transfers(df):
+    """Join the household questions to the numbered cash receipts (#2276)."""
+    return _transfers(df, 'Mali', '2021-22')
