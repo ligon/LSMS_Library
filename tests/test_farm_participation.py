@@ -717,6 +717,14 @@ class TestEhcvmScreens:
         monkeypatch.setitem(eh._RELEASES, key, eh._RELEASES[key]._replace(groups=()))
         assert original and fingerprint(paths) != original
 
+    def test_shared_livestock_card_reaches_eaci(self, monkeypatch):
+        from lsms_library import _build_registry, _participation_files
+        fingerprint = _build_registry.framework_imports_fingerprint.__wrapped__
+        paths = (str(countries_root() / 'Mali/2017-18/_/mapping.py'),)
+        original = fingerprint(paths)
+        monkeypatch.setitem(_participation_files.FRENCH_ANIMALS, '1', 'changed')
+        assert original and fingerprint(paths) != original
+
 
 def test_mali_parcel_copies_retain_missing_positions_and_agree_with_covers():
     from lsms_library.local_tools import get_formatting_functions

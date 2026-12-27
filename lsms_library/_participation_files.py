@@ -57,8 +57,11 @@ FRENCH_ANIMALS = {
 }
 
 
-def livestock_labels(screen, var, expected):
+def livestock_labels(screen, var, expected=None):
     """Translate only a reviewed source dictionary, preserving the raw codes."""
+    if expected is None:
+        # Refer to the complete EAC-I card here, inside the build fingerprint.
+        expected = FRENCH_ANIMALS
     if screen.labels.get(var) != expected:
         raise ValueError(f'{TABLE}: review changed value labels of {screen.name}.{var}')
     labels = {**expected, '1': 'Oui', '2': 'Non'}

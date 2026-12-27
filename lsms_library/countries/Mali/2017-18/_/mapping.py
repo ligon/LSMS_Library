@@ -487,8 +487,7 @@ def farm_participation(df):
             raise ValueError('Mali 2017-18 farm_participation: review passage interview results')
     _check_fp_copies(screens)
     for name in (_FP_COVER2, _FP_COPIES):
-        screens[name] = _fp_files.livestock_labels(
-            screens[name], 's8aq00', _fp_files.FRENCH_ANIMALS)
+        screens[name] = _fp_files.livestock_labels(screens[name], 's8aq00')
     questions = [
         _fp.Question('crops', 'current', 'cover', (
             _fp.Source(_FP_COVER1, 's11bq00', absent=()),
