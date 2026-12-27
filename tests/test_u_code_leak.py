@@ -96,6 +96,8 @@ _KNOWN_CLEAN = ["Mali", "Niger", "CotedIvoire", "Guinea-Bissau"]
 #                       '83'/'95', residual ACCEPTED*: absent from
 #                       harmonize_unit, and the source names 31 (1994a-1995)
 #                       and 95 (1997) only as "Other", 37/83 not at all.
+#                       #2457 keeps the codes but stops inferring weights
+#                       for 31 and 95. In 1994b/1995, 95 is inferred (#1061).
 #                       NOT accepted: 1989's 13 raw codes ('1','3',...,'21')
 #                       -- undecoded: which of the held 1989 instrument's
 #                       unit lists the data were entered on is open (code 1
@@ -106,12 +108,10 @@ _KNOWN_CLEAN = ["Mali", "Niger", "CotedIvoire", "Guinea-Bissau"]
 # *ACCEPTED = item-specific / data-entry codes with no label in ANY source
 #  (questionnaire scheme differs from the data coding); documented per-country
 #  and left as codes -- they still yield valid food_expenditures + unitvalue.
-#  They are NOT excluded from kg (GH #962 -- this header used to say "only the
-#  kg aggregate excludes them", which was never the runtime behaviour): an
-#  accepted code is a unit we cannot name, so food_kg_factors gives it an
-#  inferred factor (usually the u-pooled ``unit`` rung) and discloses that in
-#  KgFactorSource; Uganda's eight codes, 24 rows, are all ``unit``.  Only a
-#  NaN u, transformations._U_SENTINELS and ``Value`` get ``none``.  Pinned by
+#  An undecoded unit can still receive an inferred weight (GH #962).
+#  KgFactorSource records the rung. Uganda's eight codes, 24 rows, are
+#  all ``unit``. EthiopiaRHS 31 and 95 have specific evidence for an
+#  "Other" answer and follow the #2457 rule above. General case pinned by
 #  tests/test_962_unit_sentinel.py::test_accepted_residual_code_*.
 #  No food_acquired country now leaks non-accepted unit codes (Layer-2
 #  u-harmonization complete) -- EXCEPT EthiopiaRHS 1989's raw scheme above,

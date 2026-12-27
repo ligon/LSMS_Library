@@ -161,11 +161,12 @@ class _Support:
         self.area_counts = {(area, kind): np.full(len(frame), np.nan)
                             for area in self.areas for kind in ("same", "unknown")}
 
-    def prepare(self, candidate, has_quantity, has_unit):
-        self.eligible = candidate & has_quantity & has_unit
+    def prepare(self, candidate, has_quantity, has_unit, catch_all):
+        self.eligible = candidate & has_quantity & has_unit & ~catch_all
         self.status = np.select(
-            [candidate & ~has_quantity, candidate & ~has_unit, self.eligible],
-            ["missing_quantity", "missing_unit", "no_donor"],
+            [candidate & ~has_quantity, candidate & ~has_unit, candidate & catch_all,
+             self.eligible],
+            ["missing_quantity", "missing_unit", "unit_catch_all", "no_donor"],
             default="missing_payment",
         )
         # GH #2084: the last count column; observe_prior fills it, and it
@@ -447,6 +448,8 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     marks quantity_implausibly_high or quantity_implausibly_low where the
     acquisition's own quantity is one Site Q flags (ruling Q-2084r): such
     an acquisition is left unvalued, as the purchase-gap rung leaves a gap.
+    unit_catch_all identifies an acquisition in a unit recorded only as
+    "other", which the median skips (GH #2457).
 
     by_support reports the unweighted amount and share of all imputed
     money for each selected level and number of prices within a round.

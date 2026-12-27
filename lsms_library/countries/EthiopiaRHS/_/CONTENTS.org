@@ -1367,15 +1367,36 @@ files say (=pyreadstat= value labels of =q36_2b/3b/4b=):
 |   83 | (none)  | (none)  | (none)  | (none)  | 21 (0/21/0/0)    |
 |   95 | (none)  | (none)  | (none)  | =Other= | 57 (0/43/5/9)    |
 
-So 31 and 95 are the source's own catch-all "Other" (its specify text is not
-shipped), and 37/83 carry no label anywhere.  =Codeunit1unit1234.SPS= --
-IFPRI's recode of round-1 unit codes into the unified =unit1234= scheme --
-maps =31=95=, i.e. R1's "Other" is unified 95 "Other".  Deliberately NOT
-relabelled to ='Other'=: that pools two waves' catch-alls into one inferred
-=(j, u)= cell, a semantic choice the issue did not ask for.  Under #962 the
-four are accepted residuals and keep their inferred factor; their rungs are
-unchanged by this fix (=31= unit 82 / item_unit 16; =83= item_unit 21; =95=
-unit 57; =37= none 3).
+We keep the codes separate. Under #962 and #1044, 31 received 82
+=unit= and 16 =item_unit= estimates, 95 received 57 =unit= estimates,
+83 received 21 =item_unit= estimates and 37 had none.
+
+** Weights and median prices on “other” units (GH #2457, 2026-12-26)
+
+The value labels above identify 98 answers coded 31 in 1994a, 1994b
+and 1995 and nine coded 95 in 1997 as “Other”. The free text is absent.
+IFPRI's =Codeunit1unit1234.SPS= maps round one's 31 to unified 95.
+We also treat 95 in 1994b (43 answers) and 1995 (five) as “Other”.
+This is an inference. The distribution of high codes resembles 1997,
+but the two files label only 1–31 and their scheme remains open (#1061).
+
+The decision for these six round and code combinations supersedes the
+weight treatment in #962. The original codes, quantities and 85 reported
+bills (580.80 birr) remain available. Codes 37 and 83 and the separate
+1989 instrument retain their previous treatment. This rule applies to
+food acquisitions only when the survey and round are known.
+
+| Evidence            | Rows | Estimated quantities removed | kg removed | Median estimates removed | Birr removed |
+|---------------------+------+------------------------------+------------+--------------------------+--------------|
+| Round's value label |  107 |                          106 |     108.35 |                       11 |        24.71 |
+| Inferred from recode|   48 |                           45 |      34.46 |                       11 |        17.25 |
+| Total               |  155 |                          151 |     142.82 |                       22 |        41.96 |
+
+The four remaining rows had a weight factor but no estimated quantity.
+Totals use unrounded values. The median comparison runs =median_price=
+alone. The change removes 81 prices per kilogram. Prices in the original
+units, =own_price= and =purchase_gap_median= are unchanged. All 54,750
+other acquisitions keep their weight factors and valuation results.
 
 ** 1989's unit scheme is the 1989 instrument's, not this table's -- and which of its lists applies is open
 =food89.dta= has no unit value labels (=unitcode= is labelled only "Unit

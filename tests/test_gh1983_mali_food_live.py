@@ -93,11 +93,12 @@ def test_eaci_quantity_codes_and_expenditures(tmp_path, monkeypatch):
     total = feature(["Mali"], waves=[wave], basis="total", valuation="median_price")
     assert len(purchases) == len(paid) == 90_885
     assert purchases.Expenditure.sum() == paid.Expenditure.sum() == 152_532_260
-    # After the Q-2084 and Q-2084r quantity checks the previous total
-    # was 223,627,807.30 on 108,506 rows. One imputed row is now absent
-    # and seven change value when 999.9 no longer contributes (#2482).
-    assert len(total) == 108_505
-    assert total.Expenditure.sum() == pytest.approx(223_528_523.96558446, abs=.01)
+    # Q-2084 and Q-2084r previously left XOF 223,627,807.30 on 108,506
+    # rows. Removing the 999.9 codes (#2482) leaves 108,505 rows at
+    # XOF 223,528,523.97. Refusing the median for 2,084 Autre reports
+    # (#2457) removes another 1,747 keys and reduces 337 bills.
+    assert len(total) == 106_758
+    assert total.Expenditure.sum() == pytest.approx(215_290_607.0789216, abs=.01)
     assert total.xs("purchased", level="s").Expenditure.sum() == paid.Expenditure.sum()
 
 

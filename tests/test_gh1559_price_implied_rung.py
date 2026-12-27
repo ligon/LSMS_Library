@@ -321,11 +321,13 @@ def test_a_catch_all_unit_is_never_priced():
     rec = f.attrs[KG_PRICE_IMPLIED_ATTR]
     assert rec["rows"] == 0 and rec["refused_catch_all"] == 6
     assert rec["catch_all_by_unit"] == {"Other (Specify)": 6}
-    # the list is per country: Tanzania names no catch-all, so it is priced
+    # ``Other (Specify)`` is refused in every country, listed or not (issue
+    # 2457); this asserted 6 priced rows while Tanzania was judged by no list
     t = harvest_kg_factors(_frame(_unit_market("Other (Specify)", 3.0)
                                   + _unit_harvests("Other (Specify)"),
                                   country="Tanzania"), price_implied=True)
-    assert t.attrs[KG_PRICE_IMPLIED_ATTR]["rows"] == 6
+    assert t.attrs[KG_PRICE_IMPLIED_ATTR]["rows"] == 0
+    assert t.attrs[KG_PRICE_IMPLIED_ATTR]["refused_catch_all"] == 6
     # a frame naming no country is judged by every country's list
     n = harvest_kg_factors(_frame(_unit_market("Autre", 3.0) + _unit_harvests("Autre")),
                            price_implied=True)
@@ -338,7 +340,7 @@ def test_a_catch_all_unit_is_never_priced():
                      names=["country"])
     g = harvest_kg_factors(feat, price_implied=True)
     by = g["KgFactorSource"].groupby(level="country").agg(lambda x: (x == "price_implied").sum())
-    assert by.to_dict() == {"Malawi": 0, "Tanzania": 6}
+    assert by.to_dict() == {"Malawi": 0, "Tanzania": 0}
 
 
 def test_a_listed_country_is_judged_by_its_own_list_only():
