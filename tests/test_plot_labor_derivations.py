@@ -198,7 +198,9 @@ def test_the_dispatcher_names_the_country_module(monkeypatch):
     monkeypatch.setattr(D, "resolve_callable",
                         lambda spec: (seen.append(spec), lambda wave: wave)[1])
     assert L.plot_labor_inputs("Tanzania", "2020-21") == "2020-21"
-    assert seen == ["lsms_library.countries.Tanzania._.tanzania:plot_labor_inputs"]
+    assert seen == ["lsms_library.countries.Tanzania._.tanzania_nps_labor:plot_labor_inputs"]
+    assert L.plot_labor_inputs("Uganda", "2019-20") == "2019-20"
+    assert seen[-1] == "lsms_library.countries.Uganda._.uganda:plot_labor_inputs"
 
 
 # ---------------------------------------------------------------------------

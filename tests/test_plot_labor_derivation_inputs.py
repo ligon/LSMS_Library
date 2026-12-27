@@ -113,7 +113,17 @@ TZ_SLOT = re.compile(r"ag3a_72[cgk]_\d+")
 
 @pytest.fixture(scope="module")
 def tanzania():
-    return _served("Tanzania"), _inputs("Tanzania")
+    # Keep the exact PR 2200 checks on the original long-rains series.
+    # test_tanzania_nps_labor checks every wave and both seasons.
+    served, inputs = _served("Tanzania"), _inputs("Tanzania")
+    frames = []
+    for frame in (served, inputs):
+        assert set(frame.index.get_level_values("t")) == {
+            "2008-09", "2010-11", "2012-13", "2014-15", "2019-20", "2020-21"}
+        assert set(frame.index.get_level_values("season")) == {"long rains", "short rains"}
+        modern = frame.index.get_level_values("t").isin(["2019-20", "2020-21"])
+        frames.append(frame[modern].xs("long rains", level="season"))
+    return frames
 
 
 def _tanzania_expected(inp):
@@ -161,7 +171,7 @@ def test_tanzania_inputs_carry_both_waves_the_gates_and_the_clamped_cells(tanzan
 def test_tanzania_inputs_reproduce_every_keyed_row(tanzania, key):
     served, inp = tanzania
     expected = _tanzania_expected(inp)
-    # Tanzania holds no "No" beside a positive day count (CONTENTS.org).
+    # These two long-rains series have no No beside a positive day count.
     _assert_reproduced(served, expected, key, ["t", "i", "plot_id", "source"],
                        none_held=key == "::plot_labor::gate-overruled")
     # And the other way: every row the inputs key is served with that key.

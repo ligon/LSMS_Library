@@ -3,7 +3,7 @@
 The NPS-SDD release splits the long-rains family-labor block over two
 files.  ``AG_SEC_3A`` holds the task gates and the worker roster IDs;
 ``AG_SEC_3A_time`` repeats them and adds each member's days and hours per
-day.  The wave script merges only the 30 day slots, one-to-one on
+day.  The wave script checks both seasons, one-to-one on
 ``(sdd_hhid, plotnum)``.
 
 Script tier (data-free): the actual wave script runs on invented frames
@@ -81,9 +81,16 @@ def run_wave(monkeypatch):
                         lambda df, *a, **k: written.append(df.copy(deep=True)))
     reads = []
 
-    def run(sec3a=None, time=None):
+    def run(sec3a=None, time=None, sec3b=None, time3b=None):
+        if sec3b is None:
+            sec3b = _sec3a().rename(columns=lambda c: c.replace('ag3a_', 'ag3b_'))
+            for n in ('03', '10', '18', '15', '25', '28a', '28d'):
+                sec3b['ag3b_' + n] = 1
+        if time3b is None:
+            time3b = _time().rename(columns=lambda c: c.replace('ag3a_', 'ag3b_'))
         frames = {'AG_SEC_3A.dta': _sec3a() if sec3a is None else sec3a,
-                  'AG_SEC_3A_time.dta': _time() if time is None else time}
+                  'AG_SEC_3A_time.dta': _time() if time is None else time,
+                  'AG_SEC_3B.dta': sec3b, 'AG_SEC_3B_time.dta': time3b}
 
         def reader(path, **kwargs):
             reads.append(Path(path).name)
@@ -98,9 +105,12 @@ def run_wave(monkeypatch):
 
 def test_family_days_come_from_the_time_file(run_wave):
     out, reads = run_wave()
-    assert sorted(reads) == ['AG_SEC_3A.dta', 'AG_SEC_3A_time.dta']
-    assert out.index.names == ['t', 'i', 'plot_id', 'source'] and out.index.is_unique
-    assert list(out.columns) == ['PersonDays', 'Wage', 'Derivation']
+    assert sorted(reads) == ['AG_SEC_3A.dta', 'AG_SEC_3A_time.dta', 'AG_SEC_3B.dta', 'AG_SEC_3B_time.dta']
+    assert out.index.names == ['t', 'i', 'plot_id', 'source', 'season'] and out.index.is_unique
+    assert list(out.columns) == ['PersonDays', 'Wage', 'Derivation', 'SourceMember', 'season_year']
+    assert out.season_year.isna().all()
+    assert out.xs('short rains', level='season').PersonDays.sum() == 17
+    out = out.xs('long rains', level='season')
     # GH #2115: the hire No over blank day cells is keyed as the gate's zero,
     # and so (ruling Q5, 2026-12-20) are three family task gates all No over
     # blank slots; GH #2142 (U3): every other served day count is a
@@ -126,6 +136,7 @@ def test_family_days_come_from_the_time_file(run_wave):
 
 def test_hired_rows_are_the_helper_on_sec3a_alone(run_wave):
     out, _ = run_wave()
+    out = out.xs('long rains', level='season')[['PersonDays', 'Wage', 'Derivation']]
     import tanzania
     alone = tanzania.plot_labor_for_wave('2019-20', _sec3a(), dict(hhid='sdd_hhid', plot='plotnum'))
     assert not (alone.index.get_level_values('source') == 'family').any()
@@ -250,7 +261,7 @@ def _disturb(df, col, kind):
 def test_the_full_plot_builds(run_wave):
     a, t = _full()
     out, _ = run_wave(sec3a=a, time=t)
-    assert out.loc[('2019-20', 'H1', '1', 'family'), 'PersonDays'] == 30.0
+    assert out.at[('2019-20', 'H1', '1', 'family', 'long rains'), 'PersonDays'] == 30.0
 
 
 @pytest.mark.parametrize('kind', ['changed', 'blank'])
@@ -276,13 +287,22 @@ def test_every_listed_worker_needs_days(run_wave, day):
         run_wave(sec3a=a, time=t)
 
 
-def test_script_reads_both_sources_by_literal_path():
-    """String-literal reads put both DVC sidecars in the content hash; the
-    short-rains AG_SEC_3B_time is not read."""
+@pytest.mark.parametrize('col', SHARED)
+def test_both_short_rain_files_must_agree(run_wave, col):
+    time = _set(col, 'changed' if col in LABELS else 42)(_time())
+    time = time.rename(columns=lambda c: c.replace('ag3a_', 'ag3b_'))
+    with pytest.raises(AssertionError, match=col.replace('ag3a_', 'ag3b_') + ' disagrees'):
+        run_wave(time3b=time)
+
+
+def test_script_reads_all_four_sources_by_literal_path():
+    """String-literal reads put all four DVC sidecars in the content hash."""
     calls = [node for node in ast.walk(ast.parse(SCRIPT.read_text()))
              if isinstance(node, ast.Call) and getattr(node.func, 'id', None) == 'get_dataframe']
     assert [c.args[0].value for c in calls] == ['../Data/AG_SEC_3A.dta',
-                                                '../Data/AG_SEC_3A_time.dta']
+                                                '../Data/AG_SEC_3A_time.dta',
+                                                '../Data/AG_SEC_3B.dta',
+                                                '../Data/AG_SEC_3B_time.dta']
 
 
 def test_independent_leaf_pin_names_this_script():
@@ -300,7 +320,9 @@ def test_independent_leaf_pin_names_this_script():
 @pytest.fixture(scope='module')
 def served():
     from lsms_library import Country
-    return Country('Tanzania').plot_labor(waves=['2019-20']).reset_index()
+    frame = Country('Tanzania').plot_labor(waves=['2019-20'])
+    assert set(frame.index.get_level_values('season')) == {'long rains', 'short rains'}
+    return frame.xs('long rains', level='season').reset_index()
 
 
 @requires_s3

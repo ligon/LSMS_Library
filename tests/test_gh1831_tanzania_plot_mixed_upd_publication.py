@@ -51,12 +51,27 @@ to_parquet(frame, "plot_inputs.parquet")
 """
 
 
-def _install_inputs(tz):
-    path = tz / "2008-15" / "_" / "plot_inputs.py"
-    path.write_text(INPUTS)
+LABOR = f"""
+import pandas as pd
+from lsms_library.local_tools import to_parquet
+
+index = pd.MultiIndex.from_tuples(
+    [(t, f"fixture-upd-{{k}}", "1", "family", "short rains")
+     for k, t in enumerate({plots.OLD!r}, 1)], names=["t", "i", "plot_id", "source", "season"])
+frame = pd.DataFrame(dict(PersonDays=[1., 2., 3., 4.], Wage=None,
+                          Derivation="::plot_labor::member-day-sum", SourceMember="synthetic/3B",
+                          season_year=[2007, 2009, 2011, 2013]), index=index).astype(dict(
+    PersonDays="Float64", Wage="Float64", Derivation="string", SourceMember="string", season_year="Int64"))
+to_parquet(frame, "plot_labor.parquet")
+"""
+
+
+def _install_leaf(tz, table):
+    path = tz / "2008-15" / "_" / f"{table}.py"
+    path.write_text({"plot_inputs": INPUTS, "plot_labor": LABOR}[table])
     scheme = tz / "_" / "data_scheme.yml"
     text = scheme.read_text()
-    digest = load_yaml(scheme)["Independent Wave Leaves"]["plot_inputs"]["scripts"]["2008-15"]
+    digest = load_yaml(scheme)["Independent Wave Leaves"][table]["scripts"]["2008-15"]
     assert text.count(digest) == 1
     scheme.write_text(text.replace(digest, hashlib.sha256(path.read_bytes()).hexdigest()))
 
@@ -76,12 +91,26 @@ def _answer_inputs(frame, old, modern):
                     "season_year", "VoucherReceipt1", "VoucherReceipt2"]].isna().all()
 
 
-def test_plot_inputs_declares_three_owned_leaves():
-    entry = load_yaml(plots.SOURCE / "_/data_scheme.yml")["Independent Wave Leaves"]["plot_inputs"]
+def _answer_labor(frame, old, modern):
+    t = frame.index.get_level_values("t")
+    plots._answer(frame[t.isin(modern)], "plot_labor", modern)
+    assert set(t) == set(old + modern)
+    assert len(frame[t.isin(old)]) == len(old)
+    for wave in old:
+        k = plots.OLD.index(wave) + 1
+        row = frame.loc[(f"fixture-upd-{k}", wave, str(100 + k), "1", "family", "short rains")]
+        assert row.PersonDays == k and row.isna()["Wage"]
+        assert row.SourceMember == "synthetic/3B" and row.season_year == 2005 + 2 * k
+        assert row.Derivation == "::plot_labor::member-day-sum"
+
+
+@pytest.mark.parametrize("table", plots.TABLES)
+def test_plot_table_declares_three_owned_leaves(table):
+    entry = load_yaml(plots.SOURCE / "_/data_scheme.yml")["Independent Wave Leaves"][table]
     assert "absent_alias_groups" not in entry
     assert entry["make"] == country._wave_leaf_make_digest(plots.SOURCE / "_/Makefile")
     assert entry["scripts"] == {
-        folder: hashlib.sha256((plots.SOURCE / folder / "_" / "plot_inputs.py").read_bytes()).hexdigest()
+        folder: hashlib.sha256((plots.SOURCE / folder / "_" / f"{table}.py").read_bytes()).hexdigest()
         for folder in ("2008-15", *plots.MODERN)}
 
 
@@ -91,13 +120,13 @@ def test_plot_inputs_declares_three_owned_leaves():
     # plot_features left this group in GH #2097: 2008-15 now produces it.
     # test_gh1831_tanzania_plot_features_publication covers its owned 2008-15 leaf.
     pytest.param("plot_inputs", True, id="inputs-no-stage"),
+    pytest.param("plot_labor", True, id="labor-no-stage"),
 ])
 def test_late_mixed_keeps_six_visit_file(table, repo_mode, tmp_path, monkeypatch, request, caplog):
     assert _country_publication.supports_cooperative_publication()
     is_features = table == "plot_features"
     configs, tz = request.getfixturevalue("features_stock" if is_features else "plot_stock")
-    if table == "plot_inputs":
-        _install_inputs(tz)
+    _install_leaf(tz, table)
     if repo_mode:
         (configs / ".dvc").mkdir()
         (configs / ".dvc/config").write_text("[core]\n    no_scm = true\n    analytics = false\n")
@@ -109,9 +138,8 @@ def test_late_mixed_keeps_six_visit_file(table, repo_mode, tmp_path, monkeypatch
     model = plots._fresh()
     assert model.file_path == tz and model.waves == ALL
     assert [model[w].wave_folder for w in ALL] == ["2008-15"] * 4 + plots.MODERN
-    declared = ALL if table == "plot_inputs" else plots.MODERN
-    assert [w for w in ALL if table in model[w].data_scheme] == declared
-    assert (tz / "2008-15" / "_" / f"{table}.py").exists() == (table == "plot_inputs")
+    assert [w for w in ALL if table in model[w].data_scheme] == ALL
+    assert (tz / "2008-15" / "_" / f"{table}.py").is_file()
     assert not model._resolve_materialize_stages(table, ALL)
     with plots._managed(tmp_path, monkeypatch, table, "independent-wide") as target:
         wide_ref = _default(table)
@@ -126,8 +154,8 @@ def test_late_mixed_keeps_six_visit_file(table, repo_mode, tmp_path, monkeypatch
         features._answer(wide_ref, plots.MODERN)
         features._answer(mixed_ref, plots.MODERN[:1])
     else:
-        plots._answer(wide_ref, table, plots.MODERN)
-        plots._answer(mixed_ref, table, plots.MODERN[:1])
+        _answer_labor(wide_ref, plots.OLD, plots.MODERN)
+        _answer_labor(mixed_ref, plots.OLD[:1], plots.MODERN[:1])
 
     caplog.clear()
     with plots._managed(tmp_path, monkeypatch, table, "race") as target:
@@ -183,11 +211,12 @@ def test_late_mixed_keeps_six_visit_file(table, repo_mode, tmp_path, monkeypatch
 
 
 @pytest.mark.parametrize("leaf", [False, True], ids=["without-early-script", "with-early-script"])
-def test_the_shared_input_folder_cannot_claim_the_old_absence(plot_stock, leaf):
+@pytest.mark.parametrize("table", plots.TABLES)
+def test_the_shared_folder_cannot_claim_the_old_absence(plot_stock, leaf, table):
     _, tz = plot_stock
     if leaf:
-        _install_inputs(tz)
+        _install_leaf(tz, table)
     model = plots._fresh()
-    assert ("plot_inputs" in model[ALL[0]].data_scheme) is leaf
-    assert model._owned_tanzania_upd_absences("plot_inputs", ALL) == frozenset()
-    assert model._owned_tanzania_upd_absences("plot_inputs", MIXED) == frozenset()
+    assert (table in model[ALL[0]].data_scheme) is leaf
+    assert model._owned_tanzania_upd_absences(table, ALL) == frozenset()
+    assert model._owned_tanzania_upd_absences(table, MIXED) == frozenset()

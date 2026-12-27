@@ -19,11 +19,11 @@ from lsms_library.paths import countries_root
 
 SOURCE = countries_root() / 'Tanzania'
 MODERN = ['livestock', 'people_last7days',
-          'plot_labor', 'community_cluster_xwalk']
+          'community_cluster_xwalk']
 MULTI = ['anthropometry', 'individual_education', 'food_coping',
          'life_satisfaction', 'shocks']
 # GH #2097: every folder, one read each (no relative-path fallback).
-EVERY = ['plot_features', 'crop_production', 'plot_inputs']
+EVERY = ['plot_features', 'crop_production', 'plot_inputs', 'plot_labor']
 TABLES = MODERN + MULTI + EVERY
 FOLDERS = ['2008-15', '2019-20', '2020-21']
 ROUNDS = ['2008-09', '2010-11', '2012-13', '2014-15']
@@ -41,7 +41,7 @@ def frame(table, folder):
             'food_coping': ['Strategy'], 'life_satisfaction': ['Domain'],
             'shocks': ['Shock'], 'plot_inputs': ['plot_id','input','crop','u','season','input_obs'],
             'plot_features': ['plot_id','season'], 'crop_production': ['plot_id','j','season','production_obs'],
-            'plot_labor': ['plot_id','source'], 'livestock': ['animal'],
+            'plot_labor': ['plot_id','source','season'], 'livestock': ['animal'],
             'people_last7days': ['pid'], 'community_cluster_xwalk': []}[table]
     hh = 'v' if table == 'community_cluster_xwalk' else 'i'
     data = {'t': waves, hh: ['invented-'+w for w in waves]}

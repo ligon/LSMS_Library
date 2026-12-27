@@ -55,11 +55,15 @@ def run_wave(monkeypatch):
     monkeypatch.setattr(local_tools, 'to_parquet',
                         lambda df, *a, **k: written.append(df.copy(deep=True)))
 
-    def run(sec3a):
+    def run(sec3a, sec3b=None):
+        if sec3b is None:
+            sec3b = _sec3a().rename(columns=lambda c: c.replace('ag3a_', 'ag3b_'))
+            sec3b['ag3b_00'] = [1, 1, 2]
+
         def reader(path, **kwargs):
-            assert Path(path).name == 'ag_sec_3a.dta', path
             assert kwargs.get('convert_categoricals') is False
-            return sec3a.copy(deep=True)
+            frames = {'ag_sec_3a.dta': sec3a, 'ag_sec_3b.dta': sec3b}
+            return frames[Path(path).name].copy(deep=True)
 
         monkeypatch.setattr(local_tools, 'get_dataframe', reader)
         runpy.run_path(str(SCRIPT), run_name='__tz2020_plot_labor__')
@@ -70,6 +74,13 @@ def run_wave(monkeypatch):
 
 def test_the_held_shape_builds(run_wave):
     out = run_wave(_sec3a())
+    short = out.xs('short rains', level='season')
+    assert short.PersonDays.to_dict() == {
+        ('2020-21', 'H1', '1', 'family'): 12., ('2020-21', 'H1', '1', 'hired'): 5.,
+        ('2020-21', 'H1', '2', 'family'): 0., ('2020-21', 'H1', '2', 'hired'): 0.}
+    assert short.SourceMember.eq('5639/ag_sec_3b.dta').all()
+    out = out.xs('long rains', level='season')
+    assert out.SourceMember.eq('5639/ag_sec_3a.dta').all()
     assert out['Derivation'].to_dict() == {
         ('2020-21', 'H1', '1', 'family'): '::plot_labor::member-day-sum',
         ('2020-21', 'H1', '1', 'hired'): '::plot_labor::member-day-sum',
@@ -111,3 +122,11 @@ def _set(col, value, hh='H1', plot=1.0):
 def test_script_refuses(run_wave, edit, error, match):
     with pytest.raises(error, match=match):
         run_wave(edit(_sec3a()))
+
+
+def test_y5_short_rains_are_also_checked_for_missing_days(run_wave):
+    short = _sec3a().rename(columns=lambda c: c.replace('ag3a_', 'ag3b_'))
+    short['ag3b_00'] = 1
+    short.loc[0, 'ag3b_72c_2'] = NAN
+    with pytest.raises(AssertionError, match='listed in ag3b_72b_2 have no days'):
+        run_wave(_sec3a(), short)
