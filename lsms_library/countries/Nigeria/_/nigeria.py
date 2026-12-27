@@ -1126,7 +1126,9 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
                                              unit code (W1/W2 sa3q11b, GH
                                              #824), decoded via `dec` and
                                              canonicalised with _canon_unit
-                                             exactly as `unit` is
+                                             exactly as `unit` is. W1/W2
+                                             retain both raw codes as well
+                                             (GH #2218).
             value_harvested                  the respondent's own Naira
                                              VALUATION of the harvest `qty`
                                              measures, asked on the same
@@ -1182,9 +1184,11 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
     unit distinct from the row's `u` (the HARVEST unit).  It is a plain
     NA-bearing `string` column, never an index level and never
     sentinel-filled: NA means the row records no sale, the sale's unit was
-    simply not recorded (44 positive-sale rows in 2011Q1, 6 in 2013Q1;
+    blank or unlisted (44 positive-sale rows in 2011Q1, 6 in 2013Q1;
     measured 2026-11-04), or the household sold the crop in two units and no
     single quantity can be served (GH #843).
+    W1/W2 carry the card answers in `harvest_unit_code` and `sold_unit_code`
+    even where a code has no label or the corresponding amount is blank.
     Where it disagrees with `u` the row is a
     data-quality FLAG, not an identification of the price denominator
     (canonical note, lsms_library/data_info.yml `crop_production.
@@ -1203,8 +1207,8 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
         # `_canon_unit` cannot place is the missing-unit sentinel U_UNKNOWN.
         # That is a blank raw code (13,126 rows, nearly all with no harvest
         # quantity), a frame naming no unit column, and the 12 W1-PH rows
-        # whose code (5, 0) has no value label.  Those 12 do NOT keep their
-        # raw code, as an unlisted FOOD code does (#607): crop `u` is a LABEL
+        # whose code (5, 0) has no value label. Those 12 keep the code
+        # separately in harvest_unit_code (GH #2218). Crop `u` is a LABEL
         # space, and the API-time `u` table is keyed on food codes, so a raw
         # '5' would be served as the W2 food unit 'mudu'.  NaN used to be
         # served on 13,138 rows and fell out of every groupby on `u`.  A
@@ -1277,6 +1281,15 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
         # Reported sale at plot-crop grain (W1/W2); hh-crop sales merged
         # separately below.
         if fr.get('sold_on') == 'plot':
+            # GH #2218. Both A3 questions use this wave's production-unit
+            # card. Keep each answer on its own line, including an unlisted
+            # code or a unit stated without a quantity. The display labels
+            # alone cannot distinguish small and large containers.
+            if t in ('2011Q1', '2013Q1'):
+                for field, column in (('unit', 'harvest_unit_code'),
+                                      ('unit_sold', 'sold_unit_code')):
+                    if fr.get(field) in df.columns:
+                        piece[column] = pd.array(df[fr[field]], dtype='Int64')
             piece['Quantity_sold'] = (pd.to_numeric(df[fr['qty_sold']], errors='coerce')
                                       if fr.get('qty_sold') in df.columns else pd.NA)
             piece['Value_sold'] = (pd.to_numeric(df[fr['value_sold']], errors='coerce')
@@ -1380,10 +1393,11 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
             f'line ({int(out.index.duplicated().sum())} repeated)')
     # Float like KgFactor, so a wave with no shipped table concatenates clean.
     out['Quantity_kg'] = pd.to_numeric(out['Quantity_kg'], errors='coerce').astype('float64')
+    codes = [c for c in ('harvest_unit_code', 'sold_unit_code') if c in out]
     out = out[['Quantity', 'u', 'Quantity_sold', 'Value_sold', 'Unit_sold',
                'planting_month', 'harvest_start_month', 'harvest_month',
                'intercropped', 'percent_planted', 'perennial',
-               'KgFactor', 'Value_harvested', 'KgFactor_sold', 'Quantity_kg']]
+               'KgFactor', 'Value_harvested', 'KgFactor_sold', 'Quantity_kg', *codes]]
     # The registry key of a constructed sale (GH #843), NA on a reported row.
     # The canonical schema declares it; a data_scheme.yml may not.
     out['Derivation'] = pd.Series(pd.NA, index=out.index, dtype='string')

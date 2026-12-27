@@ -68,6 +68,10 @@ total harvest (sa3iiq1c / sa3iiq3b).  On a W3-W5 row `Unit_sold` can therefore
 differ from `u`, and on a Farm-level row `u` is 'Unknown' beside a real
 `Unit_sold`: that row has no harvest for `u` to describe (GH #843).
 
+harvest_unit_code and sold_unit_code (GH #2218) retain the W1/W2 A3
+answers behind `u` and `Unit_sold`. Use the code card for that visit only.
+For example, code 21 describes a basket in W1 and a sack in W2.
+
 Value_harvested (GH #844): the household's own Naira VALUATION of the
 harvest the row's Quantity measures, asked on the same plot-crop row in every
 wave -- never a transaction, so distinct from Value_sold.  The wording differs:
@@ -370,6 +374,8 @@ df['Quantity_sold'] = pd.to_numeric(df['Quantity_sold'],
 df['Value_sold'] = pd.to_numeric(df['Value_sold'],
                                  errors='coerce').astype('float64')
 df['Unit_sold'] = df['Unit_sold'].astype('string')
+for col in ('harvest_unit_code', 'sold_unit_code'):
+    df[col] = df[col].astype('Int64')  # W3–W5 have no plot-level A3 sale.
 df['KgFactor_sold'] = pd.to_numeric(df['KgFactor_sold'],
                                     errors='coerce').astype('float64')
 df['Derivation'] = df['Derivation'].astype('string')

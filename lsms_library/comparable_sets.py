@@ -51,6 +51,13 @@ positive sale or purchase value is required, and its evidence::
 ``exclude_units`` and ``exclude_conditions`` go with ``all``.  ``crops`` holds
 labels of the kind's item axis: the crop, or the ``input`` of ``plot_inputs``.
 
+For ``sale-above-harvest``, ``sized_units`` may supplement a list of
+``units`` with labels that each cover several container sizes. This mapping
+gives the production-unit codes for each such label in that wave, e.g.
+``Sack/Bag: [11, 12, 13, 14]`` in Nigeria W1. Both ``harvest_unit_code``
+and ``sold_unit_code`` must be present, agree and belong to the shared
+label. A projection without either column still judges the ordinary list.
+
 Two fields say what a kind does not serve, so that a file cannot leave it
 unsaid:
 
@@ -91,8 +98,9 @@ lands in exactly ONE bucket, tested in this order:
                             purchase kind also a quantity whose ``Purchased``
                             answer is not yes
 ``unit_unrecorded``         either unit is missing or ``Unknown``
-``unit_mismatch``           the two units differ
-``unit_outside_set``        same unit, not one the set declares
+``unit_mismatch``           the two units or known sizes differ
+``unit_outside_set``        same label, undeclared or lacking an admitted
+                            pair of size codes
 ``condition_unrecorded``    either condition is missing or
                             ``unknown_condition`` (only where the set
                             compares conditions)
@@ -263,7 +271,7 @@ KINDS: dict[str, Kind] = {
 _FIELDS = frozenset({
     "name", "waves", "units", "exclude_units", "conditions", "exclude_conditions",
     "crops", "obs", "exclude_obs", "require_value", "understated_by_up_to",
-    "part_unit", "evidence"})
+    "part_unit", "sized_units", "evidence"})
 _REQUIRED = ("name", "waves", "units", "conditions", "crops", "obs",
              "require_value", "evidence")
 _ALL = "all"
@@ -288,6 +296,7 @@ class ComparableSet:
     require_value: bool
     understated_by_up_to: float
     evidence: str
+    sized_units: tuple[tuple[str, tuple[int, ...]], ...] = ()
 
 
 def _labels_field(path, where, value, field, *, allow=(), sentinels=()):
@@ -325,6 +334,33 @@ def _patterns(path, where, value, field):
             raise ComparableSetError(f"{path}: {where}: {field} {v!r} is not a "
                                      f"regular expression ({exc})") from None
     return tuple(value)
+
+
+def _sized_units(path, where, entry, kind, units):
+    """Labels requiring a second check on one shared production-unit card."""
+    if "sized_units" not in entry:
+        return ()
+    if kind.site != Q._SALE_ABOVE_HARVEST_SITE or not isinstance(units, tuple):
+        raise ComparableSetError(
+            f"{path}: {where}: sized_units needs a sale-above-harvest set with a units list")
+    sizes = entry["sized_units"]
+    if not isinstance(sizes, dict) or not sizes:
+        raise ComparableSetError(f"{path}: {where}: sized_units must map labels to code lists")
+    labels = _labels_field(path, where, list(sizes), "sized_units", sentinels=kind.unit_unknown)
+    used = set()
+    for label in labels:
+        codes = sizes[label]
+        if label in units:
+            raise ComparableSetError(
+                f"{path}: {where}: sized_units label {label!r} is already in units")
+        if (not isinstance(codes, list) or len(codes) < 2
+                or not all(type(c) is int and c > 0 for c in codes)
+                or len(set(codes)) != len(codes) or used.intersection(codes)):
+            raise ComparableSetError(
+                f"{path}: {where}: sized_units for {label!r} needs at least two distinct "
+                "positive integer codes, each belonging to only one label")
+        used.update(codes)
+    return tuple((label, tuple(sizes[label])) for label in labels)
 
 
 def _check_shape(path: Path, where: str, entry: dict[str, Any], kind: Kind) -> None:
@@ -443,6 +479,7 @@ def _parse_registry(data: Any, path: Path) -> tuple[ComparableSet, ...]:
                 kind=kind_name, name=name, waves=waves,
                 units=None if units in (_ALL, _NOT_APPLICABLE) else units,
                 exclude_units=exclude_units,
+                sized_units=_sized_units(path, where, entry, kind, units),
                 conditions=conditions, exclude_conditions=exclude_conditions,
                 crops=None if crops == _ALL else crops, obs=obs, exclude_obs=exclude_obs,
                 require_value=require_value, understated_by_up_to=float(short),
@@ -676,6 +713,16 @@ def _partition(df: pd.DataFrame, kind: Kind, sets: tuple[ComparableSet, ...]) ->
             unit_ok[rows] = _isin(wu[rows], s.units)
         if s.exclude_units:
             unit_ok[rows] &= ~_isin(wu[rows], s.exclude_units)
+        # A folded label on its own never admits a pair. Match both codes
+        # against this wave's list before comparing them (Nigeria, GH #2218).
+        if s.sized_units and "harvest_unit_code" in df and "sold_unit_code" in df:
+            harvest = _column(df, "harvest_unit_code", pos)
+            sold = _column(df, "sold_unit_code", pos)
+            for label, codes in s.sized_units:
+                known = (rows & same_unit & (wu == label)
+                         & np.isin(harvest, codes) & np.isin(sold, codes))
+                assign(known & (harvest != sold), "unit_mismatch")
+                unit_ok[known & (harvest == sold)] = True
     assign(~unit_ok, "unit_outside_set")
 
     wc = labels["whole_condition"] if labels["whole_condition"] is not None else nothing
@@ -796,7 +843,8 @@ def unmatched_declarations(df: Any, *, country: str, table: str = "crop_producti
     seen: dict[tuple[str, str], set[str]] = {}
     wave_code = {str(cats[c]): c for c in range(len(cats)) if not _missing(cats[c])}
     for k, sets in plans:
-        axes = {"units": k.whole_unit, "conditions": k.whole_condition,
+        axes = {"units": k.whole_unit, "sized_units": k.whole_unit,
+                "conditions": k.whole_condition,
                 "crops": k.item, "obs": k.obs}
         for s in sets:
             for w in s.waves:
@@ -805,11 +853,13 @@ def unmatched_declarations(df: Any, *, country: str, table: str = "crop_producti
                 rows = codes == wave_code[w]
                 if not rows.any():
                     continue
-                for field, declared in (("units", s.units), ("crops", s.crops),
+                for field, declared in (("units", s.units),
+                                        ("sized_units", tuple(label for label, _ in s.sized_units)),
+                                        ("crops", s.crops),
                                         ("obs", s.obs),
                                         ("conditions", s.conditions
                                          if isinstance(s.conditions, tuple) else None)):
-                    if declared is None:
+                    if not declared:
                         continue
                     where = (axes[field], w)
                     if where not in seen:
