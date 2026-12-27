@@ -75,4 +75,48 @@ Do not introduce a new imputation.
 
 ### Phase 3 — verification
 
-Pending source, assembly, regression and cache checks.
+The December 27 decisions preserve reported days by plot and task where
+worker and day positions differ in the 2019–20 short-rains time file. Keep
+them unassigned to people and mark both mismatch directions. Of 31
+affected plots, 7 hold 20 day entries without workers (66 days). The
+other 24 lack a count for at least one worker, 16 of them for every
+worker. The two files agree on 2,305 plot keys and 36 shared fields.
+The existing 0–730 limit excludes two hired cells on one short-rains
+plot. All original labor answers remain available, including amounts paid.
+
+At 5c424bcea the tests in `test_tanzania_nps_labor.py` compared every
+day, hour, payment, worker and gate in all 14 sample-season combinations
+against the original members. The tests reconstructed both reported and
+absent rows, all marks and the source of each answer. There are 64,919
+unique Country and Feature rows, 32,207 family and 32,712 hired. All
+match the panel sample and the plot-season with the same year or blank.
+Of 925 incomplete rows, 864 have positive days, 8 have a partial sum of
+zero and 53 lack a usable count. The 698 marked for excluded first-round
+99s include 21 with no days left. No reported 99 in that round counts
+toward a day sum. Payment amounts are independent of this rule.
+
+The 234 rows with no cluster are from 49 Extended households with the
+same gap in the sample (#323). Of 64,685 rows with a cluster, 72 in SDD
+have no cluster attribute record. Cluster assignment is unchanged.
+Strict reads reject requests including 2014–15 for a missing `v`.
+This strict failure is new for labor because the old 2014–15 result
+was empty. The base already raised the same error on the 134 missing
+cluster entries in plot features and 226 in plot inputs for 2014–15.
+Other waves pass. Ordinary reads preserve those 234 labor rows.
+
+The clean-root builds of 5d46293a5 and 7040e1e3e compared all 30
+Tanzania tables. Digests of keys, data types, values and missingness
+match for the other 29 and for the old two-visit 3A projection sorted
+on its keys (9,738 rows and 8,865 × 85 inputs, pooled and per visit).
+The only subsequent registry change adds the Y5 3B scope to the two
+flags that could apply there. Neither occurs in the held Y5 data.
+At 5c424bcea cold Make and ordinary reads match on all 64,919 rows.
+The eight derivation counts agree with their marks, including the
+year-conflict entry without row marks. A mixed request followed by a
+full request and all six single visits reproduced the same rows.
+
+Checks on 5c424bcea passed 275 focused labor tests and a separate
+811-test selection without survey inputs. The latter includes the
+#1831 late-writer and #905 signed-sum checks. No fixture was refreshed.
+Of 601 country table and 2,578 wave fingerprints, only Tanzania's 30
+and 180 changed. All 56 transformation fingerprints were unchanged.

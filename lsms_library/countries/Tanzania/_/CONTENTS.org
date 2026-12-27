@@ -200,6 +200,15 @@ names the file supplying that source's days. The catalog numbers 2862
 and 3455 distinguish Refresh and Extended in 2014–15. The public reader
 walks =i= to the panel key and keeps the original household field.
 
+All 64,919 labor rows join =sample()= and =plot_features()= at the
+corresponding household and plot-season. In Extended, 234 rows on 49
+households inherit an unknown =v= from =sample()= because the tracking
+lines give different origin clusters (#323). Ordinary reads warn and
+keep those rows. With =LSMS_READ_STRICT=1= a request including
+2014–15 raises =NullIndexKeyError=. Group by cluster with =dropna=False=
+to retain them. Among rows with a cluster, 72 on 23 SDD households
+in 19 clusters lack an entry in =cluster_features()=.
+
 ** Which calendar year each season covers (GH #2284, 2026-12-22)
 The long rains have one year per round, printed on the form (a few
 leftover headings and questions disagree; see "Unresolved" below).  The
