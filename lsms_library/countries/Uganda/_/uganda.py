@@ -3517,6 +3517,12 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
     crop_map = _crop_label_map()
     unit_map = _harvest_unit_map()
     condition_map = _harvest_condition_map()
+    if t == '2005-06':
+        # UNHS AGSEC7A/B only (GH #2217). Keep the dictionaries used by
+        # the later UNPS harvests, dispositions and seed rosters intact.
+        crop_map = crop_map | _harmonized_codes('unhs_2005_crops')
+        unit_map = unit_map | _harmonized_codes('unhs_2005_units')
+        condition_map = condition_map | _harmonized_codes('unhs_2005_conditions')
 
     # --- intercropped / perennial / planting from AGSEC4A / AGSEC4B ---
     # ONE LOOKUP PER VISIT (GH #872 follow-up).  AGSEC4A rosters visit A's

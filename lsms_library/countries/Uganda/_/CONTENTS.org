@@ -9597,7 +9597,7 @@ a labelled container (median factor: Sack (100 kgs) 100, Sack (50 kgs) 50,
 Sack (120 kgs) 120, Basket (10 kg) 10, Basket (5 kg) 5; Kg 1 on 98.3% of its
 lines).
 
-*Not served, and counted* (raw lines -> served rows):
+*Counts before GH #2217* (raw lines to served rows, 2026-12-20).
 
 |                                                     |     7A |     7B |
 |-----------------------------------------------------+--------+--------|
@@ -9614,8 +9614,28 @@ code-less names are not mapped by name. Served with a sentinel: =u = 'Unknown'=
 on 816 / 745 rows (unit code 0, or a code outside =harvest_units=, chiefly Annex
 7's 74 "Gologolo (4 - 5 lts)", 71 lines), =condition = unknown_condition= on
 942 / 902 (code 0 or blank, single digits, and valid Annex 10 combinations the
-table lacks: 10, 15, 25, 30, 34). Adding those codes to the shared tables
-would move other waves' rows, so it is left as a follow-up.
+table lacked at that point, 10, 15, 25, 30, 34).
+
+*UNHS code supplements (GH #2217, 2026-12-27).* The three =unhs_2005_=
+tables in =categorical_mapping.org= apply to AGSEC7A and 7B only. The
+2005-06 Interviewer Manual gives the crop in Annex 9 (PDF p. 86). The
+single 7B line with code 850 and the written name Curry has a quantity
+and its own Q3d. It brings 7B to 11,474 served rows and 10,569 positive
+reports. Together the two visits now serve 22,188 rows.
+
+Annex 10 (PDF pp. 87–88) combines the condition digit with the state
+digit. The five codes above read as =green=, =green_grain=, =fresh_grain=,
+=dry_at_harvest= and =dry_at_harvest_in_pods=. This identifies 64 Q3c
+and 18 Q4b answers on 72 lines, as ten have both. Blank and zero codes
+retain their previous treatment.
+
+Annex 7 (PDF p. 84) calls unit 74 “Gologolo (4 - 5 lts)”. The served
+label =Gologolo (four to five litres)= keeps the range in words because
+the metric parser would take the last number as a fixed capacity.
+Of the 71 raw reports, one has no mapped crop. Of the 70 served, 67
+have a usable Q3d. The usual survey median supplies the remaining three,
+adding 393 kg across two existing household-crop totals. Curry adds one
+further total. The unit supplies no fixed sale weight.
 
 *Zeros.* 872 / 779 rows have =Quantity= 0, served as recorded ("IF NONE,
 WRITE 0"). LIMIT: 7A stores blanks as 0 -- its quantity and factor columns

@@ -2512,18 +2512,23 @@ Columns:
         NA, because a null index key is silently dropped by the duplicate
         collapse in a country's build script.
       spellings: &crop_condition_vocabulary
+        green: []
         green_with_shell_and_stalk: []
         green_with_shell: []
         green_in_cob: []
         green_in_pods: []
+        green_grain: []
         fresh: []
         fresh_with_shell_and_stalk: []
         fresh_with_shell: []
         fresh_in_cob: []
         fresh_in_pods: []
+        fresh_grain: []
+        dry_at_harvest: []
         dry_at_harvest_with_shell_and_stalk: []
         dry_at_harvest_with_shell: []
         dry_at_harvest_in_cob: []
+        dry_at_harvest_in_pods: []
         dry_at_harvest_grain: []
         dried: []
         dried_with_shell_and_stalk: []
