@@ -45,3 +45,17 @@ answers on its exact group. Leave the `Purchased` consensus and the
 The 2026-12-27 approval retains both answers on eleven contradictions.
 Mixed groups, including an answer alongside a blank, remain unrecorded.
 Answers on non-seed and earlier-wave lines remain unrecorded.
+
+### Phase 3 — verification
+
+- `INPUT_COLMAPS` and `plot_inputs_for_wave` — OK (§§2–5). Direct reads
+  of all ten question columns reproduce the answers on 93,212 retained seed
+  lines. Opposite answers within one plot and across visits stay distinct.
+  The 104 mixed groups include 102 with a blank.
+- `Applied` — OK (§§1–4). Country and Feature agree on all 149,278 rows
+  and seven columns. All six earlier columns and their index match the
+  development build, as do the other Uganda tables.
+- `seed_kg` and the guide — OK (§§5–6). The 29,593 totals are unchanged.
+  Of 35,871 blank quantities, 35,075 have a No answer. Four positive
+  quantities with No and no conversion also count as nil. The other seven
+  positive quantities with No keep contributing.
