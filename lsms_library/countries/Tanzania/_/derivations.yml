@@ -948,7 +948,7 @@ Tanzania::plot_labor::day-99-withheld:
   since: '2026-12-27'
 
 Tanzania::plot_labor::worker-day-mismatch:
-  waves: ['2008-09', '2010-11', '2012-13', '2014-15', '2019-20']
+  waves: ['2008-09', '2010-11', '2012-13', '2014-15', '2019-20', '2020-21']
   columns: [PersonDays]
   rule: >-
     Flag a family row where a worker slot has no recorded days or a
@@ -960,7 +960,7 @@ Tanzania::plot_labor::worker-day-mismatch:
   inputs: lsms_library.countries.Tanzania._.tanzania_nps_labor:plot_labor_inputs
   raw_variables:
     - Round 1 s3aq61 and s3bq61, round 2 ag3a_70 and ag3b_70, rounds 3 and 4 ag3a_72 and ag3b_72, _idN and _N
-    - 2019-20 ag3b_72 worker and day slots b/c, f/g and j/k in AG_SEC_3B_time.dta
+    - SDD and Y5 ag3b_72 worker and day slots b/c, f/g and j/k in AG_SEC_3B_time.dta and ag_sec_3b.dta
   assumptions:
     - text: The plot and task identify the labor report even when the worker is uncertain.
       basis: modelling-choice
@@ -972,20 +972,21 @@ Tanzania::plot_labor::worker-day-mismatch:
   since: '2026-12-27'
 
 Tanzania::plot_labor::incomplete-days:
-  waves: ['2008-09', '2010-11', '2012-13', '2014-15', '2019-20']
+  waves: ['2008-09', '2010-11', '2012-13', '2014-15', '2019-20', '2020-21']
   columns: [PersonDays]
   rule: >-
     Mark an excluded day cell, an incomplete hired grid, an affirmative
     hire or family task without days, or a listed worker without days.
     Sum the usable cells and keep PersonDays blank if there are none.
-    Applies to rounds 1 through 4 and SDD short rains. The two previously
-    published long-rains series retain the original keys. For those use
-    the paired raw and _clamped columns to check exclusions.
+    Applies to rounds 1 through 4 and the short rains in SDD and Y5.
+    The two previously published long-rains series retain the original
+    keys. For those use the paired raw and _clamped columns to check
+    exclusions.
   function: lsms_library.countries.Tanzania._.tanzania_nps_labor:derive_incomplete_days
   inputs: lsms_library.countries.Tanzania._.tanzania_nps_labor:plot_labor_inputs
   raw_variables:
     - Sections 3A and 3B Q61–63 in round 1, Q70–72 in round 2 and Q72–74 in rounds 3 and 4
-    - SDD 3B ag3b_72 worker, day and task slots, ag3b_73, ag3b_74 hired grid
+    - SDD and Y5 3B ag3b_72 worker, day and task slots, ag3b_73, ag3b_74 hired grid
   assumptions:
     - text: A blank hired category or an unreported worker day need not mean zero.
       basis: modelling-choice
