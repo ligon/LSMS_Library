@@ -690,6 +690,22 @@ declared but only extractable for 2002 and 2005 -- the 2003 and 2004 sources car
 no urban/rural column at all.  ~Feature('cluster_features')~ therefore stacks four
 different meanings of "Region" into one column.
 
+* 2026-12-27 — The delivered stratum field in 2002–05 (GH #1577)
+
+The 2002 weights and 2005 identification files supply value labels
+for the four strata. In 2003 the sample producer takes =STRATA= from
+the first person record per =BHID= in =w2_ind_all.dta= and requires
+that record's =WT_DES=. All 16 codes occur, with no attached labels.
+The roster's =STRATUM= contributes to =cluster_features= geography.
+It agrees on all 1,718 recorded sample codes and has values for the
+46 blanks. Those 46 households lack a PSU in both files. The sample
+keeps the blanks, so the two tables answer different questions.
+
+In 2004 no stratum was found among the 2,046 variable definitions in
+the six released files. The delivered sample has 1,884 missing values
+under =_/absent_columns.yml=. The =served_strata= entries describe
+these four outputs separately from the design record for 2008.
+
 * Sample producer handoff under a shared cache (GH #1748)
   :PROPERTIES:
   :Recorded: 2026-11-29
