@@ -712,7 +712,7 @@ Data Scheme:
     # household-level, ONE ROW PER SURVEY-RECORDED PRICE (GH #840).  The CS07
     # instrument prices a product VARIETY (cs07q02: 90 varieties of 45
     # products, e.g. "mais blanc vendu en sac de 100 kg" vs "... a la tia"),
-    # in a field passage (2011-12 has two), with up to three within-
+    # in a field passage (two per ECVMA wave), with up to three within-
     # questionnaire price observations.  Until #840 the grain was (t, v, j, u)
     # and ONE row per cell was kept -- post-harvest first, then questionnaire
     # order -- and 15,423 rows were served of what were then 46,043 (2011-12
@@ -721,14 +721,17 @@ Data Scheme:
     # first entry).  Nothing is averaged.
     #   variety -- the cs07q02 variety CODE as a string ('7011' = product 701,
     #          variety 1).  The code, not the label: the codes agree across all
-    #          three files, the labels change case and drop their product
+    #          four files, the labels change case and drop their product
     #          prefix.  The file's own label is Description.
     #   visit -- the field passage: 2011-12 ecvmacoms07_p1 = 1, _p2 = 2;
-    #          2014-15 serves passage 1.
-    #   obs -- the observation slot 1 / 2 / 3.  A second source record for the
-    #          same (grappe, variety) is a duplicate ENTRY of one questionnaire,
-    #          not a second reading: 2011-12 p2 re-ships 150 grappe blocks
-    #          (13,478 of 13,500 rows byte-identical), and 2014-15 grappe 212's
+    #          2014-15 comprixcs07 = 1, COMPRIXC07P2 = 2.
+    #   obs -- the observation slot 1 / 2 / 3. In 2014-15 passage 2 one
+    #          community has two questionnaires of uncertain relationship.
+    #          Serve both, adding three to slots on the second form in
+    #          ascending numquest order before filtering prices (GH #2335).
+    #          Duplicate entries are known in two other grids. 2011-12 p2
+    #          re-ships 150 grappe blocks (13,478 of 13,500 rows byte-identical).
+    #          In 2014-15 passage 1, one community's
     #          two questionnaires agree on the obs-1 Price in 67 of 67.  A slot
     #          of a second record that repeats a served row in every column
     #          but obs is dropped (134 rows; lossless).  The 30 that repeat
@@ -751,7 +754,7 @@ Data Scheme:
     #          community-price arm of label unification.
     #   u   -- the SHARED u table (the CS07 unit list: Kg/Gramme/Tia/Tongolo/
     #          Sac de 50|100 kg/Gros sac/Sac Moyen/Unité/Tas/Sachet/...).
-    #          For 40 CS07 readings we infer Gramme from the quoted price
+    #          For 83 CS07 readings we infer Gramme from the quoted price
     #          and weight (GH #2335). Derivation identifies them and
     #          derivation_inputs returns the reported Kg and native answers.
     #
@@ -767,7 +770,7 @@ Data Scheme:
     # (all script-path):
     #   2011-12 ecvmacoms07_p1 + ecvmacoms07_p2  (three price/qty/UNIT triples,
     #                                             both field passages)
-    #   2014-15 comprixcs07                       (one unit col, three price/qty
+    #   2014-15 comprixcs07 + COMPRIXC07P2        (one unit col, three price/qty
     #                                             pairs)
     #   2018-19 s05_co_ner2018 (EHCVM section 5;  (two price readings per
     #           GH #823)                           grappe x product x unit-size,
@@ -813,7 +816,9 @@ Data Scheme:
     #               row of a (grappe, variety, passage) entered twice whose second
     #               entry has a slot repeating no first-entry row (GH #1087).  A
     #               property of the record: it does not say which slot, and
-    #               derivation_inputs returns the slots.  False on every other
+    #               derivation_inputs returns the slots. NA on both 2014-15
+    #               passage 2 forms in the community with two questionnaires
+    #               (64 prices, duplicate status unknown). False on every other
     #               CS07 row, including a record whose second entry only blanks a
     #               price (2 records, 3 slots).  `optional` because s05 (2018-19) serves its second
     #               records as obs 3 / 4, so the question does not arise there and
