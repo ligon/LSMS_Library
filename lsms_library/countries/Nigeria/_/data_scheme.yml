@@ -637,6 +637,13 @@ Data Scheme:
     Unit_sold:
       type: str
       optional: true
+    # W1/W2 A3 production-unit codes (GH #2218). The Q6b / Q6a2
+    # harvest and Q11b main-buyer answers use the same card within
+    # a wave. They distinguish sizes folded together by u and Unit_sold.
+    # Preserve unlisted codes, blank quantities and the original labels.
+    # Never compare codes across waves or treat a code as a kg factor.
+    harvest_unit_code: {type: int, optional: true}
+    sold_unit_code: {type: int, optional: true}
     # Survey-reported kg per ONE sold unit (GH #843): W4/W5 `sa3iiq1_conv`, the
     # form's Kg/L factor for the total-harvest unit the sale is stated in.  W1-W3
     # ship none, so `optional`.  A column apart from KgFactor, which rates the

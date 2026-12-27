@@ -441,7 +441,9 @@ PINNED = {
     # and one, a Barley sale of 50 kg + 1 g beside a 50 kg harvest, is above.
     "Ethiopia": {"2013-14": (155, 13, 10, 0), "2015-16": (39, 1, 1, 0),
                  "2018-19": (15, 1, 1, 0), "2021-22": (40, 2, 1, 0)},
-    "Nigeria": {"2011Q1": (2204, 91, 64, 0), "2013Q1": (1051, 31, 15, 0)},
+    # GH #2218 adds 1,242 and 2,266 same-size A3 pairs. The original pairs and
+    # both additions are pinned separately in test_gh2218_nigeria_sale_sizes.
+    "Nigeria": {"2011Q1": (3446, 108, 72, 0), "2013Q1": (3317, 60, 32, 0)},
     # 2015-16: GH #2146's own pairs, 3,634 + 2,802 judged, 48 + 5 above, 27 + 2 twice.
     "Uganda": {"2015-16": (6436, 53, 29, 0), "2019-20": (5777, 4, 2, 0)},
 }

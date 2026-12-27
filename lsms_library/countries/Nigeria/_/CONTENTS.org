@@ -7341,6 +7341,47 @@ them.  Under =LSMS_QUANTITY_STRICT=1= this screen would fail =2011Q1= and
 =2013Q1=, but both rounds already raise on another Site Q report, so neither
 newly raises (measured at head, node step =a5-h1=).
 
+* 2026-12-27 -- W1/W2 A3 container codes on harvest and sale (GH #2218)
+
+The 2026-12-20 entry said “They stay uncheckable.” The 27 December
+decision now admits the same-size pairs. =crop_production= carries two
+optional integers on each W1 and W2 plot-crop line, aligned with the
+existing =production_obs= including the six W1 lines with blank =cropid=.
+=harvest_unit_code= is W1 =sa3q6b= or W2 =sa3q6a2=. =sold_unit_code= is
+=sa3q11b=, the main buyer's unit. W1's variable label says “(11a)” but
+the value labels match the harvest card exactly (#824).
+
+*Compare within the wave.* The W1 card has 36 entries and W2 has 48.
+Code 21 is a basket in W1 and a sack in W2. The base labels =u= and
+=Unit_sold= still fold together several sizes. An unlisted answer keeps
+its number only in the code column. W1 harvest has eleven 5s and one 0
+with =u= Unknown. W2 sale has one 50 with =Unit_sold= blank. This is
+why 3,497 W2 sale codes yield 3,496 labels. An answer survives even if
+the amount beside it is blank.
+
+| round  | harvest codes | sale codes | without Q6 amount | without Q11 amount |
+|--------+---------------+------------+-------------------+--------------------|
+| 2011Q1 |         9,918 |      3,582 |                 6 |                  3 |
+| 2013Q1 |         9,925 |      3,497 |                 9 |                  2 |
+
+*The read-time comparison.* The original =ghs-w1-a3-unsized= and
+=ghs-w2-a3-unsized= identifiers remain. Their =units= lists still work on
+a projection without the codes. For any label in =sized_units=, the two
+codes must both belong to its list and agree. This adds 1,242 and 2,266
+pairs, with 17 and 29 more flags. A positive receipt is not required.
+
+| round  | judged | above | above twice | all unit mismatches | different sizes under one label |
+|--------+--------+-------+-------------+---------------------+---------------------------------|
+| 2011Q1 |  3,446 |   108 |          72 |                 106 |                              28 |
+| 2013Q1 |  3,317 |    60 |          32 |                 161 |                              33 |
+
+The 61 unequal-size pairs stay out, including eight that would appear
+above the harvest using labels alone. The timing caveat still applies.
+Q6 asks about harvest since the planting interview. Q9 asks about sales
+since harvest without fixing the same dates. A flag warrants review.
+The code columns have no role in Q12/Q18, kg estimates, price calculations
+or W3–W5 household sales. Neither code is a weight.
+
 * 2026-12-23 -- Sale value above harvest value: the comparable set (GH #2112)
 
 A second report-only screen on =_/comparable_sets.yml=, beside the sale
