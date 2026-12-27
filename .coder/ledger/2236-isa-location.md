@@ -49,3 +49,18 @@ unrecorded block must remain distinct from a wave known to serve no point.
 
 Preserve the decisions on blank Uganda points and household comparisons in
 `SkunkWorks/household_geovariables.org`. Neither is needed to date the source.
+
+### Phase 3 — verification
+
+- `SamplingRecord._FIELDS`, `_SELF_VOUCHING` and `from_config` — OK (§2, §5).
+  Existing validation, freezing and attachment carry the optional block.
+  A location alone makes no design or panel claim.
+- `_LOCATION_FIELDS`, `_LOCATION_SOURCE`, `_LOCATION_LINKAGES`,
+  `_LOCATION_CONCEPTS` and `_check_location` — OK (§3, §4). They separate
+  the source period and the measurement date. The two borrowed cases
+  refer to the same registered row marks as the existing builders.
+- `location` in the eight sampling files — OK (§1, §4). All 46 public wave
+  records agreed between Country and Feature. The 27,940 cluster rows
+  include 20,457 complete points and 13 single components. Counts by wave
+  match development. All four timestamp spans were checked against the
+  served subsets. No table or wave build fingerprint changed.
