@@ -576,67 +576,6 @@ class TestMaliYamlRoute:
         assert sorted(out['Response']) == ['no', 'yes']
 
 
-ETHIOPIA_2021 = countries_root() / 'Ethiopia' / '2021-22' / '_'
-ETHIOPIA_LABELS = {'saq13': {'1': 'YES', '2': 'NO'}, 's12cq01': {'1': '1. YES', '2': '2. NO'}}
-
-
-@pytest.fixture
-def ethiopia_hook(monkeypatch):
-    import importlib.util
-    spec = importlib.util.spec_from_file_location(
-        '_ethiopia2347_mapping', ETHIOPIA_2021 / 'mapping.py')
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    monkeypatch.setattr(fp, 'read_labels', lambda path: ETHIOPIA_LABELS)
-    monkeypatch.setattr(fp, 'load_spine', lambda country_dir: {
-        '2021-22': {'cover': 4, 'outside_cover': 0, 'not_interviewed': 0}})
-    return module
-
-
-def _ethiopia_rows(cover=(('a', 1), ('b', 2), ('c', 2), ('d', 2)),
-                   screen=(('b', 1), ('c', 2), ('d', np.nan))):
-    rows = [{'t': '2021-22', 'i': i, '_fp_file': 'cover', 'saq13': q, 's12cq01': np.nan}
-            for i, q in cover]
-    rows += [{'t': '2021-22', 'i': i, '_fp_file': 'screen', 'saq13': np.nan, 's12cq01': a}
-             for i, a in screen]
-    return pd.DataFrame(rows).set_index(['t', 'i'])
-
-
-class TestEthiopiaHook:
-    """GH #2347: section 12C Q1, routed by cover Q13 (no data is read here)."""
-
-    def test_the_four_states_are_kept_apart(self, ethiopia_hook):
-        out = ethiopia_hook.farm_participation(_ethiopia_rows())
-        assert out['Response'].droplevel(['t', *fp.INDEX[2:]]).to_dict() == {
-            'a': 'not-asked', 'b': 'yes', 'c': 'no', 'd': 'no-answer'}
-        assert out['Routing'].dropna().droplevel(['t', *fp.INDEX[2:]]).to_dict() == {
-            'a': 'sect_cover_hh_w5.saq13 = 1'}
-        assert set(out['Question']) == {'sect12c_q1_hh_w5.s12cq01'}
-        # the form names no season, and asks about the last 12 months only
-        assert out['Season'].isna().all()
-        assert out['Retrospective'].notna().all() and out['Retrospective'].eq(False).all()
-        # a cropping screen only: no row under another activity
-        assert set(out.index.droplevel(['t', 'i'])) == {('crops', '12_months', 'cover', 1)}
-
-    @pytest.mark.parametrize('frame,match', [
-        (lambda: _ethiopia_rows().assign(_fp_file='other'), 'no known file'),
-        (lambda: _ethiopia_rows().rename(index={'2021-22': '2018-19'}, level='t'), 'another wave'),
-        (lambda: _ethiopia_rows().assign(saq13=2.0), 'saq13 on a screen row'),
-        (lambda: _ethiopia_rows().assign(s12cq01=np.nan), 'no s12cq01 on any'),
-        (lambda: _ethiopia_rows(cover=()), 'no saq13 on any'),
-        (lambda: _ethiopia_rows(screen=(('b', 1), ('b', 1), ('c', 2), ('d', 2))), 'repeats a household'),
-        (lambda: _ethiopia_rows(cover=(('a', np.nan), ('b', 2), ('c', 2), ('d', 2))), 'no Yes or No'),
-        (lambda: _ethiopia_rows(cover=(('a', 9), ('b', 2), ('c', 2), ('d', 2))), 'no Yes or No'),
-        # a household sent to section 12C with no row, and one with a row it was not sent to
-        (lambda: _ethiopia_rows(screen=(('b', 1), ('c', 2))), 'does not hold exactly'),
-        (lambda: _ethiopia_rows(screen=(('a', 2), ('b', 1), ('c', 2), ('d', 2))), 'does not hold exactly'),
-        (lambda: _ethiopia_rows(cover=(('b', 2), ('c', 2), ('d', 2))), 'spine counts'),
-    ])
-    def test_the_hook_refuses(self, ethiopia_hook, frame, match):
-        with pytest.raises(ValueError, match=match):
-            ethiopia_hook.farm_participation(frame())
-
-
 class TestEhcvmScreens:
     """Mali's 2018-19 release has all three questions and a short 17.00 card."""
 
@@ -757,6 +696,67 @@ def test_mali_parcel_copies_retain_missing_positions_and_agree_with_covers():
     frame.loc['a', 's8aq00'] = 1
     with pytest.raises(ValueError, match='s8aq00.*differ'):
         hook(screens)
+
+
+ETHIOPIA_2021 = countries_root() / 'Ethiopia' / '2021-22' / '_'
+ETHIOPIA_LABELS = {'saq13': {'1': 'YES', '2': 'NO'}, 's12cq01': {'1': '1. YES', '2': '2. NO'}}
+
+
+@pytest.fixture
+def ethiopia_hook(monkeypatch):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        '_ethiopia2347_mapping', ETHIOPIA_2021 / 'mapping.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(fp, 'read_labels', lambda path: ETHIOPIA_LABELS)
+    monkeypatch.setattr(fp, 'load_spine', lambda country_dir: {
+        '2021-22': {'cover': 4, 'outside_cover': 0, 'not_interviewed': 0}})
+    return module
+
+
+def _ethiopia_rows(cover=(('a', 1), ('b', 2), ('c', 2), ('d', 2)),
+                   screen=(('b', 1), ('c', 2), ('d', np.nan))):
+    rows = [{'t': '2021-22', 'i': i, '_fp_file': 'cover', 'saq13': q, 's12cq01': np.nan}
+            for i, q in cover]
+    rows += [{'t': '2021-22', 'i': i, '_fp_file': 'screen', 'saq13': np.nan, 's12cq01': a}
+             for i, a in screen]
+    return pd.DataFrame(rows).set_index(['t', 'i'])
+
+
+class TestEthiopiaHook:
+    """GH #2347: section 12C Q1, routed by cover Q13 (no data is read here)."""
+
+    def test_the_four_states_are_kept_apart(self, ethiopia_hook):
+        out = ethiopia_hook.farm_participation(_ethiopia_rows())
+        assert out['Response'].droplevel(['t', *fp.INDEX[2:]]).to_dict() == {
+            'a': 'not-asked', 'b': 'yes', 'c': 'no', 'd': 'no-answer'}
+        assert out['Routing'].dropna().droplevel(['t', *fp.INDEX[2:]]).to_dict() == {
+            'a': 'sect_cover_hh_w5.saq13 = 1'}
+        assert set(out['Question']) == {'sect12c_q1_hh_w5.s12cq01'}
+        # the form names no season, and asks about the last 12 months only
+        assert out['Season'].isna().all()
+        assert out['Retrospective'].notna().all() and out['Retrospective'].eq(False).all()
+        # a cropping screen only: no row under another activity
+        assert set(out.index.droplevel(['t', 'i'])) == {('crops', '12_months', 'cover', 1)}
+
+    @pytest.mark.parametrize('frame,match', [
+        (lambda: _ethiopia_rows().assign(_fp_file='other'), 'no known file'),
+        (lambda: _ethiopia_rows().rename(index={'2021-22': '2018-19'}, level='t'), 'another wave'),
+        (lambda: _ethiopia_rows().assign(saq13=2.0), 'saq13 on a screen row'),
+        (lambda: _ethiopia_rows().assign(s12cq01=np.nan), 'no s12cq01 on any'),
+        (lambda: _ethiopia_rows(cover=()), 'no saq13 on any'),
+        (lambda: _ethiopia_rows(screen=(('b', 1), ('b', 1), ('c', 2), ('d', 2))), 'repeats a household'),
+        (lambda: _ethiopia_rows(cover=(('a', np.nan), ('b', 2), ('c', 2), ('d', 2))), 'no Yes or No'),
+        (lambda: _ethiopia_rows(cover=(('a', 9), ('b', 2), ('c', 2), ('d', 2))), 'no Yes or No'),
+        # a household sent to section 12C with no row, and one with a row it was not sent to
+        (lambda: _ethiopia_rows(screen=(('b', 1), ('c', 2))), 'does not hold exactly'),
+        (lambda: _ethiopia_rows(screen=(('a', 2), ('b', 1), ('c', 2), ('d', 2))), 'does not hold exactly'),
+        (lambda: _ethiopia_rows(cover=(('b', 2), ('c', 2), ('d', 2))), 'spine counts'),
+    ])
+    def test_the_hook_refuses(self, ethiopia_hook, frame, match):
+        with pytest.raises(ValueError, match=match):
+            ethiopia_hook.farm_participation(frame())
 
 
 # ---------------------------------------------------------------------------

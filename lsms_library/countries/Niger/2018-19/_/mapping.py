@@ -994,6 +994,17 @@ def household_roster(df):
     return df
 
 
+# GH #2211. File markers for data_info.yml and the shared EHCVM screen builder.
+import lsms_library.ehcvm_participation as _participation  # noqa: E402
+from lsms_library.ehcvm_participation import (  # noqa: E402, F401
+    _fp_cover, _fp_crops, _fp_livestock,
+)
+
+
+def farm_participation(df):
+    return _participation.from_yaml('Niger', '2018-19', df)
+
+
 # --- planned_crop_sales (GH #2209) ----------------------------------------------------
 # What the household expects to sell from its stock, and at what unit price
 # (s16c, 16C.21 to 16C.27, by plot and crop).  The rules are lsms_library.planned_crop_sales'; the
@@ -1036,14 +1047,3 @@ def planned_crop_sales(df):
             keys, lab, num, _planned_crop_sales.EHCVM1, units=units,
             conditions=lambda f: _crop_sold_conditions(num[f], 'harmonize_crop_condition_ehcvm1'),
             condition_labels=lambda f: _crop_condition_labels(lab[f]))
-
-
-# GH #2211. File markers for data_info.yml and the shared EHCVM screen builder.
-import lsms_library.ehcvm_participation as _participation  # noqa: E402
-from lsms_library.ehcvm_participation import (  # noqa: E402, F401
-    _fp_cover, _fp_crops, _fp_livestock,
-)
-
-
-def farm_participation(df):
-    return _participation.from_yaml('Niger', '2018-19', df)
