@@ -1801,9 +1801,12 @@ class Feature:
                 continue
             except Exception as e:  # broad catch intentional: surface per-country failures as warnings
                 # Cross-country aggregation must not crash on one country's
-                # implementation error; the warning carries the specific type.
+                # implementation error; the warning carries the specific type
+                # and any attached exception notes (e.g. GH #2257 child stderr).
+                notes = getattr(e, "__notes__", None)
+                detail = f" ({'; '.join(str(n) for n in notes)})" if notes else ""
                 warnings.warn(
-                    f"Failed to load {self.table_name} for {name}: {type(e).__name__}: {e}"
+                    f"Failed to load {self.table_name} for {name}: {type(e).__name__}: {e}{detail}"
                 )
 
         def _mark_labels_unavailable(result: pd.DataFrame, n_kept: int) -> pd.DataFrame:
