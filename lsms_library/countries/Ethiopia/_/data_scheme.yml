@@ -789,6 +789,34 @@ Data Scheme:
       type: str
       optional: true
 
+  # Sections 12C and 12D of the 2021-22 household questionnaire (GH #2436,
+  # #2437). Use sample() for weights. The holder survey has separate keys,
+  # questions and timing in crop_production and livestock.
+  household_crop_production:
+    index: (t, i, field_id, crop_id)
+    CropCode: int
+    Crop: str
+    ReportedArea: float
+    AreaUnitCode: int
+    AreaUnit: str
+    Quantity: float
+    UnitCode: int
+    Unit: str
+    UsedIrrigation: bool
+    UsedFertilizer: bool
+    UsedImprovedSeed: bool
+    UsedCropProtection: bool
+    UsedHiredLabor: bool
+    SourceMember: str
+    Reference: str
+
+  household_livestock:
+    index: (t, i, livestock_code)
+    Species: str
+    HeadCount: float
+    SourceMember: str
+    Reference: str
+
   # food_expenditures, food_prices, food_quantities are derived at
   # runtime from food_acquired — see _FOOD_DERIVED in country.py.  Do
   # NOT register them here (per CLAUDE.md "Derived Tables").

@@ -8264,9 +8264,10 @@ because =data_info.yml= defines =cover= as a screen in the household questionnai
 *A No is about cropping only.*  461 of the 2,507 report holding livestock in section 12D.  It
 does not say the household does not farm, or never cropped before.
 
-*A Yes has no crops in the library.*  None of the 363 =yes= households has a row in
-=crop_production=: their crop roster (=sect12c_hh_w5=) is not served.  Nor is the livestock of
-the 461 =no= households (section 12D): none of them has a row in =livestock=.
+*Where to find the rosters.*  All 363 =yes= households have rows in
+=household_crop_production= and none in =crop_production=.  The 461 =no= households
+with livestock have positive counts in =household_livestock= and no rows in
+=livestock=.  See sections 12C and 12D below.
 
 *The share of =yes= is not a national cropping rate.*  It is 13 percent of the answers (30
 weighted), but most rural households were =not-asked=: 1,541 of those 2,084 have rows in
@@ -8302,7 +8303,7 @@ prints 19, 31 and 36.  The file's own gives 18.2, 28.5 and 34.2.
 
 *The livestock screen is not released.*  The form's 12D Q1 asks "engaged in livestock farming
 regardless of size?", but =sect12d_hh_w5= starts at Q2, the number held now, for 16 kinds of
-animal.  It is not served here: Q2 answers a different question.
+animal.  =household_livestock= serves Q2.  Q1 remains unknown.
 
 *Earlier waves have no such screen*, from a word search of the four household questionnaires
 and of the variable labels of every household file.  The nearest items, none served:
@@ -8314,6 +8315,92 @@ and of the variable labels of every household file.  The nearest items, none ser
   except on the 2011-12 cover, none), and the livestock cover of 2011-12 and 2013-14 asks
   whether there was livestock.  Both are holders' answers, inside the agriculture sample;
 - section 4 asks each person's hours of farm work in the last 7 days.
+
+* Household crop production and current livestock holdings, 2021-22 (GH #2436, #2437)
+
+Sections 12C and 12D belong to the household interview.  The crop screen above
+and the 12D roster cover precisely the 2,875 households answering No to cover
+Q13.  The 12C roster covers those answering Yes to the crop screen.  Use
+=sample()= for weights.  The =pw_w5= in each roster differs from the household
+cover on every linked household.  Both returns carry the catalogue and file
+in =SourceMember=, and the time of the question in =Reference=.
+
+** 12C, =household_crop_production= from =6161/sect12c_hh_w5.dta=
+
+The 363 households report 1,096 lines for 1,094 fields.  Keep the household's
+=field_id= and its =crop_id= line number.  Seven households have gaps in their
+field numbering.  The holder survey uses another key, =plot_id=.  Two of the
+363 households appear on the post-planting and livestock covers.  None appears
+on the post-harvest cover or in =crop_production()= or =livestock()=.
+
+The field prompt names the 2014 Meher season (Ethiopian calendar).  The manual
+(PDF pp. 56–57) distinguishes temporary crops in that season from permanent
+crops occupying land in the past 12 months.  The form asks about production and
+input use over the past 12 months (section 12C, cells T5 and V5).  We assign no
+season.  A line alone cannot establish a second harvest.
+
+=Quantity= is positive on 1,053 lines across 358 households.  Another 42 lines
+report zero with a unit, including all lines of four households.  One household
+has just the line identifiers and no answers.  The file includes one grazing
+land entry.  =CropCode=, =AreaUnitCode= and =UnitCode= retain the original codes
+alongside their labels.  Area code 11 (25 lines) and production unit 900 (31
+lines) mean Other.  Area write-ins are omitted.  Use the reported units without
+assuming hectares or kilograms.
+
+The five yes/no responses cover irrigation, fertilizer, improved seed, crop
+protection (pesticides, herbicides or fungicides) and hired labor.  Each can
+be blank.
+
+Two fields list two crops each.  Both lines repeat the whole field's area and
+unit.  Check agreement and count each field once before working with area.
+
+#+begin_src python
+import lsms_library as ll
+
+et = ll.Country('Ethiopia')
+crops = et.household_crop_production(waves=['2021-22'])
+area = crops[['ReportedArea', 'AreaUnitCode', 'AreaUnit']]
+fields = area.groupby(level=['t', 'i', 'field_id'])
+assert fields.nunique(dropna=False).eq(1).all(axis=None)
+field_area = fields.first()
+#+end_src
+
+** 12D, =household_livestock= from =6161/sect12d_hh_w5.dta=
+
+Q2 asks how many are held now, including animals kept for other households
+(form E5, manual PDF p. 58).  A count need not imply ownership.  The released
+file omits Q1 about livestock farming over the preceding year.  Each household
+has 16 categories, including six cattle classes, three chicken classes and
+bee colonies (code 16).  One household holds only bee colonies.  The 46,000
+counts comprise 2,071 positives, 43,817 recorded zeros and 112 blanks.
+
+| 12C screen  | Any positive | All 16 zero | All 16 blank | Total |
+|-------------+--------------+-------------+--------------+-------|
+| =yes=       |          256 |         106 |            1 |   363 |
+| =no=        |          461 |       2,045 |            1 | 2,507 |
+| =no-answer= |            0 |           0 |            5 |     5 |
+| Total       |          717 |       2,151 |            7 | 2,875 |
+
+Only 16 distinct categories with a recorded zero in each support a negative
+answer about current holdings here.  A missing count leaves that category
+unknown.  A household absent from 12D contributes no evidence.
+
+#+begin_src python
+import lsms_library as ll
+
+livestock = ll.Feature('household_livestock')(countries=['Ethiopia'])
+counts = livestock.HeadCount.unstack('livestock_code')
+assert set(counts) == set(map(str, range(1, 17)))
+any_held = counts.gt(0).any(axis=1)
+none_held = counts.eq(0).sum(axis=1).eq(16)
+unknown = ~(any_held | none_held)
+#+end_src
+
+Ten households in 12D appear on the main livestock cover.  Eight appear in
+=livestock()= and report positive counts there.  Of those eight, five report
+all zeros in 12D and three leave every count blank.  Keep the interviews
+separate.  None of the 717 households reporting positive counts in 12D has a
+row in =livestock()=.
 
 * 2026-12-23 -- anthropometry: =Age_months= is years times 12 plus months (GH #2355)
 
