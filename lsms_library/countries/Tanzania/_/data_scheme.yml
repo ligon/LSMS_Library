@@ -159,6 +159,47 @@ Data Scheme:
     Distance: int
     Affinity: str
 
+  labor:
+    # GH #2275. Section E wage jobs. See CONTENTS.org for timing and
+    # self-employment. The TZS amounts retain the native labor contract.
+    index: (t, i, pid, job)
+    JobWindow: str
+    JobScreen: str
+    WorkLast7Days: str
+    WorkLast12Months: str
+    JobCheckCode: {type: int, optional: true}
+    SameJob: {type: str, optional: true}
+    ScreenOnly: bool
+    ScreenConflict: bool
+    EmploymentStatus: str
+    EmploymentStatusCode: {type: int, optional: true}
+    Position: {type: str, optional: true}
+    EmployerTypeCode: int
+    EmployerType: str
+    PayScreen: str
+    OtherPayScreen: str
+    NoPayReasonCode: int
+    NoPayReason: str
+    PayConflict: bool
+    OtherPayConflict: bool
+    MonthsPerYear: float
+    WeeksPerMonth: float
+    HoursPerWeek: float
+    HoursLastWeek: float
+    Currency: str
+    EarningsBasis: str
+    Earnings: float
+    EarningsResponse: str
+    EarningsUnitCode: int
+    EarningsUnit: str
+    OtherPay: float
+    OtherPayResponse: str
+    OtherPayUnitCode: int
+    OtherPayUnit: str
+    SelfEmploymentPay: {type: float, optional: true}
+    SelfEmploymentOtherPay: {type: float, optional: true}
+    materialize: make
+
   individual_education:
     index: (t, i, pid)
     Educational Attainment: str
