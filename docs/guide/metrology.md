@@ -690,6 +690,46 @@ per_unit = sales.conversions()[["t", "good", "form", "u", "native_price",
 checks = sales.measurements("crop_production", role="sale")
 ```
 
+A sale price can look reasonable even when the harvest weight conflicts
+with the mass printed on its unit. For example, a farmer can sell by the
+sack and report the harvest in grams. To see both measurements on each
+sale, supply the harvest factors you used for production.
+
+```python
+from lsms_library.transformations import harvest_kg_factors
+
+factors = harvest_kg_factors(crop)
+hh = crop.index.to_frame()["i"]
+validation = ll.Metrology.capeau_dercon_sales(
+    crop, country="Malawi", holdout=hh.isin(hh.unique()[::5]))
+detail = validation.measurements("crop_production", role="sale", harvest_factors=factors)
+held_out = detail.loc[detail.check_status.eq("compared"), [
+    "native_price", "check_ratio", "harvest_KgFactorSource",
+    "harvest_kg_per_unit", "harvest_kg_label", "harvest_kg_label_ratio",
+    "harvest_kg_used_off_label", "harvest_kg_reported_refused",
+    "harvest_kg_reported_refused_reason",
+]]
+```
+
+Use the same crop table and conversion options as for the harvest. The
+full index identifies a sale, including `country` on pooled frames. The
+order of rows and index levels can differ. Supply one row per key, covering
+every selected sale. Unsold harvests can stay in the frame.
+
+`harvest_kg_label_ratio` divides the factor used by the stated mass.
+`harvest_kg_used_off_label` flags ratios below 0.1 or above 10. An ordinary
+kilogram at 1 kg per unit gives `False`. A volume or a sack with no stated
+size leaves the comparison missing. When the survey supplies a total,
+`harvest_kg_survey_off_label` carries the separate check of its implied
+factor, provided that check used the printed mass. A refused factor of
+100 kg per gram can appear beside a replacement of 0.001 kg per gram.
+The refusal explains why the replacement now agrees with the label.
+
+These columns describe the harvest on the same survey line. They leave
+the fit, sale prices and validation ratios unchanged. Supply the factors
+again when reading a saved fit. Here the example withholds every fifth
+household and displays only the sales that can be compared.
+
 A sale unit that states no size takes the dimension of most of the crop's
 sales that do state one, within its form and stage. On an exact tie it takes
 neither and fits nothing; `manifest["options"]["dimension_ties"]` counts
