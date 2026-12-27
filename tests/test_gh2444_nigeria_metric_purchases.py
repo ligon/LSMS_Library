@@ -95,6 +95,32 @@ def test_registry_selects_decoded_quantities_and_preserves_the_raw_operands(monk
         ng.inputs_w3_metric_purchases('2013Q1')
 
 
+def test_existing_w3_registry_reader_keeps_only_container_rows(monkeypatch):
+    # The existing W3 key calls the shared reader without a key argument.
+    # Its mask can be read-only and its columns have an established order.
+    def read(path, **kwargs):
+        if 'food_conv' in str(path):
+            table = _table('2016Q1')
+            container = table.iloc[[0]].assign(unit_cd=20)
+            return pd.concat([table, container], ignore_index=True)
+        q = 's7bq' if 'planting' in str(path) else 's10bq'
+        return pd.DataFrame({'hhid': [1, 2], 'item_cd': 10, 'zone': 1,
+                             q+'3a': 2., q+'3b': [20, 1], q+'3b_os': '', q+'4': 50.,
+                             q+'6a': 0., q+'6b': 1, q+'6b_os': '',
+                             q+'7a': 0., q+'7b': 1, q+'7b_os': ''})
+
+    monkeypatch.setattr(local_tools, 'get_dataframe', read)
+    country = ll.Country('Nigeria')
+    old = country.derivation_inputs('Nigeria::food_acquired::w3-food-conversion')
+    new = country.derivation_inputs(W3)
+    assert old.hhid.tolist() == [1, 1] and new.hhid.tolist() == [2, 2]
+    assert old.index.get_level_values('t').tolist() == ['2015Q3', '2016Q1']
+    assert old.index.intersection(new.index).empty
+    assert old.columns[old.columns.get_loc('kg_per_unit'):][:6].tolist() == [
+        'kg_per_unit', 'conv', 'g_cl', 'as_grams', 'as_centilitres', 'note']
+    assert 'KgFactorSource' not in old and new.KgFactorSource.eq('conversion-table').all()
+
+
 @pytest.mark.parametrize('volume', [True, False])
 def test_metric_copies_leave_inference_prices_and_quantities_unchanged(volume):
     # A litre priced below a kg in the same household would move the factor

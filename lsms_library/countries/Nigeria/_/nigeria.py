@@ -5706,7 +5706,10 @@ def inputs_food_acquired_conversion(wave, rounds=None, key=None):
                     df[spec['other']] if spec.get('other') else None, df.get('zone'))
             piece = df[cols].copy()
             piece['quantity'] = pd.to_numeric(answers[spec['quantity']], errors='coerce')
-            for c in match:
+            # Existing registry inputs publish conv before g_cl (#1502).
+            fields = match.columns if metric else (
+                'kg_per_unit', 'conv', 'g_cl', 'as_grams', 'as_centilitres', 'note')
+            for c in fields:
                 piece[c] = match[c].to_numpy()
             piece.index = pd.MultiIndex.from_arrays(
                 [[t] * len(df), i.values, j.values, u.values, [s] * len(df)],
