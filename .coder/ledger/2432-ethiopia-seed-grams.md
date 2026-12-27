@@ -40,4 +40,7 @@ None for the approved 960. The release does not establish the cause of the appar
 
 ### Phase 3 — verification
 
-Pending implementation and source replay.
+- `derive_seed_purchase_grams_tenfold` and `SEED_GRAMS_KEY` — OK (§§2–5). The operation tests purchase and use independently of price. It reuses #1959 for kg plus grams. The registry labels the two assumptions as modelling choices.
+- `_seed_purchase_lines`, `_SEED_ANSWERS` and `inputs_seed_purchase_grams_tenfold` — OK (§§2–4). The existing crop and plot helpers give 960 unique, unambiguous keys. All original field and crop components and 11 question components agree with the source, with 43 single and 42 double kg blanks.
+- `apply_seed_purchase_grams` and the 2011–12 driver — OK (§§2–5). Cold, warm and Feature calls reproduce the keyed change. Comparison with the base plus the independent adjustment matched all 185,747 ordered rows. The other 184,787 rows, all payments, seed use and all 60,530 `seed_kg` rows matched the base directly.
+- `_seed_gram_lines` and tests — OK (§4). Independent source selection and reversal preserve the earlier household totals and the exact payment checks. All 155 input tests and 149 synthetic derivation and expenditure tests passed.
