@@ -48,3 +48,19 @@ source lines before checking the expanded output.
 The 2005–06-only mapping, spelling the volume range in words and allowing
 the existing median rule were approved. No permission to extend the
 UNHS answers to other waves.
+
+### Phase 3 — verification
+
+- `unhs_2005_crops`, `unhs_2005_units`, `unhs_2005_conditions` and
+  `crop_production_for_wave` — OK (§§2–4). The two 2005–06 visits
+  provide 64 harvest conditions, 18 sale conditions, 70 unit names
+  and one additional crop line. Later production rows are unchanged.
+- `crop_condition_vocabulary` — OK (§§2–3). Five names join the
+  existing vocabulary without aliases. Country and Feature agree.
+- The visit counts and `_before_unhs_supplements` — OK (§§3–5).
+  Reversing the labels on just the source lines with these codes and
+  excluding the new Curry line reproduces the old table and earlier
+  harvest checks.
+- `_check_unhs_supplements` — OK (§§4–6). Three survey medians
+  add 393 kg across two existing totals. Curry contributes its own
+  reported product. The range implies no fixed weight for either side.
