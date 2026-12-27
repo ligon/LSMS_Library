@@ -1450,9 +1450,10 @@ def _clean_unit_label(series):
     s = s.str.replace(r'\s*\(\s*Larg[e]?\s*\)?\s*$', ' Large', regex=True)
     s = s.str.replace(r'\s+', ' ', regex=True).str.strip()
     s = s.str.replace('Joniya Kysha', 'Joniya/Kasha', regex=False)
+    # W2 lists Kurbet (6) separately from Kuintal (2). Keep the title-cased
+    # label on both harvests and uses. The factor file has no row for 6 (#2254).
     syn = {
         'Kilogram': 'Kg', 'Kuintal': 'Quintal', 'Quntal': 'Quintal',
-        'Kurbet': 'Quintal',  # ESS W2 alias of Kuintal/Quintal
         'Meduim': 'Medium',
         'Kubaya Small': 'Kubaya/Cup Small',
         'Kubaya Medium': 'Kubaya/Cup Medium',

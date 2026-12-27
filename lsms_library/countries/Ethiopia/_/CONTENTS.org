@@ -7316,7 +7316,7 @@ sets it beside =Quantity=, =u=, the =kg_per_unit= and =KgFactorSource=
 and Mali serve their own "Estimation ... en kg" as =Quantity_kg= (the
 =data_info.yml= note); the two conventions now differ, by #2124's request.
 
-Served counts (section 9 rows; "kg" = native unit =Kg=, both positive;
+Served counts on 2026-12-21 (section 9 rows; "kg" = native unit =Kg=, both positive;
 quintal at 100 kg):
 
 | wave    | estimate > 0 on harvest > 0 | 0 on harvest > 0 | blank on harvest > 0 | kg pairs | equal | > 2x apart | quintal pairs | quintal > 2x |
@@ -7328,11 +7328,10 @@ quintal at 100 kg):
 
 These are GH #2124's figures, including its 645 quintal discrepancies on
 13,972 pairs.  The 2026-12-18 count above (642 of 13,969) read raw unit codes
-2 and 3; the served =Quintal= also holds three W2 lines with unit code 6
-=KURBET=, which =_clean_unit_label= folds onto =Quintal= ("ESS W2 alias").
+2 and 3. At the time, the served =Quintal= also held three W2 lines with
+unit code 6 =KURBET=, which =_clean_unit_label= folded onto =Quintal=.
 Their estimates are 30, 30 and 28 kg on 6, 1 and 1 units, so all three are
-more than 2x from 100 kg a unit.  Whether =KURBET= is a quintal at all is
-open; changing =u= would change served values, so it is left to a residual.
+more than 2x from 100 kg a unit. See GH #2254 below for the revised counts.
 
 Idiosyncrasies recorded for the next reader:
 
@@ -7361,6 +7360,28 @@ build inputs, so every Ethiopia table re-warms: 25 of 559 =_table_cache_hash=,
 entries move nothing.  Tests:
 =tests/test_gh2124_ethiopia_kg_estimate.py=.  Ledger:
 =.coder/ledger/sweep-ethiopia-kg-20261221.md=.
+
+* 2026-12-27 -- W2 Kurbet is a separate recorded unit (GH #2254)
+
+The 2013-14 post-harvest questionnaire lists Kurbet and Quintal separately
+(PDF pp. 4, 11, 12 and 16). The released labels distinguish code 6 =KURBET=
+from code 2 =KUINTAL=. The W2 conversion file has a value label for 6 but
+no factor row for it. None of the three section 9 harvests has an auxiliary
+unit code. Keep =u= as =Kurbet= on all three, with their quantities and
+=Quantity_kg_estimate= as recorded. No conversion is supplied. The former
+alias added 800 kg across these three harvests via the declared quintal
+or the shipped factors. W2 now has 5,064 positive quintal pairs in the
+GH #2124 comparison, 272 differing by more than 2x. Across waves the
+figures are 13,969 pairs and 642 discrepancies.
+
+The same code 6 occurs on 176 =crop_disposition= amount rows. One is
+section 11 Q10 (=given=, including reimbursements) and 175 are section 12
+Q10a (=consumed=). Two of those consumption lines are on repeated
+holder-crop keys. Use the full =production_obs=, including the repeat
+suffix, to check each against its original answer. These questions mix
+actual and planned uses. Each answer has a positive amount and its own
+positive kilogram field. The change to =u= preserves =u_native=, both
+quantities and the =survey_kg= source when valued.
 
 * 2026-12-21 -- W2 auxiliary conversion-table unit code served (GH #2194)
 
