@@ -27,13 +27,25 @@
 # wave also says what `sample().strata` holds, in `served_strata` -- nothing
 # (2014-15), EAC-I's stratum code (2017-18), and the library's region x milieu
 # construction, registered in _/derivations.yml (2018-19, 2021-22).  The three are
-# not comparable across waves.  2014-15 has no boundary, so its entry is
-# `served_strata` alone.  These are Mali's first `served_strata` records and the
+# not comparable across waves.  2014-15 has no boundary and records only
+# `served_strata` and `location`.  These are Mali's first `served_strata` records and the
 # first record of every `holds` value but `native-label` (sampling.py).
 
 Sampling:
 
   '2014-15':
+    location:
+      linkage: same-wave
+      source_wave: '2014-15'
+      source_period: '2014-15'
+      measurement_date: unknown
+      concept: enumeration-area
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2014-15/_/data_info.yml cluster_features, eaci_geovariables_2014.dta
+      note: >-
+        The EAC-I file joins on grappe.
     served_strata:
       holds: absent
       source_type: derived-from-data
@@ -50,6 +62,19 @@ Sampling:
         change this (GH #1574; .coder/ledger/1577-mali-current-served-strata.md).
 
   '2017-18':
+    location:
+      linkage: same-wave
+      source_wave: '2017-18'
+      source_period: '2017-18'
+      measurement_date: unknown
+      concept: enumeration-area
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2017-18/_/data_info.yml cluster_features, eaci_geovariables_2017.dta
+      note: >-
+        EAC-I supplies its own file. A point repeated from a previous wave does not establish
+        a new measurement.
     served_strata:
       holds: native-code
       variable: 'strate (EACI17_ECHANTILLON.dta)'
@@ -89,6 +114,18 @@ Sampling:
       locator: 'measured 2026-11-04 from eaci_geovariables_2014.dta, eaci_geovariables_2017.dta, EACIIND_p1.dta and eaci17_s01p1.dta through get_dataframe; design: EAC-I 2017 BID (WB 3409), Section 4, quoted in CONTENTS.org, "2017-18 -- EAC-I 2017"'
 
   '2018-19':
+    location:
+      linkage: same-wave
+      source_wave: '2018-19'
+      source_period: '2018-10/2019-07'
+      measurement_date: varies
+      concept: enumeration-area
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2018-19/_/data_info.yml cluster_features, grappe_gps_mli2018.dta
+      note: >-
+        The month span covers coordonnes_gps__Timestamp for the served grappe points.
     served_strata:
       holds: constructed
       derivation: 'Mali::sample::region-milieu-stratum'
@@ -124,6 +161,19 @@ Sampling:
       locator: 'measured 2026-11-04 from eaci_geovariables_2017.dta, grappe_gps_mli2018.dta, eaci17_s01p1.dta and s01_me_mli2018.dta through get_dataframe; draws quoted in CONTENTS.org, "2017-18 -- EAC-I 2017" and "2018-19 -- EHCVM-1 2018/19"; no linkage: Mali/_/panel_ids.py docstring'
 
   '2021-22':
+    location:
+      linkage: same-wave
+      source_wave: '2021-22'
+      source_period: '2021-22'
+      measurement_date: unknown
+      concept: enumeration-area
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2021-22/_/data_info.yml cluster_features, s00_me_mli2021.dta
+      note: >-
+        The cover repeats the point by grappe. Agreement across waves is compatible with reuse
+        of earlier points.
     served_strata:
       holds: constructed
       derivation: 'Mali::sample::region-milieu-stratum'

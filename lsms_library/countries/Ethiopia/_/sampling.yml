@@ -22,6 +22,19 @@
 Sampling:
 
   '2011-12':
+    location:
+      linkage: same-wave
+      source_wave: '2011-12'
+      source_period: '2011-12'
+      measurement_date: unknown
+      concept: household-projection
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2011-12/_/data_info.yml cluster_features, Pub_ETH_HouseholdGeovariables_Y1.dta
+      note: >-
+        The survey publishes displaced points in household geovariables. The household cover
+        supplies the cluster membership.
     served_strata:
       holds: constructed
       derivation: 'Ethiopia::sample::region-rural-stratum'
@@ -34,6 +47,19 @@ Sampling:
         table names one empty cell (Dire Dawa Urban), not the other.
 
   '2013-14':
+    location:
+      linkage: same-wave
+      source_wave: '2013-14'
+      source_period: '2013-14'
+      measurement_date: unknown
+      concept: household-projection
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2013-14/_/data_info.yml cluster_features, Pub_ETH_HouseholdGeovars_Y2.dta
+      note: >-
+        The survey publishes displaced points in household geovariables. The household cover
+        supplies the cluster membership.
     served_strata:
       holds: constructed
       derivation: 'Ethiopia::sample::region-rural-stratum'
@@ -73,6 +99,19 @@ Sampling:
       locator: 'CONTENTS.org, "Cluster (PSU) identifier" (ea_id vs ea_id2); slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org §2.4; re-measured 2026-10-19 through Country("Ethiopia").sample()'
 
   '2015-16':
+    location:
+      linkage: same-wave
+      source_wave: '2015-16'
+      source_period: '2015-16'
+      measurement_date: unknown
+      concept: household-projection
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2015-16/_/data_info.yml cluster_features, ETH_HouseholdGeovars_y3.dta
+      note: >-
+        The survey publishes displaced points in household geovariables. The household cover
+        supplies the cluster membership.
     served_strata:
       holds: constructed
       derivation: 'Ethiopia::sample::region-rural-stratum'
@@ -97,6 +136,19 @@ Sampling:
       locator: 'slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org §2 (Ethiopia rows); re-measured 2026-10-19 through Country("Ethiopia").sample(); sample() figure 2026-11-04, CONTENTS.org "W3 households the survey counts as ESS1"'
 
   '2018-19':
+    location:
+      linkage: same-wave
+      source_wave: '2018-19'
+      source_period: '2018-19'
+      measurement_date: unknown
+      concept: household-projection
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2018-19/_/data_info.yml cluster_features, ETH_HouseholdGeovariables_Y4.dta
+      note: >-
+        The survey publishes displaced points in household geovariables. The household cover
+        supplies the cluster membership.
     served_strata:
       holds: constructed
       derivation: 'Ethiopia::sample::region-rural-stratum'
@@ -119,6 +171,19 @@ Sampling:
       locator: 'WB catalog 3823, series_info (quoted in CONTENTS.org, "ESS4 is a NEW panel -- Panel I and Panel II do not link")'
 
   '2021-22':
+    location:
+      linkage: same-wave
+      source_wave: '2021-22'
+      source_period: '2021-22'
+      measurement_date: unknown
+      concept: household-projection
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2021-22/_/data_info.yml cluster_features, eth_householdgeovariables_y5.dta
+      note: >-
+        The household geovariables lack the EA key. The cover supplies it for projecting
+        displaced household records to clusters.
     served_strata:
       holds: constructed
       derivation: 'Ethiopia::sample::region-rural-stratum'

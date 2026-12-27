@@ -34,7 +34,8 @@ What is controlled and what is not: ``design_tag``, ``source_type``,
 ``confidence``, ``documentation_status`` and ``oversamples[].status`` are
 controlled vocabularies -- the three the issue named for freezing, plus the
 provenance pair every editorial reading must travel with -- and so, since GH
-#1577, is ``served_strata.holds``.  Free-text values (``frame``,
+#1577, is ``served_strata.holds``. GH #2236 controls ``location.linkage``
+and ``location.concept`` for released cluster points. Free-text values (``frame``,
 ``stratification.basis``, ``selection.psu``, ``panel.role``,
 ``served_strata.variable``, ...) are not controlled; their field NAMES are.
 
@@ -89,6 +90,15 @@ design triple.  Constructed strata stay in the derivations registry: a
 ``constructed`` block names the registry key and nothing else about the
 construction.  See ``STRATA_HOLDS`` and ``_check_served_strata``.
 
+Source of the point in cluster_features (GH #2236)
+---------------------------------------------------
+The optional ``location`` block identifies the file's survey wave and
+period separately from the wave on the frame. Its ``linkage`` records
+whether the source belongs to that wave, is borrowed from another wave,
+is shared by two visits, or supplies no point. A source period does not
+date a measurement. The evidence and confidence apply to the assignment
+in the library, independently of the design and of ``panel`` continuity.
+
 Placement costs no cache
 ------------------------
 ``sampling.yml`` is a sibling of ``data_scheme.yml``, never a block in it, for
@@ -107,6 +117,7 @@ import json
 import os
 import re
 import warnings
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable, Mapping
@@ -375,6 +386,20 @@ _SERVED_STRATA_FIELDS: frozenset[str] = frozenset({
     "source_type", "confidence", "locator",
 })
 
+# GH #2236. A point can be released at household grain and projected to
+# the cluster or assigned directly to an area. See each record's locator.
+_LOCATION_LINKAGES = frozenset({"same-wave", "borrowed", "shared", "absent"})
+_LOCATION_CONCEPTS = frozenset({
+    "enumeration-area", "baseline-area", "household-projection", "mixed",
+    "unknown",
+})
+_LOCATION_SOURCE = frozenset({
+    "source_wave", "source_period", "measurement_date", "concept",
+})
+_LOCATION_FIELDS = _LOCATION_SOURCE | {
+    "linkage", "shared_with", "derivation", "source_type", "confidence", "locator", "note",
+}
+
 # ---------------------------------------------------------------------------
 # GH #942 -- is `v` the same cluster id across a wave boundary?
 # ---------------------------------------------------------------------------
@@ -543,16 +568,16 @@ class SamplingRecord(dict):
         "panel", "oversamples",
         "source_file", "locator", "design_statement",
         "documentation_status", "notes", "record_source",
-        # GH #1577: what the served `strata` column holds; own provenance
-        "served_strata",
+        "served_strata",  # GH #1577, what the served strata column holds
+        "location",       # GH #2236, source of a served cluster point
     )
     #: The design triple.  ``design_tag`` alone is an editorial reading
     #: presented as a fact; see the module docstring.
     _DESIGN_TRIPLE: tuple[str, ...] = ("design_tag", "source_type", "confidence")
     #: Top-level blocks that carry their OWN provenance, so an entry holding
     #: only these is a record without the design triple (GH #942 ``panel``,
-    #: GH #1577 ``served_strata``).
-    _SELF_VOUCHING: frozenset[str] = frozenset({"panel", "served_strata"})
+    #: GH #1577 ``served_strata``, GH #2236 ``location``).
+    _SELF_VOUCHING: frozenset[str] = frozenset({"panel", "served_strata", "location"})
     #: Fields that are claims about a DOCUMENT, and so may not appear on a
     #: record whose source is not one.
     _DOCUMENT_ONLY: tuple[str, ...] = ("design_statement", "documentation_status")
@@ -686,6 +711,7 @@ class SamplingRecord(dict):
             raise ValueError(f"{where}: empty sampling record")
         _check_panel(where, block.get("panel"), panel_only=not is_design)
         _check_served_strata(where, country, block.get("served_strata"))
+        _check_location(country, wave, block.get("location"))
         if not is_design:
             return cls._finish(country, wave, block)
 
@@ -1085,6 +1111,80 @@ def _check_served_strata(where: str, country: str, block: Any) -> None:
             raise ValueError(
                 f"{where}: {name}.holds='absent' serves nothing, so it may not "
                 f"carry {named}; say what was searched in `locator` / `note`.")
+
+
+def _check_location(country: str, wave: str, block: Any) -> None:
+    """Require an evidenced assignment for a point, or explicit absence."""
+    if block is None:
+        return
+    where = f"{country}/{wave}"
+    _check_nested(where, "location", block, _LOCATION_FIELDS)
+    for key, value in block.items():
+        if not isinstance(value, str) or not value.strip() or value != value.strip():
+            raise ValueError(f"{where}: location.{key} must be a non-empty, "
+                             "unpadded string.")
+    linkage = block.get("linkage")
+    required = {"linkage", "source_type", "confidence", "locator"}
+    if linkage != "absent":
+        required.update(_LOCATION_SOURCE)
+    if linkage == "shared":
+        required.add("shared_with")
+    if linkage == "borrowed":
+        required.add("derivation")
+    missing = sorted(required - set(block))
+    if missing:
+        raise ValueError(f"{where}: location is missing {missing}.")
+    _check_vocab(where, "location.linkage", linkage, _LOCATION_LINKAGES,
+                 origin="source of released points, GH #2236")
+    _check_vocab(where, "location.source_type", block["source_type"],
+                 SOURCE_TYPES - {"not-found"})
+    _check_vocab(where, "location.confidence", block["confidence"], CONFIDENCE_LEVELS)
+    if linkage != "shared" and "shared_with" in block:
+        raise ValueError(f"{where}: location.shared_with requires shared linkage.")
+    if linkage != "borrowed" and "derivation" in block:
+        raise ValueError(f"{where}: location.derivation requires borrowed linkage.")
+    if linkage == "absent":
+        if _LOCATION_SOURCE.intersection(block):
+            raise ValueError(f"{where}: an absent location has no point source.")
+        return
+    _check_vocab(where, "location.concept", block["concept"], _LOCATION_CONCEPTS,
+                 origin="source of released points, GH #2236")
+    source = block["source_wave"]
+    period = block["source_period"]
+    if "/" in period:
+        span = period.split("/")
+        if (len(span) != 2 or span[0] > span[1]
+                or not all(re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", m) for m in span)):
+            raise ValueError(f"{where}: location.source_period must give "
+                             "ordered months YYYY-MM/YYYY-MM.")
+    elif not re.fullmatch(r"[0-9]{4}(?:-[0-9]{2})?|unknown", period):
+        raise ValueError(f"{where}: location.source_period must be a year, "
+                         "a survey period YYYY-YY, a month span or 'unknown'.")
+    measured = block["measurement_date"]
+    if measured not in {"unknown", "varies"}:
+        try:
+            if date.fromisoformat(measured).isoformat() != measured:
+                raise ValueError
+        except ValueError:
+            raise ValueError(f"{where}: location.measurement_date must be "
+                             "YYYY-MM-DD, 'varies' or 'unknown'.") from None
+    if linkage == "same-wave" and source != wave:
+        raise ValueError(f"{where}: same-wave location.source_wave must be {wave!r}.")
+    if linkage == "borrowed":
+        if source in {wave, "unknown"}:
+            raise ValueError(f"{where}: borrowed location.source_wave must name another wave.")
+        key = block["derivation"]
+        try:
+            _, _, name = _parse_derivation_key(key)
+        except ValueError as exc:
+            raise ValueError(f"{where}: location.derivation: {exc}") from None
+        if key != _format_derivation_key(country, "cluster_features", name):
+            raise ValueError(f"{where}: location.derivation must name a "
+                             f"{country} cluster_features rule.")
+    if linkage == "shared":
+        if block["shared_with"] in {wave, "unknown"} or source == "unknown":
+            raise ValueError(f"{where}: location.shared_with must name another "
+                             "visit of a known source wave.")
 
 
 # ---------------------------------------------------------------------------

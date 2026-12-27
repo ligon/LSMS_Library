@@ -10,7 +10,7 @@
 # {wave-scoped, redefined, mixed} makes a `Country('Burkina_Faso')` frame that
 # carries `v` across that boundary warn (`ClusterIdentityWarning`); nothing is
 # ever dropped or rewritten.  The first wave (2014) has no preceding wave, so
-# its entry has no `panel:` block, only `served_strata:`.  Vocabulary and field
+# its entry has `served_strata:` and `location:` only.  Vocabulary and field
 # names: see sampling.py.
 #
 # The idiosyncrasy (GH #1243): `v` is a SAMPLE SERIAL in every wave, not a
@@ -39,6 +39,14 @@ Sampling:
   # exactly this case; 2014 is that value's first record.
 
   '2014':
+    location:
+      linkage: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2014/_/data_info.yml cluster_features, emc2014_p1_logement_27022015.dta
+      note: >-
+        The EMC cluster table has administrative fields only.
     served_strata:
       holds: decoded-code
       variable: 'strate (emc2014_welfare.dta)'
@@ -58,6 +66,18 @@ Sampling:
         design.
 
   '2018-19':
+    location:
+      linkage: same-wave
+      source_wave: '2018-19'
+      source_period: '2018-09/2019-08'
+      measurement_date: varies
+      concept: enumeration-area
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2018-19/_/data_info.yml cluster_features, grappe_gps_bfa2018.dta
+      note: >-
+        The month span covers coordonnes_gps__Timestamp for the served grappe points.
     served_strata:
       holds: constructed
       derivation: 'Burkina_Faso::sample::region-milieu-stratum'
@@ -119,6 +139,20 @@ Sampling:
         locator: '2026-10-23 cluster_id_note; Burkina_Faso/_/panel_ids.py; CONTENTS.org "v across wave boundaries" and the later GH #1244 EMC_ namespace checkpoint; historical review f1cf7d06f'
 
   '2021-22':
+    location:
+      linkage: borrowed
+      source_wave: '2018-19'
+      source_period: '2018-09/2019-08'
+      measurement_date: varies
+      concept: enumeration-area
+      derivation: Burkina_Faso::cluster_features::panel-grappe-gps-from-2018-19
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2021-22/_/data_info.yml cluster_features, 2018-19/Data/grappe_gps_bfa2018.dta
+      note: >-
+        The span covers coordonnes_gps__Timestamp on marked panel rows in the earlier
+        release. The cross-section has no cluster point.
     served_strata:
       holds: constructed
       derivation: 'Burkina_Faso::sample::region-milieu-stratum'

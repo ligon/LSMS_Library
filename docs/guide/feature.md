@@ -588,6 +588,62 @@ Mali 2014-15, whether a one-wave `sample()` frame has the column at all
 depends on what was built before it (absent on a cold call, all NA after an
 all-wave call; identically on the v0.17.0 base).
 
+### Source of a cluster location
+
+Check the source of a point before using the survey wave to date it.
+Uganda's 2005–06 cluster table draws its points from the 2009–10 file.
+The year field in that copy says 2009. The day of measurement is unknown.
+
+```python
+from lsms_library import Country, Feature
+
+wave = "2005-06"
+uganda = Country("Uganda")
+info = uganda.sampling[wave]["location"]
+assert info["linkage"] == "borrowed" and info["source_wave"] == "2009-10"
+assert info["source_period"] == "2009" and info["measurement_date"] == "unknown"
+
+rows = uganda.cluster_features(waves=[wave])
+assert rows.attrs["sampling"]["Uganda"][wave]["location"] == info
+borrowed = rows["Derivation"].fillna("").str.split("+").map(
+    lambda keys: info["derivation"] in keys
+)
+assert borrowed.sum() == 251
+
+stack = Feature("cluster_features")(["Uganda", "Nigeria"])
+visit = stack.attrs["sampling"]["Nigeria"]["2010Q3"]["location"]
+assert visit["linkage"] == "shared" and visit["shared_with"] == "2011Q1"
+```
+
+The records cover Burkina Faso, Ethiopia, Malawi, Mali, Niger, Nigeria,
+Tanzania and Uganda. A missing `location` block means the wave has no
+curated record. The four values of `linkage` describe the source used by
+`cluster_features`.
+
+| Linkage | Interpretation |
+|---|---|
+| `same-wave` | The release for this wave supplies the point. An earlier point may have been published again. |
+| `shared` | Two visits share a source file. `shared_with` gives the other visit. The membership of each cover can differ. |
+| `borrowed` | Another wave supplies the point. Match `derivation` against the row's `Derivation` keys. For example, the Burkina Faso carry applies to eligible panel rows only. |
+| `absent` | This wave serves no point in the cluster table. Administrative labels can still be present. |
+
+For a wave with a point source, `source_wave` identifies the release wave
+(the survey folder for paired visits). `source_period` records the span of
+source timestamps as `YYYY-MM/YYYY-MM` where available. Otherwise it gives
+the source year, the release's survey span, or `unknown`. Check the
+`measurement_date` separately. It is `unknown` where the file does not date
+the point and `varies` where timestamps differ across rows. For example,
+the points borrowed in Burkina Faso's 2021–22 panel have timestamps from
+September 2018 through August 2019. A repeated point cannot establish
+that a household stayed in place.
+
+The `concept` describes the assignment. An `enumeration-area` point
+represents a survey area. A `baseline-area` point represents a panel's
+area of origin. A `household-projection` uses household records to produce
+one cluster result. Read the `note` for a `mixed` assignment and the
+`locator` for the evidence. The record applies to the wave. Check both
+components on each row before treating a point as available.
+
 ### Error Handling
 
 A keyword the request itself gets wrong is refused before any country is

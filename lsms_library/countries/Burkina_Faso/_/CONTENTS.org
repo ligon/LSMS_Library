@@ -3210,6 +3210,14 @@ Wired by PR #1374 (2026-10-30), before #1224 gave =food_acquired.u= its size, th
 
 *Cost.*  =2018-19/_/mapping.py= is in every 2018-19 table's input hash, and the country hash folds every wave: one Burkina re-warm.
 
+* 2026-12-27 -- Dates of the released cluster points (GH #2236)
+
+The =coordonnes_gps__Timestamp= field of =grappe_gps_bfa2018.dta= spans
+September 2018 through August 2019 for the 546 points served in 2018-19.
+The same span holds for the 516 of these points carried into 2021-22.
+The panel cover's own timestamp field is empty. The =location= records
+in =sampling.yml= give the source span for each set of points.
+
 * 2026-11-04 -- Six carried GPS fixes withheld; what is wrong with the 2018-19 fixes (GH #1057)
 
 *Ruling (@ligon, 2026-11-04).*  Withhold the 2021-22 carry on grappes 103, 104, 240,

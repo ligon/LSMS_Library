@@ -18,6 +18,15 @@
 Sampling:
 
   '2008-09':
+    location:
+      linkage: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2008-15/_/cluster_features.py, upd4_hh_a.dta
+      note: >-
+        The cluster table serves administrative geography only. Household geovariables are a
+        separate source.
     served_strata:
       holds: native-code
       variable: 'strataid (upd4_hh_a.dta)'
@@ -27,6 +36,15 @@ Sampling:
       note: 'The recorded code, formatted as a string; not the labelled strataid2 field.'
 
   '2010-11':
+    location:
+      linkage: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2008-15/_/cluster_features.py, upd4_hh_a.dta
+      note: >-
+        The cluster table serves administrative geography only. Household geovariables are a
+        separate source.
     served_strata:
       holds: native-code
       variable: 'strataid (upd4_hh_a.dta)'
@@ -46,6 +64,15 @@ Sampling:
       locator: 'slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org §2 (Tanzania rows); re-measured 2026-10-19 through Country("Tanzania").sample()'
 
   '2012-13':
+    location:
+      linkage: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2008-15/_/cluster_features.py, upd4_hh_a.dta
+      note: >-
+        The cluster table serves administrative geography only. Household geovariables are a
+        separate source.
     served_strata:
       holds: native-code
       variable: 'strataid (upd4_hh_a.dta)'
@@ -100,6 +127,15 @@ Sampling:
           f1cf7d06f30367cd1e34a4b3db4012f951b2e497.
 
   '2014-15':
+    location:
+      linkage: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2008-15/_/cluster_features.py, upd4_hh_a.dta
+      note: >-
+        The cluster table serves administrative geography only. Household geovariables are a
+        separate source.
     served_strata:
       holds: native-code
       variable: 'strataid (upd4_hh_a.dta)'
@@ -158,6 +194,15 @@ Sampling:
           reviewed source f1cf7d06f30367cd1e34a4b3db4012f951b2e497.
 
   '2019-20':
+    location:
+      linkage: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2019-20/_/data_info.yml cluster_features, HH_SEC_A.dta
+      note: >-
+        The cluster table serves administrative geography only. Household geovariables are a
+        separate source.
     served_strata:
       holds: native-label
       variable: 'strataid (HH_SEC_A.dta)'
@@ -211,6 +256,15 @@ Sampling:
           preserved in reviewed source f1cf7d06f30367cd1e34a4b3db4012f951b2e497.
 
   '2020-21':
+    location:
+      linkage: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2020-21/_/data_info.yml cluster_features, hh_sec_a.dta
+      note: >-
+        The cluster table serves administrative geography only. Household geovariables are a
+        separate source.
     served_strata:
       holds: native-label
       variable: 'strataid (hh_sec_a.dta)'
