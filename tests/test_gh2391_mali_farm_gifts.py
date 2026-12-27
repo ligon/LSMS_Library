@@ -119,6 +119,13 @@ def _oracle(wave):
         positive = raw['value'].gt(0)
         assert (positive.sum(), raw.loc[positive, 'i'].nunique()) == (126, 91)
         assert raw['value'].eq(0).sum() == 48 and raw['value'].sum() == 1852850
+        gifts = raw[raw['value'].notna()]
+        pooled = gifts[gifts.duplicated(['i', 'input'], keep=False)]
+        assert len(pooled) == 4 and pooled.input.eq('Produits phytosanitaires').all()
+        paid = pd.to_numeric(pooled.s2dq09c)
+        assert pooled.value.gt(0).all() and paid.mask(paid.isin([99999, 999998, 999999])).isna().all()
+        groups = pooled.groupby(['i', 'input'])
+        assert groups.size().tolist() == [2, 2] and sorted(groups.unit.nunique()) == [1, 2]
         assert (raw.missing & raw.amount.gt(0)).sum() == 12
         assert (raw.detail & raw.input.eq('Produits phytosanitaires')).sum() == 69
     else:
@@ -160,3 +167,6 @@ def test_every_gift_matches_the_released_lines_in_country_and_feature(wave):
                farm[GIFT[1]].count(), farm[GIFT[2]].count(), farm[GIFT[3]].count())
         assert got == ((3342, 183, 270, 340, 171, 172) if wave == '2014-15'
                        else (11472, 443, 0, 436, 443, 0))
+        if wave == '2014-15':
+            money = farm[GIFT[3]]
+            assert (money.gt(0).sum(), money.eq(0).sum(), money.sum()) == (124, 48, 1852850)

@@ -5365,9 +5365,12 @@ corresponding plot. No gift field is allocated to a plot.
 
 *A separate value.* In 2014-15 the agricultural form p.12 and the passage 2
 manual p.58 also ask the total gift value (=s2dq07c=). The 126 positive gift
-values in 91 households total 1,852,850 CFA. Another 48 are zero. On 25 lines
-the household reports both a positive gift value and a positive purchase
-payment. Ten are equal. =Value_received_as_gift= carries only Q07c and follows
+values in 91 households total 1,852,850 CFA. Another 48 are zero. Two
+household keys for =Produits phytosanitaires= each pool two positive values.
+The 174 lines give 172 farm values (124 positive and 48 zero), preserving
+every CFA. On 25 lines the household reports both a positive gift value and
+a positive purchase payment. Ten are equal. =Value_received_as_gift= carries
+only Q07c and follows
 currency conversion. Expenditure still uses =Value_purchased=. The 2017-18
 manual p.23 mentions entering a value, but the printed Q7B.07 (p.14) and
 =eaci17_s07bp2.dta= contain only a quantity and a unit. Leave the value blank.
@@ -5391,7 +5394,9 @@ the other purchase roster based on who received gifts.
 Gifts add 13 more fertilizer rows in 2014-15 and 25 rows in 2017-18 with a
 recorded purchase No. As for purchases, keep the sum of reported amounts but
 leave the unit blank when they differ or an amount lacks a unit. One pooled
-2014-15 gift has differing units. Keep a unit reported alone, including the
+2014-15 gift has differing units. Its sum preserves the recorded numbers
+only. For a physical measure read the separate Q07a/b answers in
+=EACIS2D_p2.dta=. Keep a unit reported alone, including the
 seven such answers in 2017-18. The other 448 of 455 affirmative answers
 that round have positive quantities.
 
