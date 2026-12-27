@@ -201,7 +201,7 @@ def _section9(country, waves) -> pd.DataFrame:
     from .paths import countries_root
     helpers = tools.get_formatting_functions(
         countries_root() / COUNTRY / '_' / 'ethiopia.py', '_ethiopia_gross_output_helpers')
-    parts = []
+    parts, unkeyed = [], {}
     for wave in waves:
         early = wave in _PAST_FILES
         file = _PAST_FILES[wave] if early else CHECKED_WAVES[wave]['file']
@@ -252,6 +252,12 @@ def _section9(country, waves) -> pd.DataFrame:
             'unfinished': unfinished, **extra,
             'harvest_condition': condition.where(np.nan_to_num(amount) > 0).to_numpy(
                 dtype=object)}))
+        if early:
+            # One W3 field has no household, answers No and has no amount.
+            # Keep the count before grouping without inventing a key.
+            field = parts[-1]
+            unkeyed[wave] = int(field['i'].isna().sum())
+            parts[-1] = field[field['i'].notna()]
     out = pd.concat(parts, ignore_index=True)
     if out['j'].isna().any():
         raise ValueError(f'{COUNTRY} section 9: {int(out["j"].isna().sum())} lines carry no '
@@ -265,10 +271,13 @@ def _section9(country, waves) -> pd.DataFrame:
     if 'harvest_gate_conflict' in out:
         counts.append('harvest_gate_conflict')
     found = g['harvest_condition']
-    return pd.concat([
+    result = pd.concat([
         g[counts].sum().astype(int), g['quantity'].sum(), g[['unfinished', 'state_unconverted']].any(),
         found.first().where(found.nunique() <= 1, 'several').rename('harvest_condition')],
         axis=1)
+    if unkeyed:
+        result.attrs['unkeyed_fields'] = unkeyed
+    return result
 
 
 def _flat(df: pd.DataFrame, what: str, *needs: str, check='household_crop_check') -> pd.DataFrame:
@@ -625,7 +634,7 @@ def _past_conflicts(country, cd, q, kg, keys):
             ('use_weight_conflict', any_line(disagree)))
 
 
-def _past_summary(cd, include, out):
+def _past_summary(cd, include, out, unkeyed):
     """Partition the input rows and household-crops, with no judgement of a gap."""
     summary = {}
     for wave, frame in cd.groupby('t', observed=True):
@@ -635,6 +644,7 @@ def _past_summary(cd, include, out):
         s11 = frame['production_obs'].str.startswith('reported:s11:', na=False)
         shares = is_share(frame['use'])
         summary[wave] = {
+            'unkeyed_fields': unkeyed.get(wave, 0),
             'included': _counts(frame.loc[selected, 'use']),
             'excluded': {'section_12': int((~s11).sum()),
                          'section_11_shares': int((s11 & shares).sum()),
@@ -650,6 +660,35 @@ def _past_summary(cd, include, out):
     return summary
 
 
+def _check_past_prices(cd, record, converted):
+    """Check the evidence needed to repeat the price screen on both sections."""
+    from .crop_valuation import GrossOutputCheckError
+    from .currency import CURRENCY_LEVEL, currency_for
+
+    if not cd.empty and 'v' not in cd:
+        raise GrossOutputCheckError('past_use_comparison needs the original cluster v to '
+                                    'screen prices against neighbours. Omit market=.')
+    for wave, frame in cd.groupby('t', observed=True):
+        original = record.get('waves', {}).get(wave, {})
+        counts = original.get('rows')
+        if counts is not None and len(frame) != sum(counts.values()):
+            raise GrossOutputCheckError('past_use_comparison needs the whole valued frame '
+                                        f'for {wave} so that price donors agree')
+        # A Feature concatenation can lose the conversion record. The
+        # currency level or column survives. Check the original sale sum
+        # as well in case a subsequent selection dropped both markers.
+        currency = currency_for(COUNTRY, wave)
+        wrong_unit = CURRENCY_LEVEL in frame and not frame[CURRENCY_LEVEL].eq(
+            currency).fillna(False).all()
+        expected = original.get('value', {}).get('reported')
+        total = frame.loc[frame['ValuationSource'].eq('reported'), 'Value'].sum()
+        if (converted or wrong_unit
+                or (expected is not None and not np.isclose(total, expected, rtol=1e-9, atol=0))):
+            raise GrossOutputCheckError('past_use_comparison needs the original sale values '
+                                        f'in {currency} for {wave} to combine section 11 and '
+                                        'section 12 prices. Omit numeraire=.')
+
+
 def past_use_comparison(crop_disposition: pd.DataFrame, crop_production: pd.DataFrame, *,
                         shipped_factors: pd.DataFrame | None = None) -> pd.DataFrame:
     """Compare four recorded past uses to Ethiopia's 2013–14 and 2015–16 harvests.
@@ -657,8 +696,10 @@ def past_use_comparison(crop_disposition: pd.DataFrame, crop_production: pd.Data
     Supply the whole ``crop_disposition(valuation='sale_price')`` result and
     ``crop_production()`` covering the same waves. Pass the same
     ``shipped_factors=`` used for valuation, if any. Other countries and
-    waves contribute no rows. See :func:`household_crop_check` for the
-    common unit, harvest condition and valuation safeguards.
+    waves contribute no rows. Keep the original cluster and sale values
+    (omit ``market=`` and ``numeraire=`` on disposition) to reproduce the
+    valuation's local price checks and combine prices in Birr. See
+    :func:`household_crop_check` for the common unit and harvest condition.
 
     Section 11's sold, seed, lost and stored amounts make up ``past_uses``.
     The questionnaire mixes plans with past consumption, gifts, repayments
@@ -666,7 +707,8 @@ def past_use_comparison(crop_disposition: pd.DataFrame, crop_production: pd.Data
     smaller subtotal can reflect omitted uses. A larger subtotal merits
     investigation. Neither identifies an erroneous answer.
 
-    One row per ``(t, i, j)`` in section 9 or 11. Both Q10 reasons count
+    One row per ``(t, i, j)`` in section 9 or 11. The wave summary counts
+    fields without a household in ``unkeyed_fields``. Both Q10 reasons count
     towards ``known unfinished``. Unusable amounts leave the comparison
     blank with a reason. A comparison in kilograms can rely on ``survey_kg``,
     the 2013–14 weight recorded beside a use. ``past_uses_minus_harvest``
@@ -693,7 +735,7 @@ def past_use_comparison(crop_disposition: pd.DataFrame, crop_production: pd.Data
     check = 'past_use_comparison'
     _check_valued_alike(record, shipped_factors, check=check)
     cd = _flat(crop_disposition, 'crop_disposition', 'use', 'use_timing', 'production_obs',
-               'Response', 'Quantity_kg', 'KgSource', 'Value', check=check)
+               'Response', 'Quantity_kg', 'KgSource', 'Value', 'Percent', check=check)
     cd = cd[cd['t'].isin(_PAST_FILES)].reset_index(drop=True)
     cp = _flat(crop_production, 'crop_production', 'plot_id', check=check)
     waves = sorted(cd['t'].unique())
@@ -701,18 +743,15 @@ def past_use_comparison(crop_disposition: pd.DataFrame, crop_production: pd.Data
     absent = sorted(set(waves) - set(cp['t']))
     if absent:
         raise V.GrossOutputCheckError(f'past_use_comparison: no crop_production for {absent}')
-    for wave, frame in cd.groupby('t', observed=True):
-        counts = record[COUNTRY].get('waves', {}).get(wave, {}).get('rows')
-        if counts is not None and len(frame) != sum(counts.values()):
-            raise V.GrossOutputCheckError('past_use_comparison needs the whole valued frame '
-                                          f'for {wave} so that price donors agree')
+    _check_past_prices(cd, record[COUNTRY], 'conversion' in crop_disposition.attrs)
 
     if waves:
         country = Country(COUNTRY)
         scope = _past_scope(cd)
-        out = _typed(_checked(country, cd, cp, _section9(country, waves), shipped_factors,
-                              V, qa, past=scope)).sort_index()
-        summary = _past_summary(cd, scope[0], out)
+        fields = _section9(country, waves)
+        out = _typed(_checked(country, cd, cp, fields, shipped_factors, V, qa,
+                              past=scope)).sort_index()
+        summary = _past_summary(cd, scope[0], out, fields.attrs.get('unkeyed_fields', {}))
     else:
         out = _typed(pd.DataFrame(index=pd.MultiIndex.from_arrays([[], [], []], names=_KEYS)))
         summary = {}
@@ -751,7 +790,7 @@ def _checked(country, cd, cp, s9, shipped_factors, V, qa, *, past=None) -> pd.Da
     unknown = np.isin(resp, V.UNKNOWN_RESPONSES)
     if past is not None:
         # A percentage alone can make a W2 loss "reported".
-        unknown |= ((resp != 'gate-no') & (~np.isfinite(q) | (q < 0)))
+        unknown |= (resp != 'gate-no') & ((resp != 'reported') | ~np.isfinite(q) | (q < 0))
         unknown |= (resp == 'gate-no') & (q > 0)
     uses = _amounts(cd, q, positive, unknown, use_kg,
                     _name_stated(country, cd, q, use_kg, V._strings(cd['KgSource'])),

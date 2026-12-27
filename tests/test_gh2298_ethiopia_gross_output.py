@@ -580,13 +580,15 @@ def _past_line(i, t=W2, *, obs='reported:s11:1:2', **answers):
     for name in ('sold', 'seed', 'lost', 'stored'):
         amount = dict(q=0., kg=0., source='zero')
         amount.update(answers.get(name, {}))
-        rows.append(dict(use(i, t=t, obs=obs, use=name, **amount), use_timing='realised'))
+        rows.append(dict(use(i, t=t, obs=obs, use=name, **amount),
+                         use_timing='realised', Percent=np.nan))
     return rows
 
 
 def _past_frames(monkeypatch, uses, crops, **kwargs):
     monkeypatch.setattr(V, '_extra_sale_donors', lambda *args: None)
-    return run(monkeypatch, uses, crops, frame=True, **kwargs)
+    cd, cp = run(monkeypatch, uses, crops, frame=True, **kwargs)
+    return cd.assign(v='v'), cp
 
 
 def test_past_uses_exclude_plans_shares_other_periods_and_other_countries(monkeypatch):
@@ -675,6 +677,8 @@ def test_past_use_comparison_needs_the_full_set_of_potential_sales(monkeypatch):
     cd.attrs[V.ATTRS_KEY]['Ethiopia']['waves'] = {W2: {'rows': {'reported': len(rows)}}}
     with pytest.raises(V.GrossOutputCheckError, match='whole valued frame'):
         G.past_use_comparison(cd.iloc[:4], cp)
+    with pytest.raises(V.GrossOutputCheckError, match='Percent'):
+        G.past_use_comparison(cd.drop(columns='Percent'), cp)
     cd.attrs = {}
     with pytest.raises(V.GrossOutputCheckError, match='valuation record'):
         G.past_use_comparison(cd, cp)
@@ -685,6 +689,31 @@ def test_past_use_comparison_accepts_only_the_two_partly_planned_waves(monkeypat
     out = G.past_use_comparison(cd, cp)
     assert out.empty and list(out.index.names) == ['t', 'i', 'j']
     assert 'past_uses' in out and out.attrs[G.PAST_USE_ATTRS_KEY]['Ethiopia'] == {}
+
+
+def test_past_prices_need_the_original_cluster_and_birr(monkeypatch):
+    rows = _past_line('a', sold=dict(q=2., value=50., vsource='reported'))
+    cd, cp = _past_frames(monkeypatch, rows, [harvest('a', 7., t=W2)])
+    cd.attrs[V.ATTRS_KEY]['Ethiopia']['waves'] = {W2: {'value': {'reported': 50.}}}
+    target = G.past_use_comparison(cd, cp)
+    with pytest.raises(V.GrossOutputCheckError, match='market='):
+        G.past_use_comparison(cd.rename(columns={'v': 'm'}), cp)
+
+    def labelled(token, level):
+        labelled = cd.assign(currency=token)
+        return labelled.set_index('currency', append=True) if level else labelled
+
+    for level in (False, True):
+        assert G.past_use_comparison(labelled('ETB', level), cp).equals(target)
+        # A pooled frame can have lost the conversion attribute.
+        with pytest.raises(V.GrossOutputCheckError, match='ETB'):
+            G.past_use_comparison(labelled('PPP-2017', level), cp)
+    converted = cd.copy()
+    converted.attrs['conversion'] = {'to': 'PPP-2017'}
+    with pytest.raises(V.GrossOutputCheckError, match='numeraire='):
+        G.past_use_comparison(converted, cp)
+    with pytest.raises(V.GrossOutputCheckError, match='ETB'):
+        G.past_use_comparison(cd.assign(Value=cd.Value / 10), cp)
 
 
 @pytest.mark.parametrize('wave', [W2, W3])
@@ -809,10 +838,17 @@ def test_past_subtotals_at_the_recorded_household_crops(served):
                                        other_section_11_amounts=4 * lines)
         s9, s11 = _raw(wave)
         s9 = s9.drop_duplicates()
+        unkeyed = s9.household_id2.map(format_id).isna()
+        assert int(unkeyed.sum()) == rec['unkeyed_fields'] == {W2: 0, W3: 1}[wave]
+        assert int((unkeyed & (s9.ph_s9q03.ne(2) | s9.ph_s9q04_a.notna())).sum()) == 0
+        field_count = int(got.loc[[wave], 'fields'].sum())
+        assert field_count + rec['unkeyed_fields'] == len(s9)
+        s9 = s9[~unkeyed]
         labels = helpers['_eth_crop_label_map_for_wave'](wave)
 
         def keys(frame):
-            crop = frame.crop_code.map(lambda k: labels.get(int(k), str(int(k))))
+            crop = frame.crop_code.map(
+                lambda k: 'unknown_crop' if pd.isna(k) else labels.get(int(k), str(int(k))))
             rows = pd.DataFrame(dict(t=wave, i=frame.household_id2.map(format_id), j=crop))
             return id_walk(rows.set_index(['t', 'i', 'j']), country.updated_ids, state='raw').index
 
@@ -821,7 +857,9 @@ def test_past_subtotals_at_the_recorded_household_crops(served):
         here = got.loc[[wave]]
         same = here.index.sort_values().equals(all_crops.sort_values())
         assert same                             # do not print identifiers on failure
-        assert int(here['fields'].sum()) == len(s9)
+        assert field_count == len(s9)
+        unidentified = here.index.get_level_values('j') == 'unknown_crop'
+        assert int(here.loc[unidentified, 'status'].eq('compared').sum()) == 0
         first, second = (s9[col].eq(7) for col in ('ph_s9q10_a', 'ph_s9q10_b'))
         either = fields[first | second].unique()
         assert len(either.difference(fields[first])) == {W2: 20, W3: 18}[wave]
@@ -868,7 +906,7 @@ def test_past_subtotals_at_the_recorded_household_crops(served):
 def test_the_past_comparison_shares_the_valuations_sales_and_unit_weights(served):
     """Section 12 sales can support a unit weight but cannot vote twice."""
     from lsms_library.country import Country
-    _, cd, cp, table, _ = served
+    shipped, cd, cp, table, _ = served
     country = Country('Ethiopia')
     d, h = (x[x.index.get_level_values('t').isin([W2, W3])].reset_index() for x in (cd, cp))
     h = h[h['plot_id'].astype(str) != 'Farm-level'].reset_index(drop=True)
@@ -890,7 +928,10 @@ def test_the_past_comparison_shares_the_valuations_sales_and_unit_weights(served
         f = f[np.isfinite(f.factor) & f.layer.isin(V.KG_DERIVED_LAYERS)]
         sides[name] = f.groupby(['t', 'j', 'u', 'layer'], observed=True)['factor'].first()
     both = pd.concat(sides, axis=1).dropna()
-    assert {'price_implied', 'metric'} <= set(both.index.get_level_values('layer'))
+    # In W2/W3 the shipped table covers even Kg and Quintal. The report
+    # calls an unchanged factor a stated mass only after this step.
+    layers = {'price_implied', 'shipped' if shipped else 'metric'}
+    assert set(both.index.get_level_values('layer')) == layers
     np.testing.assert_allclose(both.harvest, both.use, rtol=1e-9)
 
 
