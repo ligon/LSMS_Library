@@ -3740,6 +3740,59 @@ came with the cross-section files (R34, 2026-12-11).
 
 =calorie_conversion_wa_2021= is held in the same folder.
 
+* 2026-12-27 -- Three readings per market price form (GH #2297)
+
+The earlier “No table reads the file” entry is superseded. =market_prices=
+uses the held 6277 cross-section v01. Its [[https://microdata.worldbank.org/catalog/6277/data-dictionary/F51?file_name=ehcvm_prix_bfa2021][price dictionary]] lists the 27 fields
+selected in the Stata decoder. The 6224 comparison remains open. No
+cluster, household assignment or household-derived price is involved.
+
+The decision was to retain all three slots and mark the uncertainty.
+From December 2021 through July 2022 the 214,270 forms give 642,810 rows.
+=Reading= is the slot number. =ReadingFlag= is the corresponding =releve=
+answer, including 22,827 =Oui= without a price. =price_obs= retains the
+source fingerprint, zero-based file position and slot. On the 27 allowed
+fields 8,077 forms repeat an earlier one. The 6,779 above used a wider
+comparison. Grouping by all 18 fields outside the slots still leaves
+9,935 repeated keys, 5,195 with different prices in at least one slot.
+Every occurrence is kept.
+
+| Slot | Price present | Weight present | Weight without price | Flag alone |
+|------+---------------+----------------+----------------------+------------|
+|    1 |       185,954 |        198,802 |               12,848 |     15,468 |
+|    2 |       104,790 |        197,630 |               92,840 |     16,640 |
+|    3 |       101,465 |        195,128 |               93,663 |     19,142 |
+
+Every reported price has a weight. One second price is zero, so 104,789
+second prices are positive. *The unit and scale of =RecordedWeight= are
+unverified.* The price fields carry Q111b and the last two weights Q111a.
+The community manual (PDF pp. 150-151) describes Q5.03-06 and does not
+establish these weights' meaning. =Quantity= is missing throughout. No
+per-kilogram comparison or conversion has been made.
+
+- 81 series (129,662 forms) have a market code and collection period
+  but lack the unit label and code. =u= is =Unknown=. Of 63 market codes
+  one has no label on 350 forms. Eight appear in both milieus and one
+  spans two reported provinces. Keep the codes, milieu and missing values
+  separately. =CollectionPeriod= mixes weeks and fortnights.
+- 223 series (84,608 forms) supply a unit but no market or period. All
+  three weights are 1 on every form, even though only the first price
+  can be present. In 10,721 of these forms the flags for slots 2 and 3
+  are also blank. There is no price-source field in either group.
+- Preserve =SeriesCode= as text. 200,577 begin with zero. The 153 product
+  codes and =Variety= together distinguish all 304 series. Substituting
+  =VarietyID= would conflate 22 groups.
+- Of 77 food codes, 31 match the same-number section 7B food after
+  applying =harmonize_food= and 36 match another number. The remaining
+  ten labels use =market_price_food= in [[file:categorical_mapping.org][categorical_mapping.org]].
+  Match on the product text. Keep =HouseholdProduct=, =HouseholdVariety=
+  and =Description= to see scope differences, including broken rice for
+  which the description permits local or imported origin. Seven unit
+  label and code pairs agree with the section 7B card. Of five labels
+  sharing code 147 only =unite= maps to =Unité=.
+
+See [[file:../../../../docs/guide/market-prices.md][the market price guide]] for matching and conversion by collection year.
+
 * 2026-11-07 — own sold condition, 2018-19 (GH1528)
 The 2018-19 s16c sold answer s16cq16c (16C.16c.Etat du produit) is
 separate from harvest s16cq12c. Its own released dictionary is 1 Epis, 2 Grain,
