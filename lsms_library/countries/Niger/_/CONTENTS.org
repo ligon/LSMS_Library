@@ -6815,6 +6815,52 @@ new fields and parcels go at the end.  So an equal figure confirms nothing.
 | positive at the second visit only | 1,535 | 401 |
 | second-visit parcels not on the first roster (not served) | 1 | 140 |
 
+*Work and harvest outside the first roster (2026-12-27, GH #2363).*  Count a
+=(t, i, plot_id)= key once if any =plot_labor.PersonDays= is finite and
+positive, across all sources, or for harvest if any =crop_production.Quantity=
+is finite and positive on that parcel (2E only, excluding =Farm-level=).
+This explains the smaller harvest counts than the all-record check in #2187.
+Do not sum the repeated 2A lines to test for activity (#2249).
+
+Use the complete Section 1 keys in =ecvmaas1_p2_en.dta= and =ECVMA2_AS1P2.dta=,
+including =EXTENSION= in 2014-15. Apply =id_walk= once to the native household
+keys. See the post-harvest farm questionnaires, =ECVMA_Quest_AGR_P2_V10_eng.pdf=
+p. 4 and =ecvma2_quest_ag_el_p2.pdf= p. 3. In 2011-12, 1,630 of 8,292 lines lack a
+complete parcel key. In 2014-15 all 4,954 lines have keys. The 10 keys
+repeated there are all on the first roster. Each has both work and harvest,
+and remains ambiguous. No key missing from the first list repeats on the second.
+
+| Wave | Activity | Positive keys | Off first list | Of those, once on second | Of those, absent from both |
+|------+----------+---------------+----------------+--------------------------+---------------------------|
+| 2011-12 | Work    | 6,407 |   1 |  1 |  0 |
+| 2011-12 | Harvest | 5,097 |   3 |  0 |  3 |
+| 2011-12 | Either  | 6,412 |   4 |  1 |  3 |
+| 2014-15 | Work    | 5,240 |  87 | 62 | 25 |
+| 2014-15 | Harvest | 4,233 |  90 | 53 | 37 |
+| 2014-15 | Either  | 5,287 | 123 | 68 | 55 |
+
+The one 2011-12 work key on the second list alone has a positive GPS area
+and reports use in the rains. The form has no first-visit coverage question.
+In 2014-15, 54 of the 123 keys have both activities, including 47 of the 68
+on the second list. All 68 report use in the rains (=AS01Q10B=). Of these,
+26 have a positive GPS area (26 work, 19 harvest), 41 have zero, and one
+has the 1 m² filler. The other 72 of the 140 additional keys have neither
+positive activity.
+
+=AS01Q10A= asks whether the parcel was surveyed on the first visit. Among
+the 68, 55 say yes and 13 say no (12 work, 11 harvest, 10 both). Only two
+of the 13 have a positive GPS area. Conversely, 266 keys on both lists
+answer no. The answer cannot date a new parcel or resolve a possible
+numbering error. The 68 are in the source only. =SecondVisitSurveyedBefore=
+is served only for unique links from a first-visit parcel.
+
+The forms instruct interviewers to append new fields and parcels. Of those
+13 "no" answers, 10 have an =AS01QA= order number above that household's
+last first-visit number. All 10 have a zero GPS area. Two fall within the
+old range and one household has no first list. Among the 55 "yes" answers,
+19 also exceed the old maximum. The additional 2011-12 key falls within
+the old range. Never use line order alone to infer when a parcel was added.
+
 The first visit's "measured" flag does not describe the second figure: most of the
 second-only readings are on parcels flagged not measured at the first visit.  7 m2 on 46
 second-visit parcels (grappes 105, 119, 120) and 1 m2 on 5 in each round are fillers.  The
