@@ -8345,7 +8345,7 @@ and 40095 "CHICKEN DROPPING", which are organic, and 110113 "201010", which
 reads like an NPK grade.  All are served as Other Inorganic Fertilizer, as
 recorded (GH #2390).
 
-*Not read or not served* (filed as GH #2390, not for this change).  The amounts
+*At the time of #2373* (see the #2390 update below).  The amounts
 paid (=s11dq19=, =s11dq29=): Nigeria's =plot_inputs= has no =Value_purchased=
 column.  W3's e-wallet subsidy channel (=s11dq5b= type, =s11dq5c1= /
 =s11dq5c2= quantity and unit; 65 answers, 43 NPK and 21 urea) and W3's
@@ -8366,6 +8366,70 @@ input.  The script names each W1-W3 fertilizer file as a string literal
 (=_fert_file=), because the hash takes a source's DVC sidecar only from a
 literal; built from =FERT_LONG_SOURCES=, the three =sect11d= files had left the
 hash.  Tests: =tests/test_gh2373_nigeria_fertilizer_channels.py=.
+
+* 2026-12-27 -- plot_inputs, Fertilizer purchases (GH #2390)
+
+The 2026-12-27 rulings add purchase units and bills to fertilizer rows
+in W1–W3.  =Quantity= and =u= describe use.  =Quantity_purchased= and
+=Unit_purchased= describe the purchased part.  Check both units before
+comparing the amounts.  =Value_purchased= is the reported bill in naira,
+including zero.  It excludes transport, loan terms and the hypothetical
+price without subsidy.  Keep the 99s, low prices and written grades
+described under #2373 as reported.  No product was recoded by its text.
+
+| Planting quarter | Type, quantity and bill from first source | Second source | Complete ordinary bills | Paired bills summed | Incomplete pairs |
+|------------------+------------------------------------------+---------------+-------------------------+---------------------+------------------|
+| 2010Q3           | Q14, Q15, Q18                            | Q25, Q26, Q29 |                    2039 |                  51 |                2 |
+| 2012Q3           | Q15, Q16, Q19                            | Q27, Q28, Q29 |                    2024 |                  12 |                1 |
+| 2015Q3           | Q15, Q16a/b, Q19                         | Q27, Q28a/b, Q29 |                 2039 |                   7 |                0 |
+
+*The question fixes the unit in W1–W2.*  The amount is in kg.  W1 Q29's
+variable label says "Amount paid for transportaion of [SEED]purchased
+from [SECOND SOURCE](NAIRA)".  The agriculture form pp. 17–18 places
+transport at Q27 and the second fertilizer purchase value at Q29.
+We follow the form.  Fourteen W1 bills and one W2 bill have a type but no
+usable purchase quantity.  The payment survives without inferring kg or
+a purchase quantity.  W1's 999 rule on Q15 still applies (#2161).
+
+*A complete payment total needs both answers.*  The key
+=Nigeria::plot_inputs::fertilizer-payment-sum= marks the 70 complete sums
+where the first and second sources supplied the same type on a plot.
+=derivation_inputs= returns all 73 pairs and =complete=, so the three
+partial bills with blank totals can be inspected.  The other wholly
+unanswered bills stay blank.  Six payment answers lack both a type and
+a usable quantity (five W1, one W2).  They have no row to attach to.
+These six are outside the register of positive amounts missing a type.
+
+*W3 has two additional purchase blocks.*  Both commercial screens exclude
+the e-wallet subsidy (harvest form pp. 24–25, Q12 and Q24).  On 64 rows
+=s11dq5b= identifies 43 NPK and 21 urea purchases used on the plot.
+=s11dq5c1= and =s11dq5c2= record 4,395 kg in total, and =s11dq5d= gives
+the payment including one zero.  Q5e is hypothetical.  =input_obs= is
+=row:<source fingerprint>:<zero-based row>/field:s11dq5c1=.  Of 65
+e-wallet plots, 18 also give a first ordinary purchase.  Eight have the
+same type, four agree on amount and unit, three also agree on payment.
+We keep both reports.  One e-wallet purchase lacks a type.  Together
+with #2373's 17 cases this gives 10, 5 and 3 untyped positive answers.
+The build
+warns and =derivation_inputs= for
+=Nigeria::plot_inputs::fertilizer-untyped-not-served= returns them.
+
+The #2373 entry said "W3 organic rows serve =Purchased= NA."  This
+described the Q37 block.  One composite-manure purchase in the ordinary
+block already had =Purchased= true.  Q38a now gives 239 further positives
+and 1,045 explicit zeros, served as true and false respectively.  Q38b
+records 234 kg units and five gram units.  Q39 gives 225 positive bills
+and 14 zeros.  No unit or bill accompanies the 1,045 zero quantities.
+Q41 is transport.  One purchase differs in unit from use and four exceed
+use in the same unit.
+
+*Do not sum across units.*  Five ordinary W3 records mix units of use.
+The existing rule keeps the largest numeric amount and its unit.  For
+example the NPK case in #2373 serves use of 3,000 g beside a purchase of
+1,000 kg.  Folding the subsidy into ordinary purchases would mix grams
+and kg in another case.  W4 and W5 have household purchase records with
+no allocation here to a plot.  No seed, chemical or traction costs
+enter these fertilizer bills.
 
 * 2026-12-23 -- A seed line whose =s11eq3= says yes stays (GH #2273 review)
 

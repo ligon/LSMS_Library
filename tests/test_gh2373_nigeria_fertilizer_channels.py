@@ -436,6 +436,29 @@ def test_every_w2_amount_is_served_from_its_own_channel():
         warnings.simplefilter('ignore')
         country = Country('Nigeria')
         flat = country.plot_inputs().reset_index()
+    # GH #2390. Verify the later channels separately before checking the
+    # original counts. Keep the ordinary composite-manure purchase in W3.
+    wallet = flat.input_obs.str.endswith('/field:s11dq5c1', na=False)
+    assert flat.loc[wallet].groupby(['t', 'input']).size().to_dict() == {
+        ('2015Q3', 'NPK'): 43, ('2015Q3', 'Urea'): 21}
+    assert flat.loc[wallet, 'Purchased'].tolist() == [True] * 64
+    flat = flat.loc[~wallet].copy()
+    summed = flat.Derivation.eq('Nigeria::plot_inputs::fertilizer-payment-sum').fillna(False)
+    assert flat.loc[summed].groupby('t').size().to_dict() == {
+        '2010Q3': 51, '2012Q3': 12, '2015Q3': 7}
+    flat.loc[summed, 'Derivation'] = pd.NA
+    from lsms_library.local_tools import get_dataframe
+    source = get_dataframe(NIGERIA / '2015-16/Data/secta11d_harvestw3.dta',
+                           convert_categoricals=False)
+    q37 = source.loc[source.s11dq37a.notna()]
+    walk = country.updated_ids.get('2015Q3', {})
+    pairs = pd.MultiIndex.from_arrays([q37.hhid.map(format_id).map(lambda h: walk.get(h, h)),
+                                       q37.plotid.map(format_id)])
+    block = (flat.t.eq('2015Q3') & flat.input.eq('Organic Fertilizer')
+             & pd.MultiIndex.from_frame(flat[['i', 'plot_id']]).isin(pairs))
+    assert block.sum() == 1284
+    assert flat.loc[block, 'Purchased'].value_counts().to_dict() == {False: 1045, True: 239}
+    flat.loc[block, ['Purchased', 'Quantity_purchased']] = pd.NA
     fert = flat[flat['input'].isin(LABELS.values())]
     got = {(t, k): (len(g), int(g['Purchased'].eq(True).sum()))
            for (t, k), g in fert.groupby(['t', 'input'])}
@@ -493,7 +516,8 @@ def test_every_w2_amount_is_served_from_its_own_channel():
 @pytest.mark.requires_s3
 def test_derivation_inputs_return_what_the_build_read():
     """`derivation_inputs` gives back the recorded free amounts (the 52 lines,
-    with which the served Quantity is rebuilt) and the 17 untyped lines."""
+    with which the served Quantity is rebuilt), 17 untyped lines and
+    one untyped e-wallet answer (GH #2390)."""
     from lsms_library.country import Country
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
@@ -513,6 +537,11 @@ def test_derivation_inputs_return_what_the_build_read():
             line[qty] for typ, qty in W2_CHANNELS if typ != 's11dq7'
             and pd.notna(line[typ]) and pd.notna(line[qty]) and code.get(int(line[typ])) == k[3])
         assert float(got.loc[k].sum()) == pytest.approx(float(total)), k
+    wallet = untyped.index.get_level_values('channel') == 's11dq5c1'
+    assert untyped.loc[wallet].index.get_level_values('t').tolist() == ['2015Q3']
+    assert untyped.loc[wallet, 's11dq5b'].isna().all()
+    assert untyped.loc[wallet, 's11dq5c1'].gt(0).all()
+    untyped = untyped.loc[~wallet]
     counts = untyped.reset_index().groupby('t').size().to_dict()
     assert counts == {'2010Q3': 10, '2012Q3': 5, '2015Q3': 2}
     by_channel = {(t, c): n for (t, c), n in untyped.reset_index().groupby(['t', 'channel']).size().items()}

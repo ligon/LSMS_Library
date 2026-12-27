@@ -26,9 +26,9 @@ W1-W3 fertilizer is grouped by (plot, type) before that check, which would sum
 a plot that appeared twice in its file, so fert_rows_long_typed refuses such a
 file itself (GH #2351 review, note 3; no file has one).
 
-Every emitted row carries a REPORTED quantity (a recorded item), never a
-bare any-use flag: chemicals carry the reported quantity+unit; animal
-traction carries reported person/animal-days (own + rented).  The plain
+An input can have a bill without a usable quantity. Chemicals carry a
+reported quantity and unit. Animal traction carries reported days
+(own + rented). The plain
 "did you use a tractor/machine?" question (W1-W5) records no per-input
 quantity at this grain and is left to a transformation (used_machinery),
 not stored as a flag-only row.
@@ -41,8 +41,8 @@ Three seed rows in 2010Q3 use the crop name written beside a blank code
 to assign Other Crop (GH #2374, Nigeria::plot_inputs::seed-named-crop-blank-code).
 W1-W3 fertilizer purchases add Unit_purchased and Value_purchased in
 naira. Complete two-source bills carry a key of their own (GH #2390,
-Nigeria::plot_inputs::fertilizer-payment-sum). Other rows have a blank
-`Derivation`.
+Nigeria::plot_inputs::fertilizer-payment-sum). The e-wallet payment
+is reported separately.
 
 Per-wave source structure
 -------------------------
