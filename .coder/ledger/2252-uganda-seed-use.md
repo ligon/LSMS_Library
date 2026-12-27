@@ -15,7 +15,7 @@ record of contributions, nil amounts and omissions.
 |---|---|
 | Uganda/_/uganda.py, `INPUT_COLMAPS`, `_recode_yes`, `plot_inputs_for_wave` | Reuse visit-specific reads, unknown-column errors and reported boolean decoding. |
 | `_input_seed_crop_labels`, `_missing_plot_observations`, `_seed_visit_b_repeats` | Preserve labels, the observation key and the existing re-listing exclusion. |
-| Uganda/_/data_scheme.yml, lsms_library/data_info.yml, `Columns.plot_inputs.Applied` | Declare the existing optional boolean locally. |
+| Uganda/_/data_scheme.yml, lsms_library/data_info.yml, `index_info.plot_inputs` use-answer notes | Declare the existing optional boolean locally. |
 | transformations.py, `_partial_plot_record`, `seed_kg` | Reuse G11 as shipped. A converted quantity contributes even with a No answer. |
 | tests/test_gh1988_uganda_seed_visit_b.py, test_gh637_uganda_seed_reducer.py, test_partial_input_plots.py | Preserve the literal column pin, distinct visits, unit and purchase reductions, eligibility and G11 counters. |
 
