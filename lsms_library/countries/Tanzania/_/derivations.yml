@@ -6,6 +6,36 @@
 #
 # Sibling of population.yml and recall.yml: a .yml here moves no cache hash.
 
+Tanzania::household_geovariables::y3-hhid-upd-correction:
+  waves: ['2012-13']
+  columns: [i]
+  rule: >-
+    Apply the two published Round 3 household number corrections to the WB2252
+    HouseholdGeovars_Y3 member before matching the UPD cover. Require an exact
+    same-round destination and the usual unambiguous household ID walk.
+    This changes the key only. The measurements remain those of the original row.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_plots:derive_corrected_y3_hhid
+  inputs: lsms_library.countries.Tanzania._.tanzania_geovariables:inputs_y3_hhid_correction
+  raw_variables: [y3_hhid]
+  assumptions:
+    - text: Each published replacement identifies the original Round 3 household.
+      basis: questionnaire
+      evidence: >-
+        NPS UPD Basic Information Document, p. 14, Revisions to disseminated NPS
+        data, cases 1 and 2. The maintainer approved both on 2026-12-27.
+    - text: These are the only two unmatched household keys and neither destination is in the native member.
+      basis: derived-from-data
+      evidence: >-
+        WB2252 HH_SEC_A and the WB3814 upd4_hh_a Round 3 cover each hold 5,010
+        distinct keys. Their 5,008 exact matches leave the two published changes.
+        Both the prior-household fields and the roster positions support the
+        published pairing and exclude the crossed pairing.
+  validated_against: >-
+    tests/test_gh449_tanzania_geovariables.py and a projected comparison of
+    HouseholdGeovars_Y3, both covers and the rosters.
+  contents: 'Tanzania/_/CONTENTS.org, "Reconcile W1-W3 geovariables coverage and source provenance (#449)"'
+  since: '2026-12-27'
+
 Tanzania::cluster_features::upd-district-name-from-round-3:
   waves: ['2008-09', '2010-11']
   columns: [District]

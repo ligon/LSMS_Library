@@ -7,6 +7,7 @@ import yaml
 
 from lsms_library import Country, country, local_tools
 from lsms_library.countries.Tanzania._ import tanzania_geovariables as geo
+from lsms_library.countries.Tanzania._ import tanzania_nps_plots as plots
 
 
 # Independent, source-specific expectations. The member paths below are
@@ -192,6 +193,95 @@ def test_review_partitions_round_conflicts_duplicates_bad_keys_and_collision(
                                    geo.ReviewRow(11, ("malformed_cover_household_key",)))
     assert "0012" not in repr(result)
     assert caplog.records == []
+
+
+def test_w3_household_only_corrections_preserve_source_and_raw_input_walk(monkeypatch):
+    replacements = {"old-A": "new-A", "old-B": "new-B"}
+    monkeypatch.setattr(plots, "Y3_HHID_CORRECTIONS", replacements)
+    wave = "2012-13"
+    ids = ["missing", "old-B", "old-A", "exact"]
+    raw = invented(["y3_hhid"], HH_FIELDS, ids)
+    native = geo.extract_native(R3_HH, raw)
+    before = native.rows.copy(deep=True)
+    cover = pd.DataFrame({"round": [3, 3, 3, 3, 4],
+                          "r_hhid": ["exact", "new-A", "new-B", "new-A", "missing"]})
+    walk = {wave: {"new-A": "panel-A", "panel-A": "too-far", "new-B": "panel-B"}}
+    result = geo.bridge_native(native, cover, walk)
+    pd.testing.assert_frame_equal(native.rows, before, check_exact=True)
+    assert result.admitted_positions == (1, 2, 3)
+    assert result.corrected_positions == (1, 2)
+    assert result.review == (geo.ReviewRow(0, ("unmatched_cover_key",)),)
+    assert list(result.admitted.index.get_level_values("i")) == ["new-B", "new-A", "exact"]
+    pd.testing.assert_frame_equal(result.admitted.reset_index(drop=True),
+                                  before.loc[1:, HH_FIELDS].reset_index(drop=True),
+                                  check_exact=True)
+    served = geo._serving_fields(result, "household_geovariables")
+    key = "Tanzania::household_geovariables::y3-hhid-upd-correction"
+    assert served.Derivation.dropna().tolist() == [key, key]
+    assert served.Derivation.isna().tolist() == [False, False, True]
+    assert set(served.SourceMember) == {"2252/HouseholdGeovars_Y3.dta"}
+    assert "y3_hhid" not in served
+
+    # The input reader follows the same admission rules. The framework
+    # walks the UPD number once and leaves the original answer untouched.
+    def selected(w, path, columns, checksum):
+        assert w.year == wave
+        if path == "upd4_hh_a.dta":
+            assert checksum == "dd8133164050755f4e2e33d37f08daa3"
+            assert tuple(columns) == ("round", "r_hhid")
+            return cover
+        assert path == "NPS-R3/HouseholdGeovars_Y3.dta"
+        assert checksum == "255b31633e2b54ec44f9d7fc45ce62b5"
+        assert list(columns) == ["y3_hhid", *HH_FIELDS]
+        return raw
+
+    monkeypatch.setattr(geo, "_read_selected", selected)
+    monkeypatch.setattr(Country, "updated_ids", property(lambda self: walk))
+    c = Country("Tanzania", preload_panel_ids=False)
+    record = c.derivations("household_geovariables")[key]
+    assert tuple(record.columns) == ("i",) and tuple(record.waves) == (wave,)
+    inputs = c.derivation_inputs(key)
+    assert list(inputs.columns) == ["y3_hhid", "member"]
+    assert list(inputs.index) == [(wave, "panel-B"), (wave, "panel-A")]
+    assert inputs.y3_hhid.tolist() == ["old-B", "old-A"]
+    assert set(inputs.member) == set(served.SourceMember)
+    pd.testing.assert_frame_equal(c.derivation_inputs(key, wave=wave), inputs, check_exact=True)
+    with pytest.raises(ValueError, match="2012-13"):
+        c.derivation_inputs(key, wave="2010-11")
+
+
+def test_w3_household_corrections_never_change_plots_or_earlier_rounds(monkeypatch):
+    monkeypatch.setattr(plots, "Y3_HHID_CORRECTIONS", {"old": "new"})
+    for path, _, rd, _, keys, fields in CASES:
+        if path == R3_HH:
+            continue
+        frame = invented(keys, fields, ["old", "exact"], [1, 2])
+        cover = pd.DataFrame({"round": [rd, rd], "r_hhid": ["new", "exact"]})
+        result = geo.bridge_native(geo.extract_native(path, frame), cover, {})
+        assert result.corrected_positions == ()
+        assert result.admitted_positions == (1,)
+        assert result.review == (geo.ReviewRow(0, ("unmatched_cover_key",)),)
+
+
+def test_w3_household_corrections_cannot_bypass_existing_checks(monkeypatch):
+    monkeypatch.setattr(plots, "Y3_HHID_CORRECTIONS", {"old": "new"})
+
+    def check(ids, cover, walk=None):
+        raw = geo.extract_native(R3_HH, invented(["y3_hhid"], HH_FIELDS, ids))
+        upd = pd.DataFrame({"round": 3, "r_hhid": cover})
+        return geo.bridge_native(raw, upd, walk or {})
+
+    assert check(["old"], ["other"]).review == (geo.ReviewRow(0, ("unmatched_cover_key",)),)
+    collision = check(["old"], ["new", "other"], {"2012-13": {"new": "other"}})
+    assert collision.review == (geo.ReviewRow(0, ("ambiguous_canonical_household",)),)
+    assert collision.corrected_positions == ()
+    duplicates = check(["old", "old"], ["new"])
+    assert duplicates.review == tuple(geo.ReviewRow(i, ("duplicate_native_key",)) for i in (0, 1))
+    assert duplicates.corrected_positions == ()
+    for ids, cover in [(["old", "new"], ["new"]), (["old"], ["old", "new"])]:
+        with pytest.raises(ValueError, match="conflicting W3 household") as caught:
+            check(ids, cover)
+        assert str(caught.value) == "conflicting W3 household geovariables correction"
 
 
 def test_plot_bridge_uses_own_household_key_not_household_geovars():
