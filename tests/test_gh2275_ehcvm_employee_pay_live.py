@@ -30,7 +30,9 @@ def _native(country, wave, iso, arm):
         file = root / f's04{section}_me_{iso}{wave[:4]}.dta'
         raw = get_dataframe(file, columns=key + cols, missing_codes=False,
                             convert_categoricals=False)
-        return raw.set_index(key, verify_integrity=True)
+        unique = not raw.duplicated(key).any()
+        assert unique
+        return raw.set_index(key)
 
     main = read('' if first else 'b', [
         'vague', 's04q37', 's04q39', 's04q43', 's04q43_unite', 's04q50'])
