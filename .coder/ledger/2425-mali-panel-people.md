@@ -84,9 +84,10 @@ All on 2026-12-24, twice: first `abf414f8a` against development `555f16471`, the
 - Three blank forms of the 2018-19 food file (household number 0 in grappes 1, 2 and 5; served as `1000`, `2000`
   and `5000`) are not on the cover. They are in development too and are left as they are. The new
   test names them.
-- 42 households linked to their own number while the cover states another are unclear, and 16 fit
-  neither (at most one person each; two of these, 1129-6 and 1129-11, are now unlinked); 27 clearly
-  fit their own. The others as before.
+- 40 households linked to their own number while the cover states another are unclear, and 17 fit
+  neither (at most one person each; two of these, 1129-6 and 1129-11, are now unlinked); 28 clearly
+  fit their own.  (Recounted 2026-12-24 after the review, with the rule for ties that `CONTENTS.org` now
+  states; this ledger said 42, 16 and 27, as the ruling in section 1 does.) The others as before.
 - Of the 160 that state another number and had an id of their own, six pass one test weakly: 39-6,
   81-7, 134-7, 515-12, 660-3, 781-3. 469-11 and 1059-1 fit their own number by the people but have no
   list. All unlinked, as before.

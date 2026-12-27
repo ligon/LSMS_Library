@@ -6490,12 +6490,12 @@ prices, 2,229, does not change.
 Of the 3,227 households of the 2021-22 panel component, 14 have a pre-loaded 2018-19 roster in
 which every member is recorded as gone (=s01q00aa= = 2 in =Data/Panel/s01_me_bfa2021.dta=).
 Maintainer, 2026-12-24: do what Benin does.  They are no longer in =panel_ids.json= and are
-served as =E2_= + their own 2021-22 number.  Three more households are corrected by name (below).
+served as =E2_= + their own 2021-22 number.  Six more households are corrected by name (below).
 
 | 2021-22 panel households | households | served id | in =panel_ids.json= |
 |--------------------------+------------+-----------+---------------------|
-| linked to the 2018-19 number on the cover | 3,210 | that 2018-19 id | yes |
-| linked by the people, to another number (457-40, 166-41) | 2 | =457096=, =166096= | yes |
+| linked to the 2018-19 number on the cover | 3,207 | that 2018-19 id | yes |
+| linked by the people, to another number (457-40, 166-41, 575-101, 118-111, 71-91) | 5 | =457096=, =166096=, =575031=, =118049=, =710141= | yes |
 | everybody on the 2018-19 list gone | 14 | =E2_= + the 2021-22 number | no |
 | number taken by its own household (457-42) | 1 | =E2_457042= | no |
 
@@ -6529,7 +6529,8 @@ d'enregistrement", "membre autre ménage", "n'est pas connu du ménage").  The m
   ids of households now numbered otherwise, so two would be served under one id.  And a
   household can have kept its number: raw =562078= is the 2018-19 id of the very household it is
   unlinked from.
-- *Three households by name (maintainer, 2026-12-24): the people decide, not the number.*
+- *Six households by name (maintainer, 2026-12-24): the people decide, not the number.*  The first
+  three:
   - 457-40 has the four people of 2018-19's 457-96, exactly (a man born 1990, his wife 1998,
     daughters 2016 and 2018), and one of the six of 457-85, which its cover names.  Served as =457096=.
   - 166-41 has the family of 166-96: a couple born 1989 and 1994 with children born 2012, 2014 and
@@ -6547,7 +6548,23 @@ d'enregistrement", "membre autre ménage", "n'est pas connu du ménage").  The m
     2004 fit within one year, 4 of 6 within four, mostly Muslim then too, and its number is on 457-40's
     cover, so the covers may have been exchanged; but nobody has the same relationship, and the
     present head was not listed.  Linked to neither.
-  - No 2021-22 household has the ids =457085= and =166019=.
+- *Two of the six hold the people of two 2018-19 households, and the id follows the head.*  Both
+  covers say "Panel, ménage enquêté en 2018/2019" and the same dwelling.
+  - 575-101 is =575031=, no longer =575029=.  Six people agree within one year, five exactly.
+    Restricting the comparison to those born by 2018 gives five and four respectively.
+    The household on the cover has just two matches and no match to its earlier head.
+  - 118-111 is =118049=, no longer =118050=.  All five people agree within one year, three exactly.
+    The two people on the cover's list are also present.  The present head points to the other household.
+- *71-91 is =710141=, no longer =710140=, and the least sure of the three.*  Its cover names 71-140 and
+  says "Panel, ménage enquêté en 2018/2019", but also another dwelling (=s00q07e= Non) and "ménage de
+  remplacement" (=s00q08=).  Five of eight people match within one year, three exactly, against
+  two exact matches in the next household.  Neither of the two matches to the cover's household is
+  exact.  The reader saw the household numbers.  It
+  does not pass the rule in =Senegal/_/CONTENTS.org= (2026-12-24, ten households), because one exact
+  match more than the next is not two.
+- No 2021-22 household has the ids =457085=, =166019=, =575029=, =118050= and =710140=.
+- Two other households also appear to combine earlier households.  The evidence does not establish a
+  change of head to the other household.  The maintainer retained the cover numbers in both cases.
 - *Eight panel households have no pre-loaded member* (27-7, 27-34, 115-10, -23, -30, -55, -59,
   -90).  Nobody is recorded as gone, and the survey marks them as repeats, so they stay linked.
   26 of their 67 members match (38.8%, against 13.4%).  *Two are doubtful.*  27-7: none of its 5
@@ -6561,8 +6578,9 @@ d'enregistrement", "membre autre ménage", "n'est pas connu du ménage").  The m
   as still there.
 - *Unclear, and they keep their link:* 216-1 (=216019=) and 314-92 (=3140160=), where half or fewer
   of the people recorded as still there have the sex of 2018-19.
-- These are the households noticed, not all there are.  Nobody has yet compared every household with
-  every list of its grappe.
+- Every household was then compared with every list of its grappe, linked or not (2026-12-24,
+  =bench/ehcvm_people_search.py= for those without a link).  Of the 15 without a link none passes
+  the rule: 0 of 110 pairs with a number nobody holds, 0 of 70 with one that is held.
 
 =updated_ids.json= does the renaming (='467019'= -> ='E2_467019'=), and =id_walk= applies it to
 every 2021-22 table.  So a key of =updated_ids= is not necessarily a link; the links are
@@ -6574,3 +6592,62 @@ household outside it under a 2018-19 id.  One wave's own frame
 15 included.  One ruling for the EHCVM countries together is pending.
 
 Cost: a Burkina_Faso re-warm.  Ledger: =.coder/ledger/2425-burkina-panel-unlink.md=.
+
+* 2026-12-26 -- Weights and median prices on “other” units (GH #2457)
+
+=Autre= or =Autres (à préciser)= alone gives no common size across households. Under the
+2026-12-24 decision, the library keeps a usable weight reported for
+the row or published for the unit. It does not borrow a weight from
+other households or infer one from prices. =kg_factor_catch_all= in
+=attrs= gives counts by wave and label. The comparisons below use
+fresh builds against =cfea9c0ae=.
+
+Food quantities without a usable weight stay in the reported unit. They
+have no price per kilogram. Recorded payments and prices in the
+original unit are unchanged.
+
+| Wave | Food rows losing a weight | Food kg before | Food kg after |
+|------+---------------------------+----------------+---------------|
+| 2014 | 1,839 | 352,824 | 343,637 |
+
+Neither median valuation uses a catch-all unit as a donor or
+recipient. =own_price= can still use an eligible purchase made
+by that household. Numbers in parentheses give the amount formerly
+imputed in local currency on the affected acquisition lines.
+
+| Wave | =median_price= | =purchase_gap_median= |
+|------+----------------+-----------------------|
+| 2014 | — | 16 (10,400) |
+
+*Harvest.* Rows without a usable weight no longer borrow the
+median of rows with the same catch-all label.
+
+| Wave | Factors lost | Positive quantity | Harvest kg before | Harvest kg after | Plot-crops before | Plot-crops after |
+|------+--------------+-------------------+-------------------+------------------+-------------------+------------------|
+| 2014 | 659 | 658 | 19,469,794 | 19,210,894 | 31,302 | 30,645 |
+
+Of the 659 =Autre= rows that lose the 100 kg median, 656 reported
+a weight above the 250 kg per unit ceiling and 424 reported
+1,000 kg. The refused factors would give 3,254,690 kg. The 900
+accepted reports remain. The ceiling stays in force pending
+further review. =kg_reported_refused= retains refused factors.
+No plot areas are available for 2014, so =yield_kg= is unchanged.
+
+* 2026-12-21 -- Evidence for the 2018-19 food unit codes (#1452, #1598)
+
+The two rounds share weights by code.  The test comparing unit labels
+can compare only codes that have labels on both sides.  Of 106,799
+positive earlier responses matched to a weight, 15,485 lie outside
+that comparison.
+
+- In 4,995 cases code 108 is =Boîte de tomate= in 2018-19 and lacks a
+  label in the later data.  The 2021-22 questionnaire confirms the unit.
+- The 2018-19 household questionnaire leaves the EHCVM unit template
+  blank.  Benin's completed template corroborates 10,361 of the other
+  10,490 records.  This is evidence from a related questionnaire.
+- For the remaining 129 records on 148 (=Verre=), 254 (=Demi=) and
+  255 (=Entier=), only the later questionnaire lists the codes.
+
+The maintainer retained the existing weights on 21 December.  This
+decision concerns Burkina Faso.  Senegal has separate issues at codes
+994 and 1000.

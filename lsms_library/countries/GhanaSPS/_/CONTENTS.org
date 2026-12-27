@@ -2297,3 +2297,29 @@ labour (Part A, p. 133, A290).  The builder multiplies these two answers.  In
 per worker.  =self= is the respondent's own reported days and carries no key.
 =derivation_inputs= returns the worker and day cells, and again as =<name>_summed= with
 the negative codes blanked.
+
+* 2026-12-26 -- Weights and median prices on “other” units (GH #2457)
+
+=Other= alone gives no common size across households. Under the
+2026-12-24 decision, the library keeps a usable weight reported for
+the row or published for the unit. It does not borrow a weight from
+other households or infer one from prices. =kg_factor_catch_all= in
+=attrs= gives counts by wave and label. The comparisons below use
+fresh builds against =cfea9c0ae=.
+
+Food quantities without a usable weight stay in the reported unit. They
+have no price per kilogram. Recorded payments and prices in the
+original unit are unchanged.
+
+| Wave | Food rows losing a weight | Food kg before | Food kg after |
+|------+---------------------------+----------------+---------------|
+| 2013-14 | 5,049 | 366,091 | 345,655 |
+
+Neither median valuation uses a catch-all unit as a donor or
+recipient. =own_price= can still use an eligible purchase made
+by that household. Numbers in parentheses give the amount formerly
+imputed in local currency on the affected acquisition lines.
+
+| Wave | =median_price= | =purchase_gap_median= |
+|------+----------------+-----------------------|
+| 2013-14 | 187 (4,930) | 35 (2,207) |

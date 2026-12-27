@@ -3,12 +3,13 @@
 2018-19 serves every shock the household reported (occurrence Yes), ranked
 and followed up or not, with ``Experienced`` and ``Rank``.  2021-22's keys are
 damaged (``CotedIvoire/_/CONTENTS.org``, "=shocks=: this file's keys are
-damaged"): the rule refuses the unfollowed rows it would add, so its hook
-still serves the followed-up rows only and runs the rule on them, which adds
-``Experienced``, ``Year`` and ``Month`` and no row.  2021-22's option 25 is
-placed by ``ehcvm.derive_coping_autre_rank`` and keyed
-``CotedIvoire::shocks::code25-rank-inferred`` where it sits beside a ranked
-strategy (GH #1731).
+damaged"); its hook settles them as ruled on 2026-12-20 (key-less rows dropped,
+a repeated block's rows off the cover's ``vague`` dropped, a key still repeated
+kept on its most complete served row; three registered deletions), then serves
+every reported shock under the rule, with ``Experienced``, ``Year`` and
+``Month``.  2021-22's option 25 is placed by ``ehcvm.derive_coping_autre_rank``
+and keyed ``CotedIvoire::shocks::code25-rank-inferred`` where it sits beside a
+ranked strategy (GH #1731).
 
 The rule module is ``CotedIvoire/_/cotedivoire_shocks.py``; below the
 vocabulary it is Niger's byte for byte, so the rule-level tests of
@@ -58,8 +59,8 @@ ROWS = [(1, 'Sécheresse', 'yes', 1, True),
 #: 2018-19: every reported shock, and every followed-up or ranked one.
 SERVED_2018 = {(1, 'Sécheresse'): True, (1, 'Inondation'): True, (2, 'Vol'): False,
                (3, 'Sécheresse'): pd.NA, (3, 'Inondation'): True}
-#: 2021-22: the followed-up rows only (provisional, GH #1958).
-SERVED_2021 = {(1, 'Sécheresse'): True, (2, 'Vol'): False}
+#: 2021-22: the same rows as 2018-19, the date standing in for the rank (ruled 2026-12-20).
+SERVED_2021 = SERVED_2018
 DATES = {1: (2021, 8), 2: (2020, 1), 3: (2019, 12)}
 GRAPPE = 9876
 
@@ -233,8 +234,8 @@ def test_2018_19_an_unknown_occurrence_label_is_refused(wave_build):
 
 # --------------------------------------------------------------- 2021-22
 
-def test_2021_22_serves_the_followed_up_rows_with_their_answer_and_date(wave_build):
-    """Provisional (GH #1958): no row is added until the key question is ruled."""
+def test_2021_22_every_reported_shock_is_a_row(wave_build):
+    """Ruled 2026-12-20: once the keys are settled the rule serves every reported shock."""
     _, public = wave_build('2021-22', _raw('2021-22'))
     rows = _by_row(public)
     assert set(rows) == set(SERVED_2021), sorted(rows)
@@ -242,14 +243,21 @@ def test_2021_22_serves_the_followed_up_rows_with_their_answer_and_date(wave_bui
     assert public['Experienced'].dtype == 'boolean'
     assert (rows[1, 'Sécheresse']['Year'], rows[1, 'Sécheresse']['Month']) == DATES[1]
     assert (rows[2, 'Vol']['Year'], rows[2, 'Vol']['Month']) == DATES[2]
+    assert (rows[3, 'Sécheresse']['Year'], rows[3, 'Sécheresse']['Month']) == DATES[3]
+    # the reported, unfollowed shock carries only its answer
+    assert public.loc[(slice(None), slice(None), 'Inondation'), 'AffectedIncome'].isna().all()
     assert public['Rank'].isna().all()
 
 
 def _hook_frame(rows):
-    """Followed-up rows of the 2021-22 hook's input (Cope grid of rank labels)."""
+    """Followed-up rows of the 2021-22 hook's input (Cope grid of rank labels), one
+    household each, so no key repeats and the cover is never read."""
     frame = pd.DataFrame([{**{f'Cope{n}': 'Non' for n in range(1, 27)}, **r} for r in rows])
+    frame.index = pd.MultiIndex.from_arrays(
+        [['2021-22'] * len(rows), [f'E2_{GRAPPE}{k:03d}' for k in range(len(rows))],
+         ['Sécheresse'] * len(rows)], names=INDEX)
     return frame.assign(AffectedIncome=True, AffectedAssets=False, AffectedProduction=pd.NA,
-                        AffectedConsumption=pd.NA, Experienced='Oui')
+                        AffectedConsumption=pd.NA, Experienced='Oui', _vague=1.0)
 
 
 def test_2021_22_option_25_beside_a_ranked_strategy_carries_the_key():
@@ -328,21 +336,52 @@ def test_2018_19_served_rows_are_the_reported_shocks_of_the_release():
 
 
 @pytest.mark.requires_s3
-def test_2021_22_served_rows_are_the_followed_up_rows_with_their_answer_and_date():
+def test_2021_22_served_rows_are_the_reported_keys_as_ruled():
+    """The ruling of 2026-12-20 (DECISIONS.org G11), recomputed from the released files with
+    nothing from ``countries/``: every reported shock with a household key is served once per
+    (household, shock), except where a household's block repeats and its key is held only by
+    rows off the cover's `vague` while a row carrying it holds the key."""
     from lsms_library.local_tools import get_dataframe
-    raw = get_dataframe(str(ROOT / COUNTRY / '2021-22' / 'Data' / 's14b_me_civ2021.dta'),
-                        convert_categoricals=False)
-    followed = raw[[f's14bq04{x}' for x in 'abcf']].notna().any(axis=1)
-    assert int(followed.sum()) == 7588
-    assert raw.loc[followed, 's14bq02'].eq(1).all()
+    data = ROOT / COUNTRY / '2021-22' / 'Data'
+    raw = get_dataframe(str(data / 's14b_me_civ2021.dta'), convert_categoricals=False)
+    labelled = get_dataframe(str(data / 's14b_me_civ2021.dta'))
+    cover = get_dataframe(str(data / 's00_me_civ2021.dta'), convert_categoricals=False)
+    keyed = (raw['grappe'].notna() & raw['menage'].notna()).to_numpy()
+    reported = pd.to_numeric(raw['s14bq02'], errors='coerce').eq(1).to_numpy()
+    followed = raw[[f's14bq04{x}' for x in 'abcf']].notna().any(axis=1).to_numpy()
+    assert (int(followed.sum()), int(reported[followed].all())) == (7588, 1)
+    key = list(zip(*(raw[c].astype('float64') for c in ('grappe', 'menage', 's14bq01'))))
+    count = collections.Counter(k for k, ok in zip(key, keyed) if ok)
+    repeated = {k[:2] for k, ok in zip(key, keyed) if ok and count[k] > 1}
+    cover_vague = {(float(g), float(m)): float(v) for g, m, v in
+                   zip(cover['grappe'], cover['menage'], cover['vague'])}
+    vague = pd.to_numeric(raw['vague'], errors='coerce').to_numpy()
+    in_repeated = np.array([ok and k[:2] in repeated for k, ok in zip(key, keyed)])
+    agree = in_repeated & (vague == np.array([cover_vague.get(k[:2], np.nan) for k in key]))
+    held = {key[j] for j in np.flatnonzero(agree)}
+    off = in_repeated & ~agree & np.array([k in held for k in key])
+    assert (len(repeated), int(off.sum()), int((off & reported).sum())) == (168, 528, 3)
+    first = {}
+    for j in np.flatnonzero(keyed & reported):
+        first.setdefault(key[j], j)
+    assert len(first) == 15330
+    first = {}
+    for j in np.flatnonzero(keyed & reported & ~off):
+        first.setdefault(key[j], j)
+    shock = labelled['s14bq01'].astype(str).str.strip()
+    expected = collections.Counter(shock.iloc[j] for j in first.values())
     got = _served('2021-22')
+    assert len(got) == len(first) == 15328
+    assert collections.Counter(got['Shock'].astype(str)) == expected
     assert got['Experienced'].eq(True).all()
     assert got['Rank'].isna().all()
-    assert len(got) == 7528
-    # Every followed-up row carries a YYYY-MM-DD date in 2020-2022 (measured
-    # cold 2026-12-20; the core collapse of the 23 repeated keys keeps one row each).
-    dates = raw.loc[followed, 's14bq03'].astype(str).str.strip()
-    assert dates.str.fullmatch(r'\d{4}-\d{2}-\d{2}').all()
-    assert got['Year'].value_counts().to_dict() == {2021: 4826, 2022: 2464, 2020: 238}
+    # The 7,528 rows served before (the followed-up rows) are served unchanged (cold base
+    # against head, step ehb-cmp-civ-H, 2026-12-20); the 7,800 added are reported shocks with
+    # no follow-up, dated earlier: every 2022 shock was already served.
+    assert int(got['HowCoped0'].notna().sum()) == 7482
+    assert got['Year'].value_counts().to_dict() == {
+        2021: 5837, 2020: 4737, 2022: 2464, 2019: 1787, 2018: 348, 2017: 57, 2016: 28,
+        2015: 20, 2011: 11, 2014: 9, 2012: 7, 2010: 7, 2008: 4, 2002: 2, 2009: 2, 2004: 1,
+        2006: 1, 2001: 1, 2003: 1, 2005: 1, 1990: 1, 1997: 1, 2013: 1}
     assert got['Month'].notna().all()
     assert set(got['Month'].astype(int)) == set(range(1, 13))

@@ -8,6 +8,7 @@ from tests import test_uganda_invariance as invariance
 
 
 NUTRITION = "var/nutrition.parquet"
+# Keep the previous measured pair for the variant-policy tests below.
 # Issue 2425 changes 252 / 290 / 314 / 280 household ids. First appearance
 # of foods in the sorted quantities changes the column order of both sides
 # of the matrix product. With that order held fixed every value agrees.
@@ -15,6 +16,8 @@ NUTRITION = "var/nutrition.parquet"
 # by one ULP. See .coder/ledger/2425-uganda-panel-repair.md, section 15.
 PRIMARY = "ba80fccbbfa40a533ed2e913b663f28d3e22c74c69c20948fb0d1ac78754c6e2"
 HASWELL = "971eb73ea769cf213a270fd2fa1a015991b1a04b71d0b683f12edaff589c470b"
+# At the #2457 size the two single-thread kernels agree exactly.
+CURRENT = "308092d6c086311deab1c44e1c5e5de856ea8ed286d22949968227e75a342fb1"
 UNMEASURED = "0" * 64
 
 
@@ -127,10 +130,20 @@ def test_deliberately_changed_values_fail_real_parquet_fingerprint(check_parquet
         check(entry, data=changed)
 
 
-def test_shipped_manifest_keeps_primary_and_limits_variants_to_nutrition():
+def test_shipped_manifest_pins_the_only_measured_hash():
     manifest = deepcopy(invariance._load_baseline())
-    assert manifest[NUTRITION]["content_hash"] == PRIMARY
+    assert manifest[NUTRITION]["shape"] == [23_774, 15]
+    assert manifest[NUTRITION]["content_hash"] == CURRENT
     variants = {path: entry["content_hash_variants"]
                 for path, entry in manifest.items()
                 if "content_hash_variants" in entry}
-    assert variants == {NUTRITION: [HASWELL]}
+    assert variants == {}
+
+
+@pytest.mark.parametrize("stale_hash", [PRIMARY, HASWELL])
+def test_shipped_hashes_reject_both_previous_kernels(check_parquet, stale_hash):
+    frame, check = check_parquet
+    entry = invariance._fingerprint(frame)
+    entry["content_hash"] = invariance._load_baseline()[NUTRITION]["content_hash"]
+    with pytest.raises(AssertionError, match="content hash mismatch"):
+        check(entry, actual_hash=stale_hash)

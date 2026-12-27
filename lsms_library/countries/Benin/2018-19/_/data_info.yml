@@ -209,6 +209,14 @@ food_security:
 
 food_acquired:
     file: s07b_me_ben2018.dta
+    # GH #1598, ruling G11 (2026-12-20).  Read by mapping.py's food_acquired hook, not by the
+    # grabber; declared so their DVC sidecars are in this table's input hash.  2021-22's
+    # source for its product, unit and size labels: the table uses that wave's codes,
+    # which are not this wave's products, and not always this wave's units and sizes.
+    unit_weights:
+        file:
+            - ../../2021-22/Data/ehcvm_nsu_nat_ben2021.dta
+            - ../../2021-22/Data/s07b_me_ben2021.dta
     idxvars:
         v: grappe
         visit: vague

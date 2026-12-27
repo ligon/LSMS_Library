@@ -10,17 +10,17 @@ Panel IDs:
 # Renew the paired proof if an executable Make line or enrolled script changes.
 Independent Wave Leaves:
   plot_inputs:
-    make: cf1089a56bd3cda87c22086722a319c5c830aa78e5fe75dea83de50aee72f402
+    make: d1c6a5783f7fba932f0bf635ebc1653852248155f934529f844bd26756d3dd74
     scripts:
       2004-05: 6fe0bac7fb1fe8db988a6e02ea80a1fa727332198fdac7745f413c7b3bc10295
-      2010-11: adb8a68045962c63e7d9a744ebe01c1f92b0b15d231fc3159ee7bac28b80c9a1
+      2010-11: bf323f58c68d040e85eebd6604e1817fd4ab4df977093b4e15864791ee870e10
       2013-14: 470b2d84db9fd0ff4d59512dfe88d32b169aee50efe67c0066e6ade7490d1f73
-      2016-17: 8197bfae472fb953648b530ce20c96b2829f6b8d0d0ceb99dc483f20f9e7eb14
-      2019-20: 56c4afea5b2d0da0a93901349936502f534a7b3f67204e85a8cb66515530c144
-      2024-25: 3e81ad71ffa37146a09556a699b19f85979a1e62364a4441d6cfd39aec27980d
+      2016-17: f86e5d1cd8c32fc45f76597084f842ab755c2612cc476a7f1338af5d6efbeca5
+      2019-20: 8e91f74a1b587f062f2b1e437894536d796dcb8e8262f59dacbf7041869ad6ea
+      2024-25: 9586703fb1a4f398beb3110420f5f92f196833e6acbf2d724e0ad8d151e290b1
   plot_labor:
     completed_absences: [2004-05, 2024-25]
-    make: cf1089a56bd3cda87c22086722a319c5c830aa78e5fe75dea83de50aee72f402
+    make: d1c6a5783f7fba932f0bf635ebc1653852248155f934529f844bd26756d3dd74
     scripts:
       2010-11: 666a98b7e70e6b5be69d17d3862ac3896025081589fb15cf8cdbb4eb0b8d3813
       2013-14: 700b677f3fe6b04d005f55f71117c1a8c8e78bb651ed5e592e20b6926f1e6550
@@ -29,7 +29,7 @@ Independent Wave Leaves:
   # GH #1831: five positive plot leaves, never an unsupported visit or compiler.
   # 2024-25 (GH #1275, ruling R24 a) is enrolled as plot_inputs' 2024-25 is.
   plot_features:
-    make: "cf1089a56bd3cda87c22086722a319c5c830aa78e5fe75dea83de50aee72f402"
+    make: "d1c6a5783f7fba932f0bf635ebc1653852248155f934529f844bd26756d3dd74"
     scripts:
       "2010-11": "3403da1612473efa6379c2be19b94fdb1d3c852535da5a4790c58a818612080b"
       "2013-14": "3ce2eee793c6f6147b0db845bd7050b3f54251e465ae2119dc82b279aaa1ad10"
@@ -400,6 +400,16 @@ Data Scheme:
     # 2013-14, whose P files do not ask.
     condition_native:
       type: str
+      optional: true
+    # GH #2457: the kilograms of a line whose unit is OTHER (SPECIFY), where the unit's
+    # text states a weight or names a unit of the round's own crop factor file.  NA on
+    # every other row: a listed unit's kilograms come from the ladder of harvest_kg.
+    # `u` / `Unit_sold` stay Other (Specify), and Derivation carries a key.
+    Quantity_kg:
+      type: float
+      optional: true
+    Quantity_sold_kg:
+      type: float
       optional: true
     # GH #2011: the household's estimate, in kwacha, of what the row's harvest is
     # worth -- Module G ag_g13_1, "What is the estimated value of [CROP] harvested

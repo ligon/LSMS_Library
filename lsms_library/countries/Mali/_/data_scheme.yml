@@ -116,6 +116,14 @@ Data Scheme:
     index: (t, i)
     Roof: str
     Floor: str
+    # EAC-I 2014-15 only. True marks an explicit Manquant with the material
+    # missing, False an observed material. Blank or out of scope gives NA.
+    RoofMissingCode:
+      type: bool
+      optional: true
+    FloorMissingCode:
+      type: bool
+      optional: true
   shocks:
     index: (t, i, Shock)
     AffectedIncome: bool
@@ -148,13 +156,17 @@ Data Scheme:
     # day-counts (#332).  EACI 2014-15 household questionnaire Section 17
     # ("Sécurité alimentaire"), recall = last 7 days.  s17q02a..s17q02e
     # are "nombre de jours" (0-7) the HH used each of the five canonical
-    # CSI strategies; survey code 9 ("Manquant") is dropped.  Long-form:
+    # CSI strategies. DaysMissingCode is True for code 9 ("Manquant"),
+    # with Days missing. False means an observed 0-7, including 0. Long-form:
     # one row per (t, i, Strategy).  EACI 2014-15 ONLY — the EHCVM waves
     # (2018-19, 2021-22) use the FAO FIES instrument (food_security) and
     # have no day-count coping block.  Built by a wave script + a
     # country-level concatenator (reshape -> materialize: make).
     index: (t, i, Strategy)
     Days: int
+    DaysMissingCode:
+      type: bool
+      optional: true
     materialize: make
   plot_features:
     # Lasting parcel-level characteristics from the EHCVM agriculture
@@ -436,20 +448,21 @@ Data Scheme:
     # then it was copied onto plot rows.  A 2014-15 pair whose s2dq08
     # is unanswered on every line but records a positive quantity bought is
     # served as bought (ruling 2026-12-22).
-    # Improved is set on seed rows (s1eq04 / s11cq10).
+    # 2014-15, the maintainer's rule for the round (2026-12-24, GH #2482,
+    # CONTENTS.org): a number code or 'Manquant' makes only that answer missing,
+    # and the line stays, so a row can have no amount and no answer at all.  An
+    # organic plot row whose acquisition mode is 'Manquant' has Purchased NA.
+    # Improved is set on seed rows (s1eq04 / s11cq10). In 2014-15 the 35
+    # uncultivated plots keep their row with a blank classification (NA).
     #
     # Applied = the survey's REPORTED plot-level group use answer (s2cq21 /
     #         s7dq22 inorganic fertilizer, s2cq26 / s7dq27 phytosanitary
     #         products), Oui -> True, Non -> False, on its own row with input
     #         'Inorganic Fertilizer?' / 'Phytosanitary products?' (no Quantity,
-    #         u = Unknown).  NA on every type row.  A missing answer
-    #         ('Manquant' / blank) is no row.  An inorganic / phytosanitary
-    #         type row's Quantity 0 sits under a "yes" for its group on
-    #         39,320 of 39,907 such rows (98.5%); the other 587 (2014-15) sit
-    #         under a 'Manquant' answer and so have no answer row, and 30
-    #         2014-15 plots with a positive inorganic quantity have no answer
-    #         row either (GH #1118, maintainer decision 2026-10-22; counts in
-    #         CONTENTS.org).
+    #         u = Unknown).  NA on every type row. A blank question has
+    #         no row. In 2014-15 an explicit 'Manquant' keeps its group
+    #         row with Applied NA (#2482). The individual type quantities
+    #         still stand, including 587 zeroes and 42 positive amounts.
     #         Counting plots by input label must filter Applied: these rows
     #         carry the "no" answers too.  REQUIRED, unlike Ethiopia's and
     #         Malawi's optional Applied: optional would drop it from
@@ -483,6 +496,9 @@ Data Scheme:
     # What the household paid, CFA (GH #2214, ruling U11 2026-12-21, Uganda's
     # column): 2017-18 seed rows, s11cq13 "Montant payé pour ces semences", and
     # 2017-18 Farm-level rows, s7bq09c, the s7b purchase's value (ruling P8);
+    # 2014-15 seed rows, s1eq06, spent on that seed (GH #2482, 2026-12-24).  No
+    # seed row of either round says how much was BOUGHT: Quantity beside the payment
+    # is what was USED on the plot, so payment over Quantity is no price;
     # 2014-15 Farm-level rows, s2dq09c, its codes 99,999 / 999,998 / 999,999
     # decoded per line at the read (tier B; rulings (c) and 2, 2026-12-22;
     # 999,998 since the round-3 review of PR #2260, R1); EHCVM s16b rows

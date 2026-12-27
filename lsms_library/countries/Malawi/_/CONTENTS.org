@@ -1,6 +1,80 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-24 -- crop units under OTHER (SPECIFY) (GH #2457)
+
+A code-13 crop unit can name a container, a weight, a line total or a
+vehicle. The 2026-12-24 decision permits two sources of weight. The
+lists =_UNIT_TEXT_KG= and =_UNIT_TEXT_FILE_CODE= in =malawi.py= give the
+accepted spellings. Capitalization and repeated spaces are normalized.
+
+1. A listed code takes precedence. The existing GH #856 recovery of
+   =90 kg Bag= and =Basket (Dengu)= runs first.
+2. A remaining code-13 line can state the weight of one unit. Examples
+   include a 70 kg bag and a tonne. The calculation assumes that the
+   quantity counts units. A tonne means 1,000 kg.
+3. A named container can use a published conversion for that exact crop,
+   state and region in the same round. Only 2019-20 has these files.
+4. Other answers get no weight. This includes volumes for solids, a mix
+   of states or sizes, possible line totals, and containers for which no
+   matching reference exists. Neither a price nor an average supplies a
+   missing conversion.
+
+The new =Quantity_kg= and =Quantity_sold_kg= columns hold separate totals.
+They do not replace =Quantity=, =Quantity_sold= or the two original units.
+Each contributing positive line needs a weight. A zero line needs none.
+Four =Derivation= keys distinguish harvest from sale and explicit weight
+from published conversion. =derivation_inputs= returns the source lines.
+A sale keeps its own unit and condition even where the harvest differs.
+The sale weight stays on the row that holds the sale (GH #1457).
+=harvest_kg= can use the new harvest total. =sold_kg_factors= still
+describes conversions per unit and does not read the new sale total.
+
+The four input readers raise =KeyError= for an explicitly requested
+round outside the registered waves. This includes 2013-14, which has
+no unit text. A blank answer column remains visible even if every
+selected line came from the other module.
+
+In 2019-20 the numeric =region= is the source household cover code.
+=factor_region= gives the name used for matching. The original published
+cells have the full factor-file prefix to distinguish =region= and
+=crop_code= from the same names in the survey. For example,
+=ihs_seasonalcropconversion_factor_2020.region= is the number in that
+file and =ihs_seasonalcropconversion_factor_2020.conversion= is its
+weight. The tree file has no condition field. To verify a weight,
+multiply the corresponding source quantity by the file's =conversion=.
+
+*Cover codes measured 2026-12-26.* The two 2019-20 covers encode North,
+Central and Southern differently. The cross-section uses 1, 2 and 3
+(2,176 / 3,952 / 5,306 households). The panel uses 100, 200 and 300
+(360 / 1,450 / 1,368). The crop files spell the last region South.
+Use the household's current cover, separately by half, before applying
+the cross-section prefix. The sampling EA can point to another region.
+Using only the cross-section codes would miss the seven harvest rows
+and three sales on those rows with a matching panel conversion.
+
+| Wave    | Other harvest rows | With kg | Harvest kg | Other sale rows | With kg |   Sale kg |
+|---------+--------------------+---------+------------+-----------------+---------+-----------|
+| 2010-11 |                248 |       6 |    5,380.0 |             106 |       1 |  16,000.0 |
+| 2013-14 |                218 |       0 |            |              59 |       0 |           |
+| 2016-17 |                530 |      80 |   58,392.5 |             130 |      21 |  21,895.0 |
+| 2019-20 |                530 |     131 |  112,405.6 |             160 |      37 | 798,169.3 |
+| 2024-25 |                573 |     102 |  180,260.0 |             177 |      45 | 128,835.0 |
+
+These are the rows served as =Other (Specify)=. In 2010-11 the text
+fields end in =_os=. In 2013-14 there is no unit text. For 2024-25 the
+GH #856 recovery now includes the G and I texts. On the harvest side
+26 rows move to =90 kg Bag= and 47 to =Basket (Dengu)=. The corresponding
+sale counts are 11 and two. The crop code itself is unchanged.
+
+*Caution on totals.* The survey cannot establish that the quantity
+always counts containers. A reported count may itself be a weight.
+One 2019-20 sugar cane sale expressed in tonnes accounts for about 94%
+of the sale kilograms shown for that round. Other large weights occur
+in 2016-17 cassava, 2019-20 beans and 2024-25 sugar cane and maize.
+The stated counts and amounts remain as recorded. See the ledger
+=2457-malawi-crop-other-unit.md= for the checks.
+
 * 2026-12-24 -- what households paid for inputs: =Value_purchased= (GH #2395, step 1)
 
 =plot_inputs.Value_purchased= is what the household paid, in kwacha: a blank is missing, a 0 is 0.
@@ -600,8 +674,11 @@ Served cold: 806 rows, one per EA, all =cs-24-=, no null label.  The projection 
 
 *No coordinates.*  Neither 2024-25 release ships geovariables (0 of 163 files).  =Latitude= / =Longitude= stay required in =_/data_scheme.yml= (not =optional:=, which would disarm them for every wave).  So 2024-25 is served exactly as 2004-05 is:
 - in a request that includes a wave with coordinates, the two columns are NA on its rows, and Site B names both waves (=NullReadWarning=, "100% NULL in wave(s) [2004-05, 2024-25]");
-- requested alone (=waves=['2024-25']=), it has three columns, =Region=, =District= and =Rural=, with no =Latitude= / =Longitude= and no warning, cold and warm.  =waves=['2004-05']= gives the same three columns, before this commit and after (pool runs =mw24r23-lone-base-1= / =-head-1=).
-So the lone-wave frame equals the all-waves slice only on its own three columns.
+- at the time of this comparison, requesting =waves=['2024-25']= or =waves=['2004-05']= alone returned only =Region=, =District= and =Rural=, cold and warm. There was no warning (pool runs =mw24r23-lone-base-1= / =-head-1=).
+
+Since GH #2471, either lone round includes the required =Latitude= and
+=Longitude= columns with missing values. =NullReadWarning= names them.
+The survey sources and the set of clusters are unchanged.
 
 *What the 51 retained EAs get downstream* (cold, the lane's base =27ac106da= against =a64b87c72=; pool runs =mw24r23-build-base-2= / =-head-1=):
 - *Tables with a household index* (=sample=, =household_roster=, =food_acquired=, each with =market='Region'=): =m= is NA on 0 rows, before and after, so the #1424 warning does not fire.  The ruling's =m=NA= does not happen at household grain: =_add_market_index= labels a household from =sample()='s own =Region= first, and =sample= serves every 2024-25 household's cover =region= (the retained ones' current location).
@@ -9372,3 +9449,52 @@ value, row or index moved.  This supersedes "No =Derivation= key is stamped" in 
   2016-17, and 497 (Cross_Sectional) and 131 (Panel) in 2019-20.  All 543 such
   cells in the 2016-17 cross-section have positive weeks and contribute 38,124
   person-days.
+
+* 2026-12-26 -- plot_inputs, written units in D, G, H and F (GH #2457)
+
+The #1190 note above says “The 863 =Other (Specify)= purchases carry a
+text this does not read.”  We now read that text where it gives a unit.
+A numeric unit code on the list still takes precedence.  To see the
+original answers, use =derivation_inputs= for
+=Malawi::plot_inputs::written-unit= and a wave.  The answers retain
+their field names, including the two separate other-unit fields for
+F07 in the 2016-17 cross-section.  The 2013-14 files have no such text.
+
+D37 is manure applied on a plot.  F purchases, including purchases of
+manure, belong to the household.  G04 gives seed planted on a plot.  H
+records household acquisitions.  An H unit describes both its acquisition
+and a copy of that amount where #1190 could attach it to a G line.  The
+planted amount keeps its own unit.  Read the weights on the acquisition
+or its attached copy once.  The purchase corrections in #2476 still
+precede the reading of a unit.
+
+A single stated mass gives the mass of one counted unit.  A name from
+the harvest list gives a seed unit without a weight.  A leading one can
+name the unit as in #2474.  We give no weight to a vehicle's capacity,
+a volume of solids or a description with several amounts.  The two
+nonstandard tonne spellings are admitted only for D37.  The maintainer
+reviewed the following exceptions individually.
+
+- Of 57 manure lines in single tonnes, nine exceeded 20 tonnes per
+  hectare.  Those nine and one further application on the same farm
+  retain their counts without a weight.  They account for 275 tonnes
+  under a literal reading.  The remaining 47 account for 189 tonnes.
+  One separate line with a multiple-tonne unit also remains unweighted.
+  This review sets no threshold for other records.
+- On three further lines the number in the unit appears to repeat the
+  amount.  They retain =Other (Specify)=.  The exceptions refer to the
+  original release file and line before removal of repeats or allocation
+  of 2024-25 records to the cross-section and panel.
+
+Of 14,765 retained answers, 2,096 state accepted masses and 735 supply
+seed names.  One G line has a name but no answer after decoding its
+missing amount (#2161), so it remains absent (#1174).  Unit labels change
+on 2,881 existing rows, including ten with an earlier cowpea derivation.
+There are 2,581 changes to =u=, 232 to =Acquisition_unit=, 123 to
+=Unit_purchased= and 95 to =Unit_received_as_gift=.  These counts overlap.
+
+The 148 weighed G amounts add 27,495.407 kg to =seed_kg= and bring 98
+additional plots into that result.  No nitrogen estimate, fertilizer
+rate, quantity or payment changes.  Five purchase flags and six use
+flags change in the quantity audit because its comparisons use the
+reported unit.  All are seed rows.  The audit changes no answer.

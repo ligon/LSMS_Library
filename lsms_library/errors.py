@@ -6,6 +6,10 @@ import it without a circular reference.
 from __future__ import annotations
 
 
+class NumeraireUnavailableWarning(UserWarning):
+    """A requested conversion found no monetary columns to convert."""
+
+
 class CrosswalkFormatError(RuntimeError):
     """A present crosswalk JSON cannot safely represent its identifier maps."""
 

@@ -11,6 +11,7 @@ from lsms_library import Country, Feature, catalog, conversion, paths
 from lsms_library.country import (AssetLabelCollisionWarning, LabelPassThroughError,
                                   LabelPassThroughWarning)
 from lsms_library.errors import LabelUnavailableError
+from lsms_library.null_read_audit import NullReadWarning
 
 
 W1, W2 = "2018-19", "2021-22"
@@ -275,6 +276,29 @@ def test_missing_required_asset_value_is_a_structural_error(installed):
             result = Feature("assets")(["Uganda", "Mali"], labels="Aggregate", currency=None)
     assert result.index.get_level_values("country").unique().tolist() == ["Uganda"]
     assert "labels_unavailable" not in result.attrs
+
+
+@pytest.mark.parametrize("selection", ["Aggregate", "Aggregate Label", {"j": "Aggregate"}])
+def test_one_round_asset_view_requires_the_original_measure(installed, selection):
+    # A sole round, without sibling rows that could supply the Value column.
+    scheme = installed / "Mali" / "_" / "data_scheme.yml"
+    scheme.write_text(scheme.read_text().replace(f"[{W1}, {W2}]", f"[{W1}]"))
+    country = Country("Mali")
+    raw = assets().xs(W1, level="t", drop_level=False)
+    no_value = raw.drop(columns="Value")
+    with phase(raw=no_value):
+        with pytest.raises(KeyError, match="Mali/assets: required column 'Value'"):
+            country.assets(waves=[W1], labels=selection)
+        # The failed aggregate request must not leak into the default view.
+        with pytest.warns(NullReadWarning, match="Value"):
+            ordinary = country.assets(waves=[W1])
+        assert len(ordinary) == len(no_value)
+        assert ordinary.Value.dtype == "Float64" and ordinary.Value.isna().all()
+    supplied = raw.copy()
+    supplied["Value"] = pd.array([pd.NA] * len(raw), dtype="Float64")
+    with phase(raw=supplied), pytest.warns(NullReadWarning, match="Value"):
+        result = country.assets(waves=[W1], labels=selection)
+    assert_old_coarse(result, supplied)
 
 
 def test_bare_make_can_supply_value_even_without_required_column_declaration(installed):

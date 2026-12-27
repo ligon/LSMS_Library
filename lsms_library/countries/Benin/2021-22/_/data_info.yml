@@ -396,6 +396,10 @@ food_acquired:
     # file holds the 187,672 consumed lines only.  The rest record nothing and the
     # reshape drops them.
     file: s07b_me_ben2021.dta
+    # GH #1598.  Read by mapping.py's food_acquired hook, not by the grabber; declared
+    # so the table's DVC sidecar is in this table's input hash.
+    unit_weights:
+        file: ehcvm_nsu_nat_ben2021.dta
     idxvars:
         v: grappe
         visit: vague
