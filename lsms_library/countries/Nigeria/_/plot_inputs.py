@@ -33,11 +33,13 @@ quantity at this grain and is left to a transformation (used_machinery),
 not stored as a flag-only row.
 
 Columns (reported): Quantity + u (native unit), Purchased (bool) +
-Quantity_purchased, Improved (bool, seed rows). Two constructions carry
+Quantity_purchased, Improved (bool, seed rows). Three constructions carry
 `Derivation` keys. The 2012-13 free fertilizer amount is read in hundredths
 of a kilogram (GH #2373, Nigeria::plot_inputs::w2-free-fertilizer-hundredths).
 Three seed rows in 2010Q3 use the crop name written beside a blank code
 to assign Other Crop (GH #2374, Nigeria::plot_inputs::seed-named-crop-blank-code).
+In 2023Q3, the m answers have an inferred shorter reference period
+(GH #2435, Nigeria::plot_inputs::w5-inputs-since-last-phone-call).
 Other rows have a blank `Derivation`.
 
 Per-wave source structure
@@ -66,7 +68,7 @@ import pandas as pd
 
 # LSMS_COUNTRY_FALLBACK: owned-output-v1
 from lsms_library.local_tools import country_script_output, get_dataframe, to_parquet
-from nigeria import (PP_QUARTER, _crop_labels, seed_rows_for_wave,
+from nigeria import (PP_QUARTER, _crop_labels, seed_rows_for_wave, derive_w5_phone_inputs,
                      fert_rows_long_typed, fert_rows_wide_typed, chem_rows,
                      assemble_plot_inputs, INPUT_NPK, INPUT_UREA,
                      INPUT_FERT_OTHER, INPUT_ORGANIC, INPUT_PESTICIDE,
@@ -288,6 +290,7 @@ parts.append(chem_rows(fraw, fdec, 'hhid', 'plotid', specs=[
     dict(input=INPUT_PESTICIDE, qty='s11c2q4a', unit='s11c2q4b'),
     dict(input=INPUT_ANIMAL, qty_cols=['s11c2q15', 's11c2q16'], u_label='days'),
 ]))
+parts.append(derive_w5_phone_inputs(fraw, fdec))
 pieces.append(assemble_plot_inputs(t, parts))
 
 # ============================== combine =============================

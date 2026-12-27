@@ -2516,6 +2516,85 @@ def chem_rows(df, dec, hhid, plot, specs):
     return out
 
 
+W5_INPUT_WINDOW_KEY = 'Nigeria::plot_inputs::w5-inputs-since-last-phone-call'
+_W5_SCREENS = [f's11c2q{q}' for q in (1, 3, 5, 11, 14, 19, 20, 21)]
+_W5_FERT = [(INPUT_NPK, 7), (INPUT_UREA, 11), (INPUT_FERT_OTHER, 9),
+            (INPUT_ORGANIC, 16)]
+_W5_CHEM = [(INPUT_HERBICIDE, 2), (INPUT_PESTICIDE, 4)]
+
+
+class W5InputWindowWarning(UserWarning):
+    """Some reported quantities likely cover only the period since a phone call."""
+
+
+def _w5_phone_input_mask(raw):
+    """Require one complete, exclusive A11C2 route per plot (GH #2435).
+
+    The eight screens, unlike mm_plot, agree with the dates in the v02
+    harvest roster and cover. Two enrolled plots answered the ordinary
+    screens. Both have zeros for m spending (Q17m/18m), which is not use.
+    """
+    plots = _fert_line_index(raw, '2023-24')
+    if not plots.is_unique or plots.to_frame(index=False).isna().any(axis=None):
+        raise ValueError('Nigeria W5 A11C2 requires unique, complete plot keys')
+    measures = [f's11c2q{q}{ab}' for _, q in _W5_FERT + _W5_CHEM for ab in 'ab']
+    measures.extend(['s11c2q15', 's11c2q16'])
+    ordinary, phone = raw[_W5_SCREENS], raw[[c + 'm' for c in _W5_SCREENS]]
+    full = (ordinary.notna().all(axis=1) & phone.isna().all(axis=1)
+            & raw[[c + 'm' for c in measures]].isna().all(axis=1))
+    short = (phone.notna().all(axis=1) & ordinary.isna().all(axis=1)
+             & raw[measures].isna().all(axis=1) & raw['mm_plot'].eq(1))
+    invalid = ~(full | short).fillna(False) | ~raw['mm_plot'].isin([1, 2])
+    if invalid.any():
+        raise ValueError(f'Nigeria W5 A11C2: {int(invalid.sum())} plots lack a single '
+                         'consistent ordinary or phone route')
+    return short
+
+
+def derive_w5_phone_inputs(raw, dec):
+    """Serve m answers as reported. The shorter window is an inference."""
+    import warnings
+    from lsms_library.derivations import union_keys
+
+    def specs(items):
+        return [dict(input=item, qty=f's11c2q{q}am', unit=f's11c2q{q}bm')
+                for item, q in items]
+
+    active = _w5_phone_input_mask(raw)
+    fert, chem = specs(_W5_FERT), specs(_W5_CHEM)
+    # No fallback to Kg if a field disappears from the decoded file.
+    labels = dec.loc[active, [sp['unit'] for sp in fert + chem]]
+    chem.append(dict(input=INPUT_ANIMAL, qty_cols=['s11c2q15m', 's11c2q16m'],
+                     u_label='days'))
+    source = raw.loc[active]
+    out = pd.concat([fert_rows_wide_typed(source, labels, 'hhid', 'plotid', fert),
+                     chem_rows(source, labels, 'hhid', 'plotid', chem)], ignore_index=True)
+    if 'Derivation' in out:
+        out['Derivation'] = out['Derivation'].map(lambda k: union_keys([k, W5_INPUT_WINDOW_KEY]))
+    else:
+        out['Derivation'] = W5_INPUT_WINDOW_KEY
+    if active.any():
+        warnings.warn(f'Nigeria plot_inputs 2023Q3: {len(out)} rows from '
+                      f'{int(active.sum())} phone follow-up plots. The shorter period '
+                      'is inferred. Season totals may omit use before the last phone '
+                      f'call. See {W5_INPUT_WINDOW_KEY}.', W5InputWindowWarning, stacklevel=2)
+    return out
+
+
+def inputs_w5_inputs_since_last_phone_call(wave='2023-24'):
+    """A11C2 screens, quantities, unit codes, spending and prefills on all
+    m-route plots, including those without a reported use quantity."""
+    from lsms_library.local_tools import get_dataframe
+    if wave not in ('2023-24', PP_QUARTER['2023-24']):
+        raise KeyError(f'Nigeria plot_inputs: no W5 phone answers for {wave!r}')
+    path = _data_path('2023-24', _W5_PH + 'Agriculture/secta11c2_harvestw5.dta')
+    raw = get_dataframe(path, convert_categoricals=False)
+    cols = ['hhid', 'plotid', 'mm_plot'] + [c for c in raw if c.startswith('s11c2q')]
+    trace = raw.loc[_w5_phone_input_mask(raw), cols].copy()
+    trace.index = _fert_line_index(trace, '2023-24')
+    return trace.sort_index()
+
+
 def assemble_plot_inputs(t, parts):
     """Concatenate the per-module row frames for one wave, attach `t`, and set
     the (t, i, plot_id, input, crop, input_obs) index.  A repeated key raises.
