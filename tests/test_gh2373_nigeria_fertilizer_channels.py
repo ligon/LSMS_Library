@@ -437,6 +437,14 @@ def test_every_w2_amount_is_served_from_its_own_channel():
         country = Country('Nigeria')
         flat = country.plot_inputs().reset_index()
     fert = flat[flat['input'].isin(LABELS.values())]
+    # GH #2435 adds a separate set of use answers, no purchases.
+    phone = fert.Derivation.eq('Nigeria::plot_inputs::w5-inputs-since-last-phone-call').fillna(False)
+    added = fert.loc[phone]
+    assert added.groupby(['t', 'input']).size().to_dict() == {
+        ('2023Q3', 'NPK'): 268, ('2023Q3', 'Urea'): 229,
+        ('2023Q3', 'Organic Fertilizer'): 257, ('2023Q3', 'Other Inorganic Fertilizer'): 2}
+    assert added[['Purchased', 'Quantity_purchased']].isna().all(axis=None)
+    fert = fert.loc[~phone]
     got = {(t, k): (len(g), int(g['Purchased'].eq(True).sum()))
            for (t, k), g in fert.groupby(['t', 'input'])}
     assert got == FERT_ROWS
@@ -477,7 +485,7 @@ def test_every_w2_amount_is_served_from_its_own_channel():
     assert set(served.index[stamped]) == freed
     assert served.loc[~stamped, 'Derivation'].isna().all()
     assert int(flat['Derivation'].eq(FREE_KEY).sum()) == 52
-    # No other fertilizer row carries any key (seed rows may: GH #2374).
+    # No other original fertilizer row carries a key (seed rows may: GH #2374).
     assert fert.loc[fert['t'].ne('2012Q3'), 'Derivation'].isna().all()
     # Rows the review named: summed with a purchase, with the same digits left
     # over, and a plot whose other type carries no key.

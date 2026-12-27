@@ -99,6 +99,29 @@ callers can explicitly choose `on='plot'`. The documented literal route
 known country provenance retained on both inputs. The warning
 discloses omissions and does not recover missing rates.
 
+**Nigeria 2023–24 has two reference periods for input use.** Of the
+`2023Q3` rows, 1,514 amounts on 724 plots likely cover only the period
+since the last phone interview. The assignment is inferred from the survey
+routing and interview dates. Season totals, nitrogen and rates may omit
+use before that call. Select or exclude these amounts before calculating
+totals. Excluding them also removes the only non-seed amounts on those plots.
+
+```python
+import lsms_library as ll
+
+nga = ll.Country('Nigeria')
+inputs = nga.plot_inputs(waves=['2023Q3'])
+key = 'Nigeria::plot_inputs::w5-inputs-since-last-phone-call'
+short = inputs.Derivation.str.contains(key, regex=False, na=False)
+since_call = inputs.loc[short]
+other_inputs = inputs.loc[~short]
+answers = nga.derivation_inputs(key, wave='2023-24')
+```
+
+`answers` includes all 1,483 plots on the phone route, even those with no
+quantity. Prefilled answers do not establish earlier amounts. Seed rows
+come from the planting visit and keep their own coverage.
+
 In Malawi 2004–05 each rainy plot or dimba garden has its own identifier.
 The `season` column on `Country.plot_inputs()` becomes the `season` level
 on `Feature('plot_inputs')`. Fertilizer quantities describe applications.

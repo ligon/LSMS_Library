@@ -2527,6 +2527,10 @@ class W5InputWindowWarning(UserWarning):
     """Some reported quantities likely cover only the period since a phone call."""
 
 
+class W5InputWindowError(Exception):
+    """An inconsistent A11C2 route must stop the build (GH #1546)."""
+
+
 def _w5_phone_input_mask(raw):
     """Require one complete, exclusive A11C2 route per plot (GH #2435).
 
@@ -2534,11 +2538,16 @@ def _w5_phone_input_mask(raw):
     harvest roster and cover. Two enrolled plots answered the ordinary
     screens. Both have zeros for m spending (Q17m/18m), which is not use.
     """
-    plots = _fert_line_index(raw, '2023-24')
-    if not plots.is_unique or plots.to_frame(index=False).isna().any(axis=None):
-        raise ValueError('Nigeria W5 A11C2 requires unique, complete plot keys')
     measures = [f's11c2q{q}{ab}' for _, q in _W5_FERT + _W5_CHEM for ab in 'ab']
     measures.extend(['s11c2q15', 's11c2q16'])
+    both = _W5_SCREENS + measures
+    required = ['hhid', 'plotid', 'mm_plot', *both, *(c + 'm' for c in both)]
+    missing = [c for c in required if c not in raw]
+    if missing:
+        raise W5InputWindowError(f'Nigeria W5 A11C2: missing {", ".join(missing)}')
+    plots = _fert_line_index(raw, '2023-24')
+    if not plots.is_unique or plots.to_frame(index=False).isna().any(axis=None):
+        raise W5InputWindowError('Nigeria W5 A11C2 requires unique, complete plot keys')
     ordinary, phone = raw[_W5_SCREENS], raw[[c + 'm' for c in _W5_SCREENS]]
     full = (ordinary.notna().all(axis=1) & phone.isna().all(axis=1)
             & raw[[c + 'm' for c in measures]].isna().all(axis=1))
@@ -2546,8 +2555,8 @@ def _w5_phone_input_mask(raw):
              & raw[measures].isna().all(axis=1) & raw['mm_plot'].eq(1))
     invalid = ~(full | short).fillna(False) | ~raw['mm_plot'].isin([1, 2])
     if invalid.any():
-        raise ValueError(f'Nigeria W5 A11C2: {int(invalid.sum())} plots lack a single '
-                         'consistent ordinary or phone route')
+        raise W5InputWindowError(f'Nigeria W5 A11C2: {int(invalid.sum())} plots lack a '
+                                 'single consistent ordinary or phone route')
     return short
 
 
@@ -2563,7 +2572,10 @@ def derive_w5_phone_inputs(raw, dec):
     active = _w5_phone_input_mask(raw)
     fert, chem = specs(_W5_FERT), specs(_W5_CHEM)
     # No fallback to Kg if a field disappears from the decoded file.
-    labels = dec.loc[active, [sp['unit'] for sp in fert + chem]]
+    units = [sp['unit'] for sp in fert + chem]
+    if not raw.index.equals(dec.index) or not set(units).issubset(dec):
+        raise W5InputWindowError('Nigeria W5 A11C2 requires matching decoded unit columns')
+    labels = dec.loc[active, units]
     chem.append(dict(input=INPUT_ANIMAL, qty_cols=['s11c2q15m', 's11c2q16m'],
                      u_label='days'))
     source = raw.loc[active]
