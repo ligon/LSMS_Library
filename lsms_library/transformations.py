@@ -8644,15 +8644,18 @@ _ORGANIC_INPUT_PATTERN = re.compile(
 # 2026-10-14).  The warning now names it as a gap, as it already named
 # Nigeria's ``Other Inorganic Fertilizer``.
 def is_use_answer_label(label):
-    """True for a ``plot_inputs.input`` label that names a USE ANSWER, not an input.
+    """True for a ``plot_inputs.input`` label naming a group-use question.
 
-    Convention (maintainer decision, 2026-10-22): an ``input`` label ending in
-    ``'?'`` is the survey's own yes/no answer to a use question asked about a
-    GROUP of inputs on the plot -- e.g. Mali's ``'Inorganic Fertilizer?'``
-    (``Applied`` True/False, no ``Quantity``).  It is not an application of
-    any input, so the plot-input transforms skip it before label matching:
-    it contributes no mass, and it is neither a matched nor an unmatched
-    input in :func:`nitrogen_kg`'s tally.
+    By convention (GH #1118), these labels end in ``'?'``. For example,
+    Mali's ``'Inorganic Fertilizer?'`` asks about use on the plot.
+    ``Applied`` is True for yes and False for no. It can be missing, as
+    for an explicit ``Manquant`` in Mali 2014–15. A separate payment can
+    be recorded even when the use answer is missing or negative.
+
+    A question row has no ``Quantity``. Read the individual input rows
+    for any reported amounts applied. Physical totals skip question rows
+    before label matching. :func:`nitrogen_kg` counts them separately
+    as ``use_answer_rows`` in its input tally.
     """
     return str(label).rstrip().endswith('?')
 
