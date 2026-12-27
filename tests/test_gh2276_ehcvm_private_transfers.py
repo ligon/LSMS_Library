@@ -136,10 +136,13 @@ def test_either_auxiliary_sidecar_moves_both_cache_hashes(tmp_path, monkeypatch)
     t = c[NEW]
     wave_dir = tmp_path / c.name / NEW
     (wave_dir / '_').mkdir(parents=True)
+    (wave_dir / 'Documentation').mkdir()
+    (wave_dir / 'Documentation' / 'SOURCE.org').touch()
     shutil.copyfile(t.file_path / '_' / 'data_info.yml', wave_dir / '_' / 'data_info.yml')
     files = t.resources[TABLE]['receipts']['file']
     assert len(files) == 2
     monkeypatch.setattr('lsms_library.country.countries_root', lambda: tmp_path)
+    assert NEW in c.waves and t.file_path == wave_dir
 
     def hashes():
         return t._input_hash(TABLE), c._table_cache_hash(TABLE, [NEW])
@@ -226,13 +229,16 @@ class TestServed:
         selected = inputs.index[inputs.Selected]
         zeros = x.loc[no].set_index(['t', 'i'])
         assert len(zeros) == len(selected) and zeros.index.isin(selected).all()
+        assert d.attrs['derivations'][name][key] == {
+            'in': TABLE, 'columns': ['Cash'], 'rows': len(selected)}
         assert zeros.AmountPeriod.eq('12 months').all() and zeros.Frequency.isna().all()
         assert x.Received.isna().eq(x.Response.eq('blank')).all()
         assert x.loc[x.Response.isin(['blank', 'gate-yes-blank']), 'Cash'].isna().all()
         for wave, fields in [(OLD, Q1), (NEW, Q2)]:
             raw = inputs.xs(wave, level='t')
             blank = raw[fields[:-1]].isna().all(axis=1)
-            expected = (2 if name == 'Niger' else 0) if wave == OLD else int(name != 'Mali')
+            expected = {('Niger', OLD): 2, ('Niger', NEW): 1, ('Burkina_Faso', NEW): 1}.get(
+                (name, wave), 0)
             assert int(blank.sum()) == expected and not raw.loc[blank, 'Selected'].any()
             flag = raw.loc[blank, fields[-1]]
             assert flag.isna().all() if wave == OLD else flag.eq(0).all()
@@ -249,6 +255,8 @@ class TestServed:
         for name, d in frames.items():
             c = Country(name)
             assert d.equals(c.private_transfers())
+            key = f'{name}::{TABLE}::gate-zero'
+            assert f.attrs['derivations'][name][key] == d.attrs['derivations'][name][key]
             one = c.private_transfers(waves=[OLD], currency='column')
             assert one.currency.eq('XOF').all()
             assert len(one) == d.index.get_level_values('t').isin([OLD]).sum()
