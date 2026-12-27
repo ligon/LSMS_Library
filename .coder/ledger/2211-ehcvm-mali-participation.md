@@ -72,4 +72,24 @@ ambiguities. Exclude the separate five-year forestry planting question.
 
 ### Phase 3 — verification
 
-Pending the implementation and independent source comparison.
+- **OK (§§2–5)**. `_participation_files.split_files`, `passage_screens` and
+  `livestock_labels` verify file membership, matching passages and exact
+  dictionaries before calling the existing screen and response machinery.
+  The global label classifier and the original Code are unchanged.
+- **OK (§§2–5)**. `ehcvm_participation._Release`, the file markers,
+  `_fields`, `_paths`, `from_yaml`, `from_files` and `_build` serve the
+  reviewed questions through 11 YAML hooks and three wave scripts. The
+  18,891 disputed crop answers retain a blank Season. Independent groupings
+  of the raw responses and the sample join agree on all 257,905 new rows.
+- **OK (§§2–5)**. The two EAC-I hooks, their markers and
+  `_check_fp_copies` use the shared copy check, routing and question
+  declarations. The independent comparison covers all 51,822 rows,
+  including both livestock disagreements, 48 fishing codes of 9 and the
+  24 rows missing a cluster. The two household files repeat their own
+  cover result exactly. Results differ across passages on 57 keys.
+- **OK (§§2–4)**. Reviewed spines, registrations, test assertions and
+  CONTENTS agree with the recorded counts. The existing Burkina Faso
+  and Mali 2021–22 deliveries compare equal. Removing the one Senegal
+  registration reproduces its original scheme digest. Both waves' food
+  rows, types, order and attributes compare equal. The new dependency
+  tests cover the campaign decisions and the shared livestock labels.
