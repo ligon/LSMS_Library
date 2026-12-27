@@ -767,8 +767,14 @@ def test_harvest_factors_require_complete_unambiguous_survey_keys():
         read(factors.kg_per_unit)
     with pytest.raises(ValueError, match="diagnostic columns"):
         read(factors.drop(columns="kg_label"))
+    with pytest.raises(ValueError, match="diagnostic columns"):
+        read(pd.concat([factors, factors[["kg_label"]]], axis=1))
     with pytest.raises(ValueError, match="unique"):
         read(pd.concat([factors, factors.iloc[:1]]))
+    other = factors.copy()
+    other.attrs["country"] = "Other"
+    with pytest.raises(ValueError, match="same country"):
+        read(other)
     with pytest.raises(ValueError, match="index levels"):
         read(factors.rename_axis(index={"condition": "incorrect"}))
     with pytest.raises(ValueError, match="missing a selected sale"):
@@ -799,3 +805,19 @@ def test_feature_harvest_factors_follow_country_and_only_need_selected_sales():
     assert sack.xs("Bland", level="country").item() == 55.0
     directly = fit.measurements("crop_production", harvest_factors=selected, **options)
     pd.testing.assert_frame_equal(directly, full.xs("Aland", level="country", drop_level=False))
+
+
+def test_no_survey_label_verdict_from_a_volume_or_an_overridden_mass():
+    extra = [_row("h", "Maize", u, plot=p, sold=1.0, value=5000.0, unit_sold="Sac")
+             for p, u in [("vol", "Litre"), ("mass", "Sack (50 kg)")]]
+    df = _crop(extra=extra)
+    df["Quantity_kg"] = np.where(df.index.get_level_values("i") == "h", 500.0, np.nan)
+    factors = T.harvest_kg_factors(df, volume_as_mass=True, unit_kg={"Sack (50 kg)": 1.0})
+    # Both comparisons use a factor of one. Neither compares against the
+    # mass on the package. The weight from the survey is still available.
+    assert factors.xs("h", level="i").kg_survey_off_label.all()
+    report = _fit(df).measurements(SALE[0], role=SALE[1], harvest_factors=factors)
+    selected = report.xs("h", level="i")
+    assert selected.harvest_kg_survey.eq(100.0).all()
+    assert selected.harvest_kg_survey_off_label.isna().all()
+    assert selected.harvest_kg_used_off_label.isna().all()

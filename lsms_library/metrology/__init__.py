@@ -64,7 +64,7 @@ def _with_harvest_checks(report, factors, source_index):
     """Attach caller-supplied harvest diagnostics to the selected sales (GH #2128)."""
     if not isinstance(factors, pd.DataFrame):
         raise TypeError("Supply the DataFrame returned by harvest_kg_factors")
-    if not factors.columns.is_unique or not set(_HARVEST_CHECKS).issubset(factors.columns):
+    if not factors.columns.is_unique or not {*_HARVEST_CHECKS, "kg_metric"}.issubset(factors.columns):
         raise ValueError("Expected the diagnostic columns from harvest_kg_factors")
     idx = factors.index
     if not isinstance(idx, pd.MultiIndex) or not idx.is_unique:
@@ -85,14 +85,18 @@ def _with_harvest_checks(report, factors, source_index):
     if (pos < 0).any():
         raise ValueError("harvest_factors is missing a selected sale key")
 
-    checks = factors.loc[:, list(_HARVEST_CHECKS)].iloc[pos].copy()
+    checks = factors.loc[:, [*_HARVEST_CHECKS, "kg_metric"]].iloc[pos].copy()
     checks.index = report.index
     # Both upstream flags use False for untested rows. Distinguish these
     # from an observed ratio inside the band. A volume states no mass.
     checks["kg_used_off_label"] = checks.kg_used_off_label.astype("boolean").where(
         checks.kg_label_ratio.notna())
+    # The survey check uses kg_metric. A declared conversion can replace
+    # the mass printed on the package, so that comparison has a different
+    # denominator. Only display checks against the stated mass here.
+    printed = checks.kg_label.notna() & checks.kg_label.eq(checks.pop("kg_metric"))
     checks["kg_survey_off_label"] = checks.kg_survey_off_label.astype("boolean").where(
-        checks.kg_survey.notna() & checks.kg_label.notna())
+        checks.kg_survey.notna() & printed)
     checks = checks.add_prefix("harvest_")
     if not report.columns.intersection(checks.columns).empty:
         raise ValueError("The sale report already contains harvest diagnostic columns")
