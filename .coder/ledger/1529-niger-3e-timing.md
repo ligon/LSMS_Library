@@ -43,8 +43,13 @@ and the manual's wording leave the interpretation of 3E.8 open.
 
 Extend the native carrier, declaration and typed projection. Use the
 existing producer and source path with no additional file or merge.
-Exercise the generated input, compare the released answers by line,
-and compare the pre-existing columns and derived results by exact digest.
+The generated Stata input and source-backed tests pass. The five columns
+match each of the 575 reported lines through Country and Feature and stay
+null on 48,467 other rows. Ordered hashes of prior columns, plot features,
+harvest and both yield outputs agree with #2527. The strict warm read of
+2021–22 alone passed. Eight targeted modules yielded 176 passes and nine
+existing credential skips. Only Niger build hashes changed, 27 country
+tables and 108 wave builds.
 
 ## §6 Open questions
 
