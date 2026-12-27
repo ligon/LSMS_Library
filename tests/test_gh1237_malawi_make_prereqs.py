@@ -190,8 +190,9 @@ def test_requested_wave_has_script_and_builds_cold(tmp_path, table, wave):
 def test_wave_without_script_has_no_rule(tmp_path):
     missing = [(t, w) for t in _per_wave_tables() for w in _wave_dirs()
                if not (_make_dir().parent / w / "_" / f"{t}.py").exists()]
-    # 2004-05 carries only food_acquired; 2016-17 has no community_prices.
-    assert ("plot_inputs", "2004-05") in missing
+    # IHS2 has plot inputs (#2395) and still lacks plot labor.
+    assert ("plot_inputs", "2004-05") not in missing
+    assert ("plot_labor", "2004-05") in missing
     assert ("community_prices", "2016-17") in missing
     for table, wave in missing:
         target = tmp_path / "Malawi" / wave / "_" / f"{table}.parquet"
@@ -199,3 +200,16 @@ def test_wave_without_script_has_no_rule(tmp_path):
         assert res.returncode != 0, (table, wave, res.stdout)
         assert "No rule to make target" in res.stderr, (table, wave, res.stderr)
         assert f"python {table}.py" not in res.stdout
+
+
+@needs_make
+@pytest.mark.parametrize('module', ['sec_o', 'sec_r', 'Filters'])
+def test_ihs2_plot_inputs_track_the_plots_and_household_screens(tmp_path, module):
+    assert '2004-05' in _requested_waves('plot_inputs', tmp_path)
+    target = _warm_target(tmp_path, 'plot_inputs', '2004-05')
+    recipe = 'cd ../2004-05/_/ && python plot_inputs.py'
+    plain = _make(['-n', str(target)], tmp_path)
+    assert plain.returncode == 0 and recipe not in plain.stdout
+    sidecar = f'../2004-05/Data/{module}.dta.dvc'
+    edited = _make(['-n', '-W', sidecar, str(target)], tmp_path)
+    assert edited.returncode == 0 and recipe in edited.stdout

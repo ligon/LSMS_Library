@@ -211,13 +211,18 @@ def test_the_deletion_is_registered_and_resolves():
     assert callable(record.resolve('inputs'))
 
 
-def test_the_deletion_covers_every_wave_plot_inputs_is_built_for(malawi):
-    """A wave that builds plot_inputs and is missing here deletes its lines unregistered,
-    and derivation_inputs refuses the wave: nothing else would notice."""
+def test_the_deletion_covers_every_wave_with_module_g_seed_amounts(malawi):
+    """The deletion rule is specific to Module G. IHS2 records seed payments
+    and use answers. It has no planted seed amounts on this table."""
     from lsms_library.derivations import derivation_records
     built = sorted(p.parent.parent.name for p in MALAWI.glob('*/_/plot_inputs.py'))
-    assert sorted(derivation_records('Malawi')[DELETION]['waves']) == built
-    legacy = [wave for wave in built if wave != '2024-25']
+    assert built == ['2004-05', *sorted(_G_SOURCES), '2024-25']
+    ihs2 = (MALAWI / '2004-05' / '_' / 'plot_inputs.py').read_text()
+    assert 'sec_o.dta' in ihs2 and 'sec_r.dta' in ihs2
+    assert '_seed_block' not in ihs2 and 'ag_mod_g' not in ihs2
+    g_waves = built[1:]
+    assert sorted(derivation_records('Malawi')[DELETION]['waves']) == g_waves
+    legacy = [wave for wave in g_waves if wave != '2024-25']
     assert sorted(malawi._SEED_LINE_SOURCES) == sorted(_G_SOURCES) == legacy
     # Modern replay uses its actual owned wave producer, not the legacy loader.
     assert '2024-25' in built

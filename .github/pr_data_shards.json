@@ -362,6 +362,7 @@
   "tests/test_gh2373_nigeria_fertilizer_channels.py": 173,
   "tests/test_gh2374_nigeria_other_crop.py": 173,
   "tests/test_gh2395_ethiopia_input_payments.py": 130,
+  "tests/test_gh2395_malawi_ihs2_inputs.py": 36,
   "tests/test_gh2457_catch_all_units.py": 1187,
   "tests/test_gh2457_malawi_crop_unit_text.py": 100,
   "tests/test_gh2457_malawi_input_units.py": 112,

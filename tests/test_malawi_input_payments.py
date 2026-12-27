@@ -552,7 +552,8 @@ class TestReleased:
 
     def test_the_seed_payment_is_the_acquisition_value(self, served):
         # The same money in two columns; free seed and the third source have none.
-        rows = served[~served['Carrier_role'].isin([ROLE, COUPON])]
+        module_waves = served.index.get_level_values('t').isin(WAVES)
+        rows = served[module_waves & ~served['Carrier_role'].isin([ROLE, COUPON])]
         paid = rows['Value_purchased']
         assert paid.notna().sum() == 40670 + 441 + 20
         seed = rows['Carrier_role'].eq(SEED_ROLE).fillna(False)
@@ -605,10 +606,17 @@ class TestReleased:
             assert (price / usual)[small].between(low, high).all() and small.sum() == sum(
                 len(rows) for (w, f), rows in THOUSANDS.items() if w == wave and ('_h' in f) == (role == SEED_ROLE))
 
-    def test_a_payment_is_on_a_farm_level_row(self, served):
-        # The survey records no payment by plot, so household totals need no care for plots.
+    def test_a_payment_is_on_a_farm_level_row_except_in_ihs2(self, served):
+        # From 2010-11 the surveys record input payments at household grain.
+        # The earlier questionnaire asks for each plot's payments in O and R.
         flat = served.reset_index()
-        assert set(flat.loc[flat['Value_purchased'].notna(), 'plot_id']) == {'Farm-level'}
+        paid = flat[flat['Value_purchased'].notna()]
+        assert set(paid.t) == set(WAVES) | {'2004-05'}
+        assert set(paid.loc[paid.t.isin(WAVES), 'plot_id']) == {'Farm-level'}
+        ihs2 = paid.loc[paid.t.eq('2004-05')]
+        assert ihs2.plot_id.notna().all() and not ihs2.plot_id.eq('Farm-level').any()
+        assert ihs2['season'].value_counts().to_dict() == {'rainy': 8381 + 6492, 'dimba': 2199 + 2327}
+        assert ihs2[['Quantity_purchased', 'Purchased', 'Acquisition_value']].isna().all(axis=None)
 
     def test_the_amounts_used_do_not_count_the_purchases(self, served):
         from lsms_library.transformations import nitrogen_kg, seed_kg

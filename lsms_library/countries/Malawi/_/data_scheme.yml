@@ -10,9 +10,9 @@ Panel IDs:
 # Renew the paired proof if an executable Make line or enrolled script changes.
 Independent Wave Leaves:
   plot_inputs:
-    completed_absences: [2004-05]
-    make: 9f84dec41495c49a98e61e406893e4997bb80384cc18237beebb421b18d8829b
+    make: d1c6a5783f7fba932f0bf635ebc1653852248155f934529f844bd26756d3dd74
     scripts:
+      2004-05: 6fe0bac7fb1fe8db988a6e02ea80a1fa727332198fdac7745f413c7b3bc10295
       2010-11: bf323f58c68d040e85eebd6604e1817fd4ab4df977093b4e15864791ee870e10
       2013-14: 470b2d84db9fd0ff4d59512dfe88d32b169aee50efe67c0066e6ade7490d1f73
       2016-17: f86e5d1cd8c32fc45f76597084f842ab755c2612cc476a7f1338af5d6efbeca5
@@ -20,7 +20,7 @@ Independent Wave Leaves:
       2024-25: 9586703fb1a4f398beb3110420f5f92f196833e6acbf2d724e0ad8d151e290b1
   plot_labor:
     completed_absences: [2004-05, 2024-25]
-    make: 9f84dec41495c49a98e61e406893e4997bb80384cc18237beebb421b18d8829b
+    make: d1c6a5783f7fba932f0bf635ebc1653852248155f934529f844bd26756d3dd74
     scripts:
       2010-11: 666a98b7e70e6b5be69d17d3862ac3896025081589fb15cf8cdbb4eb0b8d3813
       2013-14: 700b677f3fe6b04d005f55f71117c1a8c8e78bb651ed5e592e20b6926f1e6550
@@ -29,7 +29,7 @@ Independent Wave Leaves:
   # GH #1831: five positive plot leaves, never an unsupported visit or compiler.
   # 2024-25 (GH #1275, ruling R24 a) is enrolled as plot_inputs' 2024-25 is.
   plot_features:
-    make: "9f84dec41495c49a98e61e406893e4997bb80384cc18237beebb421b18d8829b"
+    make: "d1c6a5783f7fba932f0bf635ebc1653852248155f934529f844bd26756d3dd74"
     scripts:
       "2010-11": "3403da1612473efa6379c2be19b94fdb1d3c852535da5a4790c58a818612080b"
       "2013-14": "3ce2eee793c6f6147b0db845bd7050b3f54251e465ae2119dc82b279aaa1ad10"
@@ -444,7 +444,25 @@ Data Scheme:
     perennial: bool
     materialize: make
   plot_inputs:
-    # input_obs: original G release-row identity across all five waves;
+    # IHS2 (2004-05) has rainy plots (O) and dimba gardens (R). Applied
+    # on a question row is the reported answer about fertilizer, manure
+    # or use of purchased seed or seedlings. It does not say whether a
+    # household bought that seed during the season. The crop is unknown.
+    # O14 gives quantities applied to the plot. O15 gives one payment
+    # for all fertilizer on the plot. R16 gives a payment without a
+    # quantity. O19 and R20 give plot-level seed payments. All four
+    # include estimates for in-kind payments. No quantity bought is given.
+    # input_obs identifies the plot record and the original question.
+    # A positive fertilizer type or a reported application amount
+    # identifies a slot. O14e zero is End of list. A single typed slot
+    # carries O15. Otherwise the all-types question carries it once.
+    # Repeated_type compares two reported types and is missing otherwise.
+    # Household_screen records O01 or R02 (yes, no, no-answer, unlabelled_0,
+    # unobserved for a household absent from Filters). Binding_status marks
+    # a payment or application amount beside a blank or negative plot gate
+    # (recorded_without_use_answer or recorded_after_No_to_use).
+    #
+    # Later waves use the original G release-row identity for input_obs.
     # Module D remains unresolved_observation with its existing reducer.
     # Item-level (t, i, plot_id, input, crop, u) agricultural-input feature
     # for IHS3+/IHPS waves (2010-11, 2013-14, 2016-17, 2019-20, 2024-25);
@@ -482,9 +500,17 @@ Data Scheme:
     # amount keeps Quantity NA, never 0.
     # Aggregates (seed_kg, nitrogen_kg,
     # household inorganic/organic/pesticide any-flags) are transformations, NOT
-    # stored columns.  2004-05 (IHS2) is not wired; its sec_o.dta does record
-    # inputs per plot (#2395).  See _/malawi.py:assemble_plot_inputs.
+    # stored columns. See _/malawi.py:assemble_plot_inputs.
     index: (t, i, plot_id, input, crop, u, input_obs)
+    season:
+      type: str
+      optional: true
+    Household_screen:
+      type: str
+      optional: true
+    Repeated_type:
+      type: bool
+      optional: true
     Quantity: float
     Purchased: bool
     Quantity_purchased: float
@@ -500,7 +526,7 @@ Data Scheme:
     # #2395: what the household paid, in kwacha: blank is missing, 0 is 0.  As recorded, but
     # for 55 payments entered in thousands (served times 1,000) and 20 fertilizer purchases
     # that repeat a coupon purchase (told on the coupon row only); both are in Derivation.
-    # RAINY SEASON ONLY: the dry season's purchases (Modules L and N) are not served.
+    # From 2010-11, rainy season only. Dry purchases in Modules L and N are not served.
     # On Farm-level rows, one per recorded purchase, with Quantity missing.
     #  - Carrier_role reported_F_purchase: fertilizer, manure and chemicals bought
     #    WITHOUT A COUPON (Module F).
