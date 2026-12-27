@@ -758,13 +758,9 @@ Data Scheme:
     #          and weight (GH #2335). Derivation identifies them and
     #          derivation_inputs returns the reported Kg and native answers.
     #
-    # NOTE on the framework `i` rename: the framework's map_index() renames a
-    # `j` index level to `i` when no `i` is present (a legacy old-parquet
-    # convention in local_tools.map_index).  Like EVERY sibling community_prices
-    # feature, this surfaces the food item under the name `i` at the API layer
-    # and makes is_this_feature_sane flag a missing `j` level -- a pre-existing
-    # framework behavior shared across all community_prices countries, not a
-    # wiring defect.  The cached parquet carries the correct `j` index level.
+    # Both Country and Feature expose the food under `j`. Join to household
+    # purchases on t, v and j, adding visit and u when relevant. Multiple
+    # varieties, forms and readings can match the same purchase.
     #
     # WAVE COVERAGE: three waves carry a grappe-level community price module
     # (all script-path):

@@ -3170,7 +3170,8 @@ def _finish_people_last7days(df, t):
 #            grappe; cs07q01 item; THREE (price, qty, unit) triples:
 #            (cs07q03, cs07q04, cs07q05), (cs07q06, cs07q07, cs07q08),
 #            (cs07q09, cs07q10, cs07q11).  Unit is a STRING column per triple.
-#   2014-15  ECVMA CS07: comprixcs07.  grappe; cs07q01 item; ONE unit column
+#   2014-15  ECVMA CS07: comprixcs07 and COMPRIXC07P2. Each form records
+#            grappe, the cs07q01 item and ONE unit column
 #            cs07q03 shared by THREE (price, qty) pairs: (cs07q04, cs07q05),
 #            (cs07q06, cs07q07), (cs07q08, cs07q09).
 #   2018-19  EHCVM s05: s05_co_ner2018.  One row per (grappe, s05q01 product,
@@ -3189,7 +3190,7 @@ def _finish_people_last7days(df, t):
 #   Price    — the surveyed price the enumerator recorded for `Quantity` units
 #              of the item in unit `u` in that cluster (CFA francs).  The
 #              instrument records up to three price observations per
-#              (cluster, item, unit); each is kept as its own row (the within-
+#              variety on a questionnaire. Each is kept as its own row (the within-
 #              cluster observation index is carried as `obs` so the rows do not
 #              collapse).  NOT averaged — an across-observation mean is a
 #              transformation.
@@ -3199,10 +3200,11 @@ def _finish_people_last7days(df, t):
 #              unit value Price/Quantity (×kg-factor) is a transformation.
 # A price of 0 / sentinel (9999 / 99999), and rows whose unit is the
 # 'produit absent' / 'manquant' missing-marker, carry no surveyed price and are
-# dropped.  `obs` (1/2/3) keeps the multiple within-cluster observations as
+# dropped.  `obs` keeps the multiple within-cluster observations as
 # distinct rows without summing.
 #   second_entry_disagrees -- CS07 only: True on a first-entry row whose record
-#              has a second entry that disagrees (GH #1087); NA on 2018-19 s05.
+#              has a second entry that disagrees (GH #1087). NA on 2018-19
+#              s05 and both forms of uncertain status in 2014-15 passage 2.
 
 
 def _community_prices_maps(dirs=None):
@@ -3275,7 +3277,7 @@ _COMMUNITY_PRICE_CONTENT = ['v', 'j', 'u', 'variety', 'visit', 'slot',
 #        imported-rice item on (j, u).
 #   7032 "Riz local vendu en vrac au kilo" keeps `Autre Riz local` (no entry
 #        here): the label does not decide Riz du Niger versus Autre Riz local.
-# Keyed on the cs07q02 CODE, which is identical in all three CS07 files (the
+# Keyed on the cs07q02 CODE, which is identical in all four CS07 files (the
 # labels are not).  `variety` and `Description` are unchanged.
 #
 # Pepper, palm oil and bread (maintainer ruling, 2026-12-24): the household form
@@ -3655,7 +3657,8 @@ def _finish_community_prices(df, t):
     cell, by row order.  A duplicate key is now an error: the instrument
     records one price per (cluster, questionnaire, variety, passage, slot).
     The CS07 builder has already applied #1087 where appropriate and numbered
-    both 2014-15 passage 2 forms (#2335). :data:`SECOND_ENTRY_FLAG` is passed through; a wave that
+    both 2014-15 passage 2 forms (#2335). :data:`SECOND_ENTRY_FLAG` is
+    passed through. A wave that
     does not set it (2018-19 s05, whose second records stay obs 3 / 4) carries
     NA."""
     df = df.copy()
