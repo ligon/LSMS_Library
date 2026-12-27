@@ -755,7 +755,7 @@ def _checked(country, cd, cp, s9, shipped_factors, V, qa, *, past=None) -> pd.Da
     unknown_use = count('w_unknown') > 0
     if past is not None:
         partial = keys.isin(incomplete)
-        absent_use &= ~partial
+        absent_use = absent_use & ~partial
         unknown_use |= partial
     reason = np.full(len(d), None, dtype=object)
     for code, hit in (

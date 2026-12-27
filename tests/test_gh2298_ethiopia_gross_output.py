@@ -666,6 +666,31 @@ def test_either_past_reason_counts_after_the_full_repeat_rule(monkeypatch, wave)
     assert got['lines'].tolist() == [1, 1, 1]
 
 
+def test_past_harvest_prices_count_only_eligible_section_12_sales_once(monkeypatch):
+    # The ten 10-Birr per kg donors come from production. The disposition
+    # copies and unattached section 12 sales should not change that price.
+    rows = _past_line('a', W3, seed=dict(q=5., kg=5., source='metric'))
+    for k in range(10):
+        rows += _past_line(f's{k}', W3, sold=dict(
+            q=1., u='Tasa', kg=np.nan, source='none', value=20., vsource='reported'))
+    for k in range(20):
+        rows.append(dict(use(f'c{k}', 1., t=W3, use='sold', kg=1., source='metric',
+                             value=50., vsource='reported', obs='reported:s12:1:2'),
+                         use_timing='realised'))
+    cd, cp = _past_frames(monkeypatch, rows, [harvest('a', 3., 'Tasa', t=W3)])
+    extra = dict(t=[W3] * 12, i=[f'c{k}' for k in range(12)], crop=['Maize'] * 12,
+                 u=['Kg'] * 12, Quantity=[1.] * 12, Value=[10.] * 10 + [50., 2000.],
+                 v=['v'] * 12, state=['NA'] * 12,
+                 flagged=np.array([False] * 10 + [True, False]))
+    monkeypatch.setattr(V, '_extra_sale_donors', lambda *args: extra)
+    donors = G._past_sale_donors(FakeEthiopia(), cd.reset_index())
+    assert donors.groupby('u').size().to_dict() == {'Kg': 10, 'Tasa': 10}
+    got = G.past_use_comparison(cd, cp)
+    assert len(got) == 11     # section 12 households alone add no household-crop
+    a = one(got, 'a', W3)
+    assert (a['harvest_layer'], a['harvest'], a['past_uses']) == ('price_implied', 6., 5.)
+
+
 def _ethiopia(shipped):
     import lsms_library as ll
     from lsms_library.local_tools import get_formatting_functions
