@@ -1712,24 +1712,44 @@ This entry now tracks only coverage and source provenance.
 [[https://github.com/ligon/LSMS_Library/pull/1922][PR #1922]] landed on =development= at =881d9bb0d07e=.
 The coordinate-free =household_geovariables= and =plot_geovariables= tables are available at =(t, i)= and =(t, i, plot_id)=, respectively, for 2008-09, 2010-11 and 2012-13 only.
 The physical =2008-15/= folder also backs W4, but the geovariables producers do not serve that round or later waves.
-The bridge matches the original household key to the exact =(round, r_hhid)= in the UPD cover and leaves the existing household ID walk to the framework.
+The bridge matches the household key to the exact =(round, r_hhid)= in the UPD cover after applying the two published W3 household corrections below.
+The framework then applies the existing household ID walk once.
 Repeated descendant =UPHI= rows assert the same interviewed household membership and do not multiply a geovariable row.
 Cluster identity (=v=) stays with =sample()=.
 
 Household fields are distances, elevation and slope, with W1's nearest market distinct from W2/W3's nearest agricultural market.
 The plot table serves plot-to-household distance in all three waves and slope, elevation and potential wetness in W3 only.
+The WB1050 W2 plot member stores =dist01= as text. All 4,724 values match =PlotDistanceToHousehold= exactly after conversion to =Float64=.
 W2/W3 plots are the documented rainy-season GPS-visited subset, not the full plot roster.
 Climate, crop windows, other soil and land-cover measures, EA and coordinates are not served by these tables.
 
 - GitHub :: [[https://github.com/ligon/LSMS_Library/issues/449][#449]] stays open for the following residuals.
-- W3 households :: Two of 4,988 valid household geovariables keys do not appear in the round-3 UPD cover, and neither exact key recurs in another UPD round.
-  The [[#nps-agriculture-2097][same-release WB2252 cover check]] now identifies both documented corrections (#2097).
-  The original UPD input manifest is still unverified.
-  This is separate from the 47 blank-key W3 plot records without measurements.
-  Every valid W3 plot household matched.
 - W1 plots :: The revised2 member supplies distance in kilometres, but the exact exported GPS-visited universe remains unverified.
 - Source provenance :: The exact UPD input and key-construction manifest and the alternate W2 members' release relationship are still unverified.
   The selected WB1050 members remain the serving sources, with no fallback to the held alternates.
+
+*** W3 household corrections in the served table (2026-12-27)
+
+The maintainer approved the two replacements on p. 14 of the UPD
+guide for =HouseholdGeovars_Y3= only. The [[#nps-agriculture-2097][same-release WB2252 cover check]]
+identified the two keys. Comparing the predecessor fields =hh_a09=
+and =ha_09= pairs the two differences uniquely. The W3 roster member
+positions also agree in both pairs and in neither crossed pair. These
+checks compare two W3 releases. They establish no new W2 linkage.
+
+The two restored rows carry
+=Tanzania::household_geovariables::y3-hhid-upd-correction= in
+=Derivation=. Calling =derivation_inputs= with this key returns the
+recorded =y3_hhid= and member indexed by =(t, i)=. The Country result
+orders these levels as =(i, t)= and Feature uses =(country, t, i)=.
+Match by name or reorder the levels. For a W1–W2 subset, Country keeps
+the empty =Derivation= column and Feature drops it with the usual warning.
+Neither corrected number occurs in the original household geovariables member.
+
+The change brings W3 from 4,986 to 4,988 households and the three rounds
+from 11,893 to 11,895 rows. The 10,992 plot records are unchanged.
+Every valid W3 plot household matched. The 47 blank-key plot lines
+without measurements stay excluded.
 
 *** W3 public UPD revision note and the earlier keys (2026-12-08)
 
