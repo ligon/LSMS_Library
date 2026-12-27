@@ -14,8 +14,9 @@ from lsms_library.ehcvm import (
 )
 from lsms_library.ehcvm import (
     derivation_key as _derivation_key,
-    food_acquired_ehcvm as _food_acquired_ehcvm,
+    food_acquired_with_unit_weights as _food_acquired_with_unit_weights,
     inputs_last_purchase as _inputs_last_purchase,
+    inputs_unit_weight as _inputs_unit_weight,
 )
 
 # GH #1575's construction, extended to this wave (ruling 2026-11-12, "Same rule as
@@ -298,13 +299,22 @@ def LastPurchaseUnitCode(value):
 
 
 def food_acquired(df):
-    '''GH #876: purchased Quantity x s07bq08 / s07bq07a, keyed; size in u (GH #1224).'''
-    return _food_acquired_ehcvm(df, FOOD_ACQUIRED_DERIVATION)
+    '''GH #876: purchased Quantity x s07bq08 / s07bq07a, keyed; size in u (GH #1224).
+
+    GH #1598: `Quantity_kg` from the survey's own national unit-weight table, as the
+    four #1452 countries; which file and column, and why: lsms_library.ehcvm.NSU_TABLES.
+    '''
+    return _food_acquired_with_unit_weights(df, FOOD_ACQUIRED_DERIVATION, wave='2021-22')
 
 
 def inputs_food_acquired(wave):
     """The registry `inputs` callable: raw section-7B answers at (t, i, j)."""
     return _inputs_last_purchase('Benin', wave)
+
+
+def inputs_food_acquired_unit_weight(wave):
+    """The registry `inputs` callable of the unit-weight derivation (GH #1598)."""
+    return _inputs_unit_weight('Benin', wave)
 
 
 # --- the wave's scripts, and the registry's raw inputs ------------------------------

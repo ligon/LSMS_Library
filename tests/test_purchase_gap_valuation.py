@@ -584,6 +584,21 @@ class TestDonors:
         assert _row(out, 'g')['valuation_households'] == 4
         assert out.attrs['valuation_purchase_gaps']['donors_excluded'] == {}
 
+    def test_mali_coded_passage_preserves_an_observed_purchase(self):
+        key = 'Mali::food_acquired::coded-acquisition'
+        # A missing contribution can share a pooled key with a real
+        # purchase from the other passage. A missing-only row cannot price
+        # the gap, even though the key is the same.
+        rows = _buyers('v1', [10, 20, 30])
+        rows += [('20', 'v1', 'coded', 'maize', 'kg', 'purchased', np.nan, np.nan),
+                 ('20', 'v1', 'gap', 'maize', 'kg', 'purchased', 1.0, np.nan)]
+        out = food_acquired_valued(_fa(rows, derivation=[key] * 5), GAP)
+        assert _row(out, 'gap')['valuation_price'] == pytest.approx(20.0)
+        detail = out.attrs['valuation_purchase_gaps']
+        assert detail['donors'] == 3 and not detail['donors_unclassified']
+        assert not detail['donors_excluded']
+        assert pd.isna(_row(out, 'coded')['Expenditure'])
+
     def test_an_unclassified_key_donates_and_is_counted(self):
         other = 'Someland::food_acquired::something-new'
         out = food_acquired_valued(self._frame([SEVEN_DAY] * 3 + [other]), GAP)

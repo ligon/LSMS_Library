@@ -117,6 +117,7 @@ _DEFAULT_MONETARY: dict[str, frozenset[str]] = {
     "plot_inputs": frozenset({"Cost", "Value_purchased"}),
     "plot_labor": frozenset({"Wage", "Cost"}),
     "earnings": frozenset({"Earnings"}),
+    "private_transfers": frozenset({"Cash", "InKind"}),
     "income": frozenset({"income", "TotalIncome", "CropIncome",
                          "LivestockIncome", "OffFarmIncome", "WageIncome"}),
 }

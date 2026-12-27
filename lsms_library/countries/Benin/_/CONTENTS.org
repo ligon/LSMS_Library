@@ -2005,3 +2005,95 @@ in Mali, Niger and Burkina Faso; but =b= is below the number of workers, impossi
 a total, on 3,728 of 7,678 cells with both in 2018-19 and 4,082 of 8,576 in 2021-22. No
 gate answered No has a recorded day, and such a plot gets no row, so there is no gate
 key. =derivation_inputs= returns the 16A cells.
+
+* 2026-12-20 -- the survey's own unit weights, 2021-22 (GH #1598)
+
+The decision on 20 December supersedes the earlier deferral under
+“Kilograms”.  The two EHCVM rounds use the national table in
+=2021-22/Data/ehcvm_nsu_nat_ben2021.dta=.  The previous four EHCVM
+countries record these weights in grams.  In Benin =poids= is already
+in kilograms.  The median for a kilogram is 1.0.  The table supplies
+ten size labels but no product or unit labels.  For these we use the
+codes in the 2021-22 household file.
+
+** What the national figures cover
+
+A key is a product, unit and size.  There are 3,477 distinct national
+keys, with a single weight for each.  A repeated national key stops
+the build and the input reader.  The regional file split by
+=milieu= and the department file each have 1,948 keys.  The commune
+file has 747.  On the 1,946 overlapping national and regional keys,
+1,207 agree to within one percent of the regional median.  The
+decision was to use the national weights directly.
+
+- In 2021-22, 28,804 positive non-=Kg= responses match keys found
+  only in the national file.  Multiplying each source quantity by
+  that weight gives 51,645 kg.  That comparison includes 2,647
+  =Litre= responses.  Excluding exact metric units, which keep the
+  conversion given by their label, leaves 26,157 candidates and
+  49,630 kg.  These are source counts before splitting by source
+  of acquisition and checking for repeated public keys.
+- No construction method for the 1,531 national-only keys is stated.
+  Some sizes share a weight.  A =Bassine= of mangoes has 19.9 kg in
+  all three sizes, and a =Panier= of manioc has 17.85 kg at both
+  small and medium sizes.  The library preserves the published weights.
+
+The key =Benin::food_acquired::nsu-national-unit-weight= identifies
+rows using this table.  =derivation_inputs= gives the household
+answers, numeric unit and size codes, and =nsu_kg_per_unit=.  The
+tuples =produitID=, =uniteID=, =tailleID= and =poids= give the original
+national cells for each contributing product in ascending product
+order.  Read the four tuples in parallel.  If several products match
+the same earlier item the factor is the median of their weights.
+Metric units and unmatched rows have no contributing cells.  The
+hook also withholds a weight when several acquisitions would have
+the same public key after harmonizing foods.
+
+** Linking 2018-19 to the later file
+
+Product numbers differ.  Match the label, the preferred food name,
+the separate products named together by the older questionnaire or
+the shared stem, in that order.  Of 138 older product codes, 114
+match by label, 12 by preferred name and four each by parts and
+stem.  =Farine de mil=, =Huile d'arachide=, =Gingembre= and =Café=
+have no match.
+
+A shared unit number also needs the same meaning.  Use the unit
+labels the library serves and the size labels in the two household
+files.  The 2018-19 household workbook, sheet =Unites=, and both
+2021-22 household forms, pp. 113–116, distinguish these changes.
+The translations below were approved on 21 December.  Each is
+applied once at a matching size unless the table gives a complete pair.
+
+| 2018-19 code and label                  | 2021-22 key |
+|-----------------------------------------+-------------|
+| (146, 8) Tohoungolo avec 1 brassée      | (217, 0)    |
+| (146, 9) Tohoungolo avec 2 brassées     | (218, 0)    |
+| 216 Quarantaine                        | 211         |
+| 240 Grappe                             | 210         |
+| 224 sagagou (en bariba)                | 228         |
+| 232 Chaîne en bois                     | 207         |
+| 236 Bocal de mayonnaise                | 205         |
+| 209 Djogledo                           | 222         |
+| 243 nimkotirou (BARIBA)                | 224         |
+| 222 sivlo                              | 229         |
+
+The unit table maps =Tongolo= and =Tohoungolo= to the same name.
+Before the two pair translations the reader checks both base
+units, the full later label against the base plus the older size, and
+the target size 0 (=Unité de taille unique=).  Size 7, =Sans brassée=,
+has a separate code 216 on the 2021-22 form.  No response or table
+weight uses that code.  The 16,258 responses on (146, 7) receive no
+survey weight.  Size 98, finger sizes and units that the later form
+combined also remain outside the translation.
+
+The two instruments both give 123 as =Gobelet=.  The 2021-22 food file
+leaves its label blank.  The country unit table restores the label
+for the same code, as with 102 =Alvéole/Plateau=.  All 107 earlier
+=Gobelet= responses match, representing 123.9 kg.
+
+Of 187,672 positive earlier responses, 138,102 receive a survey
+weight.  Of 4,427 responses on translated units, 4,366 receive one.
+=nsu_codes_carry= and =nsu_codes_translated= distinguish the two
+routes.  See =tests/test_ehcvm_unit_weights.py= for the code checks,
+table comparisons and the individual weights behind each median.

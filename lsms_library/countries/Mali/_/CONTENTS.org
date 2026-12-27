@@ -571,7 +571,9 @@ Whether such rows belong in =plot_inputs= at all was left open by #1118; the zer
 
 *Resolved 2026-10-22 (maintainer decision): the group answers are served explicitly, and the zero rows stay.*
 Each EAC-I plot's two group answers are their own =plot_inputs= rows: =input= =Inorganic Fertilizer?= (=s2cq21= / =s7dq22=) and =Phytosanitary products?= (=s2cq26= / =s7dq27=), with =Applied= =True= (=Oui=) or =False= (=Non=), no =Quantity=, =u= = =Unknown=, no purchase.
-A missing answer is no row. =Applied= is NA on every type row.
+At this checkpoint a missing answer had no row. Since 26 December 2026,
+the 2014-15 =Manquant= answers each have a row with =Applied= missing
+(GH #2482, below). =Applied= is NA on every EAC-I type row.
 66,082 rows are added (2014-15: 9,200 inorganic / 9,296 phytosanitary; 2017-18: 23,793 each); every existing row is unchanged, and =nitrogen_kg= / =seed_kg= totals are identical.
 Two things to know when using them:
 - The trailing =?= is a library-wide convention (=transformations.is_use_answer_label=, documented beside the =plot_inputs= index in =lsms_library/data_info.yml=): a label ending in =?= is a use ANSWER, not an input.  =nitrogen_kg= skips such rows before label matching, so they add no mass, no matched/unmatched tally entry and no =NutrientCoverageWarning=; since 2026-10-23 the tally counts the skip as =use_answer_rows= (66,082 on =Country('Mali').plot_inputs()=).  The =?= also keeps them apart from Uganda's =Inorganic Fertilizer= (an application of unrecorded type, with a quantity).
@@ -582,6 +584,8 @@ The existing duplicate collapse sums their quantities and reduces their flags wi
 Evidence: =slurm_logs/isa_backlog_2026-10-21/1118-mali-use-flags/=.
 
 *Where a type row has no answer row (re-measured 2026-10-23, =zero_rows_check.py=).*
+The following counts describe the October build. The 26 December 2026
+entry below updates the 2014-15 missing answers and positive amounts.
 "Zero under a yes" is the rule, not a guarantee.
 Of the 39,907 served inorganic / phytosanitary type rows with =Quantity == 0=, 39,320 (98.5%) sit under a =yes= answer row (inorganic 22,390 of 22,845; phytosanitary 16,930 of 17,062).
 The other 587 are all 2014-15 -- 455 inorganic, 132 phytosanitary -- and sit under a =Manquant= group answer, which serves no answer row (=flags_1118.py=).
@@ -2008,10 +2012,10 @@ at two passages; EHCVM (2018-19, 2021-22) asks family days per member and =a x b
 non-family category, over three phases.  EAC-I's gates ("did you use this labour?") carry
 value labels, and the wave scripts read with labels, so the registry reads the gates again as
 codes (1 Oui, 2 Non, 9); no persons, days or pay cell carries a label (measured: the two reads
-give the same numbers).  =plot_labor_finalize= masks the sentinels (99, 999, ...) twice: on each
-cell, and again on each SUMMED line, so a line whose products add up to 99 is blanked (13
-lines in 2014-15, 148 in 2017-18, every one at 99: =scripts-plk/plk_sent.py=; a pre-existing
-defect, not changed here); a blanked line adds no key.
+give the same numbers).  At this checkpoint the scripts masked source cells
+and =plot_labor_finalize= masked each summed line again. That removed 13
+sums of 99 days in 2014-15 and 148 in 2017-18 (=scripts-plk/plk_sent.py=).
+The 2026-12-26 correction below restores those contributions.
 
 - *Member-day sums (ruling U3 / Q5, GH #2142).*  Every EHCVM =family= row carries
   =::plot_labor::member-day-sum=: the sum of =s16aq33b_*=, =s16aq35b_*=, =s16aq37b_*= over the
@@ -2061,6 +2065,27 @@ defect, not changed here); a blanked line adds no key.
   Still open from #2007's report (its count, not re-measured here): 1,045, 337 and 166 of the
   contradicting slots (a, b, c) also hold a positive third-column amount, which looks like pay,
   so whether these rows are mutual aid at all (field alignment) is not established.
+
+** 2026-12-26 -- EAC-I =plot_labor= keeps sums of 99 person-days
+
+The worker and day fields have missing codes such as 99 and 999. Each
+passage script clears those codes before multiplying workers by days.
+For example, 7 workers for 12 days and 3 workers for 5 days give 99
+person-days. The finalizer now keeps the computed sum. Both EAC-I
+rounds still use workers times days under G9 Q1, including the 2017-18
+child grid's count and days columns. Wages follow their existing rule.
+
+| Round   | Sums of 99 | Additional days | Rows before | Rows after |
+|---------+------------+-----------------+-------------+------------|
+| 2014-15 |         13 |           1,287 |      14,843 |     14,843 |
+| 2017-18 |        148 |          14,652 |      37,214 |     37,217 |
+
+In 2014-15 each of the 13 plots already had days under that labour
+source from its other passage. In 2017-18 three plot and source pairs
+return to the table and 145 other rows gain days. Every added row
+carries =::plot_labor::workers-times-days=. All 1,514 rows carrying
+=::plot_labor::gate-overruled= retain their keys. The two EHCVM rounds
+are unchanged. Across all four rounds the table now has 73,468 rows.
 
 * 2026-10-21 -- community-price country concatenator retired (GH #1091, Mali portion)
 
@@ -2497,10 +2522,10 @@ row, never =NumberOfUnits=, never one, and never inferred from a unit label.
 No per-kg price is computed, and there is no numeric derivation to register.
 Niger's separately grounded one-item derivation is not Mali evidence.
 EAC-I's quantity sentinels and positive-price eligibility remain EAC-I-only.
-The required country-wide Quantity declaration is retained because EAC-I
-reports it: a 2018-19-only Country call emits =NullReadWarning= (strict reads
-raise). Existing Feature assembly drops an entirely missing column, so the
-2018-19-only Feature returns Price and Description without Quantity.
+EAC-I reports =Quantity=, so the country scheme requires that column.
+Even for 2018-19 alone, =Country= and =Feature= both keep the empty
+=Quantity= column alongside =Price=, =Description= and =SourceProductCode=
+(GH #2471). The country read emits =NullReadWarning= and raises in strict mode.
 
 =s05q01='s product CODE is =variety=, preserving the source's finer identity
 when the existing =harmonize_food= table maps multiple source products to the
@@ -2650,6 +2675,28 @@ The 2021-22 =community_prices= question stays =unsure= (the GH #821 entries abov
   17 of this wave's =cluster_features=.
 
 Ledger: =.coder/ledger/2297-market-prices-mali.md=.
+
+* 2026-12-26 -- EAC-I 2014-15 coded nonresponse in coping and housing (GH #2482)
+
+The maintainer's decision is to retain these rows. A reported =Manquant=
+(code 9) leaves the answer missing and sets the corresponding indicator
+to True. False means that the household reported a day count or material.
+A blank question has no recorded code. In pooled reads the indicators are
+missing outside this round.
+
+In =EACIMEN_p2.dta=, =s17q02a= to =s17q02e= record 149, 151, 152, 153
+and 154 missing day counts respectively. The 759 restored =food_coping=
+rows have =DaysMissingCode= True. The other 18,261 answers, including
+15,839 zeroes, have it False. A genuinely blank or invalid count still
+gives no row. Each of the 3,804 households now has five rows. Of the
+159 households with missing answers, 146 had no rows at the October
+checkpoint below. All 3,645 complete rCSI scores stay unchanged.
+
+In =EACIMEN_p1.dta=, =s07q11= and =s07q12= formerly gave the literal
+label =Manquant= for 22 roofs and 20 floors. =RoofMissingCode= and
+=FloorMissingCode= identify those responses independently. They concern
+25 households, with both materials missing for 17. The indicators keep
+all 3,804 households in =housing= even when both answers are missing.
 
 * 2026-10-31 -- Actual food_coping compiler checkpoint (GH #1287)
 
@@ -3061,21 +3108,33 @@ World Bank v2 =MLI_EACI1.do= clears 98 and 99 for individual age
 threshold. A birth year or activity answer does not fill a missing age.
 Reported activities, industry and hours remain independent of this flag.
 
-*** 2026-12-20 -- a direct Wave read can serve a pre-#2076 parquet (GH #2079)
+*** 2026-12-20 -- pre-#2076 parquets on a direct Wave read (GH #2079)
 
-The 2014-15 =people_last7days= wave parquet is written by its script with
-no input hash.  =Country('Mali').people_last7days()= evicts such parquets
-before it rebuilds (=Country._evict_hashless_wave_caches=, GH #479), so the
-Country and Feature reads serve the corrected flag.  A DIRECT
-=Country('Mali')['2014-15'].grab_data('people_last7days')= does not: it
-takes the hashless parquet as legacy (=Wave._fresh_script_parquet=) and,
-on a data root built before #2076, serves =working_age= True for all 73
-people with an unknown age (reproduced in the issue; Niger 2014-15 has
-three).  The first ordinary Country read evicts and rebuilds it, and later
-Wave reads agree.  The same holds for every Mali script-path wave table
-(=materialize: make= in =data_scheme.yml=).  Until the framework rebuilds
-or stamps script output (GH #2079), read through =Country= or =Feature=, or
-clear the country cache after a library upgrade, before using a Wave read.
+Before #2079 a direct =Country('Mali')['2014-15'].grab_data('people_last7days')=
+accepted a hashless wave parquet as legacy. A pre-#2076 file gave
+=working_age= True for all 73 people with an unknown age (Niger 2014-15
+had three). The first ordinary Country rebuild evicted the file (#479).
+
+Direct Wave reads now check the launch stamp (=lsms_wave_stamp=).
+When the stamp is missing or stale the library rebuilds this wave.
+A direct read after the hours correction below rebuilt the old output
+before serving it.
+
+** 2026-12-26 -- EAC-I 2014-15 work questions and missing hours
+
+In =EACIIND_p1.dta= the same 21 people aged six or older have code 9
+(=Manquant=) on all three seven-day questions, =s04q01=, =s04q02= and
+=s04q03=. All 21 also lack a usable first-job schedule and have no second
+job recorded. The =fillna(False)= described in the #1287 checkpoint
+turned those missing answers into 63 zeroes. The three flags and the
+three hours are now missing for them. All 37,175 people keep their row.
+
+For each activity separately, =Oui= (1) and =Manquant= (9) preserve any
+hours reported through the matching jobs. The hours are weekly averages
+over the year, as in #2081 below. Only =Oui= establishes a positive work
+flag. =Non= (2) still gives a false flag and zero hours. The 7,670 blank
+sets of answers all belong to children under six. They retain missing
+flags and zero hours. The age test itself never supplies an activity answer.
 
 * 2026-12-20 -- EAC-I 2014-15: the 19 totals over 168 hours a week are two-job sums (GH #2081)
 
@@ -3351,7 +3410,7 @@ maps to the same 2018-19 baseline id as another household; applying id_walk at c
 collides those onto identical =(t, i, plot_id)= tuples (9 dups)".  *That is stale.*  It was written
 with the table on 2026-06-03 (=dea93ee9a=), and GH #536 (=c7ae42372=, 2026-06-19) regenerated the
 crosswalk, which has held no rename since: =updated_ids.json['2021-22']= is a 5,011-entry IDENTITY
-map (0 non-identity entries, 0 repeated targets) [since 2026-12-24, GH #2425: 5,023 entries, 21 of
+map (0 non-identity entries, 0 repeated targets) [since 2026-12-24, GH #2425: 5,029 entries, 25 of
 them to another number; still 0 repeated targets], =id_walk= moves no s16a, s16c or s16d row, and
 =plot_features= serves 13,961 rows on a unique index.  This also answers the 2026-10-31 checkpoint,
 which left "the earlier documented nine mapped 2021 collisions" unexplained.  The same sentence
@@ -3551,7 +3610,7 @@ both JSON files byte-identical.
   0.192 urban (review).
 - *2018-19 / 2021-22: 1,111 of the 1,120 =PanelHH= =Non= households* spell the id of a 2018-19
   household they are not.  =panel_ids= and =updated_ids= do not link them, but =i= is the same string.
-  [Since GH #1494 it is not: raw 2021-22 ids carry =EHCVM21_=.  And 17 of the 1,120 are linked by name
+  [Since GH #1494 it is not: raw 2021-22 ids carry =EHCVM21_=.  And 23 of the 1,120 are linked by name
   since 2026-12-24, GH #2425.]
 
 *Boundaries, =sampling.yml=* (notes and locators there): 2017-18 =stable= + =independent=; 2018-19
@@ -5207,7 +5266,8 @@ The served table:
   - True 1,627: Urea 674, DAP 339, Other inorganic 281, Manure 139, NPK 108, Compost 54, Other
     organic 32 (the 1,624 Oui pairs and the 3 unanswered positive ones).
   - False 1,591: the 1,689 less 98 pairs with no positive plot quantity.
-  - NA 19, each recording 0.
+  - NA 19, each recording 0.  /49 since 2026-12-24, so 3,267 rows in all (GH #2482, below): the 30
+    pairs whose only line answers =Manquant= and records no amount have their row now./
 - =Quantity_purchased= is 324,610.5 on the 1,592 True rows with an amount (324,077.5 on 1,589
   Oui pairs, 533 on the 3 unanswered ones), and 0 on the 19 NA rows.  That is s2d's own total,
   matched pair by pair and household by household (862 households).
@@ -5231,7 +5291,8 @@ added and 3 plot rows gone.
   True, 1,127 False; Urea 2,152, DAP 902, Other inorganic 548, NPK 476).  =Quantity_purchased=
   goes to NA on 3,420 rows.
 - No inorganic plot row now carries =Purchased= (11,313 rows).  Organic plot rows keep their
-  own answer (3,600 False, 419 True).
+  own answer (3,600 False, 419 True).  /3,328 False since 2026-12-24 (GH #2482, below): 272 of
+  the 3,600 were =Manquant=, which is no answer./
 - No other column or index moves.  2017-18, 2018-19 and 2021-22 are frame-equal.
 
 *Round 4 (2026-12-22), cold, against the round's merge base (=44c60bdda=: GitHub development
@@ -5256,7 +5317,8 @@ Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= 
 - =EACI14_326006= and =EACI14_326009= (F3): each purchase is now served once, at its recorded
   amount.
   - 326006: Urea 900 kg (270,000 CFA) and Other inorganic 1,750 kg (525,000).  Its DAP line
-    records the 9,999 and 999,999 codes and no =s2dq08= answer, so it has no row.
+    records the 9,999 and 999,999 codes and no =s2dq08= answer, so it has no row.  /It has one
+    since 2026-12-24, with nothing on it (GH #2482, below)./
   - 326009: Urea 1,750 kg and DAP 2,000 kg, with values recorded as 0.
   Their plot applications still sum several =s2c= lines on one plot key (326006 =1_1= DAP 401.5,
   over six lines).  That is the repeated-key collapse recorded in the =s2c= repeats paragraph
@@ -5290,7 +5352,151 @@ Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= 
   Manure 32; =Charretée= Manure 89; re-measured after ruling 3).  It files no report on the
   served data.  As a positive control, one =Kg= Urea purchase set to 1,000 times its cell's p90
   (400 kg) is named.  Under =LSMS_QUANTITY_STRICT= 2014-15 still raises, on the 53 =Quantity=
-  offenders it already had.
+  offenders it already had.  /2 since 2026-12-24 (GH #2482, next entry): 51 of the 53 were the
+  code 9,999.9./
+
+
+* 2026-12-24 -- 2014-15: the rule for missing answers, and =plot_inputs= (GH #2482)
+
+*The rule, for every table of this round* (maintainer, 2026-12-24):
+1. Number codes always mean missing, in any quantity or payment: 999.9, 9,999, 9,999.9, 99,999,
+   999,998, 999,999, and the variants 999.8 and 9,999.8.
+2. "Manquant" always means missing, never "no".
+3. Only that answer becomes missing.  The line stays.
+99 and 999 are not in the rule; they are left as they are treated today.
+
+This entry applies it to =plot_inputs=.  The other tables of the round are not done.
+
+*The idiosyncrasy.*  EAC-I 2014-15 writes a missing amount in several ways, sometimes on one plot:
+9,999 and 9,999.9, and in one household also 9,999.8 and 999.8.  The last three are in
+single precision in the files (9999.900390625).  The script blanked 9,999 only, and dropped a
+row when nothing else was recorded on it.  So one spelling was served as an amount and another
+took the line out of the table.  And "how did you obtain this manure" answered =Manquant= was
+served as =Purchased= False.
+
+*What changed.*  Nine tier-B decisions in =_/missing_codes.yml=, decoded by =get_dataframe=, each
+with its evidence.  Lines of the files that hold a code, and what was served before:
+
+| input               | variable  | 9,999 | 9,999.9 | others | lines | served with the code | served empty | no row |
+|---------------------+-----------+-------+---------+--------+-------+----------------------+--------------+--------|
+| Seed                | =s1eq05a= |   299 |      81 |        |   380 |                   81 |          160 |    139 |
+| Manure              | =s2cq08a= |     8 |      19 |        |    27 |                   19 |              |      8 |
+| Compost             | =s2cq14a= |     3 |       4 |        |     7 |                    4 |              |      3 |
+| Other organic       | =s2cq20a= |    10 |      13 |        |    23 |                   13 |              |     10 |
+| Urea                | =s2cq25a= |     5 |       2 |        |     7 |                    2 |              |      5 |
+| DAP                 | =s2cq25c= |     1 |       3 |      1 |     5 |                    4 |              |      1 |
+| NPK                 | =s2cq25e= |     2 |       1 |      3 |     6 |                    4 |              |      2 |
+| Other inorganic     | =s2cq25g= |     2 |       2 |      3 |     7 |                    5 |              |      2 |
+| Other phytosanitary | =s2cq29g= |     1 |         |        |     1 |                      |              |      1 |
+|---------------------+-----------+-------+---------+--------+-------+----------------------+--------------+--------|
+| all                 |           |   331 |     125 |      7 |   463 |                  132 |          160 |    171 |
+
+All 463 have their row now, with =Quantity= NA.  Measured cold against =1f2ab43e6=, 2014-15:
+- 132 amounts become missing;
+- 171 plot rows are new, the last column of the table;
+- =Purchased= goes from False to NA on 272 plot rows (Manure 148, Compost 42, Other organic 82).
+  Of these, 83 stand beside a real positive amount.  The 21 new rows of the same three inputs
+  answer =Manquant= too;
+- 30 Farm-level rows are new.  They are purchase lines (=EACIS2D_p2.dta=) of an input the
+  household used, where "did you buy" is =Manquant= and the quantity and the value are codes.
+Rows go from 309,317 to 309,518.  The other waves and the other 28 tables do not move.
+
+*What a row without an amount says.*  Only that the line exists.  On 47 of the 83 plot lines the
+answer on use is =Manquant= too; on the other 36 it is Oui.  Do not count such a row as a use.
+The seed roster lists the crops of a plot and does not ask about use.
+
+*Where the purchase file says "bought".*  For 48 of the 293 =Manquant= answers (Manure 28, Compost
+10, Other organic 10) =s2d= says that the household bought the input.  The plot row still serves
+NA.  The question is how the manure of this plot was obtained, and =s2d= does not name a plot; the
+purchase stands on the household's Farm-level row (=Purchased= True, with its quantity and value).
+
+*How.*  =2014-15/_/plot_inputs.py= marks a line that held a code (=_recorded_answer=, the marker of
+the recorded "did not buy" rows), and a =s2d= pair with a =Manquant= answer, so that
+=mali.plot_inputs_finalize= keeps the row.  A plot line that held a code counts as an application
+of the input when a "did not buy" is served, as it did while 9,999.9 was an amount: three manure
+rows depend on this rule, and all three plots answer
+Oui on use.  Review finding F2 above counts 7 "did not buy" pairs with only a code on their plots;
+counted again from the files there is one without a row (Manure, 99).
+
+*Left as they are.*
+- 99 and 999: an amount of 99 (Manure 4 lines, Urea 1) or 999 (Other phytosanitary 1) with nothing
+  else recorded still has no row.
+- The answer on the use of inorganic fertilizer or phytosanitary products is =Manquant= on 129 and
+  33 plots. Those questions still had no row on 24 December. The decision of
+  26 December below restores them. The 210 blanks in each question stay out.
+- Site Q now flags two amounts of the wave, down from 53. These are 8,000 sacks
+  of manure and 2,004 carts of urea.
+
+
+* 2026-12-24 -- 2014-15 =plot_inputs=: what was spent on seed is =Value_purchased= (GH #2482)
+
+*The idiosyncrasy.*  The seed roster (=EACIS1E_p2.dta=, form 1E) asks what was spent on the seed of
+each plot and crop, "Combien avez vous dépensez pour l'achat des semences?" (=s1eq06=).  It asks
+neither whether seed was bought nor how much.  The script said that purchases are not asked here,
+and served the payment nowhere.
+
+*What changed.*  =s1eq06= is =Value_purchased= on the row of that seed, as in 2017-18.  The 10,018
+lines of the file:
+
+| recorded              |  lines | served          |
+|-----------------------+--------+-----------------|
+| an amount above 2 CFA |  3,376 | 17,345,167 CFA  |
+| 0                     |  5,808 | 0               |
+| blank                 |     35 | NA              |
+| 999,999               |    734 | NA              |
+| 999,998               |     13 | NA              |
+| 99,999                |      2 | NA              |
+| 1 or 2                |     50 | NA              |
+
+- The payments are 6 to 180,000 CFA, of 942 households.
+- Three plots list one crop twice or three times. Adding each line once gives
+  10,014 rows, of which 3,373 have a positive payment.
+- Both 99,999 amounts are for local millet seed, beside 1 and 7 kg used.
+- /1 and 2 CFA are missing in this variable only/ (maintainer, 2026-12-24).  No document explains
+  them.  They are 30 and 20 lines of 19 households; no payment is 3, 4 or 5; nine households have
+  only 1s or only 2s; eight of the 1s stand beside a quantity of 9999.  They are not part of the
+  rule above, so do not carry them over to another variable.
+
+*Not a price.*  =Quantity= on the row is the seed USED on the plot, from whatever source.  A household
+can have bought part of it, or more.  Ten payments (89,415 CFA) stand beside a quantity of 0.  So
+=Value_purchased= over =Quantity= is no price of seed.  =Purchased= and =Quantity_purchased= stay NA:
+not asked.  A 0 says that nothing was spent, not where the seed came from.
+
+Isolating the original payment step after decoding missing codes changed only
+9,180 cells of =Value_purchased= on 2014-15 seed rows. Against =cfea9c0ae=
+the two steps together restore 201 rows. One of those restored rows and
+9,179 existing rows carry the seed payments. The other 28 registered base
+tables match exactly.
+
+The separate =crop_expenditures= purchase view adds 3,373 positive payments
+(17,345,167 CFA), all without a purchased quantity. None can set a price.
+The 2014-15 household view adds 2,190 rows of spending without a use in the
+same unit. Decoding the missing quantities removes 79 positive uses from
+this view and changes four other quantities. Where a positive quantity is
+unchanged, its price and value are unchanged too.
+
+* 2026-12-26 -- EAC-I 2014-15 group use and uncultivated seed lines (GH #2482)
+
+The group questions =s2cq21= and =s2cq26= in =EACIS2C_p2.dta= distinguish
+a recorded =Manquant= from an unasked question. By the maintainer's
+decision, the 129 inorganic fertilizer and 33 phytosanitary =Manquant=
+answers each keep a row with =Applied= missing. The 210 blanks in each
+question stay out. An explicit =Non= still gives =False=. Use =Applied=
+to select reported use. A row alone is insufficient.
+
+The group question leaves each type quantity independent. Of the 516
+inorganic slots on those 129 plots, 455 have a recorded zero, 42 have a
+positive quantity on 25 plots and 19 have a missing code on five plots.
+The October count of 57 positives on 30 plots included 15 codes since
+cleared by the December rule. All 132 phytosanitary slots are zero.
+Keeping the group answer supplies no evidence for a household purchase.
+
+In =EACIS1E_p2.dta= the 35 lines marked =Non-Exploitée= have a blank
+seed variety (=s1eq04=), quantity, unit and payment. They keep their
+seed row, with =Improved= missing. Previously a comparison with =Locales=
+on a blank set it to =False=. This correction applies only to 2014-15.
+The round now has 55,101 rows, up from 54,939. No purchase amount,
+use quantity or unit changes.
 
 
 * 2026-12-23 -- =plot_inputs=: the s16b amount paid is =Value_purchased= (GH #2214)
@@ -6743,6 +6949,54 @@ they served nothing.  Pinned by
 =tests/test_gh1983_mali_food_live.py::test_the_21_zero_bill_coded_purchases_are_kept=.
 Native reads: =get_dataframe(..., missing_codes=False)=.
 
+* 2026-12-24 -- 2014-15 food codes and retained lines (GH #2482)
+
+The maintainer's decision on 24 December supersedes “The #1594
+code-only lines stay unselected” above. Apply the missing code to the
+answer alone. Keep the acquisition and any other answer on it.
+In both EAC-I passages this covers =s13q03a=, =s13q04a=, =s13q05a=
+and the purchase bill =s13q03c=. The codes are 999.8, 999.9, 9999,
+9999.8, 9999.9, 99999, 999998 and 999999, plus the earlier 99999999
+for the bill. The decimal codes can occur promoted from single
+precision. The exact values are in =_/missing_codes.yml=. No answer
+labelled Manquant occurs in the two food files.
+
+There are 16 newly decoded quantities of 999.9 in 13 households.
+Passage one contributes eleven purchases and two own-production lines,
+passage two another three purchases. Four quantities had been summed
+into real amounts. Those real amounts stay. The thirteen positive
+purchase bills (XOF 10,975) and one zero bill move to =u=Value=.
+The earlier 21 such zero bills remain.
+
+The earlier exclusion lost 157 source contributions (95 produced, 31
+received in kind and 31 purchased). Of these, 143 in 45 households
+had no other contribution for the household, food and source. They
+give 134 new combinations after pooling the two passages. Of the
+remaining 14, eight share both the combination and the unit of a
+measured line. Six have another unit. Seventeen of the purchases have
+no recorded unit and the Country table calls it =Unknown=.
+
+The wave again contains 156,676 contributions. Together with the two
+own-production answers newly decoded above, the 157 retained streams
+give 159 contributions with neither a quantity nor a bill. The
+=Mali::food_acquired::coded-acquisition= key identifies these. Use
+=derivation_inputs= to join the original fields on =(t, i, j, u, s)=.
+The index adds passage and native food code. The key survives pooling
+on 150 rows. Eight also carry measurements from another contribution.
+The other 142 have both answers missing.
+Of the eight, one has a measured purchase with both positive quantity
+and payment from this household. For purchase-gap valuation the key
+therefore counts as =own-evidence= (#2147). None of the 159 coded
+contributions alone provides a price.
+
+Compared with =cfea9c0ae=, the Country table for 2014-15 goes from
+122,180 to 122,323 rows. Ten keys with only the coded quantity leave
+their former unit. The 153 added keys include thirteen on =Value=.
+All 90,885 purchased expenditures agree by household and item, totalling
+XOF 152,532,260. The kilogram subtotal on the development conversion
+rules falls from 684,273.97 to 679,245.13 kg. The rules include the
+existing exclusion of estimated weights for tea sold in =Autre=.
+
 * 2026-12-21 -- Code-shaped values decoded under GH #2161
 
 Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
@@ -7071,10 +7325,32 @@ Same good, checked on the labels, the units and the price in the same cluster an
   last row of a name, so it still gives the household's label for a food.  Tea has three
   spellings, and the last is =Thé=, that of the two later waves: the 2014-15 rows get it too.
 
+* 2026-12-26 -- =sample= limits the 2021-22 panel proxy to linked households
+
+The cross-sectional weight =hhweight= supplies =weight= for every household.
+By the maintainer’s decision, it also supplies =panel_weight= only when
+=_/panel_ids.json= links the original 2021-22 household to 2018-19.
+Other households keep their rows and have missing =panel_weight=. A new
+identifier in =updated_ids.json= alone does not establish a link.
+A private =panel_ids.json= takes precedence under the usual crosswalk rule
+(GH #1468). Keep any private override paired with its =updated_ids.json=.
+Changing or removing that override refreshes the sample on a normal read.
+
+At the 24 December count, the number of =Oui= flags happened to equal the
+number linked. Seventeen linked households had =Non=, and seventeen =Oui=
+households had no link. Matching the count alone can give the wrong answer.
+
+The wave hook applies the rule before household IDs change. =sample()=
+divides each weight column by its own mean over the available values,
+including when 2021-22 is requested alone. The proxy therefore changes
+scale when the set of links changes. It carries no attrition adjustment.
+See =.coder/ledger/ehcvm-panel-proxies.md=.
+
 * 2026-12-24 -- which 2018-19 household a 2021-22 household is (GH #2425)
 
 Maintainer, 2026-12-24.  =_/panel_ids.py= links a household flagged =PanelHH= = Oui to the 2018-19
-household of its own number; 44 households are decided by name, by their people.  5,023 are linked
+household of its own number; 44 households are decided by name, by their people [and six more in the next
+entry, which the counts here leave out].  5,023 are linked
 (before: 5,011), 5,002 of them to their own number, and 1,120 are not.  (That the flag has the same two
 totals is chance: 17 linked households are flagged Non, and 17 flagged Oui are not linked.)
 
@@ -7170,14 +7446,19 @@ flagged Non 15% (236).  Two unrelated households of a grappe have 16%.  So witho
 nothing, and another number than the own one is seldom right.
 
 *Not decided.*  248 covers state another number than their own.  88 of them were linked, to the own
-number.  In 27 the people clearly fit the own number, in 3 the stated one (1145-10 and 105-12, linked to
-it; 684-1).  42 are unclear and 16 fit neither: these stay linked to their own number,
-but for 1129-6 and 1129-11 of the 16 (above).  Of the 160
-with an id of their own 17 fit the stated household (in the table) and 3 their own (144-6, 270-6 and
-271-8).  The others stay as they were, 244-8 and 705-2 among them, whose covers give number and grappe.
-469-11 and 1059-1 fit their own number by the people, but have no list.  (Clear: at least three
-people and 60% of the 2018-19 household found, or all of it; or at least two and half of the
-list, and no other household as many.)
+number.  In 28 the people clearly fit the own number, in 3 the stated one (1145-10 and 105-12, linked to
+it; 684-1).  40 are unclear and 17 fit neither: these stay linked to their own number,
+but for 1129-6 and 1129-11 of the 17 (above).  Of the 160
+with an id of their own 18 fit the stated household (17 are in the table; the other is 81-7, a man alone) and
+5 their own (144-6, 270-6 and 271-8; 469-11 and 1059-1, which have no list [1059-1 is linked in the next
+entry]).  The others stay as they were, 244-8 and 705-2 among them, whose covers give number and grappe.
+(Clear, by one of two tests.  People: at least three of the 2018-19 household found within one year of birth
+and 60% of it, or all of it, and every other 2018-19 household of the grappe has fewer of its people
+found.  List: at least two of those recorded as still members have the sex and, within two years, the
+birth year of the same member number, and they are half of the list or more, and every other household of
+the grappe has fewer.  A tie fails the test it is in, not the other.  Neither: not clear, and at most one
+person found of the own number and of the stated one.  Recounted 2026-12-24; the first version of this
+entry had 27, 3, 42 and 16, and 17 of the 160, with the ties not stated.)
 
 *Nobody remains* (held for GH #2430).  =s01q00aa= has no code for "gone" in Mali's file, only 1 (still a
 member) and blank, so the rule of Benin, Senegal, Niger and Burkina Faso cannot be applied.  In some
@@ -7188,11 +7469,13 @@ them) although the people match.  Nobody is recorded as still a member in 142 li
 one year of birth.  Compared by member number (=membres__id= with 2018-19's =s01q00a=), those recorded as
 still members, most are the same families with badly recorded ages:
 
-| linked households                  | members | same sex | born within 2 years | same relation to the head |
-|------------------------------------+---------+----------+---------------------+---------------------------|
-| the 388 (375 can be compared)      |   1,179 |      96% |                 12% |                       88% |
-| all others                         |  26,563 |      97% |                 73% |                       90% |
-| a random household of the grappe   |  27,742 |      64% |                 18% |                       71% |
+| linked households                  | still members | of these compared | same sex | born within 2 years | same relation to the head |
+|------------------------------------+---------------+-------------------+----------+---------------------+---------------------------|
+| the 388 (375 can be compared)      |         1,179 |             1,176 |      96% |                 12% |                       88% |
+| all others                         |        26,563 |            26,483 |      97% |                 73% |                       90% |
+| a random household of the grappe   |        27,742 |      about 21,000 |      64% |                 18% |                       71% |
+
+The percentages are of those compared: the others have a member number that the 2018-19 list lacks.
 
 In 340 of the 375 every sex agrees.  The sex is asked again in 2021-22: the questionnaire carries over the
 list of persons and puts question 1.01 to all of them, the interviewers' manual (EHCVM2, held in
@@ -7201,7 +7484,8 @@ tablet showed the earlier answer is stated nowhere.
 
 *The guard of GH #536 is gone.*  It left out every link to a number that another 2021-22 household has
 today.  Since =EHCVM21_= (GH #1494) such a link cannot collide.  The script now refuses what would:
-two households linked to one.
+two households linked to one.  It does not notice a wrong target that keeps the counts (25-10 for 25-6): the
+tests do, by name and by the checksum of =updated_ids.json= that four of them pin.
 
 Grounds, in =_/derivations.yml=: =Mali::panel_ids::linked-by-people-not-number=,
 =own-number-against-flag-linked=, =other-people-not-linked= and =other-people-against-roster-not-linked=;
@@ -7244,3 +7528,75 @@ are wrong.  =plot_inputs= still serves them as recorded.  Prices in CFA, number 
 - *Herbicide in =Gramme=:* 40 in 2018-19 (28), 1,000 in 2021-22 (27).  At least one is wrong; nothing says which.
 
 Details: =.coder/ledger/2395-crop-expenditures.md=, 4.6, 4.7, 4.9 and 4.10.
+
+* 2026-12-24 -- six households the survey marks as new are linked by their people (GH #2425)
+
+*What the cover says.*  On all six, "interviewed in the 2018/2019 survey?" is Non (=PanelHH=), "same
+dwelling as then?" is Oui (=s00q07e=), and a 2018-19 number is stated (=s00q07f2=), without a grappe.
+Only for 196-10 is that number the one it is linked to.  =s00q07e= says little by itself: 348 of the 1,120
+covers with a Non before it say Oui.  *The survey marks the six as new.  The link rests on the people, and the
+maintainer decided it knowing this* (2026-12-24).
+
+People: sex and birth year known, now also born by 2018; matched one to one on sex and birth year,
+within one year and exactly.  "Next": exact matches of the best other 2018-19 household of the grappe.
+
+| now | 2018-19 | served id | cover states | people then, now | within 1 year | exact | next |
+|-----+---------+-----------+--------------+------------------+---------------+-------+------|
+| /passes the rule/ | | | | | | | |
+| 144-5 | 144-1 | =144001= | 9 | 14, 12 | 9 | 6 | 2 |
+| 196-10 | 196-10 | =196010= | 10 | 11, 11 | 8 | 7 | 3 |
+| 461-7 | 461-11 | =461011= | 8 | 8, 8 | 5 | 4 | 1 |
+| 781-2 | 781-4 | =781004= | 3 | 5, 5 | 4 | 4 | 1 |
+| /does not; judged the same household with the numbers hidden/ | | | | | | | |
+| 461-2 | 461-7 | =461007= | 6 | 7, 3 | 3 | 3 | 1 |
+| 1059-1 | 1059-1 | =1059001= | 8 | 6, 6 | 4 | 4 | 2 |
+
+- The weakest case has only three comparable present members.  In two cases the
+  reported birth years of spouses disagree by more than one year.
+- The roster marks everybody in 144-5 and ten people in 196-10 as "still a member", yet by member number only 7 of
+  12 and 2 of 10 have the sex and birth year (within two years) of the person who had that number in the
+  household linked to; no other household of the grappe has more than 2 and 3.  In the other four nobody is
+  marked so, and nearly everybody is "forgotten in 2018-19".
+- Nobody in 2021-22 held the six ids they get.  Today's 144-1, 461-11 and 781-4 are other households, linked to
+  nobody, and keep =EHCVM21_144001= and so on.  461-7 and 461-2 form a chain, as in the entry above.
+- *Listed, not linked, with the same covers:* four or five people, and another household comes close.
+
+| now | 2018-19 | cover states | people then, now | within 1 year | exact | next, exact | next, within 1 year |
+|-----+---------+--------------+------------------+---------------+-------+-------------+---------------------|
+| 469-11 | 469-11 | 10 | 8, 7 | 5 | 3 | 3 | 4 |
+| 536-8 | 536-6 | 8 | 7, 9 | 4 | 4 | 1 | 4 |
+| 780-6 | 780-10 | 7 | 8, 7 | 5 | 2 | 2 | 3 |
+
+*The rule* is in =Senegal/_/CONTENTS.org=, "2026-12-24 -- ten households with a new number are linked by
+their people", and in =bench/ehcvm_people_search.py=.  Every 2021-22 household without a link was
+compared with every 2018-19 list of its grappe.  Where another 2021-22 household holds the 2018-19
+number, a pass is an error:
+
+| cover: same dwelling Oui, or a grappe and number of 2018-19 stated | pairs, number held by nobody | pass | pairs, number held | pass (errors) | errors to expect in the first |
+|--------------------------------------------------------------------+------------------------------+------+--------------------+---------------+-------------------------------|
+| yes | 1,877 | 5 | 2,346 | 1 | 0.8 |
+| no | 4,324 | 3 | 4,832 | 0 | 0 |
+
+The one pass in 2,346 is a real relation: 498-4 has 13 people of 2018-19's 498-6 (26 people), which has
+split; 498-6 keeps the link.  *The limits of the rule were chosen on the same households* (18 combinations
+tried), so the true rate may be higher.  For reading with the numbers hidden, with such a cover: "yes" to 6
+of 27 pairs with a number held by nobody (these six), and to 1 of 27 with one that is held (498-4 again).
+With a cover that says nothing, one false "yes" (226-10 for 226-11).  The reader had also made the list.
+
+*Not linked, for the record.*
+- Three further pairs pass the rule but have discrepancies between the two rosters.
+  In one pair the cover reports the same dwelling.  This alone does not establish continuity.
+- Four pairs lack both the dwelling answer and a complete location and number on the cover.
+- Other small groups, competing claims to a household and possible exchanged numbers remain unresolved.
+  The maintainer did not approve any further change.
+
+| 2021-22 households | before | after |
+|--------------------+--------+-------|
+| linked to a 2018-19 household | 5,023 | 5,029 |
+| ... of its own number | 5,002 | 5,004 |
+| not linked | 1,120 | 1,114 |
+
+Registered as =Mali::panel_ids::found-by-people-linked=; =derivation_inputs= returns both rounds' rosters.
+=_/panel_ids.py= refuses a name that is not in the files, that is flagged Oui or does not say "same
+dwelling", two households on one id, and a link into another grappe.  Cost: a Mali re-warm.  Ledger:
+=.coder/ledger/2425-ehcvm-people-links.md=.

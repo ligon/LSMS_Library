@@ -1568,3 +1568,15 @@ days, so the product conflicts with it, as in Mali, Niger and Burkina Faso; but 
 below the number of workers, impossible for a total, on 7,745 of the 11,296 cells with
 both. No gate answered No has a recorded day, and such a plot gets no row, so there is
 no gate key. =derivation_inputs= returns the 16A cells.
+
+* 2026-12-20 -- Unresolved 2021-22 food weights (#1727)
+
+The 4,419 lines in =ehcvm_nsu_gnb2021.dta= distinguish region and
+residence for 772 product, unit and size combinations.  The median
+kilogram weighs 1,000 grams.  Fourteen weights read =777777= and the
+largest is about 1.48e14 grams.  A positive-weight filter would admit
+these values.  This file provides matches for only 97,752 of 116,468
+positive non-=Kg= responses.  The meaning of the repeated code needs
+confirmation before any lookup.  A later implementation also needs to
+respect the household selection performed by =_withheld_rows=.
+The 20 December ruling leaves the existing estimates in place.

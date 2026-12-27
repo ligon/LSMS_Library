@@ -635,6 +635,34 @@ Data Scheme:
       optional: true
     materialize: make
 
+  labor:
+    # ESS section 4, annual main and, in waves 1-3, secondary wage jobs.
+    # Separate from the seven-day records below. See CONTENTS.org (#2275).
+    index: (t, i, pid, job)
+    JobScreen: str
+    EmploymentStatus: str
+    # Original job codes in 2011-12 through 2015-16, including sparse
+    # entries whose work details are the only evidence of a recorded job.
+    Occupation: {type: int, optional: true}
+    Industry: {type: int, optional: true}
+    EmployerTypeCode: int
+    EmployerType: str
+    MonthsPerYear: float
+    WeeksPerMonth: float
+    HoursPerWeek: float
+    Currency: str
+    EarningsBasis: str
+    Earnings: float
+    EarningsResponse: str
+    EarningsUnitCode: int
+    EarningsUnit: str
+    PaymentMethodCode: {type: int, optional: true}
+    PaymentMethod: {type: str, optional: true}
+    OtherPay: float
+    OtherPayResponse: str
+    OtherPayUnitCode: {type: int, optional: true}
+    OtherPayUnit: {type: str, optional: true}
+
   people_last7days:
     # GAP 3.1 -- item-level individual 7-day activity at (t, i, pid).  One
     # row per §4 labor-roster member (sect4_hh_w{N}), mirroring Uganda's

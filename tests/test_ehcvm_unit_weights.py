@@ -18,9 +18,10 @@ import pytest
 
 from lsms_library import ehcvm
 from lsms_library.ehcvm import (
-    NSU_COUNTRIES, StatedLabelOverruledWarning, UnitWeightJoinError, derivation_key,
-    derive_nsu_kg_factor, food_acquired_ehcvm, food_acquired_with_unit_weights,
-    nsu_derivation_key, nsu_product_crosswalk, nsu_unit_weights,
+    NSU_COUNTRIES, StatedLabelOverruledWarning, UnitCodeTranslationError, UnitWeightJoinError,
+    check_nsu_translation, derivation_key, derive_nsu_kg_factor, food_acquired_ehcvm,
+    food_acquired_with_unit_weights, nsu_codes_read_by_label, nsu_codes_translated,
+    nsu_derivation_key, nsu_product_crosswalk, nsu_rows_translated, nsu_unit_weights,
 )
 from lsms_library.paths import countries_root
 
@@ -28,7 +29,20 @@ WAVE = '2021-22'
 OLD = '2018-19'
 WAVES = (OLD, WAVE)
 SPEC = ehcvm.NSU_TABLES
-CELLS = [(c, w) for c in NSU_COUNTRIES for w in WAVES]
+#: The wired (country, wave) cells: all ten since Benin's 2018-19 (ruling G11, 2026-12-20).
+CELLS = [(c, w) for c in NSU_COUNTRIES for w in WAVES if w in SPEC[c]['sources']]
+#: The countries whose 2018-19 reads the 2021-22 table by label.
+OLD_COUNTRIES = [c for c in NSU_COUNTRIES if OLD in SPEC[c]['sources']]
+#: Of those, the ones whose 2018-19 unit and size codes read the table only where their
+#: served labels are 2021-22's (Benin, ruling G11, 2026-12-20), and the rest.
+BY_LABEL = [c for c in OLD_COUNTRIES if SPEC[c]['unit_codes'] == 'label']
+BY_CODE = [c for c in OLD_COUNTRIES if SPEC[c]['unit_codes'] == 'code']
+#: Benin's 2018-19 codes that moved to another code with the same meaning, as ruled
+#: (R-S7 (c), 2026-12-21).  Written out here, not imported from the spec it checks.
+BENIN_TRANSLATION = {
+    'units': {216: 211, 240: 210, 224: 228, 232: 207, 236: 205, 209: 222, 243: 224, 222: 229},
+    'pairs': {(146, 8): (217, 0), (146, 9): (218, 0)},
+}
 def _table(rows, year=False):
     cols = ['p', 'u', 'z', 'w'] + (['y'] if year else [])
     return pd.DataFrame(rows, columns=cols)
@@ -66,6 +80,18 @@ class TestNationalWeights:
         assert w.loc[(1, 143, 1)] == pytest.approx(0.2)
         assert w.loc[(1, 143, 2)] == pytest.approx(0.4)
         assert list(w.index.names) == ['product', 'unit', 'size']
+
+    def test_a_table_in_kilograms_reads_its_per_kg(self):
+        """Benin's tables are in kilograms (GH #1598); the default is grams."""
+        t = _table([(1, 143, 1, 0.25), (1, 143, 1, 0.35)])
+        kw = dict(product='p', unit='u', size='z', weight='w')
+        assert nsu_unit_weights(t, per_kg=1.0, **kw).loc[(1, 143, 1)] == pytest.approx(0.30)
+        assert nsu_unit_weights(t, **kw).loc[(1, 143, 1)] == pytest.approx(0.30e-3)
+        # A divisor: grams over 1000 are the bits they were before per_kg existed.
+        # 175 g and 374.67 g are two whose product with 1e-3 is not their quotient by 1000.
+        g = _table([(1, 143, 1, 175.0), (1, 143, 2, 374.6666564941406), (1, 143, 3, 437.7)])
+        got = nsu_unit_weights(g, **kw).to_numpy()
+        assert (got == g.groupby(['p', 'u', 'z'])['w'].median().to_numpy() / 1000.0).all()
 
     def test_a_duplicated_cell_contributes_both_rows(self):
         """Burkina Faso holds 34 such cells, and each pair disagrees."""
@@ -199,7 +225,10 @@ def _wide():
     return wide, raw, table
 
 
-def _fake_spec(monkeypatch, raw, table, wave_labels=None, own_labels=None, country='Mali'):
+def _fake_spec(monkeypatch, raw, table, wave_labels=None, own_labels=None, country='Mali',
+               unit_codes='code', wave_units=None, own_units=None):
+    """``wave_units`` / ``own_units``: ``{variable: {code: label}}`` for ``s07bq03b`` and
+    ``s07bq03c`` in the older wave's source and the table wave's."""
     from lsms_library import local_tools
 
     def fake(fn, convert_categoricals=True, **kw):
@@ -209,15 +238,15 @@ def _fake_spec(monkeypatch, raw, table, wave_labels=None, own_labels=None, count
     def labels(fn, *a, **kw):
         name = Path(fn).name
         if name == 'source18.dta':
-            return {'s07bq01': wave_labels}
+            return {'s07bq01': wave_labels, **(wave_units or {})}
         if name == 'source.dta':
-            return {'s07bq01': own_labels}
+            return {'s07bq01': own_labels, **(own_units or {})}
         return {}
     monkeypatch.setattr(local_tools, 'get_dataframe', fake)
     monkeypatch.setattr(local_tools, 'get_categorical_mapping', labels)
     monkeypatch.setitem(SPEC, country, dict(
-        table='table.dta', product='P', unit='U', size='Z', weight='W', year=None, names=None,
-        sources={OLD: 'source18.dta', WAVE: 'source.dta'}))
+        table='table.dta', product='P', unit='U', size='Z', weight='W', year=None, names=None, per_kg=1000.0,
+        unit_codes=unit_codes, sources={OLD: 'source18.dta', WAVE: 'source.dta'}))
 
 
 def _build(monkeypatch, wide, raw, table, country='Mali'):
@@ -275,6 +304,219 @@ class TestProductCrosswalk:
     def test_a_sibling_word_is_not_a_match(self):
         """A leading word is not a label: `Lait` must not read `Lait caillé`."""
         assert _walk({1: 'Lait'}, {9: ['Lait caillé, yaourt'], 8: ['Lait en poudre']}) == {}
+
+
+class TestUnitCodesReadByLabel:
+    """Benin's 2018-19 unit and size codes are not 2021-22's everywhere (ruling G11, S6):
+    a code reads the table only where its served label is the table wave's."""
+
+    SERVE = {'Tongolo': 'Tohoungolo', '102': 'Alvéole/Plateau'}
+
+    def _serve(self, values):
+        return [self.SERVE.get(v, v) for v in values]
+
+    def test_a_size_whose_label_moved_does_not_carry(self):
+        got = nsu_codes_read_by_label({1: 'Petit', 7: 'Sans Brassée'}, {1: 'Petit', 7: 'Très petit'})
+        assert got == {1}
+
+    def test_spelling_is_not_a_move(self):
+        assert nsu_codes_read_by_label({101: 'Litre'}, {101: 'litre'}) == {101}
+
+    def test_a_unit_is_compared_as_served(self):
+        assert nsu_codes_read_by_label({146: 'Tohoungolo'}, {146: 'Tongolo'}) == set()
+        assert nsu_codes_read_by_label({146: 'Tohoungolo'}, {146: 'Tongolo'}, self._serve) == {146}
+
+    def test_an_unlabelled_code_carries_only_where_the_u_table_names_it(self):
+        assert nsu_codes_read_by_label({102: 'Alvéole/Plateau', 123: 'Gobelet'}, {},
+                                       self._serve) == {102}
+
+    def test_benins_u_table_names_the_two_codes_2021_22_leaves_unlabelled(self):
+        """2021-22's ``s07bq03b`` leaves 102 and 123 unlabelled, and both instruments print
+        them; Benin's ``u`` table names them, so 2018-19's rows on them carry (123
+        ``Gobelet``: ruling 2026-12-21)."""
+        assert list(ehcvm.served_unit_labels('Benin', ['102', '123'])) == ['Alvéole/Plateau', 'Gobelet']
+
+    def test_a_code_labelled_on_neither_side_does_not_carry(self):
+        assert nsu_codes_read_by_label({}, {5: None}) == set()
+        assert nsu_codes_read_by_label({5: '5'}, {5: '5'}) == set()
+
+    def test_a_bundle_is_not_its_part(self):
+        """2021-22 bundles units 2018-19 named one by one; the old part does not read it."""
+        assert nsu_codes_read_by_label({201: 'Otoka/Fihanfingban'},
+                                       {201: 'Abotoca,Nobayirou, Otoka/Fihanfingban'}) == set()
+
+    def test_a_label_that_moved_code_is_not_followed(self):
+        """No translation: 2018-19's 209 is 2021-22's 222, and neither reads the other."""
+        assert nsu_codes_read_by_label({209: 'Djogledo', 222: 'sivlo'},
+                                       {209: 'gannouvi, kpanouvi', 222: 'Djogledo'}) == set()
+
+    def test_the_hook_withholds_a_moved_size_and_keeps_a_carried_one(self, monkeypatch):
+        wide, raw, _ = _wide()
+        table = pd.DataFrame({'P': [7, 7, 2], 'U': [143, 143, 100], 'Z': [1, 2, 0],
+                              'W': [250.0, 400.0, 1000.0]})
+        raw = raw.assign(s07bq01=[1, 2, 1, 1, 1])
+        units = {'s07bq03b': {143: 'Tas', 100: 'Kg'}}
+        _fake_spec(monkeypatch, raw, table, wave_labels={1: 'Riz', 2: 'Gombo'},
+                   own_labels={7: 'Riz', 2: 'Gombo'}, unit_codes='label',
+                   wave_units={**units, 's07bq03c': {0: 'Taille unique', 1: 'Petit', 2: 'Sans Brassée'}},
+                   own_units={**units, 's07bq03c': {0: 'Taille unique', 1: 'Petit', 2: 'Moyen'}})
+        monkeypatch.setattr(ehcvm, 'served_unit_labels', lambda country, values: np.asarray(values, dtype=object))
+        factor = ehcvm._nsu_factor(wide, 'Mali', OLD)
+        assert factor[0] == pytest.approx(0.25)           # (Riz, Tas, Petit): Petit carries
+        assert np.isnan(factor[4])                        # size 2 moved: withheld
+        SPEC['Mali']['unit_codes'] = 'code'
+        assert ehcvm._nsu_factor(wide, 'Mali', OLD)[4] == pytest.approx(0.4)  # read by code
+
+
+class TestUnitCodeTranslation:
+    """Benin's 2018-19 codes that moved to another code with the same meaning read the
+    table there (ruling R-S7 (c), 2026-12-21).  Everything else that moved stays withheld."""
+
+    OLDER = {'s07bq03b': {146: 'Tohoungolo', 209: 'Djogledo', 216: 'Quarantaine', 222: 'sivlo',
+                          224: 'sagagou ( en bariba)'},
+             's07bq03c': {0: 'Unité de taille unique', 1: 'Petit', 7: 'Sans Brassée',
+                          8: 'Avec 1 Brassée', 9: 'avec 2 Brassées', 98: 'Autre taille'}}
+    TABLE = {'s07bq03b': {146: 'Tongolo', 211: 'Quarantaine', 217: 'tongolo avec 1 brassée',
+                          218: 'tongolo avec 2 brassées', 222: 'Djogledo', 224: 'nimkotirou(BARIBA)',
+                          228: 'Sagagou (en bariba)', 229: 'Sivlo'},
+             's07bq03c': {0: 'Unité de taille unique', 1: 'Petit', 7: 'Très petit',
+                          8: 'Très grand', 9: 'Huitième'}}
+    MOVED = {'units': {216: 211, 209: 222, 222: 229, 224: 228},
+             'pairs': {(146, 8): (217, 0), (146, 9): (218, 0)}}
+
+    def test_the_ruled_translation_is_benins_2018_19_and_nobody_elses(self):
+        assert SPEC['Benin']['translate'] == {OLD: BENIN_TRANSLATION}
+        assert not [c for c in NSU_COUNTRIES if c != 'Benin' and SPEC[c].get('translate')]
+
+    @staticmethod
+    def _check(move, older, table):
+        return check_nsu_translation(
+            move, older, table, serve=lambda values: ehcvm.served_unit_labels('Benin', values))
+
+    def test_each_entry_names_its_measure_in_both_files(self):
+        assert self._check(self.MOVED, self.OLDER, self.TABLE) == self.MOVED
+
+    @pytest.mark.parametrize('bad', [
+        {'pairs': {(146, 8): (218, 0)}},             # the brassées swapped
+        {'pairs': {(146, 7): (146, 0)}},             # Sans brassée is not plain tongolo
+        {'pairs': {(146, 7): (217, 0)}},
+        {'units': {216: 229}},                       # Quarantaine is not Sivlo
+        {'units': {224: 224}},                       # the code, not the label
+        {'units': {216: 211, 209: 211}},             # two codes onto one
+        {'units': {146: 217}, 'pairs': {(146, 8): (217, 0)}},
+    ])
+    def test_an_entry_the_files_do_not_support_is_refused(self, bad):
+        with pytest.raises(UnitCodeTranslationError):
+            self._check(bad, self.OLDER, self.TABLE)
+
+    @pytest.mark.parametrize('code,qualifier', [(217, 'demi '), (218, 'deux ')])
+    def test_an_extra_qualifier_changes_the_measure(self, code, qualifier):
+        from copy import deepcopy
+        table = deepcopy(self.TABLE)
+        table['s07bq03b'][code] = qualifier + table['s07bq03b'][code]
+        with pytest.raises(UnitCodeTranslationError):
+            self._check(self.MOVED, self.OLDER, table)
+
+    def test_benin_rejects_a_repeated_national_key_when_building(self, monkeypatch):
+        _, raw, table = _wide()
+        table = pd.concat([table, table.iloc[:1].assign(W=753)], ignore_index=True)
+        _fake_spec(monkeypatch, raw, table, country='Benin')
+        with pytest.raises(UnitWeightJoinError, match='unique key'):
+            ehcvm._nsu_read('Benin', WAVE)
+
+    def test_the_refusal_is_none_of_what_the_derived_paths_catch(self):
+        assert not issubclass(UnitCodeTranslationError, (RuntimeError, ValueError, KeyError))
+
+
+    @pytest.mark.parametrize('variable,code,value', [
+        ('s07bq03b', 146, 'Kg'),
+        ('s07bq03b', 146, None),
+        ('s07bq03c', 0, 'Grand'),
+        ('s07bq03c', 0, None),
+    ])
+    def test_a_changed_pair_base_or_destination_is_refused(self, variable, code, value):
+        from copy import deepcopy
+        older, table = deepcopy(self.OLDER), deepcopy(self.TABLE)
+        fields = (older if variable == 's07bq03b' else table)[variable]
+        if value is None:
+            fields.pop(code)
+        else:
+            fields[code] = value
+        with pytest.raises(UnitCodeTranslationError):
+            self._check(self.MOVED, older, table)
+
+    @pytest.mark.parametrize('size', [1, 7, 98])
+    def test_a_pair_must_target_the_single_size(self, size):
+        move = {'pairs': {(146, 8): (217, size)}}
+        with pytest.raises(UnitCodeTranslationError):
+            self._check(move, self.OLDER, self.TABLE)
+
+
+    @staticmethod
+    def _table_weights():
+        keys = [(1, 211, 1), (1, 211, 98), (1, 217, 0), (1, 217, 1), (1, 146, 0),
+                (1, 222, 0), (1, 229, 0), (1, 228, 7)]
+        return pd.Series([0.5, 9.0, 2.0, 7.0, 1.0, 0.3, 0.8, 4.0], name='kg_per_unit',
+                         index=pd.MultiIndex.from_tuples(keys, names=['product', 'unit', 'size']))
+
+    def test_a_moved_code_reads_its_table_code_once_at_a_carried_size(self):
+        got = nsu_codes_translated(self._table_weights(), self.MOVED, sizes={0, 1})
+        assert got.to_dict() == {
+            (1, 216, 1): 0.5,      # Quarantaine, Petit
+            (1, 146, 8): 2.0,      # Tohoungolo with 1 brassée is unit 217
+            (1, 209, 0): 0.3,      # Djogledo is 2021-22's 222 ...
+            (1, 222, 0): 0.8,      # ... and 2018-19's 222, sivlo, is 2021-22's 229: no chain
+        }
+        assert got.index.names == ['product', 'unit', 'size']
+        # Not read: 211 at size 98 (Autre taille carries nowhere), 217 at another size than
+        # the pair's, plain 146 (it carries by label), 228 at size 7 (Très petit is not
+        # Sans Brassée).
+
+    def test_a_row_is_flagged_where_its_codes_are_translated(self):
+        unit = [216, 216, 146, 146, 146, 209, 201, np.nan]
+        size = [1, 98, 8, 7, 0, 0, 8, 1]
+        assert nsu_rows_translated(unit, size, self.MOVED, {0, 1}).tolist() == [
+            True, False, True, False, False, True, False, False]
+
+    def test_the_hook_reads_a_translated_code_and_withholds_the_rest(self, monkeypatch):
+        wide, raw, _ = _wide()
+        table = pd.DataFrame({'P': [7, 7, 2], 'U': [211, 217, 100], 'Z': [1, 0, 0],
+                              'W': [0.25, 3.0, 1.0]})
+        raw = raw.assign(s07bq01=[1, 2, 1, 1, 1], s07bq03b=[216, 100, 146, 146, 216],
+                         s07bq03c=[1, 0, 8, 7, 98])
+        _fake_spec(monkeypatch, raw, table, wave_labels={1: 'Riz', 2: 'Gombo'},
+                   own_labels={7: 'Riz', 2: 'Gombo'}, unit_codes='label',
+                   wave_units={'s07bq03b': {100: 'Kg', 146: 'Tohoungolo', 216: 'Quarantaine'},
+                               's07bq03c': self.OLDER['s07bq03c']},
+                   own_units={'s07bq03b': {100: 'Kg', 146: 'Tongolo', 211: 'Quarantaine',
+                                           217: 'tongolo avec 1 brassée'},
+                              's07bq03c': self.TABLE['s07bq03c']})
+        monkeypatch.setitem(SPEC['Mali'], 'per_kg', 1.0)
+        monkeypatch.setitem(SPEC['Mali'], 'translate', {OLD: {
+            'units': {216: 211}, 'pairs': {(146, 8): (217, 0)}}})
+        monkeypatch.setattr(ehcvm, 'served_unit_labels',
+                            lambda country, values: np.asarray(
+                                ['Tohoungolo' if v == 'Tongolo' else v for v in values], dtype=object))
+        factor = ehcvm._nsu_factor(wide, 'Mali', OLD)
+        assert factor[0] == pytest.approx(0.25)           # Quarantaine, Petit: 216 reads 211
+        assert factor[2] == pytest.approx(3.0)            # Tohoungolo, 1 brassée: reads 217
+        assert np.isnan(factor[3])                        # Sans Brassée: withheld
+        assert np.isnan(factor[4])                        # Quarantaine, Autre taille: withheld
+        SPEC['Mali']['translate'] = {}
+        assert np.isnan(ehcvm._nsu_factor(wide, 'Mali', OLD)).all()  # row 1 is Kg's label
+
+    def test_a_translated_key_may_not_also_read_by_label(self, monkeypatch):
+        wide, raw, _ = _wide()
+        table = pd.DataFrame({'P': [7, 7], 'U': [143, 211], 'Z': [1, 1], 'W': [0.25, 0.5]})
+        raw = raw.assign(s07bq01=[1, 2, 1, 1, 1])
+        units = {'s07bq03b': {143: 'Tas', 100: 'Kg', 211: 'Tas'}, 's07bq03c': {1: 'Petit', 0: 'u', 2: 'm'}}
+        _fake_spec(monkeypatch, raw, table, wave_labels={1: 'Riz', 2: 'Gombo'},
+                   own_labels={7: 'Riz', 2: 'Gombo'}, unit_codes='label',
+                   wave_units=units, own_units=units)
+        monkeypatch.setitem(SPEC['Mali'], 'translate', {OLD: {'units': {143: 211}}})
+        monkeypatch.setattr(ehcvm, 'served_unit_labels', lambda country, values: np.asarray(values, dtype=object))
+        with pytest.raises(UnitCodeTranslationError):
+            ehcvm._nsu_factor(wide, 'Mali', OLD)
 
 
 class TestOlderWaveHook:
@@ -386,11 +628,14 @@ class TestHook:
 class TestWiring:
     def test_the_spec_is_the_one_the_tables_were_measured_on(self):
         """Why each: lsms_library/ehcvm.py and each country's CONTENTS.org."""
-        got = {c: (SPEC[c]['table'], SPEC[c]['weight'], SPEC[c]['year']) for c in NSU_COUNTRIES}
-        assert got == {'Burkina_Faso': ('Panel/ehcvm_nsu_bfa2021.dta', 'poids_moyen', None),
-                       'Mali': ('ehcvm_nsu_mli2021.dta', 'poids', None),
-                       'Niger': ('ehcvm_nsu_ner2021.dta', 'mu', 'annee'),
-                       'Senegal': ('ehcvm_nsu_sen2021_nat.dta', 'poids', None)}
+        got = {c: (SPEC[c]['table'], SPEC[c]['weight'], SPEC[c]['year'], SPEC[c]['per_kg'],
+                   tuple(SPEC[c]['sources']), SPEC[c]['unit_codes']) for c in NSU_COUNTRIES}
+        assert got == {'Benin': ('ehcvm_nsu_nat_ben2021.dta', 'poids', None, 1.0, WAVES, 'label'),
+                       'Burkina_Faso': ('Panel/ehcvm_nsu_bfa2021.dta', 'poids_moyen', None, 1000.0,
+                                        WAVES, 'code'),
+                       'Mali': ('ehcvm_nsu_mli2021.dta', 'poids', None, 1000.0, WAVES, 'code'),
+                       'Niger': ('ehcvm_nsu_ner2021.dta', 'mu', 'annee', 1000.0, WAVES, 'code'),
+                       'Senegal': ('ehcvm_nsu_sen2021_nat.dta', 'poids', None, 1000.0, WAVES, 'code')}
 
     @pytest.mark.parametrize('country,wave', CELLS)
     def test_what_the_hook_reads_is_a_declared_source(self, country, wave):
@@ -429,7 +674,7 @@ class TestWiring:
         rec = derivation_records(country)[nsu_derivation_key(country)]
         assert rec['function'] == 'lsms_library.ehcvm:derive_nsu_kg_factor'
         assert rec['columns'] == ['Quantity_kg']
-        assert rec['waves'] == list(WAVES)
+        assert rec['waves'] == [w for w in WAVES if w in SPEC[country]['sources']]
         assert f'countries.{country}.{WAVE}._.mapping:inputs_food_acquired_unit_weight' in rec['inputs']
 
     def test_no_kg_inference_symbol_reaches_the_new_hook(self):
@@ -522,7 +767,7 @@ def _table_weights(country):
         {pc: 'int64', uc: 'int64', zc: 'int64'})
     if spec['year']:
         t = t[t[spec['year']] == t.groupby([pc, uc, zc])[spec['year']].transform('max')]
-    return t.groupby([pc, uc, zc])[wc].median() / 1000
+    return t.groupby([pc, uc, zc])[wc].median() / spec['per_kg']
 
 
 @pytest.mark.requires_s3
@@ -566,6 +811,30 @@ class TestTheTableAgainstMarketWeighings:
 #: kilograms with no other signal than the rebuild.  If this moves, say which kilograms
 #: moved and why before re-pinning it.
 NON_LABEL_CROSSWALK = {
+    # Ruling G11 (2026-12-20); step ehb-probe-benin-walk.  The table carries no product
+    # labels, so the table side is 2021-22's own s07bq01 labels.
+    'Benin': {
+        3: ('harmonized', (3, 4)),  # Riz importe longs grains
+        37: ('harmonized', (42,)),  # Marquereau frais (Saloumon)
+        39: ('harmonized', (44, 45)),  # Chinchard fume
+        41: ('harmonized', (46,)),  # Poissons seches / frits
+        42: ('parts', (47,)),  # Crabes, crevettes et autres fruits de mer
+        49: ('stem', (57,)),  # Fromage local (Amon)
+        65: ('harmonized', (75,)),  # Autres agrumes
+        67: ('parts', (78, 79)),  # Pasteque, Melon
+        71: ('stem', (87,)),  # Autres fruits (pommes, raisin, etc.)
+        77: ('parts', (93, 94)),  # Aubergine, Courge/Courgette
+        85: ('harmonized', (102,)),  # Feuilles d'oseille (bissap)
+        88: ('harmonized', (104, 105)),  # Ademe / Ninnouwi (Feuilles crin-crin)
+        89: ('harmonized', (106,)),  # Feuilles de manioc, moringa, fonman, ...
+        98: ('stem', (115,)),  # Arachides decortiquees ou pilees
+        114: ('harmonized', (134, 135)),  # Sucre (poudre ou morceaux)
+        119: ('stem', (141,)),  # Piment
+        123: ('harmonized', (146,)),  # Afintin (Moutarde africaine)
+        125: ('parts', (150,)),  # Vinaigre /moutarde
+        128: ('harmonized', (154,)),  # Autres produits alimentaires
+        137: ('harmonized', (164,)),  # Bieres et vins traditionnels
+    },
     'Burkina_Faso': {
         49: ('harmonized', (57,)),  # Fromage
         56: ('harmonized', (64, 65)),  # Huile d'arachide
@@ -639,6 +908,43 @@ NON_LABEL_CROSSWALK = {
 }
 
 
+def _plain(text):
+    """A label's text without spelling: the oracle's own, owing nothing to ehcvm."""
+    if not isinstance(text, str):
+        return None
+    text = text.replace('&nbsp;', ' ').replace('\u00c5__', 'oe').strip()
+    try:
+        text = text.encode('latin-1').decode('utf-8')
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        pass
+    for mark in ('\u0153', '\u0152', '\x9c', '\x8c'):
+        text = text.replace(mark, 'oe')
+    text = re.sub(r'^\d+\s*[.\-]\s*', '', text)
+    text = ''.join(c for c in unicodedata.normalize('NFKD', text) if not unicodedata.combining(c))
+    return re.sub(r'[^a-z0-9]+', ' ', text.lower()).strip() or None
+
+
+def _carried_by_label(country):
+    """``{variable: codes}``: the 2018-19 unit and size codes whose label, as served, is
+    2021-22's.  Written here from the two files' labels; a unit goes through the API's
+    served label (``ehcvm.served_unit_labels``), which is what the comparison is of."""
+    from lsms_library.local_tools import get_categorical_mapping as labels
+    root = countries_root() / country
+    old = labels(str(root / OLD / 'Data' / SPEC[country]['sources'][OLD]))
+    new = labels(str(root / WAVE / 'Data' / SPEC[country]['sources'][WAVE]))
+    out = {}
+    for var in ('s07bq03b', 's07bq03c'):
+        a = {int(c): v for c, v in old.get(var, {}).items()}
+        b = {int(c): v for c, v in new.get(var, {}).items()}
+        codes = sorted(set(a) | set(b))
+        la, lb = [a.get(c, str(c)) for c in codes], [b.get(c, str(c)) for c in codes]
+        if var == 's07bq03b':
+            la, lb = ehcvm.served_unit_labels(country, la), ehcvm.served_unit_labels(country, lb)
+        out[var] = {c for c, x, y in zip(codes, la, lb)
+                    if _plain(x) and _plain(x) == _plain(y) and _plain(x) != str(c)}
+    return out
+
+
 @pytest.mark.requires_s3
 class TestTheTablesAreWhatTheWiringSays:
     """The choices the hooks make, read from the files themselves."""
@@ -671,7 +977,7 @@ class TestTheTablesAreWhatTheWiringSays:
         assert kg['p50'].median() == pytest.approx(985.6)
         assert kg['mu'].median() == pytest.approx(1000.0)
 
-    @pytest.mark.parametrize('country', NSU_COUNTRIES)
+    @pytest.mark.parametrize('country', OLD_COUNTRIES)
     def test_product_codes_do_not_carry_across_waves_the_trap(self, country):
         """Widened from Niger: the review of #1452 measured the trap in all four."""
         from lsms_library.local_tools import get_categorical_mapping as labels
@@ -683,7 +989,7 @@ class TestTheTablesAreWhatTheWiringSays:
         differ = sum(ehcvm._label_key(old[k]) != ehcvm._label_key(new[k]) for k in shared)
         assert differ > 0.8 * len(shared)
 
-    @pytest.mark.parametrize('country', NSU_COUNTRIES)
+    @pytest.mark.parametrize('country', OLD_COUNTRIES)
     def test_the_non_label_crosswalk_is_the_one_on_record(self, country):
         tab = _source(country, SPEC[country]['table'], convert_categoricals=False)
         walk = ehcvm._nsu_walk(country, OLD, tab)
@@ -692,9 +998,11 @@ class TestTheTablesAreWhatTheWiringSays:
         assert got == NON_LABEL_CROSSWALK[country]
 
     @pytest.mark.parametrize('country,variable', [
-        (c, v) for c in NSU_COUNTRIES for v in ('s07bq03b', 's07bq03c')])
+        (c, v) for c in BY_CODE for v in ('s07bq03b', 's07bq03c')])
     def test_unit_and_size_codes_do_carry_across_waves(self, country, variable):
-        """Which is what lets the older wave read them as codes."""
+        """Which is what lets the older wave read them as codes.  Not Benin's: there 11% of
+        the consumed rows' size codes and 13% of their unit codes name another label in
+        2021-22, which is why it reads them by label (``unit_codes``)."""
         from lsms_library.local_tools import get_categorical_mapping as labels
         root = countries_root() / country
         old = labels(str(root / OLD / 'Data' / SPEC[country]['sources'][OLD]))[variable]
@@ -710,6 +1018,44 @@ class TestTheTablesAreWhatTheWiringSays:
             a, b = ehcvm._label_key(old[int(code)]), ehcvm._label_key(new[int(code)])
             same, differ = (same + n, differ) if (a == b or a in b or b in a) else (same, differ + n)
         assert same > 0 and differ / (same + differ) < 0.02, (same, differ)
+
+    def test_benins_translation_names_the_same_measure_in_both_files(self):
+        """Ruling R-S7 (c), checked against the two files' own labels as every build checks
+        it; what each instrument's unit list prints is in ``Benin/_/CONTENTS.org``."""
+        assert ehcvm._nsu_codes_carried('Benin', OLD)[2] == BENIN_TRANSLATION
+
+    @pytest.mark.parametrize('country', BY_LABEL)
+    def test_no_older_row_reads_a_weight_through_a_code_whose_label_moved(self, country):
+        """The labels, written here: no 2018-19 row with a table weight has a unit or size
+        code whose served label is not 2021-22's, unless the ruled translation names the
+        code (``BENIN_TRANSLATION``), and the rule withholds rows."""
+        iw = ehcvm.inputs_unit_weight(country, OLD).reset_index(drop=True)
+        carried = _carried_by_label(country)
+        unit = pd.to_numeric(iw['unit_code'], errors='coerce')
+        size = pd.to_numeric(iw['size_code'], errors='coerce')
+        ok = unit.isin(carried['s07bq03b']) & size.isin(carried['s07bq03c'])
+        ruled = BENIN_TRANSLATION if country == 'Benin' else {'units': {}, 'pairs': {}}
+        translated = unit.isin(ruled['units']) & size.isin(carried['s07bq03c'])
+        for u, z in ruled['pairs']:
+            translated |= (unit == u) & (size == z)
+        weighted = iw['nsu_kg_per_unit'].notna()
+        assert weighted.sum() > 100_000
+        assert not (weighted & ~(ok | translated)).any()
+        assert not (ok & translated).any()
+        assert (iw['nsu_codes_carry'].to_numpy() == ok.to_numpy()).all()
+        assert (iw['nsu_codes_translated'].to_numpy() == translated.to_numpy()).all()
+        if country == 'Benin':
+            assert (weighted & translated).sum() > 1_000
+            assert not (weighted & (unit == 146) & (size == 7)).any()
+            gobelet = unit == 123
+            assert gobelet.sum() == 107 and (weighted & ok)[gobelet].all()
+        consumed = pd.to_numeric(iw['s07bq03a'], errors='coerce') > 0
+        moved = lambda col: set(pd.to_numeric(iw.loc[consumed & ~ok, col], errors='coerce')
+                                .dropna().astype(int)) - carried[{'unit_code': 's07bq03b',
+                                                                   'size_code': 's07bq03c'}[col]]
+        assert moved('size_code') >= {7, 8, 9, 98}
+        assert moved('unit_code') >= {201, 204, 205, 208, 212, 214, 226, 228, 230}
+        assert {0, 1, 2, 3} <= carried['s07bq03c'] and {100, 101, 102, 123, 141, 146} <= carried['s07bq03b']
 
     def test_niger_annee_is_not_a_filter(self):
         """The commonest consumed keys exist only in the 2018 rows."""
@@ -727,10 +1073,19 @@ class TestTheTablesAreWhatTheWiringSays:
         spec = SPEC[country]
         kw = {k: spec[k] for k in ('product', 'unit', 'size', 'weight')}
         t = _source(country, spec['table'], convert_categoricals=False)
-        w = nsu_unit_weights(t, year=spec['year'], **kw)
+        w = nsu_unit_weights(t, year=spec['year'], per_kg=spec['per_kg'], **kw)
         kg = w.xs(100, level='unit')
         assert kg.median() == pytest.approx(1.0)
         assert (np.abs(np.log(kg)) < np.log(1.5)).mean() > 0.9
+
+
+@pytest.mark.requires_s3
+def test_the_spread_screen_reads_benin_in_grams():
+    """food_audit.unit_weight_spread reads grams; Benin's table is in kilograms (GH #1598)."""
+    from lsms_library.food_audit import ehcvm_unit_weight_spread
+    s = ehcvm_unit_weight_spread('Benin')
+    assert s.xs(100, level='unit')['median_g'].median() == pytest.approx(1000.0)
+    assert np.allclose(s['served_kg'], s['median_g'] / 1000.0)
 
 
 @pytest.mark.requires_s3
@@ -753,8 +1108,9 @@ class TestDelivered:
     def test_only_these_waves_have_kilograms(self, built, country):
         fa = built(country)
         t = fa.index.get_level_values('t').astype(str)
-        assert fa.loc[~t.isin(WAVES), 'Quantity_kg'].isna().all()
-        for wave in WAVES:
+        wired = list(SPEC[country]['sources'])
+        assert fa.loc[~t.isin(wired), 'Quantity_kg'].isna().all()
+        for wave in wired:
             assert fa.loc[t == wave, 'Quantity_kg'].notna().any()
 
     @pytest.mark.parametrize('country,wave', CELLS)
@@ -834,26 +1190,13 @@ class TestDelivered:
         assert served['Quantity_kg'].astype(float).sum() == pytest.approx(
             float((served['q'] * served['w']).sum()), rel=1e-9)
 
-    @pytest.mark.parametrize('country', NSU_COUNTRIES)
+    @pytest.mark.parametrize('country', OLD_COUNTRIES)
     def test_an_older_row_reads_its_labels_weight_row_by_row(self, built, country):
         """The oracle for 2018-19: a plain label match, written here, with unit and size by
         code.  It covers the `label` tier, the bulk of the rows, and owes nothing to the
         crosswalk.  A row on that tier must read exactly this, whatever its code means."""
         from lsms_library.local_tools import get_categorical_mapping as labels
-
-        def plain(text):
-            if not isinstance(text, str):
-                return None
-            text = text.replace('&nbsp;', ' ').replace('\u00c5__', 'oe').strip()
-            try:
-                text = text.encode('latin-1').decode('utf-8')
-            except (UnicodeEncodeError, UnicodeDecodeError):
-                pass
-            for mark in ('\u0153', '\u0152', '\x9c', '\x8c'):
-                text = text.replace(mark, 'oe')
-            text = re.sub(r'^\d+\s*[.\-]\s*', '', text)
-            text = ''.join(c for c in unicodedata.normalize('NFKD', text) if not unicodedata.combining(c))
-            return re.sub(r'[^a-z0-9]+', ' ', text.lower()).strip() or None
+        plain = _plain
 
         spec = SPEC[country]
         root = countries_root() / country
@@ -879,15 +1222,33 @@ class TestDelivered:
         pairs = pd.DataFrame([(a, b) for a, bs in lookup.items() for b in bs], columns=['code', 'p'])
         w = pairs.merge(by_key, on='p').groupby(['code', 'u', 'z'])['w'].median()
 
-        def weight(s, inp):
+        carried = _carried_by_label(country) if country in BY_LABEL else None
+
+        def by_code(s, inp):
             idx = pd.MultiIndex.from_arrays(
                 [pd.to_numeric(s[c], errors='coerce').fillna(-1).astype('int64')
                  for c in ('s07bq01', 's07bq03b', 's07bq03c')])
             return w.reindex(idx).to_numpy(dtype=float)
+
+        def weight(s, inp):
+            out = by_code(s, inp)
+            if carried is None:
+                return out
+            ok = (pd.to_numeric(s['s07bq03b'], errors='coerce').isin(carried['s07bq03b'])
+                  & pd.to_numeric(s['s07bq03c'], errors='coerce').isin(carried['s07bq03c']))
+            return np.where(ok.to_numpy(), out, np.nan)
         long = self._long(country, OLD, weight)
         fa, unique = self._served(built, country, OLD)
         m = unique.merge(long, on=['i', 'j', 's'], how='inner')
         assert np.isclose(m['Quantity'].astype(float), m['q']).all()
+        if carried is not None:
+            # A row the code reading would weigh, on a code whose label moved: withheld.
+            coded = unique.merge(self._long(country, OLD, by_code), on=['i', 'j', 's'], how='inner')
+            moved = coded[coded['w'].notna()].merge(m[['i', 'j', 's', 'w']], on=['i', 'j', 's'],
+                                                    suffixes=('', '_label'))
+            moved = moved[moved['w_label'].isna()]
+            assert len(moved) > 10_000
+            assert moved['Quantity_kg'].isna().all()
         # Burkina Faso's 2018-19 file labels too few units to name its metric codes, so the
         # served label decides here, as it does in the hook.
         metric = m['u'].astype(str).str.strip().str.lower().isin(sorted(ehcvm._EXACT_METRIC_LABELS))
@@ -956,6 +1317,16 @@ class TestDelivered:
         if country == 'Niger':
             assert set(raw['nsu_year'].dropna().unique()) == {2018.0, 2021.0}
             assert raw.loc[~found, 'nsu_year'].isna().all()
+        # Benin's 2018-19 says which rows' unit or size code moved, so a withheld
+        # weight is countable too, and none of those rows has one.
+        by_label = country in BY_LABEL and wave == OLD
+        assert ('nsu_codes_carry' in raw.columns) == by_label
+        if by_label:
+            reaches = raw['nsu_codes_carry'] | raw['nsu_codes_translated']
+            assert not (found & ~reaches).any()
+            assert not (raw['nsu_codes_carry'] & raw['nsu_codes_translated']).any()
+            assert (~reaches).sum() > 10_000
+            assert (found & raw['nsu_codes_translated']).any()
         fa = built(country)
         fa = fa[(fa.index.get_level_values('t').astype(str) == wave) & fa['Quantity_kg'].notna()]
         served = set(fa.reset_index().set_index(['t', 'i', 'j']).index)
@@ -975,6 +1346,42 @@ class TestDelivered:
         # Public summaries expose rows/columns/in; coverage is carried by
         # the stamped observations, not a nonexistent summary `waves` key.
         by_wave = fa.loc[stamped].groupby(level='t').size()
-        assert by_wave.index.astype(str).tolist() == list(WAVES)
+        assert by_wave.index.astype(str).tolist() == [w for w in WAVES if w in SPEC[country]['sources']]
         assert by_wave.gt(0).all()
         assert int(by_wave.sum()) == record['rows']
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize('wave', [OLD, WAVE])
+def test_benin_lists_each_national_weighing_in_the_same_order(wave):
+    """Each tuple must name the original product, unit, size and mass."""
+    from lsms_library.paths import countries_root
+    from lsms_library.local_tools import get_dataframe
+
+    fields = ['produitID', 'uniteID', 'tailleID', 'poids']
+    src = countries_root() / 'Benin' / WAVE / 'Data' / 'ehcvm_nsu_nat_ben2021.dta'
+    table = get_dataframe(src, convert_categoricals=False)[fields]
+    assert not table.duplicated(fields[:3]).any()
+    lookup = table.set_index(fields[:3], verify_integrity=True)['poids'].to_dict()
+    values = ehcvm.inputs_unit_weight('Benin', wave).reset_index(drop=True)
+    assert set(fields) <= set(values)
+    matches = values.nsu_kg_per_unit.notna()
+    for column in fields:
+        assert values.loc[~matches, column].isna().all()
+    used = values.loc[matches, fields + ['nsu_kg_per_unit']].drop_duplicates()
+    multi = 0
+    for prod, unit, size, kg, median in used.itertuples(index=False, name=None):
+        assert len(prod) == len(unit) == len(size) == len(kg) > 0
+        assert list(prod) == sorted(set(prod))
+        assert all(lookup[(p, u, s)] == w for p, u, s, w in zip(prod, unit, size, kg))
+        assert np.isclose(np.median(kg), median, rtol=1e-14, atol=0)
+        multi += len(prod) > 1
+    assert bool(multi) == (wave == OLD)
+    if wave == OLD:
+        unit146 = matches & values.unit_code.eq(146)
+        assert not (unit146 & values.size_code.eq(7)).any()
+        for size, target in [(8, 217), (9, 218)]:
+            selected = values[unit146 & values.size_code.eq(size)]
+            assert len(selected)
+            assert selected.uniteID.map(lambda ids: set(ids) == {target}).all()
+            assert selected.tailleID.map(lambda ids: set(ids) == {0}).all()

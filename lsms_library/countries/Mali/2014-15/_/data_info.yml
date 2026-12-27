@@ -123,6 +123,9 @@ food_acquired:
             - s13q01
             - mappings: ['harmonize_food', 'Code', 'Preferred Label']
     myvars:
+        # The wave hook joins decoded-only answers before several native
+        # food labels can share the same preferred item (#2482).
+        RawFood: s13q01
         QuantityPurchased: s13q03a
         UnitPurchased: s13q03b
         ExpenditurePurchased: s13q03c

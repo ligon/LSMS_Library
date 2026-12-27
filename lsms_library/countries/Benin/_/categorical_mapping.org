@@ -86,6 +86,7 @@
 | Signi                    | Signi            |
 | litre | Litre |
 | 102 | Alvéole/Plateau |
+| 123 | Gobelet |
 | Avec os au Tas | Avec os au tas |
 | bassine | Bassine |
 | Boite | Boîte |

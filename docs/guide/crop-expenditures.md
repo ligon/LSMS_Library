@@ -38,11 +38,11 @@ value = costs.Value[~costs.Price_note.str.contains(against, na=False)]
 |---|---|---|---|---|
 | Burkina Faso | 2018-19 | 21,810, 509.7 | 2,049, 43.7 | 1,614, 29.8 |
 | | 2021-22 | 11,157, 293.8 | 303, 16.7 | 31, 1.5 |
-| Mali | 2014-15 | 5,876, 67.1 | 55, 2.7 | 21, 0.9 |
+| Mali | 2014-15 | 5,863, 67.0 | 55, 2.7 | 21, 0.9 |
 | | 2017-18 | 27,432, 858.9 | 67, 6.2 | 25, 3.7 |
 | | 2018-19 | 10,933, 561.4 | 437, 35.7 | 97, 10.5 |
 | | 2021-22 | 11,211, 544.0 | 346, 36.6 | 84, 20.2 |
-| Niger | 2011-12 | 5,565, 26.1 | 0, 0 | 0, 0 |
+| Niger | 2011-12 | 5,563, 26.0 | 0, 0 | 0, 0 |
 | | 2014-15 | 7,863, 79.4 | 231, 5.7 | 52, 3.7 |
 | | 2018-19 | 13,167, 110.2 | 121, 2.1 | 53, 0.8 |
 | | 2021-22 | 10,070, 63.1 | 73, 0.7 | 18, 0.1 |
@@ -51,7 +51,7 @@ In Burkina Faso 2018-19, 1,529 of the 1,614 are compost carts.
 Of those, 1,499 draw on eight other households and 30 draw on three.
 
 Apply these exclusions to estimated values alone. In Mali, dropping every
-row with a note would also discard 211 million of the 1,016 million CFA
+row with a note would also discard 228 million of the 1,034 million CFA
 in recorded payments, mostly purchases without a use in the same unit.
 
 This does not catch every error. The most useful mark, `plots disagree`, compares a
@@ -69,11 +69,11 @@ households interviewed:
 |---|---|---|---|---|---|
 | Burkina Faso | 2018-19 | 336.9 | 509.7 | 22,877 | 21,810 |
 | | 2021-22 | 219.5 | 293.8 | 12,218 | 11,157 |
-| Mali | 2014-15 | 72.6 | 67.1 | 9,604 | 5,876 |
+| Mali | 2014-15 | 89.9 | 67.0 | 9,525 | 5,863 |
 | | 2017-18 | 294.3 | 858.9 | 28,970 | 27,432 |
 | | 2018-19 | 334.0 | 561.4 | 12,504 | 10,933 |
 | | 2021-22 | 315.6 | 544.0 | 12,401 | 11,211 |
-| Niger | 2011-12 | 36.1 | 26.1, seed only | 9,161 | 5,565 |
+| Niger | 2011-12 | 36.1 | 26.0, seed only | 9,149 | 5,563 |
 | | 2014-15 | 28.7 | 79.4 | 8,111 | 7,863 |
 | | 2018-19 | 43.2 | 110.2 | 13,401 | 13,167 |
 | | 2021-22 | 26.3 | 63.1 | 12,408 | 10,070 |
@@ -143,7 +143,7 @@ The first step that has an answer:
 4. `crop_sales`, seed only: what other households sold that crop for. Where both
    prices exist, seed usually costs about 1.6 times the crop, so **these values are
    about a third too low**. Cotton, vegetables and melons are left out, because what
-   is sold is not what is sown. This step supplies all 5,565 values for
+   is sold is not what is sown. This step supplies all 5,563 values for
    Niger 2011-12, nine in Niger 2014-15 and most seed values in Mali
    2014-15 and 2017-18.
 
@@ -241,9 +241,11 @@ flag estimates that use these medians through a stated size.
 * **Fertilizer, Mali 2017-18.** Some households outside the marked clusters also
   wrote kilograms as sacks. Nine of the ten largest values look like that; the tenth
   has a payment for all its 150 sacks.
-* **Seed, Mali 2014-15.** 81 seed amounts in `plot_inputs` are 9,999.9, which looks like
-  a code for "missing" and not like an amount. Most of these uses have no value; 16 rows
-  do, 0.03 million CFA together.
+* **Seed, Mali 2014-15.** The survey reports how much seed the household used
+  on a plot and how much it spent on seed. It gives no quantity bought. The
+  3,373 positive payments add 17.3 million CFA to `Expenditure`. They cannot
+  establish a unit price. The 81 seed amounts coded 9,999.9 are missing.
+  Their plot rows remain in `plot_inputs`.
 * **Herbicide in grams, Mali.** 1,000 CFA per gram in 2021-22 (27 purchases) and 40
   in 2018-19 (28). With two rounds nothing says which is off, so both are only noted.
 * **Carts.** In Burkina Faso 2018-19 a cart used and a cart bought are priced as one
@@ -266,7 +268,15 @@ price = bought.Expenditure / bought.Quantity_purchased
 ```
 
 Niger 2011-12 has 3,370 purchase lines. The questionnaire lacks a
-purchase unit, so none yields a price. Niger 2014-15 records the unit
+purchase unit, so none yields a price. Treating 14 reports of 99 units
+used as unknown lowers the estimated value of use by 153,600 CFA. Payments
+stay unchanged. One of the 14 reports, 99 tiya of millet seed in the
+rainy season, could be genuine. Counting it would restore an estimated
+39,600 CFA and bring the value of use to 26,001,903 CFA. The household
+reported no purchase of this seed. Recover the original answers with
+`ll.Country('Niger').derivation_inputs('Niger::plot_inputs::quantity-used-99-unknown')`.
+
+Niger 2014-15 records the unit
 separately from the payment. Of 2,872 lines, 2,854 have a positive amount,
 quantity and usable unit. These yield 2,842 distinct household purchase
 keys after combining lines in the same unit.
