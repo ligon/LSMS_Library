@@ -199,7 +199,7 @@ def dry_source():
     raw = _read(WAVE, DRY, convert_categoricals=False)
     raw = raw[~raw.duplicated()].copy()
     raw["i"] = raw["hid"].map(lambda x: str(int(x)))
-    raw["production_obs"] = "reported:3E:" + raw["as03eq01"].astype(int).astype(str)
+    raw["production_obs"] = "reported:3E:" + raw["as03eq01"].astype(int).astype("string")
     return raw.set_index(["i", "production_obs"])
 
 
