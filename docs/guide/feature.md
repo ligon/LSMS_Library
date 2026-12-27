@@ -152,6 +152,40 @@ only the later pair of interviews as above, `Feature` warns and drops
 the two empty columns `Occupation` and `Industry`. Use the roster for
 the full set of people, including those with no recorded job.
 
+In **Burkina Faso, Mali and Niger**, the EHCVM covers the main and
+secondary jobs held over twelve months in 2018–19 and 2021–22.
+Both Burkina Faso samples are included. `vague` is the fieldwork
+phase. The two jobs can have different worker status and pay periods.
+Q39 and Q57 identify employees (codes 1–6). Q43 and Q58 give a salary
+in CFA francs (XOF) for **one** week, month, quarter or year. The
+2021–22 secondary salary label mentions annual income. The questionnaire
+asks for salary per stated period, so the table keeps that period.
+Bonuses, meals and benefits are separate questions and are excluded.
+
+```python
+ehcvm = ll.Feature('labor')(['Burkina_Faso', 'Mali', 'Niger'])
+employees = ehcvm.loc[ehcvm.EmploymentStatus.eq('employee')]
+monthly = employees.loc[employees.EarningsUnit.eq('Month')]
+monthly.groupby(['country', 't', 'job'], observed=True).Earnings.count()
+```
+
+Of 14,705 positive employee salaries, 14,704 have a pay period.
+One in Niger in 2021–22 lacks it. Only 18 of the 1,084 reported employee
+zeros have a period. Filter on the period and amount on the same job.
+
+- `no-answer` includes blanks and 3,208 salary answers of `9999`.
+  Treating that code as missing is an inference. All but one lack a
+  period. The period on the remaining Mali job is retained.
+- `not-asked` identifies jobs outside employee categories where the
+  salary question was skipped. `status-conflict` flags four amounts
+  without employee status. `Earnings` is blank in both cases.
+  To check the original codes and amounts, read the survey file with
+  `get_dataframe(..., missing_codes=False)`.
+- Nine Yes answers to the second-job question lack both status and pay.
+  One main job has only hours. Two Mali secondary jobs come from people
+  absent from the main file. The table keeps all these records. A person
+  without a recorded job has no row.
+
 Amounts are native to each survey. Ethiopia supplies `Currency='ETB'`.
 GhanaLSS and Uganda leave this column blank in a mixed result. The units
 and basis of pay can also differ. Uganda reports a set rate, and GhanaLSS

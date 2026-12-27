@@ -776,7 +776,10 @@ Use the roster's person ID, including =membres__id= in 2021–22. Q50
 records a second job without a status or salary once in 2018–19 and
 seven times in 2021–22. Keep those jobs. Three main jobs in 2021–22
 report amounts for a family worker, including two zeros. These are
-status conflicts. Main-job salaries of 9999 occur 127 and 188 times
+status conflicts. One family worker reports a positive amount and a
+period. A different employee has a positive salary without a period.
+Only 2,308 of the 2,309 positive employee payments have a period.
+Main-job salaries of 9999 occur 127 and 188 times
 respectively, with three more per round on secondary jobs. None has
 a pay period.
 
