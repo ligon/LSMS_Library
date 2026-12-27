@@ -2207,11 +2207,19 @@ Columns:
     JobScreen:
       type: str
       optional: true
-      note: Original annual screen for this job (Yes, No or blank).
+      note: >-
+        Yes, No or blank on the survey's job screen or interviewer check.
+        Ethiopia and Malawi ask about annual work. In Nigeria, Q12b1
+        in 2018-19 opens the main wage job and Q51 in 2023-24 checks
+        the job category after the earnings question.
     EmploymentStatusCode:
       type: int
       optional: true
-      note: EHCVM worker category in Q39 or Q57. Categories 1 to 6 are employees.
+      note: >-
+        Use the code list for the country and wave. EHCVM Q39 or Q57
+        uses 1 to 6 for employees. Nigeria Q42 in 2023-24 uses 3 for
+        employees and 4 for apprentices or interns. In Tanzania the code
+        identifies the position on this job.
     EmploymentStatus:
       type: str
       optional: true
@@ -2220,6 +2228,8 @@ Columns:
         from a positive screen, a recorded employer or positive pay.
         Job codes or hours alone leave status blank. In the EHCVM the
         status is the worker's own category on this particular job.
+        In Nigeria in 2023-24, payments to owners and family workers
+        are separate from the employee and apprentice amounts.
     EmployerTypeCode:
       type: int
       optional: true

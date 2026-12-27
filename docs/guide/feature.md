@@ -234,11 +234,15 @@ GhanaLSS and Uganda leave this column blank in a mixed result. The units
 and basis of pay can also differ. Uganda reports a set rate, and GhanaLSS
 includes links from an annual job to the same job in the past week.
 `Feature('labor')` leaves amounts in their original currencies even with
-`numeraire=`. The Country method rejects that keyword. For Ethiopia and Malawi, pass
-**both** columns to `ll.convert`. Its automatic column selection
-currently converts `Earnings` alone, leaving `OtherPay` in local currency. Lowercase
-`currency` labels the conversion target. Uppercase `Currency` continues
-to identify the original currency.
+`numeraire=`. The Country method rejects that keyword.
+
+Pass the payment columns you need to `ll.convert`. Automatic selection
+converts `Earnings` and leaves `OtherPay` in local currency. For
+Ethiopia and Malawi, select both to convert wages and allowances.
+In Nigeria, also select `InKindPay`, `NonEmployeePay` and
+`NonEmployeeOtherPay` if you need those amounts in the target currency.
+Lowercase `currency` labels the conversion target. Uppercase `Currency`
+continues to identify the original currency.
 
 **Choose the date for the exchange rate.** The default lookup uses
 `interview_date` where available. In Ethiopia, 2018-19 dates come from
