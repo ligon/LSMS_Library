@@ -44,8 +44,16 @@ seven-level key, using slots 4–6 for a second questionnaire. Use the
 existing harmonization for the one product spelling that differs. The
 43 new inferences need their own reviewed set, a one-kilogram quote in
 another community and a comparable gram quote. Preserve the current
-#1087 input scope. Compare original values and all added slots using
-independent source projections and separate tests.
+#1087 input scope. In derivation_inputs preserve the native cs07q
+and CS07Q names by visit. Each visit's product, variety and unit codes
+use nullable Int64. Pooled cs07q03 also carries 2011–12 prices so it
+uses nullable Float64.
+
+Independent source projections matched all 14,033 additional prices and
+all 83 original gram inputs. The 130,457 previously served observations,
+both #1087 input sets and 144,396 food acquisition rows match #2525.
+The targeted run passed 290 tests with five existing credential skips.
+Only Niger build fingerprints changed, 27 country tables and 108 wave builds.
 
 ## §6 Open questions
 
