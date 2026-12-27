@@ -1750,10 +1750,37 @@ household) is served for 2010-11 and 2013-14 as =livestock= / =12_months= / =agr
   household (asserted).
 - The two forms disagree on 407 households in 2010-11 (131 Yes on Module X then No, 276 No then
   Yes) and 2 in 2013-14, counted in =attrs['farm_participation']=.
-- *Not served from 2016-17 on.*  There Module R was given only to the households that said Yes on
-  Module X, and all but one answer Yes again (5,012 Yes / 1 No and 1,198 / 0 in 2016-17; 5,187 and 1,388
-  in 2019-20; 5,817 and 1,210 in 2024-25, no No).  A column that can only say Yes measures
-  nothing; Module X's livestock item, which is served, carries the answer.
+- Of the 6,704 households answering No to X's livestock question in 2010-11, the 276
+  answering Yes to R are exactly those with =RaisedOrOwned= true for at least one
+  species.  Of these, 262 have positive =HeadCount=.  In later waves no household
+  answering No to X's livestock question has either kind of positive roster evidence.
+  Both X07/X11 and R ask about ownership in the last 12 months (IHS3 household form p. 63,
+  agriculture form p. 83).  R01 asks about raising or owning a species.  Neither it nor
+  current stock explains which ownership answer to use.
+
+*Correction, 2026-12-27 (GH #2211).*  From 2016-17 the table keeps only Module X for
+livestock.  The earlier claim that R could only say Yes was wrong.  In the 2016-17
+cross-section one household has Yes in X and No in =ag_r00= on all 16 animal lines,
+despite a positive species response and positive current stock.  The release does
+not establish whether the interviewer asked the ownership question again.  This
+disagreement appears only in the source and falls outside the table's counts.
+
+In the three later waves each X Yes has an R record and every X No skips R (no
+record).  The counts below use the released X07/X11 and =ag_mod_r1= files, counting
+each household once per wave after checking that =ag_r00= is constant across animal
+lines.  The table serves no additional R rows or skip markers.
+
+| wave    | interviews | X Yes, R Yes | X Yes, R No | X No, R absent |
+|---------+------------+--------------+-------------+----------------|
+| 2016-17 |     14,955 |        6,210 |           1 |          8,744 |
+| 2019-20 |     14,612 |        6,575 |           0 |          8,037 |
+| 2024-25 |     14,836 |        6,670 |           0 |          8,166 |
+| total   |     44,403 |       19,455 |           1 |         24,947 |
+
+The six R files together give 19,813 answers before removing duplicate interviews.
+Of the 815 households in both 2024-25 releases, 357 have R Yes in both and 458 lack
+R in both.  So the IHS6 and IHPS counts of 5,817 and 1,210 give 6,670 distinct R
+answers that wave, and the three waves together give 19,456.
 
 * 2026-12-21 -- farm_participation: Module X, every wave but 2004-05 (GH #2211)
 
@@ -1885,8 +1912,14 @@ The rulings of 2026-12-22 on the build's ten stop-questions are in the ledger
 - The fishing wording changes: "fishing or fish trading" (IHS3, IHS4), "fishing, fish
   processing or fish trading" (IHS5), both served =fishing_or_fish_trading= (the note's union
   token, ruling 12), and IHS6's "fish hunting / capture or fish farming", served =fishing=.
-- Not built, for stage 2: the 2024-25 form prints a Panel B fishing question (X18) the panel
-  file does not hold; the 2024-25 X03 wording excludes permanent-crop plots.
+- *2024-25 fishing (decision 2026-12-27).*  On the household form p. 91, printed X16
+  is an enumerator check and X18 is a Panel B fishing question.  =Panel/hh_mod_x_24.dta=
+  releases one fishing field, =hh_x16= (2,763 answers, 66 Yes and 2,697 No), with
+  neither =hh_x18= nor =qx_type=.  The 66 Yes households match the households in
+  =Panel/fs_mod_b_24.dta= exactly.  The 815 shared interviews include 28 Yes and
+  787 No, all matching IHS6 X09.  Each takes the panel answer once at visit 1.
+  There is no separate released X18 answer to serve.
+- The 2024-25 X03 wording excludes plots with only cassava, tea, coffee or fruit.
 
 *Counts.*  Every per-question Yes / No / blank count of the design note's section 1.2 table is
 reproduced by the cold build (reconciliation in =.coder/ledger/sweep-agw-participation-20261221.md=).
