@@ -5684,7 +5684,8 @@ def inputs_food_acquired_conversion(wave, rounds=None, key=None):
         # The W3 container entry calls this reader directly, without a key.
         selected = _carries_key(served['Derivation'], key)
         if key is None:
-            selected &= ~_carries_key(served['Derivation'], PURCHASE_METRIC_KEYS[folder])
+            # pandas can expose the not-null mask as a read-only array.
+            selected = selected & ~_carries_key(served['Derivation'], PURCHASE_METRIC_KEYS[folder])
         derived = served.index[selected]
         food_labels = harmonized_food_labels(t)
         unit_codes = food_unit_labels(t)
@@ -5712,7 +5713,7 @@ def inputs_food_acquired_conversion(wave, rounds=None, key=None):
                 names=['t', 'i', 'j', 'u', 's'])
             keep = piece.index.isin(derived)
             if metric:
-                keep &= piece['quantity'].gt(0).to_numpy(dtype=bool)
+                keep = keep & piece['quantity'].gt(0).to_numpy(dtype=bool)
             frames.append(piece[keep])
     if not frames:
         return pd.DataFrame()
