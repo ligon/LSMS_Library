@@ -19,6 +19,12 @@ defines the visit or season. `planting_obs` distinguishes repeated crop lines,
 including two varieties with the same name. Leave `unknown_plot` out of
 plot joins and `unknown_crop` out of crop-specific estimates.
 
+Where present, `CropCode` belongs to the survey's own code list. Codes can
+change meaning across countries, waves and even visits. In Ethiopia in
+2011–12, code 86 is temporary grass on the planting roster and fallow land
+on the harvest roster. Check both the label and the source question
+before linking crops.
+
 ## Where crop stand and share are available
 
 **Ethiopia** asks about the crop stand and the percentage of the field
@@ -93,6 +99,22 @@ total = plot_area[plot_area < 20].groupby(['t', 'season']).sum()
 A household with a plot left out has an incomplete total. `uneven` finds those plots.
 
 ## Which countries and waves
+
+To see how many crop lines are available, count the records by survey
+and visit. A plot can appear on several lines.
+
+```python
+import lsms_library as ll
+
+plants = ll.Feature("plantings")(["Ethiopia", "Malawi", "Uganda"])
+counts = plants.groupby(level=["country", "t", "season"], observed=True).size()
+```
+
+Use `ll.coverage(refresh="readiness", features=["plantings"])` to include
+rounds with no records. This builds the table. The quicker
+`refresh="coverage"` lists declarations, which can cover every visit
+when one script reads the entire survey. The default `ll.coverage()`
+reads a saved assessment and can lag newly added surveys.
 
 | country | waves | source |
 |---|---|---|
