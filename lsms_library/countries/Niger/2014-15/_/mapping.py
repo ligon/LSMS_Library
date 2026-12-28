@@ -2,6 +2,7 @@
 import pandas as pd
 
 from lsms_library.build_transforms import GrainConflict, reduce_to_agreed
+from lsms_library.consumption import melt_aggregates as _melt_aggregates
 from lsms_library.ehcvm import StratumError
 
 
@@ -15,6 +16,57 @@ def df_strate(df):
         return reduce_to_agreed(df, country='Niger', table='sample', wave='2014-15')
     except GrainConflict as exc:
         raise StratumError(f'Niger/2014-15/sample: {exc}') from exc
+
+
+# GH #2585. The adjustment is inferred from the producer's annual items.
+# The release gives no price base. See test_ecvma_annual_items_and_price_adjustment.
+_CONSUMPTION = {
+    "series": {
+        "dtot": ("total", "household", "year", "temporally adjusted", None),
+        "dalim": ("food", "household", "year", "temporally adjusted", None),
+        "dnali": ("nonfood", "household", "year", None, None),
+        "pcexp": ("total", "per capita", "year", "spatially and temporally adjusted", None),
+    },
+    "household_size": "hhsize",
+}
+
+_CONSUMPTION_EVIDENCE = {
+    "dtot": {
+        "Component": ("variable-label", "Dépense totale"),
+        "Basis": ("derived-from-data", "dtot = f32(dalim + dnali) before division by hhsize."),
+        "Period": ("variable-label", "ECVMA2014_P1P2_Conso.depan, Dépense annuelle. The "
+                   "adjusted annual components reproduce dtot exactly."),
+        "Prices": ("regional-price-fit", "Inferred from the visit 2 food adjustment in dalim. "
+                   "The two components reproduce dtot at single precision on all 3,617 keys."),
+    },
+    "dalim": {
+        "Component": ("variable-label", "Dépense alimentaire"),
+        "Basis": ("derived-from-data", "dtot = f32(dalim + dnali) at household level."),
+        "Period": ("variable-label", "ECVMA2014_P1P2_Conso.depan, Dépense annuelle."),
+        "Prices": ("regional-price-fit", "Inferred. One multiplier per milieu on visit 2 codes "
+                   "701–797 reproduces dalim exactly after rounding each item to single precision. "
+                   "The reference period for prices is unknown."),
+    },
+    "dnali": {
+        "Component": ("variable-label", "Dépense non alimentaire"),
+        "Basis": ("derived-from-data", "dtot = f32(dalim + dnali) at household level."),
+        "Period": ("variable-label", "ECVMA2014_P1P2_Conso.depan, Dépense annuelle."),
+        "Prices": ("not-stated", "Sums of annual nonfood items agree. No price convention stated."),
+    },
+    "pcexp": {
+        "Component, Basis": ("derived-from-data", "pcexp = f32(f32(dtot / hhsize) / deflator)."),
+        "Period": ("variable-label", "The total uses the annual ECVMA2014_P1P2_Conso.depan "
+                   "items labelled Dépense annuelle."),
+        "Prices": ("regional-price-fit", "Inherits the inferred visit 2 adjustment from dtot. "
+                   "Division by the stratum deflator adds the spatial adjustment."),
+    },
+    "hhsize": {"HouseholdSize": ("variable-label", "Taille du ménage")},
+}
+
+
+def consumption(df):
+    """Keep the four welfare series and the published household size."""
+    return _melt_aggregates(df, **_CONSUMPTION)
 
 
 _FIES_ITEMS = ['Worried', 'HealthyDiet', 'FewFoods', 'SkippedMeal',

@@ -20,6 +20,18 @@ sample:
                 urbain: Urban
                 URBAIN: Urban
 
+consumption:
+    # GH #2585. Welfare omits hid and covers 3,859 of 3,968 sample households.
+    file: NER_2011_ECVMA_v01_M_Stata8/ECVMA2011_Welfare_en.dta
+    idxvars:
+        i: [grappe, menage, {mapping: welfare_hid}]
+    myvars:
+        dtot: dtot
+        dalim: dalim
+        dnali: dnali
+        pcexp: pcexp
+        hhsize: hhsize
+
 food_acquired:
     # GH #1997. Both seven-day passages. Read numeric codes including
     # passage (labelled with an empty string in 2011 P2). niger.py
