@@ -4990,6 +4990,19 @@ Public locator, the contradictory claims, limitations and finite authority
 plan are in =_/821-community-price-authority.md=. No native/API/data replay,
 producer contact, closing verdict, crosswalk or new loader follows.
 
+*2026-12-28 update.*  INSTAT's [[https://www.instat-mali.org/laravel-filemanager/files/shares/pub/profil-det-pauv-2018-2019_pub.pdf#page=18][2018-19 report, PDF p. 18]] and [[https://www.instat-mali.org/laravel-filemanager/files/shares/pub/profil-determinants-pauvrete-mali-2021_pub.pdf#page=15][2021-22 report, PDF p. 15]]
+describe all five community sections in identical words, including the
+food prices in section 5.  The next paragraph gives different field dates
+for each edition, October 2018 to June 2019 and October 2021 to July 2022.
+The repeated wording leaves open whether either 2021-22 passage included
+the price questions.
+
+INSTAT records [[https://www.instat-mali.org/laravel-filemanager/files/shares/act/article-ehcvm2021_act.pdf#page=1][20 days of first-passage training starting 27 September 2021]]
+and [[https://www.instat-mali.org/laravel-filemanager/files/shares/pub/khideux36_pub.pdf#page=6][second-passage training from 21 March to 4 April 2022]].
+Compare the training materials with the tablet questionnaire deployed
+in each passage.  Whether INSTAT released any quotes keyed by =grappe=
+remains a separate question.
+
 * 2026-11-10 -- own s16b input wiring candidate prepared (GH #1483)
 
 Own authenticated headers confirm 19 fields/20 input labels in 2018-19 and
