@@ -24,6 +24,57 @@ assets:
         Age: s5q3
         Value: s5q4
 
+employment_screens:
+    # GH #2275. Both files must match on interview, household and person.
+    # Keep the same payload used by household_roster before its all-blank cut.
+    dfs: [screen_members, work_questions]
+    merge_on: [i, pid]
+    merge_how: outer
+    final_index: [t, i, pid]
+    screen_members:
+        file:
+            - sect1_plantingw3.dta:
+                t: '2015Q3'
+                _roster_age: s1q6
+                _roster_day: s1q7_day
+                _roster_month: s1q7_month
+                _roster_year: s1q7_year
+            - sect1_harvestw3.dta:
+                t: '2016Q1'
+                _roster_age: s1q4
+                _roster_day: s1q6_day
+                _roster_month: s1q6_month
+                _roster_year: s1q6_year
+        idxvars: {t: hhid, i: hhid, pid: indiv}
+        myvars:
+            _native_member: indiv
+            _roster_sex: s1q2
+            _roster_relation: s1q3
+    work_questions:
+        converted_categoricals: false
+        file:
+            - sect3_plantingw3.dta: {t: '2015Q3'}
+            - sect3_harvestw3.dta:
+                t: '2016Q1'
+                NG_s3q41: s3q41
+                NG_s3q42: s3q42
+        idxvars: {t: hhid, i: hhid, pid: indiv}
+        myvars:
+            _section_member: indiv
+            NG_s3q1: s3q1
+            NG_s3q4: s3q4
+            NG_s3q5: s3q5
+            NG_s3q6: s3q6
+            NG_s3q7: s3q7
+            NG_s3q8: s3q8
+            NG_s3q10: s3q10
+            NG_s3q12b1: s3q12b1
+            NG_s3q15b1: s3q15b1
+            NG_s3q23: s3q23
+            NG_s3q25: s3q25
+            NG_s3q28b1: s3q28b1
+            NG_s3q36: s3q36
+
 labor:
     # GH #2275. Two weekly job slots and a separate annual job at harvest.
     # Use employer write-ins only for an ambiguity flag, never as labels.

@@ -16,6 +16,78 @@ Wave: 2023-24
 # and the "Sampling Design" section of ../../_/CONTENTS.org (the composite
 # state/lga/ea `v`, GH #323, and the `moved-{hhid}` singleton are unchanged).
 
+employment_screens:
+    # GH #2275. Both files must match on interview, household and person.
+    # Keep the same payload used by household_roster before its all-blank cut.
+    dfs: [screen_members, work_questions]
+    merge_on: [i, pid]
+    merge_how: outer
+    final_index: [t, i, pid]
+    screen_members:
+        file:
+            - Post Planting Wave 5/Household/sect1_plantingw5.dta:
+                t: '2023Q3'
+                _roster_age: s1q6
+                _roster_month: s1q10
+                _roster_year: s1q11
+            - Post Harvest Wave 5/Household/sect1_harvestw5.dta:
+                t: '2024Q1'
+                _roster_age: s1q6
+                _roster_month: s1q10
+                _roster_year: s1q11
+        idxvars: {t: hhid, i: hhid, pid: indiv}
+        myvars:
+            _native_member: indiv
+            _roster_sex: s1q2
+            _roster_relation: s1q3
+    work_questions:
+        converted_categoricals: false
+        file:
+            - Post Planting Wave 5/Household/sect4a_plantingw5.dta: {t: '2023Q3'}
+            - Post Harvest Wave 5/Household/sect4a_harvestw5.dta: {t: '2024Q1'}
+        idxvars: {t: hhid, i: hhid, pid: indiv}
+        myvars:
+            _section_member: indiv
+            NG_s4aq1: s4aq1
+            NG_s4aq4: s4aq4
+            NG_s4aq6: s4aq6
+            NG_s4aq8: s4aq8
+            NG_s4aq10: s4aq10
+            NG_s4aq11: s4aq11
+            NG_s4aq13a: s4aq13a
+            NG_s4aq13b: s4aq13b
+            NG_s4aq13c: s4aq13c
+            NG_s4aq14: s4aq14
+            NG_s4aq15: s4aq15
+            NG_s4aq16: s4aq16
+            NG_s4aq18: s4aq18
+            NG_s4aq19a: s4aq19a
+            NG_s4aq19b: s4aq19b
+            NG_s4aq19c: s4aq19c
+            NG_s4aq20: s4aq20
+            NG_s4aq21: s4aq21
+            NG_s4aq22a: s4aq22a
+            NG_s4aq22b: s4aq22b
+            NG_s4aq22: s4aq22
+            NG_s4aq23: s4aq23
+            NG_s4aq24: s4aq24
+            NG_s4aq25: s4aq25
+            NG_s4aq26: s4aq26
+            NG_s4aq27a: s4aq27a
+            NG_s4aq27b: s4aq27b
+            NG_s4aq27c: s4aq27c
+            NG_s4aq28: s4aq28
+            NG_s4aq29: s4aq29
+            NG_s4aq32: s4aq32
+            NG_s4aq34: s4aq34
+            NG_s4aq35: s4aq35
+            NG_s4aq37: s4aq37
+            NG_s4aq38: s4aq38
+            NG_s4aq42: s4aq42
+            NG_s4aq48: s4aq48
+            NG_s4aq51: s4aq51
+            NG_s4aq53: s4aq53
+
 labor:
     # Section 4A. Q42 gives the status on the job paid in Q47 (GH #2275).
     file:

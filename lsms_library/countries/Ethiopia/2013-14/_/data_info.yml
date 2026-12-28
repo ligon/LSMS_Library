@@ -73,10 +73,10 @@ cluster_features:
 
 household_roster:
     file: sect1_hh_w2.dta
-    idxvars:
+    idxvars: &person_key
         i: household_id2
         pid: individual_id2
-    myvars:
+    myvars: &roster_fields
         Sex: hh_s1q03
         # Age list = [age_yrs, age_mos, dob_day, dob_month_amharic,
         #             dob_year_eth_2dig, corrected_age].
@@ -140,6 +140,38 @@ private_transfers:
         AmountRural: hh_s12q04_a
         AmountUrban: hh_s12q04_b
         AmountAbroad: hh_s12q04_c
+
+employment_screens:
+    # Keep the roster's fields and its Age hook. Include section 4 rows
+    # even for native members whose roster fields are all blank (#2275).
+    dfs: [household_roster, work_questions]
+    merge_on: [i, pid]
+    final_index: [t, i, pid]
+    household_roster:
+        file: sect1_hh_w2.dta
+        converted_categoricals: false
+        idxvars: *person_key
+        myvars:
+            <<: *roster_fields
+            _roster_line: individual_id2
+            ET_hh_s1q04c: hh_s1q04c
+    work_questions:
+        file: sect4_hh_w2.dta
+        converted_categoricals: false
+        idxvars: *person_key
+        myvars:
+            _work_line: individual_id2
+            ET_hh_s4q01: hh_s4q01
+            ET_hh_s4q04: hh_s4q04
+            ET_hh_s4q05: hh_s4q05
+            ET_hh_s4q06: hh_s4q06
+            ET_hh_s4q07: hh_s4q07
+            ET_hh_s4q08: hh_s4q08
+            ET_hh_s4q09: hh_s4q09
+            ET_hh_s4q20: hh_s4q20
+            ET_hh_s4q31: hh_s4q31
+            ET_hh_s4q34: hh_s4q34
+            ET_hh_s4q37: hh_s4q37
 
 labor:
     # Annual wage jobs, distinct from the seven-day questions in the

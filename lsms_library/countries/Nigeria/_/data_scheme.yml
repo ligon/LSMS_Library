@@ -982,6 +982,120 @@ Data Scheme:
     Wage: float
     materialize: make
 
+  employment_screens:
+    # GH #2275. One person and visit across both GHS-Panel interviews.
+    # NG_ retains source spellings. Interpret each field with t, as the
+    # forms can reuse numbers. CONTENTS.org lists the questions by visit.
+    index: (t, i, pid)
+    OnRoster: bool
+    SectionPresent: bool
+    NG_s3q1: {type: int, optional: true}
+    NG_s3q4: {type: int, optional: true}
+    NG_s3q5: {type: int, optional: true}
+    NG_s3q5c: {type: int, optional: true}
+    NG_s3q6: {type: int, optional: true}
+    NG_s3q7: {type: int, optional: true}
+    NG_s3q7a: {type: int, optional: true}
+    NG_s3q8: {type: int, optional: true}
+    NG_s3q8a: {type: int, optional: true}
+    NG_s3q8b: {type: int, optional: true}
+    NG_s3q8b1: {type: int, optional: true}
+    NG_s3q8b2: {type: int, optional: true}
+    NG_s3q8c: {type: int, optional: true}
+    NG_s3q8d: {type: int, optional: true}
+    NG_s3q8e: {type: int, optional: true}
+    NG_s3q8f: {type: int, optional: true}
+    NG_s3q8g: {type: int, optional: true}
+    NG_s3q10: {type: int, optional: true}
+    NG_s3q10c: {type: int, optional: true}
+    NG_s3q10e: {type: int, optional: true}
+    NG_s3q10f: {type: int, optional: true}
+    NG_s3q10g: {type: int, optional: true}
+    NG_s3q11a: {type: int, optional: true}
+    NG_s3q11b: {type: int, optional: true}
+    NG_s3q12a: {type: int, optional: true}
+    NG_s3q12b: {type: int, optional: true}
+    NG_s3q12b1: {type: int, optional: true}
+    NG_s3q15b1: {type: int, optional: true}
+    NG_s3q19: {type: int, optional: true}
+    NG_s3q20: {type: int, optional: true}
+    NG_s3q22: {type: int, optional: true}
+    NG_s3q23: {type: int, optional: true}
+    NG_s3q24: {type: int, optional: true}
+    NG_s3q25: {type: int, optional: true}
+    NG_s3q28b1: {type: int, optional: true}
+    NG_s3q31: {type: int, optional: true}
+    NG_s3q32: {type: int, optional: true}
+    NG_s3q34: {type: int, optional: true}
+    NG_s3q36: {type: int, optional: true}
+    NG_s3q41: {type: int, optional: true}
+    NG_s3q42: {type: int, optional: true}
+    NG_s3aq1: {type: int, optional: true}
+    NG_s3aq2: {type: int, optional: true}
+    NG_s3aq3: {type: int, optional: true}
+    NG_s3aq4: {type: int, optional: true}
+    NG_s3aq5: {type: int, optional: true}
+    NG_s3aq6: {type: int, optional: true}
+    NG_s3aq7: {type: int, optional: true}
+    NG_s3aq8: {type: int, optional: true}
+    NG_s3aq9a: {type: int, optional: true}
+    NG_s3aq9b: {type: int, optional: true}
+    NG_s3aq10: {type: int, optional: true}
+    NG_s3aq12a: {type: int, optional: true}
+    NG_s3aq12b: {type: int, optional: true}
+    NG_s3aq16: {type: int, optional: true}
+    NG_s3aq17: {type: int, optional: true}
+    NG_s3aq19: {type: int, optional: true}
+    NG_s3aq20: {type: int, optional: true}
+    NG_s3aq21: {type: int, optional: true}
+    NG_s3aq23: {type: int, optional: true}
+    NG_s3aq25: {type: int, optional: true}
+    NG_s3aq28: {type: int, optional: true}
+    NG_s3aq29: {type: int, optional: true}
+    NG_s3aq31: {type: int, optional: true}
+    NG_s3aq32: {type: int, optional: true}
+    NG_s3aq33: {type: int, optional: true}
+    NG_s3aq36: {type: int, optional: true}
+    NG_s4aq1: {type: int, optional: true}
+    NG_s4aq4: {type: int, optional: true}
+    NG_s4aq6: {type: int, optional: true}
+    NG_s4aq8: {type: int, optional: true}
+    NG_s4aq10: {type: int, optional: true}
+    NG_s4aq11: {type: int, optional: true}
+    NG_s4aq13a: {type: int, optional: true}
+    NG_s4aq13b: {type: int, optional: true}
+    NG_s4aq13c: {type: int, optional: true}
+    NG_s4aq14: {type: int, optional: true}
+    NG_s4aq15: {type: int, optional: true}
+    NG_s4aq16: {type: int, optional: true}
+    NG_s4aq18: {type: int, optional: true}
+    NG_s4aq19a: {type: int, optional: true}
+    NG_s4aq19b: {type: int, optional: true}
+    NG_s4aq19c: {type: int, optional: true}
+    NG_s4aq20: {type: int, optional: true}
+    NG_s4aq21: {type: int, optional: true}
+    NG_s4aq22: {type: int, optional: true}
+    NG_s4aq22a: {type: int, optional: true}
+    NG_s4aq22b: {type: int, optional: true}
+    NG_s4aq23: {type: int, optional: true}
+    NG_s4aq24: {type: int, optional: true}
+    NG_s4aq25: {type: int, optional: true}
+    NG_s4aq26: {type: int, optional: true}
+    NG_s4aq27a: {type: int, optional: true}
+    NG_s4aq27b: {type: int, optional: true}
+    NG_s4aq27c: {type: int, optional: true}
+    NG_s4aq28: {type: int, optional: true}
+    NG_s4aq29: {type: int, optional: true}
+    NG_s4aq32: {type: int, optional: true}
+    NG_s4aq34: {type: int, optional: true}
+    NG_s4aq35: {type: int, optional: true}
+    NG_s4aq37: {type: int, optional: true}
+    NG_s4aq38: {type: int, optional: true}
+    NG_s4aq42: {type: int, optional: true}
+    NG_s4aq48: {type: int, optional: true}
+    NG_s4aq51: {type: int, optional: true}
+    NG_s4aq53: {type: int, optional: true}
+
   labor:
     # GH #2275. Section 3 (W1–4) and 4A (W5), both visits. A count of
     # one means one recorded payment interval. See CONTENTS.org for

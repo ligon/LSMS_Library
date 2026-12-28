@@ -55,6 +55,44 @@ consumption:
         dnal: dnal
         hhsize: hhsize
 
+employment_screens:
+    # Preserve the roster denominator and check phase on every source row.
+    dfs: [df_s01, df_s04]
+    df_s01:
+        file: s01_me_bfa2018.dta
+        converted_categoricals: false
+        idxvars: &screen_person {v: grappe, i: [grappe, menage], pid: [grappe, menage, s01q00a]}
+        myvars:
+            roster_row: grappe
+            vague: vague
+    df_s04:
+        file: s04_me_bfa2018.dta
+        converted_categoricals: false
+        idxvars: *screen_person
+        myvars:
+            s04_row: grappe
+            s04_phase: vague
+            EHCVM_s04q06: s04q06
+            EHCVM_s04q07: s04q07
+            EHCVM_s04q08: s04q08
+            EHCVM_s04q09: s04q09
+            EHCVM_s04q11: s04q11
+            EHCVM_s04q12: s04q12
+            EHCVM_s04q13: s04q13
+            EHCVM_s04q14: s04q14
+            EHCVM_s04q15: s04q15
+            EHCVM_s04q17: s04q17
+            EHCVM_s04q18: s04q18
+            EHCVM_s04q19: s04q19
+            EHCVM_s04q20: s04q20
+            EHCVM_s04q23: s04q23
+            EHCVM_s04q27: s04q27
+            EHCVM_s04q28a: s04q28a
+            EHCVM_s04q28b: s04q28b
+            EHCVM_s04q50: s04q50
+    merge_on: [v, i, pid]
+    final_index: [t, v, i, pid]
+
 labor:
     # GH #2275. Section 4 asks for salary and period on each job.
     file: s04_me_bfa2018.dta

@@ -8774,12 +8774,23 @@ about days and total income. They supply no extra =labor= slots.
   the allowances and periods 18/19 and 29/30. In 2015-16 the payment
   methods numbered 17b and 28b on the form are =hh_s4q17a= and
   =hh_s4q28a= in the file. The two earlier forms lack the method.
-- In 2018-19 and 2021-22 only =main_12m= is available here. The annual
-  screen is =s4q33b=, employer =s4q34=, schedule 37-39, wage and period
-  40/41, method 42, and usual allowances and period 43/44.
+  After Q9 Yes, 23 people have a blank Q20. Eleven of them have
+  enough independent job details for a second job row. Keep those
+  rows and leave the original screen blank.
+- In 2018-19 and 2021-22 only =main_12m= is available here. The released
+  annual indicator =s4q33b= supplies =JobScreen=. The employer is
+  =s4q34=, schedule 37-39, wage and period 40/41, method 42, and usual
+  allowances and period 43/44.
+  For the direct answer read =s4q33=. In 2018-19, 2,598 people with Q33b
+  No have Q33 blank. Another 291 with Q33 blank have Q33b Yes, Q10 Yes,
+  Q12 No, an employer and pay. In 2021-22 all Q33b No answers also have
+  Q33 No. See =docs/guide/job-screens.md= for the Section 4 and roster
+  comparison, including people without a wage record.
 - Use the roster identifiers. In 2013-14 and 2015-16 the pair is
   =household_id2= and =individual_id2=, preserving the urban refresh and
-  split households. The other waves use the unsuffixed pair. The new
+  distinct households with the same shortened ID. See the #1447
+  correction above on the supposed =8888= split marker in 2015-16.
+  The other waves use the unsuffixed pair. The new
   panel starts in 2018-19. Of those reporting positive wages, 863 have
   the same =(i, pid)= in both 2018-19 and 2021-22. This identifies a
   person without establishing that the employer or job stayed the same.
@@ -8887,3 +8898,103 @@ the 2019 factor and one the 2014 factor. In 2021-22, all 439 use 2022
 =interview_date= table and fall back to 1 January in the first year
 of the wave label. A caller can supply explicit =(i, t)= reference
 dates for a particular comparison. The Feature guide shows an example.
+
+* Employment screening questions (GH #2275)
+
+=employment_screens= has one row per person at the household interview.
+Use =OnRoster= to select the same people as =household_roster=. Use
+=SectionPresent= to identify an original Section 4 row, including one
+with blank answers. The indicators describe the records available for
+that person. Employment status and pay belong to the job in =labor=.
+
+| Interview | Rows | OnRoster | SectionPresent | Roster only | Section 4 only |
+|-
+| 2011-12 | 18,865 | 18,771 | 18,864 | 1 | 94 |
+| 2013-14 | 25,968 | 25,968 | 23,785 | 2,183 | 0 |
+| 2015-16 | 26,760 | 26,760 | 23,393 | 3,367 | 0 |
+| 2018-19 | 29,503 | 29,503 | 29,503 | 0 | 0 |
+| 2021-22 | 25,374 | 25,374 | 22,688 | 2,686 | 0 |
+| Total | 126,470 | 126,376 | 118,233 | 8,237 | 94 |
+
+All Section 4 keys match the original Section 1. The 94 people outside
+the served roster have blank roster fields. Two answered No at Q9, the
+other 92 have a blank Q9. The 190 people in 2013-14 and 1,230 in 2015-16
+who appear in neither the served roster nor Section 4 have no row here.
+All 8,530 retained jobs link to people with both flags true. Of 117,977
+roster members with no wage row at that interview, 8,237 lack Section 4.
+
+** Files, periods and codes
+
+Use =sect1_hh_wN.dta= for membership and =sect4_hh_wN.dta= for the
+questions below, with N from 1 to 5 in interview order. The column name
+is =ET_= plus the original variable. A column outside its listed waves
+is blank. Within those waves a blank can reflect a skip, no reply or
+an absent section. The binary questions use 1 Yes and 2 No.
+
+- =ET_hh_s1q04c= in 2013-14 and 2015-16 asks about continued membership.
+  All 5,550 roster-only people in these two interviews have No. In
+  2018-19 and 2021-22 =ET_s1q04= asks about new membership and
+  =ET_s1q05= continued membership. Of the 2,686 roster-only people
+  in 2021-22, 2,568 have No at Q5 and 118 have no answer.
+- In 2011-12, 2013-14 and 2015-16 the prefix is =ET_hh_s4q=.
+  The household questionnaires cover Section 4 on PDF pp. 15–21,
+  14–17 and 16–20 respectively.
+- In 2018-19 and 2021-22 the prefix is =ET_s4q=. See the 2018-19
+  household questionnaire pp. 15–24 and the 2021-22 workbook
+  =esps_w5_hh_questionnaire_english.xls=, sheet “Section 4 Labour
+  and time use”, rows 3–4. The 2021-22 manual covers Q33 on p. 31.
+
+| Early | Later | What the questions cover |
+|-
+| 01 | 00 | Age seven or older. Early files use X and blank. Later files use 1 and 2. |
+| | 01 | Answering for oneself. The respondent identifier stays outside the table. |
+| 04, 05, 06, 07, 08 | 05, 08, 10, 12, 14 | Last seven days in household agriculture, nonfarm business, casual or temporary work, wage work excluding temporary work and unpaid apprenticeship, respectively. Early fields are hours. Later fields are Yes or No. |
+| | 07, 22 | Intended use of agricultural production during work or on return. Codes 1–4 mean all for sale, mostly for sale, mostly for family use and all for family use. |
+| | 16 | Interviewer check for any Yes in Q5, Q8, Q10 or Q12. |
+| | 17–21 | Activity to return to, reason for absence, return within three months, off-season work, activity in household agriculture. |
+| | 23, 24 | Interviewer check for wage work or own nonfarm enterprise, then job or business search in the last four weeks. |
+| | 27–32 | Desire to work, reason for no search, availability last week, availability within two weeks, reason for unavailability, current main activity. |
+| 09, 20 | 33, 33b | Last twelve months. Early Q9 and Q20 ask about main and second jobs for pay outside the household. Later Q33 asks directly and Q33b is the released indicator used by =labor=. |
+| 31, 34, 37 | 45, 48, 51 | Last twelve months. Public works, other casual or temporary work, and exchange or free work for other households. |
+| | 53 | Free labour contribution in the last twelve months. |
+
+A reported zero in weekly hours remains zero. The 32 readings of
+98 hours remain. Under GH #2161 the two 99s in 2013-14 and one in
+2015-16 in =ET_hh_s4q05= remain missing here as in =people_last7days=.
+To inspect the original numbers use, for example,
+=et["2013-14"].sources.read("Data/sect4_hh_w2.dta", columns=["hh_s4q05"])=
+with =et= the Ethiopia Country.
+
+** Reading the later questions
+
+The files label Q23 as the wage or enterprise check. The 2021-22 form
+describes a computer filter referring to Q7, Q10, Q12, Q19, Q20 and Q22.
+In both releases Q24 has an answer exactly when Q23 is No. A Yes at Q23
+alone cannot establish a paid job. The Q45 file label names PSNP. The
+2021-22 form asks about cash or food for work including PSNP.
+
+The printed Q33 instruction concerns people who did no work last week.
+The recorded answers follow different patterns. Q33 has an answer
+exactly when Q23 is No in 2018-19, and when Q12 is No in 2021-22.
+Preserve Q33 separately from Q33b even where the routing looks clear.
+For example, in 2018-19 Q33 is blank for 2,598 people with a No at Q33b.
+A further 291 have a blank Q33, Q33b Yes, Q10 Yes and Q12 No. Every
+one has an employer and positive wage.
+
+Q18, Q28, Q31 and Q32 have their own codes. In order starting at 1,
+the file labels describe these responses.
+
+- Q18 (1–13), absence. Waiting to start, off-season, shift or flexible
+  work, vacation, illness or injury, parental leave or education,
+  personal leave, temporary layoff or lack of clients or materials,
+  work break, bad weather or disaster, strike, long-term disability, other.
+- Q28 (1–13), no search. Waiting for earlier results, recall, season or
+  a job to start (codes 1–4), no jobs nearby or tired of searching,
+  unsuitable skills, age barrier, study, family responsibilities,
+  own-use agriculture or fishing, health, retirement or other income, other.
+- Q31 (1–8), unavailable. Awaiting recall, waiting for the season,
+  study, family responsibilities, own-use farming, livestock or fishing,
+  retirement, health, other.
+- Q32 (1–7), main activity. Study, family responsibilities, own-use
+  farming, livestock or fishing, retirement, health, volunteering,
+  cultural or leisure activity.

@@ -45,6 +45,73 @@ assets:
         - i
         - j
 
+employment_screens:
+    # GH #2275. Both files must match on interview, household and person.
+    # Keep the same payload used by household_roster before its all-blank cut.
+    dfs: [screen_members, work_questions]
+    merge_on: [i, pid]
+    merge_how: outer
+    final_index: [t, i, pid]
+    screen_members:
+        file:
+            - Post Planting Wave 2/Household/sect1_plantingw2.dta:
+                t: '2012Q3'
+                _roster_housing: s1q4
+                _roster_age: s1q6
+                _roster_day: s1q7_day
+                _roster_month: s1q7_month
+                _roster_year: s1q7_year
+            - Post Harvest Wave 2/Household/sect1_harvestw2.dta:
+                t: '2013Q1'
+                _roster_housing: s1q14
+                _roster_age: s1q4
+                _roster_day: s1q6_day
+                _roster_month: s1q6_month
+                _roster_year: s1q6_year
+        idxvars: {t: hhid, i: hhid, pid: indiv}
+        myvars:
+            _native_member: indiv
+            _roster_sex: s1q2
+            _roster_relation: s1q3
+    work_questions:
+        converted_categoricals: false
+        # Q3 identifies a respondent at planting. Read only the
+        # harvest Q3, which asks about work on one's own account.
+        file:
+            - Post Planting Wave 2/Household/sect3a_plantingw2.dta:
+                t: '2012Q3'
+                NG_s3aq6: s3aq6
+                NG_s3aq8: s3aq8
+                NG_s3aq10: s3aq10
+                NG_s3aq12a: s3aq12a
+                NG_s3aq12b: s3aq12b
+                NG_s3aq20: s3aq20
+                NG_s3aq23: s3aq23
+                NG_s3aq25: s3aq25
+                NG_s3aq32: s3aq32
+                NG_s3aq33: s3aq33
+                NG_s3aq36: s3aq36
+            - Post Harvest Wave 2/Household/sect3a_harvestw2.dta:
+                t: '2013Q1'
+                NG_s3aq2: s3aq2
+                NG_s3aq3: s3aq3
+                NG_s3aq9a: s3aq9a
+                NG_s3aq9b: s3aq9b
+                NG_s3aq16: s3aq16
+                NG_s3aq17: s3aq17
+                NG_s3aq21: s3aq21
+                NG_s3aq28: s3aq28
+                NG_s3aq29: s3aq29
+                NG_s3aq31: s3aq31
+        idxvars: {t: hhid, i: hhid, pid: indiv}
+        myvars:
+            _section_member: indiv
+            NG_s3aq1: s3aq1
+            NG_s3aq4: s3aq4
+            NG_s3aq5: s3aq5
+            NG_s3aq7: s3aq7
+            NG_s3aq19: s3aq19
+
 labor:
     # GH #2275. The two job slots in Section 3 have separate periods.
     # Occupation, industry and time worked also identify incomplete jobs.

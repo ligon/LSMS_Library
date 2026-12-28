@@ -905,6 +905,86 @@ variable:
 The 2017-18 wave may also predate the EHCVM template; check its
 wave-level =data_info.yml= for the applicable variable name.
 
+* EHCVM employment questions (GH #2275)
+=employment_screens= keeps one interview per roster key =(t,v,i,pid)=.
+Use =OnRoster= for the =household_roster= denominator. =SectionPresent=
+counts anyone with an employment file row, even one with every answer
+blank. The fieldwork phase =vague= (1 or 2) must agree across files.
+The 2018–19 combined file leaves the three individual section indicators
+missing. In 2021–22 =Section4APresent=, =Section4BPresent= and
+=Section4CPresent= identify separate activity, main and secondary files.
+
+** Questions and routing
+Read Q06 as =EHCVM_s04q06=, and likewise for each Section 4 question
+below. Binary responses use 1 for Yes and 2 for No. The interviewer
+check Q10 uses 1 and 0. A blank may have several explanations.
+
+- Both rounds ask about at least one hour of work in the last seven
+  days on one's own farm or similar activity (06), paid own-account
+  work (07), work for an employer (08) and paid training (09). Any
+  Yes leads to 4B. A temporary absence (11 Yes) leads through its
+  reason (12) to 4B.
+- Both rounds ask about unpaid help on another household member's
+  farm (13) or in their business (14). A Yes should lead through the
+  30-day paid job search question (15) to 4B. After Q14 No, keep
+  the separate 30-day search question (17), reason for no search
+  (18), immediate availability (19), availability timing (20) and
+  job loss or first job (23, codes 1 and 2).
+- Both rounds ask about specified activities over 12 months (27)
+  along this latter route. Q27 Yes leads to the main and second
+  job types (28a and 28b). Codes 1–5 distinguish own or household
+  agriculture, own nonfarm business, wages, occasional or part-time
+  work, and apprenticeship. Q50 in 4B asks separately about a second
+  job over 12 months. A Yes should lead to 4C.
+- The 2021–22 additions are =EHCVM_s01q00aa= for continued membership,
+  Q10 for any Yes at Q06–09, industry Q18a (0 means =Sans emploi=,
+  no annual window specified), job loss due to COVID-19 (23a),
+  willingness to work extra in the next four weeks (50a) and a usual
+  second job missed in the past 12 months due to COVID-19 (50b).
+  Retain all answers even when the routing differs from the form.
+
+** Reading the coded answers
+Q10 lacks value labels. Where recorded, a 1 accompanies a Yes at
+Q06–09 and a 0 generally accompanies no Yes.
+The lists give meanings in code order. The first code is 1 except
+where a range is shown.
+
+| Item | Meanings |
+|------+----------|
+| Q12 1–5 | leave, maternity leave (also paternity in 2021–22), pause in own work, sick leave, strike |
+| Q12 6–8 in 2018–19 | temporary suspension, training, other |
+| Q12 6–9 in 2021–22 | COVID-19 closure, other suspension, training, other |
+| Q18 1–7 in 2018–19 | too young, student, too old, retired, homemaker, illness or disability, unwilling |
+| Q18 8–13 in 2018–19 | business pending, awaiting reply, no jobs, unsure how to search, seasonal unemployment, other |
+| Q18 1–9 in 2021–22 | too old, retired, unwilling, too young, student, homemaker, COVID-19 illness, other illness, disability |
+| Q18 10–16 in 2021–22 | business pending, awaiting reply, no jobs, unsure how to search, seasonal unemployment, COVID-19 prevents search, other |
+| Q18a 1–10 | agriculture, mining, industry or utilities, construction, trade, transport, food or lodging, arts, services, unknown |
+| Q20 | immediately, in 15 days, 15 days to a month, longer |
+
+** Sources and exceptions
+Use =Data/s01_me_mli2018.dta= and =Data/s04_me_mli2018.dta=
+(46,014 members). In 2021–22 use =Data/s01_me_mli2021.dta= and
+the matching =s04a=, =s04b= and =s04c= files. Match on =grappe=,
+=menage= and =s01q00a= in the first round or =membres__id= in
+the second. =OnRoster= is true throughout.
+
+See both phases in each wave's =Documentation/= folder. The forms
+are =mli_ehcvm1_qnr_household_excel_vague{1,2}.xls=, sheets
+=S04_Emploi_A= H5–V5 and AK5–AM25, =S04_Emploi_B= AP5–AP19, and
+=mli_ehcvm2_qnr_men_excel_vague{1,2}.pdf= pp. 22–25 and 29.
+The 2018–19 arrows at P22 and Q23 have unclear destinations.
+Both rounds cite 06, 07, 08 and 13 in Q27. Q28b code 9 means no
+second job. Six such answers in 2018–19 and 20 in 2021–22 coincide
+with Q50 Yes. Preserve both answers.
+
+Of 43,472 members in 2021–22, 37,137 have a 4A line, 14,605 a
+4B line, and 2,061 a 4C line. The 6,335 without a 4A line include
+29 aged five or older. One interviewer check is 0 despite a Yes
+at Q06–09, with No at Q27. The two 4C jobs without a 4B record
+also have Q27 No. Only those answering No to Q50 have recorded
+follow-ups. The 109 Q50b Yes in that group supply no supported
+second job.
+
 * EHCVM annual jobs (GH #2275)
 =labor= takes worker status and pay together from sections 4B and 4C
 of the 2018–19 and 2021–22 household files. Q39 and Q57 give status.
@@ -915,8 +995,11 @@ for the stated period. Use the form and retain the original period.
 The twelve months refer to the job window. Do not annualize the amount.
 
 In 2021–22 two people in section 4C have no 4B row. Keep those secondary
-jobs with an unanswered Q50 and take =vague= from 4C. The two files have
-different populations even though all jobs link to the household roster.
+jobs with an unanswered Q50 and take =vague= from 4C. Both people
+answered No at Q27 in 4A. Three other 4C rows have no status or pay
+after Q50 No. The two files have different populations even though all
+jobs link to the household roster. See =docs/guide/job-screens.md=
+for a comparison starting from the original roster.
 The 1,484 main-job answers of 9999 lack a period. The one secondary 9999
 has a period, which remains on the job after the amount is set missing.
 The older note on seven-day activities described the EHCVM labor module

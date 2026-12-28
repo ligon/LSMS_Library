@@ -333,6 +333,90 @@ panel_ids:
         previous_i: y4_hhid
 
 
+employment_screens:
+    # Join the native roster and work section on current member lines.
+    dfs: [roster_keys, work_questions]
+    merge_on: [i, pid]
+    merge_how: outer
+    final_index: [t, i, pid]
+    # Same 815 refreshment interviews as in the IHS6 roster.
+    panel_cover: {file: Panel/hh_mod_a_filt_24.dta}
+    roster_keys:
+        file:
+            - Cross_Sectional/hh_mod_b.dta
+            - Panel/hh_mod_b_24.dta:
+                i: y5_hhid
+                pid: id_code
+                _roster_member: id_code
+                MW_hhmember: hhmember
+        converted_categoricals: false
+        idxvars:
+            i: [case_id, {mapping: cs_i}]
+            pid: PID
+        myvars:
+            _roster_member: PID
+            MW_hh_b05a: hh_b05a
+    work_questions:
+        file:
+            - Cross_Sectional/hh_mod_e.dta
+            - Panel/hh_mod_e_24.dta:
+                i: y5_hhid
+                pid: id_code
+                _section_member: id_code
+        converted_categoricals: false
+        idxvars:
+            i: [case_id, {mapping: cs_i}]
+            pid: PID
+        myvars:
+            _section_member: PID
+            MW_hh_e03: hh_e03
+            MW_hh_e06_1a: hh_e06_1a
+            MW_hh_e06_1b: hh_e06_1b
+            MW_hh_e06_1c: hh_e06_1c
+            MW_hh_e06_2: hh_e06_2
+            MW_hh_e06_3: hh_e06_3
+            MW_hh_e06_4: hh_e06_4
+            MW_hh_e06_5: hh_e06_5
+            MW_hh_e06_6: hh_e06_6
+            MW_hh_e06_8a: hh_e06_8a
+            MW_hh_e06_8b: hh_e06_8b
+            MW_hh_e07a: hh_e07a
+            MW_hh_e07a_1: hh_e07a_1
+            MW_hh_e07b: hh_e07b
+            MW_hh_e07c: hh_e07c
+            MW_hh_e08: hh_e08
+            MW_hh_e09: hh_e09
+            MW_hh_e10: hh_e10
+            MW_hh_e11: hh_e11
+            MW_hh_e12: hh_e12
+            MW_hh_e13_1a: hh_e13_1a
+            MW_hh_e13_1b: hh_e13_1b
+            MW_hh_e14: hh_e14
+            MW_hh_e15: hh_e15
+            MW_hh_e15_1: hh_e15_1
+            MW_hh_e15_2: hh_e15_2
+            MW_hh_e15_3: hh_e15_3
+            MW_hh_e15_4: hh_e15_4
+            MW_hh_e17_1: hh_e17_1
+            MW_hh_e17_2: hh_e17_2
+            MW_hh_e17_3: hh_e17_3
+            MW_hh_e17_4: hh_e17_4
+            MW_hh_e17_5: hh_e17_5
+            MW_hh_e17_6: hh_e17_6
+            MW_hh_e17_7: hh_e17_7
+            MW_hh_e17_8: hh_e17_8
+            MW_hh_e17_9: hh_e17_9
+            MW_hh_e17_10: hh_e17_10
+            MW_hh_e29: hh_e29
+            MW_hh_e32: hh_e32
+            MW_hh_e43: hh_e43
+            MW_hh_e60: hh_e60
+            MW_hh_e66: hh_e66
+            MW_hh_e67: hh_e67
+            MW_hh_e68: hh_e68
+            MW_hh_e70: hh_e70
+            MW_hh_e71: hh_e71
+
 labor:
     # Annual wage jobs and their payment periods (GH #2275).
     file:

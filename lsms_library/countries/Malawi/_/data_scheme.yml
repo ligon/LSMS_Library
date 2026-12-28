@@ -810,6 +810,93 @@ Data Scheme:
     PersonDays: float
     Wage: float
     materialize: make
+  employment_screens:
+    # Module B roster evidence and Module E work questions (GH #2275).
+    index: (t, i, pid)
+    OnRoster: bool
+    SectionPresent: bool
+    SampleComponent: str
+    InterviewStatusCode: {type: int, optional: true}
+    QuestionnaireType: {type: int, optional: true}
+    Visit: {type: int, optional: true}
+    MW_B_interview_status: {type: int, optional: true}
+    MW_B_qx_type: {type: str, optional: true}
+    MW_B_visit: {type: int, optional: true}
+    MW_b05a: {type: int, optional: true}
+    MW_hh_b05a: {type: int, optional: true}
+    MW_hh_b06_3a: {type: int, optional: true}
+    MW_hhmember: {type: int, optional: true}
+    MW_e02: {type: str, optional: true}
+    MW_e08: {type: float, optional: true}
+    MW_e09: {type: float, optional: true}
+    MW_e10: {type: float, optional: true}
+    MW_e11: {type: float, optional: true}
+    MW_e12: {type: float, optional: true}
+    MW_e13: {type: int, optional: true}
+    MW_e14: {type: int, optional: true}
+    MW_e15: {type: int, optional: true}
+    MW_e16: {type: int, optional: true}
+    MW_e17: {type: int, optional: true}
+    MW_e18: {type: int, optional: true}
+    MW_e29: {type: int, optional: true}
+    MW_hh_e02: {type: str, optional: true}
+    MW_hh_e03: {type: int, optional: true}
+    MW_hh_e06_1: {type: int, optional: true}
+    MW_hh_e06_1a: {type: int, optional: true}
+    MW_hh_e06_1b: {type: int, optional: true}
+    MW_hh_e06_1c: {type: int, optional: true}
+    MW_hh_e06_2: {type: int, optional: true}
+    MW_hh_e06_3: {type: int, optional: true}
+    MW_hh_e06_4: {type: int, optional: true}
+    MW_hh_e06_5: {type: int, optional: true}
+    MW_hh_e06_6: {type: int, optional: true}
+    MW_hh_e06_7: {type: int, optional: true}
+    MW_hh_e06_8a: {type: int, optional: true}
+    MW_hh_e06_8b: {type: int, optional: true}
+    MW_hh_e07: {type: float, optional: true}
+    MW_hh_e07a: {type: float, optional: true}
+    MW_hh_e07a_1: {type: int, optional: true}
+    MW_hh_e07b: {type: float, optional: true}
+    MW_hh_e07c: {type: float, optional: true}
+    MW_hh_e08: {type: float, optional: true}
+    MW_hh_e09: {type: float, optional: true}
+    MW_hh_e10: {type: float, optional: true}
+    MW_hh_e11: {type: float, optional: true}
+    MW_hh_e12: {type: float, optional: true}
+    MW_hh_e13: {type: int, optional: true}
+    MW_hh_e13_1a: {type: int, optional: true}
+    MW_hh_e13_1b: {type: int, optional: true}
+    MW_hh_e14: {type: int, optional: true}
+    MW_hh_e15: {type: int, optional: true}
+    MW_hh_e15_1: {type: int, optional: true}
+    MW_hh_e15_2: {type: int, optional: true}
+    MW_hh_e15_3: {type: int, optional: true}
+    MW_hh_e15_4: {type: int, optional: true}
+    MW_hh_e16: {type: int, optional: true}
+    MW_hh_e17: {type: int, optional: true}
+    MW_hh_e17_1: {type: int, optional: true}
+    MW_hh_e17_2: {type: int, optional: true}
+    MW_hh_e17_3: {type: int, optional: true}
+    MW_hh_e17_4: {type: int, optional: true}
+    MW_hh_e17_5: {type: int, optional: true}
+    MW_hh_e17_6: {type: int, optional: true}
+    MW_hh_e17_7: {type: int, optional: true}
+    MW_hh_e17_8: {type: int, optional: true}
+    MW_hh_e17_9: {type: int, optional: true}
+    MW_hh_e17_10: {type: int, optional: true}
+    MW_hh_e18: {type: int, optional: true}
+    MW_hh_e29: {type: int, optional: true}
+    MW_hh_e32: {type: int, optional: true}
+    MW_hh_e43: {type: int, optional: true}
+    MW_hh_e46: {type: int, optional: true}
+    MW_hh_e55: {type: int, optional: true}
+    MW_hh_e60: {type: int, optional: true}
+    MW_hh_e66: {type: int, optional: true}
+    MW_hh_e67: {type: int, optional: true}
+    MW_hh_e68: {type: int, optional: true}
+    MW_hh_e70: {type: int, optional: true}
+    MW_hh_e71: {type: int, optional: true}
+
   labor:
     # Section E wage jobs over 12 months. Each payment has its own count.
     index: (t, i, pid, job)

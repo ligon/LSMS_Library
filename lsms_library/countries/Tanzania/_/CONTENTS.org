@@ -7357,6 +7357,15 @@ and is absent from both served tables.
 | 2019-20 | hh_e03                        | hh_e28 | hh_e45    | hh_e35 / hh_e35_2  | hh_e51a / hh_e51b    |
 | 2020-21 | hh_e03                        | hh_e28 | hh_e45    | hh_e35a / hh_e35b  | hh_e51a / hh_e51b    |
 
+In rounds 1 and 2, =he_04= asks about any work last week and =he_33=
+about a job, farm or business to return to. Two Nos skip both wage
+questions in round 1. In round 2, the [[https://microdata.worldbank.org/catalog/1050/download/30525#page=15][household form, pp. 15–16]],
+sends the interviewer past the weekly question. Q11 leads to annual
+Q13 on the form and to Q14 in the [[https://nbs.go.tz/nbs/takwimu/nps/Wave2/Interviewer_Manual_NPS_Y2__English_.pdf#page=41][interviewer manual, p. 40]].
+All 7,286 with a month or year at Q11 have a blank weekly response.
+They report 112 annual Yes and 7,174 No. A weekly Yes routes past
+the annual question in both rounds. Keep any recorded answers.
+
 Keep a slot with a Yes, a check directing the interviewer to it, or
 a recorded employer, payment question, schedule or position. An absent
 row cannot establish a No or a zero amount. A positive
@@ -7373,12 +7382,20 @@ to the last twelve months (=secondary_12m=). Keep the others as
 =secondary= with no stated window. Hours last week cannot date a job.
 
 =JobCheckCode= in rounds 3 and 4 codes one Yes as 1, both as 2 and
-neither as 3. In SDD and Y5 the check repeats the seven-day question.
+neither as 3. In SDD and Y5 the check refers to the weekly question.
+SDD Q3 covers the last seven days, including paid apprenticeships.
+The Y5 English form Q3 asks about at least one hour working for someone
+else for pay last week between specified days. The data label retains
+the earlier employee wording. Use the form to interpret =main_7d=.
+Both rounds have a separate annual question in E2. It has no linked
+job slot. See =employment_screens= below.
 =ScreenConflict= marks a retained slot without an affirmative screen or
 a recorded check inconsistent with the screens. A blank check alone
 does not imply disagreement. =ScreenOnly= identifies 39 affirmative
-screens in round 3 and 37 in round 4 without a positive check or any job
-detail. Keep these in the 16,443 records with unknown pay and status.
+screens in round 3 and 37 in round 4 with check code 3 and no job
+details. Keep these 76 records with unknown pay and status among the
+16,443 retained jobs. For people without a job row see
+=docs/guide/job-screens.md=.
 
 ** How to read the amounts
 
@@ -7412,16 +7429,148 @@ follow a No to pay. Seven of each accompany a no-pay reason.
 =PayConflict= and =OtherPayConflict= preserve the contradictions and
 leave worker status uncertain. A recorded =amount= or =zero= takes
 precedence over routing. For blanks, =not-asked= denotes a skip after
-No and =no-answer= other absence. UPD blanks five out-of-list cells
-from the R1 original (9 on the annual screen, both pay screens and an
-additional period, 0 on employer type). All primary amounts and
+No and =no-answer= other absence. Across the wage-job fields UPD blanks
+five out-of-list cells from the R1 original (9 on the annual screen,
+both pay screens and an additional period, 0 on employer type). The
+earlier routing field =he_33= also has three blanks in UPD where
+=seq4= was 9 in the original. Four 9s in =seq3= remain 9 in =he_04=.
+Leave the meaning of those codes open. All primary amounts and
 periods, additional amounts and hours agree with the original.
 
-Evidence comes from the R1 English workbook, sheet E LABOR, the R2
-form pp. 16–18, the uniform panel questionnaire pp. 41–53 and UPD
-labels for R3, the R4 form pp. 16–21 and manual pp. 45–48, SDD pp. 17–24
-and Y5 pp. 16–23. A stand-alone R3 questionnaire was unavailable.
-See =tests/test_gh2275_tanzania_pay_live.py= for the reconciliation.
+The original reconciliation used the R1 English workbook, sheet E
+LABOR, the R2 form pp. 15–18, the uniform panel questionnaire pp. 41–53
+and UPD labels for R3, the R4 form pp. 16–21 and manual pp. 45–48, SDD
+pp. 17–24 and Y5 pp. 16–23. See =tests/test_gh2275_tanzania_pay_live.py=.
+
+The [[https://www.nbs.go.tz/nbs/takwimu/nps/wave3QandD/NPSHouseholdQY3.pdf#page=15][R3 household form, Section E pp. 15–22]] confirms the questions.
+Q4b and Q8b cover twelve months and seven days respectively, including
+paid apprenticeships. Q4a and Q8a ask about unpaid apprenticeships.
+Q17 checks the two wage answers. If the jobs differ Q18 selects the
+seven-day job first. Q36 gives no interval for the second job. Q54
+asks which job took more time in twelve months. Q33 and Q51 identify
+own account as position 6. Q26 and Q44 allow last or expected pay.
+Q27–28 and Q45–46 ask about payments apart from salary.
+In the [[https://microdata.worldbank.org/catalog/3455/download/46557#page=16][R4 English form, pp. 16–21]], Q4ab and Q8ab combine unpaid
+apprenticeship with employment. Check =NoPayReason= where reported.
+The =Position= field is available only in round 3.
+
+* 2026-12-28 -- Section E work questions for each person (GH #2275)
+
+=Country('Tanzania').employment_screens()= and
+=Feature('employment_screens')(['Tanzania'])= keep the questions even
+when a person has no wage job. Match jobs on the person and interview
+key above, keeping missing clusters. In 2014–15 the 392 roster people
+without =v= have 79 job records. All 16,443 jobs have a person here.
+
+=OnRoster= indicates membership in the served =household_roster=.
+=SectionPresent= means that the person has a record in E or either of
+E1 and E2, even if all responses are blank. The three scripts use
+=upd4_hh_b.dta= and =upd4_hh_e.dta= in UPD, =HH_SEC_B.dta=,
+=HH_SEC_E1.dta= and =HH_SEC_E2.dta= in SDD, and the corresponding
+lower-case filenames in Y5. Each person key is unique within each
+file. Both later forms agree with B on the interview key too.
+
+| Round   |   E or E1 |       E2 | OnRoster |
+|---------+-----------+----------+----------|
+| 2008-09 |    16,709 |          |   16,709 |
+| 2010-11 |    20,558 |          |   20,558 |
+| 2012-13 |    25,412 |          |   25,412 |
+| 2014-15 |    21,027 |          |   21,027 |
+| 2019-20 |     5,587 |    5,587 |    5,586 |
+| 2020-21 |    23,592 |   23,592 |   23,592 |
+
+All 112,884 roster members have a Section E record. The one additional
+SDD line has matching B, E1 and E2 keys. Its four roster fields (sex,
+age, relationship and months away) and all work answers are blank. It
+remains here with =OnRoster= false and =SectionPresent= true. UPD keeps
+every person from its B file.
+
+** Released questions
+
+Remove the =TZ_= prefix to find the variable in the source file.
+The table below gives suffixes after =TZ_he_= in UPD and after =TZ_hh_e=
+in SDD and Y5. All 87 question columns are present even when selecting a
+single round. A blank may indicate a question absent from that form, a
+routed skip or no recorded answer. For example a weekly Yes in the
+first two rounds routes past the annual wage question. Use the actual
+route above and preserve any answers given. The table makes no inference
+about holding a job or receiving zero pay.
+
+| Round   | Suffixes                                                                                     |
+|---------+----------------------------------------------------------------------------------------------|
+| 2008-09 | 01 02 04 24 25 31 33 34 36_1 36_2 46 49 91 92 112 113                                        |
+| 2010-11 | 01 02 04 24 25 31 33 34 36_1 36_2 46 49 62 68 71 83 91 92 112 113 116 118 119 126            |
+| 2012-13 | 01 02 07 08 09 10 11 12 15 19 20 21 22 23 26 30 31 33 34 38 39 46 49 61 68 71 82 116 121 130 |
+| 2014-15 | 01 05 06 11 12 17 18 23 26 31 33 34 37 39 46 49 61 68 71 115 120 127                         |
+| SDD E1  | 01_1 01 03 05 07 09 10 11 12 13 15 16 17 18 19 20 22 25 26 28 33 36 45 49 52 58 59           |
+| Y5 E1   | 01_1 01 03 05 06a 07 09 10 11 12 12a 13 15 16 17 18 19 20 22 25 26 28 33 36 45 49 52 58 59   |
+| Both E2 | 201_1 201 203 204 205 206                                                                    |
+
+Unless specified below, 1 means Yes and 2 means No. Keep the UPD
+blanks and the four unexplained 9s in =he_04= described above. The six
+SDD responses to =hh_e52= are all 2, without a value label in the file.
+The [[https://microdata.worldbank.org/catalog/3885/download/54804#page=23][SDD form p. 23]] gives 2 for No. Codes stay numeric throughout.
+
+- UPD 01 and 02 check age five or older and self-response. In rounds
+  1–2, 04 and 33 precede the wage screens 24 and 25. Fields 36_1 and
+  36_2 are month (0 for never, 1–12 for January–December) and year of
+  last work, including reported zeros. They identify responses to the
+  round 2 Q11 routing question. Fields 31, 33 and 34 concern availability,
+  a job or activity to return to, and search. In round 4, 127 asks
+  about availability for more hours.
+- UPD 91/92 and 112/113 cover own and other business activities. Round
+  2 also asks about unpaid apprenticeship (83), unpaid help (116/118)
+  and farm work (119/126). Its =he_0a= label mentions secondary activity
+  but its only nonblank value, an unlabeled 2 on 20,398 lines, accompanies
+  all 200 Yes and 2,812 No responses to the second wage question 62.
+  Use 62 here. =he_0a= remains available in the source.
+- In round 3 the annual and weekly pairs are unpaid apprenticeship
+  (07/19), wage work (08/20), nonfarm business (09/21), household
+  business help (10/22) and agriculture (11/23). Fields 15/30 distinguish
+  mainly sale or barter (1) and mainly own consumption (2). Round 4
+  combines apprenticeship and wage work (05/17), combines the nonfarm
+  questions (06/18) and retains 11/23. Checks 12 and 26 concern any
+  activity in the year and week respectively. Checks 82, 115, 120,
+  121 and 130 and the separate help question 116 retain the respective
+  apprenticeship, business and agricultural routes.
+- See the job table above for checks 37 and 38 (codes 1–3), same
+  job 39 and second jobs 61/62. Fields 46/49 and 68/71 ask about
+  payment and other payment on the main and second jobs.
+- E1 01_1 and 01 check age and self-response. Weekly wage work (03),
+  business (05), help (06a in Y5), agriculture (07) and unpaid
+  apprenticeship (11) have separate questions. Product use in 09
+  and 17 goes from only sale (1), mainly sale (2), mainly family use
+  (3) to only family use (4). Checks 10, 12, 18, 28 and 58 retain
+  the computer-assisted interview responses. Y5 also has the weekly
+  activity question 12a. Questions 13, 15 and 16 cover return to
+  work and whether that work is agricultural, 19 and 20 cover job
+  and business search in four weeks, 22 asks about wanting work, and
+  25, 26 and 59 concern availability. Question 45 covers the second
+  job. Payment questions are 33/36 and 49/52.
+- E2 has its own age and self-response checks (201_1 and 201), then
+  annual questions on employee work including paid apprenticeship,
+  nonfarm business, agriculture and unpaid apprenticeship (203–206).
+  E2 lacks a job identifier, payment or pay period. The weekly job
+  route uses E1 Q28. Keep E2 distinct from that route. E3 domestic tasks do
+  not route to wage records. The table omits them along with hours,
+  occupations and the numbers of people answering for someone else.
+
+** Later annual answers and interview checks
+
+The [[https://microdata.worldbank.org/catalog/3885/download/54804#page=24][SDD form p. 24]] and [[https://microdata.worldbank.org/catalog/5639/download/60752#page=23][Y5 form p. 23]] both ask Q203.
+In SDD it gives 1,027 Yes, 3,566 No and 994 blanks. In Y5 the counts
+are 4,066, 15,296 and 4,230. Across the two rounds 2,219 weekly No
+answers accompany an annual Yes, and 233 weekly Yes answers accompany
+an annual No. Keep both. The E2 age check is blank alongside a
+recorded E1 age check for 51 people in SDD and 662 in Y5.
+
+The [[https://microdata.worldbank.org/catalog/3885/download/54804#page=18][SDD form p. 18]] and the Q12 label refer to Q3, Q5, Q7 and Q11.
+On 18 lines only unpaid apprenticeship (Q11) is Yes and the recorded
+check says No. One further line has a check despite four blank
+answers. The [[https://microdata.worldbank.org/catalog/5639/download/60752#page=17][Y5 form p. 17]] and file label refer to Q3, Q5,
+Q6a and Q7, which reproduce the recorded check. Retain each original
+check, including the SDD exceptions. See
+=tests/test_gh2275_tanzania_employment_screens.py=.
 
 * 2026-12-24 -- household_residence (GH #2290)
 

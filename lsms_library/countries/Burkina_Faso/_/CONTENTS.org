@@ -958,6 +958,88 @@ months-of-presence variable:
   months the individual spent in the household over the past 12
   months.  See the wave-level =data_info.yml= for details.
 
+* EHCVM employment questions (GH #2275)
+=employment_screens= keeps one interview per roster key =(t,v,i,pid)=.
+Use =OnRoster= for the =household_roster= denominator. =SectionPresent=
+counts anyone with an employment file row, even one with every answer
+blank. The fieldwork phase =vague= (1 or 2) must agree across files.
+The 2018–19 combined file leaves the three individual section indicators
+missing. In 2021–22 =Section4APresent=, =Section4BPresent= and
+=Section4CPresent= identify separate activity, main and secondary files.
+
+** Questions and routing
+Read Q06 as =EHCVM_s04q06=, and likewise for each Section 4 question
+below. Binary responses use 1 for Yes and 2 for No. The interviewer
+check Q10 uses 1 and 0. A blank may have several explanations.
+
+- Both rounds ask about at least one hour of work in the last seven
+  days on one's own farm or similar activity (06), paid own-account
+  work (07), work for an employer (08) and paid training (09). Any
+  Yes leads to 4B. A temporary absence (11 Yes) leads through its
+  reason (12) to 4B.
+- Both rounds ask about unpaid help on another household member's
+  farm (13) or in their business (14). A Yes should lead through the
+  30-day paid job search question (15) to 4B. After Q14 No, keep
+  the separate 30-day search question (17), reason for no search
+  (18), immediate availability (19), availability timing (20) and
+  job loss or first job (23, codes 1 and 2).
+- Both rounds ask about specified activities over 12 months (27)
+  along this latter route. Q27 Yes leads to the main and second
+  job types (28a and 28b). Codes 1–5 distinguish own or household
+  agriculture, own nonfarm business, wages, occasional or part-time
+  work, and apprenticeship. Q50 in 4B asks separately about a second
+  job over 12 months. A Yes should lead to 4C.
+- The 2021–22 additions are =EHCVM_s01q00aa= for continued membership,
+  Q10 for any Yes at Q06–09, industry Q18a (0 means =Sans emploi=,
+  no annual window specified), job loss due to COVID-19 (23a),
+  willingness to work extra in the next four weeks (50a) and a usual
+  second job missed in the past 12 months due to COVID-19 (50b).
+  Retain all answers even when the routing differs from the form.
+
+** Reading the coded answers
+Q10 lacks value labels. Where recorded, a 1 accompanies a Yes at
+Q06–09 and a 0 generally accompanies no Yes.
+The lists give meanings in code order. The first code is 1 except
+where a range is shown.
+
+| Item | Meanings |
+|------+----------|
+| Q12 1–5 | leave, maternity leave (also paternity in 2021–22), pause in own work, sick leave, strike |
+| Q12 6–8 in 2018–19 | temporary suspension, training, other |
+| Q12 6–9 in 2021–22 | COVID-19 closure, other suspension, training, other |
+| Q18 1–7 in 2018–19 | too young, student, too old, retired, homemaker, illness or disability, unwilling |
+| Q18 8–13 in 2018–19 | business pending, awaiting reply, no jobs, unsure how to search, seasonal unemployment, other |
+| Q18 1–9 in 2021–22 | too old, retired, unwilling, too young, student, homemaker, COVID-19 illness, other illness, disability |
+| Q18 10–16 in 2021–22 | business pending, awaiting reply, no jobs, unsure how to search, seasonal unemployment, COVID-19 prevents search, other |
+| Q18a 1–10 | agriculture, mining, industry or utilities, construction, trade, transport, food or lodging, arts, services, unknown |
+| Q20 | immediately, in 15 days, 15 days to a month, longer |
+
+** Sources and exceptions
+The 45,612 records use =Data/s01_me_bfa2018.dta= and
+=Data/s04_me_bfa2018.dta=. Combine =grappe=, =menage= and =s01q00a=
+for =pid=. In 2021–22 use =pid= with =grappe= and =menage= in
+=s01_me_bfa2021.dta= and the corresponding =s04a=, =s04b=, =s04c=
+files under =Data/Panel/= (26,523) and =Data/Cross_Section/=
+(47,090). All files cover every member. The cross section uses =CS_=
+household IDs and has blank continued membership. All 4,161 panel
+leavers with membership No are in the served roster.
+
+Both phases use =Documentation/Questionnaire/= under each wave.
+See =bfa_ehcvm1_qnr_household_excel_vague{1,2}.xls=, sheets
+=S04_Emploi_A= H5–V5 and AK5–AM25, =S04_Emploi_B= AP5–AP19, and
+=bfa_ehcvm2_vague{1,2}.pdf= pp. 20–22 and 26. The Q27 list covers
+06, 07, 08 and 09 in 2018–19 and replaces 09 with 13 in 2021–22.
+The auxiliary =Documentation/manuelagent_ehcvm2_version_v2.pdf=
+p. 69 still cites 09 and gives age six for main jobs. Both forms
+start at five. No age cutoff is applied here.
+
+Q28b code 9 means no second job. It occurs with Q50 Yes 31 times
+in 2018–19 and 38 times in 2021–22. Follow the stems of the 2021–22
+follow-ups on p. 26 as numbering on that page varies. Q50a and Q50b
+are filled even after all 6,252 Yes answers. The 140 Q50b Yes after
+Q50 No supply no supported second job. The 7,465 people with Q13
+Yes and no Q15 or Q27 illustrate why a blank needs context.
+
 * EHCVM annual jobs (GH #2275)
 =labor= takes worker status and pay together from sections 4B and 4C
 of the 2018–19 and 2021–22 household files. Q39 and Q57 give status.
@@ -971,7 +1053,16 @@ The 2018–19 person ID includes cluster and household, as on the roster.
 In 2021–22 keep the panel and the =CS_= cross section distinct. The panel
 has one Yes to Q50 with neither status nor salary on the second job.
 The cross section has one main job recorded only through hours and one
-salary without a worker status. Keep that payment out of employee earnings.
+salary without a worker status. The person with the salary answered No
+at Q27 in section 4A. Keep that payment out of employee earnings and
+preserve both answers.
+
+In the first phase of 2018–19, 2,901 people have a Q14 No and no Q27
+answer or retained job. In 2021–22, 2,186 in the panel and 5,279 in
+the cross section report unpaid help on a household member's field
+or garden (Q13 Yes) but lack Q15, Q27 and a retained job. A missing
+job row alone cannot establish a No. See =docs/guide/job-screens.md=.
+
 The 130, 475 and 797 main-job answers of 9999 in the baseline, panel
 and cross section respectively all lack a pay period.
 
