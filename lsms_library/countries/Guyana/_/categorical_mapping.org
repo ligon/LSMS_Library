@@ -1,5 +1,18 @@
 #+title: Guyana categorical mappings (per-country delta)
 
+* Residence sector (GLSMS 1992 COVERN.dta, variable SECTOR)
+
+Inference.  The cover has no value labels for =SECTOR=.  These meanings
+agree with =CONKM03.urban= on all 1,762 matching households.  Both
+=sample= and =cluster_features= read the cover code.  See =CONTENTS.org=
+for the 45 covers without a match and the limits of this comparison.
+
+#+name: cover_sector
+| Code | Preferred Label |
+|------+-----------------|
+|    1 | Rural           |
+|    2 | Urban           |
+
 * Educational Attainment (GLSMS 1992 EDUCN.dta, variable HS)
 
 The =HS= variable ("Highest Standard") is the numeric code from

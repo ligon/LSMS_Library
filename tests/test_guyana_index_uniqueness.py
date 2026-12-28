@@ -225,7 +225,7 @@ def test_sample_has_no_phantom_households(guyana):
 def test_cluster_is_the_segment_not_the_ed(guyana):
     """v = (ED, SN).  ED alone spans regions, so it is not a cluster.
 
-    ED 5 / SN 194 is Region 4 urban; ED 5 / SN 702 is Region 10 rural.  Keyed on
+    ED 5 / SN 194 is Region 4 rural.  ED 5 / SN 702 is Region 10 urban.  Keyed on
     ED alone, cluster_features had to invent a Region for 537 households and a
     Rural for 274 -- and 287 / 143 of those were handed a value that is NOT
     their own (the two pairs answer different questions: decided-by-row-order
@@ -239,8 +239,8 @@ def test_cluster_is_the_segment_not_the_ed(guyana):
     v = cf.index.get_level_values("v")
     assert "5-194" in set(v) and "5-702" in set(v)
     got = cf.reset_index().set_index("v")
-    assert got.loc["5-194", "Rural"] == "Urban"
-    assert got.loc["5-702", "Rural"] == "Rural"
+    assert got.loc["5-194", "Rural"] == "Rural"
+    assert got.loc["5-702", "Rural"] == "Urban"
 
 
 def test_cluster_attributes_are_the_households_own(guyana, covern):
@@ -274,8 +274,8 @@ def test_cluster_attributes_are_the_households_own(guyana, covern):
     assert int(j["Region"].notna().sum()) == 1807, (
         "instrument failure: not every COVERN household joined to a cluster")
 
-    truth_rural = j["SECTOR"].map({1: "Urban", 2: "Rural"})
-    wrong_rural = int((j["Rural_c"].astype(str) != truth_rural.astype(str)).sum())
+    inferred_rural = j["SECTOR"].map({1: "Rural", 2: "Urban"})
+    wrong_rural = int((j["Rural_c"].astype(str) != inferred_rural.astype(str)).sum())
     assert wrong_rural == 0, (
         f"{wrong_rural} household(s) carry a Rural that is not their own COVERN "
         f"SECTOR -- v is not the sampling cluster (143 under v: ED)")

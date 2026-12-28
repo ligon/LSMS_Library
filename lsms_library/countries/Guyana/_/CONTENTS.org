@@ -13,8 +13,8 @@ the *two-level* =(ED, SN)=.  =SN= is the ED sample-segment serial — spelled
 
 | ED | SN  | Region | Sector | households |
 |----+-----+--------+--------+------------|
-|  5 | 194 |      4 | urban  |         12 |
-|  5 | 702 |     10 | rural  |         12 |
+|  5 | 194 |      4 | rural  |         12 |
+|  5 | 702 |     10 | urban  |         12 |
 
 Those are two different enumeration districts that happen to share the number 5.
 
@@ -76,6 +76,46 @@ section below), which the microdata independently corroborates:
 - *Not* reconciled: ¶38's "154 EDs".  The microdata has 130 distinct =ED=
   numbers and 168 distinct =(ED, SN)= segments; =WEIGHTID.dta= has 126 EDs and
   152 segments.  None of those is 154.  Left open.
+
+* Residence sector in 1992
+
+*Inference.*  The cover file =COVERN.dta= records =SECTOR= without value
+labels.  We read 1 as Rural and 2 as Urban.  The earlier GH #323 check
+established that each segment had one sector code.  Its examples and the
+library's earlier lookup used the opposite names for those codes.
+
+The expenditure file =CONKM03.dta= labels =urban= as “1-YES 0-NO”.
+Joining =(ED, SN, HH)= to =(ed_dvsn, ed_smpl, smpl_hh)= gives 1,762
+one-to-one matches.  Avoid =CONKM03.newid=, which disagrees with its
+own three fields on 240 of 1,816 records.
+
+| Cover code | Inferred label | urban = 0 | urban = 1 | No expenditure match |
+|------------+----------------+-----------+-----------+----------------------|
+|          1 | Rural          |     1,121 |         0 |                   32 |
+|          2 | Urban          |         0 |       641 |                   13 |
+
+All 45 unmatched covers have a sector answer.  Of these, 28 also have a
+consistent =FERTWNN.URBAN= value.  For another 12 a household in the same
+segment has a consistent binary answer.  The last five lack either check
+and have only the sector copies and stratum grouping as corroboration.
+Neither binary field enters the build.  The =cover_sector= table in
+=_/categorical_mapping.org= decodes every cover in both =sample= and
+=cluster_features=.  The source codes remain available through
+=ll.Country("Guyana")["1992"].sources.read("COVERN.dta", columns=["ED", "SN", "HH", "SECTOR"])=.
+
+One cover's sector and the expenditure indicator agree on Urban while
+the stratum grouping and fertility indicator suggest Rural.  In a
+different household the roster and several other copies disagree with
+the cover.  Both binary indicators support that cover.  We retain the
+recorded =STNO= separately and use the cover sector in both cases.
+
+The corrected labels give 1,153 rural households in 106 segments and
+654 urban households in 62 segments.  Weighting each roster member by
+the household weight where available gives 68.34% rural, close to the
+67.8% implied by paragraph 30 of the Basic Information Document below.
+This is a check on the interpretation.  The wave is one HIES subround,
+and 23 households lack weights.  Summaries grouped by =Rural= or
+=market='Rural'= exchange groups.  Other columns and weights are unchanged.
 
 * Declared aggregation / drop policies
 
