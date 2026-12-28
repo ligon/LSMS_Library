@@ -1,6 +1,92 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-28 -- Plantings by crop, plot and season (GH #2575)
+
+=plantings= reads G (rainy season) and M (dimba) before any harvest or
+seed selection. A line qualifies with a crop code or an answer on stand
+(Q01), coverage of the entire plot by this crop (Q02) or approximate
+share (Q03). This retains 595 named lines with all three answers blank,
+1,879 lines with no harvest amount and 11,730 with a zero harvest.
+These sets can overlap. The last column gives the pages of the held
+agriculture forms, G then M.
+
+| Wave    | Rainy | Dimba | Pure | Intercropped | Stand blank | Q03 answered | Pages     |
+|---------+-------+-------+------+--------------+-------------+--------------+-----------|
+| 2010-11 | 27863 |  1910 | 13201 |        16185 |         387 |         2432 | 31, 61    |
+| 2013-14 |  9985 |  1224 | 4348 |         6857 |           4 |         1201 | 30–31, 59 |
+| 2016-17 | 32264 |  1957 | 10060 |        23977 |         184 |        23172 | 28, 61    |
+| 2019-20 | 42629 |  3722 | 11486 |        34849 |          16 |        34851 | 27, 60    |
+| 2024-25 | 36405 |  3997 | 13815 |        26578 |           9 |        26578 | 23, 45    |
+
+** Plot size, date and share
+
+The whole planted area and its unit are unavailable. C and J report
+plot size. Never multiply it by the category in =ShareCategory=.
+=season= identifies the roster. The wave may span two agricultural
+years (see GH #1228 on Module X). The 2004–05 O and R rosters list
+crops and plot sizes without these planting questions. The earlier
+season areas in IHS3 B and IHPS 2013 BA have no plot identifier.
+
+The label of =ag_g11_2= in the 2019–20 cross-section and both 2024–25
+files suggests a planted share. The panel 2019 label is truncated.
+The forms on pp. 28 and 24 ask what percentage of the area planted to
+this crop was *harvested*. The two rounds give 77,353 answers, including
+250 above 100 and 30,711 after a printed skip. None supplies a numeric
+=percent_planted=.
+
+The two tables in =categorical_mapping.org= keep the distinctions
+approved on 2026-12-28. In 2010–11, M03 labels codes 2–4 as less than
+a quarter, half and three quarters. Code 2 repeats code 1. Use the
+form's ¼, ½ and ¾ for those 174 answers. In the 2016–17 panel, G01 code
+2 means Mixed stand on 1,594 lines in the file. The general form and
+cross-section say Strip Intercrop. Use the panel label with its code.
+Codes 2 and 5 both indicate intercropping in this panel. The two G02
+answers coded 3 in 2013–14 have no Yes or No interpretation.
+
+** Conflicting answers and absent keys
+
+=ScreenConflict= identifies 2,296 crop lines with G0A/M0A No. These
+fields are labelled as household questions. Of these lines, 2,153 also
+report positive seed amounts. The later forms prepopulate crops from D
+or K. Do not infer which answer to change. =OffRoute= identifies 288
+lines with Q02 or Q03 after pure stand and 66,989 with Q03 after Yes to
+Q02, including 66 in both groups. Keep all the answers. In 550 known
+plot-season groups different lines report both pure and mixed stands.
+
+The 2010–11 Full Sample contains the panel. Remove the nine exact G
+repeats under GH #637. G records the 7,378 panel lines as visit 2 while
+C and D give only visit 1. A household never occurs at both visits in G.
+Using household and plot within season finds all but 68 of 27,811
+complete G plot references. Requiring the same visit would miss 7,322.
+One raw D key has two different crop lists. The unique real keys in
+=plot_features= refer to the served table. Its producer deduplicates D
+before joining to C.
+
+Keep all 60 crop blanks with direct answers as =unknown_crop=. All say
+Yes on the planting screen. Of these, 53 lack a plot and seven match
+D plots. Only two would have a single candidate, one directly and one
+by elimination. On known G answers the two rules disagree with 311 of
+11,908 and 193 of 14,522 crop codes. Household purchases and sales lack a
+plot key. Neither supplies an identification rule.
+
+For 2013–14 the dimba code is M0C. From 2016–17 use garden and plot
+together. Exclude the 87 =unknown_plot= lines from plot counts. A missing
+crop or repeated native key uses the original file position. The 1,242
+rainy cowpea relabels across three waves use the same G and D evidence
+as GH #1228 and #1724. In 2019–20 the unmatched native code 49 remains
+=49=, including 14 dimba lines. The two 2024–25 Other codes stay distinct.
+IHS6 supplies both rosters in the 815 interviews shared with IHPS, so
+the panel's 2,179 G and 270 M copies stay out.
+
+=derivation_inputs('Malawi::plantings::empty-lines-left-out')= returns
+12,861 owned source rows without a crop or any Q01–03 answer. Five say
+Yes to planting in the household, 664 say No and 12,192 leave the screen
+blank. One No also records a reason for a harvest shortfall. All five
+Yes answers are in 2010–11, on plots of households with other planting
+lines. Four dimba plots have no K21 crop. One rainy plot has one D crop.
+The household answer does not identify a crop on these lines.
+
 * 2026-12-24 -- crop units under OTHER (SPECIFY) (GH #2457)
 
 A code-13 crop unit can name a container, a weight, a line total or a

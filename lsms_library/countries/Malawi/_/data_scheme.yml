@@ -328,6 +328,36 @@ Data Scheme:
     MonthsInadequate: int
     AnyInadequate: bool
     materialize: make
+  plantings:
+    # GH #2575. One G (rainy) or M (dimba) crop line, IHS3 onward.
+    # No direct whole-plot area in these rosters. Both area fields stay
+    # blank. Neither C/J plot size nor G11_2 (harvested share) substitutes.
+    # planting_obs preserves crop codes, including distinct varieties.
+    # Repeated codes take the original file row, as do missing codes.
+    index: (t, i, plot_id, j, season, planting_obs)
+    PlotAreaPlanted: float
+    AreaUnit: str
+    intercropped: bool
+    # Q01 native stand, Q02 coverage of the entire plot by this crop
+    # and Q03 approximate share in categories. See categorical_mapping.org
+    # for 2016-17 panel G01 and 2010-11 M03. G02 code 3 has no label.
+    StandCode: int
+    Stand: str
+    EntirePlotCode: int
+    EntirePlot: bool
+    ShareCode: int
+    ShareCategory: str
+    # G0A/M0A asks whether anyone in the household planted in the season.
+    # ScreenConflict marks No on a listed line. OffRoute marks an answer
+    # after a printed skip (Q02/Q03 after pure, Q03 after Q02 Yes).
+    PlantingScreen: bool
+    ScreenConflict: bool
+    OffRoute: bool
+    # The same inferred cowpea identity as crop_production and plot_inputs.
+    Derivation:
+      type: str
+      optional: true
+    materialize: make
   crop_production:
     # Item-level (t, i, plot_id, crop) harvest feature for the four IHS3+
     # IHPS waves (2010-11 through 2019-20) plus rainy and perennial coverage in

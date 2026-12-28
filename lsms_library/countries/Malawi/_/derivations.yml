@@ -1098,6 +1098,64 @@ Malawi::private_transfers::child-cash:
 # seed answer has no payload, so _finalize_result's dropna(how='all') removes it.  Whether
 # such a line is "seed not used" or "amount unknown" is not settled by the instrument, so
 # nothing is served for it and the loss is registered here.
+Malawi::plantings::empty-lines-left-out:
+  waves: ['2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
+  rows: 0
+  rule: >-
+    Omit a rainy G or dimba M roster line only when it has no crop code and
+    no answer on stand, whole-plot coverage or approximate share (Q01–03).
+    The source view returns these lines with every original column, their
+    season, file and zero-based row number. The count excludes repeated
+    full records and the second copy of a shared interview.
+  function: lsms_library.countries.Malawi._.malawi_plantings:planting_lines_left_out
+  inputs: lsms_library.countries.Malawi._.malawi_plantings:inputs_plantings_empty
+  raw_variables:
+    - ag_g0d and ag_m0d (2010-11), ag_g0b and ag_m0c (2013-14), crop_code (later)
+    - ag_g0a, ag_g01, ag_g02, ag_g03, ag_m0a, ag_m01, ag_m02, ag_m03
+  assumptions:
+    - text: >-
+        A household planting screen alone cannot identify a crop on this
+        line. An omission makes no claim about whether the plot was planted.
+      basis: modelling-choice
+      evidence: >-
+        IHS3 agriculture pp. 31 and 61. Five excluded lines say Yes and the
+        households have other named crop lines. One No retains a loss reason.
+  validated_against: >-
+    12,861 source lines, including 664 negative screens and 12,192 blanks.
+    See tests/test_gh2575_malawi_plantings.py.
+  contents: 'Malawi/_/CONTENTS.org, GH #2575'
+  since: '2026-12-28'
+
+Malawi::plantings::cowpea-from-crop-text:
+  waves: ['2010-11', '2016-17', '2019-20']
+  columns: [j]
+  rule: >-
+    On the same rainy Module G line use the crop identity established by
+    Malawi::crop_production::cowpea-from-crop-text. Retain code 48 in
+    planting_obs. No dimba line or modern code 50 takes this key.
+  function: lsms_library.countries.Malawi._.malawi:derive_cowpea_from_crop_text
+  inputs: lsms_library.countries.Malawi._.malawi_plantings:inputs_plantings_cowpea
+  raw_variables:
+    - ag_g0d, ag_g0d_os (2010-11), crop_code (2016-17, 2019-20)
+    - gardenid, plotid, ag_d20a through ag_d20e, ag_d20_oth and ag_d20b_oth where asked
+  assumptions:
+    - text: >-
+        Q01–03, seed and harvest on the same G line concern the same crop.
+      basis: questionnaire
+      evidence: >-
+        IHS3, IHS4 and IHS5 agriculture forms, Module G crop roster.
+    - text: >-
+        The same single-text, source, wave and component restrictions apply
+        as for the seed and harvest labels, including the two later inferences.
+      basis: modelling-choice
+      evidence: >-
+        Malawi::crop_production::cowpea-from-crop-text, GH #1228 and #1724.
+  validated_against: >-
+    242, 303 and 697 roster lines in the three waves. Compare to the original
+    G and matched D evidence in tests/test_gh2575_malawi_plantings.py.
+  contents: 'Malawi/_/CONTENTS.org, GH #2575'
+  since: '2026-12-28'
+
 Malawi::plot_inputs::seed-line-no-payload:
   waves: ['2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
   columns: [Quantity, Quantity_purchased, Unit_purchased, Purchased, Improved, Applied, Quantity_received_as_gift, Unit_received_as_gift, Received_as_gift]
