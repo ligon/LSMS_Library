@@ -1,4 +1,7 @@
 {
-  "_comment": "GH #2211 ruling 2. Reviewed spine counts for farm_participation, asserted by the 2021-22 mapping.py hook (farm_participation.check_spine) and served in attrs['farm_participation']. cover: interviewed cover households, s00 with s00q08 'Rempli' (1 or 2; every one has rows); outside_cover: s16a households absent from s00 (served, counted); not_interviewed: s00q08 = 3 'Non rempli' (no rows). Measured 2026-12-21; edit only after reviewing a new release.",
+  "_comment": "GH #2211 ruling 2. Counts checked at build time. EAC-I includes 13 conflicting second interviews in 2014-15 and eight outside households in the 2017-18 parcel extract. The EHCVM covers include selected and replacement interviews.",
+  "2014-15": {"cover": 3804, "outside_cover": 0, "not_interviewed": 0},
+  "2017-18": {"cover": 8390, "outside_cover": 8, "not_interviewed": 0},
+  "2018-19": {"cover": 6602, "outside_cover": 0, "not_interviewed": 0},
   "2021-22": {"cover": 6143, "outside_cover": 0, "not_interviewed": 0}
 }

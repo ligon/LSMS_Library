@@ -308,6 +308,17 @@ _MONTH = {'Janvier': 1, 'Février': 2, 'Mars': 3, 'Avril': 4, 'Mai': 5, 'Juin': 
           'Décembre': 12}
 
 
+# GH #2211. File markers for data_info.yml and the shared EHCVM screen builder.
+import lsms_library.ehcvm_participation as _participation  # noqa: E402
+from lsms_library.ehcvm_participation import (  # noqa: E402, F401
+    _fp_cover, _fp_crops,
+)
+
+
+def farm_participation(df):
+    return _participation.from_yaml('Niger', '2021-22', df)
+
+
 # --- planned_crop_sales (GH #2209) ----------------------------------------------------
 # What the household expects to sell from its stock, and at what unit price
 # (s16d, 16D.12 to 16D.18, by household and crop).  The rules are lsms_library.planned_crop_sales'; the

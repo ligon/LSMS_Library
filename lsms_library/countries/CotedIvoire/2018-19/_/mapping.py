@@ -288,3 +288,14 @@ def shocks(df):
     """
     return _experienced_shocks(
         _coping_set_from_grid(_mark_coping_grid(df), COPING_LABELS, country="CotedIvoire"))
+
+
+# GH #2211. File markers for data_info.yml and the shared EHCVM screen builder.
+import lsms_library.ehcvm_participation as _participation  # noqa: E402
+from lsms_library.ehcvm_participation import (  # noqa: E402, F401
+    _fp_cover, _fp_crops, _fp_livestock, _fp_fishing,
+)
+
+
+def farm_participation(df):
+    return _participation.from_yaml('CotedIvoire', '2018-19', df)

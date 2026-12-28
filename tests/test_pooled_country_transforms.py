@@ -45,6 +45,8 @@ ELSEWHERE = {
         sampling unknown_age_audit absent_columns''',
     'take a pooled frame, tested in test_gh2210_metrology_sales and test_food_iu_api':
         'metrology',
+    'build one country\'s farm participation table from EHCVM sections':
+        'ehcvm_participation',
     'no transform of a served table': '''capability catalog catalog_relations cli
         config country coverage_matrix data_access dvc_permissions errors feature notes paths
         provenance source_access util yaml_utils''',

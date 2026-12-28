@@ -1,6 +1,47 @@
 Country: Mali
 Wave: 2014-15
 
+# GH #2211. Keep the original passage, source and codes, even for blank
+# answers and questions printed under the same number in both passages.
+farm_participation:
+    converted_categoricals: false
+    file:
+        - EACICONTROLE_p1.dta
+        - EACICONTROLE_p2.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_cover2
+        - EACIMEN_p1.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_fishing1
+        - EACIMEN_p2.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_fishing2
+        - EACIS3B_p2.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_trees
+        - EACIS4A_p2.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_animals
+    idxvars:
+        i: [grappe, menage]
+    myvars:
+        _fp_file:
+            - grappe
+            - mappings: _fp_cover1
+        s00q09: s00q09
+        s00q25: s00q25
+        s00q30: s00q30
+        s00q31: s00q31
+        s00q33: s00q33
+        s15q01: s15q01
+        s3bq: s3bq
+        s4aq0: s4aq0
+
 sample:
     dfs:
         - df_cover

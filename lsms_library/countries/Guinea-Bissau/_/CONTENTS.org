@@ -809,6 +809,26 @@ to 12 and 2019-04 to 06).  The two are households whose cover says vague 2 but
 whose visit-1 start is inside the first-visit window, so they convert at the 2018
 rate.  Recorded, not repaired.
 
+* EHCVM farm_participation (GH #2211, 2026-12-27)
+
+Both waves have 5,351 interviewed households and one fieldwork group
+per released grappe. In 2018-19, 3,615 report cultivation and 3,521
+report livestock. Missing roster rows are unobserved. The earlier
+crop dictionary is French, with 0 Non and 1 Oui, despite the Portuguese
+instrument. The 17.00 labels are Portuguese sentences. Fishing has
+932 Yes and 4,419 No.
+
+The earlier workbook records point to a single file. Its sheet 48 B2
+names 2016/17 for cultivation, as do planting and harvest questions,
+but I6 and the pooled crop label name 2017/18. Leave =Season= blank
+on all 3,615 answered crop gates (1,782 and 1,833 by group). Two
+second-group households have 2018 start dates, which cannot determine
+their reference period.
+
+In 2021-22 the Portuguese answers to 16A.00 give 3,580 Yes and 1,771
+No for 2021/22. Fishing has 734 Yes and 4,617 No. The species roster
+does not release the household livestock gate.
+
 * Shocks: food purchases and food stocks (2026-11-06, GH #1561)
 
 The maintainer ruling is =AffectedConsumption= for food *purchases* and

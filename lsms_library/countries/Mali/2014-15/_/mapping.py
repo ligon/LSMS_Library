@@ -278,3 +278,101 @@ def interview_date(df):
     df['visit'] = df.groupby(level='i')['Int_t'].rank(method='first').astype(int).astype(str)
     df = df.set_index('visit', append=True)
     return df
+
+
+# GH #2211. Separate file markers so a blank row retains its provenance.
+import lsms_library.farm_participation as _fp  # noqa: E402
+import lsms_library._participation_files as _fp_files  # noqa: E402
+
+_FP_COVER1 = 'EACICONTROLE_p1'
+_FP_COVER2 = 'EACICONTROLE_p2'
+_FP_FISHING1 = 'EACIMEN_p1'
+_FP_FISHING2 = 'EACIMEN_p2'
+_FP_TREES = 'EACIS3B_p2'
+_FP_ANIMALS = 'EACIS4A_p2'
+_FP_FIELDS = {
+    _FP_COVER1: ('s00q09', 's00q25', 's00q30'),
+    _FP_COVER2: ('s00q09', 's00q25', 's00q30', 's00q31', 's00q33'),
+    _FP_FISHING1: ('s00q09', 's15q01'),
+    _FP_FISHING2: ('s00q09', 's15q01'),
+    _FP_TREES: ('s3bq',),
+    _FP_ANIMALS: ('s4aq0',),
+}
+
+
+def _fp_cover1(value):
+    return _FP_COVER1
+
+
+def _fp_cover2(value):
+    return _FP_COVER2
+
+
+def _fp_fishing1(value):
+    return _FP_FISHING1
+
+
+def _fp_fishing2(value):
+    return _FP_FISHING2
+
+
+def _fp_trees(value):
+    return _FP_TREES
+
+
+def _fp_animals(value):
+    return _FP_ANIMALS
+
+
+def farm_participation(df):
+    """EAC-I 2014–15. Passage 2 Q30 routes the cover, unlike passage 1 Q30."""
+    country = _Path(__file__).resolve().parents[2]
+    wave = '2014-15'
+    screens = _fp_files.passage_screens(df, wave, country, _FP_FIELDS, _FP_COVER1, _FP_COVER2)
+    first = screens[_FP_COVER1].frame
+    second = screens[_FP_COVER2].frame
+    # The household files carry the selection result of their own passage.
+    # These copies agree exactly. The two passages differ on 57 households.
+    for cover, household in ((_FP_COVER1, _FP_FISHING1), (_FP_COVER2, _FP_FISHING2)):
+        _fp.assert_copies_equal(screens[cover], screens[household],
+                                [('s00q09', 's00q09')], households=first.index)
+    # The 13 exceptional P2 results still have complete or partial interviews,
+    # both dates, rosters and food reports. Keep their released answers on the
+    # original keys, without assuming respondent continuity (CONTENTS.org).
+    status = second['s00q09']
+    if (not first['s00q09'].isin([1, 2]).all() or not status.isin([1, 2, 3, 4]).all()
+            or status.eq(3).sum() != 11 or status.eq(4).sum() != 2
+            or not second['s00q25'].isin([1, 2]).all()):
+        raise ValueError('Mali 2014-15 farm_participation: review passage interview results')
+    screens[_FP_ANIMALS] = _fp_files.livestock_labels(
+        screens[_FP_ANIMALS], 's4aq0', {'1': 'Possède', '2': 'Ne possède pas'})
+
+    no_agriculture = _fp.route(((_FP_COVER2, 's00q31'), [2]))
+    no_animals = _fp.route(((_FP_COVER2, 's00q33'), [2]))
+    questions = [
+        _fp.Question('crops', 'current', 'cover',
+                     (_fp.Source(_FP_COVER1, 's00q30', absent=()),)),
+        _fp.Question('fishing', '12_months', 'agriculture-module',
+                     (_fp.Source(_FP_FISHING1, 's15q01', absent=()),)),
+        _fp.Question('agriculture', 'current', 'cover', (
+            _fp.Source(_FP_COVER2, 's00q31', absent=(), skip=_fp.route(('s00q30', [1]))),
+        ), visit=2),
+        _fp.Question('livestock', 'current', 'cover', (
+            _fp.Source(_FP_COVER2, 's00q33', absent=(),
+                       skip=_fp.route(('s00q30', [1]), ('s00q31', [1]))),
+        ), visit=2),
+        _fp.Question('permanent_crops', '12_months', 'agriculture-module', (
+            _fp.Source(_FP_TREES, 's3bq', absent=no_agriculture, skip=no_agriculture,
+                       blank='unobserved'),
+        ), visit=2),
+        _fp.Question('livestock', 'current', 'agriculture-module', (
+            _fp.Source(_FP_ANIMALS, 's4aq0', absent=no_animals, skip=no_animals,
+                       blank='unobserved'),
+        ), visit=2),
+        # MEN_LOURD P2 p.25 gives three months despite the 12-month file label.
+        _fp.Question('fishing', '3_months', 'agriculture-module',
+                     (_fp.Source(_FP_FISHING2, 's15q01', absent=()),), visit=2),
+    ]
+    result, counts = _fp.build(wave, first.index, screens, questions)
+    _fp.check_spine(wave, counts, 0, _fp.load_spine(country))
+    return result

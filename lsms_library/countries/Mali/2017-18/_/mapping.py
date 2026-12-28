@@ -24,6 +24,89 @@ def strata(value):
     return format_id(value)
 
 
+# GH #2211. Separate file markers so a blank row retains its provenance.
+import lsms_library.farm_participation as _fp  # noqa: E402
+import lsms_library._participation_files as _fp_files  # noqa: E402
+
+_FP_COVER1 = 'eaci17_s00p1'
+_FP_COVER2 = 'eaci17_s00p2'
+_FP_FISHING2 = 'eaci17_s06ap2'
+_FP_COPIES = 'eaci17_s07c2p2'
+_FP_FIELDS = {
+    _FP_COVER1: ('s0q09', 's11bq00'),
+    _FP_COVER2: ('s0q09', 's8aq00'),
+    _FP_FISHING2: ('s6aq01',),
+    _FP_COPIES: ('resultat_iview', 's11bq00_exploite_ldp1', 's07cq00_exploite', 's8aq00'),
+}
+
+
+def _fp_cover1(value):
+    return _FP_COVER1
+
+
+def _fp_cover2(value):
+    return _FP_COVER2
+
+
+def _fp_fishing2(value):
+    return _FP_FISHING2
+
+
+def _fp_copies(value):
+    return _FP_COPIES
+
+
+def _check_fp_copies(screens):
+    """Verify the parcel extract's repeated answers against both covers."""
+    copies = screens[_FP_COPIES]
+    frame = copies.frame
+    # The loaded P1 crop gate is carried a second time on the same record.
+    # Check the blank positions too. Neither copy is another interview.
+    crop = 's11bq00_exploite_ldp1'
+    if not frame[crop].equals(frame['s07cq00_exploite']):
+        raise ValueError('Mali 2017-18 farm_participation: the crop copies differ')
+    grouped = frame.groupby(level='i')[[crop, 's8aq00']]
+    if grouped.nunique().gt(1).any().any():
+        raise ValueError('Mali 2017-18 farm_participation: inconsistent parcel copies')
+    once = _fp.Screen(copies.name, grouped.first(), copies.labels)
+    _fp.assert_copies_equal(screens[_FP_COVER1], once, [('s11bq00', crop)], blank_ok=True)
+    _fp.assert_copies_equal(screens[_FP_COVER2], once, [('s8aq00', 's8aq00')], blank_ok=True)
+    outside = ~frame.index.isin(screens[_FP_COVER1].frame.index)
+    if not frame.loc[outside, 'resultat_iview'].isin([1, 2]).all():
+        raise ValueError('Mali 2017-18 farm_participation: review outside interviews')
+
+
+def farm_participation(df):
+    """EAC-I 2017–18. Use the parcel copies for the eight outside households."""
+    country = _Path(__file__).resolve().parents[2]
+    wave = '2017-18'
+    screens = _fp_files.passage_screens(df, wave, country, _FP_FIELDS, _FP_COVER1, _FP_COVER2)
+    for name in (_FP_COVER1, _FP_COVER2):
+        if not screens[name].frame['s0q09'].isin([1, 2]).all():
+            raise ValueError('Mali 2017-18 farm_participation: review passage interview results')
+    _check_fp_copies(screens)
+    for name in (_FP_COVER2, _FP_COPIES):
+        screens[name] = _fp_files.livestock_labels(screens[name], 's8aq00')
+    questions = [
+        _fp.Question('crops', 'current', 'cover', (
+            _fp.Source(_FP_COVER1, 's11bq00', absent=()),
+            _fp.Source(_FP_COPIES, 's11bq00_exploite_ldp1', absent=(), blank='unobserved'),
+        )),
+        # Q8A.00 is released in the second cover file but asked in the module.
+        _fp.Question('livestock', 'current', 'agriculture-module', (
+            _fp.Source(_FP_COVER2, 's8aq00', absent=()),
+            _fp.Source(_FP_COPIES, 's8aq00', absent=(), blank='unobserved'),
+        ), visit=2),
+        _fp.Question('fishing', '12_months', 'agriculture-module', (
+            _fp.Source(_FP_FISHING2, 's6aq01', absent=(), blank='unobserved'),
+        ), visit=2),
+    ]
+    spine = screens[_FP_COVER1].frame.index
+    result, counts = _fp.build(wave, spine, screens, questions)
+    _fp.check_spine(wave, counts, 0, _fp.load_spine(country))
+    return result
+
+
 # ---------------------------------------------------------------------------
 # GH #1482 (Mali half), ruling @ligon 2026-12-11 "A6 c": the Tonne-coded
 # Q7D.26 fertilizer rows of plot_inputs

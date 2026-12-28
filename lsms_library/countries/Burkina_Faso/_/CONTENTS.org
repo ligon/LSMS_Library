@@ -1036,6 +1036,30 @@ non-interviews only (ruling Q5, 2026-12-22): none here.
   fishing are stage 2).
 - The cross-section's =i= is =cross_section_i(grappe, menage)= (=CS_= prefix); the panel's
   =burkina_faso.i=, walked by the framework.
+
+* farm_participation in EHCVM 2018-19 (GH #2211, 2026-12-27)
+
+For 7,010 interviews the parcel question =s16Aq00= gives 4,559 Yes,
+4 No (code 0) and 2,447 unobserved. The livestock question =s17q00=
+gives 4,535 Yes and 2,475 unobserved. Three households report livestock
+despite their explicit crop No. Neither roster proves a negative for
+households missing from it. There is no released 18.01 fishing answer.
+
+The 2018-19 wave formatter =i= agrees with =ehcvm_i= for the entire
+cover. The older country formatter would differ on all 2,406 three-digit
+household numbers. One released grappe spans both fieldwork groups,
+11 interviews in the first and one in the second. All twelve have
+2018 starts and no 16A answer. This qualifies the one-group-per-cluster
+description above. No change to =v= or the household key follows.
+
+The pooled label says 2017/18. The workbooks at =S16a_Agri!B2= say
+2017/18 then 2018/19, but both published campaign substitutions for the
+input questions say 2018/19 (GH #1482). The national report also differs
+between main crops and labor. Leave =Season= blank for the 2,293 and
+2,270 answers respectively. First contacts of the answering households
+run from August to December 2018 and April to July 2019. A contact
+date does not date planting or establish a skip.
+
 * plot_features (GH #167)
 
 Parcel-level lasting characteristics from the EHCVM agriculture module

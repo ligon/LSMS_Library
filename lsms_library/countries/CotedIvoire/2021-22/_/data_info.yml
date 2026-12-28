@@ -1,6 +1,36 @@
 Country: CotedIvoire
 Wave: 2021-22
 
+# GH #2211. Stack the cover and released screens, keeping each row's
+# origin independently of its answer. All raw codes go to the wave hook.
+farm_participation:
+    converted_categoricals: false
+    file:
+        - s00_me_civ2021.dta
+        - s16a_me_civ2021.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_crops
+        - s17_me_civ2021.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_livestock
+        - s18_1_me_civ2021.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_fishing
+    idxvars:
+        i: [grappe, menage]
+    myvars:
+        _fp_file:
+            - grappe
+            - mappings: _fp_cover
+        vague: vague
+        s00q08: s00q08
+        s16aq00: s16aq00
+        s17q00: s17q00
+        s18q01: s18q01
+
 # EHCVM-2 (WB 6273).  Read _/CONTENTS.org "2021-22 wired" first.  What shapes every
 # block here:
 #   - `i` is `E2_<grappe><menage, three digits>`, by mapping.i: the (grappe, menage) keys

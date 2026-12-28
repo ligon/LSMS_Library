@@ -586,3 +586,14 @@ def inputs_harvest_from_dispositions_refused(wave):
     raw = [f'{var}{part}' for var in DISPOSITIONS for part in 'ab']
     out = records[records.set_index(['i', 'crop']).index.isin(refused)]
     return out[['t', 'i', 'crop', 's16dq01'] + raw].set_index(['t', 'i', 'crop'])
+
+
+# GH #2211. File markers for data_info.yml and the shared EHCVM screen builder.
+import lsms_library.ehcvm_participation as _participation  # noqa: E402
+from lsms_library.ehcvm_participation import (  # noqa: E402, F401
+    _fp_cover, _fp_crops, _fp_fishing,
+)
+
+
+def farm_participation(df):
+    return _participation.from_yaml('Benin', '2021-22', df)

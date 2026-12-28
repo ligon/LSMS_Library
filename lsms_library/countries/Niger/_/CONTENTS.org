@@ -4346,6 +4346,30 @@ Rule: a household with no 16A row has NO answer; it is not =Non=, not a
 non-cultivator and not ineligible.  Counts and method:
 =.coder/ledger/sweep-agw-docs-20261221.md=.
 
+* farm_participation in EHCVM (GH #2211, 2026-12-27)
+
+The 2018-19 parcel gate has 3,618 Yes and one No, stored as code 0.
+The separate livestock question =s17q00= has 3,923 Yes and 2,101
+unobserved answers. The household reporting no cultivation reports
+livestock. Section 19 and the species questions cannot fill an absent
+gate. Only 16A.00 is answered in 2021-22. There are no fishing answers
+in either release. Retain the wave formatter and let the framework walk
+the keys once. A second pass would change one more household in 2021-22.
+
+The two earlier workbooks and the pooled crop label say 2017/18. The
+published campaign substitution for Section 16C changes from 2017/18
+to 2018/19 between groups (GH #1555). This cannot establish what the
+second group saw in 16A. Keep 2017/18 on 1,781 first-group answers and
+leave the 1,838 disputed periods blank. In 2021-22 the gate and label
+agree on 2021/22 for the 3,468 answers.
+
+The earlier same-day claim overstates the overlap. Comparing calendar
+dates of =s00q23a= and =s00q24a= gives 2,521 of 6,024 in 2018-19 and
+338 of 6,622 in 2021-22. No complete timestamp pair is identical. Each
+released grappe belongs to one fieldwork group, despite the sampling
+description of splitting each EA. Neither group nor date establishes
+whether a missing roster question was asked.
+
 * 2026-11-10 -- Own departure form versus released fields (GH #1565)
 
 Bounded documentary authority only; no native/API read or policy change.

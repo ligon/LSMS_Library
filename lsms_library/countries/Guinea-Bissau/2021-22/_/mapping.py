@@ -480,3 +480,14 @@ def inputs_zero_quantity_withheld(wave):
     raw = _s07b_with_consumed(wave)
     q3 = pd.to_numeric(raw['s07bq03a'], errors='coerce')
     return raw[(raw['s07bq02'] == 'Oui') & (q3 == 0)]
+
+
+# GH #2211. File markers for data_info.yml and the shared EHCVM screen builder.
+import lsms_library.ehcvm_participation as _participation  # noqa: E402
+from lsms_library.ehcvm_participation import (  # noqa: E402, F401
+    _fp_cover, _fp_crops, _fp_fishing,
+)
+
+
+def farm_participation(df):
+    return _participation.from_yaml('Guinea-Bissau', '2021-22', df)

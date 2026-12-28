@@ -354,7 +354,9 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # food_acquired's entry is unchanged.
         # Re-pinned 2026-12-23 (issue 2214): plot_inputs declares Value_purchased and its
         # two-line comment; food_acquired's entry is unchanged.
-        '_/data_scheme.yml': '8eb567fd51698de7eee58bfc0e9ecd7b2f39e7416a58b1bd02e5e026cd399181',
+        # Re-pinned 2026-12-27 (#2211). Removing the new farm_participation
+        # block restores the prior digest. Both waves' food rows are unchanged.
+        '_/data_scheme.yml': '6fd00d3daf10d09eede77751af184b4a3f3d43f1c85c901bbf671d9684712703',
         # Re-pinned 2026-12-18 (issue 2163): one u cell, `129. paquet (250 g)` now serves
         # `Paquet` (was `Paquet (250 g)`); no key and no Unknown row changed.
         '_/categorical_mapping.org': '6f4f1773a769606bf3263dc4dd3118df7fccd69438e0038381a52c579f069261',

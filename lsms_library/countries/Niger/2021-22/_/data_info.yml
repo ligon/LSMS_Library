@@ -1,6 +1,26 @@
 Country: Niger
 Wave: 2021-22
 
+# GH #2211. Stack the cover and released screens, keeping each row's
+# origin independently of its answer. All raw codes go to the wave hook.
+farm_participation:
+    converted_categoricals: false
+    file:
+        - s00_me_ner2021.dta
+        - s16a_me_ner2021.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_crops
+    idxvars:
+        i: [grappe, menage]
+    myvars:
+        _fp_file:
+            - grappe
+            - mappings: _fp_cover
+        vague: vague
+        s00q08: s00q08
+        s16aq00: s16aq00
+
 sample:
     dfs:
         - df_cover

@@ -568,3 +568,14 @@ def inputs_community_prices(wave='2018-19'):
     base = _s05_base(codes, community, household).drop(columns='Description')
     out = pd.concat([base, codes], axis=1)
     return out.set_index(list(base.columns))
+
+
+# GH #2211. File markers for data_info.yml and the shared EHCVM screen builder.
+import lsms_library.ehcvm_participation as _participation  # noqa: E402
+from lsms_library.ehcvm_participation import (  # noqa: E402, F401
+    _fp_cover, _fp_crops, _fp_livestock, _fp_fishing,
+)
+
+
+def farm_participation(df):
+    return _participation.from_yaml('Guinea-Bissau', '2018-19', df)

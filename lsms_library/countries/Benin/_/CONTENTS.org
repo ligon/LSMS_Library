@@ -1203,6 +1203,23 @@ exact before/after. No2021 header, table/API or policy/held-list change. The
 remaining documentary question is this release's own q47 export/cleaning and
 fielded-version definition, not a presumed own47a relation.
 
+* EHCVM farm_participation (GH #2211, 2026-12-27)
+
+In 2018-19, 3,775 of 8,012 households answer Yes to cultivation and
+3,651 to livestock. The remaining answers to those questions are
+unobserved. The released 17.00 affirmative label is truncated. Use
+only its checked dictionary. Fishing 18.01 has 201 Yes and 7,811 No.
+
+The earlier pooled crop label says 2017/18. The 16A workbooks say
+2017/18 for group 1 and 2018/19 for group 2. Keep 2017/18 on the
+1,820 first-group answers and leave 1,955 disputed periods blank.
+The fieldwork group does not identify a second visit.
+
+In 2021-22, 3,687 of 8,032 answer Yes to the 2021/22 cultivation gate
+and 4,345 are unobserved. Fishing has 161 Yes and 7,871 No. No household
+livestock answer is released. The framework links 6,815 later keys
+under GH #1705, superseding the earlier account of disjoint IDs.
+
 * 2026-11-10 — GH #1575 normal sample validation completed
 
 The construction-stage pending/UNRUN wording above records the state at

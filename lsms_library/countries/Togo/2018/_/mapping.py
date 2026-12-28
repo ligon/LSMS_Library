@@ -306,3 +306,14 @@ def household_roster(df):
     df = df.drop('interview_date', axis='columns')
     return df
 
+
+# GH #2211. File markers for data_info.yml and the shared EHCVM screen builder.
+import lsms_library.ehcvm_participation as _participation  # noqa: E402
+from lsms_library.ehcvm_participation import (  # noqa: E402, F401
+    _fp_cover, _fp_crops, _fp_livestock, _fp_fishing,
+)
+
+
+def farm_participation(df):
+    return _participation.from_yaml('Togo', '2018', df)
+

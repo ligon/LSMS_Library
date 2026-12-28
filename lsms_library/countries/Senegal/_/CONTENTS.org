@@ -1158,6 +1158,26 @@ in January 2018.  The 2018-19 =data_info.yml= comment calls the other
 EHCVM waves "cleanly sequential"; for 2021-22 that holds for visit 1, not for every
 visit.  A rule taking a household's earliest visit would pick those stamps.
 
+* EHCVM farm_participation (GH #2211, 2026-12-27)
+
+All 7,156 earlier covers count as interviews. Eleven have blank
+=s00q08= but dates, rosters, fishing forms and positive sample weights.
+Nine are marked complete and two partial. Excluding them loses 17
+explicit answers. In the full wave 16A.00 has 2,892 Yes and 31 No
+(code 0). Both workbooks agree with the pooled 2017/18 label on these
+2,923 answers. The 4,233 others have no released answer.
+
+In 2018-19, the 17.00 livestock gate is affirmative for 3,878
+households. Three species rows for one more household have a blank
+gate. Fishing 18.01 has 128 Yes, 7,027 No and a blank in a different
+interview. Both blanks remain unobserved, as do missing roster rows.
+
+In 2021-22, 2,650 of 7,120 have a crop Yes for 2021/22. No household
+livestock gate is released. Fishing has 101 Yes and 7,019 No. Use the
+wave formatter followed by a single framework walk. This changes 89
+later keys and leaves 6,366 recurring household IDs (GH #2425).
+A second walk would change two more keys.
+
 * 2026-11-06 -- shocks: purchases and food stocks are separate answers
 
 Ruling @ligon: =AffectedConsumption= means food purchases;

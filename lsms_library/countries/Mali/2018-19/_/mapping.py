@@ -605,6 +605,17 @@ def cluster_features(df):
     return df
 
 
+# GH #2211. File markers for data_info.yml and the shared EHCVM screen builder.
+import lsms_library.ehcvm_participation as _participation  # noqa: E402
+from lsms_library.ehcvm_participation import (  # noqa: E402, F401
+    _fp_cover, _fp_crops, _fp_livestock, _fp_fishing,
+)
+
+
+def farm_participation(df):
+    return _participation.from_yaml('Mali', '2018-19', df)
+
+
 # --- planned_crop_sales (GH #2209) ----------------------------------------------------
 # What the household expects to sell from its stock, and at what unit price
 # (s16c, 16C.21 to 16C.27, by plot and crop).  The rules are lsms_library.planned_crop_sales'; the
