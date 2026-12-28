@@ -91,3 +91,27 @@ and preservation of survey-specific responses on 28 December 2026.
   country registrations add eleven potential wave keys. No common
   build-transform fingerprint changed. The strict API audit and the
   rendered guide checks passed.
+
+### Nigeria and Tanzania
+
+The initial three countries above establish the shared vocabulary.
+The [Nigeria](2575-nigeria-plantings.md) and
+[Tanzania](2575-tanzania-plantings.md) investigations extend the same
+interface. Both add a seasonal dimension to the crop roster. Neither
+questionnaire supplies the total planted area of the plot.
+
+Keep three separate measurements in Nigeria. A crop area in the reported
+unit can support a hectare conversion. Tree coverage can repeat for several
+species. Later tree percentages and field percentages have their own
+questions. Tanzania asks about fractions with a categorical answer and
+about intercropping separately. Both questions can apply on one line.
+Do not assign a numeric percentage from the categories, or use acreage
+from another module.
+
+The optional shared definitions describe crop area, its raw unit and
+answer, the source section and mixed stand responses. The country files
+hold the individual questions, including separate tree columns.
+`test_crop_and_tree_areas_stay_separate_from_categorical_shares` checks the
+joint table, including interviews with no cluster. The initial test of
+these two country implementations with the three earlier providers
+passed all 125 checks before this joint test was added.

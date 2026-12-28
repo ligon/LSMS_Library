@@ -125,6 +125,74 @@ same-release household cover nor the same-round UPD cover. Two further
 unmatched UPD keys occur in the original household cover (#449).
 Keep these discrepancies separate when attaching a short-rain year.
 
+** Seasonal planting answers (GH #2575)
+
+=plantings= uses every crop code in the Section 4A (long rains) and 4B
+(short rains) rosters. The whole-plot answer, approximate fraction of
+the plot and intercropping answer are separate questions. They are Q3,
+Q4 and Q6 in 2008-09, then Q1, Q2 and Q4. In 2008-09 the harvest gate
+comes first. All 1,409 lines with No to harvest lack planting details.
+In later files 2,025 lines with No to harvest have coverage answers.
+Keep both groups and all 1,458 lines blank on all three questions.
+The 2016 supplement (WB 2863) has no crop roster.
+
+| Wave    | WB   | Sample   |     4A |    4B | Uncoded slots |
+|---------+------+----------+--------+-------+---------------|
+| 2008-09 |   76 |          |  5,703 | 2,026 |             3 |
+| 2010-11 | 1050 |          |  6,001 | 1,791 |         7,156 |
+| 2012-13 | 2252 |          |  7,934 | 2,225 |         6,474 |
+| 2014-15 | 2862 | Refresh  |  5,585 | 1,287 |         4,389 |
+| 2014-15 | 3455 | Extended |  1,562 |   326 |         1,303 |
+| 2019-20 | 3885 | SDD      |  1,379 |   290 |             0 |
+| 2020-21 | 5639 | Y5       |  5,606 | 1,129 |             0 |
+
+The 42,844 coded lines cover 26,716 plot-seasons. The position
+=planting_obs= includes the section and native crop code. For each of
+25 lines in 12 repeated household-plot-section-code groups it also
+contains the source fingerprint and zero-based position in the file.
+Within each of those 12 groups the whole-plot, share and intercropping
+answers agree, including blanks. The original positions still distinguish
+the observations. Counting by these answers alone would lose 13 lines.
+To match =production_obs= on =crop_production=, replace that suffix by
+the zero-based sequence in file order within each repeated key. The
+preferred label =j= alone can group different crop codes together.
+In 2010-11 one code has no label and keeps the name =crop_102=. The
+2012-13 UPD correction affects one planting line. There are 201 lines
+from the Extended sample with missing =v= in =sample=, and 60 short-rains
+lines without a matching seasonal plot row. Both types stay in the
+roster. When grouping on =v= use =dropna=False= to retain those 201
+lines. Strict index reads refuse missing keys. See #2284 below for
+=season_year=. The early short rains have 7,612 lines with a year and
+43 with conflicting answers.
+
+The 19,325 uncoded slots lack all three planting answers. One Refresh
+4A slot still has seed and harvest information. The original fields can
+be read with =derivation_inputs= for =Tanzania::plantings::no-crop-code=.
+
+=EntirePlotCode= and =StandCode= both use 1 for Yes and 2 for No. The
+second asks about intercropping. A crop can cover the entire plot and
+still be intercropped. =ShareReported= preserves the original fraction
+answer. Only codes 1, 2 and 3 enter =ShareCode= and =ShareCategory=.
+They mean one quarter, half and three quarters of this plot. Both SDD
+files label 3 as three quarters (92 answers in 4A, 20 in 4B), although
+only the first two options are visible on the [[https://microdata.worldbank.org/catalog/3885/download/54805#page=15][2019-20 form, p. 15]].
+See also the [[https://microdata.worldbank.org/catalog/3455/download/46553#page=18][2014-15 form, p. 18]] and [[https://microdata.worldbank.org/catalog/5639/download/60750#page=16][2020-21 form, p. 16]].
+
+=ShareIssue= distinguishes three exceptions. Five Yes answers have
+a fraction despite the skip instruction (=whole-and-fraction=, also
+=OffRoute=True=). Six No answers lack a fraction (=missing-fraction=).
+Two No answers in 2008-09 4A report a literal 0.25, without a coded
+label (=unlabelled-fraction=). No answer is replaced.
+
+The forms supply neither planted acres nor a measured planting
+percentage. Leave =PlotAreaPlanted= and =AreaUnit= empty. Keep parcel
+size, GPS area, harvested acres and the fraction remaining to harvest
+separate. The example in =examples/tanzania_nps_agriculture.py= shows
+one way to estimate shares. Applying its rule across all six waves
+gives more than a whole plot on 7,588 plot-seasons, including 322 for
+which every crop answers No to intercropping. Do not normalize these
+shares. The acreage question in #2117 remains separate.
+
 ** Plot labor by rainy season (GH #2097, #2115, #2116, 2026-12-27)
 
 =plot_labor= has one row per household, plot, source and season with
@@ -357,8 +425,13 @@ The previous entry stands: long-season wording on B-section labels, as at
 =s5bq1= in round 1 and =ag5b_01= in round 4, does not change the season or
 the year.  2019-20 adds a case: =ag5a_01= and =ag5b_01= both say "long rainy
 season 2014", a leftover from round 4, not the 2018 and 2017 / 2018 above.
-The perennial sections (6A, 6B, 7A, 7B; #2119) ask about the last 12 months
-or a dated production period, not a rainy season, and are outside this table.
+Perennial harvests and sales (6A, 6B, 7A, 7B, #2119) cover 12 months or a
+dated production period and are outside this table. One question in 6A
+and 6B does refer to a rainy season. Q5 asks about intercropping in the
+past long rains, even on the 31,003 lines with zero new plants in the
+past 12 months (Q4). Keep those perennial rosters separate from seasonal
+plantings. Their intercropping answers remain on annual =crop_production=
+rows. See e.g. the [[https://microdata.worldbank.org/catalog/3455/download/46553#page=27][2014-15 form, p. 27]].
 
 ** The short-rains year is served as =season_year= (GH #2284, 2026-12-23)
 Ruling of 2026-12-23: =crop_production= and =plot_features= carry an optional

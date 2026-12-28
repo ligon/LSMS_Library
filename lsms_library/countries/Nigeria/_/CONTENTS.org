@@ -4053,6 +4053,109 @@ index, =harvest_start_month=, =harvest_month= and every other column are unchang
 warm equals cold.  =harvest_kg=, =harvest_kg_factors=, =yield_kg=, =gross_crop_revenue=
 and =crop_diversity= on Nigeria are frame-equal to base.
 
+* Planting lines from both visits (GH #2575)
+
+=plantings= covers the crop rosters at five planting interviews and dry-season
+planting since the last interview at two harvest visits. The quarter =t= names
+the interview. The =post-planting= label in =season= includes older trees. The
+first two forms include field crops already harvested since the start of the
+year. The later harvest forms ask about harvest or refer back to planting.
+They add no new planting lines. The counts below use the agriculture forms'
+PDF pages.
+
+| Quarter | season        | Section   | Pages      | Lines |
+|---------+---------------+-----------+------------+-------|
+| 2010Q3  | post-planting | 11F, 11G  | 25–26, 31  | 11964 |
+| 2011Q1  | dry           | A1        | 7–9        |   637 |
+| 2012Q3  | post-planting | 11F, 11G  | 31, 33, 39 | 12248 |
+| 2013Q1  | dry           | A1        | 7–8        |   636 |
+| 2015Q3  | post-planting | 11F       | 22–23      | 11830 |
+| 2018Q3  | post-planting | 11F       | 17–19      | 15363 |
+| 2023Q3  | post-planting | 11F       | 18–20      | 10606 |
+
+** Identifying a crop
+
+=Source= names the contributing section or sections. Group by household,
+quarter and plot before interpreting =planting_obs=. A line number can refer
+to different crops in the seed, planting and harvest files. Only the planting
+questions determine inclusion. All 63,284 lines have a sample cluster. An
+inner join to =plot_features= would lose 35 in 2010Q3. The two latest planting
+visits have 148 and 43 field lines absent from the corresponding harvest
+records (#2179).
+
+- In W1–2 Flap C numbers a common crop roster. A position in 11F and 11G
+  with the same =cropcode= gives one =11F+11G= row with both sets of answers.
+  There are 1,288 equal codes plus nine =UncodedPair= rows where both are
+  blank. In five W2 positions the codes disagree. Keep ten =CropCodeConflict=
+  rows and append each file fingerprint and zero-based row to the
+  =reported:crop_id:= coordinate. Two pairs even have the same preferred
+  crop name.
+- The 98 W1 field lines described above as having no key (#1955) all have
+  a household, plot and =cropid=. They lack a crop code for the harvest
+  join. Their 80 recorded planting years all say 2010. The unusual years
+  concern other rows. Together with 13 uncoded tree lines, nine paired, this
+  gives 102 uncoded planting positions. Keep =CropCode= blank and use
+  =j= of =unknown_crop= for these and 31 uncoded dry-season positions.
+- W3 still uses =cropid= but combines field and tree questions in 11F.
+  Its =s11fc5= field/tree selector is blank on 43 lines. Keep any answers.
+  W4–5 use =reported:crop_code:= and identify the crop type in =s11fq0=
+  and =s11fq2= respectively. =CropTypeCode= 1 denotes field and 2 tree.
+- A1 Q26 asks about dry-season planting. Q32 asks about *other* crops.
+  The W2 form says “plant” where the data label says “plan”. Keep Q27, Q33
+  and Q38a–e in order as =slot:1= to =slot:7=. The last five ask for codes
+  only. =RepeatedDryCrop= marks 55 repeats beyond the first occurrence.
+  =DryYesWithoutDetail= marks eight Yes answers without crop details.
+  =DryOtherScreen= repeats the plot's Q32 on every retained slot. Count it
+  once per plot and visit (444 and 368 answers, including 146 and 141 Yes).
+
+** Screens and skips
+
+=PlantingScreen= gives the plot cultivation answer (W1 11B Q16, W2–4 11B1
+Q27, W5 11A1 Q4) or dry-season Q26. Keep the 170 lines beside No
+(=ScreenConflict=) and the 154 with =MissingScreen=. Of the latter, 98 lack
+the corresponding plot record (=ScreenFormPresent= is false). A plot screen
+and the presence of trees can describe different activities. =OffRoute=
+flags answers past an explicit skip, including 15 W1 dry-season lines
+after No and 32 tree percentages after No to the orchard question.
+
+A1 plot forms with no Yes and no planting detail contribute no crop line.
+Use =derivation_inputs= with =Nigeria::plantings::no-dry-planting-line= to
+see their numeric planting answers by quarter, household and plot. Q26 has
+11,400 No and 186 blanks on these forms. Q32 is always blank there.
+
+** Areas, shares and cropping method
+
+No module asks for total planted plot area. =PlotAreaPlanted= and =AreaUnit=
+are blank throughout. Keep crop area (11F Q1 or A1 Q28 and Q34) and area
+covered by trees (11G Q1 or W3 11F Q4) separate. Tree coverage can repeat
+across species. Neither tree nor mixed-crop areas are additive. Original
+amounts, unit codes and labels accompany =CropAreaPlanted= and =TreeAreaHa=.
+W1 area code 8 means Other. The two =AreaWriteIn= indicators record the
+presence of an answer without disclosing its text.
+
+Only acres, hectares and square metres have direct hectare factors
+(0.404686, 1 and 0.0001). Local units stay in their reported scale (#860).
+Among 6,521 crop and 568 tree measurements in convertible units, 52 imply
+over 100 hectares. Each of the 48 with a usable GPS reading exceeds it
+more than tenfold. Flag all 52 (=AreaOver100Ha= suffix) and apply Nigeria's
+1,000 ha ceiling to the conversions alone (=AreaWithheld= suffix, 16 crop
+and four tree measurements). Use no GPS replacements or inferred units.
+
+W4 and W5 ask for percentages instead. Keep 24,389 field answers in
+=percent_planted= (Q1 and Q3) and 623 tree answers in =TreePercentPlanted=
+(Q4 and Q14). Of the W4 orchard answers, 147 Yes lack a share
+(=TreeShareMissing=) and 32 No have one (=TreeShareAfterNo=). Preserve
+both answers. Mixed stands can overlap. Field percentages sum above 102
+on 3,087 and 1,276 plots respectively. Never rescale or infer hectares.
+
+=StandCode= and =Stand= retain 58,362 method answers. The later stand
+questions are W4 Q2a and W5 Q4. For =intercropped= use False for pure or
+monocropping and True for explicit intercropping, relay, mixed, alley or
+strip cropping (W5 planting manual p. 88). The nine early Other answers
+lack a method write-in. Leave them unknown here even though the existing
+harvest join counts them as intercropped (#1045). Keep each reported
+answer on the 205 plots with both pure and mixed stands (=BothStandTypes=).
+
 * crop_production: a unit =_canon_unit= cannot place is =Unknown= (GH #1047)
 
 =u= is a *column* here (the declared index is =(t, i, plot_id, crop, production_obs)=), and
@@ -8987,13 +9090,14 @@ naira, 300 in W1), and the W2 left-over amounts (=s11dq4=), served as recorded
 by the same ruling: composite manure median 800 kg, max 4,300 (W1 200), NPK
 median 100 (W1 50).
 
-The same pattern, in a table the library does not read: W2's tree and
+The same pattern occurs in an unused harvest question. W2's tree and
 permanent crop harvest =s11gq8a= (=sect11g_plantingw2.dta=, "how much
 tree/permanent crop did you harvest?") is 98% multiples of 100 over 699
 answers.  In kilograms it is 96% (170 answers, median 15,000), against W1's
 36% (191, median 135).  Every other W2 agriculture column with 80% or more
-multiples of 100 is a value in naira.  Check =s11gq8a= before wiring
-=sect11g=.
+multiples of 100 is a value in naira.  The planting roster (#2575) uses
+11G's Q1 on area covered by trees. It leaves Q8a out. Check =s11gq8a=
+before using the reported harvest.
 
 *Other-specify.*  Of W2's 43 first-source "Other (specify)" purchases, about 8
 name an NPK grade (20:10:10, 27:13:13) and about 6 superphosphate.  Three W2

@@ -989,6 +989,72 @@ Tanzania::plot_inputs::season-year-conflict-withheld:
   contents: 'Tanzania/_/CONTENTS.org, "Plot inputs in the first four rounds"'
   since: '2026-12-26'
 
+Tanzania::plantings::no-crop-code:
+  waves: ['2008-09', '2010-11', '2012-13', '2014-15']
+  rows: 0
+  rule: >-
+    Omit the 19,325 original 4A and 4B lines with no crop code, crop name,
+    whole-plot answer, fraction or intercropping answer. Return the original
+    fields and zero-based file position through derivation_inputs. One
+    2014-15 Refresh line has seed and harvest information despite the blanks.
+  function: lsms_library.countries.Tanzania._.tanzania_plantings:no_crop_code
+  inputs: lsms_library.countries.Tanzania._.tanzania_plantings:inputs_no_crop_code
+  raw_variables:
+    - 2008-09 hhid, plotnum, zaocode, s4aq3, s4aq4, s4aq6, s4bq3, s4bq4, s4bq6
+    - 2010-11 to 2014-15 plotnum, zaocode, ag4a_01, ag4a_02, ag4a_04, ag4b_01, ag4b_02, ag4b_04
+    - 2010-11 y2_hhid
+    - 2012-13 y3_hhid, zaoname
+    - 2014-15 y4_hhid, zaoname in both samples
+  assumptions:
+    - text: A blank roster slot cannot identify a seasonal crop planting.
+      basis: modelling-choice
+      evidence: 'GH #2575. The original files have 53,765 lines and 34,440 crop codes. No omitted line answers the three planting questions.'
+  validated_against: 'tests/test_gh2575_tanzania_plantings.py checks the omission counts and the Refresh exception.'
+  contents: 'Tanzania/_/CONTENTS.org, "Seasonal planting answers (GH #2575)"'
+  since: '2026-12-28'
+
+Tanzania::plantings::y3-hhid-upd-correction:
+  waves: ['2012-13']
+  columns: [i]
+  rule: >-
+    Apply the published UPD corrections before matching the original round 3
+    household key to its panel identifier. Mark the one affected crop line.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_plots:derive_corrected_y3_hhid
+  inputs: lsms_library.countries.Tanzania._.tanzania_plantings:inputs_y3_hhid_correction
+  raw_variables: [y3_hhid]
+  assumptions:
+    - text: The corrected key identifies the same household.
+      basis: questionnaire
+      evidence: 'WB 3814 NPS-UPD Basic Information Document, page 14, Revisions to disseminated NPS data.'
+  validated_against: 'tests/test_gh2575_tanzania_plantings.py checks the original key and the resulting row.'
+  contents: 'Tanzania/_/CONTENTS.org, "Seasonal planting answers (GH #2575)"'
+  since: '2026-12-28'
+
+Tanzania::plantings::season-year-conflict-withheld:
+  waves: ['2008-09', '2010-11', '2012-13', '2014-15']
+  columns: [season_year]
+  rows: 0
+  rule: >-
+    Keep each short-rains crop observation. Leave its year blank when the
+    household supplied conflicting years. This affects 43 crop observations.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_plots:season_years
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_plots:inputs_season_year_conflict
+  raw_variables:
+    - 2008-09 s3aq64, s3bq65, hhid
+    - 2010-11 ag2a_11, ag3a_73, ag3b_74, y2_hhid
+    - 2012-13 ag2a_11, ag3a_75, ag3b_76, y3_hhid
+    - 2014-15 ag2a_11, ag3a_75, ag3b_76, y4_hhid in both samples
+  assumptions:
+    - text: A household has one last completed short-rains season.
+      basis: modelling-choice
+      evidence: 'GH #2284. There is no basis for choosing one of two conflicting years.'
+    - text: Interpret the year codes using the printed year choices.
+      basis: questionnaire
+      evidence: 'WB 76, 1050, 2252, 2862 and 3455 forms. Both round 4 samples retain older labels in 3B.'
+  validated_against: 'tests/test_gh2575_tanzania_plantings.py checks every year against the matching crop observation.'
+  contents: 'Tanzania/_/CONTENTS.org, "Seasonal planting answers (GH #2575)"'
+  since: '2026-12-28'
+
 Tanzania::plot_labor::day-99-withheld:
   waves: ['2008-09']
   columns: [PersonDays]

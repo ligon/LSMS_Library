@@ -579,6 +579,23 @@
 |    3 | clay            |
 |    4 | other           |
 
+# Section 4A and 4B planting questions (GH #2575). The intercropping
+# question is independent of whether this crop covers the whole plot.
+#+name: nps_intercropping
+| Code | Label |
+|------+-------|
+|    1 | Yes   |
+|    2 | No    |
+
+# Fractions of the entire plot. Both SDD files label code 3 as 3/4
+# even though the visible response area on the form lists 1/4 and 1/2.
+#+name: nps_plot_fraction
+| Code | Round 1        | Later rounds |
+|------+----------------+--------------|
+|    1 | QUARTER        | 1/4          |
+|    2 | HALF           | 1/2          |
+|    3 | THREE-QUARTERS | 3/4          |
+
 * Shared label foundation (Unit #0)
 
 # Canonical shared label tables joined across features (food_acquired <->

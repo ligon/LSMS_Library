@@ -14,7 +14,7 @@ KEY = ["t", "v", "i", "plot_id", "j", "season", "planting_obs"]
 
 def test_plantings_have_an_independent_place_in_live_coverage():
     providers = set(ll.Feature("plantings").countries)
-    assert {"Uganda", "Ethiopia", "Malawi"} <= providers
+    assert {"Uganda", "Ethiopia", "Malawi", "Nigeria", "Tanzania"} <= providers
     assert "plantings" in coverage_matrix.feature_vocabulary()
     assert _canonical_index_levels("plantings") == KEY
 
@@ -34,6 +34,27 @@ def test_empty_plot_measurements_survive_even_when_stand_is_the_only_answer():
     with pytest.warns(UserWarning, match="dropping all-NaN.*Unused"):
         result = _harmonize_country_frame(lines, KEY, "Malawi", "plantings")
     pd.testing.assert_frame_equal(result, lines.drop(columns="Unused"))
+
+
+@pytest.mark.requires_s3
+def test_crop_and_tree_areas_stay_separate_from_categorical_shares():
+    pooled = ll.Feature("plantings")(["Nigeria", "Tanzania"])
+    assert pooled.index.names == ["country", *KEY]
+    assert pooled.index.is_unique
+    assert pooled[AREAS].isna().all(axis=None)
+    ng = pooled.xs("Nigeria", level="country")
+    tz = pooled.xs("Tanzania", level="country")
+    assert (len(ng), len(tz)) == (63284, 42844)
+    assert ng[["CropAreaPlanted", "TreeAreaHa"]].count().tolist() == [6505, 564]
+    assert ng[["CropAreaOver100Ha", "TreeAreaOver100Ha"]].sum().tolist() == [46, 6]
+    assert ng[["CropAreaWithheld", "TreeAreaWithheld"]].sum().tolist() == [16, 4]
+    assert ng[["percent_planted", "TreePercentPlanted"]].count().tolist() == [24389, 623]
+    assert ng["ShareCategory"].isna().all()
+    assert tz[["CropAreaPlanted", "TreeAreaHa", "percent_planted",
+               "TreePercentPlanted"]].isna().all(axis=None)
+    assert tz.xs("2019-20", level="t")["ShareCode"].eq(3).sum() == 112
+    assert tz["ShareIssue"].count() == 13
+    assert tz.index.get_level_values("v").isna().sum() == 201
 
 
 @pytest.mark.requires_s3
