@@ -35,13 +35,13 @@ def has_country(frame) -> bool:
 
 
 def country_codes(frame, what):
-    """``(codes, labels)`` of the rows' countries, labels sorted; a null raises."""
+    """``(codes, labels)`` of the rows' countries, labels sorted; null or blank raises."""
     values = (frame.index.get_level_values('country')
               if 'country' in (frame.index.names or []) else frame['country'])
     codes, labels = pd.factorize(values, sort=True)
-    if (codes < 0).any():
-        raise ValueError(f"{what}: country labels must be non-null; supply each "
-                         "row's country or split into country-less frames")
+    if (codes < 0).any() or any(not str(c).strip() for c in labels):
+        raise ValueError(f"{what}: country labels must be non-null and non-blank; "
+                         "supply each row's country or split into country-less frames")
     return codes, [str(c) for c in labels]
 
 

@@ -333,8 +333,23 @@ NON_POOLING_PUBLIC_TRANSFORMS = {
 }
 
 
+def _spec_target_names(specs: dict) -> set[str]:
+    found: set[str] = set()
+    public_t = {
+        name
+        for name, fn in vars(T).items()
+        if inspect.isfunction(fn) and fn.__module__ == T.__name__ and not name.startswith("_")
+    }
+    for _, fn in specs.values():
+        if fn.__module__ == T.__name__ and fn.__name__ in public_t:
+            found.add(fn.__name__)
+        else:
+            found.update(name for name in fn.__code__.co_names if name in public_t)
+    return found
+
+
 def test_all_public_transformations_covered_by_collision_suite():
-    """Every public function in lsms_library.transformations is exercised or accounted for."""
+    """Every public function in lsms_library.transformations is exercised by a registered spec."""
     public = {
         name
         for name, fn in vars(T).items()
@@ -342,44 +357,9 @@ def test_all_public_transformations_covered_by_collision_suite():
         and fn.__module__ == T.__name__
         and not name.startswith("_")
     }
-    covered = (
-        {name.split("_")[0] for name in ()}
-        | {
-            "roster_to_characteristics",
-            "food_expenditures_from_acquired",
-            "food_quantities_from_acquired",
-            "food_prices_from_acquired",
-            "harvest_kg",
-            "yield_kg",
-            "total_labor_days",
-            "total_family_labor_days",
-            "total_hired_labor_days",
-            "nitrogen_kg",
-            "seed_kg",
-            "tlu",
-            "livestock_engaged",
-            "dependency_ratio",
-            "rcsi",
-            "rcsi_phase",
-            "farm_size",
-            "nb_plots",
-            "gross_crop_revenue",
-            "livestock_sales_value",
-            "hdds",
-            "fcs",
-            "fertilizer_rate",
-            "crop_diversity",
-            "asset_index",
-            "food_kg_factors",
-            "food_acquired_valued",
-            "harvest_kg_factors",
-            "sold_kg_factors",
-            "median_price_valuation",
-            "anthropometry_zscores",
-        }
-        | NON_POOLING_PUBLIC_TRANSFORMS
-    )
-    assert public == covered
+    exercised = _spec_target_names(REDUCER_SPECS) | _spec_target_names(ROW_SPECS)
+    assert NON_POOLING_PUBLIC_TRANSFORMS.isdisjoint(exercised)
+    assert public == (exercised | NON_POOLING_PUBLIC_TRANSFORMS)
 
 
 def _align_characteristics(got: pd.DataFrame, want: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -441,23 +421,42 @@ def test_reducers_preserve_country_and_match_independent_slices(spec_name, spec,
 
 @pytest.mark.filterwarnings("ignore")
 @pytest.mark.parametrize("spec_name, spec", sorted(ROW_SPECS.items()))
-@pytest.mark.parametrize("axis", ["index", "column"])
+@pytest.mark.parametrize("axis", ["index", "column", "trailing"])
 def test_row_transforms_match_independent_slices_and_preserve_index(spec_name, spec, axis):
     makers, fn = spec
     pooled = _pool(makers, order=("BFA", "GHA-LSS"))
-    inputs = [f.reset_index("country") for f in pooled] if axis == "column" else pooled
+    if axis == "column":
+        inputs = [f.reset_index("country") for f in pooled]
+    elif axis == "trailing":
+        inputs = [f.reorder_levels([*f.index.names[1:], "country"]) for f in pooled]
+    else:
+        inputs = pooled
 
     got = fn(*inputs)
     assert got.index.equals(inputs[0].index), spec_name
 
     for c in ("BFA", "GHA-LSS"):
         want_c = fn(*_single(makers, c))
-        if axis == "index":
+        if axis in ("index", "trailing"):
             got_c = got.xs(c, level="country")
         else:
             mask = (inputs[0]["country"] == c).to_numpy()
             got_c = got.iloc[mask]
         pd.testing.assert_frame_equal(got_c, want_c)
+
+    # Reversed country order + interleaved rows invariance
+    rev_pooled = _pool(makers, order=("GHA-LSS", "BFA"))
+    if len(rev_pooled) == 1:
+        interleaved = [pd.concat([rev_pooled[0].iloc[0::2], rev_pooled[0].iloc[1::2]])]
+    else:
+        interleaved = rev_pooled
+    rev_got = fn(*interleaved)
+    assert rev_got.index.equals(interleaved[0].index)
+    for c in ("BFA", "GHA-LSS"):
+        pd.testing.assert_frame_equal(
+            rev_got.xs(c, level="country").sort_index(),
+            fn(*_single(makers, c)).sort_index(),
+        )
 
 
 @pytest.mark.filterwarnings("ignore")
@@ -466,17 +465,56 @@ def test_row_transforms_match_independent_slices_and_preserve_index(spec_name, s
     sorted({**REDUCER_SPECS, **ROW_SPECS}.items()),
 )
 @pytest.mark.parametrize("axis", ["index", "column"])
-def test_null_country_label_is_refused(spec_name, spec, axis):
+@pytest.mark.parametrize("bad_val", [None, "   "])
+def test_null_or_blank_country_label_is_refused(spec_name, spec, axis, bad_val):
     makers, fn = spec
     frames = [f.reset_index("country") for f in _pool(makers)]
-    frames[0].iloc[0, frames[0].columns.get_loc("country")] = None
+    frames[0].iloc[0, frames[0].columns.get_loc("country")] = bad_val
     if axis == "index":
         frames = [f.set_index("country", append=True) for f in frames]
     with pytest.raises(ValueError, match="non-null"):
         fn(*frames)
 
 
-def test_rcsi_phase_ignores_country_column_when_selecting_score():
+def test_auxiliary_audit_and_summary_helpers_refuse_null_and_blank_country():
+    from lsms_library import crop_disposition, crop_valuation, quantity_audit
+
+    disp = pd.DataFrame(
+        {
+            "country": ["Mali", None],
+            "t": [WAVE, WAVE],
+            "i": ["1", "2"],
+            "use": ["sold", "sold"],
+            "u": ["Kg", "Kg"],
+            "Quantity": [10.0, 20.0],
+            "Quantity_kg": [10.0, 20.0],
+            "Response": ["yes", "yes"],
+        }
+    )
+    with pytest.raises(ValueError, match="non-null"):
+        crop_disposition.summary(disp)
+    with pytest.raises(ValueError, match="non-null"):
+        crop_valuation.sale_kg_check(disp)
+
+    food_bad = _pool(_food)[0].reset_index("country")
+    food_bad.iloc[0, food_bad.columns.get_loc("country")] = "  "
+    with pytest.raises(ValueError, match="non-null"):
+        quantity_audit.implausible_quantities(food_bad, "Quantity", table="food_acquired")
+
+    inp_bad = _pool(_inputs)[0].reset_index("country").assign(Quantity_purchased=5.0, Unit_purchased="Kg")
+    inp_bad.iloc[0, inp_bad.columns.get_loc("country")] = None
+    with pytest.raises(ValueError, match="non-null"):
+        quantity_audit.implausible_purchases(inp_bad)
+
+    crop_bad = _pool(_crop)[0].reset_index("country").assign(Quantity_kg=10.0, KgFactor=1.0)
+    crop_bad.iloc[0, crop_bad.columns.get_loc("country")] = None
+    with pytest.raises(ValueError, match="non-null"):
+        quantity_audit.survey_kg_price_factors(crop_bad)
+    with pytest.raises(ValueError, match="non-null"):
+        quantity_audit.reported_kg_factor_price_factors(crop_bad)
+
+
+def test_rcsi_phase_prefers_named_column_and_refuses_ambiguous_multi_column_frame():
     scored = T.rcsi(_pool(_coping)[0])
     as_col = scored.reset_index("country")
     assert as_col.columns[0] == "country"
@@ -484,117 +522,205 @@ def test_rcsi_phase_ignores_country_column_when_selecting_score():
     want = T.rcsi_phase(scored).reset_index("country", drop=True)
     pd.testing.assert_series_equal(got, want)
 
+    # Fully reset frame with ['country', 't', 'i', 'rCSI'] picks 'rCSI', NOT 't'!
+    full_reset = scored.reset_index()
+    assert list(full_reset.columns) == ["country", "t", "i", "rCSI"]
+    pd.testing.assert_series_equal(
+        T.rcsi_phase(full_reset),
+        want.reset_index(drop=True),
+    )
 
-def test_median_price_valuation_single_country_slice_uses_country_unit_kg():
-    crop_eth = _crop(10.0)
-    pooled = pd.concat({"Ethiopia": crop_eth}, names=["country"])
-    pooled.attrs["unit_kg"] = {"Ethiopia": {"sac": 100.0}, "Other": {"sac": 45.0}}
+    # Ambiguous multi-column frame without 'rCSI' raises ValueError
+    ambig = full_reset.rename(columns={"rCSI": "score"})
+    with pytest.raises(ValueError, match="multiple non-country columns"):
+        T.rcsi_phase(ambig)
+
+
+def test_median_price_valuation_numerical_oracle_and_kg_qty_guards():
+    # 1. Numerical oracle for Ethiopia's 100 kg Quintal via attrs['unit_kg'] on 1-country slice
+    eth_rows = pd.DataFrame(
+        [
+            dict(t=WAVE, v="100", i=f"100{h}", plot_id="p1", j="Teff", u="Quintal",
+                 Quantity=2.0, Quantity_sold=1.0, Unit_sold="Quintal", Value_sold=5000.0)
+            for h in range(3)
+        ]
+    ).set_index(["t", "v", "i", "plot_id", "j", "u"])
+    pooled = pd.concat({"Ethiopia": eth_rows}, names=["country"])
+    pooled.attrs["unit_kg"] = {"Ethiopia": {"quintal": 100.0}, "Other": {"quintal": 50.0}}
     sliced = pooled.loc[["Ethiopia"]]
     sliced.attrs = {"unit_kg": pooled.attrs["unit_kg"]}  # no scalar attrs['country']
     got = T.median_price_valuation(sliced, ["v"], threshold=2)
-    ref_in = crop_eth.copy()
-    ref_in.attrs = {"country": "Ethiopia", "unit_kg": pooled.attrs["unit_kg"]}
-    want = T.median_price_valuation(ref_in, ["v"], threshold=2)
-    pd.testing.assert_frame_equal(got.droplevel("country"), want)
+    assert np.allclose(got["_unit_price"].to_numpy(), 50.0)
+    assert np.allclose(got["Value"].to_numpy(), 100.0)
+    assert isinstance(got.attrs["sold_quantity_conversion"], dict)
+    assert "Ethiopia" not in got.attrs["sold_quantity_conversion"]  # whole-frame flat dict (GH #2138)
+
+    # 2. Explicit kg_qty guards: duplicate index, ndarray, country-as-column, and ambiguous pooled Series
+    dup_df = pd.concat([eth_rows.iloc[[0]], eth_rows.iloc[[0]], eth_rows.iloc[[1]]])
+    dup_kg = pd.Series([100.0, 200.0, 100.0], index=dup_df.index)
+    out_dup = T.median_price_valuation(dup_df, ["v"], kg_qty=dup_kg, threshold=2)
+    assert out_dup.attrs["sold_quantity_conversion"] == {"mode": "explicit", "rows": 3}
+
+    with pytest.raises(ValueError, match="duplicate index keys"):
+        T.median_price_valuation(dup_df, ["v"], kg_qty=dup_kg.iloc[[2, 0, 1]], threshold=2)
+
+    out_arr = T.median_price_valuation(eth_rows, ["v"], kg_qty=np.array([100.0, 100.0, 100.0]), threshold=2)
+    assert np.allclose(out_arr["_unit_price"].to_numpy(), 50.0)
+
+    multi_crop = pd.concat({"Ethiopia": eth_rows, "Uganda": eth_rows.assign(Value_sold=10000.0)}, names=["country"])
+    local_kg = pd.Series([100.0, 100.0, 100.0], index=eth_rows.index)
+    with pytest.raises(ValueError, match="must carry a 'country' index level"):
+        T.median_price_valuation(multi_crop, ["v"], kg_qty=local_kg, threshold=2)
+    with pytest.raises(ValueError, match="must carry a 'country' index level"):
+        T.median_price_valuation(multi_crop.reset_index("country"), ["v"], kg_qty=local_kg, threshold=2)
+
+    qual_kg = pd.concat(
+        {
+            "Ethiopia": pd.Series([100.0, 100.0, 100.0], index=eth_rows.index),
+            "Uganda": pd.Series([50.0, 50.0, 50.0], index=eth_rows.index),
+        },
+        names=["country"],
+    )
+    out_col_kg = T.median_price_valuation(
+        multi_crop.reset_index("country"), ["v"], kg_qty=qual_kg, threshold=2
+    )
+    assert np.allclose(out_col_kg["_unit_price"].iloc[:3].to_numpy(), 50.0)
+    assert np.allclose(out_col_kg["_unit_price"].iloc[3:].to_numpy(), 200.0)
 
 
 # ---------------------------------------------------------------------------
 # D4: pool_countries=True opt-ins on cross-household estimators
 # ---------------------------------------------------------------------------
 
-def test_food_kg_factors_pool_countries_cancels_currency_and_pools_container_mass():
-    """Two countries with different currency scales (1000 vs 6) share a 50 kg 'Sac'.
+def test_conversion_to_kgs_and_food_kg_factors_direct_currency_cancellation_and_provenance():
+    """Tests B1 (asymmetric support & same-wave currency cancellation), M1 (spread gate), and M2 (older rows)."""
+    asym_a = pd.DataFrame(
+        [
+            dict(t=WAVE, v="100", i=f"10000{h}", j="Rice", u="Kg", s="purchased",
+                 Quantity=1.0, Expenditure=1000.0, Quantity_kg=1.0)
+            for h in range(5)
+        ]
+    ).set_index(["t", "v", "i", "j", "u", "s"])
+    asym_b = pd.DataFrame(
+        [
+            dict(t=WAVE, v="100", i=f"10000{h}", j="Rice", u="Sac", s="purchased",
+                 Quantity=1.0, Expenditure=300.0, Quantity_kg=np.nan)
+            for h in range(5)
+        ]
+    ).set_index(["t", "v", "i", "j", "u", "s"])
+    asym = pd.concat({"BFA": asym_a, "GHA-LSS": asym_b}, names=["country"])
+    assert T.conversion_to_kgs(asym, index=["t", "i"], pool_countries=True) == {}
+    assert T.conversion_to_kgs(asym, index=["t", "i"], item_col="j", pool_countries=True) == {}
+    assert T.conversion_to_kgs(asym.reset_index("country"), index=["t", "i"], item_col="j", pool_countries=True) == {}
 
-    Give each country only 3 purchase reports (below min_reports=5 alone when pooled by wave,
-    or with min_reports=3 across two distinct waves/countries) and verify that
-    pool_countries=True cancels each country's local currency per (country, t, item)
-    and recovers 50.0 kg/Sac without currency contamination.
-    """
-    def _small_food(scale: float) -> pd.DataFrame:
+    def _country_food(scale: float, sac_kg: float) -> pd.DataFrame:
         rows = []
         for h in range(6):
             base = dict(t=WAVE, v="100", i=f"10000{h}")
-            # Baseline Kg purchases (6 reports >= min_baseline=5)
-            rows.append(
-                dict(
-                    base, j="Rice", u="Kg", s="purchased",
-                    Quantity=2.0, Expenditure=2.0 * scale,
-                )
-            )
-            # Only 3 Sac reports per country (< min_reports=5 if min_reports=5 in single wave;
-            # with min_reports=3 each country qualifies at 50 kg/Sac despite 1000 vs 6 currency!)
-            if h < 3:
-                rows.append(
-                    dict(
-                        base, j="Rice", u="Sac", s="purchased",
-                        Quantity=1.0, Expenditure=50.0 * scale,
-                    )
-                )
+            rows.append(dict(base, j="Rice", u="Kg", s="purchased", Quantity=2.0, Expenditure=2.0 * scale))
+            rows.append(dict(base, j="Rice", u="Sac", s="purchased", Quantity=1.0, Expenditure=sac_kg * scale))
+            mult = 10.0 if h >= 3 else 1.0
+            rows.append(dict(base, j="Beans", u="Kg", s="purchased", Quantity=1.0, Expenditure=1.0 * scale * mult))
+            rows.append(dict(base, j="Beans", u="Tin", s="purchased", Quantity=1.0, Expenditure=5.0 * scale))
         return pd.DataFrame(rows).set_index(["t", "v", "i", "j", "u", "s"])
 
-    # Country A has 50 kg Sac at 1000 XOF/kg; Country B has NO Kg baseline of its own in wave 2,
-    # only 1 unpriced Sac row that borrows the pooled 50 kg/Sac factor under pool_countries=True!
-    a = _small_food(1000.0)
-    b = pd.DataFrame(
-        [
-            dict(t="2020-21", v="100", i="100000", j="Rice", u="Kg", s="purchased",
-                 Quantity=1.0, Expenditure=6.0),
-            dict(t="2020-21", v="100", i="100000", j="Rice", u="Sac", s="produced",
-                 Quantity=2.0, Expenditure=np.nan),
-        ]
-    ).set_index(["t", "v", "i", "j", "u", "s"])
-    pooled = pd.concat({"BFA": a, "GHA-LSS": b}, names=["country"])
+    pooled_1 = pd.concat({"BFA": _country_food(1000.0, 50.0), "GHA-LSS": _country_food(6.0, 52.0)}, names=["country"])
+    pooled_2 = pd.concat({"BFA": _country_food(1000.0, 50.0), "GHA-LSS": _country_food(60.0, 52.0)}, names=["country"])
 
-    separate = T.food_kg_factors(pooled, min_reports=3, pool_countries=False)
-    assert np.isnan(
-        float(separate.loc[("GHA-LSS", "2020-21", "100", "100000", "Rice", "Sac", "produced"), "kg_per_unit"])
+    for idx_arg in (["t", "i"], ["country", "t", "i"]):
+        item_map_1 = T.conversion_to_kgs(pooled_1, index=idx_arg, item_col="j", pool_countries=True)
+        item_map_2 = T.conversion_to_kgs(pooled_2, index=idx_arg, item_col="j", pool_countries=True)
+        assert np.isclose(item_map_1[("Rice", "Sac")], 51.0)
+        assert np.isclose(item_map_2[("Rice", "Sac")], 51.0)
+        unit_map_1 = T.conversion_to_kgs(pooled_1, index=idx_arg, item_col=None, pool_countries=True)
+        unit_map_2 = T.conversion_to_kgs(pooled_2, index=idx_arg, item_col=None, pool_countries=True)
+        assert np.isclose(unit_map_1["Sac"], unit_map_2["Sac"])
+
+    col_map = T.conversion_to_kgs(pooled_1.reset_index("country"), index=["t", "i"], item_col="j", pool_countries=True)
+    assert np.isclose(col_map[("Rice", "Sac")], 51.0)
+
+    fkf = T.food_kg_factors(pooled_1, baseline_max_spread=2.0, pool_countries=True)
+    beans_tin = fkf.xs("Beans", level="j").xs("Tin", level="u")
+    assert bool(beans_tin["baseline_refused_spread"].all())
+    assert fkf.attrs["kg_factor_baseline_gate"]["rows_refused"] == len(beans_tin)
+
+    nsu_a = _country_food(1000.0, 50.0).assign(
+        Quantity_kg=1.0, Derivation="BFA::food_acquired::nsu-national-unit-weight"
     )
-
-    shared = T.food_kg_factors(pooled, min_reports=3, pool_countries=True)
-    val = float(
-        shared.loc[("GHA-LSS", "2020-21", "100", "100000", "Rice", "Sac", "produced"), "kg_per_unit"]
+    nsu_b_old = _country_food(6.0, 52.0).assign(Quantity_kg=np.nan, Derivation=pd.NA)
+    nsu_b_new = nsu_b_old.rename(index={WAVE: "2020-21"}, level="t").assign(
+        Quantity_kg=1.0, Derivation="GHA::food_acquired::nsu-national-unit-weight"
     )
-    assert np.isclose(val, 50.0)
-
-    # Also works when country is a column and preserves input index
-    as_col = pooled.reset_index("country")
-    shared_col = T.food_kg_factors(as_col, min_reports=3, pool_countries=True)
-    assert shared_col.index.equals(as_col.index)
-    assert np.isclose(shared_col["kg_per_unit"].to_numpy(), shared["kg_per_unit"].to_numpy(), equal_nan=True).all()
+    nsu_pooled = pd.concat({"BFA": nsu_a, "GHA-LSS": pd.concat([nsu_b_old, nsu_b_new])}, names=["country"])
+    older_mask, _ = T._rows_older_than_their_table(nsu_pooled)
+    assert older_mask is not None
+    assert not older_mask[: len(nsu_a)].any()
+    assert older_mask[len(nsu_a) : len(nsu_a) + len(nsu_b_old)].all()
+    assert not older_mask[len(nsu_a) + len(nsu_b_old) :].any()
 
 
 def test_food_acquired_valued_pool_countries_keeps_households_and_clusters_apart():
-    """Under pool_countries=True, own_price and sub-national v stay country-scoped while national pools."""
-    # Common currency (e.g. XOF across BFA & CIV):
-    # BFA h0 buys Rice in Kg at 400 XOF and has no produced row;
-    # CIV h0 (same t, v='100', i='100000'!) only has produced Rice in Kg and NO purchase in CIV.
-    rows_bfa = [
-        dict(t=WAVE, v="100", i=f"10000{h}", j="Rice", u="Kg", s="purchased",
-             Quantity=1.0, Expenditure=400.0)
-        for h in range(4)
-    ]
-    rows_civ = [
-        dict(t=WAVE, v="100", i="100000", j="Rice", u="Kg", s="produced",
-             Quantity=3.0, Expenditure=np.nan),
-    ]
-    bfa = pd.DataFrame(rows_bfa).set_index(["t", "v", "i", "j", "u", "s"])
-    civ = pd.DataFrame(rows_civ).set_index(["t", "v", "i", "j", "u", "s"])
+    """Tests threshold=10 village non-merging (6+6 >= 10), purchase_gap_median 3-other-HH rule, and fill columns."""
+    bfa_rows = (
+        [dict(t=WAVE, v="100", i=f"1000{h:02d}", j="Maize", u="Kg", s="purchased", Quantity=1.0, Expenditure=400.0) for h in range(6)]
+        + [dict(t=WAVE, v="200", i=f"2000{h:02d}", j="Maize", u="Kg", s="purchased", Quantity=1.0, Expenditure=400.0) for h in range(10)]
+        + [dict(t=WAVE, v="100", i="199999", j="Maize", u="Kg", s="produced", Quantity=1.0, Expenditure=np.nan)]
+        + [dict(t=WAVE, v="100", i=f"10000{h}", j="Rice", u="Kg", s="purchased", Quantity=1.0, Expenditure=500.0) for h in range(3)]
+    )
+    civ_rows = (
+        [dict(t=WAVE, v="100", i=f"1000{h:02d}", j="Maize", u="Kg", s="purchased", Quantity=1.0, Expenditure=800.0) for h in range(6)]
+        + [dict(t=WAVE, v="200", i=f"2000{h:02d}", j="Maize", u="Kg", s="purchased", Quantity=1.0, Expenditure=1000.0) for h in range(10)]
+        + [dict(t=WAVE, v="100", i="199999", j="Maize", u="Kg", s="produced", Quantity=1.0, Expenditure=np.nan)]
+        + [dict(t=WAVE, v="100", i="100000", j="Rice", u="Kg", s="purchased", Quantity=2.0, Expenditure=np.nan)]
+        + [dict(t=WAVE, v="100", i="100000", j="Rice", u="Kg", s="produced", Quantity=3.0, Expenditure=np.nan)]
+    )
+    bfa = pd.DataFrame(bfa_rows).set_index(["t", "v", "i", "j", "u", "s"])
+    civ = pd.DataFrame(civ_rows).set_index(["t", "v", "i", "j", "u", "s"])
     pooled = pd.concat({"BFA": bfa, "CIV": civ}, names=["country"])
 
-    # 1. own_price under pool_countries=True MUST NOT treat BFA's (100, 100000) as CIV's own household!
+    geo = pd.DataFrame(
+        {"District": ["D1", "D2", "D1", "D2"], "Region": ["R1", "R1", "R1", "R1"]},
+        index=pd.MultiIndex.from_tuples(
+            [("BFA", WAVE, "100"), ("BFA", WAVE, "200"), ("CIV", WAVE, "100"), ("CIV", WAVE, "200")],
+            names=["country", "t", "v"],
+        ),
+    )
+
     own_pooled = T.food_acquired_valued(pooled, "own_price", pool_countries=True)
-    assert own_pooled.xs("CIV", level="country")["ValuationSource"].iloc[0] == "none"
+    assert own_pooled.loc[("CIV", WAVE, "100", "100000", "Rice", "Kg", "produced"), "ValuationSource"] == "none"
 
-    # 2. median_price under threshold=10 (so BFA's 4 rows in v='100' don't clear v threshold=10,
-    #    falling through to national): default pool_countries=False leaves CIV unvalued ('none'),
-    #    whereas pool_countries=True values CIV from the cross-country fallback at 400 * 3 = 1200!
-    med_sep = T.food_acquired_valued(pooled, "median_price", threshold=10, pool_countries=False)
-    assert med_sep.xs("CIV", level="country")["ValuationSource"].iloc[0] == "none"
+    med_pool = T.food_acquired_valued(pooled, "median_price", geo=geo, threshold=10, pool_countries=True)
+    assert np.isclose(
+        float(med_pool.loc[("BFA", WAVE, "100", "199999", "Maize", "Kg", "produced"), "Expenditure"]),
+        400.0,
+    )
+    assert np.isclose(
+        float(med_pool.loc[("CIV", WAVE, "100", "199999", "Maize", "Kg", "produced"), "Expenditure"]),
+        1000.0,
+    )
 
-    med_pool = T.food_acquired_valued(pooled, "median_price", threshold=10, pool_countries=True)
-    civ_row = med_pool.xs("CIV", level="country").iloc[0]
-    assert civ_row["ValuationSource"] == "median_price"
-    assert np.isclose(civ_row["Expenditure"], 1200.0)
+    gap_sep = T.food_acquired_valued(pooled, "purchase_gap_median", geo=geo, pool_countries=False)
+    assert gap_sep.loc[("CIV", WAVE, "100", "100000", "Rice", "Kg", "purchased"), "ValuationSource"] == "none"
+    fills_sep = T.purchase_gap_fill_columns(gap_sep)
+    assert set(fills_sep) == {"Filled_v", "Filled_District", "Filled_Region", "Filled_national"}
+
+    gap_pool = T.food_acquired_valued(pooled, "purchase_gap_median", geo=geo, pool_countries=True)
+    civ_gap = gap_pool.loc[("CIV", WAVE, "100", "100000", "Rice", "Kg", "purchased")]
+    assert civ_gap["ValuationSource"] == "purchase_gap_median"
+    assert civ_gap["valuation_level"] == "pooled"
+    assert int(civ_gap["valuation_households"]) == 3
+    assert np.isclose(float(civ_gap["Expenditure"]), 1000.0)
+    assert gap_pool.attrs["valuation_pool_countries"] is True
+    fills_pool = T.purchase_gap_fill_columns(gap_pool)
+    assert "Filled_pooled" in fills_pool
+    assert np.isclose(float(fills_pool["Filled_pooled"].sum()), 1000.0)
+
+    two_donor_pooled = pooled.drop(index=("BFA", WAVE, "100", "100002", "Rice", "Kg", "purchased"))
+    gap_two = T.food_acquired_valued(two_donor_pooled, "purchase_gap_median", geo=geo, pool_countries=True)
+    assert gap_two.loc[("CIV", WAVE, "100", "100000", "Rice", "Kg", "purchased"), "ValuationSource"] == "none"
+
+    mixed_i = pd.DataFrame({"country": ["BFA", "BFA", "BFA"], "i": [1, "1", "2"]})
+    assert len(set(T._household_codes(mixed_i))) == 3
 
 
 def test_median_price_valuation_pool_countries_scopes_clusters_and_pools_fallback():
@@ -605,8 +731,6 @@ def test_median_price_valuation_pool_countries_scopes_clusters_and_pools_fallbac
             for h in range(4)
         ]
     ).set_index(["t", "v", "i", "plot_id", "j", "u"])
-    # CIV shares v='100', has 4 sales at 500 on Maize (clears threshold=3 in its OWN v='100'!),
-    # plus 1 unsold Millet row that has no CIV donors at all (only BFA has a Millet donor at 700).
     bfa_millet = pd.DataFrame(
         [
             dict(t=WAVE, v="100", i="100009", plot_id="p1", j="Millet", u="Kg",
@@ -630,7 +754,6 @@ def test_median_price_valuation_pool_countries_scopes_clusters_and_pools_fallbac
     assert np.isnan(float(sep.loc[("CIV", WAVE, "100", "100000", "p2", "Millet", "Kg"), "Value"]))
 
     shared = T.median_price_valuation(pooled, ["v"], threshold=3, pool_countries=True)
-    # Maize in BFA v='100' stays 300/kg and CIV v='100' stays 500/kg (clusters did NOT merge!)
     assert np.isclose(
         float(shared.loc[("BFA", WAVE, "100", "100000", "p1", "Maize", "Kg"), "_unit_price"]),
         300.0,
@@ -639,21 +762,42 @@ def test_median_price_valuation_pool_countries_scopes_clusters_and_pools_fallbac
         float(shared.loc[("CIV", WAVE, "100", "100000", "p1", "Maize", "Kg"), "_unit_price"]),
         500.0,
     )
-    # Unsold CIV Millet borrows BFA's 700/kg at the cross-country fallback (2 kg * 700 = 1400)
     assert np.isclose(
         float(shared.loc[("CIV", WAVE, "100", "100000", "p2", "Millet", "Kg"), "Value"]),
         1400.0,
     )
 
 
-def test_asset_index_pool_countries_keeps_colliding_households_distinct():
-    pooled = _pool(_assets)[0]  # 14 colliding (t, i) households in BFA (Quantity) & GHA-LSS (Value)
-    sep = T.asset_index(pooled, pool_countries=False)
-    out = T.asset_index(pooled, pool_countries=True)
-    assert out.index.names == ["country", "t", "i"]
-    assert len(out) == 28  # 14 BFA + 14 GHA-LSS, zero households merged!
-    assert np.isclose(float(out["Asset_index"].mean()), 0.0, atol=1e-10)
-    assert not out.equals(sep)
+def test_asset_index_pool_countries_ownership_rules_and_categorical_index():
+    countryless_nan_q = _assets(1000.0).assign(Quantity=np.nan, Value=100.0)
+    empty_out = T.asset_index(countryless_nan_q)
+    assert empty_out.empty
+    assert list(empty_out.index.names) == ["t", "i"]
+
+    bfa_q = _assets(1000.0)[["Quantity"]]
+    civ_pres = _assets(1000.0)[[]].iloc[:18]
+    pooled_pres = pd.concat({"BFA": bfa_q, "CIV": civ_pres}, names=["country"])
+    out_pres = T.asset_index(pooled_pres, pool_countries=True)
+    assert set(out_pres.index.get_level_values("country")) == {"BFA", "CIV"}
+
+    manual_rows = []
+    for (c, t_val, i_val, j_val), row in pooled_pres.iterrows():
+        own = (1 if (row["Quantity"] > 0) else 0) if c == "BFA" else 1
+        manual_rows.append(dict(t=t_val, i=f"{c}:{i_val}", j=j_val, Quantity=float(own)))
+    manual_df = pd.DataFrame(manual_rows).set_index(["t", "i", "j"])
+    oracle = T.asset_index(manual_df)
+    for (c, t_val, i_val), score in out_pres["Asset_index"].items():
+        assert np.isclose(float(score), float(oracle.loc[(t_val, f"{c}:{i_val}"), "Asset_index"]))
+
+    cat_idx = pooled_pres.index.set_levels(
+        pd.CategoricalIndex(pooled_pres.index.levels[0], categories=["BFA", "CIV", "UNUSED"]),
+        level="country",
+    )
+    pooled_cat = pooled_pres.copy()
+    pooled_cat.index = cat_idx
+    out_cat = T.asset_index(pooled_cat, pool_countries=True)
+    assert "UNUSED" not in set(out_cat.index.get_level_values("country").astype(str))
+    assert len(out_cat) == len(out_pres)
 
 
 @pytest.mark.parametrize(
@@ -675,45 +819,55 @@ def test_pool_countries_requires_bool(call):
 # C4: visualizations.lorenz_curve & population_pyramid country/currency rules
 # ---------------------------------------------------------------------------
 
-def test_lorenz_curve_by_country_preserves_colliding_households_on_long_and_hh_frames():
+def test_lorenz_curve_by_country_matches_independent_country_curves_exactly():
     mpl = pytest.importorskip("matplotlib")
     mpl.use("Agg")
     import matplotlib.pyplot as plt
 
-    pooled_food = pd.concat(
-        {
-            "BFA": _food(1000.0).assign(currency="XOF").set_index("currency", append=True),
-            "GHA-LSS": _food(6.0).assign(currency="GHS").set_index("currency", append=True),
-        },
-        names=["country"],
-    )
-    # 1. Item-grain Feature('food_expenditures')-shaped frame with by='country' succeeds
-    #    despite colliding (t, i) and distinct per-country currencies (each curve is its own currency).
+    bfa_food = _food(1000.0).assign(currency="XOF").set_index("currency", append=True)
+    gha_food = _food(6.0).assign(currency="GHS").set_index("currency", append=True)
+    pooled_food = pd.concat({"BFA": bfa_food, "GHA-LSS": gha_food}, names=["country"])
+
     ax1 = visualizations.lorenz_curve(
         pooled_food[["Expenditure"]], per="household", weights=False, by="country"
     )
-    labels1 = [line.get_label() for line in ax1.lines if not line.get_label().startswith("_")]
-    assert len(labels1) == 2
-    assert any(lbl.startswith("BFA,") for lbl in labels1)
-    assert any(lbl.startswith("GHA-LSS,") for lbl in labels1)
+    drawn = {
+        line.get_label().split(",")[0]: (line.get_xdata(), line.get_ydata(), line.get_label())
+        for line in ax1.lines
+        if not line.get_label().startswith("_")
+    }
+    assert set(drawn) == {"BFA", "GHA-LSS"}
+
+    for cname, single_df in (("BFA", bfa_food), ("GHA-LSS", gha_food)):
+        ax_s = visualizations.lorenz_curve(single_df[["Expenditure"]], per="household", weights=False)
+        fx, fy = ax_s.lines[1].get_xdata(), ax_s.lines[1].get_ydata()
+        np.testing.assert_allclose(drawn[cname][0], fx, atol=1e-12)
+        np.testing.assert_allclose(drawn[cname][1], fy, atol=1e-12)
+        plt.close(ax_s.figure)
     plt.close(ax1.figure)
 
-    # 2. Household-grain frame with colliding (t, i) across countries + by='country'
-    hh_bfa = pd.DataFrame(
-        {"t": WAVE, "i": [f"10000{h}" for h in range(6)], "Expenditure": [100.0 * (h + 1) for h in range(6)], "size": 4}
-    ).set_index(["t", "i"])
-    hh_gha = pd.DataFrame(
-        {"t": WAVE, "i": [f"10000{h}" for h in range(6)], "Expenditure": [10.0 * (h + 1) ** 2 for h in range(6)], "size": 3}
-    ).set_index(["t", "i"])
-    hh_pooled = pd.concat({"BFA": hh_bfa, "GHA-LSS": hh_gha}, names=["country"])
+    multi_wave = pd.concat(
+        [
+            pooled_food[["Expenditure"]].reset_index("t"),
+            pooled_food[["Expenditure"]]
+            .reset_index("t")
+            .assign(t="2014-15")
+            .rename(index={"XOF": "OLD1", "GHS": "OLD2"}, level="currency"),
+        ]
+    )
+    ax_col_t = visualizations.lorenz_curve(
+        multi_wave, wave=WAVE, per="household", weights=False, by="country"
+    )
+    drawn_col_t = {
+        line.get_label().split(",")[0]: (line.get_xdata(), line.get_ydata())
+        for line in ax_col_t.lines
+        if not line.get_label().startswith("_")
+    }
+    np.testing.assert_allclose(drawn_col_t["BFA"][1], drawn["BFA"][1], atol=1e-12)
+    plt.close(ax_col_t.figure)
 
-    ax2 = visualizations.lorenz_curve(hh_pooled, weights=False, by="country")
-    labels2 = [line.get_label() for line in ax2.lines if not line.get_label().startswith("_")]
-    assert len(labels2) == 2
-    plt.close(ax2.figure)
 
-
-def test_lorenz_curve_refuses_mixed_currencies_and_supports_common_numeraire_pooling():
+def test_lorenz_curve_currency_verification_and_pooling_guards():
     mpl = pytest.importorskip("matplotlib")
     mpl.use("Agg")
     import matplotlib.pyplot as plt
@@ -725,59 +879,112 @@ def test_lorenz_curve_refuses_mixed_currencies_and_supports_common_numeraire_poo
         {"t": WAVE, "i": [f"10000{h}" for h in range(5)], "Expenditure": [50.0 * (h + 1) for h in range(5)]}
     ).set_index(["t", "i"])
 
-    # Mixed currencies ('UGX' vs 'XOF') refused even under pool_countries=True
-    mixed = pd.concat(
-        {
-            "Uganda": hh_a.assign(currency="UGX"),
-            "Mali": hh_b.assign(currency="XOF"),
-        },
+    for frame in (
+        pd.concat({"Uganda": hh_a.assign(currency="UGX"), "Mali": hh_b.assign(currency="XOF")}, names=["country"]),
+        pd.concat({"Uganda": hh_a, "Mali": hh_b}, names=["country"]),
+    ):
+        with pytest.raises(ValueError, match="multiple currencies"):
+            visualizations.lorenz_curve(frame, per="household", weights=False, pool_countries=True)
+
+    blank_curr = pd.concat(
+        {"Ethiopia": hh_a.assign(Currency="ETB"), "Uganda": hh_b.assign(Currency="   ")},
         names=["country"],
     )
-    with pytest.raises(ValueError, match="multiple currencies"):
-        visualizations.lorenz_curve(mixed, per="household", weights=False, pool_countries=True)
+    with pytest.raises(ValueError, match="unlabelled/missing-currency"):
+        visualizations.lorenz_curve(blank_curr, per="household", weights=False, pool_countries=True)
 
-    # Even on a country-less frame, mixing currencies on one curve raises ValueError
-    single_mixed = pd.DataFrame(
+    partial_na_long = pd.DataFrame(
         {
-            "t": [WAVE, WAVE, WAVE],
-            "i": ["h1", "h2", "h3"],
-            "Expenditure": [100.0, 200.0, 300.0],
-            "currency": ["UGX", "XOF", "UGX"],
+            "country": ["Uganda", "Uganda", "Mali", "Mali"],
+            "t": [WAVE, WAVE, WAVE, WAVE],
+            "i": ["1001", "1001", "1001", "1002"],
+            "j": ["Rice", "Beans", "Rice", "Rice"],
+            "Expenditure": [100.0, 900.0, 200.0, 400.0],
+            "currency": ["USD-real-2017", pd.NA, "USD-real-2017", "USD-real-2017"],
         }
-    ).set_index(["t", "i"])
-    with pytest.raises(ValueError, match="multiple currencies"):
-        visualizations.lorenz_curve(single_mixed, per="household", weights=False)
+    ).set_index(["country", "t", "i", "j"])
+    with pytest.raises(ValueError, match="unlabelled/missing-currency"):
+        visualizations.lorenz_curve(partial_na_long, per="household", weights=False, pool_countries=True)
 
-    # Missing currency column under pool_countries=True on multi-country frame is refused
-    no_curr = pd.concat({"Uganda": hh_a, "Mali": hh_b}, names=["country"])
-    with pytest.raises(ValueError, match="currency"):
-        visualizations.lorenz_curve(no_curr, per="household", weights=False, pool_countries=True)
-
-    # Shared converted currency ('USD-real-2017') under pool_countries=True draws all 10 distinct
-    # (country, i, t) households without merging colliding (t, i)!
-    usd = pd.concat(
-        {
-            "Uganda": hh_a.assign(currency="USD-real-2017"),
-            "Mali": hh_b.assign(currency="USD-real-2017"),
-        },
+    lcu_bad = pd.concat(
+        {"Uganda": hh_a.assign(currency="LCU-real-2017"), "Mali": hh_b.assign(currency="LCU-real-2017")},
         names=["country"],
     )
-    ax = visualizations.lorenz_curve(usd, per="household", weights=False, pool_countries=True)
-    fig_texts = " ".join(t.get_text() for t in ax.figure.texts + ax.texts)
-    assert "10 households" in fig_texts
+    with pytest.raises(ValueError, match="deflates each country's own local currency"):
+        visualizations.lorenz_curve(lcu_bad, per="household", weights=False, pool_countries=True)
+
+    lcu_ok = pd.concat(
+        {"Mali": hh_a.assign(currency="LCU-real-2017"), "Niger": hh_b.assign(currency="LCU-real-2017")},
+        names=["country"],
+    )
+    ax_lcu = visualizations.lorenz_curve(lcu_ok, per="household", weights=False, pool_countries=True)
+    plt.close(ax_lcu.figure)
+
+    xof_shared = pd.concat({"Mali": hh_a, "Niger": hh_b}, names=["country"])
+    ax_xof = visualizations.lorenz_curve(xof_shared, per="household", weights=False, pool_countries=True)
+    assert "10 households" in " ".join(t.get_text() for t in ax_xof.figure.texts + ax_xof.texts)
+    plt.close(ax_xof.figure)
+
+    attrs_usd = pd.concat({"Uganda": hh_a.copy(), "Mali": hh_b.copy()}, names=["country"])
+    attrs_usd.attrs["currency"] = "USD-real-2017"
+    ax_attr = visualizations.lorenz_curve(attrs_usd, per="household", weights=False, pool_countries=True)
+    assert "10 households" in " ".join(t.get_text() for t in ax_attr.figure.texts + ax_attr.texts)
+    plt.close(ax_attr.figure)
+
+    conv_fx = pd.concat({"Uganda": hh_a.copy(), "Mali": hh_b.copy()}, names=["country"])
+    conv_fx.attrs["conversion"] = {"to": "FX", "source": "lsms_library/conversion/conversion_factors.org"}
+    ax_conv = visualizations.lorenz_curve(conv_fx, per="household", weights=False, pool_countries=True)
+    assert "10 households" in " ".join(t.get_text() for t in ax_conv.figure.texts + ax_conv.texts)
+    plt.close(ax_conv.figure)
+
+    conv_conflict = conv_fx.copy()
+    conv_conflict.attrs = {"currency": "XOF", "conversion": {"to": "FX"}}
+    with pytest.raises(ValueError, match="conflicting currency"):
+        visualizations.lorenz_curve(conv_conflict, per="household", weights=False, pool_countries=True)
+
+    bool_curr = pd.concat({"Uganda": hh_a.assign(currency=False), "Mali": hh_b.assign(currency=False)}, names=["country"])
+    with pytest.raises(ValueError, match="string currency code"):
+        visualizations.lorenz_curve(bool_curr, per="household", weights=False, pool_countries=True)
+
+
+def test_population_pyramid_wave_slicing_and_multi_country_by_guards():
+    mpl = pytest.importorskip("matplotlib")
+    mpl.use("Agg")
+    import matplotlib.pyplot as plt
+
+    eth_r = _roster(1.0).rename(index={WAVE: "2021-22"}, level="t")
+    uga_r = _roster(2.0).rename(index={WAVE: "2019-20"}, level="t")
+    staggered = pd.concat({"Ethiopia": eth_r, "Uganda": uga_r}, names=["country"])
+    with pytest.raises(ValueError, match="holds 2 countries"):
+        visualizations.population_pyramid(staggered, weights=False)
+
+    three = pd.concat(
+        {"BFA": _roster(1.0), "GHA-LSS": _roster(2.0), "CIV": _roster(3.0)},
+        names=["country"],
+    )
+    with pytest.raises(ValueError, match="holds 3 values"):
+        visualizations.population_pyramid(three, weights=False, by="country")
+
+    ax = visualizations.population_pyramid(
+        three, weights=False, by=("country", ["BFA", "GHA-LSS"])
+    )
+    expected_n = len(_roster(1.0)) + len(_roster(2.0))
+    subtitle_texts = " ".join(t.get_text() for t in ax.texts)
+    assert f"{expected_n:,} people" in subtitle_texts
     plt.close(ax.figure)
 
 
-def test_charts_refuse_null_country_labels():
+def test_charts_refuse_null_and_blank_country_labels():
     mpl = pytest.importorskip("matplotlib")
     mpl.use("Agg")
 
-    r = _pool(_roster)[0].reset_index("country")
-    r.iloc[0, r.columns.get_loc("country")] = None
-    with pytest.raises(ValueError, match="non-null"):
-        visualizations.population_pyramid(r, weights=False, by="country")
+    for bad in (None, "  "):
+        r = _pool(_roster)[0].reset_index("country")
+        r.iloc[0, r.columns.get_loc("country")] = bad
+        with pytest.raises(ValueError, match="non-null"):
+            visualizations.population_pyramid(r, weights=False, by="country")
 
-    f = _pool(_food)[0].reset_index("country")
-    f.iloc[0, f.columns.get_loc("country")] = None
-    with pytest.raises(ValueError, match="non-null"):
-        visualizations.lorenz_curve(f, per="household", weights=False, by="country")
+        f = _pool(_food)[0].reset_index("country")
+        f.iloc[0, f.columns.get_loc("country")] = bad
+        with pytest.raises(ValueError, match="non-null"):
+            visualizations.lorenz_curve(f, per="household", weights=False, by="country")

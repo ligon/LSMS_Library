@@ -1169,6 +1169,9 @@ def implausible_purchases(df: Any) -> np.ndarray:
     row.  Its own function because the purchase screen judges a purchase in the
     unit it was BOUGHT in (#1739), not in the row's ``u``.
     """
+    from ._pooled import country_codes, has_country
+    if isinstance(df, pd.DataFrame) and has_country(df):
+        country_codes(df, "implausible_purchases")
     screened = _purchase_cells(df, ("high",))
     if screened is None:
         return np.zeros(len(df) if isinstance(df, pd.DataFrame) else 0, dtype=bool)
@@ -1412,6 +1415,9 @@ def implausible_quantities(df: Any, column: str, *, table: str,
     if table == "plot_inputs" and column == "Quantity_purchased":
         raise ValueError("implausible_quantities: plot_inputs.Quantity_purchased "
                          "uses its own screen; call implausible_purchases or audit_quantities")
+    from ._pooled import country_codes, has_country
+    if isinstance(df, pd.DataFrame) and has_country(df):
+        country_codes(df, "implausible_quantities")
     if table == "crop_production" and column in {"Quantity_sold", "Sale_price"}:
         raise ValueError(f"implausible_quantities: crop_production.{column} "
                          "uses its own screen; call audit_quantities")
@@ -1795,6 +1801,9 @@ def survey_kg_price_factors(df: Any) -> pd.DataFrame | None:
     """
     if not isinstance(df, pd.DataFrame) or df.empty:
         return None
+    from ._pooled import country_codes, has_country
+    if has_country(df):
+        country_codes(df, "survey_kg_price_factors")
     if any(c not in df.columns
            for c in ("Quantity", "Quantity_kg", "Quantity_sold", "Value_sold")):
         return None
@@ -2086,6 +2095,9 @@ def reported_kg_factor_price_factors(df: Any) -> pd.DataFrame | None:
     """
     if not isinstance(df, pd.DataFrame) or df.empty:
         return None
+    from ._pooled import country_codes, has_country
+    if has_country(df):
+        country_codes(df, "reported_kg_factor_price_factors")
     if any(c not in df.columns
            for c in ("Quantity", "KgFactor", "Quantity_sold", "Value_sold")):
         return None

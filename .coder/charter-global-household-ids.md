@@ -16,7 +16,7 @@ Pooling countries via `Feature('table')()` produces frames whose local household
 ## §1 Scope & non-goals
 
 **In scope:**
-- **PR 1 (Part A):** Uniform `country`-preserving grouping and per-country default estimator partitioning (with `pool_countries=False` opt-in kept open per `D4`) across all remaining functions in `lsms_library/transformations.py` and `lsms_library/visualizations.py`, plus `tests/test_pooled_country_collision_invariance.py`.
+- **PR 1 (Part A):** Uniform `country`-preserving grouping and per-country default estimator partitioning (`pool_countries=False` by default, with `pool_countries=True` opt-ins kept open per `D4`) across all remaining functions in `lsms_library/transformations.py` and `lsms_library/visualizations.py`, plus `tests/test_pooled_country_collision_invariance.py`.
 - **PR 2 (Part 2C, `D2-staged` + `D3`):** Bijective `Country Prefixes` registry in `lsms_library/data_info.yml`, public `country_prefix` / `country_from_prefix` / `qualify_ids` / `unqualify_ids` helpers, opt-in idempotent read-time qualification (`qualify_ids=` on `Country` & `Feature` + `LSMS_QUALIFY_IDS` env var), prefix compatibility in `_parcel_from_crop_plot`, `conversion.convert`, and `diagnostics.check_panel_consistency`, `demands.prepare_demand_inputs(..., pool_countries=True)`, and updating GH #2430 with the composite `<PREFIX>:<origin>[_sN|_hN]` grammar.
 
 **Out of scope / non-goals:**
