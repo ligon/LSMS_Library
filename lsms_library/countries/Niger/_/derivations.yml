@@ -263,22 +263,28 @@ Niger::community_prices::inferred-grams:
   waves: ['2011-12', '2014-15']
   columns: [u]
   rule: >-
-    Serve Gramme in place of Kg on 20 reviewed first-entry readings per
-    wave. Keep Price and Quantity as recorded. The variety is sold by the
+    Serve Gramme in place of Kg on 20 reviewed 2011-12 readings and
+    20 and 43 readings in the two 2014-15 visits respectively.
+    Keep Price and Quantity as recorded. The variety is sold by the
     kilo, the recorded weight is between 500 and 2000 excluding 999, and
     the quoted price lies within the observed range for one kilogram of
-    that variety in that visit. Check the reviewed slots and answers before
-    changing any unit. In 2014-15 apply the inference separately to each
-    slot sharing cs07q03. The inputs return the original unit and source
-    fields keyed by t, v, variety, visit and obs.
+    that variety in that visit. The 43 also match a one-kg price in another
+    community and a gram quote within 10% in price and weight.
+    Check the reviewed slots and answers before changing any unit.
+    In 2014-15 apply the inference separately to each slot sharing a unit.
+    The inputs return the original unit and source fields keyed by t, v,
+    variety, visit and obs. The unit code in 2014-15 is cs07q03 in visit 1
+    and CS07Q03 in visit 2.
   function: lsms_library.countries.Niger._.niger:derive_cs07_inferred_grams
   inputs: lsms_library.countries.Niger._.niger:inputs_cs07_inferred_grams
   raw_variables: [grappe, numquest, cs07q01, cs07q02, cs07q03, cs07q04, cs07q05,
-                  cs07q06, cs07q07, cs07q08, cs07q09, cs07q10, cs07q11]
+                  cs07q06, cs07q07, cs07q08, cs07q09, cs07q10, cs07q11,
+                  CS07Q01, CS07Q02, CS07Q03, CS07Q04, CS07Q05, CS07Q06,
+                  CS07Q07, CS07Q08, CS07Q09]
   assumptions:
     - text: >-
         The one-kilogram quotes for the same variety in the same passage
-        give a comparison price for each of the 40 weights.
+        give a comparison price for each of the 83 weights.
       basis: derived-from-data
       evidence: 'Niger/_/CONTENTS.org, GH #2335, comparison within CS07.'
     - text: >-
@@ -298,7 +304,9 @@ Niger::community_prices::first-entry-of-duplicate:
   rows: 0
   rule: >-
     A CS07 (grappe, variety, passage) entered twice is served from its FIRST
-    entry: file order in 2011-12 passage 2, numquest in 2014-15.  A slot of the
+    entry: file order in 2011-12 passage 2, numquest in 2014-15 passage 1.
+    In 2014-15 passage 2 the two forms have no established duplicate status.
+    Both are served with separate obs ranges and a null flag (#2335). A slot of the
     second entry that repeats a first-entry row in every served column is a copy
     (134 rows).  A slot that repeats none (30 rows: 2011-12 15, 2014-15 15) is
     not served, and every served row of that record carries
@@ -312,11 +320,11 @@ Niger::community_prices::first-entry-of-duplicate:
                   cs07q06, cs07q07, cs07q08, cs07q09, cs07q10, cs07q11]
   assumptions:
     - text: >-
-        a second source record of one (grappe, variety, passage) is a duplicate
-        entry of one questionnaire, not a second reading.  2011-12 passage 2
+        The second source records described here duplicate one questionnaire.
+        2011-12 passage 2
         ships 150 of its 232 grappes as two contiguous 90-row blocks, 13,478 of
-        the second block's 13,500 rows byte-identical to the first; 2014-15
-        grappe 212 has two numquest that agree on the obs-1 Price of all 67
+        the second block's 13,500 rows byte-identical to the first. In 2014-15
+        passage 1 two numquest agree on the obs-1 Price of all 67
         varieties both price.
       basis: modelling-choice
       evidence: >-

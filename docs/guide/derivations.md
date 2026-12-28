@@ -174,6 +174,23 @@ Three things to know about that frame:
   `validate='1:1'`.
 - **Nothing is cached.** It is slow and exact, every time.
 
+**Niger community prices.** The original unit for each inferred gram
+reading is available alongside the quoted weight and price.
+
+```python
+key = 'Niger::community_prices::inferred-grams'
+raw = ll.Country('Niger').derivation_inputs(key, wave='2014-15')
+```
+
+Join these rows on `t, v, variety, visit, obs`. The original `u` is
+`Kg` and the served `u` is `Gramme`. The two 2014–15 questionnaires
+use different capitalization. Visit 1 has `cs07q03` for the shared unit
+and visit 2 has `CS07Q03`. Each visit leaves the other visit's fields
+blank. The product, variety and unit codes (01–03) use nullable `Int64`
+in both sets of columns. Without the wave argument, lower-case `cs07q03`
+also carries the first price in 2011–12, so it becomes nullable `Float64`.
+All recorded numbers stay unchanged.
+
 **Crop valuation entries belong to a call.** The `::crop_disposition::...`
 entries of `crop_disposition(valuation='sale_price')` describe what one call
 computed, not something stored in the table. For them, `derivation_inputs`

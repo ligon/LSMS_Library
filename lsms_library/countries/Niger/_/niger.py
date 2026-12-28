@@ -3141,23 +3141,22 @@ def _finish_people_last7days(df, t):
 #              variety 1).  CS07 prices 90 varieties of 45 products, and the
 #              variety often carries the unit basis ("mais blanc vendu en sac
 #              de 100 kg" vs "mais blanc vendu a la tia").  The code, not the
-#              label: the codes are identical in all three files while the
+#              label: the codes are identical in all four files while the
 #              labels change case (2011-12 p1 vs p2) and drop their product
 #              prefix (2014-15).  The file's own label is `Description`.
-#   visit   -- the field passage (2011-12: ecvmacoms07_p1 = 1, _p2 = 2;
-#              2014-15 serves passage 1).
+#   visit   -- the field passage, 1 or 2 in each ECVMA wave.
 #   obs     -- the CS07 observation slot 1-3 (the form's 1st/2nd/3rd
-#              relevé).  Two files carry a SECOND source record for some
-#              (grappe, variety), and both are duplicate ENTRIES of one
-#              questionnaire, not second readings: 2011-12 passage 2 ships
-#              150 of its 232 grappes twice, and 2014-15 grappe 212 has two
-#              questionnaires (numquest 1, 2) that agree on the obs-1 Price
+#              relevé).  Two files contain known duplicate entries.
+#              2011-12 passage 2 ships 150 of its 232 grappes twice.
+#              2014-15 passage 1 has two forms agreeing on the obs-1 Price
 #              of all 67 varieties both price.  The FIRST entry is served
 #              (GH #1087, ruling @ligon 2026-11-04).  A second entry's slot
 #              that repeats a first-entry row is a copy; the 30 that repeat
 #              nothing are not served, and the first entry's rows of that
 #              record carry `second_entry_disagrees` = True.  See
-#              derive_cs07_first_entry.  2018-19 s05 is a different mechanism
+#              derive_cs07_first_entry. In 2014-15 passage 2, two forms
+#              of uncertain relationship both stay, the second with obs
+#              4-6 (#2335).  2018-19 s05 is a different mechanism
 #              and keeps obs 3 / 4.
 # Within a first entry nothing is selected.  Until GH #840 one row per
 # (t, v, j, u) was kept -- post-harvest passage first, then questionnaire order
@@ -3178,7 +3177,8 @@ def _finish_people_last7days(df, t):
 #            grappe; cs07q01 item; THREE (price, qty, unit) triples:
 #            (cs07q03, cs07q04, cs07q05), (cs07q06, cs07q07, cs07q08),
 #            (cs07q09, cs07q10, cs07q11).  Unit is a STRING column per triple.
-#   2014-15  ECVMA CS07: comprixcs07.  grappe; cs07q01 item; ONE unit column
+#   2014-15  ECVMA CS07: comprixcs07 and COMPRIXC07P2. Each form records
+#            grappe, the cs07q01 item and ONE unit column
 #            cs07q03 shared by THREE (price, qty) pairs: (cs07q04, cs07q05),
 #            (cs07q06, cs07q07), (cs07q08, cs07q09).
 #   2018-19  EHCVM s05: s05_co_ner2018.  One row per (grappe, s05q01 product,
@@ -3197,7 +3197,7 @@ def _finish_people_last7days(df, t):
 #   Price    — the surveyed price the enumerator recorded for `Quantity` units
 #              of the item in unit `u` in that cluster (CFA francs).  The
 #              instrument records up to three price observations per
-#              (cluster, item, unit); each is kept as its own row (the within-
+#              variety on a questionnaire. Each is kept as its own row (the within-
 #              cluster observation index is carried as `obs` so the rows do not
 #              collapse).  NOT averaged — an across-observation mean is a
 #              transformation.
@@ -3207,10 +3207,11 @@ def _finish_people_last7days(df, t):
 #              unit value Price/Quantity (×kg-factor) is a transformation.
 # A price of 0 / sentinel (9999 / 99999), and rows whose unit is the
 # 'produit absent' / 'manquant' missing-marker, carry no surveyed price and are
-# dropped.  `obs` (1/2/3) keeps the multiple within-cluster observations as
+# dropped.  `obs` keeps the multiple within-cluster observations as
 # distinct rows without summing.
 #   second_entry_disagrees -- CS07 only: True on a first-entry row whose record
-#              has a second entry that disagrees (GH #1087); NA on 2018-19 s05.
+#              has a second entry that disagrees (GH #1087). NA on 2018-19
+#              s05 and both forms of uncertain status in 2014-15 passage 2.
 
 
 def _community_prices_maps(dirs=None):
@@ -3283,7 +3284,7 @@ _COMMUNITY_PRICE_CONTENT = ['v', 'j', 'u', 'variety', 'visit', 'slot',
 #        imported-rice item on (j, u).
 #   7032 "Riz local vendu en vrac au kilo" keeps `Autre Riz local` (no entry
 #        here): the label does not decide Riz du Niger versus Autre Riz local.
-# Keyed on the cs07q02 CODE, which is identical in all three CS07 files (the
+# Keyed on the cs07q02 CODE, which is identical in all four CS07 files (the
 # labels are not).  `variety` and `Description` are unchanged.
 #
 # Pepper, palm oil and bread (maintainer ruling, 2026-12-24): the household form
@@ -3309,7 +3310,7 @@ CS07_TRIPLES = {
                 ('cs07q06', 'cs07q07', 'cs07q03'),
                 ('cs07q08', 'cs07q09', 'cs07q03')),
 }
-#: Each wave's CS07 files (under its ``Data/``) and the passage each one is.
+#: CS07 files (under each wave's ``Data/``) reviewed for double entry (#1087).
 #: Read by the registry ``inputs`` callable below; the wave scripts keep their
 #: own literal paths, which is how the content hash finds the DVC sidecars.
 _CS07_FILES = {
@@ -3317,6 +3318,9 @@ _CS07_FILES = {
                 ('NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p2.dta', 2)),
     '2014-15': (('NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta', 1),),
 }
+# COMPRIXC07P2 has no established duplicate entries. Keep it outside
+# _CS07_FILES, the set reviewed under the #1087 deletion rule.
+_CS07_2014_P2 = 'NER_2014_ECVMA-II_v02_M_STATA8/COMPRIXC07P2.dta'
 #: Column on the served CS07 rows, GH #1087.  See derive_cs07_first_entry.
 SECOND_ENTRY_FLAG = 'second_entry_disagrees'
 
@@ -3339,16 +3343,16 @@ def _community_price_slots(df, item_map, unit_map, triples, passage=1,
     keyspace; `j` via harmonize_food; `u` via the u table; `visit` is
     `passage` (the field visit: 1 = post-planting, 2 = post-harvest).
 
-    A SECOND SOURCE RECORD for one (grappe, variety) is a duplicate ENTRY of
-    the same questionnaire, not a second reading (GH #840, red team r1).  Two
-    files carry them, both measured on the raw grids:
+    Two files contain duplicate entries of a questionnaire (GH #840,
+    red team r1). For 2014-15 passage 2, call this separately by form
+    ordinal via _cs07_2014_visit2 so both questionnaires survive.
 
     * 2011-12 passage 2 (ecvmacoms07_p2) ships 150 of its 232 grappes as two
       contiguous 90-row blocks.  13,478 of the second block's 13,500 rows are
       byte-identical to the first; the other 22 differ in one to nine cells
       (a unit code 2 vs 7, a 0 vs 1 quantity, a 9999 sentinel on one side, a
       reading entered one slot over, a `cs07q02l` label).
-    * 2014-15 grappe 212 carries two questionnaires (numquest 1, 2).  They
+    * 2014-15 passage 1 also has two questionnaires in one community. They
       agree on the obs-1 Price of all 67 varieties both price, on the obs-1
       Quantity of 63 and on the unit of 64.
 
@@ -3483,8 +3487,42 @@ def _community_price_triples(df, item_map, unit_map, triples, passage=1,
         df, item_map, unit_map, triples, passage=passage, codes=codes))
 
 
+def _cs07_2014_visit2(labels, codes, item_map, unit_map):
+    """Serve both questionnaires where re-entry is uncertain (#2335).
+
+    Number the complete forms within each community before dropping empty
+    prices. Each form owns its three slots, even if another form has exactly
+    the same answers. The ordinal says nothing about interview chronology.
+    """
+    codes = codes.reset_index(drop=True).rename(columns=str.lower)
+    labels = labels.reset_index(drop=True).rename(columns=str.lower)
+    key = ['grappe', 'numquest', 'cs07q02']
+    if (len(codes) != len(labels) or codes[key].isna().any().any()
+            or codes.duplicated(key).any() or not codes['passage'].eq(2).fillna(False).all()):
+        raise ValueError('2014-15 CS07 visit 2 needs one line per community, form and variety')
+
+    # Only this file capitalizes the initial letter of the beef label.
+    item_map = {**item_map, 'Viande de boeuf': item_map['viande de boeuf']}
+    forms = codes.groupby('grappe')['numquest']
+    ordinal = forms.rank(method='dense').astype('int64') - 1
+    repeated = forms.transform('nunique').gt(1)
+    frames = []
+    for rank, group in codes.groupby(ordinal):
+        # Within this slice each (community, variety) occurs once. The
+        # ordinary CS07 expansion applies the same unit and missing rules.
+        part = _community_price_slots(labels.loc[group.index], item_map, unit_map,
+                                      CS07_TRIPLES['2014-15'], passage=2, codes=group)
+        source = group.index.take(part['source_row'])
+        part['source_row'] = source
+        part['obs'] = part['slot'] + 3 * rank
+        part[SECOND_ENTRY_FLAG] = pd.array([False] * len(part), dtype='boolean')
+        part.loc[repeated.loc[source].to_numpy(), SECOND_ENTRY_FLAG] = pd.NA
+        frames.append(part.drop(columns=['rank', 'slot']))
+    return pd.concat(frames, ignore_index=True)
+
+
 def _cs07_source_slots(wave):
-    """Read the original records and their slots for the CS07 registry entries."""
+    """Read the CS07 grids subject to the #1087 first-entry rule."""
     from lsms_library.paths import countries_root
     root = countries_root() / 'Niger'
     item_map, unit_map = _community_prices_maps(dirs=[root / wave / '_', root / '_'])
@@ -3526,11 +3564,12 @@ _CS07_BY_KILO = {'7031', '7032', '7042', '7661', '7662', '7664', '7681', '7691',
 _CS07_GRAMS_SHA256 = {
     '2011-12': '1bc5931307b50bc853d9880ff3b62d2a97eb05d708d4e2ef91b7088f3bbbf4b9',
     '2014-15': '2c72fcbb95238fabca2fe92dc3ca971a4c15c03b52f61817650c6ec6f6125585',
+    '2014-15/P2': '2a79910c2bac872824c6c79b4b1e6c1cee1664f639fbb2dec5f7584192466299',
 }
 
 
 def _cs07_reviewed_grams(first, wave):
-    """Recover the exact reviewed slots of a complete first-entry wave (GH #2335)."""
+    """Check the 2011–12 wave or either complete 2014–15 visit (#2335)."""
     kg = first['u'].eq('Kg')
     q = first['Quantity']
     price = first['Price']
@@ -3542,11 +3581,24 @@ def _cs07_reviewed_grams(first, wave):
                 & q.between(500, 2000) & q.ne(999)
                 & price.between(peers.transform('min'), peers.transform('max'))).fillna(False)
     # The diagnostic alone never authorizes a change. Check the slot keys,
-    # quoted weights and prices against the 20 approved readings per wave.
+    # quoted weights and prices against the separately approved sets.
     columns = ['v', 'variety', 'visit', 'obs', 'Price', 'Quantity']
     reviewed = first.loc[selected, columns]
-    if (len(reviewed) != 20 or first.loc[selected, SECOND_ENTRY_FLAG].any()
-            or _reviewed_answers_digest(reviewed, wave) != _CS07_GRAMS_SHA256[wave]):
+    scope, count = wave, 20
+    if wave == '2014-15' and first['visit'].eq(2).all():
+        scope, count = '2014-15/P2', 43
+        # Every selected quote has both an exact one-kg price in another
+        # community and a gram quote within 10% on both measured amounts.
+        for row in reviewed.itertuples():
+            same = first['variety'].eq(row.variety)
+            one = kg & q.eq(1) & price.eq(row.Price) & first['v'].ne(row.v)
+            gram = (first['u'].eq('Gramme')
+                    & q.between(.9 * row.Quantity, 1.1 * row.Quantity)
+                    & price.between(.9 * row.Price, 1.1 * row.Price))
+            if not (same & one).any() or not (same & gram).any():
+                raise AssertionError('CS07 visit 2 lost a comparison for inferred grams (GH #2335)')
+    if (len(reviewed) != count or first.loc[selected, SECOND_ENTRY_FLAG].fillna(True).any()
+            or _reviewed_answers_digest(reviewed, scope) != _CS07_GRAMS_SHA256[scope]):
         raise AssertionError(f'community_prices {wave}: the reviewed CS07 readings changed. '
                              'Review their units before applying the gram correction (GH #2335).')
     return selected
@@ -3555,8 +3607,8 @@ def _cs07_reviewed_grams(first, wave):
 def derive_cs07_inferred_grams(first, wave):
     """Serve the reviewed CS07 weights as grams, retaining the quoted numbers.
 
-    Pass all first-entry observations of one wave, after the #1087 comparison.
-    In 2014-15 one recorded unit covers three slots. Only a reviewed slot
+    Pass all 2011-12 observations after the #1087 comparison or one
+    complete 2014-15 visit. One 2014-15 unit covers three slots. Only a reviewed slot
     changes unit, even when the other two slots also report a price.
     """
     selected = _cs07_reviewed_grams(first, wave)
@@ -3568,10 +3620,12 @@ def derive_cs07_inferred_grams(first, wave):
 
 
 def inputs_cs07_inferred_grams(wave):
-    """Original first entries for the reviewed slots, joined by the unit-independent key.
+    """Source answers for the reviewed slots, joined by the unit-independent key.
 
     ``u`` gives the recorded unit in library spelling. The native price, weight
     and unit code for each ``obs`` are in its :data:`CS07_TRIPLES` columns.
+    The 2014-15 second visit uses upper-case CS07Q names. Preserve the
+    spelling in each file and leave the other visit's columns empty.
     """
     frames = []
     for codes, slots in _cs07_source_slots(wave):
@@ -3580,6 +3634,21 @@ def inputs_cs07_inferred_grams(wave):
         frames.append(first.join(codes, on='source_row', validate='many_to_one'))
     first = pd.concat(frames, ignore_index=True)
     reviewed = first.loc[_cs07_reviewed_grams(first, wave)]
+    if wave == '2014-15':
+        from lsms_library.paths import countries_root
+        root = countries_root() / 'Niger'
+        path = str(root / wave / 'Data' / _CS07_2014_P2)
+        labels = tools.get_dataframe(path, convert_categoricals=True)
+        codes = tools.get_dataframe(path, convert_categoricals=False).reset_index(drop=True)
+        maps = _community_prices_maps(dirs=[root / wave / '_', root / '_'])
+        second = _cs07_2014_visit2(labels, codes, *maps)
+        selected = second.loc[_cs07_reviewed_grams(second, wave)]
+        second_inputs = selected.join(codes, on='source_row', validate='many_to_one')
+        # Product, variety and unit codes need nulls on the other visit.
+        native_codes = ('cs07q01', 'cs07q02', 'cs07q03')
+        reviewed = reviewed.astype({k: 'Int64' for k in native_codes})
+        second_inputs = second_inputs.astype({k.upper(): 'Int64' for k in native_codes})
+        reviewed = pd.concat([reviewed, second_inputs], ignore_index=True)
     return reviewed.assign(t=wave).set_index(['t', 'v', 'variety', 'visit', 'obs'])
 
 
@@ -3597,9 +3666,10 @@ def _finish_community_prices(df, t):
     post-planting (passage 1), then questionnaire order -- and so discarded
     other varieties, other passages and other observation slots of the same
     cell, by row order.  A duplicate key is now an error: the instrument
-    records one price per (cluster, variety, passage, slot), and
-    _community_price_triples has already served a CS07 record's first entry
-    only (GH #1087).  :data:`SECOND_ENTRY_FLAG` is passed through; a wave that
+    records one price per (cluster, questionnaire, variety, passage, slot).
+    The CS07 builder has already applied #1087 where appropriate and numbered
+    both 2014-15 passage 2 forms (#2335). :data:`SECOND_ENTRY_FLAG` is
+    passed through. A wave that
     does not set it (2018-19 s05, whose second records stay obs 3 / 4) carries
     NA."""
     df = df.copy()

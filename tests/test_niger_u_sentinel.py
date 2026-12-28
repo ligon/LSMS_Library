@@ -406,6 +406,13 @@ class TestNoNullUnitIsServed:
         if table == "plot_inputs":
             _assert_plot_input_grains(flat)
             return
+        if table == "community_prices":
+            # #2335 added a second 2014-15 visit to the original row census.
+            second = flat["t"].eq("2014-15") & flat["visit"].eq(2)
+            assert len(flat) == 144490 and second.sum() == 14033
+            assert flat["u"].eq(SENTINEL).sum() == 0
+            assert flat.loc[second, "u"].eq(SENTINEL).sum() == 0
+            flat = flat[~second]
         assert len(flat) == EXPECTED_ROWS[table], (
             f"{COUNTRY}.{table}() has {len(flat)} rows, measured "
             f"{EXPECTED_ROWS[table]}"

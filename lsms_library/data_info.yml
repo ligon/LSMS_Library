@@ -290,16 +290,16 @@ Index Info:
     #              labels are not (case, quoting, truncation); the label rides
     #              in the `Description` column.
     #   visit   -- the field passage the price was recorded in (the Single
-    #              Index `visit`: Mali 2014-15 and Niger 2011-12 price in
+    #              Index `visit`: Mali 2014-15 and Niger 2011-12 and 2014-15 price in
     #              both the post-planting (1) and post-harvest (2) passage).
     #   obs     -- the observation within (variety, visit): the form's reading
     #              slot (Niger CS07 records three; GhanaLSS three vendors), with
     #              a second source record for the same cell enumerated as slot
     #              + 3 -- GhanaLSS's precedent, which already carried `obs`.
-    #              A second record's slot that only REPEATS a served row is a
-    #              duplicate entry and is not served (Niger: 134 rows).  What
-    #              a disagreeing second record should be (obs 4-6, a `record`
-    #              level, a flag) is open (Niger CONTENTS.org).
+    #              Niger serves the first entry of known duplicates (#1087).
+    #              Where 2014-15 passage 2 has two questionnaires of uncertain
+    #              relationship it keeps both, adding 3 to the slots of the
+    #              second in questionnaire-number order (#2335).
     # Registering this shape is also what lets GhanaLSS -- the one country
     # that never dropped a row -- into `Feature('community_prices')`: under
     # the modal rule its `obs` level made it the excluded minority.

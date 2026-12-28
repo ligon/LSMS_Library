@@ -108,6 +108,10 @@ def test_served_rice_varieties():
         warnings.simplefilter("ignore")
         r = ll.Country(COUNTRY).community_prices().reset_index()
     x = r[r["variety"].isin(["7031", "7032"])]
-    assert x.groupby(["variety", "t"]).size().to_dict() == SERVED
+    second = x["t"].eq("2014-15") & x["visit"].eq(2)
+    assert x[~second].groupby(["variety", "t"]).size().to_dict() == SERVED
+    assert x[second].groupby("variety").size().to_dict() == {"7031": 204, "7032": 100}
+    assert x[x["t"].eq("2014-15")].groupby("variety").size().to_dict() == {
+        "7031": 426, "7032": 266}
     assert set(x.loc[x["variety"] == "7031", "j"]) == {IMPORTED}
     assert set(x.loc[x["variety"] == "7032", "j"]) == {LOCAL}

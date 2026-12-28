@@ -525,7 +525,7 @@ MINTED_UNIT_SPELLINGS = {
         '(GhanaLSS/_/no_kg_factor.yml).  Evidence: GhanaLSS/_/CONTENTS.org.'),
     ('Niger/_/niger.py', 'Gramme'): (
         'GH #2335 (2026-12-27). derive_cs07_inferred_grams infers grams '
-        'for 20 reviewed CS07 quotes in each of 2011-12 and 2014-15. '
+        'for 20 reviewed CS07 quotes in 2011-12 and 20 + 43 in 2014-15. '
         'Their prices fall within the one-kg range for the same variety '
         'and visit. The original Kg code remains in derivation_inputs. '
         'Niger/_/categorical_mapping.org maps CS07 gramme and Gramme to '

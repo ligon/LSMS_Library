@@ -17,7 +17,7 @@ CASES = [
     ('2014-15', 'plot_labor', ['ECVMA2_AS2AP1.dta', 'ECVMA2_AS2AP2.dta']),
     ('2014-15', 'crop_production', ['ECVMA2_AS2E1P2.dta', 'ECVMA2_AS2E2P2.dta']),
     ('2014-15', 'people_last7days', ['ECVMA2_MS04P1.dta', 'ECVMA2_MS01P1.dta']),
-    ('2014-15', 'community_prices', ['comprixcs07.dta']),
+    ('2014-15', 'community_prices', ['comprixcs07.dta', 'COMPRIXC07P2.dta']),
     ('2011-12', 'community_prices', ['ecvmacoms07_p1.dta', 'ecvmacoms07_p2.dta']),
 ]
 

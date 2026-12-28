@@ -3246,7 +3246,9 @@ either way.
 
 * 2026-12-27 -- CS07 weights reported in kilograms (GH #2335)
 
-For 40 =community_prices= readings we infer grams despite the source's
+The first review covered 40 =community_prices= readings. A later
+decision below adds 43 from the second 2014-15 passage. For each
+reviewed slot we infer grams despite the source's
 kilogram code. The quoted price is consistent with about a kilogram of
 the variety. A recorded weight of 1,000 therefore looks like 1,000 grams.
 In 2011-12 the 20 weights range from 962 to 1,044 and the prices
@@ -3268,7 +3270,8 @@ original = ll.Country('Niger').derivation_inputs(key)
 
 The inputs include =u= as recorded (=Kg=) and the source variables.
 The unit code 1 is in =cs07q05=, =cs07q08= or =cs07q11= according to
-=obs= in 2011-12. In 2014-15 one answer, =cs07q03=, covers three slots.
+=obs= in 2011-12. In 2014-15 one answer, =cs07q03= in visit 1 or
+=CS07Q03= in visit 2, covers three slots.
 Review each slot separately even when its unit is shared.
 
 *How to check a price grid.* Compare positive prices for the same
@@ -3299,8 +3302,7 @@ imported rice has no exact one-kg comparison. Maize sold in 100 kg
 sacks is a different variety with a possible tenfold quantity error.
 The #2161 missing-value decisions stand, including the masked sugar
 weight and the 18 and 8 served weights of 999 grams respectively.
-2014-15 serves only passage 1. The held =COMPRIXC07P2.dta= identifies
-another passage, outside this review. In 2018-19 section 5 records
+The first review covered only passage 1 of 2014-15. In 2018-19 section 5 records
 no weight, and in 2021-22 the price file has no cluster key.
 
 A general Site Q diagnostic on the pre-correction rows (the ordinary
@@ -3311,6 +3313,51 @@ respectively. Low =Price / Quantity= finds 20 and 10, including the
 ambiguous sugar price. Across both tails of both measures, 151 of 181
 flagged rows fall outside these two lists. Neither measure catches
 the tenfold maize discrepancy. This diagnostic adds no warnings.
+
+** 2014-15 second passage and its two questionnaires (GH #2335)
+
+The second-passage price form (pp. 2–6) and =COMPRIXC07P2.dta= have
+the same 90 CS07 varieties as passage 1. All 220 questionnaires
+match =COMPRIXGENP2.dta=, covering 219 communities. Of 59,400 slots,
+33,828 prices are blank and 11,539 zero. Keep all 14,033 positive
+quotes from 215 communities as =visit= 2. As elsewhere a zero
+weight leaves =Quantity= missing (79 quotes). Keep both 999 g weights.
+Use the Q02 value label for =Description=. Q02L omits the sold-by-kilo
+qualifier. The Q01 spelling =Viande de boeuf= takes the same item label
+as passage 1's =viande de boeuf=.
+
+*Two questionnaires.* One community has two forms with 20 and 44
+prices. Among 17 slots priced on both, four prices, five weights,
+ten units and only three complete triples agree. This evidence does
+not establish a duplicate entry under #1087 or separate fieldwork.
+Keep all 64 prices, even the three matching triples. Leave
+=second_entry_disagrees= unknown on these rows and false on the other
+13,969. The #1087 decision still applies to the original three grids.
+
+Order questionnaires within community by ascending =numquest= before
+filtering prices. This gives a stable ordinal without implying chronology.
+Use =obs= 1–3 for the first form and 4–6 for the second. Recover the
+original slot as =(obs - 1) % 3 + 1=. Observed slots 1–5 have 8,482,
+3,956, 1,551, 40 and 4 quotes respectively.
+
+*Separate unit decision.* Of 47 large weights sold by the kilo, 43
+match a reported one-kg price exactly in a different community and a
+gram quote within 10% on both price and weight, for that variety and
+passage. These 23 lines in 14 communities cover 16 flour, 12 sugar,
+13 beef, one goat and one mutton quote. None come from the two
+questionnaires above. We infer grams for these 43 slots only, with a
+separate check of their keys and answers and the same derivation key
+as above. The sum of weights is 42,854 g and of quotes 51,350 FCFA.
+One sibling sharing the source unit reports 1 kg and stays in kg.
+Inputs preserve all codes and answers under their source names.
+The =cs07q= fields are populated in visit 1, the =CS07Q= fields in
+visit 2. Fields specific to the other visit are blank.
+Two more mutton and two chicken readings lack a matching one-kg price.
+Keep their reported kilograms, as for the large sack quantities.
+
+Passage 2 adds 6,603 distinct =(t, v, j, u)= cells considered alone.
+The combined wave has 8,773 cells, 27,709 quotes and 242 priced
+communities. Niger has 144,490 prices across the three waves.
 
 * 2026-11-04 -- plot_inputs: ECVMA's NPK is NPK 15-15-15 (GH #1445)
 
