@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 from lsms_library import Metrology
-from lsms_library.metrology import _snapshot
+from lsms_library.metrology import UNIT_KEY, _snapshot
 
 
 def _reports(n):
@@ -112,3 +112,112 @@ def test_custom_fit_keeps_its_reader_and_method():
     result = Metrology.ladder(inference=custom).apply(_reports(3))
     assert result.iu_rung.iloc[-1] == "inference/custom"
     assert result.Quantity_iu.iloc[-1] == 3.
+
+
+@pytest.mark.parametrize("hierarchical", [False, True])
+def test_only_the_live_builtin_limits_units_to_report_targets(hierarchical, monkeypatch, tmp_path):
+    # The second market has a held-out purchase, an estimated bill and
+    # an unpriced basket. None trains the basket effect.
+    data = [
+        ("A", "Kg", 1., 10.), ("A", "1000 g", 1., 12.),
+        ("A", "basket", 1., 50.), ("A", "basket", 2., 104.), ("A", "sack", 1., 85.),
+        ("B", "g", 1000., 11.), ("B", "Kg", 1., 13.),
+        ("B", "basket", 1., 55.), ("B", "basket", 1., 65.), ("B", "basket", 2., None),
+        ("C", "Kg", 1., 13.), ("C", "crate", 1., None), ("C", "loose", 1., 7.),
+    ]
+    rows = pd.DataFrame(data, columns=["v", "u", "Quantity", "Expenditure"])
+    rows.insert(0, "Derivation", pd.Series(pd.NA, index=rows.index, dtype="string"))
+    rows.loc[8, "Derivation"] = "Niger::food_acquired::flagged-purchase-local-median"
+    rows = rows.assign(i=rows.index, t="2018-19", j="grain", s="purchased")
+    rows = rows.set_index(["i", "t", "v", "j", "u", "s"])
+    rows.attrs["country"] = "Niger"
+    period = pd.Series("p", index=rows.index, dtype="string")
+    period.iloc[-1] = pd.NA
+    held = pd.Series(rows.index.get_level_values("i") == 7, index=rows.index)
+    controls = dict(period=period, holdout=held, currency="XOF")
+    if hierarchical:
+        step = _hcd(**controls)
+    else:
+        step = partial(Metrology.capeau_dercon, market="v",
+                       scopes={"basket": "country", "sack": "country"}, **controls)
+    full = step(rows)
+    path = tmp_path / "callback.json"
+
+    class SavingPartial(partial):
+        def __call__(self, reports):
+            assert isinstance(reports, pd.DataFrame)
+            fit = super().__call__(reports)
+            fit.save(path)
+            return fit
+
+    callback = SavingPartial(step.func, **step.keywords)
+    expected = Metrology.ladder(inference=callback).apply(rows)
+    assert Metrology.open(path, expected_id=full.fit_id) == full
+
+    captured = []
+    build = Metrology.from_tables
+
+    def capture(*args, **kwargs):
+        captured.append(build(*args, **kwargs))
+        return captured[-1]
+
+    monkeypatch.setattr(Metrology, "from_tables", capture)
+    actual = Metrology.ladder(inference=step).apply(rows)
+    pd.testing.assert_frame_equal(actual, expected, check_exact=True)
+    live, = captured
+    assert len(live._payload) < len(full._payload)
+    assert live.manifest["options"] == full.manifest["options"]
+    assert live.manifest["options"]["provenance"]["excluded_from_eligible"] == 1
+    units = live.conversions()
+    assert len(units) == 8  # kg and 1000 g name one target. The last period is missing.
+    keys = pd.MultiIndex.from_frame(units[UNIT_KEY])
+    catalogue = full.conversions()
+    retained = pd.MultiIndex.from_frame(catalogue[UNIT_KEY]).isin(keys)
+    assert retained.sum() < len(catalogue)
+    role = dict(table="food_acquired", role="acquisition")
+    measured = live.measurements(**role)
+    assert measured.evaluation.iloc[7:10].tolist() == ["held_out", "unknown", "unknown"]
+    assert measured.price_equivalent.iloc[7:10].notna().all()
+    assert measured.factor_status.iloc[-1] == "missing_key"
+    if not hierarchical:
+        assert measured.price_equivalent_cov_log.notna().any()
+    for left, right in ((live.prices(), full.prices()),
+                        (units, catalogue.loc[retained].reset_index(drop=True)),
+                        (measured, full.measurements(**role))):
+        pd.testing.assert_frame_equal(left.drop(columns="fit_id"), right.drop(columns="fit_id"),
+                                      check_exact=True)
+
+
+def test_unrequested_tonne_still_gets_the_overflow_check():
+    frame = _reports(1).iloc[[0, -1]].copy()
+    frame.iloc[0, frame.columns.get_loc("Expenditure")] = 1e307
+    with pytest.raises(ArithmeticError, match="Native price"):
+        Metrology.ladder(inference=Metrology.capeau_dercon).apply(frame)
+
+
+@pytest.mark.parametrize("bills, message", [
+    ([1., 1., 1e-319], "Inconsistent prices for the same metric lot"),
+    ([1., 1e-12, 1e-308], "Economic equivalent disagrees"),
+])
+def test_unrequested_prices_still_get_consistency_checks(bills, message):
+    # Only kg in the second market. Its price for g or for a basket is
+    # positive but loses precision in the subnormal range.
+    frame = _reports(2).iloc[[0, 1, 3]].copy()
+    frame["Expenditure"] = bills
+    step = partial(Metrology.capeau_dercon, market="v", scopes={"basket": "country"})
+    with pytest.raises(ValueError, match=message):
+        step(frame)
+    with pytest.raises(ValueError, match=message):
+        Metrology.ladder(inference=step).apply(frame)
+
+
+def test_bare_builtin_and_callback_preserve_declared_weights_and_litres():
+    food = _reports(4)
+    fit = Metrology.capeau_dercon
+    controls = dict(unit_kg={"basket": 4., "L": 3.})
+    actual = Metrology.ladder(inference=fit).apply(food, **controls)
+    expected = Metrology.ladder(inference=lambda frame: fit(frame)).apply(food, **controls)
+    pd.testing.assert_frame_equal(actual, expected, check_exact=True)
+    baskets = actual.xs("basket", level="u")
+    assert baskets.Quantity_iu.eq(4.).all() and baskets.iu_source.eq("declared").all()
+    assert actual.xs("L", level="u").iu.eq("L").all()

@@ -123,6 +123,14 @@ original reports, a fixed `unit="kg"` conflicts with a stated litre.
 The [dimension rule](#fit-prices-and-unit-equivalents) describes how a
 direct fit handles local packages.
 
+The ladder uses all eligible evidence when fitting CD or HCD. When given
+the built-in function or a `partial` as above, it keeps conversions for
+the units in each market’s reports, including unpriced and held-out ones.
+Calling the fitter directly or inside your own function gives you the
+full catalogue, including predictions for packages seen elsewhere. With
+many markets and package types the full catalogue can require several
+gigabytes of memory even before saving.
+
 The block sets the default in the current Python context for both
 `Country` and `Feature`. Leaving the block restores the previous choice.
 An explicit `metrology=policy` on a country or `provider=policy` on a

@@ -666,6 +666,11 @@ class Metrology:
         return Feature(name, provider=self)
 
 
+# Only these exact functions pass the request straight through to fit_food.
+# A callback, including a replacement supplied later, may keep or save its fit.
+_LADDER_FITTERS = (Metrology.capeau_dercon, Metrology.hierarchical_capeau_dercon)
+
+
 @dataclass(frozen=True)
 class _Bound:
     """Bind one table of one pinned result to Feature (ledger §2)."""

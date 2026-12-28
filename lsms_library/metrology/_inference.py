@@ -1,6 +1,8 @@
 """Live IU inference. See ledgers metrology-inference and 2484 §§3–5."""
 from __future__ import annotations
 
+from functools import partial
+
 import numpy as np
 import pandas as pd
 
@@ -87,10 +89,22 @@ def _from_fit(fit, frame):
     return m.price_equivalent, errors, method
 
 
+def _call(step, frame):
+    from . import _LADDER_FITTERS
+
+    # The ladder consumes its own built-in fit immediately. A callback
+    # (including a subclass of partial) always sees ordinary reports.
+    target = step.func if type(step) is partial and not step.args else step
+    if any(target is fitter for fitter in _LADDER_FITTERS):
+        from ._fit_food import _ForLadder
+        return step(_ForLadder(frame))
+    return step(frame)
+
+
 def _estimate(step, frame):
     from . import Metrology
 
-    result = step(frame.copy())
+    result = _call(step, frame.copy())
     if isinstance(result, Metrology):
         factors, se, label = _from_fit(result, frame)
     elif isinstance(result, pd.Series):
