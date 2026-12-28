@@ -492,6 +492,10 @@ household_crop_production:
         UsedImprovedSeed: s12cq08c
         UsedCropProtection: s12cq08d
         UsedHiredLabor: s12cq08e
+        AreaUnitOther: s12cq02b_os
+    # The mapping hook reads these factors. Include the file in the cache hash.
+    inference_sources:
+        file: crop_cf_wave5.dta
 
 household_livestock:
     # Section 12D starts with Q2. Keep all livestock categories including
