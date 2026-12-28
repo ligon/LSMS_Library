@@ -1798,7 +1798,7 @@ Within separately approved access, compare distinct =(hhid, plotnum)= across bot
 Report aggregate overlaps and unmatched counts only.
 This catalogue check used no native records and changes neither distance units nor coordinate exclusion or table grain.
 
-*** W2 geovariables: one rainfall series under two dates (2026-12-18, GH #2098)
+*** W2 geovariables: one rainfall series under two dates (2026-12-18, updated 2026-12-27, GH #2098)
 
 The two held R2 household geovariables members give different years to
 the same measurements.  The served member, =HH.Geovariables_Y2.dta=
@@ -1812,20 +1812,25 @@ starting July 2010, though =hh_clim08='s year is cut off at "201".
 Re-checked on the held members (counts only).  =y2_hhid= is unique in
 both, with 3,917 and 3,924 households.  On the 3,917 shared households
 all nine pairs =crops0N= / =hh_clim0N= are exactly equal.  The seven extra
-=TZY2= households have no value in any of the nine.  So one series
-carries two dates for its first block, July 2011 or July 2009.  The WB1050
-agricultural questionnaire (pp. 4 and 6) asks about the 2010 long rains.
-They fall in the July 2009 to June 2010 window, which is the =TZY2=
-reading; under the WB1050 labels, block 04--06 (2011) would postdate
-block 07--09 (2010).  That is an observation, not a verification of the
-intended period.
+=TZY2= households have no value in any of the nine.  The 2010 long
+rains in the [[https://microdata.worldbank.org/catalog/1050/download/30527#page=4][agricultural questionnaire (pp. 4 and 6)]] fall in the
+July 2009 through June 2010 window.
 
-Neither table serves these fields (=household_geovariables= serves
-distances, elevation and slope; see above), so no served value depends
-on the answer.  Before assigning a survey year to =crops04=--=crops09= or
-serving a dated weather feature, verify the reference period from the
-producer's construction notes.  Keep both labels, and do not extend the
-sample to the seven extra keys on this evidence.
+The [[https://microdata.worldbank.org/catalog/1050/download/30536#page=41][NBS 2010--11 Basic Information Document, Table 5, p. 41]]
+gives July 2009 through June 2010 for =crops04=--=crops06= and July
+2010 through June 2011 for =crops07=--=crops09=.  It names NOAA CPC
+Rainfall Estimates (RFE) at 0.1 degree resolution and specifies the
+starting July separately for the annual total, the wettest quarter's
+total and the start of that quarter in each block.  The =TZY2= labels
+therefore give the intended first year, July 2009.  Both the
+[[https://microdata.worldbank.org/catalog/1050/data-dictionary/F189][World Bank dictionary]] and the
+[[https://microdata.nbs.go.tz/index.php/catalog/29/data-dictionary/F62?file_name=HH][NBS dictionary]] retain the conflicting July 2011 labels.
+
+The [[https://microdata.worldbank.org/catalog/1050][World Bank version notes]] record a revision to the household geography
+file without saying what changed.  Table 5 establishes the intended
+periods.  We have not independently reproduced the rainfall values.
+Neither geovariables table serves these fields.  Keep both sets of
+source labels and do not extend the sample to the seven extra keys.
 
 *** Historical catalogue inventory (2026-06-14)
 
