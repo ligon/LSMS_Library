@@ -9507,6 +9507,35 @@ A label that is missing, blank or differs between a household's copies counts as
 
 *What the labels are, by wave* (node step =mwe-dist=, =check2085b.json=).  The cover labels are not current everywhere.  In 2016-17 the panel cover records =district= / =region= at baseline ("IHPS-2016 records =district= / =region= at *baseline*", under "Cluster (PSU)" above): =sample()= serves every one of the 2,508 panel households the District and Region of its own =v=, so there =current== measures the baseline area and a =v=-step donor is =same= by construction.  In 2013-14 and 2019-20 the served District differs from its =v='s served =cluster_features= District for 519 of 4,000 and 839 of 3,178 panel households.  Those references are not the ones behind the 588 and 747 quoted above (the district coded in =ea_id=, and the EA's modal district).  In 2024-25 the 1,948 retained households have no =cluster_features= row at all (R23 a).  A city and its district are separate labels (=Lilongwe City= / =Lilongwe=, likewise Blantyre and Zomba; =Mzuzu City= lies in Mzimba district), and stayers already disagree on that split ("mostly city vs. district", above).  Of the 201 =v=-step acquisitions with no donor in the recipient's District, 19 (13 households) have one in the recipient's city or district twin.  The Mzuzu / Mzimba pairing is this entry's, not the survey's, and the audit merges no labels.
 
+* 2026-12-27 -- Lilongwe City on the IHPS 2016 cover (GH #1577)
+
+The IHPS 2016 basic information document (=2016-17/Documentation/ihps_2016_bid_updated_final.pdf=,
+p. 34) lists Lilongwe Non-City as 206 and Lilongwe City as 210.
+The held panel release (3819 v06, =Panel/hh_mod_a_filt_16.dta=) calls
+206 =Lilonge Non-City= and 210 =Lilongewe=. This is the only use of
+=Lilongewe= in the nine cover dictionaries. The cross-section in the
+same wave and the IHS3 cover identify 210 as Lilongwe City.
+
+The earlier spelling map merged these codes, reducing 29 panel
+district names to 28. Both tables agreed in the #2085 check above
+because they shared that map. Restoring the City label changes
+=District= for 317 panel interviews in =sample()= and their 12 EAs in
+=cluster_features()=. Code 206 stays Lilongwe (265 interviews, nine EAs).
+The 2004 combined district and the separate 2004 stratum labels retain
+their earlier treatment.
+
+For all 2,508 panel interviews the district code and EA agree with
+the IHS3 record linked by =case_id=. This comparison cannot identify
+a move or establish current residence. The 317 keep their 2013
+design stratum (=Center - Urban=). Weights, =v= and Region are unchanged.
+
+Recompute district-based analyses across the whole wave. For example,
+the native-unit food median at threshold ten changes 1,701 estimated
+amounts across 956 households, including recipients outside the 12
+EAs. Their unweighted net change is +274,980.08 nominal MWK for the
+seven-day recall. Three purchase-gap estimates change by a net
+−491.67 MWK. Reported bills stay the same.
+
 * 2026-12-21 -- Code-shaped values decoded under GH #2161
 
 Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
@@ -9590,8 +9619,9 @@ the South and each Southern factor to the Centre.  Only the labels were exchange
 item-units, 3 regions) now equal the PDF; the two regions differ in 205 of the 277; North was right.
 
 - /The region is not turned round anywhere else./  2010-11 takes it from the first digit of =case_id=,
-  2013-14 and 2016-17 from the cover's =region=; each agrees with the district names (the 2016-17 panel cover spells
-  Lilongwe =Lilongewe= and =Lilonge Non-City=).  Every served
+  2013-14 and 2016-17 from the cover's =region=. Each agrees with the district names. On the 2016-17
+  panel cover =Lilongewe= is Lilongwe City (210) and =Lilonge Non-City= is Lilongwe (206). Both
+  are Central (see the 2026-12-27 correction under #1577). Every served
   factor that was exchanged now has the right region.  (Whether a line has its own food's factor is another
   matter: see the entry of 2026-12-23, GH #2398.)
 - /Are the PDF's own headings right?/  The IHS5 factor file (=ihs_foodconversion_factor_2020.dta=) labels

@@ -465,7 +465,7 @@
 | Blantyre/Blantyre City | Blantyre        |
 | Lilongwe,non-city      | Lilongwe        |
 | Lilonge Non-City       | Lilongwe        |
-| Lilongewe              | Lilongwe        |
+| Lilongewe              | Lilongwe City   |
 | Lilongwe/Lilongwe City | Lilongwe        |
 | Mzimba/Mzuzu City      | Mzimba          |
 | Nkhatabay              | Nkhata Bay      |
