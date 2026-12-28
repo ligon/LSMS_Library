@@ -9,6 +9,8 @@ join to ``sample()``, and a ``Feature`` that serializes.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pyreadstat
@@ -35,6 +37,7 @@ EHCVM_WAVES = {
     "Mali": ["2018-19", "2021-22"], "Niger": ["2018-19", "2021-22"],
     "Senegal": ["2018-19", "2021-22"], "Togo": ["2018", "2021-22"],
 }
+ECVMA = {"2011-12": 3859, "2014-15": 3617}
 LABELS = {"dtot": "Conso annuelle totale menage", "dali": "Conso annuelle alim. menage",
           "dnal": "Conso annuelle non alim. menage", "hhsize": "Taille menage"}
 
@@ -42,7 +45,6 @@ LABELS = {"dtot": "Conso annuelle totale menage", "dali": "Conso annuelle alim. 
 def _welfare_files(country, wave):
     """(path under countries_root, absolute path) of each welfare file a wave wires."""
     import yaml
-    from pathlib import Path
     from lsms_library.paths import countries_root
     root = Path(countries_root())
     info = yaml.safe_load((root / country / wave / "_" / "data_info.yml").read_text())
@@ -92,6 +94,10 @@ def test_ehcvm_served(country, served):
     # Country frames put i, t, v first (`_finalize_result`); Feature reorders.
     assert list(df.index.names) == ["i", "t", "v", "Component", "Basis", "Variable"]
     assert not df.index.has_duplicates
+    if country == "Niger":
+        waves = df.index.get_level_values("t")
+        assert set(waves) == set(ECVMA) | set(EHCVM_WAVES[country])
+        df = df[waves.isin(EHCVM_WAVES[country])]
     assert sorted(df.index.get_level_values("t").unique()) == sorted(EHCVM_WAVES[country])
     idx = df.index.to_frame(index=False)
     assert set(map(tuple, idx[["Component", "Basis", "Variable"]].drop_duplicates().to_numpy())) == {
@@ -120,15 +126,207 @@ def test_ehcvm_served_count_equals_the_files(country, served):
 @pytest.mark.parametrize("country", sorted(EHCVM_WAVES))
 def test_ehcvm_harmonised_is_dtot(country, served):
     native, h = served(country), served(country, harmonised=True)
+    if country == "Niger":
+        native = native[native.index.get_level_values("t").isin(EHCVM_WAVES[country])]
     dtot = native.xs("dtot", level="Variable", drop_level=False)["Consumption"]
     pd.testing.assert_series_equal(h["Consumption"].sort_index(), dtot.sort_index())
     assert (h["Derivation"] == K.HARMONISED_KEY).all()
     assert h["Prices"].isna().all()
     rep = h.attrs[K.ATTRS_KEY][country]
+    if country == "Niger":
+        assert set(rep) == set(ECVMA) | set(EHCVM_WAVES[country])
+        for wave, households in ECVMA.items():
+            assert rep[wave]["served"] == 0
+            assert rep[wave]["households"] == rep[wave]["not_served"]["no_eligible_total"] == households
+        rep = {w: rep[w] for w in EHCVM_WAVES[country]}
     for wave, r in rep.items():
         assert r["served"] == r["households"] == r["as_served"] == r["prices_not_stated"]
     assert h.attrs["derivations"][country][K.HARMONISED_KEY]["rows"] == len(h)
     assert K.HARMONISED_KEY not in (native.attrs.get("derivations") or {}).get(country, {})
+
+
+# ---------------------------------------------------------------------------
+# Niger ECVMA (#2585). Annual household aggregates spanning two visits.
+# ---------------------------------------------------------------------------
+
+# Per milieu, a P2-only multiplier fitted to the released annual items. Each
+# lies in the intersection of the binary32 rounding intervals for that zone.
+# Evidence for the price convention only. No builder applies these factors.
+_ECVMA_MULTIPLIERS = {
+    "2011-12": (0.941706081, 0.986563893, 1.050267712, 1.049514125, 0.931581353),
+    "2014-15": (1.093709528, 1.056842816, 1.1452967185, 1.066970774, 1.013166750),
+}
+
+
+def _ecvma(wave, file=None, *, columns=None):
+    (_, path), = _welfare_files("Niger", wave)
+    path = Path(path) if file is None else Path(path).with_name(file + ".dta")
+    return get_dataframe(path, convert_categoricals=False, missing_codes=False, columns=columns)
+
+
+def _ecvma_index(frame, keys):
+    indexed = frame.set_index(keys)
+    assert indexed.index.is_unique
+    return indexed
+
+
+def _f32(series):
+    """Round to source precision, then accumulate or divide in double precision."""
+    return series.astype("float32").astype("float64")
+
+
+@pytest.mark.parametrize("wave", ECVMA)
+def test_ecvma_annual_items_and_price_adjustment(wave):
+    early = wave == "2011-12"
+    keys = ["grappe", "menage"] if early else ["GRAPPE", "MENAGE", "EXTENSION"]
+    welfare = _ecvma(wave)
+    file = "ECVMA2011_P1P2_Conso" if early else "ECVMA2014_P1P2_Conso"
+    annual = _ecvma(wave, file)
+    (relative_path, _), = _welfare_files("Niger", wave)
+    path = Path(relative_path).with_name(file + ".dta")
+    _, meta = pyreadstat.read_dta(str(get_data_file(str(path))), metadataonly=True)
+    assert meta.column_names_to_labels["depan"] == "Dépense annuelle"
+    if early:
+        assert welfare.equals(_ecvma(wave, "ECVMA2011_Welfare"))
+        assert annual.equals(_ecvma(wave, file + "_en"))
+    assert len(annual) == (306338 if early else 322359)
+    assert annual.duplicated().sum() == (0 if early else 10)
+    # The 109 cover-only households have annual items too. In 2014 ten
+    # repeated lines contribute to food, so do not deduplicate the items.
+    d = _ecvma_index(welfare, keys)
+    passage_count = annual.groupby(keys)["passage"].nunique()
+    assert len(passage_count) == (3968 if early else 3617)
+    assert passage_count.eq(2).all()
+    assert d.index.isin(passage_count.index).all()
+    if early:
+        cover = _ecvma(wave, "ecvmamen_p1_en", columns=keys)
+        assert _ecvma_index(cover, keys).index.isin(passage_count.index).all()
+    lines = annual.join(d["milieu"], on=keys, how="inner", validate="m:1")
+    prices = lines["milieu"].map(dict(enumerate(_ECVMA_MULTIPLIERS[wave], 1)))
+    adjust = lines["passage"].eq(2) & lines["codpr"].between(701, 797)
+    food = lines["codpr"].between(701, 825) & ~lines["codpr"].isin([798, 799, 807, 825])
+    assert set(prices) == set(_ECVMA_MULTIPLIERS[wave])
+    amount = _f32(lines["depan"] * prices.where(adjust, 1.0))
+    parts = (lines.assign(amount=amount, food=food).groupby(keys + ["food"])["amount"]
+             .sum().unstack().reindex(d.index))
+    assert parts[True].eq(d["dalim"]).all()
+    assert parts[False].eq(d["dnali"]).all()
+    assert _f32(parts[True] + parts[False]).eq(d["dtot"]).all()
+    # Even for nonfood, skipping the per-item rounding changes one 2014 sum.
+    unrounded = lines.loc[~food].groupby(keys)["depan"].sum().reindex(d.index)
+    error = (unrounded - d["dnali"]).abs()
+    assert error.ne(0).sum() == (0 if early else 1)
+    assert error.max() == (0 if early else 0.000244140625)
+    if not early:
+        # These are annual item lines, distinct from the unique welfare records.
+        repeated = lines.duplicated()
+        assert lines.duplicated(keep=False).sum() == 20
+        assert (repeated & adjust).sum() == 10
+        assert len(lines.loc[repeated, keys].drop_duplicates()) == 4
+        once = lines.assign(amount=amount.where(~repeated, 0)).groupby(keys)["amount"].sum()
+        assert _f32(once.reindex(d.index)).ne(d["dtot"]).sum() == 4
+    # Without the P2 factors only households with no affected lines agree.
+    plain = lines.assign(amount=_f32(lines["depan"])).groupby(keys)["amount"].sum()
+    match = _f32(plain.reindex(d.index)).eq(d["dtot"])
+    assert match.sum() == (2 if early else 3)
+    assert match.eq(~d.index.isin(lines.loc[adjust].set_index(keys).index)).all()
+
+    if early:
+        # An independent check on the welfare indicator's denominator.
+        members = _ecvma(wave, "ecvmaind_p1p2_en", columns=keys + ["visitor", "idchk"])
+        contribution = np.where(members["idchk"].isin([3, 5]), 0.5, 1.0)
+        size = (members.assign(n=contribution * members["visitor"].eq(0))
+                .groupby(keys)["n"].sum().reindex(d.index))
+        assert np.ceil(size).eq(d["hhsize"]).all()
+        assert size.ne(d["hhsize"]).sum() == 467
+    else:
+        other = _ecvma_index(_ecvma(wave, file + "Men"), keys).reindex(d.index)
+        for col in ("dtot", "dalim", "dnali", "hhsize", "eqadu", "hhweight"):
+            assert other[col].eq(d[col]).all()
+        size = d["hhsize"]
+        assert size.mod(1).eq(0.5).sum() == 254
+        for source, pc, ae in (("dtot", "dtet", "deqa"), ("dalim", "dalimt", "dalime"),
+                               ("dnali", "dnalit", "dnalie")):
+            assert _f32(d[source] / size).eq(other[pc]).all()
+            assert _f32(d[source] / d["eqadu"]).eq(other[ae]).all()
+    assert d.groupby("milieu")["deflator"].nunique().eq(1).all()
+    spatial = _f32(_f32(d["dtot"] / size) / d["deflator"])
+    assert spatial.eq(d["pcexp"]).all()
+    assert d["deflator"].ne(1).sum() == (2951 if early else 2867)
+
+
+@pytest.mark.parametrize("wave", ECVMA)
+def test_ecvma_serves_each_amount_on_its_sample_key(wave, served):
+    country = ll.Country("Niger")
+    sample = country.sample().xs(wave, level="t")
+    raw = _ecvma(wave)
+    walk = country.updated_ids.get(wave, {})
+    if wave == "2011-12":
+        cover = _ecvma(wave, "ecvmamen_p1_en")
+        assert len(sample) == len(cover) == 3968
+        assert (cover["grappe"].astype(int) * 100 + cover["menage"]).eq(cover["hid"]).all()
+        by_hh = _ecvma_index(cover, ["grappe", "menage"])
+        both = by_hh.reindex(raw.set_index(["grappe", "menage"]).index)
+        ids = both["hid"].astype(int).astype(str)
+        cluster = raw["grappe"]
+        pop = _ecvma_index(_ecvma(wave, "Ponderation_Poverty_31_05_2013_en"), "grappe")
+        assert cluster.map(pop["hhweight_poverty"]).eq(raw["hhweight_poverty"]).all()
+        weights = cover.set_index(cover["hid"].astype(int).astype(str))["hhweight"]
+        assert np.count_nonzero(both["hhweight"].to_numpy() != raw["hhweight_poverty"].to_numpy()) == 3846
+    else:
+        assert len(sample) == 3617
+        assert len(raw[["GRAPPE", "MENAGE"]].drop_duplicates()) == 3558
+        cluster = raw["GRAPPE"]
+        ids = (cluster.astype(int).astype(str) + "0" + raw["MENAGE"].astype(int).map("{:02d}".format)
+               + raw["EXTENSION"].astype(int).astype(str))
+        assert set(walk) <= set(ids) and len(walk) == 3529
+        previous = (100 * cluster.astype(int) + raw["MENAGE"]).astype(str)
+        linked = ids.isin(walk)
+        assert ids[linked].map(walk).eq(previous[linked]).all()
+        assert not raw.loc[linked, "EXTENSION"].eq(2).any()
+        ids = ids.map(lambda i: walk.get(i, i))
+        weights = raw.set_index(ids)["hhweight"]
+    for col in ("weight", "panel_weight"):
+        np.testing.assert_allclose(sample.reindex(weights.index)[col].to_numpy(float),
+                                   weights.to_numpy(float) / weights.mean(), rtol=1e-12)
+    assert ids.is_unique and len(ids) == ECVMA[wave] and ids.isin(sample.index).all()
+    assert np.array_equal(sample.reindex(ids)["v"].to_numpy(), cluster.astype(int).astype(str).to_numpy())
+    native = served("Niger").xs(wave, level="t").reset_index()
+    assert set(native["Variable"]) == {"dtot", "dalim", "dnali", "pcexp"}
+    for field, rows in native.groupby("Variable"):
+        assert len(rows) == len(raw)
+        on_key = _ecvma_index(rows, "i").reindex(ids)
+        assert np.array_equal(on_key["v"].to_numpy(), sample.reindex(ids)["v"].to_numpy())
+        for col, src in (("Consumption", field), ("HouseholdSize", "hhsize")):
+            assert np.array_equal(on_key[col].to_numpy(float), raw[src].to_numpy(float))
+        assert set(rows["Currency"]) == {"XOF"} and set(rows["Period"]) == {"year"}
+        assert set(rows["Basis"]) == ({"per capita"} if field == "pcexp" else {"household"})
+        if field == "dnali":
+            assert rows["Prices"].isna().all()
+        else:
+            expected = "spatially and temporally adjusted" if field == "pcexp" else "temporally adjusted"
+            assert set(rows["Prices"]) == {expected}
+        if field != "dnali" and wave == "2011-12":
+            assert set(rows["PriceBase"]) == {"July/September"}
+        else:
+            assert rows["PriceBase"].isna().all()
+    one = country.consumption(waves=[wave])
+    pd.testing.assert_frame_equal(one.sort_index(), served("Niger").xs(
+        wave, level="t", drop_level=False).sort_index(), check_exact=True)
+    h = country.consumption(waves=[wave], harmonised=True)
+    assert h.empty and set(h.attrs[K.ATTRS_KEY]["Niger"]) == {wave}
+    assert h.attrs[K.ATTRS_KEY]["Niger"][wave]["not_served"]["no_eligible_total"] == len(raw)
+
+
+def test_ecvma_panel_requires_a_crosswalk_link(served):
+    """One unlinked split-off carries the same i as an unrelated early household."""
+    totals = served("Niger").xs("dtot", level="Variable")
+    first = set(totals.xs("2011-12", level="t").index.get_level_values("i"))
+    later = set(totals.xs("2014-15", level="t").index.get_level_values("i"))
+    targets = set(ll.Country("Niger").updated_ids["2014-15"].values())
+    assert targets <= later and len(targets) == 3529
+    assert len(first & later) == 3432
+    assert len(first & targets) == 3431
 
 
 # ---------------------------------------------------------------------------
@@ -241,6 +439,11 @@ def test_feature_assembles_and_serializes(tmp_path, harmonised):
     assert df.index.names[0] == "country"
     assert set(df.index.names) == {"country", "t", "v", "i", "Component", "Basis", "Variable"}
     assert set(df.index.get_level_values("country")) == set(EHCVM_WAVES) | {"EthiopiaRHS"}
+    niger = df.xs("Niger", level="country")
+    expected = {"2018-19": 6024, "2021-22": 6622}
+    if not harmonised:
+        expected = {**{w: 3 * n for w, n in expected.items()}, **{w: 4 * n for w, n in ECVMA.items()}}
+    assert niger.groupby(level="t").size().to_dict() == expected
     if harmonised:
         assert set(df.attrs[K.ATTRS_KEY]) == set(EHCVM_WAVES) | {"EthiopiaRHS"}
     else:
@@ -255,7 +458,8 @@ def test_feature_assembles_and_serializes(tmp_path, harmonised):
 
 @pytest.mark.parametrize("harmonised", [False, True])
 def test_feature_ehcvm_only_keeps_the_unstated_conventions(harmonised):
-    df = ll.Feature("consumption")(["Mali", "Niger"], harmonised=harmonised)
+    df = ll.Feature("consumption")(["Mali", "Niger"], harmonised=harmonised, waves=EHCVM_WAVES["Niger"])
+    assert set(df.index.get_level_values("country")) == {"Mali", "Niger"}
     assert set(K.CONVENTION_COLUMNS) <= set(df.columns)
     assert df["Prices"].isna().all() and df["PriceBase"].isna().all()
     assert (df["Period"] == "year").all()

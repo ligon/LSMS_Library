@@ -23,6 +23,7 @@ pooled = ll.Feature('consumption')(harmonised=True)
 | EthiopiaRHS | 2004, 2009 | the ERHS R6 and R7 consumption files |
 | Ethiopia | all five, 2011-12 to 2021-22 | `cons_agg_w1` to `cons_agg_w5` |
 | Malawi | all six, 2004-05 to 2024-25 | the IHS and IHPS consumption aggregate files |
+| Niger | 2011-12, 2014-15 | ECVMA `ECVMA2011_Welfare_en`, `ECVMA2014welfare_T1c` |
 | Nigeria | 2010-11 to 2015-16 (both visits), 2018-19, 2023-24 | `cons_agg_wave*_visit*`, `totcons_final` |
 | Tanzania | 2014-15, 2019-20, 2020-21 | the NPS consumption files |
 | Uganda | 2013-14, 2019-20 | `UNPS 2013-14 Consumption Aggregate`, `pov2019_20` |
@@ -64,9 +65,9 @@ so `numeraire=` does not apply to it; `Currency` states the unit instead.
 
 Each convention has an evidence record, usually a label, a document or
 an exact identity in the producer's file (`derived-from-data`, ruling S5).
-An `inequality` can support a household basis. Two checks use other files.
-For Nigeria we compare visit amounts to reported purchases. For Uganda we
-estimate regional price adjustments. The details and limits are below.
+An `inequality` can support a household basis. Cross-file checks compare
+Nigeria’s visit amounts to reported purchases, estimate Uganda’s regional
+price adjustments and test Niger’s visit adjustment and welfare denominator.
 
 See `consumption.EHCVM_WELFARE_EVIDENCE`, the `_CONSUMPTION_EVIDENCE`
 records in the EthiopiaRHS country module and the other surveys' wave
@@ -80,6 +81,60 @@ with `HouseholdSize` from `hhsize`. `dtot = dali + dnal` holds to a relative
 error under 6e-8 on every row. `Prices` and `PriceBase` are NA: see "Open
 questions". The per-capita `pcexp` is not served (ruling S2 a). A cold build
 serves 109,424 households and 328,272 rows over the 15 waves.
+
+### Niger ECVMA
+
+Each ECVMA welfare file combines both visits into annual amounts in XOF.
+Use the native call for these waves. Four series on 7,476 household-wave
+records give 29,904 rows.
+
+| Wave | Welfare file | Households with an aggregate | Households in sample |
+|---|---|---:|---:|
+| 2011–12 | `ECVMA2011_Welfare_en` | 3,859 | 3,968 |
+| 2014–15 | `ECVMA2014welfare_T1c` | 3,617 | 3,617 |
+
+`dtot` is the household total, `dalim` food and `dnali` nonfood.
+The sum of the two components rounded to single precision equals
+`dtot`. The fourth series, `pcexp`, is a per-person welfare measure
+with a further spatial adjustment. All four amounts are served as released.
+
+**Why harmonisation returns no ECVMA rows.** The producer adjusted part
+of the second visit’s food spending for price changes. This affects
+`dalim`, `dtot` and `pcexp`. For these three series the 2011 `PriceBase`
+of “July/September” refers only to that food adjustment (Basic Information
+Document §8, PDF pp. 13–14). In 2014 we infer a similar adjustment from
+the annual items and leave `PriceBase` blank. In both waves one factor
+per zone on second-visit products 701–797 reproduces every household
+total at source precision. No price convention is stated for the entire
+nonfood series. The library uses the factors only in tests.
+
+**Weights and household size.** For 2011 poverty analysis the producer
+specifies `hhweight_poverty` in the welfare file (p. 14). `sample()`
+keeps the first-visit cover’s `hhweight`, normalised within wave. The
+109 households missing from that year’s welfare file have annual items
+but no published aggregate. For 467 households the denominator of `pcexp`
+is half a person below the published `hhsize`. `HouseholdSize` retains
+that published integer. In 2014 the welfare file supplies the sample
+weights and all 254 fractional household sizes are preserved.
+
+**Comparing waves.** The 2014 key includes `EXTENSION`. One split-off
+shares its ID text with an unrelated earlier household. Restrict the
+comparison to the targets of the reviewed 2014 crosswalk. Of its 3,529
+links, 3,431 reach a household with a 2011 welfare record.
+
+```python
+ner = ll.Country("Niger")
+ecvma = ner.consumption(waves=["2011-12", "2014-15"])
+totals = ecvma.xs("dtot", level="Variable")["Consumption"]
+by_wave = totals.droplevel(["v", "Component", "Basis"]).unstack("t")
+targets = set(ner.updated_ids["2014-15"].values())
+paired = by_wave.loc[by_wave.index.isin(targets)].dropna()
+assert len(paired) == 3431
+```
+
+See `Niger/_/CONTENTS.org` and `tests/test_consumption_data.py` for
+the source checks, the 2011 denominator and the six 2014 rescalings
+omitted from the table.
 
 ### Ethiopia, Malawi, Nigeria, Tanzania and Uganda
 
@@ -141,7 +196,8 @@ harmonised total too.
 
 | country, wave | rent, with an estimate for owners | use value of durables |
 |---|---|---|
-| EHCVM countries | in | in |
+| EHCVM waves | in | in |
+| Niger ECVMA | in | in |
 | EthiopiaRHS 2004 | not mentioned; food, bought meals and direct consumables only | not mentioned |
 | EthiopiaRHS 2009 | not stated | not stated |
 | Ethiopia | out | not stated |
@@ -246,11 +302,12 @@ h.attrs['consumption_harmonised']['EthiopiaRHS']['2009']['not_served']
 # {'period_not_stated': 1357, 'household_size_invalid': 0, 'no_eligible_total': 0}
 ```
 
-In the EHCVM countries and EthiopiaRHS, a cold build serves 110,792 of 112,149
-households: every EHCVM household
-(`dtot`), every EthiopiaRHS 2004 household (`cons6` times 12), and no
-EthiopiaRHS 2009 household, because no held document states the period of
-`cons7`.
+Across the EHCVM waves and EthiopiaRHS, a cold build serves 110,792 of 112,149
+households. These include every EHCVM household (`dtot`) and every
+EthiopiaRHS 2004 household (`cons6` times 12). No held document states the
+period of `cons7`, so EthiopiaRHS 2009 contributes no harmonised total.
+Niger’s two earlier ECVMA waves contribute 7,476 native household records
+and zero harmonised totals because of the adjustment to food prices.
 
 In the other five countries it serves every household with a total in Ethiopia
 (25,349) and Tanzania (10,233), 48,654 of 63,934 in Malawi, 33,255 of 37,970 in

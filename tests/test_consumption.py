@@ -37,6 +37,10 @@ EHCVM = ["Benin", "Burkina_Faso", "CotedIvoire", "Guinea-Bissau", "Mali", "Niger
 #: Stage 2: each wired wave's module names its own series and their evidence.
 STAGE2 = ["Ethiopia", "Malawi", "Nigeria", "Tanzania", "Uganda"]
 WIRED = sorted(EHCVM + ["EthiopiaRHS"] + STAGE2)
+ECVMA = {
+    "2011-12": "NER_2011_ECVMA_v01_M_Stata8/ECVMA2011_Welfare_en.dta",
+    "2014-15": "NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2014welfare_T1c.dta",
+}
 
 
 def _wide(rows, index=("t", "i")):
@@ -513,7 +517,7 @@ def _spec_cases():
     evidence = _module_literal(erhs, "_CONSUMPTION_EVIDENCE")
     for wave, spec in _module_literal(erhs, "_CONSUMPTION").items():
         yield f"EthiopiaRHS-{wave}", spec["series"], evidence
-    for country in STAGE2:
+    for country in [*STAGE2, "Niger"]:
         for wave, path in _wave_modules(country).items():
             for name, spec in _specs(path).items():
                 yield (f"{country}-{wave}-{name}", spec["series"],
@@ -545,6 +549,9 @@ def test_every_stated_convention_has_evidence(name, series, evidence):
             # The cross-file checks are restricted to the exact series below.
             if (name, var, field) == ("Uganda-2019-20-_CONSUMPTION", "nrrexp30", "Prices"):
                 assert kind == "regional-price-fit" and "nominal" in text
+            elif (name == "Niger-2014-15-_CONSUMPTION" and field == "Prices"
+                  and var in {"dalim", "dtot", "pcexp"}):
+                assert kind == "regional-price-fit" and "visit 2" in text
             else:
                 assert kind != "regional-price-fit"
             if (name in {f"Nigeria-{w}-_CONSUMPTION" for w in ("2010-11", "2012-13", "2015-16")}
@@ -722,6 +729,42 @@ def _wave_blocks(country):
         yield p.parent.parent.name, yaml.safe_load(p.read_text())
 
 
+def test_niger_ecvma_welfare_key_and_series():
+    """2011 hid is implicit in welfare. In 2014 a two-part key merges families."""
+    info = dict(_wave_blocks("Niger"))
+    modules = _wave_modules("Niger")
+    assert set(modules) == set(ECVMA)
+    for wave, file in ECVMA.items():
+        block, sample = info[wave]["consumption"], info[wave]["sample"]
+        assert block["file"] == file
+        base = "July/September" if wave == "2011-12" else None
+        series = {
+            "dtot": ("total", "household", "year", "temporally adjusted", base),
+            "dalim": ("food", "household", "year", "temporally adjusted", base),
+            "dnali": ("nonfood", "household", "year", None, None),
+            "pcexp": ("total", "per capita", "year", _ST, base),
+        }
+        spec = _specs(modules[wave])["_CONSUMPTION"]
+        assert spec == {"series": series, "household_size": "hhsize"}
+        assert block["myvars"] == {v: v for v in [*series, "hhsize"]}
+        if wave == "2011-12":
+            assert sample["idxvars"]["i"] == "hid"
+            assert block["idxvars"] == {"i": ["grappe", "menage", {"mapping": "welfare_hid"}]}
+        else:
+            source = sample["df_welfare"]
+            assert file == source["file"]
+            assert block["idxvars"] == {"i": source["idxvars"]["i"]}
+            assert block["idxvars"]["i"] == ["GRAPPE", "MENAGE", "EXTENSION"]
+
+
+def test_niger_welfare_hid_does_not_alias_invalid_pairs():
+    fmt = ll.Country("Niger", preload_panel_ids=False)["2011-12"].formatting_functions["welfare_hid"]
+    assert fmt(pd.Series({"grappe": 999, "menage": 7})) == "99907"
+    for g, m in [(1, np.nan), (np.nan, 2), (1, 102), (1, 1.5), (1.5, 1)]:
+        with pytest.raises(K.ConsumptionKeyError):
+            fmt(pd.Series({"grappe": g, "menage": m}))
+
+
 @pytest.mark.parametrize("country", EHCVM)
 def test_ehcvm_waves_copy_samples_household_key(country):
     """Every held welfare file is wired, with `sample`'s own `i` spec."""
@@ -731,6 +774,9 @@ def test_ehcvm_waves_copy_samples_household_key(country):
     for wave, info in _wave_blocks(country):
         block = info.get("consumption")
         if block is None:
+            continue
+        if country == "Niger" and wave in ECVMA:
+            assert block["file"] == ECVMA[wave]
             continue
         wired.add(wave)
         cover = info["sample"]["df_cover"]
@@ -765,7 +811,11 @@ def test_ehcvm_hook_lives_in_each_wired_waves_mapping(country):
     for wave, info in _wave_blocks(country):
         mapping = root / wave / "_" / "mapping.py"
         src = mapping.read_text() if mapping.exists() else ""
-        if "consumption" in info:
+        if country == "Niger" and wave in ECVMA:
+            assert "consumption" in info and HOOK_IMPORT not in src
+            assert "from lsms_library.consumption import melt_aggregates as _melt_aggregates" in src
+            assert "return _melt_aggregates(df, **_CONSUMPTION)" in src
+        elif "consumption" in info:
             assert HOOK_IMPORT in src, wave
         else:
             assert "lsms_library.consumption" not in src, wave

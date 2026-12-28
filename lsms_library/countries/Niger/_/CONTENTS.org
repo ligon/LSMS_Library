@@ -611,9 +611,9 @@ file (found 2026-09-24 by
 =tests/test_niger_2014_15_extension_key.py::test_every_wave_keys_into_the_sample_universe[crop_production]=,
 which is RED on that cell and was never green there).*  =hid= 27010
 (grappe 270, menage 10) has two lines in =ecvmaas2e_p2.dta= (passage
-2, fields 1 and 2) and no line in the welfare file =ecvmamen_p1_en.dta=
+2, fields 1 and 2) and no line in the first-visit cover =ecvmamen_p1_en.dta=
 (3,968 households) or the roster =ecvmaind_p1p2_en.dta=; it is the only
-harvest =hid= absent from the welfare file, and it is served on two
+harvest =hid= absent from that cover, and it is served on two
 =crop_production= rows with no =v= (the =NullIndexKeyWarning= on
 =crop_production='s =v= level, 2 NaN rows, 2011-12, is this household).
 Not an EXTENSION or crosswalk artefact: the id is the survey's own,
@@ -778,10 +778,112 @@ only count of it.)
   the waves that wire =consumption= fold =melt_aggregates= into their
   hashes.  A wave added later wires the table by adding the block to its
   =data_info.yml= /and/ the import to its =mapping.py=.
-- 2011-12 and 2014-15 (ECVMA) are not wired.  Their welfare files are what
-  =sample= already reads, and they are not EHCVM files.  Stage 2 or later.
+- ECVMA was deferred at this stage. The 2014-15 sample uses welfare,
+  while the 2011-12 sample uses a larger cover file. See GH #2585 below.
 - 2021-22 =hhid= is a 3-5 digit id, unlike 2018-19's.  =i= is read from
   =(grappe, menage)= as =sample= reads it, not from =hhid=.
+
+* 2026-12-28 — ECVMA annual consumption and welfare (GH #2585)
+
+** Files and coverage
+
+The two ECVMA years each have one set of annual household amounts for
+both visits combined. The raw seven-day reports served by =food_acquired=
+remain separate. The producer supplies =dtot= (total), =dalim= (food),
+=dnali= (nonfood) and =pcexp= (adjusted per-person welfare) in XOF.
+=HouseholdSize= comes directly from =hhsize=.
+
+| Wave | Welfare file | Sample | Welfare | Sample only | Welfare only |
+|------+--------------+--------+---------+-------------+--------------|
+| 2011-12 | =ECVMA2011_Welfare_en= | 3,968 | 3,859 | 109 | 0 |
+| 2014-15 | =ECVMA2014welfare_T1c= | 3,617 | 3,617 | 0 | 0 |
+
+In 2011 the welfare and P1P2 annual files each agree in every raw
+field with their other language edition (3,859 and 306,338 rows).
+Welfare has no =hid=. The 2011 cover =ecvmamen_p1_en=, which supplies
+=sample()=, verifies =100 × grappe + menage= on all 3,968 keys. Passing
+this lowercase pair to =niger.i= would select the EHCVM namespace.
+All 109 cover-only keys have both visits and annual food lines. They
+appear in =sample()= and have no =consumption= row. The annual
+items omit the 999,995 XOF wheat-flour purchase in GH #2025. That
+omission cannot settle the raw response.
+
+In 2014 the released keys agree between the welfare, annual household
+(=ECVMA2014_P1P2_ConsoMen=) and annual item files. The DDI PDF p. 14
+mentions 3,614 households. The three releases contain 3,617 unique
+=(GRAPPE, MENAGE, EXTENSION)= keys with 3,558 distinct pairs. The table
+retains all 3,478 households in place, 77 movers and 62 split-offs.
+The pair alone would collapse 59 households. Eligibility is independent
+of the smaller P2 cover (GH #2191).
+
+Use the targets of =updated_ids["2014-15"]= for panel matches (GH #679).
+Of 3,529 links, 98 end at households without a 2011 aggregate, leaving
+3,431 pairs. Counting equal =i= strings alone gives 3,432 because one
+unlinked split-off shares its ID text with an unrelated 2011 household.
+The consumption guide shows how to restrict a comparison to the crosswalk.
+
+** Size, weights and the welfare indicator
+
+The 2011 Basic Information Document (=ECVMA_Information_de_Base_V9_eng=,
+§8, PDF pp. 13–14) directs poverty analysis to =hhweight_poverty= in the
+reduced welfare file. All 3,859 values agree with the separate
+=Ponderation_Poverty_31_05_2013= file. They differ from the ordinary
+first-visit =hhweight= on 3,846 keys. The separate
+=Ponderation_Finale_31_05_2013= cluster file differs from the cover on
+all 3,968 keys. =sample()= keeps the cover weights, normalised within
+wave. In 2014 welfare, ConsoMen and the item file agree on =hhweight=,
+which =sample()= takes from welfare.
+
+Write =f32= for rounding once to binary32. On both releases
+~pcexp = f32(f32(dtot / size) / deflator)~ exactly. The spatial
+=deflator= differs from one on 2,951 and 2,867 households respectively.
+The producer’s per-person series is served without recalculation.
+
+- In 2011 an independent identity reproduces the denominator from
+  =ecvmaind_p1p2_en=. Count visitors as zero. Count other people with
+  =idchk= 3 (arrived) or 5 (left) as half, and remaining people as one.
+  That sum equals welfare =hhsize= on 3,392 keys and is half a person
+  smaller on 467. This numerical identity checks the denominator.
+  The table preserves the published integer size.
+- In 2014 =size= is the welfare file’s own =hhsize=, including 254
+  half-integers. ConsoMen and welfare agree on all 11 shared non-key
+  fields. The table omits six simple rescalings. =dalimt=, =dnalit=
+  and =dtet= divide the household amounts by =hhsize=. =dalime=,
+  =dnalie= and =deqa= divide them by =eqadu=. Each quotient is
+  rounded to binary32. =pcexp= applies an additional spatial adjustment.
+
+** Price evidence
+
+The 2011 guide specifies a five-zone temporal adjustment to second-visit
+food before combining visits, then a separate Niamey spatial adjustment
+to per-person welfare. The 2011 =PriceBase= of “July/September” on
+=dalim=, =dtot= and =pcexp= applies only to the affected food lines.
+The 2014 DDI p. 14 links the annual items to the aggregate but gives
+no corresponding index. In 2014 the timing adjustment is inferred and
+=PriceBase= stays blank. Both waves leave the =dnali= price convention
+unstated because there is no statement covering all nonfood spending.
+
+The checks use =depan= (annual expenditure) from both =P1P2_Conso=
+files. In 2014 the item file contains ten pairs of identical P2 food
+lines. Removing one copy per pair would change both food and total
+spending for four households. The welfare file itself has unique keys.
+
+Food comprises 701–825 except for tobacco and alcohol (798, 799, 807,
+825). Nonfood includes those four codes, imputed rent and the use
+value of durables. Only P2 codes 701–797 need a multiplier by =milieu=.
+Rounding every item once to binary32 after this step and summing in
+double precision gives exactly the released components. Summing the
+unrounded nonfood items instead leaves one 2014 household off by
+0.000244140625 XOF. The identity ~dtot = f32(dalim + dnali)~ holds
+on all 7,476 records. Without the adjustment only two 2011 and three
+2014 households agree, all with no affected lines. The fitted factors
+in =tests/test_consumption_data.py= are compatible with all rounding
+intervals. The official index values are unknown. Production code
+reads the published amounts without applying the factors.
+
+Both total series include a price adjustment. As a result, the
+29,904 native ECVMA rows yield no =consumption(harmonised=True)=
+rows. The 12,646 EHCVM harmonised totals are unchanged.
 
 * Household Presence / MonthsSpent
 

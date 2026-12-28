@@ -50,6 +50,18 @@ sample:
         - i
         - t
 
+consumption:
+    # GH #2585. Same household triples as sample.df_welfare, including split-offs.
+    file: NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2014welfare_T1c.dta
+    idxvars:
+        i: [GRAPPE, MENAGE, EXTENSION]
+    myvars:
+        dtot: dtot
+        dalim: dalim
+        dnali: dnali
+        pcexp: pcexp
+        hhsize: hhsize
+
 # panel_ids is constructed at the country level by
 # Niger/_/panel_ids.py (declared as !make in data_scheme.yml).
 # Do not reintroduce a wave-level block here.
