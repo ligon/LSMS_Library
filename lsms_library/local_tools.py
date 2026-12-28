@@ -5333,6 +5333,7 @@ def panel_attrition(
     Read ``t`` and ``index`` from columns or named index levels. Ignore missing
     IDs and rows without a round. Keep rounds in the order given (first
     occurrence wins), or in observed order when ``waves`` is omitted.
+    A single round label given as a string selects just that round.
 
     The diagonal counts each round's IDs. Each cell above it counts IDs
     in the column round also found in the row round. An absent round
@@ -5345,19 +5346,31 @@ def panel_attrition(
     only for IDs that encode split lineage with underscore suffixes.
     """
     from ._pooled import refuse_pooled
+    for name in ('country', 't', index):
+        if name in df.index.names and name in df.columns:
+            raise ValueError(f"{name!r} is both a column and an index level")
+        if df.index.names.count(name) > 1 or df.columns.tolist().count(name) > 1:
+            raise ValueError(f"Ambiguous {name!r} key. Supply exactly one copy.")
     refuse_pooled(df, 'panel_attrition', 'ids and round labels are local to one')
 
     def key(name):
-        if name in df.index.names:
-            if name in df.columns:
-                raise ValueError(f"{name!r} is both a column and an index level")
-            return df.index.get_level_values(name)
-        return df[name].array
+        if name not in df.index.names:
+            return df[name].array
+        if isinstance(df.index, pd.MultiIndex):
+            pos = df.index.names.index(name)
+            level, codes = df.index.levels[pos], df.index.codes[pos]
+            # As in food_audit._axis, avoid promoting large integer IDs to
+            # floats when a missing entry shares the same index level.
+            if pd.api.types.is_integer_dtype(level.dtype) and (codes < 0).any():
+                return np.append(level.to_numpy(dtype=object), None)[codes]
+        return df.index.get_level_values(name)
 
     # Extract just the two keys, including on wide or already reset tables.
     keys = pd.DataFrame({'wave': key('t'), 'id': key(index)})
     if waves is None:
         waves = keys['wave'].dropna()
+    elif isinstance(waves, str):
+        waves = [waves]
     rounds = list(dict.fromkeys(waves))
     ids = {
         wave: set(group['id'])

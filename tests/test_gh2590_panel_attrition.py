@@ -83,3 +83,26 @@ def test_no_cross_country_matches_and_no_ambiguous_keys():
         ll.tools.panel_attrition(ambiguous)
     with pytest.raises(KeyError, match='i'):
         ll.tools.panel_attrition(pd.DataFrame({'t': ['r1']}))
+    both = rows.set_index(pd.Index(['A', 'A'], name='country'))
+    with pytest.raises(ValueError, match='country'):
+        ll.tools.panel_attrition(both)
+    with pytest.raises(ValueError, match='Ambiguous'):
+        ll.tools.panel_attrition(rows[['t', 'i', 'i']])
+
+
+def test_exact_integer_ids_and_rounds_in_an_index_with_missing_entries():
+    a = 2**53
+    axis = pd.MultiIndex(levels=[[a, a + 1], [a, a + 1]],
+                         codes=[[0, 0, 1, -1, 1], [0, 1, 1, 0, -1]], names=['t', 'i'])
+    matrix, ids = ll.tools.panel_attrition(pd.DataFrame(index=axis), return_ids=True)
+    assert list(matrix) == [a, a + 1]
+    assert matrix.at[a, a] == 2
+    assert matrix.at[a, a + 1] == matrix.at[a + 1, a + 1] == 1
+    assert ids[a, a + 1] == {a + 1}
+
+
+def test_one_round_string_is_a_single_label():
+    rows = pd.DataFrame({'t': ['R10', 'R2'], 'i': [5, 8]})
+    result = ll.tools.panel_attrition(rows, 'R10')
+    assert list(result) == ['R10']
+    assert result.at['R10', 'R10'] == 1

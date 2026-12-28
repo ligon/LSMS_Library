@@ -88,7 +88,8 @@ that country that can be counted.
 
 ## Panel IDs
 
-The `panel_ids` and `updated_ids` properties provide the raw ID mappings:
+Use the `panel_ids` and `updated_ids` properties to inspect the available
+ID mappings.
 
 ```python
 # Computed lazily on first access
@@ -110,7 +111,9 @@ Different surveys handle panel IDs differently:
 - **Backward links** -- each wave provides a mapping to the previous wave's ID
 - **Composite IDs** -- IDs are constructed from multiple survey fields
 
-Where the survey provides a crosswalk, the library can follow the ID
-chain with `updated_ids`. Check the country notes for the rounds and
-samples covered by a crosswalk. Use the returned IDs directly when
-counting overlap. Applying the mapping again can change a valid link.
+The library applies each round's `updated_ids` mapping once. For example,
+if `A` maps to `B` and `B` maps to `C` in the same round, the returned
+ID for `A` is `B`. Applying the mapping again could link `A` to a
+different household. Use the returned IDs directly when counting
+overlap. Check the country notes for the rounds and samples covered
+by a crosswalk.

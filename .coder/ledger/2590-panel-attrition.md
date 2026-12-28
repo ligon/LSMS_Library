@@ -16,6 +16,7 @@ have many lines in a single round.
 | `Country.panel_attrition` | `country.py:12114` | Use the existing public reader and the same comparison routine. Retain the roster default and old positional arguments. |
 | `Country.data_scheme` and `_validate_waves` | `country.py:4861,4897` | Include runtime-derived tables listed by the country. Retain the normal validation of requested rounds. |
 | `refuse_pooled` | `_pooled.py:53` and `tests/test_pooled_country_transforms.py:328` | The result and optional sets carry no country key. Retain this guard. |
+| `food_audit._axis` | `food_audit.py:33–53` and `tests/test_food_valuation_support.py` | Check for duplicate key names and use level codes to preserve large integer IDs when another entry is missing. Keep household ID handling independent of food label cleaning. |
 | `panel_attrition` in `Ethiopia/_/ethiopia.py:537` | Local implementation using `j` and a different call signature | Leave this separate. The public path uses `i` by default. |
 | Uganda real-data tests | `tests/test_panel_attrition.py:21–78` and ledger #1006 | Exercise the existing matrix and comparison tests with the required caches populated. |
 
