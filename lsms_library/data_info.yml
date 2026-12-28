@@ -203,9 +203,9 @@ Index Info:
     # was Uganda's spelling and is now an ALIAS.  See
     # `.coder/ledger/crop-production-plot-id.md`.
     crop_production: (t, v, i, plot_id, j, u, condition, season, production_obs)
-    # GH #2293: one row per crop on the planting roster of a plot and visit,
-    # harvested or not.  `planting_obs` separates varieties that share `j`.
-    # `v` is kept for crop_production's reason.
+    # GH #2293 and #2575. One observation on the planting roster of a
+    # plot, field or parcel in a visit or season. `planting_obs` separates
+    # varieties and repeated lines that share `j`. Keep crops with no harvest.
     plantings: (t, v, i, plot_id, j, season, planting_obs)
     # GH #2015 / #2125 (rulings @ligon 2026-12-21; SkunkWorks/crop_disposition.org):
     # one row per source record and per USE asked of it.  `u` and `condition` are
@@ -3914,37 +3914,87 @@ Columns:
         median over one or two households) or `own_sale_price_not_compared`
         (priced only by own sales that could not be compared).  NA otherwise.
   plantings:
-    # GH #2293; guide: docs/guide/plantings.md.
+    # GH #2293 and #2575. See docs/guide/plantings.md.
     PlotAreaPlanted:
       type: float
       required: true
       note: |
-        The planted area of the whole PLOT at this visit, in HECTARES, as
-        `plot_features.Area`.  REPEATED on every crop of the plot, so never sum it over
-        crops: take one value per plot and visit.  Where the crops of a plot carry
-        different areas each is served and `UnevenPlotAreaWarning` counts the
-        plots.  An implausible value is served; the quantity screen flags only
-        the largest.  NA where not recorded.
+        Whole plot planted at a visit, in hectares. A plot may have several
+        crop lines. Count its area once per plot and visit. Where the answers
+        differ, `UnevenPlotAreaWarning` counts the plots and all the answers
+        remain available. Blank where the questionnaire only asks about crop
+        stand or share, where the size refers to land held or harvested, or
+        where the respondent gave no area. See the Uganda 2005-06 exception
+        in the guide for the wording of the plot question.
     AreaUnit:
       type: str
       required: true
       note: |
-        The original survey unit before conversion to hectares, as on
-        `plot_features` (`acres` for Uganda; 1 acre = 0.404686 ha).
+        Survey unit for the whole plot before conversion to hectares
+        (acres in Uganda). Blank when unavailable.
+    CropCode:
+      type: int
+      optional: true
+      note: Crop identifier in the survey. Different varieties can share a label in j.
+    StandCode:
+      type: int
+      optional: true
+      note: Original crop stand code in the relevant questionnaire.
+    Stand:
+      type: str
+      optional: true
+      note: Survey meaning of StandCode. More than one category may denote a mixed stand.
+    EntirePlotCode:
+      type: int
+      optional: true
+      note: Original response code for whether this crop covered the entire plot.
+    EntirePlot:
+      type: bool
+      optional: true
+      note: Response to the whole-plot question. Blank for unclassified or missing answers.
+    ShareCode:
+      type: int
+      optional: true
+      note: Original code for a category of crop coverage.
+    ShareCategory:
+      type: str
+      optional: true
+      note: Approximate share category. No midpoint or numerical percentage is inferred.
+    PlantingScreen:
+      type: bool
+      optional: true
+      note: Response to the planting or cultivation screen. See the survey for its scope.
+    ScreenConflict:
+      type: bool
+      optional: true
+      note: Identifies a retained planting observation alongside a negative screen.
+    OffRoute:
+      type: bool
+      optional: true
+      note: The form directs the interviewer to skip a question that has an answer.
+    LandUseConflict:
+      type: bool
+      optional: true
+      note: The recorded land use conflicts with the planting line in Ethiopia.
+    Derivation:
+      type: str
+      optional: true
+      note: Registered interpretation, including the Malawi crop name inferred from text.
     intercropped:
       type: bool
       optional: true
       note: |
-        The plot's crop stand at this visit: True mixed, False pure, NA not
-        recorded.
+        True for an explicit mixed stand, False for pure. Blank if the
+        response is missing or its meaning does not establish either.
     percent_planted:
       type: float
       optional: true
       note: |
-        The percent of the plot's area under this crop, as recorded and
-        never renormalised: a plot's answers need not sum to 100.  NA is no
-        answer.  On a pure stand the question is skipped, so `intercropped`
-        tells a missing share from a pure stand; five visits of Uganda record
+        Recorded percentage of the plot or field under this crop. Shares
+        can sum to more or less than 100. A blank can mean that no share
+        was asked or reported. Check the stand and the routing for that
+        survey. Even where the question is skipped for pure stands, a
+        percentage may be present. Five visits in Uganda record
         100 on most pure stands.
   assets:
     # Household totals (EthiopiaRHS 1989).  `Value` and `Purchase Price`, the
@@ -4739,6 +4789,10 @@ Feature Vocabulary:
   - nonfood_expenditures
   - nutrition
   - people_last7days
+  # Uganda, Ethiopia and Malawi declare planting rosters (GH #2575).
+  # Grade the stand or coverage questions independently of land held
+  # and harvested. A survey can lack both whole-plot area measurements.
+  - plantings
   - plot_features
   - plot_inputs
   - plot_labor

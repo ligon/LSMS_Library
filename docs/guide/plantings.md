@@ -1,12 +1,60 @@
 # Planted area by crop and visit (`plantings`)
 
-`plantings()` serves the planting roster: every crop a household listed on a plot
-at a visit, with the plot's planted area, its crop stand and the crop's share of
-the plot, as recorded (GH #2293). Crops with no harvest record are included.
+`plantings()` returns the crop lines that respondents listed on a plot or field.
+A crop can appear here even if the household never harvested it. The questions
+vary by survey. Start by checking whether the respondent reported an area,
+a percentage or a category of coverage.
 
-**The planted area belongs to the plot, not the crop.** It is repeated on every
-crop of the plot, so never sum it over crops. Take one value per plot and visit, and
-leave out the plots whose crops carry different areas:
+| Question | Columns to use | How to count |
+|---|---|---|
+| How many hectares were planted on this plot? | `PlotAreaPlanted` and the original `AreaUnit` | Count a known plot once per visit. Check for conflicting readings first. |
+| Is the crop in a pure or a mixed stand? | `intercropped` and, where available, `StandCode` and `Stand` | Read each line. A plot can have several crops even when one is reported as pure. |
+| Does the crop occupy the entire plot? | `EntirePlotCode` and `EntirePlot` | Use the direct answer. A blank leaves the question open. |
+| What fraction does it occupy? | `percent_planted` for percentages, `ShareCode` and `ShareCategory` for categories | Keep the percentages as given, even if their sum exceeds 100. A category gives no exact percentage. |
+
+The index is `(t, v, i, plot_id, j, season, planting_obs)`. With
+`ll.Feature('plantings')` the first level is `country`. Include that level in
+cross-country groupings, even where household IDs look unique. The survey
+defines the visit or season. `planting_obs` distinguishes repeated crop lines,
+including two varieties with the same name. Leave `unknown_plot` out of
+plot joins and `unknown_crop` out of crop-specific estimates.
+
+## Where crop stand and share are available
+
+**Ethiopia** asks about the crop stand and the percentage of the field
+in post-planting Section 4 of all five waves from 2011–12 to 2021–22.
+Of 120,645 crop lines, 47,908 have a percentage, including 11 zeros.
+The table keeps 303 lines with a disputed land use and marks them with
+`LandUseConflict`. `CropCode` retains the survey code alongside the crop
+name. The post-harvest visit repeats the roster. In 2021–22, 2,231 of
+6,000 matched percentages differ between visits. The table uses the
+post-planting answers once. Household Section 12C covers a different
+roster and does not supply the holder and parcel keys for this comparison.
+
+**Malawi** records crop stand and approximate coverage in the rainy
+and dimba rosters from 2010–11 through 2024–25. Read `ShareCategory`
+for the coverage group. The later harvest percentage describes how much
+of the planting was harvested. It cannot supply the planted share of
+the plot. IHS2 in 2004–05 has land records but lacks these planting
+questions.
+
+Malawi keeps 161,956 lines, including 60 with an unidentified crop.
+`PlantingScreen` gives the household answer for the season.
+`ScreenConflict` marks 2,296 lines retained alongside a No answer and
+`OffRoute` marks 67,211 lines with an answer after a printed skip. A
+line can have both flags. To inspect the 12,861 additional records with
+neither a crop nor a planting measure, use
+`ll.Country('Malawi').derivation_inputs('Malawi::plantings::empty-lines-left-out')`.
+
+Neither survey asks for whole-plot planted hectares on these rosters.
+`PlotAreaPlanted` and `AreaUnit` are blank throughout. A size measured
+for a parcel the household holds can include unplanted land.
+
+## Counting planted hectares in Uganda
+
+Uganda records the whole plot's area on each crop line. Summing those
+lines counts a plot more than once. This example keeps a single distinct
+reported value per plot and visit and sets aside conflicting readings.
 
 ```python
 import lsms_library as ll
@@ -48,7 +96,11 @@ A household with a plot left out has an incomplete total. `uneven` finds those p
 
 | country | waves | source |
 |---|---|---|
+| Ethiopia | 2011-12, 2013-14, 2015-16, 2018-19, 2021-22 | Post-planting Section 4, crop stand and percentage of the field |
+| Malawi | 2010-11, 2013-14, 2016-17, 2019-20, 2024-25 | G (rainy) and M (dimba), stand and coverage questions |
 | Uganda | 2005-06, 2009-10, 2010-11, 2011-12, 2013-14, 2015-16, 2018-19, 2019-20 | `AGSEC4A` (visit A), `AGSEC4B` (visit B): the area, the crop stand and the share |
+
+### Uganda's visits and exclusions
 
 The table holds land under crops. In 2005-06, 2009-10 and 2010-11 the survey also listed plots of fallow,
 pasture, bush and natural forest. Those 5,229 lines are left out, and so are 13 lines of 2005-06 and
@@ -87,7 +139,8 @@ To compare 2013-14 with 2015-16, set visit A of the one beside visit B of the ot
 
 ## The table
 
-The index is `(t, v, i, plot_id, j, season, planting_obs)`.
+The rest of this guide describes Uganda. Its key is
+`(t, v, i, plot_id, j, season, planting_obs)`.
 
 * `season` is the visit, `A` or `B` (see the table above). Do not add the two visits to
   get land: the same land can be planted in both.
