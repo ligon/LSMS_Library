@@ -224,11 +224,16 @@ ndict = {k.replace('\\n','\n'):v for k,v in ndict.items()} # Fix \\n in keys
 fct = fct.rename(columns=ndict)
 fct = fct.loc[:,ndict.values()]
 
-# Now aggregate labels to match expenditures
-with open('./aggregate_items.json') as f:
-    aggregate_labels = json.load(f)
+# Now aggregate labels to match expenditures (from categorical_mapping.org harmonize_food)
+from lsms_library.local_tools import df_from_orgfile
+_cm = df_from_orgfile('./categorical_mapping.org', name='harmonize_food')
+_agg = {
+    str(k).strip(): str(v).strip()
+    for k, v in zip(_cm['Preferred Label'], _cm['Aggregate Label'])
+    if pd.notna(k) and pd.notna(v) and str(k).strip() and str(v).strip() not in {'', '---', 'x'}
+}
 
-fct = fct.rename(index=aggregate_labels['Aggregated Label'])
+fct = fct.rename(index=_agg)
 
 fct = fct[~fct.index.duplicated()]
 fct.index.name = 'i'

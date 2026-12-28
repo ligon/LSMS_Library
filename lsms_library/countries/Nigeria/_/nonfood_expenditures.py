@@ -20,9 +20,11 @@ now happens where it belongs -- in the wave scripts' own groupby over the long
 ``(t, i, j)`` key.
 
 The ``aggregate_items.json`` rename that sat here commented out is NOT
-scaffolding to revive: ``aggregate_items.json``'s ``Aggregated Label`` is a
-FOOD map (``Eggs``, ``Apples``, ``Avocado pear``, ...), used by
-``food_quantities.py`` and ``unitvalues.py``.  It was never going to aggregate
+scaffolding to revive: ``aggregate_items.json``'s ``Aggregated Label`` was a
+FOOD map (``Eggs``, ``Apples``, ``Avocado pear``, ...), formerly used by
+``food_quantities.py`` and ``unitvalues.py`` before those scripts were repointed
+to ``categorical_mapping.org`` (``#+NAME: harmonize_food``) and
+``aggregate_items.json`` was retired (GH #787).  It was never going to aggregate
 non-food items, and aggregating ``j`` is the ``labels=`` kwarg's job anyway.
 """
 import pandas as pd
