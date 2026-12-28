@@ -30,7 +30,8 @@ def test_sources_are_bound_to_the_wave(wave, size):
     refs = set(scan_script_data_refs(driver))
     paths = {value for files in _sources(wave) for value in files.values()
              if value.endswith('.dta')}
-    assert refs == paths and len(paths) == size
+    # scan_script_data_refs also sees the literal output argument to to_parquet.
+    assert refs == paths | {'plantings.parquet'} and len(paths) == size
     assert all((driver.parent / (path + '.dvc')).is_file() for path in paths)
 
 

@@ -335,8 +335,8 @@ Data Scheme:
     # planting_obs preserves crop codes, including distinct varieties.
     # Repeated codes take the original file row, as do missing codes.
     index: (t, i, plot_id, j, season, planting_obs)
-    PlotAreaPlanted: float
-    AreaUnit: str
+    PlotAreaPlanted: {type: float, optional: true}
+    AreaUnit: {type: str, optional: true}
     intercropped: bool
     # Q01 native stand, Q02 coverage of the entire plot by this crop
     # and Q03 approximate share in categories. See categorical_mapping.org
@@ -353,10 +353,8 @@ Data Scheme:
     PlantingScreen: bool
     ScreenConflict: bool
     OffRoute: bool
-    # The same inferred cowpea identity as crop_production and plot_inputs.
-    Derivation:
-      type: str
-      optional: true
+    # Derivation marks the same inferred cowpea identity as
+    # crop_production and plot_inputs. See derivations.yml.
     materialize: make
   crop_production:
     # Item-level (t, i, plot_id, crop) harvest feature for the four IHS3+
