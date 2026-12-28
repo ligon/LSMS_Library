@@ -384,6 +384,40 @@ keeps food unit codes `31` and `95` in the original data. The rule for
 from the survey team's recode and the 1997 labels. Preserve the country
 and wave when working with these data. The 1989 form has its own codes.
 
+### Ethiopia’s household fields and crops
+
+In 2021–22 the household questionnaire asks about crop production over
+12 months. Its field numbers have no crosswalk to the holder survey.
+Use `household_crop_production()` for these reports. Two fields have
+two crop lines each. Keep all 1,096 lines for production and count each
+field once for area after checking that repeated measurements agree.
+
+```python
+et = ll.Country('Ethiopia')
+crops = et.household_crop_production()
+area = crops[['ReportedArea', 'AreaUnitCode', 'AreaUnit', 'AreaUnitOther', 'Area']]
+fields = area.groupby(level=['t', 'i', 'field_id'])
+assert fields.nunique(dropna=False).eq(1).all(axis=None)
+field_area = fields.first()
+assert len(field_area) == 1094 and field_area['Area'].count() == 181
+```
+
+`Area` gives whole-field hectares. Three written units identify square
+metres. Pass their `Derivation` key to `et.derivation_inputs(key)` for
+all 25 area write-ins. Other local areas have no verified conversion.
+The production question has no written unit field.
+
+`Quantity_kg` multiplies `Quantity` by `KgPerUnit`. The `KgSource`
+value `metric` identifies kilograms and quintals. `national-extension`
+applies the published national harvest factor to a household report.
+`national-extension-inferred-size` also interprets unit 113 as large.
+These are estimates. The holder table’s `KgFactor` is a survey answer.
+Of 42 production zeros, 27 have no supported scale and stay blank in kg.
+
+Four fields above 50 ha account for 87.76% of known hectares. In a
+separate set of households, four amounts above 10,000 kg account for
+33.98% of converted production. Both totals retain these observations.
+
 ### How complete is a food bill?
 
 A household may have paid for rice and also reported a quantity of fish

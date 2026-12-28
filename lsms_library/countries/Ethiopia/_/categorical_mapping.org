@@ -1,5 +1,15 @@
 #+title: Categorical Mappings for Ethiopia
 
+* Section 12C written field area units, 2021–22 (GH #2576)
+Apply to area code 11 only, after case folding and trimming outer
+whitespace. Require both the square and the metre terms.
+
+#+name: household_area_unit_text
+| Code         | Preferred Label |
+|--------------+-----------------|
+| meter square | Square Meters   |
+| kare meter   | Square Meters   |
+
 * Strata
 Strata are constructed as Region x Rural/Urban. Region names vary across
 waves in casing and spelling. This table harmonizes them.

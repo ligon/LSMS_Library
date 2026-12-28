@@ -876,6 +876,11 @@ Data Scheme:
     UsedHiredLabor: bool
     SourceMember: str
     Reference: str
+    AreaUnitOther: str
+    Area: float
+    Quantity_kg: float
+    KgPerUnit: float
+    KgSource: str
 
   household_livestock:
     index: (t, i, livestock_code)

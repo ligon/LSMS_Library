@@ -1678,6 +1678,43 @@ Columns:
       note: Recall period for production and input use. No crop season is assigned.
       spellings:
         12_months: []
+    AreaUnitOther:
+      type: str
+      optional: true
+      note: Written answer to the field area unit question where AreaUnitCode is Other.
+    Area:
+      type: float
+      optional: true
+      note: |
+        Whole field in hectares, repeated across its crops. Count once per
+        (t, i, field_id). Ethiopia 2021–22 converts hectare and square metre
+        codes and the marked write-ins. Local land units have no verified scale.
+    Derivation:
+      type: str
+      optional: true
+      note: Registry key for a written area unit interpreted as square metres.
+    Quantity_kg:
+      type: float
+      optional: true
+      note: Quantity times KgPerUnit. Blank without a scale even when Quantity is zero.
+    KgPerUnit:
+      type: float
+      optional: true
+      note: |
+        Kilograms per reported Unit. The library supplies this multiplier.
+        The holder survey reserves KgFactor for an instrument response.
+    KgSource:
+      type: str
+      optional: true
+      note: |
+        Ethiopia 2021–22 uses metric for kilograms and quintals.
+        national-extension applies the national harvest factor to this
+        household report. national-extension-inferred-size also interprets
+        unit 113 as large from the two questionnaires' unit cards.
+      spellings:
+        metric: []
+        national-extension: []
+        national-extension-inferred-size: []
   household_livestock:
     # GH #2437. The same household route as the 12C screen, including No
     # and blank crop answers. The preceding year's livestock gate is absent.

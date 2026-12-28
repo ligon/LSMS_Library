@@ -815,6 +815,7 @@ def test_ethiopia_crop_input_answers_follow_the_labels(ethiopia_hook, monkeypatc
     idx = pd.MultiIndex.from_product([['2021-22'], ['home'], ['1'], ['1', '2', '3']],
                                      names=['t', 'i', 'field_id', 'crop_id'])
     df = pd.DataFrame({'CropCode': 7, 'AreaUnitCode': 2, 'UnitCode': 3,
+                       'ReportedArea': np.nan, 'AreaUnitOther': None, 'Quantity': np.nan,
                        'UsedFertilizer': 2, 'UsedImprovedSeed': 2, 'UsedHiredLabor': 2,
                        'UsedCropProtection': 2, 'UsedIrrigation': [1, 2, np.nan]}, index=idx)
     out = ethiopia_hook.household_crop_production(df)

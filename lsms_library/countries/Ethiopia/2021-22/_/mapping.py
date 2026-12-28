@@ -214,6 +214,64 @@ def _household_ag_label(codes, labels, variable):
     return names
 
 
+_AREA_TEXT_KEY = 'Ethiopia::household_crop_production::written-square-metres'
+_ETH_MODULE = 'lsms_library.countries.Ethiopia._.ethiopia:'
+
+
+def derive_written_square_metres(answers):
+    """Whole-field hectares on the supported Section 12C Q2 write-ins only."""
+    from lsms_library.derivations import resolve_callable
+
+    units = resolve_callable(_ETH_MODULE + '_harmonize_code_label')('household_area_unit_text')
+    written = answers['s12cq02b_os'].astype('string').str.strip().str.casefold()
+    square = answers['s12cq02b'].eq(11) & written.map(units).eq('Square Meters')
+    return answers['s12cq02a'].astype('Float64').where(square) / 10_000
+
+
+def inputs_written_square_metres(wave=_FP_WAVE):
+    """All Other responses, including the units that could not be interpreted."""
+    from lsms_library.local_tools import format_id, get_dataframe
+
+    if wave != _FP_WAVE:
+        raise ValueError(f'{_AREA_TEXT_KEY} applies only to {_FP_WAVE}')
+    raw = get_dataframe('Ethiopia/2021-22/Data/sect12c_hh_w5.dta',
+                        convert_categoricals=False, missing_codes=False)
+    other = raw.loc[raw['s12cq02b'].eq(11)]
+    answers = other[['s12cq02a', 's12cq02b', 's12cq02b_os']].copy()
+    keys = [other[k].map(format_id) for k in ('household_id', 'field_id', 'crop_id')]
+    answers.index = pd.MultiIndex.from_arrays(
+        [[wave] * len(other), *keys], names=['t', 'i', 'field_id', 'crop_id'])
+    return answers
+
+
+def _household_crop_kg(rows):
+    """Match the household report to the national factor on both codes and unit name."""
+    from lsms_library.derivations import resolve_callable
+
+    code = rows['UnitCode']
+    quantity = rows['Quantity'].astype('Float64')
+    unit = resolve_callable(_ETH_MODULE + '_clean_unit_label')(rows['Unit'])
+    # Metric weights are defined even if this crop has no entry in the file.
+    kg = code.map({1: 1., 3: 100.}).astype('Float64').where(quantity.notna())
+    source = pd.Series(pd.NA, index=rows.index, dtype='string')
+    source.loc[kg.notna()] = 'metric'
+    local = (quantity.notna() & rows['CropCode'].notna() & code.notna()
+             & ~code.isin([1, 3, 900]))
+    if local.any():
+        table = resolve_callable(_ETH_MODULE + '_crop_cf_table')(_FP_WAVE)
+        # The existing loader resolves 74 x 62 and supplies the size alias
+        # for 113. A codes-only join would double that unit. Harmonized
+        # crop names alone would let spinach borrow the factor for kale.
+        national = table.loc[table['_national']].set_index(['crop_code', 'unit_cd', 'u'])
+        keys = pd.MultiIndex.from_arrays(
+            [rows.loc[local, 'CropCode'], code[local], unit[local]])
+        kg.loc[local] = national['KgFactor'].reindex(keys).array
+        matched = local & kg.notna()
+        source.loc[matched] = 'national-extension'
+        source.loc[matched & code.eq(113)] = 'national-extension-inferred-size'
+    return rows.assign(Quantity_kg=quantity * kg, KgPerUnit=kg, KgSource=source)
+
+
 def household_crop_production(df):
     """12C, one row per household field and crop line, including repeated field area."""
     out, labels = _household_ag_roster(
@@ -228,7 +286,17 @@ def household_crop_production(df):
         if (out[name].notna() & answer.isna()).any():
             raise ValueError(f'Ethiopia 2021-22: expected Yes or No in {var}')
         out[name] = answer.map({'yes': True, 'no': False}).astype('boolean')
-    return out
+    # Keep the write-in verbatim beside the original code and value label.
+    text = out.pop('AreaUnitOther').astype('string')
+    out['AreaUnitOther'] = text.where(text.str.strip().ne(''))
+    written = derive_written_square_metres(out.rename(columns={
+        'ReportedArea': 's12cq02a', 'AreaUnitCode': 's12cq02b', 'AreaUnitOther': 's12cq02b_os'}))
+    area = out['ReportedArea'].astype('Float64')
+    scale = out['AreaUnitCode'].map({1: 1, 2: 10_000}).astype('Float64')
+    out['Area'] = (area / scale).fillna(written)
+    out['Derivation'] = pd.Series(pd.NA, index=out.index, dtype='string')
+    out.loc[written.notna(), 'Derivation'] = _AREA_TEXT_KEY
+    return _household_crop_kg(out)
 
 
 def household_livestock(df):

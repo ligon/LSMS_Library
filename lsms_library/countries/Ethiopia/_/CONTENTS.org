@@ -8553,8 +8553,12 @@ in =SourceMember=, and the time of the question in =Reference=.
 The 363 households report 1,096 lines for 1,094 fields.  Keep the household's
 =field_id= and its =crop_id= line number.  Seven households have gaps in their
 field numbering.  The holder survey uses another key, =plot_id=.  Two of the
-363 households appear on the post-planting and livestock covers.  None appears
-on the post-harvest cover or in =crop_production()= or =livestock()=.
+363 households appear on the post-planting and livestock covers.  Despite the
+answer to cover Q13, they also have six land records in post-planting section
+3, five crop lines in section 4 and five records in 9A.  We have no
+crosswalk from household fields to the holder survey's parcels and fields.
+None of the 363 households appears on the post-harvest cover or in section 9,
+=crop_production()= or =livestock()=.
 
 The field prompt names the 2014 Meher season (Ethiopian calendar).  The manual
 (PDF pp. 56–57) distinguishes temporary crops in that season from permanent
@@ -8567,26 +8571,82 @@ report zero with a unit, including all lines of four households.  One household
 has just the line identifiers and no answers.  The file includes one grazing
 land entry.  =CropCode=, =AreaUnitCode= and =UnitCode= retain the original codes
 alongside their labels.  Area code 11 (25 lines) and production unit 900 (31
-lines) mean Other.  Area write-ins are omitted.  Use the reported units without
-assuming hectares or kilograms.
+lines) mean Other.  All 25 area answers have written details (=AreaUnitOther=).
+There is no text field for unit 900.  See the Wave 5 DDI, PDF p. 46 for the
+variable list, p. 471 for =s12cq02b_os= and p. 475 for Q7.
 
 The five yes/no responses cover irrigation, fertilizer, improved seed, crop
 protection (pesticides, herbicides or fungicides) and hired labor.  Each can
 be blank.
 
+*** Household field areas and crop weights (GH #2576)
+
 Two fields list two crops each.  Both lines repeat the whole field's area and
-unit.  Check agreement and count each field once before working with area.
+unit.  Summing =Area= across crops would count an extra 0.03 ha.  Keep every
+crop line for production.  Check agreement and count each field once for area.
 
 #+begin_src python
 import lsms_library as ll
 
 et = ll.Country('Ethiopia')
 crops = et.household_crop_production(waves=['2021-22'])
-area = crops[['ReportedArea', 'AreaUnitCode', 'AreaUnit']]
+area = crops[['ReportedArea', 'AreaUnitCode', 'AreaUnit', 'AreaUnitOther', 'Area']]
 fields = area.groupby(level=['t', 'i', 'field_id'])
 assert fields.nunique(dropna=False).eq(1).all(axis=None)
 field_area = fields.first()
+assert len(crops) == 1096 and len(field_area) == 1094
+assert field_area['Area'].count() == 181
 #+end_src
+
+=Area= is in hectares.  The 107 hectare and 72 square metre answers cover
+178 fields.  Three more answers name square metres in writing.  Require an
+exact match to =household_area_unit_text= after trimming and folding case.
+Two use English and one the transliterated equivalent (compare the
+[[https://justice.gov.et/wp-content/uploads/2025/02/%E1%8B%B0%E1%8A%95%E1%89%A5-%E1%89%81%E1%8C%A5%E1%88%AD-472-2012.pdf#page=14][bilingual gazette, PDF p. 14]]).
+Only those three have a =Derivation= key.  Its inputs include all 25 answers.
+A term for square alone gives no unit.  Keep 22 write-ins and all 892 local
+measurements out of hectares.  Wave 5 supplies no local land conversion file.
+In all, 137 households have some area in hectares.  Whole-field area gives
+no crop-specific yield on a mixed field.
+
+=Quantity_kg= is =Quantity= times =KgPerUnit=.  This multiplier is supplied
+by the library.  The holder survey's =KgFactor= denotes an answer on the
+instrument.  Read =KgSource= separately from the area derivation.
+
+| KgSource                         | Lines |          kg |
+|----------------------------------+-------+-------------|
+| metric                           |   686 | 487,249     |
+| national-extension               |   306 |  12,548.879 |
+| national-extension-inferred-size |     8 |     500.236 |
+
+Use kilograms and quintals (100 kg) directly, including four quintal reports
+without crop factors.  The Wave 5 [[https://microdata.worldbank.org/catalog/6161/download/78630#page=20][Basic Information Document, PDF pp. 20–21]]
+describes =mean_cf_nat= in =crop_cf_wave5.dta=.  This file ships with Wave 5
+but reuses measurements made in 2014.  Its example concerns the holder
+harvest survey.  Applying national factors to Section 12C is an inference.
+Match the source crop and unit codes and the normalized unit name.  Follow
+the existing 74 × 62 duplicate rule.  Matching by harmonized crop alone
+would give six spinach reports a kale factor.
+
+All 29 local unit codes appear on the [[https://microdata.worldbank.org/catalog/6161/download/78626][household form]]'s =Cons Unit Codes=
+sheet.  The Section 12C column in U10 just says Unit.  Only 18 of these codes
+appear on the [[https://microdata.worldbank.org/catalog/6161/download/78628][harvest form]]'s =Prod. Unit&Size Codes= sheet.  Both cards
+show 113 as large on row 5, after small and medium.  The household file
+omits its size.  Mark this extra inference on the eight matches.  Two more
+113 reports lack a crop factor.  The disputed holder codes 43, 172 and 5
+do not occur here.
+
+In all, 347 households have some production in kg and 298 have weights for
+every line.  The 1,000 converted lines include 15 zeros.  The 64 unmatched
+local reports and 31 Other reports include 27 zeros.  Keep those zeros in
+=Quantity= and leave kg blank.  A second report of the crop in a different
+unit supplies no scale.
+
+Four fields above 50 ha account for 1,060 of the 1,207.843075 ha on known
+fields (87.76%).  Their three households are urban.  Four quintal answers
+above 10,000 kg after conversion account for 170,000 of 500,298.115 kg
+(33.98%).  These four households are distinct from those with large areas.
+Both cutoffs illustrate sensitivity.  All eight measurements stand as given.
 
 ** 12D, =household_livestock= from =6161/sect12d_hh_w5.dta=
 

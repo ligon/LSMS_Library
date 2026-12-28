@@ -1008,3 +1008,30 @@ Ethiopia::plot_inputs::seed-purchase-grams-tenfold:
     components, the excluded purchases and the earlier expenditure and quantity totals.
   contents: 'Ethiopia/_/CONTENTS.org, "2011–12 seed purchases in grams (GH #2432)"'
   since: '2026-12-27'
+
+Ethiopia::household_crop_production::written-square-metres:
+  waves: ['2021-22']
+  columns: [Area]
+  rule: >-
+    On Section 12C Q2 area code 11, interpret an exact match to the
+    household_area_unit_text table as square metres after trimming outer
+    whitespace and folding case. Divide the reported area by 10,000 to
+    obtain hectares. Retain every written answer in AreaUnitOther.
+  function: lsms_library.countries.Ethiopia.2021-22._.mapping:derive_written_square_metres
+  inputs: lsms_library.countries.Ethiopia.2021-22._.mapping:inputs_written_square_metres
+  raw_variables:
+    - sect12c_hh_w5.dta household_id, field_id, crop_id
+    - s12cq02a, s12cq02b, s12cq02b_os (area, unit code and written unit)
+  assumptions:
+    - text: >-
+        The two English expressions and one transliterated expression name
+        square metres. A term for square alone leaves the unit unknown.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer decision for GH #2576, 2026-12-28. Each accepted
+        expression includes both terms. See the bilingual gazette linked in
+        the country note, PDF page 14, for the equivalent Amharic term.
+        The other 22 answers have no accepted interpretation.
+  validated_against: tests/test_gh2576_ethiopia_household_units.py
+  contents: 'Ethiopia/_/CONTENTS.org, "Household field areas and crop weights (GH #2576)"'
+  since: '2026-12-28'
