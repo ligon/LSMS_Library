@@ -5,6 +5,7 @@ import pytest
 from lsms_library import Country, Feature
 from lsms_library._formatting_leaf import load_callable
 from lsms_library.derivations import _resolve_module
+from lsms_library.diagnostics import is_this_feature_sane
 from lsms_library.local_tools import scan_script_data_refs
 from lsms_library.paths import countries_root
 
@@ -108,6 +109,12 @@ def test_2016_panel_mixed_code_and_d20_are_specific_to_rainy_g(producer, monkeyp
             ag_d20e=[None], ag_d20_oth=['COW PEAS'])),
     }
     monkeypatch.setattr(producer, '_read', lambda p: raw[p.name].copy())
+
+    def read_d20(path, columns):
+        assert path.name == 'ag_mod_d_16.dta'
+        return raw[path.name].filter(items=columns)
+
+    monkeypatch.setattr(producer.mw, 'read_module_d_columns', read_d20)
     frame = producer.plantings_for_wave(WAVES[2], _sources(WAVES[2])[1:]).reset_index()
     assert frame.Stand.tolist() == ['Mixed stand', 'Strip Intercrop']
     assert frame.intercropped.all() and frame.StandCode.eq(2).all()
@@ -148,11 +155,11 @@ def _served_counts():
     """Keep all assertions on private data at aggregate grain."""
     country = Country('Malawi')
     frame = country.plantings()
-    feature = Feature('plantings')(['Malawi']).xs('Malawi', level='country')
-    same = feature.reorder_levels(frame.index.names).sort_index().equals(frame.sort_index())
+    report = is_this_feature_sane(frame, 'Malawi', 'plantings', stage='finalized')
     rows = frame.reset_index()
     dimba = rows.season.eq('dimba')
     old = rows.t.eq('2010-11') & dimba & rows.ShareCode.isin([2, 3, 4])
+    disputed = rows.loc[old, 'ShareCode'].map({2: '1/4', 3: '1/2', 4: '3/4'})
     panel = (rows.t.eq('2016-17') & ~dimba & rows.StandCode.eq(2)
              & ~rows.i.str.startswith('cs-17-'))
     omitted = country.derivation_inputs(OMITTED).reset_index()
@@ -163,13 +170,16 @@ def _served_counts():
     applied = rows.loc[rows.Derivation.eq(COWPEA)]
     relabels = applied.groupby(keys, dropna=False).size().sort_index()
     return {
-        'shape': (same, frame.index.is_unique, len(frame)),
+        'shape': (report.ok, frame.index.is_unique, len(frame)),
         'sizes': rows.groupby(['t', 'season']).size().tolist(),
         'plot_area_fields': int(frame[['PlotAreaPlanted', 'AreaUnit']].count().sum()),
         'stand': (int(rows.intercropped.sum()), int(rows.intercropped.isna().sum())),
+        'share': (int(rows.ShareCategory.count()), 'percent_planted' in rows),
+        'unlabelled': int((rows.EntirePlotCode.eq(3) & rows.EntirePlot.isna()).sum()),
+        'blank': int(rows[['StandCode', 'EntirePlotCode', 'ShareCode']].isna().all(axis=1).sum()),
         'routing': (int(rows.ScreenConflict.sum()), int(rows.OffRoute.sum())),
         'unknown': (int(rows.j.eq('unknown_crop').sum()), int(rows.plot_id.eq('unknown_plot').sum())),
-        'old': (int(old.sum()), int(rows.loc[old, 'ShareCategory'].isin(['1/4', '1/2', '3/4']).sum())),
+        'old': (int(old.sum()), int(rows.loc[old, 'ShareCategory'].eq(disputed).sum())),
         'panel': (int(panel.sum()), int(rows.loc[panel, 'Stand'].eq('Mixed stand').sum())),
         'omitted': (len(omitted), int(screens.eq(1).sum()), int(screens.eq(2).sum())),
         'named': (len(named), relabels.equals(from_source), applied.groupby('t').size().tolist()),
@@ -182,6 +192,16 @@ def test_source_totals_and_public_reads():
         'shape': (True, True, 161956),
         'sizes': [1910, 27863, 1224, 9985, 1957, 32264, 3722, 42629, 3997, 36405],
         'plot_area_fields': 0, 'stand': (108446, 600), 'routing': (2296, 67211),
+        'share': (88234, False), 'unlabelled': 2, 'blank': 595,
         'unknown': (60, 87), 'old': (174, 174), 'panel': (1594, 1594),
         'omitted': (12861, 5, 664), 'named': (1242, True, [242, 303, 697]),
     }
+
+
+@pytest.mark.requires_s3
+def test_feature_retains_the_country_frame_including_blank_area_columns():
+    country = Country('Malawi').plantings()
+    feature = Feature('plantings')(['Malawi']).xs('Malawi', level='country')
+    assert feature.columns.tolist() == country.columns.tolist()
+    same = feature.reorder_levels(country.index.names).sort_index().equals(country.sort_index())
+    assert same

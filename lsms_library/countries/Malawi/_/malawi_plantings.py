@@ -117,10 +117,9 @@ def _crops(rows, wave, module, source):
     elif module == 'g' and wave in ('2016-17', '2019-20'):
         path = (countries_root() / 'Malawi' / wave / '_' / source['d']).resolve()
         hh = source['hh']
-        if wave == '2016-17' and hh == 'case_id':
-            d = mw.read_module_d_columns(path, [hh, *mw.D20_COLUMNS])
-        else:
-            d = _read(path)
+        # Restrict all four files to the plot keys and D20. This also
+        # avoids the undecodable D55 text in the 2016–17 cross-section.
+        d = mw.read_module_d_columns(path, [hh, *mw.D20_COLUMNS])
         d['_i'] = source['prefix'] + d[hh].map(format_id).astype('string')
         mw.attach_module_d_text(rows, d, cropcode=field, hhid='_i')
         text = mw.D20_TEXT_COL
