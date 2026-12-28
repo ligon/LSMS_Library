@@ -35,7 +35,7 @@ Their food valuations answer another question (#1997, #2025).
 
 ## §4 Invariants and assumptions
 
-- The 2011 welfare file has only `grappe, menage`. Both language
+- The 2011 welfare key is `grappe, menage` without `hid`. Both language
   editions agree. Only 3,859 of the 3,968 cover keys have an aggregate.
   The producer names `hhweight_poverty` for that subset (Basic Information
   §8, PDF p.14). Preserve ordinary sample weights.
@@ -54,14 +54,40 @@ Their food valuations answer another question (#1997, #2025).
 | Annual series, evidence | Extend | Two wave-local declarations and calls to the existing melt. Leave country and EHCVM hooks alone. |
 | Eligibility and derivation | Reuse | The existing selection uses the price convention on each row. |
 
-## §6 Open questions
+## §6 Maintainer decision
 
-Which series to include, how to label the partial food adjustment and
-how to report the price base are under review. The 2011 guide describes
-the method. The 2014 period and adjustment need cross-file evidence.
+On 2026-12-28 the maintainer approved the four ECVMA series.
+`dtot`, `dalim` and `pcexp` carry the partial timing adjustment to
+second-visit food. The 2011 base “July/September” refers to that part
+only. The 2014 adjustment is inferred and its base is unstated.
+`dnali` has no stated price convention. `pcexp` adds a spatial adjustment.
+Keep the six simple ConsoMen rescalings out of the table. Neither
+wave supplies an eligible total for harmonisation.
 
 ---
 
 ### Phase 3 — verification
 
-Pending agreement on the series and comparison to the held releases.
+- **`welfare_hid` and both `idxvars` — OK (§§2, 4–5).** The 2011 cover
+  verifies the key on all 3,968 households. The later triple preserves
+  3,617 households over 3,558 pairs. The existing panel walk supplies
+  3,529 links, of which 3,431 reach a 2011 welfare key. Matching by
+  string would add an unrelated split-off. No missing clusters or
+  collisions within either welfare wave.
+- **`_CONSUMPTION` and `consumption` — OK (§§2–6).** The shared melt
+  preserves all 29,904 amounts and all published sizes on the correct
+  households. The 109 sample-only households have no aggregate.
+  The existing 20,231 sample records, 37,938 EHCVM native rows and
+  12,646 harmonised rows agree exactly with the pre-change build.
+- **`_CONSUMPTION_EVIDENCE`, source checks and guide — OK (§§3–6).**
+  Working at source precision, the annual items reproduce all three
+  household amounts. The five-zone visit adjustment is tested on every
+  key, with no official index values assumed. An independent 2011
+  roster check explains the 467 half-person denominator differences.
+  The spatial step reproduces both waves’ `pcexp`. The guide example
+  recovers 3,431 linked pairs.
+- **Test scope — OK (§§2–5).** `tests/test_consumption.py` keeps the
+  EHCVM registration checks on the same releases and extends the
+  evidence checks to the ECVMA series. `tests/test_consumption_data.py`
+  checks original EHCVM and combined coverage, prices, keys, weights
+  and counts. No changes to the shared selector, samples or crosswalks.
