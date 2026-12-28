@@ -1164,6 +1164,11 @@ def _harmonize_country_frame(
     keep = set(required_columns)
     if table_name == "consumption":
         keep.update(_CONSUMPTION_CONVENTIONS)
+    elif table_name == "plantings":
+        # GH #2575. Both fields belong to the common schema. A survey
+        # with only stand or share questions marks them optional locally
+        # so its typed blanks are valid even when selected on its own.
+        keep.update(("PlotAreaPlanted", "AreaUnit"))
     all_nan = [] if preserve_reports else [c for c in df.columns
                                            if c not in keep and df[c].isna().all()]
     if all_nan:

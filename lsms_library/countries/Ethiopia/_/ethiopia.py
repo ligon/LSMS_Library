@@ -4214,6 +4214,69 @@ def _plot_id_from(df, c, holder='holder_id', parcel='parcel_id', field='field_id
             + df[c[field]].apply(format_id).astype(str))
 
 
+# Section 4 of the post-planting interview. Q2 is the stand, Q3 the
+# percentage planted with this crop. The line identifier changes in W4.
+_PLANTING_ROSTERS = {
+    '2011-12': ('sect4_pp_w1.dta', 'pp_s4q02', 'crop_code'),
+    '2013-14': ('sect4_pp_w2.dta', 'pp_s4q02', 'crop_code'),
+    '2015-16': ('sect4_pp_w3.dta', 'pp_s4q02', 'crop_code'),
+    '2018-19': ('sect4_pp_w4.dta', 's4q02', 'crop_id'),
+    '2021-22': ('sect4_pp_w5.dta', 's4q02', 'crop_id'),
+}
+
+
+def plantings(df):
+    """Keep each Section 4 observation, including empty or contradictory stands."""
+    from lsms_library.farm_participation import read_labels
+    from lsms_library.paths import countries_root
+
+    waves = df.index.get_level_values('t').unique()
+    if len(waves) != 1 or waves[0] not in _PLANTING_ROSTERS:
+        raise ValueError('Ethiopia plantings requires one post-planting wave')
+    t = waves[0]
+    filename, question, line = _PLANTING_ROSTERS[t]
+    field = ['holder_id', 'parcel_id', 'field_id']
+    if list(df.index.names) != ['t', 'i', *field, line]:
+        raise ValueError(f'{filename}: unexpected Section 4 key')
+    if not df.index.is_unique or df.index.to_frame(index=False).isna().any(axis=None):
+        raise ValueError(f'{filename}: missing or repeated Section 4 key')
+    rows = df.reset_index()
+    rows['plot_id'] = _plot_id_from(rows, {k: k for k in field})
+    rows['season'] = 'post-planting'
+    coordinate = pd.to_numeric(rows[line]).astype('Int64')
+    rows['planting_obs'] = 'reported:' + line + ':' + coordinate.astype('string')
+
+    # W1–3 identify a line by crop code. W4–5 may repeat a code on one field.
+    code = coordinate if line == 'crop_code' else rows['CropCode'].astype('Int64')
+    crops = _eth_crop_label_map_for_wave(t)
+    crops.update({k: name for (wave, k), name in
+                  _harmonize_wave_keyed('harmonize_planting_crop').items() if wave == t})
+    rows['CropCode'] = code
+    rows['j'] = code.map(crops).astype('string').fillna('unknown_crop')
+    # Grazing, forest and other land. W1 code 86 also conflicts across visits.
+    land = code.isin([85, 89, 90, 99]) | (code.eq(86) & (t == '2011-12'))
+    rows['LandUseConflict'] = land.astype('boolean').where(code.notna())
+
+    labels = read_labels(countries_root() / 'Ethiopia' / t / 'Data' / filename)[question]
+    stand = rows['StandCode'].astype('Int64')
+    names = stand.astype('string').map(labels).astype('string')
+    if (stand.notna() & (names.isna() | ~stand.isin([1, 2, 3]))).any():
+        raise ValueError(f'{filename}: unknown Section 4 stand code')
+    rows['StandCode'] = stand
+    rows['Stand'] = names
+    rows['intercropped'] = stand.eq(2).where(stand.isin([1, 2]))
+    rows['percent_planted'] = rows['percent_planted'].astype('Float64')
+    # Section 3 measures the field across land uses. Section 4 asks no
+    # question about the total area planted. Never infer 100 from a pure stand.
+    rows['PlotAreaPlanted'] = pd.Series(pd.NA, index=rows.index, dtype='Float64')
+    rows['AreaUnit'] = pd.Series(pd.NA, index=rows.index, dtype='string')
+    result = rows.set_index(['t', 'i', 'plot_id', 'j', 'season', 'planting_obs'])
+    if not result.index.is_unique:
+        raise ValueError(f'{filename}: repeated planting observation after forming plot_id')
+    return result[['PlotAreaPlanted', 'AreaUnit', 'CropCode', 'StandCode', 'Stand',
+                   'intercropped', 'percent_planted', 'LandUseConflict']]
+
+
 def _purchase_value(df, col):
     """The recorded value of a purchase (Birr) in ``df[col]``, unedited (#2395).
 

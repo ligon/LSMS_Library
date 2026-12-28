@@ -7073,6 +7073,88 @@ the "If free" sentence; do not read the meaning off the labels.
   no date and use the 2022 interview median (#2197). Both W5 groups
   now use 51.756 birr per dollar.
 
+* Planting stands and shares on holder fields (GH #2575)
+
+=plantings()= keeps each Section 4 post-planting crop line.  The files are
+=sect4_pp_w1.dta= through =sect4_pp_w5.dta=.  Use =season= equal to
+=post-planting= for this visit in the current agricultural season.  The
+interview does not establish a common planting year for all crops.
+Section 12C of the 2021–22 household interview has its own field numbers
+and a 12-month production question.  Do not append those lines here.
+
+The forms ask whether the area under the crop was pure stand or mixed
+(Q2) and what percentage of the field was planted with it (Q3).  See also
+the field manuals for [[https://microdata.worldbank.org/catalog/2053/download/40404#page=70][2011–12, PDF p. 70]], 2015–16 p. 76 and
+[[https://microdata.worldbank.org/catalog/6161/download/78631#page=80][2021–22, PDF p. 80]].
+
+| Wave    | Post-planting form | Crop lines | Fields | Pure | Mixed | Other or blank | Percentages | Zeros |
+|---------+--------------------+------------+--------+------+-------+----------------+-------------+-------|
+| 2011-12 | [[https://microdata.worldbank.org/catalog/2053/download/40396#page=14][p. 14]] | 29,317 | 22,741 | 17,536 | 11,471 | 310 | 11,412 | 2 |
+| 2013-14 | [[https://microdata.worldbank.org/catalog/2247/download/40378#page=17][p. 17]] | 29,835 | 22,700 | 17,703 | 12,093 | 39 | 12,070 | 0 |
+| 2015-16 | [[https://microdata.worldbank.org/catalog/2783/download/48258#page=20][pp. 20–21]] | 30,341 | 23,229 | 18,313 | 12,028 | 0 | 12,028 | 0 |
+| 2018-19 | [[https://microdata.worldbank.org/catalog/3823/download/49204#page=15][p. 15]] | 16,913 | 13,372 | 10,828 | 6,085 | 0 | 6,085 | 1 |
+| 2021-22 | [[https://microdata.worldbank.org/catalog/6161/download/78627][SEC 4 C3:G7]] | 14,239 | 10,540 | 7,918 | 6,316 | 5 | 6,313 | 8 |
+| Total   |                    | 120,645 | 92,582 | 72,298 | 47,993 | 354 | 47,908 | 11 |
+
+=StandCode= and =Stand= keep Q2 and its released label.  =intercropped=
+is false for code 1 and true for code 2.  It stays blank on 352 missing
+answers and both 2013–14 answers of Other Land Use (3).  Use =pp_s4q02=
+and =pp_s4q03= in the first three waves and =s4q02= and =s4q03= thereafter.
+
+=percent_planted= is the original Q3 percentage of the whole field.  The
+form routes pure stands past Q3.  Keep 20 percentages on pure stands, 107
+blanks on mixed stands and all 11 zeros.  There are 222 fields with both
+pure and mixed answers.  Reported shares sum to less than 100 on 1,048
+fields and more than 100 on 274.  We neither fill nor rescale them.
+The field area in Section 3 covers several land uses, including pasture
+and fallow.  No wave asks the total planted area here.  =PlotAreaPlanted=
+and =AreaUnit= are therefore blank in every wave.
+
+** Keys and label differences
+
+Use wave, household and =plot_id= (holder, parcel, field) for the field
+key.  The 2013–14 and 2015–16 files use =household_id2=.  An inner join
+to =plot_features= would drop 104 planting lines.  Leaving the holder out
+would add 1,220 lines in the source comparison.  Use =sample()= for clusters.
+
+=CropCode= is the roster's =crop_code= in the first three waves, then
+=s4q01b=.  It also identifies a line within the field in the first three
+waves (=planting_obs= of the form =reported:crop_code:<n>=).  The later
+files give a separate =crop_id= (=reported:crop_id:<n>=).  That number
+keeps 107 lines distinct across 53 repeated field–crop pairs.
+
+The wave-specific crop dictionary supplies =j=.  Section 4 applies
+=harmonize_planting_crop= afterwards.  Of 14 lines outside the shared
+map, the planting dictionaries label 11, including four generic Others.
+Codes 124 and 126 in 2011–12 have no released label on three lines.
+Keep them as =unknown_crop= with the original codes.  The shared map
+supplies Forest Land for 2011–12 code 89, unlabelled in Section 4.
+
+=LandUseConflict= marks 303 lines with a land use in the crop list
+(grazing, forest or other land) or the disputed 2011–12 code 86.  Keep
+their 50 stand answers and 11 percentages.  For all 32 early code 86
+lines follow the Section 4 label TEMPORARY GR, expanded to Temporary
+Grass.  The harvest label Fallow Land remains in the shared wave map
+(#1252).  The 2011–12 field status and the direct crop stand disagree on
+2,149 lines.  Keep the Section 4 answer here and the existing harvest
+interpretation in =crop_production= (#1923).
+
+** Comparing visits
+
+To compare a planting with =crop_production()= check the field key,
+=planting_obs= against =production_obs= and =CropCode= against =crop_code=.
+The field and line numbers alone match different crops on 65 lines in
+2018–19 and 91 in 2021–22.  Across waves, 85,370 planting lines have a
+matching production record by all these keys and 81,368 of those have a
+quantity.  Production records cannot define the planting roster.
+
+Section 9 of the post-harvest survey asks no comparable share in
+2011–12.  It gives five ordered categories in [[https://microdata.worldbank.org/catalog/2247/download/40380#page=4][2013–14, p. 4]],
+[[https://microdata.worldbank.org/catalog/2783/download/48260#page=6][2015–16, p. 6]] and [[https://microdata.worldbank.org/catalog/3823/download/49202#page=3][2018–19, p. 3]].
+The [[https://microdata.worldbank.org/catalog/6161/download/78628][2021–22 post-harvest form, Section 9 C4:F8]] asks for percentages
+again. Of the 6,000 matches with both answers, 2,231 differ. Keep the
+post-planting responses alone for planting totals.
+
 * 2026-12-21 -- The crop code, served (GH #2133)
 
 Ruling A3 (2026-12-21): an optional native crop-code column on
