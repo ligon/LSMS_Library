@@ -3520,6 +3520,19 @@ factor.  For these rows the field team's own kilogram
 estimate (GH #2124) is the independent weight to compare against.  Counts
 and method: =.coder/ledger/sweep-agw-docs-20261221.md=.
 
+*Evidence for the three unresolved codes (2026-12-27).*  The public 2021-22 v04 dictionaries for [[https://microdata.worldbank.org/catalog/6161/variable/F42/V1749?name=s9q05b][section 9]] and [[https://microdata.worldbank.org/catalog/6161/variable/F65/V2459?name=unit_cd][crop factors]] retain the v03 label disagreements for 43, 172 and 5.
+The [[https://thedocs.worldbank.org/en/doc/de57f32fdf177170d1fe413327b553dd-0050012025/related/Annex-II-Ethiopia.zip][World Bank's Ethiopia photo guide (Annex II, PDF p. 2)]] dates the market survey to May 2015 and limits its unit codes to ESS3.
+
+- The [[https://thedocs.worldbank.org/en/doc/879851604488078538-0050022020/related/NSU0Market0sur8ionnaire08Ethiopia8.pdf#page=6][market questionnaire (PDF p. 6)]] lists Zelela and Bunch separately for bananas, each in three sizes.
+  Here 42 identifies the crop, bananas.
+- The same form lists Small, Medium and Large Sini for [[https://thedocs.worldbank.org/en/doc/879851604488078538-0050022020/related/NSU0Market0sur8ionnaire08Ethiopia8.pdf#page=29][coffee (PDF p. 29)]] and [[https://thedocs.worldbank.org/en/doc/879851604488078538-0050022020/related/NSU0Market0sur8ionnaire08Ethiopia8.pdf#page=30][salt (PDF p. 30)]].
+  The two Sini codes in the 2021-22 files leave the size of 172 unresolved.
+- The [[https://microdata.worldbank.org/catalog/6161/variable/F67/V2524?name=unit_cd][2021-22 food factor file]] lists 14 entries for code 5 in millilitres.
+  The library still reads the single harvest in =Centilitres= as a metric quantity with no shipped crop factor.
+
+Ruling 28 still applies to 41, 42, 113 and 6.
+Resolving 43, 172 and 5 requires evidence linking the 2021-22 harvest choices to the crop, size and unit of measurement.
+
 *** 2015–16 ESS3 food and crop reference factors (GH #833)
 
 The [[https://thedocs.worldbank.org/en/doc/de57f32fdf177170d1fe413327b553dd-0050012025/related/Annex-II-Ethiopia.zip][producer's public NSU annex workbook]] has separate =FOOD_CFS= and

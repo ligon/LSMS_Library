@@ -3193,13 +3193,20 @@ limits in =.coder/ledger/2176-nigeria-unit-code-conflict.md=):
   about one changed row in eight, the two together one in five.  No state, and no
   location slot, clearly followed the community card, but Osun (30 of 70, 20 of 63;
   number 20) and dried fish (5 of 30, 5 of 24) do not fit well.
-- Against it: 8 of the 20,455 priced records numbered 11 to 112 use 22 or 33,
-  which the printed household card lacks.  So the enumerators' list was not
-  exactly that card.
+- The [[https://microdata.worldbank.org/catalog/2734/download/46019#page=53][printed household card (PDF p. 53)]] omits codes 22 and 33, used on 8 of the 20,455 priced records numbered 11 to 112.
+  The [[https://microdata.worldbank.org/catalog/2734/download/46021#page=30][community card (PDF p. 30)]] includes both.
+  The released =c8q2= dictionaries agree on the labels of all 45 codes.
+  All five entries coded 33 are in [[https://microdata.worldbank.org/catalog/2734/variable/F95/V2598?name=c8q2][C8a (location 1)]] and all three coded 22 are in [[https://microdata.worldbank.org/catalog/2734/variable/F96/V2608?name=c8q2][C8b (location 2)]].
 
-So the enumerators most likely used the household numbering.  The producer's
-choice list would settle it.  The two
-cards were first compared in =.coder/ledger/sweep-agw-docs-20261221.md=.
+*Field instructions (2026-12-27).*  Supervisors used Survey Solutions for both Wave 3 community visits ([[https://microdata.worldbank.org/catalog/2734/download/46028#page=30][Basic Information Document, §7.1.2, p. 30]]).
+The [[https://microdata.worldbank.org/catalog/2734/download/46024#page=32][February 2016 supervisor manual, pp. 32–33]] describes a unit menu for two price locations.
+The match to the paper form concerns the blocks of food items.
+The C8 instructions give no unit numbers.
+The [[https://microdata.worldbank.org/catalog/2734/download/46022#page=32][August 2015 manual, p. 32]] shows two sizes each of Congo and Mudu without their codes on a post-planting screen.
+
+The prices favor the household numbering for 2016Q1.
+This remains an inference until the producer confirms the post-harvest menus and the codes exported for each location.
+The two cards were first compared in =.coder/ledger/sweep-agw-docs-20261221.md=.
 
 * crop_production: two reported price fields the build does not carry
 
