@@ -1489,9 +1489,10 @@ def conversion_to_kgs(df, price = ['Expenditure'], quantity = 'Quantity',
         with two factors.  (The docstring used to say "(lowercased)", which
         was false; :func:`_get_kg_factors` is where the lower-casing happens,
         and it reports the resulting clashes -- see
-        :class:`UnitLabelCollisionWarning`.)  Units already in
-        :data:`KNOWN_METRIC`, units in :data:`_CURRENCY_DENOMINATED_UNITS`,
-        or units that cannot be inferred are absent from the output.
+        :class:`UnitLabelCollisionWarning`.)  Units in :data:`KNOWN_METRIC`
+        carry their deterministic kilogram factor; units in
+        :data:`_CURRENCY_DENOMINATED_UNITS`, or units that cannot be inferred,
+        are absent from the output.
 
         With ``_detail=True`` the item arm returns the underlying frame
         instead -- indexed ``(item, unit)`` with columns ``kg_per_unit``,
@@ -2875,9 +2876,10 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
     pool_countries : bool, default False
         When ``False`` (default) and *df* carries ``country``, estimate factors
         within each country separately (accepting ``{country: ...}`` mappings
-        for *unit_kg* and *no_kg*; multi-country frames key ``attrs`` by
-        country while single-country ``country``-bearing frames keep flat
-        ``attrs`` matching ``Country.food_kg_factors()``).  When
+        for *unit_kg* and *no_kg*; multi-country frames — and single-country
+        frames passed a country-keyed *unit_kg* or *no_kg* mapping — key
+        ``attrs`` by country, whereas single-country frames with flat
+        *unit_kg* / *no_kg* keep flat ``attrs``).  When
         ``True``, form each ``(country, t, item)`` (and ``(country, t, [m,] i)``
         unit-fallback) baseline in its own local currency and pool the resulting
         dimensionless ``kg/unit`` ratios across countries; *unit_kg* and
@@ -4020,9 +4022,10 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         ``attrs['valuation_pool_countries'] = True`` and
         ``attrs['valuation_top_scope'] = 'pooled'`` (or ``'national'`` on a
         single-country frame) on every ``pool_countries=True`` call; when a
-        purchase-gap rung runs, ``'pooled'`` is included in
-        ``attrs['valuation_purchase_gaps']['levels']`` (and appears in
-        ``valuation_level`` on rows filled by that pooled rung).  Callers must
+        purchase-gap rung runs, that top scope (``'pooled'`` on multi-country
+        frames, ``'national'`` on single-country frames) is included in
+        ``attrs['valuation_purchase_gaps']['levels']`` and appears in
+        ``valuation_level`` on rows filled by that top rung.  Callers must
         supply comparable monetary units (e.g. via ``numeraire=``).
 
     Returns
@@ -12627,7 +12630,7 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
     first-component score (population variance $\lambda_1$) and Stata's
     ``factor ..., pcf`` + ``predict`` score (unit sample variance, ``ddof=1``)
     differ within each wave of $n$ households by the constant positive scale
-    factor $\sqrt{\lambda_1 (n - 1) / n}$ (up to floating-point solver
+    factor $\sqrt{\lambda_1 n / (n - 1)}$ (up to floating-point solver
     precision), so the index agrees **in rank**; compare via within-wave
     Spearman rank rather than raw level equality.  Households absent from the
     ``assets`` roster (own nothing of the relevant class) are absent from the

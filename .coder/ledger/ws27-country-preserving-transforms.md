@@ -33,6 +33,6 @@ Complete Part A of the signed-off Workshop Charter (`D4`, `C1`, `C4`, `C5`, `C6`
 
 ## §4 Invariants & cache impact
 
-- Country-less single-country calls remain bit-for-bit and dtype-for-dtype identical.
+- Country-less single-country calls remain bit-for-bit and dtype-for-dtype identical, except that `asset_index` pins `PCA(..., svd_solver='full')` so matrices with `max(n_samples, n_features) > 500` produce deterministic exact scores rather than scikit-learn's randomized-SVD approximation.
 - `0 / 57` `build_transforms_fingerprint`s move (`tests/test_build_transform_hash.py`).
 - Editing `food_kg_factors` in `transformations.py` moves `framework_imports_fingerprint` strictly for `{Ethiopia, GhanaLSS, Uganda}` (`3 / 38` `fwimp`; `93 / 603` country hashes; `421 / 1,648` wave hashes) and **0** hashes for all other 35 countries.
