@@ -865,8 +865,8 @@ def test_only_countries_with_a_rules_file_have_the_table():
         uganda.crop_expenditures()
     assert X.TABLE in dir(ll.Country('Mali', preload_panel_ids=False)) and X.TABLE in ll.features(country='Mali')
     assert X.TABLE not in ll.features(country='Uganda') and X.TABLE in ll.features()
-    # nothing is declared, so nothing is built or cached
-    assert X.TABLE not in ll.Country('Mali', preload_panel_ids=False).data_scheme
+    assert X.TABLE in ll.Country('Mali', preload_panel_ids=False).data_scheme
+    assert X.TABLE not in uganda.data_scheme
 
 
 def test_the_registry_has_every_key_the_table_names():

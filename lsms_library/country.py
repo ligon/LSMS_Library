@@ -4837,6 +4837,8 @@ class Country:
         for derived, source in _derived_sources.items():
             if source in data_list and derived not in data_list:
                 data_list.append(derived)
+        data_list.extend(table for table in _crop_expenditures.listed(self.name)
+                         if table not in data_list)
         return data_list
         # # return list of python files in the _ folder
         # py_ls = [f.stem for f in (self.file_path / "_").iterdir() if f.suffix == '.py']

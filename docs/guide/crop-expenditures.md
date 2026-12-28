@@ -11,6 +11,9 @@ import lsms_library as ll
 costs = ll.Country('Mali').crop_expenditures()
 ```
 
+Supported countries list the table in `Country.features`. The live coverage
+matrix declares the table for waves with both plot inputs and cluster features.
+
 With `plot_inputs` already in the cache, a whole country takes 7 to 16 seconds, one
 round 3 to 4.
 

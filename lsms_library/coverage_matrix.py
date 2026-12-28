@@ -81,6 +81,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from . import crop_expenditures
+
 # ---------------------------------------------------------------------------
 # Tier ladder
 # ---------------------------------------------------------------------------
@@ -579,11 +581,13 @@ def _cell(country, feature, wave, tier, coverage, n_rows=None, detail=""):
 
 
 def wave_available_features(wave, derived_source: dict) -> set[str]:
-    """Tables available at a wave = ``Wave.data_scheme`` lifted by derived map."""
+    """List wave declarations and the derived tables they support."""
     base = set(wave.data_scheme)
     for derived, source in derived_source.items():
         if source in base:
             base.add(derived)
+    if {"plot_inputs", "cluster_features"}.issubset(base):
+        base.update(crop_expenditures.listed(wave.country.name))
     return base
 
 

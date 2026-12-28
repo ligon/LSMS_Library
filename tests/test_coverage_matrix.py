@@ -1034,6 +1034,27 @@ def test_ethiopiarhs_community_prices_is_country_level_and_ethiopia_is_not(monke
         "Ethiopia", "community_prices", _avail("Ethiopia"), countries_root)
 
 
+def test_crop_expenditures_discovery_matches_declared_source_waves(monkeypatch):
+    monkeypatch.setenv("LSMS_SKIP_AUTH", "1")
+    countries = ["Burkina_Faso", "Mali", "Niger"]
+    table = "crop_expenditures"
+    assert set(ll.Feature(table).countries) == set(countries)
+    for name in countries:
+        country = ll.Country(name, preload_panel_ids=False)
+        assert table in ll.features(name)
+        assert table in country.data_scheme
+        assert table in country.features
+
+    matrix = ll.coverage(refresh="coverage", countries=[*countries, "Ethiopia"], features=[table])
+    cells = matrix.set_index(["country", "wave"])["coverage"]
+    for name in countries:
+        for wave in ("2018-19", "2021-22"):
+            assert cells.loc[(name, wave)] == "declared"
+    assert cells.loc[("Burkina_Faso", "2014")] != "declared"
+    assert not matrix.loc[matrix["country"].eq("Ethiopia"), "coverage"].eq("declared").any()
+    assert table not in ll.Country("Ethiopia", preload_panel_ids=False).features
+
+
 def test_a_country_script_for_an_UNDECLARED_feature_emits_no_phantom_broken_row(monkeypatch):
     """Guatemala and Panama ship `_/nutrition.py` but declare no `nutrition`.
 
