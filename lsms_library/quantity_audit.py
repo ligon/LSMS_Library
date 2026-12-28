@@ -1374,6 +1374,12 @@ def audit_quantities(df: Any, column: str, *, country: str, table: str,
     Plot-input purchases likewise use their explicit purchase unit and
     never pool different input kinds.
     """
+    from ._pooled import country_codes, has_country
+
+    if not isinstance(country, str) or not country.strip():
+        raise ValueError("audit_quantities: country must be a non-empty string")
+    if isinstance(df, pd.DataFrame) and has_country(df):
+        country_codes(df, "audit_quantities")
     if table == "plot_inputs" and column == "Quantity_purchased":
         return _audit_plot_purchases(df, country=country, tails=tails)
     if table == "crop_production" and column in {"Quantity_sold", "Sale_price"}:

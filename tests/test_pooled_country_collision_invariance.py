@@ -398,6 +398,7 @@ def test_reducers_preserve_country_and_match_independent_slices(spec_name, spec,
         want_aligned.sort_index(),
         check_index_type=False,
         check_names=False,
+        check_exact=True,
     )
 
     # Country-order reversal invariance
@@ -409,6 +410,7 @@ def test_reducers_preserve_country_and_match_independent_slices(spec_name, spec,
         got_aligned.sort_index(),
         check_index_type=False,
         check_names=False,
+        check_exact=True,
     )
 
     # Country-less input with attrs['country'] never fabricates a country index level
@@ -442,7 +444,7 @@ def test_row_transforms_match_independent_slices_and_preserve_index(spec_name, s
         else:
             mask = (inputs[0]["country"] == c).to_numpy()
             got_c = got.iloc[mask]
-        pd.testing.assert_frame_equal(got_c, want_c)
+        pd.testing.assert_frame_equal(got_c, want_c, check_exact=True)
 
     # Reversed country order + interleaved rows invariance
     rev_pooled = _pool(makers, order=("GHA-LSS", "BFA"))
@@ -456,6 +458,7 @@ def test_row_transforms_match_independent_slices_and_preserve_index(spec_name, s
         pd.testing.assert_frame_equal(
             rev_got.xs(c, level="country").sort_index(),
             fn(*_single(makers, c)).sort_index(),
+            check_exact=True,
         )
 
 
@@ -771,11 +774,18 @@ def test_median_price_valuation_pool_countries_scopes_clusters_and_pools_fallbac
 def test_asset_index_pool_countries_ownership_rules_and_categorical_index():
     countryless_nan_q = _assets(1000.0).assign(Quantity=np.nan, Value=100.0)
     empty_out = T.asset_index(countryless_nan_q)
-    assert empty_out.empty
-    assert list(empty_out.index.names) == ["t", "i"]
+    pd.testing.assert_frame_equal(empty_out, pd.DataFrame(columns=["Asset_index"]))
 
     bfa_q = _assets(1000.0)[["Quantity"]]
+    gha_v = _assets(1000.0).assign(Value=lambda d: d["Quantity"] * 50.0)[["Value"]]
     civ_pres = _assets(1000.0)[[]].iloc[:18]
+    pooled_three = pd.concat({"BFA": bfa_q, "GHA-LSS": gha_v, "CIV": civ_pres}, names=["country"])
+    out_three_sep = T.asset_index(pooled_three, pool_countries=False)
+    assert set(out_three_sep.index.get_level_values("country")) == {"BFA", "GHA-LSS", "CIV"}
+    pd.testing.assert_frame_equal(out_three_sep.xs("CIV", level="country"), T.asset_index(civ_pres))
+    out_three_pool = T.asset_index(pooled_three, pool_countries=True)
+    assert set(out_three_pool.index.get_level_values("country")) == {"BFA", "GHA-LSS", "CIV"}
+
     pooled_pres = pd.concat({"BFA": bfa_q, "CIV": civ_pres}, names=["country"])
     out_pres = T.asset_index(pooled_pres, pool_countries=True)
     assert set(out_pres.index.get_level_values("country")) == {"BFA", "CIV"}
@@ -988,3 +998,136 @@ def test_charts_refuse_null_and_blank_country_labels():
         f.iloc[0, f.columns.get_loc("country")] = bad
         with pytest.raises(ValueError, match="non-null"):
             visualizations.lorenz_curve(f, per="household", weights=False, by="country")
+
+
+def test_round2_part_a_review_regressions():
+    """R2 regressions: duplicate target/reordered kg_qty, own_price 1 vs '1', catch-all nesting,
+    all-refused spread gate, converted Currency/currency precedence, integer wave t=2020,
+    redenomination wave-less guard, pyramid missing-by count, and audit entry-point country checks.
+    """
+    mpl = pytest.importorskip("matplotlib")
+    mpl.use("Agg")
+    import matplotlib.pyplot as plt
+    from lsms_library import crop_valuation, quantity_audit
+
+    # 1. M1: duplicate target rows with country column + unique kg_qty raises; reordered MultiIndex levels align
+    crop_a = _crop(1.0).iloc[:2]
+    crop_dup_target = pd.concat({"Ethiopia": pd.concat([crop_a.iloc[[0]], crop_a.iloc[[0]], crop_a.iloc[[1]]])}, names=["country"])
+    uniq_kg = pd.Series([100.0, 50.0], index=pd.concat({"Ethiopia": crop_a}, names=["country"]).index)
+    with pytest.raises(ValueError, match="duplicate index keys"):
+        T.median_price_valuation(crop_dup_target.reset_index("country"), ["v"], kg_qty=uniq_kg, threshold=2)
+
+    multi_c = pd.concat({"Ethiopia": _crop(1.0).iloc[:3], "Uganda": _crop(2.0).iloc[:3]}, names=["country"])
+    reordered_kg = pd.Series(
+        np.full(len(multi_c), 100.0),
+        index=multi_c.index.reorder_levels(["t", "country", "v", "i", "plot_id", "j", "u"]),
+    )
+    got_idx = T.median_price_valuation(multi_c, ["v"], kg_qty=reordered_kg, threshold=2)
+    got_col = T.median_price_valuation(multi_c.reset_index("country"), ["v"], kg_qty=reordered_kg, threshold=2)
+    np.testing.assert_allclose(got_idx["_unit_price"].to_numpy(), got_col["_unit_price"].to_numpy())
+
+    # 2. M2: food_acquired_valued own_price keeps integer 1 and string '1' distinct within one country
+    mi_own = pd.MultiIndex(
+        levels=[
+            pd.Index([WAVE], name="t"),
+            pd.Index(["100"], name="v"),
+            pd.Index([1, "1"], dtype=object, name="i"),
+            pd.Index(["Rice"], name="j"),
+            pd.Index(["Kg"], name="u"),
+            pd.Index(["purchased", "produced"], name="s"),
+        ],
+        codes=[
+            np.array([0, 0]),
+            np.array([0, 0]),
+            np.array([0, 1]),
+            np.array([0, 0]),
+            np.array([0, 0]),
+            np.array([0, 1]),
+        ],
+        names=["t", "v", "i", "j", "u", "s"],
+    )
+    own_df = pd.DataFrame({"Quantity": [1.0, 2.0], "Expenditure": [500.0, np.nan]}, index=mi_own)
+    own_out = T.food_acquired_valued(own_df, "own_price")
+    assert own_out["ValuationSource"].iloc[1] == "none"
+    assert np.isnan(float(own_out["Expenditure"].iloc[1]))
+
+    # 3. Minor 1 & Minor 6: all-refused spread gate (no surviving control item) + pooled catch-all nesting
+    wild_rows = []
+    for h in range(6):
+        mult = 100.0 if h >= 3 else 1.0
+        wild_rows.append(dict(t=WAVE, v="100", i=f"10000{h}", j="Beans", u="Kg", s="purchased", Quantity=1.0, Expenditure=10.0 * mult))
+        wild_rows.append(dict(t=WAVE, v="100", i=f"10000{h}", j="Beans", u="Tin", s="purchased", Quantity=1.0, Expenditure=50.0))
+        wild_rows.append(dict(t=WAVE, v="100", i=f"10000{h}", j="Beans", u="Other (Specify)", s="purchased", Quantity=1.0, Expenditure=30.0))
+    wild_df = pd.DataFrame(wild_rows).set_index(["t", "v", "i", "j", "u", "s"])
+    pooled_wild = pd.concat({"Ethiopia": wild_df, "Uganda": wild_df.copy()}, names=["country"])
+    fkf_wild = T.food_kg_factors(pooled_wild, baseline_max_spread=2.0, pool_countries=True)
+    tin_rows = fkf_wild.xs("Tin", level="u")
+    assert bool(tin_rows["baseline_refused_spread"].all())
+    assert fkf_wild.attrs["kg_factor_baseline_gate"]["rows_refused"] == len(tin_rows)
+    catch_by_wave = fkf_wild.attrs["kg_factor_catch_all"]["by_wave"]
+    assert set(catch_by_wave.keys()) == {"Ethiopia", "Uganda"}
+    assert WAVE in catch_by_wave["Ethiopia"]
+
+    # 4. M4, Gemini M1/M2 & Minors: integer wave t=2020 on long frame, converted Currency+currency, wave-less GhanaLSS
+    long_int_t = pd.DataFrame(
+        {
+            "country": ["Mali", "Mali", "Niger", "Niger"],
+            "t": [2020, 2020, 2020, 2020],
+            "i": ["h1", "h2", "h1", "h2"],
+            "j": ["Rice", "Rice", "Rice", "Rice"],
+            "Expenditure": [100.0, 300.0, 200.0, 500.0],
+            "Currency": ["XOF", "XOF", "ETB", "ETB"],
+            "currency": ["USD-real-2017"] * 4,
+        }
+    ).set_index(["country", "t", "i", "j"])
+    long_int_t.attrs["conversion"] = {"to": "USD-real-2017", "source": "test"}
+    ax_int = visualizations.lorenz_curve(long_int_t, per="household", weights=False, pool_countries=True)
+    assert "4 households" in " ".join(t.get_text() for t in ax_int.figure.texts + ax_int.texts)
+    plt.close(ax_int.figure)
+
+    # Integer wave t=2020 with mixed currencies in long frame MUST raise (never silently drop _currency on merge!)
+    long_int_bad = pd.DataFrame(
+        {
+            "t": [2020, 2020],
+            "i": ["h1", "h2"],
+            "j": ["Rice", "Rice"],
+            "Expenditure": [100.0, 300.0],
+            "currency": ["UGX", "USD"],
+        }
+    ).set_index(["t", "i", "j"])
+    with pytest.raises(ValueError, match="cannot pool multiple currencies"):
+        visualizations.lorenz_curve(long_int_bad, per="household", weights=False)
+
+    # Wave-less GhanaLSS (redenomination GHC vs GHS) + GhanaSPS (GHS) without explicit currency is refused under pool_countries=True
+    waveless_gha = pd.DataFrame(
+        {
+            "country": ["GhanaLSS", "GhanaLSS", "GhanaSPS", "GhanaSPS"],
+            "i": ["h1", "h2", "h1", "h2"],
+            "Expenditure": [100.0, 200.0, 150.0, 300.0],
+        }
+    ).set_index(["country", "i"])
+    with pytest.raises(ValueError, match="unlabelled/missing-currency|same non-null currency"):
+        visualizations.lorenz_curve(waveless_gha, per="household", weights=False, pool_countries=True)
+
+    # Pyramid by='Rural' with missing group rows excludes missing rows from drawn people count
+    pyr_df = _roster(1.0).reset_index()
+    pyr_df["Rural"] = ["Rural"] * 4 + ["Urban"] * 4 + [np.nan] * (len(pyr_df) - 8)
+    pyr_df = pyr_df.set_index(["t", "v", "i", "pid"])
+    ax_pyr = visualizations.population_pyramid(pyr_df, weights=False, by="Rural")
+    assert "8 people" in " ".join(t.get_text() for t in ax_pyr.texts)
+    plt.close(ax_pyr.figure)
+
+    # 5. Minor 4: audit_quantities and gross_output_check reject blank country labels
+    bad_cp = _pool(_crop)[0].reset_index("country")
+    bad_cp.iloc[0, bad_cp.columns.get_loc("country")] = "   "
+    with pytest.raises(ValueError, match="non-null"):
+        quantity_audit.audit_quantities(bad_cp, "Quantity", country="Ethiopia", table="crop_production")
+    with pytest.raises(ValueError, match="non-empty string"):
+        quantity_audit.audit_quantities(_crop(1.0), "Quantity", country="   ", table="crop_production")
+
+    bad_cd = pd.DataFrame(
+        {"country": ["   "], "t": [WAVE], "i": ["h1"], "crop": ["Maize"], "use": ["sold"], "u": ["Kg"],
+         "Quantity": [1.0], "Value": [10.0], "Response": ["reported"], "ValuationSource": ["reported"]}
+    ).set_index(["t", "i", "crop", "use", "u"])
+    with pytest.raises(ValueError, match="non-null"):
+        crop_valuation.gross_output_check(bad_cd)

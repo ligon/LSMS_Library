@@ -317,11 +317,10 @@ def population_pyramid(data, wave=None, *, weights=True, by=None, bin_width=5,
 
     groups = [None]
     if by is not None:
-        by_col, groups, n_out = _by_groups(df, by)
-        if n_out:
-            df = df[df[by_col].isin(groups)].copy()
+        by_col, groups, _ = _by_groups(df, by)
+        df = df[df[by_col].isin(groups)].copy()
         if len(groups) < 2:
-            groups = groups or [None]
+            groups = [None]
 
     # Created before the auto rule below, which measures the axes in pixels.
     if ax is None:
@@ -612,29 +611,64 @@ def _clean_currency_token(val: Any) -> Any:
     return s if s else pd.NA
 
 
+def _registry_currency_for_viz(country_str: str, wave_str: str | None) -> Any:
+    """Resolve ``currency_for(country_str, wave_str)``, returning ``pd.NA`` when
+    *wave_str* is ``None`` for a country whose ``data_info.yml`` ``Currency``
+    declares wave-dependent redenomination overrides differing from ``default``.
+    """
+    from collections.abc import Mapping
+    from .currency import _load_data_info, currency_for
+
+    if wave_str is None:
+        spec = (_load_data_info().get("Currency") or {}).get(country_str)
+        if isinstance(spec, Mapping):
+            default_curr = spec.get("default")
+            overrides = spec.get("overrides") or {}
+            if isinstance(overrides, Mapping) and any(v != default_curr for v in overrides.values()):
+                return pd.NA
+    return _clean_currency_token(currency_for(country_str, wave_str))
+
+
 def _extract_row_currency_series(frame: pd.DataFrame) -> tuple[pd.Series | None, str]:
     """Resolve per-row currency labels on *frame* using precedence:
-    explicit ``currency``/``Currency`` axis -> ``frame.attrs['currency']`` ->
-    ``frame.attrs['conversion']['to']`` -> ``currency_for(country, t)``,
-    reconciling all present metadata carriers for consistency.
+    explicit lowercase ``currency`` -> ``frame.attrs['conversion']['to']`` /
+    ``frame.attrs['currency']`` -> original-survey uppercase ``Currency`` ->
+    ``currency_for(country, t)``, reconciling post-conversion carriers while
+    preserving the library contract that lowercase ``currency`` / ``conversion``
+    overrides pre-conversion uppercase ``Currency`` (e.g. ``consumption`` /
+    ``employee_pay`` converted via ``numeraire=`` or ``ll.convert()``).
     Returns ``(series_or_None, source_kind)``.
     """
     from collections.abc import Mapping
-    from .currency import currency_for
 
     idx_names = [n for n in frame.index.names if n is not None]
-    carriers: list[pd.Series] = []
-    for cand in ("currency", "Currency"):
+
+    def _collect_cand(cand: str) -> list[pd.Series]:
+        got: list[pd.Series] = []
         if cand in idx_names:
-            carriers.append(
+            got.append(
                 pd.Series(frame.index.get_level_values(cand), index=range(len(frame)))
                 .map(_clean_currency_token)
             )
         if cand in frame.columns:
-            carriers.append(
+            got.append(
                 pd.Series(frame[cand].to_numpy(), index=range(len(frame)))
                 .map(_clean_currency_token)
             )
+        return got
+
+    def _reconcile_pair(group: list[pd.Series], label: str) -> pd.Series:
+        base_s = group[0]
+        for other in group[1:]:
+            both_present = base_s.notna() & other.notna()
+            if (base_s.isna() != other.isna()).any() or (base_s[both_present] != other[both_present]).any():
+                raise ValueError(
+                    f"lorenz_curve: conflicting {label!r} index/column labels on the same frame"
+                )
+        return base_s
+
+    lower_carriers = _collect_cand("currency")
+    upper_carriers = _collect_cand("Currency")
 
     conv_to: str | None = None
     conv = frame.attrs.get("conversion")
@@ -663,7 +697,11 @@ def _extract_row_currency_series(frame: pd.DataFrame) -> tuple[pd.Series | None,
                 else (
                     pd.Series(frame["country"].to_numpy(), index=range(len(frame)))
                     if "country" in frame.columns
-                    else None
+                    else (
+                        pd.Series([frame.attrs["country"].strip()] * len(frame), index=range(len(frame)))
+                        if isinstance(frame.attrs.get("country"), str) and frame.attrs["country"].strip()
+                        else None
+                    )
                 )
             )
             if c_vals_attr is not None:
@@ -674,25 +712,19 @@ def _extract_row_currency_series(frame: pd.DataFrame) -> tuple[pd.Series | None,
                 f"lorenz_curve: frame.attrs['currency'] must be a string or country mapping; got {attr_curr!r}"
             )
 
-    if carriers:
-        base = carriers[0]
-        for other in carriers[1:]:
-            both_present = base.notna() & other.notna()
-            if (base.isna() != other.isna()).any() or (base[both_present] != other[both_present]).any():
-                raise ValueError(
-                    "lorenz_curve: conflicting 'currency'/'Currency' labels on the same frame"
-                )
+    if lower_carriers:
+        base = _reconcile_pair(lower_carriers, "currency")
         if attr_series is not None:
             both = base.notna() & attr_series.notna()
             if (base[both] != attr_series[both]).any():
                 raise ValueError(
-                    "lorenz_curve: conflicting currency between explicit axis and frame.attrs['currency']"
+                    "lorenz_curve: conflicting currency between explicit 'currency' axis and frame.attrs['currency']"
                 )
         if conv_to is not None:
             present = base.notna()
             if (base[present] != conv_to).any():
                 raise ValueError(
-                    "lorenz_curve: conflicting currency between explicit axis and frame.attrs['conversion']['to']"
+                    "lorenz_curve: conflicting currency between explicit 'currency' axis and frame.attrs['conversion']['to']"
                 )
         return base, "explicit"
 
@@ -703,11 +735,21 @@ def _extract_row_currency_series(frame: pd.DataFrame) -> tuple[pd.Series | None,
             )
         return attr_series, "attrs"
 
-    if attr_series is not None:
-        return attr_series, "attrs"
-
     if conv_to is not None:
         return pd.Series([conv_to] * len(frame), index=range(len(frame)), dtype="object"), "conversion"
+
+    if upper_carriers:
+        base_upper = _reconcile_pair(upper_carriers, "Currency")
+        if attr_series is not None:
+            both = base_upper.notna() & attr_series.notna()
+            if (base_upper[both] != attr_series[both]).any():
+                raise ValueError(
+                    "lorenz_curve: conflicting currency between 'Currency' axis and frame.attrs['currency']"
+                )
+        return base_upper, "explicit"
+
+    if attr_series is not None:
+        return attr_series, "attrs"
 
     c_vals = (
         pd.Series(frame.index.get_level_values("country"), index=range(len(frame)))
@@ -737,8 +779,7 @@ def _extract_row_currency_series(frame: pd.DataFrame) -> tuple[pd.Series | None,
         resolved_map: dict[tuple[str, Any], Any] = {}
         for c_str, t_val in uniq.itertuples(index=False, name=None):
             w_arg = None if (t_val is None or pd.isna(t_val)) else str(t_val)
-            code = currency_for(c_str, w_arg)
-            resolved_map[(c_str, w_arg)] = _clean_currency_token(code)
+            resolved_map[(c_str, w_arg)] = _registry_currency_for_viz(c_str, w_arg)
         out = pd.Series(
             [
                 resolved_map[(c_str, None if (t_val is None or pd.isna(t_val)) else str(t_val))]
@@ -751,24 +792,29 @@ def _extract_row_currency_series(frame: pd.DataFrame) -> tuple[pd.Series | None,
     return None, "none"
 
 
-def _attach_household_currency(
-    frame: pd.DataFrame, hh: pd.DataFrame, *, value_col: str | None = None
-) -> pd.DataFrame:
-    """Validate per-row currency BEFORE/WITH household aggregation and attach ``_currency``."""
+def _resolve_household_currency_table(
+    frame: pd.DataFrame, *, value_col: str | None = None
+) -> tuple[bool, pd.DataFrame | None]:
+    """Validate contributing per-row currencies BEFORE household summing.
+
+    Returns ``(has_currency_source, hh_curr_df_or_None)``.
+    """
     row_curr, _ = _extract_row_currency_series(frame)
     if row_curr is None:
-        return hh
+        return False, None
     flat = frame.reset_index()
     flat["_row_curr"] = row_curr.to_numpy(dtype=object)
+    if "t" in flat.columns:
+        flat["t"] = flat["t"].where(flat["t"].isna(), flat["t"].astype(str))
+    if "country" in flat.columns:
+        flat["country"] = flat["country"].where(flat["country"].isna(), flat["country"].astype(str))
     if value_col is not None and value_col in flat.columns:
         contrib = pd.to_numeric(flat[value_col], errors="coerce").notna()
         flat_check = flat[contrib].copy()
     else:
         flat_check = flat
-    keys = [k for k in ("country", "i", "t") if k in flat.columns and k in hh.columns]
+    keys = [k for k in ("country", "i", "t") if k in flat.columns]
     if not flat_check.empty and keys:
-        # Check BOTH multiple distinct non-null codes AND mixed present/missing codes
-        # within any single household's contributing rows.
         def _hh_curr_state(s: pd.Series) -> str:
             has_na = bool(s.isna().any())
             distinct = sorted({str(v) for v in s.dropna()})
@@ -792,9 +838,41 @@ def _attach_household_currency(
             .rename("_currency")
             .reset_index()
         )
-        for k in keys:
-            hh_curr[k] = hh_curr[k].astype(hh[k].dtype) if hh[k].dtype == object else hh_curr[k]
-        return hh.merge(hh_curr, on=keys, how="left")
+        return True, hh_curr
+    return True, None
+
+
+def _attach_household_currency(
+    frame: pd.DataFrame,
+    hh: pd.DataFrame,
+    *,
+    value_col: str | None = None,
+    prevalidated: tuple[bool, pd.DataFrame | None] | None = None,
+) -> pd.DataFrame:
+    """Attach validated ``_currency`` onto household-grain *hh* with consistent key dtypes."""
+    has_src, hh_curr = (
+        prevalidated
+        if prevalidated is not None
+        else _resolve_household_currency_table(frame, value_col=value_col)
+    )
+    if not has_src:
+        return hh
+    if hh_curr is not None:
+        join_keys = [k for k in ("country", "i", "t") if k in hh_curr.columns and k in hh.columns]
+        if join_keys:
+            hh_aligned = hh.copy()
+            curr_aligned = hh_curr.copy()
+            for k in join_keys:
+                if k in ("country", "t"):
+                    hh_aligned[k] = hh_aligned[k].where(hh_aligned[k].isna(), hh_aligned[k].astype(str))
+                    curr_aligned[k] = curr_aligned[k].where(curr_aligned[k].isna(), curr_aligned[k].astype(str))
+                if hh_aligned[k].dtype != curr_aligned[k].dtype:
+                    try:
+                        curr_aligned[k] = curr_aligned[k].astype(hh_aligned[k].dtype)
+                    except (TypeError, ValueError):
+                        hh_aligned[k] = hh_aligned[k].astype(object)
+                        curr_aligned[k] = curr_aligned[k].astype(object)
+            return hh_aligned.merge(curr_aligned[join_keys + ["_currency"]], on=join_keys, how="left")
     hh = hh.copy()
     hh["_currency"] = pd.NA
     return hh
@@ -845,11 +923,12 @@ def _check_curve_currency(sub: pd.DataFrame, *, pool_countries: bool) -> None:
             pairs = pd.DataFrame({"c": sub["country"].astype(str), "t": t_col}).drop_duplicates()
             lcus: set[str] = set()
             for c_str, w_val in pairs.itertuples(index=False, name=None):
-                lcu = _clean_currency_token(currency_for(c_str, None if w_val is None else str(w_val)))
+                w_norm = None if (w_val is None or pd.isna(w_val)) else str(w_val)
+                lcu = _registry_currency_for_viz(c_str, w_norm)
                 if pd.isna(lcu):
                     raise ValueError(
                         f"lorenz_curve(pool_countries=True): {code!r} is country-relative "
-                        f"and underlying local currency for {(c_str, w_val)!r} is unknown"
+                        f"and underlying local currency for {(c_str, w_norm)!r} is unknown"
                     )
                 lcus.add(str(lcu))
             if len(lcus) > 1:
@@ -1168,11 +1247,13 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
         Frame path only: when ``True``, allow drawing a single Lorenz curve
         across multiple countries (preserving ``(country, i, t)`` household
         identity) provided every contributing row resolves to the same verified
-        non-null currency (checked via explicit ``currency``/``Currency``
-        index/column, ``frame.attrs['currency']``, or ``currency_for(country,
-        wave)``, refusing mixed, partial-missing, or incompatible ``LCU*``
-        bases).  Default ``False`` refuses multi-country frames unless
-        ``by='country'`` draws separate curves.
+        non-null currency (checked via explicit lowercase ``currency`` — which
+        takes precedence over pre-conversion uppercase ``Currency`` —
+        ``frame.attrs['conversion']['to']``, ``frame.attrs['currency']``,
+        original-survey ``Currency``, or ``currency_for(country, wave)``,
+        refusing mixed, partial-missing, or incompatible ``LCU*`` bases).
+        Default ``False`` refuses multi-country frames unless ``by='country'``
+        draws separate curves.
     ax : matplotlib Axes, optional
     title, colors : optional overrides.
 
@@ -1335,11 +1416,12 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
                 else frame["t"]
             )
             waves, is_list = _select_waves(pd.unique(t_raw.dropna()), wave, "frame")
-            want_waves = [str(w) for w in waves]
-            t_mask = np.asarray(t_raw.notna() & t_raw.astype(str).isin(want_waves), dtype=bool)
-            orig_attrs = dict(frame.attrs)
-            frame = frame.iloc[t_mask].copy()
-            frame.attrs = orig_attrs
+            if waves != [None]:
+                want_waves = [str(w) for w in waves]
+                t_mask = np.asarray(t_raw.notna() & t_raw.astype(str).isin(want_waves), dtype=bool)
+                orig_attrs = dict(frame.attrs)
+                frame = frame.iloc[t_mask].copy()
+                frame.attrs = orig_attrs
         else:
             if isinstance(wave, (list, tuple)):
                 raise ValueError("wave=[...] needs a 't' level or column on the frame")
@@ -1358,10 +1440,11 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
             if size is not None:
                 raise TypeError("size= names a column of a household-grain frame; "
                                 "this frame is item-level (it has a 'j' level)")
+            pre_curr = _resolve_household_currency_table(frame, value_col=col)
             hh = _sum_to_households(frame, col).reset_index()
             if "t" in hh.columns:
                 hh["t"] = hh["t"].astype(str)
-            hh = _attach_household_currency(frame, hh, value_col=col)
+            hh = _attach_household_currency(frame, hh, value_col=col, prevalidated=pre_curr)
         else:
             if value is None:
                 if "Expenditure" not in frame.columns:

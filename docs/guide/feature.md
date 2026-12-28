@@ -696,9 +696,11 @@ days.xs('Malawi', level='country')         # Malawi's own totals
 | Each country on its own | the labour totals, `farm_size`, `nb_plots`, `yield_kg`, `harvest_kg`, `harvest_kg_factors`, `sold_kg_factors`, `nitrogen_kg`, `seed_kg`, `fertilizer_rate`, `gross_crop_revenue`, `crop_diversity`, `median_price_valuation`, `tlu`, `livestock_engaged`, `livestock_sales_value`, `roster_to_characteristics`, `dependency_ratio`, `rcsi`, `rcsi_phase`, `hdds`, `fcs`, `asset_index`, `anthropometry_zscores`, `food_acquired_valued`, `food_expenditures_from_acquired`, `food_kg_factors`, `food_quantities_from_acquired`, `food_prices_from_acquired` |
 | Refused with a `ValueError` | `panel_attrition`, `farm_participation.disagreements`, `cluster_agreement.count_agreement`, `population_pyramid` (unless `by='country'` or `by=('country', [c1, c2])`), `lorenz_curve` (unless `by='country'`, or `pool_countries=True` on a single verified shared currency), `food_audit.valuation_support`, `food_audit.purchase_influence`, `prepare_demand_inputs`, `conversion_to_kgs` (unless `pool_countries=True`) |
 
-- **Opt-in cross-country pooling (`pool_countries=True`).** The cross-household estimators
-  `conversion_to_kgs`, `food_kg_factors`, `food_acquired_valued`, `median_price_valuation`, and
-  `asset_index` partition by `country` by default (`pool_countries=False`), and accept
+- **Opt-in cross-country pooling (`pool_countries=True`).** By default (`pool_countries=False`),
+  the cross-household estimators `food_kg_factors`, `food_acquired_valued`,
+  `median_price_valuation`, and `asset_index` partition by `country`, while
+  `conversion_to_kgs` and `lorenz_curve` refuse multi-country frames (unless
+  `lorenz_curve` draws separate curves with `by='country'`). All six accept
   `pool_countries=True` when cross-country pooling is explicitly intended:
   - `conversion_to_kgs` and `food_kg_factors` cancel local currency within each `(country, t, ...)`
     baseline before pooling dimensionless `kg/unit` ratios across countries (under `pool_countries=True`,

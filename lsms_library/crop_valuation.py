@@ -2217,7 +2217,13 @@ def gross_output_check(crop_disposition: pd.DataFrame,
     :class:`GrossOutputNotBuiltWarning` names the country.  A frame holding only
     such countries gives a result with no rows and the usual columns.
     """
+    from ._pooled import country_codes, has_country
+
     df = crop_disposition
+    if has_country(df):
+        country_codes(df, 'gross_output_check')
+    if isinstance(crop_production, pd.DataFrame) and has_country(crop_production):
+        country_codes(crop_production, 'gross_output_check')
     if 'ValuationSource' not in df.columns:
         raise GrossOutputCheckError(
             "gross_output_check needs a valued frame: "
