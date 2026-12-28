@@ -786,6 +786,37 @@ and drop out at country level. Among the 2,892 zero =FIES_score= values
 in 2021-22, 211 have fewer than eight answers and 103 contain at least one
 refusal. A zero counts no affirmative answers among the items answered.
 
+* EHCVM cash transfers received (GH #2276)
+
+=private_transfers= covers money received from people outside the
+household over the last 12 months. The 2018–19 questionnaires,
+sheet =S13a_Transferts=, and 2021–22 questionnaires, pp. 66–67,
+ask for a regular amount per payment or the irregular 12-month
+total. Keep the frequency and the original amount in XOF. Only
+a complete No supplies a zero, for cash alone.
+
+The household flags are =s13aq04= and =s13q09=. Each numbered
+receipt keeps its source number (=s13aq04a= or =s13q09a=), the
+sender's relationship to the beneficiary and residence codes
+(07 and 14, then 12 and 19), amount and frequency (17a/b, then
+22a/b). Households with no list retain one =household= row.
+=Mali::private_transfers::gate-zero= returns all household
+answers through =derivation_inputs=. Filter =Selected= for the
+derived cash zeros.
+
+The 2018–19 list has 3,135 transfers. Of the 2,665 households saying
+Yes, 556 have no listed transfer. A separate numbered transfer has
+a frequency and a blank amount. Keep all 557 blanks. The 3,937 plain
+No answers in that round and the 4,073 in 2021–22 supply cash zeros.
+In 2021–22 all 2,070 Yes households have details, 3,072 lines in all.
+The wave uses =EHCVM21_= before the panel walk, including on the
+derivation inputs.
+
+The national residence code for Mali is 8 in the first round and 15
+in the second. These two codes alone account for 72 and 808 domestic
+transfers respectively, in addition to those coded 1–3. Six 2018–19
+lines have no origin.
+
 * 2026-12-21 -- =consumption=: the EHCVM welfare aggregates (GH #2212, #2166)
 
 =consumption= serves the producer's own household consumption aggregates

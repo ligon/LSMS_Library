@@ -420,3 +420,11 @@ def inputs_unknown_manure_total(wave='2021-22'):
                   for g, m in zip(labels['grappe'], labels['menage'])]
     codes['input'] = country['_input_labels'](labels['s16bq01'], input_map).to_numpy()
     return unknown_manure_total_inputs(codes, s16a, wave)
+
+
+from lsms_library.ehcvm_transfers import private_transfers as _transfers  # noqa: E402
+
+
+def private_transfers(df):
+    """Join the household questions to the numbered cash receipts (#2276)."""
+    return _transfers(df, 'Niger', '2021-22')

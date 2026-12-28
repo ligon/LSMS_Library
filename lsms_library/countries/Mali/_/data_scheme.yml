@@ -124,6 +124,24 @@ Data Scheme:
     FloorMissingCode:
       type: bool
       optional: true
+  private_transfers:
+    # Incoming money only. One numbered line per transfer or the household
+    # answer where there is no list. See CONTENTS.org and derivations.yml.
+    index: (t, i, asked, transfer_obs)
+    Received: bool
+    Response: str
+    Cash: float
+    InKind: {type: float, optional: true}
+    AmountPeriod: str
+    Origin: str
+    OriginCode: int
+    SenderRelationCode: int
+    Frequency: str
+    FrequencyCode: int
+    Scope: str
+    Question: str
+    Repeated: bool
+
   shocks:
     index: (t, i, Shock)
     AffectedIncome: bool

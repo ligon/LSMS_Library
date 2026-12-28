@@ -2200,10 +2200,13 @@ Columns:
     # of two origins. An absent origin record supplies no answer or row.
     asked:
       type: str
-      note: Index level. The joint cash or goods gate has scope any.
+      note: Index level. Uganda asks about any cash or goods (any). EHCVM asks about money (cash).
     transfer_obs:
       type: str
-      note: Index level. Uganda uses local or abroad, with -2 on the second copy.
+      note: >-
+        Index level. Uganda uses local or abroad, with -2 on the second copy.
+        EHCVM uses transfer-N for source number N and household for an
+        answer without any listed transfers.
     Response:
       type: str
       required: true
@@ -2213,6 +2216,9 @@ Columns:
         without amounts gives gate-yes-blank if the fields were released,
         not-released if both fields are absent from the release. A recorded
         amount after No or two recorded zeros after Yes gives contradicts-gate.
+        EHCVM uses gate-no for cash alone, blank for unanswered questions
+        even if a computed flag is zero, gate-yes-blank for a missing list
+        or amount after Yes, and contradicts-gate for a recorded zero after Yes.
       spellings:
         reported: []
         gate-no: []
@@ -2232,10 +2238,29 @@ Columns:
       note: What the source categories include. Uganda combines remittances and assistance.
     Origin:
       type: str
-      note: Uganda distinguishes domestic from abroad.
+      note: Domestic or abroad. EHCVM uses the sender's residence, including the home country code.
+    OriginCode:
+      type: int
+      optional: true
+      note: EHCVM sender residence code. The country list differs by round.
+    SenderRelationCode:
+      type: int
+      optional: true
+      note: EHCVM relationship of the sender to the beneficiary.
+    Frequency:
+      type: str
+      optional: true
+      note: EHCVM payment frequency, including Irregular.
+    FrequencyCode:
+      type: int
+      optional: true
+      note: Original EHCVM frequency code (1 through 5).
     AmountPeriod:
       type: str
-      note: Period covered by the amounts. Uganda asks for the last 12 months.
+      note: >-
+        Uganda asks for the last 12 months. In EHCVM, regular payments
+        cover their stated period. Irregular payments and a confirmed No
+        cover the last 12 months. No amount is annualized.
     Cash:
       type: float
       note: Money received over AmountPeriod in local currency.
@@ -2248,7 +2273,7 @@ Columns:
     Derivation:
       type: str
       optional: true
-      note: Registry key for the two zeros derived from a plain No.
+      note: Registry key for a plain No giving zero cash and, in Uganda, zero goods.
   earnings:
     Derivation:
       type: str
@@ -4465,6 +4490,8 @@ Feature Vocabulary:
   # Guinea-Bissau hold the same questions unwired; most other countries' forms are
   # unread for it, which is what `undeclared` says.
   - planned_crop_sales
+  # Uganda and the EHCVM rounds in Burkina Faso, Mali and Niger (GH #2276).
+  - private_transfers
   - sample
   - shocks
   - subjective_well_being

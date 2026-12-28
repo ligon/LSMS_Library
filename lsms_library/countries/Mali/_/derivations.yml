@@ -6,6 +6,37 @@
 #
 # Sibling of population.yml and recall.yml: a .yml here moves no cache hash.
 
+Mali::private_transfers::gate-zero:
+  waves: ['2018-19', '2021-22']
+  columns: [Cash]
+  rows: {Response: gate-no}
+  rule: >-
+    Set cash received during the last 12 months to zero only if the
+    household flag is 0 and every applicable receipt question has an
+    explicit No. In 2021-22 a No to 01 or 03 skips 02 or 04 respectively.
+    The flag alone cannot supply a zero. Neither goods nor a missing
+    payment after Yes gets a value. Inputs contain every household's
+    answers. Selected identifies exactly the zeros.
+  function: lsms_library.ehcvm_transfers:derive_gate_zero
+  inputs: lsms_library.ehcvm_transfers:inputs_gate_zero
+  raw_variables: [s13aq01, s13aq02, s13aq03, s13aq04, s13q01, s13q02, s13q03,
+                  s13q04, s13q05, s13q06, s13q07, s13q08, s13q09]
+  assumptions:
+    - text: The questions cover incoming money during the last 12 months.
+      basis: questionnaire
+      evidence: >-
+        Both household questionnaires in each round, 2018-19 sheet
+        S13a_Transferts, 01–04, and 2021-22 p. 66, 13.01–09.
+    - text: Every listed transfer belongs to a household reporting receipt.
+      basis: derived-from-data
+      evidence: >-
+        Join the numbered lines of section 13A (2018-19) and section 13
+        (2021-22) to their household answers by sample, grappe and menage.
+    - text: Only a complete negative answer warrants a derived cash zero.
+      basis: modelling-choice
+      evidence: Maintainer decision on EHCVM receipts, 2026-12-27 (GH #2276).
+  contents: 'Mali/_/CONTENTS.org, "EHCVM cash transfers received (GH #2276)"'
+
 Mali::food_acquired::coded-acquisition:
   waves: ['2014-15']
   columns: [Quantity, Expenditure]

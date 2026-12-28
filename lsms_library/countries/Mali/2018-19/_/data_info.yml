@@ -294,6 +294,21 @@ assets:
         Value: s12q09
         Purchase Price: s12q08
 
+private_transfers:
+    # Household answers. The hook reads only the required columns from
+    # the separate list of receipts. Both files enter the cache hash.
+    converted_categoricals: false
+    file: s13a_1_me_mli2018.dta
+    receipts:
+        file: s13a_2_me_mli2018.dta
+    idxvars:
+        i: [grappe, menage]
+    myvars:
+        s13aq01: s13aq01
+        s13aq02: s13aq02
+        s13aq03: s13aq03
+        s13aq04: s13aq04
+
 shocks:
     file: s14_me_mli2018.dta
     idxvars:

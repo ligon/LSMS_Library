@@ -1036,3 +1036,11 @@ def planned_crop_sales(df):
             keys, lab, num, _planned_crop_sales.EHCVM1, units=units,
             conditions=lambda f: _crop_sold_conditions(num[f], 'harmonize_crop_condition_ehcvm1'),
             condition_labels=lambda f: _crop_condition_labels(lab[f]))
+
+
+from lsms_library.ehcvm_transfers import private_transfers as _transfers  # noqa: E402
+
+
+def private_transfers(df):
+    """Join the household questions to the numbered cash receipts (#2276)."""
+    return _transfers(df, 'Niger', '2018-19')
