@@ -135,16 +135,22 @@ manager slots, input questions, perennial recall, units and unresolved cases.
 ## How to read the coverage reports
 
 * [Members](members.tsv) lists each path, study number, checksum and frame
-  dimensions. The four original releases contribute 112 members, including
-  eight existing geovariable files. Another 22 are from Extended. The
+  dimensions. The four original releases contribute 115 members, including
+  eight geovariable files and the three household filter pages added for
+  GH #2211. Another 22 are from Extended. The
   [source record](../../lsms_library/countries/Tanzania/2008-15/Documentation/SOURCE.org)
   documents the archives and selection.
-* [Interview links](coverage.tsv) checks all 134 files. The proposed keys
+* [Interview links](coverage.tsv) checks all 137 files. The proposed keys
   test completeness and repetition. `excess_above_first` counts additional
   complete rows sharing those keys. `complete_matching_upd` counts complete
   rows whose household belongs to the same interview sample.
   `excess_tracking_line_joins` counts extra copies from an uncollapsed UPD
   join. Preserve unmatched rows, source order and `occ` where available.
+  For example, `source(3, "hh_filters")` returns 5,010 original household
+  records from section U-2. These include the two old identifiers that
+  `farm_participation` corrects for comparison with the UPD. As recorded,
+  5,008 identifiers match. For round 2 use the same section name to read
+  V-2. For round 4 this section in the example covers Refresh only.
 * [Season counts](seasons.tsv) covers both seasons in five samples. Raw
   counts include blanks. Other counts require the keys for the relevant
   section. A family pair has a reported worker code and days. A linked pair

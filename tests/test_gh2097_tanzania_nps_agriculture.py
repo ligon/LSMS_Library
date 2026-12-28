@@ -15,8 +15,8 @@ from lsms_library.provenance import read_provenance, render_source_org
 
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples" / "tanzania_nps"
-SAMPLES = [(1, 76, "Original", 31), (2, 1050, "Original", 31),
-           (3, 2252, "Original", 28), (4, 2862, "Refresh", 22),
+SAMPLES = [(1, 76, "Original", 31), (2, 1050, "Original", 32),
+           (3, 2252, "Original", 29), (4, 2862, "Refresh", 23),
            (4, 3455, "Extended", 22)]
 
 
@@ -292,6 +292,12 @@ def test_reproduce_both_seasons_from_the_native_release(rd, study, sample, total
         return table
 
     assert len(report) == total
+    if study in {1050, 2252, 2862}:
+        filters = read("hh_filters")
+        assert filters.shape == {1050: (3924, 9), 2252: (5010, 13), 2862: (3352, 13)}[study]
+        key = f"y{rd}_hhid"
+        assert filters[key].is_unique
+        assert set(filters[key]) == set(read("hh_cover")[key])
     roster, base = read("1"), read("2a")
     if rd == 4:
         # An affirmative GPS gate does not guarantee a recorded measurement.
