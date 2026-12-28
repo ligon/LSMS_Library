@@ -1863,6 +1863,32 @@ def derive_harvest_to_date(quantity):
     return quantity
 
 
+def _serve_harvest_status(frame: pd.DataFrame, *, labelled_three: bool) -> pd.DataFrame:
+    """Expose the paired 16C answers on their own crop lines (GH #2203).
+
+    A label reader returns the numeral itself for an unlabelled code in
+    2018–19. Only Niger 2021–22 has a label for 3 in these three sources.
+    An unfinished crop (Non) can already have a positive harvest.
+    """
+    out = frame.drop(columns="finished")
+    code = frame["HarvestStatusCode"].astype("Int64")
+    label = frame["finished"].astype("string").str.strip()
+    if not labelled_three:
+        # Some readers return "3" and others "3.0" for the uncoded label.
+        label = label.mask(code.eq(3).fillna(False) & label.isin(["3", "3.0"]))
+    labels = {1: "Oui", 2: "Non"}
+    if labelled_three:
+        labels[3] = "Récolte nulle"
+    if not label.equals(code.map(labels).astype("string")):
+        raise ValueError("crop_production: unexpected section 16C harvest status code and label")
+    out["HarvestStatusCode"] = code
+    out["HarvestStatus"] = label
+    out["HarvestStatusConflict"] = (
+        label.eq("Récolte nulle") & out["Quantity"].gt(0).fillna(False)
+    ).astype("boolean").where(label.notna())
+    return out
+
+
 def stamp_harvest_to_date(frame: pd.DataFrame, key: str) -> pd.DataFrame:
     """Key the rows with ``finished == 'Non'`` and a recorded ``Quantity``."""
     out = frame.copy()

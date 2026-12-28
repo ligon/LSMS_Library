@@ -5083,6 +5083,18 @@ are not zero producers; the release is not called nationally complete), and the 
 codes.  Nigeria's other-buyer sales (GH #824 (b)) stay documentation only
 (=docs/guide/feature.md=).
 
+* 2026-12-27 -- 2018-19 crop lines retain the harvest answer (GH #2203)
+
+=HarvestStatusCode= and =HarvestStatus= carry the code and released label
+of =s16cq10=, including on the 487 unfinished lines with no quantity.
+These 487 and the 103 lines with an amount account for all 590 answers
+of Non. All 14,956 Oui answers are retained.
+
+On 41 lines the file gives code 3 without a label. Keep the code, leave
+the label and =HarvestStatusConflict= missing, and do not infer a meaning
+from Niger's later questionnaire. Here the flag is false on every labelled
+line. The 2014 and 2021-22 rows have no entries in these three columns.
+
 * 2026-12-21 -- 2018-19 crop_production: unfinished harvests carry harvest-to-date (GH #2203)
 
 *The idiosyncrasy.*  The two EHCVM instruments number section 16C differently.  2018-19 asks

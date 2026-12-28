@@ -45,7 +45,7 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 
-from lsms_library.ehcvm import stamp_harvest_to_date
+from lsms_library.ehcvm import stamp_harvest_to_date, _serve_harvest_status
 from lsms_library.local_tools import get_dataframe, to_parquet, format_id
 from niger import (i as niger_i, _crop_maps, _crop_labels, _unit_labels,
                    _crop_conditions, _crop_sold_conditions,
@@ -82,6 +82,7 @@ assert (finished.eq('Non').fillna(False).to_numpy(dtype=bool)
     'crop_production 2021-22: s16cq11 Non is not code 2'
 assert observations.is_unique, 'crop_production 2021-22: a repeated row token'
 finished_by_line = pd.Series(finished.to_numpy(), index=observations.to_numpy())
+code_by_line = pd.Series(srcn['s16cq11'].to_numpy(), index=observations.to_numpy())
 
 df = pd.DataFrame({
     'i':            hh.values,
@@ -180,8 +181,11 @@ df = _finish_crop_production(df, '2021-22')
 df['Derivation'] = stamp_survey_kg_estimate(df)
 df['Derivation'] = stamp_hh_crop_sale(df)
 df['Derivation'] = stamp_sold_kg_estimate(df)
-df['finished'] = df.index.get_level_values('production_obs').map(finished_by_line).to_numpy()
-df = stamp_harvest_to_date(df, HARVEST_TO_DATE_KEY).drop(columns='finished')
+tokens = df.index.get_level_values('production_obs')
+df['finished'] = tokens.map(finished_by_line).to_numpy()
+df['HarvestStatusCode'] = tokens.map(code_by_line).to_numpy()
+df = stamp_harvest_to_date(df, HARVEST_TO_DATE_KEY)
+df = _serve_harvest_status(df, labelled_three=True)
 
 assert df.index.is_unique, 'crop_production 2021-22 repeats a native harvest line'
 # Conservation: the records' sums, on one row each.

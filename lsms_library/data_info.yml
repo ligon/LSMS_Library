@@ -3202,6 +3202,30 @@ Columns:
         [CROP]?" (W4 s11fq1, W5 s11fq3; field crops only), on the post-harvest
         annual line with the same (hhid, plotid, cropcode); tree lines,
         Farm-level rows and a roster crop with no harvest line are not served.
+    HarvestStatusCode:
+      type: int
+      optional: true
+      note: |
+        Original answer to whether the harvest was finished on this crop line,
+        including lines without a quantity (GH #2203). Section 16C asks this
+        in Q10 in Burkina Faso and Niger 2018-19, Q11 in Niger 2021-22.
+        Code 3 has no label in either 2018-19 file. A farm-level sale without
+        its own harvest line has no status.
+    HarvestStatus:
+      type: str
+      optional: true
+      note: |
+        The released label for `HarvestStatusCode`. Oui (1) means finished.
+        Non (2) means unfinished and a reported quantity is harvest to date.
+        Only Niger 2021-22 labels code 3 as Récolte nulle (no harvest).
+        For an unlabelled answer this field stays blank.
+    HarvestStatusConflict:
+      type: bool
+      optional: true
+      note: |
+        True for a positive `Quantity` alongside Récolte nulle, false for
+        other labelled answers and missing without a label. Both answers
+        are retained. A positive harvest to date is consistent with Non.
     harvest_month:
       type: str
       optional: true
