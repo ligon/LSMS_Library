@@ -119,6 +119,24 @@ def test_a_named_factor_column_absent_from_the_source_raises():
         _build('A', frame)
 
 
+@pytest.mark.parametrize('season', 'AB')
+def test_unhs_annex_codes_do_not_change_unps(season):
+    """GH #2217. The same numbers occur in this later survey."""
+    raw = _source(season, q6d=[1.] * 6)
+    cm = ug.CROP_COLMAPS[WAVE][season]
+    slot = cm['conditions'][0]
+    raw.loc[5, cm['crop']] = 850
+    for key in ('condition', 'condition_sold'):
+        raw[slot[key]] = [10, 15, 25, 30, 34, 20]
+    for key in ('unit', 'unit_sold'):
+        raw[slot[key]] = 74
+    out = _build(season, raw).reset_index()
+    assert len(out) == 5 and not out['j'].eq('Curry').any()
+    assert out['condition'].eq('unknown_condition').all()
+    assert out['u'].eq('Unknown').all()
+    assert out[['Condition_sold', 'Unit_sold']].isna().all().all()
+
+
 def _harvest_frame(df):
     df = df.copy()
     df.attrs['country'] = 'Uganda'
@@ -130,7 +148,7 @@ def _harvest_frame(df):
 # ---------------------------------------------------------------------------
 
 #: ``(wave, visit): (served rows, rows with a positive factor, refusals by reason)``,
-#: cold, 2026-12-24.  Under the rule with no exception for a report of exactly 1,
+#: cold, 2026-12-24, before GH #2217. Under the rule with no exception for a report of exactly 1,
 #: ``off_label`` would be 8 / 15 (2005-06, visits A / B) and 31 / 15 (2009-10).
 HELD = {
     ('2005-06', 'A'): (10714, 9677, {'above_max': 37, 'off_label': 8}),
@@ -155,7 +173,15 @@ def test_held_reports_are_served_as_recorded_and_the_far_ones_refused(wave, seas
     out = ug.crop_production_for_wave(wave, a, b, None, cm,
                                       source_refs={'A': 'synthetic:A', 'B': 'synthetic:B'})
     rows, factors, reasons = HELD[wave, season]
-    assert (len(out), int(out['KgFactor'].notna().sum())) == (rows, factors)
+    previous = out
+    if (wave, season) == ('2005-06', 'B'):
+        # The one newly mapped line has its own positive Q3d. The previous
+        # counts and the full set of refusals must still hold.
+        curry = out.index.get_level_values('j') == 'Curry'
+        assert int(curry.sum()) == int(raw['a7bq2b'].eq(850).sum()) == 1
+        assert (len(out), int(out['KgFactor'].notna().sum())) == (11474, 10569)
+        previous = out.loc[~curry]
+    assert (len(previous), int(previous['KgFactor'].notna().sum())) == (rows, factors)
     assert out['KgFactor'].dropna().gt(0).all()
     f = harvest_kg_factors(_harvest_frame(out))
     assert f['kg_reported_refused_reason'].dropna().value_counts().to_dict() == reasons

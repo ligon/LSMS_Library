@@ -1027,6 +1027,32 @@
 |   45 | dried_grain                         | Dry - grain                                               |
 |   99 | other_condition                     | Others / Not Applicable                                   |
 
+# GH #2217. Supplements for UNHS 2005-06 AGSEC7A and 7B only.
+# Interviewer Manual, Annexes 9, 7 and 10 (PDF pp. 86, 84, 87-88).
+# Keep the UNPS codes above separate. The other modules also use them.
+#+name: unhs_2005_crops
+| Code | Preferred Label |
+|------+-----------------|
+|  850 | Curry           |
+
+# The printed “Gologolo (4 - 5 lts)” gives a range. Spelling it out
+# keeps a metric reader from treating the upper endpoint as a weight.
+#+name: unhs_2005_units
+| Code | Preferred Label                |
+|------+--------------------------------|
+|   74 | Gologolo (four to five litres) |
+
+# The tens digit gives the condition. The units digit gives the state,
+# where 0 means not applicable, 4 in pods and 5 grain.
+#+name: unhs_2005_conditions
+| Code | Preferred Label        |
+|------+------------------------|
+|   10 | green                  |
+|   15 | green_grain            |
+|   25 | fresh_grain            |
+|   30 | dry_at_harvest         |
+|   34 | dry_at_harvest_in_pods |
+
 # harmonize_input: agricultural-input identity Code -> Preferred Label for
 # the plot_inputs feature (GAP 2).  One row per REPORTED input applied to a
 # plot, ``input`` axis.  The UNPS plot-input module (AGSEC3A/3B) records four

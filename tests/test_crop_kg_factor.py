@@ -25,6 +25,7 @@ import pandas as pd
 import pytest
 import yaml
 from pandas.testing import assert_frame_equal
+from tests.released_data import names_no_household, same_numbers
 
 from lsms_library.transformations import (
     KG_FACTOR_DISAGREEMENT_TOLERANCE,
@@ -604,7 +605,88 @@ def test_kgfactor_is_declared_optional_in_the_canonical_schema():
 # Data-gated regression baseline
 # ---------------------------------------------------------------------------
 
+def _before_unhs_supplements(uganda, full):
+    """Undo GH #2217 only on the AGSEC7 lines that carry the new codes."""
+    from lsms_library.local_tools import format_id, get_dataframe
+    from lsms_library.paths import countries_root
+
+    wave = "2005-06"
+    walk = (uganda.updated_ids or {}).get(wave, {})
+    keys = ["i", "season", "production_obs"]
+    source = []
+    for visit in "AB":
+        path = countries_root() / "Uganda" / wave / "Data" / f"AGSEC7{visit}.dta"
+        raw = get_dataframe(path, convert_categoricals=False)
+        q = f"a7{visit.lower()}q"
+        rows = raw.loc[raw[q+"1"].notna()]
+        source.append(pd.DataFrame({
+            "i": rows["HHID"].map(format_id).map(lambda i: walk.get(i, i)),
+            "season": visit, "production_obs": "reported:" + rows[q+"1"].map(format_id),
+            "crop": rows[q+"2b"], "u": rows[q+"3a"], "condition": rows[q+"3c"],
+            "Condition_sold": rows[q+"4b"], "Quantity": rows[q+"3b"],
+            "Quantity_sold": rows[q+"4a"], "Value_sold": rows[q+"5"],
+            "KgFactor": rows[q+"3d"].where(rows[q+"3d"].gt(0)),
+        }))
+    native = pd.concat(source).set_index(keys)
+    prior = full.reset_index()
+    farm = prior.loc[prior["t"].eq(wave)]
+    lines = pd.MultiIndex.from_frame(farm[keys])
+    assert native.index.is_unique and lines.is_unique and lines.isin(native.index).all()
+    native = native.loc[lines].set_axis(farm.index)
+    for field in ("Quantity", "Quantity_sold", "Value_sold", "KgFactor"):
+        assert same_numbers(farm[field], native[field])
+    conditions = {10: "green", 15: "green_grain", 25: "fresh_grain",
+                  30: "dry_at_harvest", 34: "dry_at_harvest_in_pods"}
+    for field, labels, count, old in [
+        ("condition", conditions, 64, "unknown_condition"),
+        ("Condition_sold", conditions, 18, pd.NA),
+        ("u", {74: "Gologolo (four to five litres)"}, 70, "Unknown"),
+    ]:
+        target = native[field].map(labels).dropna()
+        assert len(target) == count
+        assert farm.loc[target.index, field].eq(target).fillna(False).all()
+        prior.loc[target.index, field] = old
+    curry = native.loc[native["crop"].eq(850)]
+    assert len(curry) == 1 and farm.loc[curry.index, "season"].eq("B").all()
+    assert np.array_equal(farm["j"].eq("Curry"), native["crop"].eq(850))
+    gained_kg = float((curry["Quantity"].astype(float) * curry["KgFactor"].astype(float)).sum())
+    assert gained_kg > 0
+    prior = prior.drop(curry.index).set_index(list(full.index.names))
+    prior.attrs = full.attrs.copy()
+    return prior, gained_kg
+
+
+def _check_unhs_supplements(full, before, gained_kg):
+    """Compare the incremental weight of the known container and new crop separately."""
+    from lsms_library.transformations import sold_kg_factors
+
+    assert len(full) == 156_352
+    assert (full.index.get_level_values("plot_id") != "unknown_plot").sum() == 155_949
+    unit = full.index.get_level_values("u") == "Gologolo (four to five litres)"
+    assert unit.sum() == 70 and (full.index.get_level_values("t")[unit] == "2005-06").all()
+    sources = harvest_kg_factors(full).loc[unit, "KgFactorSource"]
+    assert sources.eq("reported").sum() == 67 and sources.eq("survey_median").sum() == 3
+    assert _kg_factor_series(full.loc[unit]).isna().all()
+    assert sold_kg_factors(full.loc[unit])["kg_per_sold_unit"].isna().all()
+    after = harvest_kg(full)
+    assert len(after) == 103_357 and after.index.is_unique
+    assert (after.index.get_level_values("plot_id") == "Farm-level").sum() == 11_689
+    assert after.attrs["unknown_plot_excluded"] == before.attrs["unknown_plot_excluded"]
+    assert after.attrs["kg_factor_sources"] == {
+        **before.attrs["kg_factor_sources"], "reported": 136_512,
+        "survey_median": 5_507, "none": 5_870}
+    change = after["Harvest_kg"].reindex(before.index) - before["Harvest_kg"]
+    assert change.notna().all() and change.ge(0).all() and change.gt(0).sum() == 2
+    assert change.sum() == pytest.approx(393.0, rel=1e-12)
+    gained = after.loc[~after.index.isin(before.index)]
+    assert len(gained) == 1 and gained.index.get_level_values("j")[0] == "Curry"
+    assert gained["Harvest_kg"].sum() == pytest.approx(gained_kg, rel=1e-12)
+    assert after["Harvest_kg"].sum() == pytest.approx(
+        52_859_909.26843324 + 393.0 + gained_kg, rel=1e-9)
+
+
 @pytest.mark.requires_s3
+@names_no_household
 def test_uganda_harvest_kg_baseline():
     """Pin Uganda's harvest_kg totals on the warm build.
 
@@ -649,9 +731,14 @@ def test_uganda_harvest_kg_baseline():
     """
     import lsms_library as ll
 
-    cp = ll.Country("Uganda").crop_production()
+    uganda = ll.Country("Uganda")
+    full = uganda.crop_production()
+    # GH #2217. Check today's totals and keep every earlier pin on the
+    # projection reconstructed from the 2005-06 questionnaire codes.
+    cp, gained_kg = _before_unhs_supplements(uganda, full)
     assert "KgFactor" in cp.columns
     res = harvest_kg(cp)
+    _check_unhs_supplements(full, res, gained_kg)
     # GH849, 2026-10-22: twelve reported-factor mappings at GH1198's native
     # observation grain. The held-source row/slot and direct product/median
     # oracles preserve every other payload and the existing screens.
