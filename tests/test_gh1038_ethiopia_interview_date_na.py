@@ -167,3 +167,34 @@ def test_warm_interview_date_has_no_placeholder(ethiopia):
     for p in [p for p in paths if p.exists()]:
         cached = pd.read_parquet(p)
         assert not (cached.astype(object) == PLACEHOLDER).any().any(), p
+
+
+@pytest.mark.requires_s3
+def test_w5_postharvest_year_for_automatic_conversion(ethiopia):
+    """GH #2221. Identify the households from the dates, without fixing IDs."""
+    import numpy as np
+    from lsms_library import Feature
+
+    wave = '2021-22'
+    dates = ethiopia.interview_date(waves=[wave])['Int_t']
+    dated = dates.index.get_level_values('i')
+    suspect = dated[dates.dt.year == 2014]
+    assert dated.is_unique and len(dated) == 1_475 and len(suspect) == 18
+    bills = ethiopia.food_expenditures(waves=[wave], currency='index')
+    homes = bills.index.get_level_values('i')
+    affected = homes.isin(suspect)
+    missing = ~homes.isin(dated)
+    assert (len(bills), homes.nunique(), homes[missing].nunique()) == (74_718, 4_937, 3_465)
+    assert homes[affected].nunique() == 18 and affected.sum() == 201
+    assert dates.dt.year.isin([2014, 2022]).all()
+
+    # Only the households without dates still take the 2021 rate.
+    annual = np.where(missing, 43.734, 51.756)
+    result = ethiopia.food_expenditures(waves=[wave], numeraire='FX')
+    assert result.index.droplevel('currency').equals(bills.index.droplevel('currency'))
+    np.testing.assert_allclose(result['Expenditure'].to_numpy(float, na_value=np.nan),
+                               bills['Expenditure'].to_numpy(float, na_value=np.nan) / annual)
+    pooled = Feature('food_expenditures')(['Ethiopia'], waves=[wave], numeraire='FX')
+    assert pooled.attrs['conversion'] == result.attrs['conversion']
+    assert result.attrs['conversion']['annual_proxy']['rows'] == 201
+    pd.testing.assert_series_equal(dates, ethiopia.interview_date(waves=[wave])['Int_t'])

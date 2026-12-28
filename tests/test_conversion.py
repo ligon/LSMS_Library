@@ -42,6 +42,84 @@ def test_factor_table_loads_with_parsed_date():
     assert pd.api.types.is_datetime64_any_dtype(f["_date"])
 
 
+def test_w5_postharvest_rates_are_scoped_to_automatically_loaded_dates(monkeypatch):
+    """#2221. Preserve the date memo and caller overrides, even in pooled frames."""
+    from lsms_library import conversion
+
+    dates = {("a", "2021-22"): pd.Timestamp("2014-07-10"),
+             ("a", "2018-19"): pd.Timestamp("2014-01-02"),
+             ("b", "2021-22"): pd.Timestamp("2022-05-12")}
+    original = dates.copy()
+    monkeypatch.setattr(conversion, "_interview_dates", lambda country, waves, strict: dates)
+    # EthiopiaRHS shares the currency and rate table values, but not the exception.
+    rows = [("Ethiopia", "2021-22", "a"), ("EthiopiaRHS", "2021-22", "a"),
+            ("Ethiopia", "2018-19", "a"), ("Ethiopia", "2021-22", "b"),
+            ("Ethiopia", "2021-22", "c"), ("Ethiopia", "2021-22", "a")]
+    idx = pd.MultiIndex.from_tuples(rows, names=["country", "t", "i"])
+    frame = pd.DataFrame({"Expenditure": 100., "Quantity": 3.}, index=idx)
+    converted = convert(frame, "FX")
+    assert converted.Expenditure.tolist() == pytest.approx(
+        [100 / rate for rate in (51.756, 19.586, 19.586, 51.756, 43.734, 51.756)])
+    assert converted.Quantity.equals(frame.Quantity)
+    assert converted.attrs["conversion"]["annual_proxy"] == {
+        "country": "Ethiopia", "wave": "2021-22", "recorded_year": 2014,
+        "factor_year": 2022, "rows": 2,
+    }
+    assert dates == original
+    single = frame.iloc[[0]].droplevel("country")
+    single.attrs["country"] = "Ethiopia"
+    assert convert(single, "PPP-2017").Expenditure.iloc[0] == pytest.approx(100 / 22.124)
+    for supplied, rate in [(dates, 6.349), ({"Ethiopia": dates}, 6.349), ({}, 16.524)]:
+        result = convert(single, "PPP-2017", interview_dates=supplied)
+        assert result.Expenditure.iloc[0] == pytest.approx(100 / rate)
+        assert "annual_proxy" not in result.attrs["conversion"]
+    assert dates == original
+
+
+@pytest.mark.parametrize("annual", [2022, "2022", None])
+def test_w5_postharvest_requires_the_annual_rate(monkeypatch, annual):
+    """A rate for January or a previous year cannot substitute for the annual rate."""
+    from lsms_library import conversion
+
+    dates = {("a", "2021-22"): pd.Timestamp("2014-01-01"),
+             ("b", "2021-22"): pd.Timestamp("2022-06-01")}
+    monkeypatch.setattr(conversion, "_interview_dates", lambda country, waves, strict: dates)
+    rows = [(2014, 2), (2021, 3), ("2022-01", 4), ("2022-03-15", 5)]
+    if annual is not None:
+        rows.append((annual, 6))
+    factors = pd.DataFrame(rows, columns=["Date", "FX"])
+    factors["Country"] = "Ethiopia"
+    factors["_date"] = factors.Date.map(conversion._parse_date)
+    monkeypatch.setattr(conversion, "_load_factors", lambda: factors)
+    index = pd.MultiIndex.from_tuples(list(dates), names=["i", "t"])
+    frame = pd.DataFrame({"Expenditure": [30., 30.]}, index=index)
+    if annual is None:
+        # A missing wave year and a missing proxy factor for the same
+        # country must both be reportable in one warning.
+        frame.loc[("c", "undated"), "Expenditure"] = 30.
+        with pytest.warns(UserWarning, match="no factor.*Ethiopia.*2022"):
+            out = convert(frame, "FX", country="Ethiopia")
+        assert pd.isna(out.Expenditure.iloc[0])
+        assert pd.isna(out.Expenditure.iloc[2])
+    else:
+        out = convert(frame, "FX", country="Ethiopia")
+        assert out.Expenditure.iloc[0] == 5.
+    assert out.Expenditure.iloc[1] == 6.
+
+
+def test_only_a_kept_conversion_proxy_is_reattached():
+    from lsms_library.feature import _ATTRS_CARRIERS
+
+    carrier = next(c for c in _ATTRS_CARRIERS if c.name == "conversion")
+    result = pd.DataFrame()
+    ordinary = {"conversion": {"to": "FX"}}
+    affected = {"conversion": {"to": "FX", "annual_proxy": {"rows": 4}}}
+    carrier.attach(result, [{}, ordinary])
+    assert "conversion" not in result.attrs
+    carrier.attach(result, [ordinary, affected])
+    assert result.attrs["conversion"] == affected["conversion"]
+
+
 def test_conversion_targets_excludes_helpers():
     t = conversion_targets()
     assert "PPP-2017" in t and "FX" in t

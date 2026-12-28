@@ -41,6 +41,7 @@ from . import sampling as _sampling
 # form happens to work today and would silently start importing a FUNCTION if
 # `__init__`'s import order ever changed.  Name the symbols instead.
 from .recall import ATTRS_KEY as _RECALL_ATTRS_KEY
+from .conversion import _merge_conversion_proxy
 from .recall import merge_attrs as _recall_merge_attrs
 from .recall import PERIOD_ATTRS_KEY as _PERIOD_ATTRS_KEY
 from .recall import merge_period_attrs as _period_merge_attrs
@@ -310,6 +311,12 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         "crop_expenditures",
         (_crop_expenditures.ATTRS_KEY,),
         _merge_into(_crop_expenditures.ATTRS_KEY, _crop_expenditures.merge_attrs),
+    ),
+    # GH #2221. Keep the automatic annual-rate exception on pooled results.
+    _AttrsCarrier(
+        "conversion",
+        ("conversion",),
+        _merge_into("conversion", _merge_conversion_proxy),
     ),
 )
 
