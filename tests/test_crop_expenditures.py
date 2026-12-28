@@ -863,10 +863,30 @@ def test_only_countries_with_a_rules_file_have_the_table():
     assert not hasattr(uganda, X.TABLE) and X.TABLE not in dir(uganda)
     with pytest.raises(AttributeError, match='Countries that do: Burkina_Faso, Mali, Niger'):
         uganda.crop_expenditures()
-    assert X.TABLE in dir(ll.Country('Mali', preload_panel_ids=False)) and X.TABLE in ll.features(country='Mali')
     assert X.TABLE not in ll.features(country='Uganda') and X.TABLE in ll.features()
-    # nothing is declared, so nothing is built or cached
-    assert X.TABLE not in ll.Country('Mali', preload_panel_ids=False).data_scheme
+    assert X.TABLE not in uganda.features
+    for name in X.countries():
+        country = ll.Country(name, preload_panel_ids=False)
+        for names in (dir(country), country.data_scheme, country.features, ll.features(name)):
+            assert names.count(X.TABLE) == 1
+        # A discoverable calculation still has no stored table of its own.
+        assert X.TABLE not in country.resources['Data Scheme']
+
+
+def test_diagnostic_uses_the_public_crop_calculation(monkeypatch):
+    from lsms_library import Country
+
+    country = Country("Mali", preload_panel_ids=False)
+    calls = []
+
+    def costs(*, waves):
+        calls.append(waves)
+        return pd.DataFrame()
+
+    monkeypatch.setattr(Country, "data_scheme", property(lambda self: [X.TABLE]))
+    monkeypatch.setattr(country, "crop_expenditures", costs)
+    assert country.test_all_data_schemes(waves=["2014-15"]) == {}
+    assert calls == [["2014-15"]]
 
 
 def test_the_registry_has_every_key_the_table_names():

@@ -26,10 +26,10 @@ def test_vocabulary_loads_and_is_nonempty():
 def test_vocabulary_excludes_derived_and_country_level():
     """A derived feature is its source restated; grading both double-counts."""
     from lsms_library.country import JSON_CACHE_METHODS
-    from lsms_library.feature import _DERIVED_SOURCE
+    from lsms_library.feature import _DERIVED_FEATURES
     vocab = set(cm.feature_vocabulary())
-    assert not (vocab & set(_DERIVED_SOURCE)), (
-        f"derived features in the vocabulary: {sorted(vocab & set(_DERIVED_SOURCE))}")
+    assert not (vocab & _DERIVED_FEATURES), (
+        f"derived features in the vocabulary: {sorted(vocab & _DERIVED_FEATURES)}")
     assert not (vocab & set(JSON_CACHE_METHODS)), (
         f"country-level-only features in the vocabulary: "
         f"{sorted(vocab & set(JSON_CACHE_METHODS))}")
@@ -59,7 +59,7 @@ def test_every_declared_source_feature_is_in_the_vocabulary_or_is_a_known_local_
     import lsms_library as ll
     from lsms_library import catalog
     from lsms_library.country import JSON_CACHE_METHODS
-    from lsms_library.feature import _DERIVED_SOURCE
+    from lsms_library.feature import _DERIVED_FEATURES
 
     counts: Counter = Counter()
     for c in catalog.countries():
@@ -67,7 +67,7 @@ def test_every_declared_source_feature_is_in_the_vocabulary_or_is_a_known_local_
             counts.update(set(ll.Country(c, preload_panel_ids=False).data_scheme))
         except Exception:                                    # noqa: BLE001
             continue
-    skip = set(_DERIVED_SOURCE) | set(JSON_CACHE_METHODS)
+    skip = _DERIVED_FEATURES | set(JSON_CACHE_METHODS)
     widespread = {f for f, n in counts.items() if n >= 3 and f not in skip}
     missing = widespread - set(cm.feature_vocabulary())
     assert not missing, (

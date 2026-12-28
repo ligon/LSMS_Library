@@ -1034,6 +1034,37 @@ def test_ethiopiarhs_community_prices_is_country_level_and_ethiopia_is_not(monke
         "Ethiopia", "community_prices", _avail("Ethiopia"), countries_root)
 
 
+def test_live_crop_cost_coverage_includes_earlier_input_rounds(monkeypatch):
+    monkeypatch.setenv("LSMS_SKIP_AUTH", "1")
+    shared = {"2018-19", "2021-22"}
+    expected = {
+        "Burkina_Faso": shared,
+        "Mali": shared | {"2014-15", "2017-18"},
+        "Niger": shared | {"2011-12", "2014-15"},
+    }
+    matrix = ll.coverage(refresh="coverage", countries=[*expected, "Uganda"],
+                         features=["crop_expenditures"])
+    live = matrix[matrix.feature.eq("crop_expenditures")]
+    declared = live[live.coverage.eq("declared")]
+    assert declared.groupby("country")["wave"].agg(set).to_dict() == expected
+    assert not live.duplicated(["country", "wave"]).any()
+    assert live.loc[live.country.eq("Burkina_Faso") & live.wave.eq("2014"),
+                    "coverage"].tolist() == ["absent"]
+
+
+def test_crop_costs_require_both_wave_inputs_and_country_rules():
+    from types import SimpleNamespace
+
+    def available(name, *inputs):
+        wave = SimpleNamespace(country=SimpleNamespace(name=name), data_scheme=inputs)
+        return "crop_expenditures" in cov.wave_available_features(wave, {})
+
+    assert available("Niger", "plot_inputs", "cluster_features")
+    assert not available("Niger", "plot_inputs")
+    assert not available("Niger", "cluster_features")
+    assert not available("Uganda", "plot_inputs", "cluster_features")
+
+
 def test_a_country_script_for_an_UNDECLARED_feature_emits_no_phantom_broken_row(monkeypatch):
     """Guatemala and Panama ship `_/nutrition.py` but declare no `nutrition`.
 
