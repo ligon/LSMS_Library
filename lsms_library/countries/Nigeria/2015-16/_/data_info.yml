@@ -24,20 +24,6 @@ assets:
         Age: s5q3
         Value: s5q4
 
-# GH #2212: the released consumption aggregate, served long by the `consumption` hook
-# in mapping.py.  `i` is `sample`'s own key.
-# One file per visit; amounts are per person and per year.
-consumption:
-    file:
-        - cons_agg_wave3_visit1.dta: {t: '2015Q3'}
-        - cons_agg_wave3_visit2.dta: {t: '2016Q1'}
-    idxvars:
-        t: hhid
-        i: hhid
-    myvars:
-        totcons: totcons
-        hhsize: hhsize
-
 labor:
     # GH #2275. Two weekly job slots and a separate annual job at harvest.
     # Use employer write-ins only for an ambiguity flag, never as labels.
@@ -87,6 +73,20 @@ labor:
         second_extra: s3q36
         second_benefit: s3q37a
         second_span: s3q37b
+
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key.
+# One file per visit; amounts are per person and per year.
+consumption:
+    file:
+        - cons_agg_wave3_visit1.dta: {t: '2015Q3'}
+        - cons_agg_wave3_visit2.dta: {t: '2016Q1'}
+    idxvars:
+        t: hhid
+        i: hhid
+    myvars:
+        totcons: totcons
+        hhsize: hhsize
 
 shocks:
     # GH #1562: once, under the post-harvest quarter; s15aq5d is the fourth

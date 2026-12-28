@@ -45,20 +45,6 @@ assets:
         - i
         - j
 
-# GH #2212: the released consumption aggregate, served long by the `consumption` hook
-# in mapping.py.  `i` is `sample`'s own key.
-# One file per visit; amounts are per person and per year.
-consumption:
-    file:
-        - cons_agg_wave2_visit1.csv: {t: '2012Q3'}
-        - cons_agg_wave2_visit2.csv: {t: '2013Q1'}
-    idxvars:
-        t: hhid
-        i: hhid
-    myvars:
-        totcons: totcons
-        hhsize: hhsize
-
 labor:
     # GH #2275. The two job slots in Section 3 have separate periods.
     # Occupation, industry and time worked also identify incomplete jobs.
@@ -127,6 +113,20 @@ labor:
         second_extra: s3aq36
         second_benefit: s3aq37a
         second_span: s3aq37b
+
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key.
+# One file per visit; amounts are per person and per year.
+consumption:
+    file:
+        - cons_agg_wave2_visit1.csv: {t: '2012Q3'}
+        - cons_agg_wave2_visit2.csv: {t: '2013Q1'}
+    idxvars:
+        t: hhid
+        i: hhid
+    myvars:
+        totcons: totcons
+        hhsize: hhsize
 
 shocks:
     # GH #1562: once, under the post-harvest quarter; s15aq5d is the fourth
