@@ -11,7 +11,7 @@ Source: comprixcs07.dta — the community price questionnaire, section CS07
              -> the three (Price, Quantity) observation pairs, obs 1 / 2 / 3
 
 Every recorded price of a record's first entry is served (GH #840) — none
-averaged.  This is a single-passage wave (visit = 1).  Grappe 212 carries two
+averaged.  This script serves passage 1 (visit = 1).  Grappe 212 carries two
 questionnaires (numquest 1 and 2) -- a duplicate ENTRY: they agree on the obs-1
 Price of all 67 varieties both price.  A slot of the second that repeats a served
 row is dropped (117 rows, lossless); the 15 that repeat nothing are not served
@@ -22,6 +22,10 @@ no usable price, or a missing-marker unit ('produit absent'/'manquant' ->
 observation with a missing unit (measured: 0 of 13,840); the 795 that do are
 all in 2011-12.
 
+For 20 reviewed weights reported in Kg we infer Gramme on the individual
+slot, leaving the shared source unit intact. Derivation identifies those
+slots (GH #2335).
+
 This is a CLUSTER-level feature (no household i): `v` is declared in the index
 and is NOT framework-joined.  Index = (t, v, j, u, variety, visit, obs).
 """
@@ -31,7 +35,8 @@ sys.path.append('../../_/')
 
 from lsms_library.local_tools import get_dataframe, to_parquet
 from niger import (CS07_TRIPLES, _community_prices_maps,
-                   _community_price_triples, _finish_community_prices)
+                   _community_price_triples, _finish_community_prices,
+                   derive_cs07_inferred_grams)
 
 
 item_map, unit_map = _community_prices_maps()
@@ -43,6 +48,7 @@ codes = get_dataframe('../Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta', 
 # 2014-15: one shared unit column (cs07q03) across the three (price, qty) pairs.
 triples = CS07_TRIPLES['2014-15']
 df = _community_price_triples(src, item_map, unit_map, triples, codes=codes)
+df = derive_cs07_inferred_grams(df, '2014-15')
 df = _finish_community_prices(df, '2014-15')
 
 assert len(df) > 0, 'community_prices 2014-15 produced no rows'

@@ -724,7 +724,7 @@ Data Scheme:
     #          three files, the labels change case and drop their product
     #          prefix.  The file's own label is Description.
     #   visit -- the field passage: 2011-12 ecvmacoms07_p1 = 1, _p2 = 2;
-    #          2014-15 is one passage (1).
+    #          2014-15 serves passage 1.
     #   obs -- the observation slot 1 / 2 / 3.  A second source record for the
     #          same (grappe, variety) is a duplicate ENTRY of one questionnaire,
     #          not a second reading: 2011-12 p2 re-ships 150 grappe blocks
@@ -751,6 +751,9 @@ Data Scheme:
     #          community-price arm of label unification.
     #   u   -- the SHARED u table (the CS07 unit list: Kg/Gramme/Tia/Tongolo/
     #          Sac de 50|100 kg/Gros sac/Sac Moyen/Unité/Tas/Sachet/...).
+    #          For 40 CS07 readings we infer Gramme from the quoted price
+    #          and weight (GH #2335). Derivation identifies them and
+    #          derivation_inputs returns the reported Kg and native answers.
     #
     # NOTE on the framework `i` rename: the framework's map_index() renames a
     # `j` index level to `i` when no `i` is present (a legacy old-parquet

@@ -228,6 +228,36 @@ Niger::sample::region-milieu-stratum:
   contents: 'Niger/_/CONTENTS.org, "EHCVM strata are region x milieu labels (GH #812)"'
   since: '2026-11-04'
 
+Niger::community_prices::inferred-grams:
+  waves: ['2011-12', '2014-15']
+  columns: [u]
+  rule: >-
+    Serve Gramme in place of Kg on 20 reviewed first-entry readings per
+    wave. Keep Price and Quantity as recorded. The variety is sold by the
+    kilo, the recorded weight is between 500 and 2000 excluding 999, and
+    the quoted price lies within the observed range for one kilogram of
+    that variety in that visit. Check the reviewed slots and answers before
+    changing any unit. In 2014-15 apply the inference separately to each
+    slot sharing cs07q03. The inputs return the original unit and source
+    fields keyed by t, v, variety, visit and obs.
+  function: lsms_library.countries.Niger._.niger:derive_cs07_inferred_grams
+  inputs: lsms_library.countries.Niger._.niger:inputs_cs07_inferred_grams
+  raw_variables: [grappe, numquest, cs07q01, cs07q02, cs07q03, cs07q04, cs07q05,
+                  cs07q06, cs07q07, cs07q08, cs07q09, cs07q10, cs07q11]
+  assumptions:
+    - text: >-
+        The one-kilogram quotes for the same variety in the same passage
+        give a comparison price for each of the 40 weights.
+      basis: derived-from-data
+      evidence: 'Niger/_/CONTENTS.org, GH #2335, comparison within CS07.'
+    - text: >-
+        These weights were recorded in grams despite a kilogram unit code.
+        This is an inference. The source files do not confirm it.
+      basis: modelling-choice
+      evidence: 'Niger/_/CONTENTS.org, GH #2335 ruling of 2026-12-27.'
+  contents: 'Niger/_/CONTENTS.org, "CS07 weights reported in kilograms (GH #2335)"'
+  since: '2026-12-27'
+
 # A DELETION: a dropped row has nowhere to carry a Derivation key, so this entry
 # is the disclosure (`rows: 0`), `derivation_inputs` returns the dropped slots,
 # and the served rows of those records carry `second_entry_disagrees`.

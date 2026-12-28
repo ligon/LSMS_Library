@@ -2089,21 +2089,25 @@ def derive_unit_code_as_quantity_bought(raw, section):
     return pd.Series(raw.index.isin(x.index[own | x['bought'].eq(99)]), index=raw.index)
 
 
-def _used_99_digest(lines, section):
-    """Bind a section's approved keys and answers, independent of row order.
+def _reviewed_answers_digest(lines, scope):
+    """Bind the approved numeric keys and answers, independent of row order.
 
     Numeric reads may store an integer as a float or a nullable integer.
     Encode numbers exactly as the binary doubles read from the forms, and
     missing answers as JSON null. Keep repetitions in the sorted list.
     """
-    prefix, _ = _ECVMA_2011_INPUTS[section]
-    columns = ['hid', *(prefix + q for q in ('02', '03', '04', '05a', '05b', '07', '08a', '08b'))]
     records = []
-    for row in lines[columns].itertuples(index=False, name=None):
+    for row in lines.itertuples(index=False, name=None):
         answers = [None if pd.isna(v) else float(v).hex() for v in row]
         records.append(json.dumps(answers, separators=(',', ':')))
-    payload = '\n'.join([section, *sorted(records)])
+    payload = '\n'.join([scope, *sorted(records)])
     return hashlib.sha256(payload.encode('ascii')).hexdigest()
+
+
+def _used_99_digest(lines, section):
+    prefix, _ = _ECVMA_2011_INPUTS[section]
+    columns = ['hid', *(prefix + q for q in ('02', '03', '04', '05a', '05b', '07', '08a', '08b'))]
+    return _reviewed_answers_digest(lines[columns], section)
 
 
 def derive_quantity_used_99(raw, section):
@@ -3132,7 +3136,7 @@ def _finish_people_last7days(df, t):
 #              labels change case (2011-12 p1 vs p2) and drop their product
 #              prefix (2014-15).  The file's own label is `Description`.
 #   visit   -- the field passage (2011-12: ecvmacoms07_p1 = 1, _p2 = 2;
-#              2014-15 is a single passage, 1).
+#              2014-15 serves passage 1).
 #   obs     -- the CS07 observation slot 1-3 (the form's 1st/2nd/3rd
 #              relevé).  Two files carry a SECOND source record for some
 #              (grappe, variety), and both are duplicate ENTRIES of one
@@ -3470,17 +3474,11 @@ def _community_price_triples(df, item_map, unit_map, triples, passage=1,
         df, item_map, unit_map, triples, passage=passage, codes=codes))
 
 
-def inputs_cs07_second_entries(wave):
-    """The registry ``inputs`` callable of first-entry-of-duplicate: one row per
-    slot derive_cs07_first_entry does not serve, keyed ``(t, v, variety, visit,
-    slot)``.  The columns are the second entry's whole source row, under its own
-    variable names, so a slot's price, quantity and unit are in the
-    :data:`CS07_TRIPLES` columns of ``slot``; ``source_row`` is its zero-based
-    row in the file (2011-12 passage 2's two blocks share one ``numquest``)."""
+def _cs07_source_slots(wave):
+    """Read the original records and their slots for the CS07 registry entries."""
     from lsms_library.paths import countries_root
     root = countries_root() / 'Niger'
     item_map, unit_map = _community_prices_maps(dirs=[root / wave / '_', root / '_'])
-    frames = []
     for name, passage in _CS07_FILES[wave]:
         src = str(root / wave / 'Data' / name)
         labels = tools.get_dataframe(src, convert_categoricals=True)
@@ -3488,6 +3486,18 @@ def inputs_cs07_second_entries(wave):
         slots = _community_price_slots(labels, item_map, unit_map,
                                        CS07_TRIPLES[wave], passage=passage,
                                        codes=codes)
+        yield codes, slots
+
+
+def inputs_cs07_second_entries(wave):
+    """The registry ``inputs`` callable of first-entry-of-duplicate: one row per
+    slot derive_cs07_first_entry does not serve, keyed ``(t, v, variety, visit,
+    slot)``.  The columns are the second entry's whole source row, under its own
+    variable names, so a slot's price, quantity and unit are in the
+    :data:`CS07_TRIPLES` columns of ``slot``; ``source_row`` is its zero-based
+    row in the file (2011-12 passage 2's two blocks share one ``numquest``)."""
+    frames = []
+    for codes, slots in _cs07_source_slots(wave):
         slots = slots[slots['rank'] > 0]
         frame = codes.loc[slots['source_row'].values].reset_index(drop=True)
         frame = frame.assign(t=wave, v=slots['v'].values,
@@ -3498,6 +3508,70 @@ def inputs_cs07_second_entries(wave):
         frames.append(frame)
     return pd.concat(frames, ignore_index=True).set_index(
         ['t', 'v', 'variety', 'visit', 'slot'])
+
+
+CS07_INFERRED_GRAMS = 'Niger::community_prices::inferred-grams'
+# GH #2335. The ten CS07 variety codes whose forms specify sale by the kilo.
+# Labels change across waves. A sack labelled "100 kg" is a different variety.
+_CS07_BY_KILO = {'7031', '7032', '7042', '7661', '7662', '7664', '7681', '7691', '7702', '7931'}
+_CS07_GRAMS_SHA256 = {
+    '2011-12': '1bc5931307b50bc853d9880ff3b62d2a97eb05d708d4e2ef91b7088f3bbbf4b9',
+    '2014-15': '2c72fcbb95238fabca2fe92dc3ca971a4c15c03b52f61817650c6ec6f6125585',
+}
+
+
+def _cs07_reviewed_grams(first, wave):
+    """Recover the exact reviewed slots of a complete first-entry wave (GH #2335)."""
+    kg = first['u'].eq('Kg')
+    q = first['Quantity']
+    price = first['Price']
+    # The price evidence is specific to the variety and the visit. A group
+    # without a reported one-kilogram price cannot supply it. Exclude 999
+    # explicitly because derivation_inputs also sees the codes masked by #2161.
+    peers = price.where(kg & q.eq(1)).groupby([first['visit'], first['variety']])
+    selected = (kg & first['variety'].isin(_CS07_BY_KILO)
+                & q.between(500, 2000) & q.ne(999)
+                & price.between(peers.transform('min'), peers.transform('max'))).fillna(False)
+    # The diagnostic alone never authorizes a change. Check the slot keys,
+    # quoted weights and prices against the 20 approved readings per wave.
+    columns = ['v', 'variety', 'visit', 'obs', 'Price', 'Quantity']
+    reviewed = first.loc[selected, columns]
+    if (len(reviewed) != 20 or first.loc[selected, SECOND_ENTRY_FLAG].any()
+            or _reviewed_answers_digest(reviewed, wave) != _CS07_GRAMS_SHA256[wave]):
+        raise AssertionError(f'community_prices {wave}: the reviewed CS07 readings changed. '
+                             'Review their units before applying the gram correction (GH #2335).')
+    return selected
+
+
+def derive_cs07_inferred_grams(first, wave):
+    """Serve the reviewed CS07 weights as grams, retaining the quoted numbers.
+
+    Pass all first-entry observations of one wave, after the #1087 comparison.
+    In 2014-15 one recorded unit covers three slots. Only a reviewed slot
+    changes unit, even when the other two slots also report a price.
+    """
+    selected = _cs07_reviewed_grams(first, wave)
+    out = first.copy()
+    out.loc[selected, 'u'] = 'Gramme'
+    out['Derivation'] = pd.Series(pd.NA, index=out.index, dtype='string')
+    out.loc[selected, 'Derivation'] = CS07_INFERRED_GRAMS
+    return out
+
+
+def inputs_cs07_inferred_grams(wave):
+    """Original first entries for the reviewed slots, joined by the unit-independent key.
+
+    ``u`` gives the recorded unit in library spelling. The native price, weight
+    and unit code for each ``obs`` are in its :data:`CS07_TRIPLES` columns.
+    """
+    frames = []
+    for codes, slots in _cs07_source_slots(wave):
+        first = derive_cs07_first_entry(slots)
+        first['source_row'] = slots['source_row']
+        frames.append(first.join(codes, on='source_row', validate='many_to_one'))
+    first = pd.concat(frames, ignore_index=True)
+    reviewed = first.loc[_cs07_reviewed_grams(first, wave)]
+    return reviewed.assign(t=wave).set_index(['t', 'v', 'variety', 'visit', 'obs'])
 
 
 COMMUNITY_PRICES_INDEX = ['t', 'v', 'j', 'u', 'variety', 'visit', 'obs']
@@ -3562,6 +3636,8 @@ def _finish_community_prices(df, t):
     df['i'] = df['v']
     keep = ['t', 'v', 'i', 'j', 'u', 'variety', 'visit', 'obs',
             'Price', 'Quantity', 'Description', SECOND_ENTRY_FLAG]
+    if 'Derivation' in df:
+        keep.append('Derivation')
     df = df[keep]
     df = df.set_index(['t', 'v', 'i', 'j', 'u', 'variety', 'visit', 'obs']).sort_index()
     return df
