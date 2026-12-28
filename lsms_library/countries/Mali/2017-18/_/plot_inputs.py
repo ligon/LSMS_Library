@@ -34,6 +34,7 @@ Variable map traced from MLI_EACI2.do (WB harmonised input section):
         other-org flag=s7dq16 acq=s7dq20 qty/unit=s7dq21a/b
   pesticide: flag=s7dq27; pesticide qty/unit=s7dq30a1/a2, fungicide=
         s7dq30b1/b2, herbicide=s7dq30c1/c2, other=s7dq30d1/d2
+  gifts (s7b): received?=s7bq05 qty=s7bq07a unit=s7bq07b
   purchases (s7b): type=s7bq01 used?=s7bq02 bought?=s7bq08 qty=s7bq09a
         unit=s7bq09b value=s7bq09c.  s7bq02 is
         "Avez vous utilisé ..." and s7bq08 "Avez-vous acheté ..."; s7bq03a-
@@ -49,7 +50,7 @@ sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet
-from mali import (CROP_NA, FARM_LEVEL, _input_labels, _unit_labels, eaci17_i as mali_i,
+from mali import (CROP_NA, FARM_LEVEL, _input_labels, _unit_labels, eaci17_i as mali_i, eaci_farm_gifts,
                   plot_inputs_finalize)
 from mapping import _CROP_NA, _apply_tonne_code_rules
 
@@ -303,6 +304,7 @@ farm = pd.DataFrame({
     'Improved': pd.NA,
     '_recorded_answer': (_did_not_buy & _applied_somewhere).to_numpy(),
 })
+farm = eaci_farm_gifts(farm, s7b, WAVE)
 df = pd.concat([df, farm], ignore_index=True)
 
 df = plot_inputs_finalize(df)

@@ -3803,6 +3803,14 @@ Columns:
         records 0.  Not a price: divide by `Quantity_purchased` (or, for seed,
         by nothing the survey pairs it with) only where both refer to one
         purchase.  First instance: Uganda (GH #2123, ruling 2026-12-19).
+    Value_received_as_gift:
+      type: float
+      optional: true
+      monetary: true
+      additive: true
+      note: |
+        Reported value of farm inputs received as a gift in local currency
+        (Mali 2014-15, Q2D.07c). Kept separate from purchase spending.
     # GH #1964: as under crop_production above, flag-only entries for the
     # relabel sum; no `type`.
     Quantity:

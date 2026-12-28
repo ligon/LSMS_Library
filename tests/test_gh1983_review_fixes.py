@@ -406,7 +406,12 @@ def test_every_curated_decision_names_a_file_the_library_can_fetch():
     # plus 2 for GH #2395 (Niger ECVMA input payments, 2026-12-24).
     # Mali EAC-I 2014-15 adds nine quantity and two payment decisions
     # under #2482. Both payment decisions describe the same variable.
-    assert len(shipped) == 164 + 32 + 1 + 3 + 2 + 2 + 11
+    # GH #2391 adds gift quantity and value in the same EAC-I file.
+    assert sorted((d.variable, d.codes) for country, path, d in shipped
+                  if country == 'Mali' and path.name == 'EACIS2D_p2.dta'
+                  and d.variable.startswith('s2dq07')) == [
+        ('s2dq07a', (9999,)), ('s2dq07c', (999999,))]
+    assert len(shipped) == 164 + 32 + 1 + 3 + 2 + 2 + 11 + 2
     for country, path, d in shipped:
         sidecar = path.with_name(path.name + '.dvc')
         assert path.exists() or sidecar.exists(), (country, d.file)

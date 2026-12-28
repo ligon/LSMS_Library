@@ -624,7 +624,8 @@ accented cover labels pass through unchanged.
 # fungicide/herbicide/other-phytosanitary columns).  The wave scripts emit
 # a synthetic `Code` per slot (identical across waves, hence one shared
 # column), and this table maps it to the canonical Preferred Label.  The
-# Code IS the cross-wave join key; both EACI waves emit every slot.
+# Code IS the cross-wave join key. The 2014-15 gift roster also has one
+# truncated label covering several phytosanitary types (GH #2391).
 # EHCVM 2018-19 uses the applicable codes for s16a answers and its manure
 # and phytosanitary amount slots (GH #1696). The inorganic amounts and s16b
 # Farm-level rows carry s16b's own public labels and use no Code here.
@@ -644,6 +645,7 @@ accented cover labels pass through unchanged.
 | fungicide            | Fungicide               | x       | x       | x       |
 | herbicide            | Herbicide               | x       | x       | x       |
 | other_phytosanitary  | Other phytosanitary     | x       | x       | x       |
+| phytosanitary_gifts  | Produits phytosanitaires | x       | ---     | ---     |
 | inorganic_fertilizer | Inorganic Fertilizer?   | x       | x       | x       |
 | phytosanitary        | Phytosanitary products? | x       | x       | x       |
 
