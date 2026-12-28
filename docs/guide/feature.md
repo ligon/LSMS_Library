@@ -544,8 +544,8 @@ served as `strata`, because that is what each survey's design or files offer:
 | The file's own code, decoded by a library lookup | Burkina Faso 2014, to region x milieu labels (GH #1573); Nigeria 2023Q3 and 2024Q1, to the six geopolitical zones | `decoded-code` |
 | Nothing | Mali 2014-15 | `absent` |
 
-This table covers the cases measured for GH #812 and #1575, not every country. So
-`strata` identifies a stratum within one wave of one country. Do not compare or
+This table covers the cases measured for GH #812 and #1575. Check the source
+of `strata` within each wave and sample component. Do not compare or
 group on it across countries, and check before doing so across waves. Spelling
 differs too: EHCVM labels retain local suffixes, including `Urbain` or `Urbano`
 for urban and `Rural` for rural. Ethiopia appends `Urban` or `Rural` to the
@@ -553,6 +553,51 @@ region when the residence category is known. Where the
 label is a registered construction, `df.attrs['derivations']` names those
 countries, and `Country(c).derivations()` gives the rule and its evidence. Each
 country's `_/CONTENTS.org` records what its `strata` holds.
+
+#### Malawi’s retained panel and the 2010 sampling areas
+
+Malawi’s 2024–25 sample combines two sources. The 12,888 IHS6 interviews
+carry the district label in `strata`. On the IHS6 cover, a separate field
+named `strata` matches the district code as text except at Dzaleka camp,
+where all 386 interviews have `"999"` for district code `401`.
+
+IHS6 includes the 815 interviews also in the panel refreshment sample.
+The 1,948 retained panel interviews carry
+the panel’s six original region and urban/rural classes in `strata`.
+For the full panel, including the 815, use `ihps_strata` with `ihps_weight`.
+One wave tag cannot describe both sources.
+
+For retained interviews, `v` still identifies the 2010 enumeration area.
+To compare its labels with the household’s current cover labels, join
+only these interviews to the 2010 sample. The check on `v` requires one
+distinct set of labels per original area.
+
+```python
+import lsms_library as ll
+
+sample = ll.Country("Malawi").sample(waves=["2010-11", "2024-25"])
+area = ["Region", "District", "Rural"]
+base = sample.xs("2010-11", level="t")[["v", *area]].drop_duplicates()
+assert base["v"].is_unique and len(base) == 768
+
+current = sample.xs("2024-25", level="t")
+retained = current.loc[current["SampleComponent"].eq("IHPS")]
+paired = retained.join(base.set_index("v"), on="v", rsuffix="_2010", validate="many_to_one")
+origin = paired[[f"{c}_2010" for c in area]].set_axis(area, axis=1)
+assert len(paired) == 1_948 and paired["v"].nunique() == 51
+assert origin.notna().all().all() and paired[area].notna().all().all()
+changed = paired[area].ne(origin)
+print(changed.sum().to_dict())
+print(changed.any(axis=1).sum())
+```
+
+Region differs for 139 interviews, district for 455 and rural status for
+314. Some differ on more than one label. The 532 interviews with any
+difference do not give a count of moves or identify where a purchase
+took place. This comparison leaves `market=` and `cluster_features`
+unchanged. The latter covers only the 806 IHS6 areas in this wave.
+
+#### Reading a wave’s stratum tag
 
 Code can ask, wave by wave (GH #1577):
 
