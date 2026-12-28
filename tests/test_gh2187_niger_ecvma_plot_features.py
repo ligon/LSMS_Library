@@ -417,9 +417,9 @@ def test_registry_enrolls_every_visit_and_declares_no_absence():
 
 
 def test_soil_fertility_stays_required():
-    """Ruling 2026-12-22: SoilFertility stays REQUIRED although neither ECVMA
-    questionnaire asks soil quality, so every read with an ECVMA wave warns
-    (NullReadWarning) and an ECVMA-only read under LSMS_READ_STRICT=1 raises.
+    """Ruling 2026-12-22: SoilFertility stays REQUIRED in data_scheme.yml
+    although neither ECVMA questionnaire asks soil quality (wave-level
+    not-asked evidence lives in Niger/_/absent_columns.yml, GH #2281).
     Read through the framework's own reading of "required" (the one Site B and
     the built-column guard use), so a scheme edit to ``optional: true`` fails
     here (review of PR #2271, F1)."""

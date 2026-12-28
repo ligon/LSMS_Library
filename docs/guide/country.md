@@ -69,8 +69,8 @@ values, its total stays missing.
 
 The strict check also applies to tables a calculation reads. For
 example, with strict reads enabled, valuing total food acquisition
-at median prices can stop at missing cluster coordinates in Niger
-(2014-15) or Uganda (2019-20). An earlier failure in a related table,
+at median prices can stop at missing cluster coordinates in Uganda
+(2019–20). An earlier failure in a related table,
 such as the all-round sample used to supply `v`, can surface first.
 
 For a script to omit a required column, its country must list the affected
@@ -78,6 +78,14 @@ rounds and the reason in `_/absent_columns.yml`. An unlisted omission
 still fails the script schema check. A listed column that gains values
 keeps them and triggers `AbsentColumnArrivedWarning`. A failed build or
 missing wave output cannot be repaired by listing columns here.
+
+Niger's 2011–12 and 2014–15 forms did not ask about soil fertility.
+The plot table keeps the empty `SoilFertility` column in its usual
+position, including when you request only these rounds. The 2014–15
+release also omitted the cluster coordinates. In `_/absent_columns.yml`,
+`status` and `evidence` document these exceptions to the all-missing
+check. Strict reads still check the later waves, and the library warns
+if values appear where an exception is recorded.
 
 This leaves **optional** columns alone. A read confined to a wave that
 never supplied one can omit it. A pooled script cache without a record of
@@ -671,7 +679,10 @@ print(support.by_current_area)
 For each imputed acquisition, `donor_households_same_District` counts
 donor households that report the recipient’s current district, and
 `donor_households_unknown_District` counts donors with no usable label.
-`current_District_support` is `same`, `elsewhere` or `unknown`. A
+`current_District_support` is `same`, `elsewhere` or `unknown`. Every
+non-key column of `current=` is treated as an area, so select only the
+area columns (a `country` index level or column on `current=` is sliced
+to the food input's country and dropped). A
 district is compared within its region. Missing, blank or conflicting
 labels count as unknown. The labels say where the cover places a
 household, which is not always where it lives now: Malawi’s 2016–17

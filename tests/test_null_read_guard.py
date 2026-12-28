@@ -445,15 +445,14 @@ def test_niger_2014_15_latitude_is_reported():
     """Niger declares ``Latitude: float`` REQUIRED in ``_/data_scheme.yml`` and
     serves it 0-of-270 populated for 2014-15.  Every shape guard passes.
 
-    ``Niger/_/CONTENTS.org`` records that this absence is *correct*: "2014-15
-    genuinely ships no geovariables/offsets file of any kind ... so its
-    Latitude/Longitude are honestly absent -- not mis-addressed.  It is NOT
-    wired, and that is correct."  The guard still reports it, and should: the
-    point is to make the emptiness visible, not to adjudicate it.  See the
-    ledger's open question -- ``optional:`` is country-grain while this absence
-    is wave-grain, so there is no way to record the judgement today.
+    ``Niger/_/CONTENTS.org`` records that this absence is *correct* (GH #592),
+    and ``Niger/_/absent_columns.yml`` now records ``status: asked-not-distributed``
+    with documentary evidence (GH #2281), suppressing the Site-B report for
+    Niger while an unexcused table with the same partial wave emptiness still
+    fires Site B.
     """
     from lsms_library.country import Country
+    from lsms_library.null_read_audit import audit_declared_columns
 
     _clear_null_read_reports()
     with warnings.catch_warnings():
@@ -465,7 +464,8 @@ def test_niger_2014_15_latitude_is_reported():
         "precondition changed -- if Niger 2014-15 now has coordinates, "
         "this test should be deleted, not weakened")
 
-    reports = null_read_reports(country="Niger", table="cluster_features")
-    lat_reports = [r for r in reports if r["column"] == "Latitude"]
-    assert lat_reports, f"guard stayed silent; reports={reports}"
-    assert "2014-15" in (lat_reports[0]["waves"] or [])
+    assert null_read_reports(country="Niger", table="cluster_features") == []
+    unexcused = audit_declared_columns(
+        df, ["Latitude"], country="UnexcusedCountry", table="cluster_features"
+    )
+    assert len(unexcused) == 1 and "2014-15" in (unexcused[0]["waves"] or [])

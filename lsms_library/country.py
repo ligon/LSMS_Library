@@ -93,7 +93,7 @@ from ._build_registry import (
     explicit_build_dependency_fingerprint, framework_imports_fingerprint,
 )
 from .absent_columns import (absent_columns, check_against_scheme, listed_for,
-                             report_arrivals)
+                             report_arrivals, site_b_absent_columns)
 from .null_read_audit import check_declared_columns
 from . import crop_expenditures as _crop_expenditures
 from . import datetime_parse as _datetime_parse
@@ -6823,10 +6823,20 @@ class Country:
         if not rounds:
             return df
         everywhere = listed_for(listed, rounds)
-        # A cached table for all rounds carries a listed column empty, at its own
-        # place; a cold round lacks it.  Both get it at the end.
+        # When a producer omits a field, a pooled cache can still carry
+        # it from another round. Put it last on both read paths.
         moved = [c for c in required if c in everywhere and c in df.columns
                  and not df[c].notna().any()]
+        # Both Niger ECVMA producers explicitly emit a typed placeholder
+        # between SoilType and Irrigated (#2187). Keep that position on
+        # a slice of the pooled table as well (#1944). A physically absent
+        # field still goes through the regular insertion path below.
+        if (self.name == 'Niger' and method_name == 'plot_features'
+                and rounds <= {'2011-12', '2014-15'} and 'SoilFertility' in moved):
+            evidence = site_b_absent_columns(self.name, method_name)
+            if all(evidence.get(w, {}).get('SoilFertility', {}).get('status') == 'not-asked'
+                   for w in rounds):
+                moved.remove('SoilFertility')
         if absent and not set(absent) <= everywhere:
             backend = scheme_entry.get('materialize')
             backend = backend.lower() if isinstance(backend, str) else None

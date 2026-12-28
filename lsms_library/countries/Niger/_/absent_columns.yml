@@ -1,0 +1,31 @@
+# Required columns genuinely absent in specific waves (issue 2281).
+# Entries with `status` (`not-asked` or `asked-not-distributed`) and `evidence`
+# suppress Site B's NullReadWarning / NullReadError for those exact
+# (table, wave, column) cells and nothing else; AbsentColumnArrivedWarning
+# fires if values ever arrive.  Read-path only: moves no cache hash.
+absent_columns:
+  - table: plot_features
+    waves: ['2011-12', '2014-15']
+    columns: [SoilFertility]
+    status: not-asked
+    evidence: >-
+      2011-12 ECVMA questionnaire Section 1 (as01q*) and 2014-15 ECVMA2
+      questionnaire Section 1 (AS01Q*) ask parcel area, tenure, document, soil
+      type and water source, with no soil-fertility or soil-quality question
+      (asked in EHCVM s16aq20; Niger/_/CONTENTS.org, GH #2187).
+    reason: >-
+      Neither ECVMA agriculture questionnaire asks parcel soil fertility; only
+      the EHCVM waves (2018-19, 2021-22) ask s16aq20.
+  - table: cluster_features
+    waves: ['2014-15']
+    columns: [Latitude, Longitude]
+    status: asked-not-distributed
+    evidence: >-
+      ecvma2_quest_men_p1.pdf Section 0B item 21 asks household GPS
+      coordinates, withheld along with items 13 and 18-20 from
+      ECVMA2_MS00P1.dta, and WB catalog 2676 (NER_2014_ECVMA-II_v02_M) ships no
+      EA offsets or geovariables file among its 74 data files
+      (Niger/_/CONTENTS.org, GH #323 / GH #592).
+    reason: >-
+      ECVMA 2014-15 withheld Section 0B item 21 GPS coordinates from the public
+      release and ships no EA offsets or geovariables file.
