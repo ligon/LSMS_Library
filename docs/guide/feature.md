@@ -268,9 +268,9 @@ includes links from an annual job to the same job in the past week.
 Pass the payment columns you need to `ll.convert`. Automatic selection
 converts `Earnings` and leaves `OtherPay` in local currency. For
 Ethiopia and Malawi, select both to convert wages and allowances.
-For Nigeria, select `InKindPay`, `NonEmployeePay`, `NonEmployeeOtherPay`,
-`UnclassifiedPay` and `UnclassifiedOtherPay` explicitly if you need
-those amounts in the target currency.
+For all seven Nigerian payment columns, pass
+`columns=['Earnings', 'OtherPay', 'InKindPay', 'NonEmployeePay',
+'NonEmployeeOtherPay', 'UnclassifiedPay', 'UnclassifiedOtherPay']`.
 Lowercase `currency` labels the conversion target. Uppercase `Currency`
 continues to identify the original currency.
 

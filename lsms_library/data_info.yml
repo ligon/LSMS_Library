@@ -2260,8 +2260,9 @@ Columns:
         is a status-conflict. Earnings is blank in either case.
         Employee nonresponse, including the 9999 code, is no-answer.
         In Nigeria, amount and zero refer to the wage question.
-        Check PayClassification for jobs with pay in NonEmployeePay or
-        UnclassifiedPay, where EarningsResponse is not-asked.
+        Jobs with NonEmployeePay or UnclassifiedPay have EarningsResponse
+        set to not-asked. See PayClassification through 2015-16 and
+        EmploymentStatus and EmploymentStatusCode in 2023-24.
     JobScreenCheck:
       type: str
       optional: true
