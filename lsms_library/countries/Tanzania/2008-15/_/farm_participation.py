@@ -1,19 +1,15 @@
 """farm_participation, NPS rounds 1-4 (GH #2211): one folder, four values of t.
 
 Round 1 (2008-09)  SEC_A_T, the household form's section T-2, asked of all.
-Round 2 (2010-11)  AG_FILTERS: the agriculture form's ag2a_01 and ag10a_01.
-Round 3 (2012-13)  FILTERS: ag2a_01, and lf08_09 of the livestock/fishery form.
-Round 4 (2014-15)  ag_filters (Refresh, WB 2862) and, for the Extended sample
-                   (WB 3455), hh_sec_u2 (section U-2) and ag_filters.
+Round 2 (2010-11)  HH_SEC_V2 and AG_FILTERS (ag2a_01, ag10a_01).
+Round 3 (2012-13)  HH_SEC_U2 and FILTERS (ag2a_01, lf08_09).
+Round 4 (2014-15)  hh_sec_u2 and ag_filters in each of the disjoint Refresh
+                   (WB 2862) and Extended (WB 3455) samples.
 
-Round 2 publishes V-2.  Round 3 and both round-4 samples publish U-2.
-The Uniform Panel Dataset omits these files.  Of the four, this script
-reads only Extended's U-2.  Its Q5 confirms that the blank plot
-gates there were skipped (`not-asked`).  Without the other household routes,
-the script leaves blank gates in rounds 2, 3 and Refresh `unobserved`
-(ruling 14).  Refresh has seven `unobserved` U-2 placeholders per household
-(ruling 2).  See CONTENTS.org for the original releases and the limits of
-the current table.
+Household and agriculture forms give separate answers. In rounds 2, 3
+and Refresh, blank agriculture and fishery gates remain unobserved even
+where the household form gives routing instructions (ruling 2026-12-28).
+Only in Extended does Q5 certify a skipped gate. See CONTENTS.org.
 
 The script excludes ag2a_12 in every round.  The round-2 agriculture
 form asks about additional plots, a qualification missing from the file
@@ -26,16 +22,18 @@ from pathlib import Path
 
 import pandas as pd
 
-from lsms_library.countries.Tanzania._.tanzania_nps_plots import (
-    Y3_HHID_CORRECTIONS, derive_corrected_y3_hhid)
+from lsms_library.countries.Tanzania._.tanzania_nps_plots import Y3_HHID_CORRECTIONS
 from lsms_library.countries.Tanzania._.tanzania_participation import (
-    HHID_CORRECTION, R3_FILTERS, pad, raw, u2_questions, with_form_codes)
+    HHID_CORRECTION, R3_FILTERS, R3_HOUSEHOLD, U2_FIELDS, check_household_screen,
+    raw, round_3_ids, round_3_questions, u2_questions, with_form_codes)
 from lsms_library.farm_participation import (Question, Source, build, check_spine,
                                              load_spine, read_screen, route)
 from lsms_library.local_tools import to_parquet
 
-R1, R2, R3 = 'NPS-R1/SEC_A_T', 'NPS-R2/AG_FILTERS', R3_FILTERS
-R4, U2, EXT = 'NPS-R4/ag_filters', '2014-15-EXT/hh_sec_u2', '2014-15-EXT/ag_filters'
+R1 = 'NPS-R1/SEC_A_T'
+R2, V2 = 'NPS-R2/AG_FILTERS', 'NPS-R2/HH_SEC_V2'
+R4, U2 = 'NPS-R4/ag_filters', 'NPS-R4/hh_sec_u2'
+EXT, EXT_U2 = '2014-15-EXT/ag_filters', '2014-15-EXT/hh_sec_u2'
 SPINE = load_spine(Path(__file__).resolve().parents[2])
 
 
@@ -64,33 +62,43 @@ def round_1(spine):
 
 
 def round_2(spine):
+    # V-2 Q7 includes operating a fish farm as well as fishing and trading.
+    variables = {'cultivate': 'hh_v201', 'not_cultivated': 'hh_v202',
+                 'long_rains': 'hh_v203', 'short_rains': 'hh_v204',
+                 'livestock': 'hh_v205', 'fishing_or_fish_trading': 'hh_v207'}
+    v2_path = '../Data/NPS-R2/HH_SEC_V2.dta'
+    v2 = raw(v2_path)
+    household = read_screen(V2, v2_path, frame=v2, ids=v2['y2_hhid'], columns=variables.values())
+    check_household_screen(household, spine, variables.values())
     path = '../Data/NPS-R2/AG_FILTERS.dta'
     frame = raw(path)
     screen = read_screen(R2, path, frame=frame, ids=frame['y2_hhid'],
                          columns=['ag2a_01', 'ag10a_01'])
-    return finish('2010-11', spine, {R2: screen}, [
-        roster_gate(Source(R2, 'ag2a_01', season='long rainy season 2010', blank='unobserved')),
+    if not screen.frame.index.is_unique or set(screen.frame.index) != set(spine):
+        raise ValueError('farm_participation 2010-11: AG_FILTERS differs from the UPD cover')
+    season = 'long rainy season 2010'
+    return finish('2010-11', spine, {V2: household, R2: screen}, [
+        *u2_questions(V2, variables, long_rains=season),
+        roster_gate(Source(R2, 'ag2a_01', season=season, blank='unobserved')),
         Question('livestock', '12_months', 'agriculture-module',
                  (Source(R2, 'ag10a_01', blank='unobserved'),)),
     ])
 
 
 def round_3(spine):
+    u2_path = '../Data/NPS-R3/HH_SEC_U2.dta'
+    u2 = raw(u2_path)
+    household = read_screen(R3_HOUSEHOLD, u2_path, frame=u2, ids=round_3_ids(u2, R3_HOUSEHOLD),
+                            columns=U2_FIELDS.values())
+    check_household_screen(household, spine, U2_FIELDS.values())
     path = '../Data/NPS-R3/FILTERS.dta'
     frame = raw(path)
-    # Two households carry keys the UPD later corrected.
-    ids = frame['y3_hhid'].map(derive_corrected_y3_hhid)
-    if not ids.is_unique:
-        raise ValueError('farm_participation 2012-13: a corrected key is already in FILTERS')
-    screen = read_screen(R3, path, frame=frame, ids=ids, columns=['ag2a_01', 'lf08_09'])
-    df = finish('2012-13', spine, {R3: screen}, [
-        roster_gate(Source(R3, 'ag2a_01', season='long rainy season 2012', blank='unobserved')),
-        # Section 8 Q9 refers to p. 2 Q23.  Both include fishing, trading
-        # and processing over 12 months.  The current index follows the
-        # truncated label, which ends before the period (see CONTENTS.org).
-        Question('fishing_or_fish_trading', 'unstated', 'agriculture-module',
-                 (Source(R3, 'lf08_09', blank='unobserved'),)),
-    ])
+    screen = read_screen(R3_FILTERS, path, frame=frame, ids=round_3_ids(frame, R3_FILTERS),
+                         columns=['ag2a_01', 'lf08_09'])
+    if len(screen.frame) != 4845:
+        raise ValueError('farm_participation 2012-13: review FILTERS coverage')
+    df = finish('2012-13', spine, {R3_HOUSEHOLD: household, R3_FILTERS: screen},
+                round_3_questions())
     moved = df.index.get_level_values('i').isin(list(Y3_HHID_CORRECTIONS.values()))
     df.loc[moved, 'Derivation'] = HHID_CORRECTION
     return df
@@ -98,37 +106,34 @@ def round_3(spine):
 
 def round_4(spine):
     refresh_path = '../Data/NPS-R4/ag_filters.dta'
-    u2_path = '../../2014-15-EXT/Data/TZA_2014_NPS-R4_v03_M_v03_A_EXT_STATA11/hh_sec_u2.DTA'
+    u2_path = '../Data/NPS-R4/hh_sec_u2.dta'
+    ext_u2_path = '../../2014-15-EXT/Data/TZA_2014_NPS-R4_v03_M_v03_A_EXT_STATA11/hh_sec_u2.DTA'
     ext_path = '../../2014-15-EXT/Data/TZA_2014_NPS-R4_v03_M_v03_A_EXT_STATA11/ag_filters.DTA'
-    refresh, u2, ext = raw(refresh_path), raw(u2_path), raw(ext_path)
-    if set(refresh['y4_hhid']) & set(ext['y4_hhid']) or set(u2['y4_hhid']) != set(ext['y4_hhid']):
+    refresh, ext = raw(refresh_path), raw(ext_path)
+    u2, ext_u2 = raw(u2_path), raw(ext_u2_path)
+    if (len(refresh) != 3352 or len(ext) != 989 or
+            set(refresh['y4_hhid']) | set(ext['y4_hhid']) != set(spine)):
         raise ValueError('farm_participation 2014-15: the two samples are not as reviewed')
-    variables = {'cultivate': 'hh_u201', 'not_cultivated': 'hh_u202', 'long_rains': 'hh_u203',
-                 'short_rains': 'hh_u204', 'livestock': 'hh_u206', 'fishing': 'hh_u207',
-                 'fish_trading': 'hh_u208'}
-    if u2[list(variables.values())].isna().any(axis=None):
-        raise ValueError('farm_participation 2014-15: hh_sec_u2 has a blank answer, which '
-                         'means asked and unanswered; the padding below would hide it')
-    # Q5 on the household form decides who opened the agriculture form.
-    ext['hh_u205'] = ext['y4_hhid'].map(u2.set_index('y4_hhid')['hh_u205'])
     screens = {
         R4: read_screen(R4, refresh_path, frame=refresh, ids=refresh['y4_hhid'],
                         columns=['ag2a_01']),
         EXT: read_screen(EXT, ext_path, frame=ext, ids=ext['y4_hhid'],
-                         columns=['ag2a_01', 'hh_u205']),
-        U2: pad(read_screen(U2, u2_path, frame=u2, ids=u2['y4_hhid'],
-                            columns=variables.values()), refresh['y4_hhid']),
+                         columns=['ag2a_01']),
+        U2: read_screen(U2, u2_path, frame=u2, ids=u2['y4_hhid'], columns=U2_FIELDS.values()),
+        EXT_U2: read_screen(EXT_U2, ext_u2_path, frame=ext_u2, ids=ext_u2['y4_hhid'],
+                            columns=[*U2_FIELDS.values(), 'hh_u205']),
     }
+    check_household_screen(screens[U2], refresh['y4_hhid'], U2_FIELDS.values())
+    check_household_screen(screens[EXT_U2], ext['y4_hhid'], U2_FIELDS.values())
     season = 'long rainy season 2014'
-    df = finish('2014-15', spine, screens, [
-        *u2_questions(U2, variables, long_rains=season, blank='unobserved'),
+    # Only the Extended sample's Q5 certifies skips in this release.
+    gate = (EXT_U2, 'hh_u205')
+    return finish('2014-15', spine, screens, [
+        *u2_questions(U2, U2_FIELDS, long_rains=season, other_samples=(EXT_U2,)),
         roster_gate(Source(R4, 'ag2a_01', season=season, blank='unobserved'),
-                    Source(EXT, 'ag2a_01', season=season, skip=route(('hh_u205', [2])),
-                           ask=route(('hh_u205', [1])))),
+                    Source(EXT, 'ag2a_01', season=season, skip=route((gate, [2])),
+                           ask=route((gate, [1])))),
     ])
-    # The routing variable is the household form's, merged onto ag_filters above.
-    df['Routing'] = df['Routing'].str.replace(f'{EXT}.hh_u205', f'{U2}.hh_u205', regex=False)
-    return df
 
 
 def build_folder():

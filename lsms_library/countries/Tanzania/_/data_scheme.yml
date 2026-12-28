@@ -272,12 +272,11 @@ Data Scheme:
     # row per household and filter question.  2008-15/_/farm_participation.py
     # builds the four rounds and 2020-21/_/ round 5; the shared builder is
     # lsms_library/farm_participation.py, the reviewed spine counts
-    # _/farm_participation_spine.json.  Each wave serves what it released:
-    # the household form's filter page in 2008-09, 2014-15 (Extended sample)
-    # and 2020-21, and the other forms' own gates in 2010-11, 2012-13 and
-    # 2014-15.  2019-20 has NO rows: its form prints the filter page and the
-    # release holds no answer to it.  Not served: ag2a_12, whose No means "no
-    # further plots".  See CONTENTS.org, "farm_participation: the filter
+    # _/farm_participation_spine.json. The household filters cover rounds
+    # 1-5 including both samples in round 4. The other forms' own gates
+    # are separate in rounds 2-4. The 2019-20 form prints the filter page
+    # but the release holds no answers. This table omits ag2a_12, whose
+    # No means "no further plots". See CONTENTS.org, "farm_participation: the filter
     # questions".  `v` is joined from sample() at read time.
     index: (t, i, activity, reference, instrument, visit)
     Response: str

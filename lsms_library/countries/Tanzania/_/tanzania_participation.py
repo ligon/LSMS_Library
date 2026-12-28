@@ -10,12 +10,16 @@ import pandas as pd
 
 from lsms_library.countries.Tanzania._.tanzania_nps_plots import (
     Y3_HHID_CORRECTIONS, derive_corrected_y3_hhid)
-from lsms_library.farm_participation import INDEX, Question, Source
+from lsms_library.farm_participation import INDEX, Question, Source, label_class
 from lsms_library.local_tools import get_dataframe
 from lsms_library.paths import countries_root
 
 HHID_CORRECTION = 'Tanzania::farm_participation::y3-hhid-upd-correction'
 R3_FILTERS = 'NPS-R3/FILTERS'
+R3_HOUSEHOLD = 'NPS-R3/HH_SEC_U2'
+U2_FIELDS = {'cultivate': 'hh_u201', 'not_cultivated': 'hh_u202', 'long_rains': 'hh_u203',
+             'short_rains': 'hh_u204', 'livestock': 'hh_u206', 'fishing': 'hh_u207',
+             'fish_trading': 'hh_u208'}
 # Round 1's SEC_A_T carries no value labels.  The Year 1 household form
 # prints YES..1 / NO..2 beside every one of these questions
 # (2008-15/Documentation/NPS-R1/NPS Household Qx - English (Year 1).xls,
@@ -29,13 +33,13 @@ def raw(path):
 
 
 def u2_questions(screen, variables, *, long_rains=None, short_rains=None,
-                 short_rains_var=None, blank='no-answer'):
+                 short_rains_var=None, other_samples=()):
     """The household form's filter page (section T-2, V-2 or U-2).
 
     ``variables`` lists the fields the caller reads, by subject.  The page
-    asks every household, so a blank defaults to ``no-answer``.  The round-4
-    caller verifies the Extended answers are complete before adding blank
-    Refresh rows with ``blank='unobserved'``.
+    asks every household, so a blank on the form is ``no-answer``. A missing
+    form (e.g. a round-3 FILTERS household outside the cover) is unobserved.
+    The two round-4 samples answer the same questions in separate files.
     """
     subjects = {
         'cultivate': ('crops', 'current', {}),
@@ -46,12 +50,14 @@ def u2_questions(screen, variables, *, long_rains=None, short_rains=None,
         'livestock': ('livestock', '12_months', {}),
         'fishing': ('fishing', '12_months', {}),
         'fish_trading': ('fish_trading', '12_months', {}),
+        'fishing_or_fish_trading': ('fishing_or_fish_trading', '12_months', {}),
     }
     unknown = set(variables) - set(subjects)
     if unknown:
         raise ValueError(f'farm_participation: unknown filter-page subjects {sorted(unknown)}')
     return [Question(activity, reference, 'cover',
-                     (Source(screen, variables[subject], blank=blank, **season),))
+                     tuple(Source(name, variables[subject], absent=(), **season)
+                           for name in (screen, *other_samples)))
             for subject, (activity, reference, season) in subjects.items()
             if subject in variables]
 
@@ -65,32 +71,55 @@ def with_form_codes(screen):
     return replace(screen, labels={v: dict(R1_FORM_CODES) for v in screen.labels})
 
 
-def pad(screen, households):
-    """``screen`` with a blank row for each of ``households`` it does not hold.
+def check_household_screen(screen, households, variables):
+    """Rounds 2–4 have one complete page per household in the given sample."""
+    if not screen.frame.index.is_unique or set(screen.frame.index) != set(households):
+        raise ValueError(f'farm_participation: {screen.name} does not match its household list')
+    for var in variables:
+        labels = {k: label_class(v) for k, v in screen.labels[var].items()}
+        if labels != {'1': 'yes', '2': 'no'} or not screen.frame[var].isin([1, 2]).all():
+            raise ValueError(f'farm_participation: review codes and labels of {screen.name}.{var}')
 
-    Both 2014-15 samples publish U-2.  The caller reads Extended's file and
-    adds placeholders for Refresh.  They carry the Extended file name in
-    ``Question`` and read as ``unobserved``.  Without padding, the builder
-    would treat presence in the Refresh agriculture file as evidence of
-    a skip, applying the rule for Malawi's two forms.
-    """
-    missing = pd.Index(sorted(set(households) - set(screen.frame.index)), name='i')
-    blank = pd.DataFrame(index=missing, columns=screen.frame.columns, dtype='float64')
-    return replace(screen, frame=pd.concat([screen.frame.astype('float64'), blank]))
+
+def round_3_ids(frame, name):
+    """Both original forms use both old keys. The UPD uses the new ones."""
+    original = frame['y3_hhid']
+    ids = original.map(derive_corrected_y3_hhid)
+    if not ids.is_unique or not set(Y3_HHID_CORRECTIONS).issubset(original):
+        raise ValueError(f'farm_participation: review the round-3 corrections in {name}')
+    return ids
+
+
+def round_3_questions():
+    """One mapping for both the build and the corrected rows' raw inputs."""
+    season = 'long rainy season 2012'
+    return [
+        *u2_questions(R3_HOUSEHOLD, U2_FIELDS, long_rains=season),
+        Question('crops_or_land', 'long_rainy', 'plot-roster',
+                 (Source(R3_FILTERS, 'ag2a_01', season=season, blank='unobserved', absent=()),)),
+        # Section 8 Q9 repeats the enumerator's referral on p. 2 Q23.
+        # It includes processing and cannot substitute for household Q7 or Q8.
+        Question('fishing_or_fish_trading_or_processing', '12_months', 'agriculture-module',
+                 (Source(R3_FILTERS, 'lf08_09', blank='unobserved', absent=()),)),
+    ]
 
 
 def inputs_y3_hhid_correction():
-    """The round-3 FILTERS rows recorded under an old household key, at the
-    table's index, with the recorded ``y3_hhid``, the variable and its code."""
-    path = countries_root() / 'Tanzania' / '2008-15' / 'Data' / f'{R3_FILTERS}.dta'
-    frame = raw(str(path))
-    frame = frame[frame['y3_hhid'].isin(list(Y3_HHID_CORRECTIONS))]
-    pieces = [pd.DataFrame({
-        't': '2012-13', 'i': [derive_corrected_y3_hhid(h) for h in frame['y3_hhid']],
-        'activity': activity, 'reference': reference, 'instrument': instrument, 'visit': 1,
-        'y3_hhid': frame['y3_hhid'].to_numpy(), 'variable': variable,
-        'code': frame[variable].to_numpy(),
-    }) for variable, activity, reference, instrument in (
-        ('ag2a_01', 'crops_or_land', 'long_rainy', 'plot-roster'),
-        ('lf08_09', 'fishing_or_fish_trading', 'unstated', 'agriculture-module'))]
+    """The original household keys, variables and codes from both R3 files."""
+    folder = countries_root() / 'Tanzania' / '2008-15' / 'Data'
+    frames = {}
+    for name in (R3_HOUSEHOLD, R3_FILTERS):
+        frame = raw(str(folder / f'{name}.dta'))
+        frame.index = round_3_ids(frame, name)
+        frames[name] = frame.loc[frame['y3_hhid'].isin(list(Y3_HHID_CORRECTIONS))]
+    pieces = []
+    for question in round_3_questions():
+        source, = question.sources
+        rows = frames[source.screen]
+        pieces.append(pd.DataFrame({
+            't': '2012-13', 'i': rows.index, 'activity': question.activity,
+            'reference': question.reference, 'instrument': question.instrument,
+            'visit': question.visit, 'y3_hhid': rows['y3_hhid'].to_numpy(),
+            'variable': source.var, 'code': rows[source.var].to_numpy(),
+        }))
     return pd.concat(pieces, ignore_index=True).set_index(INDEX)

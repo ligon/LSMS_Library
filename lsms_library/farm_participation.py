@@ -71,7 +71,8 @@ ACTIVITIES = ('crops', 'crops_or_land', 'land_not_cultivated',
               'land_not_cultivated_own_or_use', 'permanent_crops',
               'livestock', 'livestock_not_kept', 'livestock_or_fishing',
               'cattle_and_pack_animals', 'small_animals', 'poultry',
-              'fishing', 'fish_trading', 'fishing_or_fish_trading', 'agriculture')
+              'fishing', 'fish_trading', 'fishing_or_fish_trading',
+              'fishing_or_fish_trading_or_processing', 'agriculture')
 REFERENCES = ('current', 'unstated', 'since_year_start', 'current_season',
               'season_pair', 'season_1', 'season_2', 'rainy', 'dimba',
               'long_rainy', 'short_rainy', 'campaign', '12_months', '6_months',
