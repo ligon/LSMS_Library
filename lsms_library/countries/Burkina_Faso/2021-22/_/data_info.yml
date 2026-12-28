@@ -91,6 +91,44 @@ consumption:
         dnal: dnal
         hhsize: hhsize
 
+labor:
+    # GH #2275. Section 4 asks for salary and period on each job.
+    dfs: [df_main, df_secondary]
+    df_main:
+        file:
+            - Panel/s04b_me_bfa2021.dta
+            - Cross_Section/s04b_me_bfa2021.dta:
+                i: [grappe, menage, {mapping: cs_i}]
+        converted_categoricals: false
+        idxvars:
+            v: grappe
+            i: [grappe, menage]
+            pid: pid
+        myvars:
+            main_phase: vague
+            main_hours: s04q37
+            secondary_screen: s04q50
+            main_status: s04q39
+            main_salary: s04q43
+            main_period: s04q43_unite
+    df_secondary:
+        file:
+            - Panel/s04c_me_bfa2021.dta
+            - Cross_Section/s04c_me_bfa2021.dta:
+                i: [grappe, menage, {mapping: cs_i}]
+        converted_categoricals: false
+        idxvars:
+            v: grappe
+            i: [grappe, menage]
+            pid: pid
+        myvars:
+            secondary_phase: vague
+            secondary_status: s04q57
+            secondary_salary: s04q58
+            secondary_period: s04q58_unite
+    merge_on: [v, i, pid]
+    final_index: [t, v, i, pid]
+
 household_roster:
     # Everyone s01 lists.  The panel s01 lists the 2018-19 roster again and asks of each
     # person whether they are still a member (s01q00aa): the 4,161 who are not (1,733

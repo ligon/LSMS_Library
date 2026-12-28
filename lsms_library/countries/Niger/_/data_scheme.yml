@@ -639,6 +639,20 @@ Data Scheme:
     Wage: float
     materialize: make
 
+  labor:
+    # Annual jobs from sections 4B and 4C. Keep the household roster keys.
+    index: (t, v, i, pid, job)
+    vague: int
+    JobScreen: str
+    EmploymentStatusCode: int
+    EmploymentStatus: str
+    Currency: str
+    EarningsBasis: str
+    Earnings: float
+    EarningsResponse: str
+    EarningsUnitCode: int
+    EarningsUnit: str
+
   people_last7days:
     # Item-level individual 7-day labor (GAP 3, parity loop 2026-06-14).  One
     # row per individual, carrying the REPORTED last-7-days labor

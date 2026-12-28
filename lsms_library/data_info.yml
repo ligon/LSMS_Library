@@ -2292,17 +2292,26 @@ Columns:
     # Keep Earnings, EarningsUnit, WeeksPerMonth, HoursPerWeek, Occupation
     # and Industry in the country schemes. A shared declaration would recast
     # existing GhanaLSS Earnings from float64 to nullable Float64.
+    vague:
+      type: int
+      optional: true
+      note: EHCVM fieldwork phase within the survey wave, as recorded on the interview.
     JobScreen:
       type: str
       optional: true
       note: Original annual screen for this job (Yes, No or blank).
+    EmploymentStatusCode:
+      type: int
+      optional: true
+      note: EHCVM worker category in Q39 or Q57. Categories 1 to 6 are employees.
     EmploymentStatus:
       type: str
       optional: true
       note: >-
         In Ethiopia the annual wage block establishes employee status
         from a positive screen, a recorded employer or positive pay.
-        Job codes or hours alone leave status blank.
+        Job codes or hours alone leave status blank. In the EHCVM the
+        status is the worker's own category on this particular job.
     EmployerTypeCode:
       type: int
       optional: true
@@ -2325,7 +2334,11 @@ Columns:
       note: >-
         In Ethiopia amount and zero are recorded answers. For a blank,
         not-asked denotes the questionnaire skip at a negative gate,
-        no-answer any other absence on a retained job.
+        no-answer any other absence on a retained job. In the EHCVM,
+        not-asked marks a worker outside the employee categories.
+        A payment outside those categories or without a worker status
+        is a status-conflict. Earnings is blank in either case.
+        Employee nonresponse, including the 9999 code, is no-answer.
     EarningsUnitCode:
       type: int
       optional: true

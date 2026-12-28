@@ -942,3 +942,35 @@ decisions:
         locator: "the other 2 are 152-18-0 slots 13 and 14 (AS02CQ07 = 1): 100 million FCFA each for 4 and 5 tiya of seed; the household's third payment is 250"
       - kind: documentation
         locator: "Niger/_/CONTENTS.org, '2026-12-24 -- What households paid for inputs in the ECVMA rounds (GH #2395)'"
+
+  # Section 4 salary only. Retain any reported pay period (GH #2275).
+  - file: 2018-19/Data/s04_me_ner2018.dta
+    variable: s04q43
+    codes: [9999]
+    meaning: missing
+    tier: B
+    pair: {variable: s04q43_unite, policy: keep}
+    evidence: &salary_2275
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, EHCVM annual jobs (GH #2275), 27 December 2026 maintainer ruling on salary 9999"
+  - file: 2018-19/Data/s04_me_ner2018.dta
+    variable: s04q58
+    codes: [9999]
+    meaning: missing
+    tier: B
+    pair: {variable: s04q58_unite, policy: keep}
+    evidence: *salary_2275
+  - file: 2021-22/Data/s04b_me_ner2021.dta
+    variable: s04q43
+    codes: [9999]
+    meaning: missing
+    tier: B
+    pair: {variable: s04q43_unite, policy: keep}
+    evidence: *salary_2275
+  - file: 2021-22/Data/s04c_me_ner2021.dta
+    variable: s04q58
+    codes: [9999]
+    meaning: missing
+    tier: B
+    pair: {variable: s04q58_unite, policy: keep}
+    evidence: *salary_2275

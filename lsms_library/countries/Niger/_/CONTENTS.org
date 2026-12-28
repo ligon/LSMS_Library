@@ -800,6 +800,34 @@ The pre-EHCVM waves DO have a continuous months-of-presence variable:
   number of months the individual spent in the household over the
   past 12 months.  See the wave-level =data_info.yml= for details.
 
+* EHCVM annual jobs (GH #2275)
+=labor= takes worker status and pay together from sections 4B and 4C
+of the 2018–19 and 2021–22 household files. Q39 and Q57 give status.
+Q43 and Q58 ask for salary and period for employees (categories 1–6).
+The 2021–22 Q58 data label mentions income over twelve months. The
+household form (first fieldwork phase, PDF pp. 26 and 30) asks for salary
+for the stated period. Use the form and retain the original period.
+The twelve months refer to the job window. Do not annualize the amount.
+
+Use the roster's person ID, including =membres__id= in 2021–22. Q50
+records a second job without a status or salary once in 2018–19 and
+seven times in 2021–22. Keep those jobs. Three main jobs in 2021–22
+report amounts for a family worker, including two zeros. These are
+status conflicts. One family worker reports a positive amount and a
+period. A different employee has a positive salary without a period.
+Only 2,308 of the 2,309 positive employee payments have a period.
+Main-job salaries of 9999 occur 127 and 188 times
+respectively, with three more per round on secondary jobs. None has
+a pay period.
+
+On 27 December 2026 the maintainer classified 9999 as missing in these
+salary fields. This is an inference. Of the 3,208 such answers across
+Burkina Faso, Mali and Niger, 3,207 lack a period. Printed 9999
+instructions for adjacent questions do not establish a salary code.
+The decision in =missing_codes.yml= leaves bonuses, benefits, food
+and transfers alone. Inspect the original with
+=get_dataframe(..., missing_codes=False)=.
+
 * 2026-12-20 -- household_roster: =Age= keeps its fraction (GH #2057, ruling Q-2057)
 
 This country's =data_scheme.yml= declares =household_roster= =Age: int=; the

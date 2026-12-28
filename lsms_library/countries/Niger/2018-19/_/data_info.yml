@@ -132,6 +132,25 @@ subjective_well_being:
                 Moyen: 3
                 Riche: 4
 
+labor:
+    # GH #2275. Section 4 asks for salary and period on each job.
+    file: s04_me_ner2018.dta
+    converted_categoricals: false
+    idxvars:
+        v: grappe
+        i: [grappe, menage]
+        pid: s01q00a
+    myvars:
+        main_phase: vague
+        main_hours: s04q37
+        secondary_screen: s04q50
+        main_status: s04q39
+        main_salary: s04q43
+        main_period: s04q43_unite
+        secondary_status: s04q57
+        secondary_salary: s04q58
+        secondary_period: s04q58_unite
+
 household_roster:
   dfs:
     - df_main
