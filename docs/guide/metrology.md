@@ -105,7 +105,7 @@ appropriate to the survey. A village code can change meaning over time.
 from functools import partial
 
 hcd = partial(ll.Metrology.hierarchical_capeau_dercon,
-              market="v", unit="kg", penalties=[(1., 4.)],
+              market="v", penalties=[(1., 4.)],
               price_penalties=(8.,))
 policy = ll.Metrology.ladder(inference=["item_unit", hcd, "median_price_ratio"])
 
@@ -115,6 +115,21 @@ with policy.as_default():
     totals = erhs.food_quantities(waves=["1997"], units="iu")
 print(rows.iu_rung.value_counts())
 ```
+
+Leave `unit` unset when the original reports include both mass and volume.
+The live ladder keeps stated litres separate and calls the estimator only
+on reports eligible for a mass estimate. If you fit HCD directly to the
+original reports, a fixed `unit="kg"` conflicts with a stated litre.
+The [dimension rule](#fit-prices-and-unit-equivalents) describes how a
+direct fit handles local packages.
+
+The ladder uses all eligible evidence when fitting CD or HCD. When given
+the built-in function or a `partial` as above, it keeps conversions for
+the units in each market’s reports, including unpriced and held-out ones.
+Calling the fitter directly or inside your own function gives you the
+full catalogue, including predictions for packages seen elsewhere. With
+many markets and package types the full catalogue can require several
+gigabytes of memory even before saving.
 
 The block sets the default in the current Python context for both
 `Country` and `Feature`. Leaving the block restores the previous choice.
@@ -859,3 +874,9 @@ Use a dedicated private directory for saved results. **Saved files include
 the attached survey records and identifiers.** Saving creates a new
 private file and refuses to overwrite one. The fit ID covers the complete
 content. Record it with the analysis to identify the exact result used.
+
+For large panels, the live ladder shares each list of contributing markets
+and periods in memory. A saved version 1 file spells out those lists on
+every price and conversion. With thousands of markets the file can run to
+many gigabytes. Allow space for the full file on disk and extra memory to
+reopen it. A live ladder read does not save a fit or compute its ID.

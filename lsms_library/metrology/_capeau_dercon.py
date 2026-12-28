@@ -18,7 +18,9 @@ import numpy as np
 import pandas as pd
 
 from .._food_iu import explicit_unit
-from ._contract import BASE, OPTIONAL, PRICE, PRICE_KEY, UNIT, UNIT_KEY, fields, targets
+from ._contract import (
+    BASE, OPTIONAL, PRICE, PRICE_KEY, UNIT, UNIT_KEY, check_anchor, check_metric, fields, targets,
+)
 from ._frames import EXACT, _numeric
 
 _BLOCK = ["country", "good", "form", "stage", "unit", "currency"]
@@ -161,7 +163,7 @@ def _support(prefix, n, extent):
     return {prefix + "_n": n, prefix + "_places": extent[0], prefix + "_periods": extent[1]}
 
 
-def _conversion(u, p, k, price, price_se, fits, counts, pairs):
+def _conversion(u, p, k, price, price_se, fits, counts, pairs, combined):
     a, b = fits.get(p), fits.get(k)
     factor = factor_se = equivalent = equivalent_se = native = native_se = cov = math.nan
     status = "unsupported"
@@ -192,7 +194,13 @@ def _conversion(u, p, k, price, price_se, fits, counts, pairs):
             native = price * equivalent
             if math.isfinite(price_se) and math.isfinite(equivalent_se):
                 native_se, cov = math.hypot(price_se, equivalent_se), 0.
-            native_extent = tuple(tuple(sorted(set(x + y))) for x, y in zip(a.extent, b.extent))
+            # Both components are held by fits for the entire block. Reuse
+            # their combined support across every market in the same pair.
+            pair = id(a), id(b)
+            if pair not in combined:
+                combined[pair] = tuple(tuple(sorted(set(x + y)))
+                                       for x, y in zip(a.extent, b.extent))
+            native_extent = combined[pair]
     if native == 0 or math.isinf(native):
         raise ArithmeticError("Native price outside the range of positive finite values")
     return dict(
@@ -248,7 +256,7 @@ def _fit_components(edges, solve):
     return fits
 
 
-def _estimate_block(rows, scopes, prices, conversions, hierarchy):
+def _estimate_block(rows, scopes, prices, conversions, hierarchy, *, report_units_only):
     # The unpenalized root of each package defines connectivity in the
     # hierarchical fit (metrology-hierarchy ledger §§4–5).
     if hierarchy is not None:
@@ -267,6 +275,7 @@ def _estimate_block(rows, scopes, prices, conversions, hierarchy):
                 if target in fits and target not in cells:
                     cells[target] = row._replace(stage=other)
 
+    combined = {}
     for p, row in cells.items():
         key = {name: getattr(row, name) for name in BASE}
         a = fits.get(p)
@@ -285,18 +294,34 @@ def _estimate_block(rows, scopes, prices, conversions, hierarchy):
 
         # Include defined and shared units even when no one in the local
         # price cell bought them. Only evidence can supply a shared term.
-        units = labels[p]
+        units = labels[p].copy() if report_units_only else labels[p]
         units.update(dict.fromkeys(u for u, (base, _) in EXACT.items() if base == row.unit))
         for u, scope in scopes.items():
             if scope != "local" and _factor_node(row, u, scopes) in fits:
                 units[u] = None
+        metric = None
         for u in units:
             k = _factor_node(row, u, scopes)
-            values = _conversion(u, p, k, price, price_se, fits, counts, pairs)
-            conversions.append(dict(**key, **values))
+            values = _conversion(u, p, k, price, price_se, fits, counts, pairs, combined)
+            # _collect records each u before admission, so even held-out
+            # and unpriced targets survive. _lookup handles partial keys.
+            # Check unrequested cells too. A nonzero price can still lose
+            # precision when scaled to a very small package.
+            if report_units_only and k is None and a and a.anchored:
+                value = math.log(values["native_price"]) - math.log(values["factor"])
+                metric = check_metric(metric, value, price_se)
+            if not report_units_only or u in labels[p]:
+                conversions.append(dict(**key, **values))
+            elif values["factor_status"] == "price_equivalent_only":
+                check_anchor(price, values["price_equivalent"], values["native_price"], price_se,
+                             values["equivalent_se_log"], values["native_price_se_log"],
+                             values["price_equivalent_cov_log"])
+        if metric is not None:
+            check_metric(metric, math.log(price), price_se)
 
 
-def estimate(records, *, scopes=None, hierarchy=None, price_targets=None):
+def estimate(records, *, scopes=None, hierarchy=None, price_targets=None,
+             report_units_only=False):
     """Return v1 prices, conversions and the actual admission mask on the report index.
 
     Use complete normalized target labels, matched counts and bills, and a
@@ -369,7 +394,8 @@ def estimate(records, *, scopes=None, hierarchy=None, price_targets=None):
     prices, conversions = [], []
     block = _BLOCK if hierarchy is None else hierarchy.block
     for _, group in rows.dropna(subset=BASE).groupby(block, observed=True, sort=True):
-        _estimate_block(group, scopes, prices, conversions, hierarchy)
+        _estimate_block(group, scopes, prices, conversions, hierarchy,
+                        report_units_only=report_units_only)
     return (pd.DataFrame(prices, columns=PRICE_KEY + PRICE + OPTIONAL["prices"]),
             pd.DataFrame(conversions, columns=UNIT_KEY + UNIT + OPTIONAL["conversions"]),
             admitted)

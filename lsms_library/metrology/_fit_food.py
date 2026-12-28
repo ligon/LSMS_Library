@@ -559,6 +559,12 @@ def _admission(src, held, *, sale, validate_non_donors):
     return admit, unchecked, provenance
 
 
+@dataclass(frozen=True)
+class _ForLadder:
+    """The built-in ladder needs conversions only for the attached reports."""
+    reports: pd.DataFrame
+
+
 def fit_food(food, *, unit, country, currency, market, period, form, stage,
              scopes, eligible, holdout, groups, validate_non_donors=False,
              hierarchy=(), pooling=None,
@@ -567,6 +573,9 @@ def fit_food(food, *, unit, country, currency, market, period, form, stage,
     """Prepare the records, feed the solver, and save the actual admission decisions."""
     from . import Metrology
 
+    report_units_only = isinstance(food, _ForLadder)
+    if report_units_only:
+        food = food.reports
     rows, money = _report_index(food, country, currency)
     if market is None:
         market = "m" if "m" in rows.index.names else "v"
@@ -632,8 +641,9 @@ def fit_food(food, *, unit, country, currency, market, period, form, stage,
                                   axis=1)
         if sizes is not None:
             evidence_rows["validation_log_size"] = sizes
-    prices, conversions, admitted = estimate(records, scopes=scopes, hierarchy=model,
-                                             price_targets=price_targets)
+    prices, conversions, admitted = estimate(
+        records, scopes=scopes, hierarchy=model, price_targets=price_targets,
+        report_units_only=report_units_only)
     evidence_mask = admitted
     if model is not None and model.tuning_only:
         evidence_mask = admitted.copy()

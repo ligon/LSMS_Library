@@ -1,6 +1,8 @@
 """Live IU inference. See ledgers metrology-inference and 2484 §§3–5."""
 from __future__ import annotations
 
+from functools import partial
+
 import numpy as np
 import pandas as pd
 
@@ -52,7 +54,14 @@ def _inputs(reports, use, country):
 
 def _from_fit(fit, frame):
     """A reader can use the public CD / HCD fitters with their own settings."""
-    m = fit.measurements("food_acquired", role="acquisition")
+    from . import Metrology
+
+    if type(fit) is Metrology:
+        m, method = fit._measurements("food_acquired", "acquisition", inference=True)
+    else:
+        # A subclass can supply its own reader and manifest.
+        m = fit.measurements("food_acquired", role="acquisition")
+        method = fit.manifest["method"]
     countries = m.index.unique("country")
     country = frame.attrs.get("country")
     if len(countries) != 1 or (country is not None and countries[0] != country):
@@ -77,13 +86,25 @@ def _from_fit(fit, frame):
     if (m.price_equivalent.notna() & ~m.unit.eq("kg")).any():
         raise ValueError("Supply price equivalents in kg per native unit")
     errors = m.equivalent_se_log.to_numpy(float, na_value=np.nan)
-    return m.price_equivalent, errors, fit.manifest["method"]
+    return m.price_equivalent, errors, method
+
+
+def _call(step, frame):
+    from . import _LADDER_FITTERS
+
+    # The ladder consumes its own built-in fit immediately. A callback
+    # (including a subclass of partial) always sees ordinary reports.
+    target = step.func if type(step) is partial and not step.args else step
+    if any(target is fitter for fitter in _LADDER_FITTERS):
+        from ._fit_food import _ForLadder
+        return step(_ForLadder(frame))
+    return step(frame)
 
 
 def _estimate(step, frame):
     from . import Metrology
 
-    result = step(frame.copy())
+    result = _call(step, frame.copy())
     if isinstance(result, Metrology):
         factors, se, label = _from_fit(result, frame)
     elif isinstance(result, pd.Series):
