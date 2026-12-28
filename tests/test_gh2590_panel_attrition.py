@@ -186,3 +186,12 @@ def test_country_rejects_mislabelled_or_pooled_frames(survey, labels):
     rows = pd.DataFrame({'country': labels, 'i': 4, 't': survey.waves[0]})
     with pytest.raises(ValueError, match='countr'):
         survey.panel_attrition(feature=rows)
+
+
+def test_country_requires_one_unambiguous_country_key_if_present(survey):
+    rows = pd.DataFrame({'country': ['Uganda'], 'i': [4], 't': [survey.waves[0]]})
+    for frame in (rows[['country', 'i', 't', 'country']],
+                  rows.set_index('country', drop=False),
+                  rows.set_index(['country', 'country'])):
+        with pytest.raises(ValueError, match="Ambiguous 'country'"):
+            survey.panel_attrition(feature=frame)

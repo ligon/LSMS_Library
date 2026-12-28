@@ -12151,6 +12151,9 @@ class Country:
 
             frame = feature
             if has_country(frame):
+                if (frame.index.names.count('country')
+                        + frame.columns.tolist().count('country') != 1):
+                    raise ValueError("Ambiguous 'country' key. Supply exactly one copy.")
                 _, labels = country_codes(frame, 'panel_attrition')
                 if labels and labels != [self.name]:
                     raise ValueError(
