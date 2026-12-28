@@ -40,8 +40,10 @@ def test_two_paths_and_same_path_new_bytes_keep_independent_helpers(tmp_path, mo
     for dirname in ('a', 'b'):
         root = tmp_path / dirname
         root.mkdir()
-        for filename in ('mapping.py', LEAF, 'malawi_household_rainfall.py',
-                         'malawi_household_residence.py'):
+        # All table hooks load with mapping.py. Income hooks also bind
+        # the refreshment rule from the sibling country source.
+        for filename in ('mapping.py', 'malawi.py',
+                         *(p.name for p in (STOCK / '_').glob('malawi_*.py'))):
             shutil.copyfile(STOCK / '_' / filename, root / filename)
         roots.append(root)
     a, b = roots
