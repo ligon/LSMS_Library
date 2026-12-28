@@ -6192,6 +6192,11 @@ specify the latest item if several are owned. One independent =s12q07=
 answer lies between 1900 and 2024 despite asking years of possession.
 The 2021-22 amount fields contain no 9,999.
 
+The optional =diagnostics.suspect_asset_ages= check (#2064) selects
+that positive-quantity 2018-19 row. Both S12_Avoirs forms ask for
+elapsed years and the file supplies no label explaining the answer.
+The check keeps the original age and both amounts.
+
 * 2026-12-17 -- ECVMA food codes are decoded at the read (GH #1983)
 
 The exact food codes above are no longer masked in =niger.py=
