@@ -29,9 +29,8 @@ def modern(tmp_path, monkeypatch):
     for folder, names in (
         ('', ('data_scheme.yml', 'categorical_mapping.org', 'mapping.py', 'malawi.py',
               '_malawi_interview_dates.py',
-              'malawi_shocks.py', 'malawi_household_rainfall.py',
-              'malawi_household_residence.py',
-              'malawi_sample_component.py')),
+              # mapping.py resolves all of its table hooks at import.
+              *(p.name for p in (STOCK / '_').glob('malawi_*.py')))),
         (WAVE, ('data_info.yml', 'mapping.py')),
     ):
         dst = config / folder / '_'
