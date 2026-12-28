@@ -125,17 +125,16 @@ labels : str or dict, optional
     ``labels='Aggregate'`` are the same request.
     A trailing ``' Label'`` is stripped, so ``'Aggregate Label'``
     is ``'Aggregate'`` and ``'Preferred Label'`` is the no-op.
-    Every TEXT column of the food label table is selectable
-    (``'Original'`` on EHCVM countries, per-wave columns); a
-    NUMERIC column (``'Code'``, ``'FTC Code'``) is refused.  A
+    Every TEXT column that is well-defined on the served
+    ``Preferred Label`` values is selectable; a NUMERIC
+    column (``'Code'``, ``'FTC Code'``) is refused.  A
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
     ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
-    Preferred Label has more than one target in the column is
-    served the crosswalk's last row's target and reported on
-    ``result.attrs['labels_ambiguous']`` with a
-    ``LabelAmbiguousWarning`` (fatal under the same lever).
+    Preferred Label has more than one distinct target in the
+    column raises ``LabelAmbiguousError`` unconditionally
+    (with details on ``err.report``).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -247,17 +246,16 @@ labels : str or dict, optional
     ``labels='Aggregate'`` are the same request.
     A trailing ``' Label'`` is stripped, so ``'Aggregate Label'``
     is ``'Aggregate'`` and ``'Preferred Label'`` is the no-op.
-    Every TEXT column of the food label table is selectable
-    (``'Original'`` on EHCVM countries, per-wave columns); a
-    NUMERIC column (``'Code'``, ``'FTC Code'``) is refused.  A
+    Every TEXT column that is well-defined on the served
+    ``Preferred Label`` values is selectable; a NUMERIC
+    column (``'Code'``, ``'FTC Code'``) is refused.  A
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
     ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
-    Preferred Label has more than one target in the column is
-    served the crosswalk's last row's target and reported on
-    ``result.attrs['labels_ambiguous']`` with a
-    ``LabelAmbiguousWarning`` (fatal under the same lever).
+    Preferred Label has more than one distinct target in the
+    column raises ``LabelAmbiguousError`` unconditionally
+    (with details on ``err.report``).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -363,17 +361,16 @@ labels : str or dict, optional
     ``labels='Aggregate'`` are the same request.
     A trailing ``' Label'`` is stripped, so ``'Aggregate Label'``
     is ``'Aggregate'`` and ``'Preferred Label'`` is the no-op.
-    Every TEXT column of the food label table is selectable
-    (``'Original'`` on EHCVM countries, per-wave columns); a
-    NUMERIC column (``'Code'``, ``'FTC Code'``) is refused.  A
+    Every TEXT column that is well-defined on the served
+    ``Preferred Label`` values is selectable; a NUMERIC
+    column (``'Code'``, ``'FTC Code'``) is refused.  A
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
     ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
-    Preferred Label has more than one target in the column is
-    served the crosswalk's last row's target and reported on
-    ``result.attrs['labels_ambiguous']`` with a
-    ``LabelAmbiguousWarning`` (fatal under the same lever).
+    Preferred Label has more than one distinct target in the
+    column raises ``LabelAmbiguousError`` unconditionally
+    (with details on ``err.report``).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -628,17 +625,16 @@ labels : str or dict, optional
     ``labels='Aggregate'`` are the same request.
     A trailing ``' Label'`` is stripped, so ``'Aggregate Label'``
     is ``'Aggregate'`` and ``'Preferred Label'`` is the no-op.
-    Every TEXT column of the food label table is selectable
-    (``'Original'`` on EHCVM countries, per-wave columns); a
-    NUMERIC column (``'Code'``, ``'FTC Code'``) is refused.  A
+    Every TEXT column that is well-defined on the served
+    ``Preferred Label`` values is selectable; a NUMERIC
+    column (``'Code'``, ``'FTC Code'``) is refused.  A
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
     ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
-    Preferred Label has more than one target in the column is
-    served the crosswalk's last row's target and reported on
-    ``result.attrs['labels_ambiguous']`` with a
-    ``LabelAmbiguousWarning`` (fatal under the same lever).
+    Preferred Label has more than one distinct target in the
+    column raises ``LabelAmbiguousError`` unconditionally
+    (with details on ``err.report``).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -708,17 +704,16 @@ labels : str or dict, optional
     ``labels='Aggregate'`` are the same request.
     A trailing ``' Label'`` is stripped, so ``'Aggregate Label'``
     is ``'Aggregate'`` and ``'Preferred Label'`` is the no-op.
-    Every TEXT column of the food label table is selectable
-    (``'Original'`` on EHCVM countries, per-wave columns); a
-    NUMERIC column (``'Code'``, ``'FTC Code'``) is refused.  A
+    Every TEXT column that is well-defined on the served
+    ``Preferred Label`` values is selectable; a NUMERIC
+    column (``'Code'``, ``'FTC Code'``) is refused.  A
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
     ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
-    Preferred Label has more than one target in the column is
-    served the crosswalk's last row's target and reported on
-    ``result.attrs['labels_ambiguous']`` with a
-    ``LabelAmbiguousWarning`` (fatal under the same lever).
+    Preferred Label has more than one distinct target in the
+    column raises ``LabelAmbiguousError`` unconditionally
+    (with details on ``err.report``).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;

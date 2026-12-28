@@ -26,17 +26,17 @@ then bare **`'Aggregate'`** (both spellings are in use) — builds a
 `False` elsewhere incl. `food_acquired` → rename only, preserving per-`u`/`s`
 rows. `Price` is never summed. `labels=None`/`'Preferred'` is a no-op.
 
-Two read-path reports, both fatal under `LSMS_LABELS_STRICT=1`. Read
-`docs/guide/label-selection.md` for the fields.
+Read-path diagnostics and refusal on scalar `labels=` (see
+`docs/guide/label-selection.md` for the fields):
 
 - A `j` the column does not label passes through unrenamed:
-  `LabelPassThroughWarning`, `attrs['labels_unmatched']`.
-- A `j` whose Preferred Label has more than one target in the column is served
-  the last row's target: `LabelAmbiguousWarning`,
-  `attrs['labels_ambiguous']` (GH #787 item 1, ruling R15 (a)). If you are
-  curating an Aggregate column, a Preferred Label shared by two rows (Nigeria's
-  crop rows reuse food Preferred Labels) must carry the same Aggregate on both,
-  or this fires.
+  `LabelPassThroughWarning`, `attrs['labels_unmatched']` (fatal under `LSMS_LABELS_STRICT=1`).
+- A served `j` whose Preferred Label has more than one distinct target in the
+  column raises `LabelAmbiguousError` **unconditionally** (`err.report` holds
+  the conflicting targets; GH #787 ruling 2026-12-27, superseding R15 (a)). If
+  you are curating an Aggregate column, a Preferred Label shared by two rows
+  (Nigeria's crop rows reuse food Preferred Labels) must carry the same
+  Aggregate on both, or `labels='Aggregate'` refuses immediately.
 
 ## The contract when a country lacks the column
 

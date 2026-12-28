@@ -172,19 +172,22 @@ Four of its five tests fail on the pre-fix `feature.py`; the fifth,
 `test_no_labels_no_key`, is a control that passes either way.
 
 A Preferred Label with more than one distinct target in the requested
-column (after the blank filter) is still served the crosswalk's last row's
-target. That choice is made by row order, not by curation, so it is reported
-(GH #787 item 1 and #926; ruling R15 (a), 2026-12-11). The call emits
-`LabelAmbiguousWarning` and sets `result.attrs['labels_ambiguous']`, which
-carries `labels`, `column`, `n_ambiguous`, `n_values`, `rows`, `row_share`,
-`n_table_ambiguous` and `ambiguous`. `ambiguous` maps each served ambiguous
-Preferred Label to its `served` target, all its `targets` in table order,
-and its `rows`. Only labels the frame serves are reported;
-`n_table_ambiguous` counts the whole crosswalk. `LSMS_LABELS_STRICT=1` raises
-`LabelAmbiguousError` instead, the same lever as the pass-through.
-`LabelAmbiguousWarning` is a sibling of `LabelPassThroughWarning`, not a
-subclass, so a filter on one does not catch the other. On a `Feature`
-result the report is keyed by country, as `labels_unmatched` is.
+column (after the blank/marker filter) is **refused unconditionally** with
+`LabelAmbiguousError` (GH #787 and #926; maintainer ruling 2026-12-27,
+superseding R15 (a)). Scalar `labels=` operates on an already-harmonised `j`
+axis keyed by `Preferred Label`, so the target column must be a well-defined
+function of the served `Preferred Label` values (such as `'Aggregate'`,
+`'Demand'`, or `'GD Category'`). Inverting a many-to-one raw or per-wave
+provenance column (`'Original'`, string `'Code'`, `'2016Q1'`) cannot recover
+each row's original raw spelling once items have folded into `Preferred Label`,
+and choosing by table row order would fabricate labels. `err.report` on the
+raised `LabelAmbiguousError` carries `labels`, `column`, `n_ambiguous`,
+`n_values`, `rows`, `row_share`, `n_table_ambiguous` and `ambiguous` (mapping
+each served ambiguous Preferred Label to `served` [last-row candidate],
+`targets` in table order, and `rows`). Conflicts confined to Preferred Labels
+not present in the served frame remain silent. `LabelAmbiguousError` is a
+sibling of `LabelPassThroughError` (both subclass `RuntimeError` outside
+`_GENERIC_BUILD_FAILURES`), not a subclass.
 
 The config census at `a5dd9448d` counted Preferred Labels with more than one
 target per text column: Niger `Original` 153, Burkina Faso `Original` 73,
@@ -192,9 +195,10 @@ Mali `Code` 69, Nigeria `Aggregate` 1 (and its wave columns `2011Q1` 37,
 `2013Q1` 40, `2016Q1` 42, `2019Q1` 42 and `2012Q3` 1),
 Ethiopia `2015-16` 1, Malawi `2016-17` 1, Uganda and Tanzania 0. Most are
 several raw spellings of one Preferred Label, reversed into a display
-column. Niger's 49 curated damaged keys are kept by the ruling, so
-`labels='Original'` still serves the damaged spelling where it is the last
-row. At that commit the one conflict on a curated bucket column was
+column. Niger's 49 curated damaged keys are kept by the ruling for forward
+lookup (`Original Label -> Preferred Label`) and older-wave NSU stem matching,
+while reversing `labels='Original'` on served ambiguous labels is refused with
+`LabelAmbiguousError`. At that commit the one conflict on a curated bucket column was
 Nigeria's `Unground Ogbono` (food code 142 `Unground Ogbono`, crop code 3190
 `Ogbono`); `tests/test_food_labels.py` keeps it as a fixture case.
 Mali's `Code` has 71 such labels since 2026-12-24, tea among them: the household

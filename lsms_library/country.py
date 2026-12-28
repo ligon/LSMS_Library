@@ -5950,10 +5950,11 @@ class Country:
         value ``X`` resolves to the column ``'X Label'`` (first) or bare
         ``'X'`` of ``food_items`` / ``harmonize_food`` under
         :attr:`categorical_mapping`, keyed on ``'Preferred Label'`` (the
-        served ``j``).  So every TEXT column of the crosswalk is selectable
-        -- ``'Original'`` on the EHCVM countries, per-wave columns such as
-        ``'2004-05'`` on Malawi, ``'FTC'`` on Tanzania -- not only
-        ``'Aggregate'``; the bare fallback is documented in
+        served ``j``).  So every TEXT column of the crosswalk that is
+        well-defined on the served ``Preferred Label`` values is selectable
+        -- e.g. ``'Demand'`` on Nigeria, ``'GD Category'`` on Malawi,
+        ``'FTC'`` on Tanzania -- not only ``'Aggregate'``; the bare fallback
+        is documented in
         ``.claude/skills/add-feature/food-acquired/aggregate-labels/SKILL.md``.
         A **numeric** column (``Code``, ``FTC Code``, ``FDC ID``, a float
         year column) is NOT a label and is refused with
@@ -5977,20 +5978,18 @@ class Country:
         Mali serves the Preferred view with every food reported unrenamed.
 
         **A Preferred Label with MORE THAN ONE distinct target** in the
-        column is still served last-row-wins -- the crosswalk's last
-        surviving row for it -- and that is REPORTED, never silent (GH #787
-        item 1 / #926, ruling R15 (a), @ligon 2026-12-11): the labels, every
-        target, the served one and the row counts go on
-        ``result.attrs['labels_ambiguous']`` with a
-        :class:`LabelAmbiguousWarning`, fatal under the same
-        ``LSMS_LABELS_STRICT`` lever (:class:`LabelAmbiguousError`).  Only
-        labels the frame serves are reported.  Most are many raw spellings
-        of one Preferred Label reversed into a display column (config census
-        at ``a5dd9448d``: Niger ``'Original'`` 153, Burkina ``'Original'``
-        73, Mali ``'Code'`` 69); Niger's 49 curated damaged keys among them
-        are kept by the same ruling.  The one conflict on a curated bucket
-        column was Nigeria ``'Aggregate'`` ``Unground Ogbono`` (food 142
-        ``Unground Ogbono``, crop 3190 ``Ogbono``; GH #787 R16).
+        column is REFUSED unconditionally with :class:`LabelAmbiguousError`
+        (GH #787 / #926, maintainer ruling 2026-12-27, superseding R15 (a)):
+        scalar ``labels=`` relabels an already-harmonised ``j`` axis keyed by
+        ``Preferred Label``, so the requested column must be a well-defined
+        function of the *served* ``Preferred Label`` values (e.g.
+        ``'Aggregate'``, ``'Demand'``, ``'GD Category'``).  Inverting a
+        many-to-one raw or per-wave column (Niger ``'Original'``, Mali
+        ``'Code'``, Nigeria ``'2016Q1'``) or serving an uncurated bucket
+        collision by arbitrary table row order cannot recover per-row raw
+        labels and is refused; ``err.report`` carries the structured
+        conflict summary.  Conflicts confined to unserved ``Preferred Label``
+        rows remain silent.
         """
         if isinstance(labels, str):
             labels = labels.removesuffix(' Label')
@@ -6140,18 +6139,29 @@ class Country:
         # #847), not an unlabelled food, and is not counted.  A blank
         # crosswalk cell (filtered above, GH #925) now shows up here as
         # unmatched, which is the right place for it to show.
-        unmatched_report = _audit_label_pass_through(
-            df.index.get_level_values(level), rdict,
-            country=self.name, labels=labels, column=target)
-        # GH #787 item 1 / #926 (ruling R15 (a), @ligon 2026-12-11): a
-        # Preferred Label with more than one target is still served
-        # last-row-wins -- `rdict` above is unchanged -- but it is reported,
-        # here, before the sum, like the pass-through.  Read path: no
-        # `@build_transform` references `_relabel_j` (see the cache note above).
-        ambiguous_report = _audit_label_ambiguity(
-            df.index.get_level_values(level),
-            [k for k, _ in kept_pairs], [v for _, v in kept_pairs], rdict,
-            country=self.name, labels=labels, column=target)
+        keys_list = [k for k, _ in kept_pairs]
+        targets_list = [v for _, v in kept_pairs]
+        level_vals = df.index.get_level_values(level)
+        # GH #787 (ruling 2026-12-27): a served Preferred Label with more than
+        # one distinct target in `target` raises LabelAmbiguousError
+        # unconditionally.  Under LSMS_LABELS_STRICT=1, run the pass-through
+        # check first so an unmatched label still raises LabelPassThroughError
+        # before ambiguity; otherwise check ambiguity first so a refused call
+        # does not emit a dead LabelPassThroughWarning.
+        if _labels_strict():
+            unmatched_report = _audit_label_pass_through(
+                level_vals, rdict,
+                country=self.name, labels=labels, column=target)
+            _audit_label_ambiguity(
+                level_vals, keys_list, targets_list, rdict,
+                country=self.name, labels=labels, column=target)
+        else:
+            _audit_label_ambiguity(
+                level_vals, keys_list, targets_list, rdict,
+                country=self.name, labels=labels, column=target)
+            unmatched_report = _audit_label_pass_through(
+                level_vals, rdict,
+                country=self.name, labels=labels, column=target)
         result = df.rename(index=rdict, level=level)
         if reaggregate:
             numeric = result.select_dtypes(include='number')
@@ -6166,8 +6176,6 @@ class Country:
         if unmatched_report is not None:
             # After the attrs copy, or the groupby path would overwrite it.
             result.attrs['labels_unmatched'] = unmatched_report
-        if ambiguous_report is not None:
-            result.attrs['labels_ambiguous'] = ambiguous_report
         return result
 
     def _aggregate_asset_labels(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -12827,17 +12835,16 @@ class Country:
                 "    ``labels='Aggregate'`` are the same request.\n",
                 "    A trailing ``' Label'`` is stripped, so ``'Aggregate Label'``\n",
                 "    is ``'Aggregate'`` and ``'Preferred Label'`` is the no-op.\n",
-                "    Every TEXT column of the food label table is selectable\n",
-                "    (``'Original'`` on EHCVM countries, per-wave columns); a\n",
-                "    NUMERIC column (``'Code'``, ``'FTC Code'``) is refused.  A\n",
+                "    Every TEXT column that is well-defined on the served\n",
+                "    ``Preferred Label`` values is selectable; a NUMERIC\n",
+                "    column (``'Code'``, ``'FTC Code'``) is refused.  A\n",
                 "    ``j`` the column does not label passes through unrenamed and\n",
                 "    is reported on ``result.attrs['labels_unmatched']`` with a\n",
                 "    ``LabelPassThroughWarning`` (fatal under\n",
                 "    ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose\n",
-                "    Preferred Label has more than one target in the column is\n",
-                "    served the crosswalk's last row's target and reported on\n",
-                "    ``result.attrs['labels_ambiguous']`` with a\n",
-                "    ``LabelAmbiguousWarning`` (fatal under the same lever).\n",
+                "    Preferred Label has more than one distinct target in the\n",
+                "    column raises ``LabelAmbiguousError`` unconditionally\n",
+                "    (with details on ``err.report``).\n",
                 "    Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)\n",
                 "    when the country cannot honour the request -- it curates no\n",
                 "    such label column, or the result has no such target at all;\n",
@@ -14195,30 +14202,30 @@ class LabelPassThroughError(RuntimeError):
 
 
 class LabelAmbiguousWarning(RuntimeWarning):
-    """``labels=X`` renamed a ``j`` whose Preferred Label has MORE THAN ONE
-    distinct target in column ``X`` (GH #787 item 1, #926; ruling R15 (a),
-    @ligon 2026-12-11).
+    """Historical warning from R15 (a) (@ligon 2026-12-11, GH #787 / #926),
+    retained for backward API and warning-filter compatibility.
 
-    The served target is the crosswalk's LAST row for that Preferred Label --
-    row order chose it, not a curation decision -- and that is unchanged; the
-    warning and ``result.attrs['labels_ambiguous']`` say which labels, which
-    targets and how many rows.
-
-    A sibling of :class:`LabelPassThroughWarning`, not a subclass: a pass-
-    through leaves a ``j`` UNRENAMED, an ambiguity renames every ``j`` but
-    to a target the table does not determine, and a caller filtering one
-    (``warnings.simplefilter("error", LabelPassThroughWarning)``) must not
-    catch the other.  Both are made fatal by the one ``LSMS_LABELS_STRICT``
-    lever (:class:`LabelAmbiguousError`), as Site I's ``NullIndexKeyWarning``
-    shares ``LSMS_READ_STRICT`` with ``NullReadWarning``: they are two
-    readings of one concern, a ``labels=`` answer the crosswalk does not
-    fully determine.
+    Superseded on 2026-12-27: :meth:`Country._relabel_j` now raises
+    :class:`LabelAmbiguousError` unconditionally whenever a served
+    ``Preferred Label`` maps to more than one distinct target in column ``X``
+    (carrying the structured report on ``err.report``).  Remains a sibling of
+    :class:`LabelPassThroughWarning`, not a subclass.
     """
 
 
 class LabelAmbiguousError(RuntimeError):
-    """Raised instead of :class:`LabelAmbiguousWarning` under
-    ``LSMS_LABELS_STRICT``."""
+    """Raised by :meth:`Country._relabel_j` when a served ``Preferred Label``
+    maps to more than one distinct target in the requested column (GH #787,
+    ruling 2026-12-27).
+
+    ``report`` holds the structured conflict dict (``labels``, ``column``,
+    ``n_ambiguous``, ``n_values``, ``rows``, ``row_share``,
+    ``n_table_ambiguous``, ``ambiguous``).
+    """
+
+    def __init__(self, message: str, *, report: dict | None = None):
+        super().__init__(message)
+        self.report = report
 
 
 _LABELS_STRICT_ENV = "LSMS_LABELS_STRICT"
@@ -14314,19 +14321,19 @@ def _audit_label_pass_through(j_values, rdict: dict, *, country: str,
 
 def _audit_label_ambiguity(j_values, keys, targets, rdict: dict, *,
                            country: str, labels: str, column: str,
-                           n_examples: int = 10) -> dict | None:
-    """Report the served ``j`` whose Preferred Label has more than one target.
+                           n_examples: int = 10) -> None:
+    """Refuse with :class:`LabelAmbiguousError` if any served ``j`` has more
+    than one distinct target in *column*.
 
     *keys* / *targets* are the crosswalk's surviving ``(Preferred Label,
     target)`` pairs in table order (blank keys and targets already removed,
-    exactly as ``rdict`` was built from them), and *rdict* is the rename map
-    actually applied -- so ``rdict[label]`` is the served target, the LAST
-    surviving row's.  Pure reporting: never chooses, renames or drops.
+    exactly as ``rdict`` was built from them), and *rdict* holds the last-row
+    candidate ``rdict[label]`` recorded as ``served`` in the conflict report.
 
     Returns ``None`` when no SERVED ``j`` is ambiguous (a conflict confined to
     a label the frame does not carry changes nothing served, exactly as a
-    fully covered axis emits no pass-through report).  Otherwise the dict
-    :meth:`Country._relabel_j` stamps on ``attrs['labels_ambiguous']``::
+    fully covered axis emits no pass-through report).  Otherwise raises
+    :class:`LabelAmbiguousError` with ``err.report`` set to::
 
         {'labels': 'Original', 'column': 'Original Label',
          'n_ambiguous': 2, 'n_values': 76, 'rows': 1234, 'row_share': 0.05,
@@ -14379,21 +14386,17 @@ def _audit_label_ambiguity(j_values, keys, targets, rdict: dict, *,
     examples = [f"{k!r} -> {r['served']!r} (of {r['targets']!r})"
                 for k, r in list(ambiguous.items())[:n_examples]]
     msg = (
-        f"{country}: labels={labels!r} (column {column!r}) renames "
-        f"{report['n_ambiguous']} of {report['n_values']} 'j' values whose "
-        f"Preferred Label has MORE THAN ONE target in the crosswalk, on "
-        f"{report['rows']} rows ({report['row_share']:.1%}): each is served "
-        f"as the crosswalk's last row's target, which row order chose, not a "
-        f"curation decision ({report['n_table_ambiguous']} such "
+        f"{country}: labels={labels!r} (column {column!r}) cannot unambiguously "
+        f"rename {report['n_ambiguous']} of {report['n_values']} served 'j' "
+        f"values whose Preferred Label has MORE THAN ONE target in the "
+        f"crosswalk, on {report['rows']} rows ({report['row_share']:.1%}; "
+        f"{report['n_table_ambiguous']} such "
         f"label{'' if report['n_table_ambiguous'] == 1 else 's'} in "
-        f"the table).  Examples: {examples}.  Details on "
-        f"result.attrs['labels_ambiguous']; set {_LABELS_STRICT_ENV}=1 to "
-        f"make this fatal."
+        f"the table).  Examples: {examples}.  Scalar labels= requires a "
+        f"well-defined mapping from Preferred Label; read raw codes/spellings "
+        f"from Country.categorical_mapping or source data instead."
     )
-    if _labels_strict():
-        raise LabelAmbiguousError(msg)
-    warnings.warn(msg, LabelAmbiguousWarning, stacklevel=4)
-    return report
+    raise LabelAmbiguousError(msg, report=report)
 
 
 def merge_label_ambiguity_reports(sources) -> dict:
