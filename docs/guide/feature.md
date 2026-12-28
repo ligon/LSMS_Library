@@ -206,9 +206,9 @@ default the transform does not fill a missing condition from the other
 field. A match on `unknown_condition` is not evidence that the sale and
 harvest states agree. If there is no usable sale price in the row's
 item-key group, even the national fallback leaves its price missing. On
-data pooled by `Feature`, keep countries separate. The transform adds a
-carried wave key (`t`) by default, but does not automatically add
-`country`.
+data pooled by `Feature`, the transform automatically stratifies by both a
+carried wave key (`t`, unless `pool_waves=True`) and `country` (unless
+`pool_countries=True` is passed on common-currency frames).
 
 Pooling sales by their own state is an explicit option, `donor_keys`
 ([#1698](https://github.com/ligon/LSMS_Library/issues/1698), ruled
@@ -690,7 +690,7 @@ days.xs('Malawi', level='country')         # Malawi's own totals
 | On a frame of several countries | Functions |
 |---|---|
 | Each country on its own | the labour totals, `farm_size`, `nb_plots`, `yield_kg`, `harvest_kg`, `harvest_kg_factors`, `sold_kg_factors`, `nitrogen_kg`, `seed_kg`, `fertilizer_rate`, `gross_crop_revenue`, `crop_diversity`, `median_price_valuation`, `tlu`, `livestock_engaged`, `livestock_sales_value`, `roster_to_characteristics`, `dependency_ratio`, `rcsi`, `hdds`, `fcs`, `asset_index`, `food_acquired_valued`, `food_expenditures_from_acquired`, `food_kg_factors`, `food_quantities_from_acquired`, `food_prices_from_acquired` |
-| Refused with a `ValueError` | `panel_attrition`, `farm_participation.disagreements`, `cluster_agreement.count_agreement`, `population_pyramid` (unless `by='country'`), `lorenz_curve` (unless `by='country'`, with one row per household and no id shared by two countries), `food_audit.valuation_support`, `food_audit.purchase_influence`, `prepare_demand_inputs`, `conversion_to_kgs` |
+| Refused with a `ValueError` | `panel_attrition`, `farm_participation.disagreements`, `cluster_agreement.count_agreement`, `population_pyramid` (unless `by='country'`), `lorenz_curve` (unless `by='country'`, or `pool_countries=True` on a single shared `currency`), `food_audit.valuation_support`, `food_audit.purchase_influence`, `prepare_demand_inputs`, `conversion_to_kgs` (unless `pool_countries=True`) |
 
 - **A table you pass beside the frame must say whose it is.** A price Series (`livestock_sales_value(price=)`)
   or a geography (`geo=`) needs a `country` index level when the frame holds several countries.

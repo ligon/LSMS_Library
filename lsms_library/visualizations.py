@@ -52,7 +52,7 @@ from typing import Any
 
 import pandas as pd
 
-from ._pooled import refuse_pooled
+from ._pooled import country_codes, has_country, is_pooled, refuse_pooled
 
 __all__ = ["population_pyramid", "coordinate_map", "lorenz_curve", "PALETTE"]
 
@@ -274,6 +274,8 @@ def population_pyramid(data, wave=None, *, weights=True, by=None, bin_width=5,
 
     pal = {**PALETTE, **(colors or {})}
     roster, label, cname = _resolve_roster(data, wave)
+    if has_country(roster):
+        country_codes(roster, "population_pyramid")
     if not _splits_by_country(by):
         refuse_pooled(roster, "population_pyramid", "one pyramid would add their people")
     wave_used = label.split()[-1] if cname else wave
@@ -558,23 +560,86 @@ def _ramp(base, n, cap=_RAMP_CAP):
 
 
 def _sum_to_households(obj, column=None):
-    """Sum a long table (or Series) to one number per ``(i, t)`` household.
+    """Sum a long table (or Series) to one number per ``([country,] i, t)`` household.
 
-    Every index level but ``i`` and ``t`` is summed away -- ``j``, ``s``,
+    Every index level but ``country``, ``i`` and ``t`` is summed away -- ``j``, ``s``,
     ``u``, ``v`` alike.  Returns a float Series named ``_x`` indexed by
-    ``(i, t)`` (or ``i`` alone when the input has no ``t``).
+    ``([country,] i, t)`` (or ``([country,] i)`` when the input has no ``t``).
     """
+    if isinstance(obj, pd.DataFrame) and "country" in obj.columns and "country" not in obj.index.names:
+        obj = obj.set_index("country", append=True)
     s = obj if isinstance(obj, pd.Series) else obj[column]
     s = pd.to_numeric(s, errors="coerce")
     names = [n for n in s.index.names if n is not None]
     if "i" not in names:
         raise ValueError("the measure needs an 'i' (household) index level to be "
                          f"summed to household grain; it has {names or 'none'}")
-    keys = [k for k in ("i", "t") if k in names]
+    keys = [k for k in ("country", "i", "t") if k in names]
     # min_count=1: a household whose every row is NaN comes back NaN, to be
     # counted as "no usable value" -- not as a silent zero.
     out = s.groupby(level=keys, observed=True).sum(min_count=1)
     return out.rename("_x")
+
+
+def _currency_column_name(frame: pd.DataFrame) -> str | None:
+    """Return ``'currency'`` or ``'Currency'`` if present on *frame* (index or columns)."""
+    present = [n for n in frame.index.names if n is not None] + list(frame.columns)
+    for cand in ("currency", "Currency"):
+        if cand in present:
+            return cand
+    return None
+
+
+def _attach_household_currency(frame: pd.DataFrame, hh: pd.DataFrame) -> pd.DataFrame:
+    """Carry per-household currency onto summed *hh* and refuse within-household mixed currencies."""
+    ccol = _currency_column_name(frame)
+    if ccol is None:
+        return hh
+    flat = frame.reset_index()
+    keys = [k for k in ("country", "i", "t") if k in flat.columns and k in hh.columns]
+    sub = flat[keys + [ccol]].dropna(subset=[ccol]).copy()
+    if sub.empty:
+        hh["currency"] = pd.NA
+        return hh
+    sub["currency"] = sub[ccol].astype(str)
+    per_hh = sub.groupby(keys, observed=True)["currency"].nunique()
+    if (per_hh > 1).any():
+        seen = sorted(sub["currency"].unique())
+        raise ValueError(
+            f"lorenz_curve: rows for the same household mix multiple currencies ({seen}); "
+            "convert to a single numeraire (e.g. numeraire='USD-real-2017' or ll.convert()) "
+            "before summing to household grain"
+        )
+    first_curr = sub.drop_duplicates(keys)[keys + ["currency"]]
+    return hh.merge(first_curr, on=keys, how="left")
+
+
+def _check_curve_currency(sub: pd.DataFrame, *, pool_countries: bool) -> None:
+    """Verify a single Lorenz curve never mixes distinct currency codes."""
+    ccol = "currency" if "currency" in sub.columns else ("Currency" if "Currency" in sub.columns else None)
+    multi_country = "country" in sub.columns and sub["country"].dropna().astype(str).nunique() > 1
+    if ccol is None:
+        if pool_countries and multi_country:
+            raise ValueError(
+                "lorenz_curve(pool_countries=True): pooling multiple countries on one "
+                "Lorenz curve requires a shared 'currency' level or column (e.g. via "
+                "Feature(..., numeraire='USD-real-2017') or ll.convert()); pass by='country' "
+                "to draw separate country curves without currency conversion"
+            )
+        return
+    vals = sub[ccol]
+    non_null = sorted({str(v) for v in vals.dropna() if str(v).strip()})
+    if len(non_null) > 1:
+        raise ValueError(
+            f"lorenz_curve: cannot pool multiple currencies ({non_null}) across countries "
+            "or rows on a single Lorenz curve; convert to a single numeraire "
+            "(e.g. numeraire='USD-real-2017' or ll.convert()) or pass by='country'"
+        )
+    if pool_countries and multi_country and (len(non_null) != 1 or vals.isna().any()):
+        raise ValueError(
+            "lorenz_curve(pool_countries=True): every drawn household across pooled "
+            "countries must carry the same non-null currency code"
+        )
 
 
 def _windows_held(frame, column="Expenditure"):
@@ -817,8 +882,8 @@ def _by_groups(df, by):
 
 
 def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
-                 basis=None, by=None, zeros=None, size=None, ax=None,
-                 title=None, colors=None):
+                 basis=None, by=None, zeros=None, size=None,
+                 pool_countries=False, ax=None, title=None, colors=None):
     """Draw the Lorenz curve of household spending for one survey wave.
 
     The cumulative share of spending held by the poorest fraction of the
@@ -881,6 +946,12 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
         is no sample frame to compare against.
     size : str, optional
         Frame path only: the household-size column (default ``'size'``).
+    pool_countries : bool, default False
+        Frame path only: when ``True``, allow drawing a single Lorenz curve
+        across multiple countries (preserving ``(country, i, t)`` household
+        identity) provided all drawn households share one non-null ``currency``
+        code.  Default ``False`` refuses multi-country frames unless
+        ``by='country'`` draws separate curves.
     ax : matplotlib Axes, optional
     title, colors : optional overrides.
 
@@ -917,6 +988,8 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
 
     if per not in ("person", "household"):
         raise ValueError(f"per must be 'person' or 'household'; got {per!r}")
+    if not isinstance(pool_countries, bool):
+        raise TypeError("pool_countries must be a boolean")
     if zeros not in (None, "drop", "include"):
         raise ValueError(f"zeros must be None, 'drop' or 'include'; got {zeros!r}")
     if by is not None and isinstance(wave, (list, tuple)):
@@ -1023,8 +1096,10 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
             raise TypeError("basis= needs a Country: it is passed to "
                             "food_expenditures(), which a frame has already been")
         cname = None
+        if has_country(frame):
+            country_codes(frame, "lorenz_curve")
         long_shape = "j" in frame.index.names
-        if long_shape or not _splits_by_country(by):
+        if not _splits_by_country(by) and not pool_countries:
             refuse_pooled(frame, "lorenz_curve", "one curve would merge their households")
         if long_shape:
             if per == "person":
@@ -1037,6 +1112,7 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
                 raise KeyError(f"{col!r} is not a column of this frame; columns: "
                                f"{', '.join(map(str, frame.columns))}")
             hh = _sum_to_households(frame, col).reset_index()
+            hh = _attach_household_currency(frame, hh)
             if size is not None:
                 raise TypeError("size= names a column of a household-grain frame; "
                                 "this frame is item-level (it has a 'j' level)")
@@ -1056,7 +1132,7 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
             else:
                 raise TypeError("on a frame, value= names a column (str)")
             hh = frame.reset_index().copy()
-            keys = [k for k in ("i", "t") if k in hh.columns]
+            keys = [k for k in ("country", "i", "t") if k in hh.columns]
             if "i" in keys:
                 dup = int(hh.duplicated(keys).sum())
                 if dup:
@@ -1091,7 +1167,7 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
             hh = hh[~bad].copy()
         if hh.empty:
             raise ValueError("no household has a usable value")
-        keys = [k for k in ("i", "t") if k in hh.columns]
+        keys = [k for k in ("country", "i", "t") if k in hh.columns]
         if keys:
             hh = hh.set_index(keys)
         label = str(waves[0]) if (waves[0] is not None and not is_list) else "households"
@@ -1156,6 +1232,7 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
     for lab, colour, sub in series:
         if sub.empty:
             raise ValueError(f"no household to draw for {lab!r}")
+        _check_curve_currency(sub, pool_countries=pool_countries)
         F, L, gini = _lorenz(sub["_y"], sub["_wy"])
         curves.append((lab, colour, F, L, gini))
         n_hh += len(sub)
