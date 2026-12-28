@@ -1,9 +1,15 @@
 # Transfers received
 
-Use `private_transfers` for household answers about transfers received
-over the last 12 months. Uganda asks about cash and goods together.
-Burkina Faso, Mali and Niger list individual cash transfers. Check
-`asked`, `transfer_obs` and `AmountPeriod` before comparing the surveys.
+Use `private_transfers` to see who received transfers and the amounts
+reported for each period. Most questions cover the last 12 months.
+Uganda asks about cash and goods together. Burkina Faso, Mali and
+Niger list individual cash transfers. Ethiopia separates three kinds
+of gifts. Malawi asks households about gifts and, from 2010–11,
+receipts from children living elsewhere. These cash receipts can be
+monthly. Nigeria asks individual recipients and, in the last round,
+households as well. Tanzania changes from household questions to a
+list of senders. Check `asked`, `transfer_obs` and `AmountPeriod`
+before comparing the surveys.
 
 ## Uganda
 
@@ -166,3 +172,178 @@ for name in countries:
     unanswered = raw.loc[raw.s13q09.eq(0) & raw[components].isna().all(axis=1)]
     assert not unanswered.Selected.any()
 ```
+
+## Ethiopia
+
+All five surveys from 2011–12 to 2021–22 ask about receipts from
+individuals over the past 12 months. When comparing receipt rates,
+remember that the 2021–22 form asks about “regular income” in its
+first question. Each household with the section has one row per
+question. Use the column matching the question.
+
+| `asked` | `transfer_obs` | Total |
+|---|---|---|
+| `cash` | `101` | `Cash` |
+| `food` | `102` | `Food` |
+| `nonfood` | `103` | `NonFood` |
+
+The three origin amounts are parts of that same total. **Do not add
+them to it.** For example, the following counts complete food splits
+that disagree with the household's own food total.
+
+```python
+import lsms_library as ll
+
+gifts = ll.Country("Ethiopia").private_transfers()
+food = gifts.xs("food", level="asked")
+disagreements = food["SplitStatus"].eq("differs").sum()
+```
+
+`AmountRural` and `AmountUrban` cover receipts within Ethiopia.
+`AmountAbroad` covers other countries. All three are values in birr
+before conversion. `SplitStatus` compares the three reported amounts
+to the stated total in birr. Across the three types, 96 complete sums
+differ, including six positive sums alongside a Yes and a reported
+total of zero. Both answers survive. Of 57 Yes answers without a full
+split, 56 have no parts (`absent`) and one has some (`partial`).
+
+The section covers 25,914 interviews and 77,742 questions. A blank
+answer stays blank in all 231 cases. The 216 interviews without a
+section supply no rows. Each of 70,720 No answers gives a derived zero
+for its own total. In one 2013–14 food answer a single part is already
+zero. It stays zero, the other two stay blank and `SplitStatus` is
+`partial`. Retrieve the original answers with
+`derivation_inputs("Ethiopia::private_transfers::gate-zero")`.
+
+## Malawi
+
+In 2004–05, each household answered one question (`asked="any"`)
+about gifts from friends or relatives living elsewhere. `Cash`,
+`Food` and `NonFood` cover the last 12 months. `InKind` adds the
+two goods amounts. In 32 cases it includes only one recorded part.
+A sum of incomplete parts has `PartialAmount=True`. With no parts
+it stays blank unless the household explicitly answered No.
+
+From 2010–11, Section P asks separately about gifts of cash, food
+and other goods (`transfer_obs` 101, 102 and 103). `Cash`, `Food`
+or `NonFood` sums the reported amounts from rural areas, urban areas
+and abroad. **Count the sum or its parts only once.** Of 39,119 Yes
+answers, 244 have partial sums and four have no amount. The form
+skips the separate total question for gifts. Seven totals appear
+anyway, including one that disagrees with the parts (`SplitStatus`
+of `differs`). `Recipient` identifies the main beneficiary where a
+roster link is available in 2019–20 and 2024–25.
+
+Section O asks about nonresident children aged at least 15. Keep
+these receipts apart from the Section P gifts, which ask respondents
+to exclude child remittances. In 3,201 interviews the household reports
+cash in both sections. The answers alone cannot rule out overlap.
+
+Each listed child has separate cash and goods questions. Child numbers
+are local to an interview. `LineFromOrder` marks rows numbered by file
+order. A household without eligible children has one `children` row
+with `Routing="skipped-after-no"`. Its `Received` and amounts stay
+blank. A plain No to a receipt question gives zero for that question
+only. Five amounts in 2010–11 accompany blank or unrecognized receipt
+answers. Their `Response` is `reported`, `Received` stays blank and
+`Routing` identifies the reason.
+
+For each child, `InKind` is the reported 12-month goods value. `Cash`
+uses the 12-month amount when present and otherwise the monthly amount.
+`BothPeriods` flags 701 pairs, including 28 with positive monthly cash
+and zero over 12 months. Of the 1,013 Yes answers with neither amount,
+991 occur in 2024–25. An amount received outside banks may cover only
+part of a transfer. It cannot supply a missing total. `NonbankConflict`
+marks 1,829 positive entries after No to using that channel and 85
+after No to receiving cash. The latter have no currency or cash total.
+
+The following retrieves both reported periods before conversion.
+
+```python
+import lsms_library as ll
+
+mw = ll.Country("Malawi")
+cash = mw.derivation_inputs("Malawi::private_transfers::child-cash",
+                            wave="2024-25")
+amounts = cash[["hh_o13", "hh_o14"]]
+```
+
+Use the same method with `Malawi::private_transfers::gift-parts`
+or `Malawi::private_transfers::gate-zero` for the gift amounts and
+the gates that supply zeros. `Selected` marks rows using each rule.
+
+## Nigeria
+
+The 2011Q1, 2013Q1 and 2016Q1 harvest visits ask about gifts from
+abroad. The 2019Q1 harvest and 2023Q3 planting visits also ask about
+transfers within Nigeria. Each question covers the past twelve months.
+`asked` distinguishes cash from goods (`in_kind`). The roster member in
+`Recipient` received the gift. `transfer_obs` includes that member and
+the origin. Several people can answer for one household.
+
+The 2023Q3 household section has two more questions about gifts within
+the same city, town or village. Look for `transfer_obs='same-town'` and
+a blank `Recipient`. These questions exclude gifts already reported in
+the member section. Of the 610 households reporting same-town receipts,
+432 also report a receipt in the member section. Counting each household
+once gives 2,209 with any receipt.
+
+`Received` gives the direct answer. In the early visits,
+`OverallReceived` gives the preceding question about either kind of
+gift. A broad No normally skips both follow-ups. Only a clear No supplies
+zero on the component in question. In 275 member interviews a Yes
+followed by two No answers gives two `contradicts-gate` rows. Both amounts
+stay missing. One cash Yes with two written zeros retains both zeros.
+Inspect `Routing` for skips and blanks. Use
+`derivation_inputs("Nigeria::private_transfers::gate-zero")` for the
+original answers behind every inferred zero.
+
+**Never add the foreign and local statements of a gift.** `Cash` and
+`InKind` hold the naira amounts. The first questionnaire asks for a
+foreign amount in Q4 and Q9 even though the release labels both fields
+as naira. `ForeignAmount`, the original unit code in
+`AmountCurrencyCode` and the identified `ForeignCurrency` remain outside
+currency conversion. An unlabelled amount stays unlabelled.
+
+`ChannelCodes` and `Channels` describe delivery. A transfer may travel
+through a relative or an association without identifying the sender.
+In 2019Q1, 22 cash and 11 in-kind gifts from abroad have several routes.
+Each gift retains one amount.
+
+## Tanzania
+
+Five rounds have a transfer section. The 2008–09 survey has none.
+The questions refer to the last 12 months.
+
+In 2010–11 the domestic question asks for one value covering money
+and goods. Use `Combined`, including its 3,916 reported zeros. Two
+blanks remain missing. There is no Yes or No question for that
+amount, so `Received` is blank even when a value was reported. For
+foreign transfers the form asks separately about cash and goods.
+The eight ambiguous location codes on foreign cash rows have
+`OriginAmbiguous=True`. The question establishes that the money
+came from abroad.
+
+Later rounds ask about receipts jointly and list senders. Use
+`transfer_obs` to keep the senders apart. `InstitutionalSender`
+identifies 15 NGO or religious institution entries. The sender code
+and location code use the vocabulary of the original question.
+The two 2014–15 samples and the 2020–21 urban booster are included.
+
+The 28,764 rows include five `contradicts-gate` answers. Two report
+cash after No and three report two zeros after Yes. The amounts
+stand as reported. Three 2012–13 rows have Yes without an amount.
+Two have sender numbers. One of the three households reports a receipt on another
+sender row, so only two lack amounts altogether. A plain No
+with no sender details gives zero only for the components covered
+by that question. The inputs to all 19,315 such answers are available
+through `derivation_inputs("Tanzania::private_transfers::gate-zero")`.
+
+## Currency conversion
+
+Use `numeraire="FX"` or `numeraire="PPP-2017"` on the public table
+to convert amounts reported in local currency. In Ethiopia and Malawi,
+totals and origin amounts convert together. `SplitStatus` continues to describe
+the original amounts. Nigeria’s separate `ForeignAmount` stays in the
+reported currency. `derivation_inputs` retains the original codes
+and amounts.

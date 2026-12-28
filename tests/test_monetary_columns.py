@@ -38,6 +38,8 @@ EXCEPTIONS = {
                            'Feature warns and leaves the amounts unchanged. Marking it would add a '
                            'currency level to the default Feature call',
     ('employment', 'Cash_per_day'): 'as labor.Earnings',
+    ('private_transfers', 'AmountCurrencyCode'): 'survey code identifying the currency of a transfer',
+    ('private_transfers', 'ForeignAmount'): 'separate foreign-currency statement of a gift, never an amount in local units',
 }
 
 

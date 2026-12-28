@@ -364,6 +364,30 @@ Data Scheme:
     Quantity: float
     Age: float
     Value: float
+  private_transfers:
+    # GH #2276. Separate gates for cash and goods. Cash and InKind
+    # are in naira. ForeignAmount is a separate statement of the
+    # same gift, outside the local currency conversion.
+    index: (t, i, asked, transfer_obs)
+    Recipient: str
+    Question: str
+    Received: bool
+    OverallQuestion: {type: str, optional: true}
+    OverallReceived: {type: bool, optional: true}
+    Routing: str
+    Response: str
+    Scope: str
+    Origin: str
+    AmountPeriod: str
+    Cash: float
+    InKind: float
+    AmountCurrencyCode: {type: int, optional: true}
+    ForeignAmount: {type: float, optional: true}
+    ForeignCurrency: {type: str, optional: true}
+    ChannelQuestion: {type: str, optional: true}
+    ChannelCodes: {type: str, optional: true}
+    Channels: {type: str, optional: true}
+    Repeated: bool
   # GH #2212: the consumption aggregates released with each wave, served long
   # (lsms_library/consumption.py).  Per PERSON and per year.  2010-11 to 2015-16
   # have one per visit; 2018-19 and 2023-24 have one for the year, built from

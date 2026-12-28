@@ -2,7 +2,7 @@
 #
 # Every callable defined or imported here becomes a formatting function for
 # BOTH W2 quarters (2012Q3, 2013Q1); keep this module to the table hooks below
-# (`individual_education`, `shocks`, `food_consumed`).
+# (including `individual_education`, `shocks`, `private_transfers` and `food_consumed`).
 import os
 import re
 import sys
@@ -57,6 +57,12 @@ def individual_education(df):
         df = df.copy()
         df[col] = values.where(~hit, 'Unknown')
     return df
+
+
+def private_transfers(df):
+    """Section 6 receipt questions (GH #2276)."""
+    from nigeria_transfers import private_transfers as rule
+    return rule(df)
 
 
 def shocks(df):

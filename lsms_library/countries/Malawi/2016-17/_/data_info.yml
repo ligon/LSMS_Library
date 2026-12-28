@@ -50,6 +50,43 @@ sample:
         Region: region
         District: district
 
+private_transfers:
+    # Stack donors and gifts. Joining P and O would multiply answers (GH #2276).
+    file:
+        - Cross_Sectional/hh_mod_p.dta
+        - Panel/hh_mod_p_16.dta: {i: y3_hhid}
+        - Cross_Sectional/hh_mod_o.dta
+        - Panel/hh_mod_o_16.dta: {i: y3_hhid}
+    converted_categoricals: false
+    idxvars:
+        i: [case_id, {mapping: cs_i}]
+    myvars:
+        qx_type: qx_type
+        interview_status: interview_status
+        p0a: hh_p0a
+        p01: hh_p01
+        p02: hh_p02
+        p03a: hh_p03a
+        p03b: hh_p03b
+        p03c: hh_p03c
+        p03_1: hh_p03_1
+        p03_2: hh_p03_2
+        p03_3: hh_p03_3
+        o0a: hh_o0a
+        o0b: hh_o0b
+        o07a: hh_o07a
+        o11: hh_o11
+        o12: hh_o12
+        o13: hh_o13
+        o14: hh_o14
+        o14_2: hh_o14_2
+        o14_3: hh_o14_3
+        o14_4a: hh_o14_4a
+        o15: hh_o15
+        o16: hh_o16
+        o17: hh_o17
+
+
 interview_date:
     # food_date (GH #2234) is the date the release gives for collecting the
     # food module: Module G's start date on the cross-section, consumption_date

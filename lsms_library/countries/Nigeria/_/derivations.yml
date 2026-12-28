@@ -6,6 +6,49 @@
 #
 # Sibling of population.yml and recall.yml: a .yml here moves no cache hash.
 
+Nigeria::private_transfers::gate-zero:
+  waves: ['2010-11', '2012-13', '2015-16', '2018-19', '2023-24']
+  columns: [Cash, InKind]
+  rows: {Response: gate-no}
+  rule: >-
+    An explicit No to the question supplies zero on the corresponding
+    component alone. In W1–3 a broad No covers both detailed questions
+    even when they were skipped. An amount, currency, channel or opposed
+    gate disqualifies a No. A broad Yes and two No answers supply no zeros.
+    A blank receipt answer alone never supplies an amount.
+  function: lsms_library.countries.Nigeria._.nigeria_transfers:transfer_responses
+  inputs: lsms_library.countries.Nigeria._.nigeria_transfers:inputs_gate_zero
+  raw_variables: [indiv, s6q1, s6q2, s6q3, s6q4, s6q5,
+                  s6q6, s6q8, s6q9, s6q10, s6q11, s6q4a,
+                  s6q4b, s6q7, s6q8a, s6q8b, s6q1__1, s6q1__2,
+                  s6q1__3, s6q1__4, s6q4c__1, s6q4c__2, s6q4c__3, s6q4c__4,
+                  s6q4c__5, s6q4c__6, s6q4c__7, s6q4c__8, s6q4c__9, s6q4c__10,
+                  s6q4c__11, s6q9__1, s6q9__2, s6q9__3, s6q9__4, s6q9__5,
+                  s6q9__10, s6q9__11, s6q12, s6q13, s6q15, s6q17,
+                  s1eq1__1, s1eq1__2, s1eq1__3, s1eq1__4, s1eq3, s1eq6,
+                  s1eq8, s1eq10, Sec13__id, s13q1, s13q2]
+  assumptions:
+    - text: >-
+        The foreign gift gate in W1–3 covers both cash and goods. W4 and
+        W5 ask separately by type and origin. W5 section 11 codes 105 and
+        106 exclude receipts in section 1E.
+      basis: questionnaire
+      evidence: >-
+        Household harvest forms W1 pp. 44–45, W2 pp. 46–47, W3 pp. 34–35
+        and W4 pp. 32–35. W5 planting household form pp. 43–45 and 113.
+    - text: >-
+        The early broad and detailed answers sometimes disagree. Leave
+        both No answers unresolved when the broad answer is Yes.
+      basis: derived-from-data
+      evidence: >-
+        Both detailed gates report No for 8, 3 and 264 people after Yes
+        in the first three surveys, across 5, 2 and 57 household-visits.
+    - text: Interpret a plain No as zero only on the covered component.
+      basis: modelling-choice
+      evidence: Maintainer decision of 2026-12-27 for GH 2276.
+  validated_against: tests/test_gh2276_nigeria_transfers_live.py
+  contents: 'Nigeria/_/CONTENTS.org, Gifts by recipient and same-town transfers (GH #2276)'
+
 # GH1120 comment6380186741: a derived identity, not a new survey answer.
 # Both builders use the same rule; Site 2 keeps the selected household's own
 # provenance without changing which household is selected.

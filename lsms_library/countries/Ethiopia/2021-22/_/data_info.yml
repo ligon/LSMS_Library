@@ -104,6 +104,20 @@ individual_education:
             - s2q06
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
 
+private_transfers:
+    # Keep the item on every line, including unanswered questions.
+    file: sect13_hh_w5.dta
+    converted_categoricals: false
+    idxvars:
+        i: household_id
+    myvars:
+        item: source_cd
+        gate: s13q01
+        total: s13q02
+        AmountRural: s13q04a
+        AmountUrban: s13q04b
+        AmountAbroad: s13q04c
+
 labor:
     # Annual wage jobs, distinct from the seven-day questions in the
     # same section. Keep numeric period and employer codes (GH #2275).

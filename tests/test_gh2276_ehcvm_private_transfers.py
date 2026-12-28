@@ -6,7 +6,7 @@ import pytest
 
 from lsms_library import Country, Feature, _build_registry
 from lsms_library import ehcvm_transfers as tr
-from lsms_library.currency import _monetary_columns
+from lsms_library.currency import _load_country_scheme, _monetary_columns
 from lsms_library.diagnostics import is_this_feature_sane
 from lsms_library.local_tools import _collect_file_paths_from_block, get_dataframe, id_walk
 from lsms_library.paths import countries_root
@@ -109,7 +109,8 @@ def test_an_incomplete_yaml_read_is_refused(monkeypatch):
 @pytest.mark.parametrize('name', COUNTRIES)
 def test_sources_and_registry(name):
     c = Country(name)
-    assert _monetary_columns(TABLE, name) == {'Cash', 'InKind'}
+    registered = _monetary_columns(TABLE, name)
+    assert registered.intersection(_load_country_scheme(name)[TABLE]) == {'Cash', 'InKind'}
     record = c.derivations(TABLE)[f'{name}::{TABLE}::gate-zero']
     assert record.waves == [OLD, NEW] and record.columns == ['Cash']
     assert record.resolve('function') is tr.derive_gate_zero

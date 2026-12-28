@@ -54,6 +54,34 @@ sample:
                 Blantyre City: Southern
         District: hh_a01
 
+private_transfers:
+    # Stack donors and gifts. Joining P and O would multiply answers (GH #2276).
+    file:
+        - Full_Sample/Household/hh_mod_p.dta
+        - Full_Sample/Household/hh_mod_o.dta
+    converted_categoricals: false
+    idxvars:
+        i: case_id
+    myvars:
+        visit: visit
+        p0a: hh_p0a
+        p01: hh_p01
+        p02: hh_p02
+        p03a: hh_p03a
+        p03b: hh_p03b
+        p03c: hh_p03c
+        o00: hh_o00
+        o0b: hh_o0b
+        o07b: hh_o07b
+        o11: hh_o11
+        o12: hh_o12
+        o13: hh_o13
+        o14: hh_o14
+        o15: hh_o15
+        o16: hh_o16
+        o17: hh_o17
+
+
 interview_date:
     file: Full_Sample/Household/hh_mod_a_filt.dta
     idxvars:
