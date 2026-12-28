@@ -2111,29 +2111,52 @@ amendment neither rebinds fields nor chooses a physical-unit representation.
 
 * 2026-12-21 -- 2014 input purchase amounts after a "Non" (GH #2006)
 
-Sue (AgW docs owner).  Documentation only; no served value changes.
-=emc2014_agri_couts_intrants.dta= (138,242 rows) is read by no table: 2014
-has no =plot_inputs= builder ("=plot_inputs= retains native input-slot
-identities (GH #1123)" above), and the file appears only in
-=missing_codes_tier_a.yml=.
+*Updated 2026-12-27.*  No table reads =emc2014_agri_couts_intrants.dta=.
+The 2014 EMC has no =plot_inputs= builder.  The payments described in
+the next section are from later EHCVM surveys.
 
-Counted on 2026-12-21 with =get_dataframe= (missing-code decoding on and
-off give the same amounts): the purchase gate =W8= is Oui 10,626, Non
-24,940 and blank 102,676.  10,582 rows have a positive =W9MONTANT=
-(XOF 529,689,634); 10,571 of them follow Oui, 6 a blank =W8= and 5 a Non.
-Those 5 hold XOF 33,317,752, as GH #2006 reports, and almost all of it is
-one row: the amounts are 1,250, 15,000, 20,000, 1,069,500 and 32,212,002.
-The largest, for a quantity of 3 of one input, is about six times the
-next-largest positive amount in the file (5,400,000) and looks like a
-keying error rather than a code: it is not all nines (one positive amount
-elsewhere in the file is).
-4 of the 5 also record a purchase quantity and unit.
+The [[https://microdata.worldbank.org/catalog/2538/download/47099#page=12][INSD agriculture questionnaire]], pp. 12–13, sends a Non at either
+W2 (use) or W8 (purchase) to the next input.  W5–W7 cover gifts.
+W9 asks for the unit (=W9UNITE=), quantity (=W9QUANTITE=) and total
+value (=W9MONTANT=) of the purchase.
 
-Rule for a future reader: keep =W8= and =W9*= as recorded, flag an amount
-after =W8= = Non, and screen =W9MONTANT= for code-shaped and implausible
-values (Site Q applies once a table serves it) before summing; never read
-Non as a known zero.  Counts and method:
-=.coder/ledger/sweep-agw-docs-20261221.md=.
+Counting any of the three W9 fields as a detail, including a recorded
+zero, gives the following counts in the released file.  Missing-code
+decoding leaves them unchanged.  Of the 138,242 rows, 36 have a repeated
+=(zd, menage, W1)= key.  None of those 36 has any W9 detail.
+
+| W8    |    Rows | W9 detail | Positive bills | Positive XOF | Zero bills | W9 detail but no bill |
+|-------+---------+-----------+----------------+--------------+------------+-----------------------|
+| Oui   |  10,626 |    10,626 |         10,571 |  496,257,612 |          8 |                    47 |
+| Non   |  24,940 |         7 |              5 |   33,317,752 |          0 |                     2 |
+| Blank | 102,676 |         6 |              6 |      114,270 |          0 |                     0 |
+| All   | 138,242 |    10,639 |         10,582 |  529,689,634 |          8 |                    49 |
+
+All 13 W9 details after Non or blank have passage 4 and December 2014
+recorded.  The seven following Non are from seven households.  The
+two without a bill have a positive quantity and a zero respectively.
+Four of the five positive bills have a positive quantity and a unit.
+
+- Three (XOF 1,250, 15,000 and 1,069,500) match the same household's
+  quantity, unit and amount on a different input with W8 Oui.  This
+  match alone cannot establish double counting.
+- The XOF 20,000 payment has neither quantity nor unit.
+- The XOF 32,212,002 payment is for 3 kg.  The next largest payment in
+  the file is XOF 5,400,000.  The 65 other households
+  reporting W8 Oui and a positive payment for 3 kg of that input
+  report a median of XOF 1,000 and a maximum of XOF 9,000.  The
+  earlier suggestion of a keying error is unverified.  The one
+  all-nines payment (999,999) follows Oui.
+
+Filtering first on W2 Oui would omit seven positive bills worth
+XOF 139,100.  Six follow W8 Oui.  The seventh is the XOF 15,000
+payment above, so adding the W2 and W8 counts would count it twice.
+
+A future reader should retain both answers and the W9 fields, flag
+contradictions separately from missing answers and check unusual
+amounts before summing (Site Q).  A Non alone supplies no amount.  See
+=tests/test_burkina_faso_2014_input_payments.py= and
+=.coder/ledger/2006-burkina-faso-inputs.md=.
 
 * 2026-12-23 -- =plot_inputs=: =Value_purchased= is s16bq09c, 2018-19 and the 2021-22 PANEL only (GH #2214)
 
