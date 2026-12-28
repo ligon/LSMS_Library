@@ -80,6 +80,23 @@ def test_2010_uses_physical_row_numbers_and_keeps_empty_line_evidence(producer, 
     assert omitted.at[1, 'ag_m0a'] == 2 and omitted.at[1, 'ag_m10a'] == 9
 
 
+def test_2010_repeated_code_keeps_both_positions_when_one_line_has_a_name(
+        producer, monkeypatch):
+    g = pd.DataFrame(dict(case_id=['h', 'h'], ag_g0b=['R', 'R'], ag_g0d=[48, 48],
+                          ag_g0d_os=['COW PEAS', None], ag_g0a=[1, 1], ag_g01=[1, 2],
+                          ag_g02=[None, 2], ag_g03=[None, 1]))
+    m = pd.DataFrame(dict(case_id=['h'], ag_m0b=['R'], ag_m0d=[48], ag_m0a=[1],
+                          ag_m01=[1], ag_m02=[None], ag_m03=[None]))
+    monkeypatch.setattr(producer, '_read', lambda p: g if p.name == 'ag_mod_g.dta' else m)
+    frame = producer.plantings_for_wave(WAVES[0], _sources(WAVES[0])).reset_index()
+    assert frame.j.iloc[0] == 'Cowpea (Khobwe)' and frame.j.iloc[1] != frame.j.iloc[0]
+    rainy = frame.loc[frame.season.eq('rainy'), 'planting_obs']
+    assert rainy.str.startswith('reported:crop_code:48/row:dvc:ag_mod_g.dta:').all()
+    assert rainy.str.rsplit(':', n=1).str[-1].tolist() == ['0', '1']
+    assert frame.loc[frame.season.eq('dimba'), 'planting_obs'].tolist() == [
+        'reported:crop_code:48']
+
+
 def test_2013_dimba_has_its_own_code_field_and_entire_plot_can_be_unlabelled(
         producer, monkeypatch):
     g = pd.DataFrame(dict(y2_hhid=['i'], ag_g00=['R'], ag_g0b=[2], ag_g0a=[1],
@@ -171,6 +188,8 @@ def _served_counts():
     relabels = applied.groupby(keys, dropna=False).size().sort_index()
     return {
         'shape': (report.ok, frame.index.is_unique, len(frame)),
+        'coordinates': (frame.index.droplevel('j').is_unique,
+                        int(rows.planting_obs.str.contains('/row:', regex=False).sum())),
         'sizes': rows.groupby(['t', 'season']).size().tolist(),
         'plot_area_fields': int(frame[['PlotAreaPlanted', 'AreaUnit']].count().sum()),
         'stand': (int(rows.intercropped.sum()), int(rows.intercropped.isna().sum())),
@@ -190,6 +209,7 @@ def _served_counts():
 def test_source_totals_and_public_reads():
     assert _served_counts() == {
         'shape': (True, True, 161956),
+        'coordinates': (True, 143),
         'sizes': [1910, 27863, 1224, 9985, 1957, 32264, 3722, 42629, 3997, 36405],
         'plot_area_fields': 0, 'stand': (108446, 600), 'routing': (2296, 67211),
         'share': (88234, False), 'unlabelled': 2, 'blank': 595,

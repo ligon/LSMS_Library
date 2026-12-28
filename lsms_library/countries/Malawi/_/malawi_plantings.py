@@ -192,9 +192,12 @@ def plantings_for_wave(wave, sources):
     result = pd.concat(pieces, ignore_index=True)
     if not result[['StandCode', 'EntirePlotCode', 'ShareCode']].notna().any().any():
         raise ValueError(f'Malawi {wave} plantings has no planting answers')
-    repeated = result.duplicated(_INDEX, keep=False)
+    # A write-in can give two occurrences of one crop code different
+    # names. Resolve the source lines independently of the display name.
+    coordinate = ['t', 'i', 'plot_id', 'season', 'planting_obs']
+    repeated = result.duplicated(coordinate, keep=False)
     result.loc[repeated, 'planting_obs'] += '/' + result.loc[repeated, '_row']
-    if result.duplicated(_INDEX).any():
+    if result.duplicated(coordinate).any():
         raise ValueError(f'Malawi {wave} plantings has a repeated source coordinate')
     result['Derivation'] = pd.Series(pd.NA, index=result.index, dtype='string')
     result.loc[result['_named'], 'Derivation'] = _COWPEA

@@ -83,8 +83,9 @@ crop areas lack a plot and stay outside this table.
   lines past a printed skip retain their direct answers.
 - `plantings_for_wave` and the country declaration — OK (§§1,4,5).
   A separate reconstruction from the raw rosters matched every key
-  and value on 161,956 lines. Positions distinguish 141 repeated-code
-  lines and locate the 60 records whose crops remain unknown. All
+  and value on 161,956 lines. Positions distinguish 143 repeated-code
+  lines, including a pair hidden by grouping on the crop name, and
+  locate the 60 records whose crops remain unknown. All
   household and cluster keys match the sample.
 - `test_gh2575_malawi_plantings.py`, including `producer`, `_sources` and
   `_served_counts` — OK (§§1–6). Synthetic inputs isolate the label

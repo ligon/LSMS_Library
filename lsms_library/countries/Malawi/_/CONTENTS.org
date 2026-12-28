@@ -72,8 +72,10 @@ plot key. Neither supplies an identification rule.
 
 For 2013–14 the dimba code is M0C. From 2016–17 use garden and plot
 together. Exclude the 87 =unknown_plot= lines from plot counts. A missing
-crop or repeated native key uses the original file position. The 1,242
-rainy cowpea relabels across three waves use the same G and D evidence
+crop or repeated native key uses the original file position. All 143
+lines with repeated codes within a plot and season carry the position,
+including a pair whose crop names differ after reading the write-in.
+The 1,242 rainy cowpea relabels across three waves use the same G and D evidence
 as GH #1228 and #1724. In 2019–20 the unmatched native code 49 remains
 =49=, including 14 dimba lines. The two 2024–25 Other codes stay distinct.
 IHS6 supplies both rosters in the 815 interviews shared with IHPS, so
