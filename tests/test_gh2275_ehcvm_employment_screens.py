@@ -34,6 +34,8 @@ def _members(split=True):
 @pytest.mark.parametrize('split', [False, True])
 def test_blank_row_absent_section_and_two_conflicting_screens(split):
     out = employment_screens(_members(split))
+    assert out.index.names == ['t', 'i', 'pid']
+    assert 'v' not in out.columns
     assert out.SectionPresent.tolist() == [True, True, True, False]
     assert out.OnRoster.all()
     assert out.EHCVM_s04q27.isna().tolist() == [False, True, False, True]
@@ -45,6 +47,13 @@ def test_blank_row_absent_section_and_two_conflicting_screens(split):
         assert out.EHCVM_s01q00aa.iloc[0] == 2
     else:
         assert out.filter(regex='^Section4').isna().all().all()
+
+
+def test_cluster_cannot_disambiguate_a_duplicate_person():
+    people = _members()
+    extra = people.iloc[[0]].rename(index={'v': 'another'}, level='v')
+    with pytest.raises(EHCVMJobError, match='without the source cluster'):
+        employment_screens(pd.concat([people, extra]))
 
 
 def test_missing_source_duplicate_incomplete_key_and_phase_disagreement():
@@ -65,6 +74,8 @@ def test_niger_native_members_include_leavers_but_exclude_unlinked_lines():
     blank = people.iloc[[1]].rename(index={'h': 'outside'}, level='i').assign(
         roster_row=None, vague=None, EHCVM_s01q00aa=None, s04b_row=None, s04b_phase=None)
     out = niger_employment_screens(pd.concat([people, blank]))
+    assert out.index.names == ['t', 'i', 'pid']
+    assert 'v' not in out.columns
     assert out.OnRoster.tolist() == [True, False, True, True]
     assert out.EHCVM_s01q00aa.iloc[:2].tolist() == [2, 2]
     for extra in (blank.assign(EHCVM_s04q06=1), blank.assign(s04c_row=1)):

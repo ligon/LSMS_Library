@@ -84,6 +84,11 @@ def _screens(people, niger):
         if split:
             out[f'Section4{section[-1].upper()}Present'] = present.astype('boolean')
         out['SectionPresent'] |= present
+    # The sections share the original grappe. Country obtains the current
+    # cluster from sample() each time it serves these household records.
+    out = out.droplevel('v')
+    if not out.index.is_unique:
+        raise EHCVMJobError('Duplicate EHCVM member key without the source cluster')
     return out
 
 

@@ -615,7 +615,7 @@ Data Scheme:
 
   employment_screens:
     # GH #2275. See CONTENTS.org for the two questionnaires and skips.
-    index: (t, v, i, pid)
+    index: (t, i, pid)
     vague: int
     OnRoster: bool
     SectionPresent: bool

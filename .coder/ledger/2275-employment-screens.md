@@ -49,6 +49,9 @@ a source row.
 
 Use the ordinary country and wave paths, existing person identifiers,
 and the survey's own samples. Register the new table at `(t, v, i, pid)`.
+Use the native EHCVM cluster when matching the sections. Check that
+`(t, i, pid)` alone identifies each person before caching the results.
+The public cluster comes from `sample()` on each read.
 The source tables have different questions and sometimes different
 people. An outer join at reviewed keys can retain people absent from
 the job table. Identify the served roster explicitly so that additional

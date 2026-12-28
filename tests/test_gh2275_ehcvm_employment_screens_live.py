@@ -87,7 +87,7 @@ def _compare(got, expected):
 
 @pytest.mark.requires_s3
 @pytest.mark.parametrize('name', SAMPLES)
-def test_screens_match_sources_roster_and_jobs(name):
+def test_screens_match_sources_roster_and_jobs(name, monkeypatch):
     iso, totals = SAMPLES[name]
     country = ll.Country(name)
     early = country.employment_screens(waves=WAVES[:1])
@@ -142,3 +142,11 @@ def test_screens_match_sources_roster_and_jobs(name):
     if iso == 'bfa':
         assert (recent.OnRoster & recent.EHCVM_s01q00aa.eq(2)).sum() == 4161
         assert matched.EHCVM_s04q27.eq(2).sum() == 1
+
+    # Reuse the cached screens with a different sample lookup. The cluster
+    # must follow that lookup even though the source files have not changed.
+    revised = country.sample()[['v']].assign(v='revised')
+    monkeypatch.setattr(country, 'sample', lambda: revised)
+    again = country.employment_screens(waves=WAVES[:1]).reorder_levels(KEY)
+    assert (again.index.get_level_values('v') == 'revised').all()
+    _compare(again.droplevel('v'), early.droplevel('v').reorder_levels(['t', 'i', 'pid']))

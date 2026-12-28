@@ -66,6 +66,9 @@ and answered No at Q27. A test for a main job alone would miss them.
   For instance, Nigeria's `NG_s3aq1` asks about age in 2012Q3 and
   outside work in 2013Q1. Missing cells in a pooled result also occur
   when a survey has no such question.
+* Select questions by name. For example, if you request Malawi rounds
+  out of chronological order, the column order can change after a
+  later request adds more rounds to the cache.
 
 ## Compare coverage across surveys
 
