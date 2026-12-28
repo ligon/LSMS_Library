@@ -13,7 +13,7 @@ HIES waves and Peru's first three waves unclassified.
 
 | Source | Role | Check |
 |---|---|---|
-| `sampling.py` lines 349–361, 976–1000 | `absent` and its provenance requirements | `tests/test_sampling.py` validates the vocabulary and checks every tagged wave against the served data |
+| `sampling.py` lines 348–361, 976–1000 | `absent` and its provenance requirements | `tests/test_sampling.py` validates the vocabulary and checks every tagged wave against the served data |
 | `country.py` lines 4686, 6571 and `feature.py` lines 209–217 | Country lookup, read-time attachment and Feature merge | `TestFeatureCarriesTheRecord` |
 | `tests/test_sample.py` lines 52–62 | Lists the five waves without sample wiring | Named coverage tests |
 | [Mali ledger](1577-mali-current-served-strata.md) and `Mali/_/sampling.yml` | Existing distinction between design and served stratum | Mali 2014–15 precedent |
@@ -29,7 +29,7 @@ clusters. Peru's `mapping.py` line 180 also decodes the rural indicator.
 
 See STANDING §3, `lsms_library/data_info.yml` under `sample`,
 `docs/guide/feature.md` under “`strata` Is Not One Vocabulary” and the
-12 November 2026 ruling on #1577. The criterion in `sampling.py` line 349
+12 November 2026 ruling on #1577. The criterion in `sampling.py` line 348
 is that “no row of the wave has a non-NA `strata`.”
 
 ## §4 Invariants and assumptions
