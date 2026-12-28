@@ -1409,6 +1409,24 @@ was written. No sample-unavailable warning occurred. These checks establish
 the held-source path and ordinary serving for this wave; they do not assert
 a Make build, a complete cache census or survey-wide scientific validation.
 
+** 2026-12-27 -- Senegal 2021-22 household inputs on paper and in the export (GH #1483)
+
+Both Senegal household forms, [[https://microdata.worldbank.org/catalog/6278/download/100386#page=83][vague 1]] and [[https://microdata.worldbank.org/catalog/6278/download/100387#page=83][vague 2]], list 24 inputs in Section 16B (printed pp. 82–83, PDF pp. 83–84).
+Codes 22–24 mean coffee plants, cocoa plants and other seeds on paper.
+The [[https://microdata.worldbank.org/catalog/6278/variable/F30/V1324?name=s16bq01][released roster]] assigns them to onion, carrot and eggplant seeds.
+The [[https://microdata.worldbank.org/metadata/export/6278/ddi][World Bank v02 dictionary (F30)]] counts 2,650 rows per code for 1–22 and 1,353 per code for 23–36.
+Of 77,242 rows, 9,368 record Yes to 16B.02.
+An absent row cannot establish No.
+
+Both forms print five units starting with grams for use, gifts and purchases.
+The released [[https://microdata.worldbank.org/catalog/6278/variable/F30/V1327?name=s16bq03b][use field]] has the same ten unit codes and labels as [[https://microdata.worldbank.org/catalog/6278/variable/F29/V1077?name=s16aq24b][parcel manure]], starting with =Kg= and =Sac Gros=.
+Of the 9,368 answers to 16B.03b, 832 have codes 6–10 outside the printed list.
+[[https://microdata.worldbank.org/catalog/6278/variable/F30/V1335?name=s16bq07b][Gifts]] and [[https://microdata.worldbank.org/catalog/6278/variable/F30/V1338?name=s16bq09b][purchases]] each have five units starting with =Gramme= and =Kilogramme=.
+
+We still need to verify which menus interviewers saw and how answers from each field period became the released rows.
+Keep the household totals and each field's own labels, subject to the individual corrections in GH #2214.
+The meaning of =Sac Gros= on other uses remains open under GH #2485.
+
 * 2026-12-20 -- =plot_inputs= =*_unlisted= flags (GH #1483, #2012)
 
 The 2021-22 =s16b= adapter supplies seven =*_unlisted= flags. The
