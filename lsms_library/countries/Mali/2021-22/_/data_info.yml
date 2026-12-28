@@ -618,3 +618,20 @@ planned_crop_sales:
             - menage
     myvars:
         crop_code: s16dq01
+
+# GH #2575. Check the declared questions against the complete numeric file
+# before matching value labels and keeping source positions. The hook
+# uses all declared files. Their sidecars enter the planting cache hash.
+plantings:
+    converted_categoricals: false
+    file: s16c_me_mli2021.dta
+    parcels: {file: s16a_me_mli2021.dta}
+    idxvars:
+        i: [grappe, menage]
+    myvars:
+        vague: vague
+        s16cq02: s16cq02
+        s16cq03: s16cq03
+        s16cq04: s16cq04
+        s16cq07: s16cq07
+        s16cq08: s16cq08

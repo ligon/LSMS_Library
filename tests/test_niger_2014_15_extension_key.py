@@ -135,7 +135,7 @@ class TestKeyIsDeclared:
         assert seen == {
             "sample.df_welfare", "food_acquired", "household_roster",
             "individual_education", "shocks", "food_security", "assets",
-            "housing", "consumption",
+            "housing", "consumption", "plantings",
         }
 
     @pytest.mark.parametrize("script", WAVE_SCRIPTS)

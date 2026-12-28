@@ -376,3 +376,9 @@ def farm_participation(df):
     result, counts = _fp.build(wave, first.index, screens, questions)
     _fp.check_spine(wave, counts, 0, _fp.load_spine(country))
     return result
+
+
+def plantings(frame):
+    """Mali 2014-15 stand and crop observations (GH #2575)."""
+    from lsms_library.countries.Mali._.eaci_plantings import eaci_2014
+    return eaci_2014(frame)

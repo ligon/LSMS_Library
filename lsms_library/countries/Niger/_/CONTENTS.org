@@ -3850,8 +3850,12 @@ The ruling on GH #843, option (d), extended in bulk on 2026-11-04, applies: the 
 *How it composes with the rules already here.*
 - =s16d='s repeated lines (GH #824): the exact-duplicate drop runs first, so a sale repeated once per harvest line is one
   sale, on one row.  The raw sum above is after that drop; before it the file sums to 164,095,420.
-- One harvest line (GH #1360) is kept, not replaced with one plot: the 144 two-line sales on ONE plot go to Farm-level, and
-  their plot is knowable.  Nigeria's lane found the same (ruling pending there).  Reported, not resolved.
+- One harvest line (GH #1360) remains the test. The 144 sales with
+  multiple harvest answers on one recorded plot key go to Farm-level.
+  The physical parcel is uncertain. For 139 of these sales the reported
+  crop shares on that key exceed 100%. See the 16A and 16C checks in
+  "Planting rosters (GH #2575)" below and the survey follow-up in
+  [[https://github.com/ligon/LSMS_Library/issues/2592][GH #2592]].
 - Nigeria's ruling A, the one row that STATES a harvest, is not extended, so 31 + 12 sales sit on Farm-level with one harvest
   line among their rows.  A lone line stating no harvest keeps its sale (2 sales, 2,500 FCFA, 2014-15), which differs from Nigeria.
 - The dry-season Farm-level rows of 2011-12 (GH #1462) are a different thing on the same sentinel: they carry a harvest.  No wave has both.
@@ -7879,3 +7883,168 @@ imputed in local currency on the affected acquisition lines.
 | Wave | =median_price= | =purchase_gap_median= |
 |------+----------------+-----------------------|
 | 2011-12 | 5 (41,150) | 5 (26,825) |
+
+* Planting rosters (GH #2575)
+  The planting interview lists crops even where the harvest failed or
+  was never measured. Keep each line. Use the full household, campaign,
+  field and parcel before comparing crop codes. =SourceObservation= is
+  the release coordinate from #1360, taken on the complete file before
+  any filter. =planting_obs= distinguishes repeated and missing source
+  line numbers. Never use a positive harvest as a condition for entry.
+
+** ECVMA rainy seasons
+   The 2011 and 2014 first-visit agricultural forms (pp. 19 and 16)
+   ask 2B.04 about work on the parcel in the rains, .06 about the crop,
+   .07 about the stand and .08 about square metres devoted to the crop.
+   Keep 12,877 lines in 2011 and 10,743 in 2014, including 15 crop or
+   stand reports beside No. Two of those have positive pure areas.
+   Keep =ScreenConflict= and =OffRoute= on all 15. A stand without a
+   crop is =unknown_crop=. Stand codes 0, 9 and blank leave
+   =intercropped= blank. Five missing 2011 line numbers use the release
+   coordinate. Keep the 146 lines from 36 households outside =sample=
+   with =v= missing. The 2014 household key requires =EXTENSION=.
+   Omitting it conflates 26 households. Keep the eleven zero field
+   numbers.
+
+   The 2011 interviewer manual p. 81 directs entering the occupied area
+   for the pure crop and the total area of all associated crops on EACH
+   mixed line. Both forms ask the same question in m². Of mixed plots
+   with multiple crops, complete usable areas and a positive 2A worked
+   area, every crop repeats that worked area on 3,142 of 3,523 plots in
+   2011 and 2,601 of 3,043 in 2014. =CropAreaReported= and =CropAreaUnit=
+   preserve .08. =CropAreaPlanted= is pure-crop hectares, and
+   =SharedStandAreaHa= is mixed-stand hectares. Never sum the latter
+   across associated crops. Leave both blank for an unknown system.
+   A positive area can survive complete crop failure. On single-crop
+   plots with positive pure area and a unique 2E match, 383 and 18
+   report zero harvested and 100% loss with a reason. Repeat sowings
+   lack separate area measures. These figures describe cultivation
+   when interviewed, without accumulating sowings.
+
+   Keep =PlotAreaPlanted= and =AreaUnit= empty throughout. 2A.05
+   asks for area worked (first-visit forms pp. 13 and 10, 2011 manual
+   p. 77). Section 1 measures the whole parcel. Neither question says
+   how much of the plot was planted. A 2A match requirement would
+   discard 160 and 55 planting lines.
+
+   =Niger::plantings::occupied-area= keeps the original .08 answers,
+   including 887 zeros. The following missing codes are inferences,
+   marked by =AreaInferredMissing=. Withhold 999999 in both years
+   (151 and 150), 9998 in 2011 (19) and 999998, 999 and 99 in 2014
+   (3, 20 and 6). The 9998s cluster on eight parcels without a positive
+   worked area. The three 999998s have coded worked areas. Keep the
+   lone 9999. Of 23,563 reported areas, 3,810 pure and 19,384 shared
+   have conversions, 349 have inferred missing codes and 20 others
+   lack a known stand type.
+
+   The twenty 999s occur on thirteen parcels in two clusters with no
+   other report between 900 and 1,100 m². The nine positive worked
+   areas all exceed twice the crop answer. Four parcels have unknown
+   stands. One positive pure crop has a farmer estimate close to
+   1,000 m², but its household reports 999 throughout and the worked
+   area exceeds twenty times that answer. Elsewhere, 46 of 85 parcels
+   near 1,000 m² agree exactly with the worked area. Keep those answers.
+
+   Mark the six 99s separately with =AreaWeakInference=. They occur on
+   three parcels in one cluster with no other report between 75 and
+   125 m². Two parcels have missing codes for stand and seeds. On the
+   third, four mixed lines have positive harvests despite zero worked
+   and GPS areas. A genuine small area remains possible. Keep nearby
+   small reports, including five of eleven other parcels in the 90–110
+   m² range with crop and worked areas agreeing exactly.
+
+** ECVMA dry season
+   3B.05, .07 and .08 in 2010/11 (2011 first-visit form p. 23 and
+   manual p. 86) give subparcel, crop and stand on 603 lines. Keep
+   parcel =plot_id= and the original =SubparcelCode=, with five 98/99
+   entries missing in =Subparcel= and eleven literal zeros retained.
+   The 3E cycle area in #1529 pools a crop across parcels (form p. 28
+   and manual p. 89). A household–crop join would lose fifteen 3B
+   entries and return 612 pairs. Keep it in =crop_production= alone.
+   The later release has no parallel dry-season roster.
+   =derivation_inputs('Niger::plantings::no-planting-line')= returns
+   517 No answers without a crop, stand or area, including the 165
+   dry-season answers. Related input responses remain separately
+   available in =cultivation_records=.
+
+** EHCVM sections 16A and 16C
+   The 2018–19 workbooks (S16c_Agri H5–I5) and 2021–22 household
+   forms (p. 81) ask 16C.07 for stand and .08 for percentage of the
+   parcel under the crop. Pure stands skip the percentage. Preserve
+   all 13,719 and 12,933 coded lines. Keep the two 2018–19 crop
+   answers after a 16A.00 No with the conflict flags, and the single
+   missing percentage on a mixed line. Use the 16C dictionary in
+   2018–19. Code 55 means Other in 16A, but cashew in 16C, where 56
+   is Other. All seven principal code-55 parcels have a 16C code-56
+   line. The later 16C uses 55 for Other. Keep =FieldworkGroup=.
+   The earlier second group's 6,531 lines have =unknown_season= under
+   #2211. The first group covers 2017/18 and both later groups 2021/22.
+
+   In 2021–22 the original 16C household, field, parcel and crop code
+   repeat in 925 groups on 2,057 lines. Keep all 38 extra exact copies.
+   After setting aside 553 Farm-level sales in =crop_production=,
+   use =SourceObservation= to match =production_obs= one-to-one on
+   these 12,933 lines. A household–plot–crop join would yield 15,761
+   pairs. These coordinates identify what was recorded. Treat the
+   underlying plot assignment with caution. On every line of a parcel
+   key, =RepeatedCropCode= flags any repeated crop code (554 keys),
+   =BothStandTypes= flags both pure and mixed (156) and =SharesOver100=
+   flags a reported sum above 100 (554, including 28 with some shares
+   blank). =PartialShares= distinguishes an incomplete sum from a
+   complete one. Both share flags stay blank if no percentage was
+   reported. Never rescale conflicting answers.
+
+   =derivation_inputs('Niger::plantings::uncoded-16c')= gives 3,535
+   additional original positions lacking a crop, stand or percentage,
+   including six with a recorded parcel key. The raw =grappe= and
+   =menage= are source components. They do not establish a new
+   household or an ID walk (#2425). The accessor uses =t= and
+   =SourceObservation= only.
+
+*** Niger 2021–22 parcel checks
+    Compare the original cluster, household, field and parcel in
+    sections 16A and 16C. Both fieldwork groups use the same questions
+    (household forms pp. 70 and 81). The two crop lists agree on all
+    55 labels in this round. The comparisons are specific to this
+    country and wave. They preserve the original plot assignment.
+
+    =CropCountMismatch= compares the number of coded lines including
+    repeats to a positive integral 16A.07 after Yes to 16A.00.
+    =PrincipalCropAbsent= asks whether the 16A.08 code is absent from
+    every 16C.04 on the parcel. Each flag is blank if its comparison
+    is unavailable. All 5,723 matching keys have both comparisons.
+
+    | Positive check | Parcel keys | Crop lines | Households |
+    |----------------+-------------+------------+------------|
+    | Count differs | 1654 | 4027 | 694 |
+    | Principal absent | 867 | 965 | 590 |
+    | Either 16A comparison | 1865 | 4243 | 769 |
+    | Any of the three 16C checks | 683 | 3043 | 683 |
+    | Additional keys from 16A | 1204 | 1251 | 769 |
+    | Any of the five checks | 1887 | 4294 | 772 |
+
+    Every counted key is in the first fieldwork group. A household can
+    have several affected parcels. The two 16A checks add 89 previously
+    unflagged households. Twenty-two keys are caught only by the three
+    16C checks. In 691 households the parcel lists and total counts
+    agree but apparent surpluses on the highest numbered parcel offset
+    deficits on other parcels. No unique correction follows from this
+    pattern. Keep the source answers even on apparently consistent
+    parcels in those households.
+
+    =HouseholdPlotConflict= marks every crop line in a household where
+    any one of the five flags is True. Those 772 households have 4,377
+    lines, 83 beyond the 4,294 on directly flagged keys. Four keys
+    with nine lines have no 16A parcel match. The household flag is
+    True for seven of those lines through another parcel. The remaining
+    two share a household with three matched lines. All five have a
+    blank household flag because the two unmatched lines prevent a
+    full comparison. The six 16A-only keys supply no new crop lines.
+
+    For a sensitivity check, 2,953 parcel keys have multiple distinct
+    crops, all associated, with complete percentages summing to 100.
+    Thirty-four fail a comparison and three lack a 16A match. Requiring
+    a False household flag leaves 2,915 such keys and 7,704 lines. This
+    is a restriction for analysis only. Absence of an observed conflict
+    offers no guarantee of correct physical assignment. The implications
+    for harvests and plot yields are recorded in GH #2592.

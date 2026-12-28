@@ -689,8 +689,9 @@ Niger::crop_production::hh-crop-sale-single-row:
         repeats are dropped before anything here.
     - text: >-
         a sale of a crop on two or more lines is not allocated among them, since any split
-        would be invented, and that includes two lines of one crop on ONE plot (144 sales,
-        4,585,225 FCFA in 2021-22), whose plot is knowable and lost here.
+        would be invented. This includes multiple stated harvest quantities on one
+        recorded plot key (144 sales, 4,585,225 FCFA in 2021-22). The physical parcel
+        is uncertain. See GH #2592.
       basis: modelling-choice
       evidence: >-
         rulings @ligon 2026-11-03 and 2026-11-04, GH #843 option (d), GH #1457.  Nigeria's
@@ -1659,3 +1660,78 @@ Niger::panel_ids::panel-flag-same-number-linked:
     tests/test_gh2425_niger_panel_unlink.py re-derives them from the raw files.
   contents: 'Niger/_/CONTENTS.org, "2026-12-24 -- a household with nobody left from the 2018-19 list has its own id (GH #2425)"'
   since: '2026-12-24'
+
+Niger::plantings::occupied-area:
+  waves: ['2011-12', '2014-15']
+  columns: [CropAreaPlanted, SharedStandAreaHa, AreaInferredMissing, AreaWeakInference]
+  rule: >-
+    Preserve the original 2B.08. Divide usable square metres by 10,000 for
+    hectares of one pure crop or separately for the whole mixed stand. Leave
+    both blank on unknown systems or inferred missing answers. For 2011–12
+    withhold 999999 and 9998. For 2014–15 withhold 999999, 999998, 999 and
+    99, marking the last six cases separately as weaker evidence.
+  function: lsms_library.countries.Niger._.ecvma_plantings:derive_occupied_area
+  inputs: lsms_library.countries.Niger._.ecvma_plantings:inputs_occupied_area
+  raw_variables: [hid, as01qn, as02bq01, as02bq03, as02bq04, as02bq06,
+                  as02bq07, as02bq08, GRAPPE, MENAGE, EXTENSION, AS01BQ00,
+                  AS01Q01, AS01Q03, AS02BQ04, AS02BQ06, AS02BQ07, AS02BQ08]
+  assumptions:
+    - text: The form asks for square metres. A mixed answer covers the entire association.
+      basis: questionnaire
+      evidence: >-
+        ECVMA 2011 agricultural forms p. 19 and manual p. 81. ECVMA II
+        2014 agricultural form p. 16 repeats the question and its unit.
+    - text: >-
+        In 2014 the scope of a mixed answer follows the 2011 instruction.
+        The 2014 distribution supports this, including 2,601 of 3,043 complete
+        multi-crop mixed plots with a positive worked area repeating that
+        exact area on every line.
+      basis: derived-from-data
+      evidence: ECVMA II 2B.08 compared with 2A.05, December 2026.
+    - text: >-
+        The 349 excluded areas resemble missing codes. No producer codebook
+        establishes these exclusions. Real small plots remain possible,
+        especially on six 99s. Retain native amounts, zeros and the lone 9999.
+      basis: derived-from-data
+      evidence: >-
+        Contemporaneous parcel, worked and GPS area answers plus within-household
+        and local repetition. Counts and counterexamples in CONTENTS.org.
+  contents: 'Niger/_/CONTENTS.org, "Planting rosters (GH #2575)"'
+  since: '2026-12-28'
+
+Niger::plantings::no-planting-line:
+  waves: ['2011-12', '2014-15']
+  rows: 0
+  rule: >-
+    Leave out 517 No answers without crop, stand or occupied area. Keep and
+    flag the 15 contradictory lines in 2011 rainy-season 2B.
+  function: lsms_library.countries.Niger._.ecvma_plantings:no_planting_line
+  inputs: lsms_library.countries.Niger._.ecvma_plantings:inputs_no_planting_line
+  raw_variables: [hid, as01qn, as02bq01, as02bq03, as02bq04, as02bq06, as02bq07,
+                  as02bq08, as03bqa, as03bq01, as03bq03, as03bq04, as03bq05,
+                  as03bq07, as03bq08, GRAPPE, MENAGE, EXTENSION, AS01BQ00,
+                  AS01Q01, AS01Q03, AS02BQ04, AS02BQ06, AS02BQ07, AS02BQ08]
+  assumptions:
+    - text: >-
+        A No without crop detail supplies no crop observation. Other input
+        answers on ten dry-season forms remain available in cultivation_records.
+      basis: modelling-choice
+      evidence: ECVMA first visits, 2B and 3B in 2011–12 and 2B in 2014–15.
+  contents: 'Niger/_/CONTENTS.org, "Planting rosters (GH #2575)"'
+  since: '2026-12-28'
+
+Niger::plantings::uncoded-16c:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    Leave out 3,535 positions with no 16C crop code, stand or percentage.
+    Six have a plot key. Return the original coded evidence, excluding free text.
+  function: lsms_library.ehcvm_plantings:uncoded_16c
+  inputs: lsms_library.ehcvm_plantings:inputs_uncoded_16c
+  raw_variables: [grappe, menage, vague, s16cq02, s16cq03, s16cq04, s16cq07, s16cq08]
+  assumptions:
+    - text: A parcel answer alone does not supply an identifiable crop observation.
+      basis: modelling-choice
+      evidence: EHCVM 2021–22 sections 16A and 16C.
+  contents: 'Niger/_/CONTENTS.org, "Planting rosters (GH #2575)"'
+  since: '2026-12-28'

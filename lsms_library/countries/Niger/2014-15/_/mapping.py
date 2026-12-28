@@ -98,3 +98,9 @@ def food_security(df):
     score = items.eq(True).sum(axis=1)
     df['FIES_score'] = score.where(~all_na).astype('Int64')
     return df
+
+
+def plantings(frame):
+    """Niger 2014-15 stand and crop observations (GH #2575)."""
+    from lsms_library.countries.Niger._.ecvma_plantings import ecvma_from_yaml
+    return ecvma_from_yaml(frame, '2014-15')

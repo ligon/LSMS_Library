@@ -56,3 +56,9 @@ _CONSUMPTION_EVIDENCE = {
 def consumption(df):
     """Keep the four welfare series and the published household size."""
     return _melt_aggregates(df, **_CONSUMPTION)
+
+
+def plantings(frame):
+    """Niger 2011-12 stand and crop observations (GH #2575)."""
+    from lsms_library.countries.Niger._.ecvma_plantings import ecvma_from_yaml
+    return ecvma_from_yaml(frame, '2011-12')

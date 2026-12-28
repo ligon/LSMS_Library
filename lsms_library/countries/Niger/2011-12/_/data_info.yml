@@ -250,3 +250,21 @@ housing:
                 'moquette/ parquet ciré': Parquet
                 autre: Other
                 manquant: null
+
+# GH #2575. Check the declared questions against the complete numeric file
+# before matching value labels and keeping source positions. The hook
+# uses all declared files. Their sidecars enter the planting cache hash.
+plantings:
+    converted_categoricals: false
+    file: NER_2011_ECVMA_v01_M_Stata8/ecvmaas2b_p1.dta
+    dry: {file: NER_2011_ECVMA_v01_M_Stata8/ecvmaas3b_p1.dta}
+    idxvars:
+        i: hid
+    myvars:
+        as01qn: as01qn
+        as02bq01: as02bq01
+        as02bq03: as02bq03
+        as02bq04: as02bq04
+        as02bq06: as02bq06
+        as02bq07: as02bq07
+        as02bq08: as02bq08

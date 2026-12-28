@@ -662,3 +662,9 @@ from lsms_library.ehcvm_transfers import private_transfers as _transfers  # noqa
 def private_transfers(df):
     """Join the household questions to the numbered cash receipts (#2276)."""
     return _transfers(df, 'Mali', '2018-19')
+
+
+def plantings(frame):
+    """Mali 2018-19 stand and crop observations (GH #2575)."""
+    from lsms_library.ehcvm_plantings import ehcvm_from_yaml
+    return ehcvm_from_yaml(frame, 'Mali', '2018-19')

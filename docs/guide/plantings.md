@@ -27,6 +27,91 @@ on the harvest roster. From 2018–19, the Ethiopian `planting_obs`
 identifies a roster line by its number, which can differ from `CropCode`.
 Check both the label and the source question before linking crops.
 
+## Planting rosters in Burkina Faso, Mali and Niger
+
+Eleven waves contribute 173,212 crop lines, with 172,808 explicit
+pure or mixed stands and 93,911 percentages. None of the three surveys
+asks directly for whole-plot planted area. `PlotAreaPlanted` and `AreaUnit`
+stay blank. Use `dropna=False` when grouping by cluster to include
+69 lines in Burkina Faso and 146 in Niger outside the household samples.
+For 26,132 lines from 2018–19 the reference periods disagree across
+sources. The `season` key is `unknown_season` in these cases.
+
+`percent_planted` records the reported share of the parcel. A pure
+stand can legitimately skip this question. `BothStandTypes` identifies
+plots with both pure and mixed answers. `RepeatedCropCode` marks a
+repeated crop code. `SharesOver100` uses the sum of reported percentages,
+including incomplete groups. `PartialShares` identifies a missing
+percentage alongside a reported one. The library retains all the answers
+without rescaling them. Compare within the same survey, sample component,
+household, plot, season and visit.
+
+**Burkina Faso.** In 2014, the ordinal recorded in the crop file cannot
+identify the corresponding land record. In 2021–22 `SampleComponent`
+distinguishes 8,476 panel lines and 16,697 cross-section lines. The
+principal-crop list supplies names for codes 55, 58, 64 and 65 in both
+samples. `CropLabelSource` identifies these 588 answers.
+
+**Mali.** The two early surveys contribute 34,451 lines from the first
+visits. In 2014–15, a change report and the second roster identify five
+additional crops and one replacement. The six extra records have
+`Visit=2`. Keep the visits separate when computing shares. To inspect
+all follow-up answers, including repeat measurements, use
+`ll.Country("Mali").derivation_inputs("Mali::plantings::later-crop")`.
+Use `Source` to distinguish the first roster (1C), the changes (1D)
+and the revised roster (1E).
+
+**Niger.** The rainy-season interviews give 23,563 readings in square
+metres, including 887 zeros. `CropAreaReported` keeps the original numbers.
+`CropAreaPlanted` contains hectares for 3,810 pure stands.
+`SharedStandAreaHa` refers to a whole association on 19,384 mixed lines.
+Never add these repeated measurements across crops. Of the 349 readings
+flagged as inferred missing in `AreaInferredMissing`, six have weaker
+evidence (`AreaWeakInference`). Areas without a known planting system
+remain in the original unit. In 2011–12 distinguish the rains from the
+preceding dry season and keep dry-season subparcels separate.
+
+### Checking plot links in Niger in 2021–22
+
+Section 16C has 12,933 crop lines, including 38 extra copies of identical
+answers. Joining on household, plot and crop yields 15,761 pairs. To
+recover the individual source answers, use the original file position
+and exclude sales with only a farm-level key.
+
+```python
+import lsms_library as ll
+
+niger = ll.Country("Niger")
+planted = niger.plantings(waves=["2021-22"]).reset_index()
+production = niger.crop_production(waves=["2021-22"]).reset_index()
+harvest = production.loc[production.plot_id.ne("Farm-level")]
+pairs = planted.merge(
+    harvest, left_on="SourceObservation", right_on="production_obs",
+    how="outer", validate="one_to_one", indicator=True, suffixes=("", "_harvest")
+)
+assert len(pairs) == 12933 and pairs["_merge"].eq("both").all()
+```
+
+The source answers match one to one. Their [physical plot assignments
+are uncertain](https://github.com/ligon/LSMS_Library/issues/2592).
+On 554 reported plots the recorded shares exceed 100%, including 28
+with incomplete answers. A sum of 100% can also hide a mismatch.
+`CropCountMismatch` compares the number of coded lines with Section
+16A.07. `PrincipalCropAbsent` checks whether the principal code in 16A.08
+appears in the crop list. These two checks identify 1,204 additional
+plots beyond the 683 flagged within 16C.
+
+`HouseholdPlotConflict` marks 4,377 crop lines in all 772 affected
+households. Four plots lack both comparisons with 16A. One household
+has incomplete evidence and no confirmed conflict. Its five lines
+have a blank household flag. For a sensitivity check on this round use
+`planted.loc[planted.HouseholdPlotConflict.eq(False)]`. Passing the
+checks cannot establish the physical location of a crop.
+
+Use `derivation_inputs` to inspect 16C positions without a crop code.
+The keys are `Niger::plantings::uncoded-16c` and
+`Burkina_Faso::plantings::uncoded-16c`.
+
 ## Where crop stand and share are available
 
 **Ethiopia** asks about the crop stand and the percentage of the field
@@ -120,6 +205,9 @@ reads a saved assessment and can lag newly added surveys.
 
 | country | waves | source |
 |---|---|---|
+| Burkina Faso | 2014, 2018-19, 2021-22 | EMC Y and EHCVM 16C, crop stands and shares |
+| Mali | 2014-15, 2017-18, 2018-19, 2021-22 | EAC-I 1C, changes from 1D and 1E, 11C, and EHCVM 16C |
+| Niger | 2011-12, 2014-15, 2018-19, 2021-22 | ECVMA 2B and 3B, including rainy-season areas, and EHCVM 16C |
 | Ethiopia | 2011-12, 2013-14, 2015-16, 2018-19, 2021-22 | Post-planting Section 4, crop stand and percentage of the field |
 | Malawi | 2010-11, 2013-14, 2016-17, 2019-20, 2024-25 | G (rainy) and M (dimba), stand and coverage questions |
 | Uganda | 2005-06, 2009-10, 2010-11, 2011-12, 2013-14, 2015-16, 2018-19, 2019-20 | `AGSEC4A` (visit A), `AGSEC4B` (visit B): the area, the crop stand and the share |

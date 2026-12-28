@@ -6951,3 +6951,90 @@ that comparison.
 The maintainer retained the existing weights on 21 December.  This
 decision concerns Burkina Faso.  Senegal has separate issues at codes
 994 and 1000.
+
+* Planting rosters (GH #2575)
+
+=plantings()= keeps one observation per crop line regardless of the harvest.
+The plot key includes the household and wave. Use =season= for the
+agricultural period and =planting_obs= to distinguish the reported lines.
+=SourceObservation= is the release token used by #1360. It combines the
+declared source fingerprint with the zero-based position in the complete
+file. It contains no free text. Where =production_obs= uses that same token,
+it joins one-to-one to the corresponding crop line.
+
+| Wave and section | Lines | Pure | Associated | Unknown | Recorded percentages |
+|------------------+-------+------+------------+---------+----------------------|
+| 2014 Y | 31875 | 20813 | 10971 | 91 | 31849 |
+| 2018-19 16C | 15593 | 9712 | 5875 | 6 | 5875 |
+| 2021-22 16C Panel | 8476 | 6309 | 2167 | 0 | 2167 |
+| 2021-22 16C Cross_Section | 16697 | 12487 | 4210 | 0 | 4210 |
+
+=StandCode= and =Stand= preserve the original system and available label.
+Codes 1 and 2 give =intercropped= False and True. =percent_planted= is the
+reported share of this parcel occupied by the crop. No question supplies
+a whole-plot planted area. =PlotAreaPlanted= and =AreaUnit= stay blank.
+Answers on a parcel can overlap. =RepeatedCropCode= marks parcels with a
+repeated numeric code and =BothStandTypes= those with pure and associated
+answers. =SharesOver100= compares the sum of the recorded percentages with
+100. =PartialShares= marks a mix of percentages and blanks. Both share
+checks are blank where the parcel has no percentage. Count each parcel
+once per survey and sample for these checks. Never rescale the answers.
+
+** EMC 2014
+Use =emc2014_agri_caracteristiques_cultures.dta=, Y03, Y04B and Y05.
+Y00 and Y09A name 2014/15. A6 is 4 on 31,872 retained lines and 0 on
+three. =PassageCode= preserves both. The held passage-1 form gives no
+basis for treating the later pure-stand percentages as routed skips.
+Of 20,797 pure percentages, 688 differ from 100. Keep the one 110,
+the 90 missing stands and the unlabelled stand code 6.
+
+As in #824 the line number is Y01. Three household and Y01 pairs repeat,
+so qualify all six occurrences with their original positions. The crop
+file's Y02 ordinal remains distinct from the field and parcel numbers of
+the land file. The plot-area join stays held. Keep the 48 lines with =Y02= coded 99
+with =PlotOrdinal99= marked and exclude that ordinal from physical parcel
+totals. Of 424 recorded sums above 100, six are on that ordinal. Retain
+the 26 unknown crops, the four bare 50 codes and the 69 observations with
+no matching sample cluster. The 3,389 covers with no Y01 can be read via
+=derivation_inputs("Burkina_Faso::plantings::emc-covers")=.
+
+** EHCVM
+The numbered 16C rosters in =s16c_me_bfa2018.dta= and both versions of
+=s16c_me_bfa2021.dta= give field, parcel, crop, system and percentage in
+questions 02, 03, 04, 07 and 08. See the two 2018–19 workbooks,
+=S16c_Agri= H5 and I5, and the two 2021–22 questionnaires p. 85.
+The pure route skips 08. Preserve the four percentages below one in
+2018–19. They fall on two parcels, one with sum 1 and one with sum 100.
+The 2021–22 manual p. 127 expects a total of 100 across associated crops.
+One panel parcel exceeds 100. The two panel crop codes that repeat on the
+same parcel have different shares. The stand also differs in one case.
+
+Accept the original 16A.00 household answer as =PlantingScreen= on each
+line. In 2018–19 the workbooks direct No to section 17 (16A, C3). The
+release codes No as 0. Mark the six coded answers beside No with
+=ScreenConflict= and =OffRoute=. No stand or percentage was given there.
+The released campaign label is 2017/18, the second printed form says
+2018/19 and the Designer form points to 2018/19 in both groups (#1482).
+Use =unknown_season= throughout that wave as in #2211. The two
+=FieldworkGroup= values identify different households.
+
+In 2021–22 retain both samples with their existing namespaces (#1244).
+=SampleComponent= distinguishes Panel from Cross_Section. The R34 scope
+of =crop_production= and =plot_features= stays in force. No harvest
+amount or parcel area is needed here. There are 41 panel lines and 40
+cross-section lines with no 16A parcel match. Keep the household answer.
+The interviewer says the roster is incomplete on 171 panel lines and
+218 cross-section lines. =RosterComplete= preserves that indication.
+
+For the 588 lines with codes 55, 58, 64 or 65 use the principal-crop
+list in 16A.08 in both samples. =CropLabelSource= identifies its use.
+The 16C list ends at 55 Other. =planting_principal_2021= in
+=categorical_mapping.org= supplies cashew, sweet banana, soy and Other
+respectively. The existing #1723 display aliases still apply. Every
+principal 55, 58 and 64 has a matching crop code on its parcel. Of seven
+cross-section 58 entries, five also mention banana. The two uncertain
+ones are mixed and one lacks a 16A match. Retain their code. Keep all
+3,936 uncoded 16C positions, including one per sample with a parcel key,
+available via =derivation_inputs("Burkina_Faso::plantings::uncoded-16c")=.
+These positions use the original =grappe=, =menage= and sample component.
+The accessor returns numeric questions and the source token without names.
