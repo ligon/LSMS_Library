@@ -1,8 +1,11 @@
 """Ethiopia 2021–22 household Section 12C, separate from the holder harvest."""
+from importlib import import_module
+
 import pandas as pd
 import pytest
 
-from lsms_library import Country, Feature, derivations
+from lsms_library import Country, Feature
+from lsms_library.derivations import resolve_callable
 from lsms_library.local_tools import format_id, get_dataframe
 from lsms_library.paths import countries_root
 
@@ -15,7 +18,7 @@ DATA = countries_root() / 'Ethiopia' / WAVE / 'Data'
 
 
 def test_specific_written_unit_required():
-    derive = derivations.resolve_callable(HOOK + 'derive_written_square_metres')
+    derive = resolve_callable(HOOK + 'derive_written_square_metres')
     raw = pd.DataFrame({'s12cq02a': [72, 72, 72, 72, None],
                         's12cq02b': [11, 11, 11, 7, 11],
                         's12cq02b_os': [' Meter SQUARE ', 'square', None,
@@ -24,20 +27,18 @@ def test_specific_written_unit_required():
 
 
 def test_match_requires_the_crop_unit_and_size_and_keeps_other_out(monkeypatch):
-    convert = derivations.resolve_callable(HOOK + '_household_crop_kg')
+    convert = resolve_callable(HOOK + '_household_crop_kg')
     factors = pd.DataFrame({
         'crop_code': 410, 'unit_cd': [22, 22, 22, 900],
         'u': ['Crate Medium', 'Crate Medium', 'Crate', 'Other'],
         'KgFactor': [2., 3., 4., 5.], '_national': [True, False, True, True],
     })
-    resolve = derivations.resolve_callable
-
     def mock_resolve(spec):
         if spec.endswith(':_crop_cf_table'):
             return lambda wave: factors
-        return resolve(spec)
+        return resolve_callable(spec)
 
-    monkeypatch.setattr(derivations, 'resolve_callable', mock_resolve)
+    monkeypatch.setattr(import_module('lsms_library.derivations'), 'resolve_callable', mock_resolve)
     rows = pd.DataFrame({
         'CropCode': [410, 410, 411, 410, 410, 410, 411, 411],
         'UnitCode': [22, 22, 22, 23, 900, 22, 1, 3],
@@ -100,7 +101,9 @@ class TestHouseholdUnits:
         assert rows.Derivation.dropna().value_counts().to_dict() == {KEY: 3}
         assert rows.Derivation.notna().equals(interpreted.reindex(raw.index).notna())
         direct = unit.isin([1, 2])
-        assert direct.sum() == 179 and unit.between(3, 10).sum() == 892
+        # GH #2576's 892 includes the blank roster line among the local units.
+        assert direct.sum() == 179 and unit.between(3, 10).sum() == 891
+        assert unit.isna().sum() == 1
         expected = raw.s12cq02a.astype('Float64').where(direct)
         expected.loc[unit.eq(2)] /= 10_000
         assert rows.Area.equals(expected.fillna(interpreted))

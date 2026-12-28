@@ -8604,8 +8604,9 @@ exact match to =household_area_unit_text= after trimming and folding case.
 Two use English and one the transliterated equivalent (compare the
 [[https://justice.gov.et/wp-content/uploads/2025/02/%E1%8B%B0%E1%8A%95%E1%89%A5-%E1%89%81%E1%8C%A5%E1%88%AD-472-2012.pdf#page=14][bilingual gazette, PDF p. 14]]).
 Only those three have a =Derivation= key.  Its inputs include all 25 answers.
-A term for square alone gives no unit.  Keep 22 write-ins and all 892 local
-measurements out of hectares.  Wave 5 supplies no local land conversion file.
+A term for square alone gives no unit.  Keep 22 write-ins and all 891 local
+measurements out of hectares.  The other line has no area or unit.  Wave 5
+supplies no local land conversion file.
 In all, 137 households have some area in hectares.  Whole-field area gives
 no crop-specific yield on a mixed field.
 
