@@ -3413,11 +3413,12 @@ acres.  They are probably errors too, which is again an inference.
 | left out: pasture, fallow, bush, natural forest, by code | 1,792 | 1,759 |
 | left out: the same, by text | 5 | 2 |
 | lines served | 12,664 | 15,408 |
-| lines with an area | 12,570 | 15,351 |
+| lines with a farmer estimate | 12,570 | 15,351 |
+| lines with a GPS area | unasked | 12,667 |
 | lines on =unknown_plot= | 33 | 20 |
 | lines with =unknown_crop= | 40 | 54 |
-| plots with an area | 7,860 | 9,162 |
-| uneven plots (largest over twice the smallest) | 64 (37) | 129 (64) |
+| plots with a farmer estimate | 7,860 | 9,162 |
+| uneven farmer estimates (largest over twice the smallest) | 64 (37) | 129 (64) |
 | hectares, one value per even plot, areas under 20 | 2,177 | 2,373 |
 | even plots at 20 hectares or more | 1 | 2 |
 | largest area recorded, acres | 50 | 150 |
@@ -3428,17 +3429,33 @@ acres.  They are probably errors too, which is again an inference.
 What differs from the rounds after it:
 - /The question./  "What is the total area of this plot? (in acres)" (Q3, questionnaire pp. 6
   and 10), against "Total area of plot planted" in 2009-10 and 2010-11.
-- /Two areas at visit B./  The farmer's estimate (=a4bq3b=) is served: the five manuals below
-  ask for the holder's estimate.  The GPS area (=a4bq3a=) is not served.  It is on 12,667 of the 15,408
-  crop lines, 25 of them without an estimate.  On the 7,232 plots with both, GPS over farmer has
-  a median of 0.83 and quartiles of 0.52 and 1.26.
+- /Two areas at visit B (GH #2575)./  For the first season of 2005, Q3b (=a4bq3b=)
+  gives the farmer's estimate in =PlotAreaPlanted= and Q3a (=a4bq3a=) gives the GPS
+  measurement in =PlotAreaPlantedGPS=.  Both are whole-plot areas in hectares after
+  conversion from acres.  The GPS measurement here is an area.  The earlier note on
+  GPS in =cluster_features= concerns coordinates.
+
+  Of the 15,408 crop lines, 12,642 have both areas, 25 have GPS alone, 2,709 have only
+  the estimate and 32 have neither.  The form asks for two decimal places, but rounding
+  to that precision would change 29 readings, including eight below 0.01 acre and above
+  zero.  The table retains the stored precision and all 71 zeros, 57 beside a positive
+  estimate.  The 1,761 land-use lines left out of this visit carry another 1,357 readings.
+
+  Excluding =unknown_plot= leaves 9,181 plots.  Of the 7,297 with a GPS measurement,
+  144 have conflicting readings on different lines, three with both zero and a positive
+  value.  The farmer estimates disagree on 129 plots, including 67 with conflicting GPS
+  readings.  Choosing the first recorded value of each measure gives 7,232 positive
+  pairs but makes the comparison depend on file order.  Requiring a single distinct
+  recorded value of each measure gives 7,094 plots, 7,043 with both values positive.
+  Among those, GPS area divided by farmer area has a median of 0.83 and quartiles of
+  0.52 and 1.26.  See =docs/guide/plantings.md= for the comparison.
 - /No plot in the harvest./  =crop_production= has the round on =plot_id = 'Farm-level'=, so
   =plantings= and harvests join by household and crop only, on =(t, i, j, season)=.  Add up each side by
   household, crop and visit first: 5,564 of the 19,790 keys are on more than one roster line, and
   a plain merge counts a harvest once for each plot of the crop.
   11,910 of 12,664 lines find a harvest in visit A and 13,508 of 15,408 in visit B.  With the visits
   swapped only 9,032 and 10,776 do, so A and B mean the same visit in both tables.
-- /558 lines of visit B have lost their first half./  Crop, area, stand, share, crop manager and seed
+- /558 lines of visit B have lost their first half./  Crop, both areas, stand, share, crop manager and seed
   type are blank, but 534 answer whether manure, fertilizer and pesticide were used.  So
   something probably grew there.  They cover 465 plots, 332 of them with no other line, and there
   is nothing to serve.  The 7 lines of visit A are empty (one holds only a crop code, 1).

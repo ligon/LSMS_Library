@@ -3946,6 +3946,14 @@ Columns:
         answer.  On a pure stand the question is skipped, so `intercropped`
         tells a missing share from a pure stand; five visits of Uganda record
         100 on most pure stands.
+    PlotAreaPlantedGPS:
+      type: float
+      optional: true
+      note: |
+        GPS area of the whole plot in hectares (Uganda 2005-06, visit B).
+        Each crop line keeps its own reading, including zeros and differing
+        readings on the same plot. NA where unavailable. Compare separately
+        with the farmer's estimate in `PlotAreaPlanted`.
   assets:
     # Household totals (EthiopiaRHS 1989).  `Value` and `Purchase Price`, the
     # item-level amounts, are in `currency._DEFAULT_MONETARY`.

@@ -4439,12 +4439,13 @@ PLANTING_COLMAPS['2009-10'] = {
     visit: dict(hhid='HHID', parcel=f'a4{v}q2', plot=f'a4{v}q4', crop=f'a4{v}q6',
                 area=f'a4{v}q8', stand=f'a4{v}q7', share=f'a4{v}q9')
     for visit, v in (('A', 'a'), ('B', 'b'))}
-#: The area of visit B is the farmer's estimate.  The GPS area beside it
-#: (`a4bq3a`, visit B only) is not served.
+#: Visit B asks for both GPS and farmer areas. Keep the estimate in the
+#: same column as other visits and the independent reading alongside it.
 PLANTING_COLMAPS['2005-06'] = {
     visit: dict(hhid='HHID', parcel=f'a4{v}q1', plot=f'a4{v}q2', crop=f'a4{v}q5b',
                 area=area, stand=f'a4{v}q4', share=f'a4{v}q6', text=f'a4{v}q5a')
     for visit, v, area in (('A', 'a', 'a4aq3'), ('B', 'b', 'a4bq3b'))}
+PLANTING_COLMAPS['2005-06']['B']['area_gps'] = 'a4bq3a'
 PLANTING_COLMAPS['2010-11'] = {
     visit: dict(hhid='HHID', parcel='prcid', plot='pltid', crop='cropID',
                 area=f'a4{v}q8', stand=f'a4{v}q7', share=f'a4{v}q9')
@@ -4468,13 +4469,15 @@ _PLANTING_STAND = {1: False, 2: True}
 
 
 def _planting_lines(t, season, df, cm):
-    """One roster's lines: keys, crop code and the three answers, as recorded."""
+    """Read a roster's keys, crop code and planting answers as recorded."""
     column = {k: _require(df, name, f'plantings {t}/{season}', k) for k, name in cm.items()}
     hh = _format_agsec_hhid(column['hhid'], t)
     parcel, plot = (column[k].apply(format_id) for k in ('parcel', 'plot'))
     return pd.DataFrame({
         'i': hh, 'plot_id': _plot_key(hh, parcel, plot), 'code': _to_int_code(column['crop']),
         **{k: pd.to_numeric(column[k], errors='coerce') for k in ('area', 'stand', 'share')},
+        # Keep the stored precision through the acre conversion (#2575, ledger §2).
+        'area_gps': pd.Series(column.get('area_gps', pd.NA), index=hh.index, dtype='Float64'),
         'text': (column['text'].astype('string').str.strip().str.lower()
                  if 'text' in column else pd.NA)})
 
@@ -4493,7 +4496,7 @@ def planting_lines_left_out(t, season, lines):
     if (t, season) in _PLANTING_UNLISTED_CODES:
         crop = known
     return {'empty-lines-left-out':
-                ~crop & lines[['area', 'stand', 'share']].isna().all(axis=1),
+                ~crop & lines[['area', 'area_gps', 'stand', 'share']].isna().all(axis=1),
             'land-use-lines-left-out': lines['code'].isin(_PLANTING_LAND_USE) | (
                 (~known | lines['code'].isin((0, _PLANTING_OTHER_CROP)))
                 & lines['text'].isin(_PLANTING_LAND_USE_TEXTS))}
@@ -4552,6 +4555,7 @@ def plantings_for_wave(t, rosters, colmap, source_refs=None):
             'AreaUnit': pd.Series('acres', index=lines.index, dtype='string'),
             'intercropped': lines['stand'].map(_PLANTING_STAND).astype('boolean'),
             'percent_planted': lines['share'].astype('Float64'),
+            'PlotAreaPlantedGPS': lines['area_gps'] * HECTARES_PER_ACRE,
             '_row': row}))
     out = pd.concat(pieces, ignore_index=True)
     index = ['t', 'i', 'plot_id', 'j', 'season', 'planting_obs']

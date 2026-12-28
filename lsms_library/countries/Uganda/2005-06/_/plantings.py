@@ -3,8 +3,8 @@
 
 One row per line of the plot-crop roster of each visit, with the planted area
 of the plot (Q3, in hectares), the crop stand (Q4) and the crop's percent of the plot
-(Q6), as recorded.  Visit B asks the area twice: Q3b, the farmer's estimate, is served
-and Q3a, by GPS, is not.  See uganda.plantings_for_wave.
+(Q6), as recorded.  Visit B keeps Q3b, the farmer's estimate, in PlotAreaPlanted
+and Q3a, the GPS measurement, in PlotAreaPlantedGPS. See uganda.plantings_for_wave.
 """
 import sys
 sys.path.append('../../_/')
