@@ -61,6 +61,33 @@ and preservation of survey-specific responses on 28 December 2026.
 
 ### Phase 3 — verification
 
-Verify the original country tables, single-wave calls, reversed country order,
-missing columns, every provider wave and the undeclared cells. Confirm the
-unchanged Uganda examples and source-line results in the country tests.
+- `feature._harmonize_country_frame` (module helper, §2). The first country
+  implementations exposed typed blank area columns. The combined call
+  dropped both when no contributor had a whole-plot answer. Keeping just
+  these two columns for `plantings` preserves the shared schema. The
+  unrelated blank-column fixture still emits a warning and drops the
+  extra field. Each single-country test also passes through `Feature`.
+- `Country.plantings` and `Feature("plantings")` (§§1–4). Empty-cache reads,
+  repeat calls, single-wave slices and both orders of the three surveys
+  gave the same keys and values. The 448,608 observations comprise
+  120,645 in Ethiopia, 161,956 in Malawi and the original 166,007 in
+  Uganda. The Uganda table matched the control digest, including every
+  previous field. Normalise index order for the country comparison. Check
+  membership both ways before aligning string IDs to allow pandas to
+  represent the same ID with either nullable or ordinary strings.
+- `build_matrix` and `feature_vocabulary` (§§2,5). Live declarations cover
+  five Ethiopian, five Malawian and eight Ugandan rounds. Malawi 2004–05
+  has no planting roster. The vocabulary adds an undeclared cell for
+  each of the 35 other configured countries at this point. All unrelated
+  cells agree with the vocabulary entry disabled. No saved assessment
+  or human review changed.
+- `scan.phase1a_country_sanity`, `phase1b_assembly` and
+  `phase1c_comparability`. Four checks passed and the audit recorded
+  26 warnings, including the same 16 Uganda quantity warnings as the
+  control. Survey clusters, structural blanks, constants and pooling
+  remain visible. No failures or errors.
+- Country and wave hashes (§§2,4). All existing changes are in Ethiopia
+  and Malawi, affecting 69 country and 378 wave entries. The two new
+  country registrations add eleven potential wave keys. No common
+  build-transform fingerprint changed. The strict API audit and the
+  rendered guide checks passed.
