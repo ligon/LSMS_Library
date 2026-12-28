@@ -242,15 +242,34 @@ def test_module_h_is_one_row_per_household(wave):
 # wherever the module was not administered to the whole sample — 2016-17 and
 # 2019-20 build the cross-sectional half only.
 EXPECTED_HOUSEHOLDS = {
-    # 2024-25 (GH #1275, R24 a): IHS6 plus the retained IHPS households; the
-    # 12 households whose plots record no area at all are not served.
+    # 2024-25 (GH #1275) includes 12 households with Module D answers
+    # whose plots have no recorded area. Check both sets separately below.
     'plot_features': {'2010-11': 10126, '2013-14': 3061,
-                      '2016-17': 11536, '2019-20': 11135, '2024-25': 11004},
+                      '2016-17': 11536, '2019-20': 11135, '2024-25': 11016},
     'food_coping': {'2010-11': 12271, '2013-14': 3999,
                     '2016-17': 12447, '2019-20': 11432},
     'months_food_inadequate': {'2010-11': 12271, '2013-14': 4000,
                                '2016-17': 12447, '2019-20': 11434},
 }
+
+
+def test_2024_plot_households_with_and_without_area(malawi):
+    """#1275 keeps the former Module C coverage and adds the D-only answers."""
+    plots = malawi.plot_features().xs('2024-25', level='t').reset_index()
+    area = plots.loc[plots['Area'].notna()]
+    blank = plots.loc[plots['Area'].isna()]
+    assert len(area) == 21624 and area['i'].nunique() == 11004
+    assert len(blank) == 30 and blank['i'].nunique() == 24
+    assert blank.loc[~blank['i'].isin(area['i']), 'i'].nunique() == 12
+    assert blank[['AreaUnit', 'AreaSelfReported']].isna().all().all()
+    for name, total, added in [
+            ('Fallow', (131, 21521, 2), (0, 30, 0)),
+            ('ErosionProtection', (8757, 12741, 156), (14, 15, 1)),
+            ('Irrigated', (209, 21202, 243), (0, 29, 1))]:
+        for data, want in [(plots, total), (blank, added)]:
+            s = data[name]
+            got = (s.eq(True).sum(), s.eq(False).sum(), s.isna().sum())
+            assert got == want, name
 
 
 @pytest.mark.parametrize('table', sorted(EXPECTED_HOUSEHOLDS))
