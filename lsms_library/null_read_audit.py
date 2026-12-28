@@ -33,10 +33,10 @@ one level and no single probe sees them all:
   Peru, Ghana -- *including in columns nothing has asked for yet*, which is the
   point: a wave is usually mis-parsed before anyone wires it.
 * **Site B** (:func:`audit_declared_columns`, called from
-  ``Country._finalize_result``) sees the DELIVERED table.  It catches Niger,
-  which Site R is structurally blind to: Niger 2014-15's ``data_info.yml``
-  declares no ``Latitude`` at all, so no read ever produces it -- the column
-  materialises as NaN in the cross-wave concat.
+  ``Country._finalize_result``) checks the delivered table. For example,
+  Niger 2014-15's ``data_info.yml`` declares no ``Latitude``. The column
+  appears with missing values when combining the waves. Site B would
+  report this without the documented exception in ``_/absent_columns.yml``.
 
 This mirrors GH #323's Site 1 / Site 2 split deliberately: one learnable shape
 beats two.  Same warn-by-default, same own-lever strict mode, same report dict,
@@ -77,11 +77,10 @@ REQUIRED declared column 100% null in SOME wave's ``t`` slice         86
 of Uganda sees 5), is a work queue, not a firehose -- and several are plainly
 real: ``GhanaLSS/sample/weight`` and ``panel_weight`` are empty in four of six
 waves, so that country has been served without sampling weights.  Others are
-legitimate (Niger 2014-15 ``Latitude``; see the note in
-:func:`audit_declared_columns`).  Deliberately no allowlist: a known-legitimate
-cell stays loud until the config can say so, for the reason
-``country._grain_strict`` gives -- an allowlist is the same disease with a
-registry.
+legitimate. Since GH #2281, a country can document that a specific round
+omitted a question or withheld the field from its release. Site B requires
+both the status and its evidence to suppress that cell. Other rounds and
+columns remain subject to the check.
 
 WHAT THIS DOES NOT DO.  It does not change returned data -- not one value, not
 one dtype.  It is a reporting layer, which is why its own edits are exempt from
