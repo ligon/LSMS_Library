@@ -1924,9 +1924,12 @@ def sale_kg_check(crop_disposition: pd.DataFrame, *, country: str | None = None)
     that are compared with a ratio other than 1.
     """
     from . import quantity_audit as qa
+    from ._pooled import country_codes, has_country
     from .crop_disposition_uses import ATTRS_KEY as USES_KEY
     from .derivations import MULTI_SEP
     df = crop_disposition
+    if isinstance(df, pd.DataFrame) and has_country(df):
+        country_codes(df, 'sale_kg_check')
     flat = df.reset_index()
     missing = {'t', 'i', 'use', 'u', 'Quantity', 'Quantity_kg', 'Response'} - set(flat.columns)
     if missing:
@@ -2214,7 +2217,13 @@ def gross_output_check(crop_disposition: pd.DataFrame,
     :class:`GrossOutputNotBuiltWarning` names the country.  A frame holding only
     such countries gives a result with no rows and the usual columns.
     """
+    from ._pooled import country_codes, has_country
+
     df = crop_disposition
+    if has_country(df):
+        country_codes(df, 'gross_output_check')
+    if isinstance(crop_production, pd.DataFrame) and has_country(crop_production):
+        country_codes(crop_production, 'gross_output_check')
     if 'ValuationSource' not in df.columns:
         raise GrossOutputCheckError(
             "gross_output_check needs a valued frame: "

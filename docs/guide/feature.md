@@ -373,9 +373,12 @@ default the transform does not fill a missing condition from the other
 field. A match on `unknown_condition` is not evidence that the sale and
 harvest states agree. If there is no usable sale price in the row's
 item-key group, even the national fallback leaves its price missing. On
-data pooled by `Feature`, keep countries separate. The transform adds a
-carried wave key (`t`) by default, but does not automatically add
-`country`.
+data pooled by `Feature`, the transform automatically stratifies by both a
+carried wave key (`t`, unless `pool_waves=True`) and `country`. Passing
+`pool_countries=True` (for frames already converted to a common currency or
+numeraire) keeps sub-national `geo_levels` (`v`, `District`, `Region`)
+scoped within each `country` while pooling only the top fallback rung across
+countries.
 
 Pooling sales by their own state is an explicit option, `donor_keys`
 ([#1698](https://github.com/ligon/LSMS_Library/issues/1698), ruled
@@ -1013,8 +1016,9 @@ Most tables declared in a country's `data_scheme.yml` can be used with
 
 Household ids, wave labels, units and prices are local to a country. `lsms_library.transformations`
 treats a frame that has a `country` index level (or column) accordingly: the result for each country
-is what a call on that country's own table gives, with `country` in the index. That holds for a
-frame with one country too: `Feature(...)(['Mali'])` keeps its `country` level.
+is what a call on that country's own table gives. Reducers return `country` as their leading index
+level (even on a one-country `Feature(...)(['Mali'])` slice), whereas row-aligned transforms
+preserve the input frame's index unchanged while partitioning within each `country`.
 
 ```python
 labour = ll.Feature('plot_labor')(['Ethiopia', 'Malawi', 'Nigeria'])
@@ -1024,8 +1028,25 @@ days.xs('Malawi', level='country')         # Malawi's own totals
 
 | On a frame of several countries | Functions |
 |---|---|
-| Each country on its own | the labour totals, `farm_size`, `nb_plots`, `yield_kg`, `harvest_kg`, `harvest_kg_factors`, `sold_kg_factors`, `nitrogen_kg`, `seed_kg`, `fertilizer_rate`, `gross_crop_revenue`, `crop_diversity`, `median_price_valuation`, `tlu`, `livestock_engaged`, `livestock_sales_value`, `roster_to_characteristics`, `dependency_ratio`, `rcsi`, `hdds`, `fcs`, `asset_index`, `food_acquired_valued`, `food_expenditures_from_acquired`, `food_kg_factors`, `food_quantities_from_acquired`, `food_prices_from_acquired` |
-| Refused with a `ValueError` | `panel_attrition`, `farm_participation.disagreements`, `cluster_agreement.count_agreement`, `population_pyramid` (unless `by='country'`), `lorenz_curve` (unless `by='country'`, with one row per household and no id shared by two countries), `food_audit.valuation_support`, `food_audit.purchase_influence`, `prepare_demand_inputs`, `conversion_to_kgs` |
+| Each country on its own | the labour totals, `farm_size`, `nb_plots`, `yield_kg`, `harvest_kg`, `harvest_kg_factors`, `sold_kg_factors`, `nitrogen_kg`, `seed_kg`, `fertilizer_rate`, `gross_crop_revenue`, `crop_diversity`, `median_price_valuation`, `tlu`, `livestock_engaged`, `livestock_sales_value`, `roster_to_characteristics`, `dependency_ratio`, `rcsi`, `rcsi_phase`, `hdds`, `fcs`, `asset_index`, `anthropometry_zscores`, `food_acquired_valued`, `food_expenditures_from_acquired`, `food_kg_factors`, `food_quantities_from_acquired`, `food_prices_from_acquired` |
+| Refused with a `ValueError` | `panel_attrition`, `farm_participation.disagreements`, `cluster_agreement.count_agreement`, `population_pyramid` (unless `by='country'` or `by=('country', [c1, c2])`), `lorenz_curve` (unless `by='country'`, or `pool_countries=True` on a single verified shared currency), `food_audit.valuation_support`, `food_audit.purchase_influence`, `prepare_demand_inputs`, `conversion_to_kgs` (unless `pool_countries=True`) |
+
+- **Opt-in cross-country pooling (`pool_countries=True`).** By default (`pool_countries=False`),
+  the cross-household estimators `food_kg_factors`, `food_acquired_valued`,
+  `median_price_valuation`, and `asset_index` partition by `country`, while
+  `conversion_to_kgs` and `lorenz_curve` refuse multi-country frames (unless
+  `lorenz_curve` draws separate curves with `by='country'`). All six accept
+  `pool_countries=True` when cross-country pooling is explicitly intended:
+  - `conversion_to_kgs` and `food_kg_factors` cancel local currency within each `(country, t, ...)`
+    baseline before pooling dimensionless `kg/unit` ratios across countries (`conversion_to_kgs`
+    defaults to `index=['t', 'm', 'i']`, so pass `index=['t', 'i']` on food frames without a market
+    level `m`; under `pool_countries=True`, `food_kg_factors` requires shared rather than
+    `{country: ...}` `unit_kg`/`no_kg` declarations and emits whole-frame `attrs`).
+  - `food_acquired_valued` and `median_price_valuation` keep household keys `(country, i)` and
+    sub-national rungs (`v`, `District`, `Region`) scoped within each `country`, pooling only the top
+    fallback rung across countries (callers must supply comparable monetary units, e.g. via `numeraire=`).
+  - `asset_index` computes within-wave PCA across pooled `(country, t, i)` households after applying
+    the per-country absent-`Quantity` and absent-`Value`/`value_col` ownership rule.
 
 - **A table you pass beside the frame must say whose it is.** A price Series (`livestock_sales_value(price=)`)
   or a geography (`geo=`) needs a `country` index level when the frame holds several countries.

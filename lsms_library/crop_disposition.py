@@ -356,6 +356,9 @@ def ehcvm2_answers(lab, num, *, quantity, units, conditions, condition_labels, c
 
 def summary(df: pd.DataFrame) -> pd.DataFrame:
     """Rows by ([country,] t, use, Response): the measurement the CONTENTS entries quote."""
+    from ._pooled import country_codes, has_country
+    if isinstance(df, pd.DataFrame) and has_country(df):
+        country_codes(df, 'crop_disposition.summary')
     flat = df.reset_index()
     by = [n for n in ('country', 't', 'use', 'Response') if n != 'country' or n in flat]
     return flat.groupby(by).size().unstack('Response', fill_value=0)
