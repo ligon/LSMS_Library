@@ -1369,9 +1369,56 @@ plus the Module G seed block of =plot_inputs=.
 move to =Cowpea (Khobwe)= with unchanged wave totals.  Expect =crop_diversity='s
 count basis to change only where a household now grows two named crops.
 
-*Left as they are*: the =NSEULA= lines on codes 42 and 46 keep their codes' labels,
-like the six =COWPEAS= lines on coded crops.  The 8 =MSEWULA= lines stay =Other=, as do
-the 2016-17 XS =COWPEAS(NSEULA)= in Module D and any =NSEULA= in a Module D text.
+*At the December 2 checkpoint* the =NSEULA= lines on codes 42 and 46 kept
+their codes' labels, like the six =COWPEAS= lines on coded crops.  The
+eight =MSEWULA= lines and the 2016-17 XS =COWPEAS(NSEULA)= in Module D
+were still =Other=.  The decision below revisits just those two matches.
+
+* 2026-12-27 -- Two historical cowpea inferences on code 48 (GH #1724)
+
+The registered =cowpea-from-crop-text= rules for =crop_production= and
+=plot_inputs= now accept two more exact matches after the existing
+normalisation (strip, collapse whitespace, uppercase).
+
+- *IHS3, 2010-11 Full_Sample.*  Eight lines in six households have
+  =MSEWULA= in the line's own G48 field =ag_g0d_os=.  All six H48 and
+  five available I48 entries use the previously accepted name =NSEULA=.
+  No household in this set has a competing G48 name.  This supports a
+  local inference for these responses.  Neither H nor I supplies the
+  name of any G line.
+- *IHS4, 2016-17 Cross_Sectional.*  One =COWPEAS(NSEULA)= in
+  =ag_d20_oth= passes the original single-text rule.  The complete
+  household, garden and plot key has one D row, one Other text in the
+  first field, one D48 slot and one G48 line.  The agriculture form
+  (p. 17, D59) and code 5 of both D59 dictionaries corroborate the
+  cover-crop vocabulary.  The crop on this plot comes from D20.
+  The panel uses a separate household namespace and has no such rule.
+
+All nine G lines have positive harvest and planted-seed answers.  Their
+display label changes from =Other= to =Cowpea (Khobwe)= and each table
+records its existing derivation key.  The code, variety, quantity, unit,
+condition, seed position and sale assignment stay unchanged.  No sale
+or reported harvest value moves.  The household-crop sales rule still
+requires agreement of all harvest labels on the same native code.
+
+The 2010-11 text inputs now have 242 lines (157 + 77 + 8).  The 2016-17
+inputs have 303 (239 IHS4 + 64 IHPS).  The 2019-20 inputs keep 697.
+Standalone =NSEULA= in D, variety text, ordinary crop codes, multiple
+write-ins and code 49 stay outside these inferences.  The 22 retained
+IHPS 2024 G49 plots remain unresolved under R41.
+
+*Consequences for estimates.*  The eight IHS3 harvest masses move from
+=Other= to the named crop.  The IHS4 line has no mass under the default
+conversion.  Totals in kilograms, seed mass per plot, reported crop
+revenue and the count and sale-value diversity indices are unchanged.
+For an example of sensitivity to price groups, take each wave separately,
+use =harvest_kg_factors= with defaults for line quantities in kg and
+=median_price_valuation= with geography =['v']=, national fallback and
+minimum ten donors.  In 2010-11 the sum of imputed values rises by
+2,521.29 MWK grouping by crop.  Adding harvest condition to the item key
+gives zero change.  Using =Condition_sold= for the donors' condition
+instead gives a rise of 1,110 MWK.  All three differences are zero in
+2016-17.  These are example estimates.  No reported value changes.
 
 * 2026-11-13 -- GH #1228 later waves: the season, the Module D join, and the registered relabel
 
@@ -1473,7 +1520,7 @@ text =COWPEAS=; no other spelling on code 48).  These are the checkpoint's 238 /
 =SESAME=, =CASSAVA=, =NKHUNGUDZU=, =CHITOWE=, =CUCUMBER=, ...).
 
 Text naming cowpea that the rule leaves =Other=:
-- 2016-17 XS: one =COWPEAS(NSEULA)= (a local name in the text; not on the exact list).
+- 2016-17 XS: one =COWPEAS(NSEULA)= (added on 2026-12-27, GH #1724).
 - 2016-17 Panel: one =COWPEAS= on a D row with no code-48 slot.
 - 2019-20 XS: 25 of the 27 two-text plots name cowpea.  =ag_d20_oth=, code 48's own text,
   does on 15 of them (2 also in =ag_d20b_oth=), and =ag_d20b_oth= alone on 10.  The
@@ -1623,11 +1670,12 @@ its probe re-run at =51a918684= (job 41276124) finds the same single part.  So a
 edit to =_dvc_working_directory= re-warms every Malawi table.  An earlier version of this
 entry named five helpers, which was wrong.
 
-*Left as they are, for a decision* (none is in the ruling):
+*Left for a decision under the November 13 ruling*
 - the 15 two-text 2019-20 XS plots whose =ag_d20_oth= says cowpea;
 - the 10 whose =ag_d20b_oth= alone does, which would name a code-49 line, itself dropped;
 - the 41 =COW PEAS= code-49 lines;
-- the one =COWPEAS(NSEULA)=, and the one =COWPEAS= on a D row without a code-48 slot;
+- the one =COWPEAS(NSEULA)= (admitted on 2026-12-27) and the one
+  =COWPEAS= on a D row without a code-48 slot;
 - 2013-14, which holds no text.
 
 *2024-25 (IHS6 / IHPS 2024), measured and NOT relabelled* (outside the ruling).
@@ -3128,8 +3176,8 @@ sales from plot-crop harvests.  2010 I has its own =ag_i0b_os= "Crop Code
 condition; the existing sale reducer is unchanged.
 
 Food labels attest =khobwe= as cowpea, not an independent equivalence for
-=NKHOBWE=.  NKHOBWE, NSEULA and MSEWULA remain unassigned (/2026-12-02:/ except 2010-11 own-text
-NSEULA on code 48, top of file).  No synthetic crop
+=NKHOBWE=.  For later exceptions on code 48 see the 2026-12-02 and
+2026-12-27 entries on NSEULA and MSEWULA above.  No synthetic crop
 code is reserved: absence from a label dictionary is not absence from raw
 codes or factor keys.  D identity/reference period, I routing, local names
 and namespace choices remain human-review questions on #1228.

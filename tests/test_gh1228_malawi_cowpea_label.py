@@ -6,9 +6,9 @@ on the row (``ag_g0d_os``; ruling 2026-11-04, the smallest step).  2016-17 / 201
 carry it in Module D question 20's "Other Crop" text; the ruling of 2026-11-12
 ("Join D, single-text only") names a line from D only where its plot has exactly
 one text, and a code-48 sale follows the household's lines.  2013-14 (no text
-held) and the local names stay 'Other', with one exception (ruling 2026-12-01):
-exactly NSEULA on code 48 in 2010-11's own Module G text, ``ag_g0d_os``, is
-cowpea; the Module D route never admits it.
+held) stays 'Other'. In 2010-11 only, G48's own ``ag_g0d_os`` also admits
+NSEULA (2026-12-01) and MSEWULA (2026-12-27). The 2016-17 cross-section
+admits COWPEAS(NSEULA) only through the single-text D20 rule (#1724).
 
 Static synthetic tier, plus a source-gated tier whose oracles read Modules G and
 D directly.
@@ -139,7 +139,7 @@ def test_nseula_on_code_48_in_the_own_g_text_is_cowpea(malawi):
 
 @pytest.mark.parametrize('code, text, named', [
     (48, ' nseula ', True),            # the existing normaliser, nothing looser
-    (48, 'MSEWULA', False),            # not a spelling variant (ruling 2026-12-01)
+    (48, 'MSEWULA', True),             # IHS3's own G48 only (#1724, 2026-12-27)
     (48, 'NKHOBWE', False),
     (48, 'COWPEAS(NSEULA)', False),    # exact strings only
     (48, 'NSEULA BEANS', False),
@@ -196,7 +196,8 @@ def test_an_nseula_line_takes_its_sale_and_the_key(malawi):
 @pytest.mark.parametrize('texts, expected', [
     (['NSEULA', 'NSEULA'], LABEL),     # every code-48 line of the household is cowpea
     (['NSEULA', 'COWPEAS'], LABEL),
-    (['NSEULA', 'MSEWULA'], 'Other'),  # they disagree: the table's label
+    (['NSEULA', 'MSEWULA'], LABEL),    # two admitted names on IHS3 G48
+    (['NSEULA', 'NKHOBWE'], 'Other'),  # still disagree: the table's label
 ])
 def test_a_farm_level_sale_follows_the_households_own_g_lines(malawi, texts, expected):
     g = _own([48, 48], texts)
@@ -205,20 +206,22 @@ def test_a_farm_level_sale_follows_the_households_own_g_lines(malawi, texts, exp
     out = malawi.assemble_crop_production('2010-11', [h], _sale(malawi, [48]))
     plots = out[out.index.get_level_values('plot_id') != malawi.FARM_LEVEL]
     assert sorted(plots.index.get_level_values('crop')) == sorted(
-        LABEL if t in ('NSEULA', 'COWPEAS') else 'Other' for t in texts)
+        LABEL if t in ('NSEULA', 'COWPEAS', 'MSEWULA') else 'Other' for t in texts)
     farm = out.xs(malawi.FARM_LEVEL, level='plot_id')
     assert farm.index.get_level_values('crop').tolist() == [expected]
     assert farm['Value_sold'].tolist() == [100.0]
 
 
-def test_the_seed_row_of_an_nseula_line_carries_the_label_and_key(malawi):
+@pytest.mark.parametrize('wave,middle', [(None, 'Other'), ('2010-11', LABEL)])
+def test_the_seed_row_of_an_nseula_line_carries_the_label_and_key(malawi, wave, middle):
     g = _own([48, 48, 48], ['NSEULA', 'MSEWULA', 'COWPEAS'])
     seed = malawi._seed_block(g, hhid='hhid', plotkey='plotkey', cropcode='code', qty='seed',
-                              unit='seed_u', crop_text=OWN, source_ref='dvc:invented:hash',
+                              unit='seed_u', t=wave, crop_text=OWN, source_ref='dvc:invented:hash',
                               source_half='invented', row_positions=[0, 1, 2])
     out = malawi.assemble_plot_inputs('2010-11', [seed]).reset_index()
-    assert out['crop'].tolist() == [LABEL, 'Other', LABEL]
-    assert out['Derivation'].astype('string').fillna('').tolist() == [SEED_KEY, '', SEED_KEY]
+    assert out['crop'].tolist() == [LABEL, middle, LABEL]
+    assert out['Derivation'].astype('string').fillna('').tolist() == [
+        SEED_KEY, SEED_KEY if middle == LABEL else '', SEED_KEY]
     assert out['Quantity'].tolist() == [2.0, 2.0, 2.0]
 
 
@@ -307,7 +310,7 @@ def test_a_g_line_without_a_d_row_or_key_keeps_no_text(malawi):
 @pytest.mark.parametrize('texts, expected', [
     (['COW PEAS'], LABEL), (['  cowpeas '], LABEL),
     (['NKHOBWE'], 'Other'), (['NSEULA'], 'Other'), (['MSEWULA'], 'Other'),
-    (['COWPEAS(NSEULA)'], 'Other'),       # a local name in the text: not on the exact list
+    (['COWPEAS(NSEULA)'], 'Other'),       # the IHS4 inference excludes 2019-20
     (['MUCUNA'], 'Other'), (['COW PEAS', 'CUCUMBER'], 'Other'),
 ])
 def test_the_harvest_line_takes_the_d_text_label(malawi, texts, expected):
@@ -377,6 +380,68 @@ def test_the_seed_line_takes_the_same_d_text_label(malawi):
     out = malawi._seed_block(g, hhid='hhid', plotkey='plotkey', cropcode='crop_code', qty='seed',
                              unit='seed_u', t='2019-20', crop_text=malawi.D20_TEXT_COL)
     assert out['crop'].tolist() == [LABEL]
+
+
+@pytest.mark.parametrize('wave,column,code,text,expected', [
+    ('2010-11', OWN, 48, ' msewula ', True),
+    ('2010-11', OWN, 48, 'MSEWULA BEANS', False),
+    ('2010-11', OWN, 46, 'MSEWULA', False),
+    ('2010-11', 'ag_i0b_os', 48, 'MSEWULA', False),
+    ('2010-11', 'ag_h0b_os', 48, 'MSEWULA', False),
+    ('2016-17', OWN, 48, 'MSEWULA', False),
+    (None, OWN, 48, 'MSEWULA', False),
+])
+def test_ihs3_inference_needs_own_g48(malawi, wave, column, code, text, expected):
+    g = _g([code], [text]).rename(columns={'text': column})
+    args = dict(hhid='hhid', plotkey='plotkey', cropcode='code', t=wave, crop_text=column)
+    harvest = malawi._harvest_block(g, qty='q', unit='unit', **args)
+    seed = malawi._seed_block(g, qty='seed', unit='seed_u', **args)
+    for frame in (harvest, seed):
+        assert bool(frame[malawi._CROP_TEXT_WITNESS].iloc[0]) is expected
+        assert bool(frame['crop'].iloc[0] == LABEL) is expected
+
+
+@pytest.mark.parametrize('wave,prefix,texts,slots,gcodes,drows,expected', [
+    ('2016-17', 'cs-17-', [' cowpeas(nseula) '], [48], [48], 1, True),
+    ('2016-17', 'cs-17-', [], [48], [48], 1, False),
+    ('2016-17', '', ['COWPEAS(NSEULA)'], [48], [48], 1, False),
+    ('2019-20', 'cs-17-', ['COWPEAS(NSEULA)'], [48], [48], 1, False),
+    ('2016-17', 'cs-17-', ['NSEULA'], [48], [48], 1, False),
+    ('2016-17', 'cs-17-', ['MSEWULA'], [48], [48], 1, False),
+    ('2016-17', 'cs-17-', ['COWPEAS (NSEULA)'], [48], [48], 1, False),
+    ('2016-17', 'cs-17-', ['COWPEAS(NSEULA)', 'Other'], [48, 49], [48], 1, False),
+    ('2016-17', 'cs-17-', ['', 'COWPEAS(NSEULA)'], [48], [48], 1, False),
+    ('2016-17', 'cs-17-', ['COWPEAS(NSEULA)'], [49], [48], 1, False),
+    ('2016-17', 'cs-17-', ['COWPEAS(NSEULA)'], [48], [49], 1, False),
+    ('2016-17', 'cs-17-', ['COWPEAS(NSEULA)'], [48, 48], [48], 1, False),
+    ('2016-17', 'cs-17-', ['COWPEAS(NSEULA)'], [48], [48, 48], 1, False),
+    ('2016-17', 'cs-17-', ['COWPEAS(NSEULA)'], [48], [48], 2, False),
+])
+def test_ihs4_inference_needs_one_xs_d20_match(
+        malawi, wave, prefix, texts, slots, gcodes, drows, expected):
+    g, d = _gd(texts, slots, gcodes, drows)
+    for frame in (g, d):
+        frame['hhid'] = prefix + frame['hhid']
+    malawi.attach_module_d_text(g, d, cropcode='crop_code')
+    args = dict(hhid='hhid', plotkey='plotkey', cropcode='crop_code',
+                t=wave, crop_text=malawi.D20_TEXT_COL, qty='q', unit='unit')
+    harvest = malawi._harvest_block(g, condition='cond', **args)
+    seed = malawi._seed_block(g, **args)
+    for frame in (harvest, seed):
+        assert frame[malawi._CROP_TEXT_WITNESS].tolist() == [expected] * len(g)
+        assert frame['crop'].eq(LABEL).fillna(False).tolist() == [expected] * len(g)
+    assert harvest['production_obs'].tolist() == [f'reported:G:{c}' for c in gcodes]
+
+
+def test_ihs4_compound_excludes_blanks_and_unprefixed_rows(malawi):
+    g = _g([48, 48, 48, 48], ['COWPEAS(NSEULA)', None, 'COWPEAS(NSEULA)', 'COWPEAS'])
+    g['hhid'] = ['cs-17-a', 'cs-17-b', 'panel-a', 'panel-b']
+    g = g.rename(columns={'text': malawi.D20_TEXT_COL})
+    labels, witness = malawi.derive_cowpea_from_crop_text(
+        pd.Series(['Other'] * len(g)), g, 'code', malawi.D20_TEXT_COL,
+        t='2016-17', hhid='hhid')
+    assert labels.tolist() == [LABEL, 'Other', 'Other', LABEL]
+    assert witness.tolist() == [True, False, False, True]
 
 
 def _sale(malawi, codes):
@@ -543,9 +608,8 @@ def test_raw_sale_lines_take_the_label_their_household_agrees_on(malawi):
 
 # --- source-gated: oracles reading Modules G and D directly -----------------
 
-#: 2010-11's own G text on code 48, measured: COWPEAS (ruling 2026-11-04) and
-#: NSEULA (ruling 2026-12-01; CONTENTS.org 2026-12-02).
-OWN_G_LINES = {'COWPEAS': 157, 'NSEULA': 77}
+#: 2010-11 own G48 text (decisions 2026-11-04, 2026-12-01, 2026-12-27).
+OWN_G_LINES = {'COWPEAS': 157, 'NSEULA': 77, 'MSEWULA': 8}
 
 
 def _g_lines():
@@ -559,11 +623,11 @@ def _g_lines():
     lines = g[is48 & text.isin(list(OWN_G_LINES)).fillna(False)].copy()
     lines['i'] = lines['case_id'].apply(format_id).astype(str)
     lines['_text'] = text[lines.index]
-    # The gate the ruling set: each NSEULA line is the only code-48 line of its plot,
+    # Each NSEULA or MSEWULA line is the only code-48 line of its plot,
     # so its relabel shares no served key with a COWPEAS or another 'Other' line.
     plots = g[is48].assign(_i=g['case_id'].apply(format_id), _p=g['ag_g0b'].apply(format_id))
     shared = plots.duplicated(['_i', '_p'], keep=False)
-    assert not (shared & text[plots.index].eq('NSEULA').fillna(False)).any()
+    assert not (shared & text[plots.index].isin(['NSEULA', 'MSEWULA'])).any()
     return lines
 
 
@@ -572,13 +636,13 @@ LATER = {'2016-17': [('Cross_Sectional/ag_mod_g.dta', 'Cross_Sectional/ag_mod_d.
                      ('Panel/ag_mod_g_16.dta', 'Panel/ag_mod_d_16.dta', 'y3_hhid', '')],
          '2019-20': [('Cross_Sectional/ag_mod_g.dta', 'Cross_Sectional/ag_mod_d.dta', 'case_id', 'cs-19-'),
                      ('Panel/ag_mod_g_19.dta', 'Panel/ag_mod_d_19.dta', 'y4_hhid', '')]}
-#: Measured 2026-11-13 (CONTENTS.org): 2016-17 XS / Panel, 2019-20 XS / Panel.
-LATER_LINES = {'2016-17': 238 + 64, '2019-20': 584 + 113}
+#: The 2026-12-27 decision adds one 2016-17 XS match to the original 238.
+LATER_LINES = {'2016-17': 238 + 1 + 64, '2019-20': 584 + 113}
 
 
 def _later_lines(wave, malawi):
     """An independent oracle: the code-48 G lines whose plot has ONE D row, ONE text
-    (exactly COWPEAS / COW PEAS), ONE D code-48 slot and ONE G code-48 line."""
+    in ag_d20_oth, ONE D code-48 slot and ONE G code-48 line."""
     import json
     from lsms_library.local_tools import format_id, get_dataframe
     # The served `i` is the wave's raw id walked once through its own map (GH #1245).
@@ -600,9 +664,12 @@ def _later_lines(wave, malawi):
         n48 = sum(pd.to_numeric(d[c], errors='coerce').eq(48).astype(int) for c in
                   ('ag_d20a', 'ag_d20b', 'ag_d20c', 'ag_d20d', 'ag_d20e'))
         ok = (t.notna().sum(axis=1) == 1) & (n48 == 1)
-        word = t.bfill(axis=1).iloc[:, 0].str.upper()
+        word = t['ag_d20_oth'].str.upper()
         once = ~d['_k'].duplicated(keep=False)
-        cow = set(d.loc[ok & once & word.isin(['COWPEAS', 'COW PEAS']), '_k'])
+        accept = word.isin(['COWPEAS', 'COW PEAS'])
+        if wave == '2016-17' and dfile.startswith('Cross_Sectional/'):
+            accept |= word.eq('COWPEAS(NSEULA)').fillna(False)
+        cow = set(d.loc[ok & once & accept, '_k'])
         g48 = g[pd.to_numeric(g['crop_code'], errors='coerce').eq(48).fillna(False)]
         g48 = g48[~g48['_k'].duplicated(keep=False)]
         lines = g48[g48['_k'].isin(cow)].copy()
@@ -708,9 +775,24 @@ def test_every_relabelled_row_carries_the_key_and_joins_its_inputs(table, key):
         lines = set(zip(flat['i'].astype(str), flat['crop'].astype(str), flat['plot_id'].astype(str)))
         assert set(zip(plots['i'].astype(str), plots['crop'].astype(str),
                        plots['plot_id'].astype(str))) <= lines, wave
+        if wave in ('2010-11', '2016-17'):
+            field, token, expected = (('ag_g0d_os', 'MSEWULA', 8) if wave == '2010-11'
+                                      else ('ag_d20_oth', 'COWPEAS(NSEULA)', 1))
+            selected = flat[field].astype('string').str.strip().str.upper().eq(token)
+            source = 'ag_g13a' if table == 'crop_production' else 'ag_g04a'
+            keys = ['i', 'plot_id', 'crop']
+            targets = flat.loc[selected, [*keys, source]]
+            assert len(targets) == expected
+            matched = targets.merge(plots[[*keys, 'Quantity']], on=keys, how='left')
+            assert len(matched) == expected
+            assert int(matched['Quantity'].gt(0).sum()) == expected
+            assert int(matched['Quantity'].eq(matched[source]).sum()) == expected
         if wave != '2010-11':
-            assert inputs['ag_d20_oth'].astype('string').str.strip().str.upper() \
-                .isin(['COWPEAS', 'COW PEAS']).all(), wave
+            text = inputs['ag_d20_oth'].astype('string').str.strip().str.upper()
+            compound = text.eq('COWPEAS(NSEULA)').fillna(False)
+            assert int(compound.sum()) == int(wave == '2016-17')
+            xs = inputs['d_source'].eq('Data/Cross_Sectional/ag_mod_d.dta').fillna(False)
+            assert (text.isin(['COWPEAS', 'COW PEAS']) | (compound & xs)).all(), wave
 
 
 @pytest.mark.requires_s3

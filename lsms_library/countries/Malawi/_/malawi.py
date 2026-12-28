@@ -1546,10 +1546,9 @@ def _normalise_unit_text(series):
 #: attach, which keys on the code, does not move.
 _CROP_OTHER_SPECIFY = 48
 #: Measured spellings (CONTENTS.org, 2026-11-13): 2010-11's own G text and 2016-17's
-#: Module D text write COWPEAS; 2019-20's Module D text writes COW PEAS.  No other
-#: spelling occurs on a single-text plot.  'COWPEAS(NSEULA)' (one 2016-17 line) is
-#: deliberately absent: it carries a local name the ruling leaves unmapped.  Every
-#: route reads this table, the Module D one included, so a local name never goes here.
+#: Module D text write COWPEAS.  2019-20's Module D text writes COW PEAS.
+#: Every route reads this table. Keep the two source-specific #1724
+#: inferences inside derive_cowpea_from_crop_text, below.
 _CROP_TEXT_RECODE = {'COWPEAS': 'Cowpea (Khobwe)', 'COW PEAS': 'Cowpea (Khobwe)'}
 #: GH #1228, ruling @ligon 2026-12-01: one local name, admitted from ONE text only.
 #: The key is the crop-text COLUMN a block hands `derive_cowpea_from_crop_text`;
@@ -1557,8 +1556,7 @@ _CROP_TEXT_RECODE = {'COWPEAS': 'Cowpea (Khobwe)', 'COW PEAS': 'Cowpea (Khobwe)'
 #: ships.  The Guide to Agricultural Production (printed p.151, section 3.2.6) names
 #: Nseula as cowpea (CONTENTS.org, 2026-11-27).  Measured (CONTENTS.org, 2026-12-02):
 #: exactly NSEULA on 77 code-48 lines, each alone on its plot, so no served key
-#: is shared with another line.  The Module D route (`D20_TEXT_COL`) reads
-#: `_CROP_TEXT_RECODE` alone, so this is no global alias.  MSEWULA and NKHOBWE stay
+#: is shared with another line.  A standalone NSEULA in Module D stays
 #: unmapped, and an NSEULA on another code keeps that code's label (code 48 only).
 _OWN_G_CROP_TEXT_RECODE = {'ag_g0d_os': {'NSEULA': 'Cowpea (Khobwe)'}}
 
@@ -1574,8 +1572,8 @@ CROP_TEXT_WAVES = ('2010-11', '2016-17', '2019-20')
 _CROP_TEXT_WITNESS = '_crop_from_text'
 
 
-def derive_cowpea_from_crop_text(label, df, cropcode, crop_text):
-    """Relabel the code-48 lines whose crop specify text is in `_CROP_TEXT_RECODE`.
+def derive_cowpea_from_crop_text(label, df, cropcode, crop_text, *, t=None, hhid=None):
+    """Relabel eligible code-48 lines from exact crop text in the named source.
 
     The registered rule ``Malawi::{crop_production,plot_inputs}::cowpea-from-crop-text``.
     Returns ``(label, named)``: the labels, and a boolean array of the lines
@@ -1584,23 +1582,35 @@ def derive_cowpea_from_crop_text(label, df, cropcode, crop_text):
     "Other Crop" text in 2016-17 / 2019-20 (`module_d_other_crop_text`), or
     None for a wave with neither (2013-14, CONTENTS.org, GH #856 / #1228).
     The text column ``ag_g0d_os`` also admits the spellings in
-    `_OWN_G_CROP_TEXT_RECODE` (NSEULA, ruling 2026-12-01); no other column does.
+    `_OWN_G_CROP_TEXT_RECODE` (NSEULA, ruling 2026-12-01). For the two
+    2026-12-27 inferences, ``t`` identifies the wave. In 2016-17, ``hhid``
+    names the column with the wave script's prefixed household keys.
     """
     if crop_text is None:
         return label, np.zeros(len(df), dtype=bool)
     recode = {**_CROP_TEXT_RECODE, **_OWN_G_CROP_TEXT_RECODE.get(crop_text, {})}
     text = _normalise_unit_text(df[crop_text])
+    # #1724, 2026-12-27. The corroborating H/I records do not name G
+    # lines. Only the IHS3 line's own text or the already resolved IHS4
+    # D20 answer supplies the match. The panel has no cs-17- prefix.
+    if t == '2010-11' and crop_text == 'ag_g0d_os':
+        recode['MSEWULA'] = 'Cowpea (Khobwe)'
+    matched = text.map(recode).astype('string')
+    if t == '2016-17' and crop_text == D20_TEXT_COL and hhid is not None:
+        ihs4 = df[hhid].astype('string').str.startswith('cs-17-', na=False)
+        compound = text.eq('COWPEAS(NSEULA)').fillna(False)
+        matched.iloc[ihs4.to_numpy(dtype=bool) & compound.to_numpy(dtype=bool)] = 'Cowpea (Khobwe)'
     code = pd.to_numeric(df[cropcode], errors='coerce')
     named = (code.eq(_CROP_OTHER_SPECIFY).fillna(False).to_numpy(dtype=bool)
-             & text.isin(list(recode)).fillna(False).to_numpy(dtype=bool))
+             & matched.notna().to_numpy(dtype=bool))
     out = label.astype('string').copy()
-    out[named] = text[named].map(recode).astype('string').array
+    out[named] = matched[named].array
     return out, named
 
 
-def _crop_text_labels(label, df, cropcode, crop_text):
+def _crop_text_labels(label, df, cropcode, crop_text, *, t=None, hhid=None):
     """`derive_cowpea_from_crop_text`, under the name the blocks have always called."""
-    return derive_cowpea_from_crop_text(label, df, cropcode, crop_text)
+    return derive_cowpea_from_crop_text(label, df, cropcode, crop_text, t=t, hhid=hhid)
 
 
 def union_derivation_key(existing, add, key):
@@ -1665,8 +1675,8 @@ def module_d_other_crop_text(g, d, *, cropcode, hhid='hhid'):
     Returns ``(text, reason)``, two string Series aligned to ``g.index``: the
     plot's normalised text where ``reason == 'single'``, NA otherwise, and the
     reason (``D20_SINGLE`` or one of ``_D20_REASONS``).  The text is handed to
-    `_harvest_block` / `_seed_block` as ``crop_text``; only a line coded 48 whose
-    text is in `_CROP_TEXT_RECODE` is relabelled there.
+    `_harvest_block` / `_seed_block` as ``crop_text``. The code-48 rule
+    in `derive_cowpea_from_crop_text` decides which names are eligible.
     """
     texts = [c for c in _D20_TEXTS if c in d.columns]
     slots = [c for c in _D20_SLOTS if c in d.columns]
@@ -2079,9 +2089,9 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
 
     ``crop_text`` is the row's crop specify-text column: 2010-11 Module G's own
     ``ag_g0d_os``, or in 2016-17 / 2019-20 the plot's single Module D "Other
-    Crop" text (`module_d_other_crop_text`).  A code-48 line whose text is in
-    ``_CROP_TEXT_RECODE`` (for ``ag_g0d_os`` also ``_OWN_G_CROP_TEXT_RECODE``,
-    `derive_cowpea_from_crop_text`) is served that label (GH #1228); its code, variety and
+    Crop" text (`module_d_other_crop_text`).  A code-48 line whose text
+    `derive_cowpea_from_crop_text` recognises in this source is served
+    that label (GH #1228, #1724).  Its code, variety and
     ``production_obs`` stay what was recorded.  The count rides on
     ``attrs['crop_text_recovered']``; the code-48 lines left 'Other' are counted
     by reason on ``attrs['crop_text_left_other']`` (``crop_text_reason`` names a
@@ -2100,7 +2110,8 @@ def _harvest_block(df, *, hhid, plotkey, cropcode, qty, unit, condition=None,
     unit_map = _malawi_code_map('harmonize_crop_unit')
 
     crop_label, crop_code_int = _crop_codes(df[cropcode], perennial=perennial)
-    crop_label, crop_named = _crop_text_labels(crop_label, df, cropcode, crop_text)
+    crop_label, crop_named = _crop_text_labels(crop_label, df, cropcode, crop_text,
+                                               t=t, hhid=hhid)
     # A blank key is `unknown_plot`, never NaN (GH #1476): these modules are
     # asked per plot, so this is a plot-grain answer with no identifier, and a
     # NaN on a declared index level is deleted by the next groupby.  The sentinel
@@ -3833,15 +3844,16 @@ def inputs_cowpea_from_crop_text(wave):
             dmod = dmod.copy()
             dmod['_hh'] = h['prefix'] + dmod[h['hhid']].apply(format_id)
             text, _ = module_d_other_crop_text(g, dmod, cropcode=h['gcrop'], hhid='_hh')
-            g['_crop_text'] = text
-            text_col = '_crop_text'
+            g[D20_TEXT_COL] = text
+            text_col = D20_TEXT_COL
             answers = [c for c in D20_COLUMNS if c in dmod.columns and c not in ('gardenid', 'plotid')]
             dq = dmod[['_hh', *answers]].assign(
                 _k_g=dmod['gardenid'].apply(format_id).astype('string'),
                 _k_p=dmod['plotid'].apply(format_id).astype('string'))
             dq = dq[~dq.duplicated(keys, keep=False)]
         label, named = derive_cowpea_from_crop_text(
-            pd.Series(pd.NA, index=g.index, dtype='string'), g, h['gcrop'], text_col)
+            pd.Series(pd.NA, index=g.index, dtype='string'), g, h['gcrop'], text_col,
+            t=wave, hhid='_hh')
         lines = g[named].copy()
         lines['crop'] = label[named].to_numpy()
         if h['plot'] == 'garden':
@@ -3857,7 +3869,7 @@ def inputs_cowpea_from_crop_text(wave):
             lines['d_source'] = f"{h['dir']}/{h['d']}"
         lines['t'] = wave
         lines['i'] = lines['_hh'].astype('string')
-        out.append(lines.drop(columns=[c for c in ('_hh', '_k_g', '_k_p', '_crop_text')
+        out.append(lines.drop(columns=[c for c in ('_hh', '_k_g', '_k_p', D20_TEXT_COL)
                                        if c in lines.columns]))
     return pd.concat(out, ignore_index=True).set_index(['t', 'i', 'crop'])
 
@@ -5094,7 +5106,8 @@ def _seed_block(df, *, hhid, plotkey, cropcode, qty, unit, improved=None,
     tables (GH #1228).  Returns (i, plot, _input_code=SEED, crop, Quantity, u,
     Improved)."""
     crop_label, _crop_code = _seed_crop_identity(df[cropcode])
-    crop_label, crop_named = _crop_text_labels(crop_label, df, cropcode, crop_text)
+    crop_label, crop_named = _crop_text_labels(crop_label, df, cropcode, crop_text,
+                                               t=t, hhid=hhid)
     q = (pd.to_numeric(df[qty], errors='coerce').astype('Float64')
          if qty and qty in df.columns
          else pd.Series(pd.NA, index=df.index, dtype='Float64'))

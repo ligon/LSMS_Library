@@ -123,13 +123,13 @@ class TestDelivered:
 
     def test_recoded_groups_present_in_ihs4_ihs5(self, cp):
         counts = cp.reset_index().groupby(['t', 'crop']).size()
-        # GH #1228 re-pin (ruling 2026-11-12): 697 / 302 code-48 harvest lines whose
-        # plot's single Module D text says cowpea are `Cowpea (Khobwe)` now (1551 / 522
-        # before).  The recode rows this test is about are untouched.
+        # GH #1228 identified 697 and 302 cowpea harvests among the 1,551
+        # and 522 code-48 rows. GH #1724 identifies one more in 2016-17
+        # from the plot's D20 crop name. The seed row inherits that label.
         assert int(counts.get(('2019-20', 'Other'), 0)) == 1551 - 697
-        assert int(counts.get(('2016-17', 'Other'), 0)) == 522 - 302
+        assert int(counts.get(('2016-17', 'Other'), 0)) == 522 - 303
         assert int(counts.get(('2019-20', 'Cowpea (Khobwe)'), 0)) == 697
-        assert int(counts.get(('2016-17', 'Cowpea (Khobwe)'), 0)) == 302
+        assert int(counts.get(('2016-17', 'Cowpea (Khobwe)'), 0)) == 303
         trees = ['Fodder Trees', 'Fertiliser Trees', 'Fuel Wood Trees']
         for wave, n in [('2016-17', 15), ('2019-20', 164)]:
             got = sum(int(counts.get((wave, c), 0)) for c in trees)
