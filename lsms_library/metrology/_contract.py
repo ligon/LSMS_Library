@@ -119,11 +119,17 @@ def targets(df, key, *, catalog=False):
                 raise ValueError("Incompatible dimensions")
 
 
-def _extent(value):
+def _extent(value, seen):
+    # Results reuse immutable tuples. Validate the contents once per
+    # reference table. Keep the tuple alive while its identity is a key.
+    if type(value) is tuple and id(value) in seen:
+        return value
     if (not isinstance(value, (tuple, list)) or not all(label(v) for v in value)
             or len(set(value)) != len(value)):
         raise ValueError("Support must list distinct place or period IDs")
-    return tuple(value)
+    value = tuple(value)
+    seen[id(value)] = value
+    return value
 
 
 def _supported(df, col, supported, se):
@@ -184,9 +190,10 @@ def reference(df, name, manifest):
         # readers may promote mixed integer and fractional lots to floats.
         df["lot"] = _numeric(df.lot, "lot")
     targets(df[key], key, catalog=True)
+    seen = {}
     for c in values:
         if c.endswith(("_places", "_periods")):
-            df[c] = df[c].map(_extent)
+            df[c] = df[c].map(lambda value: _extent(value, seen))
         elif c.endswith("_status"):
             if df[c].isna().any():
                 raise ValueError(f"Missing {c}")

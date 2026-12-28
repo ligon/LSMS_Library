@@ -5,7 +5,7 @@ Queries select existing answers without fitting a model or reading survey data.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import hashlib
 import json
 import os
@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from . import _snapshot
 from ._contract import (
     IDS, KEY, MEASURES, OPTIONAL, OUTPUT, PRICE, PRICE_KEY, SCHEMA, UNIT_KEY,
     definitions, label, metadata, metric_overlap, pack_report, reference, targets as check_targets,
@@ -167,6 +168,7 @@ class Metrology:
     """
 
     _payload: bytes
+    _digest: str | None = field(default=None, init=False, compare=False)
 
     @classmethod
     def from_tables(cls, manifest, *, prices, conversions, reports=None):
@@ -202,17 +204,29 @@ class Metrology:
             raise ValueError("A held-out or external group or bill appears in the fitting data")
         body = dict(schema=SCHEMA, manifest=manifest, prices=_table(p),
                     conversions=_table(k), reports=views)
-        return cls(_canonical(body))
+        return cls(_snapshot.freeze(body))
+
+    def _document(self, *, identify=True):
+        """Decode once per query, computing the archive ID only if requested."""
+        doc = json.loads(self._payload)
+        if identify and self._digest is None:
+            digest = hashlib.sha256()
+            for chunk in _snapshot.archive(doc):
+                digest.update(chunk)
+            object.__setattr__(self, "_digest", digest.hexdigest())
+        return _snapshot.expand(doc)
 
     @property
     def fit_id(self):
         """SHA-256 of the complete result, including attached reports."""
-        return hashlib.sha256(self._payload).hexdigest()
+        if self._digest is None:
+            self._document()
+        return self._digest
 
     @property
     def manifest(self):
         """Return a detached copy of the method, evidence and report metadata."""
-        doc = json.loads(self._payload)
+        doc = self._document()
         return dict(doc["manifest"], fit_id=self.fit_id, schema=doc["schema"],
                     reports=[{k: r[k] for k in ("table", "role", "source_id", "keys")}
                              for r in doc["reports"]])
@@ -222,10 +236,16 @@ class Metrology:
 
     def save(self, path):
         """Write a new private snapshot. It includes any attached reports."""
-        content = _canonical(dict(fit_id=self.fit_id, content=json.loads(self._payload)))
+        doc = json.loads(self._payload)
+        digest = hashlib.sha256()
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "wb") as stream:
-            stream.write(content)
+            stream.write(b'{"content":')
+            for chunk in _snapshot.archive(doc):
+                stream.write(chunk)
+                digest.update(chunk)
+            stream.write(b',"fit_id":' + _canonical(digest.hexdigest()) + b"}")
+        object.__setattr__(self, "_digest", digest.hexdigest())
 
     @classmethod
     def open(cls, path, *, expected_id=None):
@@ -265,7 +285,7 @@ class Metrology:
         return result
 
     def _read(self, name, request, countries, waves):
-        doc = json.loads(self._payload)
+        doc = self._document()
         del doc["reports"]
         meta = doc["manifest"]
         result = _catalogues(doc, conversions=name == "conversions")[name]
@@ -326,7 +346,11 @@ class Metrology:
         """
         if harvest_factors is not None and (table, role) != ("crop_production", "sale"):
             raise ValueError("harvest_factors applies only to crop_production sales")
-        doc = json.loads(self._payload)
+        return self._measurements(table, role, countries, waves, harvest_factors)
+
+    def _measurements(self, table, role, countries=None, waves=None, harvest_factors=None,
+                      *, inference=False):
+        doc = self._document(identify=not inference)
         # The attached reports can dominate the file. Decode it once for
         # both lookups and release the raw records before joining annotations.
         view = next((r for r in doc.pop("reports")
@@ -340,8 +364,14 @@ class Metrology:
         keys = _mapping(rows, mapping)
         meta = doc["manifest"]
         tables = _catalogues(doc, conversions=True)
-        p = _lookup(tables["prices"], "prices", keys[PRICE_KEY], meta)
         k = _lookup(tables["conversions"], "conversions", keys[UNIT_KEY], meta)
+        if inference:
+            # The live ladder consumes only equivalents. Keep every source
+            # field and the target currency for its snapshot checks (§4).
+            evidence = pd.concat([rows, mapping[["currency", "unit"]],
+                                  k[["price_equivalent", "equivalent_se_log"]]], axis=1)
+            return evidence, meta["method"]
+        p = _lookup(tables["prices"], "prices", keys[PRICE_KEY], meta)
         q = _numeric(rows[spec["quantity"]], "quantity")
         v = (_numeric(rows[spec["value"]], "bill") if spec["value"] is not None
              else pd.Series(np.nan, index=rows.index))

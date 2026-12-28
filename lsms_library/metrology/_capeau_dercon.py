@@ -161,7 +161,7 @@ def _support(prefix, n, extent):
     return {prefix + "_n": n, prefix + "_places": extent[0], prefix + "_periods": extent[1]}
 
 
-def _conversion(u, p, k, price, price_se, fits, counts, pairs):
+def _conversion(u, p, k, price, price_se, fits, counts, pairs, combined):
     a, b = fits.get(p), fits.get(k)
     factor = factor_se = equivalent = equivalent_se = native = native_se = cov = math.nan
     status = "unsupported"
@@ -192,7 +192,13 @@ def _conversion(u, p, k, price, price_se, fits, counts, pairs):
             native = price * equivalent
             if math.isfinite(price_se) and math.isfinite(equivalent_se):
                 native_se, cov = math.hypot(price_se, equivalent_se), 0.
-            native_extent = tuple(tuple(sorted(set(x + y))) for x, y in zip(a.extent, b.extent))
+            # Both components are held by fits for the entire block. Reuse
+            # their combined support across every market in the same pair.
+            pair = id(a), id(b)
+            if pair not in combined:
+                combined[pair] = tuple(tuple(sorted(set(x + y)))
+                                       for x, y in zip(a.extent, b.extent))
+            native_extent = combined[pair]
     if native == 0 or math.isinf(native):
         raise ArithmeticError("Native price outside the range of positive finite values")
     return dict(
@@ -267,6 +273,7 @@ def _estimate_block(rows, scopes, prices, conversions, hierarchy):
                 if target in fits and target not in cells:
                     cells[target] = row._replace(stage=other)
 
+    combined = {}
     for p, row in cells.items():
         key = {name: getattr(row, name) for name in BASE}
         a = fits.get(p)
@@ -292,7 +299,7 @@ def _estimate_block(rows, scopes, prices, conversions, hierarchy):
                 units[u] = None
         for u in units:
             k = _factor_node(row, u, scopes)
-            values = _conversion(u, p, k, price, price_se, fits, counts, pairs)
+            values = _conversion(u, p, k, price, price_se, fits, counts, pairs, combined)
             conversions.append(dict(**key, **values))
 
 
