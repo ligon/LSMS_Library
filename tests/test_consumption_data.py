@@ -192,6 +192,9 @@ def test_ecvma_annual_items_and_price_adjustment(wave):
     assert len(passage_count) == (3968 if early else 3617)
     assert passage_count.eq(2).all()
     assert d.index.isin(passage_count.index).all()
+    if early:
+        cover = _ecvma(wave, "ecvmamen_p1_en", columns=keys)
+        assert cover.set_index(keys, verify_integrity=True).index.isin(passage_count.index).all()
     lines = annual.join(d["milieu"], on=keys, how="inner", validate="m:1")
     prices = lines["milieu"].map(dict(enumerate(_ECVMA_MULTIPLIERS[wave], 1)))
     adjust = lines["passage"].eq(2) & lines["codpr"].between(701, 797)
@@ -203,6 +206,19 @@ def test_ecvma_annual_items_and_price_adjustment(wave):
     assert parts[True].eq(d["dalim"]).all()
     assert parts[False].eq(d["dnali"]).all()
     assert _f32(parts[True] + parts[False]).eq(d["dtot"]).all()
+    # Even for nonfood, skipping the per-item rounding changes one 2014 sum.
+    unrounded = lines.loc[~food].groupby(keys)["depan"].sum().reindex(d.index)
+    error = (unrounded - d["dnali"]).abs()
+    assert error.ne(0).sum() == (0 if early else 1)
+    assert error.max() == (0 if early else 0.000244140625)
+    if not early:
+        # These are annual item lines, distinct from the unique welfare records.
+        repeated = lines.duplicated()
+        assert lines.duplicated(keep=False).sum() == 20
+        assert (repeated & adjust).sum() == 10
+        assert len(lines.loc[repeated, keys].drop_duplicates()) == 4
+        once = lines.assign(amount=amount.where(~repeated, 0)).groupby(keys)["amount"].sum()
+        assert _f32(once.reindex(d.index)).ne(d["dtot"]).sum() == 4
     # Without the P2 factors only households with no affected lines agree.
     plain = lines.assign(amount=_f32(lines["depan"])).groupby(keys)["amount"].sum()
     match = _f32(plain.reindex(d.index)).eq(d["dtot"])

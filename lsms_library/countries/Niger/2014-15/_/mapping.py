@@ -33,7 +33,8 @@ _CONSUMPTION = {
 _CONSUMPTION_EVIDENCE = {
     "dtot": {
         "Component": ("variable-label", "Dépense totale"),
-        "Basis": ("derived-from-data", "dtot = f32(dalim + dnali) before division by hhsize."),
+        "Basis": ("derived-from-data", "dtot = f32(dalim + dnali). The matching ConsoMen file "
+                  "labels dtet per person and dtet = f32(dtot / hhsize)."),
         "Period": ("variable-label", "ECVMA2014_P1P2_Conso.depan, Dépense annuelle. The "
                    "adjusted annual components reproduce dtot exactly."),
         "Prices": ("regional-price-fit", "Inferred from the visit 2 food adjustment in dalim. "
@@ -41,7 +42,8 @@ _CONSUMPTION_EVIDENCE = {
     },
     "dalim": {
         "Component": ("variable-label", "Dépense alimentaire"),
-        "Basis": ("derived-from-data", "dtot = f32(dalim + dnali) at household level."),
+        "Basis": ("derived-from-data", "dtot = f32(dalim + dnali). In ConsoMen the per-person "
+                  "food amount dalimt = f32(dalim / hhsize)."),
         "Period": ("variable-label", "ECVMA2014_P1P2_Conso.depan, Dépense annuelle."),
         "Prices": ("regional-price-fit", "Inferred. One multiplier per milieu on visit 2 codes "
                    "701–797 reproduces dalim exactly after rounding each item to single precision. "
@@ -49,7 +51,8 @@ _CONSUMPTION_EVIDENCE = {
     },
     "dnali": {
         "Component": ("variable-label", "Dépense non alimentaire"),
-        "Basis": ("derived-from-data", "dtot = f32(dalim + dnali) at household level."),
+        "Basis": ("derived-from-data", "dtot = f32(dalim + dnali). In ConsoMen the per-person "
+                  "nonfood amount dnalit = f32(dnali / hhsize)."),
         "Period": ("variable-label", "ECVMA2014_P1P2_Conso.depan, Dépense annuelle."),
         "Prices": ("not-stated", "Sums of annual nonfood items agree. No price convention stated."),
     },

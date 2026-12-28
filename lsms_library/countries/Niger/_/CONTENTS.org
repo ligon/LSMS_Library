@@ -863,14 +863,18 @@ no corresponding index. In 2014 the timing adjustment is inferred and
 =PriceBase= stays blank. Both waves leave the =dnali= price convention
 unstated because there is no statement covering all nonfood spending.
 
-Check against the two =P1P2_Conso= files using the label of =depan=
-(annual expenditure). Keep all item rows, including ten exact repeats
-in 2014 whose removal would affect four households. Food comprises
-701–825 except for tobacco and alcohol (798, 799, 807, 825). Nonfood
-includes those four codes, imputed rent and the use value of durables.
-Only P2 codes 701–797 need a multiplier by =milieu=. Rounding every
-item once to binary32 after this step and summing in double precision
-gives exactly the released components. ~dtot = f32(dalim + dnali)~
+The checks use =depan= (annual expenditure) from both =P1P2_Conso=
+files. In 2014 the item file contains ten pairs of identical P2 food
+lines. Removing one copy per pair would change both food and total
+spending for four households. The welfare file itself has unique keys.
+
+Food comprises 701–825 except for tobacco and alcohol (798, 799, 807,
+825). Nonfood includes those four codes, imputed rent and the use
+value of durables. Only P2 codes 701–797 need a multiplier by =milieu=.
+Rounding every item once to binary32 after this step and summing in
+double precision gives exactly the released components. Summing the
+unrounded nonfood items instead leaves one 2014 household off by
+0.000244140625 XOF. The identity ~dtot = f32(dalim + dnali)~ holds
 on all 7,476 records. Without the adjustment only two 2011 and three
 2014 households agree, all with no affected lines. The fitted factors
 in =tests/test_consumption_data.py= are compatible with all rounding
