@@ -52,11 +52,12 @@ def test_only_stand_and_coverage_do_not_create_planted_hectares():
     assert mw["ShareCategory"].count() == 88234
     for name, part in zip(names, (et, mw)):
         one = ll.Country(name).plantings().reorder_levels(KEY)
-        # The union can promote dtypes. Check actual survey keys, answers
-        # and missing values, including repeated crop labels on the same plot.
+        # The union can promote string IDs from str to nullable string.
+        # Verify every key before aligning to the country's index dtype.
         assert one.index.is_unique and one.index.isin(part.index).all()
-        assert len(one) == len(part)
+        assert len(one) == len(part) and part.index.isin(one.index).all()
+        assert set(one.columns) <= set(part.columns)
         pd.testing.assert_frame_equal(
-            part.loc[one.index, one.columns], one, check_dtype=False,
+            part.reindex(index=one.index, columns=one.columns), one, check_dtype=False,
             check_categorical=False, check_exact=True,
         )
