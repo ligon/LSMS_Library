@@ -440,7 +440,8 @@ Tanzania::farm_participation::y3-hhid-upd-correction:
     The original NPS round 3 release (WB 2252) records two households under keys the
     NPS-UPD (WB 3814) later corrected: y3_hhid 1875-105 is 1877-001 and 2431-105 is
     2432-006.  Their rows of FILTERS are served under the corrected key, which the UPD
-    cover carries; every farm_participation row of the two households carries this key.
+    cover carries. HH_SEC_U2 uses the same original keys. All seven household
+    answers and both gates carry this correction for each affected household.
     Without it each would be two households, one of them in no cover.  The plot_features
     and crop_production entries of the same name are the same correction.
   function: lsms_library.countries.Tanzania._.tanzania_nps_plots:derive_corrected_y3_hhid
@@ -459,12 +460,14 @@ Tanzania::farm_participation::y3-hhid-upd-correction:
         no other round-3 key needs the correction.
       basis: derived-from-data
       evidence: >-
-        FILTERS holds both old keys and neither new one.  Its six other households
+        HH_SEC_U2 and FILTERS each hold both old keys and neither new one.
+        After correction HH_SEC_U2 matches all 5,010 UPD households. The six FILTERS households
         outside the UPD cover (0842-002, 0886-009, 1308-107, 1624-004, 2706-104 and
         3765-004) are in no correction the document lists, and are served as recorded
         (measured 2026-12-23).
   validated_against: >-
-    tests/test_farm_participation.py pins the four served rows.
+    tests/test_farm_participation.py matches all 18 served rows to their
+    original variables, codes and household keys.
   contents: 'Tanzania/_/CONTENTS.org, "2026-12-23 -- farm_participation: the filter questions (GH #2211)"'
   since: '2026-12-23'
 

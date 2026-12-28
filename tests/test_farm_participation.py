@@ -383,16 +383,50 @@ class TestTanzaniaHelpers:
         from lsms_library.countries.Tanzania._ import tanzania_participation
         return tanzania_participation
 
-    def test_a_refresh_household_is_unobserved_not_not_asked(self, tz):
-        # Without the padding the builder reads a household of another file as
-        # not-asked, with that file for Routing (Malawi's two forms).
-        u2 = _screen('U2', [('ext', {'q': 1})], labels={'q': YES_NO})
-        ag = _screen('AG', [('refresh', {'g': 1})], labels={'g': YES_NO})
-        q = fp.Question('crops', 'current', 'cover', (fp.Source('U2', 'q', blank='unobserved'),))
-        for screen, want in ((u2, 'not-asked'), (tz.pad(u2, ['refresh']), 'unobserved')):
-            df, _ = fp.build('t', ['ext', 'refresh'], {'U2': screen, 'AG': ag}, [q])
-            got = df.reset_index().set_index('i')['Response']
-            assert got['refresh'] == want and got['ext'] == 'yes'
+    def test_two_samples_and_no_form(self, tz):
+        screens = {
+            'U2': _screen('U2', [('refresh', {'q': 2})], labels={'q': YES_NO}),
+            'EXT': _screen('EXT', [('ext', {'q': 1})], labels={'q': YES_NO}),
+            'AG': _screen('AG', [('outside', {'g': 1})], labels={'g': YES_NO}),
+        }
+        qs = tz.u2_questions('U2', {'cultivate': 'q'}, other_samples=('EXT',))
+        df, counts = fp.build('t', ['ext', 'refresh'], screens, qs)
+        assert counts == {'cover': 2, 'outside_cover': 1}
+        got = df.reset_index().set_index('i')
+        assert got['Response'].to_dict() == {'refresh': 'no', 'ext': 'yes', 'outside': 'unobserved'}
+        assert got.loc['refresh', 'Question'] == 'U2.q'
+        assert got.loc['ext', 'Question'] == 'EXT.q'
+        assert got['Routing'].isna().all()
+
+    def test_complete_household_page_required(self, tz):
+        def check(rows, labels=YES_NO):
+            screen = _screen('U2', rows, labels={'q': labels})
+            tz.check_household_screen(screen, ['h'], ['q'])
+        good = [('h', {'q': 2})]
+        check(good)
+        for bad in (good * 2, [('other', {'q': 2})]):
+            with pytest.raises(ValueError, match='household list'):
+                check(bad)
+        for code in (None, 3):
+            with pytest.raises(ValueError, match='codes and labels'):
+                check([('h', {'q': code})])
+        with pytest.raises(ValueError, match='codes and labels'):
+            check(good, {'1': 'No', '2': 'Yes'})
+
+    def test_round_3_corrections_require_both_old_keys_and_no_collision(self, tz):
+        old = list(tz.Y3_HHID_CORRECTIONS)
+        new = list(tz.Y3_HHID_CORRECTIONS.values())
+        for keys in (old[:1], new, old + new[:1], old + old[:1]):
+            with pytest.raises(ValueError, match='round-3 corrections'):
+                tz.round_3_ids(pd.DataFrame({'y3_hhid': keys}), 'test')
+
+    def test_household_sources_are_cache_inputs(self):
+        from lsms_library.local_tools import scan_script_data_refs, source_fingerprint
+        folder = countries_root() / 'Tanzania' / '2008-15'
+        refs = set(scan_script_data_refs(folder / '_' / 'farm_participation.py'))
+        for file in ('NPS-R2/HH_SEC_V2.dta', 'NPS-R3/HH_SEC_U2.dta', 'NPS-R4/hh_sec_u2.dta'):
+            assert '../Data/' + file in refs
+            assert source_fingerprint(folder / 'Data' / file).startswith('dvc:')
 
     def test_form_codes_only_where_the_file_has_no_labels(self, tz):
         bare = tz.with_form_codes(_screen('S', [('h', {'q': 1})], labels={'q': {}}))
@@ -990,6 +1024,7 @@ DELIVERED = {
     },
     # Counted from the raw files before the build (2026-12-23).
     'Tanzania': {
+        # V-2, U-2 and the comparisons with the farm forms checked 2026-12-28.
         # SEC_A_T: two households blank throughout; the strays 4, 3, 7, 3 and 5
         # are no-answer with their Code.
         '2008-09': _wave(3265, 0, 0, {
@@ -1001,29 +1036,43 @@ DELIVERED = {
             'fishing/12_months/cover/1': {'no': 3110, 'no-answer': 2 + 2, 'yes': 151},
         }),
         '2010-11': _wave(3924, 0, 0, {
+            'crops/current/cover/1': {'no': 1346, 'yes': 2578},
+            'land_not_cultivated/current/cover/1': {'no': 3441, 'yes': 483},
+            'crops_or_land/long_rainy/cover/1': {'no': 1371, 'yes': 2553},
+            'crops_or_land/short_rainy/cover/1': {'no': 1784, 'yes': 2140},
+            'livestock/12_months/cover/1': {'no': 1964, 'yes': 1960},
+            'fishing_or_fish_trading/12_months/cover/1': {'no': 3775, 'yes': 149},
             'crops_or_land/long_rainy/plot-roster/1': {'no': 138, 'unobserved': 1156, 'yes': 2630},
             'livestock/12_months/agriculture-module/1': {
                 'no': 834, 'unobserved': 1156, 'yes': 1934},
-        }),
-        # FILTERS holds 4,845 households: 171 cover households have no row
+        }, {'crops_or_land/long_rainy': {'cover@1|plot-roster@1': 86},
+            'livestock/12_months': {'agriculture-module@1|cover@1': 147}}),
+        # FILTERS lacks 171 cover households and has six with no U-2.
         '2012-13': _wave(5010, 6, 0, {
+            'crops/current/cover/1': {'no': 1780, 'unobserved': 6, 'yes': 3230},
+            'land_not_cultivated/current/cover/1': {'no': 4512, 'unobserved': 6, 'yes': 498},
+            'crops_or_land/long_rainy/cover/1': {'no': 1743, 'unobserved': 6, 'yes': 3267},
+            'crops_or_land/short_rainy/cover/1': {'no': 2233, 'unobserved': 6, 'yes': 2777},
+            'livestock/12_months/cover/1': {'no': 2846, 'unobserved': 6, 'yes': 2164},
+            'fishing/12_months/cover/1': {'no': 4872, 'unobserved': 6, 'yes': 138},
+            'fish_trading/12_months/cover/1': {'no': 4844, 'unobserved': 6, 'yes': 166},
             'crops_or_land/long_rainy/plot-roster/1': {
                 'no': 29, 'unobserved': 1604 + 171, 'yes': 3212},
-            'fishing_or_fish_trading/unstated/agriculture-module/1': {
+            'fishing_or_fish_trading_or_processing/12_months/agriculture-module/1': {
                 'no': 1986, 'unobserved': 2732 + 171, 'yes': 127},
-        }),
-        # 3,352 Refresh and 989 Extended; U-2 is released for the Extended only
+        }, {'crops_or_land/long_rainy': {'cover@1|plot-roster@1': 37}}),
+        # Both samples release U-2. Keep the Extended counts visible.
         '2014-15': _wave(3352 + 989, 0, 0, {
-            'crops/current/cover/1': {'no': 375, 'unobserved': 3352, 'yes': 614},
-            'land_not_cultivated/current/cover/1': {'no': 922, 'unobserved': 3352, 'yes': 67},
-            'crops_or_land/long_rainy/cover/1': {'no': 367, 'unobserved': 3352, 'yes': 622},
-            'crops_or_land/short_rainy/cover/1': {'no': 422, 'unobserved': 3352, 'yes': 567},
-            'livestock/12_months/cover/1': {'no': 612, 'unobserved': 3352, 'yes': 377},
-            'fishing/12_months/cover/1': {'no': 971, 'unobserved': 3352, 'yes': 18},
-            'fish_trading/12_months/cover/1': {'no': 954, 'unobserved': 3352, 'yes': 35},
+            'crops/current/cover/1': {'no': 1286 + 375, 'yes': 2066 + 614},
+            'land_not_cultivated/current/cover/1': {'no': 3181 + 922, 'yes': 171 + 67},
+            'crops_or_land/long_rainy/cover/1': {'no': 1265 + 367, 'yes': 2087 + 622},
+            'crops_or_land/short_rainy/cover/1': {'no': 1478 + 422, 'yes': 1874 + 567},
+            'livestock/12_months/cover/1': {'no': 1984 + 612, 'yes': 1368 + 377},
+            'fishing/12_months/cover/1': {'no': 3289 + 971, 'yes': 63 + 18},
+            'fish_trading/12_months/cover/1': {'no': 3241 + 954, 'yes': 111 + 35},
             'crops_or_land/long_rainy/plot-roster/1': {
                 'no': 7 + 5, 'not-asked': 362, 'unobserved': 1256, 'yes': 2089 + 622},
-        }, {'crops_or_land/long_rainy': {'cover@1|plot-roster@1': 2}}),
+        }, {'crops_or_land/long_rainy': {'cover@1|plot-roster@1': 7 + 2}}),
         '2020-21': _wave(4709, 0, 0, {
             'crops/current/cover/1': {'no': 1943, 'no-answer': 1, 'yes': 2765},
             'land_not_cultivated/current/cover/1': {'no': 4150, 'no-answer': 1, 'yes': 558},
@@ -1172,6 +1221,114 @@ def tanzania():
 
 
 @pytest.mark.requires_s3
+def test_tanzania_household_and_farm_forms(tanzania):
+    """Match each question to its own file and every code to its own household."""
+    from lsms_library import Country
+    from lsms_library.countries.Tanzania._.tanzania_nps_plots import Y3_HHID_CORRECTIONS
+    from lsms_library.local_tools import get_dataframe
+
+    root = countries_root() / 'Tanzania'
+    panel = Country('Tanzania').updated_ids
+    ext = '2014-15-EXT/Data/TZA_2014_NPS-R4_v03_M_v03_A_EXT_STATA11'
+    forms = [
+        ('2010-11', 'y2_hhid', '2008-15/Data/NPS-R2', 'NPS-R2', 'HH_SEC_V2.dta', 'AG_FILTERS.dta'),
+        ('2012-13', 'y3_hhid', '2008-15/Data/NPS-R3', 'NPS-R3', 'HH_SEC_U2.dta', 'FILTERS.dta'),
+        ('2014-15', 'y4_hhid', '2008-15/Data/NPS-R4', 'NPS-R4', 'hh_sec_u2.dta', 'ag_filters.dta'),
+        ('2014-15', 'y4_hhid', ext, '2014-15-EXT', 'hh_sec_u2.DTA', 'ag_filters.DTA'),
+    ]
+    answers = []
+    for t, key, folder, prefix, hh_name, ag_name in forms:
+        def original(filename):
+            raw = get_dataframe(root / folder / filename,
+                                convert_categoricals=False, missing_codes=False)
+            ids = raw[key]
+            if t == '2012-13':
+                ids = ids.map(lambda h: Y3_HHID_CORRECTIONS.get(h, h))
+            raw.index = ids.map(lambda h: panel.get(t, {}).get(h, h))
+            assert raw.index.is_unique
+            return raw
+
+        hh, ag = original(hh_name), original(ag_name)
+        wave = tanzania.loc[tanzania['t'].eq(t)]
+        assert wave['visit'].eq(1).all()
+        direct = wave.loc[wave['Question'].str.startswith(f'{prefix}/{Path(hh_name).stem}.')]
+        gates = wave.loc[wave['Question'].str.startswith(f'{prefix}/{Path(ag_name).stem}.')]
+        assert direct['instrument'].eq('cover').all() and direct['Routing'].isna().all()
+        assert set(direct['i']) == set(gates['i']) == set(hh.index) | set(ag.index)
+        assert len(hh.index.difference(ag.index)) == (171 if t == '2012-13' else 0)
+        assert len(ag.index.difference(hh.index)) == (6 if t == '2012-13' else 0)
+        columns = [
+            ('crops', 'current', 1), ('land_not_cultivated', 'current', 2),
+            ('crops_or_land', 'long_rainy', 3), ('crops_or_land', 'short_rainy', 4),
+        ]
+        farm = [('ag2a_01', 'crops_or_land', 'long_rainy', 'plot-roster')]
+        if t == '2010-11':
+            columns += [('livestock', '12_months', 5), ('fishing_or_fish_trading', '12_months', 7)]
+            farm.append(('ag10a_01', 'livestock', '12_months', 'agriculture-module'))
+        else:
+            columns += [('livestock', '12_months', 6), ('fishing', '12_months', 7),
+                        ('fish_trading', '12_months', 8)]
+        if t == '2012-13':
+            farm.append(('lf08_09', 'fishing_or_fish_trading_or_processing',
+                         '12_months', 'agriculture-module'))
+        stem = 'hh_v20' if t == '2010-11' else 'hh_u20'
+        for activity, reference, number in columns:
+            var = stem + str(number)
+            question = f'{prefix}/{Path(hh_name).stem}.{var}'
+            obs = direct.loc[direct['Question'].eq(question)].set_index('i')
+            assert obs.index.is_unique and set(obs.index) == set(direct['i'])
+            assert obs['activity'].eq(activity).all() and obs['reference'].eq(reference).all()
+            assert hh[var].isin([1, 2]).all()
+            codes = hh[var].reindex(obs.index)
+            assert obs['Code'].astype('string').equals(codes.astype('Int64').astype('string'))
+            expected = codes.map({1: 'yes', 2: 'no'}).fillna('unobserved')
+            assert obs['Response'].astype('string').equals(expected.astype('string'))
+            if reference == 'long_rainy':
+                assert set(obs.loc[hh.index, 'Season']) == {f'long rainy season {t[:4]}'}
+                assert obs.loc[codes.isna(), 'Season'].isna().all()
+            else:
+                assert obs['Season'].isna().all()
+            if prefix != '2014-15-EXT':
+                answers.append(obs.loc[hh.index, 'Response'])
+        for var, activity, reference, instrument in farm:
+            question = f'{prefix}/{Path(ag_name).stem}.{var}'
+            obs = gates.loc[gates['Question'].eq(question)].set_index('i')
+            assert obs.index.is_unique and set(obs.index) == set(gates['i'])
+            assert obs['activity'].eq(activity).all() and obs['reference'].eq(reference).all()
+            assert obs['instrument'].eq(instrument).all()
+            codes = ag[var].reindex(obs.index)
+            assert obs['Code'].astype('string').equals(codes.astype('Int64').astype('string'))
+            expected = codes.map({1: 'yes', 2: 'no'}).fillna('unobserved')
+            if prefix == '2014-15-EXT':
+                skipped = hh['hh_u205'].reindex(obs.index).eq(2)
+                assert skipped.equals(codes.isna())
+                expected.loc[skipped] = 'not-asked'
+            else:
+                assert obs['Routing'].isna().all()
+            assert obs['Response'].astype('string').equals(expected.astype('string'))
+    assert pd.concat(answers).value_counts().to_dict() == {'yes': 29843, 'no': 52235}
+
+
+@pytest.mark.requires_s3
+def test_tanzania_farm_participation_country_and_feature(tanzania):
+    from lsms_library import Country, Feature
+    country = Country('Tanzania')
+    df = country.farm_participation()
+    assert df.index.is_unique and len(df) == 154399
+    assert df.reset_index().equals(tanzania)
+    stacked = Feature('farm_participation')(['Tanzania'])
+    assert list(stacked.index.names) == ['country', 't', 'v', 'i', 'activity', 'reference',
+                                         'instrument', 'visit']
+    single = stacked.xs('Tanzania', level='country').reorder_levels(df.index.names)
+    assert single.sort_index().equals(df.sort_index())
+    assert stacked.attrs[fp.ATTRS_KEY] == df.attrs[fp.ATTRS_KEY]
+    assert df.attrs[fp.ATTRS_KEY] == tanzania.attrs[fp.ATTRS_KEY]
+    for t in ('2010-11', '2012-13', '2014-15'):
+        selected = country.farm_participation(waves=[t])
+        assert selected.equals(df.loc[df.index.get_level_values('t') == t])
+
+
+@pytest.mark.requires_s3
 def test_tanzania_not_asked_is_certified_by_the_household_form(tanzania):
     skipped = tanzania[tanzania['Response'].eq('not-asked')]
     assert set(skipped['t']) == {'2014-15'} and len(skipped) == 362
@@ -1187,7 +1344,7 @@ def test_tanzania_not_asked_is_certified_by_the_household_form(tanzania):
 def test_tanzania_no_plot_but_livestock(tanzania):
     # A No about plots never reads as "does not farm": 134 households of round
     # 2 with no long-rains plot own animals.
-    wave = tanzania[tanzania['t'].eq('2010-11')].pivot(
+    wave = tanzania[tanzania['t'].eq('2010-11') & tanzania['instrument'].ne('cover')].pivot(
         index='i', columns='activity', values='Response')
     assert (wave['crops_or_land'].eq('no') & wave['livestock'].eq('yes')).sum() == 134
 
@@ -1213,13 +1370,22 @@ def test_tanzania_asks_about_no_earlier_season(tanzania):
 @pytest.mark.requires_s3
 def test_tanzania_corrected_round_3_keys(tanzania):
     import lsms_library as ll
+    from lsms_library.countries.Tanzania._.tanzania_nps_plots import Y3_HHID_CORRECTIONS
     key = 'Tanzania::farm_participation::y3-hhid-upd-correction'
     rows = tanzania[tanzania['Derivation'].notna()]
-    assert set(rows['Derivation']) == {key} and set(rows['t']) == {'2012-13'} and len(rows) == 4
-    inputs = ll.Country('Tanzania').derivation_inputs(key).reset_index()
+    assert set(rows['Derivation']) == {key} and set(rows['t']) == {'2012-13'} and len(rows) == 18
+    assert rows['instrument'].value_counts().to_dict() == {
+        'cover': 14, 'agriculture-module': 2, 'plot-roster': 2}
+    country = ll.Country('Tanzania')
+    inputs = country.derivation_inputs(key).reset_index()
     assert set(inputs['y3_hhid']) == {'1875-105', '2431-105'}
     both = inputs.merge(rows, on=fp.INDEX, validate='one_to_one')
-    assert len(both) == 4
+    assert len(both) == len(inputs) == 18
+    panel = country.updated_ids.get('2012-13', {})
+    expected_ids = both['y3_hhid'].map(Y3_HHID_CORRECTIONS).map(lambda h: panel.get(h, h))
+    assert both['i'].astype('string').equals(expected_ids.astype('string'))
+    assert both['Question'].str.split('.').str[-1].eq(both['variable']).all()
+    assert both.groupby('y3_hhid')['variable'].nunique().eq(9).all()
     assert [None if pd.isna(c) else c for c in both['Code']] == [
         fp.code_str(c) for c in both['code']]
 

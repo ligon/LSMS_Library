@@ -1506,6 +1506,10 @@ Columns:
         counted in attrs['farm_participation'] (ruling 2).  Two instruments
         or visits answering one activity for one period are both served and
         their Yes/No disagreements counted there (ruling 6).
+        Tanzania keeps blank gates in the 2010-11, 2012-13 and 2014-15
+        Refresh agriculture and fishery files unobserved even where the
+        household form gives a routing instruction (GH #2211). The 2014-15
+        Extended sample's verified skips remain not-asked.
       spellings:
         'yes': []
         'no': []
@@ -1516,7 +1520,10 @@ Columns:
     Question:
       type: str
       required: true
-      note: The released `file.variable` that answered (or, unanswered, that asks it).
+      note: |-
+        The released `file.variable` that answered (or, unanswered, that asks it).
+        Tanzania's two 2014-15 household forms have separate file prefixes,
+        `NPS-R4/hh_sec_u2` for Refresh and `2014-15-EXT/hh_sec_u2` for Extended.
     Retrospective:
       type: bool
       required: true
@@ -1567,6 +1574,11 @@ Columns:
         Uganda's three animal sections.  A No to one is not a No to livestock.
         They name what the question asks about, not a species of the
         `livestock` table's `animal`.
+        In Tanzania, fishing_or_fish_trading includes operating a fish farm
+        (2010-11 V-2 Q7). The 2012-13 form asks about fishing or fish farming
+        and fish trading separately. Its livestock form repeats an enumerator
+        referral over 12 months that explicitly includes processing
+        (fishing_or_fish_trading_or_processing, section 8 Q9).
         agriculture: one question about any farm activity: crops or livestock
         (Uganda 2010-11), and fish farming too (Nigeria 2012-13 and 2015-16).
         A Yes does not say which.
@@ -1585,6 +1597,7 @@ Columns:
         fishing: []
         fish_trading: []
         fishing_or_fish_trading: []
+        fishing_or_fish_trading_or_processing: []
         agriculture: []
     reference:
       type: str

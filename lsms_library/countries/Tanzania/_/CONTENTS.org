@@ -6,9 +6,11 @@
 :CUSTOM_ID: nps-agriculture-2097
 :END:
 
-The four original releases contribute 104 additional files in
+The four original releases initially contributed 104 additional files in
 =2008-15/Data/NPS-R1/= through =NPS-R4/= (29 / 27 / 26 / 22).
-The eight earlier geography members and 42 UPD files are unchanged.
+Three household filter files followed for GH #2211 (section =hh_filters=
+in the inventory). Including the eight earlier geography members, the
+four directories now hold 31 / 32 / 29 / 23 files. The 42 UPD files are unchanged.
 These partial holdings supersede the earlier inventory in the #449
 notes. Catalog 3814 remains the primary release of the shared folder.
 The survey round, directory, release and checksum jointly identify the
@@ -43,9 +45,11 @@ cover and the 4,988 geovariable keys. They have four UPHI lines in all.
 The comparison changes no keys, leaves the 47 unkeyed plot records
 separate and does not identify the complete UPD input manifest.
 
-In W4 all 22 checked files from WB2862 have the same 3,352 household
-keys as UPD Refresh before requiring extra plot or crop keys. Their
-22 WB3455 counterparts each cover the 989 Extended households. The
+In W4 all 23 files from WB2862 have the same 3,352 household keys
+as UPD Refresh before requiring extra plot or crop keys. The example
+pairs 22 of them with WB3455 counterparts covering the 989 Extended
+households. The additional Refresh file contains the U-2 questions.
+=farm_participation= also reads the Extended U-2 outside the example. The
 sets are disjoint. Refresh has 4,275 complete 2A plots and the same
 complete 3A keys. The additional 16 in 2B bring the 3B union to 4,291.
 Extended has 1,359 and 1,365 complete 3A and 3B keys respectively.
@@ -4358,8 +4362,9 @@ Extended / Refresh split in =.claude/skills/tanzania-panel-design.md=).  So it a
 households to the UPD.  Its one named addition is =consumptionnps4_extended_panel= (988 rows).
 What else differs from the UPD's round 4 is not measured.  Its labour section, =hh_sec_e.DTA=
 (4,742 members of the 989 households, with 7-day activity and hours items), is the only held
-original-round labour file for round 4: =2008-15/Data/NPS-R4/= holds household Sections A and B
-only (2026-12-19; the items are listed in =_/people_last7days.py=).
+original-round labour file for round 4. On 2026-12-19, =2008-15/Data/NPS-R4/=
+held only household Sections A and B (the items are listed in =_/people_last7days.py=).
+The U-2 filter file added on 2026-12-28 for GH #2211 contains no labour section.
 
 Not in =Country.waves=: =tanzania.py= fixes the list and is byte-pinned by
 =tests/test_gh905_tanzania_signed_sums.py=, and registering it would count these households
@@ -6778,68 +6783,140 @@ one; =tests/test_gh1457_tanzania_multi_plot_sales.py= (5B in its oracle).
 
 * 2026-12-23 -- farm_participation: the filter questions (GH #2211)
 
-*What is served.*  One row per household and filter question, 95,743 rows in
-five waves.  Every household form ends with a page of filter questions
-(section T-2 in round 1, V-2 in round 2, U-2 from Year 4), but each release
-holds something different:
+*Household answers added on 2026-12-28.* The [[https://microdata.worldbank.org/catalog/3814/data-dictionary][Uniform Panel Dataset]]
+(UPD) supplies the household list for rounds 1-4. Its files omit V-2 and U-2.
+The library reads the original household forms alongside each round's other
+forms. Use =instrument= to distinguish the household's own answers (=cover=)
+from a roster gate (=plot-roster=) or a referral or gate within the
+agricultural questionnaires (=agriculture-module=).
 
-| wave | household form's page | gates of the other forms |
+*What the library serves.*  Each included question gets one row per
+household, for 154,399 rows in five waves.  The household form uses section
+T-2 in round 1, V-2 in round 2 and U-2 from round 3.
+
+| wave | household questions served | gates served from the other forms |
 |------+-----------------------+--------------------------|
 | 2008-09 | =SEC_A_T= Q1-Q6, all 3,265 households | |
-| 2010-11 | printed, not released | =AG_FILTERS=: =ag2a_01= (long-rains plots), =ag10a_01= (animals) |
-| 2012-13 | not released; form not held | =FILTERS=: =ag2a_01=, =lf08_09= (fishing) |
-| 2014-15 Refresh | printed, not released | =ag_filters=: =ag2a_01= |
-| 2014-15 Extended | =hh_sec_u2= Q1-Q4, Q6-Q8, all 989 | =ag_filters=: =ag2a_01= |
-| 2019-20 | printed (Q1-Q4, Q6), not released | none that asks about participation |
-| 2020-21 | =hh_sec_u2= Q1-Q4, Q6, all 4,709; Q7 and Q8 printed, not released | |
+| 2010-11 | =HH_SEC_V2= Q1-Q5, Q7, all 3,924 | =AG_FILTERS=, =ag2a_01= (long-rains plots), =ag10a_01= (animals) |
+| 2012-13 | =HH_SEC_U2= Q1-Q4, Q6-Q8, all 5,010 plus six outside the cover with no U-2 | =FILTERS=, =ag2a_01=, =lf08_09= (fishery referral) |
+| 2014-15 Refresh | =hh_sec_u2= Q1-Q4, Q6-Q8, all 3,352 | =ag_filters=, =ag2a_01= |
+| 2014-15 Extended | =hh_sec_u2= Q1-Q4, Q6-Q8, all 989 | =ag_filters=, =ag2a_01= |
+| 2019-20 | Q1-Q4 and Q6 printed, no U-2 file in the [[https://microdata.worldbank.org/catalog/3885/data-dictionary][SDD inventory]] | none |
+| 2020-21 | [[https://microdata.worldbank.org/catalog/5639/data-dictionary/F28?file_name=hh_sec_u2][hh_sec_u2]] Q1-Q4, Q6, all 4,709. Q7 and Q8 printed but absent from this file | |
 
-A No is about its own activity only: 134 households of 2010-11 with no
-long-rains plot own animals.  =unobserved=, =not-asked= and an absent row are
-not a No.
+A No applies to its own activity only.  In 2010-11, 134 households with no
+long-rains plot report owning animals.  Keep =unobserved=, =not-asked= and
+an absent row distinct from No.
 
-*2019-20 has no rows.*  Ruling 14 asks for its agriculture-form answers; there
-is none to serve.  =ag_filters= =hh_b1b14= (822 yes / 362 no) asks about
+*What the original household files contain.*  These are unweighted file
+counts.  The two routing questions in each row instruct the enumerator
+which forms to complete.
+
+| original release and file | records | household form | activities | routing |
+|---------------------------+------------+----------------+------------+---------|
+| [[https://microdata.worldbank.org/catalog/1050/data-dictionary/F186?file_name=HH_SEC_V2][2010-11 HH_SEC_V2]] | 3,924 | [[https://microdata.worldbank.org/catalog/1050/download/30525#page=46][V-2, p. 46]] | Q1-Q5, Q7 | Q6, Q8 |
+| [[https://microdata.worldbank.org/catalog/2252/data-dictionary/F58][2012-13 HH_SEC_U2]] | 5,010 | [[https://www.nbs.go.tz/nbs/takwimu/nps/wave3QandD/NPSHouseholdQY3.pdf#page=50][U-2, p. 50]] | Q1-Q4, Q6-Q8 | Q5, Q9 |
+| [[https://microdata.worldbank.org/catalog/2862/data-dictionary/F55?file_name=hh_sec_u2][2014-15 Refresh hh_sec_u2]] | 3,352 | [[https://microdata.worldbank.org/catalog/2862/download/46540#page=48][U-2, p. 48]] | Q1-Q4, Q6-Q8 | Q5, Q9 |
+| [[https://microdata.worldbank.org/catalog/3455/data-dictionary/F211?file_name=hh_sec_u2][2014-15 Extended hh_sec_u2]] | 989 | [[https://microdata.worldbank.org/catalog/3455/download/46557#page=48][U-2, p. 48]] | Q1-Q4, Q6-Q8 | Q5, Q9 |
+
+Q1 asks about current cultivation and Q2 about owning an uncultivated farm
+plot.  Q3 and Q4 ask about ownership or cultivation in the long rains and
+the last completed short rains respectively.  Only Q3 names a year.
+Livestock and fishing questions cover the previous 12 months.  V-2 Q7
+combines fishing, fish farming and fish trading.  U-2 Q7 asks about fishing
+or operating a fish farm and Q8 asks separately about trading fish.
+The two round-4 samples have identical English household questionnaires.
+As in round 3, U-2 Q6 explicitly excludes dogs despite the shorter file label.
+Round 2's V-2 Q5 asks about livestock.  The separate [[https://microdata.worldbank.org/catalog/1050/download/30527#page=30][agriculture §10A Q1]]
+asks about animals.  Neither prints a dog exclusion.
+
+The three restored pages supply 82,078 answers (29,843 Yes and 52,235 No).
+Round 2 adds 23,544 answers. Round 3 adds 35,070 answers and 42
+=unobserved= rows for the six households found only in =FILTERS=.
+Refresh replaces 23,464 previously unobserved rows. Its =Question= now
+names =NPS-R4/hh_sec_u2=, while the 989 Extended households retain
+=2014-15-EXT/hh_sec_u2=. No household appears in both samples.
+
+*2019-20 has no rows.*  Ruling 14 asks for agriculture-form answers.  The
+[[https://microdata.worldbank.org/catalog/3885/data-dictionary/F75?file_name=ag_filters][ag_filters dictionary]] says the survey did not collect =ag2a_01= or
+=ag2a_12=.  The available =hh_b1b14= (822 yes / 362 no) asks about
 parcels "in addition to any listed above".  A request that names 2019-20 gets
 0 rows and a =WaveNotServedWarning= with the reason, which is also in
 =attrs['farm_participation']['Tanzania']['2019-20']['not_served']=.  The
 reason is kept in =farm_participation_spine.json=.
 
-*=ag2a_12= is not a short-rains screen, in any round.*  From round 3 its label
-begins "In addition to the plots above".  Round 2's label does not, and the
-design note first read it as "own or cultivate in the short rains".  The data
-say otherwise: its 33 Yes are exactly the 33 households of roster
-=AG_SEC2B= (the additional short-rains plots), and 655 of its 2,735 No record
-short-rains crops in =AG_SEC4B=.  In the Extended sample, whose household form
-asks the short-rains question itself, 1 of 422 No does.  Round 2's
-agriculture form is not held, so this rests on the data.  =ag2b_22= ("...in
-the long or short") is an enumerator's check and is not served.
+*Additional short-rains plots.*  The [[https://microdata.worldbank.org/catalog/1050/download/30527#page=4][round-2]] and [[https://microdata.worldbank.org/catalog/2252/download/34039#page=4][round-3]] agriculture forms
+(pp. 4-5) resolve the scope of =ag2a_12=.  A No to Q1 on long-rains plots
+leads to Q11, which identifies the last completed short rains.  Q12 asks
+about plots "in addition to the plots above" for that season.  Part B lists
+those plots.  The library excludes this question in every round, along with
+the enumerator's check of both lists (=ag2b_22=).  Household Q4 asks the
+broader short-rains question.
 
-*Round 3 fishing.*  =lf08_09= (127 / 1,986 / 2,732 blank) opens "REFER TO PAGE
-2 Q23": the enumerator's copy of the household form's fishing and fish-trading
-answers, which are not released for this round.  The label is cut off before
-any period and the form is not held, so the reference is =unstated=.  The Year
-4 livestock and fishery form prints the same item with "in the last 12 months".
-In the Extended sample almost only livestock owners reach it: 375 of the 376
-answers.  All 353 No agree with the household form there, 22 of the 23 Yes do,
-and 23 households that fish or trade fish, and own no livestock, are blank.
-So a blank is =unobserved=, and round 3's Yes miss fishing households that
-keep no animals.
+The round-2 label omits the qualification that appears from round 3 on,
+so the design note initially read Q12 as a general screen.  The earlier
+check of the answers agrees with the form.  Its 33 Yes are exactly the
+33 households of roster =AG_SEC2B=, and 655 of its 2,735 No record
+short-rains crops in =AG_SEC4B=.  In Extended, only 1 of the 422 No to the
+household question has such crops.
 
-Not served: =lf12_01= (caught fish, 117 / 130; no value labels) and =lf13_01=
-(fish trading, 139 / 109) come from inside round 3's fishery section.  Of the
-households that answered them, 121 have =lf08_09= blank, and all 121 said Yes
-to one of the two.  They are =unobserved= beside the 127 served as Yes, so
-round 3's count of fishing households is too low.  In Extended,
-=lf08_09=, =lf_a22= and =lf_a23= copy answers that =hh_sec_u2= holds.
+*Round 3 fishing.*  The library serves [[https://microdata.worldbank.org/catalog/2252/variable/F33/V1061?name=lf08_09][FILTERS lf08_09]] (127 Yes, 1,986 No,
+2,732 blank) as =fishing_or_fish_trading_or_processing= / =12_months= /
+=agriculture-module=. The previous index used =fishing_or_fish_trading= /
+=unstated= because the file label ends before the period. The index change
+applies to this referral alone. [[https://www.nbs.go.tz/nbs/takwimu/nps/wave3QandD/NPSLivestock_FisheryQY3.pdf#page=17][Section 8 Q9, p. 17]] asks
+whether anyone in the household engaged in "fishing, fish trading, or fish
+processing in the last 12 months".  It refers the enumerator back to
+[[https://www.nbs.go.tz/nbs/takwimu/nps/wave3QandD/NPSLivestock_FisheryQY3.pdf#page=2][Q23 on p. 2]], which in turn refers to household U-2 Q7 and Q8.  Those two
+questions name fish farming and omit processing.  The combined referral
+cannot recover the two replies.
+
+The livestock route (Q22 Yes) includes section 8.  Households on the
+fishery route alone (Q23 Yes, Q22 No) go to sections 1 and 9-13, bypassing
+section 8.  [[https://microdata.worldbank.org/catalog/2252/variable/F76/V2073?name=lf_a23][LF_SEC_A lf_a23]] has 248 Yes, 2,039 No and 11 blanks on 2,298
+records.  =FILTERS= has 4,845 records.  The table marks 2,903 fishery
+responses =unobserved=, covering the 2,732 blanks in =lf08_09= and 171
+cover households absent from =FILTERS=.
+
+Two follow-ups concern catching fish ([[https://microdata.worldbank.org/catalog/2252/variable/F33/V1063?name=lf12_01][lf12_01]], 117 code 1 and 130 code 2,
+no value labels) and trading fish ([[https://microdata.worldbank.org/catalog/2252/variable/F33/V1064?name=lf13_01][lf13_01]], 139 Yes and 109 No).  The library
+omits both and leaves the gaps in =lf08_09= intact.  The earlier check
+found 121 households with a blank =lf08_09= and a positive follow-up.
+Counting just the 127 Yes misses these households.  The difference between
+the two referral counts (248 less 127) also equals 121.  Counts alone
+cannot identify the same households.
+
+Round 4 repeats the 12-month question.  In Extended, livestock owners
+account for 375 of its 376 answers.  All 353 No and 22 of the 23 Yes agree
+with the household form.  Another 23 households reporting fishing or fish
+trading and no livestock have a blank referral.  The library uses the
+household answers there and omits the copies =lf08_09=, =lf_a22= and =lf_a23=.
 
 *Blank answers.*  In Extended, =ag2a_01= is blank on 362 households, exactly
 those with Q5 "PROCEED TO AGRICULTURE MODULE" = No: =not-asked=.  Three of them
 (=0491-004=, =0789-001=, =0840-001=) said Yes to "currently cultivate" and were
-still sent past the form, so =not-asked= does not mean "no farm".  Rounds 2, 3
-and Refresh release no such routing (1,156, 1,604 and 1,256 blanks, and 171
-round-3 cover households with no row): =unobserved=.  The 3,352 Refresh
-households are =unobserved= on the seven U-2 questions (23,464 rows): the wave
-asks them and releases only the Extended answers (ruling 2).
+still sent past the form, so =not-asked= does not mean "no farm".
+
+For rounds 2, 3 and Refresh the maintainer confirmed on 2026-12-28 that
+all blank gates stay =unobserved=. This includes blanks after a direction
+to proceed or skip, and both gates for the 171 round-3 households without
+a =FILTERS= record. The following counts match each existing record to
+the household's actual routing answer. A Yes in U-2 Q9 directs the
+interviewer to the livestock or fishery form and need not reach section 8.
+
+| round and gate | route | blank after No | blank after Yes | blank without household form |
+|----------------+-------+----------------+-----------------+------------------------------|
+| 2 =ag2a_01= | [[https://microdata.worldbank.org/catalog/1050/variable/F186/V4016?name=hh_v206][V-2 Q6]] | 1,155 | 1 | 0 |
+| 2 [[https://microdata.worldbank.org/catalog/1050/variable/F96/V2063?name=ag10a_01][ag10a_01]] | V-2 Q6 | 1,155 | 1 | 0 |
+| 3 =ag2a_01= | [[https://microdata.worldbank.org/catalog/2252/variable/F58/V1709?name=hh_u205][U-2 Q5]] | 1,598 | 2 | 4 |
+| 3 =lf08_09= | [[https://microdata.worldbank.org/catalog/2252/variable/F58/V1713?name=hh_u209][U-2 Q9]] | 2,604 | 122 | 6 |
+| 4 Refresh =ag2a_01= | [[https://microdata.worldbank.org/catalog/2862/variable/F55/V1630?name=hh_u205][U-2 Q5]] | 1,252 | 4 | 0 |
+
+Round 3 has one recorded =ag2a_01= No despite a direction to skip.
+U-2 Q5 disagrees with the implied route from Q1-Q4 twice in round 3
+and twice in Refresh. Q9 disagrees with the route from Q6-Q8 for 16
+households in round 3 and one in Refresh. The table keeps every activity
+answer. Routing instructions contribute no activity rows or substitutions.
 
 *Codes.*  Round 1's =SEC_A_T= has no value labels.  1 = Yes and 2 = No come
 from the Year 1 household form (=NPS-R1/NPS Household Qx - English (Year
@@ -6849,16 +6926,26 @@ another code (4, 3, 7, 3, 5) and are =no-answer= with that =Code=.
 *Seasons.*  The Year 5 form prints "long rainy season 2014" at Q3, copied from
 Year 4, so 2020-21's long-rains rows have no =Season=.  Its short-rains
 =Season= is the household's =ag2a_11= (971 "OCT-DEC 2019", 1,856 "OCT-DEC
-2020", 1,882 blank).  Extended's Q4 names no year and has none.
+2020", 1,882 blank). In rounds 2-4 Q3 names 2010, 2012 and 2014
+respectively. Q4 names the last completed short rains and gives no year,
+so =Season= stays blank even where a separate agriculture file names one.
 
 *Households.*  The four rounds' covers are the distinct =(round, r_hhid)= of
 =upd4_hh_a=, and each round is built on its own because rounds 3 and 4 share
 1,857 id strings.  Two round-3 households are served under the UPD's corrected
 key (=1875-105= is =1877-001=, =2431-105= is =2432-006=;
 =Tanzania::farm_participation::y3-hhid-upd-correction=, the correction of
-=plot_features= and =crop_production=).  Six =FILTERS= households are in no
+=plot_features= and =crop_production=). Both original files use both old
+keys. The correction matches all 5,010 U-2 forms to the UPD. Each of the
+18 affected rows has its original key, variable and code available from
+=derivation_inputs=. Six =FILTERS= households are in no
 cover (=0842-002=, =0886-009=, =1308-107=, =1624-004=, =2706-104=,
 =3765-004=): served, counted as =outside_cover=, with no =v=.
+
+To keep the 526 rows without =v= when grouping by cluster, use
+=dropna=False=. These include 54 rows from the six households above
+and 472 rows from the 59 households in 2014-15 with two possible
+clusters (GH #323).
 
 *Answers and the plot and crop files.*  The answers are served as given; some
 disagree with the rosters.  2008-09: 88 of the 1,000 long-rains No have a plot
@@ -6867,9 +6954,13 @@ in the roster.  2020-21: 379 of the 2,133 long-rains No and 167 of the 1,943
 and 23 of them have crops.  2012-13: of the 171 cover households with no
 =FILTERS= row, 89 have long-rains plots.  Counted in the review of PR #2408.
 
-*Two answers that differ.*  Extended asks about long-rains plots on both forms;
-2 households said Yes on one and No on the other.  Both rows are kept (ruling
-6).
+*When the forms disagree.* The household and plot forms disagree about
+long-rains plots for 86 households in round 2, 37 in round 3 and 9 in
+round 4 (7 Refresh, 2 Extended). Round 2's livestock and animal questions
+disagree for 147 households. Both rows remain visible and the counts
+appear in =attrs['farm_participation']['Tanzania'][wave]['disagreements']=.
+The combined round-3 referral differs in scope from both household fishing
+questions, so those comparisons do not enter the counts.
 
 Pinned: =tests/test_farm_participation.py=.
 
