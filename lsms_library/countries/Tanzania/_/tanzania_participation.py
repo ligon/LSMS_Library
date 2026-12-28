@@ -32,10 +32,10 @@ def u2_questions(screen, variables, *, long_rains=None, short_rains=None,
                  short_rains_var=None, blank='no-answer'):
     """The household form's filter page (section T-2, V-2 or U-2).
 
-    ``variables`` gives the released variable of each question by its subject;
-    a subject left out is not released.  Every household is asked, so a blank
-    is ``no-answer`` unless the caller says the release holds only a part of
-    the sample (``blank='unobserved'``).
+    ``variables`` lists the fields the caller reads, by subject.  The page
+    asks every household, so a blank defaults to ``no-answer``.  The round-4
+    caller verifies the Extended answers are complete before adding blank
+    Refresh rows with ``blank='unobserved'``.
     """
     subjects = {
         'cultivate': ('crops', 'current', {}),
@@ -68,10 +68,11 @@ def with_form_codes(screen):
 def pad(screen, households):
     """``screen`` with a blank row for each of ``households`` it does not hold.
 
-    The 2014-15 filter page is released for the Extended sample only.  A
-    Refresh household has the same page in its form and its answer is not
-    released: it must read as ``unobserved``, not as ``not-asked`` with the
-    agriculture file for a reason (the builder's rule for Malawi's two forms).
+    Both 2014-15 samples publish U-2.  The caller reads Extended's file and
+    adds placeholders for Refresh.  They carry the Extended file name in
+    ``Question`` and read as ``unobserved``.  Without padding, the builder
+    would treat presence in the Refresh agriculture file as evidence of
+    a skip, applying the rule for Malawi's two forms.
     """
     missing = pd.Index(sorted(set(households) - set(screen.frame.index)), name='i')
     blank = pd.DataFrame(index=missing, columns=screen.frame.columns, dtype='float64')

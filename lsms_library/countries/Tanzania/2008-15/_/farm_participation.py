@@ -6,17 +6,19 @@ Round 3 (2012-13)  FILTERS: ag2a_01, and lf08_09 of the livestock/fishery form.
 Round 4 (2014-15)  ag_filters (Refresh, WB 2862) and, for the Extended sample
                    (WB 3455), hh_sec_u2 (section U-2) and ag_filters.
 
-Rounds 2, 3 and Refresh release no answer from the household form's own filter
-page, so nothing says why an answer on the other forms is blank: `unobserved`
-(ruling 14).  In the Extended sample U-2 Q5, "PROCEED TO AGRICULTURE MODULE",
-certifies it: `not-asked`.  Refresh households are `unobserved` on the U-2
-questions, which the wave asks and releases for the Extended sample alone
-(ruling 2).
+Round 2 publishes V-2.  Round 3 and both round-4 samples publish U-2.
+The Uniform Panel Dataset omits these files.  Of the four, this script
+reads only Extended's U-2.  Its Q5 confirms that the blank plot
+gates there were skipped (`not-asked`).  Without the other household routes,
+the script leaves blank gates in rounds 2, 3 and Refresh `unobserved`
+(ruling 14).  Refresh has seven `unobserved` U-2 placeholders per household
+(ruling 2).  See CONTENTS.org for the original releases and the limits of
+the current table.
 
-Not served: ag2a_12 in every round, which counts only plots beyond those
-already listed.  Round 2's label does not say so, but its 33 Yes are exactly
-the 33 households of roster 2B, and 655 of its 2,735 No hold short-rains
-crops in AG_SEC4B.  See CONTENTS.org, "farm_participation".
+The script excludes ag2a_12 in every round.  The round-2 agriculture
+form asks about additional plots, a qualification missing from the file
+label.  Its 33 Yes are exactly the 33 households of roster 2B, and 655 of
+its 2,735 No hold short-rains crops in AG_SEC4B.
 
 Each round is built on its own: rounds 3 and 4 share 1,857 household ids.
 """
@@ -83,8 +85,9 @@ def round_3(spine):
     screen = read_screen(R3, path, frame=frame, ids=ids, columns=['ag2a_01', 'lf08_09'])
     df = finish('2012-13', spine, {R3: screen}, [
         roster_gate(Source(R3, 'ag2a_01', season='long rainy season 2012', blank='unobserved')),
-        # The enumerator's copy of the household form's fishing answers.  The
-        # label is cut before any period and round 3's form is not held.
+        # Section 8 Q9 refers to p. 2 Q23.  Both include fishing, trading
+        # and processing over 12 months.  The current index follows the
+        # truncated label, which ends before the period (see CONTENTS.org).
         Question('fishing_or_fish_trading', 'unstated', 'agriculture-module',
                  (Source(R3, 'lf08_09', blank='unobserved'),)),
     ])

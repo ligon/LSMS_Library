@@ -1505,6 +1505,9 @@ Columns:
         counted in attrs['farm_participation'] (ruling 2).  Two instruments
         or visits answering one activity for one period are both served and
         their Yes/No disagreements counted there (ruling 6).
+        In Tanzania 2014-15 Refresh, `unobserved` also marks seven U-2
+        placeholders per household.  The original survey publishes these
+        answers in a separate file the library does not read.
       spellings:
         'yes': []
         'no': []
@@ -1515,7 +1518,11 @@ Columns:
     Question:
       type: str
       required: true
-      note: The released `file.variable` that answered (or, unanswered, that asks it).
+      note: |-
+        The released `file.variable` that answered (or, unanswered, that asks it).
+        On Tanzania's 2014-15 Refresh U-2 placeholders, the
+        `2014-15-EXT/hh_sec_u2` prefix identifies the Extended file used
+        as a template.  Refresh has its own U-2 file.
     Retrospective:
       type: bool
       required: true
