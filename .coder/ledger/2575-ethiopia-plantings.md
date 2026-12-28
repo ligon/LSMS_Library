@@ -28,7 +28,7 @@ Use the repository's `.coder/ledger/STANDING.md` §3, `CLAUDE.md`, `lsms_library
 
 ## §4 Invariants
 
-Use `STANDING.md` §4 and `Ethiopia/_/CONTENTS.org` under #167, #853, #1252, #1570 and #2436. The wave and household identify the family, parcel and field numbers depend on holder, W2 and W3 use household_id2, no W5 land file, no plot coordinates. Separate household 12C from holder production.
+Use `STANDING.md` §4 and `Ethiopia/_/CONTENTS.org` under #167, #853, #1252, #1570 and #2436. The wave and household identify the family. Parcel and field numbers depend on the holder. W2 and W3 use `household_id2`. W5 includes field records but lacks the World Bank's woreda land-unit conversion table. Keep plot coordinates out of the table. Separate household Section 12C from holder production.
 
 ## §5 Reuse
 

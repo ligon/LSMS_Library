@@ -1094,10 +1094,6 @@ Malawi::private_transfers::child-cash:
       evidence: GH #2276, 27 December 2026. Neither multiply by 12 nor add a nonbank component.
   since: '2026-12-27'
 
-# GH #1174 (approved by the maintainer on 2026-11-05).  plot_inputs: a Module G line with no
-# seed answer has no payload, so _finalize_result's dropna(how='all') removes it.  Whether
-# such a line is "seed not used" or "amount unknown" is not settled by the instrument, so
-# nothing is served for it and the loss is registered here.
 Malawi::plantings::empty-lines-left-out:
   waves: ['2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
   rows: 0
@@ -1156,6 +1152,10 @@ Malawi::plantings::cowpea-from-crop-text:
   contents: 'Malawi/_/CONTENTS.org, GH #2575'
   since: '2026-12-28'
 
+# GH #1174 (approved by the maintainer on 2026-11-05).  plot_inputs: a Module G line with no
+# seed answer has no payload, so _finalize_result's dropna(how='all') removes it.  Whether
+# such a line is "seed not used" or "amount unknown" is not settled by the instrument, so
+# nothing is served for it and the loss is registered here.
 Malawi::plot_inputs::seed-line-no-payload:
   waves: ['2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
   columns: [Quantity, Quantity_purchased, Unit_purchased, Purchased, Improved, Applied, Quantity_received_as_gift, Unit_received_as_gift, Received_as_gift]

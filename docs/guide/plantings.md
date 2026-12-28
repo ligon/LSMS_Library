@@ -12,8 +12,9 @@ a percentage or a category of coverage.
 | Does the crop occupy the entire plot? | `EntirePlotCode` and `EntirePlot` | Use the direct answer. A blank leaves the question open. |
 | What fraction does it occupy? | `percent_planted` for percentages, `ShareCode` and `ShareCategory` for categories | Keep the percentages as given, even if their sum exceeds 100. A category gives no exact percentage. |
 
-The index is `(t, v, i, plot_id, j, season, planting_obs)`. With
-`ll.Feature('plantings')` the first level is `country`. Include that level in
+Use the index level names when reading a single country. The order can vary.
+`ll.Feature('plantings')` returns the levels in the order
+`(country, t, v, i, plot_id, j, season, planting_obs)`. Include `country` in
 cross-country groupings, even where household IDs look unique. The survey
 defines the visit or season. `planting_obs` distinguishes repeated crop lines,
 including two varieties with the same name. Leave `unknown_plot` out of
@@ -22,8 +23,9 @@ plot joins and `unknown_crop` out of crop-specific estimates.
 Where present, `CropCode` belongs to the survey's own code list. Codes can
 change meaning across countries, waves and even visits. In Ethiopia in
 2011–12, code 86 is temporary grass on the planting roster and fallow land
-on the harvest roster. Check both the label and the source question
-before linking crops.
+on the harvest roster. From 2018–19, the Ethiopian `planting_obs`
+identifies a roster line by its number, which can differ from `CropCode`.
+Check both the label and the source question before linking crops.
 
 ## Where crop stand and share are available
 

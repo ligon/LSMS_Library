@@ -58,7 +58,10 @@ Single Index:
   labor_obs: source-release-qualified original labor row or unresolved coordinate
   asked: scope of a transfer question
   transfer_obs: source record behind the transfer answer, including any repeat
-  # planting_obs (GH #2293): reported:crop_code:<n>, the crop code of the line.
+  # planting_obs (GH #2293, #2575) depends on the survey. Uganda, Malawi
+  # and Ethiopia through 2015–16 use reported:crop_code:<n> for a known
+  # crop code. Repeats can carry a source-row suffix. Ethiopia from
+  # 2018–19 uses reported:crop_id:<n>, a line number distinct from CropCode.
   planting_obs: native planting-roster line or unresolved coordinate
   # price_obs (GH #2297): one reading, even if unpriced.  Same spelling as
   # above, row:<source-fingerprint>:<ordinal>.  A release that puts several
