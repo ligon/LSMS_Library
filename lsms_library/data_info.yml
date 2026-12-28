@@ -259,9 +259,9 @@ Index Info:
     # while its s16b `Farm-level` rows carry the per-type use answer, GH #1483
     # / #1696). Malawi IHS2 also has group answers and records payments
     # covering several inputs on the relevant question row. Ethiopia,
-    # later Malawi waves and Uganda's seed rosters from 2011-12 set
-    # `Applied` on ordinary input rows as a reported use flag (see their
-    # data_scheme.yml). The plot-input transforms skip
+    # later Malawi waves, Uganda's seed rosters from 2011-12 and Nigeria's
+    # retained seed lines in W1–W3 set `Applied` on ordinary input rows as a
+    # reported use flag (see their data_scheme.yml). The plot-input transforms skip
     # `?` rows (`nitrogen_kg` counts them as `use_answer_rows`).
     # To count plots reporting use, first filter `Applied.eq(True)`.
     # A country that serves `?` rows declares

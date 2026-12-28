@@ -111,9 +111,11 @@ def test_seed_used_keeps_a_line_with_nothing_else(nigeria):
     # plot 1 yes, 2 no, 3 blank, 4 yes with an explicit no to s11eq14.
     rows = _hollow_lines(nigeria, [1, 2, None, 1], screen=[None, None, None, 2])
     out = nigeria.assemble_plot_inputs('2018Q3', [rows])
-    assert list(out.columns) == ['Quantity', 'u', 'Purchased', 'Quantity_purchased', 'Improved']
+    assert list(out.columns) == ['Quantity', 'u', 'Purchased', 'Quantity_purchased',
+                                 'Improved', 'Applied']
     served = _finalize_invented(out).reset_index()
     assert served['plot_id'].tolist() == ['1', '4']
+    assert served['Applied'].tolist() == [True, True]
     assert served['u'].tolist() == [U_UNKNOWN, U_UNKNOWN]
     assert _flags(served) == [None, False]
     assert served[['Quantity', 'Quantity_purchased', 'Improved']].isna().all(axis=None)

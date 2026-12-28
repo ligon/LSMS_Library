@@ -9576,12 +9576,11 @@ def seed_kg(plot_inputs, *, seed_label='Seed', volume_as_mass=True, unit_kg=None
         in ``Applied`` from 2011-12 through 2019-20 (GH #2252). Of 35,871
         lines without a quantity, 35,075 report No and count as nil.
         A line with a quantity that converts still contributes to
-        ``Seed_kg``, even beside a No answer. In Nigeria, 900
-        of its 1,855 no-quantity seed rows answer "no seed used" (``s11eq3``;
-        899 of them in 2015Q3), and 2 of its 789 ``partial`` plots and 230 of
-        its 25,701 ``none`` plots omit only such lines (GH #2351,
-        updated after PR #2413).  A ``partial`` total is a lower bound only where an
-        omitted line was an application.
+        ``Seed_kg``, even beside a No answer. Nigeria records ``Applied``
+        on each retained seed line in 2010Q3, 2012Q3 and 2015Q3.
+        Of 1,855 lines without a quantity, 900 report No and count as
+        nil. The other 955 remain omissions. A ``partial`` total is a
+        lower bound only where an omitted line was an application.
 
     Notes
     -----

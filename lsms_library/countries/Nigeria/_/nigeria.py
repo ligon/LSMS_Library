@@ -2022,9 +2022,10 @@ def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
         The line's seed-use question (W1-W3 ``s11eq3``, 1 yes / 2 no).  A
         line answered yes is kept by ``assemble_plot_inputs`` even when it
         records nothing else: "seed used, amount unknown" (maintainer ruling
-        2026-12-23, after the GH #2273 review).  It rides in the private
-        ``_seed_used`` column and is never served.  None (W4/W5): no such
-        question at this grain.
+        2026-12-23, after the GH #2273 review). The private ``_seed_used``
+        carries the answer until assembly decides which lines to keep.
+        Retained lines expose it as ``Applied`` (GH #2252). W4/W5 have no
+        such question at this grain.
     line : str | None
         The roster's own line id (W1-W3 ``cropid``), which names the row in
         ``input_obs`` (GH #2351).  None (W4/W5): the file ships none, and the
@@ -2102,7 +2103,7 @@ def seed_rows_for_wave(df, dec, hhid, plot, crop, channels, crop_labels,
         out['Improved'] = pd.Series(pd.NA, index=out.index, dtype='boolean')
     if seed_used is not None:
         used = pd.to_numeric(pd.Series(seed_used).reindex(df.index), errors='coerce')
-        out['_seed_used'] = used.eq(1).fillna(False).astype(bool).values
+        out['_seed_used'] = used.map({1: True, 2: False}).astype('boolean').array
     if named is not None:
         out['Derivation'] = (pd.Series(pd.NA, index=out.index, dtype='string')
                              .mask(named.to_numpy(), SEED_NAMED_CROP_KEY))
@@ -2773,11 +2774,13 @@ def assemble_plot_inputs(t, parts):
     # The one exception, by ruling (maintainer, 2026-12-23): a W1-W3 seed line
     # whose seed-use question (s11eq3) says yes is kept even when it records
     # nothing else -- "seed used, amount unknown".  Only seed_rows_for_wave's
-    # private _seed_used marker does this; no other column rescues a hollow
-    # record.  A line with nothing else is served u = Unknown, all else NA.
+    # private _seed_used marker does this. The answer must stay off the
+    # payload list until eligibility is settled (GH #2252, ledger §4).
     if '_seed_used' in out:
-        seed_used = out.pop('_seed_used').astype('boolean').fillna(False).astype(bool)
-        retained_payload = retained_payload | seed_used
+        seed_used = out.pop('_seed_used').astype('boolean').where(out['input'].eq(INPUT_SEED))
+        retained_payload = retained_payload | seed_used.fillna(False)
+        out['Applied'] = seed_used.where(retained_payload)
+        payload.append('Applied')
     # Every RETAINED missing unit is U_UNKNOWN (#1041/#1118), including
     # no-channel/tree-crop rows. This does not decide their eligibility.
     # Fill only after channel collapse: a per-channel sentinel would change
