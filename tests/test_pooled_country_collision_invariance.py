@@ -1387,37 +1387,42 @@ def test_round2_part_a_review_regressions():
     )
     plt.close(ax_excl_ctry.figure)
 
-    # 9. R9 regressions:
-    # (a) 4-household identity-matrix asset_index with opposing unordered Categorical household IDs 'i'
-    hh_order_a = ["a", "b", "c", "d"]
-    hh_order_b = ["d", "c", "b", "a"]
-    items_4 = ["item1", "item2", "item3", "item4"]
-    rows_i_a, rows_i_b = [], []
-    for r_idx, hh_lbl in enumerate(hh_order_a):
-        for c_idx, it_lbl in enumerate(items_4):
-            val = 1.0 if r_idx == c_idx else 0.0
-            rows_i_a.append(("2020", hh_lbl, it_lbl, val))
-    for r_idx, hh_lbl in enumerate(hh_order_b):
-        orig_r = hh_order_a.index(hh_lbl)
-        for c_idx, it_lbl in enumerate(items_4):
-            val = 1.0 if orig_r == c_idx else 0.0
-            rows_i_b.append(("2020", hh_lbl, it_lbl, val))
-    df_ia = pd.DataFrame(rows_i_a, columns=["t", "i", "j", "Quantity"])
-    df_ia["i"] = pd.Categorical(df_ia["i"], categories=hh_order_a, ordered=False)
-    df_ia = df_ia.set_index(["t", "i", "j"])
-    df_ib = pd.DataFrame(rows_i_b, columns=["t", "i", "j", "Quantity"])
-    df_ib["i"] = pd.Categorical(df_ib["i"], categories=hh_order_b, ordered=False)
-    df_ib = df_ib.set_index(["t", "i", "j"])
+    # 9. R9 & R10 regressions:
+    # (a) 4-household and 6-household identity-matrix asset_index (plus mixed int 1 vs str '1' keys)
+    #     with opposing unordered Categorical household IDs 'i' and item IDs 'j'
+    for hh_order_a in (["a", "b", "c", "d"], ["a", "b", "c", "d", "e", "f"], [1, "1", 2, "2", 3, "3"]):
+        hh_order_b = list(reversed(hh_order_a))
+        items_k = [1, "1", 2, "2", 3, "3"][: len(hh_order_a)] if isinstance(hh_order_a[0], int) else [f"item{m}" for m in range(len(hh_order_a))]
+        items_k_rev = list(reversed(items_k))
+        rows_i_a, rows_i_b = [], []
+        for r_idx, hh_lbl in enumerate(hh_order_a):
+            for c_idx, it_lbl in enumerate(items_k):
+                val = 1.0 if r_idx == c_idx else 0.0
+                rows_i_a.append(("2020", hh_lbl, it_lbl, val))
+        for hh_lbl in hh_order_b:
+            orig_r = next(idx for idx, x in enumerate(hh_order_a) if type(x) is type(hh_lbl) and x == hh_lbl)
+            for it_lbl in items_k_rev:
+                orig_c = next(idx for idx, x in enumerate(items_k) if type(x) is type(it_lbl) and x == it_lbl)
+                val = 1.0 if orig_r == orig_c else 0.0
+                rows_i_b.append(("2020", hh_lbl, it_lbl, val))
+        df_ia = pd.DataFrame(rows_i_a, columns=["t", "i", "j", "Quantity"])
+        df_ia["i"] = pd.Categorical(df_ia["i"], categories=hh_order_a, ordered=False)
+        df_ia["j"] = pd.Categorical(df_ia["j"], categories=items_k, ordered=False)
+        df_ia = df_ia.set_index(["t", "i", "j"])
+        df_ib = pd.DataFrame(rows_i_b, columns=["t", "i", "j", "Quantity"])
+        df_ib["i"] = pd.Categorical(df_ib["i"], categories=hh_order_b, ordered=False)
+        df_ib["j"] = pd.Categorical(df_ib["j"], categories=items_k_rev, ordered=False)
+        df_ib = df_ib.set_index(["t", "i", "j"])
 
-    for p_mode in (False, True):
-        got_i_mn = T.asset_index(pd.concat({"Mali": df_ia, "Niger": df_ib}, names=["country"]), pool_countries=p_mode)
-        got_i_nm = T.asset_index(pd.concat({"Niger": df_ib, "Mali": df_ia}, names=["country"]), pool_countries=p_mode)
-        for c_name in ("Mali", "Niger"):
-            s_mn = got_i_mn.xs(c_name, level="country")
-            s_nm = got_i_nm.xs(c_name, level="country")
-            s_mn.index = pd.MultiIndex.from_arrays([s_mn.index.get_level_values("t"), s_mn.index.get_level_values("i").astype(str)], names=["t", "i"])
-            s_nm.index = pd.MultiIndex.from_arrays([s_nm.index.get_level_values("t"), s_nm.index.get_level_values("i").astype(str)], names=["t", "i"])
-            pd.testing.assert_frame_equal(s_mn.sort_index(), s_nm.sort_index(), check_exact=True)
+        for p_mode in (False, True):
+            got_i_mn = T.asset_index(pd.concat({"Mali": df_ia, "Niger": df_ib}, names=["country"]), pool_countries=p_mode)
+            got_i_nm = T.asset_index(pd.concat({"Niger": df_ib, "Mali": df_ia}, names=["country"]), pool_countries=p_mode)
+            for c_name in ("Mali", "Niger"):
+                s_mn = got_i_mn.xs(c_name, level="country")
+                s_nm = got_i_nm.xs(c_name, level="country")
+                map_mn = {(row_k[0], type(row_k[1]).__name__, str(row_k[1])): float(v) for row_k, v in s_mn["Asset_index"].items()}
+                map_nm = {(row_k[0], type(row_k[1]).__name__, str(row_k[1])): float(v) for row_k, v in s_nm["Asset_index"].items()}
+                assert map_mn == map_nm
 
     # (b) Empty pooled food_expenditures_from_acquired with multi-country geo preserves valuation_geo_levels,
     #     1-level malformed geo raises "(t, v)" ValueError, and array-valued df.attrs never raises ambiguous truth value

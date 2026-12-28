@@ -12783,35 +12783,61 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
                 .dropna(how='all')
                 .fillna(0))
         # Drop no-variation columns (Stata factor ignores constants) and order
-        # both asset-type columns and household rows canonically by string keys
-        # before full-SVD PCA so unordered Categoricals or cross-country row/item
-        # orders never alter the correlation matrix, SVD subspace basis under
-        # tied eigenvalues, or PCA sign.
+        # both asset-type columns and household rows canonically by type-aware
+        # string keys BEFORE computing means, standard deviations, and full-SVD
+        # PCA so unordered Categoricals, mixed int/str keys (1 vs '1'), or
+        # cross-country row/item orders never alter floating-point summation,
+        # the correlation matrix, SVD subspace basis under tied eigenvalues,
+        # or PCA sign.
         varying = wide.loc[:, wide.nunique() > 1]
-        varying = varying.reindex(columns=sorted(varying.columns, key=str))
         if varying.shape[1] < n_components or varying.shape[0] <= n_components:
             continue
+
+        def _pca_axis_key(val):
+            return (str(val), f"{type(val).__module__}.{type(val).__qualname__}", repr(val))
+
+        col_order = [
+            idx
+            for idx, _ in sorted(
+                enumerate(varying.columns),
+                key=lambda p: (_pca_axis_key(p[1]), p[0]),
+            )
+        ]
         row_order = [
             idx
             for idx, _ in sorted(
                 enumerate(varying.index),
                 key=lambda p: (
-                    tuple(map(str, p[1])) if isinstance(p[1], tuple) else (str(p[1]),),
+                    tuple(_pca_axis_key(x) for x in p[1])
+                    if isinstance(p[1], tuple)
+                    else (_pca_axis_key(p[1]),),
                     p[0],
                 ),
             )
         ]
-        # Standardise columns → PCA factors the correlation matrix (pcf).
-        mu = varying.mean()
-        sd = varying.std(ddof=0).replace(0, np.nan)
-        Z = ((varying - mu) / sd).fillna(0)
+        X_canon = np.ascontiguousarray(
+            varying.iloc[row_order, col_order].to_numpy(dtype=float),
+            dtype=float,
+        )
+        # Standardise columns in C-contiguous NumPy memory (avoiding both pandas
+        # CategoricalIndex column re-alignment during subtraction and C- vs
+        # F-contiguous stride differences inside LAPACK dgesdd under tied eigenvalues).
+        mu = X_canon.mean(axis=0)
+        sd = X_canon.std(axis=0, ddof=0)
+        Z_canon = np.divide(
+            X_canon - mu,
+            sd,
+            out=np.zeros_like(X_canon),
+            where=np.isfinite(sd) & (sd > 0),
+        )
+        Z_canon = np.ascontiguousarray(np.where(np.isfinite(Z_canon), Z_canon, 0.0), dtype=float)
         pca = PCA(n_components=n_components, svd_solver='full')
-        comp_canon = pca.fit_transform(Z.iloc[row_order].to_numpy(dtype=float))
+        comp_canon = pca.fit_transform(Z_canon)
         # Orient component 1 so more-assets ⇒ higher index; when correlation with
         # total asset count is effectively zero (e.g. symmetric anti-correlated
         # assets), tie-break deterministically on the first non-zero loading of
         # the canonically sorted asset columns.
-        asset_count = varying.iloc[row_order].sum(axis=1).to_numpy(dtype=float)
+        asset_count = X_canon.sum(axis=1)
         if n_components >= 1:
             ac_sd = float(np.std(asset_count, ddof=0))
             c0_sd = float(np.std(comp_canon[:, 0], ddof=0))
