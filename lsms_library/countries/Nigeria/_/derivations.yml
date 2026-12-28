@@ -2006,6 +2006,44 @@ Nigeria::plot_labor::group-day-pay:
   contents: Nigeria/_/CONTENTS.org, 2015-16 group pay
   since: '2026-12-26'
 
+Nigeria::plot_inputs::w5-inputs-since-last-phone-call:
+  waves: ['2023-24']
+  columns: [Quantity]
+  rows: {t: '2023Q3'}
+  rule: >-
+    The W5 harvest module A11C2 has two sets of use answers. On plots with
+    the eight m screens the reported quantities likely cover only the time
+    since the last phone interview. Season totals may omit earlier use.
+    Keep the amounts and their own units, adding own and rented traction
+    days as on the ordinary route. Do not add prefills or extrapolate.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_w5_phone_inputs
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w5_inputs_since_last_phone_call
+  raw_variables: [mm_plot, s11c2q1, s11c2q3, s11c2q5, s11c2q11, s11c2q14,
+                  s11c2q19, s11c2q20, s11c2q21, s11c2q1m, s11c2q3m, s11c2q5m,
+                  s11c2q11m, s11c2q14m, s11c2q19m, s11c2q20m, s11c2q21m,
+                  s11c2q2am, s11c2q2bm, s11c2q4am, s11c2q4bm, s11c2q7am,
+                  s11c2q7bm, s11c2q11am, s11c2q11bm, s11c2q9am, s11c2q9bm,
+                  s11c2q16am, s11c2q16bm, s11c2q15m, s11c2q16m]
+  assumptions:
+    - text: The mixed-mode study can shorten the reference period of A11C2.
+      basis: questionnaire
+      evidence: >-
+        W5 Basic Information Document section 5.1 p. 40 names 11C2 and
+        counts from the last completed interview including monthly calls.
+    - text: >-
+        The m screens identify this shorter period. This is an inference
+        despite labels naming 2018/19. The form and manual give no crosswalk.
+      basis: derived-from-data
+      evidence: >-
+        In release v02 the 1,483 plots with these screens are exactly the
+        enrolled plots whose last interview date differs from the planting
+        visit. Two other enrolled plots answered the ordinary screens.
+  validated_against: >-
+    Independent date join on secta1_harvestw5 and secta_harvestw5 (GH #2005)
+    and all 1,514 quantities on 724 plots in secta11c2_harvestw5.
+  contents: Nigeria/_/CONTENTS.org, "2023-24 input use (GH #2435)"
+  since: '2026-12-27'
+
 # GH #2005.  The 2023-24 post-harvest labour block.  Hired days are served as
 # the household gave them; on a plot of the mixed-mode phone study they are
 # counted from the last phone call, except household 189131, plots 1 and 2,

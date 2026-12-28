@@ -33,7 +33,7 @@ quantity at this grain and is left to a transformation (used_machinery),
 not stored as a flag-only row.
 
 Columns (reported): Quantity + u (native unit), Purchased (bool) +
-Quantity_purchased, Improved (bool, seed rows). Two constructions carry
+Quantity_purchased, Improved (bool, seed rows). Constructions carry
 `Derivation` keys. The 2012-13 free fertilizer amount is read in hundredths
 of a kilogram (GH #2373, Nigeria::plot_inputs::w2-free-fertilizer-hundredths).
 Three seed rows in 2010Q3 use the crop name written beside a blank code
@@ -58,11 +58,15 @@ plot_features; plot_id aligns via format_id with crop_production too).
   W3 2015-16  seeds  sect11e_plantingw3   ferts secta11d_harvest pest secta11c2_harvest
   W4 2018-19  seeds  sect11f_plantingw4   ferts secta11c2_harvest (wide-typed)
   W5 2023-24  seeds  sect11f_plantingw5   ferts secta11c2_harvest (wide-typed)
+
+In 2023Q3, the m answers have an inferred shorter reference period
+(GH #2435, Nigeria::plot_inputs::w5-inputs-since-last-phone-call).
 """
 import sys
 
 sys.path.append('../../_/')
 import pandas as pd
+from nigeria import derive_w5_phone_inputs
 
 # LSMS_COUNTRY_FALLBACK: owned-output-v1
 from lsms_library.local_tools import country_script_output, get_dataframe, to_parquet
@@ -288,6 +292,7 @@ parts.append(chem_rows(fraw, fdec, 'hhid', 'plotid', specs=[
     dict(input=INPUT_PESTICIDE, qty='s11c2q4a', unit='s11c2q4b'),
     dict(input=INPUT_ANIMAL, qty_cols=['s11c2q15', 's11c2q16'], u_label='days'),
 ]))
+parts.append(derive_w5_phone_inputs(fraw, fdec))
 pieces.append(assemble_plot_inputs(t, parts))
 
 # ============================== combine =============================

@@ -8640,6 +8640,42 @@ fishing in 2019Q1, and livestock not kept in 2023Q3.
   ("since the beginning of the agricultural season", =current_season=, no year), 2018Q3's and 2023Q3's land item
   (=current_season=) and the livestock and fishing items of those two waves (=12_months=).
 
+* 2026-12-27 -- plot_inputs, 2023-24 input use (GH #2435)
+
+The harvest file =secta11c2_harvestw5= v02 has two sets of use answers,
+both served at =2023Q3=.  Some =m= labels say "2018/2019 agricultural
+season".  The #2373 ledger says "They are not read, which is right."
+This reading misses current interviews.  Of 6,041 plots, 1,483 in 814
+households answered all eight =m= screens (Q1, 3, 5, 11, 14, 19, 20 and
+21) and none of the ordinary screens.  They are precisely the study plots
+whose last interview was later than planting (the #2005 date check).
+The other 4,558 include two enrolled plots with ordinary answers, seven
+reported non-seed quantities and zeros in Q17m and Q18m for spending.
+Neither =mm_plot= nor the presence of any =m= answer identifies the route.
+
+*The shorter reference period is inferred.*  The Basic Information Document
+§5.1 p. 40 names 11C2 and the last completed interview including calls.
+The form pp. 10–13 and manual pp. 90–93 give no crosswalk to these fields.
+Median gaps are 63 days on the =m= route and 188 on the ordinary route.
+Of 964 Yes prefills for inorganic fertilizer on the former, 619 answer No
+in Q5m.  The prefills establish no earlier quantity.  Season totals,
+including nitrogen and rates, may omit use before the last phone call.
+
+The 1,514 rows on 724 plots carry
+=Nigeria::plot_inputs::w5-inputs-since-last-phone-call= in =Derivation=.
+They comprise 390 herbicide, 176 pesticide, 268 NPK, 229 urea, two other
+inorganic, 257 organic and 192 traction records (own plus rented days).
+No earlier quantity is added.  The seed module is separate.
+=derivation_inputs= with this key returns all 1,483 plots, including the
+26 with machinery use alone, their original unit codes and prefills.
+
+Filter on =Derivation= before calculating nitrogen or rates.  The outputs
+do not carry the period flag.  At the default shares, six NPK quantities
+(300 kg at 17%) and three urea quantities (33 kg at 46%) contribute
+66.18 kg of nitrogen across nine plots, eight with a rate.  Two additional
+Site Q flags are for large NPK amounts in =Sack/Bag= and contribute no
+kilograms under the default conversion.
+
 * 2026-12-24 -- plot_labor: 2023-24 hired labour is served, alone (GH #2005)
 
 =t= = =2024Q1= had no row.  It now has 3,434, all =source= = =hired=: 2,099
