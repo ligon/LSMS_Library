@@ -68,6 +68,7 @@ import tempfile
 import numpy as np
 import pandas as pd
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
 from contextlib import contextmanager
 from datetime import date
@@ -5323,56 +5324,70 @@ def category_remap(c: dict[Any, Any], remaps: dict[Any, Any]) -> dict[Any, Any]:
 
     return c
 
-def panel_attrition(df: pd.DataFrame, waves: list[str], index: str = 'i', return_ids: bool = False, split_households_new_sample: bool = True) -> pd.DataFrame | tuple[pd.DataFrame, dict[tuple[str, str], set[str]]]:
-    """
-    Produce an upper-triangular) matrix showing the number of households (j) that
-    transition between rounds (t) of df.
-            split_households_new_sample (bool): Determines how to count split households:
-                                - If True, we assume split_households as new sample. So we
-                                     do not count and trace splitted household, only counts 
-                                     the primary household in each split. The number represents
-                                     how many main (primary) households in previous waves have 
-                                     appeared in current round.
-                                - If False, counts all split households that can be traced 
-                                    back to previous wave households. The number represents how 
-                                    many households (including splitted households
-                                    round can be traced back to the previous round.
-    
-    Note: First three rounds used same sample. Splits of the main households may happen in different rounds.
+def panel_attrition(
+    df: pd.DataFrame, waves: Iterable[Any] | None = None, index: str = 'i',
+    return_ids: bool = False, split_households_new_sample: bool = True,
+) -> pd.DataFrame | tuple[pd.DataFrame, dict[tuple[Any, Any], set[Any]]]:
+    """Count distinct IDs and their pairwise overlap within one country.
+
+    Read ``t`` and ``index`` from columns or named index levels. Ignore missing
+    IDs and rows without a round. Keep rounds in the order given (first
+    occurrence wins), or in observed order when ``waves`` is omitted.
+
+    The diagonal counts each round's IDs. Each cell above it counts IDs
+    in the column round also found in the row round. An absent round
+    contributes no IDs. Below the diagonal counts are missing. With
+    ``return_ids=True`` also return those sets keyed by (row, column).
+
+    By default a split household with a new ID counts as new. Setting
+    ``split_households_new_sample=False`` also counts a column ID such as
+    ``A_1_2`` if ``A_1`` or ``A`` was present in the row round. Use this
+    only for IDs that encode split lineage with underscore suffixes.
     """
     from ._pooled import refuse_pooled
     refuse_pooled(df, 'panel_attrition', 'ids and round labels are local to one')
-    waves = sorted(waves)
-    df_reset = df.reset_index()
-    idx_by_wave = df_reset.groupby('t')[index].apply(set).to_dict()
 
-    # Precompute parent ID mappings for all IDs in all waves
-    parent_ids_map = {
-        t: {i: ['_'.join(i.split('_')[:-n]) for n in range(1, len(i.split('_')))] 
-            for i in ids} 
-        for t, ids in idx_by_wave.items()
+    def key(name):
+        if name in df.index.names:
+            if name in df.columns:
+                raise ValueError(f"{name!r} is both a column and an index level")
+            return df.index.get_level_values(name)
+        return df[name].array
+
+    # Extract just the two keys, including on wide or already reset tables.
+    keys = pd.DataFrame({'wave': key('t'), 'id': key(index)})
+    if waves is None:
+        waves = keys['wave'].dropna()
+    rounds = list(dict.fromkeys(waves))
+    ids = {
+        wave: set(group['id'])
+        for wave, group in keys.dropna().groupby('wave', observed=True, sort=False)
     }
+    if not split_households_new_sample:
+        parents = {}
+        for wave in rounds:
+            for identifier in ids.get(wave, ()):
+                label = str(identifier)
+                if '_' in label:
+                    parents[identifier] = {
+                        label[:pos] for pos, char in enumerate(label) if char == '_'
+                    }
 
-    foo = pd.DataFrame(index=waves, columns=waves)
-    IDs = {}
-
-    for i, s in enumerate(waves):
-        ids_s = idx_by_wave[s]
-        for t in waves[i:]:
-            ids_t = idx_by_wave[t]
-            common = ids_s & ids_t
-
+    counts = pd.DataFrame(index=rounds, columns=rounds, dtype='Int64')
+    matches = {}
+    for pos, start in enumerate(rounds):
+        earlier = ids.get(start, set())
+        for end in rounds[pos:]:
+            later = ids.get(end, set())
+            common = earlier & later
             if not split_households_new_sample:
-                # Consider split households
-                additional = {i for i in ids_t - common
-                              for p in parent_ids_map[t].get(i, [])
-                              if p in ids_s}
-                common |= additional
+                common.update(identifier for identifier in later - earlier
+                              if not earlier.isdisjoint(parents.get(identifier, ())))
+            counts.at[start, end] = len(common)
+            if return_ids:
+                matches[start, end] = common
 
-            IDs[(s, t)] = common
-            foo.loc[s, t] = len(common)
-
-    return (foo, IDs) if return_ids else foo
+    return (counts, matches) if return_ids else counts
 
 def write_df_to_org(df: pd.DataFrame, table_name: str, filepath: str | Path | None = None) -> str | None:
     '''
