@@ -1386,3 +1386,55 @@ def test_round2_part_a_review_regressions():
         three_ctry_long, by=("country", ["Mali", "Niger"]), per="household", weights=False
     )
     plt.close(ax_excl_ctry.figure)
+
+    # 9. R9 regressions:
+    # (a) 4-household identity-matrix asset_index with opposing unordered Categorical household IDs 'i'
+    hh_order_a = ["a", "b", "c", "d"]
+    hh_order_b = ["d", "c", "b", "a"]
+    items_4 = ["item1", "item2", "item3", "item4"]
+    rows_i_a, rows_i_b = [], []
+    for r_idx, hh_lbl in enumerate(hh_order_a):
+        for c_idx, it_lbl in enumerate(items_4):
+            val = 1.0 if r_idx == c_idx else 0.0
+            rows_i_a.append(("2020", hh_lbl, it_lbl, val))
+    for r_idx, hh_lbl in enumerate(hh_order_b):
+        orig_r = hh_order_a.index(hh_lbl)
+        for c_idx, it_lbl in enumerate(items_4):
+            val = 1.0 if orig_r == c_idx else 0.0
+            rows_i_b.append(("2020", hh_lbl, it_lbl, val))
+    df_ia = pd.DataFrame(rows_i_a, columns=["t", "i", "j", "Quantity"])
+    df_ia["i"] = pd.Categorical(df_ia["i"], categories=hh_order_a, ordered=False)
+    df_ia = df_ia.set_index(["t", "i", "j"])
+    df_ib = pd.DataFrame(rows_i_b, columns=["t", "i", "j", "Quantity"])
+    df_ib["i"] = pd.Categorical(df_ib["i"], categories=hh_order_b, ordered=False)
+    df_ib = df_ib.set_index(["t", "i", "j"])
+
+    for p_mode in (False, True):
+        got_i_mn = T.asset_index(pd.concat({"Mali": df_ia, "Niger": df_ib}, names=["country"]), pool_countries=p_mode)
+        got_i_nm = T.asset_index(pd.concat({"Niger": df_ib, "Mali": df_ia}, names=["country"]), pool_countries=p_mode)
+        for c_name in ("Mali", "Niger"):
+            s_mn = got_i_mn.xs(c_name, level="country")
+            s_nm = got_i_nm.xs(c_name, level="country")
+            s_mn.index = pd.MultiIndex.from_arrays([s_mn.index.get_level_values("t"), s_mn.index.get_level_values("i").astype(str)], names=["t", "i"])
+            s_nm.index = pd.MultiIndex.from_arrays([s_nm.index.get_level_values("t"), s_nm.index.get_level_values("i").astype(str)], names=["t", "i"])
+            pd.testing.assert_frame_equal(s_mn.sort_index(), s_nm.sort_index(), check_exact=True)
+
+    # (b) Empty pooled food_expenditures_from_acquired with multi-country geo preserves valuation_geo_levels,
+    #     1-level malformed geo raises "(t, v)" ValueError, and array-valued df.attrs never raises ambiguous truth value
+    empty_pooled_fa = pd.concat({"Mali": mali_fa, "Niger": mali_fa}, names=["country"]).iloc[:0]
+    for v_m, b_m in (("median_price", "total"), ("purchase_gap_median", "purchased")):
+        empty_fe = T.food_expenditures_from_acquired(empty_pooled_fa, basis=b_m, valuation=v_m, geo=geo_mn)
+        assert empty_fe.empty
+        assert empty_fe.attrs["valuation_geo_levels"] == ["v", "Region"]
+
+    bad_1lvl_geo = pd.DataFrame({"Region": ["R1"]}, index=pd.Index(["Mali"], name="country"))
+    with pytest.raises(ValueError, match=r"geo= must be indexed by \(t, v\)"):
+        T.food_acquired_valued(mali_fa.copy(), "median_price", geo=bad_1lvl_geo)
+
+    legacy_fa = mali_fa.reset_index("u").rename(columns={"Expenditure": "value_purchase"})
+    legacy_fa.attrs["country"] = "Mali"
+    legacy_fa.attrs["arr_meta"] = np.array([1, 2, 3])
+    out_arr = T.food_acquired_valued(legacy_fa, "median_price", geo=geo_mn)
+    assert np.isclose(float(out_arr["Expenditure"].iloc[0]), 10.0)
+    out_fe_arr = T.food_expenditures_from_acquired(legacy_fa, basis="total", valuation="median_price", geo=geo_mn)
+    assert not out_fe_arr.empty

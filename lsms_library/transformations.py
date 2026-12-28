@@ -1492,17 +1492,16 @@ def conversion_to_kgs(df, price = ['Expenditure'], quantity = 'Quantity',
         :class:`UnitLabelCollisionWarning`.)  Units in :data:`KNOWN_METRIC`
         remain in the step-2 price-ratio inference pool (returning their
         price-ratio estimates when eligible under the arm's support/spread
-        gates and not retaining a positive genuine survey ``Quantity_kg`` after
-        normalizing ``Quantity_kg == 0`` to ``NaN`` and masking designated
-        Nigeria wave-level metric restatements via
-        :func:`_mask_restated_metric_kg`) so downstream callers
-        (:func:`_get_kg_factors`, :func:`food_kg_factors`, which blank metric
-        ``Quantity_kg`` totals first) can check stated-vs-inferred agreement
-        (:class:`StatedVsInferredKgWarning`) before overriding them with
-        deterministic :func:`_seeded_kg_factors`; units in
-        :data:`_CURRENCY_DENOMINATED_UNITS`, rows retaining a positive genuine
-        survey ``Quantity_kg``, or units that cannot be inferred are absent
-        from the output.
+        gates and carrying missing ``Quantity_kg`` after
+        :func:`_without_metric_totals` masks designated wave-level metric
+        purchase restatements and :func:`_kg_inference_frame` normalizes
+        ``Quantity_kg == 0`` to ``NaN``) so downstream callers
+        (:func:`_get_kg_factors`, :func:`food_kg_factors`) can check
+        stated-vs-inferred agreement (:class:`StatedVsInferredKgWarning`)
+        before overriding them with deterministic :func:`_seeded_kg_factors`;
+        units in :data:`_CURRENCY_DENOMINATED_UNITS`, rows retaining any
+        non-null ``Quantity_kg`` after masking and zero normalization, or units
+        that cannot be inferred are absent from the output.
 
         With ``_detail=True`` the item arm returns the underlying frame
         instead -- indexed ``(item, unit)`` with columns ``kg_per_unit``,
@@ -4227,7 +4226,7 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
 
     orig_df_attrs = dict(df.attrs)
     df = _normalize_columns(df)
-    if orig_df_attrs and df.attrs != orig_df_attrs:
+    if orig_df_attrs:
         df.attrs = orig_df_attrs
     for col in (value_col, quantity_col):
         if col not in df.columns:
@@ -4635,12 +4634,15 @@ def _resolve_geo_for_df(df: pd.DataFrame, geo: pd.DataFrame, c_vals) -> tuple[pd
         return g_work, gnames, join_keys
 
     if 'country' in gnames:
+        def _drop_geo_country(gf: pd.DataFrame) -> pd.DataFrame:
+            return gf.droplevel('country') if gf.index.nlevels > 1 else gf.reset_index(drop=True)
+
         attr_c = df.attrs.get('country')
         if isinstance(attr_c, str) and attr_c.strip():
             cname = attr_c.strip()
             if cname in g_countries:
                 c_idx = g_countries.index(cname)
-                g_work = g_work.iloc[g_codes == c_idx].droplevel('country')
+                g_work = _drop_geo_country(g_work.iloc[g_codes == c_idx])
             else:
                 if g_countries:
                     warnings.warn(
@@ -4649,7 +4651,7 @@ def _resolve_geo_for_df(df: pd.DataFrame, geo: pd.DataFrame, c_vals) -> tuple[pd
                         UnmatchedCountryWarning,
                         stacklevel=4,
                     )
-                g_work = g_work.iloc[0:0].droplevel('country')
+                g_work = _drop_geo_country(g_work.iloc[0:0])
         elif len(g_countries) > 1:
             raise ValueError(
                 f"food_acquired_valued: geo= holds multiple countries {list(g_countries)} "
@@ -4657,7 +4659,7 @@ def _resolve_geo_for_df(df: pd.DataFrame, geo: pd.DataFrame, c_vals) -> tuple[pd
                 "one country or pass a country-bearing df"
             )
         else:
-            g_work = g_work.droplevel('country')
+            g_work = _drop_geo_country(g_work)
         gnames = list(g_work.index.names or [])
     return g_work, gnames, ['t', 'v']
 
@@ -5317,7 +5319,7 @@ def food_expenditures_from_acquired(df, basis='purchased', *,
 
     orig_df_attrs = dict(df.attrs)
     df = _normalize_columns(df)
-    if orig_df_attrs and df.attrs != orig_df_attrs:
+    if orig_df_attrs:
         df.attrs = orig_df_attrs
     if 'Expenditure' not in df.columns:
         raise ValueError("food_acquired must have an 'Expenditure' column")
@@ -12781,37 +12783,51 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
                 .dropna(how='all')
                 .fillna(0))
         # Drop no-variation columns (Stata factor ignores constants) and order
-        # asset-type columns canonically by string label so unordered Categoricals
-        # or cross-country column orders never alter the correlation matrix or PCA sign.
+        # both asset-type columns and household rows canonically by string keys
+        # before full-SVD PCA so unordered Categoricals or cross-country row/item
+        # orders never alter the correlation matrix, SVD subspace basis under
+        # tied eigenvalues, or PCA sign.
         varying = wide.loc[:, wide.nunique() > 1]
         varying = varying.reindex(columns=sorted(varying.columns, key=str))
         if varying.shape[1] < n_components or varying.shape[0] <= n_components:
             continue
+        row_order = [
+            idx
+            for idx, _ in sorted(
+                enumerate(varying.index),
+                key=lambda p: (
+                    tuple(map(str, p[1])) if isinstance(p[1], tuple) else (str(p[1]),),
+                    p[0],
+                ),
+            )
+        ]
         # Standardise columns → PCA factors the correlation matrix (pcf).
         mu = varying.mean()
         sd = varying.std(ddof=0).replace(0, np.nan)
         Z = ((varying - mu) / sd).fillna(0)
         pca = PCA(n_components=n_components, svd_solver='full')
-        comp = pca.fit_transform(Z.values)
+        comp_canon = pca.fit_transform(Z.iloc[row_order].to_numpy(dtype=float))
         # Orient component 1 so more-assets ⇒ higher index; when correlation with
         # total asset count is effectively zero (e.g. symmetric anti-correlated
         # assets), tie-break deterministically on the first non-zero loading of
         # the canonically sorted asset columns.
-        asset_count = varying.sum(axis=1).values
+        asset_count = varying.iloc[row_order].sum(axis=1).to_numpy(dtype=float)
         if n_components >= 1:
             ac_sd = float(np.std(asset_count, ddof=0))
-            c0_sd = float(np.std(comp[:, 0], ddof=0))
+            c0_sd = float(np.std(comp_canon[:, 0], ddof=0))
             corr = (
-                float(np.corrcoef(comp[:, 0], asset_count)[0, 1])
+                float(np.corrcoef(comp_canon[:, 0], asset_count)[0, 1])
                 if (ac_sd > 0 and c0_sd > 0)
                 else 0.0
             )
             if not np.isfinite(corr) or abs(corr) <= 1e-12:
                 nz = np.flatnonzero(np.abs(pca.components_[0]) > 1e-12)
                 if len(nz) and pca.components_[0, nz[0]] < 0:
-                    comp = -comp
+                    comp_canon = -comp_canon
             elif corr < 0:
-                comp = -comp
+                comp_canon = -comp_canon
+        comp = np.empty_like(comp_canon)
+        comp[row_order] = comp_canon
         cols = (['Asset_index'] if n_components == 1
                 else [f'Asset_index_{k+1}' for k in range(n_components)])
         scores.append(pd.DataFrame(comp, index=varying.index, columns=cols))

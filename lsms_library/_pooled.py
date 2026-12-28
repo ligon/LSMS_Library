@@ -191,12 +191,30 @@ def per_country(fn, frame, *, rows=False, data=(), definitions=(),
             if is_record(kwargs[name]):
                 kwargs[name] = None
         if rows:
-            # Reducers already dropped the country level. Their side tables
-            # still supply schema metadata such as the valuation levels.
             for name in data:
                 side = kwargs[name]
-                if isinstance(side, (pd.DataFrame, pd.Series)) and 'country' in side.index.names:
+                if isinstance(side, (pd.DataFrame, pd.Series)) and has_country(side):
+                    country_codes(side, what)
                     kwargs[name] = None
+        else:
+            # Reducers already dropped the country level. Pass an empty
+            # country-dropped slice of each country-bearing side table so
+            # schema metadata such as valuation_geo_levels survives even when
+            # the side table carries multiple countries.
+            for name in data:
+                side = kwargs[name]
+                if isinstance(side, (pd.DataFrame, pd.Series)) and has_country(side):
+                    country_codes(side, what)
+                    empty_side = side.iloc[0:0]
+                    if isinstance(empty_side, pd.DataFrame) and 'country' in empty_side.columns:
+                        empty_side = empty_side.drop(columns='country')
+                    if 'country' in (empty_side.index.names or []):
+                        empty_side = (
+                            empty_side.droplevel('country')
+                            if empty_side.index.nlevels > 1
+                            else empty_side.reset_index(drop=True)
+                        )
+                    kwargs[name] = empty_side
         out = fn(frame, **kwargs)
         return out if rows else _under_country(out)
     if rows:
