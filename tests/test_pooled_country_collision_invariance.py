@@ -1255,3 +1255,23 @@ def test_round2_part_a_review_regressions():
     e_pool = T.asset_index(empty_col_i, pool_countries=True)
     assert list(e_sep.index.names) == ["country", "t"]
     assert list(e_pool.index.names) == ["country", "t"]
+
+    # Unselected older wave mixing currencies within a household does not block default wave=None Series Lorenz
+    unselected_old_mixed = pd.Series(
+        [50.0, 60.0, 100.0, 300.0],
+        index=pd.MultiIndex.from_tuples(
+            [
+                ("2015-16", "h1", "Rice", "UGX"),
+                ("2015-16", "h1", "Beans", "USD"),
+                ("2018-19", "h1", "Rice", "UGX"),
+                ("2018-19", "h2", "Rice", "UGX"),
+            ],
+            names=["t", "i", "j", "currency"],
+        ),
+        name="Expenditure",
+    )
+    with pytest.warns(UserWarning, match="covers 2 waves"):
+        ax_old_mixed = visualizations.lorenz_curve("Uganda", value=unselected_old_mixed, per="household", weights=False)
+    plt.close(ax_old_mixed.figure)
+    with pytest.raises(ValueError, match="mix multiple currencies"):
+        visualizations.lorenz_curve("Uganda", wave="2015-16", value=unselected_old_mixed, per="household", weights=False)

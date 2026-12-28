@@ -1083,11 +1083,10 @@ def _country_measure(country, waves, value, basis):
             s.attrs = s_attrs
         s_check = s.to_frame("_val")
         s_check.attrs = {**s_attrs, "country": country.name} if "country" not in s_attrs else dict(s_attrs)
-        pre_curr = _resolve_household_currency_table(s_check, value_col="_val")
         name = str(s.name) if s.name is not None else "value"
         names = {"axis": name, "text": name, "short": name, "absent": name}
         s_sum = _sum_to_households(s)
-        s_sum.attrs["_pre_curr"] = (s_check, pre_curr)
+        s_sum.attrs["_s_check"] = s_check
         return s_sum, names, None, None
 
     if isinstance(value, str):
@@ -1378,9 +1377,12 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
         hh["t"] = hh["t"].astype(str)
         if hh.empty:
             raise ValueError(f"{cname}: no {names['text']} rows in wave(s) {waves}")
-        if "_pre_curr" in measure.attrs:
-            s_check, pre_curr = measure.attrs["_pre_curr"]
-            hh = _attach_household_currency(s_check, hh, value_col="_val", prevalidated=pre_curr)
+        if "_s_check" in measure.attrs:
+            s_check = measure.attrs["_s_check"]
+            s_check_attrs = dict(s_check.attrs)
+            s_check_w = s_check[s_check.index.get_level_values("t").astype(str).isin(waves)].copy()
+            s_check_w.attrs = s_check_attrs
+            hh = _attach_household_currency(s_check_w, hh, value_col="_val")
         if basis == "total" and sources is not None:
             # Every source in the drawn wave(s) is 'purchased': 'total' added
             # nothing, and the subtitle should say so.

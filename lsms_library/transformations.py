@@ -1492,13 +1492,14 @@ def conversion_to_kgs(df, price = ['Expenditure'], quantity = 'Quantity',
         :class:`UnitLabelCollisionWarning`.)  Units in :data:`KNOWN_METRIC`
         remain in the step-2 price-ratio inference pool (returning their
         price-ratio estimates when eligible under the arm's support/spread
-        gates) so downstream callers (:func:`_get_kg_factors`,
-        :func:`food_kg_factors`) can check stated-vs-inferred agreement
-        (:class:`StatedVsInferredKgWarning`) before overriding them with
-        deterministic :func:`_seeded_kg_factors`; units in
-        :data:`_CURRENCY_DENOMINATED_UNITS`, non-metric rows whose kilograms
-        are already supplied by ``Quantity_kg``, or units that cannot be
-        inferred are absent from the output.
+        gates and not already carrying a non-null ``Quantity_kg``) so
+        downstream callers (:func:`_get_kg_factors`, :func:`food_kg_factors`,
+        which blank metric ``Quantity_kg`` totals first) can check
+        stated-vs-inferred agreement (:class:`StatedVsInferredKgWarning`)
+        before overriding them with deterministic :func:`_seeded_kg_factors`;
+        units in :data:`_CURRENCY_DENOMINATED_UNITS`, rows already carrying a
+        non-null ``Quantity_kg``, or units that cannot be inferred are absent
+        from the output.
 
         With ``_detail=True`` the item arm returns the underlying frame
         instead -- indexed ``(item, unit)`` with columns ``kg_per_unit``,
