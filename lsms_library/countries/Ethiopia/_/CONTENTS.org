@@ -4153,7 +4153,10 @@ The reviewed v03 cover had 5,253 complete valid dates for the first attempt amon
 Changing =Age= requires roster-completion timing or an agreed approximation and fallback.
 Serving a public W2 =interview_date= would make the existing automatic currency-factor lookup use that date instead of nominal January 1 for matched households.
 Review that release choice separately from the choice of an =Age= reference.
-Neither change has been made, and the other waves' date coverage and sources are unchanged.
+Neither change has been made, and the other waves' date coverage and sources are unchanged
+(=2013-14= is likewise omitted from =lsms_library/conversion/fieldwork_windows.yml= under GH #2197
+so ESS2 Visit-1/Visit-2 2013 agricultural modules and Visit-3 2014 household modules are not
+folded onto a single wave-wide 2014 midpoint).
 See [[https://github.com/ligon/LSMS_Library/issues/1045][GH #1045]] and the [[file:../../../../.coder/ledger/1045-ethiopia-w2-age-reference.md][ESS2 age-reference ledger]].
 
 ** 2026-12-20 -- ESS2 dates of birth and the Ethiopian leap year (GH #2204)
@@ -4329,6 +4332,14 @@ W4's is the household-module interview for
 household (=040804088800112044=) is in the post-harvest cover but not the
 household cover, so it has no =v= (the =NullIndexKeyWarning=).
 
+*Update 2026-12-27 (GH #2197).* Automatic conversion uses the median
+eligible interview date for undated households, in 2019 for W4 and
+2022 for W5. This includes all urban households in W5.
+=community_prices= lacks household identifiers and uses the documented
+midpoint from =lsms_library/conversion/fieldwork_windows.yml= instead.
+The two routes use the same annual rates in these waves. Both count
+toward =attrs['conversion']['date_sources']['fieldwork_midpoint']=.
+
 ** Out-of-window dates, served as recorded
 
 Both waves carry device-clock dates well outside fieldwork: W4 15 rows
@@ -4496,8 +4507,13 @@ The maintainer chose the annual 2022 rate wherever automatic money
 conversion would use those 18 dates. The underlying =interview_date=
 answers, counts, warnings and strict-mode error stay in place (#1055,
 #1056). Explicit =interview_dates= overrides still take precedence.
-The separate 3,465-household fallback in =food_expenditures= stays at
-2021 (#2197). The remaining 1,472 households now use the 2022 rate.
+The 3,465 households without a date in =food_expenditures= now use
+the 2022 median interview date (#2197). They account for 58,969 rows.
+The other 1,472 households have 15,749 rows including the 201 under
+the annual exception. Passing the original interview date map to
+=ll.convert= restores the previous 2021 fallback and uses all recorded
+dates, including the 2014 timestamps. Passing an empty map suppresses
+household dates for every row.
 
 The 18 dates cannot establish an interview day. All 18 households link
 to earlier-wave visits in 2019. Reading year, month and day as Ethiopian
@@ -7047,13 +7063,15 @@ the "If free" sentence; do not read the meaning off the labels.
   2026-12-11 entry on =food_expenditures(basis='total')= says "no text could be extracted from
   the held ESS4 household questionnaire PDF".  Its 6A pages (pp. 34-36) can be read the same
   way, so the 2018-19 coverage record can now be checked against the form.
-- =numeraire= dates =Value= by the served =interview_date=, so W5 has the limits recorded
-  above for that table.  W4 has it in small: 9 households with an amount have a 2014
-  =interview_date= and so the 2014 rate (19.586 Birr per dollar, not 29.070), and 2 have no date
-  and take the nominal 2018 rate (27.429).  In W5, of 2,686 households with an
-  amount, 4 have a 2014 date (six amounts now use the 2022 rate under GH #2221),
-  and 1,866 have no date and take the nominal 2021 rate (43.734, not
-  51.756).
+- For =food_away=, W4 has nine households with positive spending and a 2014
+  interview date. They still get the 2014 rate (19.586 birr per dollar).
+  The two without dates use the 2019 interview median (29.070) under
+  #2197. In W5, 2,785 households report an amount and 2,686 report
+  positive spending. Four have 2014 dates. Their six positive amounts
+  and one explicit zero use the annual 2022 rate under #2221. Another
+  1,899 households with an amount (1,866 with positive spending) have
+  no date and use the 2022 interview median (#2197). Both W5 groups
+  now use 51.756 birr per dollar.
 
 * 2026-12-21 -- The crop code, served (GH #2133)
 
@@ -8858,14 +8876,14 @@ Neither the household date in 2018-19 nor the farm holder's post-harvest
 date in 2021-22 dates the payment. With the ordinary =interview_date=
 lookup (see #1038 above), the FX factors below are in birr per dollar.
 
-| Positive wages | Rate for 2019 or 2022 | Nominal fallback | Out-of-window factor |
+| Positive wages | Interview or annual proxy | Fieldwork midpoint | Out-of-window factor |
 |-
-| 2018-19, 2561 | 2557 at 29.070 (2019) | 3 at 27.429 (2018) | 1 at 19.586 (2014) |
-| 2021-22, 2030 | 217 at 51.756 (2022), including 4 under #2221 | 1813 at 43.734 (2021) | 0 |
+| 2018-19, 2561 | 2557 at 29.070 (2019) | 3 at 29.070 (2019) | 1 at 19.586 (2014) |
+| 2021-22, 2030 | 217 at 51.756 (2022), including 4 under #2221 | 1813 at 51.756 (2022) | 0 |
 
 The same lookup applies to positive allowances. In 2018-19, 499 use
-the 2019 factor and one the 2014 factor. In 2021-22, 39 use 2022
-(one under #2221) and 400 use 2021. The first three interviews have no
+the 2019 factor and one the 2014 factor. In 2021-22, all 439 use 2022
+(one under #2221 and 400 at the midpoint). The first three interviews have no
 =interview_date= table and fall back to 1 January in the first year
 of the wave label. A caller can supply explicit =(i, t)= reference
 dates for a particular comparison. The Feature guide shows an example.

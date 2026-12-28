@@ -138,7 +138,13 @@ def test_conversion_example_uses_calendar_year_for_price_only(adapter):
     factors = _load_factors().query("Country == 'Burkina_Faso'")
     rates = factors.set_index(factors['_date'].dt.year)['FX'].astype(float)
     assert rates[2021] != rates[2022]
-    result = convert(by_year, 'FX', country=COUNTRY)
+    # Compare the declared collection dates with the earlier calculation
+    # that used the calendar year as a temporary wave label.
+    legacy = convert(by_year, 'FX', country=COUNTRY, interview_dates={})
+    result = convert(p, 'FX', country=COUNTRY, table=TABLE)
+    assert result.index.equals(p.index)
+    assert result.attrs['conversion']['date_sources']['row_date'] == len(p)
+    assert result.Price.to_numpy(float) == pytest.approx(legacy.Price.to_numpy(float))
     assert (100 / result.Price.to_numpy(float)) == pytest.approx(p.Year.map(rates).tolist())
     assert result.RecordedWeight.reset_index(drop=True).equals(p.RecordedWeight.reset_index(drop=True))
     assert result.Quantity.isna().all()

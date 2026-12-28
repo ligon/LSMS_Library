@@ -2796,9 +2796,10 @@ The 2021-22 =community_prices= question stays =unsure= (the GH #821 entries abov
   all recorded in kilograms: five water connection fees (609) and two house insurance prices (651),
   six of them in Kidal and one in Bamako.  It cannot see the =Gramme= rows, which set their
   own scale.
-- *=numeraire=* converts every row at the 2021 factor, though 158,944 rows (91%) are of 2022: the
-  table has no household, so =convert= falls back to the wave's first year.  The guide
-  (=docs/guide/market-prices.md=) gives the error by target and a conversion by =Year=.
+- *=numeraire=* converts each row as of its declared =Year= and =Month= of collection
+  (=Conversion Dates:= in =lsms_library/data_info.yml=, GH #2334), so the 16,408 December 2021
+  rows take the 2021 factor and the 158,944 rows of 2022 take the 2022 factor, with row counts
+  recorded in =attrs['conversion']['date_sources']=.  See =docs/guide/market-prices.md=.
 - Bamako has urban rows only.  Taoudenit and Menaka have none.  The 17 region x milieu cells are the
   17 of this wave's =cluster_features=.
 

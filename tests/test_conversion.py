@@ -59,7 +59,13 @@ def test_w5_postharvest_rates_are_scoped_to_automatically_loaded_dates(monkeypat
     frame = pd.DataFrame({"Expenditure": 100., "Quantity": 3.}, index=idx)
     converted = convert(frame, "FX")
     assert converted.Expenditure.tolist() == pytest.approx(
-        [100 / rate for rate in (51.756, 19.586, 19.586, 51.756, 43.734, 51.756)])
+        [100 / rate for rate in (51.756, 19.586, 19.586, 51.756, 51.756, 51.756)])
+    # The row without a date takes the fieldwork midpoint (#2197).
+    # Only the two 2014 W5 observations get the annual proxy (#2221).
+    assert converted.attrs["conversion"]["date_sources"] == {
+        "interview_date": 5, "row_date": 0,
+        "fieldwork_midpoint": 1, "wave_nominal": 0,
+    }
     assert converted.Quantity.equals(frame.Quantity)
     assert converted.attrs["conversion"]["annual_proxy"] == {
         "country": "Ethiopia", "wave": "2021-22", "recorded_year": 2014,
@@ -107,7 +113,7 @@ def test_w5_postharvest_requires_the_annual_rate(monkeypatch, annual):
     assert out.Expenditure.iloc[1] == 6.
 
 
-def test_only_a_kept_conversion_proxy_is_reattached():
+def test_conversion_keeps_the_ordinary_record_and_the_annual_proxy():
     from lsms_library.feature import _ATTRS_CARRIERS
 
     carrier = next(c for c in _ATTRS_CARRIERS if c.name == "conversion")
@@ -115,7 +121,8 @@ def test_only_a_kept_conversion_proxy_is_reattached():
     ordinary = {"conversion": {"to": "FX"}}
     affected = {"conversion": {"to": "FX", "annual_proxy": {"rows": 4}}}
     carrier.attach(result, [{}, ordinary])
-    assert "conversion" not in result.attrs
+    assert result.attrs["conversion"] == ordinary["conversion"]
+    assert "annual_proxy" not in result.attrs["conversion"]
     carrier.attach(result, [ordinary, affected])
     assert result.attrs["conversion"] == affected["conversion"]
 

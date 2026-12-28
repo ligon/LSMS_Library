@@ -165,7 +165,9 @@ class TestTheRegistry:
                                (F._ATTRS_CARRIERS[17],
                                 sys.modules["lsms_library.unknown_age_audit"].merge_attrs),
                                (F._ATTRS_CARRIERS[19],
-                                sys.modules["lsms_library.crop_expenditures"].merge_attrs)):
+                                sys.modules["lsms_library.crop_expenditures"].merge_attrs),
+                               (F._ATTRS_CARRIERS[20],
+                                sys.modules["lsms_library.conversion"].merge_attrs)):
             closed_over = {c.cell_contents for c in carrier.attach.__closure__}
             assert merge in closed_over, \
                 f"{carrier.name} does not call its module's merge_attrs"

@@ -41,7 +41,6 @@ from . import sampling as _sampling
 # form happens to work today and would silently start importing a FUNCTION if
 # `__init__`'s import order ever changed.  Name the symbols instead.
 from .recall import ATTRS_KEY as _RECALL_ATTRS_KEY
-from .conversion import _merge_conversion_proxy
 from .recall import merge_attrs as _recall_merge_attrs
 from .recall import PERIOD_ATTRS_KEY as _PERIOD_ATTRS_KEY
 from .recall import merge_period_attrs as _period_merge_attrs
@@ -137,6 +136,10 @@ from .crop_disposition_uses import merge_attrs as _crop_uses_merge_attrs  # noqa
 from .farm_participation import (  # noqa: E402
     ATTRS_KEY as _FARM_PARTICIPATION_ATTRS_KEY,
     merge_attrs as _farm_participation_merge_attrs,
+)
+from .conversion import (  # noqa: E402
+    ATTRS_KEY as _CONVERSION_ATTRS_KEY,
+    merge_attrs as _conversion_merge_attrs,
 )
 
 
@@ -312,11 +315,11 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         (_crop_expenditures.ATTRS_KEY,),
         _merge_into(_crop_expenditures.ATTRS_KEY, _crop_expenditures.merge_attrs),
     ),
-    # GH #2221. Keep the automatic annual-rate exception on pooled results.
+    # GH #2334 / #2197: numeraire= conversion provenance and date-source counts.
     _AttrsCarrier(
         "conversion",
-        ("conversion",),
-        _merge_into("conversion", _merge_conversion_proxy),
+        (_CONVERSION_ATTRS_KEY,),
+        _merge_into(_CONVERSION_ATTRS_KEY, _conversion_merge_attrs),
     ),
 )
 
@@ -361,9 +364,10 @@ def _convert_convertible_waves(df: pd.DataFrame, country: str, table: str,
     (``kg_factor_sources``, ``kg_factor_baseline_gate``,
     ``kg_factor_wave_spread``, ``kg_factor_declared_none``,
     ``kg_factor_catch_all`` (GH #850, #1042, #2457),
-    and ``kg_factor_evidence``, GH #1509), and the valuation records
+    and ``kg_factor_evidence``, GH #1509), the valuation records
     (``valuation_sources``, ``valuation_withheld_candidates``,
-    ``valuation_prior_donors``; GH #2084), whose counts and amounts were
+    ``valuation_prior_donors``; GH #2084), and ``conversion``
+    (``date_sources``; GH #2334, #2197), whose counts and amounts were
     taken over the whole unconverted read.
     The kg records partition and count the rows the kg inference RAN OVER, and the
     inference pooled over every wave read -- the very reason the slice, not a

@@ -4813,6 +4813,16 @@ Currency:
   Timor-Leste: USD                  # USD official since 2000
   Togo: XOF
   Uganda: UGX
+
+# Per-table columns that date a non-household row for currency conversion
+# (GH #2334).  Only tables declared here read row columns in conversion.convert;
+# an unlisted table carrying `Year` (such as `shocks.Year`, the year of the
+# shock) never treats it as a collection date.
+Conversion Dates:
+  market_prices:
+    year: Year
+    month: Month
+
 # Countries whose config exists but whose source microdata is NOT in this
 # repository.  Their features cannot build; that is a fact about data
 # availability, not a defect.  The coverage matrix grades their cells `n/a`

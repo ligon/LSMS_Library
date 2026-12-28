@@ -188,12 +188,25 @@ def test_w5_postharvest_year_for_automatic_conversion(ethiopia):
     assert homes[affected].nunique() == 18 and affected.sum() == 201
     assert dates.dt.year.isin([2014, 2022]).all()
 
-    # Only the households without dates still take the 2021 rate.
-    annual = np.where(missing, 43.734, 51.756)
+    # Same rate in this release, three routes. The 2014 records get the
+    # annual proxy. Missing dates take the fieldwork midpoint (#2197).
+    assert missing.sum() == 58_969
     result = ethiopia.food_expenditures(waves=[wave], numeraire='FX')
     assert result.index.droplevel('currency').equals(bills.index.droplevel('currency'))
     np.testing.assert_allclose(result['Expenditure'].to_numpy(float, na_value=np.nan),
-                               bills['Expenditure'].to_numpy(float, na_value=np.nan) / annual)
+                               bills['Expenditure'].to_numpy(float, na_value=np.nan) / 51.756)
+    assert result.attrs['conversion']['date_sources'] == {
+        'interview_date': 15_749, 'fieldwork_midpoint': 58_969,
+        'row_date': 0, 'wave_nominal': 0,
+    }
+    # The caller still controls the reference date. Explicitly disabling
+    # the automatic lookup retains the nominal wave rate for all rows.
+    from lsms_library import convert
+    nominal = convert(bills, 'FX', country='Ethiopia', interview_dates={})
+    assert nominal.attrs['conversion']['date_sources']['wave_nominal'] == len(bills)
+    assert 'annual_proxy' not in nominal.attrs['conversion']
+    np.testing.assert_allclose(nominal['Expenditure'].to_numpy(float, na_value=np.nan),
+                               bills['Expenditure'].to_numpy(float, na_value=np.nan) / 43.734)
     pooled = Feature('food_expenditures')(['Ethiopia'], waves=[wave], numeraire='FX')
     assert pooled.attrs['conversion'] == result.attrs['conversion']
     assert result.attrs['conversion']['annual_proxy']['rows'] == 201

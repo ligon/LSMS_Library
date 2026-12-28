@@ -312,9 +312,10 @@ household interviews. In 2021-22 the available dates come from the
 post-harvest visit to farm holders. Neither records the day of payment.
 Some dates fall outside fieldwork. For 2021-22 only, the automatic
 lookup uses the annual 2022 fieldwork rate when a post-harvest date
-reads 2014. Of the 2,030 positive wages in that round, 1,813 have no
-date and use the 2021 fallback. The other 217 use the 2022 rate,
-including four covered by this exception. Check
+reads 2014. Of the 2,030 positive wages in that round, 1,813 lack a
+date and use the median interview date in the fieldwork window.
+Another 213 have a date in 2022. Four use the annual exception.
+All three routes currently give the 2022 rate. Check
 `fx.attrs['conversion'].get('annual_proxy')` for the number of affected
 rows, including rows without positive wages.
 

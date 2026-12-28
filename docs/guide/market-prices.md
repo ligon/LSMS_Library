@@ -72,29 +72,19 @@ collected.
 
 ## Converting to another currency or price level
 
-**`numeraire=` uses the wave's first year for every reading.** The 2021
-factor fits 59,037 prices in Burkina Faso and 16,408 in Mali. It overstates
-the 333,172 Burkina Faso prices and 158,944 Mali prices collected in 2022.
+`market_prices(numeraire=...)` — through either `Country` or `Feature` —
+converts each observation as of its declared `Year` and `Month` of collection
+(`Conversion Dates:` in `lsms_library/data_info.yml`), so December 2021 and
+2022 readings within a `2021-22` wave each receive their own collection period's
+factor. Market readings have no household identifier, so there is no
+household interview lookup. A blank `Year` uses a documented fieldwork
+midpoint if available, otherwise 1 January of the wave's first year.
+`df.attrs['conversion']['date_sources']`
+records how many rows were dated by each source (`row_date`, `fieldwork_midpoint`,
+`wave_nominal`, `interview_date`).
 
-| `numeraire=` | 2022 overstatement in Burkina Faso | 2022 overstatement in Mali |
-|---|---:|---:|
-| `FX` | 12.5% | 12.5% |
-| `PPP-2011`, `PPP-2017`, `PPP-2021`, `LCU-real-2017` | 14.3% | 9.6% |
-| `USD-real-2017` | 21.5% | 21.5% |
-
-The library gives no warning. To use the factor for each collection year,
-leave out `numeraire=` and temporarily put `Year` in place of the wave.
-
-```python
-import lsms_library as ll
-from lsms_library.conversion import convert
-
-country = 'Burkina_Faso'  # or 'Mali'
-p = ll.Country(country).market_prices()
-by_year = p.rename_axis(index={'t': 'wave'}).set_index(
-    p['Year'].astype(str).rename('t'), append=True)
-p['Price_FX'] = convert(by_year, 'FX', country=country)['Price'].to_numpy()
-```
+For standalone calls to `lsms_library.conversion.convert`, pass
+`table='market_prices'` so the declared `Year` and `Month` columns are used.
 
 ## Before you use Burkina Faso's readings
 

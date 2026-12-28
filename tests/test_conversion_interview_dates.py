@@ -129,8 +129,9 @@ def test_int_t_frame(monkeypatch):
 def test_convert_as_of_with_time_of_day(monkeypatch):
     """Time of day is harmless: a factor year starts at midnight on 1 January.
 
-    The third household has no interview date, so one frame holds served
-    microsecond Timestamps beside the nominal-date fallback.
+    An undated household in a dated wave takes the wave's observed fieldwork
+    midpoint (GH #2197), while an undated wave with no curated window takes the
+    nominal start-of-wave date.
     """
     _serve(monkeypatch, _ehcvm_frame([
         ("dec31", "2018-19", "c1", 1, "2018-12-31 23:59:59"),
@@ -138,12 +139,20 @@ def test_convert_as_of_with_time_of_day(monkeypatch):
     ]))
     index = pd.MultiIndex.from_tuples(
         [("dec31", "2018-19", "rice"), ("jan1", "2018-19", "rice"),
-         ("no_date", "2018-19", "rice")], names=["i", "t", "j"])
-    frame = pd.DataFrame({"Expenditure": [1000.0, 1000.0, 1000.0]}, index=index)
+         ("no_date", "2018-19", "rice"), ("no_wave_date", "2014-15", "rice")],
+        names=["i", "t", "j"])
+    frame = pd.DataFrame({"Expenditure": [1000.0, 1000.0, 1000.0, 1000.0]}, index=index)
 
     out = convert(frame, to="FX", country="Niger")
 
+    fx_2014 = _factor("Niger", 2014, "FX")
     fx_2018, fx_2019 = _factor("Niger", 2018, "FX"), _factor("Niger", 2019, "FX")
     assert fx_2018 != fx_2019
     assert out["Expenditure"].tolist() == pytest.approx(
-        [1000 / fx_2018, 1000 / fx_2019, 1000 / fx_2018])
+        [1000 / fx_2018, 1000 / fx_2019, 1000 / fx_2019, 1000 / fx_2014])
+    assert out.attrs["conversion"]["date_sources"] == {
+        "interview_date": 2,
+        "row_date": 0,
+        "fieldwork_midpoint": 1,
+        "wave_nominal": 1,
+    }

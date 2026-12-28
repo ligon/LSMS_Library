@@ -104,8 +104,25 @@ from `lsms_library.conversion.conversion_targets()`:
 FX, LCU-real-2017, PPP-2011, PPP-2017, PPP-2021, USD-real-2017
 ```
 
-The default lookup uses the most recent factor on or before the household
-interview date. With no date it uses 1 January of the wave's first year.
+The default lookup uses the most recent factor on or before the selected
+date. It tries the household interview date first and then any collection
+date declared for the table. For example, `market_prices` records the
+year and month of collection.
+
+For an undated household, the next choice is the median interview date
+among eligible households in that wave. Where a fieldwork window is
+documented, eligibility extends 62 days on either side. Otherwise the
+window spans the years in the wave label plus one year on either side.
+These bounds apply only to the median. They do not replace recorded dates.
+
+A wave without household identifiers in the request skips the interview
+lookup. If no median is available, conversion uses the midpoint of a
+documented fieldwork window or, as a last resort, 1 January of the
+wave's first year. Check `df.attrs['conversion']['date_sources']` for
+the number of rows assigned to each route. These counts describe the
+rows entering conversion. A subsequent `Feature` operation can combine
+rows or omit waves.
+
 In Ethiopia's 2021–22 round, 18 households have a post-harvest timestamp
 from 2014. Automatic conversion uses the annual 2022 fieldwork rate for
 these households. It preserves the recorded dates and parser warnings.
@@ -115,8 +132,10 @@ could have occurred earlier.
 On affected results, `df.attrs['conversion']['annual_proxy']` reports
 the country, wave, recorded year, rate year and number of rows. This count
 includes rows with missing amounts. An explicit `ll.convert` date map
-overrides the automatic lookup. Use `interview_dates={}` for the nominal
-wave dates alone.
+overrides the automatic interview lookup and disables fieldwork
+midpoints. To use nominal wave dates alone, call `ll.convert` with
+`interview_dates={}` and omit `table`. Pass `table='market_prices'`
+to use collection dates when converting a market price table directly.
 
 """
 
