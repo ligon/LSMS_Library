@@ -6310,7 +6310,11 @@ the same wave-grain gap (CLAUDE.md, "Known granularity mismatch").  *Update
 not-asked= and =cluster_features.Latitude= / =Longitude= in =2014-15= as
 =status: asked-not-distributed= with their questionnaire/release evidence,
 suppressing Site B only on those cells while keeping the EHCVM waves
-guarded and warning on arrival.  Site Q (lower tail of =Area=): 10 rows in
+guarded and warning on arrival. Both ECVMA plot builders already output a
+typed, empty =SoilFertility= column between =SoilType= and =Irrigated=.
+Preserve that position when requesting either wave or both (GH #1944).
+The 2014-15 cluster source omits the coordinate fields entirely, so the
+reader adds those empty columns. Site Q (lower tail of =Area=): 10 rows in
 2011-12 and 8 in 2014-15; no upper-tail ECVMA row.  An all-waves frame now
 spans the declared 2014-15 -> 2018-19 cluster boundary, so it also carries
 Site C's =ClusterIdentityWarning=.

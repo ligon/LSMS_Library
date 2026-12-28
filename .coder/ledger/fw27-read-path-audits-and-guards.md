@@ -44,6 +44,17 @@ Address three zero-hash read-path framework issues on `development`:
 - None; the user explicitly approved extending wave-grain absent-column declarations (`"P2 wave grain: Yes, extend"`).
 
 ---
+### Column order on Niger survey slices
+
+GH #1944 checks that a warm ECVMA request equals the corresponding rows
+of the full plot table. Both ECVMA builders (GH #2187) already supply
+the typed `SoilFertility` field between `SoilType` and `Irrigated`.
+The declaration for GH #2281 describes the question's absence. The
+usual GH #2471 rule for omitted columns would move this placeholder to
+the end. Retain its position on evidenced ECVMA reads. Leave the typed
+insertion path for physically missing columns intact, including the
+2014–15 cluster coordinates. Check both new builds and cached slices.
+
 ### Phase 3 — verification (fill at task end)
 - `food_audit._food_country`, `_normalized_area_spelling`, `_current_areas`, `valuation_support` — OK (anchored on §1, §2, §4): slices `current=` to food country, rejects missing/ambiguous countries and normalized label collisions, leaves valuation defaults and amounts unchanged.
 - `metrology._fit_food._check_common_grain_pairing`, `_report_index` — OK (anchored on §1, §2, §4): refuses collapsed common-grain sums while allowing native multi-visit frames and uncollapsed single-visit frames.

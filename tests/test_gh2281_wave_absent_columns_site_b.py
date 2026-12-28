@@ -109,6 +109,38 @@ EVIDENCED_YML = f"""absent_columns:
 """
 
 
+def test_ecvma_keeps_the_emitted_soil_column_in_place(synthetic_wave_absent, monkeypatch):
+    """GH #1944 and #2187. The actual producers already emit this field."""
+    root = synthetic_wave_absent
+    (root / "_/absent_columns.yml").write_text(EVIDENCED_YML)
+    monkeypatch.setenv("LSMS_READ_STRICT", "1")
+    for wave in (W_EARLY, W_MID, W_LATE):
+        script = root / wave / "_/plot_features.py"
+        source = script.read_text()
+        if wave != W_LATE:
+            source = source.replace(
+                "'Tenure':", "'SoilFertility': pd.array([None, None], dtype='string'), 'Tenure':")
+        else:
+            source = source.replace(
+                "'Tenure': ['owned', 'owned'], 'SoilFertility': ['Good', 'Poor']",
+                "'SoilFertility': ['Good', 'Poor'], 'Tenure': ['owned', 'owned']")
+        script.write_text(source)
+
+    def read(waves=None):
+        return ll.Country(NAME, preload_panel_ids=False).plot_features(waves=waves)
+
+    early = read([W_EARLY, W_MID])
+    assert list(early) == ["Area", "SoilFertility", "Tenure"]
+    assert early.SoilFertility.isna().all()
+    whole = read()
+    dates = whole.index.get_level_values("t")
+    assert whole.SoilFertility.dropna().tolist() == ["Good", "Poor"]
+    for requested in ([W_EARLY], [W_MID], [W_EARLY, W_MID]):
+        expected = whole[dates.isin(requested)]
+        pd.testing.assert_frame_equal(read(requested), expected)
+        pd.testing.assert_frame_equal(early[early.index.get_level_values("t").isin(requested)], expected)
+
+
 def test_evidenced_absent_columns_suppress_site_b_and_pass_read_strict_for_all_and_subset_waves(
         synthetic_wave_absent, monkeypatch):
     (synthetic_wave_absent / "_/absent_columns.yml").write_text(EVIDENCED_YML)
