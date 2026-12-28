@@ -91,3 +91,13 @@ wave supplies an eligible total for harmonisation.
   evidence checks to the ECVMA series. `tests/test_consumption_data.py`
   checks original EHCVM and combined coverage, prices, keys, weights
   and counts. No changes to the shared selector, samples or crosswalks.
+
+### Household keys in the 2014–15 configuration
+
+CI on `5e1aeda27` caught the fixed count of eight household blocks in
+`test_niger_2014_15_extension_key.py`. On development at `e702cc57f`
+all eight use the three columns required by #679. The sole addition in
+this patch is `consumption`, which uses the same three columns in the
+same order. Check the complete set of names so that a missing block
+cannot be masked by a new one. The single-column exception for the
+cluster projection and the script and crosswalk checks are unchanged.

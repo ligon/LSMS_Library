@@ -115,7 +115,7 @@ class TestKeyIsDeclared:
         blocks.update({f"{k}.{sub}": v[sub] for k, v in data_info.items()
                        if isinstance(v, dict) and "dfs" in v for sub in v["dfs"]})
         assert blocks, "no idxvars blocks found in 2014-15 data_info.yml"
-        seen = 0
+        seen = set()
         for table, spec in blocks.items():
             i = spec["idxvars"].get("i")
             if i is None:
@@ -129,9 +129,14 @@ class TestKeyIsDeclared:
                     f"household table must key on {KEY}")
                 continue
             assert list(i) == KEY, f"{table}: i is {i}, expected {KEY}"
-            seen += 1
-        assert "food_acquired" in blocks  # GH #1997
-        assert seen == 8, f"expected 8 household tables keyed on {KEY}, found {seen}"
+            seen.add(table)
+        # Check the names as well as the key. A new declaration must not
+        # hide an older table whose household key has disappeared.
+        assert seen == {
+            "sample.df_welfare", "food_acquired", "household_roster",
+            "individual_education", "shocks", "food_security", "assets",
+            "housing", "consumption",
+        }
 
     @pytest.mark.parametrize("script", WAVE_SCRIPTS)
     def test_every_wave_script_passes_extension_to_niger_i(self, script):
