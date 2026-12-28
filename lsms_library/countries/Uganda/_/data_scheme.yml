@@ -577,6 +577,10 @@ Data Scheme:
       type: float
       optional: true
     Improved: bool
+    # GH #2252. On both seed rosters from 2011-12, the crop's own
+    # use answer (Q3 then Q16). Keep No, including on a line with no
+    # quantity. Earlier waves and non-seed rows have no answer here.
+    Applied: {type: bool, optional: true}
     materialize: make
   livestock:
     # Item-level livestock roster (GAP 4 parity build).  One row per

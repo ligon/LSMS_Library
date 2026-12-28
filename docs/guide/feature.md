@@ -66,11 +66,12 @@ currency unit or a missing conversion factor prevented conversion to mass.
 A plot can be in both groups.
 **A `partial` total is a lower bound only where an omitted line was an
 application.** A seed line with no quantity can be a crop on which no seed
-was used. Uganda's `plot_inputs` keeps a seed line for every crop on the plot
-roster and does not carry the answer to "Did you use any seed or seedlings
-for this crop?". In 2011-12 to 2019-20, 7,337 of Uganda's 10,195 partial seed
-plots, and 9,905 of its 14,095 `none` seed plots, omit only lines the
-household answered "No". Nigeria has the same, much smaller: 2 of its 789
+was used. Uganda's `plot_inputs` keeps the seed line and records the
+crop's own use answer in `Applied` for each visit from 2011–12 through
+2019–20. Among 35,871 lines without a quantity, 35,075 have a No answer
+and count as nil. The 244 Yes and 552 unknown answers still count as
+omissions. A reported quantity that converts to kilograms still enters
+the total even when `Applied` is false. In Nigeria, 2 of its 789
 partial seed plots, and 230 of its 25,701 `none` seed plots, omit only lines
 the household said used no seed. Ethiopia's seed lines with no quantity are mostly tree crops (coffee,
 enset, chat, banana), which may be the same case; that is not established.

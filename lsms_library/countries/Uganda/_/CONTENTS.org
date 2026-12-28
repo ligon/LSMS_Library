@@ -9247,6 +9247,32 @@ Measured movement and tests: see the sweep ledger
 (=.coder/ledger/sweep-uganda-rulings-20261220.md=, U7);
 =tests/test_gh637_uganda_seed_reducer.py=.
 
+* Seed use on each crop and visit (GH #2252, 2026-12-27)
+
+The seed question discussed under GH #872 above is about the crop on
+this roster line. =plot_inputs= carries its answer as =Applied= on
+=Seed= rows. Visits A and B use =a4aq3= and =a4bq3= in 2011-12,
+=a4aq16= and =a4bq16= in 2013-14 and 2015-16, then =s4aq16= and
+=s4bq16= in 2018-19 and 2019-20. Codes 1 and 2 mean Yes and No.
+Other answers, non-seed rows and both earlier waves carry NA. A use
+answer alone admits no row. Keep the crop even if the answer is No.
+
+For a merged group the use answer requires agreement including blanks.
+Of the 147 repeated keys in these ten source rosters, two groups contain
+both Yes and No and 102 in 2018-19 have an answer beside a blank.
+All 104 remain unknown. The separate =Purchased= rule above still
+ignores blanks. On 6,942 plot visits the raw replies include both Yes and No.
+
+Of 35,871 retained lines without a quantity in these five waves,
+35,075 report No, 244 Yes and 552 have no agreed answer. The No lines
+count as nil in =seed_partial_plots=. Eleven visit B lines report No
+beside a positive quantity, five in 2013-14 and six in 2015-16. Keep
+both fields. The seven that convert still contribute to =Seed_kg=,
+and the four without a conversion count as nil under the same rule.
+The five waves now have 2,857 partial plots and 4,188 with no total
+and at least one omission. The 19,460 such plots in 2009-10 and
+2010-11 remain. No kilograms change.
+
 * plot_inputs: one planting reported in both visits (GH #1988, U4, 2026-12-20)
 
 Ruled by the maintainer, 2026-12-19: a planting reported in both visits is

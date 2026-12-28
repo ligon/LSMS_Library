@@ -9572,15 +9572,11 @@ def seed_kg(plot_inputs, *, seed_label='Seed', volume_as_mass=True, unit_kg=None
         does not add an axis.  ``attrs['seed_partial_plots']`` (always
         present) counts and names the plots whose total omits a seed line
         with no kilograms, as ``attrs['nitrogen_partial_plots']`` does for
-        :func:`nitrogen_kg`; ``Seed_kg`` itself is unchanged.  A seed line
-        with no quantity is not always seed left out: Uganda's
-        ``plot_inputs`` keeps a seed line for every crop on the plot roster
-        and does not carry the answer to "Did you use any seed or seedlings
-        for this crop?" (``a4aq3`` / ``a4aq16`` / ``s4aq16`` and the visit-B
-        twins).  In 2011-12 to 2019-20, 7,337 of Uganda's 10,195 ``partial``
-        plots and 9,905 of its 14,095 ``none`` plots omit only lines the
-        household answered "No" (measured 2026-12-21, PR #2223 review), so
-        those totals omit nothing.  Nigeria has the same, much smaller: 900
+        :func:`nitrogen_kg`. Uganda carries each crop's seed-use answer
+        in ``Applied`` from 2011-12 through 2019-20 (GH #2252). Of 35,871
+        lines without a quantity, 35,075 report No and count as nil.
+        A line with a quantity that converts still contributes to
+        ``Seed_kg``, even beside a No answer. In Nigeria, 900
         of its 1,855 no-quantity seed rows answer "no seed used" (``s11eq3``;
         899 of them in 2015Q3), and 2 of its 789 ``partial`` plots and 230 of
         its 25,701 ``none`` plots omit only such lines (GH #2351,

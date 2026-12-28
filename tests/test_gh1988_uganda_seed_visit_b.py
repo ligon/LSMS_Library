@@ -54,7 +54,7 @@ def test_every_wave_declares_a_visit_b_seed_map(wave):
     sa = ug.INPUT_COLMAPS[wave]['seed']
     assert set(sb) >= {'hhid', 'parcel', 'plot', 'crop', 'seed_type', 'purchased'}
     # Every visit-specific question is the 4B one, never 4A's.
-    for key in ('qty', 'unit', 'seed_type', 'purchased'):
+    for key in ('qty', 'unit', 'seed_type', 'purchased', 'used'):
         if key in sb:
             assert re.match(r'(a4bq|s4bq|abaq)', sb[key]), (wave, key, sb[key])
             assert sb[key] != sa.get(key), (wave, key)
@@ -82,6 +82,7 @@ def _pinned(wave, visit):
          'value': f'{v}q11' if wave in ('2009-10', '2010-11') else f'{v}q15'}
     if wave not in ('2009-10', '2010-11'):
         m.update(qty=f'{v}q11a', unit=f'{v}q11b')
+        m['used'] = f'{v}q3' if wave == '2011-12' else f'{v}q16'
     if (wave, visit) == ('2015-16', 'B'):
         m['qty'] = 'abaq11a'
     return m
@@ -155,7 +156,7 @@ def _roster(prefix, crop, qty, unit, stype, bought, plots=(1,), planted=(np.nan,
         'HHID': ['1000000001'] * n, 'parcelID': [1] * n, 'plotID': list(plots),
         'cropID': [crop] * n, f'{prefix}q11a': [qty] * n, f'{prefix}q11b': [unit] * n,
         f'{prefix}q13': [stype] * n, f'{prefix}q10': [bought] * n,
-        f'{prefix}q15': [np.nan] * n,
+        f'{prefix}q15': [np.nan] * n, f'{prefix}q3': [np.nan] * n,
         month: [planted[0]] * n, year: [planted[1]] * n,
     })
 
