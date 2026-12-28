@@ -595,8 +595,10 @@ def has_reports(country: str, table: str) -> bool:
 
 def _clear_missing_code_reports() -> None:
     """Drop every filed report.  For tests only."""
+    global _PENDING_OWNER
     _MISSING_CODE_LEDGER.clear()
     _PENDING.clear()
+    _PENDING_OWNER = None
 
 
 def encode_audit(reports: Iterable[dict]) -> bytes:
@@ -1145,6 +1147,28 @@ def residence_mark(myvars: Mapping, mask):
 #: Reads made by a country or wave script (a ``make`` child): every parquet
 #: the script then writes for that country carries them.
 _PENDING: list[dict] = []
+_PENDING_OWNER: tuple[Any, str | None] | None = None
+
+
+def _sync_pending(*, bind: bool = False) -> None:
+    """Keep ``_PENDING`` scoped to the ``__main__`` execution that recorded it (GH #2429)."""
+    global _PENDING_OWNER
+    import sys
+    import weakref
+    main = sys.modules.get('__main__')
+    main_file = getattr(main, '__file__', None)
+    norm = os.path.normpath(os.path.abspath(main_file)) if main_file else None
+    if _PENDING_OWNER is not None:
+        owner_ref, owner_file = _PENDING_OWNER
+        if owner_ref() is not main or owner_file != norm:
+            _PENDING.clear()
+            _PENDING_OWNER = None
+    if bind and _PENDING_OWNER is None:
+        try:
+            ref = weakref.ref(main) if main is not None else (lambda: None)
+        except TypeError:
+            ref = lambda m=main: m
+        _PENDING_OWNER = (ref, norm)
 
 
 def table_scope(country: str, table: str):
@@ -1154,6 +1178,7 @@ def table_scope(country: str, table: str):
     def wrap(fn):
         @wraps(fn)
         def wrapper(*args, **kwargs):
+            _sync_pending()
             token = _SCOPE.set((country, table))
             call = _CALL.set({}) if _CALL.get() is None else None
             try:
@@ -1213,6 +1238,7 @@ def record(reports: Iterable[dict]) -> None:
         if script is None:
             script = _in_country_script()
         if script:
+            _sync_pending(bind=True)
             if r not in _PENDING:
                 _PENDING.append(r)
             if r.get('tier') == 'C':
@@ -1266,15 +1292,20 @@ def _pick_up_stamp(fn) -> None:
         return
     for r in decode_audit(md.get(AUDIT_KEY)):
         if r.get('country') and r.get('file'):
-            _PENDING.append(dict(r))
+            _sync_pending(bind=True)
+            row = dict(r)
+            if row not in _PENDING:
+                _PENDING.append(row)
 
 
 def audit_for_write(country: str, table: str, wave: str | None) -> list[dict]:
     """The stamp for a parquet being written for ``(country, table[, wave])``:
     the reports for the table (this wave's only, for a wave parquet) of the
     table call writing it, or of the process outside one, plus every pending
-    read of the country, which this write claims."""
-    claimed = [r for r in _PENDING if r.get('country') == country]
+    read of the country made by this script execution, which this write claims."""
+    _sync_pending()
+    claimed = ([r for r in _PENDING if r.get('country') == country]
+               if _SCOPE.get() is None and _in_country_script() else [])
     if claimed:
         for r in claimed:
             file_report(dict(r, table=table, wave=r.get('wave') if wave is None else wave),

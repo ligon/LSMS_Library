@@ -230,14 +230,24 @@ def test_country_cold_then_warm_uses_private_metadata_without_provider_replay(ti
         assert _snapshot(root) == before
 
 
+_GIT_NO_MAINT = ("-c", "gc.auto=0", "-c", "maintenance.auto=false")
+
+
+def _init_quiet_git(root: Path) -> None:
+    """Initialize a fixture git repo with background GC/maintenance disabled (GH #2310)."""
+    subprocess.run(["git", *_GIT_NO_MAINT, "init", "-q", str(root)], check=True)
+    for key, val in (("gc.auto", "0"), ("maintenance.auto", "false")):
+        subprocess.run(["git", "-C", str(root), "config", key, val], check=True)
+
+
 def test_live_uncommitted_sidecar_and_config_local_are_used(tiny):
     root, data, metadata, remote, fs = tiny
     source = _sidecar(root, "tiny.csv", b"amount\n1\n")
-    subprocess.run(["git", "init", "-q", str(root)], check=True)
-    subprocess.run(["git", "-C", str(root), "add", "tiny.csv.dvc", ".dvc/config"],
+    _init_quiet_git(root)
+    subprocess.run(["git", "-C", str(root), *_GIT_NO_MAINT, "add", "tiny.csv.dvc", ".dvc/config"],
                    check=True)
     # The fixture needs a tracked predecessor, not the caller's signing setup.
-    subprocess.run(["git", "-C", str(root), "-c", "user.name=Fixture",
+    subprocess.run(["git", "-C", str(root), *_GIT_NO_MAINT, "-c", "user.name=Fixture",
                     "-c", "user.email=fixture@example.invalid",
                     "-c", "commit.gpgsign=false", "commit", "-qm", "base"],
                    check=True)
@@ -264,8 +274,8 @@ def test_already_tracked_output_guard_survives_runtime_ignore_suppression(tiny):
     (root / "tracked.csv").write_text("literal tracked content\n")
     (root / "dvc.yaml").write_text(yaml.safe_dump({"stages": {"check": {
         "cmd": "must-not-run", "outs": ["tracked.csv"]}}}))
-    subprocess.run(["git", "init", "-q", str(root)], check=True)
-    subprocess.run(["git", "-C", str(root), "add", "tracked.csv"], check=True)
+    _init_quiet_git(root)
+    subprocess.run(["git", "-C", str(root), *_GIT_NO_MAINT, "add", "tracked.csv"], check=True)
     with _readonly(root):
         before = _snapshot(root)
         stage = fs.repo.stage.load_one(str(root / "dvc.yaml"), "check")

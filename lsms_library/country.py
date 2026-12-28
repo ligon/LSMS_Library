@@ -327,8 +327,46 @@ _NIGER_COLD_MONTH_ERROR = "_LSMS_NIGER_COLD_MONTH_ERROR"
 _NIGER_CROP_MAKE_DIGEST = "59812b5bb240b8b3a72b87e232a071a5c13eab6ecc4c86fb0d0946f48fb6ae10"
 
 
+_MAKE_WRAPPER_LINE = re.compile(
+    r"^make(?:\[\d+\])?:\s*(?:\*\*\*|(?:Entering|Leaving) directory\b)"
+)
+
+
+def _child_stderr_note(diagnostics: str | bytes | None) -> str | None:
+    """Summarize a failed wave-script child's trailing stderr lines (GH #2257)."""
+    if not diagnostics:
+        return None
+    text = (diagnostics.decode("utf-8", errors="replace")
+            if isinstance(diagnostics, bytes) else str(diagnostics))
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if not lines:
+        return None
+    body = [ln for ln in lines if not _MAKE_WRAPPER_LINE.match(ln)]
+    tail = (body or lines)[-3:]
+    summary = " | ".join(tail)
+    if len(summary) > 400:
+        summary = "..." + summary[-397:]
+    return f"child stderr: {summary}"
+
+
 def _run_wave_script_command(cmd, cwd, env, *, niger_cold_month=False):
     """Relay one owned child error without touching its public output."""
+    def _invoke(extra_kwargs=None):
+        opts = {"stderr": subprocess.PIPE}
+        if extra_kwargs:
+            opts.update(extra_kwargs)
+        try:
+            completed = subprocess.run(cmd, cwd=cwd, check=True, env=env, **opts)
+        except subprocess.CalledProcessError as failed:
+            if failed.stderr:
+                _reemit_make_stderr(failed.stderr)
+                note = _child_stderr_note(failed.stderr)
+                if note:
+                    failed.add_note(note)
+            raise
+        if completed.stderr:
+            _reemit_make_stderr(completed.stderr)
+
     if niger_cold_month:
         try:
             result = tempfile.TemporaryFile()
@@ -340,7 +378,7 @@ def _run_wave_script_command(cmd, cwd, env, *, niger_cold_month=False):
                 st = os.fstat(fd)
                 env = {**env, _NIGER_COLD_MONTH_ERROR: f"{fd}:{st.st_dev}:{st.st_ino}"}
                 try:
-                    subprocess.run(cmd, cwd=cwd, check=True, env=env, pass_fds=(fd,))
+                    _invoke({"pass_fds": (fd,)})
                 except subprocess.CalledProcessError as failed:
                     try:
                         result.seek(0)
@@ -367,7 +405,7 @@ def _run_wave_script_command(cmd, cwd, env, *, niger_cold_month=False):
                         raise typed from failed
                     raise  # A report that does not trigger strict refusal is not proof.
                 return
-    subprocess.run(cmd, cwd=cwd, check=True, env=env)
+    _invoke()
 
 
 def _build_wave_script_target(make_dir: Path, wave_target: Path, *,
@@ -14840,7 +14878,7 @@ _MALI_CROP_MAKE_WAVES = ("2014-15", "2017-18", "2018-19", "2021-22")
 _MALI_CROP_MAKE_DIGEST = "a5b786e2cc5c5dc52f36c440196c7d07d3dc471585b41066cce389b674c4cd26"
 _MALI_CROP_MAKE_SCRIPT_DIGESTS = {
     "2014-15": "b966cc07e5a95e23ebdf3f9d8cc04dc19b54dc6c937b1122870fe863b763f11f",
-    "2017-18": "d4aab37bd6e6879a2a06562b2d286939c45ad36230d9e14da39bcb679cd8146f",
+    "2017-18": "3c313b13c0ad0ef2a95d02558cadf7be5380930fb7b72ca6f5c53789fd52d6db",
     "2018-19": "771d92c122bc5b290780cb6fdec59c2923969e671f60028f45bb1df1523473a7",
     "2021-22": "3f5cd22545c38de6634e1e05faf62891fe121ba1f0dcb90316a5e41f5c87fb54",
     "": "52b56a1b86d5c8f31db135fc812a5063679818ad72fa20bd9b70b194a4b68d5f",
@@ -14917,11 +14955,11 @@ def _mali_prepared_crop_month_reports(root, prepared, ownership, selected):
 _ETHIOPIA_CROP_MAKE_WAVES = ('2011-12', '2013-14', '2015-16', '2018-19', '2021-22')
 _ETHIOPIA_CROP_MAKE_DIGEST = "3684c041e057c449cd84dd05628c959e2c446df7a2404d824efcfb3f7065f858"
 _ETHIOPIA_CROP_MAKE_SCRIPT_DIGESTS = {
-    "2011-12": "d4c383c40bf83d34e0c8f90e300c6d51edc7a96a9873b543bdb6a27480eec58b",
-    "2013-14": "c67d3f666757367aabf2180e960cd76c426d0f387efd0ff369993b59492ea811",
-    "2015-16": "878b41f77a9797db2b683fb5d00533bf63f06d612c2610540eba3ea3b6192402",
-    "2018-19": "9ac07b4d5d1436bdd70626f12ca341d0fcedf3b6e9a2378471f66478cd0a23e5",
-    "2021-22": "cce0d2237a4feb09fc488b06dc2359022140fb304c03ef59b94c3ac92c7af3b1",
+    "2011-12": "6ad4af08b0ebd6d95bfc3d1314af3aa37f546cf2f37d60fcd34823930b0903c9",
+    "2013-14": "4f902a8cd3a9ca17fb4d7eb895c7cd903badef68cc9c5568229ce24d46cf665d",
+    "2015-16": "f35db739136777fce4457a76fe34c890f17ea59f231d4378f3ad1571ea580391",
+    "2018-19": "4721fea452001e29e81c4866501a0f49b1b6b0a99944df5322cf6e274c8254ee",
+    "2021-22": "c8a434203ca4017f192fcce48fadc95442e008be758c761e7456c949949aa58b",
     "": "01366e66c3d9d4ad8456849876dcd8be616fa46c19664eb37f2e0538bc7c9da4",
 }
 
