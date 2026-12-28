@@ -755,17 +755,26 @@ column =cluster_features= reads, through the same formatter.
   141 of its 164 blanks have =wave= ("Wave when household was created/split off") 3,
   which is what a carried-forward field predicts.  So 2,488 of 2,489 is largely circular:
   it does not show the label is right, and a 2011-12 label can lag a move.
-- /Not a cross-wave vocabulary, so a cross-wave =m= is not comparable./  Codes in 2009-10
+- /Recorded forms before the GH #2604 display mapping./ Codes in 2009-10
   and 2013-14; Title case in 2005-06 and 2015-16; UPPER in 2010-11, 2011-12, 2018-19 and
   2019-20.  Title and UPPER waves share at most one exact string, =NTOROKO=, which
   2015-16 writes in upper case.  Spelling and carve-outs split it further: 2015-16 writes
   =Ntugamo= where the others write =NTUNGAMO= (56 linked households), and the six name
-  waves hold 141 names even with case folded.  The =districts= table in
+  waves hold 140 names after case folding plus a numeric code. In 2015-16
+  the unlabelled code =229= covers 15 interviews, 14 from the household cover
+  and one from agriculture. The older plural =districts= table in
   =categorical_mapping.org=
   (=Miyana= -> =Mityana=, =Kalanga= -> =Kalangala=, ...) is read by nothing, and not all
   of it is a spelling: =Bugweri= -> =Bugiri= folds what 2018-19 records as two districts.
   =MIYANA= (2010-11) and =KALANGA= (2011-12) are one household each, on EAs that
   disagree anyway, so they blank nothing and are left as recorded.
+- /Displayed case (GH #2604)./ The singular =District= table maps 107
+  exact case pairs to the uppercase form already recorded by a survey.
+  This changes 6,283 interviews and 1,155 cluster rows in 2005-06 and
+  2015-16. It leaves numeric codes, missing labels and other spellings
+  alone. District markets still use the household label first (GH #1441).
+  The codes and boundaries change, so a shared name does not make
+  these markets comparable across waves.
 
 =Region= (129 households, unchanged): 127 are on no household cover (2009-10 4, 2011-12
 57, 2018-19 66), and 2 are blank on the 2019-20 cover, whose =regurb= holds =0.0= or =0.1=
