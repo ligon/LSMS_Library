@@ -105,6 +105,34 @@ def _s7b_unit(labels):
         ['g', 'kg', 't', 'sac', ''], default='other'), index=t.index)
 
 
+def _s7b_type(label):
+    """The Q7B purchase projection, also used to recover the original lines."""
+    s = str(label)
+    if 'Urée' in s:
+        return 'urea'
+    if 'DAP' in s:
+        return 'dap'
+    if 'NPK' in s:
+        return 'npk'
+    if s.startswith('Engrais inorganiques') or s.startswith('Autres engrais inorganiques'):
+        return 'other_inorganic'
+    if 'Fumure' in s:
+        return 'manure'
+    if 'Compost' in s:
+        return 'compost'
+    if s.startswith('Engrais organiques'):
+        return 'other_organic'
+    if 'Pesticides' in s:
+        return 'pesticide'
+    if 'Fongicides' in s:
+        return 'fungicide'
+    if 'Herbicides' in s:
+        return 'herbicide'
+    if 'phytosanitaires' in s:
+        return 'other_phytosanitary'
+    return pd.NA
+
+
 def _s7b_slot(labels):
     """The Q7D.26 slot a 7B input type is reported under, '' for none.
 
@@ -272,7 +300,7 @@ def derive_tonne_code_withheld(records, reunited):
     return withheld.astype(bool), threshold
 
 
-def _tonne_served_index(records, wave=_TONNE_WAVE):
+def _tonne_served_index(records, wave=_TONNE_WAVE, *, farm=False):
     """The served (t, i, plot_id, input, crop) key of each record."""
     from lsms_library.local_tools import get_categorical_mapping as _get_categorical_mapping
     here = _Path(__file__).resolve().parent
@@ -281,7 +309,8 @@ def _tonne_served_index(records, wave=_TONNE_WAVE):
         dirs=[str(here), str(here.parents[1] / '_')], **{'Preferred Label': 'Preferred Label'})
     pairs = pd.MultiIndex.from_frame(records[['grappe', 'exploitation']])
     ids = {pair: _eaci17_i(pd.Series(list(pair), dtype=object)) for pair in pairs.unique()}
-    plot = (records['s7dq01'].astype('string') + '_' + records['s7dq02'].astype('string'))
+    plot = (pd.Series('Farm-level', index=records.index) if farm else
+            records['s7dq01'].astype('string') + '_' + records['s7dq02'].astype('string'))
     return pd.MultiIndex.from_arrays(
         [[wave] * len(records), [ids[p] for p in pairs], plot.to_numpy(),
          records['input'].map(labels).to_numpy(), [_CROP_NA] * len(records)],
@@ -403,6 +432,15 @@ def inputs_tonne_code_withheld(wave=_TONNE_WAVE):
     records, _, _, withheld, threshold, frame, s7c1, s11b = _tonne_inputs(wave)
     out = frame[withheld].copy()
     sub = records[withheld]
+    _attach_parcel_operands(out, sub, s7c1, s11b)
+    out['dose_kg_per_ha'] = (sub['q'] * 1000.0 / sub['area']).to_numpy()
+    out['threshold_kg_per_ha'] = threshold
+    out.index = _tonne_served_index(sub, wave)
+    return out
+
+
+def _attach_parcel_operands(out, sub, s7c1, s11b):
+    """Add the original area answers used by the Q7D.26 dose checks."""
     for d, cols, field, parcel in (
             (s7c1, ['s7c1q07', 's7c1q11a', 's7c1q11b'], 's7c1q01', 's7c1q02'),
             (s11b, ['s11bq07', 's11bq11a', 's11bq11b'], 's11bq01', 's11bq02')):
@@ -419,7 +457,194 @@ def inputs_tonne_code_withheld(wave=_TONNE_WAVE):
     out['area_ha'] = sub['area'].to_numpy()
     out['area_source'] = sub['area_source'].to_numpy()
     out['area_file'] = sub['area_file'].to_numpy()
-    out['dose_kg_per_ha'] = (sub['q'] * 1000.0 / sub['area']).to_numpy()
-    out['threshold_kg_per_ha'] = threshold
-    out.index = _tonne_served_index(sub, wave)
+
+
+# GH #2451. The Q7B and Q7D cards explicitly distinguish Sac and Kilogramme.
+# These are inferences for a subset of the mineral inputs in this round.
+SAC_PURCHASE = 'Mali::plot_inputs::purchase-sac-as-kilogram'
+SAC_USE = 'Mali::plot_inputs::use-sac-as-kilogram'
+SAC_UNKNOWN = 'Mali::plot_inputs::use-sac-withheld'
+_Q7B_PURCHASE = ['grappe', 'exploitation', 's7bq01', 's7bq09a', 's7bq09b', 's7bq09c']
+
+
+class _SacRuleError(Exception):
+    """A source answer does not have exactly one unchanged served counterpart."""
+
+
+def _mineral_purchases(s7b):
+    """Q7B lines in the purchase projection, with the independent Q7D slot."""
+    lines = s7b[_Q7B_PURCHASE].copy()
+    for col in ('grappe', 'exploitation'):
+        lines[col] = _tonne_num(lines[col]).astype('Int64')
+    lines['input'] = lines['s7bq01'].astype('string').map(_s7b_type)
+    lines = lines[lines['input'].isin(_Q7D26)].copy()
+    lines['slot_agrees'] = lines['input'].eq(_s7b_slot(lines['s7bq01']))
+    lines['q'] = _tonne_num(lines['s7bq09a']).astype(float)
+    lines['paid'] = _tonne_num(lines['s7bq09c']).astype(float)
+    # Only these literals enter the price comparison. The Q7B card
+    # distinguishes Sac from Sachet, which shares its first three letters.
+    lines['unit'] = _tonne_lab(lines['s7bq09b']).map({'Sac': 'sac', 'Kilogramme': 'kg'}).fillna('')
+    return lines
+
+
+def derive_sac_purchases(lines):
+    """Select Q7B Sac pairs at kilogram prices within unanimous clusters.
+
+    The comparison uses original purchase units. A low price on the pair
+    cannot hide an inconsistent price on one of its contributing lines.
+    """
+    from lsms_library.quantity_audit import implausible_purchases
+
+    groups = lines.groupby(_HH_SLOT)
+    pairs = groups[['q', 'paid']].sum(min_count=1)
+    # Match the purchase projection before Site Q. Only lines carrying an
+    # amount vote on the unit. A split or unknown unit has no price here.
+    units = lines[lines['q'].notna()].groupby(_HH_SLOT)['unit']
+    pairs['Unit_purchased'] = units.first().where(units.nunique().eq(1)).map(
+        {'sac': 'Sac', 'kg': 'Kg'})
+    pairs['Quantity_purchased'] = pairs['q'].mask(pairs['q'].isin([99, 999, 9999, 99999]))
+    pairs['eligible'] = ~implausible_purchases(pairs)
+    pairs = pairs[pairs['Quantity_purchased'].gt(0) & pairs['paid'].gt(0)].copy()
+    pairs['price'] = pairs['paid'] / pairs['q']
+    kg = pairs[pairs['Unit_purchased'].eq('Kg') & pairs['eligible']]
+    reference = kg.groupby(level='input')['price'].median()
+    sacks = pairs[pairs['Unit_purchased'].eq('Sac')].copy()
+    sacks['sack_median'] = sacks.groupby(level='input')['price'].transform('median')
+    sacks = sacks[sacks['eligible']].copy()
+    sacks['kg_median'] = sacks.index.get_level_values('input').map(reference)
+    sacks['low'] = sacks['price'].lt(sacks['sack_median'] / 10)
+    cell = sacks.groupby(level='grappe')['low']
+    sacks['cluster_count'] = cell.transform('size')
+    sacks['cluster_low'] = cell.transform('sum')
+    sacks['unanimous'] = sacks['cluster_count'].ge(3) & cell.transform('all')
+
+    positive = lines[lines['q'].gt(0) | lines['paid'].gt(0)].copy()
+    positive['near'] = (positive['paid'] / positive['q']
+                        / positive['input'].map(reference)).between(.5, 2)
+    checks = positive.groupby(_HH_SLOT)[['near', 'slot_agrees']].all()
+    sacks = sacks.join(checks)
+    sacks['infer'] = (sacks['unanimous'] & sacks['near']
+                      & (sacks['price'] / sacks['kg_median']).between(.5, 2))
+    return sacks
+
+
+def derive_sac_uses(records, purchases):
+    """Decide the unit of each positive original Sac use in the selected clusters.
+
+    A purchase must agree with both product mappings. The quantity threshold
+    is on the household's total, since a purchase can supply several plots.
+    """
+    clusters = purchases.index.get_level_values('grappe')[purchases['unanimous']]
+    scope = records['grappe'].isin(clusters) & records['q'].gt(0)
+    uses = records[scope & records['unit'].eq('sac')].copy()
+    threshold, _ = _kg_dose_reference(records)
+    uses['dose_kg_per_ha'] = uses['q'] / uses['area']
+    uses['threshold_kg_per_ha'] = threshold
+    uses['plausible'] = uses['dose_kg_per_ha'].le(threshold)
+    pairs = uses.groupby(_HH_SLOT)
+    uses['sac_sum'] = pairs['q'].transform('sum')
+    uses['doses_ok'] = pairs['plausible'].transform('all')
+    other = records[scope & ~records['unit'].isin(['sac', 'kg'])]
+    keys = pd.MultiIndex.from_frame(uses[_HH_SLOT])
+    uses['other_units'] = keys.isin(pd.MultiIndex.from_frame(other[_HH_SLOT]))
+    linked = purchases.reindex(keys)
+    for field in ('infer', 'slot_agrees'):
+        uses[field] = linked[field].eq(True).fillna(False).to_numpy(dtype=bool)
+    uses['as_kg'] = (uses['infer'] & uses['slot_agrees'] & uses['sac_sum'].ge(25)
+                     & uses['doses_ok'] & ~uses['other_units'])
+    return uses
+
+
+def _apply_sac_code_rules(df, s7b, s7d, s7c1, s11b):
+    """Change only unit labels on the exact, original Q7B and Q7D rows."""
+    from lsms_library.transformations import U_UNKNOWN
+    from lsms_library.derivations import union_keys
+
+    purchases = derive_sac_purchases(_mineral_purchases(s7b))
+    selected = purchases[purchases['infer']].reset_index()
+    records = _with_area(_q7d26_records(s7d), _parcel_area(s7c1, s11b))
+    uses = derive_sac_uses(records, purchases)
+    keys = _tonne_served_index(records)
+    if keys.duplicated(keep=False)[uses.index].any():
+        raise _SacRuleError('a selected Q7D.26 plot answer shares its key')
+    out = df.copy()
+    if 'Derivation' not in out:
+        out['Derivation'] = pd.Series(pd.NA, index=out.index, dtype='string')
+
+    def apply(rows, unit, amount, label, marker):
+        idx = _tonne_served_index(rows, farm=unit == 'Unit_purchased')
+        at = out.index.get_indexer(idx)
+        if ((at < 0).any() or not idx.is_unique
+                or not out[unit].iloc[at].eq('Sac').fillna(False).all()
+                or not _np.array_equal(out[amount].iloc[at].to_numpy(dtype=float, na_value=_np.nan),
+                                       rows['q'].to_numpy())):
+            raise _SacRuleError(f'{marker} needs one original Sac answer per key')
+        if unit == 'Unit_purchased' and not _np.array_equal(
+                out['Value_purchased'].iloc[at].to_numpy(dtype=float, na_value=_np.nan),
+                rows['paid'].to_numpy()):
+            raise _SacRuleError('inconsistent Q7B payment')
+        out.loc[idx, unit] = label
+        out.loc[idx, 'Derivation'] = [union_keys((key, marker))
+                                      for key in out['Derivation'].iloc[at]]
+
+    apply(selected, 'Unit_purchased', 'Quantity_purchased', 'Kg', SAC_PURCHASE)
+    apply(uses[uses['as_kg']], 'u', 'Quantity', 'Kg', SAC_USE)
+    apply(uses[~uses['as_kg']], 'u', 'Quantity', U_UNKNOWN, SAC_UNKNOWN)
     return out
+
+
+def inputs_sac_purchase(wave=_TONNE_WAVE):
+    """Every original Q7B line contributing to an inferred farm purchase."""
+    lines = _mineral_purchases(_tonne_raw(wave, 'eaci17_s07bp2.dta'))
+    purchases = derive_sac_purchases(lines)
+    answers = lines[lines['q'].gt(0)]
+    selected = answers.join(purchases[purchases['infer']][
+        ['price', 'kg_median', 'sack_median', 'cluster_count', 'cluster_low']],
+        on=_HH_SLOT, how='inner', validate='many_to_one')
+    out = selected.drop(columns=['input', 'q', 'unit', 'paid'])
+    out.index = _tonne_served_index(selected, wave, farm=True)
+    return out
+
+
+def _sac_plot_inputs(wave, as_kg):
+    """Original Q7D.26 answer and area, plus Q7B components in file order.
+
+    The four Q7B columns hold aligned tuples. Explode them together to
+    read each contributing purchase line beside the plot it supports.
+    """
+    s7d = _tonne_raw(wave, 'eaci17_s07dp2.dta')
+    s7b = _tonne_raw(wave, 'eaci17_s07bp2.dta')
+    s7c1 = _tonne_raw(wave, 'eaci17_s07c1p2.dta')
+    s11b = _tonne_raw(wave, 'eaci17_s11bp1.dta')
+    lines = _mineral_purchases(s7b)
+    purchases = derive_sac_purchases(lines)
+    records = _with_area(_q7d26_records(s7d), _parcel_area(s7c1, s11b))
+    uses = derive_sac_uses(records, purchases)
+    selected = uses[uses['as_kg'].eq(as_kg)]
+    out = s7d.loc[selected['row'], _RECORD_KEY + _Q7D26_COLUMNS].copy()
+    _attach_parcel_operands(out, selected, s7c1, s11b)
+    for col in ('q', 'unit', 'sac_sum', 'dose_kg_per_ha', 'threshold_kg_per_ha',
+                'doses_ok', 'other_units', 'infer', 'slot_agrees'):
+        out[col] = selected[col].to_numpy()
+    keys = pd.MultiIndex.from_frame(selected[_HH_SLOT])
+    references = purchases.reindex(keys)
+    for col in ('price', 'kg_median', 'sack_median'):
+        out[col] = references[col].to_numpy()
+    answers = lines[lines['q'].notna() | lines['paid'].notna()].set_index(_HH_SLOT)
+    fields = answers[_Q7B_PURCHASE[2:]].astype(object)
+    components = fields.groupby(level=_HH_SLOT).agg(tuple).reindex(keys)
+    for field in components:
+        out[field] = [v if isinstance(v, tuple) else () for v in components[field]]
+    out['cluster_count'] = selected['grappe'].map(purchases.groupby(level='grappe').size()).to_numpy()
+    out.index = _tonne_served_index(selected, wave)
+    return out
+
+
+def inputs_sac_use(wave=_TONNE_WAVE):
+    """Original Q7D.26 answers served as kilograms."""
+    return _sac_plot_inputs(wave, True)
+
+
+def inputs_sac_withheld(wave=_TONNE_WAVE):
+    """Original Q7D.26 answers served with an unknown unit."""
+    return _sac_plot_inputs(wave, False)

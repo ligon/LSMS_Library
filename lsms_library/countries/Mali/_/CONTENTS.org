@@ -7656,6 +7656,62 @@ are wrong.  =plot_inputs= still serves them as recorded.  Prices in CFA, number 
 
 Details: =.coder/ledger/2395-crop-expenditures.md=, 4.6, 4.7, 4.9 and 4.10.
 
+* 2026-12-27 -- =plot_inputs= mineral fertilizer recorded in sacks, 2017-18 (GH #2451)
+
+Both forms distinguish =Sac= and =Kilogramme= (passage 2 manual pp.22–23 and
+27). The following are marked inferences. The 143 purchases above are those
+below one tenth of the product's original sack median. The price screen alone
+cannot establish a kilogram unit. Of 2,903 positive sack purchases with a
+payment, 2,902 pass the purchase quantity check. Eight clusters have at least
+three eligible purchases, every one below that price threshold.
+=Sachet= is a separate Q7B unit and contributes no sack price.
+
+Of the 92 such farm purchases, 90 also cost between half and twice the
+product's wave median per kilogram, both in aggregate and on each contributing
+Q7B.09 line. Serve these as =Kg= with =purchase-sac-as-kilogram=. All 109
+lines, 40 households and 3,148,500 CFA are accounted for. An inferred purchase
+can price only the buyer's own use. For the unit warning in =crop_expenditures=
+retain the original sack evidence after excluding held-out households.
+Otherwise unrelated manure and organic fertilizer could gain a price.
+
+Of 303 positive original Q7D.26 =Sac= answers in the same clusters, serve
+164 as =Kg= with =use-sac-as-kilogram=. For each household and product require
+an inferred purchase under both product mappings, no positive use in a unit
+other than sacks or kilograms, and all sack doses read as kg/ha at or below
+594.59, the #1482 reference from 2,347 kilogram answers. The household's plot
+quantities in sacks must sum to at least 25 for that product. With ordinary
+sack purchase prices the median plot total is four and the 95th percentile
+is 20. Cutoffs from 15 to 50 give the same decisions here. The minimum
+concerns a count across plots, independent of how much a sack weighs.
+
+Serve the other 139 answers as =Unknown= with =use-sac-withheld=. Eight would
+pass on the purchase labels alone. The farm projection counts Complexe as
+=Other inorganic= and the #1482 parcel comparison counts it as =NPK=. Keep
+all numeric answers and the earlier tonne decisions. Each of these three
+keys has prefix =Mali::plot_inputs::=. Use =Country.derivation_inputs= for
+the original answers and checks, including multiple Q7B lines per farm key.
+On a plot's input record the four Q7B fields are aligned tuples, in file
+order. Explode them together to inspect the purchase behind the inference.
+
+The revised units change the comparison groups for the quantity audit.
+It flags five purchases instead of four. The additional flag is on an
+unchanged =Other inorganic= purchase. No payment is dropped. Nitrogen
+estimates rise from 42,273.27 kg on 1,532 plots to 45,588.19 kg on 1,603.
+
+The other 53 cheap purchases, including two in the eight clusters, and the
+isolated DAP answers outside them still lack sufficient support.
+
+Keep harvest and seed units as recorded. In the eight clusters Q7F.13 has
+100 =Sac= harvests (median 100 kg per sack). Reading the counts as kg would
+put 97 of 98 comparable finished harvests below a tenth of the median kg/ha
+for the same crop and state elsewhere. The remaining count matches the
+Q11C.16 forecast converted to kg. There is no sale quantity to check it
+against. Q11C.11 records 231 positive seed quantities in kg and one in
+grams. Reading the gram entry as kg puts both seed kg/ha and payment per
+kg used within a factor of two of the medians for the same crop and seed
+type elsewhere. The survey asks how much seed was used and how much was
+paid, but not how much was bought.
+
 * 2026-12-24 -- six households the survey marks as new are linked by their people (GH #2425)
 
 *What the cover says.*  On all six, "interviewed in the 2018/2019 survey?" is Non (=PanelHH=), "same
