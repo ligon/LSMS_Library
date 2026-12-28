@@ -60,7 +60,7 @@ Single Index:
   transfer_obs: source record behind the transfer answer, including any repeat
   # planting_obs (GH #2293): reported:crop_code:<n>, the crop code of the line.
   planting_obs: native planting-roster line or unresolved coordinate
-  # price_obs (GH #2297): one price a price collector recorded.  Same spelling as
+  # price_obs (GH #2297): one reading, even if unpriced.  Same spelling as
   # above, row:<source-fingerprint>:<ordinal>.  A release that puts several
   # readings on one row (Burkina Faso 2021-22: three) appends /slot:<n>.
   price_obs: source-release-qualified original price observation
@@ -4146,18 +4146,17 @@ Columns:
         Large".  The household size is `household_label` in
         `derivation_inputs`.
   market_prices:
-    # GH #2297.  One row per price observation in the release: nothing averaged,
-    # de-duplicated or selected.  Not `community_prices`: that table is a
-    # community questionnaire's answers in a sampled cluster and joins households
-    # on `v`; this one is a price collection at sales points, known by region and
-    # milieu only.  Food, non-food goods, services and rent are all here.
+    # GH #2297. One row per sales-point reading, including repeated and
+    # unpriced slots. Both releases give region and milieu. Burkina Faso
+    # also gives finer geography, with some blanks. Neither names a cluster.
     Price:
       type: float
       required: true
       monetary: true
       note: |
-        The recorded price, in nominal local currency, of `Quantity` units `u`
-        of item `j`.  Read `Quantity` first: it is not always 1.  Not deflated.
+        The recorded price of item `j` in nominal local currency. A slot can
+        have a flag or weight with no price. Check the quoted quantity and
+        unit before comparing prices. Either can be missing.
     Quantity:
       type: float
       optional: true
@@ -4166,11 +4165,12 @@ Columns:
         records none beside a price.  A measured weight in a different unit is
         not this column.  Mali 2021-22 records 1 for goods in `Gramme` whose
         price is that of about a kilogram (Mali CONTENTS.org, GH #2297), so do
-        not divide by it unread.
+        not divide by it unread. Burkina Faso 2021-22 leaves Quantity blank
+        throughout because the basis of RecordedWeight is unverified.
     Year: {type: int, optional: true, note: Calendar year of collection.}
     Month: {type: int, optional: true, note: Calendar month of collection (1-12).}
     Week: {type: int, optional: true, note: Week of the month as the file numbers it.}
-    Reading: {type: int, optional: true, note: "The collector's reading number within the week (French: releve)."}
+    Reading: {type: int, optional: true, note: "The reading number within the week in Mali or the slot number (1–3) on a Burkina Faso form."}
     Variety:
       type: str
       optional: true
@@ -4184,10 +4184,28 @@ Columns:
         The collection the price comes from, where the file says: `IHPC` (taken
         from the national consumer price index) or `EHCVM` (the survey's own).
         NA where the file leaves it blank.
-    Description: {type: str, optional: true, note: "The file's own product label; `j` is the harmonised one."}
+    Description: {type: str, optional: true, note: "The price file's product description. Burkina Faso also supplies HouseholdProduct."}
     SourceProductCode: {type: str, optional: true, note: "The file's own product code."}
     SourceUnit: {type: str, optional: true, note: "The file's own unit label; `u` can fold several."}
     SourceUnitCode: {type: str, optional: true, note: "The file's own unit code."}
+    RecordedWeight:
+      type: float
+      optional: true
+      note: |
+        Burkina Faso's poids field for this reading, as recorded. Its unit
+        and scale are unverified. Do not use it as a quantity, kilogram
+        conversion or sampling weight.
+    ReadingFlag: {type: str, optional: true, note: "The slot's releve answer (Oui, Non or missing). Oui can have no price."}
+    CollectionPeriod: {type: str, optional: true, note: "The labelled week or fortnight within the collection month, where given."}
+    RegionCode: {type: str, optional: true, note: "Region code in the price file."}
+    ProvinceCode: {type: str, optional: true, note: "Reported province code, where supplied."}
+    CommuneCode: {type: str, optional: true, note: "Commune code in the price file."}
+    MarketCode: {type: str, optional: true, note: "Reported market code, where supplied. A code can span different milieus."}
+    SeriesCode: {type: str, optional: true, note: "The price series code, including leading zeros."}
+    HouseholdProduct: {type: str, optional: true, note: "The price file's household product label before harmonizing j."}
+    HouseholdVariety: {type: str, optional: true, note: "The price file's household variety label."}
+    VarietyID: {type: str, optional: true, note: "The additional variete_id code, where given. Use Variety with SourceProductCode to distinguish series."}
+    ProductType: {type: str, optional: true, note: "Food or non-food as labelled in the price file."}
   planned_crop_sales:
     # GH #2209; docs/guide/planned-crop-sales.md.  Builder:
     # lsms_library/planned_crop_sales.py.  What a household expects to sell LATER from
