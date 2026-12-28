@@ -164,6 +164,12 @@ def _ecvma(wave, file=None, *, columns=None):
     return get_dataframe(path, convert_categoricals=False, missing_codes=False, columns=columns)
 
 
+def _ecvma_index(frame, keys):
+    indexed = frame.set_index(keys)
+    assert indexed.index.is_unique
+    return indexed
+
+
 def _f32(series):
     """Round to source precision, then accumulate or divide in double precision."""
     return series.astype("float32").astype("float64")
@@ -187,14 +193,14 @@ def test_ecvma_annual_items_and_price_adjustment(wave):
     assert annual.duplicated().sum() == (0 if early else 10)
     # The 109 cover-only households have annual items too. In 2014 ten
     # repeated lines contribute to food, so do not deduplicate the items.
-    d = welfare.set_index(keys, verify_integrity=True)
+    d = _ecvma_index(welfare, keys)
     passage_count = annual.groupby(keys)["passage"].nunique()
     assert len(passage_count) == (3968 if early else 3617)
     assert passage_count.eq(2).all()
     assert d.index.isin(passage_count.index).all()
     if early:
         cover = _ecvma(wave, "ecvmamen_p1_en", columns=keys)
-        assert cover.set_index(keys, verify_integrity=True).index.isin(passage_count.index).all()
+        assert _ecvma_index(cover, keys).index.isin(passage_count.index).all()
     lines = annual.join(d["milieu"], on=keys, how="inner", validate="m:1")
     prices = lines["milieu"].map(dict(enumerate(_ECVMA_MULTIPLIERS[wave], 1)))
     adjust = lines["passage"].eq(2) & lines["codpr"].between(701, 797)
@@ -234,7 +240,7 @@ def test_ecvma_annual_items_and_price_adjustment(wave):
         assert np.ceil(size).eq(d["hhsize"]).all()
         assert size.ne(d["hhsize"]).sum() == 467
     else:
-        other = _ecvma(wave, file + "Men").set_index(keys, verify_integrity=True).reindex(d.index)
+        other = _ecvma_index(_ecvma(wave, file + "Men"), keys).reindex(d.index)
         for col in ("dtot", "dalim", "dnali", "hhsize", "eqadu", "hhweight"):
             assert other[col].eq(d[col]).all()
         size = d["hhsize"]
@@ -259,11 +265,11 @@ def test_ecvma_serves_each_amount_on_its_sample_key(wave, served):
         cover = _ecvma(wave, "ecvmamen_p1_en")
         assert len(sample) == len(cover) == 3968
         assert (cover["grappe"].astype(int) * 100 + cover["menage"]).eq(cover["hid"]).all()
-        by_hh = cover.set_index(["grappe", "menage"], verify_integrity=True)
+        by_hh = _ecvma_index(cover, ["grappe", "menage"])
         both = by_hh.reindex(raw.set_index(["grappe", "menage"]).index)
         ids = both["hid"].astype(int).astype(str)
         cluster = raw["grappe"]
-        pop = _ecvma(wave, "Ponderation_Poverty_31_05_2013_en").set_index("grappe", verify_integrity=True)
+        pop = _ecvma_index(_ecvma(wave, "Ponderation_Poverty_31_05_2013_en"), "grappe")
         assert cluster.map(pop["hhweight_poverty"]).eq(raw["hhweight_poverty"]).all()
         weights = cover.set_index(cover["hid"].astype(int).astype(str))["hhweight"]
         assert np.count_nonzero(both["hhweight"].to_numpy() != raw["hhweight_poverty"].to_numpy()) == 3846
@@ -289,7 +295,7 @@ def test_ecvma_serves_each_amount_on_its_sample_key(wave, served):
     assert set(native["Variable"]) == {"dtot", "dalim", "dnali", "pcexp"}
     for field, rows in native.groupby("Variable"):
         assert len(rows) == len(raw)
-        on_key = rows.set_index("i", verify_integrity=True).reindex(ids)
+        on_key = _ecvma_index(rows, "i").reindex(ids)
         assert np.array_equal(on_key["v"].to_numpy(), sample.reindex(ids)["v"].to_numpy())
         for col, src in (("Consumption", field), ("HouseholdSize", "hhsize")):
             assert np.array_equal(on_key[col].to_numpy(float), raw[src].to_numpy(float))
