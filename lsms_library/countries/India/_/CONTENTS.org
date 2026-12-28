@@ -386,3 +386,12 @@ The wave's =data_info.yml= reads =village= from =HHLIST.DTA= for =sample=,
 =individual_education=. Check their agreement and the village modules
 before applying any recode. This document review establishes no lost
 join and changes no key, sampling weight or stratum.
+
+* District text in the 1997-98 village list (GH #2601)
+
+The 25 district codes in =PSULIST.DTA= have eight-byte value-label slots.
+The sampling description above supplies Jehanabad, Allahabad and
+Gorakhpur. Their clipped labels cover 3, 6 and 6 villages respectively.
+=District= expands only those three labels. Vaishali is complete at
+eight letters. This comparison uses the survey-era district names
+and provides no cross-file village link (GH #2045).

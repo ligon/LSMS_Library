@@ -44,3 +44,14 @@
 | UP-qual            | UP-qual         |
 | B-other            | B-other         |
 | UP-other           | UP-other        |
+
+* District (GH #2601)
+
+The qualitative sampling design names these three districts in full.
+
+#+name: District
+| Original Label | Preferred Label |
+|----------------+-----------------|
+| Allahaba       | Allahabad       |
+| Gorakhpu       | Gorakhpur       |
+| Jehanaba       | Jehanabad       |
