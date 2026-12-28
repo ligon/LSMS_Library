@@ -1,0 +1,13 @@
+Sampling:
+  '2000':
+    served_strata:
+      holds: geographic-proxy
+      variable: 'region (CONSUMO5.DTA)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2000/_/data_info.yml reads region by hogar in CONSUMO5.DTA.
+        All 7,276 households carry one of the eight recorded region labels.
+      note: >-
+        Every region contains both residence types and all six values
+        of estrato. Neither area nor estrato enters the served label.

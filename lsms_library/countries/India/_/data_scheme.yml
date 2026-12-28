@@ -7,11 +7,9 @@ Data Scheme:
     weight: float
     panel_weight: float
     strata: str
-    # No Rural: this survey records no urban/rural variable.  It was previously
-    # derived from `stratum` (a state x sampling-phase stratum, collinear with
-    # `state`) via a float-keyed map against a string column, which never fired --
-    # so the raw stratum label leaked into Rural for 100% of households.  See
-    # GH #602 and ../_/CONTENTS.org.
+    # The survey records no urban/rural variable. The former numeric
+    # Rural mapping saw the decoded state and sampling phase labels
+    # and matched none of them (GH #602, _/CONTENTS.org).
 
   cluster_features:
     index: (t, v)

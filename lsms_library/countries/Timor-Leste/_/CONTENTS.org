@@ -272,6 +272,21 @@ demographic *projection* based on the 2004 Census, not an independent count.
 - This section does not propose any schema for representing the above; how the
   library should *record* a universe is being decided in GH #603.
 
+* Source of the sample stratum labels (GH #1577)
+
+In 2001 the 1,800 households in =S00.DTA= match all 300 cluster rows
+in =WEIGHT.DTA= on =id4=. The four labels bound to =strata= in the
+weight file give 378 households in Dili, 72 in Baucau, 252 in Other
+urban and 1,098 in Rural.
+
+In 2007-08 all 4,477 cross-section households take their ten stratum
+labels directly from =strata= in =basicvars.dta=. The recorded region
+and urban indicator distinguish the same ten groups. The file carries
+300 cluster codes with up to 15 households per code. The report above
+counts 269 distinct enumeration areas and describes repeated selection.
+The 300 codes alone cannot identify the repeated areas. The library
+keeps each code as recorded.
+
 * Known data issues
 
 ** shocks — not available (2026-06-06)

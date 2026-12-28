@@ -130,16 +130,22 @@ def test_ghanalss_mapping_uses_override_labels(tmp_path, wave, region_level):
 
     relationship = "relationship_glss1" if wave in ("1987-88", "1988-89") else "relationship"
     country_tables = table("region", "Country sentinel")
+    if wave == "1998-99":
+        country_tables += table("residence_region", "Country residence sentinel")
     country_tables += table(relationship, "Country relationship sentinel")
     country_tables += table("rural", "Country rural sentinel")
     (country_dir / "categorical_mapping.org").write_text(country_tables)
     wave_tables = table(relationship, "Wave relationship sentinel")
     if region_level == "wave":
         wave_tables += table("region", "Wave sentinel")
+        if wave == "1998-99":
+            wave_tables += table("residence_region", "Wave residence sentinel")
     (wave_dir / "categorical_mapping.org").write_text(wave_tables)
 
     module_path = Path(paths.__file__).resolve().parent / "countries" / "GhanaLSS" / wave / "_" / "mapping.py"
     expected_region = "Wave sentinel" if region_level == "wave" else "Country sentinel"
+    expected_residence = (f"{region_level.title()} residence sentinel"
+                          if wave == "1998-99" else expected_region)
     script = textwrap.dedent(
         f"""
         import importlib.util
@@ -150,7 +156,9 @@ def test_ghanalss_mapping_uses_override_labels(tmp_path, wave, region_level):
         mapping = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mapping)
         assert mapping.Birthplace(1) == {expected_region!r}, mapping.region_dict
-        assert mapping.Region(1) == {expected_region!r}, mapping.region_dict
+        assert mapping.Region(1) == {expected_residence!r}
+        if {wave!r} == "1998-99":
+            assert mapping.strata(1) == {expected_residence!r}
         assert mapping.Relationship(1) == "Wave relationship sentinel"
         if hasattr(mapping, "rural_dict"):
             assert mapping.rural_dict[1] == "Country rural sentinel"

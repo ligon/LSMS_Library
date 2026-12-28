@@ -41,3 +41,18 @@ Albanian-system notes:
 | Post-Graduate - Abroad  | Postgraduate             |
 | Doctorate/PhD - Albania | Doctorate                |
 | Doctorate/PhD - Abroad  | Doctorate                |
+
+* Sample stratum spellings (GH #1577)
+
+The 2008 =stratum= labels are lowercase. In 2012 =region= uses the
+plural =Mountains=. Both sources are =poverty.sav=. The 2012 labels
+describe regions, as explained in =sampling.yml=.
+
+#+name: strata
+| Alternate Spelling | Preferred Label |
+|--------------------+-----------------|
+| coastal            | Coastal         |
+| central            | Central         |
+| mountain           | Mountain        |
+| tirana             | Tirana          |
+| Mountains          | Mountain        |

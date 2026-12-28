@@ -1,0 +1,16 @@
+# What sample().strata contains (GH #1577).
+Sampling:
+  '2019-20':
+    served_strata:
+      holds: geographic-proxy
+      variable: 's01q02 (hh_sec_1.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2019-20/_/data_info.yml reads the Province/Capital question in
+        hh_sec_1.dta. All 1,512 household values match its attached
+        labels, with 24 of the 25 codes in use.
+      note: >-
+        Residence is a separate field, s01q06b. Neither the household
+        file nor the published province counts explain the absence of
+        code 23.

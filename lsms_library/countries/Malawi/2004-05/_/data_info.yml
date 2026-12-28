@@ -28,6 +28,8 @@ sample:
         strata:
             - strata
             - mappings: ['district', 'Alternate Spelling', 'Preferred Label']
+        # The sample hook compares and drops the producer's original label.
+        _strata_label: strata
         Rural: reside
         # Region / District declared at HH grain so that
         # _add_market_index() resolves market='Region' / 'District'

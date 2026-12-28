@@ -242,17 +242,20 @@ rechazo no mayor al 10% se obtenga una muestra total de 8,046 viviendas
 efectivas.
 #+end_quote
 
-Note the discrepancy between the *documented* frame and a claim elsewhere in
-this repository.  Item 3 above states that primary sampling units exist in the
-design (=sectores censales=); the top-level =CLAUDE.md= "Countries Without
-Microdata" table lists Guatemala with the reason "No PSU/cluster variable in
-data", while =Guatemala/_/data_scheme.yml= declares =cluster_features= with
-"v is the ENCOVI 2000 primary sampling unit: the composite
-depto-mupio-sector-segmento from CONSUMO5.DTA [...] 1,065 clusters" (GH #323).
-Those two repo claims contradict each other; neither contradicts the
-documentation quoted here, which is about the design and not about which
-identifiers survived into the distributed files.  Flagged, not resolved --
-=CLAUDE.md='s entry looks stale relative to GH #323.
+** What the library serves as cluster and stratum (GH #323, #1577)
+
+Item 3 identifies the primary units as =sectores censales=.  GH #323
+corrected the former “No PSU/cluster variable in data” entry in =CLAUDE.md=.
+=sample().v= uses the composite =depto-mupio-sector-segmento= in
+=CONSUMO5.DTA=.  It distinguishes 1,065 clusters.  Single-precision
+storage left only 847 distinct values in the separate =upm= field.
+
+=sample().strata= matches the eight =region= labels by =hogar= on
+all 7,276 rows.  Each region contains both values of =area= and all
+six values of =estrato= (the census sector's socioeconomic class).
+The DDI (pp. 3 and 8) describes subdivisions within the regions.
+=_/sampling.yml= therefore identifies the region as a geographic proxy.
+The final design stratum cannot be established from this field alone.
 
 ** Provenance of this record
 

@@ -444,3 +444,17 @@ NA.  Measured cold, base =af21638a8= against the PR head:
   1 to 5 each) left the table and 56 more lost 69 counted members
   (8,934 -> 8,923; measured at =23afd2fc9=).
 - =cluster_features=, =sample=, =life_satisfaction=: unchanged.
+
+* Territorial labels in the general-population sample (GH #1577)
+
+In =2002 incomeconsumption.dta= and =2003 incomeconsumption.dta=,
+the producer's =stratum= field is titled “Region”.  Its six attached
+labels match =sample().strata= on all 6,386 and 2,548 households
+respectively, keyed by =mesto= and =rbd=.  The character decoding
+above restores Š in 1,156 and 505 of those labels respectively.
+
+The joint report (pp. 30–31) describes further stratification by
+settlement type.  =tip= supplies =Rural= separately and all 12
+combinations occur in each wave.  The 618 distinct =mesto= values
+in 2002 differ from the report's 621 census rounds.  The reason for
+this difference is unknown.

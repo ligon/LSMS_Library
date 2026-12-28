@@ -1,15 +1,62 @@
 # Sampling record -- does `v` denote the same cluster as in the PRECEDING wave of
 # `Country('CotedIvoire').waves`?  Read by `lsms_library/sampling.py`.  Vocabulary: see
-# sampling.py.  Only the EHCVM boundary is written; the CILSS waves have no entry.
+# sampling.py. Only the EHCVM boundary is recorded.
 #
 # SERVED STRATA (GH #1577, ruling 2026-11-12): `served_strata` says what
 # `sample().strata` holds.  Both EHCVM waves serve the documented region x milieu
 # construction, under two registry keys because 2021-22 upper-cases its region
-# first (_/derivations.yml).  The CILSS waves (1985-86 .. 1988-89) serve the cover's
-# REGION, a recorded variable nothing here identifies as the stratum, so they are
-# not recorded: that case is a question in the #1577 report.
+# first (_/derivations.yml). The CILSS waves serve REGION from the weight
+# files. The 2026-12-27 #1577 decision identifies these as geographic proxies.
 
 Sampling:
+
+  '1985-86':
+    served_strata:
+      holds: geographic-proxy
+      variable: REGION (WEIGHT85.DAT)
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1985-86/_/data_info.yml maps sample.strata directly to REGION
+        in Data/WEIGHT85.DAT. The 1,588 records retain all five labels and
+        their numeric prefixes. REG is a separate field.
+      note: The region in the weight file gives no evidence about the strata used in the draw.
+
+  '1986-87':
+    served_strata:
+      holds: geographic-proxy
+      variable: REGION (WEIGHT86.DAT)
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1986-87/_/data_info.yml maps sample.strata directly to REGION
+        in Data/WEIGHT86.DAT. The 1,600 records retain all five labels and
+        their numeric prefixes. REG is a separate field.
+      note: The region in the weight file gives no evidence about the strata used in the draw.
+
+  '1987-88':
+    served_strata:
+      holds: geographic-proxy
+      variable: REGION (WEIGHT87.DAT)
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1987-88/_/data_info.yml maps sample.strata directly to REGION
+        in Data/WEIGHT87.DAT. The 1,600 records retain all five labels and
+        their numeric prefixes. REG is a separate field.
+      note: The region in the weight file gives no evidence about the strata used in the draw.
+
+  '1988-89':
+    served_strata:
+      holds: geographic-proxy
+      variable: REGION (WEIGHT88.DAT)
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1988-89/_/data_info.yml maps sample.strata directly to REGION
+        in Data/WEIGHT88.DAT. The 1,600 records retain all five labels and
+        their numeric prefixes. REG is a separate field.
+      note: The region in the weight file gives no evidence about the strata used in the draw.
 
   '2018-19':
     served_strata:

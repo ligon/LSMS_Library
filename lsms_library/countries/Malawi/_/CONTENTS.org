@@ -687,7 +687,8 @@ and =.coder/ledger/2006-malawi-inputs.md=.
 - 2016-17 / 2019-20, IHPS rows (2,508 / 3,178, =SampleComponent= ='IHPS'=): =strata= is the 2013-14 =stratum= of the row's =ea_id= (its bare =v=), and =Derivation= is =Malawi::sample::ihps-stratum-by-baseline-ea= (=_/derivations.yml=).  [2026-12-12, entry above: of the row's draw EA, =case_id='s first 8 digits, which is its =v= after the correction; one row also carries =Malawi::sample::ihps-v-draw-ea=.]  The function is =malawi.derive_ihps_stratum_by_baseline_ea=, called by each wave's =sample= hook through =malawi.carry_ihps_stratum=; each wave's =sample= block declares =../../2013-14/Data/HH_MOD_A_FILT_13.dta= (=ihps_2013_stratum=) so that cover's sidecar is in the table's input hash.  It fails closed (=IhpsStratumError=, an =Exception= subclass) when a panel EA has no 2013-14 stratum, two, or a missing one.
 - The IHS4 / IHS5 rows of those waves keep the recorded district and carry no key.  2004-05, 2010-11 and 2013-14 are unchanged.
 - A new source dependency: 2016-17's and 2019-20's =sample= now read the 2013-14 cover too.  Its only new cost is a lone =sample(waves=['2016-17'])= or =sample(waves=['2019-20'])=, which raises =FileNotFoundError= where that cover cannot be fetched, where base served it.  Household tables lose nothing new: the v-join reads the all-wave =sample()=, which already read the same cover for 2013-14's own =sample= at base, so in such an outage base already served them without =v= (=SampleUnavailableWarning=, GH #1546), and this head does the same.  The exception is a root that holds no 2013-14 wave at all: =tests/test_gh1288_malawi_2016_plot_features_named_source.py='s synthetic root had to be given an invented 2013-14 cover.  There is no fallback to the district.  [Reworded 2026-12-12; the first wording overstated the cost.]
-- 2024-25: the Panel file's =strata= override goes through =mapping.py='s =ihps_stratum_spelling=, ='North_Urban'= -> ='North - Urban'= and so on for the six; any other label raises =IhpsStratumSpellingError=.  A wave-local fold, not a country =strata= table: a table named =strata= would be auto-applied to every wave's =strata=, the district labels included.
+- 2024-25, original 2026-12-12 implementation: the wave's =ihps_stratum_spelling= mapped the six Panel labels locally to avoid applying a country lookup to district names. The guard rejected all other nonmissing labels with =IhpsStratumSpellingError=.
+- 2026-12-27 (#1577): both Panel overrides now use the =strata= table in =_/categorical_mapping.org= before the 815 shared copies are dropped. The raw names combine =North=, =Center= or =South= with =Urban= or =Rural= using an underscore. The wave checks those two parts before the lookup, which would otherwise pass unknown labels through. Only the table provides the display spellings (=North_Urban= becomes =North - Urban=, etc.). Blanks stay blank. Country auto-discovery sees every wave's =strata= column, but none of its district or earlier stratum labels matches the six underscored forms.
 - 2024-25 =ihps_strata= (declared =optional: true= in =_/data_scheme.yml=): the same folded Panel-cover value, read from the Panel file only, moved by the =sample= hook onto the 815's IHS6 rows beside =ihps_hhid= / =ihps_weight=.  With =ihps_weight= it rebuilds the IHPS 2024 cross-section's design: =s[s.ihps_weight.notna()]=, weight =ihps_weight=, strata =ihps_strata=.  A recorded value: no =Derivation= key.  Null on IHS6-only households and in every other wave.
 
 *Idiosyncrasy: the IHS6 cover has a =strata= variable of its own.*  The
@@ -709,7 +710,15 @@ continue to serve the district.
 
 Carried distribution (households): 2016-17 Center-Rural 836, South-Rural 833, Center-Urban 317, South-Urban 262, North-Urban 133, North-Rural 127; 2019-20 Center-Rural 1,087, South-Rural 1,047, Center-Urban 395, South-Urban 312, North-Rural 172, North-Urban 165.
 
-*Sampling records.*  2016-17 and 2019-20 are now MIXED waves (=constructed= on the IHPS rows, the district on the cross-section), like 2024-25.  =served_strata= is per wave and its frozen vocabulary has no per-component record, so both stay unrecorded under the =_/sampling.yml= header rule, and =tests/test_sampling.py= lists Malawi in =SERVED_STRATA_PENDING= with that reason.  It has no exit until the vocabulary gains a per-component record, which needs its own ruling.
+*Sampling records.*  The single =served_strata= record originally left these
+mixed waves unclassified. Under the 2026-12-27 ruling for #1577, read
+=served_strata_by_component= in =_/sampling.yml= using =SampleComponent=.
+In 2016-17, 2019-20 and 2024-25, IHS rows use the interview district
+(=geographic-proxy=). IHPS rows use the 2013-14 design stratum carried
+forward by draw EA (=constructed=) in the first two waves and the panel
+cover label (=native-label=) in 2024-25. The 815 shared interviews stay
+on IHS rows with the panel answer separate in =ihps_strata=. A whole-wave
+tag would give one group the wrong meaning.
 
 * 2026-12-11 -- 2024-25 cluster_features: the IHS6 cover, coordinate-free (GH #1275, R23 a)
 
@@ -848,7 +857,7 @@ Every other row and column of =sample()= is unchanged; the other tables carry no
 *Open, needs a ruling: 2016-17 and 2019-20 panel households.*  Their covers ship no stratum, so they still get the recorded district (the ruling's STOP).
 Options: (a) carry 2013-14's =stratum= forward by baseline EA, as a registered derivation tagged =constructed= (all 102 panel EAs are among the 204 EA-constant 2013-14 EAs, and 2024-25's own =strata= agrees with it in 51 of 51 retained EAs); (b) keep the district; (c) serve =NA= on panel rows; (d) look for a stratum in the IHPS release (3819) files not held.
 Until then a panel household's =strata= changes kind across waves (='North - Urban'= in 2013-14, a district in 2016-17 and 2019-20, ='North_Urban'= in 2024-25), and in 2024-25 the IHPS-weighted rows (=ihps_weight= present) mix two stratifications: 1,948 with the IHPS stratum and 815 with the IHS6 district.
-The 2024-25 spelling is not folded to 2013-14's.  [2026-12-12: superseded -- folded wave-locally, ='North_Urban'= -> ='North - Urban'=; see the entry above.]
+The 2024-25 spelling is not folded to 2013-14's.  [Superseded on 2026-12-12. The wave first used a local lookup. Since 2026-12-27 the country =strata= table supplies the same six spellings, including =North_Urban= → =North - Urban=. See the #1577 entry above.]
 
 * 2026-12-10 -- An exact (0, 0) coordinate pair is missing (GH #1943)
 
@@ -4952,6 +4961,19 @@ Malawi has six waves from two survey programs:
 - IHS6 and IHPS (2024-25) contribute 12,888 and 2,763 cover records.
   The 815 shared interviews are kept once, for 14,836 =sample()= rows.
 
+** IHS2 stratum labels and IHS3 district (GH #1577, 2026-12-27)
+
+The 2004-05 =strata= field in =sec_a.dta= supplies all 30 stratum labels.
+The district table drops the non-city qualifier for 960 Lilongwe, 480 Zomba
+and 240 Blantyre households. Each remains distinct from its city. Only
+those 1,680 rows carry =Malawi::sample::ihs2-stratum-label=. The
+=derivation_inputs= frame returns the original numeric =strata= code and
+the corresponding =strata_label=. The other 9,600 labels do not change.
+
+In 2010-11 all 12,271 =strata= values agree with =District=. Both come
+from =hh_a01= with 1,149 spelling changes. Treat that geography as a proxy.
+The panel's separate region and residence strata are described above.
+
 ** Strata
 
 *** Which label reaches =sample().strata= (GH #1577, checked 2026-12-27)
@@ -4990,7 +5012,7 @@ as a separate IHS6 estimation domain.  The observed code groups alone
 cannot establish the sampling design.
 
 *Panel.*  The 2013-14 panel serves its own six-class =stratum=, the only
-wave tagged =native-label=.  Every one of its 31 district labels spans
+whole wave tagged =native-label=. Every one of its 31 district labels spans
 more than one stratum.  The next two panels carry this stratum forward
 by draw EA.  In 2024-25 the retained panel serves the Panel cover's own
 six classes with spelling aligned to 2013-14.  The 815 refresh interviews
@@ -4998,12 +5020,12 @@ retain the IHS6 district and carry the panel stratum separately in
 =ihps_strata=.  The two covers differ in district spelling for 32 of the
 815 and agree for all 815 after mapping.
 
-District aliases can also merge labels.  In the 2016-17 panel, district
-codes 206 and 210, labelled =Lilonge Non-City= and =Lilongewe=, both become
-Lilongwe.  That reduces 29 occupied names to 28.  All 2,508 district
-codes match the household's 2010 district code, but the 317 with code
-210 have the label Lilongwe City in 2010.  This concerns the displayed
-=District=, separate from the carried panel stratum.
+Before #2560 the two 2016-17 panel labels =Lilonge Non-City= (206)
+and =Lilongewe= (210) mapped to Lilongwe. All 2,508 district codes
+match the household's 2010 district code. The 317 with code 210
+carry the label Lilongwe City in both rounds after the correction.
+The panel now has 29 occupied =District= names. The six carried
+design strata are unchanged.
 
 *** Evidence for the carried stratum (GH #1962, checked 2026-12-27)
 

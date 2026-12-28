@@ -1,0 +1,15 @@
+Sampling:
+  '2007':
+    served_strata:
+      holds: geographic-proxy
+      variable: 'region2 (enumeration_district.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2007/_/data_info.yml joins domacinstva.dta to enumeration_district.dta
+        on opstina and popkrug. All 5,557 households receive the region2
+        label of their district, one of six regions.
+      note: >-
+        The design also uses settlement type. Rural comes from district
+        field tip, which disagrees with the household field urban for
+        186 households. The household file records 12 groups in reg.

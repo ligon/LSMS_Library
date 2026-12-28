@@ -33,3 +33,14 @@
 | Prof. de       | Bachelor                     |
 | BA/BSc         | Bachelor                     |
 | MA/MSc         | Postgraduate                 |
+
+# GH #1577. HHLIST.DTA decodes to four state and sampling phase labels.
+# The mapper strips whitespace before matching, so the Bihar labels
+# ' B-qual' and ' B-other' have trimmed keys here. Keep all four groups.
+#+name: strata
+| Alternate Spelling | Preferred Label |
+|--------------------+-----------------|
+| B-qual             | B-qual          |
+| UP-qual            | UP-qual         |
+| B-other            | B-other         |
+| UP-other           | UP-other        |

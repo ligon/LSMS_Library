@@ -388,7 +388,7 @@ Users).
 
 ** What this means for pooling Tajikistan
 
-- The four waves are *four independent cross-sections plus one panel
+- The four waves are *three independent cross-sections plus one panel
   sub-sample*, not a panel.  1999/2003/2007 are explicitly stated not to be
   panel-linkable (2003 and 2007 quotes above); 2009 is a sub-sample of 2007.
 - Three of four waves carry a documented oversample, and the *prescribed remedy
@@ -401,6 +401,25 @@ Users).
 - No wave documents any institutional / collective-quarters / nomad / refugee
   exclusion.  That is an absence of *statements*, recorded as such; it is not a
   documented statement of full inclusion.
+
+* What =sample().strata= supplies (GH #1577)
+
+The 1999 and 2003 designs describe stratification by oblast and
+residence. The library serves residence type separately in =Rural=.
+The 2,000 households in 1999 and 4,160 in 2003 all lack a value in
+=strata=. This is what =absent= in =_/sampling.yml= records.
+
+In 2007 and 2009 =strata= comes from the poverty file. Each file
+attaches nine labels to its =strata= field through the =STRATA=
+dictionary. Every returned label agrees with the original binding,
+and each cluster has one label within the wave.
+
+In 2007 =Pov_final.dta= and =weights.dta= cover the same 4,860
+households, including the 216 re-collected in Sughd. In 2009
+=POV_FINAL & INCOME.dta= and =weights2009.dta= cover the same 1,503
+distinct households. All have positive weights. The 2009 description
+above gives 1,500 households. The files establish the observed count
+but do not explain the difference.
 
 * shocks — not available (2026-06-07, verified)
 

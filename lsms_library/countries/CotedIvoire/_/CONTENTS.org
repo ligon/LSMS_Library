@@ -391,6 +391,15 @@ open work, and =food_expenditures= would follow from it.
 by inline code in =4a59e4189=).  It is not the path the derived table takes, but it keeps
 2018-19 a legacy fallback route (=Country._legacy_can_build=); it is out of #1904's scope.
 
+* CILSS geography in sample (GH #1577, 2026-12-27)
+
+In 1985-86 through 1988-89, =sample().strata= returns =REGION= from
+=WEIGHT85.DAT= through =WEIGHT88.DAT=. All 6,388 records keep their
+region labels including the numeric prefix. The weight files also contain
+a separate =REG= field. The =geographic-proxy= metadata describes only
+the geography returned here. The four dictionaries do not establish
+that the sampling design used these five regions as strata.
+
 * Sampling universe, exclusions and sub-samples
 
 Evidence gathered 2026-07-21 for GH #601.  Everything below is quoted

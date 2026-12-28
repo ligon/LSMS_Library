@@ -40,8 +40,11 @@ def Rural(value):
 
 
 def strata(value):
-    '''loc7 -- the survey's 7-way locality stratification.  Kept as a code:
-    no label table for it ships with the data.'''
+    '''Preserve the seven locality and ecological zone labels.
+
+    The Stata reader decodes loc7 with its own value labels from
+    key_hhld_info.dta before this formatter runs.
+    '''
     return tools.format_id(value)
 
 

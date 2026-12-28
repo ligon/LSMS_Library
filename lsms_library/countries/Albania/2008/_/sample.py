@@ -5,6 +5,7 @@ Sources:
   - poverty.sav: stratum (central/coastal/mountain/tirana) and urbrur (rural/urban).
 """
 import pandas as pd
+from lsms_library.country import _apply_build_categorical_mappings
 from lsms_library.local_tools import get_dataframe, format_id, to_parquet
 
 # Weights
@@ -22,9 +23,11 @@ sample = pd.DataFrame({
     'v': df['psu'].apply(format_id),
     'weight': df['Weight_retro'].astype(float),
     'panel_weight': df['Weight_retro'].astype(float),  # cross-section: same as weight
-    'strata': df['stratum'].astype(str).str.title(),
+    'strata': df['stratum'].astype(str),
     'Rural': df['urbrur'].astype(str).str.title(),
 })
 
 sample = sample.set_index('i')
+# A direct Wave read returns this parquet before Country finalization.
+sample['strata'] = _apply_build_categorical_mappings('Albania', sample[['strata']])['strata']
 to_parquet(sample, 'sample.parquet')

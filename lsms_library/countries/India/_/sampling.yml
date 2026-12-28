@@ -1,0 +1,17 @@
+# What sample().strata contains (GH #1577).
+Sampling:
+  '1997-98':
+    served_strata:
+      holds: native-label
+      variable: 'stratum (HHLIST.DTA)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1997-98/_/data_info.yml reads stratum in HHLIST.DTA. All 2,251
+        values match its four state and sampling phase labels after
+        the strata table in _/categorical_mapping.org trims a leading
+        blank on 1,034 Bihar entries.
+      note: >-
+        The village file PSULIST.DTA agrees on numeric codes but has
+        a different, incomplete dictionary. The household labels give
+        no urban or rural classification.

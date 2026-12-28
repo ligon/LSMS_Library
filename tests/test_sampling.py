@@ -2225,17 +2225,30 @@ class TestServedStrataRefusals:
             SamplingRecord.from_config("A", "1", {"served_strata": block})
 
 
+@pytest.mark.parametrize("holds,fields", [
+    ("geographic-proxy", {"variable": None}),
+    ("geographic-proxy", {"derivation": "A::sample::example"}),
+    ("remapped-label", {"derivation": "A::sample::example", "variable": None}),
+    ("remapped-label", {"derivation": None}),
+    ("remapped-label", {"derivation": "B::sample::example"}),
+    ("remapped-label", {"derivation": "A::housing::example"}),
+    ("remapped-label", {"derivation": " A::sample::example "}),
+])
+def test_proxy_and_remap_require_the_right_evidence(holds, fields):
+    with pytest.raises(ValueError, match="variable|derivation"):
+        SamplingRecord.from_config("A", "1", {"served_strata": strata(holds=holds, **fields)})
+
+
 class TestServedStrataIsFrozen:
     """GH #1134's rule, applied to the new tag: every value is used by a
     shipped record, and the first record of each is the one sampling.py
     names."""
 
-    def test_the_vocabulary_is_exactly_the_five_values(self):
+    def test_the_vocabulary_is_exactly_the_seven_values(self):
         assert S.STRATA_HOLDS == {"native-code", "native-label",
-                                  "constructed", "absent", "decoded-code"}
-        assert S.NATIVE_STRATA < S.STRATA_HOLDS
-        # A decoded code is served as the library's label, not the file's.
-        assert "decoded-code" not in S.NATIVE_STRATA
+                                  "constructed", "absent", "decoded-code",
+                                  "geographic-proxy", "remapped-label"}
+        assert S.NATIVE_STRATA == {"native-code", "native-label"}
 
     def test_every_allowed_value_is_used_by_a_shipped_record(self):
         used = {r.strata_holds for r in _shipped()} - {None}
@@ -2252,6 +2265,8 @@ class TestServedStrataIsFrozen:
         ("Mali", "2018-19", "constructed"),
         ("Mali", "2014-15", "absent"),
         ("Burkina_Faso", "2014", "decoded-code"),
+        ("Malawi", "2010-11", "geographic-proxy"),
+        ("Malawi", "2004-05", "remapped-label"),
     ])
     def test_the_first_record_of_each_value(self, country, wave, holds):
         r = sampling_records(country)[wave]
@@ -2263,42 +2278,29 @@ class TestServedStrataIsFrozen:
         import inspect
         src = inspect.getsource(S)
         for cite in ("Mali 2017-18", "Niger 2011-12", "Mali 2018-19",
-                     "Mali 2014-15", "Burkina Faso 2014"):
+                     "Mali 2014-15", "Burkina Faso 2014", "Malawi 2010-11",
+                     "Malawi 2004-05"):
             assert cite in src, cite
 
     def test_a_first_wave_tag_declares_no_boundary(self):
         for country, wave in (("Mali", "2014-15"), ("Niger", "2011-12"),
-                              ("Burkina_Faso", "2014")):
+                              ("Burkina_Faso", "2014"), ("Malawi", "2004-05"),
+                              ("CotedIvoire", "1985-86")):
             r = sampling_records(country)[wave]
             assert r.get("panel") is None and r.strata_holds is not None
 
 
 # -- the registry, both directions ----------------------------------------
 
-#: Countries whose registered strata construction is NOT yet tagged in their
-#: own ``sampling.yml``, each with its reason.  ``test_a_pending_country_is_still_pending``
-#: fails once one is tagged, so the entry cannot outlive its reason.  Empty since
-#: the integration of the 2026-11-13 ISA batch, which merged the #1577 report's
-#: proposed Benin and Guinea-Bissau records into their sampling.yml (both waves
-#: of each), the two files other streams of that batch held.
-#:
-#: Malawi (GH #1577 ruling A (a), @ligon 2026-12-12): 2016-17 and 2019-20 are
-#: MIXED waves -- the IHPS rows serve the registered construction, the IHS4 /
-#: IHS5 cross-section rows the recorded district -- and ``served_strata`` is a
-#: per-WAVE record whose frozen vocabulary has no per-component form, so the
-#: two waves stay unrecorded under Malawi's ``sampling.yml`` header rule (as
-#: 2024-25 does).  Tagging either ``constructed`` would say every row of the
-#: wave is the construction.  The maintainer accepted this (@ligon,
-#: 2026-12-12): Malawi stays pending, untagged, and a per-component record is
-#: a GH #1577 residual (a vocabulary ruling, not a Malawi fix).  It leaves when
-#: the vocabulary gains one.
-SERVED_STRATA_PENDING: dict[str, str] = {
-    "Malawi": ("2016-17 and 2019-20 are mixed waves (IHPS rows constructed, "
-               "IHS4/IHS5 rows the district); the frozen per-wave vocabulary "
-               "has no per-component record.  Accepted untagged by the "
-               "maintainer (2026-12-12); a per-component record is a "
-               "GH #1577 residual"),
-}
+REMAPPED_LABELS = {("Malawi", "2004-05"): "Malawi::sample::ihs2-stratum-label"}
+
+
+def _strata_blocks(record):
+    if record is None:
+        return {}
+    if record.served_strata:
+        return {None: record.served_strata}
+    return record.served_strata_by_component or {}
 
 
 def _registered_strata_constructions():
@@ -2323,46 +2325,38 @@ def _registered_strata_constructions():
 
 class TestServedStrataAgreesWithTheRegistry:
 
-    def test_every_constructed_tag_resolves_to_a_registered_entry(self):
+    def test_every_derivation_tag_resolves_to_a_registered_entry(self):
         from lsms_library.derivations import derivation_records
         import lsms_library as ll
         for name in ll.countries():
             for wave, r in sampling_records(name).items():
-                if r.strata_holds != "constructed":
-                    continue
-                key = r.served_strata["derivation"]
-                entry = derivation_records(name).get(key)
-                assert entry is not None, (name, wave, key)
-                assert entry.table == "sample", (name, wave, key)
-                assert "strata" in (entry.columns or []), (name, wave, key)
-                assert entry.waves in (None, "all") or wave in entry.waves, \
-                    (name, wave, key, entry.waves)
+                for component, block in _strata_blocks(r).items():
+                    if block["holds"] not in {"constructed", "remapped-label"}:
+                        continue
+                    key = block["derivation"]
+                    entry = derivation_records(name).get(key)
+                    assert entry is not None, (name, wave, key)
+                    assert entry.table == "sample", (name, wave, key)
+                    assert "strata" in (entry.columns or []), (name, wave, key)
+                    assert entry.waves in (None, "all") or wave in entry.waves, \
+                        (name, wave, key, entry.waves)
+                    if component is not None:
+                        assert entry.rows == {"SampleComponent": component}
 
     def test_every_registered_strata_construction_is_tagged(self):
         """The converse: a registered construction of `strata` is visible from
         `Country(c).sampling` too, under the same key."""
         missing = []
         for (name, wave), key in sorted(_registered_strata_constructions().items()):
-            if name in SERVED_STRATA_PENDING:
-                continue
             r = sampling_records(name).get(wave)
-            got = (r.served_strata or {}) if r is not None else {}
-            if (got.get("holds"), got.get("derivation")) != ("constructed", key):
-                missing.append((name, wave, key, got.get("holds")))
+            blocks = _strata_blocks(r)
+            remap = REMAPPED_LABELS.get((name, wave))
+            expected = ("remapped-label", remap) if remap else ("constructed", key)
+            tagged = [(b["holds"], b["derivation"]) for b in blocks.values()
+                      if b.get("derivation") is not None]
+            if tagged != [expected]:
+                missing.append((name, wave, key, tagged))
         assert not missing, missing
-
-    @pytest.mark.parametrize("country", sorted(SERVED_STRATA_PENDING))
-    def test_a_pending_country_is_still_pending(self, country):
-        cells = [w for (c, w) in _registered_strata_constructions() if c == country]
-        tagged = [w for w in cells
-                  if (sampling_records(country).get(w) is not None
-                      and sampling_records(country)[w].strata_holds is not None)]
-        # NOTHING tagged (red team F5): a half-tagged pending country -- one
-        # wave pasted, another registered later -- must fail here, not pass
-        # silently until someone notices.
-        assert cells and not tagged, (
-            f"{country} is (partly) tagged: {tagged} of {cells}.  Tag every "
-            "registered wave and remove it from SERVED_STRATA_PENDING.")
 
     def test_a_native_or_absent_tag_has_no_registered_construction(self):
         """A registered construction of a wave's strata contradicts a tag that
@@ -2371,8 +2365,8 @@ class TestServedStrataAgreesWithTheRegistry:
         import lsms_library as ll
         for name in ll.countries():
             for wave, r in sampling_records(name).items():
-                if r.strata_holds in S.NATIVE_STRATA | {"absent",
-                                                        "decoded-code"}:
+                if r.strata_holds in S.NATIVE_STRATA | {
+                        "absent", "decoded-code", "geographic-proxy"}:
                     assert (name, wave) not in registered, (name, wave)
 
 
@@ -2549,10 +2543,14 @@ def _native_config_problems(country, wave, variable=None):
     if len(decls) != 1:
         return [f"{len(decls)} `strata` declarations in the sample block"]
     sub, file, value = decls[0]
+    # India and Iraq declare one source as a one-element YAML list.
+    # A multi-file list cannot establish a single source for this check.
+    if isinstance(file, list) and len(file) == 1:
+        file = file[0]
     if not isinstance(value, str):
         problems.append(f"`strata` is not declared bare: {value!r}")
-    if not isinstance(file, str):
-        problems.append(f"`strata` comes from more than one file: {file!r}")
+    if not isinstance(file, str) or not file.strip():
+        problems.append(f"`strata` needs a single filename: {file!r}")
     if variable is not None:
         m = _VARIABLE.match(variable)
         if not m:
@@ -2595,8 +2593,16 @@ def _native_records():
     ("Albania", "2003", "native-code"),
     ("Albania", "2004", "absent"),
     ("Albania", "2005", "native-label"),
+    ("Albania", "2012", "geographic-proxy"),
     ("GhanaLSS", "1987-88", "absent"),
     ("GhanaLSS", "1988-89", "absent"),
+    ("GhanaSPS", "2009-10", "geographic-proxy"),
+    ("GhanaSPS", "2013-14", "absent"),
+    ("GhanaSPS", "2017-18", "geographic-proxy"),
+    ("Tajikistan", "1999", "absent"),
+    ("Tajikistan", "2003", "absent"),
+    ("Tajikistan", "2007", "native-label"),
+    ("Tajikistan", "2009", "native-label"),
 ])
 def test_column_metadata_leaves_design_and_panel_distinct(country, wave, holds):
     record = sampling_records(country)[wave]
@@ -2604,6 +2610,36 @@ def test_column_metadata_leaves_design_and_panel_distinct(country, wave, holds):
     assert record.design_tag is None and not record.documented
     assert record.served_strata["source_type"] == "derived-from-data"
     assert bool(record.get("panel")) == (country == "GhanaLSS" and wave == "1988-89")
+
+
+@pytest.mark.requires_s3
+@pytest.mark.parametrize("country,wave,file,key,field,n,distinct,split_clusters", [
+    ("GhanaSPS", "2009-10", "key_hhld_info.dta", "hhno", "loc7", 5009, 7, 0),
+    ("GhanaSPS", "2017-18", "00_hh_info.dta", "FPrimary", "region", 5669, 10, 215),
+    ("Tajikistan", "2007", "Pov_final.dta", "hhid", "strata", 4860, 9, 0),
+    ("Tajikistan", "2009", "POV_FINAL & INCOME.dta", "hhid", "strata", 1503, 9, 0),
+])
+def test_strata_match_household_source_labels(
+        country, wave, file, key, field, n, distinct, split_clusters):
+    """A region may vary within a GhanaSPS cluster. Match each household."""
+    import lsms_library as ll
+    from lsms_library.local_tools import format_id, get_dataframe
+
+    owner = ll.Country(country)
+    record = owner.sampling[wave].served_strata
+    assert record["variable"] == f"{field} ({file})"
+    source = get_dataframe(owner[wave].file_path / "Data" / file,
+                           columns=[key, field], missing_codes=False)
+    labels = source[field].astype("string")
+    labels.index = source[key].map(format_id)
+    sample = owner.sample(waves=[wave]).xs(wave, level="t")
+    assert len(labels) == len(sample) == n
+    assert labels.index.is_unique and sample.index.is_unique
+    assert labels.nunique() == distinct
+    expected = labels.reindex(sample.index)
+    assert expected.notna().all()
+    assert sample["strata"].astype("string").equals(expected)
+    assert expected.groupby(sample["v"]).nunique().gt(1).sum() == split_clusters
 
 
 class TestANativeRecordIsWhatTheConfigServes:
@@ -2615,11 +2651,14 @@ class TestANativeRecordIsWhatTheConfigServes:
         if country == "Tanzania" and wave in _TANZANIA_UPD_WAVES:
             self._check_tanzania_upd_source(wave, rec, monkeypatch)
             return
-        if country == "Albania" and wave in {"2002", "2003", "2005"}:
+        if country == "Albania" and wave in {"2002", "2003", "2005", "2008"}:
             self._check_albania_script(wave, rec, monkeypatch)
             return
         assert _native_config_problems(
             country, wave, rec.served_strata["variable"]) == []
+
+    def test_albania_2012_serves_the_region_proxy(self, monkeypatch):
+        self._check_albania_script("2012", sampling_records("Albania")["2012"], monkeypatch)
 
     @staticmethod
     def _check_albania_script(wave, rec, monkeypatch):
@@ -2643,7 +2682,7 @@ class TestANativeRecordIsWhatTheConfigServes:
                 STRATUM=[61, 62, 63, 64, 65])}
             variable = "STRATA (w2_ind_all.dta)"
             expected = ["53", None]
-        else:
+        elif wave == "2005":
             files = {
                 "identification_cl.dta": dict(m0_q00=[3, 3], m0_q01=[1, 2],
                                                m0_stratum=[label, "Other"],
@@ -2652,7 +2691,24 @@ class TestANativeRecordIsWhatTheConfigServes:
             }
             variable = "m0_stratum (identification_cl.dta)"
             expected = [label, "Other"]
-        assert rec.strata_holds == ("native-code" if wave == "2003" else "native-label")
+        else:
+            # Use the country table in the script so direct Wave reads agree.
+            assert wave in {"2008", "2012"}
+            raw = ["mountain" if wave == "2008" else "Mountains", label, None]
+            expected = ["Mountain", label, None]
+            poverty = dict(psu=[1, 1, 1], hh=[1, 2, 3], hhid=[4, 5, 6])
+            weights = dict(psu=[1, 1, 1, 1], hh=[3, 4, 2, 1])
+            if wave == "2008":
+                variable = "stratum (poverty.sav)"
+                poverty.update(stratum=raw, region=["Wrong"] * 3, urbrur=["rural"] * 3)
+                files = {"Weight_retro_2008.sav": dict(weights, Weight_retro=[3, 4, 2, 1])}
+            else:
+                variable = "region (poverty.sav)"
+                poverty.update(region=raw, stratum=["Wrong"] * 3, urban=["Rural"] * 3)
+                files = {"Weight_lsms2012_retro.sav": dict(weights, pesha10tetor=[3, 4, 2, 1])}
+            files["poverty.sav"] = poverty
+        expected_kind = {"2003": "native-code", "2012": "geographic-proxy"}
+        assert rec.strata_holds == expected_kind.get(wave, "native-label")
         assert rec.served_strata["variable"] == variable
         calls, writes = [], []
 
@@ -2671,6 +2727,8 @@ class TestANativeRecordIsWhatTheConfigServes:
         assert sorted(calls) == sorted("../Data/" + file for file in files)
         [sample] = writes
         assert [None if pd.isna(v) else v for v in sample.strata] == expected
+        if wave in {"2008", "2012"}:
+            assert sample.weight.tolist() == sample.panel_weight.tolist() == [1, 2, 3]
 
     @staticmethod
     def _check_tanzania_upd_source(wave, rec, monkeypatch):
@@ -2780,6 +2838,18 @@ class TestANativeRecordIsWhatTheConfigServes:
                                        "strate (EACIPOIDS.dta)")
         assert _native_config_problems("Mali", "2017-18",
                                        "poids_leger (EACI17_ECHANTILLON.dta)")
+
+    @pytest.mark.parametrize("files", [
+        [], [""], [None], [["HHLIST.DTA"]], ["PSULIST.DTA"],
+        ["HHLIST.DTA", "PSULIST.DTA"],
+    ])
+    def test_native_list_requires_one_matching_filename(self, files, monkeypatch):
+        def declarations(block):
+            return [(None, files, "stratum")]
+
+        assert not _native_config_problems("India", "1997-98", "stratum (HHLIST.DTA)")
+        monkeypatch.setitem(globals(), "_strata_declarations", declarations)
+        assert _native_config_problems("India", "1997-98", "stratum (HHLIST.DTA)")
 
     def test_nigeria_records_do_not_describe_the_library_lookup_as_native(self):
         """W5's two visits decode a code through the library's lookup, so they
@@ -2903,7 +2973,8 @@ def test_the_tag_agrees_with_the_served_strata(country, wave):
     """absent: NA on every row; constructed: the pointed key on every row that
     has a stratum, and on no row that has none; native-code: digit strings;
     native-label: no value is a bare code; decoded-code: no bare code, and
-    every value is one of the lookup's labels."""
+    every value is one of the lookup's labels. Geographic proxies retain
+    the source's representation, checked against each survey below."""
     import lsms_library as ll
     from lsms_library.derivations import MULTI_SEP
     with warnings.catch_warnings():
@@ -2924,7 +2995,18 @@ def test_the_tag_agrees_with_the_served_strata(country, wave):
     assert present.any(), (country, wave)
     as_text = values[present].astype(str).str.strip()
     is_code = as_text.str.fullmatch(r"[0-9]+(\.0)?")
-    if blk["holds"] == "native-code":
+    # These geographic fields serve codes. All other tagged proxies
+    # serve labels. Keep the check strict for both representations.
+    numeric_geography = (
+        (country == "EthiopiaRHS" and wave in {
+            "1989", "1994a", "1994b", "1995", "1997", "1999", "2004", "2009",
+        })
+        or (country, wave) == ("Pakistan", "1991")
+        or (country, wave) == ("South Africa", "1993")
+    )
+    if numeric_geography:
+        assert blk["holds"] == "geographic-proxy"
+    if blk["holds"] == "native-code" or numeric_geography:
         assert is_code.all(), as_text[~is_code].unique()[:5]
     else:
         assert not is_code.any(), as_text[is_code].unique()[:5]

@@ -602,14 +602,22 @@ served as `strata`, because that is what each survey's design or files offer:
 | `strata` holds | Where | `served_strata.holds` |
 |---|---|---|
 | Region x milieu, a registered construction | Selected EHCVM waves of Senegal, Mali, Niger, Burkina Faso, Benin, Togo, Cote d'Ivoire and Guinea-Bissau. Both 2018-19 and 2021-22 are tagged in Benin and Guinea-Bissau. | `constructed` |
-| Region x rural/urban, a registered construction | Ethiopia 2011-12 to 2021-22 | `constructed` |
-| Region alone | GhanaLSS 1991-92 onward | not recorded |
-| The file's own stratum, a label | Niger 2011-12 and 2014-15 (region x agro-ecological zone); Uganda 2005-06 to 2010-11 | `native-label` |
-| The file's own stratum, a code | Mali 2017-18 | `native-code` |
+| Region x rural/urban, a registered construction | Ethiopia 2011–12 to 2021–22 and all twelve quarters of GhanaAHIES 2022–24 | `constructed` |
+| Region | Côte d’Ivoire 1985–86 to 1988–89, GhanaLSS 1991–92 onward, GhanaSPS 2017–18, Guatemala 2000 and Serbia 2007 | `geographic-proxy` |
+| Other recorded geography | Malawi 2010–11 serves district. GhanaSPS 2009–10 serves locality and ecological zone. South Africa 1993 serves province codes. | `geographic-proxy` |
+| A producer stratum with a library label mapping | Malawi 2004–05, three of 30 labels changed | `remapped-label` |
+| The file's own stratum, a label | Niger 2011–12 and 2014–15 (region x agro-ecological zone), Uganda 2005–06 to 2010–11, Tajikistan 2007 and 2009, India 1997–98, Iraq 2006–07, both Timor-Leste rounds and Serbia and Montenegro 2002 and 2003 | `native-label` |
+| The file's own stratum, a code | Mali 2017–18, Iraq 2012 and Guyana 1992 | `native-code` |
 | The file's own code, decoded by a library lookup | Burkina Faso 2014, to region x milieu labels (GH #1573); Nigeria 2023Q3 and 2024Q1, to the six geopolitical zones | `decoded-code` |
-| Nothing | Mali 2014-15 | `absent` |
+| Nothing | Mali 2014-15, GhanaSPS 2013–14, Tajikistan 1999 and 2003 | `absent` |
 
-This table covers the cases measured for GH #812 and #1575. Check the source
+For GhanaLSS 1998–99 the residence codes in `sample.strata` and
+`cluster_features.Region` follow the published regional counts.
+Code 4 refers to Volta and 5 to Eastern. The birthplace question
+in the same survey uses the reverse order. Read the two questions
+with their own mappings.
+
+These examples come from GH #812, #1575 and #1577. Check the source
 of `strata` within each wave and sample component. Do not compare or
 group on it across countries, and check before doing so across waves. Spelling
 differs too: EHCVM labels retain local suffixes, including `Urbain` or `Urbano`
@@ -671,26 +679,84 @@ rec = Country(c).sampling.get(wave)   # a plain dict: [wave] raises KeyError
 holds = rec.strata_holds if rec is not None else None
 ```
 
-`holds` is `native-code`, `native-label`, `decoded-code`, `constructed` or
-`absent`, from the wave's `served_strata` block in `_/sampling.yml`, which also
-names the source `variable` or the registry `derivation` and carries its own
-`source_type`, `confidence` and `locator`. A `decoded-code` wave serves the
+The seven values in the table come from the wave's `served_strata` block
+in `_/sampling.yml`. Each record has its own `source_type`, `confidence`
+and `locator`. A `geographic-proxy` record identifies the geographic
+`variable`. A single region can span several design strata. For example,
+the last two GhanaLSS rounds return ten regions and the survey subdivides
+each into rural and urban areas.
+
+The form of the value can also differ. Cambodia 2019–20 returns province
+labels. Pakistan 1991 returns province codes, with no province available
+for 204 households. Keep these missing values when grouping households.
+In EthiopiaRHS the column carries site or association codes. The file
+under 1999 repeats the 1997 demographic fields for all 10,788 people.
+Treat the 1999 sample as unverified for Round 5 membership
+([GH #2565](https://github.com/ligon/LSMS_Library/issues/2565)).
+
+In GhanaSPS 2009–10, `strata` carries the seven labels attached to
+`loc7`. Six of those locality and ecological zone groups span several
+regions. In 2017–18 the column gives the household's region. A single
+cluster can contain households in different regions, so keep the
+household key when using these labels.
+
+A `remapped-label` record gives both the original `variable`
+and a registry `derivation` for the labels the mapping changes. For example,
+Malawi's 2004–05 district lookup omits “non-city” on 1,680 records.
+The 9,600 other labels retain their wording. All 30 groups stay distinct.
+
+```python
+from lsms_library import Country
+
+malawi = Country("Malawi")
+record = malawi.sampling["2004-05"].served_strata
+source = malawi.derivation_inputs(record["derivation"])
+# Original numeric code and producer label for each changed household
+source[["strata", "strata_label"]]
+```
+
+A `decoded-code` wave serves the
 label a lookup in the library gives each recorded code; the record names the
 code's `variable`, and its `locator` names the lookup (ruling R21 (a),
 2026-12-11). `Country(c).sampling` holds only the waves a
 country's file records, so use `.get(wave)`: a country with no `sampling.yml`,
-and an uncurated wave of one that has it (the Cote d'Ivoire CILSS waves), are
+and an uncurated wave of one that has it, are
 absent from it. The same records ride on
 `df.attrs['sampling']`, where an uncurated wave of a curated country appears as
-an `unrecorded` placeholder. A `None` from `strata_holds` means nobody has
-recorded what the wave serves, never that it serves nothing. Check the
+an `unrecorded` placeholder. A `None` from `strata_holds` means there
+is no single tag for the wave. Look for `served_strata_by_component`
+before treating it as unrecorded. Check the
 wave's own record instead of inferring its tag from the label. For example,
 Burkina Faso 2014's labels look like the EHCVM waves' region x milieu labels
 but are `decoded-code`, while the two Guinea-Bissau EHCVM waves carry a
 `constructed` tag and name their registered derivation.
 
-When editing `sampling.yml`, add `served_strata` beside the other fields
-inside the existing wave entry. A repeated key is a configuration error,
+Malawi combines a cross-section (`IHS`) with a panel (`IHPS`) in
+2016–17, 2019–20 and 2024–25. Use the source of each row to decide
+what its `strata` value means.
+
+```python
+from lsms_library import Country
+
+sample = Country("Malawi").sample(waves=["2024-25"])
+record = sample.attrs["sampling"]["Malawi"]["2024-25"]
+parts = record["served_strata_by_component"]
+meaning = sample["SampleComponent"].map({k: v["holds"] for k, v in parts.items()})
+```
+
+The cross-section always carries a district in these three waves.
+In the first two, panel households carry their 2013–14 survey
+stratum by original sampling area. In 2024–25 the panel cover
+records that stratum directly. The 815 interviews shared between
+the two samples keep the cross-section district in `strata` and
+the panel stratum in `ihps_strata`. Use `SampleComponent` to interpret
+`strata`. For the full panel including those 815 interviews, use
+`ihps_strata` with `ihps_weight`.
+
+When editing `sampling.yml`, use either `served_strata` or a complete
+`served_strata_by_component` map inside the existing wave entry.
+Each component carries its own source, confidence and locator.
+A repeated key is a configuration error,
 including a repeated wave written once as a number and once as a quoted
 string. The loader does not silently replace a `panel` or design record.
 

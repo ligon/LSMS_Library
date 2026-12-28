@@ -706,6 +706,32 @@ the six released files. The delivered sample has 1,884 missing values
 under =_/absent_columns.yml=. The =served_strata= entries describe
 these four outputs separately from the design record for 2008.
 
+* 2026-12-27 — Sample labels in the two SPSS waves (GH #1577)
+
+Both scripts start from =poverty.sav= and join the weights by PSU
+and household number. The 2008 abstract says “3,600 households
+participated”. The retroactive weight file has 3,600 unique keys.
+The poverty file contributes 3,599 households, each with a matching
+weight. Keep the extra weight key outside this join.
+
+In 2008 the survey field =stratum= has four labels. The =strata=
+table in =_/categorical_mapping.org= capitalizes =coastal= (999),
+=central= (1,000), =mountain= (1,000) and =tirana= (600). The
+design remains =not-stated= for the reasons recorded above.
+
+In 2012 =sample.strata= comes from =region=, labelled “Regions”.
+The four labels are Central (2,959), Coastal (1,936), Mountains
+(1,128) and Tirana (648). The same spelling table changes only
+=Mountains= to =Mountain=. All 24 combinations of =prefecture=
+and =urban= described under “Domain expansion” occur in the file.
+Ten combinations span two regions. Use =sample.strata= as a
+regional proxy in this wave. It cannot identify those 24 domains.
+
+The two scripts apply the country spelling table before writing
+=sample.parquet=. A direct Wave read returns this file before
+Country finalization. For the original labels, read =stratum= in
+the 2008 =poverty.sav= or =region= in its 2012 counterpart.
+
 * Sample producer handoff under a shared cache (GH #1748)
   :PROPERTIES:
   :Recorded: 2026-11-29
