@@ -107,6 +107,26 @@ def test_entirely_unlabelled_slice_without_clusters_and_strict_mode(interviews, 
         interviews._add_market_index(rows, "ResidenceDistrict")
 
 
+def test_feature_keeps_a_wholly_unnamed_market_level(interviews, monkeypatch):
+    rows = purchases().iloc[[2, 6, 7]]
+
+    class Provider:
+        def __init__(self, name, trust_cache=False):
+            self.name = name
+
+        def food_expenditures(self, market=None, currency=None):
+            return interviews._add_market_index(rows, market, table="food_expenditures")
+
+    monkeypatch.setattr(ll, "Country", Provider)
+    food = ll.Feature("food_expenditures")
+    food._countries = ["Tanzania"]
+    with pytest.warns(NullIndexKeyWarning, match="3 of 3"):
+        result = food(["Tanzania"], market="ResidenceRegion", currency=None)
+    assert result.index.get_level_values("m").isna().all()
+    actual = result.xs("Tanzania", level="country").droplevel("m")
+    pd.testing.assert_frame_equal(actual, rows.droplevel("v"))
+
+
 def test_sources_are_not_read_again_when_they_are_the_table(interviews):
     first = interviews._add_market_index(interviews.cover, "ResidenceDistrict", table="sample")
     assert first.index.names == ["i", "t", "m"] and "v" not in first
@@ -167,6 +187,10 @@ def test_sample_markets_by_interview():
     assert labels("ResidenceDistrict").equals(pair)
     assert region.isna().sum() == 89 and pair.isna().sum() == 119
     assert region[origin.isna()].notna().all() and pair[district.isna()].notna().all()
+    assert origin.ne(region).sum() == 1425
+    regions = region.groupby([region.index.get_level_values("t"), name])
+    assert regions.nunique().gt(1).sum() == 26
+    assert regions.transform("nunique").gt(1).sum() == 1073
     assert pair.nunique() == 347
     assert pair.groupby(level="t").nunique().sum() == 974
     assert name.groupby(level="t").nunique().sum() == 948
