@@ -43,7 +43,13 @@ table. A direct frame can represent a selection that has already been
 filtered by the analyst. The helper must keep working on reset frames
 and original named indices.
 
-## §6 Open questions
+## §6 Decision
 
-Check how the maintainer wants to expose the table choice and handle
-unavailable IDs before extending the public interface.
+On 28 December 2026 the maintainer approved a keyword-only `feature=`
+for a registered table or a supplied frame. Retain the household roster
+and survey round order by default. A named reader uses the same wave
+selection as a direct call. The `panel_ids` mapping has no survey rows.
+The guard in `_pooled.country_codes` also checks that a frame with named
+countries belongs to this survey. The separate helper accepts arbitrary
+round labels in a caller-provided frame. Omit missing IDs and count zero
+for absent rounds in either mode.

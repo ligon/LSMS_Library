@@ -12111,31 +12111,59 @@ class Country:
         removed.extend(build_removed)
         return removed
     
-    def panel_attrition(self, waves=None, index='i', return_ids=False, split_households_new_sample=True):
+    def panel_attrition(
+        self, waves=None, index='i', return_ids=False, split_households_new_sample=True,
+        *, feature: str | pd.DataFrame = 'household_roster',
+    ):
+        """Count distinct IDs and their overlap across survey rounds.
+
+        By default use the household roster in the order of ``self.waves``.
+        Pass ``feature=`` a table name in ``self.data_scheme`` or a DataFrame
+        for this country. A supplied frame can already be filtered. Its ``t``
+        and ``index`` keys can be columns or named index levels.
+
+        An explicit ``waves`` selection keeps the first occurrence of each
+        requested survey round. A round absent from the table contributes
+        zero IDs. Counts are missing below the diagonal. With ``return_ids``
+        also return sets of matching IDs keyed by the two round labels.
+
+        Set ``split_households_new_sample=False`` only for surveys that encode
+        split lineage with underscore suffixes. It counts each matching ID
+        in the column round once. A split with a fresh, unrelated ID needs
+        a separate crosswalk.
         """
-        Produce an upper-triangular matrix showing the number of households 
-        that transition between rounds.
-        
-        Args:
-            waves: List of waves to analyze (default: all waves)
-            index: Index variable to track (default: 'i' for household)
-            return_ids: If True, return both matrix and IDs dict
-            split_households_new_sample: If True, treat split households as new sample
-            
-        Returns:
-            DataFrame showing panel structure, optionally with IDs dict
-        """
-        from lsms_library.local_tools import panel_attrition as _panel_attrition
-        
+        from .local_tools import panel_attrition
+
         if waves is None:
-            waves = self.waves
-        
-        # Get household roster across all waves
-        df = self.household_roster(waves=waves)
-        
-        return _panel_attrition(df, waves=waves, index=index, 
-                               return_ids=return_ids, 
-                               split_households_new_sample=split_households_new_sample)
+            selected = self.waves
+        else:
+            requested = [waves] if isinstance(waves, str) else waves
+            selected = list(dict.fromkeys(self._validate_waves(requested)))
+
+        if isinstance(feature, str):
+            # panel_ids is the survey's ID mapping, not a table reader.
+            if feature not in self.data_scheme or feature == 'panel_ids':
+                raise ValueError(f"{feature!r} is not a registered table for {self.name}")
+            frame = (getattr(self, feature)(waves=selected) if selected
+                     else pd.DataFrame(columns=['t', index]))
+        elif isinstance(feature, pd.DataFrame):
+            from ._pooled import country_codes, has_country
+
+            frame = feature
+            if has_country(frame):
+                _, labels = country_codes(frame, 'panel_attrition')
+                if labels and labels != [self.name]:
+                    raise ValueError(
+                        f"panel_attrition expected {self.name} alone, "
+                        f"found countries {labels}"
+                    )
+        else:
+            raise TypeError("feature must be a registered table name or a DataFrame")
+
+        return panel_attrition(
+            frame, waves=selected, index=index, return_ids=return_ids,
+            split_households_new_sample=split_households_new_sample,
+        )
 
     # Tables that can be derived from food_acquired via transformations
     _FOOD_DERIVED = {

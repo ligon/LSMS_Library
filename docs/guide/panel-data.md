@@ -31,8 +31,9 @@ cover only some rounds.
 
 ```python
 roster = uga.panel_attrition()
+panel = uga.panel_attrition(feature="consumption")
 totals = uga.consumption()
-panel = ll.tools.panel_attrition(totals, uga.waves)
+assert panel.equals(uga.panel_attrition(feature=totals))
 observed = ll.tools.panel_attrition(totals)
 assert panel.at['2005-06', '2005-06'] == 0
 assert '2005-06' not in observed
@@ -45,10 +46,16 @@ crops or purchases in the same household count once. A zero diagonal
 means this table has no usable IDs for that round. You cannot estimate
 retention from that round.
 
-The helper accepts columns or named index levels. Give it `waves` in
-the order you want to compare, usually `uga.waves`. It keeps the first
-occurrence of each requested round, even if absent from the table.
-Omit `waves` to use the order in which rounds occur in the data.
+Choose a table name from `uga.data_scheme` or supply a DataFrame for
+Uganda, for example after filtering it to a particular sample. The
+country method uses `uga.waves` by default. The standalone helper
+`ll.tools.panel_attrition(totals)` uses only the rounds present in
+`totals`, in order of appearance.
+
+Both forms accept columns or named index levels for the round `t` and
+the ID (`i` by default). Use `index="v"` to compare cluster IDs where
+available. Give `waves` in the order you want to compare. The first
+occurrence of each requested round determines its position.
 `return_ids=True` also returns the sets of matching IDs keyed by
 `(row_round, column_round)`.
 

@@ -106,3 +106,83 @@ def test_one_round_string_is_a_single_label():
     result = ll.tools.panel_attrition(rows, 'R10')
     assert list(result) == ['R10']
     assert result.at['R10', 'R10'] == 1
+
+
+@pytest.fixture
+def survey():
+    return ll.Country('Uganda', preload_panel_ids=False, verbose=False)
+
+
+def test_country_uses_registered_reader_and_one_wave_selection(survey, monkeypatch):
+    first, missing, last = survey.waves[:3]
+    calls = []
+
+    def reader(*, waves):
+        calls.append(list(waves))
+        return pd.DataFrame({'t': [first, last, last], 'i': ['A', 'A', 'A_1']})
+
+    # This reader can be derived from the roster.
+    monkeypatch.setitem(survey.__dict__, 'household_characteristics', reader)
+    method = survey.panel_attrition
+    result, matches = method(iter([last, missing, first, last]), 'i', True,
+                             feature='household_characteristics')
+    assert list(result) == [last, missing, first]
+    assert matches[last, first] == {'A'}
+    assert result.at[missing, missing] == 0 and not matches[missing, first]
+    assert pd.isna(result.at[first, missing])
+    single = method(last, feature='household_characteristics')
+    assert list(single) == [last] and single.at[last, last] == 2
+    assert method([], feature='household_characteristics').shape == (0, 0)
+    assert calls == [[last, missing, first], [last]]
+
+
+def test_country_keeps_roster_default_and_old_positional_arguments(survey, monkeypatch):
+    first, second = survey.waves[:2]
+    rows = pd.DataFrame({'t': [first, first, second], 'i': ['A', 'A', 'A_1']})
+    monkeypatch.setitem(survey.__dict__, 'household_roster', lambda *, waves: rows)
+    default = survey.panel_attrition()
+    assert list(default) == survey.waves
+    assert default.at[first, second] == 0 and default.at[first, first] == 1
+    matrix, ids = survey.panel_attrition([first, second], 'i', True, False)
+    assert matrix.at[first, second] == 1 and ids[first, second] == {'A_1'}
+
+
+@pytest.mark.parametrize('indexed', [False, True])
+def test_country_accepts_a_filtered_frame_without_reading_a_table(survey, monkeypatch, indexed):
+    def forbidden(**kwargs):
+        pytest.fail('a supplied frame must not reload the roster')
+
+    monkeypatch.setitem(survey.__dict__, 'household_roster', forbidden)
+    wave = survey.waves[-1]
+    data = pd.DataFrame({'country': ['Uganda'] * 4, 't': [wave] * 4,
+                         'v': pd.array([7, 7, None, 9], dtype='Int64')})
+    if indexed:
+        data = data.set_index(['country', 't', 'v'])
+    saved = data.copy()
+    result, ids = survey.panel_attrition(feature=data, index='v', return_ids=True)
+    assert list(result) == survey.waves and ids[wave, wave] == {7, 9}
+    assert result.at[wave, wave] == 2
+    assert result.at[survey.waves[0], wave] == 0
+    pd.testing.assert_frame_equal(data, saved)
+
+
+def test_country_rejects_unregistered_calls_and_invalid_wave_before_read(survey, monkeypatch):
+    def forbidden(**kwargs):
+        pytest.fail('bad request dispatched')
+
+    for method in ['clear_cache', 'household_roster', 'panel_ids']:
+        monkeypatch.setitem(survey.__dict__, method, forbidden)
+    for name in ['unknown_table', 'clear_cache', 'panel_attrition', 'panel_ids']:
+        with pytest.raises(ValueError, match='registered table'):
+            survey.panel_attrition(feature=name)
+    with pytest.raises(TypeError, match='DataFrame'):
+        survey.panel_attrition(feature=forbidden)
+    with pytest.raises(KeyError, match='not a valid wave'):
+        survey.panel_attrition(['invalid'])
+
+
+@pytest.mark.parametrize('labels', [['Malawi'], ['Uganda', 'Malawi'], [None]])
+def test_country_rejects_mislabelled_or_pooled_frames(survey, labels):
+    rows = pd.DataFrame({'country': labels, 'i': 4, 't': survey.waves[0]})
+    with pytest.raises(ValueError, match='countr'):
+        survey.panel_attrition(feature=rows)
