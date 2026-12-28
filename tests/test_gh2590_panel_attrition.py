@@ -136,6 +136,54 @@ def test_country_uses_registered_reader_and_one_wave_selection(survey, monkeypat
     assert calls == [[last, missing, first], [last]]
 
 
+@pytest.mark.parametrize('name, table, missing, present', [
+    ('Mali', 'plot_features', '2017-18', '2018-19'),
+    ('Burkina_Faso', 'plot_features', '2014', '2018-19'),
+    ('Malawi', 'plot_features', '2004-05', '2010-11'),
+    ('Mali', 'food_expenditures', '2017-18', '2018-19'),
+])
+def test_country_checks_unbuildable_or_unkeyed_slices(
+        name, table, missing, present, monkeypatch):
+    country = ll.Country(name, preload_panel_ids=False, verbose=False)
+    calls = []
+
+    def reader(*, waves):
+        calls.append(list(waves))
+        if waves == [missing]:
+            assert table == 'food_expenditures'
+            return pd.DataFrame()
+        return pd.DataFrame({'t': [present], 'i': ['X']})
+
+    monkeypatch.setitem(country.__dict__, table, reader)
+    counts, matches = country.panel_attrition(missing, feature=table, return_ids=True)
+    assert list(counts) == [missing] and counts.at[missing, missing] == 0
+    assert matches == {(missing, missing): set()}
+    expected = [[missing]] if table == 'food_expenditures' else []
+    assert calls == [*expected, country.waves]
+    assert country.panel_attrition(present, feature=table).at[present, present] == 1
+    assert calls[-1] == [present]
+
+
+def test_country_verifies_absence_and_propagates_failures(monkeypatch):
+    country = ll.Country('Mali', preload_panel_ids=False, verbose=False)
+    first = '2017-18'
+
+    def reader(*, waves):
+        if waves == [first]:
+            return pd.DataFrame()
+        return pd.DataFrame({'t': [first], 'i': ['unexpected']})
+
+    monkeypatch.setitem(country.__dict__, 'food_expenditures', reader)
+    assert country.panel_attrition(first, feature='food_expenditures').at[first, first] == 1
+
+    def broken(*, waves):
+        raise RuntimeError("source unavailable")
+
+    monkeypatch.setitem(country.__dict__, 'food_expenditures', broken)
+    with pytest.raises(RuntimeError, match="source unavailable"):
+        country.panel_attrition(first, feature='food_expenditures')
+
+
 def test_country_keeps_roster_default_and_old_positional_arguments(survey, monkeypatch):
     first, second = survey.waves[:2]
     rows = pd.DataFrame({'t': [first, first, second], 'i': ['A', 'A', 'A_1']})

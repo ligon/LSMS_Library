@@ -47,9 +47,16 @@ and original named indices.
 
 On 28 December 2026 the maintainer approved a keyword-only `feature=`
 for a registered table or a supplied frame. Retain the household roster
-and survey round order by default. A named reader uses the same wave
-selection as a direct call. The `panel_ids` mapping has no survey rows.
+and survey round order by default. A named reader ordinarily uses the
+requested rounds. The `panel_ids` mapping has no survey rows.
 The guard in `_pooled.country_codes` also checks that a frame with named
 countries belongs to this survey. The separate helper accepts arbitrary
 round labels in a caller-provided frame. Omit missing IDs and count zero
 for absent rounds in either mode.
+
+An isolated absent-only request exposed two exceptions. For the
+independent plot inputs in #1831, the Burkina Faso, Mali and Malawi
+compilers cannot assemble a selection with no declared wave input.
+Mali's 2017–18 food expenditures can return an empty frame without even
+the round key. Read the full table in these cases and count only the
+requested rounds. Keep the existing build paths and propagate errors.

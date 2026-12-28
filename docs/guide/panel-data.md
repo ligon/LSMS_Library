@@ -52,6 +52,10 @@ country method uses `uga.waves` by default. The standalone helper
 `ll.tools.panel_attrition(totals)` uses only the rounds present in
 `totals`, in order of appearance.
 
+If you request only rounds missing from a table, a country script may
+need to read the full table first. Only the requested rounds appear in
+the result. To control which data are read, pass an existing DataFrame.
+
 Both forms accept columns or named index levels for the round `t` and
 the ID (`i` by default). Use `index="v"` to compare cluster IDs where
 available. Give `waves` in the order you want to compare. The first
