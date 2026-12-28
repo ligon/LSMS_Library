@@ -51,8 +51,10 @@ assert counts["complete_matching_upd"] == counts["complete"] == 4275
 assert interview_counts(4, extended, upd, keys=["plotnum"])["complete"] == 1359
 ```
 
-All 22 Refresh files have the same 3,352 interview household keys. The
-22 corresponding Extended files contain the other 989. Some households
+All 23 Refresh files have the same 3,352 interview household keys.
+The example pairs 22 of them with Extended files covering the other 989
+households. It includes the additional Refresh U-2 file only. The library
+uses the Extended U-2 file separately for `farm_participation`. Some households
 have a questionnaire row without a plot. An empty Stata string can survive
 `dropna()`. For membership use the original household ID, round and
 UPD `ha_07_1` (1 Extended, 2 Refresh in round 4). A household may have several

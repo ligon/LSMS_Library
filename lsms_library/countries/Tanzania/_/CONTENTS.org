@@ -45,9 +45,11 @@ cover and the 4,988 geovariable keys. They have four UPHI lines in all.
 The comparison changes no keys, leaves the 47 unkeyed plot records
 separate and does not identify the complete UPD input manifest.
 
-In W4 all 22 checked files from WB2862 have the same 3,352 household
-keys as UPD Refresh before requiring extra plot or crop keys. Their
-22 WB3455 counterparts each cover the 989 Extended households. The
+In W4 all 23 files from WB2862 have the same 3,352 household keys
+as UPD Refresh before requiring extra plot or crop keys. The example
+pairs 22 of them with WB3455 counterparts covering the 989 Extended
+households. The additional Refresh file contains the U-2 questions.
+=farm_participation= also reads the Extended U-2 outside the example. The
 sets are disjoint. Refresh has 4,275 complete 2A plots and the same
 complete 3A keys. The additional 16 in 2B bring the 3B union to 4,291.
 Extended has 1,359 and 1,365 complete 3A and 3B keys respectively.
