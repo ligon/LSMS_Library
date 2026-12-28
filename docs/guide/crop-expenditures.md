@@ -18,6 +18,8 @@ countries' `features` and `data_scheme` lists.
 To find the rounds with both plot inputs and cluster features, read the
 live declarations. This includes the earlier surveys in Mali and Niger.
 Calling `ll.coverage()` without arguments reads the last saved assessment.
+It covers ten rounds with crop costs, including both earlier rounds in
+Mali and Niger. Burkina Faso's 2014 survey lacks the required inputs.
 
 ```python
 coverage = ll.coverage(refresh='coverage', features=['crop_expenditures'])

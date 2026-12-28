@@ -46,6 +46,20 @@ threshold and the single-source discovery map intact.
 
 ## §6 Cache cost
 
-The earlier #2395 experiment found that changing `Country.data_scheme`
-can change every build fingerprint. Measure the cost against the current
-development branch before proceeding.
+Against `6c1f3c5ec6`, changing `Country.data_scheme` changed all 630 existing
+country keys, 2,688 wave keys and 59 build fingerprints, as anticipated
+in #2395. The 30 wave entries without keys and 38 country import
+fingerprints stayed the same. Of the v0.21.0 keys, 152 country and 444
+wave keys still matched development before this change. The maintainer
+approved the rebuild cost on 28 December 2026. The next read rebuilds
+the affected tables on demand. Source files stay in place.
+
+## §7 Readiness
+
+The live scan found ten declared rounds. Two separate cold checks
+agreed on 150,886 input rows and 51,360 purchase rows across the three
+countries. Comparing both country orders produced the same results.
+The survey in Burkina Faso in 2014 lacks the required inputs. On
+28 December the maintainer approved adding only these eleven cells to
+`.coder/coverage/latest.csv`. The snapshot writer preserved the 3,168
+previous entries byte for byte. The human review register is unchanged.
