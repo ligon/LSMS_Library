@@ -12,14 +12,19 @@ Usage::
 
     x = tz.food_expenditures(market='Region', basis='purchased')
     d = tz.household_characteristics(market='Region')
+    # This example uses only interviews with a named market.
+    x = x.loc[x.index.get_level_values('m').notna()]
+    d = d.loc[d.index.get_level_values('m').notna()]
     y, d = prepare_demand_inputs(x, d)
 
     r = Regression(y=y, d=d, alltm=False)
     r.get_beta()
 
-The ``market`` argument names a column from ``cluster_features``
-(e.g. ``'Region'``, ``'District'``) to use as the market index *m*
-required by ``cfe.Regression``.
+In Tanzania, ``'Region'`` and ``'District'`` identify the sampled cluster's
+place. Household tables also offer ``'ResidenceRegion'`` and
+``'ResidenceDistrict'`` (region / district) for the place of residence.
+Use the same choice for both inputs. See the household residence guide
+for a comparison before fitting.
 """
 
 import numpy as np
@@ -120,7 +125,9 @@ def main(country, market='Region', alltm=False, basis='purchased'):
     country : str
         Country name (e.g. ``'Tanzania'``, ``'Uganda'``).
     market : str
-        Column from ``cluster_features`` to use as market index.
+        Market label for both inputs, such as ``'Region'``. This function
+        passes all rows to ``prepare_demand_inputs``, which rejects missing
+        markets. For an explicit sample restriction see the example above.
     alltm : bool
         If True, require all goods to be observed in every (t, m) cell.
     basis : {'purchased', 'total'}, default 'purchased'

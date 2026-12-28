@@ -46,18 +46,75 @@ to be available. The key `Tanzania::household_residence::old-address-withheld`
 marks these rows. Four other households tracked at a distance in 2020-21 keep their
 recorded addresses because each has a different district from 2014-15.
 
-`market='Region'` adds the region of the **cluster** as the index level `m`, in this table
-as in every other. To group by where households live, use the column:
-
-```python
-r.groupby(['t', 'ResidenceRegion']).size()
-```
-
-`market='ResidenceRegion'` raises an error: a market is always a place of the cluster.
-
 Tanzania now uses `Mjini/Magharibi Unguja` in all waves. If joining earlier exports
 on region or on `m` from `market='Region'`, update the spelling `MJINI/MAGHARIBI UNGUJA`
 in 2008-09 through 2014-15.
+
+## Choosing a market in Tanzania
+
+Use the **sampling cluster** to compare households by where they entered the
+sample. Use **residence** to group movers and split-offs by where they live
+at each interview. On Tanzania household tables, `market=` adds the index
+level `m` after `t` and removes `v` from the result. Without `market=` the
+table keeps its usual keys.
+
+| `market=` | Label in `m` | Interviews with no label in `sample()` |
+|---|---|---:|
+| `'Region'` | Sampling cluster's region | 102 |
+| `'District'` | Sampling cluster's district | 111 |
+| `'ResidenceRegion'` | Region of residence | 89 |
+| `'ResidenceDistrict'` | Region and district of residence, as `region / district` | 119 |
+
+For both residence choices, the 3,265 interviews in 2008–09 use the sampled
+cluster's names. Tracking began in the next round. From 2010–11 onward the
+library looks up the household and wave `(i, t)` in `household_residence()`.
+All 102 interviews missing a sampling region have a residence region, while
+89 other interviews lack a current address. Of the 22,433 interviews,
+22,242 have both regions named. The two labels differ in 1,425 of those.
+
+The district market includes the region in **every** round. In 26 cases a
+district name appears in two regions in the same round, affecting 1,073
+interviews. The column `ResidenceDistrict` still contains the district alone.
+If either name is missing the market stays blank. These labels describe
+reported places and cannot establish where a household bought its food.
+
+The library keeps rows with missing `m` and warns. Use
+`groupby(['t', 'm'], dropna=False)` to include them in counts. The
+residence choices apply only to households. Cluster and community tables
+have no household key to identify whose residence to use.
+
+### Comparing demand inputs
+
+With access to the Tanzania surveys and CFE, run this example from the
+repository root. Use the same market for food purchases and demographics.
+`prepare_demand_inputs` requires complete keys, so this example explicitly
+excludes unnamed markets on **both** sides.
+
+```python
+import lsms_library as ll
+from lsms_library.demands import prepare_demand_inputs
+
+tz = ll.Country("Tanzania")
+for market in ("Region", "ResidenceRegion", "ResidenceDistrict"):
+    x = tz.food_expenditures(market=market, basis="purchased")
+    d = tz.household_characteristics(market=market)
+    x = x.loc[x.index.get_level_values("m").notna()]
+    d = d.loc[d.index.get_level_values("m").notna()]
+    y, d = prepare_demand_inputs(x, d)
+    common = y.index.droplevel("j").unique().intersection(d.index)
+    print(market, len(y), len(d), len(common))
+```
+
+| Market | Positive food item totals | Demographic interviews | Interviews in both inputs |
+|---|---:|---:|---:|
+| Region | 250,617 | 22,302 | 21,477 |
+| ResidenceRegion | 250,719 | 22,316 | 21,493 |
+| ResidenceDistrict | 250,428 | 22,286 | 21,465 |
+
+Switching from sampling region to residence region adds 100 interviews to
+the intersection and removes 84. These counts precede estimation. Check
+the number of households and goods in each wave and market before fitting,
+especially when using districts.
 
 ## Tanzania's status
 

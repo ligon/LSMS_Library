@@ -302,8 +302,15 @@ def test_market_is_the_clusters_region_not_the_households(country, served):
     assert int((m != d.ResidenceRegion.astype(str)).sum()) == 565
     assert (m == "Mjini/Magharibi Unguja").sum() == 259
     assert "MJINI/MAGHARIBI UNGUJA" not in m
-    with pytest.raises(KeyError, match="not in cluster_features columns"):
-        _quiet(lambda: country.household_residence(market="ResidenceRegion"))
+    # GH #2591 adds explicit household markets alongside the cluster's Region.
+    region = served.ResidenceRegion.astype("string")
+    pair = region + " / " + served.ResidenceDistrict.astype("string")
+    for market, expected in [("ResidenceRegion", region), ("ResidenceDistrict", pair)]:
+        current = _quiet(lambda: country.household_residence(market=market))
+        assert current.droplevel("m").reorder_levels(["t", "i"]).equals(served)
+        labels = pd.Series(current.index.get_level_values("m"), index=served.index,
+                           dtype="string")
+        assert labels.equals(expected)
 
 
 @pytest.mark.requires_s3

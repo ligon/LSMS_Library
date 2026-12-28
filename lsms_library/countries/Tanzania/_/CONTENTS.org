@@ -7672,3 +7672,26 @@ Weather therefore cannot be matched below the district through the library.  The
 says which released points would support it, and for which households none does.
 
 Pinned: =tests/test_gh2290_tanzania_household_residence.py=.
+
+* 2026-12-28 -- Markets by household residence (GH #2591)
+
+The 102 missing sampling regions in #1441 are still missing. The later
+=household_residence= table (#2290) supplies a separate place for all
+59 Extended interviews with disputed origins in 2014-15 and all 43
+interviews without a matching cluster in 2019-20 (32 distinct =v= values).
+Each has both names. Conversely, the 89 withheld old addresses above have
+known sampling regions. Neither address can stand in for the other.
+
+For =market='ResidenceRegion'= and =market='ResidenceDistrict'=, use the
+sampled cluster's names in 2008-09 only (3,265 interviews, 409 clusters).
+There the district code comes from the first round and #1441 supplies the
+name. From 2010-11 use the interview's own =(i,t)= in =household_residence=.
+An interview outside the cover, including the six 2012-13 households in
+=farm_participation= (#2211), keeps a missing market.
+
+The district market uses =region / district= in every round. Among 22,314
+complete pairs, 26 combinations of wave and district name refer to two
+regions each (1,073 interviews). With the region there are 974 wave and
+market combinations, compared with 948 by district alone. A slash occurs
+inside some names, but the spaced separator occurs in none. The pairs
+distinguish reported names and do not establish administrative boundaries.
