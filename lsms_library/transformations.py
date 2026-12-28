@@ -1490,9 +1490,15 @@ def conversion_to_kgs(df, price = ['Expenditure'], quantity = 'Quantity',
         was false; :func:`_get_kg_factors` is where the lower-casing happens,
         and it reports the resulting clashes -- see
         :class:`UnitLabelCollisionWarning`.)  Units in :data:`KNOWN_METRIC`
-        carry their deterministic kilogram factor; units in
-        :data:`_CURRENCY_DENOMINATED_UNITS`, or units that cannot be inferred,
-        are absent from the output.
+        remain in the step-2 price-ratio inference pool (returning their
+        price-ratio estimates when eligible under the arm's support/spread
+        gates) so downstream callers (:func:`_get_kg_factors`,
+        :func:`food_kg_factors`) can check stated-vs-inferred agreement
+        (:class:`StatedVsInferredKgWarning`) before overriding them with
+        deterministic :func:`_seeded_kg_factors`; units in
+        :data:`_CURRENCY_DENOMINATED_UNITS`, non-metric rows whose kilograms
+        are already supplied by ``Quantity_kg``, or units that cannot be
+        inferred are absent from the output.
 
         With ``_detail=True`` the item arm returns the underlying frame
         instead -- indexed ``(item, unit)`` with columns ``kg_per_unit``,
@@ -4870,11 +4876,12 @@ def _qualified_geo_tokens(values, qualifier):
 
 
 def _purchase_gap_ladder(df, t, geo, *, warn, top_name='national'):
-    """``[(level, tokens)]``, finest -> coarsest, ending ``('national', None)``.
+    """``[(level, tokens)]``, finest -> coarsest, ending ``(top_name, None)``.
 
     Ladder (a) of ruling R3: ``v`` from *df*, then the columns of *geo* in
     their order (``Country._valuation_geo``: ``District``, ``Region``), then
-    national.  The join is the one :func:`_median_price_rung` makes, so the
+    *top_name* (default ``'national'``, or ``'pooled'`` when pooling across
+    countries).  The join is the one :func:`_median_price_rung` makes, so the
     two rungs read the same geography; a null at any rung is a unique token
     (:func:`_geo_key_tokens`) and falls through.  A step named in
     :data:`PURCHASE_GAP_QUALIFIED_GEO` is keyed together with its qualifier

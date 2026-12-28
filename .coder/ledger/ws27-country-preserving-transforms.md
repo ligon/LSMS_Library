@@ -33,6 +33,6 @@ Complete Part A of the signed-off Workshop Charter (`D4`, `C1`, `C4`, `C5`, `C6`
 
 ## §4 Invariants & cache impact
 
-- Country-less single-country calls remain bit-for-bit and dtype-for-dtype identical, except that `asset_index` pins `PCA(..., svd_solver='full')` so matrices with `max(n_samples, n_features) > 500` produce deterministic exact scores rather than scikit-learn's randomized-SVD approximation.
+- Standard country-less single-country calls preserve output values and dtypes, subject to three intentional bug-fix/determinism refinements: (1) `asset_index` pins `PCA(..., svd_solver='full')` so matrices where scikit-learn previously chose `covariance_eigh` ($\sim 10^{-14}$ solver noise) or randomized SVD (`max(n_samples, n_features) > 500`) produce deterministic exact scores; (2) `food_acquired_valued(..., 'own_price')` keeps non-string and string household IDs (`1` vs `'1'`) distinct rather than conflating them; and (3) `food_kg_factors` enforces `baseline_max_spread` when every candidate item exceeds the spread ceiling instead of skipping the gate when no surviving control item remains.
 - `0 / 57` `build_transforms_fingerprint`s move (`tests/test_build_transform_hash.py`).
 - Editing `food_kg_factors` in `transformations.py` moves `framework_imports_fingerprint` strictly for `{Ethiopia, GhanaLSS, Uganda}` (`3 / 38` `fwimp`; `93 / 603` country hashes; `421 / 1,648` wave hashes) and **0** hashes for all other 35 countries.
