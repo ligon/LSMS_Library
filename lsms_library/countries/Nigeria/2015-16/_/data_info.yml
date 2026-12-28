@@ -38,6 +38,56 @@ consumption:
         totcons: totcons
         hhsize: hhsize
 
+labor:
+    # GH #2275. Two weekly job slots and a separate annual job at harvest.
+    # Use employer write-ins only for an ambiguity flag, never as labels.
+    file:
+        - sect3_plantingw3.dta: {t: '2015Q3'}
+        - sect3_harvestw3.dta:
+            t: '2016Q1'
+            annual_check: s3q41
+            annual_screen: s3q42
+            annual_occupation: s3q43b
+            annual_industry: s3q44b
+            annual_months: s3q45
+            annual_weeks: s3q46
+            annual_hours: s3q47
+            annual_employer: s3q48
+            annual_amount: s3q49a
+            annual_period: s3q49b
+    converted_categoricals: false
+    idxvars: {t: hhid, i: hhid, pid: indiv}
+    myvars:
+        recent: s3q4
+        main_screen: s3q12b1
+        main_occupation: s3q13b
+        main_industry: s3q14
+        main_employer: s3q15
+        main_employer_text: s3q15b
+        main_months: s3q16
+        main_weeks: s3q17
+        main_hours: s3q18
+        main_apprentice: s3q15b1
+        main_amount: s3q21a
+        main_period: s3q21b
+        main_extra: s3q23
+        main_benefit: s3q24a
+        main_span: s3q24b
+        second_screen: s3q25
+        second_occupation: s3q26b
+        second_industry: s3q27
+        second_employer: s3q28
+        second_employer_text: s3q28b
+        second_months: s3q29
+        second_weeks: s3q30
+        second_hours: s3q31
+        second_apprentice: s3q28b1
+        second_amount: s3q34a
+        second_period: s3q34b
+        second_extra: s3q36
+        second_benefit: s3q37a
+        second_span: s3q37b
+
 shocks:
     # GH #1562: once, under the post-harvest quarter; s15aq5d is the fourth
     # ranked column.  See 2010-11/_/data_info.yml.

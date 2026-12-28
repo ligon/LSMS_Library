@@ -174,6 +174,12 @@ def assets(df):
     return out.drop(columns=ASSET_UNIT)
 
 
+def labor(df):
+    """Section 3 jobs for both interviews (GH #2275)."""
+    from nigeria_employee_pay import labor as rule
+    return rule(df)
+
+
 def shocks(df):
     """W1 shocks: one row per experienced shock (GH #1917).
 

@@ -109,6 +109,12 @@ def inputs_c8_household_numbering(wave='2015-16'):
     return pd.concat(pieces).set_index(['t', 'v', 'j', 'u', 'variety', 'obs']).sort_index()
 
 
+def labor(df):
+    """Section 3 jobs for both interviews (GH #2275)."""
+    from nigeria_employee_pay import labor as rule
+    return rule(df)
+
+
 def shocks(df):
     """W3 shocks: one row per experienced shock (GH #1917).
 

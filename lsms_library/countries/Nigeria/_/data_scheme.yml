@@ -940,15 +940,25 @@ Data Scheme:
     materialize: make
 
   labor:
-    # GH #2275. Section 3 (W4) and 4A (W5), both visits. A count of
+    # GH #2275. Section 3 (W1–4) and 4A (W5), both visits. A count of
     # one means one recorded payment interval. See CONTENTS.org for
     # the different questions and 2023Q3 Q49b's disputed quarter.
     index: (t, i, pid, job)
     JobScreen: str
     WageWorkLast7Days: bool
+    # W1–2 ask about receipt separately from the last or expected amount.
+    PayScreen: {type: str, optional: true}
+    NoPayReasonCode: {type: int, optional: true}
+    NoPayReason: {type: str, optional: true}
+    PayClassification: {type: str, optional: true}
+    ExpectedPay: {type: bool, optional: true}
+    # W3 weekly employer write-ins and annual Q48 require separate review.
+    EmployerConflict: {type: bool, optional: true}
+    EmployerTypeInFile: {type: str, optional: true}
+    EmploymentStatusInferred: {type: bool, optional: true}
     EmploymentStatusCode: {type: int, optional: true}
     EmploymentStatus: str
-    Apprentice: bool
+    Apprentice: {type: bool, optional: true}
     EmployerTypeCode: int
     EmployerType: str
     Currency: str
@@ -965,14 +975,14 @@ Data Scheme:
     InKindPayCount: {type: int, optional: true}
     InKindPayUnitCode: {type: int, optional: true}
     InKindPayUnit: {type: str, optional: true}
-    # Later visits ask for allowances including goods and services.
+    # Other visits ask about allowances including goods and services.
     OtherPayScreen: {type: str, optional: true}
     OtherPay: {type: float, optional: true}
     OtherPayResponse: str
     OtherPayCount: {type: int, optional: true}
     OtherPayUnitCode: {type: int, optional: true}
     OtherPayUnit: {type: str, optional: true}
-    # W5 Q42 codes 1, 2 and 5. No owner or family income in Earnings.
+    # Owner, family and unpaid jobs. W5 uses Q42 codes 1, 2 and 5.
     NonEmployeePay: {type: float, optional: true}
     NonEmployeePayResponse: str
     NonEmployeePayCount: {type: int, optional: true}
@@ -984,6 +994,18 @@ Data Scheme:
     NonEmployeeOtherPayCount: {type: int, optional: true}
     NonEmployeeOtherPayUnitCode: {type: int, optional: true}
     NonEmployeeOtherPayUnit: {type: str, optional: true}
+    # Keep uncertain status, Other employers and conflicting screens apart.
+    UnclassifiedPay: {type: float, optional: true}
+    UnclassifiedPayResponse: {type: str, optional: true}
+    UnclassifiedPayCount: {type: int, optional: true}
+    UnclassifiedPayUnitCode: {type: int, optional: true}
+    UnclassifiedPayUnit: {type: str, optional: true}
+    UnclassifiedOtherPayScreen: {type: str, optional: true}
+    UnclassifiedOtherPay: {type: float, optional: true}
+    UnclassifiedOtherPayResponse: {type: str, optional: true}
+    UnclassifiedOtherPayCount: {type: int, optional: true}
+    UnclassifiedOtherPayUnitCode: {type: int, optional: true}
+    UnclassifiedOtherPayUnit: {type: str, optional: true}
 
   people_last7days:
     # Item-level reported 7-day labor activity (GAP 3, grain 1) at natural

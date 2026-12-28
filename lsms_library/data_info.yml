@@ -2209,9 +2209,11 @@ Columns:
       optional: true
       note: >-
         Yes, No or blank on the survey's job screen or interviewer check.
-        Ethiopia and Malawi ask about annual work. In Nigeria, Q12b1
-        in 2018-19 opens the main wage job and Q51 in 2023-24 checks
-        the job category after the earnings question.
+        Ethiopia and Malawi ask about annual work. In Nigeria, the main
+        screen in 2010-11 and 2012-13 asks about work generally. In
+        2015-16 the weekly wage and past-year jobs have separate screens.
+        Q12b1 in 2018-19 opens the main wage job and Q51 in 2023-24
+        checks the job category after the earnings question.
     EmploymentStatusCode:
       type: int
       optional: true
@@ -2257,6 +2259,9 @@ Columns:
         A payment outside those categories or without a worker status
         is a status-conflict. Earnings is blank in either case.
         Employee nonresponse, including the 9999 code, is no-answer.
+        In Nigeria, amount and zero refer to the wage question.
+        Check PayClassification for jobs with pay in NonEmployeePay or
+        UnclassifiedPay, where EarningsResponse is not-asked.
     JobScreenCheck:
       type: str
       optional: true
@@ -2308,6 +2313,8 @@ Columns:
         As under `food_acquired.Derivation`, the registry key for a constructed
         value. GhanaLSS constructs HoursPerWeek from days and hours a day;
         Uganda sums the last 7 days' daily hours (GH #2182 stage 2).
+        Nigeria::labor::w3-annual-employer marks inferred status on
+        the 2015-16 annual jobs with conflicting labels for code 9.
   panel_ids:
     previous_i:
       type: str

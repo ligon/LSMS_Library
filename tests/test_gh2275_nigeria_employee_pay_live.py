@@ -101,6 +101,9 @@ def test_period_labels_by_question_and_visit(served):
 @pytest.mark.requires_s3
 def test_wage_jobs_do_not_absorb_owner_or_family_pay(served):
     _, table = served()
+    # This check is specific to the 2018–19 and 2023–24 main-job forms.
+    # The earlier visits have different job slots and eligibility questions.
+    table = table.loc[table.index.get_level_values('t').isin(ROUNDS)]
     assert len(table) == 19940 and table.index.is_unique
     assert table.index.names == ['i', 't', 'v', 'pid', 'job']
     assert all(table.index.get_level_values(k).notna().all() for k in table.index.names)
@@ -128,7 +131,16 @@ def test_native_currency_repeated_reads_and_feature(served):
         country.labor(numeraire='FX')
     same = ll.Country('Nigeria').labor().equals(table)
     assert same
-    assert country.labor(waves=['2016Q1']).empty
+    early = country.labor(waves=['2016Q1'])
+    assert early.index.is_unique
+    assert early.index.get_level_values('job').value_counts().to_dict() == {
+        'main': 1309, 'second': 18, 'annual': 94,
+    }
+    weekly = early.loc[early.index.get_level_values('job') != 'annual']
+    assert weekly.Earnings.count() == 1272 and weekly.OtherPay.count() == 216
+    annual = early.xs('annual', level='job')
+    assert annual.Earnings.gt(0).sum() == 80 and annual.Earnings.eq(0).sum() == 1
+    assert annual.NonEmployeePay.count() == 10
     feature = ll.Feature('labor')
     for options in ({}, {'numeraire': 'FX'}):
         same = feature(['Nigeria'], **options).droplevel('country').equals(table)

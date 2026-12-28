@@ -59,6 +59,75 @@ consumption:
         totcons: totcons
         hhsize: hhsize
 
+labor:
+    # GH #2275. The two job slots in Section 3 have separate periods.
+    # Occupation, industry and time worked also identify incomplete jobs.
+    file:
+        - Post Planting Wave 2/Household/sect3a_plantingw2.dta: {t: '2012Q3'}
+        - Post Harvest Wave 2/Household/sect3a_harvestw2.dta:
+            t: '2013Q1'
+            recent: s3aq1
+            main_screen: s3aq4
+            main_occupation: s3aq10b
+            main_industry: s3aq11
+            main_employer: s3aq12a
+            main_months: s3aq13
+            main_weeks: s3aq14
+            main_hours: s3aq15
+            main_receipt: s3aq16
+            main_reason: s3aq17
+            main_amount: s3aq18a1
+            main_period: s3aq18a2
+            main_extra: s3aq19
+            main_benefit: s3aq20a
+            main_span: s3aq20b
+            second_screen: s3aq21
+            second_occupation: s3aq22b
+            second_industry: s3aq23
+            second_employer: s3aq24a
+            second_months: s3aq25
+            second_weeks: s3aq26
+            second_hours: s3aq27
+            second_receipt: s3aq28
+            second_reason: s3aq29
+            second_amount: s3aq30a1
+            second_period: s3aq30a2
+            second_extra: s3aq31
+            second_benefit: s3aq32a
+            second_span: s3aq32b
+    converted_categoricals: false
+    idxvars: {t: hhid, i: hhid, pid: indiv}
+    myvars:
+        recent: s3aq4
+        main_screen: s3aq7
+        main_occupation: s3aq13b
+        main_industry: s3aq14
+        main_employer: s3aq15
+        main_months: s3aq16
+        main_weeks: s3aq17
+        main_hours: s3aq18
+        main_receipt: s3aq19
+        main_reason: s3aq20
+        main_amount: s3aq21a
+        main_period: s3aq21b
+        main_extra: s3aq23
+        main_benefit: s3aq24a
+        main_span: s3aq24b
+        second_screen: s3aq25
+        second_occupation: s3aq26b
+        second_industry: s3aq27
+        second_employer: s3aq28
+        second_months: s3aq29
+        second_weeks: s3aq30
+        second_hours: s3aq31
+        second_receipt: s3aq32
+        second_reason: s3aq33
+        second_amount: s3aq34a
+        second_period: s3aq34b
+        second_extra: s3aq36
+        second_benefit: s3aq37a
+        second_span: s3aq37b
+
 shocks:
     # GH #1562: once, under the post-harvest quarter; s15aq5d is the fourth
     # ranked column.  See 2010-11/_/data_info.yml.

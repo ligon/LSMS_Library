@@ -4863,14 +4863,181 @@ is only what a public release ships.  Togo's =Data1/= was read by hand.  Evidenc
   =interview_status= (panel and visit pattern), Albania =OUTCOME= / =m1_q24=
   (individuals).
 
+* 2026-12-27 -- Main, second and annual pay in W1–3 (GH #2275)
+
+=Country('Nigeria').labor()= and =Feature('labor')(['Nigeria'])= retain
+both interviews in all five waves. Keep =t=, =i=, =v=, =pid= and =job=
+together. A person can report more than one job and the same slot can
+refer to a different job next visit. The separate =people_last7days=
+participation series still uses one interview per wave.
+
+In W1–3, Section 3 (3A in some interviews) asks about the last payment
+or the amount expected. The main payment can include other forms of
+pay. The separate allowance question also covers goods or services.
+Do not add these amounts by default. Each has its own period. Codes
+1–8 are hour, day, week, fortnight, month, quarter, half-year and
+year. One reported interval gives a count of one. A missing period
+stays missing even where a payment or a work calendar is present.
+
+| Visit  | Main | Second | Annual | Earnings | OtherPay | NonEmployeePay | UnclassifiedPay |
+|--------+------+--------+--------+----------+----------+----------------+-----------------|
+| 2010Q3 |12458 |   2342 |        |     1342 |      232 |           3858 |             105 |
+| 2011Q1 |10544 |   1942 |        |     1397 |      220 |           3525 |             151 |
+| 2012Q3 |11047 |   2050 |        |     1278 |      234 |           3192 |              28 |
+| 2013Q1 | 9748 |   1815 |        |     1274 |      262 |           3704 |              31 |
+| 2015Q3 | 1213 |     40 |        |     1244 |      218 |              0 |               0 |
+| 2016Q1 | 1309 |     18 |        |     1272 |      216 |              0 |               0 |
+| 2016Q1 |      |        |     94 |       81 |        0 |             10 |               0 |
+
+Main, Second and Annual count job slots. The payment columns count
+recorded amounts including zeros. A period can appear even if the
+amount is missing. The annual question has no supplementary amount.
+See the response rules below.
+
+** Finding a job and its worker status in W1–2
+
+=JobScreen= on the main job asks about work generally. The planting
+form allows the most recent job. The harvest form also has a route
+through the date of last work. =WageWorkLast7Days= is the person's
+outside-work answer, Q4 at planting and Q1 at harvest. Neither one
+identifies a wage on this particular job. Use coded job detail
+(occupation, industry, time worked, employer, payment questions or
+periods), or a Yes on the specific second-job screen. This retains
+51,946 slots. The 752 main entries with only a broad work Yes and
+24 with only a No to the additional pay question stay out.
+
+Each retained job links to its same-visit sample cluster. One 2012Q3
+job has no roster match and no payment. Keep it on the evidence of the
+labor interview. Every reported payment has a matching roster member.
+
+Use the employer list for the particular slot.
+
+- Both planting forms and the 2011Q1 second job use external employers
+  1–9, self-employed 10 and Other 11. Code 9 is a religious organization.
+- The 2011Q1 main job omits parastatal. Codes 1–8 are external, 9 is
+  self-employed and 10 is Other. One unlabelled Q12 code 12 and one
+  unlabelled Q17 reason 0 keep their codes with blank descriptions.
+- Both 2013Q1 slots use external employers 1–8, self-employed 9,
+  household member 10 and Other 11.
+
+=PayScreen= asks about receipt, including payment in other forms.
+=NoPayReasonCode= and =NoPayReason= retain the answers even after Yes.
+=Earnings= contains 5,275 amounts with a named external employer, a
+Yes to receipt and no unpaid family or unpaid training reason (2 or 3).
+It also includes 16 positive amounts on external jobs with No to
+receipt and reason 1, waiting for first pay. Only these 16 have
+=ExpectedPay= true. Blank means expectation cannot be identified.
+All 16 have a period. Of the other 5,275 answers, 13 are zeros and
+22 positive payments have no period. Four Yes answers give reason 6,
+owed by the employer. Keep both answers.
+
+=NonEmployeePay= and =NonEmployeeOtherPay= retain self-employed,
+household member and explicitly unpaid responses, including 14,168
+primary amounts on self-employed jobs and two external cases reporting
+receipt and unpaid family work. =UnclassifiedPay= and
+=UnclassifiedOtherPay= keep uncertain payments, including 201
+primary answers with Other and receipt Yes and four external amounts
+after an unexplained No or blank receipt screen. =PayClassification=
+describes the decision. Of the 19,885 primary amounts, 92 follow No
+and 28 follow a blank screen. The 1,378 additional payments split
+into 948 on eligible jobs, 391 on other jobs and 39 on uncertain jobs.
+Among the 948 there are 11 with no primary amount and three after a
+blank allowance screen. For 552 of 923 pairs with both periods known,
+the primary pay covers a different period from the allowance.
+No payment question supplies a zero for a skipped answer.
+
+** Seven-day jobs in W3
+
+Both jobs have explicit wage screens. A Yes or coded job detail retains
+2,580 weekly slots. Six isolated No answers on the allowance question
+stay out. The main job uses Q12b (stored as Q12b1). The planting
+interview asks it directly and the harvest interview checks Q4.
+Four planting jobs have positive amounts, periods and time worked,
+with no Q12b answer or employer. Their =EmploymentStatus= stays
+blank and =PayClassification= flags the missing answers. Keep all
+2,516 amounts, including 118 from apprentices. Four amounts lack
+periods. The 434 allowances include 14 without primary pay. Of the
+419 pairs with both periods, 273 differ.
+
+Q15 and Q28 use 9 for a religious organization and 11 for Other. All
+34 weekly Other jobs report pay. Of 32 nonblank employer write-ins,
+eight explicitly mention self-employment or name self as employer
+and one longer answer contains an own-business term. =EmployerConflict=
+and =PayClassification= flag these nine. Keep their nine wage answers
+and separate apprenticeship answers, including one Yes. Leave
+=EmploymentStatus= blank on all nine. The flag is blank when there
+is no Other text to check. The public table and numeric input helper
+omit the free text.
+
+** W3 harvest annual job
+
+Q41 checks Q12b before Q42 asks about a wage job in the preceding
+twelve months. The 94 Yes answers form a separate =annual= slot.
+They do not overlap the weekly jobs. Q49a/b is one last or expected
+payment and its period, never an annual total.
+
+The printed Q48 list on p. 25 of =PH_W3_Household_Quest.pdf= omits
+parastatal and ends at 10. The release repeats Q15's list, ending at
+11. Compare =EmployerType= (form) with =EmployerTypeInFile= (release)
+and keep =EmployerTypeCode=. Of the 91 supplied codes, 15 agree and
+76 have =EmployerConflict= true. Both lists identify external employers
+on 80 paid jobs, even though they disagree on the category for 65.
+Three affirmative jobs lack employer and amount.
+
+Code 9 reads “self-employed” on the form and “RELIGIOUS ORGANISATION”
+in the file. The [[https://microdata.worldbank.org/catalog/2734/download/46025][interviewer manual]], p. 53, also allows self-employment
+at Q48. A wage heading alone cannot settle status. For example, 14,082
+self-employed W1–2 jobs have both a Yes to receipt and an amount.
+
+*Inference approved 2026-12-28 (UTC).* On these eleven jobs the
+library uses the religious employer interpretation for Q43b religion
+professionals and associate professionals (2460 and 3470), and the
+printed self-employment interpretation for the other occupations.
+One job matches the religious group. Its =Earnings= is a reported
+zero. Ten have inferred self-employment. Their =NonEmployeePay= has
+nine positive amounts with periods and one zero. Neither zero has a
+period. All eleven keep both labels, have
+=EmploymentStatusInferred= true and carry the =Derivation= key
+=Nigeria::labor::w3-annual-employer=. Use =EmploymentStatus= for this
+interpretation and =PayClassification= for its basis.
+
+The job with a religious occupation has a paid religious employer in
+the same occupation on three prior visits. All ten others have evidence
+of own-account work or enterprise ownership, and nine have earlier
+self-employment. A person can do more than one job. These checks support
+an inference and cannot identify the employer with certainty. The
+function uses only Q42, Q43b and Q48. It never uses the amount or a
+person identifier to decide. Retrieve all eleven sets of original
+numeric answers with the household walk already applied.
+
+#+begin_src python
+from lsms_library import Country
+
+key = 'Nigeria::labor::w3-annual-employer'
+answers = Country('Nigeria').derivation_inputs(key, wave='2016Q1')
+#+end_src
+
+** Source questions
+
+Each pair below is main / second. The columns give the question suffix
+after =s3q= (W1 planting and W3) or =s3aq= (other visits). See the
+paired releases in each wave's =_/data_info.yml=. =labor_inputs(t)=
+below returns all the declared numeric source answers, including
+people with No or blank screens. For the annual questions see Q41–49.
+
+| Visit  | Household pages | Job   | Employer | Receipt and reason | Pay and period    | Extra gate | Extra and period |
+|--------+-----------------+-------+----------+--------------------+-------------------+------------+------------------|
+| 2010Q3 |           13–18 | 7/24  | 15/27    | 19–20/31–32        | 21ab/33ab         | 22/34      | 23ab/35ab        |
+| 2011Q1 |           22–27 | 4/21  | 12/24    | 16–17/28–29        | 18ab/30ab         | 19/31      | 20ab/32ab        |
+| 2012Q3 |           16–21 | 7/25  | 15/28    | 19–20/32–33        | 21ab/34ab         | 23/36      | 24ab/37ab        |
+| 2013Q1 |           21–26 | 4/21  | 12a/24a  | 16–17/28–29        | 18a1–2/30a1–2     | 19/31      | 20ab/32ab        |
+| 2015Q3 |           12–18 | 12b1/25 | 15/28  |                    | 21ab/34ab         | 23/36      | 24ab/37ab        |
+| 2016Q1 |           17–23 | 12b1/25 | 15/28  |                    | 21ab/34ab         | 23/36      | 24ab/37ab        |
+
 * 2026-12-27 -- Main jobs and pay in both W4 and W5 visits (GH #2275)
 
-=Country('Nigeria').labor()= and =Feature('labor')(['Nigeria'])= give
-one =main= job per recorded member and visit. Keep =t= with =i=, =v=,
-=pid= and =job=. The two interviews can refer to different jobs. The
-earlier surveys have different employer lists and job gates and need
-separate review. The one-visit =people_last7days= series below is
-unchanged.
+In W4 and W5, =labor()= gives one =main= job per recorded member
+and visit. Keep the two interviews separate.
 
 | Visit  | Jobs | Positive wages with period | Zero | Wage blank | Other jobs | Additional wage payments |
 |--------+------+----------------------------+------+------------+------------+--------------------------|

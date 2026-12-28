@@ -2138,3 +2138,46 @@ Nigeria::plot_inputs::fertilizer-untyped-not-served:
     counts: 10 / 5 / 2 by wave.
   contents: Nigeria/_/CONTENTS.org, "Amounts with no type answer"
   since: '2026-12-23'
+
+Nigeria::labor::w3-annual-employer:
+  waves: ['2015-16']
+  columns: [EmploymentStatus]
+  rows: {t: '2016Q1', job: annual, EmployerTypeCode: 9}
+  rule: >-
+    On a W3 harvest annual job with Q42 Yes, Q48 code 9 and a recorded
+    Q43b occupation, infer religious-organization employment for religion
+    professionals and associate professionals (2460 or 3470). Otherwise
+    infer self-employment on this disputed code. Keep the recorded Q49
+    amount and period in Earnings or NonEmployeePay accordingly.
+  function: lsms_library.countries.Nigeria._.nigeria_employee_pay:derive_w3_annual_status
+  inputs: lsms_library.countries.Nigeria._.nigeria_employee_pay:inputs_w3_annual_status
+  raw_variables: [s3q42, s3q43b, s3q48, s3q49a, s3q49b]
+  assumptions:
+    - text: >-
+        Annual Q48 prints self-employed at 9. The interviewer manual
+        explicitly includes own-business work at this question.
+      basis: questionnaire
+      evidence: >-
+        PH_W3_Household_Quest.pdf p. 25 and the Nigeria GHS-Panel Wave 3
+        post-harvest interviewer manual p. 53.
+    - text: >-
+        The annual file labels 9 a religious organization, as on the
+        weekly employer lists. Q43b identifies religious occupations.
+      basis: variable-label
+      evidence: sect3_harvestw3.dta value labels for s3q48 and s3q43b.
+    - text: >-
+        Use the religious occupation group to select the release reading
+        for these jobs and the printed form for the others. An occupation
+        does not prove the worker's relationship to the employer. Neither
+        a positive nor a zero payment determines the inference.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer decision on GH #2275, 2026-12-28, after comparing
+        earlier jobs and the enterprise section with the two lists.
+  validated_against: >-
+    One of the eleven jobs has the religious occupation and three earlier
+    paid religious jobs in that occupation. The other ten have own-account
+    work or household enterprise ownership evidence. Each group reports one
+    zero. Only the annual occupation and employer answers drive the split.
+  contents: Nigeria/_/CONTENTS.org, "W3 harvest annual job"
+  since: '2026-12-28'
