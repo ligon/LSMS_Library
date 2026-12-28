@@ -2,10 +2,10 @@
 # `lsms_library/sampling.py`; field names and vocabulary: see that module and the
 # exemplar, Uganda/_/sampling.yml.
 #
-# Only 2008 is recorded here.  It is the first `design_tag: not-stated` record
+# Only 2008 has a design entry. It is the first `design_tag: not-stated` record
 # (GH #1134, ruling @ligon 2026-10-19): we looked, and no document available to us
 # states a design.  The other Albania waves do have documents and have not been
-# curated yet, so they stay absent, which reads as "unrecorded", not "not stated".
+# curated yet. The 2002–05 entries describe only the served strata (#1577).
 #
 # `confidence: low` follows this file's own legend, "how strongly the source
 # states a DESIGN": no source states one.  It says nothing about how hard we
@@ -13,6 +13,54 @@
 # wave reads `confidence: high` because there the extractor graded the search.
 
 Sampling:
+
+  '2002':
+    served_strata:
+      holds: native-label
+      variable: 'stratum (weights.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2002/_/sample.py reads 2002/Data/weights.dta. Codes 1–4 bind
+        to Coastal, Central, Mountain and Tirana. All 3,599 delivered
+        labels match the original stratum labels.
+
+  '2003':
+    served_strata:
+      holds: native-code
+      variable: 'STRATA (w2_ind_all.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2003/_/sample.py takes the first row per BHID in
+        2003/Data/w2_ind_all.dta and requires WT_DES there. STRATA has
+        16 occupied codes with no attached value labels. The 1,764
+        households have 1,718 codes in decimal strings and 46 blanks.
+      note: >-
+        The separate roster's STRATUM contributes to cluster geography.
+        The sample preserves the blanks in the individual file.
+
+  '2004':
+    served_strata:
+      holds: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2004/_/sample.py uses w3_weights.dta and w3_hh_basic.dta.
+        A search of 2,046 field names and labels across all six w3 files
+        identified no stratum variable. All 1,884 delivered values are
+        missing under _/absent_columns.yml.
+
+  '2005':
+    served_strata:
+      holds: native-label
+      variable: 'm0_stratum (identification_cl.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2005/_/sample.py reads m0_stratum in 2005/Data/identification_cl.dta
+        and joins weights_cl.dta by PSU. All 3,840 labels match the original
+        bindings of codes 1–4 to Coastal, Central, Mountain and Tirana.
 
   '2008':
     design_tag: not-stated

@@ -1,20 +1,45 @@
 # Sampling design record -- HOW this survey's sample was drawn (GH #793).
 #
-# PANEL-ONLY (GH #942, ruling 2026-10-18, option A): each entry carries only
-# the `panel:` block -- does `v` denote the same cluster as in the PRECEDING
-# wave of `Country('GhanaLSS').waves`?  The design fields (stages, strata,
-# selection, oversamples) are #793's curation and are not written yet; their
-# absence here is "not curated", not "not found".
+# Panel continuity (GH #942, ruling 2026-10-18, option A). The `panel:`
+# block records whether `v` denotes the same cluster as in the PRECEDING
+# wave of `Country('GhanaLSS').waves`. The design fields (stages, strata,
+# selection, oversamples) await curation under #793.
 #
 # Read by `lsms_library/sampling.py`.  `cluster_id_continuity` in
 # {wave-scoped, redefined, mixed} makes a `Country('GhanaLSS')` frame that
 # carries `v` across that boundary warn (`ClusterIdentityWarning`); nothing is
-# ever dropped or rewritten.  The first wave (1987-88) has no preceding wave
-# and so no entry.  Vocabulary and field names: see sampling.py.
+# ever dropped or rewritten. The first wave has no preceding boundary.
+# The separate served_strata blocks describe the column in sample (#1577).
 
 Sampling:
 
+  '1987-88':
+    served_strata:
+      holds: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        GLSS1, 1987-88/Data. Checked 77 DCT dictionaries (1,608 field
+        declarations) and the Y00A.DAT sample with the recoveries in
+        1987-88/_/mapping.py. None of the 3,147 cover households or two
+        additional households has a delivered stratum.
+      note: >-
+        Appendix I of the GLSS1 and GLSS2 Basic Information Document
+        identifies settlement types. These do not supply sample.strata.
+
   '1988-89':
+    served_strata:
+      holds: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        GLSS2, 1988-89/Data. Checked 93 DCT dictionaries (4,320 field
+        declarations) and the Y00A.DAT sample with the recoveries in
+        1988-89/_/mapping.py. None of the 3,194 cover households or two
+        additional households has a delivered stratum.
+      note: >-
+        The Basic Information Document section 3.1 and Appendix I describe
+        settlement types. The delivered strata field remains empty.
     panel:
       household_continuity: rotating-panel
       cluster_id_continuity: wave-scoped
