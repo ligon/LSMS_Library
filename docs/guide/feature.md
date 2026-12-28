@@ -704,7 +704,7 @@ days.xs('Malawi', level='country')         # Malawi's own totals
   `pool_countries=True` when cross-country pooling is explicitly intended:
   - `conversion_to_kgs` and `food_kg_factors` cancel local currency within each `(country, t, ...)`
     baseline before pooling dimensionless `kg/unit` ratios across countries (`conversion_to_kgs`
-    defaults to `index=['t', 'i', 'm']`, so pass `index=['t', 'i']` on food frames without a market
+    defaults to `index=['t', 'm', 'i']`, so pass `index=['t', 'i']` on food frames without a market
     level `m`; under `pool_countries=True`, `food_kg_factors` requires shared rather than
     `{country: ...}` `unit_kg`/`no_kg` declarations and emits whole-frame `attrs`).
   - `food_acquired_valued` and `median_price_valuation` keep household keys `(country, i)` and

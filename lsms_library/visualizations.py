@@ -823,21 +823,13 @@ def _resolve_household_currency_table(
         flat_check = flat
     keys = [k for k in ("country", "i", "t") if k in flat.columns]
     if not flat_check.empty and keys:
-        def _hh_curr_state(s: pd.Series) -> str:
+        def _hh_curr_state(s: pd.Series):
             has_na = bool(s.isna().any())
             distinct = sorted({str(v) for v in s.dropna()})
             if len(distinct) > 1:
-                raise ValueError(
-                    f"lorenz_curve: rows for the same household mix multiple currencies ({distinct}); "
-                    "convert to a single numeraire (e.g. numeraire='USD-real-2017' or ll.convert()) "
-                    "before summing to household grain"
-                )
+                return ("__MIXED__", tuple(distinct))
             if len(distinct) == 1 and has_na:
-                raise ValueError(
-                    f"lorenz_curve: rows for the same household mix {distinct[0]!r} with "
-                    "unlabelled/missing-currency observations; every contributing row must "
-                    "carry a verified currency"
-                )
+                return ("__MIXED_NA__", distinct[0])
             return distinct[0] if distinct else pd.NA
 
         hh_curr = (
@@ -900,6 +892,21 @@ def _check_curve_currency(sub: pd.DataFrame, *, pool_countries: bool) -> None:
 
     multi_country = "country" in sub.columns and sub["country"].dropna().astype(str).nunique() > 1
     if "_currency" in sub.columns:
+        for raw_c in sub["_currency"]:
+            if isinstance(raw_c, tuple) and len(raw_c) == 2:
+                kind, payload = raw_c
+                if kind == "__MIXED__":
+                    raise ValueError(
+                        f"lorenz_curve: rows for the same household mix multiple currencies ({list(payload)}); "
+                        "convert to a single numeraire (e.g. numeraire='USD-real-2017' or ll.convert()) "
+                        "before summing to household grain"
+                    )
+                if kind == "__MIXED_NA__":
+                    raise ValueError(
+                        f"lorenz_curve: rows for the same household mix {payload!r} with "
+                        "unlabelled/missing-currency observations; every contributing row must "
+                        "carry a verified currency"
+                    )
         vals = sub["_currency"].map(_clean_currency_token)
     elif "currency" in sub.columns or "Currency" in sub.columns:
         ccol = "currency" if "currency" in sub.columns else "Currency"
@@ -1053,7 +1060,9 @@ def _country_measure(country, waves, value, basis):
             "short": "spending",
             "absent": "acquisition" if total else "purchase",
         }
-        return _sum_to_households(fe, "Expenditure"), names, sources, _windows_held(fe)
+        fe_sum = _sum_to_households(fe, "Expenditure")
+        fe_sum.attrs["_s_check"] = (fe, "Expenditure")
+        return fe_sum, names, sources, _windows_held(fe)
 
     if isinstance(value, pd.Series):
         s = value
@@ -1086,7 +1095,7 @@ def _country_measure(country, waves, value, basis):
         name = str(s.name) if s.name is not None else "value"
         names = {"axis": name, "text": name, "short": name, "absent": name}
         s_sum = _sum_to_households(s)
-        s_sum.attrs["_s_check"] = s_check
+        s_sum.attrs["_s_check"] = (s_check, "_val")
         return s_sum, names, None, None
 
     if isinstance(value, str):
@@ -1111,7 +1120,9 @@ def _country_measure(country, waves, value, basis):
                 "a Series indexed by (i, t) if you mean to draw it anyway."
             )
         names = {"axis": value, "text": value, "short": value, "absent": value}
-        return _sum_to_households(tbl, "Expenditure"), names, None, _windows_held(tbl)
+        tbl_sum = _sum_to_households(tbl, "Expenditure")
+        tbl_sum.attrs["_s_check"] = (tbl, "Expenditure")
+        return tbl_sum, names, None, _windows_held(tbl)
 
     raise TypeError("value= takes None, a table name, or a pandas Series indexed by "
                     f"(i, t); got {type(value).__name__}")
@@ -1378,11 +1389,17 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
         if hh.empty:
             raise ValueError(f"{cname}: no {names['text']} rows in wave(s) {waves}")
         if "_s_check" in measure.attrs:
-            s_check = measure.attrs["_s_check"]
+            s_check, s_col = measure.attrs["_s_check"]
             s_check_attrs = dict(s_check.attrs)
-            s_check_w = s_check[s_check.index.get_level_values("t").astype(str).isin(waves)].copy()
+            if "country" not in s_check_attrs:
+                s_check_attrs["country"] = cname
+            s_check_w = (
+                s_check[s_check.index.get_level_values("t").astype(str).isin(waves)].copy()
+                if "t" in (s_check.index.names or [])
+                else s_check.copy()
+            )
             s_check_w.attrs = s_check_attrs
-            hh = _attach_household_currency(s_check_w, hh, value_col="_val")
+            hh = _attach_household_currency(s_check_w, hh, value_col=s_col)
         if basis == "total" and sources is not None:
             # Every source in the drawn wave(s) is 'purchased': 'total' added
             # nothing, and the subtitle should say so.
@@ -1414,10 +1431,9 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
                 add = absent.to_frame(index=False)
                 add["_x"] = 0.0
                 if "_currency" in hh.columns:
-                    wave_curr = hh.dropna(subset=["_currency"]).groupby("t")["_currency"].nunique()
-                    single_wave_curr = (
-                        hh.dropna(subset=["_currency"]).groupby("t")["_currency"].first()
-                    )
+                    valid_hh_curr = hh[hh["_currency"].map(lambda x: isinstance(x, str))]
+                    wave_curr = valid_hh_curr.groupby("t")["_currency"].nunique()
+                    single_wave_curr = valid_hh_curr.groupby("t")["_currency"].first()
                     add["_currency"] = [
                         single_wave_curr.get(w, pd.NA)
                         if wave_curr.get(w, 0) == 1

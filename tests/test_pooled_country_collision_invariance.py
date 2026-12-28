@@ -1275,3 +1275,114 @@ def test_round2_part_a_review_regressions():
     plt.close(ax_old_mixed.figure)
     with pytest.raises(ValueError, match="mix multiple currencies"):
         visualizations.lorenz_curve("Uganda", wave="2015-16", value=unselected_old_mixed, per="household", weights=False)
+
+    # 8. R8 regressions:
+    # (a) asset_index with opposite unordered Categorical 'j' orders and zero asset-count correlation
+    from types import SimpleNamespace
+
+    patterns = [(0, 0)] * 2 + [(0, 1)] * 8 + [(1, 0)] * 8 + [(1, 1)] * 2
+    rows_cat_a, rows_cat_b = [], []
+    for k, (x0, x1) in enumerate(patterns):
+        rows_cat_a.append(("2020", f"h{k:02d}", "ItemA", float(x0)))
+        rows_cat_a.append(("2020", f"h{k:02d}", "ItemB", float(x1)))
+        rows_cat_b.append(("2020", f"h{k:02d}", "ItemB", float(x1)))
+        rows_cat_b.append(("2020", f"h{k:02d}", "ItemA", float(x0)))
+    df_cat_a = pd.DataFrame(rows_cat_a, columns=["t", "i", "j", "Quantity"])
+    df_cat_a["j"] = pd.Categorical(df_cat_a["j"], categories=["ItemA", "ItemB"], ordered=False)
+    df_cat_a = df_cat_a.set_index(["t", "i", "j"])
+    df_cat_b = pd.DataFrame(rows_cat_b, columns=["t", "i", "j", "Quantity"])
+    df_cat_b["j"] = pd.Categorical(df_cat_b["j"], categories=["ItemB", "ItemA"], ordered=False)
+    df_cat_b = df_cat_b.set_index(["t", "i", "j"])
+
+    ai_ab = T.asset_index(pd.concat({"Mali": df_cat_a, "Niger": df_cat_b}, names=["country"]), pool_countries=False)
+    ai_ba = T.asset_index(pd.concat({"Niger": df_cat_b, "Mali": df_cat_a}, names=["country"]), pool_countries=False)
+    pd.testing.assert_frame_equal(ai_ab.xs("Mali", level="country"), ai_ba.xs("Mali", level="country"), check_exact=True)
+    pd.testing.assert_frame_equal(ai_ab.xs("Niger", level="country"), ai_ba.xs("Niger", level="country"), check_exact=True)
+    ai_pool_ab = T.asset_index(pd.concat({"Mali": df_cat_a, "Niger": df_cat_b}, names=["country"]), pool_countries=True)
+    ai_pool_ba = T.asset_index(pd.concat({"Niger": df_cat_b, "Mali": df_cat_a}, names=["country"]), pool_countries=True)
+    pd.testing.assert_frame_equal(ai_pool_ab.xs("Mali", level="country"), ai_pool_ba.xs("Mali", level="country"), check_exact=True)
+
+    # (b) Pooled geo= passed alongside country-less df: slices by df.attrs['country'] or refuses when ambiguous
+    from lsms_library._pooled import UnmatchedCountryWarning
+
+    mali_food_rows = (
+        [
+            ("2020", "v1", "h_prod", "Rice", "Kg", "produced", 1.0, np.nan),
+            ("2020", "v1", "h_gap", "Rice", "Kg", "purchased", 1.0, np.nan),
+        ]
+        + [("2020", "v2", f"d{k}", "Rice", "Kg", "purchased", 1.0, 10.0) for k in range(12)]
+        + [("2020", "v3", f"s{k}", "Rice", "Kg", "purchased", 1.0, 50.0) for k in range(20)]
+    )
+    mali_fa = pd.DataFrame(
+        mali_food_rows, columns=["t", "v", "i", "j", "u", "s", "Quantity", "Expenditure"]
+    ).set_index(["t", "v", "i", "j", "u", "s"])
+    geo_mn = pd.DataFrame(
+        {"Region": ["R_Mali", "R_Mali", "R_Mali_South", "R_Niger_1", "R_Niger_2", "R_Niger_South"]},
+        index=pd.MultiIndex.from_tuples(
+            [
+                ("Mali", "2020", "v1"),
+                ("Mali", "2020", "v2"),
+                ("Mali", "2020", "v3"),
+                ("Niger", "2020", "v1"),
+                ("Niger", "2020", "v2"),
+                ("Niger", "2020", "v3"),
+            ],
+            names=["country", "t", "v"],
+        ),
+    )
+    geo_nm = pd.concat([geo_mn.iloc[3:], geo_mn.iloc[:3]])
+    for val_mode, target_row in (("median_price", 0), ("purchase_gap_median", 1)):
+        with pytest.raises(ValueError, match="geo= holds multiple countries"):
+            T.food_acquired_valued(mali_fa.copy(), val_mode, geo=geo_mn)
+        mali_fa_attr = mali_fa.copy()
+        mali_fa_attr.attrs["country"] = "Mali"
+        out_mn = T.food_acquired_valued(mali_fa_attr, val_mode, geo=geo_mn)
+        out_nm = T.food_acquired_valued(mali_fa_attr, val_mode, geo=geo_nm)
+        assert np.isclose(float(out_mn["Expenditure"].iloc[target_row]), 10.0)
+        assert np.isclose(float(out_nm["Expenditure"].iloc[target_row]), 10.0)
+        togo_fa_attr = mali_fa.copy()
+        togo_fa_attr.attrs["country"] = "Togo"
+        with pytest.warns(UnmatchedCountryWarning, match="no rows for 'Togo'"):
+            out_togo = T.food_acquired_valued(togo_fa_attr, val_mode, geo=geo_mn)
+        assert np.isclose(float(out_togo["Expenditure"].iloc[target_row]), 50.0)
+
+    # (c) Country-table Lorenz route (default value=None and named value='food_expenditures') rejects mixed currencies
+    import lsms_library as ll
+
+    mixed_fe_tbl = pd.DataFrame(
+        {"Expenditure": [100.0, 200.0]},
+        index=pd.MultiIndex.from_tuples(
+            [("2020", "h1", "Rice", "UGX"), ("2020", "h2", "Rice", "USD")],
+            names=["t", "i", "j", "currency"],
+        ),
+    )
+    fake_country = type(
+        "_StubCountry",
+        (ll.Country,),
+        {
+            "waves": ["2020"],
+            "data_scheme": ["food_expenditures"],
+            "__init__": lambda self: setattr(self, "name", "Uganda"),
+            "food_expenditures": lambda self, **kw: mixed_fe_tbl.copy(),
+            "sample": lambda self: pd.DataFrame({"weight": [1.0, 1.0]}, index=pd.MultiIndex.from_tuples([("h1", "2020"), ("h2", "2020")], names=["i", "t"])),
+        },
+    )()
+    for v_arg in (None, "food_expenditures"):
+        with pytest.raises(ValueError, match="cannot pool multiple currencies"):
+            visualizations.lorenz_curve(fake_country, value=v_arg, per="household", weights=False)
+
+    # (d) Excluded country with mixed-currency household does NOT block by=('country', ['Mali', 'Niger'])
+    three_ctry_long = pd.DataFrame(
+        {
+            "country": ["Mali", "Mali", "Niger", "Niger", "Uganda", "Uganda"],
+            "t": ["2018-19"] * 6,
+            "i": ["h1", "h2", "h1", "h2", "h1", "h1"],
+            "j": ["Rice", "Rice", "Rice", "Rice", "Rice", "Beans"],
+            "Expenditure": [100.0, 300.0, 150.0, 400.0, 50.0, 60.0],
+            "currency": ["XOF", "XOF", "XOF", "XOF", "UGX", "USD"],
+        }
+    ).set_index(["country", "t", "i", "j"])
+    ax_excl_ctry = visualizations.lorenz_curve(
+        three_ctry_long, by=("country", ["Mali", "Niger"]), per="household", weights=False
+    )
+    plt.close(ax_excl_ctry.figure)
