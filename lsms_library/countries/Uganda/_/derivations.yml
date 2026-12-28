@@ -1049,7 +1049,7 @@ Uganda::plantings::empty-lines-left-out:
   inputs: lsms_library.countries.Uganda._.uganda:inputs_plantings_empty
   raw_variables: [HHID, parcelID, plotID, cropID, a4aq2, a4aq4, a4aq6, a4aq7, a4aq8, a4aq9,
                   a4bq2, a4bq4, a4bq6, a4bq7, a4bq8, a4bq9, a4aq1, a4aq3, a4aq5b, a4bq1,
-                  a4bq3b, a4bq5b]
+                  a4bq3a, a4bq3b, a4bq5b]
   assumptions:
     - text: >-
         The line is an unused line of the form and not a planting whose answers were lost.

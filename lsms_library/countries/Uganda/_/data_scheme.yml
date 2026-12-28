@@ -493,6 +493,10 @@ Data Scheme:
     AreaUnit: str
     intercropped: bool
     percent_planted: float
+    # 2005-06 visit B only. GPS area of the whole plot, also in hectares.
+    PlotAreaPlantedGPS:
+      type: float
+      optional: true
     materialize: make
   plot_inputs:
     # Item-level agricultural-input module (GAP 2 parity build).  One row

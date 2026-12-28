@@ -149,6 +149,8 @@ def _build_older(monkeypatch, a, b=(), refs=REFS, t='2015-16'):
         a, b = ([row if len(row) == 8 else (*row, '') for row in rows] for rows in (a, b))
     rosters = {s: pd.DataFrame(list(rows), columns=[cm[s][k] for k in names])
                for s, rows in (('A', a), ('B', b))}
+    if t == '2005-06':
+        rosters['B']['a4bq3a'] = np.nan
     return ug.plantings_for_wave(t, rosters, cm, source_refs=refs)
 
 
@@ -339,6 +341,10 @@ def _differs_from_raw(frame):
             text = raw[cm['text']].astype(str).str.strip().str.lower()
             crop = raw[cm['crop']].isin(list(ug._crop_label_map())) & raw[cm['crop']].ne(890)
             raw = raw[crop | ~text.isin(ug._PLANTING_LAND_USE_TEXTS)]
+        if (t, season) == ('2005-06', 'B'):
+            expected = np.sort(raw['a4bq3a'].dropna().to_numpy(float)) * HA
+            gps = frame['PlotAreaPlantedGPS'].xs((t, season), level=('t', 'season'))
+            assert np.array_equal(np.sort(gps.dropna().to_numpy(float)), expected)
         raw = np.sort(raw[cm['area']].dropna().to_numpy(float))
         got = np.sort(acres.xs((t, season), level=('t', 'season')).dropna().to_numpy())
         out.append(int((~np.isclose(got, raw)).sum()) if len(got) == len(raw) else -1)
@@ -364,13 +370,17 @@ class _Served:
         self.uneven = {r['wave']: r['n_implausible'] for r in reports if r['site'] == UNEVEN}
         self.levels, self.columns = sorted(frame.index.names), list(frame.columns)
         assert self.levels == sorted([*LINE, 'v', 'planting_obs'])
-        assert self.columns == ['PlotAreaPlanted', 'AreaUnit', 'intercropped', 'percent_planted']
+        assert self.columns == ['PlotAreaPlanted', 'AreaUnit', 'intercropped', 'percent_planted',
+                                'PlotAreaPlantedGPS']
         self.unique = bool(frame.index.is_unique)
         self.units = set(frame['AreaUnit'])
         area, share = frame['PlotAreaPlanted'], frame['percent_planted']
+        gps = frame['PlotAreaPlantedGPS']
         mixed, pure = (frame['intercropped'].eq(x).fillna(False) for x in (True, False))
         self.n = {name: _by_visit(flag) for name, flag in {
             'rows': area.eq(area) | area.isna(), 'areas': area.notna(),
+            'gps': gps.notna(), 'gps only': gps.notna() & area.isna(),
+            'gps zero': gps.eq(0), 'gps zero with positive estimate': gps.eq(0) & area.gt(0),
             'mixed': mixed, 'pure': pure, 'mixed without share': mixed & share.isna(),
             'pure with share': pure & share.notna(), 'pure at 100': pure & share.eq(100),
             'unknown plot': _level(frame, 'plot_id').eq('unknown_plot'),
@@ -380,10 +390,13 @@ class _Served:
         rows = area[area.lt(20).fillna(False)].groupby(['t', 'season']).sum()
         self.hectares_over_rows = [round(float(rows[k])) for k in KEYS]
         plots = area.groupby(PLOT_VISIT).first()
-        self.left_out = {
-            name: ll.Country('Uganda').derivation_inputs(f'Uganda::plantings::{name}')
-            .groupby('t').size().to_dict()
-            for name in ('empty-lines-left-out', 'land-use-lines-left-out')}
+        self.left_out, self.left_out_b = {}, {}
+        for name in ('empty-lines-left-out', 'land-use-lines-left-out'):
+            omitted = ll.Country('Uganda').derivation_inputs(f'Uganda::plantings::{name}')
+            self.left_out[name] = omitted.groupby('t').size().to_dict()
+            early = omitted.xs('2005-06', level='t')
+            readings = early.loc[early['season'].eq('B'), 'a4bq3a']
+            self.left_out_b[name] = (len(readings), readings.count())
         answered = pd.DataFrame({'ok': mixed & share.notna(), 'share': share})[
             _level(frame, 'plot_id').ne('unknown_plot')].groupby(PLOT_VISIT)
         full = answered['ok'].all()
@@ -450,6 +463,16 @@ def test_served_hectares_are_the_files_acres(served):
 
 
 @needs_data
+def test_2005_06_visit_b_gps_coverage_and_exclusions(served):
+    assert served.n['gps'] == [0, 12667] + [0] * 14
+    assert served.n['gps only'][1] == 25
+    assert served.n['gps zero'][1] == 71
+    assert served.n['gps zero with positive estimate'][1] == 57
+    assert served.left_out_b == {
+        'empty-lines-left-out': (558, 0), 'land-use-lines-left-out': (1761, 1357)}
+
+
+@needs_data
 def test_shares_as_recorded(served):
     assert served.n['mixed without share'] == [7, 12, 236, 179, 83, 131, 0, 1, 0, 51, 0, 67, 7, 23, 0, 3]
     assert served.n['pure with share'] == [4678, 5022, 8, 16, 57, 9, 0, 0, 4761, 0, 0, 4211, 0, 2958, 0, 0]
@@ -473,6 +496,11 @@ def test_the_guide_counts_each_plot_once(served):
     assert served.full_shares == list(zip(shares[::2], shares[1::2]))
     left_out = scope['uneven'].groupby(['t', 'season']).sum()
     assert [int(left_out[k]) for k in KEYS] == [64, 129, 235, 216, 178, 88, 11, 49, 19, 67, 9, 76, 0, 0, 0, 0]
+    counts = scope['distinct_areas']['PlotAreaPlantedGPS']
+    assert (len(counts), counts.gt(0).sum(), counts.gt(1).sum()) == (9181, 7297, 144)
+    ratio = scope['gps_ratio']
+    assert len(ratio) == 7043
+    assert ratio.quantile([0.25, 0.5, 0.75]).round(2).tolist() == [0.52, 0.83, 1.26]
 
 
 @needs_data
@@ -503,7 +531,7 @@ def test_2005_06_joins_its_harvest_by_household_and_crop(served):
     assert served.with_farm_harvest == {'A': 11910, 'B': 13508}
 
 
-def test_2005_06_serves_the_farmers_area_and_not_the_gps_one(monkeypatch):
+def test_2005_06_serves_the_farmers_area_and_gps_separately(monkeypatch):
     b = pd.DataFrame({'HHID': ['x'], 'a4bq1': 1, 'a4bq2': 1, 'a4bq5b': 743, 'a4bq5a': 'MATOOKE',
                       'a4bq3a': 9.0, 'a4bq3b': 3.0, 'a4bq4': 2, 'a4bq6': 10.0})
     monkeypatch.setattr(ug, '_crop_label_map', lambda: {130: 'Maize'})
@@ -511,6 +539,26 @@ def test_2005_06_serves_the_farmers_area_and_not_the_gps_one(monkeypatch):
     out = ug.plantings_for_wave('2005-06', {'B': b}, cm, source_refs=REFS)
     assert out.index.get_level_values('j').tolist() == ['unknown_crop']
     assert (out['PlotAreaPlanted'] / HA).tolist() == pytest.approx([3.0])
+    assert (out['PlotAreaPlantedGPS'] / HA).tolist() == pytest.approx([9.0])
+    with pytest.raises(ug.CropColmapError):
+        ug.plantings_for_wave('2005-06', {'B': b.drop(columns='a4bq3a')}, cm, source_refs=REFS)
+
+
+def test_gps_keeps_conflicting_readings_on_their_source_lines(monkeypatch):
+    monkeypatch.setattr(ug, '_crop_label_map', lambda: {130: 'Maize', 930: 'Fallow'})
+    small = np.float32(0.003)
+    b = pd.DataFrame({
+        'HHID': 'x', 'a4bq1': 1, 'a4bq2': [1, 2, 1, 3, 4, 5],
+        'a4bq5b': [130, 930, 130, 130, np.nan, np.nan], 'a4bq5a': '',
+        'a4bq3a': np.array([0, 2, small, np.nan, np.nan, 1], dtype='float32'),
+        'a4bq3b': [3, 2, np.nan, 4, np.nan, np.nan], 'a4bq4': np.nan, 'a4bq6': np.nan})
+    cm = {'B': ug.PLANTING_COLMAPS['2005-06']['B']}
+    out = ug.plantings_for_wave('2005-06', {'B': b}, cm, source_refs=REFS)
+    row = 'reported:crop_code:130/row:dvc:AGSEC4B.dta:def:'
+    assert out.index.get_level_values('planting_obs').tolist() == [
+        row + '0', row + '2', 'reported:crop_code:130', 'missing-id:row:dvc:AGSEC4B.dta:def:5']
+    assert out['PlotAreaPlantedGPS'].tolist() == [0, float(small) * HA, pd.NA, HA]
+    assert out['PlotAreaPlanted'].tolist() == [3 * HA, pd.NA, 4 * HA, pd.NA]
 
 
 @pytest.mark.parametrize('t', ['2005-06', '2011-12', '2015-16'])

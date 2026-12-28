@@ -62,11 +62,10 @@ returns all of them. Plantation trees stay, and so does the code "Other forest t
 * Its form asks "What is the total area of this plot?", where the later forms ask for the area
   planted. The interviewer manuals of 2005-06, 2009-10, 2010-11, 2011-12 and 2019-20 all
   describe the area in the same words, as "the holder's estimates of the size of the plots".
-* Visit B asked for the area twice. The table has the farmer's estimate, as in every other
-  round. The area by GPS is not served: it is on 12,667 of the 15,408 crop lines. On the plots
-  with both, half of the GPS areas are between 0.52 and 1.26 times the farmer's.
+* Visit B asked for two measurements. `PlotAreaPlanted` keeps the farmer's estimate
+  as in the other rounds. `PlotAreaPlantedGPS` holds the GPS area separately.
 * The harvest has no plot (see the join below).
-* On 558 lines of visit B the crop, the area, the stand and the share are all blank. They are
+* On 558 lines of visit B the crop, both areas, the stand and the share are all blank. They are
   left out, though most of them say whether manure or fertilizer was used. 332 plots have
   no other line, so totals of visit B miss them.
 
@@ -84,6 +83,32 @@ returns all of them. Plantation trees stay, and so does the code "Other forest t
 | 2019-20 | second season of 2018 | first season of 2019 |
 
 To compare 2013-14 with 2015-16, set visit A of the one beside visit B of the other.
+
+### Comparing GPS and farmer areas in Uganda
+
+In 2005-06 visit B, 12,667 of the 15,408 crop lines have a GPS reading, including
+25 without a farmer estimate. The table keeps all 71 recorded zeros and the original
+precision before conversion. The two measurements refer to the same whole plot.
+Keep them separate when calculating totals.
+
+The `known` rows from the example above exclude lines without a plot identifier.
+Of 9,181 identified plots, 7,297 have a GPS reading. The readings disagree across
+crop lines on 144 plots. Farmer estimates disagree on 129 plots, including 67 of
+those 144. To compare the two measures, require exactly one distinct recorded
+value of each on the plot, then keep only positive pairs.
+
+```python
+visit_b = known.xs(('2005-06', 'B'), level=('t', 'season'), drop_level=False)
+by_plot = visit_b.groupby(plot_visit)[['PlotAreaPlanted', 'PlotAreaPlantedGPS']]
+distinct_areas = by_plot.nunique()
+pairs = by_plot.first().loc[distinct_areas.eq(1).all(axis=1)]
+pairs = pairs.loc[pairs.gt(0).all(axis=1)]
+gps_ratio = pairs['PlotAreaPlantedGPS'] / pairs['PlotAreaPlanted']
+gps_ratio.quantile([0.25, 0.5, 0.75])
+```
+
+This leaves 7,043 plots. The median ratio is 0.83 and the middle half lie
+between 0.52 and 1.26.
 
 ## The table
 
@@ -113,11 +138,13 @@ merge would count their harvest once per line.
 | `AreaUnit` | the unit the survey asked in, before conversion: `acres` |
 | `intercropped` | the plot's stand: `True` mixed, `False` pure, `NA` not recorded |
 | `percent_planted` | the crop's share of the plot, in percent |
+| `PlotAreaPlantedGPS` | GPS area of the whole plot in hectares, available only in Uganda 2005-06 visit B |
 
 **The area is in hectares**, and `AreaUnit` names the unit before conversion, both as
 on `plot_features`. The survey asks for acres. To get the recorded acres back, divide
-`PlotAreaPlanted` by 0.404685642. `plot_features` in Uganda describes parcels, which can hold several plots,
-and is about land the household holds or uses. `plantings` is about land under crops.
+`PlotAreaPlanted` or `PlotAreaPlantedGPS` by 0.404685642. In Uganda, `plot_features`
+describes parcels held or used by the household. A parcel can hold several plots.
+`plantings` describes land under crops.
 
 ## Shares
 
@@ -154,6 +181,9 @@ therefore an estimate of a crop's area, and it needs your own choice for the pur
 stands without a share. The table does not serve it.
 
 ## Checks
+
+These checks use the farmer's estimate in `PlotAreaPlanted`. The example above
+checks the GPS readings separately.
 
 The questionnaire says the area should not vary across the crops of a plot. In 2018-19
 and 2019-20 it never does. Before that it does on 1,141 plots, 717 of them in 2009-10 and 2010-11, and on 575 of
