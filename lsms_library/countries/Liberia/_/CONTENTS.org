@@ -197,6 +197,10 @@ This is consistent with the library config: =_/data_scheme.yml= declares
 it (it maps only =v: ea_code=, =weight: hhweight=, =Rural: locality=).  The
 missing =strata= is the survey's, not a config oversight.
 
+The =absent= tag applies to the 2,986 NHFS sample rows from
+=Household/sect1_public.dta= alone. The two HIES waves have no
+=sample= rows and remain unclassified (GH #1577).
+
 **** 2. The weighting domain is three geographic CLUSTERS, not counties
 
 Verbatim, BID s2.6, p. 12:

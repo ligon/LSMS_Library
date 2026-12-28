@@ -255,10 +255,12 @@ apart -- relevant to anyone treating =t= as a single point in time:
   problems and all 31 villages were revisited in July and August of 1997
   to collect village level data." (BID §4, p.11)
 
-So =cluster_features= for =t='1995-97'= describes village conditions
-measured in 1997 (with recall for 1995 and 1988: "Enumerators asked for
-information about two years – 1995 and 1988." -- BID §2.2, p.7), while
-=household_roster= and the household modules are 1995.
+The village revisit collected retrospective information ("Enumerators
+asked for information about two years – 1995 and 1988." -- BID §2.2,
+p.7). Its 31 village records lack a reliable crosswalk to the household
+survey (GH #323 below). The library derives =cluster_features.Region=
+and the 30 village keys in =sample= from the 1995 household file
+=TOTEXP.DTA=. None of its 787 sample rows carries a stratum (GH #1577).
 
 ** Unreconciled household counts
 

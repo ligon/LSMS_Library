@@ -788,6 +788,11 @@ the unpadded strings must be updated.  Measured on a cold private build,
 : household_roster index: (i, t, v, pid); v null in 0 of 19,285 rows
 : household_characteristics index: (t, v, i); 3,621 rows
 
+The 1994 =sample= uses =REG01.DTA= for the segment and =a06= (Rural).
+None of the 3,623 rows carries a stratum. The seven expansion domains
+discussed below remain separate. The =absent= tag covers 1994 alone
+because 1985, 1990 and 1991 have no sample rows (GH #1577).
+
 *** =sample= carries NO weight, and that is a statement about the microdata
 
 REG01's =_weight_= is identically 1 on all 3,623 rows (std 0).  It sits next

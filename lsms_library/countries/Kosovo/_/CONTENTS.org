@@ -162,6 +162,10 @@ above, and the correction is carried by =WEIGHT=.  This is why the
 =2000/Data/= directory carries parallel =R_*= / =U_*= / =Serb_*= community
 files.
 
+The 2,880 rows in =sample= use =psu=, =weight= and =s0i_q09= (Rural)
+from =ID.dta=. The library does not assign =strata= from the twelve
+analysis domains or the separate Serb frame (GH #1577).
+
 ** 2000 -- universe vs. what the weights represent
 
 These come apart, and the difference is not hypothetical.  The design claims

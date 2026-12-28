@@ -1,0 +1,13 @@
+Sampling:
+  '1994':
+    served_strata:
+      holds: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        The sample block in 1994/_/data_info.yml reads REG01.DTA. The
+        wave's mapping.py pads segmento for the cluster key v and decodes
+        a06 as Rural. None of the 3,623 sample rows carries a stratum.
+      note: >-
+        The seven expansion domains discussed in CONTENTS.org do not
+        appear as strata in sample.

@@ -1,0 +1,13 @@
+Sampling:
+  '2000':
+    served_strata:
+      holds: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        The sample block in 2000/_/data_info.yml reads hhid, psu, weight
+        and s0i_q09 (Rural) from ID.dta. None of the 2,880 sample rows
+        carries a stratum.
+      note: >-
+        The twelve analysis domains described in CONTENTS.org do not
+        appear as strata in sample.

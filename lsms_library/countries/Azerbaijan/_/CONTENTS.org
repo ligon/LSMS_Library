@@ -12,20 +12,20 @@ Source: https://doi.org/10.48529/z7ee-4p39
 
 ** Geographic coverage
 
-The microdata exposes only one geographic axis: =inout= in
-=APP1.dta= (the cluster file), encoding settlement type
-(1--3 = various urban; 4 = rural).  Mapped to the canonical =Rural=
-column.
-
-The 1995 SLC microdata does **not** include any region / oblast /
-rayon variable at any grain (verified against APP1.dta, A00.dta,
-HHOPEN.dta).  =cluster_features.Region= is therefore declared
-=optional: true= at country level.
+The earlier geography check covered =APP1.dta=, =A00.dta= and
+=HHOPEN.dta=. It missed =PP.dta=, the source of the 168 PSUs in
+=cluster_features= (GH #530). The wave maps =zone= to =Region= and
+=raion= to =Rayon=. The country scheme still marks =Region= optional.
+=APP1.dta= supplies =inout= (1–3 urban, 4 rural) for the =Rural=
+indicator on a subset of those PSUs.
 
 ** PSU identification
 
-Cluster identifier =v= = =ppid= (primary-place ID, 92 distinct
-values).  Household identifier =i= = =(ppid, hid)=.
+The 2,016 households in =sample= have 168 distinct =ppid= values
+(=v=). Household identifier =i= combines =ppid= and =hid=. The sample
+joins =A00.dta= to =PP.dta= on =ppid= for the weight =w=. Its three
+distinct weights supply no =strata= field (GH #1577). The assignment of
+these weights to the three documented groups remains unchecked here.
 
 * Sampling universe, exclusions and sub-samples
 

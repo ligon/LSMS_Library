@@ -967,6 +967,13 @@ survey year.
 
 Full audit: =slurm_logs/sentinel_audit/FINDINGS_1.7498e100.org=.
 
+* Strata in the three ENV samples (GH #1577)
+
+The =sample= table uses =upm= as a cluster key in =INFORM.DTA= (1997),
+=E03BASE.DTA= (2003) and =02hogar.dta= (2008). None serves a stratum.
+The five study domains in 1997, fifteen inference domains in 2003 and
+indigenous and non-indigenous allocations in 2008 describe the designs.
+
 * 1997 sample weights (GH #2471)
 
 The comment “No household expansion weight is present in this wave” in
