@@ -25,6 +25,9 @@ private_transfers = _leaf.load_callable(
 shocks = _leaf.load_callable(
     _pathlib.Path(__file__).with_name('malawi_shocks.py'), 'experienced_shocks')
 
+employment_screens = _leaf.load_callable(
+    _pathlib.Path(__file__).with_name('malawi_employment_screens.py'), 'employment_screens')
+
 labor = _leaf.load_callable(
     _pathlib.Path(__file__).with_name('malawi_employee_pay.py'), 'labor')
 

@@ -163,6 +163,7 @@ Index Info:
     # declare -- and `plot` is the alias.
     livestock: (t, i, animal)
     people_last7days: (t, v, i, pid)
+    employment_screens: (t, v, i, pid)
     # Preserve the existing GhanaLSS and Uganda Feature order, including
     # the sample cluster and the annual versus weekly job level (GH #2275).
     labor: (i, t, v, pid, job)
@@ -2146,6 +2147,37 @@ Columns:
         filter on the country's own labels.  Nigeria alone serves it (GH #1096);
         see its CONTENTS.org for the labels and for what the rows do not cover.
         Also under `sample`.
+  employment_screens:
+    # GH #2275. Keep each questionnaire's own fields, including the checks
+    # on second jobs. Section presence alone cannot identify a routed skip.
+    OnRoster:
+      type: bool
+      required: true
+      note: >-
+        A person with this key appears in household_roster at this interview.
+        Restrict to True for the roster denominator. False covers both
+        original members absent from the served roster and source-only
+        records, including four 2004-05 Malawi employment forms with
+        a household key and member number but no matching roster line.
+    SectionPresent:
+      type: bool
+      required: true
+      note: >-
+        At least one of the employment sections for the interview has a
+        row for this person, even if the screening questions are blank.
+        See the country notes for individual questions and routing.
+    Section4APresent:
+      type: bool
+      optional: true
+      note: Person has a record in the separately released EHCVM activity file.
+    Section4BPresent:
+      type: bool
+      optional: true
+      note: Person has a record in the separately released EHCVM main employment file.
+    Section4CPresent:
+      type: bool
+      optional: true
+      note: Person has a record in the separately released EHCVM secondary employment file.
   people_last7days:
     # GH #2184 (ruling on #2031, 2026-12-21: type at the source).  The four
     # flags are Boolean in every country that serves them.  Nigeria's build
@@ -4681,6 +4713,10 @@ Feature Vocabulary:
   - community_prices
   - crop_disposition
   - crop_production
+  # Seven panels expose the original work questions by person and visit
+  # (GH #2275). A source can record answers even where labor has no job
+  # row. Assess coverage independently of labor and people_last7days.
+  - employment_screens
   - farm_participation
   - food_acquired
   - food_coping

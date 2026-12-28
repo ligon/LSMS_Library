@@ -65,10 +65,12 @@ def test_every_case_id_goes_through_cs_i(info):
     # Pin all fourteen original declarations by table, including both
     # interview dates and both parts of the cluster table. Each registered
     # income module adds one cross-sectional cover (#2275, #2276).
+    # The employment screens use both the roster and the work module.
     expected = Counter(
         sample=1, interview_date=2, cluster_features=2, subjective_well_being=1,
         food_security=1, household_roster=1, individual_education=1,
         consumption=1, housing=1, shocks=1, assets=1, household_residence=1,
+        employment_screens=2,
     )
     scheme = yaml.safe_load((MALAWI / '_' / 'data_scheme.yml').read_text())
     expected.update({'labor', 'private_transfers'}.intersection(scheme['Data Scheme']))

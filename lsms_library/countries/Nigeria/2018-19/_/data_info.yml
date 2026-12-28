@@ -114,6 +114,67 @@ shocks:
         _fu_year_2019: s15aq3c
         _fu_other: s15aq7_os
 
+employment_screens:
+    # GH #2275. Both files must match on interview, household and person.
+    # Keep the same payload used by household_roster before its all-blank cut.
+    dfs: [screen_members, work_questions]
+    merge_on: [i, pid]
+    merge_how: outer
+    final_index: [t, i, pid]
+    screen_members:
+        file:
+            - sect1_plantingw4.dta:
+                t: '2018Q3'
+                _roster_age: s1q6
+                _roster_year: s1q7_year
+            - sect1_harvestw4.dta:
+                t: '2019Q1'
+                _roster_age: s1q4
+                _roster_day: s1q6_day
+                _roster_month: s1q6_month
+                _roster_year: s1q6_year
+        idxvars: {t: hhid, i: hhid, pid: indiv}
+        myvars:
+            _native_member: indiv
+            _roster_sex: s1q2
+            _roster_relation: s1q3
+    work_questions:
+        converted_categoricals: false
+        file:
+            - sect3_plantingw4.dta:
+                t: '2018Q3'
+                NG_s3q10: s3q10
+                NG_s3q11a: s3q11a
+                NG_s3q11b: s3q11b
+            - sect3a_harvestw4.dta:
+                t: '2019Q1'
+                NG_s3q8b1: s3q8b1
+                NG_s3q8b2: s3q8b2
+                NG_s3q8f: s3q8f
+                NG_s3q8g: s3q8g
+                NG_s3q10c: s3q10c
+                NG_s3q10e: s3q10e
+                NG_s3q10f: s3q10f
+                NG_s3q10g: s3q10g
+        idxvars: {t: hhid, i: hhid, pid: indiv}
+        myvars:
+            _section_member: indiv
+            NG_s3q1: s3q1
+            NG_s3q4: s3q4
+            NG_s3q5: s3q5
+            NG_s3q5c: s3q5c
+            NG_s3q6: s3q6
+            NG_s3q7a: s3q7a
+            NG_s3q7: s3q7
+            NG_s3q8a: s3q8a
+            NG_s3q8b: s3q8b
+            NG_s3q8c: s3q8c
+            NG_s3q8d: s3q8d
+            NG_s3q8e: s3q8e
+            NG_s3q12b1: s3q12b1
+            NG_s3q15b1: s3q15b1
+            NG_s3q23: s3q23
+
 labor:
     # Section 3. The last payment can be an expected payment (GH #2275).
     file:

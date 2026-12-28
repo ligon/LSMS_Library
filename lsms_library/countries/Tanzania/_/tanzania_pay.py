@@ -1,4 +1,4 @@
-"""Tanzania NPS section E wage jobs (#2275). See CONTENTS.org for routing.
+"""Tanzania NPS section E work questions and wage jobs (#2275). See CONTENTS.org for routing.
 
 UPD already contains both 2014–15 samples. Expand only the wage slots
 present on the form. The main job's lookback and the period of its last
@@ -205,20 +205,88 @@ def _job(people, wave, secondary):
     return out.set_index('job', append=True)
 
 
-def labor(source, folder):
-    """Expand main and secondary wage questions under the roster's person key."""
-    missing = set(source_columns(folder)) - set(source)
-    if missing:
-        raise TanzaniaLaborError(f'Tanzania/labor: missing source columns {sorted(missing)}')
+def _people(source, folder, table, section):
+    """Use the same round, household and person key for screens and jobs."""
     hh, person = _KEYS[folder]
     waves = source['round'].map(_UPD) if folder == '2008-15' else folder
     people = source.assign(t=waves, i=source[hh].map(format_id), pid=source[person].map(format_id))
     keys = ['t', 'i', 'pid']
     invalid = people[keys].isna() | people[keys].isin(['', '.'])
     if invalid.any().any() or people.duplicated(keys).any():
-        raise TanzaniaLaborError('Tanzania/labor: expected one section E row per identified person')
+        raise TanzaniaLaborError(f'Tanzania/{table}: expected one section {section} row per identified person')
+    return people.set_index(keys)
+
+
+# Section B in the two later rosters retains a person when at least one
+# of Sex, Age, Relationship or MonthsAway is present (wave data_info.yml).
+_ROSTER_ITEMS = ['hh_b02', 'hh_b04', 'hh_b05', 'hh_b10']
+_QUESTIONS = {
+    'E': ['he_' + q for q in (
+        '01 02 04 05 06 07 08 09 10 11 12 15 17 18 19 20 21 22 23 24 25 26 '
+        '30 31 33 34 36_1 36_2 37 38 39 46 49 61 62 68 71 82 83 91 92 '
+        '112 113 115 116 118 119 120 121 126 127 130'
+    ).split()],
+    'E1': ['hh_e' + q for q in (
+        '01_1 01 03 05 06a 07 09 10 11 12 12a 13 15 16 17 18 19 20 22 25 '
+        '26 28 33 36 45 49 52 58 59'
+    ).split()],
+    'E2': ['hh_e' + q for q in '201_1 201 203 204 205 206'.split()],
+}
+
+
+def _screen_items(folder, section):
+    if section == 'B':
+        return [] if folder == '2008-15' else _ROSTER_ITEMS
+    items = _QUESTIONS[section]
+    if folder == '2019-20':
+        items = [q for q in items if q not in ('hh_e06a', 'hh_e12a')]
+    return items
+
+
+def screen_columns(folder, section):
+    """Read only the link, roster evidence and activity or routing codes."""
+    keys = list(_KEYS[folder])
+    if folder == '2008-15':
+        keys.append('round')
+    return keys + _screen_items(folder, section)
+
+
+def employment_screens(folder, **sections):
+    """Join native Section E records to B before the sample and panel joins.
+
+    E1 and E2 have separate questions, including two age checks. Test
+    presence on the union of their person keys before aligning the answers
+    to B, so even an entirely blank form is distinguished from no record.
+    """
+    forms = ('E',) if folder == '2008-15' else ('E1', 'E2')
+
+    def section(name):
+        people = _people(sections[name], folder, 'employment_screens', name)
+        return people[_screen_items(folder, name)]
+
+    roster = section('B')
+    answers = pd.concat([section(name) for name in forms], axis=1, verify_integrity=True)
+    if not answers.index.isin(roster.index).all():
+        raise TanzaniaLaborError('Tanzania/employment_screens: Section E person missing from B')
+    result = pd.DataFrame(index=roster.index)
+    result['OnRoster'] = True if folder == '2008-15' else roster.notna().any(axis=1)
+    result['SectionPresent'] = result.index.isin(answers.index)
+    result = result.loc[result.OnRoster | result.SectionPresent]
+    # The pooled script cache also serves individual rounds. Keep a cold
+    # single-round request identical, with unasked questions left missing.
+    questions = [q for group in _QUESTIONS.values() for q in group]
+    codes = answers.reindex(columns=questions).astype('Int64').add_prefix('TZ_')
+    return result.join(codes, validate='one_to_one')
+
+
+def labor(source, folder):
+    """Expand main and secondary wage questions under the roster's person key."""
+    missing = set(source_columns(folder)) - set(source)
+    if missing:
+        raise TanzaniaLaborError(f'Tanzania/labor: missing source columns {sorted(missing)}')
+    people = _people(source, folder, 'labor', 'E')
     jobs = []
-    for wave, group in people.set_index(keys).groupby(level='t', sort=False):
+    for wave, group in people.groupby(level='t', sort=False):
         jobs.append(_job(group, wave, secondary=False))
         if wave in _SECOND:
             jobs.append(_job(group, wave, secondary=True))

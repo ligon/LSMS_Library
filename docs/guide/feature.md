@@ -160,6 +160,13 @@ Other transforms have their own documented grouping and joining contracts.
 
 ### Employee pay by job
 
+Use [`employment_screens`](job-screens.md)
+to distinguish a recorded No, a blank answer and a person absent from
+the employment form. `Country` and `Feature` return one row per person and
+interview. Restrict to `OnRoster` for the roster denominator. Check each
+job separately. In Malawi, some people reported a paid second job after
+answering No to the main job question.
+
 `labor` keeps the household, person, interview and job together. In Ethiopia
 the interview covers jobs held in the past twelve months. `Earnings`
 reports the **last wage payment** where known. Its period can be a day
@@ -283,15 +290,20 @@ question's reference period.
   of household businesses, stay in the nonemployee columns. The
   general seven-day work answer can be Yes on these jobs.
 
-Check each additional payment separately. Only 2018Q3 asks specifically
-about payment in kind (`InKindPay`). Other visits ask about allowances
-including goods and services (`OtherPay`). Each reported period has
-a count of one. Missing periods stay blank. In 2023Q3, 106 additional
+Only 2018Q3 separates the last payment in kind (`InKindPay`) from
+the last cash payment. Other main and second job questions can include
+goods or services in a broader allowance or additional payment
+(`OtherPay`). The 2016Q1 annual job has no additional pay question.
+Check each payment's period separately. Each reported period has a
+count of one. Missing periods stay blank. In 2023Q3, 106 additional
 payments have Q49b code 6, a quarter of **four months** in the file and
 **three months** on the form. The unit label preserves both descriptions.
 The 55 harvest answers agree with the form. No interval is converted.
-Nigeria's visit notes in `_/CONTENTS.org` show how to retrieve the
-original screens for all members.
+The [Nigeria example](job-screens.md#nigeria) retrieves the original
+screens for each employment record and identifies roster members with
+no such record. For the first two waves read `PayScreen` and
+`NoPayReasonCode` alongside the response for each payment. A blank in
+a payment column can follow an explicit No.
 
 Amounts are native to each survey. Ethiopia supplies `Currency='ETB'`.
 GhanaLSS and Uganda leave this column blank in a mixed result. The units

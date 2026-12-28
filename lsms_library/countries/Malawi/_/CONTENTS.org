@@ -9367,10 +9367,15 @@ The seven-day hours below still include it.
 
 *Which job.* E18 is the main wage screen in 2004-05 and 2010-11. From
 2013-14 the direct answer is E06_4. E18 in the 2013 file is an enumerator
-check. Among 17 affirmative answers, 15 checks say No and two checks
-are blank. Three 2016-17 panel members report No and give both an
-employer and a positive wage. Keep these 20 conflicts. E32 opens the
-second job. A Yes, an employer or a positive payment identifies an
+check. Of 1,399 Yes answers in 2013-14, 1,382 have a matching check,
+15 checks say No and two checks are blank. Three 2016-17 panel members
+report No and give both an employer and a positive wage.
+=JobScreenConflict= marks the 17 discrepant checks and these three
+wages after No. In 2010-11, 12 people with a main No reported a paid
+second job with its own supporting answers. See =docs/guide/job-screens.md=
+for the roster comparison and skip patterns.
+
+E32 opens the second job. A Yes, an employer or a positive payment identifies an
 employee by inference. Seven other rows have only occupation, industry
 or work details and keep unknown status. An apprenticeship flag is
 separate. Payments to the employer for training are outflows.
@@ -9398,6 +9403,154 @@ As for the roster, IHS6 owns the 815 repeated interviews. See the
 household questionnaires on PDF pp.14–15 (2004), 18–22 (2010), 17
 and 19–24 (2013), 15 and 19–24 (2016), 16 and 23–28 (2019), 18 and
 23–28 (2024) and the IHS6 household enumerator manual, p.50.
+
+* 2026-12-28 -- Malawi employment questions and roster coverage (GH #2275)
+
+=employment_screens= joins Modules B and E by current member number
+within each interview. =OnRoster= marks a B line and =SectionPresent=
+an E line, including a line with no answers. Restrict to =OnRoster= for
+the roster denominator. Neither flag establishes work, eligibility or pay.
+Use =labor= for jobs. Every one of its 20,180 rows matches a person on
+both sides of this join. Those jobs correspond to 19,930 person records,
+counting each interview separately.
+
+| Round   | B rows | E rows | B only | E only | Annual wage question | Main Yes | Second Yes | Household form PDF pages |
+|---------+--------+--------+--------+--------+----------------------+----------+------------+--------------------------|
+| 2004-05 |  52707 |  52702 |      9 |      4 | MW_e18               |     3961 |     absent |                    13–15 |
+| 2010-11 |  56409 |  56218 |    191 |      0 | MW_hh_e18            |     3438 |         60 |                    17–24 |
+| 2013-14 |  20220 |  20219 |      1 |      0 | MW_hh_e06_4          |     1399 |         35 |                    17–26 |
+| 2016-17 |  66151 |  66151 |      0 |      0 | MW_hh_e06_4          |     3748 |         59 |                    15–26 |
+| 2019-20 |  65125 |  65125 |      0 |      0 | MW_hh_e06_4          |     3883 |         50 |                    16–31 |
+| 2024-25 |  64386 |  64386 |      0 |      0 | MW_hh_e06_4          |     3477 |         58 |                    18–31 |
+
+** Matching the releases
+
+In 2004-05 =sec_b.dta= and =sec_e.dta= use =case_id= and =memid=.
+Four E lines have a valid household, a distinct positive member number
+and no matching member in B, C, D, F, AD or =ihs2_individ.dta=.
+Three contain five No codes in all, two on E18 and one each on E16,
+E17 and E29. The fourth has no answer. Keep the four with
+=OnRoster=False= and =SectionPresent=True= under the 28 December
+ruling. There is no basis to assign them to one of the nine unmatched
+B lines, infer a job or add them to the roster.
+
+In 2010-11 use =Full_Sample/Household/hh_mod_{b,e}.dta= on
+=case_id= and =id_code=. All E answers here agree on the 15,406
+shared lines in =Panel/Household/hh_mod_e.dta=. The panel has 191
+extra lines with all these answers and the E visit blank. These people
+are in B, six at Visit 1 and 185 at Visit 2. All 15,597 panel B lines
+agree on age, visit and sample group. The full release also includes
+231 E lines in panel households absent from the panel file.
+
+In 2013-14 use =HH_MOD_{B,E}_13.dta= on =y2_hhid= and =hh_b01= or
+=hh_e01=. From 2016-17 use =Cross_Sectional/hh_mod_{b,e}.dta=
+(upper-case stems in 2019-20) on =case_id= and =pid= (=PID= from
+2019-20), with the usual =cs-17-=, =cs-19-= or =cs-24-= prefix.
+Use =Panel/hh_mod_{b,e}_{16,19,24}.dta= on =y3_hhid=, =y4_hhid= or
+=y5_hhid= and =id_code=. The panel =PID= tracks a person over time.
+In =Panel/hh_mod_a_filt_24.dta= blank =y4_hhid= identifies 815
+interviews also in IHS6. Their 3,575 person lines agree on B age and
+each of these E answers. Keep the IHS6 copy and the other 8,475 panel
+lines. =SampleComponent= follows =labor=, with IHS for the full
+2010-11 release and IHPS for 2013-14.
+
+** Roster, visit and age evidence
+
+=MW_b05a= in 2004-05 and =MW_hh_b05a= thereafter give age in completed
+years. =MW_hh_b06_3a= is the separate second age in 2013-14 and the
+2016-17 panel. It supplies age for 121 and 934 people respectively where
+the first is blank. The two answers remain separate here. =MW_hhmember=
+preserves the producer's household membership indicator on the 2013-14
+and later panel rosters. =OnRoster= is true even for an explicit zero.
+
+=MW_B_visit= and =MW_B_qx_type= give the 2010-11 roster visit and
+sample group. =Visit= is the E visit. The 2013-14 through 2019-20
+panels have =MW_B_interview_status= in B and =InterviewStatusCode= and
+=QuestionnaireType= in E. The latter carries the panel group code.
+Interview status alone cannot establish when somebody answered a question.
+
+** Work questions
+
+The table adds =MW_= to native question names. Read E18 below as
+=MW_e18= in 2004-05 or =MW_hh_e18= in later releases, and likewise for
+other items. Yes is 1 and No is 2 on binary questions. Blank codes
+stay missing. A blank may reflect routing, a missing answer or the
+absence of that item from a release. These are the items available.
+
+- *Age and reporting.* Section E starts at age five. E02 in 2004-05
+  through 2013-14 is the under-five exclusion mark. Keep both =X= and
+  the 87 lower-case =x= marks in 2004-05. An empty mark is blank.
+  In 2010-11 all 9,070 marked lines have a main wage No. From 2010-11
+  E03 records self-reporting. The identity of a proxy stays out.
+- *Last seven days.* In 2004-05 E08–E12 give hours in agriculture,
+  running a business, helping in a business, ganyu and wage work. From
+  2010-11 E07–E11 follow that order and E12 is unpaid apprenticeship.
+  From 2016-17 E07a/b/c split farming, livestock and fishing. Preserve
+  fractions, zeros and even the nine cells above 168 hours. E13 is a
+  recorded interviewer check against E08–E12 in 2004-05, E07–E11 in
+  2010-11 and E07–E12 in 2013-14. Later files omit the check. E13_1a/b
+  rank two activities by time from 2013-14. Since 2010-11, 1,067 annual
+  wage No answers occur with positive wage hours on E11.
+- *Annual activity.* The reference is the past 12 months. In
+  2013-14 E06_1–E06_6 ask separately about
+  household agriculture, running a nonfarm business, helping in one,
+  wage work, unpaid apprenticeship and ganyu. E06_7 checks for any Yes.
+  Later releases split E06_1 into E06_1a/b/c for farming, livestock and
+  fishing, retain E06_2–E06_6 and omit the check. E06_8a/b rank two
+  annual activities from 2013-14. The 2024-25 E06_8__6 through E06_8__13
+  fields repeat the two positions and agree throughout.
+- *Activity codes.* In the weekly rankings and through 2019-20 in the
+  annual rankings, 1–5 mean wage work excluding ganyu, nonfarm household
+  business, unpaid agricultural work, unpaid apprenticeship and ganyu.
+  The 2024-25 annual list changes. Code 1 is paid employment, 2–3 nonfarm
+  self-employment with or without employees, 4–6 own fishing, crops or
+  livestock, 7 cooperative membership, 8 unpaid nonfarm family work,
+  9–11 unpaid family fishing, crops or livestock, 12 other statuses
+  including interns and apprentices, and 13 ganyu.
+- *Annual jobs.* In 2004-05 E18 asks about wage work and E29 about
+  ganyu. In 2010-11 E18 still asks about wage work, E46 asks about
+  unpaid apprenticeship and E55 about ganyu. In 2013-14 those three
+  fields instead record checks of E06_4, E06_5 and E06_6. E46 and
+  E55 disagree with 7 and 79 answered items respectively. Only the
+  direct fields are available thereafter. From 2010-11 E32 asks about
+  a second wage job, E29 and E43 identify apprenticeships on the two
+  wage jobs and E60 asks about exchange labour. The 2010-11 E60 file
+  label mentions work on another farm while the form asks about unpaid
+  exchange work for other households (PDF p.24).
+- *E32 routing.* The 2010-11 form sends E18 No to E46. Of those No
+  codes, 9,689 have a blank E32 consistent with that skip, 43,079 have
+  E32 No and 12 have E32 Yes with paid jobs. From 2013-14 the printed
+  route uses the E18 check. Where that check is unavailable E06_4 can
+  suggest an expected route, without proving whether the interview
+  followed it.
+- *Absence and search.* E14 asks about a job or activity to return to
+  after a week without work. E15 records the reason for absence. Its
+  codes change in 2019-20, when 1 changes from being on leave to
+  waiting to begin a job or business. Through 2016-17 E16 asks about
+  search over four weeks and E17 about accepting an offer. From
+  2019-20 E15_1–E15_4 cover return within three months,
+  offseason work, family agriculture and its product purpose. E07a_1
+  separately records product purpose for current activity. Of 37,416
+  positive E07a hours answers in these rounds, 37,415 have E07a_1.
+  E15_4 has 2,570 answers. Both use 1–4 for sale only, mainly sale,
+  mainly family use or family use only.
+  The 2019-20 PDF asks about individual crops on pp.17–18 while the
+  files have one E07a_1 field. Do not assign it to a particular crop.
+  The 2024-25 form prints E07_1a and includes farming, livestock and
+  fishing together on p.19.
+- *From 2019-20.* E17_1/2 distinguish looking for paid work and trying
+  to start a business during the past four weeks. E17_3/4 give method
+  and duration, E17_5 current desire to work, E17_6 a reason for no
+  search, E17_7/8 availability last week and in the next two weeks,
+  E17_9 a reason for unavailability and E17_10 current activity. All
+  668 E17_5 and 572 E17_6 answers occur with a Yes on E17_1 or E17_2,
+  despite E17_6 asking about lack of search (PDF pp.20–22). E66 asks
+  about seeking additional paid work in the past four weeks, E67 about
+  wanting more hours, E68 about availability within two weeks and
+  E70/71 about wanting a change and why.
+- *Unlabelled codes.* Retain one E29 zero in 2004-05, two E03 zeros
+  in 2010-11, two E16 fives each in 2010-11 and 2013-14, and two
+  E06_8b zeros in 2013-14. No common meaning has been assigned to them.
 
 * 2026-12-11 -- 2024-25 people_last7days: Module E 7-day hours (GH #1275, R25 a)
 

@@ -144,6 +144,66 @@ cluster_features:
         - v
         - i
 
+employment_screens:
+    # Join the native roster and work section on current member lines.
+    dfs: [roster_keys, work_questions]
+    merge_on: [i, pid]
+    merge_how: outer
+    final_index: [t, i, pid]
+    roster_keys:
+        file: HH_MOD_B_13.dta
+        converted_categoricals: false
+        idxvars:
+            i: y2_hhid
+            pid: hh_b01
+        myvars:
+            _roster_member: hh_b01
+            MW_hh_b05a: hh_b05a
+            MW_hh_b06_3a: hh_b06_3a
+            MW_hhmember: hhmember
+            MW_B_interview_status: interview_status
+    work_questions:
+        file: HH_MOD_E_13.dta
+        converted_categoricals: false
+        idxvars:
+            i: y2_hhid
+            pid: hh_e01
+        myvars:
+            _section_member: hh_e01
+            QuestionnaireType: qx_type
+            InterviewStatusCode: interview_status
+            MW_hh_e02: hh_e02
+            MW_hh_e03: hh_e03
+            MW_hh_e06_1: hh_e06_1
+            MW_hh_e06_2: hh_e06_2
+            MW_hh_e06_3: hh_e06_3
+            MW_hh_e06_4: hh_e06_4
+            MW_hh_e06_5: hh_e06_5
+            MW_hh_e06_6: hh_e06_6
+            MW_hh_e06_7: hh_e06_7
+            MW_hh_e06_8a: hh_e06_8a
+            MW_hh_e06_8b: hh_e06_8b
+            MW_hh_e07: hh_e07
+            MW_hh_e08: hh_e08
+            MW_hh_e09: hh_e09
+            MW_hh_e10: hh_e10
+            MW_hh_e11: hh_e11
+            MW_hh_e12: hh_e12
+            MW_hh_e13: hh_e13
+            MW_hh_e13_1a: hh_e13_1a
+            MW_hh_e13_1b: hh_e13_1b
+            MW_hh_e14: hh_e14
+            MW_hh_e15: hh_e15
+            MW_hh_e16: hh_e16
+            MW_hh_e17: hh_e17
+            MW_hh_e18: hh_e18
+            MW_hh_e29: hh_e29
+            MW_hh_e32: hh_e32
+            MW_hh_e43: hh_e43
+            MW_hh_e46: hh_e46
+            MW_hh_e55: hh_e55
+            MW_hh_e60: hh_e60
+
 labor:
     # Annual wage jobs and their payment periods (GH #2275).
     file: HH_MOD_E_13.dta

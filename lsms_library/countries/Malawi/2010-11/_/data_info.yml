@@ -213,6 +213,53 @@ subjective_well_being:
         Neighbors Step: hh_t06
         Friends Step: hh_t07
 
+employment_screens:
+    # Join the native roster and work section on current member lines.
+    dfs: [roster_keys, work_questions]
+    merge_on: [i, pid]
+    merge_how: outer
+    final_index: [t, i, pid]
+    roster_keys:
+        file: Full_Sample/Household/hh_mod_b.dta
+        converted_categoricals: false
+        idxvars:
+            i: case_id
+            pid: id_code
+        myvars:
+            _roster_member: id_code
+            MW_hh_b05a: hh_b05a
+            MW_B_visit: visit
+            MW_B_qx_type: qx_type
+    work_questions:
+        file: Full_Sample/Household/hh_mod_e.dta
+        converted_categoricals: false
+        idxvars:
+            i: case_id
+            pid: id_code
+        myvars:
+            _section_member: id_code
+            Visit: visit
+            MW_hh_e02: hh_e02
+            MW_hh_e03: hh_e03
+            MW_hh_e07: hh_e07
+            MW_hh_e08: hh_e08
+            MW_hh_e09: hh_e09
+            MW_hh_e10: hh_e10
+            MW_hh_e11: hh_e11
+            MW_hh_e12: hh_e12
+            MW_hh_e13: hh_e13
+            MW_hh_e14: hh_e14
+            MW_hh_e15: hh_e15
+            MW_hh_e16: hh_e16
+            MW_hh_e17: hh_e17
+            MW_hh_e18: hh_e18
+            MW_hh_e29: hh_e29
+            MW_hh_e32: hh_e32
+            MW_hh_e43: hh_e43
+            MW_hh_e46: hh_e46
+            MW_hh_e55: hh_e55
+            MW_hh_e60: hh_e60
+
 labor:
     # Annual wage jobs and their payment periods (GH #2275).
     file: Full_Sample/Household/hh_mod_e.dta

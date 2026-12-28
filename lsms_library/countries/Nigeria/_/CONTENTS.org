@@ -4915,6 +4915,187 @@ is only what a public release ships.  Togo's =Data1/= was read by hand.  Evidenc
   =interview_status= (panel and visit pattern), Albania =OUTCOME= / =m1_q24=
   (individuals).
 
+* 2026-12-28 -- Employment questions for each person and visit (GH #2275)
+
+=Country('Nigeria').employment_screens()= keeps 287,631 person-visits
+across the five GHS-Panel waves. It excludes NLSS. Use =OnRoster= to
+select exactly the 287,630 rows of =household_roster()=. For the
+employment section use =SectionPresent=, even when all the selected
+answers are blank. Keep =i=, =t=, =v= and =pid= together when linking
+to =labor()=. Keep =country= as well with =Feature('employment_screens')=.
+The two visits in each folder have different =t= values.
+
+The Section 1 file (=sect1_= followed by the visit suffix below)
+supplies the original member key. The roster scripts drop a row
+when sex, relationship, age and the selected birth fields are all
+blank, also checking housing membership in W2. That drops 13,713 of
+301,343 native rows, including former members in W4 and W5. The 11
+dropped in 2011Q1 have no work record. One dropped in 2012Q3 has a
+work record and a main job without pay information. Retain it here
+with =OnRoster= false. Every work record links to a native member.
+See #2023 for the treatment of people who left the household.
+
+| Visit  | Household form pages | Work file stem    | Roster | Work rows | Roster only | Work rows with all selected items blank |
+|--------+----------------------+-------------------+--------+-----------+-------------+-----------------------------------------|
+| 2010Q3 | 13–18                | sect3_plantingw1  | 27588  | 23284     | 4304        | 11                                      |
+| 2011Q1 | 22–27                | sect3a_harvestw1  | 28281  | 23261     | 5020        | 278                                     |
+| 2012Q3 | 16–21                | sect3a_plantingw2 | 29314  | 26529     | 2786        | 105                                     |
+| 2013Q1 | 21–26                | sect3a_harvestw2  | 30234  | 27272     | 2962        | 3493                                    |
+| 2015Q3 | 12–18                | sect3_plantingw3  | 32139  | 26735     | 5404        | 0                                       |
+| 2016Q1 | 17–25                | sect3_harvestw3   | 32827  | 26176     | 6651        | 0                                       |
+| 2018Q3 | 10–16                | sect3_plantingw4  | 27607  | 27607     | 0           | 0                                       |
+| 2019Q1 | 18–26                | sect3a_harvestw4  | 26557  | 26557     | 0           | 0                                       |
+| 2023Q3 | 51–61                | sect4a_plantingw5 | 27421  | 27421     | 0           | 0                                       |
+| 2024Q1 | 51–61                | sect4a_harvestw5  | 25662  | 25662     | 0           | 0                                       |
+
+Of 221,195 roster records without a retained job, 27,127 lack a
+work section row. Among the others, the seven-day outside-work answer
+is Yes on 146, No on 168,144 and blank on 25,778. A blank may reflect
+a skip, a missing answer or an item absent at that visit. Avoid
+imputing zero pay from a blank or a missing job. For each job's period, status and
+amount use =labor()=. The age-filtered =people_last7days()= series
+uses one visit per wave.
+
+** Item list by visit
+
+The column name is =NG_= plus the released variable, such as
+=NG_s3q12b1=. Combine the indicated stem with each suffix below.
+Only the listed items apply at each visit. A wave selection includes
+the fields of the two forms in each requested folder. A variable can
+serve another purpose on a companion form. For example, =s3aq3= is
+an own-account work question at harvest and a respondent ID at W2
+planting. We read it only at harvest. Binary answers use
+1 for Yes and 2 for No. Codes in the release survive even when the
+answers disagree or follow a printed skip.
+
+| Visit          | Stem | Suffixes                                                                                                                    |
+|----------------+------+-----------------------------------------------------------------------------------------------------------------------------|
+| 2010Q3         | s3q  | 1 4 5 6 7 8 10 12a 12b 19 20 22 24 31 32 34                                                                                 |
+| 2011Q1, 2013Q1 | s3aq | 1 2 3 4 5 7 9a 9b 16 17 19 21 28 29 31                                                                                      |
+| 2012Q3         | s3aq | 1 4 5 6 7 8 10 12a 12b 19 20 23 25 32 33 36                                                                                 |
+| 2015Q3         | s3q  | 1 4 5 6 7 8 10 12b1 15b1 23 25 28b1 36                                                                                      |
+| 2016Q1         | s3q  | 1 4 5 6 7 8 10 12b1 15b1 23 25 28b1 36 41 42                                                                                |
+| 2018Q3         | s3q  | 1 4 5 5c 6 7 7a 8a 8b 8c 8d 8e 10 11a 11b 12b1 15b1 23                                                                      |
+| 2019Q1         | s3q  | 1 4 5 5c 6 7 7a 8a 8b 8b1 8b2 8c 8d 8e 8f 8g 10c 10e 10f 10g 12b1 15b1 23                                                   |
+| 2023Q3, 2024Q1 | s4aq | 1 4 6 8 10 11 13a 13b 13c 14 15 16 18 19a 19b 19c 20 21 22 22a 22b 23 24 25 26 27a 27b 27c 28 29 32 34 35 37 38 42 48 51 53 |
+
+** W1–2, main and second jobs
+
+At planting Q1 checks age five. Q4–6 ask about work outside the
+household, on a household farm or on one's own account in the past
+seven days. Q7 checks for any Yes, Q8 asks about seeking work and
+Q10 about availability that week. At harvest the age threshold is an
+instruction and the corresponding work items are Q1–3, Q4, Q5 and Q7.
+Use the recorded answers regardless of the age in the roster.
+
+A No at Q7 (harvest Q4) can route through last work for pay, profit or
+gain at Q12a/b (harvest Q9a/b). Keep month and year separately. Months
+1–12 run from January through December. The released labels for 0
+read “Leave Bank” or “Leave Blank”. The 2013Q1 file contains 13 without
+the label for more than twelve months found in 2011Q1. Keep 13, 99
+and the recorded year codes without constructing dates. The planting
+question allows the most recent job. Q24 in 2010Q3, Q25 in 2012Q3
+and Q21 at harvest ask about the second job.
+
+For receipt, the reason for no pay and in-kind payments or allowances,
+use these triplets in that order.
+
+| Visit         | Main     | Second   |
+|---------------+----------+----------|
+| 2010Q3        | 19 20 22 | 31 32 34 |
+| 2012Q3        | 19 20 23 | 32 33 36 |
+| Both harvests | 16 17 19 | 28 29 31 |
+
+Reasons 1–7 are awaiting first payment, unpaid family work,
+apprenticeship or unpaid traineeship, paying off debt, payment on
+completion, employer arrears and Other. One 2011Q1 Q17 code 0 lacks
+a label. See the payment rules below.
+
+** W3, separate weekly and annual checks
+
+Q1 and Q4–8, Q10 follow the W1 planting sequence. Q7 Yes leads to
+Q12b1. A No can skip it. Q12b1 directly asks about weekly paid work
+at planting and checks Q4 at harvest. At planting, eight Q4 Yes
+answers have Q12b1 No and one Q4 No has Q12b1 Yes. Four people
+report pay with Q12b1 blank. Q25 asks about a second wage job that
+week. Q15b1 and Q28b1 ask about apprenticeship on each job, Q23 and
+Q36 about in-kind pay or allowances.
+
+Only 2016Q1 asks Q41 (check of Q12b1) and Q42 (wage work over the
+past twelve months). Q41 Yes routes past Q42, which is blank on all
+1,369 such records. After Q41 No, Q42 has 94 Yes, 21,705 No and 12
+blanks. Keep the 2,996 records with both checks blank separate too.
+
+** W4, training and work during an absence
+
+Q1 checks age five. Q4–6 ask about outside, farm and own-account
+work that week. Q7a distinguishes formal training (1), informal
+training (2) and No (3). The planting Q7 check on p. 11 covers Q4–6.
+At harvest p. 19 it includes Q7a. All 328 people recording training
+alone at planting have Q7 No, and all 433 at harvest have Q7 Yes.
+Q12b1 checks Q4. In 2019Q1 all 3,256 blank checks have Q1 No. At
+planting seven blank checks follow Q1 Yes. Q15b1 asks about the
+particular wage job being an apprenticeship. Q23 covers in-kind pay
+at planting, and allowances including other forms of payment over
+the past year at harvest.
+
+Q8a–d cover a job to return to, reason for absence, household farm
+activity and intended output use. Q8b codes 1–8 cover leave, illness,
+temporary closure, industrial dispute, shift arrangements, seasonal
+work, Other and pregnancy. Q5c and Q8d distinguish sale or barter
+only (1), mainly sale (2), mainly household use (3) and only household
+use (4). Harvest Q8b1 and Q8b2 ask about return within three months
+and off-season activity. Planting Q8e asks about job or business
+search in the past four weeks. Harvest Q8e checks subsistence farming,
+Q8f asks about search and Q8g about wanting work. Use Q10, Q11a and
+Q11b at planting, Q10c, Q10e and Q10f at harvest for availability last
+week, wanting work and starting within two weeks. Q10g gives the
+current activity codes described with W5 below.
+
+** W5, follow-up questions and temporary absence
+
+Q1 checks age five. Q4 asks about outside work for cash or in-kind
+payment in the past seven days, including paid apprentices. Q6/8
+separate operating and helping in a household business, Q10/11 working
+and helping in household agriculture. Q14 checks for any Yes. Q15/16
+probe other income-generating work and help with a household member's
+activity. Q18 checks for agriculture on that route. Q20 concerns
+production for household use. Q21 distinguishes no work (1), family
+farm only (2) and market farming, wage or nonfarm business work (3).
+
+After Q21 code 1, Q22a asks about absence from paid work and Q22b
+about an unpaid household business job to return to. Keep =s4aq22=
+separately. Despite its “did not work” label it is Yes on only 208
+planting and 321 harvest records. Among people recording code 1, 125
+and 118 have a main job, all with Q22a or Q22b Yes. Three Q21 code 3
+records across the two visits have no job slot.
+
+Q23 reasons for absence are starting a new job or business (1), off
+season (2), work arrangements (3), vacation (4), illness (5), parental
+leave (6), training (7), personal duties (8), a temporary interruption
+(9), weather (10), industrial dispute (11), long-term disability (12)
+or Other (96). Q24–26 ask about return within three months, off-season
+work and agriculture. For the three agricultural routes Q13, Q19 and
+Q27, part a covers intended sale (1), both sale and home use (2) or
+home use only (3). Part b places the share sold below a quarter (1),
+at a quarter (2), half (3), three quarters (4) or above (5). Part c
+records mainly sold (1), mainly kept (2) or exactly half (3).
+
+Q28–29 cover looking for paid work or starting a business in the past
+four weeks. Q32 asks about wanting work. Q34–35 concern ability to
+start last week or within two weeks. Q37 records present activity.
+As for W4 harvest Q10g, codes 1–7 mean study or training, household
+duties, farming for home use, retirement, long-term illness or
+disability, volunteering and leisure. W5 also has doing nothing (8)
+and Other (96).
+
+Q38 asks about multiple jobs, with 1,512 and 851 Yes answers. Q42
+codes on the main job are own business or farm (1), household or
+family enterprise (2), employee (3), apprentice or intern (4) and
+helping a family member working elsewhere (5). Q48 asks about other
+payments. Q51 checks for employee or apprentice and Q53 separately
+asks about apprenticeship. For differences see the job notes below.
+
 * 2026-12-27 -- Main, second and annual pay in W1–3 (GH #2275)
 
 =Country('Nigeria').labor()= and =Feature('labor')(['Nigeria'])= retain
@@ -4959,8 +5140,10 @@ periods), or a Yes on the specific second-job screen. This retains
 24 with only a No to the additional pay question stay out.
 
 Each retained job links to its same-visit sample cluster. One 2012Q3
-job has no roster match and no payment. Keep it on the evidence of the
-labor interview. Every reported payment has a matching roster member.
+job has no served roster match and no payment. The source roster has
+the person with all selected fields blank. Keep the job on the evidence
+of the labor interview. Every reported payment has a matching roster
+member.
 
 Use the employer list for the particular slot.
 
@@ -5007,9 +5190,10 @@ interview asks it directly and the harvest interview checks Q4.
 Four planting jobs have positive amounts, periods and time worked,
 with no Q12b answer or employer. Their =EmploymentStatus= stays
 blank and =PayClassification= flags the missing answers. Keep all
-2,516 amounts, including 118 from apprentices. Four amounts lack
-periods. The 434 allowances include 14 without primary pay. Of the
-419 pairs with both periods, 273 differ.
+2,516 amounts, including 118 with =Apprentice= Yes. One of these has
+conflicting employer evidence, leaving 117 with apprentice status.
+Four amounts lack periods. The 434 allowances include 14 without
+primary pay. Of the 419 pairs with both periods, 273 differ.
 
 Q15 and Q28 use 9 for a religious organization and 11 for Other. All
 34 weekly Other jobs report pay. Of 32 nonblank employer write-ins,
@@ -5088,8 +5272,9 @@ people with No or blank screens. For the annual questions see Q41–49.
 
 * 2026-12-27 -- Main jobs and pay in both W4 and W5 visits (GH #2275)
 
-In W4 and W5, =labor()= gives one =main= job per recorded member
-and visit. Keep the two interviews separate.
+In W4 and W5, =labor()= retains at most one =main= job per member
+and visit. Keep the two interviews separate. For members without a
+job row, check the screening answers on the individual interview.
 
 | Visit  | Jobs | Positive wages with period | Zero | Wage blank | Other jobs | Additional wage payments |
 |--------+------+----------------------------+------+------------+------------+--------------------------|
@@ -5102,9 +5287,14 @@ and visit. Keep the two interviews separate.
 
 In W4, section 3 opens the main wage job at Q12b1 (=JobScreen=).
 It agrees with Q4 for all 54,164 people, including 44,231 No and 6,984
-blank answers. Q15 gives the employer and Q15b1 distinguishes apprentices
-(125 at planting and 155 at harvest). The wage block establishes employee
-status for the others. There is no separate numeric status code in W4.
+blank answers. The 2018Q3 label mentions past work. The planting
+questionnaire p. 13 instead checks Q4. All 27,607 pairs agree.
+Q15 gives the employer and Q15b1 distinguishes apprentices
+(125 at planting and 155 at harvest). Q7a covers training more broadly.
+Among the 517 planting and 504 harvest Yes answers to Q7a, 35 and 10
+have a retained wage job. For retained jobs without an apprenticeship,
+the wage block establishes employee status. There is no separate
+numeric status code in W4.
 Q21a/b asks for the last cash payment or the amount expected if not yet
 paid. Q23–24 asks for the last in-kind payment at planting (=InKindPay=)
 and allowances including goods and services at harvest (=OtherPay=).
@@ -5151,9 +5341,13 @@ forms and use =Quarter=. No period is converted.
 Each =Response= is =amount= or =zero= for a recorded payment.
 =not-asked= denotes a No on the additional payment screen, a component
 outside this job category or an absent question on this form.
-=no-answer= is a blank on an applicable question. To inspect the
-original numeric answers for *all* members including No and blank
-screens, use the visit's source IDs and apply the household walk once.
+=no-answer= identifies a blank where the payment column has no coded
+skip. In W1 and W2 read =PayScreen= and =NoPayReasonCode= separately.
+A blank in a nonemployee payment can follow an explicit No with a
+reason for unpaid work. See =docs/guide/job-screens.md= for a comparison
+with the roster. To inspect the declared numeric fields in the
+employment file, including No and blank screens, use the visit's
+source IDs and apply the household walk once.
 
 #+begin_src python
 from lsms_library import Country
@@ -5167,14 +5361,14 @@ answers = id_walk(labor_inputs('2023Q3'), country.updated_ids, state='raw')
 * 2026-12-21 -- people_last7days W5: the work flags from the direct questions (GH #2188)
 
 *RULED (@ligon, 2026-12-21, P4 (a)).*  W5 is the only wave on the post-harvest
-=s4aq= scheme: its labor module is =sect4a_harvestw5= (t = 2024Q1), where W1-W4
+=s4aq= scheme for this participation series. It uses =sect4a_harvestw5= (t = 2024Q1). W1-W4
 read the post-planting =s3q= / =s3aq= module (t = the PP quarter).  W1-W4 take
 each flag from a direct seven-day question; W5 mirrored the World Bank's
 =NGA_GHS5.do:1299-1337= instead.  W5 now reads the direct questions too:
 
 | flag        | question(s)          | wording                                                        |
 |-------------+----------------------+----------------------------------------------------------------|
-| =wage_work= | =s4aq4=              | "Did [NAME] do any work for someone else who is not a member of this HH?" |
+| =wage_work= | =s4aq4=              | work outside the household for cash or in-kind pay, including paid apprenticeships (both W5 forms, p. 51) |
 | =farm_work= | =s4aq10= OR =s4aq11= | work on / help on HH farming                                   |
 | =SOB_work=  | =s4aq6= OR =s4aq8=   | operate / help in a non-farm business                          |
 

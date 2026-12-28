@@ -160,6 +160,100 @@ Data Scheme:
     Distance: int
     Affinity: str
 
+  employment_screens:
+    # GH #2275. Preserve the released Section E (UPD) and E1/E2 questions.
+    index: (t, i, pid)
+    OnRoster: bool
+    SectionPresent: bool
+    TZ_he_01: {type: int, optional: true}
+    TZ_he_02: {type: int, optional: true}
+    TZ_he_04: {type: int, optional: true}
+    TZ_he_05: {type: int, optional: true}
+    TZ_he_06: {type: int, optional: true}
+    TZ_he_07: {type: int, optional: true}
+    TZ_he_08: {type: int, optional: true}
+    TZ_he_09: {type: int, optional: true}
+    TZ_he_10: {type: int, optional: true}
+    TZ_he_11: {type: int, optional: true}
+    TZ_he_12: {type: int, optional: true}
+    TZ_he_15: {type: int, optional: true}
+    TZ_he_17: {type: int, optional: true}
+    TZ_he_18: {type: int, optional: true}
+    TZ_he_19: {type: int, optional: true}
+    TZ_he_20: {type: int, optional: true}
+    TZ_he_21: {type: int, optional: true}
+    TZ_he_22: {type: int, optional: true}
+    TZ_he_23: {type: int, optional: true}
+    TZ_he_24: {type: int, optional: true}
+    TZ_he_25: {type: int, optional: true}
+    TZ_he_26: {type: int, optional: true}
+    TZ_he_30: {type: int, optional: true}
+    TZ_he_31: {type: int, optional: true}
+    TZ_he_33: {type: int, optional: true}
+    TZ_he_34: {type: int, optional: true}
+    TZ_he_36_1: {type: int, optional: true}
+    TZ_he_36_2: {type: int, optional: true}
+    TZ_he_37: {type: int, optional: true}
+    TZ_he_38: {type: int, optional: true}
+    TZ_he_39: {type: int, optional: true}
+    TZ_he_46: {type: int, optional: true}
+    TZ_he_49: {type: int, optional: true}
+    TZ_he_61: {type: int, optional: true}
+    TZ_he_62: {type: int, optional: true}
+    TZ_he_68: {type: int, optional: true}
+    TZ_he_71: {type: int, optional: true}
+    TZ_he_82: {type: int, optional: true}
+    TZ_he_83: {type: int, optional: true}
+    TZ_he_91: {type: int, optional: true}
+    TZ_he_92: {type: int, optional: true}
+    TZ_he_112: {type: int, optional: true}
+    TZ_he_113: {type: int, optional: true}
+    TZ_he_115: {type: int, optional: true}
+    TZ_he_116: {type: int, optional: true}
+    TZ_he_118: {type: int, optional: true}
+    TZ_he_119: {type: int, optional: true}
+    TZ_he_120: {type: int, optional: true}
+    TZ_he_121: {type: int, optional: true}
+    TZ_he_126: {type: int, optional: true}
+    TZ_he_127: {type: int, optional: true}
+    TZ_he_130: {type: int, optional: true}
+    TZ_hh_e01_1: {type: int, optional: true}
+    TZ_hh_e01: {type: int, optional: true}
+    TZ_hh_e03: {type: int, optional: true}
+    TZ_hh_e05: {type: int, optional: true}
+    TZ_hh_e06a: {type: int, optional: true}
+    TZ_hh_e07: {type: int, optional: true}
+    TZ_hh_e09: {type: int, optional: true}
+    TZ_hh_e10: {type: int, optional: true}
+    TZ_hh_e11: {type: int, optional: true}
+    TZ_hh_e12: {type: int, optional: true}
+    TZ_hh_e12a: {type: int, optional: true}
+    TZ_hh_e13: {type: int, optional: true}
+    TZ_hh_e15: {type: int, optional: true}
+    TZ_hh_e16: {type: int, optional: true}
+    TZ_hh_e17: {type: int, optional: true}
+    TZ_hh_e18: {type: int, optional: true}
+    TZ_hh_e19: {type: int, optional: true}
+    TZ_hh_e20: {type: int, optional: true}
+    TZ_hh_e22: {type: int, optional: true}
+    TZ_hh_e25: {type: int, optional: true}
+    TZ_hh_e26: {type: int, optional: true}
+    TZ_hh_e28: {type: int, optional: true}
+    TZ_hh_e33: {type: int, optional: true}
+    TZ_hh_e36: {type: int, optional: true}
+    TZ_hh_e45: {type: int, optional: true}
+    TZ_hh_e49: {type: int, optional: true}
+    TZ_hh_e52: {type: int, optional: true}
+    TZ_hh_e58: {type: int, optional: true}
+    TZ_hh_e59: {type: int, optional: true}
+    TZ_hh_e201_1: {type: int, optional: true}
+    TZ_hh_e201: {type: int, optional: true}
+    TZ_hh_e203: {type: int, optional: true}
+    TZ_hh_e204: {type: int, optional: true}
+    TZ_hh_e205: {type: int, optional: true}
+    TZ_hh_e206: {type: int, optional: true}
+    materialize: make
+
   labor:
     # GH #2275. Section E wage jobs. See CONTENTS.org for timing and
     # self-employment. The TZS amounts retain the native labor contract.

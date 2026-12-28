@@ -192,11 +192,12 @@ directory holding microdata but no `_/data_scheme.yml` is surfaced as
 `unconfigured` rather than omitted: *a denominator that omits the work you have
 not started is not a denominator.*
 
-So every country is now graded against the **`Feature Vocabulary`** pinned in
-`lsms_library/data_info.yml` (25 features; see the rationale in that file). A
-feature in the vocabulary that a country does not declare emits one row with a
-**blank wave** — blank because there is no per-wave information to report:
-nobody has looked yet.
+The coverage matrix grades every country against the **`Feature Vocabulary`**
+in `lsms_library/data_info.yml`. For example, `employment_screens` covers
+work questions and `labor` covers job records. A country can provide
+one without the other. For each feature a country does not declare,
+the matrix shows one row with a **blank wave**. A verdict can add
+evidence even when the grade stays `undeclared`.
 
 Adjudicate it exactly like `absent`, with a blank `wave` in
 `.coder/coverage/absent_verdicts.csv`:
