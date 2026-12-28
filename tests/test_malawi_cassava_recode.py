@@ -125,7 +125,7 @@ class TestDelivered:
         counts = cp.reset_index().groupby(['t', 'crop']).size()
         # GH #1228 identified 697 and 302 cowpea harvests among the 1,551
         # and 522 code-48 rows. GH #1724 identifies one more in 2016-17
-        # from the crop and seed answers. Cassava and tree counts stay fixed.
+        # from the plot's D20 crop name. The seed row inherits that label.
         assert int(counts.get(('2019-20', 'Other'), 0)) == 1551 - 697
         assert int(counts.get(('2016-17', 'Other'), 0)) == 522 - 303
         assert int(counts.get(('2019-20', 'Cowpea (Khobwe)'), 0)) == 697
