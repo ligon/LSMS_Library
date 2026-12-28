@@ -5,7 +5,7 @@
 # Only 2008 has a design entry. It is the first `design_tag: not-stated` record
 # (GH #1134, ruling @ligon 2026-10-19): we looked, and no document available to us
 # states a design.  The other Albania waves do have documents and have not been
-# curated yet. The 2002–05 entries describe only the served strata (#1577).
+# curated yet. Each served_strata block describes the delivered column (#1577).
 #
 # `confidence: low` follows this file's own legend, "how strongly the source
 # states a DESIGN": no source states one.  It says nothing about how hard we
@@ -81,3 +81,32 @@ Sampling:
       Do not fill this by adjacency from 2005 or 2012.  If a statement is needed,
       the route is INSTAT Albania, not the WB catalog.
     record_source: 'Albania/_/CONTENTS.org, "2008 -- NO STATEMENT FOUND", plus the reading above'
+    served_strata:
+      holds: native-label
+      variable: 'stratum (poverty.sav)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2008/_/sample.py reads stratum in 2008/Data/poverty.sav. The four
+        value labels are coastal, central, mountain and tirana. The strata
+        table in _/categorical_mapping.org capitalizes all 3,599 responses.
+      note: >-
+        All 3,599 households match a weight. The retroactive weight file
+        contains one additional household key outside the sample.
+
+  '2012':
+    served_strata:
+      holds: geographic-proxy
+      variable: 'region (poverty.sav)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2012/_/sample.py reads region, labelled Regions, in
+        2012/Data/poverty.sav. All 6,671 households have one of four
+        region labels. The strata table in _/categorical_mapping.org
+        changes Mountains to Mountain on 1,128 rows.
+      note: >-
+        The 2012 DDI (World Bank catalog 1970, p. 4, Sampling Procedure)
+        describes domains by prefecture and urban or rural residence.
+        Ten of the 24 observed prefecture and residence combinations
+        span two regions.

@@ -77,18 +77,18 @@ and cited; nothing generates it, and nothing computes it at warn time.  See
 
 What the SERVED ``strata`` column holds (GH #1577)
 -------------------------------------------------
-@ligon, 2026-11-12: "Registry + sampling.yml tag".  ``sample().strata`` pools a
-survey's stratum code, a survey's stratum label, a survey's stratum code
-decoded through a library lookup, a library construction and nothing, under
-one name.  A wave's ``served_strata`` block records which, so
-code can ask (:attr:`SamplingRecord.strata_holds`).  It describes the column
-the library SERVES, so it is not a design field: the design's stratification
-is ``stratification``, which travels with the design triple.  Like ``panel``,
+The ``sample().strata`` field can hold a producer code or label, a code
+decoded through a library lookup, a remapped producer label, a geographic
+proxy, a library construction or no value. A wave's ``served_strata``
+block records which (:attr:`SamplingRecord.strata_holds`). For a mixed
+wave look up ``served_strata_by_component`` using the sample row's
+``SampleComponent``. The survey design has a separate ``stratification``
+field. Like ``panel``,
 the block carries its own ``source_type`` / ``confidence`` / ``locator``, and
 an entry holding only ``served_strata`` (and ``panel``) is a record without a
-design triple.  Constructed strata stay in the derivations registry: a
-``constructed`` block names the registry key and nothing else about the
-construction.  See ``STRATA_HOLDS`` and ``_check_served_strata``.
+design triple. A ``constructed`` block names the registry key, while a
+``remapped-label`` block names both the original variable and the key
+used on changed rows. See ``STRATA_HOLDS`` and ``_check_served_strata``.
 
 Source of the point in cluster_features (GH #2236)
 ---------------------------------------------------
@@ -316,13 +316,11 @@ _MEASUREMENT_FIELDS_UNUSED: dict[str, str] = {
 # the wave's source files and its served `sample()` -- not a reading of the
 # design (that is `stratification`, a design field).  "Native" makes a
 # narrow claim: the served value is a variable the wave's OWN files or
-# documents name, label or describe as the sampling stratum.  A recorded
-# region, district or province served as `strata` is none of these values
-# (it is a recorded variable, but nothing says it is the stratum), and such a
-# wave stays unrecorded until that case is ruled on.  A native code the
-# library DECODES through a lookup of its own is neither "the file's label"
-# nor "a code", and it is not a construction either: it was left unrecorded
-# until ruling R21 (a) (@ligon, 2026-12-11) added `decoded-code` for it.
+# documents name, label or describe as the sampling stratum. Recorded
+# regions, districts or locality and ecological zone groups without that
+# evidence can be tagged `geographic-proxy` after checking the wave's source
+# (GH #1577). A library lookup that supplies labels for bare stratum
+# codes uses `decoded-code` under ruling R21 (a) (@ligon, 2026-12-11).
 
 #: ``served_strata.holds``.  Each value was added with the first shipped
 #: record that uses it, named here (GH #1134 rule); the freeze test pins both
@@ -338,6 +336,17 @@ STRATA_HOLDS: frozenset[str] = frozenset({
     # else.  First record: Niger 2011-12, `strate` of ecvmamen_p1_en.dta
     # (25 occupied labels such as `Agadez pastorale`).
     "native-label",
+    # A recorded geographic label or code used in the strata column,
+    # including provinces, regions, districts, sites and locality groups.
+    # Six of the seven GhanaSPS 2009-10 groups span several regions.
+    # First record: Malawi 2010-11, district hh_a01 with spelling
+    # harmonized through the district table.
+    "geographic-proxy",
+    # The file supplies stratum labels and the library changes some through
+    # a registered mapping. First record: Malawi 2004-05, where three of
+    # the 30 stratum labels lose the non-city qualifier. Only changed rows
+    # carry this key in Derivation.
+    "remapped-label",
     # Built by the library from other recorded variables.  The construction
     # is a registered derivation: `derivation` names its key, and the served
     # rows carry it in `Derivation`.  Nothing else about it is restated here.
@@ -374,17 +383,22 @@ STRATA_HOLDS: frozenset[str] = frozenset({
 # written for design statements and is reused here with that meaning, as
 # `panel` reuses it for a continuity reading.
 
-#: The ``holds`` values that serve a recorded variable, and so name it.
+#: Values that serve the producer's own stratum directly.
 NATIVE_STRATA: frozenset[str] = frozenset({"native-code", "native-label"})
 
 #: Every field a ``served_strata`` block may carry: the tag; ``variable`` (the
-#: source variable served, for a native value only); ``derivation`` (the
-#: registry key, for ``constructed`` only); ``note`` (free text); and the
+#: recorded field, including a geographic proxy or a label before remapping);
+#: ``derivation`` (key for a construction or a remapping); ``note`` and the
 #: provenance triple every reading in this file travels with.
 _SERVED_STRATA_FIELDS: frozenset[str] = frozenset({
     "holds", "variable", "derivation", "note",
     "source_type", "confidence", "locator",
 })
+
+# Each set names a whole partition by SampleComponent. The first is
+# Malawi's cross-section and panel, after resolving shared interviews.
+# Extend only with an evidenced record for every component (#1134).
+_STRATA_COMPONENT_SETS = (frozenset({"IHS", "IHPS"}),)
 
 # GH #2236. A point can be released at household grain and projected to
 # the cluster or assigned directly to an area. See each record's locator.
@@ -569,6 +583,7 @@ class SamplingRecord(dict):
         "source_file", "locator", "design_statement",
         "documentation_status", "notes", "record_source",
         "served_strata",  # GH #1577, what the served strata column holds
+        "served_strata_by_component",  # GH #1577, mixed samples
         "location",       # GH #2236, source of a served cluster point
     )
     #: The design triple.  ``design_tag`` alone is an editorial reading
@@ -577,7 +592,9 @@ class SamplingRecord(dict):
     #: Top-level blocks that carry their OWN provenance, so an entry holding
     #: only these is a record without the design triple (GH #942 ``panel``,
     #: GH #1577 ``served_strata``, GH #2236 ``location``).
-    _SELF_VOUCHING: frozenset[str] = frozenset({"panel", "served_strata", "location"})
+    _SELF_VOUCHING: frozenset[str] = frozenset({
+        "panel", "served_strata", "served_strata_by_component", "location",
+    })
     #: Fields that are claims about a DOCUMENT, and so may not appear on a
     #: record whose source is not one.
     _DOCUMENT_ONLY: tuple[str, ...] = ("design_statement", "documentation_status")
@@ -634,9 +651,12 @@ class SamplingRecord(dict):
 
     @property
     def strata_holds(self) -> str | None:
-        """``served_strata.holds`` -- what ``sample().strata`` holds in this
-        wave (GH #1577; ``STRATA_HOLDS``) -- or ``None`` where nobody has
-        recorded it.  ``None`` is "unrecorded", never "absent"."""
+        """Return the whole-wave ``served_strata.holds`` tag, if recorded.
+
+        For a mixed wave with ``served_strata_by_component`` this is
+        ``None``. Use each row's ``SampleComponent`` to look up its block.
+        An explicit ``absent`` means the wave serves no stratum.
+        """
         return (self.get("served_strata") or {}).get("holds")
 
     def __repr__(self) -> str:
@@ -710,7 +730,14 @@ class SamplingRecord(dict):
                                  for k in cls._SELF_VOUCHING):
             raise ValueError(f"{where}: empty sampling record")
         _check_panel(where, block.get("panel"), panel_only=not is_design)
-        _check_served_strata(where, country, block.get("served_strata"))
+        by_component = block.get("served_strata_by_component")
+        if by_component is None:
+            _check_served_strata(where, country, block.get("served_strata"))
+        else:
+            if block.get("served_strata") is not None:
+                raise ValueError(f"{where}: choose either served_strata or "
+                                 "served_strata_by_component for this wave.")
+            _check_component_strata(where, country, by_component)
         _check_location(country, wave, block.get("location"))
         if not is_design:
             return cls._finish(country, wave, block)
@@ -999,7 +1026,21 @@ def _check_measurement(where: str, block: Any, *, continuity: Any) -> None:
             "nothing (put it in note).")
 
 
-def _check_served_strata(where: str, country: str, block: Any) -> None:
+def _check_component_strata(where: str, country: str, blocks: Any) -> None:
+    """Require a complete set of evidenced readings of the same column."""
+    name = "served_strata_by_component"
+    if not isinstance(blocks, Mapping) or set(blocks) not in _STRATA_COMPONENT_SETS:
+        allowed = [sorted(group) for group in _STRATA_COMPONENT_SETS]
+        raise ValueError(f"{where}: {name} must map a complete set of "
+                         f"SampleComponent values to records. Known sets: {allowed}.")
+    for component, block in blocks.items():
+        if block is None:
+            raise ValueError(f"{where}: {name}.{component} needs a strata record.")
+        _check_served_strata(where, country, block, name=f"{name}.{component}")
+
+
+def _check_served_strata(where: str, country: str, block: Any, *,
+                         name: str = "served_strata") -> None:
     """Validate a ``served_strata`` block (GH #1577).
 
     * Field names are frozen (``_SERVED_STRATA_FIELDS``).
@@ -1014,6 +1055,11 @@ def _check_served_strata(where: str, country: str, block: Any) -> None:
       ``derivation``: a recorded value is not a construction.
     * ``decoded-code`` does the same: ``variable`` names the recorded code the
       lookup decodes, and a decode is not a construction (ruling R21 (a)).
+    * ``geographic-proxy`` names the geographic ``variable`` only. Its
+      values can be labels or codes. Neither identifies a survey design
+      stratum without separate evidence.
+    * ``remapped-label`` names both the producer's labelled ``variable``
+      and the ``derivation`` that applies to changed labels.
     * ``constructed`` names its ``derivation`` and carries no ``variable``:
       the construction, its raw variables and its evidence stay in the
       registry entry, and restating them here would be a second copy to
@@ -1026,7 +1072,6 @@ def _check_served_strata(where: str, country: str, block: Any) -> None:
     """
     if block is None:
         return
-    name = "served_strata"
     if not isinstance(block, Mapping):
         raise ValueError(f"{where}: {name} must be a mapping, "
                          f"got {type(block).__name__}")
@@ -1058,7 +1103,7 @@ def _check_served_strata(where: str, country: str, block: Any) -> None:
             "always be read.  A wave that serves no stratum is "
             "`holds: absent`, with the source its absence was read from.")
     variable, key = block.get("variable"), block.get("derivation")
-    if holds in NATIVE_STRATA:
+    if holds in NATIVE_STRATA or holds == "geographic-proxy":
         if variable is None:
             raise ValueError(
                 f"{where}: {name}.holds={holds!r} serves a recorded variable; "
@@ -1078,13 +1123,16 @@ def _check_served_strata(where: str, country: str, block: Any) -> None:
                 f"{where}: {name}.holds='decoded-code' is a decode of one "
                 "recorded variable, not a construction, so it has no "
                 "derivation; a construction is `holds: constructed`.")
-    elif holds == "constructed":
+    elif holds in {"constructed", "remapped-label"}:
         if key is None:
             raise ValueError(
-                f"{where}: {name}.holds='constructed' needs `derivation`, the "
-                "registry key of the construction: constructed strata stay "
-                "in the derivations registry (GH #1577 ruling).")
-        if variable is not None:
+                f"{where}: {name}.holds={holds!r} needs `derivation`, the "
+                "key for this operation in the derivations registry (GH #1577).")
+        if holds == "remapped-label" and variable is None:
+            raise ValueError(
+                f"{where}: {name}.holds={holds!r} needs the original "
+                "labelled stratum field in `variable`.")
+        if holds == "constructed" and variable is not None:
             raise ValueError(
                 f"{where}: {name}.holds='constructed' may not name a "
                 "`variable`; the construction's raw variables are in its "

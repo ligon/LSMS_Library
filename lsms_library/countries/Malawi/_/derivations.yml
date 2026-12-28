@@ -1512,6 +1512,33 @@ Malawi::plot_inputs::cowpea-from-crop-text:
   contents: 'Malawi/_/CONTENTS.org, "2026-11-13 -- GH #1228 later waves"'
   since: '2026-11-13'
 
+Malawi::sample::ihs2-stratum-label:
+  waves: ['2004-05']
+  columns: [strata]
+  rows: {}
+  rule: >-
+    Apply the country district table to the recorded IHS2 stratum label.
+    Mark a row only if the returned text differs from the label in sec_a.dta.
+    The inputs contain the original numeric strata and its strata_label.
+    Use the district table from the wave's categorical_mapping to replay.
+  function: lsms_library.countries.Malawi.2004-05._.2004-05:derive_stratum
+  inputs: lsms_library.countries.Malawi.2004-05._.2004-05:inputs_stratum
+  raw_variables:
+    - sec_a.dta (2004-05) case_id, strata with its value labels
+  assumptions:
+    - text: >-
+        The library's existing district spellings leave stratum membership
+        intact even though three returned labels omit the non-city qualifier.
+      basis: derived-from-data
+      evidence: >-
+        All 30 original categories map to distinct names in the 11,280
+        IHS2 records. The three city categories remain separate.
+  validated_against: >-
+    The issued labels and the district table in _/categorical_mapping.org
+    differ on 960 Lilongwe, 480 Zomba and 240 Blantyre records.
+  contents: 'Malawi/_/CONTENTS.org, "IHS2 stratum labels and IHS3 district"'
+  since: '2026-12-27'
+
 Malawi::sample::ihps-stratum-by-baseline-ea:
   waves: ['2016-17', '2019-20']
   columns: [strata]

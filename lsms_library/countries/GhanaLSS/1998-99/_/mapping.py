@@ -17,7 +17,9 @@ _dirs = [f'{path}/_', f'{path}/../_/']
 # both of its columns dead).  Use the shared helper, which passes Label='Label'
 # and keys the result by BOTH the string and the int form of each code.
 # See lsms_library/local_tools.py::code_label_map and GH #372/#377/#348.
+# SEC1 birthplace and SEC0A residence reverse codes 4 and 5 (GH #1577).
 region_dict = tools.code_label_map('region', _dirs)
+_residence_region = tools.code_label_map('residence_region', _dirs)
 rural_dict = tools.code_label_map('rural', _dirs)
 
 def i(value):
@@ -60,12 +62,8 @@ def Relationship(value):
     return _relationship_dict.get(value, pd.NA)
 
 def Region(value):
-    '''
-    Formatting region variable
-    '''
-
-    return region_dict.get((int(value)), pd.NA)
-    
+    """Decode SEC0A residence for cluster_features."""
+    return _residence_region.get(int(value), pd.NA)
 
 def v(value):
     '''
@@ -74,10 +72,8 @@ def v(value):
     return tools.format_id(value)
 
 def strata(value):
-    '''
-    Formatting strata variable (region code to label)
-    '''
-    return region_dict.get(int(value), pd.NA)
+    """The sample uses the same SEC0A residence codes as the cluster."""
+    return Region(value)
 
 def Rural(value):
     '''

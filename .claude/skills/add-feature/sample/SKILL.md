@@ -93,7 +93,10 @@ for wave in country.waves:
     print(wave, holds)
 ```
 
-`None` means no classification has been recorded. An explicit `absent`
+`None` means the wave has no single classification. Check for a
+`served_strata_by_component` map before concluding the source is
+unrecorded. Use the value of `SampleComponent` on the row to select
+the entry. An explicit `absent`
 records a checked absence, as in Mali 2014–15. A wave can serve the
 original code (`native-code`) or a source label (`native-label`). When the library supplies
 the lookup for a recorded code, use `decoded-code`. For `constructed`,
@@ -101,12 +104,34 @@ trace the exact key to `_/derivations.yml` and verify the inputs and
 the returned `Derivation` column. See the [Feature guide](../../../../docs/guide/feature.md#strata-is-not-one-vocabulary)
 for evidence requirements.
 
+Use `geographic-proxy` for a recorded geographic field when the evidence
+does not establish that it was a design stratum. Check both its meaning
+and its representation against the source. For example, Cambodia serves
+province labels. Pakistan 1991 and South Africa 1993 serve province
+codes. For South Africa, compare the new province in `STRATA2.dta`
+with `strata` on each household key. GhanaSPS 2009–10
+uses the seven locality and ecological zone labels attached to `loc7`.
+The household file records region separately.
+
+Check the source period as well. EthiopiaRHS uses a site or association
+code in each of eight waves. The file under 1999 repeats the Round 4
+demographic fields from 1997 (GH #2565). A matching code in that file
+does not establish Round 5 membership.
+
+For `remapped-label`, name the original stratum field and register
+how the label changes. In Malawi 2004–05, the mapping drops a
+non-city qualifier on 1,680 rows. Only those rows carry the
+derivation. Compare the input code and label through `derivation_inputs`.
+Use `_/categorical_mapping.org` for spelling differences and verify
+that the lookup does not change any unrelated labels.
+
 | Survey | What the current loader serves |
 |---|---|
 | Uganda | Cover labels from `stratum` through 2010–11 and subregion labels from `sregion` or `subreg` in later waves. |
 | Nigeria | Both planting and harvest visits use `zone` labels in waves 1–3 and `strata` labels in wave 4. Wave 5 uses the library's `_W5_STRATA` lookup on each visit's `strata` codes. |
 | Tanzania | `strataid` gives codes in the four pooled UPD rounds and labels in 2019–20 and 2020–21. The 2014–15 refresh and 2020–21 booster have missing codes. |
 | Ethiopia ESS | The registered construction uses `saq01` with the residence category from `rural` in waves 1–3 and `saq14` in waves 4–5. Check its region-only fallback. |
+| GhanaAHIES | Each quarter combines the region and urban or rural labels. Use the registered derivation to retrieve the original `region` and `urbrur` fields at household-quarter level. |
 | Malawi | IHS2 uses the cover's `strata` labels with the district spelling map. IHS3 uses district. Check each component for later waves. |
 | EHCVM | The 2018 and 2021 survey editions in Benin, Burkina Faso, Côte d'Ivoire, Guinea-Bissau, Mali, Niger, Senegal and Togo combine the region or department label (`s00q01`) with the household's milieu (`s00q04`). Côte d'Ivoire 2021–22 has its own derivation key for uppercasing the region. |
 
@@ -120,10 +145,11 @@ them forward by draw EA (the first eight digits of `case_id`), under
 whose released `ea_id` differs, `Malawi::sample::ihps-v-draw-ea` also
 supplies the draw EA as `v`. See the 2026-12-12 entry in Malawi's
 `CONTENTS.org`. In 2024–25 the 1,948 retained panel interviews use the
-panel cover's own `strata` with a wave-specific spelling adjustment.
+panel cover's own `strata`, with the 2013–14 spellings supplied by
+the country `strata` table.
 The 815 refresh interviews are on IHS6 cross-section rows and keep the
 district label, with optional `ihps_strata` and `ihps_weight` alongside.
-All three mixed waves lack a single wave-wide classification.
+All three mixed waves use `served_strata_by_component`.
 
 ### Cluster (PSU) variable names
 
@@ -363,9 +389,14 @@ applies to `District` by name. Malawi also selects it explicitly with
 mapping drops the non-city qualifier on some labels. In 2010–11 the
 source is the recorded district (`hh_a01`). The later cross-section
 rows also use district. See the component rules above for the panel.
-Keep a wave-specific adjustment such as the 2024–25 panel spelling
-change in that wave's `mapping.py`. A country `strata` table would
-affect other waves too.
+Both 2024–25 Panel overrides, `strata` and `ihps_strata`, select
+`mappings: ['strata', 'Alternate Spelling', 'Preferred Label']`.
+The wave formatters first reject unrecognised source spellings with
+`IhpsStratumSpellingError`. A dictionary lookup alone passes unknown
+labels through. The country table supplies the 2013–14 spelling before
+the 815 shared copies are dropped. Country auto-discovery also sees
+`strata` in every wave, so check that the source spellings do not
+match unrelated district or stratum labels.
 
 **Note:** Different waves may use genuinely different stratification schemes (e.g., Uganda 2009-10 has 6 strata while 2013-14 has 10 sub-regions). Do not force-harmonize across different schemes --- just fix cosmetic issues (case, whitespace, typos) within each scheme.
 

@@ -1,0 +1,28 @@
+Sampling:
+  '2002':
+    served_strata:
+      holds: native-label
+      variable: 'stratum (2002 incomeconsumption.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2002/_/data_info.yml reads stratum in 2002 incomeconsumption.dta
+        by mesto and rbd. All 6,386 general-population households carry
+        one of the six territorial labels attached to the field.
+      note: >-
+        The field title is Region. Settlement type is recorded separately
+        in tip and supplies Rural.
+
+  '2003':
+    served_strata:
+      holds: native-label
+      variable: 'stratum (2003 incomeconsumption.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2003/_/data_info.yml reads stratum in 2003 incomeconsumption.dta
+        by mesto and rbd. All 2,548 general-population panel households
+        carry one of the six territorial labels attached to the field.
+      note: >-
+        The field title is Region. Settlement type is recorded separately
+        in tip and supplies Rural.

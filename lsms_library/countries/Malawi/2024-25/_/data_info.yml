@@ -182,11 +182,10 @@ sample:
             # is 2013-14's `stratum` EA for EA.  Not through the `district`
             # mapping below.  IHS6 households, the 815 refreshment interviews
             # included (served on their IHS6 rows), keep the IHS6 district.
-            # One spelling (ruling @ligon 2026-12-12, "regularize spellings of
-            # strata"): mapping.py's `ihps_stratum_spelling` serves the six in
-            # 2013-14's spelling ('North_Urban' -> 'North - Urban'), one to one
-            # (51 of 51 retained EAs), and refuses any other label.
-            strata: [strata, {mapping: ihps_stratum_spelling}]
+            # GH #1577 (2026-12-27). Each named formatter checks the Panel
+            # spelling before the country table maps it to 2013-14's label.
+            # Read both through that lookup before moving the shared rows.
+            strata: [strata, {mappings: ['strata', 'Alternate Spelling', 'Preferred Label']}]
             # GH #1577 ruling B (c) (@ligon 2026-12-12): the same recorded
             # six-class stratum, in the same spelling, on all 2,763 IHPS 2024
             # households; the hook moves the 815 refreshment households' onto
@@ -194,7 +193,7 @@ sample:
             # stays the IHS6 district.  Here and not in myvars: the IHS6 cover
             # has a `strata` variable of its own, so a myvars entry would read
             # it on every IHS6 row.  A recorded value, not a derivation.
-            ihps_strata: [strata, {mapping: ihps_stratum_spelling}]
+            ihps_strata: [strata, {mappings: ['strata', 'Alternate Spelling', 'Preferred Label']}]
     idxvars:
         i:
             - case_id

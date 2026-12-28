@@ -491,6 +491,16 @@
 | Southern           | Southern        |
 | South              | Southern        |
 
+#+name: strata
+| Alternate Spelling | Preferred Label |
+|--------------------+-----------------|
+| North_Urban        | North - Urban   |
+| North_Rural        | North - Rural   |
+| Center_Urban       | Center - Urban  |
+| Center_Rural       | Center - Rural  |
+| South_Urban        | South - Urban   |
+| South_Rural        | South - Rural   |
+
 #+name: Roof
 | Alternate Spelling | Preferred Label  |
 |--------------------+------------------|

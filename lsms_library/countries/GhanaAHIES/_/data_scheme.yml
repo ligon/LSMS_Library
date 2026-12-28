@@ -30,9 +30,11 @@ Data Scheme:
     # region and urbrur are constant within a household-quarter: 0
     # disagreements measured on 2024).  `v` = cluster (EA, 1-600); `weight`
     # = `panel_weight` = `hh_weight` RAW (the library normalises to within-
-    # wave mean 1 at read).  No separate panel weight is shipped.  `strata` =
-    # "{region}-{Urban|Rural}" (the design stratifies EAs by region x
-    # locality; no stratum variable is shipped).
+    # wave mean 1 at read).  No separate panel weight is shipped.
+    # The library constructs `strata` as "{region}-{Urban|Rural}" from
+    # region and urbrur. The released files contain no stratum variable.
+    # The study descriptions do not establish whether this combination
+    # defined the survey's strata (GH #1577).
     index: (i, t)
     v: str
     weight: float

@@ -1,0 +1,25 @@
+# What sample().strata contains in each wave (GH #1577).
+Sampling:
+  '2006-07':
+    served_strata:
+      holds: native-label
+      variable: 'xstrat (2007ihses00_cover_page.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2006-07/_/data_info.yml reads xstrat in 2007ihses00_cover_page.dta.
+        All 17,822 households match its 57 attached labels, including
+        92 in the extra Sulaimaniya urban center stratum.
+      note: >-
+        The separate mapping from the same field supplies Rural.
+
+  '2012':
+    served_strata:
+      holds: native-code
+      variable: 'stratum (2012ihses00_cover_page.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2012/_/data_info.yml reads stratum in 2012ihses00_cover_page.dta.
+        All 25,146 values match the 118 recorded codes formatted as
+        decimal strings. This field has no attached value labels.

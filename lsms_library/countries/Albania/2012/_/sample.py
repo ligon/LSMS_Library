@@ -6,12 +6,13 @@ Sources:
     Also has hhid (globally unique HH id).
 """
 import pandas as pd
+from lsms_library.country import _apply_build_categorical_mappings
 from lsms_library.local_tools import get_dataframe, format_id, to_parquet
 
 # Weights
 df_w = get_dataframe('../Data/Weight_lsms2012_retro.sav')
 
-# Stratum and Urban/Rural from poverty file
+# Region and Urban/Rural from poverty file
 df_p = get_dataframe('../Data/poverty.sav')
 
 # Merge on (psu, hh)
@@ -22,9 +23,11 @@ sample = pd.DataFrame({
     'v': df['psu'].apply(format_id),
     'weight': df['pesha10tetor'].astype(float),
     'panel_weight': df['pesha10tetor'].astype(float),  # cross-section: same as weight
-    'strata': df['region'].astype(str).replace('Mountains', 'Mountain'),
+    'strata': df['region'].astype(str),
     'Rural': df['urban'].astype(str),
 })
 
 sample = sample.set_index('i')
+# A direct Wave read returns this parquet before Country finalization.
+sample['strata'] = _apply_build_categorical_mappings('Albania', sample[['strata']])['strata']
 to_parquet(sample, 'sample.parquet')

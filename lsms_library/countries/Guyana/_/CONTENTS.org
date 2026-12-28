@@ -720,3 +720,17 @@ file (=_/missing_codes.yml=):
   smaller total.  Measured at head (ledger
   =sweep-missing-code-decisions-20261221=).
 - The 1992 roster age of 99 (rank 121) is an age and is not decided.
+
+* 1992 household stratum numbers (GH #1577)
+
+=COVERN.dta= gives an unlabelled integer =STNO= (“Stratum Number”) for
+every household.  The outer join to =WEIGHT.dta= promotes the column
+to floating point.  The resulting =sample().strata= strings run from
+=1.0= to =16.0= and preserve all 1,807 codes by =(ED, SN, HH)=,
+including the 23 households without a weight.
+
+Four of the 168 =(ED, SN)= segments contain multiple stratum numbers,
+covering 47 households.  These differ from the three segments with
+multiple regions discussed above.  The code belongs to the household.
+The 16 occupied codes alone do not establish a crosswalk to the
+allocation in Table 1 or a meaning for the =SECTOR= codes.

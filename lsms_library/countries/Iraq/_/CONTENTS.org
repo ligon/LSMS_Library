@@ -431,6 +431,19 @@ The upstream evidence record for both waves is
 and were found while checking it: the 2006-07 time-use one-third sub-sample, and
 the 2006-07 Sulaimaniya extra clusters with unadjusted weights.
 
+* Stratum labels in 2006-07 and codes in 2012 (GH #1577)
+
+All 17,822 households in =2007ihses00_cover_page.dta= carry one of the
+57 labels bound to =xstrat=. The library preserves all these labels in
+=sample.strata=. The category =sulaimaniya - urban center - extra=
+accounts for 92 households. Only =Rural= uses the separate urban and
+rural mapping.
+
+In =2012ihses00_cover_page.dta= the =stratum= field has no attached
+value labels. The library serves all 118 codes as decimal strings
+for the 25,146 households. These codes occur in 232 combinations with
+=Rural=. The 2006-07 dictionary applies only to the earlier cover.
+
 * Food security (non-FIES families, GH #332) --- not wired
 
 The IHSES 2012 questionnaire has no standard food-insecurity-experience

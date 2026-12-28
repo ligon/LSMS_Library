@@ -125,14 +125,15 @@ def test_the_v_correction_is_registered():
     assert {KEY, V_KEY} <= set(ll.derivations('Malawi').index)
 
 
-def test_both_waves_stay_unrecorded_in_sampling_yml():
-    """Mixed waves (IHPS constructed, IHS district): the frozen per-wave
-    ``served_strata`` vocabulary has no per-component record, so the header
-    rule leaves them unrecorded (tests/test_sampling.py SERVED_STRATA_PENDING)."""
+def test_only_the_panel_component_carries_the_stratum():
     from lsms_library.sampling import sampling_records
     records = sampling_records('Malawi')
     for wave in CARRIED:
         assert records[wave].strata_holds is None, wave
+        parts = records[wave].served_strata_by_component
+        assert parts["IHPS"]["derivation"] == KEY
+        assert parts["IHS"]["holds"] == "geographic-proxy"
+        assert "derivation" not in parts["IHS"]
 
 
 # -- unit: the hook on invented frames -----------------------------------------
@@ -288,7 +289,13 @@ def test_the_key_is_on_exactly_the_panel_rows(served, wave):
 @requires_s3
 def test_the_key_is_on_no_other_wave(served):
     other = served[~served['t'].isin(list(CARRIED))]
-    assert other['Derivation'].isna().all()
+    # The IHS2 label lookup is separate from both IHPS derivations.
+    changed = other['t'].eq('2004-05') & other['strata'].isin(
+        ['Lilongwe', 'Zomba', 'Blantyre'])
+    assert changed.sum() == 1680
+    assert other.loc[changed, 'Derivation'].dropna().value_counts().to_dict() == {
+        'Malawi::sample::ihs2-stratum-label': 1680}
+    assert other.loc[~changed, 'Derivation'].isna().all()
 
 
 @requires_s3

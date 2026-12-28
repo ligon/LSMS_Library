@@ -1,6 +1,6 @@
 sample:
     # key_hhld_info.dta is the wave-1 household key: exactly 5,009 rows, one
-    # per household, carrying the EA (id3), the locality stratum (loc7),
+    # per household, carrying the EA (id3), locality and ecological zone (loc7),
     # urban/rural (urbrur) and the revised weights.
     #
     # `hhweight3` / `ppweight3` are the THIRD revision and supersede

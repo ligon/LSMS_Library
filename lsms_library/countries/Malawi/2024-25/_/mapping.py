@@ -147,24 +147,6 @@ def housing(df):
     return df.loc[~copy].drop(columns=helpers)
 
 
-# GH #1577 (ruling @ligon 2026-12-12, "regularize spellings of strata"): one
-# stratum, one spelling.  The Panel cover labels the six IHPS design strata
-# 'North_Urban' ...; 2013-14's cover, served since GH #1577 ruling A, labels
-# them 'North - Urban' ....  Each of the 51 retained EAs carries one label in
-# each cover, and the two agree one to one (pool run mwa-measure-1,
-# 2026-12-12: 3 / 3 / 6 / 15 / 6 / 18 EAs, every pair on the diagonal).  A
-# wave-local fold, not a country `strata` table, so no district label of any
-# wave can move.
-IHPS_2024_STRATUM_SPELLING = {
-    'North_Urban': 'North - Urban',
-    'North_Rural': 'North - Rural',
-    'Center_Urban': 'Center - Urban',
-    'Center_Rural': 'Center - Rural',
-    'South_Urban': 'South - Urban',
-    'South_Rural': 'South - Rural',
-}
-
-
 class IhpsStratumSpellingError(Exception):
     """A Panel cover `strata` label outside the six (GH #1577).
 
@@ -174,17 +156,28 @@ class IhpsStratumSpellingError(Exception):
     """
 
 
-def ihps_stratum_spelling(row):
-    """The Panel cover's `strata` label in 2013-14's spelling; refuse any other."""
+def ihps_strata(row):
+    """Validate the two parts of a Panel label before the GH #1577 lookup.
+
+    Wave.column_mapping runs this formatter before the categorical table.
+    An unrecognised label would otherwise pass through unchanged.
+    """
     label = row.iloc[0]
     if pd.isna(label):
         return pd.NA
-    try:
-        return IHPS_2024_STRATUM_SPELLING[str(label)]
-    except KeyError:
+    region, _, residence = str(label).partition('_')
+    if region not in ('North', 'Center', 'South') or residence not in ('Urban', 'Rural'):
         raise IhpsStratumSpellingError(
             f'Malawi 2024-25 sample: Panel cover strata label {label!r} is not '
-            'one of the six IHPS design strata (GH #1577)') from None
+            'one of the six IHPS design strata (GH #1577)')
+    return label
+
+
+def strata(row):
+    """The IHS6 field reads district. Only the Panel override reads strata."""
+    if row.index[0] == 'district':
+        return row.iloc[0]
+    return ihps_strata(row)
 
 
 def sample(df):

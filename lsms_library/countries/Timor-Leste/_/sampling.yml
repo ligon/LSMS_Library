@@ -1,0 +1,26 @@
+# What sample().strata contains in each wave (GH #1577).
+Sampling:
+  '2001':
+    served_strata:
+      holds: native-label
+      variable: 'strata (WEIGHT.DTA)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2001/_/data_info.yml joins S00.DTA to WEIGHT.DTA by id4.
+        All 1,800 households match one of the four attached stratum
+        labels on the 300 cluster records.
+
+  '2007-08':
+    served_strata:
+      holds: native-label
+      variable: 'strata (basicvars.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2007-08/_/data_info.yml reads strata in basicvars.dta.
+        All 4,477 household values match the ten attached labels.
+      note: >-
+        Region and urban status also distinguish these ten groups.
+        The survey reports 269 distinct enumeration areas among the
+        300 selections.

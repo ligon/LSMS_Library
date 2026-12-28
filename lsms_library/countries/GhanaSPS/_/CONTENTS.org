@@ -471,6 +471,27 @@ absence of searching: =2013-14/Documentation/Variable Lists/key_hhinfo_panel.xls
 rows 17--18 assign =hhweight=/=ppweight= to wave 1 only, with every wave-2 cell
 blank.  No config change can close that gap.
 
+** What =sample().strata= supplies (GH #1577)
+
+In 2009-10 the household key =key_hhld_info.dta= supplies =loc7=,
+labelled “Locality and Ecological zone”. Stata binds seven codes to
+seven labels. The reader decodes them before the wave formatter runs.
+All 5,009 returned labels agree with that binding. The survey groups
+Accra separately and distinguishes urban and rural areas in three
+ecological zones. These groups differ from the ten regions in =id1=
+described in the sampling discussion above. Six groups span several
+regions. All 334 enumeration areas have one group each.
+
+In 2013-14 =01a_consent.dta= supplies household and cluster identity.
+All 4,774 rows lack a stratum. The historical Ghana fallback in the
+=other_features.py= TODO supplies no value here.
+
+In 2017-18 all 5,669 returned values are the household's own =region=
+from =00_hh_info.dta=. There are ten names. In 215 of the 334 clusters
+households have more than one recorded region, so joining on =v= alone
+would lose information. Both populated waves carry the
+=geographic-proxy= tag in =_/sampling.yml=.
+
 ** A source discrepancy the sample join exposes
 
 =key_hhld_info.dta= is *not* a superset of the households in the food module.

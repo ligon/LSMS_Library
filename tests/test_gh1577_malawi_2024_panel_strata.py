@@ -12,9 +12,9 @@ IHPS design stratum").  Nothing pinned the override until the MW7 review
 
 One spelling (ruling @ligon 2026-12-12, "regularize spellings of strata"):
 the file's ``North_Urban`` ... ``South_Rural`` are served in 2013-14's
-spelling, ``North - Urban`` ... ``South - Rural`` (``Center``, not
-``Central``), by a wave-local fold in 2024-25's ``mapping.py`` that refuses
-any other label.
+spelling, ``North - Urban`` ... ``South - Rural`` (with ``Center``). The
+2026-12-27 ruling moves the lookup to the country strata table. The
+wave still refuses unexpected source spellings before that lookup.
 
 Ruling B (c) (@ligon 2026-12-12): ``ihps_strata`` carries the same recorded
 stratum on all 2,763 IHPS 2024 households -- the rows ``ihps_weight`` is on
@@ -28,7 +28,7 @@ import pandas as pd
 import pytest
 import yaml
 
-from lsms_library import local_tools
+from lsms_library import Country, local_tools
 from lsms_library.local_tools import format_id
 from lsms_library.paths import countries_root
 
@@ -39,7 +39,7 @@ PANEL_COVER = 'Panel/hh_mod_a_filt_24.dta'
 CLASSES = {f'{r} - {u}' for r in ('North', 'Center', 'South') for u in ('Urban', 'Rural')}
 # As the 2024-25 Panel file's value labels spell them (pool run mw24r23-stratacheck-1).
 FILE_CLASSES = {f'{r}_{u}' for r in ('North', 'Center', 'South') for u in ('Urban', 'Rural')}
-FOLD = ['strata', {'mapping': 'ihps_stratum_spelling'}]
+FOLD = ['strata', {'mappings': ['strata', 'Alternate Spelling', 'Preferred Label']}]
 
 requires_s3 = pytest.mark.requires_s3
 
@@ -48,9 +48,15 @@ def _sample_block():
     return yaml.safe_load((MALAWI / WAVE / '_' / 'data_info.yml').read_text())['sample']
 
 
-def _spelling():
-    return local_tools.get_formatting_functions(
-        MALAWI / WAVE / '_' / 'mapping.py', 'formatting_Malawi_2024')['ihps_stratum_spelling']
+def _read(monkeypatch, wave, field, labels, *, panel=True):
+    """Exercise the file override, formatter and table with an invented cover."""
+    plan = wave.column_mapping('sample', wave.resources['sample'])
+    file = PANEL_COVER if panel else 'Cross_Sectional/hh_mod_a_filt.dta'
+    source = 'strata' if panel else 'district'
+    frame = pd.DataFrame({'id': range(1, len(labels) + 1), source: labels})
+    monkeypatch.setattr(local_tools, 'get_dataframe', lambda *a, **kw: frame.copy())
+    spec = plan[file]['myvars'][field]
+    return local_tools.df_data_grabber(file, {'i': 'id'}, **{field: spec})[field]
 
 
 def test_panel_file_overrides_strata_with_its_own_column_folded():
@@ -73,22 +79,53 @@ def test_ihs6_households_keep_the_district():
         'district', {'mappings': ['district', 'Alternate Spelling', 'Preferred Label']}]
 
 
-def test_the_fold_is_one_to_one_onto_2013_14_spelling():
-    fold = _spelling()
-    served = {label: fold(pd.Series([label])) for label in sorted(FILE_CLASSES)}
+@pytest.mark.parametrize('field', ['strata', 'ihps_strata'])
+def test_the_fold_is_one_to_one_onto_2013_14_spelling(monkeypatch, field):
+    country = Country('Malawi', preload_panel_ids=False)
+    table = country.categorical_mapping['strata']
+    spelling = table.set_index('Alternate Spelling', verify_integrity=True)['Preferred Label']
+    assert set(spelling.index) == FILE_CLASSES
+    labels = sorted(FILE_CLASSES)
+    out = _read(monkeypatch, country[WAVE], field, labels + [pd.NA, None, float('nan')])
+    served = dict(zip(labels, out.iloc[:6]))
+    assert served == spelling.to_dict()
     assert set(served.values()) == CLASSES and len(set(served.values())) == 6
     assert all(served[label].replace(' - ', '_') == label for label in served)
-    assert pd.isna(fold(pd.Series([pd.NA])))
+    assert len(out) == 9 and out.iloc[6:].isna().all()
 
 
-def test_the_fold_refuses_an_unknown_label_and_not_as_a_builtin():
-    fold = _spelling()
-    for label in ('Central_Urban', 'North - Urban', 'Mzimba'):
+@pytest.mark.parametrize('field', ['strata', 'ihps_strata'])
+def test_the_fold_refuses_an_unknown_label_and_not_as_a_builtin(monkeypatch, field):
+    wave = Country('Malawi', preload_panel_ids=False)[WAVE]
+    for label in ('Central_Urban', 'North - Urban', 'Mzimba', 'North_urban', 'South_Rural ', 'North'):
         with pytest.raises(Exception) as info:
-            fold(pd.Series([label]))
+            _read(monkeypatch, wave, field, [label])
         # Never a builtin a fallback handler could read as absence.
         assert type(info.value).__name__ == 'IhpsStratumSpellingError'
         assert not isinstance(info.value, (ValueError, KeyError, RuntimeError))
+
+
+def test_the_resolved_table_controls_both_fields_but_no_ihs6_district(monkeypatch):
+    wave = Country('Malawi', preload_panel_ids=False)[WAVE]
+    tables = wave.categorical_mapping.copy()
+    table = tables['strata'].copy()
+    table.loc[table['Alternate Spelling'].eq('North_Urban'), 'Preferred Label'] = 'Test spelling'
+    tables['strata'] = table
+    monkeypatch.setattr(type(wave), 'categorical_mapping', property(lambda self: tables))
+    for field in ('strata', 'ihps_strata'):
+        assert _read(monkeypatch, wave, field, ['North_Urban']).tolist() == ['Test spelling']
+    got = _read(monkeypatch, wave, 'strata', ['Mzimba', 'Nkhatabay', None], panel=False)
+    assert got.iloc[:2].tolist() == ['Mzimba', 'Nkhata Bay']
+    assert pd.isna(got.iloc[2])
+
+
+def test_the_panel_columns_stay_missing_without_a_stratum_source(monkeypatch):
+    wave = Country('Malawi', preload_panel_ids=False)[WAVE]
+    plan = wave.column_mapping('sample', wave.resources['sample'])[PANEL_COVER]['myvars']
+    monkeypatch.setattr(local_tools, 'get_dataframe', lambda *a, **kw: pd.DataFrame({'id': [1, 2]}))
+    columns = {field: plan[field] for field in ('strata', 'ihps_strata')}
+    got = local_tools.df_data_grabber(PANEL_COVER, {'i': 'id'}, missing_ok=True, **columns)
+    assert len(got) == 2 and got.isna().all().all()
 
 
 def test_the_hook_moves_ihps_strata_with_the_id_and_weight():
@@ -150,6 +187,26 @@ def test_ihps_strata_is_on_exactly_the_ihps_weight_rows(sample_2024):
             == s.loc[retained, 'strata'].astype('string')).all()
     refresh = has_strata & ~retained
     assert int(refresh.sum()) == 815
+
+
+@requires_s3
+def test_both_panel_fields_match_the_released_label_by_interview(sample_2024):
+    cover = local_tools.get_dataframe(MALAWI / WAVE / 'Data' / PANEL_COVER,
+                                      columns=['case_id', 'y4_hhid', 'y5_hhid', 'strata', 'wt_cross'])
+    source = cover.strata.astype('string')
+    assert set(source) == FILE_CLASSES
+    expected = source.str.replace('_', ' - ', regex=False).to_numpy()
+    shared = cover.y4_hhid.map(format_id).isna()
+    keys = cover.y5_hhid.map(format_id).where(~shared, 'cs-24-' + cover.case_id.map(format_id))
+    rename = Country('Malawi').updated_ids[WAVE]
+    keys = keys.map(lambda k: rename.get(k, k))
+    matched = sample_2024.set_index('i').reindex(keys)
+    counts = (keys.nunique(), matched.ihps_strata.eq(expected).sum(),
+              matched.ihps_weight.eq(cover.wt_cross.to_numpy()).sum())
+    assert counts == (2763, 2763, 2763)
+    retained = (~shared).to_numpy()
+    agreements = matched.strata.iloc[retained].eq(expected[retained]).sum()
+    assert agreements == 1948
 
 
 @requires_s3

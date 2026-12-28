@@ -64,7 +64,7 @@ Confirmed core files:
 | 1994b | demo123 (pooled R1--R3)     | food2                                            |
 | 1995  | demo123 (pooled R1--R3)     | food3                                            |
 | 1997  | demo4, age_sex_r4           | food4                                            |
-| 1999  | roster.tab                  | livestock: 7x *lvs5.tab; income: 4x *inc5.tab    |
+| 1999  | roster.tab (see GH #2565)   | livestock: 7x *lvs5.tab; income: 4x *inc5.tab    |
 |       |                             | (*lvs5/*inc5 are 1989 DATA -- see WRONG WAVE)    |
 | 2004  | (no roster -- aggregates)   | consumption/livestock: *6 slice of consumption/  |
 |       |                             | livestockaggregates_123456; area_output_04rev    |
@@ -73,12 +73,70 @@ Confirmed core files:
 
 =demo123= and =food1/2/3= cover rounds 1--3; =demo123= is pooled but the
 round-suffixed columns let each wave's =data_info.yml= slice its round (no
-=_/=-script needed -- pure YAML).  1999 (R5) has a single person =roster.tab=.
+=_/=-script needed -- pure YAML).  The file used for 1999, =roster.tab=,
+appears misdated (GH #2565).
 2004 (R6) / 2009 (R7) ship NO person roster and NO item-level food in the
 IFPRI archive -- only pre-aggregated HH-level scalars -- so they are wired as
 bespoke HH-level (t,i) aggregate waves (consumption, livestock, area_output,
 and 2009-only hhsize); the *6-suffixed columns of the pooled R1-R6 aggregate
 files are the R6 slice.
+
+* What =sample().strata= returns (GH #1577)
+
+All 10,468 rows repeat the geographic code =v= as a string.  The
+=geographic-proxy= records in =_/sampling.yml= describe this one field.
+The survey introduction (pp. 6–8) describes 15 core villages, one split
+four ways, and further stratification within villages.
+
+| Wave | Geographic field and source                      | Households | Codes |
+|------+---------------------------------------------------+------------+-------|
+| 1989 | site in demog89_1.dta                            |        338 |     5 |
+| 1994a | q1c in demo123.dta                              |      1,480 |    18 |
+| 1994b | q1c in demo123.dta and food2.dta                |      1,483 |    18 |
+| 1995 | q1c in demo123.dta and food3.dta                  |      1,492 |    18 |
+| 1997 | q1c in age_sex_r4.dta                             |      1,475 |    18 |
+| 1999 | q1c in roster.tab (round unverified, GH #2565)    |      1,475 |    18 |
+| 2004 | paid in consumptionaggregates_123456.tab          |      1,368 |    18 |
+| 2009 | pa in consumptionAggrgates_r7.tab                 |      1,357 |    18 |
+
+The food files add three households in 1994b and twelve in 1995 after
+the household-number corrections (GH #1883).  Their dictionaries exchange
+two village labels relative to =demo123.dta=.  None of the three and five
+of the twelve carry those codes.  The hook reads the numeric =q1c= in
+each file.  In 2004 it excludes 230 pooled rows without =cons6=.
+
+** The file served as the 1999 roster contains earlier rounds (GH #2565)
+
+Do not use this roster as evidence of a Round 5 interview, of the three
+additional villages documented for 1999, or of the date of another file
+(GH #468).  The original wiring note and comments in =1999/_/data_info.yml=
+assumed this was a Round 5 roster.  The records and their keys are
+unchanged pending verification.  The older =*lvs5.tab= and =*inc5.tab=
+dating problem is separate.
+
+- The 149-column =1999/Data/roster.tab= contains every field of
+  =1997/Data/age_sex_r4.dta= in the same order on all 10,788 people,
+  including blanks.  The eight fields are =q1a=, =q1b=, =q1c=, =q1d=,
+  =pid=, =sex=, =age4= and =reltn4=.  All 1,475 households match on
+  =(q1c, q1d)=.  The library uses =hh= in place of =q1d= in 1999, so
+  the returned household identifiers have zero overlap.
+- The roster reads Round 4 age (=age4=) and Round 3 relationship
+  (=reltn3=).  I found no Round 5 interview or presence field.  Of
+  1,108 records with any of four shared new-member answers in =q11b=,
+  1,107 match all four answers in the same household in =1997/Data/demo4.dta=,
+  counting repeats.  A tracking list remains possible.  The 1999
+  questionnaire (pp. 3, 5, 7, 9) asks about changes since Round 4.
+- The affected tables are =household_roster= (10,788 people),
+  =sample= and =household_characteristics= (1,475 households each)
+  and =cluster_features= (18 associations).  No presence filter
+  establishes current membership.
+- Dercon and Hoddinott, /The Ethiopian Rural Household Surveys 1989–2009,
+  Introduction/ (20 July 2011, PDF pp. 5, 11, 20), give =q1d= for Round 4
+  (1997), =hhnumber= for Round 5 (1999) and =p1sec1.dta= for the latter's
+  roster.  The 251-entry [[https://doi.org/10.7910/DVN/T8G8IV][IFPRI, AAU and CSAE archive]] inventory checked
+  here includes =11 3.3.99 roster.tab= matching the file used by the
+  library.  No entry name contains =p1sec1= or =r5p1s1=.  This leaves
+  open other names and archive editions.
 
 * 2026-12-23 -- =plot_features= serves no =Irrigated=; =q21_7= is the intercrop question (GH #2316)
 
@@ -166,7 +224,7 @@ An =intercropped= column from =q21_7= was not added; what it would take is in
      | gam     |      99 |       99 |       4 |   4.0 |
 
      Against the 338-HH 1989 roster =demog89_1.dta=: *322/541*, i.e. 95%
-     of that roster.  Against the R5 person =roster.tab=: *ZERO* (already
+     of that roster.  Against =roster.tab= (date disputed, GH #2565): *ZERO* (already
      measured and recorded in =1999/_/data_info.yml=, which drew the
      opposite conclusion from it).
   4. *The real R5 numbers exist elsewhere, in a different sample frame.*
@@ -470,15 +528,16 @@ An =intercropped= column from =q21_7= was not added; what it would take is in
   roster exists (=demog89_2= is a 203-row HH summary), so 1989
   =food_expenditures= is meaningful only for the ~279 shared HH; two
   single-row =relnhhed= data errors (codes 11, 36) mapped to NA.
-- [X] Wave 1999 (R5) wired (2026-06-07/2026-06-13).  The IFPRI archive
-  DOES contain an R5 person =roster.tab= (10,788 person-rows), so
+- [X] Wave 1999 wired (2026-06-07/2026-06-13).  This originally assumed
+  =roster.tab= (10,788 person-rows) was an R5 roster.  *The file contains
+  earlier-round information (GH #2565, above).*  As originally implemented,
   =household_roster= is wired (CODE-PATH, converted_categoricals: False,
   consistent with 1994a/b/1995/1997: q1c numeric 1..20, sex 1/2 ->
   erhs_sex, reltn3 1..16 -> erhs_relation -- the 16-code taxonomy verified
   label-for-label against the file's own value labels).  =sample= +
   =cluster_features= are wired off the same roster (v = q1c); the bespoke
   (t,i) =livestock= (7x *lvs5.tab) and =income= (4x *inc5.tab) come from
-  the R5 modules.  *Earlier label-path was wrong*: under
+  files since identified as 1989 (see WRONG WAVE).  *Earlier label-path was wrong*: under
   convert_categoricals=True q1c is the village NAME, which neither keyed
   the numeric erhs_village_* Code tables (Region/Woreda all-NaN) nor
   matched the other waves' numeric q1c (roster v failed to join, all-NaN);
@@ -628,7 +687,7 @@ An =intercropped= column from =q21_7= was not added; what it would take is in
   are *1989-round data*.  SPSS =_date= 1989-05..1990-04, the 1989 packed
   =hhid= keyspace, 66-98% household overlap with the already-1989-wired
   =asset{v}.tab= siblings, 322/541 against the 1989 roster, ZERO against
-  the R5 roster, and a village set that is the seven 1989 PAs rather than
+  =roster.tab= (date disputed, GH #2565), and a village set that is the seven 1989 PAs rather than
   the 1994+ panel's nineteen (which ships the real R5 =livval5=/=lsu5=).
   *Not rewired* -- re-dating a wave changes shipped data.  Full evidence
   and the blocked (t,i,animal) roster proposal: see the "WRONG WAVE"
@@ -950,7 +1009,8 @@ documented:
    be included.
    #+end_quote
 
-3. *1999 (R5) carries three extra villages that no other round has*, added for a
+3. *1999 (R5) fieldwork included three extra villages*, absent from the
+   roster served for this round (GH #2565).  The survey added them for a
    round-specific purpose and dropped afterwards (Section 2 viii, p. 6):
 
    #+begin_quote

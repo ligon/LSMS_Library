@@ -241,3 +241,16 @@ Decoded at the read, tier B, in this country's first curated file
 - The same wave already nulls -4/-3/-1 through YAML mappings in other
   files (age, =educ_c=, housing rooms), so the convention is the release's,
   not a guess; =dura_n= itself carries no value label.
+
+* Province codes in the 1993 sample (GH #1577)
+
+=sample().strata= matches =newprov= (“New Province”) in =STRATA2.dta=
+on all 8,809 households by =hhid=.  The nine codes have no attached
+value labels and are served as strings from =1= to =9=.  The same file
+records 14 distinct values of =province= and 21 different pairs of
+the two fields.  Three values of =province= span multiple new provinces,
+and six new provinces span multiple values of =province=.
+
+The =geographic-proxy= tag identifies this new geography.  It cannot
+recover the old provincial and homeland boundaries or the race groups
+used in the weight adjustment described above.

@@ -354,6 +354,21 @@ cluster where it would actually be needed — so applying it there would be a
 guess.  Honestly missing beats silently wrong.  ~sample~ likewise carries
 =Rural = NaN= for the 204 households with no REGIONS.DTA row.
 
+** Province codes in sample (GH #1577)
+
+The four =province= codes in =REGIONS.DTA= supply =sample.strata= as
+decimal strings. These codes alone cannot identify the frame's 88
+strata. The household join of =hid= in =F00A.DTA= with =hhcode= in
+=REGIONS.DTA= retains all 4,967 keys. There are 4,753 in both files,
+204 only on the cover and ten only in the region file. The ten have
+a province and no =v=.
+
+The 204 without a region record lack both =Rural= and =strata=. They
+span 115 clusters. In 114 clusters, 203 of these households share a
+cluster with a household that has a province code. The remaining
+household is in the single cluster described above. The library leaves
+all 204 province entries blank.
+
 ** The build is guarded, not only right (2026-12-21, issue 740)
 
 There is no =Pakistan/_/Makefile=, so =materialize: make= is served by
