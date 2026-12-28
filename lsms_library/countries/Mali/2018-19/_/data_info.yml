@@ -160,6 +160,25 @@ cluster_features:
         - v
 
 
+labor:
+    # GH #2275. Section 4 asks for salary and period on each job.
+    file: s04_me_mli2018.dta
+    converted_categoricals: false
+    idxvars:
+        v: grappe
+        i: [grappe, menage]
+        pid: s01q00a
+    myvars:
+        main_phase: vague
+        main_hours: s04q37
+        secondary_screen: s04q50
+        main_status: s04q39
+        main_salary: s04q43
+        main_period: s04q43_unite
+        secondary_status: s04q57
+        secondary_salary: s04q58
+        secondary_period: s04q58_unite
+
 household_roster:
     dfs:
         - df_main
@@ -293,6 +312,21 @@ assets:
         Age: s12q07
         Value: s12q09
         Purchase Price: s12q08
+
+private_transfers:
+    # Household answers. The hook reads only the required columns from
+    # the separate list of receipts. Both files enter the cache hash.
+    converted_categoricals: false
+    file: s13a_1_me_mli2018.dta
+    receipts:
+        file: s13a_2_me_mli2018.dta
+    idxvars:
+        i: [grappe, menage]
+    myvars:
+        s13aq01: s13aq01
+        s13aq02: s13aq02
+        s13aq03: s13aq03
+        s13aq04: s13aq04
 
 shocks:
     file: s14_me_mli2018.dta

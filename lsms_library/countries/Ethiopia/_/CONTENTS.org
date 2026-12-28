@@ -1464,7 +1464,7 @@ Pesticide) rows via the shared =harmonize_crop= labels.
     =s5q0B=); the seed block drops =s4q15==1= (immature / cut-green rows).
     DAP nearly disappears by W5 (3 rows) as NPS displaces it.
 
-** Columns (all REPORTED, item-level)
+** Columns (item-level)
 
 =Quantity= + =u= (applied kg; =u='Kg'= for every ESS input quantity),
 =Purchased= (seed purchased y/n), =Quantity_purchased= (seed + fertilizer
@@ -1473,7 +1473,7 @@ purchased kg where recorded), =Value_purchased= (Birr paid for the purchase, see
 =Applied= (the reported applied/used dummy -- the sole datum for organic /
 pesticide rows, which carry NO quantity in ESS; also set for fertilizer rows
 that report use without a kg; NaN for seed rows), =Derivation= (the registry key
-of a payment that was divided by 100).  NO =nitrogen_kg= /
+of a payment divided by 100 or a 2011–12 seed purchase with inferred grams).  NO =nitrogen_kg= /
 =seed_kg= sums, NO any-use roll-up flags, NO fertilizer totals -- those are
 =transformations= over these item rows (GAP 2 / GAP 7).
 
@@ -1772,7 +1772,8 @@ by one and are doubtful:
   EA are at 1,500.  Onion has two groups of prices in that wave, 5 to 33 and 100 to 1,700, which may be
   bulbs and true seed.
 
-*The other waves are listed, not changed.*  The same rule on their seed payments:
+*The other waves' payments are left alone.*  The same rule on their seed payments,
+using the quantities as originally recorded:
 
 | Wave    | Lines at 30 times the usual price or more |    Birr | Lines the rule fits |    Birr | Why they are left                                       |
 |---------+-------------------------------------------+---------+---------------------+---------+---------------------------------------------------------|
@@ -1851,9 +1852,7 @@ always =Kg=, the unit printed on the form (there is no =Unit_purchased= here).
   A No without kilograms is still served as 0 kg.  The other waves have no such line.
 - =s3q21d= (Urea, 2018-19) is text.  Five answers are not numbers and are served NA: =21o=, =6o=,
   =15o=, =6,3= and =2o=.
-- *2011-12 seed purchases in grams look ten times too small* (GH #2432).  =pp_s5q05_b= is a tenth of the
-  grams used on 1,052 of 1,344 comparable lines (2013-14: 2 of 925; 2015-16: 4 of 1,227).  This is in
-  =Quantity_purchased= already, is not changed here, and makes that wave's prices per kg too high.
+- The 2011–12 seed grams are treated separately below (GH #2432).  The payment stays as recorded.
 - 2011-12 records the seed purchase per field, but 123 holder-crops give the same payment on each of
   several fields (91 with the same quantity too).  Those may be one purchase written several times.
 - *Fertilizer is asked per field, and some holders give the same payment on every field they bought
@@ -1875,6 +1874,49 @@ always =Kg=, the unit printed on the form (there is no =Unit_purchased= here).
 
 Tests: =tests/test_gh2395_ethiopia_input_payments.py=.  Ledger:
 =.coder/ledger/sweep-ethiopia-input-payments-20261224.md=.
+
+** 2011–12 seed purchases in grams (GH #2432)
+
+The 2011–12 post-planting file records purchases and use on the same field and crop.
+Of 1,344 lines with positive grams bought and used, 1,052 record exactly ten times as
+many grams used as bought (2013–14 had 2 of 925, 2015–16 had 4 of 1,227).
+Requiring equal kg components leaves 1,030 of 1,252.  A blank kg box beside positive
+grams counts as zero in this comparison.  Of the 1,030 purchases, 16 report another
+positive amount of seed, 17 say Yes to previous-season seed with its amounts blank,
+and 35 leave a sourcing question blank.  Keep those purchases as recorded.
+
+The December 27, 2026 ruling corrects only the remaining 962 source lines in
+=sect5_pp_w1= with a Yes to buying (Q3), explicit No to both free seed (Q13)
+and previous-season seed (Q17), and no positive amount of either (Q14, Q18).
+Two have no mapped crop.  On the 960 served lines, multiply only the 1–99 whole
+grams bought (=pp_s5q05_b=) by ten.  This makes the resulting purchase equal to
+the amount used (Q19).  Of these lines 43 have one blank kg component and 42
+have both blank.  The kg and gram boxes remain separately recoverable.
+
+This is an inference.  The survey does not establish how the discrepancy arose.
+The change adds 422.685 kg of purchases over 487 households.  Recorded payments and
+seed used stay the same.  Among the 956 affected lines with positive payment,
+median Birr per kg falls from 15.60 to 10.00.  Among the 254 with positive payment
+and no whole kg it falls from 104.42 to 10.44.  Price plays no part in selection.
+There is no Ethiopia =crop_expenditures= table.  Applying the #2395 payment screen
+to the revised quantities as a diagnostic would flag 71 payments for 163,411 Birr,
+against 69 for 148,365 before.  No 2011–12 payment is divided.
+
+#+begin_src python
+import lsms_library as ll
+
+et = ll.Country('Ethiopia')
+key = 'Ethiopia::plot_inputs::seed-purchase-grams-tenfold'
+plots = et.plot_inputs(waves=['2011-12'])
+inferred = plots[plots.Derivation.eq(key).fillna(False)]
+answers = et.derivation_inputs(key)
+recorded_kg = answers.pp_s5q05_a.fillna(0) + answers.pp_s5q05_b / 1000
+assert len(inferred) == len(answers) == 960
+#+end_src
+
+Tests in =tests/test_gh2395_ethiopia_input_payments.py= independently select the
+field-crop lines and reverse the addition for the original household totals.
+See =.coder/ledger/2432-ethiopia-seed-grams.md=.
 
 * Files in Ethiopia/<SOMEYEAR>/_/
 ** DONE household_characteristics.py
@@ -4270,18 +4312,20 @@ post-planting cover's =InterviewDate= is =**CONFIDENTIAL**= on all 2,110.  W5 th
 the post-harvest agriculture cover, which is HOLDER-grain (1,596 rows,
 1,581 households; 13 households on more than one holder row -- the 10
 disagreeing ones are the =GrainCollapseWarning= every read emits).  So
-W5's =interview_date= is the post-harvest visit (Mar-Jul 2022) for 1,475
-of 4,959 households, where W4's is the household-module interview for
+W5's =interview_date= records the post-harvest visit (Mar-Jul 2022) for
+1,474 of 4,959 household-cover households plus one outside that cover.
+W4's is the household-module interview for
 6,762 of 6,770.  The two waves are not measuring the same event.  One W5
 household (=040804088800112044=) is in the post-harvest cover but not the
 household cover, so it has no =v= (the =NullIndexKeyWarning=).
 
-*Update 2026-12-27 (GH #2197).* Under automatic currency conversion (=interview_dates=None=),
-undated households in W4 (=2018-19=) and W5 (=2021-22=, including all urban households) and
-non-household monetary tables (=community_prices=) now convert at the wave's in-window fieldwork
-midpoint in 2019 / 2022 (=lsms_library/conversion/fieldwork_windows.yml=, counted in
-=attrs['conversion']['date_sources']['fieldwork_midpoint']=) rather than nominal 1 January of
-the wave's first year.
+*Update 2026-12-27 (GH #2197).* Automatic conversion uses the median
+eligible interview date for undated households, in 2019 for W4 and
+2022 for W5. This includes all urban households in W5.
+=community_prices= lacks household identifiers and uses the documented
+midpoint from =lsms_library/conversion/fieldwork_windows.yml= instead.
+The two routes use the same annual rates in these waves. Both count
+toward =attrs['conversion']['date_sources']['fieldwork_midpoint']=.
 
 ** Out-of-window dates, served as recorded
 
@@ -4435,7 +4479,7 @@ For rural households the data agree with it in direction (not during Lent). For 
 The cautious bound, for any household, is the whole documented visit: 6A asked April to June 2022, recall from about 25 March.
 Treat a household's day as unknown.
 
-*Money conversion.* A monetary W5 table requested with =numeraire== (=conversion.convert=) uses an annual factor, looked up as of the served =interview_date= where one exists (=conversion._query_dates=).
+*Money conversion before GH #2221.* A monetary W5 table requested with =numeraire== (=conversion.convert=) used an annual factor, looked up as of the served =interview_date= where one existed (=conversion._query_dates=).
 Served W5 =food_expenditures= covers 4,937 households (measured at =04325397a=):
 - 1,454 have an in-window PH date and get the 2022 factor (FX 51.756, PPP-2017 22.124). The factors are annual, so this is the factor the documented 6A window would give.
 - 18 have only an out-of-window PH date, in 2014, and get the 2014 factor (FX 19.586, PPP-2017 6.349). Their converted values are 2.6 times (FX) and 3.5 times (PPP-2017) what the 2022 factor gives.
@@ -4443,6 +4487,40 @@ Served W5 =food_expenditures= covers 4,937 households (measured at =04325397a=):
   This is a separate case from the fallback. It follows from serving their dates as recorded: GH #1055's keep-and-document ruling, with the out-of-window values counted and kept under GH #1056 (above).
 - 3,465 have no served date and fall back to 1 January 2021, the first year in the wave label (FX 43.734, PPP-2017 16.524). That fallback is tracked in GH #2197.
 - The counts from the raw files differ: 1,474 of the 4,959 household-cover households have a PH date, and 3,485 do not. 22 household-cover households, 2 of them dated, are not in served =food_expenditures=.
+
+** 2026-12-27 -- Annual conversion for W5 post-harvest timestamps in 2014 (GH #2221)
+
+The maintainer chose the annual 2022 rate wherever automatic money
+conversion would use those 18 dates. The underlying =interview_date=
+answers, counts, warnings and strict-mode error stay in place (#1055,
+#1056). Explicit =interview_dates= overrides still take precedence.
+The 3,465 households without a date in =food_expenditures= now use
+the 2022 median interview date (#2197). They account for 58,969 rows.
+The other 1,472 households have 15,749 rows including the 201 under
+the annual exception. Passing the original interview date map to
+=ll.convert= restores the previous 2021 fallback and uses all recorded
+dates, including the 2014 timestamps. Passing an empty map suppresses
+household dates for every row.
+
+The 18 dates cannot establish an interview day. All 18 households link
+to earlier-wave visits in 2019. Reading year, month and day as Ethiopian
+would place nine post-harvest visits 21–129 days before those holders'
+livestock interviews. Two would fall in December 2021 only 15 days
+after the first visit. Seven could fall on 19 March 2022. The livestock
+comparison above and the W4 control give no basis for applying a single
+calendar conversion to the group.
+
+The held household and post-harvest forms ask Q20. The enumerator
+manual (pp. 20 and 69) specifies no calendar there. The Basic Information
+Document (pp. 14–15 and 22) places post-harvest and household fieldwork
+in 2022. The household file omits Q20. The available date is for a
+holder visit and cannot establish a purchase, pay or food interview day.
+
+The annual rate is selected directly from the factor table. An affected
+result reports =attrs['conversion']['annual_proxy']=, including the
+number of rows with this lookup. The 201 food expenditures are part of
+1,006 values changed across ten views at the time of the decision.
+Several views include the same transaction. No nominal amounts change.
 
 * Nine country concatenators use actual declarations (GH #1287, 2026-10-29)
 
@@ -6972,12 +7050,15 @@ the "If free" sentence; do not read the meaning off the labels.
   2026-12-11 entry on =food_expenditures(basis='total')= says "no text could be extracted from
   the held ESS4 household questionnaire PDF".  Its 6A pages (pp. 34-36) can be read the same
   way, so the 2018-19 coverage record can now be checked against the form.
-- =numeraire= dates =Value= by the served =interview_date=, so W5 has the limits recorded
-  above for that table.  W4 has it in small: 9 households with an amount have a 2014
-  =interview_date= and so the 2014 rate (19.586 Birr per dollar, not 29.070), and 2 have no date
-  and take the nominal 2018 rate (27.429).  In W5, of 2,686 households with an
-  amount, 4 have a 2014 date, and 1,866 have no date and take the nominal 2021 rate (43.734, not
-  51.756).
+- For =food_away=, W4 has nine households with positive spending and a 2014
+  interview date. They still get the 2014 rate (19.586 birr per dollar).
+  The two without dates use the 2019 interview median (29.070) under
+  #2197. In W5, 2,785 households report an amount and 2,686 report
+  positive spending. Four have 2014 dates. Their six positive amounts
+  and one explicit zero use the annual 2022 rate under #2221. Another
+  1,899 households with an amount (1,866 with positive spending) have
+  no date and use the 2022 interview median (#2197). Both W5 groups
+  now use 51.756 birr per dollar.
 
 * 2026-12-21 -- The crop code, served (GH #2133)
 
@@ -7326,7 +7407,7 @@ sets it beside =Quantity=, =u=, the =kg_per_unit= and =KgFactorSource=
 and Mali serve their own "Estimation ... en kg" as =Quantity_kg= (the
 =data_info.yml= note); the two conventions now differ, by #2124's request.
 
-Served counts (section 9 rows; "kg" = native unit =Kg=, both positive;
+Served counts on 2026-12-21 (section 9 rows; "kg" = native unit =Kg=, both positive;
 quintal at 100 kg):
 
 | wave    | estimate > 0 on harvest > 0 | 0 on harvest > 0 | blank on harvest > 0 | kg pairs | equal | > 2x apart | quintal pairs | quintal > 2x |
@@ -7338,11 +7419,10 @@ quintal at 100 kg):
 
 These are GH #2124's figures, including its 645 quintal discrepancies on
 13,972 pairs.  The 2026-12-18 count above (642 of 13,969) read raw unit codes
-2 and 3; the served =Quintal= also holds three W2 lines with unit code 6
-=KURBET=, which =_clean_unit_label= folds onto =Quintal= ("ESS W2 alias").
+2 and 3. At the time, the served =Quintal= also held three W2 lines with
+unit code 6 =KURBET=, which =_clean_unit_label= folded onto =Quintal=.
 Their estimates are 30, 30 and 28 kg on 6, 1 and 1 units, so all three are
-more than 2x from 100 kg a unit.  Whether =KURBET= is a quintal at all is
-open; changing =u= would change served values, so it is left to a residual.
+more than 2x from 100 kg a unit. See GH #2254 below for the revised counts.
 
 Idiosyncrasies recorded for the next reader:
 
@@ -7371,6 +7451,28 @@ build inputs, so every Ethiopia table re-warms: 25 of 559 =_table_cache_hash=,
 entries move nothing.  Tests:
 =tests/test_gh2124_ethiopia_kg_estimate.py=.  Ledger:
 =.coder/ledger/sweep-ethiopia-kg-20261221.md=.
+
+* 2026-12-27 -- W2 Kurbet is a separate recorded unit (GH #2254)
+
+The 2013-14 post-harvest questionnaire lists Kurbet and Quintal separately
+(PDF pp. 4, 11, 12 and 16). The released labels distinguish code 6 =KURBET=
+from code 2 =KUINTAL=. The W2 conversion file has a value label for 6 but
+no factor row for it. None of the three section 9 harvests has an auxiliary
+unit code. Keep =u= as =Kurbet= on all three, with their quantities and
+=Quantity_kg_estimate= as recorded. No conversion is supplied. The former
+alias added 800 kg across these three harvests via the declared quintal
+or the shipped factors. W2 now has 5,064 positive quintal pairs in the
+GH #2124 comparison, 272 differing by more than 2x. Across waves the
+figures are 13,969 pairs and 642 discrepancies.
+
+The same code 6 occurs on 176 =crop_disposition= amount rows. One is
+section 11 Q10 (=given=, including reimbursements) and 175 are section 12
+Q10a (=consumed=). Two of those consumption lines are on repeated
+holder-crop keys. Use the full =production_obs=, including the repeat
+suffix, to check each against its original answer. These questions mix
+actual and planned uses. Each answer has a positive amount and its own
+positive kilogram field. The change to =u= preserves =u_native=, both
+quantities and the =survey_kg= source when valued.
 
 * 2026-12-21 -- W2 auxiliary conversion-table unit code served (GH #2194)
 
@@ -7856,6 +7958,104 @@ comparisons rest on, and how the uses' sum stands to the harvest:
 - Section 11 also asks the total harvested in the last twelve months, by crop (Q3,
   =s11q03a1= / =s11q03a2=).  No served table carries it and it is not used here.
 
+* Past uses beside the harvest in 2013-14 and 2015-16 (GH #2338, 2026-12-27)
+
+The ordinary =household_crop_check= still returns =not checked= with
+=planned_uses= in both waves. For a separate comparison of amounts already
+used, supply the whole valued disposition and production tables.
+
+#+begin_src python
+import lsms_library as ll
+from lsms_library.ethiopia_gross_output import past_use_comparison
+
+country = ll.Country('Ethiopia')
+waves = ['2013-14', '2015-16']
+uses = country.crop_disposition(waves=waves, valuation='sale_price')
+harvest = country.crop_production(waves=waves)
+past = past_use_comparison(uses, harvest)
+summary = past.attrs['crop_past_uses']['Ethiopia']
+#+end_src
+
+Read =past_uses= beside =harvest= in =unit= for each household and crop.
+Section 11 records Q3 sales, Q14 seed saved, Q15 losses and Q19 stock as
+past amounts. These four make up the subtotal. Consumption, gifts and
+reimbursements, input repayments and feed can include plans. They may
+explain why a subtotal falls short of the harvest. A subtotal above harvest
+merits investigation. The comparison supplies no correction.
+
+The post-harvest forms cover these questions on pp. 10–13 and 13–16
+respectively. Only section 11 amounts with =use_timing= set to =realised=
+qualify. A share supplies no quantity. Section 12 can cover a different
+period or overlap a section 11 crop. None of its answers enter the subtotal.
+
+| Source records or amounts                       | 2013-14 | 2015-16 |
+|-------------------------------------------------+---------+---------|
+| Section 9 fields after dropping exact repeats    |  29,575 |  30,322 |
+| Of these, fields without a household key        |       0 |       1 |
+| Section 11 lines                                |   9,474 |   8,167 |
+| Past amounts considered                         |  37,896 |  32,668 |
+| Amounts mixing past and planned uses excluded    |  37,896 |  32,668 |
+| Section 11 shares excluded                      |  56,400 |  49,002 |
+| Section 12 rows excluded                        |  74,002 |  73,350 |
+
+- One 2015-16 field lacks a usable =household_id2=. It has a No at Q3
+  and no amount. The summary counts it in =unkeyed_fields=, separately
+  from the 30,321 fields that belong to a household. Section 11 records
+  without a crop code retain the established =unknown_crop= label.
+- A household-crop is *known unfinished* if either section 9 reason for
+  harvesting less than planted (=ph_s9q10_a= or =ph_s9q10_b=) is 7 on
+  any field. The second reason alone identifies 20 and 18 household-crops.
+  In 2013-14, 47 first-reason write-ins match the listed answer exactly.
+  They identify another 24 household-crops, all absent from section 11.
+  A crop without this evidence is *not known unfinished*.
+- Section 9 Q6 records condition. The condition write-in fields are
+  =ph_s9q06_other= and =ph_s9qo6_other= respectively. One 2013-14 answer
+  matches the listed unthreshed condition. As in GH #2298, an amount
+  measured cut or unthreshed has no comparable condition in section 11.
+- Of 121 blank harvest gates in 2013-14, 72 have quantities, which count.
+  The other 49 leave the amount unknown. A No with a positive harvest
+  gives =harvest_gate_conflict= on two fields.
+- The four uses must be accounted for on each section 11 line, including
+  repeats. A No to sale or storage accounts for zero. Unknown amounts,
+  including a loss with only a percentage, preclude comparison.
+- Seven 2013-14 uses have positive recorded kilograms beside zero
+  (=use_zero_kg_positive=). Positive loss percentages accompany a zero
+  loss on 4 and 78 lines (=loss_zero_percent_positive=).
+  In 2013-14, 180 positive seed or loss amounts in kilograms or quintals
+  disagree with the separately recorded positive kilograms by more than
+  one part per million (=use_weight_conflict=). These cover 179 lines and
+  178 household-crops. The report withholds the comparison even in one
+  common unit. It gives the first applicable =reason= and leaves every
+  reported amount, weight and valuation intact.
+- Use the same optional =shipped_factors= in both calls that take it,
+  =crop_disposition= and =past_use_comparison=. The valuation's eligible
+  sales supply any price-implied weights. Section 12 sales can qualify
+  once through =crop_production=, with its own quantity and sale price
+  checks. The copies in disposition cannot vote again. In 2013-14,
+  =survey_kg= identifies use weights recorded beside a local amount.
+  The independent section 9 field weight estimate supplies no conversion.
+- Keep =crop_disposition= in Birr with the original cluster =v=. The
+  valuation screens sale prices against other sellers and neighbours
+  before currency conversion or market grouping. The comparison needs
+  those same clusters and amounts to combine both sources of prices.
+  It accepts =currency='index'= and =currency='column'= in ETB.
+  Omit =numeraire=, =market= and =holdout=.
+
+With Kurbet separate from Quintal (GH #2254), the results are as follows.
+The optional table is =crop_conversion_factors(by_code=False)=. Above
+counts a subtotal exceeding the harvest by more than one part per million
+of the larger amount, as in GH #2298. The old quintal label adds one
+2013-14 comparison below harvest under either option.
+
+| Household-crops                     | 2013-14 | 2015-16 |
+|-------------------------------------+---------+---------|
+| In either section                   |  18,036 |  17,860 |
+| Known unfinished                    |     421 |     336 |
+| Compared without the optional table |   5,252 |   5,583 |
+| Above harvest without the table     |     564 |     679 |
+| Compared with the optional table    |   6,098 |   6,851 |
+| Above harvest with the table        |     780 |     998 |
+
 * 2026-12-22 -- =crop_disposition=: Site Q and valuation (GH #2015, #2263, #2264)
 
 Rulings @ligon 2026-12-22 (Q8: value Ethiopia too; Q8-1 to Q8-4 below).  Ledger:
@@ -8274,9 +8474,10 @@ because =data_info.yml= defines =cover= as a screen in the household questionnai
 *A No is about cropping only.*  461 of the 2,507 report holding livestock in section 12D.  It
 does not say the household does not farm, or never cropped before.
 
-*A Yes has no crops in the library.*  None of the 363 =yes= households has a row in
-=crop_production=: their crop roster (=sect12c_hh_w5=) is not served.  Nor is the livestock of
-the 461 =no= households (section 12D): none of them has a row in =livestock=.
+*Where to find the rosters.*  All 363 =yes= households have rows in
+=household_crop_production= and none in =crop_production=.  The 461 =no= households
+with livestock have positive counts in =household_livestock= and no rows in
+=livestock=.  See sections 12C and 12D below.
 
 *The share of =yes= is not a national cropping rate.*  It is 13 percent of the answers (30
 weighted), but most rural households were =not-asked=: 1,541 of those 2,084 have rows in
@@ -8312,7 +8513,7 @@ prints 19, 31 and 36.  The file's own gives 18.2, 28.5 and 34.2.
 
 *The livestock screen is not released.*  The form's 12D Q1 asks "engaged in livestock farming
 regardless of size?", but =sect12d_hh_w5= starts at Q2, the number held now, for 16 kinds of
-animal.  It is not served here: Q2 answers a different question.
+animal.  =household_livestock= serves Q2.  Q1 remains unknown.
 
 *Earlier waves have no such screen*, from a word search of the four household questionnaires
 and of the variable labels of every household file.  The nearest items, none served:
@@ -8324,6 +8525,92 @@ and of the variable labels of every household file.  The nearest items, none ser
   except on the 2011-12 cover, none), and the livestock cover of 2011-12 and 2013-14 asks
   whether there was livestock.  Both are holders' answers, inside the agriculture sample;
 - section 4 asks each person's hours of farm work in the last 7 days.
+
+* Household crop production and current livestock holdings, 2021-22 (GH #2436, #2437)
+
+Sections 12C and 12D belong to the household interview.  The crop screen above
+and the 12D roster cover precisely the 2,875 households answering No to cover
+Q13.  The 12C roster covers those answering Yes to the crop screen.  Use
+=sample()= for weights.  The =pw_w5= in each roster differs from the household
+cover on every linked household.  Both returns carry the catalogue and file
+in =SourceMember=, and the time of the question in =Reference=.
+
+** 12C, =household_crop_production= from =6161/sect12c_hh_w5.dta=
+
+The 363 households report 1,096 lines for 1,094 fields.  Keep the household's
+=field_id= and its =crop_id= line number.  Seven households have gaps in their
+field numbering.  The holder survey uses another key, =plot_id=.  Two of the
+363 households appear on the post-planting and livestock covers.  None appears
+on the post-harvest cover or in =crop_production()= or =livestock()=.
+
+The field prompt names the 2014 Meher season (Ethiopian calendar).  The manual
+(PDF pp. 56–57) distinguishes temporary crops in that season from permanent
+crops occupying land in the past 12 months.  The form asks about production and
+input use over the past 12 months (section 12C, cells T5 and V5).  We assign no
+season.  A line alone cannot establish a second harvest.
+
+=Quantity= is positive on 1,053 lines across 358 households.  Another 42 lines
+report zero with a unit, including all lines of four households.  One household
+has just the line identifiers and no answers.  The file includes one grazing
+land entry.  =CropCode=, =AreaUnitCode= and =UnitCode= retain the original codes
+alongside their labels.  Area code 11 (25 lines) and production unit 900 (31
+lines) mean Other.  Area write-ins are omitted.  Use the reported units without
+assuming hectares or kilograms.
+
+The five yes/no responses cover irrigation, fertilizer, improved seed, crop
+protection (pesticides, herbicides or fungicides) and hired labor.  Each can
+be blank.
+
+Two fields list two crops each.  Both lines repeat the whole field's area and
+unit.  Check agreement and count each field once before working with area.
+
+#+begin_src python
+import lsms_library as ll
+
+et = ll.Country('Ethiopia')
+crops = et.household_crop_production(waves=['2021-22'])
+area = crops[['ReportedArea', 'AreaUnitCode', 'AreaUnit']]
+fields = area.groupby(level=['t', 'i', 'field_id'])
+assert fields.nunique(dropna=False).eq(1).all(axis=None)
+field_area = fields.first()
+#+end_src
+
+** 12D, =household_livestock= from =6161/sect12d_hh_w5.dta=
+
+Q2 asks how many are held now, including animals kept for other households
+(form E5, manual PDF p. 58).  A count need not imply ownership.  The released
+file omits Q1 about livestock farming over the preceding year.  Each household
+has 16 categories, including six cattle classes, three chicken classes and
+bee colonies (code 16).  One household holds only bee colonies.  The 46,000
+counts comprise 2,071 positives, 43,817 recorded zeros and 112 blanks.
+
+| 12C screen  | Any positive | All 16 zero | All 16 blank | Total |
+|-------------+--------------+-------------+--------------+-------|
+| =yes=       |          256 |         106 |            1 |   363 |
+| =no=        |          461 |       2,045 |            1 | 2,507 |
+| =no-answer= |            0 |           0 |            5 |     5 |
+| Total       |          717 |       2,151 |            7 | 2,875 |
+
+Only 16 distinct categories with a recorded zero in each support a negative
+answer about current holdings here.  A missing count leaves that category
+unknown.  A household absent from 12D contributes no evidence.
+
+#+begin_src python
+import lsms_library as ll
+
+livestock = ll.Feature('household_livestock')(countries=['Ethiopia'])
+counts = livestock.HeadCount.unstack('livestock_code')
+assert set(counts) == set(map(str, range(1, 17)))
+any_held = counts.gt(0).any(axis=1)
+none_held = counts.eq(0).sum(axis=1).eq(16)
+unknown = ~(any_held | none_held)
+#+end_src
+
+Ten households in 12D appear on the main livestock cover.  Eight appear in
+=livestock()= and report positive counts there.  Of those eight, five report
+all zeros in 12D and three leave every count blank.  Keep the interviews
+separate.  None of the 717 households reporting positive counts in 12D has a
+row in =livestock()=.
 
 * 2026-12-23 -- anthropometry: =Age_months= is years times 12 plus months (GH #2355)
 
@@ -8529,14 +8816,14 @@ Neither the household date in 2018-19 nor the farm holder's post-harvest
 date in 2021-22 dates the payment. With the ordinary =interview_date=
 lookup (see #1038 above), the FX factors below are in birr per dollar.
 
-| Positive wages | Rate for 2019 or 2022 | Nominal fallback | Out-of-window factor |
+| Positive wages | Interview or annual proxy | Fieldwork midpoint | Out-of-window factor |
 |-
-| 2018-19, 2561 | 2557 at 29.070 (2019) | 3 at 27.429 (2018) | 1 at 19.586 (2014) |
-| 2021-22, 2030 | 213 at 51.756 (2022) | 1813 at 43.734 (2021) | 4 at 19.586 (2014) |
+| 2018-19, 2561 | 2557 at 29.070 (2019) | 3 at 29.070 (2019) | 1 at 19.586 (2014) |
+| 2021-22, 2030 | 217 at 51.756 (2022), including 4 under #2221 | 1813 at 51.756 (2022) | 0 |
 
 The same lookup applies to positive allowances. In 2018-19, 499 use
-the 2019 factor and one the 2014 factor. In 2021-22, 38 use 2022,
-400 use 2021 and one uses 2014. The first three interviews have no
+the 2019 factor and one the 2014 factor. In 2021-22, all 439 use 2022
+(one under #2221 and 400 at the midpoint). The first three interviews have no
 =interview_date= table and fall back to 1 January in the first year
 of the wave label. A caller can supply explicit =(i, t)= reference
 dates for a particular comparison. The Feature guide shows an example.

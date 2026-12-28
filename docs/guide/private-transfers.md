@@ -1,5 +1,12 @@
 # Transfers received
 
+Use `private_transfers` for household answers about transfers received
+over the last 12 months. Uganda asks about cash and goods together.
+Burkina Faso, Mali and Niger list individual cash transfers. Check
+`asked`, `transfer_obs` and `AmountPeriod` before comparing the surveys.
+
+## Uganda
+
 Uganda asks whether anyone in the household received **remittances and
 assistance** in the past 12 months, first from local sources and then
 from abroad. Each question covers both cash and goods. The sender could
@@ -57,3 +64,105 @@ This table does not change the income or consumption tables. A transfer
 of goods over 12 months says nothing about consumption in a particular
 week. `ll.Feature('private_transfers')(['Uganda'])` includes a country
 level for use with the [Feature interface](feature.md).
+
+## EHCVM cash transfers in Burkina Faso, Mali and Niger
+
+The 2018–19 and 2021–22 surveys ask whether anyone in the household
+received money from a nonmember. Burkina Faso includes its panel and
+cross-section. The files have one household answer per round.
+`Question` identifies the file and household flag, including the sample
+folder when applicable. Use the [panel links](panel-data.md) for
+households and join `sample` within each round by `t`, `i` and `v`.
+
+**Count households once, even if they received several transfers.**
+`Received` repeats the household answer on each numbered line. The
+`transfer_obs` key is `transfer-N`, with N from the survey. A household
+with no listed transfer has one `household` row. Empty slots in the list
+contribute no transfer. The question covers money alone (`asked='cash'`).
+`InKind` is empty, including after No. `Feature` can omit this column when
+all countries in the selection leave it empty.
+
+```python
+import lsms_library as ll
+
+countries = ['Burkina_Faso', 'Mali', 'Niger']
+receipts = ll.Feature('private_transfers')(countries).reset_index()
+households = receipts.drop_duplicates(['country', 't', 'i'])
+answers = households.groupby(['country', 't', 'Received'], dropna=False).size()
+listed = receipts.loc[receipts.transfer_obs != 'household']
+amounts = listed.groupby(['country', 't', 'AmountPeriod'], dropna=False).Cash.count()
+```
+
+| Country and round | Households | Confirmed No | Unanswered | Yes without a list | Numbered transfers | Missing cash on a numbered transfer |
+|---|---:|---:|---:|---:|---:|---:|
+| Burkina Faso 2018–19 | 7,010 | 4,646 | 0 | 0 | 3,619 | 0 |
+| Burkina Faso 2021–22 panel | 3,227 | 2,198 | 0 | 0 | 1,739 | 5 |
+| Burkina Faso 2021–22 cross-section | 7,176 | 4,982 | 1 | 0 | 3,715 | 0 |
+| Mali 2018–19 | 6,602 | 3,937 | 0 | 556 | 3,135 | 1 |
+| Mali 2021–22 | 6,143 | 4,073 | 0 | 0 | 3,072 | 0 |
+| Niger 2018–19 | 6,024 | 3,591 | 2 | 1 | 3,701 | 0 |
+| Niger 2021–22 | 6,622 | 3,948 | 1 | 0 | 3,960 | 0 |
+
+### Amounts and payment periods
+
+`Cash` is in West African CFA francs (XOF). The forms ask for the usual
+amount per payment for a regular transfer and the total over the last
+12 months for an irregular one. `FrequencyCode` values 1 to 5 correspond
+to `Month`, `Quarter`, `Half Year`, `Year` and `Irregular` in `Frequency`.
+`AmountPeriod` keeps the four regular periods and uses `12 months` for
+irregular transfers. A yearly payment and an irregular transfer therefore
+remain distinguishable. The table leaves the amounts at their original
+periods and supplies no annual estimate. The forms give no count of
+payments to establish that a monthly transfer continued all year.
+
+`Response='reported'` means the amount was recorded. **Ten amounts in
+Burkina Faso 2021–22 are exactly 9,999**, five in each sample. The same
+section uses this code for unknown sender age. The question about money
+gives no such instruction. These amounts retain their original values and
+frequencies, and their meaning is uncertain. Eight are irregular, one
+quarterly and one yearly.
+
+`Response='gate-yes-blank'` covers both the 557 Yes households without
+a list and the six numbered lines without a cash amount. Separate these
+with `transfer_obs`. A blank amount stays missing even when the frequency
+is known, as on one Mali line. A recorded zero on a numbered line
+after Yes would be flagged `contradicts-gate`.
+
+### Sender codes
+
+`SenderRelationCode` describes the sender's relationship to the
+beneficiary. The six codes in order are spouse, child, parent, sibling,
+other relative and unrelated. `OriginCode` is the sender's residence
+category. `Origin` is `domestic` for codes 1–3 or the survey country's
+own code and `abroad` for the other recorded countries or regions.
+The country list changes between rounds. Burkina Faso's own code stays
+5, Mali's changes from 8 to 15 and Niger's from 9 to 13. A missing
+residence leaves both fields blank.
+
+### Checking the 27,375 derived zeros
+
+An explicit No to all applicable receipt questions gives
+`Response='gate-no'`, zero cash over `12 months` and a `Derivation` key.
+The aggregate flag must also be zero. The flag uses 1 for Yes and 0
+for No. Individual questions use 1 and 2. In 2021–22 questions 01 and
+03 establish whether the household has contacts abroad. A No skips
+the corresponding question 02 or 04. Questions 05–08 still apply.
+
+`derivation_inputs` returns **every household** at `(t, i)`, with the
+raw flag, its component answers and `Selected`. In 2018–19 the flag is
+`s13aq04` and the components are `s13aq01`–`s13aq03`. Two Niger
+households left all four fields blank. In 2021–22 one Niger and one
+Burkina Faso cross-section household have a computed zero in `s13q09`
+with all eight components blank. All four have `Response='blank'` and
+missing `Received` and `Cash`. The following check isolates the two
+computed flags without answers. Run it after defining `countries` above.
+
+```python
+components = [f's13q{n:02}' for n in range(1, 9)]
+for name in countries:
+    key = f'{name}::private_transfers::gate-zero'
+    raw = ll.Country(name).derivation_inputs(key, wave='2021-22')
+    derived = raw.loc[raw.Selected]
+    unanswered = raw.loc[raw.s13q09.eq(0) & raw[components].isna().all(axis=1)]
+    assert not unanswered.Selected.any()
+```

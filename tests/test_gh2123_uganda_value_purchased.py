@@ -114,7 +114,7 @@ def _seed(values, wave='2011-12'):
     a = pd.DataFrame({sc['hhid']: ['1000000001'] * n, sc['parcel']: [1] * n,
                       sc['plot']: [1] * n, sc['crop']: [crop] * n, sc['qty']: [2.0] * n,
                       sc['unit']: [unit] * n, sc['seed_type']: [1] * n,
-                      sc['purchased']: [1] * n, sc['value']: values})
+                      sc['purchased']: [1] * n, sc['value']: values, sc['used']: [np.nan] * n})
     return ug.plot_inputs_for_wave(wave, None, None, a, ug.INPUT_COLMAPS[wave],
                                    source_refs={'seed': 'synthetic:4A'}).reset_index()
 

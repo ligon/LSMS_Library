@@ -1,4 +1,5 @@
-"""EHCVM ``crop_production`` serves ``condition`` and the recorded answer -- GH #1436.
+"""EHCVM ``crop_production`` serves ``condition`` and the recorded answer (GH #1436).
+The first-round sale unit (GH #2210) is checked against the same source.
 
 A harvest Quantity is a quantity of something in some physical state, and the
 EHCVM instrument says which: "Etat du produit", ``s16cq12c`` in the 2018-19 round.
@@ -328,6 +329,75 @@ class TestServed:
         served = built(country)
         pd.testing.assert_frame_equal(harvest_kg(served),
                                       harvest_kg(served.drop(columns="condition_native")))
+
+
+class TestFirstRoundSaleUnit:
+    """Q2210-11. A second answer on the same crop report as the harvest."""
+
+    def test_benin_reads_each_code_from_its_own_list(self):
+        decode = _helpers("Benin", "_sale_units")["_sale_units"]
+        labels = {"s16cq16b": {19: "Kg", 33: "Sac (100 Kg)", 44: "Autres"},
+                  "s16cq12b": {44: "Autres", 100: "Kg", 135: "Sac (100 Kg)"}}
+        out = decode(pd.Series([33, 100, 19, 135, 44, None]), labels)
+        assert out.iloc[:5].tolist() == ["Sac (100 Kg)", "Kg", "Kg", "Sac (100 Kg)", "Autres"]
+        assert pd.isna(out.iloc[5])
+        with pytest.raises(ValueError, match="s16cq16b"):
+            decode(pd.Series([999]), labels)
+
+    @pytest.mark.requires_s3
+    @pytest.mark.parametrize("country", ["Benin", "CotedIvoire", "Guinea-Bissau", "Senegal", "Togo"])
+    def test_sale_units_match_the_original_sales(self, built, country):
+        """Compare multisets so even partial sales must keep the right answer.
+
+        The labelled sale question is the oracle. Only the high codes in
+        Benin lack labels there. Look those up on the other list on file,
+        without consulting the harvest answer on this or any other row.
+        """
+        import lsms_library as ll
+
+        if country == "Guinea-Bissau":
+            wave, source = "2018-19", "../Data/s16c_me_gnb2018.dta"
+        else:
+            wave, source = CELLS[country].wave, CELLS[country].source
+        path = _wave_dir(country, wave) / source
+        raw = tools.get_dataframe(path, convert_categoricals=False)
+        labels = tools.get_dataframe(path, categories_only=True)
+        code = raw["s16cq16b"]
+        unit = code.map(labels["s16cq16b"])
+        if country == "Benin":
+            high = code.ge(100)
+            assert high.sum() == 2865
+            unit.loc[high] = code.loc[high].map(labels["s16cq12b"])
+        assert unit.isna().equals(code.isna())
+
+        hh = raw.grappe.map(tools.format_id) + raw.menage.map(
+            lambda x: tools.format_id(x, zeropadding=3))
+        plot = raw.s16cq02.map(tools.format_id) + "_" + raw.s16cq03.map(tools.format_id)
+        expected = pd.DataFrame({
+            "t": wave, "i": hh, "plot_id": plot, "Unit_sold": unit,
+            "Quantity_sold": raw.s16cq16a, "Value_sold": raw.s16cq17,
+            "Quantity": raw.s16cq12a,
+        }).set_index(["t", "i"])
+        walk = ll.Country(country).updated_ids
+        if walk:
+            expected = tools.id_walk(expected, walk, state="raw")
+        expected = expected.reset_index()
+        served = built(country).xs(wave, level="t").reset_index()
+
+        def sales(frame):
+            selected = (frame.Unit_sold.notna() | frame.Quantity_sold.gt(0)
+                        | frame.Value_sold.gt(0))
+            f = frame.loc[selected]
+            # The unit mappings change case (e.g. Senegal's tas -> Tas).
+            units = f.Unit_sold.astype("string").str.casefold().fillna("")
+            amounts = f[["Quantity_sold", "Value_sold", "Quantity"]].astype("Float64")
+            values = amounts.astype("string").fillna("").itertuples(index=False, name=None)
+            return Counter(zip(f.i, f.plot_id, units, values))
+
+        actual, reference = sales(served), sales(expected)
+        assert sum((actual - reference).values()) == 0
+        assert sum((reference - actual).values()) == 0
+        assert served.Unit_sold.notna().sum() == code.notna().sum()
 
 
 class TestCotedIvoireUnlabelledCodes:

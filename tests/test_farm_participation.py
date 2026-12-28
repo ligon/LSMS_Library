@@ -635,6 +635,38 @@ class TestEthiopiaHook:
             ethiopia_hook.farm_participation(frame())
 
 
+@pytest.mark.parametrize('name, keys', [
+    ('household_crop_production', ['field_id', 'crop_id']),
+    ('household_livestock', ['livestock_code']),
+])
+def test_ethiopia_roster_rejects_bad_keys(ethiopia_hook, name, keys):
+    hook = getattr(ethiopia_hook, name)
+    row = ['2021-22', 'home', *['1'] * len(keys)]
+    for rows in ([row, row], [[*row[:-1], None]]):
+        df = pd.DataFrame(rows, columns=['t', 'i', *keys]).set_index(['t', 'i', *keys])
+        with pytest.raises(ValueError, match='missing or repeated'):
+            hook(df)
+
+
+def test_ethiopia_crop_input_answers_follow_the_labels(ethiopia_hook, monkeypatch):
+    # Deliberately reverse the codes. A third response must not become a No.
+    labels = {'s12cq01b': {'7': 'Maize'}, 's12cq02b': {'2': 'Hectare'},
+              's12cq07b': {'3': 'Kg'}}
+    labels.update({f's12cq08{x}': {'1': 'No', '2': 'Yes', '3': 'Unknown'} for x in 'abcde'})
+    monkeypatch.setattr(fp, 'read_labels', lambda path: labels)
+    idx = pd.MultiIndex.from_product([['2021-22'], ['home'], ['1'], ['1', '2', '3']],
+                                     names=['t', 'i', 'field_id', 'crop_id'])
+    df = pd.DataFrame({'CropCode': 7, 'AreaUnitCode': 2, 'UnitCode': 3,
+                       'UsedFertilizer': 2, 'UsedImprovedSeed': 2, 'UsedHiredLabor': 2,
+                       'UsedCropProtection': 2, 'UsedIrrigation': [1, 2, np.nan]}, index=idx)
+    out = ethiopia_hook.household_crop_production(df)
+    assert out.UsedIrrigation.array.equals(pd.array([False, True, None], dtype='boolean'))
+    with pytest.raises(ValueError, match='expected Yes or No in s12cq08c'):
+        ethiopia_hook.household_crop_production(df.assign(UsedImprovedSeed=3))
+    with pytest.raises(ValueError, match='unlabelled code in s12cq07b'):
+        ethiopia_hook.household_crop_production(df.assign(UnitCode=99))
+
+
 # ---------------------------------------------------------------------------
 # data-gated: every count the build serves
 # ---------------------------------------------------------------------------
@@ -964,3 +996,99 @@ def test_ethiopia_screen_joins_sample_one_to_one():
     urban = merged[merged['Rural'].eq('Urban') & merged['Response'].isin(['yes', 'no'])]
     share = urban.loc[urban['Response'].eq('yes'), 'weight'].sum() / urban['weight'].sum()
     assert share == pytest.approx(0.1904, abs=5e-4)
+
+
+def _ethiopia_roster_source(served, filename, keys):
+    """Align the served answers to the original lines, including any empty lines."""
+    from lsms_library.local_tools import get_dataframe, format_id
+    path = ETHIOPIA_2021.parent / 'Data' / filename
+    raw = get_dataframe(path, convert_categoricals=False, missing_codes=False)
+    labels = get_dataframe(path, categories_only=True)
+    lines = pd.MultiIndex.from_arrays(
+        [raw[k].map(format_id) for k in ['household_id', *keys]])
+    actual = served.droplevel(['v', 't'])
+    assert lines.is_unique and actual.index.is_unique
+    assert len(lines) == len(actual) and lines.isin(actual.index).all()
+    assert set(actual.SourceMember) == {f'6161/{filename}'}
+    return actual.reindex(lines).reset_index(drop=True), raw.reset_index(drop=True), labels
+
+
+@pytest.mark.requires_s3
+class TestEthiopiaHouseholdRosters:
+    """GH #2436 and #2437. Sections 12C and 12D alongside the crop screen."""
+
+    @pytest.mark.parametrize('table, keys, reference', [
+        ('household_crop_production', ['field_id', 'crop_id'], '12_months'),
+        ('household_livestock', ['livestock_code'], 'current'),
+    ])
+    def test_country_and_feature(self, table, keys, reference):
+        from lsms_library import Country, Feature
+        load = getattr(Country('Ethiopia'), table)
+        df = load()
+        assert list(df.index.names) == ['i', 't', 'v', *keys]
+        assert df.index.is_unique and not df.index.to_frame().isna().any(axis=None)
+        assert set(df.index.get_level_values('t')) == {'2021-22'}
+        assert set(df.Reference) == {reference}
+        assert load(waves=['2021-22']).equals(df)
+        assert load(waves=['2018-19']).empty
+        stacked = Feature(table)(countries=['Ethiopia'])
+        assert list(stacked.index.names) == ['country', 't', 'v', 'i', *keys]
+        assert set(stacked.index.get_level_values('country')) == {'Ethiopia'}
+        single = stacked.xs('Ethiopia', level='country').reorder_levels(df.index.names)
+        assert single.sort_index().equals(df.sort_index())
+
+    def test_crop_lines_and_repeated_area(self):
+        from lsms_library import Country
+        crops = Country('Ethiopia').household_crop_production()
+        df, raw, labels = _ethiopia_roster_source(
+            crops, 'sect12c_hh_w5.dta', ['field_id', 'crop_id'])
+        for col, var in [('Crop', 's12cq01b'), ('AreaUnit', 's12cq02b'), ('Unit', 's12cq07b')]:
+            assert df[col + 'Code'].equals(raw[var].astype('Int64'))
+            assert df[col].equals(raw[var].map(labels[var]).astype('string'))
+        assert df.ReportedArea.equals(raw.s12cq02a.astype('Float64'))
+        assert df.Quantity.equals(raw.s12cq07a.astype('Float64'))
+        inputs = ['UsedIrrigation', 'UsedFertilizer', 'UsedImprovedSeed',
+                  'UsedCropProtection', 'UsedHiredLabor']
+        for col, suffix in zip(inputs, 'abcde'):
+            answer = raw['s12cq08' + suffix].map({1: True, 2: False})
+            assert df[col].equals(answer.astype('boolean'))
+        assert len(df) == 1096 and df.Quantity.gt(0).sum() == 1053
+        assert (df.Quantity.eq(0) & df.UnitCode.notna()).sum() == 42
+        assert df.drop(columns=['SourceMember', 'Reference']).isna().all(axis=1).sum() == 1
+        fields = crops.groupby(level=['t', 'i', 'field_id'])
+        assert fields.size().value_counts().to_dict() == {1: 1092, 2: 2}
+        assert fields[['ReportedArea', 'AreaUnitCode']].nunique(dropna=False).eq(1).all(axis=None)
+
+    def test_livestock_counts_and_names(self):
+        from lsms_library import Country
+        livestock = Country('Ethiopia').household_livestock()
+        df, raw, labels = _ethiopia_roster_source(
+            livestock, 'sect12d_hh_w5.dta', ['Livestock_code'])
+        assert df.Species.equals(raw.Livestock_code.map(labels['Livestock_code']).astype('string'))
+        assert df.HeadCount.equals(raw.s12dq02.astype('Float64'))
+        assert len(df) == 46000 and df.HeadCount.gt(0).sum() == 2071
+        assert df.HeadCount.eq(0).sum() == 43817 and df.HeadCount.isna().sum() == 112
+
+    def test_routing_and_overlap_with_the_holder_survey(self):
+        from lsms_library import Country
+        et = Country('Ethiopia')
+        screen = et.farm_participation(waves=['2021-22']).reset_index().set_index(['i', 't', 'v'])
+        crops = et.household_crop_production()
+        holdings = et.household_livestock().HeadCount.unstack('livestock_code')
+        growers = crops.index.droplevel(['field_id', 'crop_id']).unique()
+        assert growers.symmetric_difference(screen.index[screen.Response.eq('yes')]).empty
+        asked = screen.index[screen.Response.ne('not-asked')]
+        assert holdings.index.symmetric_difference(asked).empty
+        assert holdings.shape == (2875, 16) and set(holdings) == set(map(str, range(1, 17)))
+        positive = holdings.gt(0).any(axis=1)
+        zero = holdings.eq(0).sum(axis=1).eq(16)
+        blank = holdings.isna().all(axis=1)
+        responses = screen.Response.reindex(holdings.index)
+        assert responses[positive].value_counts().to_dict() == {'yes': 256, 'no': 461}
+        assert responses[zero].value_counts().to_dict() == {'yes': 106, 'no': 2045}
+        assert responses[blank].value_counts().to_dict() == {'yes': 1, 'no': 1, 'no-answer': 5}
+        main_crops = et.crop_production(waves=['2021-22']).index.get_level_values('i')
+        main_livestock = et.livestock(waves=['2021-22']).index.get_level_values('i')
+        assert not growers.get_level_values('i').isin(main_crops).any()
+        overlap = holdings.index.get_level_values('i').isin(main_livestock)
+        assert overlap.sum() == 8 and zero[overlap].sum() == 5 and blank[overlap].sum() == 3

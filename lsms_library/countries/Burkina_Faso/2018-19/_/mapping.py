@@ -641,3 +641,11 @@ def planned_crop_sales(df):
         conditions=lambda f: crop_condition_codes(
             pd.to_numeric(num[f], errors='coerce'), states),
         condition_labels=lambda f: crop_condition_labels(lab[f]))
+
+
+from lsms_library.ehcvm_transfers import private_transfers as _transfers  # noqa: E402
+
+
+def private_transfers(df):
+    """Join the household questions to the numbered cash receipts (#2276)."""
+    return _transfers(df, 'Burkina_Faso', '2018-19')

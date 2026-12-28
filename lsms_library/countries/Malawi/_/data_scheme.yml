@@ -35,7 +35,7 @@ Independent Wave Leaves:
       "2013-14": "3ce2eee793c6f6147b0db845bd7050b3f54251e465ae2119dc82b279aaa1ad10"
       "2016-17": "c87fd8836198d5f21bed4369081f9d85fbb9a855977349aa221ec4b6c1397290"
       "2019-20": "86a5bad0a88bf0f58ab9b33c5e9d5a4871e48755175755ba0844b37145eb6f9a"
-      "2024-25": "f402be34d7c1cb0fe77ea7a70590ce01cff80bc0eaf19c69b9a219edef30bc2c"
+      "2024-25": "d321050aa62609e80daa4c0e33318d4f4e444edd09a209f4ae355da5e86c118a"
 
 Data Scheme:
   sample:
@@ -224,12 +224,13 @@ Data Scheme:
     # 2019-20.  Latitude / Longitude are deferred: Malawi plot GPS is
     # offset / redacted in the public release.
     #
-    # 2024-25 (IHS6 + retained IHPS; GH #1275, ruling R24 a, 2026-12-11) is
-    # Module C area ONLY, by the same helper and rule: GPS ag_c04c is Area
+    # 2024-25 (IHS6 + retained IHPS, GH #1275) follows the same Module C
+    # area rule (R24 a, 2026-12-11). GPS ag_c04c is Area
     # where recorded (its nine recorded zeros are served as 0 ha), the farmer
     # estimate is AreaSelfReported and fills Area only where GPS is blank.
-    # Module D is not wired for this wave, so SoilType / Irrigated / Fallow /
-    # ErosionProtection (and Tenure, as in IHS4/IHS5) are NA there.
+    # From Module D, use D14 and D25a as before. In 2024-25 alone, either
+    # D28 slot can identify an irrigation system (decision 2026-12-27).
+    # The two files lack D21 and D03. Soil and tenure fields remain blank.
     # All waves (GH #1967 B/E) serve the original unit of Area. GPS is in
     # acres. A blank ag_c04b beside an estimate is read as acres and keyed
     # in Derivation even where only AreaSelfReported uses the assumption.
@@ -245,11 +246,11 @@ Data Scheme:
     #     only (NaN for IHS4/IHS5, where the WB uses a parcel-grain Module
     #     B2 roster, out of this plot-grain feature's scope).
     #   Fallow (bool)     -- per-plot fallow flag, ag_d14 == 4 "Fallow"; all
-    #     four waves.  The WB nb_fallow_plots is a COUNT transform over this
+    #     five waves.  The WB nb_fallow_plots is a COUNT transform over this
     #     item flag (NOT stored here).
     #   ErosionProtection (bool) -- the WB erosion_protection: 1st erosion-
     #     control facility code ag_d25a != 1 (1 = "No erosion control");
-    #     all four waves.
+    #     all five waves.
     # plot_certificate and plot_slope are NOT added: Malawi Module D has no
     # land-certificate question (the WB plot_certificate comes from a
     # parcel-grain Module B2 roster in IHS4/IHS5 only), and plot_slope is a

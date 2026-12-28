@@ -39,6 +39,18 @@
 Sampling:
 
   '2011-12':
+    location:
+      linkage: same-wave
+      source_wave: '2011-12'
+      source_period: '2011-12'
+      measurement_date: unknown
+      concept: enumeration-area
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2011-12/_/data_info.yml cluster_features, NER_EA_Offsets.dta
+      note: >-
+        The EA offsets file supplies the displaced cluster point.
     served_strata:
       holds: native-label
       variable: 'strate (NER_2011_ECVMA_v01_M_Stata8/ecvmamen_p1_en.dta)'
@@ -54,6 +66,14 @@ Sampling:
         ECVMA label, so the label is served as recorded.
 
   '2014-15':
+    location:
+      linkage: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2014-15/_/data_info.yml cluster_features, ECVMA2_MS00P1.dta
+      note: >-
+        The ECVMA-II cover supplies administrative labels only.
     served_strata:
       holds: native-label
       variable: 'strate (NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2014_P1P2_Conso.dta)'
@@ -92,6 +112,18 @@ Sampling:
       locator: 'measured 2026-10-23 through Country("Niger").sample() and .cluster_features() on a cold build at development 9a0ed5f3c, linkage from Niger/_/updated_ids.json (3,529 2014-15 -> 2011-12 links, built by panel_ids.py from the shared (GRAPPE, MENAGE) key); design: 2014-15 DDI (microdata-2676), "Sampling Procedure" > "2014 Survey", PDF p. 6 (quoted in CONTENTS.org, "2014-15 -- ECVM/A 2014")'
 
   '2018-19':
+    location:
+      linkage: same-wave
+      source_wave: '2018-19'
+      source_period: '2018-10/2019-07'
+      measurement_date: varies
+      concept: enumeration-area
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2018-19/_/data_info.yml cluster_features, grappe_gps_ner2018.dta
+      note: >-
+        The month span covers coordonnes_gps__Timestamp for the served grappe points.
     served_strata:
       holds: constructed
       derivation: 'Niger::sample::region-milieu-stratum'
@@ -152,6 +184,19 @@ Sampling:
       locator: 'measured 2026-10-23 through Country("Niger").sample() and .cluster_features() on a cold build at development 9a0ed5f3c (coordinates as served: 2011-12 NER_EA_Offsets.dta, 2018-19 grappe_gps_ner2018.dta); draw: 2018-19 DDI (microdata-4296), "Sampling" > "SAMPLING PROCEDURE", PDF p. 4 (quoted in CONTENTS.org, "2018-19 -- EHCVM 2018/19"); no linkage: Niger/_/panel_ids.py docstring'
 
   '2021-22':
+    location:
+      linkage: same-wave
+      source_wave: '2021-22'
+      source_period: '2021-22'
+      measurement_date: unknown
+      concept: enumeration-area
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2021-22/_/data_info.yml cluster_features, s00_me_ner2021.dta
+      note: >-
+        The cover repeats the point by grappe. Agreement across waves is compatible with reuse
+        of earlier points.
     served_strata:
       holds: constructed
       derivation: 'Niger::sample::region-milieu-stratum'

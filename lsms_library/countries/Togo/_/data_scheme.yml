@@ -200,8 +200,8 @@ Data Scheme:
     # 2021-22 (GH #1697) splits the module: s16c holds the harvest and s16d, with no
     # plot, the sales.  A sale goes on the household's single harvest row for the crop,
     # keyed hh-crop-sale-single-row, else on one row with plot_id = 'Farm-level' and
-    # u = 'Unknown' (option (d), @ligon 2026-11-03).  Unit_sold is the sold unit there;
-    # 2018's sold unit is not read yet, so it is NA on 2018.  A recorded harvest of an
+    # u = 'Unknown' (option (d), @ligon 2026-11-03).  Unit_sold records the sale unit in both waves.
+    # In 2018 it comes from s16cq16b.  In 2021-22 a recorded harvest of an
     # unfinished crop is keyed harvest-to-date.
     # condition (GH #1436) is "Etat du produit", s16cq12c, the state of the crop
     # when the harvest Quantity was measured, read by code through

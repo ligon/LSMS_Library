@@ -3,9 +3,209 @@
 # lsms_library.missing_codes.TIER_A_PHRASES.  role: decode when every value
 # label of the variable is tier A (rule (b)); keep when any label is an answer.
 # Only decode entries are decoded.  labels: size of the variable's label set.
-# Sources: 275 files with a dictionary format.
+# Sources: 379 files with a dictionary format.
 schema: 1
 files:
+  "2008-15/Data/NPS-R1/SEC_10A.dta":
+    "s10aq25_1": {role: keep, labels: 23, codes: {98: unknown}}
+    "s10aq25_2": {role: keep, labels: 24, codes: {98: unknown, 99: missing}}
+    "s10aq25_3": {role: keep, labels: 24, codes: {98: unknown, 99: missing}}
+    "s10aq25_4": {role: keep, labels: 24, codes: {98: unknown, 99: missing}}
+    "s10aq28_1": {role: keep, labels: 14, codes: {98: unknown}}
+    "s10aq28_2": {role: keep, labels: 15, codes: {98: unknown, 99: missing}}
+    "s10aq28_3": {role: keep, labels: 15, codes: {98: unknown, 99: missing}}
+    "s10aq28_4": {role: keep, labels: 15, codes: {98: unknown, 99: missing}}
+  "2008-15/Data/NPS-R1/SEC_3A.dta":
+    "s3aq56_2": {role: keep, labels: 5, codes: {9: missing}}
+    "s3aq56_3": {role: keep, labels: 5, codes: {9: missing}}
+    "s3aq56_4": {role: keep, labels: 5, codes: {9: missing}}
+    "s3aq61_id1": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id10": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id11": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id12": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id13": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id14": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id15": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id16": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id17": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id18": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id19": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id2": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id20": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id21": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id22": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id23": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id24": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id25": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id26": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id27": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id28": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id29": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id3": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id30": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id31": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id32": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id33": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id34": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id35": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id36": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id4": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id5": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id6": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id7": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id8": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq61_id9": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq6_1": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq6_2": {role: decode, labels: 1, codes: {99: missing}}
+    "s3aq6_3": {role: decode, labels: 1, codes: {99: missing}}
+  "2008-15/Data/NPS-R1/SEC_3B.dta":
+    "s3bq56_1": {role: keep, labels: 5, codes: {9: missing}}
+    "s3bq56_2": {role: keep, labels: 5, codes: {9: missing}}
+    "s3bq56_3": {role: keep, labels: 5, codes: {9: missing}}
+    "s3bq56_4": {role: keep, labels: 5, codes: {9: missing}}
+    "s3bq61_id1": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id10": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id11": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id12": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id13": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id14": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id15": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id16": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id17": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id18": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id19": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id2": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id20": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id21": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id22": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id23": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id24": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id25": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id26": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id27": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id28": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id29": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id3": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id30": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id31": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id32": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id33": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id34": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id35": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id36": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id4": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id5": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id6": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id7": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id8": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq61_id9": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq6_1": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq6_2": {role: decode, labels: 1, codes: {99: missing}}
+    "s3bq6_3": {role: decode, labels: 1, codes: {99: missing}}
+  "2008-15/Data/NPS-R1/SEC_8A.dta":
+    "s8aq4_2": {role: keep, labels: 7, codes: {9: missing}}
+    "s8aq4_3": {role: keep, labels: 7, codes: {9: missing}}
+  "2008-15/Data/NPS-R1/SEC_8B.dta":
+    "s8bq4_2": {role: keep, labels: 7, codes: {9: missing}}
+    "s8bq4_3": {role: keep, labels: 7, codes: {9: missing}}
+  "2008-15/Data/NPS-R1/SEC_8C.dta":
+    "s8cq4_2": {role: keep, labels: 7, codes: {9: missing}}
+    "s8cq4_3": {role: keep, labels: 7, codes: {9: missing}}
+  "2008-15/Data/NPS-R1/SEC_B_C_D_E1_F_G1_U.dta":
+    "sbq13": {role: keep, labels: 7, codes: {7: unknown}}
+    "sbq16": {role: keep, labels: 7, codes: {7: unknown}}
+    "sdq17": {role: keep, labels: 5, codes: {5: unknown}}
+    "sdq30": {role: keep, labels: 3, codes: {3: unknown}}
+    "sdq31": {role: keep, labels: 3, codes: {3: unknown}}
+    "sdq32": {role: keep, labels: 3, codes: {3: unknown}}
+    "sdq35": {role: keep, labels: 3, codes: {3: unknown}}
+    "sdq37": {role: keep, labels: 3, codes: {3: unknown}}
+    "sdq39": {role: keep, labels: 3, codes: {3: unknown}}
+    "sdq40": {role: keep, labels: 3, codes: {3: unknown}}
+    "sdq45": {role: keep, labels: 3, codes: {3: unknown}}
+    "sdq48_1": {role: keep, labels: 9, codes: {9: unknown}}
+    "sdq49": {role: keep, labels: 4, codes: {4: unknown}}
+    "sdq51": {role: keep, labels: 6, codes: {6: unknown}}
+    "sdq52": {role: keep, labels: 6, codes: {6: unknown}}
+  "2008-15/Data/NPS-R2/AG_SEC2A.dta":
+    "ag2a_08": {role: keep, labels: 3, codes: {2: refusal}}
+  "2008-15/Data/NPS-R2/AG_SEC2B.dta":
+    "ag2b_19": {role: keep, labels: 3, codes: {2: refusal}}
+  "2008-15/Data/NPS-R2/AG_SEC3A.dta":
+    "ag3a_08_1": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_08_2": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_08_3": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_70_id1": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_70_id13": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_70_id14": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_70_id15": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_70_id16": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_70_id17": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_70_id18": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_70_id2": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_70_id25": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_70_id26": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_70_id27": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_70_id28": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_70_id29": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_70_id3": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_70_id30": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_70_id4": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_70_id5": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3a_70_id6": {role: decode, labels: 1, codes: {99: missing}}
+  "2008-15/Data/NPS-R2/AG_SEC3B.dta":
+    "ag3b_08_1": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_08_2": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_08_3": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_70_id1": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_70_id13": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_70_id14": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_70_id15": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_70_id16": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_70_id17": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_70_id18": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_70_id2": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_70_id25": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_70_id26": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_70_id27": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_70_id28": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_70_id29": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_70_id3": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_70_id30": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_70_id4": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_70_id5": {role: decode, labels: 1, codes: {99: missing}}
+    "ag3b_70_id6": {role: decode, labels: 1, codes: {99: missing}}
+  "2008-15/Data/NPS-R2/HH_SEC_B.dta":
+    "hh_b03_1": {role: decode, labels: 1, codes: {99: unknown}}
+    "hh_b03_2": {role: decode, labels: 1, codes: {99: unknown}}
+    "hh_b14": {role: keep, labels: 7, codes: {7: unknown}}
+    "hh_b17": {role: keep, labels: 7, codes: {7: unknown}}
+  "2008-15/Data/NPS-R3/AG_SEC_2A.dta":
+    "ag2a_08": {role: keep, labels: 3, codes: {2: refusal}}
+  "2008-15/Data/NPS-R3/AG_SEC_2B.dta":
+    "ag2b_19": {role: keep, labels: 3, codes: {2: refusal}}
+  "2008-15/Data/NPS-R3/AG_SEC_3A.dta":
+    "ag3a_22": {role: keep, labels: 2, codes: {98: unknown}}
+  "2008-15/Data/NPS-R3/AG_SEC_3B.dta":
+    "ag3b_22": {role: keep, labels: 2, codes: {98: unknown}}
+  "2008-15/Data/NPS-R3/HH_SEC_B.dta":
+    "hh_b03_1": {role: decode, labels: 1, codes: {99: unknown}}
+    "hh_b03_2": {role: keep, labels: 13, codes: {99: unknown}}
+    "hh_b14": {role: keep, labels: 7, codes: {7: unknown}}
+    "hh_b15": {role: keep, labels: 3, codes: {99: unknown}}
+    "hh_b17": {role: keep, labels: 7, codes: {7: unknown}}
+  "2008-15/Data/NPS-R4/ag_sec_2a.dta":
+    "ag2a_08": {role: keep, labels: 3, codes: {2: refusal}}
+  "2008-15/Data/NPS-R4/ag_sec_2b.dta":
+    "ag2b_19": {role: keep, labels: 3, codes: {2: refusal}}
+  "2008-15/Data/NPS-R4/ag_sec_3a.dta":
+    "ag3a_22": {role: keep, labels: 2, codes: {98: unknown}}
+  "2008-15/Data/NPS-R4/ag_sec_3b.dta":
+    "ag3b_22": {role: keep, labels: 2, codes: {98: unknown}}
+  "2008-15/Data/NPS-R4/hh_sec_b.dta":
+    "hh_b14": {role: keep, labels: 7, codes: {7: unknown}}
+    "hh_b15": {role: keep, labels: 3, codes: {99: unknown}}
+    "hh_b17": {role: keep, labels: 7, codes: {7: unknown}}
   "2008-15/Data/upd4_hh_b.dta":
     "hb_14": {role: keep, labels: 7, codes: {7: unknown}}
     "hb_15": {role: keep, labels: 3, codes: {99: unknown}}

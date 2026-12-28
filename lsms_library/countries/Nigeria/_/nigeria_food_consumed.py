@@ -35,17 +35,12 @@ if _HERE not in sys.path:
 SOURCES = ('purchased', 'produced', 'inkind')
 RECALL_WINDOW = '7 days'
 
-# Kg (or litres) per unit of the four metric codes.  The W3 table carries the same
-# numbers on its own metric rows; nigeria.food_conversion_table leaves them out.
-METRIC = {1: 1.0, 2: 0.001, 3: 1.0, 4: 0.01}
-
 # KgFactorSource.  The first two are the World Bank's; none is an estimate from prices.
 FROM_LINE = 'food-file'          # the line's own *q2_cvn (W4, W5)
 FROM_TABLE = 'conversion-table'  # the release's own table (CONVERSION), by item and unit
-# Two more in wave 2.  W2's table has no metric rows, and its grams / centilitres flag is
+# W2's table has no metric rows, and its grams / centilitres flag is
 # read the other way on the cells nigeria.food_conversion_table names (GH #1502).
 FROM_TABLE_REREAD = 'conversion-table-rescaled'
-FROM_UNIT = 'metric-unit'
 W2 = ('2012Q3', '2013Q1')
 CONVERSION = {'2012Q3': '2012-13/Data/food_conv_w2pp.csv',
               '2013Q1': '2012-13/Data/food_conv_w2ph.csv',
@@ -111,7 +106,7 @@ def _table_factor(t, item, unit, other, zone):
     """(factor, its source) from the release's own table; W3's is by the household's zone."""
     from lsms_library.local_tools import get_dataframe
     from lsms_library.paths import countries_root
-    from nigeria import food_conversion_match
+    from nigeria import food_conversion_match, food_metric_match
 
     path = countries_root() / 'Nigeria' / CONVERSION[t]
     table = get_dataframe(str(path), convert_categoricals=False)
@@ -120,12 +115,8 @@ def _table_factor(t, item, unit, other, zone):
     source = pd.Series(FROM_TABLE, index=item.index, dtype='string')
     if t in W2:
         source = source.mask(match['as_grams'] | match['as_centilitres'], FROM_TABLE_REREAD)
-        metric = factor.isna() & unit.isin(list(METRIC))
-        return factor.mask(metric, unit.map(METRIC)), source.mask(metric, FROM_UNIT)
-    # The metric scale only where the table lists that food in that unit.
-    listed = pd.MultiIndex.from_arrays([_number(table['item_cd']), _number(table['unit_cd'])])
-    asked = pd.MultiIndex.from_arrays([_number(item), unit])
-    return factor.fillna(unit.map(METRIC).where(asked.isin(listed))), source
+    metric = food_metric_match(table, t, item, unit, zone)
+    return factor.fillna(metric['kg_per_unit']), metric['KgFactorSource'].fillna(source)
 
 
 def _refuse(t, what, rows):

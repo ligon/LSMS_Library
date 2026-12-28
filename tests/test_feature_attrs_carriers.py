@@ -67,7 +67,8 @@ class TestTheRegistry:
         # `labels_collisions` for GH #1964; `crop_disposition_valuation` (GH #2015
         # stage 2) and `crop_disposition_uses` (GH #2264); `consumption_harmonised`
         # for GH #2212; `farm_participation` for GH #2211; `unknown_age_members`
-        # for GH #2023, `valuation` for GH #2084 and `crop_expenditures` for GH #2395.
+        # for GH #2023, `valuation` for GH #2084, `crop_expenditures` for GH #2395
+        # and the `conversion` annual proxy for GH #2221.
         assert [c.name for c in F._ATTRS_CARRIERS] == \
             ["population", "recall", "derivations", "labels_unmatched",
              "unit_kg", "sampling", "period", "market_fallback",

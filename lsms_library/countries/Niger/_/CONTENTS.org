@@ -342,6 +342,11 @@ either.
 
 * Cluster coordinates: the 2011-12 GPS is in =NER_EA_Offsets.dta= (GH #323)
 
+*Timing (GH #2236).* All 493 complete points served in 2018-19 match a
+grappe in =grappe_gps_ner2018.dta= with a =coordonnes_gps__Timestamp=.
+Those stamps span October 2018 through July 2019. The 2021-22 cover has
+its own fields. A repeated pair cannot establish a new measurement.
+
 =cluster_features= Latitude/Longitude by wave:
 
 | Wave    | Source file                              | Lat / Lon columns                                  | Grain          |
@@ -683,6 +688,43 @@ every line of =s04a= that has an answer or a known age: the file has a line for 
 those not asked (under five) have missing work answers and =working_age= False.  2018-19 has used the
 roster's age too since 2026-12-23.
 
+* EHCVM cash transfers received (GH #2276)
+
+=private_transfers= covers money received from people outside the
+household over the last 12 months. The 2018–19 questionnaires,
+sheet =S13a_Transferts=, and 2021–22 questionnaires, pp. 64–65,
+ask for a regular amount per payment or the irregular 12-month
+total. Keep the frequency and the original amount in XOF. Only
+a complete No supplies a zero, for cash alone.
+
+The household flags are =s13aq04= and =s13q09=. Each numbered
+receipt keeps its source number (=s13aq04a= or =s13q09a=), the
+sender's relationship to the beneficiary and residence codes
+(07 and 14, then 12 and 19), amount and frequency (17a/b, then
+22a/b). Households with no list retain one =household= row.
+=Niger::private_transfers::gate-zero= returns all household
+answers through =derivation_inputs=. Filter =Selected= for the
+derived cash zeros.
+
+Two 2018–19 households left =s13aq01= through =s13aq04= blank.
+Another answered Yes but has no listed transfer. Keep all three
+amounts blank. The list has 3,701 transfers from the 2,430 other
+Yes households. There are 3,591 plain No answers.
+
+In 2021–22 the 3,949 zeros in =s13q09= include one with all eight
+underlying answers missing. It stays blank, leaving 3,948 confirmed
+No answers. A different household skipped 02 and 04 after positive
+screens but reported a receipt elsewhere. It remains a Yes. All
+2,673 Yes households have numbered lines, 3,960 in total.
+
+Of 4,296 slots blank across the transfer number, sender codes,
+amount and frequency, 347 have no household in =s13_1_me_ner2021=.
+Exclude these empty slots before the panel walk. Including them in
+the walk mixes raw and mapped identifiers and triggers =IdWalkError=.
+All numbered lines and all household answers join the sample.
+Residence codes 1–3 and Niger's own code (9 then 13) are domestic.
+Seven 2018–19 and 18 2021–22 lines have no residence code.
+
 * 2026-12-21 -- =consumption=: the EHCVM welfare aggregates (GH #2212, #2166)
 
 =consumption= serves the producer's own household consumption aggregates
@@ -762,6 +804,34 @@ The pre-EHCVM waves DO have a continuous months-of-presence variable:
 - 2014-15 :: =MS01Q19= in the household roster file records the
   number of months the individual spent in the household over the
   past 12 months.  See the wave-level =data_info.yml= for details.
+
+* EHCVM annual jobs (GH #2275)
+=labor= takes worker status and pay together from sections 4B and 4C
+of the 2018–19 and 2021–22 household files. Q39 and Q57 give status.
+Q43 and Q58 ask for salary and period for employees (categories 1–6).
+The 2021–22 Q58 data label mentions income over twelve months. The
+household form (first fieldwork phase, PDF pp. 26 and 30) asks for salary
+for the stated period. Use the form and retain the original period.
+The twelve months refer to the job window. Do not annualize the amount.
+
+Use the roster's person ID, including =membres__id= in 2021–22. Q50
+records a second job without a status or salary once in 2018–19 and
+seven times in 2021–22. Keep those jobs. Three main jobs in 2021–22
+report amounts for a family worker, including two zeros. These are
+status conflicts. One family worker reports a positive amount and a
+period. A different employee has a positive salary without a period.
+Only 2,308 of the 2,309 positive employee payments have a period.
+Main-job salaries of 9999 occur 127 and 188 times
+respectively, with three more per round on secondary jobs. None has
+a pay period.
+
+On 27 December 2026 the maintainer classified 9999 as missing in these
+salary fields. This is an inference. Of the 3,208 such answers across
+Burkina Faso, Mali and Niger, 3,207 lack a period. Printed 9999
+instructions for adjacent questions do not establish a salary code.
+The decision in =missing_codes.yml= leaves bonuses, benefits, food
+and transfers alone. Inspect the original with
+=get_dataframe(..., missing_codes=False)=.
 
 * 2026-12-20 -- household_roster: =Age= keeps its fraction (GH #2057, ruling Q-2057)
 
@@ -3177,6 +3247,74 @@ sit in 2 records nothing else flags, so those stay False.  Disclosed and not ext
 a blanked slot offers no competing reading, and the first entry's price is served
 either way.
 
+* 2026-12-27 -- CS07 weights reported in kilograms (GH #2335)
+
+For 40 =community_prices= readings we infer grams despite the source's
+kilogram code. The quoted price is consistent with about a kilogram of
+the variety. A recorded weight of 1,000 therefore looks like 1,000 grams.
+In 2011-12 the 20 weights range from 962 to 1,044 and the prices
+from 91% to 113% of the one-kg median within variety and passage.
+The files provide no confirmation of the intended unit.
+
+*Decision and audit trail.* After comparing entries as in #1087, change
+only =u= from =Kg= to =Gramme= on the reviewed first-entry slots. Keep
+the numbers in =Price= and =Quantity=. This multiplies the implied price
+per kg by 1,000. =Derivation= gives the key below. Join the original
+answers on =(t, v, variety, visit, obs)=, leaving =u= out of the key.
+
+#+begin_src python
+import lsms_library as ll
+
+key = 'Niger::community_prices::inferred-grams'
+original = ll.Country('Niger').derivation_inputs(key)
+#+end_src
+
+The inputs include =u= as recorded (=Kg=) and the source variables.
+The unit code 1 is in =cs07q05=, =cs07q08= or =cs07q11= according to
+=obs= in 2011-12. In 2014-15 one answer, =cs07q03=, covers three slots.
+Review each slot separately even when its unit is shared.
+
+*How to check a price grid.* Compare positive prices for the same
+variety, passage and wave. Start with varieties explicitly sold by
+the kilo, code 1, weight 500 to 2,000 inclusive, excluding 999. Look
+for prices within the range of reported one-kg quotes for that
+variety in that visit. Check sibling weights, repeat entries, units
+and missing codes before deciding. The builder checks the reviewed
+keys, weights and prices against a digest for each wave. A change
+requires a fresh review. No selected record has a disagreeing entry.
+
+| wave    | visit | served | inferred grams | sum of these weights (g) | sum of quotes (FCFA) |
+|---------+-------+--------+----------------+--------------------------+----------------------|
+| 2011-12 |     1 | 13,073 |              4 |                    4,008 |                2,250 |
+| 2011-12 |     2 | 19,264 |             16 |                   15,944 |               35,450 |
+| 2014-15 |     1 | 13,676 |             20 |                   18,155 |               16,000 |
+
+These are sums across quotes. The 2011-12 slots cover flour (3),
+sugar (4), beef (7) and mutton (6). Passage 2 repeats 14 of its 16
+readings. The 2014-15 slots cover local rice (6), flour (6), sugar (5)
+and beef (3). The number of distinct =(t, v, j, u)= cells changes
+from 8,976 to 8,973 in 2011-12 (4 lost, 1 added) and from 6,514 to
+6,517 in 2014-15 (7 lost, 10 added). All 130,457 price rows remain.
+
+*Limits.* Three other 2014-15 readings stay in =Kg=. Local rice costs
+24 times its one-kg median, sugar costs 1/600 of its median, and
+imported rice has no exact one-kg comparison. Maize sold in 100 kg
+sacks is a different variety with a possible tenfold quantity error.
+The #2161 missing-value decisions stand, including the masked sugar
+weight and the 18 and 8 served weights of 999 grams respectively.
+2014-15 serves only passage 1. The held =COMPRIXC07P2.dta= identifies
+another passage, outside this review. In 2018-19 section 5 records
+no weight, and in 2021-22 the price file has no cluster key.
+
+A general Site Q diagnostic on the pre-correction rows (the ordinary
+ladder starting at wave, unit and item, 30 positive values, 100 times
+outside the p10 to p90 range) illustrates the limits of an automatic
+screen. High quantity finds 17 of 20 and 3 of 23 large by-kilo readings
+respectively. Low =Price / Quantity= finds 20 and 10, including the
+ambiguous sugar price. Across both tails of both measures, 151 of 181
+flagged rows fall outside these two lists. Neither measure catches
+the tenfold maize discrepancy. This diagnostic adds no warnings.
+
 * 2026-11-04 -- plot_inputs: ECVMA's NPK is NPK 15-15-15 (GH #1445)
 
 *RULED (@ligon, 2026-11-04, option A).*  Code 5 of the two ECVMA input rosters is
@@ -5420,6 +5558,13 @@ rows with any follow-up).
 
 * 2026-12-11 -- crop_production: section 3E's area is served as recorded (GH #1529, ruling R37 (a))
 
+*Update for GH #2161, 2026-12-21.*  The later ruling supersedes the
+treatment of 999 below.  =get_dataframe= decodes the 41 occurrences in
+=as03eq08= as missing by default.  The single 99 and all 60 zeros remain.
+Use =missing_codes=False= to inspect the recorded answers.  The first-cycle
+versus average-area question remains open.  The 3E.6 cycle count already
+enters the harvest total and is available through =derivation_inputs=.
+
 *RULED (@ligon, 2026-12-11, R37 (a)).*  3E.8 =as03eq08= (=ecvmaas3e_p1.dta=, the
 2010/11 contre-saison asked in passage 1) is served as recorded in the new
 column =cycle_area_native= on the 2011-12 =plot_id = 'Farm-level'= rows, the
@@ -5630,6 +5775,24 @@ The sale-price screen has no price-implied comparator for these Tia lines.
 The ruling's 814,859 kg for 2021-22 predates GH #1436. Both cold builds
 give 2,954,596.86 kg for that wave.
 
+* 2026-12-27 -- EHCVM crop lines retain the harvest answer (GH #2203)
+
+=HarvestStatusCode= and =HarvestStatus= record the code and label of
+=s16cq10= in 2018-19 and =s16cq11= in 2021-22. Of the 48 and 44 Non
+answers, respectively, 23 and 20 have no harvest quantity. The remaining
+25 and 24 still carry the harvest-to-date key.
+
+In 2021-22 the file labels 979 answers of 3 as Récolte nulle. Eight of
+those lines give a positive =Quantity=. They have =HarvestStatusConflict=
+true, with both answers left intact. Other labelled answers have the flag
+false. In 2018-19 the file gives code 3 on 351 lines without a label.
+Keep that code alone. Leave both the label and the flag blank.
+
+The 2021-22 link uses the original 16C row position in =production_obs=,
+before any filtering. As elsewhere the country table applies the GH #2425
+household mapping. A separate Farm-level sale has no 16C line of its own.
+All three fields are blank there and in the earlier ECVMA rounds.
+
 * 2026-12-21 -- EHCVM crop_production: unfinished harvests carry harvest-to-date (GH #2203)
 
 *The idiosyncrasy.*  The EHCVM "finished?" gate moved between the instruments.  2018-19 asks
@@ -5650,7 +5813,8 @@ positive quantities stay unkeyed (a recorded "no harvest" with a quantity, which
 does not adjudicate).  The answer is attached after the shared =niger.py= tail (by position
 in 2018-19, by the line's =production_obs= token in 2021-22), so =niger.py=, shared with the
 ECVMA waves, is not edited and their fingerprints do not move.  The ECVMA waves ask no such
-question.  =inputs_harvest_to_date= in =2018-19/_/mapping.py= serves both waves.  Measured
+16C question. See the separate 2014-15 ECVMA question 2E.7d above.
+=inputs_harvest_to_date= in =2018-19/_/mapping.py= serves both waves.  Measured
 2026-12-21 on the held s16c files.
 
 
@@ -6027,6 +6191,11 @@ five resale amounts of 9,999, all five paired. The S12_Avoirs forms
 specify the latest item if several are owned. One independent =s12q07=
 answer lies between 1900 and 2024 despite asking years of possession.
 The 2021-22 amount fields contain no 9,999.
+
+The optional =diagnostics.suspect_asset_ages= check (#2064) selects
+that positive-quantity 2018-19 row. Both S12_Avoirs forms ask for
+elapsed years and the file supplies no label explaining the answer.
+The check keeps the original age and both amounts.
 
 * 2026-12-17 -- ECVMA food codes are decoded at the read (GH #1983)
 
@@ -6687,7 +6856,8 @@ stay served (the asset ages were ruled separately on 2026-12-22, below).  Decode
   since 2026-12-22 (evening), GH #2161 item J (a); see the note above.]  And
   the grappe-203 sugar line still serves 1,002 and 962 as =Kg= (item J (b):
   served as recorded; the unit repair is its own issue, drafted in the
-  ledger).
+  ledger). [Changed 2026-12-27 under GH #2335. Those two weights now
+  carry the inferred gram unit. The 999 decision is unchanged.]
 
 - =food_acquired= P1 =ms13q03a= 999 (the neighbourhood test the ruling asked
   for): the cell is 999 g of tourteaux d'arachides for 300 FCFA.  The P1 gram

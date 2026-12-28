@@ -121,6 +121,94 @@ same-release household cover nor the same-round UPD cover. Two further
 unmatched UPD keys occur in the original household cover (#449).
 Keep these discrepancies separate when attaching a short-rain year.
 
+** Plot labor by rainy season (GH #2097, #2115, #2116, 2026-12-27)
+
+=plot_labor= has one row per household, plot, source and season with
+labor evidence. Select =long rains= when comparing the last two waves
+with the series described in the December 18–20 notes below. Household
+totals now include both seasons. Join =plot_features= on the plot and
+season. Keep =source= (family or hired) separate.
+
+Section 3A covers the long rains. For 3B follow the same short-rains
+population as =plot_features=. In rounds 1–4 include plots cultivated
+in 3B and new plots (in roster 2B or reported new at 3B Q1b). A new
+plot can have a negative cultivation answer. A 3B labor answer alone
+does not override the population. In 2019–20 (SDD) use a response to
+any lasting plot question in 3B, and in 2020–21 (Y5) use =ag3b_00= Yes.
+The SDD label on =ag3b_73= says "long rainy season 2018" despite the
+short-rains section. The =season_year= column follows the household
+consensus described below for the first four short-rains rounds only.
+
+| Round | Family days | Hired gate / grid | Tasks |
+|-------+-------------+-------------------+-------|
+| 1     | Q61         | Q62 / Q63         |     3 |
+| 2     | Q70         | Q71 / Q72         |     4 |
+| 3     | Q72         | Q73 / Q74         |     4 |
+| 4     | Q72         | Q73 / Q74         |     3 |
+| SDD, Y5 | Q72       | Q73 / Q74         |     3 |
+
+See the [[file:../../../../examples/tanzania_nps/fields.md][question map]] for the exact day, worker and pay positions. In
+rounds 2 and 3 weeding and other maintenance are separate. Round 4
+combines them. Its extra 3B hired block at positions 9–12 is empty.
+Each task payment contributes once to =Wage= in shillings. The
+Extended, SDD and Y5 agriculture forms (PDF pp. 15, 12 and 13 at Q74)
+include payments in kind, so the earlier cash-only description is
+too narrow. No wage is assigned to a family row.
+
+Family time in SDD comes from =AG_SEC_3A_time= and =AG_SEC_3B_time=.
+In 3B, both files agree on all 2,305 plot keys and 36 shared columns.
+On seven plots there are 20 day slots with no listed worker, totaling
+66 days. On 24 other plots there are 105 listed workers without days.
+Sixteen of those plots have no day count at all. On every affected
+plot and task the number of day slots filled matches the 3A worker
+count. That coincidence does not establish whose days they were.
+Keep the day on the 3B plot and task. Do not join these slots to a
+person. The existing refusal of a listed worker without days remains
+in force for 3A and both Y5 seasons.
+
+=PersonDays= adds only reported, usable day cells. Hours per day and
+worker codes have separate positions. A hired No fills zero days only
+when every raw day cell is blank. Only then does a blank hired wage
+become zero. An affirmative hire without counts keeps blank days.
+Reported days survive an absent gate or a No. In SDD and Y5 three
+family task negatives together over blank days also give a keyed
+zero. Earlier rounds have no family gates. An unused roster alone
+does not create a family row.
+
+Three Tanzania keys supplement the shared sum and gate keys.
+
+- =day-99-withheld= marks a first-round day answer of exactly 99 in
+  either source, withheld under ruling 13 of December 23. Worker
+  code 99 is labelled missing in rounds 1 and 2. This says nothing
+  about 99 days, which remain unresolved, or a payment of 99.
+- =worker-day-mismatch= marks either direction of an unmatched
+  family worker and day pair.
+- =incomplete-days= marks a gap in the new series. Examples include
+  a hired grid with blank positions, a worker without days or a
+  withheld day. A partial sum of zero is possible. With no usable
+  answers the count stays blank. The 0–730 day rule excludes two
+  SDD short-rains hired cells on one plot. The existing long-rains
+  keys are unchanged, including nine Y5 plots with ten excluded cells.
+
+=Country('Tanzania').derivation_inputs('::plot_labor::member-day-sum')=
+returns the recorded fields and each day again as summed under
+=<name>_clamped=. Use =Eligible= before reproducing the served rows.
+=Listed2B= records short-rains roster membership for rounds 1–4.
+=SourceMember= and =FamilyMember= name the main and family-day files,
+with one-based =SourceRow= and =FamilyRow=. The served =SourceMember=
+names the file supplying that source's days. The catalog numbers 2862
+and 3455 distinguish Refresh and Extended in 2014–15. The public reader
+walks =i= to the panel key and keeps the original household field.
+
+All 64,919 labor rows join =sample()= and =plot_features()= at the
+corresponding household and plot-season. In Extended, 234 rows on 49
+households inherit an unknown =v= from =sample()= because the tracking
+lines give different origin clusters (#323). Ordinary reads warn and
+keep those rows. With =LSMS_READ_STRICT=1= a request including
+2014–15 raises =NullIndexKeyError=. Group by cluster with =dropna=False=
+to retain them. Among rows with a cluster, 72 on 23 SDD households
+in 19 clusters lack an entry in =cluster_features()=.
+
 ** Which calendar year each season covers (GH #2284, 2026-12-22)
 The long rains have one year per round, printed on the form (a few
 leftover headings and questions disagree; see "Unresolved" below).  The
@@ -1624,24 +1712,44 @@ This entry now tracks only coverage and source provenance.
 [[https://github.com/ligon/LSMS_Library/pull/1922][PR #1922]] landed on =development= at =881d9bb0d07e=.
 The coordinate-free =household_geovariables= and =plot_geovariables= tables are available at =(t, i)= and =(t, i, plot_id)=, respectively, for 2008-09, 2010-11 and 2012-13 only.
 The physical =2008-15/= folder also backs W4, but the geovariables producers do not serve that round or later waves.
-The bridge matches the original household key to the exact =(round, r_hhid)= in the UPD cover and leaves the existing household ID walk to the framework.
+The bridge matches the household key to the exact =(round, r_hhid)= in the UPD cover after applying the two published W3 household corrections below.
+The framework then applies the existing household ID walk once.
 Repeated descendant =UPHI= rows assert the same interviewed household membership and do not multiply a geovariable row.
 Cluster identity (=v=) stays with =sample()=.
 
 Household fields are distances, elevation and slope, with W1's nearest market distinct from W2/W3's nearest agricultural market.
 The plot table serves plot-to-household distance in all three waves and slope, elevation and potential wetness in W3 only.
+The WB1050 W2 plot member stores =dist01= as text. All 4,724 values match =PlotDistanceToHousehold= exactly after conversion to =Float64=.
 W2/W3 plots are the documented rainy-season GPS-visited subset, not the full plot roster.
 Climate, crop windows, other soil and land-cover measures, EA and coordinates are not served by these tables.
 
 - GitHub :: [[https://github.com/ligon/LSMS_Library/issues/449][#449]] stays open for the following residuals.
-- W3 households :: Two of 4,988 valid household geovariables keys do not appear in the round-3 UPD cover, and neither exact key recurs in another UPD round.
-  The [[#nps-agriculture-2097][same-release WB2252 cover check]] now identifies both documented corrections (#2097).
-  The original UPD input manifest is still unverified.
-  This is separate from the 47 blank-key W3 plot records without measurements.
-  Every valid W3 plot household matched.
 - W1 plots :: The revised2 member supplies distance in kilometres, but the exact exported GPS-visited universe remains unverified.
 - Source provenance :: The exact UPD input and key-construction manifest and the alternate W2 members' release relationship are still unverified.
   The selected WB1050 members remain the serving sources, with no fallback to the held alternates.
+
+*** W3 household corrections in the served table (2026-12-27)
+
+The maintainer approved the two replacements on p. 14 of the UPD
+guide for =HouseholdGeovars_Y3= only. The [[#nps-agriculture-2097][same-release WB2252 cover check]]
+identified the two keys. Comparing the predecessor fields =hh_a09=
+and =ha_09= pairs the two differences uniquely. The W3 roster member
+positions also agree in both pairs and in neither crossed pair. These
+checks compare two W3 releases. They establish no new W2 linkage.
+
+The two restored rows carry
+=Tanzania::household_geovariables::y3-hhid-upd-correction= in
+=Derivation=. Calling =derivation_inputs= with this key returns the
+recorded =y3_hhid= and member indexed by =(t, i)=. The Country result
+orders these levels as =(i, t)= and Feature uses =(country, t, i)=.
+Match by name or reorder the levels. For a W1–W2 subset, Country keeps
+the empty =Derivation= column and Feature drops it with the usual warning.
+Neither corrected number occurs in the original household geovariables member.
+
+The change brings W3 from 4,986 to 4,988 households and the three rounds
+from 11,893 to 11,895 rows. The 10,992 plot records are unchanged.
+Every valid W3 plot household matched. The 47 blank-key plot lines
+without measurements stay excluded.
 
 *** W3 public UPD revision note and the earlier keys (2026-12-08)
 
@@ -5551,6 +5659,26 @@ and 2 in Mbeya in 2008-09 to 2014-15, and 2 in Mbeya plus 1 in Songwe in
 Tanzania fill today (131 fills either way).  The Region labels' own source
 (cluster code prefix or a reported region) was not checked.
 
+* 2026-12-27 -- Labelled missing codes in original NPS files (GH #2158)
+
+In the original R1 and R2 plot questionnaires, worker numbers and days
+occupy different columns of the same grid. Code 99 means missing in
+the 108 labelled worker positions. The 120 family-day fields and the
+12 R2 ridging worker slots (37–42 each season) carry no such label.
+Preserve the distinction when reading the original answers.
+
+Regenerating the Tier A file after #2127 added 123 =decode= and 55
+=keep= entries from 22 files. On direct numeric reads, 22,371 additional
+code-99 cells become missing. Of these, 16,707 are worker numbers
+(16,702 in R1 and five in R2), 151 are R1 planting decision-maker
+numbers and 5,513 are unknown R2 birth months. These are cell counts
+in the source files before the library selects eligible rows.
+
+The R2 household roster labels only the unknown month in =hh_b03_2=.
+The R3 roster also labels each month, so the same field retains its
+unknown category in R3. Use =missing_codes=False= for native codes.
+The Tier B decisions below are unchanged.
+
 * 2026-12-21 -- Code-shaped values decoded under GH #2161
 
 Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
@@ -7012,6 +7140,98 @@ already NA unless its title question was answered.
 
 Pinned: =test_served_certificate= and
 =test_village_council_land_has_no_certificate_answer_in_2020_21=.
+
+* 2026-12-27 -- Section E wage jobs and payment periods (GH #2275)
+
+=Country('Tanzania').labor()= and =Feature('labor')(['Tanzania'])= keep
+one record per person and wage-job slot in each round. The raw UPD
+=upd4_hh_e= key is =(round, r_hhid, UPI)=, unique for 83,706 people.
+The back-casting in [[#issue-114][#114]] concerns household files. Here
+the separate 2014-15 Extended file repeats 4,742 people in 989 households
+already in UPD, which also includes the 3,352 Refresh households. Read
+UPD once. Use =sdd_hhid= with =sdd_indid= in SDD and =y5_hhid= with
+=indidy5= in Y5, including the Booster sample. Country applies the same
+household links as the roster (#2425). Keep the 77 payment answers whose
+Extended household has no cluster. Every retained job joins the served
+roster. One of the 5,587 SDD raw people has blank roster and job answers
+and is absent from both served tables.
+
+** Which job and which period?
+
+| Round   | Wage screens, recent / annual | Check | Second job | Main amount / unit | Second amount / unit |
+|---------+-------------------------------+-------+------------+--------------------+----------------------|
+| 2008-09 | he_24 / he_25                 |       |            | he_48_1 / he_48_2  |                      |
+| 2010-11 | he_24 / he_25                 |       | he_62      | he_48_1 / he_48_2  | he_70_1 / he_70_2    |
+| 2012-13 | he_20 / he_08                 | he_38 | he_61      | he_48_1 / he_48_2  | he_70_1 / he_70_2    |
+| 2014-15 | he_17 / he_05                 | he_37 | he_61      | he_48_1 / he_48_2  | he_70_1 / he_70_2    |
+| 2019-20 | hh_e03                        | hh_e28 | hh_e45    | hh_e35 / hh_e35_2  | hh_e51a / hh_e51b    |
+| 2020-21 | hh_e03                        | hh_e28 | hh_e45    | hh_e35a / hh_e35b  | hh_e51a / hh_e51b    |
+
+Keep a slot with a Yes, a check directing the interviewer to it, or
+a recorded employer, payment question, schedule or position. An absent
+row cannot establish a No or a zero amount. A positive
+answer about general self-employment elsewhere never adds a wage job.
+=JobScreen= is the main wage response with Yes taking precedence, or the
+second job's own answer. =WorkLast7Days= and =WorkLast12Months= preserve
+both main screens. =SameJob= records =he_39= in rounds 3 and 4.
+
+Use =main_7d= in preference to =main_12m= when both main screens say Yes,
+following the current-job instruction (R4 manual p. 46). Twenty-seven
+main records, ten with amounts, have neither affirmative response. These
+use =main= and leave =JobWindow= blank. Only 2010-11 dates the second job
+to the last twelve months (=secondary_12m=). Keep the others as
+=secondary= with no stated window. Hours last week cannot date a job.
+
+=JobCheckCode= in rounds 3 and 4 codes one Yes as 1, both as 2 and
+neither as 3. In SDD and Y5 the check repeats the seven-day question.
+=ScreenConflict= marks a retained slot without an affirmative screen or
+a recorded check inconsistent with the screens. A blank check alone
+does not imply disagreement. =ScreenOnly= identifies 39 affirmative
+screens in round 3 and 37 in round 4 without a positive check or any job
+detail. Keep these in the 16,443 records with unknown pay and status.
+
+** How to read the amounts
+
+=Earnings= records the last or expected payment. No field distinguishes
+the two. The gate admits cash and other forms. =OtherPay= can include
+per diems and goods (R4 manual p. 47). The main additional-pay question
+in 2010-11 omits the instruction excluding salary. Keep this value apart
+from earnings. Both payments have their own time unit and code. A rate
+uses one of the named units. There is no separate count question.
+=MonthsPerYear=, =WeeksPerMonth=, =HoursPerWeek= and =HoursLastWeek= are
+independent schedule answers. In Y5 six main jobs report over twelve
+months and three over 168 usual hours per week. Keep them as given.
+=Currency= is TZS. For explicit conversion use =ll.convert= with the
+desired columns. Labor has no automatic currency conversion.
+
+The employer question (=hh_e29= in SDD and Y5) describes the employer.
+The early forms ask about wage employment.
+From round 3 the block can include apprentices. Keep that ambiguity and
+the separate unpaid apprenticeship or traineeship reason. The Y5 main
+job uses reason 3 for volunteer and 4 for other. Reason 3 means other
+on the second job and earlier forms. =EmploymentStatusCode= and
+=Position= preserve =he_56= and =he_77= in 2012-13. Code 6 identifies 93
+own-account jobs. Place their 91 primary and eight additional amounts
+in =SelfEmploymentPay= and =SelfEmploymentOtherPay= with their original
+periods and =status-conflict= responses. The wage columns stay blank.
+
+Of the 16,046 remaining primary amounts, 26 are written zeros and
+16,028 have periods. There are 2,822 separate additional amounts. In
+2008-09 five primary answers, four zero, and six additional answers
+follow a No to pay. Seven of each accompany a no-pay reason.
+=PayConflict= and =OtherPayConflict= preserve the contradictions and
+leave worker status uncertain. A recorded =amount= or =zero= takes
+precedence over routing. For blanks, =not-asked= denotes a skip after
+No and =no-answer= other absence. UPD blanks five out-of-list cells
+from the R1 original (9 on the annual screen, both pay screens and an
+additional period, 0 on employer type). All primary amounts and
+periods, additional amounts and hours agree with the original.
+
+Evidence comes from the R1 English workbook, sheet E LABOR, the R2
+form pp. 16–18, the uniform panel questionnaire pp. 41–53 and UPD
+labels for R3, the R4 form pp. 16–21 and manual pp. 45–48, SDD pp. 17–24
+and Y5 pp. 16–23. A stand-alone R3 questionnaire was unavailable.
+See =tests/test_gh2275_tanzania_pay_live.py= for the reconciliation.
 
 * 2026-12-24 -- household_residence (GH #2290)
 

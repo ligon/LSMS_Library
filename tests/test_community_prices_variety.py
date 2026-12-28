@@ -101,7 +101,9 @@ EXPECTED_CELLS = {
     # `Autre Riz local` to `Riz importé non parfumé`; the +56 / +16 are exactly
     # the (t, v, u) rice cells that priced BOTH 7031 and 7032 and now split.
     # 8,979 / 6,516 before GH #1087: -3 / -2 cells held only by a second entry.
-    "Niger": {"2011-12": 8976, "2014-15": 6514, "2018-19": 42087},
+    # GH #2335 moves reviewed quotes from Kg to Gramme. Of 8,976 / 6,514
+    # cells, 4 / 7 lose their last Kg quote and 1 / 10 gain their first Gramme.
+    "Niger": {"2011-12": 8973, "2014-15": 6517, "2018-19": 42087},
     "Tanzania": {"2019-20": 2769, "2020-21": 13062},
 }
 

@@ -1189,6 +1189,19 @@ recorded so the hedge can be retired for GLSS5 and GLSS6 at least.
 - *Whether GLSS7's Agriculture Module was a full-sample or sub-sample module*
   is not documented in this repository.
 
+* 2026-12-27 — Which strata appear in GLSS1 and GLSS2? (GH #1577)
+
+Neither =sample= release supplies a stratum for any household. The
+basic information document describes settlement types in section 3.1
+and Appendix I. Their presence in the documentation does not establish
+that the producer released a sampling stratum for each household.
+
+The 2026-09-02 urbanisation table above counts the Y00A interviews.
+The current sample also includes two recovered households in each
+round. The delivered totals are 3,149 and 3,196. The =absent= tag
+describes =strata= on all of them. It says nothing about the sample
+design or changes to cluster identifiers.
+
 * Panel Linkage (GLSS1 to GLSS2)
 
 A sub-sample of GLSS1 households was re-interviewed in GLSS2, and it

@@ -1126,7 +1126,9 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
                                              unit code (W1/W2 sa3q11b, GH
                                              #824), decoded via `dec` and
                                              canonicalised with _canon_unit
-                                             exactly as `unit` is
+                                             exactly as `unit` is. W1/W2
+                                             retain both raw codes as well
+                                             (GH #2218).
             value_harvested                  the respondent's own Naira
                                              VALUATION of the harvest `qty`
                                              measures, asked on the same
@@ -1182,9 +1184,11 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
     unit distinct from the row's `u` (the HARVEST unit).  It is a plain
     NA-bearing `string` column, never an index level and never
     sentinel-filled: NA means the row records no sale, the sale's unit was
-    simply not recorded (44 positive-sale rows in 2011Q1, 6 in 2013Q1;
+    blank or unlisted (44 positive-sale rows in 2011Q1, 6 in 2013Q1;
     measured 2026-11-04), or the household sold the crop in two units and no
     single quantity can be served (GH #843).
+    W1/W2 carry the card answers in `harvest_unit_code` and `sold_unit_code`
+    even where a code has no label or the corresponding amount is blank.
     Where it disagrees with `u` the row is a
     data-quality FLAG, not an identification of the price denominator
     (canonical note, lsms_library/data_info.yml `crop_production.
@@ -1203,8 +1207,8 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
         # `_canon_unit` cannot place is the missing-unit sentinel U_UNKNOWN.
         # That is a blank raw code (13,126 rows, nearly all with no harvest
         # quantity), a frame naming no unit column, and the 12 W1-PH rows
-        # whose code (5, 0) has no value label.  Those 12 do NOT keep their
-        # raw code, as an unlisted FOOD code does (#607): crop `u` is a LABEL
+        # whose code (5, 0) has no value label. Those 12 keep the code
+        # separately in harvest_unit_code (GH #2218). Crop `u` is a LABEL
         # space, and the API-time `u` table is keyed on food codes, so a raw
         # '5' would be served as the W2 food unit 'mudu'.  NaN used to be
         # served on 13,138 rows and fell out of every groupby on `u`.  A
@@ -1277,6 +1281,15 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
         # Reported sale at plot-crop grain (W1/W2); hh-crop sales merged
         # separately below.
         if fr.get('sold_on') == 'plot':
+            # GH #2218. Both A3 questions use this wave's production-unit
+            # card. Keep each answer on its own line, including an unlisted
+            # code or a unit stated without a quantity. The display labels
+            # alone cannot distinguish small and large containers.
+            if t in ('2011Q1', '2013Q1'):
+                for field, column in (('unit', 'harvest_unit_code'),
+                                      ('unit_sold', 'sold_unit_code')):
+                    if fr.get(field) in df.columns:
+                        piece[column] = pd.array(df[fr[field]], dtype='Int64')
             piece['Quantity_sold'] = (pd.to_numeric(df[fr['qty_sold']], errors='coerce')
                                       if fr.get('qty_sold') in df.columns else pd.NA)
             piece['Value_sold'] = (pd.to_numeric(df[fr['value_sold']], errors='coerce')
@@ -1380,10 +1393,11 @@ def crop_production_for_wave(t, frames, crop_labels, hh_sales=None):
             f'line ({int(out.index.duplicated().sum())} repeated)')
     # Float like KgFactor, so a wave with no shipped table concatenates clean.
     out['Quantity_kg'] = pd.to_numeric(out['Quantity_kg'], errors='coerce').astype('float64')
+    codes = [c for c in ('harvest_unit_code', 'sold_unit_code') if c in out]
     out = out[['Quantity', 'u', 'Quantity_sold', 'Value_sold', 'Unit_sold',
                'planting_month', 'harvest_start_month', 'harvest_month',
                'intercropped', 'percent_planted', 'perennial',
-               'KgFactor', 'Value_harvested', 'KgFactor_sold', 'Quantity_kg']]
+               'KgFactor', 'Value_harvested', 'KgFactor_sold', 'Quantity_kg', *codes]]
     # The registry key of a constructed sale (GH #843), NA on a reported row.
     # The canonical schema declares it; a data_scheme.yml may not.
     out['Derivation'] = pd.Series(pd.NA, index=out.index, dtype='string')
@@ -2150,6 +2164,12 @@ FERT_TYPE_LABELS = {'npk': INPUT_NPK, 'urea': INPUT_UREA,
 W2_FREE_FERT_KEY = 'Nigeria::plot_inputs::w2-free-fertilizer-hundredths'
 #: Positive amounts with no type answer: not served (rows: 0).
 FERT_UNTYPED_KEY = 'Nigeria::plot_inputs::fertilizer-untyped-not-served'
+FERT_PAYMENT_KEY = 'Nigeria::plot_inputs::fertilizer-payment-sum'
+
+# GH #2390. W3 Q12 and Q24 exclude the e-wallet purchase. Keep its answers
+# on their own line, even where the ordinary purchase has the same type.
+W3_EWALLET = dict(type='s11dq5b', qty='s11dq5c1', unit='s11dq5c2',
+                  value='s11dq5d', purchased=True)
 
 #: W1-W3 fertilizer, one type answer and one amount per acquisition channel
 #: (left over, free, first and second purchase): {folder: (file under Data/,
@@ -2163,21 +2183,22 @@ FERT_LONG_SOURCES = {
     '2010-11': ('Post Planting Wave 1/Agriculture/sect11d_plantingw1.dta', [
         dict(type='s11dq3', qty='s11dq4', unit=None, purchased=False),
         dict(type='s11dq7', qty='s11dq8', unit=None, purchased=False),
-        dict(type='s11dq14', qty='s11dq15', unit=None, purchased=True),
-        dict(type='s11dq25', qty='s11dq26', unit=None, purchased=True),
+        dict(type='s11dq14', qty='s11dq15', unit=None, purchased=True, value='s11dq18'),
+        # W1 form pp. 17–18. The Q29 variable label names seed transport in error.
+        dict(type='s11dq25', qty='s11dq26', unit=None, purchased=True, value='s11dq29'),
     ]),
     '2012-13': ('Post Planting Wave 2/Agriculture/sect11d_plantingw2.dta', [
         dict(type='s11dq3', qty='s11dq4', unit=None, purchased=False),
         dict(type='s11dq7', qty='s11dq8', unit=None, purchased=False,
              derivation=W2_FREE_FERT_KEY),
-        dict(type='s11dq15', qty='s11dq16', unit=None, purchased=True),
-        dict(type='s11dq27', qty='s11dq28', unit=None, purchased=True),
+        dict(type='s11dq15', qty='s11dq16', unit=None, purchased=True, value='s11dq19'),
+        dict(type='s11dq27', qty='s11dq28', unit=None, purchased=True, value='s11dq29'),
     ]),
     '2015-16': ('secta11d_harvestw3.dta', [
         dict(type='s11dq3', qty='s11dq4a', unit='s11dq4b', purchased=False),
         dict(type='sect11dq7', qty='sect11dq8a', unit='sect11dq8b', purchased=False),
-        dict(type='s11dq15', qty='s11dq16a', unit='s11dq16b', purchased=True),
-        dict(type='s11dq27', qty='s11dq28a', unit='s11dq28b', purchased=True),
+        dict(type='s11dq15', qty='s11dq16a', unit='s11dq16b', purchased=True, value='s11dq19'),
+        dict(type='s11dq27', qty='s11dq28a', unit='s11dq28b', purchased=True, value='s11dq29'),
     ]),
 }
 
@@ -2220,6 +2241,22 @@ def _fert_untyped(df, ch):
     return (q.fillna(0) > 0) & ~_fert_answered(df[ch['type']])
 
 
+def derive_fertilizer_payment_sum(bills):
+    """Total in naira only if every purchase of this type has a payment.
+
+    A recorded zero counts. A partial sum would understate the purchase.
+    """
+    return bills.sum(min_count=max(1, len(bills)))
+
+
+def _fert_number(df, dec, column):
+    """Require an amount rather than the label of a coded answer."""
+    if not all(column in frame and pd.api.types.is_numeric_dtype(frame[column])
+               for frame in (df, dec)):
+        raise FertilizerChannelError(f'plot_inputs fertilizer: expected numeric {column}')
+    return df[column].astype('Float64')
+
+
 def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
     """Build fertilizer rows for waves where each acquisition channel
     records a fertilizer TYPE code + a single quantity/unit (W1/W2/W3).
@@ -2245,9 +2282,11 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
 
     df  : raw frame (convert_categoricals=False; numeric type/qty codes).
     dec : decoded frame (convert_categoricals=True; type and unit LABELS).
-    channels : list of dicts {qty, unit, type, purchased}.
+    channels : list of dicts {qty, unit, type, purchased}, optionally with
+    the payment column in `value` on each purchase channel (GH #2390).
     Returns DataFrame [i, plot, input, crop, Quantity, u, Purchased,
-    Quantity_purchased, Improved].
+    Quantity_purchased, Improved]. When payment fields are specified, also
+    return Unit_purchased and Value_purchased. Use may be in another unit.
     """
     i = df[hhid].apply(format_id)
     plot_id = df[plot].apply(format_id)
@@ -2262,6 +2301,7 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
             + _name_lines(base, repeated, {'i': 'household', 'plot_id': 'plot'}))
 
     # Build a per-channel long frame, then split by resolved type label.
+    bills = any(ch.get('value') for ch in channels)
     chan_frames = []
     for ch in channels:
         where = f"plot_inputs fertilizer {ch['type']}/{ch['qty']}"
@@ -2301,12 +2341,20 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
                           where=f"plot_inputs fertilizer {ch['unit']}")
              if ch.get('unit') and ch['unit'] in dec.columns
              else pd.Series('Kg', index=df.index, dtype='string'))
-        chan_frames.append(pd.DataFrame({
+        part = pd.DataFrame({
             'i': base['i'].values, 'plot_id': base['plot_id'].values,
             'type': typ.values, 'qty': q.values, 'u': u.values,
             'purchased': bool(ch.get('purchased', False)),
             'derivation': pd.Series(key, index=df.index, dtype='string').values,
-        }, index=df.index))
+        }, index=df.index)
+        if bills and ch.get('purchased'):
+            if not ch.get('value') or (ch.get('unit') and ch['unit'] not in dec):
+                raise FertilizerChannelError(f'{where}: missing payment or unit column')
+            part['payment'] = _fert_number(df, dec, ch['value'])
+            # W1/W2 specify kg in the question. Do not infer a unit on
+            # a blank amount. W3 has its own unit answers.
+            part['purchase_unit'] = u if ch.get('unit') else u.where(q.notna())
+        chan_frames.append(part)
     if not chan_frames:
         return pd.DataFrame(columns=['i', 'plot_id', 'input', 'crop', 'Quantity',
                                      'u', 'Purchased', 'Quantity_purchased',
@@ -2318,7 +2366,7 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
     # positive purchased-channel quantity.  A row whose Quantity takes an amount
     # a channel rule produced carries that rule's key (summed with a purchase
     # or not); the column exists only where a channel has a rule.
-    stamps = any(ch.get('derivation') for ch in channels)
+    stamps = bills or any(ch.get('derivation') for ch in channels)
     recs = []
     for (i_, p_, typ), g in long.groupby(['i', 'plot_id', 'type']):
         gg = g[g['qty'].notna() & (g['qty'] > 0)]
@@ -2343,19 +2391,49 @@ def fert_rows_long_typed(df, dec, hhid, plot, channels, type_labels):
                'Quantity': qty, 'u': uu, 'Purchased': purchased,
                'Quantity_purchased': pqsum, 'Improved': pd.NA}
         if stamps:
-            from lsms_library.derivations import MULTI_SEP
-            keys = sorted(set(used['derivation'].dropna()))
-            rec['Derivation'] = MULTI_SEP.join(keys) if keys else pd.NA
+            from lsms_library.derivations import union_keys
+            rec['Derivation'] = union_keys(used['derivation'])
+        if bills:
+            purchases = g.loc[g['purchased']]
+            units = purchases['purchase_unit'].dropna().unique()
+            if len(units) > 1:
+                raise FertilizerChannelError(
+                    'plot_inputs fertilizer: cannot sum purchases in different units')
+            rec['Unit_purchased'] = units[0] if len(units) else pd.NA
+            total = derive_fertilizer_payment_sum(purchases['payment'])
+            rec['Value_purchased'] = total
+            if len(purchases) > 1 and pd.notna(total):
+                rec['Derivation'] = union_keys([rec['Derivation'], FERT_PAYMENT_KEY])
         recs.append(rec)
     out = pd.DataFrame.from_records(recs)
     if len(out):
         if stamps:
             out['Derivation'] = out['Derivation'].astype('string')
+        if bills:
+            out['Value_purchased'] = out['Value_purchased'].astype('Float64')
+            out['Unit_purchased'] = out['Unit_purchased'].astype('string')
         out['Quantity'] = out['Quantity'].astype('Float64')
         out['Quantity_purchased'] = out['Quantity_purchased'].astype('Float64')
         out['u'] = out['u'].astype('string')
         out['Purchased'] = out['Purchased'].astype('boolean')
         out['Improved'] = out['Improved'].astype('boolean')
+    return out
+
+
+def w3_ewallet_rows(raw, dec, source_ref):
+    """One separately keyed purchase and use per typed W3 e-wallet answer."""
+    if not isinstance(source_ref, str) or not re.fullmatch(
+            r'dvc:secta11d_harvestw3\.dta:[0-9a-f]{64}', source_ref):
+        raise FertilizerChannelError('W3 e-wallet lines require the secta11d release sidecar')
+    out = fert_rows_long_typed(raw, dec, 'hhid', 'plotid', [W3_EWALLET], FERT_TYPE_LABELS)
+    if out.empty:
+        return out
+    # Positions in the complete file, before any filter or sorting.
+    plots = _fert_line_index(raw, '2015-16').droplevel('t')
+    pos = plots.get_indexer(pd.MultiIndex.from_frame(out[['i', 'plot_id']]))
+    if (pos < 0).any():
+        raise FertilizerChannelError('W3 e-wallet line has no source plot')
+    out['input_obs'] = [f'row:{source_ref}:{p}/field:s11dq5c1' for p in pos]
     return out
 
 
@@ -2403,12 +2481,29 @@ def inputs_w2_free_fertilizer_hundredths(wave):
     return trace.sort_index()
 
 
+def inputs_fertilizer_payment_sum(wave):
+    """Both commercial purchases of one type, including incomplete pairs."""
+    raw, dec, channels = _fert_long_lines(wave)
+    purchases = [ch for ch in channels if ch['purchased']]
+    left, right = (dec[ch['type']].map(_fert_type_label).map(FERT_TYPE_LABELS)
+                   for ch in purchases)
+    paired = left.notna() & left.eq(right)
+    cols = ['hhid', 'plotid'] + [ch[k] for ch in purchases
+                               for k in ('type', 'qty', 'unit', 'value') if ch.get(k)]
+    trace = raw.loc[paired, cols].copy()
+    trace['complete'] = trace[[ch['value'] for ch in purchases]].notna().all(axis=1)
+    trace.index = _fert_line_index(trace, wave, left.loc[paired].rename('input'))
+    return trace.sort_index()
+
+
 def inputs_fertilizer_untyped_not_served(wave):
     """The W1-W3 fertilizer lines with a positive amount and no type answer,
     which `fert_rows_long_typed` does not serve: the whole source line, under
     its own variable names, once per such channel (`channel` names the amount's
     variable).  The predicate is the build's own (`_fert_untyped`)."""
     raw, _, channels = _fert_long_lines(wave)
+    if wave == '2015-16':
+        channels = [*channels, W3_EWALLET]
     parts = []
     for ch in channels:
         hit = raw.loc[_fert_untyped(raw, ch)].copy()
@@ -2445,6 +2540,18 @@ def fert_rows_wide_typed(df, dec, hhid, plot, specs):
             'Quantity_purchased': pd.Series(pd.NA, index=df.index, dtype='Float64').values,
             'Improved': pd.Series(pd.NA, index=df.index, dtype='boolean').values,
         }, index=df.index)
+        if sp.get('purchase_qty'):
+            bought = _fert_number(df, dec, sp['purchase_qty'])
+            unit = sp['purchase_unit']
+            if unit not in dec:
+                raise FertilizerChannelError(f'plot_inputs fertilizer: no column {unit}')
+            piece['Purchased'] = bought.gt(0)
+            piece['Quantity_purchased'] = bought
+            piece['Unit_purchased'] = _canon_units(
+                dec[unit], canon=_canon_input_unit, where=f'plot_inputs fertilizer {unit}')
+            piece['Value_purchased'] = _fert_number(df, dec, sp['value'])
+            if ((bought.notna() | piece['Value_purchased'].notna()) & q.isna()).any():
+                raise FertilizerChannelError('W3 organic purchase without its use row')
         # keep rows where the type's quantity was recorded (>0 or non-null)
         piece = piece[piece['Quantity'].notna()]
         pieces.append(piece)
@@ -2516,12 +2623,103 @@ def chem_rows(df, dec, hhid, plot, specs):
     return out
 
 
+W5_INPUT_WINDOW_KEY = 'Nigeria::plot_inputs::w5-inputs-since-last-phone-call'
+_W5_SCREENS = [f's11c2q{q}' for q in (1, 3, 5, 11, 14, 19, 20, 21)]
+_W5_FERT = [(INPUT_NPK, 7), (INPUT_UREA, 11), (INPUT_FERT_OTHER, 9),
+            (INPUT_ORGANIC, 16)]
+_W5_CHEM = [(INPUT_HERBICIDE, 2), (INPUT_PESTICIDE, 4)]
+
+
+class W5InputWindowWarning(UserWarning):
+    """Some reported quantities likely cover only the period since a phone call."""
+
+
+class W5InputWindowError(Exception):
+    """An inconsistent A11C2 route must stop the build (GH #1546)."""
+
+
+def _w5_phone_input_mask(raw):
+    """Require one complete, exclusive A11C2 route per plot (GH #2435).
+
+    The eight screens, unlike mm_plot, agree with the dates in the v02
+    harvest roster and cover. Two enrolled plots answered the ordinary
+    screens. Both have zeros for m spending (Q17m/18m), which is not use.
+    """
+    measures = [f's11c2q{q}{ab}' for _, q in _W5_FERT + _W5_CHEM for ab in 'ab']
+    measures.extend(['s11c2q15', 's11c2q16'])
+    both = _W5_SCREENS + measures
+    required = ['hhid', 'plotid', 'mm_plot', *both, *(c + 'm' for c in both)]
+    missing = [c for c in required if c not in raw]
+    if missing:
+        raise W5InputWindowError(f'Nigeria W5 A11C2: missing {", ".join(missing)}')
+    plots = _fert_line_index(raw, '2023-24')
+    if not plots.is_unique or plots.to_frame(index=False).isna().any(axis=None):
+        raise W5InputWindowError('Nigeria W5 A11C2 requires unique, complete plot keys')
+    ordinary, phone = raw[_W5_SCREENS], raw[[c + 'm' for c in _W5_SCREENS]]
+    full = (ordinary.notna().all(axis=1) & phone.isna().all(axis=1)
+            & raw[[c + 'm' for c in measures]].isna().all(axis=1))
+    short = (phone.notna().all(axis=1) & ordinary.isna().all(axis=1)
+             & raw[measures].isna().all(axis=1) & raw['mm_plot'].eq(1))
+    invalid = ~(full | short).fillna(False) | ~raw['mm_plot'].isin([1, 2])
+    if invalid.any():
+        raise W5InputWindowError(f'Nigeria W5 A11C2: {int(invalid.sum())} plots lack a '
+                                 'single consistent ordinary or phone route')
+    return short
+
+
+def derive_w5_phone_inputs(raw, dec):
+    """Serve m answers as reported. The shorter window is an inference."""
+    import warnings
+    from lsms_library.derivations import union_keys
+
+    def specs(items):
+        return [dict(input=item, qty=f's11c2q{q}am', unit=f's11c2q{q}bm')
+                for item, q in items]
+
+    active = _w5_phone_input_mask(raw)
+    fert, chem = specs(_W5_FERT), specs(_W5_CHEM)
+    # No fallback to Kg if a field disappears from the decoded file.
+    units = [sp['unit'] for sp in fert + chem]
+    if not raw.index.equals(dec.index) or not set(units).issubset(dec):
+        raise W5InputWindowError('Nigeria W5 A11C2 requires matching decoded unit columns')
+    labels = dec.loc[active, units]
+    chem.append(dict(input=INPUT_ANIMAL, qty_cols=['s11c2q15m', 's11c2q16m'],
+                     u_label='days'))
+    source = raw.loc[active]
+    out = pd.concat([fert_rows_wide_typed(source, labels, 'hhid', 'plotid', fert),
+                     chem_rows(source, labels, 'hhid', 'plotid', chem)], ignore_index=True)
+    if 'Derivation' in out:
+        out['Derivation'] = out['Derivation'].map(lambda k: union_keys([k, W5_INPUT_WINDOW_KEY]))
+    else:
+        out['Derivation'] = W5_INPUT_WINDOW_KEY
+    if active.any():
+        warnings.warn(f'Nigeria plot_inputs 2023Q3: {len(out)} rows from '
+                      f'{int(active.sum())} phone follow-up plots. The shorter period '
+                      'is inferred. Season totals may omit use before the last phone '
+                      f'call. See {W5_INPUT_WINDOW_KEY}.', W5InputWindowWarning, stacklevel=2)
+    return out
+
+
+def inputs_w5_inputs_since_last_phone_call(wave='2023-24'):
+    """A11C2 screens, quantities, unit codes, spending and prefills on all
+    m-route plots, including those without a reported use quantity."""
+    from lsms_library.local_tools import get_dataframe
+    if wave not in ('2023-24', PP_QUARTER['2023-24']):
+        raise KeyError(f'Nigeria plot_inputs: no W5 phone answers for {wave!r}')
+    path = _data_path('2023-24', _W5_PH + 'Agriculture/secta11c2_harvestw5.dta')
+    raw = get_dataframe(path, convert_categoricals=False)
+    cols = ['hhid', 'plotid', 'mm_plot'] + [c for c in raw if c.startswith('s11c2q')]
+    trace = raw.loc[_w5_phone_input_mask(raw), cols].copy()
+    trace.index = _fert_line_index(trace, '2023-24')
+    return trace.sort_index()
+
+
 def assemble_plot_inputs(t, parts):
     """Concatenate the per-module row frames for one wave, attach `t`, and set
     the (t, i, plot_id, input, crop, input_obs) index.  A repeated key raises.
 
-    `input_obs` names each seed line (GH #2351).  A part with no such column
-    (every input but seed: one row per plot) is given CROP_OBS_NA; a seed line
+    `input_obs` names each seed line (GH #2351) and W3 e-wallet answer
+    (GH #2390). A part with no such column is given CROP_OBS_NA. A line
     whose token is missing is refused.
 
     Constructors carry `_crop_label` separately from their legacy crop key.
@@ -2530,6 +2728,7 @@ def assemble_plot_inputs(t, parts):
     """
     parts = [p for p in parts if p is not None and len(p)]
     payload = ['Quantity', 'u', 'Purchased', 'Quantity_purchased', 'Improved']
+    payload += [c for c in ('Unit_purchased', 'Value_purchased') if any(c in p for p in parts)]
     grain = ['i', 'plot_id', 'input', 'crop', 'input_obs']
     cols = grain + payload
     if not parts:
@@ -4970,9 +5169,8 @@ def response_status_label(code):
 # codes: the item code and each acquisition source's OWN unit code (and, on
 # W3 code 900, that source's own Other text, matched literally).
 #
-# * Metric codes 1-4 (Kg, g, l, cl) are NOT read from a table: the kg ladder
-#   reads their label itself (#1452's `_EXACT_METRIC_LABELS`; the #1035
-#   litre decision), and the tables say 1 / 0.001 / 1 / 0.01 there anyway.
+# * Metric codes 1-4 have a separate purchase rule (#2444). The kg ladder
+#   still reads the label itself, including the #1035 litre decision.
 # * W3 uses the row's OWN-ZONE column.  W4's per-row *_cvn is the World
 #   Bank applying this same table, and on the rows where zone and national
 #   differ it equals the own-zone value on 16,595 of 16,595 (2018Q3) and
@@ -5009,8 +5207,13 @@ FOOD_CONVERSION_KEYS = {
     '2016Q1': 'Nigeria::food_acquired::w3-food-conversion',
 }
 
-#: Food unit codes no conversion table is read for (Kg, g, l, cl in W2/W3).
-FOOD_CONVERSION_METRIC_CODES = frozenset((1, 2, 3, 4))
+#: Kg (litres for a volume) per unit of the W2 and W3 cards. W1's 4 is ml.
+FOOD_METRIC_SCALE = {1: 1.0, 2: 0.001, 3: 1.0, 4: 0.01}
+FOOD_CONVERSION_METRIC_CODES = frozenset(FOOD_METRIC_SCALE)
+PURCHASE_METRIC_KEYS = {
+    '2012-13': 'Nigeria::food_acquired::w2-metric-unit',
+    '2015-16': 'Nigeria::food_acquired::w3-metric-unit',
+}
 
 #: GH #1502 red team F1 (ruling @ligon 2026-11-13, "Re-read solids as grams").
 #: W2's g_cl = 0 ("centilitre") class holds solids at ~10x every reference
@@ -5058,6 +5261,45 @@ W3_CONVERSION_ZONES = {1: 'conv_NC_1', 2: 'conv_NE_2', 3: 'conv_NW_3',
 
 _OTHER_SPECIFY_UNIT = 900
 _NO_OTHER = ''               # the Other key of every row off code 900
+
+
+def food_metric_match(table, t, item, unit, zone):
+    """Exact metric scale and origin for the answer's own unit (#2352, #2444).
+
+    W2's container tables have no metric rows. W3 needs a unique item/unit
+    control in the household's zone. Keep the released controls for replay,
+    but use the exact scale of the unit rather than its float32 rounding.
+    """
+    code = pd.to_numeric(unit, errors='coerce')
+    scale = code.map(FOOD_METRIC_SCALE)
+    if t in ('2012Q3', '2013Q1'):
+        match = pd.DataFrame(index=unit.index)
+        source = 'metric-unit'
+    elif t in ('2015Q3', '2016Q1'):
+        keys = ['item_cd', 'unit_cd']
+        controls = table.loc[table['unit_cd'].isin(FOOD_CONVERSION_METRIC_CODES)]
+        controls = controls.loc[~controls.duplicated(keys, keep=False)]
+        asked = pd.MultiIndex.from_arrays([pd.to_numeric(item, errors='coerce'), code])
+        match = controls.set_index(keys, drop=False).filter(regex='^(conv_|unit_cd$)').reindex(asked)
+        match.index = unit.index
+        # The zone columns are float32, the national column float64.
+        # No national fallback, even where all the other zones agree.
+        z = pd.to_numeric(zone, errors='coerce')
+        valid = pd.Series(False, index=unit.index)
+        for number, column in W3_CONVERSION_ZONES.items():
+            control = pd.to_numeric(match[column], errors='coerce')
+            expected = scale.astype('float32') if control.dtype == np.float32 else scale
+            valid |= (z == number) & control.eq(expected)
+        if 'conv_national' in match:
+            valid &= match['conv_national'].eq(scale)
+        scale = scale.where(valid)
+        source = 'conversion-table'
+    else:
+        raise KeyError(f'Nigeria: no W2/W3 metric rule for {t!r}')
+    match['kg_per_unit'] = scale
+    match['KgFactorSource'] = pd.Series(source, index=unit.index, dtype='string').where(
+        scale.notna())
+    return match
 
 
 def food_conversion_table(table, t):
@@ -5166,9 +5408,7 @@ def food_conversion_kg_per_unit(table, t, item, unit, other=None, zone=None):
 
 
 def derive_food_conversion_kg(quantity, kg_per_unit):
-    """``Quantity_kg = Quantity x kg_per_unit``: the shipped table's factor,
-    by round (GH #1502).  NaN where the row has no positive quantity or the
-    table no factor for its native item, unit (and Other) key."""
+    """Multiply a positive amount by its supported factor (#1502, #2444)."""
     q = pd.to_numeric(pd.Series(quantity), errors='coerce').to_numpy(dtype='float64')
     f = pd.to_numeric(pd.Series(kg_per_unit), errors='coerce').to_numpy(dtype='float64')
     return np.where((q > 0) & (f > 0), q * f, np.nan)
@@ -5596,7 +5836,7 @@ def _carries_key(derivation, key=None):
 
 
 def inputs_food_acquired_conversion(wave, rounds=None, key=None):
-    """The registry `inputs` callable of the GH #1502 table conversions.
+    """The registry `inputs` callable of the #1502 and #2444 conversions.
 
     One row per DERIVED served row of the wave's rounds (both, or those in
     ``rounds``; only the rows carrying ``key`` when one is named), indexed
@@ -5606,14 +5846,22 @@ def inputs_food_acquired_conversion(wave, rounds=None, key=None):
     Other) variables -- plus ``quantity`` (that source's quantity), and the
     table's ``kg_per_unit``, raw ``conv`` and ``g_cl`` (W2), ``as_grams``
     (W2: a centilitre-class solid read as grams) and ``note`` (W3).
+    Metric purchases carry Q4, the factor source and W3's control columns.
     `derive_food_conversion_kg` on ``quantity`` and ``kg_per_unit``
     reproduces the served ``Quantity_kg``.
     """
     import contextlib
     from lsms_library.local_tools import get_dataframe
+    from lsms_library.missing_codes import decode
     from lsms_library.paths import countries_root
     from lsms_library.transformations import U_UNKNOWN
     folder = wave if wave in Waves else wave_folder_map[wave]
+    metric = key in PURCHASE_METRIC_KEYS.values()
+    if metric:
+        if key != PURCHASE_METRIC_KEYS.get(folder):
+            raise KeyError(f'{key} does not apply to {wave!r}')
+        if wave in wave_folder_map:
+            rounds = (wave,)
     here = countries_root() / 'Nigeria' / folder / '_'
     frames = []
     for t in (PP_QUARTER[folder], PH_QUARTER[folder]):
@@ -5621,32 +5869,54 @@ def inputs_food_acquired_conversion(wave, rounds=None, key=None):
             continue
         sp = FOOD_CONVERSION_SOURCES[t]
         with contextlib.chdir(here):
-            served = food_acquired_for_wave(sp['fn'], t, sp['sources'],
-                                            sp['expenditure'],
-                                            conversion=sp['conversion'])
             df = get_dataframe(sp['fn'])
             table = _read_conversion_table(sp['conversion'])
-        derived = served.index[_carries_key(served['Derivation'], key)]
+        answers, sources = df, sp['sources']
+        if metric:
+            # Registry reads return stored answers (#1983). Apply the same
+            # missing codes as the build to select rows, including W2's
+            # Q3a = 999. Retain the original columns in the result.
+            file = os.path.normpath(os.path.join(folder, '_', sp['fn']))
+            answers, _, _ = decode(df, 'Nigeria', file)
+            sources = {'purchased': sources['purchased']}
+        served = _food_acquired_rows(answers, t, sources, sp['expenditure'], table)
+        # The W3 container entry calls this reader directly, without a key.
+        selected = _carries_key(served['Derivation'], key)
+        if key is None:
+            # pandas can expose the not-null mask as a read-only array.
+            selected = selected & ~_carries_key(served['Derivation'], PURCHASE_METRIC_KEYS[folder])
+        derived = served.index[selected]
         food_labels = harmonized_food_labels(t)
         unit_codes = food_unit_labels(t)
         i = df['hhid'].astype(int).astype(str)
         j = df['item_cd'].replace(food_labels)
-        for s, spec in sp['sources'].items():
+        for s, spec in sources.items():
             u = df[spec['unit']].map(unit_codes)
             u = u.where(u.notna(), df[spec['unit']].map(format_id)).fillna(U_UNKNOWN)
             cols = [c for c in ('hhid', 'item_cd', 'zone', spec['quantity'],
                                 spec['unit'], spec.get('other')) if c]
+            if metric:
+                cols.append(sp['expenditure'])
+                match = food_metric_match(table, t, answers['item_cd'], answers[spec['unit']],
+                                          answers.get('zone'))
+            else:
+                match = food_conversion_match(
+                    table, t, df['item_cd'], df[spec['unit']],
+                    df[spec['other']] if spec.get('other') else None, df.get('zone'))
             piece = df[cols].copy()
-            piece['quantity'] = pd.to_numeric(df[spec['quantity']], errors='coerce')
-            match = food_conversion_match(
-                table, t, df['item_cd'], df[spec['unit']],
-                df[spec['other']] if spec.get('other') else None, df.get('zone'))
-            for c in ('kg_per_unit', 'conv', 'g_cl', 'as_grams', 'as_centilitres', 'note'):
+            piece['quantity'] = pd.to_numeric(answers[spec['quantity']], errors='coerce')
+            # Existing registry inputs publish conv before g_cl (#1502).
+            fields = match.columns if metric else (
+                'kg_per_unit', 'conv', 'g_cl', 'as_grams', 'as_centilitres', 'note')
+            for c in fields:
                 piece[c] = match[c].to_numpy()
             piece.index = pd.MultiIndex.from_arrays(
                 [[t] * len(df), i.values, j.values, u.values, [s] * len(df)],
                 names=['t', 'i', 'j', 'u', 's'])
-            frames.append(piece[piece.index.isin(derived)])
+            keep = piece.index.isin(derived)
+            if metric:
+                keep = keep & piece['quantity'].gt(0).to_numpy(dtype=bool)
+            frames.append(piece[keep])
     if not frames:
         return pd.DataFrame()
     return pd.concat(frames).sort_index()
@@ -5668,6 +5938,16 @@ def inputs_food_acquired_w2_cl_as_grams(wave='2012-13'):
     """`inputs` of `Nigeria::food_acquired::w2-cl-class-read-as-grams`: the W2
     centilitre-class solids of both rounds, with the raw ``conv`` and ``g_cl``."""
     return inputs_food_acquired_conversion(wave, key=W2_CL_AS_GRAMS_KEY)
+
+
+def inputs_w2_metric_purchases(wave='2012-13'):
+    """W2 purchase answers with the scale of their reported metric unit."""
+    return inputs_food_acquired_conversion(wave, key=PURCHASE_METRIC_KEYS['2012-13'])
+
+
+def inputs_w3_metric_purchases(wave='2015-16'):
+    """W3 purchase answers with the matching released metric controls."""
+    return inputs_food_acquired_conversion(wave, key=PURCHASE_METRIC_KEYS['2015-16'])
 
 
 def food_acquired_for_wave(fn, t, sources, expenditure,
@@ -5704,7 +5984,8 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
         (item, own unit[, Other]) key the table covers carries
         ``Quantity_kg = Quantity x kg_per_unit`` and ``Derivation`` the
         round's :data:`FOOD_CONVERSION_KEYS` key; see
-        :func:`food_conversion_table`.  Not combined with ``kg_factor``.
+        :func:`food_conversion_table`. Metric purchases use
+        :func:`food_metric_match` (#2444). Not combined with ``kg_factor``.
 
     Returns
     -------
@@ -5718,8 +5999,6 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
         tail (GH #251).
     """
     from lsms_library.local_tools import get_dataframe
-    from lsms_library.transformations import (
-        U_UNKNOWN, _finalize_canonical_food_acquired)
 
     # W1–4 build from numeric CSVs. W5 uses the two native Stata files.
     # Retain codes so size 0, unit 900 and the quarter-specific item labels
@@ -5732,7 +6011,14 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
             raise ValueError('a conversion table and a per-row kg factor are '
                              'two sources of the same Quantity_kg')
         table = get_dataframe(conversion, convert_categoricals=False)
+    return _food_acquired_rows(df, t, sources, expenditure, table, item, hhid)
 
+
+def _food_acquired_rows(df, t, sources, expenditure, table, item='item_cd', hhid='hhid'):
+    """Select, convert and collapse the same contributors in the build and replay."""
+    from lsms_library.transformations import U_UNKNOWN, _finalize_canonical_food_acquired
+
+    w5 = t in ('2023Q3', '2024Q1')
     E = pd.to_numeric(df[expenditure], errors='coerce')
     active = E.gt(0)
     for spec in sources.values():
@@ -5795,13 +6081,18 @@ def food_acquired_for_wave(fn, t, sources, expenditure,
                 table, t, df[item], df[spec['unit']],
                 df[spec['other']] if spec.get('other') else None,
                 df['zone'] if 'zone' in df.columns else None)
-            piece['Quantity_kg'] = derive_food_conversion_kg(
-                q.values, match['kg_per_unit'].to_numpy(dtype='float64'))
-            tabled = np.isfinite(piece['Quantity_kg'].to_numpy())
-            piece['_tabled'] = tabled
             # The W2 centilitre-class solids read as grams carry their own key.
             key = np.where(match['as_grams'].to_numpy(dtype=bool),
                            W2_CL_AS_GRAMS_KEY, FOOD_CONVERSION_KEYS[t])
+            factor = match['kg_per_unit']
+            if s == 'purchased':
+                metric = food_metric_match(table, t, df[item], df[spec['unit']],
+                                           df.get('zone'))['kg_per_unit']
+                factor = factor.fillna(metric)
+                key = np.where(metric.notna(), PURCHASE_METRIC_KEYS[wave_folder_map[t]], key)
+            piece['Quantity_kg'] = derive_food_conversion_kg(q, factor)
+            tabled = np.isfinite(piece['Quantity_kg'].to_numpy())
+            piece['_tabled'] = tabled
             piece['_key'] = pd.Series(np.where(tabled, key, None),
                                       dtype='string').values
         pieces.append(piece)

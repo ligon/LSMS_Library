@@ -523,6 +523,13 @@ MINTED_UNIT_SPELLINGS = {
         'GLSS5 carries as data value label 37.  A real unit, not a '
         'missing-unit spelling; eggs on it get no inferred kg '
         '(GhanaLSS/_/no_kg_factor.yml).  Evidence: GhanaLSS/_/CONTENTS.org.'),
+    ('Niger/_/niger.py', 'Gramme'): (
+        'GH #2335 (2026-12-27). derive_cs07_inferred_grams infers grams '
+        'for 20 reviewed CS07 quotes in each of 2011-12 and 2014-15. '
+        'Their prices fall within the one-kg range for the same variety '
+        'and visit. The original Kg code remains in derivation_inputs. '
+        'Niger/_/categorical_mapping.org maps CS07 gramme and Gramme to '
+        'Gramme (0.001 kg). See Niger/_/CONTENTS.org, GH #2335.'),
     ('Nigeria/2012-13/_/individual_unit_values.py', 'None'): (
         'Orphan script: individual_unit_values is in no data_scheme.yml or '
         'Makefile, so nothing served reads it.'),

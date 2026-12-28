@@ -15,7 +15,7 @@ from .._food_iu import IU_COLUMNS, _Reports, _mass_conflict, annotate_food
 from .._pooled import has_country
 from ..transformations import _unit_sentinel_mask
 from ._contract import MEASURES
-from ._inference import RATIO, estimate
+from ._inference import PUBLISHED, RATIO, estimate
 
 FOOD_TABLES = ("food_acquired", "food_quantities")
 
@@ -136,19 +136,29 @@ class FoodLadder:
     def apply(self, food, *, country=None, unit_kg=None, no_kg=None,
               serve_waves=None, allow_inferred=True):
         """Annotate one country's reports. Pass country declarations for raw frames."""
+        from ..country import Country
+
         check_food_request(self, allow_inferred, None, None)
         if has_country(food):
             raise ValueError("Use one country's native food reports or a Feature provider")
         # The built-in ratio and the custom estimators consult the same
         # country-specific unit rules. Leave the caller's metadata intact.
+        # Country reads can resolve regional schedules against their own
+        # sample. A standalone frame must supply any required geography.
+        survey = country if isinstance(country, Country) else None
+        if survey is not None:
+            country = survey.name
+        reported = food.attrs.get("country")
         if country is None:
-            country = food.attrs.get("country")
-        elif country != food.attrs.get("country"):
+            country = reported
+        elif country != reported:
+            if allow_inferred and PUBLISHED in self.inference and reported is not None:
+                raise ValueError("Published weights require matching country metadata")
             food = food.copy(deep=False)
             food.attrs["country"] = country
         infer = None
         if self.inference and self.inference != (RATIO,):
-            infer = partial(estimate, steps=self.inference, country=country)
+            infer = partial(estimate, steps=self.inference, country=country, survey=survey)
         return annotate_food(food, unit_kg=unit_kg, no_kg=no_kg,
                              serve_waves=serve_waves, infer=infer,
                              allow_inferred=allow_inferred and bool(self.inference))
@@ -219,7 +229,8 @@ class FoodView:
     def description(self):
         owner = f"fit {self.fit_id}" if self.fit else "the live food ladder"
         return (f"Read {self.name} in kg and L from {owner}. Use units='iu'. "
-                "Set allow_inferred=False to exclude economic equivalents.")
+                "Set allow_inferred=False to exclude economic equivalents and "
+                "any borrowing selected on the live ladder.")
 
     @property
     def columns(self):

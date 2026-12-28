@@ -6,6 +6,36 @@
 #
 # Sibling of population.yml and recall.yml: a .yml here moves no cache hash.
 
+Tanzania::household_geovariables::y3-hhid-upd-correction:
+  waves: ['2012-13']
+  columns: [i]
+  rule: >-
+    Apply the two published Round 3 household number corrections to the WB2252
+    HouseholdGeovars_Y3 member before matching the UPD cover. Require an exact
+    same-round destination and the usual unambiguous household ID walk.
+    This changes the key only. The measurements remain those of the original row.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_plots:derive_corrected_y3_hhid
+  inputs: lsms_library.countries.Tanzania._.tanzania_geovariables:inputs_y3_hhid_correction
+  raw_variables: [y3_hhid]
+  assumptions:
+    - text: Each published replacement identifies the original Round 3 household.
+      basis: questionnaire
+      evidence: >-
+        NPS UPD Basic Information Document, p. 14, Revisions to disseminated NPS
+        data, cases 1 and 2. The maintainer approved both on 2026-12-27.
+    - text: These are the only two unmatched household keys and neither destination is in the native member.
+      basis: derived-from-data
+      evidence: >-
+        WB2252 HH_SEC_A and the WB3814 upd4_hh_a Round 3 cover each hold 5,010
+        distinct keys. Their 5,008 exact matches leave the two published changes.
+        Both the prior-household fields and the roster positions support the
+        published pairing and exclude the crossed pairing.
+  validated_against: >-
+    tests/test_gh449_tanzania_geovariables.py and a projected comparison of
+    HouseholdGeovars_Y3, both covers and the rosters.
+  contents: 'Tanzania/_/CONTENTS.org, "Reconcile W1-W3 geovariables coverage and source provenance (#449)"'
+  since: '2026-12-27'
+
 Tanzania::cluster_features::upd-district-name-from-round-3:
   waves: ['2008-09', '2010-11']
   columns: [District]
@@ -924,3 +954,117 @@ Tanzania::plot_inputs::season-year-conflict-withheld:
   validated_against: 'tests/test_tanzania_early_inputs.py compares years by sample and checks all withheld answers.'
   contents: 'Tanzania/_/CONTENTS.org, "Plot inputs in the first four rounds"'
   since: '2026-12-26'
+
+Tanzania::plot_labor::day-99-withheld:
+  waves: ['2008-09']
+  columns: [PersonDays]
+  rule: >-
+    Exclude exactly 99 in a round 1 family or hired day field. Keep the
+    worker codes, payment amounts and all raw day fields. With no other
+    day answer PersonDays is blank. A partial sum can be zero.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_labor:derive_days_without_99
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_labor:plot_labor_inputs
+  raw_variables:
+    - s3aq61_1 through _36 and s3bq61_1 through _36
+    - s3aq63 and s3bq63 positions 1, 2, 4, 5, 7 and 8
+  assumptions:
+    - text: The meaning of a 99-day answer in this round remains unresolved.
+      basis: modelling-choice
+      evidence: >-
+        GH #2116, ruling 13 of 2026-12-23. Only the worker number has a
+        missing-code label. This rule assigns no meaning to the day answer.
+  validated_against: 'tests/test_tanzania_nps_labor.py checks exact 99s, zeros and payments.'
+  contents: 'Tanzania/_/CONTENTS.org, "Plot labor by rainy season"'
+  since: '2026-12-27'
+
+Tanzania::plot_labor::worker-day-mismatch:
+  waves: ['2008-09', '2010-11', '2012-13', '2014-15', '2019-20', '2020-21']
+  columns: [PersonDays]
+  rule: >-
+    Flag a family row where a worker slot has no recorded days or a
+    recorded day has no worker in the corresponding slot. Count the
+    day on its plot and task without attributing it to a person. Test
+    presence before excluding any day answers. Worker number 99 means
+    missing in rounds 1 and 2.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_labor:derive_worker_day_mismatch
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_labor:plot_labor_inputs
+  raw_variables:
+    - Round 1 s3aq61 and s3bq61, round 2 ag3a_70 and ag3b_70, rounds 3 and 4 ag3a_72 and ag3b_72, _idN and _N
+    - SDD and Y5 ag3b_72 worker and day slots b/c, f/g and j/k in AG_SEC_3B_time.dta and ag_sec_3b.dta
+  assumptions:
+    - text: The plot and task identify the labor report even when the worker is uncertain.
+      basis: modelling-choice
+      evidence: >-
+        Decision of 2026-12-27. Both SDD 3B files agree on plot keys,
+        gates and worker slots, yet 31 plots have unpaired entries.
+  validated_against: 'tests/test_tanzania_nps_labor.py checks missing IDs and missing days separately.'
+  contents: 'Tanzania/_/CONTENTS.org, "Plot labor by rainy season"'
+  since: '2026-12-27'
+
+Tanzania::plot_labor::incomplete-days:
+  waves: ['2008-09', '2010-11', '2012-13', '2014-15', '2019-20', '2020-21']
+  columns: [PersonDays]
+  rule: >-
+    Mark an excluded day cell, an incomplete hired grid, an affirmative
+    hire or family task without days, or a listed worker without days.
+    Sum the usable cells and keep PersonDays blank if there are none.
+    Applies to rounds 1 through 4 and the short rains in SDD and Y5.
+    The two previously published long-rains series retain the original
+    keys. For those use the paired raw and _clamped columns to check
+    exclusions.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_labor:derive_incomplete_days
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_labor:plot_labor_inputs
+  raw_variables:
+    - Sections 3A and 3B Q61–63 in round 1, Q70–72 in round 2 and Q72–74 in rounds 3 and 4
+    - SDD and Y5 3B ag3b_72 worker, day and task slots, ag3b_73, ag3b_74 hired grid
+  assumptions:
+    - text: A blank hired category or an unreported worker day need not mean zero.
+      basis: modelling-choice
+      evidence: >-
+        GH #2115 and #2116, decision of 2026-12-27. An empty family
+        position with neither a worker nor a day is an unused slot.
+  validated_against: 'tests/test_tanzania_nps_labor.py checks partial and entirely missing counts.'
+  contents: 'Tanzania/_/CONTENTS.org, "Plot labor by rainy season"'
+  since: '2026-12-27'
+
+Tanzania::plot_labor::y3-hhid-upd-correction:
+  waves: ['2012-13']
+  columns: [i]
+  rule: >-
+    Apply the same UPD corrections as plot_features before joining the
+    original round 3 records to the panel. Mark each affected labor row.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_plots:derive_corrected_y3_hhid
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_labor:inputs_y3_hhid_correction
+  raw_variables: [y3_hhid]
+  assumptions:
+    - text: The corrected key identifies the same household.
+      basis: questionnaire
+      evidence: 'WB 3814 NPS-UPD Basic Information Document, page 14, Revisions to disseminated NPS data.'
+  validated_against: 'tests/test_tanzania_nps_labor.py checks the corrected key through the panel walk.'
+  contents: 'Tanzania/_/CONTENTS.org, "Plot labor by rainy season"'
+  since: '2026-12-27'
+
+Tanzania::plot_labor::season-year-conflict-withheld:
+  waves: ['2008-09', '2010-11', '2012-13', '2014-15']
+  columns: [season_year]
+  rows: 0
+  rule: >-
+    Use the household's short-rains year only if all its answers agree.
+    Leave the year blank if its answers differ and retain the labor row.
+  function: lsms_library.countries.Tanzania._.tanzania_nps_plots:season_years
+  inputs: lsms_library.countries.Tanzania._.tanzania_nps_plots:inputs_season_year_conflict
+  raw_variables:
+    - 2008-09 s3aq64, s3bq65, hhid
+    - 2010-11 ag2a_11, ag3a_73, ag3b_74, y2_hhid
+    - 2012-13 ag2a_11, ag3a_75, ag3b_76, y3_hhid
+    - 2014-15 ag2a_11, ag3a_75, ag3b_76, y4_hhid in both samples
+  assumptions:
+    - text: A household has one last completed short-rains season.
+      basis: modelling-choice
+      evidence: 'GH #2284. There is no basis for choosing one of two conflicting years.'
+    - text: Interpret the year codes using the printed year choices.
+      basis: questionnaire
+      evidence: 'WB 76, 1050, 2252, 2862 and 3455 forms. Both round 4 samples retain older labels in 3B.'
+  validated_against: 'tests/test_tanzania_nps_labor.py compares the years with plot_features by sample.'
+  contents: 'Tanzania/_/CONTENTS.org, "Plot labor by rainy season"'
+  since: '2026-12-27'

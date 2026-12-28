@@ -27,15 +27,15 @@ tables, a ``TypeError`` elsewhere) and on ``Feature(...)``; the targets are
 ``FX``, ``PPP-2011``, ``PPP-2017``, ``PPP-2021``, ``USD-real-2017`` and
 ``LCU-real-2017``.
 
-This module is **not** the join key for it.  ``convert()`` pivots on
-``(country, interview date)`` -- an as-of ``merge_asof`` against the factor
-table -- and never looks a row up by ISO code.  What phase 1 supplies phase 2
-is three narrower things:
+``convert()`` looks up each factor by country and date, using the last
+factor available on or before the selected date. A declared collection
+date can supply that date when a household interview date is unavailable.
+The ISO code labels the currency. This module supplies three things.
 
-1. :func:`_all_monetary_columns` -- *which* columns ``convert()`` scales, since
-   it sees a labelled frame but not the table name;
+1. :func:`_all_monetary_columns` -- *which* columns ``convert()`` scales
+   by default, including for a frame passed without its table name.
 2. :data:`CURRENCY_LEVEL` -- the index level / column that ``convert()``
-   *relabels* from the ISO code to the target token (``'PPP-2017'``);
+   *relabels* from the ISO code to the target token (``'PPP-2017'``).
 3. the label itself: ``numeraire=`` forces ``currency='index'`` so that slot
    exists for step 2 to rename.
 

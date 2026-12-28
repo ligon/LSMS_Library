@@ -3517,6 +3517,12 @@ def crop_production_for_wave(t, df5a, df5b, df4a, colmap, df4b=None,
     crop_map = _crop_label_map()
     unit_map = _harvest_unit_map()
     condition_map = _harvest_condition_map()
+    if t == '2005-06':
+        # UNHS AGSEC7A/B only (GH #2217). Keep the dictionaries used by
+        # the later UNPS harvests, dispositions and seed rosters intact.
+        crop_map = crop_map | _harmonized_codes('unhs_2005_crops')
+        unit_map = unit_map | _harmonized_codes('unhs_2005_units')
+        condition_map = condition_map | _harmonized_codes('unhs_2005_conditions')
 
     # --- intercropped / perennial / planting from AGSEC4A / AGSEC4B ---
     # ONE LOOKUP PER VISIT (GH #872 follow-up).  AGSEC4A rosters visit A's
@@ -4747,8 +4753,9 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
     (Float64, UGX paid for the purchase on the same record: AGSEC3A/B Q8 /
     Q18 / Q27, Q8 / Q19 / Q31 before 2011-12, and the seed roster's Q15, Q11
     before 2011-12; a blank is NA and a reported 0 is 0; it admits no row;
-    GH #2123) and ``Improved`` (boolean, seed rows).  Reported values only;
-    missing-in-wave columns are NaN.
+    GH #2123), ``Improved`` (boolean, seed rows) and ``Applied`` (boolean,
+    the crop's seed-use answer from 2011-12, GH #2252). Missing answers
+    and fields outside their questionnaire scope are NA.
 
     ``season`` is part of the GRAIN (GH #637).  AGSEC3A and AGSEC3B are two
     DISTINCT plot-season questionnaires and the same plot id appears in both,
@@ -4894,6 +4901,7 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
                 'Quantity_purchased': qpur.values,
                 'Value_purchased': vpur.values,
                 'Improved': pd.Series([pd.NA] * len(df3), dtype='boolean').values,
+                'Applied': pd.array([pd.NA] * len(df3), dtype='boolean'),
                 'j': pd.Series([pd.NA] * len(df3), dtype='object').values,
                 '_crop_label': '(not crop-specific)',
             })
@@ -4954,6 +4962,13 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
         improved[stype == 2] = True
         improved[stype == 1] = False
 
+        # The answer belongs to this crop on this visit. Keep a No beside
+        # any quantity and leave eligibility to the existing measures below.
+        seed_use = pd.Series(pd.NA, index=df4.index, dtype='boolean')
+        if sc.get('used'):
+            answer = pd.to_numeric(df4[sc['used']], errors='coerce')
+            seed_use = _recode_yes(answer.where(answer.isin([1, 2])))
+
         purchased = (_recode_yes(df4[sc['purchased']])
                      if sc.get('purchased') and sc['purchased'] in df4.columns
                      else pd.Series([pd.NA] * len(df4), index=df4.index, dtype='boolean'))
@@ -4980,6 +4995,7 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
             'Quantity_purchased': qpur.values,
             'Value_purchased': vpur.values,
             'Improved': improved.values,
+            'Applied': seed_use.array,
             'j': j.values,
         })
         # Keep a seed row when any seed measure is reported (qty, improved,
@@ -4992,7 +5008,7 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
         pieces.append(piece[keep.values])
 
     cols = ['Quantity', 'u', 'Purchased', 'Quantity_purchased', 'Value_purchased',
-            'Improved']
+            'Improved', 'Applied']
     if not pieces:
         return pd.DataFrame(columns=cols)
 
@@ -5004,6 +5020,7 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
     df['Value_purchased'] = pd.to_numeric(df['Value_purchased'], errors='coerce').astype('Float64')
     df['Purchased'] = df['Purchased'].astype('boolean')
     df['Improved'] = df['Improved'].astype('boolean')
+    df['Applied'] = df['Applied'].astype('boolean')
     # u may be NaN (a reported pesticide with no unit label); sentinel so it
     # is not an issue for downstream code that strings the column.
     df['u'] = df['u'].astype('object').where(df['u'].notna(), 'Unknown')
@@ -5111,6 +5128,10 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
         bought = df['Purchased'].groupby(level=levels)
         purchased = bought.max()
         purchased[bought.nunique().gt(1)] = pd.NA
+        # GH #2252. Every member must support a seed-use answer. A blank
+        # alongside a No leaves the merged line's use unknown.
+        usage = df['Applied'].groupby(level=levels)
+        num['Applied'] = usage.first().mask(usage.nunique(dropna=False).gt(1))
         qty_u = df['u'].where(df['Quantity'].notna())
         us = qty_u.groupby(level=levels).first()
         us = us.where(us.notna(), df['u'].groupby(level=levels).first())
@@ -5178,6 +5199,8 @@ def plot_inputs_for_wave(t, df3a, df3b, df4a, colmap, *, df4b=None, source_refs=
 #                     was no purchase y/n and Purchased was served NA)
 #     seed_B (AGSEC4B, GH #1988): qty .11a (2015-16: abaq11a) unit .11b
 #                     seed_type .13 purch .10 (1 Yes / 2 No)
+#     both visits: use of seed or seedlings for this crop is .3 in
+#     2011-12, then .16 (1 Yes / 2 No, GH #872 and GH #2252).
 INPUT_COLMAPS = {
     '2009-10': {
         'A': {'hhid': 'HHID', 'parcel': 'a3aq1', 'plot': 'a3aq3',
@@ -5241,10 +5264,10 @@ INPUT_COLMAPS = {
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
                  'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13',
-                 'purchased': 'a4aq10', 'value': 'a4aq15'},
+                 'purchased': 'a4aq10', 'value': 'a4aq15', 'used': 'a4aq3'},
         'seed_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
                    'qty': 'a4bq11a', 'unit': 'a4bq11b', 'seed_type': 'a4bq13',
-                   'purchased': 'a4bq10', 'value': 'a4bq15'},
+                   'purchased': 'a4bq10', 'value': 'a4bq15', 'used': 'a4bq3'},
     },
     '2013-14': {
         'A': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
@@ -5263,10 +5286,10 @@ INPUT_COLMAPS = {
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
                  'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13',
-                 'purchased': 'a4aq10', 'value': 'a4aq15'},
+                 'purchased': 'a4aq10', 'value': 'a4aq15', 'used': 'a4aq16'},
         'seed_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
                    'qty': 'a4bq11a', 'unit': 'a4bq11b', 'seed_type': 'a4bq13',
-                   'purchased': 'a4bq10', 'value': 'a4bq15'},
+                   'purchased': 'a4bq10', 'value': 'a4bq15', 'used': 'a4bq16'},
     },
     '2015-16': {
         'A': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID',
@@ -5285,12 +5308,12 @@ INPUT_COLMAPS = {
               }},
         'seed': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
                  'qty': 'a4aq11a', 'unit': 'a4aq11b', 'seed_type': 'a4aq13',
-                 'purchased': 'a4aq10', 'value': 'a4aq15'},
+                 'purchased': 'a4aq10', 'value': 'a4aq15', 'used': 'a4aq16'},
         # 2015-16 spells the 4B seed quantity `abaq11a` (sic; its label reads
         # "A4ba11a"), beside `a4bq11b` for its unit (GH #1988).
         'seed_B': {'hhid': 'HHID', 'parcel': 'parcelID', 'plot': 'plotID', 'crop': 'cropID',
                    'qty': 'abaq11a', 'unit': 'a4bq11b', 'seed_type': 'a4bq13',
-                   'purchased': 'a4bq10', 'value': 'a4bq15'},
+                   'purchased': 'a4bq10', 'value': 'a4bq15', 'used': 'a4bq16'},
     },
     '2018-19': {
         'A': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
@@ -5309,10 +5332,10 @@ INPUT_COLMAPS = {
               }},
         'seed': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
                  'qty': 's4aq11a', 'unit': 's4aq11b', 'seed_type': 's4aq13',
-                 'purchased': 's4aq10', 'value': 's4aq15'},
+                 'purchased': 's4aq10', 'value': 's4aq15', 'used': 's4aq16'},
         'seed_B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
                    'qty': 's4bq11a', 'unit': 's4bq11b', 'seed_type': 's4bq13',
-                   'purchased': 's4bq10', 'value': 's4bq15'},
+                   'purchased': 's4bq10', 'value': 's4bq15', 'used': 's4bq16'},
     },
     '2019-20': {
         'A': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid',
@@ -5336,10 +5359,10 @@ INPUT_COLMAPS = {
               }},
         'seed': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
                  'qty': 's4aq11a', 'unit': 's4aq11b', 'seed_type': 's4aq13',
-                 'purchased': 's4aq10', 'value': 's4aq15'},
+                 'purchased': 's4aq10', 'value': 's4aq15', 'used': 's4aq16'},
         'seed_B': {'hhid': 'hhid', 'parcel': 'parcelID', 'plot': 'pltid', 'crop': 'cropID',
                    'qty': 's4bq11a', 'unit': 's4bq11b', 'seed_type': 's4bq13',
-                   'purchased': 's4bq10', 'value': 's4bq15'},
+                   'purchased': 's4bq10', 'value': 's4bq15', 'used': 's4bq16'},
     },
 }
 

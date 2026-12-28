@@ -47,6 +47,9 @@ NOT_CARRIED = {
     "unit_kg": "declared unit masses, attached only to crop_production and plot_inputs",
     "iu_coverage": "counts of converted acquisition reports, attached only to IU food totals",
     "period": "period= is refused on this table before anything is read",
+    "conversion": (
+        "the rate record belongs to converted monetary tables (GH #2221). "
+        "Neither the roster nor household characteristics has monetary amounts"),
     "recall": "the record describes the food questions (recall.TABLES_WITH_RECORD)",
     "market_fallback": "written by market= (_add_market_index) after the derivation",
     "coordinates_withheld": (
@@ -74,7 +77,6 @@ NOT_CARRIED = {
         "written by food valuation= only; the roster has no valuation"),
     "valuation_prior_donors": "written by food valuation= only; the roster has no valuation",
     "crop_expenditures": "counts by step and note (GH #2395), attached only to that table",
-    "conversion": "written by conversion.convert (numeraire=) only; the roster is not monetary",
 }
 
 

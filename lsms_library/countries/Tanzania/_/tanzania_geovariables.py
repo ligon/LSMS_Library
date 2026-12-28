@@ -13,6 +13,11 @@ import warnings
 
 import pandas as pd
 
+from lsms_library.countries.Tanzania._.tanzania_nps_plots import derive_corrected_y3_hhid
+
+
+HHID_CORRECTION = "Tanzania::household_geovariables::y3-hhid-upd-correction"
+
 
 class NativeField(NamedTuple):
     name: str
@@ -153,6 +158,7 @@ class BridgeResult:
     admitted_positions: tuple[int, ...]
     review: tuple[ReviewRow, ...] = field(repr=False)
     cover_review: tuple[ReviewRow, ...] = field(repr=False)
+    corrected_positions: tuple[int, ...] = field(default=(), repr=False)
 
 
 def _text_key(value):
@@ -197,7 +203,8 @@ def _ambiguous_keys(cover_keys, wave_map):
 
 
 def bridge_native(native, upd_cover, updated_ids):
-    """Match original HH keys exactly in the same-round UPD cover.
+    """Match keys exactly in the same-round UPD cover after the two
+    published W3 household corrections. Plot keys are never corrected.
 
     Return a partition of input positions. Admitted rows have raw i equal to
     r_hhid. They deliberately carry neither v nor an id_converted flag.
@@ -214,14 +221,26 @@ def bridge_native(native, upd_cover, updated_ids):
     keys = list(rows.loc[:, list(spec.keys)].itertuples(index=False, name=None))
     flags = [(_text_key(k[0]), not spec.plot_key or _plot_key(k[1])) for k in keys]
     multiplicities = Counter(k for k, (hh_ok, plot_ok) in zip(keys, flags) if hh_ok and plot_ok)
+    corrections = {}
+    if spec.round == 3 and spec.plot_key is None:
+        # NPS UPD guide p. 14, WB2252 household member only. A destination
+        # already used by another native row or an old key still in the
+        # cover would contradict the two published cross-release changes.
+        for (original,) in multiplicities:
+            corrected = derive_corrected_y3_hhid(original)
+            if corrected != original:
+                if original in cover_keys or (corrected,) in multiplicities:
+                    raise ValueError("conflicting W3 household geovariables correction")
+                corrections[original] = corrected
     admitted, review = [], []
     for pos, (key, (hh_ok, plot_ok)) in enumerate(zip(keys, flags)):
         reasons = []
+        hhid = corrections.get(key[0], key[0]) if hh_ok else None
         if not hh_ok:
             reasons.append("malformed_household_key")
-        elif key[0] not in cover_keys:
+        elif hhid not in cover_keys:
             reasons.append("unmatched_cover_key")
-        elif key[0] in ambiguous:
+        elif hhid in ambiguous:
             reasons.append("ambiguous_canonical_household")
         if not plot_ok:
             reasons.append("malformed_plot_key")
@@ -232,6 +251,9 @@ def bridge_native(native, upd_cover, updated_ids):
         else:
             admitted.append(pos)
     out = rows.iloc[admitted].rename(columns={spec.household_key: "i"})
+    corrected_positions = tuple(p for p in admitted if keys[p][0] in corrections)
+    if corrected_positions:
+        out["i"] = out["i"].replace(corrections)
     levels = ["t", "i"]
     if spec.plot_key:
         out = out.rename(columns={spec.plot_key: "plot_id"})
@@ -239,7 +261,8 @@ def bridge_native(native, upd_cover, updated_ids):
     out = out.assign(t=spec.wave).set_index(levels)
     if not out.index.is_unique:
         raise ValueError("Tanzania geovariables bridge produced duplicate output keys")
-    return BridgeResult(spec, out, tuple(admitted), tuple(review), cover_review)
+    return BridgeResult(spec, out, tuple(admitted), tuple(review), cover_review,
+                        corrected_positions)
 
 
 # Serving names denote concepts, not the source's per-member numbering.
@@ -316,7 +339,28 @@ def _serving_fields(result, table):
     # observation in the standard finalizer even when all covariates are NA.
     out.insert(0, "SourceMember", pd.array([f"{spec.catalog}/{spec.member}"] * len(out),
                                           dtype="string"))
+    if result.corrected_positions:
+        out["Derivation"] = pd.array(
+            [HHID_CORRECTION if p in result.corrected_positions else pd.NA
+             for p in result.admitted_positions], dtype="string")
     return out
+
+
+def inputs_y3_hhid_correction(wave):
+    """Return the recorded key of each admitted W3 correction at raw (t, i)."""
+    from lsms_library.country import Country
+
+    spec = next(s for s in _SOURCES if s.round == 3 and s.plot_key is None)
+    if wave != spec.wave:
+        raise ValueError("the household geovariables correction is specific to 2012-13")
+    country = Country("Tanzania", preload_panel_ids=False)
+    cover = _read_selected(country[wave], _COVER_NAME, ("round", "r_hhid"), _COVER_CHECKSUM)
+    native, result = read_and_bridge(country[wave], spec, cover, country.updated_ids)
+    raw = native.rows.iloc[list(result.corrected_positions)][[spec.household_key]].copy()
+    raw["member"] = f"{spec.catalog}/{spec.member}"
+    raw.index = result.admitted.index[
+        [p in result.corrected_positions for p in result.admitted_positions]]
+    return raw
 
 
 def _report_review(native, result):

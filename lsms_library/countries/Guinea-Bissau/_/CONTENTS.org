@@ -1580,3 +1580,14 @@ positive non-=Kg= responses.  The meaning of the repeated code needs
 confirmation before any lookup.  A later implementation also needs to
 respect the household selection performed by =_withheld_rows=.
 The 20 December ruling leaves the existing estimates in place.
+
+* 2026-12-27 -- 2018-19 recorded sale units in =crop_production= (GH #2210)
+
+Q2210-11 supersedes the 21 December account of borrowing harvest units.
+=Quantity_sold= has its own =Unit_sold= from =s16cq16b= on the same
+plot and crop. Harvest =Quantity= remains in =u=.
+
+The file records 5,101 sale units. Keep the seven answered even
+where the harvest unit is blank, and keep the units on the three sales
+with =s16cq17= coded 9,999. Of the 5,094 records with both units, 282
+have different answers.

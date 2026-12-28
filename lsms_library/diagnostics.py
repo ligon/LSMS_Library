@@ -649,6 +649,46 @@ def _check_ids_format_id_canonical(df: pd.DataFrame) -> Check:
                  "All id index levels are canonical format_id output")
 
 
+def suspect_asset_ages(df: pd.DataFrame, *, country: str | None = None) -> pd.DataFrame:
+    """Select unusually large durations on owned items in four audited rounds.
+
+    Pass a Country's item-level ``assets()`` with its ``country=`` name, or a
+    pooled ``Feature('assets')`` frame with a ``country`` index level. The result
+    keeps the original rows, order and index and adds ``AgeFlag``. For positive
+    quantities, ``possible_calendar_year`` means 1900 through 2024 inclusive
+    and ``above_2024`` means a larger number. Neither implies a correction.
+
+    Only Malawi 2019-20 and 2024-25, Niger 2018-19 and Togo 2021-22 were
+    reviewed (#2064, #2065). Other rounds never appear in the result.
+    """
+    if "t" not in df.index.names or not {"Quantity", "Age"} <= set(df.columns):
+        raise ValueError("Expected item-level assets with index level t and columns Quantity and Age")
+    if "AgeFlag" in df.columns:
+        raise ValueError("AgeFlag already exists")
+    pooled = "country" in df.index.names
+    if pooled and country is not None:
+        raise ValueError("Omit country for assets with a country index level")
+    if not pooled and not country:
+        raise ValueError("Supply country for assets without a country index level")
+
+    reviewed = {
+        ("Malawi", "2019-20"), ("Malawi", "2024-25"),
+        ("Niger", "2018-19"), ("Togo", "2021-22"),
+    }
+    age = pd.to_numeric(df["Age"], errors="coerce").to_numpy(dtype=float, na_value=np.nan)
+    qty = pd.to_numeric(df["Quantity"], errors="coerce").to_numpy(dtype=float, na_value=np.nan)
+    # Mapped item keys can repeat. Select by position so a flagged item
+    # never brings along an unflagged item with the same key.
+    pos = np.flatnonzero(np.isfinite(qty) & (qty > 0) & np.isfinite(age) & (age >= 1900))
+    index = df.index.take(pos)
+    names = index.get_level_values("country") if pooled else [country] * len(pos)
+    pairs = pd.MultiIndex.from_arrays([names, index.get_level_values("t")])
+    pos = pos[pairs.isin(reviewed)]
+    result = df.iloc[pos].copy()
+    result["AgeFlag"] = np.where(age[pos] <= 2024, "possible_calendar_year", "above_2024")
+    return result
+
+
 def food_acquired_u_code_leaks(country: str, *,
                                df: pd.DataFrame | None = None) -> list[str]:
     """Return ``food_acquired`` ``u`` values that look like leaked unit codes.

@@ -36,9 +36,10 @@ MODULES = ('transformations', 'crop_valuation', 'crop_disposition',
 #: NOT classified one by one: a new public transform belongs in a module above.
 ELSEWHERE = {
     'build one country\'s tables': '''build_transforms calendars consumption coping
-        crop_disposition_uses datetime_parse ehcvm household_rainfall labor_days local_tools
+        crop_disposition_uses datetime_parse ehcvm ehcvm_employee_pay
+        household_rainfall labor_days local_tools
         missing_codes nigeria_harvest planned_crop_sales s16b_corrections
-        shock_events recall_table coordinates''',
+        shock_events recall_table coordinates ehcvm_transfers''',
     'given the country by name, called by Country on its own frame': '''comparable_sets
         crop_expenditures currency derivations diagnostics null_index_audit null_read_audit population recall
         sampling unknown_age_audit absent_columns''',
@@ -335,6 +336,8 @@ OTHER = {
                'test_valid_mixed_countries_lookup_uses_each_own_waves',
     'household_crop_check': 'tests/test_gh2298_ethiopia_gross_output.py::'
                             'test_another_countrys_rows_are_not_read',
+    'past_use_comparison': 'tests/test_gh2298_ethiopia_gross_output.py::'
+                           'test_past_uses_exclude_plans_shares_other_periods_and_other_countries',
     'audit_survey_kg_prices': 'tests/test_gh1559_survey_kg_price_screen.py::'
                               'test_a_feature_frame_keeps_countries_apart',
     'audit_reported_kg_factor_prices': 'tests/test_gh1755_reported_kg_factor_price_screen.py::'

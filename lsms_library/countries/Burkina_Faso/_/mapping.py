@@ -6,12 +6,14 @@ hook of its own, and one named after a YAML variable becomes that variable's
 formatter.  So this namespace binds the hooks and nothing else callable;
 helpers live in their own modules (the Malawi pattern, GH #1834).
 
+- ``labor``: the EHCVM annual jobs and salary periods (GH #2275).
 - ``shocks``: the GH #1917 occurrence rule (``burkina_faso_shocks.py``), the hook of
   2014 (EMC).  The EHCVM waves (2018-19, 2021-22) have their own
   ``shocks`` hook, which calls the same rule after its coping step.
 """
 import pathlib as _pathlib
 
+from lsms_library.ehcvm_employee_pay import labor as labor
 import lsms_library._formatting_leaf as _leaf
 
 

@@ -70,7 +70,9 @@ unlike_rounds:
 # from other households has no value; a household that bought keeps its own price.  Approved
 # 2026-12-24, one round after the other.  An entry names the unit `u`; without one it covers every
 # price per kilogram.  The figures are medians in CFA per kilogram, or per `u`; the test above
-# recalculates them too.  "Other organic" is not listed: it is the industrial product (s7bq01, 2017-18:
+# recalculates them in the reported units, before the GH #2451 mineral
+# sack inferences. The 2017-18 NPK median after inference is 11,575 per Sac.
+# "Other organic" is not listed: it is the industrial product (s7bq01, 2017-18:
 # "Engrais organiques industrielles (Sabunyuma, Orgafer, Profeba, etc.)"), so 11,000 a sack may be right.
 priced_as_fertilizer:
   - t: '2014-15'

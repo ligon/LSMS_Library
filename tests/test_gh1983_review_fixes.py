@@ -381,11 +381,34 @@ def _shipped():
             yield path.parent.parent.name, croot / path.parent.parent.name / d.file, d
 
 
+def _check_curated_file(country, path, d):
+    sidecar = path.with_name(path.name + '.dvc')
+    assert path.exists() or sidecar.exists(), (country, d.file)
+    assert path.name in {p.name for p in path.parent.iterdir()} \
+        or sidecar.name in {p.name for p in path.parent.iterdir()}, (country, d.file)
+    assert not d.value_labels
+
+
 def test_every_curated_decision_names_a_file_the_library_can_fetch():
     """Config only: a typo'd ``file:`` decodes nothing, silently.  Each file
     exists, or has the ``.dvc`` sidecar ``get_dataframe`` fetches through, at
     exactly that spelling (a case variant is a different key)."""
-    shipped = list(_shipped())
+    # GH #2275. Check the main and secondary salary decisions separately.
+    # Burkina Faso has two files per job in the second round.
+    shipped = []
+    salaries = []
+    for country, path, d in _shipped():
+        if country in {'Burkina_Faso', 'Mali', 'Niger'} and d.variable in {'s04q43', 's04q58'}:
+            _check_curated_file(country, path, d)
+            assert d.codes == (9999,)
+            salaries.append((country, d.variable))
+        else:
+            shipped.append((country, path, d))
+    assert sorted(salaries) == sorted(
+        (country, variable)
+        for country, n in [('Burkina_Faso', 3), ('Mali', 2), ('Niger', 2)]
+        for variable in ['s04q43', 's04q58'] for _ in range(n)
+    )
     # (32 of them: Niger ECVMA parcels, GH #2361 to #2364, 2026-12-23.)
     # 44, plus 111 for GH #2161 (2026-12-21); less 5 where item 10 was applied
     # to Niger (2026-12-22: 9 removed, 4 added), plus 6 asset ages (2026-12-22);
@@ -406,13 +429,14 @@ def test_every_curated_decision_names_a_file_the_library_can_fetch():
     # plus 2 for GH #2395 (Niger ECVMA input payments, 2026-12-24).
     # Mali EAC-I 2014-15 adds nine quantity and two payment decisions
     # under #2482. Both payment decisions describe the same variable.
-    assert len(shipped) == 164 + 32 + 1 + 3 + 2 + 2 + 11
+    # GH #2391 adds gift quantity and value in the same EAC-I file.
+    assert sorted((d.variable, d.codes) for country, path, d in shipped
+                  if country == 'Mali' and path.name == 'EACIS2D_p2.dta'
+                  and d.variable.startswith('s2dq07')) == [
+        ('s2dq07a', (9999,)), ('s2dq07c', (999999,))]
+    assert len(shipped) == 164 + 32 + 1 + 3 + 2 + 2 + 11 + 2
     for country, path, d in shipped:
-        sidecar = path.with_name(path.name + '.dvc')
-        assert path.exists() or sidecar.exists(), (country, d.file)
-        assert path.name in {p.name for p in path.parent.iterdir()} \
-            or sidecar.name in {p.name for p in path.parent.iterdir()}, (country, d.file)
-        assert not d.value_labels
+        _check_curated_file(country, path, d)
 
 
 @pytest.mark.requires_s3

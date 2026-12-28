@@ -572,11 +572,10 @@ missing Module X row as NO.  Counts and method:
 
 * 2026-12-21 -- 2016-17 Module F: purchase amounts after a printed "No" skip (GH #2006)
 
-[2026-12-24: =plot_inputs= reads Module F now, by the rule at the end; entry above.]
-Sue (AgW docs owner).  Documentation only; no served value changes.  No
-Malawi table reads Agriculture Module F (other inputs) in any wave: the
-only matches for =ag_mod_f= or =ag_f[0-9]= under =lsms_library/countries/Malawi=
-are DVC sidecars; =plot_inputs= reads Modules D and H.
+*Updated 2026-12-27.*  The original note predated the Module F reader.
+Since 2026-12-24 =plot_inputs= serves the reported purchases and marks
+those recorded after a No.  The published panel form is held.  The
+disagreement is already present in the released files.
 
 *The question.*  The printed IHS4 agriculture questionnaire
 (=2016-17/Documentation/fourth_integrated_household_survey_2016_2017_agriculture_questionnaire.pdf=,
@@ -595,10 +594,18 @@ settles the cross-section's F04 as the unsubsidised-or-credit purchase gate
 the reporter took it to be.  The module also notes "CONCERNING PANEL
 HOUSEHOLDS, ALL QUESTIONS ARE ADMINISTERED IN VISIT 1", and F05 routes a
 non-cross-sectional household to F15-F19, the branch the panel file's
-=ag_f16a= / =ag_f19= fill.  But the panel was fielded under the IHPS 2016
-questionnaire, which is not held, so that the panel's F04 was worded and
-routed as printed is an inference, not a reading; a panel F04 fielded
-differently is one live explanation of the 73% below.
+=ag_f16a= / =ag_f19= fill.
+
+*The panel's published routing.*  Both IHPS catalogues distribute that same
+agriculture form for 2016 ([[https://microdata.worldbank.org/catalog/3819/download/49069][3819]], [[https://microdata.worldbank.org/catalog/2939/download/48104][2939]]).
+Both PDFs match the held PDF byte for byte (MD5
+=15107f083eac4477bd4d25fc0e33fc2b=).  The [[https://microdata.worldbank.org/catalog/3819/download/49087][enumerator manual]], pp. 28–29,
+describes F06–F36 as purchases without coupons, including credit.
+The [[https://microdata.worldbank.org/catalog/3819/download/49085][IHPS 2016 Basic Information Document]], pp. 15–16, assigns the rainy-season
+module to Visit 1.  Its discussion of data checks and skips on pp. 24–26
+does not establish how F04 was programmed or exported.  The held panel
+release is catalogue 3819 v06 (GH #1277).  The [[https://microdata.worldbank.org/catalog/3819/variable/F227/V8068?name=ag_f04][v07 dictionary]] has the same
+F04 counts, including 20,444 missing.
 
 *What the files hold* (counted on 2026-12-21; the panel counts equal
 GH #2006's).  =Panel/ag_mod_f_16.dta=: =ag_f04= is Yes 787, No 1,752.  Of
@@ -609,17 +616,56 @@ is not clean either: 818 rows answer F03 Yes and skip F04 as printed, but
 71 answer F03 Yes and then F04 (36 Yes, 35 No); 1,628 of the positive
 =ag_f19= follow F03 No and 40 follow F03 Yes.
 =Cross_Sectional/ag_mod_f.dta=: F03 Yes skips F04 on all 3,819 rows; F03
-No gives F04 Yes 6,949, No 3,609, blank 1; and 262 of the 6,962 positive
-=ag_f10= (F10, the cross-section's value) follow F04 = No.  Why 73% of the
-panel's first-source amounts follow a No that should have ended the row,
-against 3.8% in the cross-section, is not established.
+No gives F04 Yes 6,949, No 3,609, blank 1.  Of the 6,962 positive
+=ag_f10= (F10, the cross-section's value), 262 follow F04 = No.
+That is 3.8% of positive F10 amounts, compared with 73% of positive F19
+amounts in the panel.
 
-Rule for a paid-input reader (GH #2006 asked for one; =plot_inputs= since 2026-12-24):
-keep =ag_f03= / =ag_f04= and the amounts as recorded, flag an amount
-recorded after F04 = No as contradicting the printed skip rather than
-choosing between them, and never read F04 = No as a known zero or accept
-every amount without the flag.  Counts and method:
-=.coder/ledger/sweep-agw-docs-20261221.md=.
+*Input type and interview dates.*  For this check a detail means a
+quantity or value is present, including zero.  None of the panel's 471
+No answers on organic fertilizer (code 0) has a first-source detail.
+For other inputs, 1,253 of 1,281 No answers have one and 333 of 704 Yes
+answers have neither.  The 1,222 positive first payments after No come
+from 710 households.
+
+In the cross-section, join =ag_metadata.dta= by =case_id= and use
+=ag_moduleF_start_date=.  All 8,204 answers for inputs other than
+organic fertilizer have a date.  The pattern changes during fieldwork.
+
+| Module F start             | F04 answered | No, F07a or F10 present | Yes, both missing |
+|----------------------------+--------------+-------------------------+-------------------|
+| April 2016                 |          212 |                     103 |               107 |
+| May to October 2016        |        3,429 |                     169 |                83 |
+| November 2016 to May 2017  |        4,563 |                       0 |                 0 |
+
+The panel's =ag_meta_16.dta= cannot support the same comparison.
+Of 1,918 households in Module F, 1,485 have two distinct F start dates,
+407 have one and 26 have none (18 without a usable date, eight absent
+from the metadata).  For 1,149, the two dates match both interview
+dates on the household cover.  The released F answers do not
+identify a visit.  Neither the dates nor the presence of a detail tells
+us which answer, if either, was recorded in error.
+
+*Payments after F04 No.*  To reproduce the public counts below, select
+2016-17 =plot_inputs= rows with =Carrier_role= equal to =reported_F_purchase=
+and =Binding_status= equal to =recorded_after_No_to_purchase=.
+All 1,558 rows retain =Purchased=False=.  The suffix of =input_obs=
+names the quantity field.  The amounts are in kwacha.
+
+| Source and fields | Rows | Positive in file | Sum in file | Positive served | Sum served | Served zero | Served missing |
+|-------------------+------+------------------+-------------+-----------------+------------+-------------+----------------|
+| Panel F16a/F19    | 1253 |             1222 |  31,108,555 |            1220 | 31,097,055 |          29 |              4 |
+| Panel F26a/F29    |   31 |               31 |     252,450 |              31 |    252,450 |           0 |              0 |
+| Panel F36a        |    2 |                — |           — |               — |          — |           0 |              2 |
+| IHS4 F07a/F10     |  272 |              262 |   3,005,172 |             262 |  3,047,130 |           9 |              1 |
+
+The third source has no payment question.  Two first-source payments
+totalling MWK 11,500 repeat coupon purchases and count on the Module E
+rows alone.  One F10 payment of 42 is served as 42,000.  The two
+corrections are marked in =Derivation= under the 2026-12-24 ruling
+above.  A No on its own supplies no amount.  Keep the flags when
+evaluating these payments.  See =tests/test_malawi_input_payments.py=
+and =.coder/ledger/2006-malawi-inputs.md=.
 
 * 2026-12-12 -- Household 312011040112 served its draw EA (GH #1577, Fix v and stratum)
 
@@ -644,7 +690,13 @@ every amount without the flag.  Counts and method:
 - 2024-25: the Panel file's =strata= override goes through =mapping.py='s =ihps_stratum_spelling=, ='North_Urban'= -> ='North - Urban'= and so on for the six; any other label raises =IhpsStratumSpellingError=.  A wave-local fold, not a country =strata= table: a table named =strata= would be auto-applied to every wave's =strata=, the district labels included.
 - 2024-25 =ihps_strata= (declared =optional: true= in =_/data_scheme.yml=): the same folded Panel-cover value, read from the Panel file only, moved by the =sample= hook onto the 815's IHS6 rows beside =ihps_hhid= / =ihps_weight=.  With =ihps_weight= it rebuilds the IHPS 2024 cross-section's design: =s[s.ihps_weight.notna()]=, weight =ihps_weight=, strata =ihps_strata=.  A recorded value: no =Derivation= key.  Null on IHS6-only households and in every other wave.
 
-*Idiosyncrasy: the IHS6 cover has a =strata= variable of its own.*  =Cross_Sectional/hh_mod_a_filt.dta= (2024-25, 12,888 households) carries =strata= besides =district= (pool run =mwa-measure4-1=): 33 distinct numeric codes (=102=, =206=, =210=, =999= ...; pool run =mwa-compare-1=), not examined further.  So =ihps_strata= is declared in the Panel file's override and NOT in =myvars=, which would read the IHS6 variable on every IHS6 row.  IHS6 rows serve the district, as before.
+*Idiosyncrasy: the IHS6 cover has a =strata= variable of its own.*  The
+2024-25 cross-section carries both =district= and =strata=.  This note
+previously called the 33 codes numeric.  The 2026-12-27 check under
+“Strata” below finds that Stata stores them as unlabelled strings, with a
+separate code for Dzaleka camp.  Declaring =ihps_strata= in the Panel
+file's override keeps the IHS6 field out of that column.  IHS6 rows
+continue to serve the district.
 
 *Idiosyncrasy: one IHPS household's =ea_id= is not its baseline EA.*  [2026-12-12, superseded by the ruling "Fix v and stratum" (entry above): the household is now served its draw EA, 31201104, as =v=, and ='South - Rural'=.  What follows records the rule before that ruling.]  =ea_id= on the IHPS covers is the IHS3 baseline EA, movers and split-offs included (IHPS 2016 BID pp. 28-29), and =case_id= is that EA + household number.  Measured on the 2016-17 and 2019-20 Panel covers (pool runs =mwa-measure-1=, =mwa-measure3-1=): 0 of 2,508 and 1 of 3,178 rows have an =ea_id= other than their =case_id='s EA.  The one is household =312011040112= (already recorded above under GH #1136 as moving between two existing ids): EA 31201104 (='South - Rural'=) in 2013-14 and 2016-17, EA 31441389 (='South - Urban'=) in 2019-20.  The rule keys on the row's =ea_id=, as the ruling names it, so this household is served ='South - Urban'= in 2019-20 and every served cluster stays inside one stratum.  Registered as the derivation's fifth assumption (=modelling-choice=); keyed on its 2013-14 EA it would be ='South - Rural'= and cluster 31441389 would hold two strata.  Not a ruling: flagged for one.
 
@@ -782,7 +834,10 @@ Search: =/strat/i= over the extracted text of every page, then each hit read.  H
 - IHPS 2024 report (=2024-25/Documentation/integrated_household_panel_survey_report.pdf=; =4d417553f6c15de9b5ac936e864abc8f=): design text (pp. 18-19).
 No IHPS 2019 BID is held.  =2019-20/Documentation/= has the IHS5 BID and DDI 3818, which describe the IHS5 cross-section's strata, the four cities and the rural districts (DDI 3818 p. 13).
 These documents do not list variables exhaustively: none names the =stratum= that 2013-14's cover ships, or the =strata= that 2024-25's ships.  So this absence is weak evidence, and the carried-forward stratum stays a registered construction.
-Still open under GH #1962: comparing the IHPS release 3819 file list with the 197 members held (99 + 98 of 396), and the =_/sampling.yml= header.  Nothing was acquired.]
+The file list comparison and the =_/sampling.yml= header were outstanding
+on 2026-12-18.  See the 2026-12-27 comparison under “Strata” below for
+catalogue 3819 v07 and the separate 2019 panel BID.  No survey files
+were acquired.]
 
 Served (cold, the commit before against the commit after): 2013-14's 4,000 rows go from 31 district labels to the 6 strata (241 / 657 / 373 / 1,111 / 462 / 1,156 households, 0 null), and 2024-25's 1,948 retained-household rows from district to the 6 strata.
 IHS6 households keep the IHS6 district, and that includes the 815 refreshment interviews: the =sample= hook keeps their IHS6 row, even though the Panel cover also gives them the six-class =strata=.
@@ -1596,6 +1651,10 @@ dry-season or tree crops.
 
 * 2026-11-26 -- 2024-25 crop_production covers rainy harvest and sales (GH #1724 / #1275)
 
+/Historical scope./ The 2026-12-06 entry below adds perennial P/Q. The
+2026-12-24 decision in the GH #2457 entry above extends written-unit
+recovery to rainy G/I. See the 2026-12-27 check below for current counts.
+
 The 2024-25 producer reports the rainy-season G13 actual harvest and Module I
 household-crop sales only. It keeps IHS6 in full for the 815 refresh interviews
 shared with IHPS and includes distinct retained IHPS interviews. The cover
@@ -1616,6 +1675,52 @@ rows. G and I retain separate native codes 48 / 49 for the two Other slots and
 code 50 directly names =Cowpea (Khobwe)=. Neither D text nor the legacy
 unit-text recodes are used. No conversion, sampling-weight, or historical
 crop decisions follow from this coverage.
+
+* 2026-12-27 -- 2024-25 D20 ranks, crop names and rainy units (GH #1724)
+
+The joint agriculture enumerator manual (pp. 11 and 19) ties the crops
+listed in G to D20 on the same plot. The two v01 releases differ in how
+they record the second Other crop. The following counts use the household,
+garden and plot in each release. The last row overlaps the first.
+
+| Release             | D plots | G lines |   G48 | G49 | Both |
+|---------------------+---------+---------+-------+-----+------|
+| IHS6                |  18,783 |  31,745 | 1,034 | 204 |  160 |
+| IHPS retained       |   2,871 |   4,660 |   120 |  22 |    7 |
+| IHPS copies omitted |   1,306 |   2,179 |    57 |   4 |    2 |
+
+Every G line has exactly one matching crop among the five ranked fields
+=ag_d20a= through =ag_d20e= except the panel G49 lines. Those have none.
+Panel =ag_d20__49= is positive on exactly the 22 retained G49 plots, zero
+on the 2,781 other retained plots with a G record and missing on the 68
+without G. In each release a nonblank =ag_d20_oth= coincides with G48 and
+a nonblank =ag_d20b_oth= with G49.
+
+The 815 shared interviews let us compare all 1,306 D plots directly.
+On four plots IHS6 has code 49 in a rank which is blank in the IHPS
+copy. On all four the panel auxiliary equals that rank's position in
+IHS6. All other ranks agree. The second write-ins differ on three of
+the four pairs. One difference remains after normalizing case and
+whitespace. IHS6 supplies the entire shared interview. The retained
+panel has no IHS6 copy for this check. These comparisons give no rule
+for reconstructing a missing rank or assigning a written name. R41
+still needs the producer's panel v01 export definition and write-in
+binding.
+
+The earlier 106 / 17 count for a single first text matching the older
+cowpea rule included 11 omitted copies in the 17. Six are retained.
+The seven IHS6 matches on the second text include four with that text
+alone and three with both fields filled. The 273 panel G lines on code
+50 include 76 omitted copies. G and I keep both Other codes and use
+the reported code 50 for cowpea, with no crop-text derivation.
+
+The later GH #2457 decision supersedes the earlier hold on reading
+=ag_g13b_oth= and =ag_i02b_oth=. The existing GH #856 rule recognizes
+units on 73 of 510 G lines and 13 of 143 positive I records coded 13.
+The other 437 and 130 retain =Other (Specify)= as their unit. See the
+GH #2457 entry above for the separate weight calculation. All 8,786
+positive I records still use =Farm-level=. Dry-season production remains
+outside this table.
 
 * 2026-12-06 -- 2024-25 perennial harvest and sales (GH #1724)
 
@@ -1750,10 +1855,39 @@ household) is served for 2010-11 and 2013-14 as =livestock= / =12_months= / =agr
   household (asserted).
 - The two forms disagree on 407 households in 2010-11 (131 Yes on Module X then No, 276 No then
   Yes) and 2 in 2013-14, counted in =attrs['farm_participation']=.
-- *Not served from 2016-17 on.*  There Module R was given only to the households that said Yes on
-  Module X, and all but one answer Yes again (5,012 Yes / 1 No and 1,198 / 0 in 2016-17; 5,187 and 1,388
-  in 2019-20; 5,817 and 1,210 in 2024-25, no No).  A column that can only say Yes measures
-  nothing; Module X's livestock item, which is served, carries the answer.
+- Of the 6,704 households answering No to X's livestock question in 2010-11, the 276
+  answering Yes to R are exactly those with =RaisedOrOwned= true for at least one
+  species.  Of these, 262 have positive =HeadCount=.  In later waves no household
+  answering No to X's livestock question has either kind of positive roster evidence.
+  Both X07/X11 and R ask about ownership in the last 12 months (IHS3 household form p. 63,
+  agriculture form p. 83).  R01 asks about raising or owning a species.  Neither it nor
+  current stock explains which ownership answer to use.
+
+*Correction, 2026-12-27 (GH #2211).*  From 2016-17 the table keeps only Module X for
+livestock.  This corrects the earlier claim that R could only say Yes, including the
+statement in =2010-11/_/farm_participation.py= that the later “gate says nothing new”.
+In the 2016-17 cross-section one household has Yes in X and No in =ag_r00= on all
+16 animal lines, despite a positive species response and positive current stock.
+The release does not establish whether the interviewer asked the ownership question
+again.  This disagreement appears only in the source and falls outside the table's
+disagreement counts.
+
+In the three later waves each X Yes has an R record and every X No skips R (no
+record).  The counts below use the released X07/X11 and =ag_mod_r1= files, counting
+each household once per wave after checking that =ag_r00= is constant across animal
+lines.  The table serves no additional R rows or skip markers.
+
+| wave    | interviews | X Yes, R Yes | X Yes, R No | X No, R absent |
+|---------+------------+--------------+-------------+----------------|
+| 2016-17 |     14,955 |        6,210 |           1 |          8,744 |
+| 2019-20 |     14,612 |        6,575 |           0 |          8,037 |
+| 2024-25 |     14,836 |        6,670 |           0 |          8,166 |
+| total   |     44,403 |       19,455 |           1 |         24,947 |
+
+The six R files together give 19,813 answers before removing duplicate interviews.
+Of the 815 households in both 2024-25 releases, 357 have R Yes in both and 458 lack
+R in both.  So the IHS6 and IHPS counts of 5,817 and 1,210 give 6,670 distinct R
+answers that wave, and the three waves together give 19,456.
 
 * 2026-12-21 -- farm_participation: Module X, every wave but 2004-05 (GH #2211)
 
@@ -1885,8 +2019,14 @@ The rulings of 2026-12-22 on the build's ten stop-questions are in the ledger
 - The fishing wording changes: "fishing or fish trading" (IHS3, IHS4), "fishing, fish
   processing or fish trading" (IHS5), both served =fishing_or_fish_trading= (the note's union
   token, ruling 12), and IHS6's "fish hunting / capture or fish farming", served =fishing=.
-- Not built, for stage 2: the 2024-25 form prints a Panel B fishing question (X18) the panel
-  file does not hold; the 2024-25 X03 wording excludes permanent-crop plots.
+- *2024-25 fishing (decision 2026-12-27).*  On the household form p. 91, printed X16
+  is an enumerator check and X18 is a Panel B fishing question.  =Panel/hh_mod_x_24.dta=
+  releases one fishing field, =hh_x16= (2,763 answers, 66 Yes and 2,697 No), with
+  neither =hh_x18= nor =qx_type=.  The 66 Yes households match the households in
+  =Panel/fs_mod_b_24.dta= exactly.  The 815 shared interviews include 28 Yes and
+  787 No, all matching IHS6 X09.  Each takes the panel answer once at visit 1.
+  There is no separate released X18 answer to serve.
+- The 2024-25 X03 wording excludes plots with only cassava, tea, coffee or fruit.
 
 *Counts.*  Every per-question Yes / No / blank count of the design note's section 1.2 table is
 reproduced by the cold build (reconciliation in =.coder/ledger/sweep-agw-participation-20261221.md=).
@@ -4766,20 +4906,102 @@ Malawi has six waves from two survey programs:
 
 ** Strata
 
-The name =sample().strata= does not by itself identify the survey's design strata.
-In 2004-05 the library reads the IHS2 cover's =strata= (30 occupied labels), not its =dist= (26 codes).
-In 2010-11 it reads =hh_a01= (31 occupied labels).
-In 2013-14 it reads =district= rather than the panel cover's separate six-class =stratum= (region x rural).
-[Superseded 2026-12-11 (GH #1577): 2013-14 reads =stratum=, bare, and 2024-25's retained IHPS households read the Panel cover's =strata=; see the entry at the top.]
-Every one of the 31 served district labels in that wave spans more than one recorded =stratum= value.
-The mixed waves from 2016-17 onward read each component cover's own =district=.
+*** Which label reaches =sample().strata= (GH #1577, checked 2026-12-27)
 
-All these paths use the =district= table in =categorical_mapping.org=.
-An exact cover projection for #1577 (2026-11-25) found that the mapping preserves the number of occupied labels in the first two waves, but not always later.
-The 2016-17 panel cover has 29 distinct source labels and 28 mapped labels.
-These are counts of labels, not evidence that the survey combined design strata.
-The two 2024-25 covers give different released district labels for 32 of the 815 shared interviews, and agree for all 815 after the current mapping.
-The loader still keeps IHS6's value on shared interviews and does not take the panel district in its place.
+The earlier account that the mixed waves take both components' districts
+predates rulings A(a) and B(c).  Only the IHS cross-sections in those
+waves use the district for =strata=.  These counts compare each occupied
+source label to its served value after the =district= table in
+=categorical_mapping.org=.  The number of distinct labels is unchanged
+in each row.
+
+| IHS wave | Source field | Interviews | Labels | Interviews relabelled |
+|----------+--------------+------------+--------+------------------------|
+| 2004-05  | strata       |     11,280 |     30 |                  1,680 |
+| 2010-11  | hh_a01       |     12,271 |     31 |                  1,149 |
+| 2016-17  | district     |     12,447 |     32 |                    767 |
+| 2019-20  | district     |     11,434 |     32 |                    688 |
+| 2024-25  | district     |     12,888 |     33 |                    752 |
+
+IHS2 supplies its own labelled stratum.  Removing “non-city” from
+Lilongwe (960), Zomba (480) and Blantyre (240) leaves the three city
+labels distinct.  The separate =dist= field has only 26 codes.  IHS3
+supplies the district as a proxy.  Its three changes are spellings of
+Nkhotakota, Blantyre and Nkhata Bay.
+
+*IHS6.*  The [[https://microdata.worldbank.org/catalog/8507/data-dictionary/F1][cross-section cover]] has a separate
+=strata= field.  In the held v01 release it consists of strings without
+value labels.  For the 12,502 regular interviews in 782 enumeration areas
+(EAs), the string equals the digits of =district=.  This includes a
+distinct code for Likoma.  For all 386 interviews in 24 EAs in Dzaleka
+camp, =strata= is ="999"= and =district= is 401.  The two fields therefore
+identify the same 33 groups in this file.  =sample= reads =district=.
+The [[https://microdata.worldbank.org/catalog/8507/download/359621#page=24][IHS6 report (Box 1.1)]] describes the separate camp frame, discusses
+grouping Likoma with Nkhata Bay for stratification and identifies Likoma
+as a separate IHS6 estimation domain.  The observed code groups alone
+cannot establish the sampling design.
+
+*Panel.*  The 2013-14 panel serves its own six-class =stratum=, the only
+wave tagged =native-label=.  Every one of its 31 district labels spans
+more than one stratum.  The next two panels carry this stratum forward
+by draw EA.  In 2024-25 the retained panel serves the Panel cover's own
+six classes with spelling aligned to 2013-14.  The 815 refresh interviews
+retain the IHS6 district and carry the panel stratum separately in
+=ihps_strata=.  The two covers differ in district spelling for 32 of the
+815 and agree for all 815 after mapping.
+
+District aliases can also merge labels.  In the 2016-17 panel, district
+codes 206 and 210, labelled =Lilonge Non-City= and =Lilongewe=, both become
+Lilongwe.  That reduces 29 occupied names to 28.  All 2,508 district
+codes match the household's 2010 district code, but the 317 with code
+210 have the label Lilongwe City in 2010.  This concerns the displayed
+=District=, separate from the carried panel stratum.
+
+*** Evidence for the carried stratum (GH #1962, checked 2026-12-27)
+
+The [[https://microdata.worldbank.org/catalog/3819/download/49109][2019 IHPS Basic Information Document]] explains the six strata and
+their allocation on pp. 5–7, the baseline EA and =qx_type= on pp. 23–25,
+and the weights on pp. 30–33.  =qx_type= distinguishes the two panel
+subsamples.  Neither this document nor the held 2016 panel BID names a
+released stratum field for those two rounds.
+
+In the [[https://microdata.worldbank.org/metadata/export/3819/ddi][catalogue 3819 v07 DDI]], all 99 held 2016 and 98 held 2019 file
+stems match names in its 396-file list.  A search of all 14,372 variable
+names and labels finds the baseline =stratum= in the 2010 cover and two
+2010 geovariable files (F3, F1 and F2) and the 2013 cover (F87).  No
+equivalent is identified for 2016 or 2019, including in the covers F397
+and F398.  The 197 local files are v06.  A v07 name match cannot verify
+the contents of the other 199 v06 members.  No new files were added and
+the existing derivation stands.
+
+*** The 51 retained sampling areas (GH #1275, checked 2026-12-27)
+
+The held 2024 Panel cover (8520 v01) identifies =ea_id= as the baseline
+EA and =case_id= as the IHS3 baseline household identifier.  The 2024
+IHPS BID, §8.2 (PDF p. 43), explains the household link.  Joining by
+=case_id= to the 2010-11 IHS3 cover finds all 1,948 retained interviews
+in 708 original households.  Their 51 EAs cover 27 districts.  Every
+linked EA agrees with the 2010 EA and the first eight digits of the
+baseline identifier.  The 815 refresh interviews have a blank =y4_hhid=
+and account for all missing =dist_to_IHS3location= values.
+
+Each of the 768 IHS3 EAs has one set of region, district and rural
+labels.  The 2024 fields =region_orig= and =reside_orig= describe the
+sampling location and agree with those original labels on all 1,948
+retained interviews.  There is no corresponding district-of-origin
+field on this cover.  Use IHS3 =hh_a01= for the baseline district.  The
+six original classes contain 3, 3, 6, 15, 6 and 18 retained EAs, as in
+IHPS BID Table 3.1 (PDF p. 17).
+
+Compared with the original labels, the current household labels differ
+on Region for 139, District for 455 and Rural for 314.  The groups
+overlap, with 532 interviews differing on at least one.  These are
+label differences.  They cannot identify movers or local markets.
+The optional join in =docs/guide/feature.md= selects the 2024-25 rows
+with =SampleComponent= equal to =IHPS= and matches on =v=.  Ordinary
+=cluster_features= still serves the 806 IHS6 EAs under R23(a).
+The household =market='Region'= still uses the household's current
+cover label.  See =tests/test_gh1577_malawi_strata_sources.py=.
 
 ** Cluster (PSU)
 - 2004-05: =psu= (string, 564 unique EAs)  -- *was* =ea=; see below
@@ -8873,7 +9095,7 @@ pool run =mw24-native-1=), and served (pool runs =mw24-vb-head-1=,
 | GPS positive / recorded zero / blank  | 18,135 / 9 / 3,510                        |
 | =Area= non-null / =Area= == 0, served | 21,624 / 10                               |
 | =Area= from the estimate (GPS blank)  | 3,480: 74 hectare or m2, 5 blank unit     |
-| Country rows                          | 21,624 (30 with no area at all omitted)   |
+| Country rows before adding Module D   | 21,624 (30 with no area at all omitted)   |
 | unit 1 / 2 / 3 / 4 Other / blank      | 21,131 / 219 / 254 / 21 / 29              |
 | GPS above the 2,500-acre clamp        | 0                                         |
 
@@ -8894,10 +9116,10 @@ pool run =mw24-native-1=), and served (pool runs =mw24-vb-head-1=,
 - *Before GH #1967 E =AreaUnit= said =acres= on every row with an =Area=*,
   including the 74 whose =Area= came from a hectare or square-metre estimate.
   The helper used the GPS instrument's unit in every wave.
-- *Module D is not wired for this wave.*  The ruling covers Module C area;
-  =SoilType=, =Irrigated=, =Fallow=, =ErosionProtection= (and =Tenure=,
-  =TenureSystem=, =PlotOwned=, absent as in IHS4/IHS5) are NA, so Site B
-  reports them per wave.  The held v01 Module D files carry =ag_d14=, =ag_d25a=
+- *The initial build used only Module C.*  Under R24(a), =SoilType=,
+  =Irrigated=, =Fallow=, =ErosionProtection=, =Tenure=, =TenureSystem= and
+  =PlotOwned= were all NA in this wave.  See the 2026-12-27 update below.
+  The held v01 Module D files carry =ag_d14=, =ag_d25a=
   and =ag_d28a= with the 2019-20 value labels (=ag_d14= adds code 8
   "Residential"); =ag_d21= (soil type) is absent from both halves.
 - The plot key is =gardenid_plotid=, the 2024-25 =plot_inputs= key.  No key is
@@ -8909,6 +9131,46 @@ pool run =mw24-native-1=), and served (pool runs =mw24-vb-head-1=,
   no =plot_inputs= row (2019-20: 732).
 - The 2024-25 script is enrolled in =Independent Wave Leaves=, as
   =plot_inputs='s 2024-25 is.
+
+** 2026-12-27 -- Rainy plot answers in Module D (GH #1275)
+
+Both v01 releases pair C and D one to one by household, garden and plot.
+On all 1,306 shared plots both copies agree on C04a/b/c, D14, D25a/b,
+D28a/b, D29 and D30.  IHS6 still supplies the shared interviews.
+The 2026-12-27 decision uses three questions on pp. 8–9 of the agriculture
+questionnaire.  Applying the rules to the 21,654 retained plots gives
+the following unweighted counts.
+
+| Field               |  True |  False | Blank | Source                           |
+|---------------------+-------+--------+-------+----------------------------------|
+| =Fallow=            |   131 | 21,521 |     2 | D14 code 4                       |
+| =ErosionProtection= | 8,757 | 12,741 |   156 | D25a other than 1                |
+| =Irrigated=         |   209 | 21,202 |   243 | Either D28a or D28b other than 7 |
+
+D14 code 8 is “Dwelling” on the form and “Residential” in both files.
+These 107 plots are nonfallow.  D25 asks about erosion control or water
+harvesting.  The first answer is present exactly for D14 codes 1–4.
+All 666 second answers accompany a first answer naming a facility.
+Neither file contains D21 or D03.  =SoilType=, =Tenure=, =TenureSystem=
+and =PlotOwned= remain missing.
+
+*Irrigation differs from earlier waves.*  D28 allows two systems, yet
+prints a skip to D31 for code 7 (rainfed or no irrigation).  Count any
+reported system in either slot in 2024-25.  A 7 alone means false and
+two blanks stay blank.  Using D28a alone as in 2019-20 would give 148
+positives.  A further 58 list 7 then a system, and three list only a
+second system.  The reverse order (system then 7) occurs 35 times.
+Exactly the same 209 plots report an irrigation method at D29.  Neither
+D29 nor D30 fills a blank system.
+
+Module D adds 30 plots with no area to the former 21,624, all nonfallow.
+They belong to 12 households already represented and 12 more households,
+bringing coverage from 11,004 to 11,016.  =nb_plots= counts the added
+plots.  =farm_size= and all area fields on previously served plots stay
+unchanged.  Of the 21,654 plot keys, 21,157 now match =plot_inputs=.
+That includes all 29 previously unmatched rainy input keys in the
+current release.  The remaining 9,736 unmatched input keys are all
+=Farm-level=, the household records without a plot.
 
 * 2026-12-11 -- 2024-25 livestock: Module R1, and code 318 served as =Other= (GH #1275, R22 a)
 
@@ -9118,6 +9380,25 @@ cross-section and six panel ages are at least 1900. Four of the panel
 entries are refresh copies, leaving 20 served under the #1275 ownership
 rule. Only two of the 20 are in the range 1900 through 2024. Treating
 the whole pattern as year of acquisition would be unjustified.
+
+The optional =diagnostics.suspect_asset_ages= check (#2065) retains
+the reported durations, including two from panel-only interviews.
+Module L asks for age in years (2019-20 pp. 51–52, 2024-25 pp. 63–64).
+Of the 21 durations at least 1900 across both rounds, only one equals the
+purchase amount. None equals resale. There is no reliable replacement.
+
+The #2161 ruling below governs the separate amounts in #2063.
+The 2004-05 =m05a= and 2010-11 =hh_l05= resale fields and 2010-11
+=hh_l07= purchase field are 32-bit integers with room to display larger
+numbers. The dictionaries and forms examined give no field-specific
+ceiling, imputation rule for these entries or explicit code for missing.
+Resale asks about one item, purchase about spending over twelve months.
+The reader marks the six and 34 resale amounts of 999,999, two purchases
+of 999,999 and three purchases of 9,999,999 as inferred missing. The
+same ruling covers one purchase of 9,999 in 2016-17 and three resale
+amounts of 9,999 in 2019-20. All 588 other amounts of at least 100,000
+in the three early fields remain as reported. Use =wave.sources.read=
+to inspect the original values.
 
 * 2026-12-18 -- Module G =ag_g13_1=: values equal to the count, and the 50 kg maize bags (GH #2034)
 

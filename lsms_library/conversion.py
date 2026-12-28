@@ -27,15 +27,18 @@ matched to the *most recent factor at or before its query date*
 2. ``row_date`` -- per-table collection-date columns declared under
    ``Conversion Dates:`` in ``lsms_library/data_info.yml`` (e.g. ``Year`` and
    ``Month`` on ``market_prices``, GH #2334);
-3. ``fieldwork_midpoint`` -- when automatic date lookup is active
-   (``interview_dates=None``), the median of the wave's in-window served
-   ``interview_date`` timestamps or the midpoint of its documented window in
-   ``lsms_library/conversion/fieldwork_windows.yml`` (GH #2197);
+3. ``fieldwork_midpoint`` -- with automatic lookup (``interview_dates=None``),
+   the median of the wave's eligible interviews or the midpoint of its
+   documented window in ``lsms_library/conversion/fieldwork_windows.yml``.
+   A request without household identifiers in that wave skips the
+   interview lookup and can use the documented midpoint directly (#2197).
 4. ``wave_nominal`` -- 1 January of the wave's first year (passing
    ``interview_dates={}`` skips automatic household lookup and fieldwork
    midpoints, falling back directly to ``wave_nominal`` after ``row_date``).
 
-Per-source row counts are recorded in ``attrs['conversion']['date_sources']``.
+``attrs['conversion']['date_sources']`` counts rows entering conversion
+before subsequent aggregation or wave selection.
+Automatic Ethiopia 2021–22 interview dates in 2014 select the annual 2022 factor (#2221).
 
 Design: =slurm_logs/DESIGN_currency_conversion_2026-06-17.org=.
 """
@@ -278,7 +281,12 @@ def _wave_midpoints(
     waves: list[str],
     idmap: Mapping[str, Mapping[tuple[str, str], pd.Timestamp]],
 ) -> dict[tuple[str, str], pd.Timestamp]:
-    """Compute ``{(country, wave): midpoint}`` from in-window served dates or curated windows."""
+    """Return median eligible dates or the documented midpoints by country and wave.
+
+    Allow 62 days on either side of a documented window. For other waves
+    allow the adjacent calendar years. These limits only filter the dates
+    entering a median. A household's recorded timestamp still has priority.
+    """
     curated = _load_fieldwork_windows()
     by_wave: dict[tuple[str, str], list[pd.Timestamp]] = {}
     for ctry, cmap in idmap.items():
@@ -376,11 +384,14 @@ def _interview_dates(country: str, waves: tuple[str, ...] | None = None,
             # caller. Nominal dates would change the conversion (#1045, #1748).
             raise
         curated = _load_fieldwork_windows()
-        if waves is not None:
-            has_curated = any((country, str(w)) in curated for w in waves)
+        covered = {w for c_name, w in curated if c_name == country}
+        requested = None if waves is None else set(map(str, waves))
+        if not covered or (requested is not None and requested.isdisjoint(covered)):
+            fallback_kind = "wave-nominal"
+        elif requested is not None and requested <= covered:
+            fallback_kind = "fieldwork-midpoint"
         else:
-            has_curated = any(c_name == country for (c_name, _w) in curated)
-        fallback_kind = "fieldwork-midpoint" if has_curated else "wave-nominal"
+            fallback_kind = "fieldwork-midpoint where documented, otherwise wave-nominal"
         logger_msg = (
             f"interview_date unavailable for {country!r} ({exc}); "
             f"falling back to {fallback_kind} dates"
@@ -427,6 +438,15 @@ def _query_dates(
     if return_sources:
         return out, counts
     return out
+
+
+def _ethiopia_postharvest_factor(factors, target):
+    """Return the annual fieldwork rate, even if January rates are added (#2221)."""
+    annual = factors["Date"].astype("string").str.strip().str.fullmatch(r"2022(?:\.0+)?")
+    values = factors.loc[factors["Country"].eq("Ethiopia") & annual, target]
+    if len(values) > 1:
+        raise ValueError("Multiple annual Ethiopia conversion factors for 2022")
+    return values.iloc[0] if len(values) else pd.NA
 
 
 def merge_attrs(sources) -> dict[str, Any]:
@@ -496,6 +516,8 @@ def convert(df: pd.DataFrame, to: str, *, country: str | None = None,
         to skip automatic household lookup and fieldwork midpoints, falling
         back after any declared ``row_date`` directly to ``wave_nominal``
         (handy in tests).
+        For Ethiopia 2021–22, an automatic 2014 date selects the annual
+        factor for 2022 (#2221). Explicit date maps retain the supplied dates.
     table : str, optional
         Harmonized table name (e.g. ``'market_prices'``), enabling declared
         per-table row collection-date columns from ``Conversion Dates:`` in
@@ -598,15 +620,29 @@ def convert(df: pd.DataFrame, to: str, *, country: str | None = None,
     else:
         fac_by_pos = {}
 
+    # GH #2221. Only the post-harvest fieldwork year is known. Keep the
+    # interview-date memo, strict checks and all caller-supplied dates intact.
+    proxy_rows = set()
+    if interview_dates is None and "Ethiopia" in idmap:
+        proxy_rows = set(left.index[left["_c"].eq("Ethiopia")
+                                    & (pd.Index(waves) == "2021-22")
+                                    & left["_q"].dt.year.eq(2014)])
+        if proxy_rows:
+            annual = _ethiopia_postharvest_factor(factors, to)
+            fac_by_pos.update(dict.fromkeys(proxy_rows, annual))
+
     factor_vals = [fac_by_pos.get(p, pd.NA) for p in range(len(df))]
     factor = pd.Series(pd.array([v if pd.notna(v) else pd.NA for v in factor_vals],
                                 dtype="Float64"), index=df.index)
 
     n_missing = int(factor.isna().sum())
     if n_missing:
-        examples = sorted({(c, q.year if pd.notna(q) else None)
-                           for c, q, f in zip(countries, qdates, factor_vals)
-                           if pd.isna(f)})[:5]
+        missing = set()
+        for p, (c, q, f) in enumerate(zip(countries, qdates, factor_vals)):
+            if pd.isna(f):
+                year = q.year if pd.notna(q) else None
+                missing.add((c, 2022 if p in proxy_rows else year))
+        examples = sorted(missing, key=lambda pair: (pair[0], pair[1] or 0))[:5]
         warnings.warn(
             f"convert(to={to!r}): no factor for {n_missing} row(s) at/before "
             f"their query date -> NA; e.g. {examples}"
@@ -631,4 +667,9 @@ def convert(df: pd.DataFrame, to: str, *, country: str | None = None,
         "source": "lsms_library/conversion/conversion_factors.org",
         "date_sources": date_sources,
     }
+    if proxy_rows:
+        out.attrs["conversion"]["annual_proxy"] = {
+            "country": "Ethiopia", "wave": "2021-22", "recorded_year": 2014,
+            "factor_year": 2022, "rows": len(proxy_rows),
+        }
     return out

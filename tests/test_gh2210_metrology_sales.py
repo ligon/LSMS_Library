@@ -709,3 +709,115 @@ def test_the_food_entry_point_keeps_the_unique_rule():
     m = fit.measurements("food_acquired", role="acquisition")
     assert m[m.native_unit.eq("basket")].unit.isna().all()
     assert set(m[m.native_unit.isin(["Kg", "kg"])].unit) == {"kg"}
+
+
+def test_held_out_sales_show_harvest_conflicts_without_touching_the_fit(tmp_path):
+    """The harvest label and the price unit can disagree by construction (#2128)."""
+    extras = [_row("h", "Maize", u, plot=p, sold=1.0, value=5000.0, unit_sold="Sac")
+              for p, u in [("refused", "Gram"), ("used", "Sack (100 kg)"),
+                           ("ordinary", "Kg"), ("volume", "Litre"),
+                           ("survey", "Sack (50 kg)"), ("unsized", "Sac")]]
+    df = _crop(extra=extras)
+    plot = df.index.get_level_values("plot_id")
+    df["KgFactor"] = plot.map({"refused": 100.0, "used": 1.0, "ordinary": 1.0})
+    df["Quantity_kg"] = np.where(plot == "survey", 2.0, np.nan)
+    fit = _fit(df, holdout=_flag(df, "h"))
+    saved = tmp_path / "sales.json"
+    fit.save(saved)
+    plain = fit.measurements(SALE[0], role=SALE[1])
+    factors = T.harvest_kg_factors(df).iloc[::-1].reorder_levels(INDEX[::-1])
+    original = factors.copy()
+    result = fit.measurements(SALE[0], role=SALE[1], harvest_factors=factors)
+    pd.testing.assert_frame_equal(factors, original)
+    pd.testing.assert_frame_equal(result[plain.columns], plain)
+    assert result.attrs == plain.attrs == {"fit_id": fit.fit_id}
+    check = result.xs("h", level="i").reset_index().set_index("plot_id")
+    assert check.check_status.eq("compared").all()
+    assert check.native_unit.eq("Sac").all()
+    assert check.check_ratio.to_numpy() == pytest.approx(5000.0 / check.native_price.to_numpy())
+    assert check.loc["refused", "harvest_kg_reported_refused"] == 100.0
+    assert check.loc["refused", "harvest_kg_reported_refused_reason"] == "off_label"
+    assert check.loc["refused", "harvest_kg_label"] == pytest.approx(0.001)
+    assert check.loc["refused", "harvest_kg_label_ratio"] == pytest.approx(1.0)
+    assert not check.loc["refused", "harvest_kg_used_off_label"]
+    assert check.loc["used", "harvest_KgFactorSource"] == "reported"
+    assert check.loc["used", "harvest_kg_per_unit"] == 1.0
+    assert check.loc["used", "harvest_kg_label_ratio"] == pytest.approx(0.01)
+    assert check.loc["used", "harvest_kg_used_off_label"]
+    assert not check.loc["ordinary", "harvest_kg_used_off_label"]
+    assert check.loc["survey", "harvest_kg_survey_off_label"]
+    assert check.loc[["volume", "unsized", "survey"], "harvest_kg_used_off_label"].isna().all()
+    assert check.loc[["ordinary", "volume", "unsized"], "harvest_kg_survey_off_label"].isna().all()
+    assert str(check.harvest_kg_used_off_label.dtype) == "boolean"
+    reopened = Metrology.open(saved, expected_id=fit.fit_id)
+    pd.testing.assert_frame_equal(reopened.measurements(SALE[0], role=SALE[1]), plain)
+    pd.testing.assert_frame_equal(reopened.measurements(
+        SALE[0], role=SALE[1], harvest_factors=factors), result)
+
+
+def test_harvest_factors_require_complete_unambiguous_survey_keys():
+    df = _crop()
+    factors = T.harvest_kg_factors(df)
+    fit = _fit(df)
+
+    def read(f, **kwargs):
+        return fit.measurements(SALE[0], role=SALE[1], harvest_factors=f, **kwargs)
+
+    with pytest.raises(TypeError, match="DataFrame"):
+        read(factors.kg_per_unit)
+    with pytest.raises(ValueError, match="diagnostic columns"):
+        read(factors.drop(columns="kg_label"))
+    with pytest.raises(ValueError, match="diagnostic columns"):
+        read(pd.concat([factors, factors[["kg_label"]]], axis=1))
+    with pytest.raises(ValueError, match="unique"):
+        read(pd.concat([factors, factors.iloc[:1]]))
+    other = factors.copy()
+    other.attrs["country"] = "Other"
+    with pytest.raises(ValueError, match="same country"):
+        read(other)
+    with pytest.raises(ValueError, match="index levels"):
+        read(factors.rename_axis(index={"condition": "incorrect"}))
+    with pytest.raises(ValueError, match="missing a selected sale"):
+        read(factors.iloc[1:])
+    with pytest.raises(ValueError, match="missing a selected sale"):
+        read(pd.concat({"Other": factors}, names=["country"]))
+    with pytest.raises(ValueError, match="only to crop_production sales"):
+        fit.measurements("food_acquired", role="acquisition", harvest_factors=factors)
+    empty = read(factors.iloc[:0], waves=[])
+    assert empty.empty and "harvest_kg_label" in empty
+
+
+def test_feature_harvest_factors_follow_country_and_only_need_selected_sales():
+    feat = _feature(Aland=_crop(), Bland=_crop())
+    fit = _fit(feat, country=None)
+    country = feat.index.get_level_values("country")
+    # Give a sack on the same local key a different measured mass in each country.
+    feat["KgFactor"] = np.where(feat.index.get_level_values("i") == "s0",
+                                np.where(country == "Aland", 40.0, 55.0), np.nan)
+    factors = T.harvest_kg_factors(feat)
+    selected = factors.loc[country == "Aland"]
+    options = dict(role="sale", countries=["Aland"], waves=[W])
+    with pytest.raises(ValueError, match="country"):
+        fit.measurements("crop_production", harvest_factors=selected.droplevel("country"), **options)
+    full = fit.measurements("crop_production", role="sale", harvest_factors=factors.iloc[::-1])
+    sack = full.xs("s0", level="i").harvest_kg_per_unit
+    assert sack.xs("Aland", level="country").item() == 40.0
+    assert sack.xs("Bland", level="country").item() == 55.0
+    directly = fit.measurements("crop_production", harvest_factors=selected, **options)
+    pd.testing.assert_frame_equal(directly, full.xs("Aland", level="country", drop_level=False))
+
+
+def test_no_survey_label_verdict_from_a_volume_or_an_overridden_mass():
+    extra = [_row("h", "Maize", u, plot=p, sold=1.0, value=5000.0, unit_sold="Sac")
+             for p, u in [("vol", "Litre"), ("mass", "Sack (50 kg)")]]
+    df = _crop(extra=extra)
+    df["Quantity_kg"] = np.where(df.index.get_level_values("i") == "h", 500.0, np.nan)
+    factors = T.harvest_kg_factors(df, volume_as_mass=True, unit_kg={"Sack (50 kg)": 1.0})
+    # Both comparisons use a factor of one. Neither compares against the
+    # mass on the package. The weight from the survey is still available.
+    assert factors.xs("h", level="i").kg_survey_off_label.all()
+    report = _fit(df).measurements(SALE[0], role=SALE[1], harvest_factors=factors)
+    selected = report.xs("h", level="i")
+    assert selected.harvest_kg_survey.eq(100.0).all()
+    assert selected.harvest_kg_survey_off_label.isna().all()
+    assert selected.harvest_kg_used_off_label.isna().all()

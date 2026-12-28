@@ -1,4 +1,4 @@
-"""Price evidence for live IU views. See ledger metrology-inference §§3–5."""
+"""Live IU inference. See ledgers metrology-inference and 2484 §§3–5."""
 from __future__ import annotations
 
 import numpy as np
@@ -13,6 +13,7 @@ from ._frames import _numeric
 
 RATIO = "median_price_ratio"
 ITEM = "item_unit"
+PUBLISHED = "published"
 
 
 def choices(inference):
@@ -21,8 +22,8 @@ def choices(inference):
         return ()
     steps = tuple(inference) if isinstance(inference, (list, tuple)) else (inference,)
     for step in steps:
-        if not (callable(step) or isinstance(step, str) and step in (RATIO, ITEM)):
-            raise TypeError("Choose 'median_price_ratio', 'item_unit', a callable, "
+        if not (callable(step) or isinstance(step, str) and step in (RATIO, ITEM, PUBLISHED)):
+            raise TypeError("Choose 'median_price_ratio', 'item_unit', 'published', a callable, "
                             "an ordered list of these or None for inference")
     return steps
 
@@ -98,20 +99,25 @@ def _estimate(step, frame):
     return values, se, f"inference/{label}"
 
 
-def estimate(reports, no_kg, *, steps, country):
+def _eligible(reports, no_kg):
+    """Reports admissible for live mass inference or its evaluation."""
+    return (reports.valid & ~reports.blocked & ~reports.volume & ~reports.conflict
+            & ~_unit_sentinel_mask(reports.work)
+            & ~_food_unit_catch_all_mask(reports.work)
+            & ~_declared_no_kg_mask(reports.work, no_kg)[0])
+
+
+def estimate(reports, no_kg, *, steps, country, survey=None):
     """Keep physical evidence first and fill each eligible gap at most once."""
     if no_kg is not None:
         no_kg = tuple(no_kg)
-    has_ratio = any(isinstance(step, str) for step in steps)
+    has_ratio = any(isinstance(step, str) and step in (RATIO, ITEM) for step in steps)
     base = reports.ladder_factors(has_ratio, no_kg)
     physical = base.KgFactorSource.isin(["metric", "survey_kg"]).to_numpy()
     kg = base.kg_per_unit.where(physical).to_numpy(dtype=float, copy=True)
     source = base.KgFactorSource.where(physical, "none").to_numpy(dtype=object, copy=True)
     se = np.full(len(kg), np.nan)
-    eligible = (reports.valid & ~reports.blocked & ~reports.volume & ~reports.conflict
-                & ~_unit_sentinel_mask(reports.work)
-                & ~_food_unit_catch_all_mask(reports.work)
-                & ~_declared_no_kg_mask(reports.work, no_kg)[0])
+    eligible = _eligible(reports, no_kg)
     missing = (eligible & ~physical & ~np.isfinite(reports.coded)
                & ~np.isfinite(reports.total))
     # Fitters require complete report keys. A missing village must not
@@ -121,10 +127,25 @@ def estimate(reports, no_kg, *, steps, country):
                 if isinstance(index, pd.MultiIndex) else ~index.isna())
     use = np.flatnonzero(eligible & complete)
     frame = None
+    borrowed = None
     for step in steps:
         if not missing.any():
             break
-        if isinstance(step, str):
+        if isinstance(step, str) and step == PUBLISHED:
+            # A borrowed weight fills a gap without changing the data
+            # available to any estimator, even a later callback (#2484).
+            from ._published import published_weights
+
+            result = published_weights(reports, missing, country, survey)
+            if result is not None:
+                pos, values, wave = result
+                kg[pos] = values
+                source[pos] = PUBLISHED
+                if borrowed is None:
+                    borrowed = np.full(len(kg), None, dtype=object)
+                borrowed[pos] = wave
+                missing[pos] = False
+        elif isinstance(step, str):
             available = missing & base.kg_per_unit.notna().to_numpy()
             if step == ITEM:
                 available &= base.KgFactorSource.isin(["item_unit", "item_unit_tight"]).to_numpy()
@@ -142,5 +163,8 @@ def estimate(reports, no_kg, *, steps, country):
             if not np.isscalar(uncertainty):
                 se[pos] = uncertainty[accepted]
             missing[pos] = False
-    return pd.DataFrame({"kg_per_unit": kg, "KgFactorSource": source,
-                         "equivalent_se_log": se}, index=reports.work.index)
+    result = pd.DataFrame({"kg_per_unit": kg, "KgFactorSource": source,
+                           "equivalent_se_log": se}, index=reports.work.index)
+    if borrowed is not None:
+        result["kg_source_wave"] = borrowed
+    return result

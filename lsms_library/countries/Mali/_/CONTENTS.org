@@ -624,6 +624,13 @@ The rule, the area and the counts: "2026-12-11 -- plot_inputs: the Tonne-coded Q
 
 * cluster_features (GH #323 site 4 / GH #627)
 
+** Source dates on the 2018-19 points (GH #2236)
+
+All 544 complete points served in 2018-19 match a grappe in
+=grappe_gps_mli2018.dta= with a =coordonnes_gps__Timestamp=. Those stamps
+span October 2018 through July 2019. The 2021-22 cover has its own point
+fields. Repetition of a pair cannot date the later cover's measurement.
+
 ** 2021-22 was the worst =dfs:= cartesian in the corpus — fixed
 
 Until this fix, =2021-22/_/data_info.yml= built =cluster_features= from a
@@ -786,6 +793,37 @@ and drop out at country level. Among the 2,892 zero =FIES_score= values
 in 2021-22, 211 have fewer than eight answers and 103 contain at least one
 refusal. A zero counts no affirmative answers among the items answered.
 
+* EHCVM cash transfers received (GH #2276)
+
+=private_transfers= covers money received from people outside the
+household over the last 12 months. The 2018–19 questionnaires,
+sheet =S13a_Transferts=, and 2021–22 questionnaires, pp. 66–67,
+ask for a regular amount per payment or the irregular 12-month
+total. Keep the frequency and the original amount in XOF. Only
+a complete No supplies a zero, for cash alone.
+
+The household flags are =s13aq04= and =s13q09=. Each numbered
+receipt keeps its source number (=s13aq04a= or =s13q09a=), the
+sender's relationship to the beneficiary and residence codes
+(07 and 14, then 12 and 19), amount and frequency (17a/b, then
+22a/b). Households with no list retain one =household= row.
+=Mali::private_transfers::gate-zero= returns all household
+answers through =derivation_inputs=. Filter =Selected= for the
+derived cash zeros.
+
+The 2018–19 list has 3,135 transfers. Of the 2,665 households saying
+Yes, 556 have no listed transfer. A separate numbered transfer has
+a frequency and a blank amount. Keep all 557 blanks. The 3,937 plain
+No answers in that round and the 4,073 in 2021–22 supply cash zeros.
+In 2021–22 all 2,070 Yes households have details, 3,072 lines in all.
+The wave uses =EHCVM21_= before the panel walk, including on the
+derivation inputs.
+
+The national residence code for Mali is 8 in the first round and 15
+in the second. These two codes alone account for 72 and 808 domestic
+transfers respectively, in addition to those coded 1–3. Six 2018–19
+lines have no origin.
+
 * 2026-12-21 -- =consumption=: the EHCVM welfare aggregates (GH #2212, #2166)
 
 =consumption= serves the producer's own household consumption aggregates
@@ -866,6 +904,32 @@ variable:
 
 The 2017-18 wave may also predate the EHCVM template; check its
 wave-level =data_info.yml= for the applicable variable name.
+
+* EHCVM annual jobs (GH #2275)
+=labor= takes worker status and pay together from sections 4B and 4C
+of the 2018–19 and 2021–22 household files. Q39 and Q57 give status.
+Q43 and Q58 ask for salary and period for employees (categories 1–6).
+The 2021–22 Q58 data label mentions income over twelve months. The
+household form (first fieldwork phase, PDF pp. 27 and 31) asks for salary
+for the stated period. Use the form and retain the original period.
+The twelve months refer to the job window. Do not annualize the amount.
+
+In 2021–22 two people in section 4C have no 4B row. Keep those secondary
+jobs with an unanswered Q50 and take =vague= from 4C. The two files have
+different populations even though all jobs link to the household roster.
+The 1,484 main-job answers of 9999 lack a period. The one secondary 9999
+has a period, which remains on the job after the amount is set missing.
+The older note on seven-day activities described the EHCVM labor module
+as absent. Both EHCVM rounds do have section 4. The seven-day table
+continues to cover the two EACI rounds only.
+
+On 27 December 2026 the maintainer classified 9999 as missing in these
+salary fields. This is an inference. Of the 3,208 such answers across
+Burkina Faso, Mali and Niger, 3,207 lack a period. Printed 9999
+instructions for adjacent questions do not establish a salary code.
+The decision in =missing_codes.yml= leaves bonuses, benefits, food
+and transfers alone. Inspect the original with
+=get_dataframe(..., missing_codes=False)=.
 
 * 2026-12-20 -- household_roster: =Age= keeps its fraction (GH #2057, ruling Q-2057)
 
@@ -5357,6 +5421,50 @@ Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= 
   code 9,999.9./
 
 
+* 2026-12-27 -- EAC-I farm input gifts in =plot_inputs= (GH #2391)
+
+Use the =Farm-level= rows for these answers. Q05 asks whether the household
+received the input as a gift. Q07a/b gives the quantity and unit. Q08 and Q09
+concern purchases. A gift can occur with a purchase, without one, or with no
+corresponding plot. No gift field is allocated to a plot.
+
+*A separate value.* In 2014-15 the agricultural form p.12 and the passage 2
+manual p.58 also ask the total gift value (=s2dq07c=). The 126 positive gift
+values in 91 households total 1,852,850 CFA. Another 48 are zero. Two
+household keys for =Produits phytosanitaires= each pool two positive values.
+The 174 lines give 172 farm values (124 positive and 48 zero), preserving
+every CFA. On 25 lines the household reports both a positive gift value and
+a positive purchase payment. Ten are equal. =Value_received_as_gift= carries
+only Q07c and follows
+currency conversion. Expenditure still uses =Value_purchased=. The 2017-18
+manual p.23 mentions entering a value, but the printed Q7B.07 (p.14) and
+=eaci17_s07bp2.dta= contain only a quantity and a unit. Leave the value blank.
+
+*2014-15 codes.* Of the 118 quantities of 9,999 in =EACIS2D_p2.dta=, 97
+accompany 999,999 in the value. Of the 100 values of 999,999, 99 have
+=Manquant= in the unit. Apply the round's missing-answer rule below to each
+field on each line, before summing by household and input. A missing receipt
+answer accompanies 12 positive amounts. Preserve both facts. For pooled lines
+any Oui establishes receipt, then an explicit Manquant leaves it unknown, then
+Non establishes no receipt. A No alone adds no row.
+
+*A truncated type.* The three printed crop-protection types 13–15 all read
+=Produits phytosanitaires= on the released roster, even without value-label
+decoding. Keep that general label on the 69 gift lines. The six
+=Autres produits phytosani= lines use =Other phytosanitary=. The 62 resulting
+gift rows have all purchase columns blank. The separate 2014-15 purchase
+projection covers fertilizers only. It would be misleading to select part of
+the other purchase roster based on who received gifts.
+
+Gifts add 13 more fertilizer rows in 2014-15 and 25 rows in 2017-18 with a
+recorded purchase No. As for purchases, keep the sum of reported amounts but
+leave the unit blank when they differ or an amount lacks a unit. One pooled
+2014-15 gift has differing units. Its sum preserves the recorded numbers
+only. For a physical measure read the separate Q07a/b answers in
+=EACIS2D_p2.dta=. Keep a unit reported alone, including the
+seven such answers in 2017-18. The other 448 of 455 affirmative answers
+that round have positive quantities.
+
 * 2026-12-24 -- 2014-15: the rule for missing answers, and =plot_inputs= (GH #2482)
 
 *The rule, for every table of this round* (maintainer, 2026-12-24):
@@ -7581,6 +7689,62 @@ are wrong.  =plot_inputs= still serves them as recorded.  Prices in CFA, number 
 - *Herbicide in =Gramme=:* 40 in 2018-19 (28), 1,000 in 2021-22 (27).  At least one is wrong; nothing says which.
 
 Details: =.coder/ledger/2395-crop-expenditures.md=, 4.6, 4.7, 4.9 and 4.10.
+
+* 2026-12-27 -- =plot_inputs= mineral fertilizer recorded in sacks, 2017-18 (GH #2451)
+
+Both forms distinguish =Sac= and =Kilogramme= (passage 2 manual pp.22–23 and
+27). The following are marked inferences. The 143 purchases above are those
+below one tenth of the product's original sack median. The price screen alone
+cannot establish a kilogram unit. Of 2,903 positive sack purchases with a
+payment, 2,902 pass the purchase quantity check. Eight clusters have at least
+three eligible purchases, every one below that price threshold.
+=Sachet= is a separate Q7B unit and contributes no sack price.
+
+Of the 92 such farm purchases, 90 also cost between half and twice the
+product's wave median per kilogram, both in aggregate and on each contributing
+Q7B.09 line. Serve these as =Kg= with =purchase-sac-as-kilogram=. All 109
+lines, 40 households and 3,148,500 CFA are accounted for. An inferred purchase
+can price only the buyer's own use. For the unit warning in =crop_expenditures=
+retain the original sack evidence after excluding held-out households.
+Otherwise unrelated manure and organic fertilizer could gain a price.
+
+Of 303 positive original Q7D.26 =Sac= answers in the same clusters, serve
+164 as =Kg= with =use-sac-as-kilogram=. For each household and product require
+an inferred purchase under both product mappings, no positive use in a unit
+other than sacks or kilograms, and all sack doses read as kg/ha at or below
+594.59, the #1482 reference from 2,347 kilogram answers. The household's plot
+quantities in sacks must sum to at least 25 for that product. With ordinary
+sack purchase prices the median plot total is four and the 95th percentile
+is 20. Cutoffs from 15 to 50 give the same decisions here. The minimum
+concerns a count across plots, independent of how much a sack weighs.
+
+Serve the other 139 answers as =Unknown= with =use-sac-withheld=. Eight would
+pass on the purchase labels alone. The farm projection counts Complexe as
+=Other inorganic= and the #1482 parcel comparison counts it as =NPK=. Keep
+all numeric answers and the earlier tonne decisions. Each of these three
+keys has prefix =Mali::plot_inputs::=. Use =Country.derivation_inputs= for
+the original answers and checks, including multiple Q7B lines per farm key.
+On a plot's input record the four Q7B fields are aligned tuples, in file
+order. Explode them together to inspect the purchase behind the inference.
+
+The revised units change the comparison groups for the quantity audit.
+It flags five purchases instead of four. The additional flag is on an
+unchanged =Other inorganic= purchase. No payment is dropped. Nitrogen
+estimates rise from 42,273.27 kg on 1,532 plots to 45,588.19 kg on 1,603.
+
+The other 53 cheap purchases, including two in the eight clusters, and the
+isolated DAP answers outside them still lack sufficient support.
+
+Keep harvest and seed units as recorded. In the eight clusters Q7F.13 has
+100 =Sac= harvests (median 100 kg per sack). Reading the counts as kg would
+put 97 of 98 comparable finished harvests below a tenth of the median kg/ha
+for the same crop and state elsewhere. The remaining count matches the
+Q11C.16 forecast converted to kg. There is no sale quantity to check it
+against. Q11C.11 records 231 positive seed quantities in kg and one in
+grams. Reading the gram entry as kg puts both seed kg/ha and payment per
+kg used within a factor of two of the medians for the same crop and seed
+type elsewhere. The survey asks how much seed was used and how much was
+paid, but not how much was bought.
 
 * 2026-12-24 -- six households the survey marks as new are linked by their people (GH #2425)
 

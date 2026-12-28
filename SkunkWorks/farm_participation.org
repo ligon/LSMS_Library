@@ -96,7 +96,7 @@ The build departs from this note in one place and settles three points it left o
 Settled on the plan for the panel countries; each is a choice the PR puts to the maintainer.
 "DEPARTS" marks a departure from the text below, which is the note as adopted.
 
-1. Malawi =ag_r00= is served for 2010-11 and 2013-14 only (section "Malawi, the rest").
+1. Malawi =ag_r00= is served for 2010-11 and 2013-14 only (section 1.2, confirmed 2026-12-27).
 2. IHS2 N01 ("agricultural activities or do you own agricultural land") is not served.
 3. DEPARTS. Uganda 2005-06 (not in this note: its Section 18 is released) and 2009-10 Q2 are =livestock_or_fishing=.  Evidence on both sides for 2009-10: Uganda =CONTENTS.org=.
 4. DEPARTS. Uganda's three animal gates are served, each under an activity of its own (=cattle_and_pack_animals=, =small_animals=, =poultry=), with the reference =3_months= for poultry.
@@ -215,12 +215,18 @@ The panel variable numbers move between waves and are not the printed numbers.
 Dimba is =hh_x18= in 2013-14 and 2016-17 and =hh_x14= in 2019-20 and 2024-25; permanent crops is =hh_x19=, then =hh_x15=; fishing is =hh_x16= in 2019-20 although the printed X16 there is an enumerator item.
 In 2010-11 =hh_x14= is a plan to harvest, not a cultivation.
 A builder must map per wave, from labels, never by number.
-The 2024-25 form prints a second fishing question for Panel B (X18, after "ENUMERATOR: IS THIS A PANEL B HOUSEHOLD?"); the panel file holds one fishing variable, =hh_x16=.
+The 2024-25 household form (p. 91) prints an enumerator check at X16 and a Panel B fishing question at X18.
+The panel file releases one fishing field, =hh_x16=.  Keep its 2,763 answers at visit 1, counting the 815 shared with IHS6 once (ruling 4).  There is no separate released X18 answer (decision 2026-12-27).
 Every printed X06 / X07 / X09 (and the panel's permanent-crop, livestock and fishing items) names "the last 12 months"; the 2010-11 panel X13 names the last 6.
 
 The X03 wording changes in 2024-25: "DO NOT CONSIDER PLOTS WHERE ONLY CASSAVA, TEA, COFFEE OR ANY FRUITS" (printed X03 and X10).
 The fishing wording changes too: IHS3/IHS4 "fishing or fish trading", IHS5 "fishing, fish processing or fish trading", IHS6 printed "FISH HUNTING / CAPTURE or FISH FARMING / AQUACULTURE".
 The 2024-25 cross-section file label still reads "fishing or fish trading"; the panel label reads capture or farming.
+
+*Livestock (decision 2026-12-27, GH #2211).*  Keep Module R's =ag_r00= alongside X in 2010-11 and 2013-14, with 407 and 2 disagreements respectively.
+From 2016-17 through 2024-25 serve X alone.  A second field in the release does not establish that the question was asked twice.
+Counting the refresh once gives 19,455 X Yes / R Yes, one X Yes / R No (2016-17 cross-section) and 24,947 X No with no R record.
+The later disagreement is visible only in the source.  See Malawi =_/CONTENTS.org=, correction of 2026-12-27, for the counts by wave.
 
 ** 1.3 Malawi 2024-25: the blank =case_id= (GH #2185) and the bridge
 

@@ -45,6 +45,7 @@ options unchanged.
 | `survey_kg` | The acquisition table already has a kg total on this line. It can include a country-specific conversion. |
 | `declared` | A country declaration supplies the mass of one unit. |
 | `weighed` | The selected fit supplies a physical conversion based on weighings. |
+| `borrowed` | A published weight from another survey round. The source wave appears in `iu_rung`. |
 | `price_equivalent` | An amount with the same estimated value at the reference price. A premium for quality or a discount can change it. |
 | `unsupported` | No usable conversion on this line under the selected policy. |
 
@@ -61,8 +62,9 @@ recognized bounds, ranges and partial packages from exact conversions
 and from the regression. A separate survey weight can still supply the
 line's mass.
 
-Set `allow_inferred=False` to omit **price equivalents**. Country declarations
-and survey kg totals can still depend on earlier estimates. To restrict a
+Set `allow_inferred=False` to omit price equivalents and any borrowing
+requested on the live ladder. Country declarations and survey kg totals
+can still depend on earlier estimates. To restrict a
 calculation to a particular kind of evidence, filter `iu_source` on the
 individual reports first.
 
@@ -81,17 +83,18 @@ print(by_country.attrs["iu_coverage"]["Uganda"]["unresolved"])
 
 Use `Metrology.ladder(inference=...)` to change how the live reader fills
 gaps. Definitions, usable survey totals and country declarations keep
-priority. `allow_inferred=False` skips all price inference, including any
-user function. The choice affects `food_acquired` and `food_quantities`
+priority. `allow_inferred=False` skips every back-up, including any user
+function. The choice affects `food_acquired` and `food_quantities`
 with `units="iu"`. It leaves saved fits and the `"kgs"` reader alone.
 
 | Choice | What fills a gap |
 | --- | --- |
 | `"median_price_ratio"` | The current default. The full food price ladder includes estimates specific to a food, estimates across foods and the disclosed non-purchase fallbacks. |
 | `"item_unit"` | Only the food-specific purchase ratios, including the small-sample `item_unit_tight` rule. |
+| `"published"` | A compatible regional weight from another round where the surveys have a documented match. |
 | A function | Its estimates on the supplied country reports. |
 | A list or tuple | The first available estimate for each report, in the given order. |
-| `None` | No price inference. |
+| `None` | No back-up. |
 
 For example, try food-specific purchase ratios first, HCD second and
 the remaining price ratios last. These penalties illustrate a choice
@@ -118,6 +121,35 @@ The block sets the default in the current Python context for both
 An explicit `metrology=policy` on a country or `provider=policy` on a
 Feature takes precedence. To select the original policy inside the
 block use `metrology=ll.Metrology.ladder()`.
+
+### Borrow a published weight
+
+A bunch of onions in Malawi in 2004–05 gets 0.067 kg from the default
+ratio across foods. If you expect bunch sizes to carry across rounds,
+try the 2010–11 regional schedule first. It gives 0.25 kg in the North,
+0.31 in Central and 0.29 in Southern.
+
+```python
+mw = ll.Country("Malawi")
+policy = ll.Metrology.ladder(inference=["published", "median_price_ratio"])
+rows = mw.food_acquired(waves=["2004-05"], units="iu", metrology=policy)
+borrowed = rows.loc[rows.iu_source == "borrowed"]
+print(borrowed.iu_rung.value_counts())  # published/2010-11
+```
+
+To give the food's own purchase ratio priority, use
+`["item_unit", "published", "median_price_ratio"]` instead. Either
+order leaves the survey's `Quantity_kg` and `Derivation` intact.
+Borrowing supplies no standard error. It assumes stability across
+rounds, which cannot be checked directly in 2004–05.
+
+The current match covers Malawi 2004–05 only. It requires the same
+food, region and unsized unit (Bunch, Piece, Heap, Cup, Tin or Basin)
+in the IHS3 table. Other cases pass to the next estimator. The
+[comparison of published weights and price ratios](https://github.com/ligon/LSMS_Library/blob/development/bench/research/published_food_weights.md)
+explains why matching labels alone can be misleading.
+
+### Supply an estimator
 
 A user function receives a copy of the eligible reports across waves.
 It can return a `Metrology` fit on those reports or a Series of positive
@@ -689,6 +721,46 @@ per_unit = sales.conversions()[["t", "good", "form", "u", "native_price",
                                 "native_status", "factor_status"]]
 checks = sales.measurements("crop_production", role="sale")
 ```
+
+A sale price can look reasonable even when the harvest weight conflicts
+with the mass printed on its unit. For example, a farmer can sell by the
+sack and report the harvest in grams. To see both measurements on each
+sale, supply the harvest factors you used for production.
+
+```python
+from lsms_library.transformations import harvest_kg_factors
+
+factors = harvest_kg_factors(crop)
+hh = crop.index.to_frame()["i"]
+validation = ll.Metrology.capeau_dercon_sales(
+    crop, country="Malawi", holdout=hh.isin(hh.unique()[::5]))
+detail = validation.measurements("crop_production", role="sale", harvest_factors=factors)
+held_out = detail.loc[detail.check_status.eq("compared"), [
+    "native_price", "check_ratio", "harvest_KgFactorSource",
+    "harvest_kg_per_unit", "harvest_kg_label", "harvest_kg_label_ratio",
+    "harvest_kg_used_off_label", "harvest_kg_reported_refused",
+    "harvest_kg_reported_refused_reason",
+]]
+```
+
+Use the same crop table and conversion options as for the harvest. The
+full index identifies a sale, including `country` on pooled frames. The
+order of rows and index levels can differ. Supply one row per key, covering
+every selected sale. Unsold harvests can stay in the frame.
+
+`harvest_kg_label_ratio` divides the factor used by the stated mass.
+`harvest_kg_used_off_label` flags ratios below 0.1 or above 10. An ordinary
+kilogram at 1 kg per unit gives `False`. A volume or a sack with no stated
+size leaves the comparison missing. When the survey supplies a total,
+`harvest_kg_survey_off_label` carries the separate check of its implied
+factor, provided that check used the printed mass. A refused factor of
+100 kg per gram can appear beside a replacement of 0.001 kg per gram.
+The refusal explains why the replacement now agrees with the label.
+
+These columns describe the harvest on the same survey line. They leave
+the fit, sale prices and validation ratios unchanged. Supply the factors
+again when reading a saved fit. Here the example withholds every fifth
+household and displays only the sales that can be compared.
 
 A sale unit that states no size takes the dimension of most of the crop's
 sales that do state one, within its form and stage. On an exact tie it takes

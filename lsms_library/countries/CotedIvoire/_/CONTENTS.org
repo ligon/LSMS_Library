@@ -2660,3 +2660,14 @@ would find a match using =poids= and 268,909 using =ipoids=.  Another
 choice is how to combine multiple weighings across markets.  The
 20 December decision leaves these observations outside the lookup
 until the source, weight column, corrections and averaging are settled.
+
+* 2026-12-27 -- 2018-19 recorded sale units in =crop_production= (GH #2210)
+
+Q2210-11 supersedes the 21 December account of borrowing harvest units.
+=Quantity_sold= has its own =Unit_sold= from =s16cq16b= on the same
+plot and crop. Harvest =Quantity= remains in =u=.
+
+All 9,379 sale units use the seven labels on =s16cq16b=. The sale
+and harvest lists share codes, but the recorded units differ on 624
+lines. Keep the sale units even on the 14 lines whose =s16cq17= answer
+is the missing code 9,999.

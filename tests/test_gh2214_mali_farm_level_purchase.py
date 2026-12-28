@@ -46,7 +46,8 @@ CODES = [99, 999, 9999, 99999]     # plot_inputs_finalize's quantity sentinels
 S2D = "2014-15/Data/EACIS2D_p2.dta"
 # Mali/_/missing_codes.yml's s2d decisions (ruling 2, 2026-12-22), pinned here so the
 # oracle below does not read them from the file it checks.
-S2D_DECISIONS = {"s2dq09a": [9999], "s2dq09c": [99999, 999998, 999999]}
+S2D_DECISIONS = {"s2dq07a": [9999], "s2dq07c": [999999],
+                 "s2dq09a": [9999], "s2dq09c": [99999, 999998, 999999]}
 VALUE_CODES_2014 = S2D_DECISIONS["s2dq09c"]
 # The codes of s2c's plot quantities, three of them in single precision, and their columns
 # (GH #2482; tests/test_gh2482_mali_2014_missing_answers.py).
@@ -102,7 +103,9 @@ class TestScript:
         assert {d.variable: sorted(d.codes) for d in decisions} == S2D_DECISIONS
         assert all(d.tier == "B" and set(d.meanings) == {"missing"} for d in decisions)
         src = SCRIPT_2014.read_text(encoding="utf-8")
-        assert "s2d = get_dataframe('../Data/EACIS2D_p2.dta')" in src
+        assert "s2d, coded_gift = _read('../Data/EACIS2D_p2.dta')" in src
+        assert "with missing_codes.collect_masks() as masks:" in src
+        assert "df = get_dataframe(fn).copy()" in src
         assert "missing_codes=False" not in src
         assert "purch['qty'] = pd.to_numeric(purch['s2dq09a'], errors='coerce')" in src
         assert "purch['value'] = pd.to_numeric(purch['s2dq09c'], errors='coerce')" in src
@@ -163,7 +166,7 @@ class TestFinalize:
 
 
 def _s7b_type():
-    src = SCRIPT.read_text(encoding="utf-8")
+    src = (SCRIPT.parent / "mapping.py").read_text(encoding="utf-8")
     start = src.index("def _s7b_type(label):")
     ns = {"pd": pd}
     exec(src[start:src.index("\n\n\n", start)], ns)
@@ -196,6 +199,33 @@ def _keyed(slot):
     slot = slot.copy()
     slot.index = pd.Index([f"{i}|{k}" for i, k in slot.index])
     return slot
+
+
+def _purchase_scope(served, raw, slot, wave):
+    """Prove the former purchase universe is intact and isolate new gift keys."""
+    old = slot["oui"] | slot["recorded_no"] | slot["qty"].where(~slot["qty"].isin(CODES)).notna()
+    if wave == "2014-15":
+        old |= raw.groupby(["i", "input"])["manquant"].any()
+    prefix = "s2dq" if wave == "2014-15" else "s7bq"
+    details = raw[prefix + "05"].astype("string").isin(["Oui", "Manquant"])
+    details |= raw[[prefix + "07a", prefix + "07b"]].notna().any(axis=1)
+    gifts = raw[details].groupby(["i", "input"]).size().index
+    original = slot.index[old]
+    additions = gifts.difference(original)
+    keys = pd.MultiIndex.from_frame(served[["i", "input"]])
+    farm = served["plot_id"].eq(FARM)
+    assert not keys[farm].has_duplicates
+    supplement = farm & ~keys.isin(original)
+    assert set(keys[farm & ~supplement]) == set(original)
+    extra = served[supplement]
+    phyt = extra["input"].isin(["Produits phytosanitaires", "Other phytosanitary"]) & (wave == "2014-15")
+    assert set(pd.MultiIndex.from_frame(extra.loc[~phyt, ["i", "input"]])) == set(additions)
+    assert extra.loc[~phyt, "Purchased"].eq(False).fillna(False).all()
+    assert extra.loc[phyt, "Purchased"].isna().all()
+    assert extra[["Quantity_purchased", "Unit_purchased", "Value_purchased", "Quantity"]].isna().all(axis=None)
+    assert (len(original), len(additions), phyt.sum()) == (
+        (3267, 13, 62) if wave == "2014-15" else (11447, 25, 0))
+    return served[~supplement]
 
 
 @pytest.mark.requires_s3
@@ -231,7 +261,7 @@ class TestOracle:
         raw["used"] = used.eq("Oui").fillna(False).astype(bool)
         raw["oui"] = answer.eq("Oui").fillna(False).astype(bool)
         raw["non"] = answer.eq("Non").fillna(False).astype(bool)
-        return served, raw
+        return _purchase_scope(served, raw, _slots(served, raw), "2017-18"), raw
 
 
     def test_one_farm_level_row_per_household_input(self, frames):
@@ -318,6 +348,11 @@ class TestOracle:
         farm.index = farm["i"].astype(str) + "|" + farm["input"].astype(str)
         got = farm["Unit_purchased"]
         want = agreed.reindex(farm.index)
+        # #2451 changes just the inferred purchase units. Account for
+        # precisely these 90 rows and prove every recorded unit underneath.
+        marked = farm["Derivation"].eq("Mali::plot_inputs::purchase-sac-as-kilogram").fillna(False)
+        assert marked.sum() == 90 and want[marked].eq("Sac").all() and got[marked].eq("Kg").all()
+        want = want.mask(marked, "Kg")
         assert (got.isna().to_numpy() == want.isna().to_numpy()).all()
         both = got.notna().to_numpy()
         assert both.any()
@@ -455,7 +490,8 @@ class TestOracle2014:
         coded = {(str(i), kind) for kind, column in PLOT_QUANTITY_2014.items()
                  for i in ids[pd.to_numeric(s2c[column], errors="coerce").isin(PLOT_CODES_2014)]}
         raw["coded_plot"] = [(str(i), str(k)) in coded for i, k in zip(raw["i"], raw["input"])]
-        return served, raw, _achat_by_plot(s2c, eaci14_i)
+        original = _purchase_scope(served, raw, self._slots(served, raw), "2014-15")
+        return original, raw, _achat_by_plot(s2c, eaci14_i)
 
     @staticmethod
     def _slots(served, raw):

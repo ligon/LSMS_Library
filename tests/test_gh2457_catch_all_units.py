@@ -403,16 +403,20 @@ def test_input_weights_keep_declarations_and_report_missing_contributions(kind):
     assert named[measure].sum() == pytest.approx(50 * share)
 
 
-@pytest.mark.parametrize('unit,want', [('Autre', 'none'), ('Other (Specify)', 'none'),
-                                       ('Basket', 'sold_unit')])
-def test_a_sale_in_a_catch_all_takes_no_inferred_weight(unit, want):
+@pytest.mark.parametrize('country,unit,want', [
+    ('Mali', 'Autre', 'none'), ('Mali', 'Other (Specify)', 'none'),
+    ('Mali', 'Basket', 'sold_unit'),
+    ('Senegal', 'Autre (à préciser)', 'none'),
+    ('Senegal', 'Sac (25 Kg)', 'sold_unit'),
+])
+def test_a_sale_in_a_catch_all_takes_no_inferred_weight(country, unit, want):
     """No served crop table carries the ``Expenditure`` this inference reads, so
     no sale has had an averaged weight; the guard keeps it so."""
     rows = [('2018', f'h{k}', 'Mil', u, q, e) for k in range(10)
             for u, q, e in (('Kg', 2., 200.), (unit, 1., 300.))]
     df = pd.DataFrame(rows, columns=['t', 'i', 'crop', 'u', 'Quantity', 'Expenditure'])
     df = df.assign(Unit_sold=df['u'], Quantity_sold=df['Quantity']).set_index(['t', 'i', 'crop'])
-    df.attrs['country'] = 'Mali'
+    df.attrs['country'] = country
     f = quiet(T.sold_kg_factors, df)
     at = (df['Unit_sold'] == unit).to_numpy()
     assert set(f.loc[at, 'KgFactorSoldSource']) == {want}
@@ -520,6 +524,11 @@ def test_the_served_table_averages_no_catch_all(country, table):
     assert not unclassified(country, set(units))
     if 'Unit_sold' in df:
         assert not unclassified(country, set(df['Unit_sold'].dropna().astype(str)))
+        if (country, table) == ('Senegal', 'crop_production'):
+            generic = df.Unit_sold.eq('Autre (à préciser)').fillna(False)
+            assert generic.sum() == 414
+            sold = quiet(T.sold_kg_factors, df)
+            assert sold.loc[generic, 'KgFactorSoldSource'].eq('none').all()
 
 
 @pytest.mark.requires_s3

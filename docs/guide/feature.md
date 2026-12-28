@@ -66,11 +66,12 @@ currency unit or a missing conversion factor prevented conversion to mass.
 A plot can be in both groups.
 **A `partial` total is a lower bound only where an omitted line was an
 application.** A seed line with no quantity can be a crop on which no seed
-was used. Uganda's `plot_inputs` keeps a seed line for every crop on the plot
-roster and does not carry the answer to "Did you use any seed or seedlings
-for this crop?". In 2011-12 to 2019-20, 7,337 of Uganda's 10,195 partial seed
-plots, and 9,905 of its 14,095 `none` seed plots, omit only lines the
-household answered "No". Nigeria has the same, much smaller: 2 of its 789
+was used. Uganda's `plot_inputs` keeps the seed line and records the
+crop's own use answer in `Applied` for each visit from 2011–12 through
+2019–20. Among 35,871 lines without a quantity, 35,075 have a No answer
+and count as nil. The 244 Yes and 552 unknown answers still count as
+omissions. A reported quantity that converts to kilograms still enters
+the total even when `Applied` is false. In Nigeria, 2 of its 789
 partial seed plots, and 230 of its 25,701 `none` seed plots, omit only lines
 the household said used no seed. Ethiopia's seed lines with no quantity are mostly tree crops (coffee,
 enset, chat, banana), which may be the same case; that is not established.
@@ -98,6 +99,34 @@ callers can explicitly choose `on='plot'`. The documented literal route
 (Ethiopia, Malawi and, since GH #1696, Mali, Niger and Burkina_Faso) also uses
 known country provenance retained on both inputs. The warning
 discloses omissions and does not recover missing rates.
+
+**Nigeria 2023–24 has two reference periods for input use.** Of the
+`2023Q3` rows, 1,514 amounts on 724 plots likely cover only the period
+since the last phone interview. The assignment is inferred from the survey
+routing and interview dates. Season totals, nitrogen and rates may omit
+use before that call. Select or exclude these amounts before calculating
+totals. Excluding them also removes the only non-seed amounts on those plots.
+
+```python
+import lsms_library as ll
+
+nga = ll.Country('Nigeria')
+inputs = nga.plot_inputs(waves=['2023Q3'])
+key = 'Nigeria::plot_inputs::w5-inputs-since-last-phone-call'
+short = inputs.Derivation.str.contains(key, regex=False, na=False)
+since_call = inputs.loc[short]
+other_inputs = inputs.loc[~short]
+answers = nga.derivation_inputs(key, wave='2023-24')
+```
+
+`answers` includes all 1,483 plots on the phone route, even those with no
+quantity. Prefilled answers do not establish earlier amounts. Seed rows
+come from the planting visit and keep their own coverage.
+
+The period flag stays on `plot_inputs`. Neither `nitrogen_kg` nor
+`fertilizer_rate` carries it forward. With the default conversions,
+`ll.transformations.nitrogen_kg(since_call)` gives 66.18 kg of nitrogen
+across nine plots. Eight of those plots contribute to application rates.
 
 In Malawi 2004–05 each rainy plot or dimba garden has its own identifier.
 The `season` column on `Country.plot_inputs()` becomes the `season` level
@@ -152,6 +181,40 @@ only the later pair of interviews as above, `Feature` warns and drops
 the two empty columns `Occupation` and `Industry`. Use the roster for
 the full set of people, including those with no recorded job.
 
+In **Burkina Faso, Mali and Niger**, the EHCVM covers the main and
+secondary jobs held over twelve months in 2018–19 and 2021–22.
+Both Burkina Faso samples are included. `vague` is the fieldwork
+phase. The two jobs can have different worker status and pay periods.
+Q39 and Q57 identify employees (codes 1–6). Q43 and Q58 give a salary
+in CFA francs (XOF) for **one** week, month, quarter or year. The
+2021–22 secondary salary label mentions annual income. The questionnaire
+asks for salary per stated period, so the table keeps that period.
+Bonuses, meals and benefits are separate questions and are excluded.
+
+```python
+ehcvm = ll.Feature('labor')(['Burkina_Faso', 'Mali', 'Niger'])
+employees = ehcvm.loc[ehcvm.EmploymentStatus.eq('employee')]
+monthly = employees.loc[employees.EarningsUnit.eq('Month')]
+monthly.groupby(['country', 't', 'job'], observed=True).Earnings.count()
+```
+
+Of 14,705 positive employee salaries, 14,704 have a pay period.
+One in Niger in 2021–22 lacks it. Only 18 of the 1,084 reported employee
+zeros have a period. Filter on the period and amount on the same job.
+
+- `no-answer` includes blanks and 3,208 salary answers of `9999`.
+  Treating that code as missing is an inference. All but one lack a
+  period. The period on the remaining Mali job is retained.
+- `not-asked` identifies jobs outside employee categories where the
+  salary question was skipped. `status-conflict` flags four amounts
+  without employee status. `Earnings` is blank in both cases.
+  To check the original codes and amounts, read the survey file with
+  `get_dataframe(..., missing_codes=False)`.
+- Nine Yes answers to the second-job question lack both status and pay.
+  One main job has only hours. Two Mali secondary jobs come from people
+  absent from the main file. The table keeps all these records. A person
+  without a recorded job has no row.
+
 Amounts are native to each survey. Ethiopia supplies `Currency='ETB'`.
 GhanaLSS and Uganda leave this column blank in a mixed result. The units
 and basis of pay can also differ. Uganda reports a set rate, and GhanaLSS
@@ -167,10 +230,14 @@ to identify the original currency.
 `interview_date` where available. In Ethiopia, 2018-19 dates come from
 household interviews. In 2021-22 the available dates come from the
 post-harvest visit to farm holders. Neither records the day of payment.
-Some dates fall outside fieldwork, and a missing date uses 1 January
-of the first year in the wave label. **Of the 2,030 positive wages in
-2021-22, 1,813 use the 2021 fallback, 213 use the 2022 rate and four use
-the 2014 rate** with the default lookup below.
+Some dates fall outside fieldwork. For 2021-22 only, the automatic
+lookup uses the annual 2022 fieldwork rate when a post-harvest date
+reads 2014. Of the 2,030 positive wages in that round, 1,813 lack a
+date and use the median interview date in the fieldwork window.
+Another 213 have a date in 2022. Four use the annual exception.
+All three routes currently give the 2022 rate. Check
+`fx.attrs['conversion'].get('annual_proxy')` for the number of affected
+rows, including rows without positive wages.
 
 ```python
 money = ['Earnings', 'OtherPay']
@@ -543,8 +610,8 @@ served as `strata`, because that is what each survey's design or files offer:
 | The file's own code, decoded by a library lookup | Burkina Faso 2014, to region x milieu labels (GH #1573); Nigeria 2023Q3 and 2024Q1, to the six geopolitical zones | `decoded-code` |
 | Nothing | Mali 2014-15 | `absent` |
 
-This table covers the cases measured for GH #812 and #1575, not every country. So
-`strata` identifies a stratum within one wave of one country. Do not compare or
+This table covers the cases measured for GH #812 and #1575. Check the source
+of `strata` within each wave and sample component. Do not compare or
 group on it across countries, and check before doing so across waves. Spelling
 differs too: EHCVM labels retain local suffixes, including `Urbain` or `Urbano`
 for urban and `Rural` for rural. Ethiopia appends `Urban` or `Rural` to the
@@ -552,6 +619,51 @@ region when the residence category is known. Where the
 label is a registered construction, `df.attrs['derivations']` names those
 countries, and `Country(c).derivations()` gives the rule and its evidence. Each
 country's `_/CONTENTS.org` records what its `strata` holds.
+
+#### Malawi’s retained panel and the 2010 sampling areas
+
+Malawi’s 2024–25 sample combines two sources. The 12,888 IHS6 interviews
+carry the district label in `strata`. On the IHS6 cover, a separate field
+named `strata` matches the district code as text except at Dzaleka camp,
+where all 386 interviews have `"999"` for district code `401`.
+
+IHS6 includes the 815 interviews also in the panel refreshment sample.
+The 1,948 retained panel interviews carry
+the panel’s six original region and urban/rural classes in `strata`.
+For the full panel, including the 815, use `ihps_strata` with `ihps_weight`.
+One wave tag cannot describe both sources.
+
+For retained interviews, `v` still identifies the 2010 enumeration area.
+To compare its labels with the household’s current cover labels, join
+only these interviews to the 2010 sample. The check on `v` requires one
+distinct set of labels per original area.
+
+```python
+import lsms_library as ll
+
+sample = ll.Country("Malawi").sample(waves=["2010-11", "2024-25"])
+area = ["Region", "District", "Rural"]
+base = sample.xs("2010-11", level="t")[["v", *area]].drop_duplicates()
+assert base["v"].is_unique and len(base) == 768
+
+current = sample.xs("2024-25", level="t")
+retained = current.loc[current["SampleComponent"].eq("IHPS")]
+paired = retained.join(base.set_index("v"), on="v", rsuffix="_2010", validate="many_to_one")
+origin = paired[[f"{c}_2010" for c in area]].set_axis(area, axis=1)
+assert len(paired) == 1_948 and paired["v"].nunique() == 51
+assert origin.notna().all().all() and paired[area].notna().all().all()
+changed = paired[area].ne(origin)
+print(changed.sum().to_dict())
+print(changed.any(axis=1).sum())
+```
+
+Region differs for 139 interviews, district for 455 and rural status for
+314. Some differ on more than one label. The 532 interviews with any
+difference do not give a count of moves or identify where a purchase
+took place. This comparison leaves `market=` and `cluster_features`
+unchanged. The latter covers only the 806 IHS6 areas in this wave.
+
+#### Reading a wave’s stratum tag
 
 Code can ask, wave by wave (GH #1577):
 
@@ -587,6 +699,62 @@ Read `strata` with `df.get('strata')` where a wave may serve nothing: for
 Mali 2014-15, whether a one-wave `sample()` frame has the column at all
 depends on what was built before it (absent on a cold call, all NA after an
 all-wave call; identically on the v0.17.0 base).
+
+### Source of a cluster location
+
+Check the source of a point before using the survey wave to date it.
+Uganda's 2005–06 cluster table draws its points from the 2009–10 file.
+The year field in that copy says 2009. The day of measurement is unknown.
+
+```python
+from lsms_library import Country, Feature
+
+wave = "2005-06"
+uganda = Country("Uganda")
+info = uganda.sampling[wave]["location"]
+assert info["linkage"] == "borrowed" and info["source_wave"] == "2009-10"
+assert info["source_period"] == "2009" and info["measurement_date"] == "unknown"
+
+rows = uganda.cluster_features(waves=[wave])
+assert rows.attrs["sampling"]["Uganda"][wave]["location"] == info
+borrowed = rows["Derivation"].fillna("").str.split("+").map(
+    lambda keys: info["derivation"] in keys
+)
+assert borrowed.sum() == 251
+
+stack = Feature("cluster_features")(["Uganda", "Nigeria"])
+visit = stack.attrs["sampling"]["Nigeria"]["2010Q3"]["location"]
+assert visit["linkage"] == "shared" and visit["shared_with"] == "2011Q1"
+```
+
+The records cover Burkina Faso, Ethiopia, Malawi, Mali, Niger, Nigeria,
+Tanzania and Uganda. A missing `location` block means the wave has no
+curated record. The four values of `linkage` describe the source used by
+`cluster_features`.
+
+| Linkage | Interpretation |
+|---|---|
+| `same-wave` | The release for this wave supplies the point. An earlier point may have been published again. |
+| `shared` | Two visits share a source file. `shared_with` gives the other visit. The membership of each cover can differ. |
+| `borrowed` | Another wave supplies the point. Match `derivation` against the row's `Derivation` keys. For example, the Burkina Faso carry applies to eligible panel rows only. |
+| `absent` | This wave serves no point in the cluster table. Administrative labels can still be present. |
+
+For a wave with a point source, `source_wave` identifies the release wave
+(the survey folder for paired visits). `source_period` records the span of
+source timestamps as `YYYY-MM/YYYY-MM` where available. Otherwise it gives
+the source year, the release's survey span, or `unknown`. Check the
+`measurement_date` separately. It is `unknown` where the file does not date
+the point and `varies` where timestamps differ across rows. For example,
+the points borrowed in Burkina Faso's 2021–22 panel have timestamps from
+September 2018 through August 2019. A repeated point cannot establish
+that a household stayed in place.
+
+The `concept` describes the assignment. An `enumeration-area` point
+represents a survey area. A `baseline-area` point represents a panel's
+area of origin. A `household-projection` uses household records to produce
+one cluster result. Read the `note` for a `mixed` assignment and the
+`locator` for the evidence. The record applies to the wave. Check both
+components on each row before treating a point as available.
 
 ### Error Handling
 
@@ -664,6 +832,7 @@ Most tables declared in a country's `data_scheme.yml` can be used with
 | `food_acquired`              | Food acquisition with units         |
 | `food_expenditures`          | Derived food spending               |
 | `shocks`                     | Household shocks and coping         |
+| [`private_transfers`](private-transfers.md) | Cash receipts and Uganda's cash or goods questions |
 | `individual_education`       | Educational attainment              |
 | `labor`                      | Jobs, pay periods and hours         |
 

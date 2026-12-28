@@ -2177,6 +2177,18 @@ point carry =Uganda::cluster_features::point-from-2009-10=; all 2,016 households
 behind them have an enumeration-area offset.  Equal points in 2005-06 and
 2009-10 are therefore no evidence that anyone stayed put.
 
+*Reading a point's source (GH #2236, 2026-12-27).*  The =location= record in
+=_/sampling.yml= travels on =cluster_features= at
+=attrs['sampling']['Uganda'][wave]['location']=. For 2005-06 it identifies
+the donor wave, the year in that file and the =Derivation= key of the
+affected rows. No measurement day is documented.
+
+Check that *both* components are present. The 2013-14 file has no partial
+pairs, yet 13 of the 707 cluster rows have just one component after
+agreement is checked separately for each. Another 74 have neither, leaving
+620 complete pairs. In 2019-20 all 825 rows are blank, including the
+unlocated singleton added under GH #1120 after the 824-row count below.
+
 * Harvest condition on =crop_production= (GH #323 / #637)
 
 ** The defect
@@ -9247,6 +9259,32 @@ Measured movement and tests: see the sweep ledger
 (=.coder/ledger/sweep-uganda-rulings-20261220.md=, U7);
 =tests/test_gh637_uganda_seed_reducer.py=.
 
+* Seed use on each crop and visit (GH #2252, 2026-12-27)
+
+The seed question discussed under GH #872 above is about the crop on
+this roster line. =plot_inputs= carries its answer as =Applied= on
+=Seed= rows. Visits A and B use =a4aq3= and =a4bq3= in 2011-12,
+=a4aq16= and =a4bq16= in 2013-14 and 2015-16, then =s4aq16= and
+=s4bq16= in 2018-19 and 2019-20. Codes 1 and 2 mean Yes and No.
+Other answers, non-seed rows and both earlier waves carry NA. A use
+answer alone admits no row. Keep the crop even if the answer is No.
+
+For a merged group the use answer requires agreement including blanks.
+Of the 147 repeated keys in these ten source rosters, two groups contain
+both Yes and No and 102 in 2018-19 have an answer beside a blank.
+All 104 remain unknown. The separate =Purchased= rule above still
+ignores blanks. On 6,942 plot visits the raw replies include both Yes and No.
+
+Of 35,871 retained lines without a quantity in these five waves,
+35,075 report No, 244 Yes and 552 have no agreed answer. The No lines
+count as nil in =seed_partial_plots=. Eleven visit B lines report No
+beside a positive quantity, five in 2013-14 and six in 2015-16. Keep
+both fields. The seven that convert still contribute to =Seed_kg=,
+and the four without a conversion count as nil under the same rule.
+The five waves now have 2,857 partial plots and 4,188 with no total
+and at least one omission. The 19,460 such plots in 2009-10 and
+2010-11 remain. No kilograms change.
+
 * plot_inputs: one planting reported in both visits (GH #1988, U4, 2026-12-20)
 
 Ruled by the maintainer, 2026-12-19: a planting reported in both visits is
@@ -9597,7 +9635,7 @@ a labelled container (median factor: Sack (100 kgs) 100, Sack (50 kgs) 50,
 Sack (120 kgs) 120, Basket (10 kg) 10, Basket (5 kg) 5; Kg 1 on 98.3% of its
 lines).
 
-*Not served, and counted* (raw lines -> served rows):
+*Counts before GH #2217* (raw lines to served rows, 2026-12-20).
 
 |                                                     |     7A |     7B |
 |-----------------------------------------------------+--------+--------|
@@ -9614,8 +9652,28 @@ code-less names are not mapped by name. Served with a sentinel: =u = 'Unknown'=
 on 816 / 745 rows (unit code 0, or a code outside =harvest_units=, chiefly Annex
 7's 74 "Gologolo (4 - 5 lts)", 71 lines), =condition = unknown_condition= on
 942 / 902 (code 0 or blank, single digits, and valid Annex 10 combinations the
-table lacks: 10, 15, 25, 30, 34). Adding those codes to the shared tables
-would move other waves' rows, so it is left as a follow-up.
+table lacked at that point, 10, 15, 25, 30, 34).
+
+*UNHS code supplements (GH #2217, 2026-12-27).* The three =unhs_2005_=
+tables in =categorical_mapping.org= apply to AGSEC7A and 7B only. The
+2005-06 Interviewer Manual gives the crop in Annex 9 (PDF p. 86). The
+single 7B line with code 850 and the written name Curry has a quantity
+and its own Q3d. It brings 7B to 11,474 served rows and 10,569 positive
+reports. Together the two visits now serve 22,188 rows.
+
+Annex 10 (PDF pp. 87–88) combines the condition digit with the state
+digit. The five codes above read as =green=, =green_grain=, =fresh_grain=,
+=dry_at_harvest= and =dry_at_harvest_in_pods=. This identifies 64 Q3c
+and 18 Q4b answers on 72 lines, as ten have both. Blank and zero codes
+retain their previous treatment.
+
+Annex 7 (PDF p. 84) calls unit 74 “Gologolo (4 - 5 lts)”. The served
+label =Gologolo (four to five litres)= keeps the range in words because
+the metric parser would take the last number as a fixed capacity.
+Of the 71 raw reports, one has no mapped crop. Of the 70 served, 67
+have a usable Q3d. The usual survey median supplies the remaining three,
+adding 393 kg across two existing household-crop totals. Curry adds one
+further total. The unit supplies no fixed sale weight.
 
 *Zeros.* 872 / 779 rows have =Quantity= 0, served as recorded ("IF NONE,
 WRITE 0"). LIMIT: 7A stores blanks as 0 -- its quantity and factor columns
@@ -10851,6 +10909,27 @@ damaged entries, not percentages: 31 of them are only 111, 113, 121, 122, 161, 1
 *Ordinary losses may be quantities too.*  Where the other uses leave part of the harvest (723 records with a loss,
 one unit throughout), the loss equals that part, to within 2%, as a quantity only in 186, as a percentage only in 95, either way in
 29 and neither way in 413.  Every form asks for a percentage, and =Percent= serves the answer as one.
+
+*Q16 answers above zero and at most one.*  The ordinary harvest records in AGSEC5A and AGSEC5B
+contain 250 such answers, counting each condition slot.  The values alone cannot tell us
+whether respondents meant fractions.  =Percent= keeps the answers as recorded.  Read the
+counts for each wave in =frame.attrs['crop_disposition_uses']['Uganda'][wave]['note']= on
+the =crop_disposition= frame.  These are counts for the full release, even on a subset.
+
+| Wave    | Visit A       | Visit B |
+|---------+---------------+---------|
+| 2009-10 |            44 |      46 |
+| 2010-11 |            18 |      22 |
+| 2011-12 |            15 |       3 |
+| 2013-14 |            51 |      17 |
+| 2015-16 |             9 |       5 |
+| 2018-19 | undistributed |      11 |
+| 2019-20 |             6 |       3 |
+
+In 2019-20 visit A, =s5aq16_1= and =s5aq16_2= refer to the two ordinary conditions.
+The [[https://microdata.worldbank.org/catalog/3902/data-dictionary/F10?file_name=AGSEC5A][released dictionary]] labels =s5aq16_11= and =s5aq16_21= as part harvest.  These separate
+5A1 follow-ups have 94 and 3 reported answers respectively, all zero.  They stay outside
+=crop_disposition= under GH #647.  Their relation to the ordinary records remains unresolved.
 
 *99999 in the 2010-11 visit-A seed question* (=a5aq15=, 28 records): served =coded=, with no quantity.  It
 is an unexplained code.  In support, not proof: the visit-B form (p. 17) tells the interviewer to write 99999

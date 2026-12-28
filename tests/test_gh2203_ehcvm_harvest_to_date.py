@@ -9,12 +9,14 @@ recorded.  The gate moved between the two EHCVM instruments: 2018-19 asks it at
 
 ``TestScripts`` and ``TestRegistry`` read no survey file.  ``TestOracle``
 (``requires_s3``) builds each wave and derives the expected rows from the s16c file
-itself, importing nothing from the country's ``_/``; it pins no count.
+itself. It checks the status even on rows with no quantity, and verifies
+the eight conflicting no-harvest answers in Niger 2021-22.
 """
 from __future__ import annotations
 
 import ast
 import warnings
+from collections import Counter
 from pathlib import Path
 
 import pandas as pd
@@ -44,6 +46,27 @@ def _literals(path):
     doc = tree.body[0]
     return {n.value for stmt in tree.body if stmt is not doc for n in ast.walk(stmt)
             if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+
+
+def test_status_distinguishes_no_harvest_from_unfinished_and_unlabelled():
+    from lsms_library.ehcvm import _serve_harvest_status
+
+    frame = pd.DataFrame({
+        "HarvestStatusCode": [1, 2, 2, 3, 3, None],
+        "finished": ["Oui", "Non", "Non", "Récolte nulle", "Récolte nulle", None],
+        "Quantity": [0., 4., None, 8., None, None],
+    })
+    late = _serve_harvest_status(frame, labelled_three=True)
+    assert late.HarvestStatusConflict.tolist() == [False, False, False, True, False, pd.NA]
+    assert late.HarvestStatusCode.tolist() == [1, 2, 2, 3, 3, pd.NA]
+    assert late.Quantity.equals(frame.Quantity)
+    with pytest.raises(ValueError, match="harvest status"):
+        _serve_harvest_status(frame, labelled_three=False)
+    frame.loc[[3, 4], "finished"] = ["3.0", "3"]
+    early = _serve_harvest_status(frame, labelled_three=False)
+    assert early.HarvestStatus.tolist() == ["Oui", "Non", "Non", pd.NA, pd.NA, pd.NA]
+    assert early.HarvestStatusConflict.iloc[3:].isna().all()
+    assert early.HarvestStatusCode.equals(late.HarvestStatusCode)
 
 
 class TestScripts:
@@ -89,7 +112,7 @@ class TestRegistry:
 
 @pytest.mark.requires_s3
 class TestOracle:
-    """Expected rows from the s16c file; no count is pinned."""
+    """Check the public rows against the s16c file."""
 
     @staticmethod
     def _keyed(df, key):
@@ -115,11 +138,64 @@ class TestOracle:
         g = pd.to_numeric(num[gate], errors="coerce")
         expected = crop & g.eq(2) & q.notna()
         return dict(country=country, wave=wave, key=key, gate=gate, served=served,
+                    renamed=(c.updated_ids or {}).get(wave, {}),
                     inputs=inputs, lab=lab, num=num, q=q, g=g, crop=crop, expected=expected)
 
     def test_the_label_non_is_code_2(self, cell):
         lab = cell["lab"][cell["gate"]].astype("string").str.strip()
         assert (lab.eq("Non").fillna(False).to_numpy() == cell["g"].eq(2).to_numpy()).all()
+
+    def test_status_even_when_quantity_is_blank(self, cell):
+        """Match the status and quantity together, including repeated amounts."""
+        from lsms_library.local_tools import format_id
+
+        df, num = cell["served"], cell["num"]
+        gate = cell["g"]
+        late = cell["wave"] == "2021-22"
+        have = cell["crop"] & gate.notna()
+        label = cell["lab"][cell["gate"]].astype("string").str.strip()
+        if not late:
+            assert label[gate == 3].isin(["3.0", "3"]).all()
+            label = label.mask(gate.eq(3))
+        sale = df["plot_id"].eq("Farm-level")
+        fields = ["HarvestStatusCode", "HarvestStatus", "HarvestStatusConflict"]
+        assert df.loc[sale, fields].isna().all().all()
+        observed = df[~sale]
+        assert len(observed) == have.sum()
+        prefix = "E_" if cell["country"] == "Niger" else ""
+        hh = prefix + num["grappe"].map(format_id) + "0" + num["menage"].map(
+            lambda x: format_id(x, zeropadding=2))
+        # The 2021-22 country result uses the reviewed IDs (#2425). Apply
+        # this once, including renames which do not signify a panel link.
+        hh = hh.map(lambda i: cell["renamed"].get(i, i))
+        plot = num["s16cq02"].map(format_id) + "_" + num["s16cq03"].map(format_id)
+        raw = pd.DataFrame({"i": hh, "plot_id": plot, "Quantity": cell["q"],
+                            "HarvestStatusCode": gate, "HarvestStatus": label})
+
+        def records(frame):
+            cols = ["i", "plot_id", "Quantity", "HarvestStatusCode", "HarvestStatus"]
+            values = frame[cols].astype(object)
+            return Counter(values.where(values.notna(), None).itertuples(index=False, name=None))
+
+        # Report a count only, so a failing assertion includes no household keys.
+        actual = records(observed)
+        source = records(raw[have])
+        unmatched = sum((source - actual).values()) + sum((actual - source).values())
+        assert unmatched == 0
+        if late:
+            # These observation tokens encode the original unfiltered position.
+            pos = observed.production_obs.str.rsplit(":", n=1).str[-1].astype(int)
+            assert pos.is_unique and set(pos) == set(have.to_numpy().nonzero()[0])
+            assert observed.HarvestStatusCode.tolist() == gate.iloc[pos].tolist()
+        marked = observed.HarvestStatusConflict
+        expected = (observed.HarvestStatus.eq("Récolte nulle") &
+                    observed.Quantity.gt(0).fillna(False))
+        assert marked.isna().equals(observed.HarvestStatus.isna())
+        assert marked.fillna(False).tolist() == expected.fillna(False).tolist()
+        assert marked.sum() == (8 if late else 0)
+        missing = observed.Quantity.isna()
+        assert (missing & observed.HarvestStatus.eq("Non")).sum() == (
+            have & gate.eq(2) & cell["q"].isna()).sum() > 0
 
     def test_every_unfinished_recorded_line_is_keyed_and_nothing_else(self, cell):
         keyed = self._keyed(cell["served"], cell["key"])

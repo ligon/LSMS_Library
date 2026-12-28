@@ -36,6 +36,7 @@ Variable map traced from MLI_EACI1.do (WB harmonised input section):
   pesticide: flag=s2cq26; pesticide qty/unit=s2cq29a/b, fungicide=s2cq29c/d,
         herbicide=s2cq29e/f, other=s2cq29g/h
   Purchased (organic): acquisition mode == 'Achat'; 'Manquant' -> NA.
+  household gifts (s2d): received?=s2dq05 qty=s2dq07a unit=s2dq07b value=s2dq07c
   household purchases (s2d): type=s2dq01 used?=s2dq02 bought?=s2dq08
         qty=s2dq09a unit=s2dq09b value=s2dq09c.  s2dq02 is "A utilisé
         [INTRANT]" and s2dq08 "A acheté certains intrants"; Purchased reads
@@ -55,7 +56,7 @@ import pandas as pd
 
 from lsms_library import missing_codes
 from lsms_library.local_tools import get_dataframe, to_parquet
-from mali import (FARM_LEVEL, _input_labels, _unit_labels, eaci14_i as mali_i,
+from mali import (FARM_LEVEL, _input_labels, _unit_labels, eaci14_i as mali_i, eaci_farm_gifts,
                   plot_inputs_finalize)
 
 WAVE = '2014-15'
@@ -212,7 +213,7 @@ pieces.append(_use_slot('inorganic_fertilizer', 's2cq21'))
 pieces.append(_use_slot('phytosanitary', 's2cq26'))
 
 # --- household input purchases (s2d): qty / unit / value per type; HOUSEHOLD grain ---
-s2d = get_dataframe('../Data/EACIS2D_p2.dta').copy()
+s2d, coded_gift = _read('../Data/EACIS2D_p2.dta')
 s2d['i'] = _hhid(s2d)
 # Map the (truncated) s2dq01 fertilizer-type label -> harmonize_input Code.
 _S2D_TYPE = {
@@ -353,6 +354,13 @@ farm = pd.DataFrame({
     'Improved': pd.NA,
     '_recorded_answer': (_did_not_buy & _applied_somewhere).to_numpy() | _no_answer,
 })
+# Q2D.01 truncates three crop-protection types to the same text. Keep the
+# general label for gifts. Leave the fertilizer purchase projection intact.
+s2d['input'] = s2d['input'].fillna(s2d['s2dq01'].astype('string').str.strip().map({
+    'Produits phytosanitaires': 'phytosanitary_gifts',
+    'Autres produits phytosani': 'other_phytosanitary',
+}))
+farm = eaci_farm_gifts(farm, s2d, WAVE, coded=coded_gift('s2dq07a') | coded_gift('s2dq07c'))
 df = pd.concat([df, farm], ignore_index=True)
 
 df = plot_inputs_finalize(df)

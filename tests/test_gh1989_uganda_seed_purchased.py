@@ -66,7 +66,7 @@ def test_a_no_survives_separately_from_missing():
                       'plotID': list(range(1, n + 1)), 'cropID': [crop] * n,
                       'a4aq11a': [2.0] * n, 'a4aq11b': [unit] * n,
                       'a4aq13': [1] * n, 'a4aq10': [1, 2, np.nan, 2, 7],
-                      'a4aq15': [np.nan] * n})
+                      'a4aq15': [np.nan] * n, 'a4aq3': [np.nan] * n})
     out = ug.plot_inputs_for_wave('2011-12', None, None, a, ug.INPUT_COLMAPS['2011-12'],
                                   source_refs={'seed': 'synthetic:4A'})
     got = out.reset_index().set_index('plot_id')['Purchased']

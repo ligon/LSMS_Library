@@ -516,6 +516,83 @@ class TestReleased:
         assert (len(rows), int(paid.notna().sum()), int(paid.eq(0).sum()), float(paid.sum()), int(nothing.sum()),
                 int(rows['Binding_status'].eq(AFTER_NO).sum())) == (COUNTS if role == ROLE else COUPON_COUNTS)[wave]
 
+    def test_2016_payments_after_no_before_and_after_corrections(self, served, country):
+        """GH #2006. A positive bill, a recorded zero and a missing bill are separate cases."""
+        wave = '2016-17'
+        rows = self._rows(served, country, wave, ROLE)
+        panel, cross = 'Panel/ag_mod_f_16.dta', 'Cross_Sectional/ag_mod_f.dta'
+        # Positive amounts in the file, then the subset after F04 No (including how
+        # many have positive quantity), then payments on all flagged public rows.
+        for path, qty, value, total, after_no, public in [
+            (panel, 'ag_f16a', 'ag_f19', (1668, 40_312_407), (1222, 31_108_555, 1218),
+             (1220, 31_097_055, 29, 4)),
+            (panel, 'ag_f26a', 'ag_f29', (37, 338_100), (31, 252_450, 31), (31, 252_450, 0, 0)),
+            (cross, 'ag_f07a', 'ag_f10', (6962, 166_789_497), (262, 3_005_172, 258),
+             (262, 3_047_130, 9, 1)),
+        ]:
+            raw = _raw(wave, path)
+            no, paid = raw.ag_f04.eq(2), raw[value].gt(0)
+            assert (paid.sum(), raw.loc[paid, value].sum()) == total
+            assert ((no & paid).sum(), raw.loc[no & paid, value].sum(),
+                    raw.loc[no & paid, qty].gt(0).sum()) == after_no
+            recorded = no & (raw[qty].notna() | raw[value].notna())
+            flagged = [rows[path, pos, qty] for pos in raw.index[recorded]]
+            assert all(not r.Purchased and r.Binding_status == AFTER_NO for r in flagged)
+            amounts = pd.Series([r.Value_purchased for r in flagged], dtype='Float64')
+            assert (amounts.gt(0).sum(), amounts.sum(), amounts.eq(0).sum(), amounts.isna().sum()) == public
+            # Two panel amounts count on the coupon rows. One cross-section
+            # amount was entered in thousands. None changes the F04 answer.
+            changed = pd.Series([r.Derivation for r in flagged]).value_counts().to_dict()
+            assert changed == {'ag_f16a': {REPEATED_KEY: 2}, 'ag_f26a': {}, 'ag_f07a': {SMALL_KEY: 1}}[qty]
+        third = [r for (path, _, field), r in rows.items() if path == panel and field == 'ag_f36a']
+        assert len(third) == 2
+        assert all(r.Binding_status == AFTER_NO and pd.isna(r.Value_purchased) for r in third)
+
+    def test_2016_panel_purchase_gate_by_input_and_visit(self):
+        """The two dates in the metadata do not identify the visit of a released F row."""
+        raw = _raw('2016-17', 'Panel/ag_mod_f_16.dta')
+        assert raw.ag_f04.value_counts().to_dict() == {1: 787, 2: 1752}
+        answers = raw.loc[raw.ag_f04.notna()]
+        assert answers.ag_f0c.notna().all()
+        assert not answers.duplicated(['y3_hhid', 'ag_f0c']).any()
+        assert raw.loc[raw.ag_f04.eq(2) & raw.ag_f19.gt(0), 'y3_hhid'].nunique() == 710
+        organic, details = raw.ag_f0c.eq(0), raw.ag_f16a.notna() | raw.ag_f19.notna()
+        for group, want in [(organic, (471, 0, 83, 1)), (~organic, (1281, 1253, 704, 333))]:
+            no, yes = group & raw.ag_f04.eq(2), group & raw.ag_f04.eq(1)
+            assert (no.sum(), (no & details).sum(), yes.sum(), (yes & ~details).sum()) == want
+        meta = _raw('2016-17', 'Panel/ag_meta_16.dta')
+        meta = meta.loc[meta.y3_hhid.isin(raw.y3_hhid)]
+        dates = pd.to_datetime(meta.ag_moduleF_start_date, format='%Y-%m-%d', errors='coerce')
+        n = dates.groupby(meta.y3_hhid).nunique().reindex(raw.y3_hhid.unique())
+        assert n.isna().sum() == 8
+        assert n.value_counts().to_dict() == {0: 18, 1: 407, 2: 1485}
+        cover = _raw('2016-17', 'Panel/hh_mod_a_filt_16.dta').set_index('y3_hhid')
+        assert cover.index.is_unique
+        matches = {}
+        for col in ('interviewdate_v1', 'interviewdate_v2'):
+            visit = pd.to_datetime(meta.y3_hhid.map(cover[col]), format='%Y-%m-%d', errors='coerce')
+            matches[col] = dates.eq(visit).groupby(meta.y3_hhid).any()
+        both = pd.DataFrame(matches).all(axis=1)
+        assert both.sum() == 1149
+        assert n.reindex(both.index)[both].eq(2).all()
+
+    def test_2016_cross_section_gate_by_module_f_date(self):
+        raw = _raw('2016-17', 'Cross_Sectional/ag_mod_f.dta')
+        assert raw.ag_f04.value_counts().to_dict() == {1: 6949, 2: 3609}
+        assert raw.loc[raw.ag_f04.notna(), 'ag_f0c'].notna().all()
+        raw = raw.loc[raw.ag_f04.isin([1, 2]) & raw.ag_f0c.ne(0)]
+        meta = _raw('2016-17', 'Cross_Sectional/ag_metadata.dta').set_index('case_id')
+        assert meta.index.is_unique
+        dates = pd.to_datetime(raw.case_id.map(meta.ag_moduleF_start_date), format='%Y-%m-%d')
+        assert dates.notna().all() and len(dates) == 8204
+        details = raw.ag_f07a.notna() | raw.ag_f10.notna()
+        assert dates.min() >= pd.Timestamp('2016-04-01') and dates.max() < pd.Timestamp('2017-06-01')
+        for period, want in [(dates < '2016-05-01', (212, 103, 107)),
+                             (dates.between('2016-05-01', '2016-10-31'), (3429, 169, 83)),
+                             (dates >= '2016-11-01', (4563, 0, 0))]:
+            assert (period.sum(), (period & raw.ag_f04.eq(2) & details).sum(),
+                    (period & raw.ag_f04.eq(1) & ~details).sum()) == want
+
     @pytest.mark.parametrize('role', [ROLE, COUPON])
     def test_purchase_rows_hold_nothing_else(self, served, role):
         rows = served[served['Carrier_role'].eq(role).fillna(False)]

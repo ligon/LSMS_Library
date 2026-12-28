@@ -34,6 +34,7 @@ Variable map traced from MLI_EACI2.do (WB harmonised input section):
         other-org flag=s7dq16 acq=s7dq20 qty/unit=s7dq21a/b
   pesticide: flag=s7dq27; pesticide qty/unit=s7dq30a1/a2, fungicide=
         s7dq30b1/b2, herbicide=s7dq30c1/c2, other=s7dq30d1/d2
+  gifts (s7b): received?=s7bq05 qty=s7bq07a unit=s7bq07b
   purchases (s7b): type=s7bq01 used?=s7bq02 bought?=s7bq08 qty=s7bq09a
         unit=s7bq09b value=s7bq09c.  s7bq02 is
         "Avez vous utilisé ..." and s7bq08 "Avez-vous acheté ..."; s7bq03a-
@@ -49,9 +50,9 @@ sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet
-from mali import (CROP_NA, FARM_LEVEL, _input_labels, _unit_labels, eaci17_i as mali_i,
+from mali import (CROP_NA, FARM_LEVEL, _input_labels, _unit_labels, eaci17_i as mali_i, eaci_farm_gifts,
                   plot_inputs_finalize)
-from mapping import _CROP_NA, _apply_tonne_code_rules
+from mapping import _CROP_NA, _apply_tonne_code_rules, _apply_sac_code_rules, _s7b_type
 
 WAVE = '2017-18'
 
@@ -180,33 +181,6 @@ s7b = get_dataframe('../Data/eaci17_s07bp2.dta').copy()
 s7b['i'] = _hhid(s7b)
 
 
-def _s7b_type(label):
-    s = str(label)
-    if 'Urée' in s:
-        return 'urea'
-    if 'DAP' in s:
-        return 'dap'
-    if 'NPK' in s:
-        return 'npk'
-    if s.startswith('Engrais inorganiques') or s.startswith('Autres engrais inorganiques'):
-        return 'other_inorganic'
-    if 'Fumure' in s:
-        return 'manure'
-    if 'Compost' in s:
-        return 'compost'
-    if s.startswith('Engrais organiques'):
-        return 'other_organic'
-    if 'Pesticides' in s:
-        return 'pesticide'
-    if 'Fongicides' in s:
-        return 'fungicide'
-    if 'Herbicides' in s:
-        return 'herbicide'
-    if 'phytosanitaires' in s:
-        return 'other_phytosanitary'
-    return pd.NA
-
-
 s7b['input'] = s7b['s7bq01'].astype('string').map(_s7b_type)
 purch = s7b[s7b['input'].notna()].copy()
 # The PURCHASE question, s7bq08 ("Avez-vous acheté certains des intrants de ce
@@ -303,6 +277,7 @@ farm = pd.DataFrame({
     'Improved': pd.NA,
     '_recorded_answer': (_did_not_buy & _applied_somewhere).to_numpy(),
 })
+farm = eaci_farm_gifts(farm, s7b, WAVE)
 df = pd.concat([df, farm], ignore_index=True)
 
 df = plot_inputs_finalize(df)
@@ -334,6 +309,10 @@ _on_farm = _keys['plot_id'].eq(FARM_LEVEL).to_numpy()
 _unit = _keys[['i', 'input']].astype(str).merge(
     _units, on=['i', 'input'], how='left', validate='many_to_one')['Unit_purchased']
 df['Unit_purchased'] = _unit.where(_on_farm).astype('string').to_numpy()
+
+# Both reported units now exist. Only positive answers originally coded
+# Sac qualify, so no earlier tonne decision can trigger this rule.
+df = _apply_sac_code_rules(df, s7b, s7d, s7c1, s11b)
 
 assert len(df) > 0, "plot_inputs 2017-18 produced no rows"
 assert df.index.is_unique, "Non-unique (t,i,plot,input,crop) in plot_inputs 2017-18"

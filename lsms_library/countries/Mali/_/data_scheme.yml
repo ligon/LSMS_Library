@@ -124,6 +124,24 @@ Data Scheme:
     FloorMissingCode:
       type: bool
       optional: true
+  private_transfers:
+    # Incoming money only. One numbered line per transfer or the household
+    # answer where there is no list. See CONTENTS.org and derivations.yml.
+    index: (t, i, asked, transfer_obs)
+    Received: bool
+    Response: str
+    Cash: float
+    InKind: {type: float, optional: true}
+    AmountPeriod: str
+    Origin: str
+    OriginCode: int
+    SenderRelationCode: int
+    Frequency: str
+    FrequencyCode: int
+    Scope: str
+    Question: str
+    Repeated: bool
+
   shocks:
     index: (t, i, Shock)
     AffectedIncome: bool
@@ -507,6 +525,9 @@ Data Scheme:
     Value_purchased:
       type: float
       optional: true
+    # GH #2391. EAC-I Farm-level s2d/s7b and EHCVM s16b use 05 for
+    # receipt, 07a/b for amount and unit. Only 2014-15 gives a value
+    # (s2dq07c). EAC-I retains a gift even without a purchase or plot.
     Received_as_gift:
       type: bool
       optional: true
@@ -515,6 +536,9 @@ Data Scheme:
       optional: true
     Unit_received_as_gift:
       type: str
+      optional: true
+    Value_received_as_gift:
+      type: float
       optional: true
     Input_native:
       type: str
@@ -622,16 +646,31 @@ Data Scheme:
     PersonDays: float
     Wage: float
     materialize: make
+  labor:
+    # Annual jobs from sections 4B and 4C. Keep the household roster keys.
+    index: (t, v, i, pid, job)
+    vague: int
+    JobScreen: str
+    EmploymentStatusCode: int
+    EmploymentStatus: str
+    Currency: str
+    EarningsBasis: str
+    Earnings: float
+    EarningsResponse: str
+    EarningsUnitCode: int
+    EarningsUnit: str
+
   people_last7days:
     # Per-individual 7-day activity / time-use, GAP 3b (parity loop).  One
     # row per (t, i, pid), mirroring Uganda's per-individual labor feature
     # so the six labor-gap countries match the one we already have.  The
     # REPORTED per-individual values the survey records, NOT any household
-    # roll-up (nb_members_working_age etc., which are transformations).  The
-    # individual labor/time-use module lives in the EACI waves only (2014-15
+    # roll-up (nb_members_working_age etc., which are transformations).
+    # This table serves the EACI waves only (2014-15
     # EACIIND_p1 s04 block; 2017-18 eaci17_s04p1 s4 block, merged with
-    # eaci17_s01p1 for age).  The EHCVM waves (2018-19, 2021-22) carry no
-    # individual labor module — deferred (the same wave split as plot_labor).
+    # eaci17_s01p1 for age). EHCVM section 4 is present in the later
+    # rounds. The annual jobs are served through labor above. Seven-day
+    # activity for these rounds remains outside this table.
     #
     # pid — the individual key, matching household_roster's pid (2014-15:
     #       grappe-menage-s01q00; 2017-18: grappe-exploitation-codeid).  v

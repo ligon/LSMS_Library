@@ -32,7 +32,7 @@ sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet, format_id
-from lsms_library.ehcvm import stamp_harvest_to_date
+from lsms_library.ehcvm import stamp_harvest_to_date, _serve_harvest_status
 from mapping import (HARVEST_TO_DATE_KEY, TIA_GRAIN_KEY, derive_tia_grain_kg,
                      tia_grain_rows)
 from niger import (i as niger_i, _crop_maps, _crop_labels, _unit_labels,
@@ -103,7 +103,9 @@ assert len(df) == len(finished) \
     and (df.index.get_level_values('plot_id') == line_plot.to_numpy()).all(), \
     'crop_production 2018-19: the shared tail moved a line'
 df['finished'] = finished.to_numpy()
-df = stamp_harvest_to_date(df, HARVEST_TO_DATE_KEY).drop(columns='finished')
+df['HarvestStatusCode'] = src_codes.loc[line, 's16cq10'].to_numpy()
+df = stamp_harvest_to_date(df, HARVEST_TO_DATE_KEY)
+df = _serve_harvest_status(df, labelled_three=False)
 
 assert df.index.is_unique, 'crop_production 2018-19 repeats a native harvest line'
 assert len(df) > 0, 'crop_production 2018-19 produced no rows'

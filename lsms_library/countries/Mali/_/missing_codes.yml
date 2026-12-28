@@ -143,6 +143,28 @@ decisions:
       - kind: documentation
         locator: "Mali/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
 
+  # Q2D.07 gifts. Decode before pooling lines, as for purchases below.
+  - file: 2014-15/Data/EACIS2D_p2.dta
+    variable: s2dq07a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2391, GH #2482 round rule. 118 lines report 9,999. On 97 the unit is Manquant, on 97 the value is 999,999."
+      - kind: documentation
+        locator: "Mali/_/CONTENTS.org, 2026-12-27 farm input gifts"
+  - file: 2014-15/Data/EACIS2D_p2.dta
+    variable: s2dq07c
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2391, GH #2482 round rule. 100 lines report 999,999. On 99 the unit is Manquant, on 97 the amount is 9,999."
+      - kind: documentation
+        locator: "Mali/_/CONTENTS.org, 2026-12-27 farm input gifts"
+
   # EAC-I 2014-15 household input purchases, s2d (GH #2214, ruling (c) and ruling 2,
   # maintainer 2026-12-22): blanked on each line before plot_inputs sums a
   # (household, input) pair's lines; until ruling 2 the masks were in the
@@ -291,3 +313,35 @@ decisions:
         locator: "GH #2482, maintainer's answer to question 47b, 2026-12-24: the 50 payments of 1 and 2 CFA are missing, in this variable only"
       - kind: mass-point
         locator: "1 on 30 and 2 on 20 lines of 19 households in 17 clusters, and nothing between them and 6.  Nine households have only 1s or only 2s on their whole form, seven others 1s beside 0s.  Eight of the 1s stand beside a quantity of 9999.  No document of the survey explains them"
+
+  # Section 4 salary only. Retain any reported pay period (GH #2275).
+  - file: 2018-19/Data/s04_me_mli2018.dta
+    variable: s04q43
+    codes: [9999]
+    meaning: missing
+    tier: B
+    pair: {variable: s04q43_unite, policy: keep}
+    evidence: &salary_2275
+      - kind: documentation
+        locator: "Mali/_/CONTENTS.org, EHCVM annual jobs (GH #2275), 27 December 2026 maintainer ruling on salary 9999"
+  - file: 2018-19/Data/s04_me_mli2018.dta
+    variable: s04q58
+    codes: [9999]
+    meaning: missing
+    tier: B
+    pair: {variable: s04q58_unite, policy: keep}
+    evidence: *salary_2275
+  - file: 2021-22/Data/s04b_me_mli2021.dta
+    variable: s04q43
+    codes: [9999]
+    meaning: missing
+    tier: B
+    pair: {variable: s04q43_unite, policy: keep}
+    evidence: *salary_2275
+  - file: 2021-22/Data/s04c_me_mli2021.dta
+    variable: s04q58
+    codes: [9999]
+    meaning: missing
+    tier: B
+    pair: {variable: s04q58_unite, policy: keep}
+    evidence: *salary_2275

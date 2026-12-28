@@ -8,9 +8,21 @@
 # "2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2139)" and
 # "2026-12-23 -- Sale value above harvest value: the comparable set (GH #2112)".
 sale-above-harvest:
+  # Keep the public set identifiers from GH #2139. The old units list
+  # works without codes. GH #2218 adds only like sizes on the A3 card.
   - name: ghs-w1-a3-unsized
     waves: ['2011Q1']
     units: [Kg, g, l]
+    sized_units:
+      Sack/Bag: [11, 12, 13, 14]
+      Basket: [21, 22, 23, 24]
+      Basin: [31, 32, 33, 34]
+      Bunch: [41, 42, 43]
+      Tuber: [51, 52, 53]
+      Bundle: [61, 62, 63]
+      Wheelbarrow: [71, 72, 73, 74]
+      Pick-up: [81, 82, 83]
+      Jerry Can: [91, 92, 93, 94, 95]
     conditions: not-recorded
     crops: all
     obs: all
@@ -25,13 +37,24 @@ sale-above-harvest:
       an error.  The served unit labels fold sizes (nigeria._canon_unit: the
       small, medium, big and extra-large sack become Sack/Bag, and likewise
       baskets, basins, bunches, tubers, bundles, pick-ups, wheelbarrows and
-      jerry cans), so an equal served label is not one unit.  The set holds
-      only the labels that come from ONE raw code in this wave, on both
-      sides: kilograms (1), grams (2) and litres (3).  No condition is
-      recorded and every line is on its plot (no Farm-level rows).
+      jerry cans). Kilograms (1), grams (2) and litres (3) each have one
+      code. The remaining 33 codes on the shared Q6b/Q11b card require
+      both the label and size to agree. No condition is recorded and
+      every line is on its plot (no Farm-level rows).
   - name: ghs-w2-a3-unsized
     waves: ['2013Q1']
     units: [Kg, g, l, cl, Mudu, Congo, Paint rubber, Milk cup, Cigarette cup, Tiya, Kobiowu]
+    sized_units:
+      Derica: [9, 10, 11]
+      Sack/Bag: [21, 22, 23, 24]
+      Basket: [25, 26, 27, 28]
+      Basin: [31, 32, 33, 34]
+      Bunch: [41, 42, 43]
+      Tuber: [51, 52, 53]
+      Bundle: [61, 62, 63]
+      Wheelbarrow: [71, 72, 73, 74]
+      Pick-up: [81, 82, 83]
+      Jerry Can: [91, 92, 93, 94, 95]
     conditions: not-recorded
     crops: all
     obs: all
@@ -41,8 +64,9 @@ sale-above-harvest:
       (sa3q11a / sa3q11b), as in W1 and with the same reference periods.  W2's
       card has more single-size units than W1's; the sized families fold
       under nigeria._canon_unit as in W1 (Derica's large, medium and small
-      become one label too).  The set holds only the labels that come from ONE
-      raw code in this wave, on both sides.
+      become one label too). The 36 size codes on Q6a2 and Q11b must
+      agree. W2 uses codes 21–24 for sacks, which W1 used for baskets.
+      Olodo appears only on sales.
 sale-value-above-harvest-value:
   - name: ghs-a3-q12-q18
     waves: ['2011Q1', '2013Q1']

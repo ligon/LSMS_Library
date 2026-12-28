@@ -58,6 +58,7 @@ HUNDREDFOLD = {('2013-14', 'Urea'): (7, 145600.0), ('2013-14', 'DAP'): (1, 6400.
                ('2015-16', 'Urea'): (19, 385834.0), ('2015-16', 'DAP'): (1, 4646.68),
                ('2015-16', 'NPS'): (56, 1272106.0), ('2018-19', 'DAP'): (4, 28320.0)}
 SEED_KEY = 'Ethiopia::plot_inputs::seed-payment-hundredfold'
+GRAMS_KEY = 'Ethiopia::plot_inputs::seed-purchase-grams-tenfold'
 # Seed payments of 2015-16 divided by 100: (holder, crop code, Birr as released).
 SEED_HUNDREDFOLD = {
     ('0103010020403201', 8, 10800.0), ('0401130050103201', 2, 66000.0), ('0401130050103201', 15, 2400.0),
@@ -177,6 +178,41 @@ def _planting():
 
 
 class TestSynthetic:
+
+    def test_only_corroborated_grams_are_scaled(self):
+        from lsms_library.derivations import records_for, resolve_callable
+
+        entry = records_for('Ethiopia', 'plot_inputs')[GRAMS_KEY]
+        infer = resolve_callable(entry.function)
+        with pytest.raises(ValueError, match='2011-12'):
+            resolve_callable(entry.inputs)(wave='2013-14')
+        base = dict(pp_s5q03=1, pp_s5q05_a=3, pp_s5q05_b=25,
+                    pp_s5q13=2, pp_s5q14_a=0, pp_s5q14_b=None,
+                    pp_s5q17=2, pp_s5q18_a=None, pp_s5q18_b=0,
+                    pp_s5q19_a=3, pp_s5q19_b=250)
+        positives = [base, dict(base, pp_s5q05_a=None, pp_s5q19_a=0),
+                     dict(base, pp_s5q05_a=0, pp_s5q19_a=None),
+                     dict(base, pp_s5q05_a=None, pp_s5q19_a=None)]
+        # Matching grams do not imply an equal purchase if another source
+        # contributed, the sourcing answers are unknown, or the kg differ.
+        exclusions = [
+            {k: answer} for k, answers in [('pp_s5q03', [None, 2]),
+                                          ('pp_s5q13', [None, 1]), ('pp_s5q17', [None, 1])]
+            for answer in answers
+        ] + [{k: 1} for k in ('pp_s5q14_a', 'pp_s5q14_b', 'pp_s5q18_a', 'pp_s5q18_b')] + [
+            {'pp_s5q05_a': None}, {'pp_s5q19_a': 4}, {'pp_s5q19_b': None},
+            {'pp_s5q05_b': None}, {'pp_s5q19_b': 25}, {'pp_s5q19_b': 249},
+            {'pp_s5q05_b': 0, 'pp_s5q19_b': 0}, {'pp_s5q05_b': 100, 'pp_s5q19_b': 1000},
+            {'pp_s5q05_b': 2.5, 'pp_s5q19_b': 25},
+        ]
+        raw = pd.DataFrame(positives + [dict(base, **r) for r in exclusions], dtype='Float64')
+        raw.index += 100
+        before = raw.copy()
+        result = infer(raw)
+        assert result.index.equals(raw.index)
+        assert result.iloc[:4].tolist() == [3.25, 0.25, 0.25, 0.25]
+        assert result.iloc[4:].isna().all()
+        pd.testing.assert_frame_equal(raw, before)
 
     @pytest.mark.parametrize('lines,want', [
         ([(1, 5.0, 60.0)], 60.0),
@@ -452,6 +488,32 @@ def _seed_totals(wave, labels):
     return x.dropna(subset=['j']).groupby(['i', 'j']).agg({'kg': total, 'Birr': total, 'no': 'any'})
 
 
+def _seed_gram_lines(labels):
+    """Independently select #2432 purchases from the two amounts and three source answers."""
+    from lsms_library.local_tools import format_id
+
+    raw = _raw('2011-12', 5)
+    b, u = raw.pp_s5q05_b, raw.pp_s5q19_b
+    ten = b.gt(0) & u.eq(10 * b)
+    same = ten & raw.pp_s5q05_a.fillna(0).eq(raw.pp_s5q19_a.fillna(0))
+    assert (ten.sum(), same.sum()) == (1052, 1030)
+    assert b[same].isin(range(1, 100)).all() and raw.pp_s5q03[same].eq(1).all()
+    other = raw[['pp_s5q14_a', 'pp_s5q14_b', 'pp_s5q18_a', 'pp_s5q18_b']].max(axis=1).gt(0)
+    yes = raw.pp_s5q13.eq(1) | raw.pp_s5q17.eq(1)
+    no = raw.pp_s5q13.eq(2) & raw.pp_s5q17.eq(2)
+    assert (other[same].sum(), (yes & ~other & same).sum(), (~yes & ~no & same).sum()) == (16, 17, 35)
+    crop = raw.crop_code.map(labels)
+    eligible = same & no & ~other
+    assert eligible.sum() == 962 and crop[eligible].isna().sum() == 2
+    take = eligible & crop.notna()
+    lines = raw[take].copy()
+    lines.index = pd.MultiIndex.from_arrays(
+        [['2011-12'] * len(lines), lines.household_id.map(format_id), _plot(lines),
+         ['Seed'] * len(lines), crop[take]], names=['t', 'i', 'plot_id', 'input', 'j'])
+    assert lines.index.is_unique and len(lines) == 960
+    return lines.sort_index()
+
+
 def _expected(wave, labels):
     """{(plot_id, input, j): Birr} of every payment that has a served row to sit on."""
     out = {}
@@ -581,6 +643,12 @@ class TestReleased:
         # Every household and crop: what the seed rows add up to is what section 5 adds up to.
         raw = _seed_totals(wave, crop_labels[wave])
         rows = built[wave].xs('Seed', level='input')
+        if wave == '2011-12':
+            # Reverse only the independently identified gram adjustment and
+            # require the same household totals as before the correction.
+            original = _seed_gram_lines(crop_labels[wave]).droplevel('input')
+            rows = rows.copy()
+            rows.loc[original.index, 'Quantity_purchased'] -= original.pp_s5q05_b * 9 / 1000
         got = rows.astype({'Quantity_purchased': float, 'Value_purchased': float}).groupby(['i', 'j'])[
             ['Quantity_purchased', 'Value_purchased']].sum(min_count=1).set_axis(['kg', 'Birr'], axis=1)
         both = raw.join(got, how='outer', lsuffix='_file', rsuffix='_served')
@@ -633,13 +701,42 @@ class TestReleased:
         assert bought.all()
 
     def test_the_divided_payments(self, served):
-        assert set(served['Derivation'].dropna()) == {KEY, SEED_KEY}
+        assert set(served['Derivation'].dropna()) == {KEY, SEED_KEY, GRAMS_KEY}
         keyed = served[served['Derivation'].eq(KEY).fillna(False)]
         n = keyed.groupby(['t', 'input'])['Value_purchased'].agg(['size', 'sum'])
         assert {k: (v['size'], round(float(v['sum']) * 100, 2)) for k, v in n.iterrows()} == HUNDREDFOLD
         flat = served.reset_index()
         flat = dict(zip(zip(flat['t'], flat['input'], flat['plot_id']), flat['Value_purchased']))
         assert {k: float(flat[k]) for k in LEFT} == LEFT
+
+    def test_corrected_seed_purchases_and_their_original_answers(self, served, crop_labels):
+        import lsms_library as ll
+        from lsms_library.derivations import records_for, resolve_callable
+
+        raw = _seed_gram_lines(crop_labels['2011-12'])
+        blanks = raw[['pp_s5q05_a', 'pp_s5q19_a']].isna().sum(axis=1)
+        assert blanks.value_counts().to_dict() == {0: 875, 1: 43, 2: 42}
+        keyed = served[served.Derivation.eq(GRAMS_KEY).fillna(False)]
+        keyed = keyed.reset_index().set_index(list(raw.index.names)).sort_index()
+        assert keyed.index.equals(raw.index) and keyed.Purchased.fillna(False).all()
+        assert served.attrs['derivations']['Ethiopia'][GRAMS_KEY]['rows'] == 960
+        before = raw.pp_s5q05_a.fillna(0) + raw.pp_s5q05_b / 1000
+        use = raw.pp_s5q19_a.fillna(0) + raw.pp_s5q19_b / 1000
+        assert np.allclose(keyed.Quantity_purchased, use)
+        assert np.allclose(keyed.Quantity, use)
+        assert np.allclose(keyed.Value_purchased.to_numpy(float), raw.pp_s5q08, equal_nan=True)
+        assert (keyed.Quantity_purchased - before).sum() == pytest.approx(422.685)
+
+        inputs = ll.Country('Ethiopia').derivation_inputs(GRAMS_KEY)
+        assert inputs.index.equals(raw.index)
+        for suffix in ('03', '05_a', '05_b', '13', '14_a', '14_b', '17', '18_a', '18_b', '19_a', '19_b'):
+            col = 'pp_s5q' + suffix
+            assert inputs[col].equals(raw[col])
+        for col in ('household_id', 'holder_id', 'parcel_id', 'field_id', 'crop_code'):
+            assert inputs[col].equals(raw[col])
+        fn = records_for('Ethiopia', 'plot_inputs')[GRAMS_KEY].function
+        assert np.allclose(resolve_callable(fn)(inputs), keyed.Quantity_purchased)
+        assert np.allclose(inputs.Quantity_purchased, keyed.Quantity_purchased)
 
     @pytest.mark.parametrize('wave', ['2013-14', '2015-16', '2018-19'])
     def test_the_registry_gives_back_the_recorded_payments(self, served, wave):
@@ -664,7 +761,7 @@ class TestReleased:
         assert keyed['Value_purchased'].reindex(lines.index).ge(lines['Value_purchased'] - 1e-6).all()
 
     def test_the_seed_rule_on_the_other_waves(self):
-        # Listed in CONTENTS.org, not divided.  (2011-12 waits for #2432.)
+        # Listed in CONTENTS.org. W1 has its own diagnostic after #2432.
         eth, named = _module(), {}
         for wave in WAVES[1:]:
             s5 = _raw(wave, 5)

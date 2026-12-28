@@ -234,6 +234,11 @@ class _Reports:
             rung[fill] = factors["KgFactorSource"].to_numpy()[fill]
             source[fill] = "price_equivalent"
             source[rung == "metric"] = "declared"
+            # Ledger 2484 §4. Retain the release wave in iu_rung.
+            if "kg_source_wave" in factors:
+                borrowed = rung == "published"
+                source[borrowed] = "borrowed"
+                rung[borrowed] = "published/" + factors["kg_source_wave"].to_numpy()[borrowed]
             with np.errstate(over="ignore", invalid="ignore"):
                 amount[fill] = self.quantity[rows][fill] * factors["kg_per_unit"].to_numpy()[fill]
 
@@ -271,7 +276,7 @@ def annotate_food(df, *, unit_kg=None, no_kg=None, serve_waves=None, allow_infer
     mass remains visible in Quantity_kg. A survey total for a local measure
     is already the whole line's kg, including when the native unit is unknown.
     Otherwise use country declarations and, if enabled, the existing per-row
-    price ladder. A no_kg cell vetoes the latter only (#1042).
+    price ladder or selected back-ups. A no_kg cell vetoes inference (#1042).
 
     Quantity_iu_se is in levels, zero for a definition conditional on the code
     and missing when the evidence gives no standard error. iu_rung identifies

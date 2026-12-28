@@ -427,8 +427,10 @@ W5 PP pp. 77-97 and PH pp. 65-85.
   2012Q3 and three more of 2013Q1 in grams.  The parts sum to it at every visit.
 - The CSV files are read for W3 and W4, as =food_acquired= does.  The =.dta= twins hold the
   same numbers as 32-bit floats (0.02 reads as 0.019999999552965164).
-- =nigeria.food_conversion_table= leaves out the W3 table's metric rows, so =food_acquired=
-  has no =Quantity_kg= on them.  The table has one for every metric food served here but one
+- =nigeria.food_conversion_table= handles containers.  Since GH #2444
+  =food_acquired= purchases and =food_consumed= share the separate metric
+  checks in =nigeria.food_metric_match=.  The W3 table has a control for
+  every metric food served here but one
   (2015Q3, 140052, a litre of item 101, which gets no kilograms), at 1,
   0.001, 1 and 0.01 in every zone, and that is what =food_consumed= serves.
 - *Wave 2's kilograms.*  =food_conv_w2pp.csv= and =food_conv_w2ph.csv= have no metric rows at
@@ -941,6 +943,48 @@ estimate" below.  The quantity-mode split was run first and is disclosed in
 that key's assumptions; the food side's below-one-container rule is NOT
 applied on the crop side.]
 
+* food_acquired metric purchases (GH #2444, 2026-12-27)
+
+In W2 and W3, Q3a and Q3b give the amount bought and its unit.  Q4 is
+the bill for that purchase.  Q5 records how much the household ate from
+purchases, with its own unit, in =food_consumed=.  Use the Q3 amount for
+the buyer's unit value.  A missing or zero bill leaves the purchase amount
+intact.  Own production and gifts keep their earlier acquisition treatment.
+
+| Visit  | Positive metric bills | With kg | Positive Q3 with kg and no positive bill |
+|--------+-----------------------+---------+-----------------------------------------|
+| 2012Q3 |                41,742 |  41,736 |                                      66 |
+| 2013Q1 |                43,762 |  43,753 |                                      38 |
+| 2015Q3 |                18,508 |  18,505 |                                       9 |
+| 2016Q1 |                16,419 |  16,415 |                                      11 |
+
+The 120,533 converted purchases include 85 blank bills and 39 zero bills.
+Of the positive metric bills, 22 still have no =Quantity_kg=.
+
+- W2 has ten blank Q3 amounts and five 2012Q3 answers of 999, a missing
+  code (GH #2161).  The two W2 tables contain no metric rows.  The purchase
+  uses the unit's own scale (=metric-unit=).
+- W3 requires the released table's item and Q3 unit in the household's
+  zone (=conversion-table=).  All 224 metric pairs are unique.  Each
+  national factor and all six zone factors agree with the unit scale at
+  their stored precision (float64 and float32 respectively).  Seven
+  purchases have no listed pair.  In 2015Q3 they are litres of items 30
+  and 121 and grams of 152.  In 2016Q1 they are litres of 25, 28 and 42
+  and grams of 11.  These differ from the one missing Q5 pair above.
+
+Codes 1–4 give 1, 0.001, 1 and 0.01 kg per kg, gram, litre and centilitre.
+Here 1 litre counts as 1 kg.  W1 code 4 means millilitres.  For the
+original Q3 and Q4 answers, =kg_per_unit=, =KgFactorSource= and W3
+controls, pass the row's =Derivation= key to =Country.derivation_inputs=.
+The two keys are =Nigeria::food_acquired::w2-metric-unit= and
+=Nigeria::food_acquired::w3-metric-unit=.
+
+Keep =Derivation= when passing a frame to the kilogram estimators.  The
+keys identify a restatement of the metric amount.  Counting it again as
+an independent weight would change price estimates even in other rounds.
+The estimators still use the label and respect =volume_as_mass=False=,
+which allows price inference for volumes.  Metrology keeps litres.
+
 * food_acquired: the World Bank's own W2 / W3 food conversion tables (GH #1502, 2026-11-13)
 
 /Ruling (@ligon, 2026-11-12, "Wire W2 and W3")/: serve the World Bank's own W2
@@ -959,9 +1003,10 @@ served =u=:
 | =2015-16/Data/food_conv_w3.dta= (1,029 rows) | 2015Q3, 2016Q1 | =item_cd=, =unit_cd=, =unit_other= (code 900 only) | kg (or l) per unit, =conv_national= and six zone columns, a =note= |
 
 - The W2 tables cover only the non-metric codes 5-16; W3's metric rows are
-  controls (Kg 1, g 0.001, l 1, cl 0.01).  *Metric codes 1-4 are not read
-  from any table*: they keep the label rung (#1452's =_EXACT_METRIC_LABELS=,
-  the #1035 litre decision).
+  controls (Kg 1, g 0.001, l 1, cl 0.01).  Under #1502 metric codes 1–4
+  kept only the label rung (#1452's =_EXACT_METRIC_LABELS=, the #1035
+  litre decision).  GH #2444 above adds purchase totals while preserving
+  that estimation rule.
 - *W2 PP's own documentation does not survive*: the World Bank catalog
   describes 385 cases keyed =nsu_cd=, the held file has 417 keyed =s7bq2b=,
   and only the PH file's =g_cl= is documented (catalog 1952 V3262: 0
@@ -7296,6 +7341,47 @@ them.  Under =LSMS_QUANTITY_STRICT=1= this screen would fail =2011Q1= and
 =2013Q1=, but both rounds already raise on another Site Q report, so neither
 newly raises (measured at head, node step =a5-h1=).
 
+* 2026-12-27 -- W1/W2 A3 container codes on harvest and sale (GH #2218)
+
+The 2026-12-20 entry said “They stay uncheckable.” The 27 December
+decision now admits the same-size pairs. =crop_production= carries two
+optional integers on each W1 and W2 plot-crop line, aligned with the
+existing =production_obs= including the six W1 lines with blank =cropid=.
+=harvest_unit_code= is W1 =sa3q6b= or W2 =sa3q6a2=. =sold_unit_code= is
+=sa3q11b=, the main buyer's unit. W1's variable label says “(11a)” but
+the value labels match the harvest card exactly (#824).
+
+*Compare within the wave.* The W1 card has 36 entries and W2 has 48.
+Code 21 is a basket in W1 and a sack in W2. The base labels =u= and
+=Unit_sold= still fold together several sizes. An unlisted answer keeps
+its number only in the code column. W1 harvest has eleven 5s and one 0
+with =u= Unknown. W2 sale has one 50 with =Unit_sold= blank. This is
+why 3,497 W2 sale codes yield 3,496 labels. An answer survives even if
+the amount beside it is blank.
+
+| round  | harvest codes | sale codes | without Q6 amount | without Q11 amount |
+|--------+---------------+------------+-------------------+--------------------|
+| 2011Q1 |         9,918 |      3,582 |                 6 |                  3 |
+| 2013Q1 |         9,925 |      3,497 |                 9 |                  2 |
+
+*The read-time comparison.* The original =ghs-w1-a3-unsized= and
+=ghs-w2-a3-unsized= identifiers remain. Their =units= lists still work on
+a projection without the codes. For any label in =sized_units=, the two
+codes must both belong to its list and agree. This adds 1,242 and 2,266
+pairs, with 17 and 29 more flags. A positive receipt is not required.
+
+| round  | judged | above | above twice | all unit mismatches | different sizes under one label |
+|--------+--------+-------+-------------+---------------------+---------------------------------|
+| 2011Q1 |  3,446 |   108 |          72 |                 106 |                              28 |
+| 2013Q1 |  3,317 |    60 |          32 |                 161 |                              33 |
+
+The 61 unequal-size pairs stay out, including eight that would appear
+above the harvest using labels alone. The timing caveat still applies.
+Q6 asks about harvest since the planting interview. Q9 asks about sales
+since harvest without fixing the same dates. A flag warrants review.
+The code columns have no role in Q12/Q18, kg estimates, price calculations
+or W3–W5 household sales. Neither code is a weight.
+
 * 2026-12-23 -- Sale value above harvest value: the comparable set (GH #2112)
 
 A second report-only screen on =_/comparable_sets.yml=, beside the sale
@@ -8345,7 +8431,7 @@ and 40095 "CHICKEN DROPPING", which are organic, and 110113 "201010", which
 reads like an NPK grade.  All are served as Other Inorganic Fertilizer, as
 recorded (GH #2390).
 
-*Not read or not served* (filed as GH #2390, not for this change).  The amounts
+*At the time of #2373* (see the #2390 update below).  The amounts
 paid (=s11dq19=, =s11dq29=): Nigeria's =plot_inputs= has no =Value_purchased=
 column.  W3's e-wallet subsidy channel (=s11dq5b= type, =s11dq5c1= /
 =s11dq5c2= quantity and unit; 65 answers, 43 NPK and 21 urea) and W3's
@@ -8366,6 +8452,70 @@ input.  The script names each W1-W3 fertilizer file as a string literal
 (=_fert_file=), because the hash takes a source's DVC sidecar only from a
 literal; built from =FERT_LONG_SOURCES=, the three =sect11d= files had left the
 hash.  Tests: =tests/test_gh2373_nigeria_fertilizer_channels.py=.
+
+* 2026-12-27 -- plot_inputs, Fertilizer purchases (GH #2390)
+
+The 2026-12-27 rulings add purchase units and bills to fertilizer rows
+in W1–W3.  =Quantity= and =u= describe use.  =Quantity_purchased= and
+=Unit_purchased= describe the purchased part.  Check both units before
+comparing the amounts.  =Value_purchased= is the reported bill in naira,
+including zero.  It excludes transport, loan terms and the hypothetical
+price without subsidy.  Keep the 99s, low prices and written grades
+described under #2373 as reported.  No product was recoded by its text.
+
+| Planting quarter | Type, quantity and bill from first source | Second source | Complete ordinary bills | Paired bills summed | Incomplete pairs |
+|------------------+------------------------------------------+---------------+-------------------------+---------------------+------------------|
+| 2010Q3           | Q14, Q15, Q18                            | Q25, Q26, Q29 |                    2039 |                  51 |                2 |
+| 2012Q3           | Q15, Q16, Q19                            | Q27, Q28, Q29 |                    2024 |                  12 |                1 |
+| 2015Q3           | Q15, Q16a/b, Q19                         | Q27, Q28a/b, Q29 |                 2039 |                   7 |                0 |
+
+*The question fixes the unit in W1–W2.*  The amount is in kg.  W1 Q29's
+variable label says "Amount paid for transportaion of [SEED]purchased
+from [SECOND SOURCE](NAIRA)".  The agriculture form pp. 17–18 places
+transport at Q27 and the second fertilizer purchase value at Q29.
+We follow the form.  Fourteen W1 bills and one W2 bill have a type but no
+usable purchase quantity.  The payment survives without inferring kg or
+a purchase quantity.  W1's 999 rule on Q15 still applies (#2161).
+
+*A complete payment total needs both answers.*  The key
+=Nigeria::plot_inputs::fertilizer-payment-sum= marks the 70 complete sums
+where the first and second sources supplied the same type on a plot.
+=derivation_inputs= returns all 73 pairs and =complete=, so the three
+partial bills with blank totals can be inspected.  The other wholly
+unanswered bills stay blank.  Six payment answers lack both a type and
+a usable quantity (five W1, one W2).  They have no row to attach to.
+These six are outside the register of positive amounts missing a type.
+
+*W3 has two additional purchase blocks.*  Both commercial screens exclude
+the e-wallet subsidy (harvest form pp. 24–25, Q12 and Q24).  On 64 rows
+=s11dq5b= identifies 43 NPK and 21 urea purchases used on the plot.
+=s11dq5c1= and =s11dq5c2= record 4,395 kg in total, and =s11dq5d= gives
+the payment including one zero.  Q5e is hypothetical.  =input_obs= is
+=row:<source fingerprint>:<zero-based row>/field:s11dq5c1=.  Of 65
+e-wallet plots, 18 also give a first ordinary purchase.  Eight have the
+same type, four agree on amount and unit, three also agree on payment.
+We keep both reports.  One e-wallet purchase lacks a type.  Together
+with #2373's 17 cases this gives 10, 5 and 3 untyped positive answers.
+The build warns and =derivation_inputs= for
+=Nigeria::plot_inputs::fertilizer-untyped-not-served= returns them.
+
+The #2373 entry said "W3 organic rows serve =Purchased= NA."  This
+described the Q37 block.  One composite-manure purchase in the ordinary
+block already had =Purchased= true.  Q38a now gives 239 further positives
+and 1,045 explicit zeros, served as true and false respectively.  Q38b
+records 234 kg units and five gram units.  Q39 gives 225 positive bills
+and 14 zeros.  No unit or bill accompanies the 1,045 zero quantities.
+Q41 is transport.  One purchase differs in unit from use and four exceed
+use in the same unit.
+
+*Do not sum across units.*  Five ordinary W3 records mix units of use.
+The existing rule keeps the largest numeric amount and its unit.  One
+urea row thus carries use in grams and a purchase in kg.  The #2373 NPK
+example above has grams on both sides, with 2,000 g from a nonpurchase
+channel and 1,000 g purchased giving 3,000 g of use.  Folding the subsidy
+into ordinary purchases would mix grams and kg on one line.  W4 and W5
+have household purchase records with no allocation here to a plot.
+No seed, chemical or traction costs enter these fertilizer bills.
 
 * 2026-12-23 -- A seed line whose =s11eq3= says yes stays (GH #2273 review)
 
@@ -8553,6 +8703,42 @@ fishing in 2019Q1, and livestock not kept in 2023Q3.
 - *Periods the design note left =unstated=.*  The printed forms state them, so they are served: 2015Q3's Section 11A
   ("since the beginning of the agricultural season", =current_season=, no year), 2018Q3's and 2023Q3's land item
   (=current_season=) and the livestock and fishing items of those two waves (=12_months=).
+
+* 2026-12-27 -- plot_inputs, 2023-24 input use (GH #2435)
+
+The harvest file =secta11c2_harvestw5= v02 has two sets of use answers,
+both served at =2023Q3=.  Some =m= labels say "2018/2019 agricultural
+season".  The #2373 ledger says "They are not read, which is right."
+This reading misses current interviews.  Of 6,041 plots, 1,483 in 814
+households answered all eight =m= screens (Q1, 3, 5, 11, 14, 19, 20 and
+21) and none of the ordinary screens.  They are precisely the study plots
+whose last interview was later than planting (the #2005 date check).
+The other 4,558 include two enrolled plots with ordinary answers, seven
+reported non-seed quantities and zeros in Q17m and Q18m for spending.
+Neither =mm_plot= nor the presence of any =m= answer identifies the route.
+
+*The shorter reference period is inferred.*  The Basic Information Document
+§5.1 p. 40 names 11C2 and the last completed interview including calls.
+The form pp. 10–13 and manual pp. 90–93 give no crosswalk to these fields.
+Median gaps are 63 days on the =m= route and 188 on the ordinary route.
+Of 964 Yes prefills for inorganic fertilizer on the former, 619 answer No
+in Q5m.  The prefills establish no earlier quantity.  Season totals,
+including nitrogen and rates, may omit use before the last phone call.
+
+The 1,514 rows on 724 plots carry
+=Nigeria::plot_inputs::w5-inputs-since-last-phone-call= in =Derivation=.
+They comprise 390 herbicide, 176 pesticide, 268 NPK, 229 urea, two other
+inorganic, 257 organic and 192 traction records (own plus rented days).
+No earlier quantity is added.  The seed module is separate.
+=derivation_inputs= with this key returns all 1,483 plots, including the
+26 with machinery use alone, their original unit codes and prefills.
+
+Filter on =Derivation= before calculating nitrogen or rates.  The outputs
+do not carry the period flag.  At the default shares, six NPK quantities
+(300 kg at 17%) and three urea quantities (33 kg at 46%) contribute
+66.18 kg of nitrogen across nine plots, eight with a rate.  Two additional
+Site Q flags are for large NPK amounts in =Sack/Bag= and contribute no
+kilograms under the default conversion.
 
 * 2026-12-24 -- plot_labor: 2023-24 hired labour is served, alone (GH #2005)
 

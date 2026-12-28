@@ -18,7 +18,7 @@ import pytest
 from lsms_library import crop_valuation as V
 from lsms_library import ethiopia_gross_output as G
 
-W4, W5 = '2018-19', '2021-22'
+W2, W3, W4, W5 = '2013-14', '2015-16', '2018-19', '2021-22'
 FACTORS = pd.DataFrame(
     [(w, 'Maize', 'Esir', 12.0) for w in (W4, W5)],
     columns=['t', 'j', 'u', 'KgFactor']).set_index(['t', 'j', 'u'])
@@ -574,6 +574,212 @@ def test_gross_output_check_hands_on_the_factor_table(monkeypatch):
         'summary_missing']
 
 
+def _past_line(i, t=W2, *, obs='reported:s11:1:2', **answers):
+    """An answered section 11 line. Amounts the test omits are explicit zeros."""
+    rows = []
+    for name in ('sold', 'seed', 'lost', 'stored'):
+        amount = dict(q=0., kg=0., source='zero')
+        amount.update(answers.get(name, {}))
+        rows.append(dict(use(i, t=t, obs=obs, use=name, **amount),
+                         use_timing='realised', Percent=np.nan))
+    return rows
+
+
+def _past_frames(monkeypatch, uses, crops, **kwargs):
+    monkeypatch.setattr(V, '_extra_sale_donors', lambda *args: None)
+    cd, cp = run(monkeypatch, uses, crops, frame=True, **kwargs)
+    return cd.assign(v='v'), cp
+
+
+def test_past_uses_exclude_plans_shares_other_periods_and_other_countries(monkeypatch):
+    line = _past_line('a', sold=dict(q=2., kg=2., source='metric'),
+                      seed=dict(q=1., u='Tasa', kg=3., source='survey_kg'),
+                      lost=dict(q=1., kg=1., source='metric'),
+                      stored=dict(q=0., response='gate-no'))
+    for name in ('consumed', 'given', 'input_repayment', 'animal_feed', 'share_sold'):
+        line.append(dict(use('a', 1000., t=W2, use=name, obs='reported:s11:1:2'),
+                         use_timing='realised-or-planned'))
+    line.append(dict(use('a', 999., t=W2, use='stored', obs='reported:s12:1:2'),
+                     use_timing='realised'))
+    cd, cp = _past_frames(monkeypatch, line, [harvest('a', 8., t=W2)])
+    pooled = [pd.concat({'Ethiopia': x, 'Mali': x}, names=['country']) for x in (cd, cp)]
+    pooled[0].attrs = dict(cd.attrs)
+    got = G.past_use_comparison(*pooled)
+    assert len(got) == 1
+    a = one(got, 'a', W2)
+    assert (a['harvest'], a['past_uses'], a['unit'], a['basis']) == (8., 6., 'Kg', 'survey_kg')
+    assert (a['past_uses_minus_harvest'], a['past_uses_over_harvest']) == (-2., .75)
+    assert (a['past_use_layer'], a['past_parts'], a['past_parts_kg']) == ('survey_kg', 3, 3)
+    assert (a['past_value_class'], a['past_kg_class']) == ('none', 'full')
+    record = got.attrs[G.PAST_USE_ATTRS_KEY]['Ethiopia'][W2]
+    assert record['excluded'] == dict(section_12=1, section_11_shares=1,
+                                      other_section_11_amounts=4)
+    assert record['compared']['past_uses_less'] == 1
+    assert one(G.household_crop_check(cd, cp), 'a', W2)['reason'] == 'planned_uses'
+
+
+@pytest.mark.parametrize('answer', [
+    dict(Quantity=np.nan, Quantity_kg=np.nan, Percent=10.),  # percentage only
+    dict(Quantity=1., Response='contradicts-gate'),
+    dict(Quantity=np.nan, Response='blank'),
+    dict(Quantity=np.nan, Response='coded'),
+    dict(Quantity=np.nan, Response='gate-yes-blank'),
+    dict(Quantity=999., use_timing='realised-or-planned'),
+])
+def test_a_partial_past_subtotal_is_never_compared(monkeypatch, answer):
+    rows = _past_line('a', W3)
+    rows[2].update(answer)
+    rows += _past_line('a', W3, obs='reported:s11:1:2:#2', seed=dict(q=1., kg=1., source='metric'))
+    got = G.past_use_comparison(*_past_frames(monkeypatch, rows, [harvest('a', 7., t=W3)]))
+    a = one(got, 'a', W3)
+    assert a['reason'] == 'use_amount_unknown'
+    assert pd.isna(a['past_uses']) and pd.isna(a['past_uses_over_harvest'])
+
+
+@pytest.mark.parametrize('answer,reason', [
+    (dict(Quantity=0., Quantity_kg=5., KgSource='survey_kg'), 'use_zero_kg_positive'),
+    (dict(Quantity=0., Percent=10.), 'loss_zero_percent_positive'),
+    (dict(Quantity=1., Quantity_kg=2., KgSource='survey_kg'), 'use_weight_conflict'),
+    (dict(Quantity=1., u='Quintal', Quantity_kg=99., KgSource='survey_kg'),
+     'use_weight_conflict'),
+])
+def test_past_comparison_names_a_conflict_even_with_a_common_unit(monkeypatch, answer, reason):
+    rows = _past_line('a')
+    rows[2].update(answer)
+    rows += _past_line('a', obs='reported:s11:1:2:#2')
+    crop = harvest('a', 1., answer.get('u', 'Kg'), t=W2)
+    cd, cp = _past_frames(monkeypatch, rows, [crop])
+    before = cd.copy()
+    a = one(G.past_use_comparison(cd, cp), 'a', W2)
+    assert a['reason'] == reason
+    assert pd.isna(a['harvest']) and pd.isna(a['past_uses'])
+    assert cd.equals(before)
+
+
+def test_past_uses_keep_gated_zeros_and_refuse_duplicates_or_inconsistent_inputs(monkeypatch):
+    rows = _past_line('a', W2, sold=dict(response='gate-no'), stored=dict(response='gate-no'))
+    cd, cp = _past_frames(monkeypatch, rows, [harvest('a', 4., t=W2)])
+    assert one(G.past_use_comparison(cd, cp), 'a', W2)['past_uses'] == 0.
+    with pytest.raises(V.GrossOutputCheckError, match='twice'):
+        G.past_use_comparison(pd.concat([cd, cd]), cp)
+    with pytest.raises(V.GrossOutputCheckError, match='past_use_comparison: shipped_factors='):
+        G.past_use_comparison(cd, cp, shipped_factors=FACTORS)
+    with pytest.raises(V.GrossOutputCheckError, match='no crop_production'):
+        G.past_use_comparison(cd, cp.iloc[:0])
+    cd.attrs[V.ATTRS_KEY]['Ethiopia']['holdout'] = {'households': 1}
+    with pytest.raises(V.GrossOutputCheckError, match='holdout'):
+        G.past_use_comparison(cd, cp)
+
+
+def test_past_use_comparison_needs_the_full_set_of_potential_sales(monkeypatch):
+    rows = _past_line('a') + _past_line('b')
+    cd, cp = _past_frames(monkeypatch, rows, [harvest('a', 4., t=W2)])
+    cd.attrs[V.ATTRS_KEY]['Ethiopia']['waves'] = {W2: {'rows': {'reported': len(rows)}}}
+    with pytest.raises(V.GrossOutputCheckError, match='whole valued frame'):
+        G.past_use_comparison(cd.iloc[:4], cp)
+    with pytest.raises(V.GrossOutputCheckError, match='Percent'):
+        G.past_use_comparison(cd.drop(columns='Percent'), cp)
+    cd.attrs = {}
+    with pytest.raises(V.GrossOutputCheckError, match='valuation record'):
+        G.past_use_comparison(cd, cp)
+
+
+def test_past_use_comparison_accepts_only_the_two_partly_planned_waves(monkeypatch):
+    cd, cp = _past_frames(monkeypatch, _past_line('a', W5), [harvest('a', 10., t=W5)])
+    out = G.past_use_comparison(cd, cp)
+    assert out.empty and list(out.index.names) == ['t', 'i', 'j']
+    assert 'past_uses' in out and out.attrs[G.PAST_USE_ATTRS_KEY]['Ethiopia'] == {}
+
+
+def test_past_prices_need_the_original_cluster_and_birr(monkeypatch):
+    rows = _past_line('a', sold=dict(q=2., value=50., vsource='reported'))
+    cd, cp = _past_frames(monkeypatch, rows, [harvest('a', 7., t=W2)])
+    cd.attrs[V.ATTRS_KEY]['Ethiopia']['waves'] = {W2: {'value': {'reported': 50.}}}
+    target = G.past_use_comparison(cd, cp)
+    with pytest.raises(V.GrossOutputCheckError, match='market='):
+        G.past_use_comparison(cd.rename(columns={'v': 'm'}), cp)
+
+    def labelled(token, level):
+        labelled = cd.assign(currency=token)
+        return labelled.set_index('currency', append=True) if level else labelled
+
+    for level in (False, True):
+        assert G.past_use_comparison(labelled('ETB', level), cp).equals(target)
+        # A pooled frame can have lost the conversion attribute.
+        with pytest.raises(V.GrossOutputCheckError, match='ETB'):
+            G.past_use_comparison(labelled('PPP-2017', level), cp)
+    converted = cd.copy()
+    converted.attrs['conversion'] = {'to': 'PPP-2017'}
+    with pytest.raises(V.GrossOutputCheckError, match='numeraire='):
+        G.past_use_comparison(converted, cp)
+    with pytest.raises(V.GrossOutputCheckError, match='ETB'):
+        G.past_use_comparison(cd.assign(Value=cd.Value / 10), cp)
+
+
+@pytest.mark.parametrize('wave', [W2, W3])
+def test_either_past_reason_counts_after_the_full_repeat_rule(monkeypatch, wave):
+    import lsms_library.local_tools as tools
+    raw = pd.DataFrame([(1, 1, 7., 7, 1, 1), (1, 1, 7., 7, 1, 1),
+                        (2, 1, 8., 1, 7, 4), (3, 1, 9., 1, 2, 3)],
+                       columns=['household_id2', 'ph_s9q03', 'ph_s9q04_a',
+                                'ph_s9q10_a', 'ph_s9q10_b', 'ph_s9q06']).assign(crop_code=2)
+    raw = raw.assign(ph_s9q06_other='', ph_s9qo6_other='', ph_s9q10_a_other='')
+    monkeypatch.setattr(tools, 'get_dataframe', lambda *a, **k: raw)
+    monkeypatch.setattr(tools, 'get_formatting_functions', lambda *a, **k: {
+        '_eth_crop_label_map_for_wave': lambda w: {2: 'Maize'}})
+    got = G._section9(FakeEthiopia(), [wave])
+    assert got['unfinished'].tolist() == [True, True, False]
+    assert got['state_unconverted'].tolist() == [False, False, True]
+    assert got['lines'].tolist() == [1, 1, 1]
+
+
+def test_past_harvest_reads_only_whole_listed_answers_and_keeps_amounts(monkeypatch):
+    import lsms_library.local_tools as tools
+    ready = G.CHECKED_WAVES[W4]['write_in']['s9q12_os'][0]
+    unthreshed = next(k for k, v in G.CONDITION_WRITE_INS.items() if v == 'unthreshed')
+    raw = pd.DataFrame(dict(
+        household_id2=range(1, 6), crop_code=2, ph_s9q03=[1, 1, np.nan, np.nan, 2],
+        ph_s9q04_a=[2., 2., 2., np.nan, 2.], ph_s9q10_a=8, ph_s9q10_b=1, ph_s9q06=5,
+        ph_s9q10_a_other=[ready, '', ready + '?', '', ''],
+        ph_s9q06_other=['', unthreshed, unthreshed + '?', '', '']))
+    monkeypatch.setattr(tools, 'get_dataframe', lambda *a, **k: raw)
+    monkeypatch.setattr(tools, 'get_formatting_functions', lambda *a, **k: {
+        '_eth_crop_label_map_for_wave': lambda w: {2: 'Maize'}})
+    s9 = G._section9(FakeEthiopia(), [W2])
+    rows = [r for i in range(1, 6) for r in _past_line(str(i))]
+    cd, cp = _past_frames(monkeypatch, rows, [harvest(str(i), 2., t=W2) for i in (1, 2, 3, 5)])
+    monkeypatch.setattr(G, '_section9', lambda *args: s9)
+    got = G.past_use_comparison(cd, cp)
+    assert got.reason.dropna().tolist() == ['known_unfinished', 'harvest_state_unconverted',
+                                            'harvest_amount_unknown', 'harvest_gate_conflict']
+    assert one(got, '3', W2)['harvest'] == 2.
+
+
+def test_past_harvest_prices_count_only_eligible_section_12_sales_once(monkeypatch):
+    # The ten 10-Birr per kg donors come from production. The disposition
+    # copies and unattached section 12 sales should not change that price.
+    rows = _past_line('a', W3, seed=dict(q=5., kg=5., source='metric'))
+    for k in range(10):
+        rows += _past_line(f's{k}', W3, sold=dict(
+            q=1., u='Tasa', kg=np.nan, source='none', value=20., vsource='reported'))
+    for k in range(20):
+        rows.append(dict(use(f'c{k}', 1., t=W3, use='sold', kg=1., source='metric',
+                             value=50., vsource='reported', obs='reported:s12:1:2'),
+                         use_timing='realised'))
+    cd, cp = _past_frames(monkeypatch, rows, [harvest('a', 3., 'Tasa', t=W3)])
+    extra = dict(t=[W3] * 12, i=[f'c{k}' for k in range(12)], crop=['Maize'] * 12,
+                 u=['Kg'] * 12, Quantity=[1.] * 12, Value=[10.] * 10 + [50., 2000.],
+                 v=['v'] * 12, state=['NA'] * 12,
+                 flagged=np.array([False] * 10 + [True, False]))
+    monkeypatch.setattr(V, '_extra_sale_donors', lambda *args: extra)
+    donors = G._past_sale_donors(FakeEthiopia(), cd.reset_index())
+    assert donors.groupby('u').size().to_dict() == {'Kg': 10, 'Tasa': 10}
+    got = G.past_use_comparison(cd, cp)
+    assert len(got) == 11     # section 12 households alone add no household-crop
+    a = one(got, 'a', W3)
+    assert (a['harvest_layer'], a['harvest'], a['past_uses']) == ('price_implied', 6., 5.)
+
+
 def _ethiopia(shipped):
     import lsms_library as ll
     from lsms_library.local_tools import get_formatting_functions
@@ -603,10 +809,136 @@ def _raw(wave):
     """Sections 9 and 11 from the source files, not through the module's reader."""
     from lsms_library.local_tools import get_dataframe
     from lsms_library.paths import countries_root
-    n = {W4: 4, W5: 5}[wave]
+    n = {W2: 2, W3: 3, W4: 4, W5: 5}[wave]
     base = countries_root() / 'Ethiopia' / wave / 'Data'
     return [get_dataframe(str(base / f'{s}_ph_w{n}.dta'), convert_categoricals=False,
                           missing_codes=False) for s in ('sect9', 'sect11')]
+
+
+@pytest.mark.requires_s3
+def test_past_subtotals_at_the_recorded_household_crops(served):
+    """Reconstruct the population from both files and the subtotal by question."""
+    from lsms_library.country import Country
+    from lsms_library.local_tools import format_id, get_formatting_functions, id_walk
+    from lsms_library.paths import countries_root
+    shipped, cd, cp, table, ordinary = served
+    country = Country('Ethiopia')
+    helpers = get_formatting_functions(countries_root() / 'Ethiopia' / '_' / 'ethiopia.py',
+                                       '_past_use_test')
+    got = G.past_use_comparison(cd, cp, shipped_factors=table)
+    summary = got.attrs[G.PAST_USE_ATTRS_KEY]['Ethiopia']
+    json.dumps(summary)
+    assert list(summary) == [W2, W3]
+    assert len(got) == 18036 + 17860
+    assert bool(got.index.is_unique)
+    for wave, lines, shares, other in ((W2, 9474, 56400, 74002), (W3, 8167, 49002, 73350)):
+        rec = summary[wave]
+        assert rec['included'] == dict(sold=lines, seed=lines, lost=lines, stored=lines)
+        assert rec['excluded'] == dict(section_12=other, section_11_shares=shares,
+                                       other_section_11_amounts=4 * lines)
+        s9, s11 = _raw(wave)
+        s9 = s9.drop_duplicates()
+        unkeyed = s9.household_id2.map(format_id).isna()
+        assert int(unkeyed.sum()) == rec['unkeyed_fields'] == {W2: 0, W3: 1}[wave]
+        assert int((unkeyed & (s9.ph_s9q03.ne(2) | s9.ph_s9q04_a.notna())).sum()) == 0
+        field_count = int(got.loc[[wave], 'fields'].sum())
+        assert field_count + rec['unkeyed_fields'] == len(s9)
+        s9 = s9[~unkeyed]
+        labels = helpers['_eth_crop_label_map_for_wave'](wave)
+
+        def keys(frame):
+            crop = frame.crop_code.map(
+                lambda k: 'unknown_crop' if pd.isna(k) else labels.get(int(k), str(int(k))))
+            rows = pd.DataFrame(dict(t=wave, i=frame.household_id2.map(format_id), j=crop))
+            return id_walk(rows.set_index(['t', 'i', 'j']), country.updated_ids, state='raw').index
+
+        fields = keys(s9)
+        all_crops = fields.unique().union(keys(s11).unique())
+        here = got.loc[[wave]]
+        same = here.index.sort_values().equals(all_crops.sort_values())
+        assert same                             # do not print identifiers on failure
+        assert field_count == len(s9)
+        unidentified = here.index.get_level_values('j') == 'unknown_crop'
+        assert int(here.loc[unidentified, 'status'].eq('compared').sum()) == 0
+        first, second = (s9[col].eq(7) for col in ('ph_s9q10_a', 'ph_s9q10_b'))
+        either = fields[first | second].unique()
+        assert len(either.difference(fields[first])) == {W2: 20, W3: 18}[wave]
+        assert int(here.loc[either, 'reason'].eq('known_unfinished').sum()) == len(either)
+        assert rec['population']['known unfinished'] == {W2: 421, W3: 336}[wave]
+        assert int(here.reason.eq('harvest_gate_conflict').sum()) == {W2: 2, W3: 0}[wave]
+        assert set(ordinary.loc[[wave], 'reason']) == {'planned_uses'}
+
+        # Re-sum the four question stems, irrespective of the use or timing
+        # labels. Use recorded amounts on both sides when the unit is common.
+        d = cd.xs(wave, level='t', drop_level=False).reset_index()
+        past = d[d.source_variable.isin(['ph_s11q03', 'ph_s11q14', 'ph_s11q15', 'ph_s11q19'])]
+        assert len(past) == 4 * len(s11)
+        assert set(past.use_timing) == {'realised'}
+        sums = past.groupby(['t', 'i', 'j'], observed=True)[['Quantity', 'Quantity_kg']].sum()
+        compared = here[here.status.eq('compared')]
+        sums = sums.reindex(compared.index)
+        native = compared.basis.isin(['same_unit', 'recorded_kg'])
+        expected = sums.Quantity.where(native, sums.Quantity_kg)
+        matches = np.allclose(compared.past_uses.astype(float), expected.astype(float), rtol=1e-9)
+        assert matches
+        amounts = pd.Series(s9.ph_s9q04_a.to_numpy(float), index=fields)
+        harvest = amounts.groupby(level=[0, 1, 2]).sum()
+        same = np.allclose(compared.harvest[native].astype(float),
+                           harvest.reindex(compared.index[native]), rtol=1e-9)
+        assert same
+        assert len(compared) + sum(rec['not_comparable'].values()) == len(here)
+        assert int(here.past_uses.notna().sum()) == len(compared)
+
+        # Before GH #2254 the W2 code 6 alias implied 100 kg per unit.
+        # Only one comparison depended on it, a shortfall.
+        if wave == W2:
+            affected = fields[s9.ph_s9q04_b.eq(6)]
+            units = cp.xs(W2, level='t').index.get_level_values('u')
+            kurbet = int(pd.Series(units).eq('Kurbet').sum())
+            assert kurbet in (0, 3)
+            prior = int(kurbet == 0)
+            legacy = compared[compared.index.isin(affected)]
+            assert len(affected) == 3 and len(legacy) == prior
+            assert int(legacy.past_uses_minus_harvest.lt(0).sum()) == prior
+            counts = (6098 + prior, 780) if shipped else (5252 + prior, 564)
+        else:
+            counts = (6851, 998) if shipped else (5583, 679)
+        scale = np.maximum(compared.harvest, compared.past_uses)
+        higher = int((compared.past_uses_minus_harvest > 1e-6 * scale).sum())
+        assert (len(compared), higher) == counts
+
+
+@pytest.mark.requires_s3
+def test_the_past_comparison_shares_the_valuations_sales_and_unit_weights(served):
+    """Section 12 sales can support a unit weight but cannot vote twice."""
+    from lsms_library.country import Country
+    shipped, cd, cp, table, _ = served
+    country = Country('Ethiopia')
+    d, h = (x[x.index.get_level_values('t').isin([W2, W3])].reset_index() for x in (cd, cp))
+    h = h[h['plot_id'].astype(str) != 'Farm-level'].reset_index(drop=True)
+    sales = G._past_sale_donors(country, d)
+    meta = cd.attrs[V.ATTRS_KEY]['Ethiopia']
+    for wave in (W2, W3):
+        sources = (meta['waves'][wave]['donors'], meta['extra_sale_donors']['waves'][wave])
+        expected = sum(s['sales_priced'] - s['excluded_site_q'] - s['excluded_sale_price']
+                       for s in sources)
+        assert int(sales.t.eq(wave).sum()) == expected
+    kg, layer = G._harvest_kilograms(country, sales, h, table, screened_sales=True)
+    sides = {}
+    for name, rows, mass, source in (
+            ('harvest', h, kg, layer),
+            ('use', d, V._floats(d, 'Quantity_kg'), V._strings(d['KgSource']))):
+        amount = V._floats(rows, 'Quantity')
+        f = rows[['t', 'j', 'u']].assign(factor=mass / np.where(amount > 0, amount, np.nan),
+                                         layer=source)
+        f = f[np.isfinite(f.factor) & f.layer.isin(V.KG_DERIVED_LAYERS)]
+        sides[name] = f.groupby(['t', 'j', 'u', 'layer'], observed=True)['factor'].first()
+    both = pd.concat(sides, axis=1).dropna()
+    # In W2/W3 the shipped table covers even Kg and Quintal. The report
+    # calls an unchanged factor a stated mass only after this step.
+    layers = {'price_implied', 'shipped' if shipped else 'metric'}
+    assert set(both.index.get_level_values('layer')) == layers
+    np.testing.assert_allclose(both.harvest, both.use, rtol=1e-9)
 
 
 @pytest.mark.requires_s3

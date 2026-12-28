@@ -7,7 +7,7 @@ Independent Wave Leaves:
   crop_production:
     make: 551e383a8b76751827821af2c8cfb9a47202f5ec912607b4ba1e7ffd246bd777
     scripts:
-      '2018-19': 49f5d944b38aa46e19e769abac6a8dffd9874a013eeb883be61d888a4efa7a2d
+      '2018-19': d21bbf387e65ab41e5b4df41c99f977e71ddc1332cd9786dab10e22113a8ac62
       '2021-22': 2ca79249b4f4655d724302912ba626f9765fa0af047558ee27cc82b16aafae92
   # GH #1831: positive EHCVM plot leaves, not 2014 EMC or the country compiler.
   plot_features:
@@ -131,6 +131,24 @@ Data Scheme:
     index: (t, i)
     Roof: str
     Floor: str
+
+  private_transfers:
+    # Incoming money only. One numbered line per transfer or the household
+    # answer where there is no list. See CONTENTS.org and derivations.yml.
+    index: (t, i, asked, transfer_obs)
+    Received: bool
+    Response: str
+    Cash: float
+    InKind: {type: float, optional: true}
+    AmountPeriod: str
+    Origin: str
+    OriginCode: int
+    SenderRelationCode: int
+    Frequency: str
+    FrequencyCode: int
+    Scope: str
+    Question: str
+    Repeated: bool
 
   shocks:
     index: (t, i, Shock)
@@ -356,6 +374,15 @@ Data Scheme:
       type: float
       optional: true
     intercropped: bool
+    HarvestStatusCode:
+      type: int
+      optional: true
+    HarvestStatus:
+      type: str
+      optional: true
+    HarvestStatusConflict:
+      type: bool
+      optional: true
     # condition_native (GH #1436, ruling @ligon 2026-11-04) is the state label as
     # recorded (s16cq12c), the answer the `condition` fold cannot show.  `optional`
     # because a blank state is NA, never a sentinel.
@@ -591,6 +618,20 @@ Data Scheme:
     Wage: float
     materialize: make
 
+  labor:
+    # Annual jobs from sections 4B and 4C. Keep the household roster keys.
+    index: (t, v, i, pid, job)
+    vague: int
+    JobScreen: str
+    EmploymentStatusCode: int
+    EmploymentStatus: str
+    Currency: str
+    EarningsBasis: str
+    Earnings: float
+    EarningsResponse: str
+    EarningsUnitCode: int
+    EarningsUnit: str
+
   people_last7days:
     # Item-level individual 7-day labor (GAP 3; EHCVM parity loop
     # 2026-06-15, cloned self-contained from Niger).  One row per
@@ -629,6 +670,35 @@ Data Scheme:
     SourceProductCode: {type: str, optional: true}
     SourceUnitCode: {type: str, optional: true}
     SourceRow: {type: int, optional: true}
+    materialize: make
+
+  market_prices:
+    # GH #2297. Three slots per form in 2021-22 Cross_Section only.
+    # A flag or weight can be the only answer. RecordedWeight has no
+    # verified unit and Quantity is blank. No household or cluster join.
+    index: (t, Region, Rural, j, u, price_obs)
+    Price: float
+    Quantity: {type: float, optional: true}
+    Reading: {type: int, optional: true}
+    RecordedWeight: {type: float, optional: true}
+    ReadingFlag: {type: str, optional: true}
+    Year: {type: int, optional: true}
+    Month: {type: int, optional: true}
+    Variety: {type: str, optional: true}
+    Description: {type: str, optional: true}
+    SourceProductCode: {type: str, optional: true}
+    SourceUnit: {type: str, optional: true}
+    SourceUnitCode: {type: str, optional: true}
+    CollectionPeriod: {type: str, optional: true}
+    RegionCode: {type: str, optional: true}
+    ProvinceCode: {type: str, optional: true}
+    CommuneCode: {type: str, optional: true}
+    MarketCode: {type: str, optional: true}
+    SeriesCode: {type: str, optional: true}
+    HouseholdProduct: {type: str, optional: true}
+    HouseholdVariety: {type: str, optional: true}
+    VarietyID: {type: str, optional: true}
+    ProductType: {type: str, optional: true}
     materialize: make
 
   planned_crop_sales:

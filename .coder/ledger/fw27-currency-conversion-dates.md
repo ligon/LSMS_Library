@@ -28,3 +28,41 @@ Address two read-time currency-conversion date issues without moving any build/c
 
 - Confirm `0 / 601` country, `0 / 1642` wave, `0 / 55` `@build_transform`, and `0 / 38` `framework_imports_fingerprint` hashes move against `2d4c0b56fa35dd6d1dc0560ed81f38840a2b613e`.
 - Run all existing conversion, market-price, attrs-carrier, and roster-derived-attrs tests plus new unit tests in `tests/test_gh2334_gh2197_conversion_dates.py` and `scripts/api_surface_audit.py`.
+
+## §5 Reconciliation with #2221 and #2297
+
+On 2026-12-27 the maintainer approved reconciling these date choices.
+For the Ethiopia 2021–22 post-harvest visit preserve the annual 2022
+proxy for 2014 timestamps. Keep the original dates and explicit date
+maps. Count these rows under the automatic interview date and report
+the annual exception separately. An undated row goes through the
+fieldwork fallback, with its own count. In 74,718 food expenditure
+rows this separates 201 annual exceptions from 58,969 undated amounts.
+
+The Burkina Faso market release also records Year and Month. Use them
+through the same declaration as Mali. Of 392,209 reported prices in
+Burkina Faso and 175,352 in Mali, 333,172 and 158,944 respectively use
+2022 factors instead of the earlier nominal 2021 fallback. The other
+prices and unpriced slots keep their original treatment.
+
+## §6 Independent checks and remaining source work
+
+Tested all six conversion targets on the two markets by Country and
+Feature. All 818,162 slots kept their keys and auxiliary fields. Exactly
+492,116 of the 567,561 observed prices use a different rate. Missing
+prices stay missing. The two public country orders agree by column name.
+
+The household lookup check covered 148 waves in 38 countries. An eligible
+interview median supplied 76 wave defaults and a documented window supplied
+one more. The other 71 had no usable median or documented window. In 30
+waves the default annual rate differs from the nominal wave-year rate.
+Across the available sample tables those 30 waves include 3,803 undated
+household records. Counts depend on which table the caller converts.
+The read-time change preserved all 619 country and 2,648 wave fingerprints
+in the combined development check.
+
+Community price files need their own source review. For example, GhanaLSS
+uses `YRINT` and `MOINT` in `_/glss_prices.py` to order repeat readings.
+These fields are absent from the public table. Its fallback does not
+establish the actual collection month. The new date declaration covers
+`market_prices` only.

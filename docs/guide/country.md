@@ -93,6 +93,53 @@ food = uga.food_expenditures(market='Region')
 # Index now includes level `m` derived from cluster_features
 ```
 
+### Which asset ages need review?
+
+The surveys ask for years of possession or the age of the item. Some
+answers resemble a calendar year. Others are much larger. To inspect the
+reports alongside the quantities and amounts, use the optional check on
+an item-level table.
+
+```python
+import lsms_library as ll
+from lsms_library.diagnostics import suspect_asset_ages
+
+items = ll.Country("Malawi").assets()
+review = suspect_asset_ages(items, country="Malawi")
+
+pooled = ll.Feature("assets")(["Malawi", "Niger", "Togo"])
+review = suspect_asset_ages(pooled)
+counts = review.groupby(["country", "t", "AgeFlag"], observed=True).size()
+```
+
+For items with positive quantity, `AgeFlag` separates `possible_calendar_year`
+(1900 through 2024) from `above_2024`. Only the four rounds below have been
+reviewed. An empty result for another round says nothing about its ages.
+The check preserves every selected row, including repeated item keys.
+It leaves the source table and ordinary reads unchanged.
+
+| Survey | Possible calendar year | Above 2024 |
+|---|---:|---:|
+| Malawi 2019–20 | 0 | 1 |
+| Malawi 2024–25 | 2 | 18 |
+| Niger 2018–19 | 1 | 0 |
+| Togo 2021–22 | 1 | 0 |
+
+Four of the six flagged Malawi panel entries in 2024–25 also appear in the
+cross-section and count once. The reports do not establish the acquisition
+year. Subtracting these numbers from the interview year would assume a
+meaning that the forms cannot confirm.
+
+Malawi's resale and purchase fields have a separate missing-value rule
+([#2161](https://github.com/ligon/LSMS_Library/issues/2161)). The reader
+treats 40 resale amounts of 999,999 in 2004–05 and 2010–11 as inferred
+missing, along with five purchases of 999,999 or 9,999,999 in 2010–11.
+The same rule covers one purchase of 9,999 in 2016–17 and three resale
+amounts of 9,999 in 2019–20. The early fields can store
+larger values. The survey documentation does not establish a ceiling or
+a code for nonresponse in these fields. To examine the original answers,
+use the [native survey files](#native-survey-files).
+
 ## Accessing a Single Wave
 
 Use bracket notation to get a [`Wave`][lsms_library.Wave] object:

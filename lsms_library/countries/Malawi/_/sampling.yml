@@ -1,10 +1,11 @@
 # Sampling design record -- HOW this survey's sample was drawn (GH #793).
 #
-# NO DESIGN FIELDS (GH #942, ruling 2026-10-18, option A): each entry carries
+# NO DESIGN FIELDS (GH #942, ruling 2026-10-18, option A): later waves carry
 # the `panel:` block -- does `v` denote the same cluster as in the PRECEDING
 # wave of `Country('Malawi').waves`?  The design fields are #793's curation
 # and are not written yet; their absence here is "not curated", not "not
-# found".  The first wave (2004-05) has no preceding wave and so no entry.
+# found".  The first wave (2004-05) has no preceding wave. Its only
+# record describes the absence of a point in cluster_features (GH #2236).
 #
 # Read by `lsms_library/sampling.py`.  `cluster_id_continuity` in
 # {wave-scoped, redefined, mixed} makes a `Country('Malawi')` frame that
@@ -88,10 +89,45 @@
 #     (ruling B (c), 2026-12-12).  The Panel cover's stratum of all 2,763
 #     IHPS 2024 households rides in the optional `ihps_strata` column, beside
 #     `ihps_weight`.  One tag cannot describe the wave.
+#
+# GH #1962, checked 2026-12-27. The IHPS 2016 BID (pp. 5, 26–29) and
+# the IHPS 2019 BID (catalogue 3819, document 49109, pp. 5–7, 23–25,
+# 30–33) describe the design and baseline EA. Neither identifies a stratum
+# variable for those two rounds. The 3819 v07 DDI lists all 197 held v06
+# file stems among 396 files. It names a baseline stratum in the 2010
+# and 2013 files only (F1, F2, F3, F87). This compares names across
+# releases, without validating the unheld v06 files. See CONTENTS.org,
+# "Evidence for the carried stratum".
+#
+# GH #1577. The separate IHS6 cover field `strata` holds text codes.
+# They match the district codes except at Dzaleka camp (999 for district
+# 401). The served IHS6 labels still come from `district`.
 
 Sampling:
 
+  '2004-05':
+    location:
+      linkage: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2004-05/_/data_info.yml cluster_features, sec_a.dta
+      note: >-
+        The IHS2 cover supplies administrative fields only.
+
   '2010-11':
+    location:
+      linkage: same-wave
+      source_wave: '2010-11'
+      source_period: '2010-11'
+      measurement_date: unknown
+      concept: enumeration-area
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2010-11/_/data_info.yml cluster_features, householdgeovariables.dta
+      note: >-
+        The full IHS3 household file supplies the displaced point for the sample EA.
     panel:
       household_continuity: independent
       cluster_id_continuity: redefined
@@ -116,6 +152,19 @@ Sampling:
       locator: 'measured 2026-12-09 through Country("Malawi").sample() on a cold private build of 2925e0d50 (PR #1936 head), and again 2026-12-11 on cold builds of base 9eccf3c16 and of the GH #1136 relabel; frames: 2004-05/Documentation/ddi-documentation-english_microdata-2307.pdf (1998 census EAs, 564 EAs x 20 households) and 2010-11/Documentation/ddi-documentation-english_microdata-1003.pdf (2008 PHC); 2016-17/Documentation/Panel/ihps_2016_bid_updated_final.pdf p. 4 fn 1; CONTENTS.org, "Cluster (PSU)"'
 
   '2013-14':
+    location:
+      linkage: same-wave
+      source_wave: '2013-14'
+      source_period: '2013-14'
+      measurement_date: unknown
+      concept: baseline-area
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2013-14/_/data_info.yml cluster_features, HouseholdGeovariables_IHPS_13.dta
+      note: >-
+        The panel retains the baseline EA. The library selects its point using households that
+        stayed in that area.
     served_strata:
       holds: native-label
       variable: 'stratum (HH_MOD_A_FILT_13.dta)'
@@ -149,6 +198,20 @@ Sampling:
       locator: 'measured 2026-12-09 through Country("Malawi").sample() and .cluster_features() on a cold private build of 2925e0d50 (PR #1936 head), and again 2026-12-11 on cold builds of base 9eccf3c16 and of the GH #1136 relabel, linkage via _/panel_ids.json; 2016-17/Documentation/Panel/ihps_2016_bid_updated_final.pdf pp. 5, 28-29'
 
   '2016-17':
+    location:
+      linkage: same-wave
+      source_wave: '2016-17'
+      source_period: '2016-17'
+      measurement_date: unknown
+      concept: mixed
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2016-17/_/data_info.yml cluster_features, householdgeovariablesihs4.dta and
+        HouseholdGeovariablesIHPSY3.dta
+      note: >-
+        The cross-section describes the sampled EA. The panel uses the baseline EA point
+        identified from households that stayed.
     panel:
       household_continuity: rotating-panel
       cluster_id_continuity: stable
@@ -174,6 +237,20 @@ Sampling:
       locator: 'measured 2026-12-11 through Country("Malawi").sample() and .cluster_features() on cold builds of base 9eccf3c16 and of the GH #1136 relabel, linkage via _/panel_ids.json, served coordinates compared to 2e-6 degrees, great-circle distance otherwise; 2016-17/Documentation/Panel/ihps_2016_bid_updated_final.pdf pp. 4-5, 28-29; CONTENTS.org, "2026-12-11 -- v follows i"'
 
   '2019-20':
+    location:
+      linkage: same-wave
+      source_wave: '2019-20'
+      source_period: '2019-20'
+      measurement_date: unknown
+      concept: mixed
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2019-20/_/data_info.yml cluster_features, householdgeovariables_ihs5.dta and
+        householdgeovariables_y4.dta
+      note: >-
+        The cross-section describes the sampled EA. The panel uses the baseline EA point
+        identified from households that stayed.
     panel:
       household_continuity: rotating-panel
       cluster_id_continuity: stable
@@ -203,6 +280,14 @@ Sampling:
       locator: 'measured 2026-12-11 through Country("Malawi").sample() and .cluster_features() on cold builds of base 9eccf3c16 and of the GH #1136 relabel, linkage via _/panel_ids.json, served coordinates compared to 2e-6 degrees, great-circle distance otherwise (the 39 IHS4/IHS5 distances: measured 2026-12-09 on 2925e0d50); 2019-20/Documentation/fifth_integrated_household_survey_ihs5_2019_2020_basic_information_document.pdf pp. 34-35; the 2,372 of 2,372: measured 2026-12-12 through Country("Malawi").sample() on a cold build of the GH #1577 "Fix v and stratum" head (pool run mwa-v2-head-2)'
 
   '2024-25':
+    location:
+      linkage: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2024-25/_/data_info.yml cluster_features, Cross_Sectional/hh_mod_a_filt.dta
+      note: >-
+        Only the IHS6 cross-section has cluster rows. Neither component provides a point here.
     panel:
       household_continuity: rotating-panel
       cluster_id_continuity: stable

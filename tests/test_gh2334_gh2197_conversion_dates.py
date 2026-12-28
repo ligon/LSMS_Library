@@ -3,8 +3,6 @@
 """
 from __future__ import annotations
 
-import warnings
-
 import numpy as np
 import pandas as pd
 import pytest
@@ -375,18 +373,20 @@ def test_interview_date_unavailable_warning_names_fieldwork_midpoint_when_curate
 
     class _BrokenEthiopia:
         data_scheme = ["interview_date"]
-        waves = ["2021-22"]
+        waves = ["2013-14", "2021-22"]
 
         def interview_date(self, waves=None):
             raise FileNotFoundError("synthetic missing dta")
 
     monkeypatch.setattr(ll, "Country", lambda name, **kw: _BrokenEthiopia())
     try:
-        with warnings.catch_warnings(record=True) as seen:
-            warnings.simplefilter("always")
-            got = _interview_dates("Ethiopia", ("2021-22",), False)
-        assert got == {}
-        assert any("fieldwork-midpoint" in str(w.message) for w in seen)
+        for waves, fallback in [
+            (("2021-22",), "fieldwork-midpoint"),
+            (("2013-14",), "wave-nominal"),
+            (("2013-14", "2021-22"), "fieldwork-midpoint where documented, otherwise wave-nominal"),
+        ]:
+            with pytest.warns(UserWarning, match=f"falling back to {fallback} dates"):
+                assert _interview_dates("Ethiopia", waves, False) == {}
     finally:
         _interview_dates.cache_clear()
 

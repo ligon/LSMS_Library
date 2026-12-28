@@ -109,6 +109,31 @@ def test_household_crop_lines_are_farm_level_rows(season):
                           'production_obs']).index.is_unique
 
 
+@pytest.mark.parametrize('season', 'AB')
+def test_unhs_annexes_keep_the_volume_range_and_decode_both_states(season):
+    """GH #2217. A range is insufficient for a unit or sale weight."""
+    raw = _source(season).iloc[:5].copy()
+    q = f'a7{season.lower()}q'
+    raw[q+'2b'] = 850
+    raw[q+'3a'] = 74
+    raw[q+'3b'] = 1.
+    raw[q+'3c'] = [10, 15, 25, 30, 34]
+    raw[q+'3d'] = np.nan
+    raw[q+'4a'] = 1.
+    raw[q+'4b'] = [34, 30, 25, 15, 10]
+    frame = _build(season, raw)
+    rows = frame.reset_index().sort_values('production_obs')
+    terms = ['green', 'green_grain', 'fresh_grain', 'dry_at_harvest',
+             'dry_at_harvest_in_pods']
+    assert len(rows) == 5 and rows['j'].eq('Curry').all()
+    assert rows['condition'].tolist() == terms
+    assert rows['Condition_sold'].tolist() == terms[::-1]
+    assert rows['u'].eq('Gologolo (four to five litres)').all()
+    assert rows['Unit_sold'].isna().all()
+    assert T.harvest_kg_factors(frame)['kg_per_unit'].isna().all()
+    assert T.sold_kg_factors(frame)['kg_per_sold_unit'].isna().all()
+
+
 def test_never_joined_to_the_plot_roster():
     """A roster passed in, even with an intercrop block declared, changes nothing."""
     frame = _source('A')
@@ -174,7 +199,7 @@ def test_harvest_kg_keeps_a_farm_level_row_and_yield_kg_gives_it_none():
 # held source
 # ---------------------------------------------------------------------------
 
-#: Served rows per visit (cold, 2026-12-20).
+#: Served rows per visit before the UNHS-only addition (cold, 2026-12-20).
 HELD = {'A': 10714, 'B': 11473}
 
 
@@ -193,12 +218,17 @@ def test_held_totals_by_household_and_crop_equal_the_source(season):
     x = season.lower()
     num = lambda v: pd.to_numeric(raw[f'a7{x}q{v}'], errors='coerce')
     crop = ug._crop_label_map()
+    assert 850 not in crop
+    crop = {**crop, 850: 'Curry'}  # UNHS Annex 9, GH #2217
     j = num('2b').map(lambda k: crop.get(int(k)) if pd.notna(k) else None)
     keep = j.notna() & pd.concat([num('3b'), num('4a'), num('5')], axis=1).notna().any(axis=1)
     src = pd.DataFrame({'i': raw['HHID'].map(lambda v: str(int(v))), 'j': j,
                         'Quantity': num('3b'), 'Quantity_sold': num('4a'),
                         'Value_sold': num('5')})[keep]
-    assert len(out) == int(keep.sum()) == HELD[season] and len(out) <= len(raw)
+    curry = num('2b').eq(850)
+    assert int((keep & ~curry).sum()) == int(out['j'].ne('Curry').sum()) == HELD[season]
+    assert int((keep & curry).sum()) == int(out['j'].eq('Curry').sum()) == int(season == 'B')
+    assert len(out) == int(keep.sum()) == {'A': 10714, 'B': 11474}[season] and len(out) <= len(raw)
     assert (out['plot_id'] == 'Farm-level').all()
     cols = ['Quantity', 'Quantity_sold', 'Value_sold']
     want = src.groupby(['i', 'j'])[cols].sum(min_count=1)

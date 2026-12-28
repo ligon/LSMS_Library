@@ -1166,8 +1166,8 @@ Nigeria::food_acquired::w2-pp-food-conversion: &w2_food_conversion
     post-harvest (2013Q1) reads food_conv_w2ph.csv, keyed on nsu_cd.  The
     tables cover only the non-metric codes 5-16 (mudu, olodo, congo, paint
     rubber, three derica sizes, milk cup, cigarette cup, tiya, kobiowu,
-    piece); the metric codes 1-4 keep their label rung.  Every other row
-    keeps Quantity_kg NA.  Stamped after the build's duplicate-key collapse;
+    piece). Metric purchases use w2-metric-unit (#2444).
+    Stamped after the build's duplicate-key collapse;
     a served key whose contributors the table does not all cover keeps
     Quantity_kg NA (0 such keys).
   function: lsms_library.countries.Nigeria._.nigeria:derive_food_conversion_kg
@@ -1335,9 +1335,9 @@ Nigeria::food_acquired::w3-food-conversion:
     Other text (q3b_os / q6b_os / q7b_os), matched literally; a blank Other
     is no key -- in the household's OWN-ZONE column (conv_NC_1 ... conv_SW_6
     by `zone`).  No national fill for a row with no zone, no fill from another
-    item, unit or wave.  The metric codes 1-4 (Kg, g, l, cl) keep their label
-    rung; the table's two rows with no factor give none.  Every other row
-    keeps Quantity_kg NA.  Stamped after the build's duplicate-key collapse;
+    item, unit or wave. Metric purchases use w3-metric-unit (#2444).
+    The table's two rows with no factor give none.
+    Stamped after the build's duplicate-key collapse;
     a served key whose contributors the table does not all cover keeps
     Quantity_kg NA (0 such keys).
   function: lsms_library.countries.Nigeria._.nigeria:derive_food_conversion_kg
@@ -1403,6 +1403,66 @@ Nigeria::food_acquired::w3-food-conversion:
     Nigeria/_/CONTENTS.org, "food_acquired: the World Bank's own W2 / W3 food
     conversion tables" (GH #1502)
   since: '2026-11-13'
+
+Nigeria::food_acquired::w2-metric-unit:
+  waves: ['2012-13']
+  columns: [Quantity_kg]
+  rows: {t: ['2012Q3', '2013Q1'], s: purchased}
+  rule: >-
+    Multiply the positive purchase amount Q3a by kg_per_unit from Q3b.
+    Codes 1, 2, 3 and 4 mean kg, g, litres and centilitres, with factors
+    1, 0.001, 1 and 0.01. The inputs report KgFactorSource = metric-unit.
+    Q4 is the recorded bill and need not be positive. Q5 is food eaten
+    from purchases and does not enter this calculation.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_food_conversion_kg
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w2_metric_purchases
+  raw_variables: [hhid, item_cd, zone, s7bq3a, s7bq3b, s7bq4, s10bq3a, s10bq3b, s10bq4]
+  assumptions:
+    - text: Use the stated unit directly. Neither W2 table has metric controls.
+      basis: derived-from-data
+      evidence: >-
+        food_conv_w2pp.csv (417 rows) and food_conv_w2ph.csv (453 rows)
+        cover only codes 5 to 16. See the W2 unit card and food_consumed.
+    - &metric_litres
+      text: >-
+        A litre counts as 1 kg in this total. The volume remains a litre
+        for Metrology. The kg estimators retain their volume_as_mass setting.
+      basis: modelling-choice
+      evidence: Nigeria food_consumed (#2352) and the volume option (#1035).
+  validated_against: >-
+    85,593 supported Q3 answers including 85,489 with positive bills.
+    The five Q3a values of 999 in 2012Q3 remain missing (#2161).
+  contents: Nigeria/_/CONTENTS.org, metric purchases (#2444)
+  since: '2026-12-27'
+
+Nigeria::food_acquired::w3-metric-unit:
+  waves: ['2015-16']
+  columns: [Quantity_kg]
+  rows: {t: ['2015Q3', '2016Q1'], s: purchased}
+  rule: >-
+    Multiply the positive purchase amount Q3a by the exact metric scale
+    of Q3b (kg 1, g 0.001, litre 1, centilitre 0.01). Require a unique
+    item_cd and unit_cd in food_conv_w3.dta with a matching control in
+    the household's zone. No national fallback. The inputs report
+    KgFactorSource = conversion-table and retain the control columns.
+    Keep the Q4 bill, including a blank. Q5 is a separate answer.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_food_conversion_kg
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w3_metric_purchases
+  raw_variables: [hhid, item_cd, zone, s7bq3a, s7bq3b, s7bq3b_os, s7bq4,
+                  s10bq3a, s10bq3b, s10bq3b_os, s10bq4, unit_cd, conv_national,
+                  conv_NC_1, conv_NE_2, conv_NW_3, conv_SE_4, conv_SS_5, conv_SW_6]
+  assumptions:
+    - text: Use the exact metric scale when the released controls agree at their stored precision.
+      basis: derived-from-data
+      evidence: >-
+        All 224 metric rows in food_conv_w3.dta agree with the scale in
+        conv_national (float64) and in each of the six zone columns (float32).
+    - *metric_litres
+  validated_against: >-
+    34,940 supported Q3 answers including 34,920 with positive bills.
+    Seven purchases have no control for that food and unit.
+  contents: Nigeria/_/CONTENTS.org, metric purchases (#2444)
+  since: '2026-12-27'
 
 # GH #1518 (ruling @ligon 2026-11-12, decided with #1502): the harvest-side W3
 # table, as the line's Quantity_kg (the harvest ladder's survey_kg rung).
@@ -1946,6 +2006,44 @@ Nigeria::plot_labor::group-day-pay:
   contents: Nigeria/_/CONTENTS.org, 2015-16 group pay
   since: '2026-12-26'
 
+Nigeria::plot_inputs::w5-inputs-since-last-phone-call:
+  waves: ['2023-24']
+  columns: [Quantity]
+  rows: {t: '2023Q3'}
+  rule: >-
+    The W5 harvest module A11C2 has two sets of use answers. On plots with
+    the eight m screens the reported quantities likely cover only the time
+    since the last phone interview. Season totals may omit earlier use.
+    Keep the amounts and their own units, adding own and rented traction
+    days as on the ordinary route. Do not add prefills or extrapolate.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_w5_phone_inputs
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w5_inputs_since_last_phone_call
+  raw_variables: [mm_plot, s11c2q1, s11c2q3, s11c2q5, s11c2q11, s11c2q14,
+                  s11c2q19, s11c2q20, s11c2q21, s11c2q1m, s11c2q3m, s11c2q5m,
+                  s11c2q11m, s11c2q14m, s11c2q19m, s11c2q20m, s11c2q21m,
+                  s11c2q2am, s11c2q2bm, s11c2q4am, s11c2q4bm, s11c2q7am,
+                  s11c2q7bm, s11c2q11am, s11c2q11bm, s11c2q9am, s11c2q9bm,
+                  s11c2q16am, s11c2q16bm, s11c2q15m, s11c2q16m]
+  assumptions:
+    - text: The mixed-mode study can shorten the reference period of A11C2.
+      basis: questionnaire
+      evidence: >-
+        W5 Basic Information Document section 5.1 p. 40 names 11C2 and
+        counts from the last completed interview including monthly calls.
+    - text: >-
+        The m screens identify this shorter period. This is an inference
+        despite labels naming 2018/19. The form and manual give no crosswalk.
+      basis: derived-from-data
+      evidence: >-
+        In release v02 the 1,483 plots with these screens are exactly the
+        enrolled plots whose last interview date differs from the planting
+        visit. Two other enrolled plots answered the ordinary screens.
+  validated_against: >-
+    Independent date join on secta1_harvestw5 and secta_harvestw5 (GH #2005)
+    and all 1,514 quantities on 724 plots in secta11c2_harvestw5.
+  contents: Nigeria/_/CONTENTS.org, "2023-24 input use (GH #2435)"
+  since: '2026-12-27'
+
 # GH #2005.  The 2023-24 post-harvest labour block.  Hired days are served as
 # the household gave them; on a plot of the mixed-mode phone study they are
 # counted from the last phone call, except household 189131, plots 1 and 2,
@@ -2103,16 +2201,47 @@ Nigeria::plot_inputs::w2-free-fertilizer-hundredths:
   contents: Nigeria/_/CONTENTS.org, "2012-13 free fertilizer is read in hundredths of a kilogram"
   since: '2026-12-23'
 
+Nigeria::plot_inputs::fertilizer-payment-sum:
+  waves: ['2010-11', '2012-13', '2015-16']
+  columns: [Value_purchased]
+  rows: {t: ['2010Q3', '2012Q3', '2015Q3']}
+  rule: >-
+    When both commercial sources report the same fertilizer type on a
+    plot, add their recorded payments in naira. A zero is an answer.
+    Leave the total blank if either bill is missing. The key marks
+    completed sums only. The inputs include the incomplete pairs too.
+    Transport, financing and W3's separate e-wallet purchase are excluded.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_fertilizer_payment_sum
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_fertilizer_payment_sum
+  raw_variables:
+    - 2010-11 hhid, plotid, s11dq14, s11dq15, s11dq18, s11dq25, s11dq26, s11dq29
+    - 2012-13 hhid, plotid, s11dq15, s11dq16, s11dq19, s11dq27, s11dq28, s11dq29
+    - 2015-16 hhid, plotid, s11dq15, s11dq16a, s11dq16b, s11dq19, s11dq27, s11dq28a, s11dq28b, s11dq29
+  assumptions:
+    - text: >-
+        Q29 is the second fertilizer purchase value even in W1, where the
+        variable label mentions seed transport. The commercial purchase
+        questions refer to distinct sources.
+      basis: questionnaire
+      evidence: >-
+        Agriculture Section 11D, W1 planting form pp. 17–18 (transport at
+        Q27), W2 planting pp. 20–22 and W3 harvest pp. 24–26. W3 Q12
+        and Q24 exclude the e-wallet subsidy. Maintainer ruling on
+        2026-12-27 (GH #2390).
+  validated_against: >-
+    Both payment answers on the matching source rows in the three files.
+  contents: Nigeria/_/CONTENTS.org, "Fertilizer purchases (GH #2390)"
+  since: '2026-12-27'
+
 Nigeria::plot_inputs::fertilizer-untyped-not-served:
   waves: ['2010-11', '2012-13', '2015-16']
-  columns: [Quantity, Quantity_purchased, Purchased]
+  columns: [Quantity, Quantity_purchased, Purchased, Unit_purchased, Value_purchased]
   rows: 0
   rule: >-
     A DELETION.  A positive fertilizer amount whose channel has no type
-    answer is not served: plot_inputs rows are one per (plot, input), and the
-    line does not say which input.  The line answers yes to fertilizer use and
-    to its channel and records the amount; only the type is blank.  10 lines
-    in 2010-11, 5 in 2012-13 and 2 in 2015-16; fert_rows_long_typed warns with
+    answer is not served. The line does not identify the input.
+    There are 10 lines in 2010-11, 5 in 2012-13 and 3 in 2015-16, including
+    one e-wallet purchase (GH #2390).  fert_rows_long_typed warns with
     each one named (FertilizerChannelWarning), and derivation_inputs returns
     them, by the build's own predicate.
   function: lsms_library.countries.Nigeria._.nigeria:fert_rows_long_typed
@@ -2120,21 +2249,22 @@ Nigeria::plot_inputs::fertilizer-untyped-not-served:
   raw_variables:
     - 2010-11 sect11d_plantingw1 hhid, plotid and type/amount s11dq3/s11dq4, s11dq7/s11dq8, s11dq14/s11dq15, s11dq25/s11dq26
     - 2012-13 sect11d_plantingw2 hhid, plotid and type/amount s11dq3/s11dq4, s11dq7/s11dq8, s11dq15/s11dq16, s11dq27/s11dq28
-    - 2015-16 secta11d_harvestw3 hhid, plotid and type/amount s11dq3/s11dq4a, sect11dq7/sect11dq8a, s11dq15/s11dq16a, s11dq27/s11dq28a
+    - 2015-16 secta11d_harvestw3 hhid, plotid and type/amount s11dq3/s11dq4a, sect11dq7/sect11dq8a, s11dq15/s11dq16a, s11dq27/s11dq28a, s11dq5b/s11dq5c1
   assumptions:
     - text: >-
         an amount whose type is not recorded is kept out rather than served
-        under a guessed input.  The 12 purchases among them cost 80-160 naira
+        under a guessed input.  The 12 ordinary purchases cost 80-160 naira
         per kg, the price of NPK and urea in these waves, so most are probably
         inorganic fertilizer, but the line does not say which, and the
         nitrogen share depends on it.
       basis: modelling-choice
       evidence: >-
-        Ruling of the maintainer, 2026-12-23 (GH #2373); the 17 lines and what
-        each records are listed in Nigeria/_/CONTENTS.org, "Amounts with no
-        type answer".
+        Rulings of the maintainer on 2026-12-23 (GH #2373, 17 ordinary
+        lines) and 2026-12-27 (GH #2390, one e-wallet line). See
+        Nigeria/_/CONTENTS.org, "Amounts with no type answer" and
+        "Fertilizer purchases".
   validated_against: >-
     The lines derivation_inputs returns are the lines the build's warning
-    counts: 10 / 5 / 2 by wave.
+    counts: 10 / 5 / 3 by wave.
   contents: Nigeria/_/CONTENTS.org, "Amounts with no type answer"
   since: '2026-12-23'

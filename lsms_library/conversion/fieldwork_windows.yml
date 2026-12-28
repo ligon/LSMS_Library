@@ -31,18 +31,17 @@ Fieldwork Windows:
       start: '2019-06-01'
       end: '2019-08-31'
       evidence: >-
-        lsms_library/countries/Ethiopia/_/CONTENTS.org:4306-4308 and
-        lsms_library/countries/Ethiopia/2018-19/_/data_info.yml:262-264 (WB
-        catalog 3823 Data Collection: ESS4 household questionnaire fielded
-        between June and August 2019).
+        Ethiopia/_/CONTENTS.org, #1055 interview date addendum.
+        World Bank catalog 3823, Data Collection. The ESS4 household
+        questionnaire was fielded between June and August 2019.
     '2021-22':
       start: '2022-04-01'
       end: '2022-06-30'
       evidence: >-
-        lsms_library/countries/Ethiopia/_/CONTENTS.org:4308-4309,4368 and
-        lsms_library/countries/Ethiopia/2021-22/_/data_info.yml:263-264
-        (ESPS-5 BID 78630 s4.2, pp. 14-15 and WB catalog 6161 coll_dates:
-        household and post-harvest questionnaires fielded April-June 2022).
+        Ethiopia/_/CONTENTS.org, #1055 and #2192. ESPS-5 basic information
+        document 78630 section 4.2, pp. 14–15, and World Bank catalog
+        6161, Data Collection. The household and post-harvest
+        questionnaires were fielded April–June 2022.
   India:
     '1997-98':
       start: '1997-12-01'
@@ -56,15 +55,14 @@ Fieldwork Windows:
       start: '2011-07-18'
       end: '2012-01-02'
       evidence: >-
-        lsms_library/countries/Niger/_/CONTENTS.org:7257
-        (2011-12/Documentation/ECVMA_Information_de_Base_V9_eng.pdf pp. 11-12:
-        visits ran 18 July to 17 September 2011 and 3 November 2011 to
-        2 January 2012).
+        Niger/2011-12/Documentation/ECVMA_Information_de_Base_V9_eng.pdf
+        pp. 11–12. Visits ran from 18 July to 17 September 2011 and from
+        3 November 2011 to 2 January 2012.
   Togo:
     '2018':
       start: '2018-09-01'
       end: '2019-06-30'
       evidence: >-
         lsms_library/countries/Togo/_/population.yml:39 (EHCVM 2018/19 BID p. 4
-        s'Survey Characteristics': wave 1 fielded September-December 2018,
+        'Survey Characteristics': wave 1 fielded September-December 2018,
         wave 2 April-June 2019).

@@ -343,6 +343,17 @@ class TestRecordsRideOnAttrs:
         assert type(from_property) is type(from_attrs) is SamplingRecord
 
 
+def _without_glss1_record(monkeypatch):
+    """Reproduce the original GH #793 case before GLSS1 had column metadata."""
+    def records(country):
+        all_records = sampling_records(country)
+        if country != "GhanaLSS":
+            return all_records
+        return {k: v for k, v in all_records.items() if k != "1987-88"}
+
+    monkeypatch.setattr(S, "sampling_records", records)
+
+
 class TestWaveResolution:
 
     def test_a_frame_with_no_t_axis_reports_every_wave(self):
@@ -369,9 +380,8 @@ class TestWaveResolution:
         S.attach(object(), "Uganda")
         S.attach(pd.DataFrame(), "Uganda")
 
-    # Red team r1 (GH #793): GhanaLSS leaves its first wave uncurated by design
-    # (no preceding boundary), so judging "is this a wave label?" by the
-    # records alone sent a one-wave 1987-88 frame down the all-waves fallback.
+    # Before #1577, GhanaLSS had no record for the first wave. Relying
+    # only on records sent a 1987-88 frame down the all-waves fallback.
     GHANA_WAVES = ["1987-88", "1988-89", "1991-92", "1998-99", "2005-06",
                    "2012-13", "2016-17"]
 
@@ -380,7 +390,8 @@ class TestWaveResolution:
         S.attach(df, "GhanaLSS", known_waves=known_waves)
         return df
 
-    def test_an_uncurated_KNOWN_wave_resolves_exact_with_a_placeholder(self):
+    def test_an_uncurated_KNOWN_wave_resolves_exact_with_a_placeholder(self, monkeypatch):
+        _without_glss1_record(monkeypatch)
         df = self._ghana_frame("1987-88", self.GHANA_WAVES)
         recs = df.attrs[S.ATTRS_KEY]["GhanaLSS"]
         assert df.attrs[S.ATTRS_RESOLUTION_KEY]["GhanaLSS"] == "exact"
@@ -394,8 +405,10 @@ class TestWaveResolution:
         assert set(df.attrs[S.ATTRS_KEY]["GhanaLSS"]) == \
             set(sampling_records("GhanaLSS"))
 
-    def test_without_known_waves_the_records_alone_decide(self):
+    def test_without_known_waves_the_records_alone_decide(self, monkeypatch):
         """The keyword is opt-in; ``None`` keeps the records-only reading."""
+        assert self._ghana_frame("1987-88", None).attrs[S.ATTRS_RESOLUTION_KEY]["GhanaLSS"] == "exact"
+        _without_glss1_record(monkeypatch)
         df = self._ghana_frame("1987-88", None)
         assert df.attrs[S.ATTRS_RESOLUTION_KEY]["GhanaLSS"].startswith("all-waves")
 
@@ -483,12 +496,15 @@ def test_the_record_arrives_on_a_built_uganda_table():
 
 
 @pytest.mark.requires_s3
-def test_a_first_wave_frame_carries_only_its_own_placeholder():
+@pytest.mark.parametrize("has_record", [True, False])
+def test_a_first_wave_frame_carries_only_its_own_record_or_placeholder(monkeypatch, has_record):
     """Red team r1 (GH #793): before the fix this frame carried 1988-89 ..
     2016-17 under ``'all-waves (no t value matched a wave label)'``, though
     1987-88 IS a wave label.  ``Country._finalize_result`` now passes
     ``known_waves=self.waves``."""
     import lsms_library as ll
+    if not has_record:
+        _without_glss1_record(monkeypatch)
     try:
         s = ll.Country("GhanaLSS").sample(waves=["1987-88"])
     except Exception as e:                        # pragma: no cover
@@ -496,7 +512,12 @@ def test_a_first_wave_frame_carries_only_its_own_placeholder():
     assert s.attrs[S.ATTRS_RESOLUTION_KEY]["GhanaLSS"] == "exact"
     recs = s.attrs[S.ATTRS_KEY]["GhanaLSS"]
     assert sorted(recs) == ["1987-88"]
-    assert recs["1987-88"].design_tag == "unrecorded"
+    if has_record:
+        assert recs["1987-88"].strata_holds == "absent"
+        assert recs["1987-88"].design_tag is None
+        assert not recs["1987-88"].get("panel")
+    else:
+        assert recs["1987-88"].design_tag == "unrecorded"
 
 
 # ===========================================================================
@@ -2566,6 +2587,22 @@ def _native_records():
         return []
 
 
+@pytest.mark.parametrize("country,wave,holds", [
+    ("Albania", "2002", "native-label"),
+    ("Albania", "2003", "native-code"),
+    ("Albania", "2004", "absent"),
+    ("Albania", "2005", "native-label"),
+    ("GhanaLSS", "1987-88", "absent"),
+    ("GhanaLSS", "1988-89", "absent"),
+])
+def test_column_metadata_leaves_design_and_panel_distinct(country, wave, holds):
+    record = sampling_records(country)[wave]
+    assert record.strata_holds == holds
+    assert record.design_tag is None and not record.documented
+    assert record.served_strata["source_type"] == "derived-from-data"
+    assert bool(record.get("panel")) == (country == "GhanaLSS" and wave == "1988-89")
+
+
 class TestANativeRecordIsWhatTheConfigServes:
 
     @pytest.mark.parametrize("country,wave", _native_records())
@@ -2575,8 +2612,62 @@ class TestANativeRecordIsWhatTheConfigServes:
         if country == "Tanzania" and wave in _TANZANIA_UPD_WAVES:
             self._check_tanzania_upd_source(wave, rec, monkeypatch)
             return
+        if country == "Albania" and wave in {"2002", "2003", "2005"}:
+            self._check_albania_script(wave, rec, monkeypatch)
+            return
         assert _native_config_problems(
             country, wave, rec.served_strata["variable"]) == []
+
+    @staticmethod
+    def _check_albania_script(wave, rec, monkeypatch):
+        """Exercise the script itself with distinctive labels and conflicting fields."""
+        import runpy
+
+        from lsms_library import local_tools
+        from lsms_library.paths import countries_root
+
+        label = "Uneven CASE"
+        if wave == "2002":
+            files = {"weights.dta": dict(psu=[1], hh=[2], weight=[1],
+                                         stratum=[label], ur=["Rural"], region=["Wrong"])}
+            variable = "stratum (weights.dta)"
+            expected = [label]
+        elif wave == "2003":
+            # The producer selects the first person before checking the weight.
+            files = {"w2_ind_all.dta": dict(
+                BHID=[1, 1, 2, 3, 3], PSU=[2, 2, None, 4, 4],
+                WT_DES=[1.0, 1.0, 2.0, None, 5.0], STRATA=[53, 99, None, 33, 33],
+                STRATUM=[61, 62, 63, 64, 65])}
+            variable = "STRATA (w2_ind_all.dta)"
+            expected = ["53", None]
+        else:
+            files = {
+                "identification_cl.dta": dict(m0_q00=[3, 3], m0_q01=[1, 2],
+                                               m0_stratum=[label, "Other"],
+                                               m0_ur=["Urban", "Rural"]),
+                "weights_cl.dta": dict(m0_q00=[3], weight=[2.0], stratum=["Wrong"]),
+            }
+            variable = "m0_stratum (identification_cl.dta)"
+            expected = [label, "Other"]
+        assert rec.strata_holds == ("native-code" if wave == "2003" else "native-label")
+        assert rec.served_strata["variable"] == variable
+        calls, writes = [], []
+
+        def read(path, **kwargs):
+            assert kwargs.get("convert_categoricals", True)
+            calls.append(path)
+            return pd.DataFrame(files[path.removeprefix("../Data/")])
+
+        def write(frame, path):
+            assert path == "sample.parquet"
+            writes.append(frame)
+
+        monkeypatch.setattr(local_tools, "get_dataframe", read)
+        monkeypatch.setattr(local_tools, "to_parquet", write)
+        runpy.run_path(str(countries_root() / "Albania" / wave / "_" / "sample.py"))
+        assert sorted(calls) == sorted("../Data/" + file for file in files)
+        [sample] = writes
+        assert [None if pd.isna(v) else v for v in sample.strata] == expected
 
     @staticmethod
     def _check_tanzania_upd_source(wave, rec, monkeypatch):

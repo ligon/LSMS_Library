@@ -38,6 +38,9 @@ Single Index:
   # 1987-88 / 1988-89 are Farm-level, so a blanket filter there deletes every crop
   # record.  A value sum keeps every such row's value where present.
   plot_id: plot id
+  field_id: field line within a household questionnaire
+  crop_id: crop line within a household field
+  livestock_code: livestock category in the household questionnaire
   int_t: interview date
   # Opaque crop-observation coordinate within the full native key (GH1198).
   # reported:<ID> is an instrument ID; slot:<n> is a mapped condition slot.
@@ -57,7 +60,7 @@ Single Index:
   transfer_obs: source record behind the transfer answer, including any repeat
   # planting_obs (GH #2293): reported:crop_code:<n>, the crop code of the line.
   planting_obs: native planting-roster line or unresolved coordinate
-  # price_obs (GH #2297): one price a price collector recorded.  Same spelling as
+  # price_obs (GH #2297): one reading, even if unpriced.  Same spelling as
   # above, row:<source-fingerprint>:<ordinal>.  A release that puts several
   # readings on one row (Burkina Faso 2021-22: three) appends /slot:<n>.
   price_obs: source-release-qualified original price observation
@@ -122,6 +125,10 @@ Index Info:
     # sample() (the countries declare (t, i, ...)); the levels' vocabularies
     # are under `Columns: farm_participation`.
     farm_participation: (t, v, i, activity, reference, instrument, visit)
+    # Ethiopia 2021-22, household questionnaire sections 12C and 12D.
+    # Its field numbers are local to the household, outside the holder survey.
+    household_crop_production: (t, v, i, field_id, crop_id)
+    household_livestock: (t, v, i, livestock_code)
     # GH #2276 and #2181. A transfer answer concerns one question scope
     # and one source record. Keep the cluster that Country joins from sample.
     private_transfers: (t, v, i, asked, transfer_obs)
@@ -251,9 +258,10 @@ Index Info:
     # (Mali's EAC-I and 2018-19 s16a plot rows carry `Applied` NA on every type row,
     # while its s16b `Farm-level` rows carry the per-type use answer, GH #1483
     # / #1696). Malawi IHS2 also has group answers and records payments
-    # covering several inputs on the relevant question row. Ethiopia and
-    # later Malawi waves set `Applied` on ordinary input rows as a reported use
-    # flag (see their data_scheme.yml). The plot-input transforms skip
+    # covering several inputs on the relevant question row. Ethiopia,
+    # later Malawi waves and Uganda's seed rosters from 2011-12 set
+    # `Applied` on ordinary input rows as a reported use flag (see their
+    # data_scheme.yml). The plot-input transforms skip
     # `?` rows (`nitrogen_kg` counts them as `use_answer_rows`).
     # To count plots reporting use, first filter `Applied.eq(True)`.
     # A country that serves `?` rows declares
@@ -1619,6 +1627,65 @@ Columns:
         cover: []
         agriculture-module: []
         plot-roster: []
+  household_crop_production:
+    # GH #2436. The household questionnaire lists crops only after a Yes
+    # to the 12C screen in farm_participation. Retain even a blank line.
+    CropCode:
+      type: int
+      required: true
+      note: The reported crop code. The index crop_id identifies the roster line.
+    Crop: {type: str, required: true, note: Label for CropCode in the household file.}
+    ReportedArea:
+      type: float
+      required: true
+      note: |
+        Whole field in AreaUnit. The same area can appear on several crop
+        lines. Check agreement and count it once per household field.
+    AreaUnitCode: {type: int, required: true}
+    AreaUnit: {type: str, required: true, note: Reported field area unit.}
+    Quantity:
+      type: float
+      required: true
+      note: Crop production in Unit during the preceding 12 months. Zero is a report.
+    UnitCode: {type: int, required: true}
+    Unit: {type: str, required: true, note: Reported production unit and size where stated.}
+    UsedIrrigation: {type: bool, required: true}
+    UsedFertilizer: {type: bool, required: true}
+    UsedImprovedSeed: {type: bool, required: true}
+    UsedCropProtection:
+      type: bool
+      required: true
+      note: One question covers pesticides, herbicides and fungicides.
+    UsedHiredLabor: {type: bool, required: true}
+    SourceMember: {type: str, required: true, note: Catalogue number and household file.}
+    Reference:
+      type: str
+      required: true
+      note: Recall period for production and input use. No crop season is assigned.
+      spellings:
+        12_months: []
+  household_livestock:
+    # GH #2437. The same household route as the 12C screen, including No
+    # and blank crop answers. The preceding year's livestock gate is absent.
+    Species:
+      type: str
+      required: true
+      note: The file's label for livestock_code, including age and sex classes.
+    HeadCount:
+      type: float
+      required: true
+      note: |
+        Number currently held, including animals kept for other households.
+        Code 16 counts bee colonies. A blank leaves the count unknown.
+        Only 16 distinct categories with 16 recorded zeros support a negative
+        for current holdings in the Ethiopia 2021-22 household questionnaire.
+    SourceMember: {type: str, required: true, note: Catalogue number and household file.}
+    Reference:
+      type: str
+      required: true
+      note: The time of the household interview.
+      spellings:
+        current: []
   shocks:
     AffectedIncome:
       type: bool
@@ -2134,10 +2201,13 @@ Columns:
     # of two origins. An absent origin record supplies no answer or row.
     asked:
       type: str
-      note: Index level. The joint cash or goods gate has scope any.
+      note: Index level. Uganda asks about any cash or goods (any). EHCVM asks about money (cash).
     transfer_obs:
       type: str
-      note: Index level. Uganda uses local or abroad, with -2 on the second copy.
+      note: >-
+        Index level. Uganda uses local or abroad, with -2 on the second copy.
+        EHCVM uses transfer-N for source number N and household for an
+        answer without any listed transfers.
     Response:
       type: str
       required: true
@@ -2147,6 +2217,9 @@ Columns:
         without amounts gives gate-yes-blank if the fields were released,
         not-released if both fields are absent from the release. A recorded
         amount after No or two recorded zeros after Yes gives contradicts-gate.
+        EHCVM uses gate-no for cash alone, blank for unanswered questions
+        even if a computed flag is zero, gate-yes-blank for a missing list
+        or amount after Yes, and contradicts-gate for a recorded zero after Yes.
       spellings:
         reported: []
         gate-no: []
@@ -2166,10 +2239,29 @@ Columns:
       note: What the source categories include. Uganda combines remittances and assistance.
     Origin:
       type: str
-      note: Uganda distinguishes domestic from abroad.
+      note: Domestic or abroad. EHCVM uses the sender's residence, including the home country code.
+    OriginCode:
+      type: int
+      optional: true
+      note: EHCVM sender residence code. The country list differs by round.
+    SenderRelationCode:
+      type: int
+      optional: true
+      note: EHCVM relationship of the sender to the beneficiary.
+    Frequency:
+      type: str
+      optional: true
+      note: EHCVM payment frequency, including Irregular.
+    FrequencyCode:
+      type: int
+      optional: true
+      note: Original EHCVM frequency code (1 through 5).
     AmountPeriod:
       type: str
-      note: Period covered by the amounts. Uganda asks for the last 12 months.
+      note: >-
+        Uganda asks for the last 12 months. In EHCVM, regular payments
+        cover their stated period. Irregular payments and a confirmed No
+        cover the last 12 months. No amount is annualized.
     Cash:
       type: float
       note: Money received over AmountPeriod in local currency.
@@ -2182,7 +2274,7 @@ Columns:
     Derivation:
       type: str
       optional: true
-      note: Registry key for the two zeros derived from a plain No.
+      note: Registry key for a plain No giving zero cash and, in Uganda, zero goods.
   earnings:
     Derivation:
       type: str
@@ -2200,17 +2292,26 @@ Columns:
     # Keep Earnings, EarningsUnit, WeeksPerMonth, HoursPerWeek, Occupation
     # and Industry in the country schemes. A shared declaration would recast
     # existing GhanaLSS Earnings from float64 to nullable Float64.
+    vague:
+      type: int
+      optional: true
+      note: EHCVM fieldwork phase within the survey wave, as recorded on the interview.
     JobScreen:
       type: str
       optional: true
       note: Original annual screen for this job (Yes, No or blank).
+    EmploymentStatusCode:
+      type: int
+      optional: true
+      note: EHCVM worker category in Q39 or Q57. Categories 1 to 6 are employees.
     EmploymentStatus:
       type: str
       optional: true
       note: >-
         In Ethiopia the annual wage block establishes employee status
         from a positive screen, a recorded employer or positive pay.
-        Job codes or hours alone leave status blank.
+        Job codes or hours alone leave status blank. In the EHCVM the
+        status is the worker's own category on this particular job.
     EmployerTypeCode:
       type: int
       optional: true
@@ -2233,7 +2334,11 @@ Columns:
       note: >-
         In Ethiopia amount and zero are recorded answers. For a blank,
         not-asked denotes the questionnaire skip at a negative gate,
-        no-answer any other absence on a retained job.
+        no-answer any other absence on a retained job. In the EHCVM,
+        not-asked marks a worker outside the employee categories.
+        A payment outside those categories or without a worker status
+        is a status-conflict. Earnings is blank in either case.
+        Employee nonresponse, including the 9999 code, is no-answer.
     EarningsUnitCode:
       type: int
       optional: true
@@ -2512,18 +2617,23 @@ Columns:
         NA, because a null index key is silently dropped by the duplicate
         collapse in a country's build script.
       spellings: &crop_condition_vocabulary
+        green: []
         green_with_shell_and_stalk: []
         green_with_shell: []
         green_in_cob: []
         green_in_pods: []
+        green_grain: []
         fresh: []
         fresh_with_shell_and_stalk: []
         fresh_with_shell: []
         fresh_in_cob: []
         fresh_in_pods: []
+        fresh_grain: []
+        dry_at_harvest: []
         dry_at_harvest_with_shell_and_stalk: []
         dry_at_harvest_with_shell: []
         dry_at_harvest_in_cob: []
+        dry_at_harvest_in_pods: []
         dry_at_harvest_grain: []
         dried: []
         dried_with_shell_and_stalk: []
@@ -3092,6 +3202,30 @@ Columns:
         [CROP]?" (W4 s11fq1, W5 s11fq3; field crops only), on the post-harvest
         annual line with the same (hhid, plotid, cropcode); tree lines,
         Farm-level rows and a roster crop with no harvest line are not served.
+    HarvestStatusCode:
+      type: int
+      optional: true
+      note: |
+        Original answer to whether the harvest was finished on this crop line,
+        including lines without a quantity (GH #2203). Section 16C asks this
+        in Q10 in Burkina Faso and Niger 2018-19, Q11 in Niger 2021-22.
+        Code 3 has no label in either 2018-19 file. A farm-level sale without
+        its own harvest line has no status.
+    HarvestStatus:
+      type: str
+      optional: true
+      note: |
+        The released label for `HarvestStatusCode`. Oui (1) means finished.
+        Non (2) means unfinished and a reported quantity is harvest to date.
+        Only Niger 2021-22 labels code 3 as Récolte nulle (no harvest).
+        For an unlabelled answer this field stays blank.
+    HarvestStatusConflict:
+      type: bool
+      optional: true
+      note: |
+        True for a positive `Quantity` alongside Récolte nulle, false for
+        other labelled answers and missing without a label. Both answers
+        are retained. A positive harvest to date is consistent with Non.
     harvest_month:
       type: str
       optional: true
@@ -3161,17 +3295,16 @@ Columns:
       type: float
       optional: true
       note: |
-        An area the survey recorded for a crop's cultivation cycle, served
-        exactly as recorded, in the survey's own units and codes, at the
-        native grain.  It is not a parcel or plot area, not a yield
-        denominator, and never multiplied by a cycle count (on a multi-cycle
-        row `Quantity` may be, so the two can sit in different windows).
-        Which cycle, and the unit, are instrument-specific and may be
-        disputed; see the country's CONTENTS.  A literal code such as 999 is
-        served as recorded where no document defines it.  NA where the wave
-        records no such area.  No `spellings` block, and no Site Q screen.
-        First instance: Niger 2011-12 3E `as03eq08`, on the `Farm-level`
-        rows (ruling @ligon 2026-12-11, GH #1529, R37 (a)).
+        Area reported for a crop's cultivation cycle, in the survey's
+        own units after source-specific missing codes are decoded. The
+        crop line can span several parcels. Never multiply this area
+        by cycle count or use it as a plot area or yield denominator.
+        `Quantity` may cover multiple cycles. Consult the country's
+        CONTENTS for the reference period and units. NA where unasked.
+        No `spellings` block or Site Q screen.
+        Niger 2011-12 section 3E records `as03eq08` on `Farm-level` rows
+        (GH #1529, R37 (a)). GH #2161 decodes 999 as missing and retains
+        both 99 and zero.
   crop_expenditures:
     # GH #2395.  Calculated when asked for from the served plot_inputs and, for seed,
     # crop_production: lsms_library/crop_expenditures.py, docs/guide/crop-expenditures.md.
@@ -3712,6 +3845,14 @@ Columns:
         records 0.  Not a price: divide by `Quantity_purchased` (or, for seed,
         by nothing the survey pairs it with) only where both refer to one
         purchase.  First instance: Uganda (GH #2123, ruling 2026-12-19).
+    Value_received_as_gift:
+      type: float
+      optional: true
+      monetary: true
+      additive: true
+      note: |
+        Reported value of farm inputs received as a gift in local currency
+        (Mali 2014-15, Q2D.07c). Kept separate from purchase spending.
     # GH #1964: as under crop_production above, flag-only entries for the
     # relabel sum; no `type`.
     Quantity:
@@ -4005,18 +4146,17 @@ Columns:
         Large".  The household size is `household_label` in
         `derivation_inputs`.
   market_prices:
-    # GH #2297.  One row per price observation in the release: nothing averaged,
-    # de-duplicated or selected.  Not `community_prices`: that table is a
-    # community questionnaire's answers in a sampled cluster and joins households
-    # on `v`; this one is a price collection at sales points, known by region and
-    # milieu only.  Food, non-food goods, services and rent are all here.
+    # GH #2297. One row per sales-point reading, including repeated and
+    # unpriced slots. Both releases give region and milieu. Burkina Faso
+    # also gives finer geography, with some blanks. Neither names a cluster.
     Price:
       type: float
       required: true
       monetary: true
       note: |
-        The recorded price, in nominal local currency, of `Quantity` units `u`
-        of item `j`.  Read `Quantity` first: it is not always 1.  Not deflated.
+        The recorded price of item `j` in nominal local currency. A slot can
+        have a flag or weight with no price. Check the quoted quantity and
+        unit before comparing prices. Either can be missing.
     Quantity:
       type: float
       optional: true
@@ -4025,11 +4165,12 @@ Columns:
         records none beside a price.  A measured weight in a different unit is
         not this column.  Mali 2021-22 records 1 for goods in `Gramme` whose
         price is that of about a kilogram (Mali CONTENTS.org, GH #2297), so do
-        not divide by it unread.
+        not divide by it unread. Burkina Faso 2021-22 leaves Quantity blank
+        throughout because the basis of RecordedWeight is unverified.
     Year: {type: int, optional: true, note: Calendar year of collection.}
     Month: {type: int, optional: true, note: Calendar month of collection (1-12).}
     Week: {type: int, optional: true, note: Week of the month as the file numbers it.}
-    Reading: {type: int, optional: true, note: "The collector's reading number within the week (French: releve)."}
+    Reading: {type: int, optional: true, note: "The reading number within the week in Mali or the slot number (1–3) on a Burkina Faso form."}
     Variety:
       type: str
       optional: true
@@ -4043,10 +4184,28 @@ Columns:
         The collection the price comes from, where the file says: `IHPC` (taken
         from the national consumer price index) or `EHCVM` (the survey's own).
         NA where the file leaves it blank.
-    Description: {type: str, optional: true, note: "The file's own product label; `j` is the harmonised one."}
+    Description: {type: str, optional: true, note: "The price file's product description. Burkina Faso also supplies HouseholdProduct."}
     SourceProductCode: {type: str, optional: true, note: "The file's own product code."}
     SourceUnit: {type: str, optional: true, note: "The file's own unit label; `u` can fold several."}
     SourceUnitCode: {type: str, optional: true, note: "The file's own unit code."}
+    RecordedWeight:
+      type: float
+      optional: true
+      note: |
+        Burkina Faso's poids field for this reading, as recorded. Its unit
+        and scale are unverified. Do not use it as a quantity, kilogram
+        conversion or sampling weight.
+    ReadingFlag: {type: str, optional: true, note: "The slot's releve answer (Oui, Non or missing). Oui can have no price."}
+    CollectionPeriod: {type: str, optional: true, note: "The labelled week or fortnight within the collection month, where given."}
+    RegionCode: {type: str, optional: true, note: "Region code in the price file."}
+    ProvinceCode: {type: str, optional: true, note: "Reported province code, where supplied."}
+    CommuneCode: {type: str, optional: true, note: "Commune code in the price file."}
+    MarketCode: {type: str, optional: true, note: "Reported market code, where supplied. A code can span different milieus."}
+    SeriesCode: {type: str, optional: true, note: "The price series code, including leading zeros."}
+    HouseholdProduct: {type: str, optional: true, note: "The price file's household product label before harmonizing j."}
+    HouseholdVariety: {type: str, optional: true, note: "The price file's household variety label."}
+    VarietyID: {type: str, optional: true, note: "The additional variete_id code, where given. Use Variety with SourceProductCode to distinguish series."}
+    ProductType: {type: str, optional: true, note: "Food or non-food as labelled in the price file."}
   planned_crop_sales:
     # GH #2209; docs/guide/planned-crop-sales.md.  Builder:
     # lsms_library/planned_crop_sales.py.  What a household expects to sell LATER from
@@ -4400,6 +4559,8 @@ Feature Vocabulary:
   # Guinea-Bissau hold the same questions unwired; most other countries' forms are
   # unread for it, which is what `undeclared` says.
   - planned_crop_sales
+  # Uganda and the EHCVM rounds in Burkina Faso, Mali and Niger (GH #2276).
+  - private_transfers
   - sample
   - shocks
   - subjective_well_being

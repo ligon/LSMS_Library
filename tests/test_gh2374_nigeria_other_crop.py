@@ -150,10 +150,23 @@ def test_named_2010_seed_lines_without_a_code():
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         served = nigeria.plot_inputs()
+    # GH #2390. Payment sums carry the additional key only on W1–W3
+    # fertilizer rows. They have no overlap with a seed or free key.
+    sums = served.Derivation.eq('Nigeria::plot_inputs::fertilizer-payment-sum').fillna(False)
+    payments = served.loc[sums].reset_index()
+    assert payments.groupby('t').size().to_dict() == {'2010Q3': 51, '2012Q3': 12, '2015Q3': 7}
+    assert set(payments.input) == {'NPK', 'Urea', 'Organic Fertilizer'}
+    assert payments.Value_purchased.notna().all()
+    served = served.loc[~sums]
     keyed = served[served['Derivation'].notna()]
+    phone = keyed['Derivation'].eq('Nigeria::plot_inputs::w5-inputs-since-last-phone-call')
+    assert keyed.loc[phone].reset_index().groupby('t').size().to_dict() == {'2023Q3': 1514}
+    assert 'Seed' not in keyed.loc[phone].index.get_level_values('input')
+    keyed = keyed.loc[~phone]
     # The other key is GH #2373's, on 52 2012Q3 fertilizer rows.
     assert set(keyed['Derivation']) == {'Nigeria::plot_inputs::seed-named-crop-blank-code',
                                         'Nigeria::plot_inputs::w2-free-fertilizer-hundredths'}
+    assert keyed['Derivation'].eq('Nigeria::plot_inputs::w2-free-fertilizer-hundredths').sum() == 52
     keyed = keyed[keyed['Derivation'].eq('Nigeria::plot_inputs::seed-named-crop-blank-code')]
     got = keyed.reset_index()
     assert set(got['t']) == {'2010Q3'} and set(got['crop']) == {'Other Crop'}

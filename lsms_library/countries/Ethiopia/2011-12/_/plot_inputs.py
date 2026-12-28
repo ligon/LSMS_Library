@@ -2,7 +2,7 @@
 """Build plot_inputs for Ethiopia ESS 2011-12 (Wave 1; GAP 2).
 
 Item-level ag inputs at (t, i, plot_id, input, j).  One row per input
-applied to a plot, carrying only REPORTED fields.
+applied to a plot. Inferred seed purchases carry a Derivation key (#2432).
 
 W1 sources / specifics:
   - Seed (§5 sect5_pp_w1): per (field, crop); the seed quantity is
@@ -24,6 +24,7 @@ import sys
 sys.path.append('../../_/')
 sys.path.append('../../../_/')
 from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library.derivations import resolve_callable
 from ethiopia import plot_inputs_for_wave
 
 
@@ -60,6 +61,9 @@ colmap = dict(
 )
 
 df = plot_inputs_for_wave('2011-12', plot_roster, planting, seeds, colmap)
+apply_seed_purchase_grams = resolve_callable(
+    'lsms_library.countries.Ethiopia.2011-12._.mapping:apply_seed_purchase_grams')
+df = apply_seed_purchase_grams(df, seeds)
 
 assert len(df) > 0, "plot_inputs 2011-12 produced no rows"
 to_parquet(df, 'plot_inputs.parquet')

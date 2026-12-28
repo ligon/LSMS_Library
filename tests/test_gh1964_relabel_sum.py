@@ -79,11 +79,21 @@ def test_the_additive_columns_are_the_declared_ones():
     `Area_ha` since the ruling of 2026-12-22."""
     RS.additive_columns.cache_clear()
     assert set(RS.additive_columns("plot_inputs")) == {
-        "Quantity", "Quantity_purchased", "Value_purchased"}
+        "Quantity", "Quantity_purchased", "Value_purchased", "Value_received_as_gift"}
     assert set(RS.additive_columns("crop_production")) == {
         "Quantity", "Quantity_kg", "Quantity_sold", "Quantity_sold_kg", "Value_sold",
         "Value_harvested", "Value_seed", "Value_given", "Value_lost", "Area_ha"}
     assert RS.additive_columns("food_acquired") == ()
+
+
+def test_in_kind_gifts_do_not_become_purchase_expenditures():
+    df = nigeria().iloc[2:4].copy()
+    df["Value_received_as_gift"] = [150.0, 300.0]
+    df["Value_purchased"] = np.nan
+    out = run(df, NUTS)
+    assert len(out) == 1
+    assert out["Value_received_as_gift"].iloc[0] == 450.0
+    assert pd.isna(out["Value_purchased"].iloc[0])
 
 
 def test_agreeing_group_sums_and_a_disagreeing_one_is_left():
