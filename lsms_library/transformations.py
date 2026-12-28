@@ -2875,7 +2875,9 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
     pool_countries : bool, default False
         When ``False`` (default) and *df* carries ``country``, estimate factors
         within each country separately (accepting ``{country: ...}`` mappings
-        for *unit_kg* and *no_kg* and keying ``attrs`` by country).  When
+        for *unit_kg* and *no_kg*; multi-country frames key ``attrs`` by
+        country while single-country ``country``-bearing frames keep flat
+        ``attrs`` matching ``Country.food_kg_factors()``).  When
         ``True``, form each ``(country, t, item)`` (and ``(country, t, [m,] i)``
         unit-fallback) baseline in its own local currency and pool the resulting
         dimensionless ``kg/unit`` ratios across countries; *unit_kg* and
@@ -4018,9 +4020,10 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         ``attrs['valuation_pool_countries'] = True`` and
         ``attrs['valuation_top_scope'] = 'pooled'`` (or ``'national'`` on a
         single-country frame) on every ``pool_countries=True`` call; when a
-        purchase-gap rung runs, ``'pooled'`` also appears in ``valuation_level``
-        and ``attrs['valuation_purchase_gaps']['levels']``.  Callers must supply
-        comparable monetary units (e.g. via ``numeraire=``).
+        purchase-gap rung runs, ``'pooled'`` is included in
+        ``attrs['valuation_purchase_gaps']['levels']`` (and appears in
+        ``valuation_level`` on rows filled by that pooled rung).  Callers must
+        supply comparable monetary units (e.g. via ``numeraire=``).
 
     Returns
     -------
@@ -12527,7 +12530,7 @@ def median_price_valuation(item_df, geo_levels, *,
 
 def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
                 n_components=1, pool_countries=False):
-    """First-principal-component asset index (WB ``ag/hh_asset_index``).
+    r"""First-principal-component asset index (WB ``ag/hh_asset_index``).
 
     METHODOLOGY transform (GAP 8).  Reproduces the World Bank
     ``factor d_*, pcf`` + ``predict`` construct (e.g. ETH_ESS1.do:1077-1102):
@@ -12616,18 +12619,20 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
 
     Notes
     -----
-    Divergence from WB: when the leading correlation eigenvalue is strictly
-    simple ($\lambda_1 > \lambda_2$, an identified leading direction) and
-    oriented identically via the asset-count correlation rule above,
-    scikit-learn's unwhitened first-component score (variance $\lambda_1$) and
-    Stata's ``factor ..., pcf`` + ``predict`` unit-variance score differ within
-    each wave by the constant positive scale factor $\sqrt{\lambda_1}$ (up to
-    floating-point solver precision), so the index agrees **in rank**; compare
-    via within-wave Spearman rank rather than raw level equality.  Households absent
-    from the ``assets`` roster (own nothing of the relevant class) are absent
-    from the result; reindex against the HH universe, in ``(t, i)`` order
-    (``sample()`` is ``(i, t)``), and fill with the wave minimum if you need
-    them.
+    Divergence from WB: columns are standardised using population standard
+    deviations (``ddof=0``) and projected with deterministic full-SVD PCA.
+    When the leading correlation eigenvalue is strictly simple
+    ($\lambda_1 > \lambda_2$, an identified leading direction) and oriented
+    identically via the asset-count correlation rule above, this unwhitened
+    first-component score (population variance $\lambda_1$) and Stata's
+    ``factor ..., pcf`` + ``predict`` score (unit sample variance, ``ddof=1``)
+    differ within each wave of $n$ households by the constant positive scale
+    factor $\sqrt{\lambda_1 (n - 1) / n}$ (up to floating-point solver
+    precision), so the index agrees **in rank**; compare via within-wave
+    Spearman rank rather than raw level equality.  Households absent from the
+    ``assets`` roster (own nothing of the relevant class) are absent from the
+    result; reindex against the HH universe, in ``(t, i)`` order (``sample()``
+    is ``(i, t)``), and fill with the wave minimum if you need them.
     """
     if not isinstance(pool_countries, bool):
         raise TypeError("pool_countries must be a boolean")
@@ -12638,8 +12643,8 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
                           n_components=n_components,
                           pool_countries=pool_countries)
         if out.empty:
-            idx_or_cols = set(assets.index.names or []) | set(assets.columns)
-            want_names = ['country', *[n for n in ('t', 'i') if n in idx_or_cols]]
+            idx_names = set(assets.index.names or [])
+            want_names = ['country', *[n for n in ('t', 'i') if n in idx_names]]
             out.index = (
                 pd.MultiIndex.from_arrays(
                     [pd.Index([], dtype='object') for _ in want_names], names=want_names
@@ -12729,7 +12734,7 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
         mu = varying.mean()
         sd = varying.std(ddof=0).replace(0, np.nan)
         Z = ((varying - mu) / sd).fillna(0)
-        pca = PCA(n_components=n_components)
+        pca = PCA(n_components=n_components, svd_solver='full')
         comp = pca.fit_transform(Z.values)
         # Orient component 1 so more-assets ⇒ higher index.
         asset_count = varying.sum(axis=1).values

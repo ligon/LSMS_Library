@@ -1195,3 +1195,63 @@ def test_round2_part_a_review_regressions():
     ax_null_t = visualizations.lorenz_curve(all_null_t_long, per="household", weights=False)
     assert "2 households" in " ".join(t.get_text() for t in ax_null_t.figure.texts + ax_null_t.texts)
     plt.close(ax_null_t.figure)
+
+    # 7. R4 regressions: GhanaLSS multi-wave Series (redenomination GHC vs GHS), categorical int wave labels,
+    #    deterministic full-SVD asset_index at 550x60 (exact equality), and empty asset_index column 'i' parity.
+    gha_ser = pd.Series(
+        [100.0, 250.0, 120.0, 400.0],
+        index=pd.MultiIndex.from_tuples(
+            [
+                ("2005-06", "h1"),
+                ("2005-06", "h2"),
+                ("2016-17", "h1"),
+                ("2016-17", "h2"),
+            ],
+            names=["t", "i"],
+        ),
+        name="Expenditure",
+    )
+    with pytest.warns(UserWarning, match="covers 2 waves"):
+        ax_gha_latest = visualizations.lorenz_curve("GhanaLSS", value=gha_ser, per="household", weights=False)
+    plt.close(ax_gha_latest.figure)
+
+    ax_gha_overlay = visualizations.lorenz_curve(
+        "GhanaLSS", wave=["2005-06", "2016-17"], value=gha_ser, per="household", weights=False
+    )
+    plt.close(ax_gha_overlay.figure)
+
+    # Categorical integer wave labels in _resolve_household_currency_table / _attach_household_currency
+    cat_int_t_df = pd.DataFrame(
+        {
+            "t": pd.Categorical([2018, 2018, 2019, 2019], categories=[2018, 2019]),
+            "i": ["h1", "h2", "h1", "h2"],
+            "j": ["Rice"] * 4,
+            "Expenditure": [100.0, 250.0, 150.0, 350.0],
+            "currency": ["USD-real-2017"] * 4,
+        }
+    ).set_index(["t", "i", "j"])
+    ax_cat_int = visualizations.lorenz_curve(cat_int_t_df, wave=["2018", "2019"], per="household", weights=False)
+    plt.close(ax_cat_int.figure)
+
+    # 550 households x 60 asset types: exact slice invariance with deterministic full-SVD PCA
+    rng = np.random.default_rng(20261227)
+    n_hh_big, n_items_big = 550, 60
+    big_mat = rng.integers(0, 2, size=(n_hh_big, n_items_big)).astype(float)
+    hh_ids_big = [f"hh_{k:04d}" for k in range(n_hh_big)]
+    item_ids_big = [f"asset_{m:02d}" for m in range(n_items_big)]
+    big_idx = pd.MultiIndex.from_product([[WAVE], hh_ids_big, item_ids_big], names=["t", "i", "j"])
+    big_single = pd.DataFrame({"Quantity": big_mat.ravel()}, index=big_idx)
+    big_uga_expected = T.asset_index(big_single)
+    big_pooled = pd.concat({"Uganda": big_single, "Ethiopia": big_single.copy()}, names=["country"])
+    big_got = T.asset_index(big_pooled, pool_countries=False)
+    pd.testing.assert_frame_equal(big_got.xs("Uganda", level="country"), big_uga_expected, check_exact=True)
+
+    # Empty country-bearing asset_index indexed by ('country', 't', 'j') with data column 'i'
+    empty_col_i = pd.DataFrame(
+        {"Quantity": [0.0, 0.0], "i": ["x", "y"]},
+        index=pd.MultiIndex.from_tuples([("BFA", WAVE, "Radio"), ("CIV", WAVE, "Radio")], names=["country", "t", "j"]),
+    )
+    e_sep = T.asset_index(empty_col_i, pool_countries=False)
+    e_pool = T.asset_index(empty_col_i, pool_countries=True)
+    assert list(e_sep.index.names) == ["country", "t"]
+    assert list(e_pool.index.names) == ["country", "t"]

@@ -805,9 +805,17 @@ def _resolve_household_currency_table(
     flat = frame.reset_index()
     flat["_row_curr"] = row_curr.to_numpy(dtype=object)
     if "t" in flat.columns:
-        flat["t"] = flat["t"].where(flat["t"].isna(), flat["t"].astype(str))
+        flat["t"] = pd.Series(
+            [pd.NA if pd.isna(v) else str(v) for v in flat["t"]],
+            index=flat.index,
+            dtype="object",
+        )
     if "country" in flat.columns:
-        flat["country"] = flat["country"].where(flat["country"].isna(), flat["country"].astype(str))
+        flat["country"] = pd.Series(
+            [pd.NA if pd.isna(v) else str(v) for v in flat["country"]],
+            index=flat.index,
+            dtype="object",
+        )
     if value_col is not None and value_col in flat.columns:
         contrib = pd.to_numeric(flat[value_col], errors="coerce").notna()
         flat_check = flat[contrib].copy()
@@ -864,8 +872,16 @@ def _attach_household_currency(
             curr_aligned = hh_curr.copy()
             for k in join_keys:
                 if k in ("country", "t"):
-                    hh_aligned[k] = hh_aligned[k].where(hh_aligned[k].isna(), hh_aligned[k].astype(str))
-                    curr_aligned[k] = curr_aligned[k].where(curr_aligned[k].isna(), curr_aligned[k].astype(str))
+                    hh_aligned[k] = pd.Series(
+                        [pd.NA if pd.isna(v) else str(v) for v in hh_aligned[k]],
+                        index=hh_aligned.index,
+                        dtype="object",
+                    )
+                    curr_aligned[k] = pd.Series(
+                        [pd.NA if pd.isna(v) else str(v) for v in curr_aligned[k]],
+                        index=curr_aligned.index,
+                        dtype="object",
+                    )
                 if hh_aligned[k].dtype != curr_aligned[k].dtype:
                     try:
                         curr_aligned[k] = curr_aligned[k].astype(hh_aligned[k].dtype)
@@ -1067,12 +1083,12 @@ def _country_measure(country, waves, value, basis):
             s.attrs = s_attrs
         s_check = s.to_frame("_val")
         s_check.attrs = {**s_attrs, "country": country.name} if "country" not in s_attrs else dict(s_attrs)
-        _, s_hh_curr = _resolve_household_currency_table(s_check, value_col="_val")
-        if s_hh_curr is not None:
-            _check_curve_currency(s_hh_curr, pool_countries=False)
+        pre_curr = _resolve_household_currency_table(s_check, value_col="_val")
         name = str(s.name) if s.name is not None else "value"
         names = {"axis": name, "text": name, "short": name, "absent": name}
-        return _sum_to_households(s), names, None, None
+        s_sum = _sum_to_households(s)
+        s_sum.attrs["_pre_curr"] = (s_check, pre_curr)
+        return s_sum, names, None, None
 
     if isinstance(value, str):
         method = getattr(country, value, None)
@@ -1362,6 +1378,9 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
         hh["t"] = hh["t"].astype(str)
         if hh.empty:
             raise ValueError(f"{cname}: no {names['text']} rows in wave(s) {waves}")
+        if "_pre_curr" in measure.attrs:
+            s_check, pre_curr = measure.attrs["_pre_curr"]
+            hh = _attach_household_currency(s_check, hh, value_col="_val", prevalidated=pre_curr)
         if basis == "total" and sources is not None:
             # Every source in the drawn wave(s) is 'purchased': 'total' added
             # nothing, and the subtitle should say so.
@@ -1392,6 +1411,17 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
             if zeros == "include" and len(absent):
                 add = absent.to_frame(index=False)
                 add["_x"] = 0.0
+                if "_currency" in hh.columns:
+                    wave_curr = hh.dropna(subset=["_currency"]).groupby("t")["_currency"].nunique()
+                    single_wave_curr = (
+                        hh.dropna(subset=["_currency"]).groupby("t")["_currency"].first()
+                    )
+                    add["_currency"] = [
+                        single_wave_curr.get(w, pd.NA)
+                        if wave_curr.get(w, 0) == 1
+                        else _registry_currency_for_viz(cname, w)
+                        for w in add["t"]
+                    ]
                 hh = pd.concat([hh, add], ignore_index=True)
         else:
             disclose["zeros"] = 0
