@@ -62,3 +62,32 @@ The maintainer approved the scope, two code interpretations, conflicting
 answers, omission record and unassigned crop identities on 2026-12-28.
 The 2004–05 forms ask whole-plot size only. Earlier-season household
 crop areas lack a plot and stay outside this table.
+
+### Phase 3 — verification
+
+- Five wave `sources` functions, `_read`, `_rosters` and `build_plantings`
+  — OK (§§2,4). The scanner sees all 22 input paths. The 177,275 G and
+  M lines include nine full repeats and 2,449 second copies in IHPS.
+  The remaining 174,817 split exactly between served and omitted lines.
+- `_crop_field`, `_plots`, `_crops` and `inputs_plantings_cowpea` — OK (§§2,4).
+  M0C identifies the 2013–14 dimba crop. The established D20 reader
+  supplies keys and crop text in both samples of 2016–17 and 2019–20.
+  The public crop-text inputs cover the same 1,242 rainy relabels.
+- `planting_lines_left_out` and `inputs_plantings_empty` — OK (§§1,5).
+  Source replay matched every original field on all 12,861 omitted
+  records, including the five affirmative household screens.
+- `_stand_column`, `_answers`, `harmonize_planting_stand` and
+  `harmonize_planting_share` — OK (§§3,5,6). The source codes allow both
+  approved question-specific interpretations to be checked. Neither
+  mapping estimates an area. The 2,296 screen conflicts and 67,211
+  lines past a printed skip retain their direct answers.
+- `plantings_for_wave` and the country declaration — OK (§§1,4,5).
+  A separate reconstruction from the raw rosters matched every key
+  and value on 161,956 lines. Positions distinguish 141 repeated-code
+  lines and locate the 60 records whose crops remain unknown. All
+  household and cluster keys match the sample.
+- `test_gh2575_malawi_plantings.py`, including `producer`, `_sources` and
+  `_served_counts` — OK (§§1–6). Synthetic inputs isolate the label
+  conflicts, source positions and ownership. Private checks cover the
+  Country totals and require the Feature view to keep both blank area
+  fields under the shared #2575 contract.
