@@ -30,7 +30,10 @@ def test_two_jobs_hours_alone_and_job_screen(wave):
     people = _people(wave)
     if wave == '2018-19':
         people['main_phase'] = people.main_phase.fillna(2)
-    out = labor(people).reset_index().set_index(['pid', 'job'])
+    jobs = labor(people)
+    assert jobs.index.names == ['t', 'i', 'pid', 'job']
+    assert 'v' not in jobs.columns
+    out = jobs.reset_index().set_index(['pid', 'job'])
     assert out.index.is_unique and len(out) == 8
     assert out.Currency.eq('XOF').all()
     m = out.xs('main_12m', level='job')
@@ -59,6 +62,17 @@ def test_annual_job_does_not_imply_annual_pay():
     main = labor(people).xs('main_12m', level='job').reset_index().set_index('pid')
     assert main.at['a', 'Earnings'] == 4000 and pd.isna(main.at['a', 'EarningsUnit'])
     assert main.at['d', 'EarningsUnit'] == 'Year'
+
+
+def test_different_job_slots_cannot_hide_a_person_key_collision():
+    # The first record supplies only a main job and the second only a
+    # secondary job. Their household and person keys must still be distinct.
+    people = _people().iloc[[2, 5]]
+    people = people.rename(index={'f': 'c'}, level='pid')
+    people = people.reset_index('v').assign(v=['a', 'b']).set_index('v', append=True)
+    assert people.index.is_unique
+    with pytest.raises(EHCVMJobError, match='without the source cluster'):
+        labor(people)
 
 
 def test_missing_section_or_ambiguous_person_is_an_error():

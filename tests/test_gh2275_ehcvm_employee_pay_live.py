@@ -83,7 +83,7 @@ def _check(frame, expected, columns):
 
 
 @pytest.mark.requires_s3
-def test_jobs_and_pay_match_both_sections_and_the_roster():
+def test_jobs_and_pay_match_both_sections_and_the_roster(monkeypatch):
     pooled = ll.Feature('labor')(list(ROUNDS))
     assert len(pooled) == 139945 and pooled.index.is_unique
     for name, (iso, counts) in ROUNDS.items():
@@ -112,3 +112,12 @@ def test_jobs_and_pay_match_both_sections_and_the_roster():
                     positive.sum(), (positive & got.EarningsUnit.notna()).sum(),
                     got.Earnings.eq(0).sum(), coded.sum(),
                     got.EarningsResponse.eq('status-conflict').sum()) == totals
+
+        # A cached job must follow the current household sample. Change
+        # only the cluster lookup and check every job and every answer.
+        sample = country.sample()[['v']].assign(v='revised')
+        with monkeypatch.context() as patch:
+            patch.setattr(country, 'sample', lambda: sample)
+            again = country.labor()
+        assert (again.index.get_level_values('v') == 'revised').all()
+        _check(again.droplevel('v'), jobs.droplevel('v'), jobs.columns)

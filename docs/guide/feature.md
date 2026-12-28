@@ -204,6 +204,11 @@ in CFA francs (XOF) for **one** week, month, quarter or year. The
 asks for salary per stated period, so the table keeps that period.
 Bonuses, meals and benefits are separate questions and are excluded.
 
+The original cluster identifies household members when matching the
+two sections. Each read of `labor` looks up the current cluster `v` in
+`sample()`. This requires access to the sample files for all rounds,
+even if you request jobs from a single round.
+
 ```python
 ehcvm = ll.Feature('labor')(['Burkina_Faso', 'Mali', 'Niger'])
 employees = ehcvm.loc[ehcvm.EmploymentStatus.eq('employee')]
