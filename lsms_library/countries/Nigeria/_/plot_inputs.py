@@ -2,7 +2,7 @@
 """Build item-level plot_inputs for Nigeria GHS-Panel (GAP 2).
 
 Natural grain (t, i, plot_id, input, crop, input_obs): one row per seed line
-of the planting roster and one per other agricultural input applied to a plot,
+of the planting roster, one per W3 e-wallet purchase and one per other input,
 in the post-planting / post-harvest input modules.
 Stores REPORTED item-level fields ONLY -- no seed_kg / nitrogen_kg
 conversion, no inorganic/organic any-use flags, no fertilizer totals
@@ -19,15 +19,16 @@ assembly relabels only after sorting.
 `input_obs` (index, GH #2351) names the seed line, because harmonize_food folds
 several codes onto one label (the yams) and the W1-W3 roster can repeat a code on
 a plot: the roster's `cropid` in W1-W3, the crop code in W4/W5, which ship no line
-id.  Other inputs have one row per plot and carry `unresolved_observation`.  A
+id.  W3 e-wallet purchases name a source row and quantity field (GH #2390).
+Other inputs have one row per plot and carry `unresolved_observation`.  A
 repeated key raises; no line is selected.  See nigeria._crop_line_observations.
 W1-W3 fertilizer is grouped by (plot, type) before that check, which would sum
 a plot that appeared twice in its file, so fert_rows_long_typed refuses such a
 file itself (GH #2351 review, note 3; no file has one).
 
-Every emitted row carries a REPORTED quantity (a recorded item), never a
-bare any-use flag: chemicals carry the reported quantity+unit; animal
-traction carries reported person/animal-days (own + rented).  The plain
+An input can have a bill without a usable quantity. Chemicals carry a
+reported quantity and unit. Animal traction carries reported days
+(own + rented). The plain
 "did you use a tractor/machine?" question (W1-W5) records no per-input
 quantity at this grain and is left to a transformation (used_machinery),
 not stored as a flag-only row.
@@ -38,7 +39,10 @@ Quantity_purchased, Improved (bool, seed rows). Constructions carry
 of a kilogram (GH #2373, Nigeria::plot_inputs::w2-free-fertilizer-hundredths).
 Three seed rows in 2010Q3 use the crop name written beside a blank code
 to assign Other Crop (GH #2374, Nigeria::plot_inputs::seed-named-crop-blank-code).
-Other rows have a blank `Derivation`.
+W1-W3 fertilizer purchases add Unit_purchased and Value_purchased in
+naira. Complete two-source bills carry a key of their own (GH #2390,
+Nigeria::plot_inputs::fertilizer-payment-sum). The e-wallet payment
+is reported separately.
 
 Per-wave source structure
 -------------------------
@@ -69,13 +73,14 @@ import pandas as pd
 from nigeria import derive_w5_phone_inputs
 
 # LSMS_COUNTRY_FALLBACK: owned-output-v1
-from lsms_library.local_tools import country_script_output, get_dataframe, to_parquet
+from lsms_library.local_tools import (country_script_output, get_dataframe,
+                                      source_fingerprint, to_parquet)
 from nigeria import (PP_QUARTER, _crop_labels, seed_rows_for_wave,
                      fert_rows_long_typed, fert_rows_wide_typed, chem_rows,
                      assemble_plot_inputs, INPUT_NPK, INPUT_UREA,
                      INPUT_FERT_OTHER, INPUT_ORGANIC, INPUT_PESTICIDE,
                      INPUT_HERBICIDE, INPUT_ANIMAL, FERT_TYPE_LABELS,
-                     FERT_LONG_SOURCES)
+                     FERT_LONG_SOURCES, w3_ewallet_rows)
 
 crop_labels = _crop_labels()
 
@@ -204,10 +209,15 @@ path, channels = _fert_file('2015-16', '../2015-16/Data/secta11d_harvestw3.dta')
 fraw, fdec = _read(path)
 parts.append(fert_rows_long_typed(fraw, fdec, 'hhid', 'plotid', channels=channels,
                                   type_labels=FERT_TYPE_LABELS))
-# Organic fertilizer (separate qty/unit block, no type code).
+# Both commercial screens exclude the subsidy. Q5d is the payment,
+# Q5e the hypothetical unsubsidized cost. Keep Q5 separate.
+parts.append(w3_ewallet_rows(fraw, fdec, source_fingerprint(path)))
+# Organic fertilizer. Q37 is use, Q38 is the purchased part and Q39
+# its payment. Q41 covers transport.
 parts.append(fert_rows_wide_typed(
     fraw, fdec, 'hhid', 'plotid',
-    specs=[dict(input=INPUT_ORGANIC, qty='s11dq37a', unit='s11dq37b')]))
+    specs=[dict(input=INPUT_ORGANIC, qty='s11dq37a', unit='s11dq37b',
+                purchase_qty='s11dq38a', purchase_unit='s11dq38b', value='s11dq39')]))
 
 # Pesticide / herbicide / traction: post-harvest secta11c2.
 praw, pdec = _read('../2015-16/Data/secta11c2_harvestw3.dta')

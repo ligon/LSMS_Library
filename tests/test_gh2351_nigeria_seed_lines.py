@@ -189,7 +189,14 @@ def test_every_answered_seed_line_is_served(ng, monkeypatch):
     assert not grain_reports('Nigeria', 'plot_inputs')
     walk = country.updated_ids
     seed = flat[flat['input'].eq('Seed')]
-    assert flat.loc[~flat['input'].eq('Seed'), 'input_obs'].eq(SENTINEL).all()
+    # GH #2390. E-wallet purchases are distinct from the two ordinary
+    # suppliers and the only non-seed items with their own coordinates.
+    wallet = flat.input_obs.str.fullmatch(
+        r'row:dvc:secta11d_harvestw3\.dta:[a-f0-9]{64}:\d+/field:s11dq5c1', na=False)
+    assert flat.loc[wallet].groupby(['t', 'input']).size().to_dict() == {
+        ('2015Q3', 'NPK'): 43, ('2015Q3', 'Urea'): 21}
+    assert flat.loc[wallet, 'input_obs'].is_unique
+    assert flat.loc[~flat['input'].eq('Seed') & ~wallet, 'input_obs'].eq(SENTINEL).all()
     monkeypatch.chdir(NIGERIA / '2010-11' / '_')   # as a wave script runs
     labels = ng._crop_labels()
     key = ['i', 'plot_id', 'crop', 'input_obs']
