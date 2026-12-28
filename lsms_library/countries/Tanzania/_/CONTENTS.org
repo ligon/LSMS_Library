@@ -7141,6 +7141,98 @@ already NA unless its title question was answered.
 Pinned: =test_served_certificate= and
 =test_village_council_land_has_no_certificate_answer_in_2020_21=.
 
+* 2026-12-27 -- Section E wage jobs and payment periods (GH #2275)
+
+=Country('Tanzania').labor()= and =Feature('labor')(['Tanzania'])= keep
+one record per person and wage-job slot in each round. The raw UPD
+=upd4_hh_e= key is =(round, r_hhid, UPI)=, unique for 83,706 people.
+The back-casting in [[#issue-114][#114]] concerns household files. Here
+the separate 2014-15 Extended file repeats 4,742 people in 989 households
+already in UPD, which also includes the 3,352 Refresh households. Read
+UPD once. Use =sdd_hhid= with =sdd_indid= in SDD and =y5_hhid= with
+=indidy5= in Y5, including the Booster sample. Country applies the same
+household links as the roster (#2425). Keep the 77 payment answers whose
+Extended household has no cluster. Every retained job joins the served
+roster. One of the 5,587 SDD raw people has blank roster and job answers
+and is absent from both served tables.
+
+** Which job and which period?
+
+| Round   | Wage screens, recent / annual | Check | Second job | Main amount / unit | Second amount / unit |
+|---------+-------------------------------+-------+------------+--------------------+----------------------|
+| 2008-09 | he_24 / he_25                 |       |            | he_48_1 / he_48_2  |                      |
+| 2010-11 | he_24 / he_25                 |       | he_62      | he_48_1 / he_48_2  | he_70_1 / he_70_2    |
+| 2012-13 | he_20 / he_08                 | he_38 | he_61      | he_48_1 / he_48_2  | he_70_1 / he_70_2    |
+| 2014-15 | he_17 / he_05                 | he_37 | he_61      | he_48_1 / he_48_2  | he_70_1 / he_70_2    |
+| 2019-20 | hh_e03                        | hh_e28 | hh_e45    | hh_e35 / hh_e35_2  | hh_e51a / hh_e51b    |
+| 2020-21 | hh_e03                        | hh_e28 | hh_e45    | hh_e35a / hh_e35b  | hh_e51a / hh_e51b    |
+
+Keep a slot with a Yes, a check directing the interviewer to it, or
+a recorded employer, payment question, schedule or position. An absent
+row cannot establish a No or a zero amount. A positive
+answer about general self-employment elsewhere never adds a wage job.
+=JobScreen= is the main wage response with Yes taking precedence, or the
+second job's own answer. =WorkLast7Days= and =WorkLast12Months= preserve
+both main screens. =SameJob= records =he_39= in rounds 3 and 4.
+
+Use =main_7d= in preference to =main_12m= when both main screens say Yes,
+following the current-job instruction (R4 manual p. 46). Twenty-seven
+main records, ten with amounts, have neither affirmative response. These
+use =main= and leave =JobWindow= blank. Only 2010-11 dates the second job
+to the last twelve months (=secondary_12m=). Keep the others as
+=secondary= with no stated window. Hours last week cannot date a job.
+
+=JobCheckCode= in rounds 3 and 4 codes one Yes as 1, both as 2 and
+neither as 3. In SDD and Y5 the check repeats the seven-day question.
+=ScreenConflict= marks a retained slot without an affirmative screen or
+a recorded check inconsistent with the screens. A blank check alone
+does not imply disagreement. =ScreenOnly= identifies 39 affirmative
+screens in round 3 and 37 in round 4 without a positive check or any job
+detail. Keep these in the 16,443 records with unknown pay and status.
+
+** How to read the amounts
+
+=Earnings= records the last or expected payment. No field distinguishes
+the two. The gate admits cash and other forms. =OtherPay= can include
+per diems and goods (R4 manual p. 47). The main additional-pay question
+in 2010-11 omits the instruction excluding salary. Keep this value apart
+from earnings. Both payments have their own time unit and code. A rate
+uses one of the named units. There is no separate count question.
+=MonthsPerYear=, =WeeksPerMonth=, =HoursPerWeek= and =HoursLastWeek= are
+independent schedule answers. In Y5 six main jobs report over twelve
+months and three over 168 usual hours per week. Keep them as given.
+=Currency= is TZS. For explicit conversion use =ll.convert= with the
+desired columns. Labor has no automatic currency conversion.
+
+The employer question (=hh_e29= in SDD and Y5) describes the employer.
+The early forms ask about wage employment.
+From round 3 the block can include apprentices. Keep that ambiguity and
+the separate unpaid apprenticeship or traineeship reason. The Y5 main
+job uses reason 3 for volunteer and 4 for other. Reason 3 means other
+on the second job and earlier forms. =EmploymentStatusCode= and
+=Position= preserve =he_56= and =he_77= in 2012-13. Code 6 identifies 93
+own-account jobs. Place their 91 primary and eight additional amounts
+in =SelfEmploymentPay= and =SelfEmploymentOtherPay= with their original
+periods and =status-conflict= responses. The wage columns stay blank.
+
+Of the 16,046 remaining primary amounts, 26 are written zeros and
+16,028 have periods. There are 2,822 separate additional amounts. In
+2008-09 five primary answers, four zero, and six additional answers
+follow a No to pay. Seven of each accompany a no-pay reason.
+=PayConflict= and =OtherPayConflict= preserve the contradictions and
+leave worker status uncertain. A recorded =amount= or =zero= takes
+precedence over routing. For blanks, =not-asked= denotes a skip after
+No and =no-answer= other absence. UPD blanks five out-of-list cells
+from the R1 original (9 on the annual screen, both pay screens and an
+additional period, 0 on employer type). All primary amounts and
+periods, additional amounts and hours agree with the original.
+
+Evidence comes from the R1 English workbook, sheet E LABOR, the R2
+form pp. 16–18, the uniform panel questionnaire pp. 41–53 and UPD
+labels for R3, the R4 form pp. 16–21 and manual pp. 45–48, SDD pp. 17–24
+and Y5 pp. 16–23. A stand-alone R3 questionnaire was unavailable.
+See =tests/test_gh2275_tanzania_pay_live.py= for the reconciliation.
+
 * 2026-12-24 -- household_residence (GH #2290)
 
 One row per interviewed household in 2010-11, 2012-13, 2014-15, 2019-20 and 2020-21
