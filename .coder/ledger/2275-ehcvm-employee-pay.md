@@ -18,6 +18,7 @@ Leave the seven-day activity table alone.
 | `countries/Ethiopia/_/ethiopia_employee_pay.py` and `_/mapping.py` | Reuse the annual job labels, distinctions in earnings response and the table hook. The ESS codes and job screens do not apply here. |
 | Each wave's `household_roster` in `_/data_info.yml` | Reuse all household and member mappings including the Burkina Faso cross section. Use the actual member key, never the work respondent. |
 | `country.py`, `Wave.grab_data` and `Wave._merge_subframes` | Read the native fields with YAML. Combine the two files by person before making job rows. Require all fields for both jobs, even after a partial read. |
+| `Country._finalize_result` and `Country._join_v_from_sample` | Keep `grappe` in the native joins and check person identity without the cluster before splitting into jobs. Read the current cluster from `sample()` on each call. |
 | `missing_codes.py`, `load_decisions` and `decode` | Apply the approved 9999 decision at source, scoped to salary. Keep the period. Native reads and the audit remain available. |
 | `currency.py` and the guide on employee pay | Record XOF and retain the existing opt-in `ll.convert` route for `labor`. |
 | `_build_registry.py`, `Wave._input_hash` | Check the shared hook and decisions invalidate the intended builds. Confirm with the fingerprint audit. |
@@ -62,6 +63,14 @@ questionnaire period for the 2021–22 secondary payment despite the
 annual wording on the data label.
 
 ### Phase 3 — verification
+
+The first implementation in #2540 stored the original cluster with each
+job. That bypassed the sample lookup in STANDING.md §4. Only the three
+country mappings import this hook. Keep the native person key in the
+six wave configurations and the public key in `data_info.yml`. The
+stored key is `(t, i, pid, job)`. Verify the public keys against the
+roster and both original job sections, then change the sample lookup
+on a repeated read and check every other field.
 
 Reconstructed each job from the original fields and checked roster,
 Country and Feature keys and values for all 139,945 records. The 14,705

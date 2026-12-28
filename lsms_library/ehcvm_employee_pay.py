@@ -67,6 +67,12 @@ def labor(people):
     if keys.t.nunique() != 1 or keys.t.iloc[0] not in ('2018-19', '2021-22'):
         raise EHCVMJobError('Expected one annual EHCVM labor wave')
 
+    # The sections use the native cluster to identify a person. Check the
+    # member key before splitting jobs. Country joins v from sample().
+    people = people.droplevel('v')
+    if not people.index.is_unique:
+        raise EHCVMJobError('Duplicate EHCVM labor member key without the source cluster')
+
     split = keys.t.iloc[0] == '2021-22'
     required = {'main_phase', 'main_hours', 'secondary_screen',
                 'main_status', 'main_salary', 'main_period',
