@@ -215,16 +215,93 @@ zeros have a period. Filter on the period and amount on the same job.
   absent from the main file. The table keeps all these records. A person
   without a recorded job has no row.
 
+In **Malawi**, the main job and, from 2010–11, the secondary job
+cover wage employment in the last 12 months. Read `Earnings` in MWK
+with **both** `EarningsCount` and `EarningsUnit`. A payment for three
+days differs from a daily rate. `OtherPay` covers the usual allowances
+and gratuities, including goods. It has its own count and unit. Check
+`EarningsPeriodIssue` and `OtherPayPeriodIssue` before calculating any
+rates. The library preserves zero counts, periods longer than a year
+and incomplete answers. `over-31` marks another long count, which may
+be reasonable for days.
+
+An employer, positive pay or a Yes to the wage question supports
+`EmploymentStatus='employee'`. `Apprentice` gives a separate answer.
+Seven jobs have work details alone and leave status blank. The 20
+`JobScreenConflict` records include 17 discrepancies with an enumerator
+check and three wages after No. Missing wages include 16 payments of
+9,999 treated as unknown by inference. All retain their periods.
+A separate allowance of 9,999 keeps its reported value. Inspect the
+original fields at person level, including the wage screens, with
+`ll.Country('Malawi').derivation_inputs('Malawi::labor::wage-job', wave='2016-17')`.
+
+In **Nigeria**, both interviews in all five waves report a main job.
+The first three waves also report a second job. Keep the slot and
+visit when joining by person. All amounts are in naira
+(`Currency='NGN'`). The payment period can differ from the work
+question's reference period.
+
+- In 2010–11 and 2012–13, `Earnings` includes 5,275 amounts reported
+  for jobs with a named external employer and 16 expected first
+  payments (`ExpectedPay=True`). The latter have a No on the receipt
+  question (`PayScreen`). A blank on `ExpectedPay` leaves expectation
+  unknown. The forms allow payment in other forms as well as cash.
+  Keep the primary amount separate from allowances. Self-employment,
+  household work and unpaid roles have their own `NonEmployeePay`
+  and `NonEmployeeOtherPay`. Unclear roles have `UnclassifiedPay`
+  and `UnclassifiedOtherPay`. See `PayClassification` and the original
+  screens before selecting a sample.
+- In 2015–16 the two weekly jobs have 2,516 primary amounts. Four
+  have no screen or employer. Nine others have a write-in suggesting
+  self-employment. All thirteen retain their wages and have blank
+  `EmploymentStatus`. `EmployerConflict` flags the nine write-ins.
+  `Apprentice` retains the separate answer.
+- At the 2015–16 harvest, `job='annual'` identifies 94 past-year jobs.
+  Q49 asks for one last or expected payment. Eighty jobs with an
+  external employer report pay. Three jobs lack employer and amount.
+  For the other eleven, Q48 code 9 means self-employed on the form
+  (`EmployerType`) and religious organization in the release
+  (`EmployerTypeInFile`). The occupation suggests one religious
+  employer and ten self-employed workers. `Earnings` keeps the first
+  job's reported zero. `NonEmployeePay` keeps nine positive amounts
+  and the other zero. All eleven have `EmploymentStatusInferred=True`
+  and carry `Derivation='Nigeria::labor::w3-annual-employer'`. Use
+  `Country('Nigeria').derivation_inputs` with this key to examine
+  the original answers.
+- In 2018–19 and 2023–24, `Earnings` is the last cash payment and
+  usual earnings respectively. Both allow expected pay. Among
+  the 5,896 employee and apprentice jobs, 5,700 have positive pay and
+  a period, 193 report zero and three leave pay blank. The 14,044
+  other jobs in 2023–24 include work on a family farm and helping a
+  relative who works elsewhere. Their answers, including net profits
+  of household businesses, stay in the nonemployee columns. The
+  general seven-day work answer can be Yes on these jobs.
+
+Check each additional payment separately. Only 2018Q3 asks specifically
+about payment in kind (`InKindPay`). Other visits ask about allowances
+including goods and services (`OtherPay`). Each reported period has
+a count of one. Missing periods stay blank. In 2023Q3, 106 additional
+payments have Q49b code 6, a quarter of **four months** in the file and
+**three months** on the form. The unit label preserves both descriptions.
+The 55 harvest answers agree with the form. No interval is converted.
+Nigeria's visit notes in `_/CONTENTS.org` show how to retrieve the
+original screens for all members.
+
 Amounts are native to each survey. Ethiopia supplies `Currency='ETB'`.
 GhanaLSS and Uganda leave this column blank in a mixed result. The units
 and basis of pay can also differ. Uganda reports a set rate, and GhanaLSS
 includes links from an annual job to the same job in the past week.
 `Feature('labor')` leaves amounts in their original currencies even with
-`numeraire=`. The Country method rejects that keyword. For Ethiopia, pass
-**both** columns to `ll.convert`. Its automatic column selection
-currently converts `Earnings` alone, leaving `OtherPay` in birr. Lowercase
-`currency` labels the conversion target. Uppercase `Currency` continues
-to identify the original currency.
+`numeraire=`. The Country method rejects that keyword.
+
+Pass the payment columns you need to `ll.convert`. Automatic selection
+converts `Earnings` and leaves `OtherPay` in local currency. For
+Ethiopia and Malawi, select both to convert wages and allowances.
+For all seven Nigerian payment columns, pass
+`columns=['Earnings', 'OtherPay', 'InKindPay', 'NonEmployeePay',
+'NonEmployeeOtherPay', 'UnclassifiedPay', 'UnclassifiedOtherPay']`.
+Lowercase `currency` labels the conversion target. Uppercase `Currency`
+continues to identify the original currency.
 
 **Choose the date for the exchange rate.** The default lookup uses
 `interview_date` where available. In Ethiopia, 2018-19 dates come from

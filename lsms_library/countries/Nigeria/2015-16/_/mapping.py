@@ -168,3 +168,9 @@ def food_consumed(df):
     """
     from nigeria_food_consumed import food_consumed as rule
     return rule(df)
+
+
+def labor(df):
+    """Section 3 jobs for both interviews (GH #2275)."""
+    from nigeria_employee_pay import labor as rule
+    return rule(df)

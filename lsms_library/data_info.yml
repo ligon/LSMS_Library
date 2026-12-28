@@ -2371,19 +2371,31 @@ Columns:
     JobScreen:
       type: str
       optional: true
-      note: Original annual screen for this job (Yes, No or blank).
+      note: >-
+        Yes, No or blank on the survey's job screen or interviewer check.
+        Ethiopia and Malawi ask about annual work. In Nigeria, the main
+        screen in 2010-11 and 2012-13 asks about work generally. In
+        2015-16 the weekly wage and past-year jobs have separate screens.
+        Q12b1 in 2018-19 opens the main wage job and Q51 in 2023-24
+        checks the job category after the earnings question.
     EmploymentStatusCode:
       type: int
       optional: true
-      note: EHCVM worker category in Q39 or Q57. Categories 1 to 6 are employees.
+      note: >-
+        Use the code list for the country and wave. EHCVM Q39 or Q57
+        uses 1 to 6 for employees. Nigeria Q42 in 2023-24 uses 3 for
+        employees and 4 for apprentices or interns. In Tanzania the code
+        identifies the position on this job.
     EmploymentStatus:
       type: str
       optional: true
       note: >-
-        In Ethiopia the annual wage block establishes employee status
+        In Ethiopia and Malawi the annual wage block establishes employee status
         from a positive screen, a recorded employer or positive pay.
         Job codes or hours alone leave status blank. In the EHCVM the
         status is the worker's own category on this particular job.
+        In Nigeria in 2023-24, payments to owners and family workers
+        are separate from the employee and apprentice amounts.
     EmployerTypeCode:
       type: int
       optional: true
@@ -2404,13 +2416,33 @@ Columns:
       type: str
       optional: true
       note: >-
-        In Ethiopia amount and zero are recorded answers. For a blank,
+        In Ethiopia and Malawi, amount and zero are recorded answers. For a blank,
         not-asked denotes the questionnaire skip at a negative gate,
         no-answer any other absence on a retained job. In the EHCVM,
         not-asked marks a worker outside the employee categories.
         A payment outside those categories or without a worker status
         is a status-conflict. Earnings is blank in either case.
         Employee nonresponse, including the 9999 code, is no-answer.
+        In Nigeria, amount and zero refer to the wage question.
+        Jobs with NonEmployeePay or UnclassifiedPay have EarningsResponse
+        set to not-asked. See PayClassification through 2015-16 and
+        EmploymentStatus and EmploymentStatusCode in 2023-24.
+    JobScreenCheck:
+      type: str
+      optional: true
+      note: The 2013 Malawi enumerator check of the wage-work screen.
+    JobScreenConflict:
+      type: bool
+      optional: true
+      note: Malawi flags a missing or negative check after Yes, or payment after No.
+    EarningsPeriodIssue:
+      type: str
+      optional: true
+      note: Malawi flags a nonpositive count, incomplete period, span over a year or count above 31.
+    OtherPayPeriodIssue:
+      type: str
+      optional: true
+      note: The same checks applied to the allowance period.
     EarningsUnitCode:
       type: int
       optional: true
@@ -2424,7 +2456,7 @@ Columns:
       type: float
       optional: true
       note: >-
-        In Ethiopia, usual allowances and gratuities in birr, including
+        In Ethiopia and Malawi, usual allowances and gratuities in local currency, including
         goods and services, outside the reported wage. See OtherPayUnit.
     OtherPayResponse:
       type: str
@@ -2446,6 +2478,8 @@ Columns:
         As under `food_acquired.Derivation`, the registry key for a constructed
         value. GhanaLSS constructs HoursPerWeek from days and hours a day;
         Uganda sums the last 7 days' daily hours (GH #2182 stage 2).
+        Nigeria::labor::w3-annual-employer marks inferred status on
+        the 2015-16 annual jobs with conflicting labels for code 9.
   panel_ids:
     previous_i:
       type: str

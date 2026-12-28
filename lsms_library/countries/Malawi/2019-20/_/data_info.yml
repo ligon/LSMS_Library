@@ -304,6 +304,50 @@ food_security:
             - mapping: fies_score
 
 
+labor:
+    # Annual wage jobs and their payment periods (GH #2275).
+    file:
+        - Cross_Sectional/HH_MOD_E.dta
+        - Panel/hh_mod_e_19.dta: {i: y4_hhid, pid: id_code}
+    converted_categoricals: false
+    idxvars:
+        i: [case_id, {mapping: cs_i}]
+        pid: PID
+    myvars:
+        qx_type: qx_type
+        interview_status: interview_status
+        e06_4: hh_e06_4
+        e19b: hh_e19b
+        e20b: hh_e20b
+        e21: hh_e21
+        e22: hh_e22
+        e23: hh_e23
+        e24: hh_e24
+        e24_1: hh_e24_1
+        e25: hh_e25
+        e26a: hh_e26a
+        e26b: hh_e26b
+        e27: hh_e27
+        e28a: hh_e28a
+        e28b: hh_e28b
+        e29: hh_e29
+        e32: hh_e32
+        e33b: hh_e33_code
+        e34b: hh_e34_code
+        e35: hh_e35
+        e36: hh_e36
+        e37: hh_e37
+        e38: hh_e38
+        e38_1: hh_e38_1
+        e39: hh_e39
+        e40a: hh_e40a
+        e40b: hh_e40b
+        e41: hh_e41
+        e42a: hh_e42a
+        e42b: hh_e42b
+        e43: hh_e43
+
+
 household_roster:
     file:
         - Cross_Sectional/HH_MOD_B.dta

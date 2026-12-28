@@ -213,6 +213,45 @@ subjective_well_being:
         Neighbors Step: hh_t06
         Friends Step: hh_t07
 
+labor:
+    # Annual wage jobs and their payment periods (GH #2275).
+    file: Full_Sample/Household/hh_mod_e.dta
+    converted_categoricals: false
+    idxvars:
+        i: case_id
+        pid: id_code
+    myvars:
+        visit: visit
+        e18: hh_e18
+        e19b: hh_e19b
+        e20b: hh_e20b
+        e21: hh_e21
+        e22: hh_e22
+        e23: hh_e23
+        e24: hh_e24
+        e25: hh_e25
+        e26a: hh_e26a
+        e26b: hh_e26b
+        e27: hh_e27
+        e28a: hh_e28a
+        e28b: hh_e28b
+        e29: hh_e29
+        e32: hh_e32
+        e33b: hh_e33b
+        e34b: hh_e34b
+        e35: hh_e35
+        e36: hh_e36
+        e37: hh_e37
+        e38: hh_e38
+        e39: hh_e39
+        e40a: hh_e40a
+        e40b: hh_e40b
+        e41: hh_e41
+        e42a: hh_e42a
+        e42b: hh_e42b
+        e43: hh_e43
+
+
 household_roster:
     file: Full_Sample/Household/hh_mod_b.dta
     idxvars:

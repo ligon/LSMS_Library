@@ -114,6 +114,24 @@ shocks:
         _fu_year_2019: s15aq3c
         _fu_other: s15aq7_os
 
+labor:
+    # Section 3. The last payment can be an expected payment (GH #2275).
+    file:
+        - sect3_plantingw4.dta: {t: '2018Q3'}
+        - sect3a_harvestw4.dta: {t: '2019Q1'}
+    converted_categoricals: false
+    idxvars: {t: hhid, i: hhid, pid: indiv}
+    myvars:
+        recent: s3q4
+        screen: s3q12b1
+        employer: s3q15
+        apprentice: s3q15b1
+        amount: s3q21a
+        period: s3q21b
+        extra: s3q23
+        benefit: s3q24a
+        span: s3q24b
+
 individual_education:
     # GH #171: highest education level completed per household member.
     # Post-harvest section 2 (sect2_harvestw4) s2aq9, full coverage.

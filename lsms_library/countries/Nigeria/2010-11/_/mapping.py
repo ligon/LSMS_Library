@@ -317,3 +317,9 @@ _CONSUMPTION_EVIDENCE = {
 def consumption(df):
     """The wave's released consumption aggregates, one row per household and series."""
     return _melt_aggregates(df, **_CONSUMPTION)
+
+
+def labor(df):
+    """Section 3 jobs for both interviews (GH #2275)."""
+    from nigeria_employee_pay import labor as rule
+    return rule(df)
