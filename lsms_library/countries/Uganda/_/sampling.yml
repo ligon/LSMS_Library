@@ -68,6 +68,20 @@
 Sampling:
 
   '2005-06':
+    location:
+      linkage: borrowed
+      source_wave: '2009-10'
+      source_period: '2009'
+      measurement_date: unknown
+      concept: enumeration-area
+      derivation: Uganda::cluster_features::point-from-2009-10
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2005-06/_/data_info.yml cluster_features, 2009_UNPS_Geovars_0910.dta
+      note: >-
+        Only marked rows use the later EA offset. The source year is 2009. This supplies no
+        evidence of a location observed in 2005–06.
     design_tag: two-stage-stratified-cluster
     source_type: local-documentation
     confidence: high
@@ -123,6 +137,19 @@ Sampling:
         "Investigate 2005-06 strata vs later sub-regions" is open.
 
   '2009-10':
+    location:
+      linkage: same-wave
+      source_wave: '2009-10'
+      source_period: '2009-10'
+      measurement_date: unknown
+      concept: mixed
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2009-10/_/data_info.yml cluster_features, UNPS_Geovars_0910.dta
+      note: >-
+        OffsetBasis in household_geovariables distinguishes household and enumeration-area
+        offsets. Neither establishes residence.
     design_tag: two-stage-stratified-cluster
     source_type: local-documentation
     confidence: high
@@ -218,6 +245,19 @@ Sampling:
         `strata`"): check before nesting PSUs in strata.
 
   '2010-11':
+    location:
+      linkage: same-wave
+      source_wave: '2010-11'
+      source_period: '2010-11'
+      measurement_date: unknown
+      concept: mixed
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2010-11/_/data_info.yml cluster_features, UNPS_Geovars_1011.dta
+      note: >-
+        OffsetBasis in household_geovariables distinguishes household and enumeration-area
+        offsets. The cluster key can describe an area of origin.
     design_tag: two-stage-stratified-cluster
     source_type: local-documentation
     confidence: medium
@@ -300,6 +340,19 @@ Sampling:
         "`ea` does not nest in `strata`"): check before nesting PSUs in strata.
 
   '2011-12':
+    location:
+      linkage: same-wave
+      source_wave: '2011-12'
+      source_period: '2011-12'
+      measurement_date: unknown
+      concept: mixed
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2011-12/_/data_info.yml cluster_features, UNPS_Geovars_1112.dta
+      note: >-
+        OffsetBasis in household_geovariables distinguishes household and enumeration-area
+        offsets. The cluster key can describe an area of origin.
     design_tag: two-stage-stratified-cluster
     source_type: local-documentation
     confidence: high
@@ -369,6 +422,19 @@ Sampling:
         those households. Existing spelling folds do not change the source.
 
   '2013-14':
+    location:
+      linkage: same-wave
+      source_wave: '2013-14'
+      source_period: '2013-14'
+      measurement_date: unknown
+      concept: household-projection
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2013-14/_/data_info.yml cluster_features, unps_geovars_2013_14.dta
+      note: >-
+        The cluster key denotes a parish. Reduction by component can leave a partial pair.
+        Both components are needed to locate it.
     design_tag: two-stage-stratified-cluster-rotating-panel
     source_type: local-documentation
     confidence: high
@@ -465,6 +531,18 @@ Sampling:
         one served label. The tag does not attest a design stratum.
 
   '2015-16':
+    location:
+      linkage: same-wave
+      source_wave: '2015-16'
+      source_period: '2015-16'
+      measurement_date: unknown
+      concept: household-projection
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2015-16/_/data_info.yml cluster_features, unps_geovars_2015_16.dta
+      note: >-
+        The cluster key denotes a parish. The file supplies displaced points by household.
     design_tag: two-stage-stratified-cluster-rotating-panel
     source_type: local-documentation
     confidence: medium
@@ -531,6 +609,18 @@ Sampling:
         stratum.
 
   '2018-19':
+    location:
+      linkage: same-wave
+      source_wave: '2018-19'
+      source_period: '2018-19'
+      measurement_date: unknown
+      concept: household-projection
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2018-19/_/data_info.yml cluster_features, unps_geovars_2018_19.dta
+      note: >-
+        The cluster key denotes a parish. The file supplies displaced points by household.
     design_tag: two-stage-stratified-cluster-rotating-panel
     source_type: local-documentation
     confidence: medium
@@ -618,6 +708,14 @@ Sampling:
         origin EA. AGSEC1 extends membership only and does not supply subreg.
 
   '2019-20':
+    location:
+      linkage: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2019-20/_/data_info.yml cluster_features, HH/gsec1.dta
+      note: >-
+        The household cover supplies administrative labels only.
     design_tag: two-stage-stratified-cluster-rotating-panel
     source_type: local-documentation
     confidence: medium

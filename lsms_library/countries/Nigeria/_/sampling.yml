@@ -34,6 +34,20 @@
 Sampling:
 
   '2010Q3':
+    location:
+      linkage: shared
+      source_wave: '2010-11'
+      source_period: '2010-11'
+      measurement_date: unknown
+      concept: household-projection
+      shared_with: '2011Q1'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        _/nigeria.py ROUND_COVERS for 2010-11, nga_householdgeovariables_y1.csv
+      note: >-
+        Both visits use the same household reference file. Each visit has its own cover and
+        membership.
     served_strata:
       holds: native-label
       variable: 'zone (Household/secta_plantingw1.dta)'
@@ -43,6 +57,20 @@ Sampling:
       note: 'The recorded geopolitical-zone label, not an additional survey stratum field.'
 
   '2011Q1':
+    location:
+      linkage: shared
+      source_wave: '2010-11'
+      source_period: '2010-11'
+      measurement_date: unknown
+      concept: household-projection
+      shared_with: '2010Q3'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        _/nigeria.py ROUND_COVERS for 2010-11, nga_householdgeovariables_y1.csv
+      note: >-
+        Both visits use the same household reference file. Each visit has its own cover and
+        membership.
     served_strata:
       holds: native-label
       variable: 'zone (Household/secta_harvestw1.dta)'
@@ -62,6 +90,20 @@ Sampling:
       locator: 'slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org §2 (Nigeria rows); CONTENTS.org, "Panel crosswalk rebuilt"; re-measured 2026-11-04 over _/panel_ids.json through Country("Nigeria").sample()'
 
   '2012Q3':
+    location:
+      linkage: shared
+      source_wave: '2012-13'
+      source_period: '2012-13'
+      measurement_date: unknown
+      concept: household-projection
+      shared_with: '2013Q1'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        _/nigeria.py ROUND_COVERS for 2012-13, nga_householdgeovars_y2.csv
+      note: >-
+        Both visits use the same household reference file. Each visit has its own cover and
+        membership.
     served_strata:
       holds: native-label
       variable: 'zone (Household/secta_plantingw2.dta)'
@@ -82,6 +124,20 @@ Sampling:
       locator: 'CONTENTS.org, "Cluster (PSU) identifier" (the Moved sentinel), "Panel crosswalk rebuilt"; re-measured 2026-11-04 over _/panel_ids.json through Country("Nigeria").sample()'
 
   '2013Q1':
+    location:
+      linkage: shared
+      source_wave: '2012-13'
+      source_period: '2012-13'
+      measurement_date: unknown
+      concept: household-projection
+      shared_with: '2012Q3'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        _/nigeria.py ROUND_COVERS for 2012-13, nga_householdgeovars_y2.csv
+      note: >-
+        Both visits use the same household reference file. Each visit has its own cover and
+        membership.
     served_strata:
       holds: native-label
       variable: 'zone (Household/secta_harvestw2.dta)'
@@ -103,6 +159,20 @@ Sampling:
       locator: 'CONTENTS.org, "Panel crosswalk rebuilt"; re-measured 2026-11-04 over _/panel_ids.json through Country("Nigeria").sample()'
 
   '2015Q3':
+    location:
+      linkage: shared
+      source_wave: '2015-16'
+      source_period: '2015-16'
+      measurement_date: unknown
+      concept: household-projection
+      shared_with: '2016Q1'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        _/nigeria.py ROUND_COVERS for 2015-16, NGA_HouseholdGeovars_Y3.dta
+      note: >-
+        Both visits use the same household reference file. Each visit has its own cover and
+        membership.
     served_strata:
       holds: native-label
       variable: 'zone (secta_plantingw3.dta)'
@@ -123,6 +193,20 @@ Sampling:
       locator: 'CONTENTS.org, "Cluster (PSU) identifier" (the Moved sentinel), "Panel crosswalk rebuilt"; re-measured 2026-11-04 over _/panel_ids.json through Country("Nigeria").sample()'
 
   '2016Q1':
+    location:
+      linkage: shared
+      source_wave: '2015-16'
+      source_period: '2015-16'
+      measurement_date: unknown
+      concept: household-projection
+      shared_with: '2015Q3'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        _/nigeria.py ROUND_COVERS for 2015-16, NGA_HouseholdGeovars_Y3.dta
+      note: >-
+        Both visits use the same household reference file. Each visit has its own cover and
+        membership.
     served_strata:
       holds: native-label
       variable: 'zone (secta_harvestw3.dta)'
@@ -143,6 +227,20 @@ Sampling:
       locator: 'CONTENTS.org, "Panel crosswalk rebuilt"; re-measured 2026-11-04 over _/panel_ids.json through Country("Nigeria").sample()'
 
   '2018Q3':
+    location:
+      linkage: shared
+      source_wave: '2018-19'
+      source_period: '2018-19'
+      measurement_date: unknown
+      concept: household-projection
+      shared_with: '2019Q1'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        _/nigeria.py ROUND_COVERS for 2018-19, nga_householdgeovars_y4.dta
+      note: >-
+        Both visits use the same household reference file. Each visit has its own cover and
+        membership.
     served_strata:
       holds: native-label
       variable: 'strata (secta_plantingw4.dta)'
@@ -184,6 +282,20 @@ Sampling:
         locator: 'lsms_library/countries/Nigeria/_/sampling.yml at 79f5979cf8022e64928c5150950dfb00456994da, 2018Q3 panel.cluster_id_note and panel.locator (recorded 2026-11-04, GH #1448 over GH #1264 crosswalk); lsms_library/countries/Nigeria/_/CONTENTS.org at the same commit, "Panel crosswalk rebuilt" and "sampling.yml counts these links"'
 
   '2019Q1':
+    location:
+      linkage: shared
+      source_wave: '2018-19'
+      source_period: '2018-19'
+      measurement_date: unknown
+      concept: household-projection
+      shared_with: '2018Q3'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        _/nigeria.py ROUND_COVERS for 2018-19, nga_householdgeovars_y4.dta
+      note: >-
+        Both visits use the same household reference file. Each visit has its own cover and
+        membership.
     served_strata:
       holds: native-label
       variable: 'strata (secta_harvestw4.dta)'
@@ -204,6 +316,20 @@ Sampling:
       locator: 'CONTENTS.org, "Panel crosswalk rebuilt"; re-measured 2026-11-04 over _/panel_ids.json through Country("Nigeria").sample()'
 
   '2023Q3':
+    location:
+      linkage: shared
+      source_wave: '2023-24'
+      source_period: '2023-24'
+      measurement_date: unknown
+      concept: household-projection
+      shared_with: '2024Q1'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        _/nigeria.py ROUND_COVERS for 2023-24, nga_householdgeovariables_y5.dta
+      note: >-
+        Both visits use the same household reference file. Each visit has its own cover and
+        membership.
     served_strata:
       holds: decoded-code
       variable: 'strata (Post Planting Wave 5/Household/secta_plantingw5.dta)'
@@ -252,6 +378,20 @@ Sampling:
         locator: 'lsms_library/countries/Nigeria/_/sampling.yml at 79f5979cf8022e64928c5150950dfb00456994da, 2023Q3 panel.cluster_id_note and panel.locator (recorded 2026-11-04, GH #1448 over GH #1264 crosswalk); lsms_library/countries/Nigeria/_/CONTENTS.org at the same commit, "Panel crosswalk rebuilt" and "sampling.yml counts these links"'
 
   '2024Q1':
+    location:
+      linkage: shared
+      source_wave: '2023-24'
+      source_period: '2023-24'
+      measurement_date: unknown
+      concept: household-projection
+      shared_with: '2023Q3'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        _/nigeria.py ROUND_COVERS for 2023-24, nga_householdgeovariables_y5.dta
+      note: >-
+        Both visits use the same household reference file. Each visit has its own cover and
+        membership.
     served_strata:
       holds: decoded-code
       variable: 'strata (Post Harvest Wave 5/Household/secta_harvestw5.dta)'

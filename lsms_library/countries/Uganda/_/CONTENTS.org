@@ -2177,6 +2177,18 @@ point carry =Uganda::cluster_features::point-from-2009-10=; all 2,016 households
 behind them have an enumeration-area offset.  Equal points in 2005-06 and
 2009-10 are therefore no evidence that anyone stayed put.
 
+*Reading a point's source (GH #2236, 2026-12-27).*  The =location= record in
+=_/sampling.yml= travels on =cluster_features= at
+=attrs['sampling']['Uganda'][wave]['location']=. For 2005-06 it identifies
+the donor wave, the year in that file and the =Derivation= key of the
+affected rows. No measurement day is documented.
+
+Check that *both* components are present. The 2013-14 file has no partial
+pairs, yet 13 of the 707 cluster rows have just one component after
+agreement is checked separately for each. Another 74 have neither, leaving
+620 complete pairs. In 2019-20 all 825 rows are blank, including the
+unlocated singleton added under GH #1120 after the 824-row count below.
+
 * Harvest condition on =crop_production= (GH #323 / #637)
 
 ** The defect

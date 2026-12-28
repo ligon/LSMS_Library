@@ -13,7 +13,7 @@
 | 3. Ethiopia's suspect fields | as recommended | yes |
 | 4. Malawi's distance | the three bands | yes; 2019-20 has two of its own, see below |
 | 5. Uganda 2005-06 | no rainfall and no offset type | yes |
-| 6. issue 2236 | the row key for Uganda now | key yes; =sampling.yml= record no |
+| 6. issue 2236 | Uganda row key, followed by ISA wave metadata approved 2026-12-27 | key and ISA =sampling.yml= records |
 | 7. household point against cluster point | deferred, as recommended | no |
 | 8. recover blank Uganda cluster points | a separate issue | no |
 
@@ -202,6 +202,12 @@ The distance is very rarely unrecorded, but the class is needed.
 The 1 km line is the library's (=ihps_baseline_status=), so the band is a derived value and needs a registry key. The producer uses 5 km when deciding whether to give a household a new offset (2016 guide). In 2019-20 the field is either 0 or at least 5 km, so the 1 km line does no work there. Nearly every panel EA holds households on both sides, so the class cannot be a cluster attribute.
 
 * Source wave of released points (issue 2236)
+
+*Update, 2026-12-27.* The eight ISA countries now record the source of
+the point in =sampling.yml=. See [[file:../docs/guide/feature.md#source-of-a-cluster-location][Source of a cluster location]] for the
+survey period, assignment and measurement date. The census below predates
+the Uganda row key. A repeated point in two releases cannot establish why
+they match.
 
 Uganda 2005-06 is the only wave I found that borrows a later wave's points without saying so. Its file is a copy of the 2009-10 geovariables; all 2,951 points are equal, and 251 of 322 clusters are served from it.
 

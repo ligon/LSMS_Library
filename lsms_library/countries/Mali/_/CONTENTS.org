@@ -624,6 +624,13 @@ The rule, the area and the counts: "2026-12-11 -- plot_inputs: the Tonne-coded Q
 
 * cluster_features (GH #323 site 4 / GH #627)
 
+** Source dates on the 2018-19 points (GH #2236)
+
+All 544 complete points served in 2018-19 match a grappe in
+=grappe_gps_mli2018.dta= with a =coordonnes_gps__Timestamp=. Those stamps
+span October 2018 through July 2019. The 2021-22 cover has its own point
+fields. Repetition of a pair cannot date the later cover's measurement.
+
 ** 2021-22 was the worst =dfs:= cartesian in the corpus — fixed
 
 Until this fix, =2021-22/_/data_info.yml= built =cluster_features= from a

@@ -342,6 +342,11 @@ either.
 
 * Cluster coordinates: the 2011-12 GPS is in =NER_EA_Offsets.dta= (GH #323)
 
+*Timing (GH #2236).* All 493 complete points served in 2018-19 match a
+grappe in =grappe_gps_ner2018.dta= with a =coordonnes_gps__Timestamp=.
+Those stamps span October 2018 through July 2019. The 2021-22 cover has
+its own fields. A repeated pair cannot establish a new measurement.
+
 =cluster_features= Latitude/Longitude by wave:
 
 | Wave    | Source file                              | Lat / Lon columns                                  | Grain          |
