@@ -11,6 +11,24 @@ import lsms_library as ll
 costs = ll.Country('Mali').crop_expenditures()
 ```
 
+Use `ll.Feature('crop_expenditures').countries` to see which countries
+supply calculation rules. The table also appears in each of those
+countries' `features` and `data_scheme` lists.
+
+To find the rounds with both plot inputs and cluster features, read the
+live declarations. This includes the earlier surveys in Mali and Niger.
+Calling `ll.coverage()` without arguments reads the last saved assessment.
+It covers ten rounds with crop costs, including both earlier rounds in
+Mali and Niger. Burkina Faso's 2014 survey lacks the required inputs.
+
+```python
+coverage = ll.coverage(refresh='coverage', features=['crop_expenditures'])
+rounds = coverage.loc[
+    coverage.feature.eq('crop_expenditures') & coverage.coverage.eq('declared'),
+    ['country', 'wave'],
+]
+```
+
 With `plot_inputs` already in the cache, a whole country takes 7 to 16 seconds, one
 round 3 to 4.
 

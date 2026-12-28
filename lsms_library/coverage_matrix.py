@@ -579,11 +579,14 @@ def _cell(country, feature, wave, tier, coverage, n_rows=None, detail=""):
 
 
 def wave_available_features(wave, derived_source: dict) -> set[str]:
-    """Tables available at a wave = ``Wave.data_scheme`` lifted by derived map."""
+    """Include calculations supported by this wave's input tables."""
     base = set(wave.data_scheme)
     for derived, source in derived_source.items():
         if source in base:
             base.add(derived)
+    if {"cluster_features", "plot_inputs"} <= base:
+        from . import crop_expenditures
+        base.update(crop_expenditures.listed(wave.country.name))
     return base
 
 

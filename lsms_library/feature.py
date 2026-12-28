@@ -432,7 +432,7 @@ def _all_known_features() -> set[str]:
     Used to reject typos with a helpful suggestion rather than silently
     returning an empty frame.
     """
-    names: set[str] = {*_DERIVED_SOURCE, _crop_expenditures.TABLE}
+    names = set(_DERIVED_FEATURES)
     try:
         for f in Path(countries_root()).glob("*/_/data_scheme.yml"):
             try:
@@ -1231,6 +1231,10 @@ _DERIVED_SOURCE = {
     'food_prices': 'food_acquired',
     'food_quantities': 'food_acquired',
 }
+
+# Crop costs also require country rules, so plot_inputs alone cannot
+# identify providers through the single-source map.
+_DERIVED_FEATURES = frozenset(_DERIVED_SOURCE) | {_crop_expenditures.TABLE}
 
 
 def _discover_countries_for_table(table_name: str) -> list[str]:

@@ -15,7 +15,6 @@ import yaml
 
 from .catalog import _is_registered
 from .country import Country, _log_issue
-from .crop_expenditures import listed
 from .local_tools import _is_polluted_workspace_copy, to_parquet
 from .paths import countries_root
 from .util.generate_dvc_stages import discover_countries as _discover_dvc_countries
@@ -863,14 +862,14 @@ def tables(
     if all_countries:
         pairs = []
         for name in _registered_country_dirs():
-            tables = [*Country(name, preload_panel_ids=False).data_scheme, *listed(name)]
+            tables = Country(name, preload_panel_ids=False).data_scheme
             if not tables:
                 _log_issue(name, "tables", None, ValueError("No tables defined in data scheme"))
             pairs.extend(f"{name},{table}" for table in tables)
         _print_list(pairs, as_csv)
     else:
         country_obj = _country_or_exit(country)  # type: ignore[arg-type]
-        tables = [*country_obj.data_scheme, *listed(country_obj.name)]
+        tables = country_obj.data_scheme
         if not tables:
             _log_issue(country, "tables", None, ValueError("No tables defined in data scheme"))
             typer.echo(f"No tables available for {country}.")

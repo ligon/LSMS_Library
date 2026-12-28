@@ -4861,9 +4861,8 @@ class Country:
     def data_scheme(self) -> list[str]:
         """List of data objects available for country.
 
-        Includes derived tables (e.g. food_expenditures, household_characteristics)
-        when their source table is present, even if they are not explicitly
-        registered in data_scheme.yml.
+        Includes derived tables when their sources are present. For
+        ``crop_expenditures`` the country must supply calculation rules.
         """
         data_info = self.resources
         data_list = list(data_info.get('Data Scheme', {}).keys()) if data_info else []
@@ -4875,6 +4874,8 @@ class Country:
         for derived, source in _derived_sources.items():
             if source in data_list and derived not in data_list:
                 data_list.append(derived)
+        if _crop_expenditures.TABLE not in data_list:
+            data_list.extend(_crop_expenditures.listed(self.name))
         return data_list
         # # return list of python files in the _ folder
         # py_ls = [f.stem for f in (self.file_path / "_").iterdir() if f.suffix == '.py']
@@ -13289,7 +13290,6 @@ class Country:
             list(self.data_scheme)
             + list(self._FOOD_DERIVED.keys())
             + list(self._ROSTER_DERIVED.keys())
-            + _crop_expenditures.listed(self.name)
             + list(self._DEPRECATED.keys())
         )
         return base + [n for n in dynamic if n not in base]
@@ -13312,8 +13312,12 @@ class Country:
                 continue
             print(f"\n>>> Testing method: {method_name}")
             try:
-                # The same route as the public table method (GH #1829).
-                df = self._serve_with_proven_empty_visits(waves, method_name)
+                # Crop costs are calculated by the public method from several
+                # tables. There is no stored crop_expenditures table to build.
+                if method_name == _crop_expenditures.TABLE:
+                    df = self.crop_expenditures(waves=waves)
+                else:
+                    df = self._serve_with_proven_empty_visits(waves, method_name)
 
                 # If it's JSON, it'll return a dict
                 if isinstance(df, dict):

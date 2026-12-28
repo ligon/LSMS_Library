@@ -4687,10 +4687,9 @@ Columns:
 # one-country helper would manufacture ~35 false `undeclared` rows apiece and
 # discredit the tier.
 #
-# DERIVED features are deliberately absent: `food_expenditures`, `food_prices`,
-# `food_quantities` and `household_characteristics` auto-derive from
-# `food_acquired` / `household_roster` (`feature._DERIVED_SOURCE`), so an
-# "undeclared food_expenditures" is just "undeclared food_acquired" restated.
+# Derived features have a separate register (`feature._DERIVED_FEATURES`).
+# The single-source entries in `feature._DERIVED_SOURCE` follow their input.
+# `crop_expenditures` requires country rules, plot inputs and cluster features.
 # Country-level-only features (`panel_ids`, `updated_ids`) are absent too --
 # they are graded by their own path.
 #

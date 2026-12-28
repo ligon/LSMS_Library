@@ -253,6 +253,9 @@ Burkina_Faso,consumption,2021-22,sane,declared,31209,"warn: index_levels_match_s
 Burkina_Faso,crop_disposition,2014,absent,absent,,source not declared for wave
 Burkina_Faso,crop_disposition,2018-19,absent,absent,,source not declared for wave
 Burkina_Faso,crop_disposition,2021-22,sane,declared,26412,"warn: index_levels_match_scheme,no_constant_columns"
+Burkina_Faso,crop_expenditures,2014,absent,absent,,source not declared for wave
+Burkina_Faso,crop_expenditures,2018-19,sane,declared,23155,all checks pass
+Burkina_Faso,crop_expenditures,2021-22,sane,declared,12381,all checks pass
 Burkina_Faso,crop_production,2014,sane,declared,31875,"warn: index_levels_match_scheme,no_constant_columns,dtype_consistency"
 Burkina_Faso,crop_production,2018-19,sane,declared,15587,"warn: index_levels_match_scheme,no_constant_columns,dtype_consistency"
 Burkina_Faso,crop_production,2021-22,sane,declared,9118,"warn: index_levels_match_scheme,no_constant_columns,dtype_consistency"
@@ -1698,6 +1701,10 @@ Mali,crop_disposition,2014-15,absent,absent,,source not declared for wave
 Mali,crop_disposition,2017-18,absent,absent,,source not declared for wave
 Mali,crop_disposition,2018-19,absent,absent,,source not declared for wave
 Mali,crop_disposition,2021-22,sane,declared,20272,"warn: index_levels_match_scheme,no_constant_columns"
+Mali,crop_expenditures,2014-15,sane,declared,12734,all checks pass
+Mali,crop_expenditures,2017-18,sane,declared,30852,all checks pass
+Mali,crop_expenditures,2018-19,sane,declared,12617,all checks pass
+Mali,crop_expenditures,2021-22,sane,declared,12520,all checks pass
 Mali,crop_production,2014-15,sane,declared,10341,"warn: index_levels_match_scheme,no_constant_columns,dtype_consistency"
 Mali,crop_production,2017-18,sane,declared,24921,"warn: index_levels_match_scheme,no_constant_columns,dtype_consistency"
 Mali,crop_production,2018-19,sane,declared,7992,"warn: index_levels_match_scheme,no_constant_columns,dtype_consistency"
@@ -1870,6 +1877,10 @@ Niger,consumption,2014-15,absent,absent,,source not declared for wave
 Niger,consumption,2018-19,sane,declared,18072,"warn: index_levels_match_scheme,no_constant_columns"
 Niger,consumption,2021-22,sane,declared,19866,"warn: index_levels_match_scheme,no_constant_columns"
 Niger,crop_disposition,,undeclared,absent,,not declared by this country for any wave
+Niger,crop_expenditures,2011-12,sane,declared,12291,all checks pass
+Niger,crop_expenditures,2014-15,sane,declared,8253,all checks pass
+Niger,crop_expenditures,2018-19,sane,declared,13490,all checks pass
+Niger,crop_expenditures,2021-22,sane,declared,12593,all checks pass
 Niger,crop_production,2011-12,sane,declared,12542,"warn: index_levels_match_scheme,no_constant_columns,dtype_consistency"
 Niger,crop_production,2014-15,sane,declared,9297,"warn: index_levels_match_scheme,no_constant_columns,dtype_consistency"
 Niger,crop_production,2018-19,sane,declared,13717,"warn: index_levels_match_scheme,no_constant_columns,dtype_consistency"
