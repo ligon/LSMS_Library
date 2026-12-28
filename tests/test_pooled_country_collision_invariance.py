@@ -1131,3 +1131,67 @@ def test_round2_part_a_review_regressions():
     ).set_index(["t", "i", "crop", "use", "u"])
     with pytest.raises(ValueError, match="non-null"):
         crop_valuation.gross_output_check(bad_cd)
+
+    # 6. R3 regressions: swapped-level unequal-denominator kg_qty, Country+Series Lorenz currency/country guard,
+    #    empty country-bearing asset_index names, and all-null 't' long frame in lorenz_curve
+    swap_rows = pd.DataFrame(
+        [
+            dict(t=WAVE, v="1", i="2", plot_id="p1", j="Maize", u="Sac", Quantity=1.0, Quantity_sold=1.0, Unit_sold="Sac", Value_sold=100.0),
+            dict(t=WAVE, v="2", i="1", plot_id="p1", j="Maize", u="Sac", Quantity=1.0, Quantity_sold=1.0, Unit_sold="Sac", Value_sold=100.0),
+        ]
+    ).set_index(["t", "v", "i", "plot_id", "j", "u"])
+    kg_orig = pd.Series([10.0, 100.0], index=swap_rows.index)
+    kg_swapped = kg_orig.swaplevel("v", "i").iloc[::-1]
+    got_swap = T.median_price_valuation(swap_rows, ["v"], kg_qty=kg_swapped, threshold=1)
+    np.testing.assert_allclose(got_swap["_unit_price"].to_numpy(), [10.0, 1.0])
+
+    dup_swap_rows = pd.concat([swap_rows, swap_rows])
+    dup_kg_swapped = pd.concat([kg_orig, kg_orig]).swaplevel("v", "i").iloc[::-1]
+    with pytest.raises(ValueError, match="duplicate index keys"):
+        T.median_price_valuation(dup_swap_rows, ["v"], kg_qty=dup_kg_swapped, threshold=1)
+
+    # Country + pooled/mixed-currency Series on lorenz_curve('Uganda', value=series)
+    pooled_ser = pd.Series(
+        [100.0, 200.0],
+        index=pd.MultiIndex.from_tuples(
+            [("Uganda", WAVE, "h1", "Rice"), ("Ethiopia", WAVE, "h2", "Rice")],
+            names=["country", "t", "i", "j"],
+        ),
+        name="Expenditure",
+    )
+    with pytest.raises(ValueError, match="carries rows for"):
+        visualizations.lorenz_curve("Uganda", value=pooled_ser, per="household", weights=False)
+
+    mixed_curr_ser = pd.Series(
+        [100.0, 200.0],
+        index=pd.MultiIndex.from_tuples(
+            [(WAVE, "h1", "Rice", "UGX"), (WAVE, "h2", "Rice", "ETB")],
+            names=["t", "i", "j", "currency"],
+        ),
+        name="Expenditure",
+    )
+    with pytest.raises(ValueError, match="cannot pool multiple currencies"):
+        visualizations.lorenz_curve("Uganda", value=mixed_curr_ser, per="household", weights=False)
+
+    # Empty country-bearing asset_index preserves ['country', 't', 'i'] index names on both pool_countries modes
+    no_var_assets = pd.concat(
+        {"BFA": _assets(1.0).assign(Quantity=0.0), "CIV": _assets(2.0).assign(Quantity=0.0)},
+        names=["country"],
+    )
+    empty_sep_ai = T.asset_index(no_var_assets, pool_countries=False)
+    empty_pool_ai = T.asset_index(no_var_assets, pool_countries=True)
+    assert empty_sep_ai.empty and list(empty_sep_ai.index.names) == ["country", "t", "i"]
+    assert empty_pool_ai.empty and list(empty_pool_ai.index.names) == ["country", "t", "i"]
+
+    # All-null 't' long frame keeps observations rather than dropping everything on groupby(dropna=True)
+    all_null_t_long = pd.DataFrame(
+        {
+            "t": [pd.NA, pd.NA],
+            "i": ["h1", "h2"],
+            "j": ["Rice", "Rice"],
+            "Expenditure": [100.0, 300.0],
+        }
+    ).set_index(["t", "i", "j"])
+    ax_null_t = visualizations.lorenz_curve(all_null_t_long, per="household", weights=False)
+    assert "2 households" in " ".join(t.get_text() for t in ax_null_t.figure.texts + ax_null_t.texts)
+    plt.close(ax_null_t.figure)

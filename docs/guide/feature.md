@@ -710,7 +710,7 @@ days.xs('Malawi', level='country')         # Malawi's own totals
     sub-national rungs (`v`, `District`, `Region`) scoped within each `country`, pooling only the top
     fallback rung across countries (callers must supply comparable monetary units, e.g. via `numeraire=`).
   - `asset_index` computes within-wave PCA across pooled `(country, t, i)` households after applying
-    the per-country absent-`Quantity` ownership rule.
+    the per-country absent-`Quantity` and absent-`Value`/`value_col` ownership rule.
 
 - **A table you pass beside the frame must say whose it is.** A price Series (`livestock_sales_value(price=)`)
   or a geography (`geo=`) needs a `country` index level when the frame holds several countries.

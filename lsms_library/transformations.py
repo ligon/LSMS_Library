@@ -4014,10 +4014,13 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         valuation ladder within each country separately.  When ``True``,
         preserve ``(country, i)`` household and ``(country, v)`` / ``(country,
         geo)`` sub-national geography identity while allowing the top fallback
-        rung to pool unit prices across countries (recorded as ``'pooled'`` in
-        ``valuation_level`` / ``valuation_purchase_gaps['levels']`` on
-        multi-country frames, with ``attrs['valuation_pool_countries'] = True``;
-        callers must supply comparable monetary units, e.g. via ``numeraire=``).
+        rung to pool unit prices across countries.  Records
+        ``attrs['valuation_pool_countries'] = True`` and
+        ``attrs['valuation_top_scope'] = 'pooled'`` (or ``'national'`` on a
+        single-country frame) on every ``pool_countries=True`` call; when a
+        purchase-gap rung runs, ``'pooled'`` also appears in ``valuation_level``
+        and ``attrs['valuation_purchase_gaps']['levels']``.  Callers must supply
+        comparable monetary units (e.g. via ``numeraire=``).
 
     Returns
     -------
@@ -4040,8 +4043,9 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
 
         ``valuation_level``
             the ladder rung that served a ``purchase_gap_median`` row
-            (``'v'``, a *geo* column such as ``'District'``, or
-            ``'national'``); NA on every other row.  Ruling R9 (d1).
+            (``'v'``, a *geo* column such as ``'District'``, ``'national'``,
+            or ``'pooled'`` on multi-country frames with
+            ``pool_countries=True``); NA on every other row.  Ruling R9 (d1).
         ``valuation_households``
             how many OTHER households' purchases the serving cell held
             (nullable integer; NA off the filled rows).
@@ -12324,44 +12328,54 @@ def median_price_valuation(item_df, geo_levels, *,
     if kg_qty is not None:
         if isinstance(kg_qty, pd.Series):
             kg_num = pd.to_numeric(kg_qty, errors='coerce')
-            if kg_num.index.equals(df.index):
-                sold_kg = kg_num
+            kg_idx_names = list(kg_num.index.names or [])
+            if is_pooled(df, 'median_price_valuation') and 'country' not in kg_idx_names:
+                raise ValueError(
+                    "median_price_valuation: kg_qty must carry a 'country' index level "
+                    "when item_df spans multiple countries"
+                )
+            if (
+                'country' in df.columns
+                and 'country' not in (df.index.names or [])
+                and 'country' in kg_idx_names
+            ):
+                target_idx = df.set_index('country', append=True).index
             else:
-                if is_pooled(df, 'median_price_valuation') and 'country' not in (kg_num.index.names or []):
-                    raise ValueError(
-                        "median_price_valuation: kg_qty must carry a 'country' index level "
-                        "(or match item_df.index identically) when item_df spans multiple countries"
-                    )
-                if (
-                    'country' in df.columns
-                    and 'country' not in (df.index.names or [])
-                    and 'country' in (kg_num.index.names or [])
-                ):
-                    target_idx = df.set_index('country', append=True).index
-                else:
-                    target_idx = df.index
-                kg_aligned = kg_num
-                if (
-                    isinstance(target_idx, pd.MultiIndex)
-                    and isinstance(kg_num.index, pd.MultiIndex)
-                    and list(target_idx.names) != list(kg_num.index.names)
-                    and len(set(target_idx.names)) == target_idx.nlevels
-                    and len(set(kg_num.index.names)) == kg_num.index.nlevels
-                    and set(target_idx.names) == set(kg_num.index.names)
-                ):
-                    kg_aligned = kg_num.reorder_levels(list(target_idx.names))
-                if kg_aligned.index.equals(target_idx):
-                    sold_kg = pd.Series(kg_aligned.to_numpy(dtype='float64'), index=df.index)
-                elif target_idx.has_duplicates or kg_aligned.index.has_duplicates:
-                    raise ValueError(
-                        "median_price_valuation: kg_qty.index must match item_df.index "
-                        "positionally when duplicate index keys are present"
-                    )
-                else:
-                    sold_kg = pd.Series(
-                        kg_aligned.reindex(target_idx).to_numpy(dtype='float64'),
-                        index=df.index,
-                    )
+                target_idx = df.index
+            target_names = list(target_idx.names or [])
+            kg_aligned = kg_num
+            if (
+                isinstance(target_idx, pd.MultiIndex)
+                and isinstance(kg_num.index, pd.MultiIndex)
+                and target_names != kg_idx_names
+                and len(set(target_names)) == target_idx.nlevels
+                and len(set(kg_idx_names)) == kg_num.index.nlevels
+                and set(target_names) == set(kg_idx_names)
+            ):
+                kg_aligned = kg_num.reorder_levels(target_names)
+            aligned_names = list(kg_aligned.index.names or [])
+            names_compatible = (
+                aligned_names == target_names
+                or all(n is None for n in aligned_names)
+                or all(n is None for n in target_names)
+            )
+            if names_compatible and kg_aligned.index.equals(target_idx):
+                sold_kg = pd.Series(kg_aligned.to_numpy(dtype='float64'), index=df.index)
+            elif not names_compatible:
+                raise ValueError(
+                    f"median_price_valuation: kg_qty index levels {aligned_names} "
+                    f"do not match item_df index levels {target_names}"
+                )
+            elif target_idx.has_duplicates or kg_aligned.index.has_duplicates:
+                raise ValueError(
+                    "median_price_valuation: kg_qty.index must match item_df.index "
+                    "positionally when duplicate index keys are present"
+                )
+            else:
+                sold_kg = pd.Series(
+                    kg_aligned.reindex(target_idx).to_numpy(dtype='float64'),
+                    index=df.index,
+                )
         else:
             kg_arr = pd.to_numeric(pd.Series(kg_qty), errors='coerce')
             if len(kg_arr) != len(df):
@@ -12524,11 +12538,12 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
 
     Method (the choice being encoded — documented for review)
     ---------------------------------------------------------
-    Stata's ``factor ..., pcf`` is *principal-component factoring*: the factor
-    loadings are the eigenvectors of the **correlation** matrix, and
-    ``predict`` projects onto the leading component.  We mirror that component
-    direction and rank ordering with scikit-learn (unwhitened PCA score; see
-    Returns and Notes below):
+    Stata's ``factor ..., pcf`` is *principal-component factoring*: its factor
+    loadings scale the unit eigenvectors of the **correlation** matrix by the
+    square roots of their eigenvalues, and ``predict`` returns a unit-variance
+    score along the leading component.  We project standardised ownership onto
+    the same leading correlation eigenvector with scikit-learn (unwhitened PCA
+    score of variance $\lambda_1$; see Returns and Notes below):
 
       1. Build a household × asset-type binary matrix ``D`` of ownership
          dummies (1 if the HH owns ≥1 of that asset type, else 0).  An asset
@@ -12601,12 +12616,14 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
 
     Notes
     -----
-    Divergence from WB: scikit-learn's eigen-decomposition and Stata's
-    ``pcf`` agree on the component *direction* up to sign and numerical
-    precision, so the index correlates ~1 with the WB column **in rank**, but
-    absolute values differ by the arbitrary sign (we fix it via the
-    asset-count orientation above) and by tiny scaling/standardisation
-    conventions.  Compare via Spearman rank, not equality.  Households absent
+    Divergence from WB: when the leading correlation eigenvalue is strictly
+    simple ($\lambda_1 > \lambda_2$, an identified leading direction) and
+    oriented identically via the asset-count correlation rule above,
+    scikit-learn's unwhitened first-component score (variance $\lambda_1$) and
+    Stata's ``factor ..., pcf`` + ``predict`` unit-variance score differ within
+    each wave by the constant positive scale factor $\sqrt{\lambda_1}$ (up to
+    floating-point solver precision), so the index agrees **in rank**; compare
+    via within-wave Spearman rank rather than raw level equality.  Households absent
     from the ``assets`` roster (own nothing of the relevant class) are absent
     from the result; reindex against the HH universe, in ``(t, i)`` order
     (``sample()`` is ``(i, t)``), and fill with the wave minimum if you need
@@ -12616,10 +12633,21 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
         raise TypeError("pool_countries must be a boolean")
     absent_cols = ('Quantity', 'Value') if value_col is None else ('Quantity', value_col)
     if has_country(assets) and not pool_countries:
-        return per_country(asset_index, assets, absent=absent_cols, split=split,
-                           value_col=value_col, ag_items=ag_items,
-                           n_components=n_components,
-                           pool_countries=pool_countries)
+        out = per_country(asset_index, assets, absent=absent_cols, split=split,
+                          value_col=value_col, ag_items=ag_items,
+                          n_components=n_components,
+                          pool_countries=pool_countries)
+        if out.empty:
+            idx_or_cols = set(assets.index.names or []) | set(assets.columns)
+            want_names = ['country', *[n for n in ('t', 'i') if n in idx_or_cols]]
+            out.index = (
+                pd.MultiIndex.from_arrays(
+                    [pd.Index([], dtype='object') for _ in want_names], names=want_names
+                )
+                if len(want_names) > 1
+                else pd.Index([], dtype='object', name=want_names[0])
+            )
+        return out
     from sklearn.decomposition import PCA  # local import; heavy dep
 
     df = assets

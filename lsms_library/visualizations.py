@@ -1041,11 +1041,35 @@ def _country_measure(country, waves, value, basis):
 
     if isinstance(value, pd.Series):
         s = value
+        s_attrs = dict(s.attrs)
         if "t" not in s.index.names:
             raise ValueError("a Series passed as value= must carry a 't' index "
                              "level so it can be matched to the wave(s) drawn")
+        if "country" in s.index.names:
+            s_df_c = s.to_frame("_val")
+            _, c_labels = country_codes(s_df_c, "lorenz_curve")
+            other_c = [c for c in c_labels if c != str(country.name)]
+            if other_c:
+                raise ValueError(
+                    f"lorenz_curve: Series passed as value= for {country.name!r} carries "
+                    f"rows for {c_labels}; filter to {country.name!r} or pass a DataFrame "
+                    "directly to lorenz_curve()"
+                )
+            s = s.droplevel("country")
+            s.attrs = s_attrs
+        elif isinstance(s_attrs.get("country"), str) and s_attrs["country"].strip() and s_attrs["country"].strip() != str(country.name):
+            raise ValueError(
+                f"lorenz_curve: Series passed as value= for {country.name!r} identifies "
+                f"country {s_attrs['country']!r} in attrs['country']"
+            )
         if waves is not None:
             s = s[s.index.get_level_values("t").astype(str).isin(waves)]
+            s.attrs = s_attrs
+        s_check = s.to_frame("_val")
+        s_check.attrs = {**s_attrs, "country": country.name} if "country" not in s_attrs else dict(s_attrs)
+        _, s_hh_curr = _resolve_household_currency_table(s_check, value_col="_val")
+        if s_hh_curr is not None:
+            _check_curve_currency(s_hh_curr, pool_countries=False)
         name = str(s.name) if s.name is not None else "value"
         names = {"axis": name, "text": name, "short": name, "absent": name}
         return _sum_to_households(s), names, None, None
@@ -1143,10 +1167,9 @@ def _select_waves(held, wave, name):
 def _by_groups(df, by):
     """Resolve ``by`` (a column, or ``(column, [a, b])``) to at most two groups.
 
-    Returns ``(column, groups, n_outside)``.  More than two values in the
-    column is an error naming them -- the pyramid's ``groups[:2]`` silently
-    discards the rest, and Uganda's ``Region`` has four -- so picking two of
-    many is done explicitly through the tuple form.
+    Returns ``(column, groups, n_outside)``.  More than two non-null values in
+    the column raises :class:`ValueError` naming them (Uganda's ``Region`` has
+    four), so picking two of many is done explicitly through the tuple form.
     """
     if isinstance(by, (list, tuple)):
         if len(by) != 2 or not isinstance(by[0], str):
@@ -1421,6 +1444,15 @@ def lorenz_curve(data, wave=None, *, value=None, per="person", weights=True,
                 t_mask = np.asarray(t_raw.notna() & t_raw.astype(str).isin(want_waves), dtype=bool)
                 orig_attrs = dict(frame.attrs)
                 frame = frame.iloc[t_mask].copy()
+                frame.attrs = orig_attrs
+            else:
+                # All-null 't' axis with wave=None: drop the empty wave axis so
+                # subsequent groupby(..., dropna=True) steps do not discard every row.
+                orig_attrs = dict(frame.attrs)
+                if has_t_level:
+                    frame = frame.droplevel("t") if frame.index.nlevels > 1 else frame.reset_index(drop=True)
+                if has_t_col:
+                    frame = frame.drop(columns="t")
                 frame.attrs = orig_attrs
         else:
             if isinstance(wave, (list, tuple)):
