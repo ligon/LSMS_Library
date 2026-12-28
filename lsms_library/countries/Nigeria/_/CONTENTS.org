@@ -9098,9 +9098,23 @@ Neither =mm_plot= nor the presence of any =m= answer identifies the route.
 §5.1 p. 40 names 11C2 and the last completed interview including calls.
 The form pp. 10–13 and manual pp. 90–93 give no crosswalk to these fields.
 Median gaps are 63 days on the =m= route and 188 on the ordinary route.
-Of 964 Yes prefills for inorganic fertilizer on the former, 619 answer No
-in Q5m.  The prefills establish no earlier quantity.  Season totals,
-including nitrogen and rates, may omit use before the last phone call.
+Of 966 prefilled Yes answers for inorganic fertilizer, 964 are on
+the =m= route. Of those, 619 answer No in Q5m. Season totals, including
+nitrogen and rates, may omit use before the last phone call.
+
+Q5, Q11, Q14 and Q20 have Yes or No prefills. The fifth prefill,
+[[https://microdata.worldbank.org/catalog/6410/variable/F93/V3945?name=s11c2q16_prefilled][=s11c2q16_prefilled=]], records days of rented animal traction. Of
+302 positive answers, 300 are on the =m= route. The other two belong
+to the two enrolled plots whose last interview was at planting.
+The prefill has no date. Its reference period and any overlap with
+Q16m remain unknown. Keep these days separate.
+
+The [[https://reproducibility.worldbank.org/catalog/411][World Bank replication record]] identifies MM1 through MM5 and
+excludes those interviews from the package. The [[https://microdata.worldbank.org/catalog/6410/data-dictionary][v03 inventory]]
+lists no separate monthly interview files. [[https://documents1.worldbank.org/curated/en/099050402052612394/pdf/IDU-2b89766c-c35e-4085-aaf8-949970498b1d.pdf#page=9][Markhof et al., p. 7, note 8]]
+distinguish the monthly agricultural calls from a separate experiment
+at harvest on the same households. These sources supply no link from
+the prefills to a particular call.
 
 The 1,514 rows on 724 plots carry
 =Nigeria::plot_inputs::w5-inputs-since-last-phone-call= in =Derivation=.

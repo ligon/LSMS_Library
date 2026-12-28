@@ -3885,8 +3885,20 @@ Every reported price has a weight. One second price is zero, so 104,789
 second prices are positive. *The unit and scale of =RecordedWeight= are
 unverified.* The price fields carry Q111b and the last two weights Q111a.
 The community manual (PDF pp. 150-151) describes Q5.03-06 and does not
-establish these weights' meaning. =Quantity= is missing throughout. No
-per-kilogram comparison or conversion has been made.
+identify the price form's unit. =Quantity= is missing throughout.
+
+The [[https://microdata.worldbank.org/catalog/6277/download/100380#page=23][INSD and World Bank guide, §7.3 pp. 23–24]] identifies product
+weight. The [[https://microdata.worldbank.org/catalog/6277/download/100380#page=13][price survey in §3.3]] pairs prices with weights for
+homogeneous products and collects prices alone for heterogeneous
+products. The [[https://microdata.worldbank.org/catalog/6277/download/100380#page=17][schedule in §4.2]] calls for three observations per
+homogeneous product per visit, weekly in urban markets and every
+15 days in rural markets. For heterogeneous products it specifies
+one reading per outlet per visit. These instructions could explain
+the two patterns below. No crosswalk identifies the section for a
+given series. [[https://microdata.worldbank.org/catalog/6277/variable/F51/V2117?name=type_prod][=type_prod=]] distinguishes food from nonfood. The
+kilogram instruction in [[https://microdata.worldbank.org/catalog/6277/download/100380#page=14][§3.4]] covers the separate nonstandard-unit
+form. Keep the scale of the price weights and the meaning of the
+repeated 1s unresolved.
 
 - 81 series (129,662 forms) have a market code and collection period
   but lack the unit label and code. =u= is =Unknown=. Of 63 market codes

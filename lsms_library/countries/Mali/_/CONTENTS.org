@@ -1630,7 +1630,8 @@ fois" -- the value of *one* purchase, which =s07bq06= places up to 30 days
 back -- sitting on the same row as =Quantity=, a *7-day* consumption figure.
 Section 7B is headed "Consommation alimentaire des 7 derniers jours et achat
 des 30 derniers jours"; the row carried both clocks and nothing in the frame
-said so.  =s07bq05=, the quantity received as a GIFT, was never read at all.
+said so. The earlier calculation also omitted =s07bq05=. The 2021-22
+[[https://microdata.worldbank.org/catalog/6275/variable/F12/V517?name=s07bq05][question]] includes gifts, goods from the household's business and barter.
 
 The served =Expenditure= is now DERIVED, on the survey's own accounting
 identity (construction "C", @ligon 2026-09-12):
@@ -1638,8 +1639,9 @@ identity (construction "C", @ligon 2026-09-12):
   : Quantity     = (s07bq03a - s07bq04 - s07bq05).clip(0)
   : Expenditure  = Quantity * (s07bq08 / s07bq07a)
 
--- the 7-day consumption net of own production AND of gifts, times the unit
-value of the last purchase -- so =Expenditure / Quantity= is exactly that
+The calculation multiplies seven-day consumption net of own production
+and the other sources in Q7B.05 by the unit value of the last purchase.
+For positive quantities =Expenditure / Quantity= is exactly that
 unit value and the two numbers on the row refer to the same thing.  =NA=,
 never a guess, where =s07bq07a= is not positive or where the purchase was
 made in a different unit (or a different SIZE of the same unit) from the
@@ -2802,6 +2804,15 @@ The 2021-22 =community_prices= question stays =unsure= (the GH #821 entries abov
   recorded in =attrs['conversion']['date_sources']=.  See =docs/guide/market-prices.md=.
 - Bamako has urban rows only.  Taoudenit and Menaka have none.  The 17 region x milieu cells are the
   17 of this wave's =cluster_features=.
+
+The [[file:../../../../docs/guide/market-prices.md][market price example]] compares one-kilogram sugar purchases reported
+for the previous day with IHPC readings in the same region, milieu,
+year and month. It counts 79 covered purchases out of 109, sharing
+32 readings in 21 cells. A direct household join would count 118 pairs.
+The matches span December 2021 and April through June 2022. The
+[[https://microdata.worldbank.org/catalog/6275/download/100364#page=13][Basic Information Document, p. 13]] dates the price collection to
+December 2021 through September 2022. The catalogue abstract's reference
+to 2018 conflicts with the collection dates and the source records.
 
 Ledger: =.coder/ledger/2297-market-prices-mali.md=.
 

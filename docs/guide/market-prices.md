@@ -98,6 +98,17 @@ through July 2022 each of the 214,270 forms has three slots.
 | A weight without a price | 199,351 |
 | Only the reading flag | 51,250 |
 
+The [survey guide, p. 24](https://microdata.worldbank.org/catalog/6277/download/100379#page=24)
+identifies the weight as the weight of the product. The
+[price survey, p. 14](https://microdata.worldbank.org/catalog/6277/download/100379#page=14)
+asks for both prices and weights for homogeneous products and only
+prices for heterogeneous products. The guide does not say which
+series belong to each section or how to interpret the repeated
+weights of 1. [ProductType](https://microdata.worldbank.org/catalog/6277/variable/F51/V2117?name=type_prod)
+distinguishes food from nonfood. The [instructions to weigh in
+kilograms](https://microdata.worldbank.org/catalog/6277/download/100379#page=15)
+apply to a separate survey of nonstandard units.
+
 **The unit and scale of `RecordedWeight` are unverified.** Do not divide
 `Price` by it or assume it measures kilograms or units `u`. Country and
 Wave leave `Quantity` blank. Feature warns as it drops this all-missing
@@ -158,3 +169,94 @@ readings = located.groupby(keys, dropna=False).size()
 Unusual prices are served and reported with a `QuantityImplausibleWarning`:
 seven rows in Mali, five water connection fees and two house insurance prices,
 all recorded in kilograms.
+
+### How many sugar purchases have a reading in the same area and month?
+
+In Mali’s [2021–22 household form, p. 43](https://microdata.worldbank.org/catalog/6275/download/100365#page=43)
+and [its second round](https://microdata.worldbank.org/catalog/6275/download/100366#page=43),
+product 134 is *Sucre poudre*. The [price file](https://microdata.worldbank.org/catalog/6275/variable/F48/V1867?name=produitID)
+uses the same code. All 247 readings cover one kilogram and a single
+variety code. Of these, 236 name IHPC as the source. Eleven leave the source blank.
+
+Select households reporting a one-kilogram purchase
+[yesterday](https://microdata.worldbank.org/catalog/6275/variable/F12/V518?name=s07bq06)
+with a positive bill. Require the same unit and size for consumption
+and the last purchase. The seven-day quantity must remain positive
+after subtracting own production and
+[other sources](https://microdata.worldbank.org/catalog/6275/variable/F12/V517?name=s07bq05),
+including gifts, goods from the household’s business and barter.
+This remainder differs from the quantity last bought for 88 of the
+109 selected households.
+
+Keep interviews with [three contacts](https://microdata.worldbank.org/catalog/6275/data-dictionary/F1?file_name=s00_me_mli2021)
+only when all six start and end times are complete, in order and on
+one day. Compare the previous day’s month to the collection month.
+Here `strata` in `sample()` combines region and area type. Using its
+standard spelling of Ségou retains 12 matches.
+This example excludes both Kidal and Gao because their IHPC series
+largely overlap. Both regions were surveyed.
+
+Run this locally with authorized access. The household audit and cover
+contain individual survey records. Share only the aggregate counts.
+
+```python
+import pandas as pd
+import lsms_library as ll
+from lsms_library.food_audit import last_purchase_screen
+from lsms_library.local_tools import format_id
+
+ml = ll.Country("Mali")
+w = "2021-22"
+food = last_purchase_screen("Mali", waves=[w]).rows
+keys = ["vague", "grappe", "menage"]
+items = food.loc[
+    food.s07bq01.eq(134) & food.s07bq06.eq(1)
+    & food.s07bq07a.eq(1) & food.s07bq07b.eq(100) & food.s07bq07c.eq(0)
+    & food.same_code & food.valued_876,
+    keys,
+]
+
+stamps = [f"s00q{q}{suffix}" for q in (23, 24, 25) for suffix in "ab"]
+cover = ml[w].sources.read("s00_me_mli2021.dta", columns=keys + stamps)
+dates = cover[stamps].apply(pd.to_datetime, format="%Y-%m-%dT%H:%M:%S",
+                            errors="coerce")
+ordered = dates.diff(axis=1).iloc[:, 1:].ge(pd.Timedelta(0)).all(axis=1)
+day = dates.s00q23a.dt.normalize()
+ok = dates.notna().all(axis=1) & ordered & day.eq(dates.s00q25b.dt.normalize())
+yesterday = day - pd.Timedelta(days=1)
+cover = cover.assign(Year=yesterday.dt.year, Month=yesterday.dt.month)
+bills = items.merge(cover.loc[ok], on=keys, validate="1:1")
+
+sample = ml.sample(waves=[w]).reset_index()
+areas = sample[["v", "Rural", "strata"]].drop_duplicates()
+areas = areas.assign(Region=areas.strata.str.rsplit(n=1).str[0])
+bills = bills.assign(v=bills.grappe.map(format_id))
+bills = bills.merge(areas, on="v", how="left", validate="m:1")
+assert bills[["Region", "Rural"]].notna().all().all()
+bills = bills[~bills.Region.isin(["Kidal", "Gao"])]
+
+p = ml.market_prices(waves=[w]).reset_index()
+quotes = p.loc[
+    p.SourceProductCode.eq("134") & p.Variety.eq("1")
+    & p.SourceUnitCode.eq("100") & p.Quantity.eq(1)
+    & p.PriceSource.eq("IHPC") & p.Price.gt(0)
+]
+by = ["Region", "Rural", "Year", "Month"]
+counts = bills.groupby(by).size().rename("purchases").to_frame()
+counts = counts.join(quotes.groupby(by).size().rename("readings"),
+                     how="left", validate="1:1")
+covered = counts.loc[counts.readings.notna()]
+print(covered.purchases.sum(), counts.purchases.sum(), covered.readings.sum())
+```
+
+In the held 2021–22 release, 79 of 109 purchases have coverage. They
+share 32 readings across 21 combinations of region, urban or rural area,
+year and month. Of the 30 gaps, 27 precede the first IHPC readings for
+this item, two have readings only from an unspecified source and one
+has no reading in that area that month. Using the interview month
+would add two spurious matches.
+
+These unweighted matches span December 2021 and April through June
+2022. The selection cannot measure national or seasonal coverage.
+The area describes where the household lives. The files
+do not establish where it bought the sugar or which grade it bought.

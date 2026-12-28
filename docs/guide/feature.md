@@ -123,8 +123,11 @@ answers = nga.derivation_inputs(key, wave='2023-24')
 ```
 
 `answers` includes all 1,483 plots on the phone route, even those with no
-quantity. Prefilled answers do not establish earlier amounts. Seed rows
-come from the planting visit and keep their own coverage.
+quantity. Four prefilled questions take Yes or No. A fifth,
+`s11c2q16_prefilled`, records days of [rented animal traction](https://microdata.worldbank.org/catalog/6410/variable/F93/V3945?name=s11c2q16_prefilled).
+The dates of those days are unknown. Adding them to the harvest answer
+could count the same days twice. Seed rows come from the planting visit
+and keep their own coverage.
 
 The period flag stays on `plot_inputs`. Neither `nitrogen_kg` nor
 `fertilizer_rate` carries it forward. With the default conversions,
