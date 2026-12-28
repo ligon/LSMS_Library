@@ -1,0 +1,10 @@
+Sampling:
+  '1995-97':
+    served_strata:
+      holds: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        The sample block in 1995-97/_/data_info.yml reads hid from TOTEXP.DTA.
+        The wave's mapping.py derives the village key v as hid // 100.
+        None of the 787 sample rows carries a stratum.

@@ -446,19 +446,22 @@ class TestFeatureCarriesTheRecord:
 
         monkeypatch.setattr(ll, "Country", lambda name, **kw: _FakeCountry(name))
         f = Feature("household_roster")
-        # Liberia, since Benin gained a sampling.yml with its 2021-22 wave (GH #1697).
-        object.__setattr__(f, "_countries", ["Uganda", "Liberia"])
+        # Keep a real no-file lookup even as more countries gain sampling.yml.
+        names = ["Uganda", "NoSuchCountry"]
+        object.__setattr__(f, "_countries", names)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            with_records = f(["Uganda", "Liberia"], currency=None)
-        assert set(with_records.attrs[S.ATTRS_KEY]) == {"Uganda"}   # Liberia: none
+            with_records = f(names, currency=None)
+        assert len(with_records) == 4
+        assert set(with_records.index.get_level_values("country")) == set(names)
+        assert set(with_records.attrs[S.ATTRS_KEY]) == {"Uganda"}
         assert isinstance(
             with_records.attrs[S.ATTRS_KEY]["Uganda"]["2009-10"], SamplingRecord)
 
         monkeypatch.setattr(S, "sampling_records", lambda country: {})
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            without = f(["Uganda", "Liberia"], currency=None)
+            without = f(names, currency=None)
         assert S.ATTRS_KEY not in without.attrs
         pd.testing.assert_frame_equal(with_records, without)
 

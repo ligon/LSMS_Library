@@ -294,6 +294,11 @@ approximately self-weighting three-stratum design with quota allocation inside
 large cities, with weighted samples.  That is a fact about this wave's
 documentation and config, and it is the thing most likely to bite.
 
+In =KZ96SMP_PUF.dta=, =loc_nr= supplies the cluster key. The library
+maps both small towns and urban locations in =type_loc= to Urban in
+=Rural=. The 1,996 sample rows carry no =strata= field for the three
+design strata (GH #1577).
+
 ** Verification note (2026-07-21)
 
 The quotes above were re-checked against the source rather than taken on trust.

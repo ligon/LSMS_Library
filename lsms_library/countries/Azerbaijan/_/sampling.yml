@@ -1,0 +1,13 @@
+Sampling:
+  '1995':
+    served_strata:
+      holds: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        The sample block in 1995/_/data_info.yml joins A00.dta to PP.dta
+        on ppid for the weight w. None of the 2,016 sample rows carries
+        a stratum.
+      note: >-
+        The three weighting groups do not supply a stratum field.
+        cluster_features reads zone and raion separately from PP.dta.
