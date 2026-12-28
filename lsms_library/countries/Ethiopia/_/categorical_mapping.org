@@ -809,8 +809,9 @@ not checked against an ESS code book, so not used as the label) and is
 kept as written, like Amboshika or Kazmir: no food label
 exists for it.  86 in W1 is genuinely ambiguous -- the post-harvest files
 (which ``crop_production`` reads) say FALLOW LAND, the post-planting files
-TEMPORARY GR -- and a wave key cannot tell files apart; W1 keeps the
-post-harvest reading.  "TEMPORARY GR" is Stata's 12-character truncation,
+TEMPORARY GR -- and a wave key cannot tell files apart. W1 keeps the
+post-harvest reading in the shared map. Section 4 has its own planting
+overlay below. "TEMPORARY GR" is Stata's 12-character truncation,
 expanded here as 98 OTHER ROOT C and 121 OTHER CASE CROPS are.
 
 #+name: harmonize_crop_wave
@@ -821,6 +822,25 @@ expanded here as 98 OTHER ROOT C and 121 OTHER CASE CROPS are.
 | 2011-12 |   19 | Cactus          |
 | 2013-14 |   19 | Cactus          |
 | 2011-12 |   86 | Fallow Land     |
+
+* Section 4 planting roster (GH #2575)
+
+Apply after the shared crop and wave tables, only on post-planting
+Section 4. Code 86 follows that file's wording in 2011–12. The other
+rows supply missing labels from the two released planting dictionaries.
+There is no label for 124 or 126 in 2011–12.
+
+#+name: harmonize_planting_crop
+| Wave    | Code | Preferred Label |
+|---------+------+-----------------|
+| 2011-12 |   21 | Castor Beans    |
+| 2011-12 |   30 | Savory          |
+| 2011-12 |   67 | Mustard         |
+| 2011-12 |   68 | Feto            |
+| 2011-12 |   77 | Tea             |
+| 2011-12 |   86 | Temporary Grass |
+| 2011-12 |  122 | Others          |
+| 2013-14 |   70 | Green Beans     |
 
 * harmonize_input (the input axis -- GAP 2, plot_inputs)
 

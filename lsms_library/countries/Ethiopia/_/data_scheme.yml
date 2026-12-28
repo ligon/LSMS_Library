@@ -216,6 +216,24 @@ Data Scheme:
       optional: true
     materialize: make
 
+  plantings:
+    # Post-planting Section 4, one line per crop on the holder's field.
+    # Stand and percent refer to that crop. No whole planted area is asked
+    # in these waves. Keep both area columns as typed blanks (GH #2575).
+    index: (t, i, plot_id, j, season, planting_obs)
+    PlotAreaPlanted:
+      type: float
+      optional: true
+    AreaUnit:
+      type: str
+      optional: true
+    CropCode: int
+    StandCode: int
+    Stand: str
+    intercropped: bool
+    percent_planted: float
+    LandUseConflict: bool
+
   crop_production:
     # GAP 1 — item-level crop harvest at (t, i, plot_id, j, u, production_obs).
     # One row per harvest line of ESS §9 post-harvest (sect9_ph), carrying only
