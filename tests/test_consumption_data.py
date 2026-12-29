@@ -170,6 +170,28 @@ def _ecvma_index(frame, keys):
     return indexed
 
 
+@pytest.mark.parametrize("wave", ECVMA)
+def test_ecvma_first_visit_exception_against_annual_items(wave):
+    """GH #2025–26. Annual processing of flour and beans is item-specific."""
+    early = wave == "2011-12"
+    keys = ["grappe", "menage"] if early else ["grappe", "menage", "extension"]
+    survey = "ecvmaali_p1" if early else "ECVMA2_MS12P1"
+    item, value = ("ms13q01", "ms13q03c") if early else ("ms12q01", "ms12q04c")
+    code, mode, amount = (704, 1, 999995) if early else (731, 2, 12000000)
+    grid = _ecvma(wave, survey).rename(columns=str.lower)
+    hit = grid.loc[grid.passage.eq(1) & grid[item].eq(code) & grid[value].eq(amount), keys]
+    assert len(hit) == 1 and hit.notna().all().all()
+    # Count every copy before any welfare filter. Keep the survey answers.
+    annual = _ecvma(wave, f"ECVMA{wave[:4]}_P1P2_Conso").rename(columns=str.lower)
+    items = annual[annual.passage.eq(1) & annual.codpr.eq(code) & annual.modep.eq(mode)]
+    matched = hit.merge(items, on=keys, validate="one_to_many")
+    if early:
+        assert matched.empty
+    else:
+        assert len(matched) == 1
+        assert matched.depan.item() * 14 / 365 == pytest.approx(600, abs=0.01)
+
+
 def _f32(series):
     """Round to source precision, then accumulate or divide in double precision."""
     return series.astype("float32").astype("float64")

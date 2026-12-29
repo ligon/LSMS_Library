@@ -315,6 +315,14 @@ def test_passage_and_value_reconciliation():
     # unit that GH #2161 decodes (the P1 one, 999 g, is served: item 10)
     assert p.Quantity.isna().sum() == 12838 + 149 + 1
     assert p.groupby(["t", "i"]).visit.nunique().eq(1).groupby(level="t").sum().tolist() == [10, 486]
+    # #2025 and #2026. Check the source and item separately from the total.
+    for wave, item, source, amount in [
+        ("2011-12", "Farine de blé local ou importé", "purchased", 999995),
+        ("2014-15", "Niébé/Haricots secs", "produced", 12000000),
+    ]:
+        hit = e[e.t.eq(wave) & e.visit.eq(1) & e.j.eq(item)
+                & e.s.eq(source) & e.Expenditure.eq(amount)]
+        assert len(hit) == 1 and hit.Quantity.gt(0).all() and hit.u.ne("Unknown").all()
     sacks = e[e.t.eq("2011-12") & e.u.isin(["Sac de 50 kg", "Sac de 100 kg"])]
     assert len(sacks) == 286
     assert (sacks.Quantity * sacks.u.map({"Sac de 50 kg": 50, "Sac de 100 kg": 100})).sum() == 191800
