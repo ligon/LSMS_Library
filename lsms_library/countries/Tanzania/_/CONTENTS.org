@@ -2565,6 +2565,36 @@ high gram rates, one low kg rate and one low gram rate. Reading the eight
 high amounts as kg would put six within a factor of two of the median.
 =diagnostics.suspect_community_prices= preserves the submitted answers.
 
+*** Three different checks on the same village prices (GH #2633, #2649)
+
+In 2020-21, join the submitted fields in =cm_sec_f_id.dta= to a served
+quote by =interview__key= and =item_id= (=v= and the string =variety=).
+Keep the village triple above separate from the district capital on
+the same row. Divide =cm_f066= by =cm_f065= in unit =cm_f064= for the
+district. For each location, multiply a per-gram rate by 1,000 to compare
+it with a per-kg rate. A change in the bill and a change in the amount
+can give the same rate difference. Compare both fields.
+
+- #2633 compares kg readings of each source code with the median of
+  other interviews, giving each interview one vote. A bill of one
+  shilling and other bills are separate checks. The linked screen in
+  #2657 has no vote for sorghum (7) or beans and peas (21 and 22).
+  Their shared labels with other items lie outside its fourteen foods.
+  The =source= option covers Ethiopia only.
+- #2649 compares a single village reading with both the district rate
+  and purchases in the matched sampling cluster. A tenfold difference
+  against both need not be a hundredfold difference against the other
+  clusters. Neither reference enters the linked screen. It returns
+  every contributor to a selected cell, even one with an ordinary rate.
+- For a check restricted to purchases with an explicit mass, consult
+  Q3 (=hh_j03_1= on J1 and =hh_ja03_1= on J1A). The wave script can
+  put litre and millilitre purchases under =Kg= on either form (#1972).
+  Divide Q4 spending by the purchased mass. A household can retain
+  its sampling cluster after moving (#2290).
+
+These checks cannot establish which field, if any, was entered in error.
+The served rate remains the village bill per reported native unit.
+
 *** =CONTENTS.org= WAS a build input here --- RESOLVED by retiring the script (GH #836, 2026-10-17)
 
 =Tanzania/_/food_acquired.py= used to read its item-label table out of *this
