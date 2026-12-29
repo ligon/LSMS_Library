@@ -191,7 +191,21 @@ separate. The example in =examples/tanzania_nps_agriculture.py= shows
 one way to estimate shares. Applying its rule across all six waves
 gives more than a whole plot on 7,588 plot-seasons, including 322 for
 which every crop answers No to intercropping. Do not normalize these
-shares. The acreage question in #2117 remains separate.
+shares.
+
+For the #2117 harvest check, compare acres on each original crop line
+with positive farmer-reported acres on the same interview and plot.
+Join 4A to 2A and 4B to the unique union of 2A and 2B. A continuing
+plot can have its only acreage in 2A even when a short-rains row
+exists in =plot_features=. Restrict the comparison to whole-plot Yes,
+fraction skipped, harvest Yes (Q1, Q6, then Q19) and positive
+harvested acres (Q8 in R1–2, Q21 in R3–4). Count ratios at least 4
+and the subset from 99 through 101. Keep Extended separate from the
+eight original round-season cells.
+
+The #2097 crop review (I15) instead counted ratios above 10 in 4A
+using GPS area where usable and the farmer estimate otherwise. Neither
+check supplies a unit conversion or a correction to a reported answer.
 
 ** Plot labor by rainy season (GH #2097, #2115, #2116, 2026-12-27)
 
@@ -249,12 +263,18 @@ does not create a family row.
 
 Three Tanzania keys supplement the shared sum and gate keys.
 
-- =day-99-withheld= marks a first-round day answer of exactly 99 in
-  either source, withheld under ruling 13 of December 23. Worker
-  code 99 is labelled missing in rounds 1 and 2. This says nothing
-  about 99 days, which remain unresolved, or a payment of 99.
+- =day-99-withheld= marks a row with a first-round day answer of exactly
+  99 in either source, withheld under ruling 13 of December 23. This
+  applies to individual cells before summing. A sum of ordinary answers
+  can equal 99 without this mark. The meaning of 99 days remains open.
+  Payments of 99 are separate.
 - =worker-day-mismatch= marks either direction of an unmatched
-  family worker and day pair.
+  family worker and day pair. Pair against the recorded days before
+  withholding. Pairing treats worker code 99 as unlisted throughout
+  R1–2, including the six R2 ridging positions per season (37–42)
+  where the original dictionary has no missing label (GH #2158).
+  A listed worker can lack a match in section 1. That separate check
+  affects the example's age and sex link, never day eligibility.
 - =incomplete-days= marks a gap in the new series. Examples include
   a hired grid with blank positions, a worker without days or a
   withheld day. A partial sum of zero is possible. With no usable
@@ -507,6 +527,13 @@ Two negative responses lack a Q8 reason. All 16 additional 2B plots have
 reported acres. Four have GPS measurements and 12 have negative gates
 with a reason. Extended 2A likewise has one affirmative gate without GPS
 acreage (894 affirmative, 893 with acreage). Preserve each response.
+
+The derived =Area= can still use the screened farmer estimate when a
+Yes has no GPS acreage. The =area-farmer-estimate= key identifies
+that choice. It leaves the measurement, gate and reason unchanged.
+The separate screen accepts each input in (0, 2500] acres. =Area=
+and =SelfReportedArea= are in hectares. =AreaUnit= names the survey
+unit where =Area= is present.
 
 ** Perennial dates (GH #2119, #1983)
 
