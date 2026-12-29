@@ -61,4 +61,21 @@ The #1957 audit is prior evidence, not a fresh source run.
 
 ### Phase 3 verification
 
-Pending the synthetic and authorized held-source comparisons.
+- `ForestAccessHindered` and `ForestProductsForRecovery` — OK (§2–5)
+  for the private proposal. Both use direct extraction. No existing
+  canonical column represents the same question. Approval remains open.
+- `test_liberia_section_17_sources` and
+  `test_liberia_reports_survive_without_products` — OK (§3–5). Both
+  failed on the earlier declarations. At `134fe81ca`, the same synthetic
+  fixture gives six positive keys at the hook and six at the API. The
+  product-only declarations gave two at finalization. All original product
+  cells agree. Cold and warm Country, Wave and singleton Feature agree.
+- Cache scope and regressions — OK (§4). Compared all nine registered
+  tables against base. Nine country hashes and nine NHFS wave hashes
+  changed. HIES wave and framework fingerprints stayed fixed. The
+  focused offline selection passed 513 tests with no skips.
+- Held data — pending (§4, §6). The uncredentialed dispatch had the four
+  sidecars and no local blobs. The coordinator's separate verifier
+  requires the questionnaire, section 17, sample and roster. It rejects
+  an unrepresentable positive instead of counting a partial result as
+  complete. No new release counts or decisions are claimed.
