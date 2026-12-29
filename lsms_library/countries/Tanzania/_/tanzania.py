@@ -2310,23 +2310,12 @@ def people_last7days_for_wave(t, sec, colmap):
 # are the questionnaire's "item not available / not priced" sentinels (price
 # and quantity both 0) and are dropped as non-observations.
 #
-# v == the community questionnaire's own cluster id (interview__key).  IMPORTANT
-# DATA LIMITATION (issue #113; full diagnosis + match rates in CONTENTS.org,
-# "Why the community-price <-> household link cannot be made cleanly"): the NPS
-# community instrument and the household instrument use INCOMPATIBLE cluster
-# coding -- v == interview__key is a per-INTERVIEW token (NOT a cluster id) with
-# ZERO overlap with sample().v (clusterid / y5_cluster).  The only shared
-# geography is the national admin tuple (community id_01..id_05 vs household
-# t0_region/district/ward); but it is many-to-many with the survey cluster even
-# within the household file (tracking design), so the best-case match is 38/99
-# communities -> a unique cluster in 2019-20, and for 2020-21 the district
-# numbering is irreconcilable (region+district+ward match == 0/488).  So
-# community_prices.v is the community cluster's NATIVE id and does NOT intersect
-# sample().v; a community->household price join is at best a REGION-level
-# fallback TRANSFORMATION (the documented #113 use), deliberately NOT baked into
-# this item-level feature.  Because the grain carries no
-# household i, the framework's _join_v_from_sample never fires (it requires an
-# i level), so v is left exactly as emitted -- no _no_v_join entry is needed.
+# Keep the community interview__key as v. It has no overlap with sample().v.
+# Join prices to community_cluster_xwalk on (t, v) to find a survey cluster.
+# The wave-specific geography and date rules there resolve 51 of 99 forms
+# in 2019-20 and 458 of 488 in 2020-21. Two unresolved forms also lack a
+# region code. See CONTENTS.org (#113, #2603) for the fallback selection.
+# The price table has no household i, so _join_v_from_sample leaves v alone.
 
 # Native community-price unit CODE (cm_f061, raw Stata integer; the decoded
 # label is KILOGRAMS/GRAMS/LITRES/MILLILITRES/PIECES, upper- or lower-cased by
@@ -2550,8 +2539,9 @@ def link_community_to_cluster(t, cm_a, hh_a, window_days=None):
     Parameters
     ----------
     t : str
-        Wave id, ``'2019-20'`` or ``'2020-21'`` (the only waves with a
-        community questionnaire).  Selects the household cluster encoding:
+        Wave id, ``'2019-20'`` or ``'2020-21'``. Only these public waves
+        supply community prices here (see #2175 for the 2014-15 Extended
+        Panel). The wave determines the household cluster encoding.
         2019-20 = ``clusterid`` + ``t0_region`` / ``t0_ward_code``; 2020-21 =
         ``y5_cluster`` (``RR-DD-WWW-EE-CCC``, admin embedded).
     cm_a, hh_a : pd.DataFrame
@@ -2567,19 +2557,19 @@ def link_community_to_cluster(t, cm_a, hh_a, window_days=None):
     ``COMMUNITY_CLUSTER_XWALK_COLUMNS``:
       ``cluster``      -- resolved survey cluster id (== ``sample().v``) where a
                           unique match exists, else <NA>;
-      ``region``       -- region code (always present; the region-level
-                          fallback key for the #113 quantity/price fallback);
-      ``match``        -- ``'cluster'`` (unique) or ``'region'`` (ambiguous or
-                          no surviving household in the ward -> region fallback);
+      ``region``       -- reported region code, missing on two 2019-20 forms.
+      ``match``        -- ``'cluster'`` (unique) or ``'region'`` (unresolved).
+                          For a regional fallback require both
+                          ``match == 'region'`` and a nonmissing region (#2603).
       ``n_candidates`` -- # survey clusters sharing the community's match key
                           (2020-21: region/ward/EA/seq; 2019-20: region/ward).
-                          0 = no household at that key, 1 = uniquely resolved,
-                          >1 = date-disambiguated or fell back to region.
+                          0 = incomplete key or no household at that key,
+                          1 = uniquely resolved, >1 = date used if available.
 
     This is a deliberately lossy, confidence-tagged crosswalk, NOT a clean key
     join (see Tanzania/_/CONTENTS.org #113); it is materialised separately so
-    ``community_prices.v`` stays the native ``interview__key`` and the residual
-    falls back to region.
+    ``community_prices.v`` stays the native ``interview__key``. Neither prices
+    nor missing region codes are imputed here.
     """
     if t not in ('2019-20', '2020-21'):
         raise ValueError(f"community_cluster_xwalk: unsupported wave {t!r}")

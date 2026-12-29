@@ -844,21 +844,15 @@ Data Scheme:
     #           unit u) -- the reported village price divided through by its own
     #           reported quantity basis.  NO median/mean across clusters, NO
     #           community->household imputation: those are TRANSFORMATIONS over
-    #           these rows (the documented #113 region-level fallback), never
+    #           these rows (see #113 and community_cluster_xwalk), never
     #           stored here.  The district-capital price triple (cm_f064/65/66)
     #           is a different geographic level (the district town) and is NOT
     #           folded into the cluster grain.
-    # v is the community questionnaire's OWN native cluster id (interview__key).
-    # DATA LIMITATION (issue #113 / CONTENTS.org): the NPS community and
-    # household instruments use INCOMPATIBLE cluster coding -- the community
-    # interview__key has zero overlap with the household interview__key, and the
-    # community location codes reconcile to the household survey-design cluster
-    # only at the REGION level, not the EA/cluster level (~4% EA-tuple match).
-    # So community_prices.v does NOT intersect sample().v; the
-    # community->household join is a region-level fallback TRANSFORMATION,
-    # deliberately not baked in.  Because the grain has no household i, the
-    # framework's _join_v_from_sample never fires (it requires an i level), so v
-    # is left native -- no _no_v_join entry is needed.
+    # v identifies a community interview (interview__key). The table has no
+    # household i, so _join_v_from_sample leaves v unchanged. Use (t, v) to
+    # join community_cluster_xwalk below. Only its resolved cluster field
+    # can link to sample().v. Check for a reported region before using a
+    # regional fallback on unresolved rows (#113, #2603).
     # WAVE SCOPE: 2019-20 (NPS-SDD Extended Panel; 99 communities, ~3.2k priced
     # rows) and 2020-21 (NPS Y5 Refresh Panel; 488 communities, ~14.8k priced
     # rows).  The 2008-15 folder holds no community questionnaire (the
@@ -891,13 +885,13 @@ Data Scheme:
     # overlap (community cm_start inside the cluster's household hh_a18 window --
     # one field team does both in one visit).  This is a deliberately LOSSY,
     # confidence-tagged crosswalk, materialised SEPARATELY so community_prices.v
-    # stays the native interview__key (the #442 decision) and the residual falls
-    # back to region.  Measured cluster-resolution: ~52% (2019-20) / ~94%
-    # (2020-21), region fallback otherwise.  See Tanzania/_/CONTENTS.org (#113).
+    # stays the native interview__key (#442). About 52% (2019-20) and
+    # 94% (2020-21) have a unique cluster. For a regional fallback require
+    # match == 'region' AND a nonmissing region. See CONTENTS.org (#113, #2603).
     #   cluster      : resolved survey cluster id (== sample().v) where unique,
     #                  else <NA>.
-    #   region       : region code (always present; region-level fallback key).
-    #   match        : 'cluster' (unique) | 'region' (ambiguous / no match-key HH).
+    #   region       : reported region code, blank on two 2019-20 forms.
+    #   match        : 'cluster' (unique) | 'region' (no cluster resolved).
     #   n_candidates : # survey clusters sharing the community's match key.
     index: (t, v)
     cluster: str

@@ -12,8 +12,9 @@ the full diagnosis and the measured match rates.
   v       = community interview__key (joins community_prices.v).
   cluster = resolved survey cluster (== clusterid == sample().v) where unique,
             else <NA>.
-  region  = region code (always present; region-level fallback key).
-  match   = 'cluster' | 'region'.
+  region  = recorded region code. Two forms lack this code (#2603).
+  match   = 'cluster' | 'region'. Only 46 of the 48 unresolved forms
+            have a usable regional fallback.
 """
 import sys
 
