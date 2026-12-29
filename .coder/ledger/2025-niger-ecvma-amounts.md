@@ -49,6 +49,16 @@ and the two links back to source. Purchases change only for the flour.
 Keep the inferred weight hold for both package types. A cube's price
 cannot identify a sachet's contents.
 
+### Purchase price evidence
+
+The #2147 registration check in `test_purchase_gap_valuation.py` caught
+both omitted classifications on `4ce2b3bb7`. Under ruling R7, the flour
+bill belongs to `withheld`. The amount for the beans comes from the same
+household's annual record, so it is `own-evidence`. The eight neighboring
+prices served only as a check. Neither record supplies a purchase price.
+The flour has no amount and the beans are own production. The original
+purchase pool, historical references and drift check stay in force.
+
 ## §6 Questions
 
 The nominal sacks use the stated metric path. Any change to that path

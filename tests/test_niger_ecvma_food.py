@@ -9,6 +9,7 @@ from lsms_library import diagnostics, local_tools
 from lsms_library.paths import countries_root
 from lsms_library.recall import recall_records
 from lsms_library.transformations import (
+    PURCHASE_GAP_DONOR_CLASSES,
     UnpriceableRowsWarning,
     food_kg_factors,
     food_prices_from_acquired,
@@ -236,9 +237,14 @@ def test_only_the_reviewed_food_amount_is_inferred(reshape, wave, block, item,
     corrected = reshape(exact)
     assert corrected.Quantity.item() == count
     assert corrected.Derivation.item() == "Niger::food_acquired::" + key
+    classification = PURCHASE_GAP_DONOR_CLASSES[corrected.Derivation.item()]
     if block == "03":
+        assert classification == "withheld"
+        assert corrected.index.get_level_values("s").item() == "purchased"
         assert corrected.Expenditure.isna().all()
     else:
+        assert classification == "own-evidence"
+        assert corrected.index.get_level_values("s").item() == "produced"
         assert corrected.Expenditure.item() == 600
     for column in ["Product", "Q" + block, "U" + block, "V" + block]:
         changed = exact.copy()
