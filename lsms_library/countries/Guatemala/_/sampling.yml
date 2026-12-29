@@ -11,3 +11,30 @@ Sampling:
       note: >-
         Every region contains both residence types and all six values
         of estrato. Neither area nor estrato enters the served label.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            ENCOVI geographic region label shared within each composite
+            cluster. It supplies the regional component of the survey's
+            urban and rural inference domains.
+          source: 2000/Data/CONSUMO5.DTA, region by depto, mupio, sector and segmento
+          parents: []
+          comparability: first
+          note: >-
+            The national total is a separate reporting domain. The label
+            excludes residence (area) and the sector's socioeconomic class
+            (estrato). The same label serves as a proxy in sample.strata.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2000/_/data_info.yml, cluster_features and _/guatemala.py,
+            v and cluster_features. See the DDI Sampling Procedure, item 7,
+            quoted in _/CONTENTS.org.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2000/_/data_info.yml uses the geographic components for v and serves no District.
