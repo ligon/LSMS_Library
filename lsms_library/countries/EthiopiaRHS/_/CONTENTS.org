@@ -1675,6 +1675,49 @@ excluded from hashing.
   - Also confirm the site -> village key, which this file records as
     unverified.
 
+* 1994a — Horse Beans and the harvest period (GH #1882)
+
+*Beans production is unavailable in the served 1994a table.*  Leave it
+missing in comparisons.  The household file =1994a/Data/area_output_94.tab=
+supplies nine pairs to =crop_production= via =1994a/_/data_info.yml=.
+The stems are =wtef btef barl wht maiz sorg coff chat enset=.  For each
+household (=q1c=, =hhid=) and crop, =prd94= gives harvested kg and =ha94=
+gives planted hectares across plots.  Either measure suffices for a row.
+An area alone, even zero area, leaves =Quantity= missing.  A reported zero
+harvest stays zero.  Two blanks give no row.  Row counts therefore include
+area-only observations and cannot tell how many crops were harvested.
+
+The food question measures acquisitions from each source.  In
+=1994a/Data/food1.dta= (=q1c=, =q5=), =q36_1b= code 122 maps to Horse
+Beans.  The =produced= rows use =q36_3a= and its own unit =q36_3b=.
+Only Horse Beans maps to Beans under =labels='Bellemare-etal13'=.
+Haricot Beans (129) goes to Pulses.  Under =labels='Aggregate'= both go
+to Pulses.  These food groups cannot supply a missing harvest.  Even a
+positive acquisition from own production need not come from that season.
+Watch for =LabelPassThroughWarning= when comparing the groups.  The
+harvest labels =White Teff= and =Black Teff= pass through unchanged.
+The food crosswalk spells them =Teff (white)= and =Teff (black)= and
+maps 1994a food code 100 to =Teff= without that distinction.
+
+The #1964 check below identifies a separate harvest source,
+=_dataverse_archive/r1p2s4t5.tab= (=q24_1= crop, =q24_1a= quantity,
+=q24_1b= unit).  Its cereal comparison does not establish a Horse Beans
+series.  Check the crop's code against the harvest list itself before
+using it.  Neither 122 from food nor 9 from the later food and unified
+price lists proves the harvest code.  Check the units, repeated lines,
+season and household linkage to =area_output_94= and =demo123.dta=
+using both association and household number.  A crop listed on a plot
+in =land1all.tab= (=q21_8a/c/e/...=) establishes planting only.
+
+*Reference interval unresolved.*  The 1994a household questionnaire,
+Part II, covers Meher and Belg output and harvest recall (see the #2316
+questionnaire review).  The wave name and the suffix 94 do not identify
+which questions and seasons went into the released totals.  That requires
+the construction notes or an equivalent reconciliation.  Since #851,
+=attrs['recall']= is absent on =crop_production=.  The 1994a
+=basis='not-recorded'= in =_/recall.yml= concerns food.  Do not scale
+the harvest to the q36 food window on this evidence.
+
 * 2026-12-21 — =crop_production(labels='Aggregate')=: two cereals on one key (GH #1964)
 
 /Superseded in part, 2026-12-22: the maintainer's rulings of that day sum a
@@ -1875,6 +1918,17 @@ reported price or cash expenditure. Median pricing supplies a value
 below 0.1% of the round's unweighted total. Neither estimate verifies
 the quantity. Keep it pending evidence for a missing response or
 field limit specific to round 4 (#2067).
+
+The 1997 declaration takes the item from =q36_1= and pairs =q36_3a=
+with =q36_3b=.  Only purchases have a bill (=q36_2c=).  The display
+format specifies two decimals.  It does not specify a reserved response.
+Larger entries argue against a hard ceiling applied to the entire field,
+but cannot settle a missing-code convention.  The entry for 99 in
+=_/missing_codes_tier_a.yml= concerns the *unit* =q36_3b= and says
+=keep=.  The round-specific “Other” rule (#2457 above) also concerns
+units.  Neither supplies a rule for the quantity.  Changing its treatment
+would require an instruction for this field in the round 4 form, entry
+guide or cleaning syntax.
 
 * 2026-12-21 — 1997 =Age_months= of 999 is an age of 83.25 years (GH #2161)
 The #1983 tier-B queue lists =anthropometry.Age_months= = 999 for 1997
