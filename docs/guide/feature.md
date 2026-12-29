@@ -925,6 +925,11 @@ one cluster result. Read the `note` for a `mixed` assignment and the
 `locator` for the evidence. The record applies to the wave. Check both
 components on each row before treating a point as available.
 
+In [Tanzania](household-residence.md#tanzanias-district-names-across-waves),
+Mbozi occurs under two regions in 2020–21 alone. Keep country, wave and
+region with district when grouping clusters. The example distinguishes
+the sampled place, current residence and a dated administrative map.
+
 ### Error Handling
 
 A keyword the request itself gets wrong is refused before any country is

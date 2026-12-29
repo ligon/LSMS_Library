@@ -499,6 +499,112 @@
 | ULANGA/MAHENGE                           | Ulanga/Mahenge                           |
 | URAMBO (KALIUA)                          | Urambo (Kaliua)                          |
 
+** Council names in the Uniform Panel cover (GH #2622)
+
+Use all four keys together. =District= here is the spelling after the
+table above, including names supplied by #1441. The digit must come from
+the actual cover. The same code can mean a different place in round 4.
+=Qualification= records an exact council name or translation supported
+by the codes and labels in the survey. See =CONTENTS.org= for sources
+and ambiguous names deliberately left separate. No boundary is inferred.
+
+The final six entries (GH #2608) cover four inferred spelling
+corrections and two compound names. A compound keeps both parts and
+cannot be used to choose a single council. The country notes give
+the evidence for each spelling.
+
+#+NAME: upd_council_names
+| Wave                               | Region                 | Digit | District            | Preferred Label    | Evidence                      |
+|------------------------------------+------------------------+-------+---------------------+--------------------+-------------------------------|
+| 2014-15                            | Dodoma                 | 5     | Dodoma Mjini        | Dodoma Urban       | qualification                 |
+| 2008-09, 2010-11, 2012-13          | Arusha                 | 3     | Arusha              | Arusha Urban       | NBS 2007/08 Table 2           |
+| 2012-13, 2014-15                   | Arusha                 | 3     | Arusha Mjini        | Arusha Urban       | qualification                 |
+| 2014-15                            | Arusha                 | 6     | Arusha              | Arusha Rural       | 2012 district list and NPS 26 |
+| 2014-15                            | Kilimanjaro            | 4     | Moshi               | Moshi Rural        | qualification                 |
+| 2014-15                            | Kilimanjaro            | 6     | Moshi Manispaa      | Moshi Urban        | qualification                 |
+| 2014-15                            | Kilimanjaro            | 6     | Moshi Mjini         | Moshi Urban        | qualification                 |
+| 2014-15                            | Tanga                  | 2     | Korogwe             | Korogwe Rural      | qualification                 |
+| 2012-13, 2014-15                   | Tanga                  | 4     | Tanga               | Tanga Urban        | qualification                 |
+| 2014-15                            | Tanga                  | 4     | Tanga Mjini         | Tanga Urban        | qualification                 |
+| 2014-15                            | Morogoro               | 2     | Morogoro            | Morogoro Rural     | qualification                 |
+| 2014-15                            | Morogoro               | 2     | Morogoro Vijijini   | Morogoro Rural     | qualification                 |
+| 2014-15                            | Morogoro               | 5     | Morogoro Manispaa   | Morogoro Urban     | qualification                 |
+| 2014-15                            | Morogoro               | 5     | Morogoro Mjini      | Morogoro Urban     | qualification                 |
+| 2014-15                            | Pwani                  | 2     | Kibaha              | Kibaha Rural       | qualification                 |
+| 2014-15                            | Pwani                  | 7     | Kibaha Mji          | Kibaha Urban       | qualification                 |
+| 2014-15                            | Lindi                  | 2     | Lindi               | Lindi Rural        | qualification                 |
+| 2014-15                            | Lindi                  | 2     | Lindi Vijijini      | Lindi Rural        | qualification                 |
+| 2014-15                            | Lindi                  | 6     | Lindi Manispaa      | Lindi Urban        | qualification                 |
+| 2014-15                            | Lindi                  | 6     | Lindi Mjini         | Lindi Urban        | qualification                 |
+| 2014-15                            | Mtwara                 | 1     | Mtwara Vijijini     | Mtwara Rural       | qualification                 |
+| 2014-15                            | Mtwara                 | 3     | MASASI VIJIJINI     | Masasi Rural       | qualification                 |
+| 2012-13, 2014-15                   | Mtwara                 | 5     | Mikindani           | Mtwara Mikindani   | NEMC Table 1.3                |
+| 2014-15                            | Mtwara                 | 5     | Mtwara Manispaa     | Mtwara Mikindani   | NEMC Table 1.3                |
+| 2008-09, 2010-11, 2012-13          | Mtwara                 | 5     | Mtwara Urban        | Mtwara Mikindani   | NEMC Table 1.3                |
+| 2014-15                            | Mtwara                 | 7     | Masasi Mji          | Masasi Urban       | qualification                 |
+| 2014-15                            | Mtwara                 | 7     | Masasi Mjini        | Masasi Urban       | qualification                 |
+| 2012-13, 2014-15                   | Ruvuma                 | 2     | Songea              | Songea Rural       | qualification                 |
+| 2014-15                            | Ruvuma                 | 2     | Songea (V)          | Songea Rural       | qualification                 |
+| 2014-15                            | Ruvuma                 | 2     | Songea Vijijini     | Songea Rural       | qualification                 |
+| 2014-15                            | Ruvuma                 | 4     | Songea Manispaa     | Songea Urban       | qualification                 |
+| 2014-15                            | Ruvuma                 | 4     | Songea Mjini        | Songea Urban       | qualification                 |
+| 2014-15                            | Iringa                 | 1     | Iringa              | Iringa Rural       | qualification                 |
+| 2014-15                            | Iringa                 | 3     | Iringa Manispaa     | Iringa Urban       | qualification                 |
+| 2014-15                            | Iringa                 | 3     | Iringa Mjini        | Iringa Urban       | qualification                 |
+| 2014-15                            | Iringa                 | 5     | Mafinga Mji         | Mafinga Town       | qualification                 |
+| 2014-15                            | Mbeya                  | 2     | Mbeya               | Mbeya Rural        | qualification                 |
+| 2014-15                            | Mbeya                  | 2     | Mbeya Vijijini      | Mbeya Rural        | qualification                 |
+| 2014-15                            | Mbeya                  | 8     | Mbeya Jiji          | Mbeya Urban        | qualification                 |
+| 2014-15                            | Mbeya                  | 8     | Mbeya Mjini         | Mbeya Urban        | qualification                 |
+| 2014-15                            | Singida                | 2     | Singida             | Singida Rural      | qualification                 |
+| 2014-15                            | Singida                | 4     | Singida Mjini       | Singida Urban      | qualification                 |
+| 2014-15                            | Tabora                 | 6     | Tabora Manispaa     | Tabora Urban       | qualification                 |
+| 2014-15                            | Tabora                 | 6     | Tabora Mjini        | Tabora Urban       | qualification                 |
+| 2012-13, 2014-15                   | Rukwa                  | 2     | Sumbawanga          | Sumbawanga Rural   | qualification                 |
+| 2014-15                            | Rukwa                  | 4     | Sumbawanga Manispaa | Sumbawanga Urban   | qualification                 |
+| 2014-15                            | Rukwa                  | 4     | Sumbawanga Mjini    | Sumbawanga Urban   | qualification                 |
+| 2014-15                            | Kigoma                 | 2     | Kasulu              | Kasulu Rural       | qualification                 |
+| 2014-15                            | Kigoma                 | 2     | Kasulu Vijijini     | Kasulu Rural       | qualification                 |
+| 2014-15                            | Kigoma                 | 3     | Kigoma              | Kigoma Rural       | qualification                 |
+| 2014-15                            | Kigoma                 | 4     | Kigoma Manispaa     | Kigoma Ujiji Urban | qualification                 |
+| 2012-13                            | Kigoma                 | 4     | Kigoma Urban        | Kigoma Ujiji Urban | qualification                 |
+| 2014-15                            | Kigoma                 | 8     | Kasulu Mji          | Kasulu Town        | qualification                 |
+| 2014-15                            | Shinyanga              | 1     | Shinyanga Manispaa  | Shinyanga Urban    | qualification                 |
+| 2014-15                            | Shinyanga              | 3     | Sinyanga            | Shinyanga Rural    | NBS 2016/17 and NPS 173       |
+| 2014-15                            | Shinyanga              | 4     | Kahama Vijijini     | Kahama Rural       | qualification                 |
+| 2014-15                            | Shinyanga              | 5     | Kahama Mji          | Kahama Town        | qualification                 |
+| 2014-15                            | Shinyanga              | 5     | Kahama Mjini        | Kahama Town        | qualification                 |
+| 2014-15                            | Kagera                 | 2     | Bukoba              | Bukoba Rural       | qualification                 |
+| 2014-15                            | Kagera                 | 2     | Bukoba Vijijini     | Bukoba Rural       | qualification                 |
+| 2014-15                            | Kagera                 | 6     | Bukoba Manispaa     | Bukoba Urban       | qualification                 |
+| 2014-15                            | Kagera                 | 6     | Bukoba Mjini        | Bukoba Urban       | qualification                 |
+| 2008-09, 2010-11, 2012-13, 2014-15 | Mwanza                 | 3     | Nyamagana           | Mwanza Urban       | NPS 193 and 196 only          |
+| 2014-15                            | Mwanza                 | 3     | Nyamagana Manispaa  | Mwanza Urban       | NPS 193 and 196 only          |
+| 2014-15                            | Mwanza                 | 6     | Ilemela Manispaa    | Ilemela            | qualification                 |
+| 2014-15                            | Mara                   | 3     | Musoma              | Musoma Rural       | qualification                 |
+| 2014-15                            | Mara                   | 3     | Musoma Vijijini     | Musoma Rural       | qualification                 |
+| 2014-15                            | Mara                   | 5     | Musoma Manispaa     | Musoma Urban       | qualification                 |
+| 2014-15                            | Mara                   | 5     | Musoma Mjini        | Musoma Urban       | qualification                 |
+| 2014-15                            | Manyara                | 1     | Babati              | Babati Rural       | qualification                 |
+| 2014-15                            | Manyara                | 1     | Babati Vijijini     | Babati Rural       | qualification                 |
+| 2014-15                            | Manyara                | 6     | Babati Mji          | Babati Town        | qualification                 |
+| 2014-15                            | Njombe                 | 1     | Njombe Mji          | Njombe Town        | qualification                 |
+| 2014-15                            | Njombe                 | 1     | Njombe Mjini        | Njombe Town        | qualification                 |
+| 2014-15                            | Njombe                 | 4     | Njombe              | Njombe Rural       | qualification                 |
+| 2014-15                            | Njombe                 | 6     | Makambako Mji       | Makambako Town     | qualification                 |
+| 2014-15                            | Katavi                 | 1     | Mpanda Mji          | Mpanda Urban       | qualification                 |
+| 2014-15                            | Katavi                 | 1     | Mpanda Mjini        | Mpanda Urban       | qualification                 |
+| 2014-15                            | Katavi                 | 2     | Mpanda              | Mpanda Rural       | qualification                 |
+| 2008-09, 2010-11, 2012-13          | Mjini/Magharibi Unguja | 2     | Urban               | Mjini              | NBS Zanzibar 53/02            |
+| 2012-13                            | Mtwara                 | 2     | Newara              | Newala             | ward spelling inference       |
+| 2012-13                            | Mtwara                 | 2     | Ngwala              | Newala             | ward spelling inference       |
+| 2012-13                            | Iringa                 | 5     | Ludekia             | Ludewa             | ward spelling inference       |
+| 2012-13                            | Morogoro               | 4     | Mahenge/Ulanga      | Ulanga/Mahenge     | word order                    |
+| 2012-13, 2014-15                   | Ruvuma                 | 3     | Mbinga Nyasa        | Mbinga (Nyasa)     | compound spelling             |
+| 2014-15                            | Ruvuma                 | 3     | Mbinga(Nyasa)       | Mbinga (Nyasa)     | compound spelling             |
+
+* Housing
+
 #+NAME: Roof
 | Alternate Spelling          | Preferred Label |
 |-----------------------------+-----------------|

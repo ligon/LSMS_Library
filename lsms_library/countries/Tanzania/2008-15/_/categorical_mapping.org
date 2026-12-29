@@ -43,10 +43,20 @@ regions split in 2012 were renumbered.  Counting any change of folded name gives
 bare versus qualified names or later names (CHAMWINO, MERU).  Round 4 ships its own
 names, so it needs no table.  =Y5 label= is the Stata value label of =hh_a02_1= at the same number
 in =2020-21/Data/hh_sec_a.dta= (identical to =t0_district= in 2019-20 apart from
-case and two mojibake labels), and =Y5 check= says how it compares: =same=;
-=qualifier= (one name is the other plus Rural/Urban); =later name=, =same
-council=, =translation= or =spelling= (the same place); =renumbered N= (the later
-frame carries this name at N).  It is a comparison, never a source.
+case and two mojibake labels). =Y5 check= distinguishes =same=, =qualifier=
+(one name adds Rural/Urban), =same council=, =translation=, =spelling=,
+=later name= and =renumbered N= (the later frame carries this name at N).
+The comparison does not assign any survey area to a later council.
+
+In particular, =later name= at 14 and 22 compares labels at the same number.
+[[https://bahidc.go.tz/storage/app/uploads/public/5b6/d3e/fd7/5b6d3efd7f247141157360.pdf#page=9][Dodoma Rural split into Bahi and Chamwino]] and
+[[https://www.ng.tzembassy.go.tz/uploads/INVESTIMENT_PROFILE_-_ARUSHA_DISTRICT_COUNCIL.pdf#page=5][Arumeru into Arusha DC and Meru DC]].
+The number alone cannot identify a successor.
+
+At 127, =spelling= records the comparison of =MBARALI= and =MBALALI=.
+It does not authorize a substitution in survey returns. The early and
+late displays stay separate. Each has its own dated match to the
+Mbarali candidate in =_/administrative_links.org= (GH #2608, #2622).
 
 *Do not name this table =District= and do not give it a =Preferred Label=
 column*: the read-time auto-apply matches a table name to a column name, and

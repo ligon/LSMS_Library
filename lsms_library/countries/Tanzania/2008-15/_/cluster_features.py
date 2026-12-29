@@ -5,6 +5,7 @@ import pandas as pd
 sys.path.append('../../_/')
 sys.path.append('../../../_/')
 from lsms_library.local_tools import df_data_grabber, to_parquet
+from lsms_library.countries.Tanzania._.tanzania_councils import upd_council_names
 import tanzania
 import _upd_district
 
@@ -101,6 +102,10 @@ df = tanzania.keep_cluster_residents(df, region='Region',
 # untouched.
 df = _upd_district.derive_upd_district_name(df)
 df = _upd_district.derive_upd_district_from_id_digit(df)
+# Use only the cover's digit. Leave the naming evidence and the cluster
+# selector's order, columns and missingness intact (GH #1441, #837, #2622).
+df['District'] = upd_council_names(df.index.get_level_values('t'), df['Region'],
+                                   df['_district_code'], df['District'])
 df = df.drop(columns='_district_code')
 
 to_parquet(df, 'cluster_features.parquet')

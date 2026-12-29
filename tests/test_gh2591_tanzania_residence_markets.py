@@ -189,12 +189,12 @@ def test_sample_markets_by_interview():
     assert region[origin.isna()].notna().all() and pair[district.isna()].notna().all()
     assert origin.ne(region).sum() == 1425
     regions = region.groupby([region.index.get_level_values("t"), name])
-    assert regions.nunique().gt(1).sum() == 26
-    assert regions.transform("nunique").gt(1).sum() == 1073
-    assert district.ne(name).sum() == 2719
-    assert pair.nunique() == 343
-    assert pair.groupby(level="t").nunique().sum() == 973
-    assert name.groupby(level="t").nunique().sum() == 947
+    assert regions.nunique().gt(1).sum() == 25
+    assert regions.transform("nunique").gt(1).sum() == 975
+    assert district.ne(name).sum() == 2697
+    assert pair.nunique() == 274
+    assert pair.groupby(level="t").nunique().tolist() == [126, 126, 167, 187, 135, 202]
+    assert name.groupby(level="t").nunique().sum() == 918
     assert not name.str.contains(" / ", regex=False).any()
     assert not region.str.contains(" / ", regex=False).any()
 
