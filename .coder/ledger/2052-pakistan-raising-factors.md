@@ -62,4 +62,23 @@ analysis or from the report and roster counting different numbers of people.
 
 ### Phase 3 — verification
 
-Pending scoped tests and a replay program for the held release.
+- **OK (§§2, 4)** — `weight_sources` lists the two additional existing
+  files. `test_sample_inputs_include_both_hook_dependencies` sees all four
+  sources. Changing either extra source fingerprint moves both sample
+  hashes. The wave module and YAML also invalidate the other four Pakistan
+  tables at both tiers, as expected under CLAUDE.md “Cache Behavior”.
+- **OK (§§2, 4, 5)** — `_integer_pairs`, `_cluster_weights` and `sample`
+  validate the source keys and factors and project onto the existing index.
+  The cold and warm tests in `tests/test_pakistan_sample_weights.py` start
+  separately from Wave, Country and Feature. Each reads every source once
+  and checks both stored scales. Corrupt, missing and ambiguous inputs
+  have separate regression tests.
+- **OK (§§1, 3, 4)** — Both weight columns are required in the scheme and
+  nullable in the rows. The country note records the approved population.
+  Only Pakistan left `NO_WEIGHT_COUNTRIES`. The scoped suite passed 51
+  checks with 97 source-dependent skips. A separate full-size synthetic
+  rehearsal passed 14 applicable `TestSample` checks and 17 diagnostics.
+- **Held data pending (§4)** — The coordinator's private replay checks the
+  source projections, both copies of the factors, the expenditure comparison,
+  every missing cell and both public routes. The uncredentialed rehearsal
+  establishes the checks' behavior only.
