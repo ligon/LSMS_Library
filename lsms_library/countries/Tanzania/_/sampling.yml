@@ -18,6 +18,43 @@
 Sampling:
 
   '2008-09':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of the sampled cluster as labelled on
+            the Uniform Panel (UPD) cover. Baseline covers agree within
+            each cluster.
+          source: 2008-15/Data/upd4_hh_a.dta, round 1, ha_01_1 by clusterid
+          parents: []
+          comparability: first
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2008-15/_/cluster_features.py, Region and keep_cluster_residents.
+            _/CONTENTS.org, The cluster key of cluster_features (GH #323).
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            District name assigned to the sampled cluster's within-region
+            code. The UPD cover has no name in this round. The lookup uses
+            the most frequent name written by matching 2012-13 residents.
+          source: >-
+            2008-15/Data/upd4_hh_a.dta, round 1 ha_01_1 and ha_02_1 checked
+            against clusterid, round 3 ha_02_2 via upd_district_code
+          parents: [Region]
+          comparability: first
+          note: The original questionnaire code lists have no verified translation to the UPD.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2008-15/_/cluster_features.py and _/_upd_district.py,
+            derive_upd_district_name. 2008-15/_/categorical_mapping.org,
+            upd_district_code.
+            _/1441_PUBLIC_AUTHORITY_ROUTE.md.
     location:
       linkage: absent
       source_type: derived-from-data
@@ -36,6 +73,45 @@ Sampling:
       note: 'The recorded code, formatted as a string; not the labelled strataid2 field.'
 
   '2010-11':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            UPD cover region label selected for the sampling cluster.
+            The filter prefers a match on both region and district code,
+            then region alone. Tracked households can live elsewhere.
+          source: 2008-15/Data/upd4_hh_a.dta, round 2, ha_01_1 by clusterid
+          parents: []
+          comparability: same-definition
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2008-15/_/cluster_features.py, Region and keep_cluster_residents.
+            _/tanzania.py, NPS geocode scheme.
+        District:
+          coverage: partial
+          level: district
+          meaning: >-
+            As in 2008-09, the sampled cluster takes the 2012-13 plurality
+            name for its region and within-region district code. The UPD
+            cover still lacks a district name.
+          source: >-
+            2008-15/Data/upd4_hh_a.dta, round 2 ha_01_1 and ha_02_1 or the
+            district digit of clusterid, round 3 ha_02_2 via upd_district_code
+          parents: [Region]
+          comparability: same-definition
+          note: >-
+            Where no cover confirms the code, only the approved exceptions
+            use the cluster digit. The conflicting case stays blank because
+            the neighbouring rounds disagree.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2008-15/_/cluster_features.py and _/_upd_district.py,
+            derive_upd_district_name and derive_upd_district_from_id_digit.
+            _/CONTENTS.org, GH #1441.
     location:
       linkage: absent
       source_type: derived-from-data
@@ -64,6 +140,44 @@ Sampling:
       locator: 'slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org §2 (Tanzania rows); re-measured 2026-10-19 through Country("Tanzania").sample()'
 
   '2012-13':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            UPD cover region label selected for the sampling cluster
+            using the same region and district code check as in 2010-11.
+          source: 2008-15/Data/upd4_hh_a.dta, round 3, ha_01_1 by clusterid
+          parents: []
+          comparability: same-definition
+          note: Cluster identifiers changed for part of the panel. Group within wave.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2008-15/_/cluster_features.py, Region and keep_cluster_residents.
+            _/CONTENTS.org, Cluster id renumbering at round 3 (GH #942).
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            Free-text district name on the UPD cover selected to describe
+            the cluster. Households in the same region and district code
+            can write different names.
+          source: >-
+            2008-15/Data/upd4_hh_a.dta, round 3 ha_02_2 with ha_01_1 and
+            ha_02_1 checked against clusterid
+          parents: [Region]
+          comparability: changed
+          note: >-
+            The selected cover's own name replaces the earlier code lookup.
+            This round adds district codes and supplies a name for every
+            cluster.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2008-15/_/cluster_features.py, District and blank_to_na.
+            _/CONTENTS.org, early district codes and round 3 names (GH #1441).
     location:
       linkage: absent
       source_type: derived-from-data
@@ -127,6 +241,49 @@ Sampling:
           f1cf7d06f30367cd1e34a4b3db4012f951b2e497.
 
   '2014-15':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Region label on the UPD cover selected for an Extended or
+            Refresh sampling cluster. Each panel has its own clusterid layout.
+          source: 2008-15/Data/upd4_hh_a.dta, round 4, ha_01_1 by clusterid
+          parents: []
+          comparability: changed
+          note: >-
+            The pooled round includes regions created by the 2012 splits.
+            A cover can name a new region while the cluster prefix still
+            refers to its predecessor. Some Extended interviews have
+            more than one possible origin cluster and no assigned v.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2008-15/_/cluster_features.py and 2008-15/_/sample.py. _/tanzania.py,
+            TZ_REGION_BY_CODE and keep_cluster_residents. _/CONTENTS.org,
+            Ids that contradict their own households (GH #323).
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            Free-text district name from the selected UPD cover in both
+            Extended and Refresh clusters. Council qualifiers vary.
+          source: >-
+            2008-15/Data/upd4_hh_a.dta, round 4 ha_02_2 with ha_01_1 and
+            ha_02_1 checked against clusterid
+          parents: [Region]
+          comparability: changed
+          note: >-
+            Districts were renumbered after the regional splits. A region
+            and district code used in earlier rounds can now name a
+            different district.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2008-15/_/cluster_features.py, District.
+            2008-15/_/categorical_mapping.org, round 4 comparison above
+            upd_district_code. _/CONTENTS.org, GH #1441.
     location:
       linkage: absent
       source_type: derived-from-data
@@ -194,6 +351,55 @@ Sampling:
           reviewed source f1cf7d06f30367cd1e34a4b3db4012f951b2e497.
 
   '2019-20':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Preloaded region label of the selected NPS-SDD frame household.
+            Among covers with sdd_cluster present, the filter prefers
+            original-location interviews matching the region in clusterid.
+            If none match, all frame covers in the cluster remain eligible.
+          source: >-
+            2019-20/Data/HH_SEC_A.dta, t0_region by clusterid,
+            sdd_cluster and hh_tracking_status
+          parents: []
+          comparability: changed
+          note: >-
+            SDD follows the Extended panel. Its preloaded 2014-15 address
+            replaces the pooled UPD round's interview cover as the source.
+            Split-offs do not supply the label and some lack a matching
+            cluster. The Region mapping reconciles punctuation with the UPD.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2019-20/_/data_info.yml and 2019-20/_/mapping.py, cluster_features.
+            _/tanzania_residence.py, derive_current_address.
+            _/CONTENTS.org, split-off cluster assignment (GH #1441).
+            _/categorical_mapping.org, Region.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            Label of the preloaded national district code on the selected
+            NPS-SDD frame cover. The district digit can disagree with
+            the digit in clusterid. Only the region is checked against
+            the geocode.
+          source: >-
+            2019-20/Data/HH_SEC_A.dta, t0_district with t0_region by
+            clusterid, sdd_cluster and hh_tracking_status
+          parents: [Region]
+          comparability: changed
+          note: >-
+            The Extended panel's preloaded district label replaces UPD
+            free text. A new address entered at this interview does not
+            update the cluster's district.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2019-20/_/data_info.yml and 2019-20/_/mapping.py, cluster_features.
+            _/CONTENTS.org, district-code comparison under GH #837.
     location:
       linkage: absent
       source_type: derived-from-data
@@ -256,6 +462,53 @@ Sampling:
           preserved in reviewed source f1cf7d06f30367cd1e34a4b3db4012f951b2e497.
 
   '2020-21':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Wave 5 cover region label selected for the sampling cluster.
+            The filter prefers original-location and booster interviews
+            whose region agrees with the y5_cluster prefix. If none match,
+            all covers in the cluster remain eligible.
+          source: >-
+            2020-21/Data/hh_sec_a.dta, hh_a01_1 by y5_cluster,
+            hh_tracking_status and tracking_class
+          parents: []
+          comparability: changed
+          note: >-
+            The Refresh panel and urban booster use Wave 5 cover labels
+            in place of the SDD frame address. After the Songwe split,
+            a cluster can retain the earlier Mbeya prefix. The wave
+            formatter normalises case before the display mapping.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2020-21/_/data_info.yml and 2020-21/_/mapping.py, cluster_features.
+            _/tanzania.py, TZ_REGION_BY_CODE and keep_cluster_residents.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            Label of the national district code on the selected Wave 5
+            household cover. Keep the recorded Region with the name even
+            when the cluster prefix suggests a different parent.
+          source: >-
+            2020-21/Data/hh_sec_a.dta, hh_a02_1 with hh_a01_1 by
+            y5_cluster, hh_tracking_status and tracking_class
+          parents: [Region]
+          comparability: changed
+          note: >-
+            The Refresh panel and urban booster use the Wave 5 cover
+            instead of the SDD preloaded address. District names can
+            occur under different regions even within this wave. A
+            region and name together need not identify a unique council.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2020-21/_/data_info.yml and 2020-21/_/mapping.py, cluster_features.
+            _/CONTENTS.org, District under two Region labels (GH #2147).
     location:
       linkage: absent
       source_type: derived-from-data
