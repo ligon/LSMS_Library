@@ -77,6 +77,16 @@ comparison fails. A complete absence of joint support remains untested.
 Keep the existing Uganda and Malawi maps and report their warnings. The
 Nigeria review leaves the GH #2325 Demand contract unchanged.
 
+The first CI run on GH #2656 exposed another decoder dependency. Keep
+Aggregate after the existing columns in Ethiopia, Mali and Tanzania so
+the key selected for every earlier target stays fixed. Tanzania's
+harmonized_food_labels reads only the survey columns. Declare Original
+Label as the key in Burkina Faso and Niger. Six and 49 entries respectively
+map a served name to Aggregate without a source key. Exclude these entries
+when looking up a market product by its original spelling. Check missing
+answers, all 77 Burkina Faso food names and the previous key selection
+independently of the grouping tests.
+
 A private cold comparison exposed a wave-decoder dependency in
 Ethiopia/_/ethiopia.py, harmonize_food_union_map. Inserting the output
 beside Preferred let the Beef row override the early Meat answer. A

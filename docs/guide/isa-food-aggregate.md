@@ -95,8 +95,9 @@ A flour-only interpretation would be too narrow.
 
 Burkina Faso's literal 11 and 15 and the historic names 11.0 and 15.0
 remain separate. Niger's 166 remains opaque because the household
-dictionary and card stop at 165. Blank Original cells supply a crosswalk
-for already served names without adding a new raw key.
+dictionary and card stop at 165. Six rows in Burkina Faso and 49 in Niger
+use the Org missing marker (`---`) in Original Label. They map names the
+library already serves to their Aggregate names without adding a raw key.
 
 In English, Tanzania reuses Goat, Wheat (flour), Maize (cobs),
 Macaroni/Spaghetti, Butter, etc., Soda and Poultry from existing panels.

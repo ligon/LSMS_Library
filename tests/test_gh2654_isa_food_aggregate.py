@@ -10,11 +10,12 @@ import pytest
 from lsms_library import Country
 from lsms_library.countries.Ethiopia._ import ethiopia
 from lsms_library.country import (
+    _categorical_key_column,
     LabelAmbiguousError,
     LabelPassThroughError,
     LabelPassThroughWarning,
 )
-from lsms_library.local_tools import df_from_orgfile
+from lsms_library.local_tools import CATEGORICAL_KEY_ATTR, df_from_orgfile
 from lsms_library.paths import countries_root
 
 
@@ -159,6 +160,31 @@ def test_tanzania_separates_processing_states_and_unsupported_parent_folds():
     }
     for name, members in bundles.items():
         assert {targets[key] for key in members} == {name}
+
+
+@pytest.mark.parametrize('country,missing', [('Burkina_Faso', 6), ('Niger', 49)])
+def test_crosswalk_entries_do_not_name_missing_food_answers(country, missing):
+    survey = Country(country, preload_panel_ids=False)
+    table = survey.categorical_mapping['harmonize_food']
+    assert table['Original Label'].isna().sum() == missing
+    raw = pd.DataFrame({'harmonize_food': [None, np.nan, pd.NA, '']})
+    for target in ('Preferred', 'Aggregate'):
+        decoded = survey._apply_categorical_mappings(
+            raw.copy(), labels={'harmonize_food': target})
+        assert decoded['harmonize_food'].iloc[:3].isna().all()
+        assert decoded['harmonize_food'].iloc[3] == ''
+
+
+@pytest.mark.parametrize('country', ['Burkina_Faso', 'Ethiopia', 'Mali', 'Niger', 'Tanzania'])
+def test_new_food_axis_preserves_each_existing_mapping_key(country):
+    # A target next to Preferred can silently become the new source,
+    # especially when the caller selects Code itself (GH #1077).
+    mapping = Country(country, preload_panel_ids=False).categorical_mapping['harmonize_food']
+    prior = mapping.drop(columns=AGGREGATE)
+    prior.attrs.pop(CATEGORICAL_KEY_ATTR, None)
+    for target in prior.columns:
+        key = _categorical_key_column(prior, exclude=(target,))
+        assert _categorical_key_column(mapping, exclude=(target,)) == key
 
 
 def test_ethiopia_respects_the_separate_cards_and_processing_states():

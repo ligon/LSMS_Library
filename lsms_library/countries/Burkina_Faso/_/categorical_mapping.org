@@ -27,6 +27,7 @@
 # (2018-19, UTF-8 bytes read as latin-1 -- a double encoding, which #805
 # does not touch).
 
+#+key: Original Label
 #+NAME: harmonize_food
 | Original Label                                                                                              | Preferred Label                     | Aggregate Label                     |
 |-------------------------------------------------------------------------------------------------------------+-------------------------------------+-------------------------------------|
@@ -325,12 +326,12 @@
 | Viande de bÅuf                                                                                             | Viande de boeuf                     | Viande de bœuf                      |
 | Viandes de bœufs fraîches                                                                                   | Viande de boeuf                     | Viande de bœuf                      |
 | Feuilles (oseilles, baobab, boulvaka…                                                                       | Feuilles                            | Feuilles                            |
-|                                                                                                             | 11                                  | 11                                  |
-|                                                                                                             | 15                                  | 15                                  |
-|                                                                                                             | Voandzou                            | Voandzou                            |
-|                                                                                                             | arachide                            | Arachide                            |
-|                                                                                                             | chenille                            | chenille                            |
-|                                                                                                             | piment                              | piment                              |
+| ---                                                                                                         | 11                                  | 11                                  |
+| ---                                                                                                         | 15                                  | 15                                  |
+| ---                                                                                                         | Voandzou                            | Voandzou                            |
+| ---                                                                                                         | arachide                            | Arachide                            |
+| ---                                                                                                         | chenille                            | chenille                            |
+| ---                                                                                                         | piment                              | piment                              |
 
 * Food Units
 

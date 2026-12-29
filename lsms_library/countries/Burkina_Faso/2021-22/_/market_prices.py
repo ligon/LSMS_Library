@@ -76,7 +76,9 @@ def _display_labels(products, food, units, unit_codes):
             **{'Preferred Label': 'Preferred Label', **columns})
 
     # The price and food files give many numbers to different foods.
-    names = table('harmonize_food').to_dict()
+    # Crosswalk entries without an original label cannot identify a product.
+    original = table('harmonize_food')
+    names = original.loc[original.index.notna()].to_dict()
     names.update(table('market_price_food').to_dict())
     j = products.map(names).where(food).fillna(products)
 
