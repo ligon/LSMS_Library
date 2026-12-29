@@ -5381,6 +5381,7 @@ decides 2 of the 6,386 "no" rows below: pairs whose only positive plot quantity 
 script marks the row (=_recorded_answer=, read and dropped by =mali.plot_inputs_finalize=, which
 counts it as content).
 
+Historical check before the #2391 gift rows and the #2286 product split.
 Measured cold, 2017-18, base =5b50bfdea= against the corrected head (=Feature('plot_inputs')(['Mali'])=
 agrees: 306,083 rows, the same Farm-level rows and totals):
 - 11,447 Farm-level rows are added; rows 128,313 -> 139,760.  =Purchased= True on 5,061 (every
@@ -5406,8 +5407,9 @@ agrees: 306,083 rows, the same Farm-level rows and totals):
 *Cross-wave meaning.*  A Farm-level =Purchased= False now means "used, not bought" in 2017-18
 as in 2018-19 and 2021-22, whose s16b rows are the types answered =s16bq02= Oui (used) with
 =Purchased= from =s16bq08= (=s16b_header_adapter.s16b_plot_inputs_for_wave=).  It is a SUBSET
-in 2017-18: s16b serves every used type, 2017-18 only those with a positive plot quantity (the
-1,369 above are the difference).  True is served for every bought type in all three waves: in
+in 2017-18. At this revision s16b served every used type, while 2017-18 required a
+positive plot quantity for a purchase No (the 1,369 above are the difference).
+Since #2391 a gift row can also carry a purchase No. True is served for every bought type in all three waves: in
 s16b every =s16bq08= Oui line is also =s16bq02= Oui (5,366 in 2018-19, 4,790 in 2021-22, the
 served True counts), and 2017-18 serves all 5,061 =s7bq08= Oui pairs.
 
@@ -5502,7 +5504,7 @@ Measured cold, 2014-15.  Raw =EACIS2D_p2.dta=, lines masked as above, gives 16,3
 - False 1,689;
 - unanswered 13,067, of which 22 have an amount (above).
 
-The served table:
+Historical 2014-15 table before #2391 and #2286:
 - 3,237 Farm-level rows, one for each pair served:
   - True 1,627: Urea 674, DAP 339, Other inorganic 281, Manure 139, NPK 108, Compost 54, Other
     organic 32 (the 1,624 Oui pairs and the 3 unanswered positive ones).
@@ -7925,8 +7927,9 @@ product's wave median per kilogram, both in aggregate and on each contributing
 Q7B.09 line. Serve these as =Kg= with =purchase-sac-as-kilogram=. All 109
 lines, 40 households and 3,148,500 CFA were accounted for.
 
-*Rechecked under #2286.* Use each named Complexe's own sack and
-kilogram medians. Across farm-product pairs the median CFA per kg
+*Rechecked under #2286.* Compare the eligible kilogram and positive
+sack prices within each product using the originally reported units.
+Across farm-product pairs the median CFA per kg
 and per sack are 250 and 11,500 for cereal, 225 and 11,500 for cotton,
 240 and 11,000 for the remaining =Other inorganic=. Of 3,080 eligible
 purchases, 155 pass the low price screen and 99 are in qualifying

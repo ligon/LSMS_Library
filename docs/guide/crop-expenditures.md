@@ -56,8 +56,8 @@ value = costs.Value[~costs.Price_note.str.contains(against, na=False)]
 |---|---|---|---|---|
 | Burkina Faso | 2018-19 | 21,810, 509.7 | 2,049, 43.7 | 1,614, 29.8 |
 | | 2021-22 | 11,157, 293.8 | 303, 16.7 | 31, 1.5 |
-| Mali | 2014-15 | 5,863, 66.0 | 55, 2.7 | 21, 0.9 |
-| | 2017-18 | 27,415, 848.8 | 67, 6.2 | 25, 3.7 |
+| Mali | 2014-15 | 5,863, 66.0 | 52, 2.5 | 20, 0.9 |
+| | 2017-18 | 27,415, 848.8 | 62, 3.7 | 20, 1.1 |
 | | 2018-19 | 10,933, 561.4 | 437, 35.7 | 97, 10.5 |
 | | 2021-22 | 11,211, 544.0 | 346, 36.6 | 84, 20.2 |
 | Niger | 2011-12 | 5,563, 26.0 | 0, 0 | 0, 0 |
@@ -69,7 +69,7 @@ In Burkina Faso 2018-19, 1,529 of the 1,614 are compost carts.
 Of those, 1,499 draw on eight other households and 30 draw on three.
 
 Apply these exclusions to estimated values alone. In Mali, dropping every
-row with a note would also discard 229 million of the 1,034 million CFA
+row with a note would also discard 254 million of the 1,034 million CFA
 in recorded payments, mostly purchases without a use in the same unit.
 
 This does not catch every error. The most useful mark, `plots disagree`, compares a
@@ -290,8 +290,8 @@ flag estimates that use these medians through a stated size.
 * **Other organic fertilizer, Mali 2017-18.** The questionnaire means a factory product
   here (Sabunyuma, Orgafer, Profeba). It costs 11,000 a sack (34 purchases), and its 164
   uses priced from others keep their value, 19.3 million.
-* **Fertilizer, Mali 2017-18.** Fifty-three more purchases have unusually low
-  sack prices, including two in the eight clusters. Evidence for changing
+* **Fertilizer, Mali 2017-18.** Fifty-seven more purchases have unusually low
+  sack prices, including one in the eight clusters. Evidence for changing
   their units is insufficient. In the original review, nine of the ten
   largest estimates suggested kilograms entered as sacks.
 * **Seed, Mali 2014-15.** The survey reports how much seed the household used
@@ -334,8 +334,8 @@ separately from the payment. Of 2,872 lines, 2,854 have a positive amount,
 quantity and usable unit. These yield 2,842 distinct household purchase
 keys after combining lines in the same unit.
 
-In Mali 2017-18, 193 lines of "other inorganic" fertilizer already add up several
-purchases. For purchases inferred as kilograms, the individual Q7B lines are
+In Mali 2017-18, a farm row can combine several purchases of the same
+fertilizer. For purchases inferred as kilograms, the individual Q7B lines are
 available via `mali.derivation_inputs('Mali::plot_inputs::purchase-sac-as-kilogram')`.
 The inference key indicates a unit decision, independent of the number of lines.
 
@@ -402,8 +402,8 @@ error measures use priced purchases only.
 |---|---|---|---|---|---|
 | Burkina Faso | 2018-19 | 7,689 | 95% | 1.14 | 1.9% |
 | | 2021-22 | 5,003 | 95% | 1.20 | 1.1% |
-| Mali | 2014-15 | 1,522 | 93% | 1.08 | 9.5% |
-| | 2017-18 | 5,053 | 98% | 1.03 | 1.3% |
+| Mali | 2014-15 | 1,528 | 92% | 1.08 | 9.5% |
+| | 2017-18 | 5,241 | 98% | 1.03 | 1.3% |
 | | 2018-19 | 5,359 | 96% | 1.14 | 3.7% |
 | | 2021-22 | 4,790 | 96% | 1.20 | 2.8% |
 | Niger | 2014-15 | 2,842 | 94% | 1.25 | 4.4% |
@@ -414,9 +414,11 @@ These are averages of four five-way household splits from
 `bench/research/crop_expenditures/hidden.py`. Niger 2011-12 has no
 complete purchase against which to score an estimate.
 
-For Mali 2017-18 the same four splits after the 27 December 2026 unit
-correction give 1.03 and 1.3%, compared with 1.02 and 1.4% on the
-reported units. The fraction priced still rounds to 98%.
+The Mali figures include the separate Complexe products. The earlier
+27 December 2026 comparison pooled these products. In that comparison,
+the 2017-18 unit correction moved the factor from 1.02 to 1.03 and the
+share more than ten times off from 1.4% to 1.3%. Both versions priced 98%
+of purchases after rounding.
 
 Repeating the same four splits after the EHCVM unit corrections
 reduced the share more than ten times off from 2.6% to 1.9% in Burkina
