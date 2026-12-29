@@ -437,7 +437,11 @@ class TestTheFrameAgrees:
         cf["t"] = cf["t"].astype(str)
         rows = served[country]
         rows = rows[rows["t"].isin(EHCVM_WAVES)].drop_duplicates(["t", "v"])
-        joined = rows.merge(cf[["t", "v", "Region"]], on=["t", "v"], how="left")
+        # Some samples also carry a household Region, e.g. Niger (GH #2626).
+        # Test the stratum against the cluster projection in every country.
+        joined = rows[["t", "v", "strata"]].merge(
+            cf[["t", "v", "Region"]], on=["t", "v"], how="left", validate="one_to_one"
+        )
         region = joined["strata"].str.rsplit(" ", n=1).str[0]
         assert (region == joined["Region"].astype("string")).all()
 
