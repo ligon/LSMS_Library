@@ -1,5 +1,16 @@
 #+title: Tajikistan Categorical Mappings
 
+* Settlement (GH #2651)
+
+The 2003 and 2007 cluster files spell the two categories in lower case.
+Use the household spelling when the wave supplies market labels directly.
+
+#+name: Rural
+| Alternate Spelling | Preferred Label |
+|--------------------+-----------------|
+| rural              | Rural           |
+| urban              | Urban           |
+
 * Educational attainment (GH #493)
 
 Row-additive delta over the global
