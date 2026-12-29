@@ -66,5 +66,17 @@ changes to existing market assignments would require independent evidence.
 
 ### Phase 3 verification
 
-Record the checks of the new geography blocks, notes and tests against
-§§2–5 in the dispatch review. The pinned tree lacks the PR #2648 reader.
+- ESS `geography.cluster_features` and country note — OK (§§2–4).
+  The five entries follow the cover hooks. The region prefix already
+  disambiguates recurring zone numbers. ESS3 borrows only an EA relation.
+- GHS `geography.cluster_features` and country note — OK (§§2–4).
+  The ten entries use the correct seasonal sources. The later harvest
+  conflicts survive the planting identity rule. Point sharing, the original
+  weighting EA and the served location labels remain separate claims.
+- `test_gh2619_ethiopia_nigeria_geography.py` — OK (§5). The 15 API cases
+  collect. Independent YAML and registry checks cover the 30 definitions.
+  Execution through SamplingRecord awaits integration with PR #2648.
+- Existing sampling blocks and producer fingerprints — OK (§4). Removing
+  only the added geography text restores the two files byte for byte.
+  All 34 sample and cluster build fingerprints matched. The dispatch
+  evidence includes a separate authorized-reader check for the released data.
