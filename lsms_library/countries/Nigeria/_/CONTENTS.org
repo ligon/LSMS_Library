@@ -9665,3 +9665,14 @@ Test the served acquisition and expenditure names as well as codes under
 1000. Label-only rows participate in =labels='Aggregate'= even though
 they lack a code. The GH #2325 Demand partition has its own published
 contract.
+
+GH #2654 changes 48 Aggregate cells for 26 Preferred names. All 277
+Demand cells and all ten visit columns keep their earlier values.
+Fish and okra forms now stay separate in both groupings. The earlier
+Aggregate groups Fish, Okra, Rice and Gari failed the pooled study.
+The revised column keeps the literal maize, groundnut and melon forms
+and retains all 40 names shared by the acquisition and harvest readers.
+The 66,120 crop rows keep all 76 crop labels. =food_quantities.py= and
+=unitvalues.py= read this same column. The water comparison clears
+the pooled test at 0.986 but fails for 2018Q3, 2023Q3 and in a nested
+training sample. See [[file:../../../../docs/guide/isa-food-aggregate.md][the ISA food guide]] for assumptions and validation.

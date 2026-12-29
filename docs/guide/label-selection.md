@@ -213,27 +213,27 @@ Per-country curation remains open under #787.
 Reaggregation can sum an unmatched label into a target with the same spelling,
 so inspect the warning before using the result.
 
-### Nigeria: `labels='Demand'` keeps fish and okra by form (GH #2325)
+### Nigeria's two optional food groupings (GH #2325 and #2654)
 
-`labels='Aggregate'` pools fresh, frozen, smoked and dried fish into `Fish`, and
-fresh and dried okra into `Okra`. Their estimated demand elasticities differ, so
-Nigeria also has a `Demand Label` column:
+Both `labels='Demand'` and `labels='Aggregate'` keep the separate forms
+of fish and okra. The [ISA food guide](isa-food-aggregate.md) describes
+the country comparisons behind the revised Aggregate column.
 
 ```python
 ng = ll.Country('Nigeria')
 ng.food_expenditures(labels='Demand')
 ```
 
-It is the Aggregate grouping with two changes:
+The Demand grouping stays as published under GH #2325. It puts
+`Pepper` (all the first three visits recorded) and `Fresh Pepper` under
+`Pepper (fresh or unspecified)`. Aggregate calls both `Fresh Pepper`.
+Demand pools varieties of rice, gari and several crop forms that
+Aggregate now distinguishes. Aggregate joins goat with mutton and
+bottled with sachet water. Demand keeps those four answers distinct.
 
-- fish and okra keep the form the household reported;
-- `Pepper` (all that the first three visits recorded) and `Fresh Pepper` share
-  `Pepper (fresh or unspecified)`, so that no row is given a form it did not
-  report. Aggregate calls both `Fresh Pepper`.
-
-Regrouping moves no money: each household-visit's total is the same under every
-grouping. Other countries have no such column, so `Feature` drops them with a
-warning.
+Every grouping preserves each household-visit's expenditure total.
+Other countries lack a Demand column, so `Feature` drops them with
+a warning when asked for that grouping.
 
 The same grouping also applies to the `crop` level of `crop_production` and
 `plot_inputs` (GH #1964). For instance, `labels='Demand'` groups
@@ -426,16 +426,23 @@ Measured on a warm root, `labels='Aggregate'` (base `4eb1cf2ea`): Nigeria
 relabels 25,587 of 66,090 `crop_production` rows (77 crop values become 73;
 5 crops, 7 rows, pass through) and 23,681 of 96,620 `plot_inputs` rows;
 Malawi relabels 78,762 and 79,111 rows (both re-counted cold on 2026-12-23,
-with no null crop on either side). Since GH #2374 named the last raw crop
-codes, Nigeria relabels 25,591 of 66,120 `crop_production` rows (76 crop
-values become 72). All 76 match, so that table has no pass-through
-report for Nigeria. With the fertilizer revisions in #2433, Aggregate relabels
-24,214 of 95,601 `plot_inputs` rows (69 values become 65). Only the 36,559
-`(not crop-specific)` rows pass through (measured 2026-12-25).
-Benin, Burkina Faso, Cote d'Ivoire,
-Guinea-Bissau, Mali, Niger, Senegal and Togo (and Tanzania's `plot_inputs`)
-have no Aggregate column and now raise, where they used to be served their
-Preferred labels.
+with no null crop on either side). After GH #2374 named the last raw crop
+codes and before GH #2654, Nigeria relabelled 25,591 of 66,120
+`crop_production` rows (76 crop values became 72). All 76 matched. With
+the fertilizer revisions in #2433, Aggregate relabelled 24,214 of 95,601
+`plot_inputs` rows (69 values became 65). Only the 36,559
+`(not crop-specific)` rows passed through (measured 2026-12-25).
+
+Under GH #2654, Nigeria retains all 76 crop labels in 66,120 production
+rows and all 69 names in 97,179 plot input rows. One name covering 38,137
+input rows still passes through. Every production name matches.
+
+Benin, Cote d'Ivoire, Guinea-Bissau, Senegal and Togo lacked an
+Aggregate column in that comparison. Burkina Faso, Ethiopia, Mali,
+Niger and Tanzania gained the column under GH #2654. A harvest name
+outside the food dictionary still passes through with a warning.
+The [ISA guide](isa-food-aggregate.md) lists literal matches and the
+different spellings to expect across countries.
 
 Two crops of one key do occur. Measured cold in private roots under the
 2026-12-22 rules (on development `dec18ef52`, before and after the build): EthiopiaRHS's

@@ -7053,3 +7053,12 @@ The 2014 reader also serves =Voandzou=, =arachide=, =chenille= and
 =piment= as written. Preserve all six native spellings when making an
 optional grouping. A blank Original cell gives a Preferred name a
 crosswalk entry without changing a source answer.
+
+The GH #2654 Aggregate column changes seven names one to one. It leaves
+=Piment= and =piment=, the two smoked fish lines and the two condensed
+milk lines distinct. The training sample contains 0, 3 and 11 joint
+observations respectively. The first pair occurs in different periods.
+None admits a joint spread test. Combining those three pairs reduced
+default validation coverage by 17 household-periods. The selected
+names retain all 24 literal harvest matches. See the seven names and
+the study design in [[file:../../../../docs/guide/isa-food-aggregate.md][the ISA food guide]].

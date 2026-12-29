@@ -95,3 +95,17 @@ seed 20260917. The held-out validation split supplies score and nonfood
 comparisons. A separate test split stays out of these comparisons.
 See docs/guide/isa-food-aggregate.md for the ratio, fallback basket,
 processing limits, named exceptions and literal crop matches.
+
+For Burkina Faso the maintainer chose “Use the seven names and keep the
+three groups separate.” The seven names are one-to-one changes, so
+equal item counts are intentional. For Nigeria the decision was “Revise
+Aggregate and its tests, preserve Demand.” Apply the same group label
+to every occurrence of each of the 26 affected names (48 rows). The
+aligned crop and price rows use this table as well. The private comparison
+replays both Preferred and Demand through the two food readers and
+crop_production, matches the ten visit dictionaries, and verifies every
+one of the 40 original food and harvest matches. The legacy quantity
+and unit-value scripts inherit the grouping without source changes.
+Keep their sum checks on the new water and small-ruminant groups and
+pin the separate rice and maize forms. The GH #1537 regression advances
+the historical fixture explicitly and checks every prior cell.

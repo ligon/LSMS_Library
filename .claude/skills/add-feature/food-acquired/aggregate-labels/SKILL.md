@@ -1,13 +1,14 @@
 ---
 name: food-acquired-aggregate-labels
-description: This skill should be used when calling `labels='Aggregate'` (or any `labels=X`) on food tables and needing to know the API contract — what happens when a country lacks the column, the `LabelUnavailableError` / Feature-degrade behavior, and which of the 16 food countries actually curate an Aggregate column. It covers the caller/contract side and cross-country comparability. For DESIGNING the buckets themselves (the CFE β-spread test, carve-outs, `Aggregate (short)`), see the parent food-acquired skill's "Designing the Aggregate Label" section — this sub-skill does not repeat it.
+description: This skill should be used when calling `labels='Aggregate'` (or any `labels=X`) on food tables and needing to know the API contract — what happens when a country lacks the column, the `LabelUnavailableError` / Feature-degrade behavior, and which food countries curate an Aggregate column. It covers the caller/contract side and cross-country comparability. For DESIGNING the buckets themselves (the CFE β-spread test, carve-outs, `Aggregate (short)`), see the parent food-acquired skill's "Designing the Aggregate Label" section — this sub-skill does not repeat it.
 ---
 
 # The `labels='Aggregate'` contract
 
-`labels='Aggregate'` collapses a country's fine `j` food items onto a coarser
-grouping for demand estimation (Uganda: **175 fine items → 93 groups**; every
-`Matoke (bunch)`/`(heap)`/`(cluster)` → `Matoke`). The *design* of those buckets
+`labels='Aggregate'` selects the country's curated food names for demand
+estimation. Uganda's 175 table rows give 166 Preferred names and 93 groups.
+The `Matoke (bunch)`, `Matoke (heap)` and `Matoke (cluster)` entries
+all map to `Matoke`. The *design* of those buckets
 — when to add them, the CFE β-spread criterion, carve-outs, the `Aggregate
 (short)` companion — is owned by the parent skill's **"Designing the `Aggregate
 Label` and `Aggregate (short)` columns"** section. **Read that for the content
@@ -40,10 +41,9 @@ Read-path diagnostics and refusal on scalar `labels=` (see
 
 ## The contract when a country lacks the column
 
-Only **5 of 16** food countries curate an Aggregate column. A country that
-didn't **cannot honour the request** — and the behavior is deliberately
-different at the two API levels (Contract B, "loud structured degrade";
-settled 2026-06, PR #550):
+At GH #2654, **10 of 22** providers of `food_acquired` have an Aggregate
+column. Contract B (PR #550) specifies how each API level handles a request
+when the column is missing.
 
 | call | behaviour |
 |------|-----------|
@@ -80,7 +80,11 @@ degrade over a real bug.
 | ✅ ISA (8) | Burkina_Faso, Ethiopia, Malawi, Mali, Niger, Nigeria, Tanzania, Uganda | `Aggregate Label` |
 | ✅ other panels (2) | EthiopiaRHS, GhanaLSS | `Aggregate` / `Aggregate Label` |
 | ✗ EHCVM (5) | Benin, CotedIvoire, Guinea-Bissau, Senegal, Togo | only `Original Label` |
-| ✗ no label table (1) | Nepal | none |
+| ✗ other food dictionaries (5) | Cambodia, GhanaSPS, Guatemala, Panama, Serbia | no Aggregate column |
+| ✗ neither food label table (2) | Nepal, Peru | none |
+
+Burkina Faso has seven one-to-one name changes and no merges under GH #2654.
+Equal distinct counts are expected there.
 
 GhanaLSS gained its country column on 2026-09-17 (re-curated on the #935
 wave->country crosswalk; PR #937 had keyed it on the leaked wave vocabulary):
@@ -100,7 +104,9 @@ Regenerate this if unsure:
 import lsms_library as ll
 for c in ll.Feature('food_acquired').countries:
     cm = ll.Country(c).categorical_mapping or {}
-    t = cm.get('food_items') or cm.get('harmonize_food')
+    t = cm.get('food_items')
+    if t is None:
+        t = cm.get('harmonize_food')
     cols = [] if t is None else [x for x in t.columns if x != 'Preferred Label']
     print(c, ('Aggregate' in cols) or ('Aggregate Label' in cols), cols[:4])
 ```
@@ -141,13 +147,10 @@ wrapper around that:
 
 ## The cross-country comparability trap
 
-The parent skill's β-spread test guarantees a bucket is sound **within a
-country**. It says nothing about whether `Benin`'s `Maize` group lines up with
-`Uganda`'s — and the whole point of `Feature(...)(labels='Aggregate')` is a basis
-that is comparable **across** countries for a pooled demand system. Define each
-country's groups ad hoc and you get **16 mutually-incompatible schemes**: the
-rows look aggregated but don't align, and the cross-country use case silently
-breaks.
+The parent skill's β-spread test evaluates estimated loadings within
+a country. It cannot establish whether two surveys mean the same thing by
+`Maize`. A pooled demand system needs a separate comparison of names,
+questionnaire scope and processing states across countries.
 
 So, when adding the column to a batch of countries:
 

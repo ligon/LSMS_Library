@@ -8064,3 +8064,10 @@ Original cell should give it an inferred answer.
 The =Farines de manioc= name on the ECVMA card covers attiéké, gari and
 tapioca. The Preferred level already groups those products. Do not infer
 a pure flour series from its English or French gloss.
+
+Nine =plot_inputs= rows use =Petits pois=, the Preferred food name.
+The optional Aggregate column uses =Petit pois= as in Burkina Faso
+and Mali. Neither spelling occurs in Niger's =crop_production=.
+The nine records retain their values. There are 48 distinct input
+names under each grouping. =Petit pois secs= remains separate. See the
+[[file:../../../../docs/guide/isa-food-aggregate.md][ISA food guide]] for the input-only warning counts.
