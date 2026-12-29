@@ -1695,7 +1695,11 @@ fertilizer and 21 for seed (below).  A payment is not blanked by a purchase answ
   | 2018-19 |             697 |   164,947 |                       697 |                                                641 |                         229 |                      117 |
   | 2021-22 |           7,645 | 2,868,443 |                     1,080 |                                                689 |                         675 |                      263 |
 
-*Idiosyncrasy: the seed purchase has no plot from 2013-14 on.*  It is one line per holder and crop.
+*Idiosyncrasy: the seed purchase has no plot from 2013-14 on.*  Holder and crop
+identify a group of section 5 lines.  The same pair can occur more than once
+(see the 2015-16 payment example below).  Apply the explicit No rule below
+to each line first.  Then sum the known =Quantity_purchased= amounts in
+source order.  If none remains known, the sum stays missing (#1184, #905).
 Where that holder grows the crop on exactly one plot it is on that plot's row.  Otherwise (several
 plots, or no plot row) it is served once, on one row per household and crop with
 =plot_id = 'Farm-level'= (ruling of 2026-12-24, as Mali's P8).
@@ -4360,6 +4364,18 @@ eligible interview date for undated households, in 2019 for W4 and
 midpoint from =lsms_library/conversion/fieldwork_windows.yml= instead.
 The two routes use the same annual rates in these waves. Both count
 toward =attrs['conversion']['date_sources']['fieldwork_midpoint']=.
+
+*Update 2026-12-28 (GH #2334).* The previous statement that
+=community_prices= “uses the documented midpoint” still applies to
+W4. Its price cover mixes the years 2008, 2011 and 2019. We leave
+the calendar unresolved. For W5, the community price survey supplies
+its own collection date (see “Community prices are a different event”
+below). The 432 dated =sect10a_com_w5= covers match all 12,327 food
+prices from =sect10b_com_w5= by =ea_id=. The one undated cover
+contributes no price. The 52 distinct dates in =cs10q04c/b/a= are
+served as Gregorian =Year=, =Month= and =Day=. Conversion now
+counts these rows under =row_date=. All use the same 2022 annual
+rate as before. No household date changes.
 
 ** Out-of-window dates, served as recorded
 

@@ -6,9 +6,8 @@ fixed-width ``PRICE.DCT``; the library reader detects that -- CONTENTS.org).
 One record per (CLUST, ITEMNO) with three vendor observations
 ``QUANn``/``PRICEn`` (n = 1..3).  ``PRICEnU`` (= PRICEn/QUANn), ``DEFL`` and
 ``PRICE`` (the deflated mean) are CALCULATED fields (BID §6.2) and are not
-stored.  ``TYPRES`` (BID's 7-way location type) and ``MOINT``/``YRINT`` (the
-price interview's month/year) are not stored either; the month orders repeat
-records.
+stored.  ``TYPRES`` (BID's 7-way location type) is omitted.  ``MOINT`` and
+``YRINT`` give the price interview's Month and Year.  The file has no day.
 
 * v   = CLUST (1001-1200), the cluster the price form is keyed on ("LOCALITY /
         CLUSTER"); sample().v keyspace.  BID §2.3: prices were to be

@@ -21,7 +21,8 @@ VAR_DIR ?= $(LSMS_DATA_ROOT)/$(COUNTRY)/var
 var = $(VAR_DIR)/community_prices.parquet \
       $(VAR_DIR)/nutrition.parquet
 
-all: $(parquet) $(var) panel_ids.json
+# The price compiler owns its wave builds, including for a parallel make all.
+all: $(filter-out %/_/community_prices.parquet,$(parquet)) $(var) panel_ids.json
 
 # panel_ids.json / updated_ids.json are REVIEWED SOURCES, committed to the
 # config tree -- NOT build products (GH #914, #894).  They deliberately carry
@@ -50,14 +51,17 @@ nonfood_expenditures = $(shell find $(rounds) -name nonfood_expenditures.py)
 ../%/_/nonfood_expenditures.parquet: $(nonfood_expenditures)
 	(cd $(@D) && python nonfood_expenditures.py)
 
-community_prices = $(shell find $(rounds) -name community_prices.py)
-community_prices_parquet := $(community_prices:.py=.parquet)
-
 ../%/_/community_prices.parquet: ../%/_/community_prices.py glss_prices.py
 	(cd $(@D) && python community_prices.py)
 
-$(VAR_DIR)/community_prices.parquet: community_prices.py glss_prices.py $(community_prices_parquet)
-	python community_prices.py
+# The wave targets above name in-tree files but write under data_root().
+# Always ask the compiler to check the current declarations and their actual
+# outputs. The Wave getter builds missing or stale inputs via the rule above.
+.PHONY: community_prices.parquet $(VAR_DIR)/community_prices.parquet
+community_prices.parquet: $(VAR_DIR)/community_prices.parquet
+
+$(VAR_DIR)/community_prices.parquet: community_prices.py glss_prices.py
+	python community_prices.py --build-waves
 
 # nutrition: food_quantities (derived from food_acquired) x the West African
 # Food Composition Table.  Depends on the FCT extract and on

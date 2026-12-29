@@ -614,6 +614,12 @@ def convert(df: pd.DataFrame, to: str, *, country: str | None = None,
     right = right.dropna(subset=["_date"]).sort_values("_date")
     valid = left.dropna(subset=["_q"]).sort_values("_q")
     if not valid.empty and not right.empty:
+        # merge_asof requires identical time units. Liberia supplies seconds
+        # on a cold read and milliseconds from Parquet. Factor period starts
+        # are exact at either resolution. Leave query instants untouched.
+        if right["_date"].dt.unit != valid["_q"].dt.unit:
+            right["_date"] = right["_date"].dt.as_unit(
+                valid["_q"].dt.unit, round_ok=False)
         merged = pd.merge_asof(valid, right, left_on="_q", right_on="_date",
                                by="_c", direction="backward")
         fac_by_pos = dict(zip(merged["_pos"], merged[to]))

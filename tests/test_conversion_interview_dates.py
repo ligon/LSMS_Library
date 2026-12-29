@@ -156,3 +156,28 @@ def test_convert_as_of_with_time_of_day(monkeypatch):
         "fieldwork_midpoint": 1,
         "wave_nominal": 1,
     }
+
+
+@pytest.mark.parametrize("unit", ["s", "ms", "us", "ns"])
+@pytest.mark.parametrize("auto", [True, False])
+def test_conversion_respects_interview_resolution(monkeypatch, unit, auto):
+    """Liberia serves seconds on a cold read and milliseconds from Parquet."""
+    idx = pd.MultiIndex.from_product(
+        [["later", "earlier"], ["2018-19"]], names=["i", "t"])
+    midnight = pd.Timestamp("2019-01-01").as_unit(unit)
+    previous = midnight - pd.Timedelta(1, unit=unit)
+    dates = pd.Series([midnight, previous], index=idx, dtype=f"datetime64[{unit}]")
+    _serve(monkeypatch, dates.to_frame("Int_t"))
+    bills = pd.DataFrame({"Expenditure": [1000.0, 2000.0]}, index=idx)
+    original = _load_factors()["_date"].copy()
+
+    out = convert(bills, "FX", country="Liberia",
+                  interview_dates=None if auto else dates.to_dict())
+
+    assert out.index.equals(idx)
+    assert out.Expenditure.tolist() == pytest.approx([
+        1000 / _factor("Liberia", 2019, "FX"),
+        2000 / _factor("Liberia", 2018, "FX"),
+    ])
+    assert out.attrs["conversion"]["date_sources"]["interview_date"] == 2
+    pd.testing.assert_series_equal(_load_factors()["_date"], original)
