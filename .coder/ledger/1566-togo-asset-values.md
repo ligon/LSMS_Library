@@ -64,4 +64,18 @@ is proposed here.
 
 ### Phase 3 — verification
 
-Pending a source-free replay and the authorized held-file comparison.
+- `test_keep_resale_precision_and_pairing` — OK (anchored on §§2–4).
+  All six synthetic country-wave cases preserve the exact resale, purchase,
+  count and age vectors across cold and warm reads. Only the fields covered
+  by the two missing-code decisions change. The repeated preferred labels
+  leave four separate rows.
+- Country notes — OK (anchored on §§2–4). The Benin correction reconciles
+  its conflicting accounts of relabelling with the order in
+  `_finalize_result`. The Togo and Côte d'Ivoire notes delimit the product
+  check and the applicable missing-code rules. No build input changed.
+- Private comparison — OK for the synthetic checks (anchored on §§4–6).
+  The count-one identity, exact Stata round trip, deliberately broken
+  pairings, donor perturbation and conditional permutations all behaved as
+  expected. These checks establish no release prevalence or editing rule.
+  The held-file run and confirmation of the form wording remain with the
+  authorized reader.
