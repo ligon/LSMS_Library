@@ -96,9 +96,9 @@ Sampling:
         one-to-one cluster pairs. Region and Rural agree on every pair.
         Two details matter when reproducing this comparison.
         (1) Intersecting the sample keys directly gives 3,530 common
-        identifiers. One split-off shares its identifier with an unrelated
+        identifiers. The split-off '20012' also matches an unrelated
         2011 household in another cluster. Use the crosswalk to avoid
-        that namespace collision (GH #679).
+        this key collision (CONTENTS.org, GH #679).
         (2) Since GH #2596, District agrees on all 270. Both surveys
         use department item 11 on the first household cover. Previously
         2011-12 used the sampling stratum and only 78 labels matched.
