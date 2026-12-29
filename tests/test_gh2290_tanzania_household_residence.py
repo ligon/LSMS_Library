@@ -208,8 +208,9 @@ def test_the_current_place_is_not_the_clusters(country, served, sample):
     cluster = _quiet(country.cluster_features).reset_index()[["t", "v", "Region", "District"]]
     d = served.join(sample["v"]).reset_index().merge(
         cluster, on=["t", "v"], how="left")
+    # Four 2012-13 write-ins now match the sampled district (#2608).
     for column, expected in (("Region", [245, 565, 162, 102, 351]),
-                             ("District", [446, 1015, 301, 302, 655])):
+                             ("District", [446, 1001, 293, 302, 655])):
         own = f"Residence{column}"
         both = d[[own, column]].notna().all(axis=1)
         differ = both & d[own].astype(str).ne(d[column].astype(str))

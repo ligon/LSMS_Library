@@ -1,0 +1,483 @@
+#+TITLE: Tanzania NPS and the October 2018 administrative reference (GH #2622)
+
+* Reading the links
+
+The separate =lsms_library.geography.tanzania_admin_lookup= reads these
+tables on request. Keep the source pairs with their survey period. An
+administrative name link cannot locate an interview or establish identical
+boundaries over time. See =docs/guide/household-residence.md= for limitations
+and the survey evidence for these comparisons.
+
+Every link requires the exact region code, survey region, district number
+and survey district after the country's spelling and council mappings.
+A dash in a period column means that there is no rule. The columns are
+
+- =Early= for the first three Uniform Panel Dataset (UPD) rounds, 2008–13
+- =Refresh= for the fourth UPD round, 2014–15
+- =Late= for the 2019–20 and 2020–21 codebooks.
+
+The two UPD fields are district digits and Late stores the full survey
+district number. Never concatenate or pad these fields to invent a key.
+For example, NPS 265 identifies Momba. The reference assigns Momba
+=TZ2609= and =TZA.026.004=. It assigns =TZ2605= to Ileje.
+
+The match basis marks the evidence. =name= is agreement on the published
+name and a checked code pair. =council= allows a difference in qualifier,
+=spelling= a source-specific spelling, =renumbered= a different district
+number, and =new parent= a named area now in a different region. The
+last two describe the number or parent of the linked reference unit.
+An ambiguous predecessor has no single supported target. The blank
+target and any unsupported combination stay unlinked.
+
+The boundary column draws attention to particular problems. =coast split=
+covers Bagamoyo, Rufiji, Kinondoni and Temeke. =coast transfer= identifies
+the Mtwara councils. =one West area= marks the single Zanzibar West area
+in this reference. =one municipality= restricts Mwanza Urban to the
+survey's distinction from Ilemela. =unqualified= denotes a bare name
+where more than one council exists. =council split= concerns Kahama.
+=early synonym= marks the Arusha and Zanzibar distinctions in the older
+codebook. =different region= flags changes of parent. A dash provides no
+assurance that borders remained fixed.
+
+#+NAME: survey_districts
+| RegionCode | Region                 | District           | Early | Refresh | Late | adm2_srcid | Basis                 | Boundary         |
+|------------+------------------------+--------------------+-------+---------+------+------------+-----------------------+------------------|
+| 1          | Dodoma                 | Bahi               | -     | 6       | 16   | TZ0106     | name                  | -                |
+| 1          | Dodoma                 | Chamwino           | -     | 4       | 14   | TZ0104     | name                  | -                |
+| 1          | Dodoma                 | Chemba             | -     | 7       | 17   | TZ0107     | name                  | -                |
+| 1          | Dodoma                 | Dodoma Rural       | 4     | -       | -    | -          | ambiguous predecessor | -                |
+| 1          | Dodoma                 | Dodoma Urban       | 5     | 5       | 15   | TZ0105     | name                  | -                |
+| 1          | Dodoma                 | Kondoa             | 1     | 1       | 11   | TZ0101     | name                  | -                |
+| 1          | Dodoma                 | Kongwa             | 3     | 3       | 13   | TZ0103     | name                  | -                |
+| 1          | Dodoma                 | Mpwapwa            | 2     | 2       | 12   | TZ0102     | name                  | -                |
+| 2          | Arusha                 | Arumeru            | 2     | -       | -    | -          | ambiguous predecessor | -                |
+| 2          | Arusha                 | Arusha Rural       | -     | 6       | 26   | TZ0206     | council               | -                |
+| 2          | Arusha                 | Arusha Urban       | -     | 3       | 23   | TZ0203     | name                  | -                |
+| 2          | Arusha                 | Arusha Urban       | 3     | -       | -    | TZ0203     | name                  | early synonym    |
+| 2          | Arusha                 | Karatu             | 4     | 4       | 24   | TZ0204     | name                  | -                |
+| 2          | Arusha                 | Longido            | -     | 7       | 27   | TZ0207     | name                  | -                |
+| 2          | Arusha                 | Meru               | -     | 2       | 22   | TZ0202     | name                  | -                |
+| 2          | Arusha                 | Monduli            | 1     | 1       | 21   | TZ0201     | name                  | -                |
+| 2          | Arusha                 | Ngorongoro         | 5     | 5       | 25   | TZ0205     | name                  | -                |
+| 3          | Kilimanjaro            | Hai                | 5     | 5       | 35   | TZ0305     | name                  | -                |
+| 3          | Kilimanjaro            | Moshi Rural        | 4     | 4       | 34   | TZ0304     | council               | -                |
+| 3          | Kilimanjaro            | Moshi Urban        | 6     | 6       | 36   | TZ0306     | name                  | -                |
+| 3          | Kilimanjaro            | Mwanga             | 2     | 2       | 32   | TZ0302     | name                  | -                |
+| 3          | Kilimanjaro            | Rombo              | 1     | 1       | 31   | TZ0301     | name                  | -                |
+| 3          | Kilimanjaro            | Same               | 3     | 3       | 33   | TZ0303     | name                  | -                |
+| 3          | Kilimanjaro            | Siha               | -     | 7       | 37   | TZ0307     | name                  | -                |
+| 4          | Tanga                  | Handeni            | 6     | 6       | 46   | TZ0406     | name                  | -                |
+| 4          | Tanga                  | Handeni Urban      | -     | -       | 410  | TZ0410     | council               | -                |
+| 4          | Tanga                  | Kilindi            | 7     | 7       | 47   | TZ0407     | name                  | -                |
+| 4          | Tanga                  | Korogwe            | 2     | -       | -    | TZ0402     | name                  | unqualified      |
+| 4          | Tanga                  | Korogwe Rural      | -     | 2       | 42   | TZ0402     | council               | -                |
+| 4          | Tanga                  | Korogwe Urban      | -     | -       | 49   | TZ0409     | council               | -                |
+| 4          | Tanga                  | Lushoto            | 1     | 1       | 41   | TZ0401     | name                  | -                |
+| 4          | Tanga                  | Mkinga             | 8     | -       | 48   | TZ0408     | name                  | -                |
+| 4          | Tanga                  | Muheza             | 3     | 3       | 43   | TZ0403     | name                  | -                |
+| 4          | Tanga                  | Pangani            | 5     | 5       | 45   | TZ0405     | name                  | -                |
+| 4          | Tanga                  | Tanga Urban        | 4     | 4       | 44   | TZ0404     | name                  | -                |
+| 5          | Morogoro               | Gairo              | -     | 7       | 57   | TZ0507     | name                  | -                |
+| 5          | Morogoro               | Kilombero          | 3     | 3       | 53   | TZ0503     | name                  | -                |
+| 5          | Morogoro               | Kilosa             | 1     | 1       | 51   | TZ0501     | name                  | -                |
+| 5          | Morogoro               | Morogoro Rural     | 2     | 2       | 52   | TZ0502     | council               | -                |
+| 5          | Morogoro               | Morogoro Urban     | 5     | 5       | 55   | TZ0505     | name                  | -                |
+| 5          | Morogoro               | Mvomero            | 6     | 6       | 56   | TZ0506     | name                  | -                |
+| 5          | Morogoro               | Ulanga             | 4     | 4       | 54   | TZ0504     | name                  | -                |
+| 6          | Pwani                  | Bagamoyo           | 1     | 1       | 61   | TZ0601     | name                  | coast split      |
+| 6          | Pwani                  | Kibaha             | 2     | -       | -    | TZ0602     | name                  | unqualified      |
+| 6          | Pwani                  | Kibaha Rural       | -     | 2       | 62   | TZ0602     | council               | -                |
+| 6          | Pwani                  | Kibaha Urban       | -     | 7       | 67   | TZ0607     | name                  | -                |
+| 6          | Pwani                  | Kisarawe           | 3     | 3       | 63   | TZ0603     | name                  | -                |
+| 6          | Pwani                  | Mafia              | 6     | -       | -    | TZ0606     | name                  | -                |
+| 6          | Pwani                  | Mkuranga           | 4     | 4       | 64   | TZ0604     | name                  | -                |
+| 6          | Pwani                  | Rufiji             | 5     | 5       | 65   | TZ0605     | name                  | coast split      |
+| 7          | Dar Es Salaam          | Ilala              | 2     | 2       | 72   | TZ0702     | name                  | -                |
+| 7          | Dar Es Salaam          | Kinondoni          | 1     | 1       | 71   | TZ0701     | name                  | coast split      |
+| 7          | Dar Es Salaam          | Temeke             | 3     | 3       | 73   | TZ0703     | name                  | coast split      |
+| 8          | Lindi                  | Kilwa              | 1     | 1       | 81   | TZ0801     | name                  | -                |
+| 8          | Lindi                  | Lindi Rural        | 2     | 2       | 82   | TZ0802     | council               | -                |
+| 8          | Lindi                  | Lindi Urban        | 6     | 6       | 86   | TZ0806     | name                  | -                |
+| 8          | Lindi                  | Liwale             | 4     | 4       | 84   | TZ0804     | name                  | -                |
+| 8          | Lindi                  | Nachingwea         | 3     | 3       | 83   | TZ0803     | name                  | -                |
+| 8          | Lindi                  | Ruangwa            | 5     | 5       | 85   | TZ0805     | name                  | -                |
+| 9          | Mtwara                 | Masasi             | 3     | 3       | -    | TZ0903     | name                  | unqualified      |
+| 9          | Mtwara                 | Masasi Rural       | -     | 3       | 93   | TZ0903     | council               | -                |
+| 9          | Mtwara                 | Masasi Urban       | -     | 7       | 97   | TZ0907     | council               | -                |
+| 9          | Mtwara                 | Mtwara             | 1     | -       | -    | TZ0901     | name                  | coast transfer   |
+| 9          | Mtwara                 | Mtwara Mikindani   | 5     | 5       | 95   | TZ0905     | council               | coast transfer   |
+| 9          | Mtwara                 | Mtwara Rural       | 1     | 1       | 91   | TZ0901     | council               | coast transfer   |
+| 9          | Mtwara                 | Nanyumbu           | -     | 6       | 96   | TZ0906     | name                  | -                |
+| 9          | Mtwara                 | Newala             | 2     | 2       | 92   | TZ0902     | name                  | -                |
+| 9          | Mtwara                 | Tandahimba         | 4     | 4       | 94   | TZ0904     | name                  | -                |
+| 10         | Ruvuma                 | Mbinga             | 3     | 3       | 103  | TZ1003     | name                  | -                |
+| 10         | Ruvuma                 | Namtumbo           | 5     | 5       | 105  | TZ1005     | name                  | -                |
+| 10         | Ruvuma                 | Nyasa              | -     | 6       | 106  | TZ1006     | name                  | -                |
+| 10         | Ruvuma                 | Songea Rural       | 2     | 2       | 102  | TZ1002     | council               | -                |
+| 10         | Ruvuma                 | Songea Urban       | 4     | 4       | 104  | TZ1004     | name                  | -                |
+| 10         | Ruvuma                 | Tunduru            | 1     | 1       | 101  | TZ1001     | name                  | -                |
+| 11         | Iringa                 | Iringa Rural       | 1     | 1       | 111  | TZ1101     | council               | -                |
+| 11         | Iringa                 | Iringa Urban       | -     | 3       | 113  | TZ1103     | name                  | -                |
+| 11         | Iringa                 | Iringa Urban       | 6     | -       | -    | TZ1103     | renumbered            | -                |
+| 11         | Iringa                 | Kilolo             | -     | 4       | 114  | TZ1104     | name                  | -                |
+| 11         | Iringa                 | Kilolo             | 7     | -       | -    | TZ1104     | renumbered            | -                |
+| 11         | Iringa                 | Ludewa             | 5     | -       | -    | TZ2205     | new parent            | different region |
+| 11         | Iringa                 | Mafinga Town       | -     | 5       | 115  | TZ1105     | council               | -                |
+| 11         | Iringa                 | Makete             | 3     | -       | -    | TZ2203     | new parent            | different region |
+| 11         | Iringa                 | Mufindi            | 2     | 2       | 112  | TZ1102     | name                  | -                |
+| 11         | Iringa                 | Njombe             | 4     | -       | -    | -          | ambiguous predecessor | -                |
+| 12         | Mbeya                  | Chunya             | 1     | 1       | 121  | TZ1201     | name                  | -                |
+| 12         | Mbeya                  | Ileje              | 5     | 5       | -    | TZ2605     | new parent            | different region |
+| 12         | Mbeya                  | Kyela              | 3     | 3       | 123  | TZ1203     | name                  | -                |
+| 12         | Mbeya                  | Mbalali            | -     | -       | 127  | TZ1207     | spelling              | -                |
+| 12         | Mbeya                  | Mbarali            | 7     | 7       | -    | TZ1207     | name                  | -                |
+| 12         | Mbeya                  | Mbeya Rural        | 2     | 2       | 122  | TZ1202     | council               | -                |
+| 12         | Mbeya                  | Mbeya Urban        | 8     | 8       | 128  | TZ1208     | name                  | -                |
+| 12         | Mbeya                  | Mbozi              | 6     | 6       | -    | TZ2606     | new parent            | different region |
+| 12         | Mbeya                  | Momba              | -     | 9       | -    | TZ2609     | new parent            | different region |
+| 12         | Mbeya                  | Rungwe             | 4     | 4       | 124  | TZ1204     | name                  | -                |
+| 13         | Singida                | Ikungi             | -     | 5       | 135  | TZ1305     | name                  | -                |
+| 13         | Singida                | Iramba             | 1     | 1       | 131  | TZ1301     | name                  | -                |
+| 13         | Singida                | Manyoni            | 3     | 3       | 133  | TZ1303     | name                  | -                |
+| 13         | Singida                | Mkalama            | -     | 6       | 136  | TZ1306     | name                  | -                |
+| 13         | Singida                | Singida Rural      | 2     | 2       | 132  | TZ1302     | council               | -                |
+| 13         | Singida                | Singida Urban      | 4     | 4       | 134  | TZ1304     | name                  | -                |
+| 14         | Tabora                 | Igunga             | 2     | 2       | 142  | TZ1402     | name                  | -                |
+| 14         | Tabora                 | Kaliua             | -     | 7       | 147  | TZ1407     | name                  | -                |
+| 14         | Tabora                 | Nzega              | 1     | 1       | 141  | TZ1401     | name                  | -                |
+| 14         | Tabora                 | Sikonge            | 5     | 5       | 145  | TZ1405     | name                  | -                |
+| 14         | Tabora                 | Tabora Urban       | 6     | 6       | 146  | TZ1406     | name                  | -                |
+| 14         | Tabora                 | Urambo             | 4     | 4       | 144  | TZ1404     | name                  | -                |
+| 14         | Tabora                 | Uyui               | 3     | 3       | 143  | TZ1403     | name                  | -                |
+| 15         | Rukwa                  | Kalambo            | -     | 1       | 151  | TZ1501     | name                  | -                |
+| 15         | Rukwa                  | Mpanda             | 1     | -       | -    | -          | ambiguous predecessor | -                |
+| 15         | Rukwa                  | Nkasi              | 3     | 3       | 153  | TZ1503     | name                  | -                |
+| 15         | Rukwa                  | Sumbawanga Rural   | 2     | 2       | 152  | TZ1502     | council               | -                |
+| 15         | Rukwa                  | Sumbawanga Urban   | 4     | 4       | 154  | TZ1504     | name                  | -                |
+| 16         | Kigoma                 | Buhigwe            | -     | 6       | 166  | TZ1606     | name                  | -                |
+| 16         | Kigoma                 | Kakonko            | -     | 7       | 167  | TZ1607     | name                  | -                |
+| 16         | Kigoma                 | Kasulu             | 2     | -       | -    | TZ1602     | name                  | unqualified      |
+| 16         | Kigoma                 | Kasulu Rural       | -     | 2       | 162  | TZ1602     | council               | -                |
+| 16         | Kigoma                 | Kasulu Town        | -     | 8       | 168  | TZ1608     | council               | -                |
+| 16         | Kigoma                 | Kibondo            | 1     | 1       | 161  | TZ1601     | name                  | -                |
+| 16         | Kigoma                 | Kigoma Rural       | 3     | 3       | 163  | TZ1603     | council               | -                |
+| 16         | Kigoma                 | Kigoma Ujiji Urban | 4     | 4       | 164  | TZ1604     | council               | -                |
+| 16         | Kigoma                 | Uvinza             | -     | 5       | 165  | TZ1605     | name                  | -                |
+| 17         | Shinyanga              | Bariadi            | 1     | -       | -    | TZ2401     | new parent            | different region |
+| 17         | Shinyanga              | Bukombe            | 5     | -       | -    | TZ2504     | new parent            | different region |
+| 17         | Shinyanga              | Kahama             | 4     | 4       | -    | -          | ambiguous predecessor | -                |
+| 17         | Shinyanga              | Kahama Rural       | -     | 4       | 174  | TZ1704     | council               | council split    |
+| 17         | Shinyanga              | Kahama Town        | -     | 5       | 175  | TZ1705     | council               | -                |
+| 17         | Shinyanga              | Kishapu            | -     | 2       | 172  | TZ1702     | name                  | -                |
+| 17         | Shinyanga              | Kishapu            | 8     | -       | -    | TZ1702     | renumbered            | -                |
+| 17         | Shinyanga              | Maswa              | 2     | -       | -    | TZ2404     | new parent            | different region |
+| 17         | Shinyanga              | Meatu              | 6     | -       | -    | TZ2403     | new parent            | different region |
+| 17         | Shinyanga              | Shinyanga Rural    | 3     | 3       | 173  | TZ1703     | council               | -                |
+| 17         | Shinyanga              | Shinyanga Urban    | -     | 1       | 171  | TZ1701     | name                  | -                |
+| 17         | Shinyanga              | Shinyanga Urban    | 7     | -       | -    | TZ1701     | renumbered            | -                |
+| 18         | Kagera                 | Biharamulo         | 4     | 4       | 184  | TZ1804     | name                  | -                |
+| 18         | Kagera                 | Bukoba Rural       | 2     | 2       | 182  | TZ1802     | council               | -                |
+| 18         | Kagera                 | Bukoba Urban       | 6     | 6       | 186  | TZ1806     | name                  | -                |
+| 18         | Kagera                 | Karagwe            | 1     | 1       | 181  | TZ1801     | name                  | -                |
+| 18         | Kagera                 | Kyerwa             | -     | 8       | 188  | TZ1808     | name                  | -                |
+| 18         | Kagera                 | Missenyi           | -     | 7       | 187  | TZ1807     | name                  | -                |
+| 18         | Kagera                 | Muleba             | 3     | 3       | 183  | TZ1803     | name                  | -                |
+| 18         | Kagera                 | Ngara              | 5     | 5       | 185  | TZ1805     | name                  | -                |
+| 19         | Mwanza                 | Geita              | 6     | -       | -    | TZ2501     | new parent            | different region |
+| 19         | Mwanza                 | Ilemela            | -     | 6       | 196  | TZ1906     | name                  | -                |
+| 19         | Mwanza                 | Ilemela            | 8     | -       | -    | TZ1906     | renumbered            | -                |
+| 19         | Mwanza                 | Kwimba             | 4     | 4       | 194  | TZ1904     | name                  | -                |
+| 19         | Mwanza                 | Magu               | 2     | 2       | 192  | TZ1902     | name                  | -                |
+| 19         | Mwanza                 | Misungwi           | 7     | 7       | 197  | TZ1907     | name                  | -                |
+| 19         | Mwanza                 | Mwanza Urban       | 3     | 3       | 193  | TZ1903     | council               | one municipality |
+| 19         | Mwanza                 | Sengerema          | 5     | 5       | 195  | TZ1905     | name                  | -                |
+| 19         | Mwanza                 | Ukerewe            | 1     | 1       | 191  | TZ1901     | name                  | -                |
+| 20         | Mara                   | Bunda              | 4     | 4       | 204  | TZ2004     | name                  | -                |
+| 20         | Mara                   | Butiama            | -     | 7       | 207  | TZ2007     | spelling              | -                |
+| 20         | Mara                   | Musoma Rural       | 3     | 3       | 203  | TZ2003     | council               | -                |
+| 20         | Mara                   | Musoma Urban       | 5     | 5       | 205  | TZ2005     | name                  | -                |
+| 20         | Mara                   | Rorya              | -     | 6       | 206  | TZ2006     | name                  | -                |
+| 20         | Mara                   | Serengeti          | 2     | 2       | 202  | TZ2002     | name                  | -                |
+| 20         | Mara                   | Tarime             | 1     | 1       | 201  | TZ2001     | name                  | -                |
+| 21         | Manyara                | Babati             | 1     | -       | -    | TZ2101     | name                  | unqualified      |
+| 21         | Manyara                | Babati Rural       | -     | 1       | 211  | TZ2101     | council               | -                |
+| 21         | Manyara                | Babati Town        | -     | 6       | 216  | TZ2106     | council               | -                |
+| 21         | Manyara                | Hanang             | 2     | 2       | 212  | TZ2102     | name                  | -                |
+| 21         | Manyara                | Kiteto             | 5     | 5       | 215  | TZ2105     | name                  | -                |
+| 21         | Manyara                | Mbulu              | 3     | 3       | 213  | TZ2103     | name                  | -                |
+| 21         | Manyara                | Simanjiro          | 4     | 4       | 214  | TZ2104     | name                  | -                |
+| 22         | Njombe                 | Ludewa             | -     | 5       | 225  | TZ2205     | name                  | -                |
+| 22         | Njombe                 | Makambako Town     | -     | 6       | 226  | TZ2206     | council               | -                |
+| 22         | Njombe                 | Makete             | -     | 3       | 223  | TZ2203     | name                  | -                |
+| 22         | Njombe                 | Njombe Rural       | -     | 4       | 224  | TZ2204     | council               | -                |
+| 22         | Njombe                 | Njombe Town        | -     | 1       | 221  | TZ2201     | council               | -                |
+| 22         | Njombe                 | Wanging'ombe       | -     | 2       | 222  | TZ2202     | name                  | -                |
+| 23         | Katavi                 | Mlele              | -     | 3       | 233  | TZ2303     | name                  | -                |
+| 23         | Katavi                 | Mpanda Rural       | -     | 2       | 232  | TZ2302     | council               | -                |
+| 23         | Katavi                 | Mpanda Urban       | -     | 1       | 231  | TZ2301     | name                  | -                |
+| 24         | Simiyu                 | Bariadi            | -     | 1       | 241  | TZ2401     | name                  | -                |
+| 24         | Simiyu                 | Busega             | -     | 5       | 245  | TZ2405     | name                  | -                |
+| 24         | Simiyu                 | Itilima            | -     | 2       | 242  | TZ2402     | name                  | -                |
+| 24         | Simiyu                 | Maswa              | -     | 4       | 244  | TZ2404     | name                  | -                |
+| 24         | Simiyu                 | Meatu              | -     | 3       | 243  | TZ2403     | name                  | -                |
+| 25         | Geita                  | Bukombe            | -     | 4       | 254  | TZ2504     | name                  | -                |
+| 25         | Geita                  | Chato              | -     | 5       | 255  | TZ2505     | name                  | -                |
+| 25         | Geita                  | Geita              | -     | 1       | 251  | TZ2501     | name                  | -                |
+| 25         | Geita                  | Mbogwe             | -     | 3       | 253  | TZ2503     | name                  | -                |
+| 25         | Geita                  | Nyang'hwale        | -     | 2       | 252  | TZ2502     | name                  | -                |
+| 26         | Songwe                 | Ileje              | -     | -       | 263  | TZ2605     | renumbered            | -                |
+| 26         | Songwe                 | Mbozi              | -     | -       | 262  | TZ2606     | renumbered            | -                |
+| 26         | Songwe                 | Momba              | -     | -       | 265  | TZ2609     | renumbered            | -                |
+| 26         | Songwe                 | Songwe             | -     | -       | 261  | TZ2601     | name                  | -                |
+| 26         | Songwe                 | Tunduma            | -     | -       | 264  | TZ2610     | renumbered            | -                |
+| 51         | Kaskazini Unguja       | Kaskazini A        | 1     | 1       | 511  | TZ5101     | name                  | -                |
+| 51         | Kaskazini Unguja       | Kaskazini B        | 2     | 2       | 512  | TZ5102     | name                  | -                |
+| 52         | Kusini Unguja          | Kati               | 1     | 1       | 521  | TZ5201     | name                  | -                |
+| 52         | Kusini Unguja          | Kusini             | 2     | 2       | 522  | TZ5202     | name                  | -                |
+| 53         | Mjini/Magharibi Unguja | Magharibi          | 1     | 1       | 531  | TZ5301     | name                  | one West area    |
+| 53         | Mjini/Magharibi Unguja | Mjini              | -     | 2       | 532  | TZ5302     | name                  | -                |
+| 53         | Mjini/Magharibi Unguja | Mjini              | 2     | -       | -    | TZ5302     | name                  | early synonym    |
+| 54         | Kaskazini Pemba        | Micheweni          | 2     | 2       | 542  | TZ5402     | name                  | -                |
+| 54         | Kaskazini Pemba        | Wete               | 1     | 1       | 541  | TZ5401     | name                  | -                |
+| 55         | Kusini Pemba           | Chake Chake        | 1     | 1       | 551  | TZ5501     | name                  | -                |
+| 55         | Kusini Pemba           | Mkoani             | 2     | 2       | 552  | TZ5502     | name                  | -                |
+
+* Late codes without links
+
+A published 2019–21 label can name a council that this reference does not
+list separately. In other answers the reported region conflicts with the
+parent of the reported district in the same survey. Neither permits an
+automatic district link.
+
+#+NAME: unlinked_late
+| RegionCode | DistrictCode | Reason                |
+|------------+--------------+-----------------------|
+| 1          | 19           | absent from reference |
+| 1          | 71           | parent conflict       |
+| 1          | 551          | parent conflict       |
+| 2          | 75           | parent conflict       |
+| 2          | 93           | parent conflict       |
+| 4          | 411          | absent from reference |
+| 5          | 25           | parent conflict       |
+| 5          | 58           | absent from reference |
+| 5          | 59           | absent from reference |
+| 6          | 68           | absent from reference |
+| 6          | 69           | absent from reference |
+| 7          | 74           | absent from reference |
+| 7          | 75           | absent from reference |
+| 9          | 99           | absent from reference |
+| 10         | 108          | absent from reference |
+| 11         | 541          | parent conflict       |
+| 12         | 129          | absent from reference |
+| 12         | 261          | parent conflict       |
+| 12         | 262          | parent conflict       |
+| 12         | 263          | parent conflict       |
+| 12         | 265          | parent conflict       |
+| 13         | 137          | absent from reference |
+| 14         | 148          | absent from reference |
+| 17         | 141          | parent conflict       |
+| 17         | 148          | parent conflict       |
+| 17         | 176          | absent from reference |
+| 17         | 177          | absent from reference |
+| 19         | 198          | absent from reference |
+| 20         | 208          | absent from reference |
+| 21         | 217          | absent from reference |
+| 22         | 94           | parent conflict       |
+| 22         | 128          | parent conflict       |
+| 23         | 176          | parent conflict       |
+| 23         | 234          | absent from reference |
+| 23         | 235          | absent from reference |
+| 24         | 246          | absent from reference |
+| 25         | 256          | absent from reference |
+| 26         | 102          | parent conflict       |
+
+* Administrative reference
+
+The Tanzania National Bureau of Statistics and UN OCHA ROSA provide
+[[https://data.humdata.org/dataset/cod-ab-tza][Tanzania Common Operational Dataset, Administrative Boundaries, version 01]]
+valid from 19 October 2018, under [[https://creativecommons.org/licenses/by/3.0/igo/][CC BY 3.0 IGO]]. Retrieved 28 December 2026.
+Adaptation for LSMS Library by the project contributors. This table
+transcribes six fields from the 170 district records in
+[[https://data.humdata.org/dataset/451bdd28-d06d-46ea-91c0-2e081f884395/resource/4b9e7d0f-1292-48a8-8a27-9dabe4ebf9b5/download/tza_admin_boundaries.xlsx][the administrative workbook]]. Each record includes its own parent.
+The survey comparisons and caveats above are the library's work.
+
+The workbook SHA-256 is
+=97a377feaa31a05d9a74563e52972b40790a43ff7b6ba6c6e12502bb97e9675a=.
+The observed MD5 matched the server ETag and differed from the HDX
+metadata hash. The separate public administrative attribute files agreed
+on all 31 parents, 170 children, their names, both identifiers and every
+parent link. Preserve even the reference's internal spaces in names.
+
+#+NAME: cod_ab_2018
+| adm1_pcode | adm1_srcid | adm1_name        | adm2_pcode  | adm2_srcid | adm2_name                    |
+|------------+------------+------------------+-------------+------------+------------------------------|
+| TZA.001    | TZ01       | Dodoma           | TZA.001.001 | TZ0101     | Kondoa                       |
+| TZA.001    | TZ01       | Dodoma           | TZA.001.002 | TZ0102     | Mpwapwa                      |
+| TZA.001    | TZ01       | Dodoma           | TZA.001.003 | TZ0103     | Kongwa                       |
+| TZA.001    | TZ01       | Dodoma           | TZA.001.004 | TZ0104     | Chamwino                     |
+| TZA.001    | TZ01       | Dodoma           | TZA.001.005 | TZ0105     | Dodoma Urban                 |
+| TZA.001    | TZ01       | Dodoma           | TZA.001.006 | TZ0106     | Bahi                         |
+| TZA.001    | TZ01       | Dodoma           | TZA.001.007 | TZ0107     | Chemba                       |
+| TZA.002    | TZ02       | Arusha           | TZA.002.001 | TZ0201     | Monduli                      |
+| TZA.002    | TZ02       | Arusha           | TZA.002.002 | TZ0202     | Meru                         |
+| TZA.002    | TZ02       | Arusha           | TZA.002.003 | TZ0203     | Arusha Urban                 |
+| TZA.002    | TZ02       | Arusha           | TZA.002.004 | TZ0204     | Karatu                       |
+| TZA.002    | TZ02       | Arusha           | TZA.002.005 | TZ0205     | Ngorongoro                   |
+| TZA.002    | TZ02       | Arusha           | TZA.002.006 | TZ0206     | Arusha                       |
+| TZA.002    | TZ02       | Arusha           | TZA.002.007 | TZ0207     | Longido                      |
+| TZA.003    | TZ03       | Kilimanjaro      | TZA.003.001 | TZ0301     | Rombo                        |
+| TZA.003    | TZ03       | Kilimanjaro      | TZA.003.002 | TZ0302     | Mwanga                       |
+| TZA.003    | TZ03       | Kilimanjaro      | TZA.003.003 | TZ0303     | Same                         |
+| TZA.003    | TZ03       | Kilimanjaro      | TZA.003.004 | TZ0304     | Moshi                        |
+| TZA.003    | TZ03       | Kilimanjaro      | TZA.003.005 | TZ0305     | Hai                          |
+| TZA.003    | TZ03       | Kilimanjaro      | TZA.003.006 | TZ0306     | Moshi Urban                  |
+| TZA.003    | TZ03       | Kilimanjaro      | TZA.003.007 | TZ0307     | Siha                         |
+| TZA.004    | TZ04       | Tanga            | TZA.004.001 | TZ0401     | Lushoto                      |
+| TZA.004    | TZ04       | Tanga            | TZA.004.002 | TZ0402     | Korogwe                      |
+| TZA.004    | TZ04       | Tanga            | TZA.004.003 | TZ0403     | Muheza                       |
+| TZA.004    | TZ04       | Tanga            | TZA.004.004 | TZ0404     | Tanga Urban                  |
+| TZA.004    | TZ04       | Tanga            | TZA.004.005 | TZ0405     | Pangani                      |
+| TZA.004    | TZ04       | Tanga            | TZA.004.006 | TZ0406     | Handeni                      |
+| TZA.004    | TZ04       | Tanga            | TZA.004.007 | TZ0407     | Kilindi                      |
+| TZA.004    | TZ04       | Tanga            | TZA.004.008 | TZ0408     | Mkinga                       |
+| TZA.004    | TZ04       | Tanga            | TZA.004.009 | TZ0409     | Korogwe Township Authority   |
+| TZA.004    | TZ04       | Tanga            | TZA.004.010 | TZ0410     | Handeni Mji                  |
+| TZA.005    | TZ05       | Morogoro         | TZA.005.001 | TZ0501     | Kilosa                       |
+| TZA.005    | TZ05       | Morogoro         | TZA.005.002 | TZ0502     | Morogoro                     |
+| TZA.005    | TZ05       | Morogoro         | TZA.005.003 | TZ0503     | Kilombero                    |
+| TZA.005    | TZ05       | Morogoro         | TZA.005.004 | TZ0504     | Ulanga                       |
+| TZA.005    | TZ05       | Morogoro         | TZA.005.005 | TZ0505     | Morogoro Urban               |
+| TZA.005    | TZ05       | Morogoro         | TZA.005.006 | TZ0506     | Mvomero                      |
+| TZA.005    | TZ05       | Morogoro         | TZA.005.007 | TZ0507     | Gairo                        |
+| TZA.006    | TZ06       | Pwani            | TZA.006.001 | TZ0601     | Bagamoyo                     |
+| TZA.006    | TZ06       | Pwani            | TZA.006.002 | TZ0602     | Kibaha                       |
+| TZA.006    | TZ06       | Pwani            | TZA.006.003 | TZ0603     | Kisarawe                     |
+| TZA.006    | TZ06       | Pwani            | TZA.006.004 | TZ0604     | Mkuranga                     |
+| TZA.006    | TZ06       | Pwani            | TZA.006.005 | TZ0605     | Rufiji                       |
+| TZA.006    | TZ06       | Pwani            | TZA.006.006 | TZ0606     | Mafia                        |
+| TZA.006    | TZ06       | Pwani            | TZA.006.007 | TZ0607     | Kibaha Urban                 |
+| TZA.007    | TZ07       | Dar-es-salaam    | TZA.007.001 | TZ0701     | Kinondoni                    |
+| TZA.007    | TZ07       | Dar-es-salaam    | TZA.007.002 | TZ0702     | Ilala                        |
+| TZA.007    | TZ07       | Dar-es-salaam    | TZA.007.003 | TZ0703     | Temeke                       |
+| TZA.008    | TZ08       | Lindi            | TZA.008.001 | TZ0801     | Kilwa                        |
+| TZA.008    | TZ08       | Lindi            | TZA.008.002 | TZ0802     | Lindi                        |
+| TZA.008    | TZ08       | Lindi            | TZA.008.003 | TZ0803     | Nachingwea                   |
+| TZA.008    | TZ08       | Lindi            | TZA.008.004 | TZ0804     | Liwale                       |
+| TZA.008    | TZ08       | Lindi            | TZA.008.005 | TZ0805     | Ruangwa                      |
+| TZA.008    | TZ08       | Lindi            | TZA.008.006 | TZ0806     | Lindi Urban                  |
+| TZA.009    | TZ09       | Mtwara           | TZA.009.001 | TZ0901     | Mtwara                       |
+| TZA.009    | TZ09       | Mtwara           | TZA.009.002 | TZ0902     | Newala                       |
+| TZA.009    | TZ09       | Mtwara           | TZA.009.003 | TZ0903     | Masasi                       |
+| TZA.009    | TZ09       | Mtwara           | TZA.009.004 | TZ0904     | Tandahimba                   |
+| TZA.009    | TZ09       | Mtwara           | TZA.009.005 | TZ0905     | Mtwara Urban                 |
+| TZA.009    | TZ09       | Mtwara           | TZA.009.006 | TZ0906     | Nanyumbu                     |
+| TZA.009    | TZ09       | Mtwara           | TZA.009.007 | TZ0907     | Masasi  Township Authority   |
+| TZA.010    | TZ10       | Ruvuma           | TZA.010.001 | TZ1001     | Tunduru                      |
+| TZA.010    | TZ10       | Ruvuma           | TZA.010.002 | TZ1002     | Songea                       |
+| TZA.010    | TZ10       | Ruvuma           | TZA.010.003 | TZ1003     | Mbinga                       |
+| TZA.010    | TZ10       | Ruvuma           | TZA.010.004 | TZ1004     | Songea Urban                 |
+| TZA.010    | TZ10       | Ruvuma           | TZA.010.005 | TZ1005     | Namtumbo                     |
+| TZA.010    | TZ10       | Ruvuma           | TZA.010.006 | TZ1006     | Nyasa                        |
+| TZA.011    | TZ11       | Iringa           | TZA.011.001 | TZ1101     | Iringa                       |
+| TZA.011    | TZ11       | Iringa           | TZA.011.002 | TZ1102     | Mufindi                      |
+| TZA.011    | TZ11       | Iringa           | TZA.011.003 | TZ1103     | Iringa Urban                 |
+| TZA.011    | TZ11       | Iringa           | TZA.011.004 | TZ1104     | Kilolo                       |
+| TZA.011    | TZ11       | Iringa           | TZA.011.005 | TZ1105     | Mafinga Township Authority   |
+| TZA.012    | TZ12       | Mbeya            | TZA.012.001 | TZ1201     | Chunya                       |
+| TZA.012    | TZ12       | Mbeya            | TZA.012.002 | TZ1202     | Mbeya                        |
+| TZA.012    | TZ12       | Mbeya            | TZA.012.003 | TZ1203     | Kyela                        |
+| TZA.012    | TZ12       | Mbeya            | TZA.012.004 | TZ1204     | Rungwe                       |
+| TZA.012    | TZ12       | Mbeya            | TZA.012.005 | TZ1207     | Mbarali                      |
+| TZA.012    | TZ12       | Mbeya            | TZA.012.006 | TZ1208     | Mbeya Urban                  |
+| TZA.013    | TZ13       | Singida          | TZA.013.001 | TZ1301     | Iramba                       |
+| TZA.013    | TZ13       | Singida          | TZA.013.002 | TZ1302     | Singida                      |
+| TZA.013    | TZ13       | Singida          | TZA.013.003 | TZ1303     | Manyoni                      |
+| TZA.013    | TZ13       | Singida          | TZA.013.004 | TZ1304     | Singida Urban                |
+| TZA.013    | TZ13       | Singida          | TZA.013.005 | TZ1305     | Ikungi                       |
+| TZA.013    | TZ13       | Singida          | TZA.013.006 | TZ1306     | Mkalama                      |
+| TZA.014    | TZ14       | Tabora           | TZA.014.001 | TZ1401     | Nzega                        |
+| TZA.014    | TZ14       | Tabora           | TZA.014.002 | TZ1402     | Igunga                       |
+| TZA.014    | TZ14       | Tabora           | TZA.014.003 | TZ1403     | Uyui                         |
+| TZA.014    | TZ14       | Tabora           | TZA.014.004 | TZ1404     | Urambo                       |
+| TZA.014    | TZ14       | Tabora           | TZA.014.005 | TZ1405     | Sikonge                      |
+| TZA.014    | TZ14       | Tabora           | TZA.014.006 | TZ1406     | Tabora Urban                 |
+| TZA.014    | TZ14       | Tabora           | TZA.014.007 | TZ1407     | Kaliua                       |
+| TZA.015    | TZ15       | Rukwa            | TZA.015.001 | TZ1501     | Kalambo                      |
+| TZA.015    | TZ15       | Rukwa            | TZA.015.002 | TZ1502     | Sumbawanga                   |
+| TZA.015    | TZ15       | Rukwa            | TZA.015.003 | TZ1503     | Nkasi                        |
+| TZA.015    | TZ15       | Rukwa            | TZA.015.004 | TZ1504     | Sumbawanga Urban             |
+| TZA.016    | TZ16       | Kigoma           | TZA.016.001 | TZ1601     | Kibondo                      |
+| TZA.016    | TZ16       | Kigoma           | TZA.016.002 | TZ1602     | Kasulu                       |
+| TZA.016    | TZ16       | Kigoma           | TZA.016.003 | TZ1603     | Kigoma                       |
+| TZA.016    | TZ16       | Kigoma           | TZA.016.004 | TZ1604     | Kigoma  Urban                |
+| TZA.016    | TZ16       | Kigoma           | TZA.016.005 | TZ1605     | Uvinza                       |
+| TZA.016    | TZ16       | Kigoma           | TZA.016.006 | TZ1606     | Buhigwe                      |
+| TZA.016    | TZ16       | Kigoma           | TZA.016.007 | TZ1607     | Kakonko                      |
+| TZA.016    | TZ16       | Kigoma           | TZA.016.008 | TZ1608     | Kasulu Township Authority    |
+| TZA.017    | TZ17       | Shinyanga        | TZA.017.001 | TZ1701     | Shinyanga Urban              |
+| TZA.017    | TZ17       | Shinyanga        | TZA.017.002 | TZ1702     | Kishapu                      |
+| TZA.017    | TZ17       | Shinyanga        | TZA.017.003 | TZ1703     | Shinyanga                    |
+| TZA.017    | TZ17       | Shinyanga        | TZA.017.004 | TZ1704     | Kahama                       |
+| TZA.017    | TZ17       | Shinyanga        | TZA.017.005 | TZ1705     | Kahama Township Authority    |
+| TZA.018    | TZ18       | Kagera           | TZA.018.001 | TZ1801     | Karagwe                      |
+| TZA.018    | TZ18       | Kagera           | TZA.018.002 | TZ1802     | Bukoba                       |
+| TZA.018    | TZ18       | Kagera           | TZA.018.003 | TZ1803     | Muleba                       |
+| TZA.018    | TZ18       | Kagera           | TZA.018.004 | TZ1804     | Biharamulo                   |
+| TZA.018    | TZ18       | Kagera           | TZA.018.005 | TZ1805     | Ngara                        |
+| TZA.018    | TZ18       | Kagera           | TZA.018.006 | TZ1806     | Bukoba Urban                 |
+| TZA.018    | TZ18       | Kagera           | TZA.018.007 | TZ1807     | Missenyi                     |
+| TZA.018    | TZ18       | Kagera           | TZA.018.008 | TZ1808     | Kyerwa                       |
+| TZA.019    | TZ19       | Mwanza           | TZA.019.001 | TZ1901     | Ukerewe                      |
+| TZA.019    | TZ19       | Mwanza           | TZA.019.002 | TZ1902     | Magu                         |
+| TZA.019    | TZ19       | Mwanza           | TZA.019.003 | TZ1903     | Nyamagana                    |
+| TZA.019    | TZ19       | Mwanza           | TZA.019.004 | TZ1904     | Kwimba                       |
+| TZA.019    | TZ19       | Mwanza           | TZA.019.005 | TZ1905     | Sengerema                    |
+| TZA.019    | TZ19       | Mwanza           | TZA.019.006 | TZ1906     | Ilemela                      |
+| TZA.019    | TZ19       | Mwanza           | TZA.019.007 | TZ1907     | Misungwi                     |
+| TZA.020    | TZ20       | Mara             | TZA.020.001 | TZ2001     | Tarime                       |
+| TZA.020    | TZ20       | Mara             | TZA.020.002 | TZ2002     | Serengeti                    |
+| TZA.020    | TZ20       | Mara             | TZA.020.003 | TZ2003     | Musoma                       |
+| TZA.020    | TZ20       | Mara             | TZA.020.004 | TZ2004     | Bunda                        |
+| TZA.020    | TZ20       | Mara             | TZA.020.005 | TZ2005     | Musoma Urban                 |
+| TZA.020    | TZ20       | Mara             | TZA.020.006 | TZ2006     | Rorya                        |
+| TZA.020    | TZ20       | Mara             | TZA.020.007 | TZ2007     | Butiam                       |
+| TZA.021    | TZ21       | Manyara          | TZA.021.001 | TZ2101     | Babati                       |
+| TZA.021    | TZ21       | Manyara          | TZA.021.002 | TZ2102     | Hanang                       |
+| TZA.021    | TZ21       | Manyara          | TZA.021.003 | TZ2103     | Mbulu                        |
+| TZA.021    | TZ21       | Manyara          | TZA.021.004 | TZ2104     | Simanjiro                    |
+| TZA.021    | TZ21       | Manyara          | TZA.021.005 | TZ2105     | Kiteto                       |
+| TZA.021    | TZ21       | Manyara          | TZA.021.006 | TZ2106     | Babati Urban                 |
+| TZA.022    | TZ22       | Njombe           | TZA.022.001 | TZ2201     | Njombe Urban                 |
+| TZA.022    | TZ22       | Njombe           | TZA.022.002 | TZ2202     | Wanging'ombe                 |
+| TZA.022    | TZ22       | Njombe           | TZA.022.003 | TZ2203     | Makete                       |
+| TZA.022    | TZ22       | Njombe           | TZA.022.004 | TZ2204     | Njombe                       |
+| TZA.022    | TZ22       | Njombe           | TZA.022.005 | TZ2205     | Ludewa                       |
+| TZA.022    | TZ22       | Njombe           | TZA.022.006 | TZ2206     | Makambako Township Authority |
+| TZA.023    | TZ23       | Katavi           | TZA.023.001 | TZ2301     | Mpanda Urban                 |
+| TZA.023    | TZ23       | Katavi           | TZA.023.002 | TZ2302     | Mpanda                       |
+| TZA.023    | TZ23       | Katavi           | TZA.023.003 | TZ2303     | Mlele                        |
+| TZA.024    | TZ24       | Simiyu           | TZA.024.001 | TZ2401     | Bariadi                      |
+| TZA.024    | TZ24       | Simiyu           | TZA.024.002 | TZ2402     | Itilima                      |
+| TZA.024    | TZ24       | Simiyu           | TZA.024.003 | TZ2403     | Meatu                        |
+| TZA.024    | TZ24       | Simiyu           | TZA.024.004 | TZ2404     | Maswa                        |
+| TZA.024    | TZ24       | Simiyu           | TZA.024.005 | TZ2405     | Busega                       |
+| TZA.025    | TZ25       | Geita            | TZA.025.001 | TZ2501     | Geita                        |
+| TZA.025    | TZ25       | Geita            | TZA.025.002 | TZ2502     | Nyang'hwale                  |
+| TZA.025    | TZ25       | Geita            | TZA.025.003 | TZ2503     | Mbogwe                       |
+| TZA.025    | TZ25       | Geita            | TZA.025.004 | TZ2504     | Bukombe                      |
+| TZA.025    | TZ25       | Geita            | TZA.025.005 | TZ2505     | Chato                        |
+| TZA.026    | TZ26       | Songwe           | TZA.026.001 | TZ2601     | Songwe                       |
+| TZA.026    | TZ26       | Songwe           | TZA.026.002 | TZ2605     | Ileje                        |
+| TZA.026    | TZ26       | Songwe           | TZA.026.003 | TZ2606     | Mbozi                        |
+| TZA.026    | TZ26       | Songwe           | TZA.026.004 | TZ2609     | Momba                        |
+| TZA.026    | TZ26       | Songwe           | TZA.026.005 | TZ2610     | Tunduma                      |
+| TZA.027    | TZ51       | Kaskazini Unguja | TZA.027.001 | TZ5101     | Kaskazini A                  |
+| TZA.027    | TZ51       | Kaskazini Unguja | TZA.027.002 | TZ5102     | Kaskazini B                  |
+| TZA.028    | TZ52       | Kusini Unguja    | TZA.028.001 | TZ5201     | Kati                         |
+| TZA.028    | TZ52       | Kusini Unguja    | TZA.028.002 | TZ5202     | Kusini                       |
+| TZA.029    | TZ53       | Mjini Magharibi  | TZA.029.001 | TZ5301     | Magharibi                    |
+| TZA.029    | TZ53       | Mjini Magharibi  | TZA.029.002 | TZ5302     | Mjini                        |
+| TZA.030    | TZ54       | Kaskazini Pemba  | TZA.030.001 | TZ5401     | Wete                         |
+| TZA.030    | TZ54       | Kaskazini Pemba  | TZA.030.002 | TZ5402     | Micheweni                    |
+| TZA.031    | TZ55       | Kusini Pemba     | TZA.031.001 | TZ5501     | Chake Chake                  |
+| TZA.031    | TZ55       | Kusini Pemba     | TZA.031.002 | TZ5502     | Mkoani                       |

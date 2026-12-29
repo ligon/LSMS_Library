@@ -3745,15 +3745,15 @@ Per wave:
 | wave    | =v=            | frame restriction                                    | Region / District           |
 |---------+----------------+------------------------------------------------------+-----------------------------|
 | 2008-15 | =clusterid=    | geocode residency (region + district code)           | =ha_01_1= / =ha_02_2= (rounds 1-2: =ha_02_1= by name, GH #1441) |
-| 2019-20 | =clusterid=    | =sdd_cluster= present AND found at ORIGINAL location | =t0_region= / =t0_district= |
+| 2019-20 | =clusterid=    | frame, prefer original location and matching region  | =t0_region= / =t0_district= |
 | 2020-21 | *=y5_cluster=* | found at ORIGINAL location, or BOOSTER               | =hh_a01_1= / =hh_a02_1=     |
 
 Two waves needed more than a filter.
 
-*2019-20 was reading the mover question.*  =hh_a01_1= / =hh_a02_1= are asked
-ONLY of households found at a NEW location --- they are null for 89.9% of the
-households found at their ORIGINAL location, i.e. for exactly the ones that can
-describe the cluster.  The cluster's own location is =t0_region= /
+*2019-20 was reading the re-entered address.*  =hh_a01_1= / =hh_a02_1=
+can also be entered at the original location. Of 679 households found
+there, 611 verified their preloaded address and 68 had it re-entered
+(GH #2290). The cluster's own location is =t0_region= /
 =t0_district=.  Separately, the 326 SPLIT-OFF rows (=sdd_cluster= blank) carry
 a =clusterid= they were never sampled in: under a single DODOMA code they
 collect households whose own strata are DAR ES SALAAM, DODOMA and ZANZIBAR.
@@ -3835,8 +3835,9 @@ projection), that is not so.  The count is still 118 (2012-13 34, 2014-15 17,
   cluster naming unrelated districts (=ILALA= / =TEMEKE=, =MAGU= / =MISUNGWI=,
   Zanzibar =MAGHARIBI= / =MJINI= x4); 29 of the 67 are 2019-20.
 - A district-code residency tier, as 2008-15 uses, does not transfer to
-  2019-20.  =t0_district= is a national code (region x 10 + index: 11, 64,
-  254) and its last digit matches the =sdd= geocode's district digit for only
+  2019-20.  =t0_district= is a national code. Single-digit district indices
+  give region x 10 + index (11, 64, 254). Tanga also has two-digit indices
+  (410 and 411). The last digit matches the =sdd= geocode's district digit for only
   87.3% of frame households found at their original location (679 rows).  The
   =t0_*= codes and the geocode may use different district vintages; not
   verified.  Applying the tier would drop the other 12.7% on a coding
@@ -3896,8 +3897,13 @@ affected clusters on every read.
 
 *2019-20 recount after GH #1497.*  Measured on development =d72af44fc= and on
 =44a92158d=, the parent of the #1905 merge that landed #1497, with the same
-result: 679 resident household rows in, 147 clusters out, contested cells
-Region 1 / District 35 / Rural 36, and 197 rows lost in 52 conflicting
+result. After excluding split-offs the rule prefers households found at their
+original location with a matching region. Where none qualify it keeps all
+frame households in that cluster. The 679 retained rows comprise 664 of
+the 679 original-location households and 15 new-location households in four
+fallback clusters. Both groups supply the preloaded addresses. There are
+147 clusters, contested cells Region 1 / District 35 / Rural 36, and
+197 rows lost in 52 conflicting
 clusters.  Of the 36 mixed-Rural clusters, 35 keep both classes among frame
 households found at their original location whose =t0_region= matches the
 cluster geocode.  The 36th (=61062020=) comes through the unfiltered fallback:
@@ -3915,8 +3921,9 @@ Each household row keeps its own =v=, =Rural=, strata and weight, so per
 canonical id =04060190020673-s02= (=0456-003= since GH #2425) now reads =Urban= (was =Rural=).  The
 household-grain counts are unchanged.  Clusters whose =sample().Rural= is
 mixed: 0 / 177 / 247 / 47 / 88 / 76 of 409 / 409 / 409 / 494 / 179 / 515
-(2008-09 to 2020-21).  These include movers and split-offs, which
-=cluster_features= excludes.  Drivers and counts:
+(2008-09 to 2020-21).  These include movers and split-offs. The cluster
+selection has narrower coverage and a fallback as described above.
+Drivers and counts:
 =slurm_logs/release_landing_2026-10-14/cluster837/recount_20261202/=.
 
 *Region (3).*  Two 2020-21 clusters and one 2019-20 cluster sit across a
@@ -4025,10 +4032,12 @@ file, so any edit to it outside the frozen function fails 13 tests.
   *Round 4 must not supply names for rounds 1-2*, and
   =tests/test_gh1441_tanzania_district_code.py= pins why.
 - The Stata value labels on =hh_a02_1= (2020-21) and =t0_district= (2019-20) are a
-  published code frame on the same =region x 10 + code= numbering, of the later
-  vintage.  As a comparison only: 97 rows agree exactly, 12 name the same place
-  (7 by a Rural/Urban qualifier), 16 carry the name at another code, 1 is a
-  translation (=URBAN= / =MJINI=).  On the GH #837 note above ("may use different
+  published code frame of the later vintage. Single-digit district codes use
+  =region x 10 + code=. Tanga 410 and 411 have two-digit district codes.
+  The historical comparison counted 97 exact matches, 7 qualifiers, 3 later
+  names, 1 same council, 1 spelling, 16 renumberings and 1 translation
+  (=URBAN= / =MJINI=). A later name at the same number can refer to a
+  different area. On the GH #837 note above ("may use different
   district vintages; not verified"): vintage explains part of that 12.7%, not all
   of it.  The 86 mismatches run 32% in the four renumbered regions (25 of 79) and
   10% elsewhere (61 of 600).
@@ -4060,14 +4069,19 @@ rounds conflict, which leaves 9 households with =m= NA in 2010-11.
 *What this does to =market='District'=.*  Every household gets its CLUSTER's
 district, like =Region=, so a mover is labelled where it was sampled rather than
 where it now buys food: in 2010-11, 484 of 3,924 households report a different
-(region, code) from their cluster's, 245 of them a different region.  Rounds 1-3
-share a vocabulary (the 126 round 1-2 labels are all among round 3's 129); later
-rounds do not (93 of the 126 in 2014-15, 53 in 2019-20, 108 in 2020-21), so a
-district's label does not follow it across that boundary, which is the vintage
-decision of GH #837.  =m= is a name, not a fixed geography: following the same
-clusters, 5 of 409 change label between 2008-09 and 2012-13 (Mufindi to Mafinga,
+(region, code) from their cluster's, 245 of them a different region.
+
+In the historical GH #1441 comparison, all 126 round 1-2 labels appeared
+among round 3's 129. Later rounds contained 93, 53 and 108 of the 126.
+After GH #2605 the corresponding figures were 94, 54 and 108. After GH
+#2622 all 126 appear among 128 in round 3, followed by 116, 57 and 112
+in the later rounds. A label alone cannot establish geographic continuity
+(GH #837). The historical tracking comparison found 5 of 409 changed
+labels between 2008-09 and 2012-13. A direct intersection of cluster keys
+gives only 327 matches. See GH #114 on tracking. The five changes recorded
+at the time were Mufindi to Mafinga,
 Njombe to Njombe Urban, Mtwara Urban to Mtwara Mikindani twice, Nyamagana to
-Ilemela, the only real conflict).  =m= carries no =Derivation= key, the same as
+Ilemela (the only conflict identified then).  =m= carries no =Derivation= key, the same as
 Burkina's =zd-modal-province=.  =food_acquired(market='District')= rows with =m= NA:
 44,969 -> 0 in 2008-09, 54,775 -> 356 -> 138 in 2010-11 (the last step is the two
 digit clusters); rows, expenditure and later rounds are unchanged.  The Site B =NullReadWarning= on =District= for these two
@@ -7880,7 +7894,8 @@ the maintainer: =.coder/ledger/2290-tanzania-residence-plan.md=.
 | 2020-21 | 1,754 | 504 | 768 | 1,683 |
 
 *Idiosyncrasies.*
-- =v= is the sampling cluster in every round.  Movers and split-offs keep it.
+- =v= identifies sampling geography within a round. Movers and split-offs
+  can retain it. GH #2425 records key changes even at the same location.
 - The question changes.  Round 2 asks one question with three answers.  Rounds 3 and 4 ask
   two; round 4's form says "in same DWELLING" where round 3's label says "in same
   location". Both the 2019-20 and 2020-21 forms still print question 11 (same dwelling,
@@ -7943,8 +7958,11 @@ the maintainer: =.coder/ledger/2290-tanzania-residence-plan.md=.
 their own names because =cluster_features='s =Region= and =District= describe the sampled
 cluster.  They take their words from the same label tables, applied in the build, because
 the read path finds a label table by column name.  They differ from
-the cluster's for 245 / 565 / 162 / 102 / 351 households on region and 446 / 1,015 / 301 /
+the cluster's for 245 / 565 / 162 / 102 / 351 households on region and 446 / 1,001 / 293 /
 302 / 655 on district, by wave, counting only pairs with both values available.
+Before the #2622 council aliases the district counts in 2012-13 and
+2014-15 were 1,015 and 301 respectively. The council aliases alone
+left 1,005 differences in 2012-13. Four more agree after #2608.
 The original 305 for 2019-20 included three matches across two damaged
 spellings of Kaskazini A. See the district display correction below.
 The 57 spellings added to the =District= table include names reported by 52 households
@@ -7982,11 +8000,12 @@ An interview outside the cover, including the six 2012-13 households in
 =farm_participation= (#2211), keeps a missing market.
 
 The district market uses =region / district= in every round. Among 22,314
-complete pairs, 26 combinations of wave and district name refer to two
-regions each (1,073 interviews). With the region there are 973 wave and
-market combinations, compared with 947 by district alone. A slash occurs
-inside some names, but the spaced separator occurs in none. The pairs
-distinguish reported names and do not establish administrative boundaries.
+complete pairs, 25 combinations of wave and district name refer to two
+regions each (975 interviews) after the #2622 council aliases and #2608
+write-ins. With the region there are 943 wave and market combinations,
+compared with 918 by district alone. A slash occurs inside some names,
+but the spaced separator occurs in none. The pairs distinguish reported
+names and do not establish administrative boundaries.
 
 * 2026-12-28 -- District displays after #2591
 
@@ -8019,8 +8038,9 @@ and 302 for =market='ResidenceDistrict'=, including 56 inferred from the
 Twelve interviews in 2019-20 now share one market for Kaskazini A in
 place of two. That accounts for the drop from 974 to 973 wave and market
 combinations. Missing labels, region names and the sampling groups are
-unchanged. The 796 sampling district groups and 797 region-qualified
-groups of #2147 remain, including both regions reported for Mbozi.
+unchanged at this step. Before #2622 there were 796 sampling district
+groups and 797 region-qualified groups, including both regions reported
+for Mbozi.
 
 The earlier #2147 observation of “131 fills either way” was at its
 stated revision. At =7aacb5eec=, before these spelling changes,
@@ -8030,3 +8050,152 @@ The spelling changes preserve the amounts and the valuation steps.
 
 Pinned in =tests/test_tanzania_district_labels.py= and the #1441, #2290
 and #2591 tests.
+
+* 2026-12-29 -- Council names and the 2018 map (GH #2622, #2617)
+
+** Sampling geography and residence
+
+Use =ll.Feature("cluster_features")(["Tanzania"])= and group with
+=dropna=False= on country, wave, Region and District. The 2,387 rows
+include one missing district. The six rounds have 26, 26, 26, 30, 28
+and 31 region names respectively. A pooled count of 31 obscures these
+differences. Changes in the sample also affect which regions appear.
+
+Of 190 named districts, Bariadi, Bukombe, Geita, Ludewa, Maswa and
+Meatu each appear with two parents across waves. Mbozi also has two in
+2020-21 alone, Mbeya on two clusters and Songwe on one (#2147).
+There are 197 complete name pairs. The corresponding counts of 244
+district names, 253 pairs and nine shared names in #2617 refer to
+=e702cc57f5=, before #2605 and the council aliases. In particular,
+bare Mpanda and Njombe each used to have two parents. The additional
+qualifiers distinguish reported councils. No cluster changes parent.
+
+** Reading the answers
+
+For sampled places retain #837's selected cover. A single code pair
+cannot represent every answer in the 73 clusters with conflicting
+pairs. For household residence keep the verified preloaded or current
+pair in 2019-20 and the whole-address withholding rule of #2290.
+The UPD cover uses =ha_01_1= and =ha_02_1=, with =ha_02_2= for names
+in the third and fourth rounds. Use the actual digit for a council
+alias. The special name recovery for three 2010-11 clusters in #1441
+does not establish trustworthy map codes.
+
+After ordinary spelling normalization, =upd_council_names= in
+=_/categorical_mapping.org= has 86 rows covering 101 combinations of
+wave, region, reported digit and name, including the six rules in #2608.
+The first three rounds' Arusha 2/3 means Arusha Urban.
+The selected cluster covers classify 75 of those 99 interviews as Urban
+and 24 as Rural. The households' own
+=sample().Rural= answers give 73 Urban and 26 Rural. Both fields keep
+their recorded classifications. In the Refresh, 2/6 can mean
+Arusha Rural. In Zanzibar 53/2 identifies Mjini. The [[https://www.nbs.go.tz/uploads/statistics/documents/sw-1705483725-Technical_And_Operation_Report.pdf#page=26][NBS census district
+codes, Table 2]] corroborate both early urban labels. Check these
+against the [[https://microdata.worldbank.org/catalog/3885/variable/F1/V12?name=t0_district][preloaded NPS district dictionary]]. A similar name
+outside the recorded context remains unchanged.
+
+** Optional administrative links
+
+Call =lsms_library.geography.tanzania_admin_lookup= on the Tanzania
+Country with ="cluster_features"= or ="household_residence"=. The
+survey codes, source labels, source field names and evidence flags
+appear only in the lookup. =_/administrative_links.org= identifies the
+19 October 2018 NBS/OCHA reference and documents the comparison.
+For example Arusha Urban has source identifier =TZ0203= and P-code
+=TZA.002.003=. Mjini has =TZ5302= and =TZA.029.002=. A map's parent
+can differ from the NPS region. Never replace the reported region or
+pad a survey code to make a map key.
+
+The lookup supplies 2,303 candidate links for 2,387 sampled places.
+Joining by wave and cluster gives 21,525 of 22,433 interviews. Of 654
+interviews with =CodesDisagree=, 514 have a candidate for the selected
+cover. Excluding flagged links leaves 21,011. Of the 102 interviews
+without a matching cluster, 59 in 2014-15 lack =v=. The other 43 in
+2019-20 carry 32 keys absent from the cluster table.
+Of the 19,168 residence rows, 18,156 have a link. The four candidates
+added by #2608 depend on an inferred spelling.
+Neither ambiguous predecessors nor rejected codes receive candidates.
+Use =MapBasis= and =BoundaryNote= to distinguish names, qualifiers,
+administrative changes and areas subject to splits. No geolocation or
+constant boundary is inferred.
+
+For example, the [[https://ushetudc.go.tz/storage/app/uploads/public/58a/60d/651/58a60d6518791656538711.pdf#page=9][Ushetu district council plan, §1]] distinguishes
+Ushetu, Msalala and Kahama Town within Kahama district. A bare Kahama
+cannot choose among them. The [[https://www.nemc.or.tz/uploads/publications/sw-1721981614-State%20of%20the%20Coast%20for%20Mainland%20Tanzania_Printed%20version%20%281%29_compressed.pdf#page=48][NEMC coastal review, Table 1.3 and note ii]]
+identifies the split of Kinondoni and Ubungo and a transfer of territory
+between Mtwara DC and Mtwara-Mikindani. Matching a name after a split
+does not put an earlier interview inside the surviving area.
+
+** Effects of the aliases and write-ins compared with #2605
+
+The combined changes affect 163 cluster and 1,303 residence labels. In the
+sample, 1,479 interviews change sampling district label and 1,486 change
+residence district market. The corresponding numbers of wave and market pairs
+fall from 796 to 788 and from 973 to 943. The region qualification
+remains important for shared names.
+
+All 251,608 reported expenditures stay fixed. The optional median price
+changes 247 estimates, a net +33,208.95 TZS. The separate purchase-gap
+median calculation changes one estimate by +5.05 TZS. The combined
+own-price, median and purchase-gap policy changes 226 estimates, a net
++26,596.56 TZS. These comparisons overlap.
+
+* 2026-12-29 -- District write-ins on the Uniform Panel cover (GH #2608)
+
+Use the interviewed household in its round. Split-offs can repeat a
+cover under different panel identifiers (#114). The #837 comparison
+above counted competing spellings on the covers used to select a
+cluster. This check counts interviews in =household_residence=.
+The selected cluster and its district stay unchanged.
+
+** Four inferred spellings in 2012-13
+
+The original =NPS-R3/HH_SEC_A.dta= and =upd4_hh_a.dta= agree on the
+region and district codes, written name, ward code and village or
+enumeration area code for all 5,008 shared household keys, including
+these four interviews. The earlier source confirms the spellings
+as entered. The preferred names are inferences from other interviews
+in the same round with the same region, district digit and ward code.
+
+| Region and digit | Written name | Interviews | Other names at that ward code | Display |
+|------------------+--------------+------------+-------------------------------+---------|
+| Mtwara 9/2       | NEWARA       |          2 | 10 Newala                     | Newala  |
+| Mtwara 9/2       | NGWALA       |          1 | 11 Newala                     | Newala  |
+| Iringa 11/5      | LUDEKIA      |          1 | 8 Ludewa                      | Ludewa  |
+
+The comparison excludes the spelling in that row. Across the entire
+9/2 group, 65 of 68 answers already said Newala. At 11/5, 25 of 26
+said Ludewa. The =Evidence= column of =upd_council_names= flags these
+three rules as =ward spelling inference=. The optional lookup preserves
+=ReportedDistrict= and gives three Newala candidates and one Ludewa
+candidate. The latter has Iringa as its survey parent and Njombe on
+the 2018 map. =MapBasis= describes the map comparison only.
+
+The #837 review counted =MFINDI= among the variant spellings. Keep it
+as =Mfindi= in 2014-15. The corresponding Iringa 11/2 interview has
+no match on the original Refresh cover. Of ten other answers at the
+same ward code, nine say Mufindi. This evidence is weaker and the
+answer remains unlinked. The two =SONGEA (V)= answers at Ruvuma 10/2
+in 2014-15 already display as =Songea Rural= under #2622.
+
+** Compound answers and the Mbeya comparison
+
+Ruvuma 10/3 has three =MBINGA NYASA= answers in 2012-13. In 2014-15
+the same pair has one =MBINGA NYASA=, three =MBINGA(NYASA)= and four
+=MBINGA (NYASA)=. Display all eleven as =Mbinga (Nyasa)=. Preserve
+standalone =Mbinga= and =Nyasa= separately. In Morogoro 5/4 in 2012-13
+one answer says =ULANGA/MAHENGE= and one says =MAHENGE/ULANGA=.
+Display both as =Ulanga/Mahenge=. All thirteen compound answers keep
+both names and have no single administrative link.
+
+The =upd_district_code= entry at 127 compares the earlier =Mbarali=
+(Mbeya 12/7) with the later =Mbalali= (12/127). The word =spelling=
+in that comparison leaves the survey labels distinct. They cover
+42 earlier and 34 later household residences respectively. Both have
+the dated candidate =TZ1207=. This match cannot establish the earlier
+boundary.
+
+The six rules change eight residence markets in 2012-13 and four in
+2014-15, taking the total number of wave and residence market pairs
+from 949 to 943. Sampled district markets, interview keys and missing
+answers are unchanged.
