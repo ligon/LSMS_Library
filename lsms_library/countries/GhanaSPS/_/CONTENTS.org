@@ -2354,6 +2354,13 @@ the GhanaSPS rule. Each acquisition source carries its own value, and a
 missing unit is a grouping key. The older concatenator's comment about
 having no sample table predates the cluster join documented above.
 
+The index lists above describe the keys. At the wave boundary they are
+=(t, i, j, u, s)= for food and =(t, i, plot_id, j, u, season)= for harvests.
+After joining =v=, =Country._finalize_result= orders both public indices
+with =i, t, v= first. For the 2017-18 harvest-to-sales join the framework
+prepends =t= to the three keys declared in the YAML. The join is left
+from harvests, so an unmatched sale never creates a harvest record.
+
 A harvest with no repeated key leaves =sum_duplicate_harvest_records=
 unchanged. Once any key repeats, =month_string= runs on *every* key,
 including the ones that occur only once. A faster numeric sum must keep
