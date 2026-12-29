@@ -5625,6 +5625,20 @@ separates all five mixed purchase units of #2299 in
 The purchase price comparison below uses the new names. The #1482
 tonne comparison still uses its original four slots.
 
+*Prices for uses.* In =crop_expenditures= the named household purchases
+no longer supply prices for =Other inorganic= on plots. Hiding each
+buyer's own payment gives a price for 41 of 41 remaining purchases
+in 2014-15 and 60 of 62 in 2017-18. For 32 and 52 respectively the
+price is within a factor of 1.5 of the amount paid per unit. The
+existing rule therefore allows these remaining buyers to price other
+households' uses. The median absolute log errors are 0.095 and 0.059.
+
+Compared with the former pooled category, the estimate changes for 69
+uses in 2014-15 (a net fall of 1,007,905 CFA) and 280 uses in 2017-18
+(a net fall of 8,740,380 CFA). Every previously valued use keeps a
+value. These changes concern estimated costs. They leave recorded
+payments and nitrogen quantities unchanged.
+
 * 2026-12-27 -- EAC-I farm input gifts in =plot_inputs= (GH #2391)
 
 Use the =Farm-level= rows for these answers. Q05 asks whether the household

@@ -56,8 +56,8 @@ value = costs.Value[~costs.Price_note.str.contains(against, na=False)]
 |---|---|---|---|---|
 | Burkina Faso | 2018-19 | 21,810, 509.7 | 2,049, 43.7 | 1,614, 29.8 |
 | | 2021-22 | 11,157, 293.8 | 303, 16.7 | 31, 1.5 |
-| Mali | 2014-15 | 5,863, 67.0 | 55, 2.7 | 21, 0.9 |
-| | 2017-18 | 27,415, 857.6 | 67, 6.2 | 25, 3.7 |
+| Mali | 2014-15 | 5,863, 66.0 | 55, 2.7 | 21, 0.9 |
+| | 2017-18 | 27,415, 848.8 | 67, 6.2 | 25, 3.7 |
 | | 2018-19 | 10,933, 561.4 | 437, 35.7 | 97, 10.5 |
 | | 2021-22 | 11,211, 544.0 | 346, 36.6 | 84, 20.2 |
 | Niger | 2011-12 | 5,563, 26.0 | 0, 0 | 0, 0 |
@@ -87,8 +87,8 @@ households interviewed:
 |---|---|---|---|---|---|
 | Burkina Faso | 2018-19 | 336.9 | 509.7 | 22,877 | 21,810 |
 | | 2021-22 | 219.5 | 293.8 | 12,218 | 11,157 |
-| Mali | 2014-15 | 89.9 | 67.0 | 9,525 | 5,863 |
-| | 2017-18 | 294.3 | 857.6 | 28,970 | 27,415 |
+| Mali | 2014-15 | 89.9 | 66.0 | 9,525 | 5,863 |
+| | 2017-18 | 294.3 | 848.8 | 28,970 | 27,415 |
 | | 2018-19 | 334.0 | 561.4 | 12,504 | 10,933 |
 | | 2021-22 | 315.6 | 544.0 | 12,401 | 11,211 |
 | Niger | 2011-12 | 36.1 | 26.0, seed only | 9,149 | 5,563 |
@@ -148,7 +148,7 @@ cannot supply a price to another household.
 
 In Mali 2017-18, eight clusters had at least three eligible mineral
 fertilizer purchases recorded in sacks, all below a tenth of the
-product's median sack price. For 90 purchases, the price on the total
+product's median sack price. For 98 purchases, the price on the total
 and each contributing line supports a kilogram unit. Each purchase can
 price only the buyer's own use. The unit warning still counts the
 original sacks to preserve the checks on manure and other organic inputs.
@@ -160,10 +160,24 @@ other 139 retain their amounts with unit `Unknown`. To review the original entri
 call `mali.derivation_inputs()` with `Mali::plot_inputs::purchase-sac-as-kilogram`,
 `Mali::plot_inputs::use-sac-as-kilogram` or `Mali::plot_inputs::use-sac-withheld`.
 
-The 27 December 2026 correction reduced the estimated value of use from
-858.9 to 857.6 million CFA, leaving all 294.3 million in payments intact.
-Fourteen purchases now have a different unit from the use and occupy
-their own row. Six others now share a row with the use.
+The purchase table distinguishes `Complexe céréale` and `Complexe coton`
+in 2017-18. In 2014-15 both names were cut short in the survey file,
+so they share one label. Neither plot questionnaire has a separate
+Complexe slot. For `Other inorganic` on plots, the price calculation
+now draws only on purchases still in that category. Holding out each
+buyer gives prices for 41 purchases in 2014-15 and 60 in 2017-18.
+The median absolute log errors are 0.095 and 0.059. Both rounds meet
+the rule for using other households' prices.
+
+Separating these products reduces the estimated cost of use by
+1.01 million CFA on 69 uses in 2014-15 and 8.74 million on 280 uses
+in 2017-18. The number of uses with a value stays the same.
+
+With the products separate in both calculations, the 2017-18 sack
+correction reduces estimated costs from 849.5 to 848.8 million CFA.
+Seven purchases move to a different row from the use, while five
+others come to share a row with it. All 294.3 million in payments
+stay intact.
 
 ### Where a price comes from
 

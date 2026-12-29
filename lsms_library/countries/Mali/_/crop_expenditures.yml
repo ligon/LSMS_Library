@@ -17,9 +17,11 @@ payment_for_use:
 mixed:
   - input: Other inorganic
     j: (not crop-specific)
+    # GH #2286. Only residual purchases in this category can price these uses.
+    # The named Complexes have their own household purchase prices.
     scores:
-      '2014-15': {priced: 267, error: 0.077, others: true}
-      '2017-18': {priced: 709, error: 0.031, others: true}
+      '2014-15': {priced: 41, error: 0.095, others: true}
+      '2017-18': {priced: 60, error: 0.059, others: true}
   - input: Other organic
     j: (not crop-specific)
     scores:

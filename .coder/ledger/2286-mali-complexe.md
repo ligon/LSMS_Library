@@ -75,4 +75,24 @@ with the private reader.
 - Mali regression tests — OK (anchored on §§2–5). The source-free
   selection passed 447 checks. Country-specific release assertions use
   the approved private measurements. Cold source replay needs the
-  authorized reader. Shared expenditure estimates need separate review.
+  authorized reader.
+
+## Price evidence after the product split
+
+The maintainer retained the #2395 buyer exclusion and accuracy rule after
+seeing the effect on estimates. I replayed both classifications on the same
+source purchases and compared all positive uses by key. Only `Other inorganic`
+changed, by −1,007,904.67 CFA on 69 uses in 2014–15 and −8,740,379.66 on
+280 uses in 2017–18. Neither wave gains or loses a priced use. Payments
+agree for every farm. The original price estimates implicitly pooled
+household Complexe purchases with a plot answer that names no grade.
+
+The tests replay `_ladder` without the target buyer. It prices 41 and 60
+of the remaining 41 and 62 household purchases. The median absolute
+log errors of 0.095 and 0.059 pass the same threshold in each round.
+Restoring only the 2017–18 reported sack units gives 849,456,457.51 CFA
+on 27,423 valued uses. With the inferred units, the figure is
+848,816,007.51 on 27,415. Both have 7,384 payment entries and the same
+294,277,530 CFA paid. Each product's total remains fixed within the farm.
+The `crop_expenditures` calculation runs after the table is read. No
+change to its shared estimator or conversion order is needed.
