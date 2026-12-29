@@ -364,14 +364,31 @@ def cluster_features(tz):
     return _build(tz.cluster_features).reset_index().astype({"t": str, "v": str})
 
 
+@pytest.fixture(scope="module")
+def cluster_labels(tz):
+    """Keep testing the observed or derived #1441 name before #2622 display aliases."""
+    from lsms_library.countries.Tanzania._.tanzania_location_inputs import location_inputs
+
+    frame = _build(tz.cluster_features)
+    raw = location_inputs(tz, "cluster_features", frame)
+    assert raw.District.isna().equals(frame.District.isna())
+    return raw.reset_index().astype({"t": str, "v": str})
+
+
 @pytest.mark.requires_s3
 @pytest.mark.parametrize("wave", EARLY.values())
-def test_early_label_is_the_table_label_of_the_cluster_id(cluster_features, table, tzmod, wave):
-    sub = cluster_features[(cluster_features["t"] == wave) & cluster_features["District"].notna()]
+def test_early_label_is_the_table_label_of_the_cluster_id(cluster_labels, table, tzmod, wave):
+    sub = cluster_labels[(cluster_labels["t"] == wave) & cluster_labels["District"].notna()]
     assert len(sub)
     for v, label in zip(sub["v"], sub["District"]):
         cell = int(tzmod.cluster_region_code(v, "nps")) * 10 + int(tzmod.cluster_district_code(v, "nps"))
-        assert tzmod.normalize_place(label) == tzmod.normalize_place(table.loc[cell, "District"]), v
+        raw = table.loc[cell, "District"]
+        if cell == 551:
+            # The evidence stays in round 3's spelling. The country display
+            # uses the space in round 4's spelling, even in the early rounds.
+            assert raw == "CHAKECHAKE" and label == "Chake Chake"
+        else:
+            assert tzmod.normalize_place(label) == tzmod.normalize_place(raw), v
 
 
 @pytest.mark.requires_s3
@@ -390,9 +407,8 @@ def test_early_cluster_is_unlabelled_only_without_a_confirming_resident(cluster_
 
 @pytest.mark.requires_s3
 @pytest.mark.parametrize("rnd, wave", [(3, "2012-13"), (4, "2014-15")])
-def test_later_rounds_keep_their_own_answers(cluster_features, upd, rnd, wave):
-    """The fill touches rounds 1-2 only: a served later name is that cluster's
-    own answer, whatever the table says about the same number."""
+def test_later_rounds_keep_their_own_answers(cluster_labels, upd, rnd, wave):
+    """The later name before display aliases must be the cluster's own answer."""
     # Letters only: the country `District` table respells some answers on read
     # (WANG'ING'OMBE -> Wanging'ombe).
     def letters(x):
@@ -400,7 +416,7 @@ def test_later_rounds_keep_their_own_answers(cluster_features, upd, rnd, wave):
 
     src = upd[upd["round"] == rnd]
     answers = src.groupby("cid")["name"].agg(lambda s: set(s.map(letters)))
-    sub = cluster_features[cluster_features["t"] == wave]
+    sub = cluster_labels[cluster_labels["t"] == wave]
     for v, label in zip(sub["v"], sub["District"]):
         assert letters(label) in answers[v], v
 

@@ -99,3 +99,5 @@ sample:
                 urban: Urban
                 rural: Rural
                 small town: Urban
+        # One loc_nr spans two recorded oblasts. Keep each household's answer.
+        Region: oblast

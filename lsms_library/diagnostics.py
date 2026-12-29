@@ -649,6 +649,31 @@ def _check_ids_format_id_canonical(df: pd.DataFrame) -> Check:
                  "All id index levels are canonical format_id output")
 
 
+def suspect_community_prices(country: str, wave: str, *, screen: str) -> pd.DataFrame:
+    """Read reported market quotes selected for review (#2632, #2652).
+
+    Choose one country, one wave and one screen. Both compare with the
+    median of at least ten *other* markets, with one vote per market.
+
+    - ``screen="source"`` compares individual Ethiopian kg readings in
+      2018-19 or 2021-22 by survey item code. It selects amounts of at least
+      100 with a payment other than 1 and a rate at most 1% of the median.
+    - ``screen="linked"`` compares the reviewed foods in Ethiopia 2021-22,
+      Malawi 2019-20 or Tanzania 2020-21 by linked cluster. It selects cell
+      rates at most 1% or at least 100 times the median.
+
+    The result has one row per contributing source reading. Keep the
+    original market ``v``, ``item_code``, ``unit_code`` and ``source_file`` with
+    ``country`` and ``t`` for local verification. ``rate_per_kg`` uses the
+    reported basis. ``ratio`` compares ``comparison_rate`` with ``peer_median``.
+    A linked cell can have several readings with the same comparison.
+    No answer is changed or used to impute another price.
+    """
+    from ._community_prices import review
+
+    return review(country, wave, screen)
+
+
 def suspect_asset_ages(df: pd.DataFrame, *, country: str | None = None) -> pd.DataFrame:
     """Select unusually large durations on owned items in four audited rounds.
 

@@ -22,7 +22,10 @@ blank where only an old address appears to be on file (:func:`derive_old_address
 import pandas as pd
 
 from lsms_library.derivations import MULTI_SEP
-from lsms_library.local_tools import df_from_orgfile, format_id, get_dataframe
+from lsms_library.local_tools import format_id, get_dataframe
+from lsms_library.countries.Tanzania._.tanzania_councils import (
+    place_label as _place_label, upd_council_names,
+)
 from lsms_library.paths import countries_root
 
 
@@ -241,17 +244,6 @@ def derive_current_address(frame):
     return out, stayer
 
 
-def _place_label(names, table):
-    """Recorded place names in the words of the country's ``Region`` / ``District`` table.
-
-    The read path applies a label table only to a column of the table's own name, so
-    these two columns are labelled here.  A name the table does not hold is kept.
-    """
-    labels = df_from_orgfile(str(countries_root() / 'Tanzania/_/categorical_mapping.org'),
-                             name=table)
-    return names.replace(dict(zip(labels['Original Label'], labels['Preferred Label'])))
-
-
 def _finish(wave, ids, status, address, keys):
     """The wave's rows.  ``keys``: (registry key, rows) in the order to be named."""
     ids = _ids(ids)
@@ -316,6 +308,8 @@ def build_upd(path, district_names, distance_path):
             address['District'] = derive_district_name(
                 c.ha_01_1, c.ha_02_1, c.clusterid, district_names)
             named = address.District.notna()
+        address['District'] = upd_council_names(
+            wave, address['Region'], c.ha_02_1, address['District'])
         band = pd.Series(pd.NA, index=c.index, dtype='string')
         if wave == '2010-11':
             band = derive_distance_band(_distances(distance_path, _ids(c.r_hhid)))

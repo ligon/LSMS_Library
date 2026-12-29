@@ -14,6 +14,30 @@
 Sampling:
 
   '2018':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: survey region
+          meaning: >-
+            EHCVM survey region from the household cover. Code 6 denotes Lomé
+            commune.
+          source: 2018/Data1/s00_me_tgo2018.dta, s00q01 by grappe
+          parents: []
+          comparability: first
+          note: >-
+            The six groups include 98 clusters in Lomé commune, all urban. The
+            documentation differs on the territorial scope of the capital.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018/_/data_info.yml cluster_features and _/CONTENTS.org under
+            “Geographic coverage and the Lome Commune sentence”.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2018/_/data_info.yml declares no District in cluster_features.
     served_strata:
       holds: constructed
       derivation: 'Togo::sample::region-milieu-stratum'
@@ -29,6 +53,31 @@ Sampling:
         and capital-domain caveat").
 
   '2021-22':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: survey region
+          meaning: >-
+            EHCVM survey region from the household cover. Code 6 now reads Grand
+            Lomé.
+          source: 2021-22/Data/s00_me_tgo2021.dta, s00q01 by grappe
+          parents: []
+          comparability: unknown
+          note: >-
+            The same 98 sampled clusters had code 6 and the label Lomé commune in
+            2018. The other 442 retain their labels. The shared code and cluster
+            keys do not establish identical territorial coverage.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2021-22/_/data_info.yml cluster_features and _/CONTENTS.org under
+            “Lomé commune / Grand Lomé” and the panel record for this wave.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2021-22/_/data_info.yml declares no District in cluster_features.
     served_strata:
       holds: constructed
       derivation: 'Togo::sample::region-milieu-stratum'

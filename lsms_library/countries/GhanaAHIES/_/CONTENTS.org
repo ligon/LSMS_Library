@@ -222,6 +222,21 @@ The label set has 261 entries for 247 observed codes.  No GPS of any kind is
 shipped (no Latitude / Longitude).  With this table =market='Region'= works
 on every household table.
 
+*Reading the quarterly geography (GH #2619).*  In =_/sampling.yml= each
+quarter names its year's person file.  The builder reads that quarter's
+labels and checks agreement within each EA and quarter.  The shared
+file supplies observations for all four quarters.  Both the region and
+the district, municipality or metropolitan area refer to the sampled
+EA on the 2021 census frame.
+Each observed district name falls in one region within a quarter.
+Keep the survey and quarter when grouping.  These records establish
+no boundary correspondence to the earlier GhanaLSS regions.
+
+The household sample exposes neither =Region= nor =District=.  Its
+=strata= combines the person file's =region= and =urbrur= labels
+(GH #1577).  A household market requested by region or district therefore
+uses =cluster_features=, independently of that construction.
+
 *2023Q3 weight anomaly (recorded, not corrected).*  In the 2023 person
 file =hh_weight='s 2023Q3 mean is 402.3 against 720-854 in every other
 quarter of the panel -- half scale.  The within-wave normalisation HIDES

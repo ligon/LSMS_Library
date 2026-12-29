@@ -652,6 +652,12 @@ code -> name map learned only from PSUs that are unanimous AND hold >= 2 househo
 look perfectly "unanimous".  PSU 223 is exactly that -- one household, reported
 ELBASAN, truly GRAMSH -- and NO within-2004 consistency check can see it.
 
+Of the 1,714 household cover rows with a real PSU, 21 in 17 PSUs
+report a district different from the original PSU's district (GH #2619).
+This comparison uses the district spelling rule in
+=2004/_/cluster_features.py= on =m0_distr=. The difference alone
+does not establish why a household reports another district.
+
 Majority vote was rejected: it fails outright on PSUs 43 / 44 / 47 / 52 / 53, each
 a 1-vs-1 KUKES/TIRANE tie that ~first()~ only "resolves" by source row order.  All
 five are 2002 district code 17 = KUKES.
@@ -681,14 +687,29 @@ households across 23 districts.  They are excluded from ~cluster_features~, and
 households to =sample=. They keep their rows with missing cluster ids.
 See the 2004 coverage counts under issue 2471 below.
 
-** Region is NOT comparable across Albania's waves
+** Comparing Region across waves (GH #2610)
 
-A pre-existing wart, unchanged here and worth knowing before pooling: 2002 Region
-is a district CODE (36 values), 2003 is STRATUM (16), 2004 is a district NAME (36),
-2005 is ~m0_stratum~ (4: Central / Coastal / Mountain / Tirana).  ~Rural~ is
-declared but only extractable for 2002 and 2005 -- the 2003 and 2004 sources carry
-no urban/rural column at all.  ~Feature('cluster_features')~ therefore stacks four
-different meanings of "Region" into one column.
+The 1,827 rows of =cluster_features= contain 76 distinct Region
+strings. Use the wave together with the label, as in the
+[[https://ligon.github.io/LSMS_Library/guide/feature/#reading-region-and-district-by-wave][Feature guide]]. The four wave scripts use different sources.
+
+| Wave | Cluster rows | Region labels | Meaning and source |
+|------+--------------+---------------+--------------------|
+| 2002 |          450 |            36 | District code =m0_q1a= from =metadata_cl.dta= |
+| 2003 |          449 |            16 | Stratum code =STRATUM= from =w2_roster_all.dta= |
+| 2004 |          448 |            36 | District name for the original 2002 PSU, using =m0_q01= on =w3_hh_basic.dta= and the 2002 district code |
+| 2005 |          480 |             4 | Central, Coastal, Mountain or Tirana from =m0_stratum= in =identification_cl.dta= |
+
+All 16 stratum strings in 2003 occur as district codes in 2002.
+Grouping on the text alone combines 449 stratum rows with 194 district
+rows under those keys. In 2004 the district describes the original
+sampling unit even if a household has moved. The administrative codes
+excluded above remain outside the cluster table. A 2004 district and
+a 2005 stratum can also have similar names, such as TIRANE and Tirana.
+
+=Rural= is missing on all 449 rows in 2003 and 448 in 2004. The
+roster and cover files used here supply no settlement classification
+for those waves. A lookup by 2002 PSU gives only the earlier type.
 
 * 2026-12-27 — The delivered stratum field in 2002–05 (GH #1577)
 

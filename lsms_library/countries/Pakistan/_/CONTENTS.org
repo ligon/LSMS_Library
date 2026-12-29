@@ -369,6 +369,14 @@ cluster with a household that has a province code. The remaining
 household is in the single cluster described above. The library leaves
 all 204 province entries blank.
 
+The household markets have different coverage (GH #2619). The
+ten households without =v= have no =Region= market, as does the
+household in the uncovered cluster. For =market='Rural'= the
+library can use the household answer on the ten region-only rows
+and the cluster answer on the 203 covered households above. Just
+the uncovered household lacks a settlement market. The fallback
+leaves =sample.Rural= and =sample.strata= unchanged.
+
 ** The build is guarded, not only right (2026-12-21, issue 740)
 
 There is no =Pakistan/_/Makefile=, so =materialize: make= is served by

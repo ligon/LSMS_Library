@@ -6,7 +6,7 @@
 #
 #   `basis` IS THE EVIDENCE RUNG, AND IT IS NOT DECORATION.
 #
-# Only 42 of the corpus's 67 stated windows are questionnaire-grade.  A
+# Only 57 of the corpus's 67 stated windows are questionnaire-grade.  A
 # `config-comment` rung means a maintainer asserted the number, not that an
 # instrument states it -- consumers are entitled to discount it, and a
 # `not-recorded` rung means nobody has looked, which is NOT the same as "no
@@ -20,14 +20,14 @@
 
 Recall:
   '2014':
-    basis: config-comment
+    basis: questionnaire
     ask_count_basis: measured
     recall_days: 7
     n_asks: 4
     n_asks_by_column:
       Quantity: 1
-    recall_verbatim: 'consommation des 7 derniers jours (per passage)'
-    evidence: 'lsms_library/build_transforms.py:557; lsms_library/countries/Burkina_Faso/_/CONTENTS.org:35'
+    recall_verbatim: 'CONSOMMATION DU MENAGE DES 7 DERNIERS JOURS ... consommé [PRODUIT] au cours des 7 derniers jours ?'
+    evidence: '2014/Documentation/Questionnaire_EMC_2014_Passage_1.pdf p. 15, Section C, C02 spending, C03 consumption screen, C04 purchases consumed. Only the passage 1 questionnaire is held locally. lsms_library/build_transforms.py “def add_visit_level(” and “four quarterly passages, each with its own independent 7-day recall” (EMC). lsms_library/countries/Burkina_Faso/_/CONTENTS.org § 2026-11-03 -- DONE the held questionnaire answers both open questions (GH #864) — “C04. Quelles sont la quantité totale et la valeur” and “par le ménage au cours des 7 derniers jours”. _/CONTENTS.org § 2026-11-25 -- GH #1148: printed EMC forms and retained food files differ — “only passage 1 contains the six quantity and unit columns” (released files). See the passage 2–4 form links there for the printed C04–C06 grids.'
     notes: 'non-food module ran in only 3 of 4 passages (21d)'
     n_items_delivered: 55
   '2018-19':
@@ -36,7 +36,7 @@ Recall:
     recall_days: 7
     n_asks: 1
     recall_verbatim: 'Quelle est la quantité totale du [PRODUIT] consommé par le ménage au cours des 7 derniers jours?'
-    evidence: '2018-19/Documentation/Questionnaire/bfa_ehcvm1_qnr_household_excel_vague1.xls (and _vague2.xls, identical) sheet S7b_Conso_Al r1 ''SECTION 7B: CONSOMMATION ALIMENTAIRE DES 7 DERNIERS JOURS ET ACHAT DES 30 DERNIERS JOURS'', r6 7B.03 ''Quelle est la quantité totale du [PRODUIT] consommé par le ménage au cours des 7 derniers jours?'''
+    evidence: '2018-19/Documentation/Questionnaire/bfa_ehcvm1_qnr_household_excel_vague1.xls (and 2018-19/Documentation/Questionnaire/bfa_ehcvm1_qnr_household_excel_vague2.xls, identical in Section 7B) sheet S7b_Conso_Al r1 ''SECTION 7B: CONSOMMATION ALIMENTAIRE DES 7 DERNIERS JOURS ET ACHAT DES 30 DERNIERS JOURS'', r6 7B.03 ''Quelle est la quantité totale du [PRODUIT] consommé par le ménage au cours des 7 derniers jours?'''
     notes: 'Under #876 subtract own production and other receipts (7B.04 and 7B.05) from seven-day consumption (7B.03a) and floor at zero. Other receipts appear separately as inkind. Multiply the purchased quantity by s07bq08 / s07bq07a when units and sizes agree and the last quantity is positive. The 30 days in Section 7B describe the intended purchase window. The formula does not test s07bq06 for recency (#2087). The questionnaire check on 2026-10-23 (#1084) covers the fields read from s07b_me_bfa2018.dta, s07bq03a, s07bq04, s07bq05, s07bq07a/b/c, s07bq08 = 7B.03-7B.08 (s07bq03a label ''7B.03a. Qtité tot du [PRODUIT] conso par le MEN au cours des 7 derniers jours'').  Section 7A (meals away from home, also 7 days) is not read.  Each household is interviewed in exactly one vague (0 of 6,959 households in both), and the vague 1 and vague 2 questionnaires carry identical 7B text.'
     n_items_delivered: 130
   '2021-22':
@@ -45,6 +45,6 @@ Recall:
     recall_days: 7
     n_asks: 1
     recall_verbatim: 'Quelle est la quantité totale du [PRODUIT] consommé par le ménage au cours des 7 derniers jours?'
-    evidence: '2021-22/Documentation/Questionnaire/bfa_ehcvm2_vague1.pdf (and bfa_ehcvm2_vague2.pdf) PDF p.38 (printed 37) -- ''SECTION 7B: CONSOMMATION ALIMENTAIRE DES 7 DERNIERS JOURS ET ACHAT DES 30 DERNIERS JOURS''; 7B.03 ''Quelle est la quantité totale du [PRODUIT] consommé par le ménage au cours des 7 derniers jours?'''
+    evidence: '2021-22/Documentation/Questionnaire/bfa_ehcvm2_vague1.pdf (and 2021-22/Documentation/Questionnaire/bfa_ehcvm2_vague2.pdf) PDF p.38 (printed 37) -- ''SECTION 7B: CONSOMMATION ALIMENTAIRE DES 7 DERNIERS JOURS ET ACHAT DES 30 DERNIERS JOURS''; 7B.03 ''Quelle est la quantité totale du [PRODUIT] consommé par le ménage au cours des 7 derniers jours?'''
     notes: 'Under #876 subtract own production and other receipts (7B.04 and 7B.05) from seven-day consumption (7B.03a) and floor at zero. Other receipts appear separately as inkind. Multiply the purchased quantity by s07bq08 / s07bq07a when units and sizes agree and the last quantity is positive. The 30 days in Section 7B describe the intended purchase window. The formula does not test s07bq06 for recency (#2087). One cross-section bill reported as older than 30 days contributes a unit value. The two withheld bills in #2054 are panel-only. Both panel and cross-section files contribute (#1276). The questionnaire check on 2026-10-23 (#1084) covers the fields read from s07b_me_bfa2021.dta, s07bq03a, s07bq04, s07bq05, s07bq07a/b/c, s07bq08 = 7B.03-7B.08 (s07bq03a label ''7B.03a. Quelle est la quantité totale du %rostertitle% consommé par le ménage au'', cut at 80 characters. The printed 7B.03 completes it).  Section 7A (meals away from home, also 7 days) is not read.  Each household is interviewed in exactly one vague (0 of 3,227 panel households in both), and the vague 1 and vague 2 questionnaires carry identical 7B text.'
     n_items_delivered: 152

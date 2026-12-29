@@ -5,10 +5,54 @@ Sampling:
       source_type: derived-from-data
       confidence: high
       locator: >-
-        The sample block in 2018-19/_/data_info.yml reads hhid, ea_code,
+        The sample block in 2018-19/_/data_info.yml reads hhid, ea_unique,
         hhweight and locality from Household/sect1_public.dta. None of
         the 2,986 NHFS sample rows carries a stratum.
       note: >-
         The forest survey dropped the distance classification after
         fieldwork (BID §2.6, p. 12, quoted in CONTENTS.org). This record
         applies only to the NHFS.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: unknown
+          meaning: >-
+            The NHFS household section supplies region for each sampled
+            enumeration area. Its classification and boundaries are unresolved.
+          source: 2018-19/Data/Household/sect1_public.dta, region by ea_unique
+          parents: unknown
+          comparability: first
+          note: >-
+            No parent geography or correspondence to the weighting groups
+            (reg_cluster) is established. The frame includes only forest-proximate
+            areas and excludes urban Montserrado.
+          source_type: derived-from-data
+          confidence: medium
+          locator: >-
+            2018-19/_/data_info.yml, cluster_features. Compare the region
+            binding with BID section 2.6 and Table 5 in _/CONTENTS.org.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2018-19/_/data_info.yml serves County separately and maps no District.
+        County:
+          coverage: complete
+          level: county
+          meaning: >-
+            The county recorded for the sampled NHFS enumeration area in
+            the household section, using the survey's county_code field.
+          source: 2018-19/Data/Household/sect1_public.dta, county_code by ea_unique
+          parents: []
+          comparability: first
+          note: >-
+            Eligibility requires an enumeration area centroid within 2.5 km
+            of a qualifying forest. Rural Montserrado is eligible and urban
+            Montserrado is excluded. These observations cannot describe whole
+            counties or the national population.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml, cluster_features. See the NHFS geographic
+            coverage and BID sections 2.3 and 2.6, Table 5, in _/CONTENTS.org.

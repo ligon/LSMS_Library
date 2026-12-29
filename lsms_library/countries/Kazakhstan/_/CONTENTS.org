@@ -253,9 +253,9 @@ lives in the *stratum allocation and the within-city selection*:
      follow standard guidelines for LSMS and administered it also in the villages
      and those city regions, where PSU have been located."
      #+end_quote
-     So community-level material (=cluster_features=, and the =KOMMU= file the
-     "Known data issues" section below refers to) does not have the same
-     coverage as the household instrument.
+     The =KOMMU= community file has its own coverage. The library builds
+     =cluster_features= from the household sampling file =KZ96SMP_PUF.dta=.
+     See “Household oblast and mixed locations” below.
 
 ** 1996 -- where the statement lives, and how solid it is
 
@@ -286,9 +286,9 @@ city PSU and interview counts.  No weight variable is described anywhere in
 =finrep1.pdf= pp. I-XVII or in the DDI.
 
 Correspondingly, this country's =sample= table (=1996/_/data_info.yml=) supplies
-=v= and =Rural= only -- *there is no =weight= or =panel_weight= column for
+=v=, =Rural= and =Region=. *There is no =weight= or =panel_weight= column for
 Kazakhstan 1996* (both are declared =optional= in
-=lsms_library/data_info.yml=).  A user pooling Kazakhstan with weighted
+=_/data_scheme.yml=).  A user pooling Kazakhstan with weighted
 countries is therefore combining an unweighted cross-section, drawn under an
 approximately self-weighting three-stratum design with quota allocation inside
 large cities, with weighted samples.  That is a fact about this wave's
@@ -319,6 +319,35 @@ without independent re-verification and are marked as such where quoted.
      "principals" for "principles"; "more 23666 households".  None of these are
      transcription errors introduced here.
 - Nothing in this section was derived from a =.dta= file.
+
+* 1996 -- Household oblast and mixed locations (GH #2612)
+
+=sample.Region= keeps the household's =oblast= from =KZ96SMP_PUF.dta=.
+All 7,224 person records match =KZ96INF_PUF.dta= by =respond= on household,
+location, oblast and settlement type. Each of the 1,996 households has
+one answer to each field. All 20 oblast labels are distinct. Eighteen
+are eight characters long. The large-city list above does not establish
+longer names for the oblasts.
+
+The 135 distinct =loc_nr= values are the library's cluster keys. The
+sampling plan describes 200 PSUs. Two different locations have conflicting
+records in the projection to =cluster_features=.
+
+| Field  | Person records by answer | Households by answer | Households differing from the selected row |
+|--------+--------------------------+----------------------+--------------------------------------------|
+| Region | 29 and 2                 | 9 and 1              |                                          1 |
+| Rural  | 178 Urban and 2 Rural    | 50 Urban and 1 Rural |                                         50 |
+
+The cluster table still selects one observed row in input order among
+equally complete answers (GH #871). Its grain warning counts 209 excess
+person records across these two groups (GH #323). The older Site 2 note
+counts the 178 and 2 as households. Likewise, the 646 small-town records
+in the rural audit represent 170 households.
+
+=market='Region'= on a household table and =legacy_locality= now use the
+recorded household oblast, changing one household's assignment. Household
+=market='Rural'= already uses the household answer. Both cluster-level
+markets continue to use the selected cluster row.
 
 * assets — durable goods (2026-06-08, #342)
 Source: =KZ96HSG_PUF.dta= block =b37=, a WIDE durable-goods roster (16 items x

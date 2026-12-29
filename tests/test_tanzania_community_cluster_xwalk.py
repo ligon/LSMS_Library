@@ -49,6 +49,21 @@ def test_match_labels(xwalk):
     assert (x.loc[x["match"] == "region", "cluster"].isna()).all()
 
 
+def test_region_fallback_requires_a_reported_code(xwalk):
+    """GH #2603. Two unresolved community forms also lack a region."""
+    pooled = ll.Feature("community_cluster_xwalk")(["Tanzania"])
+    for frame in (xwalk, pooled):
+        fallback = frame[frame["match"].eq("region")]
+        usable = fallback[fallback.region.notna()]
+        missing = fallback[fallback.region.isna()]
+        assert usable.groupby(level="t", observed=True).size().to_dict() == {
+            "2019-20": 46, "2020-21": 30
+        }
+        assert missing.groupby(level="t", observed=True).size().to_dict() == {"2019-20": 2}
+        assert missing.cluster.isna().all()
+        assert missing.n_candidates.eq(0).all()
+
+
 def test_resolved_clusters_are_real_sample_v(tz, xwalk):
     """The load-bearing invariant: every resolved cluster is a true sample().v."""
     sv = tz.sample().reset_index()

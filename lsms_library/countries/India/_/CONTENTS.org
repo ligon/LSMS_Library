@@ -285,6 +285,14 @@ and 4, covering 90 villages and 1,349 households. Agreement of codes
 does not establish agreement of these dictionaries or resolve the
 possible village substitution discussed below.
 
+The two lists also agree on the numeric =state= and =district= fields
+for every household matched by =village= (GH #2619). In the village
+list, each of the 25 district labels belongs to a single state. A
+district label therefore identifies a group within this survey wave
+without an additional state key. This check covers these two files
+only. The question about reserve villages in other modules remains
+open (GH #2045).
+
 * sample.Rural — NOT available (2026-07-12, #602)
 
 =sample= carries no =Rural= (urban/rural) column, deliberately.
@@ -386,3 +394,12 @@ The wave's =data_info.yml= reads =village= from =HHLIST.DTA= for =sample=,
 =individual_education=. Check their agreement and the village modules
 before applying any recode. This document review establishes no lost
 join and changes no key, sampling weight or stratum.
+
+* District text in the 1997-98 village list (GH #2601)
+
+The 25 district codes in =PSULIST.DTA= have eight-byte value-label slots.
+The sampling description above supplies Jehanabad, Allahabad and
+Gorakhpur. Their clipped labels cover 3, 6 and 6 villages respectively.
+=District= expands only those three labels. Vaishali is complete at
+eight letters. This comparison uses the survey-era district names
+and provides no cross-file village link (GH #2045).

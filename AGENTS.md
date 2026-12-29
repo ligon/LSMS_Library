@@ -860,7 +860,7 @@ A handler that catches a builtin cannot tell a real absence from a refusal. Four
 
 **Declared hook and script failures propagate (GH #1590).** Each fault below stopped a cold, serial `sample()` call over all waves before it wrote the country parquet and its coverage manifest (rechecked at `41b106c9f`, GH #1975).
 
-- Albania has no `_/Makefile`. The `Makefile not found` warning also appears on a successful build. If `2005/_/sample.py` exits nonzero, `try_script` raises `subprocess.CalledProcessError`.
+- Albania has no `_/Makefile`. At the #1975 revision, even successful builds warned about its absence. With #2625, a Country load or a market lookup can first try the available wave script. Direct Wave calls without a parent fallback retain the warning. If `2005/_/sample.py` exits nonzero, `try_script` raises `subprocess.CalledProcessError`.
 - An `AttributeError` in Burkina Faso's declared `2014/_/mapping.py` sample hook propagates to the caller.
 - In Burkina Faso's `_/updated_ids.json`, malformed JSON raises `json.JSONDecodeError` and invalid UTF-8 raises `UnicodeDecodeError`. Both errors recur on retry with the same `Country` object until the crosswalk is repaired.
 

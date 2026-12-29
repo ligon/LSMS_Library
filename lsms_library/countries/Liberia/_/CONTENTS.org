@@ -143,8 +143,8 @@ BID, the in-repo DDI export PDF, and the full text of both questionnaires
 *** Sub-samples, strata and oversamples
 
 There is *no* booster, ethnic, or programme sub-sample, and no panel/refresh
-split -- Liberia has a single wave.  But the wave does carry two structures a
-pooling analyst must know about.
+split. The NHFS is a single cross-section. Two features of its design
+matter for pooling.
 
 **** 1. The distance-to-forest stratification was ABANDONED after fieldwork
 
@@ -194,7 +194,7 @@ original stratification variable.
 
 This is consistent with the library config: =_/data_scheme.yml= declares
 =sample.strata= as =optional=, and =2018-19/_/data_info.yml= does not populate
-it (it maps only =v: ea_code=, =weight: hhweight=, =Rural: locality=).  The
+it (it maps only =v: ea_unique=, =weight: hhweight=, =Rural: locality=).  The
 missing =strata= is the survey's, not a config oversight.
 
 The =absent= tag applies to the 2,986 NHFS sample rows from
@@ -225,6 +225,16 @@ Cluster composition, transcribed from BID Table 5, p. 12:
 
 Note "Rural parts of Montserrado" appearing as a cluster member -- the urban
 exclusion is carried through into the weighting domains.
+
+For GH #2619, =cluster_features= reads =region= and =county_code=
+from =Household/sect1_public.dta= as =Region= and =County=. Table 5
+does not identify =region= with =reg_cluster= or establish =Region=
+as a parent of =County=. Both fields describe only eligible sampled
+areas. With the GH #2623 correction, =sample= and =cluster_features=
+use the full released =ea_unique= for =v= across 2,986 households in
+250 enumeration areas. Eighteen of the 32 local =ea_code= values
+occur in multiple areas. Conversely, nine areas contain more than
+one local code. The earlier local codes cannot recover these groups.
 
 **** 3. Two analysis units in one wave
 
@@ -324,6 +334,36 @@ doi-lookup=, =#+PROVENANCE_RECORDED: 2026-07-12=.  It still has no
 propagated; no action taken.
 
 * Known data issues
+
+** NHFS 2018-19 enumeration areas and household markets (GH #2623)
+
+=Household/sect1_public.dta= supplies the full enumeration-area code
+=ea_unique= for every one of the 2,986 households. Both =sample.v= and
+the =cluster_features= index use this code with the same =format_id=
+conversion. Each of the 250 EAs contains 10–13 households. Region,
+county and locality agree within every EA. The five Region labels and
+15 County labels describe the cover geography. =reg_cluster= gives
+the three weighting domains discussed above.
+
+Eighteen of the 32 local =ea_code= values formerly used for =v= combine EAs.
+Sixteen values span regions and 17 span counties. Nine full EAs even
+contain more than one local code, so adjoining county, district and
+clan to the local code would split some EAs. The earlier projection
+assigned a Region market different from the cover to 1,991 households
+and a County market different from the cover to 2,481. These counts
+overlap.
+
+Every household's =v= changed. To update an older NHFS household
+extract, keep the old =v= under a separate name and join to the new
+=sample= by =(i,t)=. Join the resulting =(t,v)= to the new
+=cluster_features=. Both joins are many-to-one. Rebuild Region and
+County market summaries from the household rows. An old cluster-only
+aggregate cannot be split using the old =v= alone.
+
+The dictionary of =Community/comm_sect1_public.dta= describes
+=ea_unique= as the full EA code. All 245 community interviews match
+household EAs, covering 2,928 households. The remaining five EAs
+contribute 58 valid household interviews and stay in both tables.
 
 ** NHFS 2018-19 roster age (GH #1983, 2026-12-16)
 

@@ -34,6 +34,44 @@
 Sampling:
 
   '2010Q3':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: geopolitical zone
+          meaning: >-
+            The selected household's post-planting zone label, served with the preferred
+            geopolitical zone spelling.
+          source: 2010-11/Data/Post Planting Wave 1/Household/secta_plantingw1.dta (zone)
+          parents: []
+          comparability: first
+          note: >-
+            The survey covers rural and urban EAs. The zone also supplies sample.strata
+            in this visit.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, _cover_frame and cluster_features_for_wave,
+            _/categorical_mapping.org Region, _/CONTENTS.org Sampling universe, Wave 1
+            BID §§1.3 and 3.0.
+        District:
+          coverage: complete
+          level: state
+          meaning: >-
+            The selected household's post-planting state label, including the Federal
+            Capital Territory (FCT Abuja).
+          source: 2010-11/Data/Post Planting Wave 1/Household/secta_plantingw1.dta (state)
+          parents: []
+          comparability: first
+          note: >-
+            State names can be grouped within the visit without adding a zone. The panel
+            design does not support state estimates.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, _cover_frame and cluster_features_for_wave,
+            _/categorical_mapping.org District, _/CONTENTS.org Sampling universe, Wave 1
+            BID §§1.3 and 3.0.
     location:
       linkage: shared
       source_wave: '2010-11'
@@ -57,6 +95,44 @@ Sampling:
       note: 'The recorded geopolitical-zone label, not an additional survey stratum field.'
 
   '2011Q1':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: geopolitical zone
+          meaning: >-
+            The post-harvest geopolitical zone of the selected household, under the
+            preferred name.
+          source: 2010-11/Data/Post Harvest Wave 1/Household/secta_harvestw1.dta (zone)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The visits share the household point file. This visit takes membership
+            and zone answers from the harvest cover.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, _cover_frame and cluster_features_for_wave,
+            _/categorical_mapping.org Region, _/CONTENTS.org Sampling Design, GH #1120
+            and #1261.
+        District:
+          coverage: complete
+          level: state
+          meaning: >-
+            The post-harvest state of the selected household, including the Federal
+            Capital Territory (FCT Abuja), under the preferred name.
+          source: 2010-11/Data/Post Harvest Wave 1/Household/secta_harvestw1.dta (state)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The harvest cover takes precedence over the roster, even when their
+            location information disagrees.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, _cover_frame and cluster_features_for_wave,
+            _/categorical_mapping.org District, _/CONTENTS.org Sampling Design, GH #1120
+            and #1261.
     location:
       linkage: shared
       source_wave: '2010-11'
@@ -90,6 +166,50 @@ Sampling:
       locator: 'slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org §2 (Nigeria rows); CONTENTS.org, "Panel crosswalk rebuilt"; re-measured 2026-11-04 over _/panel_ids.json through Country("Nigeria").sample()'
 
   '2012Q3':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: geopolitical zone
+          meaning: >-
+            Post-planting geopolitical zone, served under its preferred name. The
+            agriculture cover supplies its own label for households missing from the
+            household cover.
+          source: >-
+            2012-13/Data/Post Planting Wave 2/Household/secta_plantingw2.dta (zone) and
+            2012-13/Data/Post Planting Wave 2/Agriculture/secta_plantingw2.dta (zone)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The household cover takes precedence. Starting here, the EA mover sentinel
+            can yield a singleton with its own zone.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, round_covers and cluster_features_for_wave,
+            _/categorical_mapping.org Region, _/CONTENTS.org GH #1120 and Cluster (PSU)
+            identifier.
+        District:
+          coverage: complete
+          level: state
+          meaning: >-
+            Post-planting state or Federal Capital Territory (FCT Abuja), served under
+            its preferred name. Agriculture-only households contribute their own state
+            labels.
+          source: >-
+            2012-13/Data/Post Planting Wave 2/Household/secta_plantingw2.dta (state) and
+            2012-13/Data/Post Planting Wave 2/Agriculture/secta_plantingw2.dta (state)
+          parents: []
+          comparability: same-definition
+          note: >-
+            Both covers feed the cluster projection. The state is distinct from the
+            local government area (lga) used in the cluster key.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, round_covers and cluster_features_for_wave,
+            _/categorical_mapping.org District, _/CONTENTS.org GH #1120 and Cluster
+            (PSU) identifier.
     location:
       linkage: shared
       source_wave: '2012-13'
@@ -124,6 +244,44 @@ Sampling:
       locator: 'CONTENTS.org, "Cluster (PSU) identifier" (the Moved sentinel), "Panel crosswalk rebuilt"; re-measured 2026-11-04 over _/panel_ids.json through Country("Nigeria").sample()'
 
   '2013Q1':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: geopolitical zone
+          meaning: >-
+            Post-harvest geopolitical zone of the selected household, under the
+            preferred name.
+          source: 2012-13/Data/Post Harvest Wave 2/Household/secta_harvestw2.dta (zone)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The harvest cover includes households outside the planting household cover.
+            Neither planting cover supplies this visit's zone.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, _cover_frame and cluster_features_for_wave,
+            _/categorical_mapping.org Region, _/CONTENTS.org Sampling Design, GH #1120
+            and #1261.
+        District:
+          coverage: complete
+          level: state
+          meaning: >-
+            Post-harvest state or Federal Capital Territory (FCT Abuja) of the selected
+            household, under the preferred name.
+          source: 2012-13/Data/Post Harvest Wave 2/Household/secta_harvestw2.dta (state)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The shared point file does not determine membership. Use the harvest cover
+            even for EAs absent from the planting household cover.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, _cover_frame and cluster_features_for_wave,
+            _/categorical_mapping.org District, _/CONTENTS.org Sampling Design, GH #1120
+            and #1261.
     location:
       linkage: shared
       source_wave: '2012-13'
@@ -159,6 +317,44 @@ Sampling:
       locator: 'CONTENTS.org, "Panel crosswalk rebuilt"; re-measured 2026-11-04 over _/panel_ids.json through Country("Nigeria").sample()'
 
   '2015Q3':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: geopolitical zone
+          meaning: >-
+            Post-planting geopolitical zone of the selected household, served under its
+            preferred name.
+          source: 2015-16/Data/secta_plantingw3.dta (zone)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The Wave 3 design oversamples conflict areas. This visit still uses zone for
+            both the cluster label and the household strata label.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, _cover_frame and cluster_features_for_wave,
+            _/categorical_mapping.org Region, _/CONTENTS.org Sampling universe, Wave 3
+            BID Appendix 5.
+        District:
+          coverage: complete
+          level: state
+          meaning: >-
+            Post-planting state or Federal Capital Territory (FCT Abuja) of the selected
+            household, served under its preferred name.
+          source: 2015-16/Data/secta_plantingw3.dta (state)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The conflict-area supplement affects the draw. A state label alone does not
+            establish state-level representativeness.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, _cover_frame and cluster_features_for_wave,
+            _/categorical_mapping.org District, _/CONTENTS.org Sampling universe, Wave 3
+            BID Appendix 5.
     location:
       linkage: shared
       source_wave: '2015-16'
@@ -193,6 +389,50 @@ Sampling:
       locator: 'CONTENTS.org, "Cluster (PSU) identifier" (the Moved sentinel), "Panel crosswalk rebuilt"; re-measured 2026-11-04 over _/panel_ids.json through Country("Nigeria").sample()'
 
   '2016Q1':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: geopolitical zone
+          meaning: >-
+            Post-harvest geopolitical zone, served under its preferred name. Households
+            found only on the roster supply their zone codes, rendered with the matching
+            harvest cover labels.
+          source: >-
+            2015-16/Data/secta_harvestw3.dta (zone) and
+            2015-16/Data/sect1_harvestw3.dta (zone)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The roster supplements the harvest cover. The unlabelled movement answer
+            does not authorize reuse of a planting EA.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, _roster_locator and cluster_features_for_wave,
+            _/categorical_mapping.org Region, _/CONTENTS.org Sampling Design, GH #1120
+            and #1261.
+        District:
+          coverage: complete
+          level: state
+          meaning: >-
+            Post-harvest state or Federal Capital Territory (FCT Abuja). Roster-only
+            households supply their state codes, rendered with the matching harvest
+            cover labels.
+          source: >-
+            2015-16/Data/secta_harvestw3.dta (state) and
+            2015-16/Data/sect1_harvestw3.dta (state)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The District mapping standardizes spelling after selection. The roster does
+            not replace a household already on the harvest cover.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, _roster_locator and cluster_features_for_wave,
+            _/categorical_mapping.org District, _/CONTENTS.org Sampling Design, GH #1120
+            and #1261.
     location:
       linkage: shared
       source_wave: '2015-16'
@@ -227,6 +467,46 @@ Sampling:
       locator: 'CONTENTS.org, "Panel crosswalk rebuilt"; re-measured 2026-11-04 over _/panel_ids.json through Country("Nigeria").sample()'
 
   '2018Q3':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: geopolitical zone
+          meaning: >-
+            Post-planting geopolitical zone of the selected household. The Region
+            mapping gives the preferred name for the zone label.
+          source: 2018-19/Data/secta_plantingw4.dta (zone)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The long panel and refresh use the same field. The cover now supplies a
+            separate strata field to sample. The refresh excludes rural Borno and
+            inaccessible urban areas.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, _cover_frame and cluster_features_for_wave,
+            _/categorical_mapping.org Region, _/population.yml 2018Q3 and _/CONTENTS.org
+            GH #942.
+        District:
+          coverage: complete
+          level: state
+          meaning: >-
+            Post-planting state or Federal Capital Territory (FCT Abuja) of the selected
+            household. The District mapping removes code prefixes from labels.
+          source: 2018-19/Data/secta_plantingw4.dta (state)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The long panel and refresh share this field. Access restrictions limit
+            coverage. A change of local government area can change the cluster key
+            within a state.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, _cover_frame and cluster_features_for_wave,
+            _/categorical_mapping.org District, _/population.yml 2018Q3 and
+            _/CONTENTS.org GH #942.
     location:
       linkage: shared
       source_wave: '2018-19'
@@ -282,6 +562,47 @@ Sampling:
         locator: 'lsms_library/countries/Nigeria/_/sampling.yml at 79f5979cf8022e64928c5150950dfb00456994da, 2018Q3 panel.cluster_id_note and panel.locator (recorded 2026-11-04, GH #1448 over GH #1264 crosswalk); lsms_library/countries/Nigeria/_/CONTENTS.org at the same commit, "Panel crosswalk rebuilt" and "sampling.yml counts these links"'
 
   '2019Q1':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: geopolitical zone
+          meaning: >-
+            Preferred geopolitical zone name from one observed post-harvest household in
+            each cluster. The field is zone, distinct from strata.
+          source: 2018-19/Data/secta_harvestw4.dta (zone)
+          parents: []
+          comparability: same-definition
+          note: >-
+            At the EA mover sentinel, a labelled same-location answer (hhsmlc)
+            lets the household reuse its known planting key. Harvest zones
+            disagree within some such clusters. A Region market can differ
+            from the household's own answer.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, derive_ph_same_location_v and
+            cluster_features_for_wave, _/categorical_mapping.org Region,
+            _/derivations.yml ph-same-location and _/CONTENTS.org GH #2022.
+        District:
+          coverage: complete
+          level: state
+          meaning: >-
+            Preferred post-harvest state name or Federal Capital Territory (FCT Abuja)
+            from one observed household in each cluster.
+          source: 2018-19/Data/secta_harvestw4.dta (state)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The hhsmlc rule can reuse the planting state in the key while retaining
+            harvest state labels. A District market can differ from the household's
+            answer even within one zone.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, derive_ph_same_location_v and
+            cluster_features_for_wave, _/categorical_mapping.org District,
+            _/derivations.yml ph-same-location and _/CONTENTS.org GH #2022.
     location:
       linkage: shared
       source_wave: '2018-19'
@@ -316,6 +637,47 @@ Sampling:
       locator: 'CONTENTS.org, "Panel crosswalk rebuilt"; re-measured 2026-11-04 over _/panel_ids.json through Country("Nigeria").sample()'
 
   '2023Q3':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: geopolitical zone
+          meaning: >-
+            Post-planting geopolitical zone of the selected household, served under its
+            preferred name. The cover labels zone separately from Original Strata
+            (Zone).
+          source: 2023-24/Data/Post Planting Wave 5/Household/secta_plantingw5.dta (zone)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The long panel and refresh continue. Conflict limited visits in the North
+            West. The original zone decoded for sample.strata can differ from the cover
+            zone.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, _cover_frame and cluster_features_for_wave,
+            _/categorical_mapping.org Region, _/population.yml 2023Q3 and _/CONTENTS.org
+            Strata and GH #942.
+        District:
+          coverage: complete
+          level: state
+          meaning: >-
+            Post-planting state or Federal Capital Territory of the selected household.
+            The District mapping renders the prefixed FCT label as FCT Abuja.
+          source: 2023-24/Data/Post Planting Wave 5/Household/secta_plantingw5.dta (state)
+          parents: []
+          comparability: same-definition
+          note: >-
+            Some EAs changed local government area codes since the previous wave. This
+            changes the composite key without redefining a state. Conflict limited
+            access in the North West.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, _cover_frame and cluster_features_for_wave,
+            _/categorical_mapping.org District, _/population.yml 2023Q3 and
+            _/CONTENTS.org Strata and GH #942.
     location:
       linkage: shared
       source_wave: '2023-24'
@@ -378,6 +740,48 @@ Sampling:
         locator: 'lsms_library/countries/Nigeria/_/sampling.yml at 79f5979cf8022e64928c5150950dfb00456994da, 2023Q3 panel.cluster_id_note and panel.locator (recorded 2026-11-04, GH #1448 over GH #1264 crosswalk); lsms_library/countries/Nigeria/_/CONTENTS.org at the same commit, "Panel crosswalk rebuilt" and "sampling.yml counts these links"'
 
   '2024Q1':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: geopolitical zone
+          meaning: >-
+            Preferred geopolitical zone name from one observed post-harvest household in
+            each cluster. The cover zone can differ from Original Strata (Zone).
+          source: 2023-24/Data/Post Harvest Wave 5/Household/secta_harvestw5.dta (zone)
+          parents: []
+          comparability: same-definition
+          note: >-
+            At the EA mover sentinel, a labelled original-dwelling answer
+            (hh_moved) lets the household reuse its known planting key. Harvest
+            zones disagree within some such clusters. A Region market can
+            differ from the household's own answer.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, derive_ph_same_location_v and
+            cluster_features_for_wave, _/categorical_mapping.org Region,
+            _/derivations.yml ph-same-location and _/CONTENTS.org GH #2022 and Strata.
+        District:
+          coverage: complete
+          level: state
+          meaning: >-
+            Post-harvest state or Federal Capital Territory from one observed household
+            per cluster. The District mapping renders the prefixed FCT label as FCT
+            Abuja.
+          source: 2023-24/Data/Post Harvest Wave 5/Household/secta_harvestw5.dta (state)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The hh_moved rule can reuse the planting state in the key while retaining
+            harvest state labels. A District market can differ from the household's
+            answer even within one zone.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            _/nigeria.py ROUND_COVERS, derive_ph_same_location_v and
+            cluster_features_for_wave, _/categorical_mapping.org District,
+            _/derivations.yml ph-same-location and _/CONTENTS.org GH #2022 and Strata.
     location:
       linkage: shared
       source_wave: '2023-24'

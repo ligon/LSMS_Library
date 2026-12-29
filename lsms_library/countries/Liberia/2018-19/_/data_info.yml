@@ -29,7 +29,8 @@ cluster_features:
         - "../Data/Household/sect1_public.dta"
     idxvars:
         i: hhid
-        v: ea_code
+        # The 32 local ea_code values recur across 250 EAs (GH #2623).
+        v: ea_unique
     myvars:
         Region: region
         Rural: locality
@@ -41,7 +42,7 @@ sample:
     idxvars:
         i: hhid
     myvars:
-        v: ea_code
+        v: ea_unique
         weight: hhweight
         Rural:
             - locality

@@ -6,7 +6,7 @@
 #
 #   `basis` IS THE EVIDENCE RUNG, AND IT IS NOT DECORATION.
 #
-# Only 42 of the corpus's 67 stated windows are questionnaire-grade.  A
+# Only 57 of the corpus's 67 stated windows are questionnaire-grade.  A
 # `config-comment` rung means a maintainer asserted the number, not that an
 # instrument states it -- consumers are entitled to discount it, and a
 # `not-recorded` rung means nobody has looked, which is NOT the same as "no
@@ -25,7 +25,7 @@ Recall:
     recall_days: 14
     n_asks: 1
     recall_verbatim: 'How much have they spent since my visit?'
-    evidence: '1987-88 questionnaire Section 12A q3 (PDF p.64, printed 41a); Interviewer Manual printed p.70: in theory this period is two weeks; ask the past two weeks if the round-1 -> round-2 gap is <7 or >21 days'
+    evidence: '1987-88/Documentation/questionnaire/GHA_1987_GLSS_Questionnaire_EN.pdf Section 12A Q3 (PDF p. 64, printed 41a). 1987-88/Documentation/technical document/GHA_1987_GLSS_Interviewer_EN.pdf Section 12, DEFINITIONS (PDF p. 76, printed 70), “SINCE MY LAST VISIT” (two-week fallback for multiple visits or a gap under one week or over three weeks). slurm_logs/2026-09-11_ghanalss_visit_dates/1987-88.org § Visit protocol — “How much have they spent since my visit?” and “In theory this period is two weeks”.'
     notes: 'PURCHASES (12A) only, asked once at round 2 over the round-1 -> round-2 interval (median 14 d). Own production (12B) has NO recall window -- months x times x value each time -- and is served DERIVED on the same nominal fortnight (GhanaLSS::food_acquired::12b-fortnight, 2026-09-11)'
     n_items_delivered: 58
   '1988-89':
@@ -34,7 +34,7 @@ Recall:
     recall_days: 14
     n_asks: 1
     recall_verbatim: 'How much have they spent since my visit?'
-    evidence: '1988-89 questionnaire Section 12A q3 (PDF p.64, printed 41a); Interviewer Manual printed p.70 (same text as 1987-88); CFOODBLV label: amount spent since last visit'
+    evidence: '1988-89/Documentation/questionnaire/GHA_1988_GLSS_Household_Questionnaire_EN.pdf Section 12A Q3 (PDF p. 64, printed 41a). 1988-89/Documentation/technical document/GHA_1988_GLSS_Interviewer_EN.pdf Section 12, DEFINITIONS (PDF p. 67, printed 70), “SINCE MY LAST VISIT” (two-week fallback for multiple visits or a gap under one week or over three weeks). slurm_logs/2026-09-11_ghanalss_visit_dates/1988-89.org § Visit protocol — “How much have they spent since my visit?” and “In theory this period is two weeks”. lsms_library/countries/GhanaLSS/1988-89/_/food_acquired.py “CFOODBLV == purchased_value ("amount spent since last visit")”.'
     notes: 'PURCHASES (12A) only, asked once at round 2 over the round-1 -> round-2 interval (median 14 d). Own production (12B) has NO recall window and is served DERIVED on the same nominal fortnight (GhanaLSS::food_acquired::12b-fortnight, 2026-09-11)'
     n_items_delivered: 58
   '1991-92':
@@ -42,7 +42,7 @@ Recall:
     ask_count_basis: unknown
     within_wave_variation: stratum
     recall_verbatim: '8 interviewer visits at 2-day intervals to each rural household and 11 interviewer visits at 3-day intervals to each urban household'
-    evidence: 'lsms_library/countries/GhanaLSS/_/CONTENTS.org:1294-1307 (1991-92/Documentation/pdf/G3Intman.pdf s1.9)'
+    evidence: '1991-92/Documentation/pdf/G3Intman.pdf §1.9 (PDF p. 7, spacing) and §3.7 (p. 13, visits after intake). 1991-92/Documentation/pdf/G3QPartB.pdf pp. 9–12 (8H Q3–12) and 20 (9B Q1–10). lsms_library/countries/GhanaLSS/_/CONTENTS.org § GLSS3 is stratified: 8 rural visits, 11 urban -- and two recall windows — “8 interviewer visits at 2-day intervals to each rural household and 11 interviewer visits at 3-day intervals to each urban household”.'
     notes: 'rural 2d x 7 = 14d; urban 3d x 10 = 30d; urban diary-assisted'
     n_items_delivered: 117
   '1998-99':
@@ -51,7 +51,7 @@ Recall:
     recall_days: 5
     n_asks: 6
     recall_verbatim: 'seven visits five days apart'
-    evidence: 'lsms_library/countries/GhanaLSS/_/CONTENTS.org:1240,1260'
+    evidence: 'lsms_library/countries/GhanaLSS/_/CONTENTS.org “seven visits five days apart in GLSS4, GLSS6 and GLSS7” for GLSS4. For the schedule see 1998-99/Documentation/GHA_1998_GLSS_Interviewer_EN.PDF PDF pp. 9, 16. For 8H Q3–8 and 9B Q1–6 see 1998-99/Documentation/questionnaire/GHA_1998_GLSS_Household_Questionnaire_EN.pdf PDF pp. 68, 85. For the first 9B interval compare the manual PDF p. 51, Parts A2 and B, transcribed in slurm_logs/2026-09-11_ghanalss_visit_dates/1998-99.org § Visit protocol — “since the past 6 days, starting from the day prior to your first visit”.'
     notes: 'spacing asserted in CONTENTS, not cited to GLSS4 own manual'
     n_items_delivered: 112
   '2005-06':
@@ -60,7 +60,7 @@ Recall:
     recall_days: 3
     n_asks: 10
     recall_verbatim: 'since my last visit'
-    evidence: '2005-06/Documentation/ddi-documentation-english-5.pdf p.9 (visits every third day, 33-day cycle); G5QPartB.pdf p.17/p.36 (8H and 9B both headed 2nd..11th, since my last visit); spacing measured 3.0 d median at every step from partb/secb2.dta (slurm_logs/2026-09-11_ghanalss_visit_dates/2005-06.org)'
+    evidence: '2005-06/Documentation/ddi-documentation-english-5.pdf p. 9 (visits every third day, 33-day cycle). 2005-06/Documentation/G5QPartB.pdf PDF pp. 17, 36 (8H Q3–12 and 9B Q1–10, visits 2–11). For 2005-06/Data/partb/secb2.dta see slurm_logs/2026-09-11_ghanalss_visit_dates/2005-06.org “median gap 3.0 days at every one of the ten steps”.'
     notes: '11 interviewer visits, food asked at 2..11 in BOTH modules (s8hq3 is the 2nd-visit quantity, not a total -- corrected 2026-09-11); unstratified, unlike GLSS3'
     n_items_delivered: 114
   '2012-13':
@@ -69,7 +69,7 @@ Recall:
     recall_days: 5
     n_asks: 6
     recall_verbatim: 'seven visits five days apart'
-    evidence: 'lsms_library/countries/GhanaLSS/_/CONTENTS.org:1240,1262'
+    evidence: 'lsms_library/countries/GhanaLSS/_/CONTENTS.org “seven visits five days apart in GLSS4, GLSS6 and GLSS7” for GLSS6. For spacing see 2012-13/Documentation/REPORTS/GLSS6_Main Report.pdf PDF p. 222, Appendix 1 §4. For visits 2–7, 8H Q3–8 and 9B Q1–6 see 2012-13/Documentation/QUESTIONNAIRES/GLSS6 Part B Questionnaire.pdf PDF pp. 4, 16, 35. See slurm_logs/2026-09-11_ghanalss_visit_dates/2012-13.org § Visit protocol — “every sixth day i.e. after every five days”.'
     notes: 'spacing asserted in CONTENTS, not cited to GLSS6 own manual'
     n_items_delivered: 114
   '2016-17':
@@ -78,6 +78,6 @@ Recall:
     recall_days: 5
     n_asks: 6
     recall_verbatim: 'every sixth day i.e. after every five days ... seven (7) times'
-    evidence: 'lsms_library/countries/GhanaLSS/_/CONTENTS.org:1479-1492 (2016-17/Documentation/GLSS7 Main Report.pdf)'
+    evidence: '2016-17/Documentation/GLSS7 Main Report.pdf PDF pp. 305–306, Interviewer Workload and diary protocol. 2016-17/Documentation/GLSS7_MODULE B _14_10_16.docx 8H Q3–8 and 9B Q1–6. lsms_library/countries/GhanaLSS/_/CONTENTS.org § GLSS7''s recall period: six five-day recalls, diary-supported — “every sixth day i.e. after every five days”.'
     notes: 'diary-assisted; 35-day cycle, 30 days of coverage'
     n_items_delivered: 179

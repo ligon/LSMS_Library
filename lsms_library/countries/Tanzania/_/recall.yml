@@ -6,7 +6,7 @@
 #
 #   `basis` IS THE EVIDENCE RUNG, AND IT IS NOT DECORATION.
 #
-# Only 42 of the corpus's 67 stated windows are questionnaire-grade.  A
+# Only 57 of the corpus's 67 stated windows are questionnaire-grade.  A
 # `config-comment` rung means a maintainer asserted the number, not that an
 # instrument states it -- consumers are entitled to discount it, and a
 # `not-recorded` rung means nobody has looked, which is NOT the same as "no
@@ -20,56 +20,51 @@
 
 Recall:
   '2008-09':
-    basis: config-comment
+    basis: questionnaire
     ask_count_basis: declared
     recall_days: 7
     n_asks: 1
-    recall_verbatim: 'consumed at home during the last week'
-    evidence: 'lsms_library/countries/Tanzania/_/food_prices_quantities_and_expenditures.py:18; _/demands.org:844'
-    notes: 'informal aside, never asserted against the instrument'
+    recall_verbatim: 'How much in total did your household consume in the past 7 days?'
+    evidence: '2008-15/Documentation/nps_upq_questionnaire.pdf p. 87, Module J1 Q1 household consumption screen, Q2 total, Q3–4 purchases. Round 1 codes on pp. 95–96, K1. lsms_library/countries/Tanzania/_/CONTENTS.org “original R1 (2008-09) K1 is 95-96”. Original 2008-15/Documentation/NPS-R1/NPS Household Qx - English (Year 1).xls sheet K FOOD, A1 and B4/E4/G4/I4/J4/L4 (Q1–6). See lsms_library/countries/Tanzania/_/CONTENTS.org § 2026-11-10 -- Original R1 food-section authority, bounded read (GH #587) — “establish a past-seven-day consumption/acquisition module”.'
     n_items_delivered: 59
   '2010-11':
-    basis: config-comment
+    basis: questionnaire
     ask_count_basis: declared
     recall_days: 7
     n_asks: 1
-    recall_verbatim: 'consumed at home during the last week'
-    evidence: 'lsms_library/countries/Tanzania/_/food_prices_quantities_and_expenditures.py:18; _/demands.org:844'
-    notes: 'informal aside, never asserted against the instrument'
+    recall_verbatim: 'How much in total did your household consume in the past 7 days?'
+    evidence: '2008-15/Documentation/nps_upq_questionnaire.pdf p. 87, Module J1 Q1 household consumption screen, Q2 total, Q3–4 purchases. Round 2 codes on pp. 93–94, K1. lsms_library/countries/Tanzania/_/CONTENTS.org “R2 (2010-11) K1 is 93-94”. Original 2008-15/Documentation/NPS-R2/NPS_Household_Qx_English_Year_2.pdf p. 32, Section K Q1–4.'
     n_items_delivered: 59
   '2012-13':
-    basis: config-comment
+    basis: questionnaire
     ask_count_basis: declared
     recall_days: 7
     n_asks: 1
-    recall_verbatim: 'consumed at home during the last week'
-    evidence: 'lsms_library/countries/Tanzania/_/food_prices_quantities_and_expenditures.py:18; _/demands.org:844'
-    notes: 'informal aside, never asserted against the instrument'
+    recall_verbatim: 'How much in total did your household consume in the past 7 days?'
+    evidence: '2008-15/Documentation/nps_upq_questionnaire.pdf p. 87, Module J1 Q1 household consumption screen, Q2 total, Q3–4 purchases. Round 3 codes on pp. 91–92, J1. lsms_library/countries/Tanzania/_/CONTENTS.org “R3 (2012-13) J1 is 91-92”.'
     n_items_delivered: 59
   '2014-15':
-    basis: config-comment
+    basis: questionnaire
     ask_count_basis: declared
     recall_days: 7
     n_asks: 1
-    recall_verbatim: 'consumed at home during the last week'
-    evidence: 'lsms_library/countries/Tanzania/_/food_prices_quantities_and_expenditures.py:18; _/demands.org:844'
-    notes: 'informal aside, never asserted against the instrument'
+    recall_verbatim: 'How much in total did your household consume in the past 7 days?'
+    evidence: '2008-15/Documentation/nps_upq_questionnaire.pdf p. 87, Module J1 Q1 household consumption screen, Q2 total, Q3–4 purchases. Round 4 codes on pp. 89–90, J1. lsms_library/countries/Tanzania/_/CONTENTS.org “R4 (2014-15) J1 is 89-90”.'
     n_items_delivered: 60
   '2019-20':
-    basis: config-comment
+    basis: questionnaire
     ask_count_basis: declared
     recall_days: 7
     n_asks: 1
-    recall_verbatim: 'consumed at home during the last week'
-    evidence: 'lsms_library/countries/Tanzania/_/food_prices_quantities_and_expenditures.py:18; _/demands.org:844'
-    notes: 'informal aside, never asserted against the instrument'
+    recall_verbatim: 'How much in total did your household consume in the past 7 days?'
+    evidence: '2019-20/Documentation/nps_sdd_household_qx_final_english_.pdf p. 53, Section J, J1 Q1–4 (Q2 repeated on p. 54). slurm_logs/price_sources/Tanzania/REPORT.org § The questionnaire, quoted — “How much in total did your household consume in the past 7 days?” and “How much came from purchases during the past 7 days?” (Q2–3).'
     n_items_delivered: 59
   '2020-21':
-    basis: config-comment
+    basis: questionnaire
     ask_count_basis: declared
     recall_days: 7
     n_asks: 1
-    recall_verbatim: 'consumed at home during the last week'
-    evidence: 'lsms_library/countries/Tanzania/_/food_prices_quantities_and_expenditures.py:18; _/demands.org:844'
-    notes: 'informal aside, never asserted against the instrument; 83 items across two lists, J1 (60 items, 419 households) and the alternate J1A (75 items, 4,290 households), GH #1972'
+    recall_verbatim: 'How much in total did your household consume in the past 7 days?'
+    evidence: '2020-21/Documentation/nps_household_qx_y5_final_.pdf Section J, J1 p. 34 and J1A p. 39, Q1–3 for recall and Q4 for spending. lsms_library/countries/Tanzania/_/CONTENTS.org “The same 7-day window in both forms” and “Q1 "Within the past 7 days"” (GH #1972).'
+    notes: '83 items across two lists, J1 (60 items, 419 households) and the alternate J1A (75 items, 4,290 households), GH #1972'
     n_items_delivered: 83

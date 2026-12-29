@@ -105,6 +105,83 @@ _MONTH_AUDIT_EDITS = (
 )
 
 
+def _restore_pre_2603_docs(source):
+    """Recover the community comments and docstring for the frozen #905 module."""
+    # Only these exact fragments changed. Keep the historical module digests
+    # in all three callers so that any other source change still fails.
+    if "# Keep the community interview__key as v." not in source:
+        return source
+    for current, previous in (
+        (
+            '''# Keep the community interview__key as v. It has no overlap with sample().v.
+# Join prices to community_cluster_xwalk on (t, v) to find a survey cluster.
+# The wave-specific geography and date rules there resolve 51 of 99 forms
+# in 2019-20 and 458 of 488 in 2020-21. Two unresolved forms also lack a
+# region code. See CONTENTS.org (#113, #2603) for the fallback selection.
+# The price table has no household i, so _join_v_from_sample leaves v alone.
+''',
+            '''# v == the community questionnaire's own cluster id (interview__key).  IMPORTANT
+# DATA LIMITATION (issue #113; full diagnosis + match rates in CONTENTS.org,
+# "Why the community-price <-> household link cannot be made cleanly"): the NPS
+# community instrument and the household instrument use INCOMPATIBLE cluster
+# coding -- v == interview__key is a per-INTERVIEW token (NOT a cluster id) with
+# ZERO overlap with sample().v (clusterid / y5_cluster).  The only shared
+# geography is the national admin tuple (community id_01..id_05 vs household
+# t0_region/district/ward); but it is many-to-many with the survey cluster even
+# within the household file (tracking design), so the best-case match is 38/99
+# communities -> a unique cluster in 2019-20, and for 2020-21 the district
+# numbering is irreconcilable (region+district+ward match == 0/488).  So
+# community_prices.v is the community cluster's NATIVE id and does NOT intersect
+# sample().v; a community->household price join is at best a REGION-level
+# fallback TRANSFORMATION (the documented #113 use), deliberately NOT baked into
+# this item-level feature.  Because the grain carries no
+# household i, the framework's _join_v_from_sample never fires (it requires an
+# i level), so v is left exactly as emitted -- no _no_v_join entry is needed.
+''',
+        ),
+        (
+            '''        Wave id, ``'2019-20'`` or ``'2020-21'``. Only these public waves
+        supply community prices here (see #2175 for the 2014-15 Extended
+        Panel). The wave determines the household cluster encoding.
+''',
+            '''        Wave id, ``'2019-20'`` or ``'2020-21'`` (the only waves with a
+        community questionnaire).  Selects the household cluster encoding:
+''',
+        ),
+        (
+            '''      ``region``       -- reported region code, missing on two 2019-20 forms.
+      ``match``        -- ``'cluster'`` (unique) or ``'region'`` (unresolved).
+                          For a regional fallback require both
+                          ``match == 'region'`` and a nonmissing region (#2603).
+''',
+            '''      ``region``       -- region code (always present; the region-level
+                          fallback key for the #113 quantity/price fallback);
+      ``match``        -- ``'cluster'`` (unique) or ``'region'`` (ambiguous or
+                          no surviving household in the ward -> region fallback);
+''',
+        ),
+        (
+            '''                          0 = incomplete key or no household at that key,
+                          1 = uniquely resolved, >1 = date used if available.
+''',
+            '''                          0 = no household at that key, 1 = uniquely resolved,
+                          >1 = date-disambiguated or fell back to region.
+''',
+        ),
+        (
+            '''    ``community_prices.v`` stays the native ``interview__key``. Neither prices
+    nor missing region codes are imputed here.
+''',
+            '''    ``community_prices.v`` stays the native ``interview__key`` and the residual
+    falls back to region.
+''',
+        ),
+    ):
+        assert source.count(current) == 1
+        source = source.replace(current, previous, 1)
+    return source
+
+
 def _restore_pre_xwalk_clock(source):
     """Undo only the later Tanzania community/household clock change."""
     if '_XWALK_START_FORMAT = ' not in source:
@@ -236,11 +313,28 @@ def restore_pre_plot_features_2097(source):
     return ''.join(lines[:node.lineno - 1]) + previous + ''.join(lines[node.end_lineno:])
 
 
+def _restore_pre_2654_labels(source):
+    """Undo only the food decoder edit in the historical #905 comparator."""
+    current = """    # Aggregate buckets can intentionally repeat across distinct survey items.
+    # They are outputs, so never use one as a survey spelling (#2654).
+    wave_cols = [c for c in hf.columns
+                 if c not in ('Code', 'Preferred Label', 'FTC Label', 'Aggregate Label')]
+"""
+    previous = "    wave_cols = [c for c in hf.columns if c not in ('Code', 'Preferred Label', 'FTC Label')]\n"
+    if current not in source:
+        assert source.count(previous) == 1
+        return source
+    assert source.count(current) == 1 and previous not in source
+    return source.replace(current, previous, 1)
+
+
 def restore_pre_month_audit(source):
     """Restore pre-#1045 historical date context without repinning digests."""
+    source = _restore_pre_2603_docs(source)
     source = restore_pre_plot_features_2097(source)
     source = restore_pre_labor_gate(source)
     source = _restore_pre_xwalk_clock(source)
+    source = _restore_pre_2654_labels(source)
     if _MONTH_AUDIT_IMPORT not in source:
         return source
     assert source.count(_MONTH_AUDIT_IMPORT) == 1

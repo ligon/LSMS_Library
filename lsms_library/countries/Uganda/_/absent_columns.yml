@@ -1,0 +1,16 @@
+# The two missing fields in 2019-20 reflect the public release (#2631).
+absent_columns:
+  - table: cluster_features
+    waves: ['2019-20']
+    columns: [Latitude, Longitude]
+    status: asked-not-distributed
+    evidence: >-
+      Uganda 2019-20 Questionnaire.pdf requests GPS coordinates on PDF
+      page 2, item 9. The Basic Information Document (unps2019_20_bid.pdf,
+      PDF page 30) confirms household location collection. World Bank
+      release 3902 contains no household or cluster coordinates among
+      its 109 files (Uganda/_/CONTENTS.org, GH #592).
+    reason: >-
+      The released HH/gsec1.dta cover omits item 9. The release includes
+      no separate geovariables file. Plot area measurements cannot locate
+      households or clusters.

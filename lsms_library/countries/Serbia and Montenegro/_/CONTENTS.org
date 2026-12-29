@@ -364,10 +364,14 @@ from the 2007 wave of a different country entry.
 
 The 2002 / 2003 files are Central-European cp1250, read as latin-1 by
 pandas (pre-118).  cp1250 and cp1252 share the code points of =Š Ž š ž=
-(0x8A 0x8E 0x9A 0x9E), so the #805 reader re-decode repairs those:
-=<U+008A>umadija and Pomoravlje= -> =Šumadija and Pomoravlje= in
-=cluster_features.Region= (109 + 53 rows, 2002 / 2003) and =sample.strata=
-(1,661 rows).  It does NOT repair the cp1250 letters that sit above 0x9F
+(0x8A 0x8E 0x9A 0x9E), so the #805 reader re-decode repairs those.
+For example, =<U+008A>= becomes =Š=. The 2002 demography file reads
+=Šumadija and Pomoravlje= (109 clusters)
+and the 2003 file =Šumadija i Pomoravlje= (53). Both carry the same
+territorial code. GH #2600 maps the latter spelling to the former for
+=cluster_features.Region=. The separate incomeconsumption files already
+give =sample.strata= the English conjunction in both rounds (1,661 rows).
+The reader does NOT repair the cp1250 letters that sit above 0x9F
 (=č= = 0xE8 is served as =è=: =Južno-baèki okrug= in the =okrug= value
 labels, which no table serves).  That needs a per-file =encoding: cp1250=
 declaration.
@@ -458,3 +462,11 @@ settlement type.  =tip= supplies =Rural= separately and all 12
 combinations occur in each wave.  The 618 distinct =mesto= values
 in 2002 differ from the report's 621 census rounds.  The reason for
 this difference is unknown.
+
+The demographic files used for =cluster_features.Region= also have
+a field named =stratum= (GH #2619). Its code agrees with the income
+file by =mesto= for all households in both waves. The display names
+for three of the six codes differ between the files even after the
+conjunction adjustment in GH #2600. Matching =sample.strata= to
+=cluster_features.Region= on text would miss 2,343 households in 2002
+and 1,008 in 2003. Use the survey wave and cluster key to join them.

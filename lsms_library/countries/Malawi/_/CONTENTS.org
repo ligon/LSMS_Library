@@ -886,13 +886,37 @@ Served cold: 806 rows, one per EA, all =cs-24-=, no null label.  The projection 
 
 *Sampling area and current location (GH #2085).* A median food price matched on =v= can come from households now living in other districts. On v0.20.0, 1,694 of the 48,067 retained IHPS acquisitions used this price. For 201 of these estimates no contributing purchase household reported the same current district as the recipient. For 46 of the 201, none reported the same current region either. The comparison uses the cover labels in =sample= and cannot establish the market where a purchase took place. The 51 retained EAs remain outside =cluster_features= under R23 a.  [2026-12-20: =food_audit.valuation_support(..., current=...)= now counts this per acquisition; entry "=valuation_support(current=)=: donors by the recipient's current area (GH #2085)" at the end of this file.]
 
-*No coordinates.*  Neither 2024-25 release ships geovariables (0 of 163 files).  =Latitude= / =Longitude= stay required in =_/data_scheme.yml= (not =optional:=, which would disarm them for every wave).  So 2024-25 is served exactly as 2004-05 is:
-- in a request that includes a wave with coordinates, the two columns are NA on its rows, and Site B names both waves (=NullReadWarning=, "100% NULL in wave(s) [2004-05, 2024-25]");
-- at the time of this comparison, requesting =waves=['2024-25']= or =waves=['2004-05']= alone returned only =Region=, =District= and =Rural=, cold and warm. There was no warning (pool runs =mw24r23-lone-base-1= / =-head-1=).
+*Missing coordinates in two waves (GH #2631).* The country scheme
+requires =Latitude= and =Longitude=. Neither 2024–25 release includes
+a geovariables file among the 163 files combined. At the time of the
+GH #1275 comparison, reading either 2004–05 or 2024–25 alone returned
+only =Region=, =District= and =Rural= (cold and warm in runs
+=mw24r23-lone-base-1= and =mw24r23-lone-head-1=). Only a pooled read
+with another wave supplying coordinates included the empty fields
+and warned. Since GH #2471, even a single-wave read includes both
+required fields.
 
-Since GH #2471, either lone round includes the required =Latitude= and
-=Longitude= columns with missing values. =NullReadWarning= names them.
-The survey sources and the set of clusters are unchanged.
+The entries in =_/absent_columns.yml= explain why both columns are
+empty. The reasons differ by wave.
+
+- *2004–05, not-asked.* All 564 IHS2 clusters lack both coordinates.
+  The household and community forms have no question asking for a
+  point. The English DDI and the 52 files in World Bank release 2307
+  provide none. See the GH #592 release check below.
+- *2024–25, asked-not-distributed.* The common household questionnaire
+  =ihps_ihs6_household_questionnaire.pdf= asks for dwelling coordinates
+  on PDF page 2. A search of 3,452 variable names and labels across
+  all 81 IHS6 files in World Bank release 8507 found no household or
+  enumeration area coordinate pair. The GPS references in =ag_mod_c=,
+  =ag_mod_j=, =ag_mod_o2= and =hh_mod_f1= supply no such pair.
+  Both coordinates are missing on all 806 IHS6 rows. The 51 retained
+  panel areas are outside this table under GH #1275.
+
+These four documented absences no longer trigger =NullReadWarning=
+or a strict read error. If either field gains values in one of these
+waves, =AbsentColumnArrivedWarning= flags the entry for review.
+Other waves keep their existing checks, including the nine affected
+2019–20 clusters under GH #1943.
 
 *What the 51 retained EAs get downstream* (cold, the lane's base =27ac106da= against =a64b87c72=; pool runs =mw24r23-build-base-2= / =-head-1=):
 - *Tables with a household index* (=sample=, =household_roster=, =food_acquired=, each with =market='Region'=): =m= is NA on 0 rows, before and after, so the #1424 warning does not fire.  The ruling's =m=NA= does not happen at household grain: =_add_market_index= labels a household from =sample()='s own =Region= first, and =sample= serves every 2024-25 household's cover =region= (the retained ones' current location).
@@ -4508,6 +4532,37 @@ Cost: every Malawi cache hash (26 L2-country, 130 L2-wave), no other
 country, no framework fingerprint.  Tests:
 =tests/test_gh827_malawi_community_units.py=.
 
+** 2019-20 Module CK bills and the linked food comparison (GH #2652)
+
+The price field =ckb= is the bill. In both files use =cka= equal to 1,
+a positive bill and a positive numeric reading of the text =ckc=. The
+kg and gram codes of =ckd= are 1 and 18. Leave the text intact. The
+comparison keeps the two EA lists separate as in #1136 above.
+
+Of 3,638 linked cluster-food cells for the nine foods in #2652 with
+Region and Rural, 16 have a rate per kg at most 1% or at least 100 times
+the median of at least ten other clusters. Each traces to one reading.
+Three low rates with a bill of 1 and the high maize rate overlap #2634.
+The other twelve are six low kg rates and six high gram rates. Reading
+the latter amounts as kg would put five within a factor of two of the
+peer median. This does not establish the unit. The optional
+=diagnostics.suspect_community_prices= check keeps the reported basis.
+
+The separate household comparison depends on what counts as stated
+mass. All six high gram cells have a positive purchase of the same food
+in that EA. Restricting purchases to =Kg=, =Kilogramme= and =Gram=
+leaves one local median. It agrees with the market median, and the
+hypothetical kg rate agrees with both within a factor of two. The two
+G1 files (=hh_g04a=, =hh_g04b=, =hh_g04b_label=, =hh_g05=) and
+=food_acquired()= give the same coverage.
+
+Keeping those six markets fixed and also accepting purchases in
+packages whose labels state a mass gives three more local medians.
+All four agree with the peer median and two hypothetical kg rates
+agree with both, reproducing #2652. This comparison reads the stated
+mass with =quantity_audit._stated_masses=. It uses no volume conversion
+or inferred weights. Household purchases do not select market cells.
+
 * plot_features (GH #167)
 
 Lasting plot-level characteristics.  Schema: =(t, i, plot_id)= index;
@@ -5127,6 +5182,46 @@ In 2010-11 all 12,271 =strata= values agree with =District=. Both come
 from =hh_a01= with 1,149 spelling changes. Treat that geography as a proxy.
 The panel's separate region and residence strata are described above.
 
+** District names across the IHS2 and IHS3 city split (GH #2615, #2619)
+
+Both =sample= and =cluster_features= shorten the IHS2 =sec_a.dta= field
+=dist= through the =district= table in =_/categorical_mapping.org=.
+Its slash labels include the city in each of Blantyre, Lilongwe, Mzimba
+and Zomba. The corresponding cities are Blantyre City, Lilongwe City,
+Mzuzu City and Zomba City. In IHS3 the full-sample cover's =hh_a01=
+names the cities separately. It also supplies =Region= through the
+district lookup in both =2010-11/_/data_info.yml= blocks. The same
+bare district spelling therefore covers a different area in these
+rounds. Keep the IHS2 stratum distinction above and the IHPS 2016
+Lilongwe City spelling documented under #1577.
+
+| Wave    | Clusters under the bare names | Clusters under the city names |
+|---------+-------------------------------+-------------------------------|
+| 2004-05 |          180 including cities |                             0 |
+| 2010-11 |          108 excluding cities |                           108 |
+
+#+begin_src python
+import lsms_library as ll
+
+areas = ll.Feature("cluster_features")(["Malawi"])
+keys = ["country", "t", "Region", "District"]
+by_area = areas.groupby(keys, observed=True, dropna=False).size()
+assert by_area.sum() == len(areas)
+#+end_src
+
+In 2013-14 both tables have complete labels, yet =sample= has 31
+districts and =cluster_features= has 30. The panel keeps the baseline
+EA key. The projection gives priority to households classified as
+stayers (GH #1260), so it need not cover every interview district.
+In mixed waves check =SampleComponent=. The IHPS 2016 cover gives
+baseline Region and District, while the 2013, 2019 and 2024 panels
+report current labels.
+
+The =geography= entries in =_/sampling.yml= also describe changes in
+coverage. IHS4 adds Likoma. IHS6 includes the separate Dzaleka Camp
+frame, accounting for 24 clusters. In 2024-25 the clusters cover IHS6
+alone. Neither addition redefines the earlier city split.
+
 ** Strata
 
 *** Which label reaches =sample().strata= (GH #1577, checked 2026-12-27)
@@ -5685,6 +5780,44 @@ Development (=8a8278a2a=) -> this change, cold:
   so the IHS5 cross-sectional =i= was the bare 12-digit =case_id=.  =df_main=
   and =df_geo= spelled it identically, so the join was exact, and panel ids
   (=NNNN-NNN=) could not collide with it.  Both now spell =mapping: cs_i=.
+
+*** Staff-code warnings on the 2016-17 and 2019-20 covers (GH #2629)
+
+The =RuntimeWarning= “Issue with categorical mapping” on a cold
+=cluster_features= read of these covers concerns supervisor and
+enumerator codes. The panel fields are =hh_a22=, =hh_a23=, =hh_a37= and
+=hh_a40=. The cross-sections have the first two. Each missing dictionary
+was referenced by its field's own name. Paths below start in the wave's
+=Data/= directory.
+
+| Wave    | Cover                               |   Rows | Staff value-label sets               |
+|---------+-------------------------------------+--------+--------------------------------------|
+| 2016-17 | =Panel/hh_mod_a_filt_16.dta=        |  2,508 | All four referenced, all four absent |
+| 2016-17 | =Cross_Sectional/hh_mod_a_filt.dta= | 12,447 | Neither field references a set       |
+| 2019-20 | =Panel/hh_mod_a_filt_19.dta=        |  3,178 | All four referenced, all four absent |
+| 2019-20 | =Cross_Sectional/hh_mod_a_filt.dta= | 11,434 | Both referenced, both absent         |
+
+On all four covers the numeric staff answers and missing positions agree
+row for row with categorical conversion on and off. On these files,
+=get_dataframe= calls =from_dta= on the whole file before selecting
+=columns= (GH #2030). Even a geography-only projection can warn. The warning
+names the field and omits the source and wave. It remains enabled.
+
+With pandas 3.0.6 and the warning filter set to =always=, the cold
+=Feature('cluster_features')(['Malawi'])= returned 4,042 rows across six
+waves and ten such warnings (3, 3, 2, 2 in field order). A warm cache hit
+gave no staff warning. The “18 categorical warning records” elsewhere in
+these notes were measured on =sample=.
+
+The cluster key comes from =ea_id= (prefixed on the cross-section).
+=region=, =district= and =reside= supply =Region=, =District= and =Rural=.
+For each panel EA, all three served labels matched a single eligible
+household's answers. Eligible households disagreed on =Rural= in 3 EAs
+in 2016-17. In 2019-20 they disagreed on =District= in 37 EAs and on
+=Rural= in 16. As recorded under GH #1260 and corrected under GH #2291,
+a recorded zero in 2019-20 means under about 5 km. Stayers come first
+and the first of the most complete rows supplies the labels. The check
+established a match without replaying that tie order.
 
 *** GH #1277: 2016-17's =Data/Panel/= is 3819's re-release of IHPS 2016, not 2939
 

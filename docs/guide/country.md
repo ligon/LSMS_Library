@@ -67,11 +67,20 @@ An explicit `assets(labels='Aggregate')` request sums only the supplied
 raises `KeyError`. If the column is present but a group has no reported
 values, its total stays missing.
 
-The strict check also applies to tables a calculation reads. For
-example, with strict reads enabled, valuing total food acquisition
-at median prices can stop at missing cluster coordinates in Uganda
-(2019–20). An earlier failure in a related table,
-such as the all-round sample used to supply `v`, can surface first.
+Strict reads also check the tables a calculation uses. For example,
+valuing food at median prices can reveal a missing field in a cluster
+table. An error in a related table, such as the all-wave `sample()`
+that supplies `v`, can surface first.
+
+With `LSMS_READ_STRICT=1`,
+`ll.Country("CotedIvoire").cluster_features(waves=["1985-86"])`
+raises `NullReadError`. The released files lack coordinates and it is
+unclear whether the survey asked for them.
+`ll.Country("Uganda").cluster_features(waves=["2019-20"])`
+returns both coordinate columns with missing values. The questionnaire
+asked for coordinates and the release omitted them. Malawi's 2024–25
+cross-section has the same documented gap. Its 2004–05 forms omitted
+the question.
 
 For a script to omit a required column, its country must list the affected
 rounds and the reason in `_/absent_columns.yml`. An unlisted omission
@@ -94,12 +103,24 @@ include an empty optional column supplied by a different wave.
 
 ### Adding a Market Index
 
-For demand-system estimation, add a region-level market identifier:
+For demand estimation, `market='Region'` adds an index level `m`.
 
 ```python
 food = uga.food_expenditures(market='Region')
-# Index now includes level `m` derived from cluster_features
 ```
+
+On a household table, the library uses the household's `sample.Region`
+first. If that label is missing, it looks up `cluster_features.Region`
+for the same wave and cluster. A cluster table uses the cluster label
+directly. For interview residence, check the household’s recorded
+location where the survey provides it.
+
+The meaning of `Region` can change within a country. In Côte d’Ivoire,
+`sample(market="Region")` uses five urban and rural domains in 1985–89
+and 33 administrative areas in 2018–19 and 2021–22. See
+[Reading Region and District by wave](feature.md#reading-region-and-district-by-wave)
+for the source fields, grouping examples and the case where a cluster
+label differs from a household’s answer.
 
 ### Which asset ages need review?
 

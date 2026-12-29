@@ -152,6 +152,14 @@ is not their own.  Under =v: (ED, SN)= with the mode reducer the residual is
 All six figures re-measured end-to-end 2026-08-20, and the *value* half is
 pinned by =test_cluster_attributes_are_the_households_own=.
 
+For grouping (GH #2619), read the cover's =RGN= as the administrative
+region in =gy92info.pdf= ¶29. The interpretation of ¶28 discussed below
+does not establish a crosswalk to =STNO= (stratum). The corrected
+=SECTOR= labels describe residence (GH #2572). The district number
+participates in =v=, but =1992/_/data_info.yml= supplies no =District=
+column. Interior regions remain in scope subject to the timing in
+¶¶32 and 38.
+
 ** sample — weight is a LOOKUP, not a spine
 =WEIGHT.dta= is the 616-ED *national sampling frame*.  The framework merges
 sub-dfs with =how='outer'=, so the 488 frame EDs that were never surveyed used to
@@ -198,17 +206,13 @@ with 100% value agreement.
   available (see the gaps table below).  Recorded rather than guessed.  It
   affects ~7% of asset households and is *identical before and after* the #323
   fix — that fix changed only which rows fall in each group, not the reducer.
-- *"Makefile not found ... Unable to generate required data" is EXPECTED here,
-  and is not a failure.*  Guyana declares two =materialize: make= tables
-  (=assets=, =interview_date=) but ships *no* =_/Makefile=.
-  =Country.run_make_target= warns and returns an empty frame when the country
-  Makefile is missing; the dynamic script dispatch then builds both tables
-  anyway — =_/assets.py= at the country level and =1992/_/interview_date.py= at
-  the wave level.  Observed on every cold build, on =development= as well as
-  after the GH #323 fix, with the correct row counts delivered both times
-  (=interview_date= 1,502 before / 1,807 after).  Do not chase it as a
-  regression; if it is ever worth silencing, that is a framework question, not
-  a Guyana one.
+- *The two scripts have different scopes.*  Guyana declares two
+  =materialize: make= tables but ships no =_/Makefile=. At #323, cold
+  builds warned about that missing file even when the scripts succeeded
+  (=interview_date= 1,502 before the fix and 1,807 after). Since #2625
+  the Country loader can try the wave script =1992/_/interview_date.py=
+  without the premature warning. The change to that probe does not
+  cover the country script =_/assets.py=.
 - =EDUCN.dta= has 7,691 rows but =HS= (highest school) is NaN for 3,058 of them;
   those rows carry no education value and do not survive into
   =individual_education= (hence 4,633, not 7,691).  This is unrelated to #323.

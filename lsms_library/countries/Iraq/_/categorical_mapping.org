@@ -65,3 +65,28 @@ also collapses the case-variance.
 | brick              | Bricks          |
 | Other              | Other           |
 | other              | Other           |
+
+* Region (GH #2598)
+
+For 17 codes only the case of the label changes. Keep mosul and NAINAWA distinct.
+
+#+name: Region
+| Original Label | Preferred Label |
+|----------------+-----------------|
+| anbar          | ANBAR           |
+| babylon        | BABYLON         |
+| baghdad        | BAGHDAD         |
+| basrah         | BASRAH          |
+| diyala         | DIYALA          |
+| duhok          | DUHOK           |
+| erbil          | ERBIL           |
+| kerbela        | KERBELA         |
+| kirkuk         | KIRKUK          |
+| maysan         | MAYSAN          |
+| muthanna       | MUTHANNA        |
+| najaf          | NAJAF           |
+| qadisiya       | QADISIYA        |
+| salah al-deen  | SALAH AL-DEEN   |
+| sulaimaniya    | SULAIMANIYA     |
+| thi-qar        | THI-QAR         |
+| wasit          | WASIT           |

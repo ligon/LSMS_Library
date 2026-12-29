@@ -1,7 +1,7 @@
 # GH #1577. The sample scripts read one person file per year.
 Sampling:
   '2022Q1':
-    served_strata: &ahies2022
+    served_strata:
       holds: constructed
       derivation: 'GhanaAHIES::sample::region-locality-stratum'
       source_type: derived-from-data
@@ -11,14 +11,185 @@ Sampling:
         2022 AHIES Q1-Q4_Rev_20250827.dta. _/ghanaahies.py build_sample
         joins their value labels for each household and quarter.
         _/derivations.yml records the rule and its inputs.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of the sampled enumeration area on the 2021 census frame.
+            The person file gives the region label for each quarter.
+          source: 2022/Data/2022 AHIES Q1-Q4_Rev_20250827.dta, region by cluster and quarter
+          parents: []
+          comparability: first
+          note: The household sample combines region and locality in its constructed stratum.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2022/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            District, municipality or metropolitan area containing the sampled enumeration
+            area on the 2021 census frame. The library strips padding from the regdist value
+            label.
+          source: 2022/Data/2022 AHIES Q1-Q4_Rev_20250827.dta, regdist by cluster and quarter
+          parents: []
+          comparability: first
+          note: >-
+            Each observed district name falls in one region within the quarter. No
+            cross-wave boundary correspondence is implied.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2022/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+
   '2022Q2':
-    served_strata: *ahies2022
+    served_strata:
+      holds: constructed
+      derivation: 'GhanaAHIES::sample::region-locality-stratum'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2022/_/sample.py reads region and urbrur from
+        2022 AHIES Q1-Q4_Rev_20250827.dta. _/ghanaahies.py build_sample
+        joins their value labels for each household and quarter.
+        _/derivations.yml records the rule and its inputs.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of the sampled enumeration area on the 2021 census frame.
+            The person file gives the region label for each quarter.
+          source: 2022/Data/2022 AHIES Q1-Q4_Rev_20250827.dta, region by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: The household sample combines region and locality in its constructed stratum.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2022/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            District, municipality or metropolitan area containing the sampled enumeration
+            area on the 2021 census frame. The library strips padding from the regdist value
+            label.
+          source: 2022/Data/2022 AHIES Q1-Q4_Rev_20250827.dta, regdist by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: >-
+            Each observed district name falls in one region within the quarter. No
+            cross-wave boundary correspondence is implied.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2022/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+
   '2022Q3':
-    served_strata: *ahies2022
+    served_strata:
+      holds: constructed
+      derivation: 'GhanaAHIES::sample::region-locality-stratum'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2022/_/sample.py reads region and urbrur from
+        2022 AHIES Q1-Q4_Rev_20250827.dta. _/ghanaahies.py build_sample
+        joins their value labels for each household and quarter.
+        _/derivations.yml records the rule and its inputs.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of the sampled enumeration area on the 2021 census frame.
+            The person file gives the region label for each quarter.
+          source: 2022/Data/2022 AHIES Q1-Q4_Rev_20250827.dta, region by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: The household sample combines region and locality in its constructed stratum.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2022/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            District, municipality or metropolitan area containing the sampled enumeration
+            area on the 2021 census frame. The library strips padding from the regdist value
+            label.
+          source: 2022/Data/2022 AHIES Q1-Q4_Rev_20250827.dta, regdist by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: >-
+            Each observed district name falls in one region within the quarter. No
+            cross-wave boundary correspondence is implied.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2022/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+
   '2022Q4':
-    served_strata: *ahies2022
+    served_strata:
+      holds: constructed
+      derivation: 'GhanaAHIES::sample::region-locality-stratum'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2022/_/sample.py reads region and urbrur from
+        2022 AHIES Q1-Q4_Rev_20250827.dta. _/ghanaahies.py build_sample
+        joins their value labels for each household and quarter.
+        _/derivations.yml records the rule and its inputs.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of the sampled enumeration area on the 2021 census frame.
+            The person file gives the region label for each quarter.
+          source: 2022/Data/2022 AHIES Q1-Q4_Rev_20250827.dta, region by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: The household sample combines region and locality in its constructed stratum.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2022/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            District, municipality or metropolitan area containing the sampled enumeration
+            area on the 2021 census frame. The library strips padding from the regdist value
+            label.
+          source: 2022/Data/2022 AHIES Q1-Q4_Rev_20250827.dta, regdist by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: >-
+            Each observed district name falls in one region within the quarter. No
+            cross-wave boundary correspondence is implied.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2022/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+
   '2023Q1':
-    served_strata: &ahies2023
+    served_strata:
       holds: constructed
       derivation: 'GhanaAHIES::sample::region-locality-stratum'
       source_type: derived-from-data
@@ -28,14 +199,185 @@ Sampling:
         2023 AHIES Q1-Q4_Rev_20250827.dta. _/ghanaahies.py build_sample
         joins their value labels for each household and quarter.
         _/derivations.yml records the rule and its inputs.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of the sampled enumeration area on the 2021 census frame.
+            The person file gives the region label for each quarter.
+          source: 2023/Data/2023 AHIES Q1-Q4_Rev_20250827.dta, region by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: The household sample combines region and locality in its constructed stratum.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2023/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            District, municipality or metropolitan area containing the sampled enumeration
+            area on the 2021 census frame. The library strips padding from the regdist value
+            label.
+          source: 2023/Data/2023 AHIES Q1-Q4_Rev_20250827.dta, regdist by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: >-
+            Each observed district name falls in one region within the quarter. No
+            cross-wave boundary correspondence is implied.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2023/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+
   '2023Q2':
-    served_strata: *ahies2023
+    served_strata:
+      holds: constructed
+      derivation: 'GhanaAHIES::sample::region-locality-stratum'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2023/_/sample.py reads region and urbrur from
+        2023 AHIES Q1-Q4_Rev_20250827.dta. _/ghanaahies.py build_sample
+        joins their value labels for each household and quarter.
+        _/derivations.yml records the rule and its inputs.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of the sampled enumeration area on the 2021 census frame.
+            The person file gives the region label for each quarter.
+          source: 2023/Data/2023 AHIES Q1-Q4_Rev_20250827.dta, region by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: The household sample combines region and locality in its constructed stratum.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2023/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            District, municipality or metropolitan area containing the sampled enumeration
+            area on the 2021 census frame. The library strips padding from the regdist value
+            label.
+          source: 2023/Data/2023 AHIES Q1-Q4_Rev_20250827.dta, regdist by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: >-
+            Each observed district name falls in one region within the quarter. No
+            cross-wave boundary correspondence is implied.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2023/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+
   '2023Q3':
-    served_strata: *ahies2023
+    served_strata:
+      holds: constructed
+      derivation: 'GhanaAHIES::sample::region-locality-stratum'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2023/_/sample.py reads region and urbrur from
+        2023 AHIES Q1-Q4_Rev_20250827.dta. _/ghanaahies.py build_sample
+        joins their value labels for each household and quarter.
+        _/derivations.yml records the rule and its inputs.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of the sampled enumeration area on the 2021 census frame.
+            The person file gives the region label for each quarter.
+          source: 2023/Data/2023 AHIES Q1-Q4_Rev_20250827.dta, region by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: The household sample combines region and locality in its constructed stratum.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2023/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            District, municipality or metropolitan area containing the sampled enumeration
+            area on the 2021 census frame. The library strips padding from the regdist value
+            label.
+          source: 2023/Data/2023 AHIES Q1-Q4_Rev_20250827.dta, regdist by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: >-
+            Each observed district name falls in one region within the quarter. No
+            cross-wave boundary correspondence is implied.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2023/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+
   '2023Q4':
-    served_strata: *ahies2023
+    served_strata:
+      holds: constructed
+      derivation: 'GhanaAHIES::sample::region-locality-stratum'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2023/_/sample.py reads region and urbrur from
+        2023 AHIES Q1-Q4_Rev_20250827.dta. _/ghanaahies.py build_sample
+        joins their value labels for each household and quarter.
+        _/derivations.yml records the rule and its inputs.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of the sampled enumeration area on the 2021 census frame.
+            The person file gives the region label for each quarter.
+          source: 2023/Data/2023 AHIES Q1-Q4_Rev_20250827.dta, region by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: The household sample combines region and locality in its constructed stratum.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2023/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            District, municipality or metropolitan area containing the sampled enumeration
+            area on the 2021 census frame. The library strips padding from the regdist value
+            label.
+          source: 2023/Data/2023 AHIES Q1-Q4_Rev_20250827.dta, regdist by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: >-
+            Each observed district name falls in one region within the quarter. No
+            cross-wave boundary correspondence is implied.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2023/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+
   '2024Q1':
-    served_strata: &ahies2024
+    served_strata:
       holds: constructed
       derivation: 'GhanaAHIES::sample::region-locality-stratum'
       source_type: derived-from-data
@@ -45,9 +387,179 @@ Sampling:
         2024 AHIES Q1-Q4_20250827.dta. _/ghanaahies.py build_sample
         joins their value labels for each household and quarter.
         _/derivations.yml records the rule and its inputs.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of the sampled enumeration area on the 2021 census frame.
+            The person file gives the region label for each quarter.
+          source: 2024/Data/2024 AHIES Q1-Q4_20250827.dta, region by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: The household sample combines region and locality in its constructed stratum.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2024/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            District, municipality or metropolitan area containing the sampled enumeration
+            area on the 2021 census frame. The library strips padding from the regdist value
+            label.
+          source: 2024/Data/2024 AHIES Q1-Q4_20250827.dta, regdist by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: >-
+            Each observed district name falls in one region within the quarter. No
+            cross-wave boundary correspondence is implied.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2024/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+
   '2024Q2':
-    served_strata: *ahies2024
+    served_strata:
+      holds: constructed
+      derivation: 'GhanaAHIES::sample::region-locality-stratum'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2024/_/sample.py reads region and urbrur from
+        2024 AHIES Q1-Q4_20250827.dta. _/ghanaahies.py build_sample
+        joins their value labels for each household and quarter.
+        _/derivations.yml records the rule and its inputs.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of the sampled enumeration area on the 2021 census frame.
+            The person file gives the region label for each quarter.
+          source: 2024/Data/2024 AHIES Q1-Q4_20250827.dta, region by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: The household sample combines region and locality in its constructed stratum.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2024/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            District, municipality or metropolitan area containing the sampled enumeration
+            area on the 2021 census frame. The library strips padding from the regdist value
+            label.
+          source: 2024/Data/2024 AHIES Q1-Q4_20250827.dta, regdist by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: >-
+            Each observed district name falls in one region within the quarter. No
+            cross-wave boundary correspondence is implied.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2024/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+
   '2024Q3':
-    served_strata: *ahies2024
+    served_strata:
+      holds: constructed
+      derivation: 'GhanaAHIES::sample::region-locality-stratum'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2024/_/sample.py reads region and urbrur from
+        2024 AHIES Q1-Q4_20250827.dta. _/ghanaahies.py build_sample
+        joins their value labels for each household and quarter.
+        _/derivations.yml records the rule and its inputs.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of the sampled enumeration area on the 2021 census frame.
+            The person file gives the region label for each quarter.
+          source: 2024/Data/2024 AHIES Q1-Q4_20250827.dta, region by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: The household sample combines region and locality in its constructed stratum.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2024/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            District, municipality or metropolitan area containing the sampled enumeration
+            area on the 2021 census frame. The library strips padding from the regdist value
+            label.
+          source: 2024/Data/2024 AHIES Q1-Q4_20250827.dta, regdist by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: >-
+            Each observed district name falls in one region within the quarter. No
+            cross-wave boundary correspondence is implied.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2024/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+
   '2024Q4':
-    served_strata: *ahies2024
+    served_strata:
+      holds: constructed
+      derivation: 'GhanaAHIES::sample::region-locality-stratum'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2024/_/sample.py reads region and urbrur from
+        2024 AHIES Q1-Q4_20250827.dta. _/ghanaahies.py build_sample
+        joins their value labels for each household and quarter.
+        _/derivations.yml records the rule and its inputs.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of the sampled enumeration area on the 2021 census frame.
+            The person file gives the region label for each quarter.
+          source: 2024/Data/2024 AHIES Q1-Q4_20250827.dta, region by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: The household sample combines region and locality in its constructed stratum.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2024/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            District, municipality or metropolitan area containing the sampled enumeration
+            area on the 2021 census frame. The library strips padding from the regdist value
+            label.
+          source: 2024/Data/2024 AHIES Q1-Q4_20250827.dta, regdist by cluster and quarter
+          parents: []
+          comparability: same-definition
+          note: >-
+            Each observed district name falls in one region within the quarter. No
+            cross-wave boundary correspondence is implied.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2024/_/cluster_features.py and _/ghanaahies.py build_cluster_features check the
+            person file by cluster and quarter. See _/CONTENTS.org, Cluster features.

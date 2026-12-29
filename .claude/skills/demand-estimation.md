@@ -99,12 +99,16 @@ unsupported countries with a warning and `attrs['labels_unavailable']`.
 
 `cfe.Regression` requires data indexed by `(i, t, m, j)` for
 expenditures and `(i, t, m)` for household characteristics, where `m`
-identifies a market (price regime).  The `market=` parameter names a
-column from `cluster_features` (e.g. `'Region'`, `'District'`) to use
-as `m`.
+identifies a market (price regime). Use the same `market=` for both inputs.
+Check the sampling geography on `sample` and `cluster_features` before
+choosing `'Region'` or `'District'`. A district name can recur in several
+regions, and a small market can have very few observations.
 
-The analyst must choose: `Region` gives coarser markets with more
-households per cell; `District` is finer but may have thin cells.
+For Tanzania, `'ResidenceRegion'` and `'ResidenceDistrict'` select current
+residence after the first round. Both use the sampled place in 2008–09.
+The residence district market pairs region and district in every round.
+Check missing markets on both inputs before fitting. See the
+[residence example](../../docs/guide/household-residence.md).
 
 ## Derived tables
 

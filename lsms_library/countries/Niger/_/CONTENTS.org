@@ -806,7 +806,9 @@ this lowercase pair to =niger.i= would select the EHCVM namespace.
 All 109 cover-only keys have both visits and annual food lines. They
 appear in =sample()= and have no =consumption= row. The annual
 items omit the 999,995 XOF wheat-flour purchase in GH #2025. That
-omission cannot settle the raw response.
+omission, checked against all other positive amounts, supports the
+inferred missing payment documented below. The raw response remains
+available through =derivation_inputs=.
 
 In 2014 the released keys agree between the welfare, annual household
 (=ECVMA2014_P1P2_ConsoMen=) and annual item files. The DDI PDF p. 14
@@ -2523,11 +2525,12 @@ Measured 2026-10-23 on a cold build at development =9a0ed5f3c=, through
 =sample()= / =cluster_features()= (Region compared on the served labels):
 
 - *2011-12 -> 2014-15.*  3,529 of 3,529 crosswalk-linked households keep =v=
-  (270 one-to-one pairs); Region and Rural agree 270/270.  =District= agrees
-  on only 78 of 270, and that is a *column-definition change, not a cluster
-  fact*: 2011-12 =cluster_features.District= is =strate= (the sampling
-  stratum, 25 labels such as "Agadez pastorale"), 2014-15's is =MS00Q11= (a
-  department).  Do not compare District across this boundary.  The one shared
+  (270 one-to-one pairs). Region and Rural agree 270/270. At that revision
+  only 78 =District= labels agreed because 2011-12 used =strate= (25
+  sampling categories) and 2014-15 used =MS00Q11= (department).
+  Since GH #2596, both waves use the first cover's department and the
+  labels agree on all 270 design clusters. See the source check below.
+  The one shared
   =i= that "changes" =v= is the ='20012'= namespace collision recorded under
   GH #679 above.  Movers and split-offs keep their 2011 grappe as =v=.
 - *2014-15 -> 2018-19.*  267 ids occur in both; on them Region agrees for 27
@@ -2544,6 +2547,38 @@ Measured 2026-10-23 on a cold build at development =9a0ed5f3c=, through
   for 4,589 of 4,589 households that carry them (as =panel_ids.py= says);
   Region and District agree 476/476 on the shared ids, Rural 473/476, and all
   465 with coordinates on both sides lie within 5 km.
+
+*ECVMA departments and sampling strata (GH #2596).* In 2011-12 the
+first household cover (=ecvmasection00_p1.dta=) gives region
+(=ms00q10=), department (=ms00q11=) and settlement type (=ms00q15=).
+The two language editions agree on the codes. Each field is constant
+within each of the 270 grappes across all 3,968 household covers.
+The 97 grappes marked =communauté urbaine= also have =Urbain= in
+=ecvmamen_p1.dta=. Grouping them with the 34 other urban grappes
+preserves every settlement label.
+
+The Org mapping uses the corresponding ECVMA-II code labels. For
+example, code 34 carries an editorial date after Gaya in both surveys
+and code 81 reads =niamey1= in 2011-12. The display names are Gaya
+and Niamey. Do not extend the agreement on ECVMA clusters to the
+later EHCVM survey or to the current residence of every mover.
+
+Use =sample().strata= to recover the 25 occupied sampling categories.
+They agree with Table 4 of the survey guide. Its prose counts 26
+strata and the data dictionary lists 27 labels (see GH #812).
+Twenty strata cover several departments and 26 departments span several
+strata. Using =market="District"= now groups 3,968 households into
+35 departments. The label changes on 192 grappes covering 3,051
+households. Reported expenditures are unaffected. District-based
+price estimates may change when the comparison group changes.
+
+For =crop_expenditures=, both groupings price the same 5,563 of
+9,149 uses in 2011-12. With departments, 451 estimated seed values
+rise and 483 fall across 711 households. Of the 934 changes, 521
+still use district prices, 266 switch from district to region and
+147 switch from region to district. The total falls from 25,962,303
+to 25,661,146 FCFA. The 3,370 purchase rows still carry 36,071,855
+FCFA in payments. No recorded payment changes.
 
 *Two things the measurement surfaced that this file did not record:*
 
@@ -2567,8 +2602,11 @@ Measured 2026-10-23 on a cold build at development =9a0ed5f3c=, through
    linkage-coverage fact, not an id collision: no "Ménage non-panel"
    household's =(grappe, menage)= occurs in 2018-19.
 
-*Cache*: none.  =sampling.yml= is not a build input (=.yml= is outside
-=_BUILD_INPUT_SUFFIXES=) and =CONTENTS.org= is excluded as documentation.
+*Cache for GH #1247.*  The sampling metadata alone left the cache
+unchanged.  =sampling.yml= is outside =_BUILD_INPUT_SUFFIXES= and
+=CONTENTS.org= is excluded as documentation.  The department correction
+in GH #2596 changes both =data_info.yml= and =categorical_mapping.org=,
+which enter the build hashes.
 
 * plot_inputs: distinct native input slots on the declared key (GH #1123, 2026-10-23)
 
@@ -6258,8 +6296,10 @@ recall (=visit= 1), whichever half of the sample its =vague= identifies.
 - Items 808–825 are prepared dishes and beverages with amount fields
   only. They explain all 12,838 positive purchases without a positive
   raw quantity. Keep their amounts, null quantities and =Unknown= units
-  (#842). A further 149 bills survive the quantity masks below. Missing
-  units do not identify a common physical quantity.
+  (#842). A further 150 bills survive the quantity masks below,
+  including one more P2 purchase since #2161. This gives 12,988
+  positive purchase amounts without quantities across both waves.
+  Missing units do not identify a common physical quantity.
 - Use 2011 =hid= (100 × grappe + menage) and all three of 2014
   =GRAPPE, MENAGE, EXTENSION= (#679). The 2014 extension separates
   split-offs. Read the passage number itself. 2011 P2 labels 2 with
@@ -6274,14 +6314,16 @@ recall (=visit= 1), whichever half of the sample its =vague= identifies.
 
 ** Passage coverage and value reconciliation
 
-Unweighted, before any period scaling. “Missing” counts 03c, 04c, 05c
-codes respectively. The three amount columns sum the retained answers.
+Unweighted, before any period scaling. “Missing” counts the exact 03c,
+04c and 05c codes respectively. “Kept” counts positive 03c payments
+after those exclusions and the separate flour inference. The three
+amount columns sum the served values, including both corrections below.
 
 | Wave    | Visit | 125-item grids | Positive 03c raw | Kept | Missing  | Purchased | Produced |  In kind |
 |---------+-------+----------------+------------------+------+----------+-----------+----------+----------|
-| 2011-12 |     1 |           3968 |            73659 |73653 | 6/5/1    |  70426630 |  7597655 |  3051515 |
+| 2011-12 |     1 |           3968 |            73659 |73652 | 6/5/1    |  69426635 |  7597655 |  3051515 |
 | 2011-12 |     2 |           3968 |            80916 |80870 | 46/43/43 |  63493740 | 11705655 |  3959890 |
-| 2014-15 |     1 |           3617 |            64247 |64245 | 2/1/0    |  56411875 | 28073775 |  2916610 |
+| 2014-15 |     1 |           3617 |            64247 |64245 | 2/1/0    |  56411875 | 16074375 |  2916610 |
 | 2014-15 |     2 |           3143 |            66073 |66073 | 0/0/0    |  59161885 |  7252675 |  1174135 |
 
 All positive answers have 02 = Yes. The 3,143 P2 grids in 2014-15 are
@@ -6295,8 +6337,10 @@ Of households with any positive purchase, 10 of 3,966 in 2011-12 and
 bound on missed asks since no purchases can also mean no positive line.
 Counting any nonzero value across all three sources instead, the
 #851 expenditure shortfall is 0 of 3,968 and 474 of 3,617. In 2014-15
-the weekly sum on that all-source basis is 5.68% below the sum from
-dividing each household's reports by its observed passage count.
+the weekly sum on that all-source basis is 6.12% below the sum from
+dividing each household's reports by its observed passage count
+(71,495,777.50 against 76,160,562.50 XOF). With the original
+bean valuation the difference was 5.68%.
 
 ** Exact exclusions and unresolved reports (GH #1983)
 
@@ -6316,9 +6360,12 @@ dividing each household's reports by its observed passage count.
   with peer medians of 1–7 in the same wave, item, unit and source.
   None has a positive ordinary value above 750 XOF. 2011 P2 labels
   99,999 =non déclaré= on all three quantity fields (92/54/48 cases).
-  Also mask 999 in that passage only when the same source has unit 99
-  (70/0/1 cases). Keep both 999s in known units. The #865 harvest
-  discussion of coincident unit codes cannot be assumed for food.
+  Under the later #2161 decision, P2 masks every purchase count of
+  999 (71 cases), including one in a known unit. Keep its bill. Only
+  P2 own production and gifts still require unit 99 to mask 999
+  (0/1 cases). The P1 purchase of 999 grams keeps its quantity.
+  The #865 harvest discussion of coincident unit codes cannot be
+  assumed for food.
 - Mask 999,999 XOF in 2011 P1, 9,999,999 in P2, and 99,999,999 in
   2014 P1 03C and 04C only. The affected fields are Stata long integers.
   These 147 exact amounts do not appear on their matching product,
@@ -6326,40 +6373,114 @@ dividing each household's reports by its observed passage count.
   missing quantity code too. Preserve the 11 remaining quantities.
   Keep zeros paired with a positive count. The raw fields remain
   available via =local_tools.get_dataframe(..., convert_categoricals=False, missing_codes=False)=.
-- The build warns and retains a 2011 P1 wheat flour purchase of
-  999,995 XOF (absent from the annual file, GH #2025) and a 2014 P1
-  dry beans own-production value of 12,000,000 XOF (GH #2026).
-  The latter is 42.7% of that passage’s own-production value.
-  Its annual counterpart is 15,642.86
-  XOF, equivalent to 600 XOF at the usual annualization factor 365/14.
-  Those annual files contain adjustments and are no substitute for
-  the raw answers. Neither discrepancy establishes a missing code.
+
+** Two first-passage food amounts (GH #2025 and #2026)
+
+The following two =Expenditure= entries are inferences. Both keep the
+reported quantity, unit and visit. To inspect the original forms, pass
+the row's =Derivation= key to =Country("Niger").derivation_inputs=.
+This returns the native amount, product, count, unit and passage with
+the same household key as the served row. Neither amount has an
+explicit missing label or a documented correction in the source.
+
+- In 2011-12 one purchase of two heaps (=Tas=, unit 13) of wheat
+  flour (704) has =ms13q03c= of 999,995 XOF. It is absent from
+  =ECVMA2011_P1P2_Conso.dta=, as are all 144 six- and seven-nine
+  money codes. Each of the other 173,855 positive amounts has an
+  annual match across the two passages. All 79 other first-passage
+  flour bills reproduce the annual values at file precision. This
+  supports a missing payment for the single line. Its key is
+  =Niger::food_acquired::flour-payment-missing=. The amount was
+  1.42% of the first passage's 70,426,630 XOF in purchases.
+  Both purchase and total spending fall by 999,995 XOF.
+- In 2014-15 one tiya (unit 2) of own-produced dry beans (731)
+  has =MS12Q04C= of 12,000,000 XOF, 42.7% of the original first
+  passage's 28,073,775 XOF in own production. The matching annual
+  item is 15,642.857421875 XOF. At single precision this equals
+  600 × 365/14. All 393 other first-passage values for this item,
+  unit and source reproduce their annual amounts at that precision.
+  Eight other one-tiya reports in the same cluster range from 250
+  to 1,050 XOF with a median of 650. Serve 600 XOF under
+  =Niger::food_acquired::beans-own-value=. This reduces
+  =basis='total'= by 11,999,400 XOF. Purchases are unchanged.
+
+Check =depan= on the full household key (including =EXTENSION= in
+2014), =passage=, =codpr= and =modep= (1 for purchases, 2 for own
+production). Count matches before summing. Joining to the welfare
+sample first would lose 109 households in 2011. Deduplicating
+annual items would change four household totals in 2014 (#2585).
+The two surveys ask about the last seven days on each of two visits.
+The [[https://stat-niger.org/wp-content/uploads/2020/06/Profil_Pauvrete_2011_ECVMA.pdf#page=10][2011 poverty profile, p. 10]] explains the 182.5/7 multiplier.
+The 2014 comparison independently checks the same ratio.
+
+Using all four rounds, comparing each change with the original inputs
+left all other valuations intact under =median_price=,
+=purchase_gap_median= and the ordered combination of =own_price=,
+=median_price= and =purchase_gap_median=. The first-passage flour
+amount remains blank under those alternatives.
+
+- Even on the full 2014 key, a positive source amount can have zero,
+  one or several annual matches. P1 has two unmatched amounts and
+  no multiple matches. The beans have one match. In P2, 344 amounts
+  have no match (271/31/42 for 03/04/05), 69,424 have one and 667
+  have several. Multiple matches are a different count from the ten
+  exact repeats in the entire annual file. A unique key match need
+  not agree in value at 365/14.
 
 ** Sacks and kilogram sensitivity (GH #2027)
 
 The 2011 forms and unit labels agree on codes 5 and 6, =Sac de 50 kg=
-and =Sac de 100 kg=. The build warns about the 286 reports. 135 of
-183 purchased lines imply less than 1,000 XOF per sack. P1 median
-household unit values for 100 kg sacks of millet and sorghum are both
+and =Sac de 100 kg=. The build warns about the 286 reports. Of 183
+purchased lines, 135 imply less than 1,000 XOF per sack (108 of
+151 in P1 and 27 of 32 in P2). P1 median household unit values for
+100 kg sacks of millet and sorghum are both
 500 XOF (30 and 12 reports). The corresponding CS07 community medians
 are 17,250 and 16,000 XOF (187 and 211 quotes). Yet millet in 50 kg
 sacks has medians of 10,000 and 8,000 XOF. This evidence does not
-support a single replacement unit.
+support a single replacement unit. In P2 neither millet nor sorghum
+has a purchased 100 kg sack with both a positive count and a positive
+value.
 
 The ordinary metric conversion adds 191,800 kg, including 88,000 kg
 of sugar, if one takes every nominal capacity literally. These are
 not measured weights of food consumed. Review the lines separately
 before pooling kilograms. Use =food_quantities(units='units')= for
 native counts and =food_prices(units='unitvalue')= for values per native unit.
+Those methods pool visits. To compare passages, divide each positive
+bill by its own positive count in =food_acquired= before grouping.
+The two capacities enter as =metric=, so the #1042 hold on inferred
+weights cannot suppress them. For sensitivity, subtract their
+contribution after fitting on all waves (#1487). This keeps every
+other factor fixed.
+
+With the package hold below and the #2457 treatment of =Autre=,
+the 2011-12 sum of converted quantities falls from 654,164 kg to
+462,364 kg in this sensitivity check (rounded). The 2014-15 sum
+stays at 311,426 kg. Of 286 lines in sacks, 284 yield a value per
+kg, giving 283 prices after pooling visits. A sensitivity check can
+omit those prices by their native =u=. For quantities, subtract the
+sack contribution before pooling converted rows under =kg=, since
+another visit may contribute measured kg to the same total.
+
+| Visit | Sack lines | Purchased kg | Produced kg | In-kind kg | Reported XOF |
+|-------+------------+--------------+-------------+------------+--------------|
+|     1 |        241 |       111000 |       17550 |       5450 |      1085825 |
+|     2 |         45 |        52650 |        4900 |        250 |        99575 |
 
 #+begin_src python
 import lsms_library as ll
-food = ll.Country("Niger").food_acquired().reset_index()
+from lsms_library.transformations import food_kg_factors
+
+c = ll.Country("Niger")
+f = c.food_acquired()
+k = food_kg_factors(f, unit_kg=c._unit_kg_factors(), no_kg=c._no_kg_factor_cells())
+food = f.assign(kg=f.Quantity * k.kg_per_unit).reset_index()
+food = food.loc[food.t.isin(["2011-12", "2014-15"])]
 print(food.groupby(["t", "visit", "s"]).Expenditure.sum())
-sizes = {"Sac de 50 kg": 50, "Sac de 100 kg": 100}
-sacks = food[food.t.eq("2011-12") & food.u.isin(sizes)]
-kg = sacks.Quantity * sacks.u.map(sizes)
-print(sacks.assign(nominal_kg=kg).groupby("s").nominal_kg.sum())
+bag = food.t.eq("2011-12") & food.u.isin(["Sac de 50 kg", "Sac de 100 kg"])
+print(food.assign(without_sacks=food.kg.mask(bag))
+      .groupby("t")[["kg", "without_sacks"]].sum())
+print(food.loc[bag].groupby(["visit", "s"]).kg.sum())
 #+end_src
 
 ** Changes to earlier estimates on the EHCVM panel
@@ -6383,6 +6504,16 @@ purchases). The 12 and 5 purchases labelled =Kg= have medians of
 gram reports suggest about 8 g per cube. Neither the cube weight nor
 the contents of a sachet are established.
 
+CS07 variety 7351 gives a different comparison. In 2011 P1 and P2
+the medians of positive =Price / Quantity= are 10 and 5 XOF per
+=Unité= (71 and 49 quotes) and 2.5 XOF per =Gramme= in both
+(244 and 416 quotes). Their ratios suggest 4 and 2 g respectively.
+These are separate price quotes with no paired package weighing.
+In 2014 CS07 has only two usable =Unité= quotes in P1 and none
+in P2. Household purchases in =Sachet= also differ by passage,
+with 2011 medians of 250 and 50 XOF and 2014 medians of 200 and
+200 XOF. Do not transfer a cube weight to a sachet.
+
 Across the two 2011 passages, 17 purchases in =Kg= imply a median
 27.5 XOF/kg. The 1,295 in =Gramme= imply 3,125 XOF/kg. A gram converts
 directly to 0.001 kg, but the price-ratio estimator omits the spelling
@@ -6404,6 +6535,9 @@ entry (#1042) withholds only inferred weights for these two units.
 and =Sachet=. =food_prices(units='unitvalue')= retains calculated values
 per cube and per sachet. These counts alone supply no value per kg.
 Reported amounts, direct weights and metric units are unchanged.
+The sack example passes the country's hold explicitly when calling
+=transformations.food_kg_factors=. Omitting =no_kg= reproduces the
+unguarded estimate.
 
 ** Large quantities and optional valuations (GH #2028)
 
@@ -6412,10 +6546,51 @@ seven-day reports over 100 Kg or 100 Litre, 91 of the 108 with positive
 values and at least 20 smaller positive-value peers in the same wave,
 product, source and unit have unit values no more than 1% of the peer
 median. There is no common verified multiplier. The original reports
-remain available. With =basis='total', valuation='median_price'=,
-seven such high-quantity lines add 5,845,000 XOF in 2011-12 and one
-adds 906,300 XOF in 2014-15. Those imputations do not enter default
-purchased consumption.
+remain available. The original #1997 comparison (seven estimates
+worth 5,845,000 XOF in 2011-12 and one worth 906,300 XOF in 2014-15)
+predates the recipient screen in #2084.
+
+The 100-unit threshold selects lines for review only. Site Q checks
+both tails against peers. A flagged purchase keeps its bill and
+native unit value but is excluded from the donor pool. A flagged
+own-production or gift line keeps any reported amount. If it lacks
+an amount, =median_price= leaves it blank. Count only lines with
+=ValuationSource= equal to =median_price= as
+added XOF. The offers in =attrs['valuation_withheld_candidates']=
+cover all units and never enter spending. Default purchase totals
+use the recorded purchase amounts alone.
+
+With #2084 in place, five estimates remain in the review set. The
+table counts only lines over 100 in the two named units. Purchased
+XOF is a subset of reported XOF. Only added XOF increases the total
+when requesting =basis='total', valuation='median_price'=.
+
+| Wave    | Visit | Kg lines | Litre lines | Reported XOF | Purchased XOF | Withheld lines | Added lines | Added XOF |
+|---------+-------+----------+-------------+--------------+---------------+----------------+-------------+-----------|
+| 2011-12 |     1 |       15 |           9 |        22300 |         21850 |              2 |           5 |   2645000 |
+| 2011-12 |     2 |       26 |           3 |        64875 |         63125 |              0 |           0 |         0 |
+| 2014-15 |     1 |       13 |           1 |         8275 |          8275 |              0 |           0 |         0 |
+| 2014-15 |     2 |       42 |          22 |       169050 |        168650 |              1 |           0 |         0 |
+
+#+begin_src python
+import lsms_library as ll
+from lsms_library.transformations import food_acquired_valued
+
+c = ll.Country("Niger")
+waves = ["2011-12", "2014-15"]
+f = c.food_acquired(waves=waves)
+z = food_acquired_valued(f, "median_price", geo=c._valuation_geo(waves))
+d = z.assign(Quantity=f.Quantity, reported=f.Expenditure).reset_index()
+h = d.loc[d.u.isin(["Kg", "Litre"]) & d.Quantity.gt(100)]
+added = h.ValuationSource.eq("median_price")
+review = h.assign(kg_lines=h.u.eq("Kg"), litre_lines=h.u.eq("Litre"),
+                  purchased=h.reported.where(h.s.eq("purchased"), 0),
+                  withheld=h.valuation_withheld.notna(), estimated=added,
+                  added_XOF=h.Expenditure.where(added, 0))
+cols = ["kg_lines", "litre_lines", "reported", "purchased",
+        "withheld", "estimated", "added_XOF"]
+print(review.groupby(["t", "visit"])[cols].sum())
+#+end_src
 
 * 2026-12-21 -- 2014-15 passage-2 cover holds 2,142 households, food holds 3,143 (GH #2191)
 
@@ -6528,15 +6703,18 @@ The check keeps the original age and both amounts.
 The exact food codes above are no longer masked in =niger.py=
 (=_ecvma_source=).  They are decisions in =_/missing_codes.yml= (tier B)
 and, for P2 =99,999= =non déclaré=, the generated tier-A table, and
-=local_tools.get_dataframe= decodes them on every read.  The P2 999 rule
-keeps its unit-99 condition (=when:= on the raw unit).  The hook's line
+=local_tools.get_dataframe= decodes them on ordinary reads.  The P2 999
+rule originally required unit 99 on all three sources. Since #2161
+only 04A and 05A keep that condition. The hook's line
 selection (a positive Q or V) now runs on decoded values, so a line whose
 only positive fields were codes is no longer selected; it was dropped
 later as an empty line before.  A cold build (bc50d7fd2) files, for
 2011-12, 194 tier-A cells (99,999: 92/54/48) and 256 tier-B cells: the 41
 quantities of 9,999 (26/7/1 in P1, 7 in P2), the 999s with unit 99
 (70/0/1) and the amounts (6/5/1 in P1, 46/43/43 in P2); for 2014-15, 4
-(03C 2, 04C 1, 05A 1).  All match the counts above.
+(03C 2, 04C 1, 05A 1). These historical counts precede #2161.
+Masking one more 2011 P2 purchase quantity of 999 with a known
+unit brings the 2011-12 tier-B count to 257. Its payment is retained.
 Native reads: =get_dataframe(..., missing_codes=False)=.
 
 * 2026-12-17 -- Bone-in against boneless meat units, flagged (issue 2132)
@@ -7831,6 +8009,10 @@ change requires a new review. This decision applies only to 2011-12.
 | uses with a value | 5,565 | 5,563 |
 | value of uses, nearest FCFA | 26,115,903 | 25,962,303 |
 
+  This comparison holds the former stratum-based markets fixed.
+  See “ECVMA departments and sampling strata” above for the subsequent
+  GH #2596 comparison using the same corrected input records.
+
   The purchase view still has 3,370 lines and 36,071,855 FCFA. Five lines
   already missing the quantity bought now carry both keys. The restriction
   on using these prices for other households remains.
@@ -8067,3 +8249,24 @@ imputed in local currency on the affected acquisition lines.
     is a restriction for analysis only. Absence of an observed conflict
     offers no guarantee of correct physical assignment. The implications
     for harvests and plot yields are recorded in GH #2592.
+
+* Coverage of the two household food cards (GH #2654)
+
+At =60ea6d4430= the 125 =ecvma_food= rows and EHCVM =harmonize_food=
+rows used two vocabularies. The latter held 209 distinct Preferred names,
+and =food_acquired= served 227 across the four periods. Of the 49 served
+names outside =harmonize_food=, 48 come from =ecvma_food=. The last is
+the literal =166= recorded above under GH #833. Keep it opaque.
+=food_label_supplement= maps those 49 served names to Aggregate at
+output. The original dictionary has no source answer for them.
+
+The =Farines de manioc= name on the ECVMA card covers attiéké, gari and
+tapioca. The Preferred level already groups those products. Do not infer
+a pure flour series from its English or French gloss.
+
+Nine =plot_inputs= rows use =Petits pois=, the Preferred food name.
+The optional Aggregate column uses =Petit pois= as in Burkina Faso
+and Mali. Neither spelling occurs in Niger's =crop_production=.
+The nine records retain their values. There are 48 distinct input
+names under each grouping. =Petit pois secs= remains separate. See the
+[[file:../../../../docs/guide/isa-food-aggregate.md][ISA food guide]] for the input-only warning counts.

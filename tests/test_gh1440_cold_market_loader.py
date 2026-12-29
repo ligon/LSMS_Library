@@ -191,7 +191,7 @@ def test_country_cold_market_preserves_all_keys_values_and_attrs(factory):
     assert cold.attrs == warm.attrs == attrs
     assert_frame_equal(country.rows, original, check_exact=True)
     assert country.productions == ['roundA', 'roundB']
-    assert all('Makefile not found' in str(w.message) for w in caught)
+    assert not caught
     assert not warm_warnings
 
 
@@ -363,6 +363,20 @@ def test_empty_country_loader_cannot_discard_known_geography(factory, monkeypatc
     with pytest.warns(UserWarning, match='Makefile not found'):
         with pytest.raises(RuntimeError, match='cluster_features returned no data'):
             country._market_lookup()
+    assert C._PENDING_WAVE_FALLBACK.get() is None
+
+
+def test_market_probe_scope_is_local_to_the_cold_wave_call(factory):
+    country = factory()
+    with pytest.warns(UserWarning, match='Makefile not found'):
+        assert country['roundA'].cluster_features().empty
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        lookup = country._market_lookup()
+    assert not caught
+    assert lookup['m'].tolist() == ['RAW_A', 'RAW_B']
+    assert country.productions == ['roundA', 'roundB']
+    assert C._PENDING_WAVE_FALLBACK.get() is None
 
 
 def test_failed_geography_read_is_not_absence(factory):
@@ -395,6 +409,7 @@ def test_declared_loader_failures_propagate_without_cache_poisoning(factory, err
         with pytest.raises(error_type) as raised:
             country._market_lookup()
     assert raised.value is error
+    assert C._PENDING_WAVE_FALLBACK.get() is None
     assert '_market_lookup_cache_Region' not in vars(country)
     assert not country.productions
     assert country.country_calls == [('cluster_features', ('roundA', 'roundB'))]

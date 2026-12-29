@@ -361,9 +361,10 @@ decided here.
 
    (Justified spacing as printed in the French; "l'échantillon initiale" is the
    source's own agreement error, quoted as printed.)  So *the 2021-22 wave is not
-   a uniform draw*: rural Kidal -- excluded by design in every earlier Mali wave
-   in this library -- is present here via an added sample, and the BID says
-   explicitly that the published relative errors do *not* cover it.
+   a uniform draw*. The survey added a sample for rural Kidal and
+   Taoudéni. The BID limits the published relative errors to the initial
+   sample. For the earlier EHCVM, the rural Kidal exclusion applied to
+   the first field round of 2018-19.
 
 2. *Panel households and top-up households in one wave.*  Per the revisit
    strategy quoted above, a 2021-22 cluster contains the 2018/19 households that
@@ -376,9 +377,10 @@ urban / 3,180 rural); achieved 2,732 urban and 3,411 rural.
 
 ** What a consumer pooling Mali should carry away
 
-- *Kidal is out of 2014-15, 2017-18 and 2018-19 by design*, and is partially back
-  in for 2021-22 via an explicit booster.  "Mali" in this library is not a
-  constant territory across waves.
+- *Both EAC-I surveys excluded Kidal.* In the 2018-19 EHCVM, the first
+  field round excluded rural Kidal. The cluster table includes 29 Kidal
+  clusters in 2018-19 and 27 in 2021-22. A regional label alone cannot
+  establish complete coverage. See the field-round restrictions above.
 - *The 2014-15 rural observation unit is the agricultural holding, not the
   household.*  Documented, and unusual.
 - *2017-18 rural households split one-third Lourd / two-thirds Leger.*  A
@@ -624,12 +626,77 @@ The rule, the area and the counts: "2026-12-11 -- plot_inputs: the Tonne-coded Q
 
 * cluster_features (GH #323 site 4 / GH #627)
 
+** Following Region across the two EHCVM surveys (GH #2611, #2619)
+
+The EAC-I surveys each show eight region labels. EHCVM shows eleven
+in 2018-19 and nine in 2021-22. Check the field's source, scope and
+comparison with the preceding wave in =sampling.yml= under =geography=.
+Compare EAC-I and EHCVM cluster keys within their respective survey
+series. The identifiers do not carry over between series. In EHCVM,
+all 513 revisited clusters have a 2018-19 counterpart. The reported region changes for
+36 even though the cluster key is stable. The 23 previously labeled
+Menaka join 38 labeled Gao. The 13 labeled Taoudénit join 37 labeled
+Tombouctou. Comparing only unchanged label strings would miss this
+change in membership.
+
+#+begin_src python
+import lsms_library as ll
+
+x = ll.Feature("cluster_features")(["Mali"])
+print(x.attrs["sampling"]["Mali"]["2021-22"].geography["cluster_features"]["Region"])
+earlier = x.xs("2018-19", level="t").Region
+later = x.xs("2021-22", level="t").Region
+earlier = earlier.loc[later.index]
+changed = earlier.ne(later)
+print(later[changed].groupby([earlier.rename("before"), later.rename("after")]).size())
+#+end_src
+
 ** Source dates on the 2018-19 points (GH #2236)
 
 All 544 complete points served in 2018-19 match a grappe in
 =grappe_gps_mli2018.dta= with a =coordonnes_gps__Timestamp=. Those stamps
 span October 2018 through July 2019. The 2021-22 cover has its own point
 fields. Repetition of a pair cannot date the later cover's measurement.
+
+** 2017-18 EAC-I first-pass cover dictionaries (GH #2630)
+
+The =UnicodeWarning= on a cold =cluster_features= read comes from the
+format-118 file =2017-18/Data/eaci17_s00p1.dta=. Pandas tries UTF-8 and
+falls back to Latin-1 for an undecodable string. Its warning omits the
+file, column and dictionary. Reading just the value dictionaries
+reproduces the warning, including for entries that no household used.
+On this file =get_dataframe= opens the dictionaries even when returning
+only selected columns or raw codes (=convert_categoricals=False=).
+
+With pandas 3.0.6, =Feature('cluster_features')(['Mali'])= returned 3,006
+rows across four waves. The default filter showed one =UnicodeWarning=.
+Recording every occurrence gave 22 in eight first-pass dictionaries.
+
+| Value-label set     | Occurrences |
+|---------------------+-------------|
+| =CERCLE=            |           2 |
+| =RESULTAT_IVIEW=    |           2 |
+| =MOTIF=             |           1 |
+| =MS_DDE_LDP1=       |           3 |
+| =AN_DDE_LDP1=       |           3 |
+| =AN_DFE_LDP1=       |           3 |
+| =AN_DDC_LDP1=       |           3 |
+| =LANGUE_IVIEW_LDP1= |           5 |
+
+Across the 8,390 cover rows, every observed code decoded to its released
+dictionary entry for =s0q01= (=REGION=, 8 codes), =s0q02= (=CERCLE=, 53)
+and =s0q04= (=MILIEU=, 3). Neither fallback =CERCLE= code occurs in
+=s0q02=. The 953 clusters use =grappe= as =v=, =s0q01= for =Region= and
+=s0q04= for =Rural=, with the two urban categories combined. Eight regions
+are served. This table takes no district label from =s0q02=.
+
+The two spellings remain unverified. Neither had an exact normalized
+match in the seven period PDFs checked. The second-pass cover
+=eaci17_s00p2.dta= lacks the first pass's =CERCLE= assignment on =s0q02=.
+Its unlabelled codes cannot corroborate a spelling and its 28 dictionary
+warnings are separate. Check a period-specific official list before using
+either label for district matching. The GH #805 repair applies only to
+formats below 118. The released labels and warning stand.
 
 ** 2021-22 was the worst =dfs:= cartesian in the corpus — fixed
 

@@ -307,7 +307,7 @@ matches a cluster in the wave's own =WEIGHT8x.DAT= — *54/54, 57/57, 47/47,
 29/29, zero orphans* — so these tables are join-ready against =sample= and
 =cluster_features= with no re-keying.
 
-*** IT IS A RURAL-ONLY INSTRUMENT.  This is the thing to know before using it.
+*** Community coverage is mainly rural
 
 Cross-tabulating community-record coverage against the producer's own
 Urban/Rural definition (quoted verbatim in §1.1 point 3 below: /"Urban -
@@ -321,11 +321,11 @@ gives:
 | 1987-88 | 46 / 50                | 1 / 50                 |
 | 1988-89 | 28 / 54                | 1 / 46                 |
 
-2 of 182 urban clusters across four waves.  *Any statistic computed from
-these files is a rural statistic*, whatever it is computed on.  In
-particular a settlement-population threshold applied to this module
-classifies only rural clusters and cannot produce a national urban share —
-the Q2 use case that surfaced the files in the first place.
+Across the four waves the community files cover 184 of 218 rural and
+3 of 182 urban cluster observations (187 of 400 in all). The counts
+treat a cluster in two waves as two observations. With so few urban
+observations a population threshold applied to the community files
+cannot establish a national urban share.
 
 *** A population-shaped column, NOT confirmed to be population
 
@@ -363,7 +363,7 @@ dispositive.
 
 No feature is wired to these files and none is proposed here.  A
 =cluster_features= enrichment or a community-level table is the obvious
-candidate, gated on the rural-only caveat above and on identifying the
+candidate, subject to the coverage limits above and to identifying the
 variables from the instrument.
 
 ** Legacy food_expenditures (retired 2026-12-20, GH #1904)
@@ -399,6 +399,40 @@ region labels including the numeric prefix. The weight files also contain
 a separate =REG= field. The =geographic-proxy= metadata describes only
 the geography returned here. The four dictionaries do not establish
 that the sampling design used these five regions as strata.
+
+* Reading Region and household markets across surveys (GH #2618)
+
+The [[https://ligon.github.io/LSMS_Library/guide/feature/#reading-region-and-district-by-wave][Feature guide]] shows how to count =cluster_features.Region= and the
+=market="Region"= index by wave. Pooling all 2,565 cluster rows gives
+38 strings across two classifications. No single survey has 38 regions.
+
+- In the four 1985–89 CILSS waves, =REGION= in =WEIGHT85.DAT= through
+  =WEIGHT88.DAT= combines settlement type and ecological zone. The
+  labels retain their numeric prefixes. Abidjan and Other Cities have
+  83 and 99 cluster rows across the four waves, all urban. Other Cities
+  combines cities from several parts of the country. East Forest, West
+  Forest and Savanna have 85, 55 and 78 rows respectively, all rural.
+  These are the five categories described in the sampling procedure.
+  The catalogue's separate coverage description splits the savanna.
+- In 2018–19 and 2021–22, =s00q01= on the EHCVM cover identifies 31
+  regions and two autonomous districts, Abidjan and Yamoussoukro.
+  Each has both urban and rural clusters. Settlement type comes from
+  =s00q04=. Uppercasing the 23 differently cased labels in 2021–22
+  aligns all 33 with 2018–19. Region agrees for all 1,081 returning
+  clusters from the 1,084 recorded in 2018–19.
+
+The initial 2018–19 allocation for Abidjan was 80 urban and four rural
+clusters (second edition Basic Information Document, French PDF pp. 12–13).
+The first edition (PDF p. 11) and the released 2018–19 cover show 81
+urban and three rural clusters. The Abidjan market includes 36 rural
+households in each EHCVM wave. Combining it with the earlier urban-only
+Abidjan would change the population being compared.
+
+Across 32,345 household rows in =sample(market="Region")= there are
+five markets per early wave and 33 per later wave. These labels come
+from the cluster table. The sample's =strata= field has its own
+definition below. All 100 cluster codes in 1988–89 recur in 2018–19.
+A shared number alone cannot link a CILSS cluster to an EHCVM cluster.
 
 * Sampling universe, exclusions and sub-samples
 
@@ -1883,9 +1917,28 @@ base =e5fdd2fa8=, the wiring before this change =df1df60ed=, and this change.
 |---------+------------+-----------------+----+--------------------+-------------------------|
 | 2018-19 |     12,992 |              66 |  0 |             12,992 | 1 (648, as recorded)    |
 | 2021-22 |     12,965 |              66 |  0 |             12,965 | 0                       |
-The two waves have the same 66 labels, so a cross-wave group on =strata= no longer splits any
-stratum.  The region part equals =cluster_features.Region= and the milieu part =Rural= on every grappe
-of both waves.  2018-19 and the four CILSS waves are frame-equal to base on every column; 2021-22's
+The two waves have the same 66 stratum labels. The region part agrees
+with =cluster_features.Region=. The milieu part follows the household
+cover's =s00q04=, with =Urbain= rendered as =Urban= in =sample.Rural=.
+
+*Household and cluster settlement labels (GH #2628).*
+
+Use =sample.Rural= for household settlement type. Among the 12,992
+households in 2018–19, one cluster has 11 Rural and one Urban answer.
+The household sample keeps both strata. The cluster table serves Rural
+for that cluster. All 12 source rows tie on completeness, so reversing
+the input order selects Urban. The =GrainCollapseWarning= counts the
+11 extra rows in this mixed group. One household disagrees with the
+selected cluster label.
+
+The separate person file =ehcvm_individu_CIV2018.dta= gives Rural
+for all 12 households in that cluster. Its household-level =milieu=
+agrees with the cover for 12,991 households. The sample uses the cover
+under GH #1575. In 2021–22 all 12,965 household answers agree with
+their cluster labels.
+
+*Earlier comparison of the sample tables.* The 2018-19 and four CILSS
+tables agree with base on every column. In 2021-22,
 =v=, =weight=, =panel_weight= and =Rural= are frame-equal to =df1df60ed='s, on the same household ids.
 =derivation_inputs(key, wave='2021-22')= returns 13,693 rows, the cover's: the 728 households not
 interviewed are in it and not served.

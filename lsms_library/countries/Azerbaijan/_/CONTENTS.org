@@ -19,6 +19,12 @@ The earlier geography check covered =APP1.dta=, =A00.dta= and
 =APP1.dta= supplies =inout= (1–3 urban, 4 rural) for the =Rural=
 indicator on a subset of those PSUs.
 
+The two fields use different encodings (GH #2619). In =PP.dta=,
+=zone= has eight value labels. The integer =raion= has none.
+=cluster_features.Rayon= carries all 168 codes as floating-point
+numbers. They equal the source codes numerically. Comparing their
+string representations instead gives zero matches.
+
 ** PSU identification
 
 The 2,016 households in =sample= have 168 distinct =ppid= values
@@ -316,10 +322,17 @@ Not found anywhere, and therefore *not* claimed either way: any exclusion of
 institutional / collective / nomadic / homeless households or of non-citizens;
 any age or citizenship restriction; any =universe= element in the DDI.
 
-Related, from =* Sampling Design= above: the microdata carries no region /
-oblast / rayon variable, so the eleven-raion exclusion *cannot be verified or
-re-imposed from the delivered data* -- it is knowable only from this
-documentation.
+The 1995 =cluster_features= table identifies the geography of sampled
+population points. As described under [[*Geographic coverage][Geographic coverage]], =PP.dta=
+supplies both fields for all 168 points. The eight economic zones in
+=Region= come from =zone=. The 68 labels in =Rayon= come from =raion=.
+Two =Rayon= labels occur in more than one zone. Keep both fields when
+grouping these points. See the [[https://ligon.github.io/LSMS_Library/guide/feature/#reading-region-and-district-by-wave][Feature guide]] for the grouping example.
+
+The eleven-raion exclusion concerns the sampling frame outside Baku.
+Checking that exclusion would require the frame, including places that
+were never sampled. The labels on observed points alone cannot
+establish the frame's coverage or the boundaries of those areas.
 
 * Files configured
 

@@ -157,7 +157,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser('Estimate CFE demand system for country.')
     parser.add_argument('country')
     parser.add_argument('--market', default='Region',
-                        help='cluster_features column for market index (default: Region)')
+                        help='Household market (default: Region). Tanzania also accepts '
+                             'ResidenceRegion and ResidenceDistrict (region / district).')
     parser.add_argument('--alltm', action='store_true',
                         help='Require all goods observed in all periods and markets.')
     parser.add_argument('--basis', choices=['purchased', 'total'], default='purchased',

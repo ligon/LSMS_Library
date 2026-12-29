@@ -85,8 +85,9 @@ def harmonize_food_union_map(fn='../../_/categorical_mapping.org', value='Prefer
     """
     food_items = _read_food_label_table(fn)
     food_items.columns = [str(s).strip() for s in food_items.columns]
+    # Aggregate Label can repeat an earlier card answer, e.g. Meat (GH #2654).
     wave_cols = [c for c in food_items.columns
-                 if c not in (value, 'FTC Code', 'FDC ID')]
+                 if c not in (value, 'Aggregate Label', 'FTC Code', 'FDC ID')]
     unify = {}
     for col in wave_cols:
         for _, row in food_items.iterrows():
@@ -5870,6 +5871,11 @@ def community_prices_for_wave(t, df, colmap):
                       survey's Weight/Amount field), carried so the per-unit
                       price is derivable downstream without baking it in.
     """
+    return _price_index(_community_price_rows(t, df, colmap))
+
+
+def _community_price_rows(t, df, colmap):
+    """Keep the original row index through the food and availability filters."""
     c = colmap
     food_labels = set(harmonized_food_labels(fn=_eth_orgfile_path()).values())
 
@@ -5933,7 +5939,11 @@ def community_prices_for_wave(t, df, colmap):
     out['v'] = out['v'].astype('string')
     out['j'] = out['j'].astype('string')
     out['u'] = out['u'].astype('string')
+    return out
 
+
+def _price_index(out):
+    """Build the script's storage index before the framework drops the extra i."""
     # community_prices is a CLUSTER table -- there is no household i, the
     # natural grain is (t, v, j, u).  But the framework's
     # local_tools.map_index() (run on EVERY read path) unconditionally swaps
@@ -5950,13 +5960,113 @@ def community_prices_for_wave(t, df, colmap):
     # Mali / Tanzania community_prices use (see Malawi.assemble_community_prices).
     out['i'] = out['v']
 
-    out = out.set_index(['t', 'v', 'i', 'j', 'u'])[['Price', 'Quantity']]
+    columns = ['Price', 'Quantity']
+    if 'Derivation' in out:
+        columns.append('Derivation')
+    out = out.set_index(['t', 'v', 'i', 'j', 'u'])[columns]
     # One reported price per (t, v, j, u): keep the first where the survey
     # records two readings that map to the same key (W3 has a handful; this
     # is a stable de-dup, NOT an average across clusters).
     chk = out.reset_index()
     out = out[~chk.duplicated(['t', 'v', 'j', 'u']).values]
     return out.sort_index()
+
+
+# GH #2632. Section 10B records the bill for the entire quantity. Compare
+# native item codes within the round, before any food-name consolidation.
+ESS10B_GRAMS = 'Ethiopia::community_prices::inferred-grams'
+_ESS10B = {
+    '2018-19': ('sect10b_com_w4.dta', 75, 'b3ce5a5dab395838f3360a58b35118ee25e76eb8ec01220a373db26531406546'),
+    '2021-22': ('sect10b_com_w5.dta', 9, 'cdd817e04c2eff1e280b079a146a0ba488502bbaca7a4b14d0748663e1951b60'),
+}
+_ESS10B_COLUMNS = dict(v='ea_id', item='cs10bq02', unit='cs10bq03', price='cs10bq05',
+                      quantity='cs10bq04', avail='cs10bq00', avail_yes='Yes')
+
+
+def _ess10b_supported(raw):
+    """Source positions supported as grams in one full wave. No household inputs."""
+    from lsms_library.crop_valuation import _other_sellers
+
+    valid = (raw.cs10bq00.eq(1) & raw.cs10bq04.gt(0) & raw.cs10bq05.gt(0)
+             & raw.cs10bq02.notna() & raw.ea_id.notna())
+    kg = raw.loc[valid & raw.cs10bq03.eq(1)]
+    grams = raw.loc[valid & raw.cs10bq03.eq(2)]
+    rate = kg.cs10bq05.astype(float) / kg.cs10bq04.astype(float)
+    # Each other area gets one vote for the item, even if several outlets
+    # supplied a price. Pass each median as a ratio with denominator one.
+    keys = ['cs10bq02', 'ea_id']
+    votes = rate.groupby([kg[k] for k in keys], sort=False).median().reset_index(name='rate')
+    n = len(votes)
+    votes['peer'], votes['others'] = _other_sellers(
+        votes[['cs10bq02']], votes.ea_id.to_numpy(), np.ones(n, dtype=bool),
+        votes.rate.to_numpy(), np.ones(n))
+    x = kg.loc[kg.cs10bq04.eq(1000) & kg.cs10bq05.ne(1)].join(
+        votes.set_index(keys)[['peer', 'others']], on=keys, validate='many_to_one')
+    # With 1,000 g, the entire price is the rate per kg. Reject a plausible
+    # transposition of the price and quantity fields.
+    price = x.cs10bq05.astype(float)
+    eligible = (x.others.ge(10) & (price / 1000 / x.peer).le(.01)
+                & (price / x.peer).between(.5, 2)
+                & ~(1000 / price / x.peer).between(.5, 2))
+    one = kg.loc[kg.cs10bq04.eq(1)]
+    grams = grams.loc[grams.cs10bq04.between(900, 1100)]
+    supported = []
+    for row in x.loc[eligible].itertuples():
+        matches = (one.cs10bq02.eq(row.cs10bq02) & one.ea_id.ne(row.ea_id)
+                   & one.cs10bq05.eq(row.cs10bq05))
+        nearby = (grams.cs10bq02.eq(row.cs10bq02) & grams.ea_id.ne(row.ea_id)
+                  & (grams.cs10bq05.astype(float) / row.cs10bq05).between(.9, 1.1))
+        if matches.any() and grams.loc[nearby, 'ea_id'].nunique() >= 2:
+            supported.append(row.Index)
+    return supported
+
+
+def _ess10b_review(wave, path):
+    """Reconcile native codes with the mapped food rows and bind the approved set."""
+    import hashlib
+
+    _, expected, digest = _ESS10B[wave]
+    labels = get_dataframe(path, convert_categoricals=True).reset_index(drop=True)
+    raw = get_dataframe(path, convert_categoricals=False, missing_codes=False,
+                        columns=['ea_id', 'cs10bq00', 'cs10bq02', 'cs10bq03',
+                                 'cs10bq04', 'cs10bq05']).reset_index(drop=True)
+    common = ['ea_id', 'cs10bq04', 'cs10bq05']
+    if not raw[common].equals(labels[common]):
+        raise ValueError(f'ESS {wave} price labels and codes do not align (#2632)')
+    rows = _community_price_rows(wave, labels, _ESS10B_COLUMNS)
+    selected = rows.index.intersection(_ess10b_supported(raw))
+    inputs = rows.loc[selected].join(raw, validate='one_to_one')
+    # Guard both the original reading and the key after the unit changes.
+    # Each approved (t,v,j) has just one row, including all other units.
+    duplicate = rows.duplicated(['t', 'v', 'j'], keep=False)
+    if (len(inputs) != expected or duplicate.loc[selected].any()
+            or not inputs.u.eq('Kg').all()):
+        raise ValueError(f'ESS {wave} price selection changed or overlaps another quote (#2632)')
+    records = sorted([r.v, r.j, float(r.cs10bq02).hex(), float(r.cs10bq03).hex(),
+                      float(r.cs10bq04).hex(), float(r.cs10bq05).hex()]
+                     for r in inputs.itertuples())
+    payload = json.dumps([wave, records], separators=(',', ':')).encode('utf-8')
+    if hashlib.sha256(payload).hexdigest() != digest:
+        raise ValueError(f'ESS {wave} reviewed price answers changed. Recheck the units (#2632)')
+    return rows, inputs
+
+
+def derive_ess10b_inferred_grams(wave, path):
+    """Compile ESS 10B with only the reviewed unit changes (#2632)."""
+    rows, inputs = _ess10b_review(wave, path)
+    rows['Derivation'] = pd.Series(pd.NA, index=rows.index, dtype='string')
+    rows.loc[inputs.index, 'u'] = 'Gram'
+    rows.loc[inputs.index, 'Derivation'] = ESS10B_GRAMS
+    return _price_index(rows)
+
+
+def inputs_ess10b_inferred_grams(wave):
+    """Original unit and §10B answers on the unit-independent (t, v, j) key."""
+    from lsms_library.paths import countries_root
+
+    path = countries_root() / 'Ethiopia' / wave / 'Data' / _ESS10B[wave][0]
+    _, inputs = _ess10b_review(wave, path)
+    return inputs.set_index(['t', 'v', 'j'], verify_integrity=True).sort_index()
 
 
 # GH #1120: narrowly reconciled locating-cover helpers; ledger §§2–5.

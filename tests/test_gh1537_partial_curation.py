@@ -36,6 +36,30 @@ def curation(frozen_curation):
     return gh2374_other_crop(gh2360_price_items(frozen_curation))
 
 
+def _isa_aggregate(curation):
+    """Advance the frozen #1537 fixture by exactly the #2654 target changes."""
+    restored = {
+        'Cassava--roots', 'Fish--fresh', 'Fish--smoked', 'Fish--frozen', 'Fish--dried',
+        'Fish--fried', 'Gari--white', 'Gari--yellow', 'Groundnuts (shelled)',
+        'Groundnuts (unshelled)', 'Leaves (Cocoyam, Spinach, etc.)',
+        'Maize (shelled, off the cob)', 'Maize (shelled, on the cob)',
+        'Maize (unshelled, on the cob)', 'Melon (ground)', 'Melon (shelled)',
+        'Melon (unshelled)', 'Okra--fresh', 'Okra--dried', 'Rice--imported',
+        'Rice--local', 'Yam--roots',
+    }
+    updates = {
+        **{key: key for key in restored},
+        **dict.fromkeys(['Goat', 'Mutton'], 'Goat & mutton meat'),
+        **dict.fromkeys(['Sachet water', 'Bottled water'], 'Water'),
+    }
+    result = curation.copy()
+    changed = result['Preferred Label'].isin(updates)
+    assert set(result.loc[changed, 'Preferred Label']) == set(updates)
+    result.loc[changed, 'Aggregate Label'] = result.loc[changed, 'Preferred Label'].map(updates)
+    assert (result['Aggregate Label'] != curation['Aggregate Label']).sum() == 48
+    return result
+
+
 def test_actual_parsers_only_add_two_label_rows(curation):
     # Both production Org readers, never an in-memory-only proposal.
     one = local_tools.df_from_orgfile(ORG, name='harmonize_food')
@@ -58,10 +82,10 @@ def test_actual_parsers_only_add_two_label_rows(curation):
     # Empty numeric cells promote Code to float; every old numeric code is
     # exactly representable, and format_id restores its original spelling.
     # GH #787 R16 (ruling 2026-12-11) changes one more cell, crop 3190's
-    # Aggregate Label (Ogbono -> Unground Ogbono); nothing else moves.
+    # Aggregate Label (Ogbono -> Unground Ogbono). #2654 changes 48 targets.
     pd.testing.assert_frame_equal(
         one.iloc[:-4].drop(columns=['Code', *W5]),
-        r16_ogbono_cell(gh587_semovita_cell(curation)).drop(columns='Code'))
+        _isa_aggregate(r16_ogbono_cell(gh587_semovita_cell(curation))).drop(columns='Code'))
     np.testing.assert_array_equal(one['Code'].iloc[:-4], curation['Code'])
     assert one['Code'].iloc[:-4].map(local_tools.format_id).tolist() == (
         curation['Code'].map(local_tools.format_id).tolist())
@@ -185,9 +209,9 @@ def test_actual_candidate_labels_preserve_price_grain_payload_and_map_pepper(cur
     with pytest.warns(LabelPassThroughWarning):
         result = relabel(raw, {'harmonize_food': candidate})
     assert result.index.get_level_values('j')[:5].tolist() == [
-        'Groundnuts', 'Groundnuts', 'Maize', 'Maize', 'Fresh Pepper']
+        'Groundnuts', 'Groundnuts (shelled)', 'Maize', 'Maize (shelled, on the cob)', 'Fresh Pepper']
     assert len(result) == len(raw)
-    assert result.index.duplicated(keep=False).sum() == 4
+    assert result.index.is_unique
     assert_frame_equal(result.reset_index(drop=True), raw.reset_index(drop=True))
     for level in ('t', 'i', 'u', 's'):
         assert result.index.get_level_values(level).equals(raw.index.get_level_values(level))
@@ -207,6 +231,16 @@ def test_actual_candidate_labels_preserve_price_grain_payload_and_map_pepper(cur
     assert_frame_equal(raw, before)
     assert raw.attrs == before.attrs
     assert_frame_equal(candidate, table_before)
+
+
+def test_relabel_preserves_prices_even_when_both_pairs_coalesce():
+    candidate = local_tools.all_dfs_from_orgfile(ORG)['harmonize_food']
+    raw = prices(['Goat', 'Mutton', 'Bottled water', 'Sachet water'])
+    result = relabel(raw, {'harmonize_food': candidate})
+    assert result.index.get_level_values('j').tolist() == [
+        'Goat & mutton meat', 'Goat & mutton meat', 'Water', 'Water']
+    assert result.index.duplicated(keep=False).sum() == 4
+    assert_frame_equal(result.reset_index(drop=True), raw.reset_index(drop=True))
 
 
 @pytest.mark.parametrize('labels', AMBIGUOUS_RICE)

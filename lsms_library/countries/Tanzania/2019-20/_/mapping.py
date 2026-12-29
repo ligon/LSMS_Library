@@ -88,24 +88,17 @@ def sample(df):
 
 
 def cluster_features(df):
-    """Restrict the cluster grain to households resident in the cluster (GH #323).
+    """Select frame households to describe the SDD cluster (GH #323, #1497).
 
-    Two exclusions, in this order:
+    Exclude the 326 split-offs whose sdd_cluster is blank. Prefer households
+    found at their original location whose t0_region agrees with the cluster
+    code. Where none qualify, keep the cluster's frame households. This
+    selects 664 of 679 original-location households plus 15 new-location
+    households in four fallback clusters. Both groups supply frame addresses.
 
-    1. SPLIT-OFF households -- `sdd_cluster` blank.  The SDD file stamps them
-       with a `clusterid` they were never sampled in (see the YAML comment);
-       nothing about them is evidence about that cluster.  326 of 1,184 rows.
-    2. Households whose `t0_region` is not the region carried by their own
-       cluster's geocode -- they were tracked out of the cluster between t0 and
-       the SDD round.
-
-    Contested cluster-attribute cells: 257 of 741 before, 126 of 441 after
-    (247 -> 147 clusters; the 100 clusters that disappear are exactly the ones
-    that existed only because split-off rows were pooled under a stray code).
-    The residual is genuine: 14 SDD clusters hold frame households reporting
-    different t0 regions, and 54 different t0 districts.  That is a property of
-    the shipped file, not something this hook can resolve -- it is left to the
-    framework's grain audit to report rather than papered over.
+    Of 147 clusters, 1 has conflicting regions, 35 have conflicting districts
+    and 36 have conflicting settlement classifications. The grain audit
+    reports those disagreements before the cluster reduction.
     """
     # This exact trap cost a measurement round: 63 rows dropped instead of 389.
     frame = _has_sdd_cluster(df['_frame'])

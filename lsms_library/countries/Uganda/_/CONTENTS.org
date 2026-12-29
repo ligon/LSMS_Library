@@ -755,17 +755,26 @@ column =cluster_features= reads, through the same formatter.
   141 of its 164 blanks have =wave= ("Wave when household was created/split off") 3,
   which is what a carried-forward field predicts.  So 2,488 of 2,489 is largely circular:
   it does not show the label is right, and a 2011-12 label can lag a move.
-- /Not a cross-wave vocabulary, so a cross-wave =m= is not comparable./  Codes in 2009-10
+- /Recorded forms before the GH #2604 display mapping./ Codes in 2009-10
   and 2013-14; Title case in 2005-06 and 2015-16; UPPER in 2010-11, 2011-12, 2018-19 and
   2019-20.  Title and UPPER waves share at most one exact string, =NTOROKO=, which
   2015-16 writes in upper case.  Spelling and carve-outs split it further: 2015-16 writes
   =Ntugamo= where the others write =NTUNGAMO= (56 linked households), and the six name
-  waves hold 141 names even with case folded.  The =districts= table in
+  waves hold 140 names after case folding plus a numeric code. In 2015-16
+  the unlabelled code =229= covers 15 interviews, 14 from the household cover
+  and one from agriculture. The older plural =districts= table in
   =categorical_mapping.org=
   (=Miyana= -> =Mityana=, =Kalanga= -> =Kalangala=, ...) is read by nothing, and not all
   of it is a spelling: =Bugweri= -> =Bugiri= folds what 2018-19 records as two districts.
   =MIYANA= (2010-11) and =KALANGA= (2011-12) are one household each, on EAs that
   disagree anyway, so they blank nothing and are left as recorded.
+- /Displayed case (GH #2604)./ The singular =District= table maps 107
+  exact case pairs to the uppercase form already recorded by a survey.
+  This changes 6,283 interviews and 1,155 cluster rows in 2005-06 and
+  2015-16. It leaves numeric codes, missing labels and other spellings
+  alone. District markets still use the household label first (GH #1441).
+  The codes and boundaries change, so a shared name does not make
+  these markets comparable across waves.
 
 =Region= (129 households, unchanged): 127 are on no household cover (2009-10 4, 2011-12
 57, 2018-19 66), and 2 are blank on the 2019-20 cover, whose =regurb= holds =0.0= or =0.1=
@@ -795,6 +804,53 @@ modal label matches 740 of 886 and 784 of 946 on the EAs concerned, and is not o
 Separately, =_add_market_index='s existing fallback is not "own label": 90 households in
 2011-12, 81 of them =wave= 3, take an agreeing origin EA's label and hold 12.4% of that
 wave's weight, and 22 of the 60 with GPS are over 5 km from their EA-mates.
+
+*** Grouping the reported districts and regions (GH #2609, #2619)
+
+In =sample()= the same district name can occur in two regions in one
+wave. The cover comparison in #2609 finds 75 households across the
+following district and region combinations.
+
+| Wave    | District names   | Regions reported for each name |
+|---------+------------------+--------------------------------|
+| 2010-11 | Buvuma, Katakwi  | Central and Eastern            |
+| 2011-12 | Kibaale, Masindi | Central and Western            |
+
+Both waves read =region= and =h1aq1= on the same =GSEC1.dta= household
+cover (=sample.locating_cover= in each =_/data_info.yml=). The 2010-11
+Kampala fold affects Region. The 2011-12 case fold affects District.
+The pairs persist in the cover comparison after these naming rules,
+before the market fallback or any projection to the origin EA. The
+2010-11 interview reference and evidence of carry-forward in 2011-12
+above qualify the dates. Neither establishes why a particular answer
+differs. Keep both recorded fields. A majority rule would discard a
+reported pairing.
+
+#+begin_src python
+import lsms_library as ll
+
+hh = ll.Feature("sample")(["Uganda"])
+keys = ["country", "t", "Region", "District"]
+groups = hh.groupby(keys, observed=True, dropna=False).size()
+assert groups.sum() == len(hh)
+# Count distinct recorded parents separately so a blank is not a second region.
+parents = hh.groupby(["country", "t", "District"], observed=True)["Region"].nunique()
+conflicts = parents[parents.gt(1)]
+#+end_src
+
+The =geography= entries in =_/sampling.yml= describe each table before
+market assignment. The #2619 recount finds 130 missing household regions
+and 323 missing household districts. The #1441 figures of 129 and 216
+above are for =m= after the cluster fallback. This difference accounts
+for one region and 107 districts. The decision to leave missing answers
+alone stands. In =cluster_features= the projection checks agreement
+separately for each column, so the household pairs need separate
+verification at cluster level.
+
+The numeric districts of 2009-10 and 2013-14 have different reference
+periods. In 2015-16 even the name field retains the unlabelled code 229
+(=uganda.py=, =_adopt_alternate_cover=). Case alignment supplies no
+crosswalk.
 
 ** Rotating panel and refreshment sample
 
@@ -3178,6 +3234,35 @@ The Makefile edit moves every Uganda table's content hash and no other country's
 This routing correction does not adjudicate the FCT source notes or live-API fallback (GH #771), and does not establish that GH #1078's nine-cell concurrent-suite corruption is repaired.
 See =.coder/ledger/1062-uganda-sibling-writes.md= and the scoped verification report in =slurm_logs/isa_backlog_2026-10-21/1062/=.
 
+*** Household keys on the two income inputs (GH #2095)
+
+In 2019-20 the wave earnings file indexes households by =i= and the
+enterprise file by the historical =j= (=map_index= restores =i=).
+Neither file carries =t=. Both country inputs should have panel keys
+at =(t, i)=. The ordinary wave reader supplies =t= before the ID walk.
+In a synthetic reproduction the legacy Make fallback supplied it only
+after the walk. The country file then held raw keys even with
+=id_converted= true, a current hash and complete wave coverage.
+
+The Uganda Makefile's country target calls the public earnings API.
+With a synthetic wave producer that exited successfully without a file
+once, retrying that target could produce both the wave and country files.
+The waiting caller checked the changed wave file first. It could even
+overwrite a peer's correct country file. The earlier reported eviction
+by a concurrent ordinary build did not recur under the #1748 locks.
+
+If just one input has raw keys, the household union can split an income
+between two keys with no change in the grand total. If both inputs have
+raw keys the public income read can walk the result in memory and hide
+the discrepancy on disk. Compare distinct =(t, i)= against the wave
+roster for raw keys and the country roster for panel keys.
+
+=income.py= checks each pre-finalize operand with =local_tools.id_walk=
+in unknown state before combining activities. An operand with both
+raw-only and panel-only keys in one wave fails before publication.
+Only the framework writes the siblings. The earlier counts predate
+the #2182 earnings changes. See =.coder/ledger/2095-uganda-income-keys.md=.
+
 ** TODO =cluster_features= 2005-06: 368 phantom rows from the =how='outer'= geovar merge
 :LOGBOOK:
 - Note taken on [2026-07-21 Tue] \\
@@ -3213,6 +3298,21 @@ GPS was used to collect information on household location".  The shipped
 =GSEC1= keeps cover items 2, 3, 4 and 7 (=s1aq02a=, =s1aq03a=, =s1aq04a=,
 =urban=) and drops item 9.  So 2019-20 is *asked-not-distributed*: 0 of 824
 clusters with coordinates, correctly unwired.
+
+*Coordinate coverage on current reads (GH #2631).* Item 9 appears
+on PDF page 2 of =Uganda 2019-20 Questionnaire.pdf=. The Basic
+Information Document confirms household location collection on PDF
+page 30. Both coordinate fields are missing on all 825 rows now
+served for 2019–20. This total includes the unlocated row added under
+GH #1120 after the 824-row count above. The other rows use the
+district and parish names described above.
+
+The =asked-not-distributed= entry in =_/absent_columns.yml= covers
+only this pair. Both columns remain required and empty on single-wave
+and pooled reads. This documented absence no longer triggers
+=NullReadWarning= or a strict read error. A later value triggers
+=AbsentColumnArrivedWarning=. Partial coverage and conflicting points
+in other waves retain their existing checks.
 
 The other waves' shortfall (measured cold on =development= =9a0ed5f3c=:
 2005-06 251/322, 2009-10 605/656, 2010-11 188/320, 2011-12 161/321, 2013-14
