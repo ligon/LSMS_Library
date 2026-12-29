@@ -489,8 +489,8 @@ the outcome per household in =EXTENSION=: 0 = found in place (3,478
 households), 1 = the whole household found after moving (77), 2 = a
 SPLIT-OFF, members who left the 2011 household and were interviewed as
 a household of their own (62).  So a =(GRAPPE, MENAGE)= is NOT a
-household: 3,617 households share 3,558 pairs, and 59 of them have
-their (GRAPPE, MENAGE) in common with another.  A pair carries the
+household. The 3,617 households have 3,558 distinct pairs. Of these
+pairs, 59 occur twice and identify 118 households. A pair carries the
 extension sets ={0}= 3,421, ={1}= 75, ={0, 2}= 57, ={1, 2}= 2, ={2}=
 3 -- never ={0, 1}=.
 
@@ -630,7 +630,7 @@ answer and therefore have no score or country row. Of the 1,718 and 1,879
 zero scores respectively, 31 and 73 come from partial batteries. These
 counts cover the two EHCVM rounds only.
 
-** 2014-15 household and design geography (GH #2626)
+* 2014-15 household and design geography (GH #2626)
 
 Where was the household interviewed, and where was its original grappe?
 These can differ after tracking. The first cover =ECVMA2_MS00P1.dta=

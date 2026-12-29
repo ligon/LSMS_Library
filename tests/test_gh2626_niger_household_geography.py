@@ -30,6 +30,7 @@ def _sources():
     )
     return pd.DataFrame({
         "welfare_grappe": [1, 1, None, None], "cover_grappe": [None, None, 1, 1],
+        "raw_extension": [0, 2, 2, 0],
         "weight": [4, 7, None, None], "panel_weight": [4, 7, None, None],
         "Rural": ["Urban", "Rural", None, None],
         "Region": [None, None, "B", "A"], "District": [None, None, "X", None],
@@ -60,6 +61,14 @@ def test_equal_counts_do_not_establish_a_match(mapping):
         mapping.df_welfare(df.set_index(["t", "v", "i"]))
 
 
+@pytest.mark.parametrize("pos", [0, 3])
+def test_missing_extension_cannot_match_zero_in_the_other_file(mapping, pos):
+    df = _sources().astype({"raw_extension": "Int64"})
+    df.iloc[pos, df.columns.get_loc("raw_extension")] = pd.NA
+    with pytest.raises(mapping.SampleCoverError):
+        mapping.df_welfare(df)
+
+
 def test_missing_source_or_key_is_refused(mapping):
     df = _sources().reset_index()
     for col in ["welfare_grappe", "i"]:
@@ -76,6 +85,8 @@ def test_first_passage_reaches_every_household_market():
     path = ROOT / "Data" / "NER_2014_ECVMA-II_v02_M_STATA8" / "ECVMA2_MS00P1.dta"
     keys = lt.get_dataframe(path, columns=["GRAPPE", "MENAGE", "EXTENSION"],
                             convert_categoricals=False)
+    assert keys.notna().all().all() and keys.EXTENSION.isin([0, 1, 2]).all()
+    assert keys.duplicated(["GRAPPE", "MENAGE"], keep=False).sum() == 118
     raw = lt.get_dataframe(path, columns=["MS00Q10", "MS00Q11"])
     raw.columns = ["Region", "District"]
     expected = country._apply_categorical_mappings(raw)
