@@ -5754,6 +5754,41 @@ only. For a physical measure read the separate Q07a/b answers in
 seven such answers in 2017-18. The other 448 of 455 affirmative answers
 that round have positive quantities.
 
+* 2026-12-29 -- EAC-I =Farm-level= acquisition rows carry =Carrier_role= (GH #2449)
+
+*The distinction.*  In Mali =plot_inputs=, =plot_id = 'Farm-level'= has two
+different meanings across waves:
+- In EAC-I 2014-15 (=s2d=, =EACIS2D_p2.dta=) and 2017-18 (=s7b=,
+  =eaci17_s07bp2.dta=), every =Farm-level= row is a household-level
+  acquisition summary (purchase, recorded "did not buy", =Manquant=, or gift
+  under GH #2214 / #2391 / #2482) sitting beside the wave's plot-level
+  application rows (=s2c= / =s7d=), with =Quantity= always NA.
+- In EHCVM 2018-19 and 2021-22 (=s16b=), the =Farm-level= row IS the
+  household-grain application module (=s16bq02= Oui), so a missing =Quantity=
+  there is a genuinely missing application amount.
+
+*What changed* (ruling 2026-12-25, GH #2449).  All EAC-I =Farm-level= rows
+now carry an explicit =Carrier_role= (=reported_s2d_acquisition= on the 3,298
+rows of 2014-15; =reported_s7b_acquisition= on the 11,517 rows of 2017-18;
+=mali.S2D_ACQUISITION_ROLE= / =mali.S7B_ACQUISITION_ROLE=, stamped on both
+purchase rows and outer-joined =eaci_farm_gifts= rows, preserved by
+=mali.plot_inputs_finalize= without counting as content, declared optional in
+=_/data_scheme.yml=).  Plot-level rows and all 2018-19 (12,507) and 2021-22
+(12,416) =s16b= =Farm-level= rows carry NA.
+
+*Transforms.*  =seed_kg=, =nitrogen_kg= and =fertilizer_rate= are frame-equal
+(zero served kilogram change).  =nitrogen_kg= now excludes the 14,815 EAC-I
+acquisition rows from =attrs['nitrogen_input_match']= (=matched_rows=
+57,351 -> 51,950, =unmatched_rows= 144,303 -> 134,889, reported separately as
+=acquisition_only_rows = 14,815=) and excludes the 11,064 fertilizer/organic
+rows among them from =attrs['nitrogen_partial_plots']= (=plots_none=
+28,723 -> 22,530: 2014-15 4,871 -> 3,307 and 2017-18 16,333 -> 11,704;
+=households_none= 10,244 -> 9,441; =lines_omitted['missing_quantity']=
+5,459 -> 58; reported separately as =lines_acquisition_only = 11,064=).
+2018-19 (=plots_none = 4,234= nitrogen, =9= seed) and 2021-22 (=3,285=
+nitrogen, =3= seed) are completely unchanged.  Tests:
+=tests/test_gh2449_farm_level_purchase_partial_plots.py=.
+
 * 2026-12-24 -- 2014-15: the rule for missing answers, and =plot_inputs= (GH #2482)
 
 *The rule, for every table of this round* (maintainer, 2026-12-24):
