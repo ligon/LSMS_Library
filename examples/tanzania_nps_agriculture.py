@@ -341,7 +341,9 @@ def family_work(round_number, plots, roster, *, section):
     people.columns = [hh, "worker_id", "age", "sex_code"]
     key = [hh, "worker_id"]
     people = people.dropna(subset=key)
-    people = people[people[hh].map(_text_key)]
+    # With no complete roster keys, map can return an empty non-boolean
+    # Series. Keep the columns for the left join and every reported day.
+    people = people.loc[people[hh].map(_text_key).astype(bool)]
     if round_number in (1, 2):  # 99 is a missing worker ID. Preserve the raw slot.
         people = people[people.worker_id.ne(99)]
     people["roster_matches"] = people.groupby(key, observed=True)["worker_id"].transform("size")
