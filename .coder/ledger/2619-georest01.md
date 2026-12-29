@@ -50,7 +50,7 @@ Country-relative sources for the level, grouping and scope follow.
 - Inherit STANDING.md §4 and CLAUDE.md cache and IO rules. No edits to
   producers, identifiers, mapping tables or data. The pinned Liberia bindings
   use the reused local EA number. Target the released full EA identifier in
-  the supplied #2637 fix for #2623, merged via #2643, without porting it.
+  the supplied #2637 fix for #2623, present on development through #2643.
 - Preserve `served_strata` verbatim. None of these sample declarations supplies
   Region or District. No inference of parents from field names, residence,
   weighting groups, coincident strings or the presence of a cluster key.
@@ -84,6 +84,15 @@ and all observed coverage with the authorized reader before acceptance.
   and collection. Eight cases require the #2648 loader, and the Liberia
   key assertions require #2637. The pinned loader rejects `geography` as
   expected. No compatibility shim or skip was added.
-- Released source comparisons and assembled Country and Feature reads
-  remain for the authorized reader. The local checks used declarations,
-  published aggregate evidence and synthetic inputs.
+- The first pass used declarations, aggregate evidence and synthetic
+  inputs. On the integrated revision, 13 tests of the seven surveys and
+  the Liberia keys passed. An independent projection from household
+  answers reproduced the country fields and the assembled Feature
+  fields on 2,484 clusters across the seven surveys. Grouping by country,
+  wave, Region and District with missing categories retained gave 83
+  groups. Eight household departments in Peru and three region answers
+  in Guyana differ from their segment's mode. The recorded answers remain.
+- The first external check incorrectly assumed one local code per
+  Liberian enumeration area. The country notes and a separate tabulation
+  agree on 241 areas with one code, eight with two and one with three.
+  All 250 areas have a single region and county.

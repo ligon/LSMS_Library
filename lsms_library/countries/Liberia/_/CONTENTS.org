@@ -232,8 +232,9 @@ does not identify =region= with =reg_cluster= or establish =Region=
 as a parent of =County=. Both fields describe only eligible sampled
 areas. With the GH #2623 correction, =sample= and =cluster_features=
 use the full released =ea_unique= for =v= across 2,986 households in
-250 enumeration areas. The 32 local =ea_code= values in the earlier
-binding recur across areas.
+250 enumeration areas. Eighteen of the 32 local =ea_code= values
+occur in multiple areas. Conversely, nine areas contain more than
+one local code. The earlier local codes cannot recover these groups.
 
 **** 3. Two analysis units in one wave
 
