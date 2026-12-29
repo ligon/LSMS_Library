@@ -21,6 +21,7 @@ Paths below are under `lsms_library/`, with Senegal relative to `countries/`.
 | `Senegal/2021-22/_/plot_inputs.py:19–37`, `mapping.py:476–496` | Two callers of the projection. Only the wave writer needs the public acquisition labels. The second caller reconstructs evidence for #2343. |
 | `ehcvm.py:2264–2345`, `s16b_corrections.py:320–420` | #2343 needs the household, slot and reported total. #2214 verifies corrected values and restores filed fields. Covered by the respective manure and correction tests. Keep both before any public projection. |
 | `Senegal/2018-19/_/plot_inputs.py:106–111,179–184`, `Burkina_Faso/2021-22/_/plot_inputs.py:23–28` | Reuse the acquisition-only label step. See ledger #1740. Burkina declares 14 raw fields at `_/data_scheme.yml:509–551`. Mali selects a subset after checks in `_/s16b_header_adapter.py:67–106`. |
+| `Mali/_/mali.py:1019–1038`, `Mali/2021-22/_/plot_inputs.py:94–95` | #2299 uses a local rule for a shared use/acquisition card and a documented printed spelling. Senegal has different cards, so the Mali cart ruling cannot supply the missing Senegal equivalence. |
 | `ehcvm.served_unit_labels` (483), `country.py:2316,5795`, `categorical_mapping/u.org:29–42`, `Senegal/_/categorical_mapping.org:326` | Apply the existing merged vocabulary. Only the global table names Kilogramme. Neither declares a cart equivalence. See `tests/test_gh1454_served_unit_fingerprint.py`. |
 | `country.py:2213,6298,13940`, `feature.py:1110–1183,1455` | Reuse required/optional distinction, actual finalization and assembly. Check optional all-null elision, currency, level aliases, sample and panel walk. |
 | `quantity_audit.py:1125–1183`, `transformations.py:9565,9782`, `crop_expenditures.py:230–242,292` | Compare the purchase screen, seed and nitrogen transforms. Crop expenditures require local rules absent in Senegal. |
@@ -66,4 +67,18 @@ the two acquisition cart labels? Hold that alias and all sack decisions.
 
 ### Phase 3 — verification
 
-Pending focused synthetic tests and separate authorized held-source verification.
+- All 212 selected offline tests passed, including three new regression tests.
+  The nine modules also contain 176 held-source tests, explicitly excluded.
+- On two invented waves through both drivers and parquet, the public APIs
+  agree on 38 columns. Ten local declarations, the global `Derivation`, 19
+  source fields, seven nullable checks and `Used` account for every column.
+  Only the two acquisition units changed. Reusing the merged vocabulary
+  changed neither the purchase screen nor the seed or nitrogen outputs.
+- Optional declarations preserved every cell and dtype in the simulation.
+  With a Burkina Faso comparator, 14 raw names still enter the union even
+  after projecting all of Senegal’s raw fields out. Declaring the current
+  set is a contract choice. Removing the raw payment conflicts with #2214.
+- The wave module participates in all 21 local scheme fingerprints
+  (`country.py:2592–2623`). Earlier wave hashes stayed fixed. No caches
+  were cleared. The separate private verifier needs the authorized reader
+  for the two releases. No held-source outcome is claimed here.
