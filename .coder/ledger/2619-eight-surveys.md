@@ -63,3 +63,15 @@ the existing country-specific mappings and provenance checks.
 None blocks describing the existing answers. #2647 and #1441 require
 separate source decisions. #2627 supplies no authority for an official
 cluster settlement category.
+
+## Phase 3 verification
+
+- OK (§§2–4). The 13 wave definitions match the observed cluster
+  columns. India alone serves a district. Kazakhstan alone reports
+  a separate household region. All three statements concern these
+  eight surveys. Pakistan and Tajikistan have missing household
+  markets even where every served cluster has a region.
+- OK (§§3–5). The country notes distinguish numeric agreement from
+  text agreement in Serbia and Montenegro, and the Tajikistan
+  household source from the population point file and the 2007
+  re-collection. No mapping, observation or survey key changes.

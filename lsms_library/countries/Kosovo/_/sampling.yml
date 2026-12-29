@@ -1,5 +1,30 @@
 Sampling:
   '2000':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: municipality
+          meaning: >-
+            Municipality recorded on the household identification form. All household
+            answers within each primary sampling unit agree.
+          source: 2000/Data/ID.dta, s0i_q07 by psu
+          parents: []
+          comparability: first
+          note: >-
+            Where the released name belongs to distinct categories, the display
+            includes the original municipality code. Names may be abbreviated. These
+            labels establish no modern boundary match.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2000/_/data_info.yml, cluster_features, and the municipality table in
+            _/categorical_mapping.org.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2000/_/data_info.yml defines cluster_features without District.
     served_strata:
       holds: absent
       source_type: derived-from-data
