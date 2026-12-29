@@ -66,6 +66,7 @@ def test_actual_builder_changes_only_structural_crop_axis(eth, wave):
     expected['j'] = expected['j'].astype('string')
     expected['u'] = expected['u'].astype('string')
     expected['Derivation'] = pd.Series(pd.NA, index=expected.index, dtype='string')
+    expected['Carrier_role'] = pd.Series(pd.NA, index=expected.index, dtype='string')
     expected = expected.set_index(['t', 'i', 'plot_id', 'input', 'j'])
     exact(result, expected)
     for original, current in zip(snapshots, (plots, crops)):
