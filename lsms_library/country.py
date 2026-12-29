@@ -6151,7 +6151,15 @@ class Country:
         # GH #787 covers the neighbouring case (a `j` absent from the dict
         # passing through unrenamed); this is a `j` PRESENT in it and mapped to
         # nothing.  Reproducer: slurm_logs/relabel_j_empty_string/.
-        pairs = table[['Preferred Label', target]].dropna()
+        columns = ['Preferred Label', target]
+        pairs = table[columns].dropna()
+        # Some waves already serve names outside the raw survey dictionary.
+        # A missing Original Label in that dictionary can turn into a real
+        # crop when pandas maps null keys. Add these pairs only at relabelling
+        # time, before the same ambiguity and missing-label checks (GH #2654).
+        supplement = cat_maps.get('food_label_supplement')
+        if target == 'Aggregate Label' and supplement is not None:
+            pairs = pd.concat([pairs, supplement[columns].dropna()], ignore_index=True)
         # A marker (`x`, `---`) is a missing label like a blank (ruling
         # 2026-12-23): the food keeps its Preferred Label and is reported.
         kept_pairs = [(k, v) for k, v in zip(pairs['Preferred Label'], pairs[target])

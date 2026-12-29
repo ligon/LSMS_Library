@@ -7051,8 +7051,8 @@ different keys. A join by name still misses those price rows.
 
 The 2014 reader also serves =Voandzou=, =arachide=, =chenille= and
 =piment= as written. Preserve all six native spellings when making an
-optional grouping. The Org missing marker (=---=) in Original Label
-gives a Preferred name a crosswalk entry without changing a source answer.
+optional grouping. The =food_label_supplement= table maps those six
+served names to Aggregate without adding a key to the source dictionary.
 
 The GH #2654 Aggregate column changes seven names one to one. It leaves
 =Piment= and =piment=, the two smoked fish lines and the two condensed

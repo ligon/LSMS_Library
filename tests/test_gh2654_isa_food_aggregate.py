@@ -15,7 +15,7 @@ from lsms_library.country import (
     LabelPassThroughError,
     LabelPassThroughWarning,
 )
-from lsms_library.local_tools import CATEGORICAL_KEY_ATTR, df_from_orgfile
+from lsms_library.local_tools import CATEGORICAL_KEY_ATTR, df_from_orgfile, get_categorical_mapping
 from lsms_library.paths import countries_root
 
 
@@ -34,6 +34,12 @@ def _table(country, name='harmonize_food'):
 
 def _mapping(country):
     table = _table(country)
+    if country in ('Burkina_Faso', 'Niger'):
+        supplement = _table(country, 'food_label_supplement')
+        assert supplement.columns.tolist() == [PREFERRED, AGGREGATE]
+        assert supplement[PREFERRED].is_unique
+        assert set(table[PREFERRED]).isdisjoint(supplement[PREFERRED])
+        table = pd.concat([table, supplement])
     table = table.loc[table[PREFERRED].fillna('').str.strip().ne('')]
     assert not table[AGGREGATE].fillna('').str.strip().isin(['---', '', '???', 'x']).any()
     assert table.groupby(PREFERRED)[AGGREGATE].nunique().eq(1).all()
@@ -50,7 +56,7 @@ def _purchases(labels):
 @pytest.mark.parametrize('country', COUNTRIES)
 def test_each_preferred_food_has_one_explicit_target(country, monkeypatch):
     monkeypatch.setenv('LSMS_LABELS_STRICT', '1')
-    data = SimpleNamespace(name=country, categorical_mapping={'harmonize_food': _table(country)})
+    data = Country(country, preload_panel_ids=False)
     targets = _mapping(country)
     inputs = _purchases(list(targets))
     with warnings.catch_warnings():
@@ -92,7 +98,8 @@ def test_the_two_niger_food_cards_and_the_opaque_code():
     targets = _mapping('Niger')
     assert set(_table('Niger', 'ecvma_food')[PREFERRED]) <= set(targets)
     assert targets['166'] == '166'
-    assert table.loc[table[PREFERRED] == '166', 'Original Label'].fillna('').tolist() == ['']
+    assert '166' not in set(table[PREFERRED])
+    assert '166' in set(_table('Niger', 'food_label_supplement')[PREFERRED])
 
 
 def test_burkina_literal_names_add_no_raw_source_keys():
@@ -102,8 +109,8 @@ def test_burkina_literal_names_add_no_raw_source_keys():
     assert extra <= targets.keys()
     for code in ('11', '11.0', '15', '15.0'):
         assert targets[code] == code
-    blanks = table.loc[table[PREFERRED].isin(extra), 'Original Label']
-    assert blanks.fillna('').str.strip().eq('').all()
+    assert set(table[PREFERRED]).isdisjoint(extra)
+    assert set(_table('Burkina_Faso', 'food_label_supplement')[PREFERRED]) == extra
 
 
 def test_burkina_uses_seven_one_to_one_names_only():
@@ -162,17 +169,42 @@ def test_tanzania_separates_processing_states_and_unsupported_parent_folds():
         assert {targets[key] for key in members} == {name}
 
 
-@pytest.mark.parametrize('country,missing', [('Burkina_Faso', 6), ('Niger', 49)])
-def test_crosswalk_entries_do_not_name_missing_food_answers(country, missing):
+@pytest.mark.parametrize('country,count,keys', [('Burkina_Faso', 6, 295), ('Niger', 49, 454)])
+def test_crosswalk_entries_do_not_name_missing_food_answers(country, count, keys):
     survey = Country(country, preload_panel_ids=False)
-    table = survey.categorical_mapping['harmonize_food']
-    assert table['Original Label'].isna().sum() == missing
+    assert len(survey.categorical_mapping['food_label_supplement']) == count
+    # The script readers use both map and replace on a plain dictionary.
+    food = get_categorical_mapping(
+        tablename='harmonize_food', idxvars='Original Label',
+        dirs=[str(countries_root() / country / '_')],
+        **{PREFERRED: PREFERRED})
+    assert len(food) == keys
+    assert all(pd.notna(k) and str(k).strip() for k in food)
+    crop = pd.Series([None, np.nan, pd.NA, ''], dtype='string')
+    pd.testing.assert_series_equal(crop.map(food).astype('string').fillna(crop), crop)
+    pd.testing.assert_series_equal(crop.replace(food), crop)
     raw = pd.DataFrame({'harmonize_food': [None, np.nan, pd.NA, '']})
     for target in ('Preferred', 'Aggregate'):
         decoded = survey._apply_categorical_mappings(
             raw.copy(), labels={'harmonize_food': target})
         assert decoded['harmonize_food'].iloc[:3].isna().all()
         assert decoded['harmonize_food'].iloc[3] == ''
+
+
+def test_served_supplement_is_checked_for_ambiguity_and_does_not_change_originals():
+    table = _table('Burkina_Faso')
+    old = SimpleNamespace(name='Burkina_Faso', categorical_mapping={'harmonize_food': table})
+    key = table[PREFERRED].iloc[0]
+    conflict = pd.DataFrame([{PREFERRED: key, AGGREGATE: 'different'}])
+    new = SimpleNamespace(name=old.name, categorical_mapping={
+        **old.categorical_mapping, 'food_label_supplement': conflict})
+    data = _purchases([key])
+    with pytest.raises(LabelAmbiguousError):
+        Country._relabel_j(new, data, 'Aggregate', reaggregate=False)
+    pd.testing.assert_frame_equal(
+        Country._relabel_j(new, data, 'Original', reaggregate=False),
+        Country._relabel_j(old, data, 'Original', reaggregate=False),
+    )
 
 
 @pytest.mark.parametrize('country', ['Burkina_Faso', 'Ethiopia', 'Mali', 'Niger', 'Tanzania'])

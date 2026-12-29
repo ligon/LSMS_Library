@@ -326,12 +326,17 @@
 | Viande de bÅuf                                                                                             | Viande de boeuf                     | Viande de bœuf                      |
 | Viandes de bœufs fraîches                                                                                   | Viande de boeuf                     | Viande de bœuf                      |
 | Feuilles (oseilles, baobab, boulvaka…                                                                       | Feuilles                            | Feuilles                            |
-| ---                                                                                                         | 11                                  | 11                                  |
-| ---                                                                                                         | 15                                  | 15                                  |
-| ---                                                                                                         | Voandzou                            | Voandzou                            |
-| ---                                                                                                         | arachide                            | Arachide                            |
-| ---                                                                                                         | chenille                            | chenille                            |
-| ---                                                                                                         | piment                              | piment                              |
+
+# Served names outside the source dictionary, used only for labels=Aggregate.
+#+NAME: food_label_supplement
+| Preferred Label                     | Aggregate Label                     |
+|-------------------------------------+-------------------------------------|
+| 11                                  | 11                                  |
+| 15                                  | 15                                  |
+| Voandzou                            | Voandzou                            |
+| arachide                            | Arachide                            |
+| chenille                            | chenille                            |
+| piment                              | piment                              |
 
 * Food Units
 

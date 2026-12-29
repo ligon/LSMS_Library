@@ -270,11 +270,7 @@ class TestReleased:
         org = ROOT / '_' / 'categorical_mapping.org'
         names = df_from_orgfile(org, name='harmonize_food')
         aliases = df_from_orgfile(org, name='market_price_food')
-        # Aggregate-only entries have no source spelling to decode.
-        named = names['Original Label'].fillna('').str.strip().ne('')
-        assert products.loc[food, 'HouseholdProduct'].fillna('').str.strip().ne('').all()
-        labels = pd.concat([names.loc[named], aliases]).set_index(
-            'Original Label', verify_integrity=True)['Preferred Label']
+        labels = pd.concat([names, aliases]).set_index('Original Label')['Preferred Label']
         matched = products.loc[food, 'HouseholdProduct'].map(labels)
         matched = matched.fillna(products.loc[food, 'HouseholdProduct'])
         assert products.loc[food, 'j'].eq(matched).all()

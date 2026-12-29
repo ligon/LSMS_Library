@@ -82,10 +82,14 @@ Aggregate after the existing columns in Ethiopia, Mali and Tanzania so
 the key selected for every earlier target stays fixed. Tanzania's
 harmonized_food_labels reads only the survey columns. Declare Original
 Label as the key in Burkina Faso and Niger. Six and 49 entries respectively
-map a served name to Aggregate without a source key. Exclude these entries
-when looking up a market product by its original spelling. Check missing
-answers, all 77 Burkina Faso food names and the previous key selection
-independently of the grouping tests.
+map a served name to Aggregate without a source key. Even a null marker
+in the Original column is unsafe here. On the direct dictionary route,
+both map and replace assigned missing crops to piment in Burkina Faso and
+Yaourt/solani in Niger. Move those entries to food_label_supplement and
+read its pairs only at output relabelling, before checking for conflicts.
+The raw dictionaries retain 295 and 454 keys. Check missing answers, all
+77 Burkina Faso food names and the previous key selection independently
+of the grouping tests.
 
 A private cold comparison exposed a wave-decoder dependency in
 Ethiopia/_/ethiopia.py, harmonize_food_union_map. Inserting the output
