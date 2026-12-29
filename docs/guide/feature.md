@@ -696,6 +696,80 @@ All per-country harmonization (categorical mappings, kinship decomposition,
 canonical spellings, dtype coercion) is applied by each `Country` before
 concatenation. `Feature` delegates to each country's existing table method.
 
+### Reading Region and District by wave
+
+Côte d’Ivoire has 38 distinct `Region` labels in the pooled cluster table.
+The four early surveys have five labels each and the two later ones
+have 33 each. The early label for Abidjan covers urban clusters only.
+The later district of Abidjan includes three rural clusters in each wave.
+
+Count the labels within each survey wave before pooling. Keep the region
+with the district because district names or codes can repeat. A survey may
+leave `District` empty or omit it altogether.
+
+```python
+import lsms_library as ll
+
+countries = ["CotedIvoire", "Albania", "Timor-Leste", "Azerbaijan", "India"]
+x = ll.Feature("cluster_features")(countries)
+by_wave = x.groupby(["country", "t"], observed=True).Region.nunique()
+print(by_wave)
+areas = x.groupby(
+    ["country", "t", "Region", "District"], observed=True, dropna=False
+).size()
+```
+
+`nunique()` counts distinct nonmissing labels. `dropna=False` keeps
+rows with missing area fields in `areas`. For a selection without a
+`District` column, leave it out of the grouping. Some surveys supply
+a separate local field. For example, two of Azerbaijan’s recorded
+`Rayon` labels occur in multiple economic zones.
+
+```python
+rayons = x.xs("Azerbaijan", level="country").groupby(
+    ["t", "Region", "Rayon"], observed=True, dropna=False
+).size()
+```
+
+| Country and wave | Source for `cluster_features.Region` | What the groups mean |
+|---|---|---|
+| Côte d’Ivoire, 1985–86 through 1988–89 | CILSS weight files, `REGION` | Abidjan and Other Cities are urban. East Forest, West Forest and Savanna are rural. The five labels retain their numeric prefixes. |
+| Côte d’Ivoire, 2018–19 and 2021–22 | EHCVM household cover, `s00q01` | 31 administrative regions and the autonomous districts of Abidjan and Yamoussoukro. All 33 have both urban and rural clusters. |
+| Albania, 2002 and 2003 | `m0_q1a` in 2002, roster `STRATUM` in 2003 | 36 district codes in 2002. All 16 stratum codes in 2003 also occur as district codes in 2002. |
+| Albania, 2004 and 2005 | The original 2002 sampling unit in 2004, `m0_stratum` in 2005 | 36 district names in 2004, even for households that moved. Four survey strata in 2005. |
+| Timor-Leste, 2001 and 2007–08 | `region` in `WEIGHT.DTA` and `basicvars.dta`, respectively | C, E and W in 2001. R1 through R5 in 2007–08. The 300 cluster rows in each wave do not establish a link between the two regional classifications. |
+| Azerbaijan, 1995 | `PP.dta`, `zone` | Eight economic zones and 68 `Rayon` labels from `raion`. Keep both fields. |
+| India, 1997–98 | `PSULIST.DTA`, `state` | Two states. The cluster table supplies no urban or rural indicator. |
+
+Counting nonmissing `Rural` values within each region and then counting
+those groups includes regions with zero answers.
+That gives India two groups in the pooled example even though both
+groups lack `Rural` values. The India-only result can omit that column.
+For Albania, counting across waves gives 76 strings and puts 194 district
+rows and 449 stratum rows under the same 16 keys.
+
+#### Choosing a market in Côte d’Ivoire
+
+The [market index](country.md#adding-a-market-index) uses the same two
+classifications for Côte d’Ivoire’s household sample. Inspect the market
+labels by wave before comparing prices.
+
+```python
+households = ll.Feature("sample")(["CotedIvoire"], market="Region")
+print(households.reset_index().groupby("t", observed=True).m.nunique())
+```
+
+The four CILSS waves have five markets each. Each EHCVM wave has 33,
+including 36 rural household interviews in the Abidjan market. Repeated
+cluster numbers across the two surveys do not establish continuity.
+
+For household settlement type, use `sample.Rural`. One 2018–19 cluster
+has 11 rural and one urban household answer. The cluster table returns
+one observed row for that group, labelled Rural. Assigning it to every
+household would change one answer. The household sample preserves both
+strata. See [how the library chooses a row](country.md#harmonization-pipeline)
+and the country’s `_/CONTENTS.org` for the survey sources.
+
 ### `strata` Is Not One Vocabulary
 
 `Feature('sample')` pools a column that means different things in different
@@ -997,7 +1071,7 @@ Most tables declared in a country's `data_scheme.yml` can be used with
 | Table                        | Description                         |
 |------------------------------|-------------------------------------|
 | `household_roster`           | Demographics, kinship decomposition |
-| `cluster_features`           | Region, rural/urban classification  |
+| `cluster_features`           | [Region, district and settlement labels by wave](#reading-region-and-district-by-wave) |
 | `food_acquired`              | Food acquisition with units         |
 | `food_expenditures`          | Derived food spending               |
 | `shocks`                     | Household shocks and coping         |
