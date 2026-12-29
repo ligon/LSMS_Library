@@ -6,7 +6,7 @@ price forms).  Each wave's ``<wave>/_/community_prices.py`` reads that wave's
 own price file and calls :func:`assemble` here to produce the canonical table:
 
     index   (t, v, j, u, obs)
-    columns Price, NumberOfUnits, Description
+    columns Price, NumberOfUnits, Description, and collection dates where known
 
 * ``v``   the price survey's own cluster id (``CLUST`` / ``clust``), the SAME
           keyspace as ``sample().v`` -- NATIVE in the index (there is no
@@ -68,6 +68,9 @@ Reported columns ONLY:
                      distinguishable),
                      the 2012-13 non-food basis (``s2desc``, "20 PIECES"), the
                      2016-17 brand (``itname``) and other-unit text.
+* ``Year``, ``Month``, ``Day``  the price interview's date where recorded.
+                     GLSS1 and GLSS2 give at most the month and year.
+                     GLSS6 dates come from the price questionnaire cover.
 
 A per-unit price (Price / NumberOfUnits), kg-standardisation, cross-cluster
 medians and the price->quantity imputation of phase 3b are TRANSFORMATIONS,
@@ -233,7 +236,8 @@ def assemble(t: str, rows: pd.DataFrame, sort_keys: list[str] | None = None
     # Deterministic enumeration within (t, v, j, u): the form's slot for a
     # single source record; continues 4.. where the source holds more records.
     df['obs'] = df.groupby(keys, dropna=False, sort=False).cumcount() + 1
-    out = df.set_index(INDEX)[COLUMNS]
+    dates = [col for col in ('Year', 'Month', 'Day') if col in df]
+    out = df.set_index(INDEX)[COLUMNS + dates]
     assert out.index.is_unique, f'community_prices {t}: (t,v,j,u,obs) not unique'
     assert len(out) > 0, f'community_prices {t}: no rows'
     out.attrs['rows_dropped_no_price'] = dropped
@@ -302,6 +306,10 @@ def build_glss12(wave: str, src: str = '../Data/PRICE.DAT') -> pd.DataFrame:
         slots=[(n, {'Price': f'Price{n}', 'NumberOfUnits': f'Quan{n}'}) for n in (1, 2, 3)],
         base_cols={'v': 'v', 'j': 'j', 'u': 'u', 'Description': 'Description',
                    'yr': 'yr', 'mo': 'mo'})
+    # BID §6.2 dates each price interview. Keep the original sort keys
+    # even for incomplete dates, so repeat visits retain their obs numbers.
+    long['Year'] = (1900 + long['yr'].where(long['yr'].isin([87, 88, 89]))).astype('Int64')
+    long['Month'] = long['mo'].where(long['mo'].isin(range(1, 13))).astype('Int64')
     return assemble(wave, long, sort_keys=['yr', 'mo'])
 
 

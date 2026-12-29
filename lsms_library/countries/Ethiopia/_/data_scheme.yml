@@ -834,6 +834,10 @@ Data Scheme:
     index: (t, v, j, u)
     Price: float
     Quantity: float
+    # W5 community section 10A Q4, converted to the Gregorian calendar.
+    Year: {type: int, optional: true}
+    Month: {type: int, optional: true}
+    Day: {type: int, optional: true}
     materialize: make
 
   nonfood_expenditures:

@@ -4340,6 +4340,18 @@ midpoint from =lsms_library/conversion/fieldwork_windows.yml= instead.
 The two routes use the same annual rates in these waves. Both count
 toward =attrs['conversion']['date_sources']['fieldwork_midpoint']=.
 
+*Update 2026-12-28 (GH #2334).* The previous statement that
+=community_prices= “uses the documented midpoint” still applies to
+W4. Its price cover mixes the years 2008, 2011 and 2019. We leave
+the calendar unresolved. For W5, the community price survey supplies
+its own collection date (see “Community prices are a different event”
+below). The 432 dated =sect10a_com_w5= covers match all 12,327 food
+prices from =sect10b_com_w5= by =ea_id=. The one undated cover
+contributes no price. The 52 distinct dates in =cs10q04c/b/a= are
+served as Gregorian =Year=, =Month= and =Day=. Conversion now
+counts these rows under =row_date=. All use the same 2022 annual
+rate as before. No household date changes.
+
 ** Out-of-window dates, served as recorded
 
 Both waves carry device-clock dates well outside fieldwork: W4 15 rows
