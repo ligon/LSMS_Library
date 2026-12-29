@@ -3,8 +3,7 @@
 Combine income from different sources to make 'total' household income.
 """
 
-from lsms_library.local_tools import to_parquet
-from lsms_library.local_tools import get_dataframe
+from lsms_library.local_tools import IdWalkError, get_dataframe, id_walk, to_parquet
 import lsms_library as ll
 import os
 import pandas as pd
@@ -32,7 +31,20 @@ for source, path, cols in income_sources:
             os.environ.pop('LSMS_BUILD_BACKEND', None)
         else:
             os.environ['LSMS_BUILD_BACKEND'] = original_backend
-    per_source = get_dataframe(path)[cols].sum(axis=1)
+    per_source = get_dataframe(path)[cols]
+    # GH #2095: the legacy wave reader could set id_converted before adding
+    # t. Check each country operand separately while a raw wave can still
+    # be distinguished from an already walked one (#1245).
+    if 'updated_ids' in dir(uga) and uga.updated_ids:
+        if any(per_source.index.names.count(key) != 1
+               or per_source.index.get_level_values(key).hasnans for key in ('t', 'i')):
+            raise IdWalkError(f"Uganda income: incomplete household or wave index in {source}")
+        try:
+            per_source = id_walk(per_source, uga.updated_ids)
+        except IdWalkError:
+            raise IdWalkError(
+                f"Uganda income: cannot resolve household keys in {source}") from None
+    per_source = per_source.sum(axis=1)
     # Collapse duplicate (t, i) rows: source tables carry per-activity rows
     # (multiple enterprises or labor activities per household).  Income is
     # the HH-level total, so sum across activities before combining sources.

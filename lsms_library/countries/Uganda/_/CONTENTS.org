@@ -3187,6 +3187,35 @@ The Makefile edit moves every Uganda table's content hash and no other country's
 This routing correction does not adjudicate the FCT source notes or live-API fallback (GH #771), and does not establish that GH #1078's nine-cell concurrent-suite corruption is repaired.
 See =.coder/ledger/1062-uganda-sibling-writes.md= and the scoped verification report in =slurm_logs/isa_backlog_2026-10-21/1062/=.
 
+*** Household keys on the two income inputs (GH #2095)
+
+In 2019-20 the wave earnings file indexes households by =i= and the
+enterprise file by the historical =j= (=map_index= restores =i=).
+Neither file carries =t=. Both country inputs should have panel keys
+at =(t, i)=. The ordinary wave reader supplies =t= before the ID walk.
+In a synthetic reproduction the legacy Make fallback supplied it only
+after the walk. The country file then held raw keys even with
+=id_converted= true, a current hash and complete wave coverage.
+
+The Uganda Makefile's country target calls the public earnings API.
+With a synthetic wave producer that exited successfully without a file
+once, retrying that target could produce both the wave and country files.
+The waiting caller checked the changed wave file first. It could even
+overwrite a peer's correct country file. The earlier reported eviction
+by a concurrent ordinary build did not recur under the #1748 locks.
+
+If just one input has raw keys, the household union can split an income
+between two keys with no change in the grand total. If both inputs have
+raw keys the public income read can walk the result in memory and hide
+the discrepancy on disk. Compare distinct =(t, i)= against the wave
+roster for raw keys and the country roster for panel keys.
+
+=income.py= checks each pre-finalize operand with =local_tools.id_walk=
+in unknown state before combining activities. An operand with both
+raw-only and panel-only keys in one wave fails before publication.
+Only the framework writes the siblings. The earlier counts predate
+the #2182 earnings changes. See =.coder/ledger/2095-uganda-income-keys.md=.
+
 ** TODO =cluster_features= 2005-06: 368 phantom rows from the =how='outer'= geovar merge
 :LOGBOOK:
 - Note taken on [2026-07-21 Tue] \\
