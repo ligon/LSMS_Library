@@ -6629,7 +6629,9 @@ later as an empty line before.  A cold build (bc50d7fd2) files, for
 2011-12, 194 tier-A cells (99,999: 92/54/48) and 256 tier-B cells: the 41
 quantities of 9,999 (26/7/1 in P1, 7 in P2), the 999s with unit 99
 (70/0/1) and the amounts (6/5/1 in P1, 46/43/43 in P2); for 2014-15, 4
-(03C 2, 04C 1, 05A 1).  All match the counts above.
+(03C 2, 04C 1, 05A 1). These historical counts precede #2161.
+Masking one more 2011 P2 purchase quantity of 999 with a known
+unit brings the 2011-12 tier-B count to 257. Its payment is retained.
 Native reads: =get_dataframe(..., missing_codes=False)=.
 
 * 2026-12-17 -- Bone-in against boneless meat units, flagged (issue 2132)
