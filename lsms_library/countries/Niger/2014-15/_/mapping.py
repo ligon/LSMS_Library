@@ -10,6 +10,15 @@ class SampleCoverError(Exception):
     """A household cover cannot be paired with exactly one welfare row."""
 
 
+def _sample_source(row):
+    """Mark a row from a file with all required headers, even for blank answers.
+
+    The multi-file reader supplies a null marker without calling this function
+    if any named column is missing. Only the cluster key must have a value.
+    """
+    return row.iloc[0]
+
+
 def df_welfare(df):
     """Match the first cover on (t, v, i) before the panel walk (GH #2626).
 
@@ -21,7 +30,12 @@ def df_welfare(df):
     cover = df["cover_grappe"].notna()
     # Niger's general i formatter substitutes 0 for a missing EXTENSION.
     # Keep that case distinct from an explicit zero on either source.
-    if (not (welfare ^ cover).all() or not df["raw_extension"].isin([0, 1, 2]).all()
+    if not (welfare ^ cover).all():
+        raise SampleCoverError(
+            "Niger/2014-15/sample requires GRAPPE on every row, hhweight in the "
+            "welfare file and MS00Q10 and MS00Q11 in the first cover"
+        )
+    if (not df["raw_extension"].isin([0, 1, 2]).all()
             or df.index.to_frame(index=False).isna().any().any()):
         raise SampleCoverError("Niger/2014-15/sample requires a complete household key in each file")
     sample = df.loc[welfare, ["weight", "panel_weight", "Rural"]]

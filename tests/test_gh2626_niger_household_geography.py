@@ -46,6 +46,33 @@ def test_match_on_the_full_key_even_if_a_cover_answer_is_blank(mapping):
     assert result.Rural.tolist() == ["Urban", "Rural"]
 
 
+@pytest.mark.parametrize("source,required", [
+    ("welfare_grappe", "hhweight"),
+    ("cover_grappe", "MS00Q10"),
+    ("cover_grappe", "MS00Q11"),
+])
+def test_missing_column_is_distinct_from_blank_answer(monkeypatch, mapping, source, required):
+    wave = ll.Country("Niger")[WAVE]
+    spec = wave.resources["sample"]["df_welfare"]
+    plan = wave.column_mapping("df_welfare", spec)
+    marker = next(item["myvars"][source] for item in plan.values()
+                  if isinstance(item, dict) and source in item["myvars"])
+    raw = pd.DataFrame({"GRAPPE": [1], "hhweight": [None], "MS00Q10": [None], "MS00Q11": [None]})
+
+    def read(frame):
+        monkeypatch.setattr(lt, "get_dataframe", lambda *a, **kw: frame)
+        return lt.df_data_grabber("unused", {"v": "GRAPPE"}, missing_ok=True,
+                                  marker=marker)["marker"].iloc[0]
+
+    assert read(raw) == 1
+    absent = read(raw.drop(columns=required))
+    assert pd.isna(absent)
+    paired = _sources()
+    paired[source] = absent
+    with pytest.raises(mapping.SampleCoverError, match=required):
+        mapping.df_welfare(paired)
+
+
 @pytest.mark.parametrize("take", [
     [0, 1, 2], [0, 1, 2, 2], [0, 0, 2, 3], [0, 1, 2, 3, 3],
 ])

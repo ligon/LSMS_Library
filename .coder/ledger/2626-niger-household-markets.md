@@ -56,6 +56,9 @@ addresses the first ECVMA wave.
   EXTENSION are 3,478 / 77 / 62 for 0 / 1 / 2 on each. The formatter
   can turn a blank into zero or truncate a fraction. Check the raw
   answer on both sides before pairing the formatted keys.
+- A multi-file read can pad absent columns with blanks. Require the
+  welfare weight and both cover fields in the per-file selectors.
+  A blank answer under an existing header remains eligible for the join.
 - The first cover and the design cluster differ for four households
   on District and two of those on Region. Country and Feature show
   the same changed market assignments. The changes affect 16 / 6
