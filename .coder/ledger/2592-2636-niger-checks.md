@@ -89,4 +89,10 @@ qualifications:
 
 ---
 ### Phase 3 — verification (fill at task end)
-*(Pending implementation and test execution.)*
+Anchored check against §§2–5 on worker branch `dispatch/3b4ccc4f0a61449ea156c9312547ea8d`:
+
+- `Niger/_/data_scheme.yml` (`crop_production` note) — **OK** (§3, §4, §5): qualifies 2021–22 fieldwork-group-1 plot-match completeness (`4` unmatched keys / `9` lines; `1,887` flagged matched keys / `4,294` lines / `772` households), cites `GH #2575` & `GH #2592`, documents 1:1 `production_obs` <-> `plantings.SourceObservation` linkage and conserved `1,818` sales (`104,959,545` FCFA); isolated in its own commit (`cbca54436`), updating all 33 Niger `_table_cache_hash` entries with zero served-data changes.
+- `Niger/_/niger_diagnostics.py:screen_full_tiya_cereal_grams`, `flag_sub_100g_full_tiya_cereals`, `full_tiya_cereal_lookup`, `compare_full_tiya_withholding`, `inspect_cs07_neighbor_slots` — **OK** (§2, §4, §5): read-only opt-in review helpers; `min_quantity_g=None` default preserves all native served `community_prices`; uses sanctioned `get_dataframe` / `countries_root`; does not touch `niger.py` or `CONTENTS.org`.
+- `Niger/_/niger_diagnostics.py:niger_2021_s16c_plot_checks_from_raw`, `niger_2021_plot_link_flags`, `reconcile_niger_2021_s16d_sales` — **OK** (§2, §3, §5): directly reuses `ehcvm_plantings.read_roster`, `uncoded_16c`, `parcel_ids`, `_plot_checks`, and `_niger_2021_plot_checks` (no formula reinvention); preserves original codes, shares, `production_obs`, harvest quantities, and all `1,818` Section 16D sales (`104,959,545` FCFA).
+- `tests/test_gh2636_niger_tiya_grams.py` & `tests/test_gh2592_niger_s16c_plot_links.py` — **OK** (§4): 11/11 tests passed (synthetic + held-data aggregate pins, zero household IDs exposed); plus 24 passed / 23 `requires_s3`-skipped in `test_gh1087_niger_second_entries.py` and `test_gh2575_west_african_plantings.py`.
+- Note on `_table_cache_hash` (§4): adding `Niger/_/niger_diagnostics.py` under `lsms_library/countries/Niger/_/` also shifts all 33 Niger `_table_cache_hash` entries (country `_/` helper directory is part of the country fingerprint); recorded alongside the `data_scheme.yml` hash diff in `$SUCODER_DISPATCH_EVIDENCE_DIR/report.md`.
