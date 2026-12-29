@@ -14,6 +14,10 @@ Wave: 1991
 # moved to the script path.  GH #323.
 
 sample:
+    # The sample hook projects factors by roster household onto this join.
+    # Declare both DVC inputs for the cache without merging person rows.
+    weight_sources:
+        file: [F01A.DTA, WEIGHTS.DAT]
     dfs:
         - df_cover
         - df_region

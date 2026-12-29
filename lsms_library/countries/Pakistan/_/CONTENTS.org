@@ -432,6 +432,24 @@ of the 161 ordered matches.
 
 * PIHS raising factors and native records (GH #1983, #2052, #2053, 2026-12-16)
 
+** Raising factors in sample (GH #2052, 2026-12-29)
+
+The library keeps all 4,967 households in the union of the cover and
+regional files. It looks up each household in =F01A.DTA= by =hid= and
+uses the roster's unique =clust= to read the factor in =WEIGHTS.DAT=.
+The 4,791 matches include all ten households without a cover cluster.
+Their =v= stays blank. Both weights remain missing for the 175 households
+outside the roster and the one shared household with an uncovered
+cluster. Neither roster-only household enters the sample. The expenditure
+guide's 4,745-household analysis subset does not restrict =sample=.
+
+PIHS 1991 is a single cross-section. By library convention =weight= and
+=panel_weight= carry the same producer factor. This implies no panel
+linkage. The direct wave call =country["1991"].sample()= and both cached
+parquets retain the original factors, which sum to 13,116,531 per column.
+=Country= and =Feature= divide each column by its nonmissing wave mean,
+giving a sum of 4,791 and preserving the 176 blanks.
+
 ** Cluster weights and the DOS end marker
 
 The 1991 =Data/WEIGHTS.DAT= has a comma-separated header and 300 complete
