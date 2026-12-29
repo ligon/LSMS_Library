@@ -4363,6 +4363,21 @@ the latter amounts as kg would put five within a factor of two of the
 peer median. This does not establish the unit. The optional
 =diagnostics.suspect_community_prices= check keeps the reported basis.
 
+The separate household comparison depends on what counts as stated
+mass. All six high gram cells have a positive purchase of the same food
+in that EA. Restricting purchases to =Kg=, =Kilogramme= and =Gram=
+leaves one local median. It agrees with the market median, and the
+hypothetical kg rate agrees with both within a factor of two. The two
+G1 files (=hh_g04a=, =hh_g04b=, =hh_g04b_label=, =hh_g05=) and
+=food_acquired()= give the same coverage.
+
+Keeping those six markets fixed and also accepting purchases in
+packages whose labels state a mass gives three more local medians.
+All four agree with the peer median and two hypothetical kg rates
+agree with both, reproducing #2652. This comparison reads the stated
+mass with =quantity_audit._stated_masses=. It uses no volume conversion
+or inferred weights. Household purchases do not select market cells.
+
 ** 2026-10-23 -- the 38,506 unit-less rows: why, and what is served (GH #827)
 
 *They were never null at the API.*  =local_tools.map_index=

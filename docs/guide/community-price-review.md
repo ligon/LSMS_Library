@@ -142,11 +142,20 @@ match #2634 in Malawi and eight match #2633 in Tanzania, including
 three from its secondary group. This leaves 26 additional cases.
 
 Neither exercise establishes a unit error. A separate household check
-can take the median of positive `Expenditure / mass_kg` on purchased
-`food_acquired()` rows in `Kg`, `Kilogramme` or `Gram`, matched to the
-same wave, cluster and food. A household purchase is unnecessary for
-either screen. A household comparison can share inputs with a price
-estimate and is evidence for source review only.
+takes the median of `Expenditure / mass_kg` on purchased `food_acquired()`
+rows with positive payment and quantity in the same wave, cluster and
+food. A household purchase is unnecessary for either screen. This
+comparison can share inputs with a price estimate and is evidence for
+source review only.
+
+The household unit definition matters. For Malawi's six high gram
+cells, purchases in `Kg`, `Kilogramme` or `Gram` give one local median.
+Including purchases in packages whose labels explicitly state a mass
+gives four. All four agree with market peers within a factor of two.
+The hypothetical kg rate agrees with both references in two cases,
+up from one under the narrower definition. This reproduces the Malawi
+household counts in #2652 without changing market eligibility, treating
+volumes as masses or estimating package weights.
 
 ### Foods in the linked comparison
 
