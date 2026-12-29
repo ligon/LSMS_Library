@@ -1,0 +1,6 @@
+blank clusterid by round Counter({'2020-21': 545})
+('2008-09', '2010-11') {'now': {'linked': 3077, 'both': 3077, 'changed': 0, 'one_to_one': 0}, 'cut': {'linked': 3077, 'both': 3077, 'changed': 0, 'one_to_one': 0}, 'add': {'linked': 3077, 'both': 3077, 'changed': 0, 'one_to_one': 0}}
+('2010-11', '2012-13') {'now': {'linked': 2904, 'both': 2904, 'changed': 591, 'one_to_one': 82}, 'cut': {'linked': 2892, 'both': 2892, 'changed': 588, 'one_to_one': 82}, 'add': {'linked': 2941, 'both': 2941, 'changed': 601, 'one_to_one': 82}}
+('2012-13', '2014-15') {'now': {'linked': 556, 'both': 556, 'changed': 108, 'one_to_one': 28}, 'cut': {'linked': 502, 'both': 502, 'changed': 58, 'one_to_one': 2}, 'add': {'linked': 514, 'both': 514, 'changed': 60, 'one_to_one': 2}}
+('2014-15', '2019-20') {'now': {'linked': 907, 'both': 907, 'changed': 907, 'one_to_one': 0}, 'cut': {'linked': 907, 'both': 907, 'changed': 907, 'one_to_one': 0}, 'add': {'linked': 907, 'both': 907, 'changed': 907, 'one_to_one': 0}}
+('2014-15', '2020-21') {'now': {'linked': 3042, 'both': 3042, 'changed': 0, 'one_to_one': 0}, 'cut': {'linked': 3042, 'both': 3042, 'changed': 0, 'one_to_one': 0}, 'add': {'linked': 3042, 'both': 3042, 'changed': 0, 'one_to_one': 0}}

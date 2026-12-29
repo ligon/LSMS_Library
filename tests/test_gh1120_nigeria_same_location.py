@@ -259,3 +259,50 @@ def test_duplicate_geo_household_refused(ng, sources):
                                     frames[(fn, True)].iloc[[0]]], ignore_index=True)
     with pytest.raises(AssertionError, match='household has two fixes'):
         ng.cluster_features_for_wave(folder)
+
+
+def test_ph_zone_conflict_keeps_identity_and_shows_two_regions(ng, sources, monkeypatch):
+    """GH #2022: the approved rule reuses the PP EA whatever the PH zone says.
+
+    PH household '1' (ea=0, approved same-location label) reuses its PP EA
+    32/3201/10 but reports another zone; household '9' lives natively in PH
+    EA 10 with the PP zone.  The identity rule is unchanged (zone is not an
+    operand), the household keeps its own PH Region, and the cluster's two
+    Regions reach the audited Site 2 collapse rather than vanishing.
+    """
+    from lsms_library import country
+    folder, frames, _, _, _ = sources
+    ph_t = ng.PH_QUARTER[folder]
+    before = ng.sample_for_wave(folder)['v']
+    fn = ng._data_path(folder, ng.ROUND_COVERS[folder]['ph'])
+    for decoded in (False, True):
+        frame = frames[(fn, decoded)]
+        frame.loc[0, 'zone'] = 'north west' if decoded else 3
+        native = frame.iloc[[2]].copy().assign(hhid=9, ea=10)
+        frames[(fn, decoded)] = pd.concat([frame, native], ignore_index=True)
+
+    sample = ng.sample_for_wave(folder)
+    ph = sample.xs(ph_t, level='t')
+    assert ph.loc['1', 'v'] == ph.loc['9', 'v'] == '32/3201/10'
+    assert ph.loc['1', 'Derivation'] == 'Nigeria::sample::ph-same-location'
+    assert pd.isna(ph.loc['9', 'Derivation'])
+    pd.testing.assert_series_equal(sample['v'].drop((ph_t, '9')), before)
+    inputs = ng.inputs_ph_same_location(ph_t)
+    assert 'zone' not in inputs.columns
+    pd.testing.assert_series_equal(ng.derive_ph_same_location_v(inputs),
+                                   sample.loc[inputs.index, 'v'])
+
+    cover = ng.round_covers(folder)[ph_t]
+    assert cover.loc['1', 'Region'] == 'north west'
+    assert cover.loc['9', 'Region'] == 'south south'
+
+    cf = ng.cluster_features_for_wave(folder)
+    shared = cf.xs((ph_t, '32/3201/10'), level=['t', 'v'])
+    assert set(shared['Region']) == {'north west', 'south south'}
+    monkeypatch.delenv('LSMS_GRAIN_STRICT', raising=False)
+    monkeypatch.setattr(country, '_GRAIN_LEDGER', {})
+    with pytest.warns(country.GrainCollapseWarning):
+        collapsed = country._collapse_to_cluster_grain(cf, ['t', 'v'], 'Nigeria', folder)
+    assert collapsed.loc[(ph_t, '32/3201/10'), 'Region'] in {'north west', 'south south'}
+    (report,) = country.grain_reports('Nigeria', 'cluster_features')
+    assert report['wave'] == folder

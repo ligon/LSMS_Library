@@ -1,0 +1,14 @@
+Sampling:
+  '1992':
+    served_strata:
+      holds: native-code
+      variable: 'STNO (COVERN.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1992/_/data_info.yml reads STNO (Stratum Number) by ED, SN and HH
+        in COVERN.dta. The field has 16 codes and no attached value labels.
+        All 1,807 household values match the codes after the weight join.
+      note: >-
+        The codes appear as text with a decimal suffix. Four of the 168
+        ED and SN segments contain more than one stratum number.

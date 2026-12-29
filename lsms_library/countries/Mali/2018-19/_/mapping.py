@@ -3,6 +3,9 @@ import re
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 from lsms_library.ehcvm import coping_set_from_grid as _coping_set_from_grid
 from lsms_library.ehcvm import (
     derivation_key as _derivation_key,
@@ -240,14 +243,31 @@ COPING_LABELS = {
 }
 
 
+#: s01q01's code-2 value label exactly as ``s01_me_mli2018.dta`` delivers it
+#: (GH #2168).  The file's label table is ``{1: 'Masculin', 2: 'f',
+#: -999999999: 'missing'}``: ``féminin`` cut at its first non-ASCII
+#: character, the same producer-side truncation as ``_MONTH_MAP``'s ``'f'``
+#: and ``_RELATIONSHIP_FIX`` below (GH #801), and no decoder recovers it.
+#: Matched as spelled, never case-folded or by prefix, so no other text
+#: becomes ``F``.
+_FEMALE_LABEL_AS_DELIVERED = 'f'
+
+
 def Sex(value):
     '''
-    Map numeric sex codes to canonical M/F.
-    Mali s01q01: 1=Masculin, 2=Féminin
+    Map s01q01 to canonical M/F.
+
+    Mali s01q01: 1 = Masculin, 2 = Féminin, read as the file's value labels,
+    ``Masculin`` and ``f`` (see ``_FEMALE_LABEL_AS_DELIVERED``).  Until GH
+    #2168 only ``Féminin`` was accepted, so every one of the 23,357 women and
+    girls in the file was served ``Sex`` NA and dropped out of
+    ``household_characteristics``.  The numeric codes (an unlabelled read)
+    and the full ``Féminin`` label stay accepted.  Any other value is NA,
+    silently, as in every EHCVM ``Sex`` formatter.
     '''
     if value == 1 or value == 'Masculin':
         return 'M'
-    if value == 2 or value == 'Féminin':
+    if value == 2 or value == 'Féminin' or value == _FEMALE_LABEL_AS_DELIVERED:
         return 'F'
 
 
@@ -349,7 +369,8 @@ def household_roster(df):
                 interview_date=x["interview_date"],
                 interview_year=2018,
             )
-        return np.nan if (pd.notna(result) and result < 0) else result
+        # A baby born in the year of the visit is 0 (ruling 31(a)).
+        return tools.infant_age(result, y_val, x["interview_date"])
 
     df["Age"] = df.apply(_age_from_row, axis=1)
     df = df.drop('interview_date', axis='columns')
@@ -546,3 +567,104 @@ def community_prices_s05(codes, labels):
     # No household identifier or household-ID walk belongs to this source.
     return out.set_index(['t', 'v', 'j', 'u', 'variety', 'visit', 'obs'])[
         ['Price', 'Quantity', 'Description', 'SourceProductCode']].sort_index()
+
+
+class ClusterGpsError(Exception):
+    """A Mali cluster coordinate is not a number (GH #2083).
+
+    Subclasses ``Exception``, as ``IdWalkError``, Burkina's ``EmcSampleError``
+    and Tanzania's ``SplitOffClusterError`` do.  ``Country._market_lookup``
+    catches ``ValueError``, ``KeyError`` and ``FileNotFoundError`` and skips
+    the wave with a warning, so the ``ValueError`` this used to be served a
+    ``market=`` request every row of the wave with ``m`` NA (review of PR
+    #2205, F6).  With parallel build workers a class in a by-path
+    ``mapping.py`` does not pickle, so it reaches the parent as
+    ``errors.WaveWorkerError``, also an ``Exception`` subclass.  The held
+    files give it nothing to refuse.
+    """
+
+
+def cluster_features(df):
+    """Serve the cluster GPS as numbers at the Wave API too (GH #2083).
+
+    The coordinates are read with their value labels, so after the GH #1983
+    decode the column holds floats and NA in an ``object`` column, and
+    ``to_parquet``'s object guard writes every value as text: the first
+    ordinary read and every warm read returned strings, only
+    ``LSMS_NO_CACHE`` floats.  Casting here, before the write, gives the same
+    floats on all three reads.  A value that is not a number (an undecoded
+    label) raises ``ClusterGpsError`` rather than becoming NA.
+    """
+    df = df.copy()
+    for col in ('Latitude', 'Longitude'):
+        if col in df.columns:
+            try:
+                df[col] = pd.to_numeric(df[col], errors='raise').astype('float64')
+            except (ValueError, TypeError) as exc:
+                raise ClusterGpsError(f'Mali cluster_features {col}: not a number ({exc})') from exc
+    return df
+
+
+# GH #2211. File markers for data_info.yml and the shared EHCVM screen builder.
+import lsms_library.ehcvm_participation as _participation  # noqa: E402
+from lsms_library.ehcvm_participation import (  # noqa: E402, F401
+    _fp_cover, _fp_crops, _fp_livestock, _fp_fishing,
+)
+
+
+def farm_participation(df):
+    return _participation.from_yaml('Mali', '2018-19', df)
+
+
+# --- planned_crop_sales (GH #2209) ----------------------------------------------------
+# What the household expects to sell from its stock, and at what unit price
+# (s16c, 16C.21 to 16C.27, by plot and crop).  The rules are lsms_library.planned_crop_sales'; the
+# decoders are crop_production's own (mali.py), so a crop, unit or state reads
+# the same in both tables.  A forecast is never added to harvest, sales or stocks.
+import contextlib as _contextlib  # noqa: E402
+from pathlib import Path as _PlannedPath  # noqa: E402
+
+import lsms_library.planned_crop_sales as _planned_crop_sales  # noqa: E402
+
+_MALI_PLANNED = tools.get_formatting_functions(
+    _PlannedPath(__file__).resolve().parents[2] / '_' / 'mali.py',
+    '_mali_planned_crop_sales_namespace')
+
+
+def planned_crop_sales(df):
+    """One row per s16c line that answered the stock question; *df* (the YAML read of
+    the same file) only checks that the hook read that file, row for row."""
+    from lsms_library.paths import countries_root
+    path = str(countries_root() / 'Mali' / '2018-19' / 'Data' / 's16c_me_mli2018.dta')
+    # mali.py resolves its categorical tables relative to the working directory.
+    with _contextlib.chdir(_PlannedPath(__file__).resolve().parent):
+        lab = tools.get_dataframe(path, convert_categoricals=True)
+        num = tools.get_dataframe(path, convert_categoricals=False)
+        if not len(lab) == len(num) == len(df):
+            raise _planned_crop_sales.PlannedCropSalesError(
+                f'Mali 2018-19: s16c read {len(lab)} rows, YAML {len(df)}')
+        keys = pd.DataFrame({
+            't': '2018-19',
+            'i': _MALI_PLANNED['ehcvm_household_ids'](lab).to_numpy(),
+            'plot_id': _MALI_PLANNED['ehcvm_plot_ids'](lab).to_numpy(),
+            'crop': _MALI_PLANNED['ehcvm_crop_labels'](lab['s16cq04']).to_numpy(),
+        })
+        return _planned_crop_sales.planned_sales(
+            keys, lab, num, _planned_crop_sales.EHCVM1,
+            units=lambda f: _MALI_PLANNED['ehcvm_unit_labels'](lab[f]),
+            conditions=lambda f: _MALI_PLANNED['ehcvm_crop_sold_conditions'](num[f]),
+            condition_labels=lambda f: _MALI_PLANNED['ehcvm_crop_condition_labels'](lab[f]))
+
+
+from lsms_library.ehcvm_transfers import private_transfers as _transfers  # noqa: E402
+
+
+def private_transfers(df):
+    """Join the household questions to the numbered cash receipts (#2276)."""
+    return _transfers(df, 'Mali', '2018-19')
+
+
+def plantings(frame):
+    """Mali 2018-19 stand and crop observations (GH #2575)."""
+    from lsms_library.ehcvm_plantings import ehcvm_from_yaml
+    return ehcvm_from_yaml(frame, 'Mali', '2018-19')

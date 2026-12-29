@@ -119,11 +119,17 @@ def targets(df, key, *, catalog=False):
                 raise ValueError("Incompatible dimensions")
 
 
-def _extent(value):
+def _extent(value, seen):
+    # Results reuse immutable tuples. Validate the contents once per
+    # reference table. Keep the tuple alive while its identity is a key.
+    if type(value) is tuple and id(value) in seen:
+        return value
     if (not isinstance(value, (tuple, list)) or not all(label(v) for v in value)
             or len(set(value)) != len(value)):
         raise ValueError("Support must list distinct place or period IDs")
-    return tuple(value)
+    value = tuple(value)
+    seen[id(value)] = value
+    return value
 
 
 def _supported(df, col, supported, se):
@@ -184,9 +190,10 @@ def reference(df, name, manifest):
         # readers may promote mixed integer and fractional lots to floats.
         df["lot"] = _numeric(df.lot, "lot")
     targets(df[key], key, catalog=True)
+    seen = {}
     for c in values:
         if c.endswith(("_places", "_periods")):
-            df[c] = df[c].map(_extent)
+            df[c] = df[c].map(lambda value: _extent(value, seen))
         elif c.endswith("_status"):
             if df[c].isna().any():
                 raise ValueError(f"Missing {c}")
@@ -238,6 +245,20 @@ def reference(df, name, manifest):
     return df
 
 
+def check_metric(previous, value, error):
+    """Check successive log prices per standard unit, retaining any known error."""
+    if previous is not None:
+        old, old_error = previous
+        if not math.isclose(old, value, rel_tol=0, abs_tol=1e-8):
+            raise ValueError("Inconsistent prices for the same metric lot")
+        if pd.notna(old_error) and pd.notna(error) and not math.isclose(
+                old_error, error, rel_tol=1e-8, abs_tol=1e-12):
+            raise ValueError("Inconsistent log standard errors for the same metric lot")
+        if pd.isna(error):
+            error = old_error
+    return value, error
+
+
 def metric_overlap(manifest, prices, conversions):
     """Exact codes describe the same offers at overlapping transaction sizes."""
     # With quantity discounts a quoted g and a quoted kg can differ per kg.
@@ -248,17 +269,9 @@ def metric_overlap(manifest, prices, conversions):
     def check(row, amount, price, error, *, is_native):
         key = tuple(getattr(row, c) for c in BASE) + (None if flat else amount,)
         value = math.log(price) - (math.log(amount) if is_native else 0.)
-        if key in native:
-            old, old_error = native[key]
-            if not math.isclose(old, value, rel_tol=0, abs_tol=1e-8):
-                raise ValueError("Inconsistent prices for the same metric lot")
-            if pd.notna(old_error) and pd.notna(error) and not math.isclose(
-                    old_error, error, rel_tol=1e-8, abs_tol=1e-12):
-                raise ValueError("Inconsistent log standard errors for the same metric lot")
-            if pd.isna(error):
-                error = old_error
+        checked = check_metric(native.get(key), value, error)
         if is_native:
-            native[key] = value, error
+            native[key] = checked
 
     exact = conversions.factor_status.eq("exact") & conversions.native_price.notna()
     for row in conversions.loc[exact].itertuples():
@@ -266,6 +279,32 @@ def metric_overlap(manifest, prices, conversions):
     for row in prices.loc[prices.price.notna()].itertuples():
         # The standard price is already expressed per standard unit.
         check(row, row.lot, row.price, row.price_se_log, is_native=False)
+
+
+def check_anchor(price, equivalent, native, p, e, n, cov):
+    """Check a price ratio and its log uncertainty before retaining or dropping it."""
+    if pd.isna(price) or pd.isna(native):
+        raise ValueError("Economic equivalent needs a one-unit price and a native price")
+    if not math.isclose(math.log(native) - math.log(price),
+                        math.log(equivalent), rel_tol=0, abs_tol=1e-8):
+        raise ValueError("Economic equivalent disagrees with one-unit and native prices")
+    if pd.isna(p) or pd.isna(e):
+        if pd.notna(cov):
+            raise ValueError("Covariance requires both log standard errors")
+        return
+    # Scale first. A nearly cancelling contrast can have an SE near zero.
+    scale = max(p, e, n if pd.notna(n) else 0.) or 1.
+    p, e, n = p / scale, e / scale, n / scale
+    if pd.notna(n) and not abs(p - e) - 1e-8 <= n <= p + e + 1e-8:
+        raise ValueError("Inconsistent log standard errors for joint prices")
+    if pd.notna(cov):
+        if (not p or not e) and cov != 0:
+            raise ValueError("Zero log standard error requires zero covariance")
+        cov = cov / scale / scale
+        if abs(cov) > (1 + 1e-8) * p * e:
+            raise ValueError("Covariance exceeds the product of log standard errors")
+        if pd.notna(n) and abs(n * n - (p * p + e * e + 2 * cov)) > 1e-8:
+            raise ValueError("Covariance and native log standard error disagree")
 
 
 def with_anchors(prices, conversions):
@@ -280,30 +319,8 @@ def with_anchors(prices, conversions):
     out["anchor_price"] = aligned.price.where(equiv)
     out["anchor_price_se_log"] = aligned.price_se_log.where(equiv)
     for r in out.loc[equiv].itertuples():
-        if pd.isna(r.anchor_price) or pd.isna(r.native_price):
-            raise ValueError("Economic equivalent needs a one-unit price and a native price")
-        if not math.isclose(math.log(r.native_price) - math.log(r.anchor_price),
-                            math.log(r.price_equivalent), rel_tol=0, abs_tol=1e-8):
-            raise ValueError("Economic equivalent disagrees with one-unit and native prices")
-        p, e, n = r.anchor_price_se_log, r.equivalent_se_log, r.native_price_se_log
-        cov = r.price_equivalent_cov_log
-        if pd.isna(p) or pd.isna(e):
-            if pd.notna(cov):
-                raise ValueError("Covariance requires both log standard errors")
-            continue
-        # Scale first. A nearly cancelling contrast can have an SE near zero.
-        scale = max(p, e, n if pd.notna(n) else 0.) or 1.
-        p, e, n = p / scale, e / scale, n / scale
-        if pd.notna(n) and not abs(p - e) - 1e-8 <= n <= p + e + 1e-8:
-            raise ValueError("Inconsistent log standard errors for joint prices")
-        if pd.notna(cov):
-            if (not p or not e) and cov != 0:
-                raise ValueError("Zero log standard error requires zero covariance")
-            cov = cov / scale / scale
-            if abs(cov) > (1 + 1e-8) * p * e:
-                raise ValueError("Covariance exceeds the product of log standard errors")
-            if pd.notna(n) and abs(n * n - (p * p + e * e + 2 * cov)) > 1e-8:
-                raise ValueError("Covariance and native log standard error disagree")
+        check_anchor(r.anchor_price, r.price_equivalent, r.native_price, r.anchor_price_se_log,
+                     r.equivalent_se_log, r.native_price_se_log, r.price_equivalent_cov_log)
     return out
 
 

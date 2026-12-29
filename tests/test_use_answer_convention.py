@@ -1,11 +1,9 @@
 """The plot_inputs USE-ANSWER convention, checked where it can drift.
 
-An ``input`` label ending in ``'?'`` is the survey's own yes/no answer to a
-use question asked once per plot about a GROUP of inputs, not an input
-(maintainer decision on GH #1118, 2026-10-22;
-``transformations.is_use_answer_label``).  The answer itself rides in
-``Applied``.  Documented beside the ``plot_inputs`` index in
-``lsms_library/data_info.yml``.
+An ``input`` label ending in ``'?'`` identifies a group-use question
+on a plot (GH #1118, ``transformations.is_use_answer_label``). Read
+``Applied`` for the answer. It can be missing on a retained question
+row. See the ``plot_inputs`` index in ``lsms_library/data_info.yml``.
 
 Three checks:
 

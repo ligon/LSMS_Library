@@ -165,14 +165,33 @@ no =usecols=).  Build tables serially on a small node
 
 * Sampling design and the =sample= table
 
-Two-stage stratified: the 600 EAs are stratified by REGION x LOCALITY
-(urban/rural) and drawn from the 2021 PHC frame; 18 households are listed
-and selected per EA.  No stratum variable is shipped, so =strata= is
+The sample comprises 600 EAs drawn from the 2021 PHC frame with 18
+households selected per EA.  Earlier notes describe the EAs as
+stratified by REGION x LOCALITY (urban/rural).  See the evidence below.
+No stratum variable is shipped, so =strata= is
 constructed as ="{region}-{Urban|Rural}"= (32 values, e.g.
 =Ashanti-Urban=), from the person file's =region= (16 title-case labels)
 and =urbrur=.  Region and locality are constant within a cluster (0
 disagreements in 2024), and every quarter has all 600 clusters (measured in all twelve quarters,
 2026-09-18; it was a 2024 measurement before that).
+
+*How to reproduce the returned strata (GH #1577).*  The three annual
+=sample.py= scripts now share =build_sample= in =_/ghanaahies.py=.
+Each of the 121,671 household-quarters carries
+=GhanaAHIES::sample::region-locality-stratum= in =Derivation=.
+=Country('GhanaAHIES').derivation_inputs(key, wave='2023Q3')= returns
+the original =region= and =urbrur= labels plus =region_code= and
+=urbrur_code= at =(t, i)=.  Omit =wave= for all twelve quarters.
+=derive_region_locality_stratum= strips the two labels and inserts
+a hyphen.  None of the released labels needs trimming.
+
+Across all 595,396 person lines the two fields are complete and agree
+within each household-quarter and each cluster-year.  Every quarter
+has 304 urban and 296 rural EAs and all 32 combinations.  The 2022 GSS
+study description (p. 5) and 2022–24 description (p. 4) support the
+frame and EA counts.  They do not establish the region by locality
+cross assumed above.  The =constructed= record describes how the
+library builds the label.  Treat the cross as a modelling choice.
 
 *Weights.*  The person file carries =hh_weight= (per household-quarter;
 constant within a household-quarter, 0 disagreements) and =pop_weight=

@@ -15,8 +15,8 @@ from lsms_library.provenance import read_provenance, render_source_org
 
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples" / "tanzania_nps"
-SAMPLES = [(1, 76, "Original", 31), (2, 1050, "Original", 31),
-           (3, 2252, "Original", 28), (4, 2862, "Refresh", 22),
+SAMPLES = [(1, 76, "Original", 31), (2, 1050, "Original", 32),
+           (3, 2252, "Original", 29), (4, 2862, "Refresh", 23),
            (4, 3455, "Extended", 22)]
 
 
@@ -292,6 +292,12 @@ def test_reproduce_both_seasons_from_the_native_release(rd, study, sample, total
         return table
 
     assert len(report) == total
+    if study in {1050, 2252, 2862}:
+        filters = read("hh_filters")
+        assert filters.shape == {1050: (3924, 9), 2252: (5010, 13), 2862: (3352, 13)}[study]
+        key = f"y{rd}_hhid"
+        assert filters[key].is_unique
+        assert set(filters[key]) == set(read("hh_cover")[key])
     roster, base = read("1"), read("2a")
     if rd == 4:
         # An affirmative GPS gate does not guarantee a recorded measurement.
@@ -322,9 +328,30 @@ def test_reproduce_both_seasons_from_the_native_release(rd, study, sample, total
         linked = pair & family.roster_matches.eq(1) & family.age.notna() & family.sex_code.isin([1, 2])
         assert pair.sum() == expected["family_id_day_pairs"]
         assert linked.sum() == expected["linked_age_sex"]
+        # #2113. A recorded worker can lack an Agriculture Section 1 row.
+        # Count slots and those with days before the R1 day-99 decision.
+        listed = family.worker_id.notna() & family.source_row.isin(keyed.index)
+        if rd in (1, 2):
+            listed &= family.worker_id.ne(99)
+        unmatched = family[listed & family.roster_matches.eq(0)]
+        assert unmatched[["age", "sex_code"]].isna().all().all()
+        assert (len(unmatched), unmatched.days.count()) == {
+            (76, "a"): (46, 46), (76, "b"): (10, 10),
+            (1050, "a"): (20, 19), (1050, "b"): (26, 11),
+            (2252, "a"): (8, 8), (2252, "b"): (0, 0),
+            (2862, "a"): (25, 6), (2862, "b"): (3, 0),
+            (3455, "a"): (1, 1), (3455, "b"): (0, 0),
+        }[study, suffix]
+
         hired = hired_work(rd, plots, section="3" + suffix)
         hired = hired[hired.source_row.isin(keyed.index)]
         assert hired.loc[hired.cultivated_code.eq(1), "source_row"].nunique() == expected["cultivated"]
+        if rd == 1:
+            # #2106. Keep the six answers in file order without guessing sex.
+            positions = ["r1_first_days", "r1_second_days"]
+            observed = hired.groupby("task")[positions].count()
+            assert observed.loc[["prepare_plant", "weed", "harvest"]].values.tolist() == (
+                [[1300, 1301], [1299, 1299], [1301, 1300]] if suffix == "a" else [[382, 382]] * 3)
         yes = hired[hired.hire_code.eq(1)]
         days = yes.filter(regex="_days$")
         assert yes.source_row.nunique() == expected["hire_yes"]

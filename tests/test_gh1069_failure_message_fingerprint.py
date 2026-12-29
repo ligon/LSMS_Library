@@ -28,6 +28,34 @@ def test_build_failure_constructor_is_only_raised():
         assert isinstance(scope, ast.Raise) and scope.exc is call
 
 
+def test_shared_message_only_describes_terminal_failures():
+    tree = ast.parse(Path(inspect.getsourcefile(country)).read_text())
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    sites = []
+    for use in ast.walk(tree):
+        if not isinstance(use, ast.Name) or use.id != '_rebuild_failure_message':
+            continue
+        call = parents[use]
+        assert isinstance(call, ast.Call) and call.func is use
+        owner = parents[call]
+        if isinstance(owner, ast.FormattedValue):
+            text = parents[owner]
+            assert isinstance(text, ast.JoinedStr)
+            error = parents[text]
+            assert isinstance(error, ast.Call) and error.args[0] is text
+            assert isinstance(error.func, ast.Name) and error.func.id == 'LostWaveError'
+            assert isinstance(parents[error], ast.Raise) and parents[error].exc is error
+            sites.append('lost')
+        else:
+            assert isinstance(owner, ast.Call) and owner.args == [call]
+            assert isinstance(owner.func, ast.Name) and owner.func.id == 'RuntimeError'
+            result = parents[owner]
+            assert isinstance(result, ast.Return) and result.value is owner
+            assert parents[result].name == ERROR_NAME
+            sites.append('ordinary')
+    assert sorted(sites) == ['lost', 'ordinary']
+
+
 def test_terminal_diagnostic_keeps_bare_runtime_error_and_the_requested_path(tmp_path, monkeypatch):
     monkeypatch.setattr(country, 'data_root', lambda name: tmp_path / name)
     result = country._rebuild_failure_error('Nigeria', 'housing')
@@ -53,6 +81,9 @@ def test_message_mutation_is_not_a_build_input_but_selection_is(table, monkeypat
         calculate.cache_clear()
         before = calculate(table)
         monkeypatch.setattr(registry, '_norm', changed)
+        calculate.cache_clear()
+        assert calculate(table) == before
+        mutation = country._rebuild_failure_message
         calculate.cache_clear()
         assert calculate(table) == before
         mutation = selector

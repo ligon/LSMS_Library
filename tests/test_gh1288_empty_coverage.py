@@ -48,7 +48,7 @@ def test_writer_preserves_absent_empty_and_nonempty_coverage(tmp_path, coverage,
 
 def test_failed_legacy_make_empty_coverage_rebuilds_and_recovers(
         survey, monkeypatch, tmp_path, capfd):
-    """Keep available old data, but never certify it as a completed warm build."""
+    """Refuse old data and preserve the incumbent until a real producer succeeds."""
     survey.script()
     survey.fault = 'missing'
     country = survey.country()
@@ -80,10 +80,18 @@ def test_failed_legacy_make_empty_coverage_rebuilds_and_recovers(
         makefile = survey.country_path / BAD / '_' / 'Makefile'
         makefile.write_text(f'{wave}: FORCE\n\t@echo EMPTY_COVERAGE_EXIT7 >&2\n\t@exit 7\n.PHONY: FORCE\nFORCE:\n')
         calls = []
+        script_run = C.subprocess.run
+        script_calls = []
+        original = cache.read_bytes()
 
         def actual(argv, *args, **kwargs):
-            assert argv[0] == 'make'
-            assert Path(argv[-1]) in [wave, cache]
+            if argv[0] != 'make':
+                script_calls.append(argv[1])
+                return script_run(argv, *args, **kwargs)
+            assert Path(argv[-1]) in [
+                wave, cache, makefile.with_name('facts.parquet'),
+                survey.country_path / 'var/facts.parquet',
+                survey.country_path / '_/facts.parquet']
             record = {'target': str(argv[-1])}
             calls.append(record)
             try:
@@ -97,17 +105,20 @@ def test_failed_legacy_make_empty_coverage_rebuilds_and_recovers(
         monkeypatch.setattr(C.subprocess, 'run', actual)
         expected = old.reorder_levels(['i', 't'])
         expected['x'] = expected['x'].astype('Float64')
-        for expected_calls in (2, 4):
+        for attempt in (1, 2):
             with warnings.catch_warnings(record=True) as seen:
                 warnings.simplefilter('always')
-                out = survey.load([BAD], country=country)
-            pd.testing.assert_frame_equal(out, expected, check_exact=True)
-            assert len(calls) == expected_calls
-            assert [x['exit'] for x in calls[-2:]] == [2, 0]
+                # GH #1748: Make can report "up to date" for an unchanged
+                # stale country file. Try every remaining target and script.
+                with pytest.raises(C.LostWaveError, match=BAD):
+                    survey.load([BAD], country=country)
+            assert len(calls) == 5 * attempt
+            assert [x['exit'] for x in calls[-5:]] == [2, 0, 2, 2, 2]
+            assert len(script_calls) == attempt
             assert any('Makefile execution failed' in str(x.message) for x in seen)
-            assert L.read_parquet_cache_hash(cache) == current_hash
-            assert L.read_parquet_cache_waves(cache) == []
-            assert pq.read_schema(cache).metadata[b'lsms_cache_waves'] == b'[]'
+            assert cache.read_bytes() == original
+            assert L.read_parquet_cache_hash(cache) == old_hash
+            assert L.read_parquet_cache_waves(cache) is None
         assert 'EMPTY_COVERAGE_EXIT7' in capfd.readouterr().err
         # Repair only the invented producer; the next miss recovers genuine
         # coverage and the following warm call must execute no further Make.
@@ -116,13 +127,13 @@ def test_failed_legacy_make_empty_coverage_rebuilds_and_recovers(
         makefile.write_text(f'{wave}: FORCE\n\t{shlex.quote(sys.executable)} {shlex.quote(str(writer))}\n.PHONY: FORCE\nFORCE:\n')
         recovered = survey.load([BAD], country=country)
         pd.testing.assert_frame_equal(recovered, expected.assign(x=pd.array([7.0], dtype='Float64')), check_exact=True)
-        assert len(calls) == 5 and calls[-1]['exit'] == 0
+        assert len(calls) == 11 and calls[-1]['exit'] == 0
         assert L.read_parquet_cache_waves(cache) == [BAD]
         before = hashlib.sha256(cache.read_bytes()).hexdigest()
         warm = survey.load([BAD], country=country)
         pd.testing.assert_frame_equal(warm, recovered, check_exact=True)
         assert warm.attrs == recovered.attrs
-        assert len(calls) == 5
+        assert len(calls) == 11
         assert hashlib.sha256(cache.read_bytes()).hexdigest() == before
     finally:
         R.clear_caches()

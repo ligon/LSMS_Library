@@ -223,6 +223,21 @@ class TestCalendarsKindsSpec:
                                        pd.Timestamp(ethiopian_to_gregorian(2011, 5, 10))]
         assert _one(res)["parsed"] == 3
 
+    def test_ethiopian_components_match_literal_dates(self):
+        # GH #2204: literals, not the converter.  2011 EC is a leap year
+        # (Pagume 6 exists), 2012 EC is not, and 1 Meskerem 2012 was
+        # 12 September 2019.
+        res, _ = _parse(pd.DataFrame({"y": [2011, 2011, 2012, 2012, 2011],
+                                      "m": [1, 13, 1, 13, "Tir"],
+                                      "d": [1, 6, 1, 6, 10]}),
+                        calendar="ethiopian")
+        assert res.values.tolist()[:3] == [pd.Timestamp("2018-09-11"),
+                                           pd.Timestamp("2019-09-11"),
+                                           pd.Timestamp("2019-09-12")]
+        assert pd.isna(res.values.iloc[3])
+        assert res.values.iloc[4] == pd.Timestamp("2019-01-18")
+        assert _one(res)["parsed"] == 4 and _one(res)["out_of_range"] == 1
+
     def test_ethiopian_invalid_day_is_out_of_range(self):
         res, _ = _parse(pd.DataFrame({"y": [2011], "m": [13], "d": [7]}), calendar="ethiopian")
         assert pd.isna(res.values.iloc[0]) and _one(res)["out_of_range"] == 1

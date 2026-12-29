@@ -113,7 +113,7 @@ def seed_second(c, first_blob):
     return second, wave, blob
 
 
-def test_two_requested_modern_waves_recover_all_or_neither(rested_legacy, monkeypatch):
+def test_two_requested_modern_waves_recover_all_or_neither(fresh_process_fingerprints, rested_legacy, monkeypatch):
     c, _, first, wave1, blob1 = rested_legacy
     second, wave2, blob2 = seed_second(c, blob1)
     chosen = [second, first]

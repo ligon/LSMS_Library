@@ -185,7 +185,13 @@ class TestServed:
         assert len(withheld) == 48
         assert withheld['Quantity'].isna().all() and withheld['u'].eq('Tonne').all()
         assert int(positive_tonne.sum()) == 16
-        assert d.notna().sum() == 22 + 48
+        counts = d.dropna().value_counts().to_dict()
+        assert (counts.pop(REUNITED), counts.pop(WITHHELD)) == (22, 48)
+        assert counts == {
+            'Mali::plot_inputs::purchase-sac-as-kilogram': 90,
+            'Mali::plot_inputs::use-sac-as-kilogram': 164,
+            'Mali::plot_inputs::use-sac-withheld': 139,
+        }
         assert str(d.dtype) == 'string'
 
     def test_the_inputs_join_one_to_one(self, country, served):

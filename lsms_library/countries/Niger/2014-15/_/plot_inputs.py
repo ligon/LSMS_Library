@@ -1,14 +1,24 @@
 """Build plot_inputs for Niger ECVMA 2014-15 (GAP 2, item-level).
 
 Single source file: ECVMA2_AS02CP1.dta — the household agricultural-input
-roster, one row per (crop, input-type) the household was asked about.  Same
-layout as 2011-12 but UPPERCASE columns:
+roster, one row per (crop, input-type) the household was asked about.  The
+layout of 2011-12 in UPPERCASE columns, except question 8, whose 08B is the
+amount in 2011-12 and the unit here:
   AS02CQ02  input type (organic / inorganic fert / phyto / 7 seed slots)
   AS02CQ03  USED this input? (1=Oui / 2=Non) — the application gate
   AS02CQ04  crop (same crop codes as the harvest module)
   AS02CQ05A / AS02CQ05B   quantity used + native unit
   AS02CQ07  purchased? (1=Oui / 2=Non)
-  AS02CQ08A quantity purchased (native purchased-unit, AS02CQ08B)
+  AS02CQ08A quantity purchased, in the purchase's own unit
+  AS02CQ08B = Unit_purchased, in the vocabulary of `u` as in the EHCVM waves
+            (ehcvm.served_unit_labels), on purchases only: on 270-8-0 slot 12
+            every purchase answer is the missing code (9, 999, 9, 99,999,999),
+            and 9 would read as Sac.  On 143 of 2,872 purchases it is not the
+            unit of use `u`
+  AS02CQ08C amount paid, FCFA ("valeur totale des intrants achetés, y compris
+            les paiements en nature") = Value_purchased (GH #2395), as
+            recorded: blank missing, zero zero, never a reason to serve a row.
+            The code 99,999,999 is decoded at the read (_/missing_codes.yml).
 
 Only the rows the household actually applied are reported inputs, so we
 keep AS02CQ03==1.  i is built from (GRAPPE, MENAGE, EXTENSION) via niger.i
@@ -20,6 +30,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from lsms_library.ehcvm import served_unit_labels
 from lsms_library.local_tools import get_dataframe, get_formatting_functions, to_parquet
 
 # Bind the country helper named by this Wave's cache key (ledger GH #1742).
@@ -33,6 +44,15 @@ _finish_plot_inputs = _country['_finish_plot_inputs']
 _ecvma_input_observations = _country['_ecvma_input_observations']
 _crop_maps = _country['_crop_maps']
 _crop_labels = _country['_crop_labels']
+
+
+def _served_units(series):
+    """The purchase unit as the API serves `u` (Kilogramme -> Kg); NA stays NA.
+    Same helper as the EHCVM waves."""
+    raw = series.astype('string').str.strip()
+    known = raw.dropna().unique()
+    served = dict(zip(known, served_unit_labels('Niger', known)))
+    return raw.map(served).astype('string')
 
 
 base = '../Data/NER_2014_ECVMA-II_v02_M_STATA8/'
@@ -66,6 +86,9 @@ df = pd.DataFrame({
     'Quantity':           pd.to_numeric(srcn['AS02CQ05A'], errors='coerce').values,
     'Purchased':          purchased.values,
     'Quantity_purchased': pd.to_numeric(srcn['AS02CQ08A'], errors='coerce').values,
+    'Unit_purchased':     _served_units(src['AS02CQ08B'].where(purchased.eq(True))).values,
+    # GH #2395: the FCFA paid (monetary; currency._DEFAULT_MONETARY).
+    'Value_purchased':    pd.to_numeric(srcn['AS02CQ08C'], errors='coerce').values,
 })
 
 df = _finish_plot_inputs(df, '2014-15')

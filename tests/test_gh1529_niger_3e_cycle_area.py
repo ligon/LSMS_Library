@@ -1,16 +1,16 @@
-"""Niger 2011-12: section 3E's ``as03eq08`` served as recorded -- GH #1529.
+"""Niger 2011–12 section 3E timing responses and cycle area (#1529 and #2161).
 
-Ruling @ligon 2026-12-11 (R37 (a)): serve 3E.8 ``as03eq08`` as a raw column on the
-section-3E (``plot_id = 'Farm-level'``) rows of ``crop_production``, keep its literal
-999 (and 0) and say so, and never multiply it by the cycle count ``as03eq06``.  The
-column is ``cycle_area_native``: a decode, not a registered derivation, because
-nothing is computed and the name claims no window or unit.
+R37 (a) introduced the area without multiplying by the cycle count.
+The later #2161 ruling decodes 999 on read. Zero and 99 remain.
+The common tail only casts the result to a nullable numeric type.
 
 Two tiers: config and synthetic (no microdata), and ``TestServed``, whose oracle reads
 the source through ``get_dataframe`` and imports nothing from ``Niger/_/``.
 """
 from __future__ import annotations
 
+import runpy
+import sys
 import warnings
 from pathlib import Path
 
@@ -26,13 +26,19 @@ COUNTRY = "Niger"
 TABLE = "crop_production"
 WAVE = "2011-12"
 COLUMN = "cycle_area_native"
+TIMING = {
+    "as03eq04a": "first_planting_month_native",
+    "as03eq04b": "first_planting_year_native",
+    "as03eq05": "weeks_to_harvest_native",
+    "as03eq06": "cycle_count_native",
+    "as03eq07": "weeks_to_replant_native",
+}
 DRY = "NER_2011_ECVMA_v01_M_Stata8/ecvmaas3e_p1.dta"
 
 
 @pytest.fixture(scope="module")
 def niger():
     """``Niger/_/niger.py``, imported as the wave scripts do; no data at import."""
-    import sys
     sys.path.insert(0, str(countries_root() / COUNTRY / "_"))
     try:
         import niger as module
@@ -47,6 +53,18 @@ def _scheme_entry():
 
 
 class TestDeclared:
+    def test_timing_fields_are_optional_native_integers(self):
+        path = Path(__file__).resolve().parents[1] / "lsms_library" / "data_info.yml"
+        canonical = yaml.safe_load(path.read_text(encoding="utf-8"))["Columns"][TABLE]
+        scheme = _scheme_entry()
+        for column in TIMING.values():
+            assert scheme[column] == {"type": "int", "optional": True}
+            assert column not in scheme["index"]
+            assert canonical[column]["type"] == "int"
+            assert canonical[column]["optional"] is True
+        for key, record in records_for(COUNTRY, TABLE).items():
+            assert not set(TIMING.values()).intersection(record.get("columns") or []), key
+
     def test_declared_optional_float_column(self):
         entry = _scheme_entry()
         assert entry[COLUMN] == {"type": "float", "optional": True}
@@ -85,6 +103,82 @@ class TestTail:
         assert got.dtype == "Float64" and got.isna().all()
 
 
+def test_wave_decodes_cycle_area_before_combining_seasons(tmp_path, monkeypatch, niger):
+    """Run the real reader, source-specific missing policy and script offline."""
+    from lsms_library import local_tools
+
+    # One household has both 2E line 1 and 3E line 1. Only 3E asks cycle area.
+    wet = pd.DataFrame([
+        dict(hid=1, as02eq01=1, as02eq03=2, as02eq0=1, as02eq06=1,
+             as02eq07a=20, as02eq07b=1, as02eq07c=20,
+             as02eq12a=2, as02eq12b=1, as02eq12c=2, as02eq13=100)
+    ])
+    wet_name = "ecvmaas2e_p2.dta"
+    wet.to_stata(tmp_path / wet_name, version=118, write_index=False, value_labels={
+        "as02eq06": {1: "Mil"}, "as02eq07b": {1: "Kg"}, "as02eq12b": {1: "Kg"},
+    })
+    dry = pd.DataFrame([
+        dict(hid=1, as03eq01=line, as03eq03=1,
+             as03eq04a=month, as03eq04b=year, as03eq05=weeks,
+             as03eq06=cycles, as03eq07=gap, as03eq08=area,
+             as03eq09a=10, as03eq09b=1, as03eq09c=10,
+             as03eq11a=1, as03eq11b=1, as03eq11c=1, as03eq12=50)
+        for line, month, year, weeks, cycles, gap, area in [
+            (1, 11, 2010, 12, 2, 0, 999),
+            (2, 1, 2011, 0, 1, np.nan, 0),
+            (3, 9, 2010, 99, 2, 90, 99),
+            (4, 11, 2011, 8, 3, 99, 2500),
+            (4, 11, 2011, 8, 3, 99, 2500),  # exact repeat
+        ]
+    ])
+    dry.to_stata(tmp_path / Path(DRY).name, version=118, write_index=False, value_labels={
+        "as03eq03": {1: "Mil"}, "as03eq09b": {1: "Kg"}, "as03eq11b": {1: "Kg"},
+    })
+
+    wave_dir = countries_root() / COUNTRY / WAVE
+    data = (wave_dir / "Data" / Path(DRY).parent).resolve()
+
+    def generated_blob(path):
+        # Keep the logical survey path all the way to apply_on_read.
+        source = Path(path).resolve()
+        assert source in {data / wet_name, data / Path(DRY).name}
+        return tmp_path / source.name
+
+    written = {}
+    monkeypatch.chdir(wave_dir / "_")
+    monkeypatch.setattr(sys, "path", list(sys.path))  # The script appends to sys.path.
+    monkeypatch.setitem(sys.modules, "niger", niger)
+    monkeypatch.setattr(local_tools, "_ensure_dvc_pulled", lambda path: None)
+    monkeypatch.setattr(local_tools, "_dvc_cache_path", generated_blob)
+    monkeypatch.setattr(local_tools, "to_parquet", lambda df, name: written.update({name: df}))
+    runpy.run_path(str(wave_dir / "_" / "crop_production.py"))
+
+    got = written["crop_production.parquet"].reset_index().set_index("production_obs")
+    assert got.index.is_unique
+    dry_keys = [f"reported:3E:{n}" for n in range(1, 5)]
+    assert set(got.index) == {"reported:1", *dry_keys}
+    assert got[COLUMN].dtype == "Float64"
+    assert pd.isna(got.loc["reported:1", COLUMN])
+    lines = got.loc[dry_keys]
+    assert lines["plot_id"].eq("Farm-level").all()
+    pd.testing.assert_series_equal(
+        lines[COLUMN].reset_index(drop=True),
+        pd.Series([pd.NA, 0, 99, 2500], name=COLUMN, dtype="Float64"),
+    )
+    assert lines["Quantity"].tolist() == [20, 10, 20, 30]
+    assert lines["Quantity_kg"].tolist() == [20, 10, 20, 30]
+    assert lines["Quantity_sold"].tolist() == [1, 1, 1, 1]
+    assert lines["Value_sold"].tolist() == [50, 50, 50, 50]
+    columns = list(TIMING.values())
+    assert got.loc["reported:1", columns].isna().all()
+    expected = pd.DataFrame(
+        [[11, 2010, 12, 2, 0], [1, 2011, 0, 1, pd.NA],
+         [9, 2010, 99, 2, 90], [11, 2011, 8, 3, 99]],
+        columns=columns, dtype="Int64",
+    )
+    pd.testing.assert_frame_equal(lines[columns].reset_index(drop=True), expected)
+
+
 def _read(wave, name, **kw):
     from lsms_library.local_tools import get_dataframe
     return get_dataframe(str(countries_root() / COUNTRY / wave / "Data" / name), **kw)
@@ -105,7 +199,7 @@ def dry_source():
     raw = _read(WAVE, DRY, convert_categoricals=False)
     raw = raw[~raw.duplicated()].copy()
     raw["i"] = raw["hid"].map(lambda x: str(int(x)))
-    raw["production_obs"] = "reported:3E:" + raw["as03eq01"].astype(int).astype(str)
+    raw["production_obs"] = "reported:3E:" + raw["as03eq01"].astype(int).astype("string")
     return raw.set_index(["i", "production_obs"])
 
 
@@ -115,12 +209,15 @@ class TestServed:
         got = built.xs(WAVE, level="t").reset_index()
         return got[got["plot_id"] == "Farm-level"].set_index(["i", "production_obs"])
 
-    def test_the_source_has_what_the_ruling_describes(self, dry_source):
-        area = dry_source["as03eq08"]
+    def test_the_source_has_what_the_ruling_describes(self):
+        # Native read: the file as R37 (a) described it, before the GH #2161 decode.
+        raw = _read(WAVE, DRY, convert_categoricals=False, missing_codes=False)
+        raw = raw[~raw.duplicated()]
+        area = raw["as03eq08"]
         assert area.notna().all()
         assert int((area == 999).sum()) == 41
         assert int((area == 0).sum()) == 60
-        assert int((dry_source["as03eq06"] > 1).sum()) == 49
+        assert int((raw["as03eq06"] > 1).sum()) == 49
 
     def test_every_dry_row_is_its_record_as_recorded(self, built, dry_source):
         got = self._dry(built)[COLUMN]
@@ -128,9 +225,12 @@ class TestServed:
         want = dry_source["as03eq08"].astype("float64").reindex(got.index)
         np.testing.assert_array_equal(got.astype("float64").to_numpy(), want.to_numpy())
 
-    def test_the_literal_999_and_0_are_kept(self, built):
+    def test_the_literal_999_is_decoded_and_0_kept(self, built):
+        # R37 (a) served the 41 literal 999s as recorded; GH #2161 (maintainer
+        # ruling 2026-12-21) decodes them.  The 60 zeros stay.
         got = self._dry(built)[COLUMN]
-        assert int((got == 999).sum()) == 41
+        assert int((got == 999).sum()) == 0
+        assert int(got.isna().sum()) == 41
         assert int((got == 0).sum()) == 60
 
     def test_never_multiplied_by_the_cycles(self, built, dry_source):
@@ -146,3 +246,18 @@ class TestServed:
         frame = built.reset_index()
         off = ~((frame["t"] == WAVE) & (frame["plot_id"] == "Farm-level"))
         assert frame.loc[off, COLUMN].isna().all()
+        assert frame.loc[off, list(TIMING.values())].isna().all().all()
+
+    def test_timing_matches_every_reported_line(self, built, dry_source):
+        # The household and crop alone would conflate eight lines.
+        got = self._dry(built)[list(TIMING.values())]
+        assert got.index.is_unique and len(got) == 575
+        assert set(got.index) == set(dry_source.index)
+        expected = dry_source[list(TIMING)].rename(columns=TIMING).astype("Int64")
+        pd.testing.assert_frame_equal(got, expected.reindex(got.index), check_exact=True)
+        assert got["cycle_count_native"].value_counts().to_dict() == {1: 526, 2: 37, 3: 8, 4: 4}
+        gap = got["weeks_to_replant_native"]
+        assert (gap.isna() == got["cycle_count_native"].eq(1)).all()
+        assert gap.eq(0).sum() == 3 and gap.eq(99).sum() == 1
+        weeks = got["weeks_to_harvest_native"]
+        assert weeks.eq(0).sum() == 9 and weeks.eq(99).sum() == 1

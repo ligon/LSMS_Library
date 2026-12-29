@@ -1,0 +1,53 @@
+# What sample().strata contains in each wave (GH #1577).
+Sampling:
+  '1999':
+    served_strata:
+      holds: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1999/_/data_info.yml reads SHLDDTA.DTA. All 2,000 sample rows
+        lack a stratum. A search of 1,486 field names and labels in
+        all 16 Stata files found no field identified as a stratum.
+      note: >-
+        The design describes stratification by oblast and residence.
+        The sample reports settlement type separately in Rural.
+
+  '2003':
+    served_strata:
+      holds: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2003/_/data_info.yml joins interview.dta and new_expend.dta.
+        All 4,160 sample rows lack a stratum. A search of 2,727 field
+        names and labels in all 29 Stata files found no field identified
+        as a stratum.
+      note: >-
+        The design describes stratification by oblast and residence.
+        The sample reports type_reg separately in Rural.
+
+  '2007':
+    served_strata:
+      holds: native-label
+      variable: 'strata (Pov_final.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2007/_/data_info.yml joins weights.dta and Pov_final.dta.
+        All 4,860 household values match the nine STRATA labels
+        attached to strata in the poverty file.
+
+  '2009':
+    served_strata:
+      holds: native-label
+      variable: 'strata (POV_FINAL & INCOME.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2009/_/data_info.yml joins weights2009.dta and POV_FINAL & INCOME.dta.
+        All 1,503 household values match the nine STRATA labels
+        attached to strata in the poverty file.
+      note: >-
+        The sampling description gives 1,500 households. Both files
+        contain the same 1,503 distinct households.

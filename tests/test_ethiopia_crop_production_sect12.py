@@ -211,15 +211,19 @@ def test_a_row_carrying_a_sect12_sale_is_no_longer_dropped(eth):
     used to ignore Value_sold and remove the row; since the 2026-10-23 ruling
     a row carrying a sale value is never dropped, so H9 is served with its
     25 Birr, the no-unit tag 'Unknown' and the §12 stamp.  Without
-    §12 the row carries nothing and is still dropped."""
+    §12 the row carries nothing and is still dropped.  Since GH #1959 (c) its
+    sale quantity, in Kg, is served too, in its own Unit_sold."""
     base, _ = _build(eth, with12=False)
     new, _ = _build(eth)
     assert not base.index.get_level_values("plot_id").str.startswith("H9_").any()
     h9 = _row(new, "H9", "Sugar Cane")
     assert h9["Value_sold"].tolist() == [25.0]
-    assert h9["Quantity"].isna().all() and h9["Quantity_sold"].isna().all()
+    assert h9["Quantity"].isna().all()
+    assert h9["Quantity_sold"].tolist() == [2.0] and h9["Unit_sold"].tolist() == ["Kg"]
     assert list(h9.index.get_level_values("u")) == ["Unknown"]
-    assert list(h9["Derivation"]) == ["Ethiopia::crop_production::sect12-sale-period"]
+    assert list(h9["Derivation"]) == [
+        "Ethiopia::crop_production::sale-quantity-in-sale-unit"
+        "+Ethiopia::crop_production::sect12-sale-period"]
 
 
 def test_derivation_stamp_is_on_exactly_the_rows_sect12_filled(eth):
@@ -234,7 +238,9 @@ def test_derivation_stamp_is_on_exactly_the_rows_sect12_filled(eth):
     # H9's row exists only because §12 gave it a value (ruling 2026-10-23: a
     # row carrying a sale value is never dropped); it carries the key.
     h9 = new.index.get_level_values("plot_id").str.startswith("H9_")
-    assert list(new.loc[h9, "Derivation"]) == [key]
+    # GH #1959 (c): and its Kg sale quantity, beside its 'Unknown' u.
+    assert list(new.loc[h9, "Derivation"]) == [
+        "Ethiopia::crop_production::sale-quantity-in-sale-unit+" + key]
     new = new[~h9]
     filled = ((base["Value_sold"].isna() & new["Value_sold"].notna())
               | (base["Quantity_sold"].isna() & new["Quantity_sold"].notna()))
@@ -424,9 +430,11 @@ def test_the_stamp_rides_to_the_served_table(cp):
     # classes 4 and 5, and 546 / 5,138 / 5,002 on §9 rows, up from 546 / 4,672 / 4,563
     # because a line now counts only if it is served.  GH #1570 (ruling @ligon
     # 2026-12-11, R31(iv)): + 2,397 W1 §12 Q3 harvest rows whose recorded Q6 = No is
-    # served as 0 sold, under this key beside sect12-q3-harvest.
-    assert got == {"2011-12": 546 + 1811 + 2397, "2013-14": 5138 + 1049,
-                   "2015-16": 5002 + 1206, "2018-19": 0, "2021-22": 0}, got
+    # served as 0 sold, under this key beside sect12-q3-harvest.  GH #1959 (ruling
+    # 2026-12-21 on a sale with no value): + 2 / 3 W2 / W3 §9 rows that serve a
+    # line's quantity in its own unit beside its blank value.
+    assert got == {"2011-12": 546 + 1811 + 2397, "2013-14": 5138 + 2 + 1049,
+                   "2015-16": 5002 + 3 + 1206, "2018-19": 0, "2021-22": 0}, got
     stamped = on
     assert (cp.loc[stamped, ["Quantity_sold", "Value_sold"]].notna().any(axis=1)).all()
     # GH #1256 adds a second key, on W4/W5 rows only; no row carries both.

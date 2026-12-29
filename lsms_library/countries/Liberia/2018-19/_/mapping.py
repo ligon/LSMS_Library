@@ -2,6 +2,13 @@
 import pandas as pd
 import numpy as np
 
+from lsms_library.local_tools import format_id
+
+
+def v(value):
+    """Format the sample's numeric ea_unique like the cluster_features index."""
+    return format_id(value)
+
 
 def Age(value):
     '''

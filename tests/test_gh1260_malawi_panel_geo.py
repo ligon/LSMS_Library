@@ -20,9 +20,9 @@ pages:
 
 ONE COORDINATE PER EA, ACROSS THE IHPS ROUNDS.  IHPS tracks movers and gives
 each household its CURRENT (displaced) location, so a panel EA's households
-can sit hundreds of km apart.  Households still within 1 km of their baseline
-EA (``dist_to_IHS3location`` on the panel cover) share exactly one coordinate
-per EA -- the EA's fix, identical in every IHPS round and equal to the EA's
+can sit hundreds of km apart.  Households recorded within 1 km of their baseline
+EA (``dist_to_IHS3location`` on the panel cover; in 2019-20 a recorded 0 means
+under about 5 km, GH #2291) share exactly one coordinate per EA -- the EA's fix, identical in every IHPS round and equal to the EA's
 IHS3 2010-11 coordinate.  It is the IHPS fix only: IHS4 and IHS5 displace
 their own households, so an EA that an independent cross-section draws again
 carries that survey's own fix.  The two cases this paragraph used to call

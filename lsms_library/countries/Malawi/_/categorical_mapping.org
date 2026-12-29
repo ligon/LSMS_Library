@@ -465,7 +465,7 @@
 | Blantyre/Blantyre City | Blantyre        |
 | Lilongwe,non-city      | Lilongwe        |
 | Lilonge Non-City       | Lilongwe        |
-| Lilongewe              | Lilongwe        |
+| Lilongewe              | Lilongwe City   |
 | Lilongwe/Lilongwe City | Lilongwe        |
 | Mzimba/Mzuzu City      | Mzimba          |
 | Nkhatabay              | Nkhata Bay      |
@@ -490,6 +490,16 @@
 | Centre             | Central         |
 | Southern           | Southern        |
 | South              | Southern        |
+
+#+name: strata
+| Alternate Spelling | Preferred Label |
+|--------------------+-----------------|
+| North_Urban        | North - Urban   |
+| North_Rural        | North - Rural   |
+| Center_Urban       | Center - Urban  |
+| Center_Rural       | Center - Rural  |
+| South_Urban        | South - Urban   |
+| South_Rural        | South - Rural   |
 
 #+name: Roof
 | Alternate Spelling | Preferred Label  |
@@ -581,6 +591,31 @@
 |    7 | Rainfed/No irrigation |
 |    8 | Other                 |
 |    9 | Other                 |
+
+# G01/M01 stand (GH #2575). Early covers both 2010-11 and 2013-14.
+# From 2016-17, use Dimba for M and Preferred Label for G except in
+# IHPS 2016 G, whose dictionary labels both 2 and 5 as mixed.
+#+key: Code
+#+name: harmonize_planting_stand
+| Code | Early       | Dimba           | IHPS 2016 G     | Preferred Label   |
+|------+-------------+-----------------+-----------------+-------------------|
+|    1 | Pure stand  | Pure stand      | Pure stand      | Pure stand / Sole |
+|    2 | Mixed stand | Strip Intercrop | Mixed stand     | Strip Intercrop   |
+|    3 | ---         | Row Intercrop   | Row Intercrop   | Row Intercrop     |
+|    4 | ---         | Relay Intercrop | Relay Intercrop | Relay Intercrop   |
+|    5 | ---         | Mixed stand     | Mixed Stand     | Mixed stand       |
+
+# G03/M03 approximate share (GH #2575). Follow the 2010-11 form on
+# pp. 31 and 61. Retain the discrepant M dictionary here for comparison.
+#+key: Code
+#+name: harmonize_planting_share
+| Code | IHS3 M dictionary | Preferred Label |
+|------+-------------------+-----------------|
+|    1 | Less than 1/4     | Less than 1/4   |
+|    2 | Less than 1/4     | 1/4             |
+|    3 | Less than 1/2     | 1/2             |
+|    4 | Less than 3/4     | 3/4             |
+|    5 | More than 3/4     | More than 3/4   |
 
 # crop_production (GAP 1).  Code-keyed crop map for the IHS/IHPS
 # agricultural harvest modules.  Codes 1-48 are the SEASONAL (rainy-
@@ -1036,7 +1071,7 @@
 |   28 | Fansidar                          |
 |   29 | Chitenje Cloth                    |
 |   30 | Trousers (Second-Hand)            |
-|   31 | Soft Drink (Bottle)               |
+|   31 | Soft Drinks (Coca-Cola, Fanta, Sprite, Etc.) |
 |   32 | Bottled/ Canned Beer              |
 |   33 | Cigarettes                        |
 |   34 | Battery (Dry Cell)                |

@@ -9,7 +9,7 @@ This skill provides domain-specific guidance for adding the `sample` table to an
 
 ## Purpose
 
-The `sample` table encodes the survey's sampling design at the household level: which cluster (PSU) each household was drawn from, the household's sampling weight, the stratum it belongs to, and its urban/rural classification. Other features use `sample` to join cluster identity (`v`) onto household-level data, replacing the fragile pattern of joining `v` from `household_roster`.
+The `sample` table connects a household to its survey cluster (`v`), survey weights, the value served as `strata` and the urban or rural classification where available. Other features use `sample` to join cluster identity onto household records. Check the survey design documentation separately before using `strata` for inference.
 
 ## Target schema
 
@@ -27,7 +27,7 @@ sample:
 - **`v`:** cluster/PSU identifier (EA code, parish code, or parish name depending on wave)
 - **`weight`:** cross-sectional household sampling weight (positive for all interviewed households including refreshment sample)
 - **`panel_weight`:** longitudinal/panel weight (positive only for continuing panel households; zero or NaN for refreshment sample and non-response)
-- **`strata`:** stratification domain (sub-region label, harmonized via `categorical_mapping.org`)
+- **`strata`** carries a wave-specific label or code where available. Its meaning can vary by sample component within a wave.
 - **`Rural`:** urban/rural classification
 
 ## Two weight types
@@ -67,7 +67,7 @@ Weight variable names change across waves and countries. There is no standard.
 | **Tanzania** | `weight`/`y5_crossweight` | `sdd_weights`/`y5_panelweight` | `hh_sec_a` | 2020-21 has both; earlier waves may have one |
 | **Ethiopia** | `pw_w{N}` | (check BID) | `sect_cover_hh_w{N}` | |
 | **Malawi** | `hh_wgt` | (check BID) | `hh_mod_a_filt` | |
-| **EHCVM** | `hhweight` | (check BID) | `ehcvm_ponderations_{cc}{yr}.dta` | **Separate file** from cover page |
+| **EHCVM** | e.g. `hhweight` or `poids` | Check the wave and panel eligibility rules | `ehcvm_ponderations_{cc}{yr}.dta` | Verify the level of the weight file before joining to the cover |
 
 **Always inspect the actual data** to confirm variable names --- they are not documented consistently.
 
@@ -79,17 +79,77 @@ When a wave includes a booster or refreshment sample, **legacy ID variables may 
 
 ### Strata variable names
 
-Strata are often implicit (Region x Urban/Rural) rather than explicit.
+Read the wave's `served_strata` entry in `_/sampling.yml` alongside the
+sample loader and the country's `_/CONTENTS.org` (GH #1577). For example,
+the following lookup reads the metadata without building a data table.
 
-| Country | Strata variable | Values | Notes |
-|---------|----------------|--------|-------|
-| **Uganda** | `stratum` / `sregion` / `subreg` | 6--15 sub-regions | Name changes across waves |
-| **Nigeria** | `strata` (wave 4+) | 6 zones | Earlier waves: construct from `zone` x `sector` |
-| **Tanzania** | `strataid` | 53 region x urban/rural pairs | Explicit in all waves |
-| **Ethiopia** | *none explicit* | Construct from `saq01` x `saq14` | Region x Urban/Rural |
-| **Malawi** | `district` by default; IHPS panel covers: `stratum` (2013-14), `strata` (2024-25) | District labels (32 strata); the panel covers' six region x urban/rural classes | GH #1577: 2013-14 serves the panel cover's `stratum` (`North - Urban` ...), and 2024-25's 1,948 retained households the Panel cover's `strata`, folded wave-locally to the same spelling. The 2016-17 and 2019-20 panel rows (their covers ship no stratum) carry 2013-14's forward by draw EA (the first 8 digits of `case_id`), a registered derivation (`Malawi::sample::ihps-stratum-by-baseline-ea`, ruling A (a), 2026-12-12); the one 2019-20 row whose released `ea_id` is not its draw EA is served the draw EA as `v`, a second registered derivation (`Malawi::sample::ihps-v-draw-ea`, ruling "Fix v and stratum"). The 815 2024-25 refreshment interviews (served on IHS6 rows) keep the IHS6 district (ruling B (c)); their IHPS stratum is in the optional `ihps_strata`, beside `ihps_weight`. The cross-section rows of every wave serve the district. See `Malawi/_/CONTENTS.org`, "2026-12-12 -- The IHPS stratum carried forward" |
-| **EHCVM: Senegal, Mali, Niger, Burkina Faso** | *none explicit* | `strata: [s00q01, s00q04, {mapping: strata_label}]` | Region x Milieu as a label, registered as a derivation (GH #812). The `strata` table is the `Region` table x {Urbain, Rural} |
-| **EHCVM: Benin, Togo, Guinea-Bissau, Cote d'Ivoire** | *none explicit* | `s00q01` | Region alone; not moved by GH #812, their BIDs not checked |
+```python
+import lsms_library as ll
+
+country = ll.Country("Niger")
+for wave in country.waves:
+    record = country.sampling.get(wave)
+    holds = record.strata_holds if record is not None else None
+    print(wave, holds)
+```
+
+`None` means the wave has no single classification. Check for a
+`served_strata_by_component` map before concluding the source is
+unrecorded. Use the value of `SampleComponent` on the row to select
+the entry. An explicit `absent`
+records a checked absence, as in Mali 2014–15. A wave can serve the
+original code (`native-code`) or a source label (`native-label`). When the library supplies
+the lookup for a recorded code, use `decoded-code`. For `constructed`,
+trace the exact key to `_/derivations.yml` and verify the inputs and
+the returned `Derivation` column. See the [Feature guide](../../../../docs/guide/feature.md#strata-is-not-one-vocabulary)
+for evidence requirements.
+
+Use `geographic-proxy` for a recorded geographic field when the evidence
+does not establish that it was a design stratum. Check both its meaning
+and its representation against the source. For example, Cambodia serves
+province labels. Pakistan 1991 and South Africa 1993 serve province
+codes. For South Africa, compare the new province in `STRATA2.dta`
+with `strata` on each household key. GhanaSPS 2009–10
+uses the seven locality and ecological zone labels attached to `loc7`.
+The household file records region separately.
+
+Check the source period as well. EthiopiaRHS uses a site or association
+code in each of eight waves. The file under 1999 repeats the Round 4
+demographic fields from 1997 (GH #2565). A matching code in that file
+does not establish Round 5 membership.
+
+For `remapped-label`, name the original stratum field and register
+how the label changes. In Malawi 2004–05, the mapping drops a
+non-city qualifier on 1,680 rows. Only those rows carry the
+derivation. Compare the input code and label through `derivation_inputs`.
+Use `_/categorical_mapping.org` for spelling differences and verify
+that the lookup does not change any unrelated labels.
+
+| Survey | What the current loader serves |
+|---|---|
+| Uganda | Cover labels from `stratum` through 2010–11 and subregion labels from `sregion` or `subreg` in later waves. |
+| Nigeria | Both planting and harvest visits use `zone` labels in waves 1–3 and `strata` labels in wave 4. Wave 5 uses the library's `_W5_STRATA` lookup on each visit's `strata` codes. |
+| Tanzania | `strataid` gives codes in the four pooled UPD rounds and labels in 2019–20 and 2020–21. The 2014–15 refresh and 2020–21 booster have missing codes. |
+| Ethiopia ESS | The registered construction uses `saq01` with the residence category from `rural` in waves 1–3 and `saq14` in waves 4–5. Check its region-only fallback. |
+| GhanaAHIES | Each quarter combines the region and urban or rural labels. Use the registered derivation to retrieve the original `region` and `urbrur` fields at household-quarter level. |
+| Malawi | IHS2 uses the cover's `strata` labels with the district spelling map. IHS3 uses district. Check each component for later waves. |
+| EHCVM | The 2018 and 2021 survey editions in Benin, Burkina Faso, Côte d'Ivoire, Guinea-Bissau, Mali, Niger, Senegal and Togo combine the region or department label (`s00q01`) with the household's milieu (`s00q04`). Côte d'Ivoire 2021–22 has its own derivation key for uppercasing the region. |
+
+Use each country's own wave keys. For the first EHCVM edition Togo uses
+`2018` and the other seven use `2018-19`.
+
+**Malawi panel and cross-section.** The 2013–14 panel serves its cover's
+six `stratum` classes. The 2016–17 and 2019–20 panel components carry
+them forward by draw EA (the first eight digits of `case_id`), under
+`Malawi::sample::ihps-stratum-by-baseline-ea`. For one 2019–20 household
+whose released `ea_id` differs, `Malawi::sample::ihps-v-draw-ea` also
+supplies the draw EA as `v`. See the 2026-12-12 entry in Malawi's
+`CONTENTS.org`. In 2024–25 the 1,948 retained panel interviews use the
+panel cover's own `strata`, with the 2013–14 spellings supplied by
+the country `strata` table.
+The 815 refresh interviews are on IHS6 cross-section rows and keep the
+district label, with optional `ihps_strata` and `ihps_weight` alongside.
+All three mixed waves use `served_strata_by_component`.
 
 ### Cluster (PSU) variable names
 
@@ -140,36 +200,48 @@ sample:
 
 ### Multi-file pattern (EHCVM countries)
 
-When weights are in a separate ponderation file:
+Choose the merge key from the weight file. Niger's 2018–19 file
+has 504 weights, one per `grappe`, and the household cover has 6,024
+rows. This is the [2018–19 sample configuration](../../../../lsms_library/countries/Niger/2018-19/_/data_info.yml)
+in compact form. Its [wave module](../../../../lsms_library/countries/Niger/2018-19/_/mapping.py)
+imports `strata_label` and stamps the registered derivation.
 
 ```yaml
 sample:
-    dfs:
-        - df_cover
-        - df_weights
+    dfs: [df_cover, df_weights]
     df_cover:
-        file: ../Data/s00_me_ner2018.dta
+        file: s00_me_ner2018.dta
         idxvars:
+            v: grappe
             i: [grappe, menage]
         myvars:
-            v: grappe
-            strata: s00q01
-            Rural: s00q04
+            Rural:
+                - s00q04
+                - mapping:
+                    Rural: Rural
+                    rural: Rural
+                    RURAL: Rural
+                    Urbain: Urban
+                    urbain: Urban
+                    URBAIN: Urban
+            strata: [s00q01, s00q04, {mapping: strata_label}]
     df_weights:
-        file: ../Data/ehcvm_ponderations_ner2018.dta
+        file: ehcvm_ponderations_ner2018.dta
         idxvars:
-            i: [grappe, menage]
+            v: grappe
         myvars:
             weight: hhweight
-    merge_on:
-        - i
-    final_index:
-        - i
-        - t
+            panel_weight: hhweight
+    merge_on: [v]
+    final_index: [i, t]
 ```
 
-Note `merge_on: i` — the **household** key, unique in both sub-frames. That is
-what makes this merge a join.
+In [2021–22](../../../../lsms_library/countries/Niger/2021-22/_/data_info.yml)
+the weight file has one `poids` per household. The cover and weight
+file both use `i: [grappe, menage]` and join on `merge_on: [i]` for
+6,622 households. Check the wave hook for panel eligibility as well.
+Joining these two household files on `v` would pair each household
+with other households' weights.
 
 ### The `dfs:` merge contract (GH #323 site 4)
 
@@ -290,8 +362,8 @@ Not all waves have all columns. Simply omit a `myvars` line and the column will 
 - A wave provides only one weight: put it in both `weight` and `panel_weight`.
 - A **panel-only wave** (no booster or refresh, e.g., Tanzania 2019-20 phone survey): the sole weight variable goes in both columns.
 - A wave provides no weight at all: omit both lines (rare --- check the BID before assuming a weight doesn't exist; Uganda 2005-06 turned out to have `hmult` despite initial appearances).
-- A wave has no explicit strata variable: omit `strata` or construct it from region x urban/rural if that's what the sampling documentation specifies.
-- **Numeric strata IDs** (e.g., Tanzania's `strataid`): add a `strata()` formatting function in the wave's `.py` file to strip `.0` via `format_id`, or let the framework's `_normalize_v` handle it.
+- For waves without an explicit stratum, check the survey documentation, the existing derivations and the country notes. Record the evidence for any construction. Leave the classification open when the evidence is incomplete.
+- Preserve the distinction between numeric codes and labels. For example, Tanzania's pooled UPD loader formats `strataid` as a code. Check the served values alongside `strata_holds` with `tests/test_sampling.py`.
 
 ## Label harmonization
 
@@ -309,7 +381,22 @@ Strata labels typically vary across waves (case, spelling, whitespace). Add a `#
 
 The library auto-applies this mapping when the column name (`strata`) matches a table name in `categorical_mapping.org` (case-insensitive). The framework strips leading/trailing whitespace from string columns before matching, so space-padded labels from Stata files are handled automatically.
 
-**Naming the table after the column.** Auto-discovery is keyed on column name, so a single table normalises *one* column. If the same vocabulary covers multiple columns (e.g. a country whose `strata` and `District` columns share the same district names), name the table after the column most callers will use and reach the other column via an explicit `mappings:` clause in `data_info.yml`. Malawi names its table `#+name: district` (because `cluster_features.District` and `sample.District` both auto-pick it up) and then the `sample.strata` field uses `mappings: ['district', 'Alternate Spelling', 'Preferred Label']` to share the same vocabulary where strata is the district: 2004-05, 2010-11 and the cross-section halves. The IHPS panel rows do not keep it: 2013-14 and 2024-25 serve the panel cover's own design stratum (`stratum`, and a Panel-file `strata` override folded to 2013-14's spelling by a wave-local `mapping.py` function, GH #1577), and the 2016-17 and 2019-20 `sample` hooks replace the district on the IHPS rows with 2013-14's stratum, a registered derivation (ruling A (a)). A spelling fold belongs in the wave when only one wave needs it: a country `strata` table would be auto-applied to every wave's `strata`, district labels included.
+**Using the same mapping for two columns.** A mapping named `district`
+applies to `District` by name. Malawi also selects it explicitly with
+`mappings: ['district', 'Alternate Spelling', 'Preferred Label']` for
+`sample.strata`. Check the input before interpreting the result. In
+2004–05 the source is the IHS2 cover's labelled `strata` and the
+mapping drops the non-city qualifier on some labels. In 2010–11 the
+source is the recorded district (`hh_a01`). The later cross-section
+rows also use district. See the component rules above for the panel.
+Both 2024–25 Panel overrides, `strata` and `ihps_strata`, select
+`mappings: ['strata', 'Alternate Spelling', 'Preferred Label']`.
+The wave formatters first reject unrecognised source spellings with
+`IhpsStratumSpellingError`. A dictionary lookup alone passes unknown
+labels through. The country table supplies the 2013–14 spelling before
+the 815 shared copies are dropped. Country auto-discovery also sees
+`strata` in every wave, so check that the source spellings do not
+match unrelated district or stratum labels.
 
 **Note:** Different waves may use genuinely different stratification schemes (e.g., Uganda 2009-10 has 6 strata while 2013-14 has 10 sub-regions). Do not force-harmonize across different schemes --- just fix cosmetic issues (case, whitespace, typos) within each scheme.
 

@@ -96,7 +96,12 @@
       relocatable via =$LSMS_CONFIG_DIR=, or pointed directly with
       =$LSMS_S3_WRITE_CREDS=) --- then falls back to the legacy
       in-tree =lsms_library/countries/.dvc/s3_write_creds= for older
-      editable installs.
+      editable installs.  That in-tree file is the acquisition
+      exception to a read-only config tree (GH #1064, ruling
+      2026-12-21): =dvc add= / =dvc push= run against that tree.  Write
+      is reported only beside read, and read means the user-config
+      =s3_creds= (the file =DVCFileSystem= is handed); an in-tree
+      =countries/.dvc/s3_creds= is not counted, because no read opens it.
 
    To request writer credentials, contact =ligon@berkeley.edu=.
    Reader credentials come automatically from the WB API key flow
@@ -770,6 +775,10 @@ Capturing the exact commands you ran (and any gotchas) in your pull request keep
 Note: the ~make test~ target expects the relevant Parquet/Stata assets to be
 available through DVC. Ensure you've authenticated and pulled/streamed the
 required files before relying on the smoke test.
+
+** Tests that skip themselves in a pull request
+
+A test file that skips tests while it runs (=pytest.skip= in a test or fixture) must be listed, with a reason, in ~.github/pr_data_shards.json~, or the =pr-data-validation= check fails and prints the line to add; the docstring of ~scripts/pr_data_shards.py~ explains this and how to refresh the numbers.
 
 ** Referencing issues from a pull request
 

@@ -98,22 +98,43 @@ def test_a_null_key_is_no_more_a_plot_than_the_sentinel(mw):
         assert as_sentinel == as_null == []
 
 
+#: (wave, file under Data/, plot key columns, crop code, quantity, perennial)
+_HARVEST_FILES = [
+    ('2010-11', 'Full_Sample/Agriculture/ag_mod_g.dta', ['ag_g0b'], 'ag_g0d', 'ag_g13a', False),
+    ('2010-11', 'Full_Sample/Agriculture/ag_mod_p.dta', ['ag_p0b'], 'ag_p0d', 'ag_p09a', True),
+    ('2013-14', 'AG_MOD_G_13.dta', ['ag_g00'], 'ag_g0b', 'ag_g13a', False),
+    ('2013-14', 'AG_MOD_P_13.dta', ['ag_p00'], 'ag_p0c', 'ag_p09a', True),
+    ('2016-17', 'Cross_Sectional/ag_mod_g.dta', ['gardenid', 'plotid'], 'crop_code', 'ag_g13a', False),
+    ('2016-17', 'Cross_Sectional/ag_mod_p.dta', ['gardenid', 'plotid'], 'ag_p0c', 'ag_p09a', True),
+    ('2016-17', 'Panel/ag_mod_g_16.dta', ['gardenid', 'plotid'], 'crop_code', 'ag_g13a', False),
+    ('2016-17', 'Panel/ag_mod_p_16.dta', ['gardenid', 'plotid'], 'crop_code', 'ag_p09a', True),
+]
+
+
 @pytest.mark.requires_s3
 def test_served_sentinel_rows_are_the_source_blank_keys():
-    """Module P 2016-17, both halves: blank key and a crop code recorded."""
-    wave = ROOT / '2016-17' / 'Data'
-    n = 0
-    for rel, crop in ((('Cross_Sectional', 'ag_mod_p.dta'), 'ag_p0c'),
-                      (('Panel', 'ag_mod_p_16.dta'), 'crop_code')):
-        src = get_dataframe(str(wave / rel[0] / rel[1]), convert_categoricals=False)
-        blank = src['gardenid'].map(format_id).isna() | src['plotid'].map(format_id).isna()
-        n += int((blank & src[crop].notna()).sum())
+    """A blank plot key on a served harvest line: one with a crop code recorded, or (GH
+    #2195) with no crop code and a positive harvest.  Module P 2016-17, both halves, held
+    all of them until GH #2195 added one 2013-14 line."""
+    want = {}
+    for wave, rel, keys, crop, qty, perennial in _HARVEST_FILES:
+        src = get_dataframe(str(ROOT / wave / 'Data' / rel), convert_categoricals=False)
+        if wave == '2010-11':
+            src = src[~src.duplicated(keep='first')]
+        blank = pd.Series(False, index=src.index)
+        for k in keys:
+            blank |= src[k].map(format_id).isna()
+        served = src[crop].notna() | pd.to_numeric(src[qty], errors='coerce').gt(0)
+        n = int((blank & served).sum())
+        if n:
+            want[(wave, perennial)] = want.get((wave, perennial), 0) + n
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         cp = ll.Country('Malawi').crop_production()
     flat = cp.reset_index()
     assert not flat['plot_id'].isna().any()
     unknown = flat[flat['plot_id'].astype('string').eq(SENTINEL)]
-    assert set(unknown['t'].astype(str)) == {'2016-17'}
-    assert unknown['perennial'].astype('boolean').fillna(False).all()
-    assert len(unknown) == n > 0
+    got = unknown.groupby([unknown['t'].astype(str),
+                           unknown['perennial'].astype('boolean').fillna(False).astype(bool)]).size()
+    assert {k: int(v) for k, v in got.items()} == want
+    assert want.get(('2016-17', True), 0) > 0

@@ -16,6 +16,97 @@ Wave: 2023-24
 # and the "Sampling Design" section of ../../_/CONTENTS.org (the composite
 # state/lga/ea `v`, GH #323, and the `moved-{hhid}` singleton are unchanged).
 
+employment_screens:
+    # GH #2275. Both files must match on interview, household and person.
+    # Keep the same payload used by household_roster before its all-blank cut.
+    dfs: [screen_members, work_questions]
+    merge_on: [i, pid]
+    merge_how: outer
+    final_index: [t, i, pid]
+    screen_members:
+        file:
+            - Post Planting Wave 5/Household/sect1_plantingw5.dta:
+                t: '2023Q3'
+                _roster_age: s1q6
+                _roster_month: s1q10
+                _roster_year: s1q11
+            - Post Harvest Wave 5/Household/sect1_harvestw5.dta:
+                t: '2024Q1'
+                _roster_age: s1q6
+                _roster_month: s1q10
+                _roster_year: s1q11
+        idxvars: {t: hhid, i: hhid, pid: indiv}
+        myvars:
+            _native_member: indiv
+            _roster_sex: s1q2
+            _roster_relation: s1q3
+    work_questions:
+        converted_categoricals: false
+        file:
+            - Post Planting Wave 5/Household/sect4a_plantingw5.dta: {t: '2023Q3'}
+            - Post Harvest Wave 5/Household/sect4a_harvestw5.dta: {t: '2024Q1'}
+        idxvars: {t: hhid, i: hhid, pid: indiv}
+        myvars:
+            _section_member: indiv
+            NG_s4aq1: s4aq1
+            NG_s4aq4: s4aq4
+            NG_s4aq6: s4aq6
+            NG_s4aq8: s4aq8
+            NG_s4aq10: s4aq10
+            NG_s4aq11: s4aq11
+            NG_s4aq13a: s4aq13a
+            NG_s4aq13b: s4aq13b
+            NG_s4aq13c: s4aq13c
+            NG_s4aq14: s4aq14
+            NG_s4aq15: s4aq15
+            NG_s4aq16: s4aq16
+            NG_s4aq18: s4aq18
+            NG_s4aq19a: s4aq19a
+            NG_s4aq19b: s4aq19b
+            NG_s4aq19c: s4aq19c
+            NG_s4aq20: s4aq20
+            NG_s4aq21: s4aq21
+            NG_s4aq22a: s4aq22a
+            NG_s4aq22b: s4aq22b
+            NG_s4aq22: s4aq22
+            NG_s4aq23: s4aq23
+            NG_s4aq24: s4aq24
+            NG_s4aq25: s4aq25
+            NG_s4aq26: s4aq26
+            NG_s4aq27a: s4aq27a
+            NG_s4aq27b: s4aq27b
+            NG_s4aq27c: s4aq27c
+            NG_s4aq28: s4aq28
+            NG_s4aq29: s4aq29
+            NG_s4aq32: s4aq32
+            NG_s4aq34: s4aq34
+            NG_s4aq35: s4aq35
+            NG_s4aq37: s4aq37
+            NG_s4aq38: s4aq38
+            NG_s4aq42: s4aq42
+            NG_s4aq48: s4aq48
+            NG_s4aq51: s4aq51
+            NG_s4aq53: s4aq53
+
+labor:
+    # Section 4A. Q42 gives the status on the job paid in Q47 (GH #2275).
+    file:
+        - Post Planting Wave 5/Household/sect4a_plantingw5.dta: {t: '2023Q3'}
+        - Post Harvest Wave 5/Household/sect4a_harvestw5.dta: {t: '2024Q1'}
+    converted_categoricals: false
+    idxvars: {t: hhid, i: hhid, pid: indiv}
+    myvars:
+        recent: s4aq4
+        status: s4aq42
+        screen: s4aq51
+        employer: s4aq52
+        apprentice: s4aq53
+        amount: s4aq47
+        period: s4aq47_tunit
+        extra: s4aq48
+        benefit: s4aq49a
+        span: s4aq49b
+
 individual_education:
     # GH #171: highest education level completed per household member.
     # Post-harvest section 2 (sect2_harvestw5) s2q9, full coverage.  The
@@ -34,6 +125,41 @@ individual_education:
         Educational Attainment:
             - s2q9
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
+
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key.
+# One amount per household for the year, built from both visits; it sits on the
+# post-harvest quarter, so the post-planting quarter has no row by design.
+consumption:
+    file:
+        - totcons_final.dta: {t: '2024Q1'}
+    idxvars:
+        t: hhid
+        i: hhid
+    myvars:
+        totcons_adj: totcons_adj
+        hhsize: hhsize
+
+private_transfers:
+    # GH #2276. Member and same-town household answers stay separate.
+    file:
+        - Post Planting Wave 5/Household/sect1e_plantingw5.dta: {t: '2023Q3'}
+        - Post Planting Wave 5/Household/sect11_plantingw5.dta: {t: '2023Q3'}
+    converted_categoricals: false
+    idxvars: {t: hhid, i: hhid}
+    myvars:
+        indiv: indiv
+        s1eq1__1: s1eq1__1
+        s1eq1__2: s1eq1__2
+        s1eq1__3: s1eq1__3
+        s1eq1__4: s1eq1__4
+        s1eq3: s1eq3
+        s1eq6: s1eq6
+        s1eq8: s1eq8
+        s1eq10: s1eq10
+        Sec13__id: Sec13__id
+        s13q1: s13q1
+        s13q2: s13q2
 
 shocks:
     # GH #1917 (ruling 2026-12-10): post-harvest Section 12, "Economic shocks"
@@ -77,3 +203,37 @@ shocks:
         _fu_count: s12q2
         _fu_other: s12q5_os
         _fu_reason: s12q6
+
+food_consumed:
+    # Issue 2352: the seven-day amount from purchases (Q3), own production (Q4) and
+    # gifts and other sources (Q5), in the unit, size and kg factor of the total (Q2);
+    # see ../../_/nigeria_food_consumed.py.  Not Q7, the last purchase.
+    # Read as codes: 0 is a small size.
+    file:
+        - Post Harvest Wave 5/Household/sect5b_harvestw5.dta:
+            t: '2024Q1'
+        # The post-planting visit asks the same questions under its own names.
+        - Post Planting Wave 5/Household/sect6b_plantingw5.dta:
+            t: '2023Q3'
+            Q1: s6bq1
+            purchased: s6bq3
+            produced: s6bq4
+            inkind: s6bq5
+            Unit: s6bq2b
+            Other: s6bq2b_os
+            Size: s6bq2c
+            Factor: s6bq2_cvn
+    converted_categoricals: false
+    idxvars:
+        t: hhid
+        i: hhid
+        j: item_cd
+    myvars:
+        Q1: s5bq1
+        purchased: s5bq3
+        produced: s5bq4
+        inkind: s5bq5
+        Unit: s5bq2b
+        Other: s5bq2b_os
+        Size: s5bq2c
+        Factor: s5bq2_cvn

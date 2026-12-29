@@ -102,6 +102,9 @@ Environment variables
   fetches; set ``LSMS_MAKE_JOBS=1`` to serialize them on hosts where
   concurrent multipart reads are flaky.  Under ``LSMS_BUILD_WORKERS`` it
   is a ceiling on each worker's ``-j``.
+- ``LSMS_QUANTITY_DETAIL`` — ``1``, ``true`` or ``yes`` prints example rows
+  (household ids, quantities, prices) in the implausible-quantity warnings and
+  errors.  By default they give counts only, which keeps logs short.
 - ``LSMS_FETCH_ATTEMPTS`` — retry budget (default ``3``) for a single
   blob's S3 fetch on a transient TLS error before falling back to streaming.
 

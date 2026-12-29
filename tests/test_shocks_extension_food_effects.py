@@ -263,11 +263,11 @@ def test_source_columns_match_served_rows_and_reject_wrong_columns(country, sour
         expected.loc[first, 'AffectedConsumption'] = _truth(raw.loc[first, 's14q04e'])
     expected = expected.set_index(['i', 't', 'Shock']).sort_index()
     served = ll.Country(country).shocks(waves=[wave]).sort_index()
-    # GH #1958: Guinea-Bissau 2018-19 also serves its 2,135 reported shocks that
-    # were neither ranked nor followed up; they carry no effect, so the effects
-    # are judged on the rows the source follows up.
+    # GH #1958: Guinea-Bissau and Cote d'Ivoire 2018-19 also serve their 2,135 and
+    # 1,984 reported shocks that were neither ranked nor followed up; they carry
+    # no effect, so the effects are judged on the rows the source follows up.
     extra = served.index.difference(expected.index)
-    assert len(extra) == {'Guinea-Bissau': 2135}.get(country, 0)
+    assert len(extra) == {'Guinea-Bissau': 2135, 'CotedIvoire': 1984}.get(country, 0)
     if len(extra):
         assert served.loc[extra, 'Experienced'].eq(True).all()
         assert served.loc[extra, [*FOOD, 'AffectedIncome']].isna().all().all()

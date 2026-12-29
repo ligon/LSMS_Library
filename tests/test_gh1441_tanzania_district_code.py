@@ -371,7 +371,13 @@ def test_early_label_is_the_table_label_of_the_cluster_id(cluster_features, tabl
     assert len(sub)
     for v, label in zip(sub["v"], sub["District"]):
         cell = int(tzmod.cluster_region_code(v, "nps")) * 10 + int(tzmod.cluster_district_code(v, "nps"))
-        assert tzmod.normalize_place(label) == tzmod.normalize_place(table.loc[cell, "District"]), v
+        raw = table.loc[cell, "District"]
+        if cell == 551:
+            # The evidence stays in round 3's spelling. The country display
+            # uses the space in round 4's spelling, even in the early rounds.
+            assert raw == "CHAKECHAKE" and label == "Chake Chake"
+        else:
+            assert tzmod.normalize_place(label) == tzmod.normalize_place(raw), v
 
 
 @pytest.mark.requires_s3

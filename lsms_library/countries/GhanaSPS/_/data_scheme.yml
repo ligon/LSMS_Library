@@ -606,9 +606,9 @@ Data Scheme:
     # (t, i, plot_id, season, stage, source).  `v` is NOT declared and must
     # NOT be -- `sample` is wired for every wave and _join_v_from_sample()
     # attaches it at API time (plot_labor is in neither exclusion list of
-    # lsms_library/data_info.yml: it is absent from `index_info`, whose
-    # comment says the plot-level ag features are held back until their
-    # per-country index NAMES converge, and absent from `skip_extra`).
+    # lsms_library/data_info.yml: GH #569 registered it in `index_info` WITH
+    # `v`, as (t, v, i, plot_id, stage, source, worker, season, labor_obs),
+    # and it is absent from `skip_extra`).
     #
     # ALL THREE WAVES ARE WAVE SCRIPTS ({wave}/_/plot_labor.py).  The `source`
     # axis is a melt across column GROUPS -- five (workers, days-per-worker)

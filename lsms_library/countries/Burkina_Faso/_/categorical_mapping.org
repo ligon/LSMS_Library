@@ -427,6 +427,46 @@
 | verre                     | Verre           |
 | yoruba                    | Yorouba         |
 
+* 2021-22 market prices (GH #2297)
+
+Only =market_prices= reads these tables. Its =prod_lbl_menage= is a
+household product label on the price form. Of the 77 food codes, 67
+already reach a section 7B spelling via =harmonize_food= or exact text.
+The other ten are below. Use labels because 36 of the 67 reach a food
+listed under a different code. Both the price description and the variety
+identify =Mil= as petit mil and =chinsard= as chinchard. For =Autre Riz
+importé= the household product and variety indicate imported rice, while
+the price description permits local or imported broken rice. Keep both.
+
+#+name: market_price_food
+| Original Label                       | Preferred Label        |
+|--------------------------------------+------------------------|
+| Riz local (bagré et sourou)          | Riz local              |
+| Autre Riz local                      | Riz local              |
+| Riz importé log grain                | Riz importé            |
+| Autre Riz importé                    | Riz importé            |
+| Mil                                  | Petit mil              |
+| Viande de bœuf                       | Viande de boeuf        |
+| Poisson frais chinsard               | Poisson frais          |
+| Autre poisson frais                  | Autres poissons frais  |
+| Sucre morceaux                       | Sucre en morceaux      |
+| Café soluble (Nescafé, Chicorée, etc) | Café                   |
+
+Require both the label and code. Each preferred spelling agrees with =u=
+above and =ehcvm_units= for the same code. The price file also uses 147 for
+=m=, =annee=, =rouleau= and =tube=. Keep those four labels distinct.
+
+#+name: market_price_units
+| Original Label | Code | Preferred Label |
+|----------------+------+-----------------|
+| kg             |  100 | Kg              |
+| l              |  101 | Litre           |
+| boite          |  107 | Boîte           |
+| carton         |  118 | Carton          |
+| plaquette      |  130 | Plaquette       |
+| sachet         |  139 | Sachet          |
+| unite          |  147 | Unité           |
+
 * Region
 
 GH #811 (sibling of the Guinea-Bissau case), 2026-09-24.
@@ -466,6 +506,7 @@ script-path tables.  Not paid here; verified on the read path with
 #+name: Region
 | Alternate Spelling | Preferred Label   |
 |-------------------+-------------------|
+| Boucle Du Mouhoun | Boucle du Mouhoun |
 | Boucle du Mouhoun | Boucle du Mouhoun |
 | Boucle du Mouhoum | Boucle du Mouhoun |
 | Cascade           | Cascades          |
@@ -478,12 +519,14 @@ script-path tables.  Not paid here; verified on the read path with
 | Centre Ouest      | Centre-Ouest      |
 | Centre-Ouest      | Centre-Ouest      |
 | Centre sud        | Centre-Sud        |
+| Centre Sud        | Centre-Sud        |
 | Centre-Sud        | Centre-Sud        |
 | Est               | Est               |
 | Hauts Bassins     | Hauts-Bassins     |
 | Hauts-Bassins     | Hauts-Bassins     |
 | Nord              | Nord              |
 | Plateau central   | Plateau-Central   |
+| Plateau Central   | Plateau-Central   |
 | Plateau-Central   | Plateau-Central   |
 | Sahel             | Sahel             |
 | Sud Ouest         | Sud-Ouest         |
@@ -499,6 +542,8 @@ scheme match no key and pass through unchanged.
 #+name: strata
 | Alternate Spelling       | Preferred Label          |
 |--------------------------+--------------------------|
+| Boucle Du Mouhoun Urbain | Boucle du Mouhoun Urbain |
+| Boucle Du Mouhoun Rural  | Boucle du Mouhoun Rural  |
 | Boucle du Mouhoun Urbain | Boucle du Mouhoun Urbain |
 | Boucle du Mouhoun Rural  | Boucle du Mouhoun Rural  |
 | Boucle du Mouhoum Urbain | Boucle du Mouhoun Urbain |
@@ -523,6 +568,8 @@ scheme match no key and pass through unchanged.
 | Centre-Ouest Rural       | Centre-Ouest Rural       |
 | Centre sud Urbain        | Centre-Sud Urbain        |
 | Centre sud Rural         | Centre-Sud Rural         |
+| Centre Sud Urbain        | Centre-Sud Urbain        |
+| Centre Sud Rural         | Centre-Sud Rural         |
 | Centre-Sud Urbain        | Centre-Sud Urbain        |
 | Centre-Sud Rural         | Centre-Sud Rural         |
 | Est Urbain               | Est Urbain               |
@@ -535,6 +582,8 @@ scheme match no key and pass through unchanged.
 | Nord Rural               | Nord Rural               |
 | Plateau central Urbain   | Plateau-Central Urbain   |
 | Plateau central Rural    | Plateau-Central Rural    |
+| Plateau Central Urbain   | Plateau-Central Urbain   |
+| Plateau Central Rural    | Plateau-Central Rural    |
 | Plateau-Central Urbain   | Plateau-Central Urbain   |
 | Plateau-Central Rural    | Plateau-Central Rural    |
 | Sahel Urbain             | Sahel Urbain             |
@@ -995,3 +1044,17 @@ Burkina_Faso cache hash.
 |    3 | shelled              | Décortiqué     |
 |    4 | unshelled            | Non-décortiqué |
 |    5 | shell_not_applicable | Non concerné   |
+
+* Principal crops in the 2021–22 planting roster
+
+16A.08 lists these crops for both samples. The 16C.04 dictionary
+instead ends at 55 Other. Use these labels on planting lines for
+the four codes only. See CONTENTS.org, GH #2575.
+
+#+name: planting_principal_2021
+| Code | Label              |
+|------+--------------------|
+|   55 | Anacarde           |
+|   58 | Banane douce       |
+|   64 | Soja               |
+|   65 | Autre (à préciser) |

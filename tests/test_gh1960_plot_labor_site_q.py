@@ -40,6 +40,7 @@ def test_registry_entry_is_person_days_upper_tail_only():
     assert 'plot_labor' not in q._NEAR_ZERO_COLUMNS
 
 
+@pytest.mark.usefixtures("site_q_detail")
 def test_a_large_hired_plot_is_named_report_only_and_strict(monkeypatch):
     monkeypatch.delenv('LSMS_QUANTITY_STRICT', raising=False)
     monkeypatch.setattr(q, '_QUANTITY_LEDGER', {})
@@ -107,6 +108,7 @@ def test_only_finite_person_days_are_judged():
     assert report['max_ratio'] == 1400
 
 
+@pytest.mark.usefixtures("site_q_detail")
 def test_labor_obs_names_the_row_and_never_splits_the_cell():
     # Two observation numbers, each with 36 positive hired rows (above the
     # 30-row floor), on scales 10x apart, so a cell keyed on labor_obs would be

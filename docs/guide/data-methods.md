@@ -27,18 +27,22 @@ Use the dictionary form to target other mapped columns or index levels.
 | kwarg | applies to | what it does |
 |---|---|---|
 | `waves=` | all | subset of waves; defaults to all available |
-| `market=` | all | add a `cluster_features` column (e.g. `'Region'`) as an `m` index level; see below |
+| `market=` | household and cluster tables | add a market label (e.g. `'Region'`) as an `m` index level |
 | `labels=` | tables with a mapped level | relabel `j` (scalar form) or any level (dict form) |
-| `units=` | `food_prices`, `food_quantities`, `food_acquired` | price or quantity basis. On acquisitions only `'iu'` is available |
-| `metrology=` | `food_acquired`, `food_quantities` with `units='iu'` | choose the live ladder or the reports in a [saved fit](metrology.md) |
-| `allow_inferred=` | the same two IU views | include price equivalents (default) or restrict to physical conversions |
+| `units=` | `food_prices`, `food_quantities`, `food_acquired`, `crop_expenditures` | price or quantity basis. On acquisitions and `crop_expenditures` only `'iu'` is available |
+| `view=` | `crop_expenditures` | `'households'` (default) or `'purchases'`, one row per recorded purchase; see [crop input costs](crop-expenditures.md) |
+| `metrology=` | `food_acquired` and `food_quantities` with `units='iu'`, plus `crop_expenditures` | For food, [choose a live estimator](metrology.md#choose-a-back-up-estimator) or use the reports from a [saved fit](metrology.md#fit-prices-and-unit-equivalents). For `crop_expenditures`, use prices or unit sizes from a fit. |
+| `allow_inferred=` | the same two IU views | set to `False` to exclude price equivalents and any borrowing requested on the live ladder |
 | `volume_as_mass=` | `food_prices`, `food_quantities` | approximate litres as kg outside IU mode |
 | `currency=` | monetary tables | attach the ISO 4217 code as `'index'` or `'column'` |
 | `numeraire=` | monetary tables | convert monetary columns to a common numeraire |
 | `basis=` | `food_expenditures` | `'purchased'` or `'total'` |
-| `valuation=` | `food_expenditures` | value produced / in-kind rows with `'own_price'` or `'median_price'` (`basis='total'` only), or purchased rows with a quantity and no amount with `'purchase_gap_median'` (either basis, adds `Filled_*` columns); a tuple is applied in order; off by default |
+| `valuation=` | `food_expenditures`, `crop_disposition` | value produced / in-kind rows with `'own_price'` or `'median_price'` (`basis='total'` only), or purchased rows with a quantity and no amount with `'purchase_gap_median'` (either basis, adds `Filled_*` columns); a tuple is applied in order; off by default. On `crop_disposition`, `'sale_price'` values each reported use at farm-gate sale prices, leaving out a sale priced more than 10x away from other sellers' unless its neighbours' prices support it ([how](feature.md#crop-uses-are-valued-at-sale-prices-that-have-been-compared)) |
+| `shipped_factors=` | `crop_disposition` with `valuation=` | kilograms from a factor table you pass, as `harvest_kg(shipped_factors=)` takes it; never by default. A factor of 0 or below is no offer; one the plausibility screen refuses blocks the price-implied kilograms |
+| `holdout=` | `crop_disposition` with `valuation=`, `crop_expenditures` | households whose sales (or purchases) price nothing: household ids, or `{country: ids}` (the only form `Feature` takes). Ids are those in the index level `i`; an id from the raw file may differ. Every country named must be one the call reads. Their rows are still served, and their uses are valued from other households' sales, Ethiopia's section 12 sales included; the valuation record counts what was withheld |
 | `period=` | `food_expenditures`, `food_quantities` | rescale by declared wave exposure; `None` preserves the recorded window; see [recall](recall.md) |
 | `age_cuts=` | `household_characteristics` | age-bracket boundaries |
+| `harmonised=` | `consumption` | `True`: one annual household total per household, chosen from the producer's own total series and annualised or scaled by household size where needed; a report of who was not served is in `attrs`; see [consumption](consumption.md) |
 
 `market=` depends on the table's unit. On a **household** table (one with an
 `i` level) `m` replaces `v`, inserted after `t`, and its label comes from
@@ -50,12 +54,52 @@ neither source can label is kept with `m` NA and reported. When no
 geography is available for the request, the country name serves as the
 single market and the fallback is reported in `df.attrs['market_fallback']`.
 
+On **Tanzania household tables** you can instead assign markets by
+[place of residence](household-residence.md#choosing-a-market-in-tanzania).
+`'ResidenceRegion'` uses the region and `'ResidenceDistrict'` uses the
+region and district together. Both take the sampled cluster's names in
+2008–09 and the household's own names in `household_residence()` thereafter.
+A missing name leaves `m` blank, even if the sampling cluster is known.
+
 `currency=` and `numeraire=` are mutually exclusive. Available numeraires come
 from `lsms_library.conversion.conversion_targets()`:
 
 ```
 FX, LCU-real-2017, PPP-2011, PPP-2017, PPP-2021, USD-real-2017
 ```
+
+The default lookup uses the most recent factor on or before the selected
+date. It tries the household interview date first and then any collection
+date declared for the table. For example, `market_prices` records the
+year and month of collection.
+
+For an undated household, the next choice is the median interview date
+among eligible households in that wave. Where a fieldwork window is
+documented, eligibility extends 62 days on either side. Otherwise the
+window spans the years in the wave label plus one year on either side.
+These bounds apply only to the median. They do not replace recorded dates.
+
+A wave without household identifiers in the request skips the interview
+lookup. If no median is available, conversion uses the midpoint of a
+documented fieldwork window or, as a last resort, 1 January of the
+wave's first year. Check `df.attrs['conversion']['date_sources']` for
+the number of rows assigned to each route. These counts describe the
+rows entering conversion. A subsequent `Feature` operation can combine
+rows or omit waves.
+
+In Ethiopia's 2021–22 round, 18 households have a post-harvest timestamp
+from 2014. Automatic conversion uses the annual 2022 fieldwork rate for
+these households. It preserves the recorded dates and parser warnings.
+The fieldwork year is an estimate for conversion. A purchase or payment
+could have occurred earlier.
+
+On affected results, `df.attrs['conversion']['annual_proxy']` reports
+the country, wave, recorded year, rate year and number of rows. This count
+includes rows with missing amounts. An explicit `ll.convert` date map
+overrides the automatic interview lookup and disables fieldwork
+midpoints. To use nominal wave dates alone, call `ll.convert` with
+`interview_dates={}` and omit `table`. Pass `table='market_prices'`
+to use collection dates when converting a market price table directly.
 
 
 ## `food_prices()`
@@ -107,17 +151,16 @@ labels : str or dict, optional
     ``labels='Aggregate'`` are the same request.
     A trailing ``' Label'`` is stripped, so ``'Aggregate Label'``
     is ``'Aggregate'`` and ``'Preferred Label'`` is the no-op.
-    Every TEXT column of the food label table is selectable
-    (``'Original'`` on EHCVM countries, per-wave columns); a
-    NUMERIC column (``'Code'``, ``'FTC Code'``) is refused.  A
+    Every TEXT column that is well-defined on the served
+    ``Preferred Label`` values is selectable; a NUMERIC
+    column (``'Code'``, ``'FTC Code'``) is refused.  A
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
     ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
-    Preferred Label has more than one target in the column is
-    served the crosswalk's last row's target and reported on
-    ``result.attrs['labels_ambiguous']`` with a
-    ``LabelAmbiguousWarning`` (fatal under the same lever).
+    Preferred Label has more than one distinct target in the
+    column raises ``LabelAmbiguousError`` unconditionally
+    (with details on ``err.report``).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -229,28 +272,28 @@ labels : str or dict, optional
     ``labels='Aggregate'`` are the same request.
     A trailing ``' Label'`` is stripped, so ``'Aggregate Label'``
     is ``'Aggregate'`` and ``'Preferred Label'`` is the no-op.
-    Every TEXT column of the food label table is selectable
-    (``'Original'`` on EHCVM countries, per-wave columns); a
-    NUMERIC column (``'Code'``, ``'FTC Code'``) is refused.  A
+    Every TEXT column that is well-defined on the served
+    ``Preferred Label`` values is selectable; a NUMERIC
+    column (``'Code'``, ``'FTC Code'``) is refused.  A
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
     ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
-    Preferred Label has more than one target in the column is
-    served the crosswalk's last row's target and reported on
-    ``result.attrs['labels_ambiguous']`` with a
-    ``LabelAmbiguousWarning`` (fatal under the same lever).
+    Preferred Label has more than one distinct target in the
+    column raises ``LabelAmbiguousError`` unconditionally
+    (with details on ``err.report``).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
     ``Feature`` degrades over both.  A plain ``KeyError`` means
     the mapping table is MALFORMED (no ``Preferred Label``, or
     no key column left), which stays loud.
-metrology : Metrology, optional
-    With units='iu', use the attached food reports of this fit.
-    By default use the country's food ladder over all waves.
+metrology : Metrology or Metrology.ladder(), optional
+    With units='iu', select a pinned fit or a live food ladder.
+    By default use the current ladder over all waves.
 allow_inferred : bool, optional
-    Set False with units='iu' to exclude economic equivalents.
+    Set False with units='iu' to exclude economic equivalents
+    and any borrowing selected on the live ladder.
     International units always keep litres separate from kg.
 units : {'kgs', 'units', 'iu'}, optional
     Quantity basis.  Default ``'kgs'`` (kilograms
@@ -344,17 +387,16 @@ labels : str or dict, optional
     ``labels='Aggregate'`` are the same request.
     A trailing ``' Label'`` is stripped, so ``'Aggregate Label'``
     is ``'Aggregate'`` and ``'Preferred Label'`` is the no-op.
-    Every TEXT column of the food label table is selectable
-    (``'Original'`` on EHCVM countries, per-wave columns); a
-    NUMERIC column (``'Code'``, ``'FTC Code'``) is refused.  A
+    Every TEXT column that is well-defined on the served
+    ``Preferred Label`` values is selectable; a NUMERIC
+    column (``'Code'``, ``'FTC Code'``) is refused.  A
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
     ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
-    Preferred Label has more than one target in the column is
-    served the crosswalk's last row's target and reported on
-    ``result.attrs['labels_ambiguous']`` with a
-    ``LabelAmbiguousWarning`` (fatal under the same lever).
+    Preferred Label has more than one distinct target in the
+    column raises ``LabelAmbiguousError`` unconditionally
+    (with details on ``err.report``).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -445,18 +487,36 @@ other households paid for the same food, unit and wave. It
 tries the cluster ``v``, then ``District`` (keyed with its
 ``Region``) and ``Region`` where ``cluster_features``
 carries them, then the country. Above the cluster a cell
-pools the survey's passes and components. If
-``cluster_features`` fails, the rung runs on the steps
-that remain, with a warning.
+pools the survey's passes and components. The rung runs
+on ``v`` and the national step, with a warning, only
+where the country declares no ``cluster_features`` or a
+source file it needs is not held (``FileNotFoundError``).
+Any other failure to build ``cluster_features`` raises
+(GH #2157), including a source that cannot be fetched
+(offline, for instance) and a failing script behind a
+table built by one (its ``make`` subprocess raises
+``CalledProcessError``).
 Every step needs the three households, the national one
 included; a gap that no step serves stays unvalued. A gap
 whose quantity Site Q flags as implausibly high or low is
 also left unvalued, and counted per tail in
 ``attrs['valuation_sources']``
 (``purchase_gaps_quantity_implausibly_high`` and ``_low``).
+Gaps in a unit recorded only as "other" stay unvalued
+(``purchase_gaps_unit_catch_all``). Purchases in such units
+do not contribute to median prices (issue 2457).
 A purchase whose quantity Site Q flags, amounts estimated
 from other households, flagged quantities, withheld values
-and filled amounts never serve as prices.
+and filled amounts never serve as prices.  Since 2026-12-20
+the non-purchase rungs ``median_price`` and ``own_price``
+use the same donor rule (GH #2084), and
+``attrs['valuation_prior_donors']`` counts what they
+withheld.  Since 2026-12-21 they also leave a produced or
+gifted acquisition unvalued when Site Q flags its own
+quantity, and count it per tail in
+``attrs['valuation_sources']``
+(``candidates_quantity_implausibly_high`` and ``_low``)
+and ``attrs['valuation_withheld_candidates']``.
 Accuracy is measured on EHCVM rounds only (Burkina Faso,
 Mali, Niger), through this rung with a fifth of households
 held out: about 76% of cluster prices, 64% of district, 58%
@@ -509,6 +569,13 @@ without a usable quantity (``candidates_without_quantity``).
 Among rows with a usable quantity, it counts exclusions
 for unit alone in ``candidates_without_unit`` and
 ``purchases_without_unit``.
+``median_price`` and ``purchase_gap_median`` skip donors and
+recipients in a unit recorded only as "other". The label
+does not establish a common size across households.
+``purchases_unit_catch_all`` counts paid purchases in these
+units and ``candidates_unit_catch_all`` counts potential
+recipients of ``median_price``. ``own_price`` can still use a
+household's own eligible purchases.
 
 ``roles`` entries for ``produced`` and ``inkind`` give the
 reviewed source and counts of acquisition rows,
@@ -584,17 +651,16 @@ labels : str or dict, optional
     ``labels='Aggregate'`` are the same request.
     A trailing ``' Label'`` is stripped, so ``'Aggregate Label'``
     is ``'Aggregate'`` and ``'Preferred Label'`` is the no-op.
-    Every TEXT column of the food label table is selectable
-    (``'Original'`` on EHCVM countries, per-wave columns); a
-    NUMERIC column (``'Code'``, ``'FTC Code'``) is refused.  A
+    Every TEXT column that is well-defined on the served
+    ``Preferred Label`` values is selectable; a NUMERIC
+    column (``'Code'``, ``'FTC Code'``) is refused.  A
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
     ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
-    Preferred Label has more than one target in the column is
-    served the crosswalk's last row's target and reported on
-    ``result.attrs['labels_ambiguous']`` with a
-    ``LabelAmbiguousWarning`` (fatal under the same lever).
+    Preferred Label has more than one distinct target in the
+    column raises ``LabelAmbiguousError`` unconditionally
+    (with details on ``err.report``).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;
@@ -610,6 +676,14 @@ age_cuts : tuple of positive numbers, optional
     compact labels ``00-03``, ``04-08``, …, ``51+``.
     Fractional breakpoints (e.g. ``(0.5, 1, 5)``) are
     allowed and trigger explicit ``[lo, hi)`` labels.
+
+A member whose age is unknown is in no bucket and not in
+``log HSize``.  ``attrs['unknown_age_members']`` counts them by
+country and wave, an ``UnknownAgeWarning`` says so, and
+:func:`lsms_library.unknown_age_audit.unknown_age_reports` lists
+the households (fatal under ``LSMS_AGE_STRICT=1``).  A member
+with an age and no sex is left out too, and is not counted
+there.  GH #2023.
 ```
 
 ## `household_roster()`
@@ -656,17 +730,16 @@ labels : str or dict, optional
     ``labels='Aggregate'`` are the same request.
     A trailing ``' Label'`` is stripped, so ``'Aggregate Label'``
     is ``'Aggregate'`` and ``'Preferred Label'`` is the no-op.
-    Every TEXT column of the food label table is selectable
-    (``'Original'`` on EHCVM countries, per-wave columns); a
-    NUMERIC column (``'Code'``, ``'FTC Code'``) is refused.  A
+    Every TEXT column that is well-defined on the served
+    ``Preferred Label`` values is selectable; a NUMERIC
+    column (``'Code'``, ``'FTC Code'``) is refused.  A
     ``j`` the column does not label passes through unrenamed and
     is reported on ``result.attrs['labels_unmatched']`` with a
     ``LabelPassThroughWarning`` (fatal under
     ``LSMS_LABELS_STRICT=1``).  GH #787.  A ``j`` whose
-    Preferred Label has more than one target in the column is
-    served the crosswalk's last row's target and reported on
-    ``result.attrs['labels_ambiguous']`` with a
-    ``LabelAmbiguousWarning`` (fatal under the same lever).
+    Preferred Label has more than one distinct target in the
+    column raises ``LabelAmbiguousError`` unconditionally
+    (with details on ``err.report``).
     Raises ``LabelUnavailableError`` (a ``KeyError`` subclass)
     when the country cannot honour the request -- it curates no
     such label column, or the result has no such target at all;

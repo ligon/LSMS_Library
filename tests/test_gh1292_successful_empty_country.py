@@ -414,8 +414,9 @@ def test_make_backend_empty_witness_cannot_hide_declared_missing_output(survey, 
         return original(self, name, _with_origin=_with_origin)
 
     monkeypatch.setattr(C.Wave, 'grab_data', getter)
-    with pytest.raises(RuntimeError, match='Could not materialize'):
+    with pytest.raises(C.LostWaveError, match='Could not materialize') as caught:
         survey.load([PP, OTHER])
+    assert caught.value.waves == (OTHER,)
     assert missing_calls == [OTHER] and not survey.cache.exists()
 
 
@@ -467,8 +468,9 @@ def test_one_successful_empty_cannot_hide_a_declared_missing_outcome(survey, mon
             return (None, 'missing') if _with_origin else None
         return original(self, name, _with_origin=_with_origin)
     monkeypatch.setattr(C.Wave, 'grab_data', getter)
-    with pytest.raises(RuntimeError, match='Could not materialize'):
+    with pytest.raises(C.LostWaveError, match='Could not materialize') as caught:
         survey.load([PP, OTHER])
+    assert caught.value.waves == (OTHER,)
     assert not survey.cache.exists()
 
 

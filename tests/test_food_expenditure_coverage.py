@@ -29,6 +29,14 @@ OLD = "2018-19"
 NEW = "2021-22"
 
 
+
+def _valuation_sources(got, args):
+    """``attrs['valuation_sources']`` for Niger: flat on a ``Country`` result,
+    keyed by country on a ``Feature`` result (ruling Q-2084r-F, 2026-12-21:
+    the carrier re-attaches it keyed, as it does ``labels_unmatched``)."""
+    record = got.attrs["valuation_sources"]
+    return record["Niger"] if args else record
+
 def _row(wave, role, qty, value, *, item="fixture-grain", unit="Kg", hh="fixture-hh"):
     return (wave, "fixture-cluster", hh, item, unit, role, qty, value)
 
@@ -133,7 +141,7 @@ def test_unknown_units_stay_in_remaining_coverage(reads, rule):
         counts = _cell(got)["roles"]["produced"]
         assert counts["observed_missing_input"] == 2
         assert counts["imputed"] == counts["remaining_unvalued"] == 1
-        assert got.attrs["valuation_sources"]["candidates_without_unit"] == 1
+        assert _valuation_sources(got, args)["candidates_without_unit"] == 1
 
 
 PURCHASE_KEY = "food_purchase_coverage"
@@ -487,7 +495,7 @@ def test_all_missing_origin_rows_priced_after_opt_in(reads, endpoint):
         method, *args, basis="total", valuation=("own_price", "median_price"))
     assert KEY not in got.attrs and not _coverage_warnings(caught)
     assert any(isinstance(w.message, T.ValuationLadderWarning) for w in caught)
-    assert got.attrs["valuation_sources"]["own_price"] == 2
+    assert _valuation_sources(got, args)["own_price"] == 2
     assert sorted(got["Expenditure"].tolist()) == [10, 30, 40, 60, 120]
 
 
@@ -505,7 +513,7 @@ def test_input_zero_is_not_a_gap_after_opt_in(reads, endpoint, item, rung, outla
         F("food_expenditures"), (["Niger"],))
     got, caught = _assert_old_contract(method, *args, basis="total", valuation="own_price")
     assert KEY not in got.attrs
-    assert got.attrs["valuation_sources"][rung] == 1
+    assert _valuation_sources(got, args)[rung] == 1
     assert sorted(got["Expenditure"].tolist()) == outlays
     assert not _coverage_warnings(caught)
 

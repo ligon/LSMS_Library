@@ -160,6 +160,7 @@ class TestServed:
             for offender in report["offenders"]:
                 assert (served == offender["value"]).any()
 
+    @pytest.mark.usefixtures("site_q_detail")
     def test_site_q_names_exactly_the_four_2021_22_rows(self, built):
         """The rows named, pinned on the built frame rather than the process-wide
         ledger: 3 high and 1 low, all 2021-22 (GH #1560 (d)).  The warning prints the

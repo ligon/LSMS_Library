@@ -39,7 +39,7 @@ EHCVM_2018 = {'Benin': '2018-19', 'Burkina_Faso': '2018-19', 'CotedIvoire': '201
 #: GH #1917: these countries' hooks also apply the occurrence rule, which reads the
 #: occurrence answer (``Experienced``).
 OCCURRENCE_RULE = {'Niger', 'Mali', 'Burkina_Faso', 'Togo', 'Benin', 'Guinea-Bissau',
-                   'Senegal'}
+                   'Senegal', 'CotedIvoire'}
 
 
 def _module(country, wave, name='mapping.py'):
@@ -202,7 +202,7 @@ def test_no_keyed_row_writes_no_derivation_column(country):
 
 
 @pytest.mark.parametrize('country', ['Benin', 'Niger', 'Guinea-Bissau', 'Mali', 'Togo',
-                                     'Senegal'])
+                                     'Senegal', 'CotedIvoire'])
 def test_option_25_is_registered(country):
     from lsms_library.derivations import records_for, resolve_callable
     recs = records_for(country, 'shocks')
@@ -384,7 +384,7 @@ def _raw_grid(country, wave):
 
 @pytest.mark.requires_s3
 @pytest.mark.parametrize('country', EHCVM_2018)
-def test_the_served_2018_sets_are_the_grid_positives(country):
+def test_the_served_2018_sets_are_the_grid_positives(country, tmp_path, monkeypatch):
     """Oracle: an independent read of the raw grid (no hook imported for the
     counts).  The BUILT set (the parquet, before the read-time rules) has, per
     size, exactly as many rows as the raw file has rows with that many
@@ -400,12 +400,22 @@ def test_the_served_2018_sets_are_the_grid_positives(country):
     positive = grid > 0
     n_pos = positive.sum(axis=1)
     expected_sizes = n_pos[n_pos > 0].value_counts().sort_index()
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
-        served = ll.Country(country).shocks(waves=[wave])
+    # GH #2259: build into a private L2 data root (reusing module-level L1
+    # _DVC_CACHE_DIR) so another xdist worker's single-wave shocks request
+    # cannot overwrite var/shocks.parquet before we inspect it.
+    private_root = tmp_path / 'data'
+    try:
+        with monkeypatch.context() as m:
+            m.setenv('LSMS_DATA_DIR', str(private_root))
+            data_root.cache_clear()
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore')
+                served = ll.Country(country).shocks(waves=[wave])
+            built = pd.read_parquet(data_root() / country / 'var' / 'shocks.parquet')
+    finally:
+        data_root.cache_clear()
     positions = [c for c in served if str(c).startswith('HowCoped') and c != COPING_SET_COLUMN]
     assert positions and served[positions].isna().all().all()
-    built = pd.read_parquet(data_root() / country / 'var' / 'shocks.parquet')
     built = built[built.index.get_level_values('t').astype(str) == wave][COPING_SET_COLUMN].dropna()
     members = built.str.split('+')
     sizes = members.str.len().value_counts().sort_index()

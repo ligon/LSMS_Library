@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Shared build-path code for the EHCVM 2018+ (WAEMU/UEMOA) waves.
 
-Eight countries field the *same* instrument -- Togo, Benin, Guinea-Bissau,
-Senegal, Mali, Niger, Burkina Faso and Cote d'Ivoire -- across twelve waves,
-and their ``food_acquired`` blocks in ``data_info.yml`` are byte-for-byte the
-same shape.  Code that is genuinely shared between them lives here rather than
-being copied twelve times into ``<wave>/_/mapping.py``.
+Togo, Benin, Guinea-Bissau, Senegal, Mali, Niger, Burkina Faso and Côte
+d'Ivoire share the EHCVM instrument. The 2018 and 2021 survey editions use
+the sample helpers below. The original food checks in GH #876 covered
+twelve waves.
 
 Deliberately NOT in :mod:`lsms_library.build_transforms`: nothing here is
 ``@build_transform``-tagged, so it costs no corpus-wide re-warm.  A wave's
@@ -127,16 +126,17 @@ rescaled and no weight is attached to a size.  ``Expenditure`` is untouched:
 
 The survey's own unit weights (GH #1452)
 ----------------------------------------
-Burkina Faso, Mali, Niger and Senegal 2021-22 ship ``ehcvm_nsu_*2021.dta``:
-product x unit x size -> grams, from a market survey that weighs the product
+The library reads national weights by product, unit and size in five
+countries. Benin records kilograms. Burkina Faso, Mali, Niger and Senegal
+record grams. The surveys weigh products in markets
 (Mali's BID s.3.4; Cote d'Ivoire's NSU questionnaire).  Mali's BID s.2.3 says the
 factors were collected in 2018/19, "remain valid", and were supplemented in 2021;
 it is Mali's document, and Niger's and Senegal's folders hold none.
 :func:`food_acquired_with_unit_weights` wraps :func:`food_acquired_ehcvm` for both
-2018-19 and 2021-22 in those four countries and serves a per-row ``Quantity_kg``
-from it, which the food kg ladder reads first (``survey_kg``).  The other EHCVM
-countries retain their existing :func:`food_acquired_ehcvm` wiring.  The 2018-19
-product join uses labels rather than assuming product codes carry across waves.
+2018-19 and 2021-22 in those five countries and serves a per-row ``Quantity_kg``
+from it, which the food kg ladder reads first (``survey_kg``). The other EHCVM
+countries call :func:`food_acquired_ehcvm` directly. Product labels link
+the two waves. In Benin the unit and size codes also require a comparison.
 
 *National, not by stratum: a modelling choice.*  :func:`nsu_unit_weights` takes the
 median of a key's rows across the table.  Against a household's last-purchase unit
@@ -156,7 +156,7 @@ Stratum weights would give 1.6-7.3% more kilograms on the rows both rules serve.
 (:data:`_EXACT_METRIC_LABELS`): a kilogram is a kilogram, and a table litre is
 not a density (oils at exactly 1000 g, Niger's ``Lait caille`` at 4371 g).
 Those rows are the check on the join instead: the national table weight of a
-``Kg`` row is 1000 g at the median in all four countries.  A container that
+``Kg`` row has a median of one kilogram in each of the five countries.  A container that
 states a size (``Sac (25 Kg)``) does read the table, because
 the table is what such a container held.  It agrees with the label on every stated
 size at the median.  Until issue 2163 (2026-12-18) there was one exception, Senegal
@@ -197,6 +197,7 @@ most 0.54% of a country's table kilograms.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 import re
 import unicodedata
 import warnings
@@ -808,45 +809,44 @@ def inputs_last_purchase(country: str, wave: str) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
-# sample.strata: the documented stratum, region x milieu (GH #812)
+# sample.strata: the library's region x milieu label (GH #812, #1575, #1577)
 # ---------------------------------------------------------------------------
 #
-# Used by Senegal, Mali, Niger and Burkina Faso.  Benin, Togo, Guinea-Bissau and
-# Cote d'Ivoire serve the region alone (`strata: s00q01`) and do not import this.
-# No EHCVM household file records a stratum; the BIDs say it is the combination
-# of region and area of residence.  Labels and never codes: `s00q01` 1 is Boucle
-# du Mouhoun in Burkina's 2018-19 cover and Hauts-Bassins in its 2021-22 cover.
+# All eight countries use both cover labels in each EHCVM edition. Check each
+# wave's served_strata record in _/sampling.yml for the exact derivation.
+# The survey design needs separate evidence.  Even the codes can change
+# meaning between rounds.  In Burkina Faso, s00q01 = 1 means Boucle du
+# Mouhoun in 2018-19 and Hauts-Bassins in 2021-22.
 
 #: The cover-page variables a stratum is built from: region, then milieu.
 STRATUM_RAW_VARIABLES = ("s00q01", "s00q04")
 
 
 class StratumError(Exception):
-    """A wave's ``strata`` cannot be served: a code where a label belongs, or a
-    cluster holding two strata.
+    """A stratum failed a check required by the wave.
 
-    Subclasses ``Exception``, not ``ValueError``.  ``Country._join_v_from_sample``
-    catches ``ValueError`` and logs it at INFO, so a refusal in ``sample()`` would
-    be loud only on a direct call, and every household table would come back with
-    no ``v`` (measured by injection: Niger ``household_roster`` 121,956 rows, Mali
-    220,732).  Defined here rather than in a by-path ``mapping.py`` so it pickles
-    across parallel wave workers (GH #1524).
+    The shared formatter requires labels. Niger's 2014-15 cluster lookup
+    also requires one stratum per cluster. Household-level cover labels can
+    vary within a cluster, as in Côte d'Ivoire's 2018-19 EHCVM.
+
+    ``Country._join_v_from_sample`` propagates errors raised by sample
+    checks (GH #1546). Defining the exception here lets parallel wave
+    workers pickle it (GH #1524).
     """
 
 
 def stratum_derivation_key(country: str) -> str:
-    """The registry key for one country's region x milieu ``strata``."""
+    """Default key. Côte d'Ivoire 2021-22 registers its uppercasing separately."""
     return f"{country}::sample::region-milieu-stratum"
 
 
 def derive_region_milieu_stratum(region, milieu):
     """``'<region label> <milieu label>'``, as the cover page writes them.
 
-    NA where either is missing or blank.  A number is REFUSED: a code that lost
-    its value label would otherwise be served as a label, and codes do not carry
-    across waves.  Region spellings are left as the file has them here; the
-    country's ``#+name: strata`` table folds them at read time, row for row its
-    ``Region`` table, so the region part of ``strata`` is ``cluster_features.Region``.
+    Missing or blank inputs give NA. A numeric input raises ``StratumError``
+    because the same code can carry different labels in different waves.
+    This function strips surrounding whitespace. Wave formatters and any
+    country-specific mappings determine the spelling returned to callers.
 
     No options, by design (``SkunkWorks/derived_values.org``).  A user who wants
     another stratification re-derives it from ``Country(c).derivation_inputs(key)``.
@@ -878,6 +878,54 @@ def stamp_region_milieu_stratum(df: pd.DataFrame, country: str) -> pd.DataFrame:
     out = df.copy()
     key = pd.Series(stratum_derivation_key(country), index=out.index, dtype="string")
     out["Derivation"] = key.where(out["strata"].notna())
+    return out
+
+
+def _panel_proxy_maps(country: str):
+    """Choose both sample maps with load_json_cache's private precedence (#1468)."""
+    if country not in ("Mali", "Niger", "Senegal"):
+        return {}
+    from .paths import countries_root, data_root
+
+    private = data_root(country) / "_"
+    shared = countries_root() / country / "_"
+    maps = {}
+    for name in ("panel_ids", "updated_ids"):
+        path = private / f"{name}.json"
+        maps[name] = path if path.exists() else shared / path.name
+    return maps
+
+
+def sample_with_linked_proxy(df: pd.DataFrame, country: str) -> pd.DataFrame:
+    """Stamp strata and restrict the 2021–22 proxy to links to 2018–19.
+
+    Senegal, Niger and Mali repeat a cross-sectional weight in panel_weight.
+    Use the original IDs here, before id_walk. The rename map also assigns
+    fresh IDs to unrelated households. Country normalises each weight over
+    its own nonmissing values after reading the raw cache.
+    """
+    from .country import _read_crosswalk_json
+    from .errors import CrosswalkFormatError
+
+    out = stamp_region_milieu_stratum(df, country)
+    if "panel_weight" not in out:  # unavailable weights file
+        return out
+
+    path = _panel_proxy_maps(country)["panel_ids"]
+    links = _read_crosswalk_json(path, "panel_ids")
+    linked = set()
+    for key, value in links.items():
+        if key.partition(",")[0].strip() != "2021-22":  # Niger also has 2014–15 links
+            continue
+        source = re.fullmatch(r"2021-22,([^\s,]+)", key)
+        if not (source and isinstance(value, str) and re.fullmatch(r"2018-19,[^\s,]+", value)):
+            raise CrosswalkFormatError(f"{country}/panel_ids.json: invalid 2021-22 link")
+        linked.add(source.group(1))
+    if not linked:
+        raise CrosswalkFormatError(f"{country}/panel_ids.json: no 2021-22 links")
+
+    ids = out.index.get_level_values("i") if "i" in out.index.names else out["i"]
+    out["panel_weight"] = out["panel_weight"].where(pd.Index(ids).astype(str).isin(linked))
     return out
 
 
@@ -931,8 +979,9 @@ def _normalise_index_as_served(frame: pd.DataFrame, wave_obj) -> pd.DataFrame:
 # the survey's own unit weights, 2021-22 (GH #1452)
 # ---------------------------------------------------------------------------
 
-#: The countries whose 2021-22 wave ships ``ehcvm_nsu_*2021.dta``.
-NSU_COUNTRIES = ("Burkina_Faso", "Mali", "Niger", "Senegal")
+#: The countries whose 2021-22 ``ehcvm_nsu_*2021.dta`` is wired.  Togo, Cote d'Ivoire and
+#: Guinea-Bissau ship one too and are not (GH #1598, #1727: their CONTENTS.org say why).
+NSU_COUNTRIES = ("Benin", "Burkina_Faso", "Mali", "Niger", "Senegal")
 
 #: Name slot of the registry key: one record per country, one shared function.
 NSU_DERIVATION_NAME = "nsu-national-unit-weight"
@@ -948,22 +997,58 @@ NSU_TABLE_WAVE = "2021-22"
 #: What each country's table is.  Why each column, CONTENTS.org and the registry:
 #: Burkina Faso's ``poids_moyen`` because its two labels are swapped; Niger's ``mu``
 #: because ``p50`` is scaled, and ``annee`` because the file is cumulative; Senegal's
-#: ``_nat`` because its three files are one table.
+#: ``_nat`` because its three files are one table; Benin's ``_nat_`` because it is the
+#: national table of its four, the only one covering nearly every consumed key (GH #1598).
+#: ``per_kg`` is the units of ``weight`` in a kilogram: 1000 (grams) everywhere but Benin,
+#: whose tables are in kilograms (a ``Kg`` key weighs 1.0).  A divisor, so the four gram
+#: tables' factors are the bits they were before it existed.  ``sources`` names the waves wired:
+#: in all five, 2018-19 reads the 2021-22 table by label (Benin's since 2026-12-20, ruling G11).
+#: ``unit_codes`` says how 2018-19's unit and size codes meet the table's.  ``code``: as they
+#: stand, which the four #1452 countries' files allow (their codes keep their labels on all
+#: but a few rows; ``tests/test_ehcvm_unit_weights.py`` holds them to 2%).  ``label``: a code
+#: reads the table only where the label the Country API serves for it is the 2021-22 one,
+#: up to spelling (:func:`nsu_codes_read_by_label`), else the row keeps no weight.  Benin's,
+#: because its codes moved: size 7 is ``Sans Brassée`` in 2018-19 and ``Très petit`` in
+#: 2021-22, and most local units from 200 up were renumbered or bundled (ruling G11, S6).
+#: ``translate``, for a ``label`` country only, names codes that moved to another code
+#: with the same meaning, per older wave: ``units`` ``{older: table}`` for a local unit
+#: whose label moved, read at every size that carries, and ``pairs``
+#: ``{(older unit, older size): (table unit, table size)}`` for a measure the table wave
+#: records as a unit of its own.  Benin's are ruling R-S7 (c), 2026-12-21: 2018-19's
+#: ``Tohoungolo`` with 1 and 2 ``brassées`` (sizes 8, 9) is 2021-22's units 217 and 218,
+#: and eight local units carry their label to another code.  Both instruments' unit lists
+#: print each pair (``Benin/_/CONTENTS.org``), and :func:`check_nsu_translation` holds
+#: each entry to the two files' labels every time a wave reads it.  Not translated:
+#: ``Sans brassée`` (size 7), which 2021-22's list prints as unit 216, recorded on no
+#: row and weighed by no key; size 98 ``Autre taille``; the finger sizes; bundles.
 NSU_TABLES = {
+    "Benin": dict(table="ehcvm_nsu_nat_ben2021.dta", product="produitID", unit="uniteID",
+                  size="tailleID", weight="poids", year=None, names=None, per_kg=1.0,
+                  unit_codes="label",
+                  translate={"2018-19": dict(
+                      units={216: 211, 240: 210, 224: 228, 232: 207, 236: 205, 209: 222,
+                             243: 224, 222: 229},
+                      pairs={(146, 8): (217, 0), (146, 9): (218, 0)})},
+                  sources={"2018-19": "s07b_me_ben2018.dta",
+                           "2021-22": "s07b_me_ben2021.dta"}),
     "Burkina_Faso": dict(table="Panel/ehcvm_nsu_bfa2021.dta", product="codpr", unit="uniteID",
                          size="tailleID", weight="poids_moyen", year=None, names=None,
+                         per_kg=1000.0, unit_codes="code",
                          sources={"2018-19": "s07b_me_bfa2018.dta",
                                   "2021-22": "Panel/s07b_me_bfa2021.dta"}),
     "Mali": dict(table="ehcvm_nsu_mli2021.dta", product="produitID", unit="uniteID",
-                 size="tailleID", weight="poids", year=None, names=None,
+                 size="tailleID", weight="poids", year=None, names=None, per_kg=1000.0,
+                 unit_codes="code",
                  sources={"2018-19": "s07b_me_mli2018.dta",
                           "2021-22": "s07b_me_mli2021.dta"}),
     "Niger": dict(table="ehcvm_nsu_ner2021.dta", product="produit", unit="unite",
-                  size="taille", weight="mu", year="annee", names=None,
+                  size="taille", weight="mu", year="annee", names=None, per_kg=1000.0,
+                  unit_codes="code",
                   sources={"2018-19": "s07b_me_ner2018.dta",
                            "2021-22": "s07b_me_ner2021.dta"}),
     "Senegal": dict(table="ehcvm_nsu_sen2021_nat.dta", product="produitID", unit="uniteID",
                     size="tailleID", weight="poids", year=None, names="produitNom",
+                    per_kg=1000.0, unit_codes="code",
                     sources={"2018-19": "s07b_me_sen2018.dta",
                              "2021-22": "s07b_me_sen2021.dta"}),
 }
@@ -989,6 +1074,14 @@ class UnitWeightJoinError(Exception):
     Subclasses ``Exception`` for the reason :class:`UnitSizeLabelError` does:
     the derived-table paths catch ``RuntimeError`` / ``ValueError`` /
     ``KeyError`` and would quietly retry another build.
+    """
+
+
+class UnitCodeTranslationError(Exception):
+    """A ``translate`` entry of :data:`NSU_TABLES` does not name the same measure in the
+    two waves' files, or would re-key a code that already reads the table by label.
+
+    Subclasses ``Exception`` for the reason :class:`UnitWeightJoinError` does.
     """
 
 
@@ -1059,12 +1152,12 @@ def _report_overruled_labels(country: str, wave: str, labels, factor) -> None:
 def nsu_derivation_key(country: str) -> str:
     """``'<country>::food_acquired::nsu-national-unit-weight'``."""
     if country not in NSU_COUNTRIES:
-        raise ValueError(f"{country!r} ships no EHCVM unit-weight table: {NSU_COUNTRIES}")
+        raise ValueError(f"{country!r} uses no EHCVM unit-weight table. Supported countries are {NSU_COUNTRIES}")
     return f"{country}::food_acquired::{NSU_DERIVATION_NAME}"
 
 
 def nsu_unit_weights(table: pd.DataFrame, *, product: str, unit: str, size: str,
-                     weight: str, year: str | None = None) -> pd.Series:
+                     weight: str, year: str | None = None, per_kg: float = 1000.0) -> pd.Series:
     """Kilograms per unit, indexed ``(product, unit, size)`` by numeric code.
 
     ``table`` is the file read with ``convert_categoricals=False``.  A key's
@@ -1075,6 +1168,9 @@ def nsu_unit_weights(table: pd.DataFrame, *, product: str, unit: str, size: str,
 
     ``year`` names a column for a table that holds several rounds' weighings
     (Niger's ``annee``): a key's weight then comes from its latest year only.
+
+    ``per_kg`` is the units of ``weight`` in a kilogram: 1000 for the grams of every table
+    but Benin's, which is in kilograms.
     """
     if year is not None:
         tab = table[[product, unit, size, weight, year]].copy()
@@ -1089,7 +1185,7 @@ def nsu_unit_weights(table: pd.DataFrame, *, product: str, unit: str, size: str,
     if year is not None:
         latest = tab.groupby(keys)[year].transform("max")
         tab = tab[tab[year] == latest]
-    out = tab.groupby(keys)[weight].median() / 1000.0
+    out = tab.groupby(keys)[weight].median() / per_kg
     out.index.names = ["product", "unit", "size"]
     return out.rename("kg_per_unit")
 
@@ -1221,6 +1317,150 @@ def nsu_product_crosswalk(wave_labels: dict, table_labels: dict, harmonize=None)
     return pd.DataFrame(rows, columns=["wave_code", "table_code", "tier"])
 
 
+def nsu_codes_read_by_label(older: dict, table: dict, serve=None) -> frozenset:
+    """The unit or size codes an older wave may read a table by: those whose label is
+    the table wave's, up to spelling (:func:`_label_key`).
+
+    ``older`` and ``table`` are ``{code: label}`` for one variable, ``s07bq03b`` or
+    ``s07bq03c``, in the older wave's source and in the table wave's.  ``serve`` takes a
+    list of labels and returns the ones the Country API serves for them, so a unit is
+    compared as served (Benin's ``u`` table makes 2021-22's ``Tongolo`` 2018-19's
+    ``Tohoungolo``).  A code with no label goes to ``serve`` as its number, which a
+    ``u`` table may name (Benin's 2021-22 ``102``, ``Alvéole/Plateau``).  A code still
+    without a label on either side does not carry: with no label there is no match.
+    Nothing is translated: a label that moved to another code is not followed there.
+    """
+    codes = sorted({int(c) for c in older} | {int(c) for c in table})
+
+    def keyed(labels):
+        labels = {int(c): lab for c, lab in labels.items()}
+        raw = [labels.get(c, str(c)) for c in codes]
+        served = list(serve(raw)) if serve is not None and raw else raw
+        keys = {}
+        for code, label in zip(codes, served):
+            key = _label_key(label)
+            keys[code] = None if key is None or key == str(code) else key
+        return keys
+
+    a, b = keyed(older), keyed(table)
+    return frozenset(c for c in codes if a[c] is not None and a[c] == b[c])
+
+
+def check_nsu_translation(translate: dict, older: dict, table: dict, *, serve=None) -> dict:
+    """``translate`` (one wave's entry of ``NSU_TABLES[c]['translate']``), checked against
+    the two waves' value labels, and returned with integer codes.
+
+    ``older`` and ``table`` are ``{variable: {code: label}}`` for the older wave's source
+    and the table wave's.  A ``units`` entry ``{o: n}`` needs ``s07bq03b`` label ``o`` in the
+    older wave to be label ``n`` in the table wave, up to spelling (:func:`_label_key`).  A
+    ``pairs`` entry ``{(u, z): (n, m)}`` requires the full label of unit ``n`` to combine the
+    table wave's unit ``u`` and the older wave's size ``z``, as 2021-22's ``tongolo avec 1
+    brassée`` (217) names ``Tongolo`` (146) and 2018-19's size 8, ``Avec 1 Brassée``.  The
+    base unit must carry between the two waves under the same label comparison as
+    :func:`nsu_codes_read_by_label`. A combined unit is read at the single size
+    (code zero). The targets must be distinct. Any other
+    entry raises :class:`UnitCodeTranslationError`: a code that moves again, or a
+    translation the files do not support, is refused rather than read.
+    """
+    units = {int(o): int(n) for o, n in (translate.get("units") or {}).items()}
+    pairs = {(int(o[0]), int(o[1])): (int(n[0]), int(n[1]))
+             for o, n in (translate.get("pairs") or {}).items()}
+    if len(set(units.values())) != len(units) or len(set(pairs.values())) != len(pairs) \
+            or set(units.values()) & {n for n, _ in pairs.values()}:
+        raise UnitCodeTranslationError(f"two older codes read one table code: {units} {pairs}")
+    u_old = {int(c): v for c, v in older.get("s07bq03b", {}).items()}
+    u_new = {int(c): v for c, v in table.get("s07bq03b", {}).items()}
+    z_old = {int(c): v for c, v in older.get("s07bq03c", {}).items()}
+    for o, n in units.items():
+        a, b = _label_key(u_old.get(o)), _label_key(u_new.get(n))
+        if a is None or a != b:
+            raise UnitCodeTranslationError(
+                f"unit {o} ({u_old.get(o)!r}) is not the table wave's {n} ({u_new.get(n)!r})")
+    z_new = {int(c): v for c, v in table.get("s07bq03c", {}).items()}
+    base_units = nsu_codes_read_by_label(u_old, u_new, serve) if pairs else ()
+    for (u, z), (n, m) in pairs.items():
+        if (u not in u_old or u not in u_new or u not in base_units
+                or m != 0 or _label_key(z_new.get(m)) != "unite de taille unique"):
+            raise UnitCodeTranslationError(
+                f"unverified base unit or destination size for {(u, z)} to {(n, m)}")
+        whole = _label_key(u_new.get(n))
+        base = _label_key(u_new.get(u))
+        size = _label_key(z_old.get(z))
+        if not base or not size or whole != f"{base} {size}":
+            raise UnitCodeTranslationError(
+                f"unit {u} at size {z} ({u_new.get(u)!r}, {z_old.get(z)!r}) is not the "
+                f"table wave's unit {n} ({u_new.get(n)!r})")
+    return dict(units=units, pairs=pairs)
+
+
+def nsu_codes_translated(weights: pd.Series, translate: dict, sizes) -> pd.Series:
+    """The table keys an older wave reads through a code that moved, re-keyed on the
+    older wave's codes.
+
+    ``weights`` is indexed ``(product, unit, size)`` in the TABLE's codes; ``translate`` is
+    :func:`check_nsu_translation`'s result; ``sizes`` the size codes that carry by label.
+    A ``units`` entry ``{o: n}`` re-keys every key on table unit ``n`` at a carried size to
+    unit ``o``; a ``pairs`` entry ``{(u, z): (n, m)}`` re-keys the keys at exactly
+    ``(n, m)`` to ``(u, z)``.  One pass from the table's codes, so a chain (2018-19's 209
+    is 2021-22's 222, whose 2018-19 code reads 229) moves each key once.
+    """
+    idx = weights.index
+    unit = idx.get_level_values("unit").to_numpy()
+    size = idx.get_level_values("size").to_numpy()
+    to_unit = np.full(len(idx), -1, dtype="int64")
+    to_size = np.full(len(idx), -1, dtype="int64")
+    back = {n: o for o, n in translate.get("units", {}).items()}
+    hit = np.isin(unit, list(back)) & np.isin(size, list(sizes))
+    to_unit[hit] = [back[int(v)] for v in unit[hit]]
+    to_size[hit] = size[hit]
+    for (u, z), (n, m) in translate.get("pairs", {}).items():
+        at = (unit == n) & (size == m)
+        to_unit[at], to_size[at] = u, z
+    keep = to_unit >= 0
+    out = weights[keep].copy()
+    out.index = pd.MultiIndex.from_arrays(
+        [idx.get_level_values("product")[keep], to_unit[keep], to_size[keep]],
+        names=idx.names)
+    return out
+
+
+def nsu_rows_translated(unit, size, translate: dict, sizes) -> np.ndarray:
+    """Whether each row's ``(unit, size)`` codes read the table through ``translate``
+    (:func:`nsu_codes_translated`, from the older wave's side)."""
+    unit = pd.to_numeric(pd.Series(unit), errors="coerce").to_numpy(dtype=float)
+    size = pd.to_numeric(pd.Series(size), errors="coerce").to_numpy(dtype=float)
+    out = np.isin(unit, list(translate.get("units", {}))) & np.isin(size, list(sizes))
+    for (u, z) in translate.get("pairs", {}):
+        out |= (unit == u) & (size == z)
+    return out
+
+
+def _nsu_codes_carried(country: str, wave: str) -> tuple:
+    """``(units, sizes, moved)``: :func:`nsu_codes_read_by_label` for one older wave's
+    ``s07bq03b`` and ``s07bq03c``, from the two sources' value labels, and the wave's
+    ``translate`` entry checked against the same labels (:func:`check_nsu_translation`;
+    empty where it has none).  The 2021-22 SOURCE's labels stand for the table's: the
+    table's own file labels no unit, and the sizes it labels are the source's (Benin,
+    measured 2026-12-20)."""
+    from .local_tools import get_categorical_mapping
+    from .paths import countries_root
+
+    spec = NSU_TABLES[country]
+    root = countries_root() / country
+    older = get_categorical_mapping(str(root / wave / "Data" / spec["sources"][wave]))
+    own = get_categorical_mapping(
+        str(root / NSU_TABLE_WAVE / "Data" / spec["sources"][NSU_TABLE_WAVE]))
+
+    def serve(values):
+        return served_unit_labels(country, values)
+
+    units = nsu_codes_read_by_label(older.get("s07bq03b", {}), own.get("s07bq03b", {}), serve)
+    sizes = nsu_codes_read_by_label(older.get("s07bq03c", {}), own.get("s07bq03c", {}))
+    translate = (spec.get("translate") or {}).get(wave)
+    moved = check_nsu_translation(translate, older, own, serve=serve) if translate else {}
+    return units, sizes, moved
+
+
 def _nsu_walk(country: str, wave: str, tab: pd.DataFrame) -> pd.DataFrame:
     """:func:`nsu_product_crosswalk` for one older wave, from the files' own labels.
 
@@ -1258,14 +1498,48 @@ def _nsu_walk(country: str, wave: str, tab: pd.DataFrame) -> pd.DataFrame:
     return nsu_product_crosswalk(wave_labels, table_labels, harmonize)
 
 
-def _nsu_read(country: str, wave: str):
+_BENIN_NATIONAL_FIELDS = ("produitID", "uniteID", "tailleID", "poids")
+
+
+def _national_cells(tab: pd.DataFrame, weights: pd.Series) -> pd.DataFrame:
+    """Benin has a single national record for each product, unit and size."""
+    fields = list(_BENIN_NATIONAL_FIELDS)
+    cells = tab[fields].copy()
+    cells.index = pd.MultiIndex.from_frame(cells[fields[:3]], names=weights.index.names)
+    return cells.reindex(weights.index)
+
+
+def _attach_national_cells(raw, cells, walk=None):
+    """Trace a match to its actual national records in product order.
+
+    The index of cells uses the survey wave's unit/size codes and the
+    table's product. The four columns keep the national file's own codes
+    and weights. A median across products has several contributors.
+    """
+    native = list(_BENIN_NATIONAL_FIELDS)
+    if walk is not None:
+        cells = cells.reset_index().merge(walk, left_on="product", right_on="table_code")
+        cells = cells.set_index(["wave_code", "unit", "size"])[native]
+    cells = cells.sort_values("produitID", kind="stable")
+    records = cells.groupby(level=[0, 1, 2], sort=False)[native].agg(tuple)
+    keys = pd.MultiIndex.from_frame(raw[["s07bq01", "s07bq03b", "s07bq03c"]])
+    return raw.assign(**{c: records[c].reindex(keys).to_numpy() for c in native})
+
+
+def _nsu_read(country: str, wave: str, *, trace_benin=False):
     """The source with its codes, and the weights keyed on THIS wave's product codes.
 
     Returns ``(raw, weights, years, tiers)``.  ``weights`` is :func:`nsu_unit_weights`,
     with the product level translated by :func:`nsu_product_crosswalk` where the wave is
     not the table's own; a code reading several table products takes the median of their
-    weights.  ``years`` is the same shape, the year of the latest weighing behind it, or
-    ``None``.  ``tiers`` is ``{wave code: tier}``, empty on the table's own wave.
+    weights.  Where the country's ``unit_codes`` is ``label`` (:data:`NSU_TABLES`), an
+    older wave keeps only the keys whose unit and size codes carry
+    (:func:`_nsu_codes_carried`), plus those its ``translate`` entry re-keys onto codes
+    that moved (:func:`nsu_codes_translated`); a row on any other code finds no
+    weight.  ``years`` is
+    the same shape, the year of the latest weighing behind it, or ``None``.  ``tiers`` is
+    ``{wave code: tier}``, empty on the table's own wave. The optional Benin trace
+    attaches the contributing national cells to the raw records for the inputs API.
     """
     from .local_tools import get_dataframe
     from .paths import countries_root
@@ -1276,8 +1550,14 @@ def _nsu_read(country: str, wave: str):
     table_path = root / NSU_TABLE_WAVE / "Data" / spec["table"]
     tab = get_dataframe(table_path, convert_categoricals=False)
     keyed = dict(product=spec["product"], unit=spec["unit"], size=spec["size"],
-                 weight=spec["weight"], year=spec["year"])
+                 weight=spec["weight"], year=spec["year"], per_kg=spec["per_kg"])
+    # The national file gives one value for each key. Check it before
+    # any reduction so that builds and provenance reject the same errors.
+    if country == "Benin" and tab.duplicated([spec["product"], spec["unit"], spec["size"]]).any():
+        raise UnitWeightJoinError("Benin national weights require a unique key")
     weights = nsu_unit_weights(tab, **keyed)
+    if trace_benin:
+        cells = _national_cells(tab, weights)
     years = None
     if spec["year"] is not None:
         good = tab[pd.to_numeric(tab[spec["weight"]], errors="coerce") > 0].dropna(
@@ -1287,9 +1567,31 @@ def _nsu_read(country: str, wave: str):
                             ).groupby([spec["product"], spec["unit"], spec["size"]])[spec["year"]].max()
         years.index.names = weights.index.names
     if wave == NSU_TABLE_WAVE:
+        if trace_benin:
+            raw = _attach_national_cells(raw, cells)
         return raw, weights, years, {}
 
     walk = _nsu_walk(country, wave, tab)
+    if spec.get("unit_codes", "code") == "label":
+        units, sizes, moved = _nsu_codes_carried(country, wave)
+
+        def carried(series):
+            idx = series.index
+            kept = series[idx.get_level_values("unit").isin(units)
+                          & idx.get_level_values("size").isin(sizes)]
+            if not moved:
+                return kept
+            extra = nsu_codes_translated(series, moved, sizes)
+            clash = kept.index.intersection(extra.index)
+            if len(clash):
+                raise UnitCodeTranslationError(
+                    f"{country} {wave}: {len(clash)} keys read the table both by label and "
+                    f"through a translation, e.g. {list(clash[:3])}")
+            return pd.concat([kept, extra])
+        weights = carried(weights)
+        if trace_benin:
+            raw = _attach_national_cells(raw, carried(cells), walk)
+        years = None if years is None else carried(years)
 
     def translate(series, how):
         frame = series.rename("value").reset_index().merge(
@@ -1415,7 +1717,10 @@ def inputs_unit_weight(country: str, wave: str) -> pd.DataFrame:
     (:data:`NSU_JOIN_TIERS`, NA where it did not).  Where the table holds several
     years (Niger), ``nsu_year`` is the latest behind that weight.  The table's own
     stratum rows are in the file the registry entry names; a user who wants a
-    stratum's weight reads it from there.
+    stratum's weight reads it from there. Benin's national fields are tuples
+    in ascending product order, with one entry for each national record used.
+    When several products match, the median is in ``nsu_kg_per_unit`` and
+    the individual masses stay in ``poids``.
 
     ``nsu_kg_per_unit`` is what :func:`food_acquired_with_unit_weights` read for the
     row, so the served unit comes from the wave's own extraction
@@ -1424,10 +1729,20 @@ def inputs_unit_weight(country: str, wave: str) -> pd.DataFrame:
     one row it does not describe is a source row whose canonical key repeats (two
     product codes folded into one ``j``): that row reports its weight here and the
     hook declines to serve it, for the reason in the module docstring.
+
+    Where the country reads an older wave's unit and size codes by label
+    (``unit_codes`` in :data:`NSU_TABLES`, Benin's 2018-19), ``nsu_codes_carry`` says
+    whether both of the row's codes carry (:func:`_nsu_codes_carried`), and
+    ``nsu_codes_translated`` whether they read the table through the wave's
+    ``translate`` entry instead (:func:`nsu_rows_translated`).  A row where both are
+    False has no ``nsu_kg_per_unit``: its weight is withheld, not missing.
     """
     out = inputs_last_purchase(country, wave)
     out = out[[c for c in NSU_RAW_VARIABLES if c != "s07bq01"]].copy()
-    raw, weights, years, tiers = _nsu_read(country, wave)
+    if country == "Benin":
+        raw, weights, years, tiers = _nsu_read(country, wave, trace_benin=True)
+    else:
+        raw, weights, years, tiers = _nsu_read(country, wave)
     source = NSU_TABLES[country]["sources"][wave]
     if len(raw) != len(out):
         raise UnitWeightJoinError(f"{country} {wave}: {len(out)} input rows, {len(raw)} in {source}")
@@ -1443,6 +1758,9 @@ def inputs_unit_weight(country: str, wave: str) -> pd.DataFrame:
         raw["s07bq01"], raw["s07bq03b"], raw["s07bq03c"], labels.to_numpy(), weights)
     out["stated_kg"] = labels.map(_stated_kg).to_numpy(dtype=float)
     found = out["nsu_kg_per_unit"].notna().to_numpy()
+    if country == "Benin":
+        for name in _BENIN_NATIONAL_FIELDS:
+            out[name] = raw[name].where(found).to_numpy()
     product = pd.to_numeric(raw["s07bq01"], errors="coerce").fillna(-1).astype("int64")
     join = "code" if wave == NSU_TABLE_WAVE else None
     tier = product.map(tiers).to_numpy(dtype=object) if tiers else np.full(len(out), join, dtype=object)
@@ -1452,6 +1770,13 @@ def inputs_unit_weight(country: str, wave: str) -> pd.DataFrame:
             [pd.to_numeric(raw[c], errors="coerce").fillna(-1).astype("int64")
              for c in ("s07bq01", "s07bq03b", "s07bq03c")])
         out["nsu_year"] = np.where(found, years.reindex(codes).to_numpy(dtype=float), np.nan)
+    if wave != NSU_TABLE_WAVE and NSU_TABLES[country].get("unit_codes", "code") == "label":
+        units, sizes, moved = _nsu_codes_carried(country, wave)
+        out["nsu_codes_carry"] = (
+            pd.to_numeric(raw["s07bq03b"], errors="coerce").isin(units).to_numpy()
+            & pd.to_numeric(raw["s07bq03c"], errors="coerce").isin(sizes).to_numpy())
+        out["nsu_codes_translated"] = nsu_rows_translated(
+            raw["s07bq03b"].to_numpy(), raw["s07bq03c"].to_numpy(), moved, sizes)
     return out
 
 
@@ -1538,6 +1863,32 @@ def derive_harvest_to_date(quantity):
     return quantity
 
 
+def _serve_harvest_status(frame: pd.DataFrame, *, labelled_three: bool) -> pd.DataFrame:
+    """Expose the paired 16C answers on their own crop lines (GH #2203).
+
+    A label reader returns the numeral itself for an unlabelled code in
+    2018–19. Only Niger 2021–22 has a label for 3 in these three sources.
+    An unfinished crop (Non) can already have a positive harvest.
+    """
+    out = frame.drop(columns="finished")
+    code = frame["HarvestStatusCode"].astype("Int64")
+    label = frame["finished"].astype("string").str.strip()
+    if not labelled_three:
+        # Some readers return "3" and others "3.0" for the uncoded label.
+        label = label.mask(code.eq(3).fillna(False) & label.isin(["3", "3.0"]))
+    labels = {1: "Oui", 2: "Non"}
+    if labelled_three:
+        labels[3] = "Récolte nulle"
+    if not label.equals(code.map(labels).astype("string")):
+        raise ValueError("crop_production: unexpected section 16C harvest status code and label")
+    out["HarvestStatusCode"] = code
+    out["HarvestStatus"] = label
+    out["HarvestStatusConflict"] = (
+        label.eq("Récolte nulle") & out["Quantity"].gt(0).fillna(False)
+    ).astype("boolean").where(label.notna())
+    return out
+
+
 def stamp_harvest_to_date(frame: pd.DataFrame, key: str) -> pd.DataFrame:
     """Key the rows with ``finished == 'Non'`` and a recorded ``Quantity``."""
     out = frame.copy()
@@ -1554,6 +1905,11 @@ def stamp_harvest_to_date(frame: pd.DataFrame, key: str) -> pd.DataFrame:
 #: What s16d records of a crop, each with its own quantity <var>a and unit <var>b:
 #: consumed, given away, sold, in stock.
 DISPOSITIONS = ("s16dq02", "s16dq03", "s16dq05", "s16dq13")
+#: Optional boolean column of ``dispositions``: True where one of the record's <var>a
+#: held a missing-value code that the read decoded (GH #2161).  Its pair gets no total.
+CODED_OPERAND = "coded_operand"
+#: ``attrs`` key of the counts of pairs refused for a decoded operand (GH #2161).
+HARVEST_REFUSED_ATTR = "harvest_from_dispositions_refused"
 
 
 def harvest_totals(lines: pd.DataFrame, dispositions: pd.DataFrame) -> pd.DataFrame:
@@ -1570,10 +1926,16 @@ def harvest_totals(lines: pd.DataFrame, dispositions: pd.DataFrame) -> pd.DataFr
       what is harvested so far, and an unanswered row has not said so;
     - no row of it records a quantity: a recorded harvest is never overridden, and a total
       beside it on a Farm-level row would count it twice;
-    - its positive dispositions all state one unit: no factor between units exists.
+    - its positive dispositions all state one unit: no factor between units exists;
+    - none of its dispositions was decoded from a missing-value code (column
+      :data:`CODED_OPERAND`, when ``dispositions`` has it): the sum of the others would
+      leave out a part the household reported (maintainer ruling 2026-12-21, GH #2161).
 
     Returns ``Quantity``, ``u`` (the dispositions' own unit label) and ``lines`` (how many
-    s16c rows the pair has), indexed by (i, crop).
+    s16c rows the pair has), indexed by (i, crop).  With :data:`CODED_OPERAND` given,
+    ``attrs[HARVEST_REFUSED_ATTR]`` counts the records with a decoded operand and, of
+    them, the pairs refused that every other rule admits (each would have served a
+    partial total on its one s16c row or on a Farm-level row).
     """
     if dispositions.duplicated(_SALE_KEYS).any():
         raise ValueError("crop_production: more than one s16d record for a (i, crop)")
@@ -1594,7 +1956,19 @@ def harvest_totals(lines: pd.DataFrame, dispositions: pd.DataFrame) -> pd.DataFr
                                           recorded=("recorded", "any"))
     pairs = stated.join(facts, how="inner")
     keep = pairs["units"].eq(1) & ~pairs["unitless"] & ~pairs["open"] & ~pairs["recorded"]
-    return pairs.loc[keep, ["Quantity", "u", "lines"]]
+    if CODED_OPERAND not in dispositions.columns:
+        return pairs.loc[keep, ["Quantity", "u", "lines"]]
+    coded = dispositions[CODED_OPERAND].astype("boolean").fillna(False).to_numpy(dtype=bool)
+    coded = pd.MultiIndex.from_frame(dispositions.loc[coded, _SALE_KEYS])
+    refused = keep & pairs.index.isin(coded)
+    out = pairs.loc[keep & ~refused, ["Quantity", "u", "lines"]]
+    out.attrs[HARVEST_REFUSED_ATTR] = {
+        "records_with_decoded_operand": int(len(coded)),
+        "refused": int(refused.sum()),
+        "refused_single_line": int((refused & pairs["lines"].eq(1)).sum()),
+        "refused_farm_level": int((refused & pairs["lines"].gt(1)).sum()),
+    }
+    return out
 
 
 def derive_hh_crop_harvest_total(served: pd.DataFrame, dispositions: pd.DataFrame,
@@ -1606,7 +1980,9 @@ def derive_hh_crop_harvest_total(served: pd.DataFrame, dispositions: pd.DataFram
     given, sold and in stock, and ``u`` their unit.  It goes where the sale of that pair
     goes: on the single s16c row, or, for two or more rows, on the pair's one Farm-level
     row, created if no sale already made it.  That row carries ``key``.  It is never split
-    among plots, and every other row keeps what it had.
+    among plots, and every other row keeps what it had.  A pair refused for a decoded
+    operand keeps what it had, and the counts ride on the result's ``attrs``
+    (:data:`HARVEST_REFUSED_ATTR`).
     """
     plots = served["plot_id"].ne(FARM_LEVEL).fillna(True).astype(bool)
     totals = harvest_totals(served[plots], dispositions)
@@ -1628,7 +2004,10 @@ def derive_hh_crop_harvest_total(served: pd.DataFrame, dispositions: pd.DataFram
     new = several[~several.index.isin(pair[~plots])].reset_index()[_SALE_KEYS + ["Quantity", "u"]]
     new["plot_id"] = FARM_LEVEL
     new[DERIVATION_COLUMN] = key
-    return pd.concat([out, new], ignore_index=True)
+    result = pd.concat([out, new], ignore_index=True)
+    if HARVEST_REFUSED_ATTR in totals.attrs:
+        result.attrs[HARVEST_REFUSED_ATTR] = dict(totals.attrs[HARVEST_REFUSED_ATTR])
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -1804,3 +2183,173 @@ def inputs_coping_autre_rank(country: str, wave: str) -> pd.DataFrame:
     raw["t"] = wave
     raw = raw.set_index(["t", "i", "Shock"])[names]
     return _normalise_index_as_served(raw, wave_obj)
+
+
+# ---------------------------------------------------------------------------
+# plot_inputs: a household organic total of 98 under corralling (GH #2343)
+# ---------------------------------------------------------------------------
+#
+# Every EHCVM-2 (2021-22) household form prints, at the parcel question 16A.24,
+# "Quelle quantité de fumure avez-vous appliquée sur la parcelle? [Inscrire 98 pour
+# les cas de parcage diect ou indirect où le répondant ne peut déterminer la
+# quantité]", and prints nothing of the kind at the household question 16B.03,
+# "Pouvez-vous rappeler la quantité totale de [INTRANT] utilisée durant la campagne
+# 2021/2022 ?".  Ruling @ligon 2026-12-23 (GH #2343): an organic-fertilizer total of
+# exactly 98 is unknown where at least one of the household's own 16A.24 amounts is
+# 98, because the code was carried up from the plot.  The line stays, with its unit;
+# only ``Quantity`` is blank.  A household 98 with no coded plot is a total (Burkina
+# Faso 2018-19, grappe 489 menage 81: plots 20, 32 and 46).  Used by Benin, Mali,
+# Niger, Senegal and Togo 2021-22, one registry record per country.
+
+#: Name slot of the registry key: one record per country, one shared function.
+UNKNOWN_MANURE_DERIVATION_NAME = "organic-total-98-unknown"
+
+#: The value 16A.24 prints for a manure quantity the respondent cannot state.
+UNKNOWN_MANURE_CODE = 98
+
+#: The 16B.01 card's organic fertilizers in the EHCVM-2 household forms: 1 animal
+#: waste, 2 household refuse.  ``tests/test_gh2343_manure_total_98.py`` reads each
+#: wave's own value labels for the two codes.
+ORGANIC_INPUT_CODES = (1, 2)
+
+
+class UnknownManureTotalError(Exception):
+    """The rule cannot be applied as written: a source read as labels rather than
+    codes, or a named exception that does not name one released line with the
+    value its reason was written for.
+
+    Subclasses ``Exception``, not ``ValueError``: a failure must not read as an
+    absent table (GH #1546).
+    """
+
+
+@dataclass(frozen=True)
+class NamedUnknownTotal:
+    """One household line served unknown BY NAME, outside the rule.
+
+    ``recorded`` is the released ``s16bq03a`` the ruling was written for.  A release
+    that records anything else for that line, or no such line, or two, refuses.
+    """
+    grappe: int
+    menage: int
+    input_code: int
+    recorded: float
+    reason: str
+
+
+def unknown_manure_key(country: str) -> str:
+    """``<country>::plot_inputs::organic-total-98-unknown``."""
+    return f"{country}::plot_inputs::{UNKNOWN_MANURE_DERIVATION_NAME}"
+
+
+def _manure_numbers(frame: pd.DataFrame, name: str, source: str) -> pd.Series:
+    if name not in frame.columns:
+        raise UnknownManureTotalError(f"{source} lacks {name}")
+    values = frame[name]
+    if pd.api.types.is_bool_dtype(values.dtype) or (
+            not pd.api.types.is_numeric_dtype(values.dtype)
+            and pd.api.types.infer_dtype(values, skipna=True) not in (
+                "integer", "floating", "mixed-integer-float", "empty")):
+        raise UnknownManureTotalError(f"{source} {name} must be read with numeric codes")
+    return values.astype("float64")
+
+
+def coded_manure_households(s16a: pd.DataFrame) -> pd.MultiIndex:
+    """(grappe, menage) of every household with at least one 16A.24 amount of exactly 98."""
+    coded = _manure_numbers(s16a, "s16aq24a", "s16a").eq(UNKNOWN_MANURE_CODE).to_numpy()
+    keys = [_manure_numbers(s16a, name, "s16a")[coded] for name in ("grappe", "menage")]
+    return pd.MultiIndex.from_arrays(keys).unique()
+
+
+def derive_unknown_manure_total(s16b: pd.DataFrame, s16a: pd.DataFrame, *,
+                                exceptions=()) -> pd.Series:
+    """True on each s16b line whose 16B.03 total is served unknown (GH #2343).
+
+    ``s16b`` and ``s16a`` are the wave's files, or any selection of their rows, read
+    with numeric codes (``convert_categoricals=False``).  A line qualifies when its
+    input ``s16bq01`` is in :data:`ORGANIC_INPUT_CODES`, its ``s16bq03a`` is exactly
+    :data:`UNKNOWN_MANURE_CODE`, and at least one of its household's ``s16aq24a`` is
+    exactly that code.  Each :class:`NamedUnknownTotal` in ``exceptions`` adds its one
+    line.  Returns a boolean Series aligned to ``s16b``.
+    """
+    grappe, menage, code, total = (_manure_numbers(s16b, name, "s16b")
+                                   for name in ("grappe", "menage", "s16bq01", "s16bq03a"))
+    household = pd.MultiIndex.from_arrays([grappe, menage])
+    rule = ((code.isin(ORGANIC_INPUT_CODES) & total.eq(UNKNOWN_MANURE_CODE)).to_numpy()
+            & household.isin(coded_manure_households(s16a)))
+    out = pd.Series(rule, index=s16b.index, dtype=bool)
+    for named in exceptions:
+        hit = (grappe.eq(named.grappe) & menage.eq(named.menage)
+               & code.eq(named.input_code)).to_numpy()
+        if hit.sum() != 1:
+            raise UnknownManureTotalError(
+                f"named exception {named.grappe}/{named.menage} input {named.input_code} "
+                f"names {int(hit.sum())} lines, not one")
+        if not total[hit].eq(named.recorded).all():
+            raise UnknownManureTotalError(
+                f"named exception {named.grappe}/{named.menage} was written for "
+                f"{named.recorded}; the release records {total[hit].tolist()}")
+        if out[hit].any():
+            raise UnknownManureTotalError(
+                f"named exception {named.grappe}/{named.menage} is already served unknown by the rule")
+        out[hit] = True
+    return out
+
+
+def stamp_unknown_manure_total(frame: pd.DataFrame, blank, country: str) -> pd.DataFrame:
+    """``frame`` with ``Quantity`` NA and the country's key on the ``blank`` rows.
+
+    ``blank`` is positional: one boolean per row of ``frame``, in order.  Every other
+    column, the unit included, and every other row are returned as given.
+    """
+    mask = np.asarray(blank, dtype=bool)
+    if mask.shape != (len(frame),):
+        raise UnknownManureTotalError("blank must hold one value per row of the frame")
+    out = frame.copy()
+    out["Quantity"] = out["Quantity"].mask(mask)
+    if DERIVATION_COLUMN in out.columns:
+        derivation = out[DERIVATION_COLUMN].astype("string").copy()
+    else:
+        derivation = pd.Series(pd.NA, index=out.index, dtype="string")
+    key = unknown_manure_key(country)
+    if mask.any():
+        derivation.iloc[mask] = [union_keys((value, key)) for value in derivation.iloc[mask]]
+    out[DERIVATION_COLUMN] = derivation.array
+    return out
+
+
+def unknown_manure_total_inputs(s16b: pd.DataFrame, s16a: pd.DataFrame, wave: str, *,
+                                exceptions=()) -> pd.DataFrame:
+    """Registry ``inputs``: each total served unknown, as released, at ``(t, i, input)``.
+
+    ``s16b`` holds the wave's applied lines with numeric codes and two more columns,
+    the served ``i`` and ``input``.  Columns are the original variable names:
+    ``grappe``, ``menage``, ``s16bq01``, ``s16bq03a`` (the released total) and, where
+    the file has them, ``s16bq02`` and ``s16bq03b``; ``s16aq24a`` holds the household's
+    answered 16A.24 amounts, in file order; ``basis`` says why the line is blank.
+    """
+    for name in ("i", "input"):
+        if name not in s16b.columns:
+            raise UnknownManureTotalError(f"inputs need the served {name} beside the s16b codes")
+    blank = derive_unknown_manure_total(s16b, s16a, exceptions=exceptions).to_numpy()
+    rows = s16b.loc[blank].copy()
+    plots = s16a.assign(_g=_manure_numbers(s16a, "grappe", "s16a"),
+                        _m=_manure_numbers(s16a, "menage", "s16a"),
+                        _a=_manure_numbers(s16a, "s16aq24a", "s16a"))
+    amounts = plots[plots["_a"].notna()].groupby(["_g", "_m"], sort=False)["_a"].agg(tuple)
+    named = {(float(e.grappe), float(e.menage), float(e.input_code)): e.reason for e in exceptions}
+    keys = list(zip(rows["grappe"].astype("float64"), rows["menage"].astype("float64")))
+    columns = [c for c in ("grappe", "menage", "s16bq01", "s16bq02", "s16bq03a", "s16bq03b")
+               if c in rows.columns]
+    out = rows[columns].copy()
+    out["s16aq24a"] = [amounts.get(k, ()) for k in keys]
+    out["basis"] = [
+        named.get((g, m, float(c)),
+                  f"16A.24 is {UNKNOWN_MANURE_CODE} on "
+                  f"{sum(a == UNKNOWN_MANURE_CODE for a in amounts.get((g, m), ()))} of the "
+                  f"household's {len(amounts.get((g, m), ()))} answered plots")
+        for (g, m), c in zip(keys, rows["s16bq01"])]
+    out.index = pd.MultiIndex.from_arrays(
+        [pd.array([wave] * len(rows), dtype="string"), rows["i"].astype("string").array,
+         rows["input"].astype("string").array], names=["t", "i", "input"])
+    return out

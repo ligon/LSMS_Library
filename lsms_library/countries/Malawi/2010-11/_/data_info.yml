@@ -54,6 +54,34 @@ sample:
                 Blantyre City: Southern
         District: hh_a01
 
+private_transfers:
+    # Stack donors and gifts. Joining P and O would multiply answers (GH #2276).
+    file:
+        - Full_Sample/Household/hh_mod_p.dta
+        - Full_Sample/Household/hh_mod_o.dta
+    converted_categoricals: false
+    idxvars:
+        i: case_id
+    myvars:
+        visit: visit
+        p0a: hh_p0a
+        p01: hh_p01
+        p02: hh_p02
+        p03a: hh_p03a
+        p03b: hh_p03b
+        p03c: hh_p03c
+        o00: hh_o00
+        o0b: hh_o0b
+        o07b: hh_o07b
+        o11: hh_o11
+        o12: hh_o12
+        o13: hh_o13
+        o14: hh_o14
+        o15: hh_o15
+        o16: hh_o16
+        o17: hh_o17
+
+
 interview_date:
     file: Full_Sample/Household/hh_mod_a_filt.dta
     idxvars:
@@ -68,6 +96,13 @@ interview_date:
             datetime: hh_a23_2
             calendar: gregorian
             resolution: day
+    # Dependency-only: mapping.interview_date reads `visit`, the visit that
+    # collected food, from these item-level files (GH #2234).
+    inference_sources:
+        file:
+            - Full_Sample/Household/hh_mod_g1.dta
+            - Full_Sample/Household/hh_mod_g2.dta
+            - Full_Sample/Household/hh_mod_g3.dta
 
 cluster_features:
     dfs:
@@ -178,6 +213,92 @@ subjective_well_being:
         Neighbors Step: hh_t06
         Friends Step: hh_t07
 
+employment_screens:
+    # Join the native roster and work section on current member lines.
+    dfs: [roster_keys, work_questions]
+    merge_on: [i, pid]
+    merge_how: outer
+    final_index: [t, i, pid]
+    roster_keys:
+        file: Full_Sample/Household/hh_mod_b.dta
+        converted_categoricals: false
+        idxvars:
+            i: case_id
+            pid: id_code
+        myvars:
+            _roster_member: id_code
+            MW_hh_b05a: hh_b05a
+            MW_B_visit: visit
+            MW_B_qx_type: qx_type
+    work_questions:
+        file: Full_Sample/Household/hh_mod_e.dta
+        converted_categoricals: false
+        idxvars:
+            i: case_id
+            pid: id_code
+        myvars:
+            _section_member: id_code
+            Visit: visit
+            MW_hh_e02: hh_e02
+            MW_hh_e03: hh_e03
+            MW_hh_e07: hh_e07
+            MW_hh_e08: hh_e08
+            MW_hh_e09: hh_e09
+            MW_hh_e10: hh_e10
+            MW_hh_e11: hh_e11
+            MW_hh_e12: hh_e12
+            MW_hh_e13: hh_e13
+            MW_hh_e14: hh_e14
+            MW_hh_e15: hh_e15
+            MW_hh_e16: hh_e16
+            MW_hh_e17: hh_e17
+            MW_hh_e18: hh_e18
+            MW_hh_e29: hh_e29
+            MW_hh_e32: hh_e32
+            MW_hh_e43: hh_e43
+            MW_hh_e46: hh_e46
+            MW_hh_e55: hh_e55
+            MW_hh_e60: hh_e60
+
+labor:
+    # Annual wage jobs and their payment periods (GH #2275).
+    file: Full_Sample/Household/hh_mod_e.dta
+    converted_categoricals: false
+    idxvars:
+        i: case_id
+        pid: id_code
+    myvars:
+        visit: visit
+        e18: hh_e18
+        e19b: hh_e19b
+        e20b: hh_e20b
+        e21: hh_e21
+        e22: hh_e22
+        e23: hh_e23
+        e24: hh_e24
+        e25: hh_e25
+        e26a: hh_e26a
+        e26b: hh_e26b
+        e27: hh_e27
+        e28a: hh_e28a
+        e28b: hh_e28b
+        e29: hh_e29
+        e32: hh_e32
+        e33b: hh_e33b
+        e34b: hh_e34b
+        e35: hh_e35
+        e36: hh_e36
+        e37: hh_e37
+        e38: hh_e38
+        e39: hh_e39
+        e40a: hh_e40a
+        e40b: hh_e40b
+        e41: hh_e41
+        e42a: hh_e42a
+        e42b: hh_e42b
+        e43: hh_e43
+
+
 household_roster:
     file: Full_Sample/Household/hh_mod_b.dta
     idxvars:
@@ -199,6 +320,19 @@ individual_education:
         Educational Attainment:
             - hh_c09
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
+
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key for these households.
+# The file has no household size, so HouseholdSize is NA in this wave.
+consumption:
+    file: Full_Sample/ihs3fc2M_consumption.dta
+    idxvars:
+        i: case_id
+    myvars:
+        expagg: expagg
+        rexpagg: rexpagg
+        exp_cat01: exp_cat01
+        rexp_cat01: rexp_cat01
 
 housing:
     file: Full_Sample/Household/hh_mod_f.dta

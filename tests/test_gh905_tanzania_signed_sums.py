@@ -138,6 +138,11 @@ def test_actual_helpers_preserve_adverse_population(monkeypatch, tmp_path, kind,
             pos = before.index.names.index('crop')
             before.index = before.index.set_levels(
                 before.index.levels[pos].astype(after.index.levels[pos].dtype), level='crop')
+    if kind == 'plot_labor':
+        # GH #2115 / #2142: the current helper adds Derivation, which the
+        # frozen public helper predates; every other column must match.
+        assert str(after['Derivation'].dtype) == 'string'
+        after = after.drop(columns='Derivation')
     assert before.index.equals(after.index)
     assert list(before.columns) == list(after.columns)
     assert before.dtypes.equals(after.dtypes)

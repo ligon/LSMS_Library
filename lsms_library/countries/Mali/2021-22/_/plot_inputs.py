@@ -8,9 +8,12 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / '_'))
 
 from lsms_library._parcel_operand import attach_wave, capture_wave
+from lsms_library.ehcvm import derive_unknown_manure_total, stamp_unknown_manure_total
+from lsms_library.s16b_corrections import correct_s16b, stamp_s16b
 from lsms_library.local_tools import get_dataframe, to_parquet
 from mali import (_EHCVM_INORGANIC_SLOTS, _ehcvm_parcel_inputs, _input_labels,
-                  ehcvm21_i as household_id, ehcvm_plot_inputs_with_parcels)
+                  applied_s16b_lines, ehcvm21_i as household_id, ehcvm_acquisition_units,
+                  ehcvm_plot_inputs_with_parcels)
 from s16b_header_adapter import s16b_plot_inputs_for_wave
 
 
@@ -85,12 +88,21 @@ def ehcvm_2021_parcel_inputs(raw):
 
 def build():
     raw = get_dataframe('../Data/s16b_me_mli2021.dta', convert_categoricals=False)
+    # GH #2214. Check the reviewed source lines before mapping units.
+    raw, reviewed = correct_s16b(raw, country='Mali', wave='2021-22')
     household = s16b_plot_inputs_for_wave(raw, '2021-22', household_id=household_id)
+    # GH #2299: the purchase and gift units in the applied u's spelling (Kg, Charretée).
+    household = ehcvm_acquisition_units(household, '2021-22')
     with capture_wave('../Data/s16a_me_mli2021.dta', country='Mali',
                       wave='2021-22', table='plot_inputs') as source_evidence:
         s16a = get_dataframe('../Data/s16a_me_mli2021.dta', convert_categoricals=False)
+    # GH #2343 (ruling @ligon 2026-12-23): an organic total of 98 is unknown where one of the
+    # household's own 16A.24 amounts is the corralling code 98.  The line and its unit stay.
+    blank = derive_unknown_manure_total(applied_s16b_lines(raw, household), s16a)
+    household = stamp_unknown_manure_total(household, blank, 'Mali')
     parcels = ehcvm_2021_parcel_inputs(s16a)
     frame = ehcvm_plot_inputs_with_parcels(household, parcels)
+    frame = stamp_s16b(frame, reviewed, country='Mali', wave='2021-22')
     attach_wave(frame, source_evidence, country='Mali',
                 wave='2021-22', table='plot_inputs')
     to_parquet(frame, 'plot_inputs.parquet')

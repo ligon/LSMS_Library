@@ -1,0 +1,133 @@
+country,t,i,input,j,u,Quantity,list,Value,Price_note,reading,why
+Burkina_Faso,2018-19,3290160,NPK,,Kg,40000.0,plan only,12800000,,wrong or doubtful,plot answers far below the total
+Burkina_Faso,2018-19,169017,Urea,,Tonne,25.0,plan only,7312500,,wrong or doubtful,plot answers far below the total
+Burkina_Faso,2018-19,324001,NPK,,Kg,11500.0,both,3450000,,wrong or doubtful,plot answers far below the total
+Burkina_Faso,2018-19,3920125,Other phytosanitary,,Litre,613.0,plan only,3206462,,wrong or doubtful,plot answers far below the total
+Burkina_Faso,2018-19,324001,Urea,,Kg,10500.0,both,3150000,,wrong or doubtful,plot answers far below the total
+Burkina_Faso,2018-19,2310207,Herbicide,,Kg,500.0,plan only,2500000,,wrong or doubtful,plot answers far below the total
+Burkina_Faso,2018-19,224012,Pesticide,,Kg,500.0,plan only,1900000,,wrong or doubtful,plot answers far below the total
+Burkina_Faso,2018-19,4930157,Pesticide,,Litre,470.0,both,1880000,own price replaced,wrong or doubtful,plot answers far below the total
+Burkina_Faso,2018-19,2680113,NPK,,Tonne,6.4,both,1875000,own price not checked,right,"payment for the whole amount, usual price"
+Burkina_Faso,2018-19,217048,Urea,,Tonne,6.0,plan only,1755000,,wrong or doubtful,plot answers far below the total
+Burkina_Faso,2018-19,448005,NPK,,Tonne,5.5,table only,1650000,own price not checked,right,"payment for the whole amount, usual price"
+Burkina_Faso,2018-19,3940132,NPK,,Kg,4950.0,table only,1579500,,right,"payment for the whole amount, usual price"
+Burkina_Faso,2018-19,439006,NPK,,Kg,5000.0,table only,1500000,,right,"payment for the whole amount, usual price"
+Burkina_Faso,2018-19,340084,NPK,,Kg,500.0,table only,1500000,,wrong or doubtful,own price about ten times the usual
+Burkina_Faso,2018-19,4440218,Urea,,Tonne,5.0,table only,1425000,,right,"payment for the whole amount, usual price"
+Burkina_Faso,2018-19,510025,Organic manure,,Charrettée,400.0,table only,1333333,,right,"plot answers agree, usual price"
+Burkina_Faso,2021-22,145090,Urea,,Sac (50 kg),240.0,both,5400000,"plots disagree, value is the payment",wrong or doubtful,"payment agrees, plot answers 24 times lower"
+Burkina_Faso,2021-22,1890107,DAP et autres engrais inorganiques,,Sac (50 kg),39.0,both,1170000,,right,"payment for the whole amount, usual price"
+Burkina_Faso,2021-22,154078,Urea,,Sac (50 kg),50.0,both,1150000,,wrong or doubtful,"bought 50 kg, one unit on the plot"
+Burkina_Faso,2021-22,2680113,Urea,,Sac (50 kg),60.0,both,1020000,,right,"payment for the whole amount, usual price"
+Burkina_Faso,2021-22,333040,Urea,,Sac (50 kg),40.0,both,1000000,,right,"plot answers agree, usual price"
+Burkina_Faso,2021-22,2680113,NPK,,Sac (50 kg),66.0,both,990000,,right,"payment for the whole amount, usual price"
+Burkina_Faso,2021-22,3960103,NPK,,Kg,3100.0,both,978000,,right,"payment for the whole amount, usual price"
+Burkina_Faso,2021-22,40037,NPK,,Sac (50 kg),30.0,both,960000,,right,"payment for the whole amount, usual price"
+Burkina_Faso,2021-22,4430151,NPK,,Sac (50 kg),48.0,both,960000,,right,"payment for the whole amount, usual price"
+Burkina_Faso,2021-22,448030,Pesticide,,Litre,164.0,both,796000,,right,"payment for the whole amount, usual price"
+Mali,2014-15,EACI14_293003,Seed,Arachide,Kg,1026.0,plan only,6156000,,wrong or doubtful,"price: three groundnut sales, 24 times the country's"
+Mali,2014-15,EACI14_237003,Manure,,Kg,16500.0,plan only,4125000,,wrong or doubtful,price: manure at the price of fertilizer
+Mali,2014-15,EACI14_326006,Manure,,Kg,16250.0,plan only,4062500,,wrong or doubtful,price: manure at the price of fertilizer
+Mali,2014-15,EACI14_227006,Manure,,Kg,16000.0,plan only,4000000,,wrong or doubtful,price: manure at the price of fertilizer
+Mali,2014-15,EACI14_234006,Manure,,Kg,15000.0,plan only,3750000,,wrong or doubtful,price: manure at the price of fertilizer
+Mali,2014-15,EACI14_215009,Manure,,Kg,10000.0,plan only,2500000,,wrong or doubtful,price: manure at the price of fertilizer
+Mali,2014-15,EACI14_277003,Manure,,Kg,9999.900390625,plan only,2499975,,wrong or doubtful,price: manure at the price of fertilizer
+Mali,2014-15,EACI14_294006,Seed,Arachide,Kg,401.0,plan only,2406000,,wrong or doubtful,"price: three groundnut sales, 24 times the country's"
+Mali,2014-15,EACI14_326009,Manure,,Kg,9000.0,plan only,2250000,,wrong or doubtful,price: manure at the price of fertilizer
+Mali,2014-15,EACI14_218009,Manure,,Kg,8750.0,plan only,2187500,,wrong or doubtful,price: manure at the price of fertilizer
+Mali,2014-15,EACI14_413009,Other inorganic,,Kg,1250.0,table only,1045001,,wrong or doubtful,own price about four times the usual
+Mali,2014-15,EACI14_711006,Urea,,Kg,600.0,table only,660000,,wrong or doubtful,own price about four times the usual
+Mali,2014-15,EACI14_496009,Seed,Arachide,Kg,2525.0,table only,633504,,nothing to compare,"one amount, no payment"
+Mali,2014-15,EACI14_236006,Urea,,Kg,200.0,table only,475000,"own price kept, too high",wrong or doubtful,own price ten times the usual
+Mali,2014-15,EACI14_468006,NPK,,Kg,1601.0,table only,380238,,nothing to compare,no payment
+Mali,2014-15,EACI14_339003,NPK,,Kg,1590.0,table only,377625,,nothing to compare,no payment
+Mali,2014-15,EACI14_244003,DAP,,Kg,300.0,table only,330000,,wrong or doubtful,own price about five times the usual
+Mali,2014-15,EACI14_326009,Urea,,Kg,1295.0,table only,307562,,nothing to compare,"bought for 0, so no payment to compare"
+Mali,2014-15,EACI14_413003,Other inorganic,,Kg,1200.0,table only,285000,,right,"payment for 1,100 of the 1,200 kg, usual price"
+Mali,2014-15,EACI14_421006,NPK,,Kg,1200.0,table only,285000,,nothing to compare,no payment
+Mali,2017-18,EACI17_399001,Other organic,,Sac,1250.0,plan only,13750000,,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_635008,Compost,,Sac,700.0,plan only,8750000,,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_399004,DAP,,Sac,605.0,plan only,7260000,,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_402001,DAP,,Sac,600.0,plan only,7200000,,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_421005,DAP,,Sac,600.0,both,7200000,,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_635006,Other organic,,Sac,550.0,plan only,6325000,,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_635006,NPK,,Sac,550.0,plan only,6050000,,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_402001,NPK,,Sac,450.0,plan only,5400000,,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_402002,DAP,,Sac,350.0,plan only,4200000,,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_635008,NPK,,Sac,350.0,plan only,3850000,,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_93009,NPK,,Sac,300.0,table only,3495000,,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_93009,DAP,,Sac,253.0,table only,2947450,,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_278001,Other organic,,Sac,250.0,table only,2750000,,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_371001,DAP,,Sac,200.0,table only,2400000,,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_259005,Compost,,Sac,200.0,table before question 34,2400000,own price replaced,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_851003,DAP,,Sac,150.0,table after question 34,2250000,,right,paid 2250000 for the 150 sacks
+Mali,2017-18,EACI17_95009,DAP,,Sac,200.0,table only,2330000,,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_95009,NPK,,Sac,200.0,table only,2330000,,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_336002,Other inorganic,,Sac,200.0,table only,2300000,,wrong or doubtful,kilograms written as sacks
+Mali,2017-18,EACI17_476004,Other inorganic,,Sac,150.0,table only,2250000,,wrong or doubtful,kilograms written as sacks
+Mali,2018-19,343009,NPK,,Kg,4700.0,both,10334000,,wrong or doubtful,own price 4 to 13 times the usual
+Mali,2018-19,414001,Urea,,Tonne,3.0,both,6660000,,wrong or doubtful,own price 4 to 13 times the usual
+Mali,2018-19,414001,NPK,,Tonne,7.0,both,6660000,"plots disagree, value is the payment",wrong or doubtful,own price 4 to 13 times the usual
+Mali,2018-19,311006,Seed,Maïs,Tonne,20.0,both,3500000,,wrong or doubtful,20 tonnes of seed on 2.5 ha
+Mali,2018-19,200010,Urea,,Charretée,300.0,both,3300000,,wrong or doubtful,plot answers far below the total
+Mali,2018-19,498012,Manure,,Charretée,1500.0,both,3000000,,wrong or doubtful,plot answers far below the total
+Mali,2018-19,498006,Manure,,Charretée,1500.0,both,3000000,,wrong or doubtful,plot answers far below the total
+Mali,2018-19,414001,Engrais inorganiques - Phosphates,,Tonne,1.0,both,3000000,own price not checked,wrong or doubtful,own price 4 to 13 times the usual
+Mali,2018-19,452001,Other organic,,Charretée,200.0,both,2400000,own price not checked,nothing to compare,"payment for 30 of 200 carts, five other buyers"
+Mali,2018-19,541004,Manure,,Charretée,1000.0,plan only,2000000,,wrong or doubtful,plot answers far below the total
+Mali,2018-19,498003,Manure,,Charretée,1000.0,table only,2000000,,nothing to compare,"no payment, no plot answer"
+Mali,2021-22,323008,NPK,,Kg,5500.0,plan only,6187500,,wrong or doubtful,plot answers far below the total
+Mali,2021-22,246001,Herbicide,,Gramme,4500.0,both,4500000,own price replaced; price unlike other rounds,wrong or doubtful,own price over ten times below the one used
+Mali,2021-22,398003,Herbicide,,Litre,950.0,plan only,4275000,,wrong or doubtful,plot answers far below the total
+Mali,2021-22,387004,NPK,,Kg,15600.0,both,4261920,,right,"payment for the whole amount, usual price"
+Mali,2021-22,474011,Herbicide,,Gramme,2500.0,both,2812500,own price replaced; price unlike other rounds,wrong or doubtful,own price over ten times below the one used
+Mali,2021-22,99004,Engrais inorganiques - Phosphates,,Litre,800.0,both,2800000,,wrong or doubtful,"bought the same number in kilograms, for 184,000"
+Mali,2021-22,447006,Engrais inorganiques - Phosphates,,Kg,11000.0,plan only,2706000,,wrong or doubtful,plot answers far below the total
+Mali,2021-22,271001,Herbicide,,Litre,960.0,both,2400000,own price replaced,wrong or doubtful,own price over ten times below the one used
+Mali,2021-22,303001,Herbicide,,Litre,600.0,both,1875000,own price replaced,wrong or doubtful,own price over ten times below the one used
+Mali,2021-22,103001,Pesticide,,Kg,400.0,both,1600000,own price replaced,wrong or doubtful,plot answers far below the total
+Mali,2021-22,294009,Herbicide,,Kg,350.0,table only,1575000,,wrong or doubtful,plot answers far below the total
+Mali,2021-22,387012,Engrais inorganiques - Phosphates,,Kg,6500.0,table only,1514500,,right,"payment for the whole amount, usual price"
+Mali,2021-22,387004,Urea,,Kg,5500.0,table only,1502600,,right,"payment for the whole amount, usual price"
+Niger,2011-12,15416,Seed,Mil,Sac de 50 kg,50.0,both,375000,,nothing to compare,"no payment, no plot answer"
+Niger,2011-12,14716,Seed,Mil,Sac de 50 kg,50.0,both,375000,,nothing to compare,"no payment, no plot answer"
+Niger,2011-12,15516,Seed,Mil,Sac de 50 kg,50.0,both,375000,,nothing to compare,"no payment, no plot answer"
+Niger,2011-12,9101,Seed,Sorgho,Sac (25 Kg),90.0,both,282087,,nothing to compare,"no payment, no plot answer"
+Niger,2011-12,13908,Seed,Mil,Sac de 50 kg,30.0,both,225000,,nothing to compare,"no payment, no plot answer"
+Niger,2011-12,3810,Seed,Mil,Sac de 50 kg,17.0,both,191935,,nothing to compare,"no payment, no plot answer"
+Niger,2011-12,14510,Seed,Mil,Sac (25 Kg),50.0,both,187500,,nothing to compare,"no payment, no plot answer"
+Niger,2011-12,18711,Seed,Mil,Sac (25 Kg),45.0,both,151442,,nothing to compare,"no payment, no plot answer"
+Niger,2011-12,13401,Seed,Niébé/Haricots secs,Sac (25 Kg),20.0,both,114583,,nothing to compare,"no payment, no plot answer"
+Niger,2011-12,6105,Seed,Manioc,Sac (25 Kg),99.0,both,114000,,nothing to compare,"no payment, no plot answer"
+Niger,2014-15,14004,Seed,Mil,Tiya,300.0,both,105000,,nothing to compare,"no payment, no plot answer"
+Niger,2014-15,9112,Seed,Sésame,Tiya,100.0,both,100000,,nothing to compare,"no payment, no plot answer"
+Niger,2014-15,15310,Seed,Mil,Tiya,220.0,both,77000,,nothing to compare,"no payment, no plot answer"
+Niger,2014-15,7202,Seed,Mil,Kg,600.0,both,62500,,nothing to compare,"no payment, no plot answer"
+Niger,2014-15,12915,Seed,Mil,Kg,300.0,both,60000,,nothing to compare,"no payment, no plot answer"
+Niger,2014-15,15715,Seed,Mil,Tiya,150.0,both,52500,,nothing to compare,"no payment, no plot answer"
+Niger,2014-15,14611,Seed,Mil,Tiya,150.0,both,52500,,nothing to compare,"no payment, no plot answer"
+Niger,2014-15,7210,Seed,Mil,Kg,500.0,both,52083,,nothing to compare,"no payment, no plot answer"
+Niger,2014-15,7306,Seed,Mil,Kg,500.0,both,52083,,nothing to compare,"no payment, no plot answer"
+Niger,2014-15,17516,Seed,Niébé/Haricots secs,Tiya,100.0,plan only,50000,,nothing to compare,"no payment, no plot answer"
+Niger,2014-15,5801,Seed,Niébé/Haricots secs,Tiya,100.0,table only,50000,,nothing to compare,"no payment, no plot answer"
+Niger,2018-19,E_62011,DAP,,Sac de 50 kg,45.0,both,900000,,right,"payment for the whole amount, usual price"
+Niger,2018-19,E_62011,Urea,,Sac de 50 kg,45.0,both,900000,,right,"payment for the whole amount, usual price"
+Niger,2018-19,E_67008,DAP,,Sac de 50 kg,30.0,both,750000,,right,"payment for the whole amount, usual price"
+Niger,2018-19,E_123012,Seed,Mil,Sac de 50 kg,50.0,both,750000,,nothing to compare,"no payment, no plot answer"
+Niger,2018-19,E_39006,NPK,,Sac de 50 kg,29.0,both,652500,,right,"payment for the whole amount, usual price"
+Niger,2018-19,E_339002,Seed,Mil,Sac de 50 kg,50.0,both,600000,,nothing to compare,"no payment, no plot answer"
+Niger,2018-19,E_339001,Seed,Mil,Sac de 50 kg,50.0,both,600000,,nothing to compare,"no payment, no plot answer"
+Niger,2018-19,E_44015,Seed,Autre crop,Sac de 50 kg,7.0,both,544000,,right,payment for the whole amount; crops named other have no usual price
+Niger,2018-19,E_192004,Organic manure,,Charrette,250.0,both,500000,,wrong or doubtful,plot answers far below the total
+Niger,2018-19,E_19006,Seed,Autre crop,Tiya,29.0,both,431778,own price replaced,wrong or doubtful,own price 19 times below the one used
+Niger,2021-22,E_142011,Urea,,Sac de 50 kg,50.0,plan only,900000,,wrong or doubtful,plot answers far below the total
+Niger,2021-22,E_335009,Seed,Mil,Sac de 50 kg,50.0,both,750000,,nothing to compare,"no payment, no plot answer"
+Niger,2021-22,E_213007,Seed,Autre crop,Kg,300.0,both,450000,,nothing to compare,"no payment, no plot answer"
+Niger,2021-22,E_213001,Urea,,Sac de 50 kg,11.0,both,325000,,right,"payment for the whole amount, usual price"
+Niger,2021-22,E_190006,Organic manure,,Sac de 50 kg,550.0,both,275000,,right,"plot answers agree, usual price"
+Niger,2021-22,E_122012,NPK,,Sac de 50 kg,15.0,both,270000,,right,"payment for the whole amount, usual price"
+Niger,2021-22,E_901003,NPK,,Sac de 50 kg,18.0,both,270000,,right,"payment for the whole amount, usual price"
+Niger,2021-22,E_122012,Urea,,Sac de 50 kg,15.0,both,255000,,right,"plot answers agree, usual price"
+Niger,2021-22,E_269004,Seed,Autre crop,Tiya,120.0,both,240000,,nothing to compare,"no payment, no plot answer"
+Niger,2021-22,E_222012,NPK,,Kg,125.0,both,200000,,wrong or doubtful,own price four times the usual
+Niger,2021-22,E_133005,Seed,Mil,Kg,250.0,table only,200000,,nothing to compare,"no payment, no plot answer"

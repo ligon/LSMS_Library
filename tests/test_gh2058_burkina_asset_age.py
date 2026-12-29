@@ -44,9 +44,12 @@ def test_burkina_asset_age_before_wave_cache(monkeypatch, tmp_path):
         assert block.index.get_level_values("j").tolist() == raw.s12q01.tolist()
         np.testing.assert_equal(block["Age"].to_numpy(),
                                 [np.nan, np.nan, -1, 0, 12, np.nan, 9998])
-        for field, question in [("Quantity", "s12q03"), ("Purchase Price", "s12q08"),
-                                ("Value", "s12q09")]:
-            np.testing.assert_equal(block[field].to_numpy(), raw[question].to_numpy())
+        np.testing.assert_equal(block["Quantity"].to_numpy(), raw["s12q03"].to_numpy())
+        # 9,999 amounts are decoded too, each field on its own (GH #2062).
+        np.testing.assert_equal(block["Purchase Price"].to_numpy(),
+                                [np.nan, 250, 300, np.nan, np.nan, 400, 10000])
+        np.testing.assert_equal(block["Value"].to_numpy(),
+                                [np.nan, 150, 200, 100, np.nan, 250, 10000])
     pd.testing.assert_frame_equal(raw, _section12())
     cached = pd.read_parquet(tmp_path / "Burkina_Faso/2021-22/_/assets.parquet")
     pd.testing.assert_frame_equal(cached, frame)

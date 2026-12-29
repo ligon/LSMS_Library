@@ -120,15 +120,7 @@ def test_ignored_extra_payload_cannot_rescue_a_hollow_returned_record(nigeria):
     assert _finalize_invented(out).empty
 
 
-@pytest.mark.parametrize('hollow_first', [True, False])
-def test_keep_first_boundary_precedes_hollow_drop(nigeria, hollow_first):
-    hollow = _part(u=None)
-    observed = _part(u=None, Purchased=False)
-    parts = [hollow, observed] if hollow_first else [observed, hollow]
-    out = nigeria.assemble_plot_inputs('2018Q3', parts)
-    assert len(out) == 1
-    served = _finalize_invented(out)
-    assert len(served) == (0 if hollow_first else 1)
-    if not hollow_first:
-        assert served.u.tolist() == [U_UNKNOWN]
-        assert served.Purchased.tolist() == [False]
+def test_repeated_key_is_refused_before_hollow_drop(nigeria):
+    """GH #2351: a keep-first dedup used to pick one of these two rows."""
+    with pytest.raises(ValueError, match='does not identify every source line'):
+        nigeria.assemble_plot_inputs('2018Q3', [_part(u=None), _part(u=None, Purchased=False)])

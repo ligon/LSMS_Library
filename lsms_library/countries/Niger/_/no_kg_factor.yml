@@ -1,6 +1,6 @@
 # GH #1997, #2029, #2033. See CONTENTS.org for the conflicting unit values.
 no_kg_factor:
-  - item: Cube maggi
+  - item: Cube alimentaire (Maggi, Jumbo, )
     units: [Unité, Sachet]
     reason: >-
       The 2011 Kg reports imply 0.909 kg per cube and 9.09 kg per

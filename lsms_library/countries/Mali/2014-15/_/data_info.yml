@@ -1,6 +1,47 @@
 Country: Mali
 Wave: 2014-15
 
+# GH #2211. Keep the original passage, source and codes, even for blank
+# answers and questions printed under the same number in both passages.
+farm_participation:
+    converted_categoricals: false
+    file:
+        - EACICONTROLE_p1.dta
+        - EACICONTROLE_p2.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_cover2
+        - EACIMEN_p1.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_fishing1
+        - EACIMEN_p2.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_fishing2
+        - EACIS3B_p2.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_trees
+        - EACIS4A_p2.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_animals
+    idxvars:
+        i: [grappe, menage]
+    myvars:
+        _fp_file:
+            - grappe
+            - mappings: _fp_cover1
+        s00q09: s00q09
+        s00q25: s00q25
+        s00q30: s00q30
+        s00q31: s00q31
+        s00q33: s00q33
+        s15q01: s15q01
+        s3bq: s3bq
+        s4aq0: s4aq0
+
 sample:
     dfs:
         - df_cover
@@ -123,6 +164,9 @@ food_acquired:
             - s13q01
             - mappings: ['harmonize_food', 'Code', 'Preferred Label']
     myvars:
+        # The wave hook joins decoded-only answers before several native
+        # food labels can share the same preferred item (#2482).
+        RawFood: s13q01
         QuantityPurchased: s13q03a
         UnitPurchased: s13q03b
         ExpenditurePurchased: s13q03c
@@ -152,6 +196,7 @@ interview_date:
 
 shocks:
     file: EACICHOC_p2.dta
+    # Manquant (code 9) is missing, not "unchanged": served NA (ruling 3 of #1983, GH #2159).
     idxvars:
         i:
             - grappe
@@ -165,7 +210,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedAssets:
             - s11q04b
             - mapping:
@@ -173,7 +218,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedProduction:
             - s11q04c
             - mapping:
@@ -181,7 +226,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedFoodStock:
             - s11q04d
             - mapping:
@@ -189,7 +234,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedConsumption:
             - s11q04e
             - mapping:
@@ -197,7 +242,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         HowCoped0: s11q05a
         HowCoped1: s11q05b
         HowCoped2: s11q05c
@@ -256,3 +301,21 @@ housing:
                 Ciment/Marbre: Cement
                 Bouse d'animaux: Dung
                 Autre: Other
+
+# GH #2575. Check the declared questions against the complete numeric file
+# before matching value labels and keeping source positions. The hook
+# uses all declared files. Their sidecars enter the planting cache hash.
+plantings:
+    converted_categoricals: false
+    file: EACICULTURE_p1.dta
+    changes: {file: EACIS1D_p2.dta}
+    revised: {file: EACIS1E_p2.dta}
+    idxvars:
+        i: [grappe, menage]
+    myvars:
+        s1cq00: s1cq00
+        s1cq01: s1cq01
+        s1cq02: s1cq02
+        s1cq03: s1cq03
+        s1cq05: s1cq05
+        s1cq06: s1cq06

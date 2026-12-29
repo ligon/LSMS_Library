@@ -471,6 +471,27 @@ absence of searching: =2013-14/Documentation/Variable Lists/key_hhinfo_panel.xls
 rows 17--18 assign =hhweight=/=ppweight= to wave 1 only, with every wave-2 cell
 blank.  No config change can close that gap.
 
+** What =sample().strata= supplies (GH #1577)
+
+In 2009-10 the household key =key_hhld_info.dta= supplies =loc7=,
+labelled “Locality and Ecological zone”. Stata binds seven codes to
+seven labels. The reader decodes them before the wave formatter runs.
+All 5,009 returned labels agree with that binding. The survey groups
+Accra separately and distinguishes urban and rural areas in three
+ecological zones. These groups differ from the ten regions in =id1=
+described in the sampling discussion above. Six groups span several
+regions. All 334 enumeration areas have one group each.
+
+In 2013-14 =01a_consent.dta= supplies household and cluster identity.
+All 4,774 rows lack a stratum. The historical Ghana fallback in the
+=other_features.py= TODO supplies no value here.
+
+In 2017-18 all 5,669 returned values are the household's own =region=
+from =00_hh_info.dta=. There are ten names. In 215 of the 334 clusters
+households have more than one recorded region, so joining on =v= alone
+would lose information. Both populated waves carry the
+=geographic-proxy= tag in =_/sampling.yml=.
+
 ** A source discrepancy the sample join exposes
 
 =key_hhld_info.dta= is *not* a superset of the households in the food module.
@@ -2087,6 +2108,12 @@ column name; EL ruled the same way on 2026-09-02.
   table name -- does NOT read country schemes, so it would not scale these
   columns.  Closing it means editing =lsms_library/currency.py= or the
   canonical =data_info.yml=, both outside a country-config task.
+  *Closed 2026-12-24*: the three rates are now marked in the canonical
+  =data_info.yml= too, so =convert= sees them.  GhanaSPS has no rows in
+  =conversion_factors.org=, so =plot_labor(numeraire=...)= serves them NA, with
+  a warning; it used to return them unconverted, labelled =GHS=.  The comment in
+  =data_scheme.yml= still describes the gap: an edit there would rebuild every
+  GhanaSPS table.
 
 *** Nine stages and seven sources, folded nowhere
 
@@ -2159,6 +2186,25 @@ M200 labels are a copy-paste of the communal ones); =hiredhowpay= (Cash 1,733
 person-days); 2009-10's A289 / A326 season months (=crop_production= already
 delivers the ending month as =harvest_month=).
 
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =2017-18/Data/11a_foodconsumption_prod_purch.dta= | =purchasedquant= | 999 | =food_acquired.Quantity= | 2017-18 | 2 |
+| =2017-18/Data/11a_foodconsumption_prod_purch.dta= | =producedquant= | 999 | =food_acquired.Quantity= | 2017-18 | 2 |
+
+- 2017-18 =purchasedquant= 999 (Plantain, unit Bundles; its value is Stata =.d=)
+  and =producedquant= 999 (other vegetables, valued at 10 cedis).  The wave's own
+  convention is negative (-999 "Don't know", -888, -777, -666); the ruling
+  decides the positive 999 regardless.
+
 * household_roster -- Relationship vocabulary shared with GhanaLSS (GH #797, 2026-09-07)
 
 GSPS's three waves ship the same relationship categories under three
@@ -2215,3 +2261,86 @@ identity is unavailable, infer Region from =strata= without source review, or
 fabricate a national market to hide the dependency failure. GH #110 was closed
 as superseded by the still-open umbrella [[https://github.com/ligon/LSMS_Library/issues/140][#140]],
 whose plan already includes =cluster_features=.
+
+* 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
+
+The opt-in methods =median_price= and =own_price= of
+=food_expenditures(basis='total', valuation=...)= apply the Site Q
+quantity check (=quantity_audit.implausible_quantities=, as in R11).
+A purchase with an implausibly high or low quantity cannot supply a
+price (ruling Q-2084, 2026-12-20). A nonpurchase flagged by the same
+check is left unvalued (Q-2084r, 2026-12-21, "Blank and count, like R11").
+=attrs['valuation_sources']= counts the two tails separately in
+=candidates_quantity_implausibly_high= and =candidates_quantity_implausibly_low=.
+=attrs['valuation_withheld_candidates']= gives the amounts that would
+have been assigned. The total-basis coverage also counts them by role.
+Both rules apply at read time.
+
+*Rechecked 2026-12-25* against =0cd8a9241=, first with the donor rule
+alone, then with both rules at =1ef6f468c=. A row can be affected
+twice. Median fallback means =('own_price', 'median_price')=.
+
+| =median_price= total (cedis) | Amount |
+|-
+| Before the quantity checks | 4,968,501.27 |
+| After checking purchases | 4,968,512.02 |
+| After both checks | 4,968,512.02 |
+
+- Excluding 18 purchases changes six median prices, all in 2013-14,
+  adding 10.75 to the total. Own prices stay the same. With median
+  fallback four prices change, adding 2.75 to the total.
+- No recipient quantity is flagged.
+
+* 2026-12-21 -- Crop sale prices in Metrology: sales take the harvest unit (GH #2210)
+
+Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
+changes). Q2210-6: a sale unit stating no size takes the dimension most of its crop-form
+cell's admitted sized sales state, none on an exact tie (=options['dimension_ties']=); a
+sale stating a size keeps its own dimension.  Q2210-2: a sale with no =Unit_sold= enters the
+fit in its row's harvest unit =u=, where that names a unit, flagged
+=u_source='harvest-record'= and counted in =options['unit_source']=; =Unit_sold= itself
+stays NA. Measured on the warm private root (base =234c5a224=, head =0eb0ccbe6=): 10,344
+sales; 10,239 borrow their row's harvest unit (no sale has a =Unit_sold=; see "The usual
+sold-quantity and price diagnostics require an explicit =Unit_sold=" above). 2009-10's 6,739
+have a value and no quantity, so they train nothing; 2017-18's 3,500 give 3,002 admitted
+sales, so the sale fit prices 0 -> 3,206 sales.  105 have no unit to borrow.  A seeded 10%
+household holdout of the fit puts 47.3% of 203 held-out borrowed sales within 1.25x
+(2017-18). Ledger: =.coder/ledger/sweep-crop-kg-20261221.md=.
+
+* 2026-12-24 -- =plot_labor=: each =PersonDays= names its construction (GH #2142)
+
+=Derivation= now carries a registry key (=lsms_library/derivations.yml=); no served
+value, row or index moved.  The =::plot_labor::workers-times-days= key covers two
+ways of asking about person-days.  In 2009-10, =S4AIX1= through =S4AIX8= ask for the
+number of days and the average number of workers for casual, permanent and family
+labour (Part A, p. 133, A290).  The builder multiplies these two answers.  In
+2013-14 and 2017-18 it multiplies each category's worker count by the average days
+per worker.  =self= is the respondent's own reported days and carries no key.
+=derivation_inputs= returns the worker and day cells, and again as =<name>_summed= with
+the negative codes blanked.
+
+* 2026-12-26 -- Weights and median prices on “other” units (GH #2457)
+
+=Other= alone gives no common size across households. Under the
+2026-12-24 decision, the library keeps a usable weight reported for
+the row or published for the unit. It does not borrow a weight from
+other households or infer one from prices. =kg_factor_catch_all= in
+=attrs= gives counts by wave and label. The comparisons below use
+fresh builds against =cfea9c0ae=.
+
+Food quantities without a usable weight stay in the reported unit. They
+have no price per kilogram. Recorded payments and prices in the
+original unit are unchanged.
+
+| Wave | Food rows losing a weight | Food kg before | Food kg after |
+|------+---------------------------+----------------+---------------|
+| 2013-14 | 5,049 | 366,091 | 345,655 |
+
+Neither median valuation uses a catch-all unit as a donor or
+recipient. =own_price= can still use an eligible purchase made
+by that household. Numbers in parentheses give the amount formerly
+imputed in local currency on the affected acquisition lines.
+
+| Wave | =median_price= | =purchase_gap_median= |
+|------+----------------+-----------------------|
+| 2013-14 | 187 (4,930) | 35 (2,207) |

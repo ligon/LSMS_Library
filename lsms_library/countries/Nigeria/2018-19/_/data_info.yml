@@ -24,6 +24,63 @@ assets:
         Age: s5q3
         Value: s5q4
 
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key.
+# One amount per household for the year, built from both visits; it sits on the
+# post-harvest quarter, so the post-planting quarter has no row by design.
+consumption:
+    file:
+        - totcons_final.dta: {t: '2019Q1'}
+    idxvars:
+        t: hhid
+        i: hhid
+    myvars:
+        totcons_pc: totcons_pc
+        totcons_adj: totcons_adj
+        hhsize: hhsize
+
+private_transfers:
+    # GH #2276. Section 6, at the harvest visit only.
+    file:
+        - sect6_harvestw4.dta: {t: '2019Q1'}
+    converted_categoricals: false
+    idxvars: {t: hhid, i: hhid}
+    myvars:
+        indiv: indiv
+        s6q1__1: s6q1__1
+        s6q1__2: s6q1__2
+        s6q1__3: s6q1__3
+        s6q1__4: s6q1__4
+        s6q2: s6q2
+        s6q4a: s6q4a
+        s6q4b: s6q4b
+        s6q4c__1: s6q4c__1
+        s6q4c__2: s6q4c__2
+        s6q4c__3: s6q4c__3
+        s6q4c__4: s6q4c__4
+        s6q4c__5: s6q4c__5
+        s6q4c__6: s6q4c__6
+        s6q4c__7: s6q4c__7
+        s6q4c__8: s6q4c__8
+        s6q4c__9: s6q4c__9
+        s6q4c__10: s6q4c__10
+        s6q4c__11: s6q4c__11
+        s6q5: s6q5
+        s6q8a: s6q8a
+        s6q8b: s6q8b
+        s6q9__1: s6q9__1
+        s6q9__2: s6q9__2
+        s6q9__3: s6q9__3
+        s6q9__4: s6q9__4
+        s6q9__5: s6q9__5
+        s6q9__10: s6q9__10
+        s6q9__11: s6q9__11
+        s6q11: s6q11
+        s6q12: s6q12
+        s6q13: s6q13
+        s6q15: s6q15
+        s6q17: s6q17
+
 shocks:
     # GH #1562 (ruling 2026-11-13, "W4 fills the set only").  The W4 question is
     # "How did your household cope with the most recent [SHOCK]? ... SELECT ALL
@@ -57,6 +114,85 @@ shocks:
         _fu_year_2019: s15aq3c
         _fu_other: s15aq7_os
 
+employment_screens:
+    # GH #2275. Both files must match on interview, household and person.
+    # Keep the same payload used by household_roster before its all-blank cut.
+    dfs: [screen_members, work_questions]
+    merge_on: [i, pid]
+    merge_how: outer
+    final_index: [t, i, pid]
+    screen_members:
+        file:
+            - sect1_plantingw4.dta:
+                t: '2018Q3'
+                _roster_age: s1q6
+                _roster_year: s1q7_year
+            - sect1_harvestw4.dta:
+                t: '2019Q1'
+                _roster_age: s1q4
+                _roster_day: s1q6_day
+                _roster_month: s1q6_month
+                _roster_year: s1q6_year
+        idxvars: {t: hhid, i: hhid, pid: indiv}
+        myvars:
+            _native_member: indiv
+            _roster_sex: s1q2
+            _roster_relation: s1q3
+    work_questions:
+        converted_categoricals: false
+        file:
+            - sect3_plantingw4.dta:
+                t: '2018Q3'
+                NG_s3q10: s3q10
+                NG_s3q11a: s3q11a
+                NG_s3q11b: s3q11b
+            - sect3a_harvestw4.dta:
+                t: '2019Q1'
+                NG_s3q8b1: s3q8b1
+                NG_s3q8b2: s3q8b2
+                NG_s3q8f: s3q8f
+                NG_s3q8g: s3q8g
+                NG_s3q10c: s3q10c
+                NG_s3q10e: s3q10e
+                NG_s3q10f: s3q10f
+                NG_s3q10g: s3q10g
+        idxvars: {t: hhid, i: hhid, pid: indiv}
+        myvars:
+            _section_member: indiv
+            NG_s3q1: s3q1
+            NG_s3q4: s3q4
+            NG_s3q5: s3q5
+            NG_s3q5c: s3q5c
+            NG_s3q6: s3q6
+            NG_s3q7a: s3q7a
+            NG_s3q7: s3q7
+            NG_s3q8a: s3q8a
+            NG_s3q8b: s3q8b
+            NG_s3q8c: s3q8c
+            NG_s3q8d: s3q8d
+            NG_s3q8e: s3q8e
+            NG_s3q12b1: s3q12b1
+            NG_s3q15b1: s3q15b1
+            NG_s3q23: s3q23
+
+labor:
+    # Section 3. The last payment can be an expected payment (GH #2275).
+    file:
+        - sect3_plantingw4.dta: {t: '2018Q3'}
+        - sect3a_harvestw4.dta: {t: '2019Q1'}
+    converted_categoricals: false
+    idxvars: {t: hhid, i: hhid, pid: indiv}
+    myvars:
+        recent: s3q4
+        screen: s3q12b1
+        employer: s3q15
+        apprentice: s3q15b1
+        amount: s3q21a
+        period: s3q21b
+        extra: s3q23
+        benefit: s3q24a
+        span: s3q24b
+
 individual_education:
     # GH #171: highest education level completed per household member.
     # Post-harvest section 2 (sect2_harvestw4) s2aq9, full coverage.
@@ -73,3 +209,35 @@ individual_education:
         Educational Attainment:
             - s2aq9
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
+
+food_consumed:
+    # Issue 2352: the seven-day amount from purchases (Q5), own production (Q6) and
+    # gifts and other sources (Q7), in the unit, size and kg factor of the total (Q2);
+    # see ../../_/nigeria_food_consumed.py.  Not Q9, the last purchase.
+    file:
+        - sect10b_harvestw4.csv:
+            t: '2019Q1'
+        # The post-planting visit asks the same questions under its own names.
+        - sect7b_plantingw4.csv:
+            t: '2018Q3'
+            Q1: s7bq1
+            purchased: s7bq5a
+            produced: s7bq6a
+            inkind: s7bq7a
+            Unit: s7bq2b
+            Other: s7bq2b_os
+            Size: s7bq2c
+            Factor: s7bq2_cvn
+    idxvars:
+        t: hhid
+        i: hhid
+        j: item_cd
+    myvars:
+        Q1: s10bq1
+        purchased: s10bq5a
+        produced: s10bq6a
+        inkind: s10bq7a
+        Unit: s10bq2b
+        Other: s10bq2b_os
+        Size: s10bq2c
+        Factor: s10bq2_cvn

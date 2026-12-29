@@ -55,7 +55,9 @@ def test_actual_builder_changes_only_structural_crop_axis(eth, wave):
     ]
     expected = pd.DataFrame(rows, columns=['t', 'i', 'plot_id', 'input', 'j',
         'Quantity', 'u', 'Purchased', 'Quantity_purchased', 'Improved', 'Applied'])
-    for col in ['Quantity', 'Quantity_purchased']:
+    # No wave names a payment here, so none is served (#2395).
+    expected.insert(9, 'Value_purchased', None)
+    for col in ['Quantity', 'Quantity_purchased', 'Value_purchased']:
         expected[col] = expected[col].astype('Float64')
     for col in ['Purchased', 'Improved', 'Applied']:
         expected[col] = expected[col].astype('boolean')
@@ -63,6 +65,7 @@ def test_actual_builder_changes_only_structural_crop_axis(eth, wave):
     # concat with structural rows. State the expected NA policy, do not cast actual.
     expected['j'] = expected['j'].astype('string')
     expected['u'] = expected['u'].astype('string')
+    expected['Derivation'] = pd.Series(pd.NA, index=expected.index, dtype='string')
     expected = expected.set_index(['t', 'i', 'plot_id', 'input', 'j'])
     exact(result, expected)
     for original, current in zip(snapshots, (plots, crops)):

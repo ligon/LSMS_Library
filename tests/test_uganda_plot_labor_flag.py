@@ -1,11 +1,13 @@
 """GH #1250: a MISSING labor use-flag is not "answered No".
 
-``uganda._labor_persondays`` zeroes a source's person-days where the survey's
-use-flag says "No" (family gate ``a3aq38 == 0`` -- a WORKER COUNT, so 0 means
-nobody worked -- in 2009-10 / 2010-11; hired gate ``q41 / q34 == 2``
-everywhere).  It mirrors the World Bank's
-``replace hired_man_days = 0 if A3aq41==2`` (``UGA_UNPS1.do:484``), and in
-Stata a missing flag is not ``== 2``, so that row is left alone.
+``uganda._gated_persondays`` (``_labor_persondays`` until 2026-12-20) zeroes a
+source's person-days where the survey's use-flag says "No" (family gate
+``a3aq38 == 0`` -- a WORKER COUNT, so 0 means nobody worked -- in 2009-10 /
+2010-11; hired gate ``q41 / q34 == 2`` everywhere).  It mirrors the World
+Bank's ``replace hired_man_days = 0 if A3aq41==2`` (``UGA_UNPS1.do:484``), and
+in Stata a missing flag is not ``== 2``, so that row is left alone.  Since GH
+#2115 (rulings A1 (c) and Q1 (b)) the zero is filled only where every day
+cell is blank; a "No" beside reported days is served at them.
 
 Before the fix the flag went through ``_to_int_code`` (nullable ``Int64``),
 ``flag != code`` was ``<NA>`` for a missing flag, and ``Series.where`` read
@@ -63,8 +65,11 @@ def uganda_module():
 
 
 # ---------------------------------------------------------------------------
-# _labor_persondays: the four flag/cell cases, for both gate codes
+# _gated_persondays: the flag/cell cases, for both gate codes
 # ---------------------------------------------------------------------------
+# GH #1250: a missing flag is not "No".  Since GH #2115 (rulings A1 (c),
+# 2026-12-19, and Q1 (b), 2026-12-20) a "No" no longer wins over reported
+# days: it fills 0 only where every cell is blank.
 
 @pytest.mark.parametrize("no_code, yes_code", [(0, 3), (2, 1)],
                          ids=["family-gate-0", "hired-gate-2"])
@@ -74,23 +79,27 @@ def test_missing_flag_is_not_no(uganda_module, no_code, yes_code):
         "d1":   [np.nan, 4.0,    5.0,     np.nan,  2.0,      np.nan],
         "d2":   [np.nan, 1.0,    np.nan,  np.nan,  np.nan,   np.nan],
     })
-    got = uganda_module._labor_persondays(df, ["d1", "d2"], "flag", no_code)
+    got, keys = uganda_module._gated_persondays(df, ["d1", "d2"], "flag", no_code)
     expected = [np.nan,  # missing flag, no cells: NOT reported -> NaN
                 5.0,     # missing flag, reported days: served as reported
-                0.0,     # "No", cells present: the WB replace -> 0
-                0.0,     # "No", no cells: a genuine reported zero
+                5.0,     # "No", cells present: reported days win (rule (c))
+                0.0,     # "No", no cells: the gate's zero
                 2.0,     # "Yes": served as reported
                 np.nan]  # "Yes" but no cells: not reported
     assert got.tolist() == pytest.approx(expected, nan_ok=True)
+    mds = "::plot_labor::member-day-sum"
+    assert keys.tolist()[1:5] == [mds, "::plot_labor::gate-overruled+" + mds,
+                                  "::plot_labor::gate-zero", mds]
+    assert keys.iloc[[0, 5]].isna().all()
 
 
 def test_missing_flag_column_values_from_stata_floats(uganda_module):
     """The raw .dta flags arrive as float64 with NaN; the cast to Int64 is
-    what turned a NaN into <NA>.  Same answer either way."""
+    what turned a NaN into <NA>.  A NaN flag over a blank cell stays NaN."""
     df = pd.DataFrame({"flag": pd.Series([np.nan, 2.0, 1.0], dtype="float64"),
-                       "d": [3.0, 3.0, 3.0]})
-    got = uganda_module._labor_persondays(df, ["d"], "flag", 2)
-    assert got.tolist() == [3.0, 0.0, 3.0]
+                       "d": [np.nan, np.nan, 3.0]})
+    got, _ = uganda_module._gated_persondays(df, ["d"], "flag", 2)
+    assert got.tolist() == pytest.approx([np.nan, 0.0, 3.0], nan_ok=True)
 
 
 # ---------------------------------------------------------------------------
@@ -128,8 +137,11 @@ def test_builder_serves_no_fabricated_zero(uganda_module):
     expected = {
         ("2009-10", hh1, f"{hh1}-1-2", "family", "A"): 12.0,
         ("2009-10", hh1, f"{hh1}-1-2", "hired", "A"): 3.0,
-        ("2009-10", hh1, f"{hh1}-1-3", "family", "A"): 0.0,
-        ("2009-10", hh1, f"{hh1}-1-3", "hired", "A"): 0.0,
+        # GH #2115, rulings A1 (c) (2026-12-19) and Q1 (b) (2026-12-20): a
+        # "No" no longer wins over reported days, on the hire question (4
+        # days, was 0.0) or the family worker count (5 days, was 0.0).
+        ("2009-10", hh1, f"{hh1}-1-3", "family", "A"): 5.0,
+        ("2009-10", hh1, f"{hh1}-1-3", "hired", "A"): 4.0,
         ("2009-10", hh1, f"{hh1}-1-4", "family", "A"): 7.0,
         ("2009-10", hh1, f"{hh1}-1-4", "hired", "A"): 3.0,
     }
@@ -145,6 +157,17 @@ def test_builder_serves_no_fabricated_zero(uganda_module):
     # by test_wage_only_hired_rows_are_served below.
     assert df["PersonDays"].notna().all()
     assert df.loc[("2009-10", hh1, f"{hh1}-1-4", "hired", "A"), "Wage"] == 900.0
+    keys = {k: v for k, v in df["Derivation"].dropna().items()}
+    # 2009-10's family question has one day cell (q39): never a sum.
+    mds = "::plot_labor::member-day-sum"
+    assert keys == {
+        ("2009-10", hh1, f"{hh1}-1-2", "hired", "A"): mds,
+        ("2009-10", hh1, f"{hh1}-1-3", "family", "A"): "::plot_labor::gate-overruled",
+        ("2009-10", hh1, f"{hh1}-1-3", "hired", "A"): "::plot_labor::gate-overruled+" + mds,
+        ("2009-10", hh1, f"{hh1}-1-4", "hired", "A"): mds,
+        ("2009-10", hh2, "unknown_plot", "family", "A"): "::plot_labor::gate-zero",
+        ("2009-10", hh2, "unknown_plot", "hired", "A"): "::plot_labor::gate-zero",
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -193,11 +216,15 @@ def test_wage_only_hired_rows_are_served(uganda_module):
         r = row(plot, "hired")
         assert pd.isna(r["PersonDays"]), (plot, r["PersonDays"])
         assert r["Wage"] == wage, (plot, r["Wage"])
-    # "No" + wage: the gate zeroes the days and the wage is served beside them
-    # (served before this change too; Malawi would serve it as well).
-    for plot, wage in ((4, 7000.0), (5, 8000.0)):
+    # "No" + wage: the wage is served (served before this change too; Malawi
+    # would serve it as well).  Since GH #2115 (ruling A1 (c)) the gate fills
+    # 0 days only where every day cell is blank (plot 5); plot 4's reported
+    # 4 days win over its "No" (served 0 before) and the row is keyed.
+    for plot, days, wage, key in ((4, 4.0, 7000.0, "::plot_labor::gate-overruled+::plot_labor::member-day-sum"),
+                                  (5, 0.0, 8000.0, "::plot_labor::gate-zero")):
         r = row(plot, "hired")
-        assert r["PersonDays"] == 0.0 and r["Wage"] == wage, (plot, r.tolist())
+        assert r["PersonDays"] == days and r["Wage"] == wage, (plot, r.tolist())
+        assert r["Derivation"] == key, (plot, r.tolist())
     # Neither days nor wage: not served.
     assert (f"{hh}-1-6", "hired") not in served
     assert (f"{hh}-1-7", "hired") not in served
@@ -292,7 +319,7 @@ def test_every_reported_hired_wage_is_served(uganda_module, t):
     got_nan_days = {(k[1], norm(k[2]), k[3], k[4])
                     for k in hired.index[hired["PersonDays"].isna()]}
 
-    # Independent of _labor_persondays: raw float flag, raw day cells, raw wage.
+    # Independent of _gated_persondays: raw float flag, raw day cells, raw wage.
     expected_wage, raw_rows = {}, {}
     for season, df in raw.items():
         cm = colmap[season]

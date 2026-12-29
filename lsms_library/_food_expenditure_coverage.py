@@ -302,9 +302,9 @@ def _purchase_counts(original, valued=None):
             dtype=float, na_value=np.nan)
         gap_levels = list(valued.attrs["valuation_purchase_gaps"]["levels"])
         # Ruling R11: gaps left blank because Site Q flags their quantity,
-        # in either tail.  Counted here as well, per tail, so Feature keeps
-        # them.
-        from .transformations import PURCHASE_GAP_WITHHELD
+        # in either tail, and gaps in a unit recorded only as "other" (issue
+        # 2457).  Counted here as well, per reason, so Feature keeps them.
+        from .transformations import PURCHASE_GAP_WITHHELD, VALUATION_CATCH_ALL
         reasons = (valued["valuation_withheld"].to_numpy(dtype=object, na_value=None)
                    if "valuation_withheld" in valued.columns
                    else np.full(len(valued), None, dtype=object))
@@ -379,7 +379,7 @@ def _purchase_counts(original, valued=None):
                                   if filled.any() and "Derivation" in original else {}),
                 "remaining_gaps": int(remaining.sum()),
                 **{"withheld_" + r: int((gap & (reasons[buyers] == r)).sum())
-                   for r in PURCHASE_GAP_WITHHELD.values()},
+                   for r in (*PURCHASE_GAP_WITHHELD.values(), VALUATION_CATCH_ALL)},
                 "households_with_payment_and_gap": int((with_money & with_remaining).sum()),
                 "households_completed": int((with_money & with_gaps & ~with_remaining).sum()),
                 "households_with_gap_and_no_payment": int((with_remaining & ~with_money).sum()),
@@ -402,6 +402,13 @@ def _count_coverage(original, valued, sources):
         return {}
     t = original.index.get_level_values("t")
     s = original.index.get_level_values("s")
+    # Ruling Q-2084r: own_price / median_price leave a candidate blank when
+    # Site Q flags its own quantity.  Counted per tail, only when one of
+    # those rungs ran, so every other call returns the record it did.
+    held = None
+    if valued is not None and "valuation_withheld_candidates" in valued.attrs:
+        from .transformations import PURCHASE_GAP_WITHHELD
+        held = valued["valuation_withheld"].to_numpy(dtype=object, na_value=None)
     reviewed_roles = {role for cell in sources.values() for role in cell}
     seen = set(t[s.isin(("purchased", *sorted(reviewed_roles)))].unique())
     counts = {}
@@ -441,6 +448,12 @@ def _count_coverage(original, valued, sources):
                 "imputed_from_input_zero": int((imputed & zero).sum()),
                 "remaining_unvalued": int(remaining.sum()),
             }
+            if held is not None:
+                # Rows of the role the rule left blank; a blank one is also
+                # in remaining_unvalued, and an input zero is not.
+                roles[role].update({
+                    "withheld_" + r: int((held[rows] == r).sum())
+                    for r in PURCHASE_GAP_WITHHELD.values()})
         counts[wave] = {"roles": roles}
     return counts
 
@@ -587,6 +600,12 @@ def purchase_gap_inputs(wave=None) -> pd.DataFrame:
     ``food_expenditures(valuation='purchase_gap_median')``; it is empty
     before.  Household ids are the SERVED ids, already walked, so the frame
     is flagged ``id_converted`` and keeps ``i`` out of its index.
+
+    Amounts are for the recorded period, before any ``period='year'``
+    conversion.  After such a call they are therefore smaller than the yearly
+    ``Filled_*`` columns of the served table.  They stay as recorded because
+    this frame shows how each row was filled, and only the recorded amount is
+    the row's quantity times the donors' median price.
     """
     frames = [f for (_, w), f in sorted(_PURCHASE_GAP_FILLS.items())
               if wave is None or str(w) == str(wave)]

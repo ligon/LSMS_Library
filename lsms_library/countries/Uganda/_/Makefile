@@ -110,6 +110,13 @@ crop_production_parquet := $(crop_production:.py=.parquet)
 .PHONY: crop_production
 crop_production: $(crop_production_parquet)
 
+# GH #2293: as crop_production, the Country assembles the waves.
+plantings = $(shell find $(rounds) -name plantings.py)
+plantings_parquet := $(plantings:.py=.parquet)
+
+.PHONY: plantings
+plantings: $(plantings_parquet)
+
 plot_inputs = $(shell find $(rounds) -name plot_inputs.py)
 plot_inputs_parquet := $(plot_inputs:.py=.parquet)
 

@@ -1,0 +1,6 @@
+2019-20 relation codes {'SON/DAUGHTER': 2298, 'HEAD': 1183, 'SPOUSE': 814}
+2019-20 {'split': 206, 'linked is the first cover row': 198, 'a household whose head was member 1 exists': 181, 'linked is it': 181, 'member 1 seen': 188, 'linked holds member 1': 186, 'one household': 701, 'member 1 elsewhere, in the family': 2}
+   linked differs from head-tracked choice 0 []
+2020-21 relation codes {'SON/DAUGHTER': 10593, 'head': 4709, 'spouse': 3132}
+2020-21 {'split': 835, 'linked is the first cover row': 835, 'a household whose head was member 1 exists': 745, 'linked is it': 744, 'member 1 seen': 771, 'linked holds member 1': 770, 'one household': 2207, 'member 1 elsewhere, in the family': 1}
+   linked differs from head-tracked choice 1 [('2450-001', '2446-001-03', ['2450-001-01'])]

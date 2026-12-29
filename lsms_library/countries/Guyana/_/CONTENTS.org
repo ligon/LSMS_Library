@@ -13,8 +13,8 @@ the *two-level* =(ED, SN)=.  =SN= is the ED sample-segment serial — spelled
 
 | ED | SN  | Region | Sector | households |
 |----+-----+--------+--------+------------|
-|  5 | 194 |      4 | urban  |         12 |
-|  5 | 702 |     10 | rural  |         12 |
+|  5 | 194 |      4 | rural  |         12 |
+|  5 | 702 |     10 | urban  |         12 |
 
 Those are two different enumeration districts that happen to share the number 5.
 
@@ -76,6 +76,46 @@ section below), which the microdata independently corroborates:
 - *Not* reconciled: ¶38's "154 EDs".  The microdata has 130 distinct =ED=
   numbers and 168 distinct =(ED, SN)= segments; =WEIGHTID.dta= has 126 EDs and
   152 segments.  None of those is 154.  Left open.
+
+* Residence sector in 1992
+
+*Inference.*  The cover file =COVERN.dta= records =SECTOR= without value
+labels.  We read 1 as Rural and 2 as Urban.  The earlier GH #323 check
+established that each segment had one sector code.  Its examples and the
+library's earlier lookup used the opposite names for those codes.
+
+The expenditure file =CONKM03.dta= labels =urban= as “1-YES 0-NO”.
+Joining =(ED, SN, HH)= to =(ed_dvsn, ed_smpl, smpl_hh)= gives 1,762
+one-to-one matches.  Avoid =CONKM03.newid=, which disagrees with its
+own three fields on 240 of 1,816 records.
+
+| Cover code | Inferred label | urban = 0 | urban = 1 | No expenditure match |
+|------------+----------------+-----------+-----------+----------------------|
+|          1 | Rural          |     1,121 |         0 |                   32 |
+|          2 | Urban          |         0 |       641 |                   13 |
+
+All 45 unmatched covers have a sector answer.  Of these, 28 also have a
+consistent =FERTWNN.URBAN= value.  For another 12 a household in the same
+segment has a consistent binary answer.  The last five lack either check
+and have only the sector copies and stratum grouping as corroboration.
+Neither binary field enters the build.  The =cover_sector= table in
+=_/categorical_mapping.org= decodes every cover in both =sample= and
+=cluster_features=.  The source codes remain available through
+=ll.Country("Guyana")["1992"].sources.read("COVERN.dta", columns=["ED", "SN", "HH", "SECTOR"])=.
+
+One cover's sector and the expenditure indicator agree on Urban while
+the stratum grouping and fertility indicator suggest Rural.  In a
+different household the roster and several other copies disagree with
+the cover.  Both binary indicators support that cover.  We retain the
+recorded =STNO= separately and use the cover sector in both cases.
+
+The corrected labels give 1,153 rural households in 106 segments and
+654 urban households in 62 segments.  Weighting each roster member by
+the household weight where available gives 68.34% rural, close to the
+67.8% implied by paragraph 30 of the Basic Information Document below.
+This is a check on the interpretation.  The wave is one HIES subround,
+and 23 households lack weights.  Summaries grouped by =Rural= or
+=market='Rural'= exchange groups.  Other columns and weights are unchanged.
 
 * Declared aggregation / drop policies
 
@@ -158,17 +198,13 @@ with 100% value agreement.
   available (see the gaps table below).  Recorded rather than guessed.  It
   affects ~7% of asset households and is *identical before and after* the #323
   fix — that fix changed only which rows fall in each group, not the reducer.
-- *"Makefile not found ... Unable to generate required data" is EXPECTED here,
-  and is not a failure.*  Guyana declares two =materialize: make= tables
-  (=assets=, =interview_date=) but ships *no* =_/Makefile=.
-  =Country.run_make_target= warns and returns an empty frame when the country
-  Makefile is missing; the dynamic script dispatch then builds both tables
-  anyway — =_/assets.py= at the country level and =1992/_/interview_date.py= at
-  the wave level.  Observed on every cold build, on =development= as well as
-  after the GH #323 fix, with the correct row counts delivered both times
-  (=interview_date= 1,502 before / 1,807 after).  Do not chase it as a
-  regression; if it is ever worth silencing, that is a framework question, not
-  a Guyana one.
+- *The two scripts have different scopes.*  Guyana declares two
+  =materialize: make= tables but ships no =_/Makefile=. At #323, cold
+  builds warned about that missing file even when the scripts succeeded
+  (=interview_date= 1,502 before the fix and 1,807 after). Since #2625
+  the Country loader can try the wave script =1992/_/interview_date.py=
+  without the premature warning. The change to that probe does not
+  cover the country script =_/assets.py=.
 - =EDUCN.dta= has 7,691 rows but =HS= (highest school) is NaN for 3,058 of them;
   those rows carry no education value and do not survive into
   =individual_education= (hence 4,633, not 7,691).  This is unrelated to #323.
@@ -659,3 +695,38 @@ triage's candidate `DRBLS.dta` is the **durable-goods inventory** (item/year-
 acquired/value triplets), already covered by `assets` — not shocks. The
 closest signals (HEALTHN illness; HHCHAR other-income recall) are not shocks.
 `shocks` is therefore not implementable. Tracked in GitHub issue #352.
+
+* 2026-12-21 -- Code-shaped values decoded under GH #2161
+
+Maintainer ruling, 2026-12-21: every non-age value of the #1983 tier-B
+queue (=.coder/ledger/1983-missing-codes-census/tierb_queue.json=) is
+missing, with the evidence "maintainer ruling 2026-12-21 (#2161),
+code-shaped value per the #1983 census".  Ages of 97-99 are excluded and
+stay served.  Decoded at the read, tier B, in this country's first curated
+file (=_/missing_codes.yml=):
+
+| source file | variable | code | served as | wave | cells |
+|-
+| =1992/Data/DRBLS.dta= | =vali12= | 999 | =assets.Value= | 1992 | 1 |
+| =1992/Data/DRBLS.dta= | =vali25= | 9,999 | =assets.Value= | 1992 | 1 |
+
+- =_/assets.py= reads one =itemNN= / =valiNN= pair per durable block and
+  sums duplicate items per household with =min_count=1=.  Each code is the
+  only value of its item for its household, so the decode serves NA, not a
+  smaller total.  Measured at head (ledger
+  =sweep-missing-code-decisions-20261221=).
+- The 1992 roster age of 99 (rank 121) is an age and is not decided.
+
+* 1992 household stratum numbers (GH #1577)
+
+=COVERN.dta= gives an unlabelled integer =STNO= (“Stratum Number”) for
+every household.  The outer join to =WEIGHT.dta= promotes the column
+to floating point.  The resulting =sample().strata= strings run from
+=1.0= to =16.0= and preserve all 1,807 codes by =(ED, SN, HH)=,
+including the 23 households without a weight.
+
+Four of the 168 =(ED, SN)= segments contain multiple stratum numbers,
+covering 47 households.  These differ from the three segments with
+multiple regions discussed above.  The code belongs to the household.
+The 16 occupied codes alone do not establish a crosswalk to the
+allocation in Table 1 or a meaning for the =SECTOR= codes.

@@ -69,8 +69,10 @@ def test_roster_build_from_invented_stata(wave_name, tmp_path, monkeypatch, requ
 def test_declared_four_age_components_and_nominal_reference(wave_name, nominal_year):
     wave = Country("Uganda", preload_panel_ids=False)[wave_name]
     spec = wave.resources["household_roster"]
-    plan = wave.column_mapping("household_roster", spec)
-    fields, formatter = plan[spec["file"]]["myvars"]["Age"]
+    # 2011-12 and 2013-14 merge the visit year onto the people for babies with no age.
+    people = spec.get("df_people", spec)
+    plan = wave.column_mapping("df_people" if "dfs" in spec else "household_roster", people)
+    fields, formatter = plan[people["file"]]["myvars"]["Age"]
     assert fields == ["h2q8", "h2q9a", "h2q9b", "h2q9c"]
     raw = [
         (120.9, 30.9, "February", 2000.9), (0, 99, "dk", 9999),
@@ -88,7 +90,10 @@ def test_declared_four_age_components_and_nominal_reference(wave_name, nominal_y
     # An unrelated clock column already present does not become a reference.
     clock = pd.Series([pd.Timestamp(f"{nominal_year + 1}-04-05")] * len(raw), name="Int_t")
     simple_frame = pd.DataFrame({"Age": cleaned, "Int_t": clock.copy()})
-    result = plan["df_edit"](simple_frame)
+    if "dfs" in spec:
+        # Nor does the visit year, for anyone but a baby born in it.
+        simple_frame["VisitYear"] = nominal_year + 1
+    result = wave.formatting_functions["household_roster"](simple_frame)
     ages = result["Age"].tolist()
     assert ages[:5] == [120, 0, nominal_year - 2000, nominal_year - 2000, nominal_year - 2000]
     assert pd.isna(ages[5]) and ages[6] == 22

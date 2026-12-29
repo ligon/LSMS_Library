@@ -770,3 +770,44 @@ def test_handoff_removed_mid_request_rebuilds_through_make(nigeria, monkeypatch)
     assert nigeria.runs() == [W1, W1]           # the proof's run, then Make's
     assert nigeria.coverage() == [PH]
     assert not nigeria.handoffs()
+
+
+@pytest.mark.parametrize("peer", ["unmarked", "foreign", "removed"])
+def test_public_change_after_make_cannot_displace_a_retained_visit(
+        nigeria, monkeypatch, peer):
+    """The shared W1 proof still applies if a peer changes its public path."""
+    nigeria.survey(missing=(W2,))
+    nigeria.repo('no_repo')
+    public = nigeria.data / 'Nigeria' / W1 / '_' / 'housing.parquet'
+    original = subprocess.run
+    intervened = False
+
+    def run(argv, *args, **kwargs):
+        nonlocal intervened
+        result = original(argv, *args, **kwargs)
+        if (not intervened and str(argv[0]) == 'make' and '-n' not in argv
+                and str(argv[-1]) == str(public)):
+            held = C._PROVEN_WAVE_OUTPUTS.get()[('Nigeria', 'housing', str(public.absolute()))]
+            assert public.is_file() and held.is_file()
+            if peer == 'removed':
+                public.rename(public.with_name('moved.parquet'))
+            else:
+                unrelated = pd.DataFrame({
+                    't': [PP], 'i': [format_id(HOUSEHOLDS[0])],
+                    'Floor': ['unrelated'], 'Roof': ['unrelated'],
+                }).set_index(['t', 'i'])
+                tag = 'foreign' if peer == 'foreign' else None
+                L.to_parquet(unrelated, public, absolute_path=True, cache_hash=tag)
+                assert not os.path.samefile(held, public)
+                assert L.read_parquet_cache_hash(public) == tag
+            intervened = True
+        return result
+
+    monkeypatch.setattr(subprocess, 'run', run)
+    both = nigeria.request([PP, PH])
+    assert intervened
+    pd.testing.assert_frame_equal(served(both), oracle())
+    assert nigeria.runs() == [W1]
+    assert nigeria.coverage() == [PP, PH] and not nigeria.handoffs()
+    assert nigeria.request([PP]).empty
+    pd.testing.assert_frame_equal(served(nigeria.request([PH])), oracle())

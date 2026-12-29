@@ -4,9 +4,10 @@ Two "nationally representative" surveys can represent different populations.
 The library now says so, per `(country, wave)`, and carries the record with the
 data.
 
-`Liberia/2018-19` is the **National Household Forest Survey**: 32 clusters,
-98.8% rural, target population *forest-proximate communities*, in a ~50%-urban
-country. It flowed into every cross-country `Feature()` call beside 33
+`Liberia/2018-19` is the **National Household Forest Survey**. It covered
+250 enumeration areas in *forest-proximate communities*. Of the 2,986
+households interviewed, 2,950 (98.8%) were rural in a ~50%-urban country.
+It flowed into every cross-country `Feature()` call beside 33
 general-purpose surveys. `Liberia/_/CONTENTS.org` already described the problem
 correctly, in plain English, for months. It changed nothing — **prose in a
 `CONTENTS.org` is not enforcement.**

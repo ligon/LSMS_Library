@@ -4,18 +4,24 @@ Country: Tanzania
 Logical Table Waves:
   household_geovariables: ['2008-09', '2010-11', '2012-13']
   plot_geovariables: ['2008-09', '2010-11', '2012-13']
+  # GH #2276. The first round has no remittances section.
+  private_transfers: ['2010-11', '2012-13', '2014-15', '2019-20', '2020-21']
+  # GH #2290: 2008-09 is the first round, so it has no earlier location to compare with.
+  household_residence: ['2010-11', '2012-13', '2014-15', '2019-20', '2020-21']
+  # GH #2212: of the rounds in 2008-15, only round 4 has a released aggregate.
+  consumption: ['2014-15', '2019-20', '2020-21']
 
-# The ordinary crop route has one reviewed Python recipe per modern
-# physical Wave. The shared 2008-15 folder does not produce this table.
+# The ordinary crop route has one reviewed Python recipe per physical Wave.
+# GH #2097: the shared 2008-15 folder produces crop_production too (one
+# script, four rounds), so all three leaves are owned and pinned, with no
+# absent alias and no old-answer compiler (as plot_features).
 Independent Wave Leaves:
   crop_production:
-    absent_alias_groups:
-      "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]
-    old_answer_compiler: "21016e761d123c3388abfab8c90a41aafdf781059784ea97fb8365bf71d4c546"
     make: "8f1de8bc11af3041210dc83c4f3694c5bcf9df2cc656cd93b94484b058caf150"
     scripts:
-      "2019-20": "c2cbd8cad4b4e1e2e2fb233e83eb99295a12d61c0b7ce38e7f97f78f7387ac14"
-      "2020-21": "08532d5bbe473aaca432845f0062a0e0bd2b68e14ce5b3ab6ca4b7ce09b53f29"
+      "2008-15": "acb8e5d62c7bb86ba7637c91ebbb0a7944416c7bcf1eef96392244f14b03994e"
+      "2019-20": "3f7c896377b02ea73ecbd22e84ac12ade96c22e06818548f1d267b7e90247e1e"
+      "2020-21": "621df44758796e954ffb6afe2117d1f0c8a76e8e7febe45d9a6cf9af9c9c9efa"
   # GH #1831: only the two modern leaves produce livestock. A reviewed
   # no-producer UPD alias is neutral only alongside an owned positive leaf.
   livestock:
@@ -25,29 +31,30 @@ Independent Wave Leaves:
     scripts:
       "2019-20": "3a954b15332f2518cf5b2e384fd11b1bfa2c5f9f0f1721c1a5523feb9edbe9e7"
       "2020-21": "0a5e4be93206d7606d1f1f90de570d09e68dc2d6821b96cb430cb092af7af8f3"
-  # GH #1831: only admitted modern plot leaves can produce. A reviewed UPD
-  # absence is neutral only for mixed ordinary publication with their rows.
+  # As for crop_production, one plot_inputs script owns four logical
+  # visits. A narrow call cannot replace a verified wider country file.
   plot_inputs:
-    absent_alias_groups:
-      "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]
     make: "8f1de8bc11af3041210dc83c4f3694c5bcf9df2cc656cd93b94484b058caf150"
     scripts:
-      "2019-20": "d710f49fd72c9f417057c234352dcdd98c17196923d5ffdfa6ac59ca0eafdcfd"
-      "2020-21": "ec2adefc84e4e7b7a77497a709604d39fbbc154837333481bac4c2702a50d1a9"
+      "2008-15": "40aeabcb957e5cdbb36078e7fe6165367b3fb0b3f94d589d0e4e85dd9363d5c7"
+      "2019-20": "b26ec99b79e1655f04c2b091abc617bbce5bd8d0c984b5866e621c7dc2c2a070"
+      "2020-21": "b7ea3c0eb49e0574ff170cd9b7ea29ab10408fbf97fbfb024ad608ea27f34db9"
+  # GH #2097, #1831. All three folders now own a labor producer.
   plot_labor:
-    absent_alias_groups:
-      "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]
     make: "8f1de8bc11af3041210dc83c4f3694c5bcf9df2cc656cd93b94484b058caf150"
     scripts:
-      "2019-20": "5df7bf1d19e70ec3ac25ba7310cf98a5e9341b59e0f90358e6933a930a63e2d4"
-      "2020-21": "440d9791a839f071868750a614bc15204c4d0b587e3959b35e9349dc543eaf62"
+      "2008-15": "b3ff16b936ecfaa85c6c77efb5aceef82b3dad9ff8ba3e788de5678b25875c5a"
+      "2019-20": "216a5d5b26b45b0f145441a181e23f915e551a5fd4be3721cf9bc01836d58ef7"
+      "2020-21": "1653dedef6719f8aa5000fad728f4601af4f4ad445c67e55b8e382b58d3a0ff1"
+  # GH #2097: every physical folder produces plot_features, 2008-15 included
+  # (one script, four NPS rounds).  All three leaves are owned, so a narrower
+  # request cannot replace a wider country file (#1831).
   plot_features:
-    absent_alias_groups:
-      "2008-15": ["2008-09", "2010-11", "2012-13", "2014-15"]
     make: "8f1de8bc11af3041210dc83c4f3694c5bcf9df2cc656cd93b94484b058caf150"
     scripts:
-      "2019-20": "da0c5d34d9657c34f467bc5209ec00355f8efb5aaaae429c37fc8246d339e0db"
-      "2020-21": "d7d44ca013c31a9ceb853e6cc900f3d163b9fdef99f6d7ee1676f0e20c0682a8"
+      "2008-15": "92e8a9b4925a618e07eab9cfaae89b303fd1a106e7b6852da4a9acc35513da11"
+      "2019-20": "7355b5164a853e93a881cf8d6b1573fa09b0ca9449dc50dfa424407210dff472"
+      "2020-21": "8f7b2dbc9feaf98e8263774b83219ed7bd221c0402e29b579e8c7a31e742784e"
 
 Data Scheme:
   sample:
@@ -74,6 +81,24 @@ Data Scheme:
     DistanceToDistrictHeadquarters: float
     HouseholdElevation: float
     HouseholdSlope: float
+    materialize: make
+
+  household_residence:
+    # GH #2290: is the household recorded where it was in the previous round of its
+    # sample (BaselineWave), and which region and district does it live in now?  One row
+    # per interviewed household from the second round on.  _/tanzania_residence.py holds
+    # the rule.  `v` is the SAMPLING cluster and is not joined.  ResidenceRegion /
+    # ResidenceDistrict are the household's own current place; cluster_features' Region /
+    # District describe the sampled cluster.  No ward is served (ruling 16 of 2026-12-23).
+    index: (t, i)
+    Arm: str
+    BaselineWave: {type: str, optional: true}      # blank: new sample
+    HouseholdStatus: str
+    ResidenceStatus: str
+    ResidenceBasis: str
+    ResidenceRegion: {type: str, optional: true}   # old address withheld in 2019-20 and 2020-21
+    ResidenceDistrict: {type: str, optional: true}
+    BaselineDistance: {type: str, optional: true}  # 2010-11 only
     materialize: make
 
   plot_geovariables:
@@ -134,6 +159,143 @@ Data Scheme:
     Generation: int
     Distance: int
     Affinity: str
+
+  employment_screens:
+    # GH #2275. Preserve the released Section E (UPD) and E1/E2 questions.
+    index: (t, i, pid)
+    OnRoster: bool
+    SectionPresent: bool
+    TZ_he_01: {type: int, optional: true}
+    TZ_he_02: {type: int, optional: true}
+    TZ_he_04: {type: int, optional: true}
+    TZ_he_05: {type: int, optional: true}
+    TZ_he_06: {type: int, optional: true}
+    TZ_he_07: {type: int, optional: true}
+    TZ_he_08: {type: int, optional: true}
+    TZ_he_09: {type: int, optional: true}
+    TZ_he_10: {type: int, optional: true}
+    TZ_he_11: {type: int, optional: true}
+    TZ_he_12: {type: int, optional: true}
+    TZ_he_15: {type: int, optional: true}
+    TZ_he_17: {type: int, optional: true}
+    TZ_he_18: {type: int, optional: true}
+    TZ_he_19: {type: int, optional: true}
+    TZ_he_20: {type: int, optional: true}
+    TZ_he_21: {type: int, optional: true}
+    TZ_he_22: {type: int, optional: true}
+    TZ_he_23: {type: int, optional: true}
+    TZ_he_24: {type: int, optional: true}
+    TZ_he_25: {type: int, optional: true}
+    TZ_he_26: {type: int, optional: true}
+    TZ_he_30: {type: int, optional: true}
+    TZ_he_31: {type: int, optional: true}
+    TZ_he_33: {type: int, optional: true}
+    TZ_he_34: {type: int, optional: true}
+    TZ_he_36_1: {type: int, optional: true}
+    TZ_he_36_2: {type: int, optional: true}
+    TZ_he_37: {type: int, optional: true}
+    TZ_he_38: {type: int, optional: true}
+    TZ_he_39: {type: int, optional: true}
+    TZ_he_46: {type: int, optional: true}
+    TZ_he_49: {type: int, optional: true}
+    TZ_he_61: {type: int, optional: true}
+    TZ_he_62: {type: int, optional: true}
+    TZ_he_68: {type: int, optional: true}
+    TZ_he_71: {type: int, optional: true}
+    TZ_he_82: {type: int, optional: true}
+    TZ_he_83: {type: int, optional: true}
+    TZ_he_91: {type: int, optional: true}
+    TZ_he_92: {type: int, optional: true}
+    TZ_he_112: {type: int, optional: true}
+    TZ_he_113: {type: int, optional: true}
+    TZ_he_115: {type: int, optional: true}
+    TZ_he_116: {type: int, optional: true}
+    TZ_he_118: {type: int, optional: true}
+    TZ_he_119: {type: int, optional: true}
+    TZ_he_120: {type: int, optional: true}
+    TZ_he_121: {type: int, optional: true}
+    TZ_he_126: {type: int, optional: true}
+    TZ_he_127: {type: int, optional: true}
+    TZ_he_130: {type: int, optional: true}
+    TZ_hh_e01_1: {type: int, optional: true}
+    TZ_hh_e01: {type: int, optional: true}
+    TZ_hh_e03: {type: int, optional: true}
+    TZ_hh_e05: {type: int, optional: true}
+    TZ_hh_e06a: {type: int, optional: true}
+    TZ_hh_e07: {type: int, optional: true}
+    TZ_hh_e09: {type: int, optional: true}
+    TZ_hh_e10: {type: int, optional: true}
+    TZ_hh_e11: {type: int, optional: true}
+    TZ_hh_e12: {type: int, optional: true}
+    TZ_hh_e12a: {type: int, optional: true}
+    TZ_hh_e13: {type: int, optional: true}
+    TZ_hh_e15: {type: int, optional: true}
+    TZ_hh_e16: {type: int, optional: true}
+    TZ_hh_e17: {type: int, optional: true}
+    TZ_hh_e18: {type: int, optional: true}
+    TZ_hh_e19: {type: int, optional: true}
+    TZ_hh_e20: {type: int, optional: true}
+    TZ_hh_e22: {type: int, optional: true}
+    TZ_hh_e25: {type: int, optional: true}
+    TZ_hh_e26: {type: int, optional: true}
+    TZ_hh_e28: {type: int, optional: true}
+    TZ_hh_e33: {type: int, optional: true}
+    TZ_hh_e36: {type: int, optional: true}
+    TZ_hh_e45: {type: int, optional: true}
+    TZ_hh_e49: {type: int, optional: true}
+    TZ_hh_e52: {type: int, optional: true}
+    TZ_hh_e58: {type: int, optional: true}
+    TZ_hh_e59: {type: int, optional: true}
+    TZ_hh_e201_1: {type: int, optional: true}
+    TZ_hh_e201: {type: int, optional: true}
+    TZ_hh_e203: {type: int, optional: true}
+    TZ_hh_e204: {type: int, optional: true}
+    TZ_hh_e205: {type: int, optional: true}
+    TZ_hh_e206: {type: int, optional: true}
+    materialize: make
+
+  labor:
+    # GH #2275. Section E wage jobs. See CONTENTS.org for timing and
+    # self-employment. The TZS amounts retain the native labor contract.
+    index: (t, i, pid, job)
+    JobWindow: str
+    JobScreen: str
+    WorkLast7Days: str
+    WorkLast12Months: {type: str, optional: true}  # UPD only
+    JobCheckCode: {type: int, optional: true}
+    SameJob: {type: str, optional: true}
+    ScreenOnly: bool
+    ScreenConflict: bool
+    EmploymentStatus: str
+    EmploymentStatusCode: {type: int, optional: true}
+    Position: {type: str, optional: true}
+    EmployerTypeCode: int
+    EmployerType: str
+    PayScreen: str
+    OtherPayScreen: str
+    # Every 2019-20 wage job has a positive payment screen.
+    NoPayReasonCode: {type: int, optional: true}
+    NoPayReason: {type: str, optional: true}
+    PayConflict: bool
+    OtherPayConflict: bool
+    # The first round records only hours last week.
+    MonthsPerYear: {type: float, optional: true}
+    WeeksPerMonth: {type: float, optional: true}
+    HoursPerWeek: {type: float, optional: true}
+    HoursLastWeek: float
+    Currency: str
+    EarningsBasis: str
+    Earnings: float
+    EarningsResponse: str
+    EarningsUnitCode: int
+    EarningsUnit: str
+    OtherPay: float
+    OtherPayResponse: str
+    OtherPayUnitCode: int
+    OtherPayUnit: str
+    SelfEmploymentPay: {type: float, optional: true}
+    SelfEmploymentOtherPay: {type: float, optional: true}
+    materialize: make
 
   individual_education:
     index: (t, i, pid)
@@ -209,6 +371,17 @@ Data Scheme:
     index: (t, i)
     Int_t: datetime
 
+  # GH #2212: the household consumption aggregates released with the survey,
+  # served long (lsms_library/consumption.py).  2014-15 onward; the two samples of 2014-15
+  # define the total differently: 2008-15/_/consumption.py.
+  consumption:
+    index: (t, i, Component, Basis, Variable)
+    Consumption: float
+    HouseholdSize: float
+    Period: {type: str, optional: true}
+    Prices: {type: str, optional: true}
+    PriceBase: {type: str, optional: true}
+
   food_acquired:
     # Canonical post-2026-05-05 (GH #169): s axis carries acquisition
     # source (purchased / produced / inkind).  Wave-level food_acquired.py
@@ -233,14 +406,62 @@ Data Scheme:
     Roof: str
     Floor: str
 
+  private_transfers:
+    # GH #2276. Section Q. In 2010-11 domestic cash and goods share a
+    # direct value. The two foreign questions have independent gates.
+    index: (t, i, asked, transfer_obs)
+    Received: bool
+    Response: str
+    Cash: float
+    InKind: float
+    Combined: {type: float, optional: true, monetary: true}
+    AmountPeriod: str
+    Origin: str
+    OriginCode: int
+    OriginAmbiguous: bool
+    SenderRelationCode: int
+    InstitutionalSender: bool
+    Scope: str
+    Question: str
+    Repeated: bool
+    materialize: make
+
+  farm_participation:
+    # GH #2211 (rulings 2026-12-21, SkunkWorks/farm_participation.org): one
+    # row per household and filter question.  2008-15/_/farm_participation.py
+    # builds the four rounds and 2020-21/_/ round 5; the shared builder is
+    # lsms_library/farm_participation.py, the reviewed spine counts
+    # _/farm_participation_spine.json. The household filters cover rounds
+    # 1-5 including both samples in round 4. The other forms' own gates
+    # are separate in rounds 2-4. The 2019-20 form prints the filter page
+    # but the release holds no answers. This table omits ag2a_12, whose
+    # No means "no further plots". See CONTENTS.org, "farm_participation: the filter
+    # questions".  `v` is joined from sample() at read time.
+    index: (t, i, activity, reference, instrument, visit)
+    Response: str
+    Question: str
+    Retrospective: bool
+    Code:
+      type: str
+      optional: true
+    Season:
+      type: str
+      optional: true
+    Routing:
+      type: str
+      optional: true
+    materialize: make
+
   plot_features:
-    # Lasting plot characteristics (GH #167).  Cross-file merge of
-    # AG_SEC_02 (area) and AG_SEC_3A (soil/irrigation/tenure) per wave;
-    # only 2019-20 and 2020-21 are built.  2008-15 is deferred: the
-    # agriculture sections of its four rounds are held under
-    # 2008-15/Data/NPS-R1..R4/ but not wired.  GPS coordinates are
-    # redacted in the source.
-    index: (t, i, plot_id)
+    # Lasting plot characteristics (GH #167), one row per plot and season
+    # (GH #2097): `long rains` from the area roster and section 3A,
+    # `short rains` from section 3B and its roster.  2008-15/_/plot_features.py
+    # builds the four rounds from the original NPS releases (WB 76, 1050,
+    # 2252, 2862, with the Extended sample from 3455; tanzania_nps_plots.py);
+    # 2019-20 and 2020-21 merge AG_SEC_02 (area) with 3A and 3B.  Area sits
+    # once, on the season whose roster measured the plot.  GPS coordinates
+    # are redacted in the source.
+    index: (t, i, plot_id, season)
     Area: float
     AreaUnit: str
     # SelfReportedArea: farmer-estimated plot area (ha) from ag2a_04, kept
@@ -260,20 +481,71 @@ Data Scheme:
     Certificate: bool
     ErosionProtection: bool
     Fallow: bool
+    # Catalogue number and member of the row: keeps the 2014-15 Refresh
+    # (2862) and Extended (3455) samples apart under one `t`.
+    SourceMember: str
+    # The year of the short rains the row describes, as the household recorded
+    # it, not verified (GH #2284): short-rains rows of rounds 1-4 only.  NA
+    # where its answers conflict, and in 2019-20 and 2020-21 by ruling.
+    season_year:
+      type: int
+      optional: true
+    # GH #2427, long-rains rows only.  SeasonUse (ag3a_03): 2019-20 and
+    # 2020-21.  StillHeld (ag01_04) and NoLongerHeldReason (ag01_11): 2020-21
+    # only, asked of plots listed in an earlier interview; 2019-20 has no such
+    # question, and nothing is derived for it.
+    SeasonUse:
+      type: str
+      optional: true
+    StillHeld:
+      type: bool
+      optional: true
+    NoLongerHeldReason:
+      type: str
+      optional: true
+    materialize: make
+
+  plantings:
+    # NPS 4A and 4B crop rosters (GH #2575), including both 2014-15 samples.
+    # Coverage is a whole-plot answer plus a categorical fraction of this
+    # plot. Neither the size of the land parcel nor harvested acres supply
+    # a planting area. The two area fields are therefore always missing.
+    index: (t, i, plot_id, j, season, planting_obs)
+    PlotAreaPlanted: {type: float, optional: true}
+    AreaUnit: {type: str, optional: true}
+    CropCode: int
+    StandCode: int
+    Stand: str
+    intercropped: bool
+    EntirePlotCode: int
+    EntirePlot: bool
+    # Preserve the original answer even on the two unlabelled 0.25 lines.
+    ShareReported: float
+    ShareCode: int
+    ShareCategory: str
+    OffRoute: bool
+    ShareIssue: {type: str, optional: true}
+    SourceMember: str
+    season_year: {type: int, optional: true}
     materialize: make
 
   crop_production:
     # Item-level crop harvest (parity-loop GAP 1) at the native grain
-    # (t, i, plot_id, j, production_obs) -- one row per crop CODE recorded on
-    # a plot in one harvest module.  Stacks three harvest modules per wave:
-    # AG_SEC_4A (seasonal/annual), AG_SEC_6A (perennial fruit), AG_SEC_6B
-    # (perennial non-fruit/cash trees); reported sales, recorded per (hhid, crop
-    # code), each sale module to the harvest module it asks about (5A -> 4A,
-    # 7A -> 6A, 7B -> 6B): on the code's single plot of that module, keyed
-    # hh-crop-sale-single-row, and otherwise on ONE plot_id = 'Farm-level' row with
-    # no harvest Quantity and production_obs = 'reported:<sale module>:<crop code>'
-    # (GH #1457, _hh_crop_sales.py).  EXCLUDE plot_id == 'Farm-level' for plot-grain
-    # work; KEEP it for household or crop totals.
+    # (t, i, plot_id, j, season, production_obs) -- one row per crop CODE
+    # recorded on a plot in one harvest section.  Stacks four harvest sections
+    # per wave: AG_SEC_4A (long rains), 4B (short rains), 6A (fruit trees) and
+    # 6B (other permanent crops); `season` is `long rains`, `short rains` or
+    # `annual` (6A/6B, a 12-month recall), from the section, never from label
+    # text (GH #2097, ruling S2-Q1, #2107).  Reported sales, recorded per
+    # (hhid, crop code), each sale section to the harvest section it asks
+    # about (5A -> 4A, 5B -> 4B, 7A -> 6A, 7B -> 6B): on the code's single
+    # record of that section, keyed hh-crop-sale-single-row, and otherwise on
+    # ONE plot_id = 'Farm-level' row per sale record, with no harvest Quantity
+    # and production_obs = 'reported:<sale section>:<crop code>' (GH #1457).
+    # The original NPS releases repeat a (household, plot, section, code)
+    # record; every occurrence keeps its row, suffixed `/row:<n>` (GH #1198
+    # grammar).  EXCLUDE plot_id == 'Farm-level' for plot-grain work; KEEP it
+    # for household or crop totals.
     #   production_obs : the canonical native-observation coordinate
     #           (lsms_library/data_info.yml, GH #1198), here
     #           'reported:<module>:<crop code>' (e.g. 'reported:6B:34').  GH
@@ -289,16 +561,17 @@ Data Scheme:
     # (Maize (grain), Rice (paddy), Pulses, ...) so crop_production.j joins
     # food_acquired.j; new labels only for non-food crops (Cotton, Sisal,
     # Coffee & Cocoa via the food label, Tobacco, ...).  u='kg' (every NPS
-    # harvest variable is recorded in kilograms).  Only 2019-20 and 2020-21
-    # are built.  2008-15 is deferred (same as plot_features): the agriculture
-    # sections of its four rounds are held under 2008-15/Data/NPS-R1..R4/ but
-    # not wired.  STORES REPORTED VALUES ONLY -- harvest_kg sums,
+    # harvest variable is recorded in kilograms).  2008-15/_/crop_production.py
+    # builds the four rounds from the original releases (WB 76, 1050, 2252,
+    # 2862, with the Extended sample from 3455; tanzania_nps_crops.py);
+    # 2019-20 and 2020-21 build their own.  STORES REPORTED VALUES ONLY,
+    # except the registered derivations in derivations.yml -- harvest_kg sums,
     # yield_kg, main_crop and value-shares are transformations over these
     # rows, NOT columns here.
     # planting_month is part of the GAP-1 schema but is NOT recorded by the
     # NPS instrument (WB cleaning code: "planting month (absent)"), so it is
     # omitted rather than carried all-null.
-    index: (t, i, plot_id, j, production_obs)
+    index: (t, i, plot_id, j, season, production_obs)
     Quantity: float
     u: str
     Quantity_sold: float
@@ -311,28 +584,44 @@ Data Scheme:
     harvest_month: float
     intercropped: bool
     perennial: bool
+    # Catalogue number and member of the harvest record, `+` the sale
+    # record's where a sale is served on the row: keeps the 2014-15 Refresh
+    # (2862) and Extended (3455) samples apart under one `t`.
+    SourceMember: str
+    # The year of the short rains the row describes, as the household recorded
+    # it, not verified (GH #2284): short-rains rows of rounds 1-4 only.  NA
+    # where its answers conflict, and in 2019-20 and 2020-21 by ruling.
+    season_year:
+      type: int
+      optional: true
     materialize: make
 
   plot_inputs:
     # Item-level plot inputs (parity-loop GAP 2) at the natural grain
-    # (t, i, plot_id, input, crop, u) -- one row per input applied to a plot,
-    # per recorded unit.
-    # Stacks the AG_SEC_3A plot-detail input modules (organic fertilizer
+    # (t, i, plot_id, input, crop, u, season, input_obs). Each season
+    # keeps the recorded unit and the native seed crop observation.
+    # NPS rounds 1–4 use the original agriculture releases. In 2008-09
+    # and 2010-11 a seed row is a Yes or No answer to the purchase question,
+    # with no reported quantity used or purchased. Improved describes
+    # the seed purchased there, and the seed used from 2012-13 onward.
+    # In 2019-20 and 2020-21 stack the AG_SEC_3A plot inputs (organic fertilizer
     # ag3a_41..45; inorganic fertilizer type 1 ag3a_47..51 and type 2
     # ag3a_54..58; herbicide ag3a_60..63; pesticide ag3a_65a..65c) and the
     # AG_SEC_4A seasonal-crop seed module (ag4a_08 improved; ag4a_10_1/2 qty+unit;
-    # ag4a_10c_1/2 purchased qty+unit; ag4a_12 amount paid).
+    # ag4a_10c_1/2 purchased qty+unit; ag4a_12 amount paid); the short rains ask
+    # the same as ag3b_ / ag4b_ (AG_SEC_3B / AG_SEC_4B).
     #   input : the input identity on the shared harmonize_input labels -- Seed /
     #           Organic Fertilizer / a named inorganic-fertilizer product (Urea,
     #           DAP, NPK, CAN, SA, TSP, MRP, Other Fertilizer from ag3a_48/55) /
-    #           Herbicide / Pesticide.
+    #           Herbicide / Pesticide. Rounds 1–3 have one crop protection
+    #           question with two additional labels, Fungicide and Other
+    #           crop protection.
     #   crop  : seed rows ONLY -- the canonical harmonize_food/harmonize_crop
     #           Preferred Label of the crop the seed was sown for (NPS seed is
-    #           reported per plot-crop), so plot_inputs.crop joins crop_production.j
-    #           and food_acquired.j.  pd.NA for plot-level inputs (fertilizer /
-    #           herbicide / pesticide).  ~23% of rows are non-seed -> the crop
-    #           index level is partially null by construction.
-    #   u     : native unit, an INDEX level (GH #637) -- 'kg' for fertilizer
+    #           reported per plot-crop). GH #1119 sets '(not crop-specific)' on
+    #           fertilizer, herbicide and pesticide rows. A seed row without
+    #           a recorded crop uses 'unknown_crop'.
+    #   u     : native unit, an INDEX level (GH #637) -- 'Kg' for fertilizer
     #           (the questionnaire records fertilizer in KG); native
     #           litre/millilitre/bucket/cup for seed / herbicide / pesticide,
     #           harmonized by the country u table; 'Unknown' where the unit is
@@ -340,13 +629,17 @@ Data Scheme:
     #           plot_inputs index and in Malawi / the EHCVM countries: two seed
     #           crop codes sharing one label (Beans + Cowpeas -> Pulses) in two
     #           different units are two rows, never one incommensurable sum
-    #           (2020-21: 10 such groups; 2019-20: 1).
+    #           (one group in 2019-20 and 10 in 2020-21 in the long rains,
+    #           two and one respectively in the short rains).
     #   input_obs : the canonical native-observation level (GH #637 ruling,
-    #           @ligon 2026-11-03).  Seed rows are reported:4A:<cropid>, the
-    #           AG_SEC_4A crop code, so lumped codes keep their own row,
-    #           quantity, unit and Improved answer (no sum, no OR); a repeated
-    #           native record raises.  AG_SEC_3A plot-level inputs (and a
-    #           seed record without a crop code) are unresolved_observation
+    #           @ligon 2026-11-03).  Seed rows are reported:4A:<cropid> (short rains
+    #           reported:4B:<cropid>), the section's own crop code, so lumped codes keep their own row,
+    #           quantity, unit and Improved answer (no sum, no OR).
+    #           The original releases use zaocode and append /row:n in
+    #           release order to every repeat, as in crop_production.
+    #           In the two recent waves a repeated native record raises.
+    #           AG_SEC_3A and 3B plot-level inputs (and a seed record
+    #           without a crop code) are unresolved_observation
     #           and keep the existing reduction, e.g. the signed type-1 /
     #           type-2 fertilizer sum.  The LEVEL follows Malawi / Niger /
     #           Uganda; the TOKEN follows Tanzania's own
@@ -355,79 +648,84 @@ Data Scheme:
     #           A native crop code is an instrument ID: unlike a constructed
     #           row number it cannot shift between source releases, so it
     #           needs no release qualifier.
-    # Only 2019-20 and 2020-21 are built; 2008-15 is deferred (same as
-    # plot_features / crop_production, GH #167): the agriculture sections of
-    # its four rounds are held under 2008-15/Data/NPS-R1..R4/ but not wired.
-    # SEASON SCOPE: long-rainy-season modules (AG_SEC_3A / AG_SEC_4A) only,
-    # matching crop_production's long-rainy + perennial scope; the short-rainy
-    # AG_SEC_3B / AG_SEC_4B inputs are not stacked (few short-season plots use
-    # inputs -- e.g. 2 inorganic-fertilizer plots in 2019-20 3B).  This is why
-    # per-plot input coverage is ~half the WB Plot_dataset, which counts both
-    # seasons as separate plot-season rows.
-    # STORES REPORTED VALUES ONLY -- seed_kg / nitrogen_kg / any-use flags /
-    # fertilizer totals are transformations over these rows, NOT columns here.
-    index: (t, i, plot_id, input, crop, u, input_obs)
+    #   season : 'long rains' or 'short rains', as in plot_features (GH #2097,
+    #           2026-12-24).  A plot can have the same input in both, and nothing
+    #           is added across seasons here.  nitrogen_kg, seed_kg and
+    #           fertilizer_rate do add a plot's seasons; to get one season, filter
+    #           this level first (CONTENTS.org).
+    # The marked corrections are documented in CONTENTS.org and derivations.yml.
+    # For the original rounds, the 2008-15 folder covers both samples
+    # of 2014-15 and all three earlier waves (GH #2097).
+    # seed_kg, nitrogen_kg, any-use flags and fertilizer totals are derived
+    # from these rows after the table is built.
+    index: (t, i, plot_id, input, crop, u, season, input_obs)
     Quantity: float
     Purchased: bool
     Quantity_purchased: float
     # The unit Quantity_purchased is recorded in, canonicalised at build time
     # to the u Preferred Label (GH #637 ruling 2026-10-23; Burkina #1188
-    # precedent).  Seed: its own unit ag4a_10c_2 -- NOT necessarily u, which
-    # describes Quantity (they differ on 1 / 11 held seed records); OTHER
-    # (SPECIFY) is 'Unknown'.  Organic fertilizer: 'Kg' (the question asks
-    # in KG).  NA where no purchased quantity / unit is recorded.  No
+    # precedent). Seed uses ag4a_10c_2 or ag4b_10c_2. This can differ from
+    # u, which describes Quantity. OTHER (SPECIFY) is 'Unknown'.
+    # Organic fertilizer uses 'Kg' except in 2010-11, where the form and
+    # data label disagree on Q42 (#2111). Its purchase unit stays blank.
+    # NA where no purchased quantity / unit is recorded. No
     # conversion between the two units is implied.
     Unit_purchased:
       type: str
       optional: true
+    # GH #2395: what the household paid, in shillings. In the two recent
+    # waves this is 3A/3B Q45, 51, 58, 63 and 65c and 4A/4B Q12. Earlier
+    # questions vary by round (tanzania_nps_inputs.PLOT and SEED).
+    # A blank is missing and 0 is 0.
+    # Twelve modern payments and seven early payments are inferred to
+    # be in thousands. Four specific 2008-09 payments of 99 are inferred
+    # missing. All these decisions appear in Derivation.
+    # The survey asks the amount bought for organic fertilizer, and
+    # for seed from 2014-15 onward. For inorganic fertilizer and crop
+    # protection products it asks only
+    # the amount used, which can include inputs the household did not buy.
+    Value_purchased:
+      type: float
+      optional: true
     Improved: bool
+    # World Bank catalogue number and the original member name.
+    SourceMember: str
+    # Short-rains household report only, in rounds 1–4. Unverified.
+    # NA on conflicts and unreported years, as in crop_production.
+    season_year:
+      type: int
+      optional: true
+    # Receipt of a voucher or certificate, independent of use or redemption.
+    # An unasked question is distinct from a reported No, a skip or a
+    # blank response. Mixed means the two fertilizer slots disagree.
+    VoucherReceipt:
+      type: str
+      optional: true
+    # The seed answer or first fertilizer slot, then the second fertilizer
+    # slot. Empty where that slot has no question for the product on the row.
+    VoucherReceipt1:
+      type: str
+      optional: true
+    VoucherReceipt2:
+      type: str
+      optional: true
     materialize: make
 
   plot_labor:
-    # Item-level plot labor (parity-loop GAP 3, first of TWO labor grains) at
-    # the natural grain (t, i, plot_id, source) -- one row per (plot, source).
-    # Source from AG_SEC_3A; aligns plot_id with crop_production / plot_inputs
-    # so plot_labor joins them on (t, i, plot_id).
-    #   source : the labor source -- 'family' (household members' own days) or
-    #            'hired' (paid labor).  The GAP-3 schema also allows
-    #            'other'/'exchange' cross-country, but the NPS-SDD / Y5 AG_SEC_3A
-    #            instrument records NO free / exchange labor block, so no 'other'
-    #            rows arise for Tanzania (we do not fabricate them).  No raw-code
-    #            mapping is needed: the wave script emits the canonical 'family'
-    #            / 'hired' label directly.
-    #   PersonDays : REPORTED person-days of that source on the plot --
-    #                hired = Sum over the three farm tasks (Land Prep / Weeding /
-    #                Harvest) of the per-gender day cells ag3a_74_{1,2,3}{a,b,c};
-    #                family = Sum over members and tasks of the reported day
-    #                cells ag3a_72c_*/72g_*/72k_* (2020-21: ag_sec_3a.dta;
-    #                2019-20: AG_SEC_3A_time.dta, merged onto AG_SEC_3A,
-    #                GH #2003).
-    #   Wage       : REPORTED cash wage PAID to hired labor (TSH), Sum over tasks
-    #                of ag3a_74_{1,2,3}d.  NaN for family rows (no cash wage).
-    # STORES REPORTED PERSON-DAYS / WAGE ONLY -- the WB aggregates
-    # total_labor_days / total_family_labor_days / total_hired_labor_days (sums
-    # over source) and hired_labor_value (median-wage valuation over the hired
-    # rows) are TRANSFORMATIONS, NEVER stored here.
-    # A per-cell plausibility clamp (>730 person-days per gender/task -> NaN)
-    # drops the ~0.7% of hired cells where a TSH value was typed into a day field
-    # (2020-21 ag3a_74_1c reaches 450000) -- same discipline livestock /
-    # plot_features use (GH #167).
-    # WAVE SCOPE: only 2019-20 (NPS-SDD Extended Panel) and 2020-21 (NPS Y5
-    # Refresh Panel) are built.  2008-15 is deferred (same as plot_features /
-    # crop_production / plot_inputs, GH #167): Sections 3A and 3B of all four
-    # rounds are held under 2008-15/Data/NPS-R1..R4/ but not wired.  FAMILY
-    # rows are emitted for
-    # both waves.  In 2019-20 AG_SEC_3A holds only the worker ROSTER IDs
-    # (ag3a_72b/f/j_*), never summed as days (the WB NPS5.do erroneously
-    # rowtotals them); the day slots are in the companion AG_SEC_3A_time.dta,
-    # which the wave script merges one-to-one on (sdd_hhid, plotnum)
-    # (GH #2003, 2026-12-18; before that 2019-20 carried HIRED rows only).
-    # Hours per day (ag3a_72d/h/l_*) are not read in either wave.
-    # v (cluster) joins from sample() at API time --
-    # plot_labor is NOT in the framework _no_v_join set.
-    index: (t, i, plot_id, source)
+    # One row per plot, source (family or hired) and rainy season.
+    # Sections 3A/B record task days. Wage is the task payments in TZS
+    # (including in-kind payments where asked), blank for family work.
+    # SourceMember identifies the original release and the member holding
+    # the day cells. SDD family days come from the two time files (#2003).
+    # A marked partial sum can be zero. A worker or hire answer without
+    # usable days retains NA. See #2115 and #2116 in CONTENTS.org.
+    index: (t, i, plot_id, source, season)
     PersonDays: float
     Wage: float
+    SourceMember: str
+    season_year:
+      type: int
+      optional: true
     materialize: make
 
   people_last7days:
@@ -503,9 +801,13 @@ Data Scheme:
     # no_all_null_columns sanity check -- the same discipline crop_production
     # uses for the absent planting_month.
     # Only 2019-20 (NPS-SDD Extended Panel) and 2020-21 (NPS Y5 Refresh Panel)
-    # are buildable; the 2008-15 multi-round folder has no livestock source on
-    # disk (same deferral as plot_features / crop_production / plot_inputs,
-    # GH #167).
+    # are built.  2008-15 is deferred, not sourceless (same deferral as
+    # plot_features / crop_production / plot_inputs, GH #167): rounds 1 and 2
+    # hold their livestock rosters under 2008-15/Data/ (NPS-R1/SEC_10A.dta,
+    # 28,641 rows; NPS-R2/AG_SEC10A.dta, 30,944 rows), not wired.  Rounds 3
+    # and 4 hold none there (their AG_SEC_10 / ag_sec_10 is crop by-products);
+    # the Extended Panel's round-4 roster is 2014-15-EXT/.../lf_sec_02.DTA
+    # (6,629 rows), outside Country.waves (#2175 review, 2026-12-20).
     # NO v level: 'livestock' is in the framework _no_v_join set, so the grain
     # stays (t, i, animal) -- the framework does not join a cluster v.
     index: (t, i, animal)
@@ -542,25 +844,23 @@ Data Scheme:
     #           unit u) -- the reported village price divided through by its own
     #           reported quantity basis.  NO median/mean across clusters, NO
     #           community->household imputation: those are TRANSFORMATIONS over
-    #           these rows (the documented #113 region-level fallback), never
+    #           these rows (see #113 and community_cluster_xwalk), never
     #           stored here.  The district-capital price triple (cm_f064/65/66)
     #           is a different geographic level (the district town) and is NOT
     #           folded into the cluster grain.
-    # v is the community questionnaire's OWN native cluster id (interview__key).
-    # DATA LIMITATION (issue #113 / CONTENTS.org): the NPS community and
-    # household instruments use INCOMPATIBLE cluster coding -- the community
-    # interview__key has zero overlap with the household interview__key, and the
-    # community location codes reconcile to the household survey-design cluster
-    # only at the REGION level, not the EA/cluster level (~4% EA-tuple match).
-    # So community_prices.v does NOT intersect sample().v; the
-    # community->household join is a region-level fallback TRANSFORMATION,
-    # deliberately not baked in.  Because the grain has no household i, the
-    # framework's _join_v_from_sample never fires (it requires an i level), so v
-    # is left native -- no _no_v_join entry is needed.
+    # v identifies a community interview (interview__key). The table has no
+    # household i, so _join_v_from_sample leaves v unchanged. Use (t, v) to
+    # join community_cluster_xwalk below. Only its resolved cluster field
+    # can link to sample().v. Check for a reported region before using a
+    # regional fallback on unresolved rows (#113, #2603).
     # WAVE SCOPE: 2019-20 (NPS-SDD Extended Panel; 99 communities, ~3.2k priced
     # rows) and 2020-21 (NPS Y5 Refresh Panel; 488 communities, ~14.8k priced
-    # rows).  2008-15 has no community questionnaire source on disk (the
-    # multi-round panel release retained only the household upd4_hh_* modules).
+    # rows).  The 2008-15 folder holds no community questionnaire (the
+    # multi-round panel release, plus a partial set of each round's own files,
+    # none of them communal).  Round 4's community questionnaire is held for
+    # the Extended Panel in 2014-15-EXT/ (eight com_sec_* files; com_sec_cf.DTA
+    # has 1,041 village prices on 2,184 rows in 42 communities), which is
+    # outside Country.waves and not wired (#2175 review, 2026-12-20).
     index: (t, v, j, u, variety)
     Price: float
     Description:
@@ -585,13 +885,13 @@ Data Scheme:
     # overlap (community cm_start inside the cluster's household hh_a18 window --
     # one field team does both in one visit).  This is a deliberately LOSSY,
     # confidence-tagged crosswalk, materialised SEPARATELY so community_prices.v
-    # stays the native interview__key (the #442 decision) and the residual falls
-    # back to region.  Measured cluster-resolution: ~52% (2019-20) / ~94%
-    # (2020-21), region fallback otherwise.  See Tanzania/_/CONTENTS.org (#113).
+    # stays the native interview__key (#442). About 52% (2019-20) and
+    # 94% (2020-21) have a unique cluster. For a regional fallback require
+    # match == 'region' AND a nonmissing region. See CONTENTS.org (#113, #2603).
     #   cluster      : resolved survey cluster id (== sample().v) where unique,
     #                  else <NA>.
-    #   region       : region code (always present; region-level fallback key).
-    #   match        : 'cluster' (unique) | 'region' (ambiguous / no match-key HH).
+    #   region       : reported region code, blank on two 2019-20 forms.
+    #   match        : 'cluster' (unique) | 'region' (no cluster resolved).
     #   n_candidates : # survey clusters sharing the community's match key.
     index: (t, v)
     cluster: str

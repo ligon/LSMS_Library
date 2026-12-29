@@ -5,9 +5,9 @@ let's wire it."  Q7F13's fourth sub-column is the instrument's kilograms per ONE
 harvest unit (the P2 enumerator manual, PDF p. 30, 7F.13: "on écrit le poids en Kg
 d’une unité de l’UML reportée"), so it is the canonical ``KgFactor``, the ``reported``
 rung of ``transformations.harvest_kg_factors``, as UNPS q6d is for Uganda.  It is
-served as recorded (a 0 reads NA), carries no ``Derivation`` key, and goes through
-today's ladder unchanged: the reported-factor screen refuses a factor above
-``KG_FACTOR_MAX`` and that row falls to ``survey_median``.
+served as recorded (a 0 reads NA) and carries no ``Derivation`` key. The screen
+refuses a factor above ``KG_FACTOR_MAX``. On ``Autre`` the row then stays unweighed
+(GH #2457). The other refused rows still take ``survey_median``.
 
 The source oracle reads ``eaci17_s7fp2.dta`` through ``get_dataframe`` and the crop
 map through ``get_categorical_mapping``; the synthetic tests drive
@@ -38,7 +38,9 @@ FARM = 'Farm-level'
 #: none 23,160 and metric 1,761).  A movement here is a data change to explain, not a
 #: pin to bump. GH #1754 subsequently separated 7F and 11F medians: 104
 #: trees lose the seasonal factor, and 71 kg trees use their metric factor.
-PARTITION_2017_18 = {'reported': 21039, 'survey_median': 2170, 'none': 1639, 'metric': 73}
+# Issue 2457 (maintainer, 2026-12-24): the 534 refused `Autre` rows no longer take their
+# unit's median, so they leave survey_median (was 2170) for none (was 1639).
+PARTITION_2017_18 = {'reported': 21039, 'survey_median': 1636, 'none': 2173, 'metric': 73}
 REFUSED_2017_18 = 2167
 REFUSED_BY_UNIT = {'Charretée': 1581, 'Autre': 534, 'Grenier': 21, 'Sac': 31}
 
@@ -206,8 +208,9 @@ def test_the_ladder_reads_it_through_the_unchanged_screen(built):
     assert (kf[rej] > T.KG_FACTOR_MAX).all()
     u = built['u'].astype(str).to_numpy()
     assert dict(Counter(u[rej])) == REFUSED_BY_UNIT
-    # No refused row is left unserved: every one falls to its unit's survey_median.
-    assert (src[rej] == 'survey_median').all()
+    # A refused row falls to its unit's survey_median, except for `Autre`,
+    # which gives no common size across households (issue 2457).
+    assert (src[rej] == np.where(u[rej] == 'Autre', 'none', 'survey_median')).all()
 
 
 @pytest.mark.requires_s3
@@ -229,6 +232,17 @@ def test_7f_unknown_condition_uses_all_reports_for_the_unit(built):
         coarse = f.loc[pool, 'kg_reported'].dropna()
         assert (len(fine), fine.median()) == (n_cell, old)
         assert (len(coarse), coarse.median()) == (n_unit, new)
+        if unit == 'Autre':     # issue 2457: "other" takes no averaged weight
+            assert f.loc[pool, 'kg_survey_median'].isna().all()
+            refused = cell & f.kg_reported_rejected
+            assert refused.sum() == rows
+            assert f.loc[refused, 'KgFactorSource'].eq('none').all()
+            assert f.loc[refused, 'kg_per_unit'].isna().all()
+            # Keep the GH #1968 check on what changing the donor pool used
+            # to add. Neither median now contributes to the served harvest.
+            assert flat.loc[refused, 'Quantity'].sum() * (new - old) == pytest.approx(
+                delta, rel=1e-9)
+            continue
         assert f.loc[cell, 'kg_survey_median'].eq(new).all()
         served = cell & f.KgFactorSource.eq('survey_median')
         assert served.sum() == rows
@@ -255,7 +269,9 @@ def test_7f_unknown_condition_uses_all_reports_for_the_unit(built):
 # row, or other wave moved (cold base 1977a4a91 vs head, pool runs ml-build-{base,head}-1).
 # GH #1968, cold against 41b106c9f. The two missing-state cells above regain
 # 810,123.12 and 271,900 kg. The 131 shelled carts retain the 200 kg factor.
-HARVEST_KG_2017_18 = 32_362_269.26
+# Issue 2457: 534 `Autre` harvests have no weight, 1,042,722.90 kg (was 32,362,269.26 kg
+# on 23,256 plot-crops).
+HARVEST_KG_2017_18 = 31_319_546.36
 
 
 @pytest.mark.requires_s3
@@ -266,6 +282,6 @@ def test_harvest_kg_2017_18(built):
     t = hk.index.get_level_values('t').astype(str)
     got = float(pd.to_numeric(hk['Harvest_kg'])[np.asarray(t == WAVE)].sum())
     assert got == pytest.approx(HARVEST_KG_2017_18, rel=1e-9)
-    # 104 input tree records lose their factors but only 103 aggregated
-    # harvest keys disappear, since two records can share a crop key.
-    assert int((t == WAVE).sum()) == 23_256
+    # GH #1754 removed 103 harvest keys. GH #2457 removes a further
+    # 534 keys, one per refused Autre report in this wave.
+    assert int((t == WAVE).sum()) == 22_722

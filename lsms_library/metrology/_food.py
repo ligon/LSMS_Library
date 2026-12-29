@@ -2,15 +2,20 @@
 from __future__ import annotations
 
 from collections import Counter
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
+from functools import partial
 import json
 
 import numpy as np
 import pandas as pd
 
-from .._food_iu import IU_COLUMNS, _Reports, _mass_conflict
+from .._food_iu import IU_COLUMNS, _Reports, _mass_conflict, annotate_food
+from .._pooled import has_country
 from ..transformations import _unit_sentinel_mask
 from ._contract import MEASURES
+from ._inference import PUBLISHED, RATIO, estimate
 
 FOOD_TABLES = ("food_acquired", "food_quantities")
 
@@ -104,14 +109,64 @@ def quantities(reports):
     return result
 
 
+_DEFAULT = ContextVar("lsms_food_ladder", default=None)
+
+
+def live_ladder(provider):
+    """Explicit choice, then caller's default, then the library default."""
+    from . import Metrology
+    return provider if provider is not None else _DEFAULT.get() or Metrology.ladder()
+
+
 @dataclass(frozen=True)
 class FoodLadder:
     """Live IU provider. Each call reads the country's current food reports."""
 
+    inference: tuple
+
+    @contextmanager
+    def as_default(self):
+        """Use this live ladder for IU reads in the current context."""
+        token = _DEFAULT.set(self)
+        try:
+            yield self
+        finally:
+            _DEFAULT.reset(token)
+
+    def apply(self, food, *, country=None, unit_kg=None, no_kg=None,
+              serve_waves=None, allow_inferred=True):
+        """Annotate one country's reports. Pass country declarations for raw frames."""
+        from ..country import Country
+
+        check_food_request(self, allow_inferred, None, None)
+        if has_country(food):
+            raise ValueError("Use one country's native food reports or a Feature provider")
+        # The built-in ratio and the custom estimators consult the same
+        # country-specific unit rules. Leave the caller's metadata intact.
+        # Country reads can resolve regional schedules against their own
+        # sample. A standalone frame must supply any required geography.
+        survey = country if isinstance(country, Country) else None
+        if survey is not None:
+            country = survey.name
+        reported = food.attrs.get("country")
+        if country is None:
+            country = reported
+        elif country != reported:
+            if allow_inferred and PUBLISHED in self.inference and reported is not None:
+                raise ValueError("Published weights require matching country metadata")
+            food = food.copy(deep=False)
+            food.attrs["country"] = country
+        infer = None
+        if self.inference and self.inference != (RATIO,):
+            infer = partial(estimate, steps=self.inference, country=country, survey=survey)
+        return annotate_food(food, unit_kg=unit_kg, no_kg=no_kg,
+                             serve_waves=serve_waves, infer=infer,
+                             allow_inferred=allow_inferred and bool(self.inference))
+
     def bind(self, name):
         if name not in FOOD_TABLES:
             raise ValueError(f"The live ladder only serves {FOOD_TABLES}")
-        return FoodView(None, name)
+        return FoodView(None, name, self)
 
     def feature(self, name):
         from ..feature import Feature
@@ -164,6 +219,7 @@ class FoodView:
 
     fit: object
     name: str
+    ladder: FoodLadder | None = None
 
     @property
     def fit_id(self):
@@ -173,7 +229,8 @@ class FoodView:
     def description(self):
         owner = f"fit {self.fit_id}" if self.fit else "the live food ladder"
         return (f"Read {self.name} in kg and L from {owner}. Use units='iu'. "
-                "Set allow_inferred=False to exclude economic equivalents.")
+                "Set allow_inferred=False to exclude economic equivalents and "
+                "any borrowing selected on the live ladder.")
 
     @property
     def columns(self):
@@ -205,8 +262,9 @@ class FoodView:
             raise ValueError("Use units='iu' with a food provider")
         if self.fit is None:
             from ..feature import Feature
-            return Feature(self.name)(countries, waves=waves, currency=currency,
-                                      units=units, allow_inferred=allow_inferred, **kwargs)
+            with self.ladder.as_default():
+                return Feature(self.name)(countries, waves=waves, currency=currency,
+                                          units=units, allow_inferred=allow_inferred, **kwargs)
         if kwargs:
             raise TypeError(f"Unsupported options for fitted food reports: {sorted(kwargs)}")
         check_food_request(self.fit, allow_inferred, None, None)

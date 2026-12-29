@@ -19,7 +19,11 @@ now ride in Received_as_gift / Quantity_received_as_gift, as Cote d'Ivoire
 2021-22 serves them.  Each acquisition unit is decoded from its OWN value
 labels and served in the vocabulary the API serves `u` in
 (ehcvm.served_unit_labels).  `u` still describes the quantity USED.
-s16bq09c (purchase value) is not read.
+s16bq09c, the CFA paid for the quantity bought, is Value_purchased (GH #2214, on
+Niger's ruling U11): monetary, never masked with a quantity code, and never a reason
+to serve a row.  As recorded except on twelve pinned lines (maintainer, 2026-12-24),
+two registered derivations of the country module: one herbicide purchase, quantity
+bought and payment divided by 1,000, and eleven fertilizer payments divided by 50.
 
 We keep s16bq02==1 (applied) rows.  The EHCVM roster has NO crop column —
 the seed's crop is embedded in the input-type label ('Semences de riz'),
@@ -31,10 +35,16 @@ i is CotedIvoire's EHCVM composite id (grappe + zero-padded(3) menage; NO
 'E_' prefix — CotedIvoire predates the standard EHCVM list), inlined here so
 this wave script is self-contained.
 """
+import sys
+
+sys.path.append('../../_/')
 import pandas as pd
 
+from cotedivoire import (derive_fertilizer_payment_at_sack_price,
+                         derive_herbicide_purchase_thousandfold)
 from lsms_library.ehcvm import served_unit_labels
 from lsms_library.local_tools import get_dataframe, to_parquet, format_id, get_categorical_mapping
+from lsms_library.s16b_corrections import correct_s16b, stamp_s16b
 
 
 # Sentinel for the `crop` index level on non-crop-specific input rows.  A
@@ -94,7 +104,7 @@ def _finish_plot_inputs(df, t):
     Mirrors niger.py:_finish_plot_inputs.  A blank used unit is the corpus
     missing-unit sentinel 'Unknown' (GH #1118; it was the minted 'Manquant',
     and no applied 2018-19 line lacks s16bq03b, so the fill serves 0 rows)."""
-    for col in ['Quantity', 'Quantity_purchased', 'Quantity_received_as_gift']:
+    for col in ['Quantity', 'Quantity_purchased', 'Value_purchased', 'Quantity_received_as_gift']:
         if col not in df.columns:
             df[col] = pd.NA
         df[col] = pd.to_numeric(df[col], errors='coerce').astype('Float64')
@@ -114,9 +124,9 @@ def _finish_plot_inputs(df, t):
     df['u'] = df['u'].astype('string').fillna('Unknown')
     df = df[df['input'].notna() & df['i'].notna()]
     keep = ['t', 'i', 'input', 'crop', 'u',
-            'Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased',
+            'Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased', 'Value_purchased',
             'Received_as_gift', 'Quantity_received_as_gift',
-            'Unit_received_as_gift']
+            'Unit_received_as_gift', 'Derivation']
     df = df[[c for c in keep if c in df.columns]]
     df = df.set_index(['t', 'i', 'input', 'crop', 'u'])
     return df
@@ -124,6 +134,8 @@ def _finish_plot_inputs(df, t):
 
 src = get_dataframe('../Data/Menage/s16b_me_CIV2018.dta', convert_categoricals=True)
 srcn = get_dataframe('../Data/Menage/s16b_me_CIV2018.dta', convert_categoricals=False)
+# GH #2214. Check the reviewed source lines before mapping units.
+srcn, src, reviewed = correct_s16b(srcn, src, country='CotedIvoire', wave='2018-19')
 
 input_map = _label_map('harmonize_input')
 unit_map = _label_map('u')
@@ -151,10 +163,17 @@ df = pd.DataFrame({
     'Purchased':          purchased.values,
     'Quantity_purchased': pd.to_numeric(srcn['s16bq09a'], errors='coerce').values,
     'Unit_purchased':     _served_units(src['s16bq09b']).values,
+    # GH #2214: 16B.09c, the CFA paid for the quantity bought, as recorded (monetary).
+    'Value_purchased':    pd.to_numeric(srcn['s16bq09c'], errors='coerce').values,
     'Received_as_gift':   received_as_gift.values,
     'Quantity_received_as_gift': pd.to_numeric(srcn['s16bq07a'], errors='coerce').values,
     'Unit_received_as_gift': _served_units(src['s16bq07b']).values,
 })
+
+# GH #2214 (maintainer, 2026-12-24): the pinned purchase lines, each stamped with its key.
+# Positional, so before the tail drops any row; the uniqueness assert below then holds for them.
+df = derive_herbicide_purchase_thousandfold(df, srcn, '2018-19')
+df = derive_fertilizer_payment_at_sack_price(df, srcn, '2018-19')
 
 df = _finish_plot_inputs(df, '2018-19')
 
@@ -170,4 +189,5 @@ assert dups.empty, (
     f"CotedIvoire plot_inputs 2018-19: {len(dups)} duplicate tuple(s) on "
     "(t, i, input, crop, u); distinct reported input identities collide"
 )
+df = stamp_s16b(df, reviewed, country='CotedIvoire', wave='2018-19')
 to_parquet(df, 'plot_inputs.parquet')

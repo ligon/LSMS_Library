@@ -11,17 +11,22 @@ c = ll.Country('Tanzania')
 
 x = c.food_expenditures(market='Region', basis='purchased')
 d = c.household_characteristics(market='Region')
+# This example uses only interviews with a named market.
+x = x.loc[x.index.get_level_values('m').notna()]
+d = d.loc[d.index.get_level_values('m').notna()]
 y, d = prepare_demand_inputs(x, d)
 
 r = Regression(y=y, d=d, alltm=False)
 r.get_beta()
 ```
 
-Or via CLI / Makefile:
+The Makefile and CLI pass all rows to the adapter. For both commands below,
+the adapter raises `ValueError` because some Tanzania interviews lack a
+sampling region. Use the Python example above to restrict both inputs.
 
     make -C lsms_library demands country=Tanzania market=Region
+    python -m lsms_library.demands Tanzania --market Region
 
-Or run `python -m lsms_library.demands Tanzania --market Region`.
 The helper and CLI retain the existing cash-outlay default. To include all
 recorded acquisition values, request `basis='total'` in the food call or
 `--basis total` on the CLI; this does not impute missing own-production or
@@ -94,12 +99,16 @@ unsupported countries with a warning and `attrs['labels_unavailable']`.
 
 `cfe.Regression` requires data indexed by `(i, t, m, j)` for
 expenditures and `(i, t, m)` for household characteristics, where `m`
-identifies a market (price regime).  The `market=` parameter names a
-column from `cluster_features` (e.g. `'Region'`, `'District'`) to use
-as `m`.
+identifies a market (price regime). Use the same `market=` for both inputs.
+Check the sampling geography on `sample` and `cluster_features` before
+choosing `'Region'` or `'District'`. A district name can recur in several
+regions, and a small market can have very few observations.
 
-The analyst must choose: `Region` gives coarser markets with more
-households per cell; `District` is finer but may have thin cells.
+For Tanzania, `'ResidenceRegion'` and `'ResidenceDistrict'` select current
+residence after the first round. Both use the sampled place in 2008–09.
+The residence district market pairs region and district in every round.
+Check missing markets on both inputs before fitting. See the
+[residence example](../../docs/guide/household-residence.md).
 
 ## Derived tables
 

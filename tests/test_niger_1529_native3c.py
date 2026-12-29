@@ -52,6 +52,12 @@ def build(driver, source, labeled, numeric):
     return driver._build_input_source(labeled, numeric, source_path=source, **MAPS)
 
 
+def as_recorded(driver, monkeypatch):
+    """Leave out the answers withheld by ruling (GH #2395): these lines are invented."""
+    monkeypatch.setattr(driver, 'ecvma_2011_input_rulings', lambda rainy, dry: {'2C': None, '3C': None})
+    monkeypatch.setattr(driver, 'check_ecvma_2011_input_rulings', lambda rulings: None)
+
+
 def original_2c(driver, src, srcn):
     """Original bb8282C arithmetic, copied independently before new builder.
 
@@ -73,6 +79,7 @@ def original_2c(driver, src, srcn):
         'Quantity': pd.to_numeric(srcn['as02cq05a'], errors='coerce').values,
         'Purchased': purchased.values,
         'Quantity_purchased': pd.to_numeric(srcn['as02cq08a'], errors='coerce').values,
+        'Value_purchased': pd.to_numeric(srcn['as02cq08b'], errors='coerce').values,  # GH #2395
     })
     return driver._finish_plot_inputs(df, '2011-12')
 
@@ -108,6 +115,7 @@ def test_dry_own_gate_unit_money_zero_missing_and_literal99(driver):
     assert actual.Purchased.dtype == pd.BooleanDtype()
     assert 'Expenditure' not in actual.columns and 'Quantity_kg' not in actual.columns
     assert not any('50000' in str(x) for x in actual.index.get_level_values('u'))
+    assert actual.Value_purchased.tolist() == [50000]*4  # GH #2395: 08b is the FCFA paid
     assert_frame_equal(labeled, before_l, check_exact=True)
     assert_frame_equal(numeric, before_n, check_exact=True)
 
@@ -181,6 +189,7 @@ def test_main_uses_both_own_sources_once_and_preserves_2c_prefix(driver, monkeyp
     monkeypatch.setattr(driver, 'to_parquet', lambda frame, path: writes.append((frame, path)))
     monkeypatch.setattr(driver, '_input_maps', lambda: (MAPS['input_map'], MAPS['unit_map'], {}))
     monkeypatch.setattr(driver, '_crop_maps', lambda: (MAPS['crop_map'], {}))
+    as_recorded(driver, monkeypatch)
     driver.main()
     assert reads == [(RAINY, True), (RAINY, False), (DRY, True), (DRY, False)]
     assert len(writes) == 1 and writes[0][1] == 'plot_inputs.parquet'
@@ -213,6 +222,7 @@ def test_main_one_empty_component_preserves_exact_frame(driver, monkeypatch, emp
     monkeypatch.setattr(driver, 'to_parquet', lambda frame, path: writes.append((frame, path)))
     monkeypatch.setattr(driver, '_input_maps', lambda: (MAPS['input_map'], MAPS['unit_map'], {}))
     monkeypatch.setattr(driver, '_crop_maps', lambda: (MAPS['crop_map'], {}))
+    as_recorded(driver, monkeypatch)
     driver.main()
     nonempty_source = RAINY if empty_source == DRY else DRY
     expected = built[nonempty_source]
@@ -249,6 +259,7 @@ def test_main_all_empty_retains_original_refusal_after_both_sources(driver, monk
     monkeypatch.setattr(driver, 'to_parquet', lambda *args, **kwargs: writes.append(args))
     monkeypatch.setattr(driver, '_input_maps', lambda: (MAPS['input_map'], MAPS['unit_map'], {}))
     monkeypatch.setattr(driver, '_crop_maps', lambda: (MAPS['crop_map'], {}))
+    as_recorded(driver, monkeypatch)
     with pytest.raises(AssertionError) as caught:
         driver.main()
     assert str(caught.value) == 'plot_inputs 2011-12 produced no rows'

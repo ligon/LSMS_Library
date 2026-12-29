@@ -163,6 +163,10 @@ class _Reports:
         # A value-only instrument can have no unit field at all. A
         # temporary missing level leaves its original report unchanged.
         self.work, _ = T._with_u_in_index(df if self.has_unit else df.assign(u=pd.NA))
+        # Keep round-specific unit rules and wave selection in sync even
+        # when the caller has moved t out of the native index.
+        if "t" in self.work and "t" not in self.work.index.names:
+            self.work = self.work.set_index("t", append=True)
         self.seeds, scale, self.volume, currency, self.ambiguous = _unit_info(
             self.work.index.get_level_values("u"), unit_kg
         )
@@ -210,6 +214,13 @@ class _Reports:
             evidence["Expenditure"] = np.where(donor, bill, np.nan)
         return evidence
 
+    def ladder_factors(self, allow_inferred, no_kg, serve_waves=None):
+        """Existing mass ladder, including declarations and country vetoes."""
+        return T.food_kg_factors(
+            self.evidence(allow_inferred), volume_as_mass=False, unit_kg=self.seeds,
+            no_kg=no_kg, serve_waves=serve_waves,
+        )[["kg_per_unit", "KgFactorSource"]]
+
     def serve(self, rows=slice(None), factors=None):
         """Apply an optional row-aligned ladder to gaps in the reports."""
         result = self.native.iloc[rows].copy(deep=False)
@@ -223,6 +234,11 @@ class _Reports:
             rung[fill] = factors["KgFactorSource"].to_numpy()[fill]
             source[fill] = "price_equivalent"
             source[rung == "metric"] = "declared"
+            # Ledger 2484 §4. Retain the release wave in iu_rung.
+            if "kg_source_wave" in factors:
+                borrowed = rung == "published"
+                source[borrowed] = "borrowed"
+                rung[borrowed] = "published/" + factors["kg_source_wave"].to_numpy()[borrowed]
             with np.errstate(over="ignore", invalid="ignore"):
                 amount[fill] = self.quantity[rows][fill] * factors["kg_per_unit"].to_numpy()[fill]
 
@@ -237,7 +253,11 @@ class _Reports:
         result["Quantity_iu"] = np.where(resolved, amount, np.nan)
         result["iu"] = pd.array(np.where(self.volume[rows], "L", "kg"), dtype="string")
         result.loc[~resolved, "iu"] = pd.NA
-        result["Quantity_iu_se"] = np.where(resolved & exact, 0.0, np.nan)
+        se = np.where(resolved & exact, 0.0, np.nan)
+        if factors is not None and "equivalent_se_log" in factors:
+            inferred = source == "price_equivalent"
+            se[inferred] = amount[inferred] * factors.equivalent_se_log.to_numpy()[inferred]
+        result["Quantity_iu_se"] = se
         result["iu_source"] = pd.array(source, dtype="string")
         result["iu_rung"] = pd.array(rung, dtype="string")
         return result
@@ -248,14 +268,15 @@ def annotate_reported(df):
     return _Reports(df).serve()
 
 
-def annotate_food(df, *, unit_kg=None, no_kg=None, serve_waves=None, allow_inferred=True):
+def annotate_food(df, *, unit_kg=None, no_kg=None, serve_waves=None, allow_inferred=True,
+                  infer=None):
     """Add IU values to the original reports without changing their grain.
 
     A stated mass or volume is converted as coded. A conflicting reported
     mass remains visible in Quantity_kg. A survey total for a local measure
     is already the whole line's kg, including when the native unit is unknown.
     Otherwise use country declarations and, if enabled, the existing per-row
-    price ladder. A no_kg cell vetoes the latter only (#1042).
+    price ladder or selected back-ups. A no_kg cell vetoes inference (#1042).
 
     Quantity_iu_se is in levels, zero for a definition conditional on the code
     and missing when the evidence gives no standard error. iu_rung identifies
@@ -267,13 +288,13 @@ def annotate_food(df, *, unit_kg=None, no_kg=None, serve_waves=None, allow_infer
     # (#1487). A join on a repeated native index would multiply reports.
     if serve_waves is not None:
         serve_waves = tuple(serve_waves)
-    rows = T._served_rows(df, serve_waves)
+    rows = T._served_rows(reports.work, serve_waves)
     if rows is None:
         rows = slice(None)
     if not reports.has_unit or "Quantity" not in df:
         return reports.serve(rows)
-    factors = T.food_kg_factors(
-        reports.evidence(allow_inferred), volume_as_mass=False, unit_kg=reports.seeds,
-        no_kg=no_kg, serve_waves=serve_waves,
-    )[["kg_per_unit", "KgFactorSource"]]
+    if allow_inferred and infer is not None:
+        factors = infer(reports, no_kg).iloc[rows]
+    else:
+        factors = reports.ladder_factors(allow_inferred, no_kg, serve_waves)
     return reports.serve(rows, factors)

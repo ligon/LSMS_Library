@@ -68,6 +68,7 @@ import tempfile
 import numpy as np
 import pandas as pd
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
 from contextlib import contextmanager
 from datetime import date
@@ -2398,7 +2399,24 @@ def local_source_only(absolute_dta: str | Path):
             _LOCAL_SOURCE_READ.reset(token)
 
 
-def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: str | None = None, categories_only: bool = False, stata_missing_map: dict[str, dict[str, str]] | None = None, missing_codes: bool = True) -> pd.DataFrame:
+@contextmanager
+def _pyreadstat_path(f, suffix):
+    """Give path-only decoders a closed file, even on Windows."""
+    if isinstance(f, str):
+        yield f
+        return
+    from shutil import copyfileobj
+    f.seek(0)
+    tmp = tempfile.NamedTemporaryFile(suffix=suffix, delete=False)
+    try:
+        with tmp:
+            copyfileobj(f, tmp)
+        yield tmp.name
+    finally:
+        os.unlink(tmp.name)
+
+
+def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: str | None = None, categories_only: bool = False, stata_missing_map: dict[str, dict[str, str]] | None = None, missing_codes: bool = True, columns: list[str] | tuple[str, ...] | None = None) -> pd.DataFrame:
     """From a file named fn, try to return a dataframe.
 
     Hope is that caller can be agnostic about file type,
@@ -2414,12 +2432,48 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
     tags (e.g. {"answer": {".d": "Not applicable"}}) to labels before
     extraction. It adds one selected-column native scan; all other decoding
     and the omitted/empty-option fallback remain unchanged.
+
+    columns (GH #2030): Stata only. Pass a list or tuple of names, even
+    for a single column. Return just these columns, in this
+    order, so an undecodable string in a column nobody asked for cannot stop
+    the read (Malawi 2016-17 ``ag_mod_d.dta``, ``ag_d55_2oth``).  File
+    resolution, the in-tree refusal, the missing-code decode and the
+    null-read audit are the full read's.  The decoders are the full read's
+    too: pandas reads the whole file and the columns are selected from it,
+    so where a full read works the result is that read's columns; where
+    pandas cannot decode the file, pyreadstat reads only these columns (its
+    dtypes, as on the full read's fallback).  A requested column the file
+    does not carry raises ``KeyError`` naming it; a requested column that
+    cannot be decoded raises the full read's ``ValueError``.  Another format
+    raises ``ValueError``.  A file with curated missing-code decisions
+    (``_/missing_codes.yml``) still needs each decision's variable among
+    ``columns`` (``MissingCodeConfigError``, as for any subset reader).
     """
+    # An invalid repeat request cannot leave a prior success on record.
+    # Match the named role before validation without resolving a source path
+    # (which can create directories). Recheck any redirected path below.
+    capture = _DVC_L1_STATA_CAPTURE.get()
+    admitted = _LOCAL_SOURCE_READ.get()
+    if capture is not None and os.path.abspath(fn) == capture[0]:
+        capture[1].clear()
+    if admitted is not None and Path(os.path.abspath(fn)) == admitted.role:
+        admitted.decoded = False
     missing_map = _validate_stata_missing_map(stata_missing_map)
     if missing_map and categories_only:
         raise ValueError('stata_missing_map requires a data read, not categories_only')
+    if columns is not None:
+        if isinstance(columns, (str, bytes)):
+            raise ValueError('columns must be a sequence of names, e.g. ["id"]')
+        columns = list(columns)
+        if (not columns or not all(isinstance(c, str) and c for c in columns)
+                or len(set(columns)) != len(columns)):
+            raise ValueError(f'columns must be distinct non-empty strings; got {columns!r}')
+        if categories_only:
+            raise ValueError('columns requires a data read, not categories_only')
+        if missing_map and not set(missing_map) <= set(columns):
+            raise ValueError('stata_missing_map columns must be among columns: '
+                             f'{sorted(set(missing_map) - set(columns))}')
     fn = _resolve_data_path(fn)
-    capture = _DVC_L1_STATA_CAPTURE.get()
     receipt = None
     expected_address = None
     if capture is not None and os.path.abspath(fn) == capture[0]:
@@ -2492,15 +2546,9 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
 
     def _pyreadstat_via_tempfile(reader, f, suffix, **kwargs):
         """Call a pyreadstat reader on a stream by writing to a temp file."""
-        f.seek(0)
-        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
-            tmp.write(f.read())
-            tmp_path = tmp.name
-        try:
-            df_pr, meta = reader(tmp_path, **kwargs)
+        with _pyreadstat_path(f, suffix) as path:
+            df_pr, _ = reader(path, **kwargs)
             return df_pr
-        finally:
-            os.unlink(tmp_path)
 
     def read_file(f,convert_categoricals=convert_categoricals,encoding=encoding, *,
                   _stata_decoded=None):
@@ -2514,6 +2562,8 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
         if dct is not None:
             if missing_map:
                 raise ValueError('stata_missing_map is only supported for Stata data')
+            if columns is not None:
+                raise ValueError(f'{fn}: columns= is only supported for Stata data (GH #2030)')
             if isinstance(f, str):
                 raw = Path(f).read_bytes()
             else:
@@ -2528,6 +2578,8 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
         head = _sniff_head(f)
         if missing_map and not _is_stata_dta(head):
             raise ValueError('stata_missing_map is only supported for Stata data')
+        if columns is not None and not _is_stata_dta(head):
+            raise ValueError(f'{fn}: columns= is only supported for Stata data (GH #2030)')
         if Path(fn).suffix.lower() == '.dta' and not _is_stata_dta(head):
             raise ValueError(f'{fn} has a .dta suffix but no Stata header')
         # GH #1070: likewise a ``.parquet``.  Its CSV fallback served a
@@ -2605,12 +2657,18 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
                 release = _stata_release(head)
                 if encoding is None and release is not None and release < 118:
                     out = _redecode_cp1252(out, f)
+                if columns is not None:
+                    # Validate the projection before the native tag scan so
+                    # an absent field raises the same KeyError either way.
+                    out = _select_columns(out, columns, fn)
                 if missing_map:
                     out = _overlay_stata_missing_map(out, f, missing_map, release)
                 if _stata_decoded is not None:
                     _stata_decoded.append(True)
                 return out
 
+            if columns is not None:
+                return _read_stata_columns(f, fn, columns, convert_categoricals, encoding)
             try:
                 # pyreadstat handles older Stata formats that pandas StataReader cannot.
                 if isinstance(f, str):
@@ -2713,7 +2771,6 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
             return df
         return read_file(stream, convert_categoricals=convert_categoricals, encoding=encoding)
 
-    admitted = _LOCAL_SOURCE_READ.get()
     if admitted is not None:
         if Path(os.path.abspath(fn)) != admitted.role:
             raise LocalSourceUnavailable(f'{fn}: outside the bound local source role')
@@ -2829,6 +2886,36 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
     if captured is not None:
         receipt["sha256"] = captured
     return df
+
+def _select_columns(df, columns, fn):
+    """``df[columns]``, refusing a column the file does not carry (GH #2030)."""
+    absent = [c for c in columns if c not in df.columns]
+    if absent:
+        raise KeyError(f'{fn}: requested columns not in the file: {absent}')
+    return df[list(columns)]
+
+
+def _read_stata_columns(f, fn, columns, convert_categoricals, encoding):
+    """pyreadstat read of only *columns* (GH #2030), the full read's fallback
+    decoder restricted to what was asked for.  Absent columns raise
+    ``KeyError``; a decoding failure raises the full read's ``ValueError``."""
+    with _pyreadstat_path(f, Path(fn).suffix or '.dta') as path:
+        try:
+            _, meta = pyreadstat.read_dta(path, metadataonly=True, encoding=encoding)
+        except (ValueError, pyreadstat.ReadstatError, OSError, NotImplementedError) as exc:
+            raise ValueError(f'{fn} has a Stata header but cannot be decoded') from exc
+        absent = [c for c in columns if c not in set(meta.column_names)]
+        if absent:
+            raise KeyError(f'{fn}: requested columns not in the file: {absent}')
+        try:
+            df, _ = pyreadstat.read_dta(path, usecols=list(columns),
+                                        apply_value_formats=convert_categoricals,
+                                        encoding=encoding)
+        except (ValueError, pyreadstat.ReadstatError, OSError, NotImplementedError) as exc:
+            raise ValueError(f'{fn} has a Stata header but cannot be decoded '
+                             f'in the requested columns {list(columns)}') from exc
+        return df[list(columns)]
+
 
 #def regularize_string(s):
 
@@ -3812,6 +3899,35 @@ LSMS_CACHE_SCHEMA = 5
 # atomically with the parquet via os.replace, can never desync from its
 # data, and is removed together with the parquet by ``cache clear``.
 _CACHE_HASH_KEY = b"lsms_cache_hash"
+# GH #2079 (ruling 2026-12-20): a script-path wave parquet carries the input
+# key its LAUNCHING parent computed, so a direct Wave read can refuse output
+# built before an upgrade.  Its own key, not ``lsms_cache_hash``: that one
+# decides what the Country descent evicts (#479) and must keep doing so.
+_WAVE_STAMP_KEY = b"lsms_wave_stamp"
+# Parent -> child: JSON ``{"<Country>/<folder>/<table>": {"visits": {visit:
+# key}, ...}}``.  ``to_parquet`` stamps only a write whose resolved path ends
+# in one of those names, so a prerequisite or nested build is never mislabelled.
+_WAVE_STAMP_ENV = "_LSMS_WAVE_STAMP"
+# The same map for an in-process producer inside a launch (a test double of
+# the launcher); a child process reads the environment instead.
+_WAVE_STAMP_SCOPE = contextvars.ContextVar("lsms_wave_stamp_scope", default=None)
+
+
+def _wave_stamp_for(fn) -> bytes | None:
+    """The stamp a write to *fn* carries, or ``None`` (GH #2079)."""
+    raw = _WAVE_STAMP_SCOPE.get() or os.environ.get(_WAVE_STAMP_ENV)
+    if not raw:
+        return None
+    try:
+        stamps = json.loads(raw)
+    except ValueError:
+        return None
+    path = Path(fn)
+    if (not isinstance(stamps, dict) or len(path.parts) < 4 or path.parent.name != "_"
+            or path.suffix != ".parquet"):
+        return None
+    entry = stamps.get(f"{path.parts[-4]}/{path.parts[-3]}/{path.stem}")
+    return None if not isinstance(entry, dict) else json.dumps(entry, sort_keys=True).encode()
 
 # GH #323.  Schema-metadata key under which the grain-collapse audit is
 # embedded, alongside the content hash and by the same argument (rotates
@@ -4094,6 +4210,15 @@ class _CountryCacheFooter:
 
     def _country_datetime_stamp(self):
         return self._country_metadata_list(_DATETIME_AUDIT_KEY)
+
+    def _wave_stamp(self):
+        """The GH #2079 launch stamp as a dict, or ``None``."""
+        raw = self.metadata.get(_WAVE_STAMP_KEY)
+        try:
+            stamp = json.loads(raw) if raw is not None else None
+        except (ValueError, TypeError):
+            return None
+        return stamp if isinstance(stamp, dict) else None
 
 
 def read_parquet_cache_hash(path: str | Path) -> str | None:
@@ -4509,11 +4634,57 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
     # Guatemala's individual_education, 5,328 of Tajikistan's, 242 of
     # Ethiopia's.  Masking after the cast is information-preserving: only
     # cells that were *actually* missing become null.
+    #
+    # GH #2012 / #2083: an object column whose observed values are all bools,
+    # or all real numbers, is not a mixed one -- typically a typed column
+    # joined onto rows that lack it, or a numeric column whose labelled
+    # missing codes the GH #1983 decode turned into nulls (Mali's EHCVM GPS).
+    # Bools are stored as ``boolean``, integers as ``Int64``, and floats (or
+    # ints mixed with floats) as ``float64``, so a cached read gives what an
+    # uncached one does, nulls included, instead of the text 'True' or
+    # '14.66'.  A column holding STRINGS ('True', '3') is text and stays text;
+    # so does an index level, a column with no observed value, and a number
+    # the dtype cannot hold exactly (an int past int64, or past 2**53 beside
+    # floats).
     idxnames = df.index.names
     all = df.reset_index()
-    for column in all:
+    n_index = all.shape[1] - df.shape[1]
+    for k, column in enumerate(all):
         if all[column].dtype=='O':
             na = all[column].isna()
+            # NaT in an object column can affect infer_dtype even with
+            # skipna=True. Classify the same observed cells we will store.
+            kind = (pd.api.types.infer_dtype(all[column][~na], skipna=False)
+                    if k >= n_index else None)
+            if kind == 'boolean':
+                all[column] = all[column].mask(na, pd.NA).astype('boolean')
+                continue
+            if kind in ('integer', 'floating', 'mixed-integer-float'):
+                vals = all[column].to_numpy(dtype=object, copy=True)
+                vals[na.to_numpy()] = None
+                try:
+                    if kind == 'integer':
+                        cast = pd.array(vals, dtype='Int64')
+                        exact = True
+                    else:
+                        vals[na.to_numpy()] = np.nan
+                        cast = vals.astype('float64')
+                        observed = ~na.to_numpy()
+                        if kind == 'mixed-integer-float':
+                            # NumPy equality promotes a large integer to the
+                            # rounded float it is meant to check. Python int
+                            # and float compare without that loss (#2083).
+                            exact = not any(
+                                float(y) != (int(x) if isinstance(x, np.integer) else x)
+                                for x, y in zip(vals[observed], cast[observed])
+                            )
+                        else:
+                            exact = bool((cast[observed] == vals[observed]).all())
+                except (OverflowError, TypeError, ValueError):
+                    exact = False
+                if exact:
+                    all[column] = cast
+                    continue
             all[column] = all[column].astype(str).astype('string[pyarrow]').mask(na)
     if index:
         resolved_idxnames = []
@@ -4532,14 +4703,17 @@ def to_parquet(df: pd.DataFrame, fn: str | Path, index: bool = True, absolute_pa
         # GH #1983: a write collects the reports of the reads behind it.  A
         # wave script in a make child has no other way to hand them over.
         missing_code_audit = _missing_code_audit_for(fn)
+    wave_stamp = _wave_stamp_for(fn)
     if (cache_hash is not None or grain_audit or cache_waves is not None
             or datetime_audit or build_drops or _food_acquired_direct_empty_waves
-            or missing_code_audit):
+            or missing_code_audit or wave_stamp):
         import pyarrow as pa
         table = pa.Table.from_pandas(df, preserve_index=index)
         md = dict(table.schema.metadata or {})
         if cache_hash is not None:
             md[_CACHE_HASH_KEY] = cache_hash.encode()
+        if wave_stamp:
+            md[_WAVE_STAMP_KEY] = wave_stamp
         if grain_audit:
             # GH #323: carry the collapse report with the data it describes,
             # so the warm read can re-emit it (the pre-collapse frame that
@@ -5150,54 +5324,83 @@ def category_remap(c: dict[Any, Any], remaps: dict[Any, Any]) -> dict[Any, Any]:
 
     return c
 
-def panel_attrition(df: pd.DataFrame, waves: list[str], index: str = 'i', return_ids: bool = False, split_households_new_sample: bool = True) -> pd.DataFrame | tuple[pd.DataFrame, dict[tuple[str, str], set[str]]]:
-    """
-    Produce an upper-triangular) matrix showing the number of households (j) that
-    transition between rounds (t) of df.
-            split_households_new_sample (bool): Determines how to count split households:
-                                - If True, we assume split_households as new sample. So we
-                                     do not count and trace splitted household, only counts 
-                                     the primary household in each split. The number represents
-                                     how many main (primary) households in previous waves have 
-                                     appeared in current round.
-                                - If False, counts all split households that can be traced 
-                                    back to previous wave households. The number represents how 
-                                    many households (including splitted households
-                                    round can be traced back to the previous round.
-    
-    Note: First three rounds used same sample. Splits of the main households may happen in different rounds.
-    """
-    waves = sorted(waves)
-    df_reset = df.reset_index()
-    idx_by_wave = df_reset.groupby('t')[index].apply(set).to_dict()
+def panel_attrition(
+    df: pd.DataFrame, waves: Iterable[Any] | None = None, index: str = 'i',
+    return_ids: bool = False, split_households_new_sample: bool = True,
+) -> pd.DataFrame | tuple[pd.DataFrame, dict[tuple[Any, Any], set[Any]]]:
+    """Count distinct IDs and their pairwise overlap within one country.
 
-    # Precompute parent ID mappings for all IDs in all waves
-    parent_ids_map = {
-        t: {i: ['_'.join(i.split('_')[:-n]) for n in range(1, len(i.split('_')))] 
-            for i in ids} 
-        for t, ids in idx_by_wave.items()
+    Read ``t`` and ``index`` from columns or named index levels. Ignore missing
+    IDs and rows without a round. Keep rounds in the order given (first
+    occurrence wins), or in observed order when ``waves`` is omitted.
+    A single round label given as a string selects just that round.
+
+    The diagonal counts each round's IDs. Each cell above it counts IDs
+    in the column round also found in the row round. An absent round
+    contributes no IDs. Below the diagonal counts are missing. With
+    ``return_ids=True`` also return those sets keyed by (row, column).
+
+    By default a split household with a new ID counts as new. Setting
+    ``split_households_new_sample=False`` also counts a column ID such as
+    ``A_1_2`` if ``A_1`` or ``A`` was present in the row round. Use this
+    only for IDs that encode split lineage with underscore suffixes.
+    """
+    from ._pooled import refuse_pooled
+    for name in ('country', 't', index):
+        if name in df.index.names and name in df.columns:
+            raise ValueError(f"{name!r} is both a column and an index level")
+        if df.index.names.count(name) > 1 or df.columns.tolist().count(name) > 1:
+            raise ValueError(f"Ambiguous {name!r} key. Supply exactly one copy.")
+    refuse_pooled(df, 'panel_attrition', 'ids and round labels are local to one')
+
+    def key(name):
+        if name not in df.index.names:
+            return df[name].array
+        if isinstance(df.index, pd.MultiIndex):
+            pos = df.index.names.index(name)
+            level, codes = df.index.levels[pos], df.index.codes[pos]
+            # As in food_audit._axis, avoid promoting large integer IDs to
+            # floats when a missing entry shares the same index level.
+            if pd.api.types.is_integer_dtype(level.dtype) and (codes < 0).any():
+                return np.append(level.to_numpy(dtype=object), None)[codes]
+        return df.index.get_level_values(name)
+
+    # Extract just the two keys, including on wide or already reset tables.
+    keys = pd.DataFrame({'wave': key('t'), 'id': key(index)})
+    if waves is None:
+        waves = keys['wave'].dropna()
+    elif isinstance(waves, str):
+        waves = [waves]
+    rounds = list(dict.fromkeys(waves))
+    ids = {
+        wave: set(group['id'])
+        for wave, group in keys.dropna().groupby('wave', observed=True, sort=False)
     }
+    if not split_households_new_sample:
+        parents = {}
+        for wave in rounds:
+            for identifier in ids.get(wave, ()):
+                label = str(identifier)
+                if '_' in label:
+                    parents[identifier] = {
+                        label[:pos] for pos, char in enumerate(label) if char == '_'
+                    }
 
-    foo = pd.DataFrame(index=waves, columns=waves)
-    IDs = {}
-
-    for i, s in enumerate(waves):
-        ids_s = idx_by_wave[s]
-        for t in waves[i:]:
-            ids_t = idx_by_wave[t]
-            common = ids_s & ids_t
-
+    counts = pd.DataFrame(index=rounds, columns=rounds, dtype='Int64')
+    matches = {}
+    for pos, start in enumerate(rounds):
+        earlier = ids.get(start, set())
+        for end in rounds[pos:]:
+            later = ids.get(end, set())
+            common = earlier & later
             if not split_households_new_sample:
-                # Consider split households
-                additional = {i for i in ids_t - common
-                              for p in parent_ids_map[t].get(i, [])
-                              if p in ids_s}
-                common |= additional
+                common.update(identifier for identifier in later - earlier
+                              if not earlier.isdisjoint(parents.get(identifier, ())))
+            counts.at[start, end] = len(common)
+            if return_ids:
+                matches[start, end] = common
 
-            IDs[(s, t)] = common
-            foo.loc[s, t] = len(common)
-
-    return (foo, IDs) if return_ids else foo
+    return (counts, matches) if return_ids else counts
 
 def write_df_to_org(df: pd.DataFrame, table_name: str, filepath: str | Path | None = None) -> str | None:
     '''
@@ -5253,14 +5456,10 @@ def map_index(df: pd.DataFrame) -> pd.DataFrame:
     needs_swap = False
     if 'j' in index_names:
         if 'i' not in index_names:
-            # The legacy j->i swap rescues OLD household parquets that stored
-            # the household id under 'j'.  A cluster-level item feature
-            # (e.g. community_prices, indexed by the cluster 'v' with NO
-            # household 'i') legitimately uses 'j' for the food item -- swapping
-            # it to 'i' makes 'j' undeclared and the food item gets dropped +
-            # collapsed away downstream (silent data loss).  Detect that shape
-            # by the presence of 'v' without 'i' and leave 'j' intact.
-            needs_swap = 'v' not in index_names
+            # Old household parquets stored the household under j. A
+            # cluster (v) or an individual market price (price_obs) can
+            # instead have an item j without any household (#2297).
+            needs_swap = 'v' not in index_names and 'price_obs' not in index_names
         else:
             try:
                 needs_swap = index_names.index('j') < index_names.index('i')
@@ -5552,6 +5751,31 @@ def age_handler(age = None, interview_date = None, interview_year = None, format
     else:
         return np.nan
 
+def infant_age(age, birth_year, visit):
+    """``age``, or 0 where it is unknown and the person was born in the year of the visit.
+
+    A second step after :func:`age_handler`, for a baby it leaves without an age: a
+    wave's fieldwork can run into a second year, and with no month of birth, or a
+    stand-in date of birth that falls after the visit, age_handler subtracts the birth
+    year from the wave's ONE nominal year and gets -1.  Such a baby is under one,
+    whatever the month (ruling 31(a), @ligon 2026-12-22).  A known age is returned
+    unchanged, so nobody else's age can move.  Kept apart from age_handler so that only
+    the waves which call it rebuild.
+
+    ``visit`` is the household's own visit date, or just its year as a number; never
+    the wave's nominal year.
+    """
+    if pd.notna(age):
+        return age
+    born = pd.to_numeric(birth_year, errors='coerce')
+    if isinstance(visit, (int, float, np.number)):
+        year = visit
+    else:
+        date_of_visit = pd.to_datetime(visit, errors='coerce')
+        year = np.nan if pd.isna(date_of_visit) else date_of_visit.year
+    # A missing year equals nothing, itself included.
+    return 0 if pd.notna(born) and born == year else age
+
 def age_handler_wrapper(df, interview_date = None, interview_year = None, format_interv = None, age = None, dob = None, format_dob = None, m = None, d = None, y = None):
     '''
     a function that calculates ages for rows in a dataframe by calling age_handler 
@@ -5584,6 +5808,24 @@ def age_handler_wrapper(df, interview_date = None, interview_year = None, format
         return age_handler(age = r_age, interview_date = r_interview_date, interview_year = iy, format_interv = format_interv, dob = r_dob, format_dob  = format_dob, m = r_m, d = r_d, y = r_y)
 
     return df.apply(row_funct, axis=1)
+
+
+def age_in_months(years, months):
+    """Age in months from a stated age in completed years and further months.
+
+    ``years`` and ``months`` are Series on one index.  Where both are given, the
+    age is years x 12 + months (GH #2355).  Where one is blank, the other stands
+    alone: years x 12, or a months answer that holds the whole age.
+
+    Twelve months beside a year or more is added like any other answer: a choice,
+    since the survey manuals round to the nearest month.  More than twelve beside a
+    year or more cannot be the months beyond completed years, and is not added.
+    Beside 0 years it is taken as the whole age: 0 years and 14 months is 14.
+    """
+    years, months = (pd.to_numeric(x, errors='coerce').astype('float64')
+                     for x in (years, months))
+    beyond = months.mask((years >= 1) & (months > 12))
+    return (years * 12).add(beyond, fill_value=0)
 
 
 

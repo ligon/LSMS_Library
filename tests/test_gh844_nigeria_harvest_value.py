@@ -240,6 +240,59 @@ def test_api_frame_accounts_for_every_raw_valuation(ng_in_country_dir):
         assert served.get(t, 0) + no_label == raw, (t, served.get(t, 0), no_label, raw)
 
 
+@pytest.fixture(scope="module")
+def plain_and_fx():
+    """Nigeria as served, and converted once.  GH #2011: ``numeraire=`` left this column in Naira."""
+    import lsms_library as ll
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        c = ll.Country("Nigeria")
+        return c.crop_production(), c.crop_production(numeraire="FX")
+
+
+@pytest.mark.requires_s3
+def test_numeraire_converts_the_harvest_value_once(plain_and_fx):
+    plain, fx = plain_and_fx
+    fx = fx.droplevel("currency")      # names the target of the conversion
+    assert plain.index.equals(fx.index)
+    wave = np.asarray(plain.index.get_level_values("t"))
+    rate = {}
+    for col in (COL, "Value_sold"):
+        x, y = plain[col].astype(float), fx[col].astype(float)
+        assert x.isna().equals(y.isna())
+        r = (y / x)[x > 0]
+        g = r.groupby(wave[(x > 0).to_numpy()])
+        # One rate per wave, on every row.
+        np.testing.assert_allclose(g.min(), g.max(), rtol=1e-9)
+        rate[col] = g.first()
+    # The receipts' rate, so once and not twice; and a rate that is not 1.
+    pd.testing.assert_series_equal(rate[COL], rate["Value_sold"], check_names=False)
+    assert set(rate[COL].index) == set(PH_T.values()) and rate[COL].lt(0.01).all()
+
+
+@pytest.mark.requires_s3
+def test_feature_with_malawi_keeps_each_country_s_values(plain_and_fx):
+    """GH #2011: both countries fill the column, each in its own currency, and FX reaches both."""
+    import lsms_library as ll
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        own = {"Nigeria": plain_and_fx[0], "Malawi": ll.Country("Malawi").crop_production()}
+        both = ll.Feature(TABLE)(["Malawi", "Nigeria"], currency="index")
+        fx = ll.Feature(TABLE)(["Malawi", "Nigeria"], numeraire="FX")
+    for country, code in (("Nigeria", "NGN"), ("Malawi", "MWK")):
+        got = both.xs(country, level="country")
+        assert set(got.index.get_level_values("currency").dropna()) == {code}
+        for frame in (got, own[country]):
+            assert frame[COL].notna().any()
+        want = own[country][COL].dropna().astype(float)
+        have = got[COL].dropna().astype(float)
+        np.testing.assert_array_equal(np.sort(have), np.sort(want))
+        assert 0 < fx.xs(country, level="country")[COL].sum() < want.sum() / 100
+    check = both["Value_harvested_check"]
+    assert check.xs("Malawi", level="country").notna().any()
+    assert check.xs("Nigeria", level="country").isna().all()
+
+
 @pytest.fixture
 def ng_in_country_dir(monkeypatch):
     """The Nigeria module, with cwd where its country scripts run (its crop

@@ -293,7 +293,7 @@ def test_malawi_refuses_unknown_labels_and_an_empty_screen(malawi_wave, wave):
 # --------------------------------------------------------------- data
 
 @pytest.mark.requires_s3
-def test_tanzania_served_rows_are_the_reported_shocks_of_section_r():
+def test_tanzania_served_rows_are_the_reported_shocks_of_section_r(fresh_process_fingerprints):
     served = Country('Tanzania').shocks()
     got = {str(t): int(n) for t, n in served.groupby(level='t', observed=True).size().items()}
     # Every YES row, plus R4's one NO row that was ranked and followed up.

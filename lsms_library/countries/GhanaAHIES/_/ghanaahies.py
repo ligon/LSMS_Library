@@ -152,6 +152,79 @@ def assert_quarters(df: pd.DataFrame, year, where: str) -> None:
     assert got == wave_quarters(year), f'{where} {year}: quarter labels {sorted(got)}'
 
 
+# GH #1577, ledger 1577-ahies-erhs-strata §§2–5. All three sample
+# scripts use the same checked household grain and the same hyphen join.
+REGION_LOCALITY_STRATUM = 'GhanaAHIES::sample::region-locality-stratum'
+SAMPLE_KEYS = ['cluster', 'HholdID', 'quarter']
+SAMPLE_GEOGRAPHY = ['region', 'urbrur']
+
+
+def derive_region_locality_stratum(region, urbrur):
+    """Join the person file's two value labels, preserving their case."""
+    return region.astype(str).str.strip() + '-' + urbrur.astype(str).str.strip()
+
+
+def _sample_households(df, fields):
+    """Check that each household input repeats unchanged on its person lines."""
+    if df[SAMPLE_KEYS].isna().any().any():
+        raise ValueError('null household key in the person file')
+    counts = df.groupby(SAMPLE_KEYS, observed=True)[fields].nunique(dropna=False)
+    if counts.gt(1).any().any():
+        raise ValueError('household attributes vary within a household-quarter')
+    return df.drop_duplicates(subset=SAMPLE_KEYS)[SAMPLE_KEYS + fields].copy()
+
+
+def build_sample(df: pd.DataFrame) -> pd.DataFrame:
+    """One row per household-quarter with the raw per-quarter weight."""
+    hh = _sample_households(df, ['hh_weight', *SAMPLE_GEOGRAPHY])
+    out = household_keys(hh)
+    out['v'] = hh['cluster'].astype(int).astype(str)
+    out['weight'] = hh['hh_weight'].astype(float)
+    out['panel_weight'] = out['weight']
+    out['strata'] = derive_region_locality_stratum(hh['region'], hh['urbrur'])
+    out['Rural'] = hh['urbrur'].astype(str).str.strip()
+    out = out.set_index(['i', 't']).sort_index()
+    assert out.index.is_unique
+    assert out.groupby(level='t')['v'].nunique().eq(600).all(), 'expected 600 clusters per quarter'
+    out['Derivation'] = pd.Series(REGION_LOCALITY_STRATUM, index=out.index, dtype='string')
+    return out
+
+
+def inputs_region_locality_stratum(wave=None):
+    """Original labels and codes at (t, i), for one quarter or the full panel.
+
+    Read each annual person file once per representation. Match on household
+    and quarter so neither person order nor quarter order affects the pairing.
+    """
+    from lsms_library.local_tools import get_dataframe
+
+    if wave is not None and wave not in wave_folder_map:
+        raise ValueError(f'Expected a GhanaAHIES quarter, got {wave!r}')
+    years = sorted(set(wave_folder_map.values())) if wave is None else [wave_folder_map[wave]]
+
+    def read(path, labels):
+        df = get_dataframe(path, columns=SAMPLE_KEYS + SAMPLE_GEOGRAPHY,
+                           convert_categoricals=labels)
+        assert_quarters(df, path.parents[1].name, 'sample inputs')
+        if wave is not None:
+            df = df.loc[df['quarter'].astype(str).eq(wave)]
+        hh = _sample_households(df, SAMPLE_GEOGRAPHY)
+        keys = household_keys(hh)
+        return (keys.join(hh[SAMPLE_GEOGRAPHY])
+                .set_index(['t', 'i'], verify_integrity=True).sort_index())
+
+    frames = []
+    for year in years:
+        script = _HERE.parent / year / '_' / 'sample.py'
+        path = (script.parent / person_file(script)).resolve()
+        labels = read(path, True)
+        codes = read(path, False)
+        if not labels.index.equals(codes.index):
+            raise ValueError(f'GhanaAHIES {year} sample labels and codes have different keys')
+        frames.append(labels.join(codes.add_suffix('_code')))
+    return pd.concat(frames, verify_integrity=True)
+
+
 # ---------------------------------------------------------------------------
 # Relationship to head: the source column is chosen PER QUARTER
 # ---------------------------------------------------------------------------

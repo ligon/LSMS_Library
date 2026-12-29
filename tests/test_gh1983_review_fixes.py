@@ -381,18 +381,75 @@ def _shipped():
             yield path.parent.parent.name, croot / path.parent.parent.name / d.file, d
 
 
+def _check_curated_file(country, path, d):
+    sidecar = path.with_name(path.name + '.dvc')
+    assert path.exists() or sidecar.exists(), (country, d.file)
+    assert path.name in {p.name for p in path.parent.iterdir()} \
+        or sidecar.name in {p.name for p in path.parent.iterdir()}, (country, d.file)
+    assert not d.value_labels
+
+
 def test_every_curated_decision_names_a_file_the_library_can_fetch():
     """Config only: a typo'd ``file:`` decodes nothing, silently.  Each file
     exists, or has the ``.dvc`` sidecar ``get_dataframe`` fetches through, at
     exactly that spelling (a case variant is a different key)."""
-    shipped = list(_shipped())
-    assert len(shipped) == 29
+    # GH #2275. Check the main and secondary salary decisions separately.
+    # Burkina Faso has two files per job in the second round.
+    shipped = []
+    salaries = []
+    malawi = []
+    for country, path, d in _shipped():
+        if country in {'Burkina_Faso', 'Mali', 'Niger'} and d.variable in {'s04q43', 's04q58'}:
+            _check_curated_file(country, path, d)
+            assert d.codes == (9999,)
+            salaries.append((country, d.variable))
+        elif country == 'Malawi' and d.variable == 'hh_e25':
+            _check_curated_file(country, path, d)
+            assert d.codes == (9999,)
+            assert d.tier == 'B' and d.meanings == ('missing',)
+            assert d.pair == {'variable': 'hh_e26b', 'policy': 'keep'}
+            malawi.append(d.file)
+        else:
+            shipped.append((country, path, d))
+    assert sorted(malawi) == [
+        '2016-17/Data/Cross_Sectional/hh_mod_e.dta',
+        '2016-17/Data/Panel/hh_mod_e_16.dta',
+        '2019-20/Data/Cross_Sectional/HH_MOD_E.dta',
+        '2019-20/Data/Panel/hh_mod_e_19.dta',
+    ]
+    assert sorted(salaries) == sorted(
+        (country, variable)
+        for country, n in [('Burkina_Faso', 3), ('Mali', 2), ('Niger', 2)]
+        for variable in ['s04q43', 's04q58'] for _ in range(n)
+    )
+    # (32 of them: Niger ECVMA parcels, GH #2361 to #2364, 2026-12-23.)
+    # 44, plus 111 for GH #2161 (2026-12-21); less 5 where item 10 was applied
+    # to Niger (2026-12-22: 9 removed, 4 added), plus 6 asset ages (2026-12-22);
+    # plus 6 for GH #2187 (Niger ECVMA Section 1 areas, 2026-12-21, 2026-12-22);
+    # less 2 Uganda CEB07 decisions and Nigeria's s8q4, served as recorded
+    # (2026-12-22, evening); plus 6 Nigeria asset-age decisions (item I, the
+    # same evening: 99, and 98 beside the owner code, in three files).
+    # plus Niger as03bq05 98 (C/K, 2026-12-22).
+    # plus Niger as02cq05a 998 for hid 15312 (C/K, 2026-12-22).
+    # plus Niger ms07q04 98 (C/K, 2026-12-22).
+    # less 6 Ethiopia hours-98 decisions, served as recorded (C/K, 2026-12-22).
+    # plus 2 for GH #2214 (Mali 2014-15 s2d quantity and value, 2026-12-22).
+    # plus 1 for GH #2352 (Nigeria 2012Q3 s7bq5a 999, 2026-12-24).
+    # plus 3 for GH #2214 (a purchase payment s16bq09c of 9,999 in Togo 2018,
+    # Benin 2021-22 and Senegal 2018-19, maintainer ruling 2026-12-24).
+    # plus 2 for GH #2426 (Cote d'Ivoire 2018-19 s16bq03a 3,650 and s16bq09a 3,600,
+    # the gram fillers, maintainer ruling 2026-12-24).
+    # plus 2 for GH #2395 (Niger ECVMA input payments, 2026-12-24).
+    # Mali EAC-I 2014-15 adds nine quantity and two payment decisions
+    # under #2482. Both payment decisions describe the same variable.
+    # GH #2391 adds gift quantity and value in the same EAC-I file.
+    assert sorted((d.variable, d.codes) for country, path, d in shipped
+                  if country == 'Mali' and path.name == 'EACIS2D_p2.dta'
+                  and d.variable.startswith('s2dq07')) == [
+        ('s2dq07a', (9999,)), ('s2dq07c', (999999,))]
+    assert len(shipped) == 164 + 32 + 1 + 3 + 2 + 2 + 11 + 2
     for country, path, d in shipped:
-        sidecar = path.with_name(path.name + '.dvc')
-        assert path.exists() or sidecar.exists(), (country, d.file)
-        assert path.name in {p.name for p in path.parent.iterdir()} \
-            or sidecar.name in {p.name for p in path.parent.iterdir()}, (country, d.file)
-        assert not d.value_labels
+        _check_curated_file(country, path, d)
 
 
 @pytest.mark.requires_s3

@@ -1,0 +1,69 @@
+same crosswalk on the uniform panel person number alone {'cut': True, 'add': True}
+cover households with no roster row {'2008-09': 0, '2010-11': 0, '2012-13': 0, '2014-15': 0}
+consecutive links cut 86 with two or more agreeing on sex and age 18
+3 of 4; same region and district True; same cluster True
+   2010-11 0701008005002401 region/district 7/1 cluster 7108005 previous 07010080050024 |M39*(1) F29(2) F21(4) M11(5) M7(6) F4(7)
+   2012-13         0771-001 region/district 7/1 cluster 7108005 previous 0701008005002403 |F49*(1) F7(9999) M13(9999) M9(9999)
+2 of 5; same region and district True; same cluster True
+   2010-11 0701024036003601 region/district 7/1 cluster 7124036 previous 07010240360036 |M35*(1) F31(2) M9(5) F4(6) F18(999)
+   2012-13         0990-001 region/district 7/1 cluster 7124036 previous 0701024036003604 |F26(2) M35*(1) F22(3) F2(4) F19(9999)
+2 of 3; same region and district True; same cluster True
+   2010-11 0901010003003901 region/district 9/1 cluster 9110003 previous 09010100030039 |M36*(1) F35(999) M8(999)
+   2012-13         1500-001 region/district 9/1 cluster 9110003 previous 0901010003003902 |F33(2) M12(4) F8(5) M40*(1) M10(3) F3(6)
+2 of 8; same region and district False; same cluster True
+   2010-11 1803005002049201 region/district 18/2 cluster 18305002 previous 18030050020492 |M84(1) M42*(999) F36(999) M16(999) M8(999) M10(999) F16(999) M22(999)
+   2012-13         2948-001 region/district 18/3 cluster 18305002 previous 1803005002049202 |M31(8) M38*(1) F35(2) M16(3) M13(4) F10(5) M6(6) F4(7) M1(9999)
+2 of 3; same region and district True; same cluster False
+   2010-11 5301016318001701 region/district 53/1 cluster 53116318 previous 53010163180017 |M32*(1) M32(999) F22(999) F6(999) M1(999)
+   2012-13         3545-001 region/district 53/1 cluster 53116320 previous 5301016318001702 |F24(2) M31*(1) M1(3)
+2 of 5; same region and district False; same cluster False
+   2012-13         0718-010 region/district 19/3 cluster 7104145 previous 0701004145001301 |M33*(10) F29(9999) F6(9999) F1(9999) M0(9999)
+   2014-15         0718-010 region/district 25/5 cluster 19604003 previous 3157-001 |F72(10) M39*(99999) F26(99999) M13(99999) M10(99999) F7(99999) F4(99999) F2(99999) F0(99999)
+2 of 2; same region and district False; same cluster True
+   2012-13         0841-001 region/district 7/3 cluster 7111066 previous 0701011066003708 |M28*(1) F23(2)
+   2014-15         0203-001 region/district 7/1 cluster 7111066 previous 0840-005 |F26(2) M30*(1) M6(99999)
+2 of 6; same region and district False; same cluster True
+   2012-13         1077-001 region/district 7/2 cluster 7210074 previous 0702010074003601 |M50*(1) F37(2) F23(3) M18(4) F11(5) F17(6) F1(9999)
+   2014-15         0251-001 region/district 1/5 cluster 7210074 previous 1077-109 |F73*(1) F11(2) F19(3) M20(4) M4(99999) F20(99999)
+2 of 5; same region and district False; same cluster True
+   2012-13         1568-001 region/district 9/4 cluster 9201360 previous 0902001360000101 |M62*(1) F46(2) M20(3) F27(9999) F1(9999)
+   2014-15         0335-001 region/district 9/2 cluster 9201360 previous 1570-001 |F25(2) M46*(1) F31(3) M3(4) F2(5) F11(99999)
+2 of 10; same region and district False; same cluster False
+   2012-13         2318-001 region/district 14/1 cluster 14115003 previous 1401015003050604 |F77*(1) F52(3) F17(4) F13(5) F14(6) M12(7) M18(8) M24(9) M7(10) M28(9999) F14(9999) M1(9999)
+   2014-15         2318-001 region/district 54/2 cluster 540204101001 previous none |M51*(99999) F40(99999) M18(99999) M15(99999) M17(99999) M14(99999) M12(99999) M8(99999) F6(99999) F7(99999) M0(99999)
+2 of 3; same region and district True; same cluster True
+   2012-13         2600-001 region/district 16/2 cluster 16204001 previous 1602004001019205 |F21(2) M27*(1) F2(3)
+   2014-15         0597-001 region/district 16/2 cluster 16204001 previous 2599-001 |M31*(1) F22(2) M4(3) M2(4) F0(99999)
+2 of 9; same region and district False; same cluster True
+   2012-13         2771-001 region/district 17/4 cluster 17423000 previous 1704023001002001 |M45*(1) M22(2) F19(7) F26(9999) F27(9999) M49(9999) M2(9999) M0(9999) M0(9999)
+   2014-15         0623-001 region/district 14/7 cluster 17423000 previous 2771-003 |M27(3) M62*(1) F49(2) F19(5) M16(6) F13(7) F12(8) M8(9) M4(10) F3(11) M25(99999) M1(99999)
+4 of 4; same region and district False; same cluster False
+   2012-13         2793-001 region/district 17/5 cluster 17506012 previous 1705006011049703 |M63*(1) M17(5) M29(9999) M22(9999) M10(9999) M3(9999) M1(9999) F22(9999)
+   2014-15         2793-001 region/district 55/2 cluster 550227101002 previous none |M26*(99999) F23(99999) M6(99999) M4(99999) F1(99999)
+2 of 5; same region and district False; same cluster False
+   2012-13         2926-001 region/district 19/3 cluster 18214004 previous 1802014005019203 |F55*(1) F12(2) F25(3) M4(6) M2(7) F10(8) M8(9)
+   2014-15         2926-001 region/district 8/4 cluster 80415101002 previous none |M44*(99999) F38(99999) M18(99999) M11(99999) M6(99999)
+3 of 4; same region and district False; same cluster False
+   2012-13         3002-001 region/district 18/5 cluster 18507004 previous 1805007004061102 |M31*(1) F29(9999) F5(9999) M4(9999) M1(9999)
+   2014-15         3002-001 region/district 21/5 cluster 210513104004 previous none |F30*(99999) M13(99999) M6(99999) M3(99999)
+2 of 3; same region and district False; same cluster False
+   2012-13         3035-001 region/district 18/3 cluster 18611000 previous 1806011001008604 |F97*(1) F24(6) M3(7) M75(9999) F20(9999) M13(9999) F1(9999) M1(9999)
+   2014-15         3035-001 region/district 20/2 cluster 200222101001 previous none |M34*(99999) F21(99999) M2(99999) M1(99999)
+2 of 5; same region and district False; same cluster False
+   2012-13         3154-001 region/district 19/2 cluster 19517000 previous 1905017001041902 |F80*(1) F51(2) F23(8) F13(10) M4(13) F2(14)
+   2014-15         3154-001 region/district 12/2 cluster 120222302301 previous none |M31*(99999) F25(99999) M10(99999) F5(99999) M2(99999) M0(99999)
+3 of 4; same region and district False; same cluster False
+   2012-13         3261-001 region/district 19/6 cluster 20324004 previous 2003024004042804 |F48*(1) F17(3) M15(4) M12(5) F7(6) F10(7) M5(8) F4(9) F7(10) F21(11) M2(12) F29(9999) F28(9999)
+   2014-15         3261-001 region/district 12/9 cluster 120912104004 previous none |M39*(99999) F32(99999) F9(99999) F5(99999)
+cut ids that end while members were interviewed 4
+   ('08010010030103', ('2010-11', '0801001003010301'), 'members in', '2012-13', '1310-002', 5, '1310-002')
+   ('08010010030103', ('2010-11', '0801001003010301'), 'members in', '2014-15', '0295-001', 5, '0295-001')
+   ('09020013600001', ('2012-13', '1568-001'), 'members in', '2014-15', '0332-004', 1, '0332-004')
+   ('09030200040347', ('2010-11', '0903020004034701'), 'members in', '2012-13', '1663-002', 1, '1663-002')
+   ('18050140030115', ('2010-11', '1805014003011501'), 'members in', '2012-13', '3007-004', 1, '3007-004')
+add ids that end while members were interviewed 4
+   ('08010010030103', ('2010-11', '0801001003010301'), 'members in', '2012-13', '1310-002', 5, '1310-002')
+   ('08010010030103', ('2010-11', '0801001003010301'), 'members in', '2014-15', '0295-001', 5, '0295-001')
+   ('09020013600001', ('2012-13', '1568-001'), 'members in', '2014-15', '0332-004', 1, '0332-004')
+   ('09030200040347', ('2010-11', '0903020004034701'), 'members in', '2012-13', '1663-002', 1, '1663-002')
+   ('18050140030115', ('2010-11', '1805014003011501'), 'members in', '2012-13', '3007-004', 1, '3007-004')

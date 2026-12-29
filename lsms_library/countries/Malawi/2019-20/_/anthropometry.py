@@ -6,7 +6,7 @@ half:
   * Cross_Sectional/HH_MOD_V + HH_MOD_B -- keyed i: case_id, pid: PID.
   * Panel/hh_mod_v_19 + hh_mod_b_19 -- keyed i: y4_hhid, pid: id_code.
 Weight = hh_v08 (kg), Height = hh_v09 (cm); no MUAC in Module V.
-Age_months (cage logic) and Sex (hh_b03) come from the matching roster
+Age_months (years x 12 + months) and Sex (hh_b03) come from the matching roster
 half via _anthropometry_block's join.
 
 ID NOTE: as in 2016-17 ('cs-17-'), the household_roster's Cross_Sectional i

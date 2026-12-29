@@ -96,7 +96,8 @@ from lsms_library.transformations import U_UNKNOWN
 TZ = countries_root() / 'Tanzania'
 KEY5 = ['t', 'i', 'plot_id', 'input', 'crop']
 KEY6 = KEY5 + ['u']
-KEY7 = KEY6 + ['input_obs']          # served index since the round-4 ruling
+KEY7 = KEY6 + ['input_obs']          # what the builder of one season returns
+KEY8 = KEY6 + ['season', 'input_obs']   # served index since GH #2097
 UNRESOLVED = 'unresolved_observation'
 
 
@@ -270,13 +271,14 @@ def test_declared_index_carries_u():
     scheme = load_yaml(TZ / '_' / 'data_scheme.yml')['Data Scheme']
     pi = scheme['plot_inputs']
     levels = [x.strip() for x in pi['index'].strip('()').split(',')]
-    assert levels == KEY7
+    assert levels == KEY8
     assert 'u' not in pi, "u is an index level; it must not also be declared a column"
     # crop_production: u stays a (constant 'kg') column; its grain is the
-    # NATIVE record since the round-3 rulings (production_obs, GH #1198 level)
+    # NATIVE record since the round-3 rulings (production_obs, GH #1198 level),
+    # with the harvest section's season since GH #2097 (ruling S2-Q1).
     cp = scheme['crop_production']
     assert ([x.strip() for x in cp['index'].strip('()').split(',')]
-            == ['t', 'i', 'plot_id', 'j', 'production_obs'])
+            == ['t', 'i', 'plot_id', 'j', 'season', 'production_obs'])
     assert cp['u'] == 'str'
 
 
@@ -704,8 +706,11 @@ class TestHeldSources:
         # nor an ag4a_19 answer (served 0.0 before GH #637)
         assert int(q.isna().sum()) == unrecorded
 
-    @pytest.mark.parametrize('wave,keys,module_pairs', [('2019-20', 3001, 0),
-                                                        ('2020-21', 11125, 3)])
+    # keys: 3,001 / 11,125 until code 212 was read as vanilla (S2-Q8, GH #2097,
+    # 2026-12-22): 12 of the 13 vanilla rows shared a key under "Other Fruits",
+    # 3 share one under "Spices (crop)", so the distinct keys rise by 1 and 8.
+    @pytest.mark.parametrize('wave,keys,module_pairs', [('2019-20', 3002, 0),
+                                                        ('2020-21', 11133, 3)])
     def test_crop_production_native_rows_and_module_pairs(self, built, wave, keys,
                                                           module_pairs):
         cp = built[wave][1]

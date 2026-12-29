@@ -1,0 +1,88 @@
+# Comparable sets for the report-only screens of ruling A5 (@ligon 2026-12-20):
+# "sale above harvest" (GH #2139) and "sale value above harvest value"
+# (GH #2112).  Read at READ time by lsms_library/comparable_sets.py and
+# reported on Site Q's channels (quantity_reports(), SaleAboveHarvestWarning,
+# SaleValueAboveHarvestValueWarning, LSMS_QUANTITY_STRICT).  A .yml
+# here is not a build input: editing this file moves no cache hash.
+# The loader refuses unknown kinds, fields and values.  See CONTENTS.org,
+# "2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2139)" and
+# "2026-12-23 -- Sale value above harvest value: the comparable set (GH #2112)".
+sale-above-harvest:
+  # Keep the public set identifiers from GH #2139. The old units list
+  # works without codes. GH #2218 adds only like sizes on the A3 card.
+  - name: ghs-w1-a3-unsized
+    waves: ['2011Q1']
+    units: [Kg, g, l]
+    sized_units:
+      Sack/Bag: [11, 12, 13, 14]
+      Basket: [21, 22, 23, 24]
+      Basin: [31, 32, 33, 34]
+      Bunch: [41, 42, 43]
+      Tuber: [51, 52, 53]
+      Bundle: [61, 62, 63]
+      Wheelbarrow: [71, 72, 73, 74]
+      Pick-up: [81, 82, 83]
+      Jerry Can: [91, 92, 93, 94, 95]
+    conditions: not-recorded
+    crops: all
+    obs: all
+    require_value: false
+    evidence: >-
+      GH #2139's comparison for W1: section A3 of the post-harvest visit,
+      Q6 the harvest (sa3q6a / sa3q6b) against Q11 the main buyer's quantity
+      in its own unit (sa3q11a / sa3q11b), on one plot-crop line.  The two
+      do not share a reference period (CONTENTS.org 2026-12-18: Q6 is the
+      harvest since the post-planting visit, Q9 asks about sales since the
+      harvest with no date bound), so a sale above the harvest is a flag, not
+      an error.  The served unit labels fold sizes (nigeria._canon_unit: the
+      small, medium, big and extra-large sack become Sack/Bag, and likewise
+      baskets, basins, bunches, tubers, bundles, pick-ups, wheelbarrows and
+      jerry cans). Kilograms (1), grams (2) and litres (3) each have one
+      code. The remaining 33 codes on the shared Q6b/Q11b card require
+      both the label and size to agree. No condition is recorded and
+      every line is on its plot (no Farm-level rows).
+  - name: ghs-w2-a3-unsized
+    waves: ['2013Q1']
+    units: [Kg, g, l, cl, Mudu, Congo, Paint rubber, Milk cup, Cigarette cup, Tiya, Kobiowu]
+    sized_units:
+      Derica: [9, 10, 11]
+      Sack/Bag: [21, 22, 23, 24]
+      Basket: [25, 26, 27, 28]
+      Basin: [31, 32, 33, 34]
+      Bunch: [41, 42, 43]
+      Tuber: [51, 52, 53]
+      Bundle: [61, 62, 63]
+      Wheelbarrow: [71, 72, 73, 74]
+      Pick-up: [81, 82, 83]
+      Jerry Can: [91, 92, 93, 94, 95]
+    conditions: not-recorded
+    crops: all
+    obs: all
+    require_value: false
+    evidence: >-
+      GH #2139's comparison for W2: Q6 (sa3q6a1 / sa3q6a2) against Q11
+      (sa3q11a / sa3q11b), as in W1 and with the same reference periods.  W2's
+      card has more single-size units than W1's; the sized families fold
+      under nigeria._canon_unit as in W1 (Derica's large, medium and small
+      become one label too). The 36 size codes on Q6a2 and Q11b must
+      agree. W2 uses codes 21–24 for sacks, which W1 used for baskets.
+      Olodo appears only on sales.
+sale-value-above-harvest-value:
+  - name: ghs-a3-q12-q18
+    waves: ['2011Q1', '2013Q1']
+    units: not-applicable
+    conditions: not-recorded
+    crops: all
+    obs: all
+    require_value: false
+    evidence: >-
+      GH #2112's comparison: section A3 of the post-harvest visit, Q12
+      (sa3q12), the main buyer's receipts, against Q18 (sa3q18), "If you had
+      sold all [CROP] harvested since the last visit, what would be the total
+      value?", on one plot-crop line with a positive harvest (Q6).  Both are
+      in Naira, so sized or unlike quantity units do not matter.  The two do not
+      share a reference period (CONTENTS.org 2026-12-18: Q9 asks about sales
+      since the harvest with no date bound, Q18 is on Q6's window), and Q18 is
+      hypothetical, so a sale value above it is a flag, not an error.  W3 to W5
+      are not declared: their household-crop sales need their own review
+      (GH #843).

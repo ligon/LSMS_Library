@@ -177,6 +177,8 @@ def test_complete_literal_frame_keys_types_masks_and_raw_answers(adapter, bindin
         'Quantity_purchased': pd.array([111., 222., None, -9.], dtype='Float64'),
         'Unit_purchased': pd.array(['Charrette', 'Sac (50 kg)', None,
                                     'Unknown [Burkina_Faso 2021-22 s16bq09b=99]'], dtype='string'),
+        # q09c, the amount paid (GH #2214), as recorded: the native amount, never q09a.
+        'Value_purchased': pd.array([11100., 22200., 33300., -900.], dtype='Float64'),
         'Received_as_gift': pd.array([True, False, None, True], dtype='boolean'),
         'Quantity_received_as_gift': pd.array([2.5, None, 4., 0.], dtype='Float64'),
         'Unit_received_as_gift': pd.array(['Litre', 'Brouette', None, 'Kilogramme'], dtype='string'),
@@ -288,6 +290,7 @@ def test_all_22_units_retain_literal_sizes_without_conversion(adapter, bindings,
     ('s16bq03a', 'bad amount', 'numeric source amounts'),
     ('s16bq07a', 'bad amount', 'numeric source amounts'),
     ('s16bq09a', 'bad amount', 'numeric source amounts'),
+    ('s16bq09c', 'bad amount', 'numeric source amounts'),
     ('s16bq09b', 3.5, 'integral numeric'),
 ])
 def test_bad_sources_refuse_without_silent_drop_or_recode(adapter, bindings, field, value, message):
@@ -423,7 +426,18 @@ def test_driver_reads_only_own_numeric_source_and_writes_after_validation(adapte
     source_arg = next(item.value for item in call.value.keywords if item.arg == 'source_path')
     assert isinstance(source_arg, ast.Constant)
     assert source_arg.value == '../Data/Panel/s16b_me_bfa2021.dta'
+    def correct(data, **scope):
+        assert scope == dict(country='Burkina_Faso', wave='2021-22')
+        calls.append(('correct',))
+        return data, ()
+
+    def stamp(data, reviewed, **scope):
+        assert scope == dict(country='Burkina_Faso', wave='2021-22') and reviewed == ()
+        calls.append(('stamp',))
+        return data
+
     namespace = dict(build_s16b_candidate=adapter.build_s16b_candidate,
+                     correct_s16b=correct, stamp_s16b=stamp,
                      get_dataframe=read, to_parquet=write, get_categorical_mapping=get_map,
                      i=bindings[0]['id_fn'], format_id=bindings[1],
                      served_unit_labels=served_labels, ehcvm_s16a_plot_inputs=project_parcels,
@@ -438,8 +452,8 @@ def test_driver_reads_only_own_numeric_source_and_writes_after_validation(adapte
     assert got['Quantity_purchased'].iloc[0] == 111.
     assert got['s16bq09c'].iloc[0] == 11100
     assert [x[0] for x in calls] == ['map'] * 10 + [
-        'read', 'serve_labels', 'serve_labels', 'scope enter', 'read', 'scope exit',
-        'project_parcels', 'combine', 'attach', 'write']
+        'read', 'correct', 'serve_labels', 'serve_labels', 'scope enter', 'read', 'scope exit',
+        'project_parcels', 'combine', 'stamp', 'attach', 'write']
     writes.clear()
     with pytest.raises(adapter.S16b2021Error, match='duplicate native'):
         adapter.build_s16b_candidate(

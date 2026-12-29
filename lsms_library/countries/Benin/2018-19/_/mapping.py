@@ -1,11 +1,14 @@
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 from lsms_library.ehcvm import (
     UnitSizeLabelError,
     coping_set_from_grid as _coping_set_from_grid,
     derivation_key as _derivation_key,
-    food_acquired_ehcvm as _food_acquired_ehcvm,
+    food_acquired_with_unit_weights as _food_acquired_with_unit_weights,
     inputs_last_purchase as _inputs_last_purchase,
     inputs_region_milieu_stratum as _inputs_region_milieu_stratum,
     served_unit_labels as _served_unit_labels,
@@ -45,7 +48,20 @@ def inputs_food_acquired(wave):
 
 
 def food_acquired(df):
-    return _food_acquired_ehcvm(df, FOOD_ACQUIRED_DERIVATION)
+    '''GH #876's purchase value, and `Quantity_kg` from the survey's own national
+    unit-weight table, read by product LABEL (GH #1598, ruling G11, 2026-12-20): the
+    table is 2021-22's and uses that wave's product codes, which are not this wave's
+    (``ehcvm.nsu_product_crosswalk``), as Burkina Faso's, Mali's, Niger's and
+    Senegal's 2018-19 read theirs (GH #1452).  Unlike theirs, this wave's unit and size
+    codes read the table only where their served labels are 2021-22's
+    (``unit_codes='label'`` in ``ehcvm.NSU_TABLES``): size 7 is ``Sans Brassée`` here
+    and ``Très petit`` there, and most local units from 200 up moved.  Ten moved codes
+    are translated (``translate``, ruling R-S7 (c), 2026-12-21): ``Tohoungolo`` with 1
+    and 2 brassées reads 2021-22's units 217 and 218, and eight local units read the
+    code that carries their label there.  A row on any other code that moved keeps no
+    weight and stays on the inferred ladder.'''
+    return _food_acquired_with_unit_weights(df, FOOD_ACQUIRED_DERIVATION, wave='2018-19')
+
 
 COPING_LABELS = {
     1: "Utilisation de son épargne",
@@ -150,6 +166,23 @@ def cluster_features(df):
     return df[~df.index.duplicated(keep='first')]
 
 
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so the
+    two cannot disagree.  The first four arguments are what ``Age`` returns; ``visit`` is
+    s00q23a.
+    '''
+    # -1 in the stated age is no answer; age_handler then uses the birth date.
+    if pd.notna(stated) and int(float(stated)) < 0:
+        stated = None
+    age = tools.age_handler(age=stated, d=day, m=month, y=year,
+                            interview_date=visit, interview_year=2018)
+    return tools.infant_age(age, year, visit)
+
+
 def household_roster(df):
     '''
     Recover Age from date-of-birth components when s01q04a is null.
@@ -163,16 +196,7 @@ def household_roster(df):
     pre-118 file's cp1252 strings); the wave-level ``_decode_cp1252`` that
     GH #801 put here is retired.
     '''
-    def _age_from_row(x):
-        age_raw = x["Age"][0]
-        # -1 is a sentinel for missing age; pass None so age_handler falls through to DOB columns
-        age_val = None if (pd.notna(age_raw) and int(float(age_raw)) < 0) else age_raw
-        result = tools.age_handler(age=age_val, d=x["Age"][1], m=x["Age"][2], y=x["Age"][3],
-                                   interview_date=x["interview_date"], interview_year=2018)
-        # Null out any negative result (dob slightly after interview date)
-        return np.nan if (pd.notna(result) and result < 0) else result
-
-    df["Age"] = df.apply(_age_from_row, axis=1)
+    df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
     df = df.drop('interview_date', axis='columns')
     return df
 
@@ -428,3 +452,14 @@ def inputs_community_prices(wave='2018-19'):
     base = _s05_base(codes, community, household).drop(columns='Description')
     out = pd.concat([base, codes], axis=1)
     return out.set_index(list(base.columns))
+
+
+# GH #2211. File markers for data_info.yml and the shared EHCVM screen builder.
+import lsms_library.ehcvm_participation as _participation  # noqa: E402
+from lsms_library.ehcvm_participation import (  # noqa: E402, F401
+    _fp_cover, _fp_crops, _fp_livestock, _fp_fishing,
+)
+
+
+def farm_participation(df):
+    return _participation.from_yaml('Benin', '2018-19', df)

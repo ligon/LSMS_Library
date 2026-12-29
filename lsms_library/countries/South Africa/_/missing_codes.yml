@@ -1,0 +1,21 @@
+# Curated missing-value code decisions (GH #1983): tiers B and C only.
+# Tier A (a code whose own value label names nonresponse) is generated into
+# missing_codes_tier_a.yml and never written here.  Schema and refusals:
+# lsms_library/missing_codes.py (load_decisions).  `file` is relative to this
+# country directory; `codes` are exact stored values, never ranges.
+# derivation_inputs read the stored values (missing_codes.native).
+decisions:
+  # Durable goods count (assets.Quantity): negative codes in a count,
+  # decoded by maintainer ruling 2026-12-21 (GH #2161).
+  - file: 1993/Data/M2_NFS4.dta
+    variable: dura_n
+    codes: [-4, -3]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: impossible
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 106: assets.Quantity 1993, -4 on 8 of 35,187 served cells (column maximum 14, next below none, 0.07% of the column-wave total); 8 in the source variable; rank 163: assets.Quantity 1993, -3 on 1 of 35,187 served cells (column maximum 14, next below -4, 0.01% of the column-wave total); 1 in the source variable"
+      - kind: documentation
+        locator: "South Africa/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"

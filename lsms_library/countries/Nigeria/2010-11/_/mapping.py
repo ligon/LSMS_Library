@@ -20,7 +20,7 @@
 # This module is also loaded by `Wave.formatting_functions` for every
 # 2010-11 YAML build, so it must stay import-cheap (no data reads at import)
 # and must not define a callable named after a 2010-11 table or column --
-# except a deliberate table hook.  It holds one: `assets` (GH #1730), which
+# except a deliberate table hook. For example, `assets` (GH #1730)
 # moved here from the former wave module `2010-11.py` so that a single module
 # defines it (`Wave.formatting_functions` merges the two in set order).
 import contextlib
@@ -174,6 +174,12 @@ def assets(df):
     return out.drop(columns=ASSET_UNIT)
 
 
+def private_transfers(df):
+    """Section 6 receipt questions (GH #2276)."""
+    from nigeria_transfers import private_transfers as rule
+    return rule(df)
+
+
 def shocks(df):
     """W1 shocks: one row per experienced shock (GH #1917).
 
@@ -276,3 +282,44 @@ def inputs_food_acquired_w1_card_weight(wave='2010-11'):
         piece.index = idx
         pieces.append(piece[idx.isin(derived)])
     return pd.concat(pieces).sort_index()
+
+
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'totcons': ('total', 'per capita', 'year', None, None),
+    },
+    'household_size': 'hhsize',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'totcons': {
+        'Basis, Period': ('annualisation-check',
+             'Ruling S4. The item columns sum to totcons. Separately, for '
+             'kerosene and firewood, item times hhsize matches the reported '
+             '30-day spending times 365/30 to 0.1% in over 97.5% of cases '
+             'with positive amounts in both files, at each visit.'),
+        'Prices': ('not-stated',
+             'no label or document says whether the amounts are deflated. '
+             'Kerosene and firewood are not; the food items were not checked. '
+             'The held file is a CSV and has no labels'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    return _melt_aggregates(df, **_CONSUMPTION)
+
+
+def labor(df):
+    """Section 3 jobs for both interviews (GH #2275)."""
+    from nigeria_employee_pay import labor as rule
+    return rule(df)

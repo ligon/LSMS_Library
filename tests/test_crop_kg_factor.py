@@ -25,6 +25,7 @@ import pandas as pd
 import pytest
 import yaml
 from pandas.testing import assert_frame_equal
+from tests.released_data import names_no_household, same_numbers
 
 from lsms_library.transformations import (
     KG_FACTOR_DISAGREEMENT_TOLERANCE,
@@ -127,7 +128,7 @@ def test_only_the_bottom_layers_act_without_reports():
     # `survey_kg` and `survey_kg_zero` (GH #1436) are 0: it has no `Quantity_kg`.
     assert f.attrs["kg_factor_sources"] == {
         "survey_kg": 0, "reported": 0, "shipped": 0, "survey_median": 0, "metric": 2,
-        "inferred": 0, "none": 2, "reported_implausible": 0,
+        "inferred": 0, "price_implied": 0, "none": 2, "reported_implausible": 0,
         "shipped_implausible": 0, "shipped_matched": 0, "declared": 0,
         "survey_kg_zero": 0}
 
@@ -390,7 +391,7 @@ def test_the_screen_count_rides_beside_a_partition_that_still_sums():
     # ... and the rejected row is served by one of them, not lost
     # `survey_kg` and `survey_kg_zero`: GH #1436, 0 with no `Quantity_kg`.
     assert counts == {"survey_kg": 0, "survey_kg_zero": 0, "reported": 1, "shipped": 0, "survey_median": 0,
-                      "metric": 1, "inferred": 0, "none": 2,
+                      "metric": 1, "inferred": 0, "price_implied": 0, "none": 2,
                       "reported_implausible": 1,
                       "shipped_implausible": 0, "shipped_matched": 0,
                       "declared": 0}
@@ -494,7 +495,7 @@ def test_provenance_counts_sum_to_the_input_row_count():
                                                    "survey_kg_zero"}
     assert sum(counts[layer] for layer in KG_FACTOR_LAYERS) == len(df)
     assert counts == {"survey_kg": 0, "reported": 2, "shipped": 0, "survey_median": 0,
-                      "metric": 1, "inferred": 0, "none": 1,
+                      "metric": 1, "inferred": 0, "price_implied": 0, "none": 1,
                       "reported_implausible": 0,
                       "shipped_implausible": 0, "shipped_matched": 0,
                       "declared": 0, "survey_kg_zero": 0}
@@ -562,7 +563,14 @@ def test_companion_exposes_every_layer_for_auditing():
                                "kg_reported_rejected", "kg_shipped",
                                "kg_shipped_rejected", "kg_shipped_source",
                                "kg_metric", "kg_declared", "kg_survey_median",
-                               "kg_inferred"]
+                               "kg_inferred", "kg_label", "kg_label_ratio",
+                               "kg_used_off_label",
+                               # GH #2138: the refused candidates, shown not served
+                               "kg_reported_refused",
+                               "kg_reported_refused_reason",
+                               "kg_shipped_refused",
+                               "kg_shipped_refused_reason",
+                               "kg_shipped_refused_source"]
     by_unit = f.groupby(f.index.get_level_values("u"))[
         ["kg_reported", "kg_inferred"]].median()
     assert by_unit.loc[POUND, "kg_reported"] == 2.0
@@ -597,7 +605,88 @@ def test_kgfactor_is_declared_optional_in_the_canonical_schema():
 # Data-gated regression baseline
 # ---------------------------------------------------------------------------
 
+def _before_unhs_supplements(uganda, full):
+    """Undo GH #2217 only on the AGSEC7 lines that carry the new codes."""
+    from lsms_library.local_tools import format_id, get_dataframe
+    from lsms_library.paths import countries_root
+
+    wave = "2005-06"
+    walk = (uganda.updated_ids or {}).get(wave, {})
+    keys = ["i", "season", "production_obs"]
+    source = []
+    for visit in "AB":
+        path = countries_root() / "Uganda" / wave / "Data" / f"AGSEC7{visit}.dta"
+        raw = get_dataframe(path, convert_categoricals=False)
+        q = f"a7{visit.lower()}q"
+        rows = raw.loc[raw[q+"1"].notna()]
+        source.append(pd.DataFrame({
+            "i": rows["HHID"].map(format_id).map(lambda i: walk.get(i, i)),
+            "season": visit, "production_obs": "reported:" + rows[q+"1"].map(format_id),
+            "crop": rows[q+"2b"], "u": rows[q+"3a"], "condition": rows[q+"3c"],
+            "Condition_sold": rows[q+"4b"], "Quantity": rows[q+"3b"],
+            "Quantity_sold": rows[q+"4a"], "Value_sold": rows[q+"5"],
+            "KgFactor": rows[q+"3d"].where(rows[q+"3d"].gt(0)),
+        }))
+    native = pd.concat(source).set_index(keys)
+    prior = full.reset_index()
+    farm = prior.loc[prior["t"].eq(wave)]
+    lines = pd.MultiIndex.from_frame(farm[keys])
+    assert native.index.is_unique and lines.is_unique and lines.isin(native.index).all()
+    native = native.loc[lines].set_axis(farm.index)
+    for field in ("Quantity", "Quantity_sold", "Value_sold", "KgFactor"):
+        assert same_numbers(farm[field], native[field])
+    conditions = {10: "green", 15: "green_grain", 25: "fresh_grain",
+                  30: "dry_at_harvest", 34: "dry_at_harvest_in_pods"}
+    for field, labels, count, old in [
+        ("condition", conditions, 64, "unknown_condition"),
+        ("Condition_sold", conditions, 18, pd.NA),
+        ("u", {74: "Gologolo (four to five litres)"}, 70, "Unknown"),
+    ]:
+        target = native[field].map(labels).dropna()
+        assert len(target) == count
+        assert farm.loc[target.index, field].eq(target).fillna(False).all()
+        prior.loc[target.index, field] = old
+    curry = native.loc[native["crop"].eq(850)]
+    assert len(curry) == 1 and farm.loc[curry.index, "season"].eq("B").all()
+    assert np.array_equal(farm["j"].eq("Curry"), native["crop"].eq(850))
+    gained_kg = float((curry["Quantity"].astype(float) * curry["KgFactor"].astype(float)).sum())
+    assert gained_kg > 0
+    prior = prior.drop(curry.index).set_index(list(full.index.names))
+    prior.attrs = full.attrs.copy()
+    return prior, gained_kg
+
+
+def _check_unhs_supplements(full, before, gained_kg):
+    """Compare the incremental weight of the known container and new crop separately."""
+    from lsms_library.transformations import sold_kg_factors
+
+    assert len(full) == 156_352
+    assert (full.index.get_level_values("plot_id") != "unknown_plot").sum() == 155_949
+    unit = full.index.get_level_values("u") == "Gologolo (four to five litres)"
+    assert unit.sum() == 70 and (full.index.get_level_values("t")[unit] == "2005-06").all()
+    sources = harvest_kg_factors(full).loc[unit, "KgFactorSource"]
+    assert sources.eq("reported").sum() == 67 and sources.eq("survey_median").sum() == 3
+    assert _kg_factor_series(full.loc[unit]).isna().all()
+    assert sold_kg_factors(full.loc[unit])["kg_per_sold_unit"].isna().all()
+    after = harvest_kg(full)
+    assert len(after) == 103_357 and after.index.is_unique
+    assert (after.index.get_level_values("plot_id") == "Farm-level").sum() == 11_689
+    assert after.attrs["unknown_plot_excluded"] == before.attrs["unknown_plot_excluded"]
+    assert after.attrs["kg_factor_sources"] == {
+        **before.attrs["kg_factor_sources"], "reported": 136_512,
+        "survey_median": 5_507, "none": 5_870}
+    change = after["Harvest_kg"].reindex(before.index) - before["Harvest_kg"]
+    assert change.notna().all() and change.ge(0).all() and change.gt(0).sum() == 2
+    assert change.sum() == pytest.approx(393.0, rel=1e-12)
+    gained = after.loc[~after.index.isin(before.index)]
+    assert len(gained) == 1 and gained.index.get_level_values("j")[0] == "Curry"
+    assert gained["Harvest_kg"].sum() == pytest.approx(gained_kg, rel=1e-12)
+    assert after["Harvest_kg"].sum() == pytest.approx(
+        52_859_909.26843324 + 393.0 + gained_kg, rel=1e-9)
+
+
 @pytest.mark.requires_s3
+@names_no_household
 def test_uganda_harvest_kg_baseline():
     """Pin Uganda's harvest_kg totals on the warm build.
 
@@ -642,20 +731,44 @@ def test_uganda_harvest_kg_baseline():
     """
     import lsms_library as ll
 
-    cp = ll.Country("Uganda").crop_production()
+    uganda = ll.Country("Uganda")
+    full = uganda.crop_production()
+    # GH #2217. Check today's totals and keep every earlier pin on the
+    # projection reconstructed from the 2005-06 questionnaire codes.
+    cp, gained_kg = _before_unhs_supplements(uganda, full)
     assert "KgFactor" in cp.columns
     res = harvest_kg(cp)
+    _check_unhs_supplements(full, res, gained_kg)
     # GH849, 2026-10-22: twelve reported-factor mappings at GH1198's native
     # observation grain. The held-source row/slot and direct product/median
     # oracles preserve every other payload and the existing screens.
     # #1358 (GH #1120 D3): 403 rows whose source plot is missing (360 2009-10,
     # 43 2011-12) are served under `unknown_plot`.  Everything on a known plot
     # stays what it was; these are the pins to trust.
-    assert len(cp) == 134_164
-    assert (cp.index.get_level_values("plot_id") != "unknown_plot").sum() == 133_761
+    # GH #2152 (U13, 2026-12-20), cold against cdae467f6: 2005-06's AGSEC7A/7B
+    # harvests join as 22,187 `Farm-level` rows (10,714 A / 11,473 B); harvest_kg
+    # gains 11,689 household-crop rows and 7,126,356.675454274 kg, and no other
+    # wave moves (134,164 -> 156,351; 133,761 -> 155,948; 88,980 -> 100,669).
+    # Ruling 2026-12-21 (PR #2206 review, finding 3; GH #2216): 2005-06's Q3d is
+    # kept off the ladder (in its own column, since removed) until #2216's stated-mass
+    # rule lands.  Cold against 3d4b6f0eb (step ug16-f23): the same 156,351
+    # rows; 2005-06 harvest_kg 11,689 rows / 7,126,356.675454274 kg ->
+    # 8,945 / 3,894,610.460127214 (its 22,187 rows: reported 20,162,
+    # survey_median 571, none 1,454 -> metric 14,266, none 7,921); every other
+    # wave's harvest_kg is frame-equal.
+    # GH #2216 / #2129 (2026-12-24, cold against 6f641566f): 2005-06's Q3d and
+    # 2009-10's Q6d are `KgFactor`, and a report more than 10x from its label's
+    # stated mass is refused, except a report of exactly 1 below it.  Rows
+    # 97,925 -> 103,386 (2005-06 8,945 -> 11,689, 2009-10 11,589 -> 14,306);
+    # kilograms per wave in `Uganda/_/CONTENTS.org`.
+    assert len(cp) == 156_351
+    assert (cp.index.get_level_values("plot_id") != "unknown_plot").sum() == 155_948
     # GH #1460, ruled @ligon 2026-11-04: `harvest_kg` excludes `unknown_plot` and
     # reports it, per the consumer rule in lsms_library/data_info.yml.
-    assert len(res) == 88_980
+    # Issue 2457 (maintainer, 2026-12-24): `Others specify` takes no averaged weight.
+    # 741 rows leave survey_median for none (41 with a quantity, 28,957.75 kg), so 30
+    # harvests leave (was 103,386).  No other row moves.
+    assert len(res) == 103_356
     # GH #1968, cold against 41b106c9f. Only 2010-11 gains kilograms.
     # Of 705 gaps, 696 carry zero quantity and nine contribute 251 units.
     unit = ((cp.index.get_level_values("t") == "2010-11")
@@ -666,19 +779,35 @@ def test_uganda_harvest_kg_baseline():
     coarse = f.loc[unit, "kg_reported"].dropna()
     assert (len(fine), fine.median()) == (8, 8)
     assert (len(coarse), coarse.median()) == (59, 20)
-    served = cell & f.KgFactorSource.eq("survey_median")
+    # Issue 2457: these 705 rows were served that 20 kg median; now they have no weight.
+    assert not (unit & f.KgFactorSource.eq("survey_median")).any()
+    served = cell & f.KgFactorSource.eq("none")
     quantity = cp.loc[served, "Quantity"]
     assert (len(quantity), quantity.eq(0).sum(), quantity.sum()) == (705, 696, 251)
-    assert f.loc[served, "kg_per_unit"].eq(20).all()
-    # 42,026,694.99297963 + 251 * (20 - 8).
-    assert res["Harvest_kg"].sum() == pytest.approx(42_029_706.99297963, rel=1e-9)
+    assert f.loc[served, "kg_per_unit"].isna().all()
+    # 42,026,694.99297963 + 251 * (20 - 8), + 3,894,610.460127214 for 2005-06
+    # (#2152; 7,126,356.675454274 while Q3d was `KgFactor`, ruling 2026-12-21):
+    # 45,924,317.45310685 until GH #2216 / #2129.
+    # 52,888,867.01843408 until issue 2457.
+    assert res["Harvest_kg"].sum() == pytest.approx(52_859_909.26843324, rel=1e-9)
+    farm = res.index.get_level_values("plot_id") == "Farm-level"
+    assert (farm.sum(), (res.index.get_level_values("t")[farm] == "2005-06").all()) == (11_688, True)
     assert res.attrs["unknown_plot_excluded"] == {
-        "rows": 403, "rows_with_kg": 304, "kg": pytest.approx(70_277.25)}
+        "rows": 403, "rows_with_kg": 379, "kg": pytest.approx(118_788.8999866858)}
     # `survey_kg` and `survey_kg_zero` (GH #1436) are 0: Uganda has no `Quantity_kg`.
+    # GH #1559 (2026-12-21): `price_implied` joins at 0, off by default; no number moves.
+    # GH #2152: the 22,187 2005-06 rows added reported 20,162, survey_median 571,
+    # none 1,454 and reported_implausible 83 (was 96,777 / 4,841 / 8,867 / 439).
+    # Ruling 2026-12-21 (GH #2216): with Q3d raw they add metric 14,266 and
+    # none 7,921 instead, and nothing else (was 116,939 / 5,412 / 23,679 /
+    # 10,321 / 522 with Q3d as `KgFactor`).
+    # GH #2216 / #2129: both waves' reports on the ladder, 121 refused as
+    # `off_label` (was 96,777 / 4,841 / 37,945 / 16,788 / 439).
+    # Issue 2457: survey_median 6,245 -> 5,504 and none 5,132 -> 5,873.
     assert res.attrs["kg_factor_sources"] == {
-        "survey_kg": 0, "reported": 96_777, "shipped": 0, "survey_median": 4_841,
-        "metric": 23_679, "inferred": 0, "none": 8_867,
-        "reported_implausible": 439, "shipped_implausible": 0,
+        "survey_kg": 0, "reported": 136_511, "shipped": 0, "survey_median": 5_504,
+        "metric": 8_463, "inferred": 0, "price_implied": 0, "none": 5_873,
+        "reported_implausible": 784, "shipped_implausible": 0,
         "shipped_matched": 0, "declared": 0, "survey_kg_zero": 0}
     # GH #931 (2026-10-19): `declared` joins the dict and NO NUMBER MOVES.
     # Uganda's own `u` table maps nothing to a unit the merged `u_kg` declares

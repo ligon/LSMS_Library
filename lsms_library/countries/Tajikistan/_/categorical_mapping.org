@@ -74,3 +74,17 @@ Notes on the non-obvious levels:
 | concrete           | Concrete        |
 | alabaster surface  | Concrete        |
 | other              | Other           |
+
+* Region (GH #2599)
+
+Use recorded case variants only. The codes and abbreviations vary by round.
+
+#+name: Region
+| Original Label | Preferred Label |
+|----------------+-----------------|
+| dushanbe       | Dushanbe        |
+| gbao           | GBAO            |
+| khatlon        | Khatlon         |
+| rrp            | RRP             |
+| rrs            | RRS             |
+| sogd           | Sogd            |

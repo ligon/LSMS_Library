@@ -87,7 +87,15 @@ def producer(tmp_path, monkeypatch):
                     'out = Path(os.environ["LSMS_DATA_DIR"]) / '
                     '"Fakeland/2001/_/food_acquired.parquet"\n'
                     'out.parent.mkdir(parents=True, exist_ok=True)\n'
-                    'df.to_parquet(out)\n')
+                    'df.to_parquet(out)\n'
+                    # What to_parquet writes in a launched child (GH #2079).
+                    'import json\nimport pyarrow.parquet as pq\n'
+                    'entry = json.loads(os.environ.get("_LSMS_WAVE_STAMP", "{}"))'
+                    '.get("Fakeland/2001/food_acquired")\n'
+                    'if entry is not None:\n'
+                    '    t = pq.read_table(out)\n'
+                    '    pq.write_table(t.replace_schema_metadata({**t.schema.metadata, '
+                    'b"lsms_wave_stamp": json.dumps(entry, sort_keys=True).encode()}), out)\n')
             text += 'Path(__file__).with_name("RAN").write_text("1")\n'
             (wave_dir / 'food_acquired.py').write_text(text)
             return self.wave()

@@ -160,3 +160,57 @@ def household_roster(df):
 
     df['Age'] = df.apply(_row, axis=1)
     return df
+
+
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'total_cons_ann': ('total', 'household', 'year', 'nominal', None),
+        'food_cons_ann': ('food', 'household', 'year', 'nominal', None),
+        'nonfood_cons_ann': ('nonfood', 'household', 'year', 'nominal', None),
+        'educ_cons_ann': ('education', 'household', 'year', 'nominal', None),
+    },
+    'household_size': 'hh_size',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'total_cons_ann': {
+        'Period': ('variable-label', 'Total annual consumption'),
+        'Basis, Prices': ('derived-from-data',
+             'nom_totcons_aeq = total_cons_ann / adulteq exactly, and its label'
+             ' is "Nominal annual consumption per adult equivalent", so '
+             'total_cons_ann is the nominal household total'),
+    },
+    'food_cons_ann': {
+        'Component, Period': ('variable-label', 'annual value of food consumption (selected items)'),
+        'Basis, Prices': ('derived-from-data',
+             'total_cons_ann = food_cons_ann + nonfood_cons_ann + educ_cons_ann'
+             ' exactly'),
+    },
+    'nonfood_cons_ann': {
+        'Component, Period': ('variable-label',
+             'annual expenditure on nonfood items (selected items)'),
+        'Basis, Prices': ('derived-from-data',
+             'total_cons_ann = food_cons_ann + nonfood_cons_ann + educ_cons_ann'
+             ' exactly'),
+    },
+    'educ_cons_ann': {
+        'Component, Period': ('variable-label',
+             'annual expenditure on education (including assistance)'),
+        'Basis, Prices': ('derived-from-data',
+             'total_cons_ann = food_cons_ann + nonfood_cons_ann + educ_cons_ann'
+             ' exactly'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    return _melt_aggregates(df, **_CONSUMPTION)

@@ -26,7 +26,7 @@ individual_education:
             - h4q4
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
 
-people_last7days:
+members_present_last7days:
     file: GSEC14.dta
     idxvars:
         i: HHID
@@ -122,6 +122,9 @@ cluster_features:
     # location is geographically stable, so 2009 GPS is a sound cluster
     # centroid for the 2005-06 baseline.  Joined on HHID, collapsed to
     # cluster grain by final_index (GH #161).
+    # Each row served a point this way carries the Derivation key
+    # Uganda::cluster_features::point-from-2009-10 (GH #2236).  The same file's
+    # rainfall and offset type describe 2009-10 and are not served here.
     df_geo:
         file: ../Data/2009_UNPS_Geovars_0910.dta
         idxvars:

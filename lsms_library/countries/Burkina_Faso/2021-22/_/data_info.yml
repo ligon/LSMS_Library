@@ -67,6 +67,138 @@ sample:
         - i
         - t
 
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare, the `consumption` hook this wave's
+# mapping.py imports (not the country module: only wired waves fold it).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    # The panel half and the cross-section, as `sample` reads them: the
+    # cross-section's `i` is CS_-prefixed (burkina_faso.cs_i, GH #1276).
+    file:
+        - Panel/ehcvm_welfare_2b_bfa2021.dta
+        - Cross_Section/ehcvm_welfare_2b_bfa2021.dta:
+            i:
+                - grappe
+                - menage
+                - mapping: cs_i
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
+
+employment_screens:
+    # Preserve the roster denominator and check phase on every source row.
+    dfs: [df_s01, df_s04a, df_s04b, df_s04c]
+    df_s01:
+        file:
+            - Panel/s01_me_bfa2021.dta
+            - Cross_Section/s01_me_bfa2021.dta:
+                i: [grappe, menage, {mapping: cs_i}]
+        converted_categoricals: false
+        idxvars: &screen_person {v: grappe, i: [grappe, menage], pid: pid}
+        myvars:
+            roster_row: grappe
+            vague: vague
+            EHCVM_s01q00aa: s01q00aa
+    df_s04a:
+        file:
+            - Panel/s04a_me_bfa2021.dta
+            - Cross_Section/s04a_me_bfa2021.dta:
+                i: [grappe, menage, {mapping: cs_i}]
+        converted_categoricals: false
+        idxvars: *screen_person
+        myvars:
+            s04a_row: grappe
+            s04a_phase: vague
+            EHCVM_s04q06: s04q06
+            EHCVM_s04q07: s04q07
+            EHCVM_s04q08: s04q08
+            EHCVM_s04q09: s04q09
+            EHCVM_s04q10: s04q10
+            EHCVM_s04q11: s04q11
+            EHCVM_s04q12: s04q12
+            EHCVM_s04q13: s04q13
+            EHCVM_s04q14: s04q14
+            EHCVM_s04q15: s04q15
+            EHCVM_s04q17: s04q17
+            EHCVM_s04q18: s04q18
+            EHCVM_s04q18a: s04q18a
+            EHCVM_s04q19: s04q19
+            EHCVM_s04q20: s04q20
+            EHCVM_s04q23: s04q23
+            EHCVM_s04q23a: s04q23a
+            EHCVM_s04q27: s04q27
+            EHCVM_s04q28a: s04q28a
+            EHCVM_s04q28b: s04q28b
+    df_s04b:
+        file:
+            - Panel/s04b_me_bfa2021.dta
+            - Cross_Section/s04b_me_bfa2021.dta:
+                i: [grappe, menage, {mapping: cs_i}]
+        converted_categoricals: false
+        idxvars: *screen_person
+        myvars:
+            s04b_row: grappe
+            s04b_phase: vague
+            EHCVM_s04q50: s04q50
+            EHCVM_s04q50a: s04q50a
+            EHCVM_s04q50b: s04q50b
+    df_s04c:
+        file:
+            - Panel/s04c_me_bfa2021.dta
+            - Cross_Section/s04c_me_bfa2021.dta:
+                i: [grappe, menage, {mapping: cs_i}]
+        converted_categoricals: false
+        idxvars: *screen_person
+        myvars:
+            s04c_row: grappe
+            s04c_phase: vague
+    merge_on: [v, i, pid]
+    final_index: [t, v, i, pid]
+
+labor:
+    # GH #2275. Section 4 asks for salary and period on each job.
+    dfs: [df_main, df_secondary]
+    df_main:
+        file:
+            - Panel/s04b_me_bfa2021.dta
+            - Cross_Section/s04b_me_bfa2021.dta:
+                i: [grappe, menage, {mapping: cs_i}]
+        converted_categoricals: false
+        idxvars:
+            v: grappe
+            i: [grappe, menage]
+            pid: pid
+        myvars:
+            main_phase: vague
+            main_hours: s04q37
+            secondary_screen: s04q50
+            main_status: s04q39
+            main_salary: s04q43
+            main_period: s04q43_unite
+    df_secondary:
+        file:
+            - Panel/s04c_me_bfa2021.dta
+            - Cross_Section/s04c_me_bfa2021.dta:
+                i: [grappe, menage, {mapping: cs_i}]
+        converted_categoricals: false
+        idxvars:
+            v: grappe
+            i: [grappe, menage]
+            pid: pid
+        myvars:
+            secondary_phase: vague
+            secondary_status: s04q57
+            secondary_salary: s04q58
+            secondary_period: s04q58_unite
+    merge_on: [v, i, pid]
+    final_index: [t, v, i, pid]
+
 household_roster:
     # Everyone s01 lists.  The panel s01 lists the 2018-19 roster again and asks of each
     # person whether they are still a member (s01q00aa): the 4,161 who are not (1,733
@@ -229,6 +361,31 @@ cluster_features:
         - t
         - i
         - v
+
+private_transfers:
+    # Household answers. The hook reads only the required columns from
+    # the separate list of receipts. Both files enter the cache hash.
+    converted_categoricals: false
+    file:
+        - Panel/s13_1_me_bfa2021.dta
+        - Cross_Section/s13_1_me_bfa2021.dta:
+            i: [grappe, menage, {mapping: cs_i}]
+    receipts:
+        file:
+            - Panel/s13_2_me_bfa2021.dta
+            - Cross_Section/s13_2_me_bfa2021.dta
+    idxvars:
+        i: [grappe, menage]
+    myvars:
+        s13q01: s13q01
+        s13q02: s13q02
+        s13q03: s13q03
+        s13q04: s13q04
+        s13q05: s13q05
+        s13q06: s13q06
+        s13q07: s13q07
+        s13q08: s13q08
+        s13q09: s13q09
 
 shocks:
     # Both components of the round (GH #1276, R34 2026-12-11): the panel (WB 6224,
@@ -593,3 +750,36 @@ subjective_well_being:
                 Moyen: 3
                 Riche: 4
                 Ne sait pas: null
+
+# GH #2015 (rulings @ligon 2026-12-21): what the household did with each crop of the
+# PANEL's s16d (the cross-section's is not wired, as crop_production's is not).  Built
+# by mapping.py's crop_disposition hook from crop_production's own reads and decoders;
+# the read below declares the file, so its DVC sidecar is in this table's input hash.
+crop_disposition:
+    file: Panel/s16d_me_bfa2021.dta
+    # Read by the hook (_raw_crop_frames builds the crop and unit code tables from
+    # both files), not by the grabber; declared so its sidecar is hashed too.
+    crop_lines:
+        file: Panel/s16c_me_bfa2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        crop_code: s16dq01
+
+# GH #2209: what the household plans to sell from its stock, and the unit price it
+# expects (16D.12 to 16D.18, by household and crop, panel only).  Built by mapping.py's planned_crop_sales hook, which
+# reads the file itself with and without value labels; the read below declares the file,
+# so its DVC sidecar is in this table's input hash, and the hook checks the row count.
+planned_crop_sales:
+    file: Panel/s16d_me_bfa2021.dta
+    # Read by the hook too (crop and unit code tables); declared so its sidecar is hashed.
+    crop_lines:
+        file: Panel/s16c_me_bfa2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        crop_code: s16dq01

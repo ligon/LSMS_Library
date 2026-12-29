@@ -90,6 +90,18 @@ $(VAR_DIR)/build_me.parquet: $(VAR_DIR)/nowhere.parquet
 \tpython maker.py
 """
 
+# What ``to_parquet`` writes in a launched child, without importing the
+# library under a fake config tree: the stamp the parent handed over (GH #2079).
+_STAMP_AS_TO_PARQUET = """\
+import json
+import pyarrow.parquet as pq
+entry = json.loads(os.environ.get("_LSMS_WAVE_STAMP", "{{}}")).get("{key}")
+if entry is not None:
+    t = pq.read_table(out)
+    pq.write_table(t.replace_schema_metadata({{**t.schema.metadata,
+        b"lsms_wave_stamp": json.dumps(entry, sort_keys=True).encode()}}), out)
+"""
+
 _WAVE_SCRIPT = """\
 import os
 from pathlib import Path
@@ -98,7 +110,7 @@ out = Path(os.environ["LSMS_DATA_DIR"]) / "Fakeland" / "2001" / "_" / "build_me.
 out.parent.mkdir(parents=True, exist_ok=True)
 pd.DataFrame({"t": ["2001", "2001"], "i": ["h1", "h2"], "x": [1.0, 2.0]}
              ).set_index(["t", "i"]).to_parquet(out)
-"""
+""" + _STAMP_AS_TO_PARQUET.format(key="Fakeland/2001/build_me")
 
 # A COUNTRY-level builder (rule recipe or ``_/build_me.py``): distinct content
 # so the test can tell which builder answered.
@@ -967,3 +979,49 @@ def test_editing_the_predicate_moves_no_hash(monkeypatch):
     assert all(tch0[k] != tch2[k] for k in tch0)
     monkeypatch.undo()
     R.clear_caches()
+
+
+@pytest.mark.parametrize("backend", ["dvc", "make"])
+@pytest.mark.parametrize("no_cache", [False, True])
+def test_no_makefile_script_fallback_never_announces_failure(fakeland, monkeypatch, backend, no_cache):
+    monkeypatch.setenv("LSMS_BUILD_BACKEND", backend)
+    if no_cache:
+        monkeypatch.setenv("LSMS_NO_CACHE", "1")
+    c = fakeland.build(makefile=None)
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        first = c.build_me()
+        second = c.build_me()
+    assert fakeland.wave_out.is_file()
+    assert _x(first) == WAVE_X
+    pd.testing.assert_frame_equal(first, second, check_exact=True)
+    assert not [w for w in seen if "Makefile not found" in str(w.message)]
+    assert not _intree_parquets(fakeland.country_dir)
+
+
+def test_failed_wave_script_without_makefile_remains_a_failure(fakeland):
+    import subprocess
+
+    script = fakeland.country_dir / WAVE / "_" / f"{TABLE}.py"
+    script.write_text("raise SystemExit(79)\n")
+    c = fakeland.build(makefile=None)
+    with pytest.raises(subprocess.CalledProcessError) as caught:
+        c.build_me()
+    assert caught.value.returncode == 79
+    assert not fakeland.var.exists() and not fakeland.wave_out.exists()
+    with pytest.warns(UserWarning, match="Makefile not found.*Unable to generate required data"):
+        direct, origin = c[WAVE].grab_data(TABLE, _with_origin=True)
+    assert direct.empty
+    assert origin == "missing"
+    assert C._PENDING_WAVE_FALLBACK.get() is None
+
+
+def test_no_makefile_and_no_script_still_reports_missing_configuration(fakeland):
+    script = fakeland.country_dir / WAVE / "_" / f"{TABLE}.py"
+    script.unlink()
+    (script.parent / "data_info.yml").write_text(f"{TABLE}: {{}}\n")
+    c = fakeland.build(makefile=None)
+    with pytest.warns(UserWarning, match="Makefile not found"):
+        with pytest.raises(C.LostWaveError, match=WAVE):
+            c.build_me()
+    assert not fakeland.var.exists() and not fakeland.wave_out.exists()

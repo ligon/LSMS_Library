@@ -31,8 +31,8 @@ def v(value):
     """Composite cluster (ED sample-segment) id: ED-SN.
 
     NOT plain ED: ED numbers are reused across segments, so ED alone fuses
-    enumeration districts in different regions (ED 5 / SN 194 is Region 4 urban;
-    ED 5 / SN 702 is Region 10 rural).  See data_info.yml.
+    enumeration districts in different regions (ED 5 / SN 194 is Region 4 rural,
+    ED 5 / SN 702 is Region 10 urban).  See data_info.yml.
     """
     parts = [str(int(value.iloc[k])) for k in range(len(value))]
     return format_id('-'.join(parts))

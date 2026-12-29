@@ -136,16 +136,19 @@ rows are wrong, every inferred rung for that item divides by a corrupt
 rows price at the per-egg price, so `(Egg, Single)` was 0.50 kg per egg and
 `(Egg, Crate)` 0.030 kg. Declare the cells in `countries/{C}/_/no_kg_factor.yml`
 (`item`, optional `units` list -- absent means every unit -- and a required
-`reason`); labels are the ones the wave scripts write (before
-`_finalize_result`). `Country._no_kg_factor_cells` reads it at read time and
-the derived food tables pass it to `food_kg_factors(no_kg=...)`, which treats
-the rows exactly like sentinel rows and reports them in
-`attrs['kg_factor_declared_none']` (`rows_matched`, `rows_refused`, per
-cell). The `.yml` moves no cache hash. Use it for an item whose inference is
-*known* wrong, with the measured factors in `reason`; it is not a tolerance
-knob. A country script that calls `food_quantities_from_acquired` itself
-(GhanaLSS `nutrition.py`) does not get the declaration unless it passes
-`no_kg=`.
+`reason`). Match the country's `j` labels and the `u` labels served by
+`Country` after `_finalize_result`. Check the spellings on the returned
+frame before declaring an exclusion. `Country._no_kg_factor_cells` reads
+the file and the derived food tables pass it to `food_kg_factors(no_kg=...)`.
+Inspect `attrs['kg_factor_declared_none']` for `rows_matched` and
+`rows_refused` per cell. Use this for a known error in inference and
+record the measured factors in `reason`.
+
+Since GH #2089, any edit to this file, including a comment, changes
+every L2-country cache hash in that country. Wave hashes stay unchanged.
+Uganda's `nutrition` builds from the Country food API and incorporates
+the exclusion. A country script that calls `food_quantities_from_acquired`
+directly must pass `no_kg=` itself. GhanaLSS `nutrition.py` still omits it.
 
 **`_U_SENTINELS` is a closed vocabulary.** A *new* spelling of "no unit"
 (`'None'`, `'N/A'`, `''`, `'---'`) is NOT recognised: it is treated as a

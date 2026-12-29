@@ -53,10 +53,10 @@ HOUSEHOLDS_BY_EXTENSION = {0: 3478, 1: 77, 2: 62}
 # The ONE served household id that is legitimately outside sample()'s
 # universe, named so the universe test stays exact (narrowed, not
 # weakened): 2011-12 hid 27010 has two lines in the harvest module
-# ecvmaas2e_p2.dta and none in the welfare, roster, plot or passage-2
-# welfare files -- the 2-row NullIndexKeyWarning on crop_production's v.
-# Recorded in Niger/_/CONTENTS.org ("2011-12 has one household in the
-# harvest module that is in no other file", GH #679).  If the cell is
+# ecvmaas2e_p2.dta and four in 2B, but none on the sample cover.
+# Both harvests contribute to the 2-row NullIndexKeyWarning on crop_production's v.
+# Recorded in Niger/_/CONTENTS.org ("2011-12 has one harvest household
+# absent from the sample cover", GH #679).  If the cell is
 # fixed (or 27010 adjudicated as a mis-keyed 2701) the test fails until
 # this entry is removed.
 KNOWN_STRAY = {("crop_production", "2011-12"): {"27010"}}
@@ -115,7 +115,7 @@ class TestKeyIsDeclared:
         blocks.update({f"{k}.{sub}": v[sub] for k, v in data_info.items()
                        if isinstance(v, dict) and "dfs" in v for sub in v["dfs"]})
         assert blocks, "no idxvars blocks found in 2014-15 data_info.yml"
-        seen = 0
+        seen = set()
         for table, spec in blocks.items():
             i = spec["idxvars"].get("i")
             if i is None:
@@ -129,9 +129,14 @@ class TestKeyIsDeclared:
                     f"household table must key on {KEY}")
                 continue
             assert list(i) == KEY, f"{table}: i is {i}, expected {KEY}"
-            seen += 1
-        assert "food_acquired" in blocks  # GH #1997
-        assert seen == 8, f"expected 8 household tables keyed on {KEY}, found {seen}"
+            seen.add(table)
+        # Check the names as well as the key. A new declaration must not
+        # hide an older table whose household key has disappeared.
+        assert seen == {
+            "sample.df_welfare", "food_acquired", "household_roster",
+            "individual_education", "shocks", "food_security", "assets",
+            "housing", "consumption", "plantings",
+        }
 
     @pytest.mark.parametrize("script", WAVE_SCRIPTS)
     def test_every_wave_script_passes_extension_to_niger_i(self, script):
@@ -221,8 +226,8 @@ class TestServedKey:
                 f"({len(stray)}), expected exactly {sorted(known)} -- a NEW stray is a "
                 f"broken key; a stray that has GONE means the cell was fixed and its "
                 f"KNOWN_STRAY entry must be removed.  See Niger/_/CONTENTS.org, "
-                f"'2011-12 has one household in the harvest module that is in no "
-                f"other file' (GH #679).")
+                f"'2011-12 has one harvest household absent from the sample "
+                f"cover' (GH #679).")
 
     def test_person_index_is_unique_in_every_wave(self, country):
         for table in ("household_roster", "people_last7days"):

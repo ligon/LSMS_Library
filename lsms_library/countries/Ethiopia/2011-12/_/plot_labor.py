@@ -24,39 +24,13 @@ import sys
 sys.path.append('../../_/')
 sys.path.append('../../../_/')
 from lsms_library.local_tools import get_dataframe, to_parquet
-from ethiopia import plot_labor_for_wave, labor_family_triples
+from ethiopia import plot_labor_colmap, plot_labor_for_wave
 
 
 pp = get_dataframe('../Data/sect3_pp_w1.dta',  convert_categoricals=False)
 ph = get_dataframe('../Data/sect10_ph_w1.dta', convert_categoricals=False)
 
-colmap = dict(
-    hhid='household_id', holder_id='holder_id',
-    parcel_id='parcel_id', field_id='field_id',
-    pp_filter=('pp_s3q03', (1, 2)),
-    # PP hired
-    pp_h_n_m='pp_s3q28_a', pp_h_d_m='pp_s3q28_b', pp_h_w_m='pp_s3q28_c',
-    pp_h_n_w='pp_s3q28_d', pp_h_d_w='pp_s3q28_e', pp_h_w_w='pp_s3q28_f',
-    pp_h_n_c='pp_s3q28_g', pp_h_d_c='pp_s3q28_h', pp_h_w_c='pp_s3q28_i',
-    # PP family (6 member slots)
-    pp_f_members=labor_family_triples('pp_s3q27', 6),
-    # PP other
-    pp_o_n_m='pp_s3q29_a', pp_o_d_m='pp_s3q29_b',
-    pp_o_n_w='pp_s3q29_c', pp_o_d_w='pp_s3q29_d',
-    pp_o_n_c='pp_s3q29_e', pp_o_d_c='pp_s3q29_f',
-    # PH hired
-    ph_h_n_m='ph_s10q01_a', ph_h_d_m='ph_s10q01_b', ph_h_w_m='ph_s10q01_c',
-    ph_h_n_w='ph_s10q01_d', ph_h_d_w='ph_s10q01_e', ph_h_w_w='ph_s10q01_f',
-    ph_h_n_c='ph_s10q01_g', ph_h_d_c='ph_s10q01_h', ph_h_w_c='ph_s10q01_i',
-    # PH family (8 member slots)
-    ph_f_members=labor_family_triples('ph_s10q02', 8),
-    # PH other
-    ph_o_n_m='ph_s10q03_a', ph_o_d_m='ph_s10q03_b',
-    ph_o_n_w='ph_s10q03_c', ph_o_d_w='ph_s10q03_d',
-    ph_o_n_c='ph_s10q03_e', ph_o_d_c='ph_s10q03_f',
-)
-
-df = plot_labor_for_wave('2011-12', pp, ph, colmap)
+df = plot_labor_for_wave('2011-12', pp, ph, plot_labor_colmap('2011-12'))
 
 assert len(df) > 0, "plot_labor 2011-12 produced no rows"
 to_parquet(df, 'plot_labor.parquet')

@@ -61,6 +61,176 @@ assets:
         - i
         - j
 
+employment_screens:
+    # GH #2275. Both files must match on interview, household and person.
+    # Keep the same payload used by household_roster before its all-blank cut.
+    dfs: [screen_members, work_questions]
+    merge_on: [i, pid]
+    merge_how: outer
+    final_index: [t, i, pid]
+    screen_members:
+        file:
+            - Post Planting Wave 1/Household/sect1_plantingw1.dta:
+                t: '2010Q3'
+                _roster_age: s1q4
+                _roster_day: s1q5_day
+                _roster_month: s1q5_month
+                _roster_year: s1q5_year
+            - Post Harvest Wave 1/Household/sect1_harvestw1.dta:
+                t: '2011Q1'
+                _roster_age: s1q4
+                _roster_day: s1q6_day
+                _roster_month: s1q6_month
+                _roster_year: s1q6_year
+        idxvars: {t: hhid, i: hhid, pid: indiv}
+        myvars:
+            _native_member: indiv
+            _roster_sex: s1q2
+            _roster_relation: s1q3
+    work_questions:
+        converted_categoricals: false
+        file:
+            - Post Planting Wave 1/Household/sect3_plantingw1.dta:
+                t: '2010Q3'
+                NG_s3q1: s3q1
+                NG_s3q4: s3q4
+                NG_s3q5: s3q5
+                NG_s3q6: s3q6
+                NG_s3q7: s3q7
+                NG_s3q8: s3q8
+                NG_s3q10: s3q10
+                NG_s3q12a: s3q12a
+                NG_s3q12b: s3q12b
+                NG_s3q19: s3q19
+                NG_s3q20: s3q20
+                NG_s3q22: s3q22
+                NG_s3q24: s3q24
+                NG_s3q31: s3q31
+                NG_s3q32: s3q32
+                NG_s3q34: s3q34
+            - Post Harvest Wave 1/Household/sect3a_harvestw1.dta:
+                t: '2011Q1'
+                NG_s3aq1: s3aq1
+                NG_s3aq2: s3aq2
+                NG_s3aq3: s3aq3
+                NG_s3aq4: s3aq4
+                NG_s3aq5: s3aq5
+                NG_s3aq7: s3aq7
+                NG_s3aq9a: s3aq9a
+                NG_s3aq9b: s3aq9b
+                NG_s3aq16: s3aq16
+                NG_s3aq17: s3aq17
+                NG_s3aq19: s3aq19
+                NG_s3aq21: s3aq21
+                NG_s3aq28: s3aq28
+                NG_s3aq29: s3aq29
+                NG_s3aq31: s3aq31
+        idxvars: {t: hhid, i: hhid, pid: indiv}
+        myvars:
+            _section_member: indiv
+
+labor:
+    # GH #2275. The two job slots in Section 3 have separate periods.
+    # Occupation, industry and time worked also identify incomplete jobs.
+    file:
+        - Post Planting Wave 1/Household/sect3_plantingw1.dta: {t: '2010Q3'}
+        - Post Harvest Wave 1/Household/sect3a_harvestw1.dta:
+            t: '2011Q1'
+            recent: s3aq1
+            main_screen: s3aq4
+            main_occupation: s3aq10
+            main_industry: s3aq11
+            main_employer: s3aq12
+            main_months: s3aq13
+            main_weeks: s3aq14
+            main_hours: s3aq15
+            main_receipt: s3aq16
+            main_reason: s3aq17
+            main_amount: s3aq18a
+            main_period: s3aq18b
+            main_extra: s3aq19
+            main_benefit: s3aq20a
+            main_span: s3aq20b
+            second_screen: s3aq21
+            second_occupation: s3aq22
+            second_industry: s3aq23
+            second_employer: s3aq24
+            second_months: s3aq25
+            second_weeks: s3aq26
+            second_hours: s3aq27
+            second_receipt: s3aq28
+            second_reason: s3aq29
+            second_amount: s3aq30a
+            second_period: s3aq30b
+            second_extra: s3aq31
+            second_benefit: s3aq32a
+            second_span: s3aq32b
+    converted_categoricals: false
+    idxvars: {t: hhid, i: hhid, pid: indiv}
+    myvars:
+        recent: s3q4
+        main_screen: s3q7
+        main_occupation: s3q13
+        main_industry: s3q14
+        main_employer: s3q15
+        main_months: s3q16
+        main_weeks: s3q17
+        main_hours: s3q18
+        main_receipt: s3q19
+        main_reason: s3q20
+        main_amount: s3q21a
+        main_period: s3q21b
+        main_extra: s3q22
+        main_benefit: s3q23a
+        main_span: s3q23b
+        second_screen: s3q24
+        second_occupation: s3q25
+        second_industry: s3q26
+        second_employer: s3q27
+        second_months: s3q28
+        second_weeks: s3q29
+        second_hours: s3q30
+        second_receipt: s3q31
+        second_reason: s3q32
+        second_amount: s3q33a
+        second_period: s3q33b
+        second_extra: s3q34
+        second_benefit: s3q35a
+        second_span: s3q35b
+
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key.
+# One file per visit; amounts are per person and per year.
+consumption:
+    file:
+        - cons_agg_wave1_visit1.csv: {t: '2010Q3'}
+        - cons_agg_wave1_visit2.csv: {t: '2011Q1'}
+    idxvars:
+        t: hhid
+        i: hhid
+    myvars:
+        totcons: totcons
+        hhsize: hhsize
+
+private_transfers:
+    # GH #2276. Section 6, at the harvest visit only.
+    file:
+        - Post Harvest Wave 1/Household/sect6_harvestw1.dta: {t: '2011Q1'}
+    converted_categoricals: false
+    idxvars: {t: hhid, i: hhid}
+    myvars:
+        indiv: indiv
+        s6q1: s6q1
+        s6q2: s6q2
+        s6q3: s6q3
+        s6q4: s6q4
+        s6q5: s6q5
+        s6q6: s6q6
+        s6q8: s6q8
+        s6q9: s6q9
+        s6q10: s6q10
+        s6q11: s6q11
+
 shocks:
     # GH #1562 (ruling 2026-11-13).  Read ONCE, under the post-harvest quarter
     # whose file this is, as individual_education is; unpinned, the block was

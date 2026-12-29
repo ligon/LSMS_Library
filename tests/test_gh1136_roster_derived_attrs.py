@@ -41,13 +41,42 @@ DERIVATION = f"{COUNTRY}::household_roster::invented"
 NOT_CARRIED = {
     "labels_unmatched": "the labels= pass-through report on a `j` level; this table has no `j`",
     "labels_ambiguous": "the labels= ambiguity report on a `j` level; this table has no `j`",
+    "labels_collisions": (
+        "the labels= crop-relabel merge record (GH #1964), attached only to "
+        "crop_production and plot_inputs"),
     "unit_kg": "declared unit masses, attached only to crop_production and plot_inputs",
     "iu_coverage": "counts of converted acquisition reports, attached only to IU food totals",
     "period": "period= is refused on this table before anything is read",
+    "conversion": (
+        "the rate record belongs to converted monetary tables (GH #2221). "
+        "Neither the roster nor household characteristics has monetary amounts"),
+    "recall": "the record describes the food questions (recall.TABLES_WITH_RECORD)",
     "market_fallback": "written by market= (_add_market_index) after the derivation",
     "coordinates_withheld": (
         "written only on a table carrying Latitude and Longitude (GH #1943); "
         "the roster carries neither"),
+    "crop_disposition_valuation": (
+        "counts of a crop_disposition(valuation=) call (GH #2015), attached only "
+        "to that table"),
+    "crop_disposition_uses": (
+        "the uses each wave's crop-disposition section asks (GH #2264), attached "
+        "only to crop_disposition"),
+    "consumption_harmonised": (
+        "the report of consumption(harmonised=True) (GH #2212), written only "
+        "on the consumption table; the roster is never harmonised"),
+    "farm_participation": (
+        "screen-question counts, attached only when the table served is "
+        "farm_participation (GH #2211)"),
+    "unknown_age_members": (
+        "members this table leaves out for want of an age (GH #2023), counted "
+        "while it is derived; the roster leaves nobody out"),
+    # GH #2084, ruling Q-2084r-F (2026-12-21): the valuation= records of the
+    # derived food tables.
+    "valuation_sources": "written by food valuation= only; the roster has no valuation",
+    "valuation_withheld_candidates": (
+        "written by food valuation= only; the roster has no valuation"),
+    "valuation_prior_donors": "written by food valuation= only; the roster has no valuation",
+    "crop_expenditures": "counts by step and note (GH #2395), attached only to that table",
 }
 
 
@@ -201,7 +230,7 @@ def test_the_records_survive_json_deepcopy_and_parquet(served, tmp_path):
 def test_a_wave_subset_names_only_its_wave(served):
     hc, _ = _call(lambda: ll.Country(COUNTRY).household_characteristics(
         waves=["2018-19"]))
-    for key in ("population", "sampling", "recall"):
+    for key in ("population", "sampling"):
         assert _waves_named(hc.attrs, key) == ["2018-19"], key
 
 

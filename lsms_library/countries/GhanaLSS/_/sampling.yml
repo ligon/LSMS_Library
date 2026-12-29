@@ -1,20 +1,45 @@
 # Sampling design record -- HOW this survey's sample was drawn (GH #793).
 #
-# PANEL-ONLY (GH #942, ruling 2026-10-18, option A): each entry carries only
-# the `panel:` block -- does `v` denote the same cluster as in the PRECEDING
-# wave of `Country('GhanaLSS').waves`?  The design fields (stages, strata,
-# selection, oversamples) are #793's curation and are not written yet; their
-# absence here is "not curated", not "not found".
+# Panel continuity (GH #942, ruling 2026-10-18, option A). The `panel:`
+# block records whether `v` denotes the same cluster as in the PRECEDING
+# wave of `Country('GhanaLSS').waves`. The design fields (stages, strata,
+# selection, oversamples) await curation under #793.
 #
 # Read by `lsms_library/sampling.py`.  `cluster_id_continuity` in
 # {wave-scoped, redefined, mixed} makes a `Country('GhanaLSS')` frame that
 # carries `v` across that boundary warn (`ClusterIdentityWarning`); nothing is
-# ever dropped or rewritten.  The first wave (1987-88) has no preceding wave
-# and so no entry.  Vocabulary and field names: see sampling.py.
+# ever dropped or rewritten. The first wave has no preceding boundary.
+# The separate served_strata blocks describe the column in sample (#1577).
 
 Sampling:
 
+  '1987-88':
+    served_strata:
+      holds: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        GLSS1, 1987-88/Data. Checked 77 DCT dictionaries (1,608 field
+        declarations) and the Y00A.DAT sample with the recoveries in
+        1987-88/_/mapping.py. None of the 3,147 cover households or two
+        additional households has a delivered stratum.
+      note: >-
+        Appendix I of the GLSS1 and GLSS2 Basic Information Document
+        identifies settlement types. These do not supply sample.strata.
+
   '1988-89':
+    served_strata:
+      holds: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        GLSS2, 1988-89/Data. Checked 93 DCT dictionaries (4,320 field
+        declarations) and the Y00A.DAT sample with the recoveries in
+        1988-89/_/mapping.py. None of the 3,194 cover households or two
+        additional households has a delivered stratum.
+      note: >-
+        The Basic Information Document section 3.1 and Appendix I describe
+        settlement types. The delivered strata field remains empty.
     panel:
       household_continuity: rotating-panel
       cluster_id_continuity: wave-scoped
@@ -48,6 +73,17 @@ Sampling:
       locator: 'Appendix 1, "Sample design for GLSS1 and GLSS2", printed page 110 (quoted in CONTENTS.org, "GLSS1 -> GLSS2: a rotating panel with a half-retained sub-sample")'
 
   '1991-92':
+    served_strata:
+      holds: geographic-proxy
+      variable: region (POV_GH.DTA)
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1991-92/_/data_info.yml, sample.strata in POV_GH.DTA.
+        The GLSS3 region table supplies ten labels on 4,523 households.
+      note: >-
+        Residence region alone. The separate Rural column distinguishes
+        19 observed combinations. The cover has 29 more households.
     panel:
       household_continuity: independent
       cluster_id_continuity: unobservable
@@ -64,6 +100,18 @@ Sampling:
       locator: 'Appendix 1, printed page 110 (quoted in CONTENTS.org, "GLSS3: the design breaks with GLSS1/GLSS2")'
 
   '1998-99':
+    served_strata:
+      holds: geographic-proxy
+      variable: region (SEC0A.DTA)
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1998-99/_/data_info.yml, df_cover.strata in SEC0A.DTA.
+        Region codes agree with POV_GH.DTA on all 5,998 households.
+      note: >-
+        Residence region alone. The ten names in residence_region are
+        inferred from the GLSS4 main report, PDF pp. 106 and 124.
+        Codes 4 (Volta) and 5 (Eastern) reverse the birthplace order.
     panel:
       household_continuity: independent
       cluster_id_continuity: unobservable
@@ -77,6 +125,17 @@ Sampling:
       locator: 'slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org §2 (iv); re-measured 2026-10-19 through Country("GhanaLSS").sample()'
 
   '2005-06':
+    served_strata:
+      holds: geographic-proxy
+      variable: region (parta/sec0.dta)
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2005-06/_/data_info.yml, sample.strata in parta/sec0.dta.
+        The wave formatter uses title case on all 8,687 region labels.
+      note: >-
+        The GLSS5 DDI, PDF p. 5, describes a rural and
+        urban division within regions. The returned stratum has region only.
     panel:
       household_continuity: independent
       cluster_id_continuity: unobservable
@@ -89,6 +148,17 @@ Sampling:
       locator: 'slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org §2 (iv); re-measured 2026-10-19 through Country("GhanaLSS").sample()'
 
   '2012-13':
+    served_strata:
+      holds: geographic-proxy
+      variable: region (PARTA/g6loc_edt.dta)
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2012-13/_/data_info.yml, sample.strata in PARTA/g6loc_edt.dta.
+        The ten region labels match the producer’s value labels.
+      note: >-
+        The GLSS6 main report, PDF p. 225, describes a rural and
+        urban division within regions. The returned stratum has region only.
     panel:
       household_continuity: independent
       cluster_id_continuity: unobservable
@@ -101,6 +171,17 @@ Sampling:
       locator: 'slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org §2 (iv); re-measured 2026-10-19 through Country("GhanaLSS").sample()'
 
   '2016-17':
+    served_strata:
+      holds: geographic-proxy
+      variable: region (g7sec0.dta)
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2016-17/_/data_info.yml, sample.strata in g7sec0.dta.
+        The ten region labels match the producer’s value labels.
+      note: >-
+        The GLSS7 main report, PDF p. 311, describes a rural and
+        urban division within regions. The returned stratum has region only.
     panel:
       household_continuity: independent
       cluster_id_continuity: unobservable

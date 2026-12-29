@@ -136,7 +136,8 @@ class TestDeclared:
 
     def test_2021_22_tokens_are_taken_before_any_filter(self):
         src = _script("2021-22")
-        assert "_crop_row_observations(\n        len(srcn), '../Data/s16c_me_ner2021.dta'" in src
+        # GH #2203 bound the tokens to a name, so the harvest-to-date key can be attached by them.
+        assert "observations = _crop_row_observations(len(srcn), '../Data/s16c_me_ner2021.dta'" in src
         # Built on the raw frame: before _finish_crop_production drops no-crop rows.
         assert src.index("_crop_row_observations(") < src.index("_finish_crop_production(df")
 

@@ -96,6 +96,9 @@ $(VAR_DIR)/nonfood_expenditures.parquet: nonfood_expenditures.py $(nonfood_expen
 ../2018-19/_/nonfood_expenditures.parquet: ../2018-19/_/nonfood_expenditures.py
 	(cd ../2018-19/_; python nonfood_expenditures.py)
 
+../2023-24/_/nonfood_expenditures.parquet: ../2023-24/_/nonfood_expenditures.py
+	(cd ../2023-24/_; python nonfood_expenditures.py)
+
 
 household_roster = $(shell find $(rounds) -name household_roster.py)
 household_roster_parquet := $(household_roster:.py=.parquet)

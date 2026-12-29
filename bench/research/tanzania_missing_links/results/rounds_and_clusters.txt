@@ -1,0 +1,13 @@
+variant A
+SKIPPED ROUNDS (not in the 977)
+2008-09 2012-13 head pairs 5 same id 0 different 5 of these: later household has a new id and the earlier id is not used since 1 [('09020013500018', '1556-101', '1556-101', "held in between or now by ['1556-001']"), ('19020013060061', '3055-101', '3055-101', "held in between or now by ['3055-001']"), ('19060210041552', '3172-002', '3172-002', "held in between or now by ['3172-001']"), ('19070070050013', '3189-005', '3189-005', "held in between or now by ['3189-001']"), ('21020090010689', '3311-101', '3311-101', 'free')]
+2010-11 2014-15 head pairs 4 same id 1 different 3 of these: later household has a new id and the earlier id is not used since 3 [('0302007301001902', '0061-001', '0061-001', 'free'), ('1403016002015304', '0526-001', '14030160020153-s03', 'free'), ('1906004003083505', '0736-001', '19060040030835-s02', 'free')]
+2008-09 2014-15 head pairs 0 same id 0 different 0 of these: later household has a new id and the earlier id is not used since 0 []
+variant B
+SKIPPED ROUNDS (not in the 977)
+2008-09 2012-13 head pairs 5 same id 0 different 5 of these: later household has a new id and the earlier id is not used since 4 [('09020013500018', '1556-101', '1556-101', 'free'), ('19020013060061', '3055-101', '3055-101', 'free'), ('19060210041552', '3172-002', '3172-002', "held in between or now by ['3172-001']"), ('19070070050013', '3189-005', '3189-005', 'free'), ('21020090010689', '3311-101', '3311-101', 'free')]
+2010-11 2014-15 head pairs 4 same id 1 different 3 of these: later household has a new id and the earlier id is not used since 3 [('0302007301001902', '0061-001', '0061-001', 'free'), ('1403016002015304', '0526-001', '14030160020153-s03', 'free'), ('1906004003083505', '0736-001', '19060040030835-s02', 'free')]
+2008-09 2014-15 head pairs 0 same id 0 different 0 of these: later household has a new id and the earlier id is not used since 0 []
+change 1 [('2012-13', 2893, 'with v', 2893, 'changed', 588), ('2014-15', 502, 'with v', 468, 'changed', 58)]
+A [('2012-13', 3556, 'with v', 3556, 'changed', 746), ('2014-15', 714, 'with v', 662, 'changed', 69)]
+B [('2012-13', 3628, 'with v', 3628, 'changed', 761), ('2014-15', 723, 'with v', 670, 'changed', 69)]

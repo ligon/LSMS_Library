@@ -13,8 +13,8 @@ puts a PERMANENT crop on a fixed 12 months:
 
 The instrument lists no permanent crops; the post-planting crop roster flags
 each crop row itself (§4 Q15, ``s4q15``: W4 "IS THIS CROP A FRUIT TREE
-CROP?", W5 variable label "IS THIS CROP A Permanent/TREE CROP?" -- no W5
-questionnaire is held).  Rows whose crop that flag marks permanent (every §4
+CROP?", W5 form "IS THIS [CROP] A PERMANENT/ TREE CROP?"; the W5 post-harvest
+form gives the window as March 10, 2021 to March 9, 2022).  Rows whose crop that flag marks permanent (every §4
 line of the key says Yes) and that serve one of the three numbers are stamped
 ``Derivation = 'Ethiopia::crop_production::permanent-crop-12-month-window'``;
 the values are untouched (the registered function is the identity).

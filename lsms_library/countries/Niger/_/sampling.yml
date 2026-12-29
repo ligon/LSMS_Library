@@ -39,6 +39,18 @@
 Sampling:
 
   '2011-12':
+    location:
+      linkage: same-wave
+      source_wave: '2011-12'
+      source_period: '2011-12'
+      measurement_date: unknown
+      concept: enumeration-area
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2011-12/_/data_info.yml cluster_features, NER_EA_Offsets.dta
+      note: >-
+        The EA offsets file supplies the displaced cluster point.
     served_strata:
       holds: native-label
       variable: 'strate (NER_2011_ECVMA_v01_M_Stata8/ecvmamen_p1_en.dta)'
@@ -54,6 +66,14 @@ Sampling:
         ECVMA label, so the label is served as recorded.
 
   '2014-15':
+    location:
+      linkage: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2014-15/_/data_info.yml cluster_features, ECVMA2_MS00P1.dta
+      note: >-
+        The ECVMA-II cover supplies administrative labels only.
     served_strata:
       holds: native-label
       variable: 'strate (NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2014_P1P2_Conso.dta)'
@@ -70,18 +90,19 @@ Sampling:
       household_continuity: panel
       cluster_id_continuity: stable
       cluster_id_note: |-
-        ECVMA-II re-interviewed the 2011 households under the 2011 `GRAPPE`
-        (the 2014-15 key is the 2011 grappe plus EXTENSION).  Measured:
-        3,529 of 3,529 crosswalk-linked households keep `v`, in 270 cluster
-        pairs, all one-to-one; Region and Rural agree 270/270.  Two things a
-        re-measurement will trip on, neither a cluster fact: (1) through
-        sample() 3,530 `i` are shared and one "changes" `v` -- the split-off
-        '20012' (g=2, m=1, e=2), which is also 2011-12 hid 20012 (g=200,
-        m=12), the namespace collision recorded in CONTENTS.org (GH #679);
-        (2) District agrees on only 78 of 270 because the COLUMN changes
-        meaning: 2011-12 `cluster_features.District` is `strate`, the
-        sampling stratum (25 labels such as "Agadez pastorale"), while
-        2014-15's is MS00Q11, a department.  Movers (EXTENSION 1, 77
+        ECVMA-II retained the 2011 sampling cluster. Its 2014-15
+        household key combines GRAPPE, MENAGE and EXTENSION.
+        All 3,529 crosswalk-linked households keep `v` across 270
+        one-to-one cluster pairs. Region and Rural agree on every pair.
+        Two details matter when reproducing this comparison.
+        (1) Intersecting the sample keys directly gives 3,530 common
+        identifiers. The split-off '20012' also matches an unrelated
+        2011 household in another cluster. Use the crosswalk to avoid
+        this key collision (CONTENTS.org, GH #679).
+        (2) Since GH #2596, District agrees on all 270. Both surveys
+        use department item 11 on the first household cover. Previously
+        2011-12 used the sampling stratum and only 78 labels matched.
+        The 25 strata remain in `sample.strata`. Movers (EXTENSION 1, 77
         households) and split-offs (EXTENSION 2, 62) keep their 2011 grappe
         as `v` wherever they were found -- `v` is the design cluster, not the
         2014 location (2 households report a Region other than their
@@ -89,9 +110,28 @@ Sampling:
       source_type: derived-from-data
       confidence: high
       source_file: null
-      locator: 'measured 2026-10-23 through Country("Niger").sample() and .cluster_features() on a cold build at development 9a0ed5f3c, linkage from Niger/_/updated_ids.json (3,529 2014-15 -> 2011-12 links, built by panel_ids.py from the shared (GRAPPE, MENAGE) key); design: 2014-15 DDI (microdata-2676), "Sampling Procedure" > "2014 Survey", PDF p. 6 (quoted in CONTENTS.org, "2014-15 -- ECVM/A 2014")'
+      locator: >-
+        Original comparison at development 9a0ed5f3c using sample(),
+        cluster_features() and the 3,529 links in Niger/_/updated_ids.json
+        built by panel_ids.py from (GRAPPE, MENAGE). GH #2596 checks
+        District again using ecvmasection00_p1.ms00q11 and
+        ECVMA2_MS00P1.MS00Q11. See the 2014-15 DDI (microdata-2676),
+        "Sampling Procedure" > "2014 Survey", PDF p. 6, quoted in
+        CONTENTS.org under "2014-15 -- ECVM/A 2014".
 
   '2018-19':
+    location:
+      linkage: same-wave
+      source_wave: '2018-19'
+      source_period: '2018-10/2019-07'
+      measurement_date: varies
+      concept: enumeration-area
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2018-19/_/data_info.yml cluster_features, grappe_gps_ner2018.dta
+      note: >-
+        The month span covers coordonnes_gps__Timestamp for the served grappe points.
     served_strata:
       holds: constructed
       derivation: 'Niger::sample::region-milieu-stratum'
@@ -152,6 +192,19 @@ Sampling:
       locator: 'measured 2026-10-23 through Country("Niger").sample() and .cluster_features() on a cold build at development 9a0ed5f3c (coordinates as served: 2011-12 NER_EA_Offsets.dta, 2018-19 grappe_gps_ner2018.dta); draw: 2018-19 DDI (microdata-4296), "Sampling" > "SAMPLING PROCEDURE", PDF p. 4 (quoted in CONTENTS.org, "2018-19 -- EHCVM 2018/19"); no linkage: Niger/_/panel_ids.py docstring'
 
   '2021-22':
+    location:
+      linkage: same-wave
+      source_wave: '2021-22'
+      source_period: '2021-22'
+      measurement_date: unknown
+      concept: enumeration-area
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2021-22/_/data_info.yml cluster_features, s00_me_ner2021.dta
+      note: >-
+        The cover repeats the point by grappe. Agreement across waves is compatible with reuse
+        of earlier points.
     served_strata:
       holds: constructed
       derivation: 'Niger::sample::region-milieu-stratum'
@@ -176,12 +229,17 @@ Sampling:
         2018-19's maximum of 710, so the added keyspace is DISJOINT and no new
         id names an old cluster (why `stable`, not `mixed`); none holds a
         panel household.  28 of 2018-19's grappes do not recur (23 in
-        Tillaberi; cause not recorded).  Through sample() 5,055 `i` are
-        shared, not 4,589, and all keep `v`: 466 households flagged
-        PanelHH == "Menage panel" (accent-folded here; the raw label is
-        accented, as panel_ids.py matches it) lack s00q07f1/f2, and EHCVM `i` is the same
-        (grappe, menage) string in both waves -- a linkage-coverage fact, not
-        a cluster fact.  `rotating-panel` (part retained, part replaced), not
+        Tillaberi; cause not recorded).  Through sample() 5,031 `i` are
+        shared, exactly those of panel_ids.json, and all keep `v`: of the 5,055
+        flagged PanelHH == "Menage panel" (accent-folded here; the raw label is
+        accented, as panel_ids.py matches it), 27 have nobody left from the
+        2018-19 list and carry an id of their own since GH #2425 (2026-12-24),
+        5 go by their people and not by their number (3 linked to another
+        number, 2 with an id of their own), and 460 lack
+        s00q07f1/f2 and are linked by their own number; five
+        "Menage non-panel" households are linked under a new number: (456, 24)
+        and (464, 23) by the number on the cover, (221, 18), (221, 19) and
+        (221, 20) by their people alone.  `rotating-panel` (part retained, part replaced), not
         `panel`: 1,567 of 6,622 households are "Menage non-panel" (top-ups
         and the 79 new grappes) -- a judgement call, which does not change
         whether this boundary warns.

@@ -1,0 +1,68 @@
+# Documented survey fieldwork windows for read-time currency-conversion
+# midpoint fallbacks (GH #2197).
+#
+# Each entry maps Country -> wave -> {start, end, evidence}.
+#   - `start` / `end` are inclusive ISO-8601 Gregorian dates (`YYYY-MM-DD`).
+#   - `evidence` cites the in-repo documentation locator establishing the
+#     fieldwork window.  Never populate an entry by guessing from a wave label,
+#     for an inert/unconfigured country, or where a wave folds instruments from
+#     different years (e.g. China 1995-97, Ethiopia 2013-14).
+#
+# Precedence in `lsms_library.conversion.convert`:
+#   1. Per-household served `interview_date` (`date_sources['interview_date']`).
+#   2. Per-table declared row collection date (`date_sources['row_date']`, GH #2334).
+#   3. When `interview_dates is None`, median of in-window served
+#      `interview_date`s in `(country, wave)`, or, when none are served in the
+#      call, the midpoint `start + (end - start) / 2` of the documented window
+#      below (`date_sources['fieldwork_midpoint']`).
+#   4. Nominal 1 January of the wave's first year (`date_sources['wave_nominal']`).
+
+Fieldwork Windows:
+  Cambodia:
+    '2019-20':
+      start: '2019-10-08'
+      end: '2020-01-03'
+      evidence: >-
+        lsms_library/countries/Cambodia/_/CONTENTS.org:166 (2019-20/Documentation/
+        DDI report, Data Collection, KHM_2019_LSMS-PLUS_v02_M: fieldwork
+        2019-10-08 to 2020-01-03).
+  Ethiopia:
+    '2018-19':
+      start: '2019-06-01'
+      end: '2019-08-31'
+      evidence: >-
+        Ethiopia/_/CONTENTS.org, #1055 interview date addendum.
+        World Bank catalog 3823, Data Collection. The ESS4 household
+        questionnaire was fielded between June and August 2019.
+    '2021-22':
+      start: '2022-04-01'
+      end: '2022-06-30'
+      evidence: >-
+        Ethiopia/_/CONTENTS.org, #1055 and #2192. ESPS-5 basic information
+        document 78630 section 4.2, pp. 14–15, and World Bank catalog
+        6161, Data Collection. The household and post-harvest
+        questionnaires were fielded April–June 2022.
+  India:
+    '1997-98':
+      start: '1997-12-01'
+      end: '1998-03-31'
+      evidence: >-
+        lsms_library/countries/India/_/CONTENTS.org:224 (WB catalog
+        IND_1997_SLCUPB_v01_M abstract: quantitative fieldwork carried out
+        between December 1997 and March 1998).
+  Niger:
+    '2011-12':
+      start: '2011-07-18'
+      end: '2012-01-02'
+      evidence: >-
+        Niger/2011-12/Documentation/ECVMA_Information_de_Base_V9_eng.pdf
+        pp. 11–12. Visits ran from 18 July to 17 September 2011 and from
+        3 November 2011 to 2 January 2012.
+  Togo:
+    '2018':
+      start: '2018-09-01'
+      end: '2019-06-30'
+      evidence: >-
+        lsms_library/countries/Togo/_/population.yml:39 (EHCVM 2018/19 BID p. 4
+        'Survey Characteristics': wave 1 fielded September-December 2018,
+        wave 2 April-June 2019).

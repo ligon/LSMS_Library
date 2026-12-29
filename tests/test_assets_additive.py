@@ -195,7 +195,8 @@ def test_a_disagreement_confined_to_the_additive_columns_stays_silent(collapse):
 
 @pytest.mark.parametrize("collapse", ["country", "feature"])
 def test_food_acquired_stays_silent_when_only_price_disagrees(collapse):
-    """`Price` is RE-DERIVED from the summed totals, so a disagreement in it is
+    """`Price` is blank on a summed row (ruling Q-2104 (c), 2026-12-20; it was
+    re-derived from the summed totals before), so a disagreement in it is
     reconciled too -- food_acquired must not start warning on the visit-level
     collapse it was registered to fix (GH #501)."""
     idx = pd.MultiIndex.from_tuples(
@@ -215,5 +216,5 @@ def test_food_acquired_stays_silent_when_only_price_disagrees(collapse):
                  if issubclass(x.category, GrainCollapseWarning)]
     assert out["Quantity"].iloc[0] == 5.0
     assert out["Expenditure"].iloc[0] == 30.0
-    assert out["Price"].iloc[0] == pytest.approx(6.0)   # 30 / 5, re-derived
+    assert pd.isna(out["Price"].iloc[0])   # summed: no single quote, Q-2104 (c)
     assert not grain

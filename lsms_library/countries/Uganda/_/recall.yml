@@ -6,7 +6,7 @@
 #
 #   `basis` IS THE EVIDENCE RUNG, AND IT IS NOT DECORATION.
 #
-# Only 42 of the corpus's 67 stated windows are questionnaire-grade.  A
+# Only 57 of the corpus's 67 stated windows are questionnaire-grade.  A
 # `config-comment` rung means a maintainer asserted the number, not that an
 # instrument states it -- consumers are entitled to discount it, and a
 # `not-recorded` rung means nobody has looked, which is NOT the same as "no
@@ -79,7 +79,7 @@ Recall:
     recall_days: 7
     n_asks: 1
     recall_verbatim: 'Part B: Food and Beverage (During the Last 7 Days)'
-    evidence: '2018-19/Documentation/unps_hhq.pdf PDF pp.10-18 -- Section 15 Part B banner on every page of the grid, and each quantity question ends ''during the last 7 days'' (e.g. ''How many [CEB03C] of [ITEM] did your household consume out of purchases at home during the last 7 days?''); GSEC15B.dta labels agree (CEB04 ''How many days were [ITEM] consumed out of the last 7 days?'', CEB06 ''Quantity of hhold [item] purchased for consumptn at home during the last 7 days'')'
+    evidence: '2018-19/Documentation/unps_hhq.pdf PDF pp.10-18 -- Section 15 Part B banner on every page of the grid, and each quantity question ends ''during the last 7 days'' (e.g. ''How many [CEB03C] of [ITEM] did your household consume out of purchases at home during the last 7 days?''); 2018-19/Data/GSEC15B.dta labels agree (CEB04 ''How many days were [ITEM] consumed out of the last 7 days?'', CEB06 ''Quantity of hhold [item] purchased for consumptn at home during the last 7 days'')'
     notes: 'CONTENTS [RECALL] discussion is GSEC15C non-food, not the GSEC15B food module.  Read 2026-10-23 (GH #1084).  The printed form and the shipped .dta NUMBER the columns differently: the form''s CEB04/CEB05 (purchases at home, qty / value) .. CEB10/CEB11 (in-kind) are CEB06/CEB07 .. CEB012/CEB013 in GSEC15B.dta, which also splits the market price into CEB14a/b/c -- the wave script''s own comment (''notations on Q don''t seem to match!'') is right.  The build reads the .dta names, and the labels of what it reads (CEB06, CEB08, CEB10, CEB012: ''... during the last 7 days'') match the content of the printed questions, so the window is the same 7 days either way.  ONE ask: no visit grid; one row per (hhid, CEB01); CEB04 lies in 1..7 on all 53,207 answered rows.'
     n_items_delivered: 117
   '2019-20':
@@ -88,6 +88,6 @@ Recall:
     recall_days: 7
     n_asks: 1
     recall_verbatim: 'Part B: Food and Beverage (During the Last 7 Days)'
-    evidence: '2019-20/Documentation/Uganda 2019-20 Questionnaire.pdf pp.10-18 -- Section 15 Part B banner on every page of the grid, and CEB06 / CEB07 / CEB10 / CEB012 each end "during the last 7 days"; gsec15b.dta labels agree (CEB04 "How many days were [ITEM] consumed out of the last 7 days?")'
+    evidence: '2019-20/Documentation/Uganda 2019-20 Questionnaire.pdf pp.10-18 -- Section 15 Part B banner on every page of the grid, and CEB06 / CEB07 / CEB10 / CEB012 each end "during the last 7 days"; 2019-20/Data/HH/gsec15b.dta labels agree (CEB04 "How many days were [ITEM] consumed out of the last 7 days?")'
     notes: 'ONE ask, no visit grid: the whole of Part B is a single 7-day window covering all four acquisition channels (purchased at home / away / own production / in-kind). CEB04 records days consumed out of the 7, so the exposure is the week itself, not a per-visit interval. The former note ("CONTENTS [RECALL] discussion is GSEC15C non-food, not the GSEC15B food module") said why this was unfilled; the GSEC15B questionnaire fills it. Uganda 2005-06..2018-19 stay not-recorded -- their instruments have not been read.'
     n_items_delivered: 116

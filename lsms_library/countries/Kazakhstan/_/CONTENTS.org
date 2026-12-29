@@ -253,9 +253,9 @@ lives in the *stratum allocation and the within-city selection*:
      follow standard guidelines for LSMS and administered it also in the villages
      and those city regions, where PSU have been located."
      #+end_quote
-     So community-level material (=cluster_features=, and the =KOMMU= file the
-     "Known data issues" section below refers to) does not have the same
-     coverage as the household instrument.
+     The =KOMMU= community file has its own coverage. The library builds
+     =cluster_features= from the household sampling file =KZ96SMP_PUF.dta=.
+     See “Household oblast and mixed locations” below.
 
 ** 1996 -- where the statement lives, and how solid it is
 
@@ -286,13 +286,18 @@ city PSU and interview counts.  No weight variable is described anywhere in
 =finrep1.pdf= pp. I-XVII or in the DDI.
 
 Correspondingly, this country's =sample= table (=1996/_/data_info.yml=) supplies
-=v= and =Rural= only -- *there is no =weight= or =panel_weight= column for
+=v=, =Rural= and =Region=. *There is no =weight= or =panel_weight= column for
 Kazakhstan 1996* (both are declared =optional= in
-=lsms_library/data_info.yml=).  A user pooling Kazakhstan with weighted
+=_/data_scheme.yml=).  A user pooling Kazakhstan with weighted
 countries is therefore combining an unweighted cross-section, drawn under an
 approximately self-weighting three-stratum design with quota allocation inside
 large cities, with weighted samples.  That is a fact about this wave's
 documentation and config, and it is the thing most likely to bite.
+
+In =KZ96SMP_PUF.dta=, =loc_nr= supplies the cluster key. The library
+maps both small towns and urban locations in =type_loc= to Urban in
+=Rural=. The 1,996 sample rows carry no =strata= field for the three
+design strata (GH #1577).
 
 ** Verification note (2026-07-21)
 
@@ -315,6 +320,35 @@ without independent re-verification and are marked as such where quoted.
      transcription errors introduced here.
 - Nothing in this section was derived from a =.dta= file.
 
+* 1996 -- Household oblast and mixed locations (GH #2612)
+
+=sample.Region= keeps the household's =oblast= from =KZ96SMP_PUF.dta=.
+All 7,224 person records match =KZ96INF_PUF.dta= by =respond= on household,
+location, oblast and settlement type. Each of the 1,996 households has
+one answer to each field. All 20 oblast labels are distinct. Eighteen
+are eight characters long. The large-city list above does not establish
+longer names for the oblasts.
+
+The 135 distinct =loc_nr= values are the library's cluster keys. The
+sampling plan describes 200 PSUs. Two different locations have conflicting
+records in the projection to =cluster_features=.
+
+| Field  | Person records by answer | Households by answer | Households differing from the selected row |
+|--------+--------------------------+----------------------+--------------------------------------------|
+| Region | 29 and 2                 | 9 and 1              |                                          1 |
+| Rural  | 178 Urban and 2 Rural    | 50 Urban and 1 Rural |                                         50 |
+
+The cluster table still selects one observed row in input order among
+equally complete answers (GH #871). Its grain warning counts 209 excess
+person records across these two groups (GH #323). The older Site 2 note
+counts the 178 and 2 as households. Likewise, the 646 small-town records
+in the rural audit represent 170 households.
+
+=market='Region'= on a household table and =legacy_locality= now use the
+recorded household oblast, changing one household's assignment. Household
+=market='Rural'= already uses the household answer. Both cluster-level
+markets continue to use the selected cluster row.
+
 * assets — durable goods (2026-06-08, #342)
 Source: =KZ96HSG_PUF.dta= block =b37=, a WIDE durable-goods roster (16 items x
 4 attributes, one column per (item, attribute)):
@@ -329,6 +363,41 @@ treated as 1, the modal value); =Value= = pieces x per-piece price.  Only items
 the household reports owning (=b37_NN_1 == 1=) are emitted.  Canonical index
 =(t, i, j)=, i = rn.  ~11k rows, 16 items, 1979 households.  Built via
 =1996/_/assets.py= (materialize: make).
+
+* household_roster: relationship to the head (2026-12-23, issue 2383)
+
+=Relationship= is each person's answer to question 9 of the family questionnaire (form page 4; page 9 of =hhq01.pdf=,
+a scan without text, read by eye).  The question is a matrix: every person's relation to every person listed before them.
+=KZ96INF_PUF.dta= releases it with labels, and repeats the whole household's matrix on every person's line: =a09_01NN= is
+what person NN is to person 1.  Person 1 is the head (=relhead= 1, =head= 1) in all 1,996 households.
+
+*Do not use =relhead= (=KZ96REL.dta=) for this.*  It is a recode with numbers of its own and no value labels.  Until
+2026-12-23 its codes 5 and up were served under the list printed on the form, which is a different list, so 577 people had
+the wrong label, =Generation=, =Distance= or =Affinity=.
+
+| =relhead= | served until 2026-12-23 | question 9 (printed code), people                      |
+|-----------+-------------------------+--------------------------------------------------------|
+|         1 | Head                    | person 1: 1,996                                        |
+|         2 | Spouse                  | husband/wife (1): 1,419                                |
+|         3 | Father/Mother           | father/mother (2): 140; stepfather/stepmother (3): 10  |
+|         4 | Son/Daughter            | son/daughter (4): 3,027; stepson/stepdaughter (5): 43  |
+|         5 | Stepson/Stepdaughter    | brother/sister (6): 40; stepbrother/stepsister (7): 2  |
+|         6 | Brother/Sister          | grandfather/grandmother (8): 16                        |
+|         7 | Stepbrother/Stepsister  | grandson/granddaughter (9): 309                        |
+|         8 | Grandfather/Grandmother | nephew/niece (10): 16                                  |
+|         9 | Grandson/Granddaughter  | son/daughter-in-law (12): 137; parent-in-law (11): 36  |
+|        10 | Nephew/Niece            | other relatives (13): 17                               |
+|        12 | Son/Daughter-In-Law     | other people, not relatives (15): 4                    |
+|         0 | (blank)                 | no answer: 8                                           |
+
+The counts are people served.  The files have four more lines: three people of household 805 are entered twice, and one
+line of household 26 is blank.  =respond= is unique in both files, so they are joined on it.
+
+- *Some answers look reversed, and are served as recorded.*  46 of the 140 fathers and mothers, 9 of the 10 step-parents,
+  11 of the 16 grandparents and 5 of the 36 parents-in-law are more than 12 years younger than the head.  Probably the
+  interviewer wrote what the head is to them.  Check the ages before using these four labels.
+- The 43 stepchildren hold up: all are 12 or more years younger than the head, and =stdad= or =stmom= in =KZ96REL.dta= names
+  the head for each.
 
 * Known data issues
 

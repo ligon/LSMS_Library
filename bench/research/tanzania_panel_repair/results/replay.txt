@@ -1,0 +1,2 @@
+replay equals the committed file True and panel_ids.json True
+2020-21 with the label read in lower case too: {'2446-001-03': ('2450-001', None), '2450-001-01': (None, '2450-001')} others equal True

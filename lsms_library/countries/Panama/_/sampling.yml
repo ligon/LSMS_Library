@@ -1,0 +1,30 @@
+Sampling:
+  '1997':
+    served_strata:
+      holds: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        The sample block in 1997/_/data_info.yml reads form and upm from
+        INFORM.DTA. The country module _/panama.py formats upm as the
+        cluster key v. None of the 4,945 sample rows carries a stratum.
+  '2003':
+    served_strata:
+      holds: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        The sample block in 2003/_/data_info.yml reads form, upm and factor
+        from E03BASE.DTA. The country module _/panama.py formats upm as the
+        cluster key v. Both weight columns use factor. None of the 6,363
+        sample rows carries a stratum.
+  '2008':
+    served_strata:
+      holds: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        The sample block in 2008/_/data_info.yml reads hogar, upm and factor
+        from 02hogar.dta. The country module _/panama.py formats upm as the
+        cluster key v. Both weight columns use factor. None of the 7,045
+        sample rows carries a stratum.

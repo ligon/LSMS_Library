@@ -33,7 +33,7 @@ sys.path.append('../../_/')
 from lsms_library.local_tools import get_dataframe, to_parquet, source_fingerprint
 from lsms_library.country import Country, grain_reports
 from lsms_library.errors import WaveInputGenerationError
-from uganda import crop_production_for_wave, CROP_COLMAPS
+from uganda import crop_production_for_wave, CROP_COLMAPS, CROP_STATUS
 
 t = '2019-20'
 
@@ -48,6 +48,7 @@ df4a = get_dataframe('../Data/Agric/agsec4a.dta', convert_categoricals=False)
 df4b = get_dataframe('../Data/Agric/agsec4b.dta', convert_categoricals=False)
 
 df = crop_production_for_wave(t, df5a, df5b, df4a, CROP_COLMAPS[t], df4b=df4b,
+    status=CROP_STATUS[t],
     source_refs={'A': source_fingerprint('../Data/Agric/agsec5a.dta'),
                  'B': source_fingerprint('../Data/Agric/agsec5b.dta')})
 assert len(df) > 0, "crop_production produced no rows for 2019-20"

@@ -59,6 +59,7 @@ import subprocess
 import tempfile
 import time
 import urllib.error
+import uuid
 import warnings
 import zipfile
 from collections.abc import Sequence
@@ -888,14 +889,28 @@ def _check_remote_access(remote_name: str, remote_cfg: dict[str, str],
 
     Returns ``"read"``, ``"write"``, or ``None``.
 
-    For S3 remotes, write access is detected via:
+    For S3 remotes, read access means the reader credentials the library
+    hands ``DVCFileSystem`` exist: :func:`config.s3_creds_path`
+    (``~/.config/lsms_library/s3_creds``), which ``local_tools._build_dvcfs``
+    passes as ``credentialpath``.  The in-tree ``<dvc_dir>/s3_creds`` named
+    by the remote's own ``credentialpath`` is NOT read access: the reader
+    never opens it, so counting it reported access on credentials no read
+    would use (GH #1064, ruling 2026-12-21; the test gate dropped the same
+    rung in #1031).
+
+    Write access is reported only alongside read access, since ``"write"``
+    also answers :func:`can_read`.  It is detected via:
     - ``LSMS_S3_WRITE_KEY`` env var (value is the AWS secret access key;
       paired with ``LSMS_S3_WRITE_KEY_ID`` for the access key id), or
     - ``AWS_ACCESS_KEY_ID`` / ``AWS_SECRET_ACCESS_KEY`` env vars
       (standard boto3 credentials), or
     - A ``s3_write_creds`` file at :func:`config.s3_write_creds_path`
       (``~/.config/lsms_library/s3_write_creds``), or the legacy
-      in-tree ``<dvc_dir>/s3_write_creds`` fallback.
+      in-tree ``<dvc_dir>/s3_write_creds`` fallback.  That in-tree rung,
+      and its twin in :func:`_resolve_write_credentialpath`, is the
+      acquisition exception to "``countries_root()`` is read-only at
+      runtime": ``dvc add`` / ``dvc push`` run against the config tree, and
+      only an acquisition writer reaches them (GH #1064, ruling 2026-12-21).
 
     Note: ``~/.aws/credentials`` is *not* checked for write access
     because there is no way to distinguish reader vs writer keys from
@@ -905,20 +920,11 @@ def _check_remote_access(remote_name: str, remote_cfg: dict[str, str],
     url = remote_cfg.get("url", "")
 
     if url.startswith("s3://"):
-        cred_path = remote_cfg.get("credentialpath")
-        has_read = False
-
-        # Prefer the user-writable location (new in v0.7.0).
+        # The file DVCFileSystem is handed (local_tools._build_dvcfs), and
+        # only that one: the in-tree <dvc_dir>/<credentialpath> is never read
+        # (GH #1064).
         user_creds = config.s3_creds_path()
-        if user_creds.exists() and user_creds.stat().st_size > 0:
-            has_read = True
-        # Fall back to the legacy in-tree location for users who
-        # already have countries/.dvc/s3_creds from an editable install.
-        elif cred_path:
-            cred_file = dvc_dir / cred_path
-            has_read = cred_file.exists() and cred_file.stat().st_size > 0
-
-        if not has_read:
+        if not (user_creds.exists() and user_creds.stat().st_size > 0):
             return None
 
         # Check for write credentials (several forms)
@@ -927,9 +933,10 @@ def _check_remote_access(remote_name: str, remote_cfg: dict[str, str],
         if (os.environ.get("AWS_ACCESS_KEY_ID")
                 and os.environ.get("AWS_SECRET_ACCESS_KEY")):
             return "write"
-        # Prefer the user-writable location (mirrors s3_creds);
-        # fall back to the legacy in-tree .dvc/s3_write_creds for
-        # editable installs that predate the user-config layout.
+        # Prefer the user-writable location (mirrors s3_creds); fall back
+        # to the legacy in-tree .dvc/s3_write_creds for editable installs
+        # that predate the user-config layout -- kept as the acquisition
+        # exception (GH #1064, ruling 2026-12-21).
         user_write = config.s3_write_creds_path()
         if user_write.exists() and user_write.stat().st_size > 0:
             return "write"
@@ -1274,13 +1281,52 @@ def _get_catalog_idno(catalog_url: str) -> str | None:
         return None
 
 
+class _StataLookupMiss:
+    """Why the resources lookup found no Stata zip (GH #2110).  Always falsy.
+
+    ``outcome`` is one of ``empty`` (a successful search listing no Stata
+    zip, the only outcome that says anything about the archive), ``denied``
+    (HTTP 401/403, or a 400 whose JSON ``errors`` field says access is
+    denied), ``http`` (any other HTTP status, an unrecognised 400 included),
+    ``transport`` (no HTTP answer: DNS, connection, timeout) or ``malformed``
+    (an answer that is not the resources JSON).  ``status`` is the HTTP
+    status where there was one.  It carries no URL, header or body.
+    """
+    __slots__ = ("outcome", "status")
+
+    def __init__(self, outcome: str, status: int | None = None):
+        self.outcome, self.status = outcome, status
+
+    def __bool__(self):
+        return False
+
+    def __repr__(self):
+        return f"_StataLookupMiss({self.outcome!r}, {self.status!r})"
+
+
+_DENIAL_TEXT = re.compile(r"\bden(?:y|ied|ial)\b|not\s+authori[sz]ed|forbidden|"
+                          r"no\s+(?:access|permission)", re.IGNORECASE)
+
+
+def _denied_in(body: bytes) -> bool:
+    """True when a 400 body is JSON whose ``errors`` field states a denial."""
+    try:
+        data = json.loads(body[:65536])
+    except (ValueError, UnicodeDecodeError):
+        return False
+    errors = data.get("errors") if isinstance(data, dict) else None
+    return bool(errors) and bool(_DENIAL_TEXT.search(json.dumps(errors)))
+
+
 def _find_stata_zip_url(api_base: str, idno: str,
-                        api_key: str) -> tuple[str, str] | None:
+                        api_key: str) -> tuple[str, str] | _StataLookupMiss:
     """Find the Stata zip download URL from the NADA resources API.
 
-    Returns ``(download_url, filename)`` or ``None``.
+    Returns ``(download_url, filename)``, or a falsy :class:`_StataLookupMiss`
+    saying why there is none (GH #2110: a denied or failed request used to
+    return ``None`` like a successful empty search, and the caller reported
+    every one of them as a missing Stata archive).
     """
-    import json
     import urllib.request
 
     url = f"{api_base}/api/resources/{idno}"
@@ -1290,15 +1336,37 @@ def _find_stata_zip_url(api_base: str, idno: str,
 
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
-            data = json.loads(resp.read())
-    except (urllib.error.URLError, OSError, TimeoutError,
-            json.JSONDecodeError) as e:
-        # network / HTTP / timeout / JSON decode — caller handles None.
-        logger.debug("NADA resources API error for %s: %s", idno, e)
-        return None
+            raw = resp.read()
+    except urllib.error.HTTPError as e:
+        status = e.code
+        if status in (401, 403):
+            return _StataLookupMiss("denied", status)
+        if status == 400:
+            try:
+                body = e.read(65536)
+            except Exception:
+                body = b""
+            if _denied_in(body or b""):
+                return _StataLookupMiss("denied", status)
+        return _StataLookupMiss("http", status)
+    except (urllib.error.URLError, OSError, TimeoutError) as e:
+        logger.debug("NADA resources API transport error for %s: %s",
+                     idno, type(e).__name__)
+        return _StataLookupMiss("transport")
+    try:
+        data = json.loads(raw)
+    except ValueError as e:
+        # json.JSONDecodeError and UnicodeDecodeError are ValueErrors.
+        logger.debug("NADA resources API answer for %s is not JSON: %s",
+                     idno, type(e).__name__)
+        return _StataLookupMiss("malformed")
 
-    resources = data.get("resources", [])
+    resources = data.get("resources") if isinstance(data, dict) else None
+    if not isinstance(resources, list):
+        return _StataLookupMiss("malformed")
     for r in resources:
+        if not isinstance(r, dict):
+            return _StataLookupMiss("malformed")
         filename = (r.get("filename") or "").lower()
         title = (r.get("title") or "").lower()
         if ("stata" in filename or "stata" in title) and filename.endswith(".zip"):
@@ -1309,8 +1377,34 @@ def _find_stata_zip_url(api_base: str, idno: str,
                 download_url = (f"{api_base}/catalog/{sid}"
                                 f"/download/{rid}/{r.get('filename', '')}")
             return download_url, r.get("filename", f"{idno}.zip")
+    return _StataLookupMiss("empty", 200)
 
-    return None
+
+def _report_stata_lookup_miss(miss, catalog_id: str, idno: str,
+                              source_url: str) -> None:
+    """Warn about a lookup that found no Stata zip, by its cause (GH #2110).
+
+    Only a successful search listing no Stata zip says the archive is
+    missing.  The other causes name the catalog id, the HTTP status and the
+    cause only: no key, header, signed URL or response body.  ``None`` is the
+    pre-#2110 contract (and what a test double returns): read as ``empty``.
+    """
+    outcome = getattr(miss, "outcome", "empty")
+    if outcome == "empty":
+        logger.warning("No Stata zip found for %s (%s)", idno, source_url)
+        return
+    status = getattr(miss, "status", None)
+    cause = {
+        "denied": "the World Bank denied access to the study's resource list",
+        "http": "the resources request failed",
+        "transport": "the resources request got no HTTP answer",
+        "malformed": "the resources answer was not the expected JSON",
+    }.get(outcome, "the resources lookup failed")
+    logger.warning(
+        "World Bank resources lookup for catalog %s (%s): %s (%s%s). This "
+        "says nothing about whether a Stata archive exists; nothing was "
+        "downloaded.", catalog_id, idno, cause, outcome,
+        f", HTTP {status}" if status is not None else "")
 
 
 def _documentation_html(html: str, catalog_id: str) -> list[dict]:
@@ -1963,7 +2057,8 @@ def _resolve_write_credentialpath(dvc_dir: Path) -> tuple[Path | None, bool]:
 
     1. ``s3_write_creds`` at :func:`config.s3_write_creds_path`
        (``~/.config/lsms_library/s3_write_creds``), then the legacy
-       in-tree ``<dvc_dir>/s3_write_creds``;
+       in-tree ``<dvc_dir>/s3_write_creds`` (the acquisition exception to a
+       read-only config tree, kept by ruling on GH #1064, 2026-12-21);
     2. env vars — ``LSMS_S3_WRITE_KEY_ID`` / ``LSMS_S3_WRITE_KEY`` (the
        latter is the secret), or standard ``AWS_ACCESS_KEY_ID`` /
        ``AWS_SECRET_ACCESS_KEY`` — synthesized into a temp INI file.
@@ -3346,6 +3441,59 @@ def _as_countries_relative(path: Path) -> Path:
     return path
 
 
+_L1_PART = re.compile(r"[0-9a-f]{2}")
+_L1_REST = re.compile(r"[0-9a-f]{30}")
+
+
+def _copy_local_l1_blob(intree_path: Path, abs_path: Path) -> Path | None:
+    """Materialise ``abs_path`` from an L1 blob already on disk (GH #2024).
+
+    The blob is located from the ``.dvc`` sidecar beside ``intree_path`` in
+    either cache layout, flat (DVC 2) or ``files/md5`` (DVC 3), by
+    :func:`local_tools._dvc_cache_path`, which reads the sidecar and stats
+    the two candidates: no network and no lock, as for ``get_dataframe``.
+    The path it returns is served only if it is one of those two layouts
+    under the L1 directory, by its lexical path: a sidecar whose md5 is not
+    32 lower-case hex digits, or that points outside the cache, is no hit.
+    The blob is trusted by its content address, as ``get_dataframe`` trusts
+    it; it is not re-hashed.  The copy keeps the file's own name, so its
+    extension still selects the parser, and is written beside the target and
+    renamed into place, so a concurrent reader never sees a partial file.
+    ``None`` when there is no sidecar, no valid blob, or the copy fails.
+    """
+    try:
+        from . import local_tools
+        blob = local_tools._dvc_cache_path(intree_path)
+        cache = Path(os.path.normpath(local_tools._DVC_CACHE_DIR))
+    except (OSError, ValueError, KeyError, ImportError) as e:
+        logger.debug("L1 lookup failed for %s: %s", intree_path, e)
+        return None
+    if blob is None:
+        return None
+    try:
+        parts = Path(os.path.normpath(blob)).relative_to(cache).parts
+    except ValueError:
+        return None
+    if parts[:2] == ("files", "md5"):
+        parts = parts[2:]
+    if (len(parts) != 2 or not _L1_PART.fullmatch(parts[0])
+            or not _L1_REST.fullmatch(parts[1]) or not Path(blob).is_file()):
+        return None
+    tmp = abs_path.with_name(f".{abs_path.name}.{os.getpid()}.{uuid.uuid4().hex}.part")
+    try:
+        abs_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(blob, tmp)
+        os.replace(tmp, abs_path)
+    except OSError as e:
+        logger.debug("L1 copy failed for %s: %s", abs_path, e)
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return None
+    return abs_path
+
+
 def get_data_file(path: str | Path,
                   populate_cache: bool = False, *,
                   _source_url: str | None = None,
@@ -3415,6 +3563,16 @@ def get_data_file(path: str | Path,
         if candidate.exists():
             logger.debug("Local hit: %s", candidate)
             return candidate
+
+    # 1b. GH #2024: a tracked file whose L1 blob is already on disk is a
+    #     LOCAL hit too, as it is for ``get_dataframe``: no permission check
+    #     and no remote operation.  Ordinary reads only; an acquisition keeps
+    #     its own route below.
+    if not populate_cache and _source_url is None and _subdir is None:
+        local = _copy_local_l1_blob(intree_path, abs_path)
+        if local is not None:
+            logger.info("Local L1 blob: %s", path)
+            return local
 
     perms = permissions(path)
     logger.debug("Permissions: %s", perms)
@@ -3534,7 +3692,7 @@ def get_data_file(path: str | Path,
 
     result = _find_stata_zip_url(api_base, idno, api_key)
     if not result:
-        logger.warning("No Stata zip found for %s (%s)", idno, source_url)
+        _report_stata_lookup_miss(result, catalog_id, idno, source_url)
         return None
 
     download_url, zip_filename = result

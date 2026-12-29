@@ -1,0 +1,175 @@
+served today, consecutive {'right': 17904, 'no person known': 431, 'wrong': 256}
+served today, all pairs of rounds {'right': 51112, 'wrong': 1259, 'no person known': 3432}
+
+## A only, kept first
+  ids changed {'2013-14': 251, '2015-16': 216, '2018-19': 195, '2019-20': 185} | duplicate ids {'2013-14': 0, '2015-16': 0, '2018-19': 0, '2019-20': 0} | suffixed {'2013-14': 30, '2015-16': 28, '2018-19': 27, '2019-20': 25}
+  consecutive {'right': 18121, 'no person known': 415, 'wrong': 61} | all pairs {'right': 52399, 'no person known': 3239, 'wrong': 343}
+  panel_ids.json entries 9510 against 9510 changed, added or gone 1192
+  right consecutive links lost 3 | right links lost over all pairs 231 from 2011-12 on 54 holding half the earlier household 76 | gained 1518
+   of the lost, by pair, half or more: {('2011-12', '2018-19'): 13, ('2011-12', '2015-16'): 14, ('2011-12', '2019-20'): 8}
+  suffixed ids 35 used for two lineages [] | the 8 suffixed today unchanged True
+  id_walk: ids on both sides [0, 0, 0, 0] raw ids that are also targets [0, 0, 0, 0]
+
+## A+B, kept first
+  ids changed {'2013-14': 251, '2015-16': 291, '2018-19': 258, '2019-20': 244} | duplicate ids {'2013-14': 0, '2015-16': 0, '2018-19': 0, '2019-20': 0} | suffixed {'2013-14': 30, '2015-16': 38, '2018-19': 35, '2019-20': 32}
+  consecutive {'right': 18228, 'no person known': 415, 'wrong': 1} | all pairs {'right': 53138, 'no person known': 3240, 'wrong': 21}
+  panel_ids.json entries 9510 against 9510 changed, added or gone 1582
+  right consecutive links lost 3 | right links lost over all pairs 198 from 2011-12 on 28 holding half the earlier household 26 | gained 2224
+   of the lost, by pair, half or more: {('2011-12', '2018-19'): 2, ('2011-12', '2015-16'): 3, ('2011-12', '2019-20'): 1}
+  suffixed ids 45 used for two lineages [] | the 8 suffixed today unchanged True
+  id_walk: ids on both sides [0, 0, 0, 0] raw ids that are also targets [0, 0, 0, 0]
+
+## A+B, cover order
+  ids changed {'2013-14': 258, '2015-16': 294, '2018-19': 261, '2019-20': 248} | duplicate ids {'2013-14': 0, '2015-16': 0, '2018-19': 0, '2019-20': 0} | suffixed {'2013-14': 30, '2015-16': 36, '2018-19': 33, '2019-20': 31}
+  consecutive {'right': 18228, 'no person known': 415, 'wrong': 1} | all pairs {'right': 53164, 'no person known': 3239, 'wrong': 18}
+  panel_ids.json entries 9510 against 9510 changed, added or gone 1602
+  right consecutive links lost 12 | right links lost over all pairs 251 from 2011-12 on 46 holding half the earlier household 38 | gained 2303
+   of the lost, by pair, half or more: {('2011-12', '2015-16'): 3, ('2011-12', '2013-14'): 2, ('2011-12', '2018-19'): 2, ('2011-12', '2019-20'): 1}
+  suffixed ids 45 used for two lineages [] | the 8 suffixed today unchanged True
+  id_walk: ids on both sides [0, 0, 0, 0] raw ids that are also targets [0, 0, 0, 0]
+
+## A+B, most members first
+  ids changed {'2013-14': 257, '2015-16': 292, '2018-19': 259, '2019-20': 246} | duplicate ids {'2013-14': 0, '2015-16': 0, '2018-19': 0, '2019-20': 0} | suffixed {'2013-14': 30, '2015-16': 36, '2018-19': 33, '2019-20': 31}
+  consecutive {'right': 18229, 'no person known': 414, 'wrong': 1} | all pairs {'right': 53157, 'no person known': 3246, 'wrong': 18}
+  panel_ids.json entries 9510 against 9510 changed, added or gone 1590
+  right consecutive links lost 10 | right links lost over all pairs 230 from 2011-12 on 38 holding half the earlier household 15 | gained 2275
+   of the lost, by pair, half or more: {('2011-12', '2015-16'): 1}
+  suffixed ids 45 used for two lineages [] | the 8 suffixed today unchanged True
+  id_walk: ids on both sides [0, 0, 0, 0] raw ids that are also targets [0, 0, 0, 0]
+
+## final: former head first
+  ids changed {'2013-14': 250, '2015-16': 281, '2018-19': 249, '2019-20': 236} | duplicate ids {'2013-14': 0, '2015-16': 0, '2018-19': 0, '2019-20': 0} | suffixed {'2013-14': 14, '2015-16': 21, '2018-19': 22, '2019-20': 20}
+  consecutive {'right': 18216, 'no person known': 413, 'wrong': 1} | all pairs {'right': 53080, 'no person known': 3204, 'wrong': 21}
+  panel_ids.json entries 9510 against 9510 changed, added or gone 1528
+  right consecutive links lost 9 | right links lost over all pairs 226 from 2011-12 on 38 holding half the earlier household 23 | gained 2194
+   of the lost, by pair, half or more: {('2011-12', '2015-16'): 2, ('2011-12', '2013-14'): 1, ('2011-12', '2018-19'): 1, ('2011-12', '2019-20'): 1}
+  suffixed ids 29 used for two lineages [] | the 8 suffixed today unchanged True
+  id_walk: ids on both sides [0, 0, 0, 0] raw ids that are also targets [0, 0, 0, 0]
+
+## final with two suggestions
+  ids changed {'2013-14': 252, '2015-16': 285, '2018-19': 252, '2019-20': 239} | duplicate ids {'2013-14': 0, '2015-16': 0, '2018-19': 0, '2019-20': 0} | suffixed {'2013-14': 14, '2015-16': 16, '2018-19': 18, '2019-20': 16}
+  consecutive {'right': 18219, 'no person known': 413, 'wrong': 1} | all pairs {'right': 53103, 'no person known': 3199, 'wrong': 21}
+  panel_ids.json entries 9504 against 9510 changed, added or gone 1544
+  right consecutive links lost 9 | right links lost over all pairs 226 from 2011-12 on 38 holding half the earlier household 23 | gained 2217
+   of the lost, by pair, half or more: {('2011-12', '2015-16'): 2, ('2011-12', '2013-14'): 1, ('2011-12', '2018-19'): 1, ('2011-12', '2019-20'): 1}
+  suffixed ids 24 used for two lineages [] | the 8 suffixed today unchanged True
+  id_walk: ids on both sides [0, 0, 0, 0] raw ids that are also targets [0, 0, 0, 0]
+
+## A+B, kept first, no missing links
+  ids changed {'2013-14': 215, '2015-16': 222, '2018-19': 196, '2019-20': 183} | duplicate ids {'2013-14': 0, '2015-16': 0, '2018-19': 0, '2019-20': 0} | suffixed {'2013-14': 30, '2015-16': 38, '2018-19': 35, '2019-20': 32}
+  consecutive {'right': 18136, 'no person known': 414, 'wrong': 1} | all pairs {'right': 52512, 'no person known': 3165, 'wrong': 21}
+  panel_ids.json entries 9510 against 9510 changed, added or gone 1198
+  right consecutive links lost 3 | right links lost over all pairs 207 from 2011-12 on 33 holding half the earlier household 34 | gained 1607
+   of the lost, by pair, half or more: {('2011-12', '2018-19'): 4, ('2011-12', '2015-16'): 5, ('2011-12', '2019-20'): 1}
+  suffixed ids 45 used for two lineages [] | the 8 suffixed today unchanged True
+  id_walk: ids on both sides [0, 0, 0, 0] raw ids that are also targets [0, 0, 0, 0]
+
+lost under the proposal: strong, or between neighbouring rounds
+    earlier_round   earlier_raw_id later_round                      later_raw_id  shared_people  earlier_people  later_people  neighbouring_rounds  strong              now_linked_to_raw_id  now_shared
+378       2010-11  211530004040206     2013-14                      H06104-04-03              1               1             4                 True   False                                             0
+404       2011-12  220530013070302     2015-16                          H1310703              3               4             4                False    True                          H1310704           1
+405       2011-12  220530013070302     2018-19  3d633012f62f4a1693b032bb87573c1e              3               4             5                False    True  fe9e924b5f7f42a38b1d033d2dc6c3f2           0
+406       2011-12     222300221007     2013-14                      H13310-04-04              1               6             6                 True   False                      H13310-04-03           4
+407       2011-12  231730009100411     2013-14                      H22110-04-01              1               8            11                 True   False                                             0
+413       2011-12     302300030404     2015-16                          H1810403              5               7             7                False    True                          H1810404           1
+414       2011-12     302300030404     2018-19  34aa6ac92c97484a915e9d8745ca7cc1              5               7             7                False    True  0634372d290947fc92bad833679f4f23           1
+415       2011-12     302300030404     2019-20  592cbce7d1cb40159b9c5a008c3230e3              5               7             7                False    True  4dce18d3d0104e02a6e7cf02881f317c           1
+416       2011-12       4023000703     2015-16                          H2540301              2               4             2                False    True                          H2540302           1
+
+collisions (k kept, r relinked; number = members of the previous household)
+   step       previous last_round  members served_that_id_today                                              claimants plain_id_kept_first plain_id_cover_order  most_members former_head_in
+0     A     1021002501    2011-12        8         H02601-04-01                    H02601-04-01(k,0) H02601-04-02(r,7)        H02601-04-01         H02601-04-01  H02601-04-02   H02601-04-02
+1     A     1021003309    2011-12       22         H03409-04-01                   H03409-04-01(k,15) H03409-04-02(r,1)        H03409-04-01         H03409-04-01  H03409-04-01   H03409-04-01
+2     A     1053003005    2010-11        8         H05305-04-01                    H05305-04-01(k,6) H05305-04-03(r,0)        H05305-04-01         H05305-04-01  H05305-04-01   H05305-04-01
+3     A   107300120302    2011-12        7         H06303-04-02                    H06303-04-01(r,6) H06303-04-03(r,1)        H06303-04-01         H06303-04-01  H06303-04-01   H06303-04-01
+4     A     1083002009    2011-12        8         H07509-04-01                    H07509-04-02(r,1) H07509-04-04(r,2)        H07509-04-02         H07509-04-02  H07509-04-04   H07509-04-02
+5     A     2013000410    2011-12       13         H10710-04-01                   H10710-04-01(k,10) H10710-04-02(r,1)        H10710-04-01         H10710-04-01  H10710-04-01   H10710-04-01
+6     A     2013000603    2011-12       12         H10803-04-01                    H10803-04-01(k,9) H10803-04-02(r,2)        H10803-04-01         H10803-04-01  H10803-04-01   H10803-04-01
+7     A     2013000809    2011-12       13         H10909-04-01                   H10909-04-01(k,12) H10909-04-03(r,1)        H10909-04-01         H10909-04-01  H10909-04-01   H10909-04-01
+8     A     2033002808    2011-12        9         H12008-04-01                    H12008-04-01(k,7) H12008-04-02(r,1)        H12008-04-01         H12008-04-01  H12008-04-01   H12008-04-01
+9     A     2043001410    2010-11        3         H12610-04-01                    H12610-04-01(k,3) H12610-04-02(r,0)        H12610-04-01         H12610-04-01  H12610-04-01   H12610-04-01
+10    A     2083000502    2011-12        8         H14302-04-01                    H14302-04-01(k,6) H14302-04-03(r,2)        H14302-04-01         H14302-04-01  H14302-04-01   H14302-04-01
+11    A     2113000605    2011-12        2         H16305-04-01                    H16305-04-01(k,2) H16305-04-02(r,0)        H16305-04-01         H16305-04-01  H16305-04-01   H16305-04-01
+12    A     2113000905    2011-12        9         H16505-04-01                    H16505-04-01(k,7) H16505-04-03(r,1)        H16505-04-01         H16505-04-01  H16505-04-01   H16505-04-01
+13    A     2123001110    2011-12       10         H17010-04-01                    H17010-04-01(k,6) H17010-04-02(r,1)        H17010-04-01         H17010-04-01  H17010-04-01   H17010-04-01
+14    A     2233001808    2011-12        5         H15008-04-01                    H15008-04-01(k,2) H15008-04-02(r,1)        H15008-04-01         H15008-04-01  H15008-04-01   H15008-04-01
+15    A  2304100041003    2011-12        8                    -                    H20610-04-03(r,5) H20610-04-04(r,1)        H20610-04-03         H20610-04-03  H20610-04-03   H20610-04-03
+16    A  2317300090101    2011-12        6         H22101-04-01                    H22101-04-01(k,4) H22101-04-02(r,1)        H22101-04-01         H22101-04-01  H22101-04-01   H22101-04-01
+17    A   302300030404    2011-12        7         H18104-04-03                    H18104-04-02(r,5) H18104-04-03(k,1)        H18104-04-03         H18104-04-02  H18104-04-02   H18104-04-02
+18    A     3023000801    2011-12        6         H18301-04-05                    H18301-04-01(r,5) H18301-04-05(k,1)        H18301-04-05         H18301-04-01  H18301-04-01   H18301-04-01
+19    A     3071000704    2011-12        6                    -                    H22004-04-01(r,6) H22004-04-04(r,0)        H22004-04-01         H22004-04-01  H22004-04-01   H22004-04-01
+20    A     3073002509    2011-12       12         H23109-04-01                   H23109-04-01(k,10) H23109-04-02(r,1)        H23109-04-01         H23109-04-01  H23109-04-01   H23109-04-01
+21    A     3093000207    2011-12       11         H23607-04-02                    H23607-04-01(r,3) H23607-04-02(k,6)        H23607-04-02         H23607-04-01  H23607-04-02   H23607-04-02
+22    A   317300091004    2011-12       10         H22110-04-05                    H22110-04-02(r,7) H22110-04-06(r,1)        H22110-04-02         H22110-04-02  H22110-04-02   H22110-04-02
+23    A     3173001103    2011-12        6         H22303-04-02                    H22303-04-01(r,1) H22303-04-02(k,5)        H22303-04-02         H22303-04-01  H22303-04-02   H22303-04-01
+24    A     4013000504    2011-12       11         H25204-04-01                    H25204-04-01(k,7) H25204-04-02(r,1)        H25204-04-01         H25204-04-01  H25204-04-01   H25204-04-01
+25    A     4023001609    2011-12        6                    -                    H25609-04-01(r,4) H25609-04-02(r,2)        H25609-04-01         H25609-04-01  H25609-04-01   H25609-04-01
+26    A   402300300309    2011-12        7         H25903-04-04                    H25903-04-03(r,6) H25903-04-04(k,1)        H25903-04-04         H25903-04-03  H25903-04-03   H25903-04-03
+27    A     4111000211    2011-12        9         H30511-04-02                    H30511-04-01(r,8) H30511-04-02(k,1)        H30511-04-02         H30511-04-01  H30511-04-01   H30511-04-01
+28    A     4143000503    2011-12        6         H31703-04-01                    H31703-04-01(k,4) H31703-04-02(r,1)        H31703-04-01         H31703-04-01  H31703-04-01   H31703-04-01
+29    A     4153000905    2011-12       10         H32205-04-02                    H32205-04-01(r,8) H32205-04-02(k,1)        H32205-04-02         H32205-04-01  H32205-04-01   H32205-04-02
+30    B   H08409-04-01    2013-14        5         H08409-05-01                    H08409-05-01(k,4) H08409-05-02(r,1)        H08409-05-01         H08409-05-01  H08409-05-01   H08409-05-01
+31    B   H13107-04-04    2013-14        4         H13107-05-04                    H13107-05-03(r,4) H13107-05-04(k,1)        H13107-05-04         H13107-05-03  H13107-05-03   H13107-05-03
+32    B   H19602-04-01    2013-14        7         H19602-05-01                    H19602-05-01(k,5) H19602-05-02(r,3)        H19602-05-01         H19602-05-01  H19602-05-01   H19602-05-01
+33    B   H20005-04-01    2013-14        8         H20005-05-01                    H20005-05-01(k,5) H20005-05-02(r,2)        H20005-05-01         H20005-05-01  H20005-05-01   H20005-05-01
+34    B   H25610-04-01    2013-14        6         H25610-05-01  H25610-05-01(k,3) H25610-05-02(r,1) H25610-05-03(r,1)        H25610-05-01         H25610-05-01  H25610-05-01   H25610-05-01
+35    B   H25706-04-02    2013-14        8         H25706-05-02                    H25706-05-02(k,6) H25706-05-04(r,1)        H25706-05-02         H25706-05-02  H25706-05-02   H25706-05-02
+36    B   H28207-04-01    2013-14        6         H28207-05-01                    H28207-05-01(k,5) H28207-05-02(r,1)        H28207-05-01         H28207-05-01  H28207-05-01   H28207-05-01
+37    B   H29710-04-01    2013-14        9         H29710-05-01                    H29710-05-01(k,6) H29710-05-02(r,2)        H29710-05-01         H29710-05-01  H29710-05-01   H29710-05-01
+38    B   H30701-04-03    2013-14        6         H30701-05-03                    H30701-05-01(r,4) H30701-05-03(k,2)        H30701-05-03         H30701-05-01  H30701-05-01   H30701-05-01
+A collisions 30 | cover order differs from kept first 7 | former head elsewhere: kept first 6 cover order 3 | most members elsewhere: kept first 7 cover order 4
+B collisions 9 | cover order differs from kept first 2 | former head elsewhere: kept first 2 cover order 0 | most members elsewhere: kept first 2 cover order 0
+
+ changed_ids.csv 1044
+round                                                           2013-14  2015-16  2018-19  2019-20
+class                                                                                             
+follows its parent                                                    0      187      258      244
+missing link added                                                   36       57        0        0
+wrong link replaced                                                 185       34        0        0
+wrong link replaced, shares the household with another: suffix       30       13        0        0
+
+ changed_ids_step_A_only.csv 847
+round                                                           2013-14  2015-16  2018-19  2019-20
+class                                                                                             
+follows its parent                                                    0      216      195      185
+missing link added                                                   36        0        0        0
+wrong link replaced                                                 185        0        0        0
+wrong link replaced, shares the household with another: suffix       30        0        0        0
+
+ changed_ids_cover_order.csv 1061
+round                                                           2013-14  2015-16  2018-19  2019-20
+class                                                                                             
+follows its parent                                                    0      190      261      248
+missing link added                                                   36       57        0        0
+right link kept, gives the plain id to another: suffix                7        2        0        0
+wrong link replaced                                                 192       34        0        0
+wrong link replaced, shares the household with another: suffix       23       11        0        0
+
+ changed_ids_most_members.csv 1054
+round                                                           2013-14  2015-16  2018-19  2019-20
+class                                                                                             
+follows its parent                                                    0      188      259      246
+missing link added                                                   36       57        0        0
+right link kept, gives the plain id to another: suffix                6        2        0        0
+wrong link replaced                                                 191       34        0        0
+wrong link replaced, shares the household with another: suffix       24       11        0        0
+
+ changed_ids_final.csv 1016
+round                                                           2013-14  2015-16  2018-19  2019-20
+class                                                                                             
+follows its parent                                                    0      184      249      236
+missing link added                                                   30       50        0        0
+right link kept, gives the plain id to another: suffix                6        2        0        0
+wrong link dropped, no earlier id                                    17        0        0        0
+wrong link replaced                                                 189       35        0        0
+wrong link replaced, shares the household with another: suffix        8       10        0        0
+
+ changed_ids_final_suggested.csv 1028
+round                                                           2013-14  2015-16  2018-19  2019-20
+class                                                                                             
+follows its parent                                                    0      186      252      239
+missing link added                                                   32       52        0        0
+right link kept, gives the plain id to another: suffix                6        2        0        0
+wrong link dropped, no earlier id                                    17        6        0        0
+wrong link replaced                                                 189       34        0        0
+wrong link replaced, shares the household with another: suffix        8        5        0        0

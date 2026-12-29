@@ -1,0 +1,23 @@
+from_round  to_round  one_id
+2005-06     2009-10   True        1
+2009-10     2010-11   True        1
+2011-12     2013-14   False       1
+                      True      161
+2013-14     2015-16   False       1
+                      True       52
+2015-16     2018-19   False      43
+
+still without the earlier id, other than 2018-19:
+from_round to_round      earlier        later earlier_served later_served  one_id                                                            why
+   2011-12  2013-14   2053001705 H13205-04-02     2053001705 205300170503   False keep: keeps 205300170503; 10 people known, 5 from 205300170503
+   2013-14  2015-16 H25609-04-04     H2560903   402300160903 H25609-04-03   False           none: keeps nan; 2 people known, 2 from H25609-04-04
+
+2018-19 households on AGSEC1 only: 66 name a 2015-16 household: 58 ; of the audit: 43
+{'people': 281, 'found_2015_16': 213, 'from_t0': 213, 'former_head_here': 43, 'former_head_heads': 43, 'also_claimed_on_GSEC1': 0} t0_hhid is the most common home 43 followed in 2019-20 28
+linked on GSEC1: 12864 people; sex agrees 99.2% of 10874; age 0-5 years later 99.8% of 10453
+the audit households: 213 people; sex agrees 98.9% of 182; age 0-5 years later 100.0% of 177
+the other AGSEC1-only: 46 people; sex agrees 97.5% of 40; age 0-5 years later 100.0% of 37
+
+kept recorded links with nobody known, whose former head is found in another household (a suggestion, not applied):
+ step A nobody known: 4 former head elsewhere: 0 []
+ step B nobody known: 9 former head elsewhere: 5 [('H12905-05-02', 'H12905-04-02', ['H12905-05-03']), ('H19504-05-02', 'H19504-04-02', ['H19504-05-01']), ('H25609-05-04', 'H25609-04-04', ['H25609-05-03']), ('H26206-05-02', 'H26206-04-02', ['H26206-05-03']), ('H32104-05-02', 'H32104-04-02', ['H32104-05-01'])]

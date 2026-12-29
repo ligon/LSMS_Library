@@ -66,6 +66,11 @@ def test_reported_zero_no_and_partial_known_sum_are_preserved(eth, amounts, flag
 @pytest.mark.parametrize('amount', [None, 3.])
 def test_holder_crop_with_two_plots_does_not_attach_purchase(eth, amount):
     result = build(eth, [amount], fields=(1, 2))
+    # The purchase is on one Farm-level row (#2395); a missing amount stays missing there.
+    farm = result.xs('Farm-level', level='plot_id')
+    assert farm.Purchased.tolist() == [True] and farm.Quantity.isna().all()
+    assert farm.Quantity_purchased.isna().all() if amount is None else farm.Quantity_purchased.tolist() == [amount]
+    result = result.drop(index='Farm-level', level='plot_id')
     assert len(result) == 2
     assert result.Purchased.isna().all() and result.Quantity_purchased.isna().all()
     np.testing.assert_array_equal(result.Quantity.to_numpy(), np.array([4., 4.]))

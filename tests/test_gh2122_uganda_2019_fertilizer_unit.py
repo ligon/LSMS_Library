@@ -71,11 +71,11 @@ def _season_frame(prefix, organic_unit, inorganic_unit, inorganic_unit_col):
         'hhid': ['h1'] * n, 'parcelID': [1] * n, 'pltid': [1, 2, 3],
         f'{prefix}04': [1] * n, f'{prefix}04a': organic_unit,
         f'{prefix}05': [10.0, 20.0, 30.0], f'{prefix}06': [2] * n,
-        f'{prefix}07': [np.nan] * n,
+        f'{prefix}07': [np.nan] * n, f'{prefix}08': [np.nan] * n,
         f'{prefix}13': [1] * n, f'{prefix}14': [1] * n,  # 1 = Nitrate
         inorganic_unit_col: inorganic_unit,
         f'{prefix}15': [1.0, 2.0, 3.0], f'{prefix}16': [2] * n,
-        f'{prefix}17': [np.nan] * n,
+        f'{prefix}17': [np.nan] * n, f'{prefix}18': [np.nan] * n,
         f'{prefix}22': [2] * n,
     })
 

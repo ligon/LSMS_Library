@@ -14,6 +14,14 @@ myvars = dict(fn='../Data/GSEC15C.dta',
               produced='h15cq7',
               given='h15cq9')
 
+# The 365-day section, served with RecallWindow '12 months'.
+myvars['last_365_days'] = dict(
+        fn='../Data/GSEC15D.dta', item='h15dq2', HHID='HHID',
+        purchased='h15dq5', produced='h15dq7', given='h15dq9',
+        # The file has the furniture and education codes a second time, with a digit added.
+        recode={3011: 301, 3022: 302, 3033: 303, 3044: 304, 3055: 305, 3066: 306,
+                6011: 601, 6022: 602, 6033: 603, 6044: 604, 6055: 605})
+
 x = nonfood_expenditures(**myvars)
 
 # `t` is stamped by the WAVE script, mirroring the sibling food_acquired path

@@ -1,0 +1,32 @@
+tables base 31 head 31 missing []
+anthropometry                            rows 78674 -> 78674 shape same True | rows of listed households 383, households 117 | after relabelling: 0 rows only in base, 0 only in head
+assets                                   rows 61725 -> 61725 shape same True | rows of listed households 1520, households 29 | after relabelling: 0 rows only in base, 0 only in head
+cluster_features                         rows 2387 -> 2387 shape same True | after relabelling: 0 rows only in base, 0 only in head
+community_cluster_xwalk                  rows 587 -> 587 shape same True | after relabelling: 0 rows only in base, 0 only in head
+community_prices                         rows 17699 -> 17699 shape same True | after relabelling: 0 rows only in base, 0 only in head
+crop_production                          rows 89177 -> 89177 shape same True | rows of listed households 448, households 72 | after relabelling: 0 rows only in base, 0 only in head
+farm_participation                       rows 95743 -> 95743 shape same True | rows of listed households 390, households 99 | after relabelling: 0 rows only in base, 0 only in head
+food_acquired                            rows 319477 -> 319477 shape same True | rows of listed households 1748, households 122 | after relabelling: 0 rows only in base, 0 only in head
+food_coping                              rows 153315 -> 153315 shape same True | rows of listed households 1024, households 128 | after relabelling: 0 rows only in base, 0 only in head
+food_expenditures                        rows 251608 -> 251608 shape same True | rows of listed households 1418, households 122 | after relabelling: 0 rows only in base, 0 only in head
+food_expenditures__basis_total           rows 251608 -> 251608 shape same True | rows of listed households 1418, households 122 | after relabelling: 0 rows only in base, 0 only in head
+food_expenditures__market_Region         rows 251608 -> 251608 shape same True | rows of listed households 1418, households 122 | after relabelling: 0 rows only in base, 0 only in head
+food_prices                              rows 251029 -> 251029 shape same True | rows of listed households 1418, households 122 | after relabelling: 0 rows only in base, 0 only in head
+food_quantities                          rows 319464 -> 319464 shape same True | rows of listed households 1748, households 122 | after relabelling: 0 rows only in base, 0 only in head
+food_quantities__units_units             rows 318796 -> 318796 shape same True | rows of listed households 1748, households 122 | after relabelling: 0 rows only in base, 0 only in head
+household_characteristics                rows 22404 -> 22404 shape same True | rows of listed households 127, households 127 | after relabelling: 0 rows only in base, 0 only in head
+household_characteristics__market_Region rows 22404 -> 22404 shape same True | rows of listed households 127, households 127 | after relabelling: 0 rows only in base, 0 only in head
+household_geovariables                   rows 11893 -> 11893 shape same True | rows of listed households 65, households 65 | after relabelling: 0 rows only in base, 0 only in head
+household_roster                         rows 112884 -> 112884 shape same True | rows of listed households 572, households 128 | after relabelling: 0 rows only in base, 0 only in head
+housing                                  rows 22430 -> 22430 shape same True | rows of listed households 128, households 128 | after relabelling: 0 rows only in base, 0 only in head
+individual_education                     rows 43367 -> 43367 shape same True | rows of listed households 237, households 117 | after relabelling: 0 rows only in base, 0 only in head
+interview_date                           rows 22428 -> 22428 shape same True | rows of listed households 128, households 128 | after relabelling: 0 rows only in base, 0 only in head
+life_satisfaction                        rows 152048 -> 152048 shape same True | rows of listed households 947, households 117 | after relabelling: 0 rows only in base, 0 only in head
+livestock                                rows 6555 -> 6555 shape same True | rows of listed households 23, households 9 | after relabelling: 0 rows only in base, 0 only in head
+people_last7days                         rows 29179 -> 29179 shape same True | rows of listed households 142, households 31 | after relabelling: 0 rows only in base, 0 only in head
+plot_features                            rows 40753 -> 40753 shape same True | rows of listed households 225, households 87 | after relabelling: 0 rows only in base, 0 only in head
+plot_geovariables                        rows 10992 -> 10992 shape same True | rows of listed households 62, households 32 | after relabelling: 0 rows only in base, 0 only in head
+plot_inputs                              rows 9815 -> 9815 shape same True | rows of listed households 36, households 14 | after relabelling: 0 rows only in base, 0 only in head
+plot_labor                               rows 9738 -> 9738 shape same True | rows of listed households 50, households 14 | after relabelling: 0 rows only in base, 0 only in head
+sample                                   rows 22433 -> 22433 shape same True | rows of listed households 128, households 128 | after relabelling: 0 rows only in base, 0 only in head
+shocks                                   rows 45656 -> 45656 shape same True | rows of listed households 219, households 86 | after relabelling: 0 rows only in base, 0 only in head

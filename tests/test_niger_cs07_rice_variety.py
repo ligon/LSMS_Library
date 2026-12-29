@@ -69,7 +69,9 @@ def test_override_names_the_household_labels(niger_module):
         str(countries_root() / COUNTRY / "_" / "categorical_mapping.org"),
         name="harmonize_food")
     preferred = set(table["Preferred Label"].astype(str).str.strip())
-    assert niger_module._CS07_VARIETY_J == {"7031": IMPORTED}
+    assert niger_module._CS07_VARIETY_J == {
+        "7031": IMPORTED, "7111": "Pain", "7112": "Pain", "7461": "Piment", "7462": "Piment",
+        "7791": "Huile de palme", "7792": "Huile de palme"}
     assert IMPORTED in preferred and LOCAL in preferred
 
 
@@ -106,6 +108,10 @@ def test_served_rice_varieties():
         warnings.simplefilter("ignore")
         r = ll.Country(COUNTRY).community_prices().reset_index()
     x = r[r["variety"].isin(["7031", "7032"])]
-    assert x.groupby(["variety", "t"]).size().to_dict() == SERVED
+    second = x["t"].eq("2014-15") & x["visit"].eq(2)
+    assert x[~second].groupby(["variety", "t"]).size().to_dict() == SERVED
+    assert x[second].groupby("variety").size().to_dict() == {"7031": 204, "7032": 100}
+    assert x[x["t"].eq("2014-15")].groupby("variety").size().to_dict() == {
+        "7031": 426, "7032": 266}
     assert set(x.loc[x["variety"] == "7031", "j"]) == {IMPORTED}
     assert set(x.loc[x["variety"] == "7032", "j"]) == {LOCAL}

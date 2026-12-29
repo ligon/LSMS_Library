@@ -37,6 +37,7 @@ def _g(id_field, records):
         'ag_g13a': qty, 'ag_g13b': unit, 'ag_g13c': 2,
         'ag_g13b_oth': '90 KG BAG', 'ag_g08a': 12345, 'ag_g07': 2,
         'ag_g01': 1, 'ag_g05a': 10, 'ag_g05b': 2024, 'ag_g12b': 2,
+        'ag_g13_1': 7000 if qty else None,      # GH #2011: skipped at no harvest
     } for hh, plot, code, qty, unit in records])
 
 
@@ -90,6 +91,11 @@ def modern_crop(monkeypatch):
         files[prefix + 'ag_mod_q' + suffix + '.dta'] = _q(hhid, [])
     calls = []
     def read(path, **kw):
+        if kw.get('categories_only'):
+            # GH #2193: p_condition_labels reads ag_p09_1's value labels, a metadata read
+            # outside the data-read contract; the 2024-25 P files label it as below.
+            return ({'ag_p09_1': {1: 'FRESH', 2: 'DRY', 3: 'NOT APPLICABLE.'}}
+                    if 'ag_mod_p' in str(path) else {})
         if Path(path).is_absolute():
             path = '../Data/' + Path(path).relative_to(DATA).as_posix()
         calls.append(path)
@@ -123,9 +129,15 @@ def test_rainy_harvest_and_unallocated_native_sales(modern_crop):
     assert g.loc[('cs-24-xs', 'reported:G:49'), 'crop'] == 'Other (Specify) 2'
     assert g.loc[('cs-24-xs', 'reported:G:48'), 'Quantity'] == 0
     assert pd.isna(g.loc[('cs-24-xs', 'reported:G:49'), 'Quantity'])
+    # GH #2011: the value stays on its harvest line, and no sale line has one.
+    assert g['Value_harvested'].dropna().to_dict() == {
+        ('cs-24-shared', 'reported:G:50'): 7000, ('retained', 'reported:G:50'): 7000}
+    assert i['Value_harvested'].isna().all()
     # G07 says not complete and G08 says 12345. Only the IHS6 G13 is served.
     assert g.loc[('cs-24-shared', 'reported:G:50'), 'Quantity'] == 3
-    assert g.loc[('cs-24-shared', 'reported:G:50'), 'u'] == 'Other (Specify)'
+    # GH #2457 applies #856 to the two explicit code-13 unit texts
+    # in this fixture. The recorded text on a listed code still loses.
+    assert g.loc[('cs-24-shared', 'reported:G:50'), 'u'] == '90 kg Bag'
     assert g.loc[('cs-24-shared', 'reported:G:50'), 'condition'] == 'unshelled'
     assert g.loc[('cs-24-shared', 'reported:G:50'), 'crop'] == 'Cowpea (Khobwe)'
     assert g[['Quantity_sold', 'Value_sold', 'Unit_sold', 'Condition_sold']].isna().all().all()
@@ -139,7 +151,7 @@ def test_rainy_harvest_and_unallocated_native_sales(modern_crop):
     assert i.loc[('cs-24-xs', 'reported:I:49'), 'Unit_sold'] == '50 kg Bag'
     assert i.loc[('cs-24-xs', 'reported:I:49'), 'crop'] == 'Other (Specify) 2'
     assert pd.isna(i.loc[('cs-24-shared', 'reported:I:50'), 'Quantity_sold'])
-    assert i.loc[('cs-24-shared', 'reported:I:50'), 'Unit_sold'] == 'Other (Specify)'
+    assert i.loc[('cs-24-shared', 'reported:I:50'), 'Unit_sold'] == 'Basket (Dengu)'
     assert i.loc[('cs-24-shared', 'reported:I:50'), 'Value_sold'] == 5
     assert i.loc[('retained', 'reported:I:50'), 'Value_sold'] == 20
     # Both harvest and sale name cowpea from their native code, not from text.
@@ -384,7 +396,7 @@ def test_historical_perennial_wildcard_replay_still_reads_own_wave(monkeypatch):
             columns={'plotid': 'ag_g00', 'crop_code': 'ag_g0b'}),
         'AG_MOD_P_13.dta': _p('y2_hhid', 'ag_p0c', [
             ('legacy', 'a', 1, 7, 1, None), ('legacy', 'a', 1, 11, 1, None),
-        ]).rename(columns={'plotid': 'ag_p00'}),
+        ]).rename(columns={'plotid': 'ag_p00'}).drop(columns='ag_p09_1'),  # not asked in 2013-14
         'AG_MOD_I_13.dta': _i('y2_hhid', [('legacy', 2, 0, 0, 1)]).rename(
             columns={'crop_code': 'ag_i0b'}),
         'AG_MOD_Q_13.dta': _q('y2_hhid', [('legacy', 1, 3, 42, 1, None)]).rename(
@@ -392,7 +404,9 @@ def test_historical_perennial_wildcard_replay_still_reads_own_wave(monkeypatch):
     }
     calls = []
 
-    def read(path, *, convert_categoricals):
+    def read(path, *, convert_categoricals=None, categories_only=False):
+        if categories_only:      # GH #2193 label read; 2013-14's P carries no ag_p09_1
+            return {}
         assert convert_categoricals is False
         name = Path(path).relative_to(root).as_posix()
         calls.append(name)

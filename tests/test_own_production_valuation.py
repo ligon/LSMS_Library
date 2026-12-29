@@ -520,6 +520,7 @@ class TestDegradedLadder:
                                  threshold=4)
 
     def test_country_path_survives_no_cluster_features(self):
+        """An absent source degrades the ladder (GH #2157)."""
         from lsms_library.country import Country
 
         class _Stub(Country):
@@ -527,10 +528,52 @@ class TestDegradedLadder:
                 self.name = 'Nowhere'
 
             def cluster_features(self, waves=None):
-                raise RuntimeError('no such table')
+                raise FileNotFoundError('no such table')
 
         with pytest.warns(ValuationLadderWarning, match='unavailable'):
             assert _Stub()._valuation_geo() is None
+
+    @pytest.mark.parametrize('exc', [RuntimeError('a failed build'), KeyError('Region'),
+                                     ValueError('strict')])
+    def test_a_refusal_from_cluster_features_propagates(self, exc):
+        """GH #2157: a failure must not read as a coarser price."""
+        from lsms_library.country import Country
+
+        class _Stub(Country):
+            def __init__(self):
+                self.name = 'Nowhere'
+
+            def cluster_features(self, waves=None):
+                raise exc
+
+        with warnings.catch_warnings():
+            warnings.simplefilter('error', ValuationLadderWarning)
+            with pytest.raises(type(exc)):
+                _Stub()._valuation_geo()
+
+    def test_an_undeclared_cluster_features_degrades_and_a_declared_one_raises(self):
+        """``__getattr__`` raises AttributeError for a table the country does not
+        declare (GhanaSPS, Panama): that is an absence.  An AttributeError from a
+        country that DOES declare it is a bug in the build, and propagates."""
+        from lsms_library.country import Country
+
+        def stub(declared):
+            class _Stub(Country):
+                def __init__(self):
+                    self.name = 'Nowhere'
+
+                @property
+                def data_scheme(self):
+                    return ['food_acquired'] + (['cluster_features'] if declared else [])
+
+                def cluster_features(self, waves=None):
+                    raise AttributeError('cluster_features')
+            return _Stub()
+
+        with pytest.warns(ValuationLadderWarning, match='unavailable'):
+            assert stub(False)._valuation_geo() is None
+        with pytest.raises(AttributeError):
+            stub(True)._valuation_geo()
 
     @staticmethod
     def _stub(fail=False):
@@ -542,7 +585,7 @@ class TestDegradedLadder:
 
             def cluster_features(self, waves=None):
                 if fail:
-                    raise RuntimeError('no such table')
+                    raise FileNotFoundError('no such table')
                 idx = pd.MultiIndex.from_tuples([('20', 'v1')], names=['t', 'v'])
                 return pd.DataFrame({'Region': ['R1']}, index=idx)
         return _Stub()
@@ -558,17 +601,21 @@ class TestDegradedLadder:
     @pytest.mark.parametrize('rungs', [None, 'own_price', 'median_price',
                                        ('own_price', 'median_price')])
     def test_the_wording_is_unchanged_without_the_gap_rung(self, rungs):
-        """GH #2147 changed the wording for purchase-gap calls only."""
+        """GH #2147 changed the wording for purchase-gap calls only.  GH #2084
+        (ruling Q-2084r) reworded the promise: the donor and Site Q rules
+        leave some rows unvalued whatever the ladder, so the warning says the
+        MISSING RUNGS cost no row its price, not that every row is priced."""
         assert self._message(self._stub(), rungs=rungs) == [
             "Nowhere/food_expenditures(valuation=...): geographic price ladder "
             "degraded.  Rungs available: ['v', 'Region', 'national']; not "
-            "available in cluster_features: ['District'].  Every row is still "
-            "priced (the national rung is an unconditional fallback), but the "
-            "imputed price is drawn from a coarser market than the full "
-            "['v', 'District', 'Region', 'national'] ladder would give."]
+            "available in cluster_features: ['District'].  The missing rungs "
+            "cost no row its price (the national rung is an unconditional "
+            "fallback), but the imputed price is drawn from a coarser market "
+            "than the full ['v', 'District', 'Region', 'national'] ladder "
+            "would give."]
         assert self._message(self._stub(fail=True), rungs=rungs) == [
             "Nowhere/food_expenditures(valuation=...): cluster_features is "
-            "unavailable (RuntimeError('no such table')), so the price ladder "
+            "unavailable (FileNotFoundError('no such table')), so the price ladder "
             "runs on 'v' and the national rung only; ['District', 'Region'] "
             "are not available."]
 
@@ -581,9 +628,9 @@ class TestDegradedLadder:
         assert "['District']" in degraded
         assert 'purchase_gap_median has no unconditional fallback' in degraded
         assert 'stays blank' in degraded
-        assert ('median_price values are still all priced' in degraded) == (
+        assert ('cost no median_price row its price' in degraded) == (
             'median_price' in rungs)
-        assert 'Every row is still priced' not in degraded
+        assert 'cost no row its price' not in degraded
         [unavailable] = self._message(self._stub(fail=True), rungs=rungs)
         assert 'unavailable' in unavailable and 'national step' in unavailable
 
@@ -635,7 +682,9 @@ class TestCountryApi:
         assert 'valuation_sources' in out.attrs
 
     def test_single_country_feature_keeps_the_tallies(self):
-        """One country is a concat of one frame -- nothing to disagree with."""
+        """One country is a concat of one frame -- nothing to disagree with.
+        Since ruling Q-2084r-F (2026-12-21) the carrier re-attaches the
+        record keyed by country, as it does for any number of countries."""
         ll = pytest.importorskip('lsms_library')
         try:
             with warnings.catch_warnings():
@@ -644,7 +693,7 @@ class TestCountryApi:
                     ['Uganda'], basis='total', valuation='own_price')
         except Exception as exc:                      # pragma: no cover
             pytest.skip(f'Feature unavailable: {exc!r}')
-        assert 'valuation_sources' in one.attrs
+        assert set(one.attrs['valuation_sources']) == {'Uganda'}
 
     def test_valuation_rejected_on_another_table(self):
         ll = pytest.importorskip('lsms_library')

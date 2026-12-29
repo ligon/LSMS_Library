@@ -12,6 +12,7 @@ import pytest
 
 import lsms_library as ll
 from lsms_library import _parcel_operand as carrier
+from lsms_library import country as country_module
 from lsms_library.country import Wave
 from lsms_library.local_tools import data_root, id_walk, to_parquet
 
@@ -97,8 +98,9 @@ def estate(tmp_path, monkeypatch):
                                         country=name, wave=wave, table=role)
                 folder = root / wave / "_"
                 folder.mkdir(exist_ok=True, parents=True)
-                to_parquet(frame, folder / f"{role}.parquet",
-                           absolute_path=True, cache_hash=obj._input_hash(role))
+                with country_module._launch_wave_stamp(obj, role):  # GH #2079
+                    to_parquet(frame, folder / f"{role}.parquet",
+                               absolute_path=True, cache_hash=obj._input_hash(role))
     return configuration
 
 

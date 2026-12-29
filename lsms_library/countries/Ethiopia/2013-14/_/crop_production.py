@@ -11,7 +11,9 @@ W2 specifics: §9 harvest qty ph_s9q04_a is in a NATIVE unit (code
 ph_s9q04_b) — we carry the reported quantity and the native unit label
 (no kg conversion).  intercropped from §9 ph_s9q01 (1=Pure->False,
 2=Mixed->True).  §11 sale qty ph_s11q03_a is in KILOS (ph_s11q03_b is the
-grams residual), so the sale unit is 'Kg'; sale value is ph_s11q04.
+grams residual, added as GRAMS / 1000 since GH #1959, a blank KILOS read as 0:
+registered derivation kilos-plus-grams), so the sale unit is 'Kg'; sale value
+is ph_s11q04.
 i = household_id2 (matches sample().i / plot_features for W2).
 
 §12 (GH #820): Q6 sold flag ph_s12q06, Q7 quantity sold ph_s12q07 (KG, per
@@ -35,7 +37,9 @@ from ethiopia import crop_production_for_wave
 
 
 harvest  = get_dataframe('../Data/sect9_ph_w2.dta',  convert_categoricals=False)
-hunit    = get_dataframe('../Data/sect9_ph_w2.dta',  convert_categoricals=True)['ph_s9q04_b']
+hlabels  = get_dataframe('../Data/sect9_ph_w2.dta',  convert_categoricals=True)
+hunit    = hlabels['ph_s9q04_b']
+hcf      = hlabels['ph_s9q04_b_cf']   # conversion-table unit code's label (GH #2194)
 planting = get_dataframe('../Data/sect4_pp_w2.dta',  convert_categoricals=False)
 sale     = get_dataframe('../Data/sect11_ph_w2.dta', convert_categoricals=False)
 sale12   = get_dataframe('../Data/sect12_ph_w2.dta', convert_categoricals=False)
@@ -45,17 +49,22 @@ colmap = dict(
     parcel_id='parcel_id', field_id='field_id',
     crop_code='crop_code',
     quantity='ph_s9q04_a', unit='ph_s9q04_b',
+    kg_estimate='ph_s9q05',           # §9 field kg estimate, as recorded (GH #2124)
+    kg_estimate_source='sect9_ph_w2.dta:ph_s9q05',
+    unit_cf='ph_s9q04_b_cf',       # Crop_CF_Wave2 unit code, as recorded (GH #2194)
     harvest_month='ph_s9q07_b',
     intercrop='ph_s9q01',
     pl_crop_code='crop_code', pl_month='pp_s4q12_a',
     s_crop_code='crop_code', s_sold_flag='ph_s11q01',
     s_qty='ph_s11q03_a', s_value='ph_s11q04',     # sale qty kilos, value Birr
+    s_qty_grams='ph_s11q03_b',                     # + grams (GH #1959, kilos-plus-grams)
     s12_crop_code='crop_code', s12_sold_flag='ph_s12q06',
     s12_qty='ph_s12q07', s12_value='ph_s12q08',     # §12 qty KG, value Birr
 )
 
 df = crop_production_for_wave('2013-14', harvest, planting, sale, colmap,
-                              unit_labels=hunit, sale12=sale12, audit_months=True)
+                              unit_labels=hunit, sale12=sale12, audit_months=True,
+                              unit_cf_labels=hcf)
 
 assert len(df) > 0, "crop_production 2013-14 produced no rows"
 to_parquet(df, 'crop_production.parquet',

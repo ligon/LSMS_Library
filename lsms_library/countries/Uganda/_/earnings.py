@@ -2,9 +2,10 @@
 """
 Compile data on reported labor earnings into a (t, i) panel.
 
-Each wave's ``earnings.parquet`` is a single ``Earnings`` column indexed
-by household, so concatenating the waves under a ``t`` key builds the
-panel directly.
+Each wave's ``earnings.parquet`` is an ``Earnings`` column (and, since
+GH #2182, the ``Derivation`` key of a household served 0 by the screen)
+indexed by household, so concatenating the waves under a ``t`` key builds
+the panel directly.
 
 Do NOT go back to the older ``stack()`` / ``pd.DataFrame(dict)`` /
 ``stack()`` round trip (GH #772).  It cost three defects at once:
@@ -48,9 +49,10 @@ for t in Waves:
     # that index 'j', which in this library means a good, not a
     # household.  Normalise here so a stale wave parquet still builds.
     df.index.name = 'i'
-    x[t] = df['Earnings']
+    # GH #2182: the wave frames carry the gate-zero key beside Earnings.
+    x[t] = df[[c for c in ('Earnings', 'Derivation') if c in df.columns]]
 
-x = pd.concat(x, names=['t', 'i']).to_frame('Earnings')
+x = pd.concat(x, names=['t', 'i'])
 
 updated_ids = json.load(open('updated_ids.json'))
 x = id_walk(x, updated_ids)

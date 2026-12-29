@@ -314,14 +314,12 @@ class TestServed:
         assert len(both) >= 64300
         assert ((both["own"] - both["age"]).abs() <= 1).mean() > 0.98
 
-    def test_people_join_across_tables_but_for_the_files_own_86(self):
-        """numind is 1 where membres__id is not, on 86 members; disclosed, not repaired."""
+    def test_every_education_line_is_a_roster_member(self):
+        """The file's 86 differently numbered heads carry the roster's number (GH #2295)."""
         r = _served("household_roster").reset_index()
         e = _served("individual_education").reset_index()
-        roster = set(zip(r["i"], r["pid"]))
-        education = set(zip(e["i"], e["pid"]))
-        assert len(education - roster) <= 86
-        assert {p for _, p in education - roster} == {"1"}
+        assert len(e) == 64487 and not e.duplicated(["i", "pid"]).any()
+        assert set(zip(e["i"], e["pid"])) <= set(zip(r["i"], r["pid"]))
 
     def test_step_follows_the_label_not_the_code(self):
         s20 = _raw("s20a_me_civ2021.dta")
@@ -354,21 +352,28 @@ class TestServed:
         s14 = _raw("s14b_me_civ2021.dta", labels=labels)
         return s14[s14[[f"s14bq04{x}" for x in "abcde"]].notna().any(axis=1)]
 
-    def test_a_shock_row_is_a_followup_of_the_file(self):
-        """7,588 follow-ups; 38 have no menage; the rest land on one key per (i, shock)."""
+    def test_every_followed_up_key_is_served_and_every_served_key_was_reported(self):
+        """7,588 follow-ups, 38 with no menage.  Ruled 2026-12-20: every reported shock is
+        served once its key is settled, so the served keys lie between the followed-up keys
+        and the reported keys, and each is served once."""
         fu = self._followups()
         assert len(fu) == 7588
-        keyed = fu[fu["menage"].notna()]
         assert fu["menage"].isna().sum() == 38
+        s14 = _raw("s14b_me_civ2021.dta")
+        labels = _raw("s14b_me_civ2021.dta", labels=True)["s14bq01"].astype(str)
+        reported = s14[(s14["s14bq02"] == 1) & s14["menage"].notna()]
+        keyed = fu[fu["menage"].notna()]
+        low = set(zip(_ids(keyed), labels.loc[keyed.index]))
+        high = set(zip(_ids(reported), labels.loc[reported.index]))
         s = _served("shocks")
         assert s.index.is_unique
-        labels = _raw("s14b_me_civ2021.dta", labels=True).loc[keyed.index, "s14bq01"].astype(str)
-        expected = set(zip(_ids(keyed), labels))
         got = set(zip(s.index.get_level_values("i"), s.index.get_level_values("Shock")))
-        assert got == expected
+        assert low <= got <= high
+        assert len(low) < len(got)
 
-    def test_a_junk_vague_does_not_cost_a_row(self):
-        """`vague` is not read: the 21 rows with 3, 4, 7, 8, 107, 343 keep their household."""
+    def test_a_junk_vague_does_not_cost_a_household(self):
+        """`vague` is read only to settle a repeated block: the 21 follow-ups with 3, 4, 7,
+        8, 107 or 343 keep their household."""
         fu = self._followups()
         junk = fu[fu["vague"].notna() & ~fu["vague"].isin([1, 2]) & fu["menage"].notna()]
         assert len(junk) == 21
@@ -387,8 +392,14 @@ class TestServed:
         herd = fu["s14bq04d"].astype(str).map(effect)
         assert source.sum() != herd.sum()
         s = _served("shocks")
-        unique = ~pd.Series(list(zip(fu["grappe"], fu["menage"], fu["s14bq01"]))).duplicated(keep=False).to_numpy()
-        got = pd.Series(s[column].astype(bool).to_numpy(),
+        # Keys held by one row of the whole file, so no settlement step chose among rows.
+        s14 = _raw("s14b_me_civ2021.dta", labels=True)
+        s14 = s14[s14["menage"].notna()]
+        once = pd.Series(list(zip(s14["grappe"], s14["menage"], s14["s14bq01"].astype(str))))
+        once = set(once[~once.duplicated(keep=False)])
+        unique = np.array([k in once for k in zip(fu["grappe"], fu["menage"],
+                                                  fu["s14bq01"].astype(str))])
+        got = pd.Series(s[column].to_numpy(),
                         index=pd.MultiIndex.from_arrays([s.index.get_level_values("i"),
                                                          s.index.get_level_values("Shock")]))
         want = pd.Series(source[unique].astype(bool).to_numpy(),
@@ -547,14 +558,18 @@ class TestServed:
         s16c = self._harvest_rows()
         s16d = self._records()
         sales = s16d[(s16d["s16dq05a"] > 0) | (s16d["s16dq06"] > 0)]
-        assert len(sales) == 8467 and not s16d.duplicated(["grappe", "menage", "s16dq01"]).any()
+        # 8,467 before GH #2161 decoded s16dq05a (2026-12-21): E2_703007's cotton sale
+        # recorded 9,999 sold for 9,999, both decoded, so it is no longer a sale.
+        assert len(sales) == 8466 and not s16d.duplicated(["grappe", "menage", "s16dq01"]).any()
         cp = _served("crop_production")
         assert cp.index.is_unique
         plots = cp[cp.index.get_level_values("plot_id") != "Farm-level"]
         assert len(plots) == len(s16c) == 21736
         assert cp["Value_sold"].astype(float).sum() == pytest.approx(sales["s16dq06"].sum())
         assert cp["Quantity_sold"].astype(float).sum() == pytest.approx(sales["s16dq05a"].sum())
-        assert cp["Value_sold"].notna().sum() == len(sales)
+        # GH #2161 (2026-12-21): s16dq06 = 9,999 is decoded at the read (6 records; one of
+        # them, E2_703007's, also decoded its quantity and is not a sale).
+        assert cp["Value_sold"].notna().sum() == sales["s16dq06"].notna().sum() == len(sales) - 5
 
     def test_a_sale_is_on_its_single_row_or_on_one_farm_level_row(self):
         s16c = self._harvest_rows()
@@ -564,18 +579,23 @@ class TestServed:
         count = lines.reindex(pd.MultiIndex.from_frame(
             sales[["grappe", "menage", "s16dq01"]])).fillna(0).to_numpy()
         cp = _served("crop_production").reset_index()
-        farm = cp[(cp["plot_id"] == "Farm-level") & cp["Value_sold"].notna()]
+        # A sale is a positive quantity or value; one Farm-level sale's value is a
+        # decoded 9,999 (GH #2161), so count either.
+        farm = cp[(cp["plot_id"] == "Farm-level")
+                  & (cp["Value_sold"].notna() | cp["Quantity_sold"].notna())]
         assert len(farm) == (count > 1).sum() == 792
-        assert _keyed(cp, "hh-crop-sale-single-row").sum() == (count == 1).sum() == 7675
+        # 7,675 before GH #2161 decoded E2_703007's 9,999 cotton sale (a single-row sale).
+        assert _keyed(cp, "hh-crop-sale-single-row").sum() == (count == 1).sum() == 7674
         assert (count == 0).sum() == 0
 
     def test_the_recorded_harvest_is_served_as_recorded_under_the_window_key(self):
         s16c = self._harvest_rows()
         recorded = s16c[s16c["s16cq16a"].notna()]
-        assert len(recorded) == 3595 and (recorded["s16cq11"] == 2).all()
+        # 3,595 recorded before GH #2161 decoded six s16cq16a = 9,999 at the read.
+        assert len(recorded) == 3589 and (recorded["s16cq11"] == 2).all()
         cp = _served("crop_production")
         window = cp[_keyed(cp, "harvest-to-date")]
-        assert len(window) == 3595
+        assert len(window) == 3589
         assert window["Quantity"].astype(float).sum() == pytest.approx(recorded["s16cq16a"].sum())
 
     def test_a_finished_crop_takes_its_dispositions_by_the_rule(self):
@@ -594,9 +614,22 @@ class TestServed:
                                        unitless=("u", lambda u: u.isna().any()))
         pairs = stated.join(facts, how="inner")
         qualify = pairs[(pairs["units"] == 1) & ~pairs["unitless"] & ~pairs["open"] & ~pairs["rec"]]
+        # GH #2161 (2026-12-21): a disposition of 9,999 is decoded at the read, and a pair
+        # with a decoded operand gets no total, because the sum of the rest would leave
+        # out a part the household reported.  The stored codes, read natively:
+        native = get_dataframe(ROOT / "s16d_me_civ2021.dta", convert_categoricals=False,
+                               missing_codes=False)
+        native = native[native["s16dq01"].notna()]
+        operands = native[[f"{v}a" for v in ("s16dq02", "s16dq03", "s16dq05", "s16dq13")]]
+        coded = native[operands.eq(9999).any(axis=1)]
+        coded = pd.MultiIndex.from_arrays([coded["grappe"], coded["menage"], coded["s16dq01"]])
+        refused = qualify.index.isin(coded)
+        assert len(coded) == 9 and refused.sum() == 3
+        qualify = qualify[~refused]
         cp = _served("crop_production").reset_index()
         derived = cp[_keyed(cp, "harvest-from-dispositions")]
-        assert len(derived) == len(qualify) == 8932
+        # 8,932 at base, where a 9,999 entered the sum as recorded.
+        assert len(derived) == len(qualify) == 8930
         assert derived["Quantity"].astype(float).sum() == pytest.approx(qualify["total"].sum())
         farm = derived[derived["plot_id"] == "Farm-level"]
         assert len(farm) == (qualify["lines"] > 1).sum() == 556
@@ -649,6 +682,8 @@ class TestServed:
 
     def _inputs(self):
         s16b = _raw("s16b_me_civ2021.dta")
+        from tests.s16b_oracle import reviewed_answers
+        s16b = reviewed_answers(s16b, "CotedIvoire", "2021-22")
         whole = s16b[s16b["s16bq01"].notna()]
         distinct = whole.groupby(["grappe", "menage"])["s16bq01"].nunique()
         damaged = distinct[distinct < 24].index

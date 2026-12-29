@@ -13,6 +13,8 @@ from pandas import concat, get_dummies, MultiIndex
 from cfe.df_utils import use_indices
 from .local_tools import format_id
 from .errors import UnitsUnavailableError
+from ._pooled import (country_codes, has_country, is_pooled, is_record, per_country,
+                      refuse_pooled)
 
 # Build-path transforms live in build_transforms.py (their output is baked
 # into the cached L2 parquet).  Re-exported here so the country build
@@ -98,9 +100,11 @@ class ValuationLadderWarning(UserWarning):
     country's ``cluster_features`` does not carry one of the coarser rungs (or
     the frame carries no ``v`` at all), naming which rungs were available.  A
     shorter ladder is not an error -- ``median_price_valuation``'s national
-    fallback is unconditional, so every row still gets a price -- but it means
-    the imputed price is drawn from a coarser market than the caller may
-    assume, so it is said out loud rather than inferred from silence.
+    fallback is unconditional, so the missing rungs cost no row its price
+    (rows the donor and Site Q rules leave unvalued, GH #2084, stay so
+    whatever the ladder) -- but it means the imputed price is drawn from a
+    coarser market than the caller may assume, so it is said out loud rather
+    than inferred from silence.
     """
 
 
@@ -180,7 +184,8 @@ class UnmatchedNoKgCellWarning(UserWarning):
     land there through ``waves=``: since GH #1487 the cell is judged against
     every wave the estimator read, not the waves served.
 
-    Carries ``country`` (from ``df.attrs``, may be ``None``) and ``cells``
+    Carries ``country`` (from the rows, falling back to ``df.attrs`` when
+    unspecified, possibly ``None``) and ``cells``
     (the unmatched ``(item, unit)`` pairs, ``unit=None`` meaning every unit).
     """
 
@@ -273,6 +278,20 @@ def _money_only_rows(v, units, expected):
     all_null = grp.transform('all').to_numpy(dtype=bool)
     big_enough = (grp.transform('size').to_numpy() >= MONEY_ONLY_MIN_GROUP)
     return all_null & big_enough & q_null & np.asarray(expected, dtype=bool)
+
+
+def _rows_country(df):
+    """Prefer the rows' own country to an attribute inherited from a slice."""
+    if has_country(df) and len(df):
+        _, labels = country_codes(df, 'unit warning')
+        return labels[0] if len(labels) == 1 else None
+    return df.attrs.get('country')
+
+
+def _whose_rows(df):
+    """Country prefix for a warning, when known."""
+    country = _rows_country(df)
+    return f"{country}: " if country else ""
 
 
 def _drop_unpriceable(v, units, expected, threshold=PRICE_LOSS_WARN_THRESHOLD):
@@ -489,8 +508,8 @@ def _drop_unpriceable(v, units, expected, threshold=PRICE_LOSS_WARN_THRESHOLD):
             if tally['money_only'] else ""
         )
         warnings.warn(
-            f"food_prices(units={units!r}): dropped {lost:,} of {n_expected:,} "
-            f"priceable rows ({lost / n_expected:.1%}) because Price was "
+            f"{_whose_rows(v)}food_prices(units={units!r}): dropped {lost:,} of "
+            f"{n_expected:,} priceable rows ({lost / n_expected:.1%}) because Price was "
             f"inf ({tally['inf']:,}), NaN ({tally['nan']:,}) or zero "
             f"({tally['zero']:,}).  These rows are DROPPED, not returned as "
             f"NaN, so the gap is otherwise invisible.  The causes are "
@@ -725,7 +744,7 @@ def format_interval(interval, compact=True):
 
 def roster_to_characteristics(df, age_cuts=(4, 9, 14, 19, 31, 51), drop='pid',
                               final_index=['t', 'v', 'i'],
-                              mover_sentinel='Mover'):
+                              mover_sentinel='Mover', on_members=None):
     """Collapse a household roster into household-level sex × age counts.
 
     Drives the derived ``household_characteristics`` table: takes a
@@ -769,6 +788,12 @@ def roster_to_characteristics(df, age_cuts=(4, 9, 14, 19, 31, 51), drop='pid',
         this stage loses households we /can/ still assign to a
         market.  Callers who want the strict legacy drop pass
         ``mover_sentinel=None``.
+    on_members : callable, optional
+        Called with the members the residence filter keeps (column names in
+        lower case), just before those whose ``sex`` or ``age`` is NA are
+        dropped.  The Country method counts the unknown ages with it
+        (GH #2023, :mod:`lsms_library.unknown_age_audit`).  Its return value
+        is ignored.
 
     Returns
     -------
@@ -792,6 +817,18 @@ def roster_to_characteristics(df, age_cuts=(4, 9, 14, 19, 31, 51), drop='pid',
     wave's ``household_characteristics`` silently vanishes while its
     ``household_roster`` is fully populated.
     """
+    if has_country(df):
+        # Before the per-wave residence rule: another country's answers in a
+        # wave of the same name say nothing about this one's.
+        order = list(final_index)
+        out = per_country(roster_to_characteristics, df, age_cuts=age_cuts, drop=drop,
+                          final_index=[n for n in order if n != 'country'],
+                          mover_sentinel=mover_sentinel, on_members=on_members)
+        # A bucket nobody in one country falls in is a count of 0 there.
+        counts = [c for c in out.columns if c != 'log HSize']
+        out = out[sorted(counts) + ['log HSize']]
+        out = out.fillna({c: 0 for c in counts}).astype({c: 'int64' for c in counts})
+        return out.reorder_levels(order) if 'country' in order else out
     roster_df = df.copy()
     roster_df.columns = roster_df.columns.str.lower()
     # Clean stringified NA sentinels that leak through from to_parquet/astype(str)
@@ -903,6 +940,8 @@ def roster_to_characteristics(df, age_cuts=(4, 9, 14, 19, 31, 51), drop='pid',
             )
         keep = keep | ~wave_has_ms
         roster_df = roster_df[keep]
+    if on_members is not None:
+        on_members(roster_df)
     roster_df = roster_df.dropna(subset=['sex', 'age'])
     roster_df['age_interval'] = age_intervals(roster_df['age'], age_cuts)
     # All-integer breakpoints (including the 0 left edge and open inf) → compact
@@ -1211,6 +1250,39 @@ _BASELINE_UNIT_CONVERSION = {
 }
 
 
+# These keys restate an already coded metric quantity. They add no
+# independent weight to the purchase evidence (#2444).
+_METRIC_PURCHASE_KEYS = frozenset({
+    'Nigeria::food_acquired::w2-metric-unit',
+    'Nigeria::food_acquired::w3-metric-unit',
+})
+
+
+def _without_metric_totals(df):
+    """Keep metric restatements on the label path, including volume opt-out.
+
+    A second copy of a litre quantity would enter the price-per-kg baseline
+    as a weighed purchase and change inferred factors even for other waves.
+    Genuine survey totals retain priority. Match whole keys in a key union.
+    """
+    if 'Quantity_kg' not in df or 'Derivation' not in df:
+        return df
+    from .derivations import MULTI_SEP
+
+    names = df['Derivation']
+    marked = [name for name in names.unique() if isinstance(name, str)
+              and not _METRIC_PURCHASE_KEYS.isdisjoint(name.split(MULTI_SEP))]
+    if not marked:
+        return df
+    kg = df['Quantity_kg']
+    mask = names.isin(marked).to_numpy() & kg.notna().to_numpy()
+    if not mask.any():
+        return df
+    out = df.copy(deep=False)
+    out['Quantity_kg'] = kg.mask(mask)
+    return out
+
+
 def _kg_inference_frame(df, quantity, unit_col):
     """Shared preparation for both arms of :func:`conversion_to_kgs`.
 
@@ -1220,7 +1292,7 @@ def _kg_inference_frame(df, quantity, unit_col):
     :data:`_BASELINE_UNIT_CONVERSION` where the label is metric, else from a
     survey-supplied ``Quantity_kg``.
     """
-    v = df.copy()
+    v = _without_metric_totals(df).copy()
     v = v.replace(0, np.nan)
     #convert the value type in index level 'u' to be string
     v = v.reset_index(unit_col)
@@ -1276,6 +1348,7 @@ def conversion_to_kgs(df, price = ['Expenditure'], quantity = 'Quantity',
                       min_baseline_tight=FOOD_KG_MIN_BASELINE_TIGHT,
                       tight_tolerance=FOOD_KG_TIGHT_TOLERANCE,
                       baseline_max_spread=FOOD_KG_BASELINE_MAX_SPREAD,
+                      pool_countries=False,
                       _detail=False):
     """Infer local-unit -> kg conversion factors from price ratios.
 
@@ -1345,13 +1418,11 @@ def conversion_to_kgs(df, price = ['Expenditure'], quantity = 'Quantity',
     cleared a floor that four reports in a single wave did not.  The crop
     side's :func:`_survey_median_factors` gates per wave; so does this now.
 
-    A THIRD gate exists and is OFF by default: *baseline_max_spread* refuses a
-    ``(t, item)`` baseline whose own reports disagree by more than the given
-    factor, measured as ``p90/p10`` where the cell has 10 or more reports and
-    ``max/min`` below that.  The strict rung is otherwise ungated, and
-    measured on the corpus it admits cells whose reports differ by up to 9e7x
-    (median max/min 7.5 in Uganda, 178 in Malawi, 500 in Ethiopia).  Left off
-    pending a measured default; see the sweep in
+    A THIRD gate exists on the item arm (:data:`FOOD_KG_BASELINE_MAX_SPREAD` by
+    default): *baseline_max_spread* refuses a ``(t, item)`` baseline whose own
+    reports disagree by more than the given factor, measured as ``p90/p10``
+    where the cell has 10 or more reports and ``max/min`` below that.  Pass
+    ``baseline_max_spread=None`` to disable it; see the sweep in
     ``.coder/ledger/850-food-kg-item-axis-impl.md``.
 
     WHAT THE ITEM ARM IS AND IS NOT.  It is exactly as good as the item's own
@@ -1394,11 +1465,19 @@ def conversion_to_kgs(df, price = ['Expenditure'], quantity = 'Quantity',
         accepted when the max/min of its per-report price per kilogram is at
         or below *tight_tolerance*.  See :data:`FOOD_KG_TIGHT_TOLERANCE` for
         why the spread is a range and not an IQR.
-    baseline_max_spread : float or None, default None
+    baseline_max_spread : float or None, default :data:`FOOD_KG_BASELINE_MAX_SPREAD`
         When given, a ``(t, item)`` baseline whose reports disagree by more
         than this factor is REFUSED however many of them there are --
-        ``p90/p10`` at N >= 10, ``max/min`` below it.  Off by default; the
-        tight rung is unaffected (its own tolerance is stricter).
+        ``p90/p10`` at N >= 10, ``max/min`` below it.  Pass ``None`` to disable;
+        the tight rung is unaffected (its own tolerance is stricter).
+    pool_countries : bool, default False
+        When ``False`` (default), a frame carrying multiple countries is
+        refused because a ``{unit: kg}`` map names no country.  When ``True``,
+        ``country`` is prepended to the domestic price-ratio grouping on both
+        the ``item_col=None`` arm (``(country, *index)``) and the item arm
+        (``(country, [t,] item)``) so local currency cancels within each
+        country before the completed dimensionless ``kg/unit`` ratios are
+        pooled across countries.
 
     Returns
     -------
@@ -1410,9 +1489,19 @@ def conversion_to_kgs(df, price = ['Expenditure'], quantity = 'Quantity',
         with two factors.  (The docstring used to say "(lowercased)", which
         was false; :func:`_get_kg_factors` is where the lower-casing happens,
         and it reports the resulting clashes -- see
-        :class:`UnitLabelCollisionWarning`.)  Units already in
-        :data:`KNOWN_METRIC`, units in :data:`_CURRENCY_DENOMINATED_UNITS`,
-        or units that cannot be inferred are absent from the output.
+        :class:`UnitLabelCollisionWarning`.)  Units in :data:`KNOWN_METRIC`
+        remain in the step-2 price-ratio inference pool (returning their
+        price-ratio estimates when eligible under the arm's support/spread
+        gates and carrying missing ``Quantity_kg`` after
+        :func:`_without_metric_totals` masks designated wave-level metric
+        purchase restatements and :func:`_kg_inference_frame` normalizes
+        ``Quantity_kg == 0`` to ``NaN``) so downstream callers
+        (:func:`_get_kg_factors`, :func:`food_kg_factors`) can check
+        stated-vs-inferred agreement (:class:`StatedVsInferredKgWarning`)
+        before overriding them with deterministic :func:`_seeded_kg_factors`;
+        units in :data:`_CURRENCY_DENOMINATED_UNITS`, rows retaining any
+        non-null ``Quantity_kg`` after masking and zero normalization, or units
+        that cannot be inferred are absent from the output.
 
         With ``_detail=True`` the item arm returns the underlying frame
         instead -- indexed ``(item, unit)`` with columns ``kg_per_unit``,
@@ -1421,17 +1510,33 @@ def conversion_to_kgs(df, price = ['Expenditure'], quantity = 'Quantity',
         WHICH baseline and HOW MANY WAVES served a row without estimating
         twice.
     """
+    if not isinstance(pool_countries, bool):
+        raise TypeError("pool_countries must be a boolean")
+    if has_country(df):
+        country_codes(df, 'conversion_to_kgs')
+    if not pool_countries:
+        refuse_pooled(df, 'conversion_to_kgs', 'a {unit: kg} answer cannot say whose unit it is')
+    if has_country(df):
+        if 'country' not in (df.index.names or []):
+            df = df.set_index('country', append=True)
+        elif 'country' in getattr(df, 'columns', ()):
+            df = df.drop(columns='country')
+    eff_index = (
+        ['country'] + [k for k in index if k != 'country']
+        if 'country' in (df.index.names or [])
+        else list(index)
+    )
     v = _kg_inference_frame(df, quantity, unit_col)
     v_infer = (v[v['Quantity_kg'].isna()] if 'Quantity_kg' in v.columns else v)
 
     if item_col is None:
         pkg = v[price].divide(v['Kgs'], axis=0)
-        pkg = pkg.groupby(index).median().median(axis=1)
+        pkg = pkg.groupby(eff_index).median().median(axis=1)
         # GH #850 defect (b): the per-unit price the docstring promises.
         # ``price`` may name several columns, so divide before the groupby
         # and keep the existing "median across price columns" reduction.
         po = (v_infer[price].divide(v_infer[quantity], axis=0)
-              .groupby(index + ['u']).median().median(axis=1))
+              .groupby(eff_index + ['u']).median().median(axis=1))
         kgper = (po / pkg).dropna()
         kgper = kgper.groupby('u').median()
         #convert to dict
@@ -1443,7 +1548,7 @@ def conversion_to_kgs(df, price = ['Expenditure'], quantity = 'Quantity',
             f"conversion_to_kgs(item_col={item_col!r}): no such index level; "
             f"have {list(v.index.names)}")
 
-    wave = [n for n in index if n in _WAVE_LEVELS]
+    wave = [n for n in eff_index if n in _WAVE_LEVELS]
     base_keys = wave + [item_col]
 
     # ``median(axis=1)`` BEFORE the groupby rather than after it: the item arm
@@ -1463,19 +1568,19 @@ def conversion_to_kgs(df, price = ['Expenditure'], quantity = 'Quantity',
     spread = base['hi'] / base['lo']
     strict = base['n'] >= min_baseline
     if baseline_max_spread is not None:
-        # OFF BY DEFAULT and measured before it is proposed (GH #850 red team,
-        # 2026-09-10).  The strict rung has no dispersion gate at all, so a
-        # 4-report cell whose reports differ by 26% is refused while a
-        # 5-report cell whose reports differ by nine million times is admitted
-        # without comment -- and the ungated rung governs 35-98% of rows while
-        # the tolerance the design argued over governs 0-0.7.
+        # ON BY DEFAULT (:data:`FOOD_KG_BASELINE_MAX_SPREAD`; GH #1509, after
+        # GH #850 red team 2026-09-10).  Without a dispersion gate on the
+        # strict rung, a 4-report cell differing by 26% is refused while a
+        # 5-report cell differing by nine million times is admitted without
+        # comment -- and the strict rung governs 35-98% of rows.  Pass
+        # ``baseline_max_spread=None`` to disable it.
         #
         # The statistic switches with N for the reason the tight gate does
         # not: with 10 or more reports a robust interdecile spread is
         # available and a single wild report should not condemn the cell,
         # while below 10 there are not enough points for a decile and the
         # extremes are the question.  Quantiles are computed ONLY when the
-        # gate is on, so the default path pays nothing.
+        # gate is enabled.
         lo10 = gb.quantile(0.10)
         hi90 = gb.quantile(0.90)
         lo10.index.names = hi90.index.names = base_keys
@@ -2034,7 +2139,8 @@ def _get_kg_factors(df, *, volume_as_mass=True, unit_kg=None):
                                     for lbl, f in sorted(v))
                         for k, v in sorted(contradicting.items()))
                     warnings.warn(
-                        f"_get_kg_factors: {len(contradicting)} unit label(s) "
+                        f"{_whose_rows(df)}_get_kg_factors: "
+                        f"{len(contradicting)} unit label(s) "
                         f"STATE a metric content the price-ratio inference "
                         f"contradicts by more than "
                         f"{STATED_VS_INFERRED_TOLERANCE:g}x; the STATED "
@@ -2267,7 +2373,7 @@ _UNIT_SIZE_WORDS = frozenset({
     'Très petit', 'Très petite', 'Très grand', 'Autre taille',
     'Sans brassée', 'Avec 1 brassée', 'Avec 2 brassées',
     'A 2 doigts', 'A 3 doigts', 'A 5 doigts',
-    'Pequeno', 'Medio', 'Grande',
+    'Pequeno', 'Medio', 'Grande', 'Inteiro',
     '98',       # Togo 2018's size code with no value label (GH #1224)
 })
 _UNIT_SIZE_SUFFIX = re.compile(r'^(.+) \(([^()]*)\)$')
@@ -2398,7 +2504,8 @@ def _priced_rows(df):
     return np.asarray(priced, dtype=bool)
 
 
-def _inferred_kg_rungs(df, units, seeded, group_levels, item_col, gates, infer):
+def _inferred_kg_rungs(df, units, seeded, group_levels, item_col, gates, infer,
+                       *, pool_countries=False):
     """The ``item_unit`` and ``unit`` candidates for every row of *df*.
 
     Split out of :func:`food_kg_factors` for GH #1450, so the labels as served
@@ -2427,7 +2534,8 @@ def _inferred_kg_rungs(df, units, seeded, group_levels, item_col, gates, infer):
     item_contradicting = None
     if infer:
         try:
-            per_u = conversion_to_kgs(df, index=group_levels)
+            per_u = conversion_to_kgs(df, index=group_levels,
+                                      pool_countries=pool_countries)
         except (ValueError, ZeroDivisionError, KeyError):
             per_u = {}
         # The u rung is keyed on the RAW label, exactly as
@@ -2470,7 +2578,7 @@ def _inferred_kg_rungs(df, units, seeded, group_levels, item_col, gates, infer):
             try:
                 detail = conversion_to_kgs(
                     df, index=group_levels, item_col=item_col, **gates,
-                    _detail=True)
+                    pool_countries=pool_countries, _detail=True)
                 # GH #838, item arm: a ``(j, u)`` inference that
                 # contradicts the label's own stated size.  Counted but
                 # not warned here -- the u-rung merge below reports the
@@ -2507,33 +2615,33 @@ def _inferred_kg_rungs(df, units, seeded, group_levels, item_col, gates, infer):
                     dtype=bool)
                 kg_waves = _as_float(hit['n_waves'])
                 kg_wave_spread = _as_float(hit['wave_spread'])
-                if gates['baseline_max_spread'] is not None:
-                    # Which rows the GATE cost their item factor, as
-                    # opposed to which rows never had one.  The honest
-                    # answer is a counterfactual -- "would this row have
-                    # been served by its own (j, u) cell with the gate
-                    # off?" -- so the ungated map is estimated once more
-                    # and differenced.  A cell surviving on some OTHER
-                    # wave's baseline is therefore NOT counted: the gate
-                    # did not cost that row anything.
-                    try:
-                        ungated = conversion_to_kgs(
-                            df, index=group_levels, item_col=item_col,
-                            **{**gates, 'baseline_max_spread': None},
-                            _detail=True)
-                    except (ValueError, ZeroDivisionError, KeyError):
-                        ungated = None
-                    if ungated is not None and len(ungated):
-                        uref = ungated.copy()
-                        uref.index = pd.MultiIndex.from_arrays(
-                            [_normalise_join_key(
-                                uref.index.get_level_values(item_col)),
-                             _normalise_join_key(
-                                 uref.index.get_level_values('u'))])
-                        uref = uref[~uref.index.duplicated()]
-                        would_have = _valid_factor(
-                            uref.reindex(key)['kg_per_unit'])
-                        refused = np.isnan(kg_item) & ~np.isnan(would_have)
+            if detail is not None and gates['baseline_max_spread'] is not None:
+                # Which rows the GATE cost their item factor, as
+                # opposed to which rows never had one.  The honest
+                # answer is a counterfactual -- "would this row have
+                # been served by its own (j, u) cell with the gate
+                # off?" -- so the ungated map is estimated once more
+                # and differenced (even when len(detail) == 0 because
+                # every gated item baseline was refused).
+                try:
+                    ungated = conversion_to_kgs(
+                        df, index=group_levels, item_col=item_col,
+                        **{**gates, 'baseline_max_spread': None},
+                        pool_countries=pool_countries,
+                        _detail=True)
+                except (ValueError, ZeroDivisionError, KeyError):
+                    ungated = None
+                if ungated is not None and len(ungated):
+                    uref = ungated.copy()
+                    uref.index = pd.MultiIndex.from_arrays(
+                        [_normalise_join_key(
+                            uref.index.get_level_values(item_col)),
+                         _normalise_join_key(
+                             uref.index.get_level_values('u'))])
+                    uref = uref[~uref.index.duplicated()]
+                    would_have = _valid_factor(
+                        uref.reindex(key)['kg_per_unit'])
+                    refused = np.isnan(kg_item) & ~np.isnan(would_have)
     return {'kg_item': kg_item, 'kg_tight': kg_tight, 'kg_waves': kg_waves,
             'kg_wave_spread': kg_wave_spread, 'refused': refused,
             'kg_unit': kg_unit, 'cell_priced': cell_priced,
@@ -2541,7 +2649,8 @@ def _inferred_kg_rungs(df, units, seeded, group_levels, item_col, gates, infer):
             'item_contradicting': item_contradicting}
 
 
-def _pooled_kg_rungs(df, units, seeded, group_levels, item_col, gates, infer):
+def _pooled_kg_rungs(df, units, seeded, group_levels, item_col, gates, infer,
+                     *, pool_countries=False):
     """:func:`_inferred_kg_rungs`, and the rows that read their family's size pool.
 
     GH #1450: an UNSIZED label reads the cell of its base unit pooled over every
@@ -2551,13 +2660,14 @@ def _pooled_kg_rungs(df, units, seeded, group_levels, item_col, gates, infer):
     the other arrays, so an unsized label's cell is judged on its pooled family.
     """
     rungs = _inferred_kg_rungs(df, units, seeded, group_levels, item_col,
-                               gates, infer)
+                               gates, infer, pool_countries=pool_countries)
     pool_frame, size_pool_rows = _size_pooled_frame(df)
     if infer and pool_frame is not None:
         pool_units = pool_frame.index.get_level_values('u').astype(
             str).str.lower()
         pooled = _inferred_kg_rungs(pool_frame, pool_units, seeded,
-                                    group_levels, item_col, gates, infer)
+                                    group_levels, item_col, gates, infer,
+                                    pool_countries=pool_countries)
         for name in _KG_RUNG_ARRAYS:
             rungs[name] = np.where(size_pool_rows, pooled[name], rungs[name])
     return rungs, size_pool_rows
@@ -2600,11 +2710,18 @@ def _rows_older_than_their_table(df):
     read = names.map(scoped).fillna(False).to_numpy(dtype=bool)
     if not read.any():
         return None, None
-    waves = df.index.get_level_values('t').astype(str)
-    older = ~waves.isin(pd.unique(waves[read]))
+    waves = pd.Series(df.index.get_level_values('t').astype(str), index=range(len(df)))
+    if has_country(df):
+        ctry = (pd.Series(df.index.get_level_values('country').astype(str), index=range(len(df)))
+                if 'country' in (df.index.names or [])
+                else pd.Series(df['country'].astype(str).to_numpy(), index=range(len(df))))
+        cells = pd.MultiIndex.from_arrays([ctry, waves])
+        older = ~cells.isin(cells[read].unique())
+    else:
+        older = ~waves.isin(pd.unique(waves[read])).to_numpy()
     if not older.any():
         return None, None
-    return np.asarray(older), df.assign(Quantity_kg=df['Quantity_kg'].mask(read))
+    return np.asarray(older, dtype=bool), df.assign(Quantity_kg=df['Quantity_kg'].mask(read))
 
 
 #: The acquisition source whose rows are EVIDENCE for the food price-ratio
@@ -2713,7 +2830,7 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
                     min_baseline_tight=FOOD_KG_MIN_BASELINE_TIGHT,
                     tight_tolerance=FOOD_KG_TIGHT_TOLERANCE,
                     baseline_max_spread=FOOD_KG_BASELINE_MAX_SPREAD,
-                    no_kg=None, serve_waves=None):
+                    no_kg=None, serve_waves=None, pool_countries=False):
     """Per-ROW kg-per-unit for a ``food_acquired`` frame, with provenance.
 
     The food twin of :func:`harvest_kg_factors`, and deliberately the same
@@ -2765,6 +2882,18 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
         request for all of them.  The cells and baselines read all of *df*;
         the returned frame, its ``attrs`` and the row-level warnings describe
         the served rows alone.  ``None`` serves every row.
+    pool_countries : bool, default False
+        When ``False`` (default) and *df* carries ``country``, estimate factors
+        within each country separately (accepting ``{country: ...}`` mappings
+        for *unit_kg* and *no_kg*; multi-country frames — and single-country
+        frames passed a country-keyed *unit_kg* or *no_kg* mapping — key
+        ``attrs`` by country, whereas single-country frames with flat
+        *unit_kg* / *no_kg* keep flat ``attrs``).  When
+        ``True``, form each ``(country, t, item)`` (and ``(country, t, [m,] i)``
+        unit-fallback) baseline in its own local currency and pool the resulting
+        dimensionless ``kg/unit`` ratios across countries; *unit_kg* and
+        *no_kg* must then be shared declarations (not country-keyed records)
+        and ``attrs`` are emitted as whole-frame summaries.
 
     Returns
     -------
@@ -2788,6 +2917,9 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
         ``rows_matched`` (rows on a declared cell) and ``rows_refused`` (of
         those, rows an inferred rung WOULD have served and that are now
         ``none``), per cell in ``cells``.
+        ``attrs['kg_factor_catch_all']`` reports the rows on a catch-all unit
+        (:data:`CATCH_ALL_UNITS`, issue 2457) the same way: ``rows_matched``,
+        ``rows_refused``, and both per wave and label in ``by_wave``.
         ``attrs['kg_factor_size_pool']`` reports the rows ``kg_size_pooled``
         marks: an unsized label served by an inferred rung whose estimate pooled
         the sizes of its base (GH #1450).  ``rows_served ==
@@ -2815,7 +2947,8 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
         equal to the partition's ``unit_nonpurchase``, ``rows_served_by_s``,
         ``cells_served`` and ``labels_served``) and ``none_by_reason``, which
         partitions the ``none`` rows into ``currency_unit``,
-        ``missing_unit``, ``declared_no_kg``, ``cell_has_purchase`` (a
+        ``missing_unit``, ``declared_no_kg``, ``catch_all_unit``,
+        ``cell_has_purchase`` (a
         gated-out purchase cell: never a fallback) and ``no_estimate`` (no
         purchase evidence, and neither non-purchase estimate gives the row a
         factor).  ``attrs['kg_factor_size_pool']`` counts each fallback row
@@ -2956,6 +3089,38 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
     the factor column is there for the price-per-kg conversion, which would
     otherwise lose a row it can serve.
     """
+    if not isinstance(pool_countries, bool):
+        raise TypeError("pool_countries must be a boolean")
+    if has_country(df):
+        country_codes(df, 'food_kg_factors')
+    if not pool_countries and (
+            is_pooled(df, 'food_kg_factors') or (
+                has_country(df) and (is_record(unit_kg) or is_record(no_kg)))):
+        return per_country(food_kg_factors, df, rows=True, records=('unit_kg', 'no_kg'),
+                           served=_served_rows(df, serve_waves),
+                           volume_as_mass=volume_as_mass, item_col=item_col,
+                           unit_kg=unit_kg, min_reports=min_reports,
+                           min_baseline=min_baseline,
+                           min_baseline_tight=min_baseline_tight,
+                           tight_tolerance=tight_tolerance,
+                           baseline_max_spread=baseline_max_spread, no_kg=no_kg,
+                           serve_waves=serve_waves,
+                           pool_countries=pool_countries)
+    if pool_countries and (is_record(unit_kg) or is_record(no_kg)):
+        raise ValueError(
+            "food_kg_factors: pool_countries=True estimates one shared factor pool "
+            "across countries and cannot take country-keyed unit_kg/no_kg records; "
+            "pass a shared declaration or use pool_countries=False")
+    orig_index = df.index
+    promoted_country_col = (
+        pool_countries and 'country' in getattr(df, 'columns', ())
+        and 'country' not in (df.index.names or [])
+    )
+    if promoted_country_col:
+        attrs = dict(df.attrs)
+        df = df.set_index('country', append=True)
+        df.attrs = attrs
+    df = _without_metric_totals(df)
     idx_names = list(df.index.names or [])
     seeded = _seeded_kg_factors(df, volume_as_mass=volume_as_mass, unit_kg=unit_kg)
 
@@ -2968,25 +3133,30 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
     kg_metric = _valid_factor(pd.Series(np.asarray(units)).map(seeded))
 
     have_price = ('Expenditure' in df.columns and 'Quantity' in df.columns)
-    group_levels = [n for n in ('t', 'm', 'i') if n in idx_names]
+    local_group_levels = [n for n in ('t', 'm', 'i') if n in idx_names]
+    group_levels = (['country'] + local_group_levels
+                    if (pool_countries and 'country' in idx_names and local_group_levels)
+                    else local_group_levels)
     gates = dict(min_reports=min_reports, min_baseline=min_baseline,
                  min_baseline_tight=min_baseline_tight,
                  tight_tolerance=tight_tolerance,
                  baseline_max_spread=baseline_max_spread)
-    infer = have_price and bool(group_levels)
+    infer = have_price and bool(local_group_levels)
     # GH #1509 (ruling @ligon 2026-11-12, "all purchase rows"): the estimators
     # read purchases only.  Every row is still served below.
     priced = _purchase_evidence(df)
-    rungs, size_pool_rows = _pooled_kg_rungs(priced, units, seeded, group_levels,
-                                             item_col, gates, infer)
+    rungs, size_pool_rows = _pooled_kg_rungs(
+        priced, units, seeded, group_levels, item_col, gates, infer,
+        pool_countries=pool_countries)
     # GH #1452, option B (ruling @ligon 2026-11-05): a row of a wave no
     # wave-scoped table reached reads the estimate with that table's kilograms
     # taken out, so wiring a table to the newer waves leaves an older wave's
     # factors where they were.
     older, tableless = _rows_older_than_their_table(priced)
     if infer and older is not None:
-        prior, _ = _pooled_kg_rungs(tableless, units, seeded, group_levels,
-                                    item_col, gates, infer)
+        prior, _ = _pooled_kg_rungs(
+            tableless, units, seeded, group_levels, item_col, gates, infer,
+            pool_countries=pool_countries)
         for name in _KG_RUNG_ARRAYS:
             rungs[name] = np.where(older, prior[name], rungs[name])
         rungs['contradicting'] = {**prior['contradicting'],
@@ -3019,13 +3189,14 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
     nonpurchase = _nonpurchase_evidence(df) if (infer and have_item) else None
     if nonpurchase is not None:
         if not rungs['cell_priced'].all():
-            est, _ = _pooled_kg_rungs(nonpurchase, units, seeded,
-                                      group_levels, item_col, gates, infer)
+            est, _ = _pooled_kg_rungs(
+                nonpurchase, units, seeded, group_levels, item_col, gates,
+                infer, pool_countries=pool_countries)
             older_np, tableless_np = _rows_older_than_their_table(nonpurchase)
             if older_np is not None:
-                prior_np, _ = _pooled_kg_rungs(tableless_np, units, seeded,
-                                               group_levels, item_col, gates,
-                                               infer)
+                prior_np, _ = _pooled_kg_rungs(
+                    tableless_np, units, seeded, group_levels, item_col, gates,
+                    infer, pool_countries=pool_countries)
                 for name in _KG_RUNG_ARRAYS:
                     est[name] = np.where(older_np, prior_np[name], est[name])
             fallback = {name: est[name] for name in fallback}
@@ -3104,7 +3275,7 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
                      f"{item_contradicting} (item, unit) cell(s))"
                      if item_contradicting else "")
         warnings.warn(
-            f"food_kg_factors: {len(contradicting)} unit label(s) "
+            f"{_whose_rows(df)}food_kg_factors: {len(contradicting)} unit label(s) "
             f"STATE a metric content the price-ratio inference "
             f"contradicts by more than "
             f"{STATED_VS_INFERRED_TOLERANCE:g}x; the STATED factor "
@@ -3163,7 +3334,7 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
     unmatched = [c for c in dict.fromkeys(no_kg)
                  if c not in read_cells or not read_cells[c].any()]
     if unmatched:
-        country = df.attrs.get('country')
+        country = _rows_country(df)
         where = f"{country}: " if country else ""
         desc = ', '.join(f"{item!r}/{'every unit' if unit is None else repr(unit)}"
                          for item, unit in unmatched)
@@ -3189,6 +3360,28 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
         np_spread = np.where(declared, np.nan, np_spread)
         np_refused = np_refused & ~declared
         kg_unp = np.where(declared, np.nan, kg_unp)
+
+    # Issue 2457 (maintainer, 2026-12-24, decisions A and B): a catch-all unit
+    # ("other, specify") takes no average.  Treated as a declared cell is: it
+    # keeps ``survey_kg`` and ``metric`` and loses every INFERRED candidate.
+    # Every inferred rung groups on ``u``, so it gives other units none either;
+    # its own ``Quantity_kg`` stays evidence about the ITEM's price per kilogram.
+    catch_all = _food_unit_catch_all_mask(df)
+    would_average = catch_all & (~np.isnan(kg_item) | ~np.isnan(kg_unit)
+                                 | ~np.isnan(kg_np) | ~np.isnan(kg_unp))
+    if catch_all.any():
+        kg_item = np.where(catch_all, np.nan, kg_item)
+        kg_unit = np.where(catch_all, np.nan, kg_unit)
+        kg_tight = kg_tight & ~catch_all
+        kg_waves = np.where(catch_all, np.nan, kg_waves)
+        kg_wave_spread = np.where(catch_all, np.nan, kg_wave_spread)
+        refused = refused & ~catch_all
+        kg_np = np.where(catch_all, np.nan, kg_np)
+        np_tight = np_tight & ~catch_all
+        np_waves = np.where(catch_all, np.nan, np_waves)
+        np_spread = np.where(catch_all, np.nan, np_spread)
+        np_refused = np_refused & ~catch_all
+        kg_unp = np.where(catch_all, np.nan, kg_unp)
 
     kg_survey = np.full(len(df), np.nan)
     from_survey = np.zeros(len(df), dtype=bool)
@@ -3288,6 +3481,10 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
                 'rows_refused': int((m & declared_refused).sum())}
             for (item, unit), m in declared_cells.items()},
     }
+    # Issue 2457: the same diagnostic for the catch-all units, by wave.
+    out.attrs[KG_CATCH_ALL_ATTR] = _catch_all_record(
+        df, catch_all, would_average & (source == 'none'),
+        nest=(pool_countries and is_pooled(df, 'food_kg_factors')))
     # GH #1450.  A diagnostic beside the partition, like the gate's ledger: the
     # rows are counted in ``item_unit`` / ``item_unit_tight`` / ``unit`` above.
     # A row a higher rung serves, or that no rung serves, read no pooled cell
@@ -3346,7 +3543,10 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
     reason_currency = is_none & currency
     reason_missing = is_none & ~reason_currency & _sentinel
     reason_declared = is_none & ~reason_currency & ~reason_missing & declared
-    rest = is_none & ~reason_currency & ~reason_missing & ~reason_declared
+    reason_catch_all = (is_none & ~reason_currency & ~reason_missing
+                        & ~reason_declared & catch_all)
+    rest = (is_none & ~reason_currency & ~reason_missing & ~reason_declared
+            & ~reason_catch_all)
     evidence_ledger = dict(evidence_ledger)
     evidence_ledger['fallback'] = {
         'layer': FOOD_KG_NONPURCHASE_LAYER,
@@ -3380,6 +3580,7 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
             'currency_unit': int(reason_currency.sum()),
             'missing_unit': int(reason_missing.sum()),
             'declared_no_kg': int(reason_declared.sum()),
+            'catch_all_unit': int(reason_catch_all.sum()),
             'cell_has_purchase': int((rest & cell_purchased).sum()),
             'no_estimate': int((rest & ~cell_purchased).sum()),
         },
@@ -3415,6 +3616,8 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
             f"recorded, or record them as genuine units in CONTENTS.org "
             f"(GH #962).", country=country, spellings=found), stacklevel=3)
     out.attrs['kg_factor_missing_looking'] = found
+    if promoted_country_col:
+        out.index = orig_index if keep is None else orig_index[keep]
     return out
 
 
@@ -3436,7 +3639,7 @@ def _apply_kg_conversion(df, factors):
     sources in one wave), so label alignment would fan the frame out.  The
     caller must pass a Series built from THIS frame --
     :func:`food_kg_factors` returns one."""
-    v = df.copy()
+    v = _without_metric_totals(df).copy()
     if 'u' in v.index.names:
         units = v.index.get_level_values('u').astype(str).str.lower()
     else:
@@ -3512,6 +3715,16 @@ PURCHASE_GAP_MIN_HOUSEHOLDS = 3
 PURCHASE_GAP_WITHHELD = {'high': 'quantity_implausibly_high',
                          'low': 'quantity_implausibly_low'}
 
+#: Issue 2457 (maintainer, 2026-12-24): ``median_price`` and
+#: ``purchase_gap_median`` neither price a row in a catch-all unit
+#: (:data:`CATCH_ALL_UNITS`) nor take a price from one. The label alone does
+#: not establish a common size. ``own_price`` can still use eligible purchases
+#: within the household. A gap carries this reason in ``valuation_withheld``.
+#: ``candidates_``, ``purchases_`` and ``purchase_gaps_``
+#: plus the reason are row counts in ``attrs['valuation_sources']``, and
+#: ``'withheld_' + reason`` the per-wave count in ``after_valuation``.
+VALUATION_CATCH_ALL = 'unit_catch_all'
+
 #: How a ``food_acquired`` ``Derivation`` key bears on whether a PURCHASED
 #: row's amount may price another household's gap (GH #2147, ruling R7).  The
 #: test is whether another household's data enters the amount, or whether the
@@ -3547,10 +3760,15 @@ PURCHASE_GAP_DONOR_CLASSES = {
     # Released quantities rounded; the unit value is the household's own.
     'Guinea-Bissau::food_acquired::s07b-quantities-rounded-to-even': 'own-evidence',
     'Guinea-Bissau::food_acquired::s07bq03a-rounded-to-zero-withheld': 'withheld',
+    # Mali EAC-I keeps a missing-code passage (#2482). Any usable price
+    # on the pooled row comes from that household's own measured purchase.
+    'Mali::food_acquired::coded-acquisition': 'own-evidence',
     # The last-purchase quantity s07bq07a, the price's denominator, is flagged.
     'Niger::food_acquired::computed-last-purchase-quantity': 'suspect-lot',
     # Revalued at other households' median (GH #1708, #2084).
     'Niger::food_acquired::flagged-purchase-local-median': 'estimated-from-others',
+    # Only the metric total is derived. The purchase quantity and bill are reported.
+    **dict.fromkeys(sorted(_METRIC_PURCHASE_KEYS), 'own-evidence'),
     # The household's own most recent purchase, its quantity and cost.
     'Nigeria::food_acquired::w4-last-purchase-30d': 'own-evidence',
     'Nigeria::food_acquired::w5-last-purchase-30d': 'own-evidence',
@@ -3614,8 +3832,41 @@ def _level_or_column(df, name):
     return None
 
 
+def _key_values(df, name):
+    """``name`` as an object array of EXACT identities, or ``None`` (GH #2038).
+
+    The valuation keys' extractor.  :func:`_level_or_column` returns
+    ``Index.to_numpy()``, which turns a nullable integer level holding a
+    missing value into float64: unit or cluster codes above 2**53 then round
+    together (2**53 and 2**53 + 1 become one key) and every code is spelled
+    ``'5.0'``.  An extension dtype is returned as its Python objects instead,
+    so a code keeps its identity through ``astype(str)`` and the geography
+    join.  Plain numpy dtypes are returned as before.
+    """
+    if name in (df.index.names or []):
+        values = df.index.get_level_values(name)
+    elif name in df.columns:
+        values = df[name]
+    else:
+        return None
+    if isinstance(values.dtype, pd.api.extensions.ExtensionDtype):
+        return np.asarray(values.astype(object), dtype=object)
+    return values.to_numpy()
+
+
+def _identified(values):
+    """True where a key value names something: not missing, not blank text.
+
+    GH #2038: an empty or all-blank label is no more a place (or a unit lot)
+    than a null is; two clusters sharing ``''`` must not pool as one place.
+    """
+    arr = pd.Series(values).astype('object')
+    blank = arr.map(lambda x: isinstance(x, str) and not x.strip()).to_numpy(dtype=bool)
+    return arr.notna().to_numpy() & ~blank
+
+
 def _geo_key_tokens(values):
-    """String group keys in which every MISSING value is UNIQUE.
+    """String group keys in which every MISSING or BLANK value is UNIQUE.
 
     ``median_price_valuation`` stringifies its group keys, so a null cluster id
     would otherwise collapse to the literal ``'nan'`` and -- at ``threshold``
@@ -3626,8 +3877,8 @@ def _geo_key_tokens(values):
     row with no observed price does.
     """
     arr = pd.Series(values)
-    out = arr.astype('object').where(arr.notna())
-    missing = out.isna().to_numpy()
+    missing = ~_identified(arr)          # GH #2038: blank text is no place
+    out = arr.astype('object').where(~missing)
     out = out.astype(str).to_numpy(dtype=object)
     if missing.any():
         out[missing] = [f'__nogeo_{k}__' for k in np.flatnonzero(missing)]
@@ -3636,7 +3887,7 @@ def _geo_key_tokens(values):
 
 def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
                          value_col='Expenditure', quantity_col='Quantity',
-                         _support=None):
+                         pool_countries=False, _support=None):
     """Value ``food_acquired``'s unvalued non-purchased rows, with PROVENANCE.
 
     METHODOLOGY transform (GH #585).  The item-grain half of
@@ -3669,6 +3920,11 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     a unit price. Purchases must also carry a finite positive payment to
     supply a price. Measurability never changes an existing payment.
 
+    ``median_price`` and ``purchase_gap_median`` also skip a unit recorded only
+    as "other" (:data:`CATCH_ALL_UNITS`), as donor and as recipient. The
+    label alone does not establish a common size across households (GH #2457).
+    ``own_price`` can still use the household's own eligible purchases.
+
     Rungs, in precedence order (``ValuationSource`` records which one served)
 
     ``reported``
@@ -3683,8 +3939,12 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         **The same household's own purchase unit value for the same
         ``(t, j, u)``**: the sum of that household's purchased ``value_col``
         over the sum of its purchased ``quantity_col``, in that wave, for that
-        item, in that unit. This step looks only at that household's rows.
-        An input amount may itself depend on other households. This is
+        item, in that unit. This step looks only at that household's rows,
+        and only at those the purchase-gap rung's donor rule lets donate
+        (rulings Q-2084, 2026-12-20; see ``purchase_gap_median``): a purchase
+        whose ``Derivation`` marks an amount estimated from other households,
+        a suspect lot or a withheld value is withheld, and so is a purchase
+        whose quantity Site Q flags, in either tail. This is
         EPAR's consumption repo's FIRST rung (``EthiopiaW5_...do:423``,
         ``UgandaW4_...do:693``), conditional there too on the consumed unit
         matching the purchased one.  Note that EPAR's *Ag* repo does the
@@ -3694,7 +3954,11 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     ``median_price``
         The geographic median-price ladder, run by :func:`median_price_valuation`
         on a price pool built **only from ``s == 'purchased'`` rows**
-        (``value_col / quantity_col``).  The ladder walks *geo* finest ->
+        (``value_col / quantity_col``), less the purchases the purchase-gap
+        rung's donor rule withholds (rulings Q-2084, 2026-12-20: a
+        non-purchase is never priced from an amount estimated from other
+        households, a suspect lot or a withheld value, nor from a purchase
+        whose quantity Site Q flags, in either tail).  The ladder walks *geo* finest ->
         coarsest and takes the median of the finest cell with at least
         *threshold* priced observations, with an unconditional national
         fallback.  Cells are ``(geo, t, j, u)``: ``t`` is in the item key
@@ -3758,6 +4022,20 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         gate of >= 10).
     value_col, quantity_col : str
         Column names on *df*.
+    pool_countries : bool, default False
+        When ``False`` (default) and *df* carries ``country``, run the
+        valuation ladder within each country separately.  When ``True``,
+        preserve ``(country, i)`` household and ``(country, v)`` / ``(country,
+        geo)`` sub-national geography identity while allowing the top fallback
+        rung to pool unit prices across countries.  Records
+        ``attrs['valuation_pool_countries'] = True`` and
+        ``attrs['valuation_top_scope'] = 'pooled'`` (or ``'national'`` on a
+        single-country frame) on every ``pool_countries=True`` call; when a
+        purchase-gap rung runs, that top scope (``'pooled'`` on multi-country
+        frames, ``'national'`` on single-country frames) is included in
+        ``attrs['valuation_purchase_gaps']['levels']`` and appears in
+        ``valuation_level`` on rows filled by that top rung.  Callers must
+        supply comparable monetary units (e.g. via ``numeraire=``).
 
     Returns
     -------
@@ -3780,18 +4058,25 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
 
         ``valuation_level``
             the ladder rung that served a ``purchase_gap_median`` row
-            (``'v'``, a *geo* column such as ``'District'``, or
-            ``'national'``); NA on every other row.  Ruling R9 (d1).
+            (``'v'``, a *geo* column such as ``'District'``, ``'national'``,
+            or ``'pooled'`` on multi-country frames with
+            ``pool_countries=True``); NA on every other row.  Ruling R9 (d1).
         ``valuation_households``
             how many OTHER households' purchases the serving cell held
             (nullable integer; NA off the filled rows).
+
+        and, when a purchase-gap rung, ``own_price`` or ``median_price`` ran:
+
         ``valuation_withheld``
             ``'quantity_implausibly_high'`` or ``'quantity_implausibly_low'``
-            on a gap left blank because Site Q's upper or lower rule names its
+            on a row left blank because Site Q's upper or lower rule names its
             quantity (:func:`lsms_library.quantity_audit.implausible_quantities`,
-            ruling R11, :data:`PURCHASE_GAP_WITHHELD`); NA on every other row.
+            :data:`PURCHASE_GAP_WITHHELD`). This covers purchase gaps (R11)
+            and non-purchase candidates (Q-2084r). A gap in a catch-all unit
+            has ``'unit_catch_all'`` (GH #2457). Other rows have NA.
 
-        Two records ride on ``.attrs`` (three with a purchase-gap rung):
+        Two records ride on ``.attrs``, plus one with a purchase-gap rung and
+        two with ``own_price`` or ``median_price``:
 
         ``valuation_sources``
             ``{source: n_rows}`` over the INPUT rows.  The four
@@ -3803,6 +4088,19 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             ``purchases_without_unit`` count candidates and paid purchases
             excluded from unit pricing because their unit is unidentified
             or value-only. These counts describe the input acquisitions.
+            With ``own_price`` or ``median_price``,
+            ``candidates_quantity_implausibly_high`` and
+            ``candidates_quantity_implausibly_low`` count the candidates with
+            a positive quantity and an identified unit whose quantity Site Q
+            names in that tail (ruling Q-2084r; never priced, disjoint from
+            the two counts before them).
+            When ``median_price`` ran, ``candidates_unit_catch_all`` counts the
+            candidates with a positive quantity in a catch-all unit, which
+            that rung skips (``own_price``, if it also ran, may have valued
+            some). This count includes candidates whose quantity Site Q
+            also flags. When either median rung ran, ``purchases_unit_catch_all``
+            counts paid purchases with a positive quantity in such a unit.
+            They set no median.
             With a purchase-gap rung the five :data:`ALL_VALUATION_SOURCES`
             partition the frame, and ``purchase_gaps`` counts the purchased
             rows with a positive quantity and no amount, of which
@@ -3810,8 +4108,9 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             ``purchase_gaps_quantity_implausibly_high`` and
             ``purchase_gaps_quantity_implausibly_low`` have one but a
             quantity Site Q names in that tail (ruling R11; never filled,
-            disjoint from the unit count), and ``purchase_gaps_from_zero``
-            recorded a zero.
+            disjoint from the unit count), ``purchase_gaps_unit_catch_all``
+            are in a catch-all unit (never filled, disjoint from those
+            three), and ``purchase_gaps_from_zero`` recorded a zero.
         ``valuation``
             the tuple of rungs actually run, and ``valuation_geo_levels`` the
             ladder they ran on.
@@ -3840,6 +4139,38 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             ``priceable`` (those a rung would have priced), ``amount`` (what
             it would have filled), ``levels`` (priceable rows by rung) and
             ``by_key``.
+        ``valuation_prior_donors``
+            only with ``own_price`` or ``median_price`` (GH #2084; rulings
+            Q-2084, 2026-12-20): the purchases those rungs withhold as
+            donors, by the purchase-gap rung's donor rule, both halves.
+            ``provenance`` (``'Derivation'``, or ``'unknown'`` for a frame
+            without that column, where the Derivation half withholds
+            nothing); ``donor_rows`` (the purchases that donate);
+            ``withheld_rows`` (purchases withheld under GH #2084). A
+            catch-all unit alone is counted in ``valuation_sources`` and
+            does not add to ``withheld_rows``. ``withheld_by_key``
+            (pool rows whose ``Derivation`` is in a non-donor class of
+            :data:`PURCHASE_GAP_DONOR_CLASSES`, e.g. Niger 2018-19's GH #1708
+            local median; ``None`` when the provenance is unknown);
+            ``donors_excluded_implausible_quantity`` (the rest of the
+            withheld: purchases whose quantity Site Q flags, in either tail,
+            counted as ``valuation_purchase_gaps`` counts them); and per rung
+            ``valued``, ``from_cell_with_withheld`` (rows priced from a cell
+            that lost at least one withheld purchase) and
+            ``amount_from_cell_with_withheld``.  A row whose every donor was
+            withheld is not priced by that rung.  ``ValuationSource == 'reported'`` means the input
+            already carried an amount, which may itself be such an estimate.
+        ``valuation_withheld_candidates``
+            only with ``own_price`` or ``median_price`` (ruling Q-2084r,
+            maintainer 2026-12-21, "Blank and count, like R11"): the
+            candidates left blank because Site Q flags their own quantity,
+            per tail, ``quantity_implausibly_high`` and
+            ``quantity_implausibly_low``, each ``rule``, ``rows``,
+            ``priceable`` (those a rung would have priced), ``amount`` (what
+            the first rung in the caller's order that offered a price would
+            have filled), ``rungs`` (priceable rows by that rung),
+            ``by_source`` (rows by ``s``) and ``by_key``.  A non-purchase
+            row that carries an amount is never withheld.
 
     Notes
     -----
@@ -3876,18 +4207,33 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     (``Country._FOOD_DERIVED``) and this runs inside that derivation, so no
     parquet ever holds an imputed value.
     """
+    if not isinstance(pool_countries, bool):
+        raise TypeError("pool_countries must be a boolean")
+    if has_country(df):
+        country_codes(df, 'food_acquired_valued')
+    if not pool_countries and (
+            is_pooled(df, 'food_acquired_valued') or (
+                has_country(df) and geo is not None and 'country' in geo.index.names)):
+        return per_country(food_acquired_valued, df, rows=True, data=('geo',),
+                           valuation=valuation, geo=geo, threshold=threshold,
+                           value_col=value_col, quantity_col=quantity_col,
+                           pool_countries=pool_countries,
+                           _support=_support)
     rungs = _normalize_valuation_arg(valuation)
     if not rungs:
         raise ValueError("food_acquired_valued: valuation= is required; "
                          "pass a rung name or a sequence of them.")
 
+    orig_df_attrs = dict(df.attrs)
     df = _normalize_columns(df)
+    if orig_df_attrs:
+        df.attrs = orig_df_attrs
     for col in (value_col, quantity_col):
         if col not in df.columns:
             raise ValueError(f"food_acquired must have a {col!r} column to "
                              f"value own-production rows")
 
-    s = _level_or_column(df, 's')
+    s = _key_values(df, 's')
     if s is None:
         raise ValueError(
             "food_acquired has no 's' (acquisition source) level, so there is "
@@ -3910,9 +4256,9 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     # rung (GH #2147) values it, when the caller names one.
     candidate = (~purchased) & (~reported)
 
-    t = pd.Series(_level_or_column(df, 't')).astype(str).to_numpy()
-    j = pd.Series(_level_or_column(df, 'j')).astype(str).to_numpy()
-    u_raw = _level_or_column(df, 'u')
+    t = pd.Series(_key_values(df, 't')).astype(str).to_numpy()
+    j = pd.Series(_key_values(df, 'j')).astype(str).to_numpy()
+    u_raw = _key_values(df, 'u')
     if u_raw is None:
         raise ValueError("food_acquired has no 'u' level; the purchase price "
                          "the valuation uses is per unit, so 'u' is required.")
@@ -3931,15 +4277,18 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     paid = purchased & np.isfinite(value) & (value > 0)
     pool = paid & measurable
     eligible = candidate & measurable
+    # GH #2457. "Other" identifies no common size across households.
+    # `own_price` stays within a household and retains the GH #2084 screens.
+    catch_all = measurable & _food_unit_catch_all_mask(df)
     if _support is not None:
-        _support.prepare(candidate, has_quantity, has_unit)
+        _support.prepare(candidate, has_quantity, has_unit, catch_all)
 
     # GH #2147.  Everything about purchase gaps is computed only when a
     # purchase-gap rung is named, so a call that names none takes the code
     # path, and returns the frame and attrs, it always did.
     run_gap = any(r in PURCHASE_GAP_RUNGS for r in rungs)
-    if run_gap:
-        gap = purchased & (~reported)
+    run_prior = any(r in VALUATION_RUNGS for r in rungs)
+    if run_gap or run_prior:
         # Ruling R11 (maintainer, 2026-12-17, "Leave it blank, counted"): a
         # gap whose quantity Site Q flags is not priced.  The rung would turn
         # a misrecorded quantity into a large amount (Uganda 2019-20: 10,000
@@ -3948,13 +4297,20 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         # frame, every source included, as the read-time audit sees it.  A
         # flagged row does not donate either (scrum master, 2026-12-18): its
         # Expenditure / Quantity is wrong by the same factor as its quantity,
-        # and with three households one such price can move a median.
+        # and with three households one such price can move a median.  Since
+        # ruling Q-2084 (full donor rule, maintainer 2026-12-20) the
+        # non-purchase rungs withhold the same flagged donors, below.
         from .quantity_audit import implausible_quantities
-        flags = {tail: implausible_quantities(df, quantity_col, table='food_acquired',
+        # Site Q identifies the measure by its schema name. Screen the
+        # caller's quantity, even when a different Quantity is also present.
+        screen = df if quantity_col == 'Quantity' else df.assign(Quantity=df[quantity_col])
+        flags = {tail: implausible_quantities(screen, 'Quantity', table='food_acquired',
                                               tail=tail)
                  for tail in PURCHASE_GAP_WITHHELD}
         implausible = np.logical_or.reduce(list(flags.values()))
-        gap_measurable = gap & measurable
+    if run_gap:
+        gap = purchased & (~reported)
+        gap_measurable = gap & measurable & ~catch_all
         withheld_by = {}
         claimed = np.zeros(n, dtype=bool)
         for tail, flagged in flags.items():   # the tails are disjoint anyway
@@ -3962,7 +4318,7 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             claimed |= withheld_by[tail]
         gap_withheld = gap_measurable & implausible
         gap_eligible = gap_measurable & ~implausible
-        donor, donor_detail = _purchase_gap_donors(df, pool)
+        donor, donor_detail = _purchase_gap_donors(df, pool & ~catch_all)
         donor_detail['donors_excluded_implausible_quantity'] = int((donor & implausible).sum())
         donor = donor & ~implausible
         donor_detail['donors'] = int(donor.sum())
@@ -3973,9 +4329,54 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         gap_self = np.zeros(n, dtype=bool)
         gap_levels = []
 
+    # GH #2084, rulings Q-2084 (maintainer, 2026-12-20): the non-purchase
+    # rungs take the purchase-gap rung's donor rule, both halves.  (b): a
+    # purchase row whose Derivation carries a key of a non-donor class
+    # (PURCHASE_GAP_NON_DONOR_CLASSES; Niger's #1708 local median is the
+    # instance) holds an amount that is itself an estimate, a suspect lot or
+    # a withheld value; no Derivation column, that half withholds nothing.
+    # The full rule: a purchase whose quantity Site Q flags, in either tail,
+    # is withheld too (R11's donor exclusion, counted the same way).  *prior*
+    # marks every withheld row for the record below.
+    rung_pool = pool
+    prior = prior_detail = None
+    # Ruling Q-2084r (maintainer, 2026-12-21, "Blank and count, like R11"):
+    # a non-purchase candidate whose OWN quantity Site Q flags, in either
+    # tail, is not priced by own_price or median_price, since a price times a
+    # wrong quantity is a wrong amount.  R11's verdict (the flags above, on
+    # the whole frame) and R11's accounting: only *eligible* rows are judged,
+    # so the counts are disjoint from the unit and quantity ones; a row that
+    # already carries an amount is untouched; and the offer the row would
+    # have had is still computed, so the amount left blank is stated.
+    cand_eligible = eligible
+    if run_prior:
+        cand_withheld_by = {}
+        claimed_c = np.zeros(n, dtype=bool)
+        for tail, flagged in flags.items():   # the tails are disjoint anyway
+            cand_withheld_by[tail] = eligible & flagged & ~claimed_c
+            claimed_c |= cand_withheld_by[tail]
+        cand_withheld = eligible & implausible
+        cand_eligible = eligible & ~implausible
+        cand_offer = np.full(n, np.nan)
+        cand_offer_rung = np.full(n, None, dtype=object)
+        if _support is not None:
+            _support.withhold({PURCHASE_GAP_WITHHELD[tail]: mask
+                               for tail, mask in cand_withheld_by.items()})
+        if 'Derivation' in df.columns:
+            rung_pool, prior_detail = _purchase_gap_donors(df, pool)
+        else:
+            prior_detail = {'donors_excluded': None}
+        prior_detail['donors_excluded_implausible_quantity'] = int(
+            (rung_pool & implausible).sum())
+        rung_pool = rung_pool & ~implausible
+        prior = pool & ~rung_pool
+    cell_prior = np.full(n, np.nan)
+
     price = np.full(n, np.nan)
     source = np.where(reported, 'reported', 'none').astype(object)
 
+    pooled_multi = pool_countries and is_pooled(df, 'food_acquired_valued')
+    top_rung_name = 'pooled' if pooled_multi else 'national'
     geo_levels_used = ()
     # IN THE ORDER GIVEN -- each rung fills only rows still unvalued, so the
     # order is the precedence.  `('own_price', 'median_price')` is EPAR's
@@ -3991,7 +4392,7 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             (offered, lvl, households, own,
              gap_levels) = _purchase_gap_rung(
                 df, t, u, value, qty, donor, gap_measurable, geo=geo,
-                warn='median_price' not in rungs)
+                warn='median_price' not in rungs, top_name=top_rung_name)
             offer_held = gap_withheld & (~np.isnan(offered))
             withheld_offer = np.where(offer_held, offered, withheld_offer)
             withheld_level = np.where(offer_held, lvl, withheld_level)
@@ -4000,15 +4401,26 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             gap_households = np.where(take, households, gap_households)
             gap_self = np.where(take, own, gap_self)
             if not geo_levels_used:
-                geo_levels_used = tuple(x for x in gap_levels if x != 'national')
+                geo_levels_used = tuple(x for x in gap_levels if x not in {'national', 'pooled'})
         else:
             if rung == 'own_price':
-                offered = _own_price_rung(t, df, j, u, value, qty, pool)
+                offered = _own_price_rung(t, df, j, u, value, qty, rung_pool)
+                rung_prior = _own_price_cells(t, df, j, u, prior)
             else:
-                offered, geo_levels_used = _median_price_rung(
-                    df, t, j, u, value, qty, pool, geo=geo,
-                    threshold=threshold, support=_support)
-            take = eligible & np.isnan(price) & (~np.isnan(offered))
+                # A cell is keyed on `u`, so without its donors no "other"
+                # row is offered a price either.
+                offered, geo_levels_used, rung_prior = _median_price_rung(
+                    df, t, j, u, value, qty, rung_pool & ~catch_all, geo=geo,
+                    threshold=threshold, support=_support, prior=prior)
+            # Q-2084r: the first rung in the caller's order that offers a
+            # withheld candidate a price states what it would have filled.
+            held = cand_withheld & np.isnan(cand_offer) & (~np.isnan(offered))
+            cand_offer = np.where(held, offered, cand_offer)
+            cand_offer_rung = np.where(held, rung, cand_offer_rung)
+            take = cand_eligible & np.isnan(price) & (~np.isnan(offered))
+            cell_prior = np.where(take, rung_prior, cell_prior)
+            if _support is not None and rung == 'median_price':
+                _support.observe_prior(np.where(take, rung_prior, np.nan))
         price = np.where(take, offered, price)
         source = np.where(take, rung, source)
 
@@ -4025,10 +4437,20 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             np.where(filled, gap_level, None), dtype='string')
         columns['valuation_households'] = pd.arrays.IntegerArray(
             np.where(filled, gap_households, 0).astype('int64'), ~filled)
-        # Why a gap was left blank where a rule, not the ladder, refused it.
+    if run_gap or run_prior:
+        # Why a row was left blank where a rule, not the ladder, refused it:
+        # a gap (R11) or a non-purchase candidate (Q-2084r).  The two sets are
+        # disjoint (purchased against not purchased).
+        held_by = {t: np.zeros(n, dtype=bool) for t in PURCHASE_GAP_WITHHELD}
+        for t_ in PURCHASE_GAP_WITHHELD:
+            if run_gap:
+                held_by[t_] = held_by[t_] | withheld_by[t_]
+            if run_prior:
+                held_by[t_] = held_by[t_] | cand_withheld_by[t_]
         columns['valuation_withheld'] = pd.array(
-            np.select([withheld_by[t] for t in PURCHASE_GAP_WITHHELD],
-                      list(PURCHASE_GAP_WITHHELD.values()), None),
+            np.select([held_by[t_] for t_ in PURCHASE_GAP_WITHHELD]
+                      + [gap & catch_all if run_gap else np.zeros(n, dtype=bool)],
+                      [*PURCHASE_GAP_WITHHELD.values(), VALUATION_CATCH_ALL], None),
             dtype='string')
     out = pd.DataFrame(columns, index=df.index)
     sources = ALL_VALUATION_SOURCES if run_gap else VALUATION_SOURCES
@@ -4040,6 +4462,16 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
     counts['candidates_without_quantity'] = int((candidate & ~has_quantity).sum())
     counts['candidates_without_unit'] = int((candidate & has_quantity & ~has_unit).sum())
     counts['purchases_without_unit'] = int((paid & has_quantity & ~has_unit).sum())
+    if run_prior:
+        # Q-2084r: candidates left blank because Site Q flags their own
+        # quantity, per tail; disjoint from the two counts above.
+        for tail, reason in PURCHASE_GAP_WITHHELD.items():
+            counts['candidates_' + reason] = int(cand_withheld_by[tail].sum())
+    # Issue 2457.  Only where a median rung ran: `own_price` skips nothing.
+    if 'median_price' in rungs:
+        counts['candidates_' + VALUATION_CATCH_ALL] = int((candidate & catch_all).sum())
+    if run_gap or 'median_price' in rungs:
+        counts['purchases_' + VALUATION_CATCH_ALL] = int((paid & catch_all).sum())
     if run_gap:
         # Recipients: purchased rows with a positive quantity and no amount
         # (blank, or zero, which this function reads as unreported).  Not
@@ -4048,6 +4480,7 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
         counts['purchase_gaps'] = int(gaps.sum())
         counts['purchase_gaps_without_unit'] = int((gaps & ~has_unit).sum())
         counts['purchase_gaps_from_zero'] = int((gaps & zero_in).sum())
+        counts['purchase_gaps_' + VALUATION_CATCH_ALL] = int((gap & catch_all).sum())
         # R11: disjoint from purchase_gaps_without_unit (the unit rule is
         # applied first), and never filled.
         for tail, reason in PURCHASE_GAP_WITHHELD.items():
@@ -4082,12 +4515,56 @@ def food_acquired_valued(df, valuation, *, geo=None, threshold=10,
             'gaps_by_key': _derivation_key_counts(df, gaps),
             'filled_by_key': _derivation_key_counts(df, filled),
         }
+    if run_prior:
+        out.attrs['valuation_prior_donors'] = _prior_donor_record(
+            rungs, source, valued, cell_prior,
+            # `donor_rows`: the purchases that donate to a rung of this call.
+            rung_pool if 'own_price' in rungs else rung_pool & ~catch_all,
+            prior, prior_detail)
+        cand_amount = cand_offer * qty
+
+        def _candidate_detail(tail):
+            rows = cand_withheld_by[tail]
+            held = rows & np.isfinite(cand_offer)
+            return {'rule': f'quantity_audit.implausible_quantities, tail {tail}',
+                    'rows': int(rows.sum()),
+                    'priceable': int(held.sum()),
+                    'amount': float(np.nansum(np.where(held, cand_amount, np.nan))),
+                    'rungs': {r: int((held & (cand_offer_rung == r)).sum())
+                              for r in rungs if r in VALUATION_RUNGS},
+                    'by_source': {str(k): int(v) for k, v in
+                                  pd.Series(s[rows]).value_counts(sort=False).items()},
+                    'by_key': _derivation_key_counts(df, rows)}
+        out.attrs['valuation_withheld_candidates'] = {
+            reason: _candidate_detail(tail)
+            for tail, reason in PURCHASE_GAP_WITHHELD.items()}
     out.attrs['valuation_sources'] = counts
     out.attrs['valuation'] = rungs
     out.attrs['valuation_geo_levels'] = list(geo_levels_used)
+    if pool_countries:
+        out.attrs['valuation_pool_countries'] = True
+        out.attrs['valuation_top_scope'] = top_rung_name
     if run_gap:
+        if pool_countries:
+            gap_detail['pool_countries'] = True
         out.attrs['valuation_purchase_gaps'] = gap_detail
     return out
+
+
+def _distinct_own_household_codes(df):
+    """Type-preserving household codes for ``own_price``; null/blank ``i`` rows never pool."""
+    if _key_values(df, 'i') is None:
+        raise ValueError(
+            "food_acquired has no 'i' (household) level or column, so the "
+            "own_price rung -- which is defined as the SAME household's "
+            "purchase price -- has no household to look up.  Use "
+            "valuation='median_price' on a frame with no household axis."
+        )
+    codes = _household_codes(df).copy()
+    neg = np.flatnonzero(codes < 0)
+    if len(neg):
+        codes[neg] = -np.arange(1, len(neg) + 1, dtype=codes.dtype)
+    return codes
 
 
 def _own_price_rung(t, df, j, u, value, qty, pool):
@@ -4096,8 +4573,10 @@ def _own_price_rung(t, df, j, u, value, qty, pool):
     ``sum(value) / sum(quantity)`` over that household's pooled purchase rows,
     so a household that bought an item twice contributes one quantity-weighted
     price rather than two.  Returns NaN where the household made no usable
-    purchase of that item in that unit in that wave. The lookup stays
-    within the household even if a purchase value was estimated upstream.
+    purchase of that item in that unit in that wave. *pool* is the purchase
+    pool less the purchases the purchase-gap predicate withholds (ruling
+    Q-2084 (b)), so a household's own purchase whose amount was estimated
+    from other households does not price its own non-purchase.
 
     ``i`` is resolved as an index level OR a column, like every other key, and
     its absence RAISES.  It used to be looked up on ``df.index`` alone, so a
@@ -4106,19 +4585,12 @@ def _own_price_rung(t, df, j, u, value, qty, pool):
     household axis degraded quietly, which is the one place a silent zero is
     indistinguishable from an honest "no household ever bought what it grew".
     """
-    i = _level_or_column(df, 'i')
-    if i is None:
-        raise ValueError(
-            "food_acquired has no 'i' (household) level or column, so the "
-            "own_price rung -- which is defined as the SAME household's "
-            "purchase price -- has no household to look up.  Use "
-            "valuation='median_price' on a frame with no household axis."
-        )
-    i = pd.Series(i).astype(str).to_numpy()
-    keys = ['_t', '_i', '_j', '_u']
-    work = pd.DataFrame({'_t': t, '_i': i, '_j': j, '_u': u,
+    hh_codes = _distinct_own_household_codes(df)
+    valid_hh = hh_codes >= 0
+    keys = ['_t', '_hh', '_j', '_u']
+    work = pd.DataFrame({'_t': t, '_hh': hh_codes, '_j': j, '_u': u,
                          '_v': value, '_q': qty})
-    agg = work[pool].groupby(keys, sort=False, dropna=False)[['_v', '_q']].sum()
+    agg = work[pool & valid_hh].groupby(keys, sort=False, dropna=False)[['_v', '_q']].sum()
     with np.errstate(divide='ignore', invalid='ignore'):
         p = agg['_v'] / agg['_q']
     p = p.replace([np.inf, -np.inf], np.nan)
@@ -4127,8 +4599,73 @@ def _own_price_rung(t, df, j, u, value, qty, pool):
     return p.reindex(lookup).to_numpy(dtype='float64')
 
 
+def _own_price_cells(t, df, j, u, prior):
+    """GH #2084: per row, the household's own purchases in its
+    ``(t, i, j, u)`` cell that :func:`_own_price_rung` withheld (*prior*,
+    ruling Q-2084 (b)); NaN throughout when *prior* is None."""
+    if prior is None:
+        return np.full(len(df), np.nan)
+    hh_codes = _distinct_own_household_codes(df)
+    work = pd.DataFrame({'_t': t, '_hh': hh_codes, '_j': j, '_u': u, '_p': prior})
+    out = (work.groupby(['_t', '_hh', '_j', '_u'], sort=False, dropna=False)['_p']
+           .transform('sum').to_numpy(dtype='float64'))
+    out[hh_codes < 0] = 0.0
+    return out
+
+
+def _resolve_geo_for_df(df: pd.DataFrame, geo: pd.DataFrame, c_vals) -> tuple[pd.DataFrame, list[str], list[str]]:
+    """Validate and align *geo* country scope against *df* before collapsing to ``([country,] t, v)``."""
+    from ._pooled import UnmatchedCountryWarning
+
+    g_work = geo
+    g_codes = None
+    g_countries: tuple[str, ...] = ()
+    if has_country(g_work):
+        g_codes, g_countries = country_codes(g_work, 'food_acquired_valued')
+        if 'country' not in (g_work.index.names or []):
+            g_work = g_work.set_index('country', append=True)
+    gnames = list(g_work.index.names or [])
+    if c_vals is not None:
+        if is_pooled(df, 'food_acquired_valued') and 'country' not in gnames:
+            raise ValueError(
+                "food_acquired_valued: the frame holds several countries and "
+                "geo= does not carry a 'country' index level")
+        join_keys = ['country', 't', 'v'] if 'country' in gnames else ['t', 'v']
+        return g_work, gnames, join_keys
+
+    if 'country' in gnames:
+        def _drop_geo_country(gf: pd.DataFrame) -> pd.DataFrame:
+            return gf.droplevel('country') if gf.index.nlevels > 1 else gf.reset_index(drop=True)
+
+        attr_c = df.attrs.get('country')
+        if isinstance(attr_c, str) and attr_c.strip():
+            cname = attr_c.strip()
+            if cname in g_countries:
+                c_idx = g_countries.index(cname)
+                g_work = _drop_geo_country(g_work.iloc[g_codes == c_idx])
+            else:
+                if g_countries:
+                    warnings.warn(
+                        f"food_acquired_valued: geo= has no rows for {cname!r} "
+                        f"(countries in geo=: {list(g_countries)})",
+                        UnmatchedCountryWarning,
+                        stacklevel=4,
+                    )
+                g_work = _drop_geo_country(g_work.iloc[0:0])
+        elif len(g_countries) > 1:
+            raise ValueError(
+                f"food_acquired_valued: geo= holds multiple countries {list(g_countries)} "
+                "while df carries no 'country' axis or attrs['country']; slice geo= to "
+                "one country or pass a country-bearing df"
+            )
+        else:
+            g_work = _drop_geo_country(g_work)
+        gnames = list(g_work.index.names or [])
+    return g_work, gnames, ['t', 'v']
+
+
 def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
-                       support=None):
+                       support=None, prior=None):
     """The geography median-price ladder, via :func:`median_price_valuation`.
 
     Builds the frame that function wants on a fresh ``RangeIndex`` (``df``'s
@@ -4146,15 +4683,17 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
     })
 
     ladder = []
-    v = _level_or_column(df, 'v')
+    v = _key_values(df, 'v')
+    c_vals = _key_values(df, 'country')
     if v is not None:
-        work['_g_v'] = _geo_key_tokens(v)
+        work['_g_v'] = (_qualified_geo_tokens(v, c_vals)
+                        if c_vals is not None else _geo_key_tokens(v))
         ladder.append('_g_v')
         used = ['v']
     else:
         used = []
     if geo is not None and len(geo.columns):
-        gnames = list(geo.index.names or [])
+        geo, gnames, join_keys = _resolve_geo_for_df(df, geo, c_vals)
         if not {'t', 'v'} <= set(gnames):
             raise ValueError(
                 "geo= must be indexed by (t, v) -- cluster_features' own "
@@ -4165,15 +4704,23 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
                 "geo= was supplied but food_acquired carries no 'v' level, so "
                 "the coarser rungs cannot be joined to it."
             )
-        g = geo.reorder_levels(['t', 'v'] + [x for x in gnames
-                                             if x not in ('t', 'v')])
-        if g.index.nlevels > 2:
-            g = g.groupby(level=['t', 'v']).first()
+        g = geo.reorder_levels(join_keys + [x for x in gnames
+                                            if x not in join_keys])
+        if g.index.nlevels > len(join_keys):
+            g = g.groupby(level=join_keys).first()
         g = g[~g.index.duplicated()]
-        target = pd.MultiIndex.from_arrays(
-            [pd.Series(t).to_numpy(),
-             pd.Series(v).astype('object').to_numpy()], names=['t', 'v'])
-        joined = g.reindex(target)
+        target_arrays = (
+            [pd.Series(c_vals).astype('object').to_numpy(),
+             pd.Series(t).to_numpy(),
+             pd.Series(v).astype('object').to_numpy()]
+            if join_keys[0] == 'country'
+            else [pd.Series(t).to_numpy(),
+                  pd.Series(v).astype('object').to_numpy()]
+        )
+        target = pd.MultiIndex.from_arrays(target_arrays, names=join_keys)
+        # GH #2038: an unmatched cluster puts a null in each column, and a
+        # numeric area code would then pass through float64; join objects.
+        joined = g.astype(object).reindex(target)
         if support is not None:
             support.check_geography(g, target, joined)
         # A rung that RESOLVES TO NOTHING was not available, whatever
@@ -4189,10 +4736,10 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
         # 99.73% of ``(t, v)`` present but ``District`` null for 27.8% of
         # 2010-11 and 33.0% of 2011-12 clusters -- i.e. cause (b), a real gap
         # in the country's own cluster_features, not a join bug.
-        has_v = pd.Series(v).notna().to_numpy()
+        has_v = _identified(v)
         for k, col in enumerate(geo.columns):
             vals = joined[col].to_numpy()
-            missed = int((has_v & pd.isna(vals)).sum())
+            missed = int((has_v & ~_identified(vals)).sum())
             if missed:
                 warnings.warn(
                     f"food_acquired valuation: the {str(col)!r} rung resolved "
@@ -4205,17 +4752,31 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
                     f"is effectively shorter for them than "
                     f"attrs['valuation_geo_levels'] says.",
                     ValuationLadderWarning, stacklevel=3)
-            work[f'_g{k}'] = _geo_key_tokens(vals)
+            work[f'_g{k}'] = (_qualified_geo_tokens(vals, c_vals)
+                              if c_vals is not None else _geo_key_tokens(vals))
             ladder.append(f'_g{k}')
             used.append(str(col))
 
-    observe = None
-    if support is not None:
-        names = dict(zip(ladder, used))
-        names[None] = 'national'
+    # GH #2084: for each row a cell prices, the purchases withheld from that
+    # cell (*prior*, ruling Q-2084 (b)), counted on the same cell keys.  NaN
+    # where no cell priced the row, and throughout when *prior* is None
+    # (provenance unknown).
+    cell_prior = np.full(n, np.nan)
+    prior_s = None if prior is None else pd.Series(prior, index=work.index)
+    names = dict(zip(ladder, used))
+    names[None] = 'national'
 
-        def observe(level, keys, usable, count, chosen):
+    def observe(level, keys, usable, count, chosen):
+        if support is not None:
             support.observe(names[level], keys, usable, count, chosen)
+        c = chosen.to_numpy(dtype=bool)
+        if prior_s is None or not c.any():
+            return
+        if not prior_s.any():
+            cell_prior[c] = 0.0
+            return
+        held = prior_s.groupby(keys).transform('sum')
+        cell_prior[c] = held.to_numpy(dtype='float64')[c]
 
     res = median_price_valuation(
         work, ladder,
@@ -4226,7 +4787,44 @@ def _median_price_rung(df, t, j, u, value, qty, pool, *, geo, threshold,
         threshold=threshold,
         price_col='_vp', out_col='_vv', _observe_cells=observe,
     )
-    return res['_vp'].to_numpy(dtype='float64'), used
+    return res['_vp'].to_numpy(dtype='float64'), used, cell_prior
+
+
+def _prior_donor_record(rungs, source, valued, cell_prior, pool, prior,
+                        detail):
+    """``attrs['valuation_prior_donors']`` (GH #2084; rulings Q-2084).
+
+    The purchases the non-purchase rungs withhold as donors, by the
+    purchase-gap rung's donor rule, both halves.  ``donor_rows`` counts the
+    purchases that donate (*pool*) and ``withheld_rows`` those withheld
+    (*prior*), for either reason: ``withheld_by_key`` the Derivation half
+    (``None`` without a ``Derivation`` column, where ``provenance`` is
+    ``'unknown'`` and that half withholds nothing) and
+    ``donors_excluded_implausible_quantity`` the purchases that half lets
+    donate but whose quantity Site Q flags, as the purchase-gap rung counts
+    them.  Per non-purchase rung that ran: ``valued`` (rows it priced),
+    ``from_cell_with_withheld`` (those whose cell lost at least one withheld
+    purchase) and ``amount_from_cell_with_withheld``.
+    """
+    known = detail['donors_excluded'] is not None
+    record = {'provenance': 'Derivation' if known else 'unknown',
+              'non_donor_classes': sorted(PURCHASE_GAP_NON_DONOR_CLASSES),
+              'donor_rows': int(pool.sum()),
+              'withheld_rows': int(prior.sum()),
+              'withheld_by_key': dict(detail['donors_excluded']) if known else None,
+              'donors_excluded_implausible_quantity':
+                  int(detail['donors_excluded_implausible_quantity'])}
+    for rung in rungs:
+        if rung not in VALUATION_RUNGS:
+            continue
+        rows = source == rung
+        held = rows & (cell_prior > 0)
+        record[rung] = {
+            'valued': int(rows.sum()),
+            'from_cell_with_withheld': int(held.sum()),
+            'amount_from_cell_with_withheld': float(
+                np.nansum(np.where(held, valued, np.nan)))}
+    return record
 
 
 def _derivation_key_counts(df, mask):
@@ -4319,7 +4917,7 @@ def _qualified_geo_tokens(values, qualifier):
     """
     vals = pd.Series(values).astype('object')
     quals = pd.Series(qualifier).astype('object')
-    both = (vals.notna() & quals.notna()).to_numpy()
+    both = _identified(vals) & _identified(quals)     # GH #2038: blank too
     pairs = np.full(len(vals), None, dtype=object)
     if both.any():
         pairs[both] = (quals[both].astype(str) + '\x1f'
@@ -4327,23 +4925,26 @@ def _qualified_geo_tokens(values, qualifier):
     return _geo_key_tokens(pairs)
 
 
-def _purchase_gap_ladder(df, t, geo, *, warn):
-    """``[(level, tokens)]``, finest -> coarsest, ending ``('national', None)``.
+def _purchase_gap_ladder(df, t, geo, *, warn, top_name='national'):
+    """``[(level, tokens)]``, finest -> coarsest, ending ``(top_name, None)``.
 
     Ladder (a) of ruling R3: ``v`` from *df*, then the columns of *geo* in
     their order (``Country._valuation_geo``: ``District``, ``Region``), then
-    national.  The join is the one :func:`_median_price_rung` makes, so the
+    *top_name* (default ``'national'``, or ``'pooled'`` when pooling across
+    countries).  The join is the one :func:`_median_price_rung` makes, so the
     two rungs read the same geography; a null at any rung is a unique token
     (:func:`_geo_key_tokens`) and falls through.  A step named in
     :data:`PURCHASE_GAP_QUALIFIED_GEO` is keyed together with its qualifier
     where *geo* carries both, and is then missing where either is.
     """
     ladder = []
-    v = _level_or_column(df, 'v')
+    v = _key_values(df, 'v')
+    c_vals = _key_values(df, 'country')
     if v is not None:
-        ladder.append(('v', _geo_key_tokens(v)))
+        ladder.append(('v', (_qualified_geo_tokens(v, c_vals)
+                             if c_vals is not None else _geo_key_tokens(v))))
     if geo is not None and len(geo.columns):
-        gnames = list(geo.index.names or [])
+        geo, gnames, join_keys = _resolve_geo_for_df(df, geo, c_vals)
         if not {'t', 'v'} <= set(gnames):
             raise ValueError(
                 "geo= must be indexed by (t, v) -- cluster_features' own "
@@ -4354,33 +4955,49 @@ def _purchase_gap_ladder(df, t, geo, *, warn):
                 "geo= was supplied but food_acquired carries no 'v' level, so "
                 "the coarser rungs cannot be joined to it."
             )
-        g = geo.reorder_levels(['t', 'v'] + [x for x in gnames
-                                             if x not in ('t', 'v')])
-        if g.index.nlevels > 2:
-            g = g.groupby(level=['t', 'v']).first()
+        g = geo.reorder_levels(join_keys + [x for x in gnames
+                                            if x not in join_keys])
+        if g.index.nlevels > len(join_keys):
+            g = g.groupby(level=join_keys).first()
         g = g[~g.index.duplicated()]
-        target = pd.MultiIndex.from_arrays(
-            [pd.Series(t).to_numpy(),
-             pd.Series(v).astype('object').to_numpy()], names=['t', 'v'])
-        joined = g.reindex(target)
-        has_v = pd.Series(v).notna().to_numpy()
+        target_arrays = (
+            [pd.Series(c_vals).astype('object').to_numpy(),
+             pd.Series(t).to_numpy(),
+             pd.Series(v).astype('object').to_numpy()]
+            if join_keys[0] == 'country'
+            else [pd.Series(t).to_numpy(),
+                  pd.Series(v).astype('object').to_numpy()]
+        )
+        target = pd.MultiIndex.from_arrays(target_arrays, names=join_keys)
+        # GH #2038: an unmatched cluster puts a null in each column, and a
+        # numeric area code would then pass through float64; join objects.
+        joined = g.astype(object).reindex(target)
+        has_v = _identified(v)
         columns = [str(c) for c in geo.columns]
         for col in geo.columns:
             vals = joined[col].to_numpy()
-            absent = pd.isna(vals)
+            absent = ~_identified(vals)
             qualifier = PURCHASE_GAP_QUALIFIED_GEO.get(str(col))
             note = ''
             if qualifier in columns and qualifier != str(col):
                 qvals = joined[geo.columns[columns.index(qualifier)]].to_numpy()
                 tokens = _qualified_geo_tokens(vals, qvals)
-                absent = absent | pd.isna(qvals)
+                if c_vals is not None:
+                    tokens = _qualified_geo_tokens(tokens, c_vals)
+                absent = absent | ~_identified(qvals)
                 note = f" (or a null {qualifier!r}, which qualifies it)"
             else:
-                tokens = _geo_key_tokens(vals)
+                tokens = (_qualified_geo_tokens(vals, c_vals)
+                          if c_vals is not None else _geo_key_tokens(vals))
             missed = int((has_v & absent).sum())
             if warn and missed:
-                # In a call that also runs median_price its own join has
-                # already said this, about the same rows.
+                # In a call that also runs median_price (warn=False) its own
+                # join has already warned about the rows whose bare label is
+                # null or whose cluster is absent.  It does NOT cover a
+                # District step lost here only because the qualifying Region
+                # is null: median_price keys the bare District label, so in a
+                # combined call that loss is disclosed only by the per-rung
+                # counts (issue 2162, item D).
                 warnings.warn(
                     f"food_acquired purchase-gap valuation: the {str(col)!r} "
                     f"rung resolved to nothing for {missed:,} of "
@@ -4392,7 +5009,7 @@ def _purchase_gap_ladder(df, t, geo, *, warn):
                     f"to the next rung.",
                     ValuationLadderWarning, stacklevel=4)
             ladder.append((str(col), tokens))
-    ladder.append(('national', None))
+    ladder.append((top_name, None))
     return ladder
 
 
@@ -4404,7 +5021,7 @@ def _household_codes(df):
     frame with no household axis cannot say whether three prices came from
     three households or from one.
     """
-    i = _level_or_column(df, 'i')
+    i = _key_values(df, 'i')
     if i is None:
         raise ValueError(
             "food_acquired has no 'i' (household) level or column, so the "
@@ -4414,11 +5031,28 @@ def _household_codes(df):
         )
     ids = pd.Series(i).astype('object')
     blank = ids.map(lambda x: isinstance(x, str) and not x.strip()).to_numpy(dtype=bool)
-    codes, _ = pd.factorize(ids.where(~blank).astype('object'), use_na_sentinel=True)
+    clean_i = ids.where(~blank).astype('object')
+    c_vals = _key_values(df, 'country')
+    if c_vals is not None:
+        c_s = pd.Series(c_vals).astype('object')
+        c_blank = c_s.map(lambda x: isinstance(x, str) and not x.strip()).to_numpy(dtype=bool)
+        clean_c = c_s.where(~c_blank).astype('object')
+        valid = (clean_i.notna() & clean_c.notna()).to_numpy(dtype=bool)
+        paired = np.empty(len(clean_i), dtype=object)
+        paired[:] = None
+        if valid.any():
+            c_arr = clean_c.to_numpy(dtype=object)
+            i_arr = clean_i.to_numpy(dtype=object)
+            for pos in np.flatnonzero(valid):
+                paired[pos] = (c_arr[pos], i_arr[pos])
+        codes, _ = pd.factorize(pd.Series(paired, dtype='object'), use_na_sentinel=True)
+        return codes
+    codes, _ = pd.factorize(clean_i, use_na_sentinel=True)
     return codes
 
 
-def _purchase_gap_rung(df, t, u, value, qty, donor, recipient, *, geo, warn=True):
+def _purchase_gap_rung(df, t, u, value, qty, donor, recipient, *, geo, warn=True,
+                       top_name='national'):
     """Median unit price paid by OTHER households, for purchased gap rows.
 
     GH #2147, rulings R1-R3 (2026-12-17).  For each *recipient* row (a
@@ -4444,7 +5078,7 @@ def _purchase_gap_rung(df, t, u, value, qty, donor, recipient, *, geo, warn=True
     names.
     """
     n = len(df)
-    ladder = _purchase_gap_ladder(df, t, geo, warn=warn)
+    ladder = _purchase_gap_ladder(df, t, geo, warn=warn, top_name=top_name)
     levels = [name for name, _ in ladder]
     price = np.full(n, np.nan)
     level = np.full(n, None, dtype=object)
@@ -4455,7 +5089,7 @@ def _purchase_gap_rung(df, t, u, value, qty, donor, recipient, *, geo, warn=True
         return price, level, households, own_out, levels
 
     hh = _household_codes(df)
-    jt = _geo_key_tokens(_level_or_column(df, 'j'))
+    jt = _geo_key_tokens(_key_values(df, 'j'))
     donating = donor & (hh >= 0)
     floor = PURCHASE_GAP_MIN_HOUSEHOLDS
 
@@ -4515,14 +5149,29 @@ def purchase_gap_fill_columns(valued):
     """``{column: amounts}`` of each ladder rung's filled amounts, per row.
 
     *valued* is :func:`food_acquired_valued`'s output on a call that ran a
-    purchase-gap rung.  Each array is aligned to *valued*'s rows: the row's
-    ``Expenditure`` where that rung filled it, ``0.0`` elsewhere -- so a
-    column sums to the amount that rung added, and ``Expenditure`` minus every
-    column is the amount nothing filled.  One column per rung of the ladder,
-    in ladder order, whether or not it filled a row, so the columns of a call
-    do not depend on what it happened to fill.
+    purchase-gap rung (either single-country/pooled-opt-in with a flat
+    ``attrs['valuation_purchase_gaps']`` record or default multi-country output
+    whose record is keyed by country).  Each array is aligned to *valued*'s
+    rows: the row's ``Expenditure`` where that rung filled it, ``0.0``
+    elsewhere -- so a column sums to the amount that rung added, and
+    ``Expenditure`` minus every column is the amount nothing filled.  One
+    column per rung of the ladder, in ladder order, whether or not it filled a
+    row, so the columns of a call do not depend on what it happened to fill.
     """
-    levels = valued.attrs['valuation_purchase_gaps']['levels']
+    rec = valued.attrs['valuation_purchase_gaps']
+    if isinstance(rec, Mapping) and 'levels' in rec:
+        levels = list(rec['levels'])
+    elif isinstance(rec, Mapping):
+        levels = []
+        seen = set()
+        for sub in rec.values():
+            if isinstance(sub, Mapping) and 'levels' in sub:
+                for lvl in sub['levels']:
+                    if lvl not in seen:
+                        seen.add(lvl)
+                        levels.append(lvl)
+    else:
+        raise KeyError('levels')
     level = valued['valuation_level'].to_numpy(dtype=object, na_value=None)
     amount = valued['Expenditure'].to_numpy(dtype='float64', na_value=np.nan)
     return {f'{PURCHASE_GAP_FILL_PREFIX}{lvl}': np.where(level == lvl, amount, 0.0)
@@ -4623,21 +5272,26 @@ def food_expenditures_from_acquired(df, basis='purchased', *,
     it.
 
     A :class:`~lsms_library.feature.Feature` call forwards ``valuation=``
-    and uses the Country calculation. Its ``attrs`` depend on the number
-    of countries in the result:
-
-    - **one country** -- a ``concat`` of a single frame, nothing to disagree
-      with, so the tallies COME THROUGH;
-    - **more than one** -- the frames' ``attrs`` disagree by construction, one
-      record per country, which lands in the ``{}`` row of the propagation rule
-      (``CLAUDE.md``, "Panel ID Transitive Chains"), so
-      ``attrs['valuation_sources']`` is ABSENT.
+    and uses the Country calculation.  The frames' ``attrs`` disagree by
+    construction, one record per country, so the concat drops them (the
+    ``{}`` row of the propagation rule, ``CLAUDE.md``, "Panel ID Transitive
+    Chains"); the ``valuation`` entry of ``feature._ATTRS_CARRIERS`` puts
+    them back keyed by country, ``attrs['valuation_sources'][country]``,
+    with ``valuation_withheld_candidates`` and ``valuation_prior_donors``,
+    for one country as for several (ruling Q-2084r-F, 2026-12-21).  Each is
+    the country's own record, so its amounts are in that country's
+    currency, also under ``numeraire=``, which converts columns, not
+    ``attrs``.
 
     Pooling the tallies across countries is deliberately NOT built: a pooled
     ``median_price: 280623`` would say nothing about WHICH country was imputed,
     the same objection ``harvest_kg``'s docstring makes about its own pooled
     counts.  Ask per country, or group the item-grain frame.
     """
+    if has_country(df):
+        return per_country(food_expenditures_from_acquired, df, data=('geo',),
+                           basis=basis, valuation=valuation, geo=geo,
+                           threshold=threshold, _observe_valuation=_observe_valuation)
     valid_basis = {'purchased', 'total'}
     if basis not in valid_basis:
         raise ValueError(
@@ -4663,7 +5317,10 @@ def food_expenditures_from_acquired(df, basis='purchased', *,
             "basis='total'."
         )
 
+    orig_df_attrs = dict(df.attrs)
     df = _normalize_columns(df)
+    if orig_df_attrs:
+        df.attrs = orig_df_attrs
     if 'Expenditure' not in df.columns:
         raise ValueError("food_acquired must have an 'Expenditure' column")
 
@@ -4676,7 +5333,9 @@ def food_expenditures_from_acquired(df, basis='purchased', *,
         valued = food_acquired_valued(df, rungs, geo=geo, threshold=threshold)
         valuation_attrs = {k: valued.attrs[k] for k in
                            ('valuation_sources', 'valuation',
-                            'valuation_geo_levels', 'valuation_purchase_gaps')
+                            'valuation_geo_levels', 'valuation_purchase_gaps',
+                            'valuation_prior_donors',
+                            'valuation_withheld_candidates')
                            if k in valued.attrs}
     if _observe_valuation is not None:
         # Country-only read-time disclosure. Observe the original zeros and
@@ -4799,6 +5458,10 @@ def food_quantities_from_acquired(df, units='kgs', *, volume_as_mass=True, unit_
     per the GH #169 canonical schema.  Pre-canonical waves where ``s`` is
     absent silently skip the ``s`` level.
     """
+    if has_country(df):
+        return per_country(food_quantities_from_acquired, df, records=('unit_kg', 'no_kg'),
+                           units=units, volume_as_mass=volume_as_mass, unit_kg=unit_kg,
+                           no_kg=no_kg, serve_waves=serve_waves)
     _check_derived_food_units('food_quantities', units)
 
     df = _normalize_columns(df)
@@ -4883,6 +5546,7 @@ def food_quantities_from_acquired(df, units='kgs', *, volume_as_mass=True, unit_
         kgf.attrs['kg_factor_baseline_gate'])
     out.attrs['kg_factor_declared_none'] = dict(
         kgf.attrs['kg_factor_declared_none'])
+    out.attrs[KG_CATCH_ALL_ATTR] = dict(kgf.attrs[KG_CATCH_ALL_ATTR])
     out.attrs['kg_factor_size_pool'] = dict(kgf.attrs['kg_factor_size_pool'])
     out.attrs['kg_factor_evidence'] = dict(kgf.attrs['kg_factor_evidence'])
     return out
@@ -5002,6 +5666,10 @@ def food_prices_from_acquired(df, units='kgvalue', *, volume_as_mass=True, unit_
     Callers combining quotes with unit values should track the source
     of each price.
     """
+    if has_country(df):
+        return per_country(food_prices_from_acquired, df, records=('unit_kg', 'no_kg'),
+                           units=units, volume_as_mass=volume_as_mass, unit_kg=unit_kg,
+                           no_kg=no_kg, serve_waves=serve_waves)
     _check_derived_food_units('food_prices', units)
 
     df = _normalize_columns(df)
@@ -5103,6 +5771,7 @@ def food_prices_from_acquired(df, units='kgvalue', *, volume_as_mass=True, unit_
             kgf.attrs['kg_factor_baseline_gate'])
         v.attrs['kg_factor_declared_none'] = dict(
             kgf.attrs['kg_factor_declared_none'])
+        v.attrs[KG_CATCH_ALL_ATTR] = dict(kgf.attrs[KG_CATCH_ALL_ATTR])
         v.attrs['kg_factor_size_pool'] = dict(kgf.attrs['kg_factor_size_pool'])
         v.attrs['kg_factor_evidence'] = dict(kgf.attrs['kg_factor_evidence'])
     return v
@@ -5380,13 +6049,32 @@ def _screen_reported_factors(df, reported):
     factor 147 000 (the quantity re-keyed, x1000), a ``u='Kg'`` row claiming
     260 000, and factors of 2 017 / 2 018 (the adjacent year column).
 
-    Three rules, each counted under ``reported_implausible``:
+    Four rules, each counted under ``reported_implausible``:
 
     1. the row's unit IS the kilogram (:data:`_KG_UNIT_KEYS`) and the factor
        is not within :data:`KG_UNIT_TOLERANCE` of 1;
     2. the factor exceeds :data:`KG_FACTOR_MAX`;
     3. the factor is an integral calendar year in
-       :data:`_KG_FACTOR_YEAR_BAND` on a non-kg unit.
+       :data:`_KG_FACTOR_YEAR_BAND` on a non-kg unit;
+    4. the factor is outside :data:`SURVEY_KG_LABEL_BAND` (0.1x to 10x) of the
+       mass the unit's own label states (GH #2216, ruling @ligon 2026-12-20,
+       in every country): 100 kg for a ``Gram``, 3 kg for a
+       ``Sack (100 kgs)``.  MASS labels only (:func:`_stated_label_mass`):
+       a volume states no mass, a declared mass (``u_kg``) is not a label,
+       and a unit whose label states nothing is not judged.
+
+       ONE EXCEPTION (ruling @ligon 2026-12-24, "Option B"): a report of
+       exactly 1 on a unit whose label states more
+       than 10 kg is NOT refused.  It mostly says the COUNT is already in
+       kilograms: 1,200 "Sack (100 kgs)" of maize at 1 kg, of which 700 Kg
+       were sold (Uganda 2019-20).  Of the Uganda rows with such a report
+       and a count of 50 or more, 22 of 27 that sold did so in ``Kg``,
+       against 191 of 15,340 sold sack rows whose report agrees with the
+       label.  The label's mass, or a median of other reports, would make
+       those rows about 100 times too heavy.  Small counts (2 sacks at 1 kg)
+       are more likely a wrong report and stay too light; nothing on the row
+       tells the two apart, and no count threshold is invented.  The row is
+       served 1 and stays named in ``kg_used_off_label``.
 
     A rejected value is NEVER clipped or rescaled -- inventing a weight is
     the failure this whole design exists to avoid.  The row falls through to
@@ -5394,15 +6082,57 @@ def _screen_reported_factors(df, reported):
     had never reported, and its rejected value enters no median.
 
     ALSO SCREENS THE ``shipped`` LAYER, by design and not by accident: the
-    same three rules, one implementation.  Note which frame the unit comes
+    same four rules, one implementation.  Note which frame the unit comes
     from -- ``df``, the row being served, never the factor table -- so a
     shipped factor is judged against the unit it is being APPLIED to.  A
     shipped 300 on a ``Kg`` row is exactly as wrong as a reported one.  Its
     rejections are counted separately, under ``shipped_implausible``.
 
-    Returns ``(screened, rejected_mask)``.
+    Returns ``(screened, rejected_mask)``.  Which rule refused a value, and
+    the value itself, are :func:`_refused_factors`' (GH #2138).
     """
-    rep = _valid_factor(reported)
+    rep, rules = _reported_factor_rules(df, reported)
+    rejected = np.logical_or.reduce(list(rules.values()))
+    return np.where(rejected, np.nan, rep), rejected
+
+
+#: Why :func:`_screen_reported_factors` refused a factor (GH #2138), in the
+#: order a row is labelled: a value two rules refuse carries the FIRST.  The
+#: kilogram rule is the most specific (the unit itself says what the factor
+#: must be), and a year on a non-kg unit is also above :data:`KG_FACTOR_MAX`
+#: (the band is subsumed by the ceiling), so ``year_like`` names it before
+#: ``above_max`` does.  ``off_label`` (GH #2216) is last, so the three older
+#: reasons keep the rows they always named.
+KG_FACTOR_REFUSAL_REASONS = ('kg_unit_not_one', 'year_like', 'above_max',
+                             'off_label')
+
+
+def _stated_label_mass(df):
+    """Kilograms per unit the row's own ``u`` label STATES, NaN where none.
+
+    :data:`KNOWN_METRIC` and the label parser (:func:`_seeded_kg_factors`),
+    MASS labels only: no volume (a litre of grain is not a kilogram), no
+    declared ``u_kg`` and no missing-unit sentinel.  One reading for the
+    ``off_label`` refusal (GH #2216) and the ``kg_label`` report (GH #2128).
+    """
+    u = _level_or_column(df, 'u')
+    if u is None:
+        return np.full(len(df), np.nan)
+    text = pd.Series(u).astype(str).str.lower()
+    mass = np.asarray(_valid_factor(
+        text.map(_seeded_kg_factors(df, volume_as_mass=False))), dtype='float64')
+    return np.where(_unit_sentinel_mask(df), np.nan, mass)
+
+
+def _reported_factor_rules(df, values):
+    """The four rules of :func:`_screen_reported_factors`, one mask each.
+
+    Returns ``(valid, {reason: mask})``: *values* through :func:`_valid_factor`,
+    and per :data:`KG_FACTOR_REFUSAL_REASONS` the rows that rule refuses.  The
+    one place the rules live, so the screen and the refusal record
+    (:func:`_refused_factors`) cannot disagree.
+    """
+    rep = _valid_factor(values)
     have = ~np.isnan(rep)
 
     u = _level_or_column(df, 'u')
@@ -5413,13 +6143,39 @@ def _screen_reported_factors(df, reported):
         is_kg = np.isin(text, sorted(_KG_UNIT_KEYS))
 
     lo, hi = _KG_FACTOR_YEAR_BAND
-    kg_not_one = have & is_kg & (np.abs(rep - 1.0) > KG_UNIT_TOLERANCE)
-    too_heavy = have & (rep > KG_FACTOR_MAX)
-    year_like = (have & ~is_kg & (rep == np.round(rep))
-                 & (rep >= lo) & (rep <= hi))
+    label = _stated_label_mass(df) if have.any() else np.full(len(rep), np.nan)
+    judged = have & ~np.isnan(label)
+    ratio = np.full(len(rep), np.nan)
+    ratio[judged] = rep[judged] / label[judged]
+    label_lo, label_hi = SURVEY_KG_LABEL_BAND
+    return rep, {
+        'kg_unit_not_one': have & is_kg & (np.abs(rep - 1.0) > KG_UNIT_TOLERANCE),
+        'year_like': (have & ~is_kg & (rep == np.round(rep))
+                      & (rep >= lo) & (rep <= hi)),
+        'above_max': have & (rep > KG_FACTOR_MAX),
+        # A report of exactly 1 far BELOW the label is kept: the count is
+        # probably already in kilograms (see _screen_reported_factors, rule 4).
+        'off_label': judged & (((ratio < label_lo) & (rep != 1.0))
+                               | (ratio > label_hi)),
+    }
 
-    rejected = kg_not_one | too_heavy | year_like
-    return np.where(rejected, np.nan, rep), rejected
+
+def _refused_factors(df, values):
+    """The factors :func:`_screen_reported_factors` REFUSES, and why (GH #2138).
+
+    Returns ``(refused, reason)``, aligned positionally to *df*: ``refused``
+    is the valid (finite, > 0) value wherever a rule refused it and NaN
+    elsewhere; ``reason`` is the first of :data:`KG_FACTOR_REFUSAL_REASONS`
+    that refused it, ``None`` elsewhere.  Judged against the unit of *df*, the
+    row being served, exactly as the screen judges.  It refuses nothing
+    itself: the screen does, and a refused value still serves no row.
+    """
+    rep, rules = _reported_factor_rules(df, values)
+    reason = np.full(len(rep), None, dtype=object)
+    for name in reversed(KG_FACTOR_REFUSAL_REASONS):
+        reason[rules[name]] = name
+    refused = np.where(pd.notna(reason), rep, np.nan)
+    return refused, reason
 
 
 #: The canonical ``u`` value meaning "NO UNIT WAS RECORDED".  Uganda mints it
@@ -5494,6 +6250,144 @@ def _unit_sentinel_mask(df):
     return missing | np.isin(text, sorted(_U_SENTINELS))
 
 
+#: The catch-all unit's one name (issue 2457, decision C, 2026-12-24).  Listed
+#: for EVERY country, so renaming a country's own label to it cannot reopen
+#: the averages :data:`CATCH_ALL_UNITS` closes.
+U_CATCH_ALL = 'Other (Specify)'
+
+#: Units that say only "other, specify", per country, as the tables serve them
+#: (read 2026-12-24 off every served food, crop, input and price frame).  THE
+#: one list: the kilogram ladders, the price-implied rung
+#: (:data:`PRICE_IMPLIED_CATCH_ALL_UNITS`) and ``crop_valuation`` all read it.
+#:
+#: Rule (issue 2457, decisions A and B, maintainer 2026-12-24): such a unit
+#: gets no averaged and no price-implied weight, in any country.  One
+#: household's "other" may be a bucket and the next one's a bunch. The reports
+#: of other households under the same label say nothing about this one's.  The
+#: row keeps every weight that is ITS OWN: ``survey_kg``, ``reported``, a
+#: ``metric`` label, and a ``shipped`` table's weight for "other".
+#:
+#: NOT the missing-unit sentinel.  "Other" is an answer, so these rows are never
+#: dropped as having no unit (:func:`_unit_sentinel_mask` drops).
+#:
+#: Matched whole, after stripping and case-folding, never by a pattern.  Left
+#: out on purpose: a size of a NAMED unit (``Tas (Autre taille)``, ``Heap
+#: (unspecified)``, ``Pail (Unspecified)``) and Malawi's ``Otherbucket``.
+#: It is code and not configuration because a country's ``nutrition`` is built
+#: through this module: a change here must move that country's cache.
+CATCH_ALL_UNITS = {
+    'Benin': ('Autres',),
+    'Burkina_Faso': ('Autre', 'Autres (à préciser)', 'Autre (à préciser)',
+                     'Autre (à spécifier)'),
+    'CotedIvoire': ('Autres',),
+    'Ethiopia': (U_CATCH_ALL,),
+    'GhanaLSS': ('Other Unit',),
+    'GhanaSPS': ('Other',),
+    'Guinea-Bissau': ('Outra', 'Outras'),
+    'Malawi': (U_CATCH_ALL,),
+    'Mali': ('Autre',),
+    'Niger': ('Autre',),
+    'Nigeria': ('other specify', 'other'),
+    'Senegal': ('Autres', 'Autre (à spécifier)', 'Autre (à préciser)'),
+    'Togo': ('Autre à préciser', 'Autres'),
+    'Uganda': ('Others specify',),
+}
+
+#: ``attrs`` key of the count of rows on a catch-all unit (issue 2457).
+KG_CATCH_ALL_ATTR = 'kg_factor_catch_all'
+
+
+def catch_all_units(country):
+    """Country-wide unit labels including :data:`U_CATCH_ALL`.
+
+    Round-specific food codes are checked by :func:`_food_unit_catch_all_mask`.
+    """
+    return tuple(dict.fromkeys((*CATCH_ALL_UNITS.get(country, ()), U_CATCH_ALL)))
+
+
+def _unit_catch_all_mask(df):
+    """Rows whose ``u`` is a catch-all unit (:data:`CATCH_ALL_UNITS`).
+
+    A row's country is its ``country`` level or column, else
+    ``df.attrs['country']``; a frame naming none is judged by every country's
+    list, so a refusal stays a refusal.
+    """
+    u = _level_or_column(df, 'u')
+    if u is None or not len(df):
+        return np.zeros(len(df), dtype=bool)
+    codes, labels = pd.factorize(pd.Series(u).astype(object))
+    want = U_CATCH_ALL.casefold()
+    common = np.array([str(x).strip().casefold() == want for x in labels] + [False],
+                      dtype=bool)[codes]
+    return common | _country_unit_mask(df, CATCH_ALL_UNITS, 'any')
+
+
+def _food_unit_catch_all_mask(df):
+    """Apply the label rule and the EthiopiaRHS food code lists (GH #2457).
+
+    IFPRI maps round one's 31 (Other) to unified 95 (Other in 1997).
+    Reading 95 this way in 1994b and 1995 is an inference (GH #1061).
+    Numeric codes require both a survey and a round. The 1989 instrument
+    uses its own codes. Never treat a bare number as a country-wide label.
+    """
+    matched = _unit_catch_all_mask(df)
+    countries = _level_or_column(df, 'country')
+    if countries is None and df.attrs.get('country') != 'EthiopiaRHS':
+        return matched
+    # Nullable integer keys must keep their spelling even beside a missing
+    # answer. The price ladder uses the same exact keys (#2038).
+    t = _key_values(df, 't')
+    u = _key_values(df, 'u')
+    if t is None or u is None:
+        return matched
+    wave = pd.Series(t, dtype='string')
+    code = pd.Series(u, dtype='string').str.strip()
+    other = ((wave.isin(['1994a', '1994b', '1995']) & code.eq('31'))
+             | (wave.isin(['1994b', '1995', '1997']) & code.eq('95')))
+    if countries is not None:
+        other &= pd.Series(countries).eq('EthiopiaRHS')
+    return matched | other.to_numpy(dtype=bool, na_value=False)
+
+
+def _without_catch_all_average(df, factors, *, volume_as_mass=True):
+    """*factors*, keeping on a catch-all unit only what its label states."""
+    catch_all = _unit_catch_all_mask(df)
+    if not catch_all.any():
+        return factors
+    units = pd.Series(_level_or_column(df, 'u')).astype(str).str.lower()
+    stated = _valid_factor(units.map(
+        _seeded_kg_factors(df, volume_as_mass=volume_as_mass)))
+    return np.where(catch_all, stated, factors)
+
+
+def _catch_all_record(df, matched, refused, *, nest=False):
+    """Plain counts behind :data:`KG_CATCH_ALL_ATTR`, per wave and label.
+
+    ``rows_matched``: rows on a catch-all unit.  ``rows_refused``: of those,
+    the rows an average WOULD have weighed and that now have no weight.
+    *nest* puts ``by_wave`` under each country of a frame that has one.
+    """
+    by_wave = {}
+    if matched.any():
+        cols = {'u': _key_values(df, 'u'), 't': _key_values(df, 't')}
+        country = _level_or_column(df, 'country') if nest else None
+        if country is not None:
+            cols['country'] = country
+        part = pd.DataFrame({k: pd.Series(v[matched]).astype(str)
+                             for k, v in cols.items() if v is not None})
+        part['refused'] = refused[matched]
+        keys = [k for k in ('country', 't', 'u') if k in part]
+        for key, got in part.groupby(keys, sort=True)['refused'].agg(['size', 'sum']).iterrows():
+            node = by_wave
+            key = key if isinstance(key, tuple) else (key,)
+            for k in key[:-1]:
+                node = node.setdefault(k, {})
+            node[key[-1]] = {'rows_matched': int(got['size']),
+                             'rows_refused': int(got['sum'])}
+    return {'rows_matched': int(matched.sum()), 'rows_refused': int(refused.sum()),
+            'by_wave': by_wave}
+
+
 #: Minimum number of REPORTED ``KgFactor`` values a group must carry before
 #: :func:`harvest_kg` will use their MEDIAN to fill that group's unreported
 #: rows (layer *survey_median*).  Five is a starting value, not a measured
@@ -5538,8 +6432,13 @@ KG_FACTOR_DISAGREEMENT_TOLERANCE = 0.10
 #: layer includes recorded totals and registered estimates.  See the input
 #: row's ``Derivation`` for how a particular estimate was made.  Even a
 #: recorded total can be an estimate, as in Niger and Mali 2021-22.
+#:
+#: ``price_implied`` (GH #1559, ruling @ligon 2026-12-21) is OPT-IN
+#: (``price_implied=True``) and the last resort: it serves only a row every
+#: layer above left on ``none``.  Off, it serves nothing and counts 0, as
+#: ``shipped`` does with no table.
 KG_FACTOR_LAYERS = ('survey_kg', 'reported', 'shipped', 'survey_median', 'metric',
-                    'inferred', 'none')
+                    'inferred', 'price_implied', 'none')
 
 
 def _level_or_column(df, name):
@@ -5687,8 +6586,12 @@ def _survey_median_factors(df, reported, *, min_reports, sentinel=None):
 #: by up to 1.69x; EPAR keys the same merge on ``crop_code_long`` and says so
 #: in capitals.  A table keyed on it joins a frame that carries it and is
 #: refused as ambiguous on one that does not -- which is the right failure.
+#: ``crop_code`` is the same refinement where the native grain is a CODE (GH
+#: #2133): Ethiopia serves its wave-scoped ESS crop code as a column, because
+#: ``harmonize_crop`` folds KALE 56 and SPINACH 69 onto 'Leafy Greens' while
+#: the WB Crop_CF files give them different Esir factors.
 SHIPPED_FACTOR_JOIN_LEVELS = ('country', 't', 'j', 'crop', 'crop_variety',
-                              'u', 'condition', 'region')
+                              'crop_code', 'u', 'condition', 'region')
 
 #: Private stand-in for a NA join key.  ``astype(str)`` would render NaN as the
 #: literal ``'nan'`` and let it collide with a genuine ``'nan'`` label; this
@@ -5785,11 +6688,14 @@ def _shipped_factor_lookup(df, shipped_factors):
     it is explicit and symmetric ("condition not applicable" on both sides),
     not incidental.
 
-    Returns ``(values, source)``: a float ndarray and an object ndarray, both
-    aligned POSITIONALLY to *df* (``crop_production`` indexes repeat, so an
-    index-aligned merge would be wrong as well as slow).  ``source`` is
-    ``pd.NA`` wherever no usable factor was found (pandas 3.0 renders that as
-    NaN when the array becomes a column, so read it with ``pd.isna``).
+    Returns ``(values, source, matched)``: a float ndarray and an object
+    ndarray, both aligned POSITIONALLY to *df* (``crop_production`` indexes
+    repeat, so an index-aligned merge would be wrong as well as slow), and an
+    int.  ``source`` is ``pd.NA`` wherever no usable factor was found (pandas
+    3.0 renders that as NaN when the array becomes a column, so read it with
+    ``pd.isna``).  ``matched`` counts the rows given a finite factor, before
+    the caller's sentinel, screen and rank; :func:`harvest_kg_factors`
+    reports it as ``attrs['kg_factor_sources']['shipped_matched']`` (GH #2138).
     """
     sf = shipped_factors
     if not isinstance(sf, pd.DataFrame):
@@ -5941,6 +6847,37 @@ def merge_unit_kg_attrs(frames):
     return out
 
 
+#: The ``food_acquired_valued`` records a pooled ``Feature()`` re-attaches,
+#: keyed by country (ruling Q-2084r-F, maintainer 2026-12-21).  Each is flat
+#: on a ``Country`` frame -- one country, one record -- so ``Feature`` keys it
+#: by country at capture (``feature._ATTRS_CARRIERS``, ``per_country``) and
+#: :func:`merge_valuation_attrs` unions the captured records.
+VALUATION_CARRIED_ATTRS = ('valuation_sources', 'valuation_withheld_candidates',
+                           'valuation_prior_donors')
+
+
+def merge_valuation_attrs(frames, key):
+    """Union one valuation record of several frames, for ``Feature()`` assembly.
+
+    *key* is one of :data:`VALUATION_CARRIED_ATTRS`.  Each element of *frames*
+    is a frame or the bare ``attrs`` mapping captured from one, holding
+    ``{key: {country: record}}`` (``Feature`` keys the flat ``Country`` record
+    by country at capture).  The result is ``{country: record}`` for every
+    country that carried the record; a country without one (no
+    ``valuation=``, or a rung that does not write it) contributes nothing, so
+    an assembly where none carried it holds no key.  The records are counts
+    of one country's rows and are never summed across countries: a total
+    over countries is the reader's choice, in a currency of the reader's
+    choosing.
+    """
+    out = {}
+    for f in frames:
+        got = (getattr(f, 'attrs', f) or {}).get(key)
+        if isinstance(got, Mapping):
+            out.update({str(country): record for country, record in got.items()})
+    return out
+
+
 def _declared_kg_factors(df, unit_kg):
     """Per-row kg-per-unit from a DECLARED unit-mass table (GH #931).
 
@@ -6019,12 +6956,16 @@ def _kg_factor_series_with_declared(df, *, volume_as_mass=True, unit_kg=None):
     from ``_kg_factor_series`` because ``harvest_kg_factors`` needs that
     unmodified fallback to construct its own reported/shipped/audit layers.
     ``None`` reads attrs; an explicit empty mapping suppresses that record.
-    A declaration never supplies a unit to a missing-unit sentinel.
+    A declaration never supplies a unit to a missing-unit sentinel, and a
+    catch-all unit takes no inferred factor (issue 2457).  The sale side reads
+    this on ``Unit_sold``.
     """
-    fallback = _kg_factor_series(df, volume_as_mass=volume_as_mass)
+    fallback = _without_catch_all_average(
+        df, _crop_inferred_kg_factors(df, volume_as_mass=volume_as_mass).to_numpy(),
+        volume_as_mass=volume_as_mass)
     declared, _ = _declared_kg_factors(df, unit_kg)
     declared = np.where(_unit_sentinel_mask(df), np.nan, declared)
-    return pd.Series(np.where(np.isnan(declared), fallback.to_numpy(), declared),
+    return pd.Series(np.where(np.isnan(declared), fallback, declared),
                      index=df.index, dtype='float64')
 
 
@@ -6032,7 +6973,11 @@ def _kg_factor_series_with_declared(df, *, volume_as_mass=True, unit_kg=None):
 #: alongside the input's ``derivations`` metadata when available (GH #1436).
 SURVEY_KG_BY_WAVE_ATTR = 'survey_kg_rows_by_wave'
 SURVEY_KG_OFF_LABEL_ATTR = 'survey_kg_off_label'
-_KG_DISCLOSURE_ATTRS = ('derivations', SURVEY_KG_BY_WAVE_ATTR, SURVEY_KG_OFF_LABEL_ATTR)
+#: GH #2128, REPORT ONLY: the factor a row is SERVED against its label's stated mass.
+KG_USED_OFF_LABEL_ATTR = 'kg_used_off_label'
+#: ``kg_price_implied`` (GH #1559) is present only under ``price_implied=True``.
+_KG_DISCLOSURE_ATTRS = ('derivations', SURVEY_KG_BY_WAVE_ATTR, SURVEY_KG_OFF_LABEL_ATTR,
+                        KG_USED_OFF_LABEL_ATTR, KG_CATCH_ALL_ATTR, 'kg_price_implied')
 
 #: REPORT ONLY (ruling @ligon 2026-11-05, GH #1436).  A ``Quantity_kg`` whose implied factor
 #: falls outside this multiple of what the unit's own label says it weighs is NAMED, in
@@ -6041,6 +6986,8 @@ _KG_DISCLOSURE_ATTRS = ('derivations', SURVEY_KG_BY_WAVE_ATTR, SURVEY_KG_OFF_LAB
 #: survey looks right there.  A unit with no stated mass (``Tiya``, ``Botte``, ``Autre``)
 #: cannot fire at all, and that is most of Niger's kilograms: GH #1559.  Site Q cannot do
 #: this: it judges a total against totals, not against the row's own quantity.
+#: The same band REFUSES a reported or shipped FACTOR (``off_label``, GH #2216, rulings
+#: @ligon 2026-12-20 and 2026-12-24); a ``Quantity_kg`` total stays report only.
 SURVEY_KG_LABEL_BAND = (0.1, 10.0)
 
 
@@ -6080,6 +7027,35 @@ def _survey_kg_rows_by_wave(df, usable):
     for (c, w), n in usable.groupby([country, waves]).sum().items():
         out.setdefault(str(c), {})[str(w)] = int(n)
     return out
+
+
+#: ``harvest_kg_factors(...).attrs`` key counting the refused candidates (GH #2138).
+KG_FACTOR_REFUSED_ATTR = 'kg_factor_refused'
+
+
+def _refused_record(df, reason):
+    """The count behind one source's refused candidates (GH #2138).
+
+    ``{'rows', 'rows_with_quantity', 'by_reason', 'by_wave'}``: rows whose
+    candidate the screen refused, those of them with a finite positive
+    ``Quantity`` (a harvest the refusal leaves to the layers below), the
+    split over :data:`KG_FACTOR_REFUSAL_REASONS` (every reason present, 0
+    included), and ``by_wave`` shaped like ``survey_kg_rows_by_wave``.  Plain
+    strings and ints.
+    """
+    reason = np.asarray(reason, dtype=object)
+    refused = pd.notna(reason)
+    if 'Quantity' in df.columns:
+        qty = _as_float(df['Quantity'])
+        positive = refused & np.isfinite(qty) & (qty > 0)
+    else:
+        positive = np.zeros(len(df), dtype=bool)
+    return {
+        'rows': int(refused.sum()),
+        'rows_with_quantity': int(positive.sum()),
+        'by_reason': {r: int((reason == r).sum()) for r in KG_FACTOR_REFUSAL_REASONS},
+        'by_wave': _survey_kg_rows_by_wave(df, refused),
+    }
 
 
 def _survey_kg_off_label(df, implied, metric):
@@ -6130,8 +7106,8 @@ def _crop_inferred_kg_factors(df, *, volume_as_mass=True):
     countries = _level_or_column(df, 'country')
     if countries is None:
         return _kg_factor_series(df, volume_as_mass=volume_as_mass)
-    if pd.isna(countries).any():
-        raise ValueError("crop_production country labels must be non-null")
+    if _has_null_or_blank_country(countries):
+        raise ValueError("crop_production country labels must be non-null and non-blank")
     work = df
     if 'country' in df.index.names and 'country' in df.columns:
         work = df.drop(columns='country')
@@ -6139,15 +7115,223 @@ def _crop_inferred_kg_factors(df, *, volume_as_mass=True):
         return _kg_factor_series(work, volume_as_mass=volume_as_mass)
     labels = pd.Series(countries).reset_index(drop=True)
     factors = np.full(len(work), np.nan)
-    for positions in labels.groupby(labels, sort=False).indices.values():
-        factors[positions] = _kg_factor_series(
-            work.iloc[positions], volume_as_mass=volume_as_mass).to_numpy()
+    for country, positions in labels.groupby(labels, sort=False).indices.items():
+        part = work.iloc[positions]
+        part.attrs = {**part.attrs, 'country': str(country)}
+        factors[positions] = _kg_factor_series(part, volume_as_mass=volume_as_mass).to_numpy()
     return pd.Series(factors, index=df.index, dtype='float64')
+
+
+#: ``attrs`` key of the opt-in price-implied rung's record (GH #1559).
+KG_PRICE_IMPLIED_ATTR = 'kg_price_implied'
+
+#: Per-row columns :func:`harvest_kg_factors` adds under ``price_implied=True``,
+#: in order: the reference's own names (``quantity_audit._sale_price_reference``)
+#: and the rung's refusal of the offer (:data:`PRICE_IMPLIED_REFUSAL_REASONS`).
+_PRICE_IMPLIED_COLUMNS = ('kg_price_implied', 'kg_price_rung', 'kg_price_n_unit',
+                          'kg_price_n_kg', 'kg_price_unit_price',
+                          'kg_price_kg_price', 'kg_price_refused_reason')
+
+#: Why the ``price_implied`` rung refused an OFFER on a row it could otherwise
+#: serve, in precedence order (the first that applies is recorded): the unit is
+#: a country's catch-all (Q1559-6), the row's own weight was refused (GH #1559
+#: standing design point), the offer is above the container ceiling on a unit
+#: that keeps it (Q1559-1), or the offer is above the cart bound on a cart
+#: (:data:`PRICE_IMPLIED_CART_MAX_KG`, ruling 2026-12-21).  The last two never
+#: meet on one row: a cart is exempt from the container ceiling.
+PRICE_IMPLIED_REFUSAL_REASONS = ('catch_all', 'refused_evidence', 'above_max',
+                                 'above_cart_max')
+
+#: Catch-all harvest units the ``price_implied`` rung refuses, per country
+#: (Q1559-6, ruling @ligon 2026-12-21: "refuse catch-all units (Autre (a
+#: preciser), Other (Specify), ...) in the price-implied rung, by a per-country
+#: list").  The shared list itself (issue 2457), under the name the rung's
+#: ruling gave it: never a second list.
+PRICE_IMPLIED_CATCH_ALL_UNITS = CATCH_ALL_UNITS
+
+#: Carts, per country: exempt from :data:`KG_FACTOR_MAX` on the
+#: ``price_implied`` rung and bounded instead by
+#: :data:`PRICE_IMPLIED_CART_MAX_KG` (Q5(b), ruling @ligon 2026-12-13, built
+#: for this rung only by Q1559-1, 2026-12-21; the bound, ruling 2026-12-21).
+#: Labels matched as for the catch-alls.
+PRICE_IMPLIED_CART_UNITS = {
+    'Benin': ('Charrette',),
+    'CotedIvoire': ('Charretée asine',),
+    'Malawi': ('Ox-Cart',),
+    'Mali': ('Cart (donkey)', 'Cart (ox)', 'Charretée'),
+}
+
+#: Granaries, per country: exempt from :data:`KG_FACTOR_MAX` on the
+#: ``price_implied`` rung, with no upper bound (the cart bound's ruling names
+#: carts; no granary weight is published in the corpus).
+PRICE_IMPLIED_GRANARY_UNITS = {
+    'Mali': ('Grenier',),
+}
+
+#: Harvest units exempt from :data:`KG_FACTOR_MAX` on the ``price_implied``
+#: rung, per country: the carts and the granaries above, units "with no
+#: physical bound near 250 kg" (Q5(b), 2026-12-13).  The 12-13 list also names
+#: an ``Autre`` used as a tonne; on this rung a catch-all is refused first
+#: (:data:`PRICE_IMPLIED_CATCH_ALL_UNITS`, accepted 2026-12-21), so the list is
+#: carts and granaries.  Every other unit keeps the 250 kg cap, a
+#: container's, including the vehicles the ruling does not name (Nigeria's
+#: ``Pick-up``, Benin's ``Tricycle`` and ``Bâchée``, Mali's ``Chargement
+#: camion``).  The harvest side's reported-factor ceiling is NOT changed by
+#: these lists.
+PRICE_IMPLIED_UNCAPPED_UNITS = {
+    c: PRICE_IMPLIED_CART_UNITS.get(c, ()) + PRICE_IMPLIED_GRANARY_UNITS.get(c, ())
+    for c in sorted(set(PRICE_IMPLIED_CART_UNITS) | set(PRICE_IMPLIED_GRANARY_UNITS))
+}
+
+#: The upper bound on a cart's offer on the ``price_implied`` rung (ruling
+#: @ligon 2026-12-21: carts stay exempt from the 250 kg container cap, "but
+#: give them an upper bound"); an offer above it is refused
+#: (``above_cart_max``).  682 kg is the largest ``Ox-Cart`` weight in Malawi's
+#: shipped IHS5 crop conversion table (Maize / unshelled / Central, 682.00;
+#: ``Malawi/2019-20/Data/Cross_Sectional/ihs_seasonalcropconversion_factor_2020.dta``,
+#: read by ``malawi.crop_conversion_factors``), the only published source of
+#: cart weights in the corpus.  The table's other ``Ox-Cart`` weights run 358
+#: to 631 kg, and ``Malawi/_/CONTENTS.org`` calls the 682.00 "the one factor
+#: not to defend", so this is the published maximum, not a typical cart.  The
+#: harvest side still refuses that 682.00 (:data:`KG_FACTOR_MAX`); the rung
+#: only.  Carts only (:data:`PRICE_IMPLIED_CART_UNITS`), not granaries.
+PRICE_IMPLIED_CART_MAX_KG = 682.0
+
+
+def _country_unit_mask(df, lists, unknown):
+    """Rows whose ``u`` is on their own country's list, positionally.
+
+    *lists* is ``{country: labels}``.  A row's country is its ``country``
+    level or column, else ``df.attrs['country']``.  A frame that names no
+    country is judged by *unknown*: ``'any'`` matches a label on ANY country's
+    list (a refusal list stays a refusal), ``'none'`` matches nothing (an
+    exemption is never granted on a guess).
+    """
+    u = _level_or_column(df, 'u')
+    out = np.zeros(len(df), dtype=bool)
+    if u is None or not len(df):
+        return out
+    text = pd.Series(u).astype('string').str.strip().str.casefold().to_numpy(
+        dtype=object, na_value=None)
+    table = {str(c): {str(x).strip().casefold() for x in labels}
+             for c, labels in lists.items()}
+    countries = _level_or_column(df, 'country')
+    if countries is None:
+        country = df.attrs.get('country')
+        if country is not None:
+            labels = table.get(str(country), set())
+        elif unknown == 'any':
+            labels = set().union(*table.values()) if table else set()
+        else:
+            labels = set()
+        return np.array([t in labels for t in text], dtype=bool)
+    country_of = pd.Series(countries).astype(str).to_numpy()
+    for c, labels in table.items():
+        rows = country_of == c
+        if rows.any():
+            out[rows] = [t in labels for t in text[rows]]
+    return out
+
+
+def _price_implied_offer(df):
+    """What the price-implied rung OFFERS each row (GH #1559), or ``None``.
+
+    The reference the report-only screens already compute
+    (``quantity_audit._sale_price_reference``, GH #1559 / #1755), called with
+    every row as a candidate and never re-implemented here: the median price
+    per unit of the same wave's (and season's, and country's) sales of the crop
+    in the row's harvest unit, over the median price per kilogram of its sales
+    in ``Kg`` or a unit stating its mass, state-matched first (``t,j,state,u``,
+    then ``t,j,u``); at least ``SURVEY_KG_PRICE_MIN_REPORTS`` /
+    ``SURVEY_KG_PRICE_MIN_BASELINE`` sales on each side, each side's spread at
+    most ``SURVEY_KG_PRICE_MAX_SPREAD``.  Only a usable harvest unit stating NO
+    mass is offered anything.  ``None`` where the frame carries no sales
+    (``Quantity_sold``, ``Value_sold``) or no ``u`` / ``Unit_sold``.
+
+    Returns ``(offered, columns)``: the offered factor (NaN where none, finite
+    and > 0 elsewhere) and a dict of the per-row disclosure arrays named by
+    :data:`_PRICE_IMPLIED_COLUMNS`.
+    """
+    if any(c not in df.columns for c in ('Quantity_sold', 'Value_sold')):
+        return None
+    from .quantity_audit import _sale_price_reference
+
+    ref = _sale_price_reference(df, np.ones(len(df), dtype=bool))
+    if ref is None:
+        return None
+    offered = _valid_factor(ref['implied'])
+    hit = ~np.isnan(offered)
+    columns = {
+        'kg_price_implied': offered,
+        'kg_price_rung': np.where(hit, ref['rung'], None),
+        'kg_price_n_unit': np.where(hit, ref['n_unit'], np.nan),
+        'kg_price_n_kg': np.where(hit, ref['n_kg'], np.nan),
+        'kg_price_unit_price': np.where(hit, ref['unit_price'], np.nan),
+        'kg_price_kg_price': np.where(hit, ref['kg_price'], np.nan),
+        'kg_price_refused_reason': np.full(len(df), None, dtype=object),
+    }
+    return offered, columns
+
+
+def _price_implied_record(df, served, offered, withheld, refused_max, rung,
+                          catch_all, uncapped, refused_cart):
+    """The count behind the ``price_implied`` rung (GH #1559).  Plain types.
+
+    *catch_all*, *withheld*, *refused_max* and *refused_cart* are the open rows
+    with an offer that the rung refused, disjoint, in that precedence;
+    *uncapped* marks the rows on a unit exempt from :data:`KG_FACTOR_MAX`
+    (carts and granaries).
+    """
+    from .quantity_audit import (SURVEY_KG_PRICE_BAND, SURVEY_KG_PRICE_MAX_SPREAD,
+                                 SURVEY_KG_PRICE_MIN_BASELINE,
+                                 SURVEY_KG_PRICE_MIN_REPORTS)
+
+    if 'Quantity' in df.columns:
+        qty = _as_float(df['Quantity'])
+        positive = served & np.isfinite(qty) & (qty > 0)
+    else:
+        positive = np.zeros(len(df), dtype=bool)
+    rungs = pd.Series(np.asarray(rung, dtype=object)[served], dtype=object)
+    u = _level_or_column(df, 'u')
+    units = (pd.Series(u).astype(str).to_numpy() if u is not None
+             else np.full(len(df), 'nan', dtype=object))
+
+    def by_unit(mask):
+        return {str(k): int(v) for k, v in
+                pd.Series(units[mask]).value_counts().sort_index().items()}
+
+    heavy = served & uncapped & (np.nan_to_num(offered) > KG_FACTOR_MAX)
+    return {
+        'rows': int(served.sum()),
+        'rows_with_quantity': int(positive.sum()),
+        'by_rung': {str(k): int(v) for k, v in rungs.value_counts().items()},
+        'by_wave': _survey_kg_rows_by_wave(df, served),
+        'offered': int((~np.isnan(offered)).sum()),
+        'refused_catch_all': int(catch_all.sum()),
+        'catch_all_by_unit': by_unit(catch_all),
+        'withheld_refused': int(withheld.sum()),
+        'refused_above_max': int(refused_max.sum()),
+        'above_max_by_unit': by_unit(refused_max),
+        'refused_above_cart_max': int(refused_cart.sum()),
+        'above_cart_max_by_unit': by_unit(refused_cart),
+        'uncapped_served': int((served & uncapped).sum()),
+        'uncapped_served_by_unit': by_unit(served & uncapped),
+        'uncapped_above_max': int(heavy.sum()),
+        'uncapped_above_max_by_unit': by_unit(heavy),
+        'max': KG_FACTOR_MAX,
+        'cart_max': PRICE_IMPLIED_CART_MAX_KG,
+        'uncapped': ('carts (PRICE_IMPLIED_CART_UNITS, bounded by cart_max) and '
+                     'granaries (PRICE_IMPLIED_GRANARY_UNITS), per country'),
+        'band': list(SURVEY_KG_PRICE_BAND),
+        'min_reports': SURVEY_KG_PRICE_MIN_REPORTS,
+        'min_baseline': SURVEY_KG_PRICE_MIN_BASELINE,
+        'max_spread': SURVEY_KG_PRICE_MAX_SPREAD,
+    }
 
 
 def harvest_kg_factors(crop_production, *, volume_as_mass=True,
                        min_reports=SURVEY_MEDIAN_MIN_REPORTS,
-                       shipped_factors=None, unit_kg=None):
+                       shipped_factors=None, unit_kg=None, price_implied=False):
     """Per-row kg-per-unit factor for ``crop_production``, and its PROVENANCE.
 
     The factor half of :func:`harvest_kg`, exposed on its own so the layers
@@ -6182,9 +7366,11 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         The row's own ``KgFactor`` column -- what the instrument wrote down
         (UNPS ``a5?q6d``, "conversion factor into kg"), where it is finite,
         > 0 and PLAUSIBLE (:func:`_screen_reported_factors`: a kilogram unit
-        must weigh 1, nothing may exceed :data:`KG_FACTOR_MAX`, and an
+        must weigh 1, nothing may exceed :data:`KG_FACTOR_MAX`, an
         integral calendar year on a non-kg unit is the adjacent-column
-        signature).  A rejected value is never clipped or rescaled -- the row
+        signature, and nothing may be more than 10x from the mass the unit's
+        label states, GH #2216; a report of exactly 1 below that band is
+        kept, since the count is then probably in kilograms already).  A rejected value is never clipped or rescaled -- the row
         falls through to the layers below exactly as if it had not reported,
         and the rejection is counted under ``reported_implausible``.
         ``KgFactor`` is REPORTED, never constructed: see the canonical schema
@@ -6206,7 +7392,10 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         report one.  Thin groups and ``unknown_condition`` use the median
         for ``u`` across all conditions, including reports with missing state.
         Both groups distinguish seasonal and perennial harvests in Mali
-        2017-18 (GH #1754).
+        2017-18 (GH #1754).  A catch-all unit ("other, specify",
+        :data:`CATCH_ALL_UNITS`) neither gives this layer a report nor takes
+        one from it, and no other average weighs it (issue 2457); its own
+        ``Quantity_kg`` or ``KgFactor``, and a shipped table's weight, still do.
         See :func:`_survey_median_factors`.
     ``metric``
         A factor that is READ, never estimated: the country's DECLARED unit
@@ -6223,6 +7412,37 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         declared masses laid over it at the seeds' precedence. Without a
         ``KgFactor`` column only the reported and survey median layers are
         unavailable.
+    ``price_implied``
+        OPT-IN (*price_implied* ``True``; GH #1559, ruling @ligon
+        2026-12-21) and the last resort: a row every layer above left with no
+        factor, whose harvest unit states no mass, gets the kilograms per unit
+        implied by the same wave's sales of the crop -- the median sale price
+        per unit in the row's harvest unit over the median sale price per
+        kilogram (sales in ``Kg`` or a unit stating its mass), state-matched
+        first (``t,j,state,u``, then ``t,j,u``), at least 5 sales on each
+        side, each side's spread at most 10.  That is the reference the
+        report-only ``reported-kg-factor-price`` screen judges against
+        (``quantity_audit._sale_price_reference``), called, not copied.  The
+        rung refuses an offer, in this order (``kg_price_refused_reason``):
+        on a country's catch-all unit (``Other (Specify)``, ``Autre``, ...;
+        :data:`PRICE_IMPLIED_CATCH_ALL_UNITS`, Q1559-6, ruling 2026-12-21),
+        counted ``refused_catch_all``; on a row whose own reported or shipped
+        weight a rule REFUSED (``withheld_refused``): a refused weight is
+        still mass evidence, which a price ratio does not replace; and above
+        :data:`KG_FACTOR_MAX` (``refused_above_max``), except on a cart or a
+        granary (:data:`PRICE_IMPLIED_UNCAPPED_UNITS`: the 2026-12-13
+        unit-class ceiling, built for this rung only by Q1559-1, 2026-12-21;
+        the reported-factor screen keeps its flat 250 kg); and, on a cart,
+        above :data:`PRICE_IMPLIED_CART_MAX_KG` (682 kg,
+        ``refused_above_cart_max``, ruling 2026-12-21).  Every refused row
+        stays ``none``.  Both lists are per country: a row's country is its
+        ``country`` level or column, else ``attrs['country']``.  On a frame
+        that names no country, every country's catch-all is refused, and no
+        unit is exempt, so carts and granaries are capped at 250 kg again
+        (Malawi 25,030 rows served instead of 27,440, Mali 630 instead of
+        993); the record's ``uncapped`` text still names the per-country
+        exemption, and its ``uncapped_served`` is 0.  Off (the default), this
+        layer serves nothing, adds no column and counts 0.
     ``none``
         No layer produced a usable factor.  Counted, not hidden: these rows
         contribute nothing to ``Harvest_kg``.
@@ -6274,14 +7494,15 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         ONE unit of the row's ``u``) plus an optional ``Source`` string,
         keyed -- as index levels or as columns -- on some subset of
         :data:`SHIPPED_FACTOR_JOIN_LEVELS`
-        ``('country', 't', 'j', 'crop', 'crop_variety', 'u', 'condition',
-        'region')``.  The loader decides which levels its table can honestly
+        ``('country', 't', 'j', 'crop', 'crop_variety', 'crop_code', 'u',
+        'condition', 'region')``.  The loader decides which levels its table can honestly
         key on; the join uses those present in BOTH the table and
         *crop_production*.  ``j`` and ``crop`` are both there because the
         corpus spells the crop level both ways (Uganda/Ethiopia/Tanzania
         ``j``; Malawi and nine others ``crop``); key the table on whichever
         name its own country's frame carries.  ``crop_variety`` is the
-        un-collapsed crop, for a table keyed finer than the served label.
+        un-collapsed crop, for a table keyed finer than the served label;
+        ``crop_code`` is the survey's own crop code, for the same purpose.
 
         NOTHING AUTO-DISCOVERS A COUNTRY'S TABLE, and the result is never
         stored.  The intended call shape, once the loaders of GH #852 / #854
@@ -6314,6 +7535,11 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         ``EPAR_UW_conversionfactors.do:381-390``): inferring one condition's
         factor from the other's is a later, separate layer with its own N
         threshold (LEARNINGS L9, GH #854).  This layer only looks a factor up.
+    price_implied : bool, default False
+        Serve the ``price_implied`` layer (GH #1559).  Needs
+        ``Quantity_sold``, ``Value_sold``, ``u`` and ``Unit_sold``; without
+        them the layer serves nothing and still reports.  Anything but a
+        ``bool`` raises ``TypeError``.
 
     Returns
     -------
@@ -6334,6 +7560,16 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         ``kg_survey_off_label``
             True where ``kg_survey`` is outside :data:`SURVEY_KG_LABEL_BAND` of the
             mass the unit's label states.  Report only: the row is served regardless.
+        ``kg_label`` / ``kg_label_ratio`` / ``kg_used_off_label``
+            GH #2128, report only: the mass the unit's own label states (a mass
+            label only, read as ``kg_metric`` is but with no volume and no
+            declaration; NaN for a volume, an unsized container or no unit),
+            ``kg_per_unit`` over it, and True where that ratio is outside
+            :data:`SURVEY_KG_LABEL_BAND`.  Rows ``survey_kg`` serves are left
+            NaN and False here: ``kg_survey_off_label`` judges them.  A
+            reported or shipped factor outside the band is refused before
+            this column is read (``off_label``, GH #2216), except a report of
+            exactly 1 below the band, which is served and named here.
         ``kg_reported`` / ``kg_shipped`` / ``kg_survey_median`` /
         ``kg_metric`` / ``kg_inferred``
             what each layer offered for that row, whether or not it won.
@@ -6356,8 +7592,36 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
             rejected it -- read it with ``pd.isna``, since pandas 3.0
             normalises both ``None`` and ``pd.NA`` to NaN in an object
             column.
+        ``kg_reported_refused`` / ``kg_shipped_refused``
+            the candidate the screen REFUSED, NaN wherever it refused nothing
+            (GH #2138, ruling @ligon 2026-12-21, (b)).  Shown, never served:
+            the row is served by the layers below exactly as before, and
+            :data:`KG_FACTOR_MAX` is unchanged.  A candidate for the HARVEST
+            unit ``u``: a sale's own unit (``Unit_sold``) never joins the
+            shipped table, and its reported ``KgFactor_sold`` is screened by
+            the sale resolver, which counts refusals in
+            ``attrs['sold_quantity_conversion']['supplied_factor_rejected']``
+            of :func:`median_price_valuation`.
+        ``kg_reported_refused_reason`` / ``kg_shipped_refused_reason``
+            the rule that refused it, one of :data:`KG_FACTOR_REFUSAL_REASONS`
+            (the first that applies), missing elsewhere (read with ``notna()``).
+            True exactly where ``kg_reported_rejected`` / ``kg_shipped_rejected``
+            is.
+        ``kg_shipped_refused_source``
+            the shipped table's ``Source`` for the refused factor (Malawi's
+            names the collection round), missing elsewhere.
+        ``kg_price_implied``, ``kg_price_rung``, ``kg_price_n_unit``, ``kg_price_n_kg``, ``kg_price_unit_price``, ``kg_price_kg_price``
+            only under ``price_implied=True``: the factor the price reference
+            OFFERS each row (whether or not a higher layer won), the rung that
+            produced it, the sales behind each median and the two medians;
+            missing where it offers nothing.
+        ``kg_price_refused_reason``
+            only under ``price_implied=True``: why the rung refused the offer
+            on a row no layer above served, one of
+            :data:`PRICE_IMPLIED_REFUSAL_REASONS` (the first that applies);
+            missing elsewhere.
 
-        Five tallies ride on ``.attrs``:
+        Seven tallies ride on ``.attrs`` (eight under ``price_implied=True``):
 
         ``kg_factor_sources``
             ``{layer: n_rows}`` over the INPUT rows.  The layers of
@@ -6386,11 +7650,41 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         ``survey_kg_off_label``
             the count behind ``kg_survey_off_label``: ``{'band', 'sized', 'low', 'high',
             'by_wave'}``.
+        ``kg_used_off_label``
+            the count behind the column of that name, the same record plus
+            ``by_source``: the flagged rows by the layer that served them.
         ``kg_factor_declared_from``
             where the declared table came from: ``'attrs'`` (the frame's own
             ``unit_kg`` record), ``'argument'`` (*unit_kg* passed), or
             ``None`` -- no declaration reached this call, so ``declared`` is 0
             for want of a table rather than for want of a declared unit.
+        ``kg_factor_refused``
+            the count behind the refused columns (GH #2138):
+            ``{'reported': record, 'shipped': record, 'max': KG_FACTOR_MAX}``,
+            each record ``{'rows', 'rows_with_quantity', 'by_reason',
+            'by_wave'}`` (:func:`_refused_record`).  ``rows`` equals
+            ``reported_implausible`` / ``shipped_implausible``.
+        ``kg_factor_catch_all``
+            ``{'rows_matched', 'rows_refused', 'by_wave'}`` (issue 2457): the
+            rows on a catch-all unit, and those a median or an inference would
+            have weighed and that are now ``none``; ``by_wave`` gives both per
+            wave and label.  Without a catch-all unit: zeros.
+        ``kg_price_implied``
+            only under ``price_implied=True`` (GH #1559):
+            ``{'rows', 'rows_with_quantity', 'by_rung', 'by_wave', 'offered',
+            'refused_catch_all', 'catch_all_by_unit', 'withheld_refused',
+            'refused_above_max', 'above_max_by_unit',
+            'refused_above_cart_max', 'above_cart_max_by_unit',
+            'uncapped_served', 'uncapped_served_by_unit',
+            'uncapped_above_max', 'uncapped_above_max_by_unit', 'max',
+            'cart_max', 'uncapped', 'band', 'min_reports', 'min_baseline',
+            'max_spread'}``.  ``rows`` equals the ``price_implied`` count;
+            ``offered`` counts every row the reference offers a factor; the
+            four refusals are disjoint, each counting rows no layer above
+            served; ``uncapped_above_max`` counts the served cart and granary
+            rows the flat cap would have refused; ``band`` is the screen's,
+            recorded for the reader (a served row has no other weight to
+            compare with).
         ``kg_factor_disagreement``
             For ``reported_vs_shipped``, ``reported_vs_survey_median`` and
             ``reported_vs_inferred``:
@@ -6430,6 +7724,13 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
     df = crop_production
     inferred = _crop_inferred_kg_factors(df, volume_as_mass=volume_as_mass)
     inferred_arr = inferred.to_numpy(dtype='float64', na_value=np.nan)
+    # Issue 2457: a catch-all unit takes no average.  Its own variable and NOT
+    # part of ``sentinel`` below, which also blanks the declared and shipped
+    # layers: those are published weights and stay.
+    catch_all_rows = _unit_catch_all_mask(df)
+    unguarded = inferred_arr
+    inferred_arr = _without_catch_all_average(df, inferred_arr,
+                                              volume_as_mass=volume_as_mass)
 
     # The READ half of `inferred`, separated out (GH #929).  `_kg_factor_series`
     # returns one number per unit whether the unit NAMED its own metric content
@@ -6461,9 +7762,13 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
 
     if 'KgFactor' in df.columns:
         reported, rejected = _screen_reported_factors(df, df['KgFactor'])
+        # GH #2138: what the screen refused, and which rule refused it.
+        reported_refused, reported_reason = _refused_factors(df, df['KgFactor'])
     else:
         reported = np.full(len(df), np.nan)
         rejected = np.zeros(len(df), dtype=bool)
+        reported_refused = np.full(len(df), np.nan)
+        reported_reason = np.full(len(df), None, dtype=object)
 
     sentinel = _unit_sentinel_mask(df)
 
@@ -6487,6 +7792,9 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         shipped_rejected = np.zeros(len(df), dtype=bool)
         shipped_source = np.full(len(df), pd.NA, dtype=object)
         shipped_matched = 0
+        shipped_refused = np.full(len(df), np.nan)
+        shipped_reason = np.full(len(df), None, dtype=object)
+        shipped_refused_source = np.full(len(df), pd.NA, dtype=object)
     else:
         offered, shipped_source, shipped_matched = _shipped_factor_lookup(
             df, shipped_factors)
@@ -6501,6 +7809,11 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         offered = np.where(sentinel, np.nan, offered)
         shipped_source = np.where(sentinel, pd.NA, shipped_source)
         shipped, shipped_rejected = _screen_reported_factors(df, offered)
+        # GH #2138: the refused offer keeps its table's Source (vintage,
+        # variety), which `kg_shipped_source` blanks with the factor.
+        shipped_refused, shipped_reason = _refused_factors(df, offered)
+        shipped_refused_source = np.where(np.isnan(shipped_refused), pd.NA,
+                                          shipped_source)
         shipped_source = np.where(np.isnan(shipped), pd.NA, shipped_source)
 
     if np.isnan(reported).all():
@@ -6509,9 +7822,19 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
         # free of any pandas operation that could perturb the result.
         survey_median = np.full(len(df), np.nan)
     else:
+        # A catch-all unit may cover different containers across households.
+        # A row whose own report the screen refused (Mali 2017-18
+        # and Burkina Faso 2014 ``Autre``, above KG_FACTOR_MAX) therefore ends
+        # on ``none``: ruled "no weight for now" (maintainer, 2026-12-24, issue
+        # 2457).  ``reported_refused`` holds the weights a later ruling on the
+        # limit would serve; the counts are in both countries' CONTENTS.org.
         survey_median = _survey_median_factors(df, reported,
                                                min_reports=min_reports,
-                                               sentinel=sentinel)
+                                               sentinel=sentinel | catch_all_rows)
+        if catch_all_rows.any():        # what the guard withholds, to count it
+            pooled = _survey_median_factors(df, reported, min_reports=min_reports,
+                                            sentinel=sentinel)
+            unguarded = np.where(np.isnan(pooled), unguarded, pooled)
 
     rep_ok = ~np.isnan(reported)
     shp_ok = ~np.isnan(shipped)
@@ -6545,6 +7868,80 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
                                    np.where(inf_ok, 'inferred', 'none')))))
     source = np.where(from_survey, 'survey_kg', source)
 
+    # GH #1559 (ruling @ligon 2026-12-21): the opt-in, last-resort rung.  Off,
+    # nothing below runs and the frame is the one it always was.
+    if not isinstance(price_implied, bool):
+        raise TypeError("price_implied must be True or False")
+    price_columns = price_record = None
+    if price_implied:
+        offer = _price_implied_offer(df)
+        if offer is None:
+            offered = np.full(len(df), np.nan)
+            price_columns = {c: np.full(len(df), np.nan)
+                             for c in _PRICE_IMPLIED_COLUMNS}
+            price_columns['kg_price_rung'] = np.full(len(df), None, dtype=object)
+            price_columns['kg_price_refused_reason'] = np.full(len(df), None,
+                                                               dtype=object)
+        else:
+            offered, price_columns = offer
+        # Only a row every layer above left on `none`.  Refused, in this
+        # order: a country's catch-all unit (Q1559-6, ruling 2026-12-21); a
+        # row whose own reported or shipped weight a rule refused (GH #1559's
+        # standing design point: never replace mass evidence, refused evidence
+        # included); an offer above KG_FACTOR_MAX, except on a cart or a
+        # granary (Q1559-1, building the 2026-12-13 unit-class ceiling for
+        # this rung only; the harvest side keeps its flat 250 kg); on a cart,
+        # an offer above PRICE_IMPLIED_CART_MAX_KG (ruling 2026-12-21).
+        open_rows = source == 'none'
+        refused_evidence = rejected | shipped_rejected
+        has_offer = ~np.isnan(offered)
+        catch_all_unit = catch_all_rows
+        uncapped = _country_unit_mask(df, PRICE_IMPLIED_UNCAPPED_UNITS, 'none')
+        cart = _country_unit_mask(df, PRICE_IMPLIED_CART_UNITS, 'none')
+        too_heavy = (has_offer & (np.nan_to_num(offered) > KG_FACTOR_MAX)
+                     & ~uncapped)
+        too_heavy_cart = (has_offer & cart
+                          & (np.nan_to_num(offered) > PRICE_IMPLIED_CART_MAX_KG))
+        candidate = open_rows & has_offer
+        catch_all = candidate & catch_all_unit
+        withheld = candidate & ~catch_all_unit & refused_evidence
+        refused_max = candidate & ~catch_all_unit & ~refused_evidence & too_heavy
+        refused_cart = (candidate & ~catch_all_unit & ~refused_evidence
+                        & too_heavy_cart)
+        served = (candidate & ~catch_all & ~withheld & ~refused_max
+                  & ~refused_cart)
+        resolved = np.where(served, offered, resolved)
+        source = np.where(served, 'price_implied', source)
+        reason = np.full(len(df), None, dtype=object)
+        reason[catch_all] = 'catch_all'
+        reason[withheld] = 'refused_evidence'
+        reason[refused_max] = 'above_max'
+        reason[refused_cart] = 'above_cart_max'
+        price_columns['kg_price_refused_reason'] = reason
+        price_record = _price_implied_record(df, served, offered, withheld,
+                                             refused_max,
+                                             price_columns['kg_price_rung'],
+                                             catch_all, uncapped, refused_cart)
+
+    # GH #2128, REPORT ONLY: the factor a row is SERVED, whichever layer gave
+    # it (`reported`, `survey_median`, ...), against the mass its unit's own
+    # label states -- KNOWN_METRIC and the label parser, MASS labels only (a
+    # volume states no mass) and no declaration.  Same band and record as
+    # `kg_survey_off_label`, which judges the rows `survey_kg` serves; those
+    # rows are left out here so no row is judged twice.  Uganda's `Gram`
+    # beside a reported 100 kg per unit is 1e5: since GH #2216 the screen
+    # above refuses such a report, so what is flagged here is a report of
+    # exactly 1 below the band, or a median of them.  A flag, not a verdict.
+    label = _stated_label_mass(df)
+    used = np.where(from_survey, np.nan, _valid_factor(resolved))
+    label_ratio = np.full(len(df), np.nan)
+    judged = ~np.isnan(used) & ~np.isnan(label)
+    label_ratio[judged] = used[judged] / label[judged]
+    used_off_label, used_off_record = _survey_kg_off_label(df, used, label)
+    used_off_record['by_source'] = {
+        str(k): int(v) for k, v in
+        pd.Series(source[used_off_label]).value_counts().sort_index().items()}
+
     out = pd.DataFrame(
         {'kg_per_unit': resolved,
          'KgFactorSource': source,
@@ -6558,8 +7955,20 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
          'kg_metric': metric,
          'kg_declared': declared,
          'kg_survey_median': survey_median,
-         'kg_inferred': inferred_arr},
+         'kg_inferred': inferred_arr,
+         'kg_label': label,
+         'kg_label_ratio': label_ratio,
+         'kg_used_off_label': used_off_label,
+         'kg_reported_refused': reported_refused,
+         'kg_reported_refused_reason': reported_reason,
+         'kg_shipped_refused': shipped_refused,
+         'kg_shipped_refused_reason': shipped_reason,
+         'kg_shipped_refused_source': shipped_refused_source},
         index=df.index)
+    if price_columns is not None:
+        for name in _PRICE_IMPLIED_COLUMNS:
+            out[name] = price_columns[name]
+        out.attrs[KG_PRICE_IMPLIED_ATTR] = price_record
 
     counts = {layer: int((source == layer).sum()) for layer in KG_FACTOR_LAYERS}
     # NOT layers, and deliberately not part of the partition: a rejected row
@@ -6588,11 +7997,21 @@ def harvest_kg_factors(crop_production, *, volume_as_mass=True,
     # above are pooled.
     out.attrs[SURVEY_KG_BY_WAVE_ATTR] = _survey_kg_rows_by_wave(df, from_survey)
     out.attrs[SURVEY_KG_OFF_LABEL_ATTR] = off_label_record
+    out.attrs[KG_USED_OFF_LABEL_ATTR] = used_off_record
+    out.attrs[KG_CATCH_ALL_ATTR] = _catch_all_record(
+        df, catch_all_rows,
+        catch_all_rows & (source == 'none') & ~np.isnan(unguarded), nest=True)
     # Kept OUT of the counts so every value there stays an int.  It is what
     # tells "this country declares nothing for these units" ('attrs', with
     # `declared` 0) apart from "no declaration reached this call" (None) --
     # e.g. a frame whose attrs a merge discarded.
     out.attrs['kg_factor_declared_from'] = declared_from
+    # GH #2138: the refused candidates, counted per source (harvest unit only).
+    out.attrs[KG_FACTOR_REFUSED_ATTR] = {
+        'reported': _refused_record(df, reported_reason),
+        'shipped': _refused_record(df, shipped_reason),
+        'max': KG_FACTOR_MAX,
+    }
     # A row with no unit recorded is excluded from the audit as well: there
     # is nothing for its reported factor to be compared against, since no
     # per-unit factor -- inferred or median -- can exist for a non-unit.
@@ -6630,7 +8049,7 @@ def _disagreement(reference, other,
 
 def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
                min_reports=SURVEY_MEDIAN_MIN_REPORTS, shipped_factors=None,
-               unit_kg=None):
+               unit_kg=None, price_implied=False):
     """Total harvested kilograms per (t, i, plot_id, j) from ``crop_production``.
 
     MECHANICAL reduction (GAP 1 → WB ``Plotcrop``/``Plot`` ``harvest_kg``).
@@ -6699,6 +8118,10 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
         parity-faithful choice.  ``attrs['unknown_plot_excluded']['kg']`` follows
         the column, so under True it holds native quantities too (Uganda 380 rows
         and 74,397.95 against 304 and 70,277.25).
+    price_implied : bool, default False
+        Forwarded to :func:`harvest_kg_factors`: serve the opt-in
+        ``price_implied`` layer (GH #1559).  Its record rides on
+        ``attrs['kg_price_implied']`` when on.
 
     Returns
     -------
@@ -6737,6 +8160,12 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
         and Mali 2021-22. ``result.attrs['survey_kg_off_label']`` counts
         totals outside :data:`SURVEY_KG_LABEL_BAND` of their unit's label.
         They still contribute. :func:`harvest_kg_factors` names the rows.
+
+        ``result.attrs['kg_used_off_label']`` does the same for the other rows
+        (GH #2128): those whose factor is outside that band of the mass their
+        unit's label states, with ``by_source`` naming the layer that gave the
+        factor.  It counts INPUT rows, ``unknown_plot`` ones included, and
+        removes none.  :func:`yield_kg` carries it too.
 
     Notes
     -----
@@ -6797,7 +8226,7 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
     factors = harvest_kg_factors(df, volume_as_mass=volume_as_mass,
                                  min_reports=min_reports,
                                  shipped_factors=shipped_factors,
-                                 unit_kg=unit_kg)
+                                 unit_kg=unit_kg, price_implied=price_implied)
     kg_per_unit = factors['kg_per_unit']
     kg = qty * kg_per_unit
     # GH #1436: use the line total directly so a missing or zero native
@@ -6840,6 +8269,10 @@ def harvest_kg(crop_production, *, volume_as_mass=True, carry_native=False,
         'kg_factor_declared_from']
     res.attrs[SURVEY_KG_BY_WAVE_ATTR] = factors.attrs[SURVEY_KG_BY_WAVE_ATTR]
     res.attrs[SURVEY_KG_OFF_LABEL_ATTR] = factors.attrs[SURVEY_KG_OFF_LABEL_ATTR]
+    res.attrs[KG_USED_OFF_LABEL_ATTR] = factors.attrs[KG_USED_OFF_LABEL_ATTR]
+    res.attrs[KG_CATCH_ALL_ATTR] = factors.attrs[KG_CATCH_ALL_ATTR]
+    if KG_PRICE_IMPLIED_ATTR in factors.attrs:
+        res.attrs[KG_PRICE_IMPLIED_ATTR] = factors.attrs[KG_PRICE_IMPLIED_ATTR]
     if 'derivations' in crop_production.attrs:
         res.attrs['derivations'] = crop_production.attrs['derivations']
     res.attrs['unknown_plot_excluded'] = {
@@ -7028,7 +8461,7 @@ def _area_on_harvest_rounds(pf, area_t):
 def yield_kg(crop_production, plot_features, *, area_col='Area',
              volume_as_mass=True, on='parcel',
              min_reports=SURVEY_MEDIAN_MIN_REPORTS, shipped_factors=None,
-             unit_kg=None, area_t=None):
+             unit_kg=None, area_t=None, price_implied=False):
     """Harvested kilograms per unit plot area (WB ``yield_kg``).
 
     MECHANICAL reduction (GAP 1).  Sums :func:`harvest_kg` and plot area to a
@@ -7068,6 +8501,9 @@ def yield_kg(crop_production, plot_features, *, area_col='Area',
         A ``t`` it does not name stays as it is.  Refused where a target round
         is already on ``plot_features`` or is named twice, either of which would
         sum two rounds' areas.  The output carries the harvest round.
+    price_implied : bool, default False
+        Forwarded to :func:`harvest_kg` (GH #1559); its record is carried on
+        ``attrs['kg_price_implied']`` when on.
     on : {'parcel', 'plot'}, default 'parcel'
         Land grain to join on.
 
@@ -7109,9 +8545,10 @@ def yield_kg(crop_production, plot_features, *, area_col='Area',
         off ``plot_features.AreaUnit``, which describes the source unit.
         For example, Malawi labels GPS readings as ``acres`` and estimates
         according to their recorded or assumed unit.  ``attrs`` carries
-        ``survey_kg_rows_by_wave``, ``survey_kg_off_label`` and ``derivations`` from
-        :func:`harvest_kg`: what the kilograms are, which no ``Yield_kg`` value can say
-        (GH #1436).
+        ``survey_kg_rows_by_wave``, ``survey_kg_off_label``, ``kg_used_off_label``
+        and ``derivations`` from :func:`harvest_kg`: what the kilograms are, which
+        no ``Yield_kg`` value can say (GH #1436).  The counts cover every harvest row
+        passed in, including rows with no matching area, which have no yield.
 
     Notes
     -----
@@ -7132,13 +8569,13 @@ def yield_kg(crop_production, plot_features, *, area_col='Area',
         raise ValueError(
             "yield_kg: country labels must be present on both crop_production "
             "and plot_features, or absent from both")
-    if area_country is not None and pd.isna(area_country).any():
-        raise ValueError("yield_kg: plot_features country labels must be non-null")
+    if area_country is not None and _has_null_or_blank_country(area_country):
+        raise ValueError("yield_kg: plot_features country labels must be non-null and non-blank")
 
     hk = harvest_kg(crop_production, volume_as_mass=volume_as_mass,
                     min_reports=min_reports,
                     shipped_factors=shipped_factors,
-                    unit_kg=unit_kg).reset_index()
+                    unit_kg=unit_kg, price_implied=price_implied).reset_index()
     disclosure = {k: hk.attrs[k] for k in _KG_DISCLOSURE_ATTRS if k in hk.attrs}
     hk_key = _resolve_plot_level(hk.columns)
     if hk_key is None:
@@ -7279,6 +8716,9 @@ def _labor_days_by_source(plot_labor, source=None, *,
     grain ``(t, i)`` by summing ``PersonDays`` across every plot, season, and
     (when ``source`` is None) labor source.
     """
+    if has_country(plot_labor):
+        return per_country(_labor_days_by_source, plot_labor, what='plot_labor',
+                           source=source, days_col=days_col)
     df = plot_labor
     if days_col not in df.columns:
         raise ValueError(f"plot_labor must have a {days_col!r} column")
@@ -7290,6 +8730,79 @@ def _labor_days_by_source(plot_labor, source=None, *,
     out = pd.DataFrame({'_days': days}).dropna()
     group_by = [n for n in ['t', 'i'] if n in out.index.names]
     return out.groupby(group_by)['_days'].sum()
+
+
+class LaborSourceCoverageWarning(UserWarning):
+    """A round in :func:`total_labor_days` has person-days, none of them family.
+
+    Its total then leaves out what is usually most of the work, and the number
+    does not show it.  Fires once per call and changes no value.  Its own
+    class, like :class:`TLUCoverageWarning`, so it can be filtered or promoted
+    (``warnings.simplefilter('error', LaborSourceCoverageWarning)``).
+
+    A frame cut to one source on purpose warns too: for hired days alone use
+    :func:`total_hired_labor_days`.
+
+    Carries ``rounds``, ``{(country, t): (source, ...)}``: the sources that
+    were summed.  ``country`` is None where the frame does not say.
+    """
+
+    def __init__(self, message, *, rounds=None):
+        super().__init__(message)
+        self.rounds = dict(rounds or {})
+
+
+def _rounds_without_family_days(plot_labor):
+    """``{(country, t): (source, ...)}`` for the rounds with no family days.
+
+    A round is a ``(country, t)`` with at least one contribution to a total.
+    Rows with missing grouping keys do not enter that sum. A 0 is an
+    answer (nobody of the family worked), and a missing cell enters no total,
+    so a round whose family cells are all missing is listed.  A frame with no
+    ``source`` level does not say, and lists none.
+    """
+    names = list(plot_labor.index.names or [])
+    if 'source' not in names or 't' not in names:
+        return {}
+    keep = pd.to_numeric(plot_labor['PersonDays'], errors='coerce').notna().to_numpy()
+    # The sum in _labor_days_by_source groups on the t and i levels
+    # present and pandas drops null grouping keys.
+    for key in ('t', 'i'):
+        if key in names:
+            keep = keep & plot_labor.index.get_level_values(key).notna()
+    # Match per_country's precedence, including a country column on a frame
+    # that still has the same (t, i) keys in several countries.
+    index = plot_labor.index[keep]
+    if 'country' in names:
+        origin = index.get_level_values('country')
+    elif 'country' in plot_labor.columns:
+        origin = plot_labor['country'].to_numpy()[keep]
+    else:
+        origin = _one_country(plot_labor)
+        if not pd.api.types.is_scalar(origin) or pd.isna(origin):
+            origin = None
+    cells = pd.DataFrame({'country': origin, 't': index.get_level_values('t'),
+                          'source': index.get_level_values('source')})
+    found = {}
+    for country, t, source in cells.drop_duplicates().itertuples(index=False):
+        found.setdefault((country, t), set()).add(str(source))
+    return {cell: tuple(sorted(sources))
+            for cell, sources in sorted(found.items(), key=str)
+            if 'family' not in sources}
+
+
+def _warn_labor_sources(plot_labor):
+    """Emit :class:`LaborSourceCoverageWarning` where a round has no family days."""
+    rounds = _rounds_without_family_days(plot_labor)
+    if not rounds:
+        return
+    named = ', '.join(
+        f"{f'{country} ' if country is not None else ''}{t} ({', '.join(sources)} only)"
+        for (country, t), sources in rounds.items())
+    warnings.warn(LaborSourceCoverageWarning(
+        f"total_labor_days found no family days in {named}. These totals omit "
+        "family labour. Compare only sources covered in both rounds.",
+        rounds=rounds), stacklevel=3)
 
 
 def total_labor_days(plot_labor):
@@ -7314,12 +8827,29 @@ def total_labor_days(plot_labor):
     WB sums to the *plot* grain (``total_labor_days`` lives on the Plot
     dataset, one row per plot-season); this returns the *household* total.
     Group by plot in the caller (or compare against the WB Plot column
-    summed to HH) to align grains.  Coverage caveat: Uganda 2018-19/2019-20
-    record only hired person-days (no family roster in-repo), so those
-    waves' totals are hired-only — note when comparing to WB, which derives
-    family days from a separate file there.
+    summed to HH) to align grains. Four rounds lack family person-days.
+    Two report hired days alone. In Uganda 2018-19 neither visit's file
+    carries family-labor cells. In Nigeria 2023-24 (``t='2024Q1'``) family
+    time is recorded as days per week, and
+    exchange labour only for plots that also hired (GH #2005).  A household
+    with no hired row is absent there, which does not mean it did no work.
+    GhanaLSS 1987-88 and 1988-89 serve exchange days alone. Section 9 records
+    hired labour as a cost and holds no other person-days.
+    A round with no family days raises :class:`LaborSourceCoverageWarning`,
+    which names it and the sources summed. The values do not change.
+    Uganda 2019-20 family days come
+    from the per-member rosters in ``Data1/Agric/`` (``AGSEC3A_1`` /
+    ``AGSEC3B_1``, GH #2142) and are included.  ``PersonDays`` is summed as
+    served: a value may itself be a member-day sum or a gate zero (its
+    ``Derivation`` key, GH #2142 / #2115); this reduction carries no key.
+
+    In Nigeria, 2010-11 and 2012-13 cover harvest work only. For 2015-16
+    select the ``harvesting`` stage to compare with these rounds. That wave
+    also includes work since planting. In 2018-19 a single question covers
+    all work since the last interview.
     """
     s = _labor_days_by_source(plot_labor, source=None)
+    _warn_labor_sources(plot_labor)
     return s.to_frame('Total_labor_days').sort_index()
 
 
@@ -7612,15 +9142,18 @@ _ORGANIC_INPUT_PATTERN = re.compile(
 # 2026-10-14).  The warning now names it as a gap, as it already named
 # Nigeria's ``Other Inorganic Fertilizer``.
 def is_use_answer_label(label):
-    """True for a ``plot_inputs.input`` label that names a USE ANSWER, not an input.
+    """True for a ``plot_inputs.input`` label naming a group-use question.
 
-    Convention (maintainer decision, 2026-10-22): an ``input`` label ending in
-    ``'?'`` is the survey's own yes/no answer to a use question asked about a
-    GROUP of inputs on the plot -- e.g. Mali's ``'Inorganic Fertilizer?'``
-    (``Applied`` True/False, no ``Quantity``).  It is not an application of
-    any input, so the plot-input transforms skip it before label matching:
-    it contributes no mass, and it is neither a matched nor an unmatched
-    input in :func:`nitrogen_kg`'s tally.
+    By convention (GH #1118), these labels end in ``'?'``. For example,
+    Mali's ``'Inorganic Fertilizer?'`` asks about use on the plot.
+    ``Applied`` is True for yes and False for no. It can be missing, as
+    for an explicit ``Manquant`` in Mali 2014–15. A separate payment can
+    be recorded even when the use answer is missing or negative.
+
+    A question row has no ``Quantity``. Read the individual input rows
+    for any reported amounts applied. Physical totals skip question rows
+    before label matching. :func:`nitrogen_kg` counts them separately
+    as ``use_answer_rows`` in its input tally.
     """
     return str(label).rstrip().endswith('?')
 
@@ -7806,6 +9339,11 @@ def _warn_nitrogen_coverage(tally, total_mass, n_rows, *, row_conversion=None):
             NutrientCoverageWarning, stacklevel=3)
 
 
+def _has_null_or_blank_country(values) -> bool:
+    codes, labels = pd.factorize(values, sort=False)
+    return bool((codes < 0).any() or any(not str(c).strip() for c in labels))
+
+
 def _country_index_for_transform(df, feature):
     """Promote row country without inventing identity from scalar metadata.
 
@@ -7814,8 +9352,8 @@ def _country_index_for_transform(df, feature):
     """
     country = _level_or_column(df, 'country')
     if country is not None:
-        if pd.isna(country).any():
-            raise ValueError(f"{feature} country labels must be non-null; supply "
+        if _has_null_or_blank_country(country):
+            raise ValueError(f"{feature} country labels must be non-null and non-blank; supply "
                              "each row's country or split into country-less frames")
         if 'country' not in df.index.names:
             return df.set_index('country', append=True)
@@ -7840,6 +9378,190 @@ def _plot_input_country_index(df):
     return df
 
 
+#: Why a plot-input line enters no total although no document says its
+#: kilograms are zero (maintainer ruling 2026-12-20, "Flag them, all
+#: countries").  One reason per line, the FIRST that holds, in the order the
+#: transform loses the line: :func:`nitrogen_kg` drops a line with no
+#: nitrogen share before it looks at the mass, then ``.dropna()`` drops a line
+#: whose mass is missing.  ``refused_organic`` and ``no_share`` apply to
+#: :func:`nitrogen_kg` only, and are the two halves of its
+#: ``NutrientCoverageWarning`` (a share refused by policy, GH #867, and a
+#: fertilizer nobody has keyed).  The unit reasons follow the food ladder's
+#: ``none_by_reason`` spellings where they mean the same thing.
+PARTIAL_INPUT_REASONS = ('refused_organic', 'no_share', 'missing_quantity',
+                         'missing_unit', 'currency_unit', 'no_unit_factor')
+
+
+def _json_key(key):
+    """A plot key as a JSON-safe list of plain Python scalars."""
+    key = key if isinstance(key, tuple) else (key,)
+    return [k.item() if isinstance(k, np.generic) else k for k in key]
+
+
+def _partial_plot_record(df, value, qty, *, share=None, tally=None):
+    """Count and name the plots whose plot-input total omits a line (ruling G11).
+
+    REPORT ONLY: it reads what the transform already built and changes no
+    served value.  ``df`` is the transform's input after its own exclusions,
+    row-aligned with ``value`` (the per-line kilograms the transform hands to
+    ``.dropna()``) and ``qty`` (the numeric ``Quantity``).  For
+    :func:`nitrogen_kg`, ``share`` is each line's nitrogen share and ``tally``
+    its label-match tally; for :func:`seed_kg` both are ``None``.
+
+    A line is IN SCOPE when the transform could count it: every seed line, or
+    a fertilizer line -- one with a share, or an unmatched label that
+    :func:`_warn_nitrogen_coverage` names (refused organic, or a fertilizer
+    stem).  Seed, pesticide and other labels outside the nitrogen map are not
+    omissions from a nitrogen total.  An in-scope line is USED when it enters
+    the total.  A line that does not is NIL, not an omission, when the
+    survey or the map says it adds nothing: ``Applied`` is False, its
+    ``Quantity`` is 0, or its share is 0.0 (TSP, potash, ``Other
+    Fertilizer``).  Every other such line is OMITTED, under the first of
+    :data:`PARTIAL_INPUT_REASONS` that holds.  A plot is PARTIAL when it is
+    served and omits a line, and NONE when it omits a line and no line of it
+    is used, so it has no row.  What an omitted line would add is unknown;
+    nothing here estimates it, and it may be nothing: a seed line with no
+    quantity can be a crop on which no seed was used (Uganda's seed lines,
+    see :func:`seed_kg`), so a PARTIAL total is a lower bound only where an
+    omitted line was an application.  The plot key is the transform's own
+    ``group_by``, so a household-grain frame (an EHCVM ``Country`` frame)
+    names households, and a ``Farm-level`` or ``unknown_plot`` key is a
+    plot.  A line with a null key level enters no total (the transform's
+    ``groupby`` drops it) and no plot: it is counted in ``lines_unkeyed``.
+
+    Returns a JSON-safe dict: ``levels`` (the key's level names, the plot
+    level spelled ``plot_id``); ``lines`` (in scope), ``lines_used``,
+    ``lines_nil`` (``not_applied``, ``zero_quantity`` and, for nitrogen,
+    ``zero_share``), ``lines_omitted`` (per reason) and ``lines_unkeyed``,
+    which partition ``lines``; ``plots_served`` (the rows of the result),
+    ``plots_partial``, ``plots_none``, ``households_partial`` and
+    ``households_none``;
+    ``by_wave`` (those four counts and ``lines_omitted`` per ``t``, nested
+    ``{country: {t: ...}}`` where the frame has a country level); and
+    ``partial`` / ``none``, each ``{reason: [key, ...]}`` naming every such
+    plot under each reason it omits a line for, so a plot with two reasons
+    is named twice.
+    """
+    n = len(df)
+    used = np.array(pd.notna(value), dtype=bool)
+    q = _as_float(qty)
+    reasons = dict.fromkeys(PARTIAL_INPUT_REASONS)
+    if share is not None:
+        s = _as_float(share)
+        labels = pd.Series(_level_or_column(df, 'input')).astype(str).to_numpy()
+        refused = sorted(tally['refused_organic_labels'])
+        gaps = sorted(k for k in tally['unmatched_labels']
+                      if k not in tally['refused_organic_labels']
+                      and any(h in k.lower() for h in _FERTILIZER_LABEL_HINTS))
+        unshared = np.isnan(s)
+        reasons['refused_organic'] = unshared & np.isin(labels, refused)
+        reasons['no_share'] = unshared & np.isin(labels, gaps)
+        scope = (~unshared | reasons['refused_organic'] | reasons['no_share'])
+        used &= ~unshared
+        nil = {'not_applied': None, 'zero_quantity': None, 'zero_share': None}
+    else:
+        s = np.ones(n)
+        del reasons['refused_organic'], reasons['no_share']
+        scope = np.ones(n, dtype=bool)
+        nil = {'not_applied': None, 'zero_quantity': None}
+    # A line whose plot key is null enters no total: the transform's
+    # ``groupby`` drops it.  It is counted apart and is no plot's line.
+    plot_level = _resolve_plot_level(df.index.names)
+    group_by = [k for k in ['country', 't', 'i', plot_level]
+                if k is not None and k in df.index.names]
+    keyed = np.asarray(df.index.to_frame(index=False)[group_by].notna()
+                       .all(axis=1), dtype=bool)
+    unkeyed = scope & ~keyed
+    scope = scope & keyed
+    dropped = scope & ~used
+    applied = _level_or_column(df, 'Applied')
+    nil['not_applied'] = dropped & (
+        np.asarray(pd.Series(applied, dtype=object).eq(False), dtype=bool)
+        if applied is not None else False)
+    nil['zero_quantity'] = dropped & ~nil['not_applied'] & (q == 0)
+    if 'zero_share' in nil:
+        nil['zero_share'] = (dropped & ~nil['not_applied']
+                             & ~nil['zero_quantity'] & (s == 0))
+    omitted = dropped & ~np.any(list(nil.values()), axis=0)
+    shared = omitted & ~np.any([reasons.get('refused_organic', False),
+                                reasons.get('no_share', False)], axis=0)
+    has_q = ~np.isnan(q)
+    sentinel = _unit_sentinel_mask(df)
+    currency = _is_currency_denominated(_level_or_column(df, 'u'))
+    for k in ('refused_organic', 'no_share'):
+        if k in reasons:
+            reasons[k] = reasons[k] & omitted
+    reasons['missing_quantity'] = shared & ~has_q
+    reasons['missing_unit'] = shared & has_q & sentinel
+    reasons['currency_unit'] = shared & has_q & ~sentinel & currency
+    reasons['no_unit_factor'] = shared & has_q & ~sentinel & ~currency
+
+    flags = pd.concat([df.index.to_frame(index=False)[group_by],
+                       pd.DataFrame({'_used': used, **reasons})], axis=1)
+    plots = flags[scope].groupby(group_by, dropna=True, sort=True).any()
+    omits = plots[list(reasons)].any(axis=1).to_numpy()
+    served = plots['_used'].to_numpy()
+    partial, none = served & omits, ~served & omits
+    keys = plots.index.to_frame(index=False)
+    hh = [k for k in group_by if k != plot_level]
+
+    def households(mask):
+        if not hh:
+            return int(mask.sum())
+        return int(len(keys.loc[mask, hh].drop_duplicates()))
+
+    def counts(at):
+        p, z = partial & at, none & at
+        return {'plots_partial': int(p.sum()), 'plots_none': int(z.sum()),
+                'households_partial': households(p),
+                'households_none': households(z)}
+
+    record = {
+        'levels': [_PLOT_CANONICAL if k == plot_level else k for k in group_by],
+        'lines': int((scope | unkeyed).sum()),
+        'lines_used': int((used & scope).sum()),
+        'lines_nil': {k: int(v.sum()) for k, v in nil.items()},
+        'lines_omitted': {k: int(v.sum()) for k, v in reasons.items()},
+        'lines_unkeyed': int(unkeyed.sum()),
+        'plots_served': int(served.sum()),
+        **counts(np.ones(len(plots), dtype=bool)),
+    }
+    # Per wave, nested by country where the frame has one, as
+    # ``survey_kg_rows_by_wave`` is.  Plain strings, so ``to_parquet`` works.
+    cells = [k for k in ('country', 't') if k in group_by]
+    by_wave = {}
+    if 't' in cells:
+        line_cell = pd.DataFrame({k: _level_or_column(df, k) for k in cells})
+        for cell, rows in keys.groupby(cells, sort=True).indices.items():
+            cell = cell if isinstance(cell, tuple) else (cell,)
+            at = np.zeros(len(plots), dtype=bool)
+            at[rows] = True
+            here = scope & np.all([line_cell[k].to_numpy() == v
+                                   for k, v in zip(cells, cell)], axis=0)
+            entry = {**counts(at),
+                     'lines_omitted': {k: int((v & here).sum())
+                                       for k, v in reasons.items()}}
+            if len(cell) == 2:
+                by_wave.setdefault(str(cell[0]), {})[str(cell[1])] = entry
+            else:
+                by_wave[str(cell[0])] = entry
+    record['by_wave'] = by_wave
+    # Every plot is named, under each reason it omits a line for.  The lists
+    # are frozen (``sampling._FrozenList``, whose deep copy is itself):
+    # pandas deep-copies ``attrs`` on every propagation, and Uganda's seed
+    # lists (43,750 keys) made a ``reset_index`` of the result 289 ms against
+    # 5 ms while they were plain lists.  A frozen list is still a ``list``:
+    # ``json.dumps`` writes it, so ``to_parquet`` works, and it equals the
+    # plain list a round trip returns.  Built directly rather than through
+    # ``sampling._freeze``, whose per-scalar ``Mapping`` check cost 1.1 s here.
+    from .sampling import _FrozenList
+    for name, mask in (('partial', partial), ('none', none)):
+        record[name] = {k: _FrozenList(
+            _FrozenList(_json_key(x))
+            for x in plots.index[mask & plots[k].to_numpy()]) for k in reasons}
+    return record
+
+
 def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
                 unit_kg=None):
     """Kilograms of nitrogen applied per plot (WB ``nitrogen_kg``).
@@ -7858,7 +9580,14 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
         Override the class→N-share map (lowercased input label → kg N per kg
         product).  Defaults to :data:`_NITROGEN_CONTENT`.
     volume_as_mass : bool, default True
-        Forwarded to the unit→kg conversion.
+        Forwarded to the unit→kg conversion.  The default counts a litre of
+        product as a kilogram (and a millilitre or centilitre in
+        proportion), a specific-gravity-1 approximation, so a liquid
+        fertilizer row enters the total 1:1.  ``False`` removes the volume
+        units from the conversion, and those rows then add no kilograms.
+        The default is kept by ruling (@ligon 2026-12-19, GH #2122 U5 (ii)):
+        Uganda 2019-20 serves 85 fertilizer rows in ``Litre``, and nothing
+        records their density.
     unit_kg : mapping, optional
         Declared unit masses, overriding metric/inferred unit factors.
         Defaults to ``plot_inputs.attrs['unit_kg']``; an explicit empty
@@ -7903,6 +9632,18 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
         enters the total), ``nitrogen_kg`` (their sum), and the assumption's
         ``rule`` / ``basis`` / ``evidence``.  Absent means no row rests on an
         assumed share.
+        ``attrs['nitrogen_partial_plots']`` (always present; ruling
+        2026-12-20, "Flag them, all countries") counts and names the plots
+        whose total omits a fertilizer line: ``Nitrogen_kg`` sums the lines
+        that convert and is served unchanged, so a ``partial`` plot's value
+        is the sum of its other lines, and a ``none`` plot, which omits a
+        line and uses none, has no row (its other lines, if any, are nil:
+        not applied, a zero quantity or a zero share).  See
+        :func:`_partial_plot_record` for the fields; an omitted line is
+        counted under one of :data:`PARTIAL_INPUT_REASONS`, and nothing
+        estimates its mass.  Most omitted lines are organic fertilizer,
+        refused a share by policy (GH #867).  The record is in ``attrs``
+        only; :func:`fertilizer_rate` does not carry it.
 
     Notes
     -----
@@ -8011,6 +9752,7 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
     # GH #1696: rows whose share is an assumption about a mixed bucket are
     # counted here, over the same rows the match tally saw.
     assumed = _assumed_nitrogen_record(inp, n_kg, content)
+    line_n_kg = n_kg
     # Keep only rows with a defined N share (fertilizer rows); seed /
     # pesticide rows map to NaN and drop.
     n_kg = n_kg[n_share.notna()]
@@ -8028,6 +9770,9 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
     # its input has them: every other result keeps exactly its attrs.
     if assumed:
         res.attrs['nitrogen_assumed_share'] = assumed
+    # Ruling G11 (2026-12-20): name the plots whose total omits a line.
+    res.attrs['nitrogen_partial_plots'] = _partial_plot_record(
+        df, line_n_kg, qty, share=n_share, tally=_match_tally)
     _warn_nitrogen_coverage(_match_tally,
                             float(res['Nitrogen_kg'].sum()) if len(res) else 0.0,
                             len(res), row_conversion=(n_share, mass_kg))
@@ -8062,7 +9807,18 @@ def seed_kg(plot_inputs, *, seed_label='Seed', volume_as_mass=True, unit_kg=None
         input carries ``country`` as an index level or column, the index is
         ``(country, t, i, plot_id)``, including for one country or an empty
         result.  Country labels must be non-null; country metadata alone
-        does not add an axis.
+        does not add an axis.  ``attrs['seed_partial_plots']`` (always
+        present) counts and names the plots whose total omits a seed line
+        with no kilograms, as ``attrs['nitrogen_partial_plots']`` does for
+        :func:`nitrogen_kg`. Uganda carries each crop's seed-use answer
+        in ``Applied`` from 2011-12 through 2019-20 (GH #2252). Of 35,871
+        lines without a quantity, 35,075 report No and count as nil.
+        A line with a quantity that converts still contributes to
+        ``Seed_kg``, even beside a No answer. Nigeria records ``Applied``
+        on each retained seed line in 2010Q3, 2012Q3 and 2015Q3.
+        Of 1,855 lines without a quantity, 900 report No and count as
+        nil. The other 955 remain omissions. A ``partial`` total is a
+        lower bound only where an omitted line was an application.
 
     Notes
     -----
@@ -8097,6 +9853,18 @@ def seed_kg(plot_inputs, *, seed_label='Seed', volume_as_mass=True, unit_kg=None
                 if n is not None and n in out.index.names]
     res = out.groupby(group_by).sum()
     res = _canonicalise_plot_level(res, plot_level)
+    # Ruling G11 (2026-12-20): name the plots whose total omits a seed line.
+    # A Malawi Module H acquisition record (``reported_H_component``,
+    # GH #1190) is not an application, so one with no kilograms is not an
+    # omitted line.  None carries a ``Quantity`` today (all 61,287 Malawi H
+    # seed rows, PR #2223 review); one that did would enter the total above,
+    # so it is then a used line, and ``plots_served`` stays the rows served.
+    lines = np.ones(len(seed), dtype=bool)
+    if 'Carrier_role' in seed.columns:
+        lines = (~seed['Carrier_role'].eq('reported_H_component').fillna(False)
+                 ).to_numpy(dtype=bool) | kg.notna().to_numpy(dtype=bool)
+    res.attrs['seed_partial_plots'] = _partial_plot_record(
+        seed[lines], kg[lines], qty[lines])
     return res
 
 
@@ -8269,9 +10037,13 @@ def livestock_engaged(livestock):
     our roster only contains rows for households that own *something*, every
     HH in the output is True — the ``'No'`` households are those *absent*
     from the roster (present elsewhere in the survey).  An analyst recovers
-    the full Yes/No vector by reindexing against the household universe
-    (e.g. ``sample()``) and filling absent HH with False.
+    the full Yes/No vector by reindexing on
+    ``sample.reorder_levels(['t', 'i']).index`` with ``fill_value=False``:
+    ``sample()`` is ``(i, t)``, and pandas matches levels by position, so its
+    own index gives False everywhere.
     """
+    if has_country(livestock):
+        return per_country(livestock_engaged, livestock)
     df = livestock
     group_by = [n for n in ['t', 'i'] if n in (df.index.names or [])]
     if not group_by:
@@ -8319,6 +10091,9 @@ def dependency_ratio(household_roster, *, working_age=(15, 64),
     fractional ``Age`` when DOB is available, so the band test uses ``<`` /
     ``>`` on continuous ages, not integer bins.
     """
+    if has_country(household_roster):
+        return per_country(dependency_ratio, household_roster,
+                           working_age=working_age, age_col=age_col)
     df = household_roster
     col = age_col if age_col in df.columns else age_col.lower()
     if col not in df.columns:
@@ -8437,6 +10212,9 @@ def rcsi(food_coping, *, weights=None):
     missing so much as one of the strategies named in ``weights`` is
     dropped, not imputed.
     """
+    if has_country(food_coping):
+        # Before the battery check: each country fields its own strategies.
+        return per_country(rcsi, food_coping, definitions=('weights',), weights=weights)
     df = food_coping
     names = list(df.index.names or [])
     if 'Strategy' not in names:
@@ -8502,9 +10280,10 @@ def rcsi_phase(rcsi, *, cutoffs=(3, 18, 42)):
     Parameters
     ----------
     rcsi : pd.Series or pd.DataFrame
-        rCSI score(s) -- e.g. the ``rCSI`` column returned by
-        :func:`rcsi` (the frame's single column is used if a DataFrame is
-        passed).
+        rCSI score(s) -- e.g. the ``rCSI`` column returned by :func:`rcsi`.
+        When a DataFrame is passed, any ``country`` axis is validated non-null
+        and skipped; ``'rCSI'`` is selected if present, otherwise the frame
+        must hold a single unambiguous score column.
     cutoffs : (int, int, int), default (3, 18, 42)
         Three ascending cut points splitting the non-negative score line
         into four phases: ``[0, c1]``, ``(c1, c2]``, ``(c2, c3]``,
@@ -8532,8 +10311,21 @@ def rcsi_phase(rcsi, *, cutoffs=(3, 18, 42)):
     intended rather than the gap its test actually produced.
     """
     c1, c2, c3 = cutoffs
+    if has_country(rcsi):
+        country_codes(rcsi, 'rcsi_phase')
     if isinstance(rcsi, pd.DataFrame):
-        values = rcsi.iloc[:, 0]
+        if 'rCSI' in rcsi.columns:
+            values = rcsi['rCSI']
+        else:
+            score_cols = [c for c in rcsi.columns if c != 'country']
+            if not score_cols:
+                raise ValueError("rcsi_phase: DataFrame has no score column")
+            if len(score_cols) > 1:
+                raise ValueError(
+                    f"rcsi_phase: DataFrame has multiple non-country columns {score_cols} "
+                    "and no 'rCSI' column; pass a Series or a single-score DataFrame"
+                )
+            values = rcsi[score_cols[0]]
     else:
         values = rcsi
     values = pd.to_numeric(values, errors='coerce')
@@ -8558,20 +10350,32 @@ def farm_size(plot_features, *, area_col='Area'):
         ``plot_features`` item feature, grain ``(t, i, plot_id, ...)``, with
         a plot area column.
     area_col : str, default 'Area'
-        Area column to sum.
+        Numeric area column to sum.
 
     Returns
     -------
     pd.DataFrame
-        One ``Farm_size`` column indexed by ``(t, i)`` — total area in the
-        ``plot_features.AreaUnit`` (Uganda: hectare-equivalent).
+        One ``Farm_size`` column indexed by ``(t, i)``: the total in the units
+        of ``area_col``.  The default ``Area`` is in hectares in every country
+        (``data_info.yml``), so the default total is in hectares.
 
     Notes
     -----
+    Nothing is converted here and ``AreaUnit`` is not read.  ``AreaUnit``
+    records the survey's ORIGINAL unit, before the conversion to hectares
+    (Tanzania serves hectares beside ``AreaUnit='acres'``), so do not convert
+    the total by it (GH #2277).
+
     WB stores ``farm_size`` repeated per plot on the Plot dataset; this
     returns the HH total once.  Reindex/broadcast to plot grain to compare
-    directly.  Plots with NaN/zero area drop from the sum.
+    directly.  Plots with NaN/zero area drop from the sum, and so do
+    plots given up (``StillHeld`` False), which have no area.  A
+    ``plot_id == 'Farm-level'`` row's area is summed with the plots': it is
+    area the household holds that no plot row carries (Uganda 2018-19, the
+    carried 2015-16 total of parcels whose own rows have none, GH #2126).
     """
+    if has_country(plot_features):
+        return per_country(farm_size, plot_features, area_col=area_col)
     df = plot_features
     if area_col not in df.columns:
         raise ValueError(f"plot_features must have a {area_col!r} column")
@@ -8588,8 +10392,13 @@ def farm_size(plot_features, *, area_col='Area'):
 def nb_plots(plot_features):
     """Number of plots per household (WB ``nb_plots``).
 
-    MECHANICAL reduction (GAP 6 below-the-line).  Counts ``plot_features``
-    rows per household.
+    MECHANICAL reduction (GAP 6 below-the-line).  Counts the distinct
+    ``plot_id`` (or ``plot``) values per household and wave, so a plot
+    described once per season (Tanzania's ``season`` level, GH #2097) counts
+    once (ruling S2-Q10, 2026-12-22).  A row whose plot key is missing is
+    still counted once, as each such row was before; without a plot level
+    the count is of rows.  A plot the household reports it no longer holds
+    (``StillHeld`` False) is not counted (GH #2427).
 
     Parameters
     ----------
@@ -8600,6 +10409,11 @@ def nb_plots(plot_features):
     -------
     pd.DataFrame
         One integer ``Nb_plots`` column indexed by ``(t, i)``.
+        ``attrs['farm_level_excluded']`` is ``{'rows', 'households_lost'}``:
+        the ``plot_id == 'Farm-level'`` rows left out, and the households
+        that had no other row and so have no count.  Where given-up plots
+        were left out, ``attrs['given_up_excluded']`` is
+        ``{'plots', 'households_lost'}``.
 
     Notes
     -----
@@ -8607,13 +10421,80 @@ def nb_plots(plot_features):
     lives implicitly in the Plot table), so for Uganda this is a
     sanity-check on plot multiplicity rather than a column match; other WB
     countries populate ``nb_plots`` directly.
+
+    A ``plot_id == 'Farm-level'`` row is not a plot (``data_info.yml``, the
+    ``plot_id`` sentinels: "a count of plots drops every such row"), so it is
+    not counted.  Uganda 2018-19 serves one per household whose 2015-16 area
+    is carried forward (GH #2126); its parcels are counted on their own rows.
+
+    A household all of whose plots were given up has NO row, not a zero (GH
+    #2427): 100 households in Tanzania 2020-21.  This table never serves a 0,
+    because a household that lists no plot has no ``plot_features`` row to
+    count, so a 0 for these alone would make them differ from every other
+    household without land.  To count both as 0, reindex on
+    ``sample.reorder_levels(['t', 'i']).index``: ``sample()`` is ``(i, t)``, and
+    pandas matches levels by position, so its own index gives 0 everywhere.
+    ``StillHeld`` NA (a new plot, no answer, or a survey that does not ask) is
+    counted.
     """
+    if has_country(plot_features):
+        return per_country(nb_plots, plot_features)
     df = plot_features
-    group_by = [n for n in ['t', 'i'] if n in (df.index.names or [])]
+    names = list(df.index.names or [])
+    group_by = [n for n in ['t', 'i'] if n in names]
     if not group_by:
         raise ValueError("plot_features must have 't' and/or 'i' levels")
-    count = df.groupby(group_by).size()
-    return count.to_frame('Nb_plots').sort_index()
+    farm_key = _resolve_plot_level(names) or _resolve_plot_level(df.columns)
+    farm = (np.zeros(len(df), dtype=bool) if farm_key is None
+            else pd.Series(_level_or_column(df, farm_key)).eq(_PLOT_FARM_LEVEL)
+            .fillna(False).to_numpy(dtype=bool))
+    farm_rows, df = df.loc[farm], df.loc[~farm]
+    plot = next((n for n in _PLOT_LEVELS if n in names), None)
+    gone = _given_up(df, group_by, plot)
+    gone_rows, df = df.loc[gone], df.loc[~gone]
+    if plot is None:
+        count = df.groupby(group_by).size()
+    else:
+        keys = df.index.to_frame(index=False)[group_by + [plot]]
+        unkeyed = keys[plot].isna()
+        count = keys[~unkeyed].drop_duplicates().groupby(group_by).size()
+        if unkeyed.any():
+            count = count.add(keys[unkeyed].groupby(group_by).size(), fill_value=0).astype('int64')
+    lost = farm_rows.groupby(group_by).size().index.difference(count.index)
+    out = count.to_frame('Nb_plots').sort_index()
+    out.attrs['farm_level_excluded'] = {'rows': int(farm.sum()),
+                                        'households_lost': int(len(lost))}
+    if gone.any():
+        lost = gone_rows.groupby(group_by).size().index.difference(count.index)
+        out.attrs['given_up_excluded'] = {
+            'plots': int(len(gone_rows) if plot is None else
+                         len(gone_rows.index.to_frame(index=False)[group_by + [plot]].drop_duplicates())),
+            'households_lost': int(len(lost))}
+    return out
+
+
+def _given_up(plot_features, group_by, plot):
+    """Rows of the plots a household says it no longer holds (GH #2427).
+
+    ``StillHeld`` is recorded on one season's row, so a plot that is False on
+    any row is given up on all of them.  No row where the column is absent.
+    Text (a table saved to CSV and read back) is read as the answer it spells;
+    any other word raises, because it would otherwise count as not given up.
+    """
+    if 'StillHeld' not in plot_features.columns:
+        return np.zeros(len(plot_features), dtype=bool)
+    held = plot_features['StillHeld'].astype('string').str.strip().str.lower()
+    unknown = held[~held.isin(['true', 'false', '1', '0', '1.0', '0.0', '', 'nan', 'none', '<na>'])]
+    if unknown.notna().any():
+        raise ValueError(f"StillHeld has values that are not True, False or missing: "
+                         f"{sorted(unknown.dropna().unique())[:5]}")
+    gone = held.isin(['false', '0', '0.0']).to_numpy(dtype=bool)
+    if plot is None or not gone.any():
+        return gone
+    keys = plot_features.index.to_frame(index=False)[group_by + [plot]]
+    named = keys[plot].notna().to_numpy()
+    whole = pd.MultiIndex.from_frame(keys)
+    return gone | (named & whole.isin(whole[gone & named]))
 
 
 # ---------------------------------------------------------------------------
@@ -8739,8 +10620,9 @@ def gross_crop_revenue(crop_production, *, by=None, value_col='Value_sold'):
 
     A household present in ``crop_production`` that reported no sale at all
     is ABSENT from the output, never 0 -- ``sum(min_count=1)``, the same
-    never-zero-fill rule as :func:`rcsi`.  Reindex against ``sample()`` if
-    you want the non-sellers as explicit zeros.
+    never-zero-fill rule as :func:`rcsi`.  Reindex against
+    ``sample.reorder_levels(['t', 'i']).index`` if you want the non-sellers as
+    explicit zeros (``sample()`` itself is ``(i, t)`` and would match nothing).
     """
     df = _country_index_for_transform(crop_production, 'crop_production')
     if value_col not in df.columns:
@@ -8903,6 +10785,11 @@ def livestock_sales_value(livestock, *, price='reported',
     caller-supplied ``price=`` Series; neither ``'reported'`` nor
     ``'sales_value'`` will resolve.
     """
+    if has_country(livestock):
+        return per_country(livestock_sales_value, livestock,
+                           data=('price',) if isinstance(price, pd.Series) else (),
+                           price=price, price_col=price_col,
+                           sales_value_col=sales_value_col, head_col=head_col)
     df = livestock
     if head_col not in df.columns:
         raise ValueError(
@@ -9198,6 +11085,8 @@ def hdds(food_acquired, *, groups):
     A household with rows but no positive acquisition scores 0; a household
     with no rows at all is absent from the output (never zero-filled).
     """
+    if has_country(food_acquired):
+        return per_country(hdds, food_acquired, definitions=('groups',), groups=groups)
     df = food_acquired
     names = list(df.index.names or [])
     if 'j' in names:
@@ -9289,6 +11178,9 @@ def fcs(food_acquired, *, groups, days, weights=None, cap=7):
     module really is a consumption recall over the whole item list -- see
     :func:`hdds`'s divergence note 2.
     """
+    if has_country(food_acquired):
+        return per_country(fcs, food_acquired, definitions=('groups', 'weights'),
+                           groups=groups, days=days, weights=weights, cap=cap)
     df = food_acquired
     names = list(df.index.names or [])
     w = dict(FCS_WFP_WEIGHTS) if weights is None else dict(weights)
@@ -9373,7 +11265,10 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
           ``Nitrogen_kg_per_ha``.  Where the numerator rests on an assumed
           share (the literal EHCVM DAP catch-all, GH #1696), the result
           carries :func:`nitrogen_kg`'s ``attrs['nitrogen_assumed_share']``
-          as is: it counts the numerator's rows, before the land join.
+          as is: it counts the numerator's rows, before the land join.  It
+          does NOT carry ``attrs['nitrogen_partial_plots']`` (ruling G11):
+          a rate whose numerator omits a fertilizer line is not flagged
+          here; read the record off :func:`nitrogen_kg` itself.
         - ``'product'``: numerator is raw fertilizer PRODUCT kg -- the same
           rows, same unit conversion, N-share forced to 1.0.  Output column
           ``Fertilizer_kg_per_ha``.  Note this covers the INORGANIC
@@ -9390,7 +11285,11 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
     area_col : str, default 'Area'
         Plot-area column in ``plot_features``.
     volume_as_mass : bool, default True
-        Forwarded to the unit->kg conversion.
+        Forwarded to :func:`nitrogen_kg`'s unit->kg conversion.  By default a
+        litre of product counts as a kilogram, so a liquid fertilizer row
+        enters the rate 1:1; ``False`` leaves volume rows out of the
+        numerator.  The default is kept by ruling (@ligon 2026-12-19, GH #2122
+        U5 (ii)); see :func:`nitrogen_kg`.
     on : {'parcel', 'plot'}, default 'parcel'
         Land-key mode to join the two features on. The default mode NAME
         matches :func:`yield_kg` for compatibility with the original Uganda
@@ -9507,9 +11406,9 @@ def fertilizer_rate(plot_inputs, plot_features, *, nutrient='N',
         raise ValueError(
             "fertilizer_rate: country labels must be present on both "
             "plot_inputs and plot_features, or absent from both")
-    if area_country is not None and pd.isna(area_country).any():
+    if area_country is not None and _has_null_or_blank_country(area_country):
         raise ValueError(
-            "fertilizer_rate: plot_features country labels must be non-null")
+            "fertilizer_rate: plot_features country labels must be non-null and non-blank")
 
     if nutrient == 'N':
         num = nitrogen_kg(plot_inputs, volume_as_mass=volume_as_mass)
@@ -9991,12 +11890,14 @@ def _weighted_median(values, weights, keys, lookup_keys=None):
                      index=values.index)
 
 
-def _sold_kg_factors(df, *, volume_as_mass=True, unit_kg=None):
+def _sold_kg_factors(df, *, volume_as_mass=True, unit_kg=None, detail=False):
     """Adapt sold units to the existing resolver without changing input axes.
 
     GH #824; ledger 824-sold-unit-consumer §§2–4. Only actual NA licenses
     harvest fallback. Reported factors are screened against the SOLD label,
     before fallback, and never borrowed from the harvest's ``KgFactor``.
+    With *detail* (GH #2138, Q2138-1) a third item is returned: the per-row
+    frame of :func:`sold_kg_factors`.
     """
     harvest = _level_or_column(df, 'u')
     sold = _level_or_column(df, 'Unit_sold')
@@ -10018,10 +11919,14 @@ def _sold_kg_factors(df, *, volume_as_mass=True, unit_kg=None):
     reported = np.full(len(df), np.nan)
     rejected = np.zeros(len(df), dtype=bool)
     invalid = np.zeros(len(df), dtype=bool)
+    refused = np.full(len(df), np.nan)
+    refused_reason = np.full(len(df), None, dtype=object)
     if 'KgFactor_sold' in df.columns:
         offered = df['KgFactor_sold']
         invalid = offered.notna().to_numpy() & np.isnan(_valid_factor(offered))
         reported, rejected = _screen_reported_factors(work, offered)
+        if detail:
+            refused, refused_reason = _refused_factors(work, offered)
     supplied = ~np.isnan(reported)
 
     work['u'] = harvest
@@ -10050,7 +11955,75 @@ def _sold_kg_factors(df, *, volume_as_mass=True, unit_kg=None):
         'supplied_factor_invalid': int(invalid.sum()),
         'supplied_factor_rejected': int(rejected.sum()),
     }
-    return pd.Series(factor, index=df.index, dtype='float64'), counts
+    series = pd.Series(factor, index=df.index, dtype='float64')
+    if not detail:
+        return series, counts
+    source = np.where(supplied, 'supplied',
+                      np.where(~resolved, 'none',
+                               np.where(absent, 'harvest_fallback', 'sold_unit')))
+    rows = pd.DataFrame(
+        {'kg_per_sold_unit': np.where(resolved, factor, np.nan),
+         'KgFactorSoldSource': source,
+         'kg_sold_supplied': reported,
+         'kg_sold_refused': refused,
+         'kg_sold_refused_reason': refused_reason},
+        index=df.index)
+    return series, counts, rows
+
+
+#: ``attrs`` key of :func:`sold_kg_factors`' refused-candidate record.
+KG_SOLD_REFUSED_ATTR = 'kg_sold_refused'
+
+#: ``KgFactorSoldSource`` values: the four that partition
+#: ``attrs['sold_quantity_conversion']`` of :func:`median_price_valuation`.
+KG_SOLD_FACTOR_SOURCES = ('supplied', 'sold_unit', 'harvest_fallback', 'none')
+
+
+def sold_kg_factors(crop_production, *, volume_as_mass=True, unit_kg=None):
+    """Per-row kg per SOLD unit, its source, and the factor the screen refused.
+
+    The sale side's counterpart of :func:`harvest_kg_factors`' refused
+    columns (GH #2138, Q2138-1, ruling @ligon 2026-12-21: "show a refused
+    sold-side factor per row, as on the harvest side").  It reads exactly the
+    resolver :func:`median_price_valuation` converts ``Quantity_sold`` with
+    (``mode='units'``): a supplied ``KgFactor_sold``, screened against the
+    sale's own ``Unit_sold`` by the reported-factor rules; else the sold
+    unit's factor; else, where ``Unit_sold`` is missing, the harvest ``u``'s.
+    A diagnostic: nothing it returns changes what the valuation serves.
+
+    Returns a frame on *crop_production*'s index:
+
+    ``kg_per_sold_unit``
+        the factor the valuation divides by, NaN where none resolves.
+    ``KgFactorSoldSource``
+        one of :data:`KG_SOLD_FACTOR_SOURCES`; the counts equal
+        ``supplied_factor``, ``sold_unit``, ``harvest_fallback`` and
+        ``unresolved`` of ``attrs['sold_quantity_conversion']``.
+    ``kg_sold_supplied``
+        the supplied factor the screen ACCEPTED, NaN elsewhere.
+    ``kg_sold_refused`` / ``kg_sold_refused_reason``
+        the supplied factor the screen REFUSED and the rule that refused it
+        (:data:`KG_FACTOR_REFUSAL_REASONS`, the first that applies), judged
+        against ``Unit_sold`` exactly as the screen judges; NaN / missing
+        elsewhere.  Shown, never served.
+
+    ``attrs['sold_quantity_conversion']`` is the valuation's own count, and
+    ``attrs['kg_sold_refused']`` is ``{'rows', 'rows_with_quantity',
+    'by_reason', 'by_wave', 'max'}``, where ``rows_with_quantity`` counts a
+    positive ``Quantity_sold`` and ``rows`` equals
+    ``supplied_factor_rejected``.
+    """
+    df = crop_production
+    _, counts, rows = _sold_kg_factors(df, volume_as_mass=volume_as_mass,
+                                       unit_kg=unit_kg, detail=True)
+    sold = pd.DataFrame(
+        {'Quantity': df['Quantity_sold'] if 'Quantity_sold' in df.columns
+         else np.full(len(df), np.nan)}, index=df.index)
+    record = _refused_record(sold, rows['kg_sold_refused_reason'].to_numpy())
+    record['max'] = KG_FACTOR_MAX
+    rows.attrs['sold_quantity_conversion'] = counts
+    rows.attrs[KG_SOLD_REFUSED_ATTR] = record
+    return rows
 
 
 def _donor_item_keys(resolve, names, recipient, donor_keys, usable):
@@ -10093,6 +12066,7 @@ def median_price_valuation(item_df, geo_levels, *,
                            quantity_col='Quantity',
                            item_keys=('j',),
                            pool_waves=False,
+                           pool_countries=False,
                            donor_keys=None,
                            threshold=10,
                            weight_col=None,
@@ -10194,6 +12168,12 @@ def median_price_valuation(item_df, geo_levels, *,
         disabling automatic ``t`` grouping.  A ``t`` named in ``item_keys``
         is still respected: this option never removes a requested key.
         With no ``t`` index level or column, the existing keys are unchanged.
+    pool_countries : bool, default False
+        When ``False`` (default) and *item_df* carries ``country``, stratify
+        every rung (including the national fallback) by ``country``.  When
+        ``True``, keep sub-national ``geo_levels`` scoped within ``country``
+        while allowing the top fallback rung to pool unit prices across
+        countries (for frames already converted to a common currency).
     donor_keys : mapping, optional
         GH #1698 (ruling 2026-12-01).  An explicit, default-off mapping
         ``{item_key: donor_column}``.  A *donor* (a row whose observed price
@@ -10360,6 +12340,8 @@ def median_price_valuation(item_df, geo_levels, *,
     """
     if not isinstance(pool_waves, bool):
         raise TypeError("pool_waves must be a boolean")
+    if not isinstance(pool_countries, bool):
+        raise TypeError("pool_countries must be a boolean")
     if donor_keys is not None:
         if not isinstance(donor_keys, Mapping):
             raise TypeError("donor_keys must be a mapping "
@@ -10368,10 +12350,18 @@ def median_price_valuation(item_df, geo_levels, *,
             if key == 't':
                 raise ValueError("donor_keys cannot substitute the wave key "
                                  "'t'; pool_waves governs wave pooling")
+            if key == 'country':
+                raise ValueError("donor_keys cannot substitute the country: a "
+                                 "price is never another country's")
             if key not in tuple(item_keys):
                 raise ValueError(f"donor_keys key {key!r} is not one of "
                                  f"item_keys {tuple(item_keys)!r}")
+    row_countries = None
+    if has_country(item_df):
+        _, row_countries = country_codes(item_df, 'median_price_valuation')
     df = item_df.copy()
+    if row_countries is not None and len(row_countries) == 1 and 'country' not in df.attrs:
+        df.attrs = {**df.attrs, 'country': row_countries[0]}
 
     def _series(name):
         """Resolve ``name`` to a Series aligned to df.index (level or column)."""
@@ -10390,15 +12380,74 @@ def median_price_valuation(item_df, geo_levels, *,
 
     # Observed sold quantity in kg (the price denominator).
     if kg_qty is not None:
-        sold_kg = pd.to_numeric(kg_qty, errors='coerce').reindex(df.index)
+        if isinstance(kg_qty, pd.Series):
+            kg_num = pd.to_numeric(kg_qty, errors='coerce')
+            kg_idx_names = list(kg_num.index.names or [])
+            if is_pooled(df, 'median_price_valuation') and 'country' not in kg_idx_names:
+                raise ValueError(
+                    "median_price_valuation: kg_qty must carry a 'country' index level "
+                    "when item_df spans multiple countries"
+                )
+            if (
+                'country' in df.columns
+                and 'country' not in (df.index.names or [])
+                and 'country' in kg_idx_names
+            ):
+                target_idx = df.set_index('country', append=True).index
+            else:
+                target_idx = df.index
+            target_names = list(target_idx.names or [])
+            kg_aligned = kg_num
+            if (
+                isinstance(target_idx, pd.MultiIndex)
+                and isinstance(kg_num.index, pd.MultiIndex)
+                and target_names != kg_idx_names
+                and len(set(target_names)) == target_idx.nlevels
+                and len(set(kg_idx_names)) == kg_num.index.nlevels
+                and set(target_names) == set(kg_idx_names)
+            ):
+                kg_aligned = kg_num.reorder_levels(target_names)
+            aligned_names = list(kg_aligned.index.names or [])
+            names_compatible = (
+                aligned_names == target_names
+                or all(n is None for n in aligned_names)
+                or all(n is None for n in target_names)
+            )
+            if names_compatible and kg_aligned.index.equals(target_idx):
+                sold_kg = pd.Series(kg_aligned.to_numpy(dtype='float64'), index=df.index)
+            elif not names_compatible:
+                raise ValueError(
+                    f"median_price_valuation: kg_qty index levels {aligned_names} "
+                    f"do not match item_df index levels {target_names}"
+                )
+            elif target_idx.has_duplicates or kg_aligned.index.has_duplicates:
+                raise ValueError(
+                    "median_price_valuation: kg_qty.index must match item_df.index "
+                    "positionally when duplicate index keys are present"
+                )
+            else:
+                sold_kg = pd.Series(
+                    kg_aligned.reindex(target_idx).to_numpy(dtype='float64'),
+                    index=df.index,
+                )
+        else:
+            kg_arr = pd.to_numeric(pd.Series(kg_qty), errors='coerce')
+            if len(kg_arr) != len(df):
+                raise ValueError(
+                    f"median_price_valuation: kg_qty length ({len(kg_arr)}) does not match "
+                    f"item_df length ({len(df)})"
+                )
+            sold_kg = pd.Series(kg_arr.to_numpy(dtype='float64'), index=df.index)
         conversion = {'mode': 'explicit', 'rows': len(df)}
     else:
         if qty_col not in df.columns:
             raise ValueError(f"item_df must have a {qty_col!r} column "
                              "(or pass kg_qty)")
         sold_native = pd.to_numeric(df[qty_col], errors='coerce')
+        eff_ukg = ({str(c): (v or {}) for c, v in unit_kg.items()}
+                   if is_record(unit_kg) else unit_kg)
         factor, conversion = _sold_kg_factors(
-            df, volume_as_mass=volume_as_mass, unit_kg=unit_kg)
+            df, volume_as_mass=volume_as_mass, unit_kg=eff_ukg)
         sold_kg = sold_native * factor
 
     # Step 1: observed unit price; zero/inf priced rows excluded from the pool.
@@ -10414,6 +12463,10 @@ def median_price_valuation(item_df, geo_levels, *,
     if (not pool_waves and 't' not in effective_item_keys
             and ('t' in (df.index.names or []) or 't' in df.columns)):
         effective_item_keys.insert(0, 't')
+    if has_country(df) and not pool_countries:
+        # A price is one country's by default, whether or not waves are pooled.
+        if 'country' not in effective_item_keys:
+            effective_item_keys.insert(0, 'country')
     item_key_series = [_series(k).astype(str) for k in effective_item_keys]
 
     # Optional survey weight (EPAR's ``[aw=weight]``).  A priced row whose
@@ -10480,7 +12533,12 @@ def median_price_valuation(item_df, geo_levels, *,
     imputed = pd.Series(np.nan, index=df.index, dtype='float64')
     ladder = list(geo_levels) + [None]  # None ⇒ national (no geo grouping)
     for level in ladder:
-        geo = [] if level is None else [_series(level).astype(str)]
+        if level is None:
+            geo = []
+        elif pool_countries and has_country(df) and 'country' not in effective_item_keys:
+            geo = [_series('country').astype(str), _series(level).astype(str)]
+        else:
+            geo = [_series(level).astype(str)]
         keys = geo + item_key_series
         if donor_key_series is None:
             cell_median = _cell_median(keys)
@@ -10522,8 +12580,8 @@ def median_price_valuation(item_df, geo_levels, *,
 
 
 def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
-                n_components=1):
-    """First-principal-component asset index (WB ``ag/hh_asset_index``).
+                n_components=1, pool_countries=False):
+    r"""First-principal-component asset index (WB ``ag/hh_asset_index``).
 
     METHODOLOGY transform (GAP 8).  Reproduces the World Bank
     ``factor d_*, pcf`` + ``predict`` construct (e.g. ETH_ESS1.do:1077-1102):
@@ -10534,10 +12592,12 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
 
     Method (the choice being encoded — documented for review)
     ---------------------------------------------------------
-    Stata's ``factor ..., pcf`` is *principal-component factoring*: the factor
-    loadings are the eigenvectors of the **correlation** matrix, and
-    ``predict`` returns the standardised first-component score.  We reproduce
-    that exactly with scikit-learn:
+    Stata's ``factor ..., pcf`` is *principal-component factoring*: its factor
+    loadings scale the unit eigenvectors of the **correlation** matrix by the
+    square roots of their eigenvalues, and ``predict`` returns a unit-variance
+    score along the leading component.  We project standardised ownership onto
+    the same leading correlation eigenvector with scikit-learn (unwhitened PCA
+    score of variance $\lambda_1$; see Returns and Notes below):
 
       1. Build a household × asset-type binary matrix ``D`` of ownership
          dummies (1 if the HH owns ≥1 of that asset type, else 0).  An asset
@@ -10555,9 +12615,10 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
          non-negatively with the *number of assets owned* — a higher index
          means more assets, the conventional reading.
 
-    The score is per ``(t, i)`` and computed **within each wave ``t``
-    separately** (the WB factors each survey round on its own data), so scores
-    are not comparable in level across waves — only ranks within a wave are.
+    The score is per ``(t, i)`` (or ``(country, t, i)`` when *assets* carries
+    ``country``) and computed **within each wave ``t`` separately** (the WB
+    factors each survey round on its own data), so scores are not comparable in
+    level across waves — only ranks within a wave are.
 
     Parameters
     ----------
@@ -10565,7 +12626,11 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
         The ``assets`` item feature at grain ``(t, i, j)`` where ``j`` is the
         asset type.  Ownership is inferred from whichever signal is present:
         a count/``Quantity`` column (``> 0`` ⇒ owned), else ``value_col`` /
-        ``Value`` (``> 0`` or non-missing ⇒ owned), else mere row presence.
+        ``Value`` (``> 0`` ⇒ owned), else mere row presence.  When *assets*
+        carries ``country``, an all-missing ``Quantity`` or ``Value`` /
+        *value_col* column for a country is treated as absent for that country
+        so pooled ``Feature('assets')`` column unioning does not zero out
+        presence-only countries.
     split : {'hh', 'ag'}, default 'hh'
         Which index the WB builds.
 
@@ -10587,49 +12652,104 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
     n_components : int, default 1
         Number of leading components to return (``1`` = the WB single index).
         ``>1`` returns ``Asset_index_1..n`` for diagnostics.
+    pool_countries : bool, default False
+        When ``False`` (default) and *assets* carries ``country``, factor each
+        ``(country, t)`` cell separately.  When ``True``, factor each wave
+        ``t`` across pooled countries while keeping ``country`` in the output
+        index so colliding ``(t, i)`` households remain distinct.
 
     Returns
     -------
     pd.DataFrame
         One ``Asset_index`` column (or ``Asset_index_1..n``) indexed by
-        ``(t, i)``.  Standardised within wave (mean ≈ 0, sd ≈ 1), matching the
-        WB score whose std is ≈ 1.
+        ``(t, i)`` (or ``(country, t, i)`` when *assets* carries ``country``).
+        Centred within wave (mean ≈ 0; unwhitened PCA first-component score
+        with variance equal to the leading eigenvalue of the correlation
+        matrix, matching the rank ordering of Stata ``factor ..., pcf`` +
+        ``predict``).
 
     Notes
     -----
-    Divergence from WB: scikit-learn's eigen-decomposition and Stata's
-    ``pcf`` agree on the component *direction* up to sign and numerical
-    precision, so the index correlates ~1 with the WB column **in rank**, but
-    absolute values differ by the arbitrary sign (we fix it via the
-    asset-count orientation above) and by tiny scaling/standardisation
-    conventions.  Compare via Spearman rank, not equality.  Households absent
-    from the ``assets`` roster (own nothing of the relevant class) are absent
-    from the result; reindex against the HH universe and fill with the wave
-    minimum if you need them.
+    Divergence from WB: columns are standardised using population standard
+    deviations (``ddof=0``) and projected with deterministic full-SVD PCA.
+    When the leading correlation eigenvalue is strictly simple
+    ($\lambda_1 > \lambda_2$, an identified leading direction) and oriented
+    identically via the asset-count correlation rule above, this unwhitened
+    first-component score (population variance $\lambda_1$) and Stata's
+    ``factor ..., pcf`` + ``predict`` score (unit sample variance, ``ddof=1``)
+    differ within each wave of $n$ households by the constant positive scale
+    factor $\sqrt{\lambda_1 n / (n - 1)}$ (up to floating-point solver
+    precision), so the index agrees **in rank**; compare via within-wave
+    Spearman rank rather than raw level equality.  Households absent from the
+    ``assets`` roster (own nothing of the relevant class) are absent from the
+    result; reindex against the HH universe, in ``(t, i)`` order (``sample()``
+    is ``(i, t)``), and fill with the wave minimum if you need them.
     """
+    if not isinstance(pool_countries, bool):
+        raise TypeError("pool_countries must be a boolean")
+    absent_cols = ('Quantity', 'Value') if value_col is None else ('Quantity', value_col)
+    if has_country(assets) and not pool_countries:
+        out = per_country(asset_index, assets, absent=absent_cols, split=split,
+                          value_col=value_col, ag_items=ag_items,
+                          n_components=n_components,
+                          pool_countries=pool_countries)
+        if out.empty:
+            idx_names = set(assets.index.names or [])
+            want_names = ['country', *[n for n in ('t', 'i') if n in idx_names]]
+            out.index = (
+                pd.MultiIndex.from_arrays(
+                    [pd.Index([], dtype='object') for _ in want_names], names=want_names
+                )
+                if len(want_names) > 1
+                else pd.Index([], dtype='object', name=want_names[0])
+            )
+        return out
     from sklearn.decomposition import PCA  # local import; heavy dep
 
     df = assets
-    names = df.index.names or []
+    c_codes = None
+    c_labels = ()
+    if has_country(df):
+        c_codes, c_labels = country_codes(df, 'asset_index')
+        if 'country' not in (df.index.names or []):
+            df = df.set_index('country', append=True)
+        elif 'country' in df.columns:
+            df = df.drop(columns='country')
+        cur_names = list(df.index.names)
+        if cur_names[0] != 'country':
+            df = df.reorder_levels(['country'] + [n for n in cur_names if n != 'country'])
+    names = list(df.index.names or [])
     if 'j' not in names:
         raise ValueError("assets must have a 'j' (asset type) index level")
     if not ({'t', 'i'} & set(names)):
         raise ValueError("assets must have 't' and/or 'i' index levels")
 
-    # Ownership signal, row-wise.
-    if 'Quantity' in df.columns:
-        owned = pd.to_numeric(df['Quantity'], errors='coerce').fillna(0) > 0
-    else:
+    # Ownership signal, row-wise: preserve the exact single-frame Quantity-first
+    # rule on country-less inputs, and apply per_country's absent=('Quantity', 'Value' / value_col)
+    # drop to each country slice when `country` is present under pool_countries=True.
+    def _owned_signal(sub):
+        if 'Quantity' in sub.columns:
+            return pd.to_numeric(sub['Quantity'], errors='coerce').fillna(0) > 0
         col = value_col
         if col is None:
-            col = 'Value' if 'Value' in df.columns else None
-        if col is not None and col in df.columns:
-            v = pd.to_numeric(df[col], errors='coerce')
-            owned = v.fillna(0) > 0
-        else:
-            # No magnitude column: mere presence ⇒ owned.
-            owned = pd.Series(True, index=df.index)
-    owned = owned.astype(int)
+            col = 'Value' if 'Value' in sub.columns else None
+        if col is not None and col in sub.columns:
+            v = pd.to_numeric(sub[col], errors='coerce')
+            return v.fillna(0) > 0
+        return pd.Series(True, index=sub.index)
+
+    if c_codes is not None:
+        owned_arr = np.zeros(len(df), dtype=int)
+        for k in range(len(c_labels)):
+            pos = np.flatnonzero(c_codes == k)
+            sub = df.iloc[pos]
+            drop_here = [c for c in absent_cols if c in sub.columns and sub[c].isna().all()]
+            if drop_here:
+                sub = sub.drop(columns=drop_here)
+            owned_arr[pos] = _owned_signal(sub).to_numpy(dtype=int)
+        owned = pd.Series(owned_arr, index=df.index)
+    else:
+        owned = _owned_signal(df).astype(int)
 
     # Partition asset types for the ag/hh split.
     j = df.index.get_level_values('j').astype(str)
@@ -10645,37 +12765,104 @@ def asset_index(assets, split='hh', *, value_col=None, ag_items=None,
 
     work = owned.to_frame('_own')
 
-    # Reshape to (t,i) × j ownership matrix, one wave at a time.
-    hh_levels = [n for n in ['t', 'i'] if n in names]
+    # Reshape to ([country,] t, i) × j ownership matrix, one wave at a time.
+    local_hh = [n for n in ['t', 'i'] if n in names]
+    hh_levels = (['country'] + local_hh) if 'country' in names else local_hh
     scores = []
-    for t_val, chunk in work.groupby(level='t'):
+    chunks = work.groupby(level='t', observed=True) if 't' in names else [(None, work)]
+    for _, chunk in chunks:
         wide = (chunk['_own']
-                .groupby(level=[n for n in hh_levels + ['j']])
+                .groupby(level=[n for n in hh_levels + ['j']], observed=True)
                 .max()
                 .unstack('j')
+                .dropna(how='all')
                 .fillna(0))
-        # Drop no-variation columns (Stata factor ignores constants).
+        # Drop no-variation columns (Stata factor ignores constants) and order
+        # both asset-type columns and household rows canonically by type-aware
+        # string keys BEFORE computing means, standard deviations, and full-SVD
+        # PCA so unordered Categoricals, mixed int/str keys (1 vs '1'), or
+        # cross-country row/item orders never alter floating-point summation,
+        # the correlation matrix, SVD subspace basis under tied eigenvalues,
+        # or PCA sign.
         varying = wide.loc[:, wide.nunique() > 1]
         if varying.shape[1] < n_components or varying.shape[0] <= n_components:
             continue
-        # Standardise columns → PCA factors the correlation matrix (pcf).
-        mu = varying.mean()
-        sd = varying.std(ddof=0).replace(0, np.nan)
-        Z = ((varying - mu) / sd).fillna(0)
-        pca = PCA(n_components=n_components)
-        comp = pca.fit_transform(Z.values)
-        # Orient component 1 so more-assets ⇒ higher index.
-        asset_count = varying.sum(axis=1).values
-        if n_components >= 1 and np.corrcoef(comp[:, 0], asset_count)[0, 1] < 0:
-            comp = -comp
+
+        def _pca_axis_key(val):
+            return (str(val), f"{type(val).__module__}.{type(val).__qualname__}", repr(val))
+
+        col_order = [
+            idx
+            for idx, _ in sorted(
+                enumerate(varying.columns),
+                key=lambda p: (_pca_axis_key(p[1]), p[0]),
+            )
+        ]
+        row_order = [
+            idx
+            for idx, _ in sorted(
+                enumerate(varying.index),
+                key=lambda p: (
+                    tuple(_pca_axis_key(x) for x in p[1])
+                    if isinstance(p[1], tuple)
+                    else (_pca_axis_key(p[1]),),
+                    p[0],
+                ),
+            )
+        ]
+        X_canon = np.ascontiguousarray(
+            varying.iloc[row_order, col_order].to_numpy(dtype=float),
+            dtype=float,
+        )
+        # Standardise columns in C-contiguous NumPy memory (avoiding both pandas
+        # CategoricalIndex column re-alignment during subtraction and C- vs
+        # F-contiguous stride differences inside LAPACK dgesdd under tied eigenvalues).
+        mu = X_canon.mean(axis=0)
+        sd = X_canon.std(axis=0, ddof=0)
+        Z_canon = np.divide(
+            X_canon - mu,
+            sd,
+            out=np.zeros_like(X_canon),
+            where=np.isfinite(sd) & (sd > 0),
+        )
+        Z_canon = np.ascontiguousarray(np.where(np.isfinite(Z_canon), Z_canon, 0.0), dtype=float)
+        pca = PCA(n_components=n_components, svd_solver='full')
+        comp_canon = pca.fit_transform(Z_canon)
+        # Orient component 1 so more-assets ⇒ higher index; when correlation with
+        # total asset count is effectively zero (e.g. symmetric anti-correlated
+        # assets), tie-break deterministically on the first non-zero loading of
+        # the canonically sorted asset columns.
+        asset_count = X_canon.sum(axis=1)
+        if n_components >= 1:
+            ac_sd = float(np.std(asset_count, ddof=0))
+            c0_sd = float(np.std(comp_canon[:, 0], ddof=0))
+            corr = (
+                float(np.corrcoef(comp_canon[:, 0], asset_count)[0, 1])
+                if (ac_sd > 0 and c0_sd > 0)
+                else 0.0
+            )
+            if not np.isfinite(corr) or abs(corr) <= 1e-12:
+                nz = np.flatnonzero(np.abs(pca.components_[0]) > 1e-12)
+                if len(nz) and pca.components_[0, nz[0]] < 0:
+                    comp_canon = -comp_canon
+            elif corr < 0:
+                comp_canon = -comp_canon
+        comp = np.empty_like(comp_canon)
+        comp[row_order] = comp_canon
         cols = (['Asset_index'] if n_components == 1
                 else [f'Asset_index_{k+1}' for k in range(n_components)])
         scores.append(pd.DataFrame(comp, index=varying.index, columns=cols))
 
     if not scores:
-        return pd.DataFrame(columns=(['Asset_index'] if n_components == 1
-                                     else [f'Asset_index_{k+1}'
-                                           for k in range(n_components)]))
+        cols = (['Asset_index'] if n_components == 1
+                else [f'Asset_index_{k+1}' for k in range(n_components)])
+        if 'country' in hh_levels:
+            empty_idx = (pd.MultiIndex.from_arrays(
+                [pd.Index([], dtype='object') for _ in hh_levels], names=hh_levels)
+                if len(hh_levels) > 1
+                else pd.Index([], dtype='object', name=hh_levels[0]))
+            return pd.DataFrame(columns=cols, index=empty_idx)
+        return pd.DataFrame(columns=cols)
     return concat(scores).sort_index()
 
 
@@ -10768,7 +12955,8 @@ def anthropometry_zscores(anthropometry, who_reference, *,
     weight_col, height_col : str
         Measurement columns (kg, cm).
     age_col : str, default 'Age_months'
-        Child age in months.
+        Child age in months.  Malawi and Ethiopia serve years x 12 + months;
+        the WB code uses years x 12 there, so its scores differ (GH #2355).
     sex_col : str, default 'Sex'
         Child sex column, values ``male_value`` / ``female_value``.
     male_value, female_value : default 'M' / 'F'
@@ -10793,10 +12981,13 @@ def anthropometry_zscores(anthropometry, who_reference, *,
     interpolation between its tabulated ``x`` points (WHO tables are at
     integer months / 0.1 cm — we interpolate linearly in ``x``, as the WHO
     macro does).  Because the reference is an explicit input, results match
-    the WB exactly when fed the same WHO igrowup tables.  ``bmiz06`` uses
+    the WB exactly when fed the same WHO igrowup tables and the same ages.  The
+    ages differ for Malawi and Ethiopia (see ``age_col``).  ``bmiz06`` uses
     ``BMI = weight / (height/100) ** 2``.
     """
     df = anthropometry
+    if has_country(df):
+        country_codes(df, 'anthropometry_zscores')
     for c in (weight_col, height_col, age_col, sex_col):
         if c not in df.columns:
             raise ValueError(

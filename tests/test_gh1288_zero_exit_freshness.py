@@ -749,7 +749,8 @@ def test_escaping_selected_output_is_not_promoted(model, monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize('rule', [':', '&:'], ids=['multi-target', 'grouped-target'])
-def test_native_invented_make_preserves_companions_and_native_transform(model, monkeypatch, rule):
+def test_native_invented_make_preserves_companions_and_native_transform(fresh_process_fingerprints, model,
+                                                                       monkeypatch, rule):
     """UNRUN native draft: requires a later explicit GNU Make/toy-child grant.
 
     This is deliberately separate from the IO-leaf cohort. Only invented
@@ -1067,7 +1068,8 @@ def test_wave_drop_evidence_survives_and_uses_existing_degraded_healing_policy(m
     assert probes == ['invented-extra.csv']
 
 
-def test_literal_other_native_selected_script_yields_exact_15_25_and_preserves_live_other(model, monkeypatch):
+def test_literal_other_native_selected_script_yields_exact_15_25_and_preserves_live_other(
+        fresh_process_fingerprints, model, monkeypatch):
     """UNRUN native discriminator required by ROOT's availability ruling.
 
     Actual Other API, native wave scripts and native country script run in the

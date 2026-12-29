@@ -1,0 +1,15 @@
+Sampling:
+  '1993':
+    served_strata:
+      holds: geographic-proxy
+      variable: 'newprov (STRATA2.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1993/_/data_info.yml reads newprov (New Province) by hhid in
+        STRATA2.dta. All 8,809 households carry one of the nine province
+        codes as text. The field has no attached value labels.
+      note: >-
+        The same file records 14 values of province. The nine new
+        provinces do not identify the old boundaries and race groups
+        used for weight adjustment.

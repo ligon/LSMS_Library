@@ -208,6 +208,12 @@ class ShocksCopingError(Exception):
     fallback must not read the refusal as absence)."""
 
 
+def private_transfers(df):
+    """Section 6 receipt questions (GH #2276)."""
+    from nigeria_transfers import private_transfers as rule
+    return rule(df)
+
+
 def shocks(df):
     """HowCopedSet from s15aq7_1..4 (``Cope1..4``); HowCoped0..2 present and NA.
 
@@ -247,3 +253,52 @@ def shocks(df):
     out['HowCopedSet'] = pd.array(sets, dtype='string')
     from nigeria_shocks import experienced_shocks
     return experienced_shocks(out, '2018-19')
+
+
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'totcons_pc': ('total', 'per capita', 'year', 'nominal', None),
+        'totcons_adj': ('total', 'per capita', 'year', 'spatially and temporally adjusted', '2018-19'),
+    },
+    'household_size': 'hhsize',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'totcons_pc': {
+        'Basis, Period, Prices': ('variable-label', 'Total cons exp, annual, pc, nominal, 2018-19'),
+    },
+    'totcons_adj': {
+        'Basis, Period, Prices, PriceBase': ('variable-label',
+             'Total cons exp, annual, pc, spatially and temoraly adjusted '
+             '2018-19'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    return _melt_aggregates(df, **_CONSUMPTION)
+
+
+def labor(df):
+    """Section 3 main wage jobs in the two visits (GH #2275)."""
+    from nigeria_employee_pay import labor as rule
+    return rule(df)
+
+
+def food_consumed(df):
+    """Food eaten in seven days, by source (issue 2352).
+
+    The rule lives in ``Nigeria/_/nigeria_food_consumed.py``; imported here, not at
+    module level, for the reason given on ``shocks``.
+    """
+    from nigeria_food_consumed import food_consumed as rule
+    return rule(df)

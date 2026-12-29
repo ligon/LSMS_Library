@@ -1,10 +1,153 @@
 # Metrology
 
 The [guide to prices and international units](../guide/metrology.md)
-introduces the live ladder, the Capéau–Dercon estimator and the two food
-views. To compare two saved results, use the same target DataFrame with
-each fit, or call `Metrology.compare`. The method-specific estimates stay
-separate.
+covers the live ladder, the two food views and two price estimators.
+Both default to a separate price in each observed market and period.
+HCD can also pool prices within periods and include producer sales.
+
+| Specification | `Metrology` method and saved `method` identifier | Unit equivalents |
+| --- | --- | --- |
+| Capéau–Dercon (CD) | `capeau_dercon` | Local by default, with optional fixed sharing scopes |
+| Hierarchical Capéau–Dercon (HCD) | `hierarchical_capeau_dercon` | Partial pooling across nested places and periods |
+
+To compare saved results, pass the same target DataFrame to each fit
+or call `Metrology.compare`.
+
+## Live food inference
+
+`Metrology.ladder(inference="median_price_ratio")` constructs a live
+provider. See [choosing a back-up estimator](../guide/metrology.md#choose-a-back-up-estimator)
+for the selectors and examples. Its `as_default()` context manager
+supports nesting. Passing a provider explicitly overrides the context.
+A pinned `Metrology` result always serves its own reports.
+
+`ladder.apply(food, *, country=None, unit_kg=None, no_kg=None, serve_waves=None, allow_inferred=True)`
+annotates an in-memory native frame for one country. It uses the supplied
+waves for estimation and slices by `serve_waves` afterward. If `t`
+or `u` is a column, the ladder moves it into the index for estimation
+and returns the reports with their original columns and index. Pass any
+country declarations and vetoes with the frame. The Country and Feature
+interfaces supply them automatically. The country name defaults to
+`food.attrs["country"]` when present. For a pooled frame with a
+`country` column or index level, use the Feature provider instead.
+
+The optional `"published"` step uses an explicitly matched schedule
+for positive counts. The [current match](../guide/metrology.md#borrow-a-published-weight)
+uses Malawi's 2010–11 table for 2004–05. Country and Feature reads
+look up the household's `Region` in `sample` for the target wave.
+For a standalone frame, include `Region` as a column or index level,
+or pass the `Country` object as `country=` for the sample lookup.
+Missing geography leaves a gap. The returned `iu_source` is `borrowed`,
+`iu_rung` is `published/2010-11` and `Quantity_iu_se` is missing.
+The reader never adds a borrowed weight to an estimator's inputs.
+`allow_inferred=False` disables this step along with all other back-ups.
+
+A callable takes one DataFrame. It receives the usable mass reports
+with their original keys, columns for any supplied hierarchy and
+screened amounts. Currency in an index moves to a column. Repeated
+keys get a temporary positional level. A returned Series must keep
+the exact index and order and provide positive finite kg per unit or
+missing values. The reader multiplies the factor by the count.
+A returned fit must contain the same `food_acquired` acquisition rows,
+including their original columns and values. If a bill or a field that
+determines donor eligibility disappears, fit the model again.
+The reader uses its kg `price_equivalent` and propagates any
+`equivalent_se_log` to the amount. Direct Series predictions have
+unknown uncertainty. Both appear as `price_equivalent` in `iu_source`.
+The next estimator handles missing predictions. Invalid outputs and
+model errors fail the country read.
+
+An all-wave ratio can be available even without a local price. A live
+ladder therefore supplies quantities and provenance and has no saved
+catalogue or fit ID. For prices, use the fitted estimators directly.
+
+## Spatial prices and validation
+
+The following optional arguments to `Metrology.hierarchical_capeau_dercon`
+are illustrated in the [guide](../guide/metrology.md#pooling-prices-within-periods).
+
+| Argument | Meaning |
+| --- | --- |
+| `price_penalties` | `None` keeps prices free. Supply a positive scalar or one vector below country through market for a fixed schedule. In a vector, `None` omits that increment. Nest vectors to tune. |
+| `price_criterion` | Default `"metric_prices"` for one log error per held-out metric purchase. Choose `"masked_prices"` for one per masked cell. |
+| `price_loss` | Same choices as `loss`, which it inherits by default. |
+| `price_targets` | Optional additional cells when pooling. Supply a DataFrame of unique complete `PRICE_KEY` columns plus the intermediate `hierarchy` columns. Use `lot=1` and string labels for every other field. Use `period=t` with the default period. The same market must have one stable path in a country. |
+| `validation_quantities` | Required with `criterion="physical_quantities"`. Use an aligned Series of independent kg or L totals per purchase to tune unit penalties. Missing measurements and defined metric sizes are skipped. |
+
+For pooled prices, each block in `manifest["options"]["selection"]` has
+the unit decision and a nested `price_selection`. Each is zero-based.
+For a grid of price schedules, `price_selection["unit_choices"]` records
+the unit candidate chosen on each price fold's training groups. Read
+`price_n` as the number of local reports at this stage and `price_anchor_n`
+as the number of metric reports supporting the component. Requests add
+no evidence. They affect the catalogue, leaving the source reports intact.
+
+## Adding producer sales
+
+`Metrology.hierarchical_capeau_dercon` accepts an optional `sales` frame
+and `sale_targets` crosswalk. See the [worked example](../guide/metrology.md#using-producer-sales-with-hcd).
+Use a unique, named crop index including `t`, `i`, the crop (`j` or
+`crop`) and the chosen market. Include each transaction once.
+Both frames need the same geography definitions. Use the retail food
+stage. Sales have stage `producer`.
+
+For a sales-only CD fit use `Metrology.capeau_dercon_sales`. Joint HCD
+uses the same rule for attaching the sale role. Supply `Quantity_sold`
+and `Value_sold`. A positive answer to either records a sale. The fit
+counts and skips sales with incomplete keys. Both amounts must be
+positive to train. A missing `Unit_sold` can take the harvest row's
+`u` when it names a usable unit. The report preserves `Unit_sold` as
+recorded and marks the source in `u_source`. The crosswalk still has
+to identify the package. Harvest quantities and survey kilogram totals
+stay out of the fit.
+
+Pass a common country and currency as for purchases, or supply them in
+each source. If food uses a currency Series, include `currency` in the
+sale data.
+
+Index `sale_targets` identically to `sales`, including row order.
+
+| Field | Use |
+| --- | --- |
+| `good`, `form`, `u` | Required. Assign the food item label, comparable form and native package explicitly. A missing match excludes the row. The mapping cannot change a stated size or assign a metric definition to an unknown package. |
+| `period` | Required if the food period is a Series. Otherwise defaults to the supplied common period or the wave. |
+| `unit` | Required only when the food unit is a Series. With scalar `unit` both use that dimension. With `unit=None` infer the dimension of local packages from unambiguous eligible stated sizes across both roles within country, good, form and currency. |
+| `eligible`, `holdout` | Optional nonmissing booleans. The first replaces the crop donor screen for training only. A holdout on either side, even on an unsold harvest, excludes the whole dependency group before tuning. |
+| `group` | Required only with custom food `groups`. Use the same global labels. The default groups by country and household across waves. |
+
+Inspect `manifest["options"]["sale_reports"]` for sale counts, unit
+sources, incomplete keys and sale provenance when available. The argument
+`eligible` controls purchase training, independently of `sale_targets.eligible`.
+The flag `validate_non_donors=True` admits flagged reports from either
+role for holdout checks. Only purchases contribute to tuning.
+Joint fits match whole numeric identifiers across integer and floating
+columns. Text labels retain their spelling. With default groups, a numeric
+household ID and a text ID that would become the same label in one country
+raise an error, even on a flagged unsold harvest. Use consistent types in
+both sources or give explicit dependency groups.
+
+If `good` or `form` is missing, the sale has no matched package. An
+unmatched litre sale can stay in the crop table for a kilogram fit.
+Its report retains `Unit_sold` and `u_source`, and its holdout flag
+still applies. A matched litre package requires a litre target.
+
+`sale_gap` defaults to `"separate"` with sales. Use `"constant"` or one
+`(space, time)` penalty pair to estimate a gap. The grid in `penalties`
+tunes unit effects on **purchase** targets. The validation groups'
+sales are excluded from the fold too. Each entry of
+`manifest["options"]["selection"]` records the training counts
+`purchases` and `sales` and a `gap` dictionary. Its `status` is
+`separate`, `estimated` or `unidentified` (separate-price fallback).
+`mixed_cells` counts training cells with both stages. `log_gap` gives
+the common producer-minus-retail log coefficient when estimated.
+For a varying gap, subtract fitted log retail from log producer prices
+to recover the local gap where both are available.
+
+`price_n` and `native_n` count direct reports at that stage. Shared
+package counts and component anchors can include both stages.
+`measurements("crop_production", role="sale")` returns the sale fields
+and annotations at the original grain. The bound food views include acquisitions only.
+A saved fit contains both sets of reports.
 
 ## Supplying results from another method
 
@@ -132,6 +275,8 @@ survey data. Keep the file and its copies in appropriate private storage.
       members:
         - ladder
         - capeau_dercon
+        - capeau_dercon_sales
+        - hierarchical_capeau_dercon
         - from_tables
         - save
         - open

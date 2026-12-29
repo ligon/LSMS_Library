@@ -163,3 +163,64 @@ def test_empty_wave_selection_retains_original_route(survey, monkeypatch):
         survey.load([])
     assert caught.value is error
     assert not survey.cache.exists()
+
+
+@pytest.mark.parametrize("missing_repo", [False, True])
+def test_repeating_proven_unwired_request_never_implies_cache_failure(survey, missing_repo):
+    _unwire(survey)
+    if missing_repo:
+        survey.no_repo()
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        for _ in range(3):
+            with pytest.raises(RuntimeError, match="no configured wave source or country builder"):
+                survey.load()
+    assert not [w for w in seen if issubclass(w.category, C.CacheRebuildWarning)]
+    assert not survey.cache.exists()
+    assert not survey.reads and not survey.getters
+    assert not any(entry[:2] == (NAME, 'facts') for entry in C._REBUILD_HISTORY)
+
+
+def test_a_real_configured_failure_still_reports_a_repeat(survey):
+    survey.fault = "hook"
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        for _ in range(2):
+            with pytest.raises(AttributeError, match="synthetic hook defect"):
+                survey.load()
+    reasons = [w.message.reason for w in seen if issubclass(w.category, C.CacheRebuildWarning)]
+    assert reasons == ["repeat: no parquet"]
+    assert not survey.cache.exists()
+
+
+def test_reporting_does_not_consume_an_uncertain_builder_probe(survey, monkeypatch):
+    _unwire(survey)
+    probes = []
+
+    def transient(country, table):
+        assert table == "facts"
+        probes.append(table)
+        return None if len(probes) == 1 else False
+
+    monkeypatch.setattr(C.Country, "_probe_country_builder", transient)
+    _stop_original_work(monkeypatch, OriginalRoute("first probe was uncertain"))
+    with pytest.raises(OriginalRoute, match="first probe was uncertain"):
+        survey.load()
+    assert probes == ["facts"]
+
+
+def test_singleton_stage_repeat_still_reports_cache_miss(survey, monkeypatch):
+    _unwire(survey)
+    stage = SimpleNamespace(stage_ref='invented:materialize@facts')
+    monkeypatch.setattr(C, '_load_materialize_stage_map', lambda root: {(NAME, BAD, 'facts'): stage})
+    monkeypatch.setattr(C.Country, '_resolve_materialize_stages', ORIGINAL_RESOLVE)
+    survey.no_repo()
+    _stop_original_work(monkeypatch, OriginalRoute("partial stage"))
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        for _ in range(2):
+            with pytest.raises(OriginalRoute, match="partial stage"):
+                survey.load()
+    assert [w.message.reason for w in seen if issubclass(w.category, C.CacheRebuildWarning)] == [
+        "repeat: no parquet"
+    ]

@@ -1,0 +1,82 @@
+|  Code | Preferred Label                                | Aggregate Label                    |
+|   201 | Men's Clothing                                 | Clothing and Footwear              |
+|   202 | Women's Clothing                               | Clothing and Footwear              |
+|   203 | Children's Clothing                            | Clothing and Footwear              |
+|   204 | Other Clothing and Clothing Materials          | Clothing and Footwear              |
+|   205 | Tailoring and Materials                        | Clothing and Footwear              |
+|   206 | Men's Footwear                                 | Clothing and Footwear              |
+|   207 | Women's Footwear                               | Clothing and Footwear              |
+|   208 | Children's Footwear                            | Clothing and Footwear              |
+|   209 | Other Footwear and Repairs                     | Clothing and Footwear              |
+|   301 | Furniture                                      | Furniture and Furnishings          |
+|   302 | Carpets, Mats, etc                             | Furniture and Furnishings          |
+|   303 | Curtains, Bed Sheets, etc                      | Furniture and Furnishings          |
+|   304 | Mattresses                                     | Furniture and Furnishings          |
+|   305 | Blankets                                       | Furniture and Furnishings          |
+|   306 | Other Furnishings and Repairs                  | Furniture and Furnishings          |
+|   401 | Electrical Appliances (Irons, Kettles, etc)    | Household Appliances and Equipment |
+|   402 | Charcoal and Kerosene Stoves                   | Household Appliances and Equipment |
+|   403 | Electronic Equipment (TV, Radio Cassette, etc) | Household Appliances and Equipment |
+|   404 | Bicycles                                       | Household Appliances and Equipment |
+|   405 | Radio                                          | Household Appliances and Equipment |
+|   406 | Motor Vehicles                                 | Household Appliances and Equipment |
+|   407 | Motorcycles                                    | Household Appliances and Equipment |
+|   408 | Computers                                      | Household Appliances and Equipment |
+|   409 | Phone Handsets                                 | Household Appliances and Equipment |
+|   410 | Other Equipment and Repairs                    | Household Appliances and Equipment |
+|   411 | Jewelry, Watches, etc                          | Household Appliances and Equipment |
+|   501 | Plastic Basins                                 | Utensils                           |
+|   502 | Plastic Plates and Tumblers                    | Utensils                           |
+|   503 | Jerry Cans and Plastic Buckets                 | Utensils                           |
+|   504 | Enamel and Metal Utensils                      | Utensils                           |
+|   505 | Switches, Plugs, Cables, etc                   | Utensils                           |
+|   506 | Other Utensils and Repairs                     | Utensils                           |
+|   600 | Travel to and From School                      | Education                          |
+|   601 | School Fees Including PTA                      | Education                          |
+|   602 | Boarding and Lodging                           | Education                          |
+|   603 | School Uniform                                 | Education                          |
+|   604 | Books and School Supplies                      | Education                          |
+|   605 | Other Educational Expenses                     | Education                          |
+|   606 | Education Expenses, Not Itemised               | Education                          |
+|   607 | Travel to and From School                      | Education                          |
+|   701 | Household Functions                            | Other Services                     |
+|   702 | Insurance Premiums                             | Other Services                     |
+|   703 | Other Services                                 | Other Services                     |
+|  2011 | Men's Clothing, New                            | Clothing and Footwear              |
+|  2012 | Men's Clothing, Second Hand                    | Clothing and Footwear              |
+|  2021 | Women's Clothing, New                          | Clothing and Footwear              |
+|  2022 | Women's Clothing, Second Hand                  | Clothing and Footwear              |
+|  2031 | Children's Clothing, New                       | Clothing and Footwear              |
+|  2032 | Children's Clothing, Second Hand               | Clothing and Footwear              |
+|  2041 | Other Clothing and Clothing Materials          | Clothing and Footwear              |
+|  3011 | Furniture                                      | Furniture and Furnishings          |
+|  3021 | Carpets, Mats, etc                             | Furniture and Furnishings          |
+|  3031 | Bed Sheets                                     | Furniture and Furnishings          |
+|  3032 | Curtains, etc                                  | Furniture and Furnishings          |
+|  3042 | Mattresses                                     | Furniture and Furnishings          |
+|  3062 | Other Furnishings and Repairs                  | Furniture and Furnishings          |
+|  4012 | Home Theatres, DVD and CD Players              | Household Appliances and Equipment |
+|  4021 | Electric and Gas Cookers                       | Household Appliances and Equipment |
+|  4031 | Flash Disks, CDs                               | Household Appliances and Equipment |
+|  4091 | Phone Handsets, Fixed                          | Household Appliances and Equipment |
+|  4092 | Phone Handsets, Mobile                         | Household Appliances and Equipment |
+|  5501 | Plastic Basins                                 | Utensils                           |
+|  5502 | Plastic Plates and Tumblers                    | Utensils                           |
+|  5503 | Jerry Cans and Plastic Buckets                 | Utensils                           |
+|  5504 | Enamel and Metal Utensils                      | Utensils                           |
+|  5505 | Switches, Plugs, Cables, etc                   | Utensils                           |
+|  5506 | Other Utensils and Repairs                     | Utensils                           |
+|  6011 | School Fees                                    | Education                          |
+|  6012 | Registration Fees                              | Education                          |
+|  6013 | Exam Fees                                      | Education                          |
+|  6021 | Boarding and Lodging                           | Education                          |
+|  6031 | School Uniform                                 | Education                          |
+|  6041 | Books and School Supplies                      | Education                          |
+|  6051 | Other Educational Expenses                     | Education                          |
+|  6052 | Day Care                                       | Education                          |
+|  7021 | Insurance, Health                              | Other Services                     |
+|  7022 | Insurance, Third Party                         | Other Services                     |
+|  7023 | Insurance, Education                           | Other Services                     |
+|  7024 | Insurance, Funeral                             | Other Services                     |
+| 55041 | Spoons, Knives, Forks                          | Utensils                           |
+| 55042 | Saucepans and Cooking Pots                     | Utensils                           |

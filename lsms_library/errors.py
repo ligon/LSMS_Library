@@ -6,6 +6,10 @@ import it without a circular reference.
 from __future__ import annotations
 
 
+class NumeraireUnavailableWarning(UserWarning):
+    """A requested conversion found no monetary columns to convert."""
+
+
 class CrosswalkFormatError(RuntimeError):
     """A present crosswalk JSON cannot safely represent its identifier maps."""
 
@@ -195,6 +199,20 @@ class WaveWorkerError(Exception):
     def __init__(self, message, original_type=None):
         super().__init__(message)
         self.original_type = original_type
+
+
+class LostWaveError(Exception):
+    """A rebuild left a requested, declared wave without a result (GH #1748).
+
+    A successful empty wave counts as a result. A missing file does not.
+    Keep this distinct from the exceptions used for optional build fallbacks.
+    """
+
+    def __init__(self, message, country=None, table=None, waves=()):
+        super().__init__(message)
+        self.country = country
+        self.table = table
+        self.waves = tuple(waves)
 
 
 class FoodExpenditureCoverageWarning(UserWarning):

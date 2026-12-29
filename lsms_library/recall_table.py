@@ -34,21 +34,21 @@ def recall(country: str | list[str] | None = None,
     recorded_only : bool, default False
         Drop cells nobody has looked at.  **Off by default on purpose** -- the
         blank rows are the work queue, and a table that hides them reads as
-        though the corpus were fully documented.  Roughly half of it is not.
+        though the corpus were fully documented.
 
     Notes
     -----
     ``total_exposure_days`` is ``recall_days * n_asks`` and is null wherever
     either is unknown.  ``n_asks`` counts ASKS, not interviewer visits.
     ``n_asks_by_column`` (a ``{column: n}`` dict, else null) names a flow
-    column asked a different number of times -- Burkina Faso 2014's
+    column with different coverage in the released files -- Burkina Faso 2014's
     ``{'Quantity': 1}`` against ``n_asks`` 4 -- whose exposure is then
     ``recall_days * n``, not ``total_exposure_days``.  A cell
     with ``within_wave_variation`` set carries no numbers at all -- its window
     genuinely differs inside the wave, and one value would misreport it.
 
-    Read ``basis`` before using a number: only a minority of stated windows are
-    questionnaire-grade, and ``config-comment`` means a maintainer asserted it.
+    Check ``basis`` before using a number. A ``questionnaire`` record cites
+    the instrument. A ``config-comment`` record cites a maintainer's assertion.
     """
     if country is None:
         names = list(_countries())

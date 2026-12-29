@@ -195,6 +195,12 @@ def inputs_c8_unrecorded_size_drop(wave):
 SHOCK_YEAR = {'0. 2022': 2022, '1. 2023': 2023, '2. 2024': 2024}
 
 
+def private_transfers(df):
+    """Sections 1E and 11 receipt questions (GH #2276)."""
+    from nigeria_transfers import private_transfers as rule
+    return rule(df)
+
+
 def shocks(df):
     """W5 shocks: Year and the two effects decoded, then the GH #1917 rule.
 
@@ -222,3 +228,51 @@ def shocks(df):
             out[col] = pd.array([decode(v, SCREEN, col, '2023-24')
                                  for v in out[col].astype(object)], dtype='boolean')
     return experienced_shocks(out, '2023-24')
+
+
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'totcons_adj': ('total', 'per capita', 'year', 'spatially and temporally adjusted', '2023'),
+    },
+    'household_size': 'hhsize',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'totcons_adj': {
+        'Basis, Period, PriceBase': ('variable-label',
+             'Total cons exp, annual, pc, 2023 prices, spatio-temporal '
+             'adjustment within surve[y; cut at 80 characters]'),
+        'Prices': ('variable-label',
+             'the same label; reg_def_mean is the "Spatial price deflator, '
+             'average of two visits"'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    return _melt_aggregates(df, **_CONSUMPTION)
+
+
+def labor(df):
+    """Section 4A main jobs in the two visits (GH #2275)."""
+    from nigeria_employee_pay import labor as rule
+    return rule(df)
+
+
+def food_consumed(df):
+    """Food eaten in seven days, by source (issue 2352).
+
+    The rule lives in ``Nigeria/_/nigeria_food_consumed.py``; imported here, not at
+    module level, for the reason given on ``shocks``.
+    """
+    from nigeria_food_consumed import food_consumed as rule
+    return rule(df)

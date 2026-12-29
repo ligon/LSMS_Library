@@ -16,15 +16,24 @@ from lsms_library import local_tools
 from lsms_library.countries.Nigeria._ import nigeria
 from lsms_library.paths import countries_root
 from tests.test_gh1537_aggregate_diagnosis import (
-    curation, prices, relabel, GH587_SEMOVITA_ROW, gh587_semovita, gh587_semovita_cell,
-    r16_ogbono_cell)
-from lsms_library.country import LabelPassThroughError, LabelPassThroughWarning
+    curation as frozen_curation, prices, relabel, GH587_SEMOVITA_ROW, gh587_semovita, gh587_semovita_cell,
+    gh2360_price_items, gh2374_other_crop, r16_ogbono_cell)
+from lsms_library.country import (
+    LabelAmbiguousError, LabelPassThroughError, LabelPassThroughWarning,
+)
 
 
 ORG = countries_root() / 'Nigeria/_/categorical_mapping.org'
 QUARTERS = ('2010Q3', '2011Q1', '2012Q3', '2013Q1',
             '2015Q3', '2016Q1', '2018Q3', '2019Q1')
 W5 = ('2023Q3', '2024Q1')
+AMBIGUOUS_RICE = ('2011Q1', '2013Q1', '2016Q1', '2019Q1')
+
+
+@pytest.fixture
+def curation(frozen_curation):
+    """The frozen table with GH #2360's four price-list items and GH #2374's crop codes."""
+    return gh2374_other_crop(gh2360_price_items(frozen_curation))
 
 
 def test_actual_parsers_only_add_two_label_rows(curation):
@@ -41,6 +50,9 @@ def test_actual_parsers_only_add_two_label_rows(curation):
     assert len(one) == len(curation) + 4
     # GH #2000 appends two codebooks. The four label-only rows still
     # carry no item assignments in either new visit.
+    # GH #2325 adds the opt-in Demand Label, checked in its own test.
+    demand = one.pop('Demand Label')
+    assert demand.astype('string').str.strip().fillna('').ne('').all()
     assert list(one.columns) == [*curation.columns, *W5]
     assert one.iloc[-4:][list(W5)].isna().all().all()
     # Empty numeric cells promote Code to float; every old numeric code is
@@ -197,10 +209,36 @@ def test_actual_candidate_labels_preserve_price_grain_payload_and_map_pepper(cur
     assert_frame_equal(candidate, table_before)
 
 
-def test_other_label_routes_do_not_gain_blank_target_mappings(curation):
+@pytest.mark.parametrize('labels', AMBIGUOUS_RICE)
+def test_harvest_rice_reversal_has_the_same_ambiguity(curation, labels):
+    """Both crosswalks refuse the same four raw targets for Rice--local."""
     candidate = local_tools.df_from_orgfile(ORG, name='harmonize_food')
     frame = prices(['Groundnuts', 'Maize (shelled)', 'Pepper', 'Rice--local', None])
+    reports = []
+    for table in (curation, candidate):
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')
+            with pytest.raises(LabelAmbiguousError) as exc:
+                relabel(frame, {'harmonize_food': table}, labels)
+        reports.append(exc.value.report)
+    assert reports[0] == reports[1]
+    report = reports[0]
+    assert report['labels'] == labels
+    assert report['rows'] == report['n_ambiguous'] == 1
+    assert set(report['ambiguous']) == {'Rice--local'}
+    assert set(report['ambiguous']['Rice--local']['targets']) == {
+        'Rice--local', 'Rice', 'Unshelled Rice(Paddy)', 'Shelled Rice(Milled)',
+    }
+
+
+def test_other_label_routes_do_not_gain_blank_target_mappings(curation):
+    candidate = local_tools.df_from_orgfile(ORG, name='harmonize_food')
     for labels in (*QUARTERS, 'Original', 'Code'):
+        # Check the remaining foods even on waves where rice would stop the call.
+        items = ['Groundnuts', 'Maize (shelled)', 'Pepper']
+        if labels not in AMBIGUOUS_RICE:
+            items.append('Rice--local')
+        frame = prices([*items, None])
         outcomes = []
         for table in (curation, candidate):
             with warnings.catch_warnings(record=True) as caught:

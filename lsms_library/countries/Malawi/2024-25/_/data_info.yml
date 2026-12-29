@@ -32,6 +32,22 @@ individual_education:
             _education_ihs6_key: case_id
 
 
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key for these households.
+# IHS cross-section only: no aggregate is released for the IHPS households.
+consumption:
+    file: Cross_Sectional/ihs6_consumptionaggregates.dta
+    idxvars:
+        i:
+            - case_id
+            - mapping: cs_i
+    myvars:
+        expagg: expagg
+        rexpagg: rexpagg
+        exp_cat01: exp_cat01
+        rexp_cat01: rexp_cat01
+        hhsize: hhsize
+
 housing:
     # The cover defines which Panel rows are copies of the IHS6 interviews.
     # Declare it here so a cover change invalidates the housing parquet.
@@ -166,11 +182,10 @@ sample:
             # is 2013-14's `stratum` EA for EA.  Not through the `district`
             # mapping below.  IHS6 households, the 815 refreshment interviews
             # included (served on their IHS6 rows), keep the IHS6 district.
-            # One spelling (ruling @ligon 2026-12-12, "regularize spellings of
-            # strata"): mapping.py's `ihps_stratum_spelling` serves the six in
-            # 2013-14's spelling ('North_Urban' -> 'North - Urban'), one to one
-            # (51 of 51 retained EAs), and refuses any other label.
-            strata: [strata, {mapping: ihps_stratum_spelling}]
+            # GH #1577 (2026-12-27). Each named formatter checks the Panel
+            # spelling before the country table maps it to 2013-14's label.
+            # Read both through that lookup before moving the shared rows.
+            strata: [strata, {mappings: ['strata', 'Alternate Spelling', 'Preferred Label']}]
             # GH #1577 ruling B (c) (@ligon 2026-12-12): the same recorded
             # six-class stratum, in the same spelling, on all 2,763 IHPS 2024
             # households; the hook moves the 815 refreshment households' onto
@@ -178,7 +193,7 @@ sample:
             # stays the IHS6 district.  Here and not in myvars: the IHS6 cover
             # has a `strata` variable of its own, so a myvars entry would read
             # it on every IHS6 row.  A recorded value, not a derivation.
-            ihps_strata: [strata, {mapping: ihps_stratum_spelling}]
+            ihps_strata: [strata, {mappings: ['strata', 'Alternate Spelling', 'Preferred Label']}]
     idxvars:
         i:
             - case_id
@@ -226,23 +241,85 @@ cluster_features:
         Rural: reside
 
 
-interview_date:
-    # Each cover records one ISO interview date. IHPS consumption_date is
-    # a different question, not a second interview visit.
+private_transfers:
+    # Stack donors and gifts. Joining P and O would multiply answers (GH #2276).
     file:
-        - Cross_Sectional/hh_mod_a_filt.dta
-        - Panel/hh_mod_a_filt_24.dta:
-            i: y5_hhid
+        - Cross_Sectional/hh_mod_p.dta
+        - Panel/hh_mod_p_24.dta: {i: y5_hhid}
+        - Cross_Sectional/hh_mod_o.dta
+        - Panel/hh_mod_o_24.dta: {i: y5_hhid}
+    # The cover determines which panel interviews are also in IHS6.
+    panel_cover: {file: Panel/hh_mod_a_filt_24.dta}
+    # Check the main beneficiary against the roster for each sample.
+    roster_ihs: {file: Cross_Sectional/hh_mod_b.dta}
+    roster_ihps: {file: Panel/hh_mod_b_24.dta}
+    converted_categoricals: false
     idxvars:
-        i:
-            - case_id
-            - mapping: cs_i
+        i: [case_id, {mapping: cs_i}]
     myvars:
-        int_t:
-            datetime: interviewDate
-            calendar: gregorian
-            format: '%Y-%m-%d'
-            resolution: day
+        p0a: hh_p0a
+        p01: hh_p01
+        p01_1: hh_p01_1
+        p02: hh_p02
+        p03a: hh_p03a
+        p03b: hh_p03b
+        p03c: hh_p03c
+        p03_1: hh_p03_1
+        p03_2: hh_p03_2
+        p03_3: hh_p03_3
+        o0a: hh_o0a
+        o0b: hh_o0b
+        o07a: hh_o07a
+        o11: hh_o11
+        o12: hh_o12
+        o13: hh_o13
+        o14: hh_o14
+        o14_2: hh_o14_2
+        o14_3: hh_o14_3
+        o14_4a: hh_o14_4a
+        o15: hh_o15
+        o16: hh_o16
+        o17: hh_o17
+
+
+interview_date:
+    # Each cover records one ISO interview date.
+    # food_date (GH #2234) is the date the release gives for collecting the
+    # food module: Module G's start date and time, which the IHPS cover repeats
+    # as consumption_date. It is not a second interview visit.
+    dfs: [cover, food_module]
+    merge_on: [i]
+    merge_how: left
+    output_inputs:
+        FoodInterviewDate: [food_date]
+    final_index: [t, i]
+    cover:
+        file:
+            - Cross_Sectional/hh_mod_a_filt.dta
+            - Panel/hh_mod_a_filt_24.dta:
+                i: y5_hhid
+        idxvars:
+            i:
+                - case_id
+                - mapping: cs_i
+        myvars:
+            int_t:
+                datetime: interviewDate
+                calendar: gregorian
+                format: '%Y-%m-%d'
+                resolution: day
+    food_module:
+        file:
+            - Cross_Sectional/hh_mod_meta.dta
+            - Panel/hh_mod_a_filt_24.dta:
+                i: y5_hhid
+                food_date: consumption_date
+        idxvars:
+            i:
+                - case_id
+                - mapping: cs_i
+        myvars:
+            food_date: moduleG_start_date
 
 
 panel_ids:
@@ -253,6 +330,134 @@ panel_ids:
         i: y5_hhid
     myvars:
         previous_i: y4_hhid
+
+
+employment_screens:
+    # Join the native roster and work section on current member lines.
+    dfs: [roster_keys, work_questions]
+    merge_on: [i, pid]
+    merge_how: outer
+    final_index: [t, i, pid]
+    # Same 815 refreshment interviews as in the IHS6 roster.
+    panel_cover: {file: Panel/hh_mod_a_filt_24.dta}
+    roster_keys:
+        file:
+            - Cross_Sectional/hh_mod_b.dta
+            - Panel/hh_mod_b_24.dta:
+                i: y5_hhid
+                pid: id_code
+                _roster_member: id_code
+                MW_hhmember: hhmember
+        converted_categoricals: false
+        idxvars:
+            i: [case_id, {mapping: cs_i}]
+            pid: PID
+        myvars:
+            _roster_member: PID
+            MW_hh_b05a: hh_b05a
+    work_questions:
+        file:
+            - Cross_Sectional/hh_mod_e.dta
+            - Panel/hh_mod_e_24.dta:
+                i: y5_hhid
+                pid: id_code
+                _section_member: id_code
+        converted_categoricals: false
+        idxvars:
+            i: [case_id, {mapping: cs_i}]
+            pid: PID
+        myvars:
+            _section_member: PID
+            MW_hh_e03: hh_e03
+            MW_hh_e06_1a: hh_e06_1a
+            MW_hh_e06_1b: hh_e06_1b
+            MW_hh_e06_1c: hh_e06_1c
+            MW_hh_e06_2: hh_e06_2
+            MW_hh_e06_3: hh_e06_3
+            MW_hh_e06_4: hh_e06_4
+            MW_hh_e06_5: hh_e06_5
+            MW_hh_e06_6: hh_e06_6
+            MW_hh_e06_8a: hh_e06_8a
+            MW_hh_e06_8b: hh_e06_8b
+            MW_hh_e07a: hh_e07a
+            MW_hh_e07a_1: hh_e07a_1
+            MW_hh_e07b: hh_e07b
+            MW_hh_e07c: hh_e07c
+            MW_hh_e08: hh_e08
+            MW_hh_e09: hh_e09
+            MW_hh_e10: hh_e10
+            MW_hh_e11: hh_e11
+            MW_hh_e12: hh_e12
+            MW_hh_e13_1a: hh_e13_1a
+            MW_hh_e13_1b: hh_e13_1b
+            MW_hh_e14: hh_e14
+            MW_hh_e15: hh_e15
+            MW_hh_e15_1: hh_e15_1
+            MW_hh_e15_2: hh_e15_2
+            MW_hh_e15_3: hh_e15_3
+            MW_hh_e15_4: hh_e15_4
+            MW_hh_e17_1: hh_e17_1
+            MW_hh_e17_2: hh_e17_2
+            MW_hh_e17_3: hh_e17_3
+            MW_hh_e17_4: hh_e17_4
+            MW_hh_e17_5: hh_e17_5
+            MW_hh_e17_6: hh_e17_6
+            MW_hh_e17_7: hh_e17_7
+            MW_hh_e17_8: hh_e17_8
+            MW_hh_e17_9: hh_e17_9
+            MW_hh_e17_10: hh_e17_10
+            MW_hh_e29: hh_e29
+            MW_hh_e32: hh_e32
+            MW_hh_e43: hh_e43
+            MW_hh_e60: hh_e60
+            MW_hh_e66: hh_e66
+            MW_hh_e67: hh_e67
+            MW_hh_e68: hh_e68
+            MW_hh_e70: hh_e70
+            MW_hh_e71: hh_e71
+
+labor:
+    # Annual wage jobs and their payment periods (GH #2275).
+    file:
+        - Cross_Sectional/hh_mod_e.dta
+        - Panel/hh_mod_e_24.dta: {i: y5_hhid, pid: id_code}
+    # The cover determines which panel interviews are also in IHS6.
+    panel_cover: {file: Panel/hh_mod_a_filt_24.dta}
+    converted_categoricals: false
+    idxvars:
+        i: [case_id, {mapping: cs_i}]
+        pid: PID
+    myvars:
+        e06_4: hh_e06_4
+        e19b: hh_e19b
+        e20b: hh_e20b
+        e21: hh_e21
+        e22: hh_e22
+        e23: hh_e23
+        e24: hh_e24
+        e24_1: hh_e24_1
+        e25: hh_e25
+        e26a: hh_e26a
+        e26b: hh_e26b
+        e27: hh_e27
+        e28a: hh_e28a
+        e28b: hh_e28b
+        e29: hh_e29
+        e32: hh_e32
+        e33b: hh_e33_code
+        e34b: hh_e34_code
+        e35: hh_e35
+        e36: hh_e36
+        e37: hh_e37
+        e38: hh_e38
+        e38_1: hh_e38_1
+        e39: hh_e39
+        e40a: hh_e40a
+        e40b: hh_e40b
+        e41: hh_e41
+        e42a: hh_e42a
+        e42b: hh_e42b
+        e43: hh_e43
 
 
 household_roster:

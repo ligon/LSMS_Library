@@ -4,9 +4,10 @@ Cloned from Niger/2018-19/_/people_last7days.py but SELF-CONTAINED: the
 EHCVM 7-day reducer and the (t, i, pid) finish tail are inlined here so
 this script does not import the niger module.
 
-Two source files:
+Three source files:
   s04_me_gnb2018.dta — the 7-day employment module (participation dummies).
   s01_me_gnb2018.dta — the individual roster (age for working_age).
+  s00_me_gnb2018.dta — the visit date, for an age computed from a birth date.
 Merged on (grappe, menage, s01q00a) — the same person key household_roster
 uses.  Grain (t, i, pid); pid = s01q00a; i = EHCVM composite via the
 Guinea-Bissau helper (grappe + '0' + zero-padded menage, NO 'E_' prefix).
@@ -18,12 +19,17 @@ the WB 7-day industry section code, so farm_hrs / SB_hrs / wage_hrs and
 Industry are NA (declared for cross-wave schema parity).  No categorical
 tables are needed: the dummies are integer-coded (1=yes / 2=no) and age is
 numeric, so the Portuguese value labels are irrelevant (loaded
-convert_categoricals=False).
+convert_categoricals=False), except the month of birth, which the roster's own
+``Age`` reads by name.
+
+working_age uses the roster's own age (mapping.roster_age).  Until 2026-12-23 it used
+2018 minus the birth year where no age was stated.
 """
 import pandas as pd
 
 import lsms_library.local_tools as tools
 from lsms_library.local_tools import get_dataframe, to_parquet
+from mapping import Age, roster_age
 
 
 def i(value):
@@ -49,27 +55,20 @@ def _yn_bool(series, yes=1, no=2):
     return out
 
 
-def people_last7days_ehcvm(s04, s01, t, pid_col='s01q00a', age_col='s01q04a',
-                           dob_year_col='s01q03c', survey_year=None):
+def people_last7days_ehcvm(s04, s01, t, pid_col='s01q00a'):
     """Build people_last7days for the EHCVM wave from its s04 (7-day dummies)
-    and s01 (roster age) modules.  working_age = Age >= 6, with Age preferring
-    reported years (s01q04a) else survey_year - birth_year (s01q03c)."""
+    and s01 (roster age) modules.  working_age = Age >= 6, on the roster's
+    age (`age`)."""
     key = ['grappe', 'menage', pid_col]
-    roster_cols = [age_col, dob_year_col]
     merged = s04[key + ['s04q06', 's04q07', 's04q08']].merge(
-        s01[key + roster_cols], on=key, how='left')
+        s01[key + ['age']], on=key, how='left')
 
     hh = merged.apply(lambda r: i(pd.Series([r['grappe'], r['menage']],
                                             index=['grappe', 'menage'])),
                       axis=1)
     pid = merged[pid_col].apply(tools.format_id)
 
-    age = pd.to_numeric(merged[age_col], errors='coerce')
-    if survey_year is not None:
-        birth = pd.to_numeric(merged[dob_year_col], errors='coerce')
-        birth = birth.where((birth >= 1900) & (birth <= survey_year), pd.NA)
-        age_from_dob = survey_year - birth
-        age = age.where(age.notna(), age_from_dob)
+    age = merged['age']
     working_age = (age >= 6)
     working_age = working_age.where(age.notna(), pd.NA)
 
@@ -135,9 +134,16 @@ def _finish_people_last7days(df, t):
 
 
 s04 = get_dataframe('../Data/s04_me_gnb2018.dta', convert_categoricals=False)
-s01 = get_dataframe('../Data/s01_me_gnb2018.dta', convert_categoricals=False)
+# With its labels, as household_roster reads it: `Age` takes the month by name.
+s01 = get_dataframe('../Data/s01_me_gnb2018.dta')
+s00 = get_dataframe('../Data/s00_me_gnb2018.dta', convert_categoricals=False)
 
-df = people_last7days_ehcvm(s04, s01, '2018-19', survey_year=2018)
+HOUSEHOLD = ['grappe', 'menage']
+s01 = s01.merge(s00[HOUSEHOLD + ['s00q23a']], on=HOUSEHOLD, how='left', validate='many_to_one')
+s01['age'] = [roster_age(*Age(pd.Series(person)), visited) for *person, visited in zip(
+    s01['s01q04a'], s01['s01q03a'], s01['s01q03b'], s01['s01q03c'], s01['s00q23a'])]
+
+df = people_last7days_ehcvm(s04, s01, '2018-19')
 df = _finish_people_last7days(df, '2018-19')
 
 assert len(df) > 0, 'people_last7days 2018-19 produced no rows'

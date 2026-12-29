@@ -1,0 +1,27 @@
+# Curated missing-value code decisions (GH #1983): tiers B and C only.
+# Tier A (a code whose own value label names nonresponse) is generated into
+# missing_codes_tier_a.yml and never written here.  Schema and refusals:
+# lsms_library/missing_codes.py (load_decisions).  `file` is relative to this
+# country directory; `codes` are exact stored values, never ranges.
+# derivation_inputs read the stored values (missing_codes.native).
+decisions:
+  # LSMS 2007 durables, s28 "How old is the item (years)?" (the piece most
+  # recently acquired): 99 is missing (maintainer ruling 2026-12-22 on the
+  # asset ages of the #1983 queue: check each, decode 99 where it is a code).
+  # CONTENTS.org, 2026-12-22 entry.
+  - file: 2007/Data/m2_durables.dta
+    variable: s28
+    codes: [99]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-22 on the asset ages of the #1983 tier-B queue: check each, decode 99 where it is a code (an isolated maximum, a label or questionnaire wording), keep it where it is plausible in a continuum"
+      - kind: field-maximum
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 104: assets.Age 2007, 99 on 5 of 48,060 served cells (column maximum 99, next below 60); no cell from 61 to 98"
+      - kind: documentation
+        locator: "all five lines carry s30 = 99,999, which the file labels as don't know (tier A, meaning unknown, decoded); the items are two video recorders (item maximum below 97: 31), a satellite dish (30), a combined refrigerator-freezer (43) and a stove (50)"
+      - kind: questionnaire
+        locator: "Serbia/2007/Documentation/srb07hhqe.pdf, module 2, durable goods: S28 'How old is the item (years)?', the piece most recently acquired; no code is printed"
+      - kind: documentation
+        locator: "Serbia/_/CONTENTS.org, '2026-12-22 -- Asset age 99 decoded (GH #2161)'"

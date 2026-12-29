@@ -55,6 +55,7 @@ study	sample	round	wave	section	reference	candidate_key	raw_rows	complete	distin
 1050	Original	2	2010-11	9	other	y2_hhid zaocode ag09_02_3 ag09_03	4713	4712	4700	12	1	2168	2168	4712	5432
 1050	Original	2	2010-11	filter	other	y2_hhid	3924	3924	3924	0	0	3924	3924	3924	4239
 1050	Original	2	2010-11	hh_cover	other	y2_hhid	3924	3924	3924	0	0	3924	3924	3924	4239
+1050	Original	2	2010-11	hh_filters	other	y2_hhid	3924	3924	3924	0	0	3924	3924	3924	4239
 1050	Original	2	2010-11	hh_geo	other	y2_hhid	3917	3917	3917	0	0	3917	3917	3917	4235
 1050	Original	2	2010-11	hh_geo_alt	other	y2_hhid	3924	3924	3924	0	0	3924	3924	3924	4239
 1050	Original	2	2010-11	hh_roster	other	y2_hhid indidy2	20559	20559	20559	0	0	3924	3924	20559	29174
@@ -85,6 +86,7 @@ study	sample	round	wave	section	reference	candidate_key	raw_rows	complete	distin
 2252	Original	3	2012-13	cover	other	y3_hhid	5010	5010	5010	0	0	5010	5008	5008	4986
 2252	Original	3	2012-13	filter	other	y3_hhid	4845	4845	4845	0	0	4845	4837	4837	4855
 2252	Original	3	2012-13	hh_cover	other	y3_hhid	5010	5010	5010	0	0	5010	5008	5008	4986
+2252	Original	3	2012-13	hh_filters	other	y3_hhid	5010	5010	5010	0	0	5010	5008	5008	4986
 2252	Original	3	2012-13	hh_geo	other	y3_hhid	4988	4988	4988	0	0	4988	4986	4986	4975
 2252	Original	3	2012-13	hh_roster	other	y3_hhid indidy3	25412	25412	25412	0	0	5010	5008	25405	30726
 2252	Original	3	2012-13	network	other	y3_hhid agnr_id	8372	7980	7980	0	392	2941	2940	7977	8652
@@ -109,6 +111,7 @@ study	sample	round	wave	section	reference	candidate_key	raw_rows	complete	distin
 2862	Refresh	4	2014-15	cover	other	y4_hhid	3352	3352	3352	0	0	3352	3352	3352	0
 2862	Refresh	4	2014-15	filter	other	y4_hhid	3352	3352	3352	0	0	3352	3352	3352	0
 2862	Refresh	4	2014-15	hh_cover	other	y4_hhid	3352	3352	3352	0	0	3352	3352	3352	0
+2862	Refresh	4	2014-15	hh_filters	other	y4_hhid	3352	3352	3352	0	0	3352	3352	3352	0
 2862	Refresh	4	2014-15	hh_roster	other	y4_hhid indidy4	16285	16285	16285	0	0	3352	3352	16285	0
 2862	Refresh	4	2014-15	network	other	y4_hhid agnr_id	7212	5792	5792	0	1420	1932	1932	5792	0
 3455	Extended	4	2014-15	1	other	y4_hhid indidy4	3726	3364	3364	0	362	627	627	3364	2903

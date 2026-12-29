@@ -32,10 +32,14 @@ ORIGINAL_ACCESS_HELPERS = {
 
 
 @pytest.fixture(autouse=True)
-def restore_original_access_helpers(model, monkeypatch):
+def restore_original_access_helpers(model, monkeypatch, fresh_process_fingerprints):
     # The original model installs IO stubs. Restore owned function identity
     # before any test body/producer installation/seed/fingerprint computation.
     # External provider stubs and the actual-operation guard remain unchanged.
+    # GH #1966: these tests grade keys a real make child stamps against keys
+    # this process computes, so they start from fresh fingerprint memos.  The
+    # fixture follows `model` in the signature, so it clears after the stubs
+    # `model` installs and before any test computes a key.
     for name, original in ORIGINAL_ACCESS_HELPERS.items():
         monkeypatch.setattr(L, name, original)
     assert all(getattr(L, name) is original

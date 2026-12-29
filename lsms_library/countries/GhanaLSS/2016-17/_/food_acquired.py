@@ -329,8 +329,8 @@ def build(num9b, num8h, cat8h):
     # .coder/ledger/ghanalss-produced-qp.md.
     #
     # Stamped AFTER the uniqueness assert (CLAUDE.md "Derived Values", step 3:
-    # core SUMs the additive measures and re-derives Price, so a string must not
-    # reach the .sum()), and ONLY where BOTH factors exist -- a produced row
+    # core SUMs the additive measures and blanks a summed row's Price, so a
+    # string must not reach the .sum()), and ONLY where BOTH factors exist -- a produced row
     # missing either keeps Expenditure NaN and carries NO key, so the labelled
     # rows are exactly the computed ones.
     _prod = (df.index.get_level_values('s') == 'produced')

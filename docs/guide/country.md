@@ -54,14 +54,120 @@ In a kilogram mode (`food_quantities()`, `food_prices()`, and `food_prices(units
 
 The same holds for the cluster identity `v` on household tables. `v` is joined from the country's `sample()` for **every** wave, whatever `waves=` names. So on a cold cache, a request such as `Country('Nigeria').food_coping(waves=['2011Q1'])` builds every wave's `sample` and needs every wave's cover-page sources. If one of those sources is unavailable, the request fails, even though the requested wave is complete. This was kept as the design on 2026-12-01 (GH #1897).
 
+A survey round can lack a column its country table **requires**. When a
+successful read returns rows, that column is served with its declared type
+and missing values. For example, `Country('Panama').sample(waves=['1997'])`
+includes an empty `weight` column, just like the 1997 rows in the pooled
+table. A `NullReadWarning` identifies it. With `LSMS_READ_STRICT=1` this
+raises `NullReadError`. `Feature` keeps these required columns even if
+every selected value is missing.
+
+An explicit `assets(labels='Aggregate')` request sums only the supplied
+`Value` measure. A nonempty result missing that required column still
+raises `KeyError`. If the column is present but a group has no reported
+values, its total stays missing.
+
+Strict reads also check the tables a calculation uses. For example,
+valuing food at median prices can reveal a missing field in a cluster
+table. An error in a related table, such as the all-wave `sample()`
+that supplies `v`, can surface first.
+
+With `LSMS_READ_STRICT=1`,
+`ll.Country("CotedIvoire").cluster_features(waves=["1985-86"])`
+raises `NullReadError`. The released files lack coordinates and it is
+unclear whether the survey asked for them.
+`ll.Country("Uganda").cluster_features(waves=["2019-20"])`
+returns both coordinate columns with missing values. The questionnaire
+asked for coordinates and the release omitted them. Malawi's 2024–25
+cross-section has the same documented gap. Its 2004–05 forms omitted
+the question.
+
+For a script to omit a required column, its country must list the affected
+rounds and the reason in `_/absent_columns.yml`. An unlisted omission
+still fails the script schema check. A listed column that gains values
+keeps them and triggers `AbsentColumnArrivedWarning`. A failed build or
+missing wave output cannot be repaired by listing columns here.
+
+Niger's 2011–12 and 2014–15 forms did not ask about soil fertility.
+The plot table keeps the empty `SoilFertility` column in its usual
+position, including when you request only these rounds. The 2014–15
+release also omitted the cluster coordinates. In `_/absent_columns.yml`,
+`status` and `evidence` document these exceptions to the all-missing
+check. Strict reads still check the later waves, and the library warns
+if values appear where an exception is recorded.
+
+This leaves **optional** columns alone. A read confined to a wave that
+never supplied one can omit it. A pooled script cache without a record of
+the wave's columns, or a read with `assume_cache_fresh=True`, can still
+include an empty optional column supplied by a different wave.
+
 ### Adding a Market Index
 
-For demand-system estimation, add a region-level market identifier:
+For demand estimation, `market='Region'` adds an index level `m`.
 
 ```python
 food = uga.food_expenditures(market='Region')
-# Index now includes level `m` derived from cluster_features
 ```
+
+On a household table, the library uses the household's `sample.Region`
+first. If that label is missing, it looks up `cluster_features.Region`
+for the same wave and cluster. A cluster table uses the cluster label
+directly. For interview residence, check the household’s recorded
+location where the survey provides it.
+
+The meaning of `Region` can change within a country. In Côte d’Ivoire,
+`sample(market="Region")` uses five urban and rural domains in 1985–89
+and 33 administrative areas in 2018–19 and 2021–22. See
+[Reading Region and District by wave](feature.md#reading-region-and-district-by-wave)
+for the source fields, grouping examples and the case where a cluster
+label differs from a household’s answer.
+
+### Which asset ages need review?
+
+The surveys ask for years of possession or the age of the item. Some
+answers resemble a calendar year. Others are much larger. To inspect the
+reports alongside the quantities and amounts, use the optional check on
+an item-level table.
+
+```python
+import lsms_library as ll
+from lsms_library.diagnostics import suspect_asset_ages
+
+items = ll.Country("Malawi").assets()
+review = suspect_asset_ages(items, country="Malawi")
+
+pooled = ll.Feature("assets")(["Malawi", "Niger", "Togo"])
+review = suspect_asset_ages(pooled)
+counts = review.groupby(["country", "t", "AgeFlag"], observed=True).size()
+```
+
+For items with positive quantity, `AgeFlag` separates `possible_calendar_year`
+(1900 through 2024) from `above_2024`. Only the four rounds below have been
+reviewed. An empty result for another round says nothing about its ages.
+The check preserves every selected row, including repeated item keys.
+It leaves the source table and ordinary reads unchanged.
+
+| Survey | Possible calendar year | Above 2024 |
+|---|---:|---:|
+| Malawi 2019–20 | 0 | 1 |
+| Malawi 2024–25 | 2 | 18 |
+| Niger 2018–19 | 1 | 0 |
+| Togo 2021–22 | 1 | 0 |
+
+Four of the six flagged Malawi panel entries in 2024–25 also appear in the
+cross-section and count once. The reports do not establish the acquisition
+year. Subtracting these numbers from the interview year would assume a
+meaning that the forms cannot confirm.
+
+Malawi's resale and purchase fields have a separate missing-value rule
+([#2161](https://github.com/ligon/LSMS_Library/issues/2161)). The reader
+treats 40 resale amounts of 999,999 in 2004–05 and 2010–11 as inferred
+missing, along with five purchases of 999,999 or 9,999,999 in 2010–11.
+The same rule covers one purchase of 9,999 in 2016–17 and three resale
+amounts of 9,999 in 2019–20. The early fields can store
+larger values. The survey documentation does not establish a ceiling or
+a code for nonresponse in these fields. To examine the original answers,
+use the [native survey files](#native-survey-files).
 
 ## Accessing a Single Wave
 
@@ -219,6 +325,26 @@ Some tables are computed automatically from others:
 
 You call them the same way -- the derivation is transparent.
 
+`household_characteristics` leaves out a member whose age is unknown: that
+person is in no age group and not in `log HSize`, so the groups still add up to
+the household size. An `UnknownAgeWarning` gives the number by wave, and
+`df.attrs['unknown_age_members']` holds it for the waves concerned, also
+through `Feature`. Without the key, nobody was left out for want of an age,
+unless a warning said that the count could not run. A member with an age and no
+sex is also left out, and is not counted here: 1,302 people in 8 countries, 1,264
+of them in EthiopiaRHS. To set aside the households with a member of unknown age:
+
+```python
+from lsms_library.unknown_age_audit import unknown_age_reports
+hc = ll.Country('Nigeria').household_characteristics()
+incomplete = {(h['t'], h['i']) for r in unknown_age_reports('Nigeria')
+              for h in r['households']}
+```
+
+Some of these people may have left the household, because many surveys do not ask
+a leaver's age; the report cannot tell which. The table itself is the same with and without the report.
+`LSMS_AGE_STRICT=1` turns the warning into an `UnknownAgeError`, also when the count could not run.
+
 For the reviewed EHCVM waves of Burkina Faso, Mali, and Niger,
 `food_expenditures(basis='total')` keeps the available values and reports
 coverage only if recorded own production or gifts still lack a value after
@@ -236,6 +362,82 @@ construction -- see the [Derived Values guide](derivations.md). A derived table
 does not relabel the rows it inherits; it carries only the
 `df.attrs['derivations']` summary, pointing at the table where the derivation
 was made.
+
+### Units recorded only as “other”
+
+When two households give the unit as `Autre`, one may mean a bucket and
+the other a bunch. That answer alone gives no common size. The same rule
+applies to other catch-all labels such as `Other (Specify)` and `Others specify`.
+Sizes of named units such as `Tas (Autre taille)` and `Sack (unspecified)`
+keep their usual treatment.
+
+- The library keeps a usable weight reported for the row or published for
+  the unit. It does not infer a weight for a catch-all unit from other
+  households or from prices.
+- Without a weight, `food_quantities()` keeps the original unit and
+  `food_prices()` omits the price per kilogram. Prices in the original
+  unit remain available with `food_prices(units='unitvalue')`.
+  `harvest_kg()` and `yield_kg()` omit the unweighed harvest.
+- `food_expenditures(basis='total', valuation='median_price')` and
+  `food_expenditures(valuation='purchase_gap_median')` skip these rows
+  as both donors and recipients. Recorded payments stay in place.
+  `valuation='own_price'` can still use the household’s own eligible
+  purchases with `basis='total'`.
+
+Read the counts by wave and unit in `kg_factor_catch_all`. `rows_matched`
+counts rows in catch-all units and `rows_refused` counts those that would
+otherwise have received an average and now lack a weight.
+
+```python
+q = ll.Country('Mali').food_quantities()
+q.attrs['kg_factor_catch_all']['by_wave']['2014-15']
+```
+
+The `valuation_sources` attribute counts purchases and potential recipients
+skipped by the median rules under `purchases_unit_catch_all`,
+`candidates_unit_catch_all` and `purchase_gaps_unit_catch_all`.
+`lsms_library.transformations.catch_all_units('Mali')` lists the labels for Mali.
+
+Some surveys use numbers with a meaning specific to one round. EthiopiaRHS
+keeps food unit codes `31` and `95` in the original data. The rule for
+“other” applies to `31` in 1994a, 1994b and 1995, and to `95` in 1994b,
+1995 and 1997. The interpretation of `95` in 1994b and 1995 is inferred
+from the survey team's recode and the 1997 labels. Preserve the country
+and wave when working with these data. The 1989 form has its own codes.
+
+### Ethiopia’s household fields and crops
+
+In 2021–22 the household questionnaire asks about crop production over
+12 months. Its field numbers have no crosswalk to the holder survey.
+Use `household_crop_production()` for these reports. Two fields have
+two crop lines each. Keep all 1,096 lines for production and count each
+field once for area after checking that repeated measurements agree.
+
+```python
+et = ll.Country('Ethiopia')
+crops = et.household_crop_production()
+area = crops[['ReportedArea', 'AreaUnitCode', 'AreaUnit', 'AreaUnitOther', 'Area']]
+fields = area.groupby(level=['t', 'i', 'field_id'])
+assert fields.nunique(dropna=False).eq(1).all(axis=None)
+field_area = fields.first()
+assert len(field_area) == 1094 and field_area['Area'].count() == 181
+```
+
+`Area` gives whole-field hectares. Three written units identify square
+metres. Pass their `Derivation` key to `et.derivation_inputs(key)` for
+all 25 area write-ins. Other local areas have no verified conversion.
+The production question has no written unit field.
+
+`Quantity_kg` multiplies `Quantity` by `KgPerUnit`. The `KgSource`
+value `metric` identifies kilograms and quintals. `national-extension`
+applies the published national harvest factor to a household report.
+`national-extension-inferred-size` also interprets unit 113 as large.
+These are estimates. The holder table’s `KgFactor` is a survey answer.
+Of 42 production zeros, 27 have no supported scale and stay blank in kg.
+
+Four fields above 50 ha account for 87.76% of known hectares. In a
+separate set of households, four amounts above 10,000 kg account for
+33.98% of converted production. Both totals retain these observations.
 
 ### How complete is a food bill?
 
@@ -290,8 +492,58 @@ print(attempt.sum(), valued.sum(), food.loc[valued, "Expenditure"].sum())
 ```
 
 This distinction carries through to `valuation="own_price"`. The lookup
-uses only the household’s own rows. A price derived from those rows can
-still depend on other households through an earlier estimate.
+uses only the household’s own rows. Since 2026-12-20 (GH #2084, ruling
+Q-2084 (b)) it skips a purchase whose recorded derivation marks an amount
+estimated from other households, a suspect lot or a withheld value, so the
+9,355 Niger amounts above no longer price the household’s own produce. In
+Niger 2018–19 that leaves unvalued the 64 acquisitions only such a purchase
+priced. It also skips a purchase whose quantity the implausible-quantity
+check flags (ruling Q-2084, the full donor rule), as the purchase-gap step
+below does. An estimate the survey reader did not record as one can still
+pass through.
+
+```python
+bills = ll.Country("Niger").food_expenditures(basis="total", valuation="median_price")
+donors = bills.attrs["valuation_prior_donors"]
+print(donors["withheld_rows"], donors["withheld_by_key"])
+print(donors["median_price"])  # rows valued; those priced from a group that lost a purchase
+```
+
+A quantity flagged as implausibly high or low also prevents
+`own_price` and `median_price` from assigning a value to an acquisition
+such as a gift or a household’s own produce. The quantity remains
+available in `food_acquired()`. To see how much was left out, check the
+number of flagged reports and the amount that the first eligible
+valuation method would have assigned.
+
+```python
+bills = ll.Country("Tanzania").food_expenditures(basis="total", valuation="median_price")
+counts = bills.attrs["valuation_sources"]
+print(counts["candidates_quantity_implausibly_high"],
+      counts["candidates_quantity_implausibly_low"])
+held = bills.attrs["valuation_withheld_candidates"]["quantity_implausibly_high"]
+print(held["rows"], held["amount"], held["by_source"])
+```
+
+In Tanzania, this flags 30 high and 52 low quantities. Together they
+would have added about TZS 162.9 million at the screened median prices.
+Compare the number of reports with the amount before drawing conclusions
+from the spending totals.
+
+On a `Feature` result, `valuation_sources`,
+`valuation_withheld_candidates` and `valuation_prior_donors` are keyed
+by country, even when you select a single survey. Each entry contains
+that country’s own counts.
+
+```python
+pooled = ll.Feature("food_expenditures")(["Guatemala", "Tanzania"],
+                                         basis="total", valuation="median_price")
+print(pooled.attrs["valuation_sources"]["Guatemala"]["candidates_quantity_implausibly_low"])
+```
+
+Each country's record is the one `Country(...)` reports, so its `amount`s
+are in that country's own currency, also under `numeraire=`, which
+converts the frame's columns and not its `attrs`.
 
 ### Filling purchase gaps (opt-in)
 
@@ -306,12 +558,16 @@ do). Each step needs three other households. A gap that no step can price
 stays blank. The rung works with either `basis`.
 
 Above the cluster, a step pools the survey’s passes and, in Burkina Faso
-2021–22, its panel and cross-section. In the five EHCVM rounds with two
-passes, 62% of the fills use prices from both; in Burkina Faso 2021–22,
+2021–22, its panel and cross-section. In the six EHCVM rounds with two
+passes (Burkina Faso, Mali and Niger, 2018–19 and 2021–22), 63.9% of the
+fills use prices from both; in Burkina Faso 2021–22,
 75% mix panel and cross-section. Before the rung was built, pooling the
 passes was measured to cost 0.9 points of accuracy and to complete 2,160
-more bills. If `cluster_features` cannot be read, the rung warns and uses
-the cluster and national steps only.
+more bills. If the country declares no `cluster_features`, or a source
+file it needs is not held, the rung warns and uses the cluster and national
+steps only. Any other failure to build `cluster_features` raises (GH #2157),
+including a source that cannot be fetched (offline, for instance) and a
+failing script behind a table built by one.
 
 ```python
 niger = ll.Country("Niger")
@@ -384,7 +640,8 @@ print(bills.attrs["valuation_purchase_gaps"]["donors_excluded_implausible_quanti
 
 In a `Feature()` result, each wave’s `after_valuation` block carries the
 same counts as `withheld_quantity_implausibly_high` and
-`withheld_quantity_implausibly_low`. A quantity just inside Site Q’s
+`withheld_quantity_implausibly_low`, and `withheld_unit_catch_all` counts the gaps in
+a unit recorded only as "other", which the rung skips. A quantity just inside Site Q’s
 thresholds is still priced as reported, so check the largest fills before
 relying on a total:
 
@@ -435,18 +692,59 @@ are for private inspection. In `support.rows`, compare `donor_prices` with
 `donor_households` and `donor_clusters` because several prices can come
 from one household or cluster. These counts describe the current
 valuation step. A donor price is one eligible purchase amount divided by
-its quantity. In Niger 2018–19, 5,195 of the 17,468 median-valued
-acquisitions use a price group that includes an earlier estimate. For 41,
-every donor amount in the selected group came from an earlier estimate.
-For four acquisitions, 54 purchases from 54 households in one district
-all repeat the same regional price. Its seven source reports come from
-four other districts (GH #2084). Check the original price sources before
-using a count as evidence of local coverage or precision.
+its quantity. The median step excludes purchases whose recorded
+derivation identifies a previous estimate, and purchases with a quantity
+flagged as implausible.
+
+In Niger 2018–19, 9,355 purchases carried estimates from other households.
+Before screening, 5,195 of 17,468 median valuations drew on a group
+containing such an estimate. For 41, every donor amount was an estimate.
+Four acquisitions relied on 54 households in one district that repeated
+a single regional price based on seven reports from four other districts.
+
+After screening, 17,464 acquisitions received median valuations.
+Of these, 5,191 used groups that lost at least one donor. The four
+acquisitions now draw on a national group of 214 prices. Across **all**
+Niger rounds, the quantity screen excludes a further 203 purchases.
+None of these additional exclusions is in 2018–19. Separately, the
+quantity screen leaves eight nonpurchase reports unpriced in 2011–12
+and 2014–15.
+
+In `support.rows`, `donor_prior_assignments` counts both kinds of excluded
+purchases in the group selected for a row. Check
+`attrs["valuation_prior_donors"]` on the valued bills for counts by method.
+A high donor count can give a misleading impression of local coverage
+or precision.
 
 A cluster can identify the original sampling area even after households
-move. In Malawi’s 2024–25 retained panel, 201 of 1,694 cluster valuations
+move. In Malawi’s 2024–25 retained panel, 201 of 1,693 cluster valuations
 have no purchase donor in the recipient’s current district (GH #2085).
+Those valuations cover 123 households.
 For local price comparisons, check what `v` measures in that survey.
+Pass current labels to count this directly:
+
+```python
+w = ["2024-25"]
+malawi = ll.Country("Malawi")
+current = malawi.sample(waves=w)[["District", "Region"]]
+support = valuation_support(malawi, waves=w, current=current)
+print(support.by_current_area)
+```
+
+For each imputed acquisition, `donor_households_same_District` counts
+donor households that report the recipient’s current district, and
+`donor_households_unknown_District` counts donors with no usable label.
+`current_District_support` is `same`, `elsewhere` or `unknown`. Every
+non-key column of `current=` is treated as an area, so select only the
+area columns (a `country` index level or column on `current=` is sliced
+to the food input's country and dropped). A
+district is compared within its region. Missing, blank or conflicting
+labels count as unknown. The labels say where the cover places a
+household, which is not always where it lives now: Malawi’s 2016–17
+panel cover records the baseline district. A city and its surrounding
+district are separate labels. The labels never say where a purchase took
+place. A donor can be the recipient’s own household.
+Neither the ladder nor any value changes.
 
 ### EHCVM last purchases before harmonization
 
@@ -484,6 +782,36 @@ differ at least tenfold, and `served_kg` gives the weight the library
 serves. A summary count of 0 means nothing was found only where
 `judged` is positive. Each count is a lead to check against the
 questionnaire, not a finding of error.
+
+## Implausible quantities and prices
+
+Reading a table can warn that some of its quantities, areas, hours or prices are
+implausible (`QuantityImplausibleWarning` and its subclasses). The rows are
+served unchanged. The message gives the country, wave, table, field and number
+of rows, and no example rows, which keeps a job's log short and readable. The
+rows themselves are one call away:
+
+```python
+from lsms_library.quantity_audit import quantity_reports
+crops = ll.Country('Nigeria').crop_production()
+rows = [o for r in quantity_reports('Nigeria', 'crop_production') for o in r['offenders']]
+```
+
+Uganda's `plantings` has one more finding, `UnevenPlotAreaWarning`: plots whose crops are
+recorded with different plot areas, although the area belongs to the whole plot. The guide to
+[plantings](plantings.md#checks) explains it.
+
+The reports end with the process, so a batch job must read them before it exits.
+Some tables are built by a script that `make` runs in a child process. A finding
+made there is printed on standard error, but its rows are not in your session's
+`quantity_reports()`. To see example rows, set `LSMS_QUANTITY_DETAIL=1` before
+the build. A later read takes the stored table and does not run the script again,
+so it prints nothing for a finding made there.
+
+| Variable | Effect of `1`, `true` or `yes` |
+|---|---|
+| `LSMS_QUANTITY_DETAIL` | The messages also print up to a dozen example rows, with household ids and amounts. |
+| `LSMS_QUANTITY_STRICT` | The first finding raises `QuantityImplausibleError`. Its text follows the same rule. |
 
 ## Supported Countries
 
@@ -529,7 +857,10 @@ never need it.
 On the command line, `lsms-library waves|tables --country <name>` prints the
 refusal and exits 1. `lsms-library countries` lists exactly `ll.countries()`.
 
-*Known exception (#915-a, undecided).* An entry that is a symlink to a
-directory **outside** the root is listed by `ll.countries()` but refused as
-path traversal. A relative or symlinked `LSMS_COUNTRIES_ROOT` is fine; only
-the entry escaping the root is affected.
+*An entry symlinked out of the root (GH #1085, ruling (a), 2026-12-21).* An
+entry that is a symlink to a directory **outside** the root is neither listed
+by `ll.countries()` nor accepted: `Country()` refuses it as path traversal.
+Both read one predicate, `catalog._resolves_within`. A symlinked entry whose
+target stays inside the root is listed and accepted like its target, and a
+relative or symlinked `LSMS_COUNTRIES_ROOT` is fine. Until #1085, such an
+entry was listed and then refused.

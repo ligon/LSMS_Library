@@ -5,13 +5,15 @@ quarters (t = 2023Q1 .. 2023Q4) from the one person x quarter file.
 Source: ../Data/2023 AHIES Q1-Q4_Rev_20250827.dta (196,953 x 838; person x
 quarter, Sections 1-4 plus design variables; the same 838-column layout as
 2024).  Read once through get_dataframe (~35 s, ~3 GB); every household-
-level attribute used here is constant within a household-quarter (asserted
-below), so the person rows are collapsed to one row per (cluster, HholdID,
-quarter) by a checked de-dup -- not an aggregation.
+level attribute used here is constant within a household-quarter (checked
+in build_sample), so the script keeps one row per (cluster, HholdID,
+quarter).
 
 Keys: i = "{cluster}-{HholdID}" (stable panel household id; the shipped
 `hhid` is quarter-scoped and is NOT `i`); t = `quarter`, shipped as exactly
 '2023Q1' .. '2023Q4' (asserted; `qtr` = 5..8 over the panel).
+
+Derivation names the region × locality construction on every row (GH #1577).
 
 Columns: v = cluster (EA number 1-600, as a string; 600 in every quarter);
 weight = panel_weight = hh_weight RAW (one household weight per quarter, no
@@ -40,45 +42,16 @@ country decision for the human (GSS has been asked; see CONTENTS.org).
 import sys
 from pathlib import Path
 
-import pandas as pd
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / '_'))
-from ghanaahies import household_id  # noqa: E402
+from ghanaahies import build_sample  # noqa: E402
 from lsms_library.local_tools import get_dataframe, to_parquet  # noqa: E402
 
 PERSON_FILE = '../Data/2023 AHIES Q1-Q4_Rev_20250827.dta'
 QUARTERS = {'2023Q1', '2023Q2', '2023Q3', '2023Q4'}
-KEYS = ['cluster', 'HholdID', 'quarter']
-HH_COLS = ['hh_weight', 'region', 'urbrur']
 
 df = get_dataframe(PERSON_FILE)
-
-assert df[KEYS].notna().all().all(), 'null household key in the person file'
 assert set(df['quarter'].astype(str).unique()) == QUARTERS, df['quarter'].unique()
-
-# Household-level attributes must not vary within a household-quarter; if
-# they ever do, this is a finding, not something to reduce away (GH #323).
-g = df.groupby(KEYS, observed=True)[HH_COLS].nunique(dropna=False)
-bad = g[(g > 1).any(axis=1)]
-assert bad.empty, f'household attributes vary within a household-quarter:\n{bad.head()}'
-
-hh = df.drop_duplicates(subset=KEYS)[KEYS + HH_COLS].copy()
-
-sample = pd.DataFrame({
-    'i': [household_id(c, h) for c, h in zip(hh['cluster'], hh['HholdID'])],
-    't': hh['quarter'].astype(str).values,
-    'v': hh['cluster'].astype(int).astype(str).values,
-    'weight': hh['hh_weight'].astype(float).values,
-    'strata': (hh['region'].astype(str).str.strip() + '-'
-               + hh['urbrur'].astype(str).str.strip()).values,
-    'Rural': hh['urbrur'].astype(str).str.strip().values,
-})
-sample['panel_weight'] = sample['weight']
-sample = sample[['i', 't', 'v', 'weight', 'panel_weight', 'strata', 'Rural']]
-sample = sample.set_index(['i', 't']).sort_index()
-
-assert sample.index.is_unique
-assert sample.groupby(level='t')['v'].nunique().eq(600).all(), 'expected 600 clusters per quarter'
+sample = build_sample(df)
 
 # The 2023Q3 half-scale weight is reported every build so it cannot be
 # forgotten; it is deliberately NOT repaired here (see the docstring).

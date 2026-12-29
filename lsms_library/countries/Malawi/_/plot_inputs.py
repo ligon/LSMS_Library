@@ -1,16 +1,14 @@
 """Concatenate wave-level plot_inputs parquets for Malawi (GAP 2).
 
 Each buildable wave's ``Malawi/<wave>/_/plot_inputs.py`` produces a parquet
-indexed (t, i, plot, input, crop, u) with the canonical item-level columns
+indexed (t, i, plot_id, input, crop, u, input_obs) with the canonical item-level columns
 (Quantity, Quantity_purchased, Purchased, Improved).  This script
 concatenates them.  Cross-wave id_walk (panel-id chaining) and the join of
 the cluster id ``v`` are applied by the framework at API time in
 _finalize_result.
 
-The five IHS3+ IHPS waves are buildable (2010-11, 2013-14, 2016-17,
-2019-20, 2024-25).  2004-05
-(IHS2) is DEFERRED: its agricultural file is household-level aggregated,
-with no plot-level input roster.
+The 2004-05 IHS2 questions cover rainy plots and dimba gardens.
+The five later waves cover the rainy season (#2395).
 """
 import pandas as pd
 

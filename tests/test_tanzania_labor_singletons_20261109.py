@@ -96,6 +96,12 @@ def helpers():
 def assert_labor_equal(actual, expected):
     # Includes complete axis domains/codes/order, dtypes, extension arrays,
     # masks, exact nonmissing numeric values and typed attrs (#1206).
+    if 'Derivation' in actual and 'Derivation' not in expected:
+        # GH #2115 / #2142: the current helper adds the Derivation keys; the
+        # frozen dispatch base predates them.  Every other column must match.
+        assert str(actual['Derivation'].dtype) == 'string'
+        assert actual['Derivation'][actual['PersonDays'].isna()].isna().all()
+        actual = actual.drop(columns='Derivation')
     assert_strict(actual, expected)
     for column in ('PersonDays', 'Wage'):
         a = expected[column].to_numpy(dtype='float64', na_value=np.nan)
@@ -107,7 +113,9 @@ def assert_labor_equal(actual, expected):
             np.testing.assert_array_max_ulp(a[np.isfinite(a)], b[np.isfinite(b)], maxulp=4)
 
 
-def compare_helpers(helpers, args):
+def compare_helpers(helpers, args, ruling=None):
+    """*ruling*, if given, edits the frozen base's frame by a documented later
+    ruling (GH #2115) before the comparison; everything else must match."""
     before, after = helpers
     snapshots = [copy.deepcopy(arg) for arg in args]
     results = []
@@ -119,6 +127,8 @@ def compare_helpers(helpers, args):
             else:
                 assert type(current) is type(frozen)
                 assert current == frozen
+    if ruling is not None:
+        results[0] = ruling(results[0].copy())
     assert_labor_equal(results[1], results[0])
     return results
 
@@ -283,10 +293,25 @@ def test_labor_existing_clamps_coercion_and_family_hired_gates(helpers, wave):
                    ag3a_74_2b='bad', ag3a_74_2c=np.inf)
     raw = pd.DataFrame(rows)
     raw.attrs = copy.deepcopy(template.attrs)
-    _, new = compare_helpers(helpers, (t, raw, colmap))
+
+    def ruling_a1c(base):
+        # GH #2115, ruling A1 (c) (2026-12-19): a No fills 0 only where every
+        # hired day cell is blank.  'no-hire' records 731 days (clamped as
+        # implausible, so NA) and a wage of inf: both are now served as
+        # recorded, where the gate used to win with (0, 0).
+        key = (t, 'no-hire', '1', 'hired')
+        assert base.loc[key].tolist() == [0., 0.]
+        base.loc[key, 'PersonDays'] = pd.NA
+        base.loc[key, 'Wage'] = np.inf
+        return base
+
+    _, new = compare_helpers(helpers, (t, raw, colmap), ruling=ruling_a1c)
     hired = new.xs('hired', level='source')
-    assert hired.xs('boundary', level='i').iloc[0].tolist() == [733.25, -7.]
-    assert hired.xs('no-hire', level='i').iloc[0].tolist() == [0., 0.]
+    assert hired.xs('boundary', level='i').iloc[0].tolist() == [733.25, -7., '::plot_labor::member-day-sum']
+    no_hire = hired.xs('no-hire', level='i').iloc[0]
+    assert pd.isna(no_hire['PersonDays']) and no_hire['Wage'] == np.inf
+    # An NA PersonDays is never keyed, overruled or not.
+    assert pd.isna(no_hire['Derivation'])
     assert 'family-only' not in hired.index.get_level_values('i')
     assert hired.xs('unknown-answer', level='i')['PersonDays'].tolist() == [0.]
     if wave == '2019-20':

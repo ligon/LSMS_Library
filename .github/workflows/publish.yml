@@ -100,7 +100,13 @@ jobs:
           make docs-check
 
       - name: Build sdist + wheel
-        run: poetry build
+        # GH #2093: stage the coverage snapshot as package data (a git-ignored
+        # copy of the tag's .coder/coverage/latest.csv), then refuse a build
+        # whose wheel or sdist does not carry exactly those bytes.
+        run: |
+          make package-snapshot
+          poetry build
+          python scripts/check_wheel_snapshot.py dist
 
       - uses: actions/upload-artifact@v4
         with:

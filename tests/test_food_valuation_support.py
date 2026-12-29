@@ -208,13 +208,22 @@ def test_infinite_money_is_not_a_sensitivity_total():
 
 @pytest.mark.parametrize("key", ["u", "v"])
 @pytest.mark.parametrize("flat", [True, False])
-def test_reject_low_bits_lost_in_the_price_ladder(key, flat):
+def test_low_bits_survive_the_price_ladder(key, flat):
+    """GH #2038: the ladder keeps exact integer keys, so a nullable integer
+    spelling values the row as its text spelling does (it used to be refused
+    here, because the ladder rounded the codes above 2**53 together)."""
     a = _food(buy("a", 40), buy("b", 200, q=2), own(3), buy("d", 2000)).reset_index()
     a[key] = pd.array([2**53, 2**53 + 1, 2**53, pd.NA], dtype="Int64")
+    text = a.assign(**{key: a[key].astype("string")})
     if not flat:
         a = a.set_index(list("tivjus"))
-    with pytest.raises(ValueError, match="same string"):
-        valuation_support(a, threshold=2)
+        text = text.set_index(list("tivjus"))
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        exact = valuation_support(a, threshold=2).rows
+        spelled = valuation_support(text, threshold=2).rows
+    assert exact.Expenditure.iloc[2] == spelled.Expenditure.iloc[2]
+    assert exact.valuation_level.iloc[2] == spelled.valuation_level.iloc[2]
 
 
 @pytest.mark.parametrize("labels", [["", "", ""], ["  ", "  ", "  "],
@@ -238,13 +247,14 @@ def test_incomplete_geography_cannot_merge_area_codes_on_join(dtype):
     idx = pd.MultiIndex.from_product([["1"], list("ABC")], names=["t", "v"])
     ids = pd.array([2**53, 2**53 + 1, 2**53], dtype=dtype)
     geo = pd.DataFrame({"Area": ids}, index=idx)
-    with pytest.raises(ValueError, match="same string"):
-        valuation_support(a, threshold=2, geo=geo)
-    with pytest.warns(UserWarning, match="resolved to nothing"):
-        result = valuation_support(a, threshold=2, geo=geo.astype(str))
-    assert result.rows.valuation_level.iloc[2] == "national"
-    assert result.rows.Expenditure.iloc[2] == 300
-    assert result.sensitivity.withheld.tolist() == [0, 1, 1]
+    # GH #2038: the join keeps the codes exact, so the numeric map values the
+    # row as its text spelling does (it used to be refused here).
+    for area in (geo, geo.astype(str)):
+        with pytest.warns(UserWarning, match="resolved to nothing"):
+            result = valuation_support(a, threshold=2, geo=area)
+        assert result.rows.valuation_level.iloc[2] == "national"
+        assert result.rows.Expenditure.iloc[2] == 300
+        assert result.sensitivity.withheld.tolist() == [0, 1, 1]
 
 
 @pytest.mark.parametrize("flat", [False, True])
@@ -259,8 +269,11 @@ def test_geography_checks_exact_cluster_before_join(flat, offset):
         a = a.set_index(list("tivjus"))
     idx = pd.MultiIndex.from_product([["1"], [1, 2, x + offset]], names=["t", "v"])
     geo = pd.DataFrame({"Area": ["A"] * 3}, index=idx)
-    with pytest.raises(ValueError, match="exact .*geography"):
-        valuation_support(a, geo=geo, threshold=2, national_minima=[10])
+    # GH #2038: the integer join is now exact; check_geography still guards
+    # it, and the result must equal the text-keyed one below.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", tr.ValuationLadderWarning)
+        exact = valuation_support(a, geo=geo, threshold=2, national_minima=[10])
 
     # String keys retain all digits. Only an actual match can grant the
     # recipient the two donors in area A and escape a national minimum.
@@ -275,6 +288,8 @@ def test_geography_checks_exact_cluster_before_join(flat, offset):
     assert len(missing) == 1 - offset
     assert result.rows.valuation_level.iloc[2] == ("Area" if offset else "national")
     assert result.rows.Expenditure.iloc[2] == (210 if offset else 300)
+    assert exact.rows.valuation_level.iloc[2] == result.rows.valuation_level.iloc[2]
+    assert exact.rows.Expenditure.iloc[2] == result.rows.Expenditure.iloc[2]
     assert result.sensitivity.withheld.tolist() == [0, 1 - offset]
 
 

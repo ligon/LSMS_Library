@@ -87,19 +87,24 @@ BUILDERS = {
 EXPECTED_ROWS = {
     # 2018-19 since #1356 (a06b7a62f): two quotes per s05 source row, 2 x 54,669;
     # `test_mali_2018_19_serves_both_quotes_of_every_source_row` reads the source.
-    "Mali": {"2014-15": 155931, "2018-19": 109338},
+    # 155,931 before GH #2161 decoded four Price codes at the read (2014-15).
+    "Mali": {"2014-15": 155927, "2018-19": 109338},
     # 32,369 / 13,808 before the r1 duplicate-entry drop (-17 / -117); 32,352 /
     # 13,691 before GH #1087 served a record's first entry only (-15 / -15).
+    # Original grids only. The second 2014-15 visit is checked separately.
     "Niger": {"2011-12": 32337, "2014-15": 13676, "2018-19": 84444},
     "Tanzania": {"2019-20": 3076, "2020-21": 14623},
 }
 EXPECTED_CELLS = {
-    "Mali": {"2014-15": 39245, "2018-19": 54205},
+    # 39,245 before GH #2161: one cell held only a decoded Price code.
+    "Mali": {"2014-15": 39244, "2018-19": 54205},
     # GH #1090: 8,923 / 6,500 before CS07 rice variety 7031 moved from
     # `Autre Riz local` to `Riz importé non parfumé`; the +56 / +16 are exactly
     # the (t, v, u) rice cells that priced BOTH 7031 and 7032 and now split.
     # 8,979 / 6,516 before GH #1087: -3 / -2 cells held only by a second entry.
-    "Niger": {"2011-12": 8976, "2014-15": 6514, "2018-19": 42087},
+    # GH #2335 moves reviewed quotes from Kg to Gramme. Of 8,976 / 6,514
+    # cells, 4 / 7 lose their last Kg quote and 1 / 10 gain their first Gramme.
+    "Niger": {"2011-12": 8973, "2014-15": 6517, "2018-19": 42087},
     "Tanzania": {"2019-20": 2769, "2020-21": 13062},
 }
 
@@ -259,6 +264,37 @@ class TestNigerDuplicateEntries:
             self.TRIPLES, codes=codes)
         return out.set_index("obs")[["u", "Price", "Quantity",
                                      "second_entry_disagrees"]]
+
+    def test_niger_2014_visit2_keeps_both_forms_even_when_answers_repeat(self, niger_module):
+        # Form order differs from file order. The first form has no price
+        # for one variety, so even its first visible quote must be obs 4.
+        labels, codes = self._grids([
+            (1, 7, 701, 7011, 1, 100, 1, 0, 0, 110, 2),
+            (1, 7, 701, 7012, 1, 150, 3, 0, 0, 0, 0),
+            (1, 3, 701, 7011, 1, 100, 1, 0, 0, 0, 0),
+            (1, 3, 701, 7012, 1, 0, 0, 0, 0, 0, 0),
+            (2, 7, 701, 7011, 1, 100, 1, 0, 0, 0, 0),
+        ])
+        for frame in (labels, codes):
+            frame["passage"] = 2
+            frame.columns = frame.columns.str.upper()
+        maps = ({"Mil": "Millet", "viande de boeuf": "Viande de bœuf"}, {"Kg": "Kg"})
+        build = niger_module._cs07_2014_visit2
+        got = build(labels, codes, *maps)
+        assert got["visit"].eq(2).all()
+        assert got["second_entry_disagrees"].isna().equals(got["v"].eq("1").astype(bool))
+        assert not got["second_entry_disagrees"].any()
+        key = ["v", "variety", "obs"]
+        assert got.set_index(key, verify_integrity=True)["source_row"].to_dict() == {
+            ("1", "7011", 1): 2, ("1", "7011", 4): 0, ("1", "7011", 6): 0,
+            ("1", "7012", 4): 1, ("2", "7011", 1): 4}
+        flipped = build(labels.iloc[::-1], codes.iloc[::-1], *maps)
+        pd.testing.assert_frame_equal(got.drop(columns="source_row").set_index(key).sort_index(),
+                                      flipped.drop(columns="source_row").set_index(key).sort_index())
+        with pytest.raises(ValueError, match="one line per community"):
+            build(pd.concat([labels, labels]), pd.concat([codes, codes]), *maps)
+        with pytest.raises(ValueError, match="one line per community"):
+            build(labels, codes.assign(PASSAGE=1), *maps)
 
     def test_a_repeated_slot_is_dropped_and_a_new_one_flags(self, niger_module):
         # Re-pinned for GH #1087: slots 5, 6 were served as obs 5, 6.
@@ -476,6 +512,15 @@ class TestBuilt:
     @pytest.mark.parametrize("country", sorted(DECLARED))
     def test_rows_and_cells_are_the_measured_ones(self, country):
         df = _build(country)
+        if country == "Niger":
+            assert len(df) == 144490
+            wave = df.xs("2014-15", level="t").reset_index()
+            second = wave[wave["visit"].eq(2)]
+            assert len(wave) == 27709 and len(second) == 14033
+            assert len(wave.drop_duplicates(["v", "j", "u"])) == 8773
+            assert len(second.drop_duplicates(["v", "j", "u"])) == 6603
+            df = df[~((df.index.get_level_values("t") == "2014-15")
+                      & (df.index.get_level_values("visit") == 2))]
         t = df.index.get_level_values("t")
         assert pd.Series(1, index=t).groupby(level=0).size().to_dict() == EXPECTED_ROWS[country]
         cells = (df.reset_index()[["t", "v", "j", "u"]].drop_duplicates()
@@ -532,6 +577,11 @@ class TestBuilt:
         # and {15, 15} after it.  Their record's first entry now carries a flag.
         df = _build("Niger")
         df = df[df.index.get_level_values("t").isin(NIGER_CS07)]
+        second = ((df.index.get_level_values("t") == "2014-15")
+                  & (df.index.get_level_values("visit") == 2))
+        assert df[second].index.get_level_values("obs").value_counts().to_dict() == {
+            1: 8482, 2: 3956, 3: 1551, 4: 40, 5: 4}
+        df = df[~second]
         assert set(df.index.get_level_values("obs")) <= {1, 2, 3}
         flagged = df[df["second_entry_disagrees"].astype("boolean").fillna(False)]
         # 2014-15's second records are one grappe's second questionnaire.
@@ -547,6 +597,12 @@ class TestBuilt:
         x["slot"] = (x["obs"] - 1) % 3 + 1
         content = ["t", "v", "j", "u", "variety", "visit", "slot",
                    "Price", "Quantity", "Description"]
+        second = x["t"].eq("2014-15") & x["visit"].eq(2)
+        # Three shared triples in two questionnaires of uncertain status.
+        p2 = x[second]
+        assert p2.duplicated(content).sum() == 3
+        assert p2.loc[p2.duplicated(content, keep=False), "second_entry_disagrees"].isna().all()
+        x = x[~second]
         first = pd.MultiIndex.from_frame(x.loc[x["obs"] <= 3, content])
         later = pd.MultiIndex.from_frame(x.loc[x["obs"] > 3, content])
         assert int(later.isin(first).sum()) == 0

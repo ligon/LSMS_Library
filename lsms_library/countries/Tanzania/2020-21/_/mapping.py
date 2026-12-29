@@ -54,3 +54,50 @@ def cluster_features(df):
     return tanzania.keep_cluster_residents(out, region='Region', scheme='y5',
                                            extra_mask=resident.to_numpy(),
                                            label='2020-21')
+
+
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'expm': ('total', 'household', 'year', 'nominal', None),
+        'foodIN': ('food', 'household', 'year', 'nominal', None),
+        'foodOUT': ('food away from home', 'household', 'year', 'nominal', None),
+        'rent_exp': ('rent', 'household', 'year', 'nominal', None),
+        'dur_exp': ('durables', 'household', 'year', 'nominal', None),
+    },
+    'household_size': 'hhsize',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'expm': {
+        'Basis, Period, Prices': ('variable-label', 'Total consumption, annual, nominal, hh'),
+    },
+    'foodIN': {
+        'Component, Basis, Period, Prices': ('variable-label',
+             'Food, beverages, alcohol: at home, annual, nominal, hh'),
+    },
+    'foodOUT': {
+        'Component, Basis, Period, Prices': ('variable-label',
+             'Food, beverages, alcohol and tobacco: outside of home, annual, '
+             'nominal, hh'),
+    },
+    'rent_exp': {
+        'Component, Basis, Period, Prices': ('variable-label', 'Housing/rent (imputed), annual, nominal, hh'),
+    },
+    'dur_exp': {
+        'Component, Basis, Period, Prices': ('variable-label',
+             'Durables expenditures (user cost), annual, nominal, hh'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    return _melt_aggregates(df, **_CONSUMPTION)

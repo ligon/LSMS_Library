@@ -64,6 +64,7 @@ def test_sale_only_extreme_is_screened_without_changing_normal_harvest():
     assert row["source"] == "source-a" and row["Condition_sold"] == "dry"
 
 
+@pytest.mark.usefixtures("site_q_detail")
 def test_price_only_extreme_has_an_explicit_sold_unit_denominator():
     frame = cell(extra=2.0)
     frame.iloc[-1, frame.columns.get_loc("Value_sold")] = 2e6

@@ -652,6 +652,12 @@ code -> name map learned only from PSUs that are unanimous AND hold >= 2 househo
 look perfectly "unanimous".  PSU 223 is exactly that -- one household, reported
 ELBASAN, truly GRAMSH -- and NO within-2004 consistency check can see it.
 
+Of the 1,714 household cover rows with a real PSU, 21 in 17 PSUs
+report a district different from the original PSU's district (GH #2619).
+This comparison uses the district spelling rule in
+=2004/_/cluster_features.py= on =m0_distr=. The difference alone
+does not establish why a household reports another district.
+
 Majority vote was rejected: it fails outright on PSUs 43 / 44 / 47 / 52 / 53, each
 a 1-vs-1 KUKES/TIRANE tie that ~first()~ only "resolves" by source row order.  All
 five are 2002 district code 17 = KUKES.
@@ -677,17 +683,75 @@ not be traced (all 'yes').  NONE of the 83 keys into 2002's ~(psu, hh)~.  They u
 to be promoted into 2 fabricated cluster rows -- both labelled ~BERAT~, pooling 83
 households across 23 districts.  They are excluded from ~cluster_features~, and
 ~2004/_/sample.py~ now emits ~v = <NA>~ for those households rather than citing
-995/999 as genuine cluster ids.  The households are KEPT (they are real, weighted
-households); only their unknown cluster id is dropped.
+995/999 as genuine cluster ids. The weight file supplies 78 of those 83
+households to =sample=. They keep their rows with missing cluster ids.
+See the 2004 coverage counts under issue 2471 below.
 
-** Region is NOT comparable across Albania's waves
+** Comparing Region across waves (GH #2610)
 
-A pre-existing wart, unchanged here and worth knowing before pooling: 2002 Region
-is a district CODE (36 values), 2003 is STRATUM (16), 2004 is a district NAME (36),
-2005 is ~m0_stratum~ (4: Central / Coastal / Mountain / Tirana).  ~Rural~ is
-declared but only extractable for 2002 and 2005 -- the 2003 and 2004 sources carry
-no urban/rural column at all.  ~Feature('cluster_features')~ therefore stacks four
-different meanings of "Region" into one column.
+The 1,827 rows of =cluster_features= contain 76 distinct Region
+strings. Use the wave together with the label, as in the
+[[https://ligon.github.io/LSMS_Library/guide/feature/#reading-region-and-district-by-wave][Feature guide]]. The four wave scripts use different sources.
+
+| Wave | Cluster rows | Region labels | Meaning and source |
+|------+--------------+---------------+--------------------|
+| 2002 |          450 |            36 | District code =m0_q1a= from =metadata_cl.dta= |
+| 2003 |          449 |            16 | Stratum code =STRATUM= from =w2_roster_all.dta= |
+| 2004 |          448 |            36 | District name for the original 2002 PSU, using =m0_q01= on =w3_hh_basic.dta= and the 2002 district code |
+| 2005 |          480 |             4 | Central, Coastal, Mountain or Tirana from =m0_stratum= in =identification_cl.dta= |
+
+All 16 stratum strings in 2003 occur as district codes in 2002.
+Grouping on the text alone combines 449 stratum rows with 194 district
+rows under those keys. In 2004 the district describes the original
+sampling unit even if a household has moved. The administrative codes
+excluded above remain outside the cluster table. A 2004 district and
+a 2005 stratum can also have similar names, such as TIRANE and Tirana.
+
+=Rural= is missing on all 449 rows in 2003 and 448 in 2004. The
+roster and cover files used here supply no settlement classification
+for those waves. A lookup by 2002 PSU gives only the earlier type.
+
+* 2026-12-27 — The delivered stratum field in 2002–05 (GH #1577)
+
+The 2002 weights and 2005 identification files supply value labels
+for the four strata. In 2003 the sample producer takes =STRATA= from
+the first person record per =BHID= in =w2_ind_all.dta= and requires
+that record's =WT_DES=. All 16 codes occur, with no attached labels.
+The roster's =STRATUM= contributes to =cluster_features= geography.
+It agrees on all 1,718 recorded sample codes and has values for the
+46 blanks. Those 46 households lack a PSU in both files. The sample
+keeps the blanks, so the two tables answer different questions.
+
+In 2004 no stratum was found among the 2,046 variable definitions in
+the six released files. The delivered sample has 1,884 missing values
+under =_/absent_columns.yml=. The =served_strata= entries describe
+these four outputs separately from the design record for 2008.
+
+* 2026-12-27 — Sample labels in the two SPSS waves (GH #1577)
+
+Both scripts start from =poverty.sav= and join the weights by PSU
+and household number. The 2008 abstract says “3,600 households
+participated”. The retroactive weight file has 3,600 unique keys.
+The poverty file contributes 3,599 households, each with a matching
+weight. Keep the extra weight key outside this join.
+
+In 2008 the survey field =stratum= has four labels. The =strata=
+table in =_/categorical_mapping.org= capitalizes =coastal= (999),
+=central= (1,000), =mountain= (1,000) and =tirana= (600). The
+design remains =not-stated= for the reasons recorded above.
+
+In 2012 =sample.strata= comes from =region=, labelled “Regions”.
+The four labels are Central (2,959), Coastal (1,936), Mountains
+(1,128) and Tirana (648). The same spelling table changes only
+=Mountains= to =Mountain=. All 24 combinations of =prefecture=
+and =urban= described under “Domain expansion” occur in the file.
+Ten combinations span two regions. Use =sample.strata= as a
+regional proxy in this wave. It cannot identify those 24 domains.
+
+The two scripts apply the country spelling table before writing
+=sample.parquet=. A direct Wave read returns this file before
+Country finalization. For the original labels, read =stratum= in
+the 2008 =poverty.sav= or =region= in its 2012 counterpart.
 
 * Sample producer handoff under a shared cache (GH #1748)
   :PROPERTIES:
@@ -727,3 +791,25 @@ Before linking either community file, verify the meaning and cardinality
 of the keys on both sides. The current 2005 =sample.py= and
 =cluster_features.py= use the household cover. This documentation check
 left their keys unchanged and did not test a community join.
+
+* Required columns that a round does not hold (2026-12-24, issue 2471)
+
+=absent_columns.yml= lists the required fields that remain empty when
+reading one round alone.
+
+- The 2003 sample records no urban/rural status. In =w1_hh_all.dta=,
+  shipped with the 2003 files, =UR= is constant within each of the 450
+  PSUs surveyed in 2002. The PSU can be identified for 1,718 of the
+  1,764 weighted households. Among matches each of the 16 =STRATA= codes
+  in =w2_ind_all.dta= corresponds to exactly one 2002 urban/rural status.
+- The 2004 sample records neither stratum nor urban/rural status.
+  Of 1,797 covers in =w3_hh_basic.dta=, 1,714 give an original PSU in
+  =m0_q01= and 83 give 995 or 999. =sample= starts from =w3_weights.dta=.
+  Of its 1,884 weighted households, 1,712 match a cover with a 2002 PSU,
+  78 match a cover with 995 or 999 and 94 have no matching cover.
+  Five covers with one of those codes and two with a PSU are outside
+  that weighted sample.
+- Looking up either field by PSU would describe the cluster in 2002.
+  A household may have moved. The library leaves these fields empty.
+- The 2008 plot module lacks tenure, title and irrigation questions.
+  The 2012 plot module lacks the irrigation question.

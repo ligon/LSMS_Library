@@ -1,0 +1,14 @@
+Sampling:
+  '2018-19':
+    served_strata:
+      holds: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        The sample block in 2018-19/_/data_info.yml reads hhid, ea_unique,
+        hhweight and locality from Household/sect1_public.dta. None of
+        the 2,986 NHFS sample rows carries a stratum.
+      note: >-
+        The forest survey dropped the distance classification after
+        fieldwork (BID §2.6, p. 12, quoted in CONTENTS.org). This record
+        applies only to the NHFS.

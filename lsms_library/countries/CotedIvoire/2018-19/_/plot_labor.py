@@ -30,6 +30,8 @@ _finish_plot_labor tail are inlined copies of niger.py's shared helpers.
 """
 import pandas as pd
 
+from lsms_library.labor_days import (MEMBER_DAY_SUM, WORKERS_TIMES_DAYS, line_keys,
+                                     union_line_keys)
 from lsms_library.local_tools import get_dataframe, to_parquet, format_id
 
 
@@ -70,6 +72,9 @@ def plot_labor_ehcvm(src, t):
         'i': hh.values, 'plot_id': plot.values,
         'source': LABOR_SOURCE_FAMILY,
         'PersonDays': fam_days.values, 'Wage': pd.NA,
+        # GH #2142: the members' day cells, summed over the three phases
+        'Derivation': line_keys(fam_days.notna().to_numpy(),
+                                {MEMBER_DAY_SUM: True}).to_numpy(),
     })
 
     # hired: Σ(#workers × days) person-days, Σ wage, over phase × category
@@ -95,6 +100,9 @@ def plot_labor_ehcvm(src, t):
         'i': hh.values, 'plot_id': plot.values,
         'source': LABOR_SOURCE_HIRED,
         'PersonDays': hired_days.values, 'Wage': hired_wage.values,
+        # GH #2142: a x b, registered against the printed total
+        'Derivation': line_keys(hired_days.notna().to_numpy(),
+                                {WORKERS_TIMES_DAYS: True}).to_numpy(),
     })
 
     return pd.concat([fam, hired], ignore_index=True)
@@ -112,9 +120,14 @@ def _finish_plot_labor(df, t):
         df['Wage'] = pd.NA
     df['Wage'] = pd.to_numeric(df['Wage'], errors='coerce').astype('Float64')
     df = df[df['i'].notna() & df['plot_id'].notna() & df['source'].notna()]
-    df = (df.groupby(['t', 'i', 'plot_id', 'source'], dropna=False)[['PersonDays', 'Wage']]
+    by = ['t', 'i', 'plot_id', 'source']
+    keys = union_line_keys(df, by)
+    df = (df.groupby(by, dropna=False)[['PersonDays', 'Wage']]
             .sum(min_count=1)
             .reset_index())
+    assert keys.index.equals(pd.MultiIndex.from_frame(df[by])), \
+        'plot_labor: the keys and the sums are grouped differently'
+    df['Derivation'] = keys.to_numpy()
     # Drop (plot, source) rows with no reported labor at all.
     df = df[df['PersonDays'].notna() | df['Wage'].notna()]
     df = df.set_index(['t', 'i', 'plot_id', 'source'])

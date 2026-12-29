@@ -44,6 +44,10 @@ def stock(tmp_path, monkeypatch):
         target = tz / folder / "_"
         target.mkdir(parents=True)
         for file in (SOURCE / folder / "_").iterdir():
+            # The four-round leaf reads pinned NPS members. The mixed
+            # test installs an independent generated UPD leaf in its place.
+            if folder == "2008-15" and file.name in ("plot_inputs.py", "plot_labor.py"):
+                continue
             if file.is_file() and (file.suffix in {".py", ".org", ".yml"} or file.name == "Makefile"):
                 shutil.copyfile(file, target / file.name)
 
@@ -79,6 +83,7 @@ def stock(tmp_path, monkeypatch):
         a = {
             native_i: [raw_i, raw_i], native_plot: [plot, plot + 10],
             "ag3a_41": [2, 2], "ag3a_42": [0, 0], "ag3a_43": [2, 2], "ag3a_44": [0, 0],
+            "ag3a_45": [0, 0],
             "ag3a_47": [1, 2], "ag3a_48": [2, 0], "ag3a_49": [2 + k, 0], "ag3a_51": [0, 0],
             "ag3a_54": [1, 2], "ag3a_55": [2, 0], "ag3a_56": [5 + k, 0], "ag3a_58": [51, 0],
             "ag3a_60": [2, 1], "ag3a_62_1": [0, 250 + k], "ag3a_62_2": [1, 3],
@@ -102,6 +107,13 @@ def stock(tmp_path, monkeypatch):
             a.update({"ag3a_72b_1": [51, 52], "ag3a_72f_1": [53, 54],
                       "ag3a_72j_1": [55, 56]})
         else:
+            # The Y5 family block as released: 3 task gates, 30 worker-ID
+            # slots and 30 day slots in the one file (the 2020-21 script
+            # refuses anything else, review of PR 2200, F1).
+            a.update({"ag3a_72a": [1, 1], "ag3a_72e": [1, 1], "ag3a_72i": [1, 1]})
+            for task in "bfjcgk":
+                for slot in range(1, 11):
+                    a[f"ag3a_72{task}_{slot}"] = [float("nan"), float("nan")]
             a.update({"ag3a_72c_1": [4., float("nan")],
                       "ag3a_72g_2": [2., float("nan")],
                       "ag3a_72k_1": [3., float("nan")]})
@@ -126,6 +138,42 @@ def stock(tmp_path, monkeypatch):
             "ag4a_10_1": [7 + k, 13 + k], "ag4a_10_2": [2, 5],
             "ag4a_10c_1": [2., float("nan")], "ag4a_10c_2": [3., float("nan")],
             "ag4a_12": [11., float("nan")], "ag4a_08": [1, 2],
+        })
+        # The short rains (GH #2097): the same plot, products and crop code again, so
+        # adding the two seasons would show.
+        short = {c.replace("ag3a_", "ag3b_"): v for c, v in a.items()
+                 if not c.startswith(("ag3a_72", "ag3a_73", "ag3a_74"))}
+        short.update({"ag3b_49": [100 + k, 0], "ag3b_54": [2, 2], "ag3b_55": [0, 0],
+                      "ag3b_56": [0, 0], "ag3b_58": [0, 0], "ag3b_51": [401, 0], "ag3b_60": [2, 2],
+                      "ag3b_62_1": [0, 0]})
+        blank = float("nan")
+        short.update({"ag3b_72a": [1, blank], "ag3b_72e": [2, blank],
+                      "ag3b_72i": [2, blank], "ag3b_73": [1, blank]})
+        for task in "bfj":
+            for slot in range(1, 11):
+                short[f"ag3b_72{task}_{slot}"] = [blank, blank]
+        short["ag3b_72b_1"] = [4, blank]
+        for task in (1, 2, 3):
+            for suffix in "abcd":
+                short[f"ag3b_74_{task}{suffix}"] = [0., blank]
+        short.update({"ag3b_74_1a": [7., blank], "ag3b_74_3d": [725., blank]})
+        days = {f"ag3b_72{task}_{slot}": [blank, blank]
+                for task in "cgkdhl" for slot in range(1, 11)}
+        days["ag3b_72c_1"] = [19., blank]
+        if k == 0:
+            time = {c: v for c, v in short.items()
+                    if c.startswith("ag3b_72") or c in (native_i, native_plot)}
+            _stata(tz, wave, "AG_SEC_3B_time.dta", {**time, **days})
+            for question in ("03", "10", "18", "15", "25", "28a", "28d"):
+                short[f"ag3b_{question}"] = [1., blank]
+        else:
+            short.update(days)
+            short["ag3b_00"] = [1, 2]
+        _stata(tz, wave, stem + ("3B.dta" if k == 0 else "3b.dta"), short)
+        _stata(tz, wave, stem + ("4B.dta" if k == 0 else "4b.dta"), {
+            native_i: [raw_i], native_plot: [plot], "cropid": [31],
+            "ag4b_10_1": [21 + k], "ag4b_10_2": [2], "ag4b_10c_1": [4.], "ag4b_10c_2": [3.],
+            "ag4b_12": [12.], "ag4b_08": [2],
         })
 
     (tz / "_/panel_ids.json").write_text("{}")
@@ -184,26 +232,56 @@ def _answer(frame, table, waves):
         other = str(17 + k)
         prefix = (f"fixture-panel-{suffix}", wave, f"cluster-{suffix}")
         if table == "plot_inputs":
-            columns = ["Quantity", "Purchased", "Quantity_purchased", "Unit_purchased", "Improved"]
-            names_tail = ["input", "crop", "u", "input_obs"]
+            columns = ["Quantity", "Purchased", "Quantity_purchased", "Unit_purchased", "Improved",
+                       "Value_purchased", "Derivation", "SourceMember", "season_year",
+                       "VoucherReceipt", "VoucherReceipt1", "VoucherReceipt2"]
+            names_tail = ["input", "crop", "u", "season", "input_obs"]
+            long, short = "long rains", "short rains"
             rows = [
-                ((plot, "Seed", "Pulses", "20l Bucket", "reported:4A:31"), (7. + k, True, 2., "Small Cup", True)),
-                ((plot, "Seed", "Pulses", "Unknown", "reported:4A:32"), (13. + k, False, None, None, False)),
-                ((plot, "Urea", "(not crop-specific)", "Kg", "unresolved_observation"),
-                 (7. + 2 * k, True, None, None, None)),
-                ((other, "Herbicide", "(not crop-specific)", "Millilitre", "unresolved_observation"),
-                 (250. + k, False, None, None, None)),
+                ((plot, "Seed", "Pulses", "20l Bucket", long, "reported:4A:31"),
+                 (7. + k, True, 2., "Small Cup", True, 11., None)),
+                ((plot, "Seed", "Pulses", "Unknown", long, "reported:4A:32"),
+                 (13. + k, False, None, None, False, None, None)),
+                ((plot, "Urea", "(not crop-specific)", "Kg", long, "unresolved_observation"),
+                 (7. + 2 * k, True, None, None, None, 51., None)),
+                ((other, "Herbicide", "(not crop-specific)", "Millilitre", long, "unresolved_observation"),
+                 (250. + k, False, None, None, None, 0., None)),
+                ((plot, "Seed", "Pulses", "20l Bucket", short, "reported:4B:31"),
+                 (21. + k, True, 4., "Small Cup", False, 12., None)),
+                ((plot, "Urea", "(not crop-specific)", "Kg", short, "unresolved_observation"),
+                 (100. + k, True, None, None, None, 401., None)),
             ]
+            def source(index):
+                part = "4" if index[1] == "Seed" else "3"
+                part += "A" if index[4] == long else "B"
+                return f"3885/AG_SEC_{part}.dta" if k == 0 else f"5639/ag_sec_{part.lower()}.dta"
+            rows = [(key, (*observed, source(key), None, "unasked", None, None))
+                    for key, observed in rows]
         else:
-            columns = ["PersonDays", "Wage"]
-            names_tail = ["source"]
-            rows = [((plot, "hired"), (5. + k, 114. + k)),
-                    ((other, "hired"), (0., 0.))]
+            # GH #2115, ruling A1 (c) (2026-12-19): the fixture's plot 17
+            # answers the hire question No beside 31 + 32 + 33 recorded days
+            # and 34 + 35 TSH.  Reported days win, so it serves 96 days and
+            # 69 TSH (it served 0 and 0 while the gate won), and Derivation
+            # names the contradiction (GH #2115 / #2142 added the column).
+            columns = ["PersonDays", "Wage", "Derivation", "SourceMember", "season_year"]
+            names_tail = ["source", "season"]
+            # Every served day count is a member-day sum (GH #2142, U3).
+            mds = "::plot_labor::member-day-sum"
+            rows = [((plot, "hired"), (5. + k, 114. + k, mds)),
+                    ((other, "hired"), (96., 69., "::plot_labor::gate-overruled+" + mds))]
             # 2019-20's family days come from AG_SEC_3A_time (GH #2003).
-            rows.append(((plot, "family"), ((11., 9.)[k], None)))
+            rows.append(((plot, "family"), ((11., 9.)[k], None, mds)))
             if k == 0:
                 # Plot 17's listed members recorded zero days: served as 0.
-                rows.append(((other, "family"), (0., None)))
+                rows.append(((other, "family"), (0., None, mds)))
+            a = "3885/AG_SEC_3A.dta" if k == 0 else "5639/ag_sec_3a.dta"
+            family = a.replace(".dta", "_time.dta") if k == 0 else a
+            rows = [((*key, "long rains"), (*values, family if key[1] == "family" else a, None))
+                    for key, values in rows]
+            b = "3885/AG_SEC_3B.dta" if k == 0 else "5639/ag_sec_3b.dta"
+            family = b.replace(".dta", "_time.dta") if k == 0 else b
+            rows += [((plot, "family", "short rains"), (19., None, mds, family, None)),
+                     ((plot, "hired", "short rains"), (7., 725., mds, b, None))]
         cells.extend((prefix + key, values) for key, values in rows)
     assert frame.index.names == names + names_tail and frame.index.is_unique
     assert list(frame.columns) == columns
@@ -245,8 +323,8 @@ def _trace(table, target, monkeypatch, checkpoint):
                        "_publish_prepared_country" in kwargs)
             trace["writes"].append(attempt)
             assert frame.index.names == (["t", "i", "plot_id"]
-                                         + (["input", "crop", "u", "input_obs"]
-                                            if table == "plot_inputs" else ["source"]))
+                                         + (["input", "crop", "u", "season", "input_obs"]
+                                            if table == "plot_inputs" else ["source", "season"]))
             assert frame.attrs.get("id_converted") is True
             checkpoint(attempt)
         return write(frame, path, *args, **kwargs)

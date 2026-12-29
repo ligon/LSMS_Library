@@ -1,0 +1,74 @@
+# Curated missing-value code decisions (GH #1983): tiers B and C only.
+# Tier A (a code whose own value label names nonresponse) is generated into
+# missing_codes_tier_a.yml and never written here.  Schema and refusals:
+# lsms_library/missing_codes.py (load_decisions).  `file` is relative to this
+# country directory; `codes` are exact stored values, never ranges.
+# derivation_inputs read the stored values (missing_codes.native).
+decisions:
+  # GH #2161 (maintainer ruling 2026-12-21): code-shaped values of the #1983
+  # tier-B queue, decoded tier B.  CONTENTS.org, 2026-12-21 entry.
+  - file: 2021-22/Data/s16b_me_sen2021.dta
+    variable: s16bq07a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 17: plot_inputs.Quantity_received_as_gift 2021-22, 9,999 on 4 of 352 served cells (column maximum 150,000, next below 1,200, 16.57% of the column-wave total); 4 in the source variable"
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2021-22/Data/s16b_me_sen2021.dta
+    variable: s16bq09c
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 103: plot_inputs.s16bq09c 2021-22, 9,999 on 16 of 4,282 served cells (column maximum 2,520,000, next below 9,800, 0.09% of the column-wave total); 16 in the source variable"
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2018-19/Data/s16b_me_sen2018.dta
+    variable: s16bq03a
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 44: plot_inputs.Quantity 2018-19, 9,999 on 1 of 9,906 served cells (column maximum 17,500, next below 8,000, 1.10% of the column-wave total); 1 in the source variable"
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+  - file: 2018-19/Data/s16c_me_sen2018.dta
+    variable: s16cq17
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #2161, maintainer ruling 2026-12-21: decode every non-age candidate of the #1983 tier-B queue; code-shaped value per the #1983 census"
+      - kind: documentation
+        locator: "#1983 census (.coder/ledger/1983-missing-codes-census/tierb_queue.json) rank 149: crop_production.Value_sold 2018-19, 9,999 on 9 of 3,473 served cells (column maximum 5,386,500, next below 9,000, 0.01% of the column-wave total); 9 in the source variable"
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, '2026-12-21 -- Code-shaped values decoded under GH #2161'"
+
+  # GH #2214 (maintainer ruling 2026-12-24): a purchase payment of exactly 9,999
+  # is missing.  CONTENTS.org, 2026-12-23 entry on Value_purchased.
+  - file: 2018-19/Data/s16b_me_sen2018.dta
+    variable: s16bq09c
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "Maintainer ruling 2026-12-24 (GH #2214, relayed by the coordinator): a purchase payment s16bq09c of exactly 9,999 is missing in Togo 2018, Benin 2021-22 and Senegal 2018-19, as Senegal 2021-22 already is (GH #2161); the purchase, its quantity and its unit stay"
+      - kind: mass-point
+        locator: "s16b_me_sen2018.dta: 9,999 is the only s16bq09c amount off the five-franc grid, 9 of 4,950 payments in 6 households (182/7, 213/7 and 499/5 answer it twice); at face value 3 of the 7 with a quantity are near their input's median price (89/9 pesticide 3,333 a litre, median 4,000; 95/4 cowpea seed 500 CFA/kg, median 600; 213/7 pesticide 2,000 a litre, median 4,000, p25 2,056) and 4 are not (499/5 NPK 20 CFA/kg, median 200; 182/7 urea 67 CFA/kg, median 190; 182/7 NPK 2 L and 499/5 pesticide 2 kg at 5,000 a unit); 2 have no quantity"
+      - kind: documentation
+        locator: "Côte d'Ivoire's 2018-19 CAPI (both vagues) checks that the s16bq09c amount is a multiple of 5 above 0 ('L'on vérifie que le montant renseigné est un multiple de 5'); that rule was read only in Côte d'Ivoire's CAPI, and this country's CAPI was not read, so 9,999 is read as a code by its shape and by the ruling, not by this instrument"
+      - kind: documentation
+        locator: "Senegal/_/CONTENTS.org, '2026-12-23 -- plot_inputs: the purchase payment =s16bq09c= is =Value_purchased= (GH #2214)'; .coder/ledger/sweep-ehcvm-payments-20261223.md, section 7a"

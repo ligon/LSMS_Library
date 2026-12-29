@@ -14,6 +14,7 @@ The first half needs no microdata.  The second reads the two cover files directl
 """
 import ast
 import importlib.util
+from collections import Counter
 import json
 import re
 
@@ -50,7 +51,8 @@ def _id_entries(block):
 
 def test_every_case_id_goes_through_cs_i(info):
     """The rule, over the whole file: ``case_id`` never reaches ``i`` bare."""
-    seen = 0
+    # interview_date names its cross-section twice (cover and food date, GH #2234).
+    seen = Counter()
     for table, block in info.items():
         if not isinstance(block, dict):
             continue
@@ -59,9 +61,20 @@ def test_every_case_id_goes_through_cs_i(info):
                 raise AssertionError(f'{table}: bare i: case_id')
             if isinstance(entry, list) and entry[0] == 'case_id':
                 assert entry[1:] == [{'mapping': 'cs_i'}], (table, entry)
-                seen += 1
-    # 7 formerly dead declarations (cluster_features has two) + 4 formerly bare.
-    assert seen == 11
+                seen[table] += 1
+    # Pin all fourteen original declarations by table, including both
+    # interview dates and both parts of the cluster table. Each registered
+    # income module adds one cross-sectional cover (#2275, #2276).
+    # The employment screens use both the roster and the work module.
+    expected = Counter(
+        sample=1, interview_date=2, cluster_features=2, subjective_well_being=1,
+        food_security=1, household_roster=1, individual_education=1,
+        consumption=1, housing=1, shocks=1, assets=1, household_residence=1,
+        employment_screens=2,
+    )
+    scheme = yaml.safe_load((MALAWI / '_' / 'data_scheme.yml').read_text())
+    expected.update({'labor', 'private_transfers'}.intersection(scheme['Data Scheme']))
+    assert seen == expected
 
 
 def test_the_panel_block_is_untouched(info):

@@ -20,6 +20,18 @@ sample:
                 urbain: Urban
                 URBAIN: Urban
 
+consumption:
+    # GH #2585. Welfare omits hid and covers 3,859 of 3,968 sample households.
+    file: NER_2011_ECVMA_v01_M_Stata8/ECVMA2011_Welfare_en.dta
+    idxvars:
+        i: [grappe, menage, {mapping: welfare_hid}]
+    myvars:
+        dtot: dtot
+        dalim: dalim
+        dnali: dnali
+        pcexp: pcexp
+        hhsize: hhsize
+
 food_acquired:
     # GH #1997. Both seven-day passages. Read numeric codes including
     # passage (labelled with an empty string in 2011 P2). niger.py
@@ -52,7 +64,16 @@ household_roster:
         pid: ms01q00
     myvars:
         Sex: ms01q01
-        Age: ms01q06a
+        # 95 is a top code: 95 or older.  The label arrives as text, which the
+        # numeric cast would turn into a missing age.  As 2014-15 (#2073).
+        Age:
+            - ms01q06a
+            - mapping:
+                "95 ans & plus": 95.0
+                nsp: null
+                manquant: null
+                98: null
+                99: null
         Relationship: ms01q02
         MonthsSpent: ms01q19
 
@@ -75,21 +96,20 @@ cluster_features:
         - df_main
         - df_geo
     df_main:
-        file: NER_2011_ECVMA_v01_M_Stata8/ecvmamen_p1.dta
+        # GH #2596. The first cover gives the department for every grappe.
+        # The welfare file's strate belongs in sample.strata.
+        file: NER_2011_ECVMA_v01_M_Stata8/ecvmasection00_p1.dta
         idxvars:
             v: grappe
         myvars:
-            Region: region
-            District: strate
+            Region: ms00q10
+            District: ms00q11
             Rural:
-                - urbrur
+                - ms00q15
                 - mapping:
-                    Rural: Rural
                     rural: Rural
-                    RURAL: Rural
-                    Urbain: Urban
                     urbain: Urban
-                    URBAIN: Urban
+                    communauté urbaine: Urban
     df_geo:
         # GH #323 site 4 -- THE COORDINATES WERE IN THE WRONG FILE.
         #
@@ -112,7 +132,7 @@ cluster_features:
         # and merely mis-addressed.  Wired up.
         #
         # Grain: EA_Offsets is one row per grappe (270 unique / 270), while
-        # df_main (ecvmamen_p1) is household-grain (3,968 rows over the same
+        # df_main (ecvmasection00_p1) is household-grain (3,968 rows over the same
         # 270 grappes).  So the merge on the cluster key v is many-to-ONE --
         # NOT a cartesian (0 keys duplicated in BOTH frames).  Every grappe in
         # df_main is present in the offsets file and vice versa (0 orphans
@@ -143,6 +163,8 @@ cluster_features:
 
 shocks:
     file: NER_2011_ECVMA_v01_M_Stata8/ecvmachoc_p1_en.dta
+    # ms11q04a/b/c code 9 is unlabelled in this English file and `manquant` in the French
+    # one: missing, served NA (ruling 3 of #1983; GH #2159, ruled 2026-12-20).
     idxvars:
         i: hid
         Shock: ms11q01
@@ -153,21 +175,21 @@ shocks:
                 drop: True
                 Increase: True
                 Unchanged: False
-                9.0: False
+                9.0: null
         AffectedAssets:
             - ms11q04b
             - mapping:
                 drop: True
                 Increase: True
                 Unchanged: False
-                9.0: False
+                9.0: null
         AffectedProduction:
             - ms11q04c
             - mapping:
                 drop: True
                 Increase: True
                 Unchanged: False
-                9.0: False
+                9.0: null
         AffectedFoodStock:
             - ms11q04d
             - mapping:
@@ -202,6 +224,7 @@ assets:
 
 housing:
     file: NER_2011_ECVMA_v01_M_Stata8/ecvmamen_p1.dta
+    # manquant is missing, not "Other": served NA (ruling 3 of #1983, GH #2159).
     idxvars:
         i: hid
     myvars:
@@ -216,7 +239,7 @@ housing:
                 terre: Earth
                 paille: Thatch
                 autre: Other
-                manquant: Other
+                manquant: null
         Floor:
             - ms06q12
             - mapping:
@@ -225,4 +248,22 @@ housing:
                 'carreaux/marbre': Tiles
                 'moquette/ parquet ciré': Parquet
                 autre: Other
-                manquant: Other
+                manquant: null
+
+# GH #2575. Check the declared questions against the complete numeric file
+# before matching value labels and keeping source positions. The hook
+# uses all declared files. Their sidecars enter the planting cache hash.
+plantings:
+    converted_categoricals: false
+    file: NER_2011_ECVMA_v01_M_Stata8/ecvmaas2b_p1.dta
+    dry: {file: NER_2011_ECVMA_v01_M_Stata8/ecvmaas3b_p1.dta}
+    idxvars:
+        i: hid
+    myvars:
+        as01qn: as01qn
+        as02bq01: as02bq01
+        as02bq03: as02bq03
+        as02bq04: as02bq04
+        as02bq06: as02bq06
+        as02bq07: as02bq07
+        as02bq08: as02bq08

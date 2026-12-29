@@ -1,0 +1,4 @@
+{
+  "_comment": "GH #2211 ruling 2. Reviewed spine counts for farm_participation, asserted by the 2021-22 mapping.py hook (farm_participation.check_spine) and served in attrs['farm_participation']. cover: households of sect_cover_hh_w5 (every one has a row); outside_cover: households of sect12c_q1_hh_w5 absent from that cover; not_interviewed: 0, because the cover releases no interview result. The 40 households sample() adds from the post-planting cover have no household questionnaire and no row (CONTENTS.org, GH #2347). Measured 2026-12-23; edit only after reviewing a new release.",
+  "2021-22": {"cover": 4959, "outside_cover": 0, "not_interviewed": 0}
+}

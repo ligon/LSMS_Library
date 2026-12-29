@@ -226,17 +226,19 @@ with less than 20 households, so it should be directly comparable to weighted
 estimates from the LSMS.
 #+end_quote
 
-So: =sample().weight= (source =hhweight=; =popweight = hhweight*hhsize=, per the
-DDI's =household= variable list, V663-V664) sums to the RSO's *projected total
-population*, not to the population of the declared sampling frame.  The two
-differ by roughly the excluded 2 percent plus the survey's own ~7 percent
-shortfall against projection ("the 2007 LSMS weighted estimates of total
-population are 7.0 percent lower than the corresponding projections for 2006",
-section 12.4.4, printed p. 171).  Anyone using Serbia weights for a national
-total is using a calibrated-to-projection figure; anyone using them for
-composition is on the documentation's own recommended ground ("the relative
-distribution of the population by region, urban/rural and other characteristics
-will remain the same", section 12.4.5).
+The projection applies to the raw population weight =popweight=
+(DDI household variables V663–V664).  In =domacinstva.dta= it sums to
+7,410,999.85 and matches =hhweight= times =hhsize= to source precision
+on all 5,557 records.  The raw household weight =hhweight= sums to
+2,402,793.17.
+
+=sample()= reads =hhweight= into =weight= and =popweight= into
+=panel_weight=.  It divides each by its own mean, so both returned
+columns sum to 5,557.  The name =panel_weight= here gives no evidence
+of a longitudinal weight.  A previous version of this note incorrectly
+attributed the projected population total to =sample().weight=.
+The RSO's adjustment preserves the relative distribution by region
+and residence (section 12.4.5).
 
 The documentation also warns, in its own words, about non-response bias
 (section 12.4, printed p. 169): "the characteristics of the 19.4 percent of
@@ -600,6 +602,27 @@ both sides (the #805 fix report and its r1 red team) was identical before
 and after #805.  Completing it needs a per-file =encoding: cp1250= declaration
 (residual #805-a, shared with =Serbia and Montenegro=, which is cp1250 too).
 
+* 2026-12-22 -- Asset age 99 decoded (GH #2161)
+
+Maintainer ruling, 2026-12-22, on the asset ages of the #1983 tier-B queue
+(=.coder/ledger/1983-missing-codes-census/tierb_queue.json=): check each,
+decode 99 where it is a code, keep it where it is plausible in a continuum.
+This country's first curated file, =_/missing_codes.yml=, decodes =s28= = 99
+in =2007/Data/m2_durables.dta= (served as =assets.Age=), tier B, 5 cells:
+
+- 99 is the column maximum, and no value lies between 61 and 98 (the next
+  below is 60, then 53 and 50); queue rank 104.
+- Every one of the five lines carries =s30= = 99,999, which the file labels
+  "don't know" (tier A, decoded; the entry below).
+- The items: two video recorders (item maximum below 97: 31), a satellite dish
+  (30), a combined refrigerator-freezer (43) and a stove (50).  S28 asks the
+  age of the piece most recently acquired.
+- The questionnaire (=2007/Documentation/srb07hhqe.pdf=, module 2) asks "How
+  old is the item (years)?" and prints no code.
+
+The rows stay: each carries =Quantity= (=s27= = 1).  The new file is a build
+input of every Serbia wave, so every Serbia table re-warms once.
+
 * 2026-12-16 -- Assets on the 2007 YAML path (GH #1983)
 
 The overview lists the three wave scripts present in
@@ -607,3 +630,20 @@ April 2026. The separate =assets= YAML mapping was added on June 4
 (=3a4d2c8ab=). In =m2_durables.dta=, =s30= directly labels 99,999 as
 “don't know”. The label decoder and =to_float= mapping yield missing
 =Value= on those 116 of 48,060 lines. This is a field-specific code.
+
+* 2007 regional labels and settlement type (GH #1577)
+
+The design uses both region and settlement type (DDI p. 3 and
+=studijaE.pdf= §12.3.1).  =sample().strata= carries only the six
+=region2= labels from =enumeration_district.dta=.  The join by
+=(opstina, popkrug)= matches all 5,557 households to 510 districts.
+The district serial =popkrug= alone has just 328 distinct values.
+The regional codes agree across district and household files.
+
+The household file =domacinstva.dta= also has a 12-group variable
+=reg=.  Its groups correspond exactly to the pairs of =region2= and
+=urban= in that file.  The library gets =Rural= from =tip= in the
+district file.  The two settlement fields disagree for 186 households
+in 18 districts.  Combining the served region with =Rural= therefore
+cannot reliably recover =reg=.  The =geographic-proxy= tag describes
+the region in the returned column.

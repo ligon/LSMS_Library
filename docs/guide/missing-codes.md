@@ -120,6 +120,21 @@ record a missing residence answer. The read does not decode those, and a
 country function maps them to NA, so they are not marked and are still
 excluded. Changing that needs its own ruling.
 
+## Mali's 2014–15 housing and coping questions
+
+In `housing`, `RoofMissingCode` and `FloorMissingCode` are True when
+the survey recorded `Manquant` for that material. The material itself is
+missing. False means a material was reported. A blank question leaves
+both the value and the indicator missing.
+
+In `food_coping`, `DaysMissingCode` is True for a recorded `Manquant`
+and `Days` is missing. False means a count of 0–7 days was reported.
+Zero is an observed answer. `transformations.rcsi` scores only households
+with all five counts.
+
+These indicators apply to Mali 2014–15 only. Elsewhere they are absent
+or missing in a pooled table. Use `.eq(True)` to select recorded codes.
+
 ## The strict lever
 
 `LSMS_CODES_STRICT=1` (also `true` or `yes`) turns a tier-C code that reaches

@@ -150,6 +150,8 @@ def test_missing_household_field_duplicate_keys_and_empty_placeholders(mali, sou
 @pytest.fixture
 def wave_io(mali, source, monkeypatch):
     """Exact source routing with fabricated frames. No provider is called."""
+    from tests.s16b_oracle import invented_s16b
+    invented_s16b(monkeypatch, "Mali", WAVE)
     household = public_native(WAVE)
     household.attrs = {'fabricated': {'answers': [True, None]}}
     # This fixture's 12003 household overlaps the invented parcels.
@@ -170,6 +172,8 @@ def wave_io(mali, source, monkeypatch):
         return deepcopy(source)
     monkeypatch.setattr(local_tools, 'get_dataframe', fake_read)
     old_household = adapter.s16b_plot_inputs_for_wave(household, WAVE, household_id=mali.i)
+    # GH #2299: the s16b purchase and gift units are then read through Mali's u table.
+    old_household = mali.ehcvm_acquisition_units(old_household, WAVE)
     old_parcels = mali.ehcvm_parcel_inorganic_inputs(source)
     old = mali.ehcvm_plot_inputs_with_parcels(old_household, old_parcels)
     return driver, buffer, old

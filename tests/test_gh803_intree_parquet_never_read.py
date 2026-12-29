@@ -89,15 +89,21 @@ _MAKEFILE = """\
 """
 
 # A correctly redirected write (see module docstring for why not to_parquet).
-# The RAN sentinel is the observable that the script executed.
+# It also writes what to_parquet writes in a launched child: the stamp its
+# parent handed over (GH #2079).  The RAN sentinel is the observable that the
+# script executed.
 _SCRIPT_REDIRECTED = """\
-import os
+import json, os
 from pathlib import Path
 import pandas as pd
+import pyarrow as pa, pyarrow.parquet as pq
 out = Path(os.environ["LSMS_DATA_DIR"]) / "Fakeland" / "2001" / "_" / "build_me.parquet"
 out.parent.mkdir(parents=True, exist_ok=True)
 df = pd.DataFrame({"t": ["2001", "2001"], "i": ["h1", "h2"], "x": [1.0, 2.0]}).set_index(["t", "i"])
-df.to_parquet(out)
+t = pa.Table.from_pandas(df)
+entry = json.loads(os.environ["_LSMS_WAVE_STAMP"])["Fakeland/2001/build_me"]
+pq.write_table(t.replace_schema_metadata({**t.schema.metadata,
+    b"lsms_wave_stamp": json.dumps(entry, sort_keys=True).encode()}), out)
 Path(__file__).with_name("RAN").write_text("1")
 """
 
@@ -254,15 +260,16 @@ def test_country_level_build_ignores_planted(fakeland):
     assert fakeland.intree.exists()
 
 
-def test_hashless_under_data_root_is_still_trusted(fakeland):
-    """The v0.8.0 upgrade path is unchanged: a hashless parquet UNDER
-    data_root grades ``legacy`` and is read without running the script."""
+def test_hashless_under_data_root_is_refused_and_rebuilt(fakeland):
+    """GH #2079 (ruling 2026-12-20) ends the v0.8.0 upgrade path for script
+    waves: a hashless parquet UNDER data_root carries no launch stamp, so a
+    direct Wave read refuses it and runs the script (it used to be read)."""
     c = fakeland.build(plant=False)
-    _hashless(fakeland.external, SCRIPT_FRAME)
+    _hashless(fakeland.external)
     with warnings.catch_warnings():
         warnings.simplefilter("error", InTreeParquetWarning)
         df = c[WAVE].build_me()
-    assert not fakeland.ran.exists(), "script ran although a legacy data_root parquet was present"
+    assert fakeland.ran.exists(), "a hashless data_root parquet was served"
     assert _x_values(df) == {1.0, 2.0}
 
 
@@ -279,7 +286,7 @@ def test_write_side_trap_is_loud_not_served(fakeland):
     _hashless(fakeland.country_dir / "_" / f"{TABLE}.parquet")
     with warnings.catch_warnings(record=True) as rec:
         warnings.simplefilter("always")
-        with pytest.raises(RuntimeError, match="Could not materialize"):
+        with pytest.raises(C.LostWaveError, match="Could not materialize"):
             c.build_me()
     assert fakeland.ran.exists(), "script did not run"
     assert fakeland.intree.exists(), "trap script did not write in-tree (test is vacuous)"

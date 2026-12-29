@@ -56,7 +56,9 @@ def leaf(tmp_path, monkeypatch):
     reads = []
     real_writer = local_tools.to_parquet
 
-    def read(path, *, convert_categoricals):
+    def read(path, *, convert_categoricals=None, categories_only=False):
+        if categories_only:      # GH #2193 label read; these P frames carry no ag_p09_1
+            return {}
         assert not convert_categoricals
         reads.append(path)
         return files[path].copy()

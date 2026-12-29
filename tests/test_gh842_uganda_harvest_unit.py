@@ -452,7 +452,7 @@ def test_2018_19_B_unit_vocabulary_is_canonical(crop_production, harvest_units):
 @pytest.mark.requires_s3
 @pytest.mark.slow
 def test_kg_factor_is_carried_for_2018_19(crop_production):
-    """Preserve 2018-19 reported factors and the unwired 2009-10 control.
+    """Every wave carries its reported factors; 2018-19 nearly always.
 
     It is the survey's own kg-per-unit rate (UNPS q6d).  A reported 0 means
     "not recorded", not "weighs nothing", so it must be NaN — a stored 0 would
@@ -473,14 +473,9 @@ def test_kg_factor_is_carried_for_2018_19(crop_production):
         f"KgFactor is non-null on only {here.notna().mean():.1%} of {WAVE} "
         f"rows; 99.7% were measured on 2026-09-09"
     )
-    # GH849 wires five more waves at their retained native observation grain.
-    # Keep an explicit negative control rather than the superseded assertion
-    # that every other wave is unwired. Source-row/slot pairing and the exact
-    # before/after are covered by the GH849 tests and report.
-    unwired = kgf[r["t"] == "2009-10"]
-    assert len(unwired) > 0
-    assert unwired.notna().sum() == 0
-    for wave in ("2010-11", "2011-12", "2013-14", "2015-16", "2019-20"):
+    # GH849 wired five more waves at their retained native observation grain
+    # (source-row/slot pairing: the GH849 tests); GH #2129 the last two.
+    for wave in ("2005-06", "2009-10", "2010-11", "2011-12", "2013-14", "2015-16", "2019-20"):
         newly_wired = kgf[r["t"] == wave]
         assert len(newly_wired) > 0
         assert newly_wired.notna().sum() > 0, wave

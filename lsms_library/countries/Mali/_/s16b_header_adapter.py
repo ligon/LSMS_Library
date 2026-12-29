@@ -89,7 +89,8 @@ def s16b_plot_inputs_for_wave(raw, wave, *, household_id):
     if out[['input', 'crop']].isna().any().any():
         raise ValueError('Mali s16b public input/crop labels require own curation')
     out['input_code_native'] = out['s16bq01'].astype('Int64')
-    for name in ('Quantity', 'Quantity_purchased', 'Quantity_received_as_gift'):
+    for name in ('Quantity', 'Quantity_purchased', 'Quantity_received_as_gift',
+                 'Value_purchased'):
         out[name] = out[name].astype('float64')
     out['Applied'] = out['Used'].astype('boolean')
     out['Improved'] = pd.Series(pd.NA, index=out.index, dtype='boolean')
@@ -98,7 +99,7 @@ def s16b_plot_inputs_for_wave(raw, wave, *, household_id):
     if out[keys].isna().any().any() or out[keys].duplicated().any():
         raise ValueError('Mali s16b native slots collide on the public key')
     columns = ['Quantity', 'u', 'Purchased', 'Quantity_purchased', 'Improved',
-               'Applied', 'Unit_purchased', 'Received_as_gift',
+               'Applied', 'Unit_purchased', 'Value_purchased', 'Received_as_gift',
                'Quantity_received_as_gift', 'Unit_received_as_gift',
                'Input_native', 'input_code_native']
     out = out.set_index(keys)[columns]
@@ -149,7 +150,7 @@ def s16b_rows_for_wave(raw, wave, *, household_id):
     aliases = ('Input_native', 'Used', 'u', 'Received_as_gift',
                'Unit_received_as_gift', 'Purchased', 'Unit_purchased')
     reserved = {'t', 'i', 'Quantity', 'Quantity_received_as_gift',
-                'Quantity_purchased'} | set(aliases)
+                'Quantity_purchased', 'Value_purchased'} | set(aliases)
     reserved |= {name + '_unlisted' for name in aliases}
     if set(out.columns) & reserved:
         raise ValueError('Mali s16b source column collides with adapter aliases')
@@ -167,10 +168,14 @@ def s16b_rows_for_wave(raw, wave, *, household_id):
         raise ValueError('Mali s16b formatted household/input-slot keys collide')
 
     # Mechanical country-only acquisition bindings: Burkina #1188 (§2/§5).
-    # q09c remains under its raw name; it is not a price or a used-input cost.
+    # q09c, "16B.09c. Montant (CFA)" (2018) / "Quelle est la valeur totale
+    # [INTRANT] achetée?" (2021), is the amount paid for the quantity bought:
+    # Value_purchased (GH #2214, Niger's ruling U11), as recorded.  It is not a
+    # price or a used-input cost, and the raw name stays in the review operand.
     for alias, name in (('Quantity', 's16bq03a'),
                         ('Quantity_received_as_gift', 's16bq07a'),
-                        ('Quantity_purchased', 's16bq09a')):
+                        ('Quantity_purchased', 's16bq09a'),
+                        ('Value_purchased', 's16bq09c')):
         out[alias] = out[name].copy()
     for name, alias, flag in (
         ('s16bq01', 'Input_native', False),

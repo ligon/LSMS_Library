@@ -1,17 +1,204 @@
 # Sampling record -- does `v` denote the same cluster as in the PRECEDING wave of
 # `Country('CotedIvoire').waves`?  Read by `lsms_library/sampling.py`.  Vocabulary: see
-# sampling.py.  Only the EHCVM boundary is written; the CILSS waves have no entry.
+# sampling.py. Only the EHCVM boundary is recorded.
 #
 # SERVED STRATA (GH #1577, ruling 2026-11-12): `served_strata` says what
 # `sample().strata` holds.  Both EHCVM waves serve the documented region x milieu
 # construction, under two registry keys because 2021-22 upper-cases its region
-# first (_/derivations.yml).  The CILSS waves (1985-86 .. 1988-89) serve the cover's
-# REGION, a recorded variable nothing here identifies as the stratum, so they are
-# not recorded: that case is a question in the #1577 report.
+# first (_/derivations.yml). The CILSS waves serve REGION from the weight
+# files. The 2026-12-27 #1577 decision identifies these as geographic proxies.
 
 Sampling:
 
+  '1985-86':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: survey region
+          meaning: >-
+            CILSS combines settlement type and ecological zone. Abidjan and Other
+            Cities are urban. East Forest, West Forest and Savanna are rural.
+            Labels keep their numeric prefixes.
+          source: 1985-86/Data/WEIGHT85.DAT, REGION by CLUST
+          parents: []
+          comparability: first
+          note: >-
+            Other Cities pools cities across zones. The weight file also has a
+            separate REG field. These five groups do not establish the design
+            strata.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1985-86/_/data_info.yml maps REGION to Region and Rural. See
+            _/CONTENTS.org on the CILSS sampling procedure and its difference from
+            the catalogue's domain list.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1985-86/_/data_info.yml declares no District in cluster_features.
+    served_strata:
+      holds: geographic-proxy
+      variable: REGION (WEIGHT85.DAT)
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1985-86/_/data_info.yml maps sample.strata directly to REGION
+        in Data/WEIGHT85.DAT. The 1,588 records retain all five labels and
+        their numeric prefixes. REG is a separate field.
+      note: The region in the weight file gives no evidence about the strata used in the draw.
+
+  '1986-87':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: survey region
+          meaning: >-
+            CILSS combines settlement type and ecological zone. Abidjan and Other
+            Cities are urban. East Forest, West Forest and Savanna are rural.
+            Labels keep their numeric prefixes.
+          source: 1986-87/Data/WEIGHT86.DAT, REGION by CLUST
+          parents: []
+          comparability: same-definition
+          note: >-
+            Other Cities pools cities across zones. The weight file also has a
+            separate REG field. These five groups do not establish the design
+            strata.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1986-87/_/data_info.yml maps REGION to Region and Rural. See
+            _/CONTENTS.org on the CILSS sampling procedure and its difference from
+            the catalogue's domain list.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1986-87/_/data_info.yml declares no District in cluster_features.
+    served_strata:
+      holds: geographic-proxy
+      variable: REGION (WEIGHT86.DAT)
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1986-87/_/data_info.yml maps sample.strata directly to REGION
+        in Data/WEIGHT86.DAT. The 1,600 records retain all five labels and
+        their numeric prefixes. REG is a separate field.
+      note: The region in the weight file gives no evidence about the strata used in the draw.
+
+  '1987-88':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: survey region
+          meaning: >-
+            CILSS combines settlement type and ecological zone. Abidjan and Other
+            Cities are urban. East Forest, West Forest and Savanna are rural.
+            Labels keep their numeric prefixes.
+          source: 1987-88/Data/WEIGHT87.DAT, REGION by CLUST
+          parents: []
+          comparability: same-definition
+          note: >-
+            Other Cities pools cities across zones. The weight file also has a
+            separate REG field. These five groups do not establish the design
+            strata.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1987-88/_/data_info.yml maps REGION to Region and Rural. See
+            _/CONTENTS.org on the CILSS sampling procedure and its difference from
+            the catalogue's domain list.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1987-88/_/data_info.yml declares no District in cluster_features.
+    served_strata:
+      holds: geographic-proxy
+      variable: REGION (WEIGHT87.DAT)
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1987-88/_/data_info.yml maps sample.strata directly to REGION
+        in Data/WEIGHT87.DAT. The 1,600 records retain all five labels and
+        their numeric prefixes. REG is a separate field.
+      note: The region in the weight file gives no evidence about the strata used in the draw.
+
+  '1988-89':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: survey region
+          meaning: >-
+            CILSS combines settlement type and ecological zone. Abidjan and Other
+            Cities are urban. East Forest, West Forest and Savanna are rural.
+            Labels keep their numeric prefixes.
+          source: 1988-89/Data/WEIGHT88.DAT, REGION by CLUST
+          parents: []
+          comparability: same-definition
+          note: >-
+            Other Cities pools cities across zones. The weight file also has a
+            separate REG field. These five groups do not establish the design
+            strata.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1988-89/_/data_info.yml maps REGION to Region and Rural. See
+            _/CONTENTS.org on the CILSS sampling procedure and its difference from
+            the catalogue's domain list.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1988-89/_/data_info.yml declares no District in cluster_features.
+    served_strata:
+      holds: geographic-proxy
+      variable: REGION (WEIGHT88.DAT)
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1988-89/_/data_info.yml maps sample.strata directly to REGION
+        in Data/WEIGHT88.DAT. The 1,600 records retain all five labels and
+        their numeric prefixes. REG is a separate field.
+      note: The region in the weight file gives no evidence about the strata used in the draw.
+
   '2018-19':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region or autonomous district
+          meaning: >-
+            EHCVM uses the 31 administrative regions and the autonomous districts
+            of Abidjan and Yamoussoukro. The cover records settlement type
+            separately in s00q04.
+          source: 2018-19/Data/Menage/s00_me_CIV2018.dta, s00q01 by grappe
+          parents: []
+          comparability: changed
+          note: >-
+            In 1988–89 Abidjan covered urban clusters only. It now includes rural
+            clusters. Other Cities has no single counterpart in this
+            classification. Shared cluster numbers cannot link CILSS to EHCVM.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml, cluster_features.df_main. See the second
+            EHCVM Basic Information Document, French edition, section 4.1, tables
+            1a and 1b, for the 2018–19 allocation.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml declares no District in cluster_features.
     served_strata:
       holds: constructed
       derivation: 'CotedIvoire::sample::region-milieu-stratum'
@@ -25,6 +212,34 @@ Sampling:
         (CONTENTS.org, "Sampling Design").
 
   '2021-22':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region or autonomous district
+          meaning: >-
+            EHCVM uses the 31 administrative regions and the autonomous districts
+            of Abidjan and Yamoussoukro. The cover records settlement type
+            separately in s00q04.
+          source: 2021-22/Data/s00_me_civ2021.dta, s00q01 by grappe
+          parents: []
+          comparability: same-definition
+          note: >-
+            The cover changes the case of several region names. The library
+            uppercases them to match the 2018–19 spelling. Region agrees on all
+            returning clusters. Some 2018–19 clusters have no second observation.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2021-22/_/data_info.yml and 2021-22/_/mapping.py, Region. Compare both
+            EHCVM covers by grappe and see the second Basic Information Document,
+            section 4.1.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2021-22/_/data_info.yml declares no District in cluster_features.
     served_strata:
       holds: constructed
       derivation: 'CotedIvoire::sample::region-milieu-stratum-upper-region'

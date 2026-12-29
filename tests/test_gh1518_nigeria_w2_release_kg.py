@@ -142,16 +142,18 @@ def _run_country_script(monkeypatch, raw, dec, lookup, *, script=SCRIPT):
         '../2018-19/Data/secta3i_harvestw4.dta':
             one_plot(sa3iq6i=3, sa3iq6ii='SACK/BAG', sa3iq6_conv=9., sa3iq6a=50.),
         '../2018-19/Data/secta3iii_harvestw4.dta': one_plot().iloc[:0],
-        # GH #1045 A5 "+": the planting month is joined from these two rosters.
+        # GH #1045 A5 "+": the planting month is joined from these two rosters;
+        # GH #2179: so is the percent planted (W4 s11fq1 / s11fq0, W5 s11fq3 / s11fq2).
         '../2018-19/Data/sect11f_plantingw4.dta': pd.DataFrame(
-            columns=['hhid', 'plotid', 'cropcode', 's11fq2a', 's11fq3_1', 's11fq3_2']),
+            columns=['hhid', 'plotid', 'cropcode', 's11fq2a', 's11fq3_1', 's11fq3_2',
+                     's11fq0', 's11fq1']),
         '../2023-24/Data/Post Harvest Wave 5/Agriculture/secta3i_harvestw5.dta':
             one_plot().iloc[:0],
         '../2023-24/Data/Post Harvest Wave 5/Agriculture/secta3iii_harvestw5.dta':
             one_plot(sa3iiiq23a=4, sa3iiiq23b='SACK/BAG', sa3iiiq23_conv=8., sa3iiiq24=12.),
         '../2023-24/Data/Post Planting Wave 5/Agriculture/sect11f_plantingw5.dta':
             pd.DataFrame(columns=['hhid', 'plotid', 'cropcode', 's11fq4',
-                                  's11fq11_month', 's11fq11_year']),
+                                  's11fq11_month', 's11fq11_year', 's11fq2', 's11fq3']),
     })
 
     def script_reader(path, *, convert_categoricals):

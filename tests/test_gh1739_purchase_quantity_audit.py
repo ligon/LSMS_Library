@@ -33,6 +33,7 @@ def audit(frame):
                               table="plot_inputs")
 
 
+@pytest.mark.usefixtures("site_q_detail")
 def test_warning_and_ledger_compare_reported_purchase_units_not_applied_units():
     left = purchases(spike=9000)
     right = purchases(u="Litre", unit="Kg", qty=1e6)

@@ -421,10 +421,12 @@ class TestQuantityRule:
         assert block['withheld_quantity_implausibly_low'] == 0
         assert block['filled'] == 1 and block['remaining_gaps'] == 1
 
-    def test_existing_rungs_carry_no_withheld_column(self):
+    def test_existing_rungs_do_not_judge_a_gap(self):
+        # Ruling Q-2084r gives the non-purchase rungs the column, for their
+        # own candidates; a purchase gap is the gap rung's alone.
         df = _fa(_site_q_cell() + [BIG])
         out = food_acquired_valued(df, ('own_price', 'median_price'))
-        assert 'valuation_withheld' not in out.columns
+        assert out['valuation_withheld'].isna().all()
         assert HIGH_COUNT not in out.attrs['valuation_sources']
         assert LOW_COUNT not in out.attrs['valuation_sources']
 
@@ -487,8 +489,14 @@ class TestLadder:
         assert r['valuation_price'] == pytest.approx(10.0)
 
     def test_a_null_region_leaves_the_district_step_to_fall_through(self):
+        """Two clusters, v2 and v3, share District D2 and both lose their
+        Region.  Between them they hold three other households, so a ladder
+        that pooled Region-less clusters on their bare District label would
+        serve the gap at 'District' (issue 2162, item C: with one null
+        Region, as this test had it, that variant passed)."""
         df, geo = self._frame()
         geo.loc[('20', 'v2'), 'Region'] = None
+        geo.loc[('20', 'v3'), 'Region'] = None
         with pytest.warns(ValuationLadderWarning, match=r"null 'Region', which qualifies it"):
             out = food_acquired_valued(df, GAP, geo=geo)
         assert _row(out, 'gd')['valuation_level'] == 'national'
@@ -515,14 +523,24 @@ class TestLadder:
         r = out.xs('g', level='i').iloc[0]
         assert r['valuation_price'] == pytest.approx(50.0)  # not 10
 
-    @pytest.mark.xfail(strict=True, reason="GH #2038: '' is not nulled before the "
-                       "geo key, so two clusters with a blank District pool")
     def test_a_blank_geography_does_not_pool(self):
+        """GH #2038: '' is no place, so two clusters with a blank District
+        do not pool at the District step."""
         df, geo = self._frame()
         geo.loc[('20', 'v2'), 'District'] = ''
         geo.loc[('20', 'v3'), 'District'] = ''
-        out = food_acquired_valued(df, GAP, geo=geo)
+        with pytest.warns(ValuationLadderWarning, match="'District' rung resolved to nothing"):
+            out = food_acquired_valued(df, GAP, geo=geo)
         assert _row(out, 'gd')['valuation_level'] != 'District'
+
+    def test_a_blank_region_leaves_the_district_step_to_fall_through(self):
+        """GH #2038: a blank qualifier is treated as a null one."""
+        df, geo = self._frame()
+        geo.loc[('20', 'v2'), 'Region'] = ''
+        geo.loc[('20', 'v3'), 'Region'] = '  '
+        with pytest.warns(ValuationLadderWarning, match=r"null 'Region', which qualifies it"):
+            out = food_acquired_valued(df, GAP, geo=geo)
+        assert _row(out, 'gd')['valuation_level'] == 'national'
 
 
 # ---------------------------------------------------------------------------
@@ -543,11 +561,43 @@ class TestDonors:
             excluded = out.attrs['valuation_purchase_gaps']['donors_excluded']
             assert sum(excluded.values()) >= 1 and SEVEN_DAY not in excluded
 
+    @pytest.mark.parametrize('key', sorted(
+        k for k, c in PURCHASE_GAP_DONOR_CLASSES.items() if c == 'withheld'))
+    def test_a_withheld_purchase_with_both_values_never_donates(self, key):
+        """A purchase whose key is in the 'withheld' class, served with a
+        positive quantity AND a positive amount, still never donates (issue
+        2162, item G).  Three such purchases at 1000 against three at 10: as
+        donors they would move the median to 505."""
+        rows = _buyers('v1', [10, 10, 10, 1000, 1000, 1000])
+        rows.append(('20', 'v1', 'g', 'maize', 'kg', 'purchased', 1.0, np.nan))
+        df = _fa(rows, derivation=[SEVEN_DAY] * 3 + [key] * 3 + [SEVEN_DAY])
+        assert (df['Quantity'].iloc[3:6] > 0).all() and (df['Expenditure'].iloc[3:6] > 0).all()
+        out = food_acquired_valued(df, GAP)
+        g = _row(out, 'g')
+        assert g['valuation_price'] == pytest.approx(10.0)
+        assert g['valuation_households'] == 3
+        assert out.attrs['valuation_purchase_gaps']['donors_excluded'] == {key: 3}
+
     def test_the_own_last_purchase_key_donates(self):
         out = food_acquired_valued(self._frame([SEVEN_DAY] * 4), GAP)
         assert _row(out, 'g')['valuation_price'] == pytest.approx(10.0)
         assert _row(out, 'g')['valuation_households'] == 4
         assert out.attrs['valuation_purchase_gaps']['donors_excluded'] == {}
+
+    def test_mali_coded_passage_preserves_an_observed_purchase(self):
+        key = 'Mali::food_acquired::coded-acquisition'
+        # A missing contribution can share a pooled key with a real
+        # purchase from the other passage. A missing-only row cannot price
+        # the gap, even though the key is the same.
+        rows = _buyers('v1', [10, 20, 30])
+        rows += [('20', 'v1', 'coded', 'maize', 'kg', 'purchased', np.nan, np.nan),
+                 ('20', 'v1', 'gap', 'maize', 'kg', 'purchased', 1.0, np.nan)]
+        out = food_acquired_valued(_fa(rows, derivation=[key] * 5), GAP)
+        assert _row(out, 'gap')['valuation_price'] == pytest.approx(20.0)
+        detail = out.attrs['valuation_purchase_gaps']
+        assert detail['donors'] == 3 and not detail['donors_unclassified']
+        assert not detail['donors_excluded']
+        assert pd.isna(_row(out, 'coded')['Expenditure'])
 
     def test_an_unclassified_key_donates_and_is_counted(self):
         other = 'Someland::food_acquired::something-new'
@@ -649,18 +699,33 @@ class TestComposition:
 
 class TestExistingRungsUnchanged:
     """Section 4.1: a call that names no purchase-gap rung returns what it
-    returned before -- no new column, no new attrs key, no new count."""
+    returned before -- no new column, no new attrs key, no new count.  (GH
+    #2084 adds its withheld-donor report, ``valuation_prior_donors``, to
+    every median_price / own_price call; rulings Q-2084 withhold those
+    donors, which moves a value only where a purchase carries a non-donor
+    ``Derivation`` key or a quantity Site Q flags, and this corpus has
+    neither.  Ruling Q-2084r adds the R11 accounting for a candidate whose
+    own quantity Site Q flags: the ``valuation_withheld`` column,
+    ``attrs['valuation_withheld_candidates']`` and two counts, all zero
+    here.)"""
 
     @pytest.mark.parametrize('rungs', ['own_price', 'median_price',
                                        ('own_price', 'median_price')])
     def test_no_new_columns_or_counts(self, rungs):
         df, geo = _mixed_corpus()
         out = food_acquired_valued(df, rungs, geo=geo, threshold=1)
-        assert list(out.columns) == ['Expenditure', 'ValuationSource', 'valuation_price']
-        assert set(out.attrs) == {'valuation_sources', 'valuation', 'valuation_geo_levels'}
+        assert list(out.columns) == ['Expenditure', 'ValuationSource', 'valuation_price',
+                                     'valuation_withheld']
+        assert out['valuation_withheld'].isna().all()
+        assert set(out.attrs) == {'valuation_sources', 'valuation', 'valuation_geo_levels',
+                                  'valuation_prior_donors', 'valuation_withheld_candidates'}
+        assert {k: v['rows'] for k, v in out.attrs['valuation_withheld_candidates'].items()} \
+            == {'quantity_implausibly_high': 0, 'quantity_implausibly_low': 0}
         assert set(VALUATION_SOURCES) <= set(out.attrs['valuation_sources'])
         assert GAP not in out.attrs['valuation_sources']
         assert not any(k.startswith('purchase_gap') for k in out.attrs['valuation_sources'])
+        assert out.attrs['valuation_sources']['candidates_quantity_implausibly_high'] == 0
+        assert out.attrs['valuation_sources']['candidates_quantity_implausibly_low'] == 0
         # A purchased row with no amount stays as it was.
         assert _row(out, 'g1')['ValuationSource'] == 'none'
 
@@ -820,6 +885,68 @@ def someland(monkeypatch):
     c = object.__new__(Someland)
     c.name = 'Someland'
     return c
+
+
+@pytest.fixture
+def someland_no_district(monkeypatch):
+    """Someland with the real ``Country._valuation_geo``: its
+    ``cluster_features`` carries a Region and no District, so the ladder
+    degrades and says so in a :class:`ValuationLadderWarning`."""
+    df, geo = _mixed_corpus()
+
+    class Someland(C.Country):
+        @property
+        def data_scheme(self):
+            return {'food_acquired': {}, 'cluster_features': {}}
+
+        def cluster_features(self, waves=None):
+            return geo[['Region']].copy()
+
+    def finalize(self, frame, scheme_entry, method_name, **kwargs):
+        C._attach_table_derivations(frame, self.name, method_name)
+        return frame
+
+    monkeypatch.setattr(C.Country, '_aggregate_wave_data',
+                        lambda self, waves, table, *a, **k: df.copy())
+    monkeypatch.setattr(C.Country, '_finalize_result', finalize)
+    monkeypatch.setattr(C.Country, '_relabel_j',
+                        lambda self, frame, labels, reaggregate: frame)
+    monkeypatch.setattr(C, '_recover_food_expenditure_clusters', lambda d, fa: d)
+    monkeypatch.setattr(FC, '_reviewed_sources', lambda *a, **k: {})
+    c = object.__new__(Someland)
+    c.name = 'Someland'
+    return c
+
+
+class TestCountryPathLadderWording:
+    """``Country.food_expenditures`` hands the call's ``valuation=`` to
+    ``_valuation_geo`` (``rungs=valuation``), which words the degraded-ladder
+    warning for it (issue 2162, item B: no test went through that call)."""
+
+    def _messages(self, c, **kw):
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter('always')
+            c.food_expenditures(**kw)
+        return [str(x.message) for x in w
+                if issubclass(x.category, ValuationLadderWarning)
+                and 'degraded' in str(x.message)]
+
+    def test_a_gap_call_is_told_there_is_no_unconditional_fallback(
+            self, someland_no_district):
+        msgs = self._messages(someland_no_district, valuation=GAP)
+        assert msgs, 'no degraded-ladder warning'
+        assert all('purchase_gap_median has no unconditional fallback' in m
+                   for m in msgs), msgs
+        assert not any('the national rung is an unconditional fallback' in m
+                       for m in msgs), msgs
+
+    def test_a_median_price_call_keeps_its_wording(self, someland_no_district):
+        msgs = self._messages(someland_no_district, basis='total',
+                              valuation='median_price')
+        assert msgs, 'no degraded-ladder warning'
+        assert all('the national rung is an unconditional fallback' in m
+                   for m in msgs), msgs
+        assert not any('purchase_gap_median' in m for m in msgs), msgs
 
 
 class TestCountryPath:
@@ -1006,24 +1133,49 @@ EHCVM = [('Burkina_Faso', '2018-19'), ('Burkina_Faso', '2021-22'),
          ('Niger', '2018-19'), ('Niger', '2021-22')]
 
 
+class _ByCountry(dict):
+    """``make(country)``, run when a test first asks for that country and kept.
+
+    A cold build counts against the time limit of the test that asks for it.
+    One fixture that builds every country puts them all in the first test's.
+    """
+
+    def __init__(self, make):
+        super().__init__()
+        self._make = make
+
+    def __missing__(self, country):
+        self[country] = made = self._make(country)
+        return made
+
+
+@pytest.fixture(scope='module')
+def served():
+    """``served[country]()``: its food and geography, loaded once for the file."""
+    import lsms_library as ll
+
+    def load(country):
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter('ignore')
+                c = ll.Country(country)
+                pair = c.food_acquired(), c._valuation_geo()
+        except FileNotFoundError as exc:                 # pragma: no cover
+            why = f'{country} food_acquired unavailable: {exc!r}'
+            return lambda: pytest.skip(why)
+        return lambda: pair
+    return _ByCountry(load)
+
+
 @pytest.mark.requires_s3
 @pytest.mark.slow
 class TestDelivered:
     @pytest.fixture(scope='class')
-    def frames(self):
-        import lsms_library as ll
-        out = {}
-        for country in ('Burkina_Faso', 'Mali', 'Niger'):
-            try:
-                with warnings.catch_warnings():
-                    warnings.simplefilter('ignore')
-                    c = ll.Country(country)
-                    fa = c.food_acquired()
-                    geo = c._valuation_geo()
-            except FileNotFoundError as exc:             # pragma: no cover
-                pytest.skip(f'{country} food_acquired unavailable: {exc!r}')
-            out[country] = (fa, food_acquired_valued(fa, GAP, geo=geo))
-        return out
+    def frames(self, served):
+        def value(country):
+            fa, geo = served[country]()
+            return fa, food_acquired_valued(fa, GAP, geo=geo)
+        return _ByCountry(value)
 
     @pytest.mark.parametrize('country,wave', EHCVM)
     def test_each_round_fills_and_changes_no_reported_amount(self, frames, country, wave):
@@ -1145,19 +1297,11 @@ class TestQuantityRuleDelivered:
     isolates the flagged donors."""
 
     @pytest.fixture(scope='class')
-    def runs(self):
-        import lsms_library as ll
+    def runs(self, served):
         import lsms_library.quantity_audit as QA
-        out = {}
-        for country in ('Burkina_Faso', 'Mali', 'Niger', 'Uganda', 'Malawi'):
-            try:
-                with warnings.catch_warnings():
-                    warnings.simplefilter('ignore')
-                    c = ll.Country(country)
-                    fa = c.food_acquired()
-                    geo = c._valuation_geo()
-            except FileNotFoundError as exc:             # pragma: no cover
-                pytest.skip(f'{country} food_acquired unavailable: {exc!r}')
+
+        def value(country):
+            fa, geo = served[country]()
             real = QA.implausible_quantities
             frames = {'ruled': food_acquired_valued(fa, GAP, geo=geo)}
             for name, mask in (('recipients', _recipients_only(real)),
@@ -1167,8 +1311,8 @@ class TestQuantityRuleDelivered:
                     frames[name] = food_acquired_valued(fa, GAP, geo=geo)
                 finally:
                     QA.implausible_quantities = real
-            out[country] = (fa, frames)
-        return out
+            return fa, frames
+        return _ByCountry(value)
 
     @pytest.mark.parametrize('country,wave', EHCVM)
     def test_the_ehcvm_rounds(self, runs, country, wave):

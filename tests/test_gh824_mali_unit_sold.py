@@ -58,8 +58,10 @@ TABLE = "crop_production"
 # zero/missing-month tree sales return; all field/2017 pins stay exact.
 # This updates the eligibility cohort under the owner ruling, not fixtures.
 PRICED = {
-    ("2014-15", "field"): (569, 568, 567, 95),
-    ("2014-15", "tree"): (196, 194, 188, 40),
+    # GH #2161 (2026-12-21): the Value_sold codes decoded at the read (field
+    # s3aq24 999999, tree s3bq14 999998) remove 2 field and 1 tree priced rows.
+    ("2014-15", "field"): (567, 566, 565, 95),
+    ("2014-15", "tree"): (195, 193, 187, 40),
     # Re-pinned for GH #1457: 196 priced sales of multi-plot crops now sit on Farm-level
     # rows, where no harvest unit is known; the rows knowing both units do not move.
     ("2017-18", "field"): (647, 647, 449, 87),

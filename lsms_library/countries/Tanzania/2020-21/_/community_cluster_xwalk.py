@@ -3,8 +3,8 @@ issue #113).
 
 Crosswalk from the community price cluster (``interview__key``, the grain of
 ``community_prices``) to the household survey cluster (``sample().v`` ==
-``y5_cluster``).  Match is (region, ward) + interview-date disambiguation with a
-NARROW window (the dense Refresh Panel re-ambiguates if widened); the district
+``y5_cluster``). Match on region, ward, enumeration area and cluster sequence,
+using dates to distinguish multiple candidates. The district
 code is irreconcilable (community = national code, cluster DD = within-region
 index) and dropped.  See ``tanzania.link_community_to_cluster`` and
 Tanzania/_/CONTENTS.org (#113).
@@ -12,8 +12,9 @@ Tanzania/_/CONTENTS.org (#113).
   v       = community interview__key (joins community_prices.v).
   cluster = resolved survey cluster (== y5_cluster == sample().v) where unique,
             else <NA>.
-  region  = region code (always present; region-level fallback key).
-  match   = 'cluster' | 'region'.
+  region  = recorded region code.
+  match   = 'cluster' | 'region'. All 30 unresolved forms in this wave
+            have a usable regional fallback (#2603).
 """
 import sys
 

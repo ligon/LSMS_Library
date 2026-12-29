@@ -1,6 +1,38 @@
 Country: Mali
 Wave: 2017-18
 
+# GH #2211. Keep the original passage, source and codes, even for blank
+# answers and questions printed under the same number in both passages.
+farm_participation:
+    converted_categoricals: false
+    file:
+        - eaci17_s00p1.dta
+        - eaci17_s00p2.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_cover2
+        - eaci17_s06ap2.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_fishing2
+        - eaci17_s07c2p2.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_copies
+    idxvars:
+        i: [grappe, exploitation]
+    myvars:
+        _fp_file:
+            - grappe
+            - mappings: _fp_cover1
+        s0q09: s0q09
+        s11bq00: s11bq00
+        s8aq00: s8aq00
+        s6aq01: s6aq01
+        resultat_iview: resultat_iview
+        s11bq00_exploite_ldp1: s11bq00_exploite_ldp1
+        s07cq00_exploite: s07cq00_exploite
+
 sample:
     dfs:
         - df_cover
@@ -206,3 +238,18 @@ interview_date:
             datetime: {y: s0q21c, m: s0q21b, d: s0q21a}
             calendar: gregorian
     converted_categoricals: False
+
+# GH #2575. Check the declared questions against the complete numeric file
+# before matching value labels and keeping source positions. The hook
+# uses all declared files. Their sidecars enter the planting cache hash.
+plantings:
+    converted_categoricals: false
+    file: eaci17_s11cp1.dta
+    idxvars:
+        i: [grappe, exploitation]
+    myvars:
+        s11cq01: s11cq01
+        s11cq02: s11cq02
+        s11cq03: s11cq03
+        s11cq06: s11cq06
+        s11cq07: s11cq07

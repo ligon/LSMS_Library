@@ -1,0 +1,107 @@
+t0       t1       one    orig   linked  s0   
+2008-09  2010-11  False  False  False   False     718
+                         True   False   False     129
+                  True   False  True    False      84
+                         True   True    False    2993
+2010-11  2012-13  False  False  False   False    1148
+                                        True       77
+                         True   False   False     118
+                                        True        3
+                  True   False  False   False      41
+                                        True        1
+                                True    False      84
+                         True   False   False     733
+                                        True        1
+                                True    False    2804
+2012-13  2014-15  False  False  False   False     215
+                                        True        8
+                         True   False   False      26
+                  True   False  False   False       6
+                                True    False      12
+                         True   False   False     241
+                                True    False     473
+2014-15  2019-20  False  False  False   False     268
+                                True    False      16
+                         True   False   False       7
+                                True    False      48
+                  True   False  False   False       2
+                                True    False      40
+                         True   True    False     803
+         2020-21  False  False  False   False    1041
+                                        True        4
+                                True    False     135
+                                        True        1
+                         True   False   False      77
+                                True    False    2906
+missing continuations by member-1 suffix
+t0       t1       s0     pmap   psuf   kmap   ksuf 
+2010-11  2012-13  False  False  False  False  False    109
+                                       True   False     92
+                                              True     558
+                         True   False  False  False     11
+                                       True   True       4
+                  True   True   False  True   True       2
+2012-13  2014-15  False  False  False  False  False     86
+                                       True   False     18
+                                              True     106
+                         True   False  False  False      2
+                                True   False  False     13
+                                       True   False      5
+                                              True      17
+t0       t1       same   samet  common
+2008-09  2010-11  True   True   True      3077
+         2012-13  False  False  True        76
+         2014-15  False  False  True         2
+2010-11  2012-13  False  True   False       15
+                                True         1
+                  True   True   True      2888
+         2014-15  False  False  False        1
+                                True        12
+2012-13  2014-15  False  False  False       35
+                         True   False       35
+                                True         1
+                  True   True   True       485
+2014-15  2019-20  True   True   True       907
+         2020-21  True   True   False        1
+                                True      3041
+           t0       t1               i              raw0      raw1   map0  map1 adjacent line  upi  sdd   y5  common                          par   same  samet
+219   2008-09  2012-13  01040173040041    01040173040041  0052-001  False  True     True  1.0  1.0  1.0  NaN     1.0  (2010-11, 0104017304004102)  False  False
+235   2008-09  2012-13  01040310010174    01040310010174  0059-001  False  True     True  1.0  4.0  4.0  NaN     4.0  (2010-11, 0104031001017402)  False  False
+760   2010-11  2014-15  03010120020097  0301012002009701  0048-001   True  True     True  1.0  1.0  1.0  NaN     1.0          (2012-13, 0223-002)  False  False
+849   2008-09  2012-13  03010140020656    03010140020656  0238-001  False  True     True  1.0  3.0  3.0  NaN     3.0  (2010-11, 0301014002065602)  False  False
+933   2008-09  2012-13  03020073010080    03020073010080  0257-001  False  True     True  2.0  3.0  3.0  NaN     3.0  (2010-11, 0302007301008002)  False  False
+1064  2008-09  2012-13  03050040020092    03050040020092  0308-001  False  True     True  1.0  3.0  3.0  NaN     3.0  (2010-11, 0305004002009202)  False  False
+1357  2010-11  2014-15  04030090030399  0403009003039901  0095-001   True  True     True  1.0  1.0  1.0  NaN     1.0          (2012-13, 0394-002)  False  False
+1408  2008-09  2012-13  04050020050045    04050020050045  0416-001  False  True     True  1.0  1.0  1.0  NaN     1.0  (2010-11, 0405002005004502)  False  False
+1415  2008-09  2012-13  04050020050056    04050020050056  0419-001  False  True     True  1.0  2.0  2.0  NaN     2.0  (2010-11, 0405002005005602)  False  False
+1467  2008-09  2012-13  04060170030116    04060170030116  0444-001  False  True     True  1.0  2.0  2.0  NaN     2.0  (2010-11, 0406017003011602)  False  False
+1575  2008-09  2012-13  04070110020314    04070110020314  0466-001  False  True     True  1.0  7.0  7.0  NaN     7.0  (2010-11, 0407011002031402)  False  False
+1628  2008-09  2012-13  05020180070180    05020180070180  0488-001  False  True     True  1.0  1.0  1.0  NaN     1.0  (2010-11, 0502018007018002)  False  False
+1667  2008-09  2014-15  05030100010071    05030100010071  0108-001  False  True     True  1.0  1.0  1.0  NaN     1.0          (2012-13, 0507-002)  False  False
+1926  2008-09  2012-13  05060080060114    05060080060114  0570-001  False  True     True  1.0  2.0  2.0  NaN     2.0  (2010-11, 0506008006011402)  False  False
+1940  2008-09  2012-13  05060090030092    05060090030092  0576-001  False  True     True  1.0  7.0  7.0  NaN     7.0  (2010-11, 0506009003009202)  False  False
+2011  2010-11  2014-15  05060110010215  0506011001021501  0142-001   True  True     True  2.0  4.0  4.0  NaN     4.0          (2012-13, 0591-002)  False  False
+2024  2008-09  2012-13  06010060180028    06010060180028  0593-001  False  True     True  1.0  4.0  4.0  NaN     4.0  (2010-11, 0601006018002802)  False  False
+2070  2008-09  2012-13  06010060180103    06010060180103  0602-001  False  True     True  1.0  3.0  3.0  NaN     3.0  (2010-11, 0601006018010302)  False  False
+2437  2008-09  2012-13  07010061040047    07010061040047  0743-001  False  True     True  1.0  1.0  1.0  NaN     1.0  (2010-11, 0701006104004702)  False  False
+2447  2008-09  2012-13  07010061040068    07010061040068  0749-001  False  True     True  1.0  1.0  1.0  NaN     1.0  (2010-11, 0701006104006805)  False  False
+2567  2008-09  2012-13  07010080430007    07010080430007  0778-001  False  True     True  1.0  3.0  3.0  NaN     3.0  (2010-11, 0701008043000702)  False  False
+2641  2010-11  2014-15  07010090490045  0701009049004501  0193-001   True  True     True  1.0  2.0  2.0  NaN     2.0          (2012-13, 0801-002)  False  False
+2841  2010-11  2014-15  07010163570050  0701016357005001  0209-001   True  True     True  1.0  1.0  1.0  NaN     1.0          (2012-13, 0876-003)  False  False
+2903  2008-09  2012-13  07010164540011    07010164540011  0886-001  False  True     True  1.0  6.0  6.0  NaN     6.0  (2010-11, 0701016454001102)  False  False
+3188  2008-09  2014-15  07010240010283    07010240010283  0234-001  False  True     True  1.0  1.0  1.0  NaN     1.0                         (, )  False  False
+3217  2008-09  2012-13  07010240360072    07010240360072  0994-001  False  True     True  1.0  4.0  4.0  NaN     4.0  (2010-11, 0701024036007202)  False  False
+3414  2008-09  2012-13  07020100470017    07020100470017  1070-001  False  True     True  1.0  5.0  5.0  NaN     5.0  (2010-11, 0702010047001702)  False  False
+3421  2008-09  2012-13  07020100470035    07020100470035  1074-001  False  True     True  1.0  5.0  5.0  NaN     5.0  (2010-11, 0702010047003502)  False  False
+3489  2008-09  2012-13  07020200580016    07020200580016  1084-001  False  True     True  1.0  1.0  1.0  NaN     1.0  (2010-11, 0702020058001602)  False  False
+3727  2008-09  2012-13  07030130530078    07030130530078  1166-001  False  True     True  1.0  1.0  1.0  NaN     1.0  (2010-11, 0703013053007802)  False  False
+3754  2008-09  2012-13  07030171200012    07030171200012  1177-001  False  True     True  1.0  2.0  2.0  NaN     2.0  (2010-11, 0703017120001202)  False  False
+3818  2008-09  2012-13  07030180250074    07030180250074  1202-001  False  True     True  1.0  5.0  5.0  NaN     5.0  (2010-11, 0703018025007402)  False  False
+3826  2008-09  2012-13  07030190960016    07030190960016  1210-001  False  True     True  1.0  2.0  2.0  NaN     2.0  (2010-11, 0703019096001602)  False  False
+4105  2008-09  2012-13  07030220360092    07030220360092  1286-001  False  True     True  1.0  1.0  1.0  NaN     1.0  (2010-11, 0703022036009202)  False  False
+4376  2008-09  2012-13  08020190010432    08020190010432  1388-001  False  True     True  1.0  1.0  1.0  NaN     1.0  (2010-11, 0802019001043202)  False  False
+4563  2008-09  2012-13  08050013110069    08050013110069  1450-001  False  True     True  1.0  1.0  1.0  NaN     1.0  (2010-11, 0805001311006903)  False  False
+4624  2008-09  2012-13  08060120010007    08060120010007  1477-001  False  True     True  1.0  1.0  1.0  NaN     1.0  (2010-11, 0806012001000702)  False  False
+4654  2010-11  2014-15  08060120020036  0806012002003601  0316-001   True  True     True  2.0  2.0  2.0  NaN     2.0          (2012-13, 1487-001)  False  False
+4770  2008-09  2012-13  09010120010347    09010120010347  1521-001  False  True     True  1.0  2.0  2.0  NaN     2.0  (2010-11, 0901012001034702)  False  False
+4855  2008-09  2012-13  09020013500018    09020013500018  1556-001  False  True     True  1.0  1.0  1.0  NaN     1.0  (2010-11, 0902001350001802)  False  False

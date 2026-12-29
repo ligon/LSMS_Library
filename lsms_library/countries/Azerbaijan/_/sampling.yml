@@ -1,0 +1,54 @@
+Sampling:
+  '1995':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: economic zone
+          meaning: Economic zone label attached to each sampled population point.
+          source: 1995/Data/PP.dta, zone by ppid
+          parents: []
+          comparability: first
+          note: >-
+            These labels describe sampled points. The frame exclusion outside Baku
+            cannot be verified from them.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1995/_/data_info.yml maps zone in cluster_features.df_geo. See
+            _/CONTENTS.org under Geographic coverage and the declared universe.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 1995/_/data_info.yml declares no District in cluster_features.
+        Rayon:
+          coverage: complete
+          level: rayon
+          meaning: >-
+            Administrative rayon code at the sampled population point.
+            The integer codes have no attached value labels. The cluster
+            table returns the same numbers in a floating-point column.
+          source: 1995/Data/PP.dta, raion by ppid
+          parents: [Region]
+          comparability: first
+          note: >-
+            Some rayon codes occur in several economic zones. Keep Region with
+            Rayon when grouping the observed codes. These pairs alone do not
+            establish administrative boundaries.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1995/_/data_info.yml maps raion in cluster_features.df_geo.
+            Cross-tabulate raion and zone on the population points in PP.dta.
+    served_strata:
+      holds: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        The sample block in 1995/_/data_info.yml joins A00.dta to PP.dta
+        on ppid for the weight w. None of the 2,016 sample rows carries
+        a stratum.
+      note: >-
+        The three weighting groups do not supply a stratum field.
+        cluster_features reads zone and raion separately from PP.dta.

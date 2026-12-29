@@ -65,7 +65,7 @@ def test_all_absent_retains_named_final_diagnostic(survey, monkeypatch, caplog, 
     makefile.write_text('all:\n\t@true\n')
     with warnings.catch_warnings(record=True) as seen:
         warnings.simplefilter('always')
-        with pytest.raises(RuntimeError, match='Could not materialize Coverage1590/facts') as caught:
+        with pytest.raises(C.LostWaveError, match='Could not materialize Coverage1590/facts') as caught:
             survey.load([BAD])
     assert str(survey.cache) in str(caught.value)
     assert not path.exists() and not survey.cache.exists()

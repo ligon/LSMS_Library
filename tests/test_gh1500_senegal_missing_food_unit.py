@@ -314,20 +314,33 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # new 2018-19 formatter; no binding changed (asserted below).
         # Re-pinned 2026-12-18 (issue 1958): the shocks block reads s14q02 / s14q03 as
         # Experienced / Rank; no food_acquired line changed (asserted below).
-        '2018-19/_/data_info.yml': 'fed5bb73b42e1f64ab33095e83626176100cf342e96e38ba5ae81ee86cfe2dd4',
+        # Re-pinned 2026-12-22 (issue 2212): a new `consumption` block (ehcvm_welfare
+        # dtot / dali / dnal / hhsize, i from grappe and menage) and its comment are
+        # added; no other line changed, food_acquired included (asserted below).
+        '2018-19/_/data_info.yml': '6f70e1605dc0e2d3a9dbfdef7d1a725d6724e37da05a35bed98edabf7bc0c83d',
         # Re-pinned 2026-11-12: the salt-per-capita rule (ruling @ligon 2026-11-12)
         # adds its hook to the 2021-22 wave.  Its selector reads s07b alone (red team
         # F1), so 2021-22's data_info.yml is development's again, byte for byte.
         # Re-pinned 2026-12-18 (issue 1958): the shocks block reads s14bq02, s14bq03a/b
         # and two membership-only columns; no food_acquired line changed.
-        '2021-22/_/data_info.yml': '666ffec4058f858c8b613f723111a1a1d83e029b469693ee59c6ab6f75fd3199',
+        # Re-pinned 2026-12-22 (issue 2212): a new `consumption` block and its comment
+        # are added, as in 2018-19; no other line changed.
+        '2021-22/_/data_info.yml': 'eb28324361af00153cf00af75e6bc6d1df136ea077410633259f79adc521517b',
         # GH #2074 changes only food_security's docstring and nullable item
         # assignment in both waves. Keep the entire 2021-22 module pinned.
         # Re-pinned 2026-12-18 (issues 1958, 1731): only the shocks hook and the
         # loaders above it changed (the occurrence rule, the shared option-25 rank
         # and its registered key); no food hook changed.  Re-pinned 2026-12-19
         # (PR #2172 review): the shocks hook writes Derivation only where a row is keyed.
-        '2021-22/_/mapping.py': 'adb663742a4bfb9d646e4abfbe69ef6f50185b31f140ec2c16f3f7882c08cac5',
+        # Re-pinned 2026-12-22 (issue 2212, PR #2262 review): one import after the
+        # local_tools import binds the `consumption` hook
+        # (lsms_library.consumption.ehcvm_welfare), with a two-line comment; no
+        # function in the module changed, food hooks included.  Re-pinned 2026-12-23
+        # (issue 2343): one function appended, inputs_unknown_manure_total (plot_inputs'
+        # derivation_inputs); no hook changed.
+        # Re-pinned 2026-12-26 (#2513). Only sample's imported helper
+        # and the call to it changed. All food hooks are byte-identical.
+        '2021-22/_/mapping.py': '288332b63aaf7d2ff41c6219b3dbe63bd9c0ea810cb6e0f75ec444ddb8c20351',
         # Re-pinned 2026-11-13 (GH #1118 / #1119, stream manquant): the plot_inputs
         # comment in data_scheme.yml now names the Unknown fill, and
         # harmonize_seed_crop maps maize / cowpea seed to crop_production's 'Maïs'
@@ -337,13 +350,30 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # 2018-19 began reading the purchase (ruling "Extend to all four now").
         # Re-pinned 2026-12-18 (issue 1958): shocks declares Experienced, Rank, Year
         # and Month; food_acquired's entry is unchanged.
-        '_/data_scheme.yml': '87e48a6ef1dac80fb4e59adb9983725199cc0671b4916f3e1954b945d2f88429',
+        # Re-pinned 2026-12-22 (issue 2212): a new `consumption` entry and its comment;
+        # food_acquired's entry is unchanged.
+        # Re-pinned 2026-12-23 (issue 2214): plot_inputs declares Value_purchased and its
+        # two-line comment; food_acquired's entry is unchanged.
+        # Re-pinned 2026-12-27 (#2211). Removing the new farm_participation
+        # block restores the prior digest. Both waves' food rows are unchanged.
+        '_/data_scheme.yml': '6fd00d3daf10d09eede77751af184b4a3f3d43f1c85c901bbf671d9684712703',
         # Re-pinned 2026-12-18 (issue 2163): one u cell, `129. paquet (250 g)` now serves
         # `Paquet` (was `Paquet (250 g)`); no key and no Unknown row changed.
         '_/categorical_mapping.org': '6f4f1773a769606bf3263dc4dd3118df7fccd69438e0038381a52c579f069261',
     }
     for rel, digest in protected.items():
-        assert hashlib.sha256((COUNTRY / rel).read_bytes()).hexdigest() == digest, rel
+        source = (COUNTRY / rel).read_bytes()
+        if rel == '_/data_scheme.yml':
+            # #2210 adds only the unit of sale to crop_production. Check the
+            # complete insertion and keep the original digest for the rest.
+            sold = b'    Quantity_sold: float\n'
+            unit = (b'    # The sale has its own unit (s16cq16b) on this plot-crop row.\n'
+                    b'    Unit_sold:\n'
+                    b'      type: str\n'
+                    b'      optional: true\n')
+            assert source.count(sold + unit) == 1
+            source = source.replace(sold + unit, sold)
+        assert hashlib.sha256(source).hexdigest() == digest, rel
     text = (COUNTRY / '2018-19' / '_' / 'data_info.yml').read_text(encoding='utf-8')
     block = text.split('\nfood_acquired:\n', 1)[1].split('\nassets:', 1)[0]
     assert '    file: s07b_me_sen2018.dta\n' in block
@@ -388,4 +418,12 @@ def test_all_other_mapping_symbols_and_imports_keep_the_base_source():
     # map read s07bq07b's `paquet (250 g)` as `paquet`; `food_acquired` is unchanged.
     # Re-pinned 2026-12-18 for issue 1958: the `shocks` hook applies the occurrence
     # rule (`_/senegal_shocks.py`, loaded by path); no food hook changed.
-    assert hashlib.sha256(protected).hexdigest() == 'cd3206402208eccb07fef39036ed16eaf71fabb9493d7b46721414becf85c85c'
+    # Re-pinned 2026-12-22 for issue 2212 (PR #2262 review): one import after the
+    # local_tools import binds the `consumption` hook
+    # (lsms_library.consumption.ehcvm_welfare), with a two-line comment; no other
+    # line of the protected text changed (measured against development 568143654).
+    # Re-pinned 2026-12-23 for PR #2341 (ages of babies): a new function `roster_age`,
+    # and the `household_roster` hook calls it instead of its own `_age_from_row`.
+    # `food_acquired`, its helpers, the imports and every other line are unchanged
+    # (compared with development da7d36234).
+    assert hashlib.sha256(protected).hexdigest() == 'd04e1d4706ee6c2dd0a55771b9749202bf51d39eafae16d66619dbb8323ec3d4'

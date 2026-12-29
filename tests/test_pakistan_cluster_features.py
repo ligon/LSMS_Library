@@ -31,13 +31,17 @@ or cold.
 
 CONSEQUENCE FOR TEST DESIGN
 ---------------------------
-Two tempting tests are VACUOUS here and are deliberately not written:
-  * asserting the API index is unique -- post-collapse it is *always* unique;
-  * asserting no GH #323 warning fires -- it never fires for this table anyway.
-The honest detector is at the EXTRACTION: the wave extraction must already be
-cluster-grain, so the silent reducer has nothing to collapse.  That, plus the
-semantic content of the columns, is what these tests assert.  All of them fail
-on the pre-fix tree.
+Asserting the API index is unique is VACUOUS here (post-collapse it is *always*
+unique), so the honest detector is at the EXTRACTION: the wave extraction must
+already be cluster-grain, so the reducer has nothing to collapse.  That, plus
+the semantic content of the columns, is what these tests assert.  All of them
+fail on the pre-fix tree.
+
+Since GH #323 site 2 the collapse in `Wave.cluster_features()` is no longer
+silent: `_collapse_to_cluster_grain` audits it with the GH #323 machinery
+(`GrainCollapseWarning`, stamped into the parquet and replayed on a warm read).
+So "no grain-collapse report" is no longer vacuous, and GH #740 adds it, with a
+cross-check against the one YAML path that reads REGIONS.DTA (`sample`).
 """
 from pathlib import Path
 
@@ -79,19 +83,6 @@ def api(country):
     return country.cluster_features()
 
 
-@pytest.mark.xfail(
-    reason=(
-        "GH #740: the wave-level parquet is not materialized on a\n"
-        "        data-credentialed machine, so this test's existence-proxy fails\n"
-        "        even though the DELIVERED data is correct (300 rows, (t, v)\n"
-        "        grain, Region + Rural).  Pakistan/_/ ships no Makefile while\n"
-        "        data_scheme.yml declares `materialize: make`; 13 other countries\n"
-        "        share that pattern.  strict=False on purpose -- if the wave\n"
-        "        parquet starts being written again this XPASSes and stays\n"
-        "        visible rather than going quietly green."
-    ),
-    strict=False,
-)
 def test_extraction_is_cluster_grain(api):
     """THE structural regression test.
 
@@ -103,6 +94,9 @@ def test_extraction_is_cluster_grain(api):
     silent reducer is back.
 
     Depends on `api` so the wave parquet is materialized before we read it.
+    With no `Pakistan/_/Makefile`, `run_make_target`'s `try_script` fallback
+    runs `1991/_/cluster_features.py`, which writes it (GH #740: an xfail here
+    XPASSed silently once that fallback wrote the parquet).
     """
     from lsms_library.local_tools import data_root
 
@@ -118,6 +112,49 @@ def test_extraction_is_cluster_grain(api):
         f"expected {N_CLUSTERS} cluster rows, got {len(df)} "
         f"({N_HOUSEHOLDS} would mean household grain leaked back in)")
     assert df.index.is_unique
+
+
+def test_build_reports_no_grain_collapse(api):
+    """GH #740: no collapse on the way to the API destroys a row.
+
+    Both collapse sites report into ``grain_reports`` (Site 1,
+    ``_normalize_dataframe_index``; Site 2, ``_collapse_to_cluster_grain``),
+    and a report stamped into the parquet is replayed on a warm read, so this
+    holds whether the build below is cold or warm.  A fresh ``Country`` reads
+    again rather than reusing the fixture's frame.
+    """
+    import warnings
+
+    from lsms_library.country import GrainCollapseWarning, grain_reports
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        again = ll.Country("Pakistan").cluster_features()
+    assert not [w for w in caught if issubclass(w.category, GrainCollapseWarning)]
+    assert grain_reports(country="Pakistan", table="cluster_features") == []
+    pd.testing.assert_frame_equal(again, api)
+
+
+def test_yaml_path_agrees_on_the_clusters(country, api):
+    """GH #740: the YAML path that reads REGIONS.DTA agrees with the script.
+
+    ``cluster_features`` has no YAML path (``1991/_/data_info.yml`` holds only a
+    comment); ``sample`` is built in YAML from F00A.DTA merged with REGIONS.DTA
+    on the household id.  Reduced to clusters, it must give the same 300
+    clusters with region data, and per cluster the same ``Rural`` and the same
+    province (``strata`` is REGIONS.DTA's ``province`` code).
+    """
+    codes = {"1": "Punjab", "2": "Sind", "3": "NWFP", "4": "Balochistan"}
+    s = country.sample().reset_index().dropna(subset=["Rural"])
+    grouped = s.groupby("v")[["Rural", "strata"]]
+    assert (grouped.nunique(dropna=False) == 1).all().all()
+    by_v = grouped.first()
+    yaml = pd.DataFrame({"Region": by_v["strata"].map(codes), "Rural": by_v["Rural"]})
+    script = api.droplevel("t")
+    assert len(yaml) == len(script) == N_WITH_REGION
+    assert set(yaml.index) == set(script.index)
+    assert yaml.loc[script.index, "Region"].tolist() == script["Region"].tolist()
+    assert yaml.loc[script.index, "Rural"].tolist() == script["Rural"].tolist()
 
 
 def test_index_is_cluster_grain(api):

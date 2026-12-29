@@ -50,6 +50,18 @@ sample:
         - i
         - t
 
+consumption:
+    # GH #2585. Same household triples as sample.df_welfare, including split-offs.
+    file: NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2014welfare_T1c.dta
+    idxvars:
+        i: [GRAPPE, MENAGE, EXTENSION]
+    myvars:
+        dtot: dtot
+        dalim: dalim
+        dnali: dnali
+        pcexp: pcexp
+        hhsize: hhsize
+
 # panel_ids is constructed at the country level by
 # Niger/_/panel_ids.py (declared as !make in data_scheme.yml).
 # Do not reintroduce a wave-level block here.
@@ -142,6 +154,7 @@ cluster_features:
 
 shocks:
     file: NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS10P1.dta
+    # Manquant is missing, not "unchanged": served NA (ruling 3 of #1983, GH #2159).
     idxvars:
         i:
             - GRAPPE
@@ -156,7 +169,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedAssets:
             - MS10Q04B
             - mapping:
@@ -164,7 +177,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedProduction:
             - MS10Q04C
             - mapping:
@@ -172,7 +185,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedFoodStock:
             - MS10Q04D
             - mapping:
@@ -180,7 +193,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         AffectedConsumption:
             - MS10Q04E
             - mapping:
@@ -188,7 +201,7 @@ shocks:
                 Diminué: True
                 Augmenté: True
                 Inchangé: False
-                Manquant: False
+                Manquant: null
         HowCoped0: MS10Q05A
         HowCoped1: MS10Q05B
         HowCoped2: MS10Q05C
@@ -280,6 +293,7 @@ assets:
 
 housing:
     file: NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS06P1.dta
+    # Manquant is missing, not "Other": served NA (ruling 3 of #1983, GH #2159).
     idxvars:
         i:
             - GRAPPE
@@ -297,7 +311,7 @@ housing:
                 Terre: Earth
                 Paille: Thatch
                 Autre: Other
-                Manquant: Other
+                Manquant: null
         Floor:
             - MS06Q12
             - mapping:
@@ -306,4 +320,21 @@ housing:
                 'Carreaux/Marbre': Tiles
                 'Moquette/ Parquet ciré': Parquet
                 Autre: Other
-                Manquant: Other
+                Manquant: null
+
+# GH #2575. Check the declared questions against the complete numeric file
+# before matching value labels and keeping source positions. The hook
+# uses all declared files. Their sidecars enter the planting cache hash.
+plantings:
+    converted_categoricals: false
+    file: NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2BP1.dta
+    idxvars:
+        i: [GRAPPE, MENAGE, EXTENSION]
+    myvars:
+        AS01BQ00: AS01BQ00
+        AS01Q01: AS01Q01
+        AS01Q03: AS01Q03
+        AS02BQ04: AS02BQ04
+        AS02BQ06: AS02BQ06
+        AS02BQ07: AS02BQ07
+        AS02BQ08: AS02BQ08

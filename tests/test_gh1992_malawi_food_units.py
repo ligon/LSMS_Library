@@ -30,11 +30,16 @@ def acquisitions(monkeypatch):
     inputs = {"HH_MOD_G1_13.dta": rows, "HH_MOD_A_FILT_13.dta": cover}
     mapping = lt.get_categorical_mapping
     # A null join key cannot authorize a factor, even if both sides have one.
+    # The household file pads its codes and the published table does not (GH #2398).
     conversions = pd.DataFrame({
         "item_name": ["Rice", "Rice"], "region": ["North", "North"],
-        "unit_code": ["01", None], "factor": [1., 99.],
+        "unit_code": ["1", None], "factor": [1., 99.],
     })
-    monkeypatch.setattr(pd, "read_csv", lambda path: conversions.copy())
+    # The wave's written list (GH #2398): both foods, one with a factor.
+    listed = pd.DataFrame({"item": ["Rice", "Second rice"], "factor_item": ["Rice", None],
+                           "units": [None, None]}, dtype="string")
+    monkeypatch.setattr(pd, "read_csv", lambda path, **kw: (
+        listed if str(path).endswith("kg_factor_items.csv") else conversions).copy())
 
     def labels(tablename, **kwargs):
         # The two food names collide only after the shared reducer runs.

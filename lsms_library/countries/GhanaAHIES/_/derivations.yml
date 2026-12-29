@@ -1,0 +1,31 @@
+# GH #1577. The same rule applies to all four quarters in each year folder.
+GhanaAHIES::sample::region-locality-stratum:
+  waves: all
+  columns: [strata]
+  rows: {}
+  rule: >-
+    Strip the region and urbrur value labels and join them with a hyphen,
+    in that order. Use one pair per cluster, HholdID and quarter after
+    checking that all person lines in the household agree. Every sample
+    row carries the key.
+  function: lsms_library.countries.GhanaAHIES._.ghanaahies:derive_region_locality_stratum
+  inputs: lsms_library.countries.GhanaAHIES._.ghanaahies:inputs_region_locality_stratum
+  raw_variables:
+    - region
+    - urbrur
+  assumptions:
+    - text: The two geographic fields can be read at household-quarter grain.
+      basis: derived-from-data
+      evidence: >-
+        In the 2022, 2023 and 2024 AHIES Q1-Q4 person files, all 595,396
+        lines have both answers. Neither varies within any of the 121,671
+        household-quarters. The inputs reader returns the original labels
+        and the corresponding region_code and urbrur_code on (t, i).
+    - text: Use the cross of region and locality as the library's stratum.
+      basis: modelling-choice
+      evidence: >-
+        The 16 regions and two locality types give 32 combinations in each
+        quarter. The person and Sections 5–7 file dictionaries identify no
+        stratum field. The GSS study descriptions document the sample frame
+        and the urban and rural EA counts. Those counts alone cannot
+        establish how the survey stratified its draw.

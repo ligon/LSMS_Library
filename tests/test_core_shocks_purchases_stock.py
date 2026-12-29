@@ -69,7 +69,8 @@ def test_pre_ehcvm_food_effects_match_independent_source_answers(country, wave, 
     yes = labelled[occ].astype(str).str.strip().str.lower().isin({'oui', 'yes'})
     ranked = labelled[rank].notna() & ~labelled[rank].astype(str).str.strip().str.lower().isin(NOT_RANKED)
     raw = raw.loc[raw[columns + copes].notna().any(axis=1) | yes | ranked]
-    truth = {1: True, 2: True, 3: False, 4: False, 9: False}
+    # Code 9 is Manquant, served NA since GH #2159 (#1983 ruling 3), not False.
+    truth = {1: True, 2: True, 3: False, 4: False, 9: None}
     expected = pd.DataFrame({name: raw[col].map(truth) for name, col in zip(EFFECTS, columns)})
     expected.insert(0, 'Shock', labelled.loc[raw.index, shock].astype(object))
     served = ll.Country(country).shocks(waves=[wave]).reset_index()

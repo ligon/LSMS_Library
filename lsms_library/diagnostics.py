@@ -649,6 +649,71 @@ def _check_ids_format_id_canonical(df: pd.DataFrame) -> Check:
                  "All id index levels are canonical format_id output")
 
 
+def suspect_community_prices(country: str, wave: str, *, screen: str) -> pd.DataFrame:
+    """Read reported market quotes selected for review (#2632, #2652).
+
+    Choose one country, one wave and one screen. Both compare with the
+    median of at least ten *other* markets, with one vote per market.
+
+    - ``screen="source"`` compares individual Ethiopian kg readings in
+      2018-19 or 2021-22 by survey item code. It selects amounts of at least
+      100 with a payment other than 1 and a rate at most 1% of the median.
+    - ``screen="linked"`` compares the reviewed foods in Ethiopia 2021-22,
+      Malawi 2019-20 or Tanzania 2020-21 by linked cluster. It selects cell
+      rates at most 1% or at least 100 times the median.
+
+    The result has one row per contributing source reading. Keep the
+    original market ``v``, ``item_code``, ``unit_code`` and ``source_file`` with
+    ``country`` and ``t`` for local verification. ``rate_per_kg`` uses the
+    reported basis. ``ratio`` compares ``comparison_rate`` with ``peer_median``.
+    A linked cell can have several readings with the same comparison.
+    No answer is changed or used to impute another price.
+    """
+    from ._community_prices import review
+
+    return review(country, wave, screen)
+
+
+def suspect_asset_ages(df: pd.DataFrame, *, country: str | None = None) -> pd.DataFrame:
+    """Select unusually large durations on owned items in four audited rounds.
+
+    Pass a Country's item-level ``assets()`` with its ``country=`` name, or a
+    pooled ``Feature('assets')`` frame with a ``country`` index level. The result
+    keeps the original rows, order and index and adds ``AgeFlag``. For positive
+    quantities, ``possible_calendar_year`` means 1900 through 2024 inclusive
+    and ``above_2024`` means a larger number. Neither implies a correction.
+
+    Only Malawi 2019-20 and 2024-25, Niger 2018-19 and Togo 2021-22 were
+    reviewed (#2064, #2065). Other rounds never appear in the result.
+    """
+    if "t" not in df.index.names or not {"Quantity", "Age"} <= set(df.columns):
+        raise ValueError("Expected item-level assets with index level t and columns Quantity and Age")
+    if "AgeFlag" in df.columns:
+        raise ValueError("AgeFlag already exists")
+    pooled = "country" in df.index.names
+    if pooled and country is not None:
+        raise ValueError("Omit country for assets with a country index level")
+    if not pooled and not country:
+        raise ValueError("Supply country for assets without a country index level")
+
+    reviewed = {
+        ("Malawi", "2019-20"), ("Malawi", "2024-25"),
+        ("Niger", "2018-19"), ("Togo", "2021-22"),
+    }
+    age = pd.to_numeric(df["Age"], errors="coerce").to_numpy(dtype=float, na_value=np.nan)
+    qty = pd.to_numeric(df["Quantity"], errors="coerce").to_numpy(dtype=float, na_value=np.nan)
+    # Mapped item keys can repeat. Select by position so a flagged item
+    # never brings along an unflagged item with the same key.
+    pos = np.flatnonzero(np.isfinite(qty) & (qty > 0) & np.isfinite(age) & (age >= 1900))
+    index = df.index.take(pos)
+    names = index.get_level_values("country") if pooled else [country] * len(pos)
+    pairs = pd.MultiIndex.from_arrays([names, index.get_level_values("t")])
+    pos = pos[pairs.isin(reviewed)]
+    result = df.iloc[pos].copy()
+    result["AgeFlag"] = np.where(age[pos] <= 2024, "possible_calendar_year", "above_2024")
+    return result
+
+
 def food_acquired_u_code_leaks(country: str, *,
                                df: pd.DataFrame | None = None) -> list[str]:
     """Return ``food_acquired`` ``u`` values that look like leaked unit codes.
@@ -1310,22 +1375,35 @@ def _parquet_covers_waves(path, waves) -> tuple[bool, int, int]:
     return (n > 0 and k == n), k, n
 
 
+def _parquet_is_current(country, table: str, path) -> bool:
+    """Is this L2-country parquet's stored content hash the current one (GH #2468)?
+
+    Graded as the country read gate grades it: ``fresh``, or ``unverifiable``
+    where no hash can be computed.  A parquet without a hash is not current at
+    this tier (GH #809).  Only the hash is asked: ``LSMS_NO_CACHE`` is not.
+    """
+    from .local_tools import cache_freshness
+    expected = country._table_cache_hash(table, list(country.waves))
+    return cache_freshness(path, expected) in ("fresh", "unverifiable")
+
+
 def _compute_panel_spine(country) -> tuple[pd.DataFrame | None, str]:
     """Compute a household-level panel spine from scratch, with provenance.
 
     The spine is the reference for which ``(i, t)`` pairs are present,
     used by attrition and id-consistency checks. Preference order:
 
-    1. ``household_roster`` via the ``Country`` API (applies id_walk,
-       kinship expansion, and all finalize-result hooks). Collapsed to
-       unique ``(i, t)`` rows.
-    2. The cached ``household_roster.parquet`` under ``data_root()``
+    1. The cached ``household_roster.parquet`` under ``data_root()``
        (cheaper; skips the full finalize pipeline but still has
        canonical IDs after id_walk).
+    2. ``household_roster`` via the ``Country`` API (applies id_walk,
+       kinship expansion, and all finalize-result hooks). Collapsed to
+       unique ``(i, t)`` rows.
     3. ``cluster_features.parquet`` (legacy fallback, may lack ``i``).
 
     Returns ``(df, provenance)`` or ``(None, reason)`` if no spine is
-    available. **Callers should prefer :func:`_panel_spine` which
+    available; the reason names the error that stopped the roster's build,
+    and the checks then warn, because nothing was tested. **Callers should prefer :func:`_panel_spine` which
     memoises the result on the country object to avoid rebuilding
     across multiple checks in one report.**
 
@@ -1336,13 +1414,18 @@ def _compute_panel_spine(country) -> tuple[pd.DataFrame | None, str]:
     ``panel_ids_targets_exist`` check reported a 100% miss against a spine
     that simply did not contain the other waves (GH #909).  A parquet with
     no manifest (pre-#891) cannot prove its coverage and is skipped too.
+    Its content hash must be the current one as well (GH #2468): after an edit
+    of ``updated_ids.json`` an outdated parquet still holds the old ids, and
+    the id checks reported a fault that was not there.  Both cached files are
+    held to this; the API path rebuilds the roster.
     """
     parquet_path = data_root(country.name) / "var" / "household_roster.parquet"
     covered, k, n = _parquet_covers_waves(parquet_path, getattr(country, "waves", ()))
     if covered:
         try:
-            df = pd.read_parquet(parquet_path, engine="pyarrow")
-            if "i" in df.index.names and "t" in df.index.names:
+            current = _parquet_is_current(country, "household_roster", parquet_path)
+            df = pd.read_parquet(parquet_path, engine="pyarrow") if current else None
+            if current and "i" in df.index.names and "t" in df.index.names:
                 spine = (
                     df.reset_index()[["i", "t"]]
                     .drop_duplicates()
@@ -1356,6 +1439,7 @@ def _compute_panel_spine(country) -> tuple[pd.DataFrame | None, str]:
 
     # Next try the API (applies the full finalize pipeline including
     # id_walk, which is what we want for a post-walk spine).
+    failure = ""
     try:
         roster = country.household_roster()
         if (isinstance(roster, pd.DataFrame)
@@ -1368,29 +1452,30 @@ def _compute_panel_spine(country) -> tuple[pd.DataFrame | None, str]:
             )
             return spine, "household_roster (API)"
     except (OSError, ArrowInvalid, KeyError, ValueError, AttributeError,
-            RuntimeError):
+            RuntimeError) as exc:
         # API build failure (missing wave / bad config / DVC fetch) ->
         # fall through to the cluster_features fallback.  Programmer bugs
         # (NameError, TypeError on bad caller args) propagate.
-        pass
+        failure = f"; household_roster failed: {type(exc).__name__}: {str(exc)[:200]}"
 
     # Last-resort: legacy cluster_features parquet.
     cf_path = data_root(country.name) / "var" / "cluster_features.parquet"
     if cf_path.exists():
         try:
-            df = pd.read_parquet(cf_path, engine="pyarrow")
-            if "i" in df.index.names and "t" in df.index.names:
+            current = _parquet_is_current(country, "cluster_features", cf_path)
+            df = pd.read_parquet(cf_path, engine="pyarrow") if current else None
+            if current and "i" in df.index.names and "t" in df.index.names:
                 spine = (
                     df.reset_index()[["i", "t"]]
                     .drop_duplicates()
                     .set_index(["i", "t"])
                 )
-                return spine, f"cached cluster_features.parquet"
+                return spine, "cached cluster_features.parquet" + failure
         except (OSError, ArrowInvalid, KeyError):
             # Stale / corrupt cluster_features parquet -> caller gets None.
             pass
 
-    return None, "no household_roster / cluster_features available"
+    return None, "not checked: no household_roster / cluster_features available" + failure
 
 
 def _panel_spine(country) -> tuple[pd.DataFrame | None, str]:
@@ -1426,7 +1511,7 @@ def _check_panel_attrition_monotonic(country) -> Check:
     try:
         spine, provenance = _panel_spine(country)
         if spine is None:
-            return Check("attrition_monotonic", "pass", provenance)
+            return Check("attrition_monotonic", "warn", provenance)
 
         spine_waves = sorted(spine.index.get_level_values("t").unique())
         if len(spine_waves) < 2:
@@ -1527,7 +1612,7 @@ def _check_ids_applied_consistently(country) -> Check:
 
         spine, provenance = _panel_spine(country)
         if spine is None:
-            return Check("ids_applied_consistently", "pass", provenance)
+            return Check("ids_applied_consistently", "warn", provenance)
 
         issues: list[str] = []
         # For each wave with a non-empty mapping, check whether the
@@ -1619,7 +1704,7 @@ def _check_panel_ids_targets_exist(country) -> Check:
 
         spine, provenance = _panel_spine(country)
         if spine is None:
-            return Check("panel_ids_targets_exist", "pass", provenance)
+            return Check("panel_ids_targets_exist", "warn", provenance)
 
         ids_by_wave = {
             w: set(spine.xs(w, level="t").index.get_level_values("i").unique())
@@ -1737,7 +1822,7 @@ def _check_id_walk_idempotent(country) -> Check:
         from .local_tools import id_walk
         spine, provenance = _panel_spine(country)
         if spine is None:
-            return Check("id_walk_idempotent", "pass", provenance)
+            return Check("id_walk_idempotent", "warn", provenance)
 
         ui = country.updated_ids
         if not ui or not any(m for m in ui.values()):

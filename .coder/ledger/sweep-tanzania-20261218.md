@@ -343,18 +343,29 @@ Checked on the held files (`r3/verify_r3_facts.txt`, `r3/hh_sec_e_counts.txt`,
   the items. `(y4_hhid, indidy4)` is unique and non-null on all 4,742
   rows, so "members" is right.
 - `2008-15/Data/NPS-R2..R4/` hold `HH_SEC_A` and `HH_SEC_B` only of the
-  household questionnaire; `NPS-R1/` holds the full set.
+  household questionnaire. `NPS-R1/` holds two household files, `SEC_A_T`
+  and `SEC_B_C_D_E1_F_G1_U`, not the full set: the food section (K) is
+  among those missing (corrected 2026-12-20, #2175 review finding 3).
 - 2019-20 `plotid_nps4`: blank on 331 of the 1,031 plots with a gate or
   worker ID recorded (the other 1,274 of 2,305 have none); 279 of the
   1,031 share gates and IDs with another plot of their household; 59 plots
   in 27 households match on all 36 shared columns, `plotid_nps4` blank on
   all 59.
-- For R-docs: a Section 10 (livestock) file is held in each round
-  directory (R1 `SEC_10A`/`SEC_10B`, R2 `AG_SEC10A`/`B`/`C`, R3
-  `AG_SEC_10`, R4 `ag_sec_10`; names only, contents not read). No
-  community-questionnaire file is held in any of them, so the
-  `data_scheme.yml` community note ("2008-15 has no community
-  questionnaire source on disk") stands.
+- For R-docs (corrected 2026-12-20, #2175 review findings 2 and 4; counts
+  and labels read on the held files): a livestock roster is held for rounds
+  1 and 2 only, R1 `NPS-R1/SEC_10A.dta` (28,641 rows, 36 of 39 labels about
+  animals) and R2 `NPS-R2/AG_SEC10A.dta` (30,944 rows, 42 of 56); R1's
+  `SEC_10B` is livestock by-products. "Section 10" in rounds 3 and 4 is not
+  livestock: `NPS-R3/AG_SEC_10.dta` and `NPS-R4/ag_sec_10.dta` record what
+  each crop was processed into ("What is the by-product produced from this
+  crop?"), and none of their 22 labels is about animals. Round 4's livestock
+  roster is held for the Extended Panel only, in
+  `2014-15-EXT/.../lf_sec_02.DTA` (6,629 rows, 34 of 43 labels). No
+  community-questionnaire file is held in any `2008-15/` round directory,
+  but round 4's is held for the Extended Panel in `2014-15-EXT/`: eight
+  `com_sec_*` files, `com_sec_cf.DTA` with 1,041 village prices on 2,184
+  rows in 42 communities. The `data_scheme.yml` community note is true of
+  the `2008-15/` folder only; it now says so.
 
 Mutants (`mutants_r3.py`, each re-pinned; `r3/mutants/`), against the
 gh2003 data-free tier at this head and at `1a8a681d2`:
@@ -509,8 +520,9 @@ non-blocking findings. This branch starts at `1a8a681d2`, so open it after
   - `plot_labor_for_wave` in `tanzania.py` and the 2008-15 sentence in
     `crop_production.py`, both digest-pinned;
   - `livestock.py`'s docstring and the livestock comment in
-    `categorical_mapping.org`. Each 2008-15 round directory holds a
-    Section 10 file.
+    `categorical_mapping.org`. Rounds 1 and 2 hold a livestock roster in
+    `2008-15/`; rounds 3 and 4 do not (their Section 10 is crop
+    by-products; corrected 2026-12-20, #2175 review finding 2).
 
 Measured, `1a8a681d2` against head:
 - `plot_labor` and `people_last7days` are frame-equal cold, `attrs`
@@ -548,15 +560,26 @@ unverified files: `plot_labor_for_wave`'s docstring and closing comment in
 `tanzania.py` (2019-20 "records no days"; pinned by the #905 tests); the
 country `crop_production.py` docstring ("2008-15 has no agriculture source
 on disk"; pinned as `old_answer_compiler`); `livestock.py`'s docstring
-("no livestock source file on disk"; not pinned; a Section 10 file is held
-in each round directory, by name, but its contents were not read); and the comment in
+("no livestock source file on disk"; not pinned; rounds 1 and 2 hold a
+livestock roster, rounds 3 and 4 do not, their Section 10 being crop
+by-products, corrected 2026-12-20); and the comment in
 `Tanzania/_/categorical_mapping.org` above the livestock table, which says
 the `SEC_10A` (2008-09) and `AG_SEC10A` (2010-11) rosters' `.dta` "is not
 present" -- both are held (`NPS-R1/SEC_10A.dta`, `NPS-R2/AG_SEC10A.dta`).
 That `.org` is a build input of every Tanzania table, so correct it in a
 change that already re-warms Tanzania. (The `data_scheme.yml`
 `plot_features` comment the review's round 2 found is fixed, `20d9d3102`;
-the `data_scheme.yml` community note is true and stays.)
+the `data_scheme.yml` community note is true of the `2008-15/` folder
+only: round 4's community questionnaire is held for the Extended Panel in
+`2014-15-EXT/`.)
+
+**Done 2026-12-20** (branch `sweep/labor-gate-20261220`, ledger
+`labor-gate-20261220.md`): `plot_labor_for_wave`'s docstring and closing
+comment (re-pinned there through a reviewed inverse), `livestock.py`'s
+docstring, the `categorical_mapping.org` livestock comment, and the
+`data_scheme.yml` livestock and community comments. The country
+`crop_production.py` sentence (pinned as `old_answer_compiler`) is still
+stale.
 
 **R-449, narrow the existing issue.** Strike the W3-key bullet; it is
 answered by the #2097 cover check, and `CONTENTS.org` was corrected

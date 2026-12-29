@@ -1,0 +1,5 @@
+{
+  "_comment": "GH #2211 ruling 2. Reviewed interviewed cover and additional screen households. Counts are checked at build time. Excludes s00q08 code 3 in 2021-22.",
+  "2018-19": {"cover": 12992, "outside_cover": 0, "not_interviewed": 0},
+  "2021-22": {"cover": 12965, "outside_cover": 0, "not_interviewed": 728}
+}

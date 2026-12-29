@@ -801,6 +801,7 @@
 |  760 | Jackfruit        |
 |  770 | Avocado          |
 |  780 | Passion Fruits   |
+|  790 | Watermelon       |
 |  810 | Coffee           |
 |  811 | Coffee           |
 |  812 | Coffee           |
@@ -1025,6 +1026,32 @@
 |   44 | dried_in_pods                       | Dry after additional drying - In pods or shell/husks      |
 |   45 | dried_grain                         | Dry - grain                                               |
 |   99 | other_condition                     | Others / Not Applicable                                   |
+
+# GH #2217. Supplements for UNHS 2005-06 AGSEC7A and 7B only.
+# Interviewer Manual, Annexes 9, 7 and 10 (PDF pp. 86, 84, 87-88).
+# Keep the UNPS codes above separate. The other modules also use them.
+#+name: unhs_2005_crops
+| Code | Preferred Label |
+|------+-----------------|
+|  850 | Curry           |
+
+# The printed “Gologolo (4 - 5 lts)” gives a range. Spelling it out
+# keeps a metric reader from treating the upper endpoint as a weight.
+#+name: unhs_2005_units
+| Code | Preferred Label                |
+|------+--------------------------------|
+|   74 | Gologolo (four to five litres) |
+
+# The tens digit gives the condition. The units digit gives the state,
+# where 0 means not applicable, 4 in pods and 5 grain.
+#+name: unhs_2005_conditions
+| Code | Preferred Label        |
+|------+------------------------|
+|   10 | green                  |
+|   15 | green_grain            |
+|   25 | fresh_grain            |
+|   30 | dry_at_harvest         |
+|   34 | dry_at_harvest_in_pods |
 
 # harmonize_input: agricultural-input identity Code -> Preferred Label for
 # the plot_inputs feature (GAP 2).  One row per REPORTED input applied to a
@@ -1681,6 +1708,8 @@
 # waves, so one label names a PSU across all eight.  The 212 rows are every pair seen
 # on one household across 2011-12 -> 2013-14: `GSEC1.ea` (2013-14) against
 # `GSEC1.comm` (2011-12), linked by `HHID_old` -> `HHID`, 1,717 households, one to one.
+# (`HHID_old` is positional and no household link, issue 2425; it does name a household of
+# the same family, and `ea` is one per family, so the pairs stand.)
 # `hh linked` counts them.
 #
 # NOT in the table: the other 110 of the 322 frame EAs, rotated out at 2013-14 before
@@ -1986,3 +2015,118 @@
 | 113.0                                             | 113.0                                 | Other                |
 | 114.0                                             | 114.0                                 | Other                |
 | 115.0                                             | 115.0                                 | Other                |
+
+* District (GH #2604)
+
+Only the 107 case pairs seen in sample. Keep the older plural table separate.
+
+#+name: District
+| Original Label | Preferred Label |
+|----------------+-----------------|
+| Abim           | ABIM            |
+| Adjumani       | ADJUMANI        |
+| Agago          | AGAGO           |
+| Alebtong       | ALEBTONG        |
+| Amolatar       | AMOLATAR        |
+| Amuria         | AMURIA          |
+| Amuru          | AMURU           |
+| Apac           | APAC            |
+| Arua           | ARUA            |
+| Budaka         | BUDAKA          |
+| Bududa         | BUDUDA          |
+| Bugiri         | BUGIRI          |
+| Buhweju        | BUHWEJU         |
+| Buikwe         | BUIKWE          |
+| Bukedea        | BUKEDEA         |
+| Bukomansimbi   | BUKOMANSIMBI    |
+| Bukwo          | BUKWO           |
+| Bulambuli      | BULAMBULI       |
+| Buliisa        | BULIISA         |
+| Bundibugyo     | BUNDIBUGYO      |
+| Bushenyi       | BUSHENYI        |
+| Busia          | BUSIA           |
+| Butaleja       | BUTALEJA        |
+| Butambala      | BUTAMBALA       |
+| Buvuma         | BUVUMA          |
+| Buyende        | BUYENDE         |
+| Dokolo         | DOKOLO          |
+| Gomba          | GOMBA           |
+| Gulu           | GULU            |
+| Hoima          | HOIMA           |
+| Ibanda         | IBANDA          |
+| Iganga         | IGANGA          |
+| Isingiro       | ISINGIRO        |
+| Jinja          | JINJA           |
+| Kaabong        | KAABONG         |
+| Kabale         | KABALE          |
+| Kabarole       | KABAROLE        |
+| Kalangala      | KALANGALA       |
+| Kaliro         | KALIRO          |
+| Kalungu        | KALUNGU         |
+| Kampala        | KAMPALA         |
+| Kamuli         | KAMULI          |
+| Kamwenge       | KAMWENGE        |
+| Kanungu        | KANUNGU         |
+| Kapchorwa      | KAPCHORWA       |
+| Kasese         | KASESE          |
+| Katakwi        | KATAKWI         |
+| Kayunga        | KAYUNGA         |
+| Kibaale        | KIBAALE         |
+| Kiboga         | KIBOGA          |
+| Kibuku         | KIBUKU          |
+| Kiruhura       | KIRUHURA        |
+| Kiryandongo    | KIRYANDONGO     |
+| Kisoro         | KISORO          |
+| Kitgum         | KITGUM          |
+| Koboko         | KOBOKO          |
+| Kole           | KOLE            |
+| Kotido         | KOTIDO          |
+| Kumi           | KUMI            |
+| Kween          | KWEEN           |
+| Kyankwanzi     | KYANKWANZI      |
+| Kyegegwa       | KYEGEGWA        |
+| Kyenjojo       | KYENJOJO        |
+| Lamwo          | LAMWO           |
+| Lira           | LIRA            |
+| Luweero        | LUWEERO         |
+| Luwero         | LUWERO          |
+| Lwengo         | LWENGO          |
+| Lyantonde      | LYANTONDE       |
+| Manafwa        | MANAFWA         |
+| Maracha        | MARACHA         |
+| Masaka         | MASAKA          |
+| Masindi        | MASINDI         |
+| Mayuge         | MAYUGE          |
+| Mbale          | MBALE           |
+| Mbarara        | MBARARA         |
+| Mitooma        | MITOOMA         |
+| Mityana        | MITYANA         |
+| Moroto         | MOROTO          |
+| Moyo           | MOYO            |
+| Mpigi          | MPIGI           |
+| Mubende        | MUBENDE         |
+| Mukono         | MUKONO          |
+| Nakapiripirit  | NAKAPIRIPIRIT   |
+| Nakaseke       | NAKASEKE        |
+| Nakasongola    | NAKASONGOLA     |
+| Namayingo      | NAMAYINGO       |
+| Namutumba      | NAMUTUMBA       |
+| Napak          | NAPAK           |
+| Nebbi          | NEBBI           |
+| Ngora          | NGORA           |
+| Ntungamo       | NTUNGAMO        |
+| Nwoya          | NWOYA           |
+| Otuke          | OTUKE           |
+| Oyam           | OYAM            |
+| Pader          | PADER           |
+| Pallisa        | PALLISA         |
+| Rakai          | RAKAI           |
+| Rukungiri      | RUKUNGIRI       |
+| Sheema         | SHEEMA          |
+| Sironko        | SIRONKO         |
+| Soroti         | SOROTI          |
+| Ssembabule     | SSEMBABULE      |
+| Tororo         | TORORO          |
+| Wakiso         | WAKISO          |
+| Yumbe          | YUMBE           |
+| Zombo          | ZOMBO           |

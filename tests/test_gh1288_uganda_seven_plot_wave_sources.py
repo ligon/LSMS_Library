@@ -16,6 +16,15 @@ import pytest
 
 from lsms_library import __file__ as package_file
 
+# GH #2092: the children below build through real Make, 19 Python processes
+# in all.  Profiled on an unloaded node (2026-12-20) the slowest child took
+# 64 s under cProfile and the whole test 75 s without it, nearly all of it
+# interpreter start and `import lsms_library` (3.3 s a process, 2.1 s of
+# that `cfe`, imported by transformations.py).  Loaded xdist runs exceeded
+# the old 125 s deadline.  Same finite deadline as the income test (#2170),
+# below the 600 s per-test limit CI passes to pytest-timeout.
+CHILD_DEADLINE = 420
+
 
 PACKAGE = Path(package_file).resolve().parent
 STOCK = PACKAGE / 'countries' / 'Uganda'
@@ -35,6 +44,11 @@ ROLES = {
     '2019-20': (('hhid', 'parcelID', 's2aq4', 's2aq5'), ('hhid', 'parcelID', 's2aq04', 's2aq05')),
 }
 IDS = {w: f'invented-{w}' for w in WAVES} | {'2013-14': 'H99033-04-01', '2018-19': '99180019'}
+# 2018-19's "has the size of this parcel changed since last wave?" (GH #2126).
+CHANGE_2018 = {'A': 's2aq3_1a', 'B': 's2aq03_1'}
+# Location, tenure, soil and topography, asked only of a new parcel.
+NEW_2018 = {'A': ('s2aq6', 's2aq7', 's2aq16', 's2aq19'),
+            'B': ('s2aq06', 's2aq07', 's2aq16', 's2aq19')}
 
 
 def configure(tmp_path):
@@ -68,6 +82,11 @@ def configure(tmp_path):
                     reported: [1.5 if role == 'A' else 3.]}
             if visit == '2013-14':
                 cols['HHID'] = [991314]  # Wrong namespace, deliberately different from hh.
+            if visit == '2018-19':
+                # The columns the GH #2126 carry requires, all blank: no parcel is
+                # unchanged, so nothing is carried and no other source is read.
+                for col in (CHANGE_2018[role], *NEW_2018[role]):
+                    cols[col] = [float('nan')]
             raw = seeds / f'{visit}-{role}.dta'
             pd.DataFrame(cols).to_stata(
                 raw, write_index=False, version=118, time_stamp=datetime(2000, 1, 1))
@@ -158,7 +177,7 @@ def launch(config, root, blobs, stage):
                 'MAKEFLAGS', 'MAKEFILES', 'GNUMAKEFLAGS', 'MFLAGS', 'PYTHONPYCACHEPREFIX'):
         env.pop(key, None)
     subprocess.run([sys.executable, '-B', __file__, stage], cwd=PACKAGE.parent, env=env,
-                   check=True, timeout=125)
+                   check=True, timeout=CHILD_DEADLINE)
     assert not list(config.rglob('*.parquet')) and not list(config.rglob('*.dta'))
     return pd.read_pickle(root / f'{stage}.pickle'), json.loads((root / f'{stage}.json').read_text())
 

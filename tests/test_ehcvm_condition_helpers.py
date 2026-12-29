@@ -250,8 +250,11 @@ def test_actual_caller_binds_shared_functions_and_keeps_other_helpers(country):
     tree = ast.parse((ROOT / home["path"]).read_text())
     imports = [n for n in tree.body if isinstance(n, ast.ImportFrom) and n.module == "lsms_library.ehcvm"]
     assert len(imports) == 1
-    assert [(n.name, n.asname) for n in imports[0].names] == [
-        ("crop_condition_codes", None), ("crop_condition_labels", None)]
+    names = [(n.name, n.asname) for n in imports[0].names]
+    assert names[:2] == [("crop_condition_codes", None), ("crop_condition_labels", None)]
+    # GH #2203. Only Burkina Faso's 2018-19 producer also reports harvest status.
+    extras = [("stamp_harvest_to_date", None), ("_serve_harvest_status", None)]
+    assert names[2:] == (extras if country == "Burkina_Faso" else [])
     functions = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
     for name, shared in zip(_names(country)[:2], ("crop_condition_codes", "crop_condition_labels")):
         calls = [n for n in ast.walk(functions[name]) if isinstance(n, ast.Call)
@@ -265,4 +268,14 @@ def test_actual_caller_binds_shared_functions_and_keeps_other_helpers(country):
 
 def test_guinea_producer_remains_byte_exact():
     guinea = ORIGINALS["guinea_producer"]
-    assert hashlib.sha256((ROOT / guinea["path"]).read_bytes()).hexdigest() == guinea["sha256"]
+    source = (ROOT / guinea["path"]).read_bytes()
+    # #2210 adds one field to the projection and reads its separate sale unit.
+    # Require both edits in place, then compare every other byte to the fixture.
+    old = b"'Quantity_sold', 'Value_sold', 'harvest_month', 'intercropped']"
+    new = b"'Quantity_sold', 'Unit_sold', 'Value_sold', 'harvest_month', 'intercropped']"
+    assert source.count(new) == 1
+    source = source.replace(new, old)
+    sold = b"    'Quantity_sold': src['s16cq16a'].values,\n"
+    unit = b"    'Unit_sold':     _unit_labels(src['s16cq16b'], unit_map).values,\n"
+    assert source.count(sold + unit) == 1
+    assert hashlib.sha256(source.replace(sold + unit, sold)).hexdigest() == guinea["sha256"]

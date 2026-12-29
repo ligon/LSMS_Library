@@ -75,7 +75,7 @@ def rank(frame):
 
 @pytest.mark.skipif(sys.platform != "linux" or shutil.which("make") is None,
                     reason="the generated pooled script route needs GNU Make on Linux")
-def test_shocks_rebuild_after_same_size_helper_edit(crop, monkeypatch):
+def test_shocks_rebuild_after_same_size_helper_edit(fresh_process_fingerprints, crop, monkeypatch):
     monkeypatch.setattr(sys, "dont_write_bytecode", True)
     monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
     ambient = sys.modules.get("tanzania_shocks")

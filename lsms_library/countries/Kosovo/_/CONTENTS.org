@@ -162,6 +162,10 @@ above, and the correction is carried by =WEIGHT=.  This is why the
 =2000/Data/= directory carries parallel =R_*= / =U_*= / =Serb_*= community
 files.
 
+The 2,880 rows in =sample= use =psu=, =weight= and =s0i_q09= (Rural)
+from =ID.dta=. The library does not assign =strata= from the twelve
+analysis domains or the separate Serb frame (GH #1577).
+
 ** 2000 -- universe vs. what the weights represent
 
 These come apart, and the difference is not hypothetical.  The design claims
@@ -195,11 +199,11 @@ in  Kosovo.    These  data  are  intended  to  provide  information  on  the  co
 households are located for the analyses of the household data.
 #+end_quote
 
-This bears directly on Kosovo's =cluster_features= table (declared in
-=_/data_scheme.yml= with index =(t, v)= and columns =Region=, =Rural=), which
-is built from the community files.  Community-level aggregates from Kosovo 2000
-are contextual covariates for the household data; they are *not* estimates for
-the population of Kosovo communities, and must not be averaged as if they were.
+Community-level aggregates from Kosovo 2000 are contextual covariates
+for the household data. They do not represent the population of Kosovo
+communities. The =cluster_features= declaration in =2000/_/data_info.yml=
+reads the household identification file. See “Municipality codes and
+Region markets” below.
 
 ** 2000 -- where the statement lives  (flag: NOT in this repository)
 
@@ -249,6 +253,28 @@ which is what corroborates the BID as the catalog's own account.
 - No =.dta= file was opened in preparing this section, by design: what the
   survey *claims* to cover and what the data happen to look like are kept apart
   deliberately.
+
+* 2000 -- Municipality codes and Region markets (GH #2602)
+
+=cluster_features= comes from the household identification file
+=2000/Data/ID.dta=. The library uses =psu= as =v=, the municipality
+=s0i_q07= as =Region= and the settlement =s0i_q09= as =Rural=. Within
+each of the 360 PSUs, all household records agree on both fields.
+
+The municipality dictionary has 30 codes and 29 distinct labels. Of
+the 29 codes in the household data, two have the same eight-byte label.
+One covers 13 PSUs and 104 households, the other 39 PSUs and 312
+households. The rural, urban and Serb files for community characteristics
+and general information repeat the same dictionary. The survey forms
+=hheng.pdf=, =hhalb.pdf= and =comeng.pdf= provide no verified expansion
+for either code.
+
+The =municipality= table in =_/categorical_mapping.org= uses the original
+code and appends =[s0i_q07=…]= to the shared label for just those two
+codes. The 29 observed categories remain distinct in =cluster_features=
+and in =market='Region'= for all 2,880 households. The qualifier identifies
+a released category. It does not establish a municipality boundary or
+a modern place name. The sample keeps its own =Rural= and weight fields.
 
 * housing 2000: DWELLING.dta is a DWELLING-TYPE MENU, one row per option (GH #871, 2026-09-12)
 

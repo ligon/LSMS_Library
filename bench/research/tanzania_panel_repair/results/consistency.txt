@@ -1,0 +1,31 @@
+check_panel_consistency: SanityReport(country='Tanzania', feature='[panel]', checks=[Check(name='has_panel_ids', status='pass', message='8108 panel ID mappings'), Check(name='has_updated_ids', status='pass', message='5 waves with ID mappings'), Check(name='updated_ids_cover_waves', status='warn', message="No ID mappings for follow-up waves: ['2008-09'] (baselines inferred: ['2010-11'])"), Check(name='ids_self_consistent', status='pass', message=''), Check(name='panel_ids_targets_exist', status='warn', message='0+764+0/8108 entries have a missing or inconsistent endpoint (cur≤2%, prev≤10%; household_roster (API))'), Check(name='attrition_monotonic', status='pass', message='Attrition chains OK (household_roster (API)): 2010-11->2012-13: 2893 HH (74%); 2012-13->2014-15: 502 HH (12%); 2014-15->2019-20: 907 HH (77%)'), Check(name='ids_applied_consistently', status='pass', message='Spine IDs look canonical (household_roster (API))'), Check(name='id_walk_idempotent', status='pass', message='id_walk is idempotent on household_roster (API) (22433 rows)')])
+cover households 22433 served ids 22433
+id_walk renames 11237 expected 11237 | second pass changes 0 | equals served True
+assets                                   households   1182, not a served id of a cover household: 0 
+food_acquired                            households  21671, not a served id of a cover household: 0 
+food_expenditures                        households  21601, not a served id of a cover household: 0 
+food_expenditures__basis_total           households  21601, not a served id of a cover household: 0 
+food_expenditures__market_Region         households  21601, not a served id of a cover household: 0 
+food_prices                              households  21601, not a served id of a cover household: 0 
+food_quantities                          households  21671, not a served id of a cover household: 0 
+food_quantities__units_units             households  21671, not a served id of a cover household: 0 
+household_characteristics                households  22404, not a served id of a cover household: 0 
+household_characteristics__market_Region households  22404, not a served id of a cover household: 0 
+household_roster                         households  22433, not a served id of a cover household: 0 
+housing                                  households  22430, not a served id of a cover household: 0 
+interview_date                           households  22428, not a served id of a cover household: 0 
+sample                                   households  22433, not a served id of a cover household: 0 
+crop_production                          households  14200, not a served id of a cover household: 0 
+farm_participation                       households  21255, not a served id of a cover household: 6 [('2012-13', '0842-002'), ('2012-13', '0886-009'), ('2012-13', '1308-107'), ('2012-13', '1624-004'), ('2012-13', '2706-104'), ('2012-13', '3765-004')]
+plot_features                            households  14974, not a served id of a cover household: 0 
+plot_inputs                              households   2813, not a served id of a cover household: 0 
+plot_labor                               households   2865, not a served id of a cover household: 0 
+anthropometry                            households  20473, not a served id of a cover household: 0 
+food_coping                              households  19165, not a served id of a cover household: 0 
+household_geovariables                   households  11893, not a served id of a cover household: 0 
+individual_education                     households  20334, not a served id of a cover household: 0 
+life_satisfaction                        households  19530, not a served id of a cover household: 0 
+livestock                                households   2531, not a served id of a cover household: 0 
+people_last7days                         households   5893, not a served id of a cover household: 0 
+plot_geovariables                        households   5416, not a served id of a cover household: 0 
+shocks                                   households  16306, not a served id of a cover household: 0 

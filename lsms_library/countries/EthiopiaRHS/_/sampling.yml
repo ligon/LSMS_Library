@@ -1,0 +1,97 @@
+# GH #1577. Each wave's data_info.yml loads the recorded geographic code.
+# _/ethiopiarhs.py sample() formats it as v and copies v into strata.
+Sampling:
+  '1989':
+    served_strata:
+      holds: geographic-proxy
+      variable: 'site (demog89_1.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1989/_/data_info.yml reads site from the partial person roster
+        demog89_1.dta. All 338 households retain one of five site codes.
+
+  '1994a':
+    served_strata:
+      holds: geographic-proxy
+      variable: 'q1c (demo123.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1994a/_/data_info.yml reads q1c from the pooled demo123.dta
+        roster. All 1,480 households retain one of 18 association codes.
+
+  '1994b':
+    served_strata:
+      holds: geographic-proxy
+      variable: 'q1c (demo123.dta and food2.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1994b/_/data_info.yml reads q1c for 1,480 households from
+        demo123.dta and for three additional households from food2.dta.
+        _/ethiopiarhs.py sample() preserves the codes in both files.
+      note: >-
+        The two dictionaries exchange two place names. No additional
+        household uses either code.
+
+  '1995':
+    served_strata:
+      holds: geographic-proxy
+      variable: 'q1c (demo123.dta and food3.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1995/_/data_info.yml reads q1c for 1,480 households from
+        demo123.dta and for 12 additional households from food3.dta
+        after the household number corrections in 1995/_/mapping.py.
+      note: >-
+        The two dictionaries exchange two place names. Five of the 12
+        additional households use those codes. The codes pass through
+        unchanged.
+
+  '1997':
+    served_strata:
+      holds: geographic-proxy
+      variable: 'q1c (age_sex_r4.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1997/_/data_info.yml reads q1c from age_sex_r4.dta.
+        All 1,475 households retain one of 18 association codes.
+
+  '1999':
+    served_strata:
+      holds: geographic-proxy
+      variable: 'q1c (roster.tab)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1999/_/data_info.yml reads q1c from roster.tab.
+        All 1,475 households retain one of 18 association codes.
+      note: >-
+        The source appears misdated. All 10,788 people and all eight
+        fields in the 1997 Round 4 demographic file recur in roster.tab.
+        Confidence concerns only the geography returned by sample().
+        Round 5 membership remains unverified (GH #2565).
+
+  '2004':
+    served_strata:
+      holds: geographic-proxy
+      variable: 'paid (consumptionaggregates_123456.tab)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2004/_/data_info.yml reads paid from consumptionaggregates_123456.tab.
+        _/ethiopiarhs.py sample() keeps the 1,368 households with cons6
+        reported and preserves their 18 association codes.
+
+  '2009':
+    served_strata:
+      holds: geographic-proxy
+      variable: 'pa (consumptionAggrgates_r7.tab)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2009/_/data_info.yml reads pa from consumptionAggrgates_r7.tab.
+        All 1,357 households retain one of 18 association codes.

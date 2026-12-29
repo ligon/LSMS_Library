@@ -2,7 +2,7 @@
 from lsms_library.local_tools import to_parquet
 import sys
 sys.path.append('../../_')
-from uganda import nonfood_expenditures
+from uganda import nonfood_expenditures, recorded_total
 
 round = '2018-19'
 
@@ -12,7 +12,19 @@ myvars = dict(fn='../Data/GSEC15C.dta',
               purchased='CEC05',
               away=None,
               produced='CEC07',
-              given='CEC09')
+              given='CEC09',
+              # 506 is transport to and from a health facility here, and 507 the health total
+              # (_/CONTENTS.org, "The health total is not an item").
+              recode={506: 5041},
+              total=recorded_total('health', round))
+
+# The 365-day section, served with RecallWindow '12 months'.
+myvars['last_365_days'] = dict(
+        fn='../Data/GSEC15D.dta', item='CED02', HHID='hhid',
+        purchased='CED03', produced='CED04', given='CED05',
+        # Bed sheets have a code of their own (3031), so 303 is curtains only.
+        recode={303: 3032},
+        total=recorded_total('education', round, '../Data/GSEC4.dta'))
 
 x = nonfood_expenditures(**myvars)
 

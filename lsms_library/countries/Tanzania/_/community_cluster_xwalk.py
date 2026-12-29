@@ -3,9 +3,9 @@
 Each buildable wave's ``Tanzania/<wave>/_/community_cluster_xwalk.py`` produces
 a parquet at grain (t, v) -- one row per community price cluster
 (``interview__key``) -- mapping it to the household survey cluster
-(``sample().v``) where the (region, ward) + interview-date match resolves
-uniquely, with a region-level fallback otherwise.  This script concatenates the
-per-wave parquets.
+(``sample().v``) where the wave-specific match resolves uniquely. This
+script concatenates the per-wave parquets. Regional fallback requires
+``match == 'region'`` and a nonmissing region code (#2603).
 
 There is NO id_walk here: the grain carries no household ``i``, and ``v`` is the
 community questionnaire's OWN native cluster id (interview__key), not a

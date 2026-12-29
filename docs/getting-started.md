@@ -99,6 +99,9 @@ permissions()
 Resources you cannot reach are simply absent from the dict rather than reported
 as an error, so this is the quickest way to tell a credential problem from a
 data problem. `can_read('wb_api')` answers the same question as a boolean.
+S3 read access means `~/.config/lsms_library/s3_creds` (or `$LSMS_S3_CREDS`)
+exists, the file the reader actually uses. A `countries/.dvc/s3_creds` left in
+an old clone is not counted, because no read opens it (GH #1064).
 
 ### What the key unlocks
 

@@ -260,8 +260,8 @@ def test_cache_mechanism_is_excluded_but_to_parquet_is_not():
 
 
 @pytest.mark.parametrize("country,table,helper", [
-    # script route, framework helper imported by the country module:
-    ("Malawi", "food_acquired", "conversion_table_matching_global"),
+    # script route, framework helper imported by a wave script (2013-14):
+    ("Malawi", "food_acquired", "get_categorical_mapping"),
     # script route, framework helper reached via a spec_from_file_location LOCAL
     # helper (Nigeria _age_helpers.py -> age_handler) -- round-4 finding:
     ("Nigeria", "household_roster", "age_handler"),
@@ -343,12 +343,25 @@ def test_excluded_callables_are_write_or_hash_only():
     from lsms_library import local_tools as lt
     mutators = ("astype(", "reset_index(", "set_index(", "rename(", "fillna(",
                 "replace(", "dropna(", "groupby(", "merge(", "reindex(")
+    # GH #1069: a FILESYSTEM call that shares a mutator's spelling.  The
+    # pre-warm's one ``rename(`` moves a fetched blob into the L1 cache
+    # (``tmp.rename(dst)``, a pathlib call).  Every occurrence must keep that
+    # exact spelling, so a DataFrame ``.rename(`` added later still fails.
+    filesystem_only = {
+        "lsms_library.local_tools._warm_dvc_cache_for_feature": ("rename(", "tmp.rename(dst)"),
+    }
     for qn in R._EXCLUDED_CALLABLES:
         if ".local_tools." not in qn:
             continue  # country hash methods are excluded for self-reference, not content
         fn = getattr(lt, qn.rsplit(".", 1)[1], None)
         assert fn is not None, f"excluded callable {qn} not found"
         src = inspect.getsource(inspect.unwrap(fn))
+        allowed = filesystem_only.get(qn)
+        if allowed is not None:
+            op, spelling = allowed
+            assert src.count(op) == src.count(spelling) > 0, \
+                f"excluded {qn}: every {op!r} must be the filesystem call {spelling!r}"
+            src = src.replace(spelling, "")
         bad = [m for m in mutators if m in src]
         assert not bad, f"excluded {qn} contains content-mutating ops {bad} -> unsafe to exclude"
 
@@ -926,6 +939,7 @@ def test_editing_the_read_gate_moves_no_hash(monkeypatch):
 _WAVE_GATES = (
     "lsms_library.country.Wave._read_l2_wave_cache",       # YAML-path L2-wave read
     "lsms_library.country.Wave._fresh_script_parquet",     # script-path candidate check
+    "lsms_library.country.Country._wave_file_is_current",  # shared-folder launch stamp
     "lsms_library.country.Country._read_assumed_fresh_cache",  # assume_cache_fresh serve
 )
 
@@ -948,8 +962,13 @@ def test_wave_read_gates_are_not_folded_into_any_build_fingerprint():
         assert qn not in names, f"wave read gate leaked into the build fingerprint: {qn}"
     grab = inspect.getsource(lsms_library.country.Wave.grab_data)
     assert "self._read_l2_wave_cache(" in grab and "self._fresh_script_parquet(" in grab
+    # GH #1748 checks the stamp here, after the eviction lock is shared.
+    # A sibling visit's legacy fallback checks the same gate directly.
+    gate = inspect.getsource(lsms_library.country.Wave._fresh_script_parquet)
+    assert "self.country._wave_file_is_current(" in gate
     agg = inspect.getsource(lsms_library.country.Country._aggregate_wave_data)
     assert "self._read_assumed_fresh_cache(" in agg
+    assert "self._wave_file_is_current(" in agg
 
 
 def test_editing_a_wave_read_gate_moves_no_hash(monkeypatch):
@@ -980,5 +999,231 @@ def test_editing_a_wave_read_gate_moves_no_hash(monkeypatch):
     assert any(btf0[t] != btf2[t] for t in btf0), \
         "positive control failed: the probe cannot see an edit to a Wave method"
     assert all(tch0[k] != tch2[k] for k in tch0 if tch0[k] is not None)
+    monkeypatch.undo()
+    R.clear_caches()
+
+
+# ---------------------------------------------------------------------------
+# GH #1069 (ruling R12 a): the rest of the cache MECHANISM is excluded too
+# ---------------------------------------------------------------------------
+
+_MECHANISM = (
+    "lsms_library.country.Country._evict_hashless_wave_caches",
+    "lsms_library.country.Country._evict_stale_country_cache",
+    "lsms_library.country._replay_grain_audit",
+    "lsms_library.local_tools._warm_dvc_cache_for_feature",
+    "lsms_library.local_tools.read_parquet_cache_waves",
+    "lsms_library.local_tools._dvc_cache_path",
+)
+
+# Callables the walk reached ONLY through the mechanism above, so excluding it
+# also drops them.  Each is mechanism in its own right; a content callee here
+# would be an under-invalidation, which is what this pin exists to catch.
+# Measured empty at ledger sweep-cache-20261220 §7.1; GH #1748 split the wave
+# eviction and gave it the build lock.
+_MECHANISM_ONLY_CALLEES = {
+    "lsms_library.country.Country._delete_hashless_wave_caches",
+    "lsms_library.country._build_lock",
+}
+
+
+def _closure_names(excluded):
+    import unittest.mock as _mock
+    with _mock.patch.object(R, "_EXCLUDED_CALLABLES", frozenset(excluded)):
+        R.clear_caches()
+        try:
+            seen = set()
+            for _qn, (fn, _t) in R._BUILD_TRANSFORMS.items():
+                R._closure_parts(fn, seen)
+        finally:
+            R.clear_caches()
+    return seen
+
+
+def test_cache_mechanism_callables_are_reached_and_excluded():
+    """GH #1069, structurally.  Without the exclusion the build walk reaches
+    every one of the six (so the pin is not vacuous); with it, none is a
+    closure member, and the only other names it loses are the pinned
+    mechanism-only callees -- no content callee leaves the fingerprint."""
+    for qn in _MECHANISM:
+        assert qn in R._EXCLUDED_CALLABLES, qn
+    with_exclusion = _closure_names(R._EXCLUDED_CALLABLES)
+    without = _closure_names(R._EXCLUDED_CALLABLES - set(_MECHANISM))
+    assert set(_MECHANISM) <= without, sorted(set(_MECHANISM) - without)
+    assert not set(_MECHANISM) & with_exclusion
+    dropped = without - with_exclusion - set(_MECHANISM)
+    assert dropped == set(_MECHANISM_ONLY_CALLEES), sorted(dropped ^ set(_MECHANISM_ONLY_CALLEES))
+    for shared in ("lsms_library.local_tools.get_dataframe",
+                   "lsms_library.local_tools.to_parquet",
+                   "lsms_library.local_tools.df_data_grabber"):
+        assert shared in with_exclusion, f"content callee {shared} left the fingerprint"
+
+
+def test_editing_a_cache_mechanism_callable_moves_no_hash(monkeypatch):
+    """GH #1069, measured: a no-op edit to EACH of the six moves 0 of the
+    ``build_transforms_fingerprint`` values and 0 of ~35 probed
+    ``Country._table_cache_hash`` values.  Before the exclusion each moved all
+    of them (issue body, 2026-11-27: 556 Country / 2,293 Wave keys apiece).
+    Positive control ``Country._union_waves``, kept in the closure on purpose."""
+    btf0, tch0 = _gate_probe_hashes()
+    assert len(tch0) >= 30, f"probe too small: {len(tch0)} cells"
+
+    for qn in _MECHANISM:
+        _probe_edit(monkeypatch, _gate_fn(qn))
+        btf1, tch1 = _gate_probe_hashes()
+        moved_btf = [t for t in btf0 if btf0[t] != btf1[t]]
+        moved_tch = [k for k in tch0 if tch0[k] != tch1[k]]
+        assert not moved_btf and not moved_tch, (
+            f"editing {qn} moved {len(moved_btf)}/{len(btf0)} fingerprints "
+            f"and {len(moved_tch)}/{len(tch0)} table hashes: {moved_btf} {moved_tch[:5]}")
+        monkeypatch.undo()
+
+    _probe_edit(monkeypatch, lsms_library.country.Country._union_waves)
+    btf2, tch2 = _gate_probe_hashes()
+    assert any(btf0[t] != btf2[t] for t in btf0), \
+        "positive control failed: the probe cannot see an edit to a closure callable"
+    assert all(tch0[k] != tch2[k] for k in tch0 if tch0[k] is not None)
+    monkeypatch.undo()
+    R.clear_caches()
+
+
+# ---------------------------------------------------------------------------
+# G9 Q2 (DECISIONS.org, 2026-12-20): reviewed Make digests are not content
+# ---------------------------------------------------------------------------
+
+_MAKE_DIGESTS = (
+    "_MALI_CROP_MAKE_DIGEST", "_MALI_CROP_MAKE_SCRIPT_DIGESTS",
+    "_ETHIOPIA_CROP_MAKE_DIGEST", "_ETHIOPIA_CROP_MAKE_SCRIPT_DIGESTS",
+    "_MALAWI_CLUSTER_EMPTY_MAKE_DIGEST", "_NIGER_CROP_MAKE_DIGEST",
+)
+# The (country, table) each digest gates, and the Makefile it pins.
+_DIGEST_OWNERS = (("Mali", "crop_production"), ("Ethiopia", "crop_production"),
+                  ("Malawi", "cluster_features"), ("Niger", "crop_production"))
+
+
+def _renewed(value):
+    """A renewal: the value a reviewer would write after a Makefile edit."""
+    if isinstance(value, dict):
+        return {**value, "2099-00": "0" * 64}
+    return value[:-1] + ("1" if value[-1] == "0" else "0")
+
+
+def _digest_probe_hashes():
+    import warnings as _w
+    from pathlib import Path
+    R.clear_caches()
+    btf = {str(t): R.build_transforms_fingerprint(t)
+           for t in (None, "crop_production", "cluster_features", "sample")}
+    tch, wave, fw = {}, {}, {}
+    with _w.catch_warnings():
+        _w.simplefilter("ignore")
+        for c, t in _DIGEST_OWNERS:
+            co = lsms_library.country.Country(c, preload_panel_ids=False)
+            for table in (t, "sample"):
+                tch[(c, table)] = co._table_cache_hash(table, co.waves)
+            for w in co.waves:
+                wave[(c, w, t)] = co[w]._input_hash(t)
+            fw[c] = R.framework_imports_fingerprint(
+                tuple(sorted(str(p) for p in Path(co.file_path, "_").glob("*.py"))))
+    return {"btf": btf, "table": tch, "wave": wave, "fwimp": fw}
+
+
+def test_renewing_a_reviewed_make_digest_moves_no_hash(monkeypatch):
+    """G9 Q2, measured.  At base ``04325397a`` renewing any of the five
+    Mali / Ethiopia / Malawi digests moved every probed fingerprint scope and
+    184 of 184 table keys in eight countries (the EHCVM-A renewal of
+    ``_MALI_CROP_MAKE_DIGEST`` moved 559 of 559).  None decides a cached byte
+    (``_build_registry._EXCLUDED_CONSTANTS``), so a renewal now moves no
+    fingerprint and none of its owner's table, wave or framework keys.
+
+    Two controls keep this from passing vacuously: with its name lifted out of
+    ``_EXCLUDED_CONSTANTS`` each of the five DOES move ``btf`` again (the walk
+    still reaches it), and the Makefile each one pins IS in its owner's key,
+    so the edit that forces a renewal still invalidates the owner."""
+    from pathlib import Path
+    base = _digest_probe_hashes()
+    for name in _MAKE_DIGESTS:
+        assert name in R._EXCLUDED_CONSTANTS, name
+        monkeypatch.setattr(lsms_library.country, name,
+                            _renewed(getattr(lsms_library.country, name)))
+        after = _digest_probe_hashes()
+        moved = {kind: [k for k in base[kind] if base[kind][k] != after[kind][k]]
+                 for kind in base}
+        assert not any(moved.values()), f"renewing {name} moved {moved}"
+        if name != "_NIGER_CROP_MAKE_DIGEST":   # in no closure even unexcluded
+            monkeypatch.setattr(R, "_EXCLUDED_CONSTANTS", R._EXCLUDED_CONSTANTS - {name})
+            lifted = _digest_probe_hashes()
+            assert lifted["btf"]["None"] != base["btf"]["None"], \
+                f"control failed: the walk no longer reaches {name}; the pin is vacuous"
+        monkeypatch.undo()
+
+    real = lsms_library.country.cached_file_hash
+    for c, t in _DIGEST_OWNERS[:3]:
+        mk = lsms_library.country.Country(c, preload_panel_ids=False).file_path / "_" / "Makefile"
+        monkeypatch.setattr(lsms_library.country, "cached_file_hash",
+                            lambda p, _r=real, _m=mk: ((_r(p) or "") + "X") if Path(p) == _m else _r(p))
+        co = lsms_library.country.Country(c, preload_panel_ids=False)
+        assert co._table_cache_hash(t, co.waves) != base["table"][(c, t)], \
+            f"{c}/_/Makefile is not in {c}.{t}'s key: a renewal's cause would not invalidate"
+        monkeypatch.undo()
+    R.clear_caches()
+
+
+# ---------------------------------------------------------------------------
+# GH #2079 (DECISIONS.org 0b, 2026-12-20): the script-wave launch stamp
+# ---------------------------------------------------------------------------
+
+_WAVE_STAMP_HELPERS = (
+    "lsms_library.country._script_wave_key",
+    "lsms_library.country._wave_stamp_json",
+    "lsms_library.country._launch_wave_stamp",
+    "lsms_library.country._stamp_child_env",
+    "lsms_library.country._wave_stamp_refusal",
+    "lsms_library.country._refuse_unbuildable_wave",
+    "lsms_library.country._require_wave_stamp",
+    "lsms_library.local_tools._wave_stamp_for",
+)
+# Reached only through the excluded script read gate, even unexcluded.
+_WAVE_STAMP_GATE_ONLY = {"lsms_library.country._refuse_unbuildable_wave"}
+
+
+def test_wave_launch_stamp_is_reached_and_excluded():
+    """GH #2079, structurally: the build walk reaches the stamp helpers
+    (``grab_data``, ``load_from_waves``' ``build_env`` and ``to_parquet``
+    call them), none is a closure member once excluded, and excluding them
+    drops no other callable.  ``_WAVE_STAMP_SESSION``, a per-process random
+    token, is an excluded constant: folded, no key would outlive its process."""
+    assert "_WAVE_STAMP_SESSION" in R._EXCLUDED_CONSTANTS
+    for qn in _WAVE_STAMP_HELPERS:
+        assert qn in R._EXCLUDED_CALLABLES, qn
+    with_exclusion = _closure_names(R._EXCLUDED_CALLABLES)
+    without = _closure_names(R._EXCLUDED_CALLABLES - set(_WAVE_STAMP_HELPERS))
+    reached = set(_WAVE_STAMP_HELPERS) - _WAVE_STAMP_GATE_ONLY
+    assert reached <= without, sorted(reached - without)
+    assert not set(_WAVE_STAMP_HELPERS) & with_exclusion
+    # GH #1748: the launch also takes the build lock, which names one file.
+    assert (without - with_exclusion - set(_WAVE_STAMP_HELPERS)
+            == {"lsms_library.country._build_lock"})
+
+
+def test_editing_the_wave_launch_stamp_moves_no_hash(monkeypatch):
+    """GH #2079, measured: a no-op edit to each stamp helper moves no
+    fingerprint and no probed table hash (corpus probe: 0 of 559 / 2,345 /
+    45 / 38, ledger sweep-cache-20261220 section 7.3).  The stamp needs no
+    hash of its own: an edit that changes what it says makes old stamps
+    disagree, which refuses and rebuilds them.  Positive control
+    ``Country._union_waves``."""
+    import inspect
+    btf0, tch0 = _gate_probe_hashes()
+    for qn in _WAVE_STAMP_HELPERS:
+        _probe_edit(monkeypatch, inspect.unwrap(_gate_fn(qn)))
+        btf1, tch1 = _gate_probe_hashes()
+        moved = ([t for t in btf0 if btf0[t] != btf1[t]]
+                 + [k for k in tch0 if tch0[k] != tch1[k]])
+        assert not moved, f"editing {qn} moved {moved[:5]}"
+        monkeypatch.undo()
+    _probe_edit(monkeypatch, lsms_library.country.Country._union_waves)
+    btf2, _tch2 = _gate_probe_hashes()
+    assert any(btf0[t] != btf2[t] for t in btf0), "positive control failed"
     monkeypatch.undo()
     R.clear_caches()

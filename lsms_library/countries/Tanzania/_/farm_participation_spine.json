@@ -1,0 +1,11 @@
+{
+  "_comment": "GH #2211 ruling 2. Reviewed spine counts for farm_participation, asserted by each wave script (farm_participation.check_spine) and served in attrs['farm_participation']. cover: interviewed cover households, for the four rounds of 2008-15/ the distinct (round, r_hhid) of upd4_hh_a (2014-15 = 3,352 Refresh + 989 Extended), for 2020-21 hh_sec_a; outside_cover: screen households absent from the cover (served, counted): the six round-3 FILTERS households 0842-002, 0886-009, 1308-107, 1624-004, 2706-104 and 3765-004; not_interviewed: cover households released with a non-interview result (no rows): the UPD releases none, and 2020-21's int_result is COMPLETE on all. Measured 2026-12-23; edit only after reviewing a new release.",
+  "_not_served": {
+    "2019-20": "the household form prints the filter questions (section U-2: cultivate, own or cultivate in each season, livestock) and the release holds no answer to them; the one filter it holds, ag_filters hh_b1b14, asks only about parcels in addition to those already listed. This is not evidence that the households do not farm."
+  },
+  "2008-09": {"cover": 3265, "outside_cover": 0, "not_interviewed": 0},
+  "2010-11": {"cover": 3924, "outside_cover": 0, "not_interviewed": 0},
+  "2012-13": {"cover": 5010, "outside_cover": 6, "not_interviewed": 0},
+  "2014-15": {"cover": 4341, "outside_cover": 0, "not_interviewed": 0},
+  "2020-21": {"cover": 4709, "outside_cover": 0, "not_interviewed": 0}
+}

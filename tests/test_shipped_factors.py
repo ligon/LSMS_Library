@@ -149,8 +149,9 @@ def test_shipped_is_directly_below_reported():
     # `metric` joined at rank four in GH #929, between `survey_median` and
     # `inferred`.  `survey_kg` joined first in GH #1436, so `shipped`'s index moved
     # from 1 to 2; what this test is for is that it sits directly below `reported`.
+    # `price_implied` (GH #1559, opt-in) joined last-but-one.
     assert KG_FACTOR_LAYERS == ("survey_kg", "reported", "shipped", "survey_median",
-                                "metric", "inferred", "none")
+                                "metric", "inferred", "price_implied", "none")
     assert (KG_FACTOR_LAYERS.index("shipped")
             == KG_FACTOR_LAYERS.index("reported") + 1)
 
@@ -341,7 +342,9 @@ def test_a_casefold_collision_is_refused_not_resolved():
 
 def test_a_table_keyed_on_nothing_joinable_raises():
     rows = [("2019-20", "h1", "h1-1-1", "Maize", "sack", "dried", "A", 1.0)]
-    table = pd.DataFrame({"crop_code": [74], "unit_code": [62],
+    # Raw WB column names that are not join levels.  (`crop_code` itself is one
+    # since GH #2133: Ethiopia serves the wave's crop code under that name.)
+    table = pd.DataFrame({"crop_cd": [74], "unit_code": [62],
                           "KgFactor": [4.34]})
     with pytest.raises(ValueError, match="keyed on none of"):
         harvest_kg_factors(_cp(rows), shipped_factors=table)
@@ -501,7 +504,7 @@ def test_the_counts_dict_gains_both_keys_and_still_partitions():
                                                    "survey_kg_zero"}
     assert sum(counts[layer] for layer in KG_FACTOR_LAYERS) == len(df)
     assert counts == {"survey_kg": 0, "reported": 0, "shipped": 1, "survey_median": 0,
-                      "metric": 1, "inferred": 0, "none": 2,
+                      "metric": 1, "inferred": 0, "price_implied": 0, "none": 2,
                       "reported_implausible": 0, "shipped_implausible": 1,
                       "shipped_matched": 2, "declared": 0, "survey_kg_zero": 0}
 

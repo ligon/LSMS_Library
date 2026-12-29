@@ -1,0 +1,10 @@
+.coder/ledger/2425-uganda-panel-repair.md {'220530013070302': [129], '3010830020020503': [223], '302300030404': [129, 152, 153, 161], '4023000703': [130, 222], '4083000206': [177, 232], '4113000601': [234], 'H02601-04-02': [149, 154], 'H03605-04-02': [225], 'H04508-04-02': [94], 'H04913-04-04': [79], 'H06104-04-03': [128], 'H07502-04-02': [224]} ...
+.coder/ledger/sweep-uganda-20261218.md {'4083000206': [353]} 
+lsms_library/countries/Uganda/2015-16/_/plot_features.py {'H0081001': [4]} 
+lsms_library/countries/Uganda/_/CONTENTS.org {'4083000206': [7943, 8597], 'H30701-04-04': [7454]} 
+lsms_library/countries/Uganda/_/uganda.py {'4083000206': [4661]} 
+slurm_logs/2026-09-09_epar_curation/REDTEAM_P2_824_uganda.org {'4173001707': [264]} 
+tests/test_gh1988_uganda_seed_visit_b.py {'4083000206': [241]} 
+tests/test_gh637_uganda_seed_reducer.py {'4083000206': [129]} 
+today 2013-14 -> 2015-16: linked 2872 same parish 2537 same ea 2872 ea pairs 316
+repaired 2013-14 -> 2015-16: linked 2919 same parish 2594 same ea 2919 ea pairs 316

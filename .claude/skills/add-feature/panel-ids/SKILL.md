@@ -87,12 +87,21 @@ function handles this by appending `_1`, `_2` suffixes.
 Niger uses an `extension` variable: `0` = same household same
 location, `1` = same household moved, `2` = split-off.
 
-Tanzania 2008-15 uses **suffix-based detection**: within the
-multi-round UPD4 data, multiple UPHIs can share the same `r_hhid` in
-early rounds and diverge later.  Round 2 (16-digit r_hhid): suffix
-`01` = primary, `02`+ = split-off.  Rounds 3-4 (NNNN-NNN): suffix
-`001` = primary, others = split-off.  `map_08_15()` only links
-primaries backward; split-offs start as new households.
+Tanzania 2008-15: within the multi-round UPD4 data, multiple UPHIs
+can share the same `r_hhid` in early rounds and diverge later.  The
+suffix of an `r_hhid` (`01` in round 2, `001` in rounds 3-4) means
+"holds member 1 of the household it came from" (almost always), **not** "is the
+original household".  `map_08_15()` links those households, some of
+them split-offs.  In `Tanzania/_/panel_ids.py`, `repair_2008_15()`
+then removes links between households with no person in common, and
+`follow_head()` gives every household the id of the one its head headed
+in the round before (GH #2425).
+
+**Check a new crosswalk person by person.**  Count, for every pair of
+rounds, the links in which nobody appears on both rosters.  A
+household number that looks like an earlier one, or a rank, is not
+evidence of a link: Tanzania had 87 such links and passed
+`check_panel_consistency`.
 
 ## Implementation patterns
 

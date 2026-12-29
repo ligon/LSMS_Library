@@ -4,8 +4,8 @@ Ruling (@ligon, 2026-11-03): a row served ``u = 'Unknown'`` does not keep the
 IHS5 conversion table's code-23 OTHER (SPECIFY) factor.  The factor is merged
 on the RAW unit code before ``handling_unusual_units`` turns a code-23 row with
 no usable specify text into ``Unknown``, so the driver masks ``cfactor_*``
-afterwards -- for code 23 only, so a code-23 text that names a unit keeps its
-factor.  Measured: 49 rows (Mango 29 at 10.99 kg per mango), 7,143.49 kg, all
+afterwards -- for code 23 only.  A code-23 text that names a unit is weighed by
+that text (GH #2457, tests/test_malawi_other_unit_text.py).  Measured: 49 rows (Mango 29 at 10.99 kg per mango), 7,143.49 kg, all
 2019-20.  The data-gated pin is in tests/test_gh1042_missing_unit_spellings.py.
 """
 import ast

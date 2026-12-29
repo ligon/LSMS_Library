@@ -8,8 +8,15 @@ questions at a glance:
 - **Where is work still needed?** (the red, amber and magenta cells)
 - **Which cells are safe to feed into downstream analysis?** (the greens: `sane` / `blessed`)
 
-Both views below are rendered from the committed snapshot
-(`.coder/coverage/latest.csv`); they reflect the last time the matrix was built.
+Both views use the committed snapshot (`.coder/coverage/latest.csv`).
+For v0.21.0 we rebuilt the tables from source on 25 December 2026.
+The auto-refresh banner tracks the separate scheduled job.
+
+To interpret a `dropped` cell, check how the survey combines visits.
+For example, Nigeria’s [annual consumption estimates](consumption.md)
+for 2018–19 and 2023–24 cover both visits. They appear in `2019Q1` and
+`2024Q1` respectively. The earlier visits, `2018Q3` and `2023Q3`, have
+no separate consumption rows.
 
 ## Survey timeline
 
@@ -185,11 +192,12 @@ directory holding microdata but no `_/data_scheme.yml` is surfaced as
 `unconfigured` rather than omitted: *a denominator that omits the work you have
 not started is not a denominator.*
 
-So every country is now graded against the **`Feature Vocabulary`** pinned in
-`lsms_library/data_info.yml` (22 features; see the rationale in that file). A
-feature in the vocabulary that a country does not declare emits one row with a
-**blank wave** — blank because there is no per-wave information to report:
-nobody has looked yet.
+The coverage matrix grades every country against the **`Feature Vocabulary`**
+in `lsms_library/data_info.yml`. For example, `employment_screens` covers
+work questions and `labor` covers job records. A country can provide
+one without the other. For each feature a country does not declare,
+the matrix shows one row with a **blank wave**. A verdict can add
+evidence even when the grade stays `undeclared`.
 
 Adjudicate it exactly like `absent`, with a blank `wave` in
 `.coder/coverage/absent_verdicts.csv`:
@@ -533,18 +541,24 @@ that escalates as the date nears. Stop it anytime with
 
 ## Reading it from Python
 
-**If you installed a wheel**, the package does not include the snapshot.
-Download the raw `.coder/coverage/latest.csv` from the repository at the
-release tag or commit you are using. Save it as `latest.csv` and call
-`ll.coverage(snapshot="latest.csv")` from that directory. To use the
-no-argument call below, set `LSMS_COVERAGE_SNAPSHOT` to the file's
+**If you installed a wheel**, `ll.coverage()` reads the snapshot the wheel
+carries: the `.coder/coverage/latest.csv` of the commit it was built from,
+shipped as `lsms_library/coverage_snapshot.csv` (GH #2093). That file is a
+git-ignored copy which `make package-snapshot` (and the publish workflow)
+stages immediately before a build, and `scripts/check_wheel_snapshot.py`
+refuses a wheel or sdist whose copy differs from the journal; the journal
+stays the only tracked copy. Releases
+before the one carrying #2093 ship no snapshot; for those, download the raw
+`.coder/coverage/latest.csv` at the release tag and pass it as
+`ll.coverage(snapshot="latest.csv")`, or set `LSMS_COVERAGE_SNAPSHOT` to its
 absolute path.
 
-An explicit `snapshot=` path takes precedence over that setting.
-With neither set, `ll.coverage()` looks for `.coder/coverage/latest.csv`
-in the working directory, then in the parent of the imported package
-directory. A different checkout in the working directory can supply counts
-from another revision. A missing snapshot raises `FileNotFoundError`.
+The order is: an explicit `snapshot=` path, then `LSMS_COVERAGE_SNAPSHOT`,
+then `.coder/coverage/latest.csv` in the working directory, then in the
+parent of the imported package directory (a checkout), and last the copy in
+the package. A path you name is used as given, so a missing one raises
+`FileNotFoundError` rather than falling back. A different checkout in the
+working directory can supply counts from another revision.
 
 Both refresh modes bypass the CSV. Use `refresh="coverage"` to see what
 the configuration declares without accessing survey data. Use

@@ -65,6 +65,15 @@ OFF_LADDER = {'Malawi::crop_production::sale-other-unit-single-row',
 #: Not a rung: the GH #1228 relabel's key, on cowpea rows beside any rung key
 #: (MULTI_SEP).  Counted apart, and no row is dropped for carrying it.
 LABEL_KEYS = {'Malawi::crop_production::cowpea-from-crop-text'}
+# A weight may coexist with a sale-basis key. Set aside the four
+# weight keys individually, retaining every row and every basis key.
+WEIGHT_KEYS = {f'Malawi::crop_production::{side}-kg-{kind}-unit-text'
+               for side in ('harvest', 'sold') for kind in ('in', 'factor-of')}
+SIDE_KEYS = LABEL_KEYS | WEIGHT_KEYS
+#: Not Malawi's: the GH #1964 relabel merge's framework entry, registered for every
+#: country's crop_production and stamped only on a ``labels=`` call (its
+#: ``relabel-dedup`` twin was retired by the ruling of 2026-12-22).
+RELABEL_KEYS = {'::crop_production::relabel-sum'}
 SINCE = {OV: '2026-09-25', NR: '2026-09-25'}
 
 #: Delivered ROWS carrying each key, per wave -- first measured on the cold
@@ -146,7 +155,9 @@ UNRESOLVED_GROUNDS = {'contradiction_no_separation': 271,
 #: One row per native crop code since #1373 (0377b733b); was 33,420 / 12,616 /
 #: 37,170 / 51,872.  `test_gh637_malawi_tail.py`'s raw oracle derives these.
 #: + 1 / + 23 for GH #1457: Module P rows of sugar cane, 1039 -> 39.
-TOTAL_ROWS = {'2010-11': 33_550, '2013-14': 12_694, '2016-17': 37_177, '2019-20': 51_973}
+#: + 6 / + 1 / + 54 for GH #2195: a positive harvest line with no crop code, now served
+#: as `unknown_crop` (test_gh2195_malawi_blank_crop_code.py derives them from the files).
+TOTAL_ROWS = {'2010-11': 33_556, '2013-14': 12_695, '2016-17': 37_231, '2019-20': 51_973}
 
 
 @pytest.fixture(scope='module')
@@ -178,7 +189,7 @@ def _ladder():
     Scoped to the table: the country file also registers other tables'
     derivations (community_prices, GH #827), which are not rungs."""
     return {k: r for k, r in derivation_records(COUNTRY).items()
-            if r.table == 'crop_production' and k not in OFF_LADDER | LABEL_KEYS}
+            if r.table == 'crop_production' and k not in OFF_LADDER | SIDE_KEYS}
 
 
 def _keys_of(frame):
@@ -720,7 +731,7 @@ class TestDelivered:
         assert len(x) == TOTAL_ROWS[wave] + restored
         assert x.loc[literal_49, ['Quantity_sold', 'Value_sold', 'Unit_sold',
                                   'Condition_sold']].isna().to_numpy().all()
-        got = {k: n for k, n in _keys_of(_without(x, OFF_LADDER)).items() if k not in LABEL_KEYS}
+        got = {k: n for k, n in _keys_of(_without(x, OFF_LADDER)).items() if k not in SIDE_KEYS}
         assert {k: got.get(k, 0) for k in KEYS} == ROWS[wave]
         assert set(got) <= set(KEYS)
 
@@ -764,9 +775,9 @@ class TestDelivered:
 
     def test_a_key_marks_a_sale_and_only_a_sale(self, delivered):
         # A LADDER key marks a sale.  The crop-text key (GH #1228) marks a label and rides
-        # on unsold harvest rows too, so it does not count here.
+        # on unsold harvest rows too. The four #2457 weight keys have their own scope too.
         keys = delivered['Derivation'].astype('string').str.split('+')
-        ladder = keys.map(lambda ks: isinstance(ks, list) and bool(set(ks) - LABEL_KEYS)) \
+        ladder = keys.map(lambda ks: isinstance(ks, list) and bool(set(ks) - SIDE_KEYS)) \
             .to_numpy(dtype=bool)
         keyed = delivered[ladder]
         assert ((keyed['Quantity_sold'] > 0) | (keyed['Value_sold'] > 0)).all()
@@ -779,7 +790,10 @@ class TestDelivered:
     def test_attrs_summary_counts_the_labelled_rows_and_lists_the_deletion(self, delivered, country):
         full = country.crop_production()
         summ = full.attrs['derivations'][COUNTRY]
-        assert set(summ) - OFF_LADDER - LABEL_KEYS == set(KEYS) | {DEL}
+        assert WEIGHT_KEYS <= set(summ)
+        for key in WEIGHT_KEYS:
+            assert summ[key]['rows'] == _keys_of(full).get(key, 0) > 0
+        assert set(summ) - OFF_LADDER - SIDE_KEYS == set(KEYS) | {DEL}
         for key in KEYS:
             assert summ[key]['rows'] == _keys_of(delivered).get(key, 0)
             assert summ[key]['in'] == 'crop_production'
@@ -810,7 +824,9 @@ class TestDelivered:
 
     def test_registry_lists_every_key(self, country):
         import lsms_library as ll
-        assert set(country.derivations('crop_production')) - OFF_LADDER - LABEL_KEYS == set(KEYS) | {DEL}
+        assert (set(country.derivations('crop_production')) - OFF_LADDER - SIDE_KEYS
+                - RELABEL_KEYS == set(KEYS) | {DEL})
+        assert RELABEL_KEYS | WEIGHT_KEYS <= set(country.derivations('crop_production'))
         tbl = ll.derivations()
         assert set(KEYS) | {DEL} <= set(tbl.index)
 

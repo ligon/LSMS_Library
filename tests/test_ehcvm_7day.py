@@ -155,8 +155,7 @@ SIZES = {
     'Burkina_Faso': {'Petit', 'Moyen', 'Grand'},
     'CotedIvoire': {'Petit', 'Moyen', 'Grand', 'Quart', 'Demi', 'Entier', 'Très petit',
                     'Très grand'},
-    # 2021-22 (gnb stream) adds `Inteiro`, which the vocabulary does not yet name: see
-    # tests/test_food_kg_size_pool.py SIZES_NOT_YET_IN_THE_VOCABULARY.
+    # 2021-22 (gnb stream) adds `Inteiro`; in the kg size vocabulary since issue 1726.
     'Guinea-Bissau': {'Pequeno', 'Medio', 'Grande', 'Inteiro'},
     'Mali': {'Petit', 'Moyen', 'Grand'},
     'Niger': {'Petit', 'Moyen', 'Grand', 'Quart', 'Demi', 'Entier'},
@@ -168,7 +167,7 @@ SIZES = {
 #: Guinea-Bissau 2021-22's egg trays `Tabuleiro (8)` and `Tabuleiro (30)` count eggs in their name.
 _UNITS_OWN_PARENTHESIS = re.compile(r'^(\d[\d,.]*\s*(kg|g)|Kantou|30|8)$', re.IGNORECASE)
 
-#: Waves of these countries that are NOT EHCVM 2018+ and must carry no key.
+#: Earlier surveys must never use the EHCVM last-purchase rule.
 NON_EHCVM_WAVES = {
     'Mali': ['2014-15'],
     'Burkina_Faso': ['2014'],
@@ -368,11 +367,18 @@ class TestDelivered:
             | OTHER_KEYS.get((country, wave), set()) | flags
 
     @pytest.mark.parametrize('country', sorted(NON_EHCVM_WAVES))
-    def test_a_non_ehcvm_wave_of_the_same_country_carries_no_key(self, built, country):
+    def test_earlier_waves_carry_only_their_own_derivations(self, built, country):
         fa = built(country)
         for wave in NON_EHCVM_WAVES[country]:
             x = fa.xs(wave, level='t', drop_level=False)
-            assert x['Derivation'].isna().all(), wave
+            # EAC-I marks retained missing codes (#2482). Neither this
+            # wave nor Burkina Faso 2014 uses an EHCVM derivation.
+            keys = x['Derivation'].dropna()
+            if (country, wave) == ('Mali', '2014-15'):
+                assert len(keys) == 150
+                assert set(keys) == {'Mali::food_acquired::coded-acquisition'}
+            else:
+                assert keys.empty, wave
 
     @pytest.mark.parametrize('country,wave', CELLS)
     def test_expenditure_over_quantity_is_a_unit_value(self, built, country, wave):

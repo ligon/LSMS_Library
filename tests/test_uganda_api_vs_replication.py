@@ -203,6 +203,8 @@ class FeatureSpec:
     extra_keys: tuple = ()
     max_na_asym: int = 0
     max_outliers: int = 0
+    # The replication package's parquet name, where the API renamed the table.
+    replication: Optional[str] = None
 
 
 FEATURE_SPECS: list[FeatureSpec] = [
@@ -266,7 +268,10 @@ FEATURE_SPECS: list[FeatureSpec] = [
     # two HHs' total Energy is lower by 8200 and 820 kcal respectively.
     FeatureSpec("nutrition",         kwargs={"market": "Region"}, atol=0.1,
                 max_outliers=2),
-    FeatureSpec("people_last7days",  kwargs={"market": "Region"}),
+    # GH #2183: the replication's household counts are now served as
+    # members_present_last7days; people_last7days is person-level work.
+    FeatureSpec("members_present_last7days", kwargs={"market": "Region"},
+                replication="people_last7days"),
     # shocks: API keeps `Shock` in the index, the replication as a column.
     # Promote it to the merge key on both sides so multi-shock HHs don't
     # cartesian-merge and so the one HH with a NaN-Shock row (3213002805,
@@ -565,7 +570,7 @@ def test_api_matches_replication(spec: FeatureSpec) -> None:
             "replication should regenerate."
         )
 
-    repl = _load_replication(spec.name)
+    repl = _load_replication(spec.replication or spec.name)
 
     try:
         api = _call_api(spec.name, spec.kwargs)

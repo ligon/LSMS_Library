@@ -1,0 +1,54 @@
+
+2010-11 to 2012-13: 3635 linked, of 5010; not linked:
+    614  head not seen in the round before, other members were: that household was found again | cover: SPLIT-OFF HOUSEHOLD
+    452  head was a member, not the head, of a household before: that household was found again | cover: SPLIT-OFF HOUSEHOLD
+     73  nobody seen in the round before | cover: SPLIT-OFF HOUSEHOLD
+     71  head was a member, not the head, of a household before: that household was not found again | cover: ORIGINAL HOUSEHOLD
+     57  head not seen in the round before, other members were: that household was not found again | cover: SPLIT-OFF HOUSEHOLD
+     37  head was a member, not the head, of a household before: that household was not found again | cover: SPLIT-OFF HOUSEHOLD
+     35  head was a member, not the head, of a household before: that household was found again | cover: ORIGINAL HOUSEHOLD
+     30  head not seen in the round before, other members were: that household was not found again | cover: ORIGINAL HOUSEHOLD
+      3  head not seen in the round before, other members were: that household was found again | cover: ORIGINAL HOUSEHOLD
+      3  nobody seen in the round before | cover: ORIGINAL HOUSEHOLD
+  linked, same head 3571 | linked, other head: former head still a member 55 , former head gone 9
+  former head is a member (not the head) of a household with another id 47 ; of these the cover says ORIGINAL 34 ; the id is not served in 2012-13 46
+
+2012-13 to 2014-15: 725 linked, of 4341; not linked:
+   3352  not on the Extended cover, nobody seen before (Refresh)
+    109  head not seen in the round before, other members were: that household was found again | cover: SPLIT-OFF HOUSEHOLD
+     83  head was a member, not the head, of a household before: that household was found again | cover: SPLIT-OFF HOUSEHOLD
+     18  head was a member, not the head, of a household before: that household was not found again | cover: ORIGINAL HOUSEHOLD
+     14  head not seen in the round before, other members were: that household was not found again | cover: SPLIT-OFF HOUSEHOLD
+     12  nobody seen in the round before | cover: SPLIT-OFF HOUSEHOLD
+     10  head was a member, not the head, of a household before: that household was not found again | cover: SPLIT-OFF HOUSEHOLD
+      7  head was a member, not the head, of a household before: that household was found again | cover: ORIGINAL HOUSEHOLD
+      7  head not seen in the round before, other members were: that household was not found again | cover: ORIGINAL HOUSEHOLD
+      2  head not seen in the round before, other members were: that household was found again | cover: ORIGINAL HOUSEHOLD
+      1  nobody seen in the round before | cover: ORIGINAL HOUSEHOLD
+      1  nobody seen in the round before, id of an older household | cover: ORIGINAL HOUSEHOLD
+  linked, same head 718 | linked, other head: former head still a member 7 , former head gone 0
+  former head is a member (not the head) of a household with another id 14 ; of these the cover says ORIGINAL 13 ; the id is not served in 2014-15 14
+
+head of a household again after a round (or two) without heading one, with another id 17
+   (('2008-09', '07010230670065'), ('2012-13', '0976-002'), '07010230670065', '0976-002') head seen in between ['2010-11'] fits True
+   (('2008-09', '08060120020036'), ('2012-13', '1487-002'), '08060120020036', '1487-002') head seen in between ['2010-11'] fits True
+   (('2008-09', '09020013500018'), ('2012-13', '1556-101'), '09020013500018', '1556-101') head seen in between [] fits True
+   (('2008-09', '09020050030447'), ('2014-15', '0363-003'), '09020050030447', '0363-003') head seen in between ['2012-13'] fits True
+   (('2008-09', '09050123250081'), ('2012-13', '1755-002'), '09050123250081', '1755-002') head seen in between ['2010-11'] fits True
+   (('2008-09', '19020013060061'), ('2012-13', '3055-101'), '19020013060061', '3055-101') head seen in between [] fits True
+   (('2008-09', '19060210041552'), ('2012-13', '3172-002'), '19060210041552', '3172-002') head seen in between [] fits True
+   (('2008-09', '19070070050013'), ('2012-13', '3189-005'), '19070070050013', '3189-005') head seen in between [] fits True
+   (('2008-09', '20050110030055'), ('2012-13', '3283-003'), '20050110030055', '3283-003') head seen in between ['2010-11'] fits True
+   (('2008-09', '21020090010689'), ('2012-13', '3311-101'), '21020090010689', '3311-101') head seen in between [] fits True
+   (('2008-09', '53020150090006'), ('2012-13', '3683-101'), '53020150090006', '3683-101') head seen in between [] fits False
+   (('2010-11', '0302007301001902'), ('2014-15', '0061-001'), '0302007301001902', '0061-001') head seen in between [] fits True
+   (('2010-11', '0701009049009901'), ('2014-15', '0195-001'), '07010090490099', '0701009049009903') head seen in between ['2012-13'] fits True
+   (('2010-11', '0701009049009908'), ('2014-15', '0196-001'), '0701009049009908', '07010090490099-s03') head seen in between ['2012-13'] fits True
+   (('2010-11', '0701024001028302'), ('2014-15', '0234-001'), '0701024001028302', '07010240010283') head seen in between ['2012-13'] fits True
+   (('2010-11', '1403016002015304'), ('2014-15', '0526-001'), '1403016002015304', '14030160020153-s03') head seen in between [] fits True
+   (('2010-11', '1906004003083505'), ('2014-15', '0736-001'), '1906004003083505', '19060040030835-s02') head seen in between [] fits True
+
+same head number, sex or age disagrees, and the same id (8 by decision of 2026-12-24, marked *; the others by map_08_15)
+2008-09 2010-11 26 
+2010-11 2012-13 19 [('0205010001008301', '0207-001', '2 of 2, 2', 'M>M', -15), ('0305004002018801', '0311-001', '2 of 2, 2', 'M>F', 0), ('0604010006016001', '0643-001', '9 of 10, 9', 'M>M', -14), ('0605012004003902', '0658-001*', '4 of 5, 6', 'M>M', 17), ('0701023064004201', '0962-001', '1 of 1, 1', 'M>F', -1), ('0801016007004901', '1345-001', '2 of 2, 2', 'F>F', -14), ('0804001003062501', '1416-001', '6 of 6, 7', 'M>M', -14), ('0905003001045901', '1733-001', '4 of 4, 5', 'M>M', -11), ('1001003004045501', '1765-001', '6 of 6, 6', 'M>M', 15), ('1102010004002301', '1933-001', '3 of 3, 3', 'M>M', 14), ('1401010022000903', '2304-001*', '9 of 11, 11', 'M>M', -17), ('1403016002032906', '2380-001*', '2 of 4, 4', 'M>M', 12), ('1707012001001603', '2821-001*', '9 of 10, 9', 'M>M', 14), ('1801027001029701', '2900-001', '4 of 5, 7', 'F>F', 11), ('1805007004040306', '2998-001*', '2 of 5, 3', 'F>F', 11), ('2105014002007201', '3375-001', '7 of 7, 7', 'F>F', -13), ('5101013041004801', '3406-001', '1 of 1, 1', 'M>F', 1), ('5301013012008408', '3531-001*', '2 of 2, 2', 'M>F', 0), ('5501004032001601', '3837-001', '1 of 1, 1', 'M>F', 0)]
+2012-13 2014-15 3 [('1584-001', '0358-001', '1 of 1, 2', 'F>F', 21), ('2428-006', '0546-001*', '4 of 4, 5', 'M>M', -30), ('2879-006', '0643-001*', '7 of 7, 9', 'M>M', -12)]

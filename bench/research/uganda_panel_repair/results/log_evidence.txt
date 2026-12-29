@@ -1,0 +1,73 @@
+position rule holds 2074 of 2076 exceptions ['H19212-04-02', 'H19212-04-03']
+families with one earlier id: relinks 0 of 1394 | several: relink 215 keep with evidence 224 keep without 0
+any 2011-12 listing counts: households with a person in 2011-12 1740, none from the recorded one 180, fewer than half 15
+first listing in the file: households with a person in 2011-12 1740, none from the recorded one 193, fewer than half 9
+residence status decides: households with a person in 2011-12 1740, none from the recorded one 194, fewer than half 7
+relinks 215 by margin {1: 44, 2: 29, 3: 34, 4: 27, 5: 28, 6: 23, 7: 9, 8: 10, 9: 6, 10: 3, 11: 1, 13: 1} | margin 1: holds the former head 27 | last seen {'2011-12': 196, '2009-10': 11, '2010-11': 8} | person found in 2011-12 none 14 | ties settled by the head ['H04913-04-04', 'H22004-04-03']
+                 h          recorded              true  size  found  from_recorded  from_true     seen
+87    H03409-04-02     2102100330903        1021003309     3      1              0          1  2011-12
+219   H05305-04-03      105300300505        1053003005     4      1              0          1  2009-10
+283   H06303-04-03  3010730012030203      107300120302     4      1              0          1  2011-12
+377   H07502-04-02      108300200202  3010830020020503     2      1              0          1  2011-12
+581   H10909-04-03      201300080905        2013000809     2      1              0          1  2011-12
+633   H12008-04-02      203300280802        2033002808     4      1              0          1  2011-12
+667   H12610-04-02      204300141003        2043001410     4      1              0          1  2009-10
+858   H15008-04-02      223300180803        2233001808     2      1              0          1  2011-12
+917   H16305-04-02     2211300060504        2113000605     1      1              0          1  2011-12
+947   H16505-04-03      211300090504        2113000905    11      1              0          1  2011-12
+992   H17010-04-02      212300111005        2123001110     1      1              0          1  2011-12
+1305  H20610-04-04      304100041003     2304100041003     5      1              0          1  2011-12
+1386  H22004-04-04      307100070405        3071000704     3      1              0          1  2011-12
+1391  H22101-04-02     2317300090103     2317300090101     4      1              0          1  2011-12
+1455  H23109-04-02      307300250903        3073002509     1      1              0          1  2011-12
+1606  H25204-04-02      401300050402        4013000504     5      1              0          1  2011-12
+2062  H31703-04-02      414300050305        4143000503     2      1              0          1  2011-12
+step B margins {1: 12, 2: 9, 3: 9, 4: 6, 5: 10, 6: 6, 7: 2, 8: 2, 9: 2, 13: 1, 14: 1} recorded supplies someone 5
+relinks that 2011-12 listings alone would not make ['H13310-04-04', 'H22110-04-01']
+recorded id names no 2011-12 household 37 of the relinks; 116 of all recorded
+2013-14 ea per family: max 1 | relinked households whose ea would differ through the true household 0
+2009-10 households 2975 without comm 565 named by a 2013-14 HHID_old 246 named by a true link 240 only one of the two 58 all 2009-10 named by one of the two 92
+2011-12 -> 2013-14 through the number recorded 1717 212 pairs; through the repaired links 1765 212 pairs
+shared served ids 2005-06 2009-10 today 2607 repaired 2607
+shared served ids 2009-10 2010-11 today 2647 repaired 2647
+shared served ids 2010-11 2011-12 today 2510 repaired 2510
+shared served ids 2011-12 2013-14 today 1717 repaired 1737
+shared served ids 2013-14 2015-16 today 2872 repaired 2919
+shared served ids 2015-16 2018-19 today 2973 repaired 2973
+shared served ids 2018-19 2019-20 today 2986 repaired 2986
+relink persons 775 sex agrees 0.9987 age 0-4 years later 0.9576
+keep persons 8114 sex agrees 0.9973 age 0-4 years later 0.9669
+parish name kept: right links 1539 0.665 | relinks where the two differ 131 recorded 0.084 true 0.435
+2013-14 weight against 2011-12: relinks 146 median distance from the usual log ratio, recorded 2.005 true 0.717
+col_0                     keep  relink
+row_0                                 
+fewer than half              0       7
+half or more              1537       2
+nobody in 2011-12           79      14
+none of the recorded one     2     192
+kept though nobody or a minority in 2011-12 is from the recorded household [['H11501-04-01', '2031000401', '2031000401', 2, 1, 1], ['H30605-04-02', '411300040502', '411300040502', 4, 2, 2]]
+kept claimants with nobody still present there in 2011-12: [('H02601-04-01', '1021002501')]
+step B keep persons 14308 sex agrees 0.9985 age 0-4 years later 0.9811
+step B relink persons 248 sex agrees 1.0 age 0-4 years later 0.9749
+step B missing link persons 272 sex agrees 1.0 age 0-4 years later 0.9655
+step B parish code kept: right links (2812, 0.891) relinks where the two differ: recorded (28, 0.107) true (28, 0.643) | missing links (57, 0.807)
+step A missing links, parish name kept 30 0.5
+step A missing links, persons 134 sex agrees 0.9925 age 0-4 years later 0.9254
+missing links, step A 36 former head 29 half or more of the earlier household 29 either 31 one person or none 7 | neither: ['H04508-04-02', 'H22102-04-02', 'H30511-04-03', 'H30701-04-04', 'H31005-04-02']
+missing links, step B 57 former head 51 half or more of the earlier household 50 either 52 one person or none 11 | neither: ['H14109-05-02', 'H15509-05-02', 'H24502-05-02', 'H26502-05-04', 'H27106-05-04']
+step A people marked left or dead in the later round 0 | verdicts all listed (rows) against present only (columns)
+verdict_p        keep   new  new-with-people  relink
+verdict                                             
+keep             1618     0                0       0
+new                 0  1018                0       0
+new-with-people     0     0              268       0
+relink              0     0                0     215
+  differ: []
+step B people marked left or dead in the later round 803 | verdicts all listed (rows) against present only (columns)
+verdict_p        keep  new  new-with-people  relink
+verdict                                            
+keep             2811    0                0       1
+new                 0  138                0       0
+new-with-people     0    0              295       0
+relink              0    0                0      60
+  differ: [['H30605-05-01', 'H30605-04-01', 'H30605-04-01', 1, 1, 'keep', 'relink', 'H30605-04-02', 0, 1]]

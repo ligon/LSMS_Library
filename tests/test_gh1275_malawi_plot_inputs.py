@@ -1,4 +1,4 @@
-"""Generated controls for the modern rainy D/G/H scope and #1174 replay."""
+"""Generated controls for the modern rainy D/G/H/F/E scope and #1174 replay."""
 from pathlib import Path
 import runpy
 import shutil
@@ -23,7 +23,7 @@ PN = 'Panel'
 SOURCE_PATHS = {
     f'{half}/{file}{suffix}.dta'
     for half, suffix in ((XS, ''), (PN, '_24'))
-    for file in ('hh_mod_a_filt', 'ag_mod_d', 'ag_mod_g', 'ag_mod_h')
+    for file in ('hh_mod_a_filt', 'ag_mod_d', 'ag_mod_g', 'ag_mod_h', 'ag_mod_f', 'ag_mod_e2')
 }
 GRAIN = ['t', 'i', 'plot_id', 'input', 'crop', 'u', 'input_obs']
 
@@ -53,6 +53,16 @@ def _h(key, records):
         ag_h16a=77, ag_h16b=5, ag_h19=78, ag_h26a=79, ag_h26b=5, ag_h29=80,
         ag_h34=1, ag_h35__0=3, ag_h36a=81, ag_h36b=5, ag_h38b_oth='DO NOT EXPORT',
     )
+
+
+def _f(key, records):
+    fields = [key, 'ag_f0c', 'ag_f04', 'ag_f07a', 'ag_f07b', 'ag_f10']
+    return pd.DataFrame(records, columns=fields).assign(ag_f03=2, ag_f09=9999, ag_f12=8888)
+
+
+def _e(key, records):
+    return pd.DataFrame(records, columns=[key, 'input_id', 'ag_e08a', 'ag_e08b', 'ag_e15']).assign(
+        ag_e14=9999, ag_e15_1=8888)
 
 
 @pytest.fixture
@@ -90,6 +100,12 @@ def modern_plot(monkeypatch):
             ('retained-first', 50, 4, -20, None, 5), ('refresh', 50, 999, 999, 1, 999),
             ('retained-last', 50, None, None, None, None),
         ]),
+        f'{XS}/ag_mod_f.dta': _f('case_id', [
+            ('shared', 4, 1, 50, 2, 900), ('zero', 0, 2, None, None, None)]),
+        f'{PN}/ag_mod_f_24.dta': _f('y5_hhid', [
+            ('refresh', 4, 1, 999, 2, 999), ('retained-last', 7, 1, 100, 9, 0)]),
+        f'{XS}/ag_mod_e2.dta': _e('case_id', [('shared', 1, 50, 2, 15000), ('zero', 24, 5, 2, 100)]),
+        f'{PN}/ag_mod_e2_24.dta': _e('y5_hhid', [('refresh', 1, 999, 2, 999), ('retained-last', 20, 5, 2, 0)]),
     }
     # An integer offset index is not a release-row position.
     for frame in files.values():
@@ -133,12 +149,25 @@ def _write_capture(monkeypatch):
 def test_owned_wave_writer_seed_and_input_semantics(modern_plot, monkeypatch):
     _, calls = modern_plot
     written = _write_capture(monkeypatch)
-    assert set(calls) == SOURCE_PATHS and len(calls) == 9  # cover bridge independently confirms Panel
+    assert set(calls) == SOURCE_PATHS and len(calls) == 13  # cover bridge independently confirms Panel
     rows = written.reset_index()
     assert 'refresh' not in set(rows.i)
     assert not rows.Quantity.eq(999).any()
     assert not rows.Acquisition_quantity.eq(999).any()
 
+    # Module F (#2395): the refreshed household's copy is not served, and positions are the file's.
+    f = rows[rows.Carrier_role.eq('reported_F_purchase').fillna(False)]
+    assert f[['i', 'input', 'Quantity_purchased', 'Unit_purchased', 'Value_purchased']].values.tolist() == [
+        ['cs-24-shared', 'Urea Fertilizer', 50, 'Kilogramme', 900],
+        ['retained-last', 'Insecticide', 100, 'Milliliter', 0]]
+    assert f.input_obs.str.extract(r':(\d+/field:\w+)$')[0].tolist() == ['0/field:ag_f07a', '1/field:ag_f07a']
+    # Module E: the same, on rows of its own; 24, "any other input", names none.
+    e = rows[rows.Carrier_role.eq('reported_E_coupon_purchase').fillna(False)]
+    assert e[['i', 'input', 'crop', 'Quantity_purchased', 'Unit_purchased', 'Value_purchased']].values.tolist() == [
+        ['cs-24-shared', 'NPK 23:21:0+4S Fertilizer', '(not crop-specific)', 50, 'Kilogramme', 15000],
+        ['retained-last', 'Seed', 'Rice', 5, 'Kilogramme', 0]]
+    assert e.input_obs.str.extract(r':(\d+/field:\w+)$')[0].tolist() == ['0/field:ag_e08a', '1/field:ag_e08a']
+    rows = rows.drop(f.index.union(e.index))
     d = rows[rows.input.ne('Seed')].set_index(['i', 'input'])
     xs = d.loc['cs-24-shared']
     assert pd.isna(xs.loc['DAP Fertilizer', 'Quantity'])
@@ -174,7 +203,8 @@ def test_owned_wave_writer_seed_and_input_semantics(modern_plot, monkeypatch):
     assert rows['Derivation'].isna().all()
 
     h = rows[rows.Carrier_role.eq('reported_H_component')]
-    assert len(h) == 7 and h.plot_id.eq('Farm-level').all()
+    assert len(h) == 8 and h.plot_id.eq('Farm-level').all()
+    assert h[h.i.eq('cs-24-cost-only')][['Acquisition_quantity', 'Value_purchased']].values.tolist() == [[7, 0]]
     assert set(h.Acquisition_kind) == {'purchase:first', 'gift'}
     assert list(h[h.i.eq('retained-first')].Acquisition_value.dropna()) == [-20]
     assert h[['Quantity', 'Applied', 'Purchased', 'Quantity_purchased',
@@ -198,7 +228,7 @@ def test_modern_registry_discloses_exact_public_missing_seed_lines(modern_plot, 
     calls.clear()
     country = Country('Malawi', preload_panel_ids=False)
     disclosed = country.derivation_inputs(DELETION, wave=WAVE)
-    assert set(calls) == SOURCE_PATHS and len(calls) == 8
+    assert set(calls) == SOURCE_PATHS and len(calls) == 12
     assert len(disclosed) == 5 and disclosed.index.is_unique
     expected = {'cs-24-shared', 'cs-24-ambiguous', 'cs-24-other-code',
                 'cs-24-unknown-plot', 'retained-last'}

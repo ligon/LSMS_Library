@@ -2,10 +2,10 @@
 # `lsms_library/sampling.py`; field names and vocabulary: see that module and the
 # exemplar, Uganda/_/sampling.yml.
 #
-# Only 2008 is recorded here.  It is the first `design_tag: not-stated` record
+# Only 2008 has a design entry. It is the first `design_tag: not-stated` record
 # (GH #1134, ruling @ligon 2026-10-19): we looked, and no document available to us
 # states a design.  The other Albania waves do have documents and have not been
-# curated yet, so they stay absent, which reads as "unrecorded", not "not stated".
+# curated yet. Each served_strata block describes the delivered column (#1577).
 #
 # `confidence: low` follows this file's own legend, "how strongly the source
 # states a DESIGN": no source states one.  It says nothing about how hard we
@@ -13,6 +13,153 @@
 # wave reads `confidence: high` because there the extractor graded the search.
 
 Sampling:
+
+  '2002':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: district
+          meaning: >-
+            Numeric district code on the household cover, constant within each
+            primary sampling unit (PSU).
+          source: 2002/Data/metadata_cl.dta, m0_q1a by psu
+          parents: []
+          comparability: first
+          note: The sample uses a separate stratum label from the weight file.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2002/_/cluster_features.py checks the district by PSU before keeping a
+            single row per cluster.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2002/_/cluster_features.py writes no District column.
+    served_strata:
+      holds: native-label
+      variable: 'stratum (weights.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2002/_/sample.py reads 2002/Data/weights.dta. Codes 1–4 bind
+        to Coastal, Central, Mountain and Tirana. All 3,599 delivered
+        labels match the original stratum labels.
+
+  '2003':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: stratum
+          meaning: >-
+            Survey stratum code on the person roster, constant within each
+            recorded PSU. Roster rows without a PSU cannot identify clusters.
+          source: 2003/Data/w2_roster_all.dta, STRATUM by PSU
+          parents: []
+          comparability: changed
+          note: >-
+            Every stratum code here also occurs as a district code in 2002. Keep
+            the waves separate. The sample uses STRATA from w2_ind_all.dta.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2003/_/cluster_features.py checks STRATUM by PSU. Compare the codes
+            with 2002/_/cluster_features.py.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2003/_/cluster_features.py writes no District column.
+    served_strata:
+      holds: native-code
+      variable: 'STRATA (w2_ind_all.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2003/_/sample.py takes the first row per BHID in
+        2003/Data/w2_ind_all.dta and requires WT_DES there. STRATA has
+        16 occupied codes with no attached value labels. The 1,764
+        households have 1,718 codes in decimal strings and 46 blanks.
+      note: >-
+        The separate roster's STRATUM contributes to cluster geography.
+        The sample preserves the blanks in the individual file.
+
+  '2004':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: district
+          meaning: >-
+            District name for the original 2002 PSU. The 2002 district code
+            determines the district even for households that moved.
+          source: >-
+            2004/Data/w3_hh_basic.dta, m0_q01 and m0_distr, with
+            2002/Data/metadata_cl.dta, psu and m0_q1a
+          parents: []
+          comparability: changed
+          note: >-
+            Region changes from 2003 stratum codes to names of the 2002 districts.
+            The household cover can give a different current district.
+            Administrative placeholders for missing PSUs fall outside the cluster
+            table.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2004/_/cluster_features.py learns names from PSUs with multiple
+            households and a single reported district. See _/CONTENTS.org on GH
+            #323.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2004/_/cluster_features.py writes no District column.
+    served_strata:
+      holds: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2004/_/sample.py uses w3_weights.dta and w3_hh_basic.dta.
+        A search of 2,046 field names and labels across all six w3 files
+        identified no stratum variable. All 1,884 delivered values are
+        missing under _/absent_columns.yml.
+
+  '2005':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: stratum
+          meaning: >-
+            Named survey stratum on the household cover. The four strata are
+            Central, Coastal, Mountain and Tirana.
+          source: 2005/Data/identification_cl.dta, m0_stratum by m0_q00
+          parents: []
+          comparability: changed
+          note: >-
+            The names now refer to survey strata. A name resembling a district in
+            2004 does not identify the same area.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2005/_/cluster_features.py checks the cover stratum by cluster. The
+            same field supplies sample.strata.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2005/_/cluster_features.py writes no District column.
+    served_strata:
+      holds: native-label
+      variable: 'm0_stratum (identification_cl.dta)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2005/_/sample.py reads m0_stratum in 2005/Data/identification_cl.dta
+        and joins weights_cl.dta by PSU. All 3,840 labels match the original
+        bindings of codes 1–4 to Coastal, Central, Mountain and Tirana.
 
   '2008':
     design_tag: not-stated
@@ -33,3 +180,32 @@ Sampling:
       Do not fill this by adjacency from 2005 or 2012.  If a statement is needed,
       the route is INSTAT Albania, not the WB catalog.
     record_source: 'Albania/_/CONTENTS.org, "2008 -- NO STATEMENT FOUND", plus the reading above'
+    served_strata:
+      holds: native-label
+      variable: 'stratum (poverty.sav)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2008/_/sample.py reads stratum in 2008/Data/poverty.sav. The four
+        value labels are coastal, central, mountain and tirana. The strata
+        table in _/categorical_mapping.org capitalizes all 3,599 responses.
+      note: >-
+        All 3,599 households match a weight. The retroactive weight file
+        contains one additional household key outside the sample.
+
+  '2012':
+    served_strata:
+      holds: geographic-proxy
+      variable: 'region (poverty.sav)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        2012/_/sample.py reads region, labelled Regions, in
+        2012/Data/poverty.sav. All 6,671 households have one of four
+        region labels. The strata table in _/categorical_mapping.org
+        changes Mountains to Mountain on 1,128 rows.
+      note: >-
+        The 2012 DDI (World Bank catalog 1970, p. 4, Sampling Procedure)
+        describes domains by prefecture and urban or rural residence.
+        Ten of the 24 observed prefecture and residence combinations
+        span two regions.

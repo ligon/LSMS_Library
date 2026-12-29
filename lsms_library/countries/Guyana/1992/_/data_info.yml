@@ -11,8 +11,8 @@ Wave: 1992
 # all unique.  i is therefore the hyphen-joined "ED-SN-HH".
 #
 # CLUSTER: the sampling segment is (ED, SN), NOT ED.  An ED number appears in
-# more than one region -- e.g. ED 5 / SN 194 is Region 4, urban (12 hh) while
-# ED 5 / SN 702 is Region 10, RURAL (12 hh): two different enumeration
+# more than one region -- e.g. ED 5 / SN 194 is Region 4, rural (12 hh) while
+# ED 5 / SN 702 is Region 10, urban (12 hh). These are two different enumeration
 # districts that share the number 5.  Keying v on ED alone therefore forces an
 # arbitrary Region for 537 households and an arbitrary Rural for 274 -- of which
 # 287 and 143 respectively were actually handed a value that is NOT their own
@@ -22,6 +22,8 @@ Wave: 1992
 # 100% homogeneous (0 of 168 ambiguous) and RGN ambiguous in only 3 segments
 # (35 hh), each a single stray household mis-coded to a neighbouring region.
 # The WEIGHT lookup is unaffected -- see the sample block below.
+# Both tables use the same inferred SECTOR labels. See the cover_sector
+# table in Guyana/_/categorical_mapping.org and the checks in CONTENTS.org.
 cluster_features:
     file:
         - ../Data/COVERN.dta
@@ -31,9 +33,7 @@ cluster_features:
         Region: RGN
         Rural:
             - SECTOR
-            - mapping:
-                1: Urban
-                2: Rural
+            - mapping: [cover_sector, Code, Preferred Label]
 
 sample:
     # WEIGHT.dta is a LOOKUP (the 616-ED national frame), not a spine.  The
@@ -63,9 +63,7 @@ sample:
             strata: STNO
             Rural:
                 - SECTOR
-                - mapping:
-                    1: Urban
-                    2: Rural
+                - mapping: [cover_sector, Code, Preferred Label]
     df_weights:
         file: ../Data/WEIGHT.dta
         idxvars:

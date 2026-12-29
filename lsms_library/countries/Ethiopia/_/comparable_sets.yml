@@ -1,0 +1,65 @@
+# Comparable sets for the report-only "sale above harvest" screen (ruling A5,
+# @ligon 2026-12-20; GH #2140).  Read at READ time by
+# lsms_library/comparable_sets.py and reported on Site Q's channels
+# (quantity_reports(), SaleAboveHarvestWarning, LSMS_QUANTITY_STRICT).  A .yml
+# here is not a build input: editing this file moves no cache hash.
+# The loader refuses unknown kinds, fields and values.  See CONTENTS.org,
+# "2026-12-20 -- Sale above harvest: the comparable set (A5, GH #2140)".
+sale-above-harvest:
+  - name: ess-w2-cereals-kg
+    waves: ['2013-14']
+    units: [Kg]
+    conditions: not-recorded
+    crops: [Barley, Maize, Sorghum, Teff, Wheat]
+    obs: ['reported:crop_code:\d+']
+    require_value: true
+    evidence: >-
+      GH #2140's comparison for ESS W2: a section 9 harvest in kg (unit code
+      1) against the holder's section 11 sale of the same crop, five cereals,
+      positive receipts.  W2 section 11 records the sale as kilos
+      (ph_s11q03_a) plus grams (ph_s11q03_b), and since GH #1959 (ruling A3,
+      2026-12-21) the library serves KILOS + GRAMS / 1000 wherever GRAMS is
+      positive, a blank KILOS read as 0 (kilos-plus-grams), so the served
+      Quantity_sold is the recorded sale and no shortfall is declared (it was
+      understated_by_up_to 0.999 while the grams were unread).
+      A section 11 sale sits on a section 9 row only where the holder-crop has
+      one served section 9 line, and its quantity only where the sale unit
+      equals u (GH #843, #1457, #1461); the rest are Farm-level rows.  The
+      cereals are temporary crops, so the 12-month permanent-crop window of
+      GH #1256 does not reach them.
+  - name: ess-w3-cereals-kg
+    waves: ['2015-16']
+    units: [Kg]
+    conditions: not-recorded
+    crops: [Barley, Maize, Sorghum, Teff, Wheat]
+    obs: ['reported:crop_code:\d+']
+    require_value: true
+    evidence: >-
+      GH #2140's comparison for ESS W3: a section 9 harvest in kg against the
+      holder's section 11 sale of the same crop in kg (ph_s11q03_b is a unit
+      selector in W3), five cereals, positive receipts.  A sale in another
+      unit keeps its value on the section 9 row with no quantity (CONTENTS.org
+      GH #1457 review: "Quantity_sold on a section 9 row stays as it is: only
+      where the sale's unit equals u").  The section 9 line is
+      reported:crop_code: in W2 and W3.  The cereals are temporary crops, so
+      the 12-month permanent-crop window of GH #1256 does not reach them.
+  - name: ess-w4-w5-cereals-kg
+    waves: ['2018-19', '2021-22']
+    units: [Kg]
+    conditions: not-recorded
+    crops: [Barley, Maize, Sorghum, Teff, Wheat]
+    obs: ['reported:crop_id:\d+']
+    require_value: true
+    evidence: >-
+      GH #2140's comparison for ESS W4 and W5: a section 9 harvest in kg
+      against the holder's section 11 sale of the same crop in kg (s11q11a /
+      s11q11b, value s11q12), five cereals, positive receipts.  As in W3, a
+      sale in another unit keeps its value on the section 9 row with no
+      quantity.  The section 9 line is reported:crop_id: in W4 and W5, and
+      W4/W5's harvestedcrop_id does not link a sale to a line (CONTENTS.org,
+      GH #1457 review), so a sale sits on a section 9 row only where the
+      holder-crop has one served line.  W4/W5 section 11 asks about a 12-month
+      window for permanent crops (GH #1256); the cereals are temporary crops.
+      2011-12 is not declared: its section 9 release is short (7,750 rows
+      against section 4's 29,317) and 821 of its 1,754 section 11 sales have
+      no section 9 row (GH #1570).

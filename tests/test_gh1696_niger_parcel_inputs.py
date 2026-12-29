@@ -17,7 +17,7 @@ from lsms_library.transformations import _kg_factor_series, fertilizer_rate, nit
 
 EHCVM = ('2018-19', '2021-22')
 INDEX = ['t', 'i', 'plot_id', 'input', 'crop', 'u', 'input_obs']
-ACQUISITION = ['Purchased', 'Quantity_purchased', 'Unit_purchased',
+ACQUISITION = ['Purchased', 'Quantity_purchased', 'Unit_purchased', 'Value_purchased',
                'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift']
 
 
@@ -67,7 +67,7 @@ def _household_sources(wave):
         'grappe': [17, 17, 17], 'menage': [4, 4, 4], 's16bq02': [1, 1, 2],
         's16bq01': [6, 11, 3], 's16bq03a': [2, 0, 500], 's16bq03b': [q50, 2, 2],
         's16bq08': [2, 1, 2], 's16bq09a': [np.nan, 3, np.nan],
-        's16bq09b': [np.nan, q50, np.nan],
+        's16bq09b': [np.nan, q50, np.nan], 's16bq09c': [np.nan, 1500, np.nan],
         's16bq05': [1, 2, 2], 's16bq07a': [4, np.nan, np.nan],
         's16bq07b': [q100, np.nan, np.nan],
     })
@@ -129,6 +129,7 @@ def test_wave_producers_keep_reported_grains_and_exact_plot_keys(niger, monkeypa
     assert h.Unit_received_as_gift.iloc[0] == 'Sac de 100 kg'
     assert h.Purchased.tolist() == [False, True] and h.Received_as_gift.tolist() == [True, False]
     assert h.Quantity_purchased.iloc[1] == 3 and h.Quantity_received_as_gift.iloc[0] == 4
+    assert h.Value_purchased.isna().iloc[0] and h.Value_purchased.iloc[1] == 1500
     assert h.Applied.isna().all()
     assert _kg_factor_series(out.iloc[:2]).iloc[0] == 50
 

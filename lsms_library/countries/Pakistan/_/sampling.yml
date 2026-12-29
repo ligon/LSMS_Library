@@ -1,0 +1,17 @@
+# What sample().strata contains (GH #1577).
+Sampling:
+  '1991':
+    served_strata:
+      holds: geographic-proxy
+      variable: 'province (REGIONS.DTA)'
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        1991/_/data_info.yml joins REGIONS.DTA to F00A.DTA by household.
+        All 4,763 region records supply one of four province codes as
+        decimal strings. The 204 cover records without a region record
+        have missing strata.
+      note: >-
+        The survey design describes 88 strata. The province field alone
+        cannot identify those groups. Ten rows have a province and no
+        cover cluster.

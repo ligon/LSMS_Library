@@ -1,0 +1,11 @@
+{
+  "_comment": "GH #2211 ruling 2. Reviewed spine counts for farm_participation, asserted by each wave script (farm_participation.check_spine) and served in attrs['farm_participation']. cover: households of the wave's GSEC1, every one interviewed wholly or partly; outside_cover: households a screen file holds and GSEC1 does not (served, counted); not_interviewed: cover households released with a non-interview result (no rows): UNPS releases none. Measured 2026-12-24; edit only after reviewing a new release.",
+  "2005-06": {"cover": 3123, "outside_cover": 0, "not_interviewed": 0},
+  "2009-10": {"cover": 2975, "outside_cover": 0, "not_interviewed": 0},
+  "2010-11": {"cover": 2716, "outside_cover": 0, "not_interviewed": 0},
+  "2011-12": {"cover": 2850, "outside_cover": 57, "not_interviewed": 0},
+  "2013-14": {"cover": 3119, "outside_cover": 0, "not_interviewed": 0},
+  "2015-16": {"cover": 3305, "outside_cover": 72, "not_interviewed": 0},
+  "2018-19": {"cover": 3176, "outside_cover": 66, "not_interviewed": 0},
+  "2019-20": {"cover": 3098, "outside_cover": 0, "not_interviewed": 0}
+}

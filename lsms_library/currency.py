@@ -27,15 +27,15 @@ tables, a ``TypeError`` elsewhere) and on ``Feature(...)``; the targets are
 ``FX``, ``PPP-2011``, ``PPP-2017``, ``PPP-2021``, ``USD-real-2017`` and
 ``LCU-real-2017``.
 
-This module is **not** the join key for it.  ``convert()`` pivots on
-``(country, interview date)`` -- an as-of ``merge_asof`` against the factor
-table -- and never looks a row up by ISO code.  What phase 1 supplies phase 2
-is three narrower things:
+``convert()`` looks up each factor by country and date, using the last
+factor available on or before the selected date. A declared collection
+date can supply that date when a household interview date is unavailable.
+The ISO code labels the currency. This module supplies three things.
 
-1. :func:`_all_monetary_columns` -- *which* columns ``convert()`` scales, since
-   it sees a labelled frame but not the table name;
+1. :func:`_all_monetary_columns` -- *which* columns ``convert()`` scales
+   by default, including for a frame passed without its table name.
 2. :data:`CURRENCY_LEVEL` -- the index level / column that ``convert()``
-   *relabels* from the ISO code to the target token (``'PPP-2017'``);
+   *relabels* from the ISO code to the target token (``'PPP-2017'``).
 3. the label itself: ``numeraire=`` forces ``currency='index'`` so that slot
    exists for step 2 to rename.
 
@@ -84,7 +84,8 @@ _VALID_MODES = frozenset({"index", "column"})
 #: tables (``food_expenditures`` / ``food_prices``) are not in any
 #: ``data_scheme.yml``, so the seed is the only place they can be declared
 #: monetary.  Deflated / real columns are deliberately omitted (e.g.
-#: EthiopiaRHS ``consumption.RealConsumptionPC``).
+#: ``consumption``, whose long frame mixes nominal and deflated rows and so is
+#: not monetary at all; its ``Currency`` column states the unit, GH #2212).
 _DEFAULT_MONETARY: dict[str, frozenset[str]] = {
     "food_acquired": frozenset({"Expenditure", "Price"}),
     "food_expenditures": frozenset({"Expenditure"}),
@@ -111,9 +112,12 @@ _DEFAULT_MONETARY: dict[str, frozenset[str]] = {
     # cedis, so the skipped factor is ~1e4, not a rounding detail.  The
     # livestock registry test is livestock-scoped and screens `value|price`,
     # so neither table tripped it.
-    "plot_inputs": frozenset({"Cost"}),
+    # `Value_purchased` (GH #2123, ruling 2026-12-19): what was paid for a
+    # purchased input, on the record that reports its quantity.  Uganda first.
+    "plot_inputs": frozenset({"Cost", "Value_purchased"}),
     "plot_labor": frozenset({"Wage", "Cost"}),
     "earnings": frozenset({"Earnings"}),
+    "private_transfers": frozenset({"Cash", "InKind"}),
     "income": frozenset({"income", "TotalIncome", "CropIncome",
                          "LivestockIncome", "OffFarmIncome", "WageIncome"}),
 }

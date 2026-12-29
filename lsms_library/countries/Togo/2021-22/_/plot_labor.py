@@ -11,6 +11,7 @@ import sys
 sys.path.append('../../_/')
 import pandas as pd
 
+from lsms_library.labor_days import MEMBER_DAY_SUM, WORKERS_TIMES_DAYS, line_keys
 from lsms_library.local_tools import get_dataframe, to_parquet
 from mapping import household_ids, plot_ids
 
@@ -30,7 +31,9 @@ family_days = sum(_num(c).fillna(0) for c in family_cols)
 family_any = pd.concat([_num(c).notna() for c in family_cols], axis=1).any(axis=1)
 family = pd.DataFrame({'i': hh.values, 'plot_id': plot.values, 'source': 'family',
                        'PersonDays': family_days.where(family_any.values, pd.NA).values,
-                       'Wage': pd.NA})
+                       'Wage': pd.NA,
+                       'Derivation': line_keys(family_any.to_numpy(),
+                                               {MEMBER_DAY_SUM: True}).to_numpy()})
 
 hired_days = pd.Series(0.0, index=src.index, dtype='Float64')
 hired_wage = pd.Series(0.0, index=src.index, dtype='Float64')
@@ -47,12 +50,16 @@ for base in ['s16aq39', 's16aq41', 's16aq43']:
         any_wage = any_wage | wage.notna().values
 hired = pd.DataFrame({'i': hh.values, 'plot_id': plot.values, 'source': 'hired',
                       'PersonDays': hired_days.where(any_days.values, pd.NA).values,
-                      'Wage': hired_wage.where(any_wage.values, pd.NA).values})
+                      'Wage': hired_wage.where(any_wage.values, pd.NA).values,
+                      # a x b, registered against the printed total (GH #2142)
+                      'Derivation': line_keys(any_days.to_numpy(),
+                                              {WORKERS_TIMES_DAYS: True}).to_numpy()})
 
 df = pd.concat([family, hired], ignore_index=True)
 df['t'] = '2021-22'
 df['source'] = df['source'].astype('string')
 df['plot_id'] = df['plot_id'].astype('string')
+df['Derivation'] = df['Derivation'].astype('string')
 df['PersonDays'] = pd.to_numeric(df['PersonDays'], errors='coerce').astype('Float64')
 df['Wage'] = pd.to_numeric(df['Wage'], errors='coerce').astype('Float64')
 df = df[df['PersonDays'].notna() | df['Wage'].notna()]

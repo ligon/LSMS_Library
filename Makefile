@@ -55,7 +55,7 @@ PYTEST_ARGS ?= -n $(PYTEST_WORKERS) --dist=loadfile
 PYTEST_ENV := env -u MAKELEVEL -u MAKEFLAGS -u MFLAGS -u GNUMAKEFLAGS \
                   -u MAKEOVERRIDES -u MAKEFILES -u MAKE_TERMOUT -u MAKE_TERMERR
 
-.PHONY: setup test test-full retest test-ff uganda-invariance build release clean help \
+.PHONY: setup test test-full retest test-ff uganda-invariance build package-snapshot release clean help \
         profile profile-cold profile-cprofile matrix matrix-coverage \
 	api-audit sentinel-audit docs-gen docs-check
 
@@ -108,8 +108,16 @@ retest: setup
 test-ff: setup
 	$(PYTEST_ENV) $(POETRY) run pytest $(PYTEST_ARGS) --ff -x
 
-build: setup
+build: setup package-snapshot
 	$(POETRY) build
+	python3 scripts/check_wheel_snapshot.py dist
+
+# GH #2093: a wheel ships the coverage snapshot as package data.  The package
+# copy is generated (git-ignored), so stage it from the committed journal
+# immediately before every build; check_wheel_snapshot.py then fails a build
+# whose wheel or sdist does not carry exactly these bytes.
+package-snapshot:
+	cp .coder/coverage/latest.csv lsms_library/coverage_snapshot.csv
 
 # ── Release ───────────────────────────────────────────────
 # Usage: make release v=0.8.0

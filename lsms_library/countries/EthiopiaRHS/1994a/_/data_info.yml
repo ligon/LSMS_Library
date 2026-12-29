@@ -139,8 +139,12 @@ cluster_features:
 #               of scope per the design doc's D2.)
 #  - SoilType = q21_5, the local soil-FERTILITY class (Lem = fertile,
 #               Lem-teuf = medium, Teuf = poor); carried as its label.
-#  - Irrigated= q21_7 (Yes/No -> True/False), the plot's irrigation
-#               status; treated as a lasting plot attribute.
+#  - No Irrigated (GH #2316).  The 1994a questionnaire asks no plot
+#               irrigation question.  q21_7, once served as Irrigated, is
+#               Part II Section 1 column 7, "Do you intercrop any crops on
+#               this plot?  YES 1 NO 2" (see _/CONTENTS.org).  It is still
+#               read, as _intercrop_q21_7, for the hook's placeholder test
+#               only, and is not served.
 plot_features:
     file: land1all.tab
     converted_categoricals: False
@@ -191,11 +195,14 @@ plot_features:
                 1: Lem        # fertile
                 2: Lem-teuf   # medium
                 3: Teuf       # poor
-        Irrigated:
+        # Not served (GH #2316): the intercrop answer, read only so that
+        # ethiopiarhs.plot_features judges a "land TOTAL" placeholder as it
+        # did when this answer was served as Irrigated; the hook drops it.
+        _intercrop_q21_7:
             - q21_7
             - mapping:
-                1: True       # Yes
-                2: False      # No
+                1: True
+                2: False
 
 # anthropometry (#438 Tier-2): individual (t, i, pid) body measures.
 # Source Anthropometry_R1-R4.tab is a POOLED wide file -- every measured

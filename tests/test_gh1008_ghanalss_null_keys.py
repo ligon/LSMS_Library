@@ -142,9 +142,10 @@ def test_additive_conservation_is_separate_from_visit_aggregation():
     # policy is unchanged, so a null key is still a deletion, not a merge.
     assert _fsum(df["Quantity"]) - _fsum(out["Quantity"]) == _fsum(df["Quantity"][null]) == 8.0
     assert _fsum(df["Expenditure"]) - _fsum(out["Expenditure"]) == _fsum(df["Expenditure"][null]) == 24.5
-    # Price is per unit and re-derived from the summed totals, never summed.
+    # Price is per unit, never summed; a summed row's is blank (Q-2104 (c)).
     rice = out.xs(("w", "c1", "h1", "Rice", "Kg", "purchased"))
     assert rice["Quantity"] == 3.5 and rice["Expenditure"] == 14.0
+    assert pd.isna(rice["Price"])
 
 
 def test_sentinel_u_rejoins_the_sum():
@@ -165,12 +166,12 @@ def test_sentinel_u_rejoins_the_sum():
         assert _fsum(df[col][~null]) == _fsum(out[col])
     sugar = out.xs(("w", "c1", "h2", "Sugar", U_UNKNOWN, "purchased"))
     assert sugar["Quantity"] == 3.0 and sugar["Expenditure"] == 4.5
-    # The price-only produced row now PARTICIPATES (it is a served row), but
-    # Feature's existing price contract re-derives Price as Expenditure /
-    # Quantity on every row, so a row with no quantity serves no price there.
-    # Country(...) keeps the recorded 7.0; assembly invents nothing.
+    # The price-only produced row now PARTICIPATES (it is a served row).  It
+    # is a one-row group, so it keeps its recorded 7.0 (ruling Q-2104 (c),
+    # 2026-12-20; Feature used to re-derive Price as Expenditure / Quantity on
+    # every row, which served it no price); assembly invents nothing.
     okra = out.xs(("w", "c1", "h2", "Okra", U_UNKNOWN, "produced"))
-    assert pd.isna(okra["Quantity"]) and pd.isna(okra["Price"])
+    assert pd.isna(okra["Quantity"]) and okra["Price"] == 7.0
     assert df.xs(("w", "c1", "h2", "Okra", U_UNKNOWN, "produced", 2))["Price"] == 7.0
 
 

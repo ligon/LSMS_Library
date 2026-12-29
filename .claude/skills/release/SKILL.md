@@ -230,7 +230,9 @@ on other user-site packages.  Prefer the venv-local install above.
 
 # 1. Make sure you're on a tagged commit
 git tag v0.8.0
+make package-snapshot   # GH #2093: stage the coverage snapshot the wheel ships
 PYTHON_KEYRING_BACKEND=keyring.backends.null.Keyring poetry build
+python3 scripts/check_wheel_snapshot.py dist   # refuses a wheel/sdist without it
 
 # 2. Verify the wheel filename carries the right version
 ls dist/        # should show lsms_library-0.8.0-*.whl
@@ -241,3 +243,14 @@ poetry publish
 
 If `ls dist/` shows `lsms_library-0.0.0-*.whl`, you have the
 dynamic-versioning plugin problem above.
+
+**The wheel ships the coverage snapshot (GH #2093).** `ll.coverage()` reads
+`lsms_library/coverage_snapshot.csv` when no checkout journal is found, so a
+wheel must carry it. That file is a git-ignored copy of
+`.coder/coverage/latest.csv` made by `make package-snapshot` (which `make
+build` and the publish workflow run before `poetry build`); `pyproject.toml`
+includes it explicitly. A symlink cannot do this job: poetry-core stores a
+symlinked include under its TARGET's path, which put `.coder/...` at the
+wheel root and nothing in the package. `scripts/check_wheel_snapshot.py dist`
+fails a build whose wheel or sdist lacks the file, holds bytes other than the
+journal's, or carries `.coder/` members.

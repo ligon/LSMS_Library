@@ -152,15 +152,19 @@ dry_df = pd.DataFrame({
     'Quantity_sold_kg': dry_sale['Quantity_sold_kg'].values,
     'Value_sold':    dry_sale['Value_sold'].values,
     'Unit_sold':     _unit_labels(dry['as03eq11b'], unit_map).values,
-    # 3E.8 as03eq08, served AS RECORDED (GH #1529, ruling @ligon 2026-12-11, R37 (a)):
-    # no code is cleared (41 of the 576 records hold a literal 999, which neither the
-    # questionnaire nor the manual defines; 60 hold 0), and it is NEVER multiplied by
-    # the cycle count as03eq06, though Quantity on these rows is.  Its window is
-    # disputed (the French-labelled file says the average area per cycle; the
-    # questionnaire, the English file and the manual say the first cycle, in square
-    # metres), so it is not a parcel area and not a yield denominator.  A decode: the
-    # value as recorded, under a `_native` name that claims no window or unit.
+    # 3E.8 is the area on this crop line (#1529). The source reader has already
+    # decoded 999 as missing (#2161), retaining 99 and zero. Leave the area
+    # unscaled even when harvest quantities span several cycles. The French
+    # release label says average area per cycle, while the form and manual
+    # refer to the first cycle. No parcel or yield calculation uses this field.
     'cycle_area_native': dryn['as03eq08'].values,
+    # Keep the reported components on each crop line. Weeks are intervals,
+    # even where a zero or a long answer makes the chronology doubtful.
+    'first_planting_month_native': dryn['as03eq04a'].values,
+    'first_planting_year_native': dryn['as03eq04b'].values,
+    'weeks_to_harvest_native': dryn['as03eq05'].values,
+    'cycle_count_native': dryn['as03eq06'].values,
+    'weeks_to_replant_native': dryn['as03eq07'].values,
 })
 masked_sold_kg = set(zip(dry_df.loc[_sold_kg_masked, 'i'],
                          dry_df.loc[_sold_kg_masked, 'production_obs']))

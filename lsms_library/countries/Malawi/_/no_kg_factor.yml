@@ -1,0 +1,112 @@
+# GH #2457, rule 2: a volume is a weight only for liquids. These are the volumes of solid
+# foods that households wrote in 2019-20 (malawi.solid_volume_label). The labels occur in no
+# other round. See CONTENTS.org, 2026-12-24.
+no_kg_factor:
+  - item: 'Bean, Brown'
+    units: ['Millilitre (Volume)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: 'Bean, White'
+    units: ['Millilitre (Volume)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Cassava Flour
+    units: ['Bucket (Litres: 10)', 'Bucket (Litres: 5)', 'Litre (Volume)', 'Volume (Litres: 2)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: 'Citrus, Naartje, Orange, Etc.'
+    units: ['Bucket (Litres: 5)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Finger Millet
+    units: ['Millilitre (Volume)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Fresh Fish (Medium Variety)
+    units: ['Bucket (Litres: 5)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Fresh Fish (Small Variety)
+    units: ['Bucket (Litres: 5)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Gathered Wild Green Leaves
+    units: ['Bucket (Litres: 5)', 'Litre (Volume)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Ground Bean
+    units: ['Bucket (Litres: 5)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Groundnut (Shelled)
+    units: ['Millilitre (Volume)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Groundnut - Boiled (Vendor)
+    units: ['Millilitre (Volume)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Groundnut Fresh (Unshelled)
+    units: ['Millilitre (Volume)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Guava
+    units: ['Bucket (Litres: 5)', 'Litre (Volume)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Irish Potato
+    units: ['Bucket (Litres: 5)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Kalongonda (Mucuna)
+    units: ['Bucket (Litres: 5)', 'Millilitre (Volume)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Macademia Nuts
+    units: ['Millilitre (Volume)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Maize Grain (Not As Ufa)
+    units: ['Millilitre (Volume)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Maize Ufa Mgaiwa (Normal Flour)
+    units: ['Bucket (Litres: 5)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Nkwani
+    units: ['Bucket (Litres: 5)', 'Millilitre (Volume)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Okra/Therere
+    units: ['Bucket (Litres: 5)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Other
+    units: ['Bucket (Litres: 5)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Other Cultivated Green Leafy Vegetables
+    units: ['Bucket (Litres: 5)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Other Fruits
+    units: ['Bucket (Litres: 5)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Potato Crisps
+    units: ['Bucket (Litres: 5)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Powdered Milk
+    units: ['Litre (Volume)', 'Millilitre (Volume)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Smoked Fish (Small Variety)
+    units: ['Bucket (Litres: 5)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Soyabean Flour
+    units: ['Bucket (Litres: 5)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Sugar
+    units: ['Litre (Volume)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Sugar Cane
+    units: ['Litre (Volume)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Sun Dried Fish (Medium Variety)
+    units: ['Bucket (Litres: 5)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Sun Dried Fish (Small Variety)
+    units: ['Bucket (Litres: 5)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Tanaposi Rape
+    units: ['Bucket (Litres: 10)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: Tea
+    units: ['Millilitre (Volume)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: 'Termites, Other Insects'
+    units: ['Litre (Volume)', 'Millilitre (Volume)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: White Sweet Potato
+    units: ['Bucket (Litres: 10)', 'Bucket (Litres: 5)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.
+  - item: 'Wild Fruit (Masau, Malambe, Etc.)'
+    units: ['Bucket (Litres: 5)', 'Millilitre (Volume)']
+    reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.

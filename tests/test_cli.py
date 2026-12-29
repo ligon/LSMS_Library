@@ -18,6 +18,18 @@ def _available_sample_countries() -> List[str]:
 cli_runner = typer.testing.CliRunner()
 
 
+def test_tables_lists_crop_costs_once_per_supported_country(monkeypatch):
+    monkeypatch.setenv("LSMS_SKIP_AUTH", "1")
+    monkeypatch.setattr(lsms_cli, "_registered_country_dirs", lambda: ["Mali", "Uganda"])
+    single = cli_runner.invoke(lsms_cli.app, ["tables", "--country", "Mali", "--as-csv"])
+    assert single.exit_code == 0, single.output
+    assert single.stdout.strip().split(",").count("crop_expenditures") == 1
+    both = cli_runner.invoke(lsms_cli.app, ["tables", "--all-countries"])
+    assert both.exit_code == 0, both.output
+    assert [s for s in both.stdout.splitlines() if s.endswith(",crop_expenditures")] == [
+        "Mali,crop_expenditures"]
+
+
 def test_generate_dvc_dry_run(tmp_path, monkeypatch):
     sample_country = _available_sample_countries()[0]
 

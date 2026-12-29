@@ -59,6 +59,7 @@ def test_registry_covers_all_declared_head_counts_and_no_money_or_flags():
     "HeadCount", "HeadAcquired", "HeadSold", "HeadCount12MonthsAgo",
     "HeadBornOrReceived", "HeadEaten", "HeadLostOrDied",
 ])
+@pytest.mark.usefixtures("site_q_detail")
 def test_each_head_column_warns_files_and_preserves_the_entire_operand(column):
     frame = cell(column=column)
     frame["HerdValue"] = pd.array([pd.NA] + [1e20] * (len(frame) - 1), dtype="Float64")

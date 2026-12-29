@@ -2,6 +2,9 @@
 import pandas as pd
 import numpy as np
 import lsms_library.local_tools as tools
+# GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
+# the country module, so that only the waves wiring it fold it into their hashes.
+from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
 from lsms_library.build_transforms import add_visit_level as _add_visit_level
 from lsms_library.transformations import food_acquired_to_canonical as _food_acquired_canonical
 
@@ -144,6 +147,54 @@ def inputs_tia_grain_kg(wave):
                       + line['s16cq03'].map(tools.format_id).astype(str))
     out['crop'] = _crop_labels(line['s16cq04'], out['s16cq04_label'], crop_map)
     return out.set_index(['t', 'i', 'plot_id', 'crop'])
+
+
+# GH #2203.  An unfinished EHCVM harvest: the crop line answers the wave's "finished?"
+# gate Non and records the quantity harvested so far.  2018-19 asks it at s16cq10 /
+# s16cq12a, 2021-22 at s16cq11 / s16cq16a (the variable numbers moved).  Each wave's
+# crop_production.py stamps the key; this is the registry's `inputs` for both waves.
+HARVEST_TO_DATE_KEY = 'Niger::crop_production::harvest-to-date'
+_HARVEST_TO_DATE_FIELDS = {
+    '2018-19': ('s16c_me_ner2018.dta', 's16cq10', 's16cq11', 's16cq12a', 's16cq12b', None),
+    '2021-22': ('s16c_me_ner2021.dta', 's16cq11', 's16cq12', 's16cq16a', 's16cq16b', 's16cq16c'),
+}
+
+
+def inputs_harvest_to_date(wave):
+    """Registry `inputs` of ``Niger::crop_production::harvest-to-date``: the s16c crop
+    lines answering the gate Non (code 2) with a recorded quantity, as recorded, with the
+    share still to harvest, the unit and (2021-22) the kilograms beside them.  2018-19 at
+    (t, i, plot_id, crop), the served line's grain; 2021-22 at (t, i, plot_id,
+    production_obs), the constructed row token its crop_production carries."""
+    from lsms_library.paths import countries_root
+    from niger import _crop_labels, _crop_row_observations, i as niger_i
+    if wave not in _HARVEST_TO_DATE_FIELDS:
+        raise ValueError(f'{HARVEST_TO_DATE_KEY} covers 2018-19 and 2021-22, not {wave!r}')
+    name, gate, share, quantity, unit, kg = _HARVEST_TO_DATE_FIELDS[wave]
+    root = countries_root() / 'Niger'
+    path = root / wave / 'Data' / name
+    labels = tools.get_dataframe(str(path), convert_categoricals=True)
+    codes = tools.get_dataframe(str(path), convert_categoricals=False)
+    crop_map = tools.get_categorical_mapping(
+        tablename='harmonize_food', idxvars='Original Label',
+        dirs=[f"{root / wave / '_'}/", f"{root / '_'}/"],
+        **{'Preferred Label': 'Preferred Label'})
+    crop = _crop_labels(codes['s16cq04'], labels['s16cq04'], crop_map)
+    keep = (crop.notna()
+            & pd.to_numeric(codes[gate], errors='coerce').eq(2)
+            & pd.to_numeric(codes[quantity], errors='coerce').notna()).to_numpy()
+    raw = ['s16cq02', 's16cq03', 's16cq04', gate, share, quantity, unit] + ([kg] if kg else [])
+    out = codes[raw].copy()
+    out['t'] = wave
+    out['i'] = codes[['grappe', 'menage']].apply(niger_i, axis=1).to_numpy()
+    out['plot_id'] = (codes['s16cq02'].map(tools.format_id).astype(str) + '_'
+                      + codes['s16cq03'].map(tools.format_id).astype(str))
+    out['crop'] = crop.to_numpy()
+    if kg:
+        out['production_obs'] = _crop_row_observations(
+            len(codes), path, script_path=__file__).to_numpy()
+        return out[keep].set_index(['t', 'i', 'plot_id', 'production_obs'])
+    return out[keep].set_index(['t', 'i', 'plot_id', 'crop'])
 
 
 # Pre-decode byte fixups.  The export pipeline upstream of pyreadstat
@@ -900,6 +951,27 @@ def Relationship(value):
         return str(value).title()
 
 
+def roster_age(stated, day, month, year, visit):
+    '''
+    One person's age: the stated age, else the birth date at the household's visit, else
+    0 for a baby born in the year of the visit (``infant_age``).
+
+    ``household_roster`` serves it and ``people_last7days.working_age`` tests it, so the
+    two cannot disagree.  The first four arguments are what ``Age`` returns; ``visit`` is
+    s00q23a.
+    '''
+    # 9999, or an age too large to read, is no answer; age_handler rejects 9999 in the
+    # birth date itself.
+    try:
+        if pd.notna(stated) and int(float(stated)) >= 9999:
+            stated = None
+    except OverflowError:
+        stated = None
+    age = tools.age_handler(age=stated, d=day, m=month, y=year,
+                            interview_date=visit, interview_year=2018)
+    return tools.infant_age(age, year, visit)
+
+
 def household_roster(df):
     '''
     Compute Age from date-of-birth components using canonical age_handler.
@@ -917,23 +989,75 @@ def household_roster(df):
     ``_decode_cp1252`` / ``_fix_relationship`` pair is retired.
     '''
 
-    def _age_from_row(x):
-        age_raw = x['Age'][0]
-        # Treat 9999 and an overflowing numeric stated age as missing.
-        try:
-            age_val = None if (pd.notna(age_raw) and int(float(age_raw)) >= 9999) else age_raw
-        except OverflowError:
-            age_val = None
-        result = tools.age_handler(
-            age=age_val,
-            d=x['Age'][1],
-            m=x['Age'][2],
-            y=x['Age'][3],
-            interview_date=x['interview_date'],
-            interview_year=2018,
-        )
-        return np.nan if (pd.notna(result) and result < 0) else result
-
-    df['Age'] = df.apply(_age_from_row, axis=1)
+    df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
     df = df.drop('interview_date', axis='columns')
     return df
+
+
+# GH #2211. File markers for data_info.yml and the shared EHCVM screen builder.
+import lsms_library.ehcvm_participation as _participation  # noqa: E402
+from lsms_library.ehcvm_participation import (  # noqa: E402, F401
+    _fp_cover, _fp_crops, _fp_livestock,
+)
+
+
+def farm_participation(df):
+    return _participation.from_yaml('Niger', '2018-19', df)
+
+
+# --- planned_crop_sales (GH #2209) ----------------------------------------------------
+# What the household expects to sell from its stock, and at what unit price
+# (s16c, 16C.21 to 16C.27, by plot and crop).  The rules are lsms_library.planned_crop_sales'; the
+# decoders are crop_production's own (niger.py), so a crop, unit or state reads
+# the same in both tables.  A forecast is never added to harvest, sales or stocks.
+import contextlib as _contextlib  # noqa: E402
+
+import lsms_library.planned_crop_sales as _planned_crop_sales  # noqa: E402
+
+
+def planned_crop_sales(df):
+    """One row per s16c line that answered the stock question; *df* (the YAML read of
+    the same file) only checks that the hook read that file, row for row."""
+    from lsms_library.paths import countries_root
+    from niger import (_crop_condition_labels, _crop_labels, _crop_maps,
+                       _crop_sold_conditions, _unit_labels, i as niger_i)
+    path = str(countries_root() / 'Niger' / '2018-19' / 'Data' / 's16c_me_ner2018.dta')
+    # niger.py resolves its categorical tables relative to the working directory.
+    with _contextlib.chdir(_Path(__file__).resolve().parent):
+        lab = tools.get_dataframe(path, convert_categoricals=True)
+        num = tools.get_dataframe(path, convert_categoricals=False)
+        if not len(lab) == len(num) == len(df):
+            raise _planned_crop_sales.PlannedCropSalesError(
+                f'Niger 2018-19: s16c read {len(lab)} rows, YAML {len(df)}')
+        crop_map, unit_map = _crop_maps()
+        keys = pd.DataFrame({
+            't': '2018-19',
+            'i': [niger_i(pd.Series([g, m], index=['grappe', 'menage']))
+                  for g, m in zip(num['grappe'], num['menage'])],
+            'plot_id': (num['s16cq02'].map(tools.format_id).astype(str) + '_'
+                        + num['s16cq03'].map(tools.format_id).astype(str)).to_numpy(),
+            'crop': _crop_labels(num['s16cq04'], lab['s16cq04'], crop_map).to_numpy(),
+        })
+
+        def units(field):
+            u = _unit_labels(lab[field], unit_map)
+            return u.where(u.ne('Unknown'), pd.NA)
+
+        return _planned_crop_sales.planned_sales(
+            keys, lab, num, _planned_crop_sales.EHCVM1, units=units,
+            conditions=lambda f: _crop_sold_conditions(num[f], 'harmonize_crop_condition_ehcvm1'),
+            condition_labels=lambda f: _crop_condition_labels(lab[f]))
+
+
+from lsms_library.ehcvm_transfers import private_transfers as _transfers  # noqa: E402
+
+
+def private_transfers(df):
+    """Join the household questions to the numbered cash receipts (#2276)."""
+    return _transfers(df, 'Niger', '2018-19')
+
+
+def plantings(frame):
+    """Niger 2018-19 stand and crop observations (GH #2575)."""
+    from lsms_library.ehcvm_plantings import ehcvm_from_yaml
+    return ehcvm_from_yaml(frame, 'Niger', '2018-19')

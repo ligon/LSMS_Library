@@ -1,6 +1,26 @@
 Country: Togo
 Wave: 2021-22
 
+# GH #2211. Stack the cover and released screens, keeping each row's
+# origin independently of its answer. All raw codes go to the wave hook.
+farm_participation:
+    converted_categoricals: false
+    file:
+        - s00_me_tgo2021.dta
+        - s16a_me_tgo2021.dta:
+            _fp_file:
+                - grappe
+                - mappings: _fp_crops
+    idxvars:
+        i: [grappe, menage]
+    myvars:
+        _fp_file:
+            - grappe
+            - mappings: _fp_cover
+        vague: vague
+        s00q08: s00q08
+        s16aq00: s16aq00
+
 # EHCVM-2 (WB 6279).  Read _/CONTENTS.org "2021-22 wired" first.  The two facts
 # that shape every block here:
 #   - `i` is `E2_<grappe>0<menage>`, by mapping.i: the (grappe, menage) keys recur
@@ -49,6 +69,22 @@ sample:
     final_index:
         - i
         - t
+
+# GH #2212: the producer's household consumption aggregates, served long by
+# lsms_library.consumption.ehcvm_welfare, the `consumption` hook this wave's
+# mapping.py imports (not the country module: only wired waves fold it).
+# `i` is `sample`'s own spec, so the v-join matches household for household.
+consumption:
+    file: ehcvm_welfare_tgo2021.dta
+    idxvars:
+        i:
+            - grappe
+            - menage
+    myvars:
+        dtot: dtot
+        dali: dali
+        dnal: dnal
+        hhsize: hhsize
 
 cluster_features:
     # One file: the cover carries the GPS 2018 kept in grappe_gps_tgo2018.dta, and

@@ -14,6 +14,8 @@ roster, one row per input-type the household was asked about.  Columns:
   s16bq07a / s16bq07b   gift quantity + unit        -> Quantity_received_as_gift, Unit_received_as_gift
   s16bq08   PURCHASED? (Sim / Não)                 -> Purchased
   s16bq09a / s16bq09b   purchased quantity + unit   -> Quantity_purchased, Unit_purchased
+  s16bq09c   the CFA paid for the quantity bought   -> Value_purchased (GH #2214),
+            as recorded: monetary, never masked, never a reason to serve a row
 
 We keep s16bq02==1 (applied) rows (the held file ships only those: 5,534 of
 5,534).  The EHCVM roster has NO crop column — the seed's crop is embedded in
@@ -51,6 +53,7 @@ import pandas as pd
 
 import lsms_library.local_tools as tools
 from lsms_library.local_tools import get_dataframe, to_parquet
+from lsms_library.s16b_corrections import correct_s16b, stamp_s16b
 
 
 # Sentinel for the `crop` index level on input rows that are NOT
@@ -140,7 +143,7 @@ def _finish_plot_inputs(df, t):
     """Coerce numeric columns, guarantee the schema column set, fill the
     crop / u index levels with non-null tokens where absent, drop rows with
     no input identity, build the (t, i, input, crop, u) index."""
-    for col in ['Quantity', 'Quantity_purchased', 'Quantity_received_as_gift']:
+    for col in ['Quantity', 'Quantity_purchased', 'Value_purchased', 'Quantity_received_as_gift']:
         if col not in df.columns:
             df[col] = pd.NA
         df[col] = pd.to_numeric(df[col], errors='coerce').astype('Float64')
@@ -164,7 +167,7 @@ def _finish_plot_inputs(df, t):
     df['u'] = df['u'].astype('string').fillna('Unknown')
     df = df[df['input'].notna()]
     keep = ['t', 'i', 'input', 'crop', 'u',
-            'Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased',
+            'Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased', 'Value_purchased',
             'Received_as_gift', 'Quantity_received_as_gift', 'Unit_received_as_gift']
     df = df[[c for c in keep if c in df.columns]]
     df = df.set_index(['t', 'i', 'input', 'crop', 'u'])
@@ -173,6 +176,8 @@ def _finish_plot_inputs(df, t):
 
 src = get_dataframe('../Data/s16b_me_gnb2018.dta', convert_categoricals=True)
 srcn = get_dataframe('../Data/s16b_me_gnb2018.dta', convert_categoricals=False)
+# GH #2214. Check the reviewed source lines before mapping units.
+srcn, src, reviewed = correct_s16b(srcn, src, country='Guinea-Bissau', wave='2018-19')
 
 input_map = _safe_map('harmonize_input')        # the three inorganic labels (GH #1107)
 unit_map = _safe_map('u')                        # present in GNB
@@ -207,6 +212,8 @@ df = pd.DataFrame({
     'Purchased':          purchased.values,
     'Quantity_purchased': pd.to_numeric(srcn['s16bq09a'], errors='coerce').values,
     'Unit_purchased':     _unit_labels(src['s16bq09b'], unit_map).values,
+    # GH #2214: 16B.09c, the CFA paid for the quantity bought, as recorded (monetary).
+    'Value_purchased':    pd.to_numeric(srcn['s16bq09c'], errors='coerce').values,
     'Received_as_gift':   gift.values,
     'Quantity_received_as_gift': pd.to_numeric(srcn['s16bq07a'], errors='coerce').values,
     'Unit_received_as_gift': _unit_labels(src['s16bq07b'], unit_map).values,
@@ -218,4 +225,5 @@ assert len(df) > 0, 'plot_inputs 2018-19 produced no rows'
 # GH #323: a label table that made two reported line-items share a key would let
 # the framework's collapse destroy one.  Fail the build instead (Togo's guard).
 assert df.index.is_unique, 'plot_inputs 2018-19: (t, i, input, crop, u) is not unique'
+df = stamp_s16b(df, reviewed, country='Guinea-Bissau', wave='2018-19')
 to_parquet(df, 'plot_inputs.parquet')

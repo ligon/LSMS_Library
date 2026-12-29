@@ -6,8 +6,10 @@ input currency and recall period. Keep the row output private.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from decimal import Decimal
 from numbers import Integral, Real
+import re
 
 import numpy as np
 import pandas as pd
@@ -17,11 +19,15 @@ from . import transformations as tr
 
 @dataclass(frozen=True)
 class ValuationSupport:
-    """Acquisition detail, selected cell totals and national sensitivity."""
+    """Acquisition detail, selected cell totals and national sensitivity.
+
+    by_current_area is None unless valuation_support was given current=.
+    """
 
     rows: pd.DataFrame
     by_support: pd.DataFrame
     sensitivity: pd.DataFrame
+    by_current_area: pd.DataFrame | None = None
 
 
 def _axis(frame, name):
@@ -76,8 +82,8 @@ def _check_price_labels(exact, observed, name, *, geography=False):
     labels = pd.Series(observed[present]).astype(str)
     if geography and labels.str.fullmatch(r"__nogeo_[0-9]+__").any():
         raise ValueError(f"The {name!r} labels include a reserved missing geography token.")
-    # A nullable integer key can pass through float64 in _level_or_column.
-    # Compare partitions, not just the original keys' string spellings.
+    # Compare partitions, not just the original keys' string spellings: two
+    # values with one spelling (1 and '1') pool in the ladder.
     if not np.array_equal(pd.factorize(exact[present])[0], pd.factorize(labels)[0]):
         raise ValueError(f"Distinct {name!r} keys have the same string representation.")
 
@@ -106,7 +112,7 @@ def _validate_ladder_keys(frame, scope):
         values = pd.Series(raw)
         if name == "j" and values.isna().any():
             raise ValueError("Provide a known food item for each acquisition.")
-        _check_price_labels(raw, tr._level_or_column(normalized, name), name,
+        _check_price_labels(raw, tr._key_values(normalized, name), name,
                             geography=name == "v")
         if name != "v":
             groups.append(values)
@@ -143,7 +149,7 @@ def _check_geo_map(geo):
 class _Support:
     """Observe the food ladder on its positional working index (GH #1998)."""
 
-    def __init__(self, frame):
+    def __init__(self, frame, areas=None):
         self.waves = _axis(frame, "t")
         self.ids = {
             "donor_households": _axis(frame, "i"),
@@ -152,14 +158,30 @@ class _Support:
         self.level = np.full(len(frame), None, dtype=object)
         self.counts = {k: np.full(len(frame), np.nan)
                        for k in ("donor_prices", *self.ids)}
+        # GH #2085: {area: int codes per acquisition, -1 where unknown}.
+        self.areas = areas or {}
+        self.area_counts = {(area, kind): np.full(len(frame), np.nan)
+                            for area in self.areas for kind in ("same", "unknown")}
 
-    def prepare(self, candidate, has_quantity, has_unit):
-        self.eligible = candidate & has_quantity & has_unit
+    def prepare(self, candidate, has_quantity, has_unit, catch_all):
+        self.eligible = candidate & has_quantity & has_unit & ~catch_all
         self.status = np.select(
-            [candidate & ~has_quantity, candidate & ~has_unit, self.eligible],
-            ["missing_quantity", "missing_unit", "no_donor"],
+            [candidate & ~has_quantity, candidate & ~has_unit, candidate & catch_all,
+             self.eligible],
+            ["missing_quantity", "missing_unit", "unit_catch_all", "no_donor"],
             default="missing_payment",
         )
+        # GH #2084: the last count column; observe_prior fills it, and it
+        # stays NA where no rung chose a cell or provenance is unknown.
+        self.counts["donor_prior_assignments"] = np.full(len(self.level), np.nan)
+
+    def withhold(self, held):
+        # Ruling Q-2084r: a candidate whose own quantity Site Q flags, in
+        # either tail, is not priced.  It is neither imputed nor short of a
+        # donor, so it gets the rule's own status and leaves the eligible set.
+        for reason, mask in held.items():
+            self.status = np.where(mask, reason, self.status)
+            self.eligible = self.eligible & ~mask
 
     def check_geography(self, source, target, joined):
         # The only large ID in a survey can round to a different ID
@@ -197,6 +219,26 @@ class _Support:
                 distinct = (pd.Series(raw, dtype=object).where(usable)
                             .groupby(keys, sort=False).transform("nunique"))
                 self.counts[name][take] = distinct.to_numpy()[take]
+        households = pd.Series(self.ids["donor_households"], dtype=object)
+        for area, code in self.areas.items():
+            # GH #2085. Of the households whose prices form the selected
+            # cell, those whose current label equals the recipient's own,
+            # and those with no usable current label.
+            known = pd.Series(code >= 0)
+            same = (households.where(usable & known)
+                    .groupby(keys + [pd.Series(code)], sort=False).transform("nunique"))
+            unknown = (households.where(usable & ~known)
+                       .groupby(keys, sort=False).transform("nunique"))
+            self.area_counts[area, "same"][take] = np.where(
+                code >= 0, same.to_numpy(dtype=float), np.nan)[take]
+            self.area_counts[area, "unknown"][take] = unknown.to_numpy(dtype=float)[take]
+
+    def observe_prior(self, held):
+        # GH #2084: purchases withheld from the chosen cell by the donor
+        # rule (rulings Q-2084: a non-donor Derivation class, or a quantity
+        # Site Q flags).
+        self.counts["donor_prior_assignments"] = np.where(
+            self.eligible & pd.notna(self.level), held, np.nan)
 
     def attach(self, rows):
         imputed = rows.ValuationSource.eq("median_price").to_numpy()
@@ -208,6 +250,203 @@ class _Support:
         rows["valuation_level"] = self.level
         for name, values in self.counts.items():
             rows[name] = pd.array(values, dtype="Int64")
+        for area, code in self.areas.items():
+            same = self.area_counts[area, "same"]
+            unknown = self.area_counts[area, "unknown"]
+            status = np.select(
+                [~imputed, code < 0, same > 0, unknown > 0],
+                [None, "unknown", "same", "unknown"], default="elsewhere")
+            names = _area_columns(area)
+            if any(name in rows.columns for name in names):
+                raise ValueError(f"The acquisitions already carry a column named "
+                                 f"like the {area!r} support columns {names}.")
+            rows[names[0]] = pd.array(same, dtype="Int64")
+            rows[names[1]] = pd.array(unknown, dtype="Int64")
+            rows[names[2]] = pd.array(status, dtype="string")
+
+
+def _area_columns(area):
+    """Row columns for one current-area label (GH #2085)."""
+    return (f"donor_households_same_{area}", f"donor_households_unknown_{area}",
+            f"current_{area}_support")
+
+
+def _exact_key(x):
+    """A lookup key that keeps 1, 1.0 and '1' apart (GH #2085)."""
+    if isinstance(x, (bool, np.bool_)):
+        return ("bool", bool(x))
+    if isinstance(x, Integral):
+        return ("int", int(x))
+    if isinstance(x, Real):
+        return ("real", float(x))
+    if isinstance(x, str):
+        return ("str", str(x))
+    return (type(x).__name__, x)
+
+
+_NUMERIC_AREA_TEXT = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)")
+
+
+def _normalized_area_spelling(x):
+    """Canonical (strip, casefold, exact Decimal) spelling for collision detection (GH #2250)."""
+    if isinstance(x, (bool, np.bool_)):
+        return ("text", str(bool(x)).casefold())
+    if isinstance(x, Integral):
+        d = Decimal(int(x))
+        return ("num", Decimal(0) if d == 0 else d)
+    if isinstance(x, Decimal):
+        if not x.is_finite():
+            return ("text", str(x).casefold())
+        return ("num", Decimal(0) if x == 0 else x)
+    if isinstance(x, Real):
+        val = float(x)
+        if not np.isfinite(val):
+            return ("text", str(val).casefold())
+        d = Decimal(str(val))
+        return ("num", Decimal(0) if d == 0 else d)
+    s = str(x).strip()
+    if _NUMERIC_AREA_TEXT.fullmatch(s):
+        d = Decimal(s)
+        return ("num", Decimal(0) if d == 0 else d)
+    return ("text", s.casefold())
+
+
+def _food_country(food, frame):
+    """Single country label from the food input, or None when unspecified (GH #2250)."""
+    ax = _axis(frame, "country")
+    from_axis = ax[0] if ax is not None and len(ax) else None
+    from_obj = None if isinstance(food, pd.DataFrame) else getattr(food, "name", None)
+    from_attr = frame.attrs.get("country")
+    if isinstance(from_obj, str) and not from_obj.strip():
+        from_obj = None
+    if isinstance(from_attr, str) and not from_attr.strip():
+        from_attr = None
+    candidates = [c for c in (from_axis, from_obj, from_attr)
+                  if c is not None and not pd.isna(c)]
+    if not candidates:
+        return None
+    if len({_exact_key(c) for c in candidates}) > 1:
+        raise ValueError("Conflicting country labels on the food input.")
+    return candidates[0]
+
+
+def _current_areas(frame, current, *, food_country=None):
+    """Per-acquisition current-area codes from a (t, i) table (GH #2085, #2250).
+
+    Returns {area name: int64 codes aligned to the acquisitions}, -1 where
+    the household's current label is missing, blank, in conflict across its
+    copies, or the household is absent from *current*.  A District is
+    compared within its Region where both are supplied
+    (tr.PURCHASE_GAP_QUALIFIED_GEO), so a bare code reused across Regions
+    does not match.
+    """
+    if not isinstance(current, pd.DataFrame):
+        raise ValueError("current= must be a DataFrame indexed by (t, i).")
+    households = _axis(frame, "i")
+    if households is None:
+        raise ValueError("current= needs household identifiers 'i' on the acquisitions.")
+    cur_country = _axis(current, "country")
+    if cur_country is not None:
+        if pd.isna(cur_country).any():
+            raise ValueError("Provide a known country for each current= row.")
+        if food_country is not None:
+            target = _exact_key(food_country)
+            keep = np.fromiter((_exact_key(c) == target for c in cur_country),
+                               dtype=bool, count=len(cur_country))
+            if not keep.any():
+                raise ValueError(f"current= has no rows for country {food_country!r}.")
+            current = current.iloc[keep]
+        else:
+            raise ValueError("current= declares a country; "
+                             "specify the country on the food input.")
+        if "country" in current.columns:
+            current = current.drop(columns=["country"])
+        if "country" in current.index.names:
+            if isinstance(current.index, pd.MultiIndex):
+                current = current.droplevel("country")
+            else:
+                current = current.reset_index(drop=True)
+    names = current.index.names
+    if any(names.count(k) + current.columns.tolist().count(k) != 1 for k in ("t", "i")):
+        raise ValueError("Index current= by (t, i), each exactly once.")
+    areas = [c for c in current.columns if c not in ("t", "i")]
+    if not areas:
+        raise ValueError("current= has no area column.")
+    if len({str(c) for c in areas}) != len(areas):
+        raise ValueError("Provide distinct current= area labels after conversion to strings.")
+    def known(x):
+        if isinstance(x, str):
+            return bool(x.strip())
+        return x is not None and not pd.isna(x)
+
+    for area in areas:
+        by_norm: dict[tuple, dict[tuple, object]] = {}
+        for x in current[area].to_numpy(dtype=object):
+            if known(x):
+                by_norm.setdefault(_normalized_area_spelling(x), {}).setdefault(_exact_key(x), x)
+        for variants in by_norm.values():
+            if len(variants) > 1:
+                raise ValueError(
+                    f"Distinct current= {str(area)!r} labels share a normalized "
+                    f"spelling: {list(variants.values())!r}."
+                )
+
+    labels = {area: [_exact_key(x) if known(x) else None
+                     for x in current[area].to_numpy(dtype=object)]
+              for area in areas}
+    for area in areas:
+        qualifier = tr.PURCHASE_GAP_QUALIFIED_GEO.get(str(area))
+        if qualifier in labels:
+            labels[area] = [None if a is None or q is None else (q, a)
+                            for a, q in zip(labels[area], labels[qualifier])]
+    keys = [None if pd.isna(t) or pd.isna(i) else (_exact_key(t), _exact_key(i))
+            for t, i in zip(_axis(current, "t"), _axis(current, "i"))]
+    acquisitions = [None if pd.isna(t) or pd.isna(i) else (_exact_key(t), _exact_key(i))
+                    for t, i in zip(_axis(frame, "t"), households)]
+    out = {}
+    for area, values in labels.items():
+        seen = {}
+        for key, value in zip(keys, values):
+            if key is not None:
+                seen.setdefault(key, set()).add(value)
+        # Copies of one household that disagree, or a missing copy beside a
+        # known one, leave the household's location unknown.
+        located = {k: next(iter(v)) for k, v in seen.items() if len(v) == 1}
+        codes, index = np.full(len(frame), -1, dtype=np.int64), {}
+        for pos, key in enumerate(acquisitions):
+            value = located.get(key)
+            if value is not None:
+                codes[pos] = index.setdefault(value, len(index))
+        out[str(area)] = codes
+    if not any(k in seen for k in acquisitions if k is not None):
+        raise ValueError("No acquisition's (t, i) appears in current=. Use the same "
+                         "wave and household identifiers on both sides.")
+    return out
+
+
+def _by_current_area(scope, rows, areas):
+    """Imputed money by selected level and current-area support (GH #2085)."""
+    groups = list(scope.columns)
+    imputed = rows.ValuationSource.eq("median_price").to_numpy()
+    households = _axis(rows, "i")
+    tables = []
+    for area in areas:
+        status = rows[_area_columns(area)[2]].to_numpy(dtype=object)
+        cells = scope.assign(valuation_level=rows.valuation_level.to_numpy(),
+                             area=area, support=status,
+                             household=pd.Series(households, dtype=object).to_numpy(),
+                             amount=rows.Expenditure.to_numpy(dtype=float, na_value=np.nan)).loc[imputed]
+        table = (cells.groupby(groups + ["valuation_level", "area", "support"],
+                               observed=True, sort=False, dropna=False)
+                 .agg(acquisitions=("amount", "size"),
+                      households=("household", "nunique"),
+                      imputed=("amount", "sum"))
+                 .reset_index())
+        tables.append(table)
+    columns = groups + ["valuation_level", "area", "support",
+                        "acquisitions", "households", "imputed"]
+    return (pd.concat(tables, ignore_index=True) if tables else pd.DataFrame(columns=columns)
+            ).sort_values(groups + ["area", "valuation_level", "support"], ignore_index=True)
 
 
 def _summarize(scope, rows, purchased, minima):
@@ -253,7 +492,7 @@ def _summarize(scope, rows, purchased, minima):
 
 
 def valuation_support(food, *, waves=None, geo=None, threshold=10,
-                      national_minima=(1, 5, 10)):
+                      national_minima=(1, 5, 10), current=None):
     """Explain the price evidence behind optional median-valued expenditures.
 
     Pass a Country for the same geographic ladder as food_expenditures,
@@ -276,9 +515,22 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     rows retains the original index, ValuationSource and valuation_price.
     On imputed acquisitions it also shows valuation_level, donor_prices,
     donor_households and donor_clusters. Counts use known distinct IDs.
+    donor_prior_assignments counts the purchases withheld from the cell by
+    the purchase-gap rung's donor rule (rulings Q-2084): an amount that is
+    itself an estimate (a non-donor Derivation class, e.g. Niger's GH #1708
+    local median), or a quantity Site Q flags in either tail; they do not
+    donate.  Without a Derivation column only the Site Q half can withhold
+    (the attrs record's provenance is 'unknown'), GH #2084.
+    ValuationSource 'reported' means the input already carried an amount,
+    which may itself be such an estimate.
     An absent axis produces NA. A present but entirely null axis counts
     zero known IDs. valuation_status distinguishes missing measurements
-    and units from a compatible acquisition without a usable donor.
+    and units from a compatible acquisition without a usable donor, and
+    marks quantity_implausibly_high or quantity_implausibly_low where the
+    acquisition's own quantity is one Site Q flags (ruling Q-2084r): such
+    an acquisition is left unvalued, as the purchase-gap rung leaves a gap.
+    unit_catch_all identifies an acquisition in a unit recorded only as
+    "other", which the median skips (GH #2457).
 
     by_support reports the unweighted amount and share of all imputed
     money for each selected level and number of prices within a round.
@@ -292,6 +544,29 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
     describe rows, households and clusters at this valuation step. They
     cannot establish how many independent prices underlie those inputs.
     No scenario changes the rows or the serving rule.
+
+    current= (GH #2085, #2250) is an optional table indexed by (t, i) -- or
+    (country, t, i), sliced to the food input's country -- whose columns give
+    each household's reported location, for example
+    Country("Malawi").sample(waves=w)[["District", "Region"]] (the cover
+    labels). Every non-key column of current= is treated as an area, so select
+    only the area columns. Those are a wave's reported labels, which need not
+    be where a household lived that wave: Malawi's 2016-17 panel cover records
+    the baseline location (docs/guide/country.md). current= never enters the ladder. A sampling cluster v can hold
+    households that have since moved (Malawi's retained IHPS panel), so a
+    price matched on v need not come from the recipient's current area.
+    For each area column and each imputed acquisition, rows then show
+    donor_households_same_<area> (households in the selected cell whose
+    current label equals the recipient's), donor_households_unknown_<area>
+    (those with no usable label) and current_<area>_support: "same", "elsewhere"
+    (every donor household located, none in the recipient's area) or
+    "unknown" (the recipient is not located, or no located donor matches
+    and some are not located). A label that is missing, blank or differs
+    between a household's copies counts as unknown. A District is compared
+    within its Region when both are supplied. by_current_area totals the
+    imputed acquisitions, households and money by selected level, area and
+    support. These counts describe reported locations, not where a purchase
+    took place.
     """
     minima = tuple(national_minima)
     if any(isinstance(n, bool) or not isinstance(n, Integral) or n < 1
@@ -309,7 +584,9 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
         geo = food._valuation_geo(waves)
     _check_geo_map(geo)
     scope = _scope(frame)
-    observer = _Support(frame)
+    areas = (None if current is None
+             else _current_areas(frame, current, food_country=_food_country(food, frame)))
+    observer = _Support(frame, areas)
     rows = tr.food_acquired_valued(
         frame, "median_price", geo=geo, threshold=threshold, _support=observer)
     # The estimator promotes a unit column to an extra index level.
@@ -320,7 +597,10 @@ def valuation_support(food, *, waves=None, geo=None, threshold=10,
         rows.index = frame.index
     observer.attach(rows)
     purchased = pd.Series(_axis(frame, "s")).eq("purchased")
-    return _summarize(scope, rows, purchased.fillna(False).to_numpy(dtype=bool), minima)
+    result = _summarize(scope, rows, purchased.fillna(False).to_numpy(dtype=bool), minima)
+    if areas is None:
+        return result
+    return replace(result, by_current_area=_by_current_area(scope, rows, list(areas)))
 
 
 @dataclass(frozen=True)
@@ -601,7 +881,8 @@ def screen_last_purchases(frame, labels, *, household=("grappe", "menage"),
         households' recent purchases of the same product by the kilogram
         (litre), size-free, within the same ``peers`` cell, with
         ``peer_households``; the kilogram and litre are the unit codes
-        ``kg_unit`` and ``litre_unit`` (100 and 101 in every EHCVM file).
+        ``kg_unit`` and ``litre_unit`` (codes 100 and 101; 101 carries no
+        value label in Burkina Faso 2018-19 or Togo 2018).
     ``low_unit_value`` (issue 2135)
         A positive bill at most ``max_unit_value`` per reported unit, the bill
         at most the count.  An exploratory screen, not a threshold of error.
@@ -821,6 +1102,7 @@ def last_purchase_screen(country, waves=None, **kwargs):
     return LastPurchaseScreen(rows[lead + [c for c in rows if c not in lead]],
                               summary[lead + [c for c in summary if c not in lead]])
 
+
 #: ``tailleID`` codes of the three graded sizes in the EHCVM unit-weight tables.
 GRADED_SIZE_CODES = (1, 2, 3)
 
@@ -905,10 +1187,13 @@ def ehcvm_unit_weight_spread(country, **kwargs):
     from .paths import countries_root
 
     if country not in NSU_TABLES:
-        raise ValueError(f"{country!r} ships no EHCVM unit-weight table: {sorted(NSU_TABLES)}")
+        raise ValueError(f"{country!r} uses no EHCVM unit-weight table. Supported countries are {sorted(NSU_TABLES)}")
     spec = NSU_TABLES[country]
     path = countries_root() / country / NSU_TABLE_WAVE / "Data" / spec["table"]
     table = get_dataframe(path, convert_categoricals=False, missing_codes=False)
+    if spec["per_kg"] != 1000.0:   # the screen reads grams; Benin's table is in kilograms
+        table = table.assign(**{spec["weight"]: pd.to_numeric(
+            table[spec["weight"]], errors="coerce") * (1000.0 / spec["per_kg"])})
     if "strate" in table.columns:
         kwargs.setdefault("stratum", "strate")
     return unit_weight_spread(table, product=spec["product"], unit=spec["unit"],

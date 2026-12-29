@@ -71,7 +71,7 @@ def test_sample_rebuild_uses_new_ownership_at_the_same_root(monkeypatch, tmp_pat
     (country_dir / '_').mkdir(parents=True)
     (country_dir / _WAVE / '_').mkdir(parents=True)
     for name in ('data_scheme.yml', 'malawi.py', 'malawi_sample_component.py',
-                 'malawi_shocks.py', 'categorical_mapping.org'):
+                 'malawi_shocks.py', '_malawi_interview_dates.py', 'categorical_mapping.org'):
         shutil.copyfile(_MALAWI / '_' / name, country_dir / '_' / name)
     for name in ('data_info.yml', 'mapping.py'):
         shutil.copyfile(_MALAWI / _WAVE / '_' / name, country_dir / _WAVE / '_' / name)

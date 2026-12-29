@@ -42,7 +42,7 @@ def test_household_dictionaries_cover_the_two_instruments():
     assert set(foods) == set(map(str, range(701, 826)))
     assert len(set(foods.values())) == 125
     assert [foods[str(c)] for c in (701, 703, 711, 746, 779)] == [
-        "Maïs", "Riz", "Pain", "Piment", "Huile de palme"]
+        "Maïs en grain", "Riz", "Pain", "Piment", "Huile de palme"]
     assert foods["787"] != foods["791"]  # lait caillé / yaourt
     assert foods["793"] == "Sucre (poudre ou morceaux)"
     for wave, maximum in zip(EARLY, (14, 33)):
@@ -170,8 +170,14 @@ def test_quantity_is_exact_and_keeps_the_bill(reshape, block):
                 (10000, 2, 94), (99999, 10, 95), (99999, 99, 9999999)]
     out = reshape(_wide("2011-12", 2, block, controls)).sort_index(level="i")
     assert out.Expenditure.tolist() == [90, 91, 92, 93, 94, 95]
-    assert out.Quantity.isna().tolist() == [False, True, False, True, False, True]
-    assert out.Quantity.dropna().tolist() == [999, 9998, 10000]
+    # GH #2161 (maintainer ruling 2026-12-21) decodes the P2 purchase count
+    # ms13q03a = 999 whatever its unit; the received and produced counts keep
+    # GH #1997's rule (999 is missing only beside unit 99).  P1 has no 999
+    # decision: its one purchase count of 999 (999 g, in a continuum of gram
+    # readings) is served under item 10 of the same rulings (2026-12-22).
+    known_999 = block == "03"
+    assert out.Quantity.isna().tolist() == [known_999, True, False, True, False, True]
+    assert out.Quantity.dropna().tolist() == [999, 9998, 10000][known_999:]
     out = reshape(_wide("2011-12", 1, block, [(999, 99, 100), (9999, 2, 101)]))
     assert out.Quantity.dropna().tolist() == [999]
     assert out.Expenditure.sum() == 201
@@ -185,8 +191,11 @@ def test_masking_999_requires_explicit_code_99(reshape, dtype, block):
     df["U" + block] = pd.array(df["U" + block], dtype=dtype)
     out = reshape(df).sort_index(level="i")
     assert out.Expenditure.tolist() == [90, 91, 92, 93]
-    assert out.Quantity.isna().tolist() == [False, True, False, True]
-    assert out.Quantity.dropna().tolist() == [999, 999]
+    if block == "03":   # GH #2161: the P2 purchase count 999 is missing in any unit
+        assert out.Quantity.isna().all()
+    else:
+        assert out.Quantity.isna().tolist() == [False, True, False, True]
+        assert out.Quantity.dropna().tolist() == [999, 999]
     assert out.index.get_level_values("u")[0] == "Unknown"
 
 
@@ -222,15 +231,18 @@ def test_nominal_sack_sensitivity(reshape):
     assert (food_kg_factors(out).kg_per_unit * out.Quantity).sum() == 200
 
 
+CUBE = "Cube alimentaire (Maggi, Jumbo, )"
+
+
 def test_only_inferred_cube_weight_is_withheld():
     guard = ll.Country("Niger")._no_kg_factor_cells()
-    assert guard == (("Cube maggi", "Unité"), ("Cube maggi", "Sachet"))
+    assert guard == ((CUBE, "Unité"), (CUBE, "Sachet"))
     rows = [("2011-12", str(i), j, u, 1., price)
-            for i in range(20) for j in ("Cube maggi", "Mil")
+            for i in range(20) for j in (CUBE, "Mil")
             for u, price in (("Kg", 100.), ("Unité", 25.), ("Sachet", 50.),
                              ("Gramme", .10))]
     food = pd.DataFrame(rows, columns=["t", "i", "j", "u", "Quantity", "Expenditure"])
-    count = food.j.eq("Cube maggi") & food.u.isin(["Unité", "Sachet"])
+    count = food.j.eq(CUBE) & food.u.isin(["Unité", "Sachet"])
     measured = count & food.i.eq("0")
     food.loc[measured, "Quantity_kg"] = [.01, .08]  # synthetic direct measurements
     food = food.set_index(["t", "i", "j", "u"])
@@ -281,11 +293,11 @@ def test_passage_and_value_reconciliation():
     e = lines[lines.t.isin(EARLY)]
     assert e.Derivation.isna().all()
     assert e.Quantity_kg.isna().all()
-    cubes = lines[lines.j.eq("Cube maggi") & lines.u.eq("Unité")]
+    cubes = lines[lines.j.eq(CUBE) & lines.u.eq("Unité")]
     assert cubes.groupby("t").size().to_dict() == {"2011-12": 5275, "2014-15": 5898}
     assert cubes.groupby("t").Quantity.sum().to_dict() == {"2011-12": 75151, "2014-15": 82407}
     assert cubes.groupby("t").Expenditure.sum().tolist() == [1615615, 1909175]
-    sachets = lines[lines.j.eq("Cube maggi") & lines.u.eq("Sachet")]
+    sachets = lines[lines.j.eq(CUBE) & lines.u.eq("Sachet")]
     assert sachets.groupby("t").size().to_dict() == {"2011-12": 253, "2014-15": 278}
     assert sachets.groupby("t").Quantity.sum().tolist() == [1391, 1301]
     assert sachets.groupby("t").Expenditure.sum().tolist() == [130465, 140540]
@@ -299,7 +311,9 @@ def test_passage_and_value_reconciliation():
     p = e[e.s.eq("purchased") & e.Expenditure.gt(0)]
     assert p.groupby(["t", "visit"]).size().tolist() == [73653, 80870, 64245, 66073]
     assert p.groupby("t").i.nunique().tolist() == [3966, 3613]
-    assert p.Quantity.isna().sum() == 12838 + 149  # prepared foods + unknown counts
+    # prepared foods + unknown counts + the P2 purchase count of 999 in a known
+    # unit that GH #2161 decodes (the P1 one, 999 g, is served: item 10)
+    assert p.Quantity.isna().sum() == 12838 + 149 + 1
     assert p.groupby(["t", "i"]).visit.nunique().eq(1).groupby(level="t").sum().tolist() == [10, 486]
     sacks = e[e.t.eq("2011-12") & e.u.isin(["Sac de 50 kg", "Sac de 100 kg"])]
     assert len(sacks) == 286

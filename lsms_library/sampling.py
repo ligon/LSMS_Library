@@ -34,7 +34,10 @@ What is controlled and what is not: ``design_tag``, ``source_type``,
 ``confidence``, ``documentation_status`` and ``oversamples[].status`` are
 controlled vocabularies -- the three the issue named for freezing, plus the
 provenance pair every editorial reading must travel with -- and so, since GH
-#1577, is ``served_strata.holds``.  Free-text values (``frame``,
+#1577, is ``served_strata.holds``. GH #2236 controls ``location.linkage``
+and ``location.concept`` for released cluster points. GH #2619 controls
+the table, column, coverage and comparability of geographic labels.
+Free-text values (``frame``,
 ``stratification.basis``, ``selection.psu``, ``panel.role``,
 ``served_strata.variable``, ...) are not controlled; their field NAMES are.
 
@@ -76,18 +79,37 @@ and cited; nothing generates it, and nothing computes it at warn time.  See
 
 What the SERVED ``strata`` column holds (GH #1577)
 -------------------------------------------------
-@ligon, 2026-11-12: "Registry + sampling.yml tag".  ``sample().strata`` pools a
-survey's stratum code, a survey's stratum label, a survey's stratum code
-decoded through a library lookup, a library construction and nothing, under
-one name.  A wave's ``served_strata`` block records which, so
-code can ask (:attr:`SamplingRecord.strata_holds`).  It describes the column
-the library SERVES, so it is not a design field: the design's stratification
-is ``stratification``, which travels with the design triple.  Like ``panel``,
+The ``sample().strata`` field can hold a producer code or label, a code
+decoded through a library lookup, a remapped producer label, a geographic
+proxy, a library construction or no value. A wave's ``served_strata``
+block records which (:attr:`SamplingRecord.strata_holds`). For a mixed
+wave look up ``served_strata_by_component`` using the sample row's
+``SampleComponent``. The survey design has a separate ``stratification``
+field. Like ``panel``,
 the block carries its own ``source_type`` / ``confidence`` / ``locator``, and
 an entry holding only ``served_strata`` (and ``panel``) is a record without a
-design triple.  Constructed strata stay in the derivations registry: a
-``constructed`` block names the registry key and nothing else about the
-construction.  See ``STRATA_HOLDS`` and ``_check_served_strata``.
+design triple. A ``constructed`` block names the registry key, while a
+``remapped-label`` block names both the original variable and the key
+used on changed rows. See ``STRATA_HOLDS`` and ``_check_served_strata``.
+
+Source of the point in cluster_features (GH #2236)
+---------------------------------------------------
+The optional ``location`` block identifies the file's survey wave and
+period separately from the wave on the frame. Its ``linkage`` records
+whether the source belongs to that wave, is borrowed from another wave,
+is shared by two visits, or supplies no point. A source period does not
+date a measurement. The evidence and confidence apply to the assignment
+in the library, independently of the design and of ``panel`` continuity.
+
+What a geographic field describes (GH #2619)
+---------------------------------------------
+For example, ``rec.geography["cluster_features"]["Region"]`` describes
+the field on that table in that wave. A household market can instead
+use a label from ``sample``. Each field has its own source evidence.
+Coverage concerns observations, while comparability concerns the
+definition relative to the preceding wave serving the field. A missing
+record means there is no review here. Even identical definitions do
+not establish shared boundaries or a crosswalk.
 
 Placement costs no cache
 ------------------------
@@ -107,7 +129,9 @@ import json
 import os
 import re
 import warnings
+from datetime import date
 from functools import lru_cache
+from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
@@ -305,13 +329,11 @@ _MEASUREMENT_FIELDS_UNUSED: dict[str, str] = {
 # the wave's source files and its served `sample()` -- not a reading of the
 # design (that is `stratification`, a design field).  "Native" makes a
 # narrow claim: the served value is a variable the wave's OWN files or
-# documents name, label or describe as the sampling stratum.  A recorded
-# region, district or province served as `strata` is none of these values
-# (it is a recorded variable, but nothing says it is the stratum), and such a
-# wave stays unrecorded until that case is ruled on.  A native code the
-# library DECODES through a lookup of its own is neither "the file's label"
-# nor "a code", and it is not a construction either: it was left unrecorded
-# until ruling R21 (a) (@ligon, 2026-12-11) added `decoded-code` for it.
+# documents name, label or describe as the sampling stratum. Recorded
+# regions, districts or locality and ecological zone groups without that
+# evidence can be tagged `geographic-proxy` after checking the wave's source
+# (GH #1577). A library lookup that supplies labels for bare stratum
+# codes uses `decoded-code` under ruling R21 (a) (@ligon, 2026-12-11).
 
 #: ``served_strata.holds``.  Each value was added with the first shipped
 #: record that uses it, named here (GH #1134 rule); the freeze test pins both
@@ -327,6 +349,17 @@ STRATA_HOLDS: frozenset[str] = frozenset({
     # else.  First record: Niger 2011-12, `strate` of ecvmamen_p1_en.dta
     # (25 occupied labels such as `Agadez pastorale`).
     "native-label",
+    # A recorded geographic label or code used in the strata column,
+    # including provinces, regions, districts, sites and locality groups.
+    # Six of the seven GhanaSPS 2009-10 groups span several regions.
+    # First record: Malawi 2010-11, district hh_a01 with spelling
+    # harmonized through the district table.
+    "geographic-proxy",
+    # The file supplies stratum labels and the library changes some through
+    # a registered mapping. First record: Malawi 2004-05, where three of
+    # the 30 stratum labels lose the non-city qualifier. Only changed rows
+    # carry this key in Derivation.
+    "remapped-label",
     # Built by the library from other recorded variables.  The construction
     # is a registered derivation: `derivation` names its key, and the served
     # rows carry it in `Derivation`.  Nothing else about it is restated here.
@@ -363,17 +396,49 @@ STRATA_HOLDS: frozenset[str] = frozenset({
 # written for design statements and is reused here with that meaning, as
 # `panel` reuses it for a continuity reading.
 
-#: The ``holds`` values that serve a recorded variable, and so name it.
+#: Values that serve the producer's own stratum directly.
 NATIVE_STRATA: frozenset[str] = frozenset({"native-code", "native-label"})
 
 #: Every field a ``served_strata`` block may carry: the tag; ``variable`` (the
-#: source variable served, for a native value only); ``derivation`` (the
-#: registry key, for ``constructed`` only); ``note`` (free text); and the
+#: recorded field, including a geographic proxy or a label before remapping);
+#: ``derivation`` (key for a construction or a remapping); ``note`` and the
 #: provenance triple every reading in this file travels with.
 _SERVED_STRATA_FIELDS: frozenset[str] = frozenset({
     "holds", "variable", "derivation", "note",
     "source_type", "confidence", "locator",
 })
+
+# Each set names a whole partition by SampleComponent. The first is
+# Malawi's cross-section and panel, after resolving shared interviews.
+# Extend only with an evidenced record for every component (#1134).
+_STRATA_COMPONENT_SETS = (frozenset({"IHS", "IHPS"}),)
+
+# GH #2236. A point can be released at household grain and projected to
+# the cluster or assigned directly to an area. See each record's locator.
+_LOCATION_LINKAGES = frozenset({"same-wave", "borrowed", "shared", "absent"})
+_LOCATION_CONCEPTS = frozenset({
+    "enumeration-area", "baseline-area", "household-projection", "mixed",
+    "unknown",
+})
+_LOCATION_SOURCE = frozenset({
+    "source_wave", "source_period", "measurement_date", "concept",
+})
+_LOCATION_FIELDS = _LOCATION_SOURCE | {
+    "linkage", "shared_with", "derivation", "source_type", "confidence", "locator", "note",
+}
+
+# GH #2619. Keep local levels under the names of the columns supplying them.
+_GEOGRAPHY_COLUMNS = {
+    "cluster_features": frozenset({
+        "Region", "District", "Rayon", "Woreda", "County", "Ecological_zone",
+    }),
+    "sample": frozenset({"Region", "District"}),
+}
+_GEOGRAPHY_COVERAGE = frozenset({"complete", "partial", "blank", "absent"})
+_GEOGRAPHY_COMPARABILITY = frozenset({"first", "changed", "same-definition", "unknown"})
+_GEOGRAPHY_EVIDENCE = frozenset({"coverage", "source_type", "confidence", "locator"})
+_GEOGRAPHY_DEFINITION = frozenset({"level", "meaning", "source", "parents", "comparability"})
+_GEOGRAPHY_FIELDS = _GEOGRAPHY_EVIDENCE | _GEOGRAPHY_DEFINITION | {"note"}
 
 # ---------------------------------------------------------------------------
 # GH #942 -- is `v` the same cluster id across a wave boundary?
@@ -543,16 +608,20 @@ class SamplingRecord(dict):
         "panel", "oversamples",
         "source_file", "locator", "design_statement",
         "documentation_status", "notes", "record_source",
-        # GH #1577: what the served `strata` column holds; own provenance
-        "served_strata",
+        "served_strata",  # GH #1577, what the served strata column holds
+        "served_strata_by_component",  # GH #1577, mixed samples
+        "location",       # GH #2236, source of a served cluster point
+        "geography",      # GH #2619, what the served area labels mean
     )
     #: The design triple.  ``design_tag`` alone is an editorial reading
     #: presented as a fact; see the module docstring.
     _DESIGN_TRIPLE: tuple[str, ...] = ("design_tag", "source_type", "confidence")
     #: Top-level blocks that carry their OWN provenance, so an entry holding
     #: only these is a record without the design triple (GH #942 ``panel``,
-    #: GH #1577 ``served_strata``).
-    _SELF_VOUCHING: frozenset[str] = frozenset({"panel", "served_strata"})
+    #: GH #1577 ``served_strata``, GH #2236 ``location``, GH #2619 ``geography``).
+    _SELF_VOUCHING: frozenset[str] = frozenset({
+        "panel", "served_strata", "served_strata_by_component", "location", "geography",
+    })
     #: Fields that are claims about a DOCUMENT, and so may not appear on a
     #: record whose source is not one.
     _DOCUMENT_ONLY: tuple[str, ...] = ("design_statement", "documentation_status")
@@ -609,9 +678,12 @@ class SamplingRecord(dict):
 
     @property
     def strata_holds(self) -> str | None:
-        """``served_strata.holds`` -- what ``sample().strata`` holds in this
-        wave (GH #1577; ``STRATA_HOLDS``) -- or ``None`` where nobody has
-        recorded it.  ``None`` is "unrecorded", never "absent"."""
+        """Return the whole-wave ``served_strata.holds`` tag, if recorded.
+
+        For a mixed wave with ``served_strata_by_component`` this is
+        ``None``. Use each row's ``SampleComponent`` to look up its block.
+        An explicit ``absent`` means the wave serves no stratum.
+        """
         return (self.get("served_strata") or {}).get("holds")
 
     def __repr__(self) -> str:
@@ -685,7 +757,16 @@ class SamplingRecord(dict):
                                  for k in cls._SELF_VOUCHING):
             raise ValueError(f"{where}: empty sampling record")
         _check_panel(where, block.get("panel"), panel_only=not is_design)
-        _check_served_strata(where, country, block.get("served_strata"))
+        by_component = block.get("served_strata_by_component")
+        if by_component is None:
+            _check_served_strata(where, country, block.get("served_strata"))
+        else:
+            if block.get("served_strata") is not None:
+                raise ValueError(f"{where}: choose either served_strata or "
+                                 "served_strata_by_component for this wave.")
+            _check_component_strata(where, country, by_component)
+        _check_location(country, wave, block.get("location"))
+        _check_geography(where, block.get("geography"))
         if not is_design:
             return cls._finish(country, wave, block)
 
@@ -973,7 +1054,21 @@ def _check_measurement(where: str, block: Any, *, continuity: Any) -> None:
             "nothing (put it in note).")
 
 
-def _check_served_strata(where: str, country: str, block: Any) -> None:
+def _check_component_strata(where: str, country: str, blocks: Any) -> None:
+    """Require a complete set of evidenced readings of the same column."""
+    name = "served_strata_by_component"
+    if not isinstance(blocks, Mapping) or set(blocks) not in _STRATA_COMPONENT_SETS:
+        allowed = [sorted(group) for group in _STRATA_COMPONENT_SETS]
+        raise ValueError(f"{where}: {name} must map a complete set of "
+                         f"SampleComponent values to records. Known sets: {allowed}.")
+    for component, block in blocks.items():
+        if block is None:
+            raise ValueError(f"{where}: {name}.{component} needs a strata record.")
+        _check_served_strata(where, country, block, name=f"{name}.{component}")
+
+
+def _check_served_strata(where: str, country: str, block: Any, *,
+                         name: str = "served_strata") -> None:
     """Validate a ``served_strata`` block (GH #1577).
 
     * Field names are frozen (``_SERVED_STRATA_FIELDS``).
@@ -988,6 +1083,11 @@ def _check_served_strata(where: str, country: str, block: Any) -> None:
       ``derivation``: a recorded value is not a construction.
     * ``decoded-code`` does the same: ``variable`` names the recorded code the
       lookup decodes, and a decode is not a construction (ruling R21 (a)).
+    * ``geographic-proxy`` names the geographic ``variable`` only. Its
+      values can be labels or codes. Neither identifies a survey design
+      stratum without separate evidence.
+    * ``remapped-label`` names both the producer's labelled ``variable``
+      and the ``derivation`` that applies to changed labels.
     * ``constructed`` names its ``derivation`` and carries no ``variable``:
       the construction, its raw variables and its evidence stay in the
       registry entry, and restating them here would be a second copy to
@@ -1000,7 +1100,6 @@ def _check_served_strata(where: str, country: str, block: Any) -> None:
     """
     if block is None:
         return
-    name = "served_strata"
     if not isinstance(block, Mapping):
         raise ValueError(f"{where}: {name} must be a mapping, "
                          f"got {type(block).__name__}")
@@ -1032,7 +1131,7 @@ def _check_served_strata(where: str, country: str, block: Any) -> None:
             "always be read.  A wave that serves no stratum is "
             "`holds: absent`, with the source its absence was read from.")
     variable, key = block.get("variable"), block.get("derivation")
-    if holds in NATIVE_STRATA:
+    if holds in NATIVE_STRATA or holds == "geographic-proxy":
         if variable is None:
             raise ValueError(
                 f"{where}: {name}.holds={holds!r} serves a recorded variable; "
@@ -1052,13 +1151,16 @@ def _check_served_strata(where: str, country: str, block: Any) -> None:
                 f"{where}: {name}.holds='decoded-code' is a decode of one "
                 "recorded variable, not a construction, so it has no "
                 "derivation; a construction is `holds: constructed`.")
-    elif holds == "constructed":
+    elif holds in {"constructed", "remapped-label"}:
         if key is None:
             raise ValueError(
-                f"{where}: {name}.holds='constructed' needs `derivation`, the "
-                "registry key of the construction: constructed strata stay "
-                "in the derivations registry (GH #1577 ruling).")
-        if variable is not None:
+                f"{where}: {name}.holds={holds!r} needs `derivation`, the "
+                "key for this operation in the derivations registry (GH #1577).")
+        if holds == "remapped-label" and variable is None:
+            raise ValueError(
+                f"{where}: {name}.holds={holds!r} needs the original "
+                "labelled stratum field in `variable`.")
+        if holds == "constructed" and variable is not None:
             raise ValueError(
                 f"{where}: {name}.holds='constructed' may not name a "
                 "`variable`; the construction's raw variables are in its "
@@ -1085,6 +1187,153 @@ def _check_served_strata(where: str, country: str, block: Any) -> None:
             raise ValueError(
                 f"{where}: {name}.holds='absent' serves nothing, so it may not "
                 f"carry {named}; say what was searched in `locator` / `note`.")
+
+
+def _check_geography(where: str, block: Any) -> None:
+    """Check a wave's geography independently of its design and point source."""
+    if block is None:
+        return
+
+    def check_mapping(name, value, allowed):
+        if (not isinstance(value, Mapping) or not value
+                or not all(isinstance(k, str) for k in value)):
+            raise ValueError(f"{where}: {name} needs a non-empty mapping with string keys.")
+        _check_nested(where, name, value, allowed)
+
+    check_mapping("geography", block, frozenset(_GEOGRAPHY_COLUMNS))
+    for table, fields in block.items():
+        path = f"geography.{table}"
+        check_mapping(path, fields, _GEOGRAPHY_COLUMNS[table])
+        if table == "cluster_features" and not {"Region", "District"} <= fields.keys():
+            raise ValueError(f"{where}: {path} needs Region and District, "
+                             "including absent fields.")
+        for field, info in fields.items():
+            name = f"{path}.{field}"
+            check_mapping(name, info, _GEOGRAPHY_FIELDS)
+            _check_geography_field(where, name, info)
+        # Validate all fields before looking up a parent's coverage.
+        dependencies = TopologicalSorter()
+        for field, info in fields.items():
+            name = f"{path}.{field}"
+            parents = info.get("parents", [])
+            if parents == "unknown":
+                continue
+            if (not isinstance(parents, list)
+                    or not all(isinstance(p, str) and p in fields for p in parents)
+                    or len(set(parents)) != len(parents) or field in parents):
+                raise ValueError(f"{where}: {name}.parents must be 'unknown' or a list "
+                                 "of distinct other fields on the same table.")
+            for parent in parents:
+                if fields[parent]["coverage"] in {"absent", "blank"}:
+                    raise ValueError(f"{where}: {name} cannot use {parent} as a parent "
+                                     "without observed values. Use 'unknown' and add a note.")
+            dependencies.add(field, *parents)
+        try:
+            dependencies.prepare()
+        except CycleError as exc:
+            raise ValueError(f"{where}: {path} has a cycle in its parent fields.") from exc
+
+
+def _check_geography_field(where: str, name: str, info: Mapping[str, Any]) -> None:
+    """A blank column can have a known definition. An absent one has no source."""
+    for key, value in info.items():
+        if key != "parents" and (not isinstance(value, str) or not value.strip()
+                                or value != value.strip()):
+            raise ValueError(f"{where}: {name}.{key} needs nonempty, unpadded text.")
+    coverage = info.get("coverage")
+    required = set(_GEOGRAPHY_EVIDENCE)
+    if coverage == "absent":
+        if _GEOGRAPHY_DEFINITION.intersection(info):
+            raise ValueError(f"{where}: {name} is absent. Record the evidence "
+                             "in locator or note.")
+    elif coverage != "blank" or (_GEOGRAPHY_DEFINITION - {"source"}).intersection(info):
+        required.update(_GEOGRAPHY_DEFINITION)
+    if info.get("comparability") == "changed":
+        required.add("note")
+    missing = sorted(required - info.keys())
+    if missing:
+        raise ValueError(f"{where}: {name} is missing {missing}.")
+    origin = "geographic field definitions, GH #2619"
+    _check_vocab(where, f"{name}.coverage", coverage, _GEOGRAPHY_COVERAGE, origin=origin)
+    if "comparability" in info:
+        _check_vocab(where, f"{name}.comparability", info["comparability"],
+                     _GEOGRAPHY_COMPARABILITY, origin=origin)
+    _check_vocab(where, f"{name}.source_type", info["source_type"], SOURCE_TYPES)
+    _check_vocab(where, f"{name}.confidence", info["confidence"], CONFIDENCE_LEVELS)
+
+
+def _check_location(country: str, wave: str, block: Any) -> None:
+    """Require an evidenced assignment for a point, or explicit absence."""
+    if block is None:
+        return
+    where = f"{country}/{wave}"
+    _check_nested(where, "location", block, _LOCATION_FIELDS)
+    for key, value in block.items():
+        if not isinstance(value, str) or not value.strip() or value != value.strip():
+            raise ValueError(f"{where}: location.{key} must be a non-empty, "
+                             "unpadded string.")
+    linkage = block.get("linkage")
+    required = {"linkage", "source_type", "confidence", "locator"}
+    if linkage != "absent":
+        required.update(_LOCATION_SOURCE)
+    if linkage == "shared":
+        required.add("shared_with")
+    if linkage == "borrowed":
+        required.add("derivation")
+    missing = sorted(required - set(block))
+    if missing:
+        raise ValueError(f"{where}: location is missing {missing}.")
+    _check_vocab(where, "location.linkage", linkage, _LOCATION_LINKAGES,
+                 origin="source of released points, GH #2236")
+    _check_vocab(where, "location.source_type", block["source_type"],
+                 SOURCE_TYPES - {"not-found"})
+    _check_vocab(where, "location.confidence", block["confidence"], CONFIDENCE_LEVELS)
+    if linkage != "shared" and "shared_with" in block:
+        raise ValueError(f"{where}: location.shared_with requires shared linkage.")
+    if linkage != "borrowed" and "derivation" in block:
+        raise ValueError(f"{where}: location.derivation requires borrowed linkage.")
+    if linkage == "absent":
+        if _LOCATION_SOURCE.intersection(block):
+            raise ValueError(f"{where}: an absent location has no point source.")
+        return
+    _check_vocab(where, "location.concept", block["concept"], _LOCATION_CONCEPTS,
+                 origin="source of released points, GH #2236")
+    source = block["source_wave"]
+    period = block["source_period"]
+    if "/" in period:
+        span = period.split("/")
+        if (len(span) != 2 or span[0] > span[1]
+                or not all(re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", m) for m in span)):
+            raise ValueError(f"{where}: location.source_period must give "
+                             "ordered months YYYY-MM/YYYY-MM.")
+    elif not re.fullmatch(r"[0-9]{4}(?:-[0-9]{2})?|unknown", period):
+        raise ValueError(f"{where}: location.source_period must be a year, "
+                         "a survey period YYYY-YY, a month span or 'unknown'.")
+    measured = block["measurement_date"]
+    if measured not in {"unknown", "varies"}:
+        try:
+            if date.fromisoformat(measured).isoformat() != measured:
+                raise ValueError
+        except ValueError:
+            raise ValueError(f"{where}: location.measurement_date must be "
+                             "YYYY-MM-DD, 'varies' or 'unknown'.") from None
+    if linkage == "same-wave" and source != wave:
+        raise ValueError(f"{where}: same-wave location.source_wave must be {wave!r}.")
+    if linkage == "borrowed":
+        if source in {wave, "unknown"}:
+            raise ValueError(f"{where}: borrowed location.source_wave must name another wave.")
+        key = block["derivation"]
+        try:
+            _, _, name = _parse_derivation_key(key)
+        except ValueError as exc:
+            raise ValueError(f"{where}: location.derivation: {exc}") from None
+        if key != _format_derivation_key(country, "cluster_features", name):
+            raise ValueError(f"{where}: location.derivation must name a "
+                             f"{country} cluster_features rule.")
+    if linkage == "shared":
+        if block["shared_with"] in {wave, "unknown"} or source == "unknown":
+            raise ValueError(f"{where}: location.shared_with must name another "
+                             "visit of a known source wave.")
 
 
 # ---------------------------------------------------------------------------

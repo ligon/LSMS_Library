@@ -6,7 +6,7 @@
 #
 #   `basis` IS THE EVIDENCE RUNG, AND IT IS NOT DECORATION.
 #
-# Only 42 of the corpus's 67 stated windows are questionnaire-grade.  A
+# Only 57 of the corpus's 67 stated windows are questionnaire-grade.  A
 # `config-comment` rung means a maintainer asserted the number, not that an
 # instrument states it -- consumers are entitled to discount it, and a
 # `not-recorded` rung means nobody has looked, which is NOT the same as "no
@@ -25,7 +25,7 @@ Recall:
     recall_days: 15
     n_asks: 1
     recall_verbatim: 'last 15 days'
-    evidence: 'lsms_library/countries/Panama/1997/_/food_acquired.py:12'
+    evidence: 'lsms_library/countries/Panama/1997/_/food_acquired.py “Purchases (last 15 days): ga106a” and “ga106c = total paid” and “Acquisition WITHOUT purchase (last 15 days): ga110a”.'
     notes: 'overlapping MONTHLY variable deliberately dropped to avoid double-count; rung corrected: evidence is a wave-script comment, not an instrument quote; instrument mixes recall periods by variable (15-day actual vs usual-month); the build uses ONLY the 15-day variables, so the DELIVERED window is single-valued'
   '2003':
     basis: config-comment
@@ -33,7 +33,7 @@ Recall:
     recall_days: 15
     n_asks: 1
     recall_verbatim: 'last 15 days'
-    evidence: 'lsms_library/countries/Panama/2003/_/food_acquired.py:12'
+    evidence: 'lsms_library/countries/Panama/2003/_/food_acquired.py “Purchases (last 15 days): gai06a” and “gai06c = total paid” and “Acquisition WITHOUT purchase (last 15 days): gai10a”.'
     notes: 'overlapping MONTHLY variable deliberately dropped to avoid double-count; rung corrected: evidence is a wave-script comment, not an instrument quote; instrument mixes recall periods by variable (15-day actual vs usual-month); the build uses ONLY the 15-day variables, so the DELIVERED window is single-valued'
   '2008':
     basis: config-comment
@@ -41,5 +41,5 @@ Recall:
     recall_days: 15
     n_asks: 1
     recall_verbatim: 'last 15 days'
-    evidence: 'lsms_library/countries/Panama/2008/_/food_acquired.py:12'
+    evidence: 'lsms_library/countries/Panama/2008/_/food_acquired.py “Purchases (last 15 days): s11a6a” and “s11a6c = total comprado (total paid)” and “Acquisition WITHOUT purchase (last 15 days): s11a10a”.'
     notes: 'overlapping MONTHLY variable deliberately dropped to avoid double-count; rung corrected: evidence is a wave-script comment, not an instrument quote; instrument mixes recall periods by variable (15-day actual vs usual-month); the build uses ONLY the 15-day variables, so the DELIVERED window is single-valued'

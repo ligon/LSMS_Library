@@ -3,8 +3,9 @@ Wave: 2013-14
 
 # cluster_features (GH #323 site 4).  Both sources are HOUSEHOLD-grain, so
 # they are merged on the household id (1:1) and reduced to the (t, v) EA grain
-# by Wave.cluster_features' existing GH #161 collapse -- mean() for
-# Latitude/Longitude (the cluster centroid), first() for Region/District/Rural.
+# by Wave.cluster_features' existing GH #161 collapse, which
+# serves ONE observed household row per EA, the most complete one
+# (country.most_complete_row, GH #871): no mean, no centroid.
 # That is why `i` is in `final_index`: the collapse only fires when `i` is an
 # index level.
 #
@@ -72,10 +73,10 @@ cluster_features:
 
 household_roster:
     file: sect1_hh_w2.dta
-    idxvars:
+    idxvars: &person_key
         i: household_id2
         pid: individual_id2
-    myvars:
+    myvars: &roster_fields
         Sex: hh_s1q03
         # Age list = [age_yrs, age_mos, dob_day, dob_month_amharic,
         #             dob_year_eth_2dig, corrected_age].
@@ -125,6 +126,84 @@ individual_education:
         Educational Attainment:
             - hh_s2q05
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
+
+private_transfers:
+    # Keep the item on every line, including unanswered questions.
+    file: sect12_hh_w2.dta
+    converted_categoricals: false
+    idxvars:
+        i: household_id2
+    myvars:
+        item: hh_s12q00
+        gate: hh_s12q01
+        total: hh_s12q02
+        AmountRural: hh_s12q04_a
+        AmountUrban: hh_s12q04_b
+        AmountAbroad: hh_s12q04_c
+
+employment_screens:
+    # Keep the roster's fields and its Age hook. Include section 4 rows
+    # even for native members whose roster fields are all blank (#2275).
+    dfs: [household_roster, work_questions]
+    merge_on: [i, pid]
+    final_index: [t, i, pid]
+    household_roster:
+        file: sect1_hh_w2.dta
+        converted_categoricals: false
+        idxvars: *person_key
+        myvars:
+            <<: *roster_fields
+            _roster_line: individual_id2
+            ET_hh_s1q04c: hh_s1q04c
+    work_questions:
+        file: sect4_hh_w2.dta
+        converted_categoricals: false
+        idxvars: *person_key
+        myvars:
+            _work_line: individual_id2
+            ET_hh_s4q01: hh_s4q01
+            ET_hh_s4q04: hh_s4q04
+            ET_hh_s4q05: hh_s4q05
+            ET_hh_s4q06: hh_s4q06
+            ET_hh_s4q07: hh_s4q07
+            ET_hh_s4q08: hh_s4q08
+            ET_hh_s4q09: hh_s4q09
+            ET_hh_s4q20: hh_s4q20
+            ET_hh_s4q31: hh_s4q31
+            ET_hh_s4q34: hh_s4q34
+            ET_hh_s4q37: hh_s4q37
+
+labor:
+    # Annual wage jobs, distinct from the seven-day questions in the
+    # same section. Keep numeric period and employer codes (GH #2275).
+    file: sect4_hh_w2.dta
+    converted_categoricals: false
+    idxvars:
+        i: household_id2
+        pid: individual_id2
+    myvars:
+        main_gate: hh_s4q09
+        main_occupation: hh_s4q10_b
+        main_industry: hh_s4q11_b
+        main_employer: hh_s4q12
+        main_months: hh_s4q13
+        main_weeks: hh_s4q14
+        main_hours: hh_s4q15
+        main_pay: hh_s4q16
+        main_period: hh_s4q17
+        main_other: hh_s4q18
+        main_other_period: hh_s4q19
+        secondary_gate: hh_s4q20
+        secondary_occupation: hh_s4q21_b
+        secondary_industry: hh_s4q22_b
+        secondary_employer: hh_s4q23
+        secondary_months: hh_s4q24
+        secondary_weeks: hh_s4q25
+        secondary_hours: hh_s4q26
+        secondary_pay: hh_s4q27
+        secondary_period: hh_s4q28
+        secondary_other: hh_s4q29
+        secondary_other_period: hh_s4q30
 
 shocks:
     file: sect8_hh_w2.dta
@@ -185,6 +264,17 @@ shocks:
         # hook reads it as evidence and drops it (the _fu_ prefix).
         _fu_hh_s8q06: hh_s8q06
 
+food_away:
+    # GH #2323: meals and drinks away from home, last 7 days.  The country hook
+    # (_/mapping.py -> _/ethiopia_food_away.py) decodes the item and the answer.
+    file: sect5d_hh_w2.dta
+    idxvars:
+        i: household_id2
+        j: hh_s5cq0b
+    myvars:
+        Consumed: hh_s5cq06
+        Value: hh_s5cq07
+
 assets:
     file: sect10_hh_w2.dta
     idxvars:
@@ -223,3 +313,63 @@ housing:
                 Plastic tiles: Plastic Tiles
                 Others: Other
                 Parquet of polished wood: Parquet Of Polished Wood
+
+plantings:
+    # Section 4 of the post-planting interview. Keep every crop line.
+    file: sect4_pp_w2.dta
+    converted_categoricals: false
+    idxvars:
+        i: household_id2
+        holder_id: holder_id
+        parcel_id: parcel_id
+        field_id: field_id
+        crop_code: crop_code
+    myvars:
+        StandCode: pp_s4q02
+        percent_planted: pp_s4q03
+
+crop_disposition:
+    # GH #2125: the section 11 and 12 uses.  The country hook (_/mapping.py ->
+    # _/ethiopia_crop_disposition.py) reads this file itself; the block names it
+    # so the wave hash covers it.
+    file: sect11_ph_w2.dta
+    # Section 12, tree, fruit and root crops: read by the same hook, named here so
+    # the wave hash covers it too.
+    section_12:
+        file: sect12_ph_w2.dta
+    idxvars:
+        i: household_id2
+    myvars:
+        crop_code: crop_code
+
+# GH #2212: the released consumption aggregate, served long by the `consumption` hook
+# in mapping.py.  `i` is `sample`'s own key.
+consumption:
+    file: cons_agg_w2.dta
+    idxvars:
+        i: household_id2
+    myvars:
+        total_cons_ann: total_cons_ann
+        food_cons_ann: food_cons_ann
+        nonfood_cons_ann: nonfood_cons_ann
+        educ_cons_ann: educ_cons_ann
+        hh_size: hh_size
+
+nonfood_expenditures:
+    # GH #2327: the last-month list, then the last-12-months list.  Labels, windows
+    # and which lines are rows: _/ethiopia_nonfood.py (hook bound in _/mapping.py).
+    file:
+        - sect6a_hh_w2.dta:
+            j: hh_s6aq00
+            MonthItem: hh_s6aq00
+            Screen: hh_s6aq01
+            Expenditure: hh_s6aq02
+        - sect6b_hh_w2.dta:
+            j: hh_s6bq00
+            YearItem: hh_s6bq00
+            Screen: hh_s6bq03
+            Expenditure: hh_s6bq04
+    idxvars:
+        i: household_id2
+        j: hh_s6aq00
+    myvars: {}

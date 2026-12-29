@@ -70,18 +70,22 @@ Use the dictionary form to target other mapped columns or index levels.
 | kwarg | applies to | what it does |
 |---|---|---|
 | `waves=` | all | subset of waves; defaults to all available |
-| `market=` | all | add a `cluster_features` column (e.g. `'Region'`) as an `m` index level; see below |
+| `market=` | household and cluster tables | add a market label (e.g. `'Region'`) as an `m` index level |
 | `labels=` | tables with a mapped level | relabel `j` (scalar form) or any level (dict form) |
-| `units=` | `food_prices`, `food_quantities`, `food_acquired` | price or quantity basis. On acquisitions only `'iu'` is available |
-| `metrology=` | `food_acquired`, `food_quantities` with `units='iu'` | choose the live ladder or the reports in a [saved fit](metrology.md) |
-| `allow_inferred=` | the same two IU views | include price equivalents (default) or restrict to physical conversions |
+| `units=` | `food_prices`, `food_quantities`, `food_acquired`, `crop_expenditures` | price or quantity basis. On acquisitions and `crop_expenditures` only `'iu'` is available |
+| `view=` | `crop_expenditures` | `'households'` (default) or `'purchases'`, one row per recorded purchase; see [crop input costs](crop-expenditures.md) |
+| `metrology=` | `food_acquired` and `food_quantities` with `units='iu'`, plus `crop_expenditures` | For food, [choose a live estimator](metrology.md#choose-a-back-up-estimator) or use the reports from a [saved fit](metrology.md#fit-prices-and-unit-equivalents). For `crop_expenditures`, use prices or unit sizes from a fit. |
+| `allow_inferred=` | the same two IU views | set to `False` to exclude price equivalents and any borrowing requested on the live ladder |
 | `volume_as_mass=` | `food_prices`, `food_quantities` | approximate litres as kg outside IU mode |
 | `currency=` | monetary tables | attach the ISO 4217 code as `'index'` or `'column'` |
 | `numeraire=` | monetary tables | convert monetary columns to a common numeraire |
 | `basis=` | `food_expenditures` | `'purchased'` or `'total'` |
-| `valuation=` | `food_expenditures` | value produced / in-kind rows with `'own_price'` or `'median_price'` (`basis='total'` only), or purchased rows with a quantity and no amount with `'purchase_gap_median'` (either basis, adds `Filled_*` columns); a tuple is applied in order; off by default |
+| `valuation=` | `food_expenditures`, `crop_disposition` | value produced / in-kind rows with `'own_price'` or `'median_price'` (`basis='total'` only), or purchased rows with a quantity and no amount with `'purchase_gap_median'` (either basis, adds `Filled_*` columns); a tuple is applied in order; off by default. On `crop_disposition`, `'sale_price'` values each reported use at farm-gate sale prices, leaving out a sale priced more than 10x away from other sellers' unless its neighbours' prices support it ([how](feature.md#crop-uses-are-valued-at-sale-prices-that-have-been-compared)) |
+| `shipped_factors=` | `crop_disposition` with `valuation=` | kilograms from a factor table you pass, as `harvest_kg(shipped_factors=)` takes it; never by default. A factor of 0 or below is no offer; one the plausibility screen refuses blocks the price-implied kilograms |
+| `holdout=` | `crop_disposition` with `valuation=`, `crop_expenditures` | households whose sales (or purchases) price nothing: household ids, or `{country: ids}` (the only form `Feature` takes). Ids are those in the index level `i`; an id from the raw file may differ. Every country named must be one the call reads. Their rows are still served, and their uses are valued from other households' sales, Ethiopia's section 12 sales included; the valuation record counts what was withheld |
 | `period=` | `food_expenditures`, `food_quantities` | rescale by declared wave exposure; `None` preserves the recorded window; see [recall](recall.md) |
 | `age_cuts=` | `household_characteristics` | age-bracket boundaries |
+| `harmonised=` | `consumption` | `True`: one annual household total per household, chosen from the producer's own total series and annualised or scaled by household size where needed; a report of who was not served is in `attrs`; see [consumption](consumption.md) |
 
 `market=` depends on the table's unit. On a **household** table (one with an
 `i` level) `m` replaces `v`, inserted after `t`, and its label comes from
@@ -93,12 +97,52 @@ neither source can label is kept with `m` NA and reported. When no
 geography is available for the request, the country name serves as the
 single market and the fallback is reported in `df.attrs['market_fallback']`.
 
+On **Tanzania household tables** you can instead assign markets by
+[place of residence](household-residence.md#choosing-a-market-in-tanzania).
+`'ResidenceRegion'` uses the region and `'ResidenceDistrict'` uses the
+region and district together. Both take the sampled cluster's names in
+2008–09 and the household's own names in `household_residence()` thereafter.
+A missing name leaves `m` blank, even if the sampling cluster is known.
+
 `currency=` and `numeraire=` are mutually exclusive. Available numeraires come
 from `lsms_library.conversion.conversion_targets()`:
 
 ```
 FX, LCU-real-2017, PPP-2011, PPP-2017, PPP-2021, USD-real-2017
 ```
+
+The default lookup uses the most recent factor on or before the selected
+date. It tries the household interview date first and then any collection
+date declared for the table. For example, `market_prices` records the
+year and month of collection.
+
+For an undated household, the next choice is the median interview date
+among eligible households in that wave. Where a fieldwork window is
+documented, eligibility extends 62 days on either side. Otherwise the
+window spans the years in the wave label plus one year on either side.
+These bounds apply only to the median. They do not replace recorded dates.
+
+A wave without household identifiers in the request skips the interview
+lookup. If no median is available, conversion uses the midpoint of a
+documented fieldwork window or, as a last resort, 1 January of the
+wave's first year. Check `df.attrs['conversion']['date_sources']` for
+the number of rows assigned to each route. These counts describe the
+rows entering conversion. A subsequent `Feature` operation can combine
+rows or omit waves.
+
+In Ethiopia's 2021–22 round, 18 households have a post-harvest timestamp
+from 2014. Automatic conversion uses the annual 2022 fieldwork rate for
+these households. It preserves the recorded dates and parser warnings.
+The fieldwork year is an estimate for conversion. A purchase or payment
+could have occurred earlier.
+
+On affected results, `df.attrs['conversion']['annual_proxy']` reports
+the country, wave, recorded year, rate year and number of rows. This count
+includes rows with missing amounts. An explicit `ll.convert` date map
+overrides the automatic interview lookup and disables fieldwork
+midpoints. To use nominal wave dates alone, call `ll.convert` with
+`interview_dates={}` and omit `table`. Pass `table='market_prices'`
+to use collection dates when converting a market price table directly.
 
 """
 

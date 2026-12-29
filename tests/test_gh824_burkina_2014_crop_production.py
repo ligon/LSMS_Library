@@ -225,7 +225,8 @@ class TestDeclared:
 
     def test_the_key_spans_both_waves(self):
         record = records_for(COUNTRY, TABLE)[KEY_TO_DATE]
-        assert list(record["waves"]) == [WAVE, "2021-22"]
+        # GH #2203 added 2018-19, whose gate is s16cq10.
+        assert list(record["waves"]) == [WAVE, "2018-19", "2021-22"]
         assert {"Y07", "Y09A"} <= set(record["raw_variables"])
         assert {"s16cq11", "s16cq16a"} <= set(record["raw_variables"])
         assert callable(resolve_callable(record["function"]))
@@ -346,7 +347,9 @@ class TestServed:
         price = price.replace([np.inf, -np.inf], np.nan)
         assert int((price > 0).sum()) == 2_229
         assert (conv["supplied_factor"], conv["supplied_factor_rejected"],
-                conv["supplied_factor_invalid"]) == (2_204, 164, 2)
+                conv["supplied_factor_invalid"]) == (2_202, 166, 2)
+        # (2,204, 164) until GH #2216 refused two more, each far from its sack's mass;
+        # both rows still get a price, from their unit's label.
 
     def test_disclosed_totals_and_pseudo_parcel(self, built):
         """Y09C / Y22C are sometimes the line's total (ruling 2026-12-02, "Serve, disclose

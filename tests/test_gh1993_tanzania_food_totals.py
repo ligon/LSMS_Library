@@ -248,14 +248,20 @@ def test_released_totals():
     report = _exposure(country, native)
     print("Imputed own or gift exposure. Each share uses the entire optional wave total.")
     print(report.to_string(float_format=lambda x: f"{x:.2f}"))
-    assert report.priced_kg.sum() == 64349
-    assert report.eligible.sum() == 62418
+    # Ruling Q-2084r (2026-12-21, "Blank and count, like R11"): median_price
+    # leaves unvalued a produced or gifted row whose own quantity Site Q
+    # flags, so no forward row Site Q flags high is priced any more (13
+    # before) and 78 Kg rows leave this table (was 64,349 priced, 62,418
+    # eligible; forward 10 / 6 / 5, kg_g 19, mixed 2; Q2b 2,358).
+    assert report.priced_kg.sum() == 64271
+    assert report.eligible.sum() == 62345
+    assert report.site_q_high.sum() == 0
     affected = report[["kg_g", "litre_ml", "mixed"]].sum(axis=1)
     assert affected[affected.gt(0)].to_dict() == {
-        ("2008-09", "J1"): 10, ("2014-15", "J1"): 6, ("2020-21", "J1A"): 5,
+        ("2008-09", "J1"): 4, ("2014-15", "J1"): 1, ("2020-21", "J1A"): 3,
     }
-    assert report.kg_g.sum() == 19 and report.mixed.sum() == 2
-    assert report.via_Q2b.sum() == 2358
+    assert report.kg_g.sum() == 8 and report.mixed.sum() == 0
+    assert report.via_Q2b.sum() == 2346
 
 
 if __name__ == "__main__":

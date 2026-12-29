@@ -38,6 +38,12 @@ def stage_file(path, wave, receipt=None, **metadata):
     stamps = {**(table.schema.metadata or {}), **{k.encode(): v for k, v in metadata.items()}}
     if receipt is not None:
         stamps[b'lsms_datetime_audit'] = json.dumps(receipt).encode()
+    # GH #2079: a Wave output carries the stamp its launch handed over (what
+    # to_parquet writes inside the scope); a var/ file gets none.
+    with ct._launch_wave_stamp(Country('Malawi', preload_panel_ids=False)[wave], TABLE):
+        launched = lt._wave_stamp_for(path)
+    if launched:
+        stamps[lt._WAVE_STAMP_KEY] = launched
     pq.write_table(table.replace_schema_metadata(stamps), path)
 
 

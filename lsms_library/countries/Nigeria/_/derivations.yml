@@ -6,6 +6,49 @@
 #
 # Sibling of population.yml and recall.yml: a .yml here moves no cache hash.
 
+Nigeria::private_transfers::gate-zero:
+  waves: ['2010-11', '2012-13', '2015-16', '2018-19', '2023-24']
+  columns: [Cash, InKind]
+  rows: {Response: gate-no}
+  rule: >-
+    An explicit No to the question supplies zero on the corresponding
+    component alone. In W1–3 a broad No covers both detailed questions
+    even when they were skipped. An amount, currency, channel or opposed
+    gate disqualifies a No. A broad Yes and two No answers supply no zeros.
+    A blank receipt answer alone never supplies an amount.
+  function: lsms_library.countries.Nigeria._.nigeria_transfers:transfer_responses
+  inputs: lsms_library.countries.Nigeria._.nigeria_transfers:inputs_gate_zero
+  raw_variables: [indiv, s6q1, s6q2, s6q3, s6q4, s6q5,
+                  s6q6, s6q8, s6q9, s6q10, s6q11, s6q4a,
+                  s6q4b, s6q7, s6q8a, s6q8b, s6q1__1, s6q1__2,
+                  s6q1__3, s6q1__4, s6q4c__1, s6q4c__2, s6q4c__3, s6q4c__4,
+                  s6q4c__5, s6q4c__6, s6q4c__7, s6q4c__8, s6q4c__9, s6q4c__10,
+                  s6q4c__11, s6q9__1, s6q9__2, s6q9__3, s6q9__4, s6q9__5,
+                  s6q9__10, s6q9__11, s6q12, s6q13, s6q15, s6q17,
+                  s1eq1__1, s1eq1__2, s1eq1__3, s1eq1__4, s1eq3, s1eq6,
+                  s1eq8, s1eq10, Sec13__id, s13q1, s13q2]
+  assumptions:
+    - text: >-
+        The foreign gift gate in W1–3 covers both cash and goods. W4 and
+        W5 ask separately by type and origin. W5 section 11 codes 105 and
+        106 exclude receipts in section 1E.
+      basis: questionnaire
+      evidence: >-
+        Household harvest forms W1 pp. 44–45, W2 pp. 46–47, W3 pp. 34–35
+        and W4 pp. 32–35. W5 planting household form pp. 43–45 and 113.
+    - text: >-
+        The early broad and detailed answers sometimes disagree. Leave
+        both No answers unresolved when the broad answer is Yes.
+      basis: derived-from-data
+      evidence: >-
+        Both detailed gates report No for 8, 3 and 264 people after Yes
+        in the first three surveys, across 5, 2 and 57 household-visits.
+    - text: Interpret a plain No as zero only on the covered component.
+      basis: modelling-choice
+      evidence: Maintainer decision of 2026-12-27 for GH 2276.
+  validated_against: tests/test_gh2276_nigeria_transfers_live.py
+  contents: 'Nigeria/_/CONTENTS.org, Gifts by recipient and same-town transfers (GH #2276)'
+
 # GH1120 comment6380186741: a derived identity, not a new survey answer.
 # Both builders use the same rule; Site 2 keeps the selected household's own
 # provenance without changing which household is selected.
@@ -28,8 +71,13 @@ Nigeria::sample::ph-same-location: &ph_same_location
     - text: >-
         The approved labelled PH same-location answer permits reuse of this
         household's known PP EA, including its PP state/lga components even
-        where PH's state/lga differ. The answer alone cannot supply a missing
-        PP identity. Raw codes without their labelled meaning do not qualify.
+        where PH's state, lga or zone differ. The household keeps its own PH
+        zone (Region), state (District) and other attributes, so where its
+        zone or state differs from that of the other households in the
+        reused EA, the cluster's Region or District (cluster_features,
+        market='Region' or market='District') is not the household's own
+        (GH #2022). The answer alone cannot supply a missing PP identity. Raw
+        codes without their labelled meaning do not qualify.
       basis: modelling-choice
       evidence: >-
         Owner ruling GH1120 comment6380186741, 2026-10-24. Named label evidence
@@ -275,6 +323,56 @@ Nigeria::community_prices::c8-metric-size:
     the same agreement the unambiguous Kg and l units showed pre-fix.
   contents: Nigeria/_/CONTENTS.org, "The C8 SIZE field" (GH #834)
   since: '2026-09-13'
+
+# GH #2176 (ruling @ligon 2026-12-24, option A).
+Nigeria::community_prices::w3-c8-household-numbering:
+  waves: ['2015-16']
+  columns: [u]
+  rows: {t: ['2016Q1']}
+  rule: >-
+    `u` is the container that the HOUSEHOLD form of the same round gives the
+    recorded unit number c8q2, not the one printed for the community price
+    form.  The two forms number the containers differently: 11 is Congo on the
+    price form and Paint Rubber on the household form.  Price is the recorded
+    price, unchanged.  `u_native` keeps the label printed for the price form,
+    size included.  Only rows whose container differs carry this key: 20,447 of
+    26,586.  A number the two give the same container, such as 22 (Mudu) and 33
+    (Derica), keeps it.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_c8_household_unit
+  inputs: lsms_library.countries.Nigeria.2015-16._.mapping:inputs_c8_household_numbering
+  raw_variables: [c8q2, c8q3, item_cd, state, lga, ea]
+  assumptions:
+    - text: >-
+        The enumerators recorded the numbers of the household numbering.  No
+        document states which list was in use.  This is inferred from the
+        prices, and it is not proven for any single row.
+      basis: modelling-choice
+      evidence: >-
+        Ledger .coder/ledger/2176-nigeria-unit-code-conflict.md.  Matched by
+        number, 88% of 13,912 household purchases are within a factor of two
+        of the cluster's price; matched by printed container, 58% of 1,031, and
+        an unrelated container does as well (55%).  The same place, food and
+        location repeats the number of the visit before in 9,301 of 14,526
+        pairs, the printed container in 409.  Against it: 8 of 20,455 records
+        use 22 or 33, which the printed household card lacks.
+    - text: >-
+        The rows that could not be tested follow the same numbering as the
+        others.  Only about one changed price in five could be tested by its
+        price per kilogram.
+      basis: modelling-choice
+      evidence: >-
+        Of the rows tested, the household container fits better in 77% (2,681,
+        against household purchases) and 82% (2,618, against 2015Q3).  Records
+        whose numbering is known give 73% and 83%.  It does not fit well in Osun
+        (30 of 70 and 20 of 63, because of number 20) or for dried fish (5 of 30
+        and 5 of 24).
+  validated_against: >-
+    Cold build: prices and rows equal those served before, only `u`, `u_native`
+    and this key differ, and no two rows share a key
+    (tests/test_gh637_nigeria_w3_obs.py).  Not a check of the choice itself:
+    only the survey's own choice list could settle that.
+  contents: Nigeria/_/CONTENTS.org, "W3 C8 container codes" (GH #2176)
+  since: '2026-12-24'
 
 # A DELETION: a metric-unit C8 row whose package size is unrecorded is DROPPED
 # by the build (a price of an unrecorded package is not a per-unit price;
@@ -1111,8 +1209,8 @@ Nigeria::food_acquired::w2-pp-food-conversion: &w2_food_conversion
     post-harvest (2013Q1) reads food_conv_w2ph.csv, keyed on nsu_cd.  The
     tables cover only the non-metric codes 5-16 (mudu, olodo, congo, paint
     rubber, three derica sizes, milk cup, cigarette cup, tiya, kobiowu,
-    piece); the metric codes 1-4 keep their label rung.  Every other row
-    keeps Quantity_kg NA.  Stamped after the build's duplicate-key collapse;
+    piece). Metric purchases use w2-metric-unit (#2444).
+    Stamped after the build's duplicate-key collapse;
     a served key whose contributors the table does not all cover keeps
     Quantity_kg NA (0 such keys).
   function: lsms_library.countries.Nigeria._.nigeria:derive_food_conversion_kg
@@ -1280,9 +1378,9 @@ Nigeria::food_acquired::w3-food-conversion:
     Other text (q3b_os / q6b_os / q7b_os), matched literally; a blank Other
     is no key -- in the household's OWN-ZONE column (conv_NC_1 ... conv_SW_6
     by `zone`).  No national fill for a row with no zone, no fill from another
-    item, unit or wave.  The metric codes 1-4 (Kg, g, l, cl) keep their label
-    rung; the table's two rows with no factor give none.  Every other row
-    keeps Quantity_kg NA.  Stamped after the build's duplicate-key collapse;
+    item, unit or wave. Metric purchases use w3-metric-unit (#2444).
+    The table's two rows with no factor give none.
+    Stamped after the build's duplicate-key collapse;
     a served key whose contributors the table does not all cover keeps
     Quantity_kg NA (0 such keys).
   function: lsms_library.countries.Nigeria._.nigeria:derive_food_conversion_kg
@@ -1348,6 +1446,66 @@ Nigeria::food_acquired::w3-food-conversion:
     Nigeria/_/CONTENTS.org, "food_acquired: the World Bank's own W2 / W3 food
     conversion tables" (GH #1502)
   since: '2026-11-13'
+
+Nigeria::food_acquired::w2-metric-unit:
+  waves: ['2012-13']
+  columns: [Quantity_kg]
+  rows: {t: ['2012Q3', '2013Q1'], s: purchased}
+  rule: >-
+    Multiply the positive purchase amount Q3a by kg_per_unit from Q3b.
+    Codes 1, 2, 3 and 4 mean kg, g, litres and centilitres, with factors
+    1, 0.001, 1 and 0.01. The inputs report KgFactorSource = metric-unit.
+    Q4 is the recorded bill and need not be positive. Q5 is food eaten
+    from purchases and does not enter this calculation.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_food_conversion_kg
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w2_metric_purchases
+  raw_variables: [hhid, item_cd, zone, s7bq3a, s7bq3b, s7bq4, s10bq3a, s10bq3b, s10bq4]
+  assumptions:
+    - text: Use the stated unit directly. Neither W2 table has metric controls.
+      basis: derived-from-data
+      evidence: >-
+        food_conv_w2pp.csv (417 rows) and food_conv_w2ph.csv (453 rows)
+        cover only codes 5 to 16. See the W2 unit card and food_consumed.
+    - &metric_litres
+      text: >-
+        A litre counts as 1 kg in this total. The volume remains a litre
+        for Metrology. The kg estimators retain their volume_as_mass setting.
+      basis: modelling-choice
+      evidence: Nigeria food_consumed (#2352) and the volume option (#1035).
+  validated_against: >-
+    85,593 supported Q3 answers including 85,489 with positive bills.
+    The five Q3a values of 999 in 2012Q3 remain missing (#2161).
+  contents: Nigeria/_/CONTENTS.org, metric purchases (#2444)
+  since: '2026-12-27'
+
+Nigeria::food_acquired::w3-metric-unit:
+  waves: ['2015-16']
+  columns: [Quantity_kg]
+  rows: {t: ['2015Q3', '2016Q1'], s: purchased}
+  rule: >-
+    Multiply the positive purchase amount Q3a by the exact metric scale
+    of Q3b (kg 1, g 0.001, litre 1, centilitre 0.01). Require a unique
+    item_cd and unit_cd in food_conv_w3.dta with a matching control in
+    the household's zone. No national fallback. The inputs report
+    KgFactorSource = conversion-table and retain the control columns.
+    Keep the Q4 bill, including a blank. Q5 is a separate answer.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_food_conversion_kg
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w3_metric_purchases
+  raw_variables: [hhid, item_cd, zone, s7bq3a, s7bq3b, s7bq3b_os, s7bq4,
+                  s10bq3a, s10bq3b, s10bq3b_os, s10bq4, unit_cd, conv_national,
+                  conv_NC_1, conv_NE_2, conv_NW_3, conv_SE_4, conv_SS_5, conv_SW_6]
+  assumptions:
+    - text: Use the exact metric scale when the released controls agree at their stored precision.
+      basis: derived-from-data
+      evidence: >-
+        All 224 metric rows in food_conv_w3.dta agree with the scale in
+        conv_national (float64) and in each of the six zone columns (float32).
+    - *metric_litres
+  validated_against: >-
+    34,940 supported Q3 answers including 34,920 with positive bills.
+    Seven purchases have no control for that food and unit.
+  contents: Nigeria/_/CONTENTS.org, metric purchases (#2444)
+  since: '2026-12-27'
 
 # GH #1518 (ruling @ligon 2026-11-12, decided with #1502): the harvest-side W3
 # table, as the line's Quantity_kg (the harvest ladder's survey_kg rung).
@@ -1649,6 +1807,98 @@ Nigeria::plot_features::gps-floor-withheld:
 # told from a shock the household did not rank: both read Rank NA otherwise.
 # The 1,975 served ranks carry no key (each is the recorded label of every
 # non-empty cell of its row), nor do the 217 rows with no rank recorded.
+# Issue 2352: a food with no row has nowhere to carry a key, so this entry and its
+# `inputs` are the disclosure.
+Nigeria::food_consumed::w3-no-source-stated:
+  waves: ['2015-16']
+  columns: [Quantity]
+  rows: 0
+  rule: >-
+    NOT SERVED.  food_consumed has one row per source with a positive amount.  In wave 3
+    some foods answered Yes and record 0 or nothing from purchases (Q5), own production
+    (Q6) and gifts and other sources (Q7): 129 in 2015Q3, 114 of them in ten
+    households, and three in 2016Q1.  They have no row.  derivation_inputs returns the
+    released lines, with the stated total and its unit; five of 2015Q3 have no positive
+    total either.
+  function: lsms_library.countries.Nigeria._.nigeria_food_consumed:no_source_stated
+  inputs: lsms_library.countries.Nigeria._.nigeria_food_consumed:inputs_w3_no_source_stated
+  raw_variables: [hhid, item_cd, s7bq1, s7bq2a, s7bq2b, s7bq2b_os, s7bq5a, s7bq6a, s7bq7a,
+    s10bq1, s10bq2a, s10bq2b, s10bq2b_os, s10bq5a, s10bq6a, s10bq7a]
+  assumptions:
+    - text: >-
+        No source is named for the food.  In 2015Q3, 122 of the 129 lines record a purchase
+        (Q3) equal to the total, so most were probably eaten from purchases; that is an
+        inference, and it is not made here.  s='other' is another recorded source
+        in food_acquired, not a source that nobody stated.
+      basis: modelling-choice
+      evidence: >-
+        The layout decided on 2026-12-23, "no source, no row" (issue 2352).
+  validated_against: >-
+    tests/test_gh2352_nigeria_food_consumed.py: exactly these foods answered Yes and have
+    no row; waves 4 and 5 have none, and the build refuses one there.
+  contents: 'Nigeria/_/CONTENTS.org, "food_consumed" (issue 2352)'
+  since: '2026-12-23'
+
+Nigeria::food_consumed::w2-no-source-stated:
+  waves: ['2012-13']
+  columns: [Quantity]
+  rows: 0
+  rule: >-
+    NOT SERVED.  The rule of w3-no-source-stated, in wave 2: 245 foods of 2012Q3 and 22 of
+    2013Q1 answered Yes and record no amount from purchases (Q5), own production (Q6) and
+    gifts and other sources (Q7).  On nine lines of 2012Q3 the only amount is 999, which
+    _/missing_codes.yml reads as missing.  They have no row.  derivation_inputs returns the
+    released lines, the 999 included, with the stated total and its unit; 32 of 2012Q3 and
+    three of 2013Q1 have no total either.
+  function: lsms_library.countries.Nigeria._.nigeria_food_consumed:no_source_stated
+  inputs: lsms_library.countries.Nigeria._.nigeria_food_consumed:inputs_w2_no_source_stated
+  raw_variables: [hhid, item_cd, s7bq1, s7bq2a, s7bq2b, s7bq5a, s7bq6a, s7bq7a, s10bq1,
+    s10bq2a, s10bq2b, s10bq5a, s10bq6a, s10bq7a]
+  assumptions:
+    - text: >-
+        No source is named for the food, and none is inferred from the quantity purchased
+        (Q3).
+      basis: modelling-choice
+      evidence: >-
+        The layout decided on 2026-12-23, "no source, no row" (issue 2352).
+  validated_against: >-
+    tests/test_gh2352_nigeria_food_consumed.py: exactly these foods answered Yes and have
+    no row.
+  contents: 'Nigeria/_/CONTENTS.org, "food_consumed" (issue 2352)'
+  since: '2026-12-24'
+
+Nigeria::food_consumed::answer-not-recorded:
+  waves: ['2012-13', '2015-16']
+  columns: [Quantity]
+  rows: 0
+  rule: >-
+    NOT SERVED.  A missing row means that the household did not eat the food.  For these
+    listed foods it does not: whether the household ate them is not recorded.  2012Q3 has
+    9,466: 96 households have no answer for any of the 96 foods, and 31 more lack 1 to 80.
+    9,460 of the lines have a blank answer and six are not in the released file.  One of
+    them (310028, Guinea corn/sorghum) records 5 mudu from purchases, and that row is served.
+    2013Q1 has 71:
+    70 in 28 households have no line in the released file, and one line (280064,
+    Other alcoholic beverages) has a blank answer.  2015Q3 has one (190071, the same
+    food), without a line.  derivation_inputs returns them, one row per household
+    and food; InFile is False where the file has no line.
+  function: lsms_library.countries.Nigeria._.nigeria_food_consumed:answer_not_recorded
+  inputs: lsms_library.countries.Nigeria._.nigeria_food_consumed:inputs_answer_not_recorded
+  raw_variables: [hhid, item_cd, s7bq1, s10bq1]
+  assumptions:
+    - text: >-
+        Every food on the visit's list was to be asked of every household in the file, so
+        an absent line is an answer that was not recorded, not a No.
+      basis: derived-from-data
+      evidence: >-
+        4,694 of the 4,697 households of 2012Q3 have a line for all 96 foods, 4,731 of the
+        4,759 of 2013Q1 for all 104, and 4,590 of the 4,591 of 2015Q3 for all 116, with an explicit No wherever nothing was eaten.
+  validated_against: >-
+    tests/test_gh2352_nigeria_food_consumed.py: exactly these foods have no Yes or No, and
+    the build refuses such a line in every other visit.
+  contents: 'Nigeria/_/CONTENTS.org, "food_consumed" (issue 2352)'
+  since: '2026-12-24'
+
 Nigeria::shocks::w1-rank-withheld:
   waves: ['2010-11']
   columns: [Rank]
@@ -1771,3 +2021,365 @@ Nigeria::food_acquired::w5-metric-conflict:
     conflicting factors on served acquisition rows.
   contents: Nigeria/_/CONTENTS.org, W5 direct metric conflicts (GH #2019)
   since: '2026-12-16'
+
+Nigeria::plot_labor::group-day-pay:
+  waves: ['2015-16']
+  columns: [Wage]
+  rows: {t: '2016Q1', source: hired}
+  rule: >-
+    For each stage separately, multiply days by the daily pay of the entire
+    group and sum over men, women and children with both answers. Keep
+    recorded zeros. Leave Wage missing if no group has both answers.
+    Worker counts enter PersonDays only.
+  function: lsms_library.countries.Nigeria._.nigeria:_hired_cash_whole_group
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w3_group_pay
+  raw_variables: [sa2q1d, sa2q1g, sa2q1j, sa2q1e, sa2q1h, sa2q1k,
+                  sa2q3, sa2q6, sa2q9, sa2q4, sa2q7, sa2q10]
+  assumptions:
+    - text: >-
+        The rate covers the group. Some respondents may have quoted a
+        per-worker rate instead. The file cannot identify those respondents.
+      basis: questionnaire
+      evidence: >-
+        Nigeria GHS-Panel 2015-16 post-harvest agriculture questionnaire,
+        section A2, pp. 11 and 15, asks for total daily pay in both blocks.
+  validated_against: >-
+    The released days and daily rates in secta2_harvestw3 reproduce each
+    Wage and sum to 57,305,793 naira before harvest and 28,896,180 at harvest.
+  contents: Nigeria/_/CONTENTS.org, 2015-16 group pay
+  since: '2026-12-26'
+
+Nigeria::plot_inputs::w5-inputs-since-last-phone-call:
+  waves: ['2023-24']
+  columns: [Quantity]
+  rows: {t: '2023Q3'}
+  rule: >-
+    The W5 harvest module A11C2 has two sets of use answers. On plots with
+    the eight m screens the reported quantities likely cover only the time
+    since the last phone interview. Season totals may omit earlier use.
+    Keep the amounts and their own units, adding own and rented traction
+    days as on the ordinary route. Do not add prefills or extrapolate.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_w5_phone_inputs
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w5_inputs_since_last_phone_call
+  raw_variables: [mm_plot, s11c2q1, s11c2q3, s11c2q5, s11c2q11, s11c2q14,
+                  s11c2q19, s11c2q20, s11c2q21, s11c2q1m, s11c2q3m, s11c2q5m,
+                  s11c2q11m, s11c2q14m, s11c2q19m, s11c2q20m, s11c2q21m,
+                  s11c2q2am, s11c2q2bm, s11c2q4am, s11c2q4bm, s11c2q7am,
+                  s11c2q7bm, s11c2q11am, s11c2q11bm, s11c2q9am, s11c2q9bm,
+                  s11c2q16am, s11c2q16bm, s11c2q15m, s11c2q16m]
+  assumptions:
+    - text: The mixed-mode study can shorten the reference period of A11C2.
+      basis: questionnaire
+      evidence: >-
+        W5 Basic Information Document section 5.1 p. 40 names 11C2 and
+        counts from the last completed interview including monthly calls.
+    - text: >-
+        The m screens identify this shorter period. This is an inference
+        despite labels naming 2018/19. The form and manual give no crosswalk.
+      basis: derived-from-data
+      evidence: >-
+        In release v02 the 1,483 plots with these screens are exactly the
+        enrolled plots whose last interview date differs from the planting
+        visit. Two other enrolled plots answered the ordinary screens.
+  validated_against: >-
+    Independent date join on secta1_harvestw5 and secta_harvestw5 (GH #2005)
+    and all 1,514 quantities on 724 plots in secta11c2_harvestw5.
+  contents: Nigeria/_/CONTENTS.org, "2023-24 input use (GH #2435)"
+  since: '2026-12-27'
+
+# GH #2005.  The 2023-24 post-harvest labour block.  Hired days are served as
+# the household gave them; on a plot of the mixed-mode phone study they are
+# counted from the last phone call, except household 189131, plots 1 and 2,
+# whose days are counted from the planting visit.  A value under a name that implies a
+# longer window: the function serves the recorded number and adds this key.
+Nigeria::plot_labor::w5-hired-since-last-phone-call:
+  waves: ['2023-24']
+  columns: [PersonDays, Wage]
+  rows: {t: '2024Q1', source: hired}
+  rule: >-
+    The hired days and pay of this plot are counted from the household's last
+    mixed-mode phone interview, not from the planting visit.  PersonDays is
+    workers x days of a typical worker, summed over men, women and children
+    (sa2bq2 x sa2bq3), and Wage is that times the pay per person per day
+    (sa2bq5), exactly as on the 2024Q1 rows without this key.  What differs is
+    the window: a median of 63.5 days before the interview against 188 days
+    for the other plots.  Hired work between the planting visit and that last
+    call is in no file held here, so for the season these days and this pay
+    are a LOWER BOUND.  Nothing is scaled up.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_w5_hired_labor
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w5_hired_since_last_phone_call
+  raw_variables: [sa2bq1_1, sa2bq1_2, sa2bq1_3, sa2bq2_1, sa2bq2_2, sa2bq2_3,
+                  sa2bq3_1, sa2bq3_2, sa2bq3_3, sa2bq5_1, sa2bq5_2, sa2bq5_3,
+                  mm_plot, last_interview_plot, ppVisitDate, ppVisitDate2]
+  assumptions:
+    - text: >-
+        sa2bq3 is the days of ONE typical worker over the whole window, so
+        workers x days is the plot's hired person-days
+      basis: questionnaire
+      evidence: >-
+        ghs_panel_w5_ph_agriculture_questionnaire.pdf p. 8, A2b Q3: "Since
+        [PP/MM INTERVIEW DATE], how many days did a typical hired [PERSON
+        TYPE] work on [PLOT]?"; ghs_panel_w5_ph_interviewer_manual.pdf p. 89,
+        Q3: "ONE (typical) PERSON ONLY, not the total"
+    - text: >-
+        the plots counted from the last phone interview are those with
+        mm_plot = 1 whose last_interview_plot is not the household's planting
+        visit (ppVisitDate, ppVisitDate2 in secta_harvestw5).  mm_plot = 1
+        alone also takes in household 189131, plots 1 and 2, whose date is
+        the planting visit
+      basis: questionnaire
+      evidence: >-
+        The Basic Information Document, section 5.1: for the targeted
+        households the reference period of A2a, A2b and 11C2 is "the last
+        completed interview (including the monthly phone calls ...)".  The
+        plot roster's own labels: mm_plot "WAS THIS PLOT COVERED IN THE MM
+        STUDY", last_interview_plot "LAST INTERVIEW DATE DEPENDING ON MM PLOTS
+        OR NOT".  The 710 dates run from 14 October to 21 December 2023; every
+        one of the 2,722 plots with mm_plot = 2 has the planting-visit date.
+        Why the form showed that date for household 189131 is not recorded.
+  validated_against: >-
+    No recorded day count exceeds its plot's window (3,434 plots).
+  contents: Nigeria/_/CONTENTS.org, "2023-24 hired labour (GH #2005)"
+  since: '2026-12-24'
+
+# NOT SERVED: the family answers of the same visit.  `rows: 0` names them on
+# every read; derivation_inputs returns them.
+Nigeria::plot_labor::w5-family-days-per-week:
+  waves: ['2023-24']
+  columns: [PersonDays]
+  rows: 0
+  rule: >-
+    2024Q1 has no source='family' row.  The post-harvest form asks each member
+    how many days PER WEEK (sa2aq2) and how many hours per day (sa2aq3) they
+    typically worked on the plot, and no released labour file gives the
+    number of weeks.  So there is no total of days to serve, and the weekly
+    figure is not put in PersonDays.  A missing family row in 2024Q1 is work
+    not served, never zero work: a plot total of this round is hired labour
+    alone.
+  function: lsms_library.countries.Nigeria._.nigeria:inputs_w5_family_days_per_week
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w5_family_days_per_week
+  raw_variables: [indiv, sa2aq1, sa2aq2, sa2aq3]
+  assumptions:
+    - text: sa2aq2 is days per week, not days in the period
+      basis: questionnaire
+      evidence: >-
+        ghs_panel_w5_ph_agriculture_questionnaire.pdf p. 7, A2a Q2: "Since
+        [PP/MM INTERVIEW DATE], how many days per week has [NAME] worked ...
+        typically on [PLOT]?"; the manual, p. 88, "typical number of days per
+        week".  All 14,005 answers lie in 1-7.  The column's heading on the
+        form, "DAYS (TOTAL)", contradicts the question.
+  contents: Nigeria/_/CONTENTS.org, "2023-24 hired labour (GH #2005)"
+  since: '2026-12-24'
+
+Nigeria::plot_inputs::seed-named-crop-blank-code:
+  waves: ['2010-11']
+  columns: [crop]
+  rows: {t: '2010Q3', input: Seed}
+  rule: >-
+    A 2010-11 seed line whose crop code (s11eq2) is blank is served with crop = 'Other Crop',
+    the label of code 9999 "OTHER (SPECIFY)", where the line names its crop (s11eq1) and says
+    that seed was used (s11eq3 = 1). Its recorded quantities are served unchanged. Other
+    blank-code lines are not served.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_seed_named_crop
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_seed_named_crop
+  raw_variables: [s11eq1, s11eq2, s11eq3, s11eq6a, s11eq6b, s11eq10a, s11eq10b, s11eq14]
+  assumptions:
+    - text: >-
+        A named crop with no code is a crop the printed list lacks. The three names are TICK TREE,
+        MALAINA and TEAK TREE; the list has no timber tree.
+      basis: modelling-choice
+      evidence: Maintainer's decision on GH #2374, 2026-12-23.
+  validated_against: >-
+    Nine lines of sect11e_plantingw1.dta have a blank code. Three name a crop and record
+    seedlings. The other six answer no question; two of them carry a name, RAFFIA PALM and
+    FALLOW LAND.
+  contents: Nigeria/_/CONTENTS.org, 2023-24 calls "other (specify)" 9996 (GH #2374)
+  since: '2026-12-23'
+
+# GH #2373 (rulings 2026-12-23).  plot_inputs, W1-W3 fertilizer: one type answer
+# and one amount per acquisition channel (nigeria.FERT_LONG_SOURCES).
+Nigeria::plot_inputs::w2-free-fertilizer-hundredths:
+  waves: ['2012-13']
+  columns: [Quantity]
+  rows: {t: '2012Q3'}
+  rule: >-
+    2012-13's free fertilizer amount (s11dq8, Q8 "what was the quantity of
+    free fertilizer you used on [plot]?", asked in kilograms) is divided by
+    100.  The served row is one per (plot, type), so a row whose Quantity
+    takes a corrected free amount carries the key, whether it is the whole
+    Quantity or is summed with a left-over amount or a purchase; a row of the
+    same plot under another type does not.  Quantity_purchased is unchanged,
+    since a free amount is not a purchase.  The rule applies to every line:
+    household 310087 plot 1 ("COW DUNG ==>ONE TONE", 100 recorded) is served
+    1 kg.  A positive answer that is not a multiple of 100 stops the build.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_w2_free_fertilizer_kg
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_w2_free_fertilizer_hundredths
+  raw_variables: [hhid, plotid, s11dq7, s11dq8, s11dq3, s11dq4, s11dq15, s11dq16,
+                  s11dq27, s11dq28]
+  assumptions:
+    - text: >-
+        s11dq8 records hundredths of a kilogram, so the answer / 100 is the
+        kilograms the form asks for.  No document says so.  The file shows it:
+        all 52 positive answers are multiples of 100 (against 7-65% on this
+        file's other three channels and 38% / 20% on the free channel of W1 /
+        W3), 20 are 5,000, and divided by 100 the median is 50 kg, one bag (W1
+        72.5, W3 25; the mode is 50 kg in all three).  Per hectare of the plot,
+        the free NPK and urea answers are 12,883 kg at the median as recorded
+        and 128.8 after the rule, against 127.5 for W1's free fertilizer, 94.6
+        for W3's and 244.6 for W2's first purchase.  Household 150019 plot 1
+        records 4,300 kg of left-over composite manure beside 430,000 of free
+        composite manure, the same digits.
+      basis: modelling-choice
+      evidence: >-
+        Ruling of the maintainer, 2026-12-23, relayed by the coordinator (GH
+        #2373); measured in Nigeria/_/CONTENTS.org, "2012-13 free fertilizer is
+        read in hundredths of a kilogram".  The tree-crop harvest of the same
+        PP visit (sect11g_plantingw2 s11gq8a) shows the same pattern and is not
+        read by the library.
+  validated_against: >-
+    A cold build of plot_inputs: the key sits on exactly the 2012Q3 rows whose
+    Quantity includes a positive free amount (52 lines, each typed), and each
+    such row's Quantity is the sum of its type's channels on the line with the
+    free amount / 100, as derivation_inputs returns them.
+  contents: Nigeria/_/CONTENTS.org, "2012-13 free fertilizer is read in hundredths of a kilogram"
+  since: '2026-12-23'
+
+Nigeria::plot_inputs::fertilizer-payment-sum:
+  waves: ['2010-11', '2012-13', '2015-16']
+  columns: [Value_purchased]
+  rows: {t: ['2010Q3', '2012Q3', '2015Q3']}
+  rule: >-
+    When both commercial sources report the same fertilizer type on a
+    plot, add their recorded payments in naira. A zero is an answer.
+    Leave the total blank if either bill is missing. The key marks
+    completed sums only. The inputs include the incomplete pairs too.
+    Transport, financing and W3's separate e-wallet purchase are excluded.
+  function: lsms_library.countries.Nigeria._.nigeria:derive_fertilizer_payment_sum
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_fertilizer_payment_sum
+  raw_variables:
+    - 2010-11 hhid, plotid, s11dq14, s11dq15, s11dq18, s11dq25, s11dq26, s11dq29
+    - 2012-13 hhid, plotid, s11dq15, s11dq16, s11dq19, s11dq27, s11dq28, s11dq29
+    - 2015-16 hhid, plotid, s11dq15, s11dq16a, s11dq16b, s11dq19, s11dq27, s11dq28a, s11dq28b, s11dq29
+  assumptions:
+    - text: >-
+        Q29 is the second fertilizer purchase value even in W1, where the
+        variable label mentions seed transport. The commercial purchase
+        questions refer to distinct sources.
+      basis: questionnaire
+      evidence: >-
+        Agriculture Section 11D, W1 planting form pp. 17–18 (transport at
+        Q27), W2 planting pp. 20–22 and W3 harvest pp. 24–26. W3 Q12
+        and Q24 exclude the e-wallet subsidy. Maintainer ruling on
+        2026-12-27 (GH #2390).
+  validated_against: >-
+    Both payment answers on the matching source rows in the three files.
+  contents: Nigeria/_/CONTENTS.org, "Fertilizer purchases (GH #2390)"
+  since: '2026-12-27'
+
+Nigeria::plot_inputs::fertilizer-untyped-not-served:
+  waves: ['2010-11', '2012-13', '2015-16']
+  columns: [Quantity, Quantity_purchased, Purchased, Unit_purchased, Value_purchased]
+  rows: 0
+  rule: >-
+    A DELETION.  A positive fertilizer amount whose channel has no type
+    answer is not served. The line does not identify the input.
+    There are 10 lines in 2010-11, 5 in 2012-13 and 3 in 2015-16, including
+    one e-wallet purchase (GH #2390).  fert_rows_long_typed warns with
+    each one named (FertilizerChannelWarning), and derivation_inputs returns
+    them, by the build's own predicate.
+  function: lsms_library.countries.Nigeria._.nigeria:fert_rows_long_typed
+  inputs: lsms_library.countries.Nigeria._.nigeria:inputs_fertilizer_untyped_not_served
+  raw_variables:
+    - 2010-11 sect11d_plantingw1 hhid, plotid and type/amount s11dq3/s11dq4, s11dq7/s11dq8, s11dq14/s11dq15, s11dq25/s11dq26
+    - 2012-13 sect11d_plantingw2 hhid, plotid and type/amount s11dq3/s11dq4, s11dq7/s11dq8, s11dq15/s11dq16, s11dq27/s11dq28
+    - 2015-16 secta11d_harvestw3 hhid, plotid and type/amount s11dq3/s11dq4a, sect11dq7/sect11dq8a, s11dq15/s11dq16a, s11dq27/s11dq28a, s11dq5b/s11dq5c1
+  assumptions:
+    - text: >-
+        an amount whose type is not recorded is kept out rather than served
+        under a guessed input.  The 12 ordinary purchases cost 80-160 naira
+        per kg, the price of NPK and urea in these waves, so most are probably
+        inorganic fertilizer, but the line does not say which, and the
+        nitrogen share depends on it.
+      basis: modelling-choice
+      evidence: >-
+        Rulings of the maintainer on 2026-12-23 (GH #2373, 17 ordinary
+        lines) and 2026-12-27 (GH #2390, one e-wallet line). See
+        Nigeria/_/CONTENTS.org, "Amounts with no type answer" and
+        "Fertilizer purchases".
+  validated_against: >-
+    The lines derivation_inputs returns are the lines the build's warning
+    counts: 10 / 5 / 3 by wave.
+  contents: Nigeria/_/CONTENTS.org, "Amounts with no type answer"
+  since: '2026-12-23'
+
+Nigeria::labor::w3-annual-employer:
+  waves: ['2015-16']
+  columns: [EmploymentStatus]
+  rows: {t: '2016Q1', job: annual, EmployerTypeCode: 9}
+  rule: >-
+    On a W3 harvest annual job with Q42 Yes, Q48 code 9 and a recorded
+    Q43b occupation, infer religious-organization employment for religion
+    professionals and associate professionals (2460 or 3470). Otherwise
+    infer self-employment on this disputed code. Keep the recorded Q49
+    amount and period in Earnings or NonEmployeePay accordingly.
+  function: lsms_library.countries.Nigeria._.nigeria_employee_pay:derive_w3_annual_status
+  inputs: lsms_library.countries.Nigeria._.nigeria_employee_pay:inputs_w3_annual_status
+  raw_variables: [s3q42, s3q43b, s3q48, s3q49a, s3q49b]
+  assumptions:
+    - text: >-
+        Annual Q48 prints self-employed at 9. The interviewer manual
+        explicitly includes own-business work at this question.
+      basis: questionnaire
+      evidence: >-
+        PH_W3_Household_Quest.pdf p. 25 and the Nigeria GHS-Panel Wave 3
+        post-harvest interviewer manual p. 53.
+    - text: >-
+        The annual file labels 9 a religious organization, as on the
+        weekly employer lists. Q43b identifies religious occupations.
+      basis: variable-label
+      evidence: sect3_harvestw3.dta value labels for s3q48 and s3q43b.
+    - text: >-
+        Use the religious occupation group to select the release reading
+        for these jobs and the printed form for the others. An occupation
+        does not prove the worker's relationship to the employer. Neither
+        a positive nor a zero payment determines the inference.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer decision on GH #2275, 2026-12-28, after comparing
+        earlier jobs and the enterprise section with the two lists.
+  validated_against: >-
+    One of the eleven jobs has the religious occupation and three earlier
+    paid religious jobs in that occupation. The other ten have own-account
+    work or household enterprise ownership evidence. Each group reports one
+    zero. Only the annual occupation and employer answers drive the split.
+  contents: Nigeria/_/CONTENTS.org, "W3 harvest annual job"
+  since: '2026-12-28'
+
+Nigeria::plantings::no-dry-planting-line:
+  waves: ['2011Q1', '2013Q1']
+  rows: 0
+  rule: >-
+    A deletion. A1 is a plot form. Keep each dry-season planting slot with
+    a crop code, area, unit, method or a Yes to its planting question. There
+    are 5,835 plots in 2011Q1 and 5,751 in 2013Q1 without such a slot.
+    Recover the two screen answers and numeric planting items for these
+    plots at form grain. An unanswered screen stays missing.
+  function: lsms_library.countries.Nigeria._.plantings:dry_forms_without_plantings
+  inputs: lsms_library.countries.Nigeria._.plantings:inputs_dry_forms_without_plantings
+  raw_variables:
+    - secta1_harvestw1 and secta1_harvestw2 hhid, plotid, sa1q26, sa1q27, sa1q28a, sa1q28b, sa1q32, sa1q33, sa1q34a, sa1q34b, sa1q38a through sa1q38e
+    - secta1_harvestw1 sa1q29a, sa1q35a
+    - secta1_harvestw2 sa1q29, sa1q35
+  assumptions:
+    - text: >-
+        An A1 plot without an affirmative answer or a dry-season crop
+        detail supplies no planting line. The retained set includes all
+        Yes answers and all crop details even where the first screen says
+        No or is blank.
+      basis: modelling-choice
+      evidence: >-
+        W1 and W2 harvest agriculture forms, Section A1 Q26–38. Of the
+        omitted forms, 11,400 say No at Q26 and 186 have no answer.
+        None answers Q32.
+  contents: 'Nigeria/_/CONTENTS.org, "Planting lines from both visits (GH #2575)"'
+  since: '2026-12-28'

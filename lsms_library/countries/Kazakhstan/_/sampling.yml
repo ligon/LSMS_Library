@@ -1,0 +1,13 @@
+Sampling:
+  '1996':
+    served_strata:
+      holds: absent
+      source_type: derived-from-data
+      confidence: high
+      locator: >-
+        The sample block in 1996/_/data_info.yml reads rn, loc_nr,
+        type_loc and oblast from KZ96SMP_PUF.dta. None of the 1,996
+        sample rows carries a stratum.
+      note: >-
+        Rural combines small towns with urban locations. The three
+        design strata are documented separately in CONTENTS.org.

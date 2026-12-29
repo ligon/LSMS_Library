@@ -19,6 +19,8 @@ CS_24, ihps24_refreshed, _melt_interview_dates = _leaf.load_bindings(
 ihs_component, ihps_component = _leaf.load_bindings(
     _COUNTRY_FORMATTERS / 'malawi_sample_component.py',
     callables=('ihs_component', 'ihps_component'))
+with_food_date = _leaf.load_callable(
+    _COUNTRY_FORMATTERS / '_malawi_interview_dates.py', 'with_food_date')
 experienced_shocks = _leaf.load_callable(
     _COUNTRY_FORMATTERS / 'malawi_shocks.py', 'experienced_shocks')
 
@@ -145,24 +147,6 @@ def housing(df):
     return df.loc[~copy].drop(columns=helpers)
 
 
-# GH #1577 (ruling @ligon 2026-12-12, "regularize spellings of strata"): one
-# stratum, one spelling.  The Panel cover labels the six IHPS design strata
-# 'North_Urban' ...; 2013-14's cover, served since GH #1577 ruling A, labels
-# them 'North - Urban' ....  Each of the 51 retained EAs carries one label in
-# each cover, and the two agree one to one (pool run mwa-measure-1,
-# 2026-12-12: 3 / 3 / 6 / 15 / 6 / 18 EAs, every pair on the diagonal).  A
-# wave-local fold, not a country `strata` table, so no district label of any
-# wave can move.
-IHPS_2024_STRATUM_SPELLING = {
-    'North_Urban': 'North - Urban',
-    'North_Rural': 'North - Rural',
-    'Center_Urban': 'Center - Urban',
-    'Center_Rural': 'Center - Rural',
-    'South_Urban': 'South - Urban',
-    'South_Rural': 'South - Rural',
-}
-
-
 class IhpsStratumSpellingError(Exception):
     """A Panel cover `strata` label outside the six (GH #1577).
 
@@ -172,17 +156,28 @@ class IhpsStratumSpellingError(Exception):
     """
 
 
-def ihps_stratum_spelling(row):
-    """The Panel cover's `strata` label in 2013-14's spelling; refuse any other."""
+def ihps_strata(row):
+    """Validate the two parts of a Panel label before the GH #1577 lookup.
+
+    Wave.column_mapping runs this formatter before the categorical table.
+    An unrecognised label would otherwise pass through unchanged.
+    """
     label = row.iloc[0]
     if pd.isna(label):
         return pd.NA
-    try:
-        return IHPS_2024_STRATUM_SPELLING[str(label)]
-    except KeyError:
+    region, _, residence = str(label).partition('_')
+    if region not in ('North', 'Center', 'South') or residence not in ('Urban', 'Rural'):
         raise IhpsStratumSpellingError(
             f'Malawi 2024-25 sample: Panel cover strata label {label!r} is not '
-            'one of the six IHPS design strata (GH #1577)') from None
+            'one of the six IHPS design strata (GH #1577)')
+    return label
+
+
+def strata(row):
+    """The IHS6 field reads district. Only the Panel override reads strata."""
+    if row.index[0] == 'district':
+        return row.iloc[0]
+    return ihps_strata(row)
 
 
 def sample(df):
@@ -226,8 +221,13 @@ def interview_date(df):
     if not dates.reindex(list(refreshed)).reset_index(drop=True).equals(
             dates.reindex(targets).reset_index(drop=True)):
         raise ValueError('Malawi 2024-25 interview_date: IHS6 and IHPS refresh dates disagree')
+    if 'food_date' in df:
+        food = pd.Series(df['food_date'].astype('string').fillna('').array, index=ids)
+        if food.reindex(list(refreshed)).tolist() != food.reindex(targets).tolist():
+            raise ValueError('Malawi 2024-25 interview_date: IHS6 and IHPS refresh food dates disagree')
 
-    return _melt_interview_dates(df[~ids.isin(refreshed)])
+    return with_food_date(df[~ids.isin(refreshed)], _melt_interview_dates, '2024-25',
+                          format='%Y-%m-%dT%H:%M:%S', sentinels=('##N/A##',))
 
 
 def panel_ids(df):
@@ -285,3 +285,55 @@ def household_roster(df):
         raise ValueError('Malawi 2024-25 refresh and IHS6 rosters disagree on '
                          'roster answers within their shared interviews')
     return df.loc[~copy].drop(columns=cover)
+
+
+# --- consumption (GH #2212 stage 2) --------------------------------------
+# The producer's own household consumption aggregates, served as released.
+# Each series: (Component, Basis, Period, Prices, PriceBase).  Where each
+# convention comes from is in _CONSUMPTION_EVIDENCE; tests/
+# test_consumption_stage2.py checks the identities on the file.  The numbers the
+# checks gave are in ../../_/CONTENTS.org.
+from lsms_library.consumption import melt_aggregates as _melt_aggregates  # noqa: E402
+
+_CONSUMPTION = {
+    'series': {
+        'expagg': ('total', 'household', 'year', 'nominal', None),
+        'rexpagg': ('total', 'household', 'year', 'spatially and temporally adjusted', 'July 2024'),
+        'exp_cat01': ('food', 'household', 'year', 'nominal', None),
+        'rexp_cat01': ('food', 'household', 'year', 'spatially and temporally adjusted', 'July 2024'),
+    },
+    'household_size': 'hhsize',
+}
+
+_CONSUMPTION_EVIDENCE = {
+    'expagg': {
+        'Basis, Period, Prices': ('variable-label', 'Total nominal annual consumption per household'),
+    },
+    'rexpagg': {
+        'Basis, Period': ('variable-label', 'Total real annual consumption per household'),
+        'Prices': ('derived-from-data',
+             'rexpagg = expagg / (price_indexL / 100) exactly; the index is '
+             'labelled spatial and temporal'),
+        'PriceBase': ('variable-label',
+             'rexp_cat01: Food/Bev, real(July 2024 price) annual consumption; '
+             'price_indexL: Combined spatial-temporal price index (IHS6 '
+             'weights)'),
+    },
+    'exp_cat01': {
+        'Period, Prices': ('variable-label', 'Food/Bev, nominal annual consumption'),
+        'Basis': ('inequality',
+             'exp_cat01 <= expagg for every household. The twelve groups miss '
+             'the total by more than 0.01% for 405 households (maximum 11.2%)'),
+    },
+    'rexp_cat01': {
+        'Basis': ('inequality', 'rexp_cat01 <= rexpagg for every household'),
+        'Period, PriceBase': ('variable-label', 'Food/Bev, real(July 2024 price) annual consumption'),
+        'Prices': ('derived-from-data',
+             'rexp_cat01 = exp_cat01 / (price_indexL / 100) exactly'),
+    },
+}
+
+
+def consumption(df):
+    """The wave's released consumption aggregates, one row per household and series."""
+    return _melt_aggregates(df, **_CONSUMPTION)

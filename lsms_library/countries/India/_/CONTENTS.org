@@ -253,13 +253,45 @@ corpus.  It attests an actual description of this study's design.
 Each of these is a gap in the record, established by the search documented
 above.  None should be filled by inspecting the =.dta= files.
 
+* 1997-98 household and village stratum dictionaries (GH #1577)
+
+In =HHLIST.DTA=, =stratum= is stored as a numeric Stata float with
+four attached labels. The library uses this household dictionary.
+The =strata= table in =_/categorical_mapping.org= trims one leading
+space from the 1,034 Bihar labels. All four groups remain distinct.
+The =sample= hook in =1997-98/_/1997-98.py= applies the same table
+during the build so that direct wave reads, Country and Feature agree
+on the spelling. The filename matters here. The wave loader recognises
+both =1997-98.py= and =mapping.py= as formatter modules, but would also
+list =mapping= as a table if that filename were used. The existing
+=Wave.mapping= property returns a dictionary of mappings and formatters.
+The design figures above and the household file differ as follows.
+
+| Household label | Villages | Design households | File households |
+|-----------------+----------+-------------------+-----------------|
+| B-qual          |       12 |               360 |             360 |
+| UP-qual         |       18 |               540 |             542 |
+| B-other         |       45 |               675 |             674 |
+| UP-other        |       45 |               675 |             675 |
+| Total           |      120 |             2,250 |           2,251 |
+
+All 2,251 households link by numeric =village= to the 120 =PSULIST.DTA=
+rows and agree on numeric =stratum=. When comparing identifiers, note
+that =sample.v= preserves the trailing =.0= of the float-valued field.
+The village dictionary calls code 1
+“Phase I” and code 2 “Phase II” even though both household groups
+belong to the qualitative sample. It supplies no labels for codes 3
+and 4, covering 90 villages and 1,349 households. Agreement of codes
+does not establish agreement of these dictionaries or resolve the
+possible village substitution discussed below.
+
 * sample.Rural — NOT available (2026-07-12, #602)
 
 =sample= carries no =Rural= (urban/rural) column, deliberately.
 
 It previously did, derived from =stratum= via a float-keyed mapping
-(=1.0: Urban ... 4.0: Rural=).  Raw =stratum= is a *string* column, so that
-mapping never matched a single row and the raw stratum label leaked into
+(=1.0: Urban ... 4.0: Rural=).  The reader had already decoded =stratum=
+to strings. The mapping never matched a single row and the label leaked into
 =Rural= for **100% of households** (='UP-other'=, =' B-other'= (leading
 space), ='UP-qual'=, =' B-qual'=) — see GH #602.
 
@@ -354,3 +386,12 @@ The wave's =data_info.yml= reads =village= from =HHLIST.DTA= for =sample=,
 =individual_education=. Check their agreement and the village modules
 before applying any recode. This document review establishes no lost
 join and changes no key, sampling weight or stratum.
+
+* District text in the 1997-98 village list (GH #2601)
+
+The 25 district codes in =PSULIST.DTA= have eight-byte value-label slots.
+The sampling description above supplies Jehanabad, Allahabad and
+Gorakhpur. Their clipped labels cover 3, 6 and 6 villages respectively.
+=District= expands only those three labels. Vaishali is complete at
+eight letters. This comparison uses the survey-era district names
+and provides no cross-file village link (GH #2045).

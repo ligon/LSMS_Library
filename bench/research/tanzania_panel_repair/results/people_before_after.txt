@@ -1,0 +1,18 @@
+       from       to base next served: links/none shared/no person file     base other head next served     head other
+0   2008-09  2010-11                                       3077 / 0 / 0      0 / 0 / 0     3077 / 0 / 0      0 / 0 / 0
+1   2008-09  2012-13                                         76 / 0 / 0   2904 / 0 / 0       76 / 0 / 0   2893 / 3 / 0
+2   2008-09  2014-15                                          2 / 0 / 0    457 / 0 / 0        2 / 0 / 0    444 / 0 / 0
+3   2008-09  2019-20                                          0 / 0 / 0  431 / 0 / 431        0 / 0 / 0  419 / 0 / 419
+4   2010-11  2012-13                                      2904 / 15 / 0      0 / 0 / 0     2893 / 1 / 0      0 / 0 / 0
+5   2010-11  2014-15                                         13 / 1 / 0    434 / 9 / 0       12 / 0 / 0    422 / 0 / 0
+6   2010-11  2019-20                                          0 / 0 / 0  421 / 0 / 421        0 / 0 / 0  409 / 0 / 409
+7   2012-13  2014-15                                       556 / 70 / 0      0 / 0 / 0      502 / 0 / 0      0 / 0 / 0
+8   2012-13  2019-20                                          0 / 0 / 0  483 / 0 / 483        0 / 0 / 0  470 / 0 / 470
+9   2012-13  2020-21                                          0 / 0 / 0    32 / 0 / 32        0 / 0 / 0      0 / 0 / 0
+10  2014-15  2019-20                                        907 / 0 / 0      0 / 0 / 0      907 / 0 / 0      0 / 0 / 0
+11  2014-15  2020-21                                       3042 / 1 / 0      0 / 0 / 0     3042 / 0 / 0      0 / 0 / 0
+links gone: next served {'share a person': 0, 'share nobody / not checkable': 86} other {'share a person': 30, 'share nobody / not checkable': 94}
+links new: next served {'share a person': 20, 'share nobody / not checkable': 0} other {'share a person': 0, 'share nobody / not checkable': 19}
+next-served links sharing nobody at head [((('2010-11', '0701008005002401'), ('2012-13', '0771-001')), (0, True))]
+right next-served links gone []
+right other links gone by pair Counter({('2008-09', '2012-13'): 14, ('2008-09', '2014-15'): 13, ('2010-11', '2014-15'): 3})

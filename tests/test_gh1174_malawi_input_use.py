@@ -162,10 +162,12 @@ def test_every_excluded_seed_line_has_no_seed_amount(wave):
     from lsms_library.local_tools import get_dataframe
     pi = Country('Malawi').plot_inputs().reset_index()
     all_seed = pi[pi['t'].astype(str).eq(wave) & pi['input'].astype(str).eq('Seed')]
-    # The H acquisition carrier adds separate Seed rows with a field-qualified
-    # H coordinate.  This Module G deletion oracle must account for G lines only.
-    acquired = all_seed['Carrier_role'].eq('reported_H_component').fillna(False)
-    assert acquired.any()
+    # Module H purchases and Module E coupon purchases (#2395) are separate Seed rows,
+    # with a field-qualified coordinate.  This Module G deletion oracle must account
+    # for G lines only.
+    roles = {'reported_H_component', 'reported_E_coupon_purchase'}
+    acquired = all_seed['Carrier_role'].isin(roles)
+    assert set(all_seed.loc[acquired, 'Carrier_role']) == roles
     assert all_seed.loc[~acquired, 'Carrier_role'].isna().all()
     assert all_seed.loc[acquired, 'input_obs'].astype(str).str.contains('/field:', regex=False).all()
     seed = all_seed.loc[~acquired]
@@ -209,13 +211,18 @@ def test_the_deletion_is_registered_and_resolves():
     assert callable(record.resolve('inputs'))
 
 
-def test_the_deletion_covers_every_wave_plot_inputs_is_built_for(malawi):
-    """A wave that builds plot_inputs and is missing here deletes its lines unregistered,
-    and derivation_inputs refuses the wave: nothing else would notice."""
+def test_the_deletion_covers_every_wave_with_module_g_seed_amounts(malawi):
+    """The deletion rule is specific to Module G. IHS2 records seed payments
+    and use answers. It has no planted seed amounts on this table."""
     from lsms_library.derivations import derivation_records
     built = sorted(p.parent.parent.name for p in MALAWI.glob('*/_/plot_inputs.py'))
-    assert sorted(derivation_records('Malawi')[DELETION]['waves']) == built
-    legacy = [wave for wave in built if wave != '2024-25']
+    assert built == ['2004-05', *sorted(_G_SOURCES), '2024-25']
+    ihs2 = (MALAWI / '2004-05' / '_' / 'plot_inputs.py').read_text()
+    assert 'sec_o.dta' in ihs2 and 'sec_r.dta' in ihs2
+    assert '_seed_block' not in ihs2 and 'ag_mod_g' not in ihs2
+    g_waves = built[1:]
+    assert sorted(derivation_records('Malawi')[DELETION]['waves']) == g_waves
+    legacy = [wave for wave in g_waves if wave != '2024-25']
     assert sorted(malawi._SEED_LINE_SOURCES) == sorted(_G_SOURCES) == legacy
     # Modern replay uses its actual owned wave producer, not the legacy loader.
     assert '2024-25' in built
@@ -274,5 +281,10 @@ def test_the_registered_inputs_are_the_excluded_lines(wave):
     for rel, _ in _G_SOURCES[wave]:
         g = get_dataframe(str(MALAWI / rel), convert_categoricals=False)
         keep = ~g.duplicated().to_numpy() if wave == '2010-11' else np.ones(len(g), dtype=bool)
+        # A line whose ag_g04a is a code decoded at the read (GH #2161, 2026-12-21)
+        # leaves no served row either, but the registered inputs read natively
+        # and do not list it: the decode reports it (missing_code_reports).
+        native = get_dataframe(str(MALAWI / rel), convert_categoricals=False, missing_codes=False)
+        keep &= ~(g['ag_g04a'].isna() & native['ag_g04a'].notna()).to_numpy()
         expected |= {(rel, int(p)) for p in np.arange(len(g))[keep]} - held
     assert _lines(obs) == expected

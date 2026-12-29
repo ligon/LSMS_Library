@@ -12,6 +12,8 @@ roster, one row per input-type the household was asked about.  Columns:
   s16bq03a / s16bq03b   quantity used + native unit
   s16bq05 / s16bq07a / s16bq07b   gift flag + quantity + own unit
   s16bq08 / s16bq09a / s16bq09b   purchase flag + quantity + own unit
+  s16bq09c  "16B.09c. Montant (CFA)", the amount paid for the quantity bought:
+            Value_purchased (GH #2214, Niger's ruling U11), as recorded
 
 ENCODING: loaded with the DEFAULT (utf-8) encoding so the accented French
 input / unit labels match the harmonize_input / u / harmonize_seed_crop keys.
@@ -32,6 +34,7 @@ from lsms_library.ehcvm import served_unit_labels
 from lsms_library._parcel_operand import attach_wave, capture_wave
 from lsms_library.local_tools import (get_dataframe, to_parquet,
                                        get_categorical_mapping)
+from lsms_library.s16b_corrections import correct_s16b, stamp_s16b
 from burkina_faso import (ehcvm_i, ehcvm_s16a_plot_inputs,
                           ehcvm_plot_inputs_with_parcels)
 
@@ -80,7 +83,8 @@ def _finish_plot_inputs(df, t):
     """Coerce numerics, fill the CROP_NA / UNIT_NA sentinels so the index
     is fully non-null, drop rows with no input identity, build
     (t, i, input, crop, u)."""
-    for col in ['Quantity', 'Quantity_purchased', 'Quantity_received_as_gift']:
+    for col in ['Quantity', 'Quantity_purchased', 'Quantity_received_as_gift',
+                'Value_purchased']:
         if col not in df.columns:
             df[col] = pd.NA
         df[col] = pd.to_numeric(df[col], errors='coerce').astype('Float64')
@@ -101,7 +105,7 @@ def _finish_plot_inputs(df, t):
     df = df[df['input'].notna()]
     keep = ['t', 'i', 'input', 'crop', 'u',
             'Quantity', 'Purchased', 'Quantity_purchased', 'Unit_purchased',
-            'Received_as_gift', 'Quantity_received_as_gift',
+            'Value_purchased', 'Received_as_gift', 'Quantity_received_as_gift',
             'Unit_received_as_gift']
     df = df[[c for c in keep if c in df.columns]]
     df = df.set_index(['t', 'i', 'input', 'crop', 'u'])
@@ -110,6 +114,8 @@ def _finish_plot_inputs(df, t):
 
 src = get_dataframe('../Data/s16b_me_bfa2018.dta', convert_categoricals=True)
 srcn = get_dataframe('../Data/s16b_me_bfa2018.dta', convert_categoricals=False)
+# GH #2214. Check the reviewed source lines before mapping units.
+srcn, src, reviewed = correct_s16b(srcn, src, country='Burkina_Faso', wave='2018-19')
 
 input_map, unit_map, seed_crop_map = _input_maps()
 
@@ -134,6 +140,8 @@ df = pd.DataFrame({
     'Purchased':          purchased.values,
     'Quantity_purchased': pd.to_numeric(srcn['s16bq09a'], errors='coerce').values,
     'Unit_purchased':     _unit_labels(src['s16bq09b'], unit_map).values,
+    # GH #2214: the amount paid, CFA, as recorded (monetary; currency._DEFAULT_MONETARY).
+    'Value_purchased':    pd.to_numeric(srcn['s16bq09c'], errors='coerce').values,
     'Received_as_gift':    received_as_gift.values,
     'Quantity_received_as_gift': pd.to_numeric(srcn['s16bq07a'], errors='coerce').values,
     'Unit_received_as_gift': _unit_labels(src['s16bq07b'], unit_map).values,
@@ -161,6 +169,7 @@ with capture_wave('../Data/s16a_me_bfa2018.dta', country='Burkina_Faso',
     parcel_source = get_dataframe('../Data/s16a_me_bfa2018.dta', convert_categoricals=False)
 parcels = ehcvm_s16a_plot_inputs(parcel_source, '2018-19')
 df = ehcvm_plot_inputs_with_parcels(df, parcels)
+df = stamp_s16b(df, reviewed, country='Burkina_Faso', wave='2018-19')
 attach_wave(df, source_evidence, country='Burkina_Faso',
             wave='2018-19', table='plot_inputs')
 to_parquet(df, 'plot_inputs.parquet')

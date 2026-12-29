@@ -3,11 +3,11 @@
 
 Each wave's ``Ethiopia/<wave>/_/plot_inputs.py`` produces a parquet with
 index ``(t, i, plot_id, input, j)`` and the canonical plot_inputs columns
-(Quantity, u, Purchased, Quantity_purchased, Improved).  This script
-concatenates them across the five ESS waves and applies the cross-wave
-``id_walk`` so the household index uses the panel canonical id scheme (the
-same conversion ``sample()`` receives at API time, keeping the
-``_join_v_from_sample`` join aligned).
+(Quantity, u, Purchased, Quantity_purchased, Value_purchased, Improved,
+Applied, Derivation).  This script concatenates them across the five ESS
+waves and applies the cross-wave ``id_walk`` so the household index uses the
+panel canonical id scheme (the same conversion ``sample()`` receives at API
+time, keeping the ``_join_v_from_sample`` join aligned).
 
 ``id_walk`` is idempotent (it sets ``attrs['id_converted']``), so the
 framework's ``_finalize_result`` will skip re-applying it.  The wave

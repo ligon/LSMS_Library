@@ -1,0 +1,16 @@
+base
+   2008-09 2010-11 {'matched': 3077, 'both_v': 3077, 'changed': 0, 'pairs': 0, 'one_to_one_all': 0, 'one_to_one_changed': 0, 'last_digit': 0, 'oneone_hh': 0}
+   2010-11 2012-13 {'matched': 2893, 'both_v': 2893, 'changed': 588, 'pairs': 82, 'one_to_one_all': 82, 'one_to_one_changed': 82, 'last_digit': 81, 'oneone_hh': 588}
+   2012-13 2014-15 {'matched': 502, 'both_v': 468, 'changed': 58, 'pairs': 12, 'one_to_one_all': 12, 'one_to_one_changed': 12, 'last_digit': 12, 'oneone_hh': 58}
+     changed served ids by format {False: 57, True: 1}
+   2014-15 2019-20 {'matched': 907, 'both_v': 849, 'changed': 849, 'pairs': 300, 'one_to_one_all': 3, 'one_to_one_changed': 3, 'last_digit': 0, 'oneone_hh': 7}
+   2014-15 2020-21 {'matched': 3042, 'both_v': 3042, 'changed': 3042, 'pairs': 429, 'one_to_one_all': 402, 'one_to_one_changed': 402, 'last_digit': 0, 'oneone_hh': 2934}
+   82-pairs: households seen in 2014-15 44 back to round-2 id 44 clusters 12 keep round-3 0 other 0 in clusters 0 | round-3 ids still in 2014-15 6
+head
+   2008-09 2010-11 {'matched': 3077, 'both_v': 3077, 'changed': 0, 'pairs': 0, 'one_to_one_all': 0, 'one_to_one_changed': 0, 'last_digit': 0, 'oneone_hh': 0}
+   2010-11 2012-13 {'matched': 3635, 'both_v': 3635, 'changed': 762, 'pairs': 82, 'one_to_one_all': 82, 'one_to_one_changed': 82, 'last_digit': 81, 'oneone_hh': 762}
+   2012-13 2014-15 {'matched': 725, 'both_v': 671, 'changed': 69, 'pairs': 12, 'one_to_one_all': 7, 'one_to_one_changed': 12, 'last_digit': 12, 'oneone_hh': 69}
+     changed served ids by format {False: 63, True: 6}
+   2014-15 2019-20 {'matched': 906, 'both_v': 848, 'changed': 848, 'pairs': 300, 'one_to_one_all': 3, 'one_to_one_changed': 3, 'last_digit': 0, 'oneone_hh': 7}
+   2014-15 2020-21 {'matched': 3042, 'both_v': 3042, 'changed': 3042, 'pairs': 429, 'one_to_one_all': 402, 'one_to_one_changed': 402, 'last_digit': 0, 'oneone_hh': 2934}
+   82-pairs: households seen in 2014-15 64 back to round-2 id 63 clusters 12 keep round-3 1 other 0 in clusters 0 | round-3 ids still in 2014-15 6

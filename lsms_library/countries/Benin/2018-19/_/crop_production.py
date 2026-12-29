@@ -60,10 +60,25 @@ def _crop_labels(source_labels, crop_map):
 
 
 def _unit_labels(unit_series, unit_map):
-    """Map a harvest-unit column (string labels) through the ``u`` table.
+    """Map a harvest or sale unit column (string labels) through the ``u`` table.
     Unmapped labels pass through unchanged."""
     u = unit_series.astype('string')
     return u.map(lambda x: unit_map.get(x, x) if pd.notna(x) else pd.NA).astype('string')
+
+
+def _sale_units(codes, labels):
+    """Decode the sale answer using both lists in this file (Q2210-11).
+
+    Codes 1–44 have their own sale labels. The other recorded sale codes
+    are in the 100+ list labelled on the harvest question. Use that code
+    list independently of the household's harvest answer.
+    """
+    meanings = {k: v for k, v in labels['s16cq12b'].items() if k >= 100}
+    meanings.update(labels['s16cq16b'])
+    units = codes.map(meanings)
+    if (codes.notna() & units.isna()).any():
+        raise ValueError('Benin 2018-19: unlabelled sale unit in s16cq16b')
+    return units
 
 
 def _crop_conditions(codes):
@@ -106,7 +121,7 @@ def _finish_crop_production(df, t):
     # crop grown / reported on the line).
     df = df[df['crop'].notna()]
     keep = ['t', 'i', 'plot_id', 'crop', 'u', 'condition', 'Quantity',
-            'Quantity_sold', 'Value_sold', 'harvest_month', 'intercropped',
+            'Quantity_sold', 'Unit_sold', 'Value_sold', 'harvest_month', 'intercropped',
             'condition_native']
     df = df[[c for c in keep if c in df.columns]]
     df['condition'] = df['condition'].astype('string')
@@ -120,6 +135,8 @@ def _finish_crop_production(df, t):
 src = get_dataframe('../Data/s16c_me_ben2018.dta', convert_categoricals=True)
 src_codes = get_dataframe('../Data/s16c_me_ben2018.dta', convert_categoricals=False)
 
+sale_units = _sale_units(src_codes['s16cq16b'], get_dataframe(
+    '../Data/s16c_me_ben2018.dta', categories_only=True))
 crop_map = _label_map('harmonize_food')
 unit_map = _label_map('u')
 
@@ -144,6 +161,7 @@ df = pd.DataFrame({
     'condition_native': _crop_condition_labels(src['s16cq12c']).values,
     'Quantity':      src['s16cq12a'].values,
     'Quantity_sold': src['s16cq16a'].values,
+    'Unit_sold':     _unit_labels(sale_units, unit_map).values,
     'Value_sold':    src['s16cq17'].values,
     'intercropped':  intercropped.values,
 })

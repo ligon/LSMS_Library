@@ -7,11 +7,10 @@ Three leaks in the unit axis ``u`` of ``EthiopiaRHS.food_acquired``:
   ``format_id`` is never auto-applied (CLAUDE.md: "format_id is auto-applied to
   idxvars but NOT to myvars").  ``harmonize_unit`` decodes a listed code and
   passes an unlisted one through as the raw float, which was stringified
-  ``'31.0'``.  Four codes are unlisted -- 31, 37, 83, 95 -- and they are
-  unlisted in the SOURCE too: 31 is ``OTHER`` in the 1994a/1994b/1995 value
-  labels, 95 is ``Other`` in 1997's, and 37 / 83 carry no label in any wave's
-  file.  So they are served as integer codes (``'31'``), the table's
-  pass-through convention, and keep the #962 accepted-residual kg rung.
+  ``'31.0'``.  We serve the four unlisted codes as integer strings.
+  Under #2457 we exclude 31 and 95 from weight and median price estimates
+  in the rounds below. Reading 95 as Other in 1994b and 1995 is an
+  inference (#1061). The older #962 treatment still applies to 37 and 83.
 
 * **1994a-1997, missing units.**  A row that carries an item and a quantity or
   value but no unit used to be DROPPED (212 served rows, 492.65 Birr; 214 /
@@ -44,6 +43,7 @@ import pandas as pd
 import pytest
 import yaml
 
+from lsms_library import transformations as T
 from lsms_library.local_tools import df_from_orgfile
 from lsms_library.paths import countries_root
 from lsms_library.transformations import U_UNKNOWN, food_kg_factors
@@ -139,6 +139,39 @@ def test_1989_does_not_decode_through_the_1994_table():
     assert info['food_acquired']['idxvars']['u'] == 'unitcode'
 
 
+def test_other_codes_need_the_food_survey_and_round():
+    df = pd.DataFrame({
+        'country': ['EthiopiaRHS'] * 8 + ['Ethiopia', None],
+        't': ['1994a', '1994b', '1995', '1994b', '1995', '1997',
+              '1989', None, '1997', '1994a'],
+        'u': ['31', '31', '31', '95', '95', '95', '31', '95', '95', '31'],
+    })
+    df.attrs['country'] = 'EthiopiaRHS'  # Explicit country takes precedence.
+    for rows in (df, df.set_index(['country', 't', 'u'])):
+        assert T._food_unit_catch_all_mask(rows).tolist() == [True] * 6 + [False] * 4
+        assert not T._unit_catch_all_mask(rows).any()  # e.g. crop units
+    anonymous = df[['t', 'u']].copy()
+    anonymous.attrs.clear()
+    assert not T._food_unit_catch_all_mask(anonymous).any()
+    anonymous.attrs['country'] = 'EthiopiaRHS'
+    assert not T._food_unit_catch_all_mask(anonymous[['u']]).any()
+
+
+def test_missing_integer_unit_does_not_change_the_other_code():
+    df = pd.DataFrame({
+        't': '1994a', 'v': 'a', 'i': ['a', 'b', 'c'], 'j': 'Grain',
+        'u': pd.array([31, 31, None], dtype='Int64'),
+        's': ['purchased', 'produced', 'purchased'],
+        'Quantity': 1., 'Expenditure': [5., np.nan, 3.],
+    })
+    df.attrs['country'] = 'EthiopiaRHS'
+    for rows in (df, df.set_index(['i', 't', 'v', 'j', 'u', 's'])):
+        valued = T.food_acquired_valued(rows, 'median_price')
+        assert pd.isna(valued['Expenditure'].iloc[1])
+        counts = food_kg_factors(rows).attrs[T.KG_CATCH_ALL_ATTR]
+        assert counts['by_wave']['1994a']['31']['rows_matched'] == 2
+
+
 @pytest.mark.requires_s3
 class TestBuilt:
     @pytest.fixture(scope='class')
@@ -186,3 +219,18 @@ class TestBuilt:
     def test_unknown_rows_get_no_kg_factor_by_rule(self, fa, idx):
         src = food_kg_factors(fa)['KgFactorSource'].to_numpy()
         assert set(src[(idx['u'] == U_UNKNOWN).to_numpy()]) == {'none'}
+
+    def test_other_codes_keep_native_reports_and_bills(self, fa, idx):
+        other = idx['u'].isin(['31', '95']).to_numpy()
+        factors = food_kg_factors(fa)
+        assert factors['kg_per_unit'].loc[other].isna().all()
+        assert factors.attrs[T.KG_CATCH_ALL_ATTR]['rows_refused'] == 155
+        assert factors.loc[idx['u'].eq('83').to_numpy(), 'kg_per_unit'].notna().all()
+        assert factors.loc[idx['u'].eq('37').to_numpy(), 'kg_per_unit'].isna().all()
+        valued = T.food_acquired_valued(fa, 'median_price')
+        assert valued.index.equals(fa.index)
+        bills = fa.loc[other, 'Expenditure']
+        assert bills.notna().sum() == 85 and bills.sum() == pytest.approx(580.80)
+        np.testing.assert_array_equal(
+            valued.loc[other, 'Expenditure'].to_numpy(float, na_value=np.nan),
+            bills.to_numpy(float, na_value=np.nan))

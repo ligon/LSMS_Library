@@ -2,11 +2,14 @@
 
 ``season`` 'A' / 'B' in crop_production, plot_inputs and plot_labor is the
 first / second visit module (AGSEC3A/4A/5A vs 3B/4B/5B), not a calendar
-cropping season.  In 2010-11, 2011-12 and 2013-14 visit A asks about the first
-cropping season of the year; from 2015-16 on it asks about the SECOND season of
-the previous year.  ``uganda.CROP_VISIT_REFERENCE`` records (year, season) per
-wave and visit where verified, and ``crop_visit_reference`` refuses the rest
-(2009-10, whose labels and DDI disagree on the year).
+cropping season.  From 2009-10 to 2013-14 visit A asks about the first
+cropping season of the year; in 2005-06 and from 2015-16 on it asks about the
+SECOND season of the previous year.  ``uganda.CROP_VISIT_REFERENCE`` records (year, season) per
+wave and visit where verified, and ``crop_visit_reference`` refuses the rest.
+2009-10, whose labels and DDI disagree on the year, was mapped by ruling on
+2026-12-19 (U6) from the fieldwork dates; ``CROP_VISIT_UNVERIFIED`` is empty.
+2005-06's two household-by-crop modules (AGSEC7A / 7B, GH #2152) are recorded
+from the UNHS agriculture questionnaire's section headings.
 
 Tiers: the mapping itself (always run, pinned literally); on the held files
 (credential gated): a first-season visit's harvests end mostly in May-Aug and a
@@ -49,6 +52,8 @@ def test_the_mapping_is_pinned():
     """Each value rests on evidence recorded in CONTENTS.org; moving one (say
     2018-19 back a year) must be a deliberate edit of this pin too."""
     assert ug.CROP_VISIT_REFERENCE == {
+        '2005-06': {'A': (2004, 2), 'B': (2005, 1)},
+        '2009-10': {'A': (2009, 1), 'B': (2009, 2)},
         '2010-11': {'A': (2010, 1), 'B': (2010, 2)},
         '2011-12': {'A': (2011, 1), 'B': (2011, 2)},
         '2013-14': {'A': (2013, 1), 'B': (2013, 2)},
@@ -56,7 +61,7 @@ def test_the_mapping_is_pinned():
         '2018-19': {'A': (2017, 2), 'B': (2018, 1)},
         '2019-20': {'A': (2018, 2), 'B': (2019, 1)},
     }
-    assert set(ug.CROP_VISIT_UNVERIFIED) == {'2009-10'}
+    assert ug.CROP_VISIT_UNVERIFIED == {}
 
 
 @pytest.mark.parametrize('wave', sorted(ug.CROP_VISIT_REFERENCE))
@@ -66,12 +71,14 @@ def test_visit_a_precedes_visit_b(wave):
 
 
 def test_every_crop_wave_is_either_recorded_or_explained():
-    assert set(ug.CROP_VISIT_REFERENCE) | set(ug.CROP_VISIT_UNVERIFIED) == set(ug.CROP_COLMAPS)
+    crop_waves = set(ug.CROP_COLMAPS) | set(ug.FARM_CROP_COLMAPS)
+    assert not set(ug.CROP_COLMAPS) & set(ug.FARM_CROP_COLMAPS)
+    assert set(ug.CROP_VISIT_REFERENCE) | set(ug.CROP_VISIT_UNVERIFIED) == crop_waves
     assert not set(ug.CROP_VISIT_REFERENCE) & set(ug.CROP_VISIT_UNVERIFIED)
 
 
-@pytest.mark.parametrize('wave, visit', [('2009-10', 'A'), ('2009-10', 'B'),
-                                         ('2005-06', 'A'), ('2013-14', 'C')])
+@pytest.mark.parametrize('wave, visit', [('2004-05', 'A'), ('2005-06', 'C'),
+                                         ('2013-14', 'C')])
 def test_no_guess(wave, visit):
     with pytest.raises(KeyError):
         ug.crop_visit_reference(wave, visit)
@@ -157,3 +164,46 @@ def test_held_planting_months_are_the_reference_season(wave, visit):
     assert len(month) > 5000
     window = {1: [1, 2, 3, 4, 5], 2: [7, 8, 9]}[want_season]
     assert month.isin(window).mean() > 0.7
+
+
+def test_2009_10_is_the_2009_seasons():
+    """Ruling 2026-12-19 (U6): the fieldwork dates, not the DDI, settle 2009-10."""
+    assert ug.crop_visit_reference('2009-10', 'A') == (2009, 1)
+    assert ug.crop_visit_reference('2009-10', 'B') == (2009, 2)
+
+
+def test_an_unverified_wave_still_raises_with_its_reason(monkeypatch):
+    """The refusal path survives the empty dict: a wave recorded there raises."""
+    monkeypatch.setitem(ug.CROP_VISIT_UNVERIFIED, '2009-10', 'test reason')
+    with pytest.raises(KeyError, match='test reason'):
+        ug.crop_visit_reference('2009-10', 'A')
+
+
+@pytest.mark.requires_s3
+@needs_data
+def test_held_2009_10_fieldwork_precedes_the_ddi_b_season():
+    """The evidence behind U6, re-derived on the held files.
+
+    GSEC1's date of full administration (h1bq2b / h1bq2c) puts every visit-1
+    household in Sep 2009 - Feb 2010 and every visit-2 household in Mar - Aug
+    2010; only ``visit`` 3 ("Interviewed in Oct-Dec 2010 in 1 Visit") is later.
+    So the DDI's "second season of 2010" (Jul - Dec 2010) for AGSEC5B had not
+    been harvested when nearly all 5B households were interviewed.
+    """
+    from lsms_library.local_tools import get_dataframe
+    base = countries_root() / 'Uganda' / '2009-10' / 'Data'
+    g = get_dataframe(str(base / 'GSEC1.dta'), convert_categoricals=False)
+    # The release stores these as int16, where year * 100 overflows.
+    ym = (pd.to_numeric(g['h1bq2c'], errors='coerce').astype('float64') * 100
+          + pd.to_numeric(g['h1bq2b'], errors='coerce').astype('float64'))
+    visit = pd.to_numeric(g['visit'], errors='coerce')
+    assert ym[visit == 1].between(200909, 201002).all()
+    assert ym[visit == 2].between(201003, 201008).all()
+    assert ym[visit == 3].between(201010, 201012).all()
+    b = get_dataframe(str(base / 'AGSEC5B.dta'), convert_categoricals=False)
+    hh = pd.Series(b['HHID'].unique())
+    when = hh.map(dict(zip(g['HHID'], ym)))
+    assert len(hh) == 2348
+    assert int((when <= 201008).sum()) == 2320
+    assert int((when > 201008).sum()) == 25
+    assert int(when.isna().sum()) == 3
