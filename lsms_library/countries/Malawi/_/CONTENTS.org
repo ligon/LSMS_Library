@@ -5710,6 +5710,44 @@ Development (=8a8278a2a=) -> this change, cold:
   and =df_geo= spelled it identically, so the join was exact, and panel ids
   (=NNNN-NNN=) could not collide with it.  Both now spell =mapping: cs_i=.
 
+*** Staff-code warnings on the 2016-17 and 2019-20 covers (GH #2629)
+
+The =RuntimeWarning= “Issue with categorical mapping” on a cold
+=cluster_features= read of these covers concerns supervisor and
+enumerator codes. The panel fields are =hh_a22=, =hh_a23=, =hh_a37= and
+=hh_a40=. The cross-sections have the first two. Each missing dictionary
+was referenced by its field's own name. Paths below start in the wave's
+=Data/= directory.
+
+| Wave    | Cover                               |   Rows | Staff value-label sets               |
+|---------+-------------------------------------+--------+--------------------------------------|
+| 2016-17 | =Panel/hh_mod_a_filt_16.dta=        |  2,508 | All four referenced, all four absent |
+| 2016-17 | =Cross_Sectional/hh_mod_a_filt.dta= | 12,447 | Neither field references a set       |
+| 2019-20 | =Panel/hh_mod_a_filt_19.dta=        |  3,178 | All four referenced, all four absent |
+| 2019-20 | =Cross_Sectional/hh_mod_a_filt.dta= | 11,434 | Both referenced, both absent         |
+
+On all four covers the numeric staff answers and missing positions agree
+row for row with categorical conversion on and off. On these files,
+=get_dataframe= calls =from_dta= on the whole file before selecting
+=columns= (GH #2030). Even a geography-only projection can warn. The warning
+names the field and omits the source and wave. It remains enabled.
+
+With pandas 3.0.6 and the warning filter set to =always=, the cold
+=Feature('cluster_features')(['Malawi'])= returned 4,042 rows across six
+waves and ten such warnings (3, 3, 2, 2 in field order). A warm cache hit
+gave no staff warning. The “18 categorical warning records” elsewhere in
+these notes were measured on =sample=.
+
+The cluster key comes from =ea_id= (prefixed on the cross-section).
+=region=, =district= and =reside= supply =Region=, =District= and =Rural=.
+For each panel EA, all three served labels matched a single eligible
+household's answers. Eligible households disagreed on =Rural= in 3 EAs
+in 2016-17. In 2019-20 they disagreed on =District= in 37 EAs and on
+=Rural= in 16. As recorded under GH #1260 and corrected under GH #2291,
+a recorded zero in 2019-20 means under about 5 km. Stayers come first
+and the first of the most complete rows supplies the labels. The check
+established a match without replaying that tie order.
+
 *** GH #1277: 2016-17's =Data/Panel/= is 3819's re-release of IHPS 2016, not 2939
 
 *Idiosyncrasy.*  The IHPS 2016 round is published by TWO catalog entries:
