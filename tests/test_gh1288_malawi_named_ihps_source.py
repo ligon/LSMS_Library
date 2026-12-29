@@ -12,6 +12,7 @@ import pytest
 
 import lsms_library as ll
 from lsms_library import country, local_tools
+from lsms_library.absent_columns import absent_columns
 from lsms_library.paths import countries_root, data_root
 
 STOCK = Path(ll.__file__).resolve().parent / 'countries' / 'Malawi'
@@ -44,6 +45,11 @@ def configure(tmp_path, wave):
         src, dst = STOCK / folder / '_', config / folder / '_'
         dst.mkdir(parents=True)
         for p in src.iterdir():
+            # The fixture declares one IHPS round. The registry describes
+            # missing coordinates in IHS2 and IHS6, outside that round.
+            if not folder and p.name == 'absent_columns.yml':
+                assert wave not in absent_columns('Malawi', TABLE)
+                continue
             if p.is_file() and (p.suffix in {'.py', '.yml', '.org'} or p.name == 'Makefile'):
                 shutil.copyfile(p, dst / p.name)
     marker = config / wave / 'Documentation' / 'SOURCE.org'
