@@ -424,20 +424,57 @@ def _food_only_households(food, held):
     return food.loc[~food['i'].isin(held), ['i', 'v']].drop_duplicates('i')
 
 
+_UNIFORM_WEIGHTS = 'EthiopiaRHS::sample::uniform-weights'
+
+
+def _sample_households(flat):
+    """One row per household in the main source, before food-only additions."""
+    if '_present' in flat.columns:
+        flat = flat[flat['_present'].notna()]
+    return flat[flat['i'].notna()].drop_duplicates(subset='i', keep='first')
+
+
+def derive_uniform_weights(households):
+    """Count each retained household once. Neither weight expands to a population."""
+    return pd.DataFrame(1.0, index=households.index, columns=['weight', 'panel_weight'])
+
+
+def inputs_uniform_weights(wave):
+    """Raw keys and any presence field for the households assigned unit weights."""
+    from lsms_library import Country
+    from lsms_library.paths import countries_root
+
+    spec = Country('EthiopiaRHS', preload_panel_ids=False)[wave].resources['sample']
+    files = spec['file']
+    # Only the main source receives weights. The second file in 1994b and
+    # 1995 supplies geography for households absent from that source.
+    filename = files[0] if isinstance(files, list) else files
+    key = spec['idxvars']['i']
+    fields = [key] if isinstance(key, str) else key
+    columns = list(dict.fromkeys([spec['myvars']['v'], *fields]))
+    present = spec['myvars'].get('_present')
+    if present:
+        columns.append(present)
+    raw = tools.get_dataframe(countries_root() / 'EthiopiaRHS' / wave / 'Data' / filename,
+                              columns=columns, convert_categoricals=False, missing_codes=False)
+    raw['i'] = raw[key].map(i) if isinstance(key, str) else raw[key].apply(i, axis=1)
+    if present:
+        raw['_present'] = raw[present]
+    rows = _sample_households(raw)
+    return rows.assign(t=wave).set_index(['i', 't'])[columns]
+
+
 def sample(df):
     """Dedup the per-person / per-HH extract to one row per household.
 
     ERHS has no household-level cover file, so `sample` is extracted from
     the per-person roster (1989-1999) or the HH-level consumption
     aggregate file (2004/2009): i + v=village.  Collapse to HH grain
-    (first row per i).  ERHS is a PURPOSIVE 15-village panel with no
-    survey *design* weights; rather than NaN we use UNIFORM weights of
-    1.0 (self-weighting -- each household counts once, giving
-    unweighted means and not breaking downstream weighted-aggregation
-    code).  These are explicitly NOT expansion factors; sourcing any
-    constructed ERHS weights remains a documented follow-up.  strata =
-    village (the panel's PSU); Rural = 'Rural' (it is the *Rural*
-    Household Survey -- all rural).
+    (first row per i). The library gives each retained household a
+    weight of 1.0 in both columns. These are equal weights for computing
+    unweighted means in this purposive survey. They do not measure
+    selection probabilities or expand to a population. Strata repeats
+    the geographic code and Rural is always 'Rural'.
 
     R6-POPULATION FILTER (2004).  consumptionaggregates_123456.tab is a
     pooled R1-R6 file (1598 rows); only the rows with non-NaN cons6 are
@@ -458,23 +495,21 @@ def sample(df):
     if 'food_row' in flat.columns:
         is_food = flat['food_row'].notna()
         food, flat = flat[is_food], flat[~is_food]
-    if '_present' in flat.columns:
-        flat = flat[flat['_present'].notna()]
-    flat = flat[flat['i'].notna()].drop_duplicates(subset='i', keep='first')
+    flat = _sample_households(flat)
     # v is a myvar here (no auto format_id) but is an idxvar in
     # cluster_features (auto format_id'd) -- format it the same way so
     # the market join (_add_market_index) matches ('1' == '1', not
     # '1.0' != '1').
     flat['v'] = flat['v'].map(tools.format_id)
-    flat['weight'] = 1.0
-    flat['panel_weight'] = 1.0
+    flat[['weight', 'panel_weight']] = derive_uniform_weights(flat)
+    flat['Derivation'] = pd.Series(_UNIFORM_WEIGHTS, index=flat.index, dtype='string')
     if food is not None:
         flat = pd.concat([flat, _food_only_households(food, flat['i'])],
                          ignore_index=True)
     flat['strata'] = flat['v'].astype('string')
     flat['Rural'] = 'Rural'
     return flat.set_index(['i'])[['v', 'weight', 'panel_weight',
-                                  'strata', 'Rural']]
+                                  'strata', 'Rural', 'Derivation']]
 
 
 def cluster_features(df):

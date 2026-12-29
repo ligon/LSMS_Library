@@ -293,11 +293,19 @@ def test_real_rounds(name, table, wave, columns, tmp_path, monkeypatch):
         data_root.cache_clear()
     whole, _ = read(ll.Country(name), table)
     alone, seen = read(ll.Country(name), table, waves=[wave])
-    assert len(alone) and alone[columns].isna().all().all()
+    partial = (name, table, wave) == ('Panama', 'sample', '1997')
+    if partial:  # GH #977: only seven covers lack a factor
+        assert len(alone) == 4945 and alone[columns].count().eq(4938).all()
+        assert alone.weight.equals(alone.panel_weight)
+    else:
+        assert len(alone) and alone[columns].isna().all().all()
     for frame, reports in ((cold, cold_seen), (alone, seen)):
         assert set(frame.index.unique('t')) == {wave}
         messages = ' '.join(str(w.message) for w in reports if issubclass(w.category, NullReadWarning))
-        assert all(col in messages for col in columns)
+        if partial:
+            assert not messages
+        else:
+            assert all(col in messages for col in columns)
         assert not [w for w in reports if issubclass(w.category, A.AbsentColumnArrivedWarning)]
     part = whole[whole.index.get_level_values('t') == wave]
     pd.testing.assert_frame_equal(alone[columns], part[columns], check_index_type=False,

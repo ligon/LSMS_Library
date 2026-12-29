@@ -40,3 +40,4 @@ sample:
             - mapping:
                 Urban: Urban
                 Other: Rural
+        panel_weight: pobder  # baseline household factor (GH #977)
