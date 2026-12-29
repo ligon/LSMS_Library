@@ -107,22 +107,17 @@ Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value:
         after the canonical reshape and the (t, v, i, j, u, s) collapse.
         Gaps can be more numerous on the original lines (#2088). A missing
         bill or quantity does not establish that no purchase occurred.
-        In 2018-19, 13,850 of the 105,796 served purchases lacked a value
-        (13.1%). This included 10,009 lacking a positive bill
-        or a positive last quantity, 1,684 with a different unit code,
-        2,157 because it used the same code in a different SIZE (Petit / Moyen
-        / Grand / Taille unique), which is a different container and so a
-        different price per unit. 2021-22: 7,065 of the 52,820 SERVED
-        purchased rows (13.4%) -- 4,859 lacking a positive bill
-        or a positive last quantity, 1,708 because the
-        last purchase used a different unit CODE, 498 because it used the same
-        code in a different SIZE (Petit / Moyen / Grand / Taille unique),
-        which is a different container and so a different price per unit.
-        Those are the panel's (catalog 6224) figures.  The 2021-22
-        cross-section (catalog 6277, households 'CS_', read since 2026-12-11,
-        GH #1276) re-measured: 16,326 of its 115,211 SERVED purchased rows
-        (14.2%) -- 11,600 without a positive pair, 3,672 a different unit CODE, 1,054
-        the same code in a different SIZE.  At that build the panel's own rows,
+        In 2018-19, 13,850 of 105,796 served purchases lacked a value
+        (13.1%). The breakdown was 10,009 without a positive bill or
+        positive last quantity, 1,684 with a failed unit-code comparison
+        and 2,157 with the same code but a different size (Petit, Moyen,
+        Grand or Taille unique). The initial 2021-22 panel measurement
+        found 7,065 of 52,820 (13.4%), split 4,859, 1,708 and 498 on
+        the same criteria. These are panel figures (catalog 6224).
+        For the 2021-22 cross-section (catalog 6277, households 'CS_',
+        read since 2026-12-11, GH #1276) the corresponding counts were
+        16,326 of 115,211 (14.2%), split 11,600, 3,672 and 1,054.
+        At that build the panel's own rows,
         frame-equal to the build before the cross-section was read, count
         7,067 of 52,833 (4,862 / 1,708 / 497): the drift from the panel figures
         above predates the cross-section.  Since issue 1965 (2026-12-17) 7 of

@@ -93,18 +93,13 @@ Niger::food_acquired::7day-purchase-at-last-purchase-unit-value:
         after the canonical reshape and the (t, v, i, j, u, s) collapse.
         Gaps can be more numerous on the original lines (#2088). A missing
         bill or quantity does not establish that no purchase occurred.
-        In 2018-19, 23,036 of the 89,819 served purchases lacked a value
-        (25.6%). This included 5,070 lacking a positive bill
-        or a positive last quantity,
-        6,463 because the last purchase used a different unit CODE, 11,503
-        because it used the same code in a different SIZE (Petit / Moyen /
-        Grand / Taille unique), which is a different container and so a
-        different price per unit. 2021-22: 18,384 of the 116,633 SERVED
-        purchased rows (15.8%) -- 4,714 lacking a positive bill
-        or a positive last quantity, 5,975 because the
-        last purchase used a different unit CODE, 7,695 because it used the
-        same code in a different SIZE (Petit / Moyen / Grand / Taille unique),
-        which is a different container and so a different price per unit.
+        In 2018-19 before #1708, 23,036 of 89,819 served purchases
+        lacked a value (25.6%). The breakdown was 5,070 without a
+        positive bill or positive last quantity, 6,463 with a failed
+        unit-code comparison and 11,503 with the same code but a
+        different size (Petit, Moyen, Grand or Taille unique). In
+        2021-22 the corresponding counts were 18,384 of 116,633
+        (15.8%), split 4,714, 5,975 and 7,695.
       basis: variable-label
       evidence: >-
         the 2018-19 waves distribute no unit-conversion table, and 2021-22's

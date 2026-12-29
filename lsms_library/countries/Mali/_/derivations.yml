@@ -117,20 +117,17 @@ Mali::food_acquired::7day-purchase-at-last-purchase-unit-value:
         after the canonical reshape and the (t, v, i, j, u, s) collapse.
         Gaps can be more numerous on the original lines (#2088). A missing
         bill or quantity does not establish that no purchase occurred.
-        In 2018-19, 22,216 of the 125,729 served purchases lacked a value
-        (17.7%), since GH #1707 withheld the 3,356
-        rice-ration rows, every one of them NA here; 25,572 of 129,085 (19.8%)
-        from GH #1513, which folded its food labels, until then;
-        before that 25,667 of 129,598 -- 10,771 lacking a positive bill
-        or a positive last quantity, 6,731 with a different unit code,
-        8,165 because it used the same code in a different SIZE (Petit / Moyen
-        / Grand / Taille unique), which is a different container and so a
-        different price per unit. 2021-22: 13,243 of the 117,493 SERVED
-        purchased rows (11.3%) -- 9,100 lacking a positive bill
-        or a positive last quantity, 2,983 because the
-        last purchase used a different unit CODE, 1,160 because it used the
-        same code in a different SIZE (Petit / Moyen / Grand / Taille unique),
-        which is a different container and so a different price per unit.
+        In 2018-19, 22,216 of 125,729 served purchases lacked a value
+        (17.7%) after #1707. Withholding 3,357 rice-ration records
+        removed 3,356 served purchases. One withheld record had shared
+        a key with retained rice. See CONTENTS.org under #1707. From
+        the food-label correction in #1513 until #1707, the count was
+        25,572 of 129,085 (19.8%). Before #1513 it was 25,667 of
+        129,598, comprising 10,771 without a positive bill or positive
+        last quantity, 6,731 with a failed unit-code comparison and
+        8,165 with the same code but a different size (Petit, Moyen,
+        Grand or Taille unique). In 2021-22 the corresponding counts
+        were 13,243 of 117,493 (11.3%), split 9,100, 2,983 and 1,160.
       basis: variable-label
       evidence: >-
         the 2018-19 waves distribute no unit-conversion table, and 2021-22's
