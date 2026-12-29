@@ -1288,9 +1288,11 @@ compared.  Counts only, with relative tolerance 1e-6 and absolute 1e-8:
 | Extended =y4_weights= vs consumption =hhweight= |    988 |   988 |      0 |
 
 - All 989 Extended cover weights are positive.  The UPD has no weight for
-  two of these households.  Both have a positive Extended cover and
-  consumption weight, and at least one row with a plot number in the
-  Extended 2A roster.  These two are exactly the households served with
+  two of these households. Both have positive Extended cover and
+  consumption weights. Both appear in the Extended 2A roster. Only one
+  has a nonblank plot number, confirmed in 3A. The other has an empty
+  string in =plotnum=. A null check alone counts both as having a plot.
+  These two are exactly the households served with
   =weight= NaN in 2014-15 =sample()=, 2 of 4,341 (cold build at
   =ad452faa9=, after the ID walk; the same at base =af21638a8=).
 - The 42 differences take two constant ratios, UPD over Extended: 1.0412
@@ -1300,13 +1302,33 @@ compared.  Counts only, with relative tolerance 1e-6 and absolute 1e-8:
 - Control: for all 3,352 Refresh households the UPD =weight= equals
   =y4_weights= in the WB2862 cover (=2008-15/Data/NPS-R4/hh_sec_a.dta=).
 
-The two Extended releases agree with each other.  The UPD departs from
-both on 44 households.  Nothing here says what each release intends: a
-UPD-specific adjustment, a revision, or an error.  So the library makes
-no substitution.  The served value stays the UPD's, NaN included, and
-=weight= stays distinct from =panel_weight=.  A rule that fills or
-replaces these values needs a ruling, and must be tested against the
-3,352 Refresh controls.
+The 2A and 3A rosters share 1,359 complete household and plot keys
+across 622 Extended households. Each of the other 367 households has
+only a placeholder in each roster (rechecked 2026-12-29).
+
+The two WB3455 files agree on their 988 shared interviews. The household
+absent from the aggregate is separate from the two missing UPD weights.
+The comparisons alone cannot distinguish an adjustment from a revision
+or an error. The library keeps the UPD values, including both blanks.
+
+*Reading the two columns (2026-12-29).* The comparison above uses raw
+weights. In =2008-15/_/sample.py= the cross-sectional column =weight=
+uses both samples. The longitudinal column =panel_weight= starts with
+the same UPD field and is blanked for round 4 Refresh (=ha_07_1= No).
+Thus both columns are blank for the two Extended interviews. This
+does not establish nonresponse or ineligibility. The panel mask uses
+sample membership, independently of whether the household has a link
+to round 3 under [[#panel-links-2425][#2425]].
+
+=Country("Tanzania").sample()= divides each column by its own round
+mean over nonmissing interviews. The [[file:../../../../slurm_logs/weight_normalisation/README.org][August 2026 sweep]] recorded
+4,339 household weights (raw mean 4,475.51) and 987 panel weights
+(raw mean 9,390.63), each with mean one after scaling. An Extended
+interview can therefore have different served weights from a single
+raw value. The two columns do not establish separate producer
+estimands. Any substitution needs a ruling and a check of all 3,352
+Refresh interviews at both scales. Changing only Extended inputs can
+change the pooled denominator. See =tests/test_gh2105_tanzania_weights.py=.
 
 *** 2019-20: the Extended Panel sub-cohort only
 
