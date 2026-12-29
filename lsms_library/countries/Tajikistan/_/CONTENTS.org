@@ -579,8 +579,9 @@ market and then repeating that sample request could append =.0= to
 all 4,860 sample keys and break every literal match. The all-wave
 sample showed the suffix in all four waves. Apply =format_id= at
 extraction, as on the cluster index. For older extracts, apply it
-to both sets of keys before joining. The 54 households discussed
-below still lack a cluster row in 2007.
+to both sets of keys before joining. In 2007 the cluster file covers
+267 of the 270 sample areas. The three missing areas account for all
+54 unmatched households (#1441, #2048).
 
 The 2003 and 2007 cluster files use lower-case settlement names.
 The =Rural= table in =categorical_mapping.org= maps them to the
