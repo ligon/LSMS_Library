@@ -8,7 +8,7 @@ from lsms_library.local_tools import get_dataframe
 """
 
 import pandas as pd
-from cfe.df_utils import use_indices
+from lsms_library._cfe import use_indices  # legacy re-export
 
 DFs = ['food_expenditures','household_characteristics','food_quantities']
 

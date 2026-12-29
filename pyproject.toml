@@ -30,8 +30,8 @@ dependencies = ["pandas >=3.0",
              "pint (>=0.25.2,<0.26.0)",
              "platformdirs (>=4.0.0,<5.0.0)",
              # Charts and maps (population_pyramid / coordinate_map are
-             # top-level API as of v0.11.0).  matplotlib is already loaded at
-             # import by CFEDemands; folium is lazy (interactive maps only).
+             # top-level API as of v0.11.0).  The plotting helpers load
+             # matplotlib for static plots and folium for interactive maps.
              "matplotlib (>=3.10.0,<4.0.0)",
              "folium (>=0.19)"]
 

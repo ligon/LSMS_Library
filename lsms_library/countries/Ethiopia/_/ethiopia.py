@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 from collections import defaultdict
-from cfe.df_utils import use_indices
+from lsms_library._cfe import use_indices  # re-exported via formatting_functions
 import warnings
 import json
 from lsms_library.labor_days import (WEEKS_TIMES_DAYS, WORKERS_TIMES_DAYS, line_keys,
