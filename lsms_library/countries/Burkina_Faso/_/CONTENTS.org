@@ -496,6 +496,13 @@ Makefile works for current files in the folder.
 Converted from Python scripts to YAML =data_info.yml= entries for all three waves (2014, 2018-19, 2021-22).
 
 *** 2014 wave (EMC)
+*Reference check (2026-12-29, GH #2033).*  On a synthetic food line the
+country =u= table maps =gramme= to =Gramme=.  Direct conversion gives
+0.001 kg per gram.  This spelling alone supplies no kilogram reference
+for pricing other units.  A separate =Quantity_kg= can supply one.  For
+2014, check the fit with the later national table weights removed (#1452)
+and distinguish passages 2–4, which have no quantity grid (#864).
+
 The 2014 survey has 4 passages (=emc2014_p{1..4}_conso7jours_*.dta=).  Only passage 1 records food quantities (=qachat=), units (=uachat=), and auto-consumption quantities (=qautocons=).  Passages 2--4 record only monetary values: purchase expenditure (=achat=), auto-consumption value (=autocons=), and gifts (=cadeau=).  All 4 passages are included; =Quantity= and =Produced= are NaN for passages 2--4.
 
 CORRECTION (2026-10-14, GH #864).  "=Quantity= ... NaN for passages 2--4"

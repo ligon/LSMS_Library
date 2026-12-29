@@ -1532,6 +1532,14 @@ half of those rows are still served by the pooled =unit= rung rather than
 their own =(j, u)= cell (visible per row in
 =food_kg_factors(...)['KgFactorSource']=).
 
+*Reference check (2026-12-29, GH #2033).*  On synthetic lines both the
+2014-15 build-time unit map and the country reader preserve =Gramme= and
+=Tonne=.  The food ladder reads 0.001 and 1,000 kg per unit directly.
+Neither label anchors the price of another unit, though a separate
+=Quantity_kg= can do so.  This distinction concerns =food_acquired=.
+The 2021-22 =market_prices= warning about =Gramme= concerns a different
+instrument and those prices do not enter the food ladder.
+
 ** crop_production HAS a =u= column, but its units are unsized
 
 Contrary to the "no =u= level" shorthand (true only of the *index*),
