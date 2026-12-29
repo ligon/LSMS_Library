@@ -769,6 +769,17 @@ Y5 2020-21 standard J1 is PDF 34-38 and *released alternate J1A* is 39-42.
 DDI 5639 describes =hh_sec_ja1= and =j1_selection= despite editorial marks;
 retain both forms without inferring assignment, item eligibility or API loss.
 
+*Food recall (GH #1950).* UPQ p. 87 gives the common J1 Q2 wording.
+The four panels above identify the round-specific codes. Q2 also gives
+seven days in the R1 =K FOOD= sheet (row 4), R2 section K (PDF p. 32),
+R3 section J (p. 31) and R4 Extended section J (p. 30). The R3 original
+is an earlier tracked form at =Tanzania/2012-13/Documentation/NPS_Household_Qx_Y3_Final_English.pdf=
+in commit =afac8006d73b21d05c39a124922b69154abfb709=. The R4 comparison
+uses =2014-15-EXT/Documentation/nps_household_qx_y4_final_english_.pdf=.
+The packaged citations follow the UPD release for all four rounds.
+The alternate Y5 list gives the same seven-day Q2 as the standard list.
+These are alternatives for one ask.
+
 Completed =checks_run=C2;C4= means scoped instrument/channel and official
 dictionary comparison plus independent questionnaire review, not raw-header
 C1. Secondary layout extraction emitted 14 rotated-text/incomplete-layout
