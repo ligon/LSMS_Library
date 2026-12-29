@@ -7,8 +7,9 @@ This ledger follows `README.md`, `TEMPLATE.md` and `STANDING.md` in this directo
 
 Describe the fields served by `cluster_features` at each public wave of
 Benin, Burkina_Faso, Guinea-Bissau, Niger and Senegal. Check the household
-`sample` separately. Distinguish the two changes to Niger's `District`
-on this revision. Preserve the observations and the sampling decisions.
+`sample` separately. After #2650, Niger's `District` definition changes
+once, between 2014–15 and 2018–19. Preserve the observations and sampling
+decisions.
 
 ## §2 Existing machinery
 
@@ -51,8 +52,9 @@ Niger city categories, including where a bare department name also occurs.
 
 Extend only the wave records under `Sampling` with #2648 field metadata.
 Reuse the existing spellings, selectors, sample, and market logic. The new
-test exercises the country records without survey fixtures. Keep count
-checks and source comparisons out of the metadata.
+test exercises the country records without survey fixtures. Include
+measured counts where they explain the choice of source or coverage.
+Compare the selected labels with survey inputs separately.
 
 ## §6 Open questions
 
@@ -60,7 +62,13 @@ Niger's integrated baseline includes #2650 and the household lookup for
 #2626. Both ECVM/A cluster tables use questions 10 and 11. Compare the
 2014 household cover at the full key with its cluster projection and
 preserve the four department and two region differences. The earlier
-stratum binding in §3 describes the original review base only.
+stratum binding in §2 describes the original review base only.
+
+The five-country comparison on the integrated tree covered 13 waves,
+7,668 clusters and 397 groups, counting 3,434 rows without a District.
+It verified the separate household labels, both first-passage cluster
+definitions and the city prefix in EHCVM. Five hundred and fifty
+Burkina Faso cluster keys recurred with 547 matching province labels.
 
 ### Phase 3 — verification
 
