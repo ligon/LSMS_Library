@@ -123,3 +123,20 @@ and unit-value scripts inherit the grouping without source changes.
 Keep their sum checks on the new water and small-ruminant groups and
 pin the separate rice and maize forms. The GH #1537 regression advances
 the historical fixture explicitly and checks every prior cell.
+
+## Historical Tanzania test source
+
+The label decoder excludes `Aggregate Label` from the survey spelling
+columns. Three sets of #905 controls restore historical versions of the
+entire Tanzania module before exercising arithmetic and labor behavior.
+That new decoder block made those reconstructions fail their original
+digests. At d80d3737 the five targeted modules yielded 53 passes, 14
+failures and 64 setup errors. Of those, all 78 affected cases call
+`restore_pre_month_audit` directly or through a fixture.
+
+Follow the approach in #2643. In the test helper alone, restore the exact
+pre-#2654 column selection before the existing digest checks. Refuse a
+duplicate or unrecognized block. The historical reference files, digest
+constants, live decoder and all survey calculations stay unchanged. Check
+the reconstruction byte for byte against the pre-edit tree and again with
+the community price documentation from #2643.
