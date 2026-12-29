@@ -11,17 +11,22 @@ c = ll.Country('Tanzania')
 
 x = c.food_expenditures(market='Region', basis='purchased')
 d = c.household_characteristics(market='Region')
+# This example uses only interviews with a named market.
+x = x.loc[x.index.get_level_values('m').notna()]
+d = d.loc[d.index.get_level_values('m').notna()]
 y, d = prepare_demand_inputs(x, d)
 
 r = Regression(y=y, d=d, alltm=False)
 r.get_beta()
 ```
 
-Or via CLI / Makefile:
+The Makefile and CLI pass all rows to the adapter. For both commands below,
+the adapter raises `ValueError` because some Tanzania interviews lack a
+sampling region. Use the Python example above to restrict both inputs.
 
     make -C lsms_library demands country=Tanzania market=Region
+    python -m lsms_library.demands Tanzania --market Region
 
-Or run `python -m lsms_library.demands Tanzania --market Region`.
 The helper and CLI retain the existing cash-outlay default. To include all
 recorded acquisition values, request `basis='total'` in the food call or
 `--basis total` on the CLI; this does not impute missing own-production or

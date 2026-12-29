@@ -70,7 +70,7 @@ Use the dictionary form to target other mapped columns or index levels.
 | kwarg | applies to | what it does |
 |---|---|---|
 | `waves=` | all | subset of waves; defaults to all available |
-| `market=` | all | add a `cluster_features` column (e.g. `'Region'`) as an `m` index level; see below |
+| `market=` | household and cluster tables | add a market label (e.g. `'Region'`) as an `m` index level |
 | `labels=` | tables with a mapped level | relabel `j` (scalar form) or any level (dict form) |
 | `units=` | `food_prices`, `food_quantities`, `food_acquired`, `crop_expenditures` | price or quantity basis. On acquisitions and `crop_expenditures` only `'iu'` is available |
 | `view=` | `crop_expenditures` | `'households'` (default) or `'purchases'`, one row per recorded purchase; see [crop input costs](crop-expenditures.md) |
@@ -96,6 +96,13 @@ Use the dictionary form to target other mapped columns or index levels.
 neither source can label is kept with `m` NA and reported. When no
 geography is available for the request, the country name serves as the
 single market and the fallback is reported in `df.attrs['market_fallback']`.
+
+On **Tanzania household tables** you can instead assign markets by
+[place of residence](household-residence.md#choosing-a-market-in-tanzania).
+`'ResidenceRegion'` uses the region and `'ResidenceDistrict'` uses the
+region and district together. Both take the sampled cluster's names in
+2008–09 and the household's own names in `household_residence()` thereafter.
+A missing name leaves `m` blank, even if the sampling cluster is known.
 
 `currency=` and `numeraire=` are mutually exclusive. Available numeraires come
 from `lsms_library.conversion.conversion_targets()`:

@@ -5269,8 +5269,15 @@ class Country:
         """Join a market identifier ``m`` onto *df*, preferring the HH-level
         source.
 
-        Looks ``column`` up first from ``sample()`` (HH-level, keyed on
-        ``(i, t)``) and falls back to ``cluster_features()`` (cluster-level,
+        On Tanzania household tables, ``ResidenceRegion`` and
+        ``ResidenceDistrict`` select the place of residence at the interview
+        (GH #2591). The latter uses "region / district" and requires both
+        names. Use the sampled cluster in 2008-09 and ``household_residence``
+        on ``(i, t)`` thereafter. A missing current address stays missing,
+        even when the cluster is known.
+
+        Otherwise look ``column`` up first from ``sample()`` (HH-level, keyed on
+        ``(i, t)``) and fall back to ``cluster_features()`` (cluster-level,
         keyed on ``(t, v)``) for rows where sample has no value.  Prior
         implementations had the opposite priority, which systematically
         reassigned HH whose own survey-reported region differed from the
@@ -5440,11 +5447,16 @@ class Country:
                 f"cluster (v) index level to attach m to; "
                 f"{table or 'this table'} has neither (index: {idx_names}).")
 
-        # --- primary: HH-level lookup from sample() on (i, t) ---
+        # --- primary: HH-level lookup on (i, t) ---
         flat['m'] = pd.NA
         sample_labels = None
         sample_read_failed = False
-        if 'sample' in self.data_scheme:
+        residence = self.name == 'Tanzania' and column in _TANZANIA_RESIDENCE_MARKETS
+        if residence:
+            if 'i' not in idx_names or 't' not in idx_names:
+                raise ValueError(f"Tanzania: market={column!r} needs i and t index levels.")
+            flat['m'] = _tanzania_residence_market(self, flat, column, table)
+        elif 'sample' in self.data_scheme:
             try:
                 s = self.sample()
             except (OSError, DvcException) as exc:
@@ -5478,8 +5490,11 @@ class Country:
 
         # --- fallback: cluster-level lookup on (t, v) for still-missing m ---
         missing = flat['m'].isna()
-        lookup = self._market_lookup(column) if missing.any() else None
-        country_market = (missing.any() and lookup is None and not sample_read_failed
+        # A missing residence cannot be filled from the sampling cluster or
+        # the country, even for a slice with no recorded addresses (§4, #2591).
+        needs_lookup = not residence and missing.any()
+        lookup = self._market_lookup(column) if needs_lookup else None
+        country_market = (needs_lookup and lookup is None and not sample_read_failed
                           and (sample_labels is None or not sample_labels.notna().any()))
         if country_market:
             flat['m'] = self.name
@@ -5610,6 +5625,20 @@ class Country:
                 f"Reports: lsms_library.null_index_audit.null_index_reports("
                 f"country=, table=), site='market-index'. Set "
                 f"LSMS_READ_STRICT=1 to make this fatal."
+            )
+        elif self.name == 'Tanzania' and column in _TANZANIA_RESIDENCE_MARKETS:
+            names = "both region and district" if column == 'ResidenceDistrict' else "region"
+            msg = (
+                f"{self.name}/{tname}(market={column!r}): {n_rows:,} of "
+                f"{len(flat):,} row(s) have no {column!r} market for their "
+                f"(i, t) -- {per_wave}. They are KEPT with m=NA. "
+                "Only 2008-09 uses the sampled cluster. Later rounds require "
+                f"{names} from household_residence(). "
+                "Grouping by 'm' with the default dropna=True will drop "
+                "them. Use dropna=False to keep them. "
+                "Reports: lsms_library.null_index_audit.null_index_reports("
+                "country=, table=), site='market-index'. Set "
+                "LSMS_READ_STRICT=1 to make this fatal."
             )
         else:
             msg = (
@@ -12876,6 +12905,11 @@ class Country:
                 "    on ``(t, v)``. If there is no market geography, the\n",
                 "    country name serves as the market. The result records\n",
                 "    that fallback in ``df.attrs['market_fallback']``.\n",
+                ("    Tanzania household tables also accept ``'ResidenceRegion'``\n"
+                 "    and ``'ResidenceDistrict'`` (region / district). These use\n"
+                 "    the sampled cluster in 2008-09 and ``household_residence()``\n"
+                 "    by ``(i, t)`` thereafter. A missing name leaves ``m`` NA.\n"
+                 if self.name == 'Tanzania' else ''),
                 "labels : str or dict, optional\n",
                 "    **Scalar form** -- label column to use for the ``j`` index\n",
                 "    on derived food tables (food_expenditures,\n",
@@ -14500,6 +14534,60 @@ def merge_label_pass_through_reports(sources) -> dict:
         if isinstance(per_country, Mapping):
             merged.update(per_country)
     return merged
+
+
+_TANZANIA_RESIDENCE_MARKETS = ('ResidenceRegion', 'ResidenceDistrict')
+
+
+def _tanzania_residence_market(country: Country, flat: pd.DataFrame, column: str,
+                               table: str | None) -> pd.Series:
+    """One label per Tanzania interview, repeated in input order (ledger #2591 §5).
+
+    Read only the rounds present. A table supplying its own labels or cluster
+    keys is already finalized, so use that copy instead of reading it again.
+    """
+    first = '2008-09'
+    pair = column == 'ResidenceDistrict'
+    result = pd.Series(pd.NA, index=flat.index, dtype=object)
+
+    def assign(rows, places, prefix=''):
+        if not places.index.is_unique:
+            raise pd.errors.MergeError(
+                f"Tanzania: market={column!r} needs one row per (i, t) in "
+                f"{'household_residence' if prefix else 'sample'}.")
+
+        def name(field):
+            text = places[prefix + field].astype('string').str.strip()
+            return text.mask(text.eq(''))
+
+        labels = name('Region')
+        if pair:
+            # The same district name can occur in two regions within a wave.
+            # Nullable strings keep the whole pair missing if either is blank.
+            labels = labels + ' / ' + name('District')
+        keys = pd.MultiIndex.from_frame(flat.loc[rows, ['i', 't']])
+        result.loc[rows] = labels.reorder_levels(['i', 't']).reindex(keys).array
+
+    valid = flat['i'].notna() & flat['t'].notna()
+    baseline = valid & flat['t'].eq(first)
+    if baseline.any():
+        sample = (flat.loc[baseline].set_index(['i', 't']) if table == 'sample'
+                  else country.sample(waves=[first]))
+        fields = ['Region', 'District'] if pair else ['Region']
+        clusters = country.cluster_features(waves=[first])[fields]
+        clusters = clusters.loc[clusters.index.get_level_values('v').notna()]
+        places = sample[['v']].join(clusters, on=['t', 'v'], validate='many_to_one')
+        assign(baseline, places)
+
+    later = valid & flat['t'].ne(first)
+    if later.any():
+        if table == 'household_residence':
+            places = flat.loc[later].set_index(['i', 't'])
+        else:
+            waves = flat.loc[later, 't'].unique().tolist()
+            places = country.household_residence(waves=waves)
+        assign(later, places, 'Residence')
+    return result
 
 
 class MarketFallbackWarning(UserWarning):
