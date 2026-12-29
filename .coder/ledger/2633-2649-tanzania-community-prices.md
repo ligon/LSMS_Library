@@ -26,6 +26,14 @@ community builder), 1045 (community clock), 2632 (price review) and 2484
 | `diagnostics.py:652`, `_community_prices.py:26-31,80-191`, `crop_valuation.py:1855` | #2657 uses the village triple only, collapses within variety first and excludes the entire linked cluster. See `test_gh2632_community_prices.py`. |
 | `countries/Tanzania/2020-21/_/food_acquired.py:20-92`, `_/_j1a_units.py:34-78`, `country.py:5096` | Purchased Q3 and Q4 on both forms. The served Kg label can also include volumes. Check source units separately. The household join reads all sample waves. |
 | `local_tools.py:938,960,2419,3425`, `feature.py:1577,1965` | Held-source checks, numeric and labelled reads, existing mappings, canonical alignment. |
+| `source_access.py:225-245,321-329,369-403` | Use the wave inventory and checksum-verified native projection. Compare all eligible rows, including ordinary purchases of multiple units. |
+
+The filed evidence in `slurm_logs/price_sources/Tanzania/REPORT.org:130-140`
+describes the market form. The #1091 review in
+`slurm_logs/isa_backlog_2026-10-21/1091-Tanzania-diagnosis/DIAGNOSIS.org:95-97`
+distinguishes positive pairs from pairs with a resolved unit. See the
+corresponding `1091-Tanzania-independent/REVIEW.org:43-53` on the two
+location triples. These are prior findings, pending fresh private replay.
 
 ## §3 Definitions
 
@@ -60,3 +68,22 @@ controls. Leave alternative rates and deletion checks in private evidence.
 Whether to extend the scope of review, or to treat any source answer
 differently, requires a maintainer decision. The directed rice transfer
 experiment needs the original fitting specification for exact replication.
+
+## Phase 3 — verification
+
+- OK (§§1–3) — `test_village_driver_divides_once_even_when_the_district_differs`
+  exercises the actual Y5 driver with fabricated forms. Both native unit
+  bases, the unresolved-unit gate and ordinary lots are covered.
+- OK (§§2–5) — the two data-free diagnostic tests in
+  `tests/test_tanzania_village_price_basis.py` check eligibility, shared
+  cluster contributors, leave-cluster-out voting and refusal of an
+  unsupported source screen. The Tanzania #905 digest and existing tests
+  are unchanged.
+- OK (§§3–5) — the note after #2652 distinguishes interviews from sampling
+  clusters, village from district amounts, and original Q3 codes from
+  served units. Neither report justifies a change in valuation.
+- Pending private evidence (§§1–6) — the held-source test at line 140
+  checks Country and Feature against each eligible record. Its assertions
+  were exercised on invented data. Only the coordinator can run the
+  held-source comparison, including the overlaps, local controls, form
+  checks and village deletions. No live count is inferred from an issue.
