@@ -1,21 +1,14 @@
 #!/usr/bin/env python
 """GhanaLSS 1988-89 plot_inputs -- Section 9 Part D (FARM INPUTS).
 
-Seven separate source files, one per expense block, melted into one long
-table at (t, i, input, j).  A YAML `data_info.yml` cannot express this: the
-blocks live in different files under different variable names and each
-contributes a CONSTANT `input` label, which is the documented
-`materialize: make` case (CLAUDE.md, "Two Build Paths").
+Seven per-crop files and six household expenses from an eighth file form
+one table at (t, i, plot_id, input, j).  Each block supplies its own column
+names and a constant input label, hence `materialize: make`.  Section 9 has
+no plot roster, so `plot_id` is 'Farm-level' throughout.  Only Q43-44 has
+no crop dimension.  The unit `u` stays a column because four crop blocks
+and all six household expenses record only spending.
 
-There is NO plot level.  Section 9 has no farm/plot roster at all -- the
-GLSS1/GLSS2 `plot_features` cells carry a C4-validated `not-asked` verdict --
-so the grain is household-crop, which is also what the seven EHCVM countries
-declare for this table: `(t, i, input, crop, u)`.  Here `u` is a COLUMN rather
-than an index level, following Uganda / Ethiopia / Nigeria, because four of the
-seven blocks record no quantity and hence no unit: a NaN on a declared index
-level is deleted by the first groupby (CLAUDE.md, "Site I").
-
-The blocks, all verified against the questionnaire (image-only CCITT scan,
+The per-crop blocks, verified against the questionnaire (image-only CCITT scan,
 rendered with slurm_logs/ghana_audit/glss2_questionnaire/render_pages.py):
 
   p.47  Q1-6    seeds or young plants -- spend only
@@ -35,7 +28,7 @@ TWO THINGS A READER MUST NOT MISREAD.
     deliberately, and the survey asks them per crop exactly as it asks the
     agronomic blocks.
 
-    But they are a QUARTER of the recorded spend -- 25.8% in 1987-88 and 24.5%
+    They are a QUARTER of per-crop spend -- 25.8% in 1987-88 and 24.5%
     in 1988-89 (Transport 12.0/11.7, Containers 10.5/9.2, Storage 3.3/3.6) --
     and they are not part of the production technology.  A PRODUCTION function
     should exclude them, or net them against revenue; a PROFIT function should
@@ -66,22 +59,7 @@ from lsms_library.local_tools import (df_from_orgfile, format_id, get_dataframe,
 
 t = '1988-89'
 
-#: Corpus convention (@ligon, 2026-09-16).  A level value meaning "this survey
-#: does not resolve the quantity on this axis".  Surveys report farm inputs at
-#: four different grains -- farm, crop, plot, or plot x crop -- and none is
-#: better or worse in general; which you want depends on the application.
-#: Keeping BOTH axes present and marking the unresolved one makes each
-#: country's grain readable off the data, rather than inferrable from which
-#: index levels happen to exist:
-#:
-#:     farm level only   plot_id='Farm-level'  j='Farm-level'
-#:     crop level        plot_id='Farm-level'  j=<crop>
-#:     plot level        plot_id=<plot>        j='Farm-level'
-#:     plot x crop       plot_id=<plot>        j=<crop>
-#:
-#: GLSS1/GLSS2 Section 9 has no farm or plot roster at all, so `plot_id` is
-#: 'Farm-level' throughout.  STRUCTURAL, not epistemic: contrast Niger's
-#: u='Unknown' (GH #842), a unit that exists but was not fielded.
+# Both kinds of expense share this plot marker (GH #1119).
 FARM_LEVEL = 'Farm-level'
 
 #: (file, input label, crop column, quantity column, unit column, spend column)
@@ -140,12 +118,8 @@ for fn, label, crop_col, qty_col, unit_col, amt_col in BLOCKS:
 # an amount for each of six categories (Q44).  Household-grain: the form asks
 # no crop, because these expenses are not attributable to one.
 #
-# They carry `j = 'Farm-level'`, the corpus convention for a row recorded at
-# farm grain (@ligon, 2026-09-16).  That is STRUCTURAL, not epistemic: the
-# expense genuinely is not a crop's.  It is deliberately NOT `Unknown`, which
-# is Niger's case (GH #842) -- a unit that exists but was not fielded.  A NaN
-# would be worse than either: `j` is a declared index level, so the first
-# groupby would delete the rows (Site I).
+# GH #1119 reserves '(not crop-specific)' for this block.  The seven
+# per-crop blocks above retain their own crop codes and skip rules.
 #
 # `_relabel_j` passes an unmapped `j` through unchanged -- it renames with
 # `df.rename(index=..., level='j')`, which leaves unmapped keys alone -- so
@@ -175,7 +149,7 @@ for _code, _label in FARM_LEVEL_EXPENSES.items():
         'i': _d3b.loc[_keep, 'HID'].apply(i_helper),
         'plot_id': FARM_LEVEL,
         'input': _label,
-        'j': FARM_LEVEL,
+        'j': '(not crop-specific)',
         'Cost': _cost[_keep],
         'Quantity': np.nan,
         'u': pd.Series(pd.NA, index=_d3b.index, dtype='string')[_keep],
