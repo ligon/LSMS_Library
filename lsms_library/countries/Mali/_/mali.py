@@ -2779,6 +2779,7 @@ def inputs_gram_centilitre_poids(wave):
     Centilitre in both passages, where passage 2 omits two of the label sets.
     """
     from pathlib import Path
+    from lsms_library import missing_codes
     from lsms_library.paths import countries_root
     data = Path(countries_root()) / 'Mali' / wave / 'Data'
     crop_map = tools._get_packaged_categorical_mapping(
@@ -2792,11 +2793,14 @@ def inputs_gram_centilitre_poids(wave):
         path = str(data / f'EACIS04_p{visit}.dta')
         codes = tools.get_dataframe(path, convert_categoricals=False)
         labels = tools.get_dataframe(path)
+        # GH #2336: select rows on decoded values while returning them as recorded.
+        where = missing_codes.locate(path)
+        decoded = codes if where is None else missing_codes.decode(codes, *where)[0]
         for obs, (unit, weight, price) in enumerate(_COMMUNITY_READINGS, 1):
-            keep = (pd.to_numeric(codes[unit], errors='coerce').isin(units)
-                    & pd.to_numeric(codes[price], errors='coerce').gt(0)
-                    & pd.to_numeric(codes[weight], errors='coerce').ge(_POIDS_NATIVE_FLOOR)
-                    & ~pd.to_numeric(codes[weight], errors='coerce').isin(_PRICE_QTY_SENTINELS))
+            keep = (pd.to_numeric(decoded[unit], errors='coerce').isin(units)
+                    & pd.to_numeric(decoded[price], errors='coerce').gt(0)
+                    & pd.to_numeric(decoded[weight], errors='coerce').ge(_POIDS_NATIVE_FLOOR)
+                    & ~pd.to_numeric(decoded[weight], errors='coerce').isin(_PRICE_QTY_SENTINELS))
             out = codes.loc[keep, raw].copy()
             out['s04q01'] = labels.loc[keep, 's04q01'].astype('string').str.strip()
             out['s04q02'] = labels.loc[keep, 's04q02'].astype('string').str.strip()

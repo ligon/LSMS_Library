@@ -911,10 +911,15 @@ def _raw_crop_file(wave, name, crop):
 def inputs_hh_crop_sale(wave):
     '''Registry `inputs`: the s16d sale as recorded, with the field and parcel of the
     one s16c row it went on, one row per keyed served row, at (t, i, crop).'''
+    from pathlib import Path
     from lsms_library.ehcvm import is_crop_sale
+    from lsms_library.paths import countries_root
     harvest = _raw_crop_file(wave, 's16c_me_civ2021.dta', 's16cq04')
+    sold_path = str(Path(countries_root()) / 'CotedIvoire' / wave / 'Data' / 's16d_me_civ2021.dta')
     sold = _raw_crop_file(wave, 's16d_me_civ2021.dta', 's16dq01')
-    sold = sold[is_crop_sale(sold['s16dq05a'], sold['s16dq06'])]
+    # GH #2336: select rows on decoded values while returning them as recorded.
+    decoded = _decoded(sold, sold_path, ['s16dq05a', 's16dq06'])
+    sold = sold[is_crop_sale(decoded['s16dq05a'], decoded['s16dq06'])]
     lines = harvest.groupby(['i', 'crop']).size()
     single = lines[lines == 1].index
     harvest = harvest[harvest.set_index(['i', 'crop']).index.isin(single)]
@@ -926,8 +931,13 @@ def inputs_hh_crop_sale(wave):
 
 def inputs_harvest_to_date(wave):
     '''Registry `inputs`: the unfinished rows with a recorded quantity, at (t, i, crop).'''
+    from pathlib import Path
+    from lsms_library.paths import countries_root
+    path = str(Path(countries_root()) / 'CotedIvoire' / wave / 'Data' / 's16c_me_civ2021.dta')
     src = _raw_crop_file(wave, 's16c_me_civ2021.dta', 's16cq04')
-    src = src[src['s16cq11'].astype('string').str.strip().eq('Non') & src['s16cq16a'].notna()]
+    # GH #2336: select rows on decoded values while returning them as recorded.
+    decoded = _decoded(src, path, ['s16cq11', 's16cq16a'])
+    src = src[decoded['s16cq11'].astype('string').str.strip().eq('Non') & decoded['s16cq16a'].notna()]
     return src[['t', 'i', 'crop', 's16cq02', 's16cq03', 's16cq11', 's16cq12', 's16cq16a',
                 's16cq16b']].set_index(['t', 'i', 'crop'])
 
