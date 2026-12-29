@@ -148,10 +148,38 @@ final['t'] = t
 # Collapse duplicate (t, i, j, u, s) keys.  Quantity/Expenditure sum with
 # min_count=1 so an all-NaN group stays NaN (does not become 0); Price is a
 # per-unit value, so take the median.
-final = final.groupby(['t', 'i', 'j', 'u', 's']).agg(
-    Quantity=('Quantity', lambda x: x.sum(min_count=1)),
-    Expenditure=('Expenditure', lambda x: x.sum(min_count=1)),
-    Price=('Price', 'median'),
-)
 
+
+def _food_totals(rows):
+    grouped = rows.groupby(['t', 'i', 'j', 'u', 's'])
+    # GH #905: ngroup numbers are positions in the grouped result and
+    # respect this wave's null-key policy. Keep the original operand order.
+    number = grouped.ngroup()
+    repeated = number.notna() & number.duplicated(keep=False)
+
+    def total(column):
+        dtype = rows[column].dtype
+        # Native integer sums use the same fixed-width arithmetic.
+        if isinstance(dtype, np.dtype) and dtype.kind in 'iu':
+            return grouped[column].sum(min_count=1)
+        # Other dtypes (e.g. nullable booleans) can change result type.
+        if dtype not in (np.dtype('float32'), np.dtype('float64')):
+            return grouped[column].agg(lambda x: x.sum(min_count=1))
+        # Use the grouped sum only for singletons. Repeated float keys
+        # need the scalar reduction for cancellation and overflow warnings.
+        sums = grouped[column].sum(min_count=1)
+        if repeated.any():
+            multi = rows.loc[repeated, column].groupby(number[repeated])
+            exact = multi.agg(lambda x: x.sum(min_count=1))
+            sums.iloc[exact.index.astype('intp')] = exact.to_numpy()
+        return sums
+
+    return pd.DataFrame({
+        'Quantity': total('Quantity'),
+        'Expenditure': total('Expenditure'),
+        'Price': grouped['Price'].median(),
+    })
+
+
+final = _food_totals(final)
 to_parquet(final, 'food_acquired.parquet')

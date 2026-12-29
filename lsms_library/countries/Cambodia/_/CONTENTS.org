@@ -387,6 +387,13 @@ Stata value labels' encoding artifacts VERBATIM (=sugarâ​ cane/ palm
 sugar= contains a zero-width space; =cafÃ©= is mojibake) because that
 column is the string join key.  Cleaning it would break the match.
 
+*Food acquisition clarification (GH #905, 2026-12-29).*  The current wave
+script reads the roster with =convert_categoricals=False=.  It converts
+the numeric item ID to a decimal string and looks it up in =Code=.  The
+64 codes have 64 distinct preferred labels.  The =2019-20= text above
+remains verbatim but does not determine the food aggregation key.  A
+positive quantity with both values zero goes entirely to =produced=.
+
 The historical description follows.
 Harmonizes the 64 food codes from =hh_sec_5.dta= (variable
 =food_consumption_roster_1__id=) into preferred labels.  Columns:

@@ -98,9 +98,37 @@ out = pd.concat([purchased, produced], ignore_index=True)
 out = out[(out['Quantity'] > 0) | (out['Expenditure'] > 0)]
 # Collapse any duplicate canonical keys (e.g. an item repeated within a hh),
 # summing the additive measures (min_count=1 keeps an all-NaN group NaN).
-out = (out.groupby(['t', 'i', 'j', 'u', 's'], dropna=False)
-          .agg(Quantity=('Quantity', lambda s: s.sum(min_count=1)),
-               Expenditure=('Expenditure', lambda s: s.sum(min_count=1)))
-          .sort_index())
 
+
+def _food_totals(rows):
+    grouped = rows.groupby(['t', 'i', 'j', 'u', 's'], dropna=False)
+    # GH #905: ngroup numbers are positions in the grouped result and
+    # respect this wave's null-key policy. Keep the original operand order.
+    number = grouped.ngroup()
+    repeated = number.notna() & number.duplicated(keep=False)
+
+    def total(column):
+        dtype = rows[column].dtype
+        # Native integer sums use the same fixed-width arithmetic.
+        if isinstance(dtype, np.dtype) and dtype.kind in 'iu':
+            return grouped[column].sum(min_count=1)
+        # Other dtypes (e.g. nullable booleans) can change result type.
+        if dtype not in (np.dtype('float32'), np.dtype('float64')):
+            return grouped[column].agg(lambda x: x.sum(min_count=1))
+        # Use the grouped sum only for singletons. Repeated float keys
+        # need the scalar reduction for cancellation and overflow warnings.
+        sums = grouped[column].sum(min_count=1)
+        if repeated.any():
+            multi = rows.loc[repeated, column].groupby(number[repeated])
+            exact = multi.agg(lambda x: x.sum(min_count=1))
+            sums.iloc[exact.index.astype('intp')] = exact.to_numpy()
+        return sums
+
+    return pd.DataFrame({
+        'Quantity': total('Quantity'),
+        'Expenditure': total('Expenditure'),
+    }).sort_index()
+
+
+out = _food_totals(out)
 to_parquet(out, 'food_acquired.parquet')
