@@ -1168,6 +1168,58 @@ def _ecvma_source(raw, wave, block):
     return quantity.astype(float), value.astype(float)
 
 
+# GH #2025 and #2026. One first-passage answer per survey. Match the
+# complete item, source, quantity, unit and amount tuple before decoding.
+# (block, product, count, unit, reported CFA, inferred CFA, registry key)
+_ECVMA_AMOUNTS = {
+    '2011-12': ('03', 704, 2, 13, 999995, np.nan,
+                'Niger::food_acquired::flour-payment-missing'),
+    '2014-15': ('04', 731, 1, 2, 12000000, 600.,
+                'Niger::food_acquired::beans-own-value'),
+}
+
+
+def _ecvma_amount_match(wave, visit, item, quantity, unit, value):
+    _, product, count, code, reported, _, _ = _ECVMA_AMOUNTS[wave]
+    target = (visit.eq(1) & item.eq(product) & quantity.eq(count)
+              & unit.eq(code) & value.eq(reported)).fillna(False)
+    if target.sum() > 1:
+        raise EcvmaFoodError(f'Niger/{wave}: ambiguous first-passage value correction')
+    return target
+
+
+def derive_ecvma_food_amount(raw, wave, block, quantity, value):
+    """Apply the two item-specific inferences. All other amounts pass through."""
+    key = pd.Series(pd.NA, index=raw.index, dtype='string')
+    source, _, _, _, _, replacement, name = _ECVMA_AMOUNTS[wave]
+    if block == source:
+        target = _ecvma_amount_match(wave, raw.visit, raw.Product, quantity, raw['U' + block], value)
+        value = value.mask(target, replacement)
+        key.loc[target] = name
+    return value, key
+
+
+def inputs_ecvma_food_amount(wave):
+    """Read the original first-visit item at its full household key."""
+    if wave == '2011-12':
+        path = 'NER_2011_ECVMA_v01_M_Stata8/ecvmaali_p1.dta'
+        ids, fields = ['hid', 'grappe'], ['passage', 'ms13q01', 'ms13q03a', 'ms13q03b', 'ms13q03c']
+    elif wave == '2014-15':
+        path = 'NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS12P1.dta'
+        ids = ['GRAPPE', 'MENAGE', 'EXTENSION']
+        fields = ['PASSAGE', 'MS12Q01', 'MS12Q04A', 'MS12Q04B', 'MS12Q04C']
+    else:
+        raise ValueError(f'Niger/{wave}: no ECVMA food amount correction')
+    src = Path(__file__).resolve().parents[1] / wave / 'Data' / path
+    raw = tools.get_dataframe(src, convert_categoricals=False, missing_codes=False)
+    hit = _ecvma_amount_match(wave, *(raw[k] for k in fields))
+    rows = raw.loc[hit, ids + fields].copy()
+    if rows.empty:
+        raise EcvmaFoodError(f'Niger/{wave}: cannot find the original food amount')
+    hh = rows.hid.map(i) if wave == '2011-12' else rows[ids].apply(i, axis=1)
+    return rows.assign(t=wave, i=hh, visit=1).set_index(['t', 'i', 'visit'])
+
+
 def _ecvma_food_warnings(out, wave):
     """Report unresolved discrepancies without rewriting either measure."""
     if wave == '2011-12':
@@ -1225,8 +1277,9 @@ def food_acquired(df):
         unit = code.map(units)
         if (code.notna() & unit.isna()).any():
             raise EcvmaFoodError(f'Niger/{wave}: unmapped ECVMA unit in block {block}')
+        amount, rule = derive_ecvma_food_amount(raw, wave, block, quantity, amount)
         parts.append(raw[keys].assign(s=source, u=unit, Quantity=quantity,
-                                      Expenditure=amount))
+                                      Expenditure=amount, Derivation=rule))
 
     out = fill_missing_u(pd.concat(parts, ignore_index=True))
     _ecvma_food_warnings(out, wave)
