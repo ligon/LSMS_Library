@@ -105,6 +105,37 @@ def test_burkina_literal_names_add_no_raw_source_keys():
     assert blanks.fillna('').str.strip().eq('').all()
 
 
+def test_burkina_uses_seven_one_to_one_names_only():
+    targets = _mapping('Burkina_Faso')
+    assert len(set(targets.values())) == len(targets)
+    assert {k: v for k, v in targets.items() if k != v} == {
+        'Attiéke': 'Attiéké',
+        'Autres feuilles': 'Autres légumes en feuilles',
+        'Caramel, bonbons, confiseries': 'Confiserie',
+        'Oeufs': 'Œufs',
+        'Petit mil': 'Mil',
+        'Viande de boeuf': 'Viande de bœuf',
+        'arachide': 'Arachide',
+    }
+
+
+def test_nigeria_retains_all_literal_harvest_matches():
+    targets = _mapping('Nigeria')
+    # Intersection of the delivered Preferred food and crop labels at #2654.
+    shared = {
+        'Apples', 'Avocado pear', 'Bananas', 'Cashew nut', 'Cassava--roots', 'Coconut',
+        'Cocoyam', 'Coffee', 'Dry Pepper', 'Fresh Pepper', 'Garden eggs/egg plant',
+        'Groundnuts (shelled)', 'Groundnuts (unshelled)', 'Guava', 'Guinea corn/sorghum',
+        'Kola nut', 'Leaves (Cocoyam, Spinach, etc.)', 'Maize', 'Maize (shelled, off the cob)',
+        'Maize (unshelled, on the cob)', 'Mangoes', 'Melon (shelled)', 'Melon (unshelled)',
+        'Millet', 'Okra--fresh', 'Onions', 'Orange/tangerine', 'Other Spices', 'Palm oil',
+        'Pawpaw', 'Pineapples', 'Plantains', 'Potatoes', 'Rice--local', 'Soya beans',
+        'Sweet potatoes', 'Tomatoes', 'Unground Ogbono', 'Watermelon', 'Yam--roots',
+    }
+    assert len(shared) == 40
+    assert {name for name in shared if targets[name] != name} == set()
+
+
 def test_tanzania_separates_processing_states_and_unsupported_parent_folds():
     targets = _mapping('Tanzania')
     for distinct in (

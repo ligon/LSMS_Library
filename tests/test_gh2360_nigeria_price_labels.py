@@ -75,7 +75,8 @@ def test_every_label_is_registered_with_an_aggregate(nigeria):
     named = table.set_index(table['Preferred Label'].astype('string').str.strip())['Aggregate Label']
     groups = named.astype('string').str.strip().groupby(level=0).unique().map(sorted).to_dict()
     assert sorted(set(nigeria._W1W2_PRICE_ITEM.values()) - set(groups)) == []
-    assert groups['Fish--fried'] == groups['Fish--fresh'] == ['Fish']
+    assert groups['Fish--fried'] == ['Fish--fried']
+    assert groups['Fish--fresh'] == ['Fish--fresh']
     assert groups['Soya milk'] == ['Soya milk']
     assert groups['Cowpeas (brown or white)'] == ['Cowpea']
     assert groups['Palm nuts'] == ['Palm nuts']

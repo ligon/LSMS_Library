@@ -53,8 +53,8 @@
 | Aubergine, Courge/Courgette                                                                                 | Aubergine, Courge                   | Aubergine, Courge                   |
 | Autre lÃ©gumes frais n.d.a (Kapok, Voaga)                                                                   | Autres légumes frais                | Autres légumes frais                |
 | Autre légumes frais n.d.a                                                                                   | Autres légumes frais                | Autres légumes frais                |
-| Autre poisson fumÃ©                                                                                         | Autre poisson fumé                  | Poisson fumé                        |
-| Autre poisson fumé                                                                                          | Autre poisson fumé                  | Poisson fumé                        |
+| Autre poisson fumÃ©                                                                                         | Autre poisson fumé                  | Autre poisson fumé                  |
+| Autre poisson fumé                                                                                          | Autre poisson fumé                  | Autre poisson fumé                  |
 | Autre produit alimentaire nca                                                                               | Autres produits alimentaires        | Autres produits alimentaires        |
 | Autre riz importÃ© (brisure, etc.)                                                                          | Riz importé                         | Riz importé                         |
 | Autre riz importé (brisure, etc.)                                                                           | Riz importé                         | Riz importé                         |
@@ -194,10 +194,10 @@
 | Lait                                                                                                        | Lait frais                          | Lait frais                          |
 | Lait caillÃ©, yaourt                                                                                        | Lait caillé, yaourt                 | Lait caillé, yaourt                 |
 | Lait caillé, yaourt                                                                                         | Lait caillé, yaourt                 | Lait caillé, yaourt                 |
-| Lait concentrÃ© non-sucrÃ©                                                                                  | Lait concentré non-sucré            | Lait concentré                      |
-| Lait concentrÃ© sucrÃ©                                                                                      | Lait concentré sucré                | Lait concentré                      |
-| Lait concentré non-sucré                                                                                    | Lait concentré non-sucré            | Lait concentré                      |
-| Lait concentré sucré                                                                                        | Lait concentré sucré                | Lait concentré                      |
+| Lait concentrÃ© non-sucrÃ©                                                                                  | Lait concentré non-sucré            | Lait concentré non-sucré            |
+| Lait concentrÃ© sucrÃ©                                                                                      | Lait concentré sucré                | Lait concentré sucré                |
+| Lait concentré non-sucré                                                                                    | Lait concentré non-sucré            | Lait concentré non-sucré            |
+| Lait concentré sucré                                                                                        | Lait concentré sucré                | Lait concentré sucré                |
 | Lait en poudre                                                                                              | Lait en poudre                      | Lait en poudre                      |
 | Lait et farines pour bÃ©bÃ©                                                                                 | Lait et farines pour bébé           | Lait et farines pour bébé           |
 | Lait et farines pour bébé                                                                                   | Lait et farines pour bébé           | Lait et farines pour bébé           |
@@ -330,7 +330,7 @@
 |                                                                                                             | Voandzou                            | Voandzou                            |
 |                                                                                                             | arachide                            | Arachide                            |
 |                                                                                                             | chenille                            | chenille                            |
-|                                                                                                             | piment                              | Piment                              |
+|                                                                                                             | piment                              | piment                              |
 
 * Food Units
 
