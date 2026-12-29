@@ -18,7 +18,8 @@ the 15 cells in #1950 is separate.
 | `scripts/promote_recall_records.py` · `validate`, `generate` | Checks internal consistency and writes packaged records | Reuse |
 | `tests/test_recall_record.py` · `TestHonesty`, `TestPromotion`, `TestCoverage` | Requires citations for stated windows and compares generated files with the checkout | Reuse |
 | `lsms_library/recall.py` · `RecallRecord`, `TABLES_WITH_RECORD` and `recall_table.py` | Carries evidence on the food tables and in the public inventory | Preserve |
-| `lsms_library/countries/*/_/CONTENTS.org`, wave scripts, `Documentation/` sidecars, `slurm_logs/2026-09-11_ghanalss_visit_dates/` | Local quotations, section and question numbers, visit schedules and exact document paths | Cite |
+| Country `_/CONTENTS.org`, wave scripts, `Documentation/` and data sidecars, `slurm_logs/2026-09-11_ghanalss_visit_dates/` | Local quotations, question numbers, schedules and registered targets | Cite |
+| Tanzania, deletion in `80a47c0f7ba693468327b13047a5ea65c5cace2e` | The comment is the source of “at home during the last week”. The live `_/demands.org` § Prices describes purchases only. | Cite the deletion as history |
 
 ## §3 Definitions
 
@@ -50,5 +51,23 @@ Preserve original quoting outside edited evidence cells.
 
 ## §6 Open questions
 
-No period or grade ruling is needed here. Leave conflicting manual
-instructions and any questionnaire-grade decisions to a separate review.
+No period or grade ruling is needed here. Review the first GLSS4 spending
+interval separately. The 1998–99 transcript under “Visit protocol” quotes
+the manual's six-day instruction and the supervisor's since-last-visit rule.
+The frozen Ethiopia W4–5 notes still say 5A. The instruments use 6A.
+
+### Phase 3 — verification
+
+- CSV `evidence` and generated `Recall.*.evidence` — OK (§§1–4).
+  All 76 keys retain their other fields and both column exposures. Promotion
+  reproduces all 20 packaged files. The 15 records in #1950 remain at
+  `config-comment`.
+- `_check_text`, `_check_forms`, `_check_references` and `folder_maps` in
+  `tests/test_gh2036_food_recall_citations.py` — OK (§§2, 4–5).
+  Resolve each file and quotation in context. Reuse the multi-round folder
+  maps and read only the registered output name for a provider file.
+- `test_recall_citations_resolve`, `test_existing_wrong_target`,
+  `test_existing_heading_and_quote_in_the_wrong_section` and
+  `test_bad_secondary_reference_fails` — OK (§5). The tests cover each
+  record, missing paths and wrong targets that still exist. They complement
+  the existing promotion and honesty checks.
