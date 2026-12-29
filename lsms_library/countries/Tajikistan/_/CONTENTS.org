@@ -444,8 +444,13 @@ audit, =cluster_features(market='Rural')= kept that spelling in its
 =m= index while displaying =Urban= and =Rural= in its data column.
 Household markets use the capitalized form. Across those two waves
 the difference affects 475 cluster rows and 8,966 households linked
-to clusters. Use the wave and cluster key for the join. The separate
-2007 coverage gap below remains even if spelling is aligned.
+to clusters. Join within wave on the cluster key =v=. For a direct
+join, apply =lsms_library.local_tools.format_id= to both sets of keys
+first. In the audit, a wider sample read added a decimal suffix to all
+4,860 household keys for =v= in 2007 (GH #2653). A literal join then
+matched none. Normalizing both sides matched 4,806 households in either
+read order. The other 54 belong to the three areas absent from =r1m0=
+as discussed below.
 
 * shocks — not available (2026-06-07, verified)
 
