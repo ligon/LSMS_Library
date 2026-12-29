@@ -1,4 +1,4 @@
-"""Evidence for three coordinate gaps must leave other cluster checks active."""
+"""Recorded coordinate gaps must leave other cluster checks active."""
 
 import warnings
 
@@ -19,6 +19,12 @@ from lsms_library.null_read_audit import (
 TABLE = "cluster_features"
 COORDS = ("Latitude", "Longitude")
 GAPS = {
+    "CotedIvoire": {
+        "1985-86": (100, "not-asked", "83", "cot24A_V2.pdf"),
+        "1986-87": (100, "not-asked", "84", "cot23_V2.pdf"),
+        "1987-88": (100, "not-asked", "85", "cot25A_V2.pdf"),
+        "1988-89": (100, "not-asked", "82", "cot30A_V2.pdf"),
+    },
     "Malawi": {
         "2004-05": (564, "not-asked", "2307", "IHS-2 HH questionnaire"),
         "2024-25": (806, "asked-not-distributed", "8507", "ihps_ihs6_household_questionnaire.pdf"),
@@ -37,14 +43,17 @@ def clean_audit():
 
 
 @pytest.mark.parametrize("country", GAPS)
-def test_only_the_six_documented_cells_are_listed(country):
+def test_only_the_documented_cells_are_listed(country):
     owner = ll.Country(country, preload_panel_ids=False)
     required = _required_scheme_columns(owner.resources["Data Scheme"][TABLE])
     assert set(COORDS) <= set(required)
     registry = site_b_absent_columns(country, TABLE)
     assert registry.keys() == GAPS[country].keys()
     for wave, (_, status, catalog, form) in GAPS[country].items():
-        assert owner.sampling[wave]["location"]["linkage"] == "absent"
+        if country == "CotedIvoire":
+            assert owner.sampling[wave].location is None
+        else:
+            assert owner.sampling[wave]["location"]["linkage"] == "absent"
         assert set(registry[wave]) == set(COORDS)
         for column in COORDS:
             entry = registry[wave][column]
@@ -53,6 +62,7 @@ def test_only_the_six_documented_cells_are_listed(country):
 
 
 @pytest.mark.parametrize("country,gap,other", [
+    ("CotedIvoire", "1985-86", "2018-19"),
     ("Malawi", "2004-05", "2010-11"),
     ("Malawi", "2024-25", "2019-20"),
     ("Uganda", "2019-20", "2018-19"),
@@ -101,16 +111,13 @@ def test_arrivals_and_unexplained_losses_still_reach_the_reader(monkeypatch, cou
 def test_pooled_and_single_wave_cluster_coverage(monkeypatch):
     monkeypatch.delenv("LSMS_READ_STRICT", raising=False)
     countries = ["Albania", "CotedIvoire", "Malawi", "Uganda"]
-    early = ("1985-86", "1986-87", "1987-88", "1988-89")
-    expected = {("Albania", "Rural"): ("2003", "2004"),
-                **{("CotedIvoire", column): early for column in COORDS}}
-    for country in ("Albania", "CotedIvoire"):
-        assert not site_b_absent_columns(country, TABLE)
+    expected = {("Albania", "Rural"): ("2003", "2004")}
+    assert not site_b_absent_columns("Albania", TABLE)
     with warnings.catch_warnings(record=True) as events:
         warnings.simplefilter("always", NullReadWarning)
         pooled = ll.Feature(TABLE)(countries)
     reports = null_read_reports(table=TABLE)
-    assert len(reports) == sum(issubclass(w.category, NullReadWarning) for w in events) == 3
+    assert len(reports) == sum(issubclass(w.category, NullReadWarning) for w in events) == 1
     assert all(r["scope"] == "waves" for r in reports)
     assert {(r["country"], r["column"]): tuple(r["waves"]) for r in reports} == expected
     for (country, column), waves in expected.items():
@@ -119,7 +126,7 @@ def test_pooled_and_single_wave_cluster_coverage(monkeypatch):
             values = pooled.xs((country, wave), level=("country", "t"))[column]
             assert values.count() == 0
             counts.append(len(values))
-        assert counts == ([449, 448] if country == "Albania" else [100] * 4)
+        assert counts == [449, 448]
 
     monkeypatch.setenv("LSMS_READ_STRICT", "1")
     for country, waves in GAPS.items():
@@ -131,8 +138,6 @@ def test_pooled_and_single_wave_cluster_coverage(monkeypatch):
             for column in COORDS:
                 assert single[column].count() == selected[column].count() == 0
                 assert pd.api.types.is_float_dtype(single[column])
-    # Both empty coordinate fields raise on a lone CILSS read. Strict
-    # mode stops at the first, so check the country and table here.
-    for country, wave in (("Albania", "2003"), ("CotedIvoire", early[0])):
-        with pytest.raises(NullReadError, match=f"{country}/{TABLE}"):
-            ll.Country(country).cluster_features(waves=[wave])
+    for wave in ("2003", "2004"):
+        with pytest.raises(NullReadError, match=f"Albania/{TABLE}"):
+            ll.Country("Albania").cluster_features(waves=[wave])

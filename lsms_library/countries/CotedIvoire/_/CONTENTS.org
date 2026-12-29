@@ -226,7 +226,7 @@ gave them no age.  It now passes the months to =age_handler=, only for people wi
 
 ** What Is NOT Available for 1985-89
 
-- GPS coordinates (Latitude/Longitude): predates GPS surveys
+- Cluster coordinates (Latitude and Longitude). See the instrument review below.
 - Housing (Roof/Floor): F02A has dwelling type (DOMICILE) but not material
 - interview_date: date split across DAY1/MO1/YR1 — YAML path can't construct datetime
   (would need a Python script; not yet implemented)
@@ -235,24 +235,41 @@ gave them no age.  It now passes the months to =age_handler=, only for people wi
   deleted country scripts.  EHCVM rounds continue to use their YAML definitions.
 - community module: *available but NOT wired* — see the next section.
 
-GH #592 evidence for the GPS line above (2026-10-23).  "Predates GPS
-surveys" is a reason, not a check; this is the check.  The four WB entries
+GH #592 release inventory (2026-10-23). The four WB entries
 (83 / 84 / 85 / 82, =CIV_198{5,6,7,8}_EPAM_v01_M=, all v01 and still the
 latest) list 109 / 114 / 112 / 110 data files and document 1,670 / 1,774 /
 2,068 / 1,502 variables, and none is a coordinate or a geovariables/offset
 file (name and label searched for gps / latitude / longitude / coord /
 offset).  The only place-flavoured file, =COTERAIN= (rainfall by weather
 station), carries a station code, a year and monthly totals -- no
-coordinates.  The questionnaire check (C4) was not run: every held
-=Documentation/cot*.pdf= in the four waves is an image scan (211-913 bytes
-of extractable text each).  They can be read once rendered (see "Ages of
-babies" above), but nobody has yet read them for a location question.
-So the verdict is *not released*, on catalog evidence; whether the 1985-88 instrument recorded any location is
-unverified.  Measured on =development= =9a0ed5f3c=, cold: 0 of 100 clusters
+coordinates. The original inventory left the scanned forms for a later
+check. A cold read at =9a0ed5f3c= found 0 of 100 clusters
 with coordinates in each of the four waves.  The columns are now PRESENT
 (all-null) there, so GH #592's separate =declared_columns_present= failure
 for all five CotedIvoire cells is gone -- it was the 2018-19 =df_geo= file
 lacking its =.dvc= sidecar (see =_/data_scheme.yml=, fixed 2026-07-13).
+
+GH #2631 instrument review (2026-12-29). The four household covers ask
+for the cluster number and household address. The village forms ask for
+a name and cluster identifier. Neither the addresses nor answers about
+roads and distances to services give a geographic point.
+
+| Wave    | Household section 0A, PDF page 2 | Community sources |
+|---------+----------------------------------+-------------------|
+| 1985-86 | cot24A_V2.pdf                    | cot17.pdf pp. 1–18, COMM85.DCT |
+| 1986-87 | cot23_V2.pdf                     | cot08.pdf pp. 1–17, COMM86.DCT |
+| 1987-88 | cot25A_V2.pdf                    | COMM87.DCT and common codebook |
+| 1988-89 | cot30A_V2.pdf                    | COMM88.DCT and common codebook |
+
+The check screened 429 rendered pages in twelve scans with French and
+English text recognition. It included inspection of the covers, unclear
+pages and both village schedules, the 1985 English split copies, the
+[[https://microdata.worldbank.org/index.php/catalog/83/download/15550][French village and price form]] (pp. 1–19) and the [[https://microdata.worldbank.org/index.php/catalog/82/download/15571][four-year community codebook]].
+The map reference on page 14 of the codebook is an occupation. Separate
+village questionnaires were unavailable for the last two rounds. All
+four dictionaries were checked. The registry records =not-asked= for
+these eight coordinate fields. All 800 values remain blank. EHCVM
+coordinate coverage is checked separately.
 2018-19: 967 of 1,084 grappes carry coordinates; the other 117 are null in
 =grappe_gps_CIV2018.dta= itself (967 of 1,084 rows populated), a
 release-side gap.  Evidence: =slurm_logs/isa_backlog_2026-10-21/592-gps-census/=.
