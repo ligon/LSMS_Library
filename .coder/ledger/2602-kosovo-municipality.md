@@ -29,7 +29,7 @@ codes. The housing decision in #871 and the #1103 kinship labels are separate.
 Follow [STANDING](STANDING.md) §3 and `lsms_library/data_info.yml` for
 `sample`, `cluster_features` and the join on `v`. The Kosovo 2000 `ID.dta`
 dictionary identifies `s0i_q07` as municipality and `s0i_q09` as settlement.
-The two repeated labels have no verified expansion in the three held
+The repeated label has no verified expansion in the three held
 questionnaires. The six community dictionaries checked in #2602 agree
 with the released names. See `_/CONTENTS.org` for the twelve analysis
 domains, separate Serb frame and weight scope.
@@ -65,4 +65,6 @@ for expanding a name or joining municipal boundaries.
 - `cluster_features` — OK (§§3–5). Independent raw and decoded reads agree
   for all households. The previous API gives 28 distinct labels for 29
   observed codes. `tests/test_gh2602_kosovo_municipality.py` checks the
-  source dictionary, both public APIs and their markets.
+  source dictionary, both public APIs and their markets. Both new tests
+  fail on the previous implementation, one on the missing raw-code
+  declaration and the other on the merged display.

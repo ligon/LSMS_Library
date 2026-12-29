@@ -1,5 +1,48 @@
 #+title: Kosovo categorical mappings
 
+* Municipality codes (GH #2602)
+
+The dictionary in =2000/Data/ID.dta= assigns one name to two distinct
+=s0i_q07= codes. Keep both answers in =cluster_features.Region= by
+qualifying the repeated text with its source code before the cluster
+projection. The remaining entries reproduce the released dictionary,
+including the code absent from this sample.
+
+#+key: s0i_q07
+#+name: municipality
+| s0i_q07 | Preferred Label       |
+|---------+-----------------------|
+|       1 | Decani                |
+|       2 | Djakovic              |
+|       3 | Glogovac              |
+|       4 | Gnjilane              |
+|       5 | Gora                  |
+|       6 | Istok                 |
+|       7 | Kacanik               |
+|       8 | Klina                 |
+|       9 | KosovoPo              |
+|      10 | Kosovska [s0i_q07=10] |
+|      11 | Kosovska [s0i_q07=11] |
+|      12 | Leposavi              |
+|      13 | Lipljan               |
+|      14 | NovoBrdo              |
+|      15 | Obilic                |
+|      16 | Orahovac              |
+|      17 | Pec                   |
+|      18 | Podujevo              |
+|      19 | Pristina              |
+|      20 | Prizren               |
+|      21 | Srbica                |
+|      22 | Stimlje               |
+|      23 | Strpce                |
+|      24 | SuvaReka              |
+|      25 | Urosevac              |
+|      26 | Vitina                |
+|      27 | Vucitrn               |
+|      28 | ZubinPot              |
+|      29 | Zvecan                |
+|      30 | Malisevo              |
+
 * Educational attainment (GH #493)
 
 Kosovo 2000 LSMS, =individual_education.Educational Attainment=, source
