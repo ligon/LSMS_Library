@@ -20,6 +20,8 @@ the separate Refresh documentation question at the metadata level only.
 | `T/_/sampling.yml:139–181`, `T/_/panel_ids.py:168–292,481–492` | The [link repair](2425-tanzania-panel-repair.md) follows the head. `tests/test_gh2425_tanzania_panel_links.py:459–486` checks links against shared people. | Use the reviewed mapping once, after the native comparison. |
 | `T/2008-15/_/consumption.py:130–140` | #2212 loads the Extended aggregate and a separate Refresh series. `tests/test_consumption_stage2.py:265` covers the former. | Check the native household weight separately from consumption totals. |
 | `examples/tanzania_nps_agriculture.py:41–76,137–172`, `lsms_library/source_access.py:225–242,369–397` | Pinned native reads and interview counts, tested by `tests/test_gh2097_tanzania_nps_agriculture.py:81–121`. | Reuse the verified source API, extend the private comparisons to weights. |
+| `T/2008-15/_/household_roster.py:10–41`, `lsms_library/country.py:13621–13689` | Person grain and existing kinship mapping. | Count roster evidence for the age and relationship screen. It cannot certify eligibility for a weight. |
+| `T/2008-15/_/farm_participation.py:115–135`, `T/_/tanzania_nps_plots.py:95–109,403–423` | Extended routing, corrected prior keys and valid plot keys. | Check routing and complete keys independently of weight presence. |
 
 ## §3 Definitions and conventions
 
@@ -63,4 +65,18 @@ weights, ID maps, registries, API and existing tests untouched.
 
 ### Phase 3 — verification
 
-Pending the source-free check and the separate authorized replay.
+The new test runs the producer and finalizer on invented tracking
+lines. It checks both denominators, a reused number, split and Refresh
+interviews, a repeated blank, the #323 warning and three conflicts.
+All 69 selected source-free tests passed with no skips. The country
+and six wave fingerprints for `sample` remained byte-identical.
+
+The two historical sweeps have the same 4,341 interviews and different
+nonmissing counts for the two columns. Both means become one. This
+explains the scale distinction without assigning a reason to either
+missing weight. The authorized private comparison and producer
+documentation review remain open.
+
+For #2121 all 23 selected WB2862 member names match the tracked sidecar
+names. The two #449 tables are declared only in rounds 1–3. This
+inventory cannot establish whether a separate product exists.
