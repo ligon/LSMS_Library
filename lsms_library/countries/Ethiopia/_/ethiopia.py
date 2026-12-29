@@ -5942,7 +5942,7 @@ def _community_price_rows(t, df, colmap):
 
 
 def _price_index(out):
-
+    """Build the script's storage index before the framework drops the extra i."""
     # community_prices is a CLUSTER table -- there is no household i, the
     # natural grain is (t, v, j, u).  But the framework's
     # local_tools.map_index() (run on EVERY read path) unconditionally swaps

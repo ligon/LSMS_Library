@@ -537,6 +537,12 @@ MINTED_UNIT_SPELLINGS = {
         'Orphan script, as 2012-13.'),
     ('Nigeria/2018-19/_/individual_unit_values.py', 'None'): (
         'Orphan script, as 2012-13.'),
+    ('Ethiopia/_/ethiopia.py', 'Gram'): (
+        'GH #2632. Section 10B asks for both a weight and a unit. For 84 '
+        'reviewed 1000 readings, other areas corroborate Gram with both '
+        'an exact one-kg price and explicit gram quotes. The marked rows '
+        'retain the original Kg code via derivation_inputs. Gram is the '
+        'existing ESS unit (0.001 kg). See Ethiopia/_/CONTENTS.org.'),
     ('Ethiopia/_/ethiopia.py', 'Kg'): (
         'crop_production: harvest u (`out["u"] = "Kg"`): '
         'the else-branch for a wave with no harvest unit column; the site '

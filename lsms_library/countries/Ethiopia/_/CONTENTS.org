@@ -5381,6 +5381,59 @@ See =.coder/ledger/1287-ethiopia-food-coping-runtime-checkpoint.md= and
 =slurm_logs/isa_recovery_2026-10-29/Ethiopia/1287-food-coping-public-checkpoint/REPORT.md=.
 Other cells and #1287 remain open.
 
+* Reviewed section 10B units (GH #2632)
+
+In =community_prices()= the served =u= is =Gram= for 75 reports in
+2018–19 and nine in 2021–22 originally coded as kilograms. Each retains
+=Quantity= 1000 and the original bill in birr. The inferred basis is
+therefore one kilogram. The bill divided by kilograms is 1,000 times
+the rate implied by the recorded code. Both the form and the file
+distinguish grams from kilograms. The interviewer manual's instruction
+to record weight in kilograms does not settle individual discrepancies.
+The source comparisons and historical compiler figures below concern
+the recorded units. The derivation applies before returning the table.
+
+The 29 December 2026 UTC decision uses only community answers. Compare
+positive, available kg quotes of the same original item (=cs10bq02=)
+in one wave. Take a median within each enumeration area (EA) and then
+the median of at least ten other EAs. Require a reported amount of
+1,000, a payment other than 1 and a rate at most 1% of that median.
+Reading the weight as grams must give a rate within a factor of two of
+the median. Swapping weight and payment must fall outside that range.
+Require the identical bill for one kg in another EA, and explicit gram
+quotes in at least two other EAs within 10% in both weight and bill.
+Check the original keys and answers against the reviewed set. Only one
+report occupies each affected =(t,v,j)=. No correction applies to an
+entire EA. The other 442 flagged readings remain unresolved, including
+one outside the public food series.
+
+Sixty of the 84 have an exact match on both grams and bill. The separate
+household comparison uses purchases with stated mass and a positive
+bill, one median per household and then per EA and food in the same wave.
+Of 57 local medians, 54 agree within a factor of two after conversion,
+none before it. Three still disagree and 27 lack a comparison. A household
+and a community quote can represent different products or dates. All 90
+wave-food medians across the two waves' public metric quotes stay the same.
+Individual quotes used for local comparisons do change.
+
+The original =cs10bq03= code 1 remains available through the derivation
+inputs. Keep the wave and area with the item. To restore the reported
+units, or exclude the inferences for validation, use the marker.
+
+#+begin_src python
+import lsms_library as ll
+
+eth = ll.Country("Ethiopia")
+prices = eth.community_prices(currency=None).reset_index()
+key = "Ethiopia::community_prices::inferred-grams"
+marked = prices.Derivation.eq(key).fillna(False)
+direct = prices.loc[~marked].copy()
+raw = eth.derivation_inputs(key)
+positions = prices.loc[marked].set_index(["t", "v", "j"]).index
+original = prices.copy()
+original.loc[marked, "u"] = raw.loc[positions, "u"].to_numpy()
+#+end_src
+
 * Five-wave community-prices compiler checkpoint (GH #1287, 2026-10-31)
 
 Qualified independent result review and root acceptance support this checkpoint,
