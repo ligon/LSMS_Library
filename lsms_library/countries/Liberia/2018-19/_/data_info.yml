@@ -70,10 +70,9 @@ shocks:
     # one row per (hhid, shock_name).  shock_name carries the 14 shock-type
     # labels (drought, floods, large rise in price of food, death of a
     # member, ...).  S17_1 = "severely negatively affected in the past 12
-    # months" (yes/no) -> Experienced.  S17_5_A/B/C = first/second/third
-    # forest product collected to recover -> ForestProduct0/1/2.  Of the
-    # 3,522 Yes rows, 1,358 have products, including 11 with S17_4=No.
-    # Finalization drops the 2,164 rows with all three slots missing.
+    # months" (yes/no) -> Experienced. Keep the separate S17_3 and S17_4
+    # answers even when all three ordered S17_5 products are missing.
+    # A product can be recorded despite a No on S17_4 (GH #1732, #1957).
     # Products stay out of HowCoped<n> and HowCopedSet (GH #1562).
     # mapping.shocks masks "no other product" as NA.
     # The 994 missing shock names coincide with unanswered S17_1 screens.
@@ -93,6 +92,8 @@ shocks:
         ForestProduct0: S17_5_A
         ForestProduct1: S17_5_B
         ForestProduct2: S17_5_C
+        ForestAccessHindered: S17_3
+        ForestProductsForRecovery: S17_4
 
 plot_features:
     # Section 10 (Land Parcels) of the National Household Forest Survey is
