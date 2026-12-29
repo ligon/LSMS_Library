@@ -62,6 +62,7 @@ from ._build_registry import build_transform
 from ligonlibrary.dataframes import from_dta
 import pyreadstat
 import codecs
+import csv
 import contextvars
 import struct
 import tempfile
@@ -1625,13 +1626,14 @@ def _load_dct_for(fn: str | Path) -> "tuple[list[str], list[tuple[int, int]]] | 
 
 
 def _detect_dat_layout(lines: list[str], names: list[str],
-                       colspecs: list[tuple[int, int]]) -> str:
+                       colspecs: list[tuple[int, int]], *, dos_eof: bool = False) -> str:
     """Decide how a ``.DAT`` payload is laid out, given its dictionary.
 
     *lines* is a sample of the file's non-empty lines (first line first).
     Returns one of ``'csv-header'``, ``'fixed'``, ``'csv-noheader'``, or
-    ``'unknown'``.  Deterministic: no thresholds, no scoring, no
-    tie-breaking on row counts.
+    ``'unknown'``. When ``dos_eof`` indicates that the terminal marker was
+    removed, a previously refused sample may look headerless. Check the
+    exact CSV fields on the first nonblank line against all names.
 
     The three tests, in order, and why none of them can misfire:
 
@@ -1665,9 +1667,22 @@ def _detect_dat_layout(lines: list[str], names: list[str],
     if not lines:
         return 'unknown'
 
-    header = [tok.strip().upper() for tok in lines[0].split(',')]
-    if header == [n.upper() for n in names]:
+    if dos_eof:
+        try:
+            fields = next(csv.reader([lines[0]], strict=True))
+        except csv.Error:
+            return 'unknown'
+    else:
+        fields = [tok.strip() for tok in lines[0].split(',')]
+    declared = [n.upper() for n in names]
+    if dos_eof and len(set(declared)) != len(declared):
+        return 'unknown'
+    header = [field.upper() for field in fields]
+    if header == declared:
         return 'csv-header'
+    # A partial, reordered or padded name list cannot license a data row.
+    if dos_eof and any(field.strip() in declared for field in header):
+        return 'unknown'
 
     reclen = max(end for _, end in colspecs)
     last_start = max(start for start, _ in colspecs)
@@ -1682,10 +1697,55 @@ def _detect_dat_layout(lines: list[str], names: list[str],
     if fits and reaches and gaps_blank:
         return 'fixed'
 
+    # Counting commas cannot establish the width of a quoted first row.
+    if dos_eof and '"' in lines[0]:
+        return 'unknown'
     if all(len(line.split(',')) == len(names) for line in lines):
         return 'csv-noheader'
 
     return 'unknown'
+
+
+def _dat_dos_tail(tail: bytes, encoding: str | None) -> bool:
+    """A line break and a single-byte SUB, even under an explicit encoding."""
+    if tail not in (b'\r\x1a', b'\n\x1a'):
+        return False
+    if not encoding:
+        return True
+    try:
+        # In UTF-16LE these two bytes can be one ordinary character.
+        return tail.decode(encoding) in ('\r\x1a', '\n\x1a')
+    except (LookupError, UnicodeError):
+        return False
+
+
+def _dat_record_bytes(raw: bytes, encoding: str | None) -> bytes:
+    """Omit only a unique standalone SUB at physical EOF (GH #2053)."""
+    if _dat_dos_tail(raw[-2:], encoding) and raw.count(b'\x1a') == 1:
+        records = raw[:-1]
+        # Ignore a UTF-8 signature only for the blank check. Other encodings
+        # can interpret the same bytes as field data.
+        content = records
+        if not encoding or codecs.lookup(encoding).name in ('utf-8', 'utf-8-sig'):
+            content = records.removeprefix(codecs.BOM_UTF8)
+        if not content.isspace():
+            return records
+    return raw
+
+
+def _dat_csv_input(stream, encoding: str | None):
+    """Probe two bytes so unmarked DATs still stream directly to pandas."""
+    try:
+        stream.seek(-2, os.SEEK_END)
+        tail = stream.read(2)
+    except (OSError, ValueError, TypeError, NotImplementedError):
+        # Short file or a stream that supports rewinding but no end seek.
+        return stream
+    finally:
+        stream.seek(0)
+    if not _dat_dos_tail(tail, encoding):
+        return stream
+    return io.BytesIO(_dat_record_bytes(stream.read(), encoding))
 
 
 def _read_dat_with_dct(raw: bytes, names: list[str],
@@ -1702,8 +1762,16 @@ def _read_dat_with_dct(raw: bytes, names: list[str],
 
     Raises :class:`DatLayoutError` when the layout cannot be established.
     """
+    size = len(raw)
+    raw = _dat_record_bytes(raw, encoding)
+    dos_eof = len(raw) < size
     for enc in ([encoding] if encoding else []) + ['utf-8', 'latin-1']:
         try:
+            # A signature at byte zero must not hide a dictionary name
+            # when removal of SUB makes a new layout possible (GH #2053).
+            if (dos_eof and raw.startswith(codecs.BOM_UTF8)
+                    and codecs.lookup(enc).name == 'utf-8'):
+                enc = 'utf-8-sig'
             text = raw.decode(enc)
             break
         except (UnicodeDecodeError, LookupError):
@@ -1712,7 +1780,26 @@ def _read_dat_with_dct(raw: bytes, names: list[str],
         raise DatLayoutError(f"{fn}: could not decode as text")
 
     lines = [ln for ln in text.splitlines() if ln.strip()][:sample]
-    layout = _detect_dat_layout(lines, names, colspecs)
+    layout = _detect_dat_layout(lines, names, colspecs, dos_eof=dos_eof)
+
+    if dos_eof and layout in ('csv-header', 'csv-noheader'):
+        # After removing SUB we may recognize a CSV that previously failed
+        # layout detection. pandas can turn extra fields into an implicit
+        # index or pad a short row. Check every logical record, including
+        # those beyond the sample, before allowing that new interpretation.
+        records = io.StringIO(text, newline='')
+        start = 0
+        try:
+            for row in csv.reader(records, strict=True):
+                end = records.tell()
+                # A quoted empty value is a field. Only actual blank lines
+                # can be skipped, as in pandas' default CSV reader.
+                if len(row) != len(names) and text[start:end].strip(' \t\r\n'):
+                    raise DatLayoutError(
+                        f"{fn}: CSV record width differs from its .DCT")
+                start = end
+        except csv.Error:
+            raise DatLayoutError(f"{fn}: malformed CSV record in .DAT") from None
 
     # ``low_memory=False`` is not an optimisation here, it is a correctness
     # requirement.  Chunked type inference assigns dtypes per chunk, so a
@@ -2557,7 +2644,7 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
         # suffix test is a pure string compare, so every other file type
         # pays nothing.  A ``.DAT`` whose dictionary is missing or written
         # in a grammar we do not recognise falls through to the legacy
-        # chain below, unchanged.
+        # chain below, with the same DOS EOF rule for text.
         dct = _load_dct_for(fn)
         if dct is not None:
             if missing_map:
@@ -2698,7 +2785,10 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
         if not binary:
             try:
                 f.seek(0)
-                return pd.read_csv(f,encoding=encoding)
+                # If CSV fails, the remaining readers still get the original stream.
+                csv_input = (_dat_csv_input(f, encoding)
+                             if Path(fn).suffix.lower() == '.dat' else f)
+                return pd.read_csv(csv_input, encoding=encoding)
             except (pd.errors.ParserError, UnicodeDecodeError) as exc:
                 failure = exc
 
