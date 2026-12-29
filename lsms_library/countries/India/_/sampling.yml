@@ -1,6 +1,44 @@
 # What sample().strata contains (GH #1577).
 Sampling:
   '1997-98':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: state
+          meaning: >-
+            State of the sampled village in the survey of Uttar Pradesh and Bihar. The
+            display uses UP for Uttar Pradesh.
+          source: 1997-98/Data/PSULIST.DTA, state by village
+          parents: []
+          comparability: first
+          note: >-
+            The survey is subnational. Household strata combine state with sampling
+            phase. The survey records no settlement type.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1997-98/_/data_info.yml, cluster_features. Compare state and village in
+            HHLIST.DTA and the sampling universe in _/CONTENTS.org.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            District of the sampled village. Within this release each district label
+            identifies a single state and district.
+          source: 1997-98/Data/PSULIST.DTA, district by village
+          parents: []
+          comparability: first
+          note: >-
+            The library restores clipped district names where supported. Region gives
+            the state context. The file establishes no correspondence with later
+            district boundaries.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1997-98/_/data_info.yml, cluster_features, and the District table in
+            _/categorical_mapping.org. Compare district, state and village in
+            HHLIST.DTA.
     served_strata:
       holds: native-label
       variable: 'stratum (HHLIST.DTA)'

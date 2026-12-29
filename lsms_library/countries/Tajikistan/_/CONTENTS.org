@@ -421,6 +421,37 @@ distinct households. All have positive weights. The 2009 description
 above gives 1,500 households. The files establish the observed count
 but do not explain the difference.
 
+* Region codes on the 1999 household and population point files (GH #2647)
+
+Both =SHLDDTA.DTA= and =SPOP_PT.DTA= have a =region= field without
+attached value labels. They cover the same 125 population points.
+Within each point all household answers agree. The files agree on
+the numeric code at 124 points. At the remaining point all 16
+households have a different code from the population point file.
+
+=cluster_features.Region= follows =SHLDDTA.DTA= and the local lookup
+in =1999/_/data_info.yml=. The disagreement does not establish which
+answer was intended. Only one of the five codes has the same displayed
+name in that lookup and the 2003 interview dictionary after folding
+case. Regional reporting domains in the design notes above and the
+categories in the files require separate evidence.
+
+* Settlement spelling on the 2003 and 2007 covers (GH #2619)
+
+The =type_reg= labels in =2003/Data/interview.dta= and =location=
+labels in =2007/Data/r1m0.dta= are lowercase. In the December 2026
+audit, =cluster_features(market='Rural')= kept that spelling in its
+=m= index while displaying =Urban= and =Rural= in its data column.
+Household markets use the capitalized form. Across those two waves
+the difference affects 475 cluster rows and 8,966 households linked
+to clusters. Join within wave on the cluster key =v=. For a direct
+join, apply =lsms_library.local_tools.format_id= to both sets of keys
+first. In the audit, a wider sample read added a decimal suffix to all
+4,860 household keys for =v= in 2007 (GH #2653). A literal join then
+matched none. Normalizing both sides matched 4,806 households in either
+read order. The other 54 belong to the three areas absent from =r1m0=
+as discussed below.
+
 * shocks — not available (2026-06-07, verified)
 
 =shocks= (a household adverse-events-and-coping roster, index =(t, i, Shock)=)
@@ -617,6 +648,16 @@ the sample in both =weights= and =Pov_final=.  The roster in
 =2007/_/data_info.yml= uses =r1m1= alone (28,957 person rows).
 =sm1= contains another 1,366 person rows.  Both =life_satisfaction.py=
 and =food_security_hfias.py= use =r1m9= alone.
+
+=cluster_features= uses =r1m0= alone (GH #1441 and #2048). All 267
+returned clusters have a =Region= and =Rural= answer. The two cover
+files =r1m0= and =sm0= together match all 4,860 records in =weights=
+by =hhid= and =psuid=. Neither =h_q7= nor =location= varies within
+any of the 270 clusters in the combined covers. Three clusters appear
+only in =sm0=. Their 54 households all have positive weights and
+account for every missing Region market in 2007. The fieldwork
+account above also counts 54 households missed on a second visit.
+That count alone cannot identify them with these re-collected cases.
 
 The comment in =2007/_/life_satisfaction.py= says “folding sm9 in under
 the same t would duplicate (t, i, Domain) for panel households

@@ -1,6 +1,32 @@
 # What sample().strata contains in each wave (GH #1577).
 Sampling:
   '2006-07':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: governorate
+          meaning: >-
+            Governorate on the household cover. The survey includes the Kurdistan
+            governorates using a separate frame.
+          source: 2006-07/Data/2007ihses00_cover_page.dta, xgov by xcluster
+          parents: []
+          comparability: first
+          note: >-
+            The library uses the later uppercase spelling where the governorate code
+            and name agree apart from case. It retains mosul. The sampling stratum and
+            settlement type come from xstrat.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2006-07/_/data_info.yml, cluster_features. See the Region table in
+            _/categorical_mapping.org and the sampling frame discussion in
+            _/CONTENTS.org.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2006-07/_/data_info.yml defines cluster_features without District.
     served_strata:
       holds: native-label
       variable: 'xstrat (2007ihses00_cover_page.dta)'
@@ -14,6 +40,31 @@ Sampling:
         The separate mapping from the same field supplies Rural.
 
   '2012':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: governorate
+          meaning: >-
+            Governorate on the household cover. All households in a recorded cluster
+            agree on this field.
+          source: 2012/Data/2012ihses00_cover_page.dta, governorate by cluster
+          parents: []
+          comparability: unknown
+          note: >-
+            Both rounds use governorates. The library keeps NAINAWA distinct from the
+            earlier mosul because the shared code alone cannot establish equivalence. A
+            governorate does not determine settlement type.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2012/_/data_info.yml, cluster_features. Compare the observed governorate
+            labels with 2006-07 xgov and the GH #2598 note in _/CONTENTS.org.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2012/_/data_info.yml defines cluster_features without District.
     served_strata:
       holds: native-code
       variable: 'stratum (2012ihses00_cover_page.dta)'
