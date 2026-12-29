@@ -191,9 +191,12 @@ def test_sample_markets_by_interview():
     regions = region.groupby([region.index.get_level_values("t"), name])
     assert regions.nunique().gt(1).sum() == 26
     assert regions.transform("nunique").gt(1).sum() == 1073
-    assert pair.nunique() == 347
-    assert pair.groupby(level="t").nunique().sum() == 974
-    assert name.groupby(level="t").nunique().sum() == 948
+    assert district.ne(name).sum() == 2719
+    assert pair.nunique() == 343
+    assert pair.groupby(level="t").nunique().sum() == 973
+    assert name.groupby(level="t").nunique().sum() == 947
+    assert not name.str.contains(" / ", regex=False).any()
+    assert not region.str.contains(" / ", regex=False).any()
 
 
 @pytest.mark.requires_s3

@@ -7654,12 +7654,14 @@ their own names because =cluster_features='s =Region= and =District= describe th
 cluster.  They take their words from the same label tables, applied in the build, because
 the read path finds a label table by column name.  They differ from
 the cluster's for 245 / 565 / 162 / 102 / 351 households on region and 446 / 1,015 / 301 /
-305 / 655 on district, by wave, counting only pairs with both values available.
+302 / 655 on district, by wave, counting only pairs with both values available.
+The original 305 for 2019-20 included three matches across two damaged
+spellings of Kaskazini A. See the district display correction below.
 The 57 spellings added to the =District= table include names reported by 52 households
 recorded at the same location as in their previous interview. No sampled cluster is
 served one of the 57 names. =MPIMBWE= joins the existing =Mpimbwe= spelling.
-Two mojibake names of 2019-20 (Kaskazini A and B) are served as the file has them;
-=cluster_features= serves a third such form in that wave.
+The 2019-20 cover has three observed damaged labels for Kaskazini A
+and B. The preloaded A label also supplies one sampling cluster.
 
 The =Region= table now maps =MJINI/MAGHARIBI UNGUJA= to =Mjini/Magharibi Unguja=,
 the spelling already used in 2019-20 and 2020-21. This changes 118 =cluster_features=
@@ -7691,7 +7693,50 @@ An interview outside the cover, including the six 2012-13 households in
 
 The district market uses =region / district= in every round. Among 22,314
 complete pairs, 26 combinations of wave and district name refer to two
-regions each (1,073 interviews). With the region there are 974 wave and
-market combinations, compared with 948 by district alone. A slash occurs
+regions each (1,073 interviews). With the region there are 973 wave and
+market combinations, compared with 947 by district alone. A slash occurs
 inside some names, but the spaced separator occurs in none. The pairs
 distinguish reported names and do not establish administrative boundaries.
+
+* 2026-12-28 -- District displays after #2591
+
+The country =District= table supplies both the sampled district and the
+household's current district. =_/tanzania_residence.py= reads it directly
+when building =household_residence=. Six new keys and two changed preferred
+labels cover the following cases.
+
+- =BUSOKELO=, =CHALINZE= and =MBALALI= now have the same preferred labels
+  as the lowercase inputs. =Mbalali= remains distinct from =Mbarali=.
+- Round 4 writes =CHAKE CHAKE= for 32 households at code 551. Round 3
+  and the year-five codebook write =CHAKECHAKE=. Serve =Chake Chake=
+  throughout. Keep #1441's codebook in the source spelling. In 2020-21
+  all 48 served current residences in this district share the code
+  and report two regions. The source has one more address withheld
+  under #2290. Keep both regions on the served records.
+- The #2290 account originally said “Two mojibake names” and that
+  “=cluster_features= serves a third such form”. All three observed forms
+  occurred in residence. The 2019-20 preloaded =t0_district= value label
+  for 511 has doubly encoded quotes around A. Nine addresses carry it,
+  eight supply the verified residence and the same form labels one
+  cluster. For =hh_a02_1=, four A and one B have lost the punctuation.
+  Codes 511 and 512 agree with #1441 and the year-five value labels for
+  =Kaskazini A= and =Kaskazini B=. The preloaded B has no observations.
+
+Compared with the initial #2591 build, 246 residence labels and 35 cluster
+labels change. In =sample()= that changes 325 labels for =market='District'=
+and 302 for =market='ResidenceDistrict'=, including 56 inferred from the
+2008-09 frame.
+Twelve interviews in 2019-20 now share one market for Kaskazini A in
+place of two. That accounts for the drop from 974 to 973 wave and market
+combinations. Missing labels, region names and the sampling groups are
+unchanged. The 796 sampling district groups and 797 region-qualified
+groups of #2147 remain, including both regions reported for Mbozi.
+
+The earlier #2147 observation of “131 fills either way” was at its
+stated revision. At =7aacb5eec=, before these spelling changes,
+=food_expenditures(basis='purchased', valuation='purchase_gap_median')=
+already has 132 rows with a positive fill, 30 at the district step.
+The spelling changes preserve the amounts and the valuation steps.
+
+Pinned in =tests/test_tanzania_district_labels.py= and the #1441, #2290
+and #2591 tests.
