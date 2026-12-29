@@ -216,11 +216,43 @@ def test_no_cross_wave_or_cross_field_nines_heuristic(reshape):
     assert row.Quantity.isna().all() and row.Expenditure.item() == 150
 
 
-def test_unresolved_amounts_are_reported_and_retained(reshape):
+def test_same_amounts_on_unrelated_lines_are_reported_and_retained(reshape):
     for t, b, amount in [("2011-12", "03", 999995), ("2014-15", "04", 12000000)]:
         with pytest.warns(UserWarning, match=f"XOF {amount}"):
             row = reshape(_wide(t, 1, b, [(2, 2, amount)]))
         assert row.Expenditure.item() == amount
+
+
+@pytest.mark.parametrize("wave,block,item,count,unit,reported,key", [
+    ("2011-12", "03", 704, 2, 13, 999995, "flour-payment-missing"),
+    ("2014-15", "04", 731, 1, 2, 12000000, "beans-own-value"),
+])
+def test_only_the_reviewed_food_amount_is_inferred(reshape, wave, block, item,
+                                                   count, unit, reported, key):
+    def grid(visit, source):
+        return _wide(wave, visit, source, [(count, unit, reported)]).assign(Product=item)
+
+    exact = grid(1, block)
+    corrected = reshape(exact)
+    assert corrected.Quantity.item() == count
+    assert corrected.Derivation.item() == "Niger::food_acquired::" + key
+    if block == "03":
+        assert corrected.Expenditure.isna().all()
+    else:
+        assert corrected.Expenditure.item() == 600
+    for column in ["Product", "Q" + block, "U" + block, "V" + block]:
+        changed = exact.copy()
+        changed[column] += 1
+        row = reshape(changed)
+        assert row.Derivation.isna().all()
+        assert row.Expenditure.item() == changed["V" + block].item()
+    for other in [grid(2, block), grid(1, "05")]:
+        row = reshape(other)
+        assert row.Derivation.isna().all()
+        assert row.Expenditure.item() == reported
+    repeated = pd.concat([exact, exact.rename(index={"0": "1"}, level="i")])
+    with pytest.raises(Exception, match="ambiguous first-passage value"):
+        reshape(repeated)
 
 
 def test_nominal_sack_sensitivity(reshape):
@@ -291,7 +323,7 @@ def test_passage_and_value_reconciliation():
         assert len(selected) == count
         assert selected.t.eq("2014-15").all()
     e = lines[lines.t.isin(EARLY)]
-    assert e.Derivation.isna().all()
+    assert e.Derivation.notna().sum() == 2
     assert e.Quantity_kg.isna().all()
     cubes = lines[lines.j.eq(CUBE) & lines.u.eq("Unité")]
     assert cubes.groupby("t").size().to_dict() == {"2011-12": 5275, "2014-15": 5898}
@@ -302,33 +334,42 @@ def test_passage_and_value_reconciliation():
     assert sachets.groupby("t").Quantity.sum().tolist() == [1391, 1301]
     assert sachets.groupby("t").Expenditure.sum().tolist() == [130465, 140540]
     assert e.groupby(["t", "visit", "s"]).Expenditure.sum().to_dict() == {
-        ("2011-12", 1, "purchased"): 70426630, ("2011-12", 1, "produced"): 7597655,
+        ("2011-12", 1, "purchased"): 70426630 - 999995, ("2011-12", 1, "produced"): 7597655,
         ("2011-12", 1, "inkind"): 3051515, ("2011-12", 2, "purchased"): 63493740,
         ("2011-12", 2, "produced"): 11705655, ("2011-12", 2, "inkind"): 3959890,
-        ("2014-15", 1, "purchased"): 56411875, ("2014-15", 1, "produced"): 28073775,
+        ("2014-15", 1, "purchased"): 56411875, ("2014-15", 1, "produced"): 28073775 - 12000000 + 600,
         ("2014-15", 1, "inkind"): 2916610, ("2014-15", 2, "purchased"): 59161885,
         ("2014-15", 2, "produced"): 7252675, ("2014-15", 2, "inkind"): 1174135}
     p = e[e.s.eq("purchased") & e.Expenditure.gt(0)]
-    assert p.groupby(["t", "visit"]).size().tolist() == [73653, 80870, 64245, 66073]
+    assert p.groupby(["t", "visit"]).size().tolist() == [73652, 80870, 64245, 66073]
     assert p.groupby("t").i.nunique().tolist() == [3966, 3613]
     # prepared foods + unknown counts + the P2 purchase count of 999 in a known
     # unit that GH #2161 decodes (the P1 one, 999 g, is served: item 10)
     assert p.Quantity.isna().sum() == 12838 + 149 + 1
     assert p.groupby(["t", "i"]).visit.nunique().eq(1).groupby(level="t").sum().tolist() == [10, 486]
     # #2025 and #2026. Check the source and item separately from the total.
-    for wave, item, source, amount in [
-        ("2011-12", "Farine de blé local ou importé", "purchased", 999995),
-        ("2014-15", "Niébé/Haricots secs", "produced", 12000000),
+    for wave, item, source, field, original, count, unit, key in [
+        ("2011-12", "Farine de blé local ou importé", "purchased",
+         "ms13q03c", 999995, 2, "Tas", "flour-payment-missing"),
+        ("2014-15", "Niébé/Haricots secs", "produced",
+         "MS12Q04C", 12000000, 1, "Tiya", "beans-own-value"),
     ]:
+        rule = "Niger::food_acquired::" + key
         hit = e[e.t.eq(wave) & e.visit.eq(1) & e.j.eq(item)
-                & e.s.eq(source) & e.Expenditure.eq(amount)]
+                & e.s.eq(source) & e.Derivation.eq(rule)]
         assert len(hit) == 1
-        assert hit.Quantity.gt(0).fillna(False).item()
-        assert hit.u.notna().item() and hit.u.item() not in ("", "Unknown")
+        assert hit.Quantity.item() == count and hit.u.item() == unit
+        if wave == "2011-12":
+            assert hit.Expenditure.isna().all()
+        else:
+            assert hit.Expenditure.item() == 600
+        raw = country.derivation_inputs(rule)
+        assert len(raw) == 1
+        assert raw.loc[(wave, hit.i.item(), 1), field] == original
     sacks = e[e.t.eq("2011-12") & e.u.isin(["Sac de 50 kg", "Sac de 100 kg"])]
     assert len(sacks) == 286
     assert (sacks.Quantity * sacks.u.map({"Sac de 50 kg": 50, "Sac de 100 kg": 100})).sum() == 191800
     pay = country.food_expenditures(waves=list(EARLY))
-    assert pay.groupby(level="t").Expenditure.sum().tolist() == [133920370, 115573760]
+    assert pay.groupby(level="t").Expenditure.sum().tolist() == [133920370 - 999995, 115573760]
     week = country.food_expenditures(waves=list(EARLY), period="week")
     pd.testing.assert_series_equal(week.Expenditure, pay.Expenditure / 2)

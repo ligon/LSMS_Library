@@ -185,11 +185,21 @@ def test_ecvma_first_visit_exception_against_annual_items(wave):
     annual = _ecvma(wave, f"ECVMA{wave[:4]}_P1P2_Conso").rename(columns=str.lower)
     items = annual[annual.passage.eq(1) & annual.codpr.eq(code) & annual.modep.eq(mode)]
     matched = hit.merge(items, on=keys, validate="one_to_many")
+    # At the same item and source, compare each positive peer at file precision.
+    # For beans also require the same unit as the exceptional own-production line.
+    peers = grid[grid.passage.eq(1) & grid[item].eq(code)
+                 & grid[value].gt(0) & grid[value].ne(amount)]
+    if not early:
+        peers = peers[peers.ms12q04b.eq(2) & peers.ms12q04a.gt(0)]
+    comparison = peers[keys + [value]].merge(items[keys + ["depan"]], on=keys,
+                                               how="left", validate="one_to_one")
+    assert len(comparison) == (79 if early else 393)
+    assert comparison.depan.eq(_f32(comparison[value].astype(float) * 365 / 14)).all()
     if early:
         assert matched.empty
     else:
         assert len(matched) == 1
-        assert matched.depan.item() * 14 / 365 == pytest.approx(600, abs=0.01)
+        assert matched.depan.item() == np.float32(600 * 365 / 14)
 
 
 def _f32(series):
