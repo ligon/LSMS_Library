@@ -52,4 +52,15 @@ addresses the first ECVMA wave.
 
 ### Phase 3 — verification
 
-Pending source, market and valuation checks.
+- Both inputs have 3,617 unique household keys. The value counts of
+  EXTENSION are 3,478 / 77 / 62 for 0 / 1 / 2 on each. The formatter
+  can turn a blank into zero or truncate a fraction. Check the raw
+  answer on both sides before pairing the formatted keys.
+- The first cover and the design cluster differ for four households
+  on District and two of those on Region. Country and Feature show
+  the same changed market assignments. The changes affect 16 / 6
+  roster rows, 16 / 8 consumption rows and 94 / 29 food expenditure
+  rows (District / Region).
+- All 45 control comparisons and all five expenditure and valuation
+  comparisons agree before and after the change. The selected district
+  can affect user aggregates. Neither cover identifies a purchase site.

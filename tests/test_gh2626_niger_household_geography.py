@@ -62,9 +62,10 @@ def test_equal_counts_do_not_establish_a_match(mapping):
 
 
 @pytest.mark.parametrize("pos", [0, 3])
-def test_missing_extension_cannot_match_zero_in_the_other_file(mapping, pos):
-    df = _sources().astype({"raw_extension": "Int64"})
-    df.iloc[pos, df.columns.get_loc("raw_extension")] = pd.NA
+@pytest.mark.parametrize("extension", [pd.NA, 0.5, 3])
+def test_invalid_extension_cannot_match_zero_in_the_other_file(mapping, pos, extension):
+    df = _sources().astype({"raw_extension": "Float64"})
+    df.iloc[pos, df.columns.get_loc("raw_extension")] = extension
     with pytest.raises(mapping.SampleCoverError):
         mapping.df_welfare(df)
 

@@ -21,7 +21,7 @@ def df_welfare(df):
     cover = df["cover_grappe"].notna()
     # Niger's general i formatter substitutes 0 for a missing EXTENSION.
     # Keep that case distinct from an explicit zero on either source.
-    if (not (welfare ^ cover).all() or df["raw_extension"].isna().any()
+    if (not (welfare ^ cover).all() or not df["raw_extension"].isin([0, 1, 2]).all()
             or df.index.to_frame(index=False).isna().any().any()):
         raise SampleCoverError("Niger/2014-15/sample requires a complete household key in each file")
     sample = df.loc[welfare, ["weight", "panel_weight", "Rural"]]
