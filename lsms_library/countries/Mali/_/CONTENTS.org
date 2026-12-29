@@ -361,9 +361,10 @@ decided here.
 
    (Justified spacing as printed in the French; "l'échantillon initiale" is the
    source's own agreement error, quoted as printed.)  So *the 2021-22 wave is not
-   a uniform draw*: rural Kidal -- excluded by design in every earlier Mali wave
-   in this library -- is present here via an added sample, and the BID says
-   explicitly that the published relative errors do *not* cover it.
+   a uniform draw*. The survey added a sample for rural Kidal and
+   Taoudéni. The BID limits the published relative errors to the initial
+   sample. For the earlier EHCVM, the rural Kidal exclusion applied to
+   the first field round of 2018-19.
 
 2. *Panel households and top-up households in one wave.*  Per the revisit
    strategy quoted above, a 2021-22 cluster contains the 2018/19 households that
@@ -630,8 +631,9 @@ The rule, the area and the counts: "2026-12-11 -- plot_inputs: the Tonne-coded Q
 The EAC-I surveys each show eight region labels. EHCVM shows eleven
 in 2018-19 and nine in 2021-22. Check the field's source, scope and
 comparison with the preceding wave in =sampling.yml= under =geography=.
-Match clusters only across the two EHCVM waves here. All 513 revisited
-clusters have a 2018-19 counterpart. The reported region changes for
+Compare EAC-I and EHCVM cluster keys within their respective survey
+series. The identifiers do not carry over between series. In EHCVM,
+all 513 revisited clusters have a 2018-19 counterpart. The reported region changes for
 36 even though the cluster key is stable. The 23 previously labeled
 Menaka join 38 labeled Gao. The 13 labeled Taoudénit join 37 labeled
 Tombouctou. Comparing only unchanged label strings would miss this
