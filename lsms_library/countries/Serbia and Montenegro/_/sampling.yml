@@ -11,7 +11,8 @@ Sampling:
         one of the six territorial labels attached to the field.
       note: >-
         The field title is Region. Settlement type is recorded separately
-        in tip and supplies Rural.
+        in tip and supplies Rural. Both baseline weight columns use the
+        household factor pobder.
 
   '2003':
     served_strata:
@@ -21,8 +22,12 @@ Sampling:
       confidence: high
       locator: >-
         2003/_/data_info.yml reads stratum in 2003 incomeconsumption.dta
-        by mesto and rbd. All 2,548 general-population panel households
+        by mesto and rbd. All 2,548 general-population follow-up households
         carry one of the six territorial labels attached to the field.
       note: >-
         The field title is Region. Settlement type is recorded separately
-        in tip and supplies Rural.
+        in tip and supplies Rural. The household factor ponder covers all
+        2,548 households. It serves as a panel_weight proxy for the 2,460
+        with a 2003 lane_cla matching a 2002 clan under the same mesto and
+        rbd. The other 88 have no such link, including 82 with a shared
+        household key. The person factor ponderl includes household size.

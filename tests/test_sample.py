@@ -666,20 +666,18 @@ class TestSample:
             )
 
     def test_cross_section_weight_positive_when_panel_null(self, country_name, sample_df):
-        """Refreshment-sample households (panel_weight NaN but weight present)
-        should have a positive cross-sectional weight — they were interviewed.
-        Rows where BOTH weights are NaN are non-response, not refreshment."""
+        """A cross-section-only weight should be positive. A missing panel
+        weight can also reflect uncertain linkage (GH #977)."""
         if "panel_weight" not in sample_df.columns or "weight" not in sample_df.columns:
             pytest.skip("need both weight columns")
-        # Refreshment = panel_weight NaN but cross-sectional weight exists
-        refresh = sample_df[
+        cross_only = sample_df[
             sample_df["panel_weight"].isna() & sample_df["weight"].notna()
         ]
-        if refresh.empty:
-            pytest.skip("no refreshment-sample households identified")
-        bad = refresh["weight"] <= 0
+        if cross_only.empty:
+            pytest.skip("no households with only a cross-sectional weight")
+        bad = cross_only["weight"] <= 0
         assert not bad.any(), (
-            f"{country_name}: {bad.sum()} refreshment households have "
+            f"{country_name}: {bad.sum()} households without a panel weight have "
             f"non-positive cross-sectional weight"
         )
 

@@ -1,13 +1,24 @@
 Wave: '1997'
 Country: Panama
 
-# Minimal sample table: maps each household to its primary sampling unit (upm),
-# so the framework can join `v` onto food_acquired at API time.  INFORM.DTA is
-# the 1997 household cover file (one row per household, `form`), and carries the
-# `upm` cluster id.  No household expansion weight is present in this wave.
+# The cover defines the sample. Seven forms have no row in the supplement.
+# Use the household factor in both slots as in 2003 and 2008 (GH #977).
 sample:
-    file: ../Data/INFORM.DTA
-    idxvars:
-        i: form
-    myvars:
-        v: upm   # formatted by panama.py's v() (format_id wrapper)
+    dfs: [cover, factors]
+    cover:
+        file: ../Data/INFORM.DTA
+        idxvars:
+            i: form
+        myvars:
+            v: upm
+    factors:
+        file: ../Data/E97BASE2.DTA
+        idxvars:
+            i: form
+            _factor_v: upm
+        myvars:
+            weight: factor2
+            panel_weight: factor2
+    merge_on: [i]
+    merge_how: left
+    final_index: [t, i]
