@@ -51,3 +51,29 @@ acquisition indices are outside this import change.
 
 No survey decision. Review the measured re-warm and callable provenance
 before publication.
+
+---
+
+### Phase 3 — verification
+
+- `_cfe.use_indices` — OK (anchored on §§2, 4, 5). This is a forwarding
+  function. CFE performs index selection. All six pickle protocols
+  and fresh-process lookup pass. New pickles refer to the shared module.
+- `transformations.use_indices` — OK (anchored on §§2, 4). Neither
+  `dummies` nor `roster_to_characteristics` changed. Both public transform
+  inventories pass. Five fresh processes per revision gave a median
+  package import of 2.701 s before and 1.331 s after. Including the first
+  index operation gave 2.754 s and 2.748 s.
+- `uganda.use_indices`, `ethiopia.use_indices` and
+  `regions_are_markets.use_indices` — OK (anchored on §§2–5). Each binds
+  the same callable. Country and wave formatter discovery retains it. All
+  three routes still loaded CFE with only the framework change in place.
+  A function-local `from` import also loaded CFE during fingerprinting.
+- `test_gh2220_lazy_use_indices` — OK (anchored on §§2, 4). Fresh-process
+  import fails the new assertion on the base. Both new tests and the
+  same 216 existing tests pass with the fix.
+- Cache impact — OK (anchored on §§2, 4, 5). Of the declared keys,
+  66/534 country and 429/2,338 wave hashes moved, all in Uganda and
+  Ethiopia. The additional derived names moved 8/106 and 52/429.
+  No GhanaLSS key or build-transform fingerprint changed. No cache
+  exclusion was edited.
