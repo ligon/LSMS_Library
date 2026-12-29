@@ -34,3 +34,35 @@ EthiopiaRHS::food_acquired::household-number-of-raw-module:
     26, 7 was punched as item 21, 26, unit 7).
   contents: 'EthiopiaRHS/_/CONTENTS.org, 2026-12-24 (GH #1883)'
   since: '2026-12-24'
+
+EthiopiaRHS::sample::uniform-weights:
+  waves: ['1989', '1994a', '1994b', '1995', '1997', '1999', '2004', '2009']
+  columns: [weight, panel_weight]
+  rule: >-
+    Give each household retained from the roster or consumption aggregate
+    file weight = panel_weight = 1.0. In 2004 retain only rows with cons6
+    present. Households added solely from the 1994b and 1995 food files
+    have neither weight nor this key.
+  function: lsms_library.countries.EthiopiaRHS._.ethiopiarhs:derive_uniform_weights
+  inputs: lsms_library.countries.EthiopiaRHS._.ethiopiarhs:inputs_uniform_weights
+  raw_variables:
+    - demog89_1.dta (1989) site, hhid
+    - demo123.dta (1994a, 1994b, 1995) q1c, hhid
+    - age_sex_r4.dta (1997) q1c, q1d
+    - roster.tab (1999, round unverified) q1c, hh
+    - consumptionaggregates_123456.tab (2004) paid, hhid, cons6
+    - consumptionAggrgates_r7.tab (2009) pa, hhid
+  assumptions:
+    - text: >-
+        Count each retained household once in both columns. These equal
+        weights do not expand to a population or correct for attrition.
+      basis: modelling-choice
+      evidence: >-
+        The library assigns both constants. The survey introduction's
+        self-weighting discussion concerns farming systems in the 1994
+        design and does not supply household weights for this panel.
+  validated_against: >-
+    The eight main sources identify 10,453 household-wave rows. The other
+    15 sample rows come only from food files (GH #1883).
+  contents: 'EthiopiaRHS/_/CONTENTS.org, Equal weights in sample (GH #1741)'
+  since: '2026-12-29'

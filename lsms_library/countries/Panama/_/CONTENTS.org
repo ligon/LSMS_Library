@@ -516,10 +516,9 @@ Precios."  Refusal 1.4%.
   unverified* -- the PDF text layer is column-garbled and the extracted
   row totals do not sum to the stated 495 PSUs / 5,591 dwellings.  Anyone
   needing ENV-97 domain sample sizes should read the rendered table.
-- *ENV-97 has no documented sampling-frame weighting text at hand.*
-  Weighting was read only for ENV-08 (catalog 70); the corresponding
-  ENV-97 and ENV-03 weighting documentation was not examined for this
-  note.
+- The original universe review examined weighting only for ENV-08
+  (catalog 70). For the household factor in the ENV-97 extract and
+  the limits of its coverage, see "1997 sample weights" below.
 
 * Files in Panama/_/
 ** TODO panama.py
@@ -974,17 +973,29 @@ The =sample= table uses =upm= as a cluster key in =INFORM.DTA= (1997),
 The five study domains in 1997, fifteen inference domains in 2003 and
 indigenous and non-indigenous allocations in 2008 describe the designs.
 
-* 1997 sample weights (GH #2471)
+* 1997 sample weights (GH #2471, #977)
 
-The comment “No household expansion weight is present in this wave” in
-=1997/_/data_info.yml= describes the limitations of =INFORM.DTA= too
-broadly. In =E97BASE2.DTA=, =factor2= has the variable label “Factor de
-expansion de 4,938 ho” and sums to 650,726 across 4,938 forms.
-=factor3= is labelled “Factor2 * miembros por hogar”. These fields have
-different purposes. The 1997 =sample= reads =INFORM.DTA= alone and
-returns all 4,945 forms with empty =weight= and =panel_weight=. Using
-the supplementary factor would require a decision on its target
-population and the seven unmatched forms.
+=INFORM.DTA= defines the 4,945 forms and their clusters (=upm=).
+The household expansion factor is in =E97BASE2.DTA=. All 4,938
+supplementary forms match once on =form= and agree on household and
+cluster. The other seven covers have 27 members in =PERSONA.DTA=.
+They stay in =sample= with their clusters and both weights missing.
+The reason for their absence from the supplement is unknown.
+
+The producer labels =factor2= “Factor de expansion de 4,938 ho”.
+It is positive and sums to 650,726. On every matched form =factor3=
+(“Factor2 * miembros por hogar”) equals =factor2= times the roster
+count. The separate =npers= response differs from the count on three
+forms. Neither size measure is needed to compute a household weight.
+The #977 review covered all five ENV-97 questionnaires listed above.
+The producer supplies the expansion factor in the supplementary file.
+
+As in 2003 and 2008, =sample= uses the household factor for both
+=weight= and =panel_weight=. The second entry follows the library's
+single-weight convention. These are independent cross-sections and no
+1997 longitudinal factor is documented. The parquets keep the original
+scale. The Country API scales each column to mean one over its observed
+households in that wave.
 
 * =Value= and =value= are TWO populations under one lowercased label (GH #770)
 

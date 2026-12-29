@@ -11,11 +11,16 @@ households per PSU, strata count, weight CV / max-over-median / distinct
 values, panel-weight coverage, rural share.  104 waves across 37 countries
 (2 countries declare no =sample= table; Nepal has no microdata).
 
-What it makes legible: *clustering* (PSU count and take), *stratification*
-and its changes across waves, *panel structure* (a panel-weight coverage
-below 100% is a refreshment or rotation), *self-weighting* (=wt_distinct=
-1), *stratum-level weighting* (=wt_distinct= = =n_strata=), and
-*oversampling* as weight dispersion.
+The screen shows *clustering* (PSU count and take), *stratification*
+and its changes across waves, *panel-weight coverage*, *self-weighting*
+(=wt_distinct= 1), *stratum-level weighting* (=wt_distinct= = =n_strata=),
+and *oversampling* as weight dispersion.
+
+The snapshot predates GH #977. In Panama 1997 both weights now cover
+4,938 of 4,945 households (100% after rounding). In Serbia and Montenegro
+the baseline covers all 6,386 households. In 2003 the panel proxy covers
+2,460 of 2,548 (97%). Missing factors and uncertain links can also lower
+coverage. A percentage alone cannot establish refreshment or rotation.
 
 It corroborates against known truth where we have it: =GhanaLSS= shows
 =wt_distinct= 1 in exactly *three* waves, and CLAUDE.md records that GLSS1-3

@@ -216,11 +216,13 @@ pieces.append(_use_slot('phytosanitary', 's2cq26'))
 s2d, coded_gift = _read('../Data/EACIS2D_p2.dta')
 s2d['i'] = _hhid(s2d)
 # Map the (truncated) s2dq01 fertilizer-type label -> harmonize_input Code.
+# Both Complexes end at the same 25th character. Neither the respondent
+# nor the order of the lines distinguishes them (GH #2286).
 _S2D_TYPE = {
     'Engrais inorganiques - Ur': 'urea',
     'Engrais inorganiques - DA': 'dap',
     'Engrais inorganiques - NP': 'npk',
-    'Engrais inorganiques - Co': 'other_inorganic',
+    'Engrais inorganiques - Co': 'complexe',
     'Engrais inorganiques - PN': 'other_inorganic',
     'Engrais inorganiques - KC': 'other_inorganic',
     'Engrais inorganiques - Ni': 'other_inorganic',
@@ -236,9 +238,9 @@ bought = _yes(s2d['s2dq08'])
 purch = s2d[s2d['input'].notna()].copy()
 purch['bought'] = bought.loc[purch.index]
 # Missing-value codes are blanked on each s2d LINE, before the sum (ruling @ligon
-# 2026-12-22, GH #2214 option (c)).  Other inorganic pools six lines per household
-# (the two truncated 'Co' types, PN, KC, Ni, 'Autres'), so a pair-level mask let
-# two 9,999 lines through as 19,998 and 9,999 + 150 as 10,149.  get_dataframe
+# 2026-12-22, GH #2214 option (c)).  The two 'Co' lines now sum separately
+# from PN, KC, Ni and 'Autres'. Before #2286 all six were pooled. A pair-level
+# mask let two 9,999 lines through as 19,998 and 9,999 + 150 as 10,149. get_dataframe
 # decodes them, line by line, as tier-B decisions in Mali/_/missing_codes.yml
 # (ruling 2, 2026-12-22).  On the fertilizer lines read here: 9,999 in the
 # quantity s2dq09a (71 lines; 99, 999 and 99,999 occur on none), and 99,999 (2)
@@ -283,8 +285,8 @@ def _purchase_totals(purch):
 
 hh_purch = _purchase_totals(purch)
 # A pair whose lines all leave s2dq08 unanswered (no Oui, no Non) but record a
-# POSITIVE quantity bought is served as bought: 3 pairs.  One recording 0 stays NA
-# (19 pairs): a 0 with no answer says nothing (ruling @ligon 2026-12-22, GH #2214).
+# POSITIVE quantity bought is served as bought: 3 pairs. A recorded 0 with
+# no answer stays NA (20 pairs after #2286, ruling 2026-12-22, GH #2214).
 _unanswered = hh_purch['Purchased'].isna().to_numpy(dtype=bool)
 _positive = (pd.to_numeric(hh_purch['Quantity_purchased'], errors='coerce')
              .gt(0).fillna(False).to_numpy(dtype=bool))
@@ -295,9 +297,7 @@ paid = (purch.groupby(['i', 'input'])['value'].sum(min_count=1)
         .rename('Value_purchased').reset_index())
 hh_purch = hh_purch.merge(paid, on=['i', 'input'], how='left', validate='one_to_one')
 # The purchase unit: the one label every line carrying an amount gives; NA where
-# they disagree or give none.  Two pairs disagree (Other inorganic: one Kilogramme
-# + Litre, one Kilogramme + a line with no unit); their quantity is still the sum
-# of the lines, as recorded.
+# they disagree or give none. Keep the sum of the reported amounts in either case.
 _amount = purch[purch['qty'].notna()]
 _pair_unit = _amount.groupby(['i', 'input'])['unit'].agg(
     lambda u: u.iloc[0] if u.notna().all() and u.nunique() == 1 else pd.NA)

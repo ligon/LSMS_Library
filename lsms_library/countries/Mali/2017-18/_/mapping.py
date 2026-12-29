@@ -189,7 +189,7 @@ def _s7b_unit(labels):
 
 
 def _s7b_type(label):
-    """The Q7B purchase projection, also used to recover the original lines."""
+    """The Q7B purchase and gift type, also used to recover the original lines."""
     s = str(label)
     if 'Urée' in s:
         return 'urea'
@@ -197,6 +197,11 @@ def _s7b_type(label):
         return 'dap'
     if 'NPK' in s:
         return 'npk'
+    # Only the full Q7B titles identify the two products (GH #2286).
+    if s == 'Engrais inorganiques - Complexe céréale':
+        return 'complexe_cereale'
+    if s == 'Engrais inorganiques - Complexe coton':
+        return 'complexe_coton'
     if s.startswith('Engrais inorganiques') or s.startswith('Autres engrais inorganiques'):
         return 'other_inorganic'
     if 'Fumure' in s:
@@ -217,12 +222,12 @@ def _s7b_type(label):
 
 
 def _s7b_slot(labels):
-    """The Q7D.26 slot a 7B input type is reported under, '' for none.
+    """The #1482 comparison slot for a 7B type, '' for none.
 
-    NPK takes the two Complexes as well as NPK 15/15/15: Q7D.26 has an NPK slot
-    and no Complexe slot, and 314 of the 675 households with a plot NPK amount
-    bought a Complexe (Mali/_/CONTENTS.org, "the NPK slot", GH #1445).  Other
-    inorganic takes PNT, KCL, Nieleni and "Autres engrais inorganiques".
+    The historical NPK anchor includes NPK 15/15/15 and both Complexes.
+    Of 675 households with positive plot NPK, 314 reported using a Complexe
+    (Q02) and 119 buying one (Q08, GH #1956). Neither answer identifies
+    the product on a plot. Q7D.26 has no Complexe slot.
     """
     t = _tonne_lab(labels)
     has = lambda s: t.str.contains(s, regex=False)
@@ -560,7 +565,10 @@ def _mineral_purchases(s7b):
     for col in ('grappe', 'exploitation'):
         lines[col] = _tonne_num(lines[col]).astype('Int64')
     lines['input'] = lines['s7bq01'].astype('string').map(_s7b_type)
-    lines = lines[lines['input'].isin(_Q7D26)].copy()
+    # Each Complexe has its own price evidence. Neither can match a plot
+    # input, even though the independent #1482 anchor includes both in NPK.
+    minerals = [*_Q7D26, 'complexe_cereale', 'complexe_coton']
+    lines = lines[lines['input'].isin(minerals)].copy()
     lines['slot_agrees'] = lines['input'].eq(_s7b_slot(lines['s7bq01']))
     lines['q'] = _tonne_num(lines['s7bq09a']).astype(float)
     lines['paid'] = _tonne_num(lines['s7bq09c']).astype(float)

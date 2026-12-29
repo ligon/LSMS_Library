@@ -220,10 +220,9 @@ hh_purch = hh_purch.merge(paid, on=['i', 'input'], how='left', validate='one_to_
 # Charette bovine, Bidon, Boite, Autre, and the table holds every label (Kilogramme
 # -> Kg, the carts -> Cart (donkey) / Cart (ox), Boite -> Boite).  A label the table
 # does not hold would read NA, so it is refused.  A pair takes the one unit every
-# line carrying an amount gives, NA where they disagree or give none: other_inorganic
-# pools six s7b types, and 5 pairs record them in two units (a Complexe in
-# Kilogramme beside one in Sac or in carts).  Their quantity is still the sum of the
-# lines, as recorded.
+# line carrying an amount gives, NA where they disagree or give none. Before
+# GH #2286, pooling the Complexes with Other inorganic mixed units on five
+# pairs. Keep the reported amounts and check agreement within each product.
 _unit = purch['s7bq09b'].astype('string').str.strip()
 purch['unit'] = _unit_labels(_unit)
 _unmapped = (_unit.notna() & _unit.ne('') & purch['unit'].isna()).to_numpy(dtype=bool)

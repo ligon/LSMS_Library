@@ -76,6 +76,28 @@ assignment. `Int_t` remains the reported date; the row's key does not claim
 that the date itself was estimated. Directly reported visit assignments have
 no key. The same optional `Derivation` column is declared for `interview_date`.
 
+One key can cover **two fields**. In the purposive EthiopiaRHS survey,
+the library assigns `weight` and `panel_weight` of 1.0 to 10,453
+household-wave rows. Both count each household once within a wave.
+They provide no population expansion or adjustment for attrition.
+
+```python
+import lsms_library as ll
+
+erhs = ll.Country('EthiopiaRHS')
+key = 'EthiopiaRHS::sample::uniform-weights'
+sample = erhs.sample()
+sample['Derivation'].eq(key).sum()              # 10453
+erhs.derivations('sample')[key].columns         # ['weight', 'panel_weight']
+```
+
+The food files add three households in 1994b and twelve in 1995 for
+geographic coverage. Both weights and the key are missing on those rows.
+The `strata` column still reports the geographic code on all 10,468 rows.
+Use `erhs.derivation_inputs(key, wave='2004')` to inspect the original
+fields for the 2004 households. A nonmissing `cons6` determines inclusion
+that year. The amount does not affect either weight.
+
 ### `df.attrs['derivations']`
 
 A per-frame summary: `{country: {key: {'rows': n, 'columns': [...], 'in':

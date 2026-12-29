@@ -10,7 +10,7 @@ from collections.abc import Mapping
 import pandas as pd
 import numpy as np
 from pandas import concat, get_dummies, MultiIndex
-from cfe.df_utils import use_indices
+from ._cfe import use_indices
 from .local_tools import format_id
 from .errors import UnitsUnavailableError
 from ._pooled import (country_codes, has_country, is_pooled, is_record, per_country,

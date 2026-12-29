@@ -17,8 +17,9 @@ ll.lorenz_curve('Uganda', wave=['2009-10', '2013-14', '2019-20'])      # one cur
 `matplotlib` and `folium` are ordinary dependencies (since v0.11.0); the
 interactive map (`interactive=True`, the default) renders inline in Jupyter or
 saves as standalone HTML, and `interactive=False` draws a static matplotlib
-scatter. `folium` is imported lazily; `matplotlib` is loaded at package import
-anyway (CFEDemands, a core dependency, imports `matplotlib.pyplot`).
+scatter. The plotting helpers load `folium` for interactive maps and
+`matplotlib` for static plots. Using CFEDemands can also load
+`matplotlib.pyplot`.
 
 ::: lsms_library.visualizations
     options:

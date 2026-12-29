@@ -8,6 +8,9 @@ Sampling:
         The sample block in 1997/_/data_info.yml reads form and upm from
         INFORM.DTA. The country module _/panama.py formats upm as the
         cluster key v. None of the 4,945 sample rows carries a stratum.
+        Both weight columns use factor2, the household expansion factor
+        in E97BASE2.DTA, for the 4,938 matching forms. Seven covers have
+        neither weight. The second column follows the single-weight convention.
   '2003':
     served_strata:
       holds: absent

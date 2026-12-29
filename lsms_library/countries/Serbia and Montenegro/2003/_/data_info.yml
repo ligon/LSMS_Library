@@ -28,16 +28,39 @@ household_roster:
         MonthsSpent: mes
 
 sample:
-    file: "../Data/2003 incomeconsumption.dta"
-    idxvars:
-        i: [mesto, rbd]
-    myvars:
-        v: mesto
-        weight: ponder
-        panel_weight: ponderl
-        strata: stratum
-        Rural:
-            - tip
-            - mapping:
-                Urban: Urban
-                Other: Rural
+    # Only the general-population income file defines the household rows.
+    # mapping.py checks the previous serial against the baseline roster.
+    dfs: [households, baseline_members, previous_members]
+    households:
+        file: "../Data/2003 incomeconsumption.dta"
+        idxvars:
+            i: [mesto, rbd]
+        myvars:
+            v: mesto
+            weight: ponder
+            panel_weight: ponder  # linked households only. ponderl is a person factor.
+            strata: stratum
+            Rural:
+                - tip
+                - mapping:
+                    Urban: Urban
+                    Other: Rural
+    baseline_members:
+        file: "../../2002/Data/2002 1 demography.dta"
+        converted_categoricals: false
+        idxvars:
+            i: [mesto, rbd]
+        myvars:
+            _baseline: clan
+    previous_members:
+        file: "../Data/2003 1 demography.dta"
+        converted_categoricals: false
+        idxvars:
+            i: [mesto, rbd]
+        myvars:
+            _previous: lane_cla
+    merge_on: [i]
+    merge_how: left
+    final_index: [t, i]
+    output_inputs:
+        panel_weight: [panel_weight, _baseline, _previous]

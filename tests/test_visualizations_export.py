@@ -12,9 +12,7 @@ def test_top_level_names_are_the_module_functions():
 
 
 def test_importing_the_package_does_not_import_folium():
-    """folium is lazy (interactive maps only).  matplotlib is NOT asserted:
-    CFEDemands (``cfe.df_utils``, imported by transformations.py) loads
-    matplotlib.pyplot at import time, so the package already carries it."""
+    """The plotting helpers import folium only for interactive maps."""
     # A fresh interpreter: the current one may have it loaded by other tests.
     code = "import sys, lsms_library; print('folium' in sys.modules)"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,

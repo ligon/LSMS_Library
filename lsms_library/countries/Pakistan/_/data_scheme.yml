@@ -44,11 +44,7 @@ Data Scheme:
   sample:
     index: (i, t)
     v: str
-    weight:
-      type: float
-      optional: true
-    panel_weight:
-      type: float
-      optional: true
+    weight: float
+    panel_weight: float
     strata: str
     Rural: str
