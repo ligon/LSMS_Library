@@ -546,6 +546,13 @@ Data Scheme:
     input_code_native:
       type: int
       optional: true
+    # GH #2449: explicit acquisition-only role on EAC-I Farm-level summary rows
+    # ('reported_s2d_acquisition' in 2014-15, 'reported_s7b_acquisition' in
+    # 2017-18; Quantity NA).  NA on plot-level rows and on EHCVM 2018-19 /
+    # 2021-22 s16b Farm-level rows, where s16b IS the application module.
+    Carrier_role:
+      type: str
+      optional: true
     materialize: make
   plantings:
     # GH #2575. EAC-I 1C, six supported later 1E crops, 11C and EHCVM 16C.
