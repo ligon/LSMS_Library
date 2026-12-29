@@ -7350,6 +7350,32 @@ is GH #1537's ruling ("Check codes, then Fresh"), a separate batch.
 - *One W5 gram row* is served at about 12x its item median under
   =pp-w5-metric-unit-quantity= (its text's number is garbled), as ruled.
 
+** A low 2023Q3 goat price in =community_prices= (GH #2645)
+
+The v02 planting file =sectc2_plantingw5.dta= uses item 93 for Goat and
+=c2q2b= 1 for kilograms. The PP community questionnaire asks for the
+price in naira for one unit (C2, PDF p. 9 for goat, p. 12 for units).
+The PP supervisor manual repeats that instruction on p. 23. The released
+=c2q2a= can be blank. The W5 hold for a *recorded* quantity other than
+one leaves a blank count alone. With no coded size either, a positive
+kg quote passes through from =c2q3= to =Price= unchanged. The physical
+factor =c2q2_cvn= supplies no currency multiplier.
+
+All 245 available positive goat kg quotes match the served prices.
+One is ₦5. Its quantity and size are blank and the other-unit field
+adds no detail. All 245 have a factor of 1 and none enters the quantity
+hold. For this comparison require =c2q1= 1 in the source. The PP
+producer tests for a positive price independently of availability.
+
+Leaving out ₦5 keeps the median at ₦2,600 (520 times the low quote),
+raises the arithmetic mean by ₦12.63/kg and raises the geometric mean
+by 2.58%. Only two positive household purchases in kg support the
+same planting cluster's median of ₦2,550 (Q8 / Q7a). The price-collection
+day is unavailable (GH #2178).
+Neither comparison establishes a replacement. Retain the original quote
+and check sensitivity to its inclusion when evaluating prices. No v03
+comparison has been made here.
+
 * shocks: once per wave, four ranked positions, W4 a set (GH #1562, 2026-11-13)
 
 Rulings (=isa-decisions.org=): 2026-11-12 "Coping-strategy contract, GH1562" and 2026-11-13
