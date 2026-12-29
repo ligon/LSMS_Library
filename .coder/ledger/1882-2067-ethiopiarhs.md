@@ -19,6 +19,7 @@ labels, units and treatment of missing values.
 | `1994a/_/data_info.yml:234–269`, `_/ethiopiarhs.py:701–750` | Wide production and planted-area pairs, household by crop. See the #438 design in `slurm_logs/2026-06-15_ehcvm_parity/`, #1964 in `_/CONTENTS.org` and `tests/test_gh1964_relabel_sum.py`. |
 | `1994a/_/data_info.yml:39–78`, `1997/_/data_info.yml:58–95`, `_/ethiopiarhs.py:83–153,307–366,427–477` | Household pair, food by source, equal-line removal, sample. See ledgers `323-ethiopiarhs` (final section), `1983-food-nine-candidates` and `tests/test_ethiopiarhs_double_punch.py`. |
 | `_/categorical_mapping.org:193–322,366–466,498`, `country.py:5963` | Round-specific food columns, label selector and separate price list. `tests/test_gh2340_ethiopiarhs_food_codes.py` checks the crosswalk. |
+| `lsms_library/categorical_mapping/u.org:29–34`, `country.py:4376,5795` | Country applies the global spelling table after the wave melt. Food unit 1 becomes `kg`, then `Kg`. |
 | `country.py:5017,6664`, `recall.py:133,585` | Sample join and food-only recall. See ledger `851-recall-record-food-tables-20261224` and `tests/test_recall_record.py`. |
 | `local_tools.py:2419,2923`, `missing_codes.py:252,1251`, `transformations.py:6325` | Native and decoded reads, unit rule. See ledger `2457-other-unit-no-average` and `tests/test_ethiopiarhs_units_1044.py`. |
 
@@ -55,5 +56,17 @@ the build. No new serving or estimation path.
 
 ### Phase 3 — verification
 
-- Pending the focused checks. Held-file comparisons require an authorized
-  reader.
+- `_/CONTENTS.org` #1882 — OK (§§2–4, 6). The absence applies to the
+  served crop table. The #1964 cereal work identifies a separate harvest
+  file. Its crop dictionary, units, household linkage for beans and the
+  seasons behind the aggregate still need source evidence.
+- `_/CONTENTS.org` #2067 — OK (§§2–4, 6). The #1983 screen stands. The
+  entry for 99 in `_/missing_codes_tier_a.yml:51–56` concerns a unit,
+  and no quantity decision follows from #2457.
+- `erhs`, `_wave`, `harvest` and the five tests in
+  `tests/test_gh1882_2067_ethiopiarhs.py` — OK (§§2–5). Synthetic rows
+  exercise the actual declarations, missing-code hook, reshaping, label
+  warning, food-only recall and unit spellings. No runtime change.
+- Focused suite on the prepared image, 60 passed, zero skipped. Excluded
+  live tests. The private reader was unavailable here. The separate
+  verification program checks the held sources and API for both issues.
