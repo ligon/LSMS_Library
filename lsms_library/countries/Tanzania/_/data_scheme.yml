@@ -505,6 +505,30 @@ Data Scheme:
       optional: true
     materialize: make
 
+  plantings:
+    # NPS 4A and 4B crop rosters (GH #2575), including both 2014-15 samples.
+    # Coverage is a whole-plot answer plus a categorical fraction of this
+    # plot. Neither the size of the land parcel nor harvested acres supply
+    # a planting area. The two area fields are therefore always missing.
+    index: (t, i, plot_id, j, season, planting_obs)
+    PlotAreaPlanted: {type: float, optional: true}
+    AreaUnit: {type: str, optional: true}
+    CropCode: int
+    StandCode: int
+    Stand: str
+    intercropped: bool
+    EntirePlotCode: int
+    EntirePlot: bool
+    # Preserve the original answer even on the two unlabelled 0.25 lines.
+    ShareReported: float
+    ShareCode: int
+    ShareCategory: str
+    OffRoute: bool
+    ShareIssue: {type: str, optional: true}
+    SourceMember: str
+    season_year: {type: int, optional: true}
+    materialize: make
+
   crop_production:
     # Item-level crop harvest (parity-loop GAP 1) at the native grain
     # (t, i, plot_id, j, season, production_obs) -- one row per crop CODE

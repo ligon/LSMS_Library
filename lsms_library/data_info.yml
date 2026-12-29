@@ -3972,6 +3972,28 @@ Columns:
       note: |
         Survey unit for the whole plot before conversion to hectares
         (acres in Uganda). Blank when unavailable.
+    CropAreaReported:
+      type: float
+      optional: true
+      note: |
+        Area on the crop line in the survey unit. Some surveys ask about
+        the area occupied by a group of crops. Check the stand before
+        attributing the reading to a single crop.
+    CropAreaUnit:
+      type: str
+      optional: true
+      note: Survey unit of CropAreaReported, where known.
+    CropAreaPlanted:
+      type: float
+      optional: true
+      note: |
+        Area planted to the crop, in hectares, when the measurement and
+        unit support a conversion. Intercropped areas can overlap.
+        Whole-plot measurements belong in PlotAreaPlanted.
+    Source:
+      type: str
+      optional: true
+      note: Section or module supplying the crop line, where recorded.
     CropCode:
       type: int
       optional: true
@@ -3984,6 +4006,12 @@ Columns:
       type: str
       optional: true
       note: Survey meaning of StandCode. More than one category may denote a mixed stand.
+    BothStandTypes:
+      type: bool
+      optional: true
+      note: |
+        Both pure and mixed stands were reported for the same plot or
+        parcel at this visit. The original stand answers are retained.
     EntirePlotCode:
       type: int
       optional: true

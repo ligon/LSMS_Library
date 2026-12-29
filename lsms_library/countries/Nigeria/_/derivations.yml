@@ -2354,3 +2354,32 @@ Nigeria::labor::w3-annual-employer:
     zero. Only the annual occupation and employer answers drive the split.
   contents: Nigeria/_/CONTENTS.org, "W3 harvest annual job"
   since: '2026-12-28'
+
+Nigeria::plantings::no-dry-planting-line:
+  waves: ['2011Q1', '2013Q1']
+  rows: 0
+  rule: >-
+    A deletion. A1 is a plot form. Keep each dry-season planting slot with
+    a crop code, area, unit, method or a Yes to its planting question. There
+    are 5,835 plots in 2011Q1 and 5,751 in 2013Q1 without such a slot.
+    Recover the two screen answers and numeric planting items for these
+    plots at form grain. An unanswered screen stays missing.
+  function: lsms_library.countries.Nigeria._.plantings:dry_forms_without_plantings
+  inputs: lsms_library.countries.Nigeria._.plantings:inputs_dry_forms_without_plantings
+  raw_variables:
+    - secta1_harvestw1 and secta1_harvestw2 hhid, plotid, sa1q26, sa1q27, sa1q28a, sa1q28b, sa1q32, sa1q33, sa1q34a, sa1q34b, sa1q38a through sa1q38e
+    - secta1_harvestw1 sa1q29a, sa1q35a
+    - secta1_harvestw2 sa1q29, sa1q35
+  assumptions:
+    - text: >-
+        An A1 plot without an affirmative answer or a dry-season crop
+        detail supplies no planting line. The retained set includes all
+        Yes answers and all crop details even where the first screen says
+        No or is blank.
+      basis: modelling-choice
+      evidence: >-
+        W1 and W2 harvest agriculture forms, Section A1 Q26–38. Of the
+        omitted forms, 11,400 say No at Q26 and 186 have no answer.
+        None answers Q32.
+  contents: 'Nigeria/_/CONTENTS.org, "Planting lines from both visits (GH #2575)"'
+  since: '2026-12-28'

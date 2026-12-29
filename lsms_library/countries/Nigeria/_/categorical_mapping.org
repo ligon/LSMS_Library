@@ -923,6 +923,31 @@ that spelling onto the canon.  =Terrazzo= -> *Terrazzo* since 2026-09-02
 |  122 | Camel           | Camels   | camel           | CAMEL           | 122. CAMEL         | 122. CAMEL         | 122. CAMEL         |
 |  123 | Other Livestock | Other    | other (specify) | OTHER (SPECIFY) | 123. OTHER (SPECIFY) | 123. OTHER (SPECIFY) | 123. OTHER (SPECIFY) |
 
+* Crop stands (plantings, GH #2575)
+
+  The 2010–15 11F Q2 and the 2011 and 2013 A1 Q29/Q35 cards ask for
+  the method. Code 7 occurs only on the first two planting rosters.
+  The later 11F form asks a binary question (2018 Q2a and 2023 Q4).
+  Keep each original code in =StandCode=. W5 Q2 instead selects field
+  or tree and is retained as =CropTypeCode=.
+
+#+NAME: harmonize_planting_method
+| Code | Preferred Label |
+|------+-----------------|
+|    1 | Monocropping    |
+|    2 | Inter-cropping  |
+|    3 | Relay cropping  |
+|    4 | Mixed cropping  |
+|    5 | Alley cropping  |
+|    6 | Strip cropping  |
+|    7 | Other (specify) |
+
+#+NAME: harmonize_planting_stand
+| Code | Preferred Label |
+|------+-----------------|
+|    1 | Pure stand      |
+|    2 | Inter-cropping  |
+
 * Labor (plot_labor + people_last7days, GAP 3)
 
 ** harmonize_labor_source -- the plot_labor `source` axis

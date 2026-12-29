@@ -10,6 +10,7 @@ Country Fallback Scripts:
   - farm_participation
   - livestock
   - people_last7days
+  - plantings
   - plot_inputs
   - plot_labor
 
@@ -580,6 +581,56 @@ Data Scheme:
     NativePH_W4_sa1q11:
       type: float
       optional: true
+    materialize: make
+
+  plantings:
+    # #2575, GHS Section 11F, early 11G and the first two dry-season A1
+    # blocks. A crop need not reach harvest. Keep one observation per
+    # planting line, with separate field and tree answers at shared positions.
+    # Country adds v from the household sample for the actual quarter.
+    index: (t, i, plot_id, j, season, planting_obs)
+    # None of these modules measures total planted area on the whole plot.
+    PlotAreaPlanted: {type: float, optional: true}
+    AreaUnit: {type: str, optional: true}
+    Source: str
+    CropCode: int
+    CropTypeCode: {type: int, optional: true}
+    StandCode: {type: int, optional: true}
+    Stand: {type: str, optional: true}
+    intercropped: {type: bool, optional: true}
+    percent_planted: {type: float, optional: true}
+    # Physical conversions only. The early tree question measures coverage
+    # by trees on the plot. Never add its area across tree species.
+    CropAreaReported: {type: float, optional: true}
+    CropAreaUnitCode: {type: int, optional: true}
+    CropAreaUnit: {type: str, optional: true}
+    CropAreaWriteIn: {type: bool, optional: true}
+    CropAreaPlanted: {type: float, optional: true}
+    CropAreaOver100Ha: {type: bool, optional: true}
+    CropAreaWithheld: {type: bool, optional: true}
+    TreeAreaReported: {type: float, optional: true}
+    TreeAreaUnitCode: {type: int, optional: true}
+    TreeAreaUnit: {type: str, optional: true}
+    TreeAreaWriteIn: {type: bool, optional: true}
+    TreeAreaHa: {type: float, optional: true}
+    TreeAreaOver100Ha: {type: bool, optional: true}
+    TreeAreaWithheld: {type: bool, optional: true}
+    # Later tree share and orchard gate are separate from field share.
+    TreePercentPlanted: {type: float, optional: true}
+    Orchard: {type: bool, optional: true}
+    TreeShareMissing: {type: bool, optional: true}
+    TreeShareAfterNo: {type: bool, optional: true}
+    PlantingScreen: bool
+    ScreenFormPresent: bool
+    ScreenConflict: bool
+    MissingScreen: bool
+    OffRoute: {type: bool, optional: true}
+    BothStandTypes: bool
+    UncodedPair: {type: bool, optional: true}
+    CropCodeConflict: {type: bool, optional: true}
+    DryOtherScreen: {type: bool, optional: true}
+    DryYesWithoutDetail: {type: bool, optional: true}
+    RepeatedDryCrop: {type: bool, optional: true}
     materialize: make
 
   crop_production:

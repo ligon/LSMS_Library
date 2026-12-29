@@ -8,6 +8,7 @@ a percentage or a category of coverage.
 | Question | Columns to use | How to count |
 |---|---|---|
 | How many hectares were planted on this plot? | `PlotAreaPlanted` and the original `AreaUnit` | Count a known plot once per visit. Check for conflicting readings first. |
+| How many hectares did the respondent give for a crop? | `CropAreaReported` and `CropAreaUnit` for the answer, `CropAreaPlanted` for hectares | Check for overlapping stands. The area of a plot cannot be recovered by summing overlapping crops. |
 | Is the crop in a pure or a mixed stand? | `intercropped` and, where available, `StandCode` and `Stand` | Read each line. A plot can have several crops even when one is reported as pure. |
 | Does the crop occupy the entire plot? | `EntirePlotCode` and `EntirePlot` | Use the direct answer. A blank leaves the question open. |
 | What fraction does it occupy? | `percent_planted` for percentages, `ShareCode` and `ShareCategory` for categories | Keep the percentages as given, even if their sum exceeds 100. A category gives no exact percentage. |
@@ -57,6 +58,70 @@ neither a crop nor a planting measure, use
 Neither survey asks for whole-plot planted hectares on these rosters.
 `PlotAreaPlanted` and `AreaUnit` are blank throughout. A size measured
 for a parcel the household holds can include unplanted land.
+
+### Nigeria – field crops and trees
+
+The five post-planting visits supply 62,011 lines, including trees planted
+in earlier years. The first two harvest visits add 1,273 dry-season lines.
+Use `Source` to distinguish the sections. Two questions on one line can
+refer to different areas.
+
+| Measurement | Original amount and unit | Hectares | Share of plot |
+|---|---|---|---|
+| Area planted to the named crop | `CropAreaReported` and `CropAreaUnit` | `CropAreaPlanted` | `percent_planted` |
+| Early tree coverage | `TreeAreaReported` and `TreeAreaUnit` | `TreeAreaHa` | The later tree question uses `TreePercentPlanted` |
+
+Coverage by trees can repeat for each species. The later surveys ask
+for tree shares separately from field shares. Keep those answers apart,
+including 32 tree shares recorded after a No to the orchard question.
+`PlotAreaPlanted` and `AreaUnit` stay blank. The forms do not ask for the
+total planted area of the plot.
+
+Acres, square metres and hectares allow 7,089 conversions. Of the 52
+readings above 100 ha, the table withholds 20 conversions above 1,000 ha.
+The reported amounts and original unit codes remain available. The
+following counts include zeros.
+
+```python
+import lsms_library as ll
+
+ng = ll.Country("Nigeria").plantings()
+assert ng[["CropAreaPlanted", "TreeAreaHa"]].count().tolist() == [6505, 564]
+large = ng[["CropAreaOver100Ha", "TreeAreaOver100Ha"]].sum()
+withheld = ng[["CropAreaWithheld", "TreeAreaWithheld"]].sum()
+assert large.tolist() == [46, 6] and withheld.tolist() == [16, 4]
+```
+
+The 2010 and 2012 field and tree rosters share positions. At five
+positions the codes disagree. Both lines survive with `CropCodeConflict`.
+`UncodedPair` identifies nine pairs where both codes are missing.
+`ScreenConflict` marks 170 lines beside a No to cultivation or planting.
+`BothStandTypes` marks plots with both pure and mixed answers. Nine
+“Other” stand answers retain their labels and have no binary classification.
+
+### Tanzania – seasonal coverage
+
+Use `season` to separate the long and short rains. The 42,844 lines
+cover 26,716 plot-seasons. In 2014–15, `SourceMember` identifies the
+Refresh and Extended files. Of that wave's Extended lines, 201 lack a
+sampling cluster. Keep missing keys when counting the records.
+
+`EntirePlot` asks whether the crop covered the whole plot. A crop can
+cover the whole plot while growing together with another crop.
+`intercropped` records the separate answer. The forms ask about fractions
+of a plot using categories. Measured area stays blank. Tanzania's own
+table omits `percent_planted`. When another survey supplies that column,
+Tanzania's entries in the combined table are blank. `ShareReported`
+contains codes and two literal readings of 0.25. Use `ShareCategory` to
+read the categories. The two 2019–20 data
+dictionaries identify 112 answers as three quarters (code 3), although
+the printed list omits that choice.
+
+`ShareIssue` marks five whole-plot answers with a fraction, six No
+answers missing a fraction and the two unclassified readings.
+`season_year` is available for 7,612 short-rains lines where the household
+reported a single year. The question about new perennial plants covers
+12 months, so the separate tree register is outside this seasonal roster.
 
 ## Counting planted hectares in Uganda
 
@@ -108,8 +173,8 @@ and visit. A plot can appear on several lines.
 ```python
 import lsms_library as ll
 
-plants = ll.Feature("plantings")(["Ethiopia", "Malawi", "Uganda"])
-counts = plants.groupby(level=["country", "t", "season"], observed=True).size()
+plants = ll.Feature("plantings")()
+counts = plants.groupby(level=["country", "t", "season"], observed=True, dropna=False).size()
 ```
 
 Use `ll.coverage(refresh="readiness", features=["plantings"])` to include
@@ -122,6 +187,8 @@ reads a saved assessment and can lag newly added surveys.
 |---|---|---|
 | Ethiopia | 2011-12, 2013-14, 2015-16, 2018-19, 2021-22 | Post-planting Section 4, crop stand and percentage of the field |
 | Malawi | 2010-11, 2013-14, 2016-17, 2019-20, 2024-25 | G (rainy) and M (dimba), stand and coverage questions |
+| Nigeria | 2010Q3, 2011Q1, 2012Q3, 2013Q1, 2015Q3, 2018Q3, 2023Q3 | 11F and 11G, including trees, and A1 dry-season crops |
+| Tanzania | 2008-09, 2010-11, 2012-13, 2014-15, 2019-20, 2020-21 | 4A (long rains) and 4B (short rains), whole-plot coverage, fractions and intercropping |
 | Uganda | 2005-06, 2009-10, 2010-11, 2011-12, 2013-14, 2015-16, 2018-19, 2019-20 | `AGSEC4A` (visit A), `AGSEC4B` (visit B): the area, the crop stand and the share |
 
 ### Uganda's visits and exclusions

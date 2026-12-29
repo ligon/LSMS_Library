@@ -182,14 +182,18 @@ def members(source):
 
 # --- codes ---------------------------------------------------------------------
 
-def crop_labels():
-    """{int crop code: ``harmonize_crop`` Preferred Label} from this directory's
-    ``categorical_mapping.org``; a blank label is NA (as ``tanzania._crop_labels``)."""
+def crop_labels(*, config_dir=None):
+    """Read preferred crop labels from this module's directory or a supplied config.
+
+    Blank labels are NA, as in ``tanzania._crop_labels``.
+    """
     from pathlib import Path
     from lsms_library.local_tools import get_categorical_mapping
 
+    if config_dir is None:
+        config_dir = Path(__file__).parent
     raw = get_categorical_mapping(tablename='harmonize_crop', idxvars='Code',
-                                  dirs=[str(Path(__file__).parent)],
+                                  dirs=[str(config_dir)],
                                   **{'Preferred Label': 'Preferred Label'})
     return {int(k): (pd.NA if pd.isna(v) or str(v).strip() in ('', '---') else str(v).strip())
             for k, v in raw.items()}
