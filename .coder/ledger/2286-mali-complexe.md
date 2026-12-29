@@ -19,7 +19,7 @@ purchase counts. Leave every plot application and the #1482 anchors intact.
 | `harmonize_input`, `_input_labels` | `_/categorical_mapping.org:632`, `_/mali.py:1744` | Map codes to preferred labels via `lsms_library/local_tools.py:3425` | #2214, extend the table |
 | `_purchase_totals`, `_applied_somewhere` | Both wave scripts, 2014-15 lines 263–336 and 2017-18 lines 191–266 | Q08, ordered sums, unit agreement and admission | #905, #2214, #2299, #2482, reuse |
 | `eaci_farm_gifts`, `plot_inputs_finalize` | `_/mali.py:1756,1816` | Keep independent Q05/Q07 answers and explicit missing responses | #2391, #2482, reuse |
-| `_Q7D26`, `_s7b_slot`, `_s7b_anchors` | `2017-18/_/mapping.py:145,219,261` | Four application slots and separate tonne comparison | #1482, reuse |
+| `_Q7D26`, `_s7b_slot`, `_s7b_anchors` | `2017-18/_/mapping.py:145,219,252` | Four application slots and separate tonne comparison | #1482, reuse |
 | `_mineral_purchases`, `derive_sac_purchases`, `derive_sac_uses` | Same file, lines 557, 573, 614 | Site Q, price and cluster tests, parcel checks and original operands | #2451, extend only the purchase product set |
 | `nitrogen_kg` | `lsms_library/transformations.py:9565` | Applied mass | #2451, reuse |
 
@@ -41,7 +41,7 @@ applications from the household roster. Q02 records use and Q08 purchase.
 - Keep the #1482 reconciliation, area and dose rules. Both product mappings
   must agree for a #2451 use. Preserve the four plot slots, their quantities,
   nitrogen and derivation keys. Leave the digest-gated Makefile alone.
-- The country table is a build input (`lsms_library/country.py:2475`).
+- The country table is a build input (`lsms_library/country.py:2530–2536`).
   Expect a Mali cache rebuild.
 
 ## §5 Reuse decision
@@ -62,4 +62,17 @@ with the private reader.
 ---
 ### Phase 3 — verification
 
-Pending the scoped implementation and checks.
+- `_S2D_TYPE`, `_s7b_type`, `harmonize_input` — OK (anchored on §§2, 4).
+  The country table resolves three unique labels. Synthetic runs of both
+  scripts separate farm purchases and gifts and leave the plots alone.
+- `_mineral_purchases` — OK (anchored on §§4–5). Six purchase price
+  groups feed the existing cluster and line checks. A synthetic farm
+  buying three products supplies three price observations.
+- `_s7b_slot` documentation and #1956 evidence — OK (anchored on §§3–4).
+  The corrected description distinguishes Q02 use from Q08 purchases.
+  The comparison itself, `_s7b_anchors`, both #905 reducers and both
+  #2451 decision functions match the pinned code.
+- Mali regression tests — OK (anchored on §§2–5). The source-free
+  selection passed 447 checks. Country-specific release assertions use
+  the approved private measurements. Cold source replay needs the
+  authorized reader. Shared expenditure estimates need separate review.
