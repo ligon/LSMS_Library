@@ -2554,6 +2554,14 @@ strata. Using =market="District"= now groups 3,968 households into
 households. Reported expenditures are unaffected. District-based
 price estimates may change when the comparison group changes.
 
+For =crop_expenditures=, both groupings price the same 5,563 of
+9,149 uses in 2011-12. With departments, 451 estimated seed values
+rise and 483 fall across 711 households. Of the 934 changes, 521
+still use district prices, 266 switch from district to region and
+147 switch from region to district. The total falls from 25,962,303
+to 25,661,146 FCFA. The 3,370 purchase rows still carry 36,071,855
+FCFA in payments. No recorded payment changes.
+
 *Two things the measurement surfaced that this file did not record:*
 
 1. *2021-22 adds 79 grappes and drops 28.*  The new grappes are numbered
@@ -7838,6 +7846,10 @@ change requires a new review. This decision applies only to 2011-12.
 | =crop_expenditures=, positive uses | 9,161 | 9,149 |
 | uses with a value | 5,565 | 5,563 |
 | value of uses, nearest FCFA | 26,115,903 | 25,962,303 |
+
+  This comparison holds the former stratum-based markets fixed.
+  See “ECVMA departments and sampling strata” above for the subsequent
+  GH #2596 comparison using the same corrected input records.
 
   The purchase view still has 3,370 lines and 36,071,855 FCFA. Five lines
   already missing the quantity bought now carry both keys. The restriction

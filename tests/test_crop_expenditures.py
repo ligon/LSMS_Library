@@ -934,7 +934,7 @@ SERVED = {
     'Burkina_Faso': {'2018-19': (509.7, 22877, 21810), '2021-22': (293.8, 12218, 11157)},
     'Mali': {'2014-15': (67.0, 9525, 5863), '2017-18': (858.9, 28970, 27432), '2018-19': (561.4, 12504, 10933),
              '2021-22': (544.0, 12401, 11211)},
-    'Niger': {'2011-12': (26.0, 9149, 5563), '2014-15': (79.4, 8111, 7863), '2018-19': (110.2, 13401, 13167),
+    'Niger': {'2011-12': (25.7, 9149, 5563), '2014-15': (79.4, 8111, 7863), '2018-19': (110.2, 13401, 13167),
               '2021-22': (63.1, 12408, 10070)},
 }
 
@@ -1016,6 +1016,32 @@ def test_served_rows_are_one_per_key_and_lose_no_household(served):
     assert ids(recorded) <= ids(out) <= ids(plots)
 
 
+def _check_niger_departments(c, plots, out):
+    """GH #2596. Price the same uses with the former stratum grouping."""
+    wave = '2011-12'
+    current = out.xs(wave, level='t', drop_level=False).sort_index()
+    original = c.cluster_features(waves=[wave]).copy()
+    assert original.District.nunique() == 35
+    strata = c.sample(waves=[wave]).reset_index().groupby(['t', 'v'], observed=True).strata
+    assert strata.nunique(dropna=False).eq(1).all()
+    original['District'] = strata.first().reindex(original.index)
+    assert original.District.notna().all() and original.District.nunique() == 25
+    former = X.build(plots.xs(wave, level='t', drop_level=False), c.crop_production(waves=[wave]),
+                     original, c.name).reorder_levels(current.index.names).sort_index()
+    pd.testing.assert_index_equal(former.index, current.index, exact=False)
+    for name in ['Quantity', 'Expenditure', 'Price_source']:
+        pd.testing.assert_series_equal(former[name], current[name], check_dtype=False)
+    assert former.Value.sum() == pytest.approx(25_962_303.00, abs=.01)
+    assert current.Value.sum() == pytest.approx(25_661_145.75, abs=.01)
+    assert former.Value.notna().equals(current.Value.notna())
+    assert current.Value.count() == 5_563
+    delta = current.Value - former.Value
+    assert (delta.gt(0).sum(), delta.lt(0).sum()) == (451, 483)
+    changed = delta.dropna().loc[lambda d: d.ne(0)]
+    assert changed.index.get_level_values('i').nunique() == 711
+    assert set(changed.index.get_level_values('input')) == {'Seed'}
+
+
 def test_served_payments_are_the_recorded_ones(served):
     c, plots, out, lines = served
     if c.name == 'Mali':
@@ -1032,7 +1058,7 @@ def test_served_payments_are_the_recorded_ones(served):
             assert len(purchases) == total and purchases.pair.eq('complete').sum() == complete
             assert purchases.Expenditure.sum() == paid
         early = out.xs('2011-12', level='t')
-        assert round(early.Value.sum()) == 25_962_303
+        _check_niger_departments(c, plots, out)
         assert set(early.Price_source.dropna()) == {X.SALES, X.SALES_SIZE}
         _check_niger_seed_prices(out, lines)
     recorded = plots.Value_purchased.astype(float).where(lambda x: x.gt(0)).groupby('t').sum()

@@ -59,3 +59,10 @@ estimates change when grouping by District.
   the ordered own, median and purchase-gap rules the net is +5,102.62
   CFA across 12 rows. Do not add results across alternatives. Both
   unvalued expenditure totals and purchased amounts remain identical.
+- The first CI run exposed a second use of District in seed prices.
+  On the maintainer's instruction, retain the existing price rule and
+  compare the two geographies with the same `crop_expenditures.build`
+  inputs. Replacing the departments with the 25 original strata reproduces
+  25,962,303 CFA. The departments give 25,661,146 CFA. The count of
+  5,563 priced uses, all quantities and payments stay fixed. The guide
+  and tests now cover the estimates for both groupings.
