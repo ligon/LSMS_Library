@@ -156,8 +156,10 @@ shocks:
         HowCoped2: q2003_3
 
 cluster_features:
-    # Cover page; one row per cluster v=cluster. Region=governorate;
-    # Rural from q00_16. Constant within cluster (verified, 2828 clusters).
+    # The cover has one row per household. Governorate is constant
+    # within cluster. One cluster has both q00_16 answers. The served
+    # row follows the observed-row rule. See GH #2627 in _/CONTENTS.org
+    # and use sample.Rural for each household's settlement type.
     file:
         - "../Data/2012ihses00_cover_page.dta"
     idxvars:

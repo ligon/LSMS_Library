@@ -75,3 +75,5 @@ cluster settlement category.
   text agreement in Serbia and Montenegro, and the Tajikistan
   household source from the population point file and the 2007
   re-collection. No mapping, observation or survey key changes.
+- OK (§§2, 4). The 2012 Iraq comment and regression preserve the
+  historical warning, first-row tie break and household answers.
