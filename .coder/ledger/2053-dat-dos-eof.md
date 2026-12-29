@@ -1,6 +1,6 @@
 # Prior-art ledger for #2053 — DOS end markers in DAT files
 
-Search tier was Git and ripgrep at `60ea6d443`. No GitNexus index or MCP.
+Search tier was Git and ripgrep at `60ea6d443` and `c1dc4596d`. No GitNexus index or MCP.
 This follows `README.md`, `TEMPLATE.md` and `STANDING.md` in this directory.
 
 ## §1 Task
@@ -18,6 +18,8 @@ Locations below refer to the base commit under `lsms_library/` unless indicated.
 |---|---|---|
 | `WaveSources.read`, `_read_dat` | `source_access.py` 369, 246 | Verify the DAT and any tracked companion in isolation before calling `get_dataframe`. See `tests/test_source_access.py` 216–232, 379–390, 407–416. |
 | `_load_dct_for`, `_read_dat_with_dct` | `local_tools.py` 1599, 1691 | Dictionary names, layout sample, delimited and fixed-width modes, dot missing. See `tests/test_dat_dct_reader.py`. |
+| `_detect_dat_layout` | `local_tools.py` 1627 | GH #704, merged in #708. Compare the complete DCT name list before considering fixed width or a headerless record. The sentinel audit at `bench/sentinel_audit/readers.py` 409 also calls this helper. |
+| `csv.reader` | `bench/sentinel_audit/readers.py` 267, 298 | Strict CSV tokenization. Use the standard library on a single candidate header. Do not import the separate audit. |
 | `get_dataframe` → `read_file` | `local_tools.py` 2553–2573, 2694–2720 | In the absence of a usable dictionary the ordinary text readers follow binary detection. See `tests/test_reader_sniff.py` and the two fallback cases in `tests/test_dat_dct_reader.py`. |
 | `provisional_dat` | `bench/sentinel_audit/readers.py` 320–338 | The audit already checks uniqueness and a CR or LF immediately before SUB at physical EOF. See `tests/test_native_sentinel_audit.py` 946–968. |
 | `probe` | `bench/sentinel_audit/hash_probe.py` 20–65 and `bench/research/crop_expenditures/hash_cost.py` 102–108 | Compare configuration-only wave, country and transform fingerprints in fresh processes. |
@@ -43,6 +45,12 @@ Locations below refer to the base commit under `lsms_library/` unless indicated.
   does not count, while the same bytes under Latin-1 can be field data.
   If the stream can rewind but cannot seek from the end, leave the
   existing CSV reader its original input at offset zero.
+- Eliding SUB can turn a refused dictionary layout into a false data
+  row. A UTF-8 signature or CSV quotes around the header can hide its
+  field names from simple comma splitting. A marked file must match
+  every name in order before such a header can be accepted. Test exact
+  frames against known values. The unmarked control can itself be wrong.
+  Keep unmarked layouts and the audit's existing call unchanged.
 - Limit the extra work to DAT text. No scan of unrelated payloads and
   no changes to fingerprint exclusions.
 
@@ -56,7 +64,10 @@ would couple native reads to those assumptions.
 
 ## §6 Open questions
 
-None for the parsing correction. The sample join and community data
+Should unmarked dictionary inputs also recognize these headers?
+On the base reader, unmarked files with a leading UTF-8 signature or
+quoted header can serve the header as a record. GH #2053 concerns
+only a qualifying end marker. The sample join and community data
 question remain separate.
 
 ### Phase 3 — verification
