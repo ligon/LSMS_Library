@@ -127,6 +127,13 @@ def test_only_roster_links_on_the_outer_join_cold_and_warm(sources, monkeypatch,
             stored.sort_index(), expected, check_dtype=False, check_like=True)
 
 
+def test_factors_cannot_be_used_as_cluster_keys(sources):
+    frames, _ = sources
+    frames["WEIGHTS.DAT"] = frames["WEIGHTS.DAT"][["WEIGHT", "CLUST"]]
+    with pytest.raises(ValueError, match="CLUST followed by WEIGHT"):
+        ll.Country("Pakistan")["1991"].sample()
+
+
 def test_last_factor_survives_a_reader_that_already_omits_the_marker(sources):
     frames, _ = sources
     # Use an eligible household's cluster as the final numeric record.

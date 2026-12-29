@@ -26,8 +26,8 @@ def _integer_pairs(frame, source):
 def _cluster_weights(path):
     """Read the two-column PIHS cluster/factor export, retaining even 88."""
     pairs = get_dataframe(path, missing_codes=False)
-    if pairs.shape[1] != 2:
-        raise ValueError("PIHS WEIGHTS.DAT requires a cluster and a raising factor")
+    if [str(c).strip().casefold() for c in pairs.columns] != ["clust", "weight"]:
+        raise ValueError("PIHS WEIGHTS.DAT requires CLUST followed by WEIGHT")
     # The native DAT reader returns the standalone DOS terminator as a row
     # (GH #2053). Never discard an incomplete numeric record or an interior row.
     if (len(pairs) and str(pairs.iloc[-1, 0]) == "\x1a"
