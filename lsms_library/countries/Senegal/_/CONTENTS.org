@@ -411,6 +411,14 @@ from the English document would conclude that two of Senegal's fourteen
 explicitly because the error is in an official document and is
 consequential.
 
+The distinction also matters for =_/sampling.yml=, under =geography=
+(GH #2619). Each cover supplies =s00q01= as =cluster_features.Region=.
+The DR corresponds to the grappe, indexed by =v=. Neither survey
+edition serves =District=. The change in the number of sampled DRs
+leaves the regional vocabulary intact (see #811 above and the Table 1a
+comparison under #812). The region enters =sample.strata= together with
+milieu. The sample has no separate region or district column.
+
 *** Sub-samples: panel households plus a top-up, and no fresh national draw
 
 Source :: BID French, 4.1, verbatim:

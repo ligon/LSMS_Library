@@ -430,6 +430,16 @@ cluster straddles two values.  8,012 → 670 rows reach the framework;
 the API result is byte-identical.  This buys
 correctness-by-construction, not rows.
 
+*** The department served as =Region= (GH #2619)
+
+Both waves take =cluster_features.Region= from the household cover's
+=s00q01= by =grappe=. The #1575 and #1697 checks below identify this
+as the département part of =sample.strata=. Littoral has a region
+label even though it has no rural stratum. The panel comparison below
+mentions =s00q02=, which neither wave uses for =Region= or =District=.
+Both cluster tables omit =District=. The sample supplies neither
+geographic column separately. See =_/sampling.yml= under =geography=.
+
 *** =food_acquired= — the bucketing is intended, and core sums it
 
 1,382 rows collide, and here that is *correct*.  The raw source has no
