@@ -2569,8 +2569,13 @@ high amounts as kg would put six within a factor of two of the median.
 
 In 2020-21, join the submitted fields in =cm_sec_f_id.dta= to a served
 quote by =interview__key= and =item_id= (=v= and the string =variety=).
-Keep the village triple above separate from the district capital on
-the same row. Divide =cm_f066= by =cm_f065= in unit =cm_f064= for the
+The form repeats Unit, Weight and Price for Village/MTAA and District
+Capital. Weight is the amount in that location's unit. In the #1091
+review, 14,625 village rows had positive amounts and bills, but only
+14,623 also had a resolved unit (see =slurm_logs/isa_backlog_2026-10-21/1091-Tanzania-diagnosis/DIAGNOSIS.org=).
+Do not borrow a district unit for the other rows.
+
+Divide =cm_f066= by =cm_f065= in unit =cm_f064= for the
 district. For each location, multiply a per-gram rate by 1,000 to compare
 it with a per-kg rate. A change in the bill and a change in the amount
 can give the same rate difference. Compare both fields.
