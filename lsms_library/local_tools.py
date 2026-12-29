@@ -1688,6 +1688,43 @@ def _detect_dat_layout(lines: list[str], names: list[str],
     return 'unknown'
 
 
+def _dat_dos_tail(tail: bytes, encoding: str | None) -> bool:
+    """A line break and a single-byte SUB, even under an explicit encoding."""
+    if tail not in (b'\r\x1a', b'\n\x1a'):
+        return False
+    if not encoding:
+        return True
+    try:
+        # In UTF-16LE these two bytes can be one ordinary character.
+        return tail.decode(encoding) in ('\r\x1a', '\n\x1a')
+    except (LookupError, UnicodeError):
+        return False
+
+
+def _dat_record_bytes(raw: bytes, encoding: str | None) -> bytes:
+    """Omit only a unique standalone SUB at physical EOF (GH #2053)."""
+    if _dat_dos_tail(raw[-2:], encoding) and raw.count(b'\x1a') == 1:
+        records = raw[:-1]
+        if not records.isspace():
+            return records
+    return raw
+
+
+def _dat_csv_input(stream, encoding: str | None):
+    """Probe two bytes so unmarked DATs still stream directly to pandas."""
+    try:
+        stream.seek(-2, os.SEEK_END)
+        tail = stream.read(2)
+    except (OSError, ValueError, TypeError):
+        # Short file or a stream that supports rewinding but no end seek.
+        return stream
+    finally:
+        stream.seek(0)
+    if not _dat_dos_tail(tail, encoding):
+        return stream
+    return io.BytesIO(_dat_record_bytes(stream.read(), encoding))
+
+
 def _read_dat_with_dct(raw: bytes, names: list[str],
                        colspecs: list[tuple[int, int]],
                        fn: str | Path,
@@ -1702,6 +1739,7 @@ def _read_dat_with_dct(raw: bytes, names: list[str],
 
     Raises :class:`DatLayoutError` when the layout cannot be established.
     """
+    raw = _dat_record_bytes(raw, encoding)
     for enc in ([encoding] if encoding else []) + ['utf-8', 'latin-1']:
         try:
             text = raw.decode(enc)
@@ -2557,7 +2595,7 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
         # suffix test is a pure string compare, so every other file type
         # pays nothing.  A ``.DAT`` whose dictionary is missing or written
         # in a grammar we do not recognise falls through to the legacy
-        # chain below, unchanged.
+        # chain below, with the same DOS EOF rule for text.
         dct = _load_dct_for(fn)
         if dct is not None:
             if missing_map:
@@ -2698,7 +2736,10 @@ def get_dataframe(fn: str | Path, convert_categoricals: bool = True, encoding: s
         if not binary:
             try:
                 f.seek(0)
-                return pd.read_csv(f,encoding=encoding)
+                # If CSV fails, the remaining readers still get the original stream.
+                csv_input = (_dat_csv_input(f, encoding)
+                             if Path(fn).suffix.lower() == '.dat' else f)
+                return pd.read_csv(csv_input, encoding=encoding)
             except (pd.errors.ParserError, UnicodeDecodeError) as exc:
                 failure = exc
 

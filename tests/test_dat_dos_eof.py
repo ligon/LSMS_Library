@@ -1,0 +1,110 @@
+"""Only one standalone SUB at physical EOF terminates a text DAT (GH #2053)."""
+
+import pandas as pd
+import pytest
+
+from lsms_library import local_tools as lt
+from tests.test_source_access import _DCT, sources  # noqa: F401 (fixture)
+
+
+@pytest.mark.parametrize('dictionary', [False, True])
+@pytest.mark.parametrize('newline', [b'\n', b'\r\n'])
+@pytest.mark.parametrize('blank', [False, True])
+def test_dat_end_marker_after_last_pair(sources, dictionary, newline, blank):
+    # As in the release, preserve every pair, including the one before a blank.
+    name = '2019/Data/Pairs.DAT'
+    rows = b'CLUST,POPUL\n1,20\n2,30\n' + b'\n' * blank
+    raw = rows.replace(b'\n', newline) + b'\x1a'
+    # This fixture uses the legacy DVC digest, which normalizes CRLF to LF.
+    digest = sources.sidecar(name, rows + b'\x1a')
+    blob = sources.cache / digest[:2] / digest[2:]
+    blob.write_bytes(raw)
+    if dictionary:
+        sources.sidecar('2019/Data/Pairs.DCT', _DCT)
+
+    expected = pd.DataFrame({'CLUST': [1, 2], 'POPUL': [20, 30]})
+    api = sources.country['2019'].sources
+    pd.testing.assert_frame_equal(api.read('pairs.dat'), expected)
+    pd.testing.assert_frame_equal(lt.get_dataframe(sources.root / name), expected)
+    assert blob.read_bytes() == raw
+
+    # Even the omitted byte must be present at checksum verification.
+    blob.write_bytes(raw[:-1])
+    with pytest.raises(ValueError, match='DVC checksum mismatch'):
+        api.read('pairs.dat')
+
+
+@pytest.mark.parametrize('dictionary', [False, True])
+@pytest.mark.parametrize('records', [
+    b'1,20\n2,30',                  # real last record, no newline
+    b'1,20\n2,30\n',                # ordinary newline
+    b'1,20\n\x1a\n2,30',            # interior record
+    b'1,20\n2,30\x1a',              # embedded at EOF
+    b'1,20\n2,\x1a',                # complete field
+    b'1,20\n2,"\x1a"',              # quoted field
+    b'1,"a\n\x1a\nb"\n2,30',        # standalone within a quoted field
+    b'1,"a\x1ab"\n2,30\n\x1a',      # earlier marker plus terminal one
+    b'1,20\n\x1a\x1a',              # consecutive bytes
+    b'1,20\n\x1a\r\n\x1a',          # consecutive records
+    b'1,20\n \x1a',                 # leading space
+    b'1,20\n\x1a ',                 # trailing space
+    b'1,20\n\x1a\n',                # not at physical EOF
+])
+def test_other_dat_records_are_unchanged(tmp_path, dictionary, records):
+    raw = b'CLUST,POPUL\n' + records
+    path = tmp_path / 'pairs.dat'
+    path.write_bytes(raw)
+    if dictionary:
+        path.with_suffix('.dct').write_bytes(_DCT)
+    # The same bytes as CSV exercise the unchanged text reader.
+    control = tmp_path / 'pairs.csv'
+    control.write_bytes(raw)
+    pd.testing.assert_frame_equal(lt.get_dataframe(path), lt.get_dataframe(control))
+    assert path.read_bytes() == raw
+
+
+@pytest.mark.parametrize('raw', [
+    b'\x1a', b'\r\n\x1a',                 # no preceding record
+    b'CLUST,POPUL\n1,"unfinished\n\x1a',  # CSV fails, fallback sees original bytes
+])
+def test_unrecognized_input_keeps_legacy_fallback(tmp_path, raw):
+    dat, csv = tmp_path / 'raw.dat', tmp_path / 'raw.csv'
+    dat.write_bytes(raw)
+    csv.write_bytes(raw)
+    pd.testing.assert_frame_equal(lt.get_dataframe(dat), lt.get_dataframe(csv))
+
+
+@pytest.mark.parametrize('records', [
+    b'12345,20\n23456,.\n',           # headerless CSV, comma in the DCT gap
+    b'12345    20\n23456     .\n',     # genuine fixed width
+])
+def test_dos_marker_is_absent_from_dictionary_layout_sample(tmp_path, records):
+    path = tmp_path / 'pairs.DAT'
+    path.with_suffix('.DCT').write_bytes(_DCT)
+    path.write_bytes(records + b'\x1a')
+    frame = lt.get_dataframe(path)
+    assert frame['CLUST'].tolist() == [12345, 23456]
+    assert frame['POPUL'].iloc[0] == 20
+    assert pd.isna(frame['POPUL'].iloc[1])
+
+
+@pytest.mark.parametrize('dictionary', [False, True])
+@pytest.mark.parametrize('encoding, value, ending', [
+    ('latin-1', 'café', b'\r\x1a'),
+    ('utf-8', 'café', b'\n\x1a'),
+    ('utf-16-le', '\u1a0a', b''),  # same last two bytes, one real character
+])
+def test_dat_eof_preserves_encoded_fields(tmp_path, dictionary, encoding, value, ending):
+    path = tmp_path / 'pairs.dat'
+    if dictionary:
+        path.with_suffix('.dct').write_bytes(_DCT)
+    raw = f'CLUST,POPUL\n1,{value}'.encode(encoding) + ending
+    assert raw.endswith((b'\r\x1a', b'\n\x1a'))
+    path.write_bytes(raw)
+    assert lt.get_dataframe(path, encoding=encoding)['POPUL'].tolist() == [value]
+
+
+def test_marker_is_not_a_general_text_rule(tmp_path):
+    path = tmp_path / 'pairs.csv'
+    path.write_bytes(b'CLUST,POPUL\n1,20\n\x1a')
+    assert lt.get_dataframe(path)['CLUST'].tolist() == ['1', '\x1a']
