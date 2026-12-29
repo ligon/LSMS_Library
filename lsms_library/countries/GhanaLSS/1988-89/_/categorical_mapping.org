@@ -2,7 +2,7 @@ The following tables are mapping of numerical codes to categorical labels for 19
 
 * Y12A
 
-#+name: FOODCD
+#+name: FOODCD_12A
 | Code | Label                                                               |
 |------+---------------------------------------------------------------------|
 |  301 | Rice                                                                |
@@ -70,7 +70,7 @@ The following tables are mapping of numerical codes to categorical labels for 19
 
 * Y12B
 
-#+name: FOODCD
+#+name: FOODCD_12B
 | Code | Label                                                               |
 |------+---------------------------------------------------------------------|
 |  301 | Rice                                                                |
