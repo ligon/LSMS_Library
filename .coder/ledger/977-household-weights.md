@@ -16,6 +16,7 @@ geography and other waves. Correct the descriptions of the served fields.
 |---|---|---|
 | `country.py:2475,2657,3165`, `local_tools.py:1211,2923` | The YAML extractor formats keys, dispatches subframe and table hooks and fingerprints every declared source | `test_dvc_caching.py`, `test_source_access.py` |
 | `country.py:2903,3349` | A left merge retains the leading frame. The built-in many-to-many guard alone cannot enforce one row per form | `test_required_column_absent.py`, new join tests |
+| `country.py:3539,15789`, `build_transforms.py:331` | `output_inputs` records an interrupted roster input even when the factor itself was present | `test_gh1051e_input_lineage.py`, `test_gh675_degraded_build.py` |
 | `Panama/_/panama.py:7`, `Panama/{2003,2008}/_/data_info.yml` | Keep cover `upm` formatting and the two uses of the household factor | `test_gh1577_absent_strata.py` |
 | `Serbia and Montenegro/2003/_/mapping.py:4`, both waves' `data_info.yml` | Composite household key on both rosters and income files. Use only general-population files | `test_gh1577_six_survey_waves.py` |
 | `ehcvm.py:899` | Precedent for restricting a repeated weight to eligible rows. Its committed crosswalk and strata construction do not apply here | EHCVM sample tests |
@@ -61,4 +62,18 @@ from these data.
 
 ### Phase 3 — verification
 
-Pending the focused tests and the separate aggregate check on held inputs.
+- Panama 1997 `sample` and its hook — OK (§§2, 4–5). The cover owns
+  the key and cluster. Both factor columns use the supplement. A
+  duplicate join or conflicting PSU fails before publication.
+- Serbia and Montenegro 2002 `sample` — OK (§§3–5). Both selections
+  use the same household field. The baseline needs no other wave.
+- 2003 `baseline_members`, `previous_members` and `sample` — OK (§§2,
+  4–5). Both source rosters are declared. The reducer and overlap test
+  use the existing composite ID, keep every income row and remove the
+  temporary serial sets before caching. An interrupted roster cannot
+  confer eligibility. No normalization code is duplicated.
+- Sampling records, country notes and checks — OK (§§2–4). The native
+  territorial labels and absent-strata records are preserved. Strict
+  synthetic reads exercise both cache tiers, missing-source evidence,
+  Feature assembly and the exact unlinked set. Tests against the
+  released files require the private reader.
