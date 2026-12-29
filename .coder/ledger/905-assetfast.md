@@ -57,3 +57,36 @@ Check held data through the coordinator's isolated reader separately.
 
 No scientific decision requested. Held-source parity and timing require
 the authorized private reader. Do not infer either from historical totals.
+
+### Phase 3 — verification
+
+- Iraq `_instance_totals` and its call — OK (§§2–5). The three separate
+  sums retain their declared order and independent integer promotion.
+  A rename collision keeps the original dict aggregation, which can
+  emit two identically named measures. A lookup by name alone failed
+  this case in an intermediate version. See
+  `tests/test_gh905_assetfast.py:156-168,181-204`.
+- Albania `_instance_totals` and its call — OK (§§2–5). Size includes
+  instances with no value, the sum requires an observation, and minimum
+  age retains its own missingness. See the composite-key and missing-label
+  assertions in `tests/test_gh905_assetfast.py:207-217`.
+- Both float paths — OK (§§1,4–5). Only singletons use the grouped
+  result. Each repeated group retains the scalar in source order.
+  Tests at lines 126–151 compare signed zeros, subnormals, cancellation,
+  overflow, infinities and the original warning sequence. The grouped
+  counterexample is 2 versus 0. Object, nullable and refused inputs
+  are covered at lines 170–178 and 221–237. No size cutoff or sign
+  assumption. No change to any upstream comparison oracle.
+- Country notes and producer documentation — OK (§§2–4). Corrected the
+  script descriptions of dispatch and the already repaired 2002 roster
+  key. No change to either survey's keys or classifications.
+- Verification boundary — OK (§§1,4–6). The three focused files passed
+  66 cases with zero skips. An independent synthetic comparison against
+  the two exact base scripts found 482 exact frames, 64 identical
+  refusals and no different warning sequences. Invented Stata inputs
+  also exercised ordinary, warm and forced country reads and Feature
+  assembly. All 21 country hash probes and the 21 probes in the two
+  edited waves changed. Other wave and framework probes were stable.
+  Dispatch evidence includes the benchmark and the private reader
+  program. Held-source equality, coverage, warnings and speed remain
+  coordinator checks before accepting either site.
