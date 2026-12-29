@@ -8169,7 +8169,7 @@ below one on two later parcels. The reported totals on each are 100.
 * 2026-12-29 -- =derivation_inputs= for =gram-centilitre-poids= selects on decoded values (GH #2336)
 
 After GH #2161 decoded =s04q08 == 99,999= in =2014-15/Data/EACIS04_p1.dta=, =community_prices=
-dropped reading 2 of =(v=334, Pâtes alimentaires, Gramme, variety=5211, visit=1, obs=2)= because
+dropped one =(Pâtes alimentaires, Gramme, variety=5211, visit=1, obs=2)= reading because
 its price was no longer positive, reducing served =Mali::community_prices::gram-centilitre-poids=
 rows from 3,090 to 3,089.  =Mali/_/mali.py::inputs_gram_centilitre_poids= now evaluates its
 row-selection filter on =missing_codes.decode(codes, *where)[0]= while returning native recorded

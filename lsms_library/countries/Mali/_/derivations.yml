@@ -646,7 +646,7 @@ Mali::community_prices::gram-centilitre-poids:
       basis: modelling-choice
       evidence: Mali/_/CONTENTS.org table, cold build of the served rows
     - text: >-
-        the rule mis-reads about 43 of the 3,090 rows it converts, and no other threshold fixes
+        the rule mis-reads about 43 of the 3,089 served rows it converts (3,090 before GH #2161), and no other threshold fixes
         them: 22 Gramme rows fit as recorded and not divided (16 passage-2 salt at Poids 25), and 21
         Centilitre rows at 250 or more look like millilitres (15 Huile de coton at 250, 6 Lait frais).
         38 Boissons gazeuses rows at Centilitre 90 in passage 2, on the bottle labelled 33 cl, are

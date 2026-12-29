@@ -217,7 +217,7 @@ class TestUnitDecodedPresenceFiltering:
 
             for py in sorted((root / country).rglob("*.py")):
                 tree = ast.parse(py.read_text(encoding="utf-8"), filename=str(py))
-                rel_py = str(py.relative_to(root / country))
+                rel_py = py.relative_to(root / country).as_posix()
                 for node in ast.walk(tree):
                     if not isinstance(node, ast.FunctionDef) or not node.name.startswith("inputs_"):
                         continue
@@ -274,20 +274,16 @@ def test_repaired_entries_match_served_counts_and_keep_native_values(
 
     # Verify native recorded cell values survive on selected rows while excluded coded rows are gone.
     if key == "CotedIvoire::crop_production::hh-crop-sale-single-row":
-        assert ("2021-22", "E2_703007", "Coton") not in inp.index
-        assert int(pd.to_numeric(inp["s16dq05a"], errors="coerce").eq(9999).sum()) == 2
-        assert int(pd.to_numeric(inp["s16dq06"], errors="coerce").eq(9999).sum()) == 4
+        s05 = pd.to_numeric(inp["s16dq05a"], errors="coerce")
+        s06 = pd.to_numeric(inp["s16dq06"], errors="coerce")
+        assert not (s05.eq(9999) & s06.eq(9999)).any()
+        assert int(s05.eq(9999).sum()) == 2
+        assert int(s06.eq(9999).sum()) == 4
     elif key == "CotedIvoire::crop_production::harvest-to-date":
         assert not pd.to_numeric(inp["s16cq16a"], errors="coerce").eq(9999).any()
     elif key == "Mali::community_prices::gram-centilitre-poids":
-        idx_df = inp.index.to_frame(index=False)
-        dropped = (
-            idx_df["v"].astype(str).eq("334")
-            & idx_df["variety"].astype(str).eq("5211")
-            & idx_df["visit"].eq(1)
-            & idx_df["obs"].eq(2)
-        )
-        assert not dropped.any()
+        obs2 = inp.loc[inp.index.get_level_values("obs") == 2]
+        assert not pd.to_numeric(obs2["s04q08"], errors="coerce").eq(99999).any()
         sibling_codes = inp[["s04q05", "s04q08", "s04q11"]].apply(
             lambda s: pd.to_numeric(s, errors="coerce").isin([99999, 999999])
         )
