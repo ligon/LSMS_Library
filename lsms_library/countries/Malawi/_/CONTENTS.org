@@ -4347,37 +4347,6 @@ units or availability, which empties *84* EAs (60 cross-section + 24
 panel, 4,284 rows), leaving 727.  So 77 panel EAs ARE priced; the 92 are 67
 cross-section + 25 panel EAs.
 
-** 2019-20 Module CK bills and the linked food comparison (GH #2652)
-
-The price field =ckb= is the bill. In both files use =cka= equal to 1,
-a positive bill and a positive numeric reading of the text =ckc=. The
-kg and gram codes of =ckd= are 1 and 18. Leave the text intact. The
-comparison keeps the two EA lists separate as in #1136 above.
-
-Of 3,638 linked cluster-food cells for the nine foods in #2652 with
-Region and Rural, 16 have a rate per kg at most 1% or at least 100 times
-the median of at least ten other clusters. Each traces to one reading.
-Three low rates with a bill of 1 and the high maize rate overlap #2634.
-The other twelve are six low kg rates and six high gram rates. Reading
-the latter amounts as kg would put five within a factor of two of the
-peer median. This does not establish the unit. The optional
-=diagnostics.suspect_community_prices= check keeps the reported basis.
-
-The separate household comparison depends on what counts as stated
-mass. All six high gram cells have a positive purchase of the same food
-in that EA. Restricting purchases to =Kg=, =Kilogramme= and =Gram=
-leaves one local median. It agrees with the market median, and the
-hypothetical kg rate agrees with both within a factor of two. The two
-G1 files (=hh_g04a=, =hh_g04b=, =hh_g04b_label=, =hh_g05=) and
-=food_acquired()= give the same coverage.
-
-Keeping those six markets fixed and also accepting purchases in
-packages whose labels state a mass gives three more local medians.
-All four agree with the peer median and two hypothetical kg rates
-agree with both, reproducing #2652. This comparison reads the stated
-mass with =quantity_audit._stated_masses=. It uses no volume conversion
-or inferred weights. Household purchases do not select market cells.
-
 ** 2026-10-23 -- the 38,506 unit-less rows: why, and what is served (GH #827)
 
 *They were never null at the API.*  =local_tools.map_index=
@@ -4538,6 +4507,37 @@ except the 20,042 derived 1s, the second bullet):
 Cost: every Malawi cache hash (26 L2-country, 130 L2-wave), no other
 country, no framework fingerprint.  Tests:
 =tests/test_gh827_malawi_community_units.py=.
+
+** 2019-20 Module CK bills and the linked food comparison (GH #2652)
+
+The price field =ckb= is the bill. In both files use =cka= equal to 1,
+a positive bill and a positive numeric reading of the text =ckc=. The
+kg and gram codes of =ckd= are 1 and 18. Leave the text intact. The
+comparison keeps the two EA lists separate as in #1136 above.
+
+Of 3,638 linked cluster-food cells for the nine foods in #2652 with
+Region and Rural, 16 have a rate per kg at most 1% or at least 100 times
+the median of at least ten other clusters. Each traces to one reading.
+Three low rates with a bill of 1 and the high maize rate overlap #2634.
+The other twelve are six low kg rates and six high gram rates. Reading
+the latter amounts as kg would put five within a factor of two of the
+peer median. This does not establish the unit. The optional
+=diagnostics.suspect_community_prices= check keeps the reported basis.
+
+The separate household comparison depends on what counts as stated
+mass. All six high gram cells have a positive purchase of the same food
+in that EA. Restricting purchases to =Kg=, =Kilogramme= and =Gram=
+leaves one local median. It agrees with the market median, and the
+hypothetical kg rate agrees with both within a factor of two. The two
+G1 files (=hh_g04a=, =hh_g04b=, =hh_g04b_label=, =hh_g05=) and
+=food_acquired()= give the same coverage.
+
+Keeping those six markets fixed and also accepting purchases in
+packages whose labels state a mass gives three more local medians.
+All four agree with the peer median and two hypothetical kg rates
+agree with both, reproducing #2652. This comparison reads the stated
+mass with =quantity_audit._stated_masses=. It uses no volume conversion
+or inferred weights. Household purchases do not select market cells.
 
 * plot_features (GH #167)
 
