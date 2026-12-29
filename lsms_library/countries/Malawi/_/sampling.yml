@@ -101,6 +101,73 @@
 Sampling:
 
   '2004-05':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            IHS2 region of the sampled enumeration area (EA), from the household cover
+            grouped by psu. The region table uses North, Central and Southern.
+          source: 2004-05/Data/sec_a.dta, region
+          parents: []
+          comparability: first
+          note: >-
+            The frame excludes Likoma. The cover labels agree within each EA even without
+            coordinates.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2004-05/_/data_info.yml cluster_features.myvars.Region and _/CONTENTS.org, Cluster
+            (PSU), GH #323.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            IHS2 district of the sampled EA. The district spelling table shortens combined
+            district and city labels to bare district names.
+          source: 2004-05/Data/sec_a.dta, dist
+          parents: []
+          comparability: first
+          note: >-
+            Blantyre, Lilongwe, Mzimba and Zomba include Blantyre City, Lilongwe City, Mzuzu
+            City and Zomba City respectively.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2004-05/_/data_info.yml cluster_features.myvars.District and
+            _/categorical_mapping.org, district (slash labels).
+      sample:
+        Region:
+          coverage: complete
+          level: region
+          meaning: IHS2 household cover region in the North, Central and Southern grouping.
+          source: 2004-05/Data/sec_a.dta, region
+          parents: []
+          comparability: first
+          note: The IHS2 frame excludes Likoma.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2004-05/_/data_info.yml sample.myvars.Region and _/categorical_mapping.org,
+            region.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            IHS2 household district from the combined geography in dist. The separately
+            labelled strata field can distinguish a city within it.
+          source: 2004-05/Data/sec_a.dta, dist
+          parents: []
+          comparability: first
+          note: >-
+            Blantyre, Lilongwe, Mzimba and Zomba include Blantyre City, Lilongwe City, Mzuzu
+            City and Zomba City respectively.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2004-05/_/data_info.yml sample.myvars.District and _/categorical_mapping.org,
+            district. See _/CONTENTS.org, IHS2 stratum labels and IHS3 district.
     served_strata:
       holds: remapped-label
       variable: strata (sec_a.dta)
@@ -123,6 +190,77 @@ Sampling:
         The IHS2 cover supplies administrative fields only.
 
   '2010-11':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            IHS3 region of the sampled EA. The loader assigns North, Central or Southern from
+            the district label.
+          source: 2010-11/Data/Full_Sample/Household/hh_mod_a_filt.dta, hh_a01
+          parents: []
+          comparability: same-definition
+          note: >-
+            The district lookup replaces the direct IHS2 region field. Likoma remains outside
+            the frame.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2010-11/_/data_info.yml cluster_features.df_main.myvars.Region lookup and
+            _/CONTENTS.org, The 51 retained sampling areas.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            IHS3 district or separately named city of the EA, from the household cover with
+            district spelling corrections.
+          source: 2010-11/Data/Full_Sample/Household/hh_mod_a_filt.dta, hh_a01
+          parents: []
+          comparability: changed
+          note: >-
+            IHS2 combined Blantyre, Lilongwe, Mzimba and Zomba with their cities. IHS3 lists
+            Blantyre City, Lilongwe City, Mzuzu City and Zomba City separately.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2010-11/_/data_info.yml cluster_features.df_main.myvars.District and Region
+            lookup, _/categorical_mapping.org, district.
+      sample:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            IHS3 household region. The cover supplies the district and a lookup assigns North,
+            Central or Southern.
+          source: 2010-11/Data/Full_Sample/Household/hh_mod_a_filt.dta, hh_a01
+          parents: []
+          comparability: same-definition
+          note: >-
+            The regional grouping is retained through a lookup. There is no separate region
+            input.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2010-11/_/data_info.yml sample.myvars.Region district lookup and
+            _/categorical_mapping.org, region.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            IHS3 household district or city. The same cover field supplies the geographic
+            proxy in strata.
+          source: 2010-11/Data/Full_Sample/Household/hh_mod_a_filt.dta, hh_a01
+          parents: []
+          comparability: changed
+          note: >-
+            IHS2 combined Blantyre, Lilongwe, Mzimba and Zomba with their cities. IHS3 lists
+            Blantyre City, Lilongwe City, Mzuzu City and Zomba City separately.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2010-11/_/data_info.yml sample.myvars.District and strata,
+            _/categorical_mapping.org, district.
     served_strata:
       holds: geographic-proxy
       variable: hh_a01 (Full_Sample/Household/hh_mod_a_filt.dta)
@@ -169,6 +307,74 @@ Sampling:
       locator: 'measured 2026-12-09 through Country("Malawi").sample() on a cold private build of 2925e0d50 (PR #1936 head), and again 2026-12-11 on cold builds of base 9eccf3c16 and of the GH #1136 relabel; frames: 2004-05/Documentation/ddi-documentation-english_microdata-2307.pdf (1998 census EAs, 564 EAs x 20 households) and 2010-11/Documentation/ddi-documentation-english_microdata-1003.pdf (2008 PHC); 2016-17/Documentation/Panel/ihps_2016_bid_updated_final.pdf p. 4 fn 1; CONTENTS.org, "Cluster (PSU)"'
 
   '2013-14':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Region reported by a selected IHPS household for an IHS3 baseline EA. The cluster
+            hook prioritises stayers using recorded distance to baseline.
+          source: 2013-14/Data/HH_MOD_A_FILT_13.dta, region, dist_to_IHS3location
+          parents: []
+          comparability: changed
+          note: >-
+            IHS3 covered its cross-section directly. This panel projects current household
+            reports onto retained baseline EAs. Movers can report another region.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2013-14/_/data_info.yml cluster_features.df_main and _/malawi.py
+            ihps_panel_cluster_features. See _/CONTENTS.org, 2013-14 (IHPS).
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            District or city reported by a selected IHPS household for an IHS3 baseline EA.
+            The cluster hook puts stayers first.
+          source: 2013-14/Data/HH_MOD_A_FILT_13.dta, district, dist_to_IHS3location
+          parents: []
+          comparability: changed
+          note: >-
+            The panel projects current labels onto retained baseline EAs in place of the IHS3
+            cross-section. Some household districts have no selected cluster label.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2013-14/_/data_info.yml cluster_features.df_main and _/malawi.py
+            ihps_panel_cluster_features. See _/CONTENTS.org, GH #1260.
+      sample:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Region on the IHPS cover at the current interview. Panel members can report a
+            different region from their IHS3 draw EA.
+          source: 2013-14/Data/HH_MOD_A_FILT_13.dta, region
+          parents: []
+          comparability: same-definition
+          note: Coverage is now the tracked panel. The design stratum is separate.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2013-14/_/data_info.yml sample.myvars.Region and _/CONTENTS.org, 2013-14 (IHPS).
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            Current IHPS household district or city on the interview cover. The household
+            keeps its baseline EA key when it moves.
+          source: 2013-14/Data/HH_MOD_A_FILT_13.dta, district
+          parents: []
+          comparability: same-definition
+          note: >-
+            The panel retains the district and city distinction. Its household reports can
+            cover more districts than the cluster selection.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2013-14/_/data_info.yml sample.myvars.District, _/categorical_mapping.org,
+            district and _/CONTENTS.org, 2013-14 (IHPS).
     location:
       linkage: same-wave
       source_wave: '2013-14'
@@ -215,6 +421,87 @@ Sampling:
       locator: 'measured 2026-12-09 through Country("Malawi").sample() and .cluster_features() on a cold private build of 2925e0d50 (PR #1936 head), and again 2026-12-11 on cold builds of base 9eccf3c16 and of the GH #1136 relabel, linkage via _/panel_ids.json; 2016-17/Documentation/Panel/ihps_2016_bid_updated_final.pdf pp. 5, 28-29'
 
   '2016-17':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            IHS4 cover region of the sampled EA or IHPS baseline region from the panel cover.
+            Panel stayers have priority. The region table aligns South with Southern.
+          source: >-
+            2016-17/Data/Cross_Sectional/hh_mod_a_filt.dta, region and
+            2016-17/Data/Panel/hh_mod_a_filt_16.dta, region, dist_to_IHS3location
+          parents: []
+          comparability: changed
+          note: >-
+            The cross-section joins the panel. The panel now records baseline region directly
+            where the earlier cover reported current location.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2016-17/_/data_info.yml cluster_features.df_main.myvars.Region, _/malawi.py
+            ihps_panel_cluster_features and _/CONTENTS.org, 2016-17 (IHS4 + IHPS4).
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            IHS4 EA district or city and IHPS baseline district or city from the respective
+            covers. Panel stayers have priority. The panel spelling Lilongewe denotes Lilongwe
+            City.
+          source: >-
+            2016-17/Data/Cross_Sectional/hh_mod_a_filt.dta, district and
+            2016-17/Data/Panel/hh_mod_a_filt_16.dta, district, dist_to_IHS3location
+          parents: []
+          comparability: changed
+          note: >-
+            IHS4 adds Likoma to the cross-section. The panel now reports baseline districts in
+            place of current ones and retains the IHS3 frame.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2016-17/_/data_info.yml cluster_features.df_main, _/malawi.py
+            ihps_panel_cluster_features and _/CONTENTS.org, Lilongwe City on the IHPS 2016
+            cover.
+      sample:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            IHS4 households report their interview region. The IHPS cover supplies the IHS3
+            baseline region, including for movers.
+          source: >-
+            2016-17/Data/Cross_Sectional/hh_mod_a_filt.dta, region and
+            2016-17/Data/Panel/hh_mod_a_filt_16.dta, region
+          parents: []
+          comparability: changed
+          note: >-
+            The previous panel cover reported current region. Use SampleComponent to
+            distinguish the sources. The region table aligns South with Southern.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2016-17/_/data_info.yml sample.myvars.Region, _/categorical_mapping.org, region
+            and _/CONTENTS.org, 2016-17 (IHS4 + IHPS4).
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            IHS4 interview district or city alongside the IHPS baseline district or city. The
+            panel spelling Lilongewe denotes Lilongwe City.
+          source: >-
+            2016-17/Data/Cross_Sectional/hh_mod_a_filt.dta, district and
+            2016-17/Data/Panel/hh_mod_a_filt_16.dta, district
+          parents: []
+          comparability: changed
+          note: >-
+            The panel switches from current to baseline geography. Only the new cross-section
+            includes Likoma in its frame. Separate the sources with SampleComponent.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2016-17/_/data_info.yml sample.myvars.District, _/categorical_mapping.org,
+            district and _/CONTENTS.org, Lilongwe City on the IHPS 2016 cover.
     served_strata_by_component:
       IHS:
         holds: geographic-proxy
@@ -274,6 +561,87 @@ Sampling:
       locator: 'measured 2026-12-11 through Country("Malawi").sample() and .cluster_features() on cold builds of base 9eccf3c16 and of the GH #1136 relabel, linkage via _/panel_ids.json, served coordinates compared to 2e-6 degrees, great-circle distance otherwise; 2016-17/Documentation/Panel/ihps_2016_bid_updated_final.pdf pp. 4-5, 28-29; CONTENTS.org, "2026-12-11 -- v follows i"'
 
   '2019-20':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            IHS5 cover region of the sampled EA or the selected IHPS household's current cover
+            region grouped by the released baseline EA.
+          source: >-
+            2019-20/Data/Cross_Sectional/hh_mod_a_filt.dta, region and
+            2019-20/Data/Panel/hh_mod_a_filt_19.dta, region, dist_to_IHS3location
+          parents: []
+          comparability: changed
+          note: >-
+            IHPS switches from baseline labels to current reports with priority for
+            recorded stayers. A reported zero distance can include moves.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2019-20/_/data_info.yml cluster_features.df_main, _/malawi.py ihps_baseline_status
+            and ihps_panel_cluster_features, _/CONTENTS.org, GH #2291.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            IHS5 EA district or city and the selected IHPS household's current district or
+            city by released baseline EA. Even recorded stayers can disagree on the city
+            split.
+          source: >-
+            2019-20/Data/Cross_Sectional/hh_mod_a_filt.dta, district and
+            2019-20/Data/Panel/hh_mod_a_filt_19.dta, district, dist_to_IHS3location
+          parents: []
+          comparability: changed
+          note: >-
+            The panel now uses current reports and coarsened distances to baseline.
+            IHS5 retains Likoma as a district but groups it with Nkhata Bay for
+            stratification.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2019-20/_/data_info.yml cluster_features.df_main, _/malawi.py
+            ihps_panel_cluster_features and _/CONTENTS.org, GH #2291 and IHS5 Likoma.
+      sample:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Current household region from the IHS5 and IHPS interview covers. The IHPS key
+            still follows the draw EA.
+          source: >-
+            2019-20/Data/Cross_Sectional/hh_mod_a_filt.dta, region and
+            2019-20/Data/Panel/hh_mod_a_filt_19.dta, region
+          parents: []
+          comparability: changed
+          note: >-
+            IHPS returns to a current region after the baseline field in 2016-17.
+            SampleComponent separates the two covers.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2019-20/_/data_info.yml sample.myvars.Region and _/CONTENTS.org, What the labels
+            are, by wave.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            Current household district or city on both IHS5 and IHPS covers. The IHPS draw EA
+            can have a different district.
+          source: >-
+            2019-20/Data/Cross_Sectional/hh_mod_a_filt.dta, district and
+            2019-20/Data/Panel/hh_mod_a_filt_19.dta, district
+          parents: []
+          comparability: changed
+          note: >-
+            IHPS returns to current labels. IHS5 still covers Likoma. The IHPS catalogue and
+            report disagree on its inclusion, and the panel draw used the IHS3 frame.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2019-20/_/data_info.yml sample.myvars.District and _/CONTENTS.org, What the labels
+            are, by wave and IHPS 2019, Likoma.
     served_strata_by_component:
       IHS:
         holds: geographic-proxy
@@ -337,6 +705,81 @@ Sampling:
       locator: 'measured 2026-12-11 through Country("Malawi").sample() and .cluster_features() on cold builds of base 9eccf3c16 and of the GH #1136 relabel, linkage via _/panel_ids.json, served coordinates compared to 2e-6 degrees, great-circle distance otherwise (the 39 IHS4/IHS5 distances: measured 2026-12-09 on 2925e0d50); 2019-20/Documentation/fifth_integrated_household_survey_ihs5_2019_2020_basic_information_document.pdf pp. 34-35; the 2,372 of 2,372: measured 2026-12-12 through Country("Malawi").sample() on a cold build of the GH #1577 "Fix v and stratum" head (pool run mwa-v2-head-2)'
 
   '2024-25':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            IHS6 region on the cross-sectional household cover, constant within the sampled
+            EA.
+          source: 2024-25/Data/Cross_Sectional/hh_mod_a_filt.dta, region
+          parents: []
+          comparability: changed
+          note: >-
+            Only the cross-section contributes clusters. Retained IHPS baseline EAs have no
+            cluster row. The household sample still includes them.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2024-25/_/data_info.yml cluster_features.myvars.Region and _/CONTENTS.org, the
+            IHS6 cover, coordinate-free (GH #1275).
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            IHS6 district or city of the sampled EA. The district field also identifies the
+            separate Dzaleka Camp frame.
+          source: 2024-25/Data/Cross_Sectional/hh_mod_a_filt.dta, district
+          parents: []
+          comparability: changed
+          note: >-
+            The cluster table now covers IHS6 alone. The cross-section includes Likoma and
+            adds camp coverage. Retained IHPS EAs have no row.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2024-25/_/data_info.yml cluster_features.myvars.District and _/CONTENTS.org, the
+            IHS6 cover (GH #1275) and Which label reaches sample().strata.
+      sample:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Current household region from the IHS6 and retained IHPS interview covers. The
+            panel field region_orig refers separately to the draw location.
+          source: >-
+            2024-25/Data/Cross_Sectional/hh_mod_a_filt.dta, region and
+            2024-25/Data/Panel/hh_mod_a_filt_24.dta, region
+          parents: []
+          comparability: same-definition
+          note: >-
+            Shared refresh interviews keep the IHS6 report. Retained panel households still
+            have a cover region outside the cluster table.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2024-25/_/data_info.yml sample.myvars.Region, 2024-25/_/mapping.py sample and
+            _/CONTENTS.org, The 51 retained sampling areas.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            Current household district or city from the IHS6 and retained IHPS covers. IHS6
+            also records Dzaleka Camp in the district field.
+          source: >-
+            2024-25/Data/Cross_Sectional/hh_mod_a_filt.dta, district and
+            2024-25/Data/Panel/hh_mod_a_filt_24.dta, district
+          parents: []
+          comparability: same-definition
+          note: >-
+            IHS6 includes Likoma and adds camp coverage. Shared refresh interviews keep the
+            IHS6 report. Retained IHPS households have no cluster row.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2024-25/_/data_info.yml sample.myvars.District, 2024-25/_/mapping.py sample and
+            _/CONTENTS.org, Which label reaches sample().strata.
     served_strata_by_component:
       IHS:
         holds: geographic-proxy
