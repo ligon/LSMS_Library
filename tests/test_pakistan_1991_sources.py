@@ -14,12 +14,15 @@ from lsms_library import country, local_tools
 
 @pytest.fixture
 def sample_sources(tmp_path, monkeypatch):
-    """Exercise the actual wave mappings on two small, deliberately different files."""
+    """Exercise the wave mappings with distinct roster, cover and region keys."""
     # These strings distinguish zero-prefixed keys from their numeric lookalikes.
     cover = pd.DataFrame({"clust": ["07", "7"], "hid": ["01", "1"]})
     region = pd.DataFrame({"province": [2, 3], "hhcode": ["1", "2"], "urbrural": [1, 2]})
     cover.to_stata(tmp_path / "F00A.DTA", write_index=False)
     region.to_stata(tmp_path / "REGIONS.DTA", write_index=False)
+    pd.DataFrame({"hid": [1, 2], "pid": [1, 1], "clust": [7, 9]}).to_stata(
+        tmp_path / "F01A.DTA", write_index=False)
+    (tmp_path / "WEIGHTS.DAT").write_bytes(b"CLUST,WEIGHT\r\n7,88\r\n9,112\r\n\r\n\x1a")
     # Same fields in a different order, and a list missing a Stata field (#2043).
     (tmp_path / "F00A.VAR").write_bytes(b"d HID\r\nd CLUST\r\n")
     (tmp_path / "REGIONS.VAR").write_bytes(b"d HHCODE\r\nd URBRURAL\r\n")
@@ -28,6 +31,12 @@ def sample_sources(tmp_path, monkeypatch):
         return tmp_path / name if name else tmp_path
 
     calls = []
+    read = local_tools.get_dataframe
+
+    def read_fixture(path, *args, **kwargs):
+        if Path(path).name in {"F01A.DTA", "WEIGHTS.DAT"}:
+            path = tmp_path / Path(path).name
+        return read(path, *args, **kwargs)
 
     def grab(path, *args, **kwargs):
         source = tmp_path / Path(path).name
@@ -41,6 +50,7 @@ def sample_sources(tmp_path, monkeypatch):
     monkeypatch.setattr(country, "data_root", cache_root)
     monkeypatch.setattr(local_tools, "data_root", cache_root)
     monkeypatch.setattr(country, "df_data_grabber", grab)
+    monkeypatch.setattr(local_tools, "get_dataframe", read_fixture)
     return calls
 
 
@@ -58,21 +68,8 @@ def test_stata_fields_and_unmatched_households_survive_incompatible_lists(
     assert result.loc[["1", "2"], "Rural"].tolist() == ["Urban", "Rural"]
 
 
-def test_synthetic_factors_keep_their_scale_until_country_finalization(
-    tmp_path, monkeypatch, sample_sources
-):
-    # #2052 has no eligibility ruling. Supply an already linked synthetic
-    # vector after the merge, independently of the presence of a cover cluster.
-    formatters = country.Wave.formatting_functions.fget
-
-    def with_factor(frame):
-        ids = frame.index.get_level_values("i")
-        return frame.assign(weight=ids.map({"1": 88, "2": 112}))
-
-    def hooks(wave):
-        return {**formatters(wave), "sample": with_factor}
-
-    monkeypatch.setattr(country.Wave, "formatting_functions", property(hooks))
+def test_synthetic_factors_keep_their_scale_until_country_finalization(tmp_path, sample_sources):
+    # Only '1' and '2' are on F01A. The separate '01' keeps its original key.
     for _ in range(2):
         stacked = ll.Feature("sample")(["Pakistan"]).xs("Pakistan", level="country")
         served = ll.Country("Pakistan").sample()

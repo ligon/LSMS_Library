@@ -49,8 +49,9 @@ the #1983 distinction between examined fields and unsupported formats.
 
 ## §6 Decisions outstanding
 
-Which household universe should receive the cross-sectional factor, and
-how should a single cross-section represent panel eligibility? What evidence
+The maintainer selected all 4,967 sample rows and both weight columns
+for the 4,791 verified links. See the companion
+[implementation ledger](2052-pakistan-raising-factors.md). What evidence
 establishes the original purpose of the VAR companion files and any link
 between the reported community answers and the SAS input?
 
@@ -66,9 +67,9 @@ between the reported community answers and the SAS input?
   keys and a field absent from a synthetic dictionary.
 - `test_synthetic_factors_keep_their_scale_until_country_finalization`
   — OK (§§2–5). The synthetic link exercises both cache tiers and the
-  existing normalizer without deciding who receives a factor.
+  existing normalizer. The integrated test uses the actual roster hook.
 - `test_stata_counterpart_does_not_fill_an_unread_income_input`
   — OK (§§2, 4). The inventory keeps a same-name unread member separate.
 
-The focused run passed 227 tests. No library symbol, empirical rule,
-existing test or sampling metadata changed.
+The initial source-only run passed 227 tests. The implementation ledger
+records the subsequent hook, coverage and test changes.
