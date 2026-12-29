@@ -5415,8 +5415,9 @@ Both list kilograms and grams.  The 2021-22 manual (community section
 price of one unit.  The instructions leave room for different readings
 of a gram-coded quantity.
 
-=community_prices= uses the section 10B unit code (=cs10bq03=) and keeps
-=cs10bq04= as =Quantity= and =cs10bq05= as =Price= in birr.  On the stated
+These source checks use the recorded section 10B unit code (=cs10bq03=)
+before the 84 unit inferences approved for GH #2632. Both bases keep
+=cs10bq04= as =Quantity= and =cs10bq05= as =Price= in birr. On the stated
 mass basis, divide =Price= by =Quantity= for code 1 (=Kg=) or by
 =Quantity / 1000= for code 2 (=Gram=).  Across the two waves, 1,977 of
 2,378 gram quotes with enough other markets are within a factor of two
@@ -5450,7 +5451,8 @@ comparison of GH #2652, 63 of the 65 very low EA-food rates in 2021-22
 match the kg screen above.  Both additional kg readings have quantities
 below 100.  Neither agrees with its peers if read as grams.  Of the
 two very high gram readings, one agrees with peers if read as kg.
-These comparisons leave the reported amounts and units unchanged.
+Use the original codes to reproduce these figures even where a
+=Derivation= marker identifies an inferred unit in the public table.
 
 * Five-wave people-last7days compiler checkpoint (GH #1287, 2026-10-31)
 
