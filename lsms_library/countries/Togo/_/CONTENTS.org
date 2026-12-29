@@ -979,6 +979,26 @@ label: see "2026-11-12 -- 2021-22 strata on the #1575 rule, and the day's other 
 1,054 (grappe, panel) pairs), and no longitudinal weight is shipped, so =panel_weight= is
 =poids=, as 2018's is =hhweight=.  Do not read it as a panel weight.
 
+** Tracing the capital label across surveys (GH #2614, #2619)
+
+Each wave has six region labels. Pooling yields seven because the
+capital's label changes. The field's =geography= entry records the
+cover variable and the uncertainty over the territory. Both covers
+give the same 98 clusters code 6. Keep both names and compare the
+observed cluster keys. This comparison says nothing about whether
+the same households were interviewed.
+
+#+begin_src python
+import lsms_library as ll
+
+x = ll.Feature("cluster_features")(["Togo"])
+print(x.attrs["sampling"]["Togo"]["2021-22"].geography["cluster_features"]["Region"])
+earlier = x.xs("2018", level="t").Region
+later = x.xs("2021-22", level="t").Region.loc[earlier.index]
+assert len(earlier) == 540
+assert (earlier.eq("Lomé commune") & later.eq("Grand Lomé")).sum() == 98
+#+end_src
+
 ** GPS: a cluster point, not stated to be displaced or not
 
 The BID says the cover records "the GPS coordinates of the household".  The data say
