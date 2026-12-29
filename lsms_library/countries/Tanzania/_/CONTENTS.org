@@ -1130,9 +1130,11 @@ compared.  Counts only, with relative tolerance 1e-6 and absolute 1e-8:
 | Extended =y4_weights= vs consumption =hhweight= |    988 |   988 |      0 |
 
 - All 989 Extended cover weights are positive.  The UPD has no weight for
-  two of these households.  Both have a positive Extended cover and
-  consumption weight, and at least one row with a plot number in the
-  Extended 2A roster.  These two are exactly the households served with
+  two of these households. Both have positive Extended cover and
+  consumption weights. Both appear in the Extended 2A roster. Only one
+  has a nonblank plot number, confirmed in 3A. The other has an empty
+  string in =plotnum=. A null check alone counts both as having a plot.
+  These two are exactly the households served with
   =weight= NaN in 2014-15 =sample()=, 2 of 4,341 (cold build at
   =ad452faa9=, after the ID walk; the same at base =af21638a8=).
 - The 42 differences take two constant ratios, UPD over Extended: 1.0412
@@ -1141,6 +1143,10 @@ compared.  Counts only, with relative tolerance 1e-6 and absolute 1e-8:
   households; the 11 sit in 2 strata and 2 clusters that hold 13.
 - Control: for all 3,352 Refresh households the UPD =weight= equals
   =y4_weights= in the WB2862 cover (=2008-15/Data/NPS-R4/hh_sec_a.dta=).
+
+The 2A and 3A rosters share 1,359 complete household and plot keys
+across 622 Extended households. Each of the other 367 households has
+only a placeholder in each roster (rechecked 2026-12-29).
 
 The two WB3455 files agree on their 988 shared interviews. The household
 absent from the aggregate is separate from the two missing UPD weights.

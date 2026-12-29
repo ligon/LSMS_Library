@@ -74,8 +74,17 @@ and six wave fingerprints for `sample` remained byte-identical.
 The two historical sweeps have the same 4,341 interviews and different
 nonmissing counts for the two columns. Both means become one. This
 explains the scale distinction without assigning a reason to either
-missing weight. The authorized private comparison and producer
-documentation review remain open.
+missing weight.
+
+A private recheck on 2026-12-29 compared the pinned wave reader with the
+original Stata columns. Both households lacking a UPD weight appear in
+the Extended 2A roster. Only one has a plot number, confirmed in 3A.
+The other has an empty string that passes a null check. The complete
+2A and 3A keys match exactly, with 1,359 plots across 622 households.
+The other 367 households have only a placeholder in each file.
+The earlier country note overstated plot coverage. All 3,352 Refresh
+weights agree with the WB2862 cover. The producer interpretation and
+any change to either weight still require a separate decision.
 
 For #2121 all 23 selected WB2862 member names match the tracked sidecar
 names. The two #449 tables are declared only in rounds 1–3. This
