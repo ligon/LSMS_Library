@@ -124,8 +124,7 @@ def reported_year(values, wave):
     """Audit the reported component once, before any cover join (ledger §4)."""
     years = shock_component(values, country='Uganda', wave=wave, column='Year',
                             earliest=EARLIEST, emit=False)
-    # The existing month arithmetic assembles dates from numeric components.
-    # pandas cannot assemble an Int64 year containing pd.NA.
+    # Keep the numeric carrier used by the wave scripts before joining.
     return years.to_numpy(dtype=float, na_value=float('nan'))
 
 
@@ -144,14 +143,37 @@ def admit_month(labels, wave):
     """
     impossible = _impossible_month(labels)
     admitted = labels[~impossible]
-    if wave == '2009-10' and len(admitted):
-        parsed = pd.to_datetime(admitted.str[:3], format='%b').dt.month
-    else:
-        parsed = pd.to_datetime(admitted, format='%B').dt.month
+    prefix = wave == '2009-10' and len(admitted) > 0
+    tokens = admitted.str[:3] if prefix else admitted
+    # The shared parser also knows other languages, numbers and abbreviations.
+    # Bound its input by the exact survey grammar and retain the old result
+    # as an independent check. A token the gate reads as NaT stays missing.
+    parsed = pd.to_datetime(tokens, format='%b' if prefix else '%B').dt.month
     if impossible.any():
         shock_component(labels[impossible], country='Uganda', wave=wave,
                         column='Month', emit=False)
-    return parsed, impossible
+    return tokens.where(parsed.notna()), parsed, impossible
+
+
+def month_period(year, month):
+    """Compose Gregorian months at the cover and shock endpoints (#1948).
+
+    Both operands are numeric after admission (the last cover stores digits
+    as strings). A missing component leaves the period missing. No survey
+    day enters Onset and a missing month must never become January.
+    """
+    y, m = pd.to_numeric(year), pd.to_numeric(month)
+    # Preserve the old assembler's refusal/normalisation for exceptional
+    # inputs. In particular, decimal packing of a fractional cover field is
+    # not equivalent to rounding it or treating it as an ordinal month.
+    if (any(pd.api.types.is_integer_dtype(v) and v.isna().any() for v in (y, m))
+            or not (y.isna() | (y.between(1000, 9999) & y.eq(y.round()))).all()
+            or not (m.isna() | m.isin(range(1, 13))).all()):
+        return pd.to_datetime(dict(year=year, month=month, day=1)).dt.to_period('M')
+    # Unit M counts calendar months from January 1970. Widen before scaling
+    # narrow source dtypes. Neither label parsing nor daily padding happens here.
+    ordinal = (y.astype('float64') - 1970) * 12 + m.astype('float64') - 1
+    return pd.to_datetime(ordinal, unit='M').dt.to_period('M')
 
 
 def strict_onset(df):
@@ -163,7 +185,7 @@ def strict_onset(df):
     """
     if df.empty:
         return pd.Series(index=df.index, dtype='Int64')
-    offsets = df.end_date.dt.to_period('M') - df.start_date.dt.to_period('M')
+    offsets = df.end_period - df.start_period
     return offsets.apply(lambda x: x.n)
 
 
@@ -306,8 +328,7 @@ def inputs_shock_year(wave):
     base = countries_root() / 'Uganda' / wave / 'Data'
     shocks = get_dataframe(str(base / 'GSEC16.dta'))
     cover = get_dataframe(str(base / 'GSEC1.dta'))[['HHID', ycol, mcol]]
-    dated = pd.to_datetime(cover.rename(columns={ycol: 'year', mcol: 'month'})[
-        ['year', 'month']].assign(DAY=1)).notna()
+    dated = month_period(cover[ycol], cover[mcol]).notna()
     cover = cover[dated.to_numpy()]
     month = shocks['h16q02a']
     rows = shocks.loc[month.notna() & ~_impossible_month(month),
