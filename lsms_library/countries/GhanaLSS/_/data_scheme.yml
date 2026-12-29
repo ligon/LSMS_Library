@@ -223,6 +223,10 @@ Data Scheme:
     Description:
       type: str
       optional: true
+    # Price interview year and month in GLSS1/2, full cover date in GLSS6.
+    Year: {type: int, optional: true}
+    Month: {type: int, optional: true}
+    Day: {type: int, optional: true}
     materialize: make
 
   sample:

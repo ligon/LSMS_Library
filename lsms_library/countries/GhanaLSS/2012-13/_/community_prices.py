@@ -7,8 +7,7 @@ Sources (``Data/PRICES/``):
     ``s1rdkg``/``s1rdpx`` (the form's KG/LITRE + PRICE).
   * ``price_sec2.dta`` -- non-foods: one row per (clust, nfcode) with the
     reader's free-text basis ``s2desc`` and ``s2stpx``/``s2ndpx``/``s2rdpx``.
-  * ``price_sec0.dta`` -- the cover (region, district, clust, market number,
-    locality name, date); not needed for the table.
+  * ``price_sec0.dta`` -- the price interview date on the cover for the EA.
 
 * v  = clust (60001-61200), the EA the form is keyed on; all 1,015 price
        EAs are household clusters (84.6% of the 1,200).  The survey stamps
@@ -24,6 +23,7 @@ Sources (``Data/PRICES/``):
        basis is text).
 * Description = the item label ('label | s2desc' for non-foods).
 """
+from calendar import monthrange
 import sys
 
 import pandas as pd
@@ -41,6 +41,24 @@ def _decode(raw, code_col, items):
     known = code.isin(items.index)
     assert known.all(), f'{WAVE}: unknown {code_col} {sorted(code[~known].dropna().unique())}'
     return code
+
+
+def _price_dates(cover):
+    """Only a unique EA cover can date a reading (GH #2334, ledger §4)."""
+    v = v_from_clust(cover['clust']).rename('v')
+    dates = cover[['year', 'month', 'day']].set_index(v)
+    # Two EAs have multiple covers. Check uniqueness before excluding
+    # missing years or the single year recorded as 3.
+    unique = dates.index.notna() & ~dates.index.duplicated(keep=False)
+    dates = dates.loc[unique & dates['year'].isin([2012, 2013])].copy()
+    dates.columns = ['Year', 'Month', 'Day']
+    dates['Month'] = dates['Month'].where(dates['Month'].isin(range(1, 13)))
+    valid_day = [
+        pd.notna(m) and pd.notna(d) and d in range(1, monthrange(int(y), int(m))[1] + 1)
+        for y, m, d in dates.itertuples(index=False, name=None)
+    ]
+    dates['Day'] = dates['Day'].where(valid_day)
+    return dates.astype('Int64')
 
 
 def build():
@@ -82,7 +100,11 @@ def build():
     # Description (free text) orders same-(v, j, u) records deterministically
     # before the slot; it is dropped from the output.
     rows['desc_key'] = rows['Description'].fillna('')
-    return assemble(WAVE, rows, sort_keys=['desc_key'])
+    prices = assemble(WAVE, rows, sort_keys=['desc_key'])
+    cover = get_dataframe('../Data/PRICES/price_sec0.dta', convert_categoricals=False)
+    out = prices.join(_price_dates(cover), on='v', how='left', validate='many_to_one')
+    out.attrs = prices.attrs.copy()
+    return out
 
 
 if __name__ == '__main__':

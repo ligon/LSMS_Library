@@ -11232,3 +11232,25 @@ The 705 rows with unrecorded or invalid state no longer take
 the 20 kg median. Of these, 696 have a zero quantity. Across
 waves, 741 rows lose a weight and the 373 reported weights stay.
 =yield_kg= loses four parcels and reports lower yields on 26 others.
+
+* 2026-12-29 -- Section 16 measures elapsed months (GH #1948)
+
+The seven GH #1045 month checks now receive the admitted label itself.
+In 2009-10 this is its three-character prefix. Later waves require the
+full English month name. A label read as missing by the wave's format
+gate stays missing. The wider vocabulary of the shared parser must not
+admit new answers. The gate checks the result before the cover join.
+
+=Onset= uses two monthly periods. On ordinary whole components the offset
+is twelve times the year difference plus the month difference. No day is
+asked, filled or served. In particular =2019-20/Data/HH/gsec1.dta= supplies
+digit strings. The public interview date has a different input path.
+The first three month waves still estimate =Year= and identify the same
+construction in =Derivation=. The 2005-06 module asks only the year.
+
+One compatibility trap surfaced on invented covers. Pandas can accept a
+fractional component when it packs a year, month and day into one number.
+That need not give the result of rounding the component. The shared Uganda
+helper retains the old assembly for exceptional vectors, including its
+refusals, and keeps only the period. This establishes no frequency in
+the survey and supplies no rule for correcting those answers.

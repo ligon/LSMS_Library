@@ -5074,6 +5074,34 @@ market does not sell); 2016-17 31,458 of 252,366 (12.5%).
   the duplicated content shows up as =obs= 4-6.  Phase 3b may want to drop
   70002 and 70909.
 
+** Collection dates and currency conversion (GH #2334, 2026-12-28)
+
+For GLSS1 and GLSS2, =YRINT= and =MOINT= date each price interview
+(BID §6.2). The vendor readings inherit that record's =Year= and
+=Month=, including repeat visits within a cluster. The file gives no
+day. All 16,582 GLSS1 prices have a year and 128 lack a month. All
+12,642 GLSS2 prices have both.
+
+For GLSS6, =Data/PRICES/price_sec0.dta= has 1,019 covers for 1,015
+clusters. Only a unique =clust= can supply a date to the food and
+non-food price files. Two clusters have six covers between them
+(1,676 readings). Among the 1,013 remaining covers, 15 lack a year
+(4,640 readings) and one reports the year as 3 (197 readings).
+The prices for these 18 clusters stay in the table with blank dates.
+Of 288,243 prices, 281,622 have a full =Year=, =Month= and =Day=,
+108 have only a year and 6,513 have no usable year.
+The shared market number gives no indication of which cover to use.
+
+The currency lookup uses the latest factor on or before the price
+collection date. GLSS1 has 11,936 readings in 1988 and GLSS6 has
+226,766 in 2013. Of the latter, 1,773 report zero and the other
+224,993 change converted amounts. GLSS2 has 9,122 readings in 1989.
+The shipped Ghana series jumps from 1988 to 1991, so the 1988 rate
+still applies to those readings. The conversion record counts them
+as =row_date=.
+The 6,513 GLSS6 readings lacking a year use =wave_nominal=, as do
+the prices in GLSS3, GLSS4 and GLSS7.
+
 ** GLSS3's price form is the GLSS4 form; GLSS3's own code list is reconstructed
 
 All three GLSS3 price-form files (=pdf/G3QPrice.pdf=,
@@ -5216,6 +5244,22 @@ no raw GLSS5 entry at all (only the SHIP harmonized extract, id 1064); the
 wave came from GSS NADA catalog/5, unreachable from this node.  Adjudicated
 =asked-not-distributed= (C1;C2;C4) in =.coder/coverage/absent_verdicts.csv=
 -- an acquisition item, not an absence.
+
+** Building the country price table (GH #1287)
+
+The six price waves declare =community_prices= individually. GLSS5 has
+no declaration. Its questionnaire alone does not make a price input,
+and an old parquet in its folder must not add one.
+
+The old country script treated any read error as an absent survey and
+could write a five-wave result. From =GhanaLSS/_/=, run
+=make community_prices.parquet= to check the declared outputs under
+=data_root()= and build missing or stale inputs through Wave. A direct
+=python community_prices.py= only concatenates existing outputs. A wave
+script run by hand lacks a launch stamp, so the direct compiler warns
+when it cannot verify freshness. A missing or unreadable declared input
+stops publication. The Make backend consumes the inputs it prepared in
+its private build directory without rerunning those producers.
 
 ** Trap 6, applied
 

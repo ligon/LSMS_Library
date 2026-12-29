@@ -86,6 +86,32 @@ records how many rows were dated by each source (`row_date`, `fieldwork_midpoint
 For standalone calls to `lsms_library.conversion.convert`, pass
 `table='market_prices'` so the declared `Year` and `Month` columns are used.
 
+### Community prices
+
+`community_prices(numeraire=...)` uses the price interview's own date
+where available. GhanaLSS reports the year and month in 1987–88 and
+1988–89. In 2012–13 the library takes the date from the cluster's price
+questionnaire cover and leaves it blank if several covers match.
+Ethiopia's 2021–22 dates are converted from the Ethiopian calendar to
+Gregorian `Year`, `Month` and `Day`.
+
+Missing components stay blank in the table. For the rate lookup, a
+year alone means 1 January and a year and month mean the first day of
+that month. A missing year uses the same fallback as `market_prices`.
+The rate can predate the interview. For example, the latest available
+factor for GhanaLSS prices collected in 1989 is from 1988.
+
+Use `table='community_prices'` with the standalone converter. This
+example shows how many readings used each date source.
+
+```python
+import lsms_library as ll
+
+prices = ll.Country('GhanaLSS').community_prices(waves=['2012-13'], numeraire='FX')
+prices.attrs['conversion']['date_sources']
+# {'interview_date': 0, 'row_date': 281730, 'fieldwork_midpoint': 0, 'wave_nominal': 6513}
+```
+
 ## Before you use Burkina Faso's readings
 
 The library holds the 6277 cross-section, version 01. It has no copy of

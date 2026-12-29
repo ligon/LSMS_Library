@@ -4454,6 +4454,20 @@ def inputs_payment_hundredfold(wave):
     return pd.concat(got).sort_index()
 
 
+def _seed_purchase_quantities(quantity, group):
+    """Sum section 5 kg by holder and crop, indexed by the result row number."""
+    # GH #905: grouped summation can change cancellation and overflow on
+    # repeated lines. Keep their original Series.sum, including blank lines.
+    # A NaN outside the Float64 mask can signal even on a single line.
+    unmasked_nan = quantity.notna() & pd.isna(quantity.to_numpy(dtype=float, na_value=np.nan))
+    scalar = group.duplicated(keep=False) | unmasked_nan
+    single = quantity[~scalar].groupby(group[~scalar]).sum(min_count=1)
+    if not scalar.any():
+        return single
+    scalar_sums = quantity[scalar].groupby(group[scalar]).agg(lambda x: x.sum(min_count=1))
+    return pd.concat([single, scalar_sums])
+
+
 def _farm_level_seed(lines, crop_map):
     """One ``Farm-level`` seed row per household and crop for purchases no plot row holds.
 
@@ -4701,15 +4715,17 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
                 s5_lines = pagg.assign(i=ps[c['hhid']].apply(format_id).values,
                                        _bought=purch.values)
                 pagg = pagg.dropna(subset=['_holder', '_code'])
-                pa2 = pagg.groupby(['_holder', '_code'], as_index=False).agg(
+                grouped = pagg.groupby(['_holder', '_code'], as_index=False)
+                # GH #1184: a Yes without a quantity stays missing. ngroup()
+                # numbers the rows of the aggregation below in result order.
+                bought_kg = _seed_purchase_quantities(pagg['Quantity_purchased'], grouped.ngroup())
+                pa2 = grouped.agg(
                     _purch_any=('_purch_any', 'max'),
-                    # GH #1184: an explicit Yes with no reported amount is
-                    # missing, not a fabricated zero. Preserve recorded zeros.
-                    Quantity_purchased=('Quantity_purchased', lambda x: x.sum(min_count=1)),
                     # The payment of those same lines; missing stays missing.
                     Value_purchased=('Value_purchased', lambda x: x.sum(min_count=1)),
                     Derivation=('Derivation', 'first'),
                 )
+                pa2.insert(3, 'Quantity_purchased', bought_kg)
                 nplots = (seed_df.dropna(subset=['_code'])
                           .groupby(['_holder', '_code'])['plot_id'].nunique()
                           .rename('_n').reset_index())

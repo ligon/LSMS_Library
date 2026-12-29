@@ -4,17 +4,15 @@ from lsms_library.local_tools import to_parquet, get_dataframe
 import lsms_library._formatting_leaf as _leaf
 from pathlib import Path
 
-from calendar import month
 import sys
 sys.path.append('../../_/')
 import pandas as pd
-from datetime import datetime
 
 #shock dataset
 _rule = Path(__file__).resolve().parents[2] / "_" / "uganda_shocks.py"
-(occurrence, served, unreached, appended_shocks, admit_month,
+(occurrence, served, unreached, appended_shocks, admit_month, month_period,
  reported_year, require_content) = _leaf.load_bindings(_rule, callables=(
-    "occurrence", "served", "unreached", "appended_shocks", "admit_month",
+    "occurrence", "served", "unreached", "appended_shocks", "admit_month", "month_period",
     "reported_year", "require_content"))
 FOLLOWUPS = ['h16q2y', 'h16q02a', 'h16q02b', 'h16q3a', 'h16q3b', 'h16q3c', 'h16q3d',
              'h16q4a', 'h16q4b', 'h16q4c']
@@ -37,12 +35,10 @@ date = get_dataframe('../Data/GSEC1.dta')
 #filter for hhs who have taken the shock questionnaire 
 date = date[date.set_index('HHID').index.isin(df.set_index('HHID').index)]
 
-#calculate shock onset 
-# Keep exact %B admission on the cooked source labels. The shared parser
-# receives only the admitted month, not the reported year or an invented day.
-legacy_month, _ = admit_month(timed.h16q02a, '2013-14')
+# Keep the full English name gate before the shared month parser.
+tokens, legacy_month, _ = admit_month(timed.h16q02a, '2013-14')
 shock_month = parse_datetime(
-    legacy_month, calendar='gregorian', kind='month', country='Uganda',
+    tokens, calendar='gregorian', kind='month', country='Uganda',
     wave='2013-14', table='shocks', column='h16q02a')
 if not shock_month.values.equals(legacy_month.astype('Int64')):
     raise ValueError('Uganda 2013-14 shock month disagrees with the recorded month')
@@ -51,16 +47,16 @@ months = timed['h16q02a']
 df = timed[timed['h16q2y'].notna()]
 source['h16q2y'] = reported_year(source.h16q2y, '2013-14')
 df['h16q2y'] = source['h16q2y']
-df['start_date'] = pd.to_datetime(df.rename(columns={'h16q2y': 'year', 'h16q02a': 'month'})[['year', 'month']].assign(DAY=1)) #no day reported; assume 1st of the month 
-date['end_date'] = pd.to_datetime(date[['year', 'month']].assign(DAY=1)) #round the interview date to 1st of the month to match shock date
-date = date[["HHID", "end_date"]]
+df['start_period'] = month_period(df['h16q2y'], df['h16q02a'])
+date['end_period'] = month_period(date['year'], date['month'])
+date = date[["HHID", "end_period"]]
 df = pd.merge(df, date, on='HHID')
 if df.empty:
     # All answers may need the append path below. Empty Period subtraction
     # can fail before those rows are reached (GH #1957).
     df['Onset'] = pd.Series(index=df.index, dtype='Int64')
 else:
-    offsets = df.end_date.dt.to_period('M') - df.start_date.dt.to_period('M')
+    offsets = df.end_period - df.start_period
     df['Onset'] = offsets.dropna().apply(lambda x: x.n)
 
 shocks = pd.DataFrame({"i": df.HHID.values.tolist(),
