@@ -21,7 +21,12 @@ when a country *lacks* the column, and **cross-country comparability**.
 table (`food_items`, else `harmonize_food`, from `categorical_mapping.org`),
 resolves the column — `labels='Aggregate'` matches **`'Aggregate Label'`** first,
 then bare **`'Aggregate'`** (both spellings are in use) — builds a
-`{Preferred Label → Aggregate}` map and renames the `j` level. `reaggregate`
+`{Preferred Label → Aggregate}` map and renames the `j` level. For
+`Aggregate Label`, append the Preferred Label and Aggregate Label pairs from
+`food_label_supplement` if present before checking coverage and ambiguity.
+Burkina Faso (six names) and Niger (49) use this table for names served
+outside the source dictionary. Keep these pairs out of raw lookups.
+An empty source key can give a missing crop a name. `reaggregate`
 (set by the caller, not the user) is `True` for the derived tables
 (`food_expenditures`, `food_quantities`) → collapsed categories are **summed**;
 `False` elsewhere incl. `food_acquired` → rename only, preserving per-`u`/`s`

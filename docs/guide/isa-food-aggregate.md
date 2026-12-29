@@ -22,8 +22,10 @@ On the cards studied for GH #2654, this call returned 3,389,422 rows.
 The strict checks covered both acquisitions and purchased expenditures.
 The underlying [label contract](label-selection.md) distinguishes a missing
 column from an unmatched label and an ambiguous one. A singleton can have
-the same name under both views. The exact crosswalk lives in each country's
-`_/categorical_mapping.org`, table `harmonize_food`.
+the same name under both views. To reconstruct the crosswalk, take the
+Preferred Label and Aggregate Label columns from `harmonize_food` in each
+country's `_/categorical_mapping.org`. For Burkina Faso and Niger, append
+the same two columns from `food_label_supplement` in that file.
 
 ## What the names cover
 
