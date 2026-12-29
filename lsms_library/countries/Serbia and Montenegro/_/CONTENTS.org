@@ -266,11 +266,48 @@ Consequences a user should know before weighting anything:
 - The MOP (2002) and Roma (2003) samples are drawn from *different frames*.  They
   carry no claim to represent the general population and must not be pooled with
   it under general-population weights.
-- 2003 carries two weight columns and 2002 one.  Per =2003/_/data_info.yml=,
-  =weight: ponder= and =panel_weight: ponderl=; per =2002/_/data_info.yml=,
-  =weight: pobder= only.  This is consistent with the library convention that
-  =panel_weight= is longitudinal (see CLAUDE.md, "sample() and Cluster
-  Identity"), and with 2003 being a panel follow-up.
+
+** Household weights and follow-up links (GH #977)
+
+=LSMS_Project_2002_2003_text.pdf= describes the follow-up draw on
+p. 26 and the 2003 non-response correction on p. 32. Pages 36–37
+distinguish the weights for different populations and the household
+and member keys. Both household questionnaires were checked. Use only
+the general-population files for these comparisons.
+
+| Year | Households | People | Household factor | Person factor |
+|------+------------+--------+------------------+---------------|
+| 2002 |      6,386 | 19,725 | =pobder=         | =ponclanp=    |
+| 2003 |      2,548 |  8,027 | =ponder=         | =ponderl=     |
+
+The household factors in =incomeconsumption= agree with every
+=demography= row. In both rounds the person factor equals the household
+factor times household size, whether stated or counted from the roster.
+Using =ponderl= for households raises the weighted mean size from 3.078
+to 3.920. It gives larger households extra weight.
+
+All 2003 clusters occur in 2002. Of the 2,548 follow-up households,
+2,542 share a =(mesto, rbd)= key with 2002. For member links compare
+2003 =lane_cla= (the report reverses the two parts of the name) with
+2002 =clan= within that key. Zero denotes a new member. Code 998
+means no connection to the previous year. All members have 998 in
+the six new keys and in 82 shared keys. The other 2,460 households
+have at least one matching member, with 7,402 person-key matches.
+
+A secondary comparison of birth year and sex within each household,
+counting each answer once, found some overlap in 5 of the 82 shared
+keys with only 998 and in 2,369 of the 2,460 with a member match.
+Birth dates are incomplete. This check does not establish replacements
+or determine eligibility, and an individual match can still be wrong.
+
+=sample= keeps all rows, household keys and reported links. The baseline
+uses =pobder= in both columns by the single-weight convention. In 2003
+=weight= uses =ponder= for every household. Only the 2,460 with a member
+match receive =ponder= as a proxy in =panel_weight= (weighted mean size
+3.086). This leaves 88 blanks. No separate longitudinal household factor
+has been identified. Parquets retain the producer scale. The Country API
+normalizes each column separately to mean one over its observed rows in
+each wave.
 
 ** What the library wave currently reads
 

@@ -56,11 +56,15 @@ The same holds for the cluster identity `v` on household tables. `v` is joined f
 
 A survey round can lack a column its country table **requires**. When a
 successful read returns rows, that column is served with its declared type
-and missing values. For example, `Country('Panama').sample(waves=['1997'])`
-includes an empty `weight` column, just like the 1997 rows in the pooled
+and missing values. For example, `Country('Albania').sample(waves=['2004'])`
+includes an empty `strata` column, just like the 2004 rows in the pooled
 table. A `NullReadWarning` identifies it. With `LSMS_READ_STRICT=1` this
 raises `NullReadError`. `Feature` keeps these required columns even if
 every selected value is missing.
+
+Partial coverage works differently. In Panama 1997, `sample()` keeps
+all 4,945 covers. The 4,938 with a household expansion factor have both
+weights and the other seven have neither. This passes strict reads.
 
 An explicit `assets(labels='Aggregate')` request sums only the supplied
 `Value` measure. A nonempty result missing that required column still
