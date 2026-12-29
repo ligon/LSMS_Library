@@ -48,8 +48,8 @@ Sampling:
             ECVM/A first-passage region of the sampling grappe, with
             Niamey represented at regional level.
           source: >-
-            2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmamen_p1.dta,
-            region by grappe
+            2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmasection00_p1.dta,
+            ms00q10 by grappe
           parents: []
           comparability: first
           note: The sampling frame excludes certain strata in Arlit, Agadez.
@@ -61,26 +61,25 @@ Sampling:
             the ECVM/A frame (2011 DDI p. 3).
         District:
           coverage: complete
-          level: stratum
+          level: department
           meaning: >-
-            ECVM/A sampling stratum label from the first-passage household
-            file. The classification distinguishes Niamey and regional
-            urban or agro-ecological zones elsewhere.
+            ECVM/A département on the first-passage household cover.
+            All household covers within each sampling grappe agree.
           source: >-
-            2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmamen_p1.dta,
-            strate by grappe
-          parents: []
+            2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmasection00_p1.dta,
+            ms00q11 by grappe
+          parents: unknown
           comparability: first
           note: >-
-            The label already identifies the regional stratum. Treating
-            it as a département would misclassify the cluster. The sample
-            reads strate from the separate English file.
+            Use Region with the full department name. The 35 departments
+            differ from the 25 occupied strata. The sample reads strate
+            from the separate English household file.
           source_type: derived-from-data
           confidence: high
           locator: >-
             2011-12/_/data_info.yml cluster_features.df_main and sample.
-            See _/CONTENTS.org on the ECVM/A boundary (#1247) and the
-            recorded strata versus BID Table 4 (#812).
+            See _/CONTENTS.org on the first cover (#2596) and the recorded
+            strata versus BID Table 4 (#812).
     location:
       linkage: same-wave
       source_wave: '2011-12'
@@ -142,12 +141,12 @@ Sampling:
             2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS00P1.dta,
             MS00Q11 by GRAPPE
           parents: unknown
-          comparability: changed
+          comparability: same-definition
           note: >-
-            This replaces the 2011-12 stratum with a department. A
-            cluster label can differ from a household's interview
-            location. Retain Region for grouping until national
-            uniqueness is established.
+            Both ECVM/A covers ask for the department in question 11.
+            The selected labels agree for all 270 clusters. Four households
+            have different interview departments. Use Region for grouping
+            until national uniqueness is established.
           source_type: derived-from-data
           confidence: high
           locator: >-
@@ -155,6 +154,33 @@ Sampling:
             lsms_library/country.py _collapse_to_cluster_grain and most_complete_row.
             See _/CONTENTS.org on the ECVM/A boundary (#1247) and
             the cover comparison (#2616).
+      sample:
+        Region:
+          coverage: complete
+          level: region
+          meaning: Region of the household's first interview in this wave.
+          source: >-
+            2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS00P1.dta,
+            MS00Q10 by GRAPPE, MENAGE and EXTENSION
+          parents: []
+          comparability: first
+          note: Two households differ from the region selected for the original sampling cluster.
+          source_type: derived-from-data
+          confidence: high
+          locator: '2014-15/_/data_info.yml sample.df_welfare and _/CONTENTS.org on GH #2626.'
+        District:
+          coverage: complete
+          level: department
+          meaning: Département of the household's first interview in this wave.
+          source: >-
+            2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS00P1.dta,
+            MS00Q11 by GRAPPE, MENAGE and EXTENSION
+          parents: unknown
+          comparability: first
+          note: Four households differ from the department selected for the original cluster.
+          source_type: derived-from-data
+          confidence: high
+          locator: '2014-15/_/data_info.yml sample.df_welfare and _/CONTENTS.org on GH #2626.'
     location:
       linkage: absent
       source_type: derived-from-data

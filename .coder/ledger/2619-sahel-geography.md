@@ -56,9 +56,11 @@ checks and source comparisons out of the metadata.
 
 ## §6 Open questions
 
-Recheck Niger's first-passage department binding and the following
-wave's selection when #2650 and #2626 are integrated. No new choice of
-geographic equivalences or preferred household is needed here.
+Niger's integrated baseline includes #2650 and the household lookup for
+#2626. Both ECVM/A cluster tables use questions 10 and 11. Compare the
+2014 household cover at the full key with its cluster projection and
+preserve the four department and two region differences. The earlier
+stratum binding in §3 describes the original review base only.
 
 ### Phase 3 — verification
 

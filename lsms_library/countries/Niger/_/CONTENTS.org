@@ -2557,14 +2557,18 @@ Measured 2026-10-23 on a cold build at development =9a0ed5f3c=, through
 ** Sampling geography across programmes (GH #2616, #2619)
 
 The wave records in =_/sampling.yml= distinguish =cluster_features=
-from =sample.strata=. At =60ea6d443=, =2011-12= reads =region= and
-=strate= from =ecvmamen_p1.dta=. The sample reads its stratum from
+from =sample.strata=. For =2011-12=, =ms00q10= and =ms00q11= from
+=ecvmasection00_p1.dta= give the region and department of all 270
+clusters (#2596). The sample reads its stratum from
 =ecvmamen_p1_en.dta=. The =2014-15= cluster labels come from
 =ECVMA2_MS00P1.dta=, questions =MS00Q10= and =MS00Q11=. The household
 cover can describe a different location from the original sampling
 grappe. The cluster projection selects the most complete observed row,
-breaking ties by input order. Neither geographic field is served
-separately by =sample=.
+breaking ties by input order. Both cluster labels agree across the
+two rounds. In 2014-15, =sample= also carries the household's own
+first-passage answers from the full key including =EXTENSION= (#2626).
+Use those fields for interview location and =cluster_features= for
+the original sampling geography.
 
 The #2616 comparison found 36 department labels on the 2014-15 cover
 and 35 at cluster grain. Four household reports differed from the

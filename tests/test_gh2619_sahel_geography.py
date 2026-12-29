@@ -21,9 +21,17 @@ def test_cluster_geography_uses_each_wave_source(name, region_level, has_distric
     assert set(records) == set(country.waves)
     for position, wave in enumerate(country.waves):
         record = records[wave]
-        # None of these samples exposes the geography inside its stratum
-        # as a separate Region or District column.
-        assert set(record.geography) == {"cluster_features"}
+        if (name, wave) == ("Niger", "2014-15"):
+            assert set(record.geography) == {"cluster_features", "sample"}
+            sample = record.geography["sample"]
+            assert set(sample) == {"Region", "District"}
+            for field, variable in [("Region", "MS00Q10"), ("District", "MS00Q11")]:
+                assert sample[field]["coverage"] == "complete"
+                assert sample[field]["comparability"] == "first"
+                assert variable in sample[field]["source"]
+                assert "EXTENSION" in sample[field]["source"]
+        else:
+            assert set(record.geography) == {"cluster_features"}
         fields = record.geography["cluster_features"]
         assert set(fields) == {"Region", "District"}
         assert fields["Region"]["level"] == region_level
@@ -71,13 +79,13 @@ def test_burkina_provinces_and_regions_come_from_both_current_covers():
         assert "2018-19/Data/" not in field["source"]
 
 
-def test_niger_district_changes_even_when_cluster_ids_are_stable():
+def test_niger_district_changes_with_the_survey_programme():
     records = ll.Country("Niger").sampling
     assert records["2014-15"].cluster_id_continuity == "stable"
     assert records["2018-19"].cluster_id_continuity == "redefined"
     for wave, level, comparison, variable in [
-        ("2011-12", "stratum", "first", "strate"),
-        ("2014-15", "department", "changed", "MS00Q11"),
+        ("2011-12", "department", "first", "ms00q11"),
+        ("2014-15", "department", "same-definition", "MS00Q11"),
         ("2018-19", "department or city", "changed", "s00q02"),
         ("2021-22", "department or city", "same-definition", "s00q02"),
     ]:
