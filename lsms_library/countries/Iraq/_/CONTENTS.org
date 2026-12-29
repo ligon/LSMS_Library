@@ -496,3 +496,12 @@ In =2007ihses16_durable_goods.dta=, =q1604= is labelled “Amount paid/value”.
 =assets= puts those 211,771 answers in =Value=. That wording does not
 distinguish a purchase payment from a valuation, so =Purchase Price=
 remains empty for this round.
+
+* Governorate names across IHSES rounds (GH #2598)
+
+The earlier =xgov= and later =governorate= identify 18 governorates
+each. Seventeen code/name pairs agree after folding case. =Region=
+uses the uppercase 2012 labels for those pairs. The two readings
+=mosul= and =NAINAWA= remain distinct, giving 19 pooled names. The
+replacement discussion's “Ninevah” does not settle which area is meant.
+A matching label alone establishes no continuity of sample clusters.

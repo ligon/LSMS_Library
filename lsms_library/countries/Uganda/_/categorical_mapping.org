@@ -2015,3 +2015,118 @@
 | 113.0                                             | 113.0                                 | Other                |
 | 114.0                                             | 114.0                                 | Other                |
 | 115.0                                             | 115.0                                 | Other                |
+
+* District (GH #2604)
+
+Only the 107 case pairs seen in sample. Keep the older plural table separate.
+
+#+name: District
+| Original Label | Preferred Label |
+|----------------+-----------------|
+| Abim           | ABIM            |
+| Adjumani       | ADJUMANI        |
+| Agago          | AGAGO           |
+| Alebtong       | ALEBTONG        |
+| Amolatar       | AMOLATAR        |
+| Amuria         | AMURIA          |
+| Amuru          | AMURU           |
+| Apac           | APAC            |
+| Arua           | ARUA            |
+| Budaka         | BUDAKA          |
+| Bududa         | BUDUDA          |
+| Bugiri         | BUGIRI          |
+| Buhweju        | BUHWEJU         |
+| Buikwe         | BUIKWE          |
+| Bukedea        | BUKEDEA         |
+| Bukomansimbi   | BUKOMANSIMBI    |
+| Bukwo          | BUKWO           |
+| Bulambuli      | BULAMBULI       |
+| Buliisa        | BULIISA         |
+| Bundibugyo     | BUNDIBUGYO      |
+| Bushenyi       | BUSHENYI        |
+| Busia          | BUSIA           |
+| Butaleja       | BUTALEJA        |
+| Butambala      | BUTAMBALA       |
+| Buvuma         | BUVUMA          |
+| Buyende        | BUYENDE         |
+| Dokolo         | DOKOLO          |
+| Gomba          | GOMBA           |
+| Gulu           | GULU            |
+| Hoima          | HOIMA           |
+| Ibanda         | IBANDA          |
+| Iganga         | IGANGA          |
+| Isingiro       | ISINGIRO        |
+| Jinja          | JINJA           |
+| Kaabong        | KAABONG         |
+| Kabale         | KABALE          |
+| Kabarole       | KABAROLE        |
+| Kalangala      | KALANGALA       |
+| Kaliro         | KALIRO          |
+| Kalungu        | KALUNGU         |
+| Kampala        | KAMPALA         |
+| Kamuli         | KAMULI          |
+| Kamwenge       | KAMWENGE        |
+| Kanungu        | KANUNGU         |
+| Kapchorwa      | KAPCHORWA       |
+| Kasese         | KASESE          |
+| Katakwi        | KATAKWI         |
+| Kayunga        | KAYUNGA         |
+| Kibaale        | KIBAALE         |
+| Kiboga         | KIBOGA          |
+| Kibuku         | KIBUKU          |
+| Kiruhura       | KIRUHURA        |
+| Kiryandongo    | KIRYANDONGO     |
+| Kisoro         | KISORO          |
+| Kitgum         | KITGUM          |
+| Koboko         | KOBOKO          |
+| Kole           | KOLE            |
+| Kotido         | KOTIDO          |
+| Kumi           | KUMI            |
+| Kween          | KWEEN           |
+| Kyankwanzi     | KYANKWANZI      |
+| Kyegegwa       | KYEGEGWA        |
+| Kyenjojo       | KYENJOJO        |
+| Lamwo          | LAMWO           |
+| Lira           | LIRA            |
+| Luweero        | LUWEERO         |
+| Luwero         | LUWERO          |
+| Lwengo         | LWENGO          |
+| Lyantonde      | LYANTONDE       |
+| Manafwa        | MANAFWA         |
+| Maracha        | MARACHA         |
+| Masaka         | MASAKA          |
+| Masindi        | MASINDI         |
+| Mayuge         | MAYUGE          |
+| Mbale          | MBALE           |
+| Mbarara        | MBARARA         |
+| Mitooma        | MITOOMA         |
+| Mityana        | MITYANA         |
+| Moroto         | MOROTO          |
+| Moyo           | MOYO            |
+| Mpigi          | MPIGI           |
+| Mubende        | MUBENDE         |
+| Mukono         | MUKONO          |
+| Nakapiripirit  | NAKAPIRIPIRIT   |
+| Nakaseke       | NAKASEKE        |
+| Nakasongola    | NAKASONGOLA     |
+| Namayingo      | NAMAYINGO       |
+| Namutumba      | NAMUTUMBA       |
+| Napak          | NAPAK           |
+| Nebbi          | NEBBI           |
+| Ngora          | NGORA           |
+| Ntungamo       | NTUNGAMO        |
+| Nwoya          | NWOYA           |
+| Otuke          | OTUKE           |
+| Oyam           | OYAM            |
+| Pader          | PADER           |
+| Pallisa        | PALLISA         |
+| Rakai          | RAKAI           |
+| Rukungiri      | RUKUNGIRI       |
+| Sheema         | SHEEMA          |
+| Sironko        | SIRONKO         |
+| Soroti         | SOROTI          |
+| Ssembabule     | SSEMBABULE      |
+| Tororo         | TORORO          |
+| Wakiso         | WAKISO          |
+| Yumbe          | YUMBE           |
+| Zombo          | ZOMBO           |

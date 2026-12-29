@@ -655,3 +655,10 @@ file (=_/missing_codes.yml=):
   not decided; they are served as recorded.
 - The section "housing -- implementable, not yet wired (2026-06-07)" is
   out of date: =housing= is wired.
+
+* Region spellings across TLSS rounds (GH #2599)
+
+Each round has five names. The 1999 code lookup is local to its wave.
+Later rounds supply their own labels. The =Region= table changes only
+case and leaves seven pooled names. The 2007 design writes both =RRS=
+and =RRP=. Those remain distinct, as do =Sogd= and =sogdian=.

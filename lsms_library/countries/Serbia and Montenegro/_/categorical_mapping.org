@@ -1,0 +1,10 @@
+#+title: Categorical Mappings
+
+* Region (GH #2600)
+
+The 2003 label uses Serbian =i= where the 2002 label uses English =and=.
+
+#+name: Region
+| Original Label        | Preferred Label         |
+|-----------------------+-------------------------|
+| Šumadija i Pomoravlje | Šumadija and Pomoravlje |
