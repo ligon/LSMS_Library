@@ -4563,6 +4563,103 @@ agree with both, reproducing #2652. This comparison reads the stated
 mass with =quantity_audit._stated_masses=. It uses no volume conversion
 or inferred weights. Household purchases do not select market cells.
 
+** 2019-20 Module CK apparent field swaps and extreme maize quote (GH #2634)
+
+Both 2019-20 Module CK files (=Cross_Sectional/com_ck.dta= and
+=Panel/com_ck_19.dta=) store =ckb= (price in MK) as numeric =float64=
+and =ckc= (number of units) as a text string.  The printed IHS5
+Community Questionnaire p. 20 ("MODULE CK: PRICES") places =MK=
+immediately beside =NUMBER OF UNITS= and =UNIT CODES= (and prints only
+the 33-item subset CK1, CK3, CK4, CK22-CK51, while the CAPI files carry
+all 51 codes 1-51).  No reader or string-parsing bug produces the #2634
+anomalies: the flagged rows hold plain ASCII integer strings in =ckc=
+(='1'=, ='280'=, ='400'=, ='750'=, ='5000'=) and exact integer floats in
+=ckb=.
+
+Keeping =cka == 1=, =ckd == 1= (kg), and positive numeric =ckb= and
+=ckc= across the separated =cs-19-= cross-section and bare panel EA
+lists yields 4,100 positive kg readings (3,655 cross-section + 445
+panel; 4,058 with at least 10 other areas for the same =com_ck00a=).
+Five readings are flagged for review by
+=_malawi_ihs5_price_review.review_community_prices_2019()=:
+
+- Four apparent field-swap candidates (=price_one_large_units=: =ckb == 1=,
+  =ckc >= 100=, rate <= 1% of the >=10-peer other-area median):
+  - Code 2 (Maize flour, =Maize Ufa Mgaiwa (Normal Flour)=): two
+    cross-section quotes with =ckc= ='400'= and ='750'= at =ckb = 1=
+    (other-area median 500 MWK/kg across 358 peers).
+  - Code 18 (=Salt=): one cross-section quote with =ckc= ='280'= at
+    =ckb = 1= (other-area median 300 MWK/kg across 256 peers).
+  - Code 43 (=Hybrid Maize Seed=): one panel quote with =ckc= ='5000'=
+    at =ckb = 1= (other-area median 1,700 MWK/kg across 584 peers).
+    Reversing =ckb= and =ckc= brings three of the four within a factor
+    of two of the peer median; code 43 remains ambiguous (2.94x the
+    median, consistent with a multi-kg pack price rather than a simple
+    1 kg swap).
+- One extreme high-rate quote (=extreme_high_rate=):
+  - Code 1 (=Maize Grain (Not As Ufa)=): one cross-section quote at
+    =ckb = 13,150,150= for =ckc= ='1'= (other-area median 250 MWK/kg
+    across 342 peers; ratio 52,600.6x).  Other kg quotes in the same EA
+    are ordinary, and the source of the discrepancy is unrecorded.
+
+Separately, =diagnostics.suspect_community_prices('Malawi', '2019-20',
+screen='linked')= (#2652) covers only the nine linked foods and thus
+surfaces three of the four =ckb == 1= quotes plus the maize quote,
+omitting non-food code 43.  Served =community_prices()= retains all
+original =Price= and =NumberOfUnits= values unchanged; ordinary
+multi-unit kg quotes (1,040 rows with =ckc > 1, ckb > 1=) and
+missing/non-numeric basis rows (41 unparseable =ckc= strings, plus
+blank bases) keep their current meaning and are not flagged.  Pinned by
+=tests/test_gh2634_2635_malawi_ihs5_prices.py=.
+
+** 2019-20 Module G1 equal-amount Gram-consumed vs Kg-bought conflicts (GH #2635)
+
+In the held IHS5/IHPS 2019 Household Questionnaire (Module G1, pp.
+39-45), G03 asks total 7-day consumption (=hh_g03a/b=), G04 asks how
+much came from purchases (=hh_g04a/b=), G05 asks expenditure in MK
+(=hh_g05=), G06 own-production, and G07 gifts/other.  Numeric codes on
+=hh_g03b_label= and =hh_g04b_label= encode =1 = KILOGRAMME=, =18 = GRAM=,
+=15 = LITRE=, and =19 = MILLILITRE=.
+
+Restricting =Cross_Sectional/HH_MOD_G1.dta= and
+=Panel/hh_mod_g1_19.dta= to rows with equal positive numeric consumed
+and bought quantities (=hh_g03a == hh_g04a > 0=), positive payment
+(=hh_g05 > 0=), and both unit codes in ={1, 18}= examines 22,878
+cross-section lines and 7,970 panel lines (30,848 total):
+
+- Cross-section: 5 Gram consumed / Kg bought; 0 Kg consumed / Gram bought.
+- Panel: 3 Gram consumed / Kg bought; 0 Kg consumed / Gram bought.
+- By item: 7 Tea (=hh_g02 == 901=, agreeing reference 4,000 MWK/kg on
+  2,364 lines) and 1 Coffee (=hh_g02 == 902=, agreeing reference 7,500
+  MWK/kg on 161 lines).  All 8 rows record 0 own-production (=hh_g06a=)
+  and 0 gifts (=hh_g07a=), carry matching raw =hh_g03b = '18'= and
+  =hh_g04b = '1'= with blank specify text, and have no entry in
+  =ihs_foodconversion_factor_2020.dta= (served verbatim in
+  =food_acquired= as =u = 'Kilogramme'= with =Quantity_kg = NaN=).
+- All 8 implied purchase rates as kg are below 1% of their item
+  reference (ratios 0.00025 to 0.00875).  Re-reading the purchase unit
+  as grams puts 5 of the 8 within a factor of two of the peer median;
+  the other three remain at 0.25x, 0.27x, and 8.75x.
+
+*Sibling volume pair (Litre 15 vs Millilitre 19).*  Applying the same
+equal-amount check to ={15, 19}= examines 13,286 lines and finds 24
+unit mismatches in both directions (15 mL consumed / L bought; 9 L
+consumed / mL bought).  Ten of the 15 mL-consumed/L-bought rows have
+implied purchase rates <= 1% of item reference and 7 of the 9
+L-consumed/mL-bought rows have rates >= 100x; however, 4 of the 15
+mL-consumed/L-bought rows carry normal per-litre purchase prices (0.75x
+to 1.25x reference), meaning the *consumed* unit rather than the
+purchased unit was erroneous.  This confirms #2635's finding that equal
+numeric amounts alone cannot establish which unit field is correct.
+
+Submitted units and payments are preserved unchanged in =food_acquired=.
+The opt-in helper =_malawi_ihs5_price_review.review_food_unit_conflicts_2019()=
+(and pure function =flag_food_unit_conflicts()=) flags unresolved
+equal-numeric-amount unit conflicts while leaving legitimate
+=quantity_consumed != quantity_purchased= rows (e.g., 50 g consumed from
+a 1 kg bag, or consistent 250 mL vs 0.25 L entries) unflagged.  Pinned
+by =tests/test_gh2634_2635_malawi_ihs5_prices.py=.
+
 * plot_features (GH #167)
 
 Lasting plot-level characteristics.  Schema: =(t, i, plot_id)= index;

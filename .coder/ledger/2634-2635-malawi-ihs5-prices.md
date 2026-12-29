@@ -39,7 +39,7 @@ default served survey values:
 | `crop_valuation._other_sellers` | `lsms_library/crop_valuation.py:1855` | Leave-one-market-out median and peer count | `tests/test_gh2632_community_prices.py` | reuse directly |
 | `2019-20/_/food_acquired.py` (`read_food_lines`, `weigh_food_lines`, `derive_unit_text`) | `lsms_library/countries/Malawi/2019-20/_/food_acquired.py:48,91,148` | Reads `HH_MOD_G1.dta` + `hh_mod_g1_19.dta`, applies `cs-19-` household prefix, published kg factors, unit text derivations, canonical reshape | `tests/test_gh2398_malawi_kg_join.py`, `tests/test_malawi_other_unit_text.py` | reuse unchanged (preserve served `food_acquired`) |
 | `local_tools.get_dataframe`, `format_id` | `lsms_library/local_tools.py` | Sanctioned Stata reader (`convert_categoricals=False, missing_codes=False`) and canonical ID formatting | `STANDING.md §2` | reuse |
-| `Malawi/_/malawi_ihs5_price_review.py` | `lsms_library/countries/Malawi/_/malawi_ihs5_price_review.py` | Focused opt-in Malawi 2019-20 diagnostic module for `#2634` CK kg review and `#2635` G1 unit-conflict review (keeps `malawi.py` untouched so zero Malawi cache hashes move) | `tests/test_gh2634_2635_malawi_ihs5_prices.py` | new |
+| `_malawi_ihs5_price_review.py` | `lsms_library/_malawi_ihs5_price_review.py` | Focused opt-in Malawi 2019-20 diagnostic module for `#2634` CK kg review and `#2635` G1 unit-conflict review (lives at top-level `lsms_library/` alongside `_community_prices.py` so zero Malawi wave/country cache hashes move) | `tests/test_gh2634_2635_malawi_ihs5_prices.py` | new |
 
 ## §3 Definitions & conventions in force
 
@@ -68,10 +68,10 @@ default served survey values:
 - **Preserve default served survey values**: neither `community_prices` nor
   `food_acquired` is rewritten or overwritten; no blind field swap (`#2634`) and
   no blind unit overwrite (`#2635`).
-- **Zero unrelated cache invalidation**: keeping review helpers in a dedicated
-  module `lsms_library/countries/Malawi/_/malawi_ihs5_price_review.py` leaves
-  `malawi.py` untouched so no Malawi wave/country cache hashes move and
-  `diagnostics.suspect_community_prices` stays byte-identical for all countries.
+- **Zero unrelated cache invalidation**: keeping review helpers in top-level
+  `lsms_library/_malawi_ihs5_price_review.py` (outside `Malawi/_/`) leaves
+  `Malawi/_/` untouched so genuinely zero Malawi wave/country cache hashes move
+  and `diagnostics.suspect_community_prices` stays byte-identical for all countries.
 - **Ordinary multi-unit and missing-basis CK quotes**: multi-unit kg quotes
   (e.g. `50 kg` bags) and missing/non-numeric `ckc` quotes (e.g. blank,
   `'##N/A##'`, `'50g'`) retain their current meaning (`NumberOfUnits` numeric or
@@ -93,8 +93,8 @@ default served survey values:
 |---|---|---|
 | Raw Module CK loading, `cs-19-` prefix, item/unit codes | reuse `malawi._CK_PRICE_SOURCES`, `malawi._price_block`, `local_tools.get_dataframe` | Exact parity with served `community_prices` and `_community_prices._malawi` |
 | Leave-one-area-out peer median & count | reuse `crop_valuation._other_sellers` | Already tested in `test_gh2632_community_prices.py`; guarantees one vote per EA |
-| `#2634` CK kg review flags (`price_one_large_units`, `extreme_high_rate`) | new (`malawi_ihs5_price_review.flag_community_kg_quotes`, `review_community_prices_2019`) | `diagnostics.suspect_community_prices(..., screen='linked')` covers only 9 foods (omits code `43` hybrid maize seed) and pools gram+kg with `cluster_features` geo filter; `screen='source'` is Ethiopia-only and excludes `payment == 1` |
-| `#2635` Module G1 equal-amount unit-conflict flags | new (`malawi_ihs5_price_review.flag_food_unit_conflicts`, `review_food_unit_conflicts_2019`) | No existing diagnostic compares `hh_g03a/b` (unserved total consumption) against `hh_g04a/b` (served purchase) and `hh_g05` |
+| `#2634` CK kg review flags (`price_one_large_units`, `extreme_high_rate`) | new (`_malawi_ihs5_price_review.flag_community_kg_quotes`, `review_community_prices_2019`) | `diagnostics.suspect_community_prices(..., screen='linked')` covers only 9 foods (omits code `43` hybrid maize seed) and pools gram+kg with `cluster_features` geo filter; `screen='source'` is Ethiopia-only and excludes `payment == 1` |
+| `#2635` Module G1 equal-amount unit-conflict flags | new (`_malawi_ihs5_price_review.flag_food_unit_conflicts`, `review_food_unit_conflicts_2019`) | No existing diagnostic compares `hh_g03a/b` (unserved total consumption) against `hh_g04a/b` (served purchase) and `hh_g05` |
 
 ## §6 Open questions for the human
 
@@ -112,13 +112,13 @@ default served survey values:
 ---
 ### Phase 3 — verification
 
-- `malawi_ihs5_price_review.flag_community_kg_quotes` — OK (§§2–5): pure,
+- `_malawi_ihs5_price_review.flag_community_kg_quotes` — OK (§§2–5): pure,
   non-mutating review helper using `crop_valuation._other_sellers` (one median
   vote per `(com_ck00a, v)`), requiring `>= 10` other areas, flagging
   `price_one_large_units` and `extreme_high_rate` while preserving original
   `ckb`/`ckc` and leaving ordinary multi-unit and missing-basis quotes
   unflagged.
-- `malawi_ihs5_price_review.review_community_prices_2019` — OK (§§2–5): reuses
+- `_malawi_ihs5_price_review.review_community_prices_2019` — OK (§§2–5): reuses
   `malawi._CK_PRICE_SOURCES['2019-20']`, `malawi._price_block`, and
   `local_tools.get_dataframe`; leaves `malawi.py` and
   `diagnostics.suspect_community_prices` untouched (zero cache hash movement).
@@ -126,14 +126,14 @@ default served survey values:
   readings; `4` `price_one_large_units` on codes `2`, `18`, `43` + `1`
   `extreme_high_rate` maize quote at `13,150,150` MWK/kg vs `250` across `342`
   other areas).
-- `malawi_ihs5_price_review.flag_food_unit_conflicts` — OK (§§2–5): pure,
+- `_malawi_ihs5_price_review.flag_food_unit_conflicts` — OK (§§2–5): pure,
   non-mutating conflict-flagging helper comparing `hh_g03a/b` against
   `hh_g04a/b` and `hh_g05` on equal-numeric-amount lines (`hh_g03a == hh_g04a > 0`),
   computing item reference medians from agreeing lines only, distinguishing
   rate-corroborated purchase conflicts from uncorroborated equal-amount
   mismatches, and never flagging legitimate `quantity_consumed != quantity_purchased`
   rows.
-- `malawi_ihs5_price_review.review_food_unit_conflicts_2019` — OK (§§2–5):
+- `_malawi_ihs5_price_review.review_food_unit_conflicts_2019` — OK (§§2–5):
   reads `Cross_Sectional/HH_MOD_G1.dta` (`cs-19-`) and `Panel/hh_mod_g1_19.dta`
   (bare) via `local_tools.get_dataframe`; reproduces exact `#2635` counts
   (`22,878` CS + `7,970` panel examined; `5` + `3` Gram-consumed/Kg-bought

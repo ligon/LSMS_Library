@@ -29,7 +29,7 @@ from lsms_library.crop_valuation import _other_sellers
 from lsms_library.local_tools import format_id, get_dataframe
 from lsms_library.paths import countries_root
 
-from .malawi import _CK_PRICE_SOURCES, _price_block
+from lsms_library.countries.Malawi._.malawi import _CK_PRICE_SOURCES, _price_block
 
 
 WAVE = "2019-20"

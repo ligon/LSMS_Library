@@ -20,30 +20,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 import pytest
-import yaml
-
+from lsms_library import _malawi_ihs5_price_review as review
 from lsms_library.countries.Malawi._ import malawi as mwi
-from lsms_library.countries.Malawi._ import malawi_ihs5_price_review as review
-from lsms_library.paths import countries_root, data_root
-
-
-def _has_malawi_2019_sources(*rels: str) -> bool:
-    """Return True if the required Malawi 2019-20 DVC blobs exist in L1 cache.
-
-    Checks the content-addressed L1 blob directly via each ``.dvc`` sidecar so
-    environments without offline microdata skip immediately without touching S3.
-    """
-    data = countries_root() / "Malawi" / "2019-20" / "Data"
-    l1 = data_root() / "dvc-cache"
-    for rel in rels:
-        dvc_file = data / f"{rel}.dvc"
-        if not dvc_file.exists():
-            return False
-        meta = yaml.safe_load(dvc_file.read_text(encoding="utf-8"))
-        md5 = (meta or {}).get("outs", [{}])[0].get("md5", "")
-        if not md5 or not (l1 / md5[:2] / md5[2:]).exists():
-            return False
-    return True
 
 
 # ---------------------------------------------------------------------------
@@ -286,11 +264,9 @@ class TestGH2635FoodUnitConflictSynthetic:
 # Held-data verification on Malawi 2019-20 (aggregate counts only, no IDs)
 # ---------------------------------------------------------------------------
 
+@pytest.mark.requires_s3
 class TestGH2634HeldMalawi2019CommunityPrices:
     def test_exact_counts_and_served_preservation(self):
-        if not _has_malawi_2019_sources("Cross_Sectional/com_ck.dta", "Panel/com_ck_19.dta"):
-            pytest.skip("Malawi 2019-20 Module CK source files not available locally")
-
         flagged = review.review_community_prices_2019(flagged_only=True)
         summary = flagged.attrs["summary"]
 
@@ -335,11 +311,9 @@ class TestGH2634HeldMalawi2019CommunityPrices:
         assert flagged["NumberOfUnits"].astype(float).equals(flagged["number_of_units"].astype(float))
 
 
+@pytest.mark.requires_s3
 class TestGH2635HeldMalawi2019FoodUnitConflicts:
     def test_exact_gram_kg_counts_and_reference_medians(self):
-        if not _has_malawi_2019_sources("Cross_Sectional/HH_MOD_G1.dta", "Panel/hh_mod_g1_19.dta"):
-            pytest.skip("Malawi 2019-20 Module G1 source files not available locally")
-
         flagged = review.review_food_unit_conflicts_2019(flagged_only=True)
         summary = flagged.attrs["summary"]
 
@@ -373,9 +347,6 @@ class TestGH2635HeldMalawi2019FoodUnitConflicts:
         assert pd.to_numeric(flagged["hh_g07a"], errors="coerce").fillna(0).eq(0).all()
 
     def test_litre_millilitre_sibling_pair_shows_bidirectional_and_uncorroborated_cases(self):
-        if not _has_malawi_2019_sources("Cross_Sectional/HH_MOD_G1.dta", "Panel/hh_mod_g1_19.dta"):
-            pytest.skip("Malawi 2019-20 Module G1 source files not available locally")
-
         flagged = review.review_food_unit_conflicts_2019(kg_code=15, gram_code=19, flagged_only=True)
         summary = flagged.attrs["summary"]
         assert summary["total_examined"] == 13_286
