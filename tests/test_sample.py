@@ -47,7 +47,7 @@ SAMPLE_COUNTRIES = _countries_with_sample()
 # Peru 1994 REG01._weight_ is an SPSS export artefact (constant 1);
 # the documented seven domain expansion factors are not in this extract.
 # See Peru/_/CONTENTS.org, "sample carries NO weight".
-NO_WEIGHT_COUNTRIES = {"China", "Kazakhstan", "Pakistan", "Peru"}
+NO_WEIGHT_COUNTRIES = {"China", "Kazakhstan", "Peru"}
 
 # Acquired rounds with no sample wiring yet: Peru's three, and new waves that
 # are registered ahead of their tables (Liberia's two HIES waves, GH #597).
