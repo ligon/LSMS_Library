@@ -943,6 +943,77 @@ Mali 2014-15, whether a one-wave `sample()` frame has the column at all
 depends on what was built before it (absent on a cold call, all NA after an
 all-wave call; identically on the v0.17.0 base).
 
+### Area labels in the sampling record
+
+In Albania every 2003 stratum code also occurs as a 2002 district
+code. Both appear under `Region`. Check the wave's `geography` record
+before combining labels. The same record is available on the country
+and on frames returned by `Country` and `Feature`.
+
+```python
+from lsms_library import Country, Feature
+
+albania = Country("Albania")
+record = albania.sampling["2003"]
+region = record.geography["cluster_features"]["Region"]
+assert region["level"] == "stratum" and region["comparability"] == "changed"
+
+rows = Feature("cluster_features")(["Albania", "CotedIvoire", "Azerbaijan"])
+info = rows.attrs["sampling"]["Albania"]["2003"]["geography"]
+assert info["cluster_features"]["Region"] == region
+assert info["cluster_features"]["District"]["coverage"] == "absent"
+
+areas = [field for field in ("Region", "District", "Rayon") if field in rows]
+counts = rows.groupby(["country", "t", *areas], observed=True, dropna=False).size()
+assert counts.sum() == len(rows)
+```
+
+These are counts of rows by reported label. In Azerbaijan, some
+`Rayon` codes occur in more than one economic zone. The record gives
+`parents: [Region]` so that you can keep those zones separate. An empty
+list means the label needs no additional grouping field within that
+country and wave. If a required parent is unavailable, record
+`parents: unknown` and name it in `note`. Keep missing parents in the
+count. When labels still collide within a parent, document the collision
+and avoid treating the count as a count of distinct places.
+
+Each field has a `coverage` assessment before tables are combined.
+`complete` and `partial` indicate that all or some observations carry
+values. A `blank` column has no usable observations, even if the source
+defines the concept. An `absent` column is unavailable for that wave.
+Both may look empty in a pooled frame. A populated column may have
+`level: unknown`, as with the unexplained letters in Timor-Leste in
+2001. An omitted record means the field has no review here. For an
+arbitrary frame, use `.get()` on the nested mappings and check
+`attrs["sampling_resolution"]` for wave matching.
+
+Read `meaning`, `source` and `note` along with `comparability`. The first
+wave serving that field is `first`. A later wave can report
+`same-definition`, `changed` or `unknown` relative to the previous wave
+serving it. In Côte d’Ivoire, Abidjan was an urban category in 1988–89.
+The 2018–19 autonomous district includes rural clusters. Uppercasing
+the 2021–22 names preserves the later definition. Neither matching
+names nor recurring cluster keys establish common boundaries.
+
+For household markets, check the `sample` entry when the sample
+supplies `Region` or `District`. Those values take precedence over
+`cluster_features` for the ordinary household market lookup.
+Cluster tables use their own labels. Tanzania's residence markets
+have a separate source rule. A geography record describes the named
+column independently of sample strata, point coordinates and panel
+continuity.
+
+To add an entry, put `geography` under the existing wave in
+`_/sampling.yml`. Record both `Region` and `District` under
+`cluster_features`, including absent columns. Keep `Rayon`, `Woreda`,
+`County` and `Ecological_zone` under their own names where served.
+Each field needs its own
+`source_type`, `confidence` and `locator`. Give populated fields a
+`level`, `meaning`, `source`, `parents` and `comparability`. Name the file
+and variables in `source` and explain any change of definition in
+`note`. Include the same definition on a blank field if the evidence
+supports it.
+
 ### Source of a cluster location
 
 Check the source of a point before using the survey wave to date it.

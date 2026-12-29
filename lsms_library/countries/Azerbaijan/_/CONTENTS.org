@@ -19,6 +19,12 @@ The earlier geography check covered =APP1.dta=, =A00.dta= and
 =APP1.dta= supplies =inout= (1–3 urban, 4 rural) for the =Rural=
 indicator on a subset of those PSUs.
 
+The two fields use different encodings (GH #2619). In =PP.dta=,
+=zone= has eight value labels. The integer =raion= has none.
+=cluster_features.Rayon= carries all 168 codes as floating-point
+numbers. They equal the source codes numerically. Comparing their
+string representations instead gives zero matches.
+
 ** PSU identification
 
 The 2,016 households in =sample= have 168 distinct =ppid= values

@@ -652,6 +652,12 @@ code -> name map learned only from PSUs that are unanimous AND hold >= 2 househo
 look perfectly "unanimous".  PSU 223 is exactly that -- one household, reported
 ELBASAN, truly GRAMSH -- and NO within-2004 consistency check can see it.
 
+Of the 1,714 household cover rows with a real PSU, 21 in 17 PSUs
+report a district different from the original PSU's district (GH #2619).
+This comparison uses the district spelling rule in
+=2004/_/cluster_features.py= on =m0_distr=. The difference alone
+does not establish why a household reports another district.
+
 Majority vote was rejected: it fails outright on PSUs 43 / 44 / 47 / 52 / 53, each
 a 1-vs-1 KUKES/TIRANE tie that ~first()~ only "resolves" by source row order.  All
 five are 2002 district code 17 = KUKES.

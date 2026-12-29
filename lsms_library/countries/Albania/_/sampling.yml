@@ -15,6 +15,28 @@
 Sampling:
 
   '2002':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: district
+          meaning: >-
+            Numeric district code on the household cover, constant within each
+            primary sampling unit (PSU).
+          source: 2002/Data/metadata_cl.dta, m0_q1a by psu
+          parents: []
+          comparability: first
+          note: The sample uses a separate stratum label from the weight file.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2002/_/cluster_features.py checks the district by PSU before keeping a
+            single row per cluster.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2002/_/cluster_features.py writes no District column.
     served_strata:
       holds: native-label
       variable: 'stratum (weights.dta)'
@@ -26,6 +48,30 @@ Sampling:
         labels match the original stratum labels.
 
   '2003':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: stratum
+          meaning: >-
+            Survey stratum code on the person roster, constant within each
+            recorded PSU. Roster rows without a PSU cannot identify clusters.
+          source: 2003/Data/w2_roster_all.dta, STRATUM by PSU
+          parents: []
+          comparability: changed
+          note: >-
+            Every stratum code here also occurs as a district code in 2002. Keep
+            the waves separate. The sample uses STRATA from w2_ind_all.dta.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2003/_/cluster_features.py checks STRATUM by PSU. Compare the codes
+            with 2002/_/cluster_features.py.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2003/_/cluster_features.py writes no District column.
     served_strata:
       holds: native-code
       variable: 'STRATA (w2_ind_all.dta)'
@@ -41,6 +87,35 @@ Sampling:
         The sample preserves the blanks in the individual file.
 
   '2004':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: district
+          meaning: >-
+            District name for the original 2002 PSU. The 2002 district code
+            determines the district even for households that moved.
+          source: >-
+            2004/Data/w3_hh_basic.dta, m0_q01 and m0_distr, with
+            2002/Data/metadata_cl.dta, psu and m0_q1a
+          parents: []
+          comparability: changed
+          note: >-
+            Region changes from 2003 stratum codes to names of the 2002 districts.
+            The household cover can give a different current district.
+            Administrative placeholders for missing PSUs fall outside the cluster
+            table.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2004/_/cluster_features.py learns names from PSUs with multiple
+            households and a single reported district. See _/CONTENTS.org on GH
+            #323.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2004/_/cluster_features.py writes no District column.
     served_strata:
       holds: absent
       source_type: derived-from-data
@@ -52,6 +127,30 @@ Sampling:
         missing under _/absent_columns.yml.
 
   '2005':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: stratum
+          meaning: >-
+            Named survey stratum on the household cover. The four strata are
+            Central, Coastal, Mountain and Tirana.
+          source: 2005/Data/identification_cl.dta, m0_stratum by m0_q00
+          parents: []
+          comparability: changed
+          note: >-
+            The names now refer to survey strata. A name resembling a district in
+            2004 does not identify the same area.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2005/_/cluster_features.py checks the cover stratum by cluster. The
+            same field supplies sample.strata.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2005/_/cluster_features.py writes no District column.
     served_strata:
       holds: native-label
       variable: 'm0_stratum (identification_cl.dta)'

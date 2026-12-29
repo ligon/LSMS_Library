@@ -35,7 +35,9 @@ What is controlled and what is not: ``design_tag``, ``source_type``,
 controlled vocabularies -- the three the issue named for freezing, plus the
 provenance pair every editorial reading must travel with -- and so, since GH
 #1577, is ``served_strata.holds``. GH #2236 controls ``location.linkage``
-and ``location.concept`` for released cluster points. Free-text values (``frame``,
+and ``location.concept`` for released cluster points. GH #2619 controls
+the table, column, coverage and comparability of geographic labels.
+Free-text values (``frame``,
 ``stratification.basis``, ``selection.psu``, ``panel.role``,
 ``served_strata.variable``, ...) are not controlled; their field NAMES are.
 
@@ -99,6 +101,16 @@ is shared by two visits, or supplies no point. A source period does not
 date a measurement. The evidence and confidence apply to the assignment
 in the library, independently of the design and of ``panel`` continuity.
 
+What a geographic field describes (GH #2619)
+---------------------------------------------
+For example, ``rec.geography["cluster_features"]["Region"]`` describes
+the field on that table in that wave. A household market can instead
+use a label from ``sample``. Each field has its own source evidence.
+Coverage concerns observations, while comparability concerns the
+definition relative to the preceding wave serving the field. A missing
+record means there is no review here. Even identical definitions do
+not establish shared boundaries or a crosswalk.
+
 Placement costs no cache
 ------------------------
 ``sampling.yml`` is a sibling of ``data_scheme.yml``, never a block in it, for
@@ -119,6 +131,7 @@ import re
 import warnings
 from datetime import date
 from functools import lru_cache
+from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
@@ -414,6 +427,19 @@ _LOCATION_FIELDS = _LOCATION_SOURCE | {
     "linkage", "shared_with", "derivation", "source_type", "confidence", "locator", "note",
 }
 
+# GH #2619. Keep local levels under the names of the columns supplying them.
+_GEOGRAPHY_COLUMNS = {
+    "cluster_features": frozenset({
+        "Region", "District", "Rayon", "Woreda", "County", "Ecological_zone",
+    }),
+    "sample": frozenset({"Region", "District"}),
+}
+_GEOGRAPHY_COVERAGE = frozenset({"complete", "partial", "blank", "absent"})
+_GEOGRAPHY_COMPARABILITY = frozenset({"first", "changed", "same-definition", "unknown"})
+_GEOGRAPHY_EVIDENCE = frozenset({"coverage", "source_type", "confidence", "locator"})
+_GEOGRAPHY_DEFINITION = frozenset({"level", "meaning", "source", "parents", "comparability"})
+_GEOGRAPHY_FIELDS = _GEOGRAPHY_EVIDENCE | _GEOGRAPHY_DEFINITION | {"note"}
+
 # ---------------------------------------------------------------------------
 # GH #942 -- is `v` the same cluster id across a wave boundary?
 # ---------------------------------------------------------------------------
@@ -585,15 +611,16 @@ class SamplingRecord(dict):
         "served_strata",  # GH #1577, what the served strata column holds
         "served_strata_by_component",  # GH #1577, mixed samples
         "location",       # GH #2236, source of a served cluster point
+        "geography",      # GH #2619, what the served area labels mean
     )
     #: The design triple.  ``design_tag`` alone is an editorial reading
     #: presented as a fact; see the module docstring.
     _DESIGN_TRIPLE: tuple[str, ...] = ("design_tag", "source_type", "confidence")
     #: Top-level blocks that carry their OWN provenance, so an entry holding
     #: only these is a record without the design triple (GH #942 ``panel``,
-    #: GH #1577 ``served_strata``, GH #2236 ``location``).
+    #: GH #1577 ``served_strata``, GH #2236 ``location``, GH #2619 ``geography``).
     _SELF_VOUCHING: frozenset[str] = frozenset({
-        "panel", "served_strata", "served_strata_by_component", "location",
+        "panel", "served_strata", "served_strata_by_component", "location", "geography",
     })
     #: Fields that are claims about a DOCUMENT, and so may not appear on a
     #: record whose source is not one.
@@ -739,6 +766,7 @@ class SamplingRecord(dict):
                                  "served_strata_by_component for this wave.")
             _check_component_strata(where, country, by_component)
         _check_location(country, wave, block.get("location"))
+        _check_geography(where, block.get("geography"))
         if not is_design:
             return cls._finish(country, wave, block)
 
@@ -1159,6 +1187,79 @@ def _check_served_strata(where: str, country: str, block: Any, *,
             raise ValueError(
                 f"{where}: {name}.holds='absent' serves nothing, so it may not "
                 f"carry {named}; say what was searched in `locator` / `note`.")
+
+
+def _check_geography(where: str, block: Any) -> None:
+    """Check a wave's geography independently of its design and point source."""
+    if block is None:
+        return
+
+    def check_mapping(name, value, allowed):
+        if (not isinstance(value, Mapping) or not value
+                or not all(isinstance(k, str) for k in value)):
+            raise ValueError(f"{where}: {name} needs a non-empty mapping with string keys.")
+        _check_nested(where, name, value, allowed)
+
+    check_mapping("geography", block, frozenset(_GEOGRAPHY_COLUMNS))
+    for table, fields in block.items():
+        path = f"geography.{table}"
+        check_mapping(path, fields, _GEOGRAPHY_COLUMNS[table])
+        if table == "cluster_features" and not {"Region", "District"} <= fields.keys():
+            raise ValueError(f"{where}: {path} needs Region and District, "
+                             "including absent fields.")
+        for field, info in fields.items():
+            name = f"{path}.{field}"
+            check_mapping(name, info, _GEOGRAPHY_FIELDS)
+            _check_geography_field(where, name, info)
+        # Validate all fields before looking up a parent's coverage.
+        dependencies = TopologicalSorter()
+        for field, info in fields.items():
+            name = f"{path}.{field}"
+            parents = info.get("parents", [])
+            if parents == "unknown":
+                continue
+            if (not isinstance(parents, list)
+                    or not all(isinstance(p, str) and p in fields for p in parents)
+                    or len(set(parents)) != len(parents) or field in parents):
+                raise ValueError(f"{where}: {name}.parents must be 'unknown' or a list "
+                                 "of distinct other fields on the same table.")
+            for parent in parents:
+                if fields[parent]["coverage"] in {"absent", "blank"}:
+                    raise ValueError(f"{where}: {name} cannot use {parent} as a parent "
+                                     "without observed values. Use 'unknown' and add a note.")
+            dependencies.add(field, *parents)
+        try:
+            dependencies.prepare()
+        except CycleError as exc:
+            raise ValueError(f"{where}: {path} has a cycle in its parent fields.") from exc
+
+
+def _check_geography_field(where: str, name: str, info: Mapping[str, Any]) -> None:
+    """A blank column can have a known definition. An absent one has no source."""
+    for key, value in info.items():
+        if key != "parents" and (not isinstance(value, str) or not value.strip()
+                                or value != value.strip()):
+            raise ValueError(f"{where}: {name}.{key} needs nonempty, unpadded text.")
+    coverage = info.get("coverage")
+    required = set(_GEOGRAPHY_EVIDENCE)
+    if coverage == "absent":
+        if _GEOGRAPHY_DEFINITION.intersection(info):
+            raise ValueError(f"{where}: {name} is absent. Record the evidence "
+                             "in locator or note.")
+    elif coverage != "blank" or (_GEOGRAPHY_DEFINITION - {"source"}).intersection(info):
+        required.update(_GEOGRAPHY_DEFINITION)
+    if info.get("comparability") == "changed":
+        required.add("note")
+    missing = sorted(required - info.keys())
+    if missing:
+        raise ValueError(f"{where}: {name} is missing {missing}.")
+    origin = "geographic field definitions, GH #2619"
+    _check_vocab(where, f"{name}.coverage", coverage, _GEOGRAPHY_COVERAGE, origin=origin)
+    if "comparability" in info:
+        _check_vocab(where, f"{name}.comparability", info["comparability"],
+                     _GEOGRAPHY_COMPARABILITY, origin=origin)
+    _check_vocab(where, f"{name}.source_type", info["source_type"], SOURCE_TYPES)
+    _check_vocab(where, f"{name}.confidence", info["confidence"], CONFIDENCE_LEVELS)
 
 
 def _check_location(country: str, wave: str, block: Any) -> None:
