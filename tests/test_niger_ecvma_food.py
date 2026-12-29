@@ -322,7 +322,9 @@ def test_passage_and_value_reconciliation():
     ]:
         hit = e[e.t.eq(wave) & e.visit.eq(1) & e.j.eq(item)
                 & e.s.eq(source) & e.Expenditure.eq(amount)]
-        assert len(hit) == 1 and hit.Quantity.gt(0).all() and hit.u.ne("Unknown").all()
+        assert len(hit) == 1
+        assert hit.Quantity.gt(0).fillna(False).item()
+        assert hit.u.notna().item() and hit.u.item() not in ("", "Unknown")
     sacks = e[e.t.eq("2011-12") & e.u.isin(["Sac de 50 kg", "Sac de 100 kg"])]
     assert len(sacks) == 286
     assert (sacks.Quantity * sacks.u.map({"Sac de 50 kg": 50, "Sac de 100 kg": 100})).sum() == 191800
