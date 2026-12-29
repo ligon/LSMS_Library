@@ -351,7 +351,7 @@ Data Scheme:
     # harvest quantities, and all 1,818 household-crop sales (104,959,545
     # FCFA) are preserved without re-assigning parcels or rescaling shares.
     # Screen uncertain 2021-22 plot links opt-in via plantings or
-    # Niger/_/niger_diagnostics.py before plot-level yield work.
+    # lsms_library/_niger_diagnostics.py before plot-level yield work.
     # Quantity_sold /
     # Value_sold are at plot-crop grain only where the survey records them
     # there (2011-12, 2018-19); in 2014-15 / 2021-22 the sale block is
