@@ -93,6 +93,7 @@ and all observed coverage with the authorized reader before acceptance.
   groups. Eight household departments in Peru and three region answers
   in Guyana differ from their segment's mode. The recorded answers remain.
 - The first external check incorrectly assumed one local code per
-  Liberian enumeration area. The country notes and a separate tabulation
-  agree on 241 areas with one code, eight with two and one with three.
-  All 250 areas have a single region and county.
+  Liberian enumeration area. The country notes identify nine areas
+  with several codes. A separate tabulation confirmed that count and
+  found 241 areas with one code, eight with two and one with three.
+  Every area has a single region and county.
