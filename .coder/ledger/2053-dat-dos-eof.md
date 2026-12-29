@@ -91,6 +91,21 @@ question remain separate.
   on that exception. Both changes stay inside the DAT helpers. All 106
   selected tests passed, including all 51 marker cases and six checks
   of the build fingerprint machinery.
+- **Contradiction (§§2, 4)** at `c1dc4596d`. A signed or quoted CSV
+  header became a false record after removal of SUB. A short marked
+  input previously raised `DatLayoutError`. Comparing with the unmarked
+  control missed the error because it too contained the extra row.
+- **OK (§§2, 4–5)** for the marked dictionary probe. Decode a UTF-8
+  signature only at byte zero. Match all names case-insensitively on
+  the first nonblank line using strict CSV fields. Reject ambiguous
+  names, including padded and repeated names, and refuse to infer
+  headerless CSV by counting commas in a quoted first record. On the
+  previous reader, 29 of 87 marker cases failed. All 314 focused tests
+  passed with the correction. Direct checks covered 120 exact headers,
+  90 refusals, 12 quoted bodies and 560 unmarked comparisons to the base.
+  These include both sides of the 50-line layout sample limit.
+- **OK (§§1–4)** for the Pakistan note. Preserve the exceptional
+  no-end-seek case while recording the ordinary 300-pair read.
 - **Held sources (§§1–4)**. Of 535 tracked DATs verified against their
   DVC digests, only the Pakistan release contained SUB. Both native
   reads retained the 300 complete pairs in order, including the final
