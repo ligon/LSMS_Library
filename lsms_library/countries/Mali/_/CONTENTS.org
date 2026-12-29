@@ -376,9 +376,10 @@ urban / 3,180 rural); achieved 2,732 urban and 3,411 rural.
 
 ** What a consumer pooling Mali should carry away
 
-- *Kidal is out of 2014-15, 2017-18 and 2018-19 by design*, and is partially back
-  in for 2021-22 via an explicit booster.  "Mali" in this library is not a
-  constant territory across waves.
+- *Both EAC-I surveys excluded Kidal.* In the 2018-19 EHCVM, the first
+  field round excluded rural Kidal. The cluster table includes 29 Kidal
+  clusters in 2018-19 and 27 in 2021-22. A regional label alone cannot
+  establish complete coverage. See the field-round restrictions above.
 - *The 2014-15 rural observation unit is the agricultural holding, not the
   household.*  Documented, and unusual.
 - *2017-18 rural households split one-third Lourd / two-thirds Leger.*  A
@@ -623,6 +624,30 @@ The rule, the area and the counts: "2026-12-11 -- plot_inputs: the Tonne-coded Q
 #1482)" below.
 
 * cluster_features (GH #323 site 4 / GH #627)
+
+** Following Region across the two EHCVM surveys (GH #2611, #2619)
+
+The EAC-I surveys each show eight region labels. EHCVM shows eleven
+in 2018-19 and nine in 2021-22. Check the field's source, scope and
+comparison with the preceding wave in =sampling.yml= under =geography=.
+Match clusters only across the two EHCVM waves here. All 513 revisited
+clusters have a 2018-19 counterpart. The reported region changes for
+36 even though the cluster key is stable. The 23 previously labeled
+Menaka join 38 labeled Gao. The 13 labeled Taoudénit join 37 labeled
+Tombouctou. Comparing only unchanged label strings would miss this
+change in membership.
+
+#+begin_src python
+import lsms_library as ll
+
+x = ll.Feature("cluster_features")(["Mali"])
+print(x.attrs["sampling"]["Mali"]["2021-22"].geography["cluster_features"]["Region"])
+earlier = x.xs("2018-19", level="t").Region
+later = x.xs("2021-22", level="t").Region
+earlier = earlier.loc[later.index]
+changed = earlier.ne(later)
+print(later[changed].groupby([earlier.rename("before"), later.rename("after")]).size())
+#+end_src
 
 ** Source dates on the 2018-19 points (GH #2236)
 
