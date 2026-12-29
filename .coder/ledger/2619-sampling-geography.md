@@ -66,4 +66,37 @@ inventing names for codes. A documented concept may lack observations.
 
 ### Phase 3 verification
 
-Pending the implementation checks.
+- `SamplingRecord._FIELDS`, `_SELF_VOUCHING` and `from_config` — OK
+  (§2, §5). Geography has its own evidence. All 122 prior records in
+  36 files compare equal after removing the new section.
+- `_GEOGRAPHY_COLUMNS`, `_GEOGRAPHY_COVERAGE` and
+  `_GEOGRAPHY_COMPARABILITY` — OK (§3, §6). Country sources distinguish
+  Rayon, Woreda, County and Ecological_zone in addition to Region and
+  District. The independent inventory has 113 available country-waves
+  from 34 providers. All use public Country wave names.
+- `_GEOGRAPHY_EVIDENCE`, `_GEOGRAPHY_DEFINITION`, `_GEOGRAPHY_FIELDS`,
+  `_check_geography` and `_check_geography_field` — OK (§2, §4).
+  Existing provenance checks apply to each field. The checks reject
+  cycles, unresolved references and missing evidence. All 99 malformed
+  inputs in the separate type check raised the expected error.
+- The four `sampling.yml` files — OK (§3, §4). Checked 14 populated
+  fields against released sources and 13 absent District declarations
+  against the respective wave configurations and outputs. Numeric
+  equivalence matters for Azerbaijan's integer rayon codes. The table
+  serves them as floating point. The 2004 Albanian cover and original
+  sampling district differ on 21 of 1,714 household rows with a PSU.
+- `Country.sampling` and existing frame attachment — OK (§2, §5).
+  Only the property documentation changed in Country. Tested the
+  existing merge, wave selection, missing review and serialization.
+
+Compared `350417f15a` with `11b02eb7ae`. All 226 focused tests passed.
+Cold and warm cluster reads agreed. The paired checks retained the
+same data, keys, dtypes and observed warning counts across the four
+countries, including 5,160 pooled cluster rows, 61,995 sample rows
+and 32,345 Côte d’Ivoire household rows with regional markets. The strict API audit
+passed. Zero hashes changed across 635 country tables, 2,740 wave
+tables, 60 build transforms and 38 framework import checks.
+The new guide example retained all 4,560 cluster rows. The generated
+reference check, seven documentation tests and strict 52-page site
+build passed. This pilot checks four countries. Other providers need
+separate source review before claiming full coverage.
