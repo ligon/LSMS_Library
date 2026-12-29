@@ -752,7 +752,10 @@ def test_niger_ecvma_welfare_key_and_series():
             assert block["idxvars"] == {"i": ["grappe", "menage", {"mapping": "welfare_hid"}]}
         else:
             source = sample["df_welfare"]
-            assert file == source["file"]
+            assert isinstance(source["file"], list) and [
+                list(entry) if isinstance(entry, dict) else entry
+                for entry in source["file"]
+            ] == [[file], [f"{Path(file).parent}/ECVMA2_MS00P1.dta"]]
             assert block["idxvars"] == {"i": source["idxvars"]["i"]}
             assert block["idxvars"]["i"] == ["GRAPPE", "MENAGE", "EXTENSION"]
 
