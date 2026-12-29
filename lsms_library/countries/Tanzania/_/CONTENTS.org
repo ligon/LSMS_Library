@@ -1634,7 +1634,7 @@ it stays on =(region, ward)= + date.
 **Measured unique-cluster resolution** (honest; the desk estimates above
 were optimistic):
 
-| wave    | unique  | method                               | region fallback |
+| wave    | unique  | method                               | no cluster      |
 |---------+---------+--------------------------------------+-----------------|
 | 2019-20 | 51/99   | (region, ward) geo 39 + date 12      |              48 |
 | 2020-21 | 458/488 | (region, ward, EA, seq) 455 + date 3 |              30 |
@@ -1661,11 +1661,23 @@ breaks the 8 residual =(RR, WWW, EE, CCC)= collisions across =DD= (+3).  The
 - =community_prices.v= stays native (the #442 decision); the lossy,
   confidence-tagged link lives only in this crosswalk.
 
-**Remaining (the original #113 usage).**  The quantity/price fallback
-itself --- join =community_prices ⨝ community_cluster_xwalk → cluster v →
-households=, region fallback where =match != 'cluster'= --- is a separate
-consumer step (plausibly a =_FOOD_DERIVED=-style country transform, since
-it is "fill missing =food_prices= from another table").  Not yet wired.
+**Selecting a regional fallback (#2603).**  The value =region= in the
+=match= column means the cluster was unresolved. In 2019-20 two forms
+have a blank =CM_SEC_A.id_01= and zero candidate clusters. Neither
+community has a row in the 3,076 price records in that wave. Keep the
+blanks when joining by wave and community key. Require a recorded code
+before using an unresolved community for a regional comparison.
+
+#+begin_src python
+import lsms_library as ll
+
+x = ll.Feature("community_cluster_xwalk")(["Tanzania"])
+usable = x["match"].eq("region") & x["region"].notna()
+assert x[usable].groupby(level="t").size().to_dict() == {"2019-20": 46, "2020-21": 30}
+#+end_src
+
+Filling missing household food prices from community prices (#113)
+remains a separate proposal. The crosswalk supplies keys only.
 
 *** Community start-time provenance and order sensitivity (2026-12-08, #1045)
 

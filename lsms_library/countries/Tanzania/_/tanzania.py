@@ -2567,19 +2567,19 @@ def link_community_to_cluster(t, cm_a, hh_a, window_days=None):
     ``COMMUNITY_CLUSTER_XWALK_COLUMNS``:
       ``cluster``      -- resolved survey cluster id (== ``sample().v``) where a
                           unique match exists, else <NA>;
-      ``region``       -- region code (always present; the region-level
-                          fallback key for the #113 quantity/price fallback);
-      ``match``        -- ``'cluster'`` (unique) or ``'region'`` (ambiguous or
-                          no surviving household in the ward -> region fallback);
+      ``region``       -- reported region code, missing on two 2019-20 forms.
+      ``match``        -- ``'cluster'`` (unique) or ``'region'`` (unresolved).
+                          For a regional fallback require both
+                          ``match == 'region'`` and a nonmissing region (#2603).
       ``n_candidates`` -- # survey clusters sharing the community's match key
                           (2020-21: region/ward/EA/seq; 2019-20: region/ward).
-                          0 = no household at that key, 1 = uniquely resolved,
-                          >1 = date-disambiguated or fell back to region.
+                          0 = incomplete key or no household at that key,
+                          1 = uniquely resolved, >1 = date used if available.
 
     This is a deliberately lossy, confidence-tagged crosswalk, NOT a clean key
     join (see Tanzania/_/CONTENTS.org #113); it is materialised separately so
-    ``community_prices.v`` stays the native ``interview__key`` and the residual
-    falls back to region.
+    ``community_prices.v`` stays the native ``interview__key``. Neither prices
+    nor missing region codes are imputed here.
     """
     if t not in ('2019-20', '2020-21'):
         raise ValueError(f"community_cluster_xwalk: unsupported wave {t!r}")
