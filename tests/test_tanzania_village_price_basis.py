@@ -139,16 +139,21 @@ def test_no_tanzania_source_screen_or_source_read(monkeypatch):
 @pytest.mark.requires_s3
 def test_every_y5_quote_keeps_its_native_basis_in_country_and_feature():
     """Include ordinary lots, unit payments and differing district bases."""
-    raw = local_tools.get_dataframe(
-        Y5 / "Data" / "cm_sec_f_id.dta", columns=VILLAGE + DISTRICT,
-        convert_categoricals=False, missing_codes=False,
-    )
+    survey = ll.Country("Tanzania")
+    sources = survey[WAVE].sources
+    path = "Data/cm_sec_f_id.dta"
+    checksum = sources.files().set_index("file").at[path, "checksum"]
+    raw = sources.read(path, columns=VILLAGE + DISTRICT, checksum=checksum)
     units = {1: "Kg", 2: "Gram", 3: "Litre", 4: "Millilitre", 5: "Piece"}
-    d = raw.loc[raw.cm_f062.gt(0) & raw.cm_f063.gt(0) & raw.cm_f061.isin(units)]
+    positive = raw.cm_f062.gt(0) & raw.cm_f063.gt(0)
+    d = raw.loc[positive & raw.cm_f061.isin(units)]
     controls = (
+        (positive & ~raw.cm_f061.isin(units)).sum(),
         (d.cm_f061.eq(1) & d.cm_f062.gt(1) & d.cm_f063.gt(1)).sum(),
         (d.cm_f061.eq(1) & d.cm_f062.ge(100) & d.cm_f063.eq(1)).sum(),
         (d.cm_f061.eq(2) & d.cm_f062.gt(1) & d.cm_f063.gt(1)).sum(),
+        (d.cm_f061.eq(2) & d.cm_f064.eq(2) & d.cm_f066.gt(0)
+         & d.cm_f062.eq(d.cm_f065) & d.cm_f063.ne(d.cm_f066)).sum(),
         (d.cm_f061.eq(2) & d.cm_f064.eq(2) & d.cm_f065.gt(0)
          & d.cm_f062.ne(d.cm_f065) & d.cm_f063.eq(d.cm_f066)).sum(),
     )
@@ -157,7 +162,7 @@ def test_every_y5_quote_keeps_its_native_basis_in_country_and_feature():
     source = d.assign(t=WAVE, v=d.interview__key.astype("string").str.strip(),
                       variety=d.item_id.astype("Int64").astype("string"),
                       u=d.cm_f061.map(units)).set_index(key)
-    country = ll.Country("Tanzania").community_prices(waves=[WAVE])
+    country = survey.community_prices(waves=[WAVE])
     pooled = ll.Feature("community_prices")(["Tanzania"], waves=[WAVE])
     sizes = len(pooled), len(country), len(source)
     assert len(set(sizes)) == 1
