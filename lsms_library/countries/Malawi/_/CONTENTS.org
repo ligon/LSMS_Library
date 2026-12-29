@@ -5127,6 +5127,46 @@ In 2010-11 all 12,271 =strata= values agree with =District=. Both come
 from =hh_a01= with 1,149 spelling changes. Treat that geography as a proxy.
 The panel's separate region and residence strata are described above.
 
+** District names across the IHS2 and IHS3 city split (GH #2615, #2619)
+
+Both =sample= and =cluster_features= shorten the IHS2 =sec_a.dta= field
+=dist= through the =district= table in =_/categorical_mapping.org=.
+Its slash labels include the city in each of Blantyre, Lilongwe, Mzimba
+and Zomba. The corresponding cities are Blantyre City, Lilongwe City,
+Mzuzu City and Zomba City. In IHS3 the full-sample cover's =hh_a01=
+names the cities separately. It also supplies =Region= through the
+district lookup in both =2010-11/_/data_info.yml= blocks. The same
+bare district spelling therefore covers a different area in these
+rounds. Keep the IHS2 stratum distinction above and the IHPS 2016
+Lilongwe City spelling documented under #1577.
+
+| Wave    | Clusters under the bare names | Clusters under the city names |
+|---------+-------------------------------+-------------------------------|
+| 2004-05 |          180 including cities |                             0 |
+| 2010-11 |          108 excluding cities |                           108 |
+
+#+begin_src python
+import lsms_library as ll
+
+areas = ll.Feature("cluster_features")(["Malawi"])
+keys = ["country", "t", "Region", "District"]
+by_area = areas.groupby(keys, observed=True, dropna=False).size()
+assert by_area.sum() == len(areas)
+#+end_src
+
+In 2013-14 both tables have complete labels, yet =sample= has 31
+districts and =cluster_features= has 30. The panel keeps the baseline
+EA key. The projection gives priority to households classified as
+stayers (GH #1260), so it need not cover every interview district.
+In mixed waves check =SampleComponent=. The IHPS 2016 cover gives
+baseline Region and District, while the 2013, 2019 and 2024 panels
+report current labels.
+
+The =geography= entries in =_/sampling.yml= also describe changes in
+coverage. IHS4 adds Likoma. IHS6 includes the separate Dzaleka Camp
+frame, accounting for 24 clusters. In 2024-25 the clusters cover IHS6
+alone. Neither addition redefines the earlier city split.
+
 ** Strata
 
 *** Which label reaches =sample().strata= (GH #1577, checked 2026-12-27)

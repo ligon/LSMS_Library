@@ -68,6 +68,70 @@
 Sampling:
 
   '2005-06':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            UNHS region agreed across household covers in a baseline enumeration area
+            (comm). The loader includes the Kampala area in Central.
+          source: 2005-06/Data/GSEC1.dta, region
+          parents: []
+          comparability: first
+          note: >-
+            The later geovariables file supplies points only. Region comes from the baseline
+            cover.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2005-06/_/data_info.yml cluster_features.locating_cover.myvars.Region and
+            _/uganda.py cluster_features.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            UNHS district name on the baseline household cover, agreed within the enumeration
+            area (comm).
+          source: 2005-06/Data/GSEC1.dta, h1aq1
+          parents: []
+          comparability: first
+          note: >-
+            The district comes from the baseline cover even where a later point is attached.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2005-06/_/data_info.yml cluster_features.locating_cover.myvars.District and
+            _/CONTENTS.org, cluster_features is a PROJECTION.
+      sample:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            UNHS household region on the baseline cover. The loader groups the Kampala
+            area with Central in the Central, Eastern, Northern and Western scheme.
+          source: 2005-06/Data/GSEC1.dta, region
+          parents: []
+          comparability: first
+          note: The household region is separate from the urban and rural design strata.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2005-06/_/data_info.yml sample.locating_cover.myvars.Region and
+            tests/test_sample.py, TestUgandaRegionOnSample.
+        District:
+          coverage: complete
+          level: district
+          meaning: UNHS district name from the household's own baseline cover.
+          source: 2005-06/Data/GSEC1.dta, h1aq1
+          parents: []
+          comparability: first
+          note: The field supplies a name in this wave. Later uses of h1aq1 can supply codes.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2005-06/_/data_info.yml sample.locating_cover.myvars.District and _/CONTENTS.org,
+            HH-level District.
     location:
       linkage: borrowed
       source_wave: '2009-10'
@@ -137,6 +201,78 @@ Sampling:
         "Investigate 2005-06 strata vs later sub-regions" is open.
 
   '2009-10':
+    geography:
+      cluster_features:
+        Region:
+          coverage: partial
+          level: region
+          meaning: >-
+            Broad cover region where the households grouped under v agree. Kampala and Central
+            without Kampala both map to Central.
+          source: 2009-10/Data/GSEC1.dta, region
+          parents: []
+          comparability: changed
+          note: >-
+            Households without comm now contribute coordinate bins or singleton keys
+            alongside origin EAs. Coordinates group households but supply no region.
+            Conflicts and members without a cover can leave blanks.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2009-10/_/data_info.yml cluster_features.locating_cover.myvars.Region, derived.v
+            and _/uganda.py cluster_features.
+        District:
+          coverage: partial
+          level: district
+          meaning: >-
+            District code as of 2009/10, served as digits where the recorded household codes
+            agree within the cluster.
+          source: 2009-10/Data/GSEC1.dta, h1aq1
+          parents: []
+          comparability: changed
+          note: >-
+            The baseline supplied names. Origin EAs, location bins and singletons can lack an
+            agreed code. Matching digits in 2013-14 provide no boundary crosswalk.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2009-10/_/data_info.yml cluster_features.locating_cover.myvars.District,
+            2009-10/_/mapping.py District and _/CONTENTS.org, HH-level District.
+      sample:
+        Region:
+          coverage: partial
+          level: region
+          meaning: >-
+            UNPS household region from the interview cover. Kampala and Central without
+            Kampala map to the broad Central region.
+          source: 2009-10/Data/GSEC1.dta, region
+          parents: []
+          comparability: same-definition
+          note: >-
+            A missing comm does not prevent a cover label. Members found only through AGSEC3B
+            or GSEC12 lack this cover.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2009-10/_/data_info.yml sample.locating_cover.myvars.Region, locating_frame and
+            _/CONTENTS.org, What unlocated- means.
+        District:
+          coverage: partial
+          level: district
+          meaning: >-
+            Household district code as of 2009/10, kept as a digit string without a name
+            lookup.
+          source: 2009-10/Data/GSEC1.dta, h1aq1
+          parents: []
+          comparability: changed
+          note: >-
+            The baseline used names. Blank cover answers and households found only through
+            AGSEC3B or GSEC12 have no code.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2009-10/_/data_info.yml sample.locating_cover.myvars.District,
+            2009-10/_/mapping.py District and _/CONTENTS.org, HH-level District.
     location:
       linkage: same-wave
       source_wave: '2009-10'
@@ -245,6 +381,78 @@ Sampling:
         `strata`"): check before nesting PSUs in strata.
 
   '2010-11':
+    geography:
+      cluster_features:
+        Region:
+          coverage: partial
+          level: region
+          meaning: >-
+            Broad region from household reports grouped by origin EA. Kampala maps to Central.
+            Disagreement blanks this field independently of District.
+          source: 2010-11/Data/GSEC1.dta, region
+          parents: []
+          comparability: changed
+          note: >-
+            All clusters now use comm, ending the mix with coordinate bins.
+            EAs with conflicts in every attribute drop out of the served table.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2010-11/_/data_info.yml cluster_features.locating_cover.myvars.Region and
+            _/CONTENTS.org, cluster_features is a PROJECTION.
+        District:
+          coverage: partial
+          level: district
+          meaning: >-
+            District name at the 2010/11 interview under the August 2010 list, retained where
+            nonblank household reports agree within the origin EA.
+          source: 2010-11/Data/GSEC1.dta, h1aq1
+          parents: unknown
+          comparability: changed
+          note: >-
+            Names replace the 2009-10 codes. Region can be blank independently. Household
+            conflicts alone do not establish nesting after projection.
+          source_type: derived-from-data
+          confidence: medium
+          locator: >-
+            2010-11/_/data_info.yml cluster_features.locating_cover.myvars.District,
+            _/uganda.py cluster_features and _/CONTENTS.org, HH-level District (2010-11 BID p.
+            4).
+      sample:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Household cover region with Kampala included in Central. The region is recorded
+            separately from h1aq1.
+          source: 2010-11/Data/GSEC1.dta, region
+          parents: []
+          comparability: same-definition
+          note: >-
+            All households have a region here. Members of an origin EA can report different
+            regions.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2010-11/_/data_info.yml sample.locating_cover.myvars.Region and _/CONTENTS.org,
+            HH-level Region.
+        District:
+          coverage: partial
+          level: district
+          meaning: >-
+            Household district name as in 2010/11, recorded against the August 2010 list for
+            the interview location.
+          source: 2010-11/Data/GSEC1.dta, h1aq1
+          parents: [Region]
+          comparability: changed
+          note: >-
+            Names replace the 2009-10 codes. Buvuma and Katakwi each occur under Central and
+            Eastern. Retain the reported Region and leave blank district answers missing.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2010-11/_/data_info.yml sample.locating_cover.myvars.District and Region,
+            _/CONTENTS.org, HH-level District (2010-11 BID p. 4) and GH #2609.
     location:
       linkage: same-wave
       source_wave: '2010-11'
@@ -340,6 +548,80 @@ Sampling:
         "`ea` does not nest in `strata`"): check before nesting PSUs in strata.
 
   '2011-12':
+    geography:
+      cluster_features:
+        Region:
+          coverage: partial
+          level: region
+          meaning: >-
+            Broad household cover region projected by agreement within the origin EA. This
+            field is separate from the subregion in strata.
+          source: 2011-12/Data/GSEC1.dta, region
+          parents: []
+          comparability: same-definition
+          note: >-
+            Conflicts blank Region. Membership-only AGSEC1 households also have singleton rows
+            without a region.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2011-12/_/data_info.yml cluster_features.locating_cover.myvars.Region,
+            locating_frame and _/uganda.py cluster_features.
+        District:
+          coverage: partial
+          level: district
+          meaning: >-
+            District name agreed within the origin EA after case folding. The field label
+            gives no reference year and the recorded names can lag moves.
+          source: 2011-12/Data/GSEC1.dta, h1aq1
+          parents: unknown
+          comparability: unknown
+          note: >-
+            Region can be missing independently. Household conflicts need not survive
+            projection. Disagreement, absent reports and AGSEC1-only membership leave gaps.
+          source_type: derived-from-data
+          confidence: medium
+          locator: >-
+            2011-12/_/data_info.yml cluster_features.locating_cover.myvars.District,
+            2011-12/_/mapping.py District and _/CONTENTS.org, HH-level District (2011-12 BID
+            p. 8).
+      sample:
+        Region:
+          coverage: partial
+          level: region
+          meaning: >-
+            Household region on the UNPS cover, recorded separately from both district and the
+            subregion used in strata.
+          source: 2011-12/Data/GSEC1.dta, region
+          parents: []
+          comparability: same-definition
+          note: >-
+            AGSEC1 adds members without a household cover. They have no recorded region here.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2011-12/_/data_info.yml sample.locating_cover.myvars.Region, locating_ag and
+            _/CONTENTS.org, What unlocated- means.
+        District:
+          coverage: partial
+          level: district
+          meaning: >-
+            Household district name with case folded. Section 1A was distributed before
+            fieldwork and linked names suggest carry-forward from 2010-11. The reference date
+            is uncertain.
+          source: 2011-12/Data/GSEC1.dta, h1aq1
+          parents: [Region]
+          comparability: unknown
+          note: >-
+            Kibaale and Masindi each occur under Central and Western. Retain the reported
+            Region. It is missing for AGSEC1-only households, who also lack District. Cover
+            answers can be blank.
+          source_type: derived-from-data
+          confidence: medium
+          locator: >-
+            2011-12/_/data_info.yml sample.locating_cover.myvars.District and Region,
+            2011-12/_/mapping.py District and _/CONTENTS.org, HH-level District (2011-12 BID
+            p. 8) and GH #2609.
     location:
       linkage: same-wave
       source_wave: '2011-12'
@@ -422,6 +704,74 @@ Sampling:
         those households. Existing spelling folds do not change the source.
 
   '2013-14':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Broad household cover region agreed within the recorded parish (h1aq4a) or
+            retained on a singleton with a missing parish key.
+          source: 2013-14/Data/GSEC1.dta, region
+          parents: []
+          comparability: changed
+          note: >-
+            The projection shifts from origin EAs to parishes. The design EA remains separate.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2013-14/_/data_info.yml cluster_features.locating_cover.myvars.Region, _/uganda.py
+            cluster_features and _/CONTENTS.org, What unlocated- means.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            District of residence in 2013/14, served as a code string by agreement within
+            parish or on a singleton.
+          source: 2013-14/Data/GSEC1.dta, h1aq1a
+          parents: []
+          comparability: changed
+          note: >-
+            Residence codes replace names and the grouping shifts to parish. Overlap with
+            2009-10 codes cannot establish the same district boundaries.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2013-14/_/data_info.yml cluster_features.locating_cover.myvars.District,
+            _/uganda.py District and _/CONTENTS.org, HH-level District.
+      sample:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Broad region from the household cover, separate from the recorded subregion and
+            the design EA.
+          source: 2013-14/Data/GSEC1.dta, region
+          parents: []
+          comparability: same-definition
+          note: A missing parish key does not prevent a household from having a cover region.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2013-14/_/data_info.yml sample.locating_cover.myvars.Region and _/CONTENTS.org,
+            What unlocated- means.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            Household district of residence in 2013/14. The h1aq1a code is served as a
+            digit string.
+          source: 2013-14/Data/GSEC1.dta, h1aq1a
+          parents: []
+          comparability: changed
+          note: >-
+            Residence codes replace the undated names. The code remains available even without
+            a parish key. A match to earlier district codes does not establish continuity.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2013-14/_/data_info.yml sample.locating_cover.myvars.District, _/uganda.py
+            District and _/CONTENTS.org, HH-level District.
     location:
       linkage: same-wave
       source_wave: '2013-14'
@@ -531,6 +881,78 @@ Sampling:
         one served label. The tag does not attest a design stratum.
 
   '2015-16':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Broad cover region agreed within parish_code. The household cover takes priority
+            and the agriculture cover supplies households absent from it.
+          source: 2015-16/Data/gsec1.dta, region and 2015-16/Data/AGSEC1.dta, region
+          parents: []
+          comparability: same-definition
+          note: >-
+            Both covers contribute geography. The grouping remains the parish even where the
+            sampling EA differs.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2015-16/_/data_info.yml cluster_features.locating_cover and locating_ag,
+            _/uganda.py _adopt_alternate_cover and cluster_features.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            Interview district from the household cover or district from the agriculture cover
+            for households it alone records. Parish agreement retains names and an unlabelled
+            numeric code.
+          source: 2015-16/Data/gsec1.dta, district and 2015-16/Data/AGSEC1.dta, district
+          parents: []
+          comparability: changed
+          note: >-
+            The previous wave supplied residence codes. The remaining digit string among names
+            is preserved without a district lookup.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2015-16/_/data_info.yml cluster_features.locating_cover and locating_ag,
+            _/uganda.py _adopt_alternate_cover and _/CONTENTS.org, HH-level District.
+      sample:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Household region from the main cover or the agriculture cover for households
+            outside the main cover.
+          source: 2015-16/Data/gsec1.dta, region and 2015-16/Data/AGSEC1.dta, region
+          parents: []
+          comparability: same-definition
+          note: >-
+            The alternate source extends coverage. It cannot replace a missing answer on the
+            primary cover.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2015-16/_/data_info.yml sample.locating_cover and locating_ag and _/uganda.py
+            _adopt_alternate_cover.
+        District:
+          coverage: complete
+          level: district
+          meaning: >-
+            District where the household was interviewed on the main cover, or the agriculture
+            cover district for households recorded only there.
+          source: 2015-16/Data/gsec1.dta, district and 2015-16/Data/AGSEC1.dta, district
+          parents: []
+          comparability: changed
+          note: >-
+            Names replace the earlier residence codes. An unlabelled numeric code
+            remains among the names. Its district is unresolved.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2015-16/_/data_info.yml sample.locating_cover and locating_ag, _/uganda.py
+            _adopt_alternate_cover and _/CONTENTS.org, HH-level District.
     location:
       linkage: same-wave
       source_wave: '2015-16'
@@ -609,6 +1031,73 @@ Sampling:
         stratum.
 
   '2018-19':
+    geography:
+      cluster_features:
+        Region:
+          coverage: partial
+          level: region
+          meaning: Broad cover region agreed within the district and parish name pair.
+          source: 2018-19/Data/GSEC1.dta, region
+          parents: []
+          comparability: same-definition
+          note: >-
+            Names now identify parishes in place of parish codes. AGSEC1-only members have
+            singleton keys without a region.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml cluster_features.locating_cover.myvars.Region,
+            locating_frame and 2018-19/_/mapping.py v.
+        District:
+          coverage: partial
+          level: district
+          meaning: >-
+            District name from the recorded distirct_name field. It also qualifies parish_name
+            in the cluster key, making agreement partly mechanical.
+          source: 2018-19/Data/GSEC1.dta, distirct_name
+          parents: []
+          comparability: unknown
+          note: >-
+            AGSEC1-only members have no district here. The cover distinguishes Bugweri and
+            Bugiri. The unused districts table cannot establish a cross-wave mapping.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml cluster_features.locating_cover.myvars.District,
+            2018-19/_/mapping.py v and _/CONTENTS.org, HH-level District.
+      sample:
+        Region:
+          coverage: partial
+          level: region
+          meaning: >-
+            Broad region on the household cover, distinct from subreg and independent of the
+            inherited design EA.
+          source: 2018-19/Data/GSEC1.dta, region
+          parents: []
+          comparability: same-definition
+          note: AGSEC1 extends membership without supplying a region in this wave.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml sample.locating_cover.myvars.Region, locating_ag and
+            _/CONTENTS.org, What unlocated- means.
+        District:
+          coverage: partial
+          level: district
+          meaning: >-
+            Household district name as recorded in distirct_name. The same field qualifies the
+            parish name.
+          source: 2018-19/Data/GSEC1.dta, distirct_name
+          parents: []
+          comparability: unknown
+          note: >-
+            AGSEC1-only members lack this label. Bugweri and Bugiri remain distinct. Case
+            alignment cannot resolve spelling differences or district splits.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml sample.locating_cover.myvars.District and _/CONTENTS.org,
+            HH-level District.
     location:
       linkage: same-wave
       source_wave: '2018-19'
@@ -708,6 +1197,76 @@ Sampling:
         origin EA. AGSEC1 extends membership only and does not supply subreg.
 
   '2019-20':
+    geography:
+      cluster_features:
+        Region:
+          coverage: partial
+          level: region
+          meaning: >-
+            Broad household cover region projected by agreement within the district and parish
+            pair. It is read independently of the district aliases.
+          source: 2019-20/Data/HH/gsec1.dta, region
+          parents: []
+          comparability: same-definition
+          note: >-
+            Cover region gaps remain. The absence of released coordinates does not remove the
+            recorded region.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2019-20/_/data_info.yml cluster_features.locating_cover.myvars.Region and
+            _/uganda.py cluster_features.
+        District:
+          coverage: partial
+          level: district
+          meaning: >-
+            Cover district name resolved together with parish s1aq04a. The district in the
+            composite cluster key uses the same pair-specific aliases.
+          source: 2019-20/Data/HH/gsec1.dta, district, s1aq04a
+          parents: []
+          comparability: changed
+          note: >-
+            This wave reconciles selected parent and successor district reports within
+            parishes, including the Kassanda split. A missing pair cannot supply District.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2019-20/_/data_info.yml cluster_features.locating_cover.myvars.District and
+            2019-20/_/mapping.py _V_ALIASES and District.
+      sample:
+        Region:
+          coverage: partial
+          level: region
+          meaning: >-
+            Household region on the interview cover. The inherited design EA and the subregion
+            in strata are independent fields.
+          source: 2019-20/Data/HH/gsec1.dta, region
+          parents: []
+          comparability: same-definition
+          note: Blank region answers remain missing. The cover can still supply a district.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2019-20/_/data_info.yml sample.locating_cover.myvars.Region and _/CONTENTS.org,
+            HH-level District.
+        District:
+          coverage: partial
+          level: district
+          meaning: >-
+            Household district name with parish-specific corrections using s1aq04a. Both
+            fields must be present.
+          source: 2019-20/Data/HH/gsec1.dta, district, s1aq04a
+          parents: []
+          comparability: changed
+          note: >-
+            The earlier wave read the district alone. This wave also resolves parent and
+            successor district names for particular parishes, including the Kassanda split.
+            Other spellings remain.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2019-20/_/data_info.yml sample.locating_cover.myvars.District and
+            2019-20/_/mapping.py _district_parish and _V_ALIASES.
     location:
       linkage: absent
       source_type: derived-from-data

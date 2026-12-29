@@ -796,6 +796,53 @@ Separately, =_add_market_index='s existing fallback is not "own label": 90 house
 2011-12, 81 of them =wave= 3, take an agreeing origin EA's label and hold 12.4% of that
 wave's weight, and 22 of the 60 with GPS are over 5 km from their EA-mates.
 
+*** Grouping the reported districts and regions (GH #2609, #2619)
+
+In =sample()= the same district name can occur in two regions in one
+wave. The cover comparison in #2609 finds 75 households across the
+following district and region combinations.
+
+| Wave    | District names   | Regions reported for each name |
+|---------+------------------+--------------------------------|
+| 2010-11 | Buvuma, Katakwi  | Central and Eastern            |
+| 2011-12 | Kibaale, Masindi | Central and Western            |
+
+Both waves read =region= and =h1aq1= on the same =GSEC1.dta= household
+cover (=sample.locating_cover= in each =_/data_info.yml=). The 2010-11
+Kampala fold affects Region. The 2011-12 case fold affects District.
+The pairs persist in the cover comparison after these naming rules,
+before the market fallback or any projection to the origin EA. The
+2010-11 interview reference and evidence of carry-forward in 2011-12
+above qualify the dates. Neither establishes why a particular answer
+differs. Keep both recorded fields. A majority rule would discard a
+reported pairing.
+
+#+begin_src python
+import lsms_library as ll
+
+hh = ll.Feature("sample")(["Uganda"])
+keys = ["country", "t", "Region", "District"]
+groups = hh.groupby(keys, observed=True, dropna=False).size()
+assert groups.sum() == len(hh)
+# Count distinct recorded parents separately so a blank is not a second region.
+parents = hh.groupby(["country", "t", "District"], observed=True)["Region"].nunique()
+conflicts = parents[parents.gt(1)]
+#+end_src
+
+The =geography= entries in =_/sampling.yml= describe each table before
+market assignment. The #2619 recount finds 130 missing household regions
+and 323 missing household districts. The #1441 figures of 129 and 216
+above are for =m= after the cluster fallback. This difference accounts
+for one region and 107 districts. The decision to leave missing answers
+alone stands. In =cluster_features= the projection checks agreement
+separately for each column, so the household pairs need separate
+verification at cluster level.
+
+The numeric districts of 2009-10 and 2013-14 have different reference
+periods. In 2015-16 even the name field retains the unlabelled code 229
+(=uganda.py=, =_adopt_alternate_cover=). Case alignment supplies no
+crosswalk.
+
 ** Rotating panel and refreshment sample
 
 Beginning in 2013-14, one-third of the original sample is refreshed
