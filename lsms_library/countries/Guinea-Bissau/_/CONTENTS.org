@@ -609,6 +609,17 @@ Latitude/Longitude are NaN for 11 of the 450 grappes -- the 5 grappes absent
 from =grappe_gps_gnb2018.dta= altogether, plus 6 that are present but null.
 A geo-coverage gap in the released file, independent of the projection above.
 
+** Region coverage across the two covers (GH #2619)
+
+Each wave gets =cluster_features.Region= from its own household
+=s00q01=, including the urban autonomous sector of Bissau (SAB).
+The 2018-19 gaps above concern the point alone. In 2021-22 the cover
+supplies a different kind of point, while the region labels agree on
+revisited clusters after the spelling changes recorded under #1697.
+The region is also part of the composite stratum (#1575). Neither
+wave serves a separate =sample.Region= or a =District= on either
+table. See =_/sampling.yml= under =geography=.
+
 * 2026-09-10 -- the plot axis is now spelled =plot_id=, not =plot=
 
 @ligon's decision: =plot_id= is the canonical plot-axis level name EVERYWHERE.

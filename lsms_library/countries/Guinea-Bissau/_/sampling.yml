@@ -17,6 +17,34 @@
 Sampling:
 
   '2018-19':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            EHCVM household cover region of the grappe, including the
+            autonomous sector of Bissau (SAB) at the same reporting level.
+          source: 2018-19/Data/s00_me_gnb2018.dta, s00q01 by grappe
+          parents: []
+          comparability: first
+          note: >-
+            SAB is urban only. Preferred spellings standardise case and
+            punctuation in the cover labels. Gaps in community
+            coordinates do not remove the cover region.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml cluster_features.df_main and
+            _/categorical_mapping.org Region. See _/CONTENTS.org on SAB
+            (DDI p. 4) and the many-to-one projection (#323).
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml cluster_features.df_main and df_geo
+            and _/data_scheme.yml cluster_features omit District.
     served_strata:
       holds: constructed
       derivation: 'Guinea-Bissau::sample::region-milieu-stratum'
@@ -28,6 +56,34 @@ Sampling:
         urban-only (own 2018 DDI p.4; registry entry).
 
   '2021-22':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            EHCVM follow-up cover region of the grappe, including the
+            urban autonomous sector of Bissau (SAB).
+          source: 2021-22/Data/s00_me_gnb2021.dta, s00q01 by grappe
+          parents: []
+          comparability: same-definition
+          note: >-
+            The Region table resolves changes in accents and punctuation.
+            The revisited grappes retain their regions even though the
+            source of the cluster point changes.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2021-22/_/data_info.yml and 2021-22/_/mapping.py cluster_features,
+            _/categorical_mapping.org Region and _/CONTENTS.org “2021-22
+            wired” (#1697), Regions and cluster_features.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2021-22/_/data_info.yml cluster_features.myvars and
+            _/data_scheme.yml cluster_features omit District.
     served_strata:
       holds: constructed
       derivation: 'Guinea-Bissau::sample::region-milieu-stratum'

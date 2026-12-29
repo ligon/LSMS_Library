@@ -1,0 +1,16 @@
+absent_columns:
+  - table: cluster_features
+    waves: ['1985-86', '1986-87', '1987-88', '1988-89']
+    columns: [Latitude, Longitude]
+    status: not-asked
+    evidence: >-
+      World Bank CILSS catalogues 83, 84, 85 and 82. Section 0A on page 2
+      of cot24A_V2.pdf, cot23_V2.pdf, cot25A_V2.pdf and cot30A_V2.pdf
+      asks for the cluster and address. The village schedules cot17.pdf
+      and cot08.pdf, the community codebook and COMM85.DCT through
+      COMM88.DCT contain no coordinate question. See CotedIvoire/_/CONTENTS.org
+      on GH #592 and #2631 for the limits of the instrument review.
+    reason: >-
+      The four early surveys identify areas by name or number and ask about
+      distances. They do not collect a location as a latitude and longitude
+      pair in the reviewed instruments. The later EHCVM waves supply points.

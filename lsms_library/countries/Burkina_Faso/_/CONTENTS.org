@@ -3092,6 +3092,21 @@ Cache: the wave =data_info.yml= is a build input -- all 24 Burkina country
 hashes and the 24 2021-22 wave hashes move; 2014 / 2018-19 wave hashes do not.
 Pinned by =tests/test_burkina_faso_cs_cluster_features.py=.
 
+** Regional codes, province reports and cluster points (GH #2619)
+
+The =geography= records in =_/sampling.yml= follow the labels on the
+household files. EMC takes =region= and =province= from first-passage
+housing, with the province rule under #1060 below. Both EHCVM editions
+take =s00q01= and =s00q02= from their own covers. The numeric region
+code can change meaning across editions (see “Labels, never codes”
+under #812). The spelling tables preserve the province disagreements on
+revisited clusters recorded under #1059.
+
+In 2021-22 the panel and cross-section both contribute region and
+province. Only the panel can inherit a point from 2018-19. Requiring
+coordinates would therefore remove the entire cross-section from a
+geographic tabulation. Neither geographic label is a column of =sample=.
+
 * 2026-11-03 -- 2021-22 =interview_date= reads the cross-section cover too (GH #1276)
 
 =interview_date= read only the panel cover, so the 7,176 cross-section

@@ -74,8 +74,9 @@ that supplies `v`, can surface first.
 
 With `LSMS_READ_STRICT=1`,
 `ll.Country("CotedIvoire").cluster_features(waves=["1985-86"])`
-raises `NullReadError`. The released files lack coordinates and it is
-unclear whether the survey asked for them.
+returns 100 clusters with both coordinate columns blank. The four
+1985–89 CILSS rounds asked for addresses and cluster identifiers.
+The reviewed instruments contain no coordinate question.
 `ll.Country("Uganda").cluster_features(waves=["2019-20"])`
 returns both coordinate columns with missing values. The questionnaire
 asked for coordinates and the release omitted them. Malawi's 2024–25

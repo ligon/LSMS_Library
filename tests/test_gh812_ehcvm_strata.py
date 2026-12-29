@@ -277,6 +277,8 @@ class TestARefusalIsNotSwallowed:
         frames = {
             folder + "ECVMA2014welfare_T1c.dta": pd.DataFrame(
                 {"GRAPPE": [2], "MENAGE": [1], "EXTENSION": [0], "hhweight": [9.0], "urbrur": ["Rural"]}),
+            folder + "ECVMA2_MS00P1.dta": pd.DataFrame(
+                {"GRAPPE": [2], "MENAGE": [1], "EXTENSION": [0], "MS00Q10": ["Dosso"], "MS00Q11": ["Gaya"]}),
             folder + "ECVMA2014_P1P2_Conso.dta": pd.DataFrame(
                 {"GRAPPE": [2, 2], "strate": ["Niamey", "Dosso urbain"]}),
         }
@@ -435,7 +437,11 @@ class TestTheFrameAgrees:
         cf["t"] = cf["t"].astype(str)
         rows = served[country]
         rows = rows[rows["t"].isin(EHCVM_WAVES)].drop_duplicates(["t", "v"])
-        joined = rows.merge(cf[["t", "v", "Region"]], on=["t", "v"], how="left")
+        # Some samples also carry a household Region, e.g. Niger (GH #2626).
+        # Test the stratum against the cluster projection in every country.
+        joined = rows[["t", "v", "strata"]].merge(
+            cf[["t", "v", "Region"]], on=["t", "v"], how="left", validate="one_to_one"
+        )
         region = joined["strata"].str.rsplit(" ", n=1).str[0]
         assert (region == joined["Region"].astype("string")).all()
 

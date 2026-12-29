@@ -39,6 +39,47 @@
 Sampling:
 
   '2011-12':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            ECVM/A first-passage region of the sampling grappe, with
+            Niamey represented at regional level.
+          source: >-
+            2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmasection00_p1.dta,
+            ms00q10 by grappe
+          parents: []
+          comparability: first
+          note: The sampling frame excludes certain strata in Arlit, Agadez.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2011-12/_/data_info.yml cluster_features.df_main,
+            _/categorical_mapping.org Region and _/CONTENTS.org on
+            the ECVM/A frame (2011 DDI p. 3).
+        District:
+          coverage: complete
+          level: department
+          meaning: >-
+            ECVM/A département on the first-passage household cover.
+            All household covers within each sampling grappe agree.
+          source: >-
+            2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmasection00_p1.dta,
+            ms00q11 by grappe
+          parents: unknown
+          comparability: first
+          note: >-
+            Use Region with the full department name. The 35 departments
+            differ from the 25 occupied strata. The sample reads strate
+            from the separate English household file.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2011-12/_/data_info.yml cluster_features.df_main and sample.
+            See _/CONTENTS.org on the first cover (#2596) and the recorded
+            strata versus BID Table 4 (#812).
     location:
       linkage: same-wave
       source_wave: '2011-12'
@@ -66,6 +107,80 @@ Sampling:
         ECVMA label, so the label is served as recorded.
 
   '2014-15':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            ECVM/A follow-up region from a selected first-passage
+            household cover row per original sampling grappe.
+          source: >-
+            2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS00P1.dta,
+            MS00Q10 by GRAPPE
+          parents: []
+          comparability: same-definition
+          note: >-
+            The Region table shortens the urban community name for Niamey.
+            The served regions agree with 2011-12. Movers and split-offs
+            keep the original grappe even when cover regions differ.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2014-15/_/data_info.yml cluster_features.myvars,
+            _/categorical_mapping.org Region, the 2014-15 panel comparison
+            in _/sampling.yml and lsms_library/country.py most_complete_row.
+        District:
+          coverage: complete
+          level: department
+          meaning: >-
+            ECVM/A département label on the most complete first-passage
+            household cover row for the original GRAPPE. Input order
+            breaks ties. Household reports within a grappe can differ.
+          source: >-
+            2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS00P1.dta,
+            MS00Q11 by GRAPPE
+          parents: unknown
+          comparability: same-definition
+          note: >-
+            Both ECVM/A covers ask for the department in question 11.
+            The selected labels agree for all 270 clusters. Four households
+            have different interview departments. Use Region for grouping
+            until national uniqueness is established.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2014-15/_/data_info.yml cluster_features.myvars,
+            lsms_library/country.py _collapse_to_cluster_grain and most_complete_row.
+            See _/CONTENTS.org on the ECVM/A boundary (#1247) and
+            the cover comparison (#2616).
+      sample:
+        Region:
+          coverage: complete
+          level: region
+          meaning: Region of the household's first interview in this wave.
+          source: >-
+            2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS00P1.dta,
+            MS00Q10 by GRAPPE, MENAGE and EXTENSION
+          parents: []
+          comparability: first
+          note: Two households differ from the region selected for the original sampling cluster.
+          source_type: derived-from-data
+          confidence: high
+          locator: '2014-15/_/data_info.yml sample.df_welfare and _/CONTENTS.org on GH #2626.'
+        District:
+          coverage: complete
+          level: department
+          meaning: Département of the household's first interview in this wave.
+          source: >-
+            2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS00P1.dta,
+            MS00Q11 by GRAPPE, MENAGE and EXTENSION
+          parents: unknown
+          comparability: first
+          note: Four households differ from the department selected for the original cluster.
+          source_type: derived-from-data
+          confidence: high
+          locator: '2014-15/_/data_info.yml sample.df_welfare and _/CONTENTS.org on GH #2626.'
     location:
       linkage: absent
       source_type: derived-from-data
@@ -120,6 +235,48 @@ Sampling:
         CONTENTS.org under "2014-15 -- ECVM/A 2014".
 
   '2018-19':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative région of the EHCVM grappe from the household
+            cover, including Niamey at regional level.
+          source: 2018-19/Data/s00_me_ner2018.dta, s00q01 by grappe
+          parents: []
+          comparability: same-definition
+          note: >-
+            The Region table restores case and accents. EHCVM drew its
+            own clusters and reused ECVM/A serials. The earlier Arlit
+            exclusion is neither confirmed nor lifted in this documentation.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml cluster_features.df_main,
+            _/categorical_mapping.org Region and _/CONTENTS.org on
+            the INS report (p. 25, #1577), exclusions and serial reuse (#1247).
+        District:
+          coverage: complete
+          level: department or city
+          meaning: >-
+            EHCVM household cover département classification for the
+            grappe. Ville de labels distinguish cities from departments
+            even when they share a name.
+          source: 2018-19/Data/s00_me_ner2018.dta, s00q02 by grappe
+          parents: unknown
+          comparability: changed
+          note: >-
+            The EHCVM classification separates cities and expands the
+            department list relative to ECVM/A. Group by Region and
+            the full label, including the city prefix. National uniqueness
+            and a boundary crosswalk to 2014-15 are unverified.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml cluster_features.df_main,
+            _/categorical_mapping.org District (VILLE DE entries) and
+            _/CONTENTS.org on the programme change (#2616).
     location:
       linkage: same-wave
       source_wave: '2018-19'
@@ -192,6 +349,48 @@ Sampling:
       locator: 'measured 2026-10-23 through Country("Niger").sample() and .cluster_features() on a cold build at development 9a0ed5f3c (coordinates as served: 2011-12 NER_EA_Offsets.dta, 2018-19 grappe_gps_ner2018.dta); draw: 2018-19 DDI (microdata-4296), "Sampling" > "SAMPLING PROCEDURE", PDF p. 4 (quoted in CONTENTS.org, "2018-19 -- EHCVM 2018/19"); no linkage: Niger/_/panel_ids.py docstring'
 
   '2021-22':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative région of the grappe on the EHCVM follow-up
+            household cover, including revisited and newly drawn clusters.
+          source: 2021-22/Data/s00_me_ner2021.dta, s00q01 by grappe
+          parents: []
+          comparability: same-definition
+          note: >-
+            The Region table resolves spelling changes for Agadez and
+            Tillabéri. Revisited clusters retain their regions. The INS
+            reports fieldwork exclusions in Bosso (Diffa) and Banibangou
+            (Tillabéri).
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2021-22/_/data_info.yml cluster_features.myvars,
+            _/categorical_mapping.org Region and _/CONTENTS.org on
+            shared clusters (#1247) and INS §1.3.3 (p. 14, #1134).
+        District:
+          coverage: complete
+          level: department or city
+          meaning: >-
+            EHCVM follow-up département classification from the household
+            cover. Ville de remains part of each separate city label.
+          source: 2021-22/Data/s00_me_ner2021.dta, s00q02 by grappe
+          parents: unknown
+          comparability: same-definition
+          note: >-
+            Revisited clusters keep their 2018-19 labels. Fewer distinct
+            labels occur overall. The INS distinguishes the exclusions of
+            Bosso and Banibangou from non-interview. Retain Region because
+            national uniqueness of labels is unverified.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2021-22/_/data_info.yml cluster_features.myvars,
+            _/categorical_mapping.org District and _/CONTENTS.org on
+            the EHCVM comparison (#1247, #2616) and exclusions (#1134).
     location:
       linkage: same-wave
       source_wave: '2021-22'
