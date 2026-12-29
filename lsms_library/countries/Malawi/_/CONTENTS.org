@@ -5182,6 +5182,46 @@ In 2010-11 all 12,271 =strata= values agree with =District=. Both come
 from =hh_a01= with 1,149 spelling changes. Treat that geography as a proxy.
 The panel's separate region and residence strata are described above.
 
+** District names across the IHS2 and IHS3 city split (GH #2615, #2619)
+
+Both =sample= and =cluster_features= shorten the IHS2 =sec_a.dta= field
+=dist= through the =district= table in =_/categorical_mapping.org=.
+Its slash labels include the city in each of Blantyre, Lilongwe, Mzimba
+and Zomba. The corresponding cities are Blantyre City, Lilongwe City,
+Mzuzu City and Zomba City. In IHS3 the full-sample cover's =hh_a01=
+names the cities separately. It also supplies =Region= through the
+district lookup in both =2010-11/_/data_info.yml= blocks. The same
+bare district spelling therefore covers a different area in these
+rounds. Keep the IHS2 stratum distinction above and the IHPS 2016
+Lilongwe City spelling documented under #1577.
+
+| Wave    | Clusters under the bare names | Clusters under the city names |
+|---------+-------------------------------+-------------------------------|
+| 2004-05 |          180 including cities |                             0 |
+| 2010-11 |          108 excluding cities |                           108 |
+
+#+begin_src python
+import lsms_library as ll
+
+areas = ll.Feature("cluster_features")(["Malawi"])
+keys = ["country", "t", "Region", "District"]
+by_area = areas.groupby(keys, observed=True, dropna=False).size()
+assert by_area.sum() == len(areas)
+#+end_src
+
+In 2013-14 both tables have complete labels, yet =sample= has 31
+districts and =cluster_features= has 30. The panel keeps the baseline
+EA key. The projection gives priority to households classified as
+stayers (GH #1260), so it need not cover every interview district.
+In mixed waves check =SampleComponent=. The IHPS 2016 cover gives
+baseline Region and District, while the 2013, 2019 and 2024 panels
+report current labels.
+
+The =geography= entries in =_/sampling.yml= also describe changes in
+coverage. IHS4 adds Likoma. IHS6 includes the separate Dzaleka Camp
+frame, accounting for 24 clusters. In 2024-25 the clusters cover IHS6
+alone. Neither addition redefines the earlier city split.
+
 ** Strata
 
 *** Which label reaches =sample().strata= (GH #1577, checked 2026-12-27)
@@ -5740,6 +5780,44 @@ Development (=8a8278a2a=) -> this change, cold:
   so the IHS5 cross-sectional =i= was the bare 12-digit =case_id=.  =df_main=
   and =df_geo= spelled it identically, so the join was exact, and panel ids
   (=NNNN-NNN=) could not collide with it.  Both now spell =mapping: cs_i=.
+
+*** Staff-code warnings on the 2016-17 and 2019-20 covers (GH #2629)
+
+The =RuntimeWarning= “Issue with categorical mapping” on a cold
+=cluster_features= read of these covers concerns supervisor and
+enumerator codes. The panel fields are =hh_a22=, =hh_a23=, =hh_a37= and
+=hh_a40=. The cross-sections have the first two. Each missing dictionary
+was referenced by its field's own name. Paths below start in the wave's
+=Data/= directory.
+
+| Wave    | Cover                               |   Rows | Staff value-label sets               |
+|---------+-------------------------------------+--------+--------------------------------------|
+| 2016-17 | =Panel/hh_mod_a_filt_16.dta=        |  2,508 | All four referenced, all four absent |
+| 2016-17 | =Cross_Sectional/hh_mod_a_filt.dta= | 12,447 | Neither field references a set       |
+| 2019-20 | =Panel/hh_mod_a_filt_19.dta=        |  3,178 | All four referenced, all four absent |
+| 2019-20 | =Cross_Sectional/hh_mod_a_filt.dta= | 11,434 | Both referenced, both absent         |
+
+On all four covers the numeric staff answers and missing positions agree
+row for row with categorical conversion on and off. On these files,
+=get_dataframe= calls =from_dta= on the whole file before selecting
+=columns= (GH #2030). Even a geography-only projection can warn. The warning
+names the field and omits the source and wave. It remains enabled.
+
+With pandas 3.0.6 and the warning filter set to =always=, the cold
+=Feature('cluster_features')(['Malawi'])= returned 4,042 rows across six
+waves and ten such warnings (3, 3, 2, 2 in field order). A warm cache hit
+gave no staff warning. The “18 categorical warning records” elsewhere in
+these notes were measured on =sample=.
+
+The cluster key comes from =ea_id= (prefixed on the cross-section).
+=region=, =district= and =reside= supply =Region=, =District= and =Rural=.
+For each panel EA, all three served labels matched a single eligible
+household's answers. Eligible households disagreed on =Rural= in 3 EAs
+in 2016-17. In 2019-20 they disagreed on =District= in 37 EAs and on
+=Rural= in 16. As recorded under GH #1260 and corrected under GH #2291,
+a recorded zero in 2019-20 means under about 5 km. Stayers come first
+and the first of the most complete rows supplies the labels. The check
+established a match without replaying that tie order.
 
 *** GH #1277: 2016-17's =Data/Panel/= is 3819's re-release of IHPS 2016, not 2939
 

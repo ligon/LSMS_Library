@@ -718,6 +718,12 @@ clusters* on those typos: uniqueness without correctness.
 the value).  There are *zero ties*: all 364 segmentos have a unique modal
 =a01= and =a06=.  18 household rows are overruled by their segment's mode.
 
+For =Region= alone, eight households differ from the modal department
+(GH #2619). In =1994/_/mapping.py= the hook normalizes =a01= and decodes
+it *before* taking the mode. See =_/categorical_mapping.org=, Region,
+for the checks on the INEI order, including Callao at department level.
+Box A includes a district, but =cluster_features= serves no =District=.
+
 *** Corroboration that the segment is the cluster
 
 - =(segmento, vivienda)= yields *3,543 dwellings*; =m-encues.pdf= and catalog

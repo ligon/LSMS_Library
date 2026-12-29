@@ -257,6 +257,13 @@ The DDI (pp. 3 and 8) describes subdivisions within the regions.
 =_/sampling.yml= therefore identifies the region as a geographic proxy.
 The final design stratum cannot be established from this field alone.
 
+=cluster_features.Region= uses the same label (GH #2619).
+=_/guatemala.py= checks that it is constant on the full composite
+cluster key. Item 7 above lists the national total alongside the
+eight regions. Only the eight regional labels occur in the table.
+The municipality component of =v= supplies no separate =District=
+column.
+
 ** Provenance of this record
 
 - Primary source held *in this repository*:

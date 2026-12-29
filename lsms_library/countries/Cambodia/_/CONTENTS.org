@@ -319,6 +319,12 @@ remains unknown. The =strata= column holds this province alone as a
 geographic proxy. Combining it with the separate residence field
 =s01q06b= would give 45 groups.
 
+For =cluster_features.Region= the same Province/Capital question is
+constant within =s01q01= (GH #2619). Complete coverage here means a
+label for each observed cluster in the October–December CSES frame.
+It gives no observation for Kep. =2019-20/_/data_info.yml= supplies
+neither a cluster district nor a separate household region.
+
 * Files in Cambodia/_/
 ** DONE cambodia.py
 Country-level helper defining =age_sex_composition()=.  Called by

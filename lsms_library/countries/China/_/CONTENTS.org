@@ -262,6 +262,13 @@ survey (GH #323 below). The library derives =cluster_features.Region=
 and the 30 village keys in =sample= from the 1995 household file
 =TOTEXP.DTA=. None of its 787 sample rows carries a stratum (GH #1577).
 
+The village key describes the library's grouping. BID §3 calls the
+purposively chosen counties “primary sampling units”. In
+=1995-97/_/mapping.py=, =Region= assigns a province from the county
+digit of =hid= (GH #2619). The household file alone cannot verify the
+assignment of county digits to provinces. These rural sites support
+neither province-wide nor national estimates.
+
 ** Unreconciled household counts
 
 Three different numbers are in play; none of them is being "corrected"

@@ -8,3 +8,30 @@ Sampling:
         The sample block in 1995-97/_/data_info.yml reads hid from TOTEXP.DTA.
         The wave's mapping.py derives the village key v as hid // 100.
         None of the 787 sample rows carries a stratum.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: province
+          meaning: >-
+            Province code assigned to each 1995 household village from the
+            county digit of hid using the library's Hebei and Liaoning grouping.
+          source: 1995-97/Data/TOTEXP.DTA, hid for both village and province
+          parents: []
+          comparability: first
+          note: >-
+            The household file alone cannot verify the province lookup. The
+            purposively selected rural sites cannot represent either province
+            as a whole or other parts of China. The 1997 village revisit has
+            no reliable household crosswalk.
+          source_type: derived-from-data
+          confidence: medium
+          locator: >-
+            1995-97/_/data_info.yml, cluster_features and 1995-97/_/mapping.py,
+            Region and v. See _/CONTENTS.org on PSU identification and the
+            two instruments, and _/china.py, cluster_features.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 1995-97/_/data_info.yml maps only Region in cluster_features.

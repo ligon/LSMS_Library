@@ -1,5 +1,47 @@
 Sampling:
   '1996':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: oblast
+          meaning: >-
+            Released oblast label on the selected person record for each observed
+            location.
+          source: 1996/Data/KZ96SMP_PUF.dta, oblast by loc_nr
+          parents: []
+          comparability: first
+          note: >-
+            A location spans different reported oblasts. The cluster table keeps an
+            observed row. The household sample retains each household’s own answer.
+            Names can be abbreviated.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1996/_/data_info.yml, cluster_features, and the mixed locations note in
+            _/CONTENTS.org (GH #2612).
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 1996/_/data_info.yml defines cluster_features without District.
+      sample:
+        Region:
+          coverage: complete
+          level: oblast
+          meaning: >-
+            Recorded household oblast. The person records agree within each household.
+          source: 1996/Data/KZ96SMP_PUF.dta, oblast by rn
+          parents: []
+          comparability: first
+          note: >-
+            Household Region markets use this label even where the cluster table
+            selects a different oblast. Names can be abbreviated.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1996/_/data_info.yml, sample, and the mixed locations note in
+            _/CONTENTS.org (GH #2612).
     served_strata:
       holds: absent
       source_type: derived-from-data

@@ -12,3 +12,30 @@ Sampling:
       note: >-
         The codes appear as text with a decimal suffix. Four of the 168
         ED and SN segments contain more than one stratum number.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: administrative region
+          meaning: >-
+            Administrative region code from the household cover, reduced to
+            the unique mode within each enumeration district and sample
+            segment pair. A tie would leave the region missing.
+          source: 1992/Data/COVERN.dta, RGN by ED and SN
+          parents: []
+          comparability: first
+          note: >-
+            Household codes can disagree within a segment. STNO records the
+            stratum and SECTOR supplies residence. The third HIES round
+            includes interior regions subject to seasonal access constraints.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1992/_/data_info.yml, cluster_features and 1992/_/mapping.py,
+            cluster_features. See gy92info.pdf paragraphs 28–32, 38 and Table 1
+            in _/CONTENTS.org.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 1992/_/data_info.yml uses ED with SN for v and serves no District.

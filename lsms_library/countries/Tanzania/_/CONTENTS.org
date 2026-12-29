@@ -907,6 +907,38 @@ count.
 Related: the Round-4 sub-panel split is a separate matter, documented
 at [[#panel-design][Panel design note]].
 
+* Grouping sampled clusters by place (GH #2619)
+
+The six public waves each have a =geography= entry in [[file:sampling.yml][sampling.yml]].
+For example, inspect the source of the district names and count clusters
+without dropping the unresolved district in 2010-11.
+
+#+begin_src python
+import lsms_library as ll
+
+x = ll.Feature("cluster_features")(["Tanzania"])
+geo = x.attrs["sampling"]["Tanzania"]["2010-11"]["geography"]
+district = geo["cluster_features"]["District"]
+counts = x.groupby(["country", "t", "Region", "District"],
+                   observed=True, dropna=False).size()
+assert counts.sum() == len(x)
+#+end_src
+
+The district lookup in the first two rounds uses names from 2012-13.
+In 2012-13 itself the selected cover supplies its own name, which can
+differ from the most frequent name for that region and code. From
+2014-15 even the code assignment changes. Keep the wave and the recorded
+region when grouping. The groups describe survey labels, with no claim
+that boundaries stayed fixed.
+
+The cluster filter can fall back to all candidate covers in a cluster
+when none matches. In 2019-20 that fallback still uses only frame
+households and their preloaded places. The projection selects a single
+cover (GH #837). For the household's own place from 2010-11 on, use
+=household_residence= by =(t, i)=. The =sample= table supplies =v= and
+has no Region or District column, so complete cluster labels can still
+leave an interview without a matching place.
+
 * Sampling universe, exclusions and sub-samples
 :PROPERTIES:
 :CUSTOM_ID: sampling-universe

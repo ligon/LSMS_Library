@@ -14,3 +14,28 @@ Sampling:
         Residence is a separate field, s01q06b. Neither the household
         file nor the published province counts explain the absence of
         code 23.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: province
+          meaning: >-
+            Province/Capital label attached to the household cover question,
+            shared by households in the same sampled cluster.
+          source: 2019-20/Data/hh_sec_1.dta, s01q02 by s01q01
+          parents: []
+          comparability: first
+          note: >-
+            The frame draws on the October–December 2019 CSES visits.
+            Kep is absent from the observed labels and the published allocation.
+            The reason is undocumented. Residence comes from s01q06b separately.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2019-20/_/data_info.yml, cluster_features and sample.
+            See the s01q02 value labels and BID Table 1 in _/CONTENTS.org.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2019-20/_/data_info.yml maps only Region and Rural in cluster_features.

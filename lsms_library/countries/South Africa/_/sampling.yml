@@ -13,3 +13,31 @@ Sampling:
         The same file records 14 values of province. The nine new
         provinces do not identify the old boundaries and race groups
         used for weight adjustment.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: province
+          meaning: >-
+            New Province code recorded for the sampled cluster, served as
+            text without attached province names.
+          source: 1993/Data/STRATA2.dta, newprov by clustnum
+          parents: []
+          comparability: first
+          note: >-
+            The same code appears in sample.strata as a geographic proxy,
+            with residence classified separately by type. The older province
+            field crosses these groupings. The codes alone cannot recover
+            the provincial, homeland and race cells used for weight adjustment
+            or establish a boundary edition.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1993/_/data_info.yml, cluster_features and sample.
+            See the newprov and province comparison and study 297 weighting
+            text in _/CONTENTS.org.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 1993/_/data_info.yml maps only Region and Rural in cluster_features.
