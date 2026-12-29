@@ -85,6 +85,9 @@ is exactly one mechanism per face. The two compose:
 
 ## Scalar food-label contract (GH #787)
 
+For the eight ISA panels, see [Aggregate food labels](isa-food-aggregate.md)
+for the questionnaire bundles, crop matches and limits on comparisons.
+
 `None`, `'Preferred'`, and `'Preferred Label'` return the original frame without
 reordering. Other strings resolve the suffixed `'<variant> Label'` first,
 then the bare column name; either spelling can be requested. Numeric target

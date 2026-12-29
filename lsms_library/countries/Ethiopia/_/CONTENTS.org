@@ -9141,3 +9141,32 @@ the file labels describe these responses.
 - Q32 (1–7), main activity. Study, family responsibilities, own-use
   farming, livestock or fishing, retirement, health, volunteering,
   cultural or leisure activity.
+
+* Two early food-card bundles (GH #2654)
+
+On 2011–12 household questionnaire p. 23, question 17 reads
+“Kocho/ Bula”. The served Preferred name is =Kocho=. On 2013–14 p. 19,
+17a and 17b ask for the products separately. A shared spelling across
+the first two waves cannot establish the same processing state.
+Retain Bula, Kocho and Enset separately as required by GH #833.
+
+The same two cards ask “18 Meat”. In 2015–16 the card on p. 27 lists
+goat and mutton meat, beef, poultry and fish as separate lines under
+the heading for meat, poultry and fish. The 2018–19 card on p. 35 follows
+the split with different codes. The section heading alone does not
+establish that the early Meat line included poultry or fish.
+
+The 2015–16 column has 56 nonblank answers but only 55 distinct
+Preferred names. Two truncated, differently spaced raw Greens answers
+resolve to =Leafy Greens=. Report 55 when counting the served food labels.
+
+* Keep the output column out of the wave decoder (GH #2654)
+
+At =60ea6d4430=, =harmonize_food_union_map= treated every column other
+than the target, =FTC Code= and =FDC ID= as a source. Placing an Aggregate
+column next to Preferred caused the earlier Beef row's new =Meat= cell
+to claim the literal ESS1–2 answer =Meat=. Appending Aggregate after the
+wave columns avoided that collision, but added 35 spurious source keys,
+including =Cooking Oil= and =Pasta=. Exclude =Aggregate Label= from
+the union. Compare the entire lookup and both Preferred tables before
+and after the edit, including the legacy Greens aliases.

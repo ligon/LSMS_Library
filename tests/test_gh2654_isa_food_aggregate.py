@@ -1,0 +1,179 @@
+"""Food Aggregate coverage, survey bundles and source identity in the ISA panels."""
+
+from types import SimpleNamespace
+import warnings
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from lsms_library import Country
+from lsms_library.countries.Ethiopia._ import ethiopia
+from lsms_library.country import (
+    LabelAmbiguousError,
+    LabelPassThroughError,
+    LabelPassThroughWarning,
+)
+from lsms_library.local_tools import df_from_orgfile
+from lsms_library.paths import countries_root
+
+
+COUNTRIES = (
+    'Burkina_Faso', 'Ethiopia', 'Malawi', 'Mali',
+    'Niger', 'Nigeria', 'Tanzania', 'Uganda',
+)
+PREFERRED = 'Preferred Label'
+AGGREGATE = 'Aggregate Label'
+
+
+def _table(country, name='harmonize_food'):
+    path = countries_root() / country / '_' / 'categorical_mapping.org'
+    return df_from_orgfile(path, name=name)
+
+
+def _mapping(country):
+    table = _table(country)
+    table = table.loc[table[PREFERRED].fillna('').str.strip().ne('')]
+    assert not table[AGGREGATE].fillna('').str.strip().isin(['---', '', '???', 'x']).any()
+    assert table.groupby(PREFERRED)[AGGREGATE].nunique().eq(1).all()
+    return dict(zip(table[PREFERRED], table[AGGREGATE]))
+
+
+def _purchases(labels):
+    index = pd.MultiIndex.from_product(
+        [['H'], ['W'], labels, ['purchased']], names=['i', 't', 'j', 's']
+    )
+    return pd.DataFrame({'Expenditure': np.arange(1, len(index) + 1, dtype=float)}, index=index)
+
+
+@pytest.mark.parametrize('country', COUNTRIES)
+def test_each_preferred_food_has_one_explicit_target(country, monkeypatch):
+    monkeypatch.setenv('LSMS_LABELS_STRICT', '1')
+    data = SimpleNamespace(name=country, categorical_mapping={'harmonize_food': _table(country)})
+    targets = _mapping(country)
+    inputs = _purchases(list(targets))
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', LabelPassThroughWarning)
+        detail = Country._relabel_j(data, inputs, 'Aggregate', reaggregate=False)
+        totals = Country._relabel_j(data, inputs, 'Aggregate', reaggregate=True)
+
+    assert not detail.attrs.get('labels_unmatched')
+    assert not totals.attrs.get('labels_unmatched')
+    assert inputs.index.get_level_values('j').tolist() == list(targets)
+    assert detail.index.get_level_values('j').tolist() == list(targets.values())
+    expected = inputs.Expenditure.groupby(inputs.index.get_level_values('j').map(targets)).sum()
+    actual = totals.Expenditure.groupby('j').sum()
+    pd.testing.assert_series_equal(actual.sort_index(), expected.sort_index(), check_exact=True)
+    assert len(totals) == len(set(targets.values()))
+
+
+@pytest.mark.parametrize('country', COUNTRIES)
+def test_a_conflicting_served_key_and_an_unknown_key_are_distinct(country, monkeypatch):
+    table = _table(country)
+    key = next(iter(_mapping(country)))
+    extra = pd.DataFrame([{PREFERRED: key, AGGREGATE: 'intentional conflict'}])
+    data = SimpleNamespace(
+        name=country, categorical_mapping={'harmonize_food': pd.concat([table, extra])}
+    )
+    monkeypatch.delenv('LSMS_LABELS_STRICT', raising=False)
+    with pytest.raises(LabelAmbiguousError):
+        Country._relabel_j(data, _purchases([key]), 'Aggregate', reaggregate=False)
+
+    monkeypatch.setenv('LSMS_LABELS_STRICT', '1')
+    with pytest.raises(LabelAmbiguousError):
+        Country._relabel_j(data, _purchases([key]), 'Aggregate', reaggregate=False)
+    with pytest.raises(LabelPassThroughError):
+        Country._relabel_j(data, _purchases(['intentionally absent']), 'Aggregate', reaggregate=False)
+
+
+def test_the_two_niger_food_cards_and_the_opaque_code():
+    table = _table('Niger')
+    targets = _mapping('Niger')
+    assert set(_table('Niger', 'ecvma_food')[PREFERRED]) <= set(targets)
+    assert targets['166'] == '166'
+    assert table.loc[table[PREFERRED] == '166', 'Original Label'].fillna('').tolist() == ['']
+
+
+def test_burkina_literal_names_add_no_raw_source_keys():
+    table = _table('Burkina_Faso')
+    targets = _mapping('Burkina_Faso')
+    extra = {'11', '15', 'Voandzou', 'arachide', 'chenille', 'piment'}
+    assert extra <= targets.keys()
+    for code in ('11', '11.0', '15', '15.0'):
+        assert targets[code] == code
+    blanks = table.loc[table[PREFERRED].isin(extra), 'Original Label']
+    assert blanks.fillna('').str.strip().eq('').all()
+
+
+def test_tanzania_separates_processing_states_and_unsupported_parent_folds():
+    targets = _mapping('Tanzania')
+    for distinct in (
+        ('Maize (grain)', 'Maize (flour)', 'Maize (green, cob)'),
+        ('Cassava Fresh', 'Cassava Dry/Flour'),
+        ('Rice (husked)', 'Rice (paddy)'),
+        ('Fish (fresh)', 'Fish (dried)', 'Fish (packaged)'),
+        ('Vegetables (fresh)', 'Onions', 'Tomatoes', 'Carrots, Green Pepper, Other Viungo'),
+        ('Pulses', 'Green Beans', 'Peas', 'Other Beans, Lentils, Pulses'),
+        ('Other Fruits', 'Mangoes', 'Avocado', 'Other Fruits (excl. Mangoes, Avocado)'),
+        ('Fish (fresh)', 'Dagaa (fresh)', 'Tilapia (fresh)', 'Kolekole (fresh)',
+         'Other Fish And Seafood (fresh)'),
+    ):
+        assert len({targets[key] for key in distinct}) == len(distinct)
+
+    bundles = {
+        'Citrus Fruits': ('Citrus Fruits', 'Lemon/Lime', 'Orange/Tangerine', 'Other Citrus Fruits'),
+        'Leafy Greens': ('Leafy Greens', 'Cabbage', 'Chinese/Spinach', 'Other Green Vegetables'),
+        'Poultry': ('Chicken', 'Other Poultry', 'Chicken (excl. Other Poultry)'),
+        'Buns, Cakes And Biscuits': ('Buns, Cakes And Biscuits', 'Buns', 'Cakes And Biscuits'),
+    }
+    for name, members in bundles.items():
+        assert {targets[key] for key in members} == {name}
+
+
+def test_ethiopia_respects_the_separate_cards_and_processing_states():
+    targets = _mapping('Ethiopia')
+    meat = ('Meat', 'Beef', 'Goat & mutton meat', 'Camel meat')
+    assert {targets[key] for key in meat} == {'Meat'}
+    assert targets['Meat'] not in {targets['Fish'], targets['Poultry']}
+    assert targets['Kocho'] != targets['Bula']
+    assert targets['Millet'] != targets['Sorghum']
+
+
+def test_ethiopia_aggregate_column_never_decodes_a_raw_answer(monkeypatch):
+    path = countries_root() / 'Ethiopia' / '_' / 'categorical_mapping.org'
+    source = ethiopia._read_food_label_table(str(path)).drop(columns=[AGGREGATE])
+    actual = ethiopia.harmonize_food_union_map(str(path))
+    with monkeypatch.context() as patch:
+        patch.setattr(ethiopia, '_read_food_label_table', lambda fn: source.copy())
+        expected = ethiopia.harmonize_food_union_map(str(path))
+    assert actual == expected
+    assert actual['Meat'] == 'Meat'
+
+    # A collision can alter the old answer. An output-only term can silently
+    # enlarge the keyset even when the column comes after every wave.
+    for position in (1, len(source.columns)):
+        candidate = source.copy()
+        values = ['Only an output'] * len(candidate)
+        values[0] = 'Meat'
+        candidate.insert(position, AGGREGATE, values)
+        with monkeypatch.context() as patch:
+            patch.setattr(ethiopia, '_read_food_label_table', lambda fn: candidate.copy())
+            assert ethiopia.harmonize_food_union_map(str(path)) == expected
+
+
+def test_french_vocabulary_preserves_literal_harvest_spellings():
+    bf, ml, ne = [_mapping(c) for c in ('Burkina_Faso', 'Mali', 'Niger')]
+    assert bf['Maïs'] == ml['Maïs'] == 'Maïs'
+    assert ne['Maïs en grain'] == 'Maïs en grain'
+    assert ne['Salade (laitue)'] == 'Salade (laitue)'
+    assert ml['Salade'] == 'Salade'
+    assert ne['Courge/Courgette'] == 'Courge/Courgette'
+    assert ml['Courge, Courgette'] == 'Courge, Courgette'
+    assert ne['Aubergine'] != ne['Courge/Courgette']
+    assert len({ne[k] for k in ('Piment', 'Piment frais', 'Piment séché')}) == 3
+    assert bf['Riz importé'] == ml['Riz importé parfumé'] == ne['Riz importé non parfumé']
+    assert ml['Riz local fumé'] != ml['Riz local Gambiaka']
+    assert ml['Sucre morceaux'] == bf['Sucre en morceaux']
+    assert ml['Sucre poudre'] == bf['Sucre en poudre']
+    assert ml['Sucre morceaux'] != ml['Sucre poudre']
+    assert len({ne[k] for k in ('Poisson frais', 'Poisson fumé', 'Poisson séché')}) == 3

@@ -8051,3 +8051,16 @@ imputed in local currency on the affected acquisition lines.
     is a restriction for analysis only. Absence of an observed conflict
     offers no guarantee of correct physical assignment. The implications
     for harvests and plot yields are recorded in GH #2592.
+
+* Coverage of the two household food cards (GH #2654)
+
+At =60ea6d4430= the 125 =ecvma_food= rows and EHCVM =harmonize_food=
+rows used two vocabularies. The latter held 209 distinct Preferred names,
+and =food_acquired= served 227 across the four periods. Of the 49 served
+names outside =harmonize_food=, 48 come from =ecvma_food=. The last is
+the literal =166= recorded above under GH #833. Keep it opaque. No
+Original cell should give it an inferred answer.
+
+The =Farines de manioc= name on the ECVMA card covers attiéké, gari and
+tapioca. The Preferred level already groups those products. Do not infer
+a pure flour series from its English or French gloss.

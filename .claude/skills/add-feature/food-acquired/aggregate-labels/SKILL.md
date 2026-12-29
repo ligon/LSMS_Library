@@ -77,9 +77,9 @@ degrade over a real bug.
 
 | group | countries | what they have |
 |-------|-----------|----------------|
-| ✅ have it | EthiopiaRHS, GhanaLSS, Malawi, Nigeria, Uganda | `Aggregate` / `Aggregate Label` |
-| ✗ EHCVM (7) | Benin, Burkina_Faso, CotedIvoire, Guinea-Bissau, Niger, Senegal, Togo | only `Original Label` |
-| ✗ wave-coded (3) | Ethiopia, Mali, Tanzania | wave columns + codes, no Aggregate |
+| ✅ ISA (8) | Burkina_Faso, Ethiopia, Malawi, Mali, Niger, Nigeria, Tanzania, Uganda | `Aggregate Label` |
+| ✅ other panels (2) | EthiopiaRHS, GhanaLSS | `Aggregate` / `Aggregate Label` |
+| ✗ EHCVM (5) | Benin, CotedIvoire, Guinea-Bissau, Senegal, Togo | only `Original Label` |
 | ✗ no label table (1) | Nepal | none |
 
 GhanaLSS gained its country column on 2026-09-17 (re-curated on the #935
@@ -151,10 +151,11 @@ breaks.
 
 So, when adding the column to a batch of countries:
 
-- Diff your proposed group names against the countries that already have it
-  (EthiopiaRHS/GhanaLSS/Malawi/Nigeria/Uganda) and **reuse their names** wherever the
-  concept matches (`Maize`, `Rice`, `Beans`, `Cooking Oil`, …) rather than
-  inventing a parallel label.
+- Compare your proposed names with the countries in the coverage table.
+  Reuse names where the concept and processing state match. Preserve literal
+  harvest joins and list equivalent local spellings in the
+  [ISA food guide](../../../../../docs/guide/isa-food-aggregate.md).
+  The guide also distinguishes jointly tested groups from sparse families.
 - Read `SkunkWorks/cross_country_label_harmonization.org` first — the shared
   food-group vocabulary is exactly the (still-unimplemented) design this trap
   motivates. Prefer extending a shared vocabulary over per-country invention.

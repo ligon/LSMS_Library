@@ -9654,3 +9654,14 @@ Before the harvest the commonest answers are 2, 4 and 3 weeks, the median is 5, 
   counts on both in either round.
 
 Do not read the change from 2015-16 to 2018-19 as a fall in labour.
+
+* Shared food and crop rows after GH #2562 (GH #2654)
+
+The GH #787 account above records the old last-row result. Since
+GH #2562, a served Preferred name with two nonblank targets in the same
+requested column raises =LabelAmbiguousError= regardless of strict mode.
+Keep the same target for every matching crop, price and food row.
+Test the served acquisition and expenditure names as well as codes under
+1000. Label-only rows participate in =labels='Aggregate'= even though
+they lack a code. The GH #2325 Demand partition has its own published
+contract.

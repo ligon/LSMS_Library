@@ -68,9 +68,30 @@ Francophone vocabulary, equivalent English buckets and validation against
 documented nonfood outcomes. Ghana's reserved-food checks do not test
 nonfood. Keep all research candidates separate from the API pending review.
 
-## §6 Decisions to resolve
+## §6 Decisions and checks
 
-Selection of empirically defensible folds, handling of unmatched sparse
-labels, existing curated failures and the interpretation of heterogeneous
-acquisition windows require review. Any change to a published partition,
-contract, downstream baseline or estimator requires explicit approval.
+The maintainer chose pooled country gates, separate period diagnostics,
+documented families with unknown pairs marked, and literal harvest names
+with equivalents in the guide. Reject a family if an estimable joint
+comparison fails. A complete absence of joint support remains untested.
+Keep the existing Uganda and Malawi maps and report their warnings. The
+Nigeria review leaves the GH #2325 Demand contract unchanged.
+
+A private cold comparison exposed a wave-decoder dependency in
+Ethiopia/_/ethiopia.py, harmonize_food_union_map. Inserting the output
+beside Preferred let the Beef row override the early Meat answer. A
+last-column insertion still added 35 source keys. Excluding just
+Aggregate Label restores all 134 original source keys and preserves
+the exact 326,456 acquisition rows and 264,091 Region purchase records
+of the source comparison. The regression in
+tests/test_gh2654_isa_food_aggregate.py checks collisions in either
+position, group sums and the earlier label contract.
+
+The study uses CFEDemands 0.10.0, the Ghana 60/20/20 household allocation,
+seed 20260916, Region by first-observed Rural status, all periods assigned
+together, min_obs 30, min_prop_items 0.1 and alltm False. The fixed training
+sample supplies every spread test. An 80% within-training diagnostic uses
+seed 20260917. The held-out validation split supplies score and nonfood
+comparisons. A separate test split stays out of these comparisons.
+See docs/guide/isa-food-aggregate.md for the ratio, fallback basket,
+processing limits, named exceptions and literal crop matches.
