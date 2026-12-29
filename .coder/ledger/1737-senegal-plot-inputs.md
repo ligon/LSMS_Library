@@ -17,6 +17,7 @@ Paths below are under `lsms_library/`, with Senegal relative to `countries/`.
 
 | Code or record | Role and reuse |
 |---|---|
+| `country.py:2392`, `source_access.py:321–399`, `docs/guide/country.md:164–225` | `Wave.sources.files()` binds one 16B file per wave. `uses()` indexes YAML and finds no 16B uses here. `read()` preserves all source rows, original codes and pre-decode payment fields. See `tests/test_source_access.py:187–201`. |
 | `Senegal/_/s16b_2021.py:18–23,43–60,89–122,134–182` | Keep the full raw inverse, separate cards, nullable diagnostics, selected-row refusal and collision guards. `tests/test_senegal_1483_s16b.py` exercises all of these and fixes the exact local registry at lines 623–647. |
 | `Senegal/2021-22/_/plot_inputs.py:19–37`, `mapping.py:476–496` | Two callers of the projection. Only the wave writer needs the public acquisition labels. The second caller reconstructs evidence for #2343. |
 | `ehcvm.py:2264–2345`, `s16b_corrections.py:320–420` | #2343 needs the household, slot and reported total. #2214 verifies corrected values and restores filed fields. Covered by the respective manure and correction tests. Keep both before any public projection. |
@@ -69,6 +70,9 @@ the two acquisition cart labels? Hold that alias and all sack decisions.
 
 - All 212 selected offline tests passed, including three new regression tests.
   The nine modules also contain 176 held-source tests, explicitly excluded.
+  An additional 21 offline source-access tests passed. Both source
+  inventories resolved their 16B sidecars. As a positive control, the
+  declared lookup found six sample mappings per wave on the covers.
 - On two invented waves through both drivers and parquet, the public APIs
   agree on 38 columns. Ten local declarations, the global `Derivation`, 19
   source fields, seven nullable checks and `Used` account for every column.
