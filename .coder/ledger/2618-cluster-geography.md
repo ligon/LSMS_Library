@@ -16,7 +16,7 @@ Azerbaijan coverage notes with the sampled population points (#2607).
 |---|---|---|---|
 | `Feature.__call__` | `lsms_library/feature.py` at 1455 | Stack the country results | `bench/feature_audit/README.md` |
 | `Country._add_market_index` | `lsms_library/country.py` at 5267 | Prefer the household value when available | `tests/test_gh1440_cold_market_loader.py` |
-| `_collapse_to_cluster_grain`, `grain_reports` | `lsms_library/country.py` at 15933 and 14788 | Select an observed row and record conflicting rows | `tests/test_gh323_grain_contract.py` |
+| `_normalize_dataframe_index`, `most_complete_row`, `grain_reports` | `lsms_library/country.py` at 16295, 16002 and 14788 | Select an observed row in Côte d’Ivoire 2018–19 and record conflicts. The separate `_collapse_to_cluster_grain` route also calls the selector at 15987. | `tests/test_gh323_grain_contract.py` |
 | `cluster_reduce` | `lsms_library/countries/Albania/_/albania.py` at 312 | Reduce to one row per sampling unit | `tests/test_albania_cluster_features.py` |
 
 ## §3 Definitions and conventions in force
