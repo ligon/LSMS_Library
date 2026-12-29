@@ -94,12 +94,24 @@ include an empty optional column supplied by a different wave.
 
 ### Adding a Market Index
 
-For demand-system estimation, add a region-level market identifier:
+For demand estimation, `market='Region'` adds an index level `m`.
 
 ```python
 food = uga.food_expenditures(market='Region')
-# Index now includes level `m` derived from cluster_features
 ```
+
+On a household table, the library uses the household's `sample.Region`
+first. If that label is missing, it looks up `cluster_features.Region`
+for the same wave and cluster. A cluster table uses the cluster label
+directly. For interview residence, check the household’s recorded
+location where the survey provides it.
+
+The meaning of `Region` can change within a country. In Côte d’Ivoire,
+`sample(market="Region")` uses five urban and rural domains in 1985–89
+and 33 administrative areas in 2018–19 and 2021–22. See
+[Reading Region and District by wave](feature.md#reading-region-and-district-by-wave)
+for the source fields, grouping examples and the case where a cluster
+label differs from a household’s answer.
 
 ### Which asset ages need review?
 

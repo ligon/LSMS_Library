@@ -287,6 +287,25 @@ counts 269 distinct enumeration areas and describes repeated selection.
 The 300 codes alone cannot identify the repeated areas. The library
 keeps each code as recorded.
 
+* Region codes in the cluster table (GH #2613)
+
+The [[https://ligon.github.io/LSMS_Library/guide/feature/#reading-region-and-district-by-wave][Feature guide]] shows how to count =cluster_features.Region= by wave.
+Combining the two surveys gives eight strings from two classifications.
+
+- In 2001, =region= in =WEIGHT.DTA= gives C on 165 clusters, E on
+  78 and W on 57. The field has no attached value labels. The coverage
+  description above mentions geographic and ecological zones. A text search
+  of the 2001 DDI, questionnaire and poverty assessment found no
+  explicit key to these three letters. Keep the released codes. The
+  same file's four sample strata are a separate field.
+- In 2007–08, =region= in =basicvars.dta= gives R1 on 60 cluster
+  rows, R2 on 60, R3 on 72, R4 on 60 and R5 on 48. The five district
+  groups listed above cross with urban and rural to give ten domains.
+
+Each table has 300 cluster rows. The 2007–08 count includes repeated
+selections among the 269 distinct enumeration areas described above.
+The equal row counts provide no crosswalk between surveys.
+
 * Known data issues
 
 ** shocks — not available (2026-06-06)

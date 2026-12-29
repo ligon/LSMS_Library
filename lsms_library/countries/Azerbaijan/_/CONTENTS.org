@@ -316,10 +316,17 @@ Not found anywhere, and therefore *not* claimed either way: any exclusion of
 institutional / collective / nomadic / homeless households or of non-citizens;
 any age or citizenship restriction; any =universe= element in the DDI.
 
-Related, from =* Sampling Design= above: the microdata carries no region /
-oblast / rayon variable, so the eleven-raion exclusion *cannot be verified or
-re-imposed from the delivered data* -- it is knowable only from this
-documentation.
+The 1995 =cluster_features= table identifies the geography of sampled
+population points. As described under [[*Geographic coverage][Geographic coverage]], =PP.dta=
+supplies both fields for all 168 points. The eight economic zones in
+=Region= come from =zone=. The 68 labels in =Rayon= come from =raion=.
+Two =Rayon= labels occur in more than one zone. Keep both fields when
+grouping these points. See the [[https://ligon.github.io/LSMS_Library/guide/feature/#reading-region-and-district-by-wave][Feature guide]] for the grouping example.
+
+The eleven-raion exclusion concerns the sampling frame outside Baku.
+Checking that exclusion would require the frame, including places that
+were never sampled. The labels on observed points alone cannot
+establish the frame's coverage or the boundaries of those areas.
 
 * Files configured
 
