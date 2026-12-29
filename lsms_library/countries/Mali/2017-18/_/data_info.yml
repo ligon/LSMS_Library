@@ -238,3 +238,18 @@ interview_date:
             datetime: {y: s0q21c, m: s0q21b, d: s0q21a}
             calendar: gregorian
     converted_categoricals: False
+
+# GH #2575. Check the declared questions against the complete numeric file
+# before matching value labels and keeping source positions. The hook
+# uses all declared files. Their sidecars enter the planting cache hash.
+plantings:
+    converted_categoricals: false
+    file: eaci17_s11cp1.dta
+    idxvars:
+        i: [grappe, exploitation]
+    myvars:
+        s11cq01: s11cq01
+        s11cq02: s11cq02
+        s11cq03: s11cq03
+        s11cq06: s11cq06
+        s11cq07: s11cq07

@@ -1379,3 +1379,35 @@ Burkina_Faso::crop_expenditures::manure-cart-labels-pooled: &carts
 # On its own so that it can be left out alone: its country price rests on 9 purchases by 8
 # households, and its rows are noted `few buyers`.
 Burkina_Faso::crop_expenditures::compost-cart-labels-pooled: *carts
+
+Burkina_Faso::plantings::emc-covers:
+  waves: ['2014']
+  rows: 0
+  rule: >-
+    Leave out the 3,389 household covers without Y01. Check for other line
+    answers before omitting any row. Keep a reported line with no crop name.
+  function: lsms_library.countries.Burkina_Faso.2014._.mapping:emc_crop_lines
+  inputs: lsms_library.ehcvm_plantings:inputs_emc_covers
+  raw_variables: [zd, menage, A6, Y00, Y01, Y02, Y03, Y04B, Y05]
+  assumptions:
+    - text: A cover without a crop line or crop answers supplies no planting observation.
+      basis: derived-from-data
+      evidence: EMC 2014 emc2014_agri_caracteristiques_cultures, crop-line check from GH #824.
+  contents: 'Burkina_Faso/_/CONTENTS.org, "Planting rosters (GH #2575)"'
+  since: '2026-12-28'
+
+Burkina_Faso::plantings::uncoded-16c:
+  waves: ['2021-22']
+  rows: 0
+  rule: >-
+    Leave out 3,936 positions with no 16C crop code, stand or percentage.
+    One in each sample has a plot key. Return the original coded evidence, excluding free text.
+  function: lsms_library.ehcvm_plantings:uncoded_16c
+  inputs: lsms_library.ehcvm_plantings:inputs_uncoded_16c
+  raw_variables: [grappe, menage, vague, s16cq02, s16cq03, s16cq04, s16cq07, s16cq08]
+  assumptions:
+    - text: A parcel answer alone does not supply an identifiable crop observation.
+      basis: modelling-choice
+      evidence: EHCVM 2021–22 sections 16A and 16C.
+  contents: 'Burkina_Faso/_/CONTENTS.org, "Planting rosters (GH #2575)"'
+  since: '2026-12-28'

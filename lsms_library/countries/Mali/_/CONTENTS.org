@@ -7988,3 +7988,113 @@ Registered as =Mali::panel_ids::found-by-people-linked=; =derivation_inputs= ret
 =_/panel_ids.py= refuses a name that is not in the files, that is flagged Oui or does not say "same
 dwelling", two households on one id, and a link into another grappe.  Cost: a Mali re-warm.  Ledger:
 =.coder/ledger/2425-ehcvm-people-links.md=.
+
+* Planting rosters (GH #2575)
+
+=plantings()= keeps the first measurement of the stand and the reported
+share of the parcel occupied by each crop. Six corroborated later crops in
+2014–15 have their own observations. Keep =Visit= when comparing EAC-I
+answers. Use only =Visit= 1 for the first measurements in those two
+campaigns. =FieldworkGroup= in the later EHCVM files describes different
+households. The household formats are those of #1494, including their
+prefixes. =plot_id= combines the recorded field or block and parcel.
+
+The 2026-12-28 check of the 2021–22 files supersedes the earlier note
+that =id_walk= moves no rows. Under #2425, 25 households change number
+on 40 lines of Section 16A. Nine of those households change number on
+24 lines of Section 16C. These corrections cause no collisions. Apply the
+crosswalk once when matching the original records to the returned rows.
+
+| Survey | Source | Visit | Lines | Pure | Mixed | Unknown | Reported % |
+|--------+--------+-------+-------+------+-------+---------+------------|
+| 2014-15 | 1C | 1 | 9994 | 9077 | 913 | 4 | 917 |
+| 2014-15 | 1E | 2 | 6 | 4 | 2 | 0 | 2 |
+| 2017-18 | 11C | 1 | 24457 | 22716 | 1495 | 246 | 24211 |
+| 2018-19 | 16C | | 7992 | 6697 | 1295 | 0 | 1295 |
+| 2021-22 | 16C | | 7247 | 6149 | 1098 | 0 | 1098 |
+
+Stand codes 1 and 2 imply =intercropped= False and True. Keep all recorded
+percentages. No direct amount for planted plot area was found. Both
+=PlotAreaPlanted= and =AreaUnit= stay blank. =RepeatedCropCode=,
+=BothStandTypes=, =SharesOver100= and =PartialShares= check each parcel
+within the retained roster of one survey and visit. Count all observed
+shares once, including on partial keys. A parcel with all shares blank
+has no sum. Five first-visit parcels in 2014–15 exceed 100. A separate
+parcel has both a pure and a mixed answer. These checks allocate no area.
+=SourceObservation= is a zero-based position on the complete source
+file qualified by its DVC fingerprint.
+
+** EAC-I 2014–15
+The first agricultural form pp. 8 and 13 names the 2014/15 campaign.
+Pages 14–15 ask for the stand (1C.05) and percentage (1C.06). The manual
+p. 85 illustrates shares. =EACICULTURE_p1.dta= gives a unique line
+number =s1cq00= per household. Four code-9 Manquant entries have
+percentages. Preserve those amounts and leave their binary stand
+unclassified. Keep the 149 lines on parcels listed as fallow elsewhere.
+
+The second agricultural form pp. 4–6 and manual pp. 52–55 distinguish
+the 1D change questions from the 1E revised list. Pages 20–21 refer to
+the same campaign at harvest. Match the original codes of the household,
+field, parcel and crop. Of 9,826 pairs that a household and order number
+would link between the two visits, 645 disagree on the crop.
+
+There are 10,018 second stand lines. Of these, 9,351 have a first-visit
+crop key. Of the 9,347 unique pairs, 649 differ on stand, including blanks.
+Among the 759 unique pairs with two percentages, 106 differ. Of 667 later
+lines without a prior key, 35 are uncultivated. The remaining 632 name
+crops. A new key alone does not establish a later sowing.
+
+Require a previously listed crop, an explicit 1D.05 answer, a named
+different crop on the correct change slot, its absence on that parcel
+in 1C and its presence in 1E. Eleven slots clear the first four checks.
+Six have a later observation. =ChangeCode= 4 names five new associated
+crops from 1D.06b or .06d. Code 3 names one replacement from 1D.07b or
+.07d. =PreviousCropCode= names the original crop. Keep the reported
+1E.07 system and 1E.08 percentage even if a corresponding harvest is
+absent. Only three match a harvest. The two additional percentages,
+25 and 50, bring the count of reported percentages from 27,521 to
+27,523. A parcel may have changed between visits. Do not add shares
+from the two interviews.
+
+Use the source accessor for all three sets of answers. Keep the 1D
+change questions and the later 1E stand measurements separate. The
+original line numbers in 1C and 1E are local to their own forms.
+
+#+begin_src python
+import lsms_library as ll
+
+mali = ll.Country('Mali')
+inputs = mali.derivation_inputs('Mali::plantings::later-crop')
+first = inputs.loc[inputs.Source.eq('1C')]
+changes = inputs.loc[inputs.Source.eq('1D')]
+revised = inputs.loc[inputs.Source.eq('1E')]
+#+end_src
+
+** EAC-I 2017–18
+Use =eaci17_s11cp1.dta=. The first French form pp. 37–39 and English
+form pp. 36–37 identify the 2017/18 campaign and distinguish the
+respondent at 11C.05 from the cropping system at 11C.06. The comment
+on question 05 in =crop_production.py= leaves 06 unexamined. Survey
+question 07 asks for the percentage and the printed pure route goes
+to 08. Keep all 22,716 pure percentages and mark =OffRoute=. There
+are 22,712 hundreds, two zeros and two other positive amounts. Preserve
+the eight code-999 uncultivated positions and the 238 other lines
+lacking a stand and percentage. Mark =Uncultivated= on those eight.
+The =PassageCode= answer is missing on 49 lines of this first form.
+
+All 24,457 first crop keys match the 7F harvest roster exactly.
+The second form pp. 15–16 and manual pp. 23–24 ask for changes since
+that interview. For an audit use =eaci17_s07c2p2.dta= once via the
+native source reader. It includes every row of =eaci17_s07cp2.dta=
+with the same checked answers. It adds no identified crop with a
+percentage or second stand. The planting table uses 11C alone.
+
+** EHCVM
+In =s16c_me_mli2018.dta= and =s16c_me_mli2021.dta= use 16C.02–04
+for field, parcel and crop, 07 for system and 08 for percentage.
+See both earlier =S16c_Agri= sheets H5 and I5 and both later forms
+p. 86. The household question 16A.00 supplies =PlantingScreen=.
+The release and first workbook agree on 2017/18. The second workbook
+prints 2018/19. Leave the 4,008 group-2 records on =unknown_season=
+as in #2211. The later wave covers 2021/22. Retain the three percentages
+below one on two later parcels. The reported totals on each are 100.

@@ -731,3 +731,9 @@ def inputs_sac_use(wave=_TONNE_WAVE):
 def inputs_sac_withheld(wave=_TONNE_WAVE):
     """Original Q7D.26 answers served with an unknown unit."""
     return _sac_plot_inputs(wave, False)
+
+
+def plantings(frame):
+    """Mali 2017-18 stand and crop observations (GH #2575)."""
+    from lsms_library.countries.Mali._.eaci_plantings import eaci_2017
+    return eaci_2017(frame)

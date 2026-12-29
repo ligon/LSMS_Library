@@ -36,7 +36,7 @@ MODULES = ('transformations', 'crop_valuation', 'crop_disposition',
 #: NOT classified one by one: a new public transform belongs in a module above.
 ELSEWHERE = {
     'build one country\'s tables': '''build_transforms calendars consumption coping
-        crop_disposition_uses datetime_parse ehcvm ehcvm_employee_pay
+        crop_disposition_uses datetime_parse ehcvm ehcvm_employee_pay ehcvm_plantings
         household_rainfall labor_days local_tools
         missing_codes nigeria_harvest planned_crop_sales s16b_corrections
         shock_events recall_table coordinates ehcvm_transfers''',

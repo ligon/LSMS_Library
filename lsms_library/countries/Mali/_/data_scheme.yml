@@ -547,6 +547,35 @@ Data Scheme:
       type: int
       optional: true
     materialize: make
+  plantings:
+    # GH #2575. EAC-I 1C, six supported later 1E crops, 11C and EHCVM 16C.
+    # No question supplies whole-plot planted area. Serve the two typed
+    # blanks in all waves. See CONTENTS.org for key and denominator limits.
+    index: (t, i, plot_id, j, season, planting_obs)
+    Source: str
+    SourceObservation: str
+    CropCode: int
+    PlotAreaPlanted: {type: float, optional: true}
+    AreaUnit: {type: str, optional: true}
+    StandCode: int
+    Stand: str
+    intercropped: bool
+    percent_planted: float
+    RepeatedCropCode: bool
+    BothStandTypes: bool
+    SharesOver100: {type: bool, optional: true}
+    PartialShares: {type: bool, optional: true}
+    FieldworkGroup: {type: int, optional: true}
+    PlantingScreenCode: {type: int, optional: true}
+    PlantingScreen: {type: bool, optional: true}
+    ScreenConflict: {type: bool, optional: true}
+    Visit: {type: int, optional: true}
+    PassageCode: {type: int, optional: true}
+    ChangeCode: {type: int, optional: true}
+    PreviousCropCode: {type: int, optional: true}
+    Uncultivated: {type: bool, optional: true}
+    OffRoute: {type: bool, optional: true}
+
   farm_participation:
     # GH #2211. EAC-I keeps seven questions in 2014-15 and three in 2017-18,
     # distinguishing passages. EHCVM 2018-19 has 16A.00, 17.00 and 18.01. In 2021-22

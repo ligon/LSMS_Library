@@ -1416,3 +1416,32 @@ Mali::panel_ids::found-by-people-linked:
     matches and the rates from the raw rosters.
   contents: 'Mali/_/CONTENTS.org, "2026-12-24 -- six households the survey marks as new are linked by their people (GH #2425)"'
   since: '2026-12-24'
+
+Mali::plantings::later-crop:
+  waves: ['2014-15']
+  rows: {Source: 1E}
+  columns: [ChangeCode, PreviousCropCode]
+  rule: >-
+    Retain a 1E crop absent from 1C if a 1D change names it in an addition slot
+    after answer 4 or a replacement slot after answer 3, and the earlier crop
+    is different and present on that household, field and parcel in 1C.
+    The six later observations retain their own stand and percentage. The
+    source accessor includes all three numeric rosters, including repeat readings.
+  function: lsms_library.countries.Mali._.eaci_plantings:derive_later_crop
+  inputs: lsms_library.countries.Mali._.eaci_plantings:inputs_later_crop
+  raw_variables: [grappe, menage, s1cq00, s1cq01, s1cq02, s1cq03, s1cq05, s1cq06,
+                  s1dq0a, s1dq0b, s1dq01, s1dq02, s1dq03b, s1dq05, s1dq06b, s1dq06d,
+                  s1dq07b, s1dq07d, s1eq00, s1eq01, s1eq02, s1eq03b, s1eq07, s1eq08]
+  assumptions:
+    - text: The second survey revisits the same campaign and asks about subsequent sowing.
+      basis: questionnaire
+      evidence: EAC-I 2014–15 second agricultural form pp. 4–6 and manual pp. 52–55.
+    - text: >-
+        Require both the named change and the new 1E observation. An unmatched
+        crop key by itself does not establish that a new crop was planted.
+      basis: modelling-choice
+      evidence: >-
+        Of 632 new named lines only five additions and one replacement
+        meet both checks. The maintainer approved these six for GH #2575.
+  contents: 'Mali/_/CONTENTS.org, "Planting rosters (GH #2575)"'
+  since: '2026-12-28'

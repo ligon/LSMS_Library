@@ -1035,3 +1035,17 @@ Burkina_Faso cache hash.
 |    3 | shelled              | Décortiqué     |
 |    4 | unshelled            | Non-décortiqué |
 |    5 | shell_not_applicable | Non concerné   |
+
+* Principal crops in the 2021–22 planting roster
+
+16A.08 lists these crops for both samples. The 16C.04 dictionary
+instead ends at 55 Other. Use these labels on planting lines for
+the four codes only. See CONTENTS.org, GH #2575.
+
+#+name: planting_principal_2021
+| Code | Label              |
+|------+--------------------|
+|   55 | Anacarde           |
+|   58 | Banane douce       |
+|   64 | Soja               |
+|   65 | Autre (à préciser) |

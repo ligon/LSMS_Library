@@ -4044,6 +4044,33 @@ Columns:
       type: bool
       optional: true
       note: The recorded land use conflicts with the planting line in Ethiopia.
+    SourceObservation:
+      type: str
+      optional: true
+      note: |
+        Position in the released source file, recorded before filtering.
+        Use within the same country, release, wave and source.
+    RepeatedCropCode:
+      type: bool
+      optional: true
+      note: At least one crop code repeats on the same reported plot at this visit.
+    SharesOver100:
+      type: bool
+      optional: true
+      note: |
+        Observed shares on the reported plot sum to more than 100 percent.
+        Includes groups with incomplete shares. Blank when no share is known.
+    PartialShares:
+      type: bool
+      optional: true
+      note: A reported share and a missing share occur together on the same plot.
+    SharedStandAreaHa:
+      type: float
+      optional: true
+      note: |
+        In Niger, hectares occupied by all crops in an associated stand.
+        The form repeats the area on each crop line. Do not add these
+        measurements or assign the full area to each crop.
     Derivation:
       type: str
       optional: true
