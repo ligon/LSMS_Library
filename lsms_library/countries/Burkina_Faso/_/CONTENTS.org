@@ -1622,7 +1622,10 @@ and gifts. In 2018-19, 10,009 of the 13,852 acquisition-level gaps have a
 blank last bill and report the last purchase more than 30 days ago or never.
 Another 3,839 report a positive last bill and last quantity with a different
 unit or size. Four have a positive bill and quantity but lack a unit or size
-key.
+key. These are counts after grouping. Before grouping, 10,032 of the
+13,875 missing weekly values on positive purchased remainders have a
+blank last bill (9,812 older than 30 days and 220 never). The other 3,843
+refer to recent purchases. See the reconciliation with #2088 below.
 
 The 2021-22 section title describes the intended purchase window. A positive
 =s07bq08= does not establish recency on its own. On the panel, one positive
