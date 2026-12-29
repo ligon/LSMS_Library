@@ -1663,8 +1663,10 @@ breaks the 8 residual =(RR, WWW, EE, CCC)= collisions across =DD= (+3).  The
 
 **Selecting a regional fallback (#2603).**  The value =region= in the
 =match= column means the cluster was unresolved. In 2019-20 two forms
-have a blank =CM_SEC_A.id_01= and zero candidate clusters. Neither
-community has a row in the 3,076 price records in that wave. Keep the
+have a blank =CM_SEC_A.id_01= and zero candidate clusters. Both lack
+=cm_start=. Each has 52 item rows in =CM_SEC_F_ID.dta=. Unit, quantity
+and village price (=cm_f061= through =cm_f063=) are blank on all 104
+rows. Neither form contributes to the 3,076 served prices. Keep the
 blanks when joining by wave and community key. Require a recorded code
 before using an unresolved community for a regional comparison.
 
