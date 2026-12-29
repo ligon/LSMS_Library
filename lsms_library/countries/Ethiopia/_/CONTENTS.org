@@ -342,6 +342,27 @@ World Bank Microdata Library catalog entries:
 - Wave 4 (2018-19): https://microdata.worldbank.org/index.php/catalog/3823
 - Wave 5 (2021-22): https://microdata.worldbank.org/index.php/catalog/6161
 
+** Which geography reaches the market (GH #2619)
+
+Read =sampling.yml= under each survey's =geography.cluster_features=.
+All five surveys serve a single =(t, v)= geography across the agricultural
+visits. The household cover supplies the EA's region and zone. The
+post-planting cover adds households to =sample=, but contributes geography
+to =cluster_features= only for EAs the household cover lacks (GH #1120).
+In 2015-16 the hook uses the 2013-14 and 2015-16 household covers to link
+=ea_id= to =ea_id2=. Both geographic codes still come from the 2015-16
+cover that supplied the row. There is no second post-harvest geography.
+
+=sample= serves the constructed =strata= below and neither geographic
+column. For a household, =market='Region'= and =market='District'= use
+=sample.v= and the cluster label for that =t=. The first gives the
+preferred spelling of the =saq01= label (GH #832). The second gives the
+region-qualified zone =RRZZ= (GH #2156), already complete as a grouping
+key within the survey. It cannot identify a woreda. A recorded market
+does not establish residence at interview or common boundaries across
+surveys. See the GH #2156 entry for a zone missing from some household
+tables even though it has a cluster label.
+
 ** Strata
 
 The library's =sample().strata= serves a constructed Region x Urban/Rural
@@ -9280,3 +9301,32 @@ the file labels describe these responses.
 - Q32 (1–7), main activity. Study, family responsibilities, own-use
   farming, livestock or fishing, retirement, health, volunteering,
   cultural or leisure activity.
+
+* Two early food-card bundles (GH #2654)
+
+On 2011–12 household questionnaire p. 23, question 17 reads
+“Kocho/ Bula”. The served Preferred name is =Kocho=. On 2013–14 p. 19,
+17a and 17b ask for the products separately. A shared spelling across
+the first two waves cannot establish the same processing state.
+Retain Bula, Kocho and Enset separately as required by GH #833.
+
+The same two cards ask “18 Meat”. In 2015–16 the card on p. 27 lists
+goat and mutton meat, beef, poultry and fish as separate lines under
+the heading for meat, poultry and fish. The 2018–19 card on p. 35 follows
+the split with different codes. The section heading alone does not
+establish that the early Meat line included poultry or fish.
+
+The 2015–16 column has 56 nonblank answers but only 55 distinct
+Preferred names. Two truncated, differently spaced raw Greens answers
+resolve to =Leafy Greens=. Report 55 when counting the served food labels.
+
+* Keep the output column out of the wave decoder (GH #2654)
+
+At =60ea6d4430=, =harmonize_food_union_map= treated every column other
+than the target, =FTC Code= and =FDC ID= as a source. Placing an Aggregate
+column next to Preferred caused the earlier Beef row's new =Meat= cell
+to claim the literal ESS1–2 answer =Meat=. Appending Aggregate after the
+wave columns avoided that collision, but added 35 spurious source keys,
+including =Cooking Oil= and =Pasta=. Exclude =Aggregate Label= from
+the union. Compare the entire lookup and both Preferred tables before
+and after the edit, including the legacy Greens aliases.

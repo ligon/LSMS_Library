@@ -89,6 +89,7 @@ nav:
       - Population Record: guide/population.md
       - Derived Values: guide/derivations.md
       - Label Selection: guide/label-selection.md
+      - ISA Food Groups: guide/isa-food-aggregate.md
       - Missing-Value Codes: guide/missing-codes.md
   - API Reference:
       - Country: api/country.md

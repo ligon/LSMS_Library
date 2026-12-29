@@ -37,6 +37,54 @@ Niger::private_transfers::gate-zero:
       evidence: Maintainer decision on EHCVM receipts, 2026-12-27 (GH #2276).
   contents: 'Niger/_/CONTENTS.org, "EHCVM cash transfers received (GH #2276)"'
 
+Niger::food_acquired::flour-payment-missing:
+  waves: ['2011-12']
+  columns: [Expenditure]
+  rows: {s: purchased, visit: 1}
+  rule: >-
+    Withhold the bill only for the first-passage flour purchase (704) of two
+    heaps (13) at 999,995 CFA. Both heaps remain in Quantity. A missing bill
+    contributes no observed spending and supplies no unit price.
+  function: lsms_library.countries.Niger._.niger:derive_ecvma_food_amount
+  inputs: lsms_library.countries.Niger._.niger:inputs_ecvma_food_amount
+  raw_variables: [hid, grappe, passage, ms13q01, ms13q03a, ms13q03b, ms13q03c]
+  assumptions:
+    - text: >-
+        Absence from annual consumption indicates an unusable payment here.
+        The original field has no explicit missing label for this amount.
+      basis: derived-from-data
+      evidence: >-
+        ECVMA2011_P1P2_Conso.dta omits this bill and all 144 exact six- and
+        seven-nine money codes. All 173,855 other positive answers have a
+        match. All 79 other first-passage flour bills reproduce annual values
+        at the stored precision.
+  contents: 'Niger/_/CONTENTS.org, "Two first-passage food amounts (GH #2025 and #2026)"'
+  since: '2026-12-29'
+
+Niger::food_acquired::beans-own-value:
+  waves: ['2014-15']
+  columns: [Expenditure]
+  rows: {s: produced, visit: 1}
+  rule: >-
+    For the first-passage own-produced dry beans (731) valued at 12,000,000 CFA
+    for one tiya (2), serve 600 CFA. This is the whole-franc value implied by
+    the matching annual amount times 14/365. Preserve the reported quantity.
+  function: lsms_library.countries.Niger._.niger:derive_ecvma_food_amount
+  inputs: lsms_library.countries.Niger._.niger:inputs_ecvma_food_amount
+  raw_variables: [GRAPPE, MENAGE, EXTENSION, PASSAGE, MS12Q01, MS12Q04A, MS12Q04B, MS12Q04C]
+  assumptions:
+    - text: >-
+        The producer's annual item is better evidence for this single valuation.
+        There is no documented edit rule for it.
+      basis: derived-from-data
+      evidence: >-
+        ECVMA2014_P1P2_Conso.dta reproduces 600 times 365/14 and the other
+        393 first-passage own-production values for the same product and
+        unit at single precision. The eight local one-tiya reports range
+        from 250 to 1,050 CFA with a median of 650.
+  contents: 'Niger/_/CONTENTS.org, "Two first-passage food amounts (GH #2025 and #2026)"'
+  since: '2026-12-29'
+
 Niger::food_acquired::7day-purchase-at-last-purchase-unit-value:
   waves: ['2018-19', '2021-22']
   columns: [Expenditure]

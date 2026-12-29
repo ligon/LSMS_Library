@@ -1,8 +1,9 @@
 # Where a household lives (`household_residence`)
 
-A panel household keeps its sampling cluster `v` when it moves, and so does a household
-that splits off. `household_residence()` says what the survey recorded about where the
-household lives at the interview, one row per household and wave.
+A household can keep its sampling cluster `v` after moving or splitting off.
+The key describes sampling geography for that round. A change in the key
+alone cannot establish a move. `household_residence()` gives the location
+recorded at the interview, one row per household and wave.
 
 ```python
 import lsms_library as ll
@@ -32,8 +33,8 @@ compare labels wherever both the household and cluster have a value.
 | wave | households | another region | another district |
 |---|---|---|---|
 | 2010-11 | 3,924 | 245 | 446 |
-| 2012-13 | 5,010 | 565 | 1,015 |
-| 2014-15 | 4,341 | 162 | 301 |
+| 2012-13 | 5,010 | 565 | 1,001 |
+| 2014-15 | 4,341 | 162 | 293 |
 | 2019-20 | 1,184 | 102 | 302 |
 | 2020-21 | 4,709 | 351 | 655 |
 
@@ -81,9 +82,9 @@ All 102 interviews missing a sampling region have a residence region, while
 
 The `market="ResidenceDistrict"` choice includes the region in **every**
 round. The `market="District"` choice retains the sampled district alone.
-In 26 cases a district name appears in two regions in the same round,
-affecting 1,073
-interviews. The column `ResidenceDistrict` still contains the district alone.
+In 25 cases a district name appears in two regions in the same round,
+affecting 975 interviews. The column `ResidenceDistrict` still contains
+the district alone.
 If either name is missing the market stays blank. These labels describe
 reported places and cannot establish where a household bought its food.
 
@@ -125,13 +126,131 @@ the intersection and removes 84. These counts precede estimation. Check
 the number of households and goods in each wave and market before fitting,
 especially when using districts.
 
-For example, two spellings of Kaskazini A in 2019–20 put 12 interviews
-in two residence markets in earlier exports. Using the same spelling puts
-them in one market. In a purchased-food CFE fit with `alltm=False` and
-`min_prop_items=0.10`, we counted 922 wave and market pairs across the
-panel, down from 923. The same 16,718 interviews entered the fit. The
-estimated `beta` coefficients changed slightly, even though food values
-stayed the same. All 45 agreed to three decimal places.
+For example, earlier exports split 12 interviews between two spellings of
+Kaskazini A in 2019–20. Spelling corrections alone reduced the number of
+wave and residence market pairs from 923 to 922 in a purchased-food CFE
+fit with `alltm=False` and `min_prop_items=0.10`. The council names and
+the write-ins below reduced it further to 899. The same 16,718 interviews
+and 45 food items entered each fit. The largest absolute change in a `beta`
+coefficient was 0.0000882 for spelling alone and 0.00422 for the subsequent
+council and write-in changes.
+
+## Tanzania's district names across waves
+
+A single name can refer to different councils. In the first three rounds
+the Arusha district recorded with region 2 and district digit 3 means
+**Arusha Urban**. For those 99 interviews, `cluster_features().Rural` gives
+75 urban and 24 rural classifications from the selected covers.
+`sample().Rural` gives 73 urban and 26 rural classifications from the
+household records. Both retain their original values.
+In 2014–15 the name Arusha with digit 6
+denotes **Arusha Rural**. The mappings use the wave, region, reported
+digit and recorded or decoded name together. A missing digit cannot
+justify a council assignment.
+
+For residence, keep the two parts of a compound district name together.
+The library displays `Mbinga (Nyasa)` for three interviews in 2012–13
+and eight in 2014–15. It displays `Ulanga/Mahenge` for two interviews
+in 2012–13. Neither compound name selects a single district on the
+2018 map. The separate answers `Mbinga` and `Nyasa` stay distinct.
+
+Four 2012–13 spellings are inferred from other interviews with the same
+region, district digit and ward code. In Mtwara (region 9, digit 2), two
+`NEWARA` answers and one `NGWALA` appear as `Newala`. In Iringa (11, 5), one
+`LUDEKIA` appears as `Ludewa`. The survey region stays Iringa even though
+the 2018 map places Ludewa in Njombe. Compare `ReportedDistrict` and
+`District` in the lookup below to see the original and displayed names.
+
+Keep the 2014–15 answer `Mfindi` separate from `Mufindi`. The earlier
+`Mbarali` and later `Mbalali` also retain their survey spellings, even
+where the same map candidate is available.
+
+Keep the region with the district, even within a country. Grouping with
+`dropna=False` keeps the cluster with a missing name visible.
+
+```python
+import lsms_library as ll
+
+x = ll.Feature("cluster_features")(["Tanzania"])
+cells = x.groupby(
+    ["country", "t", "Region", "District"], observed=True, dropna=False
+).size()
+assert cells.sum() == len(x) == 2387
+named = x[["Region", "District"]].dropna()
+parents = named.groupby(["country", "t", "District"], observed=True).Region.nunique()
+print(parents[parents > 1])
+```
+
+The pooled cluster table has 31 region names. The six waves individually
+have 26, 26, 26, 30, 28 and 31. Among complete observations there are
+190 district names and 197 region and district pairs. Six names occur
+under different regions across rounds. Mbozi also occurs under two in
+2020–21 alone, with two clusters under Mbeya and one under Songwe.
+These are the reported parents of the sampled clusters. Neither an
+unchanged name nor a change of region establishes whether boundaries
+moved. Use `household_residence` to study the interview address.
+
+### Matching a dated administrative map
+
+Use `tanzania_admin_lookup` to inspect the survey codes or to join to the
+[Tanzania NBS and UN OCHA administrative reference](https://data.humdata.org/dataset/cod-ab-tza)
+valid from 19 October 2018. The lookup reads the released survey covers
+and a local reference. It returns the same index as the chosen table.
+The ordinary tables keep their existing columns.
+
+```python
+import lsms_library as ll
+from lsms_library.geography import tanzania_admin_lookup
+
+tz = ll.Country("Tanzania")
+areas = tanzania_admin_lookup(tz, "cluster_features")
+sampled = tz.sample()[["v"]].reset_index().merge(
+    areas.reset_index(), how="left", on=["t", "v"], validate="many_to_one"
+)
+linked = sampled.adm2_pcode.notna()
+agreed = linked & sampled.CodesDisagree.eq(False)
+print(len(sampled), linked.sum(), agreed.sum())  # 22433, 21525, 21011
+print(sampled.MapStatus.value_counts(dropna=False))
+
+homes = tanzania_admin_lookup(tz, "household_residence")
+print(len(homes), homes.adm2_pcode.notna().sum())  # 19168, 18156
+```
+
+Choose `waves=` as for a Country table. The sample has 102 interviews
+without a matching cluster. In 2014–15, 59 have no cluster key. In
+2019–20, 43 have keys for 32 clusters absent from the table. In 73
+clusters the covers disagree on the numeric pair. `CodesDisagree` flags
+them. Where supported, the link follows the selected cover. The 514
+interview links excluded by `agreed` are useful only when that choice
+is appropriate. The residence table starts in 2010–11. Its 89 withheld
+old addresses have neither an address code nor a map link.
+
+| Fields | Interpretation |
+|---|---|
+| `RegionCode`, `DistrictCode` | Numbers on the survey cover. The first four rounds record a district digit. The last two use a fuller number. Keep the wave and both numbers. |
+| `SourceRegion`, `SourceDistrict`, `Preloaded` | Numeric source fields and whether the preloaded 2019–20 address supplied them. |
+| `ReportedRegion`, `ReportedDistrict`, `BaseDistrict` | Source labels and the district name before the council aliases. The first two rounds have no written district name. |
+| `Region`, `District` | The displayed names for the chosen geography, including residence if requested. |
+| `DistrictFromCode`, `DistrictFromClusterId`, `CodeNotTrusted`, `AddressWithheld` | Inspect how an early name was obtained and why some addresses or codes cannot support a link. |
+| `MapStatus`, `MapBasis`, `BoundaryNote` | Candidate or reason for withholding, basis for a link and known boundary caveats. |
+| `adm2_srcid`, `adm2_pcode`, `adm2_name` | District source identifier, P-code and name on the reference map. The corresponding `adm1_` fields identify its map parent. |
+
+For Arusha Urban the reference source identifier is `TZ0203` and
+the P-code is `TZA.002.003`. Read the field your map uses. Padding the
+survey numbers can select a different district. Keep a reference
+parent separate from the survey region. For 600 sampled interviews the
+candidate district has a different parent on this map.
+
+The links identify candidate **areas by name**. They cannot place a
+household inside a polygon. Examine `BoundaryNote` even where
+`MapStatus` is `candidate`. Historical districts with multiple possible
+successors, including Arumeru and Dodoma Rural, remain unlinked. A
+blank boundary note provides no evidence of continuity.
+
+Recompute district estimates when replacing an older export. In a
+comparison with spelling corrections alone, using the council names
+changed 247 optional median-price valuations and one purchase-gap
+valuation. All 251,608 reported food expenditures stayed the same.
 
 ## Tanzania's status
 

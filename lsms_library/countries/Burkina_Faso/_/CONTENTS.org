@@ -7115,3 +7115,27 @@ ones are mixed and one lacks a 16A match. Retain their code. Keep all
 available via =derivation_inputs("Burkina_Faso::plantings::uncoded-16c")=.
 These positions use the original =grappe=, =menage= and sample component.
 The accessor returns numeric questions and the source token without names.
+
+* Household food names outside =harmonize_food= (GH #2654)
+
+The 2018–19 price note above says that codes 11 and 15 have no matching
+household name. The two household cards give those codes the names
+=Autres céréales= and =Autres farines de céréales= in =S7b_Conso_Al=
+(rows 29 and 33). The released =s07bq01= dictionary lacks both entries.
+The household reader serves four acquisition rows as =11= and eight as
+=15=. The exact strings =11.0= and =15.0= in the historic crosswalk are
+different keys. A join by name still misses those price rows.
+
+The 2014 reader also serves =Voandzou=, =arachide=, =chenille= and
+=piment= as written. Preserve all six native spellings when making an
+optional grouping. The =food_label_supplement= table maps those six
+served names to Aggregate without adding a key to the source dictionary.
+
+The GH #2654 Aggregate column changes seven names one to one. It leaves
+=Piment= and =piment=, the two smoked fish lines and the two condensed
+milk lines distinct. The training sample contains 0, 3 and 11 joint
+observations respectively. The first pair occurs in different periods.
+None admits a joint spread test. Combining those three pairs reduced
+default validation coverage by 17 household-periods. The selected
+names retain all 24 literal harvest matches. See the seven names and
+the study design in [[file:../../../../docs/guide/isa-food-aggregate.md][the ISA food guide]].

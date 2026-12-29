@@ -152,6 +152,14 @@ is not their own.  Under =v: (ED, SN)= with the mode reducer the residual is
 All six figures re-measured end-to-end 2026-08-20, and the *value* half is
 pinned by =test_cluster_attributes_are_the_households_own=.
 
+For grouping (GH #2619), read the cover's =RGN= as the administrative
+region in =gy92info.pdf= ¶29. The interpretation of ¶28 discussed below
+does not establish a crosswalk to =STNO= (stratum). The corrected
+=SECTOR= labels describe residence (GH #2572). The district number
+participates in =v=, but =1992/_/data_info.yml= supplies no =District=
+column. Interior regions remain in scope subject to the timing in
+¶¶32 and 38.
+
 ** sample — weight is a LOOKUP, not a spine
 =WEIGHT.dta= is the 616-ED *national sampling frame*.  The framework merges
 sub-dfs with =how='outer'=, so the 488 frame EDs that were never surveyed used to

@@ -34,21 +34,40 @@ def test_every_preferred_label_has_one_demand_group(table):
     assert groups[groups > 1].to_dict() == {}
 
 
-def test_demand_is_the_aggregate_except_fish_okra_and_pepper(table):
+def test_demand_and_aggregate_retain_fish_and_okra_forms(table):
+    forms = FISH | PRICED_ONLY | OKRA
+    for col in ('Demand Label', 'Aggregate Label'):
+        rows = table.loc[table['Preferred Label'].isin(forms)]
+        assert set(rows['Preferred Label']) == forms
+        assert rows['Preferred Label'].equals(rows[col])
+        assert not {'Fish', 'Okra'} & set(table[col])
+        assert not forms & set(table.loc[~table['Preferred Label'].isin(forms), col])
+
+
+def test_only_adjudicated_distinctions_differ_between_demand_and_aggregate(table):
+    """#2654 changes only Aggregate. Pin both targets on every differing row."""
+    grouped_by_demand = {
+        'Cassava': ['Cassava--roots'],
+        'Gari': ['Gari--white', 'Gari--yellow'],
+        'Groundnuts': ['Groundnuts (shelled)', 'Groundnuts (unshelled)'],
+        'Leaves': ['Leaves (Cocoyam, Spinach, etc.)'],
+        'Maize': ['Maize (shelled, off the cob)', 'Maize (shelled, on the cob)',
+                  'Maize (unshelled, on the cob)'],
+        'Melon': ['Melon (ground)', 'Melon (shelled)', 'Melon (unshelled)'],
+        'Rice': ['Rice--imported', 'Rice--local'],
+        'Yam': ['Yam--roots'],
+    }
+    expected = {
+        **{key: (key, group) for group, keys in grouped_by_demand.items() for key in keys},
+        **{key: ('Water', key) for key in ['Sachet water', 'Bottled water']},
+        **{key: ('Goat & mutton meat', key) for key in ['Goat', 'Mutton']},
+        **{key: ('Fresh Pepper', PEPPER) for key in ['Pepper', 'Fresh Pepper']},
+    }
     moved = table[table['Demand Label'] != table['Aggregate Label']]
-    assert dict(zip(moved['Preferred Label'], moved['Demand Label'])) == {
-        **{label: label for label in FISH | PRICED_ONLY | OKRA},
-        'Pepper': PEPPER, 'Fresh Pepper': PEPPER}
-    # The Aggregate column itself still pools them.
-    pooled = dict(zip(moved['Preferred Label'], moved['Aggregate Label']))
-    assert pooled == {**dict.fromkeys(FISH | PRICED_ONLY, 'Fish'), **dict.fromkeys(OKRA, 'Okra'),
-                      'Pepper': 'Fresh Pepper', 'Fresh Pepper': 'Fresh Pepper'}
-
-
-def test_no_other_group_is_split_or_joined(table):
-    rest = table[~table['Aggregate Label'].isin(['Fish', 'Okra', 'Fresh Pepper'])]
-    assert (rest['Demand Label'] == rest['Aggregate Label']).all()
-    assert not set(rest['Demand Label']) & (FISH | PRICED_ONLY | OKRA | {PEPPER, 'Fish', 'Okra'})
+    assert len(moved) == 46
+    assert set(moved.itertuples(index=False, name=None)) == {
+        (key, *pair) for key, pair in expected.items()
+    }
 
 
 @pytest.fixture(scope='module')

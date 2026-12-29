@@ -444,6 +444,33 @@ value labels. The library serves all 118 codes as decimal strings
 for the 25,146 households. These codes occur in 232 combinations with
 =Rural=. The 2006-07 dictionary applies only to the earlier cover.
 
+* Settlement type in one mixed 2012 cluster (GH #2627)
+
+For household classification use =sample.Rural=. It preserves the
+=q00_16= answer for each of the 25,146 households on the 2012 cover.
+The earlier survey used =xstrat= to derive settlement type. In 2012,
+114 of the 118 stratum codes occur with both settlement types.
+
+Of the 2,828 clusters in 2012, one contains two Rural and seven Urban
+households. The additional fields =q00_16_2= and =q00_16_3= repeat
+each of those nine answers. The households share a governorate,
+=qhada=, block, stratum and weight. The separate =district= field
+has the same value for the two Rural households and is blank for
+all seven Urban households.
+
+The Wave returns the cover rows under repeated =(t, v)= keys. All
+nine rows have both =Region= and =Rural=. At country level the
+observed-row rule (GH #871) breaks this tie by input order, so
+=cluster_features.Rural= is Rural. Reversing the rows changes just
+this settlement label to Urban. The =GrainCollapseWarning= (GH #323)
+counts eight extra rows in the group. The official settlement type
+of this cluster remains unverified.
+
+With =market='Rural'= the household sample uses each household’s
+answer. The cluster market uses the first cover label, which agrees
+with the selected row here. Joining the cluster label back to
+households would disagree with seven recorded answers.
+
 * Food security (non-FIES families, GH #332) --- not wired
 
 The IHSES 2012 questionnaire has no standard food-insecurity-experience

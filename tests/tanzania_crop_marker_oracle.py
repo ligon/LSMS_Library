@@ -313,12 +313,28 @@ def restore_pre_plot_features_2097(source):
     return ''.join(lines[:node.lineno - 1]) + previous + ''.join(lines[node.end_lineno:])
 
 
+def _restore_pre_2654_labels(source):
+    """Undo only the food decoder edit in the historical #905 comparator."""
+    current = """    # Aggregate buckets can intentionally repeat across distinct survey items.
+    # They are outputs, so never use one as a survey spelling (#2654).
+    wave_cols = [c for c in hf.columns
+                 if c not in ('Code', 'Preferred Label', 'FTC Label', 'Aggregate Label')]
+"""
+    previous = "    wave_cols = [c for c in hf.columns if c not in ('Code', 'Preferred Label', 'FTC Label')]\n"
+    if current not in source:
+        assert source.count(previous) == 1
+        return source
+    assert source.count(current) == 1 and previous not in source
+    return source.replace(current, previous, 1)
+
+
 def restore_pre_month_audit(source):
     """Restore pre-#1045 historical date context without repinning digests."""
     source = _restore_pre_2603_docs(source)
     source = restore_pre_plot_features_2097(source)
     source = restore_pre_labor_gate(source)
     source = _restore_pre_xwalk_clock(source)
+    source = _restore_pre_2654_labels(source)
     if _MONTH_AUDIT_IMPORT not in source:
         return source
     assert source.count(_MONTH_AUDIT_IMPORT) == 1

@@ -47,6 +47,8 @@ ELSEWHERE = {
         'metrology',
     'build one country\'s farm participation table from EHCVM sections':
         'ehcvm_participation',
+    'take a Tanzania Country and a table name to look up map links':
+        'geography',
     'no transform of a served table': '''capability catalog catalog_relations cli
         config country coverage_matrix data_access dvc_permissions errors feature notes paths
         provenance source_access util yaml_utils''',

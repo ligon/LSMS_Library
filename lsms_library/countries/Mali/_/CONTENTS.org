@@ -658,6 +658,46 @@ All 544 complete points served in 2018-19 match a grappe in
 span October 2018 through July 2019. The 2021-22 cover has its own point
 fields. Repetition of a pair cannot date the later cover's measurement.
 
+** 2017-18 EAC-I first-pass cover dictionaries (GH #2630)
+
+The =UnicodeWarning= on a cold =cluster_features= read comes from the
+format-118 file =2017-18/Data/eaci17_s00p1.dta=. Pandas tries UTF-8 and
+falls back to Latin-1 for an undecodable string. Its warning omits the
+file, column and dictionary. Reading just the value dictionaries
+reproduces the warning, including for entries that no household used.
+On this file =get_dataframe= opens the dictionaries even when returning
+only selected columns or raw codes (=convert_categoricals=False=).
+
+With pandas 3.0.6, =Feature('cluster_features')(['Mali'])= returned 3,006
+rows across four waves. The default filter showed one =UnicodeWarning=.
+Recording every occurrence gave 22 in eight first-pass dictionaries.
+
+| Value-label set     | Occurrences |
+|---------------------+-------------|
+| =CERCLE=            |           2 |
+| =RESULTAT_IVIEW=    |           2 |
+| =MOTIF=             |           1 |
+| =MS_DDE_LDP1=       |           3 |
+| =AN_DDE_LDP1=       |           3 |
+| =AN_DFE_LDP1=       |           3 |
+| =AN_DDC_LDP1=       |           3 |
+| =LANGUE_IVIEW_LDP1= |           5 |
+
+Across the 8,390 cover rows, every observed code decoded to its released
+dictionary entry for =s0q01= (=REGION=, 8 codes), =s0q02= (=CERCLE=, 53)
+and =s0q04= (=MILIEU=, 3). Neither fallback =CERCLE= code occurs in
+=s0q02=. The 953 clusters use =grappe= as =v=, =s0q01= for =Region= and
+=s0q04= for =Rural=, with the two urban categories combined. Eight regions
+are served. This table takes no district label from =s0q02=.
+
+The two spellings remain unverified. Neither had an exact normalized
+match in the seven period PDFs checked. The second-pass cover
+=eaci17_s00p2.dta= lacks the first pass's =CERCLE= assignment on =s0q02=.
+Its unlabelled codes cannot corroborate a spelling and its 28 dictionary
+warnings are separate. Check a period-specific official list before using
+either label for district matching. The GH #805 repair applies only to
+formats below 118. The released labels and warning stand.
+
 ** 2021-22 was the worst =dfs:= cartesian in the corpus — fixed
 
 Until this fix, =2021-22/_/data_info.yml= built =cluster_features= from a

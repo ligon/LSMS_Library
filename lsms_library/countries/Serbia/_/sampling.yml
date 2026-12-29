@@ -1,5 +1,30 @@
 Sampling:
   '2007':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: survey region
+          meaning: >-
+            Regional grouping of enumeration districts in the Serbian survey frame,
+            which excludes Kosovo and Metohija.
+          source: 2007/Data/enumeration_district.dta, region2 by opstina and popkrug
+          parents: []
+          comparability: first
+          note: >-
+            The district serial repeats across municipalities. Region supplies the
+            geographic part of the stratification. The separate settlement answer can
+            differ between household and district files.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2007/_/data_info.yml and 2007/_/mapping.py, v. Compare domacinstva.dta
+            fields region2, urban and reg in the country notes under GH #1577.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2007/_/data_info.yml defines cluster_features without District.
     served_strata:
       holds: geographic-proxy
       variable: 'region2 (enumeration_district.dta)'

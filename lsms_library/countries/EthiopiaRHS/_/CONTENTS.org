@@ -138,6 +138,35 @@ dating problem is separate.
   library.  No entry name contains =p1sec1= or =r5p1s1=.  This leaves
   open other names and archive editions.
 
+** How to read the cluster names (GH #2619)
+
+The seven =geography= records in =_/sampling.yml= describe the names
+assigned to peasant associations.  In 1989 =sample.v= and =strata=
+come from =site=.  There is no 1989 cluster table.  The older statement
+under Status that 1989 drops from market views predates the current
+=Country._add_market_index= rule.  On a household table, a missing
+Region or Woreda match leaves the row in place with =m= missing.
+
+The 1994a, 1994b and 1995 =demo123.dta= sidecars point to the same
+pooled roster.  All three cluster tables use its =q1c= alone.  The
+food files extend the household sample in 1994b and 1995.  In 1997
+the association comes directly from =age_sex_r4.dta=, without a join
+to the split roster =demo4.dta=.  The same lookup applies to the
+earlier-round fields served under 1999, subject to #2565 above.
+Both =age_sex_r4.dta= and =roster.tab= contain =q1a= despite the
+generalization about rosters under =erhs_village_region=.  The
+library uses =q1c= to assign both names.
+
+In 2004 =cluster_features= reads =paid= across the pooled consumption
+file.  The household sample restricts this file to observations with
+=cons6=.  In 2009 the key is =pa=.  In all seven waves the regional
+state comes from =erhs_village_region= and the woreda name from
+=erhs_village_woreda=, based on the =q1b= value labels in =demo123=.
+Each woreda name maps to one state in those tables, and several
+associations share a woreda.  =District= is absent.  The repeated
+definitions describe the lookup and cannot date a household interview
+or establish unchanged administrative boundaries.
+
 * 2026-12-23 -- =plot_features= serves no =Irrigated=; =q21_7= is the intercrop question (GH #2316)
 
 Until GH #2316, =1994a/_/data_info.yml= served =Irrigated= from =land1all.tab=

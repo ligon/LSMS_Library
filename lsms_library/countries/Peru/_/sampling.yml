@@ -11,3 +11,32 @@ Sampling:
       note: >-
         The seven expansion domains discussed in CONTENTS.org do not
         appear as strata in sample.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: department
+          meaning: >-
+            Department name from the ENNIV cover's A01-DPTO field, including
+            the Constitutional Province of Callao at this level. The library
+            maps a01 to names before taking the unique mode by segment.
+          source: 1994/Data/REG01.DTA, a01 by segmento, and _/categorical_mapping.org, Region
+          parents: []
+          comparability: first
+          note: >-
+            The lookup follows INEI ubigeo order, supported by internal checks.
+            The survey documents supply no department code list. Some households
+            disagree with the modal department. A tie would yield a missing value.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1994/_/data_info.yml, cluster_features and 1994/_/mapping.py,
+            _decode_geo_codes and cluster_features. See the validation notes
+            under Region in _/categorical_mapping.org.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1994/_/data_info.yml maps only Region and Rural in cluster_features.
+            The district in Box A of m-encues.pdf section 7.2.3 is unserved.

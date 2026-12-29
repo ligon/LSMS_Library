@@ -85,8 +85,9 @@ def harmonize_food_union_map(fn='../../_/categorical_mapping.org', value='Prefer
     """
     food_items = _read_food_label_table(fn)
     food_items.columns = [str(s).strip() for s in food_items.columns]
+    # Aggregate Label can repeat an earlier card answer, e.g. Meat (GH #2654).
     wave_cols = [c for c in food_items.columns
-                 if c not in (value, 'FTC Code', 'FDC ID')]
+                 if c not in (value, 'Aggregate Label', 'FTC Code', 'FDC ID')]
     unify = {}
     for col in wave_cols:
         for _, row in food_items.iterrows():

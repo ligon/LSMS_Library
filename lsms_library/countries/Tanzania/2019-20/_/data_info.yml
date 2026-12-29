@@ -2,13 +2,10 @@ Country: Tanzania
 Wave: 2019-20
 
 cluster_features:
-    # GH #323.  Region/District come from `t0_region` / `t0_district` -- the
-    # location of the SDD FRAME household, i.e. of the cluster -- and NOT from
-    # `hh_a01_1` / `hh_a02_1`, which this instrument asks ONLY OF MOVERS ("where
-    # are you now?").  Reading the mover question was doubly wrong: it is null
-    # for 89.9% of the households found at their ORIGINAL location (the ones
-    # that actually describe the cluster) and non-null precisely for the ones
-    # that left.  257 of 741 cluster-attribute cells were contested by it.
+    # GH #323, #2290. The SDD cluster uses the frame household's preloaded
+    # t0_region / t0_district. The interviewer can re-enter hh_a01_1 and
+    # hh_a02_1 even at the original location. Of 679 households found
+    # there, 611 verified their address and 68 had it re-entered.
     #
     # `_frame` carries `sdd_cluster` purely so the df_edit hook can tell a FRAME
     # household from a SPLIT-OFF.  A split-off is a new household formed by

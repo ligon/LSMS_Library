@@ -1,5 +1,31 @@
 Sampling:
   '2002':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: survey region
+          meaning: >-
+            Territorial group of the enumeration district in the general population
+            survey of Serbia, excluding Kosovo and Metohija.
+          source: 2002/Data/2002 1 demography.dta, stratum by mesto
+          parents: []
+          comparability: first
+          note: >-
+            Settlement type is separate. The household income file uses the same
+            territorial codes but some different display names for sample.strata. The
+            separate Family Income Support sample has its own frame.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2002/_/data_info.yml, cluster_features. See the general population frame
+            and territorial labels in _/CONTENTS.org and compare 2002
+            incomeconsumption.dta, stratum.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2002/_/data_info.yml defines cluster_features without District.
     served_strata:
       holds: native-label
       variable: 'stratum (2002 incomeconsumption.dta)'
@@ -14,6 +40,32 @@ Sampling:
         in tip and supplies Rural.
 
   '2003':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: survey region
+          meaning: >-
+            Territorial group of the enumeration district in the smaller follow-up of
+            the general population sample in Serbia.
+          source: 2003/Data/2003 1 demography.dta, stratum by mesto
+          parents: []
+          comparability: same-definition
+          note: >-
+            The territorial codes retain their earlier meanings. The library uses the
+            2002 conjunction for Šumadija and Pomoravlje. Some sample.strata labels
+            still differ. The separate Roma sample has its own frame.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2003/_/data_info.yml, cluster_features, and _/categorical_mapping.org,
+            Region. Compare both demography files and the panel selection in
+            _/CONTENTS.org.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2003/_/data_info.yml defines cluster_features without District.
     served_strata:
       holds: native-label
       variable: 'stratum (2003 incomeconsumption.dta)'
