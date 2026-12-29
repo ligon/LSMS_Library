@@ -12,6 +12,39 @@
 #
 # Sibling of population.yml and recall.yml: a .yml here moves no cache hash.
 
+Ethiopia::community_prices::inferred-grams:
+  waves: ['2018-19', '2021-22']
+  columns: [u]
+  rule: >-
+    Serve Gram for 75 and nine section 10B food quotes respectively.
+    Retain Quantity of 1000 and the entire Price in birr. Among positive
+    available kg readings of the wave and original item, exclude prices
+    of 1 from consideration. The reported rate must be at most 1% of the
+    median of the median rates of at least ten other areas. The gram
+    reading must fall within a factor of two of that benchmark and the
+    price and amount transposition must fall outside it. Require an
+    identical one-kg bill elsewhere and explicit gram quotes within 10%
+    in both amount and bill in at least two other areas. Check the
+    reviewed set before changing u. The inputs return the original u
+    and native answers on the unique (t, v, j) key for each changed row.
+  function: lsms_library.countries.Ethiopia._.ethiopia:derive_ess10b_inferred_grams
+  inputs: lsms_library.countries.Ethiopia._.ethiopia:inputs_ess10b_inferred_grams
+  raw_variables: [ea_id, cs10bq00, cs10bq02, cs10bq03, cs10bq04, cs10bq05]
+  assumptions:
+    - text: >-
+        Prices of the same item in other communities in this wave can
+        identify an implausible unit even when local prices differ.
+      basis: derived-from-data
+      evidence: 'Ethiopia/_/CONTENTS.org, Reviewed section 10B units (GH #2632).'
+    - text: >-
+        On these reviewed readings the weight of 1000 means grams. The
+        original kg code is retained in the inputs. This inference does
+        not establish the intended unit for other large quantities.
+      basis: modelling-choice
+      evidence: 'Ethiopia/_/CONTENTS.org, GH #2632 ruling of 2026-12-29 UTC.'
+  contents: 'Ethiopia/_/CONTENTS.org, Reviewed section 10B units (GH #2632)'
+  since: '2026-12-29'
+
 Ethiopia::private_transfers::gate-zero:
   waves: ['2011-12', '2013-14', '2015-16', '2018-19', '2021-22']
   columns: [Cash, Food, NonFood]

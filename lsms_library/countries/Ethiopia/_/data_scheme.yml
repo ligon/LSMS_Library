@@ -796,7 +796,9 @@ Data Scheme:
     # CLUSTER grain (t, v, j, u).  One row per (EA/cluster v, food item j,
     # unit u) from the ESS §10 community price questionnaire (the price
     # module is sect10b1_com W1 / sect10b2_com W2 / sect10a2_com W3 /
-    # sect10b_com W4-W5).  Carries only REPORTED fields:
+    # sect10b_com W4-W5). Both numeric fields are reported. A Derivation
+    # marker identifies inferred Gram in W4/W5. See #2632 and derivations.yml
+    # to retrieve the recorded unit code for the affected index entries.
     #   Price     the surveyed price (Birr) the enumerator recorded for the
     #             item at the cluster market.
     #   Quantity  the native quantity basis that price refers to (the
