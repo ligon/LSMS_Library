@@ -53,3 +53,10 @@ also carry the household key in a column. Move either key into the index when
 supplied uniquely. Refuse null or missing household keys before the walk and
 before grouping the income operands. The regression uses the same original
 household code in two visits with distinct panel destinations.
+
+The real Makefile test showed a second route. The parent refused the
+untagged shared-folder rows, but its nested country build had already
+published them. Both ordinary script reads and physical retries now use
+the same check before assigning visits. No YAML or country-level result
+enters this check. Assert both the refusal and absence of a new country
+file on a cold start.

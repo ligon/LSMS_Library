@@ -731,6 +731,38 @@ def _logical_folder_visits(country, folder):
     return {str(w) for w in country.waves if country.wave_folder_map.get(w, w) == folder}
 
 
+def _physical_household_keys(frame, country, table, wave, folder):
+    """Make script keys available before the panel ID walk (#2095).
+
+    A Make retry may invoke another ordinary Wave reader. Both readers must
+    check the physical result before either can assign a visit or publish.
+    Preserve the existing handling of empty results and non-panel tables.
+    """
+    if not len(frame) or not getattr(country, '_updated_ids_cache', None):
+        return frame
+    scheme = country._materialization_entry(table)
+    if not {'t', 'i'}.issubset(_declared_index_levels(scheme)):
+        return frame
+    columns = [k for k in ('t', 'i') if k in frame.columns and k not in frame.index.names]
+    if columns:
+        # A default row counter is not part of the producer's keys.
+        counter = isinstance(frame.index, pd.RangeIndex) and frame.index.name is None
+        frame = frame.set_index(columns, append=not counter)
+    if 't' not in frame.index.names:
+        if _logical_folder_visits(country, folder) != {str(wave)}:
+            raise LostWaveError(
+                f"{country.name}/{table}/{wave}: household rows from a shared wave "
+                "folder require an explicit t", country.name, table, [wave])
+        frame = pd.concat([frame], keys=[wave], names=['t'])
+    for key in ('t', 'i'):
+        if (frame.index.names.count(key) != 1 or key in frame.columns
+                or frame.index.get_level_values(key).hasnans):
+            raise LostWaveError(
+                f"{country.name}/{table}/{wave}: missing or ambiguous household key {key}",
+                country.name, table, [wave])
+    return frame
+
+
 _OWNED_WAVE_SCOPE: ContextVar[_OwnedWaveScope | None] = ContextVar(
     "lsms_owned_wave_scope", default=None)
 
@@ -3756,6 +3788,8 @@ class Wave:
         # missing opposite slice. Validate BEFORE check_adding_t could mint t.
         if owned_artifact is not None and scope.valid_physical_frame(self, df):
             origin = owned_artifact
+        if not data_info:
+            df = _physical_household_keys(df, self.country, request, self.year, self.wave_folder)
         df = check_adding_t(df)
         df = _select_wave_rows(df, self.year)
         if malawi_month_selected and df.empty:
@@ -9828,29 +9862,11 @@ class Country:
                 mapped = map_index(df_local)
                 retained_empty = False
                 if legacy_wave:
+                    if not country_candidate:
+                        mapped = _physical_household_keys(
+                            mapped, self, method_name, wave, wave_folder)
                     if 't' in mapped.columns and 't' not in mapped.index.names:
                         mapped = mapped.set_index('t', append=True)
-                    if (not country_candidate and len(mapped) and self._updated_ids_cache
-                            and {'t', 'i'}.issubset(_declared_index_levels(scheme_entry))):
-                        # GH #2095. The ID walk runs before index normalization.
-                        # Both keys must be available when it runs, including
-                        # when a physical file kept them as ordinary columns.
-                        if 't' not in mapped.index.names:
-                            if _logical_folder_visits(self, wave_folder) != {str(wave)}:
-                                raise LostWaveError(
-                                    f"{self.name}/{method_name}/{wave}: household rows "
-                                    "from a shared wave folder require an explicit t",
-                                    self.name, method_name, [wave])
-                            mapped = pd.concat([mapped], keys=[wave], names=['t'])
-                        if 'i' in mapped.columns and 'i' not in mapped.index.names:
-                            mapped = mapped.set_index('i', append=True)
-                        for key in ('t', 'i'):
-                            if (mapped.index.names.count(key) != 1 or key in mapped.columns
-                                    or mapped.index.get_level_values(key).hasnans):
-                                raise LostWaveError(
-                                    f"{self.name}/{method_name}/{wave}: missing or "
-                                    f"ambiguous household key {key}",
-                                    self.name, method_name, [wave])
                     has_t = 't' in mapped.index.names
                     observed = set(map(str, mapped.index.unique('t'))) if has_t else set()
                     if country_candidate:
