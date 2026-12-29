@@ -54,16 +54,37 @@ and 2432 establish the sequence of decisions.
 Follow the singleton precedent in 905-mali-eaci-purchase-sums.md and
 905-tanzania-labor-singletons-20261109.md. Grouped summation can change
 a signed result at zero. Keep the original Series reduction for every
-repeated group, including missing and nonfinite operands. No numeric
-cutoff, new cleaning rule or provider path.
+repeated group, including missing and nonfinite operands. Keep it also
+for a singleton NaN outside the nullable mask. A signalling NaN there
+elicits a warning from the original sum. The other singletons use
+`GroupBy.sum(min_count=1)`. The caller already makes nullable Float64
+from either quantity source. No numeric cutoff, new cleaning rule or
+provider path.
 
 ## §6 Open questions
 
-No scientific decision is needed for an equivalent implementation.
-Acceptance depends on a private source comparison and measured benefit.
-The worker has an empty private source cache and no authorized reader.
+No new scientific decision. Keep this private until the coordinator checks
+both revisions with held sources and measures a gain on the affected
+waves. Reject a regression or a change to any served result. Bundle any
+rollout with the next Ethiopia change. All 32 declared, non-derived,
+non-JSON table hashes and all 132 declared table/visit hashes moved.
+Already warm country calls skip the reducer.
 
 ### Phase 3 — verification
 
-Pending source-free tests, a benchmark, hash scope and the coordinator's
-held-source run.
+* `_seed_purchase_quantities` — OK (§§2, 4–5). Across 240 synthetic
+  comparisons with the exact base aggregation, all 10,279 results matched
+  bit for bit, including masks and the order of 496 warnings per version.
+  The signed cancellation control failed for a grouped sum over all rows.
+* `plot_inputs_for_wave` — OK (§§2–4). Insert by the original group's
+  result number before the plot lookup. The W1 path, payment and Farm-level
+  reductions are unchanged. Synthetic W2 builds at 2% repeated groups ran
+  1.65 times as fast. At 100% repeated groups the builder took 3.7% longer.
+* `CONTENTS.org` §plot_inputs — OK (§3). The earlier one-line description
+  contradicted the repeated pair documented in the 2015–16 payment review.
+* `tests/test_gh905_ethfast.py` — OK (§4). Thirty new cases plus 145
+  existing source-free cases passed in both ordinary and no-cache settings,
+  with no skips. No historical helper or pinned reference changed.
+* Held-source verification remains outstanding. The dispatch worker has
+  zero of the 25 tracked blobs and no reader. Private evidence includes
+  `verify.py`, `compare.py` and `benchmark.py` for the paired checks.
