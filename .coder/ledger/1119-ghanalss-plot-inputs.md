@@ -56,3 +56,24 @@ absent-code rule, registry edit or cache mechanism is needed.
 None for this ruling. Questions about existing exclusions, input units
 or pricing are outside it. Private source checks require the authorized
 reader and must be reported separately from fixture results.
+
+## Phase 3 verification
+
+- Both Q44 constructors are OK under §§2–5. Removing the module docstrings
+  and restoring that single dictionary value in each syntax tree gives
+  the exact original executable trees. The plot assignments, all crop
+  blocks, reductions and writers are unchanged.
+- The new two-wave tests are OK under §4. All four cases reject the
+  original scripts and pass on the change, including a synthetic crop
+  spelled like the old marker. The focused Feature, label, date, consumer
+  and fingerprint selections gave 37 distinct passes and no skips.
+- Under §4, an isolated synthetic rehearsal checked both native versions,
+  the sample join, Country and singleton Feature, both wave subsets and
+  fresh-process warm reads. This establishes no survey counts. Independent
+  held-source verification remains with the authorized reader.
+- Cache cost under §5 is one GhanaLSS re-warm. At this base, every one
+  of 22 method fingerprints changed for the two early waves and at
+  country level. The other five waves were unchanged. Wave._input_hash
+  hashes all Python files in the wave build directory (country.py:2588–2618).
+  These are fingerprint comparisons, including derived method names,
+  and do not count existing parquets.
