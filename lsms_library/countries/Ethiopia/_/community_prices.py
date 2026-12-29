@@ -4,7 +4,8 @@
 Each wave's ``Ethiopia/<wave>/_/community_prices.py`` produces a parquet
 with index ``(t, v, j, u)`` and columns (Price, Quantity) -- the surveyed
 cluster FOOD price from the §10 community price questionnaire.  This
-script concatenates them across the five ESS waves.
+script concatenates them across the five ESS waves. The last two also
+carry Derivation on the units inferred as Gram (#2632).
 
 Grain is ``(t, v, j, u)`` -- CLUSTER-level, with NO household ``i``.  So,
 unlike crop_production / livestock / plot_* (which carry ``i`` and need

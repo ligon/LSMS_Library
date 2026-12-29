@@ -13,22 +13,12 @@ import sys
 
 sys.path.append('../../_/')
 sys.path.append('../../../_/')
-from lsms_library.local_tools import get_dataframe, to_parquet
-from ethiopia import community_prices_for_wave
+from lsms_library.local_tools import to_parquet
+from ethiopia import derive_ess10b_inferred_grams
 
 
-prices = get_dataframe('../Data/sect10b_com_w4.dta', convert_categoricals=True)
-
-colmap = dict(
-    v='ea_id',
-    item='cs10bq02',
-    unit='cs10bq03',
-    price='cs10bq05',
-    quantity='cs10bq04',
-    avail='cs10bq00', avail_yes='Yes',
-)
-
-df = community_prices_for_wave('2018-19', prices, colmap)
+# GH #2632. Only the reviewed unit changes. Keep both quoted numbers.
+df = derive_ess10b_inferred_grams('2018-19', '../Data/sect10b_com_w4.dta')
 
 assert len(df) > 0, "community_prices 2018-19 produced no rows"
 to_parquet(df, 'community_prices.parquet')
