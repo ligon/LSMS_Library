@@ -506,6 +506,7 @@ script-path tables.  Not paid here; verified on the read path with
 #+name: Region
 | Alternate Spelling | Preferred Label   |
 |-------------------+-------------------|
+| Boucle Du Mouhoun | Boucle du Mouhoun |
 | Boucle du Mouhoun | Boucle du Mouhoun |
 | Boucle du Mouhoum | Boucle du Mouhoun |
 | Cascade           | Cascades          |
@@ -518,12 +519,14 @@ script-path tables.  Not paid here; verified on the read path with
 | Centre Ouest      | Centre-Ouest      |
 | Centre-Ouest      | Centre-Ouest      |
 | Centre sud        | Centre-Sud        |
+| Centre Sud        | Centre-Sud        |
 | Centre-Sud        | Centre-Sud        |
 | Est               | Est               |
 | Hauts Bassins     | Hauts-Bassins     |
 | Hauts-Bassins     | Hauts-Bassins     |
 | Nord              | Nord              |
 | Plateau central   | Plateau-Central   |
+| Plateau Central   | Plateau-Central   |
 | Plateau-Central   | Plateau-Central   |
 | Sahel             | Sahel             |
 | Sud Ouest         | Sud-Ouest         |
@@ -539,6 +542,8 @@ scheme match no key and pass through unchanged.
 #+name: strata
 | Alternate Spelling       | Preferred Label          |
 |--------------------------+--------------------------|
+| Boucle Du Mouhoun Urbain | Boucle du Mouhoun Urbain |
+| Boucle Du Mouhoun Rural  | Boucle du Mouhoun Rural  |
 | Boucle du Mouhoun Urbain | Boucle du Mouhoun Urbain |
 | Boucle du Mouhoun Rural  | Boucle du Mouhoun Rural  |
 | Boucle du Mouhoum Urbain | Boucle du Mouhoun Urbain |
@@ -563,6 +568,8 @@ scheme match no key and pass through unchanged.
 | Centre-Ouest Rural       | Centre-Ouest Rural       |
 | Centre sud Urbain        | Centre-Sud Urbain        |
 | Centre sud Rural         | Centre-Sud Rural         |
+| Centre Sud Urbain        | Centre-Sud Urbain        |
+| Centre Sud Rural         | Centre-Sud Rural         |
 | Centre-Sud Urbain        | Centre-Sud Urbain        |
 | Centre-Sud Rural         | Centre-Sud Rural         |
 | Est Urbain               | Est Urbain               |
@@ -575,6 +582,8 @@ scheme match no key and pass through unchanged.
 | Nord Rural               | Nord Rural               |
 | Plateau central Urbain   | Plateau-Central Urbain   |
 | Plateau central Rural    | Plateau-Central Rural    |
+| Plateau Central Urbain   | Plateau-Central Urbain   |
+| Plateau Central Rural    | Plateau-Central Rural    |
 | Plateau-Central Urbain   | Plateau-Central Urbain   |
 | Plateau-Central Rural    | Plateau-Central Rural    |
 | Sahel Urbain             | Sahel Urbain             |
