@@ -2545,7 +2545,9 @@ and code 81 reads =niamey1= in 2011-12. The display names are Gaya
 and Niamey. Do not extend the agreement on ECVMA clusters to the
 later EHCVM survey or to the current residence of every mover.
 
-Use =sample().strata= to recover the original 25 sampling categories.
+Use =sample().strata= to recover the 25 occupied sampling categories.
+They agree with Table 4 of the survey guide. Its prose counts 26
+strata and the data dictionary lists 27 labels (see GH #812).
 Twenty strata cover several departments and 26 departments span several
 strata. Using =market="District"= now groups 3,968 households into
 35 departments. The label changes on 192 grappes covering 3,051
@@ -2574,8 +2576,11 @@ price estimates may change when the comparison group changes.
    linkage-coverage fact, not an id collision: no "Ménage non-panel"
    household's =(grappe, menage)= occurs in 2018-19.
 
-*Cache*: none.  =sampling.yml= is not a build input (=.yml= is outside
-=_BUILD_INPUT_SUFFIXES=) and =CONTENTS.org= is excluded as documentation.
+*Cache for GH #1247.*  The sampling metadata alone left the cache
+unchanged.  =sampling.yml= is outside =_BUILD_INPUT_SUFFIXES= and
+=CONTENTS.org= is excluded as documentation.  The department correction
+in GH #2596 changes both =data_info.yml= and =categorical_mapping.org=,
+which enter the build hashes.
 
 * plot_inputs: distinct native input slots on the declared key (GH #1123, 2026-10-23)
 
