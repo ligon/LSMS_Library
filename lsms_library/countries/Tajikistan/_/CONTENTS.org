@@ -602,6 +602,24 @@ with =errors='ignore'= and strips it to punctuation, whereas
 =pyreadstat.read_dta(blob, encoding='cp1251')= decodes correctly.  Do not
 "fix" the keys without fixing that reader first.
 
+* Joining household and cluster records (GH #2651, #2653)
+
+Use both wave =t= and cluster =v=. In the earlier implementation, the
+2007-only sample linked 4,806 households directly. Reading the Region
+market and then repeating that sample request could append =.0= to
+all 4,860 sample keys and break every literal match. The all-wave
+sample showed the suffix in all four waves. Apply =format_id= at
+extraction, as on the cluster index. For older extracts, apply it
+to both sets of keys before joining. In 2007 the cluster file covers
+267 of the 270 sample areas. The three missing areas account for all
+54 unmatched households (#1441, #2048).
+
+The 2003 and 2007 cluster files use lower-case settlement names.
+The =Rural= table in =categorical_mapping.org= maps them to the
+same =Rural= and =Urban= used by household markets. This applies
+also when the market lookup reads a single wave. The survey answers
+and the boundaries of settlement groups within a wave are unchanged.
+
 * 2007 plot identity and area-unit provenance (GH #879; recorded 2026-10-14)
 The land roster combines =r1m12a1= (owned, 3,685 plots), =r1m12a2=
 (rented/borrowed in, 269), and =r1m12a3= (rented/lent out, 20).

@@ -3,8 +3,9 @@
 # table).  Field names and vocabulary: see that module and the exemplar,
 # Uganda/_/sampling.yml.
 #
-# Only `served_strata` is written (GH #1577, ruling @ligon 2026-11-12, "Registry +
-# sampling.yml tag"): what `sample().strata` holds in each wave.  Both EHCVM waves
+# `geography` describes the cluster fields (GH #2619). The `served_strata` block
+# (GH #1577, ruling @ligon 2026-11-12, "Registry + sampling.yml tag") describes
+# what `sample().strata` holds in each wave. Both EHCVM waves
 # serve the region x milieu construction registered in _/derivations.yml.  The
 # design fields are #793's curation and are not written; no `panel:` block is
 # written, so the 2018-19 -> 2021-22 boundary is undeclared, not declared stable.
@@ -13,6 +14,34 @@
 Sampling:
 
   '2018-19':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative région of the enumeration area from the EHCVM
+            household cover. The survey covers urban and rural areas in
+            each region.
+          source: 2018-19/Data/s00_me_sen2018.dta, s00q01 by grappe
+          parents: []
+          comparability: first
+          note: >-
+            The cover mapping and Region table standardise case without
+            adding accents. The study domain can span regions.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml cluster_features.df_main,
+            _/categorical_mapping.org Region and _/CONTENTS.org on
+            coverage (DDI p. 4) and region by residence (#812).
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml cluster_features.df_main and df_geo
+            and _/data_scheme.yml cluster_features omit District.
     served_strata:
       holds: constructed
       derivation: 'Senegal::sample::region-milieu-stratum'
@@ -27,6 +56,35 @@ Sampling:
         on is in the 2021-22 BID; no held 2018-19 document states it.
 
   '2021-22':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative région of the grappe on the EHCVM follow-up
+            household cover, with the same case conventions as in 2018-19.
+          source: 2021-22/Data/s00_me_sen2021.dta, s00q01 by grappe
+          parents: []
+          comparability: same-definition
+          note: >-
+            Security and refusal affected enumeration areas (districts de
+            recensement). All administrative regions remain represented.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2021-22/_/data_info.yml cluster_features.myvars and
+            _/categorical_mapping.org Region. See _/CONTENTS.org on the
+            French BID §4.1 exclusions and the comparison to Table 1a (#812).
+        District:
+          coverage: absent
+          note: A district de recensement is the sampling cluster itself.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2021-22/_/data_info.yml cluster_features.myvars and
+            _/data_scheme.yml cluster_features omit District. See the
+            French BID §4.1 quoted in _/CONTENTS.org.
     served_strata:
       holds: constructed
       derivation: 'Senegal::sample::region-milieu-stratum'
