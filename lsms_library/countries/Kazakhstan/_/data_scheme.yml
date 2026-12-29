@@ -54,4 +54,5 @@ Data Scheme:
       type: str
       optional: true
     Rural: str
+    Region: str
 
