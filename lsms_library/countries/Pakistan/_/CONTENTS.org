@@ -156,13 +156,11 @@ urban and rural areas".
 *Consequence:* an unweighted pooled tabulation of Pakistan 1991 is roughly
 half-urban and will not describe Pakistan.  Use the supplied raising factors.
 
-*Library delivery caveat, 2026-10-14:* the catalog's claim that raising factors
-were incorporated into distributed data, and the instruction above, are not
-implemented by the current sample table. The cold corpus returned 4,967 rows
-with =v=, =Rural= and =strata= only, matching =1991/_/data_info.yml=. This is
-a documentation/delivery gap, not evidence that weights never existed in
-upstream files. Resolve it by tracing the catalog claim to the actual release
-files or a source-supported explanation; do not fabricate a weight.
+*Library delivery caveat (GH #2052).* The cold corpus on 2026-10-14
+returned 4,967 rows with =v=, =Rural= and =strata= only, matching
+=1991/_/data_info.yml=. The December source audit located the raising
+factors. See [[*Who receives a weight][Who receives a weight]] for the differences between the
+roster and the sample.
 
 *Self-representing cities are a certainty stratum.*  Ten cities enter the sample
 with certainty rather than by chance.  Verbatim, from =sampling_procedure=:
@@ -414,6 +412,19 @@ fields describe monetary amounts per tractor hour. Neither label
 identifies a community rate and neither field name appears in the
 program that merges the community table.
 
+For GH #2041, keep all 24 files in the unread part of the #1983
+inventory. They comprise 22 intermediates, one final output and one
+input. The library's SAS transport reader checks for an XPORT header.
+It does not support these legacy =.SD2= files.
+
+The =MERGE= uses one cluster field in its =BY= statement. Its name
+differs from the Stata community key. The merge has no =RENAME=
+clause. A subsequent statement in the same step uses a tractor term
+in arithmetic. How the input was constructed remains open. See the
+[[*Community tractor rent in COMMDTA.ZIP (GH #2041)][community questionnaire comparison]] below.
+
+** Income DAT and flat VAR dictionaries (GH #2043)
+
 The same bundle has a comma-delimited =.DAT= file without a =.DCT=.
 A program specifies its delimiter and 12 input positions. The same-name
 Stata and =.VAR= files agree on all 12 field names. One name differs
@@ -423,12 +434,26 @@ The 14,518 integers match exactly and the two dots occupy the same
 positions as Stata missing values. Count that table once when assessing
 distinct input coverage.
 
-Check the =.VAR= lists against the actual Stata headers before using
-them to assign fields by position. Of 185 same-name pairs in the flat
-release, 161 match in order after case folding. Another 21 contain the
-same names in a different order. The remaining three Stata tables have
-five additional fields in all. The 12-column comparison above is one
-of the 161 ordered matches.
+Read each flat =.DTA= in its own header order and retain all 2,981
+fields. The #1983 comparison counted 2,976 names in the =.VAR= lists.
+Of 185 same-name pairs, 161 match in order after case folding, including
+the 12-column comparison above. Flag the other 24 for any positional
+use. In 21 pairs the same names appear in a different order. The other
+three retain the relative order of the shared fields and include five
+additional Stata string fields in total.
+
+Each =.VAR= line contains the prefix =d= and a name. All 2,976 names
+map to numeric Stata fields, spanning four storage types. The prefix
+alone cannot distinguish those types. Matching by position instead of
+name changes the storage type for 179 entries, including four that
+would land on string fields.
+
+The Pakistan YAML mappings select 23 fields by name in six Stata
+files. All six belong to the 161 ordered pairs. The two extraction
+scripts also select named fields from those files.
+The library looks for a =.DCT= companion to a =.DAT=, and reads the
+field names of a =.DTA= from the file itself. No production use of
+the flat =.VAR= lists was found. Their original purpose remains open.
 
 * PIHS raising factors and native records (GH #1983, #2052, #2053, 2026-12-16)
 
@@ -461,6 +486,14 @@ seven missing weights consist of the two unmatched roster households
 and five extra rows outside the roster. The guide's narrower expenditure
 analysis subset contains 4,745 households.
 
+The #2052 replay counted 36,079 distinct =(hid, pid)= records in
+=F01A.DTA=. Table A.1 of =pak08a.pdf= reports 36,071 individuals.
+The household counts agree at 4,794. Neither restricting the roster
+to clusters with a factor (36,055 records) nor restricting it to
+households in =sample= (36,061) explains the eight-record difference.
+The 302 recorded roster cluster keys also differ from the report's
+300 PSUs. Do not equate a distinct key with a documented sampling unit.
+
 The current =sample= table joins the cover sheet and regional lookup.
 It has 4,967 households, 4,792 of them on the roster. Of those shared
 households, 4,791 have verified factors, including ten without =v= in
@@ -469,6 +502,41 @@ factor. Simply joining on the current =v= would miss those ten rows and
 assign factors to all 175 sample households outside the roster.
 GH #2052 tracks the eligibility and delivery decision.
 
+The two counts of 4,792 describe different sets. One counts roster
+households with a factor. The other counts roster households in
+=sample=. Their intersection has 4,791 households. With the roster
+link, the candidate key sets before finalization are as follows.
+
+| Household keys retained     |  Rows | With factor | Missing |
+|-----------------------------+-------+-------------+---------|
+| Current sample              | 4,967 |       4,791 |     176 |
+| Sample–roster intersection  | 4,792 |       4,791 |       1 |
+| Roster                      | 4,794 |       4,792 |       2 |
+| Union of sample and roster  | 4,969 |       4,792 |     177 |
+
+Adding both roster-only keys while keeping the current geography
+would leave one row missing =v=, =Rural=, =strata= and the factor.
+=Country._finalize_result= drops rows with all fields missing.
+Expanding just the index would thus serve 4,968 of the 4,969 keys.
+
+The 176 blanks on the current keys comprise 175 without a roster
+link and one with an uncovered roster cluster. A lookup on =v= alone
+would return 4,956 factors and leave 11 blanks. It would assign 88
+to 17 households, one more than the roster supports. All ten region-only
+households have a roster factor despite their blank =v=. Conversely,
+28 of the 204 households without region data have a verified factor.
+Four of the five extra expenditure rows outside the roster are in
+=sample= and have missing expenditure weights. The expenditure
+analysis subset is a separate restriction.
+
+Eligibility remains open. The raw factors sum to 13,116,531 on the
+current keys and 13,120,176 on the full roster. If linked, raw factors
+belong at the Wave level and in both sample parquets. =Country.sample()=
+divides each weight column by its own within-wave mean over nonmissing
+households. =Feature('sample')= uses that Country result. The resulting
+sum counts households with a weight, so it cannot be used as a
+population total.
+
 ** Supporting text files in the input audit
 
 Three files reported as =unknown_delimiter= provide documentation.
@@ -476,17 +544,40 @@ Three files reported as =unknown_delimiter= provide documentation.
 guide also includes programs, summary tables and case-specific instructions.
 Keep the guide private.
 
-The =COMMDTA.ZIP= README lists 28 Stata tables and 29 record layouts.
+*** Community tractor rent in COMMDTA.ZIP (GH #2041)
+
+The =COMMDTA.ZIP= README (member 30, separate from the log at 29)
+lists 28 Stata tables and 29 record layouts.
 One three-field layout repeats. Removing the earlier occurrence reproduces
 the 28 column counts in order. Read the record counts with care. Line 490
 appears to join the 226 records of the 22nd Stata table to the next section
 number.
 
-The layout at lines 143–165 places tractor rent and its unit in positions
-15 and 16. The fifth Stata member has two tractor-related names at those
-positions. Its 150 distinct keys all match rural clusters in the archived
-weight table. There are 143 complete pairs, one amount without a unit and
-six pairs with neither answer. Two unit codes occur. Neither field name
-appears in the supplied income programs. The community questionnaire was
-unavailable for this check. GH #2041 tracks the unit definitions and
-whether these data correspond to the separate SAS input.
+At lines 143–165, sort record type 5 by =FROM= to recover the local
+field order. The 18 fields cover bytes 1–59 without gaps. The
+=VARIABLE= numbers run across layouts (1 and 41–57 here). The PSU
+code comes first. Tractor rent and its unit are variables 54 and 55,
+at bytes 42–46 and 47 respectively. These are columns 15 and 16 of
+the fifth Stata table. A substring match in table 27 is unrelated.
+All 150 distinct keys in the fifth table occur in the archived
+weight table and match the 150 rural clusters identified independently
+by joining the cover and regional files.
+
+The questionnaire was unavailable for the December 16 comparison.
+A subsequent review of =1991/Documentation/pakhh-com.pdf=, page 6,
+question 29, establishes the basis for tractor rent in the PSU.
+The facility question on page 4 is separate. Neither observed code
+has an attached Stata value label.
+
+| Unit code | Question 29 basis | Complete pairs |
+|-----------+-------------------+----------------|
+|         1 | Rupees per acre   |             52 |
+|         2 | Rupees per hour   |             91 |
+
+Of 150 records, 143 have both fields, one has an amount without a
+unit and six have neither. Preserve those blanks. A rate per acre
+requires evidence on area worked per hour to convert it to an hourly
+rate. Neither field name appears in the supplied income programs.
+The reference period, reasons for missing answers, any conversion
+or imputation, and correspondence with the SAS input still require
+independent evidence.
