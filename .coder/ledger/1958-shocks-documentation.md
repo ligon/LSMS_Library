@@ -39,3 +39,14 @@ Compare the isolated country comments against the unchanged declarations.
 ## §6 Open questions
 
 None. The key and date decisions are recorded above.
+
+## Phase 3 verification
+
+- OK (§§2–5). The schema and skill describe the five additional
+  occurrence hooks, the 2018 set and severity rank, and the 2021–22
+  date sources. The later Côte d’Ivoire rule applies to individual
+  household and shock keys. No column or algorithm changes.
+- OK (§4). The separate comments in `CotedIvoire/_/data_scheme.yml`
+  and `CotedIvoire/2021-22/_/data_info.yml` affect the country and
+  2021–22 hashes respectively. Allow one refresh of the 23 declared
+  country tables and the corresponding 23 wave fingerprints.
