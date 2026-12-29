@@ -58,3 +58,22 @@ unlabelled codes are admitted? For Niger should 6b supply whole months and
 should an unfinished response be retained separately? May a completion
 month by itself affect row retention or the location of a sale? Coordinate
 new receipt ownership separately before enabling either change.
+
+### Phase 3 — verification
+
+- `_visit`, `_build`, `test_visit_local_months_keep_physical_line_and_reported_end_year`
+  and `test_missing_visit_end_never_uses_start_or_other_visit` — OK (§§2–5).
+  The existing producer preserves positions, keys, recorded year and all
+  non-month cells across distinct invented dictionaries.
+- `test_ecvma2_month_option_keeps_unfinished_distinct_from_blank` and
+  `test_ecvma2_unfinished_warning_depends_on_where_99_is_separated` — OK
+  (§§2–4, 6). The same missing month can imply different receipt and strict
+  behaviour. No change to R6 or its registered sources.
+- `test_ecvma2_end_only_can_change_single_line_sale_support_in_both_directions`
+  — OK (§§2, 5–6). The existing selector demonstrates both boundaries.
+- Country notes — OK (§§3–6). The earlier Uganda note's universal year
+  agreement claim conflicts with its own visit-A count. Niger records
+  the synthetic sale counterexamples without assuming their frequency.
+- Six new cases passed in a 183-case data-free selection. Held-source
+  measurements, survey interpretation and production approval remain
+  separate. No producer or existing test changed.
