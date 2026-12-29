@@ -90,14 +90,15 @@ Sampling:
       household_continuity: panel
       cluster_id_continuity: stable
       cluster_id_note: |-
-        ECVMA-II re-interviewed the 2011 households under the 2011 `GRAPPE`
-        (the 2014-15 key is the 2011 grappe plus EXTENSION).  Measured:
-        3,529 of 3,529 crosswalk-linked households keep `v`, in 270 cluster
-        pairs, all one-to-one; Region and Rural agree 270/270.  Two things a
-        re-measurement will trip on, neither a cluster fact: (1) through
-        sample() 3,530 `i` are shared and one "changes" `v` -- the split-off
-        '20012' (g=2, m=1, e=2), which is also 2011-12 hid 20012 (g=200,
-        m=12), the namespace collision recorded in CONTENTS.org (GH #679);
+        ECVMA-II retained the 2011 sampling cluster. Its 2014-15
+        household key combines GRAPPE, MENAGE and EXTENSION.
+        All 3,529 crosswalk-linked households keep `v` across 270
+        one-to-one cluster pairs. Region and Rural agree on every pair.
+        Two details matter when reproducing this comparison.
+        (1) Intersecting the sample keys directly gives 3,530 common
+        identifiers. One split-off shares its identifier with an unrelated
+        2011 household in another cluster. Use the crosswalk to avoid
+        that namespace collision (GH #679).
         (2) Since GH #2596, District agrees on all 270. Both surveys
         use department item 11 on the first household cover. Previously
         2011-12 used the sampling stratum and only 78 labels matched.
