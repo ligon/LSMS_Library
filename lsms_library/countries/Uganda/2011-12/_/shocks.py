@@ -4,20 +4,17 @@ from lsms_library.local_tools import to_parquet, get_dataframe
 import lsms_library._formatting_leaf as _leaf
 from pathlib import Path
 
-from calendar import month
-from stat import SF_APPEND
 import sys
 sys.path.append('../../_/')
 import pandas as pd
-from datetime import datetime
 
 #shock dataset
 _rule = Path(__file__).resolve().parents[2] / "_" / "uganda_shocks.py"
 (YEAR_INFERRED, occurrence, served, unreached, appended_shocks, estimated_year,
- admit_month, strict_onset, require_content) = _leaf.load_bindings(
+ admit_month, month_period, strict_onset, require_content) = _leaf.load_bindings(
     _rule, strings=("YEAR_INFERRED",),
     callables=("occurrence", "served", "unreached", "appended_shocks", "estimated_year",
-               "admit_month", "strict_onset", "require_content"))
+               "admit_month", "month_period", "strict_onset", "require_content"))
 FOLLOWUPS = ['h16q02a', 'h16q02b', 'h16q3a', 'h16q3b', 'h16q3c', 'h16q3d',
              'h16q4a', 'h16q4b', 'h16q4c']
 
@@ -37,19 +34,18 @@ date = get_dataframe('../Data/GSEC1.dta')
 date = date[date.set_index('HHID').index.isin(df.set_index('HHID').index)]
 
 
-#calculate shock onset 
-# Keep the strict full-month label gate and audit only its numeric result.
-legacy_month, impossible = admit_month(df.h16q02a, '2011-12')
+# Keep the full English name gate before the shared month parser.
+tokens, legacy_month, impossible = admit_month(df.h16q02a, '2011-12')
 shock_month = parse_datetime(
-    legacy_month, calendar='gregorian', kind='month', country='Uganda',
+    tokens, calendar='gregorian', kind='month', country='Uganda',
     wave='2011-12', table='shocks', column='h16q02a')
 if not shock_month.values.equals(legacy_month.astype('Int64')):
     raise ValueError('Uganda 2011-12 shock month disagrees with the recorded month')
 df['h16q02a'] = shock_month.values.astype(legacy_month.dtype)
-months = df['h16q02a']  # every recorded month, parsed and audited once
+months = df['h16q02a']  # keep the audited months for the appended rows
 df = df[~impossible]  # append these without inferring a year from duration alone
-date['end_date'] = pd.to_datetime(date[['year', 'month']].assign(DAY=1)) #round the interview date to 1st of the month to match shock date
-date = date[["HHID", "end_date"]]
+date['end_period'] = month_period(date['year'], date['month'])
+date = date[["HHID", "end_period"]]
 df = pd.merge(df, date, on='HHID')
 
 # The year is ESTIMATED (Uganda::shocks::year-inferred, _/derivations.yml): this
@@ -59,8 +55,8 @@ if df.empty and impossible.any():
     df['shock_year'] = pd.Series(dtype=float)
 else:
     df['shock_year'] = df.apply(lambda row: estimated_year(
-        row['h16q02a'], row['h16q02b'], row["end_date"].year, row["end_date"].month), axis=1)
-df['start_date'] = pd.to_datetime(df.rename(columns={'shock_year': 'year', 'h16q02a': 'month'})[['year', 'month']].assign(DAY=1)) #no day reported; assume 1st of the month 
+        row['h16q02a'], row['h16q02b'], row["end_period"].year, row["end_period"].month), axis=1)
+df['start_period'] = month_period(df['shock_year'], df['h16q02a'])
 df['Onset'] = strict_onset(df)
 
 
