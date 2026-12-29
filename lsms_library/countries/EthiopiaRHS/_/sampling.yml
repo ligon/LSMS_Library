@@ -20,6 +20,55 @@ Sampling:
       locator: >-
         1994a/_/data_info.yml reads q1c from the pooled demo123.dta
         roster. All 1,480 households retain one of 18 association codes.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: regional state
+          meaning: >-
+            Ethiopian regional state assigned to the peasant association in the ERHS village
+            list. The pooled roster supplies the same association field to 1994a, 1994b and
+            1995.
+          source: >-
+            1994a/Data/demo123.dta, q1c via erhs_village_region (Dercon and Hoddinott,
+            Overview and Acknowledgements and Data Description.pdf, village locations)
+          parents: []
+          comparability: first
+          note: >-
+            The 1989 site field has no verified link to this lookup. Cluster coverage starts
+            in 1994a.
+          source_type: local-documentation
+          confidence: high
+          locator: >-
+            1994a/_/data_info.yml cluster_features, _/categorical_mapping.org
+            erhs_village_region.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1994a/_/data_info.yml and _/ethiopiarhs.py cluster_features serve Woreda
+            separately and omit District.
+        Woreda:
+          coverage: complete
+          level: woreda
+          meaning: >-
+            Woreda name assigned to the peasant association. Several associations share a
+            woreda. Each name belongs to one regional state in the lookup. The pooled roster
+            supplies the same association field to 1994a, 1994b and 1995.
+          source: >-
+            1994a/Data/demo123.dta, q1c via erhs_village_woreda (1994a/Data/demo123.dta, q1b
+            labels by q1c)
+          parents: []
+          comparability: first
+          note: >-
+            The 1989 site field has no verified link to this lookup. Cluster coverage starts
+            in 1994a.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1994a/_/data_info.yml cluster_features, _/categorical_mapping.org
+            erhs_village_woreda.
 
   '1994b':
     served_strata:
@@ -34,6 +83,54 @@ Sampling:
       note: >-
         The two dictionaries exchange two place names. No additional
         household uses either code.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: regional state
+          meaning: >-
+            Ethiopian regional state assigned to the peasant association in the ERHS village
+            list. The same pooled roster supplies 1994a, 1994b and 1995.
+          source: >-
+            1994b/Data/demo123.dta, q1c via erhs_village_region (Dercon and Hoddinott,
+            Overview and Acknowledgements and Data Description.pdf, village locations)
+          parents: []
+          comparability: same-definition
+          note: >-
+            food2.dta extends the household sample. Its village labels differ from the
+            roster’s. The cluster lookup uses the roster codes.
+          source_type: local-documentation
+          confidence: high
+          locator: >-
+            1994b/_/data_info.yml cluster_features, _/categorical_mapping.org
+            erhs_village_region and _/CONTENTS.org under GH #1883.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1994b/_/data_info.yml and _/ethiopiarhs.py cluster_features serve Woreda
+            separately and omit District.
+        Woreda:
+          coverage: complete
+          level: woreda
+          meaning: >-
+            Woreda name assigned to the peasant association. Several associations share a
+            woreda. Each name belongs to one regional state in the lookup. The same pooled
+            roster supplies 1994a, 1994b and 1995.
+          source: >-
+            1994b/Data/demo123.dta, q1c via erhs_village_woreda (1994a/Data/demo123.dta, q1b
+            labels by q1c)
+          parents: []
+          comparability: same-definition
+          note: >-
+            food2.dta extends the household sample. Its village labels differ from the
+            roster’s. The cluster lookup uses the roster codes.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1994b/_/data_info.yml cluster_features, _/categorical_mapping.org
+            erhs_village_woreda and _/CONTENTS.org under GH #1883.
 
   '1995':
     served_strata:
@@ -49,6 +146,54 @@ Sampling:
         The two dictionaries exchange two place names. Five of the 12
         additional households use those codes. The codes pass through
         unchanged.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: regional state
+          meaning: >-
+            Ethiopian regional state assigned to the peasant association in the ERHS village
+            list. The same pooled roster supplies 1994a, 1994b and 1995.
+          source: >-
+            1995/Data/demo123.dta, q1c via erhs_village_region (Dercon and Hoddinott,
+            Overview and Acknowledgements and Data Description.pdf, village locations)
+          parents: []
+          comparability: same-definition
+          note: >-
+            food3.dta extends the household sample. Its village labels differ from the
+            roster’s. The cluster lookup uses the roster codes.
+          source_type: local-documentation
+          confidence: high
+          locator: >-
+            1995/_/data_info.yml cluster_features, _/categorical_mapping.org
+            erhs_village_region and _/CONTENTS.org under GH #1883.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1995/_/data_info.yml and _/ethiopiarhs.py cluster_features serve Woreda
+            separately and omit District.
+        Woreda:
+          coverage: complete
+          level: woreda
+          meaning: >-
+            Woreda name assigned to the peasant association. Several associations share a
+            woreda. Each name belongs to one regional state in the lookup. The same pooled
+            roster supplies 1994a, 1994b and 1995.
+          source: >-
+            1995/Data/demo123.dta, q1c via erhs_village_woreda (1994a/Data/demo123.dta, q1b
+            labels by q1c)
+          parents: []
+          comparability: same-definition
+          note: >-
+            food3.dta extends the household sample. Its village labels differ from the
+            roster’s. The cluster lookup uses the roster codes.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1995/_/data_info.yml cluster_features, _/categorical_mapping.org
+            erhs_village_woreda and _/CONTENTS.org under GH #1883.
 
   '1997':
     served_strata:
@@ -59,6 +204,54 @@ Sampling:
       locator: >-
         1997/_/data_info.yml reads q1c from age_sex_r4.dta.
         All 1,475 households retain one of 18 association codes.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: regional state
+          meaning: >-
+            Ethiopian regional state assigned to the peasant association in the ERHS village
+            list. The Round 4 person file uses the pooled roster’s association coding.
+          source: >-
+            1997/Data/age_sex_r4.dta, q1c via erhs_village_region (Dercon and Hoddinott,
+            Overview and Acknowledgements and Data Description.pdf, village locations)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The library reads the person file directly, without joining the split roster in
+            demo4.dta.
+          source_type: local-documentation
+          confidence: high
+          locator: >-
+            1997/_/data_info.yml cluster_features, _/categorical_mapping.org
+            erhs_village_region.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1997/_/data_info.yml and _/ethiopiarhs.py cluster_features serve Woreda
+            separately and omit District.
+        Woreda:
+          coverage: complete
+          level: woreda
+          meaning: >-
+            Woreda name assigned to the peasant association. Several associations share a
+            woreda. Each name belongs to one regional state in the lookup. The Round 4
+            person file uses the pooled roster’s association coding.
+          source: >-
+            1997/Data/age_sex_r4.dta, q1c via erhs_village_woreda (1994a/Data/demo123.dta,
+            q1b labels by q1c)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The library reads the person file directly, without joining the split roster in
+            demo4.dta.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1997/_/data_info.yml cluster_features, _/categorical_mapping.org
+            erhs_village_woreda.
 
   '1999':
     served_strata:
@@ -74,6 +267,56 @@ Sampling:
         fields in the 1997 Round 4 demographic file recur in roster.tab.
         Confidence concerns only the geography returned by sample().
         Round 5 membership remains unverified (GH #2565).
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: regional state
+          meaning: >-
+            Ethiopian regional state assigned to the peasant association in the ERHS village
+            list. The roster filed under 1999 repeats the 1997 Round 4 demographic fields.
+          source: >-
+            1999/Data/roster.tab, q1c via erhs_village_region (Dercon and Hoddinott,
+            Overview and Acknowledgements and Data Description.pdf, village locations)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The comparison describes the lookup. This roster cannot confirm Round 5
+            membership or coverage of the additional villages documented for 1999 (GH
+            #2565).
+          source_type: local-documentation
+          confidence: high
+          locator: >-
+            1999/_/data_info.yml cluster_features, _/categorical_mapping.org
+            erhs_village_region and _/CONTENTS.org under GH #2565.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1999/_/data_info.yml and _/ethiopiarhs.py cluster_features serve Woreda
+            separately and omit District.
+        Woreda:
+          coverage: complete
+          level: woreda
+          meaning: >-
+            Woreda name assigned to the peasant association. Several associations share a
+            woreda. Each name belongs to one regional state in the lookup. The roster filed
+            under 1999 repeats the 1997 Round 4 demographic fields.
+          source: >-
+            1999/Data/roster.tab, q1c via erhs_village_woreda (1994a/Data/demo123.dta, q1b
+            labels by q1c)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The comparison describes the lookup. This roster cannot confirm Round 5
+            membership or coverage of the additional villages documented for 1999 (GH
+            #2565).
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1999/_/data_info.yml cluster_features, _/categorical_mapping.org
+            erhs_village_woreda and _/CONTENTS.org under GH #2565.
 
   '2004':
     served_strata:
@@ -85,6 +328,55 @@ Sampling:
         2004/_/data_info.yml reads paid from consumptionaggregates_123456.tab.
         _/ethiopiarhs.py sample() keeps the 1,368 households with cons6
         reported and preserves their 18 association codes.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: regional state
+          meaning: >-
+            Ethiopian regional state assigned to the peasant association in the ERHS village
+            list. The pooled consumption file supplies association codes across rounds.
+          source: >-
+            2004/Data/consumptionaggregates_123456.tab, paid via erhs_village_region (Dercon
+            and Hoddinott, Overview and Acknowledgements and Data Description.pdf, village
+            locations)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The household sample filters on cons6. The cluster lookup uses the full pooled
+            file. Round 5 coverage remains unverified for 1999.
+          source_type: local-documentation
+          confidence: high
+          locator: >-
+            2004/_/data_info.yml cluster_features, _/categorical_mapping.org
+            erhs_village_region and _/ethiopiarhs.py sample and cluster_features.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2004/_/data_info.yml and _/ethiopiarhs.py cluster_features serve Woreda
+            separately and omit District.
+        Woreda:
+          coverage: complete
+          level: woreda
+          meaning: >-
+            Woreda name assigned to the peasant association. Several associations share a
+            woreda. Each name belongs to one regional state in the lookup. The pooled
+            consumption file supplies association codes across rounds.
+          source: >-
+            2004/Data/consumptionaggregates_123456.tab, paid via erhs_village_woreda
+            (1994a/Data/demo123.dta, q1b labels by q1c)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The household sample filters on cons6. The cluster lookup uses the full pooled
+            file. Round 5 coverage remains unverified for 1999.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2004/_/data_info.yml cluster_features, _/categorical_mapping.org
+            erhs_village_woreda and _/ethiopiarhs.py sample and cluster_features.
 
   '2009':
     served_strata:
@@ -95,3 +387,52 @@ Sampling:
       locator: >-
         2009/_/data_info.yml reads pa from consumptionAggrgates_r7.tab.
         All 1,357 households retain one of 18 association codes.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: regional state
+          meaning: >-
+            Ethiopian regional state assigned to the peasant association in the ERHS village
+            list. The Round 7 consumption aggregate supplies the association code.
+          source: >-
+            2009/Data/consumptionAggrgates_r7.tab, pa via erhs_village_region (Dercon and
+            Hoddinott, Overview and Acknowledgements and Data Description.pdf, village
+            locations)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The aggregate also carries geographic labels. The library uses the shared lookup
+            because woreda spellings differ.
+          source_type: local-documentation
+          confidence: high
+          locator: >-
+            2009/_/data_info.yml cluster_features, _/categorical_mapping.org
+            erhs_village_region and _/ethiopiarhs.py sample and cluster_features.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2009/_/data_info.yml and _/ethiopiarhs.py cluster_features serve Woreda
+            separately and omit District.
+        Woreda:
+          coverage: complete
+          level: woreda
+          meaning: >-
+            Woreda name assigned to the peasant association. Several associations share a
+            woreda. Each name belongs to one regional state in the lookup. The Round 7
+            consumption aggregate supplies the association code.
+          source: >-
+            2009/Data/consumptionAggrgates_r7.tab, pa via erhs_village_woreda
+            (1994a/Data/demo123.dta, q1b labels by q1c)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The aggregate also carries geographic labels. The library uses the shared lookup
+            because woreda spellings differ.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2009/_/data_info.yml cluster_features, _/categorical_mapping.org
+            erhs_village_woreda and _/ethiopiarhs.py sample and cluster_features.

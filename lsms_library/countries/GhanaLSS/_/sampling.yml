@@ -26,6 +26,55 @@ Sampling:
       note: >-
         Appendix I of the GLSS1 and GLSS2 Basic Information Document
         identifies settlement types. These do not supply sample.strata.
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of the sampled enumeration area from the joint GLSS
+            cluster list. The roster determines which clusters appear.
+          source: >-
+            1987-88/Data/Y01A.DAT, CLUST matched to yr1 and Reg in Appendix I of
+            GHA_1988_GLSS_Basicinfo_EN.pdf
+          parents: []
+          comparability: first
+          note: >-
+            The roster’s REGION records birthplace. The library uses the main Appendix I
+            list, excluding the separate extra workloads.
+          source_type: local-documentation
+          confidence: high
+          locator: >-
+            1988-89/Documentation/technical document/GHA_1988_GLSS_Basicinfo_EN.pdf,
+            Appendix I. See _/appendix_i_clusters.org (region_abbrev) and
+            1987-88/_/mapping.py cluster_features.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1987-88/_/mapping.py cluster_features returns only Region, Rural and
+            Ecological_zone.
+        Ecological_zone:
+          coverage: complete
+          level: ecological zone
+          meaning: >-
+            Survey ecological zone of the sampled cluster in the coastal, forest and
+            savannah classification. This grouping cuts across administrative regions.
+          source: >-
+            1987-88/Data/Y01A.DAT, CLUST matched to yr1 and EcoZone in Appendix I of
+            GHA_1988_GLSS_Basicinfo_EN.pdf
+          parents: []
+          comparability: first
+          note: >-
+            The Appendix includes Accra in the coastal zone. It has no separate metropolitan
+            category.
+          source_type: local-documentation
+          confidence: high
+          locator: >-
+            1988-89/Documentation/technical document/GHA_1988_GLSS_Basicinfo_EN.pdf,
+            Appendix I. See _/appendix_i_clusters.org (ecozone_abbrev) and
+            1987-88/_/mapping.py cluster_features.
 
   '1988-89':
     served_strata:
@@ -71,6 +120,55 @@ Sampling:
       confidence: high
       source_file: 'lsms_library/countries/GhanaLSS/1991-92/Documentation/pdf/G3report.pdf'
       locator: 'Appendix 1, "Sample design for GLSS1 and GLSS2", printed page 110 (quoted in CONTENTS.org, "GLSS1 -> GLSS2: a rotating panel with a half-retained sub-sample")'
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of the sampled enumeration area from the joint GLSS
+            cluster list. The roster determines which clusters appear.
+          source: >-
+            1988-89/Data/Y01A.DAT, CLUST matched to yr2 and Reg in Appendix I of
+            GHA_1988_GLSS_Basicinfo_EN.pdf
+          parents: []
+          comparability: same-definition
+          note: >-
+            GLSS2 renumbered retained clusters. Use the second year column of the Appendix,
+            independently of the roster’s birthplace field.
+          source_type: local-documentation
+          confidence: high
+          locator: >-
+            1988-89/Documentation/technical document/GHA_1988_GLSS_Basicinfo_EN.pdf,
+            Appendix I. See _/appendix_i_clusters.org (region_abbrev) and
+            1988-89/_/mapping.py cluster_features.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1988-89/_/mapping.py cluster_features returns only Region, Rural and
+            Ecological_zone.
+        Ecological_zone:
+          coverage: complete
+          level: ecological zone
+          meaning: >-
+            Survey ecological zone of the sampled cluster in the coastal, forest and
+            savannah classification. This grouping cuts across administrative regions.
+          source: >-
+            1988-89/Data/Y01A.DAT, CLUST matched to yr2 and EcoZone in Appendix I of
+            GHA_1988_GLSS_Basicinfo_EN.pdf
+          parents: []
+          comparability: same-definition
+          note: >-
+            The Appendix includes Accra in the coastal zone. It has no separate metropolitan
+            category.
+          source_type: local-documentation
+          confidence: high
+          locator: >-
+            1988-89/Documentation/technical document/GHA_1988_GLSS_Basicinfo_EN.pdf,
+            Appendix I. See _/appendix_i_clusters.org (ecozone_abbrev) and
+            1988-89/_/mapping.py cluster_features.
 
   '1991-92':
     served_strata:
@@ -98,6 +196,30 @@ Sampling:
       confidence: high
       source_file: 'lsms_library/countries/GhanaLSS/1991-92/Documentation/pdf/G3report.pdf'
       locator: 'Appendix 1, printed page 110 (quoted in CONTENTS.org, "GLSS3: the design breaks with GLSS1/GLSS2")'
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of residence recorded for the households of the cluster in
+            the GLSS3 poverty file. The wave’s region lookup also decodes birthplace.
+          source: 1991-92/Data/POV_GH.DTA, region by clust via the GLSS3 region table
+          parents: []
+          comparability: same-definition
+          note: >-
+            Household records replace the Appendix I list. A roster cluster missing from the
+            poverty file is outside this table. Ecological_zone is no longer supplied.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1991-92/_/data_info.yml cluster_features and 1991-92/_/mapping.py Region. See
+            _/CONTENTS.org, Strata, and G3report.pdf pp. 74 and 78.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 1991-92/_/data_info.yml cluster_features reads only region and loc2.
 
   '1998-99':
     served_strata:
@@ -123,6 +245,32 @@ Sampling:
       confidence: medium
       source_file: null
       locator: 'slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org §2 (iv); re-measured 2026-10-19 through Country("GhanaLSS").sample()'
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of residence from the GLSS4 household cover, decoded with
+            the residence_region table inferred from the main report.
+          source: 1998-99/Data/SEC0A.DTA, region by clust via residence_region
+          parents: []
+          comparability: same-definition
+          note: >-
+            The Eastern and Volta codes reverse the GLSS3 residence order. The GLSS4
+            birthplace lookup keeps the earlier order. The visit file SEC0B.DTA disagrees
+            with the cover.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            1998-99/_/data_info.yml cluster_features, 1998-99/_/mapping.py Region and
+            1998-99/_/categorical_mapping.org residence_region. See
+            GHA_1998_GLSS_Report_EN.pdf pp. 106 and 124.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 1998-99/_/data_info.yml cluster_features reads only region and loc2.
 
   '2005-06':
     served_strata:
@@ -146,6 +294,33 @@ Sampling:
       confidence: medium
       source_file: null
       locator: 'slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org §2 (iv); re-measured 2026-10-19 through Country("GhanaLSS").sample()'
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of the sampled cluster in the GLSS5 poverty aggregate. The
+            wave formatter applies title case to the region value label.
+          source: 2005-06/Data/aggregates/pov_gh5.dta, region by clust
+          parents: []
+          comparability: same-definition
+          note: >-
+            The sample proxy comes from parta/sec0.dta. Its Upper East and Upper West codes
+            reverse the GLSS4 order.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2005-06/_/data_info.yml cluster_features, 2005-06/_/mapping.py Region and
+            2005-06/Documentation/ddi-documentation-english-5.pdf p. 5. See the GLSS5 code
+            comparison in 1991-92/_/categorical_mapping.org.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2005-06/_/data_info.yml cluster_features reads only region and loc2 from the
+            aggregate.
 
   '2012-13':
     served_strata:
@@ -169,6 +344,49 @@ Sampling:
       confidence: medium
       source_file: null
       locator: 'slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org §2 (iv); re-measured 2026-10-19 through Country("GhanaLSS").sample()'
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of the sampled enumeration area, using the GLSS6 location
+            file’s region value label.
+          source: 2012-13/Data/PARTA/g6loc_edt.dta, region by clust
+          parents: []
+          comparability: same-definition
+          note: >-
+            The location file also supplies the geographic proxy in sample.strata. GLSS6
+            keeps the issued labels. GLSS5 applied title case.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2012-13/_/data_info.yml cluster_features and
+            2012-13/Documentation/REPORTS/GLSS6_Main Report.pdf, section 6.3.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2012-13/_/data_info.yml cluster_features reads region, loc2 and ez only. The
+            location file’s district variable is outside this selection.
+        Ecological_zone:
+          coverage: complete
+          level: ecological zone
+          meaning: >-
+            GLSS6 survey classification of the cluster by ecological zone, including a
+            separate Greater Accra Metropolitan Area (GAMA) domain.
+          source: 2012-13/Data/PARTA/g6loc_edt.dta, ez by clust
+          parents: []
+          comparability: changed
+          note: >-
+            Last served in 1988-89. Appendix I included Accra in the coastal zone. GLSS6
+            distinguishes GAMA. The intervening waves supply no Ecological_zone.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2012-13/_/data_info.yml cluster_features and _/appendix_i_clusters.org, Caveats
+            on EcoZone and GAMA.
 
   '2016-17':
     served_strata:
@@ -192,3 +410,29 @@ Sampling:
       confidence: medium
       source_file: null
       locator: 'slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org §2 (iv); re-measured 2026-10-19 through Country("GhanaLSS").sample()'
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative region of the sampled enumeration area, from the GLSS7 Section 8H
+            region value label.
+          source: 2016-17/Data/g7sec8h.dta, region by clust
+          parents: []
+          comparability: same-definition
+          note: >-
+            The sample proxy comes from the separate g7sec0.dta cover. The cluster table
+            keeps the issued region label and no longer supplies Ecological_zone.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2016-17/_/data_info.yml cluster_features and 2016-17/Documentation/GLSS7 Main
+            Report.pdf, sample design appendix, PDF p. 311.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2016-17/_/data_info.yml cluster_features reads only region and loc2 from Section
+            8H.

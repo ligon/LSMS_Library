@@ -441,6 +441,39 @@ GLSS4 a real distribution (min 0.127 / median 0.85 / max 6.02), and the
 contrast is a survey fact that must survive the rescaling, not be read
 as an artefact of it.
 
+** Cluster geography and the household proxy (GH #2619)
+
+The =geography= records in =_/sampling.yml= describe administrative
+region names and the ecological zones where served.  None of these
+rounds supplies =cluster_features.District= or a separate =sample.Region=
+or =sample.District=.  The =strata= classifications above describe a
+different column.
+
+| Rounds  | Source of =cluster_features.Region=            | Source of =sample.strata= |
+|---------+------------------------------------------------+---------------------------|
+| GLSS1–2 | Appendix I =Reg= joined to =Y01A.DAT= clusters | absent                    |
+| GLSS3   | =POV_GH.DTA=                                   | same file                 |
+| GLSS4   | =SEC0A.DTA= via =residence_region=             | same lookup               |
+| GLSS5   | =aggregates/pov_gh5.dta=                       | =parta/sec0.dta=          |
+| GLSS6   | =PARTA/g6loc_edt.dta=                          | same file                 |
+| GLSS7   | =g7sec8h.dta=                                  | =g7sec0.dta=              |
+
+From GLSS3 on, each file above supplies =region=.  The GLSS5 cluster
+formatter applies title case.  The common administrative level does
+not establish common numeric codes (see the GLSS4 residence decision
+above), unchanged boundaries, or a link between enumeration areas.
+The GLSS6 location file lists =district= alongside =region= and =ez=
+(see =slurm_logs/2026-09-11_ghanalss_visit_dates/2012-13.org= under
+=PARTA/g6loc_edt.dta=).  Neither selection in =2012-13/_/data_info.yml=
+includes =district=.
+
+=Ecological_zone= cuts across regions.  Appendix I =EcoZone= puts
+Accra in the coastal zone in GLSS1 and GLSS2.  When the column next
+appears, GLSS6 =ez= distinguishes the Greater Accra Metropolitan Area
+(GAMA).  See =_/appendix_i_clusters.org= under Caveats.  In the pooled
+country table the blanks in GLSS3–5 and GLSS7 reflect waves without
+this output field.  Group with =dropna=False= to retain their clusters.
+
 ** Cluster (PSU) variable
 
 =clust= in all rounds, but the numbering scheme changes:
