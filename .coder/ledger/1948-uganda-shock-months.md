@@ -64,4 +64,35 @@ are separate gates.
 
 ### Phase 3 — verification
 
-Pending the base comparison, scoped tests and key census.
+Code and tests are in `e605bec66`. At the pinned base the seven registered
+checks already round-tripped numeric months. Fourteen endpoint assemblies
+remained. The candidate passes the admitted text through the same checks,
+retains each admission as a disagreement guard and works in monthly periods.
+The exceptional-input fallback retains the old assembler's behavior,
+including refusals, on vectors outside the ordinary numeric representation.
+No cleaning decision or public day was added. The period helper also
+determines which covers date the registered year inputs.
+
+Generated comparisons against the exact base scripts and helper gave 405
+cases in each of default and strict mode. All 456 successful pairs matched
+in order, values, types, warnings, reports and writer arguments (23,226
+rows). The other 354 pairs refused with the same exception class and read
+order. The 14 new tests passed. The wider selected suite gave 995 passes
+and six skips (five protected Burkina checks, one optional calendar
+dependency). An eight-wave synthetic Country run reproduced the nine
+estimated rows, 12 reports and per-wave strict replay from both cold
+policies. This is generated evidence only.
+
+The declared-input census excluded the panel-ID properties. Against 628
+Country and 2,702 Wave-grid entries, the seven files alone move 36 and 252.
+With the common helper this is 36 and 288, all Uganda, including 2005–06.
+No shared transform or country framework-import digest changes. A simulated
+parser edit moves 38 and 120, including just Uganda's one shocks table and
+seven shock waves. The replay-only probe moves zero. No current key changes
+for notes, test or ledger edits. The separate dispatch report records the
+full denominators, skipped checks and private verification procedure.
+
+Held-source agreement remains a condition of adoption. Compare the eight
+wave parquets and country parquet with the pinned Uganda baseline, then
+check native membership, covers, provenance, footer ownership and selected
+warnings. The worker did not access held sources or perform any re-warm.
