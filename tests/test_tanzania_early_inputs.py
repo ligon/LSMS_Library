@@ -354,11 +354,63 @@ class TestOriginalInputs:
         r4 = seeds[seeds.t.eq('2014-15')]
         different = r4.u.ne(r4.Unit_purchased).fillna(False)
         assert r4[different].SourceMember.str.split('/').str[0].value_counts().to_dict() == {'2862': 25, '3455': 3}
-        assert (r4.Quantity_purchased.gt(0) & r4.Unit_purchased.isna()).sum() == 1
+        missing_unit = r4[r4.Quantity_purchased.gt(0) & r4.Unit_purchased.isna()]
+        assert len(missing_unit) == 1 and missing_unit.Value_purchased.isna().all()
+        assert missing_unit.SourceMember.str.startswith('2862/').all()
+        assert missing_unit.season.eq('long rains').all()
         organic = data[data.input.eq('Organic Fertilizer') & data.Quantity_purchased.notna()]
         unlabelled = organic[organic.Unit_purchased.isna()]
         assert len(unlabelled) == 99 and unlabelled.t.eq('2010-11').all()
         assert organic.Unit_purchased.dropna().eq('Kg').all()
+
+    def test_seed_payments_without_a_matching_plot_season(self, released):
+        # #2113. Keep the crop answers even when the plot questions are absent.
+        country, frame = released
+        data = frame.reset_index()
+        keys = ['t', 'i', 'plot_id', 'season']
+        plots = country.plot_features().index.to_frame(index=False)
+        joined = data.merge(plots[keys], on=keys, how='left', validate='many_to_one', indicator=True)
+        missing = joined[joined._merge.eq('left_only')]
+        assert missing.input.eq('Seed').all() and missing.season.eq('short rains').all()
+        assert missing.SourceMember.str.split('/').str[0].value_counts().to_dict() == {
+            '76': 53, '1050': 4, '2862': 1}
+        assert len(missing) == 58
+        assert (missing.Purchased.eq(False) & missing.Value_purchased.isna()).sum() == 45
+        assert missing.Value_purchased.gt(0).sum() == 13
+        assert missing.Value_purchased.sum() == 124_300
+        # A plot may have its measurement on the other season's roster.
+        plot_keys = keys[:-1]
+        any_season = pd.MultiIndex.from_frame(plots[plot_keys])
+        absent = missing[~pd.MultiIndex.from_frame(missing[plot_keys]).isin(any_season)]
+        assert len(absent) == 2 and absent.t.eq('2008-09').all()
+
+    def test_round_two_organic_purchase_is_separate_from_use_and_payment(self, released):
+        _, frame = released
+        organic = frame.xs(('2010-11', 'Organic Fertilizer'), level=('t', 'input'))
+        bought = organic[organic.Quantity_purchased.notna()]
+        assert bought.Purchased.eq(True).fillna(False).all()
+        assert bought.Unit_purchased.isna().all()
+        assert bought.Quantity_purchased.ne(bought.Value_purchased).fillna(False).all()
+        for season, same, less, paid in [('long rains', 61, 11, 1_843_700),
+                                         ('short rains', 23, 4, 876_300)]:
+            rows = bought.xs(season, level='season')
+            assert len(rows) == same + less
+            assert rows.Quantity_purchased.eq(rows.Quantity).sum() == same
+            assert rows.Quantity_purchased.lt(rows.Quantity).sum() == less
+            assert rows.Value_purchased.sum() == paid
+
+    def test_refresh_short_rains_keep_payments_for_both_chemicals(self, released):
+        _, frame = released
+        short = frame.xs(('2014-15', 'short rains'), level=('t', 'season'))
+        refresh = short[short.SourceMember.str.startswith('2862/')]
+        keys = ['i', 'plot_id']
+        herb = refresh.xs('Herbicide', level='input').reset_index()
+        pest = refresh.xs('Pesticide', level='input').reset_index()
+        assert len(herb) == 20 and len(pest) == 92
+        both = herb.merge(pest, on=keys, suffixes=('_herb', '_pest'), validate='one_to_one')
+        assert len(both) == 14
+        assert both.Value_purchased_herb.sum() == 293_000
+        assert both.Value_purchased_pest.sum() == 372_000
 
     def test_recent_sources_identify_plot_and_crop_members_by_season(self, released):
         _, frame = released

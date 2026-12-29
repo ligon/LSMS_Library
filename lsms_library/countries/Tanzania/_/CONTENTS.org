@@ -272,6 +272,23 @@ names the file supplying that source's days. The catalog numbers 2862
 and 3455 distinguish Refresh and Extended in 2014–15. The public reader
 walks =i= to the panel key and keeps the original household field.
 
+The original English release has six hired day fields at R1 Q63
+(#2106). In suffix order 1, 2, 4, 5, 7, 8 their observed counts are
+1,300, 1,301, 1,299, 1,299, 1,301 and 1,300 in 3A. All six have 382
+answers in 3B, where 381 plots report hiring and one reports positive
+days beside No. These counts include zeros and precede the day-99
+decision. They cannot identify how a separate replication sample
+produced three blank fields. Only the English archive is held.
+
+A family worker slot can also lack a match to Agriculture Section 1
+(#2113). On complete plot keys, excluding blank worker IDs and worker
+code 99 in R1–2, 139 slots lack such a match, including 101 with a day
+answer. The long and short counts of unmatched slots are 46 and 10 in
+R1, 20 and 26 in R2, 8 and 0 in R3, 25 and 3 in Refresh and 1 and 0
+in Extended. The native =family_work= example keeps each slot and
+leaves age and sex blank. This comparison is separate from the Section 1
+to household roster check above.
+
 All 64,919 labor rows join =sample()= and =plot_features()= at the
 corresponding household and plot-season. In Extended, 234 rows on 49
 households inherit an unknown =v= from =sample()= because the tracking
@@ -3162,6 +3179,25 @@ In round 4 the herbicide and pesticide gates are independent. The 3B
 labels at Q60, Q62 and Q63 can mislead. Use the herbicide questions
 there and the pesticide questions at Q65a/b/c (#2118).
 
+*** Joining inputs to seasonal plots (GH #2113, #2258)
+
+Use a left join from =plot_inputs= to =plot_features= on
+=(t, i, plot_id, season)=. Of 54,823 input rows, 58 short-rains seed
+reports have no matching seasonal plot. An inner join would drop
+13 positive payments totaling 124,300 shillings. The other 45 reports
+have =Purchased=False= and no payment answer.
+
+| Release         | Seed reports without a seasonal plot | Positive payments | TZS paid |
+|-----------------+--------------------------------------+-------------------+----------|
+| 2008-09         |                                   53 |                12 |   64,300 |
+| 2010-11         |                                    4 |                 1 |   60,000 |
+| 2014-15 Refresh |                                    1 |                 0 |          |
+
+Of those 58 reports, 56 match a plot in the long rains. The other
+two, both from 2008-09, lack a plot in either season. A long-rains
+match can supply plot area where measured. It establishes no
+short-rains labor answer. Keep missing payments distinct from zeros.
+
 *** What was bought
 
 In round 1 and round 2 =Purchased= retains all 15,480 seed purchase
@@ -3175,10 +3211,27 @@ seed. Of the three amounts, round 3 asks for quantity used and payment.
 
 In round 4 the seed quantity bought at Q10c has its own unit. It
 differs from the unit of the seed used on 25 Refresh and three Extended
-rows. One positive purchase quantity lacks a unit and keeps that blank.
+rows. One positive Refresh long-rains purchase quantity lacks both a
+unit and a payment. Both stay blank.
 Likewise the 99 round-2 organic fertilizer quantities bought retain
 their amounts with =Unit_purchased= blank. The label and form conflict
 on Q42 (#2111).
+
+In the 72 long and 27 short answers to Q42, the purchase amount
+equals Q40 use on 61 and 23 lines respectively and is lower on the
+other 11 and four. None equals Q43 payment. Q43 totals 1,843,700 and
+876,300 shillings on these lines. The comparison supports keeping the
+three answers separate. It cannot establish the purchase unit.
+
+Refresh 3B reports 20 herbicide and 92 pesticide uses. The 14 plots
+reporting both account for 293,000 shillings in herbicide payments
+and 372,000 in pesticide payments. Keep both amounts (#2118).
+For seed, Q10a describes carry-over. Its own reported unit differs
+from that of total use on 16 long and five short positive carry-over
+reports in Refresh and 11 long and two short in Extended. See
+=examples/tanzania_nps/README.md= for the three quantity and unit
+pairs in the original member. Before dividing a payment by a quantity,
+check that the quantity bought is positive and its own unit is known.
 
 Organic fertilizer uses the direct purchase answer in all four rounds.
 For inputs without a direct purchase question, a positive payment or
