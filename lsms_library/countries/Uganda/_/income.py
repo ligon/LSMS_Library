@@ -36,9 +36,9 @@ for source, path, cols in income_sources:
     # t. Check each country operand separately while a raw wave can still
     # be distinguished from an already walked one (#1245).
     if 'updated_ids' in dir(uga) and uga.updated_ids:
-        if (not {'t', 'i'}.issubset(per_source.index.names)
-                or per_source.index.get_level_values('t').hasnans):
-            raise IdWalkError(f"Uganda income: incomplete wave index in {source}")
+        if any(per_source.index.names.count(key) != 1
+               or per_source.index.get_level_values(key).hasnans for key in ('t', 'i')):
+            raise IdWalkError(f"Uganda income: incomplete household or wave index in {source}")
         try:
             per_source = id_walk(per_source, uga.updated_ids)
         except IdWalkError:

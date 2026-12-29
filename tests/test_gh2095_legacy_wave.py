@@ -25,17 +25,19 @@ assert tools.data_root().resolve() == Path(os.environ['LSMS_DATA_DIR']).resolve(
 u = ll.Country('Uganda')
 waves = u.waves
 p = tools.data_root('Uganda') / 'var/earnings.parquet'
-if os.environ['VISIT_LAYOUT'] == 'untagged-shared':
+layout = os.environ['VISIT_LAYOUT']
+if layout.startswith('refuse-'):
     from lsms_library.errors import LostWaveError
     try:
         u.earnings()
     except LostWaveError as exc:
         assert exc.country == 'Uganda' and exc.table == 'earnings'
-        assert 'shared wave folder' in str(exc)
+        phrase = 'shared wave folder' if 'shared' in layout else 'household key'
+        assert phrase in str(exc)
         assert (tools.data_root() / 'attempted').is_file()
         assert not p.exists()
         raise SystemExit(0)
-    raise AssertionError('unlabelled visits in the same folder are ambiguous')
+    raise AssertionError('unusable household keys must prevent publication')
 answer = u.earnings()
 assert (tools.data_root() / 'attempted').is_file()
 assert tools.cache_freshness(p, u._table_cache_hash('earnings', u.waves)) == 'fresh'
@@ -48,7 +50,11 @@ for frame in (answer, tools.get_dataframe(str(p))):
 """
 
 
-@pytest.mark.parametrize('layout', ['untagged-single', 'untagged-shared', 'column', 'index'])
+@pytest.mark.parametrize('layout', [
+    'untagged-single', 'household-column-single', 'column', 'index',
+    'both-columns', 'visit-index', 'refuse-shared', 'refuse-shared-column',
+    'refuse-no-household', 'refuse-null-household', 'refuse-null-visit',
+])
 def test_retried_earnings_visits_before_publication(tmp_path, layout):
     if not shutil.which('make'):
         pytest.skip('make unavailable')
@@ -60,7 +66,7 @@ def test_retried_earnings_visits_before_publication(tmp_path, layout):
     for d in (common, wave, data):
         d.mkdir(parents=True)
     shutil.copyfile(root / 'lsms_library/countries/Uganda/_/Makefile', common / 'Makefile')
-    waves = [w] if layout == 'untagged-single' else ['2018-19', w]
+    waves = [w] if layout.endswith('-single') else ['2018-19', w]
     config = f'waves = {waves!r}\n'
     if len(waves) > 1:
         config += f'wave_folder_map = {dict.fromkeys(waves, w)!r}\n'
@@ -88,12 +94,25 @@ if not mark.exists():
     raise SystemExit(0)
 layout = os.environ['VISIT_LAYOUT']
 x = pd.DataFrame({'Earnings': [4.]}, index=pd.Index(['raw'], name='i'))
-if layout != 'untagged-single':
+if layout == 'household-column-single':
+    x = x.reset_index()
+elif layout != 'untagged-single':
     x = pd.DataFrame({'Earnings': [4., 5.], 'i': ['raw', 'raw'],
                       't': ['2018-19', '2019-20']})
-    if layout == 'untagged-shared':
+    if layout.startswith('refuse-shared'):
         x = x.drop(columns='t')
-    x = x.set_index(['t', 'i'] if layout == 'index' else 'i')
+    if layout == 'refuse-no-household':
+        x = x.drop(columns='i')
+    if layout == 'refuse-null-household':
+        x.loc[0, 'i'] = None
+    if layout == 'refuse-null-visit':
+        x.loc[0, 't'] = None
+    if layout in ('refuse-shared', 'column'):
+        x = x.set_index('i')
+    elif layout == 'visit-index':
+        x = x.set_index('t')
+    elif layout == 'index':
+        x = x.set_index(['t', 'i'])
 to_parquet(x, 'earnings.parquet')
 """)
     env = dict(os.environ, VISIT_LAYOUT=layout, LSMS_COUNTRIES_ROOT=str(cfg), LSMS_DATA_DIR=str(data),
@@ -107,7 +126,7 @@ to_parquet(x, 'earnings.parquet')
         proc = subprocess.run([sys.executable, '-c', CHECK], env=env, cwd=root,
                               text=True, capture_output=True, timeout=420)
         assert proc.returncode == 0, proc.stderr[-1000:]
-        if layout == 'untagged-shared':
+        if layout.startswith('refuse-'):
             break
         if warm:
             assert (old.st_ino, old.st_mtime_ns) == (p.stat().st_ino, p.stat().st_mtime_ns)

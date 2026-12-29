@@ -9830,17 +9830,27 @@ class Country:
                 if legacy_wave:
                     if 't' in mapped.columns and 't' not in mapped.index.names:
                         mapped = mapped.set_index('t', append=True)
-                    elif (not country_candidate and len(mapped) and self._updated_ids_cache
-                            and 'i' in mapped.index.names and 't' not in mapped.index.names
+                    if (not country_candidate and len(mapped) and self._updated_ids_cache
                             and {'t', 'i'}.issubset(_declared_index_levels(scheme_entry))):
-                        # GH #2095. id_walk runs before index normalization.
-                        # The folder can supply t only for a single visit.
-                        if _logical_folder_visits(self, wave_folder) != {str(wave)}:
-                            raise LostWaveError(
-                                f"{self.name}/{method_name}/{wave}: household rows from "
-                                "a shared wave folder require an explicit t",
-                                self.name, method_name, [wave])
-                        mapped = pd.concat([mapped], keys=[wave], names=['t'])
+                        # GH #2095. The ID walk runs before index normalization.
+                        # Both keys must be available when it runs, including
+                        # when a physical file kept them as ordinary columns.
+                        if 't' not in mapped.index.names:
+                            if _logical_folder_visits(self, wave_folder) != {str(wave)}:
+                                raise LostWaveError(
+                                    f"{self.name}/{method_name}/{wave}: household rows "
+                                    "from a shared wave folder require an explicit t",
+                                    self.name, method_name, [wave])
+                            mapped = pd.concat([mapped], keys=[wave], names=['t'])
+                        if 'i' in mapped.columns and 'i' not in mapped.index.names:
+                            mapped = mapped.set_index('i', append=True)
+                        for key in ('t', 'i'):
+                            if (mapped.index.names.count(key) != 1 or key in mapped.columns
+                                    or mapped.index.get_level_values(key).hasnans):
+                                raise LostWaveError(
+                                    f"{self.name}/{method_name}/{wave}: missing or "
+                                    f"ambiguous household key {key}",
+                                    self.name, method_name, [wave])
                     has_t = 't' in mapped.index.names
                     observed = set(map(str, mapped.index.unique('t'))) if has_t else set()
                     if country_candidate:

@@ -74,12 +74,13 @@ def test_unsafe_sibling_refused_before_publication(monkeypatch, keys):
     assert not writes
 
 
+@pytest.mark.parametrize('key', ['t', 'i'])
 @pytest.mark.parametrize('missing', ['level', 'label'])
-def test_a_wave_cannot_be_guessed_from_a_country_sibling(monkeypatch, missing):
+def test_a_key_cannot_be_guessed_from_a_country_sibling(monkeypatch, missing, key):
     wages = _frame('Earnings', [(LATE, 'raw', 1.)])
-    firms = _frame('profits', [(None, 'raw', 2.)])
+    firms = _frame('profits', [(None, 'raw', 2.)] if key == 't' else [(LATE, None, 2.)])
     if missing == 'level':
-        firms = firms.droplevel('t')
+        firms = firms.droplevel(key)
     writes = []
     with pytest.raises(lt.IdWalkError, match='enterprise_income'):
         _compile(monkeypatch, {'earnings': wages, 'enterprise_income': firms},

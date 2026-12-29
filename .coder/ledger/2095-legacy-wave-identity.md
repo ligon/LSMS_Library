@@ -46,3 +46,10 @@ union of already-written siblings.
 
 Review the corpus-wide rebuild cost with #2624 and #2625 and the treatment
 of ambiguous shared-folder files after checking the synthetic and data tests.
+
+The maintainer approved the shared correction and the separate income check in
+the same reviewed rebuild as #2624 and #2625. Review found that a retry can
+also carry the household key in a column. Move either key into the index when
+supplied uniquely. Refuse null or missing household keys before the walk and
+before grouping the income operands. The regression uses the same original
+household code in two visits with distinct panel destinations.
