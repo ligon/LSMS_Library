@@ -1,7 +1,8 @@
 # Panel Data Analysis
 
-For countries with panel surveys, household IDs are automatically harmonized
-across waves, enabling longitudinal analysis without manual matching.
+Start with the household IDs returned by one country's tables. Check the
+survey's panel design before interpreting a shared ID as a returning
+household. Some rounds introduce new samples or reuse identifiers.
 
 ## Tracking Households Over Time
 
@@ -13,8 +14,9 @@ uga = ll.Country('Uganda')
 # Get food expenditures across all waves
 food_exp = uga.food_expenditures()
 
-# The MultiIndex includes time (t), so you can track households
-household_over_time = food_exp.xs('00c9353d8ebe42faabf5919b81d7fae7', level='i')
+# Select one household and inspect the rounds in which it has records.
+first_id = food_exp.index.get_level_values('i').dropna()[0]
+household_over_time = food_exp.xs(first_id, level='i')
 
 # Compare specific waves
 wave_2015 = food_exp.xs('2015-16', level='t')
@@ -23,19 +25,51 @@ wave_2019 = food_exp.xs('2019-20', level='t')
 
 ## Panel Attrition
 
-Check how many households appear across wave pairs:
+Count distinct household IDs in the roster and compare them with the
+IDs present in a particular table. Uganda's producer consumption totals
+cover only some rounds.
 
 ```python
-from lsms_library import tools
-
-panel = tools.panel_attrition(uga.household_characteristics(), uga.waves)
-# Returns a matrix:
-#         2005-06 2009-10 2010-11 ...
-# 2005-06    3122    2606    2386
-# 2009-10     NaN    2974    2617
-# Diagonal = total households per wave
-# Off-diagonal = overlap between waves
+roster = uga.panel_attrition()
+panel = uga.panel_attrition(feature="consumption")
+totals = uga.consumption()
+assert panel.equals(uga.panel_attrition(feature=totals))
+observed = ll.tools.panel_attrition(totals)
+assert panel.at['2005-06', '2005-06'] == 0
+assert '2005-06' not in observed
 ```
+
+Read the diagonal as the number of distinct, nonmissing IDs per round.
+Above the diagonal, each cell counts IDs in the column round that also
+occur in the row round. The lower triangle is blank. Multiple people,
+crops or purchases in the same household count once. A zero diagonal
+means this table has no usable IDs for that round. You cannot estimate
+retention from that round.
+
+Choose a table name from `uga.data_scheme` or supply a DataFrame for
+Uganda, for example after filtering it to a particular sample. The
+country method uses `uga.waves` by default. The standalone helper
+`ll.tools.panel_attrition(totals)` uses only the rounds present in
+`totals`, in order of appearance.
+
+If you request only rounds missing from a table, a country script may
+need to read the full table first. Only the requested rounds appear in
+the result. To control which data are read, pass an existing DataFrame.
+
+Both forms accept columns or named index levels for the round `t` and
+the ID (`i` by default). Use `index="v"` to compare cluster IDs where
+available. Give `waves` in the order you want to compare. The first
+occurrence of each requested round determines its position.
+`return_ids=True` also returns the sets of matching IDs keyed by
+`(row_round, column_round)`.
+
+By default, split households with new IDs count as new. Use
+`split_households_new_sample=False` only where the survey encodes
+splits with underscore suffixes. For example, `H_1_2` can match
+`H_1` or `H` in the row round and counts once in that comparison.
+Several children can match one parent, so this count can exceed
+the number of households in the row round. Fresh IDs without a
+link to the original household need a separate crosswalk.
 
 ## Cluster Locations
 
@@ -65,7 +99,8 @@ that country that can be counted.
 
 ## Panel IDs
 
-The `panel_ids` and `updated_ids` properties provide the raw ID mappings:
+Use the `panel_ids` and `updated_ids` properties to inspect the available
+ID mappings.
 
 ```python
 # Computed lazily on first access
@@ -87,6 +122,9 @@ Different surveys handle panel IDs differently:
 - **Backward links** -- each wave provides a mapping to the previous wave's ID
 - **Composite IDs** -- IDs are constructed from multiple survey fields
 
-The library's `updated_ids` mechanism walks the ID chain so that a single
-canonical ID refers to the same household across all waves. This happens
-transparently when you call any table method.
+The library applies each round's `updated_ids` mapping once. For example,
+if `A` maps to `B` and `B` maps to `C` in the same round, the returned
+ID for `A` is `B`. Applying the mapping again could link `A` to a
+different household. Use the returned IDs directly when counting
+overlap. Check the country notes for the rounds and samples covered
+by a crosswalk.
