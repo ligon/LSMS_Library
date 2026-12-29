@@ -163,7 +163,8 @@ def test_every_y5_quote_keeps_its_native_basis_in_country_and_feature():
     assert len(set(sizes)) == 1
     for level, expected in (("country", "Tanzania"), ("currency", "TZS"),
                             ("visit", 1), ("obs", 1)):
-        mismatches = int((pooled.index.get_level_values(level) != expected).sum())
+        values = pd.Series(pooled.index.get_level_values(level))
+        mismatches = int(values.ne(expected).fillna(True).sum())
         assert mismatches == 0
     for frame in (country, pooled):
         served = frame.reset_index().set_index(key)
