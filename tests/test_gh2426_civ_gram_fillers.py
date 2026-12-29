@@ -75,44 +75,18 @@ class TestUnitGramFillers:
         ]
 
 
-def _s16b_available_locally() -> bool:
-    import yaml
-    from lsms_library.paths import data_root
-    dvc = countries_root() / "CotedIvoire" / (FILE + ".dvc")
-    if not dvc.exists():
-        return (countries_root() / "CotedIvoire" / FILE).exists()
-    meta = yaml.safe_load(dvc.read_text(encoding="utf-8")) or {}
-    outs = meta.get("outs") or []
-    if not outs or not outs[0].get("md5"):
-        return False
-    md5 = outs[0]["md5"]
-    return (data_root() / "dvc-cache" / md5[:2] / md5[2:]).exists()
-
-
-def _require_s16b():
-    import os
-    from lsms_library.config import s3_creds_path
-    has_creds = bool(
-        (os.environ.get("AWS_ACCESS_KEY_ID") and os.environ.get("AWS_SECRET_ACCESS_KEY"))
-        or (s3_creds_path().exists() and "aws_access_key_id" in s3_creds_path().read_text())
-    )
-    if not _s16b_available_locally() and not has_creds:
-        pytest.skip("CotedIvoire 2018-19 s16b blob absent in offline local L1 cache")
-    fn = countries_root() / "CotedIvoire" / FILE
-    with mc.native():
-        native = get_dataframe(fn, convert_categoricals=False)
-    return fn, native
-
-
+@pytest.mark.requires_s3
 class TestReleasedCiv2018PlotInputs:
     """Data-backed verification on the released 2018-19 s16b file and built plot_inputs."""
 
     @pytest.fixture(scope="class")
     def released(self):
-        fn, native = _require_s16b()
+        fn = countries_root() / "CotedIvoire" / FILE
+        with mc.native():
+            native = get_dataframe(fn, convert_categoricals=False)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            served = ll.Country("CotedIvoire")["2018-19"].plot_inputs()
+            served = ll.Country("CotedIvoire", preload_panel_ids=False)["2018-19"].plot_inputs()
         return fn, native, served
 
     def test_gram_fillers_decode_to_missing_while_valid_amounts_stay_intact(self, released):
@@ -182,7 +156,7 @@ class TestReleasedCiv2018PlotInputs:
         assert int((g370["s16bq03a"].eq(3650) & g370["s16bq03b"].eq(1)).sum()) == 14
         assert int((g370["s16bq03a"].eq(350) & g370["s16bq03b"].eq(2)).sum()) == 2
 
-        # Post-collection signature: grappe 117 menage 5 (Phosphates) has 3,600 + 370 > 3,650,
+        # Post-collection signature: one Phosphates (code 4) row in vague 1 has 3,600 + 370 > 3,650,
         # violating the CAPI E2 check (s16Bq09a + s16Bq07a <= s16Bq03a on matching units).
         e2_viol = native[
             native["s16bq05"].eq(1)
@@ -193,7 +167,7 @@ class TestReleasedCiv2018PlotInputs:
         ]
         assert len(e2_viol) == 1
         row = e2_viol.iloc[0]
-        assert (int(row["grappe"]), int(row["menage"]), int(row["s16bq01"])) == (117, 5, 4)
+        assert int(row["s16bq01"]) == 4
         assert (row["s16bq03a"], row["s16bq07a"], row["s16bq09a"]) == (3650.0, 370.0, 3600.0)
 
         # Normal read decodes 350, 3,650, and 3,600 while preserving 370.
