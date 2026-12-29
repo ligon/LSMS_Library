@@ -2423,7 +2423,7 @@ from =Other (specify)= to =Other= moves 352 of 927 rows from =unit= to
 mass falls from 218.03 to 44.99 kg.  No earlier wave, named food or
 precomputed weight changes.  The 663 bills still sum to MWK 609,500.
 
-Of the 927 rows, 921 have a mass under the default kilogram rule.
+Before #2017, 921 of the 927 rows had a mass under the default rule.
 They total 621.80 kg.  Using the available unit estimates in place of
 item estimates gives 794.84 kg on the same rows.  Withholding inferred
 factors for =Other= leaves 206.14 kg on 173 rows, including the default
@@ -2435,9 +2435,38 @@ The 2024–25 producer checks IHS5 weights by native food number, region,
 unit and specify text.  None of the 927 rows has a borrowed weight.
 The separate optional =published= step in #2521 looks up IHS3 weights for
 2004–05 only.  None of its 306 eligible item, unit and region cells
-has item =Other=.  It cannot settle the choice between item and unit
-estimates or withholding inference for #2017.  Repeat the comparison
-on the same six-wave acquisitions after changes to the weight tables.
+has item =Other=.
+
+** Decision and coverage
+
+The =Other= entry in =no_kg_factor.yml= withholds price-based estimates
+in every wave.  It keeps reported kilograms and metric conversions.
+=Other Cereals= and other named groups retain their own rules.  A code
+for an unspecified food is independent of a code for an unspecified unit.
+
+The table counts source rows in =food_acquired= before combining like
+units.  The last column counts purchases with a positive bill and mass.
+The 2004–05 release has no rows under this generic label.
+
+| Wave    | Other rows | Positive kg rows | Total kg | Purchases with kg |
+|---------+------------+------------------+----------+-------------------|
+| 2010–11 |        213 |               69 |  207.532 |                49 |
+| 2013–14 |        161 |               68 |  125.434 |                57 |
+| 2016–17 |        439 |               63 |  146.822 |                35 |
+| 2019–20 |       1357 |              192 |  400.134 |               143 |
+| 2024–25 |        927 |              173 |  206.142 |               117 |
+|---------+------------+------------------+----------+-------------------|
+| Total   |       3097 |              565 | 1086.064 |               401 |
+
+Nine of these rows have survey weights in kilograms.  The other 556
+use metric conversions, including 114 volumes under the usual one
+kilogram per litre convention.  Use =units='iu'= to keep litres separate.
+After combining like units, =food_quantities(units='kgs')= has 561
+kilogram rows for =Other=, down from 3,016.  A unit-only estimate would
+give about 2,970 kg across the five rounds.  The former pooled rule
+gave 2,541.54 kg and 2,448 purchase prices per kg.  Neither estimate
+has a common physical basis here.  The new rule leaves the original
+answers, bills and dietary participation unchanged.
 
 Brief table of contents and todo list. Malawi has 6 waves of data (2004-05 to 2024-25), corresponding to IHS2-IHS6 plus IHPS.
 
