@@ -105,6 +105,26 @@ two village labels relative to =demo123.dta=.  None of the three and five
 of the twelve carry those codes.  The hook reads the numeric =q1c= in
 each file.  In 2004 it excludes 230 pooled rows without =cons6=.
 
+** Equal weights in sample (GH #1741)
+
+The library assigns =weight= and =panel_weight= of 1.0 to 10,453
+household-wave rows from the main sources in the table above.  Each
+household counts once within a wave.  The two fields carry no population
+expansion or attrition adjustment.  The choice applies even in 1989,
+which used a different sampling frame, and in 1999, whose roster date
+remains unverified.
+
+=EthiopiaRHS::sample::uniform-weights= marks those rows in =Derivation=.
+The three food-only additions in 1994b and twelve in 1995 have blank
+weights and a blank key.  Their geographic codes remain available.  The
+key covers only the two weights.  =strata= still repeats =v= on all
+10,468 rows.
+
+=Country('EthiopiaRHS').derivation_inputs(key)= returns the original
+household and geographic fields at one row per retained household and
+wave.  It includes =cons6= for checking 2004 membership.  Its amount has
+no effect on either weight.
+
 ** The file served as the 1999 roster contains earlier rounds (GH #2565)
 
 Do not use this roster as evidence of a Round 5 interview, of the three
@@ -585,20 +605,17 @@ An =intercropped= column from =q21_7= was not added; what it would take is in
   (cluster v==site=) but NO =cluster_features= (=demog89_1= lacks q1b/q1a;
   no authoritative named geography in-data -> 1989 drops from market
   views; cross-era reconciliation a documented follow-up;
-  =erhs_site_region_1989= retained but unused).  *Weights:* ERHS is a PURPOSIVE 15-village panel with no
-  survey *design* weights, so =weight=/=panel_weight= are set to a
-  UNIFORM 1.0 (self-weighting -- each HH counts once; unweighted
-  means; does not break weighted-aggregation code the way NaN would).
-  Explicitly NOT expansion factors.  =is_this_feature_sane= emits
+  =erhs_site_region_1989= retained but unused).
+  *Weights* — See “Equal weights in sample” (GH #1741) for the library's
+  unit weights and the food-only exception.  =is_this_feature_sane= emits
   only a constant-column *warning* (weight/panel_weight = 1, =Rural= =
   'Rural' since every ERHS HH is rural -- a true survey property); no
   fails -> =sample= OK.  =strata= = village.  1989 =sample= is
   wired (cluster = =site=; no 1989 =cluster_features=, see above).
-  After adding 1989 =sample=, =food_expenditures= v-NA
-  fell 2,144 -> 553; the residual is the inherent roster<food
-  HH-coverage gap (1989 423 / 1995 111 / 1994b 19 -- food-only
-  households absent from the per-person roster the sample derives
-  from; documented, not fixable without a different roster source).
+  Before GH #1883, adding 1989 =sample= reduced =food_expenditures=
+  rows with missing =v= from 2,144 to 553 (1989 423, 1995 111, 1994b 19).
+  The food files now supply the missing geography for 1994b and 1995
+  without adding roster members or assigning weights.
   Sourcing any constructed ERHS weights remains a documented
   follow-up.
 - [X] Named geography: =cluster_features.Region= (Tigray / Amhara /
@@ -1075,18 +1092,14 @@ the survey were based on a questionable census of 1984, while linking farming
 systems to population figures turned out not to be straightforward.
 #+end_quote
 
-This *corroborates* -- it does not contradict -- the decision recorded in the
-Status section above, that =weight= / =panel_weight= are set to a uniform 1.0
-and are "Explicitly NOT expansion factors".  The documentary basis for that
-choice is the two quotes here; cross-reference rather than duplicate.  Note the
-scope, though: self-weighting is claimed *in terms of farming system*, and
-*for the 1994 frame only*.  It is not claimed for 1989, whose sampling
-proportions the document says deviate from population shares (quoted above).
+The survey aimed for approximate self-weighting by farming system in
+the 1994 frame.  It supplies no numerical rule here for assigning the
+same two weights to every household.  The library chose equal weights
+on the main sources (see “Equal weights in sample”, GH #1741).
 
-The library's =sample()= covers 1989 on the same uniform-1.0 basis as the
-1994+ waves; the documentation gives no warrant for treating the 1989 draw as
-self-weighting, so a pooled 1989 + 1994-onward computation is mixing a
-purposive famine-targeted frame with a self-weighted-by-farming-system one.
+The 1989 draw targeted famine-affected places.  Pooling it with the later
+waves combines distinct frames even though the library assigns the same
+unit weights throughout.
 
 ** Gaps -- recorded as gaps
 
