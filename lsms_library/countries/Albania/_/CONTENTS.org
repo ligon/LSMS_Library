@@ -593,6 +593,22 @@ Consequence (observed 2026-06-06 via ~Country('Albania').household_roster()~,
 NO ~v~ from ~_join_v_from_sample()~ (their ~i~ didn't match the sample spine).
 2004 was fine.
 
+| wave | persons | unique hh | v joined? | expected hh |
+|------+---------+-----------+-----------+-------------|
+| 2002 |     146 |        14 | no        | ~3599       |
+| 2004 |    8025 |      1898 | yes       | ok          |
+| 2005 |     140 |        12 | no        | ~3840       |
+
+*Fix (2026-06-07)*: changed the 2002/2005 ~household_roster~ ~idxvars~ to the
+composite — ~i: [psu, hh]~ / ~i: [m0_q00, m0_q01]~ — which the framework wires to
+each wave's existing ~mapping.py:i()~ (returns ~format_id(...)-format_id(...)~,
+identical to ~sample.py~).  Also dropped the roster's bare ~v: psu~ / ~v: m0_q00~
+so ~_join_v_from_sample()~ fires (it short-circuits when ~v~ is already present).
+This is the 2004 / ~interview_date~ / ~subjective_well_being~ idiom (composite ~i~,
+no ~v~ declared) which matches sample at 0% orphans.
+
+Tracked in GitHub issue #340.
+
 ** 2002-2012 ~household_roster~ grandchild vs. niece/nephew coding (GH #2384)
 
 Every Albania wave (2002-2012) carries separate survey codes for =Grandchild=
@@ -638,22 +654,6 @@ Analysts computing generational composition or grandchild counts in Albania
 should treat the served =Niece/Nephew= code with caution (especially in 2002,
 2008, and 2012).  Whether to also serve derived =Grandchild= values for the
 parent-linked rows remains an open maintainer decision (GH #2384).
-
-| wave | persons | unique hh | v joined? | expected hh |
-|------+---------+-----------+-----------+-------------|
-| 2002 |     146 |        14 | no        | ~3599       |
-| 2004 |    8025 |      1898 | yes       | ok          |
-| 2005 |     140 |        12 | no        | ~3840       |
-
-*Fix (2026-06-07)*: changed the 2002/2005 ~household_roster~ ~idxvars~ to the
-composite — ~i: [psu, hh]~ / ~i: [m0_q00, m0_q01]~ — which the framework wires to
-each wave's existing ~mapping.py:i()~ (returns ~format_id(...)-format_id(...)~,
-identical to ~sample.py~).  Also dropped the roster's bare ~v: psu~ / ~v: m0_q00~
-so ~_join_v_from_sample()~ fires (it short-circuits when ~v~ is already present).
-This is the 2004 / ~interview_date~ / ~subjective_well_being~ idiom (composite ~i~,
-no ~v~ declared) which matches sample at 0% orphans.
-
-Tracked in GitHub issue #340.
 
 * cluster_features: cluster grain, and why 2004 needed a semantic fix (GH #323)
 

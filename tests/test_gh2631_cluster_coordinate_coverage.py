@@ -1,12 +1,9 @@
 """Recorded coordinate gaps must leave other cluster checks active."""
 
-import os
-from pathlib import Path
 import warnings
 
 import pandas as pd
 import pytest
-import yaml
 
 import lsms_library as ll
 from lsms_library.absent_columns import (
@@ -21,7 +18,6 @@ from lsms_library.null_read_audit import (
     _clear_null_read_reports,
     null_read_reports,
 )
-from lsms_library.paths import countries_root, data_root
 
 
 TABLE = "cluster_features"

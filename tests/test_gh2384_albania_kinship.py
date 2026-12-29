@@ -18,11 +18,10 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-import yaml
 
 import lsms_library as ll
 from lsms_library.local_tools import get_dataframe
-from lsms_library.paths import countries_root, data_root
+from lsms_library.paths import countries_root
 
 
 CHILD_PARENTS = frozenset({"child", "child_in_law"})
