@@ -6242,8 +6242,10 @@ recall (=visit= 1), whichever half of the sample its =vague= identifies.
 - Items 808–825 are prepared dishes and beverages with amount fields
   only. They explain all 12,838 positive purchases without a positive
   raw quantity. Keep their amounts, null quantities and =Unknown= units
-  (#842). A further 149 bills survive the quantity masks below. Missing
-  units do not identify a common physical quantity.
+  (#842). A further 150 bills survive the quantity masks below,
+  including one more P2 purchase since #2161. This gives 12,988
+  positive purchase amounts without quantities across both waves.
+  Missing units do not identify a common physical quantity.
 - Use 2011 =hid= (100 × grappe + menage) and all three of 2014
   =GRAPPE, MENAGE, EXTENSION= (#679). The 2014 extension separates
   split-offs. Read the passage number itself. 2011 P2 labels 2 with
@@ -6300,9 +6302,12 @@ dividing each household's reports by its observed passage count.
   with peer medians of 1–7 in the same wave, item, unit and source.
   None has a positive ordinary value above 750 XOF. 2011 P2 labels
   99,999 =non déclaré= on all three quantity fields (92/54/48 cases).
-  Also mask 999 in that passage only when the same source has unit 99
-  (70/0/1 cases). Keep both 999s in known units. The #865 harvest
-  discussion of coincident unit codes cannot be assumed for food.
+  Under the later #2161 decision, P2 masks every purchase count of
+  999 (71 cases), including one in a known unit. Keep its bill. Only
+  P2 own production and gifts still require unit 99 to mask 999
+  (0/1 cases). The P1 purchase of 999 grams keeps its quantity.
+  The #865 harvest discussion of coincident unit codes cannot be
+  assumed for food.
 - Mask 999,999 XOF in 2011 P1, 9,999,999 in P2, and 99,999,999 in
   2014 P1 03C and 04C only. The affected fields are Stata long integers.
   These 147 exact amounts do not appear on their matching product,
@@ -6318,32 +6323,81 @@ dividing each household's reports by its observed passage count.
   XOF, equivalent to 600 XOF at the usual annualization factor 365/14.
   Those annual files contain adjustments and are no substitute for
   the raw answers. Neither discrepancy establishes a missing code.
+  Check =depan= on the full household key (including =EXTENSION= in
+  2014), =passage=, =codpr= and =modep= (1 for purchases, 2 for own
+  production). Count matches before summing. A join to the welfare
+  sample first would lose 109 households in 2011. Deduplicating
+  annual items would change four household totals in 2014 (#2585).
+  The flour enters both expenditure bases. The beans enter only
+  =basis='total'=. Neither amount is a median-price estimate.
+  The flour accounts for 1.42% of retained P1 purchases. Across
+  both 2011 passages all 173,855 other positive amounts match an
+  annual key. Neither exceptional amount has a value label on its
+  source field. For the 2014 beans, the other positive own-production
+  reports in the same unit have a median of 650 XOF per unit both
+  in P1 alone (393 reports) and across both passages (582).
+- Even on the full 2014 key, a positive source amount can have zero,
+  one or several annual matches. P1 has two unmatched amounts and
+  no multiple matches. The beans have one match. In P2, 344 amounts
+  have no match (271/31/42 for 03/04/05), 69,424 have one and 667
+  have several. Multiple matches are a different count from the ten
+  exact repeats in the entire annual file. A unique key match need
+  not agree in value at 365/14.
 
 ** Sacks and kilogram sensitivity (GH #2027)
 
 The 2011 forms and unit labels agree on codes 5 and 6, =Sac de 50 kg=
-and =Sac de 100 kg=. The build warns about the 286 reports. 135 of
-183 purchased lines imply less than 1,000 XOF per sack. P1 median
-household unit values for 100 kg sacks of millet and sorghum are both
+and =Sac de 100 kg=. The build warns about the 286 reports. Of 183
+purchased lines, 135 imply less than 1,000 XOF per sack (108 of
+151 in P1 and 27 of 32 in P2). P1 median household unit values for
+100 kg sacks of millet and sorghum are both
 500 XOF (30 and 12 reports). The corresponding CS07 community medians
 are 17,250 and 16,000 XOF (187 and 211 quotes). Yet millet in 50 kg
 sacks has medians of 10,000 and 8,000 XOF. This evidence does not
-support a single replacement unit.
+support a single replacement unit. In P2 neither millet nor sorghum
+has a purchased 100 kg sack with both a positive count and a positive
+value.
 
 The ordinary metric conversion adds 191,800 kg, including 88,000 kg
 of sugar, if one takes every nominal capacity literally. These are
 not measured weights of food consumed. Review the lines separately
 before pooling kilograms. Use =food_quantities(units='units')= for
 native counts and =food_prices(units='unitvalue')= for values per native unit.
+Those methods pool visits. To compare passages, divide each positive
+bill by its own positive count in =food_acquired= before grouping.
+The two capacities enter as =metric=, so the #1042 hold on inferred
+weights cannot suppress them. For sensitivity, subtract their
+contribution after fitting on all waves (#1487). This keeps every
+other factor fixed.
+
+With the package hold below and the #2457 treatment of =Autre=,
+the 2011-12 sum of converted quantities falls from 654,164 kg to
+462,364 kg in this sensitivity check (rounded). The 2014-15 sum
+stays at 311,426 kg. Of 286 lines in sacks, 284 yield a value per
+kg, giving 283 prices after pooling visits. A sensitivity check can
+omit those prices by their native =u=. For quantities, subtract the
+sack contribution before pooling converted rows under =kg=, since
+another visit may contribute measured kg to the same total.
+
+| Visit | Sack lines | Purchased kg | Produced kg | In-kind kg | Reported XOF |
+|-------+------------+--------------+-------------+------------+--------------|
+|     1 |        241 |       111000 |       17550 |       5450 |      1085825 |
+|     2 |         45 |        52650 |        4900 |        250 |        99575 |
 
 #+begin_src python
 import lsms_library as ll
-food = ll.Country("Niger").food_acquired().reset_index()
+from lsms_library.transformations import food_kg_factors
+
+c = ll.Country("Niger")
+f = c.food_acquired()
+k = food_kg_factors(f, unit_kg=c._unit_kg_factors(), no_kg=c._no_kg_factor_cells())
+food = f.assign(kg=f.Quantity * k.kg_per_unit).reset_index()
+food = food.loc[food.t.isin(["2011-12", "2014-15"])]
 print(food.groupby(["t", "visit", "s"]).Expenditure.sum())
-sizes = {"Sac de 50 kg": 50, "Sac de 100 kg": 100}
-sacks = food[food.t.eq("2011-12") & food.u.isin(sizes)]
-kg = sacks.Quantity * sacks.u.map(sizes)
-print(sacks.assign(nominal_kg=kg).groupby("s").nominal_kg.sum())
+bag = food.t.eq("2011-12") & food.u.isin(["Sac de 50 kg", "Sac de 100 kg"])
+print(food.assign(without_sacks=food.kg.mask(bag))
+      .groupby("t")[["kg", "without_sacks"]].sum())
+print(food.loc[bag].groupby(["visit", "s"]).kg.sum())
 #+end_src
 
 ** Changes to earlier estimates on the EHCVM panel
@@ -6367,6 +6421,16 @@ purchases). The 12 and 5 purchases labelled =Kg= have medians of
 gram reports suggest about 8 g per cube. Neither the cube weight nor
 the contents of a sachet are established.
 
+CS07 variety 7351 gives a different comparison. In 2011 P1 and P2
+the medians of positive =Price / Quantity= are 10 and 5 XOF per
+=Unité= (71 and 49 quotes) and 2.5 XOF per =Gramme= in both
+(244 and 416 quotes). Their ratios suggest 4 and 2 g respectively.
+These are separate price quotes with no paired package weighing.
+In 2014 CS07 has only two usable =Unité= quotes in P1 and none
+in P2. Household purchases in =Sachet= also differ by passage,
+with 2011 medians of 250 and 50 XOF and 2014 medians of 200 and
+200 XOF. Do not transfer a cube weight to a sachet.
+
 Across the two 2011 passages, 17 purchases in =Kg= imply a median
 27.5 XOF/kg. The 1,295 in =Gramme= imply 3,125 XOF/kg. A gram converts
 directly to 0.001 kg, but the price-ratio estimator omits the spelling
@@ -6388,6 +6452,9 @@ entry (#1042) withholds only inferred weights for these two units.
 and =Sachet=. =food_prices(units='unitvalue')= retains calculated values
 per cube and per sachet. These counts alone supply no value per kg.
 Reported amounts, direct weights and metric units are unchanged.
+The sack example passes the country's hold explicitly when calling
+=transformations.food_kg_factors=. Omitting =no_kg= reproduces the
+unguarded estimate.
 
 ** Large quantities and optional valuations (GH #2028)
 
@@ -6396,10 +6463,51 @@ seven-day reports over 100 Kg or 100 Litre, 91 of the 108 with positive
 values and at least 20 smaller positive-value peers in the same wave,
 product, source and unit have unit values no more than 1% of the peer
 median. There is no common verified multiplier. The original reports
-remain available. With =basis='total', valuation='median_price'=,
-seven such high-quantity lines add 5,845,000 XOF in 2011-12 and one
-adds 906,300 XOF in 2014-15. Those imputations do not enter default
-purchased consumption.
+remain available. The original #1997 comparison (seven estimates
+worth 5,845,000 XOF in 2011-12 and one worth 906,300 XOF in 2014-15)
+predates the recipient screen in #2084.
+
+The 100-unit threshold selects lines for review only. Site Q checks
+both tails against peers. A flagged purchase keeps its bill and
+native unit value but is excluded from the donor pool. A flagged
+own-production or gift line keeps any reported amount. If it lacks
+an amount, =median_price= leaves it blank. Count only lines with
+=ValuationSource= equal to =median_price= as
+added XOF. The offers in =attrs['valuation_withheld_candidates']=
+cover all units and never enter spending. Default purchase totals
+use the recorded purchase amounts alone.
+
+With #2084 in place, five estimates remain in the review set. The
+table counts only lines over 100 in the two named units. Purchased
+XOF is a subset of reported XOF. Only added XOF increases the total
+when requesting =basis='total', valuation='median_price'=.
+
+| Wave    | Visit | Kg lines | Litre lines | Reported XOF | Purchased XOF | Withheld lines | Added lines | Added XOF |
+|---------+-------+----------+-------------+--------------+---------------+----------------+-------------+-----------|
+| 2011-12 |     1 |       15 |           9 |        22300 |         21850 |              2 |           5 |   2645000 |
+| 2011-12 |     2 |       26 |           3 |        64875 |         63125 |              0 |           0 |         0 |
+| 2014-15 |     1 |       13 |           1 |         8275 |          8275 |              0 |           0 |         0 |
+| 2014-15 |     2 |       42 |          22 |       169050 |        168650 |              1 |           0 |         0 |
+
+#+begin_src python
+import lsms_library as ll
+from lsms_library.transformations import food_acquired_valued
+
+c = ll.Country("Niger")
+waves = ["2011-12", "2014-15"]
+f = c.food_acquired(waves=waves)
+z = food_acquired_valued(f, "median_price", geo=c._valuation_geo(waves))
+d = z.assign(Quantity=f.Quantity, reported=f.Expenditure).reset_index()
+h = d.loc[d.u.isin(["Kg", "Litre"]) & d.Quantity.gt(100)]
+added = h.ValuationSource.eq("median_price")
+review = h.assign(kg_lines=h.u.eq("Kg"), litre_lines=h.u.eq("Litre"),
+                  purchased=h.reported.where(h.s.eq("purchased"), 0),
+                  withheld=h.valuation_withheld.notna(), estimated=added,
+                  added_XOF=h.Expenditure.where(added, 0))
+cols = ["kg_lines", "litre_lines", "reported", "purchased",
+        "withheld", "estimated", "added_XOF"]
+print(review.groupby(["t", "visit"])[cols].sum())
+#+end_src
 
 * 2026-12-21 -- 2014-15 passage-2 cover holds 2,142 households, food holds 3,143 (GH #2191)
 
@@ -6512,8 +6620,9 @@ The check keeps the original age and both amounts.
 The exact food codes above are no longer masked in =niger.py=
 (=_ecvma_source=).  They are decisions in =_/missing_codes.yml= (tier B)
 and, for P2 =99,999= =non déclaré=, the generated tier-A table, and
-=local_tools.get_dataframe= decodes them on every read.  The P2 999 rule
-keeps its unit-99 condition (=when:= on the raw unit).  The hook's line
+=local_tools.get_dataframe= decodes them on ordinary reads.  The P2 999
+rule originally required unit 99 on all three sources. Since #2161
+only 04A and 05A keep that condition. The hook's line
 selection (a positive Q or V) now runs on decoded values, so a line whose
 only positive fields were codes is no longer selected; it was dropped
 later as an empty line before.  A cold build (bc50d7fd2) files, for
