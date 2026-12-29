@@ -88,9 +88,10 @@ Data Scheme:
     # No or left unanswered yet followed up (none in the held files).  Experienced is
     # the occurrence answer as recorded.  Rank (1 = most severe) is asked in 2018-19;
     # Year and Month (the reported calendar year and month of the shock) only in
-    # 2021-22, so each is optional and NA where the wave does not ask it.  2021-22
-    # serves its followed-up rows only until its damaged keys are ruled on
-    # (CONTENTS.org, GH #1958 entry).  The rule is _/cotedivoire_shocks.py.
+    # 2021-22, so each is optional and NA where the wave does not ask it.
+    # In 2021-22 the key checks retain 15,328 reports, including 7,800
+    # without follow-ups. See CONTENTS.org under GH #1958 and the
+    # occurrence rule in _/cotedivoire_shocks.py.
     Experienced: bool
     Rank:
       type: int
