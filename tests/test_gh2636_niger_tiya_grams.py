@@ -13,52 +13,11 @@ Two tiers:
 """
 from __future__ import annotations
 
-import os
-import sys
-
 import numpy as np
 import pandas as pd
 import pytest
-import yaml
 
-from lsms_library.paths import countries_root, data_root
-
-
-def _load_niger_diagnostics():
-    mod_dir = str(countries_root() / 'Niger' / '_')
-    if mod_dir not in sys.path:
-        sys.path.insert(0, mod_dir)
-    import niger_diagnostics
-    return niger_diagnostics
-
-
-def _niger_cs07_available() -> bool:
-    """True if required Niger 2011–12 & 2014–15 CS07 L1 blobs exist locally."""
-    if os.environ.get('AWS_ACCESS_KEY_ID') and os.environ.get('AWS_SECRET_ACCESS_KEY'):
-        return True
-    base = countries_root() / 'Niger'
-    cache = data_root() / 'dvc-cache'
-    required = (
-        '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta.dvc',
-        '2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p2.dta.dvc',
-        '2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta.dvc',
-        '2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/COMPRIXC07P2.dta.dvc',
-    )
-    for rel in required:
-        sidecar = base / rel
-        if not sidecar.is_file():
-            return False
-        meta = yaml.safe_load(sidecar.read_text(encoding='utf-8'))
-        md5 = meta['outs'][0]['md5']
-        if not (cache / md5[:2] / md5[2:]).is_file():
-            return False
-    return True
-
-
-_requires_cs07 = pytest.mark.skipif(
-    not _niger_cs07_available(),
-    reason='requires Niger 2011-12 & 2014-15 CS07 blobs in L1 cache or S3 creds',
-)
+from lsms_library import _niger_diagnostics as nd
 
 
 def _synthetic_community_prices() -> pd.DataFrame:
@@ -89,7 +48,6 @@ def _synthetic_community_prices() -> pd.DataFrame:
 
 class TestFullTiyaSynthetic:
     def test_screen_preserves_input_and_flags_sub_100g_only(self):
-        nd = _load_niger_diagnostics()
         cp = _synthetic_community_prices()
         before = cp.copy(deep=True)
 
@@ -114,7 +72,6 @@ class TestFullTiyaSynthetic:
         assert pd.isna(s4_flag['same_site_cereal_median_g'])
 
     def test_lookup_default_preserves_native_values_and_withholding_is_opt_in(self):
-        nd = _load_niger_diagnostics()
         cp = _synthetic_community_prices()
 
         native = nd.full_tiya_cereal_lookup(cp, min_quantity_g=None, waves=('2014-15',))
@@ -141,7 +98,6 @@ class TestFullTiyaSynthetic:
         assert round(cmp['max_abs_dlog_price_per_kg'], 2) == 7.40
 
     def test_invalid_thresholds_raise(self):
-        nd = _load_niger_diagnostics()
         cp = _synthetic_community_prices()
         with pytest.raises(ValueError, match='positive'):
             nd.screen_full_tiya_cereal_grams(cp, threshold_g=0)
@@ -149,12 +105,11 @@ class TestFullTiyaSynthetic:
             nd.full_tiya_cereal_lookup(cp, min_quantity_g=-5)
 
 
-@_requires_cs07
+@pytest.mark.requires_s3
 class TestNigerHeldCS07TiyaGrams:
     def test_2014_15_and_2011_12_counts_and_native_preservation(self):
         import lsms_library as ll
 
-        nd = _load_niger_diagnostics()
         niger = ll.Country('Niger')
         cp = niger.community_prices(waves=['2011-12', '2014-15'])
 
@@ -192,7 +147,6 @@ class TestNigerHeldCS07TiyaGrams:
         assert flagged['Derivation'].isna().all()
 
     def test_neighbor_slot_structure_on_the_8_raw_rows(self):
-        nd = _load_niger_diagnostics()
         raw_11 = nd.inspect_cs07_neighbor_slots('2011-12', threshold_g=100.0)
         assert raw_11.empty
 
@@ -218,7 +172,6 @@ class TestNigerHeldCS07TiyaGrams:
     def test_withholding_diagnostic_reproduces_gh2636_shifts(self):
         import lsms_library as ll
 
-        nd = _load_niger_diagnostics()
         cp = ll.Country('Niger').community_prices(waves=['2014-15'])
 
         # Visit-2 withholding diagnostic (exact GH #2636 wording):

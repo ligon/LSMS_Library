@@ -26,6 +26,8 @@ Part B (GH #2592) — EHCVM 2021–22 Section 16C vs 16A plot-link audit:
 """
 from __future__ import annotations
 
+import json
+
 import numpy as np
 import pandas as pd
 
@@ -127,7 +129,9 @@ def screen_full_tiya_cereal_grams(
         raise ValueError('threshold_g must be positive')
     df = _normalize_community_prices(community_prices, waves=waves)
     keep = (
-        df['variety'].isin(FULL_TIYA_CEREAL_VARIETIES)
+        df['v'].notna()
+        & df['v'].astype('string').str.strip().ne('')
+        & df['variety'].isin(FULL_TIYA_CEREAL_VARIETIES)
         & df['u'].eq('Gramme')
         & df['Price'].gt(0)
         & np.isfinite(df['Price'].astype(float))
@@ -516,16 +520,29 @@ def niger_2021_s16c_plot_checks_from_raw(
     return lines_df, plots_df
 
 
+def _niger_2021_panel_id_map() -> dict[str, str]:
+    """Load Niger 2021-22 Wave->Country household ID walk from updated_ids.json."""
+    path = countries_root() / 'Niger' / '_' / 'updated_ids.json'
+    if not path.is_file():
+        return {}
+    raw = json.loads(path.read_text(encoding='utf-8')).get('2021-22') or {}
+    return {str(k): str(v) for k, v in raw.items() if str(k) != str(v)}
+
+
 def niger_2021_plot_link_flags(
     *,
     crop_production: pd.DataFrame | None = None,
     include_lines: bool = False,
+    walk_panel_ids: bool = True,
 ):
     """Load held Niger 2021–22 16A/16C data and return opt-in plot-link flags.
 
     - Default (``crop_production=None``): returns the ``(t, i, plot_id)``
       DataFrame of plot-link indicators (or ``(lines_df, plots_df)`` when
-      ``include_lines=True``).
+      ``include_lines=True``). By default ``walk_panel_ids=True`` applies
+      ``Niger/_/updated_ids.json`` (``'2021-22'``) so ``i`` matches
+      ``Country('Niger')`` directly; pass ``walk_panel_ids=False`` for raw
+      Wave-level ``E_<grappe>0<menage>`` IDs.
     - When ``crop_production`` is passed: attaches the opt-in indicator columns
       onto a **copy** of ``crop_production`` via exact 1:1 join on
       ``production_obs == SourceObservation`` for 2021–22 plot rows.
@@ -538,10 +555,17 @@ def niger_2021_plot_link_flags(
     s16a_codes = get_dataframe(
         base / 's16a_me_ner2021.dta', convert_categoricals=False, missing_codes=False
     )
+    raw_c = s16c_codes.rename(columns=str.lower)
+    hh_ids = _format_ehcvm_i(raw_c['grappe'], raw_c['menage'])
+    if walk_panel_ids:
+        id_map = _niger_2021_panel_id_map()
+        if id_map:
+            hh_ids = hh_ids.replace(id_map).astype('string')
     lines_df, plots_df = niger_2021_s16c_plot_checks_from_raw(
         s16a_codes,
         s16c_codes,
         source_obs=s16c_codes['SourceObservation'],
+        household_ids=hh_ids,
         wave='2021-22',
     )
     if crop_production is None:

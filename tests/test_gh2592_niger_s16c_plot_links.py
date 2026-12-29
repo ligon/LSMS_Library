@@ -13,46 +13,12 @@ Two tiers:
 """
 from __future__ import annotations
 
-import os
-import sys
-
 import numpy as np
 import pandas as pd
 import pytest
-import yaml
 
-from lsms_library.paths import countries_root, data_root
-
-
-def _load_niger_diagnostics():
-    mod_dir = str(countries_root() / 'Niger' / '_')
-    if mod_dir not in sys.path:
-        sys.path.insert(0, mod_dir)
-    import niger_diagnostics
-    return niger_diagnostics
-
-
-def _niger_2021_s16_available() -> bool:
-    """True if Niger 2021–22 s16a/s16c/s16d L1 blobs exist locally."""
-    if os.environ.get('AWS_ACCESS_KEY_ID') and os.environ.get('AWS_SECRET_ACCESS_KEY'):
-        return True
-    base = countries_root() / 'Niger' / '2021-22' / 'Data'
-    cache = data_root() / 'dvc-cache'
-    for name in ('s16a_me_ner2021.dta.dvc', 's16c_me_ner2021.dta.dvc', 's16d_me_ner2021.dta.dvc'):
-        sidecar = base / name
-        if not sidecar.is_file():
-            return False
-        meta = yaml.safe_load(sidecar.read_text(encoding='utf-8'))
-        md5 = meta['outs'][0]['md5']
-        if not (cache / md5[:2] / md5[2:]).is_file():
-            return False
-    return True
-
-
-_requires_s16 = pytest.mark.skipif(
-    not _niger_2021_s16_available(),
-    reason='requires Niger 2021-22 s16a/s16c/s16d blobs in L1 cache or S3 creds',
-)
+from lsms_library import _niger_diagnostics as nd
+from lsms_library.paths import countries_root
 
 
 def _synthetic_s16a_s16c():
@@ -93,7 +59,6 @@ def _synthetic_s16a_s16c():
 
 class TestPlotLinksSynthetic:
     def test_five_checks_and_unmatched_key_edge_cases(self):
-        nd = _load_niger_diagnostics()
         s16a, s16c = _synthetic_s16a_s16c()
         obs = pd.Series([f'row:dvc:synth:{k}' for k in range(len(s16c))], dtype='string')
 
@@ -144,7 +109,6 @@ class TestPlotLinksSynthetic:
         assert pd.isna(plots.loc[('2021-22', 'E_1004', '1_1'), 'HouseholdPlotConflict'])
 
     def test_s16d_reconciliation_synthetic_with_exact_duplicates(self):
-        nd = _load_niger_diagnostics()
         s16d = pd.DataFrame([
             dict(grappe=1, menage=1, s16dq01=1, s16dq06=10000.0),
             dict(grappe=1, menage=1, s16dq01=1, s16dq06=10000.0),  # exact dup
@@ -165,13 +129,24 @@ class TestPlotLinksSynthetic:
         assert rec['total_fcfa_s16d'] == pytest.approx(35000.0)
         assert rec['reconciles'] is True
 
+    def test_panel_id_map_loads_37_non_identity_2021_rewrites(self):
+        id_map = nd._niger_2021_panel_id_map()
+        assert len(id_map) == 37
+        assert all(k.startswith('E_') and k != v for k, v in id_map.items())
 
-@_requires_s16
+    def test_data_scheme_qualifies_2021_22_plot_match_completeness(self):
+        scheme_text = (countries_root() / 'Niger' / '_' / 'data_scheme.yml').read_text(encoding='utf-8')
+        assert 'verified 100% join on the EHCVM waves' not in scheme_text
+        assert 'fieldwork group 1' in scheme_text
+        assert 'GH #2592' in scheme_text
+        assert '104,959,545' in scheme_text
+
+
+@pytest.mark.requires_s3
 class TestNiger2021HeldPlotLinks:
     def test_exact_gh2592_counts_and_fieldwork_group_1_scope(self):
         from lsms_library.local_tools import get_dataframe
 
-        nd = _load_niger_diagnostics()
         base = countries_root() / 'Niger' / '2021-22' / 'Data'
         raw_s16c = get_dataframe(base / 's16c_me_ner2021.dta', convert_categoricals=False, missing_codes=False)
         assert len(raw_s16c) == 16468
@@ -209,7 +184,6 @@ class TestNiger2021HeldPlotLinks:
         import lsms_library as ll
         from lsms_library.country import Wave
 
-        nd = _load_niger_diagnostics()
         niger = ll.Country('Niger')
         w21 = Wave('2021-22', '2021-22', niger)
         cp21 = w21.grab_data('crop_production')
@@ -257,10 +231,3 @@ class TestNiger2021HeldPlotLinks:
         assert rec['n_farm_level_sales'] == 553
         assert rec['farm_level_fcfa'] == pytest.approx(36330475.0)
         assert rec['reconciles'] is True
-
-    def test_data_scheme_qualifies_2021_22_plot_match_completeness(self):
-        scheme_text = (countries_root() / 'Niger' / '_' / 'data_scheme.yml').read_text(encoding='utf-8')
-        assert 'verified 100% join on the EHCVM waves' not in scheme_text
-        assert 'fieldwork group 1' in scheme_text
-        assert 'GH #2592' in scheme_text
-        assert '104,959,545' in scheme_text

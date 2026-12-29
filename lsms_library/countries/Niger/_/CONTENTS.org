@@ -3669,6 +3669,109 @@ Passage 2 adds 6,603 distinct =(t, v, j, u)= cells considered alone.
 The combined wave has 8,773 cells, 27,709 quotes and 242 priced
 communities. Niger has 144,490 prices across the three waves.
 
+* 2026-12-29 -- ECVMA 2014-15 full-tiya cereal quotes under 100 g (GH #2636)
+
+Across the five CS07 full-tiya cereal varieties (=7013= white maize,
+=7014= yellow maize, =7022= millet, =7053= white sorghum, =7054= red
+sorghum), served =community_prices= carries positive gram (=u =
+'Gramme'=, source unit code =2=) readings for 942 slots in visit 1
+(=comprixcs07.dta=, after dropping 7 quantity sentinels and 10
+duplicate second-entry slots under #1087) and 1,133 slots in visit 2
+(=COMPRIXC07P2.dta=).  Eight slots record a quantity under 100 g (all
+with =second_entry_disagrees = False= and no =Derivation= key; neither
+2011-12 visit has any full-tiya cereal gram slot under 100 g, out of
+524 in visit 1 and 568 in visit 2, minimum 600 g):
+
+- *Visit 1 (1 of 942):* one =7022= (millet) slot-1 reading of 23.2 g
+  (stored float32 =23.200000762939453=) at 600 XOF (25,862 XOF/kg),
+  with slots 2 and 3 unpriced (=0=).  On the same questionnaire, the
+  other three full-tiya cereal varieties under =cs07q03 = 2= record
+  2,360 g (800 XOF), 2,600 g (750 XOF) and 2,667 g (350 XOF), pointing
+  to a 100x decimal/keying shift from 2,320 g (=2.32 kg=).
+- *Visit 2 (7 of 1,133, across 6 sites):* four =1 g= readings (=7013=
+  and =7014=, at 450, 700, 700 and 900 XOF) and three =3 g= readings
+  (=7022= at 350 and 500 XOF; =7053= at 300 XOF); six are in slot 1
+  and one is in slot 2.
+
+Neighbor-slot and cross-visit evidence separates the seven visit-2
+readings into two distinct mechanisms rather than a single kg-unit
+mistake:
+
+1. *The four =1 g= readings (varieties =7013=, =7014=) are priced like
+   one full tiya, not 1 kg.*  On the lone slot-2 case (=7013=), slot 1
+   on the exact same row sharing =CS07Q03 = 2= records =(400 XOF,
+   2,905 g)= (137.7 XOF/kg) while slot 2 records =(450 XOF, 1 g)=.  On
+   another form, =7013= records =(900 XOF, 1 g)= beside same-form
+   =7014= =(900 XOF, 2,837 g)= and =7022= =(1,000 XOF, 2,708 g)=.  In
+   visit 1, all four sites coded these cereals under =cs07q03 = 3=
+   (=tia=) with =Quantity = 1= at 700-750 XOF; across all 19,800 rows
+   of =COMPRIXC07P2.dta=, =CS07Q03= takes only codes ={1, 2, 10, 90}=
+   (code =3 = Tia= never occurs in visit 2).
+2. *The three =3 g= readings (varieties =7022=, =7053=) are consistent
+   with 3 kg.*  On one form, =7053= =(300 XOF, 3 g, u=2)= sits beside
+   =7022= =(350 XOF, 3 kg, u=1)=; on a second, =7022= =(350 XOF, 3 g)=
+   sits beside =7053= =(350 XOF, 3,002 g)= and =7054= =(350 XOF,
+   2,990 g)=; on the third, =7022= =(500 XOF, 3 g)= sits beside =7013=
+   =(500 XOF, 2,900 g)= and visit-1 same-site =7022= =(600 XOF,
+   2,600 g)=.  Among visit-2 =CS07Q03 = 1= (=Kilogramme=) cereal slots,
+   71 of 103 report =Quantity = 3.0= at a median price of 450 XOF.
+
+*Instrument note.*  Both held community questionnaires
+(=ecvma2014_quest_com_p1.pdf= p. 17; =ECVMA2_P2_Quest_COM.pdf= p. 2)
+print the same 11-code unit table (including =3 = Tia=) with a single
+shared =(7.03) Unite= column across all three =(Prix, Poids)= pairs,
+and print =vendu en vrac= for =7013, 7014, 7022, 7053, 7054=, whereas
+the attached =.dta= value labels print =vendu a la tia=.
+
+*Handling and sensitivity.*  All eight native readings remain
+unchanged in served =community_prices= pending a maintainer ruling.
+In a two-step full-tiya lookup (median within variety, then across
+varieties at each site, food and visit), withholding the seven visit-2
+sub-100g slots removes 4 visit-2 cells and shifts 2 surviving visit-2
+maize cells (largest =|Delta log(price/kg)| = 7.40=, from 225,069 to
+137.69 XOF/kg on the shared-unit slot-2 cell); withholding all eight
+also removes 1 visit-1 millet cell.  The 100 g screen is review-only
+and available opt-in through =lsms_library/_niger_diagnostics.py=.
+
+* 2026-12-29 -- EHCVM 2021-22 Section 16C plot-link audit for harvests and yields (GH #2592)
+
+Starting from all 16,468 original rows of =s16c_me_ner2021.dta=
+(source position captured before filtering), the 12,933 coded crop
+lines (=s16cq04= non-null) span 5,727 distinct =(grappe, menage,
+field, parcel)= keys: 5,723 match =s16a_me_ner2021.dta= and 4 keys
+(9 lines, all fieldwork group 1) have no 16A match.  On the 5,723
+matched keys:
+
+| Check (matched 16A/16C keys)              | Plot keys | Notes                               |
+|-------------------------------------------+-----------+-------------------------------------|
+| Different crop count (=CropCountMismatch=) |     1,654 | 4,027 lines, 694 households         |
+| Principal crop absent (=PrincipalCropAbsent=) |   867 | 965 lines, 590 households           |
+| Either 16A discrepancy                    |     1,865 | 4,243 lines, 769 households         |
+| Share sum > 100 (=SharesOver100=)         |       554 | 526 complete shares + 28 with blanks |
+| Repeated crop code (=RepeatedCropCode=)   |       554 | 2,707 lines                         |
+| Both pure and mixed stands (=BothStandTypes=) |   156 | 460 lines                           |
+| Any of the five checks                    |     1,887 | 4,294 lines, 772 HHs, all =vague=1= |
+
+*Documentation check.*  Neither held Basic Information Document
+(=ner_ehcvm2_information_de_base.pdf=, =_eng.pdf=), neither household
+questionnaire (=ner_ehcvm2_qnr_men_excel_vague1.pdf=, =vague2.pdf=),
+nor any file in =2021-22/Data/= ships a plot crosswalk or errata note
+for held release =NER_2021_EHCVM-2_v01_M=.  (=SOURCE.org= notes that
+WB catalog 6276 displays =NER_2021_EHCVM-2_v02_M=; not held locally.)
+
+*Preservation and opt-in screening.*  =crop_production= preserves all
+original crop codes, harvest quantities, unique =production_obs= row
+coordinates (matching =plantings.SourceObservation= 1:1 on all 12,933
+coded plot rows), and all 1,818 Section 16D household-crop sales
+totalling 104,959,545 FCFA after the #824 exact-duplicate drop (1,265
+single-line sales = 68,629,070 FCFA; 553 =Farm-level= sales =
+36,330,475 FCFA).  Parcel assignments are never inferred from row
+order and crop shares are never rescaled.  Users of =crop_production=
+or plot-level yields can screen uncertain fieldwork-group-1 plot links
+opt-in via =plantings= or
+=lsms_library/_niger_diagnostics.py:niger_2021_plot_link_flags(crop_production=...)=;
+=Niger/_/data_scheme.yml= qualifies plot-match completeness accordingly.
+
 * 2026-11-04 -- plot_inputs: ECVMA's NPK is NPK 15-15-15 (GH #1445)
 
 *RULED (@ligon, 2026-11-04, option A).*  Code 5 of the two ECVMA input rosters is

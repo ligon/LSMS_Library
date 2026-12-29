@@ -21,10 +21,11 @@ qualifications:
    cluster evidence, `2011-12` visits 1–2 (`0` sub-100g slots), and the held
    community questionnaires (`ecvma2014_quest_com_p1.pdf`,
    `ECVMA2_P2_Quest_COM.pdf`). Note: `lsms_library/metrology/_food_markets.py`
-   named in `#2636` does **not** exist on `6022015c520` (nor in repository
-   history); expose an opt-in full-tiya lookup and review-only sub-100g screen
-   in `lsms_library/countries/Niger/_/niger_diagnostics.py` without changing
-   served `community_prices`.
+   named in `#2636` does **not** exist on `development` (`6022015c520`; it lives
+   on unmerged `origin/feature/2484-food-borrowing-policy` at `f61f2f74c`);
+   expose an opt-in full-tiya lookup and review-only sub-100g screen in
+   `lsms_library/_niger_diagnostics.py` without changing served
+   `community_prices`.
 2. **GH #2592 (Niger EHCVM `2021-22` `crop_production` / `plantings` /
    `plot_features`)**: Verify the Section 16C vs 16A plot-link discrepancies
    (`16,468` raw 16C rows -> `12,933` coded rows across `5,727` distinct plot
@@ -38,7 +39,7 @@ qualifications:
    qualification in `lsms_library/countries/Niger/_/data_scheme.yml` (where
    `GH #2575` commit `d63208069` already replaced `"verified 100% join on the
    EHCVM waves"`), and expose an opt-in plot-link screening helper in
-   `lsms_library/countries/Niger/_/niger_diagnostics.py` that reuses
+   `lsms_library/_niger_diagnostics.py` that reuses
    `lsms_library/ehcvm_plantings.py`.
 
 ## §2 Existing machinery (this task's area)
@@ -51,7 +52,7 @@ qualifications:
 | `ehcvm_plantings.read_roster`, `parcel_ids`, `uncoded_16c`, `_plot_checks`, `_niger_2021_plot_checks`, `section16` | `lsms_library/ehcvm_plantings.py:29–245` | Reads unfiltered 16C with `SourceObservation`, computes `RepeatedCropCode`, `BothStandTypes`, `SharesOver100`, `PartialShares`, `CropCountMismatch`, `PrincipalCropAbsent`, `HouseholdPlotConflict` | `tests/test_gh2575_west_african_plantings.py` | **reuse directly** in `niger_diagnostics.py` (no formula reinvention) |
 | `lsms_library/countries/Niger/2021-22/_/crop_production.py` | `crop_production.py:1–198` | Builds 2021–22 `crop_production` with constructed `production_obs` (`row:<dvc_fp>:<pos>`), exact-duplicate drop on `s16d` (`#824`), and `#1457` `Farm-level` sales | `tests/test_gh2575_west_african_plantings.py`, `tests/test_niger_crop_survey_kg.py` | reuse (preserve all rows, codes, `production_obs`, and sales) |
 | `lsms_library/_community_prices.py` | `_community_prices.py:1–191` | Opt-in review screens for Ethiopia/Malawi/Tanzania community price rates (`#2652`) | community price diagnostic tests | reference pattern only (Niger CS07 full-tiya lookup is separate) |
-| `lsms_library/countries/Niger/_/niger_diagnostics.py` | new module | Opt-in review helpers for `#2636` (sub-100g full-tiya cereal screen, neighbor-slot audit, full-tiya lookup + withholding diagnostic) and `#2592` (16C/16A plot-link screen wrapping `ehcvm_plantings`, 1:1 `crop_production` join, and `s16d` reconciliation) | `tests/test_gh2636_niger_tiya_grams.py`, `tests/test_gh2592_niger_s16c_plot_links.py` | new (sibling module; keeps `niger.py` untouched for Bundle 1) |
+| `lsms_library/_niger_diagnostics.py` | new module | Opt-in review helpers for `#2636` (sub-100g full-tiya cereal screen, neighbor-slot audit, full-tiya lookup + withholding diagnostic) and `#2592` (16C/16A plot-link screen wrapping `ehcvm_plantings` with walked `i` via `updated_ids.json`, 1:1 `crop_production` join, and `s16d` reconciliation) | `tests/test_gh2636_niger_tiya_grams.py`, `tests/test_gh2592_niger_s16c_plot_links.py` | new (top-level `lsms_library/` alongside `_community_prices.py`; keeps `niger.py` untouched) |
 
 ## §3 Definitions & conventions in force
 
@@ -64,7 +65,7 @@ qualifications:
 ## §4 Invariants & assumptions
 
 - Repo-wide invariants per [STANDING.md](STANDING.md) §4.
-- **Do NOT edit `lsms_library/countries/Niger/_/CONTENTS.org`** (sibling PRs `#2681`, `#2683`, `#2688` edit it; deliver proposed additions via `$SUCODER_DISPATCH_EVIDENCE_DIR/contents_addition.org`).
+- **Country notes (`lsms_library/countries/Niger/_/CONTENTS.org`)**: added non-overlapping `#2636` and `#2592` sections after line 3670 (disjoint from sibling PRs `#2681`, `#2683`, `#2688`).
 - **Do NOT edit `lsms_library/countries/Niger/_/niger.py`** (Bundle 1 edits `inputs_survey_kg_estimate` there).
 - **Preserve all native served values**: neither `community_prices` (`#2636`) nor `crop_production` / `plantings` (`#2592`) may have values altered, rows dropped, parcel assignments inferred, or shares rescaled without an explicit maintainer ruling.
 - **100 g screen is review-only (`#2636`)**: the default `full_tiya_cereal_lookup(..., min_quantity_g=None)` preserves every served reading; withholding `< 100 g` is opt-in only.
@@ -77,8 +78,8 @@ qualifications:
 | quantity | decision (reuse / extend / new) | reason |
 |----------|--------------------------------|--------|
 | 2011–12 & 2014–15 `community_prices` reads | reuse `Country('Niger').community_prices(waves=...)` & `get_dataframe` | Existing CS07 pipeline handles `#1087`, `#1088`, `#2335` cleanly |
-| Full-tiya cereal gram screen & lookup (`#2636`) | new in `Niger/_/niger_diagnostics.py` | `metrology/_food_markets.py` does not exist on `6022015c520`; keeping helper in `niger_diagnostics.py` avoids touching `niger.py` and keeps served tables unchanged |
-| 2021–22 16C/16A 5-check flags (`#2592`) | **reuse** `ehcvm_plantings._plot_checks`, `_niger_2021_plot_checks`, `read_roster`, `parcel_ids`, `uncoded_16c` | Exact tested implementation already landed in `#2575`; `niger_diagnostics.py` wraps it into a `(t, i, plot_id)` + `crop_production` opt-in screen without duplicating formulas |
+| Full-tiya cereal gram screen & lookup (`#2636`) | new in `lsms_library/_niger_diagnostics.py` | `metrology/_food_markets.py` is on unmerged `#2484` branch (`f61f2f74c`); keeping helper in `_niger_diagnostics.py` avoids touching `niger.py` and keeps served tables unchanged |
+| 2021–22 16C/16A 5-check flags (`#2592`) | **reuse** `ehcvm_plantings._plot_checks`, `_niger_2021_plot_checks`, `read_roster`, `parcel_ids`, `uncoded_16c` | Exact tested implementation already landed in `#2575`; `_niger_diagnostics.py` wraps it into a `(t, i, plot_id)` + `crop_production` opt-in screen (walking `i` via `updated_ids.json` by default) without duplicating formulas |
 | 2021–22 `s16d` sale reconciliation | reuse `crop_production.py`'s exact-duplicate rule (`duplicated(keep='first')`) | Directly checks conservation against `1,818` sales / `104,959,545` FCFA |
 | `data_scheme.yml` plot-match qualification | extend lines 341–344 (previously 338–339) | `#2575` (`d63208069`) already removed `"verified 100% join"`; tighten to name fieldwork group 1, `#2592`, 1:1 `production_obs` <-> `plantings.SourceObservation` screening, and `s16d` conservation |
 
@@ -89,10 +90,9 @@ qualifications:
 
 ---
 ### Phase 3 — verification (fill at task end)
-Anchored check against §§2–5 on worker branch `dispatch/3b4ccc4f0a61449ea156c9312547ea8d`:
+Anchored check against §§2–5 on branch `sue/niger-tiya-s16c-audit`:
 
 - `Niger/_/data_scheme.yml` (`crop_production` note) — **OK** (§3, §4, §5): qualifies 2021–22 fieldwork-group-1 plot-match completeness (`4` unmatched keys / `9` lines; `1,887` flagged matched keys / `4,294` lines / `772` households), cites `GH #2575` & `GH #2592`, documents 1:1 `production_obs` <-> `plantings.SourceObservation` linkage and conserved `1,818` sales (`104,959,545` FCFA); isolated in its own commit (`cbca54436`), updating all 33 Niger `_table_cache_hash` entries with zero served-data changes.
-- `Niger/_/niger_diagnostics.py:screen_full_tiya_cereal_grams`, `flag_sub_100g_full_tiya_cereals`, `full_tiya_cereal_lookup`, `compare_full_tiya_withholding`, `inspect_cs07_neighbor_slots` — **OK** (§2, §4, §5): read-only opt-in review helpers; `min_quantity_g=None` default preserves all native served `community_prices`; uses sanctioned `get_dataframe` / `countries_root`; does not touch `niger.py` or `CONTENTS.org`.
-- `Niger/_/niger_diagnostics.py:niger_2021_s16c_plot_checks_from_raw`, `niger_2021_plot_link_flags`, `reconcile_niger_2021_s16d_sales` — **OK** (§2, §3, §5): directly reuses `ehcvm_plantings.read_roster`, `uncoded_16c`, `parcel_ids`, `_plot_checks`, and `_niger_2021_plot_checks` (no formula reinvention); preserves original codes, shares, `production_obs`, harvest quantities, and all `1,818` Section 16D sales (`104,959,545` FCFA).
-- `tests/test_gh2636_niger_tiya_grams.py` & `tests/test_gh2592_niger_s16c_plot_links.py` — **OK** (§4): 11/11 tests passed (synthetic + held-data aggregate pins, zero household IDs exposed); plus 24 passed / 23 `requires_s3`-skipped in `test_gh1087_niger_second_entries.py` and `test_gh2575_west_african_plantings.py`.
-- Note on `_table_cache_hash` (§4): adding `Niger/_/niger_diagnostics.py` under `lsms_library/countries/Niger/_/` also shifts all 33 Niger `_table_cache_hash` entries (country `_/` helper directory is part of the country fingerprint); recorded alongside the `data_scheme.yml` hash diff in `$SUCODER_DISPATCH_EVIDENCE_DIR/report.md`.
+- `lsms_library/_niger_diagnostics.py:screen_full_tiya_cereal_grams`, `flag_sub_100g_full_tiya_cereals`, `full_tiya_cereal_lookup`, `compare_full_tiya_withholding`, `inspect_cs07_neighbor_slots` — **OK** (§2, §4, §5): read-only opt-in review helpers with non-empty `v` guard; `min_quantity_g=None` default preserves all native served `community_prices`; uses sanctioned `get_dataframe` / `countries_root`; does not touch `niger.py` and moves zero extra cache hashes.
+- `lsms_library/_niger_diagnostics.py:niger_2021_s16c_plot_checks_from_raw`, `niger_2021_plot_link_flags`, `reconcile_niger_2021_s16d_sales` — **OK** (§2, §3, §5): directly reuses `ehcvm_plantings.read_roster`, `uncoded_16c`, `parcel_ids`, `_plot_checks`, and `_niger_2021_plot_checks` (no formula reinvention); walks `i` via `Niger/_/updated_ids.json` (`walk_panel_ids=True` default) so `(t, i, plot_id)` matches `Country('Niger')` across all 37 panel rewrites; preserves original codes, shares, `production_obs`, harvest quantities, and all `1,818` Section 16D sales (`104,959,545` FCFA).
+- `tests/test_gh2636_niger_tiya_grams.py` & `tests/test_gh2592_niger_s16c_plot_links.py` — **OK** (§4): synthetic + `@pytest.mark.requires_s3` held-data aggregate pins pass cleanly with zero household IDs exposed and no `sys.path` mutation.
