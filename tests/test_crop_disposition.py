@@ -979,6 +979,52 @@ class TestServedEthiopia:
         return flat[flat["production_obs"].str.startswith("reported:s11:")
                     & ~cdu.is_share(flat["use"])].reset_index(drop=True), cp
 
+    def test_w1_unsold_crops_without_a_harvest_record(self, served):
+        """GH #2265. Compare W1 section 11 with section 9 before any filtering."""
+        import lsms_library as ll
+        from lsms_library.local_tools import format_id, get_dataframe, id_walk
+        from lsms_library.paths import countries_root
+
+        wave = "2011-12"
+        flat, cp = served
+        cp, _ = _eth_cp(cp[cp.t.eq(wave)])
+        no = flat[flat.t.eq(wave) & flat["use"].eq("sold") & flat.Response.eq("gate-no")].copy()
+        parts = no.production_obs.str.split(":")
+        no["holder"] = parts.str[2]
+        no["code"] = pd.to_numeric(parts.str[3], errors="coerce").astype("Int64")
+        # Include the five uncoded lines here. The sale price check omits them.
+        labels = ["i", "holder", "j"]
+        absent = no[~no.set_index(labels).index.isin(cp.set_index(labels).index)]
+        assert (len(absent), absent.code.isna().sum()) == (3326, 5)
+
+        path = countries_root() / "Ethiopia" / wave / "Data" / "sect9_ph_w1.dta"
+        raw = get_dataframe(path, convert_categoricals=False, missing_codes=False)
+        assert (len(raw), raw.crop_code.isna().sum()) == (7750, 4)
+        fields = pd.DataFrame({
+            "t": wave, "i": raw.household_id.map(format_id),
+            "holder": raw.holder_id.map(format_id), "code": raw.crop_code.astype("Int64"),
+        })
+        fields["plot_id"] = (fields.holder + "_" + raw.parcel_id.map(format_id)
+                             + "_" + raw.field_id.map(format_id))
+        fields = id_walk(fields.set_index(["t", "i"]), ll.Country("Ethiopia").updated_ids,
+                         state="raw").reset_index().dropna(subset=["code"])
+
+        # Count section 9 fields even where a quantity is blank. Exclude the
+        # extra section 12 fields and farm sale rows from this identity check.
+        section9 = cp[cp.plot_id.ne("Farm-level") & cp.production_obs.str.startswith("reported:crop_code:")]
+        keys = ["i", "plot_id", "code"]
+        original = fields.set_index(keys).index
+        actual = section9.rename(columns={"crop_code": "code"}).set_index(keys).index
+        assert original.is_unique and actual.is_unique
+        assert len(original) == len(actual) == 7746
+        assert original.isin(actual).all()
+
+        coded = absent.dropna(subset=["code"])
+        key = ["i", "holder", "code"]
+        assert not coded.set_index(key).index.isin(fields.set_index(key).index).any()
+        household = ["i", "code"]
+        assert coded.set_index(household).index.isin(fields.set_index(household).index).sum() == 19
+
     def test_counts_by_wave_use_and_response(self, served):
         flat, _ = served
         got = {(str(t), str(u), str(r)): int(n)

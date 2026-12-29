@@ -5406,6 +5406,54 @@ Peer review =149d1dc3= and root acceptance =da70b031= retain the source/science
 limits in the linked report. No inventory increment precedes documentation
 integration, and other cells and the umbrella remain open.
 
+* Community price weights, 2018-19 and 2021-22 (GH #2632, #2652)
+
+The community forms (2018-19 PDF p. 18 and 2021-22 sheet =Sect10-Prices=,
+G9:J9 and R9:U9) head the columns “UNIT, UNIT CODE, QUANTITY, PRICE”.
+Both list kilograms and grams.  The 2021-22 manual (community section
+10, PDF p. 108) asks for “the weight in Kgs” alongside the unit and
+price of one unit.  The instructions leave room for different readings
+of a gram-coded quantity.
+
+These source checks use the recorded section 10B unit code (=cs10bq03=)
+before the 84 unit inferences approved for GH #2632. Both bases keep
+=cs10bq04= as =Quantity= and =cs10bq05= as =Price= in birr. On the stated
+mass basis, divide =Price= by =Quantity= for code 1 (=Kg=) or by
+=Quantity / 1000= for code 2 (=Gram=).  Across the two waves, 1,977 of
+2,378 gram quotes with enough other markets are within a factor of two
+of their peers on this basis, compared with 31 if read as kg.  Here
+the peers include both mass codes.
+
+The check below uses available, positive kg readings.  Within a wave
+and original item code, take the median rate in each EA and the median
+of at least ten other EAs, excluding the whole target EA.  Flag weights
+of at least 100 with rates at most 1% of this benchmark, setting aside
+prices of exactly one birr.  The last column counts other weights of
+at least 100 already within a factor of two of the benchmark.
+
+| Wave    | Positive kg | Flagged | EAs | Flagged in food table | Within factor two if grams | Large weights already close |
+|-
+| 2018-19 |       7,781 |     438 |  33 |                   437 |                        420 |                         173 |
+| 2021-22 |       7,480 |      88 |  16 |                    88 |                         79 |                         151 |
+
+Three flagged EAs in 2018-19 and one in 2021-22 also have large weights
+already close to the benchmark.  Neither weight alone nor EA membership
+identifies a unit error.  With peers restricted to the same collection
+year and month as recorded in section 10A (=cs10q04a/b/c=), 416 of 417
+and 80 of 80 eligible flagged readings still fall at or below 1%.
+See “Community prices are a different event” above for the 2021-22
+calendar and the timing of household purchases.
+
+Comparisons with purchases use the served food label.  Community item
+codes and household food codes have separate numbering.  The food table
+retains the first eligible reading per =(t, v, j, u)=.  In the 16-food
+comparison of GH #2652, 63 of the 65 very low EA-food rates in 2021-22
+match the kg screen above.  Both additional kg readings have quantities
+below 100.  Neither agrees with its peers if read as grams.  Of the
+two very high gram readings, one agrees with peers if read as kg.
+Use the original codes to reproduce these figures even where a
+=Derivation= marker identifies an inferred unit in the public table.
+
 * Five-wave people-last7days compiler checkpoint (GH #1287, 2026-10-31)
 
 Independent qualified result review and root acceptance support this bounded
@@ -7754,8 +7802,8 @@ table and unit cleaner are read from it by name.
   included (ruling 2026-12-21).  Q11 is the inputs-on-credit repayment.  W4/W5
   regroup: Q19 is in-kind payment for land, labour OR inputs (no gifts),
   =paid_in_kind=; Q20 is "other purposes (such as animal feeds, seed, as
-  gift, etc.)", =other=.  Neither is re-cut into W1-W3's tokens.  W1 asks no
-  consumption.
+  gift, etc.)", =other=.  Neither is re-cut into W1-W3's tokens.  W1 asks
+  for the share consumed (Q22, =ph_s11q22_a=) but no consumption amount.
 - *W2 and W3 ask what "was (or will be)" used*: their consumed, given,
   repayment and feed rows include planned dispositions (=use_timing = realised-or-planned=,
   2026-12-23, below).  W1 and W4/W5 ask what was.  [Corrected 2026-12-23: this line
@@ -7802,9 +7850,12 @@ table and unit cleaner are read from it by name.
   of those rows it serves =Value_sold= 0 at 19,093 (one row carries the
   "No"), NA at 8,352 (8,351 crops with several section 9 rows, none of which
   carries the "No"; 1 a folded W5 Leafy Greens code; "§11 sale path: no
-  fabricated zeros" above), a
-  positive value at 108 (another section 11 line of the same key sold: W2-W5
-  repeats) and has no row at 3,531 (3,326 of them W1).  So a "No" is a 0 to
+  fabricated zeros" above), a positive value at 108 and has no row at
+  3,531 (3,326 of them W1).  Another section 11 line sold under the same
+  crop code at 102 of the 108 keys.  At the other six, the sale was under
+  a different code sharing the =Leafy Greens= label.  Four of the 108
+  keys have both a positive and a zero value and count as positive here.
+  So a "No" is a 0 to
   add here and, in 8,352 + 3,531 places, nothing there.  No other use asks a
   value.
 - *A line with no crop code* is =j = 'unknown_crop'= (144 rows; 3 records
@@ -7812,6 +7863,41 @@ table and unit cleaner are read from it by name.
   sale, above).  I3 leaves them out.
 - *Section 11 Q22 / Q27 shares* (W1-W3 share of production for each use, W4/W5
   share of the current stock) are rows of their own since 2026-12-23, below.
+
+*Counting the missing matches (GH #2265).*  The 3,531 absent keys
+above account for 3,536 section 11 sale “No” lines.  On 21 lines
+another holder in that household has the same served crop label in
+=crop_production=.  This leaves 3,515 lines without a household-crop
+match, including 380 for which the whole household is absent that wave.
+Count other uses on the same =production_obs=, including its repeat
+suffix.  Exclude shares and section 12.
+
+In 2011-12, 3,326 lines have no production match at the holder and
+crop label.  Five lack a crop code.  Of the other 3,321, none matches
+the same household, holder and code in the original section 9 file.
+Nineteen match another holder in that household.  One more has only
+a =Farm-level= production match under another holder.  All 7,746 coded
+section 9 records out of 7,750 reach the table once with their harvest
+quantity or blank intact.  W1 assigns =Kg= even to a blank harvest,
+so the empty-unit filter cannot remove a W1 row.  Exclude Farm-level
+sales and section 12 Q3 field rows when counting section 9 records.
+In W2 through W5, 12, 1, 32 and 48 unmatched “No” lines
+respectively have a section 9 match by household, holder and code.
+All 222 distinct field records at those keys lack both quantity and
+unit.  On 92 of the 93 lines at least one field answers “No” to harvest
+and none answers “Yes” (W2/W3 Q3, W4/W5 Q4).  The remaining W2 line
+has neither answer.  Of the 92, 49 have another positive section 11 use.
+
+Section 4 has the same holder, household, code and crop label on 3,107
+of the W1 lines, including 2,612 with another positive use.  This
+establishes planting evidence only.  On the W1 post-harvest form,
+section 9 Q12 (p. 6) refers to the last completed agricultural season.
+The manual (p. 83) places the section 11 sale question in the current
+agricultural season.  Q17 (p. 11 of the form) asks about storage now
+and Q19 (p. 12) specifies the current season.  The wording alone cannot
+date the underlying harvest.  Neither stock nor saved seed gives a
+field harvest total.  See “W1 section 4/9 manual transfer rule” above
+for the conflict over which fields received a harvest interview.
 
 Measured cold (private roots, =e5b16f7b2=), Country API: 310,184 rows; records
 (lines answering any use; W1 drops 721 all-blank lines, W4 5) 8,505 / 9,474 /
