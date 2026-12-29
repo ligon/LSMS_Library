@@ -53,9 +53,13 @@ absent-code rule, registry edit or cache mechanism is needed.
 
 ## §6 Open questions
 
-None for this ruling. Questions about existing exclusions, input units
-or pricing are outside it. Private source checks require the authorized
-reader and must be reported separately from fixture results.
+The marker migration preserves the current row set. A separate review of
+the fourteen crop files found four omitted crop-specific records in each
+wave with a dot in the crop field. Their costs total 10,750 and 3,500
+old cedis respectively, including one explicit zero. Three also have
+positive quantities and recognized units. These eight distinct keys need
+separate accounting under the `unknown_crop` rule. The marker fixture
+does not prescribe their exclusion.
 
 ## Phase 3 verification
 

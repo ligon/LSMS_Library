@@ -23,7 +23,7 @@ def inputs(request, monkeypatch):
 
     # Even a reported token spelled like the old marker must survive.
     blocks = {
-        "Y09D1A.DAT": dict(SEEDCR=[1, 1, None, 8123, "Farm-level"], SEEDAMT=[2, 3, 99, 0, 4]),
+        "Y09D1A.DAT": dict(SEEDCR=[1, 1, 8123, "Farm-level"], SEEDAMT=[2, 3, 0, 4]),
         "Y09D1B.DAT": dict(FERTCR=[1, 1], FERTQNT=[2, 0.5], FERTQNTU=[2, 2], FERTAMT=[7, 8]),
         "Y09D1C.DAT": dict(MANUCR=[2], MANUQNT=[3], MANUQNTU=[1], MANUAMT=[0]),
         "Y09D2A.DAT": dict(INSCCR=[3, 3], INSCQNT=[1, 2], INSCQNTU=[1, 2], INSCAMT=[6, 7]),

@@ -5568,8 +5568,14 @@ expense categories in =Y09D3B.DAT= (Q43–44, =CRLABOT1= through =CRLABOT6=)
 use =j='(not crop-specific)'=.  The earlier “STILL UNWIRED” entry predates
 their inclusion in =ca35289b5=.  The scripts retain positive cells from
 that list.  The other seven files (=Y09D1A= through =Y09D3A=) each name a
-crop, even for Transport, Containers and Storage.  A missing quantity or
+crop field, even for Transport, Containers and Storage.  A missing quantity or
 unit therefore cannot identify household expenses.
+
+Eight crop-specific lines have a literal dot in the crop field, four
+per wave.  The existing crop filter omits these lines, including seven
+positive payments totalling 14,250 old cedis and one recorded zero.
+Three lines also give a quantity and unit.  These are missing crop
+identities, distinct from the six household expense categories.
 
 The native key is =(t, i, plot_id, input, j)=.  Each expense category
 appears in only one of these two branches, so the marker change cannot
