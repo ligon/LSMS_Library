@@ -2295,6 +2295,22 @@ days ago) have positive net seven-day purchases but no last quantity. Eight
 net seven-day purchase. The recency conflicts create no positive seven-day
 valuation.
 
+** 2026-12-29 -- Which price is being checked (GH #2087, #2088)
+
+The two 2018-19 exceptions above fail even the positive last-quantity
+test. A positive last quantity with a blank bill, as in the disabled
+fields discussed under #1708, fails a different test. Neither supplies
+a last-purchase unit value. =food_audit.last_purchase_screen= reports
+=recent= separately from =paid= and =valued_876=. It stops before the
+2018-19 local revaluation. A purchase revalued under #1708 can contribute
+to expenditure and have a unit value without being eligible to price
+other acquisitions (#2084, #2147).
+
+Keep both EHCVM waves separate from ECVMA in pairing checks. Removing
+=visit= 1 from the EHCVM rows in Feature cannot combine two recall
+occasions. Compare Wave lines to Country keys for #2088 before reading
+the multi-passage report for the older surveys (#2032).
+
 ** Checking the mass of the two lots (GH #2086)
 
 One 2018–19 last purchase uses the 100 kg package at national table key
@@ -2323,8 +2339,9 @@ measured factor would give 546 instead of 745, and 1,810 instead of 2,775 in
 
 =food_acquired.Expenditure= used to be wired straight to =s07bq08=, whose
 Stata label is "7B.08. Valeur (en FCFA) du [PRODUIT] achete la derniere
-fois" -- the value of *one* purchase, which =s07bq06= places up to 30 days
-back -- sitting on the same row as =Quantity=, a *7-day* consumption figure.
+fois" -- the value of *one* purchase alongside =Quantity=, a *7-day*
+consumption figure. The 30-day purchase window is the intended one.
+The calculation does not check =s07bq06= for recency (GH #2087).
 Section 7B is headed "Consommation alimentaire des 7 derniers jours et achat
 des 30 derniers jours"; the row carried both clocks and nothing in the frame
 said so.  =s07bq05=, the quantity received as a GIFT, was never read at all.
@@ -2336,12 +2353,11 @@ identity (construction "C", @ligon 2026-09-12):
   : Expenditure  = Quantity * (s07bq08 / s07bq07a)
 
 -- the 7-day consumption net of own production AND of gifts, times the unit
-value of the last purchase -- so =Expenditure / Quantity= is exactly that
-unit value and the two numbers on the row refer to the same thing.  =NA=,
-never a guess, where =s07bq07a= is not positive or where the purchase was
-made in a different unit (or a different SIZE of the same unit) from the
-consumption: no EHCVM wave ships a unit-conversion table, so there is no
-exact conversion to apply.
+value of the last purchase. On a valued product line the ratio recovers
+that unit value before the #1708 local revaluation and any aggregation.
+The calculation leaves the amount blank without a positive last quantity
+or a match on both unit and size. The survey weights used for consumption
+under #1452 do not enter this comparison.
 
 And the gift quantity is now SERVED, on its own =s = 'inkind'= rows in the
 consumption unit =s07bq03b=, with =Expenditure= *NA*.  EHCVM asks no value
@@ -2403,8 +2419,8 @@ is settled by =ehcvm_conso=, not by the size of the number.
   =s07bq03c=, so two rows differing only in container size collapse onto one
   =u=.  The derivation does distinguish them; the index does not.
 - [2026-11-03, GH #1224: no longer true.  =u= is now =<unit> (<Size>)= where =s07bq03c= names a size, in the form 2018-19 =community_prices= serves (=Tas (Petit)=, =Tiya (Entier)=); the base goes through the =u= table first, which is what strips 2021-22's =139. Sachet= prefix.  The 8 2021-22 rows with no unit have no size either and stay =Unknown=.  Cold: 2018-19 rows unchanged at 108,333, =u= 44 -> 117; 2021-22 rows 131,544 -> 131,545, =u= 35 -> 87.  Household (t, j, u) cells finding a 2018-19 community (j, u) price rise 41 of 448 -> 339 of 936 (rows 12,518 -> 78,329 of 108,333), which closes the =food_acquired.u= gap in the "Still not done" note under "2018-19 community prices are wired"; =lsms_library/ehcvm.py=.]
-- The price still comes from a purchase up to 30 days old.  That is what the
-  instrument asked; the assumption is recorded rather than hidden.
+- A positive last bill alone cannot establish the date of purchase.
+  An older purchase can supply food consumed this week.
 - =s07bq07a/b/c= (the last purchase's own quantity and unit) are still not
   served as rows of their own; they are inputs to the unit value, retrievable
   through =derivation_inputs=.

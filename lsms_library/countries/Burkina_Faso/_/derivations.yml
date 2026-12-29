@@ -65,20 +65,25 @@ Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value:
     'Sac (50kg)' as s07bq03b spells the same codes; the inputs keep the file's
     spelling, so this function on them gives NA for those 7 served rows.
     Before GH #876 the served
-    Expenditure was s07bq08 itself: the value of one purchase of unrecorded
-    size made up to 30 days earlier, beside a 7-day quantity.
+    Expenditure was s07bq08 itself, the bill for one transaction.
+    The formula above applies to each product line before aggregation.
+    Where several lines share a food and unit, the combined quantity can
+    include purchases with no amount (#2088).
   function: lsms_library.ehcvm:derive_ehcvm_purchase_value
   inputs: lsms_library.countries.Burkina_Faso.2021-22._.mapping:inputs_food_acquired
   raw_variables: [s07bq03a, s07bq03b, s07bq03c, s07bq04, s07bq05, s07bq07a,
                   s07bq07b, s07bq07c, s07bq08]
   assumptions:
     - text: >-
-        the unit value of the last purchase is the price the household paid
-        over the 7-day consumption window.  s07bq08 is the value of ONE
-        purchase, which s07bq06 places up to 30 days back, while s07bq03a is
-        the quantity consumed over 7 days -- one row, two clocks.  The 2021-22
-        cross-section (catalog 6277, read since 2026-12-11, GH #1276) has the
-        panel's two clocks: of the lines with a last-purchase value
+        The last purchase supplies a proxy price for food consumed over
+        seven days. Section 7B asks about purchases within 30 days, but
+        s07bq06 also allows “over 30 days” and “never”. A positive s07bq08
+        alone cannot establish recency. The formula does not filter on
+        s07bq06 (#2087). In 2021-22 a cross-section line with matching units
+        and sizes contributes a value despite reporting a purchase over
+        30 days ago. The panel-only exclusions in #2054 are separate.
+        The 2021-22 cross-section (catalog 6277, read since 2026-12-11,
+        GH #1276) has the panel's two clocks. Among native last bills
         (s07bq08 > 0), s07bq06 places 10.1% more than 7 days back (10,980 of
         108,453), against 9.96% on the panel (5,008 of 50,270), and every one
         of its 115,211 served purchased rows carries this key (pool runs
@@ -95,28 +100,28 @@ Burkina_Faso::food_acquired::7day-purchase-at-last-purchase-unit-value:
         s07bq06 value labels equal the panel file's (Hier / 7 dernier jours /
         30 derniers jours / Plus de 30 jours / Jamais).
     - text: >-
-        a last purchase reported in a different unit from the consumption is
-        NOT converted, and a row with no last purchase has no unit value to
-        apply: the row is served with Expenditure NA. Counts are on the SERVED
-        denominator -- purchased rows of the delivered table, after the
-        canonical reshape and the (t, v, i, j, u, s) collapse -- because that
-        is the number a user sees; the source-row counts are smaller and were
-        what an earlier version of this entry quoted. 2018-19: 13,850 of the
-        105,796 SERVED purchased rows (13.1%) -- 10,009 because no last
-        purchase was reported at all (s07bq08 or s07bq07a missing / not
-        positive), 1,684 because the last purchase used a different unit CODE,
+        A product line with different units or sizes, or without a usable
+        last bill or last quantity, contributes no derived amount. A zero
+        bill with a positive last quantity and matching units and sizes
+        yields zero. The historical counts below refer to served purchases
+        after the canonical reshape and the (t, v, i, j, u, s) collapse.
+        Gaps can be more numerous on the original lines (#2088). A missing
+        bill or quantity does not establish that no purchase occurred.
+        In 2018-19, 13,850 of the 105,796 served purchases lacked a value
+        (13.1%). This included 10,009 lacking a positive bill
+        or a positive last quantity, 1,684 with a different unit code,
         2,157 because it used the same code in a different SIZE (Petit / Moyen
         / Grand / Taille unique), which is a different container and so a
         different price per unit. 2021-22: 7,065 of the 52,820 SERVED
-        purchased rows (13.4%) -- 4,859 because no last purchase was reported
-        at all (s07bq08 or s07bq07a missing / not positive), 1,708 because the
+        purchased rows (13.4%) -- 4,859 lacking a positive bill
+        or a positive last quantity, 1,708 because the
         last purchase used a different unit CODE, 498 because it used the same
         code in a different SIZE (Petit / Moyen / Grand / Taille unique),
         which is a different container and so a different price per unit.
         Those are the panel's (catalog 6224) figures.  The 2021-22
         cross-section (catalog 6277, households 'CS_', read since 2026-12-11,
         GH #1276) re-measured: 16,326 of its 115,211 SERVED purchased rows
-        (14.2%) -- 11,600 no last purchase, 3,672 a different unit CODE, 1,054
+        (14.2%) -- 11,600 without a positive pair, 3,672 a different unit CODE, 1,054
         the same code in a different SIZE.  At that build the panel's own rows,
         frame-equal to the build before the cross-section was read, count
         7,067 of 52,833 (4,862 / 1,708 / 497): the drift from the panel figures

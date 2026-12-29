@@ -87,18 +87,22 @@ Mali::food_acquired::7day-purchase-at-last-purchase-unit-value:
     the EHCVM numeric code where the label carries one, else on the label with
     case, accents, padding and punctuation folded -- the two variables carry
     DIFFERENT value-label sets inside the same .dta.  Before GH #876 the served
-    Expenditure was s07bq08 itself: the value of one purchase of unrecorded
-    size made up to 30 days earlier, beside a 7-day quantity.
+    Expenditure was s07bq08 itself, the bill for one transaction.
+    The formula above applies to each product line before aggregation.
+    Where several lines share a food and unit, the combined quantity can
+    include purchases with no amount (#2088).
   function: lsms_library.ehcvm:derive_ehcvm_purchase_value
   inputs: lsms_library.countries.Mali.2018-19._.mapping:inputs_food_acquired
   raw_variables: [s07bq03a, s07bq03b, s07bq03c, s07bq04, s07bq05, s07bq07a,
                   s07bq07b, s07bq07c, s07bq08]
   assumptions:
     - text: >-
-        the unit value of the last purchase is the price the household paid
-        over the 7-day consumption window.  s07bq08 is the value of ONE
-        purchase, which s07bq06 places up to 30 days back, while s07bq03a is
-        the quantity consumed over 7 days -- one row, two clocks.
+        The last purchase supplies a proxy price for food consumed over
+        seven days. Section 7B asks about purchases within 30 days, but
+        s07bq06 also allows “over 30 days” and “never”. A positive s07bq08
+        alone cannot establish recency. The formula does not filter on
+        s07bq06 (#2087). The same rule applies after the 2018-19 rice
+        exclusion (#1707).
       basis: variable-label
       evidence: >-
         Stata labels in s07b_me_mli2018.dta, s07b_me_mli2021.dta: s07bq08 "7B.08. Valeur (en FCFA) du [PRODUIT]
@@ -106,24 +110,24 @@ Mali::food_acquired::7day-purchase-at-last-purchase-unit-value:
         conso par le MEN au cours des 7 derniers jours"; s07bq07a "7B.07a.
         Quelle est la quantite du [PRODUIT] achete la derniere fois?"
     - text: >-
-        a last purchase reported in a different unit from the consumption is
-        NOT converted, and a row with no last purchase has no unit value to
-        apply: the row is served with Expenditure NA. Counts are on the SERVED
-        denominator -- purchased rows of the delivered table, after the
-        canonical reshape and the (t, v, i, j, u, s) collapse -- because that
-        is the number a user sees; the source-row counts are smaller and were
-        what an earlier version of this entry quoted. 2018-19: 22,216 of the
-        125,729 SERVED purchased rows (17.7%), since GH #1707 withheld the 3,356
+        A product line with different units or sizes, or without a usable
+        last bill or last quantity, contributes no derived amount. A zero
+        bill with a positive last quantity and matching units and sizes
+        yields zero. The historical counts below refer to served purchases
+        after the canonical reshape and the (t, v, i, j, u, s) collapse.
+        Gaps can be more numerous on the original lines (#2088). A missing
+        bill or quantity does not establish that no purchase occurred.
+        In 2018-19, 22,216 of the 125,729 served purchases lacked a value
+        (17.7%), since GH #1707 withheld the 3,356
         rice-ration rows, every one of them NA here; 25,572 of 129,085 (19.8%)
         from GH #1513, which folded its food labels, until then;
-        before that 25,667 of 129,598 -- 10,771 because no last
-        purchase was reported at all (s07bq08 or s07bq07a missing / not
-        positive), 6,731 because the last purchase used a different unit CODE,
+        before that 25,667 of 129,598 -- 10,771 lacking a positive bill
+        or a positive last quantity, 6,731 with a different unit code,
         8,165 because it used the same code in a different SIZE (Petit / Moyen
         / Grand / Taille unique), which is a different container and so a
         different price per unit. 2021-22: 13,243 of the 117,493 SERVED
-        purchased rows (11.3%) -- 9,100 because no last purchase was reported
-        at all (s07bq08 or s07bq07a missing / not positive), 2,983 because the
+        purchased rows (11.3%) -- 9,100 lacking a positive bill
+        or a positive last quantity, 2,983 because the
         last purchase used a different unit CODE, 1,160 because it used the
         same code in a different SIZE (Petit / Moyen / Grand / Taille unique),
         which is a different container and so a different price per unit.
