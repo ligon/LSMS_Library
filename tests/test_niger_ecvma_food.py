@@ -371,5 +371,9 @@ def test_passage_and_value_reconciliation():
     assert (sacks.Quantity * sacks.u.map({"Sac de 50 kg": 50, "Sac de 100 kg": 100})).sum() == 191800
     pay = country.food_expenditures(waves=list(EARLY))
     assert pay.groupby(level="t").Expenditure.sum().tolist() == [133920370 - 999995, 115573760]
+    total = country.food_expenditures(waves=list(EARLY), basis="total")
+    assert total.groupby(level="t").Expenditure.sum().tolist() == [
+        160235085 - 999995, 154990955 - 12000000 + 600,
+    ]
     week = country.food_expenditures(waves=list(EARLY), period="week")
     pd.testing.assert_series_equal(week.Expenditure, pay.Expenditure / 2)

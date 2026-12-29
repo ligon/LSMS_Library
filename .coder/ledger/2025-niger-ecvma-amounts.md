@@ -28,15 +28,24 @@ EHCVM's split sample. #1487 pools four waves for the mass fit.
 
 ## §4 Invariants
 
-STANDING.md §4 applies. Preserve reported amounts, units and visit keys.
-In 2014 include EXTENSION before counting matches. One annual amount
-implies about 600 CFA at 365/14. The reason for the change is unknown.
-The 100-unit screen measures influence only.
+STANDING.md §4 applies. Keep original bills and values accessible through
+`derivation_inputs`. Preserve all quantities, units and visit keys.
+Include EXTENSION in 2014 before counting matches. The 100-unit screen
+measures influence only.
 
 ## §5 Decision
 
-Document the discrepancies and test the producer join. Keep purchases
-separate from own production. Check both visits and the #2084 exclusions.
+The maintainer approved two specific first-visit inferences. For #2025
+withhold the 999,995 CFA flour bill on two heaps in 2011–12. It alone
+of 173,856 positive amounts lacks an annual match. All 79 other flour
+purchases from the visit match and the annual file omits all 144 exact
+six- and seven-nine responses. For #2026 serve 600 CFA for the single
+tiya of own-produced dry beans in 2014–15. Reversing 365/14 reproduces
+the value using the producer's annual item. The annual calculation agrees
+exactly on 393 comparison lines. The local median is 650 CFA for eight
+one-tiya answers. Neither reconciliation establishes a general editing rule.
+Test both visits, the #2084 exclusions, reported and total expenditure,
+and the two links back to source. Purchases change only for the flour.
 Keep the inferred weight hold for both package types. A cube's price
 cannot identify a sachet's contents.
 

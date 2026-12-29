@@ -806,7 +806,9 @@ this lowercase pair to =niger.i= would select the EHCVM namespace.
 All 109 cover-only keys have both visits and annual food lines. They
 appear in =sample()= and have no =consumption= row. The annual
 items omit the 999,995 XOF wheat-flour purchase in GH #2025. That
-omission cannot settle the raw response.
+omission, checked against all other positive amounts, supports the
+inferred missing payment documented below. The raw response remains
+available through =derivation_inputs=.
 
 In 2014 the released keys agree between the welfare, annual household
 (=ECVMA2014_P1P2_ConsoMen=) and annual item files. The DDI PDF p. 14
@@ -6260,14 +6262,16 @@ recall (=visit= 1), whichever half of the sample its =vague= identifies.
 
 ** Passage coverage and value reconciliation
 
-Unweighted, before any period scaling. “Missing” counts 03c, 04c, 05c
-codes respectively. The three amount columns sum the retained answers.
+Unweighted, before any period scaling. “Missing” counts the exact 03c,
+04c and 05c codes respectively. “Kept” counts positive 03c payments
+after those exclusions and the separate flour inference. The three
+amount columns sum the served values, including both corrections below.
 
 | Wave    | Visit | 125-item grids | Positive 03c raw | Kept | Missing  | Purchased | Produced |  In kind |
 |---------+-------+----------------+------------------+------+----------+-----------+----------+----------|
-| 2011-12 |     1 |           3968 |            73659 |73653 | 6/5/1    |  70426630 |  7597655 |  3051515 |
+| 2011-12 |     1 |           3968 |            73659 |73652 | 6/5/1    |  69426635 |  7597655 |  3051515 |
 | 2011-12 |     2 |           3968 |            80916 |80870 | 46/43/43 |  63493740 | 11705655 |  3959890 |
-| 2014-15 |     1 |           3617 |            64247 |64245 | 2/1/0    |  56411875 | 28073775 |  2916610 |
+| 2014-15 |     1 |           3617 |            64247 |64245 | 2/1/0    |  56411875 | 16074375 |  2916610 |
 | 2014-15 |     2 |           3143 |            66073 |66073 | 0/0/0    |  59161885 |  7252675 |  1174135 |
 
 All positive answers have 02 = Yes. The 3,143 P2 grids in 2014-15 are
@@ -6281,8 +6285,10 @@ Of households with any positive purchase, 10 of 3,966 in 2011-12 and
 bound on missed asks since no purchases can also mean no positive line.
 Counting any nonzero value across all three sources instead, the
 #851 expenditure shortfall is 0 of 3,968 and 474 of 3,617. In 2014-15
-the weekly sum on that all-source basis is 5.68% below the sum from
-dividing each household's reports by its observed passage count.
+the weekly sum on that all-source basis is 6.12% below the sum from
+dividing each household's reports by its observed passage count
+(71,495,777.50 against 76,160,562.50 XOF). With the original
+bean valuation the difference was 5.68%.
 
 ** Exact exclusions and unresolved reports (GH #1983)
 
@@ -6315,27 +6321,52 @@ dividing each household's reports by its observed passage count.
   missing quantity code too. Preserve the 11 remaining quantities.
   Keep zeros paired with a positive count. The raw fields remain
   available via =local_tools.get_dataframe(..., convert_categoricals=False, missing_codes=False)=.
-- The build warns and retains a 2011 P1 wheat flour purchase of
-  999,995 XOF (absent from the annual file, GH #2025) and a 2014 P1
-  dry beans own-production value of 12,000,000 XOF (GH #2026).
-  The latter is 42.7% of that passage’s own-production value.
-  Its annual counterpart is 15,642.86
-  XOF, equivalent to 600 XOF at the usual annualization factor 365/14.
-  Those annual files contain adjustments and are no substitute for
-  the raw answers. Neither discrepancy establishes a missing code.
-  Check =depan= on the full household key (including =EXTENSION= in
-  2014), =passage=, =codpr= and =modep= (1 for purchases, 2 for own
-  production). Count matches before summing. A join to the welfare
-  sample first would lose 109 households in 2011. Deduplicating
-  annual items would change four household totals in 2014 (#2585).
-  The flour enters both expenditure bases. The beans enter only
-  =basis='total'=. Neither amount is a median-price estimate.
-  The flour accounts for 1.42% of retained P1 purchases. Across
-  both 2011 passages all 173,855 other positive amounts match an
-  annual key. Neither exceptional amount has a value label on its
-  source field. For the 2014 beans, the other positive own-production
-  reports in the same unit have a median of 650 XOF per unit both
-  in P1 alone (393 reports) and across both passages (582).
+
+** Two first-passage food amounts (GH #2025 and #2026)
+
+The following two =Expenditure= entries are inferences. Both keep the
+reported quantity, unit and visit. To inspect the original forms, pass
+the row's =Derivation= key to =Country("Niger").derivation_inputs=.
+This returns the native amount, product, count, unit and passage with
+the same household key as the served row. Neither amount has an
+explicit missing label or a documented correction in the source.
+
+- In 2011-12 one purchase of two heaps (=Tas=, unit 13) of wheat
+  flour (704) has =ms13q03c= of 999,995 XOF. It is absent from
+  =ECVMA2011_P1P2_Conso.dta=, as are all 144 six- and seven-nine
+  money codes. Each of the other 173,855 positive amounts has an
+  annual match across the two passages. All 79 other first-passage
+  flour bills reproduce the annual values at file precision. This
+  supports a missing payment for the single line. Its key is
+  =Niger::food_acquired::flour-payment-missing=. The amount was
+  1.42% of the first passage's 70,426,630 XOF in purchases.
+  Both purchase and total spending fall by 999,995 XOF.
+- In 2014-15 one tiya (unit 2) of own-produced dry beans (731)
+  has =MS12Q04C= of 12,000,000 XOF, 42.7% of the original first
+  passage's 28,073,775 XOF in own production. The matching annual
+  item is 15,642.857421875 XOF. At single precision this equals
+  600 × 365/14. All 393 other first-passage values for this item,
+  unit and source reproduce their annual amounts at that precision.
+  Eight other one-tiya reports in the same cluster range from 250
+  to 1,050 XOF with a median of 650. Serve 600 XOF under
+  =Niger::food_acquired::beans-own-value=. This reduces
+  =basis='total'= by 11,999,400 XOF. Purchases are unchanged.
+
+Check =depan= on the full household key (including =EXTENSION= in
+2014), =passage=, =codpr= and =modep= (1 for purchases, 2 for own
+production). Count matches before summing. Joining to the welfare
+sample first would lose 109 households in 2011. Deduplicating
+annual items would change four household totals in 2014 (#2585).
+The two surveys ask about the last seven days on each of two visits.
+The [[https://stat-niger.org/wp-content/uploads/2020/06/Profil_Pauvrete_2011_ECVMA.pdf#page=10][2011 poverty profile, p. 10]] explains the 182.5/7 multiplier.
+The 2014 comparison independently checks the same ratio.
+
+Using all four rounds, comparing each change with the original inputs
+left all other valuations intact under =median_price=,
+=purchase_gap_median= and the ordered combination of =own_price=,
+=median_price= and =purchase_gap_median=. The first-passage flour
+amount remains blank under those alternatives.
+
 - Even on the full 2014 key, a positive source amount can have zero,
   one or several annual matches. P1 has two unmatched amounts and
   no multiple matches. The beans have one match. In P2, 344 amounts
