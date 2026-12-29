@@ -34,7 +34,7 @@ compare labels wherever both the household and cluster have a value.
 | 2010-11 | 3,924 | 245 | 446 |
 | 2012-13 | 5,010 | 565 | 1,015 |
 | 2014-15 | 4,341 | 162 | 301 |
-| 2019-20 | 1,184 | 102 | 305 |
+| 2019-20 | 1,184 | 102 | 302 |
 | 2020-21 | 4,709 | 351 | 655 |
 
 Some of the district differences are two spellings, or an old and a new name, of one
@@ -49,6 +49,13 @@ recorded addresses because each has a different district from 2014-15.
 Tanzania now uses `Mjini/Magharibi Unguja` in all waves. If joining earlier exports
 on region or on `m` from `market='Region'`, update the spelling `MJINI/MAGHARIBI UNGUJA`
 in 2008-09 through 2014-15.
+
+For joins to earlier district exports, use `Chake Chake` for `Chakechake` and
+the capitalization `Busokelo`, `Chalinze` and `Mbalali`. In 2019–20 two
+spellings of `Kaskazini A` and one of `Kaskazini B` had damaged quotation
+marks. The survey codes identify both districts. These display changes
+apply to the household and cluster columns and to both district markets.
+The sampling clusters and the interviews with missing labels are unchanged.
 
 ## Choosing a market in Tanzania
 
@@ -72,8 +79,10 @@ All 102 interviews missing a sampling region have a residence region, while
 89 other interviews lack a current address. Of the 22,433 interviews,
 22,242 have both regions named. The two labels differ in 1,425 of those.
 
-The district market includes the region in **every** round. In 26 cases a
-district name appears in two regions in the same round, affecting 1,073
+The `market="ResidenceDistrict"` choice includes the region in **every**
+round. The `market="District"` choice retains the sampled district alone.
+In 26 cases a district name appears in two regions in the same round,
+affecting 1,073
 interviews. The column `ResidenceDistrict` still contains the district alone.
 If either name is missing the market stays blank. These labels describe
 reported places and cannot establish where a household bought its food.
@@ -115,6 +124,14 @@ Switching from sampling region to residence region adds 100 interviews to
 the intersection and removes 84. These counts precede estimation. Check
 the number of households and goods in each wave and market before fitting,
 especially when using districts.
+
+For example, two spellings of Kaskazini A in 2019–20 put 12 interviews
+in two residence markets in earlier exports. Using the same spelling puts
+them in one market. In a purchased-food CFE fit with `alltm=False` and
+`min_prop_items=0.10`, we counted 922 wave and market pairs across the
+panel, down from 923. The same 16,718 interviews entered the fit. The
+estimated `beta` coefficients changed slightly, even though food values
+stayed the same. All 45 agreed to three decimal places.
 
 ## Tanzania's status
 

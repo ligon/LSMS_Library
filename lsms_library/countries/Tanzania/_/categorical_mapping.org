@@ -67,6 +67,9 @@
 
 # The last 57 spellings come from household_residence (GH #2290). Some households
 # reporting them stayed in place. No sampled cluster is served one of these names.
+# The three damaged Kaskazini keys are the 2019-20 value labels as read.
+# t0_district 511 and hh_a02_1 511 name A. hh_a02_1 512 names B.
+# Keep the literal keys, including the double encoding (GH #805).
 #+NAME: District
 | Original Label                           | Preferred Label                          |
 |------------------------------------------+------------------------------------------|
@@ -101,12 +104,14 @@
 | bunda                                    | Bunda                                    |
 | BUSEGA                                   | Busega                                   |
 | busega                                   | Busega                                   |
+| BUSOKELO                                 | Busokelo                                 |
 | busokelo                                 | Busokelo                                 |
 | BUTIAMA                                  | Butiama                                  |
 | butiama                                  | Butiama                                  |
 | CHAKE CHAKE                              | Chake Chake                              |
-| CHAKECHAKE                               | Chakechake                               |
-| chakechake                               | Chakechake                               |
+| CHAKECHAKE                               | Chake Chake                              |
+| chakechake                               | Chake Chake                              |
+| CHALINZE                                 | Chalinze                                 |
 | chalinze                                 | Chalinze                                 |
 | CHAMWINO                                 | Chamwino                                 |
 | chamwino                                 | Chamwino                                 |
@@ -166,6 +171,9 @@
 | KARATU                                   | Karatu                                   |
 | KASKAZINI A                              | Kaskazini A                              |
 | KASKAZINI B                              | Kaskazini B                              |
+| KASKAZINI Ã¢â¬ËAÃ¢â¬â¢               | Kaskazini A                              |
+| KASKAZINI Ã¯Â¿Â½AÃ¯Â¿Â½                  | Kaskazini A                              |
+| KASKAZINI Ã¯Â¿Â½BÃ¯Â¿Â½                  | Kaskazini B                              |
 | KASULU                                   | Kasulu                                   |
 | KASULU MJI                               | Kasulu Mji                               |
 | KASULU RURAL                             | Kasulu Rural                             |
@@ -252,6 +260,7 @@
 | MASASI URBAN                             | Masasi Urban                             |
 | MASWA                                    | Maswa                                    |
 | maswa                                    | Maswa                                    |
+| MBALALI                                  | Mbalali                                  |
 | mbalali                                  | Mbalali                                  |
 | MBARALI                                  | Mbarali                                  |
 | MBEYA                                    | Mbeya                                    |
