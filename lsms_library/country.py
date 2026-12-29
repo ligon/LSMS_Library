@@ -519,6 +519,30 @@ def _run_forced_note(cmd, cwd, env, niger_cold_month, force, make_dir, wave_targ
 # Wave.grab_data, which must not change.
 _WAVE_GATE_REFUSAL: ContextVar = ContextVar("lsms_wave_gate_refusal", default=None)
 
+@dataclass
+class _WaveFallbackProbe:
+    """A parent may still build this wave with its script (#1590, #1440)."""
+
+    wave: Wave
+    table: str
+    deferred_warning: str | None = None
+
+
+_PENDING_WAVE_FALLBACK: ContextVar[_WaveFallbackProbe | None] = ContextVar(
+    "lsms_pending_wave_fallback", default=None
+)
+
+
+@contextmanager
+def _wave_fallback_probe(wave, table, *, enabled=True):
+    """Scope a script fallback to one getter. Direct Wave calls still warn."""
+    probe = _WaveFallbackProbe(wave, table) if enabled else None
+    token = _PENDING_WAVE_FALLBACK.set(probe)
+    try:
+        yield probe
+    finally:
+        _PENDING_WAVE_FALLBACK.reset(token)
+
 
 # GH #1829 (ruling 2026-12-01, option B): the wave outputs one public table
 # request has already produced for its proven-empty check, keyed on
@@ -3664,7 +3688,16 @@ class Wave:
                         return result(pd.DataFrame(), 'missing')
                     makefile_path = self.file_path.parent / '_' / 'Makefile'
                     if not makefile_path.exists():
-                        warnings.warn(f"Makefile not found in {makefile_path.parent}. Unable to generate required data.")
+                        pending = _PENDING_WAVE_FALLBACK.get()
+                        message = (f"Makefile not found in {makefile_path.parent}. "
+                                   "Unable to generate required data.")
+                        if (pending is not None and pending.wave is self and pending.table == request
+                                and os.path.isfile(make_target_intree.with_suffix(".py"))):
+                            pending.deferred_warning = message
+                            logger.debug("No Makefile for %s/%s. Wave script fallback available.",
+                                         self.name, request)
+                        else:
+                            warnings.warn(message)
                         return missing_wave()
                     cwd_path = self.file_path.parent / '_'
                     relative_parquet_path = make_target_intree.relative_to(cwd_path.parent)
@@ -4939,17 +4972,22 @@ class Country:
 
         cf_parts = []
         needs_country_loader = False
+        deferred_warning = None
         wave_failure = None
         for wave in self.waves:
             try:
                 w = self[wave]
-                c = w.cluster_features()
+                with _wave_fallback_probe(w, 'cluster_features') as probe:
+                    c = w.cluster_features()
                 if (c.empty and 'cluster_features' in w.data_scheme
                         and not w.resources.get('cluster_features')):
                     # A cold script wave can need the Country loader's existing
                     # script fallback when there is no Makefile (GH #1440).
+                    deferred_warning = probe.deferred_warning
                     needs_country_loader = True
                     break
+                if probe.deferred_warning is not None:
+                    warnings.warn(probe.deferred_warning)
                 if not c.empty:
                     cf_parts.append(c.reset_index())
             except _UnbuildableScriptWave:
@@ -4982,6 +5020,8 @@ class Country:
             # catch: its failures must reach Country/Feature callers. Its
             # result already has categorical mappings; do not apply them twice.
             cf = self.cluster_features().reset_index()
+            if cf.empty and deferred_warning is not None:
+                warnings.warn(deferred_warning)
         else:
             cf = pd.concat(cf_parts, ignore_index=True) if cf_parts else None
 
@@ -7209,7 +7249,7 @@ class Country:
         return out
 
     def _report_rebuild(self, method_name: str, miss_reason: str | None,
-                        build_waves: list[str], cache_path: Path) -> None:
+                        build_waves: list[str], cache_path: Path) -> Callable[[], None] | None:
         """Say why a table is being rebuilt from source (GH #920(a)).
 
         Called once, at the top of the rebuild descent, so a git checkout and
@@ -7218,6 +7258,10 @@ class Country:
         :class:`CacheRebuildWarning`.  MECHANISM, not content: listed in
         ``_build_registry._EXCLUDED_CALLABLES`` (GH #908), so editing it
         moves no build fingerprint.
+
+        The returned callback withdraws this attempt if the descent proves
+        there was no configured producer (#381, #2624). An attempted build
+        which actually fails retains the ordinary repeat diagnostic.
         """
         reason = miss_reason or "unknown"
         if reason.startswith("LSMS_NO_CACHE"):
@@ -7252,6 +7296,16 @@ class Country:
                 and not previous.completed else None)
         rebuild = _RebuildAttempt(expected, now if prev is None else (prev | now))
         _REBUILD_HISTORY[key] = rebuild
+
+        def withdraw_unwired():
+            # A nested request can already have replaced our entry. Never
+            # withdraw its attempt or lose an earlier genuine failure.
+            if _REBUILD_HISTORY.get(key) is rebuild:
+                if previous is None:
+                    del _REBUILD_HISTORY[key]
+                else:
+                    _REBUILD_HISTORY[key] = previous
+
         if exact_date:
             _CONVERSION_DATE_REBUILD.set(rebuild)
         waves_txt = f"{len(now)} wave(s) ({', '.join(sorted(now))})"
@@ -7267,13 +7321,14 @@ class Country:
                    f"(GH #920).  Rebuilding {waves_txt}.")
             reason = f"repeat: {reason}"
         elif reason.startswith(_QUIET_REBUILD_REASONS):
-            return
+            return withdraw_unwired
         else:
             msg = (f"Cache miss for {self.name}/{method_name} ({reason}): "
                    f"FULL REBUILD from source of {waves_txt}, not a cache read.")
         warnings.warn(CacheRebuildWarning(
             msg, country=self.name, table=method_name, reason=reason,
             waves=tuple(sorted(now))), stacklevel=4)
+        return withdraw_unwired
 
     def _grain_reports_for_waves(self, reports: Any, waves: list[str]) -> Any:
         """The stamped grain reports about *waves*, or naming no wave (GH #1512).
@@ -9775,6 +9830,17 @@ class Country:
                 if legacy_wave:
                     if 't' in mapped.columns and 't' not in mapped.index.names:
                         mapped = mapped.set_index('t', append=True)
+                    elif (not country_candidate and len(mapped) and self._updated_ids_cache
+                            and 'i' in mapped.index.names and 't' not in mapped.index.names
+                            and {'t', 'i'}.issubset(_declared_index_levels(scheme_entry))):
+                        # GH #2095. id_walk runs before index normalization.
+                        # The folder can supply t only for a single visit.
+                        if _logical_folder_visits(self, wave_folder) != {str(wave)}:
+                            raise LostWaveError(
+                                f"{self.name}/{method_name}/{wave}: household rows from "
+                                "a shared wave folder require an explicit t",
+                                self.name, method_name, [wave])
+                        mapped = pd.concat([mapped], keys=[wave], names=['t'])
                     has_t = 't' in mapped.index.names
                     observed = set(map(str, mapped.index.unique('t'))) if has_t else set()
                     if country_candidate:
@@ -9990,7 +10056,7 @@ class Country:
 
         def load_from_waves(waves, *, evict_country_cache=False, country_builder=True,
                             _with_coverage=False, _observe_no_cache_schema=False,
-                            _recover_local_shocks=frozenset()):
+                            _recover_local_shocks=frozenset(), _withdraw_unwired=None):
             completed_waves = []
             direct_food_empty = []
 
@@ -10023,6 +10089,8 @@ class Country:
                     # inspection with absence; retain the original build route.
                     pass
             if unwired:
+                if _withdraw_unwired is not None:
+                    _withdraw_unwired()
                 raise RuntimeError(
                     f"Could not materialize {self.name}/{method_name}: no configured "
                     "wave source or country builder for requested waves "
@@ -10126,20 +10194,24 @@ class Country:
                             if empty_crop is None:
                                 observe_no_cache = (_observe_no_cache_schema
                                                     and _stock_no_cache_yaml_getter(method_name, wave_obj, getter))
-                                if observe_no_cache:
-                                    token = _wave_column_schema.NO_CACHE_WAVE.set((wave_obj, method_name))
-                                    try:
+                                # The ordered parent can still try a wave script after
+                                # this probe, except for the strict crop routes below.
+                                strict = eth_ordinary_month or (malawi_ordinary_month and w == malawi_month_wave)
+                                with _wave_fallback_probe(wave_obj, method_name, enabled=not strict):
+                                    if observe_no_cache:
+                                        token = _wave_column_schema.NO_CACHE_WAVE.set((wave_obj, method_name))
+                                        try:
+                                            wave_result, origin = getter(_with_origin=True)
+                                        finally:
+                                            _wave_column_schema.NO_CACHE_WAVE.reset(token)
+                                    elif w in _recover_local_shocks:
+                                        token = _wave_column_schema.LOCAL_SHOCK_WAVE.set((wave_obj, method_name, None))
+                                        try:
+                                            wave_result, origin = getter(_with_origin=True)
+                                        finally:
+                                            _wave_column_schema.LOCAL_SHOCK_WAVE.reset(token)
+                                    else:
                                         wave_result, origin = getter(_with_origin=True)
-                                    finally:
-                                        _wave_column_schema.NO_CACHE_WAVE.reset(token)
-                                elif w in _recover_local_shocks:
-                                    token = _wave_column_schema.LOCAL_SHOCK_WAVE.set((wave_obj, method_name, None))
-                                    try:
-                                        wave_result, origin = getter(_with_origin=True)
-                                    finally:
-                                        _wave_column_schema.LOCAL_SHOCK_WAVE.reset(token)
-                                else:
-                                    wave_result, origin = getter(_with_origin=True)
                             else:
                                 token = _ETHIOPIA_EMPTY_CROP_READ.set(empty_crop)
                                 try:
@@ -10931,7 +11003,8 @@ class Country:
                         "during the default build; refusing to publish its cache"
                     )
                 return started_hash
-            self._report_rebuild(method_name, miss_reason, build_waves, cache_path)
+            withdraw_unwired = self._report_rebuild(
+                method_name, miss_reason, build_waves, cache_path)
 
             # GH #866: everything below is the rebuild descent, so we have
             # already decided not to serve `cache_path` -- it graded STALE, or
@@ -11013,7 +11086,8 @@ class Country:
                                                _with_coverage=True,
                                                _observe_no_cache_schema=(ordinary_started_hash is not None
                                                                          and no_cache_schema_scope()),
-                                               _recover_local_shocks=local_shock_recovery)
+                                               _recover_local_shocks=local_shock_recovery,
+                                               _withdraw_unwired=withdraw_unwired)
                     finally:
                         _OWNED_WAVE_SCOPE.reset(token)
 
@@ -11494,7 +11568,8 @@ class Country:
                         if not stage_outputs and any(info.output_path == cache_path for info in stage_infos):
                             fallback_to_waves = True
                         if fallback_to_waves:
-                            return load_from_waves(waves, evict_country_cache=evict_country_cache)
+                            return load_from_waves(waves, evict_country_cache=evict_country_cache,
+                                                   _withdraw_unwired=withdraw_unwired)
                         if not stage_outputs:
                             require_requested_waves(None, stage_coverage)
                             raise KeyError(f"No data produced for {method_name} via DVC.")

@@ -979,3 +979,49 @@ def test_editing_the_predicate_moves_no_hash(monkeypatch):
     assert all(tch0[k] != tch2[k] for k in tch0)
     monkeypatch.undo()
     R.clear_caches()
+
+
+@pytest.mark.parametrize("backend", ["dvc", "make"])
+@pytest.mark.parametrize("no_cache", [False, True])
+def test_no_makefile_script_fallback_never_announces_failure(fakeland, monkeypatch, backend, no_cache):
+    monkeypatch.setenv("LSMS_BUILD_BACKEND", backend)
+    if no_cache:
+        monkeypatch.setenv("LSMS_NO_CACHE", "1")
+    c = fakeland.build(makefile=None)
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        first = c.build_me()
+        second = c.build_me()
+    assert fakeland.wave_out.is_file()
+    assert _x(first) == WAVE_X
+    pd.testing.assert_frame_equal(first, second, check_exact=True)
+    assert not [w for w in seen if "Makefile not found" in str(w.message)]
+    assert not _intree_parquets(fakeland.country_dir)
+
+
+def test_failed_wave_script_without_makefile_remains_a_failure(fakeland):
+    import subprocess
+
+    script = fakeland.country_dir / WAVE / "_" / f"{TABLE}.py"
+    script.write_text("raise SystemExit(79)\n")
+    c = fakeland.build(makefile=None)
+    with pytest.raises(subprocess.CalledProcessError) as caught:
+        c.build_me()
+    assert caught.value.returncode == 79
+    assert not fakeland.var.exists() and not fakeland.wave_out.exists()
+    with pytest.warns(UserWarning, match="Makefile not found.*Unable to generate required data"):
+        direct, origin = c[WAVE].grab_data(TABLE, _with_origin=True)
+    assert direct.empty
+    assert origin == "missing"
+    assert C._PENDING_WAVE_FALLBACK.get() is None
+
+
+def test_no_makefile_and_no_script_still_reports_missing_configuration(fakeland):
+    script = fakeland.country_dir / WAVE / "_" / f"{TABLE}.py"
+    script.unlink()
+    (script.parent / "data_info.yml").write_text(f"{TABLE}: {{}}\n")
+    c = fakeland.build(makefile=None)
+    with pytest.warns(UserWarning, match="Makefile not found"):
+        with pytest.raises(C.LostWaveError, match=WAVE):
+            c.build_me()
+    assert not fakeland.var.exists() and not fakeland.wave_out.exists()

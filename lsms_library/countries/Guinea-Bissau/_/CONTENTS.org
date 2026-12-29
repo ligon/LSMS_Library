@@ -794,7 +794,9 @@ If a priced product code has no served =j=, =_s05_base= raises
 =ValueError("Guinea-Bissau s05: a priced product code has no served j")= before
 calling the shared helper.  The old inline rule raised =KeyError: nan=.
 On a cold, serial =community_prices()= call, =try_script= raises
-=CalledProcessError= after the =Makefile not found= warning (GH #1975).
+=CalledProcessError=. At the #1975 revision a =Makefile not found=
+warning preceded it. Since #2625 the Country loader can try the wave
+script without first announcing failure.
 
 Changing the logic of =ehcvm.s05_preferred_variety= requires a cache
 rebuild in all four callers (Benin, Senegal, Guinea-Bissau and Mali).
