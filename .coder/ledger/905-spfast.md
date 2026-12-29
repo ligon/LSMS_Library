@@ -61,4 +61,36 @@ held-source acceptance. Synthetic timings cannot establish survey speed.
 
 ### Phase 3 — verification
 
-Pending source-free comparisons, cache footprint and private reader checks.
+- `_/ghanasps.py:797–823` at `3c6eb056d`, `_sum_measures` — OK (anchored
+  on §§2, 4–5). Group numbers place the scalar results back at their
+  original keys. Each native signed integer or float32/64 column gets
+  its own sum so overflow in one cannot change another column's dtype.
+  Retain named aggregation for other types (e.g. float16 can overflow
+  in the scalar path while a grouped sum widens). No length or magnitude
+  cutoff. Empty groups and inputs with no singletons retain named agg.
+- The three `food_acquired.py` calls (lines 108, 81, 80 in wave order)
+  — OK (anchored on §§2–4). Same eligible rows, measures and sort.
+  The comment about unavailable clusters was contradicted by
+  `_/CONTENTS.org:411–417,497–502` and `_/data_scheme.yml:11–17`.
+  The API's final order starts with `i, t, v` (`country.py:6414–6424`).
+- `sum_duplicate_harvest_records` at lines 826–840 — OK (anchored on
+  §§2–4). Reuses the duplicate census and original month method.
+  No change to either caller, the sales rule or the season assignment.
+- `tests/test_gh905_spfast.py` — OK (anchored on §§1–5). New scalar
+  reference tests include signed cancellation, a subnormal remainder,
+  overflow and pre-existing warnings, missing operands and keys,
+  key order, identity, dtypes, attrs and the no-measure refusal.
+  No previous helper, oracle, test or shared module changed.
+- Source-free review — 34 new cases and 16 existing cases passed. On
+  1,200 more invented frames the two versions agreed exactly (42,510
+  rows, 603 warnings per version). Five paired trials on 8,192 invented
+  inputs gave median speedups of 14.96×, 15.35× and 16.35× for the food
+  scripts without file IO, and 3.62× for sparse harvest repeats. All
+  pairs ran at 0.98× and no duplicates at 1.00×. Offline Make and YAML
+  runs on invented inputs produced identical cold, warm and forced
+  Country results. None of these counts estimates survey prevalence.
+- Cache audit — all 13 computed method keys, 39 wave keys and seven
+  script stamps changed, including unrelated GhanaSPS methods. Four
+  method names are derived views. No cache was cleared. Acceptance on
+  held inputs, including per-site timings, remains with the authorized
+  reader. No scientific decision changed.
