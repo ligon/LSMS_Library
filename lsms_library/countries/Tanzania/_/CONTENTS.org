@@ -1142,13 +1142,29 @@ compared.  Counts only, with relative tolerance 1e-6 and absolute 1e-8:
 - Control: for all 3,352 Refresh households the UPD =weight= equals
   =y4_weights= in the WB2862 cover (=2008-15/Data/NPS-R4/hh_sec_a.dta=).
 
-The two Extended releases agree with each other.  The UPD departs from
-both on 44 households.  Nothing here says what each release intends: a
-UPD-specific adjustment, a revision, or an error.  So the library makes
-no substitution.  The served value stays the UPD's, NaN included, and
-=weight= stays distinct from =panel_weight=.  A rule that fills or
-replaces these values needs a ruling, and must be tested against the
-3,352 Refresh controls.
+The two WB3455 files agree on their 988 shared interviews. The household
+absent from the aggregate is separate from the two missing UPD weights.
+The comparisons alone cannot distinguish an adjustment from a revision
+or an error. The library keeps the UPD values, including both blanks.
+
+*Reading the two columns (2026-12-29).* The comparison above uses raw
+weights. In =2008-15/_/sample.py= the cross-sectional column =weight=
+uses both samples. The longitudinal column =panel_weight= starts with
+the same UPD field and is blanked for round 4 Refresh (=ha_07_1= No).
+Thus both columns are blank for the two Extended interviews. This
+does not establish nonresponse or ineligibility. The panel mask uses
+sample membership, independently of whether the household has a link
+to round 3 under [[#panel-links-2425][#2425]].
+
+=Country("Tanzania").sample()= divides each column by its own round
+mean over nonmissing interviews. The [[file:../../../../slurm_logs/weight_normalisation/README.org][August 2026 sweep]] recorded
+4,339 household weights (raw mean 4,475.51) and 987 panel weights
+(raw mean 9,390.63), each with mean one after scaling. An Extended
+interview can therefore have different served weights from a single
+raw value. The two columns do not establish separate producer
+estimands. Any substitution needs a ruling and a check of all 3,352
+Refresh interviews at both scales. Changing only Extended inputs can
+change the pooled denominator. See =tests/test_gh2105_tanzania_weights.py=.
 
 *** 2019-20: the Extended Panel sub-cohort only
 
