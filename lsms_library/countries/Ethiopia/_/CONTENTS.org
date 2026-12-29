@@ -1674,7 +1674,11 @@ fertilizer and 21 for seed (below).  A payment is not blanked by a purchase answ
   | 2018-19 |             697 |   164,947 |                       697 |                                                641 |                         229 |                      117 |
   | 2021-22 |           7,645 | 2,868,443 |                     1,080 |                                                689 |                         675 |                      263 |
 
-*Idiosyncrasy: the seed purchase has no plot from 2013-14 on.*  It is one line per holder and crop.
+*Idiosyncrasy: the seed purchase has no plot from 2013-14 on.*  Holder and crop
+identify a group of section 5 lines.  The same pair can occur more than once
+(see the 2015-16 payment example below).  Apply the explicit No rule below
+to each line first.  Then sum the known =Quantity_purchased= amounts in
+source order.  If none remains known, the sum stays missing (#1184, #905).
 Where that holder grows the crop on exactly one plot it is on that plot's row.  Otherwise (several
 plots, or no plot row) it is served once, on one row per household and crop with
 =plot_id = 'Farm-level'= (ruling of 2026-12-24, as Mali's P8).
