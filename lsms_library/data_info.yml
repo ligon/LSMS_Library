@@ -4453,6 +4453,9 @@ Columns:
         is divided by the package quantity and the row re-united to the
         metric base unit, so "price of one unit u" holds; that division
         is a derivation and the row carries its registry key.
+    Year: {type: int, optional: true, note: Gregorian year of price collection where known.}
+    Month: {type: int, optional: true, note: Gregorian month of price collection (1-12).}
+    Day: {type: int, optional: true, note: Day of the month of price collection where recorded.}
     Derivation:
       type: str
       optional: true
@@ -5011,6 +5014,10 @@ Currency:
 # an unlisted table carrying `Year` (such as `shocks.Year`, the year of the
 # shock) never treats it as a collection date.
 Conversion Dates:
+  community_prices:
+    year: Year
+    month: Month
+    day: Day
   market_prices:
     year: Year
     month: Month
