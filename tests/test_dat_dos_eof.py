@@ -144,3 +144,108 @@ def test_marker_is_not_a_general_text_rule(tmp_path):
     path = tmp_path / 'pairs.csv'
     path.write_bytes(b'CLUST,POPUL\n1,20\n\x1a')
     assert lt.get_dataframe(path)['CLUST'].tolist() == ['1', '\x1a']
+
+
+@pytest.mark.parametrize('signature, header, encoding', [
+    (True, b'CLUST,POPUL', None),
+    (True, b'CLUST,POPUL', 'utf8'),
+    (True, b'CLUST,POPUL', 'utf-8-sig'),
+    (True, b'"CLUST","POPUL"', None),
+    (False, b'"CLUST","POPUL"', None),
+    (False, b'"CLUST",POPUL', None),
+    (False, b'CLUST,"POPUL"', None),
+])
+@pytest.mark.parametrize('size', [1, 52])
+def test_marked_dictionary_header_is_never_an_observation(
+        tmp_path, signature, header, encoding, size):
+    # Removing SUB can newly admit a short file as headerless. An unmarked
+    # control can have the same false first observation, so check every value.
+    path = tmp_path / 'pairs.DAT'
+    path.with_suffix('.DCT').write_bytes(_DCT)
+    raw = (codecs.BOM_UTF8 if signature else b'') + header + b'\r\n'
+    raw += b'1,20\r\n' * size + b'\x1a'
+    path.write_bytes(raw)
+    expected = pd.DataFrame({'CLUST': [1] * size, 'POPUL': [20] * size})
+    pd.testing.assert_frame_equal(lt.get_dataframe(path, encoding=encoding), expected)
+    assert path.read_bytes() == raw
+
+
+@pytest.mark.parametrize('header', [
+    b'"CLUST","OTHER"',              # partial name match
+    b'"POPUL","CLUST"',              # right names in reverse
+    b'"CLUST","CLUST"',              # duplicate
+    b'"CLUST","POPUL","EXTRA"',      # extra field
+    b'"CLUST", POPUL',                # leading space in field
+    b'"CLUST ","POPUL"',             # trailing space inside quotes
+    b'"CLUST" ,"POPUL"',             # text after closing quote
+    b'"CLU\nST","POPUL"',            # name spans physical lines
+    b'"CLUST","POPUL',               # unterminated
+    codecs.BOM_UTF8 + b'CLUST,OTHER',
+    b'CLUST,OTHER',
+    b'CLUST, POPUL',                  # spaces are significant in CSV
+    b' CLUST,POPUL ',
+    b'\n' + codecs.BOM_UTF8 + b'CLUST,POPUL',  # interior FEFF is data
+    codecs.BOM_UTF8 * 2 + b'CLUST,POPUL',
+])
+def test_marker_does_not_authorize_an_ambiguous_dictionary_header(tmp_path, header):
+    path = tmp_path / 'pairs.DAT'
+    path.with_suffix('.DCT').write_bytes(_DCT)
+    path.write_bytes(header + b'\n1,20\n\x1a')
+    with pytest.raises(lt.DatLayoutError):
+        lt.get_dataframe(path)
+
+
+def test_marked_dictionary_names_must_be_distinct_under_case_matching(tmp_path):
+    path = tmp_path / 'pairs.DAT'
+    path.with_suffix('.DCT').write_bytes(_DCT.replace(b'POPUL', b'clust'))
+    path.write_bytes(b'CLUST,CLUST\n1,20\n\x1a')
+    with pytest.raises(lt.DatLayoutError):
+        lt.get_dataframe(path)
+
+
+def test_marked_dictionary_quotes_are_only_examined_on_the_header(sources):
+    raw = (codecs.BOM_UTF8 + b'"clust","popul"\n'
+           b'1,"several, words"\n2,"first\nsecond"\n3,"a ""quote"""\n\x1a')
+    sources.sidecar('2019/Data/Pairs.DAT', raw)
+    sources.sidecar('2019/Data/Pairs.DCT', _DCT)
+    expected = pd.DataFrame({'clust': [1, 2, 3],
+                             'popul': ['several, words', 'first\nsecond', 'a "quote"']})
+    pd.testing.assert_frame_equal(sources.country['2019'].sources.read('Pairs.DAT'), expected)
+    pd.testing.assert_frame_equal(lt.get_dataframe(sources.root / '2019/Data/Pairs.DAT'), expected)
+
+
+@pytest.mark.parametrize('encoding', [None, 'UTF8', 'utf-8-sig'])
+def test_marked_signature_before_blank_line(tmp_path, encoding):
+    path = tmp_path / 'pairs.DAT'
+    path.with_suffix('.DCT').write_bytes(_DCT)
+    path.write_bytes(codecs.BOM_UTF8 + b'\nCLUST,POPUL\n1,20\n\x1a')
+    expected = pd.DataFrame({'CLUST': [1], 'POPUL': [20]})
+    pd.testing.assert_frame_equal(lt.get_dataframe(path, encoding=encoding), expected)
+
+
+def test_marked_latin1_signature_bytes_can_be_part_of_a_record(tmp_path):
+    path = tmp_path / 'pairs.DAT'
+    path.with_suffix('.DCT').write_bytes(_DCT)
+    path.write_bytes(codecs.BOM_UTF8 + b'1,20\n2,30\n\x1a')
+    expected = pd.DataFrame({'CLUST': [codecs.BOM_UTF8.decode('latin-1') + '1', '2'],
+                             'POPUL': [20, 30]})
+    pd.testing.assert_frame_equal(lt.get_dataframe(path, encoding='latin-1'), expected)
+
+
+def test_unmarked_dictionary_uses_the_original_layout_sample(tmp_path, monkeypatch):
+    # Coverage for the call shared with the sentinel audit. No EOF rule
+    # is activated by an earlier SUB, a quoted field or a signature alone.
+    original = lt._detect_dat_layout
+    seen = []
+
+    def record(lines, names, specs, **kwargs):
+        seen.append((lines[0], kwargs.get('dos_eof', False)))
+        return original(lines, names, specs, **kwargs)
+
+    monkeypatch.setattr(lt, '_detect_dat_layout', record)
+    path = tmp_path / 'pairs.DAT'
+    path.with_suffix('.DCT').write_bytes(_DCT)
+    for first in ('CLUST,POPUL', '"CLUST","POPUL"', '\ufeffCLUST,POPUL'):
+        path.write_bytes((first + '\n1,20\n2,"a\x1ab"\n').encode())
+        lt.get_dataframe(path)
+        assert seen[-1] == (first, False)
