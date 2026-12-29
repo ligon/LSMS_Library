@@ -4729,6 +4729,11 @@ class Country:
         read from ``{country}/_/sampling.yml``; see
         :mod:`lsms_library.sampling` (GH #793).
 
+        A record's optional ``geography`` describes area labels by table
+        and column. For example, on Albania's 2003 record,
+        ``rec.geography["cluster_features"]["Region"]`` describes a survey
+        stratum code. The same record travels in frame attributes.
+
         ``design_tag`` is an EDITORIAL reading and travels with ``source_type``
         and ``confidence``; ``rec.documented`` is ``False`` for a record that
         was inferred from data rather than read in a document.

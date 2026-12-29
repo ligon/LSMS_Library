@@ -1,6 +1,31 @@
 # What sample().strata contains in each wave (GH #1577).
 Sampling:
   '2001':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: unknown
+          meaning: >-
+            Letter code in the cluster weight file. The file has no value labels
+            explaining the letters. Its four sample strata are a separate field.
+          source: 2001/Data/WEIGHT.DTA, region by id4
+          parents: unknown
+          comparability: first
+          note: >-
+            The survey mentions geographic and ecological zones. Their
+            correspondence to the letters and any required parent remain
+            unresolved.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2001/_/data_info.yml, cluster_features and the region field in
+            WEIGHT.DTA. See _/CONTENTS.org on the 2001 coverage description.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: 2001/_/data_info.yml declares no District in cluster_features.
     served_strata:
       holds: native-label
       variable: 'strata (WEIGHT.DTA)'
@@ -12,6 +37,32 @@ Sampling:
         labels on the 300 cluster records.
 
   '2007-08':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: district group
+          meaning: >-
+            The survey groups districts into five numbered regions. Each region
+            splits into urban and rural domains. Some enumeration areas were
+            selected more than once.
+          source: 2007-08/Data/basicvars.dta, region by cluster
+          parents: []
+          comparability: unknown
+          note: >-
+            The numbered groups replace the three letter codes in the 2001 file.
+            No key establishes how those letters relate to the district groups.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2007-08/_/data_info.yml, cluster_features. See _/CONTENTS.org on the
+            ten domains and the 2007–08 survey design in the DDI.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2007-08/_/data_info.yml declares no District in cluster_features.
     served_strata:
       holds: native-label
       variable: 'strata (basicvars.dta)'
