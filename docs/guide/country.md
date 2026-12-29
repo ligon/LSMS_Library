@@ -67,11 +67,20 @@ An explicit `assets(labels='Aggregate')` request sums only the supplied
 raises `KeyError`. If the column is present but a group has no reported
 values, its total stays missing.
 
-The strict check also applies to tables a calculation reads. For
-example, with strict reads enabled, valuing total food acquisition
-at median prices can stop at missing cluster coordinates in Uganda
-(2019–20). An earlier failure in a related table,
-such as the all-round sample used to supply `v`, can surface first.
+Strict reads also check the tables a calculation uses. For example,
+valuing food at median prices can reveal a missing field in a cluster
+table. An error in a related table, such as the all-wave `sample()`
+that supplies `v`, can surface first.
+
+With `LSMS_READ_STRICT=1`,
+`ll.Country("CotedIvoire").cluster_features(waves=["1985-86"])`
+raises `NullReadError`. The released files lack coordinates and it is
+unclear whether the survey asked for them.
+`ll.Country("Uganda").cluster_features(waves=["2019-20"])`
+returns both coordinate columns with missing values. The questionnaire
+asked for coordinates and the release omitted them. Malawi's 2024–25
+cross-section has the same documented gap. Its 2004–05 forms omitted
+the question.
 
 For a script to omit a required column, its country must list the affected
 rounds and the reason in `_/absent_columns.yml`. An unlisted omission

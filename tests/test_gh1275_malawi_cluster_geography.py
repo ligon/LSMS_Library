@@ -60,8 +60,8 @@ def test_recorded_labels_only_and_no_coordinate():
 
 
 def test_coordinates_are_not_made_optional_for_one_wave():
-    """The country scheme still requires the coordinates (other waves serve
-    them); 2024-25 lacks them as 2004-05 does, and Site B reports it."""
+    """Coordinates stay required. Only the documented 2004-05 and
+    2024-25 absences have entries in the wave registry (#2631)."""
     scheme = yaml.safe_load((MALAWI / '_' / 'data_scheme.yml').read_text())
     cols = scheme['Data Scheme']['cluster_features']
     for col in ('Latitude', 'Longitude'):

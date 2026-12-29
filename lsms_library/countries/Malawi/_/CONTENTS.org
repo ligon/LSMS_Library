@@ -886,13 +886,37 @@ Served cold: 806 rows, one per EA, all =cs-24-=, no null label.  The projection 
 
 *Sampling area and current location (GH #2085).* A median food price matched on =v= can come from households now living in other districts. On v0.20.0, 1,694 of the 48,067 retained IHPS acquisitions used this price. For 201 of these estimates no contributing purchase household reported the same current district as the recipient. For 46 of the 201, none reported the same current region either. The comparison uses the cover labels in =sample= and cannot establish the market where a purchase took place. The 51 retained EAs remain outside =cluster_features= under R23 a.  [2026-12-20: =food_audit.valuation_support(..., current=...)= now counts this per acquisition; entry "=valuation_support(current=)=: donors by the recipient's current area (GH #2085)" at the end of this file.]
 
-*No coordinates.*  Neither 2024-25 release ships geovariables (0 of 163 files).  =Latitude= / =Longitude= stay required in =_/data_scheme.yml= (not =optional:=, which would disarm them for every wave).  So 2024-25 is served exactly as 2004-05 is:
-- in a request that includes a wave with coordinates, the two columns are NA on its rows, and Site B names both waves (=NullReadWarning=, "100% NULL in wave(s) [2004-05, 2024-25]");
-- at the time of this comparison, requesting =waves=['2024-25']= or =waves=['2004-05']= alone returned only =Region=, =District= and =Rural=, cold and warm. There was no warning (pool runs =mw24r23-lone-base-1= / =-head-1=).
+*Missing coordinates in two waves (GH #2631).* The country scheme
+requires =Latitude= and =Longitude=. Neither 2024–25 release includes
+a geovariables file among the 163 files combined. At the time of the
+GH #1275 comparison, reading either 2004–05 or 2024–25 alone returned
+only =Region=, =District= and =Rural= (cold and warm in runs
+=mw24r23-lone-base-1= and =mw24r23-lone-head-1=). Only a pooled read
+with another wave supplying coordinates included the empty fields
+and warned. Since GH #2471, even a single-wave read includes both
+required fields.
 
-Since GH #2471, either lone round includes the required =Latitude= and
-=Longitude= columns with missing values. =NullReadWarning= names them.
-The survey sources and the set of clusters are unchanged.
+The entries in =_/absent_columns.yml= explain why both columns are
+empty. The reasons differ by wave.
+
+- *2004–05, not-asked.* All 564 IHS2 clusters lack both coordinates.
+  The household and community forms have no question asking for a
+  point. The English DDI and the 52 files in World Bank release 2307
+  provide none. See the GH #592 release check below.
+- *2024–25, asked-not-distributed.* The common household questionnaire
+  =ihps_ihs6_household_questionnaire.pdf= asks for dwelling coordinates
+  on PDF page 2. A search of 3,452 variable names and labels across
+  all 81 IHS6 files in World Bank release 8507 found no household or
+  enumeration area coordinate pair. The GPS references in =ag_mod_c=,
+  =ag_mod_j=, =ag_mod_o2= and =hh_mod_f1= supply no such pair.
+  Both coordinates are missing on all 806 IHS6 rows. The 51 retained
+  panel areas are outside this table under GH #1275.
+
+These four documented absences no longer trigger =NullReadWarning=
+or a strict read error. If either field gains values in one of these
+waves, =AbsentColumnArrivedWarning= flags the entry for review.
+Other waves keep their existing checks, including the nine affected
+2019–20 clusters under GH #1943.
 
 *What the 51 retained EAs get downstream* (cold, the lane's base =27ac106da= against =a64b87c72=; pool runs =mw24r23-build-base-2= / =-head-1=):
 - *Tables with a household index* (=sample=, =household_roster=, =food_acquired=, each with =market='Region'=): =m= is NA on 0 rows, before and after, so the #1424 warning does not fire.  The ruling's =m=NA= does not happen at household grain: =_add_market_index= labels a household from =sample()='s own =Region= first, and =sample= serves every 2024-25 household's cover =region= (the retained ones' current location).

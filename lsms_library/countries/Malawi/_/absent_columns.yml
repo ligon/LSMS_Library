@@ -1,0 +1,29 @@
+# The point provenance in sampling.yml records the absence of a location.
+# These entries explain why each of the two required fields is empty (#2631).
+absent_columns:
+  - table: cluster_features
+    waves: ['2004-05']
+    columns: [Latitude, Longitude]
+    status: not-asked
+    evidence: >-
+      The IHS-2 HH questionnaire final draft.pdf and IHS-2 Community
+      questionnaire final draft.pdf contain no question on geographic
+      coordinates. The English DDI for World Bank release 2307 and the
+      inventory of 52 files have no such field (Malawi/_/CONTENTS.org,
+      GH #592).
+    reason: >-
+      The IHS2 forms omit household and community coordinates. Neither
+      sec_a.dta nor the enumeration area file supplies a point.
+  - table: cluster_features
+    waves: ['2024-25']
+    columns: [Latitude, Longitude]
+    status: asked-not-distributed
+    evidence: >-
+      ihps_ihs6_household_questionnaire.pdf asks for dwelling coordinates
+      on PDF page 2. The 81 cross-sectional files in World Bank release
+      8507 include no household or cluster coordinate pair. See
+      Malawi/_/CONTENTS.org under GH #1275 and GH #2631.
+    reason: >-
+      This table uses the IHS6 cross-section cover only. The released
+      cover contains administrative labels and no coordinates. The
+      release includes no separate file with cluster points.
