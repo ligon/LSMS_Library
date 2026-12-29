@@ -339,9 +339,19 @@ Data Scheme:
     # via the u table.  ``u`` is in the index (as in food_acquired) because one
     # (plot, crop) can be reported in several units — collapsing would
     # sum.  plot = "{field_no}_{parcel_no}" aligns with plot_features'
-    # plot_id. In 2021-22, nine lines on four recorded parcel keys lack
-    # a plot_features match. Even a match cannot verify the physical parcel.
-    # See plantings for the 16A and 16C placement checks (GH #2575).
+    # plot_id, but plot-match completeness in 2021-22 is limited: in
+    # fieldwork group 1, 9 lines on 4 recorded parcel keys lack a 16A /
+    # plot_features match, and on the 5,723 matched keys 1,887 parcel keys
+    # (4,294 lines across 772 households, all in fieldwork group 1) fail at
+    # least one 16A/16C placement check (1,654 crop-count mismatches, 867
+    # missing principal crops, 554 share sums > 100, repeated crop codes,
+    # or mixed/pure stand conflicts; GH #2575, GH #2592).  Even a key match
+    # cannot verify the physical parcel; original codes, production_obs
+    # (matching plantings.SourceObservation 1:1 on all 12,933 coded lines),
+    # harvest quantities, and all 1,818 household-crop sales (104,959,545
+    # FCFA) are preserved without re-assigning parcels or rescaling shares.
+    # Screen uncertain 2021-22 plot links opt-in via plantings or
+    # Niger/_/niger_diagnostics.py before plot-level yield work.
     # Quantity_sold /
     # Value_sold are at plot-crop grain only where the survey records them
     # there (2011-12, 2018-19); in 2014-15 / 2021-22 the sale block is
