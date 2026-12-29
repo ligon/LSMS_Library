@@ -5411,7 +5411,8 @@ in 2017-18. At this revision s16b served every used type, while 2017-18 required
 positive plot quantity for a purchase No (the 1,369 above are the difference).
 Since #2391 a gift row can also carry a purchase No. True is served for every bought type in all three waves: in
 s16b every =s16bq08= Oui line is also =s16bq02= Oui (5,366 in 2018-19, 4,790 in 2021-22, the
-served True counts), and 2017-18 serves all 5,061 =s7bq08= Oui pairs.
+served True counts), and 2017-18 served all 5,061 =s7bq08= Oui pairs under
+the former grouping. Separating the products in #2286 gives 5,244 Oui pairs.
 
 *Organic inputs: two questions at two grains* (redone on =s7bq08=, 2026-12-22).  Manure,
 compost and other organic answer the plot's own acquisition question (=s7dq08= / =s7dq14= /

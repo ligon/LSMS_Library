@@ -334,8 +334,8 @@ separately from the payment. Of 2,872 lines, 2,854 have a positive amount,
 quantity and usable unit. These yield 2,842 distinct household purchase
 keys after combining lines in the same unit.
 
-In Mali 2017-18, a farm row can combine several purchases of the same
-fertilizer. For purchases inferred as kilograms, the individual Q7B lines are
+In Mali 2017-18, a farm row can combine several purchases in the same
+input category. For purchases inferred as kilograms, the individual Q7B lines are
 available via `mali.derivation_inputs('Mali::plot_inputs::purchase-sac-as-kilogram')`.
 The inference key indicates a unit decision, independent of the number of lines.
 
