@@ -525,7 +525,13 @@ FOUR PASSAGES, and 82.5% of them used to be deleted" at the end of this file.
 Variable names differ from EHCVM waves: cluster is =zd= (not =grappe=), food item is =product= (not =s07bq01=), etc.
 
 *** 2018-19 and 2021-22 waves (EHCVM)
-Standard EHCVM format, nearly identical to Mali.  Variable names: =s07bq01= (food item), =s07bq03a= (quantity CONSUMED over the last 7 days), =s07bq03b= (its unit) / =s07bq03c= (that unit's size), =s07bq04= (of which own-produced), =s07bq05= (of which received as a gift -- still unread), =s07bq06= (when the item was last BOUGHT: hier / 7 jours / 30 jours), =s07bq07a/b/c= (the quantity of that last purchase, its unit, its size), =s07bq08= (the VALUE OF THAT ONE LAST PURCHASE -- *not* an expenditure over the 7-day window; this line used to call it "expenditure", which the variable label refutes; corrected 2026-09-12, GH #876), =vague= (visit/passage).
+Section 7B records the food item (=s07bq01=), seven-day consumption
+(=s07bq03a=), its unit and size (=s07bq03b/c=), own production (=s07bq04=)
+and gifts received (=s07bq05=).  #876 subtracts both sources from consumption
+and serves them separately as =produced= and =inkind=.  The last purchase
+has its own recency (=s07bq06=), quantity, unit and size (=s07bq07a/b/c=)
+and bill (=s07bq08=).  That bill covers one transaction.  =vague= identifies
+the fieldwork group.  Each household answers once and has =visit= 1 (#851).
 
 [2026-11-03, GH #1224] =food_acquired.u= now carries =s07bq03c= as =<unit> (<Size>)= where it names a size (only Petit, Moyen, Grand occur here).  The =ehcvm_units= decode runs at extraction, so the base is the decoded label; 176 2018-19 rows (=Litre= / =Grand= 175, =Kg= / =Grand= 1) keep the bare unit so the kg ladder still reads them.  Cold: 2018-19 rows 138,416 -> 138,429, =u= 36 -> 77; 2021-22 rows 69,708 -> 69,721, =u= 34 -> 81.  =lsms_library/ehcvm.py=.
 
@@ -1616,7 +1622,10 @@ and gifts. In 2018-19, 10,009 of the 13,852 acquisition-level gaps have a
 blank last bill and report the last purchase more than 30 days ago or never.
 Another 3,839 report a positive last bill and last quantity with a different
 unit or size. Four have a positive bill and quantity but lack a unit or size
-key.
+key. These are counts after grouping. Before grouping, 10,032 of the
+13,875 missing weekly values on positive purchased remainders have a
+blank last bill (9,812 older than 30 days and 220 never). The other 3,843
+refer to recent purchases. See the reconciliation with #2088 below.
 
 The 2021-22 section title describes the intended purchase window. A positive
 =s07bq08= does not establish recency on its own. On the panel, one positive
@@ -1632,6 +1641,53 @@ input gap. In 2018-19, 11 purchased keys combine a positive amount with an
 unpriced residual. In 2021-22 there are 41 such keys. Counting the original
 lines reveals a gap in two additional paying households in each survey
 round. The original cash total stays the same.
+
+** 2026-12-28 -- Comparing the Section 7B screens with purchase coverage (#1985)
+
+=food_audit.last_purchase_screen= keeps the original lines.  Its =paid=
+flag requires a positive count and bill.  =recent= tests =s07bq06= codes 1–3 separately.
+Consumption from stock is possible even with no recent purchase.  A positive
+seven-day remainder alone establishes neither a transaction date nor a bill.
+Keep older, never and missing responses separate when checking a gap.
+
+For the 2021-22 rice comparison (#2130), work within each component,
+=vague= and =grappe= and exclude the same household.  Apply #2054 to the
+panel before selecting recent kg purchases.  These peers need no positive
+seven-day remainder.  The screen supplies peers only for counts matching a
+marking, so recompute the peer median for the ordinary sack counts used as
+controls.  Of 371 eligible sack lines, 328 have any peers and 185 have at
+least three.  Of the 178 ordinary counts with that support, 177 are within
+a factor of two of the median as sacks and one is in range as kg.  #1965
+reconciles two spellings of the same sack.  A kg and a sack still have
+different codes.
+
+=food_expenditures().attrs['food_purchase_coverage']= counts the served
+=food_acquired= rows before the expenditure projection.  Preserve each
+file's row order when checking the original answers.  The harmonized
+=(t, i, j)= in =derivation_inputs= can repeat.  Compare the purchased
+lines before and after grouping by =(t, v, i, j, u, s, visit)=, with the
+panel crosswalk applied once.  When just one of two lines has a payment,
+the sum includes both quantities.  The resulting =unitvalue= can be lower
+than the paid line's unit value even though the sum of the amounts agrees.
+An all-blank group stays blank.  #1985 counts blank and zero amounts
+separately and treats either as a gap for a positive physical quantity.
+
+Checked on =60ea6d443=, unweighted.  Within each file, no original
+=(grappe, menage, s07bq01)= repeats among paid last purchases or among
+positive weekly remainders, testing each set separately.  Every mixed key
+combines different original products.  Subtract the excess lines in groups
+made up entirely of gaps and the gaps in mixed keys to get the #1985 count.
+
+| File                  | Line gaps | All-gap excess | Mixed gaps | #1985 blanks | #1985 zeros | Partial bills, lines → #1985 |
+|-----------------------+-----------+----------------+------------+--------------+-------------+------------------------------|
+| 2018-19               |    13,875 |             12 |         11 |       13,852 |           0 |                4,620 → 4,618 |
+| 2021-22 panel         |     7,093 |             12 |         13 |        7,068 |           0 |                2,207 → 2,207 |
+| 2021-22 cross-section |    16,368 |             19 |         28 |       16,320 |           1 |                5,045 → 5,043 |
+
+Partial bills count households with both a payment and a gap.  None of
+the 14 rice lines (#2130), seven pasta lines (#2131) or 258
+low-unit-value lines with a positive remainder (#2135) shares a purchased
+key with another line.  Grouping therefore cannot explain these flags.
 
 ** Checking the mass of the two lots (GH #2086)
 
@@ -1659,8 +1715,8 @@ The #876 valuation rule stands.
 
 =food_acquired.Expenditure= used to be wired straight to =s07bq08=, whose
 Stata label is "7B.08. Valeur (en FCFA) du [PRODUIT] achete la derniere
-fois" -- the value of *one* purchase, which =s07bq06= places up to 30 days
-back -- sitting on the same row as =Quantity=, a *7-day* consumption figure.
+fois" -- the value of *one* purchase, with recency recorded in =s07bq06=,
+on the same row as =Quantity=, a *7-day* consumption figure.
 Section 7B is headed "Consommation alimentaire des 7 derniers jours et achat
 des 30 derniers jours"; the row carried both clocks and nothing in the frame
 said so.  =s07bq05=, the quantity received as a GIFT, was never read at all.
@@ -1671,13 +1727,11 @@ identity (construction "C", @ligon 2026-09-12):
   : Quantity     = (s07bq03a - s07bq04 - s07bq05).clip(0)
   : Expenditure  = Quantity * (s07bq08 / s07bq07a)
 
--- the 7-day consumption net of own production AND of gifts, times the unit
-value of the last purchase -- so =Expenditure / Quantity= is exactly that
-unit value and the two numbers on the row refer to the same thing.  =NA=,
-never a guess, where =s07bq07a= is not positive or where the purchase was
-made in a different unit (or a different SIZE of the same unit) from the
-consumption: no EHCVM wave ships a unit-conversion table, so there is no
-exact conversion to apply.
+On a single priced line, =Expenditure / Quantity= recovers the last bill
+per unit.  This identity can fail after grouping (#2088).  The value stays
+missing if the bill is unavailable, the last count is missing or nonpositive,
+or either unit or size is missing or differs.  #1452 uses the unit weights
+for =Quantity_kg=.  #876 makes no conversion between packages.
 
 And the gift quantity is now SERVED, on its own =s = 'inkind'= rows in the
 consumption unit =s07bq03b=, with =Expenditure= *NA*.  EHCVM asks no value
@@ -1741,11 +1795,11 @@ is settled by =ehcvm_conso=, not by the size of the number.
 
 ** What this does NOT fix
 
-- The served =u= index still carries only =s07bq03b=, not the unit SIZE
-  =s07bq03c=, so two rows differing only in container size collapse onto one
-  =u=.  The derivation does distinguish them; the index does not.
-- The price still comes from a purchase up to 30 days old.  That is what the
-  instrument asked; the assumption is recorded rather than hidden.
+- At the time of #876 the index omitted size.  Since #1224, =u= carries
+  named sizes on non-metric packages.  The comparison still requires both
+  unit and size, including for units that keep a bare label.
+- The intended purchase window is 30 days.  #876 applies no recency filter.
+  See the exceptions under #2087 above.
 - =s07bq07a/b/c= (the last purchase's own quantity and unit) are still not
   served as rows of their own; they are inputs to the unit value, retrievable
   through =derivation_inputs=.
@@ -3873,7 +3927,7 @@ With #1487 a lone request serves the all-waves column.  =KgFactorSource=, =surve
 
 *What could check this.*  No =ehcvm_prix= file was held for this wave when this was written; one is now (2026-12-22 section), and is not used here.  2018-19 community price ratios are table-free, though price ratios: 0.274 / 92.8% against the table.  The rows whose label states the mass check the join.  The =Kg= purchase check cannot rank table against inference, since the inference is estimated from those prices.
 
-*Corrects the #876 section above*: "no EHCVM wave ships a unit-conversion table" is wrong for 2021-22.  The #876 NA on a last purchase in another unit stands; a table that weighs a unit is not what that construction uses, and whether it should be is a separate question.
+*Correction to the original #876 account.*  The claim that "no EHCVM wave ships a unit-conversion table" was wrong for 2021-22.  The #876 NA on a last purchase in another unit stands.  Using the table for purchase valuation requires a separate decision.
 
 *GH #1451, measured here, not served.*  The 176 bare 2018-19 rows (=Litre= / =Grand= 175, =Kg= / =Grand= 1) cannot be sized from this table: it, like the other three countries', holds =Kg= and =Litre= at =taille unique= only, and =Kg= and =Litre= stay on their labels, here too now that 2018-19 reads the table.  The 175 are =Jus de fruits= (130) and =Vinaigre /moutarde= (45), median 2.0 L, with no size-free row of the same product and unit to compare them with.  Serving them as =Litre (Grand)= needs the kg ladder to read a metric base under a size, which is =transformations.py=; see #1451.
 
@@ -6372,10 +6426,14 @@ households, 146 clusters, 17 products; 162 in the first pass, 98 in the second) 
 lines; none of the panel's 50,270 or 2018-19's 97,966.  258 have a positive remainder and #876
 values 253 of them, so these ARE served, at about 2,595 FCFA in all at source grain: median
 count 25, median bill 10, median unit value 0.50 FCFA, 218 strictly below 1.  =cell_unit_value=
-gives each line the median of its product and package's other recent reports above the line.
-Not changed: the files do not say whether the bill, the count or neither is wrong (the issue's
-own words), and the cross-section's interview prompts and validation rules have not been
-checked; that check is a maintainer item.
+uses recent paid reports above XOF 1 per unit in the same file, product, last unit and
+last size.  It includes the current report if it qualifies and imposes no weekly
+remainder test.  The three package comparisons in #2135 additionally require a
+positive remainder on both sides.  In the cross-section, for =(product, unit, size)=
+cells =(26, 147, 1)=, =(157, 139, 1)= and =(161, 139, 1)=, this leaves 160, 1,222
+and 333 comparison reports above XOF 1, respectively, from the screen's 165,
+1,255 and 371.  The files do not say whether the bill, the count or neither is
+wrong.  Checking the interview prompts and validation rules remains open.
 
 *Issue 2131: one table cell, several scales.*  Table product 20 (=Pâtes alimentaires=), unit 129
 (=Paquet=), size 2 (=Moyen=): 26 weighings, 200 g to 10,000 g, quartiles 200 and 7,281.25, median
@@ -6388,9 +6446,12 @@ size medians out of order at all (no tolerance; the #1452 section's 42 of 399 is
 off by more than 5%).  The seven 2018-19 lines of the
 issue (pasta consumed in small packets, last bought in medium packets at 3,250-11,000 FCFA a
 packet, against a median of 200 for the other 405 recent medium-packet purchases) are all
-marked =high_unit_value= (a unit value at least ten times its product and package's median,
-on at least ten reports); #876 values none of them, because the sizes differ.  Not changed: which
-package a weighing describes is not recorded, and the national median is the #1452 rule.
+marked =high_unit_value= (at least ten times the screen median on at least ten reports).
+The independent comparison removes the seven targets from the 412 medium purchases.
+Match 2018-19 product 16 to table product 20 by label.  The #1452 weight applies to the
+consumption package.  #876 values none of the seven because the sizes differ.
+The records leave the packaging level of each weighing unresolved.  The national median
+remains the #1452 rule.
 Whether to withhold or stratify such cells is a maintainer decision.
 
 *Issue 2132: bone-in against boneless meat.*  =cut_switch= marks a paid last purchase and a

@@ -7350,6 +7350,32 @@ is GH #1537's ruling ("Check codes, then Fresh"), a separate batch.
 - *One W5 gram row* is served at about 12x its item median under
   =pp-w5-metric-unit-quantity= (its text's number is garbled), as ruled.
 
+** A low 2023Q3 goat price in =community_prices= (GH #2645)
+
+The v02 planting file =sectc2_plantingw5.dta= uses item 93 for Goat and
+=c2q2b= 1 for kilograms. The PP community questionnaire asks for the
+price in naira for one unit (C2, PDF p. 9 for goat, p. 12 for units).
+The PP supervisor manual repeats that instruction on p. 23. The released
+=c2q2a= can be blank. The W5 hold for a *recorded* quantity other than
+one leaves a blank count alone. With no coded size either, a positive
+kg quote passes through from =c2q3= to =Price= unchanged. The physical
+factor =c2q2_cvn= supplies no currency multiplier.
+
+All 245 available positive goat kg quotes match the served prices.
+One is ₦5. Its quantity and size are blank and the other-unit field
+adds no detail. All 245 have a factor of 1 and none enters the quantity
+hold. For this comparison require =c2q1= 1 in the source. The PP
+producer tests for a positive price independently of availability.
+
+Leaving out ₦5 keeps the median at ₦2,600 (520 times the low quote),
+raises the arithmetic mean by ₦12.63/kg and raises the geometric mean
+by 2.58%. Only two positive household purchases in kg support the
+same planting cluster's median of ₦2,550 (Q8 / Q7a). The price-collection
+day is unavailable (GH #2178).
+Neither comparison establishes a replacement. Retain the original quote
+and check sensitivity to its inclusion when evaluating prices. No v03
+comparison has been made here.
+
 * shocks: once per wave, four ranked positions, W4 a set (GH #1562, 2026-11-13)
 
 Rulings (=isa-decisions.org=): 2026-11-12 "Coping-strategy contract, GH1562" and 2026-11-13
@@ -8328,6 +8354,52 @@ lines agree with their labelled kg/L size and one has no factor.
 Of 24 code 900 (Other) acquisition lines, two PH write-ins name the
 carded sachet. The other units remain =Unknown=. All 24 lack a survey
 factor. One PH Q2b is 0, with no positive Q4 or Q5 to carry that unit.
+
+** W5 sachets and the effect of using the printed mass (GH #2021)
+
+Both v02 household dictionaries pair the cube counts and masses above
+in Q2c and Q7c. The W5 photo album (PDF p. 20) lists both counts and
+both masses. For the general treatment of non-standard units see the
+W5 Basic Information Document v1, PDF pp. 52–54.
+
+All affected lines are item 148 (Other Spices), unit 120 (sachet).
+Keep unit 125 (packet) and 270 (cube) separate. Count positive Q7a
+with Q7b/c and Q7_cvn, and positive Q4 and Q5 separately with Q2b/c
+and Q2_cvn. Of the 843 lines, 816 are paid purchases and 27 are
+gifts/other. None is own production. The last four columns below
+cover purchases alone.
+
+| Visit  | Size | Q7a lines | Q5 lines | Sachets bought | Q8 (₦) | Survey kg | Label kg |
+|--------+------+-----------+----------+----------------+--------+-----------+----------|
+| 2023Q3 |   50 |       223 |       11 |            223 |  60920 |     26.76 |    22.30 |
+| 2023Q3 |   52 |       106 |        0 |            106 |  56835 |     23.32 |    21.20 |
+| 2024Q1 |   50 |       244 |       13 |            264 | 112630 |     31.68 |    26.40 |
+| 2024Q1 |   52 |       243 |        3 |          254.5 | 161365 |     55.99 |    50.90 |
+
+Using the printed masses would subtract 0.02 kg per sachet, or 6.58 kg
+from planting purchases and 10.37 kg from harvest purchases. At fixed
+Q8 and Q7a this would raise ₦/kg by 20% for size 50 and 10% for size 52.
+The 816 bills still sum to ₦391,750. The change leaves the native unit
+value Q8 / Q7a, all source quantities and the visit keys intact.
+
+Planting C2 has no positive quote for either size. In harvest C8
+(=sectc8_harvestw5.dta=), all 78 positive quotes for unit 120 size 50
+and all 26 for size 52 have =c8aq2_cvn= of 0.10 and 0.20 kg respectively.
+These agree with the printed sizes. Matching harvest item, unit, size
+and zone gives six shared zones for size 50 and four for size 52.
+The shared zones cover all 257 household acquisition lines for size 50
+and 113 of 246 for size 52. The other 133 size-52 lines have no C8
+comparison in the same zone. Household and C8 factors disagree in every
+matched zone. On all 104 C8 quotes
+=c8aq2_a= is blank, so only the factor corroborates the coded mass.
+=community_prices= divides the quoted package price by the coded grams
+on all 104 (GH #834). Keep the household factors pending clarification
+from the provider or evidence from v03.
+
+=food_consumed= also applies Q2's factor to Q3 (GH #2352). Its 371
+positive Q3 amounts in these sachets refer to food eaten from purchases
+in seven days. They are outside the 843 acquisitions. The two tables
+share the same Q5 amounts.
 
 ** W5 direct metric conflicts (GH #2019)
 
