@@ -15,6 +15,7 @@ from lsms_library.country import _normalize_dataframe_index
 from lsms_library.transformations import (
     food_acquired_valued,
     food_expenditures_from_acquired,
+    food_kg_factors,
     food_prices_from_acquired,
 )
 
@@ -84,6 +85,39 @@ def test_distinct_sizes_do_not_hide_a_gap_in_the_same_food():
     assert food_prices_from_acquired(served, units="unitvalue").Price.item() == 30.
     # Only the later expenditure total loses the unit dimension.
     assert food_expenditures_from_acquired(served).Expenditure.item() == 30.
+
+
+def test_changing_the_median_of_line_prices_does_not_establish_a_gap():
+    _, _, wide = _section([
+        ("A", 1, 2, 1., 0., 0., 1., 1, 30.),
+        ("A", 2, 2, 3., 0., 0., 3., 1, 30.),
+        ("A", 3, 4, 2., 0., 0., np.nan, 1, np.nan),
+    ])
+    wave = add_visit_level(ehcvm.food_acquired_ehcvm(wide, KEY))
+    paid = wave[wave.Expenditure.gt(0)]
+    # Two priced lines have median 20 and a quantity-weighted mean of 15.
+    # The third line lowers the served ratio again, with no money added.
+    for lines, combined_price, gap in [(paid, 15., 0), (wave, 10., 1)]:
+        assert food_prices_from_acquired(lines, units="unitvalue").Price.item() == 20.
+        assert _purchase_counts(lines)[WAVE]["positive_quantity_blank"] == gap
+        served = _country(lines)
+        assert served.Expenditure.item() == 60.
+        assert food_prices_from_acquired(served, units="unitvalue").Price.item() == combined_price
+
+
+def test_mixed_volume_uses_the_requested_mass_convention():
+    _, _, wide = _section([
+        ("A", 1, 2, 1., 0., 0., 1., 1, 30.),
+        ("A", 2, 4, 2., 0., 0., np.nan, 1, np.nan),
+    ])
+    wide = wide.rename(index={"Paquet": "Litre"}, level="u")
+    wide["ConsumptionUnitCode"] = wide["LastPurchaseUnitCode"] = "Litre"
+    wide["ConsumptionUnitSize"] = wide["LastPurchaseUnitSize"] = "Taille unique"
+    served = _country(add_visit_level(ehcvm.food_acquired_ehcvm(wide, KEY)))
+    assert food_kg_factors(served).kg_per_unit.item() == 1.
+    assert food_prices_from_acquired(served, units="kgvalue").Price.item() == 10.
+    assert food_kg_factors(served, volume_as_mass=False).kg_per_unit.isna().all()
+    assert served.Quantity.item() == 3. and served.Expenditure.item() == 30.
 
 
 @pytest.mark.parametrize("bills, expected, blanks, zeros", [
