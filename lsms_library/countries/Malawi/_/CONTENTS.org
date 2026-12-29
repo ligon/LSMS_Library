@@ -2400,8 +2400,8 @@ responses changed the fallback for 476 of their 927 source rows from
 rows represent 322.86 kg under the former estimate and 107.14 kg under
 the new one. No reported survey kilograms changed. No other item or
 earlier wave changed factor. The generic label combines different foods,
-so an inferred kilogram for this group needs care. GH #2017 tracks this
-sensitivity to the choice of label.
+so an inferred kilogram for this group needs care. The #2017 decision
+below supersedes this inference for generic foods.
 
 * 2026-12-28 -- Which weights can reach generic Module G foods? (GH #2017, #2521)
 
@@ -5305,8 +5305,9 @@ conversion files and one is
 directories is for 2016.  All 395 historical stems match the v07 DDI
 ignoring case.  The extra v07 entry is =ind_mod_g= (land).  This
 accounts for all 199 additional v07 names.  Any further check of v06
-should start with its own manifest and preserve the two partial Panel
-holdings (#1276).
+should start with its own manifest and preserve both partial Panel
+holdings. See =CATALOG_SUBDIR= and =CATALOG_HELD= for entry 3819 in
+the 2016–17 and 2019–20 =Documentation/SOURCE.org= files.
 
 *** The 51 retained sampling areas (GH #1275, checked 2026-12-27)
 
@@ -10247,9 +10248,10 @@ Texts are compared without case, spaces and brackets.  Eleven texts are read as 
 
 What is peculiar here:
 
-- /A row that loses the average is weighed by inference/ under the name it wrote (=Satchet=, =Basin=), like the same
-  words in 2010-11 and 2016-17: 2,168 rows from prices of that food in that unit, 564 from the unit alone, 32 not at
-  all.  The label =Other (Specify)= itself is not served, and =Unknown= gets nothing.
+- /Named units after #2457./ At that point, the written unit (=Satchet=, =Basin= and others) let the library estimate
+  2,168 weights from prices of that food in that unit and 564 from the unit alone. A further 32 had no weight.
+  These are historical counts. Since #2017 a named unit alone cannot restore an inferred weight for the generic
+  food =Other=. The unit label =Other (Specify)= itself is not served, and =Unknown= gets nothing.
   Rule 4 of GH #2457 says no weight from prices; the maintainer approved this exception for named units on 2026-12-24.
 - /A volume of a solid food has no weight/, unless the file prints a figure for that text.  The library reads a litre as
   a kilogram for any food; 87 such lines, mostly =5L BUCKET=, would be 430 kg.  They are served as =Bucket (Litres: 5)=,
