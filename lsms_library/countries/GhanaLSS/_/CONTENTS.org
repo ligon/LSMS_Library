@@ -1449,6 +1449,29 @@ algebraically a no-op here -- measured, not assumed), and
 *Knock-on:* =food_prices(units='kgvalue')= (= =Expenditure / Quantity_kg=) now
 returns values on produced rows in these four waves where it returned NaN.
 
+**** Which 8H records the farmgate inputs include (GH #1141, #1145)
+
+=derivation_inputs= for =8h-farmgate= follows each wave's =s8hq1= filter
+on individual food lines, before stacking visits. GLSS4 keeps numeric 1.
+GLSS5 and GLSS6 compare the Stata label =yes= but return the original codes.
+GLSS7 excludes numeric 2, retaining blank screeners under GH #1140. Its
+recorded census below therefore gives 65,609 + 720 = 66,329 eligible source
+records. The three earlier gates still exclude blanks pending GH #1145.
+GLSS3 also reads 8H, without a screener filter. Its exclusion from this
+key is the coverage decision above.
+
+An eligible line can lack a quantity at every visit. GLSS4 and GLSS5 drop
+empty quantities before serving a visit. GLSS5 also groups on =Price=,
+so a missing or zero price can exclude a reported quantity. GLSS6 averages
+prices within =(i, j, u)= /before/ dropping visits without quantity, so
+even a price alone can affect another line's valuation. GLSS7 can serve
+a price alone without stamping the key. Among blank screeners its census
+counts 17 price-only /visit cells/ and 9 /source records/ with price but
+no quantity at any visit. The inputs retain the wide answers in all these cases.
+Their =(t, i)= index repeats across foods. The projection includes GLSS4's
+=homagrcd= but omits =foodcd= in GLSS5–7, so a household match alone cannot
+establish which item contributed.
+
 **** 12B is a value per eating occasion, not a recall value (fixed 2026-09-11)
 
 GLSS1/GLSS2 =food_acquired= served =Y12B.VFOODCPD= as the produced-side
