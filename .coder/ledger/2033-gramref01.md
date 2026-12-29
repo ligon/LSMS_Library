@@ -13,7 +13,8 @@ country measurements and their driver outside the library.
 
 ## §2 Existing machinery
 
-Paths below are relative to lsms_library unless specified.
+Paths below are relative to lsms_library unless specified. Line numbers
+in §§2–4 refer to the pinned base.
 
 | Anchor | Reuse | Existing check |
 | --- | --- | --- |
@@ -23,6 +24,7 @@ Paths below are relative to lsms_library unless specified.
 | country.py:4440,4514,12427–12546 and transformations.py:5402,5555 | Country settings, all-wave inference, quantities and prices | tests/test_gh1487_kg_subset_is_a_slice.py |
 | _food_iu.py:154–224 | Separate dimensions, valid donors and declared conflicts | tests/test_food_iu_ladder.py |
 | _build_registry.py:782–851 and countries/{Ethiopia,GhanaLSS,Uganda}/_/nutrition.py | Imported food closure and distinct nutrition inputs | tests/test_gh1509_build_time_food_api_dependency.py |
+| quantity_audit.py:1625–1654 | The crop sale audit admits parsed packages. Its definition differs from this literal-only food comparison | tests/test_gh1559_survey_kg_price_screen.py |
 
 ## §3 Definitions in force
 
@@ -64,4 +66,26 @@ mass, changes to exclusions, and downstream nutrition before deciding.
 
 ### Phase 3 verification
 
-Pending synthetic controls and private checker review.
+All symbols below are in tests/test_gh2033_mass_references.py.
+
+| Symbol | Verdict | Observation |
+| --- | --- | --- |
+| `_food`, `_units` | OK (§§1,4) | Generated purchases and positional masks, including repeated units |
+| `test_equivalent_direct_grams_and_the_other_units_reference` | OK (§§2,5) | Both grams weigh 0.001 kg. The conflicting pair differs on 31 package rows. The consistent pair agrees |
+| `test_deciles_do_not_guarantee_a_refusal_for_conflicting_prices` | OK (§§2,3) | A small low-price group can miss both deciles |
+| `test_failure_of_the_item_gate_can_leave_a_unit_fallback_in_an_earlier_wave` | OK (§§2,4) | Earlier slice and fallback agree with the country-wide fit |
+| `test_holds_and_catch_all_do_not_depend_on_the_spelling` | OK (§4) | Both Niger cells and Other retain independent weights only |
+| `test_volume_parser_and_declaration_are_not_new_reference_units` | OK (§§2,5) | Fluid, parsed and declared controls stay outside label anchors |
+| `test_existing_report_and_label_can_disagree_as_price_references` | OK (§§2,6) | A supplied total wins for its own row even when a metric reference takes precedence in the fit |
+| `test_volume_opt_out_can_still_infer_but_never_anchors_a_gram` | OK (§§2,4) | The optional price fit and IU litres are separate. A metric restatement supplies no independent total |
+| `test_rounded_evidence_and_withheld_counts_stay_distinct` | OK (§4) | A withheld count can have a factor and deliver no kilograms |
+
+Selected source-free suite on two workers, including the ten new cases,
+passed 591 tests with no skips. Aggregate controls also exercised all 23
+mass spellings, 14 fluid spellings, and three nutrition builders on
+synthetic inputs. The three CONTENTS.org additions document generated
+checks of actual mapping tables (§4). The before and after cache key
+inventories agree. No runtime symbol or declaration changed.
+
+The private reader still needs to measure the country impacts. The paired
+controls alone cannot settle §6 or remove the #2029 declarations.
