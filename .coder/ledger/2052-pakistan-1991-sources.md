@@ -1,0 +1,56 @@
+# Pakistan 1991 source reconciliation for #2052, #2043 and #2041
+
+Search tier was Git and ripgrep at `60ea6d443`, with the repository
+[standing baseline](STANDING.md). No GitNexus service was available.
+
+## §1 Task
+
+Distinguish the current household sample from the population with verified
+raising factors. Check which dictionary supplies Stata field order. Trace the
+community tractor question and record the remaining gap in income coverage.
+Keep the empirical choices open.
+
+## §2 Existing machinery
+
+| Evidence or operation | Anchor at the base revision | Use |
+|---|---|---|
+| Released inputs and reader gaps | [#1983 ledger](1983-input-inventory.md) §§2–5, `bench/sentinel_audit/RESULTS.md` lines 14–46, 192 | Keep member, field and file counts distinct. |
+| Tracked native inputs | `lsms_library/source_access.py` lines 143–161, 191–258, 321–404 and `tests/test_source_access.py` | Reuse sidecar validation, the DVC reader, native columns and declared uses. |
+| Container members and end markers | `bench/sentinel_audit/containers.py` lines 1–68, 143–165 and `readers.py` lines 320–338 | Reuse bounded copies, one-based ordinals and the separate terminal marker check. |
+| Household keys, geography | `Pakistan/1991/_/data_info.yml` sample and household_roster, `mapping.py`, [#323](323-pakistan.md) §2 and [#1577](1577-asia-served-strata.md) §4 | Check both directions of the outer join. See `tests/test_gh1577_asia_strata.py` lines 155–173 and `tests/test_pakistan_cluster_features.py` lines 138–159. |
+| Weight scale | `lsms_library/country.py` lines 2354–2384, 3165, 6594–6596, 14148–14241 and `feature.py` lines 1697–1784 | Follow Wave, Country and Feature. Compare `tests/test_sample.py` and `tests/test_weight_normalisation.py`. |
+
+## §3 Definitions and conventions
+
+Inherit STANDING.md §3, CLAUDE.md “sample() and Cluster Identity”,
+`lsms_library/data_info.yml` sample and the sample skill. Use Pakistan's
+`_/CONTENTS.org` sections on province codes, the income archive and raising
+factors, plus `_/sampling.yml` served_strata. A province code alone cannot
+recover the design strata.
+
+## §4 Invariants
+
+Inherit STANDING.md §4. Preserve keys including leading zeros, all blanks
+and native positive factors including 88. Test uniqueness at the recorded
+grain before assigning a single cluster per roster household. Keep the
+guide, program text and case evidence private. Leave the original files
+untouched. A program's intended output does not prove a table was read.
+
+## §5 Reuse decision
+
+Use WaveSources and the library's loaders. The sample uses a different
+household set from the roster and cannot stand in for the published link.
+A separate counts-only reconciliation can test that link without changing
+sample or its consumers. Use each Stata table's recorded columns. Preserve
+the #1983 distinction between examined fields and unsupported formats.
+
+## §6 Decisions outstanding
+
+Which household universe should receive the cross-sectional factor, and
+how should a single cross-section represent panel eligibility? What evidence
+establishes the original purpose of the VAR companion files and any link
+between the reported community answers and the SAS input?
+
+### Phase 3 — verification
+
+Pending the focused checks against §§2–5.
