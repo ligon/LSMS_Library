@@ -277,6 +277,8 @@ class TestARefusalIsNotSwallowed:
         frames = {
             folder + "ECVMA2014welfare_T1c.dta": pd.DataFrame(
                 {"GRAPPE": [2], "MENAGE": [1], "EXTENSION": [0], "hhweight": [9.0], "urbrur": ["Rural"]}),
+            folder + "ECVMA2_MS00P1.dta": pd.DataFrame(
+                {"GRAPPE": [2], "MENAGE": [1], "EXTENSION": [0], "MS00Q10": ["Dosso"], "MS00Q11": ["Gaya"]}),
             folder + "ECVMA2014_P1P2_Conso.dta": pd.DataFrame(
                 {"GRAPPE": [2, 2], "strate": ["Niamey", "Dosso urbain"]}),
         }

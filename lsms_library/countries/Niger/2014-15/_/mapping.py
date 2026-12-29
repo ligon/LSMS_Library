@@ -6,6 +6,29 @@ from lsms_library.consumption import melt_aggregates as _melt_aggregates
 from lsms_library.ehcvm import StratumError
 
 
+class SampleCoverError(Exception):
+    """A household cover cannot be paired with exactly one welfare row."""
+
+
+def df_welfare(df):
+    """Match the first cover on (t, v, i) before the panel walk (GH #2626).
+
+    The wave reader stacks the two sources in file order. Its Niger household
+    formatter includes EXTENSION in i, so movers and split-offs remain distinct.
+    The subsequent stratum join uses v alone and must see one row per household.
+    """
+    welfare = df["welfare_grappe"].notna()
+    cover = df["cover_grappe"].notna()
+    if not (welfare ^ cover).all() or df.index.to_frame(index=False).isna().any().any():
+        raise SampleCoverError("Niger/2014-15/sample requires a complete household key in each file")
+    sample = df.loc[welfare, ["weight", "panel_weight", "Rural"]]
+    geography = df.loc[cover, ["Region", "District"]]
+    if (not sample.index.is_unique or not geography.index.is_unique
+            or len(sample) != len(geography) or not sample.index.isin(geography.index).all()):
+        raise SampleCoverError("Niger/2014-15/sample needs one first-visit cover per welfare household")
+    return sample.join(geography, how="left", validate="one_to_one")
+
+
 def df_strate(df):
     '''`sample`'s second sub-df (GH #812).  `ECVMA2014_P1P2_Conso.dta` repeats a
     grappe's `strate` on every consumption row, and merging that on `v` against
