@@ -98,10 +98,10 @@ Sampling:
         sample() 3,530 `i` are shared and one "changes" `v` -- the split-off
         '20012' (g=2, m=1, e=2), which is also 2011-12 hid 20012 (g=200,
         m=12), the namespace collision recorded in CONTENTS.org (GH #679);
-        (2) District agrees on only 78 of 270 because the COLUMN changes
-        meaning: 2011-12 `cluster_features.District` is `strate`, the
-        sampling stratum (25 labels such as "Agadez pastorale"), while
-        2014-15's is MS00Q11, a department.  Movers (EXTENSION 1, 77
+        (2) Since GH #2596, District agrees on all 270. Both surveys
+        use department item 11 on the first household cover. Previously
+        2011-12 used the sampling stratum and only 78 labels matched.
+        The 25 strata remain in `sample.strata`. Movers (EXTENSION 1, 77
         households) and split-offs (EXTENSION 2, 62) keep their 2011 grappe
         as `v` wherever they were found -- `v` is the design cluster, not the
         2014 location (2 households report a Region other than their
@@ -109,7 +109,14 @@ Sampling:
       source_type: derived-from-data
       confidence: high
       source_file: null
-      locator: 'measured 2026-10-23 through Country("Niger").sample() and .cluster_features() on a cold build at development 9a0ed5f3c, linkage from Niger/_/updated_ids.json (3,529 2014-15 -> 2011-12 links, built by panel_ids.py from the shared (GRAPPE, MENAGE) key); design: 2014-15 DDI (microdata-2676), "Sampling Procedure" > "2014 Survey", PDF p. 6 (quoted in CONTENTS.org, "2014-15 -- ECVM/A 2014")'
+      locator: >-
+        Original comparison at development 9a0ed5f3c using sample(),
+        cluster_features() and the 3,529 links in Niger/_/updated_ids.json
+        built by panel_ids.py from (GRAPPE, MENAGE). GH #2596 checks
+        District again using ecvmasection00_p1.ms00q11 and
+        ECVMA2_MS00P1.MS00Q11. See the 2014-15 DDI (microdata-2676),
+        "Sampling Procedure" > "2014 Survey", PDF p. 6, quoted in
+        CONTENTS.org under "2014-15 -- ECVM/A 2014".
 
   '2018-19':
     location:

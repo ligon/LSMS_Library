@@ -96,21 +96,20 @@ cluster_features:
         - df_main
         - df_geo
     df_main:
-        file: NER_2011_ECVMA_v01_M_Stata8/ecvmamen_p1.dta
+        # GH #2596. The first cover gives the department for every grappe.
+        # The welfare file's strate belongs in sample.strata.
+        file: NER_2011_ECVMA_v01_M_Stata8/ecvmasection00_p1.dta
         idxvars:
             v: grappe
         myvars:
-            Region: region
-            District: strate
+            Region: ms00q10
+            District: ms00q11
             Rural:
-                - urbrur
+                - ms00q15
                 - mapping:
-                    Rural: Rural
                     rural: Rural
-                    RURAL: Rural
-                    Urbain: Urban
                     urbain: Urban
-                    URBAIN: Urban
+                    communauté urbaine: Urban
     df_geo:
         # GH #323 site 4 -- THE COORDINATES WERE IN THE WRONG FILE.
         #
@@ -133,7 +132,7 @@ cluster_features:
         # and merely mis-addressed.  Wired up.
         #
         # Grain: EA_Offsets is one row per grappe (270 unique / 270), while
-        # df_main (ecvmamen_p1) is household-grain (3,968 rows over the same
+        # df_main (ecvmasection00_p1) is household-grain (3,968 rows over the same
         # 270 grappes).  So the merge on the cluster key v is many-to-ONE --
         # NOT a cartesian (0 keys duplicated in BOTH frames).  Every grappe in
         # df_main is present in the offsets file and vice versa (0 orphans
