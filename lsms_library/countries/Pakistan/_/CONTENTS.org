@@ -442,11 +442,16 @@ finds *88* in both copies. Keep it. It is the raising factor for one
 cluster and 16 households in the roster, verified against the expenditure
 release.
 
-There is no =.DCT=. The last numeric record is followed by a blank line
-and a single DOS end marker (byte =0x1a=) on its own line. The native
-=sources.read= and =get_dataframe= paths both read that byte as an
-extra row with a missing weight. Omitting just the terminal byte on a
-private copy retains all 300 pairs in order (GH #2053).
+There is no =.DCT=. A blank line follows the last numeric record, then
+a single DOS end marker (byte =0x1a=) on its own line at the end of the
+file. Before GH #2053, the marker appeared as an extra row with a
+missing weight. Both =sources.read= and =get_dataframe= now return all
+300 complete pairs in order from this file. The source API verifies
+the full file, including the marker, before parsing a seekable copy.
+
+On a stream that can rewind but cannot seek relative to the end,
+=get_dataframe= keeps its ordinary CSV behaviour. The marker can
+still appear as an extra row on that path.
 
 ** Who receives a weight
 
