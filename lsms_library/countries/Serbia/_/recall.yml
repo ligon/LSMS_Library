@@ -25,6 +25,6 @@ Recall:
     recall_days: 7
     n_asks: 1
     recall_verbatim: 'LSMS 7-day food-consumption diary (days 1-7 summed)'
-    evidence: 'lsms_library/countries/Serbia/2007/_/food_acquired.py:4,32; Serbia/_/data_scheme.yml:38'
+    evidence: 'lsms_library/countries/Serbia/2007/_/food_acquired.py “We sum kol -> Quantity and din -> Expenditure over the 7 diary days” (2007/Data/m5_1_diary.dta, kol_1 through kol_7 and din_1 through din_7). lsms_library/countries/Serbia/_/data_scheme.yml “Source is the 7-day consumption diary”.'
     notes: 'DIARY, not recall: elicitation mode differs from every other cell here'
     n_items_delivered: 100

@@ -25,6 +25,6 @@ Recall:
     recall_days: 15
     n_asks: 1
     recall_verbatim: 'gasto ult 15 dias / cantidad compro: LAST 15 DAYS (actual)'
-    evidence: 'lsms_library/countries/Guatemala/_/CONTENTS.org:573,577,595; 2000/_/food_acquired.py:18'
+    evidence: '2000/Data/ECV13G12.DTA labels in lsms_library/countries/Guatemala/_/CONTENTS.org “=p12a06a= — "cantidad compro"” and “=p12a06d= — "gasto ult 15 dias"” and “=p12a10a= — "cantidad obtuvo ult 15 dias"”. lsms_library/countries/Guatemala/2000/_/food_acquired.py “ACTUAL 15-DAY RECALL on BOTH sides” pairs purchase quantity p12a06a with p12a06d and uses p12a10a for food obtained without purchase.'
     notes: 'instrument also has usual-month and months-per-year vars, deliberately unused; rung corrected: verbatim is a Stata variable label, not an instrument quote; instrument mixes recall periods by variable (15-day actual vs usual-month); the build uses ONLY the 15-day variables, so the DELIVERED window is single-valued'
     n_items_delivered: 96

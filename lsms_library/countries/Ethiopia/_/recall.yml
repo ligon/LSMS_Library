@@ -25,7 +25,7 @@ Recall:
     recall_days: 7
     n_asks: 1
     recall_verbatim: 'Over the past one week (7 days)'
-    evidence: 'lsms_library/countries/Ethiopia/_/CONTENTS.org:1314,1318'
+    evidence: '2011-12/Documentation/2_HH_Questionnaire_English.pdf PDF p. 22, Section 5A Q1 food screen. lsms_library/countries/Ethiopia/_/CONTENTS.org “"FOOD LAST 7 DAYS", W1 PDF p. 22, W2 p. 18, W3 p. 25” documents the heading. The quoted Q1 wording in the country note is from ESS3.'
     notes: 'ESS SECTION 5A: FOOD LAST 7 DAYS'
     n_items_delivered: 25
   '2013-14':
@@ -34,7 +34,7 @@ Recall:
     recall_days: 7
     n_asks: 1
     recall_verbatim: 'Over the past one week (7 days)'
-    evidence: 'lsms_library/countries/Ethiopia/_/CONTENTS.org:1314,1318'
+    evidence: '2013-14/Documentation/Household_Questionnaire_English_wave2.pdf PDF p. 18, Section 5A Q1 food screen. lsms_library/countries/Ethiopia/_/CONTENTS.org “"FOOD LAST 7 DAYS", W1 PDF p. 22, W2 p. 18, W3 p. 25” documents the heading. The quoted Q1 wording in the country note is from ESS3.'
     notes: 'ESS SECTION 5A: FOOD LAST 7 DAYS'
     n_items_delivered: 26
   '2015-16':
@@ -43,7 +43,7 @@ Recall:
     recall_days: 7
     n_asks: 1
     recall_verbatim: 'Over the past one week (7 days)'
-    evidence: 'lsms_library/countries/Ethiopia/_/CONTENTS.org:1314,1318'
+    evidence: '2015-16/Documentation/ESS3 HH Questionnaire_English.pdf PDF p. 25, Section 5A Q1. lsms_library/countries/Ethiopia/_/CONTENTS.org § The ESS asks NO value of own-consumption.  Sources 2 and 3 do not exist. — “Over the past one week (7 days), did you or others in your household consume any [ITEM]?”'
     notes: 'ESS SECTION 5A: FOOD LAST 7 DAYS'
     n_items_delivered: 55
   '2018-19':
@@ -52,7 +52,7 @@ Recall:
     recall_days: 7
     n_asks: 1
     recall_verbatim: 'Over the past one week (7 days)'
-    evidence: 'lsms_library/countries/Ethiopia/_/CONTENTS.org:1314,1318'
+    evidence: '2018-19/Documentation/2018_19_ethiopian_socioeconomic_survey_household_questionnaire.pdf Section 6A Q1 food screen. lsms_library/countries/Ethiopia/_/CONTENTS.org “Its 6A pages (pp. 34-36)” locates the grid. lsms_library/countries/Ethiopia/_/ethiopia.py “ESS Household Questionnaire SECTION 5A / 6A (FOOD LAST 7 DAYS)” and “1. did you consume any [ITEM]?” describe the screen. The Q1 transcription in the country note is from ESS3.'
     notes: 'ESS SECTION 5A: FOOD LAST 7 DAYS'
     n_items_delivered: 73
   '2021-22':
@@ -61,6 +61,6 @@ Recall:
     recall_days: 7
     n_asks: 1
     recall_verbatim: 'Over the past one week (7 days)'
-    evidence: 'lsms_library/countries/Ethiopia/_/CONTENTS.org:1314,1318'
+    evidence: '2021-22/Documentation/esps_w5_hh_questionnaire_english.xls sheet Sect6A, A1 title and B6 food screen. .coder/ledger/2192-ethiopia-w5-dates.md “A1 "SECTION 6A: FOOD LAST 7 DAYS"; B6 "Over the past one week (7 days) ..."”'
     notes: 'ESS SECTION 5A: FOOD LAST 7 DAYS'
     n_items_delivered: 74
