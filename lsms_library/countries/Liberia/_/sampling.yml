@@ -5,7 +5,7 @@ Sampling:
       source_type: derived-from-data
       confidence: high
       locator: >-
-        The sample block in 2018-19/_/data_info.yml reads hhid, ea_code,
+        The sample block in 2018-19/_/data_info.yml reads hhid, ea_unique,
         hhweight and locality from Household/sect1_public.dta. None of
         the 2,986 NHFS sample rows carries a stratum.
       note: >-
