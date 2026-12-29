@@ -514,6 +514,94 @@ In the original R3 (2252) and R4 Refresh (2862) perennial-crop forms, 6A and 6B 
 
 The source metadata for 6B in several releases repeats 6A's fruit wording. The [[https://microdata.worldbank.org/catalog/2252/download/34039#page=27][R3]] and [[https://microdata.worldbank.org/catalog/2862/download/46536#page=27][R4]] English forms both distinguish 6A fruit and 6B permanent crops. Use the section for context.
 
+** Original plot dates by release (GH #2107, #2119, #2120)
+
+These counts use the [[file:../../../../examples/tanzania_nps/members.tsv][original members]] before panel linkage. Count plots
+on complete household and plot keys within each study. The two R4 samples
+share one wave (=t=). A single visit can cover both rain seasons in
+Sections 2–5. In Section 6 the letters distinguish fruit (A) and other
+permanent crops (B). For original codes, blanks and plot numbers use
+=source= in [[file:../../../../examples/tanzania_nps_agriculture.py][the agriculture example]]. Specify =sample="Extended"= for WB3455.
+
+*** Short-rains year and the two listing checks (GH #2107, #2284)
+
+Compare each reported plot code with the same interview's =ag2a_11= in
+the agriculture filter. The two fractions count differences over comparable
+answers. The last two columns count households with *any* disagreement,
+including within a section, and *all* their complete 3B plots.
+
+| Wave    | WB   | Filter answers | 3A vs filter | 3B vs filter | Households | 3B plots |
+|---------+------+----------------+--------------+--------------+------------+----------|
+| 2008-09 |   76 | no filter      |              |              |          6 |       17 |
+| 2010-11 | 1050 |          2,768 |   52 / 6,034 |       1 / 30 |         25 |       55 |
+| 2012-13 | 2252 |          3,242 |   45 / 7,297 |       0 / 25 |         28 |       48 |
+| 2014-15 | 2862 |          2,097 |   32 / 4,273 |       1 / 15 |         14 |       35 |
+| 2014-15 | 3455 |            627 |   11 / 1,359 |        0 / 6 |          4 |       11 |
+
+R3 has another 149 reported 3A codes. In every case the household key
+is absent from =FILTERS=. In R4, 3A Q75 asks for the year of the last
+completed short rains. In *3B*, Q75 is a listing check before Q76.
+Use the [[https://microdata.worldbank.org/catalog/2862/download/46536#page=16][Refresh]] and [[https://microdata.worldbank.org/catalog/3455/download/46553#page=16][Extended]] forms' 2013 / 2014 for Q76 codes 1 / 2.
+Both Stata dictionaries still give 2011 / 2012.
+
+Of 5,551 Refresh 3B lines, 4,275 plots also occur in 3A, 16 occur only
+in 3B and 1,260 lack a complete key. All 16 additions are on 2B and
+have =ag3b_01b= 2 (new). One nevertheless has =ag3b_75= 1 (already
+listed) and blank =ag3b_76=. The other 15 report a year and 14 agree
+with the filter. Extended has 1,359 shared plots and six additions,
+all six with matching years. No shared R4 plot reports Q76. In the
+earlier rounds the 3B year appears on five shared plots in R1,
+three in R2 and one in R3.
+
+=plot_features= selects cultivated and new plots independently of Q76.
+The household rule above withholds =season_year= on 11 of 1,608 short
+rows in Refresh and two of 466 in Extended. The =season-year-conflict-withheld=
+inputs give each reported code and member, including repeated answers.
+Use the original sections for plot identity and skipped questions.
+
+*** Production periods in 6A and 6B (GH #2119)
+
+Counts of =9999= are cells across all records. Each pair below gives
+6A then 6B. Extended is outside the original 10,579.
+
+| WB   | Q3 planting | Q7 start year | Q7 end year   | Total |
+|------+-------------+---------------+---------------+-------|
+| 2252 |      5 / 14 | 1,270 / 1,856 | 1,561 / 2,181 | 6,887 |
+| 2862 |      10 / 2 |     670 / 992 |   834 / 1,184 | 3,692 |
+| 3455 |       0 / 3 |     204 / 306 |     235 / 340 | 1,088 |
+
+In 2252 and 2862 together, 10,548 Q7 years are =9999=. Their months
+are =99= in 10,534 cases, blank in eight and in range in six. One of
+the six is a start month (=_07_2=). The other five are end months
+(=_07_4=) and all five survive in =crop_production.harvest_month=.
+Conversely, 188 months coded =99= have a year from 1900 through the
+end of the round. The annual rows use only the end month, masking
+=99= before parsing. No planting age or elapsed period is calculated.
+The reason for either code remains unknown.
+
+*** Fallow history and current use (GH #2120)
+
+On [[https://microdata.worldbank.org/catalog/2252/download/34039#page=8][R3]] and [[https://microdata.worldbank.org/catalog/2862/download/46536#page=8][R4]] 3A, Q22 is the last fallow year, Q23 the consecutive
+years in that spell and Q24 a hypothetical sale value. These were
+Q19–21 in R1 and Q21–23 in R2, where Q24 records tenure. In R3 and R4
+both 0 (never) and 98 (unknown) at Q22 route to Q24. Keep each answer,
+including a zero duration. The middle two counts below require a blank Q22.
+
+| WB   | 3A plots |   Q23 | Q23 without Q22 | Of which positive |   Q24 | Q24 without Q23 |
+|------+----------+-------+-----------------+-------------------+-------+-----------------|
+| 2252 |    7,447 | 1,084 |             780 |               778 | 7,441 |           6,357 |
+| 2862 |    4,275 |   341 |             203 |               203 | 4,274 |           3,933 |
+| 3455 |    1,359 |   152 |             114 |               113 | 1,359 |           1,207 |
+
+One further R3 plot has Q22 zero and positive Q23. In 3B there are
+only 5 / 1 / 0 Q23 answers respectively, all with Q22 present. Code
+98 stays distinct from a blank and has no accompanying Q23 in these
+six files. Refresh first enters the panel in R4. The responses do
+not establish a previous-round carry-forward or an edit.
+=plot_features.Fallow= follows use in the corresponding section
+(=ag3a_03= or =ag3b_03=, code 4). Missing use stays missing. No spell
+or year is inferred from Q22–24.
+
 * 2026-12-27 -- Section Q transfers received (GH #2276)
 
 =Country('Tanzania').private_transfers()= and
