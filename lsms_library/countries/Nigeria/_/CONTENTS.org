@@ -1642,10 +1642,11 @@ interface the geopolitical zone and the state or Federal Capital
 Territory (=FCT Abuja=) can each be grouped by name within a visit.
 The raw state code is also a component of the =state/lga/ea= key.
 
-The cover also wins when it disagrees with the roster. The comparison
-above =ROUND_COVERS= in =_/nigeria.py= records a location discrepancy
-in 2011Q1 without identifying which component differs. It gives no
-basis for attributing the discrepancy to =zone= or =state=.
+The cover also wins when it disagrees with the roster. For 2011Q1,
+the comparison above =ROUND_COVERS= in =_/nigeria.py= records a
+location discrepancy. Comparing the components for households on
+both files finds one difference in =ea=. All reported =zone=, =state=,
+=lga= and =sector= comparisons agree.
 
 Since =sample_for_wave= omits both fields, household =market='Region'=
 and =market='District'= use the most complete observed household row

@@ -82,9 +82,10 @@ Sampling:
       confidence: medium
       locator: '_/derivations.yml, Ethiopia::sample::region-rural-stratum; 2011-12/_/sample.py builds it from sect_cover_hh_w1.dta `saq01` and `rural` through ethiopia.derive_region_rural_stratum and stamps it through ethiopia.stamp_region_rural_stratum; CONTENTS.org, "2026-11-25 -- sample.strata is a registered construction (GH #1741)"'
       note: |-
-        `Urban` is small towns only: ESS1 has no large-town sample (CONTENTS.org,
-        GH #683).  18 occupied cells are recorded for 10 regions x 2; CONTENTS.org's
-        table names one empty cell (Dire Dawa Urban), not the other.
+        `Urban` covers small towns only. ESS1 has no large-town sample
+        (CONTENTS.org, GH #683). The survey covers 18 of the 20 combinations
+        across 10 regions. The table in CONTENTS.org identifies the two
+        missing Urban cells as Dire Dawa and Harar.
 
   '2013-14':
     geography:
