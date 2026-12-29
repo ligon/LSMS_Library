@@ -19,6 +19,8 @@ by `6d4477c9d`.
 | `Senegal/_/plot_features.py:33-56`, `tests/test_senegal_plot_concatenator_refusal.py` | Skip an undeclared wave before reading. Name a missing declared wave and preserve read errors. |
 | `country.py:2967,3061,3662,7783` and ledger `sweep-cache-20261220.md` §7.3 | Wave script targets redirect into the data root. A launch stamp binds the producer to its inputs. The Wave getter already handles stale outputs and a missing Make executable. |
 | `country.py:9420,9899,10641,11577,11734`, ledgers `1288-make-failed-recipe.md`, `1288-zero-exit-freshness-repair.md` | Default fallback can reach the country script. The explicit Make backend prepares inputs privately and checks that the compiler leaves them unchanged. |
+| `country.py:9968,11034,11817` | The ordinary API may publish proved subset coverage before raising LostWaveError. Managed Make stamps its verified country output and promotes it to the live cache. |
+| `country.py:2862,13432`, `local_tools.py:4139` | The schema helpers identify required columns and index levels. The footer reader grades the launch or YAML evidence without stamping the file. |
 | `GhanaLSS/_/Makefile:53-60`, `_/community_prices.py:23-41` | The wave recipe already uses `&&`. The compiler catches all exceptions and writes a partial country table. The country prerequisites are relative target names, while the writers redirect elsewhere. |
 | `GhanaLSS/_/glss_prices.py:175-239`, `tests/test_ghanalss_community_prices.py` | Preserve native vendor rows, nullable fields and uniqueness. The existing survey tests can skip on a failed build. |
 
@@ -56,3 +58,22 @@ Leave framework selection, scientific rules, crosswalks and wave sources alone.
 
 No scientific decision is needed for the omission guard. Survey-backed
 comparisons require a separate authorized private run.
+
+### Phase 3 — verification
+
+- `_read_contribution` — OK (§§2–4). Uses the sanctioned reader, checks
+  the open file against atomic replacement, grades freshness, and validates
+  the declared shape. Direct manual runs warn on unstamped historical
+  inputs. A stale stamp or unproved Make input stops the compiler.
+- `community_prices.py` assembly — OK (§§2–5). Uses the same physical
+  inventory as Make. Preserves the ordered concat and distinct vendor
+  observations. Healthy synthetic frames at all six declarations agree
+  with the base. All 18 injected read failures stop before a write.
+- Make price targets and `all` — OK (§§2,4). Short and managed targets
+  delegate to the Wave gate. A prepared transaction only reads its
+  inputs. The two backend tests include missing Make and GLSS5 alone.
+- `tests/test_ghanalss_price_concatenator_refusal.py` — OK (§§2–4).
+  All 29 new cases, 11 Senegal refusal cases and 40 vocabulary checks
+  passed. No skips. No country metadata or mapping changes. All 22
+  GhanaLSS country keys and 154 wave-table keys changed as expected.
+  Senegal's 25 country and 50 wave-table keys stayed fixed.
