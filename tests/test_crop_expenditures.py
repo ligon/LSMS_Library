@@ -1028,9 +1028,14 @@ def _check_niger_departments(c, plots, out):
     assert original.District.notna().all() and original.District.nunique() == 25
     former = X.build(plots.xs(wave, level='t', drop_level=False), c.crop_production(waves=[wave]),
                      original, c.name).reorder_levels(current.index.names).sort_index()
+    assert former.index.is_unique and current.index.is_unique
     pd.testing.assert_index_equal(former.index, current.index, exact=False)
-    for name in ['Quantity', 'Expenditure', 'Price_source']:
-        pd.testing.assert_series_equal(former[name], current[name], check_dtype=False)
+    # Country uses nullable floats. The builder represents the same blanks as NaN.
+    for name in ['Quantity', 'Quantity_purchased', 'Expenditure', 'Price_source']:
+        dtype = 'string' if name == 'Price_source' else 'Float64'
+        pd.testing.assert_series_equal(former[name].isna(), current[name].isna())
+        pd.testing.assert_series_equal(former[name].astype(dtype), current[name].astype(dtype),
+                                       check_exact=True)
     assert former.Value.sum() == pytest.approx(25_962_303.00, abs=.01)
     assert current.Value.sum() == pytest.approx(25_661_145.75, abs=.01)
     assert former.Value.notna().equals(current.Value.notna())
