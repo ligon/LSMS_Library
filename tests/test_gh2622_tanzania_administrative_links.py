@@ -87,6 +87,14 @@ def test_unrelated_country_or_table_errors_before_a_build():
         tanzania_admin_lookup(ll.Country("Tanzania"), "sample")
 
 
+def test_lookup_rejects_pooled_frames_in_either_argument():
+    pooled = pd.DataFrame({"country": ["Tanzania", "Uganda"]}).set_index("country")
+    with pytest.raises(ValueError, match="Tanzania"):
+        tanzania_admin_lookup(pooled, "cluster_features")
+    with pytest.raises(ValueError, match="cluster_features"):
+        tanzania_admin_lookup(ll.Country("Tanzania"), pooled)
+
+
 @pytest.mark.requires_s3
 @pytest.mark.parametrize("table", ["cluster_features", "household_residence"])
 def test_map_preserves_country_rows_and_distinguishes_changes(table):
