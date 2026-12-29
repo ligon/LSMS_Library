@@ -5184,6 +5184,22 @@ wave came from GSS NADA catalog/5, unreachable from this node.  Adjudicated
 =asked-not-distributed= (C1;C2;C4) in =.coder/coverage/absent_verdicts.csv=
 -- an acquisition item, not an absence.
 
+** Building the country price table (GH #1287)
+
+The six price waves declare =community_prices= individually. GLSS5 has
+no declaration. Its questionnaire alone does not make a price input,
+and an old parquet in its folder must not add one.
+
+The old country script treated any read error as an absent survey and
+could write a five-wave result. From =GhanaLSS/_/=, run
+=make community_prices.parquet= to check the declared outputs under
+=data_root()= and build missing or stale inputs through Wave. A direct
+=python community_prices.py= only concatenates existing outputs. A wave
+script run by hand lacks a launch stamp, so the direct compiler warns
+when it cannot verify freshness. A missing or unreadable declared input
+stops publication. The Make backend consumes the inputs it prepared in
+its private build directory without rerunning those producers.
+
 ** Trap 6, applied
 
 The new scripts resolve every config path through =countries_root()=
