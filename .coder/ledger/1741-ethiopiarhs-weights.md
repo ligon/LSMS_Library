@@ -43,3 +43,21 @@ country's key and household selection logic and unchanged Feature carriers.
 
 None for the approved weight disclosure. No survey reweighting or new
 interpretation of strata is authorized.
+
+### Phase 3 — verification
+
+- `_sample_households` and `sample` — OK (§§2, 4). The same presence and
+  first-household filters precede the food-only append. Cold and warm
+  comparisons with `60ea6d443` matched every original value, index, type
+  and row order on all eight waves, the combined sample, a 1994b/1995
+  request and the EthiopiaRHS Feature slice. Neither warm process rewrote
+  any of the nine parquets.
+- `derive_uniform_weights` and its registry key — OK (§§3, 5). Both
+  columns retain 10,453 unit values and 15 blanks, with the marker on
+  exactly the former. The registry names only these two fields.
+- `inputs_uniform_weights` — OK (§§2, 5). Read the declared main file,
+  reuse the country key formatter and return the source fields after the
+  same household selection. The new test independently checks raw field
+  values by wave and replays both weight columns.
+- Guide and country notes — OK (§§3, 4). Distinguish the library choice
+  from the survey design and identify the pre-#1883 coverage figures.
