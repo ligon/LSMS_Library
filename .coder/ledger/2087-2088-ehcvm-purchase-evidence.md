@@ -24,6 +24,7 @@ Paths are under `lsms_library/` unless indicated.
 | `_normalize_dataframe_index`, `_pairing_record`, `_collapse_duplicate_index` | country.py 16237, feature.py 962–1109 | Separate sums, derivation union, quote and common-grain rules. test_gh2104_food_acquired_price_schema.py | Exercise |
 | `_purchase_counts` | _food_expenditure_coverage.py 263 | #1985 on input acquisitions. test_food_expenditure_coverage.py | Cross-check |
 | `food_acquired_valued`, `_purchase_gap_donors`, `food_prices_from_acquired`, `food_kg_factors` | transformations.py 3888,4852,5555,2827 | #2084, #2147, native and kg ratios. test_gh2084_prior_donor_report.py, test_purchase_gap_valuation.py | Reuse |
+| `generate` | repository scripts/promote_recall_records.py 222 | Promotes .coder/coverage/food_recall.csv into country recall.yml. test_recall_record.py | Regenerate from six notes |
 
 ## §3 Definitions
 
@@ -64,4 +65,24 @@ of different product codes alone does not establish a price for a gap.
 
 ### Phase 3 — verification
 
-Pending focused tests and review of the aggregate verification program.
+* `_/derivations.yml` seven-day rules and assumptions, recall notes and
+  `CONTENTS.org` — OK (§§2–4). Only prose changed. Checked the generated
+  text and parsed the registries against the base. No input, function,
+  classification, recall day or ask count changed.
+* `_section` and `_country` in `tests/test_ehcvm_purchase_evidence.py` —
+  OK (§§2, 5). Synthetic inputs reach the existing screen, hook and reducer.
+* Timing and distinct-size tests — OK (§§3–4). Timing is separate from
+  unit comparison, a positive net quantity and usable price evidence.
+* Sum, median and hidden-gap tests — OK (§§2, 5). Independent sums,
+  all-blank, zero, several codes and a fully paid control distinguish
+  mixed coverage from the effect of changing the averaging operation.
+* Volume and optional valuation tests — OK (§§2, 4). The same published
+  rules value the synthetic examples. No new donor or conversion rule.
+* Private comparison program — OK (§5). Compares native and decoded
+  answers, checks one-pass household and source joins, and measures
+  effects on copies. The worker tested the verifier with synthetic
+  inputs only. The authorized reader must supply current counts.
+
+All 13 new cases passed. The focused source-free selection passed 454
+cases and skipped two inapplicable argument combinations. The new tests
+exercise the refusal of both. No held-file result is inferred from a skip.
