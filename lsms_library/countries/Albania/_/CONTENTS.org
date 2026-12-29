@@ -792,3 +792,13 @@ reading one round alone.
   A household may have moved. The library leaves these fields empty.
 - The 2008 plot module lacks tenure, title and irrigation questions.
   The 2012 plot module lacks the irrigation question.
+
+* 2002 durable instances (GH #315, #905)
+
+The assets script shares the composite household key of =sample.py= and
+the corrected roster (#340). Within that household, =m3c_q02= identifies
+the item. Missing labels join the existing =Other/Unspecified= group.
+Each row counts toward Quantity, including instances without a valuation.
+Value sums reported =m3c_q05= and Age takes the minimum =m3c_q03=.
+When both fields are blank throughout a group, Quantity still records
+the instance count and both other measures remain missing.

@@ -496,3 +496,12 @@ In =2007ihses16_durable_goods.dta=, =q1604= is labelled “Amount paid/value”.
 =assets= puts those 211,771 answers in =Value=. That wording does not
 distinguish a purchase payment from a valuation, so =Purchase Price=
 remains empty for this round.
+
+* 2012 durable instances (GH #316, #905)
+
+Section 18 distinguishes instances by =durable_serial=. The 2012 script
+groups them by =questid= and =durable_code= before the library adds =t=.
+It sums =q1801= (Quantity), =q1805= (Value) and =q1803= (Purchase Price)
+independently. An unreported price on every instance stays missing even
+when the count and value are present. The generic assets collapse adds
+only Value. The mixed registry keeps 2006-07 on its YAML path.
