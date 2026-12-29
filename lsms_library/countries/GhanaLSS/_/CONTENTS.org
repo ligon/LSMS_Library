@@ -1456,7 +1456,7 @@ on individual food lines, before stacking visits. GLSS4 keeps numeric 1.
 GLSS5 and GLSS6 compare the Stata label =yes= but return the original codes.
 GLSS7 excludes numeric 2, retaining blank screeners under GH #1140. Its
 recorded census below therefore gives 65,609 + 720 = 66,329 eligible source
-records. The three earlier gates still exclude blanks pending GH #1145.
+records. The three earlier gates still exclude blanks (GH #1145).
 GLSS3 also reads 8H, without a screener filter. Its exclusion from this
 key is the coverage decision above.
 
@@ -1471,6 +1471,38 @@ no quantity at any visit. The inputs retain the wide answers in all these cases.
 Their =(t, i)= index repeats across foods. The projection includes GLSS4's
 =homagrcd= but omits =foodcd= in GLSS5–7, so a household match alone cannot
 establish which item contributed.
+
+GLSS4 and GLSS5 have no blank screens. GLSS6 has 60 in six households.
+All 60 lack months consumed, every quantity, unit and price, even
+counting a recorded zero as an answer. Applying GLSS7's rule to the
+three earlier rounds would add those empty inputs. A replay found no
+change in any round's acquisitions, kilograms or nutrient totals.
+
+An explicit “No” can coexist with a positive quantity. The last three
+columns count those food lines, the households reporting them and
+the lines with at least one nonzero quantity and price on the same visit.
+
+| Wave    | All lines | Eligible | Explicit No | No with quantity | Households | Of these lines, priced |
+|---------+-----------+----------+-------------+------------------+------------+------------------------|
+| 1998-99 |    44,603 |   44,257 |         346 |              346 |        272 |                    257 |
+| 2005-06 |   424,052 |   48,270 |     375,782 |              422 |        240 |                    366 |
+| 2012-13 | 1,056,270 |   76,980 |     979,230 |              212 |        153 |                    204 |
+| 2016-17 |   934,584 |   66,329 |     868,255 |                0 |          0 |                      0 |
+
+Every current filter excludes the explicit No lines. Their answers remain in
+the source. The conflicting answers cannot establish which is correct.
+
+One correction to the historical GH #1140 account below. In GLSS7
+the 39 blank-screen lines with quantities all have months
+consumed. All 109 quantity cells have a unit. Only 108 have a price.
+One at calendar visit 2 lacks it. The sums are 285.00 in mixed units
+over all 109 and 1,009.05 in recorded currency over the 108 priced cells.
+
+The returned inputs omit =foodcd= in GLSS5–7. In these rounds 4,475,
+4,606 and 10,146 returned rows respectively have at least one other
+row with identical household key and returned answers. Each eligible
+household and source item pair was unique. Use the source item
+identifier when distinguishing those lines.
 
 **** 12B is a value per eating occasion, not a recall value (fixed 2026-09-11)
 
@@ -5811,8 +5843,8 @@ stack.  The first ruling was spelled =s8hq1 == 1=, which is what 1998-99
 (=== 1=), 2005-06 and 2012-13 (=== 'yes'=) do; red-team r2 measured that it
 also dropped 39 blank-screener rows carrying real consumption, and the
 ruling on GH #1140 (@ligon, 2026-10-19) fixed the gate at =!= 2=: drop only
-"No".  The sibling waves still drop their blank screeners; measuring them
-is GH #1145.  2016-17 was the only multi-visit round without any gate.
+"No". See the GH #1145 counts above for the other rounds. Before this
+change 2016-17 was the only valued multi-visit round without a gate.
 
 Census of =g7sec8h.dta= (934,584 rows), what the gate removes and keeps:
 
