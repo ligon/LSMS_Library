@@ -110,4 +110,41 @@ default served survey values:
   payments and provides opt-in conflict flags.
 
 ---
-### Phase 3 — verification (pending implementation)
+### Phase 3 — verification
+
+- `malawi_ihs5_price_review.flag_community_kg_quotes` — OK (§§2–5): pure,
+  non-mutating review helper using `crop_valuation._other_sellers` (one median
+  vote per `(com_ck00a, v)`), requiring `>= 10` other areas, flagging
+  `price_one_large_units` and `extreme_high_rate` while preserving original
+  `ckb`/`ckc` and leaving ordinary multi-unit and missing-basis quotes
+  unflagged.
+- `malawi_ihs5_price_review.review_community_prices_2019` — OK (§§2–5): reuses
+  `malawi._CK_PRICE_SOURCES['2019-20']`, `malawi._price_block`, and
+  `local_tools.get_dataframe`; leaves `malawi.py` and
+  `diagnostics.suspect_community_prices` untouched (zero cache hash movement).
+  Reproduces exact `#2634` counts on Malawi 2019-20 (`4,100` positive kg
+  readings; `4` `price_one_large_units` on codes `2`, `18`, `43` + `1`
+  `extreme_high_rate` maize quote at `13,150,150` MWK/kg vs `250` across `342`
+  other areas).
+- `malawi_ihs5_price_review.flag_food_unit_conflicts` — OK (§§2–5): pure,
+  non-mutating conflict-flagging helper comparing `hh_g03a/b` against
+  `hh_g04a/b` and `hh_g05` on equal-numeric-amount lines (`hh_g03a == hh_g04a > 0`),
+  computing item reference medians from agreeing lines only, distinguishing
+  rate-corroborated purchase conflicts from uncorroborated equal-amount
+  mismatches, and never flagging legitimate `quantity_consumed != quantity_purchased`
+  rows.
+- `malawi_ihs5_price_review.review_food_unit_conflicts_2019` — OK (§§2–5):
+  reads `Cross_Sectional/HH_MOD_G1.dta` (`cs-19-`) and `Panel/hh_mod_g1_19.dta`
+  (bare) via `local_tools.get_dataframe`; reproduces exact `#2635` counts
+  (`22,878` CS + `7,970` panel examined; `5` + `3` Gram-consumed/Kg-bought
+  conflicts, `0` reverse; `7` Tea `901` against `4,000` MWK/kg on `2,364`
+  agreeing lines + `1` Coffee `902` against `7,500` MWK/kg on `161` lines;
+  `5/8` within 2x if gram) and characterizes the sibling `Litre`/`Millilitre`
+  pair (`13,286` examined, `24` equal-amount mismatches, `17` rate-corroborated,
+  `7` uncorroborated).
+- `tests/test_gh2634_2635_malawi_ihs5_prices.py` — OK (§§1–5): covers synthetic
+  controls (swaps, extreme outliers, multi-unit/missing-basis CK quotes,
+  clear/reverse/uncorroborated G1 conflicts, legitimate `50 g` from `1 kg` and
+  consistent unit-conversion rows, empty/missing-column guards) and held-data
+  aggregate verification on Malawi 2019-20 with zero household/EA ID leakage
+  and clean offline skipping.
