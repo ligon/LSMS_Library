@@ -3739,6 +3739,9 @@ every wave.  A duplicate key is Trap 1's disease in a new coat: not a wrong
 answer that raises, but a plausible one chosen by file order, indistinguishable
 from a correct table.
 
+File order also mattered when the two Section 12 =FOODCD= tables
+shared a name.  See the GLSS1 and GLSS2 code lists below (GH #1082).
+
 *Which meaning occurs where* -- measured on the raw source variable of every
 wave (=slurm_logs/ghana_audit/u6_measure_731.py=, output =.out= alongside):
 
@@ -4109,9 +4112,30 @@ encoding artefact (2012-13 code 262's Aggregate read =Cooked Rice and Stew=
 followed by two mojibake =Ê= characters, a twin of code 254's clean label).
 
 /Correction, 2026-09-16./  "User-visible through =labels='Aggregate'="
-above overstated it: =Country._relabel_j= reads the COUNTRY table only, and
-the wave =Aggregate Label= columns are never consumed by the API.  They are
-configuration checked for spelling drift, not live aggregation rules.
+above overstated it.  =Country._relabel_j= uses the country table alone
+for this request.  The wave columns are checked for spelling drift.
+
+*** Comparing the historical wave groups with the published groups (GH #956, 2026-12-29)
+
+=Wave.categorical_mapping= exposes each wave's =Aggregate Label= and
+=tests/test_ghanalss_food_label_canonical.py= reads it.  To compare it
+with the published grouping, match each nonblank wave =Preferred Label=
+to its own year column in the country table.  Count each code row even
+when several share a name.
+In GLSS5–7 the 264 blank wave names are purchase codes with no food
+name, so never join on blanks.
+
+After the GLSS4 code corrections (#2376), all 968 named rows match one
+country row each.  On 409 rows the group strings differ, including 22
+blank wave targets.  Equal names alone cannot establish equal groups.
+In GLSS7 the wave gives both =Milk (fresh)= and =Milk (evaporated)= two
+targets each, their own name and =Milk=.  Both keep their own names in
+the country selection.  Taking the last wave row would hide the split.
+
+The reverse lookup can also have several answers.  In GLSS3 and GLSS4
+three wave names lead to =Guinea Corn/Sorghum=, then to =Millet/Sorghum=
+on the Aggregate axis.  The first step can create duplicate keys, which
+is why those two scripts call =ghanalss.reconcile_after_crosswalk=.
 
 *** The country =Aggregate Label= column (2026-09-17, supersedes PR #937)
 
@@ -4119,9 +4143,10 @@ configuration checked for spelling drift, not live aggregation rules.
 Label= for every one of its 215 Preferred Labels, so
 =Country('GhanaLSS').food_expenditures(labels='Aggregate')= resolves
 (215 -> 209 groups) and =Feature('food_expenditures')(['GhanaLSS'],
-labels='Aggregate')= no longer drops the country.  A blank cell would be a
-silent merge, not a partial feature (GH #925), which is why the column is
-complete and a singleton carries its own name.
+labels='Aggregate')= no longer drops the country.  The column is complete
+and a singleton carries its own name.  GH #925 fixed a silent merge
+on blank cells.  Today a missing target keeps the Preferred Label with
+a =LabelPassThroughWarning=, or raises in strict mode (GH #787).
 
 *Why this had to be done twice.*  PR #937 (2026-09-16) published the same
 column keyed on the =j= the API served that day -- the WAVE vocabulary,
@@ -4638,15 +4663,30 @@ rows change*, all =Nigeria -> Foreign Country=; the ten Ghanaian labels and
 their counts, the 6 NA, =Relationship= and the kinship columns are
 byte-identical.  1987-88 and 1988-89 now share one =Birthplace= vocabulary.
 
-** The two GLSS1/GLSS2 =categorical_mapping.org= files each name the other wave
+** GLSS1 and GLSS2 have two different =FOODCD= lists (GH #1082, 2026-12-29)
 
-=1987-88/_/categorical_mapping.org= line 1 says "...for *1988-89*";
-=1988-89/_/categorical_mapping.org= line 1 says "...for *1987-88*".  Harmless,
-but it is evidence the two are near-copies: =diff= is the header line, three
-=Refined= / =Regined oil= typos, and the =* Y01C= section, which exists only in
-1988-89.  Fix when either file is next touched.  /1988-89's header was fixed
-2026-09-02 (GH #692); 1987-88's still says "1988-89" -- fix when that file is
-next touched./
+=Y12A.DAT= (purchases) and =Y12B.DAT= (home production) both call the
+variable =FOODCD=.  See the household questionnaires, sections 12A and
+12B, PDF pp. 64–69.  In each wave =FOODCD_12A= lists 61 codes and
+=FOODCD_12B= lists 52.  All 52 occur in 12A, but six have different
+wording.  In particular, 360 in 12A is food eaten away from home.  In
+12B it is the residual item numbered 361 in 12A.
+
+Both lists previously had the same Org name.  A named read warned and
+returned 12A, while the wave dictionary silently kept 12B.  The scripts
+decode through =harmonize_food= columns =Code_12A= and =Code_12B= to
+=Preferred Label=.  This also explains the harmless text difference at
+GLSS2 code 330, “Regined oil” in the 12A list and “Refined oil” in
+=Label_12A=.  Both point to =Other Oils= by code.  All list entries and
+the raw variable name are preserved.
+
+** The two GLSS1/GLSS2 =categorical_mapping.org= files each named the other wave
+
+Each header once named the other wave.  The files were near-copies,
+differing only in the header, three =Refined= / =Regined oil= spellings
+and the =* Y01C= section found only in 1988-89.  The 1988-89 header was
+corrected on 2026-09-02 (GH #692) and the 1987-88 header on 2026-12-29
+(GH #1082).
 
 * Adjudication of the 11 =absent= coverage cells (2026-08-20)
 
