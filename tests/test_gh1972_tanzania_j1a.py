@@ -50,14 +50,18 @@ def _harmonize_food():
 # ---------------------------------------------------------------------------
 
 def test_every_raw_food_label_maps_to_one_preferred_label():
+    from lsms_library.countries.Tanzania._.tanzania import harmonized_food_labels
+
     hf = _harmonize_food()
-    raw_cols = [c for c in hf.columns if c not in ('Code', 'Preferred Label', 'FTC Label')]
-    assert '2020-21 J1A' in raw_cols
+    raw_cols = [c for c in hf.columns
+                if c not in ('Code', 'Preferred Label', 'FTC Label', 'Aggregate Label')]
+    assert set(raw_cols) == {'2008-15', '2019-20', '2020-21', '2020-21 J1A'}
     seen = {}
     for col in raw_cols:
         for raw, pref in zip(hf[col], hf['Preferred Label']):
             if isinstance(raw, str) and raw.strip():
                 assert seen.setdefault(raw.strip(), pref) == pref, (raw, seen[raw.strip()], pref)
+    assert harmonized_food_labels(str(ORG)) == seen
 
 
 def test_j1a_sub_items_have_labels_of_their_own():

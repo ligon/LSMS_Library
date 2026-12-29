@@ -379,7 +379,10 @@ def harmonized_food_labels(fn='../../_/categorical_mapping.org', name='harmonize
     # (j) label resolves to its canonical Preferred Label regardless of wave.
     from lsms_library.local_tools import df_from_orgfile
     hf = df_from_orgfile(fn, name=name)
-    wave_cols = [c for c in hf.columns if c not in ('Code', 'Preferred Label', 'FTC Label')]
+    # Aggregate buckets can intentionally repeat across distinct survey items.
+    # They are outputs, so never use one as a survey spelling (#2654).
+    wave_cols = [c for c in hf.columns
+                 if c not in ('Code', 'Preferred Label', 'FTC Label', 'Aggregate Label')]
     out = {}
     for col in wave_cols:
         for raw, pref in zip(hf[col], hf['Preferred Label']):

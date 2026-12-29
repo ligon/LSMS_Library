@@ -8091,3 +8091,24 @@ imputed in local currency on the affected acquisition lines.
     is a restriction for analysis only. Absence of an observed conflict
     offers no guarantee of correct physical assignment. The implications
     for harvests and plot yields are recorded in GH #2592.
+
+* Coverage of the two household food cards (GH #2654)
+
+At =60ea6d4430= the 125 =ecvma_food= rows and EHCVM =harmonize_food=
+rows used two vocabularies. The latter held 209 distinct Preferred names,
+and =food_acquired= served 227 across the four periods. Of the 49 served
+names outside =harmonize_food=, 48 come from =ecvma_food=. The last is
+the literal =166= recorded above under GH #833. Keep it opaque.
+=food_label_supplement= maps those 49 served names to Aggregate at
+output. The original dictionary has no source answer for them.
+
+The =Farines de manioc= name on the ECVMA card covers attiéké, gari and
+tapioca. The Preferred level already groups those products. Do not infer
+a pure flour series from its English or French gloss.
+
+Nine =plot_inputs= rows use =Petits pois=, the Preferred food name.
+The optional Aggregate column uses =Petit pois= as in Burkina Faso
+and Mali. Neither spelling occurs in Niger's =crop_production=.
+The nine records retain their values. There are 48 distinct input
+names under each grouping. =Petit pois secs= remains separate. See the
+[[file:../../../../docs/guide/isa-food-aggregate.md][ISA food guide]] for the input-only warning counts.

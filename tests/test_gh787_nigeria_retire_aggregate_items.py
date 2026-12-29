@@ -31,6 +31,10 @@ def test_repointed_nigeria_legacy_scripts_use_harmonize_food_aggregate_labels(
     try:
         sample_wide = pd.DataFrame(
             {
+                "Goat": [7.0],
+                "Mutton": [8.0],
+                "Bottled water": [1.0],
+                "Sachet water": [2.0],
                 "Rice--local": [2.0],
                 "Rice--imported": [3.0],
                 "Unground Ogbono": [1.5],
@@ -60,5 +64,10 @@ def test_repointed_nigeria_legacy_scripts_use_harmonize_food_aggregate_labels(
         assert "Ogbono" not in out.columns
         assert list(out["Unground Ogbono"]) == [1.5] * len(out)
         assert list(out["Ground Ogbono"]) == [0.5] * len(out)
-        assert list(out["Rice"]) == [5.0] * len(out)
-        assert list(out["Maize"]) == [10.0] * len(out)
+        assert not {"Rice", "Maize", "Goat", "Mutton", "Bottled water", "Sachet water"} & set(out)
+        assert list(out["Rice--local"]) == [2.0] * len(out)
+        assert list(out["Rice--imported"]) == [3.0] * len(out)
+        assert list(out["Maize (shelled, on the cob)"]) == [4.0] * len(out)
+        assert list(out["Maize (unshelled, on the cob)"]) == [6.0] * len(out)
+        assert list(out["Goat & mutton meat"]) == [15.0] * len(out)
+        assert list(out["Water"]) == [3.0] * len(out)
