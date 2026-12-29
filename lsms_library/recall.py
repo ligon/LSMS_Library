@@ -3,8 +3,8 @@
 ``food_expenditures`` returns a number whose reference period was, until this
 module, recorded nowhere.  Most of the corpus is **7 days asked once**; GhanaLSS
 delivers **30 days** of coverage (six 5-day asks), Burkina Faso 2014 **28** of
-spending (four quarterly 7-day passages) but **7** of quantity (only passage 1
-fields the quantity grid), Mali 2014-15 **14** (the module asked at both EACI
+spending (four quarterly 7-day passages) but **7** of quantity (only the first
+extract contains quantities), Mali 2014-15 **14** (the module asked at both EACI
 passages, summed), Guatemala and Panama **15**.  Pooling GhanaLSS with
 Ethiopia therefore compares a 30-day figure with a 7-day one, and nothing said
 so.  GH #851.
@@ -46,9 +46,9 @@ The four facts, and why each is separate
     does.
 ``within_wave_variation``
     The axis the window varies on *inside* one wave, when it does -- and no
-    single number, or per-column override, describes it.  Three live cells
-    carry one: GhanaLSS 1991-92 by stratum (urban 3-day x 10 asks, rural
-    2-day x 7) and Nigeria 2018Q3 / 2019Q1 by acquisition source ``s``.  Such
+    single number, or per-column override, describes it. GhanaLSS 1991-92
+    varies by stratum (urban 3-day x 10 asks, rural 2-day x 7). Nigeria
+    2018Q3, 2019Q1, 2023Q3 and 2024Q1 vary by acquisition source ``s``. Such
     a record carries the AXIS and leaves the numbers null -- filling either
     would be the error the record exists to flag.  (Phase I also flagged
     GhanaLSS 2005-06, Burkina Faso 2021-22, Guatemala and Panama; each was
@@ -57,8 +57,8 @@ The four facts, and why each is separate
     The evidence rung, and the reason this is not just a number.  Same ladder as
     :mod:`lsms_library.capability`, for the same reason: a weak source must not
     be laundered into a fact.  ``questionnaire`` > ``variable-label`` >
-    ``config-comment`` > ``filename`` > ``not-recorded``.  Only 8 of 34 stated
-    windows in this corpus are questionnaire-grade.
+    ``config-comment`` > ``filename`` > ``not-recorded``. See the current
+    distribution with ``ll.recall(recorded_only=True).basis.value_counts()``.
 
 ``ask_count_basis`` records the other thing @ligon asked to be legible: whether
 ``n_asks`` was **measured** from the delivered data or is the schedule's
@@ -395,9 +395,9 @@ class RecallRecord(dict):
                 f"{country} {wave}: basis='not-recorded' with "
                 f"recall_days={recall_days!r}.  'Nobody has looked' and "
                 f"'the window is N days' cannot both be true.")
-        # A per-column ask count (GH #851 r1: Burkina Faso 2014 asks
-        # Expenditure at four passages, Quantity at one) is a claim about
-        # the instrument, so it is held to the same standard as the numbers
+        # A per-column ask count (Burkina Faso 2014 supplies expenditure at
+        # four passages and quantity at one, GH #1148) describes delivered
+        # coverage, so it is held to the same standard as the numbers
         # it overrides -- and it overrides a count, so the count must exist.
         by_column = d["n_asks_by_column"]
         if by_column:
@@ -492,9 +492,10 @@ class RecallRecord(dict):
     def exposure_days(self, column: str) -> float | None:
         """``recall_days * n_asks_for(column)``, or None where either is unknown.
 
-        Burkina Faso 2014 is the case that needs it: four 7-day passages ask
-        for spending, only the first fields the quantity grid, so its
-        ``Expenditure`` covers 28 days and its ``Quantity`` 7.
+        Burkina Faso 2014 supplies spending for four seven-day passages.
+        The later printed forms also ask about quantities, but only the
+        first extract contains them. ``Expenditure`` covers 28 days and
+        ``Quantity`` covers 7.
         """
         n = self.n_asks_for(column)
         if self.recall_days is None or n is None:
@@ -646,7 +647,7 @@ def merge_attrs(frames) -> dict[str, dict[str, RecallRecord]]:
 # ``visit`` away, so a row's value covers every ask of its column in the
 # wave, ``recall_days * n_asks_for(column)`` (30 days for GLSS7's six
 # five-day asks; 28 for Burkina Faso 2014's spending over four 7-day
-# passages but 7 for its quantity, which only passage 1 asks; 14 for Mali
+# passages but 7 for its quantity, released only in passage 1; 14 for Mali
 # 2014-15's two summed passages; 7 for a single 7-day ask), and
 #
 #     value_in_period = value * PERIOD_DAYS[period] / exposure_days(column)

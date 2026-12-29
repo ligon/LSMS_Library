@@ -4324,6 +4324,11 @@ data still cover one seven-day ask.
 
 * 2026-11-25 -- GH #1148: printed EMC forms and retained food files differ
 
+The only locally held 2014 EMC questionnaire covers passage 1 (GH #1950).
+Section C on PDF p. 15 gives the seven-day window for C02 spending, the
+C03 consumption screen and C04 consumption from purchases. The passage
+count comes from the four separate food extracts.
+
 The official printed questionnaires for [[https://microdata.worldbank.org/index.php/catalog/2538/download/47101][passage 2 (PDF pp. 27-30)]],
 [[https://microdata.worldbank.org/index.php/catalog/2538/download/47102][passage 3 (pp. 6-9)]] and [[https://microdata.worldbank.org/index.php/catalog/2538/download/47103][passage 4 (pp. 6-9)]] include seven-day quantity and value
 questions for purchase, own production and gifts (C04-C06).

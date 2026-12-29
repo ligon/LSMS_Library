@@ -6,7 +6,7 @@
 #
 #   `basis` IS THE EVIDENCE RUNG, AND IT IS NOT DECORATION.
 #
-# Only 42 of the corpus's 67 stated windows are questionnaire-grade.  A
+# Only 57 of the corpus's 67 stated windows are questionnaire-grade.  A
 # `config-comment` rung means a maintainer asserted the number, not that an
 # instrument states it -- consumers are entitled to discount it, and a
 # `not-recorded` rung means nobody has looked, which is NOT the same as "no
@@ -20,14 +20,14 @@
 
 Recall:
   '2014':
-    basis: config-comment
+    basis: questionnaire
     ask_count_basis: measured
     recall_days: 7
     n_asks: 4
     n_asks_by_column:
       Quantity: 1
-    recall_verbatim: 'consommation des 7 derniers jours (per passage)'
-    evidence: 'lsms_library/build_transforms.py “def add_visit_level(” and “four quarterly passages, each with its own independent 7-day recall” (EMC). 2014/Documentation/Questionnaire_EMC_2014_Passage_1.pdf pp. 15–18, C04–C06. lsms_library/countries/Burkina_Faso/_/CONTENTS.org § 2026-11-03 -- DONE the held questionnaire answers both open questions (GH #864) — “C04. Quelles sont la quantité totale et la valeur” and “par le ménage au cours des 7 derniers jours”. _/CONTENTS.org § 2026-11-25 -- GH #1148: printed EMC forms and retained food files differ — “only passage 1 contains the six quantity and unit columns” (released files). See the passage 2–4 form links there for the printed C04–C06 grids.'
+    recall_verbatim: 'CONSOMMATION DU MENAGE DES 7 DERNIERS JOURS ... consommé [PRODUIT] au cours des 7 derniers jours ?'
+    evidence: '2014/Documentation/Questionnaire_EMC_2014_Passage_1.pdf p. 15, Section C, C02 spending, C03 consumption screen, C04 purchases consumed. Only the passage 1 questionnaire is held locally. lsms_library/build_transforms.py “def add_visit_level(” and “four quarterly passages, each with its own independent 7-day recall” (EMC). lsms_library/countries/Burkina_Faso/_/CONTENTS.org § 2026-11-03 -- DONE the held questionnaire answers both open questions (GH #864) — “C04. Quelles sont la quantité totale et la valeur” and “par le ménage au cours des 7 derniers jours”. _/CONTENTS.org § 2026-11-25 -- GH #1148: printed EMC forms and retained food files differ — “only passage 1 contains the six quantity and unit columns” (released files). See the passage 2–4 form links there for the printed C04–C06 grids.'
     notes: 'non-food module ran in only 3 of 4 passages (21d)'
     n_items_delivered: 55
   '2018-19':

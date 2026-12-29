@@ -6,7 +6,7 @@
 #
 #   `basis` IS THE EVIDENCE RUNG, AND IT IS NOT DECORATION.
 #
-# Only 42 of the corpus's 67 stated windows are questionnaire-grade.  A
+# Only 57 of the corpus's 67 stated windows are questionnaire-grade.  A
 # `config-comment` rung means a maintainer asserted the number, not that an
 # instrument states it -- consumers are entitled to discount it, and a
 # `not-recorded` rung means nobody has looked, which is NOT the same as "no
@@ -20,67 +20,67 @@
 
 Recall:
   '2010Q3':
-    basis: config-comment
+    basis: questionnaire
     ask_count_basis: declared
     recall_days: 7
     n_asks: 1
-    recall_verbatim: 'total 7-day consumption of each item'
-    evidence: 'lsms_library/countries/Nigeria/_/CONTENTS.org § food_acquired acquisition sources (GH #591) — “total 7-day consumption of each item”. See the W1 PP form 2010-11/Documentation/Panel_Household_Questionnaire_FINAL.pdf pp. 33–38, Section 7B Q2a–b total, Q3–4 purchases, Q5–6 own production and gifts.'
+    recall_verbatim: 'How much in total did your household consume of this [ITEM] in the past 7 days?'
+    evidence: '2010-11/Documentation/Panel_Household_Questionnaire_FINAL.pdf p. 33, Section 7B Q1 household consumption screen, Q2a–b total, Q3–4 purchases, Q5–6 own production and gifts. lsms_library/countries/Nigeria/_/CONTENTS.org § food_acquired acquisition sources (GH #591) — “total 7-day consumption of each item”.'
     n_items_delivered: 90
   '2011Q1':
-    basis: config-comment
+    basis: questionnaire
     ask_count_basis: declared
     recall_days: 7
     n_asks: 1
-    recall_verbatim: 'total 7-day consumption of each item'
-    evidence: 'lsms_library/countries/Nigeria/_/CONTENTS.org § food_acquired acquisition sources (GH #591) — “total 7-day consumption of each item”. See the W1 PH form 2010-11/Documentation/GHS_PANEL_HOUSEHOLD_POST_HARVEST_FINAL.pdf pp. 57–62, Section 10B Q2a–b total, Q3–4 purchases, Q5–6 own production and gifts.'
+    recall_verbatim: 'How much in total did your household consume of this [ITEM] in the past 7 days?'
+    evidence: '2010-11/Documentation/GHS_PANEL_HOUSEHOLD_POST_HARVEST_FINAL.pdf p. 57, Section 10B Q1 household consumption screen, Q2a–b total, Q3–4 purchases, Q5–6 own production and gifts. lsms_library/countries/Nigeria/_/CONTENTS.org § food_acquired acquisition sources (GH #591) — “total 7-day consumption of each item”.'
     n_items_delivered: 90
   '2012Q3':
-    basis: config-comment
+    basis: questionnaire
     ask_count_basis: declared
     recall_days: 7
     n_asks: 1
-    recall_verbatim: 'total 7-day consumption of each item'
-    evidence: 'lsms_library/countries/Nigeria/_/CONTENTS.org § food_acquired acquisition sources (GH #591) — “total 7-day consumption of each item”. See the W2 PP form 2012-13/Documentation/GHS_Panel_PP_Household.pdf from p. 56, Section 7B Q2a–b total, Q3–4 purchases, Q5 consumed from purchases, Q6–7 own production and gifts.'
+    recall_verbatim: 'How much in total did your household consume of this [ITEM] in the past 7 days?'
+    evidence: '2012-13/Documentation/GHS_Panel_PP_Household.pdf p. 56, Section 7B Q1 household consumption screen, Q2a–b total, Q3–4 purchases, Q5 consumed from purchases, Q6–7 own production and gifts. lsms_library/countries/Nigeria/_/CONTENTS.org § food_acquired acquisition sources (GH #591) — “total 7-day consumption of each item”.'
     n_items_delivered: 96
   '2013Q1':
-    basis: config-comment
+    basis: questionnaire
     ask_count_basis: declared
     recall_days: 7
     n_asks: 1
-    recall_verbatim: 'total 7-day consumption of each item'
-    evidence: 'lsms_library/countries/Nigeria/_/CONTENTS.org § food_acquired acquisition sources (GH #591) — “total 7-day consumption of each item”. See the W2 PH form 2012-13/Documentation/W2_PH_HH_Questionnaire.pdf from p. 62, Section 10B Q2a–b total, Q3–4 purchases, Q5 consumed from purchases, Q6–7 own production and gifts.'
+    recall_verbatim: 'How much in total did your household consume of this [ITEM] in the past 7 days?'
+    evidence: '2012-13/Documentation/W2_PH_HH_Questionnaire.pdf p. 62, Section 10B Q1 household consumption screen, Q2a–b total, Q3–4 purchases, Q5 consumed from purchases, Q6–7 own production and gifts. lsms_library/countries/Nigeria/_/CONTENTS.org § food_acquired acquisition sources (GH #591) — “total 7-day consumption of each item”.'
     n_items_delivered: 104
   '2015Q3':
-    basis: config-comment
+    basis: questionnaire
     ask_count_basis: declared
     recall_days: 7
     n_asks: 1
-    recall_verbatim: 'total 7-day consumption of each item'
-    evidence: 'lsms_library/countries/Nigeria/_/CONTENTS.org § food_acquired acquisition sources (GH #591) — “total 7-day consumption of each item”. See the W3 PP form 2015-16/Documentation/PP_W3_Household_Quest.pdf pp. 32–38, Section 7B Q2a–b total, Q3–4 purchases, Q5 consumed from purchases, Q6–7 own production and gifts.'
+    recall_verbatim: 'How much in total did your household consume of this [ITEM] in the past 7 days?'
+    evidence: '2015-16/Documentation/PP_W3_Household_Quest.pdf p. 32, Section 7B Q1 household consumption screen, Q2a–b total, Q3–4 purchases, Q5 consumed from purchases, Q6–7 own production and gifts. lsms_library/countries/Nigeria/_/CONTENTS.org § food_acquired acquisition sources (GH #591) — “total 7-day consumption of each item”.'
     n_items_delivered: 116
   '2016Q1':
-    basis: config-comment
+    basis: questionnaire
     ask_count_basis: declared
     recall_days: 7
     n_asks: 1
-    recall_verbatim: 'total 7-day consumption of each item'
-    evidence: 'lsms_library/countries/Nigeria/_/CONTENTS.org § food_acquired acquisition sources (GH #591) — “total 7-day consumption of each item”. See the W3 PH form 2015-16/Documentation/PH_W3_Household_Quest.pdf pp. 47–52, Section 10B Q2a–b total, Q3–4 purchases, Q5 consumed from purchases, Q6–7 own production and gifts.'
+    recall_verbatim: 'How much in total did your household consume of this [ITEM] in the past 7 days?'
+    evidence: '2015-16/Documentation/PH_W3_Household_Quest.pdf p. 47, Section 10B Q1 household consumption screen, Q2a–b total, Q3–4 purchases, Q5 consumed from purchases, Q6–7 own production and gifts. lsms_library/countries/Nigeria/_/CONTENTS.org § food_acquired acquisition sources (GH #591) — “total 7-day consumption of each item”.'
     n_items_delivered: 116
   '2018Q3':
-    basis: config-comment
+    basis: questionnaire
     ask_count_basis: unknown
     within_wave_variation: by-s
-    recall_verbatim: '7-day consumption (produced/inkind); MOST RECENT purchase within 30 days (purchase block)'
-    evidence: 'lsms_library/countries/Nigeria/_/CONTENTS.org § Reference-period caveat --- W4 (2018Q3 / 2019Q1) — “most recent purchase within the last 30 days” and “30-day purchase event while =produced= / =inkind= are 7-day consumption”. See the W4 PP form 2018-19/Documentation/pp_w4_household_quest.pdf pp. 28–34, Section 7B Q2 total, Q6–7 own production and gifts, Q8 purchase screen, Q9–10 most recent purchase.'
+    recall_verbatim: 'In total, how much [ITEM] did your household consume in the past 7 days? ... Did your household purchase any [ITEM] in the past 30 days? ... How much [ITEM] did the household purchase in the most recent purchase?'
+    evidence: '2018-19/Documentation/pp_w4_household_quest.pdf p. 28, Section 7B Q2 total consumed, Q5–7 sources of seven-day consumption, Q8 purchase screen, Q9–10 quantity and cost of the most recent purchase. lsms_library/countries/Nigeria/_/CONTENTS.org § Reference-period caveat --- W4 (2018Q3 / 2019Q1) — “most recent purchase within the last 30 days” and “30-day purchase event while =produced= / =inkind= are 7-day consumption”.'
     notes: 'Quantity summed across s is not a 7-day total for W4'
     n_items_delivered: 110
   '2019Q1':
-    basis: config-comment
+    basis: questionnaire
     ask_count_basis: unknown
     within_wave_variation: by-s
-    recall_verbatim: '7-day consumption (produced/inkind); MOST RECENT purchase within 30 days (purchase block)'
-    evidence: 'lsms_library/countries/Nigeria/_/CONTENTS.org § Reference-period caveat --- W4 (2018Q3 / 2019Q1) — “most recent purchase within the last 30 days” and “30-day purchase event while =produced= / =inkind= are 7-day consumption”. See the W4 PH form 2018-19/Documentation/ph_w4_household_quest.pdf pp. 45–51, Section 10B Q2 total, Q6–7 own production and gifts, Q8 purchase screen, Q9–10 most recent purchase.'
+    recall_verbatim: 'In total, how much [ITEM] did your household consume in the past 7 days? ... Did your household purchase any [ITEM] in the past 30 days? ... How much (quantity) [ITEM] did your household purchase in the most recent purchase?'
+    evidence: '2018-19/Documentation/ph_w4_household_quest.pdf p. 45, Section 10B Q2 total consumed, Q5–7 sources of seven-day consumption, Q8 purchase screen, Q9–10 quantity and cost of the most recent purchase. lsms_library/countries/Nigeria/_/CONTENTS.org § Reference-period caveat --- W4 (2018Q3 / 2019Q1) — “most recent purchase within the last 30 days” and “30-day purchase event while =produced= / =inkind= are 7-day consumption”.'
     notes: 'Quantity summed across s is not a 7-day total for W4'
     n_items_delivered: 110
   '2023Q3':
