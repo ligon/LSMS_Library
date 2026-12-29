@@ -59,3 +59,17 @@ overlap checks belong to the independent replay.
 
 A different basis is a hypothesis. Any served change requires separate
 authority and evidence. The comparison supplies neither.
+
+## Phase 3 — verification
+
+- OK (§§1, 2) — `diagnostics.suspect_community_prices` imports its private
+  module only on invocation. Unsupported pairs fail before any read.
+- OK (§§2–4) — `_read`, `_ethiopia`, `_malawi`, `_tanzania` and
+  `_readings` retain file and source keys, raw quantity text and bills.
+  Tests cover both CK components, exact gates and the village price basis.
+- OK (§§3–5) — `_linked`, `_compare` and `review` distinguish native
+  markets from linked clusters. Synthetic checks cover duplicates,
+  disjoint waves, other-market counts and inclusive boundaries.
+  The independent source replay at the base agrees on the reported
+  market comparisons. The Malawi supporting household count needs
+  separate reconciliation and does not select market rows.
