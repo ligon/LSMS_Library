@@ -20,7 +20,8 @@ def test_format_clusters_before_concatenating_numeric_waves():
         pd.Series([3., float("nan")]).map(module["v"]),
         pd.Series(["001", "10.0"]).map(module["v"]),
     ], ignore_index=True)
-    assert keys.tolist() == ["1", "2", "10", "3", None, "001", "10"]
+    assert pd.isna(keys.iloc[4])
+    assert keys.dropna().tolist() == ["1", "2", "10", "3", "001", "10"]
 
 
 @pytest.mark.parametrize("fallback", [False, True])
@@ -89,7 +90,12 @@ def test_rural_cluster_and_household_markets_agree_where_linked():
     assert set(clusters.index.unique("m")) == {"Rural", "Urban"}
     assert clusters.index.get_level_values("m").tolist() == clusters.Rural.tolist()
     labels = clusters.reset_index().set_index(["t", "v"]).m
-    sample = ll.Country(NAME).sample(market="Rural").reset_index()
+    # A market request replaces v with m. Recover v on the household key.
+    country = ll.Country(NAME)
+    markets = country.sample(market="Rural").reset_index()
+    sample = markets.merge(country.sample().reset_index()[["t", "i", "v"]],
+                           on=["t", "i"], validate="one_to_one")
+    assert len(sample) == len(markets) == 12523
     joined = sample.join(labels.rename("settlement"), on=["t", "v"], validate="many_to_one")
     missing = joined.settlement.isna()
     assert missing.sum() == 54 and joined.loc[missing, "t"].eq("2007").all()
