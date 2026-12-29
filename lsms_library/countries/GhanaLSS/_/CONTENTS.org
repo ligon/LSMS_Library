@@ -5559,6 +5559,26 @@ the last unwired money in Section 9.
 
 ** The =Farm-level= convention: mark the axis a survey does not resolve
 
+*** 2026-12-29 — Separate plot and crop markers in =plot_inputs= (GH #1119)
+
+This supersedes the =j= spellings and pending migration below, including
+the Q43–44 example.  In 1987-88 and 1988-89, =plot_id='Farm-level'= on
+every row because Section 9 has no plot roster.  Only the six household
+expense categories in =Y09D3B.DAT= (Q43–44, =CRLABOT1= through =CRLABOT6=)
+use =j='(not crop-specific)'=.  The earlier “STILL UNWIRED” entry predates
+their inclusion in =ca35289b5=.  The scripts retain positive cells from
+that list.  The other seven files (=Y09D1A= through =Y09D3A=) each name a
+crop, even for Transport, Containers and Storage.  A missing quantity or
+unit therefore cannot identify household expenses.
+
+The native key is =(t, i, plot_id, input, j)=.  Each expense category
+appears in only one of these two branches, so the marker change cannot
+combine a household expense with a crop row in the duplicate reduction.
+The recall period is twelve months.  The input key records the survey
+wave, and interview dates cannot date the expense within that period.
+
+*** Historical convention (2026-09-16)
+
 Established here (@ligon, 2026-09-16) and expected to recur: surveys record
 farm quantities at four different grains, and *none is better or worse in
 general* -- which you want depends on the application.
