@@ -23,7 +23,9 @@ G denotes `countries/GhanaLSS`.
 | source_access.py:321–399, local_tools.py:2419,2923 | Tracked inventory, native and decoded reads | Reuse, see tests/test_source_access.py in the repository |
 | missing_codes.py:322,415,900,1251, G/_/missing_codes.yml:22–31 | Exact file, variable and code scope | tests/test_gh2161_census_code_values.py:133–136 covers GLSS4's 999. Check GLSS7 separately |
 | country.py:3165,3294–3353,5017–5062,6758, feature.py:1695–1719 | Wave hook, all-wave sample lookup, Country screen, Feature forwarding | Check keys, joined clusters, values and coverage independently |
+| G/1987-88/_/mapping.py:157–187, G/1988-89/_/mapping.py:151–181 | Each sample cover uses three further sources to recover clusters (#1008) | Include the extra sources and companion dictionaries in the private replay |
 | quantity_audit.py:511–542,642–688,1340–1398,2615 | Positive reference distribution, both tails, read-time reports | Reuse, see ledger 1518-plot-area-screen.md and tests/test_gh1493_near_zero_screen.py |
+| transformations.py:10341–10475 | `farm_size` sums strictly positive hectares. `nb_plots` counts distinct farms without requiring area | Compare both with independent reductions, see tests/test_gh2277_farm_size_units.py |
 
 ## §3 Definitions
 
@@ -42,6 +44,8 @@ GLSS7 fielded jointly with an Agriculture Module, and visit schedule.
 * Check a farm within its household. A household total can include more
   than one farm. A crop may share land with another crop. Track unmatched,
   mixed-unit, missing and ambiguous cases before comparing totals.
+  A sum of reported positive areas can be partial. A household with no
+  positive area has no `Farm_size` row and can still have a plot count.
 * Separate Q7 money, shorter codes and identifiers. Repeated consumption
   recalls do not by themselves repeat Q4. Use only held sources through
   sanctioned readers. Release aggregate diagnostics only.
@@ -62,4 +66,19 @@ alone cannot decide this. Any change needs separate evidence and a ruling.
 
 ### Phase 3 — verification
 
-Pending the scoped tests and review.
+* `test_the_earlier_area_decision_is_file_specific` — OK (§§2, 4).
+  Compare the same variable on two distinct GhanaLSS file paths. GLSS4
+  decodes only its designated code. GLSS7 preserves the synthetic series.
+* `farms` and `test_glss7_warns_without_changing_farm_sizes_or_keys` —
+  OK (§§2–5). Artificial labelled Stata files supply a single wave.
+  The library reads its real YAML, joins clusters and preserves the keys,
+  native units, tenure and area. The explicit screen agrees with the
+  automatic reports on Country and Feature. Wave alone files no report.
+  The two reductions agree with separate arithmetic on the inputs.
+* G/_/CONTENTS.org, “Scope of the later missing-code ruling” — OK
+  (§§3–6). Separates the surveyed farm from crop rows, the GLSS4 decode
+  from GLSS7 and the fourth visit from repeated recalls.
+* Focused synthetic selection including the two new tests passed (21,
+  no skips). The held-source and instrument checks await the authorized
+  private reader. The historical issue counts were never test oracles.
+  No library code, data rule or producer classification changed.
