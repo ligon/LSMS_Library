@@ -203,7 +203,36 @@ def test_marked_dictionary_names_must_be_distinct_under_case_matching(tmp_path):
         lt.get_dataframe(path)
 
 
-def test_marked_dictionary_quotes_are_only_examined_on_the_header(sources):
+@pytest.mark.parametrize('header', [
+    b'"CLUST","POPUL"', codecs.BOM_UTF8 + b'CLUST,POPUL', b'CLUST,POPUL',
+])
+@pytest.mark.parametrize('payload', [
+    b'41,42,43',                 # pandas can silently turn 41 into the index
+    b'41,42,43,44\n45,46,47,48',
+    b'41',                       # missing field, no delimiter
+    b'""',                       # quoted empty value is not a blank line
+    b'41,"42,43",44',            # quoted comma is part of the second field
+    b'41,42\n' * 51 + b'43,44,45',
+    b'41,42\n' * 51 + b'43',
+    b'41,"42\n43',               # final marker cannot complete a quoted field
+])
+def test_marker_cannot_shift_or_pad_dictionary_fields(tmp_path, header, payload):
+    path = tmp_path / 'pairs.DAT'
+    path.with_suffix('.DCT').write_bytes(_DCT)
+    path.write_bytes(header + b'\n' + payload + b'\n\x1a')
+    with pytest.raises(lt.DatLayoutError):
+        lt.get_dataframe(path)
+
+
+def test_marker_preserves_explicit_blank_fields_and_blank_lines(tmp_path):
+    path = tmp_path / 'pairs.DAT'
+    path.with_suffix('.DCT').write_bytes(_DCT)
+    path.write_bytes(b'\r\n"CLUST","POPUL"\r\n \t\r\n41,\r\n,43\r\n\x1a')
+    expected = pd.DataFrame({'CLUST': [41.0, None], 'POPUL': [None, 43.0]})
+    pd.testing.assert_frame_equal(lt.get_dataframe(path), expected)
+
+
+def test_marked_dictionary_preserves_quoted_fields(sources):
     raw = (codecs.BOM_UTF8 + b'"clust","popul"\n'
            b'1,"several, words"\n2,"first\nsecond"\n3,"a ""quote"""\n\x1a')
     sources.sidecar('2019/Data/Pairs.DAT', raw)

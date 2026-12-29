@@ -1782,6 +1782,25 @@ def _read_dat_with_dct(raw: bytes, names: list[str],
     lines = [ln for ln in text.splitlines() if ln.strip()][:sample]
     layout = _detect_dat_layout(lines, names, colspecs, dos_eof=dos_eof)
 
+    if dos_eof and layout in ('csv-header', 'csv-noheader'):
+        # After removing SUB we may recognize a CSV that previously failed
+        # layout detection. pandas can turn extra fields into an implicit
+        # index or pad a short row. Check every logical record, including
+        # those beyond the sample, before allowing that new interpretation.
+        records = io.StringIO(text, newline='')
+        start = 0
+        try:
+            for row in csv.reader(records, strict=True):
+                end = records.tell()
+                # A quoted empty value is a field. Only actual blank lines
+                # can be skipped, as in pandas' default CSV reader.
+                if len(row) != len(names) and text[start:end].strip(' \t\r\n'):
+                    raise DatLayoutError(
+                        f"{fn}: CSV record width differs from its .DCT")
+                start = end
+        except csv.Error:
+            raise DatLayoutError(f"{fn}: malformed CSV record in .DAT") from None
+
     # ``low_memory=False`` is not an optimisation here, it is a correctness
     # requirement.  Chunked type inference assigns dtypes per chunk, so a
     # large ``.DAT`` could come back as an *object* column mixing ``int``

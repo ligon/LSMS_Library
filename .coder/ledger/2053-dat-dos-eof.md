@@ -120,3 +120,18 @@ question remain separate.
   wave hashes changed, with 30 unavailable in both runs. Framework
   imports changed for 23 countries out of 38. No exclusion changed.
   These counts describe possible rebuilds on use.
+
+### Record width after marker removal
+
+A reviewer supplied an extra-field record under a quoted two-column
+dictionary header. The BOM variant had the same problem. The previous
+candidate let pandas consume the first value as an index. A short row
+could also acquire a padded field. Neither interpretation is warranted.
+
+For CSV with a dictionary and a removed end marker, check every logical
+record against the dictionary before conversion. The check covers rows
+past the layout sample and respects quotes, commas and embedded newlines.
+An explicit empty field retains its place. Skip actual blank lines.
+The unmarked, fixed-width and dictionary-free paths retain their prior
+width rules. All 24 malformed examples failed the regression test on the
+previous candidate. All 112 marker checks passed with the width check.
