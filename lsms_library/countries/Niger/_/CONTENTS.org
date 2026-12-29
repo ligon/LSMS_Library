@@ -489,8 +489,8 @@ the outcome per household in =EXTENSION=: 0 = found in place (3,478
 households), 1 = the whole household found after moving (77), 2 = a
 SPLIT-OFF, members who left the 2011 household and were interviewed as
 a household of their own (62).  So a =(GRAPPE, MENAGE)= is NOT a
-household: 3,617 households share 3,558 pairs, and 59 of them have
-their (GRAPPE, MENAGE) in common with another.  A pair carries the
+household. The 3,617 households have 3,558 distinct pairs. Of these
+pairs, 59 occur twice and identify 118 households. A pair carries the
 extension sets ={0}= 3,421, ={1}= 75, ={0, 2}= 57, ={1, 2}= 2, ={2}=
 3 -- never ={0, 1}=.
 
@@ -629,6 +629,43 @@ The two wave hooks preserve =Non= (2) as false and map =Refus= (99) and
 answer and therefore have no score or country row. Of the 1,718 and 1,879
 zero scores respectively, 31 and 73 come from partial batteries. These
 counts cover the two EHCVM rounds only.
+
+* 2014-15 household and design geography (GH #2626)
+
+Where was the household interviewed, and where was its original grappe?
+These can differ after tracking. The first cover =ECVMA2_MS00P1.dta=
+reports the household's region and department in =MS00Q10= and =MS00Q11=.
+The sample joins them to the welfare file on the full
+=(GRAPPE, MENAGE, EXTENSION)= key before the panel walk. All 3,617
+households have a unique match. The two files need not be in the same
+order. Weights and settlement type still come from the welfare file.
+
+Use =market="Region"= or =market="District"= on household tables for
+the first visit. Use =sample().v= joined to =cluster_features()= on
+=(t, v)= for the sampling geography. Both options retain their original
+answers. The presence of =Region= and =District= on the sample is
+specific to this survey. On pooled reads the other waves have blanks
+in these fields and still use the cluster for household markets.
+
+| 2014-15 comparison                   | Region | District |
+|--------------------------------------+--------+----------|
+| Household labels                     |      8 |       36 |
+| Design cluster labels                |      8 |       35 |
+| Households differing from cluster    |      2 |        4 |
+| Roster rows in those households      |      6 |       16 |
+
+The four department differences concern one whole-household mover
+and three split-offs. The two different regions occur within this
+group. Projecting the answers to 270 clusters still warns about 42
+excess rows across four groups. That count includes the households
+whose answers agree with the selected cluster row.
+
+None of the four households appears on the second cover. Of the 2,110
+matched nonblank departments on that cover, 33 differ from the first
+visit. We retain the first-visit definition throughout the survey.
+Neither cover identifies where a purchase occurred. District or
+region prices that use =cluster_features= continue to follow the
+sampling geography.
 
 * 2014-15 roster age is top-coded at 95 (GH #2073, 2026-12-16)
 

@@ -33,6 +33,9 @@ Data Scheme:
     panel_weight: float
     strata: str
     Rural: str
+    # ECVMA-II first-visit household answers. Other waves use cluster labels.
+    Region: {type: str, optional: true}
+    District: {type: str, optional: true}
 
   # GH #2212: the producer's household consumption aggregates (ehcvm_welfare),
   # served long by lsms_library.consumption.ehcvm_welfare; vocabularies and

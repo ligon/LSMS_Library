@@ -5,8 +5,9 @@ Wave: 2014-15
 # (GRAPPE, MENAGE, EXTENSION): EXTENSION 0 = the 2011 household, found in
 # place; 1 = the whole household, found after moving; 2 = a SPLIT-OFF --
 # members who left the 2011 household and were interviewed as a new one.
-# 59 of the 3,617 households share their (GRAPPE, MENAGE) with another, so
-# every `i:` below carries all three columns; niger.i renders them as
+# Of 3,558 (GRAPPE, MENAGE) pairs, 59 occur twice, so 118 of the 3,617
+# households need EXTENSION to distinguish them. Every `i:` below carries
+# all three columns. niger.i renders them as
 # grappe + '0' + menage(2 digits) + extension, e.g. (2, 1, 2) -> '20012'.
 # Every 2014-15 source file carries EXTENSION (checked file by file).
 
@@ -18,25 +19,37 @@ sample:
         - df_welfare
         - df_strate
     df_welfare:
-        file: NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2014welfare_T1c.dta
+        # GH #2626. Pair households before joining strata by grappe.
+        # A marker uses every required field so an absent column cannot
+        # pass for a blank answer under the multi-file reader's missing_ok.
+        # Both files supply the same three-part household key.
+        file:
+            - NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2014welfare_T1c.dta:
+                welfare_grappe: [GRAPPE, hhweight, {mapping: _sample_source}]
+                raw_extension: EXTENSION
+                weight: hhweight
+                panel_weight: hhweight
+                Rural:
+                    - urbrur
+                    - mapping:
+                        Rural: Rural
+                        rural: Rural
+                        RURAL: Rural
+                        Urbain: Urban
+                        urbain: Urban
+                        URBAIN: Urban
+            - NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_MS00P1.dta:
+                cover_grappe: [GRAPPE, MS00Q10, MS00Q11, {mapping: _sample_source}]
+                raw_extension: EXTENSION
+                Region: MS00Q10
+                District: MS00Q11
         idxvars:
             v: GRAPPE
             i:
                 - GRAPPE
                 - MENAGE
                 - EXTENSION
-        myvars:
-            weight: hhweight
-            panel_weight: hhweight
-            Rural:
-                - urbrur
-                - mapping:
-                    Rural: Rural
-                    rural: Rural
-                    RURAL: Rural
-                    Urbain: Urban
-                    urbain: Urban
-                    URBAIN: Urban
+        myvars: {}
     df_strate:
         file: NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2014_P1P2_Conso.dta
         idxvars:
