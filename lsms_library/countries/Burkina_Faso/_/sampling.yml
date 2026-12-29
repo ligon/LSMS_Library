@@ -10,8 +10,8 @@
 # {wave-scoped, redefined, mixed} makes a `Country('Burkina_Faso')` frame that
 # carries `v` across that boundary warn (`ClusterIdentityWarning`); nothing is
 # ever dropped or rewritten.  The first wave (2014) has no preceding wave, so
-# its entry has `served_strata:` and `location:` only.  Vocabulary and field
-# names: see sampling.py.
+# its entry has `served_strata:`, `location:` and `geography:`. See sampling.py
+# for vocabulary and field names.
 #
 # The idiosyncrasy (GH #1243): `v` is a SAMPLE SERIAL in every wave, not a
 # frame code.  2014 (EMC) numbers its 900 ZD 1-900 (`zd`, called `grappe` in
@@ -39,6 +39,46 @@ Sampling:
   # exactly this case; 2014 is that value's first record.
 
   '2014':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative région of the EMC zone de dénombrement (ZD).
+            The first-passage housing records agree within each ZD.
+          source: 2014/Data/emc2014_p1_logement_27022015.dta, region by zd
+          parents: []
+          comparability: first
+          note: >-
+            The Region table standardises punctuation, case and spelling.
+            The sample's recorded stratum also distinguishes milieu.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2014/_/data_info.yml cluster_features.df_main,
+            _/categorical_mapping.org Region and _/CONTENTS.org on
+            the EMC universe (Report.pdf §1.2.1) and ZD agreement (#1060).
+        District:
+          coverage: complete
+          level: province
+          meaning: >-
+            Province of the EMC ZD, taken from first-passage household
+            reports. A unique mode resolves disagreements. Ties go to
+            the most complete row, then input order.
+          source: 2014/Data/emc2014_p1_logement_27022015.dta, province by zd
+          parents: []
+          comparability: first
+          note: >-
+            The District table gives each province a distinct preferred
+            name. Only resolved disagreements carry the modal-province
+            derivation. The source supplies no independent ZD assignment.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2014/_/data_info.yml cluster_features.df_main and
+            2014/_/mapping.py derive_zd_modal_province. See _/CONTENTS.org
+            on the ZD mode (#1060) and province names (#1059).
     location:
       linkage: absent
       source_type: derived-from-data
@@ -66,6 +106,46 @@ Sampling:
         design.
 
   '2018-19':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative région of the grappe on the EHCVM household
+            cover, using this edition's value labels.
+          source: 2018-19/Data/s00_me_bfa2018.dta, s00q01 by grappe
+          parents: []
+          comparability: same-definition
+          note: >-
+            The Region table reconciles spelling and hyphenation with
+            EMC. The surveys drew clusters independently and reused
+            serials. A matching serial cannot link the draws.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml cluster_features.df_main,
+            _/categorical_mapping.org Region and _/CONTENTS.org on
+            regional labels (#811) and the EMC boundary (#1243).
+        District:
+          coverage: complete
+          level: province
+          meaning: >-
+            Province of the grappe on the EHCVM household cover. The
+            province names identify distinct groups within this wave.
+          source: 2018-19/Data/s00_me_bfa2018.dta, s00q02 by grappe
+          parents: []
+          comparability: same-definition
+          note: >-
+            The cover supplies the province directly. The EMC modal
+            rule applied only in 2014. The District table reconciles
+            case, accents and spelling across the surveys.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml cluster_features.df_main,
+            _/categorical_mapping.org District and _/CONTENTS.org on
+            province spellings (#1059) and the EMC comparison (#1060).
     location:
       linkage: same-wave
       source_wave: '2018-19'
@@ -139,6 +219,52 @@ Sampling:
         locator: '2026-10-23 cluster_id_note; Burkina_Faso/_/panel_ids.py; CONTENTS.org "v across wave boundaries" and the later GH #1244 EMC_ namespace checkpoint; historical review f1cf7d06f'
 
   '2021-22':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Administrative région of the grappe from its own EHCVM
+            panel or cross-section household cover.
+          source: >-
+            2021-22/Data/Panel/s00_me_bfa2021.dta and
+            2021-22/Data/Cross_Section/s00_me_bfa2021.dta, s00q01 by
+            grappe in each
+          parents: []
+          comparability: same-definition
+          note: >-
+            The regional codes were reassigned since 2018-19. Read each
+            release's labels with the Region spelling table. Revisited
+            clusters retain their regions. The cross-section is a new draw.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2021-22/_/data_info.yml cluster_features.df_main and
+            _/CONTENTS.org “Labels, never codes” (#812) and the
+            cross-section cover check (#1276). See _/categorical_mapping.org Region.
+        District:
+          coverage: complete
+          level: province
+          meaning: >-
+            Province of the grappe from its own EHCVM panel or cross-section
+            household cover. The preferred province names are distinct.
+          source: >-
+            2021-22/Data/Panel/s00_me_bfa2021.dta and
+            2021-22/Data/Cross_Section/s00_me_bfa2021.dta, s00q02 by
+            grappe in each
+          parents: []
+          comparability: same-definition
+          note: >-
+            Some revisited clusters change province even after spelling
+            reconciliation. Kompienga drops out of the observed labels.
+            The borrowed panel coordinates do not supply the province.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2021-22/_/data_info.yml cluster_features.df_main,
+            _/categorical_mapping.org District and _/CONTENTS.org on
+            panel discrepancies (#1059) and both covers (#1276).
     location:
       linkage: borrowed
       source_wave: '2018-19'

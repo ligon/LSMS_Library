@@ -2554,6 +2554,37 @@ Measured 2026-10-23 on a cold build at development =9a0ed5f3c=, through
 *Cache*: none.  =sampling.yml= is not a build input (=.yml= is outside
 =_BUILD_INPUT_SUFFIXES=) and =CONTENTS.org= is excluded as documentation.
 
+** Sampling geography across programmes (GH #2616, #2619)
+
+The wave records in =_/sampling.yml= distinguish =cluster_features=
+from =sample.strata=. At =60ea6d443=, =2011-12= reads =region= and
+=strate= from =ecvmamen_p1.dta=. The sample reads its stratum from
+=ecvmamen_p1_en.dta=. The =2014-15= cluster labels come from
+=ECVMA2_MS00P1.dta=, questions =MS00Q10= and =MS00Q11=. The household
+cover can describe a different location from the original sampling
+grappe. The cluster projection selects the most complete observed row,
+breaking ties by input order. Neither geographic field is served
+separately by =sample=.
+
+The #2616 comparison found 36 department labels on the 2014-15 cover
+and 35 at cluster grain. Four household reports differed from the
+department selected for their grappe.
+The older grain audit above counts all rows removed in conflicting
+groups, including rows that agreed with the selection.
+
+The EHCVM covers supply =s00q01= and =s00q02=. In the #2616 comparison
+the 2018-19 cluster table had 62 department or city labels, 33 shared
+with 2014-15. The 2021-22 table had 61. Together the three waves used
+64 distinct strings. The =District= spelling table preserves the
+=Ville de= prefix. Dropping it combines the city and department of
+Tahoua within the same wave. Shared names and reused grappe numbers
+cannot establish equivalent ECVM/A and EHCVM boundaries.
+
+For comparisons, group by country, wave, =Region= and the full
+=District= with =dropna=False=. Revisited EHCVM clusters keep their
+department or city labels. For 2021-22, account separately for changes
+in the sampled clusters and the field exclusions recorded under #1134.
+
 * plot_inputs: distinct native input slots on the declared key (GH #1123, 2026-10-23)
 
 =plot_inputs= is declared =(t, i, input, crop, u)=.  =harmonize_input= maps

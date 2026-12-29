@@ -16,6 +16,33 @@
 Sampling:
 
   '2018-19':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: department
+          meaning: >-
+            Département of the enumeration area on the EHCVM household
+            cover. The label is constant within the grappe.
+          source: 2018-19/Data/s00_me_ben2018.dta, s00q01 by grappe
+          parents: []
+          comparability: first
+          note: >-
+            Littoral is included and entirely urban. The sample stratum
+            combines the department with the residence milieu.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml cluster_features.df_main and
+            2018-19/_/mapping.py cluster_features. See _/CONTENTS.org
+            on Littoral and the department × milieu design (BID §4.1, #1575).
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml cluster_features.df_main and df_geo
+            and _/data_scheme.yml cluster_features omit District.
     served_strata:
       holds: constructed
       derivation: 'Benin::sample::region-milieu-stratum'
@@ -28,6 +55,33 @@ Sampling:
         section 4.1, PDF p.13, quoted in the registry entry).
 
   '2021-22':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: department
+          meaning: >-
+            Département of the grappe from the EHCVM follow-up household
+            cover. The wave checks agreement across households.
+          source: 2021-22/Data/s00_me_ben2021.dta, s00q01 by grappe
+          parents: []
+          comparability: same-definition
+          note: >-
+            The revisited clusters retain their department. The weights
+            file combines department with visit in its separate strat field.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2021-22/_/data_info.yml and 2021-22/_/mapping.py cluster_features.
+            See _/CONTENTS.org on the department part of strata in both
+            waves (#1697) and the panel comparison in _/sampling.yml.
+        District:
+          coverage: absent
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2021-22/_/data_info.yml cluster_features.myvars and
+            _/data_scheme.yml cluster_features omit District.
     served_strata:
       holds: constructed
       derivation: 'Benin::sample::region-milieu-stratum'
