@@ -254,3 +254,9 @@ and six new provinces span multiple values of =province=.
 The =geographic-proxy= tag identifies this new geography.  It cannot
 recover the old provincial and homeland boundaries or the race groups
 used in the weight adjustment described above.
+
+In =1993/_/data_info.yml= the same =newprov= supplies
+=cluster_features.Region= by =clustnum= (GH #2619). The residence
+classification comes separately from =type=. A province code for every
+retained cluster supplies no boundary edition and cannot fill the East
+Rand fieldwork gaps or the separately documented omissions from the release.
