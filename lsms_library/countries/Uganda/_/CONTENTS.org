@@ -3214,6 +3214,21 @@ GPS was used to collect information on household location".  The shipped
 =urban=) and drops item 9.  So 2019-20 is *asked-not-distributed*: 0 of 824
 clusters with coordinates, correctly unwired.
 
+*Coordinate coverage on current reads (GH #2631).* Item 9 appears
+on PDF page 2 of =Uganda 2019-20 Questionnaire.pdf=. The Basic
+Information Document confirms household location collection on PDF
+page 30. Both coordinate fields are missing on all 825 rows now
+served for 2019–20. This total includes the unlocated row added under
+GH #1120 after the 824-row count above. The other rows use the
+district and parish names described above.
+
+The =asked-not-distributed= entry in =_/absent_columns.yml= covers
+only this pair. Both columns remain required and empty on single-wave
+and pooled reads. This documented absence no longer triggers
+=NullReadWarning= or a strict read error. A later value triggers
+=AbsentColumnArrivedWarning=. Partial coverage and conflicting points
+in other waves retain their existing checks.
+
 The other waves' shortfall (measured cold on =development= =9a0ed5f3c=:
 2005-06 251/322, 2009-10 605/656, 2010-11 188/320, 2011-12 161/321, 2013-14
 619/706, 2015-16 743/875, 2018-19 618/781) is NOT a release or wiring gap.
