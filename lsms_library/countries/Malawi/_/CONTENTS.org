@@ -4347,6 +4347,22 @@ units or availability, which empties *84* EAs (60 cross-section + 24
 panel, 4,284 rows), leaving 727.  So 77 panel EAs ARE priced; the 92 are 67
 cross-section + 25 panel EAs.
 
+** 2019-20 Module CK bills and the linked food comparison (GH #2652)
+
+The price field =ckb= is the bill. In both files use =cka= equal to 1,
+a positive bill and a positive numeric reading of the text =ckc=. The
+kg and gram codes of =ckd= are 1 and 18. Leave the text intact. The
+comparison keeps the two EA lists separate as in #1136 above.
+
+Of 3,638 linked cluster-food cells for the nine foods in #2652 with
+Region and Rural, 16 have a rate per kg at most 1% or at least 100 times
+the median of at least ten other clusters. Each traces to one reading.
+Three low rates with a bill of 1 and the high maize rate overlap #2634.
+The other twelve are six low kg rates and six high gram rates. Reading
+the latter amounts as kg would put five within a factor of two of the
+peer median. This does not establish the unit. The optional
+=diagnostics.suspect_community_prices= check keeps the reported basis.
+
 ** 2026-10-23 -- the 38,506 unit-less rows: why, and what is served (GH #827)
 
 *They were never null at the API.*  =local_tools.map_index=

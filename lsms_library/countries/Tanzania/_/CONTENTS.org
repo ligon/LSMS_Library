@@ -2515,6 +2515,25 @@ why the code and not the label is the level.  Served rows 15,831 -> 17,699
 repeats), so nothing is selected; the old choice was the lowest code, which
 reproduces the pre-#840 table on 15,831 of 15,831 cells.
 
+*** 2020-21 village prices and repeated cluster matches (GH #2652)
+
+Of the 458 community interviews matched to a cluster by #113, ten
+share the assigned household cluster with another interview. Keep the
+original =interview__key= as =v=. For the linked comparison, take the
+median within =item_id= first and then across varieties, giving the
+household cluster one vote. Leave out that cluster's entire contribution
+when judging it. Region-only matches supply no vote.
+
+The village bill is =cm_f063= for =cm_f062= of unit =cm_f061=. The
+served =Price= has already been divided by that amount. Among 4,381
+linked cluster-food cells for the fourteen foods in #2652 with Region
+and Rural, 18 differ from the median of at least ten other clusters by
+a factor of 100 or more. Each traces to one reading. Five overlap #2633
+and three its separate large-quantity group. The other ten are eight
+high gram rates, one low kg rate and one low gram rate. Reading the eight
+high amounts as kg would put six within a factor of two of the median.
+=diagnostics.suspect_community_prices= preserves the submitted answers.
+
 *** =CONTENTS.org= WAS a build input here --- RESOLVED by retiring the script (GH #836, 2026-10-17)
 
 =Tanzania/_/food_acquired.py= used to read its item-label table out of *this
