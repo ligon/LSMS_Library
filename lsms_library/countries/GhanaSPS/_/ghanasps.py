@@ -794,6 +794,35 @@ def month_string(tokens) -> object:
     return ' '.join(f'{m:02d}' for m in sorted(months))
 
 
+def _sum_measures(flat, levels, measures, *, sort, **extra):
+    """Sum food or harvest records, batching only singleton keys (GH #905)."""
+    grouped = flat.groupby(levels, dropna=False, sort=sort)
+    scalar = {c: (c, lambda s: s.sum(min_count=1)) for c in measures}
+    # The Stata measures are NumPy floats or integers. Keep pandas' original
+    # inference for other inputs (e.g. object sums and float16 overflow).
+    native = ('float32', 'float64', 'int8', 'int16', 'int32', 'int64')
+    if not measures or any(flat[c].dtype not in native for c in measures):
+        return grouped.agg(**scalar, **extra)
+
+    codes = grouped.ngroup()
+    repeated = codes.duplicated(keep=False)
+    if repeated.all():  # No singleton work, including on an empty frame.
+        return grouped.agg(**scalar, **extra)
+
+    # Sum each column separately: one overflowing integer column must not
+    # widen its neighbour. Like named agg, the result has no input attrs.
+    totals = pd.DataFrame({c: grouped[c].sum(min_count=1) for c in measures})
+    # A grouped sum can give 2 for [1e16, 1, 1, -1e16] instead of 0.
+    # Restore every multirow sum in original operand order. Group numbers
+    # are output positions, including for null keys and sort=False.
+    if repeated.any():
+        exact = flat.loc[repeated].groupby(codes[repeated].to_numpy()).agg(**scalar)
+        totals.iloc[exact.index] = exact
+    if extra:
+        totals = pd.concat([totals, grouped.agg(**extra)], axis=1)
+    return totals
+
+
 def sum_duplicate_harvest_records(flat: pd.DataFrame, levels=_CROP_INDEX):
     """Bounded reducer: sum the measures of rows sharing an index key
     (`min_count=1`), union their harvest months.  Returns (frame, n_groups)
@@ -804,11 +833,11 @@ def sum_duplicate_harvest_records(flat: pd.DataFrame, levels=_CROP_INDEX):
     if n_groups == 0:
         return flat, 0
     measures = [c for c in _CROP_MEASURES if c in flat.columns]
-    agg = {c: (c, lambda s: s.sum(min_count=1)) for c in measures}
+    extra = {}
     if 'harvest_month' in flat.columns:
-        agg['harvest_month'] = ('harvest_month', lambda s: month_string(s.tolist()))
-    out = flat.groupby(levels, dropna=False, sort=False).agg(**agg).reset_index()
-    return out, n_groups
+        extra['harvest_month'] = ('harvest_month', lambda s: month_string(s.tolist()))
+    out = _sum_measures(flat, levels, measures, sort=False, **extra)
+    return out.reset_index(), n_groups
 
 
 def _sales_from_channels(flat: pd.DataFrame) -> pd.DataFrame:
