@@ -1844,6 +1844,13 @@ development moved underneath it:
   =Ventilateur sur pied= 353 of 6,036, =Radio= 199 of 2,814), 4.8% in vague 1 and 3.5% in vague 2.  Not a per-unit
   value (=s12q09= x =s12q03= is on the grid for 14 of them).  2018-19: 10 of 61,682.  =assets.Value= serves it.
   Unexplained; Togo 2021-22 has a different block (non-integers, mostly radios).
+  [2026-12-29, #1566. The count product tests whether a grid total
+  divided by the number owned could explain the amounts. It cannot
+  establish the wording of the resale question. For the 2021–22 control,
+  =_/missing_codes_tier_a.yml= records the extended missing tags on
+  =s12q08= and =s12q09= with =role: keep=. Neither has a curated amount
+  decode here. Do not transfer the Togo or Benin decision to this file.
+  The earlier control uses =Data/Menage/s12_me_CIV2018.dta=.]
 - *The own NSU file is not a weight table.*  =ehcvm_nsu_civ2021.dta= holds 53,078 market weighings (grams, a
   =ipoids= imputation, =unite_corr= / =taille_corr= corrections, =id_2018=), not a key -> weight table like
   Senegal's =_nat=.  GH #1598 therefore needs its own construction here.
