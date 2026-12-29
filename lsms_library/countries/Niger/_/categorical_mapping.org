@@ -230,10 +230,10 @@
 | Produit absent        | Unknown          |      |                  |                       |
 
 # Region (auto-applied to cluster_features.Region by name).  The eight
-# regions arrive in four spellings across the four waves: 2011-12 title-case
-# with accents ('Tillabéri'); 2014-15 the same plus 'Communauté urbaine de
-# Niamey'; 2018-19 all LOWER-CASE and unaccented ('agadez', 'tillaberi');
-# 2021-22 title-case unaccented with the 'gadez' typo.  Until GH #811
+# regions have different spellings across the four waves. The ECVMA covers
+# give 'tillabéri' and 'communauté urbaine de niamey' in lower case in
+# 2011-12 (GH #2596) and capitalize both in 2014-15. EHCVM gives unaccented
+# lower case in 2018-19 and title case with 'gadez' in 2021-22. Until GH #811
 # (2026-09-24) the lower-case 2018-19 rows were missing, so the served
 # column carried 16 labels for 8 regions.
 #+NAME: Region
@@ -243,6 +243,7 @@
 | agadez                         | Agadez                         |
 | gadez                          | Agadez                         |
 | Communauté urbaine de Niamey   | Niamey                         |
+| communauté urbaine de niamey   | Niamey                         |
 | Niamey                         | Niamey                         |
 | niamey                         | Niamey                         |
 | Diffa                          | Diffa                          |
@@ -254,6 +255,7 @@
 | Tahoua                         | Tahoua                         |
 | tahoua                         | Tahoua                         |
 | Tillabéri                      | Tillabéri                      |
+| tillabéri                      | Tillabéri                      |
 | Tillaberi                      | Tillabéri                      |
 | tillaberi                      | Tillabéri                      |
 | Zinder                         | Zinder                         |
@@ -277,6 +279,8 @@ scheme match no key and pass through unchanged.
 | gadez Rural                         | Agadez Rural     |
 | Communauté urbaine de Niamey Urbain | Niamey Urbain    |
 | Communauté urbaine de Niamey Rural  | Niamey Rural     |
+| communauté urbaine de niamey Urbain | Niamey Urbain    |
+| communauté urbaine de niamey Rural  | Niamey Rural     |
 | Niamey Urbain                       | Niamey Urbain    |
 | Niamey Rural                        | Niamey Rural     |
 | niamey Urbain                       | Niamey Urbain    |
@@ -299,6 +303,8 @@ scheme match no key and pass through unchanged.
 | tahoua Rural                        | Tahoua Rural     |
 | Tillabéri Urbain                    | Tillabéri Urbain |
 | Tillabéri Rural                     | Tillabéri Rural  |
+| tillabéri Urbain                    | Tillabéri Urbain |
+| tillabéri Rural                     | Tillabéri Rural  |
 | Tillaberi Urbain                    | Tillabéri Urbain |
 | Tillaberi Rural                     | Tillabéri Rural  |
 | tillaberi Urbain                    | Tillabéri Urbain |
@@ -308,6 +314,9 @@ scheme match no key and pass through unchanged.
 | zinder Urbain                       | Zinder Urbain    |
 | zinder Rural                        | Zinder Rural     |
 
+# GH #2596. Match ECVMA first-visit department names by their codes.
+# Both covers attach the same note to Gaya and call department 81 Niamey1.
+# Separate EHCVM city names retain their own entries.
 #+NAME: District
 | Original Label                 | Preferred Label                |
 |--------------------------------+--------------------------------|
@@ -315,6 +324,7 @@ scheme match no key and pass through unchanged.
 | abalak                         | Abalak                         |
 | aderbissinat                   | Aderbissinat                   |
 | Aguié                          | Aguié                          |
+| aguié                          | Aguié                          |
 | aguie                          | Aguié                          |
 | Arlit                          | Arlit                          |
 | arlit                          | Arlit                          |
@@ -324,6 +334,7 @@ scheme match no key and pass through unchanged.
 | belbedji                       | Belbédji                       |
 | bermo                          | Bermo                          |
 | Birni N'Konni                  | Birni N'Konni                  |
+| birni n'konni                  | Birni N'Konni                  |
 | BIRNI N'KONNI                  | Birni N'Konni                  |
 | Boboye                         | Boboye                         |
 | boboye                         | Boboye                         |
@@ -342,18 +353,23 @@ scheme match no key and pass through unchanged.
 | dungass                        | Dungass                        |
 | falmey                         | Falmey                         |
 | Filingué                       | Filingué                       |
+| filingué                       | Filingué                       |
 | filingue                       | Filingué                       |
 | Gaya {added May/04, 07}        | Gaya                           |
+| gaya {added may/04, 07}        | Gaya                           |
 | gaya                           | Gaya                           |
 | gazaoua                        | Gazaoua                        |
 | gotheye                        | Gothèye                        |
 | goudoumaria                    | Goudoumaria                    |
 | Gouré                          | Gouré                          |
+| gouré                          | Gouré                          |
 | goure                          | Gouré                          |
 | Guidan-Roumdji                 | Guidan-Roumdji                 |
+| guidan-roumdji                 | Guidan-Roumdji                 |
 | GUIDAN-ROUMDJI                 | Guidan-Roumdji                 |
 | iferouane                      | Iférouane                      |
 | Illéla                         | Illéla                         |
+| illéla                         | Illéla                         |
 | illela                         | Illéla                         |
 | ingall                         | Ingall                         |
 | kantche                        | Kantché                        |
@@ -370,17 +386,21 @@ scheme match no key and pass through unchanged.
 | Magaria                        | Magaria                        |
 | magaria                        | Magaria                        |
 | Maïné-Soroa                    | Maïné-Soroa                    |
+| maïné-soroa                    | Maïné-Soroa                    |
 | MAINE-SOROA                    | Maïné-Soroa                    |
 | malbaza                        | Malbaza                        |
 | Matamèye                       | Matamèye                       |
+| matamèye                       | Matamèye                       |
 | Mayahi                         | Mayahi                         |
 | mayahi                         | Mayahi                         |
 | Mirriah                        | Mirriah                        |
 | mirriah                        | Mirriah                        |
 | N'Guigmi                       | N'Guigmi                       |
+| n'guigmi                       | N'Guigmi                       |
 | N'GUIGMI                       | N'Guigmi                       |
 | N'GOURTI                       | N'Gourti                       |
 | Niamey1                        | Niamey                         |
+| niamey1                        | Niamey                         |
 | Ouallam                        | Ouallam                        |
 | ouallam                        | Ouallam                        |
 | Say                            | Say                            |
@@ -391,10 +411,13 @@ scheme match no key and pass through unchanged.
 | Tanout                         | Tanout                         |
 | tanout                         | Tanout                         |
 | Tchin-Tabaraden                | Tchin-Tabaraden                |
+| tchin-tabaraden                | Tchin-Tabaraden                |
 | tchintabaraden                 | Tchin-Tabaraden                |
 | Tchirozérine                   | Tchirozérine                   |
+| tchirozérine                   | Tchirozérine                   |
 | tchirozerine                   | Tchirozérine                   |
 | Téra                           | Téra                           |
+| téra                           | Téra                           |
 | tera                           | Téra                           |
 | tesker                         | Tesker                         |
 | Tessaoua                       | Tessaoua                       |

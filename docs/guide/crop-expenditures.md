@@ -60,7 +60,7 @@ value = costs.Value[~costs.Price_note.str.contains(against, na=False)]
 | | 2017-18 | 27,415, 857.6 | 67, 6.2 | 25, 3.7 |
 | | 2018-19 | 10,933, 561.4 | 437, 35.7 | 97, 10.5 |
 | | 2021-22 | 11,211, 544.0 | 346, 36.6 | 84, 20.2 |
-| Niger | 2011-12 | 5,563, 26.0 | 0, 0 | 0, 0 |
+| Niger | 2011-12 | 5,563, 25.7 | 0, 0 | 0, 0 |
 | | 2014-15 | 7,863, 79.4 | 231, 5.7 | 52, 3.7 |
 | | 2018-19 | 13,167, 110.2 | 121, 2.1 | 53, 0.8 |
 | | 2021-22 | 10,070, 63.1 | 73, 0.7 | 18, 0.1 |
@@ -91,12 +91,18 @@ households interviewed:
 | | 2017-18 | 294.3 | 857.6 | 28,970 | 27,415 |
 | | 2018-19 | 334.0 | 561.4 | 12,504 | 10,933 |
 | | 2021-22 | 315.6 | 544.0 | 12,401 | 11,211 |
-| Niger | 2011-12 | 36.1 | 26.0, seed only | 9,149 | 5,563 |
+| Niger | 2011-12 | 36.1 | 25.7, seed only | 9,149 | 5,563 |
 | | 2014-15 | 28.7 | 79.4 | 8,111 | 7,863 |
 | | 2018-19 | 43.2 | 110.2 | 13,401 | 13,167 |
 | | 2021-22 | 26.3 | 63.1 | 12,408 | 10,070 |
 
 Any other country raises an error that names these three.
+
+In Niger 2011–12, district prices now group sales by the 35 departments on
+the first household cover. The former grouping used the 25 sampling strata.
+This changes the estimated value of 934 seed uses across 711 households,
+from 25,962,303 to 25,661,146 CFA across all 5,563 valued uses. The 3,370
+purchase rows still record 36,071,855 CFA in payments.
 
 ## The household table
 
