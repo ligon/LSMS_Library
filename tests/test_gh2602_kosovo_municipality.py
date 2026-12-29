@@ -66,12 +66,18 @@ def test_only_the_two_repeated_labels_change_in_clusters_and_markets():
         clusters = read("cluster_features", use_feature)
         assert len(clusters) == len(psu) and clusters.index.is_unique
         assert clusters.Region.nunique() == 29
+        sample = read("sample", use_feature)
+        assert len(sample) == len(hh) and sample.index.is_unique
+        assert sample.v.astype("string").reindex(hh.index).equals(hh.v.astype("string"))
+        assert sample.Rural.astype("string").reindex(hh.index).equals(hh.Rural)
         for field in ("Region", "Rural"):
             assert clusters[field].astype("string").reindex(psu.index).equals(psu[field])
-            sample = read("sample", use_feature, market=field)
-            markets = sample.reset_index().set_index("i", verify_integrity=True)
+            # Household markets replace v with m. Check the link above on sample itself.
+            market = read("sample", use_feature, market=field)
+            assert market.index.names == ["i", "m"] and "v" not in market
+            markets = market.reset_index().set_index("i", verify_integrity=True)
             assert len(markets) == len(hh)
-            assert markets.v.astype("string").reindex(hh.index).equals(hh.v.astype("string"))
+            assert markets.weight.reindex(sample.index).equals(sample.weight)
             assert markets.m.astype("string").reindex(hh.index).equals(hh[field])
             assert markets.Rural.astype("string").reindex(hh.index).equals(hh.Rural)
 
