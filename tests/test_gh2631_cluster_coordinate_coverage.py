@@ -151,25 +151,6 @@ def test_pooled_and_single_wave_cluster_coverage(monkeypatch):
             ll.Country("Albania").cluster_features(waves=[wave])
 
 
-def _albania_cluster_blobs_available() -> bool:
-    """True when Albania's L1 blobs for cluster_features (2002-05) are cached locally."""
-    alb = Path(countries_root()) / "Albania"
-    cache = Path(data_root()) / "dvc-cache"
-    dvc_files = [
-        alb / "2002/Data/metadata_cl.dta.dvc",
-        alb / "2003/Data/w2_roster_all.dta.dvc",
-        alb / "2004/Data/w3_hh_basic.dta.dvc",
-        alb / "2005/Data/identification_cl.dta.dvc",
-    ]
-    for dvc in dvc_files:
-        if not dvc.is_file():
-            return False
-        md5 = yaml.safe_load(dvc.read_text(encoding="utf-8"))["outs"][0]["md5"]
-        if not (cache / md5[:2] / md5[2:]).is_file():
-            return False
-    return True
-
-
 def test_albania_rural_omission_remains_unconfirmed_and_guarded(monkeypatch):
     """Albania 2003/2004 Rural remains unconfirmed (Part 1 forms absent) and keeps Site B active."""
     owner = ll.Country("Albania", preload_panel_ids=False)
@@ -236,11 +217,9 @@ def test_albania_rural_omission_remains_unconfirmed_and_guarded(monkeypatch):
         assert res.loc[wave, "Rural"].count() == 1
 
 
-def test_albania_cluster_features_single_wave_and_pooled_offline(monkeypatch):
-    """Real Albania cluster_features coverage (2002-05) when L1 blobs are cached locally."""
-    if not _albania_cluster_blobs_available():
-        pytest.skip("Albania L1 cluster_features blobs not present in local cache")
-
+@pytest.mark.requires_s3
+def test_albania_cluster_features_single_wave_and_pooled(monkeypatch):
+    """Real Albania cluster_features coverage (2002-05)."""
     owner = ll.Country("Albania", preload_panel_ids=False)
 
     # Pooled read across all four cluster waves: 450 + 449 + 448 + 480 = 1,827 rows.

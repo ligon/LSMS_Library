@@ -112,19 +112,6 @@ def classify_niece_nephew_parents(
     }
 
 
-def _albania_roster_blobs_available(rel_paths: tuple[str, ...]) -> bool:
-    alb = Path(countries_root()) / "Albania"
-    cache = Path(data_root()) / "dvc-cache"
-    for rel in rel_paths:
-        dvc = alb / f"{rel}.dvc"
-        if not dvc.is_file():
-            return False
-        md5 = yaml.safe_load(dvc.read_text(encoding="utf-8"))["outs"][0]["md5"]
-        if not (cache / md5[:2] / md5[2:]).is_file():
-            return False
-    return True
-
-
 def test_parent_link_classification_synthetic():
     """Unit test covering child/in-law, sibling, brother-plus-nuse, head, and absent parents."""
     synthetic = pd.DataFrame([
@@ -171,19 +158,9 @@ def test_parent_link_classification_synthetic():
     }
 
 
+@pytest.mark.requires_s3
 def test_albania_household_roster_preserves_native_kinship_codes():
     """Served household_roster keeps native Grandchild & Niece/Nephew labels and Kroeber tuples."""
-    required_files = (
-        "2002/Data/hhroster_cl.dta",
-        "2003/Data/w2_roster_all.dta",
-        "2004/Data/w3_roster_all.dta",
-        "2005/Data/household_rosterA_cl.dta",
-        "2008/Data/Modul_1A_household_roster.sav",
-        "2012/Data/Modul_1A_householdroster.sav",
-    )
-    if not _albania_roster_blobs_available(required_files):
-        pytest.skip("Albania L1 household_roster blobs not present in local cache")
-
     roster = ll.Country("Albania", preload_panel_ids=False).household_roster()
 
     expected = {
@@ -213,6 +190,7 @@ def test_albania_household_roster_preserves_native_kinship_codes():
         assert (nn["Affinity"] == "consanguineal").all()
 
 
+@pytest.mark.requires_s3
 def test_albania_parent_linked_niece_nephew_counts():
     """Pin exact GH #2384 parent-linked niece/nephew counts for 2003-2012."""
     wave_specs = {
@@ -222,9 +200,6 @@ def test_albania_parent_linked_niece_nephew_counts():
         "2008": ("2008/Data/Modul_1A_household_roster.sav", ["psu", "hh"], "id", "m1a_q03", "m1a_q12", "m1a_q18"),
         "2012": ("2012/Data/Modul_1A_householdroster.sav", ["hhid"], "idcode", "m1a_q03", "m1a_q12", "m1a_q18"),
     }
-    if not _albania_roster_blobs_available(tuple(s[0] for s in wave_specs.values())):
-        pytest.skip("Albania L1 roster blobs (2003-2012) not present in local cache")
-
     alb = Path(countries_root()) / "Albania"
     observed = {}
     for wave, (rel_path, hh_cols, pid_col, rel_col, mom_col, dad_col) in wave_specs.items():
@@ -295,17 +270,9 @@ def test_albania_parent_linked_niece_nephew_counts():
     assert sum(observed[w]["child_or_inlaw_parent"] for w in ("2003", "2004", "2005", "2008", "2012")) == 553
 
 
+@pytest.mark.requires_s3
 def test_albania_2002_age_gap_and_panel_switch():
     """Pin 2002 age-gap count (186/217 > 45 yr younger than head) and 2002->2003->2004 switch."""
-    required_files = (
-        "2002/Data/hhroster_cl.dta",
-        "2003/Data/w2_roster_all.dta",
-        "2003/Data/w2_hh_all.dta",
-        "2004/Data/w3_roster_all.dta",
-    )
-    if not _albania_roster_blobs_available(required_files):
-        pytest.skip("Albania 2002-2004 L1 blobs not present in local cache")
-
     alb = Path(countries_root()) / "Albania"
 
     # 2002 has no mother/father line numbers in hhroster_cl.dta (Module 1 ends at m1_q12).
