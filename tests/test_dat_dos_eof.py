@@ -1,5 +1,8 @@
 """Only one standalone SUB at physical EOF terminates a text DAT (GH #2053)."""
 
+import codecs
+import io
+
 import pandas as pd
 import pytest
 
@@ -72,6 +75,39 @@ def test_unrecognized_input_keeps_legacy_fallback(tmp_path, raw):
     dat.write_bytes(raw)
     csv.write_bytes(raw)
     pd.testing.assert_frame_equal(lt.get_dataframe(dat), lt.get_dataframe(csv))
+
+
+@pytest.mark.parametrize('encoding', [None, 'UTF8', 'utf-8-sig'])
+def test_utf8_signature_alone_is_no_record(tmp_path, encoding):
+    dat, csv = tmp_path / 'blank.dat', tmp_path / 'blank.csv'
+    raw = codecs.BOM_UTF8 + b' \r\n\t\r\n\x1a'
+    dat.write_bytes(raw)
+    csv.write_bytes(raw)
+    pd.testing.assert_frame_equal(
+        lt.get_dataframe(dat, encoding=encoding), lt.get_dataframe(csv, encoding=encoding))
+    assert dat.read_bytes() == raw
+
+
+def test_signature_bytes_are_preserved_when_records_exist():
+    raw = codecs.BOM_UTF8 + b'CLUST,POPUL\r\n1,20\r\n\x1a'
+    assert lt._dat_record_bytes(raw, 'utf-8-sig') == raw[:-1]
+    # Under Latin-1 those three bytes are themselves a field.
+    raw = codecs.BOM_UTF8 + b'\r\n\x1a'
+    assert lt._dat_record_bytes(raw, 'latin-1') == raw[:-1]
+
+
+def test_dat_end_probe_rewinds_when_end_seek_is_unimplemented():
+    class RewindOnly(io.BytesIO):
+        def seek(self, offset, whence=io.SEEK_SET):
+            if whence == io.SEEK_END:
+                raise NotImplementedError
+            return super().seek(offset, whence)
+
+    raw = b'CLUST,POPUL\n1,20\n'
+    stream = RewindOnly(raw)
+    stream.read(5)
+    assert lt._dat_csv_input(stream, None) is stream
+    assert stream.read() == raw
 
 
 @pytest.mark.parametrize('records', [

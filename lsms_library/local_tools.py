@@ -1705,7 +1705,12 @@ def _dat_record_bytes(raw: bytes, encoding: str | None) -> bytes:
     """Omit only a unique standalone SUB at physical EOF (GH #2053)."""
     if _dat_dos_tail(raw[-2:], encoding) and raw.count(b'\x1a') == 1:
         records = raw[:-1]
-        if not records.isspace():
+        # Ignore a UTF-8 signature only for the blank check. Other encodings
+        # can interpret the same bytes as field data.
+        content = records
+        if not encoding or codecs.lookup(encoding).name in ('utf-8', 'utf-8-sig'):
+            content = records.removeprefix(codecs.BOM_UTF8)
+        if not content.isspace():
             return records
     return raw
 
@@ -1715,7 +1720,7 @@ def _dat_csv_input(stream, encoding: str | None):
     try:
         stream.seek(-2, os.SEEK_END)
         tail = stream.read(2)
-    except (OSError, ValueError, TypeError):
+    except (OSError, ValueError, TypeError, NotImplementedError):
         # Short file or a stream that supports rewinding but no end seek.
         return stream
     finally:

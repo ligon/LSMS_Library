@@ -39,6 +39,10 @@ Locations below refer to the base commit under `lsms_library/` unless indicated.
 - A SUB in a field, in quotes, before EOF, or anywhere else in the same
   payload disqualifies removal. Preserve the preceding record and its
   line ending. Keep the existing encodings, layout rules and missing values.
+- Require some record text before SUB. A leading UTF-8 signature alone
+  does not count, while the same bytes under Latin-1 can be field data.
+  If the stream can rewind but cannot seek from the end, leave the
+  existing CSV reader its original input at offset zero.
 - Limit the extra work to DAT text. No scan of unrelated payloads and
   no changes to fingerprint exclusions.
 
@@ -52,9 +56,8 @@ would couple native reads to those assumptions.
 
 ## §6 Open questions
 
-None for the parsing correction. The private source comparison is for the
-coordinator. Neither the sample join nor the community data question is
-part of this change.
+None for the parsing correction. The sample join and community data
+question remain separate.
 
 ### Phase 3 — verification
 
@@ -68,9 +71,26 @@ part of this change.
 - **OK (§§2–5)** for `_read_dat_with_dct`. The layout sample and final
   decoder see the same bytes. Headered, headerless and fixed-width cases
   retain the real final record, including the dictionary dot convention.
-- **OK (§§1–5)** for `tests/test_dat_dos_eof.py`. The base failed 14 of
-  46 cases. All 46 pass with the change, included in 373 passing focused
-  tests. Synthetic results do not establish the release's contents.
-- **Cache cost (§4)**. All 54 transform fingerprints, 534 country hashes
-  and 2,320 available wave hashes moved. The other 18 wave entries returned
-  no hash on both runs. No exclusion changed.
+- **Review (§§2, 4–5)**. The base failed 14 of the initial 46 cases,
+  which passed at `79c6f4d3d` along with 327 other focused tests. Four
+  of five additional cases failed there. A blank UTF-8 file with a
+  signature and SUB raised `EmptyDataError`. The probe also propagated
+  `NotImplementedError` on an unsupported end seek. The correction
+  ignores the signature only for the blank check and rewinds the stream
+  on that exception. Both changes stay inside the DAT helpers. All 106
+  selected tests passed, including all 51 marker cases and six checks
+  of the build fingerprint machinery.
+- **Held sources (§§1–4)**. Of 535 tracked DATs verified against their
+  DVC digests, only the Pakistan release contained SUB. Both native
+  reads retained the 300 complete pairs in order, including the final
+  pair. The file remained byte-identical. With the separate proposed
+  roster link, retaining or omitting the legacy marker row before that
+  hook gave identical factors for all 4,967 sample households.
+- **Cache cost (§4)**. In the declared YAML schemes, all 54 transform
+  fingerprints, 534 country hashes and 2,320 available wave hashes
+  moved. Another 18 wave entries had no hash on either run. Including
+  the five derived names in `Country.data_scheme` and the all-transforms
+  probe gives 60 fingerprints, 640 country hashes and 2,737 available
+  wave hashes changed, with 30 unavailable in both runs. Framework
+  imports changed for 23 countries out of 38. No exclusion changed.
+  These counts describe possible rebuilds on use.
