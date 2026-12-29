@@ -616,15 +616,17 @@ accented cover labels pass through unchanged.
 |    3 | poor            |
 
 # harmonize_input — the input-identity (`input` index level) taxonomy for
-# plot_inputs (GAP 2, parity loop).  Unlike the other harmonize_* tables,
-# the inputs are NOT a decoded label column in the source: each input type
-# is a FIXED questionnaire slot in the EACI ag instrument (seed module
+# plot_inputs (GAP 2, parity loop). The EAC-I plot inputs are fixed
+# questionnaire slots (seed module
 # s1e/s11c; plot-fertilizer/pesticide module s2c/s7d, with separate
 # Urea/DAP/NPK/other and manure/compost/other-organic and pesticide/
 # fungicide/herbicide/other-phytosanitary columns).  The wave scripts emit
 # a synthetic `Code` per slot (identical across waves, hence one shared
 # column), and this table maps it to the canonical Preferred Label.  The
-# Code IS the cross-wave join key. The 2014-15 gift roster also has one
+# Code IS the cross-wave join key. The EAC-I household rosters have
+# additional product names for purchases and gifts. The two Complexes
+# share one truncated 2014-15 title and have distinct 2017-18 titles.
+# None has a plot slot (GH #2286). The 2014-15 gift roster also has one
 # truncated label covering several phytosanitary types (GH #2391).
 # EHCVM 2018-19 uses the applicable codes for s16a answers and its manure
 # and phytosanitary amount slots (GH #1696). The inorganic amounts and s16b
@@ -636,6 +638,9 @@ accented cover labels pass through unchanged.
 | urea                 | Urea                    | x       | x       | ---     |
 | dap                  | DAP                     | x       | x       | ---     |
 | npk                  | NPK                     | x       | x       | ---     |
+| complexe             | Complexe (céréale or coton) | x       | ---     | ---     |
+| complexe_cereale     | Complexe céréale        | ---     | x       | ---     |
+| complexe_coton       | Complexe coton          | ---     | x       | ---     |
 | other_inorganic      | Other inorganic         | x       | x       | ---     |
 | manure               | Manure                  | x       | x       | x       |
 | manure_use           | Manure?                 | ---     | ---     | x       |

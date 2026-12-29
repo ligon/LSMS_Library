@@ -932,9 +932,11 @@ Mali::plot_inputs::tonne-code-reunited:
         inorganiques.
       basis: derived-from-data
       evidence: >-
-        Of 675 households with a plot NPK amount in 2017-18, 328 bought NPK 15/15/15, 314 a
-        Complexe and 83 neither (Mali/_/CONTENTS.org, "2026-11-04 -- the NPK slot, the EHCVM
-        input files, and strata by wave (GH #1445, #812)").
+        Among 675 households with positive plot NPK in 2017-18, Q7B.02 records use
+        of NPK 15/15/15 for 328 and a Complexe for 314 (50 both, 83 neither).
+        Q7B.08 records purchases for 238 and 119 respectively (31 both, 349
+        neither). The earlier count measured use. The #1482 comparison cannot
+        identify the product on a parcel (Mali/_/CONTENTS.org, GH #1956).
     - text: >-
         the reconciled answer is served in the anchor's unit with its value unchanged, not
         converted or rescaled: an unspecified Sac carries no kg factor, as Q7D.26's own Sac
@@ -1022,8 +1024,10 @@ Mali::plot_inputs::purchase-sac-as-kilogram:
   columns: [Unit_purchased]
   rule: >-
     For mineral fertilizer, count positive Q7B.09 household and input purchases in
-    Sac after Site Q. Require at least three in the cluster, all priced below a
-    tenth of their input's original wave sack median. Infer Kg for a purchase
+    Sac after Site Q. Use separate price groups for Complexe céréale and Complexe
+    coton alongside Urea, DAP, NPK and Other inorganic. Require at least three
+    purchases in the cluster, all priced below a tenth of their input's
+    original wave sack median. Infer Kg for a purchase
     priced from half to twice its input's eligible Kg median, inclusive, both on
     the aggregate and every contributing line. Keep quantity and payment. The
     payment may price this household only. The original unit remains evidence
@@ -1035,13 +1039,16 @@ Mali::plot_inputs::purchase-sac-as-kilogram:
     - text: Q7B.09 distinguishes kilograms and sacks and asks for total payment.
       basis: questionnaire
       evidence: "EAC-I 2017-18 passage 2 form p.14 and manual pp.22–23."
-    - text: Eight clusters have 92 uniformly cheap pairs. Ninety have kilogram-like prices on all lines.
+    - text: Eight clusters have 99 uniformly cheap pairs. Of these, 98 have kilogram-like prices on all lines.
       basis: derived-from-data
-      evidence: "eaci17_s07bp2, GH #2451. Median price 220 CFA against 240–245 per Kg."
+      evidence: >-
+        eaci17_s07bp2, GH #2286. Median CFA per kilogram and per sack are
+        250 and 11,500 for Complexe céréale, 225 and 11,500 for Complexe coton,
+        and 240 and 11,000 for the remaining Other inorganic pairs.
     - text: The joint price and cluster checks justify a marked unit inference.
       basis: modelling-choice
-      evidence: "Maintainer decision 2026-12-27, GH #2451."
-  validated_against: "90 pairs in 40 households, 109 source lines and CFA 3,148,500 paid."
+      evidence: "GH #2451 ruling of 2026-12-27 and GH #2286 option C with separate purchase price groups."
+  validated_against: "98 pairs in the same 40 households, 110 source lines and CFA 3,181,500 paid. All 109 previously inferred lines remain."
   contents: "Mali/_/CONTENTS.org, GH #2451"
   since: '2026-12-27'
 
@@ -1068,8 +1075,8 @@ Mali::plot_inputs::use-sac-as-kilogram:
       basis: derived-from-data
       evidence: "eaci17_s07dp2, eaci17_s07c1p2 and eaci17_s11bp1. See tonne-code-withheld."
     - text: >-
-        The two product mappings must agree. Complexe purchases are in Other
-        inorganic but the independent parcel comparison assigns them to NPK.
+        The two product mappings must agree. Neither named Complexe has a
+        plot slot. The independent tonne comparison retains its NPK anchor.
         The quantity cutoff is on the household and input total.
       basis: modelling-choice
       evidence: "Maintainer decision 2026-12-27, GH #2451."
@@ -1091,7 +1098,7 @@ Mali::plot_inputs::use-sac-withheld:
     - text: Cluster evidence alone cannot distinguish a genuine sack from a kilogram entry.
       basis: modelling-choice
       evidence: "Maintainer decision 2026-12-27, GH #2451. See use-sac-as-kilogram."
-  validated_against: "139 of 303 original positive Sac answers, including eight with conflicting mappings."
+  validated_against: "139 of 303 original positive Sac answers. Under GH #2286 no answer fails the product agreement test alone."
   contents: "Mali/_/CONTENTS.org, GH #2451"
   since: '2026-12-27'
 

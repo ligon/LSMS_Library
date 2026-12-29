@@ -271,7 +271,9 @@ class TestLines:
         assert gifts.sum() == 62
         assert empty.loc[gifts, ["Value_purchased", "Unit_purchased"]].isna().all(axis=None)
         empty = empty[~gifts]
-        assert len(empty) == 30 and set(empty["i"]) <= set(lines["i"])
+        assert len(empty) == 31 and set(empty["i"]) <= set(lines["i"])
+        assert empty["input"].astype("string").value_counts().to_dict() == {
+            "Urea": 9, "DAP": 9, "NPK": 6, "Other inorganic": 4, "Complexe (céréale or coton)": 3}
         assert empty[["Value_purchased", "Unit_purchased"]].isna().all(axis=None)
 
     def test_a_coded_application_still_carries_the_household_no(self, frames):

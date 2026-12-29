@@ -62,7 +62,7 @@ def served():
 
 
 @pytest.mark.requires_s3
-@pytest.mark.parametrize('marker,unit,expected', [(PURCHASE, 'Kg', 90), (USE, 'Kg', 164), (UNKNOWN, 'Unknown', 139)])
+@pytest.mark.parametrize('marker,unit,expected', [(PURCHASE, 'Kg', 98), (USE, 'Kg', 164), (UNKNOWN, 'Unknown', 139)])
 def test_each_inference_joins_to_the_original_sack_answers(served, marker, unit, expected):
     c, plots = served
     raw = c.derivation_inputs(marker)
@@ -71,17 +71,24 @@ def test_each_inference_joins_to_the_original_sack_answers(served, marker, unit,
     if marker == PURCHASE:
         sales = m._mineral_purchases(m._tonne_raw('2017-18', 'eaci17_s07bp2.dta'))
         sacks = m.derive_sac_purchases(sales)
-        assert (len(sacks), sacks.low.sum(), sacks.unanimous.sum(), sacks.infer.sum()) == (2902, 143, 92, 90)
-        assert len(raw) == 109 and raw.s7bq09b.astype('string').eq('Sac').all()
+        assert (len(sacks), sacks.low.sum(), sacks.unanimous.sum(), sacks.infer.sum()) == (3080, 155, 99, 98)
+        # Medians are over farm-product pairs, after summing the source lines.
+        for code, kg, sack in [('complexe_cereale', 250, 11500), ('complexe_coton', 225, 11500),
+                               ('other_inorganic', 240, 11000)]:
+            group = sacks.xs(code, level='input')
+            assert group.kg_median.eq(kg).all() and group.sack_median.eq(sack).all()
+        assert len(raw) == 110 and raw.s7bq09b.astype('string').eq('Sac').all()
         assert raw.grappe.nunique() == 8 and raw.index.unique('i').size == 40
         assert raw.cluster_count.ge(3).all() and raw.cluster_count.eq(raw.cluster_low).all()
         assert (raw.price < raw.sack_median / 10).all()
         assert (raw.price / raw.kg_median).between(.5, 2).all()
         assert (raw.s7bq09c / raw.s7bq09a / raw.kg_median).between(.5, 2).all()
         assert rows.index.get_level_values('plot_id').isin([FARM]).all()
-        assert rows.Unit_purchased.eq(unit).all() and rows.Value_purchased.sum() == 3148500
+        assert rows.Unit_purchased.eq(unit).all() and rows.Value_purchased.sum() == 3181500
+        assert rows.Quantity_purchased.sum() == 14217
         assert rows.index.get_level_values('input').astype('string').value_counts().to_dict() == {
-            'Urea': 33, 'DAP': 20, 'NPK': 2, 'Other inorganic': 35}
+            'Urea': 33, 'DAP': 20, 'NPK': 2, 'Other inorganic': 16,
+            'Complexe céréale': 21, 'Complexe coton': 6}
         totals = raw.groupby(level=list(raw.index.names))[['s7bq09a', 's7bq09c']].sum().reindex(rows.index)
         np.testing.assert_array_equal(totals.s7bq09a.to_numpy(), rows.Quantity_purchased.to_numpy())
         np.testing.assert_array_equal(totals.s7bq09c.to_numpy(), rows.Value_purchased.to_numpy())
@@ -106,7 +113,7 @@ def test_each_inference_joins_to_the_original_sack_answers(served, marker, unit,
             assert (prices / components.kg_median).between(.5, 2).all()
         else:
             assert not (possible & raw.slot_agrees).any()
-            assert (possible & ~raw.slot_agrees).sum() == 8
+            assert not (possible & ~raw.slot_agrees).any()
 
 
 @pytest.mark.requires_s3
@@ -116,12 +123,12 @@ def test_the_raw_and_inferred_unit_views_keep_the_quantity_checks(served):
     raw.loc[plots.Derivation.eq(PURCHASE).fillna(False), 'Unit_purchased'] = 'Sac'
     raw.loc[plots.Derivation.isin([USE, UNKNOWN]), 'u'] = 'Sac'
     raw.loc[plots.Derivation.isin([USE, UNKNOWN, PURCHASE]), 'Derivation'] = pd.NA
-    for d, flagged, count, total in [(raw, 4, 1532, 42273.27), (plots, 5, 1603, 45588.19)]:
-        assert audit.implausible_purchases(d).sum() == flagged
+    for d, count, total in [(raw, 1532, 42273.27), (plots, 1603, 45588.19)]:
+        flagged = d[audit.implausible_purchases(d)]
+        assert flagged.index.get_level_values('input').astype('string').value_counts().to_dict() == {
+            'Complexe coton': 1, 'DAP': 1, 'Fungicide': 1, 'Herbicide': 2}
+        assert flagged.Derivation.isna().all()
         assert not audit.implausible_quantities(d, 'Quantity', table='plot_inputs').any()
         n = transformations.nitrogen_kg(d).Nitrogen_kg
         assert len(n) == count and n.sum() == pytest.approx(total, abs=.01)
-    extra = plots[audit.implausible_purchases(plots) & ~audit.implausible_purchases(raw)]
-    assert len(extra) == 1 and extra.Derivation.isna().all()
-    assert extra.index.get_level_values('input').tolist() == ['Other inorganic']
     assert transformations.seed_kg(raw).equals(transformations.seed_kg(plots))
