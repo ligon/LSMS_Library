@@ -55,3 +55,40 @@ changes to the period calculation, survey extraction, or #881 ruling.
 No period discrepancy emerged in the reviewed forms. The EMC screen
 does not measure household completion of later passages. The residual
 six maintainer assertions and nine unstated windows lie outside this review.
+
+## Verification
+
+The registered instruments were read through `get_data_file`. The earlier
+Tanzania R3 form is separately identified in its country notes. The
+recovered Nigeria W2 and Tanzania UPQ pages interleave adjacent columns.
+Checking Q2 against the neighbouring questions recovered the seven-day
+wording in each. The SDD Q2 on p. 53 repeats on p. 54. Y5 Q2 is identical
+on pp. 34 and 39. For Nigeria W4 the quotation includes each visit's own
+Q9 wording. The question locators are in the CSV.
+
+The release distinction in #1148 contradicted the old `recall.py` phrase
+“only the first fields the quantity grid”. The later printed questionnaires
+include quantities, but only passage 1 supplies them in the released files.
+The revised comments and docstrings describe the released coverage.
+
+| Basis | At `6477b9cd0d` | At `27808fd343` |
+|---|---:|---:|
+| Questionnaire | 42 | 57 |
+| Variable label | 4 | 4 |
+| Maintainer assertion | 21 | 6 |
+| No stated window | 9 | 9 |
+
+- Fifteen records gained a questionnaire clause, grade and citation.
+  Six Tanzania notes dropped the former “informal aside” qualification.
+  The other 861 fields in the CSV are byte-identical to #2036.
+- All 76 public records agree on exposure, period eligibility, item and
+  ask counts, ask count source and variation. Of 67 stated windows, 62
+  permit conversion. All nine unstated records are unchanged.
+- The promoter reproduces all 20 packaged files. Seventeen changed only
+  in the generated header. The 146 remaining file references resolve,
+  including the UPQ panel anchors. The six former Tanzania references to
+  the purchases-only passage in `demands.org` were superseded by Q2.
+- The original #2036, recall record and period tests plus
+  `test_gh1950_food_recall_questionnaires.py` passed (285 tests).
+  The 640 country hashes, 2,767 wave cells, 60 build transform and
+  38 country import fingerprints all matched the #2036 baseline.
