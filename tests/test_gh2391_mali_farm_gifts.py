@@ -84,8 +84,14 @@ def test_gift_changes_neither_expenditure_view(view):
     pd.testing.assert_frame_equal(actual, bare, check_exact=True)
 
 
-def _type(label):
+def _type(label, wave):
     # Read the release's text directly, including the truncated 2014 labels.
+    if wave == '2014-15' and label == 'Engrais inorganiques - Co':
+        return 'Complexe (céréale or coton)'
+    if wave == '2017-18' and label in ('Engrais inorganiques - Complexe céréale',
+                                      'Engrais inorganiques - Complexe coton'):
+        return label.split(' - ')[1]
+    label = label.strip()
     if label == 'Produits phytosanitaires':
         return label
     for token, kind in ((' - Ur', 'Urea'), (' - DA', 'DAP'), (' - NP', 'NPK'),
@@ -103,7 +109,7 @@ def _oracle(wave):
     raw = get_dataframe(str(ROOT / wave / 'Data' / filename), missing_codes=False)
     mapper = mali.eaci14_i if wave == '2014-15' else mali.eaci17_i
     raw['i'] = raw[['grappe', 'menage' if wave == '2014-15' else 'exploitation']].apply(mapper, axis=1)
-    raw['input'] = raw[p + '01'].astype('string').str.strip().map(_type)
+    raw['input'] = raw[p + '01'].astype('string').map(lambda s: _type(s, wave))
     gate = raw[p + '05'].astype('string').str.strip()
     amounts = pd.to_numeric(raw[p + '07a'])
     units = raw[p + '07b'].astype('string').str.strip()
@@ -165,8 +171,8 @@ def test_every_gift_matches_the_released_lines_in_country_and_feature(wave):
             assert farm[col].astype(dtype).equals(expected[col].astype(dtype)), col
         got = (len(farm), farm[GIFT[0]].sum(), farm[GIFT[0]].isna().sum(),
                farm[GIFT[1]].count(), farm[GIFT[2]].count(), farm[GIFT[3]].count())
-        assert got == ((3342, 183, 270, 340, 171, 172) if wave == '2014-15'
-                       else (11472, 443, 0, 436, 443, 0))
+        assert got == ((3298, 183, 271, 341, 171, 172) if wave == '2014-15'
+                       else (11517, 443, 0, 436, 443, 0))
         if wave == '2014-15':
             money = farm[GIFT[3]]
             assert (money.gt(0).sum(), money.eq(0).sum(), money.sum()) == (124, 48, 1852850)

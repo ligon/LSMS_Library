@@ -24,7 +24,7 @@ each line's missing-value code blanked BEFORE the lines are summed.  Until then 
 answer and quantity were copied onto the plot rows of the type.
 
 ``TestScript`` reads the build scripts only.  ``TestLabels``, ``TestOracle`` and
-``TestOracle2014`` (``requires_s3``) read the released files; they pin no count.
+``TestOracle2014`` (``requires_s3``) compare the release with the served farm rows.
 """
 from __future__ import annotations
 
@@ -224,7 +224,7 @@ def _purchase_scope(served, raw, slot, wave):
     assert extra.loc[phyt, "Purchased"].isna().all()
     assert extra[["Quantity_purchased", "Unit_purchased", "Value_purchased", "Quantity"]].isna().all(axis=None)
     assert (len(original), len(additions), phyt.sum()) == (
-        (3267, 13, 62) if wave == "2014-15" else (11447, 25, 0))
+        (3220, 16, 62) if wave == "2014-15" else (11490, 27, 0))
     return served[~supplement]
 
 
@@ -349,9 +349,9 @@ class TestOracle:
         got = farm["Unit_purchased"]
         want = agreed.reindex(farm.index)
         # #2451 changes just the inferred purchase units. Account for
-        # precisely these 90 rows and prove every recorded unit underneath.
+        # precisely these rows and prove every recorded unit underneath.
         marked = farm["Derivation"].eq("Mali::plot_inputs::purchase-sac-as-kilogram").fillna(False)
-        assert marked.sum() == 90 and want[marked].eq("Sac").all() and got[marked].eq("Kg").all()
+        assert marked.sum() == 98 and want[marked].eq("Sac").all() and got[marked].eq("Kg").all()
         want = want.mask(marked, "Kg")
         assert (got.isna().to_numpy() == want.isna().to_numpy()).all()
         both = got.notna().to_numpy()
@@ -359,9 +359,8 @@ class TestOracle:
         assert (got[both].astype(str).to_numpy() == want[both].astype(str).to_numpy()).all()
         units = set(got.dropna())
         assert "Kg" in units and "Kilogramme" not in units and "Charette asine" not in units
-        # A pair whose amount lines disagree on the unit keeps its summed quantity, unit NA.
-        split = farm["Quantity_purchased"].notna() & got.isna()
-        assert split.any() and (farm.loc[split, "input"] == "Other inorganic").all()
+        # All five former disagreements pooled distinct products (#2286).
+        assert not (farm["Quantity_purchased"].notna() & got.isna()).any()
         # No plot row carries it.
         plots = served[served["plot_id"].ne(FARM)]
         assert plots["Unit_purchased"].isna().all()
@@ -523,7 +522,7 @@ class TestOracle2014:
         assert len(farm) > 0
         assert not farm.duplicated(["i", "input"]).any()
         assert farm["Quantity"].isna().all()
-        assert set(farm["input"]) <= set(self.INORGANIC + self.ORGANIC)
+        assert set(farm["input"]) == set(self.INORGANIC + self.ORGANIC) | {"Complexe (céréale or coton)"}
 
     def test_no_plot_row_carries_the_household_purchase(self, frames):
         served, _, achat = frames
@@ -648,7 +647,7 @@ class TestOracle2014:
         missing = {f"{i}|{k}" for (i, k), m in missing.items() if m}
         empty = joined[unanswered & joined["qty"].isna().to_numpy()]
         assert joined.loc[unanswered, "qty"].dropna().eq(0).all()
-        assert (int(unanswered.sum()), len(empty)) == (49, 30)
+        assert (int(unanswered.sum()), len(empty)) == (51, 31)
         assert missing <= set(joined["key"]) and set(empty["key"]) <= missing
         assert empty[["Quantity_purchased", "Value_purchased", "Unit_purchased"]].isna().all(axis=None)
 

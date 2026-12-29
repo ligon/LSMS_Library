@@ -188,7 +188,7 @@ class TestServed:
         counts = d.dropna().value_counts().to_dict()
         assert (counts.pop(REUNITED), counts.pop(WITHHELD)) == (22, 48)
         assert counts == {
-            'Mali::plot_inputs::purchase-sac-as-kilogram': 90,
+            'Mali::plot_inputs::purchase-sac-as-kilogram': 98,
             'Mali::plot_inputs::use-sac-as-kilogram': 164,
             'Mali::plot_inputs::use-sac-withheld': 139,
         }

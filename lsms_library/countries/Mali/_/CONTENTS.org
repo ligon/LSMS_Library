@@ -3768,9 +3768,12 @@ parcelle" (2014-15), =s7dq26c1= "Qté de NPK utilisée-Qté" (2017-18).  Grades 
 only on the household PURCHASE rosters, which are a different question:
 2017-18 =s7bq01= has =Complexe céréale= (4), =Complexe coton= (5) and =NPK 15/15/15=
 (11); 2014-15 =s2dq01= is truncated in the file and its questionnaire (=AGR_LOURD_P2=
-p.12) prints the same list as =NPK 15/15=.  Of 675 households with plot-level NPK > 0
-in 2017-18, 328 bought NPK 15/15/15, 314 bought a Complexe and 83 neither, so the
-slot cannot be read as 15-15-15.  There is no plot slot for a Complexe.
+p.12) prints =NPK 15/15=.  Correction (GH #1956): the original comparison
+measured use. Among 675 households with positive plot NPK in 2017-18,
+=s7bq02= records use of NPK 15/15/15 for 328 and a Complexe for 314
+(50 both, 83 neither). The purchase question =s7bq08= gives 238 and
+119 respectively (31 both, 349 neither). Neither question identifies
+a plot's product or grade. There is no plot slot for a Complexe.
 
 *A claim in =data_scheme.yml= is false.*  "The EHCVM waves (2018-19, 2021-22) have no
 agriculture-input block".  =s16b_me_mli2018.dta= and =s16b_me_mli2021.dta= exist, with
@@ -5346,9 +5349,11 @@ no area has no dose and is not withheld.
   and raises (=_TonneCodeRuleError=, an =Exception=) unless each selected answer is exactly one
   served row with its recorded quantity and =u= Tonne -- so a future collapse that merged two
   answers fails loudly rather than re-unitting one of them.
-- *The 7B type map for the anchors is not the wave script's purchase join (=_s7b_type=)*, which
-  files the Complexes under other inorganic; the anchors follow the evidence report.  The
-  purchase annotation (=Purchased=, =Quantity_purchased=) is unchanged on every row.
+- *The 7B anchors are independent of the purchase labels.* At the time of
+  #1482, =_s7b_type= grouped the Complexes with other inorganic. Their
+  separate household names under #2286 leave the anchors unchanged.
+- *Site Q keeps native units separate.* A cell of miscoded tonnes can
+  set its own p90. The screen flagged none of the 86 before #1482.
 
 - *The country =Makefile= is pinned.*  Its operational text (comments excepted,
   =country._wave_leaf_make_digest=) is fingerprinted by two reviewed gates: the =plot_features=
@@ -5443,6 +5448,7 @@ decides 2 of the 6,386 "no" rows below: pairs whose only positive plot quantity 
 script marks the row (=_recorded_answer=, read and dropped by =mali.plot_inputs_finalize=, which
 counts it as content).
 
+Historical check before the #2391 gift rows and the #2286 product split.
 Measured cold, 2017-18, base =5b50bfdea= against the corrected head (=Feature('plot_inputs')(['Mali'])=
 agrees: 306,083 rows, the same Farm-level rows and totals):
 - 11,447 Farm-level rows are added; rows 128,313 -> 139,760.  =Purchased= True on 5,061 (every
@@ -5468,10 +5474,12 @@ agrees: 306,083 rows, the same Farm-level rows and totals):
 *Cross-wave meaning.*  A Farm-level =Purchased= False now means "used, not bought" in 2017-18
 as in 2018-19 and 2021-22, whose s16b rows are the types answered =s16bq02= Oui (used) with
 =Purchased= from =s16bq08= (=s16b_header_adapter.s16b_plot_inputs_for_wave=).  It is a SUBSET
-in 2017-18: s16b serves every used type, 2017-18 only those with a positive plot quantity (the
-1,369 above are the difference).  True is served for every bought type in all three waves: in
+in 2017-18. At this revision s16b served every used type, while 2017-18 required a
+positive plot quantity for a purchase No (the 1,369 above are the difference).
+Since #2391 a gift row can also carry a purchase No. True is served for every bought type in all three waves: in
 s16b every =s16bq08= Oui line is also =s16bq02= Oui (5,366 in 2018-19, 4,790 in 2021-22, the
-served True counts), and 2017-18 serves all 5,061 =s7bq08= Oui pairs.
+served True counts), and 2017-18 served all 5,061 =s7bq08= Oui pairs under
+the former grouping. Separating the products in #2286 gives 5,244 Oui pairs.
 
 *Organic inputs: two questions at two grains* (redone on =s7bq08=, 2026-12-22).  Manure,
 compost and other organic answer the plot's own acquisition question (=s7dq08= / =s7dq14= /
@@ -5502,8 +5510,8 @@ Released lines, =s2dq02= x =s2dq08=: Oui/Oui 2,401, Oui/Non 1,968, Oui/Manquant 
 - =s2dq01= is cut at 25 characters, so codes 4 and 5 ("Complexe céréale", "Complexe coton")
   both read =Engrais inorganiques - Co=.  No variable separates them: =s2dq00= is 2D.00, the
   respondent ID (constant within a household), and the line order differs from household to
-  household.  Both are served as =Other inorganic=, with PNT, KCL, Nieleni and "Autres", so that
-  pair pools six lines per household.  Every other type has one line.
+  household. At the time of #2214 both were pooled with PNT, KCL, Nieleni
+  and "Autres" under =Other inorganic=. See #2286 below for the split.
 - Missing-value codes are recorded per LINE.  On the fertilizer lines read here, =s2dq09a=
   carries 9,999 on 71 (34 =Manquant=, 37 Oui), and the value =s2dq09c= has its own codes,
   999,999 on 50 and 99,999 on 2.  Each is on a =Manquant= line, beside a 9,999 quantity, or
@@ -5564,7 +5572,7 @@ Measured cold, 2014-15.  Raw =EACIS2D_p2.dta=, lines masked as above, gives 16,3
 - False 1,689;
 - unanswered 13,067, of which 22 have an amount (above).
 
-The served table:
+Historical 2014-15 table before #2391 and #2286:
 - 3,237 Farm-level rows, one for each pair served:
   - True 1,627: Urea 674, DAP 339, Other inorganic 281, Manure 139, NPK 108, Compost 54, Other
     organic 32 (the 1,624 Oui pairs and the 3 unanswered positive ones).
@@ -5640,7 +5648,7 @@ Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= 
   quantity.
 - 2017-18 serves no =Unit_purchased= (its =s7bq09b= residual above).  2014-15 now does.
   /Superseded 2026-12-23 (GH #2299, below): 2017-18 serves it by the same rule./
-- Mapping =Co= to NPK is GH #2286 (filed 2026-12-22): read the questionnaire, then propose.
+- GH #2286 (filed 2026-12-22) resolved the =Co= question with a separate household label.
 - s2d's unqualified =Charretée= (115 rows) and its =Tonne= (13) have no counterpart among the
   wave's plot =u= spellings, which record donkey or ox carts (=Cart (donkey)=, =Cart (ox)=) and no
   tonne.  So ruling 3 makes the purchase and application units match for =Kg=, =Gramme= and
@@ -5658,6 +5666,48 @@ Against development before PR #2260 (=e4b80dc3b=), 2014-15 =Quantity_purchased= 
   offenders it already had.  /2 since 2026-12-24 (GH #2482, next entry): 51 of the 53 were the
   code 9,999.9./
 
+
+* EAC-I household Complexes in =plot_inputs= (GH #1956, #2286)
+
+Option C keeps the household titles apart from plot applications.
+In 2014-15 the agricultural form, passage 2, p.12 lists two Complexes
+(2D.01, items 4 and 5). All 4,680 released lines end at the same
+25th character, =Engrais inorganiques - Co=. Serve one category,
+=Complexe (céréale or coton)=. In 2017-18 the full =s7bq01= titles
+distinguish =Complexe céréale= and =Complexe coton= (4,964 and 4,810
+lines). Each gets its own code in =harmonize_input=. Keep NPK separate.
+
+The household is the farm in 2017-18. Q08 has supplied =Purchased=
+since #2214. Group Q09 amounts and bills and Q05/Q07 gifts by the
+same household and product. Neither 2C.25 (2014-15 form p.10) nor
+7D.26 (2017-18 manual p.27) has a Complexe slot. No plot can therefore
+retain a Complexe purchase No by itself. Gift detail can, under #2391.
+
+| Wave    | Farm rows before |    Now | Bought |    No | Unknown | Purchase CFA |
+|---------+------------------+--------+--------+-------+---------+--------------|
+| 2014-15 |            3,342 |  3,298 |  1,632 | 1,553 |     113 |   72,570,213 |
+| 2017-18 |           11,472 | 11,517 |  5,244 | 6,273 |       0 |  255,661,555 |
+
+Of the 113 unknowns, 62 are gift-only phytosanitary rows. The other
+51 record 20 zero quantities and 31 blanks (#2482). The split
+separates all five mixed purchase units of #2299 in
+2017-18. Payments per farm, plot rows and nitrogen are unchanged.
+The purchase price comparison below uses the new names. The #1482
+tonne comparison still uses its original four slots.
+
+*Prices for uses.* In =crop_expenditures= the named household purchases
+no longer supply prices for =Other inorganic= on plots. Hiding each
+buyer's own payment gives a price for 41 of 41 remaining purchases
+in 2014-15 and 60 of 62 in 2017-18. For 32 and 52 respectively the
+price is within a factor of 1.5 of the amount paid per unit. The
+existing rule therefore allows these remaining buyers to price other
+households' uses. The median absolute log errors are 0.095 and 0.059.
+
+Compared with the former pooled category, the estimate changes for 69
+uses in 2014-15 (a net fall of 1,007,905 CFA) and 280 uses in 2017-18
+(a net fall of 8,740,380 CFA). Every previously valued use keeps a
+value. These changes concern estimated costs. They leave recorded
+payments and nitrogen quantities unchanged.
 
 * 2026-12-27 -- EAC-I farm input gifts in =plot_inputs= (GH #2391)
 
@@ -5694,8 +5744,9 @@ gift rows have all purchase columns blank. The separate 2014-15 purchase
 projection covers fertilizers only. It would be misleading to select part of
 the other purchase roster based on who received gifts.
 
-Gifts add 13 more fertilizer rows in 2014-15 and 25 rows in 2017-18 with a
-recorded purchase No. As for purchases, keep the sum of reported amounts but
+Gifts originally added 13 more fertilizer rows in 2014-15 and 25 rows
+in 2017-18 with a recorded purchase No. With #2286 the counts are 16
+and 27. As for purchases, keep the sum of reported amounts but
 leave the unit blank when they differ or an amount lacks a unit. One pooled
 2014-15 gift has differing units. Its sum preserves the recorded numbers
 only. For a physical measure read the separate Q07a/b answers in
@@ -5911,11 +5962,11 @@ EAC-I 2017-18 recorded its purchase unit (=s7bq09b=) and did not serve it.
 - *2017-18*: =s7bq09b= is coded (Gramme, Kilogramme, Tonne, Litre, Sac, Sachet, Charette asine,
   Charette bovine, Bidon, Boîte, Autre; no missing-value code), every label has a row, and
   every line with an amount has a unit.  By 2014-15's rule a pair takes the one unit every
-  amount line gives: of 5,061 Farm-level rows with a quantity bought, 5,056 get a unit (Sac
+  amount line gives. Before #2286, of 5,061 Farm-level rows with a quantity bought, 5,056 got a unit (Sac
   2,985, Litre 809, Bidon 567, Kg 357, Sachet 243, Boite 36, Cart (donkey) 35, Tonne 8, Cart
-  (ox) 7, Gramme 7, Autre 2) and 5 get NA, all =Other inorganic=, which pools six s7b types:
+  (ox) 7, Gramme 7, Autre 2) and 5 got NA, all =Other inorganic=, which then pooled six s7b types:
   four households bought a Complexe céréale in Kilogramme and a Complexe coton in Sac, and one
-  bought in carts and in Sac.  Their =Quantity_purchased= stays the sum as recorded.
+  bought in carts and in Sac. With the separate titles each product now has its own unit.
 - *Site Q.*  With a unit served, 2017-18's purchases are judged for the first time: one new
   report, 4 =Quantity_purchased= rows over 100x their cell's p90.  The units are right; the
   quantity box holds something else (review 8ea10b90, F3, re-read from =eaci17_s07bp2.dta=):
@@ -7931,17 +7982,30 @@ Details: =.coder/ledger/2395-crop-expenditures.md=, 4.6, 4.7, 4.9 and 4.10.
 * 2026-12-27 -- =plot_inputs= mineral fertilizer recorded in sacks, 2017-18 (GH #2451)
 
 Both forms distinguish =Sac= and =Kilogramme= (passage 2 manual pp.22–23 and
-27). The following are marked inferences. The 143 purchases above are those
+27). The following are marked inferences. The 143 purchases above were
 below one tenth of the product's original sack median. The price screen alone
-cannot establish a kilogram unit. Of 2,903 positive sack purchases with a
-payment, 2,902 pass the purchase quantity check. Eight clusters have at least
-three eligible purchases, every one below that price threshold.
+cannot establish a kilogram unit. Before #2286, of 2,903 positive sack
+purchases with a payment, 2,902 passed the purchase quantity check.
+Eight clusters had at least three eligible purchases, every one below
+that price threshold.
 =Sachet= is a separate Q7B unit and contributes no sack price.
 
-Of the 92 such farm purchases, 90 also cost between half and twice the
+Originally 90 of the 92 such farm purchases cost between half and twice the
 product's wave median per kilogram, both in aggregate and on each contributing
 Q7B.09 line. Serve these as =Kg= with =purchase-sac-as-kilogram=. All 109
-lines, 40 households and 3,148,500 CFA are accounted for. An inferred purchase
+lines, 40 households and 3,148,500 CFA were accounted for.
+
+*Rechecked under #2286.* Compare the eligible kilogram and positive
+sack prices within each product using the originally reported units.
+Across farm-product pairs the median CFA per kg
+and per sack are 250 and 11,500 for cereal, 225 and 11,500 for cotton,
+240 and 11,000 for the remaining =Other inorganic=. Of 3,080 eligible
+purchases, 155 pass the low price screen and 99 are in qualifying
+clusters. The kilogram comparison selects 98 purchases in the same
+40 households and eight clusters, including 21 =Complexe céréale=
+and six =Complexe coton=. The 110 lines include all 109 above and
+account for 3,181,500 CFA. This changes which units can be inferred,
+without changing any bill. An inferred purchase
 can price only the buyer's own use. For the unit warning in =crop_expenditures=
 retain the original sack evidence after excluding held-out households.
 Otherwise unrelated manure and organic fertilizer could gain a price.
@@ -7956,22 +8020,23 @@ sack purchase prices the median plot total is four and the 95th percentile
 is 20. Cutoffs from 15 to 50 give the same decisions here. The minimum
 concerns a count across plots, independent of how much a sack weighs.
 
-Serve the other 139 answers as =Unknown= with =use-sac-withheld=. Eight would
-pass on the purchase labels alone. The farm projection counts Complexe as
-=Other inorganic= and the #1482 parcel comparison counts it as =NPK=. Keep
+Serve the other 139 answers as =Unknown= with =use-sac-withheld=. Before
+#2286 eight failed only the product agreement check. The named Complexes
+now match no plot slot, so none fails on that check alone. Keep
 all numeric answers and the earlier tonne decisions. Each of these three
 keys has prefix =Mali::plot_inputs::=. Use =Country.derivation_inputs= for
 the original answers and checks, including multiple Q7B lines per farm key.
 On a plot's input record the four Q7B fields are aligned tuples, in file
 order. Explode them together to inspect the purchase behind the inference.
 
-The revised units change the comparison groups for the quantity audit.
-It flags five purchases instead of four. The additional flag is on an
-unchanged =Other inorganic= purchase. No payment is dropped. Nitrogen
+With the original grouping the revised units changed the quantity
+audit from four flags to five. With #2286 the audit flags five purchases
+before and after the unit inference, including one =Complexe coton=.
+No payment is dropped. Nitrogen
 estimates rise from 42,273.27 kg on 1,532 plots to 45,588.19 kg on 1,603.
 
-The other 53 cheap purchases, including two in the eight clusters, and the
-isolated DAP answers outside them still lack sufficient support.
+The original check left 53 cheap purchases, including two in the eight
+clusters, and isolated DAP answers outside them without sufficient support.
 
 Keep harvest and seed units as recorded. In the eight clusters Q7F.13 has
 100 =Sac= harvests (median 100 kg per sack). Reading the counts as kg would
