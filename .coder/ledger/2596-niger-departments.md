@@ -48,4 +48,14 @@ estimates change when grouping by District.
 
 ### Phase 3 — verification
 
-Pending checks on the complete change.
+- `df_main` and the Org tables — OK (§§2–4). The two covers and served
+  districts agree across all 270 clusters. The raw settlement codes
+  and the region names reproduce the earlier classifications.
+- `sample.strata` — OK (§4). All 25 labels remain. Of 3,968 sample
+  rows, 3,051 have a different department label from their stratum.
+- `_valuation_geo` — OK (§§2, 4). The before and after builds agree
+  exactly with the projection. Ten median estimates change by a net
+  +5,066.16 CFA and three purchase-gap estimates by +34.79 CFA. With
+  the ordered own, median and purchase-gap rules the net is +5,102.62
+  CFA across 12 rows. Do not add results across alternatives. Both
+  unvalued expenditure totals and purchased amounts remain identical.

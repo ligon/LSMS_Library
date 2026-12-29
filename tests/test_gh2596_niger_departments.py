@@ -57,7 +57,11 @@ def test_district_markets_keep_the_recorded_strata():
     clusters = ll.Feature("cluster_features")(["Niger"]).xs(
         ("Niger", EARLY), level=("country", "t")
     )
-    hh = ner.sample(waves=[EARLY], market="District").reset_index()
+    # The market index replaces v. Match the original cluster by (i, t).
+    sample = ner.sample(waves=[EARLY])
+    markets = ner.sample(waves=[EARLY], market="District").reset_index("m")
+    assert sample.index.is_unique and markets.index.is_unique
+    hh = sample.join(markets[["m"]], validate="one_to_one").reset_index()
     assert len(hh) == hh.i.nunique() == 3968
     assert hh.m.notna().all() and hh.m.eq(hh.v.map(clusters.District)).all()
     assert hh.strata.notna().all() and hh.strata.nunique() == 25
