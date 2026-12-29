@@ -1626,6 +1626,36 @@ page's own =cluster= column (={lga}-{ea}=) is 1:1 with the composite key on
 the 518 real clusters; it has no state component and all movers share
 ={lga}-0=, so it is a cross-check, not a key.
 
+*** Comparing cluster and market labels across visits (GH #2619)
+
+The 911 above applies to 2023Q3 only. The GH #978 comparison below
+records 900 for 2024Q1. In each folder the two visits share a household
+point file. They have separate covers, memberships and =(t, v)= labels.
+See =sampling.yml= under each quarter's =geography.cluster_features=.
+
+=round_covers= carries =zone= and =state=, including the agriculture
+supplement in 2012Q3 and the roster-only households in 2016Q1. Only
+=cluster_features_for_wave= passes those fields on as =Region= and
+=District=. The =Region= and =District= tables in =categorical_mapping.org=
+reconcile differences in case and numeric prefixes. At the Country
+interface the geopolitical zone and the state or Federal Capital
+Territory (=FCT Abuja=) can each be grouped by name within a visit.
+The raw state code is also a component of the =state/lga/ea= key.
+
+The cover also wins when it disagrees with the roster. The comparison
+above =ROUND_COVERS= in =_/nigeria.py= records a location discrepancy
+in 2011Q1 without identifying which component differs. It gives no
+basis for attributing the discrepancy to =zone= or =state=.
+
+Since =sample_for_wave= omits both fields, household =market='Region'=
+and =market='District'= use the most complete observed household row
+in the cluster. A household's original weighting EA (Wave 3 BID, p. 22),
+its =strata= label and its address at interview answer different
+questions. In particular, the planting identity rule
+can put different harvest answers in the same cluster in 2019Q1 and
+2024Q1 (GH #2022 below). Keep the visit when grouping even when the
+two market names happen to match across visits.
+
 *** Whole EAs whose LGA code changes between waves (GH #942)
 
 Because =v= embeds the LGA code, an EA the survey re-assigns to a different

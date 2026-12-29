@@ -22,6 +22,46 @@
 Sampling:
 
   '2011-12':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Region Code (saq01) of the enumeration area (EA), served as the
+            preferred name of the region or city administration.
+          source: 2011-12/Data/sect_cover_hh_w1.dta (saq01)
+          parents: []
+          comparability: first
+          note: >-
+            ESS1 covers rural areas and small towns only. Addis Ababa is outside
+            this draw. Parts of Afar and Somali are outside the Panel I frame.
+            A Region market uses the EA label for this survey, independent
+            of the visit within the agricultural year.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2011-12/_/data_info.yml cluster_features.df_main, _/categorical_mapping.org
+            Region (GH #832), _/population.yml 2011-12 and _/CONTENTS.org GH #2619.
+        District:
+          coverage: complete
+          level: zone
+          meaning: >-
+            ESS Zone Code (saq02) within Region Code (saq01). District is
+            RRZZ, the two padded codes in region then zone order, at EA grain.
+            Woreda is a separate level.
+          source: 2011-12/Data/sect_cover_hh_w1.dta (saq01, saq02)
+          parents: []
+          comparability: first
+          note: >-
+            Bare zone numbers repeat across regions. The served key already
+            includes its region. The planting cover supplied no additional EAs.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2011-12/_/data_info.yml cluster_features, _/ethiopia.py zone_key
+            and _namespace_district, _/CONTENTS.org GH #1120 (no additions from
+            2011-12/Data/sect_cover_pp_w1.dta) and #2156.
     location:
       linkage: same-wave
       source_wave: '2011-12'
@@ -47,6 +87,50 @@ Sampling:
         table names one empty cell (Dire Dawa Urban), not the other.
 
   '2013-14':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Region or city administration of the EA. The household cover
+            supplies the saq01 labels, including the lookup for post-planting
+            codes in EAs missing from that cover. Region uses preferred spellings.
+          source: >-
+            2013-14/Data/sect_cover_hh_w2.dta (saq01) and
+            2013-14/Data/sect_cover_pp_w2.dta (saq01)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The urban expansion brings in larger towns and Addis Ababa.
+            The Panel I exclusions in Afar and Somali continue. The survey
+            renumbered retained EAs using ea_id2.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2013-14/_/data_info.yml cluster_features, _/ethiopia.py _decode_codes,
+            _/categorical_mapping.org Region and _/population.yml 2013-14.
+        District:
+          coverage: complete
+          level: zone
+          meaning: >-
+            ESS zone at EA grain. RRZZ joins padded Region Code (saq01) to
+            Zone Code (saq02) from the household cover or, for additional EAs,
+            the post-planting cover.
+          source: >-
+            2013-14/Data/sect_cover_hh_w2.dta (saq01, saq02) and
+            2013-14/Data/sect_cover_pp_w2.dta (saq01, saq02)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The key includes the region and matches the ea_id2 prefix.
+            The larger urban sample extends zone coverage. Matching prefixes
+            alone cannot link EAs across the renumbering.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2013-14/_/data_info.yml cluster_features, _/ethiopia.py cluster_features
+            and zone_key, _/CONTENTS.org GH #942, #1120 and #2156.
     location:
       linkage: same-wave
       source_wave: '2013-14'
@@ -99,6 +183,52 @@ Sampling:
       locator: 'CONTENTS.org, "Cluster (PSU) identifier" (ea_id vs ea_id2); slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org §2.4; re-measured 2026-10-19 through Country("Ethiopia").sample()'
 
   '2015-16':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Region or city administration of the EA, served under its preferred
+            name. The household cover supplies saq01 labels for its own EAs
+            and for codes from the post-planting cover in additional EAs.
+          source: >-
+            2015-16/Data/sect_cover_hh_w3.dta (saq01) and
+            2015-16/Data/sect_cover_pp_w3.dta (saq01)
+          parents: []
+          comparability: same-definition
+          note: >-
+            Panel I continues with rural and urban coverage and the Afar and
+            Somali exclusions. The earlier household cover helps identify
+            planting EAs only. All region answers come from this survey.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2015-16/_/data_info.yml cluster_features, _/ethiopia.py _decode_codes
+            and ea_id2_crosswalk (2013-14/Data/sect_cover_hh_w2.dta for linkage),
+            _/categorical_mapping.org Region and _/population.yml 2015-16.
+        District:
+          coverage: complete
+          level: zone
+          meaning: >-
+            ESS zone at EA grain. RRZZ combines the padded region and zone
+            codes from the household cover. For EAs missing there, both
+            codes come from the post-planting cover.
+          source: >-
+            2015-16/Data/sect_cover_hh_w3.dta (saq01, saq02) and
+            2015-16/Data/sect_cover_pp_w3.dta (saq01, saq02)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The region is part of the zone key. The planting ea_id is placed
+            in the ea_id2 system using the recorded relations on both the
+            2013-14 and 2015-16 household covers.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2015-16/_/data_info.yml cluster_features.locating_covers,
+            2013-14/Data/sect_cover_hh_w2.dta (ea_id, ea_id2) for linkage,
+            _/ethiopia.py ea_id2_crosswalk, cluster_features and zone_key (GH #2156).
     location:
       linkage: same-wave
       source_wave: '2015-16'
@@ -136,6 +266,50 @@ Sampling:
       locator: 'slurm_logs/2026-09-18_gh942_cluster_identity/DESIGN.org §2 (Ethiopia rows); re-measured 2026-10-19 through Country("Ethiopia").sample(); sample() figure 2026-11-04, CONTENTS.org "W3 households the survey counts as ESS1"'
 
   '2018-19':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Region or city administration of the EA, served under its preferred
+            name. The household cover supplies saq01 labels, also used for the
+            post-planting codes of EAs missing from that cover.
+          source: >-
+            2018-19/Data/sect_cover_hh_w4.dta (saq01) and
+            2018-19/Data/sect_cover_pp_w4.dta (saq01)
+          parents: []
+          comparability: same-definition
+          note: >-
+            Panel II starts with a fresh draw. Uppercase source labels replace
+            mixed case and some spellings change. The Region mapping reconciles
+            these variants. Continuation of the Panel I zone exclusions is unclear.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml cluster_features, _/ethiopia.py _decode_codes,
+            _/categorical_mapping.org Region (GH #832) and _/CONTENTS.org Exclusions (2018-19).
+        District:
+          coverage: complete
+          level: zone
+          meaning: >-
+            ESS zone at EA grain. RRZZ combines padded Region Code (saq01)
+            and Zone Code (saq02) from the household cover or, for additional
+            EAs, the post-planting cover.
+          source: >-
+            2018-19/Data/sect_cover_hh_w4.dta (saq01, saq02) and
+            2018-19/Data/sect_cover_pp_w4.dta (saq01, saq02)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The household cover now stores the zone as padded text instead
+            of an integer. The served key still includes the region. Panel II
+            uses a new frame and matching keys do not establish common boundaries.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2018-19/_/data_info.yml cluster_features, _/ethiopia.py cluster_features
+            and zone_key, _/CONTENTS.org GH #2156 and Exclusions (2018-19).
     location:
       linkage: same-wave
       source_wave: '2018-19'
@@ -171,6 +345,49 @@ Sampling:
       locator: 'WB catalog 3823, series_info (quoted in CONTENTS.org, "ESS4 is a NEW panel -- Panel I and Panel II do not link")'
 
   '2021-22':
+    geography:
+      cluster_features:
+        Region:
+          coverage: complete
+          level: region
+          meaning: >-
+            Region or city administration of the EA, served under its preferred
+            name. Post-planting codes for EAs absent from the household cover
+            use the same household-cover saq01 labels.
+          source: >-
+            2021-22/Data/sect_cover_hh_w5.dta (saq01) and
+            2021-22/Data/sect_cover_pp_w5.dta (saq01)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The Panel II follow-up excludes Tigray from the represented population.
+            Security also limited fieldwork in Afar, Amhara and Oromia.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2021-22/_/data_info.yml cluster_features, _/ethiopia.py _decode_codes,
+            _/categorical_mapping.org Region and _/CONTENTS.org Exclusions (2021-22).
+        District:
+          coverage: complete
+          level: zone
+          meaning: >-
+            ESS zone at EA grain. RRZZ combines the padded region and zone codes
+            from the household cover. For additional EAs the post-planting cover
+            supplies both codes.
+          source: >-
+            2021-22/Data/sect_cover_hh_w5.dta (saq01, saq02) and
+            2021-22/Data/sect_cover_pp_w5.dta (saq01, saq02)
+          parents: []
+          comparability: same-definition
+          note: >-
+            The region is part of the key. Tigray is outside this follow-up.
+            A zone present in cluster_features can be missing from a household
+            market result if the table has no observations there.
+          source_type: derived-from-data
+          confidence: high
+          locator: >-
+            2021-22/_/data_info.yml cluster_features, _/ethiopia.py cluster_features
+            and zone_key, _/CONTENTS.org GH #2156 and Exclusions (2021-22).
     location:
       linkage: same-wave
       source_wave: '2021-22'

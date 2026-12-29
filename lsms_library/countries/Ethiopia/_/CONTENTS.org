@@ -342,6 +342,27 @@ World Bank Microdata Library catalog entries:
 - Wave 4 (2018-19): https://microdata.worldbank.org/index.php/catalog/3823
 - Wave 5 (2021-22): https://microdata.worldbank.org/index.php/catalog/6161
 
+** Which geography reaches the market (GH #2619)
+
+Read =sampling.yml= under each survey's =geography.cluster_features=.
+All five surveys serve a single =(t, v)= geography across the agricultural
+visits. The household cover supplies the EA's region and zone. The
+post-planting cover adds households to =sample=, but contributes geography
+to =cluster_features= only for EAs the household cover lacks (GH #1120).
+In 2015-16 the hook uses the 2013-14 and 2015-16 household covers to link
+=ea_id= to =ea_id2=. Both geographic codes still come from the 2015-16
+cover that supplied the row. There is no second post-harvest geography.
+
+=sample= serves the constructed =strata= below and neither geographic
+column. For a household, =market='Region'= and =market='District'= use
+=sample.v= and the cluster label for that =t=. The first gives the
+preferred spelling of the =saq01= label (GH #832). The second gives the
+region-qualified zone =RRZZ= (GH #2156), already complete as a grouping
+key within the survey. It cannot identify a woreda. A recorded market
+does not establish residence at interview or common boundaries across
+surveys. See the GH #2156 entry for a zone missing from some household
+tables even though it has a cluster label.
+
 ** Strata
 
 The library's =sample().strata= serves a constructed Region x Urban/Rural
