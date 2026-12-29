@@ -47,8 +47,14 @@ def test_keep_resale_precision_and_pairing(
     # Distinct original items can acquire the same j (#1710). Compare every
     # line and its companion fields, without a join or a total by served key.
     for _ in range(2):
-        frame = Country(country).assets(waves=[wave]).sort_values("Quantity")
+        api = Country(country)
+        frame = api.assets(waves=[wave]).sort_values("Quantity")
+        names = api.categorical_mapping["harmonize_assets"].set_index("Original Label")
         assert set(frame.index.get_level_values("t")) == {wave}
+        assert frame.index.get_level_values("i").nunique() == 1
+        assert frame.index.get_level_values("j").tolist() == (
+            raw["s12q01"].map(names["Preferred Label"]).tolist()
+        )
         assert frame["Quantity"].tolist() == [1, 2, 3, 4]
         assert frame["Age"].tolist() == [4, 3, 2, 1]
         np.testing.assert_array_equal(
