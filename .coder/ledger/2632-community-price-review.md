@@ -23,6 +23,7 @@ ordinary warning, registration, script, label or cache-policy change.
 | `countries/Tanzania/_/tanzania.py:2355,2520` | Village bill and basis, native item variety and the existing cluster crosswalk. See ledgers 1091-tanzania-community-builder and 1045-tanzania-xwalk-community-clock. |
 | `crop_valuation.py:1855` | _other_sellers excludes the voter and counts the other votes. Supply a single median per market with denominator one. See ledger 2015-sale-price-check-20261224. |
 | `transformations.py:1738` | KNOWN_METRIC only for the named mass units. No inferred factor, size, volume or valuation ladder. |
+| `quantity_audit.py:1625` | _stated_masses reads printed package masses for the separate Malawi purchase comparison. No inferred weights. |
 
 ## §3 Definitions
 
@@ -70,6 +71,8 @@ authority and evidence. The comparison supplies neither.
 - OK (§§3–5) — `_linked`, `_compare` and `review` distinguish native
   markets from linked clusters. Synthetic checks cover duplicates,
   disjoint waves, other-market counts and inclusive boundaries.
-  The independent source replay at the base agrees on the reported
-  market comparisons. The Malawi supporting household count needs
-  separate reconciliation and does not select market rows.
+  The private replay agrees on all five market comparisons and source
+  keys. Holding the six Malawi high gram cells fixed, including explicitly
+  sized purchases raises local medians from one to four and agreements
+  with both references from one to two, reproducing #2652. Household
+  purchases do not select market rows.
