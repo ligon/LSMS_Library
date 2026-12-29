@@ -1480,7 +1480,9 @@ change in any round's acquisitions, kilograms or nutrient totals.
 
 An explicit “No” can coexist with a positive quantity. The last three
 columns count those food lines, the households reporting them and
-the lines with at least one nonzero quantity and price on the same visit.
+the lines with at least one nonzero quantity paired with a nonzero price.
+GLSS4–6 share the line price across visits. GLSS7 asks for a price at
+each visit.
 
 | Wave    | All lines | Eligible | Explicit No | No with quantity | Households | Of these lines, priced |
 |---------+-----------+----------+-------------+------------------+------------+------------------------|
