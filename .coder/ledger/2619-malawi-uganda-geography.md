@@ -35,6 +35,9 @@ PROJECTION” and “What unlocated- means” alongside ledgers
 IHPS 2016 cover”, and ledgers `1260-malawi-panel-geo.md`,
 `1577-malawi-ihps-district-210.md`, `1577-malawi-sampling-areas.md`
 and `2291-malawi-residence.md`.
+The within-wave Malawi parent check is in
+`sweep-malawi-ethiopia-20261220.md:359-366`. The later #1577 change keeps
+both Lilongwe labels in Central (`Malawi/_/CONTENTS.org:10046`).
 
 ## §4 Invariants and assumptions
 
@@ -61,4 +64,17 @@ evidence. The 2019 IHPS report and catalogue disagree on Likoma
 
 ### Phase 3 — verification
 
-Pending metadata, source-route and regression checks against §§2–5.
+- **Geography blocks OK (§§2–4).** Checked both tables against each
+  wave's declared cover sources and the independent #2619 preview.
+  All 56 field coverages agree. Removing the additions recovers both
+  original sampling files byte for byte. The 28 wave and four country
+  build fingerprints for these tables are unchanged.
+- **Country notes OK (§§3–4).** The grouped comparisons retain blank
+  keys on synthetic inputs. The #2609 household parent conflicts do
+  not by themselves establish how the cluster projection nests.
+  The #2615 city split differs from a change in frame coverage.
+- **Focused assertions OK for scope (§§2, 5).** The 47 existing
+  source-free checks passed. The 11 new cases collected. Running their
+  Country lookups requires the #2648 carrier, absent from this base.
+  Independent safe-load checks cover the field claims locally. Source
+  replay and assembled API tests remain with the coordinator.
