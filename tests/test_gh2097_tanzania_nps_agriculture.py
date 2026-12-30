@@ -53,9 +53,14 @@ def test_file_identity_and_coverage_are_specific_to_each_release(rd, study, samp
         view = tz[year]
     inventory = view.sources.files().set_index("file").checksum.to_dict()
     if sample != "Extended":
-        assert {r["file"] for r in files} == {
-            path for path in inventory if path.startswith(f"Data/NPS-R{rd}/")
-        }
+        # Data/NPS-R4/npsy4.ea.offset.dta (added by GH #2290) is cluster-keyed
+        # (419 EA offset rows, no y4_hhid) and sits outside the 23 household-keyed
+        # WB 2862 interview members tracked in examples/tanzania_nps/members.tsv.
+        cluster_only = {"Data/NPS-R4/npsy4.ea.offset.dta"} if rd == 4 else set()
+        assert {r["file"] for r in files} == (
+            {path for path in inventory if path.startswith(f"Data/NPS-R{rd}/")}
+            - cluster_only
+        )
     for member, evidence in zip(files, report, strict=True):
         assert member["wave"] == evidence["wave"] == year
         assert int(member["round"]) == int(evidence["round"]) == rd

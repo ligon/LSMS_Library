@@ -59,8 +59,12 @@ blanks separately from observed plot records and zero answers.
 
 The W4 archive and the [[https://microdata.worldbank.org/catalog/2862/data-dictionary/F75?file_name=npsy4.ea.offset][catalog]] show an offset file with 419 enumeration
 areas and no interview or plot key. Contrary to Table 5 in the guide,
-that file cannot supply the household or plot geovariables (#2121).
-It is outside the selection. GPS acreage is a separate measurement.
+that file cannot supply the W1–W3 covariates or plot geovariables (#2121).
+Under the 2026-12-29 ruling on #2290 (=2b=), =npsy4.ea.offset.dta= is now
+tracked in DVC (=md5 502955f5f3985de52b78abf2abffbd80=, 12,171 bytes) and
+supplies =2014-15= Refresh (=3,352= households) and =2020-21= Refresh stayer
+(=1,754= households) coordinates on =household_geovariables=. GPS acreage is
+a separate measurement.
 
 ** Field interpretation in sections 1–5
 Use original household identities within each release. Split-offs in the
@@ -2091,19 +2095,25 @@ Source: NPS 2020/21 Basic Information Document, pp. 7--8.
 
 This entry now tracks only coverage and source provenance.
 
-[[https://github.com/ligon/LSMS_Library/pull/1922][PR #1922]] landed on =development= at =881d9bb0d07e=.
-The coordinate-free =household_geovariables= and =plot_geovariables= tables are available at =(t, i)= and =(t, i, plot_id)=, respectively, for 2008-09, 2010-11 and 2012-13 only.
-The physical =2008-15/= folder also backs W4, but the geovariables producers do not serve that round or later waves.
+[[https://github.com/ligon/LSMS_Library/pull/1922][PR #1922]] landed on =development= at =881d9bb0d07e=, initially serving
+coordinate-free =household_geovariables= and =plot_geovariables= for
+2008-09, 2010-11 and 2012-13 only. Under the 2026-12-29 maintainer ruling
+on #2290 (=1b + 2b=), =household_geovariables= now serves public
+producer-displaced coordinates (=Latitude=, =Longitude=, =OffsetBasis=)
+across all six rounds (see "2026-12-29 -- Displaced coordinates on
+household_geovariables (GH #2290)" at the end of this file).
+=plot_geovariables= remains strictly coordinate-free and limited to
+2008-09, 2010-11 and 2012-13 (=10,992= rows).
 The bridge matches the household key to the exact =(round, r_hhid)= in the UPD cover after applying the two published W3 household corrections below.
 The framework then applies the existing household ID walk once.
 Repeated descendant =UPHI= rows assert the same interviewed household membership and do not multiply a geovariable row.
 Cluster identity (=v=) stays with =sample()=.
 
-Household fields are distances, elevation and slope, with W1's nearest market distinct from W2/W3's nearest agricultural market.
+Household fields are distances, elevation and slope (W1–W3, with W1's nearest market distinct from W2/W3's nearest agricultural market) plus producer-displaced =Latitude=, =Longitude=, and =OffsetBasis= across all six waves.
 The plot table serves plot-to-household distance in all three waves and slope, elevation and potential wetness in W3 only.
 The WB1050 W2 plot member stores =dist01= as text. All 4,724 values match =PlotDistanceToHousehold= exactly after conversion to =Float64=.
 W2/W3 plots are the documented rainy-season GPS-visited subset, not the full plot roster.
-Climate, crop windows, other soil and land-cover measures, EA and coordinates are not served by these tables.
+Climate, crop windows, other soil and land-cover measures, EA and plot coordinates are not served by these tables.
 
 - GitHub :: [[https://github.com/ligon/LSMS_Library/issues/449][#449]] stays open for the following residuals.
 - W1 plots :: The revised2 member supplies distance in kilometres, but the exact exported GPS-visited universe remains unverified.
@@ -8060,10 +8070,14 @@ the spelling already used in 2019-20 and 2020-21. This changes 118 =cluster_feat
 rows from 2008-09 through 2014-15, including the region label =m= for
 =market='Region'=, and 771 =ResidenceRegion= values from 2010-11 through 2014-15.
 
-*No coordinate or ward is served.* See #449 of 2026-12-01 and ruling 16, adopted
-on 2026-12-23 with "all as recommended" ("16. ward codes: not now.").
-Weather therefore cannot be matched below the district through the library.  The ledger
-says which released points would support it, and for which households none does.
+*No coordinate or ward is served on =household_residence=.* Ward codes stay
+out per ruling 16 (2026-12-23, "16. ward codes: not now."). Under the
+2026-12-29 ruling on #2290 (=1b + 2b=), public producer-displaced
+coordinates are now served on =household_geovariables= across all six rounds
+(including =2014-15= Refresh via WB 2862 =npsy4.ea.offset.dta= and verified
+=same location= carry-forwards in =2014-15= Extended, =2019-20=, and
+=2020-21=; see below). Movers, split-offs, boosters, and unknowns in the
+later waves remain unlocated below the district.
 
 Pinned: =tests/test_gh2290_tanzania_household_residence.py=.
 
@@ -8283,3 +8297,72 @@ The six rules change eight residence markets in 2012-13 and four in
 2014-15, taking the total number of wave and residence market pairs
 from 949 to 943. Sampled district markets, interview keys and missing
 answers are unchanged.
+
+* 2026-12-29 -- Displaced coordinates on household_geovariables (GH #2290, 1b + 2b)
+
+Under the maintainer's 2026-12-29 rulings on #2290 (=1b= carry forward
+coordinates for verified =same location= stayers; =2b= serve =2014-15=
+Refresh from raw WB 2862 =npsy4.ea.offset.dta=), =household_geovariables=
+now spans all six rounds (=2008-09= through =2020-21=) with optional
+=Latitude=, =Longitude=, and =OffsetBasis= columns (=18,060= rows total,
+every row carrying non-null displaced coordinates and zero =(0, 0)= pairs).
+=plot_geovariables= remains coordinate-free and W1–W3 only (=10,992= rows).
+All W1–W3 non-coordinate covariates (=11,895= rows) are unchanged.
+Undisplaced GPS in =2019-20/Data/HH_SEC_WQT= is never read or touched; only
+=2019-20/Data/HH_SEC_A.dta= and =2020-21/Data/hh_sec_a.dta= are read in the
+two modern waves.
+
+| wave, arm | rows | distinct pts | =SourceMember= | =OffsetBasis= | =Derivation= |
+|---+---+---+---+---+---|
+| =2008-09= (W1) | 2,990 | 409 | =76/HH.Geovariables_Y1.dta= | =enumeration area= | (none) |
+| =2010-11= (W2) | 3,917 | 750 | =1050/HH.Geovariables_Y2.dta= | =<NA>= | (none) |
+| =2012-13= (W3) | 4,988 | 1,602 | =2252/HouseholdGeovars_Y3.dta= | =<NA>= | =y3-hhid-upd-correction= (2) |
+| =2014-15= Refresh | 3,352 | 419 | =2862/npsy4.ea.offset.dta= | =enumeration area= | (none) |
+| =2014-15= Extended | 613 | 183 | =2252/HouseholdGeovars_Y3.dta= | =<NA>= | =point-carried-from-2012-13= |
+| =2019-20= Extended | 446 | 130 | =2252/HouseholdGeovars_Y3.dta= | =<NA>= | =point-carried-from-2012-13= |
+| =2020-21= Refresh | 1,754 | 367 | =2862/npsy4.ea.offset.dta= | =enumeration area= | =point-carried-from-2014-15= |
+| *Total* | *18,060* | | | | |
+
+*Design details & idiosyncrasies.*
+- *=OffsetBasis= discipline.* W1's Stata variable labels explicitly state
+  ='EA Latitude Modified'= / ='EA Longitude Modified'= (409 points across
+  409 clusters) and W4 Refresh's =npsy4.ea.offset.dta= explicitly states
+  ='Modified Cluster Centroid GPS (Latitude)'= (419 points across 419 EAs),
+  so =OffsetBasis='enumeration area'= on =2008-09=, =2014-15= Refresh, and
+  =2020-21=. W2 (=750= points: 409 shared + 341 singletons) and W3 (=1,602=
+  points: 410 shared + 1,192 singletons) label coordinates ='GPS Latitude
+  Modified'= with no per-row offset-type indicator, mixing EA offsets
+  (stayers) and household offsets (movers/split-offs); =OffsetBasis= is
+  therefore left =<NA>= on =2010-11=, =2012-13=, =2014-15= Extended, and
+  =2019-20=.
+- *Round 4 Refresh vs Extended UPD4 =clusterid= lines.* Fifty-nine Round 4
+  Extended households (=ha_07_1 == 1=) disagree on =clusterid= across
+  descendant =UPHI= lines (#1441/#2591), whereas zero of the 3,352 Refresh
+  households (=ha_07_1 == 2=) disagree on =clusterid= and zero Round 4
+  households disagree on =ha_07_1=, =ha_09=, =ha_10=, or =ha_11=. Refresh
+  joins =npsy4.ea.offset.dta= on =clusterid= (3,352/3,352 matched);
+  Extended never joins =npsy4.ea.offset.dta=.
+- *Extended =2014-15= recovery of =0419-001= (=613= of =614=).* Applying the
+  already-approved W3 UPD correction (=1875-105 -> 1877-001=, UPD guide
+  p. 14 Case 1) to =ha_09= links =0419-001= (whose R4 form still records
+  =1875-105=, documented above under #2290) to its admitted W3 geovariables
+  row, giving =613= of =614= =same location= Extended households (only
+  =0240-001=, whose W3 donor =1050-002= has no geovariables record, stays
+  unmatched). Extended movers, split-offs, and unknowns are excluded.
+- *Strict two-step transitivity in =2019-20= (=446= of =611=).* Because
+  =2014-15= Extended ships no GPS fix of its own, carrying a =2012-13=
+  point into =2019-20= requires =same location= in BOTH =2014-15= and
+  =2019-20=. Of the 611 =2019-20= =same location= households, 447 were also
+  =same location= in =2014-15= (the other 164 were =not applicable=
+  split-offs: 114, =new location= movers: 45, or =unknown=: 5 in =2014-15=),
+  and 446 of those 447 hold a =2012-13= point (including =0419-001-001=;
+  only =0240-001='s continuation lacks a W3 point).
+- *Pre-=id_walk= linkage in =2020-21= (=1,754= of =1,754=).* Linking raw
+  form =y4_hhid= to =2014-15= Refresh before the framework's =id_walk=
+  recovers all 1,754 verified =same location= Refresh stayers, including
+  the 31 households whose library panel ID followed a departing former head
+  into a split-off. Movers, split-offs, boosters, and unknowns are excluded.
+
+Ledger: =.coder/ledger/2290-tanzania-subdistrict-coordinates.md=.
+Pinned: =tests/test_gh2290_tanzania_subdistrict_coordinates.py= and
+=tests/test_gh449_tanzania_geovariables*.py=.

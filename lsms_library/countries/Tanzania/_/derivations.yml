@@ -36,6 +36,104 @@ Tanzania::household_geovariables::y3-hhid-upd-correction:
   contents: 'Tanzania/_/CONTENTS.org, "Reconcile W1-W3 geovariables coverage and source provenance (#449)"'
   since: '2026-12-27'
 
+Tanzania::household_geovariables::point-carried-from-2012-13:
+  waves: ['2014-15', '2019-20']
+  columns: [Latitude, Longitude]
+  rule: >-
+    The 2014-15 Extended sample (989 households) and 2019-20 NPS-SDD (1,184
+    households) ship no public GPS coordinates of their own.  For verified
+    `same location` stayers only (determined by tanzania_residence.derive_residence_status;
+    never movers, split-offs or unknowns), carry forward the household's admitted
+    2012-13 producer-displaced point from 2252/HouseholdGeovars_Y3.dta.
+    In 2014-15 Extended, link form-recorded ha_09 (after the published Round 3
+    UPD key correction so 0419-001's ha_09 = 1875-105 matches 1877-001) to the
+    admitted 2012-13 row: 613 of 614 `same location` Extended households match
+    (0240-001's donor 1050-002 has no Round 3 geovariables record).
+    In 2019-20, require strict two-step transitivity: `same location` in BOTH
+    2014-15 (relative to 2012-13) and 2019-20 (relative to 2014-15), linked via
+    y4_hhid to the 613 carried 2014-15 Extended rows: 446 of 611 2019-20
+    `same location` households qualify (164 moved, split off or were unknown in
+    2014-15, and 1 is 0240-001's continuation without a 2012-13 point).
+    OffsetBasis stays NA because HouseholdGeovars_Y3 mixes EA and household offsets
+    without a per-row indicator.
+  function: lsms_library.countries.Tanzania._.tanzania_geovariables:derive_point_carried_from_2012_13
+  inputs: lsms_library.countries.Tanzania._.tanzania_geovariables:inputs_point_carried_from_2012_13
+  raw_variables:
+    - upd4_hh_a.dta r_hhid, ha_07_1, ha_09, ha_10, ha_11 (2014-15)
+    - HH_SEC_A.dta sdd_hhid, y4_hhid, hh_a10, hh_tracking_status, loc_info (2019-20)
+    - NPS-R3/HouseholdGeovars_Y3.dta y3_hhid, lat_dd_mod, lon_dd_mod (2012-13 donor)
+  assumptions:
+    - text: >-
+        A household recorded at the same dwelling in 2014-15 (and again at the
+        same location in 2019-20) occupies the location of its 2012-13 interview;
+        households that moved, split off, or had conflicting answers in 2014-15
+        cannot inherit a 2012-13 point even if they stayed put between 2014-15
+        and 2019-20.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer ruling 1b on GH #2290 (2026-12-29).  Carrying forward via
+        form-recorded ha_09 / y4_hhid before id_walk avoids the panel-ID
+        head-follows-split-off mismatch documented in household_residence.
+    - text: >-
+        In 2014-15 Extended, 0419-001's recorded ha_09 (1875-105) refers to the
+        Round 3 household corrected to 1877-001 in the UPD cover.
+      basis: questionnaire
+      evidence: >-
+        NPS UPD Basic Information Document, p. 14 Case 1, and Tanzania/_/CONTENTS.org
+        ("household_residence (GH #2290)").  Both 0419-001 and 1877-001 share
+        clusterid 10337001, and 1875-105 is the native key in HouseholdGeovars_Y3.dta.
+  validated_against: >-
+    tests/test_gh2290_tanzania_subdistrict_coordinates.py (synthetic 1-step and
+    2-step transitivity refusals, plus held-data counts 613 in 2014-15 Extended
+    and 446 in 2019-20).
+  contents: 'Tanzania/_/CONTENTS.org, "2026-12-29 -- Displaced coordinates on household_geovariables (GH #2290)"'
+  since: '2026-12-29'
+
+Tanzania::household_geovariables::point-carried-from-2014-15:
+  waves: ['2020-21']
+  columns: [Latitude, Longitude, OffsetBasis]
+  rule: >-
+    NPS Round 5 (2020-21) ships no public GPS coordinates.  For the 1,754
+    Refresh households verified as `same location` relative to 2014-15 by
+    tanzania_residence.derive_residence_status (excluding movers, split-offs,
+    boosters and unknowns), link form-recorded y4_hhid before id_walk to
+    upd4_hh_a.dta round 4 Refresh (ha_07_1 == 2) -> clusterid ->
+    2862/npsy4.ea.offset.dta.  All 1,754 match a 2014-15 Refresh cluster point,
+    including the 31 households whose library panel ID followed a departing
+    former head into a split-off.  OffsetBasis is `enumeration area`.
+  function: lsms_library.countries.Tanzania._.tanzania_geovariables:derive_point_carried_from_2014_15
+  inputs: lsms_library.countries.Tanzania._.tanzania_geovariables:inputs_point_carried_from_2014_15
+  raw_variables:
+    - hh_sec_a.dta y5_hhid, y4_hhid, hh_a10, tracking_class, hh_tracking_status, loc_info (2020-21)
+    - upd4_hh_a.dta r_hhid, clusterid, ha_07_1 (2014-15 Refresh donor cover)
+    - NPS-R4/npsy4.ea.offset.dta clusterid, lat_modified, lon_modified (2014-15 Refresh EA offsets)
+  assumptions:
+    - text: >-
+        A 2020-21 Refresh household recorded at the same location as in 2014-15
+        occupies the enumeration area of its 2014-15 Refresh interview, whose
+        displaced centroid is published in 2862/npsy4.ea.offset.dta.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer rulings 1b and 2b on GH #2290 (2026-12-29).  All 3,352
+        2014-15 Refresh households match the 419 clusters of npsy4.ea.offset.dta
+        100%, and all 1,754 verified 2020-21 `same location` Refresh households
+        match via y4_hhid.
+    - text: >-
+        Linking on the form's y4_hhid before id_walk follows the dwelling-staying
+        original household even when the library's panel ID followed a former
+        head into a split-off.
+      basis: questionnaire
+      evidence: >-
+        Tanzania/_/CONTENTS.org ("household_residence (GH #2290)"): 31 of the
+        1,754 `same location` households in 2020-21 have another panel `i` in
+        2014-15; all 1,754 raw y4_hhid values are unique and present in the
+        2014-15 Refresh cover.
+  validated_against: >-
+    tests/test_gh2290_tanzania_subdistrict_coordinates.py (synthetic head-walked
+    recovery and booster/mover/split-off exclusion, plus held-data count 1,754).
+  contents: 'Tanzania/_/CONTENTS.org, "2026-12-29 -- Displaced coordinates on household_geovariables (GH #2290)"'
+  since: '2026-12-29'
+
 Tanzania::cluster_features::upd-district-name-from-round-3:
   waves: ['2008-09', '2010-11']
   columns: [District]

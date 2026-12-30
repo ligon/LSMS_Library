@@ -1,4 +1,4 @@
-"""Actual #449 registry/Make/cache routes, with strictly invented source leaves."""
+"""Actual #449 / #2290 registry/Make/cache routes, with strictly invented source leaves."""
 from collections import Counter
 import json
 import os
@@ -19,18 +19,26 @@ from lsms_library.source_access import WaveSources
 
 REPO = Path(__file__).resolve().parents[1]
 WAVES = ("2008-09", "2010-11", "2012-13")
+HH_WAVES = ("2008-09", "2010-11", "2012-13", "2014-15", "2019-20", "2020-21")
 TABLES = ("household_geovariables", "plot_geovariables")
 PANEL_MAP = {w: {f"00{r}-001": f"00{r}-002", f"00{r}-002": f"earlier-{r}"}
-             for r, w in enumerate(WAVES, 1)}
+             for r, w in enumerate(HH_WAVES, 1)}
 
 # Expected operands from the held descriptors, not the implementation manifest.
 COVER = "Data/upd4_hh_a.dta"
 COVER_HASH = "dd8133164050755f4e2e33d37f08daa3"
+COVER_2019 = "Data/HH_SEC_A.dta"
+COVER_2019_HASH = "9179d7f5e7621d642b79034cf9cec238"
+COVER_2020 = "Data/hh_sec_a.dta"
+COVER_2020_HASH = "61548b85a2bc9bf4ee85408a7b7cbfbc"
+R4_OFFSET = ("Data/NPS-R4/npsy4.ea.offset.dta", "502955f5f3985de52b78abf2abffbd80")
+
 MEMBERS = {
     TABLES[0]: (
         ("Data/NPS-R1/HH.Geovariables_Y1.dta", "a4c17010a1f9f25101868df5502d24fc"),
         ("Data/NPS-R2/HH.Geovariables_Y2.dta", "272ee4ce45e77c5e4786da59307af0b2"),
         ("Data/NPS-R3/HouseholdGeovars_Y3.dta", "255b31633e2b54ec44f9d7fc45ce62b5"),
+        R4_OFFSET,
     ),
     TABLES[1]: (
         ("Data/NPS-R1/Plot.Geovariables_Y1_revised2.dta", "c4da0c356b28ebfd745697996f2a0aa9"),
@@ -39,7 +47,12 @@ MEMBERS = {
     ),
 }
 HOUSEHOLD_KEYS = ("hhid", "y2_hhid", "y3_hhid")
-HH_PAYLOAD = ("dist01", "dist02", "dist03", "dist04", "dist05", "soil01", "soil02")
+HH_COVARIATES = ("dist01", "dist02", "dist03", "dist04", "dist05", "soil01", "soil02")
+HH_PAYLOAD = (
+    HH_COVARIATES + ("lat_modified", "lon_modified"),
+    HH_COVARIATES + ("lat_modified", "lon_modified"),
+    HH_COVARIATES + ("lat_dd_mod", "lon_dd_mod"),
+)
 PLOT_PAYLOAD = (("dist01",), ("dist01",), ("plot01", "plot02", "plot03", "plot04"))
 
 
@@ -49,18 +62,59 @@ def _fake_source(wave_sources, file, columns=None, *, checksum=None):
         raise AssertionError("warm replay tried to read an invented source")
     wave = wave_sources._wave
     assert wave.country.name == "Tanzania"
-    assert wave.year in WAVES and wave.wave_folder == "2008-15"
+    assert wave.year in HH_WAVES
     if file == COVER:
+        assert wave.wave_folder == "2008-15"
         assert checksum == COVER_HASH
-        assert tuple(columns) == ("round", "r_hhid")
-        rows = [(r, f"00{r}-{key}") for r in range(1, 4) for key in ("001", "002", "001")]
-        # The same key exists for W4 but has no W3 membership.
-        rows.append((4, "003-009"))
-        result = pd.DataFrame(rows, columns=columns)
+        if tuple(columns) == ("round", "r_hhid"):
+            rows = [(r, f"00{r}-{key}") for r in range(1, 4) for key in ("001", "002", "001")]
+            rows.append((4, "003-009"))
+            result = pd.DataFrame(rows, columns=columns)
+        else:
+            assert tuple(columns) == ("round", "r_hhid", "clusterid", "ha_07_1",
+                                      "ha_09", "ha_10", "ha_11")
+            rows = [
+                (r, f"00{r}-{key}", 1000 + r, pd.NA, pd.NA, pd.NA, pd.NA)
+                for r in range(1, 4) for key in ("001", "002", "001")
+            ]
+            # R4 Refresh (004-001, cluster 4001), R4 Extended stayer (004-002 -> W3 003-001),
+            # plus R4 Extended mover (003-009) which must NOT receive a point.
+            rows.extend([
+                (4, "004-001", 4001, 2, pd.NA, pd.NA, pd.NA),
+                (4, "004-002", 4002, 1, "003-001", 1, 1),
+                (4, "003-009", 4003, 1, "003-002", 1, 2),
+            ])
+            result = pd.DataFrame(rows, columns=columns)
+    elif (file, checksum) == R4_OFFSET:
+        assert wave.year == "2014-15" and wave.wave_folder == "2008-15"
+        assert tuple(columns) == ("clusterid", "lat_modified", "lon_modified")
+        result = pd.DataFrame({
+            "clusterid": [4001],
+            "lat_modified": pd.array([-6.5], dtype="Float64"),
+            "lon_modified": pd.array([39.2], dtype="Float64"),
+        })
+    elif file == COVER_2019:
+        assert wave.year == "2019-20" and checksum == COVER_2019_HASH
+        assert tuple(columns) == ("sdd_hhid", "y4_hhid", "hh_a10", "hh_tracking_status", "loc_info")
+        # 005-001 stayed both steps; 005-002 moved in 2019-20 (excluded).
+        result = pd.DataFrame([
+            ("005-001", "004-002", 1, 1, 1),
+            ("005-002", "003-009", 1, 2, 2),
+        ], columns=columns)
+    elif file == COVER_2020:
+        assert wave.year == "2020-21" and checksum == COVER_2020_HASH
+        assert tuple(columns) == ("y5_hhid", "y4_hhid", "hh_a10", "tracking_class",
+                                  "hh_tracking_status", "loc_info")
+        # 006-001 stayed at R4 Refresh 004-001; 006-002 is booster (excluded).
+        result = pd.DataFrame([
+            ("006-001", "004-001", 1, 1, 1, 1),
+            ("006-002", pd.NA, 1, 6, pd.NA, 1),
+        ], columns=columns)
     else:
+        assert wave.year in WAVES and wave.wave_folder == "2008-15"
         r = WAVES.index(wave.year)
         if (file, checksum) == MEMBERS[TABLES[0]][r]:
-            keys, fields = (HOUSEHOLD_KEYS[r],), HH_PAYLOAD
+            keys, fields = (HOUSEHOLD_KEYS[r],), HH_PAYLOAD[r]
         else:
             assert (file, checksum) == MEMBERS[TABLES[1]][r]
             keys, fields = (HOUSEHOLD_KEYS[r], "plotnum"), PLOT_PAYLOAD[r]
@@ -74,9 +128,11 @@ def _fake_source(wave_sources, file, columns=None, *, checksum=None):
         for n, field in enumerate(fields):
             result[field] = pd.array([10 * (r+1) + n + 0.125, pd.NA, 70][:len(result)],
                                      dtype="Float64")
-        # This is not actual coordinate data. Test the adapter even if a reader
-        # erroneously hands it extra column names and metadata.
-        result = result.assign(lat_modified=None, lon_modified=None, ea_id="not-sample")
+        # Test the adapter even if a reader hands extra columns and metadata.
+        extra = {"ea_id": "not-sample"}
+        if "plotnum" in keys:
+            extra.update({"lat_modified": None, "lon_modified": None})
+        result = result.assign(**extra)
         result.attrs["input_row_information"] = "must not enter caches"
     with open(os.environ["GH449_READ_LOG"], "a", encoding="utf-8") as log:
         print(json.dumps((wave.year, file, tuple(columns), checksum)), file=log)
@@ -160,20 +216,38 @@ def _test_frame(table, frame, *, feature=False):
     grain = ["t", "i"] + (["plot_id"] if table == TABLES[1] else [])
     assert set(frame.index.names) == set(grain + (["country"] if feature else []))
     assert frame.index.is_unique
-    assert len(frame) == 6 and set(frame.index.get_level_values("t")) == set(WAVES)
-    assert set(frame.index.get_level_values("i")) == {
-        f"00{r}-002" for r in range(1, 4)} | {f"earlier-{r}" for r in range(1, 4)}
-    assert list(frame["SourceMember"].str.split("/").str[0].unique()) == ["76", "1050", "2252"]
-    assert set(frame.columns).isdisjoint({"lat_modified", "lon_modified", "ea_id", "v", "r_hhid"})
     assert "input_row_information" not in frame.attrs
     if table == TABLES[0]:
+        assert len(frame) == 10 and set(frame.index.get_level_values("t")) == set(HH_WAVES)
+        assert set(frame.columns).isdisjoint({"lat_modified", "lon_modified", "ea_id", "v", "r_hhid"})
+        assert {"Latitude", "Longitude", "OffsetBasis", "Derivation"} <= set(frame.columns)
         assert frame.loc[frame.index.get_level_values("i") == "003-002",
                          "DistanceToBorderCrossing"].iloc[0] == 34.125
         assert frame.loc[frame.index.get_level_values("i") == "003-002",
                          "DistanceToDistrictHeadquarters"].iloc[0] == 33.125
         assert frame.xs("2008-09", level="t")["DistanceToAgriculturalMarket"].isna().all()
         assert frame.xs("2012-13", level="t")["DistanceToMarket"].isna().all()
+        # W1 row 1 has OffsetBasis == 'enumeration area'; W4 Refresh + 2020-21 carry -6.5, 39.2
+        w4 = frame.xs("2014-15", level="t")
+        assert len(w4) == 2
+        assert w4.loc[w4.index.get_level_values("i") == "004-002", "Latitude"].iloc[0] == -6.5
+        assert w4.loc[w4.index.get_level_values("i") == "004-002", "OffsetBasis"].iloc[0] == "enumeration area"
+        assert w4.loc[w4.index.get_level_values("i") == "earlier-4", "Latitude"].iloc[0] == 37.125
+        assert w4.loc[w4.index.get_level_values("i") == "earlier-4", "Derivation"].iloc[0] == geo.CARRIED_FROM_2012_13
+        w19 = frame.xs("2019-20", level="t")
+        assert len(w19) == 1 and w19["Latitude"].iloc[0] == 37.125
+        assert w19["Derivation"].iloc[0] == geo.CARRIED_FROM_2012_13
+        w20 = frame.xs("2020-21", level="t")
+        assert len(w20) == 1 and w20["Latitude"].iloc[0] == -6.5
+        assert w20["OffsetBasis"].iloc[0] == "enumeration area"
+        assert w20["Derivation"].iloc[0] == geo.CARRIED_FROM_2014_15
     else:
+        assert len(frame) == 6 and set(frame.index.get_level_values("t")) == set(WAVES)
+        assert set(frame.index.get_level_values("i")) == {
+            f"00{r}-002" for r in range(1, 4)} | {f"earlier-{r}" for r in range(1, 4)}
+        assert list(frame["SourceMember"].str.split("/").str[0].unique()) == ["76", "1050", "2252"]
+        assert set(frame.columns).isdisjoint({"lat_modified", "lon_modified", "Latitude",
+                                              "Longitude", "ea_id", "v", "r_hhid"})
         w1 = frame.xs("2008-09", level="t")
         assert w1.drop(columns=["SourceMember", "PlotDistanceToHousehold"]).isna().all().all()
         assert w1.loc[w1.index.get_level_values("plot_id") == "001",
@@ -209,7 +283,8 @@ def test_getitem_reuses_constructor_opt_in_without_a_resources_lookup(
     assert type(w) is wave_type
     assert (w.country, w.year, w.wave_folder) == (c, year, folder)
     if name == "Tanzania":
-        assert set(w.features).intersection(TABLES) == (set(TABLES) if year in WAVES else set())
+        expected = set(TABLES) if year in WAVES else {TABLES[0]}
+        assert set(w.features).intersection(TABLES) == expected
 
 
 @pytest.mark.parametrize("scope", [None, {}, True, ["2008-09"]])
@@ -246,9 +321,27 @@ def test_public_cold_warm_tanzania_and_feature(fresh_process_fingerprints, inven
         cold = f(["Tanzania"], currency=None)
         _test_frame(table, cold, feature=True)
     calls = _calls(log)
-    assert Counter((year, path, checksum) for year, path, cols, checksum in calls) == Counter(
-        [(WAVES[0], COVER, COVER_HASH)] +
-        [(w, path, checksum) for w, (path, checksum) in zip(WAVES, MEMBERS[table])])
+    if table == TABLES[0]:
+        expected_calls = Counter([
+            (WAVES[0], COVER, COVER_HASH),
+            (WAVES[0], MEMBERS[table][0][0], MEMBERS[table][0][1]),
+            (WAVES[1], MEMBERS[table][1][0], MEMBERS[table][1][1]),
+            (WAVES[2], MEMBERS[table][2][0], MEMBERS[table][2][1]),
+            ("2014-15", R4_OFFSET[0], R4_OFFSET[1]),
+            # 2019-20 script reads UPD cover + W3 geo + 2019-20 cover
+            (WAVES[2], COVER, COVER_HASH),
+            (WAVES[2], MEMBERS[table][2][0], MEMBERS[table][2][1]),
+            ("2019-20", COVER_2019, COVER_2019_HASH),
+            # 2020-21 script reads UPD cover + R4 offset + 2020-21 cover
+            ("2014-15", COVER, COVER_HASH),
+            ("2014-15", R4_OFFSET[0], R4_OFFSET[1]),
+            ("2020-21", COVER_2020, COVER_2020_HASH),
+        ])
+    else:
+        expected_calls = Counter(
+            [(WAVES[0], COVER, COVER_HASH)] +
+            [(w, path, checksum) for w, (path, checksum) in zip(WAVES, MEMBERS[table])])
+    assert Counter((year, path, checksum) for year, path, cols, checksum in calls) == expected_calls
     packet = capfd.readouterr()
     assert ("held 1 for review (unmatched_cover_key=1)" in packet.err
             or "held 1 for review (unmatched_cover_key=1)" in packet.out)
@@ -260,14 +353,13 @@ def test_public_cold_warm_tanzania_and_feature(fresh_process_fingerprints, inven
     # No Sample above. A warm replay must also require no source or Sample.
     warm = _table(table)
     assembled = f(["Tanzania"], currency=None)
-    wanted = assembled[assembled.index.get_level_values("t") == "2012-13"]
     if table == TABLES[0]:
-        # Standard Feature assembly drops and reports the optional W1-only
-        # field in this W3-only request. The Country shape retains the column.
+        wanted = assembled[assembled.index.get_level_values("t").isin(["2012-13", "2014-15"])]
         with pytest.warns(UserWarning, match="dropping all-NaN.*DistanceToMarket"):
             subset = f(["Tanzania"], currency=None, waves=["2012-13", "2014-15"])
         wanted = wanted.drop(columns="DistanceToMarket")
     else:
+        wanted = assembled[assembled.index.get_level_values("t") == "2012-13"]
         subset = f(["Tanzania"], currency=None, waves=["2012-13", "2014-15"])
     pd.testing.assert_frame_equal(subset, wanted, check_exact=True)
     _test_frame(table, warm)
@@ -277,6 +369,7 @@ def test_public_cold_warm_tanzania_and_feature(fresh_process_fingerprints, inven
         warm.sort_index(), check_exact=True, check_index_type=False)
     pd.testing.assert_frame_equal(cold, warm if first_reader == "country" else assembled,
                                   check_exact=True)
+    expected_len = 10 if table == TABLES[0] else 6
     if first_reader == "country":
         env = {**os.environ, "GH449_FORBID_READER": "1"}
         command = (
@@ -285,8 +378,8 @@ def test_public_cold_warm_tanzania_and_feature(fresh_process_fingerprints, inven
             "from lsms_library import Country, Feature, local_tools\n"
             "c = Country('Tanzania')\n"
             "try:\n"
-            f"    assert len(c.{table}()) == 6\n"
-            f"    assert len(Feature({table!r})(['Tanzania'], currency=None)) == 6\n"
+            f"    assert len(c.{table}()) == {expected_len}\n"
+            f"    assert len(Feature({table!r})(['Tanzania'], currency=None)) == {expected_len}\n"
             "except Exception:\n"
             "    traceback.print_exc()\n"
             "    with suppress(Exception):\n"
@@ -308,24 +401,26 @@ def test_public_cold_warm_tanzania_and_feature(fresh_process_fingerprints, inven
     staged = pd.read_parquet(wave_parquet)
     assert "v" not in staged.index.names and "v" not in staged.columns
     assert "id_converted" not in staged.attrs
-    assert set(staged.index.get_level_values("i")) == {
-        f"00{r}-{num}" for r in range(1, 4) for num in ("001", "002")}
+    expected_raw = {f"00{r}-{num}" for r in range(1, 4) for num in ("001", "002")}
+    if table == TABLES[0]:
+        expected_raw |= {"004-001", "004-002"}
+    assert set(staged.index.get_level_values("i")) == expected_raw
 
 
-@pytest.mark.parametrize("table", TABLES)
-def test_ineligible_w4_and_later_waves_never_reach_source_or_cache(invented_leaves, table):
+def test_ineligible_w4_and_later_waves_never_reach_source_or_cache_for_plots(invented_leaves):
     log, root = invented_leaves
     c = Country("Tanzania")
+    table = TABLES[1]
     for w in ("2014-15", "2019-20", "2020-21"):
         assert table not in c[w].features
+        assert TABLES[0] in c[w].features
         with pytest.warns(UserWarning, match=f"Data scheme does not contain {table}"):
             missing, origin = c[w].grab_data(table, _with_origin=True)
         assert origin == "missing" and len(missing) == 0
     for w in WAVES:
         assert table in c[w].features
     absent = getattr(c, table)(waves=["2014-15", "2019-20"])
-    levels = {"t", "i"} | ({"plot_id"} if table == TABLES[1] else set())
-    assert set(absent.index.names) == levels and len(absent) == 0
+    assert set(absent.index.names) == {"t", "i", "plot_id"} and len(absent) == 0
     with pytest.raises(KeyError, match="not a valid wave"):
         getattr(c, table)(waves=["1900-01"])
     assert _calls(log) == []
@@ -393,10 +488,17 @@ def test_mixed_plot_id_collision_refuses_before_parquet():
 @pytest.mark.parametrize("table", TABLES)
 def test_script_source_declaration_matches_only_its_exact_members_and_upd(table):
     script = countries_root() / "Tanzania/2008-15/_" / (table + ".py")
-    # The generic scanner also sees the output parquet literal, not a
-    # native input. Assert all and only the .dta dependency literals.
     assert {p for p in local_tools.scan_script_data_refs(script) if p.endswith(".dta")} == {
         path.removeprefix("Data/") for path, _ in MEMBERS[table]} | {"upd4_hh_a.dta"}
+    if table == TABLES[0]:
+        s19 = countries_root() / "Tanzania/2019-20/_/household_geovariables.py"
+        assert {p for p in local_tools.scan_script_data_refs(s19) if p.endswith(".dta")} == {
+            "HH_SEC_A.dta", "../../2008-15/Data/upd4_hh_a.dta",
+            "../../2008-15/Data/NPS-R3/HouseholdGeovars_Y3.dta"}
+        s20 = countries_root() / "Tanzania/2020-21/_/household_geovariables.py"
+        assert {p for p in local_tools.scan_script_data_refs(s20) if p.endswith(".dta")} == {
+            "hh_sec_a.dta", "../../2008-15/Data/upd4_hh_a.dta",
+            "../../2008-15/Data/NPS-R4/npsy4.ea.offset.dta"}
 
 
 @pytest.mark.parametrize("table", TABLES)
@@ -409,10 +511,19 @@ def test_country_hash_tracks_exact_source_pointers_and_cover(table, monkeypatch)
 
     baseline = hashes()
     read = country.source_fingerprint
-    for touched in [m[0] for m in MEMBERS[table]] + [COVER, "Data/NPS-R2/TZY2.HH.Geovariables.dta",
-                                                   "Data/NPS-R2/TZY2.PlotGeovaribales.dta"]:
-        relative_tail = "2008-15/" + touched
-
+    targets = [
+        ("2008-15/" + m[0], True) for m in MEMBERS[table]
+    ] + [
+        ("2008-15/" + COVER, True),
+        ("2008-15/Data/NPS-R2/TZY2.HH.Geovariables.dta", False),
+        ("2008-15/Data/NPS-R2/TZY2.PlotGeovaribales.dta", False),
+    ]
+    if table == TABLES[0]:
+        targets.extend([
+            ("2019-20/" + COVER_2019, True),
+            ("2020-21/" + COVER_2020, True),
+        ])
+    for relative_tail, should_move_table in targets:
         def revised(path):
             fingerprint = read(path)
             if Path(path).as_posix().endswith(relative_tail):
@@ -422,5 +533,5 @@ def test_country_hash_tracks_exact_source_pointers_and_cover(table, monkeypatch)
         with monkeypatch.context() as m:
             m.setattr(country, "source_fingerprint", revised)
             after = hashes()
-        assert (after[table] != baseline[table]) == ("TZY2." not in touched)
-        assert (after[other] != baseline[other]) == (touched == COVER)
+        assert (after[table] != baseline[table]) == should_move_table, relative_tail
+        assert (after[other] != baseline[other]) == (relative_tail == "2008-15/" + COVER), relative_tail

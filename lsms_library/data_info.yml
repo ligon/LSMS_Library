@@ -578,8 +578,10 @@ Columns:
       note: |
         What the producer displaced to make the household's released point: its
         own location, or its enumeration area's (GH #2240).  Blank where there
-        is no point.  Not a residence status: Uganda gives a household that
-        moved a short way its original area's point.
+        is no point or where the release mixes enumeration-area and household
+        offsets without a per-row indicator (e.g. Tanzania 2010-11 and 2012-13).
+        Not a residence status: Uganda gives a household that moved a short way
+        its original area's point.
       spellings:
         household: []
         enumeration area: []
@@ -590,6 +592,32 @@ Columns:
       spellings:
         released: []
         no GPS fix: []
+    Latitude:
+      type: float
+      optional: true
+      note: |
+        Decimal degrees, producer-displaced (household-displaced or enumeration-area
+        centroid as indicated by OffsetBasis, or carried forward from an earlier
+        round for verified `same location` stayers when marked in Derivation;
+        GH #2290).  An exact (0, 0) pair is MISSING, in every country
+        (GH #1943, @ligon 2026-12-10): where Latitude == 0 AND Longitude == 0,
+        both are served NA at read time (`lsms_library/coordinates.py`, called
+        from `Country._finalize_result`) and counted per wave in
+        `attrs['coordinates_withheld']` and `coordinates.zero_pair_reports()`.
+    Longitude:
+      type: float
+      optional: true
+      note: Decimal degrees, producer-displaced. The (0, 0) rule is on the pair; see Latitude.
+    Derivation:
+      type: str
+      optional: true
+      note: |
+        As under `food_acquired.Derivation`. Records row-level derivations on
+        household geovariables, such as Tanzania's Round 3 household key
+        corrections (`Tanzania::household_geovariables::y3-hhid-upd-correction`)
+        and carried-forward displaced coordinates for verified `same location`
+        stayers (`point-carried-from-2012-13`, `point-carried-from-2014-15`;
+        GH #2290).
   household_rainfall:
     # GH #2242; SkunkWorks/household_geovariables.org.  One row per household,
     # weather period and window.  A blank in the file is a row with Rainfall
