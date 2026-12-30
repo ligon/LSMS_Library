@@ -279,6 +279,58 @@ def test_counterfactual_simulation_synthetic_cross_wave_pooling_and_invariance()
     assert wkg.loc[("code_11_only_single", "2016-17"), "delta_kg"] > 0.0
 
 
+def test_p816_817_country_items_exact_crosswalk_and_page_scoped_remap():
+    from lsms_library.local_tools import df_from_orgfile
+    from lsms_library.paths import countries_root
+
+    gh_root = countries_root() / "GhanaLSS"
+    w98 = df_from_orgfile(gh_root / "1998-99" / "_" / "categorical_mapping.org", name="harmonize_food")
+    cty = df_from_orgfile(gh_root / "_" / "categorical_mapping.org", name="harmonize_food")
+    c8h = pd.to_numeric(w98["Code_8h"], errors="coerce")
+    wave_p816 = w98.loc[c8h >= 60, "Preferred Label"].astype(str).str.strip()
+    w98_to_cty = dict(
+        zip(
+            cty["1998-99"].astype(str).str.strip(),
+            cty["Preferred Label"].astype(str).str.strip(),
+        )
+    )
+    expected_items = frozenset(w98_to_cty.get(lbl, lbl) for lbl in wave_p816 if lbl)
+    assert audit.P816_817_COUNTRY_ITEMS == expected_items
+    assert {"Mutton", "Other Poultry"} <= audit.P816_817_COUNTRY_ITEMS
+    assert "Other Domestic Poultry" not in audit.P816_817_COUNTRY_ITEMS
+
+    # Positive synthetic test: page-scoped remap moves 1998-99 produced Mutton/Other Poultry
+    # rows on Stick/Bunch while leaving 1998-99 crop rows (Plantain, Maize (cob)) and
+    # purchased rows untouched.
+    syn_rows = [
+        ("1998-99", "syn_p1", "Mutton", "Stick", "produced", 2, 1.0, 500.0, 500.0),
+        ("1998-99", "syn_p1", "Other Poultry", "Bunch", "produced", 2, 1.0, 1000.0, 1000.0),
+        ("1998-99", "syn_p1", "Plantain", "Bunch", "produced", 2, 2.0, 8000.0, 4000.0),
+        ("1998-99", "syn_p1", "Maize (cob)", "Stick", "produced", 2, 1.0, 100.0, 100.0),
+        ("1998-99", "syn_p1", "Mutton", "Stick", "purchased", 2, 1.0, 500.0, 500.0),
+        ("2016-17", "syn_p2", "Mutton", "Stick", "produced", 2, 1.0, 50.0, 50.0),
+    ]
+    syn_fa = pd.DataFrame(
+        syn_rows,
+        columns=["t", "i", "j", "u", "s", "visit", "Quantity", "Expenditure", "Price"],
+    ).set_index(["t", "i", "j", "u", "s", "visit"])
+    remapped, stats = audit.apply_1998_unit_remap(
+        syn_fa,
+        {"Tree": "Crate", "Stick": "Single", "Bunch": "Box"},
+        only_items=audit.P816_817_COUNTRY_ITEMS,
+    )
+    assert stats["rows_moved"] == 2
+    assert stats["duplicate_index_rows"] == 0
+    assert stats["exp_wave_before"] == pytest.approx(stats["exp_wave_after"])
+    idx_after = remapped.index.to_frame(index=False)
+    assert idx_after.loc[(idx_after["t"] == "1998-99") & (idx_after["j"] == "Mutton") & (idx_after["s"] == "produced"), "u"].tolist() == ["Single"]
+    assert idx_after.loc[(idx_after["t"] == "1998-99") & (idx_after["j"] == "Other Poultry"), "u"].tolist() == ["Box"]
+    assert idx_after.loc[(idx_after["t"] == "1998-99") & (idx_after["j"] == "Plantain"), "u"].tolist() == ["Bunch"]
+    assert idx_after.loc[(idx_after["t"] == "1998-99") & (idx_after["j"] == "Maize (cob)"), "u"].tolist() == ["Stick"]
+    assert idx_after.loc[(idx_after["t"] == "1998-99") & (idx_after["j"] == "Mutton") & (idx_after["s"] == "purchased"), "u"].tolist() == ["Stick"]
+    assert idx_after.loc[idx_after["t"] == "2016-17", "u"].tolist() == ["Stick"]
+
+
 def test_audit_module_has_zero_build_closure_and_hash_coupling():
     target_mod = "lsms_library._ghanalss_1998_8h_units_audit"
     target_stem = "_ghanalss_1998_8h_units_audit"

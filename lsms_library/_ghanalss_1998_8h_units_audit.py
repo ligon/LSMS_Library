@@ -64,9 +64,10 @@ P815_MISPRINT_CODES: tuple[int, ...] = (4, 5, 15, 16)
 #: (``homagrcd`` 60–71, 90–91: Meat, Poultry, Fish, Eggs, Milk, Drinks).
 P816_817_COUNTRY_ITEMS: frozenset[str] = frozenset({
     "Chicken",
-    "Other Domestic Poultry",
+    "Other Poultry",
     "Other Meat",
     "Beef",
+    "Mutton",
     "Goat",
     "Pork",
     "Fish (fresh and frozen)",
