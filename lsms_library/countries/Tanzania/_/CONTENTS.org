@@ -650,6 +650,62 @@ not establish a previous-round carry-forward or an edit.
 (=ag3a_03= or =ag3b_03=, code 4). Missing use stays missing. No spell
 or year is inferred from Q22–24.
 
+**** 2026-12-29 documentary audit of perennial =9999=/=99= dates (GH #2119) and fallow Q22/Q23 skip routing (GH #2120)
+
+Read-only verification helper: =lsms_library/_tanzania_perennial_fallow_audit.py=;
+ledger: =.coder/ledger/2119-2120-tanzania-perennial-dates-fallow.md=; tests:
+=tests/test_gh2119_2120_tanzania_perennial_fallow.py=. Neither table builder nor
+=missing_codes.yml= changed (zero Tanzania cache hashes moved).
+
+- *Perennial-crop =9999= / =99= authority and regimes (GH #2119).* The held R4
+  English and Swahili agricultural questionnaires
+  (=2014-15-EXT/Documentation/nps_agriculture_qx_y4_final_english_.pdf=, PDF
+  p. 27 / printed p. 24) print no =9999= or =99= code on Sections 6A/6B Q3 or
+  Q7, and the R3 (2252), R4 Refresh (2862) and R4 Extended (3455) Stata files
+  carry no value labels on any 6A/6B year or month variable (zero Tier-A entries
+  in =missing_codes_tier_a.yml=, unlike 2020-21 Y5 where =ag6a_03= and =ag6b_03=
+  carry Tier-A ={9999: unknown}=). However, the held R4 Enumerator Manual
+  (=2014-15-EXT/Documentation/interviewer_manual_nps_y4_english_final.pdf=, PDF
+  p. 143 / printed p. 142, Section 6A Q7; applied identically to 6B on printed
+  p. 143) explicitly instructs: *"If ALL the trees on a plot were planted very
+  recently and they are still too young to bear fruit, then write 99 in all
+  columns."* (For Q3 planting year, the same page instructs =1900= for trees
+  planted before the respondent was born, with no =9999= instruction.) Across R3
+  (2252) and R4 Refresh (2862) together (=6,887 + 3,692 = 10,579= =9999= cells:
+  =31= on Q3 and =10,548= on Q7; plus =1,088= on Extended 3455), zero other
+  out-of-range sentinel codes (=98=, =998=, =9998=, =0=) appear in any 6A/6B
+  year or month column. On Q7, the =9999= cells split into two empirical
+  regimes: (i) *both start and end year =9999=* (=4,786= rows in R3 + Refresh,
+  =9,572= cells; =506= rows in Extended), where =4,766= of =4,786= (=99.6%=)
+  report =0 kg= harvest (=ag6{a,b}_09 == 0=), matching the non-bearing
+  immature-tree instruction; and (ii) *valid start year with end year =9999=
+  only* (=974= rows in R3 + Refresh; =69= rows in Extended), where =966= of
+  =974= (=99.2%=) report positive harvest and all =974= have a valid calendar
+  start year (=1900..survey_year=), reflecting an ongoing production period.
+  Because Q7 =9999=/=99= blends non-bearing-tree skips, ongoing-harvest skips,
+  and unknown dates (the =31= Q3 =9999= cells and =188= valid-year + month =99=
+  pairs in R3 + Refresh, plus =19= in Extended), and because none of the six
+  year columns are served by =Country('Tanzania')=, any Tier-B
+  =missing_codes.yml= entry remains pending a maintainer ruling and must treat
+  year and month independently.
+- *Fallow duration Q23 without Q22 is the printed Q3 =FALLOW -> 23= skip (GH #2120).*
+  On the held R4 English and Swahili agricultural questionnaires (PDF p. 6,
+  Section 3A Q3), the printed skip instructions are =CULTIVATED 1 -> 7=,
+  =RENTED OUT 2= (=Q4 -> 10=), =GIVEN OUT 3 -> 10=, *=FALLOW 4 -> 23=*,
+  *=FOREST 5 -> 24=*, and =OTHER 6 -> 22=. A plot that is *currently fallow*
+  (=ag3a_03 == 4=) skips Q4-Q22 by design—including Q22 (*"most recent year left
+  fallow"*)—and jumps directly to Q23 (*"consecutive years left fallow"*). This
+  printed route accounts for =1,096= of the =1,097= (=99.91%=) =Q23 without Q22=
+  plots across R3 (=779/780=), R4 Refresh (=203/203=), and R4 Extended
+  (=114/114=), and likewise =523/523= in R1 and =843/843= in R2. =Q22 == 98=
+  ("don't know") is preserved on =32 / 80 / 12= non-fallow 3A plots (zero with
+  Q23), =ag3a_03 == 4= plots also have zero responses on Q10, Q15, and Q18, and
+  cross-round carry-forward is ruled out both by Refresh (a new R4 cohort with
+  =203/203=) and by panel plot links (=UPHI + ag2a_05=: =64%= of =517= R2->R3
+  and =62%= of =84= R3->R4 Extended plots were cultivated in the prior round).
+  Preserve Q22, Q23, and Q24 alongside Q3 (=ag3a_03=); dropping Q23 when Q22 is
+  blank would discard =99.9%= of currently fallow plots' spell durations.
+
 * 2026-12-27 -- Section Q transfers received (GH #2276)
 
 =Country('Tanzania').private_transfers()= and
