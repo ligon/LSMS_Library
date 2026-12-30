@@ -444,7 +444,7 @@ def _wave_product_crosswalk(country: str, wave: str) -> dict[int, list[int]] | N
     """Return ``{wave_product_code: [table_product_codes]}`` for 2018-19 NSU lookup."""
     if wave == ehcvm.NSU_TABLE_WAVE:
         return None
-    from .country import Country
+    from .country import Country, _categorical_key_column
 
     spec = ehcvm.NSU_TABLES[country]
     root = countries_root() / country
@@ -456,12 +456,13 @@ def _wave_product_crosswalk(country: str, wave: str) -> dict[int, list[int]] | N
     hf = Country(country).categorical_mapping.get("harmonize_food")
     harm = None
     if hf is not None and "Preferred Label" in hf.columns:
-        kcol = [col for col in hf.columns if col != "Preferred Label"][0]
-        harm = {
-            ehcvm._label_key(k): v
-            for k, v in zip(hf[kcol], hf["Preferred Label"])
-            if isinstance(k, str) and isinstance(v, str) and ehcvm._label_key(k)
-        }
+        kcol = _categorical_key_column(hf)
+        if kcol is not None:
+            harm = {
+                ehcvm._label_key(k): v
+                for k, v in zip(hf[kcol], hf["Preferred Label"])
+                if isinstance(k, str) and isinstance(v, str) and ehcvm._label_key(k)
+            }
     xwalk = ehcvm.nsu_product_crosswalk(w_labs, t_map, harm)
     return {int(w_code): sorted(g["table_code"].astype(int).tolist()) for w_code, g in xwalk.groupby("wave_code")}
 
