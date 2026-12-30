@@ -546,6 +546,29 @@ no yes/no response and drop out at country level. The other 16,028 match
 the documented row count after re-keying and keep all 57,742 negative answers.
 Of the 2,616 zero =FIES_score= values, 142 come from incomplete forms.
 
+*Partial-score convention and coverage diagnostics (GH #2075).* =FIES_score=
+counts affirmative (=True=) responses among answered binary items whenever at
+least one item has a yes/no response, and is =<NA>= when all eight items are
+missing (a wholly unanswered household never receives =0= and is dropped by
+=Country._finalize_result='s =dropna(how='all')=). Served item values and scores
+are unchanged. Answered-item coverage is exposed read-only in three ways
+(0 cache hashes moved):
+- =df.attrs['fies_coverage']= on =Country('Benin').food_security()= and
+  =Feature('food_security')= (per-wave =scored_rows=, =complete_rows=,
+  =partial_rows=, =complete_zero_rows=, =partial_zero_rows=,
+  =single_answer_zero_rows=, and =unanswered_dropped_rows=: 1 in 2018-19 and
+  15 in 2021-22);
+- =lsms_library.fies_item_coverage(df)= (alias for
+  =lsms_library._fies_coverage_audit.annotate_fies_coverage=) to append
+  =fies_answered_count=, =fies_missing_count=, =fies_is_partial=, and
+  =fies_zero_kind= to a copy of any =Wave=, =Country=, or =Feature= frame;
+- =lsms_library._fies_coverage_audit.audit_ehcvm_fies_coverage('Benin')= for
+  the source-backed refusal vs unknown breakdown (42 partial zeros in 2018-19
+  incl. 12 with refusal and 1 single-answer zero; 100 in 2021-22 incl. 14 with
+  refusal and 2 single-answer zeros) and the 16 dropped unanswered rows
+  separately (1 all-8-unknown in 2018-19; 1 all-8-refused, 13 all-8-unknown,
+  and 1 mixed 7-refused/1-unknown in 2021-22).
+
 * 2026-12-21 -- =consumption=: the EHCVM welfare aggregates (GH #2212, #2166)
 
 =consumption= serves the producer's own household consumption aggregates

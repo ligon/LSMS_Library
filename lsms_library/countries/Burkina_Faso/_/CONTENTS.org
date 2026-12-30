@@ -853,6 +853,26 @@ refusals. The 17 and 47 that remain on partially answered forms are missing
 in the Boolean items. The score counts the affirmative answers available.
 The one excluded 2018-19 form has eight blank items.
 
+*Partial-score convention and coverage diagnostics (GH #2075).* =FIES_score=
+counts affirmative (=True=) responses among answered binary items whenever at
+least one item has a yes/no response, and is =<NA>= when all eight items are
+missing (a wholly unanswered household never receives =0= and is dropped by
+=Country._finalize_result='s =dropna(how='all')=). Served item values and scores
+are unchanged. Answered-item coverage is exposed read-only (0 cache hashes
+moved) via:
+- =df.attrs['fies_coverage']= on =Country('Burkina_Faso').food_security()= and
+  =Feature('food_security')= (per-wave counts including =unanswered_dropped_rows=:
+  1 in 2018-19 and 4 in 2021-22);
+- =lsms_library.fies_item_coverage(df)= (=annotate_fies_coverage=) on any
+  =Wave=, =Country=, or =Feature= frame;
+- =lsms_library._fies_coverage_audit.audit_ehcvm_fies_coverage('Burkina_Faso')=
+  for the source-backed refusal vs unknown breakdown (including the 2021-22
+  =Panel= vs =Cross_Section= split in =by_component=: 3,224 scored / 30 partial
+  zeros incl. 8 with refusal / 3 all-8-refused in Panel; 7,175 scored / 78
+  partial zeros incl. 17 with refusal / 1 all-8-refused in Cross_Section; and
+  7,009 scored / 90 partial zeros incl. 12 with refusal / 1 all-blank dropped
+  in 2018-19).
+
 * EHCVM cash transfers received (GH #2276)
 
 =private_transfers= covers money received from people outside the
