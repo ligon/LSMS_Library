@@ -1,6 +1,197 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2026-12-29 -- =plot_features= self-reported units =Hectare (2)= and =Square Meters (3)= against GPS (GH #1977, pre-ruling audit)
+
+Pre-ruling measurement across all eight Module C files of the five built
+IHS/IHPS waves (2010-11 to 2024-25).  No served =plot_features= values or
+cache hashes change; the read-only audit lives in
+=lsms_library/_malawi_plot_area_unit_audit.py= (unimported by runtime
+builders), ledger =.coder/ledger/1977-malawi-plot-area-units.md=, pinned by
+=tests/test_gh1977_malawi_plot_area_units.py=.
+
+** Held questionnaires and enumerator manuals
+
+All five agriculture questionnaires are held; *only 2024-25 holds an
+agriculture enumerator manual* (no agriculture enumerator manual is held for
+2010-11, 2013-14, 2016-17 or 2019-20).
+
+- =2010-11/Documentation/IHS3.Agriculture.Questionnaire.FINAL.pdf= (p. 7,
+  md5 =d6e0d71486fd6ae4d7dda5b8e1854278=) and
+  =2013-14/Documentation/IHPS.Agriculture.Qx.FINAL.pdf= (p. 9,
+  =7240c127062552554f2e03ece6a05f0d=): Module C Q4 asks "What is the area
+  of this [PLOT]? ENUMERATOR: ASK THE FARMER TO ESTIMATE THE AREA FIRST.
+  MEASURE THE AREA WITH THE GPS LATER. ... RECORD ZEROS TO THE RIGHT OF THE
+  DECIMAL."  Box format =____.__=.  Unit codes: =1 ACRE=, =2 HECTARE=,
+  =3 SQUARE METERS=, =4 OTHER (SPECIFY)=.
+- =2016-17/Documentation/fourth_integrated_household_survey_2016_2017_agriculture_questionnaire.pdf=
+  (p. 9, =15107f083eac4477bd4d25fc0e33fc2b=),
+  =2019-20/Documentation/malawi_fifth _integrated_household_survey_2019_2020_agriculture_questionnaire.pdf=
+  (p. 7, =86cc1f419c1320eb969d11a6d24a63e0=), and
+  =2024-25/Documentation/ihs6_agriculture_questionnaire.pdf= (p. 7,
+  =f3c38eb7151bc09285a165ce8e7b8512=): identical C04 wording and =____.__=
+  box, but the printed unit legend adds =4 YARDS=, =5 OTHER (SPECIFY)=.
+  *Paper-vs-CAPI discrepancy*: every held 2016-17, 2019-20 and 2024-25
+  Module C =.dta= file retains the four-code CAPI scheme (=1 ACRE=,
+  =2 HECTARE=, =3 SQUARE METERS=, =4 OTHER (SPECIFY)=; no code 5 occurs).
+  On the 60 served code-4 rows, =ag_c04b_oth= carries =YARDS= (13),
+  =METERS/METRES/MTERS= (11), =QUARTER/QUATER= (11), =ACRE= (4), and
+  dimension write-ins (=BY 5= x3, =BY 12=, =BY 7=, =54 BY 27=).
+- =2024-25/Documentation/ihs6_ag_fishery_qx_enumerator_manual.pdf= (md5
+  =c06c98edc8e847fe00fd57552138d886=): §1B "Farmer Estimation of GARDEN &
+  PLOT Areas" (pp. 6-7) encourages reporting in acres, hectares or square
+  meters, states =1 acre ≈ 4000 m2 ≈ 0.4 hectares= and
+  =1 hectare = 10,000 m2 ≈ 2.5 acres=, and gives pacing/dimension benchmarks
+  for converting local units into acres: =70 yd x 70 yd ≈ 1 acre=,
+  =50 steps by 50 steps ≈ 0.25 acres=, =22 yd x 22 yd = 0.1 acres=,
+  =16 yd x 16 yd = 0.05 acres=.  The Module C section (pp. 9-10) gives no
+  further instruction on C04a/b (only GPS pacing in Annex 2, pp. 49-52 / PDF
+  pp. 36-39, recorded directly in acres).  Nowhere does the manual instruct
+  enumerators to enter a side length, perimeter or pace count under code 3.
+
+** Eight-file counts and reconciliation with GH #1967 and #1977
+
+Across all eight Module C files there are 91,770 raw rows, 91,302 with a
+non-null =plot_id= (468 empty stubs dropped by =plot_features_for_wave=,
+GH #637), and 89,996 served-owned rows after IHS6 takes ownership of the 815
+2024-25 refreshment interviews (1,306 Panel copy rows omitted, including 20
+code-2 rows [4 GPS>0, 16 blank GPS] and 16 code-3 rows [15 GPS>0, 1 blank
+GPS]).  The raw 8-file table reconciles #1977's 41 non-positive/missing-GPS
+code-3 lines (35 blank GPS + 6 recorded GPS=0) and supplies the previously
+uncounted code-2 no-GPS exposure (125 raw; 109 served-owned, matching GH
+#1967 E's 109 =hectares= and 34 =square meters= =AreaUnit= labels exactly).
+
+| File          | Code 1 Acre (GPS>0 / no-GPS) | Code 2 Ha (GPS>0 / no-GPS) | Code 2 med est/gps_ha | Code 3 m2 (GPS>0 / GPS=0 / no-GPS) | Code 3 med est/gps_m2 | Code 4 Other | Blank w/ est |
+|---------------+------------------------------+----------------------------+-----------------------+------------------------------------+-----------------------+--------------+--------------|
+| 2010-11 Full  | 18,830 (18,206 / 619)        | 52 (46 / 6)                |                  2.86 | 13 (13 / 0 / 0)                    |                0.0099 |            0 |           28 |
+| 2013-14 Panel | 6,281 (5,873 / 351)          | 19 (19 / 0)                |                  2.06 | 3 (3 / 0 / 0)                      |                0.1272 |            0 |           16 |
+| 2016-17 CS    | 15,385 (13,887 / 1,497)      | 122 (110 / 12)             |                  2.38 | 183 (175 / 0 / 8)                  |                0.0741 |           12 |            7 |
+| 2016-17 Panel | 3,939 (3,692 / 246)          | 50 (45 / 5)                |                  1.30 | 38 (38 / 0 / 0)                    |                0.0471 |            4 |            1 |
+| 2019-20 CS    | 17,076 (15,995 / 1,081)      | 148 (127 / 21)             |                  1.95 | 433 (427 / 1 / 5)                  |                0.0618 |            8 |            4 |
+| 2019-20 Panel | 5,266 (4,983 / 283)          | 36 (30 / 6)                |                  2.06 | 239 (229 / 4 / 6)                  |                0.0386 |           15 |            3 |
+| 2024-25 CS    | 18,337 (15,226 / 3,103)      | 192 (139 / 53)             |                  1.63 | 213 (202 / 1 / 10)                 |                0.0494 |           17 |            5 |
+| 2024-25 Panel | 4,063 (3,525 / 534)          | 47 (25 / 22)               |                  1.94 | 57 (51 / 0 / 6)                    |                0.0684 |            4 |            0 |
+| Raw 8-file    | 89,177 (81,387 / 7,714)      | 666 (541 / 125)            |                  1.96 | 1,179 (1,138 / 6 / 35)             |                0.0562 |           60 |           64 |
+| Served 5-wave | 87,908 (80,358 / 7,478)      | 646 (537 / 109)            |                  1.96 | 1,163 (1,123 / 6 / 34)             |                0.0562 |           60 |           64 |
+
+Note: 2010-11 also carries 3 unlabelled =ag_c04b == 0= rows (all GPS>0);
+2024-25 Panel served-owned counts (excluding 1,306 refresh copies) are 27
+code 2 (21 GPS>0, 6 no-GPS, median =est/gps_ha= 2.39) and 41 code 3 (36
+GPS>0, 0 GPS=0, 5 no-GPS).
+
+** Code 3 (=Square Meters=): competing physical hypotheses
+
+Every one of the 1,163 served code-3 values lies in =[0.01, 250]= (median
+20, *zero* rows above 500; top values: 10 [180], 20 [159], 30 [96], 15 [84],
+50 [82], 5 [79], 100 [66], 40 [49], 200 [41], 25 [31]).  98.0% (1,140) are
+exact integers, 84.2% (979) are multiples of 5, 64.6% (751) are multiples of
+10, and only 10.3% (120) are perfect squares.  Against
+=gps_m2 = ag_c04c * 4046.8564224= on the 1,123 served GPS-positive rows:
+
+| Hypothesis                             | Median | IQR              | Within 2x [0.5, 2.0] | Within [0.67, 1.5] |
+|----------------------------------------+--------+------------------+----------------------+--------------------|
+| (i) Literal m² (=est / gps_m2=)        | 0.0562 | [0.0247, 0.1236] | 52 / 1,123 (4.6%)    | 3.2%               |
+| (ii) Square side (=est^2 / gps_m2=)    | 1.0982 | [0.3089, 4.8178] | 320 / 1,123 (28.5%)  | 17.5%              |
+| (iii-a) Perimeter 4s (=(est/4)^2/m2=)  | 0.0686 | [0.0193, 0.3011] | 120 / 1,123 (10.7%)  | 5.9%               |
+| (iii-b) Semi-perim 2s (=(est/2)^2/m2=) | 0.2746 | [0.0772, 1.2045] | 217 / 1,123 (19.3%)  | 11.2%              |
+| (iv) Miskeyed acres (=est / gps_ac=)   | 227.27 | [100.00, 500.00] | 19 / 1,123 (1.7%)    | 1.2%               |
+| (v) Square side in yards               | 0.9183 | [0.2583, 4.0283] | 314 / 1,123 (28.0%)  | 16.1%              |
+
+*No single reinterpretation recovers area.*  Literal m² understates plot
+area by ~18x (only 4.6% within 2x; summed over the 1,123 GPS-positive plots,
+labelled =AreaSelfReported= totals 4.25 ha against 109.85 ha measured by GPS,
+25.8x off).  Squaring =est= centres the median near 1.10, but the IQR spans
+15.6x (=[0.31, 4.82]=) with only 28.5% within 2x (compared with 77.2% for
+code-1 Acres).  The OLS slope of =log(est)= on =log(gps_m2)= is only 0.209
+(=r = 0.230=), far below both 1.0 (literal area) and 0.5 (linear side): for
+=est <= 10= (n=373) =est^2 / gps_m2= has median 0.222 (slope -0.032), while
+for =10 < est <= 250= (n=750) =est^2 / gps_m2= has median 2.471 (slope
+0.111).  The recorded numbers are a heterogeneous mix of single dimensions,
+paces and rough small integers that cannot be inverted to hectares.
+
+** Code 2 (=Hectare=): size-stratified mixture
+
+On the 537 served GPS-positive code-2 rows, =est / gps_ha= has median 1.961
+(IQR =[1.086, 3.432]=) and =est / gps_acres= has median 0.794 (IQR
+=[0.439, 1.389]=).  The two non-overlapping =[0.67, 1.5]= bands (zero
+overlap, since =1.5 < 2.471 * 2/3=) split almost evenly: 180/537 (33.5%)
+near true hectares vs 192/537 (35.8%) near miskeyed acres (log-nearest:
+217 [40.4%] hectares vs 320 [59.6%] acres).  70.4% (455/646) of code-2
+values sit on typical acre fractions ={0.25, 0.5, 0.75, 1.0, 1.5, 2.0}= vs
+90.1% (79,245/87,908) for code 1, with metric/large values (0.20, 0.40,
+1.20, 2.50, 3.00) over-represented relative to code 1.  Stratifying by GPS
+plot size separates the mixture cleanly (code-1 Acre median in the same bin
+shown for smallholder over-reporting control):
+
+| GPS size bin            | Code 2 n | Code 2 med est/gps_ha | Code 2 near ha [0.67,1.5] | Code 2 med est/gps_ac | Code 2 near ac [0.67,1.5] | Code 1 med est/gps_ac |
+|-------------------------+----------+-----------------------+---------------------------+-----------------------+---------------------------+-----------------------|
+| =gps < 1.0= ac          |      236 |                  3.39 | 14.8%                     |                  1.37 | 37.3%                     |                  1.32 |
+| =1.0 <= gps < 2.5= ac   |      153 |                  1.99 | 28.8%                     |                  0.81 | 55.6%                     |                  0.89 |
+| =gps >= 2.5= ac (>=1ha) |      148 |                  0.96 | 68.2%                     |                  0.39 | 12.8%                     |                  0.70 |
+
+On plots of at least 2.5 acres (=~1 ha=), 68.2% of code-2 entries are
+accurate true hectares (median 0.96); on smaller plots, code-2 behaves like
+miskeyed acres (medians 1.37 and 0.81 mirror code-1's 1.32 and 0.89).
+Reinterpreting all code 2 as acres would corrupt large-farm hectare reports.
+
+** District and enumerator clustering
+
+Joining Module C to each half's =hh_mod_a_filt= (=hh_a01=/=district= and
+file-scoped enumerator code =hh_a22_1=/=hh_a21=/=hh_a23=, 649 distinct
+=(file, enumerator)= pairs across all eight files):
+
+- *Code 3 is heavily concentrated in Southern Shire Highlands small-plot
+  districts and a small enumerator cohort.*  Five Southern districts
+  (Zomba [City 106 + Non-City 104 + Zomba 98 = 308], Mulanje 129,
+  Chiradzulu 111, Phalombe 77, Thyolo 50) account for 675/1,163 (58.0%) of
+  all code-3 rows; top 5 raw district labels hold 47.1%.  Only 162/649
+  (25.0%) enumerators ever record code 3; the top 5 hold 355/1,161 (30.6%),
+  top 10 hold 503/1,161 (43.3%), top 20 hold 688/1,161 (59.3%), and 28
+  enumerators with >=10 code-3 rows hold 778/1,161 (67.0%).  Among 53
+  enumerators with >=5 GPS-measured code-3 plots (924 plots), *only 1 of 53*
+  has median =est / gps_m2= in =[0.5, 2.0]= (15 plots in 2019-20 CS, values
+  53-200, median ratio 0.988); the other 52 are systematically far below
+  parity, yet their =est^2 / gps_m2= medians span 0.013 to 69.41 (only
+  18/53 in =[0.5, 2.0]=).
+- *Code 2 is broader geographically and splits across enumerators.*  Kasungu
+  (55), Dowa (54), Mulanje (42), Lilongwe (36) and Chikwawa (31) lead (top 5
+  districts: 33.7%; 37/40 district labels represented).  206/649 (31.7%)
+  enumerators record code 2 (top 5: 17.4%, top 10: 26.3%).  Among 34
+  enumerators with >=5 GPS-measured code-2 plots (301 plots), 14 have median
+  =est / gps_ha= in =[0.67, 1.5]= (true hectares) and 15 have median
+  =est / gps_acres= in =[0.67, 1.5]= (miskeyed acres).
+
+** Downstream exposure (=AreaSelfReported=, =Area= and =yield_kg=)
+
+Measured against the 89,996 served five-wave =plot_features= rows (89,836
+non-null =Area= totalling 35,201.73 ha; 89,781 non-null =AreaSelfReported=
+totalling 32,524.75 ha) and five-wave =yield_kg(on='plot')= (71,662 plots on
+=Area=, 71,671 on =AreaSelfReported=):
+
+| Scenario                              | =AreaSelfReported= changed | =AreaSelfReported= sum (ha) | =Area= changed | =Area= sum (ha) |
+|---------------------------------------+----------------------------+-----------------------------+----------------+-----------------|
+| (a) Served as labelled (current)      |                          0 |                   32,524.75 |              0 |       35,201.73 |
+| (b) Withhold code 3 to NA             |                      1,163 |                   32,520.29 |             34 |       35,201.53 |
+| (c) Withhold codes 2 & 3 to NA        |                      1,809 |                   31,556.33 |            143 |       34,867.82 |
+| (d) Derive code 3 as =est^2 / 10000=  |                      1,163 |                   32,951.36 |             34 |       35,226.92 |
+| (e) Derive code 2 as =est * 0.404686= |                        646 |                   31,950.90 |            109 |       35,003.07 |
+
+- *Code 3 dominates extreme yield outliers.*  On =Area=-based =yield_kg=,
+  the 28 harvested plots among the 34 no-GPS code-3 plots have median yield
+  33,542 kg/ha (35.7x the 938 kg/ha =acres= median; p90 151,875; max
+  266,667); 21/28 (75%) exceed 10,000 kg/ha and 5/28 exceed 100,000 kg/ha
+  (11.4% of all 44 plots >100k kg/ha corpus-wide, from 0.04% of plots).  On
+  =AreaSelfReported=-based =yield_kg=, the 951 code-3 plots (1.33% of plots)
+  have median 32,500 kg/ha (39.5x the 824 kg/ha acre median; max 11.25M) and
+  produce *714/1,167 (61.2%)* of all >10k kg/ha yields, *172/209 (82.3%)* of
+  all >100k kg/ha yields, and *13/20 (65.0%)* of all >1M kg/ha yields.
+- *Code 2 does not produce extreme upper-tail yields.*  The 85 harvested
+  no-GPS code-2 plots have =Area=-based median 625 kg/ha (0 above 100k
+  kg/ha); the 521 code-2 plots on =AreaSelfReported= have median 450 kg/ha
+  (0 above 100k kg/ha), reflecting downward yield compression on miskeyed
+  rows while preserving true large-farm hectare plots (median 1.50 ha on the
+  109 no-GPS plots, IQR =[1.00, 2.50]=, 333.71 ha total =Area=).
+
 * 2026-12-28 -- Plantings by crop, plot and season (GH #2575)
 
 =plantings= reads G (rainy season) and M (dimba) before any harvest or
@@ -10034,7 +10225,8 @@ IHS6 still owns the 815 shared refreshment interviews.
 measurement selected for =Area=.  GPS (=ag_c04c=) means =acres=, even at
 zero.  On the estimate fallback it names the unit of =ag_c04a=.  This
 corrects 109 labels to =hectares= and 34 to =square meters=.  The recorded
-codes 2 and 3 keep their usual conversions pending GH #1977.
+codes 2 and 3 keep their usual conversions pending GH #1977 (pre-ruling
+audit recorded in the 2026-12-29 entry above).
 
 =Malawi::plot_features::blank-area-unit-acres= marks 64 usable estimates
 with a blank =ag_c04b=, including 27 where GPS supplies =Area=.  The other
