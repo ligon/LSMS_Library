@@ -173,8 +173,8 @@ clean:
 	-rm $(parquet)
 	-rm $(VAR_DIR)/*.parquet
 
-# GH #449: wave-only wave-folder outputs. Framework handles ID walk and concat.
-../2008-15/_/household_geovariables.parquet:
+# GH #449 / #2290: wave-only wave-folder outputs. Framework handles ID walk and concat.
+../%/_/household_geovariables.parquet:
 	(cd $(@D) && python household_geovariables.py)
 
 ../2008-15/_/plot_geovariables.parquet:
