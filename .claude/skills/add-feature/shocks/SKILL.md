@@ -20,8 +20,11 @@ shocks:
     HowCoped0: str
     HowCoped1: str
     HowCoped2: str
+    HowCopedSet: str  # unordered strategies, including the EHCVM 2018 grid
     Experienced: bool  # optional canonical; where the source has an occurrence question
     Rank: int          # optional canonical; where the source ranks the shocks
+    Year: int          # where the source dates the shock
+    Month: int
 ```
 
 - **Index:** household (`i`) × wave (`t`) × shock type (`Shock`)
@@ -33,7 +36,8 @@ shocks:
   AB), serve every experienced shock as a row. `Experienced` is the occurrence
   answer as recorded; `Rank` is 1-3, NA where unranked. A row is served when
   the answer is Yes, or when the release carries a rank or follow-up answer
-  whatever the answer says (then `Experienced` is False). A No answer with no
+  whatever the answer says. `Experienced` stays False for a No and missing
+  for a blank occurrence answer. A No answer with no
   rank and no follow-up is not a row. Do NOT relax the finalizer's all-null
   drop and do NOT drop the flag: on an unranked row it is the row's only
   content. See `lsms_library/data_info.yml`, the rule in
@@ -50,20 +54,20 @@ shocks:
   drops before serving). Check raw values before recoding. Ignore blank
   strings. Count zeros, False and release fillers, including Malawi
   2004-05 `ab03=9`. A write-in naming the shock supplies no follow-up.
-  A write-in specifying a follow-up counts (confirmed in GH #1957). Served
-  today, each with its rule in `<Country>/_/<country>_shocks.py`: Uganda
-  (`Experienced`; no shock is ranked), Nigeria, Ethiopia, Niger, Burkina Faso,
-  Mali, Tanzania and Malawi (`Experienced`, and `Rank` where it is asked: not in
-  EHCVM 2021-22 or Nigeria 2023-24). Nigeria 2010-11 ships its one rank
+  A write-in specifying a follow-up counts (confirmed in GH #1957).
+  Uganda, Nigeria, Ethiopia, Tanzania, Malawi and all eight EHCVM countries
+  apply the rule in `<Country>/_/<country>_shocks.py` (GH #1917, #1958).
+  They serve `Experienced` and, where asked, `Rank`. Uganda, EHCVM 2021-22
+  and Nigeria 2023-24 ask no severity rank. Nigeria 2010-11 ships its one rank
   question as three columns: `Rank` is served where they hold one distinct
   labelled value and withheld otherwise, the withheld rows keyed
   `Nigeria::shocks::w1-rank-withheld` (ruling 2026-12-11, item 3).
-  `Year`, `Month` and `Duration` (as reported) are optional canonical columns
-  where the instrument asks them: Uganda all three (2009-10 to 2011-12 ask no
-  year, so their `Year` is ESTIMATED and keyed `Uganda::shocks::year-inferred`,
-  5,496 rows); Niger, Burkina Faso and Mali 2021-22 `Year` and `Month`;
-  Malawi 2019-20 / 2024-25 and Tanzania UPD rounds 1-3 `Year` and `Month`;
-  Nigeria 2023-24 `Year`. A grid of one occurrence flag per calendar year is
+  `Year`, `Month` and `Duration` are optional canonical columns. Uganda
+  serves all three. Its 2009-10 to 2011-12 waves ask no year, so their
+  estimated `Year` carries `Uganda::shocks::year-inferred` on 5,496 rows.
+  All eight EHCVM countries in 2021-22, Malawi 2019-20 and 2024-25, and
+  Tanzania UPD rounds 1-3 serve `Year` and `Month`. Nigeria 2023-24 serves
+  `Year`. A grid of one occurrence flag per calendar year is
   `Years`, a comma-joined string (Albania 2012; Nigeria 2010-11 to 2018-19,
   ruling 2026-12-11, item 2), never `Year`. `Onset` is Uganda's alone. See the
   `shocks` notes in `lsms_library/data_info.yml`.
@@ -254,20 +258,27 @@ Key lessons from this implementation:
    and five years in 2024-25. The last export label says three years.
    See IHS6 Module U, page 85.
 
-## EHCVM Cope1-26 binary → HowCoped0-2 text conversion
+## EHCVM shock occurrence and coping
 
-EHCVM surveys (Benin, Togo, Guinea-Bissau, Senegal, Burkina Faso, Mali, Niger) store coping strategies as **26 binary indicator columns** (`s14q05__1` through `s14q05__26`) rather than the 3 text labels (HowCoped0/1/2) used by other LSMS-ISA countries.
+The wave's `_/mapping.py` marks answered coping grids before turning the
+answers into a set or ranked positions. Even an answered grid with no
+strategy chosen is follow-up evidence. Apply `experienced_shocks` after
+the coping step. Keep a reported shock when effects and coping are blank.
 
-**This cannot be handled by YAML alone.** A formatting function `shocks(df)` is required in the wave's Python file (e.g., `2018-19.py`) to:
-1. Iterate over Cope1-Cope26 columns for each row
-2. Collect the first 3 strategies where the value is ≥ 1
-3. Map strategy numbers to French text labels via a `COPING_LABELS` dict
-4. Assign to HowCoped0, HowCoped1, HowCoped2 columns
-5. Drop the original Cope columns
-
-Reference implementations: `Senegal/2018-19/_/2018-19.py`, `Benin/2018-19/_/2018-19.py`, `Togo/2018/_/2018.py`, `Burkina_Faso/2018-19/_/2018-19.py`.
-
-The `data_info.yml` declares all 26 Cope columns as myvars; the formatting function transforms them post-extraction. The `data_scheme.yml` declares only `HowCoped0/1/2: str` (not the 26 Cope columns).
+- In 2018-19 (2018 in Togo), `s14q03` ranks the **shock**. The `s14q05__N`
+  grid records which strategies the household chose. Use the wave's
+  `COPING_LABELS` and `ehcvm.coping_set_from_grid` to build `HowCopedSet`.
+  Leave `HowCoped0` through `HowCoped2` empty. Option numbers supply no
+  evidence of preference order (GH #1562).
+- In 2021-22, `s14bq02` records occurrence over three years. The effects
+  and coping questions cover the last twelve months. Read ranked coping
+  answers from `s14bq05__N`. Check each file's labels before interpreting
+  option 25. See `Benin/2021-22/_/mapping.py` for the registered inference
+  where that option lacks a reported rank.
+- In Côte d’Ivoire 2021-22, `s14bq02` has numeric answers and `s14bq03`
+  contains one date. Reuse `settle_shock_keys` in
+  `CotedIvoire/2021-22/_/mapping.py` for the release's repeated and missing
+  keys. Count dates on retained reports only. See `tests/test_gh1958_*.py`.
 
 **EHCVM effect columns:** do not infer their meaning from the `.dta` letters
 alone. In the six-column layout, d is livestock, e is food stock and f is food

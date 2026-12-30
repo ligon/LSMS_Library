@@ -22,15 +22,15 @@ source row carries both Quantity and Expenditure.
 
 The legacy script had the i/j SWAP (j=household, i=item); this fixes it to
 i=household, j=item.  Price is NOT written -- it is api-derived
-(food_prices = Expenditure/Quantity).  v is omitted: GhanaSPS has no sample
-table (cluster identity unavailable; accepted data gap) so no cluster is joined.
+(food_prices = Expenditure/Quantity).  Country joins v from sample at read time.
 """
 import sys
 
 import numpy as np
 import pandas as pd
 
-sys.path.append('../../../_/')
+sys.path.append('../../_/')
+from ghanasps import _sum_measures
 from lsms_library.local_tools import to_parquet, get_dataframe, df_from_orgfile
 
 t = '2009-10'
@@ -105,9 +105,7 @@ out = out[out['j'].notna() & (out['j'].astype(str).str.strip() != '')]
 
 # Collapse duplicate canonical keys (item repeated within a hh), summing the
 # additive measures (min_count=1 keeps an all-NaN group NaN).
-out = (out.groupby(['t', 'i', 'j', 'u', 's'], dropna=False)
-          .agg(Quantity=('Quantity', lambda s: s.sum(min_count=1)),
-               Expenditure=('Expenditure', lambda s: s.sum(min_count=1)))
-          .sort_index())
+out = _sum_measures(out, ['t', 'i', 'j', 'u', 's'],
+                    ['Quantity', 'Expenditure'], sort=True).sort_index()
 
 to_parquet(out, 'food_acquired.parquet')

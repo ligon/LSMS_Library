@@ -2305,3 +2305,22 @@ It names no particular container, so the shared rule for generic units
 (GH #2457) bars an average or a price-implied weight. A household's own
 recorded weight remains eligible. =Autre (à spécifier)=, already covered
 by the same rule, is a different spelling in another module.
+
+* 2026-12-29 -- =plot_inputs= acquisition labels and the household transport (GH #1737)
+
+In 2021-22 the use card starts at =Kg=. Both shorter acquisition cards
+start at =Gramme=. After the reviewed corrections, the wave writer runs
+the two acquisition labels through =ehcvm.served_unit_labels=, as in
+2018-19. The global =u= table supplies =Kilogramme= → =Kg=. Neither
+the global nor the Senegal table equates =Charrettée= with =Charrette=.
+The two spellings still differ. The use key =u=, amounts, reported codes
+and missing units keep their existing treatment.
+
+The 26 columns counted in the November note are the 19 source fields
+and seven =*_unlisted= checks. The 2021-22 projection also carries =Used=,
+the true alias of the application gate. =Derivation= has a global declaration.
+The checks reject a present unlisted code before publication, so every
+published check is false in 2021-22 and missing in 2018-19. The checks
+remain informative on the unfiltered =s16b_rows= transport. Keep that
+transport available to the correction and evidence paths, including the
+reported payment alongside =Value_purchased= (GH #2214).

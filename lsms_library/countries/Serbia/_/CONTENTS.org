@@ -311,6 +311,16 @@ The DVC-managed =household_roster= pipeline (=dvc.yaml=) may work
 independently since it uses the CLI materializer, but the legacy
 Makefile pipeline for food and other features is non-functional.
 
+*Food acquisition update (GH #905, 2026-12-29).*  The dependency in
+item 2 and the older file descriptions below predate the current route.
+=_/data_scheme.yml= declares =food_acquired= with =materialize: make=.
+The country script stacks the wave output without =other_features=.
+=2007/_/food_acquired.py= reads the diary through =get_dataframe=, builds
+=i= with =mapping.i= and maps =proizvod= to =j=.  It keeps each day's
+=izvor= source separate when summing across days.  An entirely missing
+=kol= stays missing even when the group has a dinar amount.  =Price=
+is the median of daily unit values.  The API joins =v= from =sample=.
+
 * Kinship: 2007's =srodstvo= codes (GH #698)
 
 Ruling (@ligon, 2026-10-18, GH #698): "'X of head or spouse' and 'X or

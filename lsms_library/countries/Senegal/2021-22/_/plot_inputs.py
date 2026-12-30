@@ -1,4 +1,4 @@
-"""Own2021 household s16b driver (GH #1483; native/serving UNRUN).
+"""Senegal 2021-22 household s16b driver (GH #1483).
 
 Keep sanctioned writer inference in this wave. Public projection retains
 full native unresolved/compound seed descriptions and missing-unit rows;
@@ -17,6 +17,8 @@ from s16b_2021 import s16b_plot_inputs
 
 
 def build():
+    from lsms_library.ehcvm import served_unit_labels
+
     maps = {name: get_categorical_mapping(
         tablename=name, idxvars='Original Label',
         **{'Preferred Label': 'Preferred Label'})
@@ -34,6 +36,12 @@ def build():
     frame = stamp_unknown_manure_total(frame, derive_unknown_manure_total(frame, s16a),
                                        'Senegal')
     frame = stamp_s16b(frame, reviewed, country='Senegal', wave='2021-22')
+    # As in 2018-19, use the merged u vocabulary for the two independently
+    # decoded acquisition units. The Country mapper only reaches u by name.
+    for column in ('Unit_received_as_gift', 'Unit_purchased'):
+        labels = frame[column].dropna().unique()
+        served = dict(zip(labels, served_unit_labels('Senegal', labels)))
+        frame[column] = frame[column].replace(served)
     to_parquet(frame, 'plot_inputs.parquet')
 
 

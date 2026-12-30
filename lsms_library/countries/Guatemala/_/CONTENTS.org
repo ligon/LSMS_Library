@@ -623,6 +623,14 @@ the year (maintainer decision, PR #578).  Specifically:
 - u = 'lbs'; i = =hogar= (household); j = =item= harmonized via
   =food_items.org= '2000' column.
 
+*Food item keys (GH #905, 2026-12-29).*  Since #783 the =2000= column
+is in the =harmonize_food= table of =_/categorical_mapping.org=.  Its
+99 distinct lookup keys map to 96 distinct preferred labels.  Three
+pairs of keys each share a label.  Thus two different source items can
+reach the same =(t, i, j, u, s)= even when each occurs only once.  The
+script sums their quantities and expenditures, leaving an all-missing
+amount missing, and takes the median of their available unit prices.
+
 There is NO obtained-side equivalence multiplier analogous to =p12a06c=: the
 obtained block carries only a unit CODE (=p12a09b= / =p12a10b=), and =p12a06c=
 is NaN on every obtained-only row.  In the raw data =p12a10b= equals the
