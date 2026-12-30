@@ -7295,6 +7295,106 @@ right) or distinct parcels that share a key (then they need their own
 *Cost.*  A wave-script edit: the 2014-15 wave hashes of every Niger table
 move with it, and so does every Niger country hash.
 
+* 2026-12-30 -- Audit of 2014-15 Section 2A repeated parcel labour lines (GH #2249)
+
+Follow-up to the 2026-12-20 PR #2196 F4 note above (lines 7268-7296).  *No
+served table, key, sum or cache hash changes*: per GH #2249, original order
+and plot IDs are retained and the #2196 sums remain untouched pending a
+source-manual check or an explicit stage-wise policy ruling.  Read-only
+diagnostic module: =lsms_library/_niger_2014_2a_labour_audit.py=; tests:
+=tests/test_gh2249_niger_2014_2a_labour.py=; ledger:
+=.coder/ledger/2249-niger-2014-2a-repeated-labour.md=.
+
+*Instrument mechanism (held 2014-15 documentation).*
+=2014-15/Documentation/ecvma2_quest_ag_el_p2.pdf= prints *no* order-number
+column on any grid (pp. 3-9, 11-12); =AS01QA=, =AS01QB=, =AS02AQA=,
+=AS02AQE/F/G= and =AS02EQ0= are CSPro sequential line numbers generated during
+field team key-entry (=ddi-documentation-english_microdata-2676.pdf=, p. 13:
+paper questionnaires entered in CSPro by each team's data-entry operator).
+Unlike 2011-12 (where Section 1 pp. 4-5 stayed at 1 line per parcel), 2014-15
+inserted a new parcel-by-crop continuation table on pp. 4-5
+(=ECVMA2_AS1AP2.dta=, 10,157 lines, order =AS01QB=), still titled
+=SECTION 1: AGRICULTURE - ACCESS A LA TERRE= ("Type et code des cultures
+(Recopier la liste des cultures du premier passage de la section 2B)"),
+immediately before Section 2A on p. 6, whose header reads:
+
+#+begin_quote
+SECTION 2A (SUITE) INTRANTS ET MAIN-D'ŒUVRE UTILISES PENDANT LA SAISON DES PLUIES
+(Reprendre les numéros d'ordre des mêmes parcelles au premier passage telles qu'elles apparaissent dans la Section 1 ci-dessus)
+#+end_quote
+
+Every Section 2A question (pp. 6-9) asks about "cette parcelle", never per
+crop.  Three technical documents listed on DDI pp. 17-18
+(=ECVMA2_Basic_Info_Doc.pdf=, =ECVMA2_Manuel_Enqueteur_p1.pdf=,
+=ECVMA_Manuel_P2.pdf=) are not held in =2014-15/Documentation/=.
+
+*Reproduced baseline and cross-roster alignment (=ECVMA2_AS2AP2.dta=).*
+All 5,139 lines are uniquely keyed within household by =AS02AQA= (0 sub-page
+disagreements across =AS02AQ01/03_{05,06,07}= and =AS02AQE/F/G=;
+=PrimaryLast= is 1 on all 5,139 rows).  405 =(GRAPPE, MENAGE, EXTENSION,
+AS02AQ01, AS02AQ03)= parcel keys repeat across 912 lines (507 excess lines
+beyond the first) in 273 households (322 x2, 67 x3, 14 x4, 1 x5, 1 x6),
+concentrated in 76 of 165 clusters (top 15 clusters = 225/405 keys; Dosso 143,
+Tahoua 139, Tillaberi 81 = 89.6%).  2011-12 =ecvmaas1_p2.dta= repeats 0 of its
+6,662 complete =(hid, as01q03, as01q05)= keys.
+
+- Post-planting =ECVMA2_AS2AP1.dta=: 397 of 405 keys once, 8 omitted (0 repeats).
+- Pass-1 parcel roster =ECVMA2_AS1P1.dta=: 400 once, 5 omitted.
+- Pass-2 area roster =ECVMA2_AS1P2.dta=: 400 once, 3 twice, 2 omitted; only
+  226 of 912 repeated lines match on =(parcel, order)= (=AS01QA=).
+- Pass-2 Section 1 parcel-crop continuation =ECVMA2_AS1AP2.dta=: 836 of 912
+  lines match on =(parcel, AS01QB)= (281 exact order-set matches).
+- Pass-2 harvest crop roster =ECVMA2_AS2E1P2.dta=: 838 of 912 lines match on
+  =(parcel, AS02EQ0)=; 356 of 405 keys match distinct crops 1-to-1 (364 have
+  >=2 distinct matched crops; 0 same-crop collisions); 280 match exact line
+  sets on both sides.
+
+Thus the 405 repeated keys are *not* distinct parcels: they are single
+intercropped parcels whose Section 2A lines were expanded onto the
+parcel-by-crop line sequence from Section 1 pp. 4-5 / Section 2E.
+
+*Exact stage-block repetitions beyond the first.*
+Non-family 5-column blocks (gate, men/women/children days, col E outlay/wage):
+- 2A.34 (sowing mutual aid): 36 excess lines (26 keys), 414 days (292,140 FCFA
+  outlay, not read as wage).
+- 2A.35 (sowing hired): 88 excess lines (68 keys), 1,066 days, 1,297,245 FCFA.
+- 2A.42 (harvest mutual aid): 10 excess lines (7 keys), 24 days (41,100 FCFA
+  outlay).
+- 2A.43 (harvest hired): 14 excess lines (13 keys), 72 days, 106,550 FCFA.
+- Total non-family exact 5-column excess: 148 lines, 1,576 person-days, and
+  1,403,795 FCFA hired wages.
+
+Family 12-column blocks (6 member-ID and day pairs per stage):
+- 2A.28-33 (sowing/upkeep family): 274 excess lines (226 keys), 13,706 days.
+- 2A.36-41 (harvest family): 78 excess lines (74 keys), 1,772 days.
+
+*Crop-split vs repeated-parcel-total econometric discrimination.*
+Across all four identification designs on the 395 repeated keys with positive
+=plot_features.Area= (mean multiplicity K = 2.256), the dominant pattern is
+*duplicated parcel totals* under #2196 SUM (~2.0x-2.2x inflation vs ~1.00x-1.05x
+under per-line MEAN), affecting 16.2% of served 2014-15 family days, 18.4% of
+hired days, 17.6% of hired wages, and 15.4% of mutual-aid days:
+
+| Design (controlling for log Area and crop count) | SUM (#2196) | MEAN per line | Pass-1 placebo |
+|--------------------------------------------------+-------------+---------------+----------------|
+| Cluster (=GRAPPE=) FE vs single-line intercropped (n=3,061) | 2.23x (t=+15.2) | 1.05x (t=+1.0) | 0.98x (t=-0.3) |
+| Cluster FE: any stage identical (n=271 rep)      | 2.48x (t=+14.8) | 1.09x (t=+1.4) | --             |
+| Cluster FE: all stages distinct (n=124 rep)      | 1.79x (t=+7.2)  | 0.99x (t=-0.2) | --             |
+| Within-household FE (150 dual-type 2014-15 HHs)  | 2.05x (t=+9.4)  | 1.03x (t=+0.4) | 1.07x (t=+1.0) |
+| 2011-12 panel DiD (251 rep vs 1,168 ctrl HHs)    | 2.16x (t=+6.4)  | 1.04x (t=+0.3) | --             |
+
+Both sowing/upkeep (=2.21x= SUM / =1.05x= MEAN, cluster FE) and harvest
+(=2.11x= SUM / =1.00x= MEAN, cluster FE) inflate by ~2x under SUM once cluster
+and area are controlled; unconditional harvest medians looked near 1.07x only
+because repeated-key parcels are larger (median 1.65 ha vs 1.30 ha) and sit in
+lower-intensity clusters.  A genuine crop-split minority remains on hired
+harvest (=2A.43=: =1.17x= SUM vs =0.60x= MEAN because 36 of 94 positive rows
+sit alone on one crop line while sibling lines answer No), and longitudinal
+harvest DiD under MEAN is =0.82x= (t=-1.5).  Because neither blanket SUM nor
+blanket MEAN is lossless across every parcel-block and =ECVMA_Manuel_P2.pdf=
+is not held, served =plot_labor= remains unchanged; downstream analysts can
+screen or quantify sensitivity with =lsms_library/_niger_2014_2a_labour_audit.py=.
+
 * 2026-12-21 -- =plot_labor= registry keys (GH #2142; rulings G8, G9)
 
 The "plot_labor keys" follow-up (=.coder/ledger/sweep-plot-labor-keys-20261221.md=).  One
