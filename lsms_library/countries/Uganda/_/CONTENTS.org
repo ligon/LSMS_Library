@@ -10403,9 +10403,11 @@ Idiosyncrasies:
   2026-12-21: the row says who was not asked).
 - 2018-19's GSEC8 holds only members aged 16 and over (minimum roster age 16,
   8,723 rows for 3,180 households) though its form says 10: 3,252 roster
-  members aged 10 and over have no row (2,612 of them under 15). Ruled
-  2026-12-21: no rows for the members the release omits; a residual issue on
-  the 2018-19 release is drafted in the ledger.
+  members aged 10 and over have no row (3,087 aged 10-15: 2,612 aged 10-14 and
+  475 aged 15; plus 165 aged 16+). Ruled 2026-12-21: no rows for the members
+  the release omits. Exhaustive scan of all 108 held 2018-19 files confirmed
+  the release omits them (GH #2278; see the 2026-12-29 entry at the end of
+  this file).
 - Elsewhere roster members at or above the floor with no activity row: 2005-06
   414, 2009-10 1,049, 2010-11 2,106, 2011-12 1,935, 2013-14 0, 2015-16 2,
   2019-20 46. They are not served (no row, not False).
@@ -11270,3 +11272,84 @@ That need not give the result of rounding the component. The shared Uganda
 helper retains the old assembly for exceptional vectors, including its
 refusals, and keeps only the period. This establishes no frequency in
 the survey and supplies no rule for correcting those answers.
+
+* 2026-12-29 -- 2018-19 GSEC8 omits members under 16 across the held release (GH #2278)
+
+Section 8 of the 2018-19 household questionnaire
+(=2018-19/Documentation/unps_hhq.pdf=, pp. 27--32) is addressed to
+"all household members 10 years and above (usual and regular)", matching
+2013-14, 2015-16, and 2019-20 (=2019-20/Documentation/Uganda 2019-20
+Questionnaire.pdf=, pp. 27--32; =unps2019_20_bid.pdf=, p. 12).
+In the held 2018-19 release (=UGA_2018_UNPS_v02_M=, World Bank catalog 3795;
+=GSEC8.dta= MD5 =afe17ceef3e55d8489a4af7eb6531905=, 8,723 rows across 3,180
+households), =GSEC8.dta= contains zero rows with =GSEC2= stated age (=h2q8=)
+under 16; its minimum stated age is 16 (range 16--110).
+
+*Exhaustive held-release scan (108 of 108 =.dta= files).*
+Every held =.dta= file in =Uganda/2018-19/Data/= (all 108 sidecars) was
+scanned for =s8q*= / =h8q*= Section 8 labour columns, variable labels, and
+=(hhid, PID)= joins against the 3,087 =GSEC2= members aged 10--15.
+No file other than =GSEC8.dta= carries any =s8q*= or =h8q*= household labour
+column (0 of 107).
+- =AGSEC8A.dta=, =AGSEC8B.dta=, and =AGSEC8C.dta= (=s8aq*=, =s8bq*=, =s8cq*=)
+  are livestock products (slaughtered meat, milk/dairy, and eggs), and
+  =AGSEC9A/B.dta= are agricultural extension services; none carries person-level
+  labour rows.
+- =WSEC1A.dta= through =WSEC8.dta= are the Woman Questionnaire (demographics,
+  dietary recall, anthropometry, and biomarkers) and carry no Section 8 labour
+  variables.
+- Other person-level household files in the same release retain the 10--15
+  cohort: =GSEC2B.dta= (3,087 matched), =GSEC4.dta= Education (3,036),
+  =GSEC5.dta= Health (3,035), =GSEC6_1.dta= (3,087), and =GSEC6_5.dta= (3,015);
+  18 of the omitted 10--15-year-olds are also named by =PID= as household
+  enterprise workers in =GSEC12_2.dta= (=h12q08a=--=e=).
+- The only other household module cut off at age 16 is =GSEC7_4.dta=
+  (Loans, Credit and Borrowing; 8,697 rows, minimum stated age 16, overlapping
+  =GSEC8.dta= on 8,690 of 8,723 person keys), whose questionnaire header
+  explicitly specifies "FOR PERSONS 16 YEARS AND ABOVE" (=unps_hhq.pdf=,
+  pp. 40--41).
+- =2018-19/Documentation/= holds the four questionnaires only (no local BID or
+  DDI). Catalog 3795 lists 109 data files, the single file not held here being
+  =pov2018_19= (consumption aggregate; see the 2026-12-22 =plot_labor= note
+  above). The missing 10--15-year-old Section 8 rows are therefore absent from
+  the held v02 release and there is nothing else in the release to wire.
+
+*Cross-wave empirical comparison (=GSEC2= stated age =h2q8= vs =GSEC8=).*
+
+| wave    | =GSEC8= rows | min age | roster >=10 (miss) | roster 10--14 (miss) | roster 15 (miss) | roster 10--15 (miss) | roster >=16 (miss) |
+|---------+--------------+---------+--------------------+----------------------+------------------+----------------------+--------------------|
+| 2013-14 |       14,751 |       5 | 11,875 (0)         | 2,636 (0)            | 453 (0)          | 3,089 (0)            | 8,786 (0)          |
+| 2015-16 |       11,504 |      10 | 11,506 (2)         | 2,424 (0)            | 506 (0)          | 2,930 (0)            | 8,576 (2)          |
+| 2018-19 |        8,723 |      16 | 11,975 (3,252)     | 2,612 (2,612)        | 475 (475)        | 3,087 (3,087)        | 8,888 (165)        |
+| 2019-20 |       11,193 |      10 | 11,239 (46)        | 2,476 (11)           | 441 (1)          | 2,917 (12)           | 8,322 (34)         |
+
+In 2018-19, all 3,252 omitted =GSEC2= members aged 10+ (3,087 aged 10--15 plus
+165 aged 16+) have usual/regular residential status (=h2q7= 1--4; for 10--15:
+2,489 code 1, 188 code 2, 118 code 3, 292 code 4). Of the 3,087 aged 10--15,
+3,035 sit in 1,728 households that appear in =GSEC8.dta=, and 52 sit in the 62
+=GSEC2= households absent from =GSEC8.dta= (which also account for 155 of the
+165 omitted members aged 16+). Using =household_roster.Age= (which adds
+birth-date-derived age where =h2q8= is blank) adds two omitted 2018-19 members
+(11,977 aged 10+: 2,613 aged 10--14, 3,088 aged 10--15, 8,889 aged 16+).
+
+*Downstream effects across Uganda tables (no table values changed).*
+- =people_last7days= (GH #2183): serves 8,723 person rows in 2018-19 (all aged
+  16+, =working_age= True) against 11,193 in 2019-20 (2,905 aged 10--15).
+  Per the 2026-12-21 Q4 ruling, omitted members receive no synthetic NA row.
+- =labor= (GH #2182 stage 2): serves 6,706 main-job rows in 2018-19 (0 under
+  age 16) against 7,855 rows in 2019-20 (1,217 aged 10--15).
+- =earnings= (GH #2182): 1,953 of 3,180 =GSEC8= households in 2018-19 are
+  classified =Uganda::earnings::gate-zero=. Of those 1,953 gate-zero
+  households, *1,095* hold at least one omitted =GSEC2= member of module age
+  (>=10; 1,930 members, all =h2q7= 1--4): *1,092* hold at least one omitted
+  10--15-year-old (1,921 members; 1,026 households / 1,633 members aged
+  10--14; 975 households / 1,633 members with =h2q7= 1 or 3 present), and 7
+  hold at least one omitted member aged 16+ (9 members; 4 overlap with the
+  1,092, leaving 3 households holding only an omitted 16+ member). By
+  comparison, gate-zero exposure to omitted >=10 members is 0 in 2013-14, 1 in
+  2015-16 (aged 16+), and 1 in 2019-20 (aged 10--14). Per the 2026-12-21 Q2
+  ruling, the gate continues to judge the members =GSEC8= holds.
+
+Helper: =lsms_library/_uganda_2018_gsec8_audit.py=.
+Tests: =tests/test_gh2278_uganda_2018_gsec8_age_floor.py=.
+Ledger: =.coder/ledger/2278-uganda-2018-gsec8-age-floor.md=.

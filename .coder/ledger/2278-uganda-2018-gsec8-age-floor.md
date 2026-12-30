@@ -119,4 +119,7 @@ This task:
 ---
 ### Phase 3 — verification (fill at task end)
 
-- *Pending implementation and test execution.*
+- `Gsec8AgeFloorSummary`, `audit_gsec8_age_floor` (`lsms_library/_uganda_2018_gsec8_audit.py`) — `OK (anchored on §2, §3, §5)`: reuses `uganda.PEOPLE_LAST7DAYS_SOURCES`, `uganda._stated_ages`, `uganda.earnings_household_rule`, and `transformations.format_id`; no runtime builder imports this module so zero cache hashes move.
+- `ReleaseFileLaborScan`, `roster_keys_in_age_band`, `classify_dta_for_section8_labor`, `scan_release_for_section8_labor` (`lsms_library/_uganda_2018_gsec8_audit.py`) — `OK (anchored on §3, §4, §5)`: reads held `.dta` files strictly via `local_tools.get_dataframe`; distinguishes `s8q*`/`h8q*` household labour variables from `AGSEC8A/B/C` livestock-product `s8aq*`/`s8bq*`/`s8cq*`.
+- `lsms_library/countries/Uganda/_/CONTENTS.org` (`GH #2278` entry + cross-reference on `people_last7days`) — `OK (anchored on §3, §4)`: records the 108-file release scan, exact `10..14` / `15` / `10..15` / `>=16` breakdown across `2013-14`, `2015-16`, `2018-19`, `2019-20`, and the `1,095` (`>=10`) vs `1,092` (`10..15`) gate-zero household split without contradicting existing Q2/Q4 rulings.
+- `tests/test_gh2278_uganda_2018_gsec8_age_floor.py` — `OK (anchored on §4)`: 4 offline synthetic/documentation tests pass under `-m "not requires_s3"`, 5 held-data tests carry `@pytest.mark.requires_s3` with 0 runtime `pytest.skip` calls and pass against the projected node-local L1 cache (`9.98s`).
