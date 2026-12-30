@@ -2228,6 +2228,58 @@ Choosing the published mean or a median changes the factors.  The
 implementation would also have to preserve row identity through the
 quantity edits and subset reads in this wave.
 
+** 2026-12-30 -- Pre-wiring construction audit of =ehcvm_nsu_tgo2021.dta= (GH #1598)
+
+Read-only audit (=lsms_library/_ehcvm_togo_civ_nsu_audit.py=,
+=tests/test_gh1598_togo_civ_nsu_weights.py=,
+=.coder/ledger/1598-togo-civ-nsu-weights.md=); no builder changed and no cache
+hash moved.
+
+- *File structure and swap check.*  =2021-22/Data/ehcvm_nsu_tgo2021.dta= holds
+  29,685 raw market weighings (2,805 interviews, 18 columns) across 1,246
+  unique =(produitID, uniteID, tailleID)= keys (all positive; =poids= equals
+  =q110a / 1000= to float32 precision, max abs diff 6.1e-6; unit 100 =Kg=
+  median 1.000 kg on 818 rows; unit 101 =Litre= median 1.000 kg on 504 rows).
+  The file has no =poids_median= or =poids_sd= column.  =poids_moyen= is
+  constant per key and equals the arithmetic mean of =poids= (max rel diff
+  1.19e-7); on the 1,048 keys with empirical =sd > 0=, only 26.5% of
+  =poids_moyen * 1000= are integers/half-integers (against 99.6% for the
+  1-stage median), proving =poids_moyen= is an unswapped arithmetic mean
+  (unlike Burkina Faso's swapped column).
+- *Strata.*  =region x milieu= has 11 cells (Lomé commune is wholly urban,
+  8,270 rows), while =s00q06= has 12 strata, splitting Lomé into =61=
+  (Arrondissements I–V, 5,637 rows) and =62= (Agoè-Nyivé and Golfe, 2,633 rows).
+- *Spread, inversions, and stated mass.*  49 of 1,246 cells have raw
+  =max/min >= 10= (4 cells in 2-stage =s00q06= medians); 0 graded
+  =(Petit, Moyen, Grand)= size inversions in either 1-stage or 2-stage; all
+  three stated-mass sacks (=Sac (25 Kg)= 1.000, =Sac (50 Kg)= 1.000,
+  =Sac (100 Kg)= 1.062) sit well within the 2x tolerance (0 overruled).
+- *Code 114 contradiction.*  The 2026-11-12 =food_acquired units= note above
+  states that code 114 (one tomato row in 2018) "has no label in either wave".
+  In fact both =2021-22/Data/s07b_me_tgo2021.dta= (=s07bq03b=) and
+  =ehcvm_nsu_tgo2021.dta= (=uniteID=) label code 114 as =Caisse= (with 0 rows
+  in 2021-22); =ehcvm_nsu_tgo2021.dta= also labels =tailleID= 98 as
+  =Autre taille 1= (0 weighed rows).
+- *2018 crosswalk and hidden traps.*  118 of 138 observed 2018 products match
+  via =ehcvm.nsu_product_crosswalk= (104 =label=, 8 =harmonized=, 4 =parts=,
+  2 =stem=).  Code 49 (=Fromage local=, 532 rows, 25 FCFA/Unité Petit) matches
+  via =stem= onto 2021-22 code 57 (=Fromage=, 500 FCFA: 3.41x–5.81x heavier
+  than code 119 =Fromage à base de soja= on Sachet/Tas and 0.79x on Unité
+  Petit) and needs a ruling before wiring; code 120
+  (=Gingembre=, 2,690 rows) is unmatched because 2021-22 splits fresh and
+  ground ginger.  Size codes 0–6 and unit codes align across waves; 2018's
+  =s07b= lives in =2018/Data1/=, not =2018/Data/=.
+- *Served =food_acquired= simulation (exact row alignment, 219,735/219,735).*
+  Raw non-metric coverage is 99.34% (99,380/100,045) in 2021-22 and 85.46%
+  (87,027/101,830) in 2018.  All four estimators deliver identical served
+  =survey_kg= coverage — 86,965/112,596 (77.24%) in 2018 and 96,895/111,648
+  (86.79%) in 2021-22 — and more than double baseline price-ratio totals
+  (2018: 68,062 kg -> 154,466 =med1_raw= / 154,766 =med2_reg_mil= / 155,879
+  =med2_s00q06= / 157,183 =poids_moyen=; 2021-22: 58,743 kg -> 121,445 /
+  121,381 / 122,128 / 123,452).  2021-22 wiring must attach =kg_factor= on the
+  full unmodified wide frame before the regional-factor division and subset
+  branching in =2021-22/_/mapping.py=.
+
 * 2026-12-27 -- 2018 recorded sale units in =crop_production= (GH #2210)
 
 Q2210-11 supersedes the 21 December account of borrowing harvest units.
