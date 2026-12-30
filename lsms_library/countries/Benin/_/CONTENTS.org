@@ -1559,7 +1559,6 @@ framework renormalises each weight column to mean 1 over its non-null rows and t
   to renumbering, with the caveat that its scorer is lenient on missing birth years.  No link is
   possible without a recorded origin or a roster-linkage rule, which would be a ruling of its own.
 
-
 ** What moved, measured
 
 Every table, cold, base =f138a3d61= against the branch at =8b278cb96= (the 6,815-link crosswalk),
@@ -1626,6 +1625,107 @@ same comparison re-keyed 176,180 =food_acquired= rows, 37,387 roster rows, and s
   - =Country._probe_country_builder= now asks =make -n= for each =materialize: make= table where it
     used to answer "no _/Makefile"; the answer is the same for every Benin table (no =var/= rule;
     =plot_features= has its country script).
+
+
+* 2026-12-30 -- Audit of unlinked 2021-22 pre-loaded panel rosters (GH #1738)
+
+Read-only audit (=lsms_library/_benin_unlinked_panel_rosters_audit.py=,
+=tests/test_gh1738_benin_unlinked_panel_rosters.py=, ledger
+=.coder/ledger/1738-benin-unlinked-preloaded-rosters.md=); no panel-ID change, no
+crosswalk mutation, and 0 cache hashes moved.  All demographic checks use raw
+questionnaire answers (=s01q01=, =s01q02=, =s01q03c=, and raw age from =s01q04a= else
+interview year less =s01q03c=), never =ehcvm_individu.age=.  Neither =s01_me_ben2018.dta=
+nor =s01_me_ben2021.dta= ships member-name columns.
+
+** Exact 8,032-household partition
+
+Reproduced on the held Benin 2018-19 (=8,012= households; =6,994= recurring, =1,018=
+absent in 2021-22) and 2021-22 (=8,032= households) covers and rosters:
+
+| 2021-22 group (=PanelHH= x 2018-19 key)                       |    n | has pre-load | all left | =s00q07d= Oui | =s00q08= repl |
+|---------------------------------------------------------------+------+--------------+----------+---------------+---------------|
+| 1. =Panel=, key recurs, not all-left (linked)                 | 6,815 |       6,796 |        0 |         6,815 |            31 |
+| 2. =Panel=, key recurs, all pre-loaded left (excepted)        |    63 |          63 |       63 |            63 |             8 |
+| 3. =Panel=, no 2018-19 key (Group C)                          |    11 |          11 |        1 |             0 |             0 |
+| 4. =Non panel=, key recurs (Group A)                          |   116 |          96 |        1 |           116 |            12 |
+| 5a. =Non panel=, new key, with pre-loaded roster (Group B)    |    96 |          96 |       16 |             2 |            17 |
+| 5b. =Non panel=, new key, zero pre-loaded members             |   931 |           0 |        0 |             0 |           366 |
+| Total                                                         | 8,032 |       7,062 |       81 |         6,996 |           434 |
+
+** Group A: the 116 recurring =Non panel= households
+
+Overall against their own 2018-19 key (control = deterministic other 2018-19 household
+in the same grappe): 96 of 116 carry 465 pre-loaded members (422 still present, 43
+left); pre-loaded member-number match 98.9% (460/465 vs 61.5% control), still-member
+sex 95.5% (vs 62.8% control; linked benchmark 98.5%), relationship 88.8% (vs 69.9%;
+linked 95.1%), birth year +-1 49.5% (vs 13.6%; linked 67.1%), raw sex+age +1..+5 59.1%
+(vs 12.0%; linked 73.5%), head sex 83.6% (vs 59.5%; linked 95.1%).
+
+Stratified into six mutually exclusive tiers:
+- *High-confidence continuations (45)*: pre-loaded PIDs subset of own 2018-19 roster,
+  >=50% of 2018-19 members retained with sex+age +1..+5 match, head sex agrees or >=2
+  sex+age matches.  Still-member sex 99.2%, relationship 95.0%, birth year +-1 71.0%,
+  sex+age +1..+5 82.8%, head sex 95.6%, unordered match 75.3% (above the 6,815 linked
+  benchmark).
+- *Moderate continuations (21)*: pre-loaded PIDs fit, >=1 sex+age +1..+5 match, >=75%
+  still-member sex agreement, <50% retention.  Still-member sex 98.3%, sex+age +1..+5
+  42.2%, head sex 90.5%, unordered match 45.5%.
+- *Weak or uncleared pre-load (26)*: pre-loaded PIDs fit, >=1 still member, 0 sex+age
+  +1..+5 matches (unordered match 19.6%, control level 20.9%).  Contains 12 households
+  with 100% sex and 100% relationship agreement (age-heaped / 0-year elapsed responses)
+  mixed with 14 discordant/uncleared-preload replacements.
+- *Pre-loaded PIDs exceed own 2018-19 key (3)*: 2 of these 3 (plus 2 of the 26 weak =
+  4 total) strongly match a DIFFERENT 2018-19 household in the same grappe (3 absent in
+  2021-22, 1 already linked among the 6,815).
+- *All pre-loaded left (1)*: all 4 pre-loaded members answered =s01q00aa= = Non (same
+  exclusion as the 63 excepted).
+- *No pre-loaded roster (20)*: head sex 45.0%, head sex+age 5.0%, unordered match
+  20.8% (exact control level), 10 of 20 flagged =s00q08= replacement -- pure
+  replacement households.
+
+Linking the 45 high-confidence (or 66 high+moderate) continuations on their own key is
+single-pass safe and preserves =panel_ids.py:check_single_pass= (=same_key_only = True=,
+0 collisions).
+
+** Group B: the 96 new-key =Non panel= households carrying pre-loaded members
+
+The 96 carry 422 pre-loaded members (334 still present, 88 left; 16 =all_preloaded_left=).
+Matched against all 2018-19 households in the same grappe (control = shifted other
+grappe):
+- *High-confidence 1-to-1 renumbered continuations (29)*: exact pre-loaded PID set
+  match, >=2 sex+age +1..+5 matches, >=2 birth-year +-1 matches, >=50% sex+age rate,
+  >=90% sex rate.  Still-member sex 99.5%, relationship 95.8%, birth year +-1 75.1%,
+  sex+age +1..+5 84.7%; wrong-grappe false-positive control = 1 (1.0%).  All 29 of 29
+  (100.0%, vs 12.7% absent base rate) point to an =absent_in_2021= 2018-19 household,
+  with 0 collisions against the 6,815 linked households and 0 duplicate targets.
+- *Probable matches (11)*: 10 =absent_in_2021= + 1 =recurs_nonpanel_116= (0 collisions
+  with the 6,815; wrong-grappe control = 9).  Combining high+probable (40) introduces 1
+  intra-Group-B duplicate target (2 households claiming one 7-member absent 2018-19
+  household), failing injective =single_pass_safe=.
+- *Weak/single-member (21)* (control = 22), *unmatched/discordant (19)* (control = 48),
+  and *all pre-loaded left (16)*.
+- Any cross-key Group B link would violate =panel_ids.py:check_single_pass='s current
+  =cur == PREFIX + prev= same-key assertion and requires an explicit roster-linkage rule.
+
+** Group C: the 11 =PanelHH= = =Panel= households with no 2018-19 key
+
+All 11 answer =s00q07d= = Non (10 =s00q07e= = Oui, 1 Non) and carry 18 pre-loaded rows
+(15 still present, 3 left; 1 =all_preloaded_left=).  Eight of 11 sit in grappes with
+zero absent 2018-19 households; across all 11, zero have any sex+age match to an
+absent 2018-19 household.  Every household's best same-grappe candidate is already
+linked among the 6,815, and 1 of 11 has a multi-member (>=2 sex+age and birth-year +-1)
+collision with an already-linked 6,815 household.  None can be linked 1-to-1.
+
+** =panel_weight= and within-grappe =poids= divergence
+
+No raw 2021-22 file ships a longitudinal =panel_weight=; =poids= equals =hhweight= on
+all 8,032 households and is served as =panel_weight= only on the 6,815 linked
+households (=NA= on all 1,217 others).  Crucially, =poids= takes one value per
+=(grappe, PanelHH)= cell and differs between =Non panel= and =Panel= in all 337 of 337
+grappes containing both (median =Non panel / Panel= ratio 2.183, p10 1.339, p90 3.400;
+mean =poids= 278.61 on linked vs 450.21 on Group A and 403.40 on Group B).  Any ruling
+that links =Non panel= households from Group A or B must separately decide whether
+their ~2.2x refresh =poids= enters =panel_weight= or stays =NA=.
 
 
 * 2026-11-13 -- 2018-19 =plot_inputs=: the purchase, the gift and the blank unit
