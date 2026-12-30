@@ -351,8 +351,33 @@ class TestNigerDuplicateEntries:
 
 
 class TestNigerQuantitySentinels:
-    """GH #1088: recognize the two exact 9999.9 representations only in
-    Quantity, retaining the price and the existing recorded-price grain."""
+    """GH #1088 / #2219: recognize the exact 9999.9 / 9999.900390625 and
+    9999 / 99999 quantity codes (decoded at read via Niger/_/missing_codes.yml)
+    only in Quantity, retaining the price and the existing recorded-price grain."""
+
+    _CS07_2014_P1 = "2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta"
+
+    @staticmethod
+    def _decode_cs07(labels, codes):
+        from lsms_library import missing_codes
+        # comprixcs07.dta carries 9999 / 9999.9 / 9999.900390625 on quantities
+        # (and 99999 on cs07q06/08); 2011-12 p2 carries 99999 on prices and 9999
+        # on quantities.  Simulate the get_dataframe read decode on comprixcs07.dta,
+        # plus 9999 on slot-1 cs07q05 and 99999 on quantities per the historical
+        # TestNigerQuantitySentinels parameterization.
+        dec_codes, _, _ = missing_codes.decode(
+            codes, "Niger", TestNigerQuantitySentinels._CS07_2014_P1)
+        dec_labels, _, _ = missing_codes.decode(
+            labels, "Niger", TestNigerQuantitySentinels._CS07_2014_P1)
+        for qcol in ("cs07q05", "cs07q07", "cs07q09"):
+            hit = pd.to_numeric(dec_codes[qcol], errors="coerce").isin([9999.0, 99999.0])
+            if hit.any():
+                dec_codes.loc[hit, qcol] = float("nan")
+                dec_labels.loc[hit, qcol] = float("nan")
+            else:
+                dec_codes[qcol] = dec_codes[qcol].astype("float64")
+                dec_labels[qcol] = dec_labels[qcol].astype("float64")
+        return dec_labels, dec_codes
 
     @staticmethod
     def _long(niger, quantities, prices=(100.0, 150.0, 200.0)):
@@ -362,6 +387,7 @@ class TestNigerQuantitySentinels:
              prices[2], quantities[2]),
         ]
         labels, codes = TestNigerDuplicateEntries._grids(records)
+        labels, codes = TestNigerQuantitySentinels._decode_cs07(labels, codes)
         return niger._community_price_triples(
             labels, {"Mil": "Millet"}, {"Kg": "Kg"},
             TestNigerDuplicateEntries.TRIPLES, codes=codes)
@@ -389,9 +415,10 @@ class TestNigerQuantitySentinels:
         assert pd.isna(served.xs(slot, level="obs")["Quantity"].iloc[0])
 
     @pytest.mark.parametrize("quantity", [
-        9997.0, 9998.0, 9999.8, 9999.89, 9999.91,
+        9996.0, 9998.0, 9999.8, 9999.89, 9999.91,
         # The adjacent float32 values: a tolerance/float32 coercion must not
         # turn a distinct reported weight into the missing code.
+        # (9997.0 is separately decoded on comprixcs07.dta cs07q05 under GH #2161.)
         9999.8994140625, 9999.9013671875,
         # Adjacent doubles around each exact missing-code representation.
         9999.899999999998, 9999.900000000001,
@@ -434,6 +461,7 @@ class TestNigerQuantitySentinels:
             (1, 1, 701, 7011, 1, 100.0, 9999.900390625, nan, nan, nan, nan),
             (1, 2, 701, 7011, 1, 100.0, second_quantity, nan, nan, nan, nan),
         ])
+        labels, codes = self._decode_cs07(labels, codes)
         out = niger_module._community_price_triples(
             labels, {"Mil": "Millet"}, {"Kg": "Kg"},
             TestNigerDuplicateEntries.TRIPLES, codes=codes).set_index("obs")

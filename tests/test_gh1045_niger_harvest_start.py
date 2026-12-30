@@ -65,13 +65,19 @@ def test_ecvma2_month_and_sale_support(tmp_path, monkeypatch, request, bad):
     traces = []
     stock = local_tools.get_dataframe
 
-    def reader(path, *, convert_categoricals=True, **kwargs):
+    def reader(path, *, convert_categoricals=True, missing_codes=True, **kwargs):
+        orig = path
         path = Path(path)
         assert path.parent.name == BASIS
         assert path.parent.parent.name == "Data"
         assert path.name in (HARVEST, SALE)
         traces.append((path.name, convert_categoricals))
-        return stock(tmp_path / path.name, convert_categoricals=convert_categoricals, **kwargs)
+        df = stock(tmp_path / path.name, convert_categoricals=convert_categoricals,
+                   missing_codes=False, **kwargs)
+        if missing_codes:
+            from lsms_library.missing_codes import apply_on_read
+            df = apply_on_read(df, orig)
+        return df
 
     def refuse(*args, **kwargs):
         pytest.fail("the generated-only fixture tried reading a provider")
