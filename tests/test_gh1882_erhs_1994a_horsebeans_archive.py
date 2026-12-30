@@ -202,9 +202,12 @@ class TestOfflineERHS1994aAudit:
         from lsms_library import _build_registry as reg
 
         target_mod = "lsms_library._erhs_1994a_horsebeans_audit"
-        for ep in reg.registered_entry_points():
-            parts = reg._closure_parts(ep, set())
-            assert not any(target_mod in p for p in parts), f"Build closure reaches {target_mod}: {ep}"
+        assert len(reg._BUILD_TRANSFORMS) > 0
+        for qn, (fn, _tables) in reg._BUILD_TRANSFORMS.items():
+            assert target_mod not in qn
+            parts = reg._closure_parts(fn, set())
+            assert len(parts) > 0
+            assert not any(target_mod in p for p in parts), f"Build closure reaches {target_mod}: {qn}"
 
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")

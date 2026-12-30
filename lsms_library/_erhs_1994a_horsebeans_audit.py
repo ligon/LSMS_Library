@@ -676,6 +676,9 @@ def read_held_sps_recodes(
     )
     out: dict[str, dict[int, int]] = {}
     for name in sps_names:
+        target = root / "1994a" / "Documentation" / name
+        if cache_dir is None:
+            local_tools._ensure_dvc_pulled(target)
         dvc_path = root / "1994a" / "Documentation" / f"{name}.dvc"
         doc = yaml.safe_load(dvc_path.read_text(encoding="utf-8"))
         md5 = str(doc["outs"][0]["md5"])
@@ -684,13 +687,28 @@ def read_held_sps_recodes(
     return out
 
 
+def _read_stata_dataset_label(blob: Path) -> str | None:
+    """Extract Stata dataset ``file_label`` from binary header bytes without pyreadstat."""
+    with blob.open("rb") as fh:
+        head = fh.read(2048)
+    if head.startswith(b"<stata_dta>"):
+        m = re.search(rb"<label>(.*?)</label>", head, re.S)
+        return m.group(1).decode("utf-8", errors="replace") if m else ""
+    rel = head[0] if head else 0
+    if rel == 105:
+        raw = head[10:42]
+    elif rel in (108, 110, 111, 113, 114, 115):
+        raw = head[10:91]
+    else:
+        raise ValueError(f"Unsupported Stata release {rel} in {blob.name}")
+    return raw.split(b"\x00", 1)[0].decode("latin-1")
+
+
 def read_stata_file_labels(
     erhs_root: Path | None = None,
     cache_dir: Path | None = None,
 ) -> dict[str, str | None]:
     """Read Stata dataset ``file_label`` headers for all held ``area_output_*`` files."""
-    import pyreadstat
-
     root = Path(erhs_root) if erhs_root is not None else countries_root() / "EthiopiaRHS"
     targets = (
         "1994a/Data/area_output_94.tab",
@@ -701,12 +719,14 @@ def read_stata_file_labels(
     )
     labels: dict[str, str | None] = {}
     for rel in targets:
+        target = root / rel
+        if cache_dir is None:
+            local_tools._ensure_dvc_pulled(target)
         dvc_path = root / f"{rel}.dvc"
         doc = yaml.safe_load(dvc_path.read_text(encoding="utf-8"))
         md5 = str(doc["outs"][0]["md5"])
         blob = _blob_for_md5(md5, cache_dir)
-        _, meta = pyreadstat.read_dta(str(blob), metadataonly=True)
-        labels[rel] = meta.file_label
+        labels[rel] = _read_stata_dataset_label(blob)
     return labels
 
 
