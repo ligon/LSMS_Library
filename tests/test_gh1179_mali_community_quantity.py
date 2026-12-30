@@ -130,14 +130,10 @@ class TestServed:
         keys = ["t", "v", "j", "u", "variety", "visit", "obs"]
         joined = rows.astype({k: str for k in keys}).merge(
             inputs.astype({k: str for k in keys}), on=keys, validate="one_to_one")
-        assert len(joined) == len(rows)
-        # GH #2161 (maintainer ruling 2026-12-21) decodes the price codes at the
-        # read, which leaves that reading's row out of the served table; the
-        # inputs are read natively and keep it.  Exactly one keyed reading.
-        orphan = inputs.astype({k: str for k in keys}).merge(
-            rows.astype({k: str for k in keys})[keys], on=keys, how="left", indicator=True)
-        orphan = orphan[orphan["_merge"] == "left_only"]
-        assert len(inputs) == len(rows) + len(orphan) and len(orphan) == 1
-        price = [c for c in ("s04q05", "s04q08", "s04q11") if c in orphan]
-        assert orphan[price].isin([99999, 999999]).any(axis=1).all()
+        # GH #2336: derivation_inputs selects rows on decoded values (excluding the
+        # single obs=2 reading whose s04q08 price is missing-code 99999 under GH #2161)
+        # while still returning native stored columns (including sibling price codes).
+        assert len(inputs) == len(rows) == len(joined)
+        price = [c for c in ("s04q05", "s04q08", "s04q11") if c in inputs]
+        assert inputs[price].apply(lambda s: pd.to_numeric(s, errors="coerce").isin([99999, 999999])).any().any()
         assert set(inputs.columns) >= {"s04q03", "s04q04", "s04q05", "s04q09", "s04q10", "s04q11"}
