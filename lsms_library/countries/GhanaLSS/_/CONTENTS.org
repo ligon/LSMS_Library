@@ -6404,6 +6404,32 @@ times the 90th percentile of 4.04694 hectares. The 999-acre entry is
 99.9 times it, just below the 100-fold warning threshold. Neither
 the warning nor its absence settles how to interpret the response.
 
+** Scope of the later missing-code ruling (GH #2070, reviewed 2026-12-29)
+
+The same variable name occurs in GLSS4. The 999 decode in
+=_/missing_codes.yml= applies only to =1998-99/Data/SEC8B.DTA=. The
+only GhanaLSS =plot_features.Area= entry in the #1983 tier-B queue
+was that GLSS4 entry (rank 22). The census inspected /served/ values
+(ledger =1983-missing-codes.md= §10.8). GLSS7's 9,999 acres become
+4,046.535306 hectares before that screen. Absence from the queue gives
+no evidence of a GLSS7 edit. The =area_ha= behind the factor in #879
+comes from GhanaSPS 2009-10, a different survey.
+
+For a cross-check use =hid= with =s8bq3= (farm number within household).
+Here =plot_id= identifies the numbered farm. If several crops share
+that farm, adding crop rows can count its area more than once.
+The tracked GLSS7 Section 8A files are =g7sec8a1.dta=, =g7sec8a2.dta=
+and =g7sec8a3.dta=. The earlier sweep's unsuffixed =g7sec8a.dta=
+does not identify any of them. The Manual's section schedule places
+8A–G on visit four. Repeated 8H recalls and the cover's all-visits
+status do not provide a second measurement of 8B Q4.
+
+Keep the reported size and unit pending field-specific evidence. On a
+multi-farm holding =farm_size= sums the positive converted areas once.
+Withholding one size alone would leave the other positive areas in the
+sum, or leave no total row if none remain. The farm would still count
+in =nb_plots=. See =tests/test_gh2070_ghanalss_plot_area.py=.
+
 * 2026-12-21 -- Crop sale prices in Metrology: the majority dimension (GH #2210)
 
 Rulings @ligon 2026-12-21, for =Metrology.capeau_dercon_sales= only (nothing served
