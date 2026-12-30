@@ -461,6 +461,12 @@ def audit_s0b_visit_schedule(
     """Audit ``S0B.DTA`` visit counts, step gaps, elapsed spans, and the
     cluster-level 11-visit vs 8-visit field protocol schedule.
 
+    Note: The 2 blank-``S0B`` ``loc2=1`` clusters (20 households) classified
+    under ``any_v9_11 == False`` are independently verified as rural-schedule
+    clusters by their 10-HH rural workload take (vs 15-HH urban multiples on
+    all 89 11-visit clusters) and 20/20 ``POV_GH``/``EXP10`` rural
+    annualization concordance.
+
     Returns ``(summary_dict, cluster_is_11visit_map)``.
     """
     s0b_i = make_hhid(s0b).astype(str)

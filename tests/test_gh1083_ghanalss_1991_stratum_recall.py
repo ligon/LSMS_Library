@@ -51,23 +51,26 @@ HEX64 = re.compile(r'^[0-9a-f]{64}$')
 # ---------------------------------------------------------------------------
 
 def _synthetic_food_acquired() -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Synthetic 2-urban (30 d) + 2-rural (14 d) households across visits."""
+    """Synthetic 2-urban (30 d) + 2-rural (14 d) households across visits.
+
+    Uses cluster IDs >= 9000 (outside GLSS3's real 3002..3796 cluster range).
+    """
     # Households U1 (11-visit urban), U2 (urban-coded 8-visit anomaly),
     # R1 & R2 (8-visit rural).  Each spends 100/day so true weekly spend = 700.
     rows = []
     # U1: 10 asks x 300 = 3,000 over 30 days (100/day)
     for v in range(2, 12):
-        rows.append(('1991-92', '300101', 'Maize', 'Value', 'purchased', v, 300.0, 300.0, np.nan))
+        rows.append(('1991-92', '900101', 'Maize', 'Value', 'purchased', v, 300.0, 300.0, np.nan))
     # U2 (urban-coded 8-visit anomaly): 7 asks x 200 = 1,400 over 14 days (100/day)
     for v in range(2, 9):
-        rows.append(('1991-92', '301201', 'Maize', 'Value', 'purchased', v, 200.0, 200.0, np.nan))
+        rows.append(('1991-92', '900201', 'Maize', 'Value', 'purchased', v, 200.0, 200.0, np.nan))
     # R1: 7 asks x 200 = 1,400 over 14 days (100/day) + produced cassava 14 bowls
     for v in range(2, 9):
-        rows.append(('1991-92', '310001', 'Maize', 'Value', 'purchased', v, 200.0, 200.0, np.nan))
-        rows.append(('1991-92', '310001', 'Cassava', 'Bowl', 'produced', v, 2.0, np.nan, 50.0))
+        rows.append(('1991-92', '910001', 'Maize', 'Value', 'purchased', v, 200.0, 200.0, np.nan))
+        rows.append(('1991-92', '910001', 'Cassava', 'Bowl', 'produced', v, 2.0, np.nan, 50.0))
     # R2: 7 asks x 200 = 1,400 over 14 days (100/day)
     for v in range(2, 9):
-        rows.append(('1991-92', '310002', 'Maize', 'Value', 'purchased', v, 200.0, 200.0, np.nan))
+        rows.append(('1991-92', '910002', 'Maize', 'Value', 'purchased', v, 200.0, 200.0, np.nan))
 
     df = pd.DataFrame(
         rows,
@@ -75,23 +78,23 @@ def _synthetic_food_acquired() -> tuple[pd.DataFrame, pd.DataFrame]:
     ).set_index(['t', 'i', 'j', 'u', 's', 'visit'])
 
     sample = pd.DataFrame([
-        {'t': '1991-92', 'i': '300101', 'v': '3001', 'Rural': 'Urban'},
-        {'t': '1991-92', 'i': '301201', 'v': '3012', 'Rural': 'Urban'},
-        {'t': '1991-92', 'i': '310001', 'v': '3100', 'Rural': 'Rural'},
-        {'t': '1991-92', 'i': '310002', 'v': '3100', 'Rural': 'Rural'},
+        {'t': '1991-92', 'i': '900101', 'v': '9001', 'Rural': 'Urban'},
+        {'t': '1991-92', 'i': '900201', 'v': '9002', 'Rural': 'Urban'},
+        {'t': '1991-92', 'i': '910001', 'v': '9100', 'Rural': 'Rural'},
+        {'t': '1991-92', 'i': '910002', 'v': '9100', 'Rural': 'Rural'},
     ]).set_index(['t', 'i'])
     return df, sample
 
 
 def _synthetic_raw_glss3():
-    """Synthetic minimal S0A/S0B/S9B/S8H/POV_GH/EXP10/EXP7 with 3 clusters."""
-    # Cluster 3001 (loc2=1, 11 visits, 3d step -> 30d span)
-    # Cluster 3012 (loc2=1, 8 visits, 2d step -> 14d span; urban-coded 8-visit anomaly)
-    # Cluster 3100 (loc2=2, 8 visits, 2d step -> 14d span)
+    """Synthetic minimal S0A/S0B/S9B/S8H/POV_GH/EXP10/EXP7 with 3 clusters >= 9000."""
+    # Cluster 9001 (loc2=1, 11 visits, 3d step -> 30d span)
+    # Cluster 9002 (loc2=1, 8 visits, 2d step -> 14d span; urban-coded 8-visit anomaly)
+    # Cluster 9100 (loc2=2, 8 visits, 2d step -> 14d span)
     hh_specs = [
-        (3001.0, 1.0, 1.0, 11, 3),
-        (3012.0, 1.0, 1.0, 8, 2),
-        (3100.0, 1.0, 2.0, 8, 2),
+        (9001.0, 1.0, 1.0, 11, 3),
+        (9002.0, 1.0, 1.0, 8, 2),
+        (9100.0, 1.0, 2.0, 8, 2),
     ]
     s0a_rows, s0b_rows, s9b_rows, s8h_rows, pov_rows, exp10_rows, exp7_rows = (
         [], [], [], [], [], [], []
@@ -146,7 +149,7 @@ def _synthetic_raw_glss3():
         })
 
     # Add 1 extra S0A-only household absent from POV_GH / S9B / S8H
-    s0a_rows.append({'clust': 3999.0, 'nh': 1.0, 'dd': 1.0, 'mm': 3.0, 'yy': 92.0})
+    s0a_rows.append({'clust': 9999.0, 'nh': 1.0, 'dd': 1.0, 'mm': 3.0, 'yy': 92.0})
     return (
         pd.DataFrame(s0a_rows),
         pd.DataFrame(s0b_rows),
@@ -166,16 +169,16 @@ def test_stratum_stamped_period_rescaling_across_visit_collapse():
     """Per-row RecallDays survives visit collapse and eliminates the 30/14 distortion."""
     fa, _ = _synthetic_food_acquired()
     # Give urban household U1 30 d, rural R1 14 d (pure 1-to-1 urban/rural pair)
-    fa_pair = fa.loc[fa.index.get_level_values('i').isin(['300101', '310001'])]
-    stamped = audit.stamp_recall_days(fa_pair, {'300101': 30.0, '310001': 14.0})
+    fa_pair = fa.loc[fa.index.get_level_values('i').isin(['900101', '910001'])]
+    stamped = audit.stamp_recall_days(fa_pair, {'900101': 30.0, '910001': 14.0})
 
     fe = audit.collapse_visit_with_recall_days(stamped, target='food_expenditures')
     assert list(fe.columns) == ['Expenditure', 'RecallDays']
     assert 'visit' not in fe.index.names
 
     # Unadjusted urban / rural expenditure ratio is inflated by 30/14 = 2.142857x
-    raw_u = fe.xs('300101', level='i')['Expenditure'].sum()
-    raw_r = fe.xs('310001', level='i')['Expenditure'].sum()
+    raw_u = fe.xs('900101', level='i')['Expenditure'].sum()
+    raw_r = fe.xs('910001', level='i')['Expenditure'].sum()
     assert raw_u == pytest.approx(3000.0)
     assert raw_r == pytest.approx(1400.0)
     assert raw_u / raw_r == pytest.approx(30.0 / 14.0)
@@ -183,8 +186,8 @@ def test_stratum_stamped_period_rescaling_across_visit_collapse():
     # Rescaling across all four canonical periods equalizes both to exact target_days * 100
     for period, target_days in PERIOD_DAYS.items():
         scaled = audit.rescale_row_recall_to_period(fe, period, table='food_expenditures')
-        u_val = scaled.xs('300101', level='i')['Expenditure'].sum()
-        r_val = scaled.xs('310001', level='i')['Expenditure'].sum()
+        u_val = scaled.xs('900101', level='i')['Expenditure'].sum()
+        r_val = scaled.xs('910001', level='i')['Expenditure'].sum()
         assert u_val == pytest.approx(100.0 * target_days)
         assert r_val == pytest.approx(100.0 * target_days)
         assert u_val / r_val == pytest.approx(1.0)
@@ -200,7 +203,7 @@ def test_stratum_stamped_period_rescaling_across_visit_collapse():
         stamped, target='food_quantities', units='units'
     )
     fq_wk = audit.rescale_row_recall_to_period(fq, 'week', table='food_quantities')
-    cassava_wk = fq_wk.xs(('310001', 'Cassava', 'Bowl', 'produced'),
+    cassava_wk = fq_wk.xs(('910001', 'Cassava', 'Bowl', 'produced'),
                           level=('i', 'j', 'u', 's'))['Quantity'].iloc[0]
     assert cassava_wk == pytest.approx(14.0 * (7.0 / 14.0))
 
@@ -209,12 +212,12 @@ def test_mixed_recall_days_and_invalid_inputs_refuse_loudly():
     """Conflict within a household (t, i), missing exposure, or non-flow table raises."""
     fa, _ = _synthetic_food_acquired()
     stamped = audit.stamp_recall_days(
-        fa, {'300101': 30.0, '301201': 14.0, '310001': 14.0, '310002': 14.0}
+        fa, {'900101': 30.0, '900201': 14.0, '910001': 14.0, '910002': 14.0}
     )
 
-    # Inject a conflict: give household 300101 two different RecallDays across visits
+    # Inject a conflict: give household 900101 two different RecallDays across visits
     bad = stamped.copy()
-    mask = (bad.index.get_level_values('i') == '300101') & (bad.index.get_level_values('visit') == 2)
+    mask = (bad.index.get_level_values('i') == '900101') & (bad.index.get_level_values('visit') == 2)
     bad.loc[mask, 'RecallDays'] = 14.0
     with pytest.raises(ValueError, match='Conflicting'):
         audit.validate_single_valued_recall_days(bad)
@@ -223,7 +226,7 @@ def test_mixed_recall_days_and_invalid_inputs_refuse_loudly():
 
     # Missing household in exposure map raises when require_complete=True
     with pytest.raises(ValueError, match='missing exposure'):
-        audit.stamp_recall_days(fa, {'300101': 30.0}, require_complete=True)
+        audit.stamp_recall_days(fa, {'900101': 30.0}, require_complete=True)
 
     # Non-positive or NaN RecallDays raises
     bad_zero = stamped.copy()
@@ -250,7 +253,7 @@ def test_synthetic_end_to_end_diagnostics_and_rule_a_vs_rule_b():
     assert cov['pov_gh_mixed_loc2_clusters'] == 0
 
     s0b_sum, cl_11v = audit.audit_s0b_visit_schedule(s0a, s0b, pov)
-    assert cl_11v == {3001.0: True, 3012.0: False, 3100.0: False}
+    assert cl_11v == {9001.0: True, 9002.0: False, 9100.0: False}
     assert s0b_sum['clusters_by_stratum_and_schedule']['urban_8visit_anomaly_clusters'] == 1
     assert s0b_sum['elapsed_span']['Urban_11visit_clusters']['median'] == 30.0
     assert s0b_sum['elapsed_span']['Urban_8visit_anomaly_clusters']['median'] == 14.0
@@ -267,7 +270,7 @@ def test_synthetic_end_to_end_diagnostics_and_rule_a_vs_rule_b():
     assert bench['by_group']['Rural']['exp10_over_s9b_q2_10_exact_365_12'] == 1
     assert bench['by_group']['Urban_8visit_anomaly']['expfoodc_over_exp10_exact_rural_adj'] == 1
 
-    # Compare Rule A (misclassifies 301201 as 30d -> -53.33% error) vs Rule B (exact 700/wk)
+    # Compare Rule A (misclassifies 900201 as 30d -> -53.33% error) vs Rule B (exact 700/wk)
     fa, sample = _synthetic_food_acquired()
     sim = audit.simulate_period_conversion(fa, sample, cl_11v, periods=('week',))
     rule_a_anom = sim['rules']['rule_a_loc2']['food_expenditures']['periods']['week']['by_group']['Urban_8visit_anomaly']
@@ -364,6 +367,17 @@ def test_held_1991_stratum_coverage_pins(held_audit):
     assert cov['s0a_has_locality_column'] is False
     assert cov['sample_summary']['matches_pov_gh_exactly'] is True
     assert cov['sample_summary']['rural_counts'] == {'Rural': 2945, 'Urban': 1578}
+
+    from lsms_library import Country
+    from lsms_library.local_tools import get_dataframe
+
+    real_sample = Country('GhanaLSS', preload_panel_ids=False).sample(waves=['1991-92'])
+    real_hhids = set(real_sample.index.get_level_values('i').astype(str))
+    s0a_df = get_dataframe(str(GHANA_ROOT / '1991-92' / 'Data' / 'S0A.DTA'), convert_categoricals=False)
+    real_hhids |= set(audit.make_hhid(s0a_df).astype(str))
+    _, syn_sample = _synthetic_food_acquired()
+    syn_hhids = set(syn_sample.index.get_level_values('i').astype(str))
+    assert syn_hhids.isdisjoint(real_hhids)
 
 
 @pytest.mark.requires_s3
