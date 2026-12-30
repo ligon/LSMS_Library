@@ -6613,6 +6613,15 @@ The sack example passes the country's hold explicitly when calling
 =transformations.food_kg_factors=. Omitting =no_kg= reproduces the
 unguarded estimate.
 
+*Reference check (2026-12-29, GH #2033).*  The =u= table maps both
+=gramme= and =Gramme= to =Gramme=.  Both therefore miss the label-based
+price reference.  A spelling change alone cannot replace the #2029 hold.
+In =tests/test_gh2033_mass_references.py= the synthetic prices with =g=
+fail the dispersion check with 17 low and 52 high references.  With 5 low
+and 60 high, both deciles fall in the high group and the item estimate
+survives.  These are controls on the estimator.  Neither establishes what
+the two packages weigh or how the full survey would pass the check.
+
 ** Large quantities and optional valuations (GH #2028)
 
 The quantity screen flags implausible values in both waves. Among
