@@ -163,35 +163,35 @@ def _synthetic_panama_frame() -> tuple[pd.DataFrame, pd.Series, dict[str, str]]:
     """Synthetic 05alimentos-shaped frame exercising 999 provenance and c&d overlap."""
     rows = [
         # Row 0: single raw s11a6a == 999 gram purchase of Pastas De Tomate
-        {"hogar": 9001, "producto": 66, "s11a6a": 999.0, "s11a6b": 13, "s11a6c": 3.13,
+        {"hogar": 990101, "producto": 66, "s11a6a": 999.0, "s11a6b": 13, "s11a6c": 3.13,
          "s11a10a": np.nan, "s11a10b": np.nan, "s11a11a": np.nan, "s11a11b": np.nan, "s11a11c": np.nan, "s11a11d": np.nan},
         # Row 1-2: peers for Pastas De Tomate in grams
-        {"hogar": 9002, "producto": 66, "s11a6a": 400.0, "s11a6b": 13, "s11a6c": 1.60,
+        {"hogar": 990102, "producto": 66, "s11a6a": 400.0, "s11a6b": 13, "s11a6c": 1.60,
          "s11a10a": np.nan, "s11a10b": np.nan, "s11a11a": np.nan, "s11a11b": np.nan, "s11a11c": np.nan, "s11a11d": np.nan},
-        {"hogar": 9003, "producto": 66, "s11a6a": 1200.0, "s11a6b": 13, "s11a6c": 4.20,
+        {"hogar": 990103, "producto": 66, "s11a6a": 1200.0, "s11a6b": 13, "s11a6c": 4.20,
          "s11a10a": np.nan, "s11a10b": np.nan, "s11a11a": np.nan, "s11a11b": np.nan, "s11a11c": np.nan, "s11a11d": np.nan},
         # Row 3: value-only u='Value' row with s11a6c == 999 (Quantity = Expenditure = 999)
-        {"hogar": 9004, "producto": 70, "s11a6a": np.nan, "s11a6b": np.nan, "s11a6c": 999.0,
+        {"hogar": 990104, "producto": 70, "s11a6a": np.nan, "s11a6b": np.nan, "s11a6c": 999.0,
          "s11a10a": np.nan, "s11a10b": np.nan, "s11a11a": np.nan, "s11a11b": np.nan, "s11a11c": np.nan, "s11a11d": np.nan},
         # Row 4-5: two Otros productos (81, 82) for same household summing to 999 (500 + 499)
-        {"hogar": 9005, "producto": 81, "s11a6a": 500.0, "s11a6b": 13, "s11a6c": 1.00,
+        {"hogar": 990105, "producto": 81, "s11a6a": 500.0, "s11a6b": 13, "s11a6c": 1.00,
          "s11a10a": np.nan, "s11a10b": np.nan, "s11a11a": np.nan, "s11a11b": np.nan, "s11a11c": np.nan, "s11a11d": np.nan},
-        {"hogar": 9005, "producto": 82, "s11a6a": 499.0, "s11a6b": 13, "s11a6c": 1.00,
+        {"hogar": 990105, "producto": 82, "s11a6a": 499.0, "s11a6b": 13, "s11a6c": 1.00,
          "s11a10a": np.nan, "s11a10b": np.nan, "s11a11a": np.nan, "s11a11b": np.nan, "s11a11c": np.nan, "s11a11d": np.nan},
         # Row 6: >= 99999 sentinel on s11a6c (blanked out)
-        {"hogar": 9006, "producto": 66, "s11a6a": 250.0, "s11a6b": 13, "s11a6c": 99999.99,
+        {"hogar": 990106, "producto": 66, "s11a6a": 250.0, "s11a6b": 13, "s11a6c": 99999.99,
          "s11a10a": np.nan, "s11a10b": np.nan, "s11a11a": np.nan, "s11a11b": np.nan, "s11a11c": np.nan, "s11a11d": np.nan},
         # Row 7: non-purchased with BOTH s11a11c==1 and s11a11d==1 (doubled in 'other'!)
-        {"hogar": 9007, "producto": 58, "s11a6a": np.nan, "s11a6b": np.nan, "s11a6c": np.nan,
+        {"hogar": 990107, "producto": 58, "s11a6a": np.nan, "s11a6b": np.nan, "s11a6c": np.nan,
          "s11a10a": 10.0, "s11a10b": 39, "s11a11a": 2, "s11a11b": 2, "s11a11c": 1, "s11a11d": 1},
         # Row 8: non-purchased with b==1, c==1, d==1 (both cross-source AND doubled in 'other'!)
-        {"hogar": 9008, "producto": 49, "s11a6a": np.nan, "s11a6b": np.nan, "s11a6c": np.nan,
+        {"hogar": 990108, "producto": 49, "s11a6a": np.nan, "s11a6b": np.nan, "s11a6c": np.nan,
          "s11a10a": 5.0, "s11a10b": 20, "s11a11a": 2, "s11a11b": 1, "s11a11c": 1, "s11a11d": 1},
         # Row 9: non-purchased with a==1 and b==1 (cross-source multi-flag, NOT double-'other')
-        {"hogar": 9009, "producto": 58, "s11a6a": np.nan, "s11a6b": np.nan, "s11a6c": np.nan,
+        {"hogar": 990109, "producto": 58, "s11a6a": np.nan, "s11a6b": np.nan, "s11a6c": np.nan,
          "s11a10a": 4.0, "s11a10b": 39, "s11a11a": 1, "s11a11b": 1, "s11a11c": 2, "s11a11d": 2},
         # Row 10: c==1 & d==1 with s11a10a == 0 (excluded from obtained)
-        {"hogar": 9010, "producto": 58, "s11a6a": np.nan, "s11a6b": np.nan, "s11a6c": np.nan,
+        {"hogar": 990110, "producto": 58, "s11a6a": np.nan, "s11a6b": np.nan, "s11a6c": np.nan,
          "s11a10a": 0.0, "s11a10b": np.nan, "s11a11a": 1, "s11a11b": 2, "s11a11c": 1, "s11a11d": 1},
     ]
     prod_text_map = {
@@ -266,17 +266,17 @@ def test_synthetic_panama_validation_errors():
 def test_synthetic_south_africa_negative_and_zero_reconciliation():
     raw_m2 = pd.DataFrame(
         [
-            {"hhid": 5001, "dura_c": 2, "dura_n": -4},
-            {"hhid": 5002, "dura_c": 5, "dura_n": -3},
-            {"hhid": 5003, "dura_c": 2, "dura_n": 0},
-            {"hhid": 5004, "dura_c": 3, "dura_n": 1},
-            {"hhid": 5005, "dura_c": 3, "dura_n": 2},
+            {"hhid": 990001, "dura_c": 2, "dura_n": -4},
+            {"hhid": 990002, "dura_c": 5, "dura_n": -3},
+            {"hhid": 990003, "dura_c": 2, "dura_n": 0},
+            {"hhid": 990004, "dura_c": 3, "dura_n": 1},
+            {"hhid": 990005, "dura_c": 3, "dura_n": 2},
             # Duplicate (hhid, dura_c) pair + orphan hhid not in strata
-            {"hhid": 5005, "dura_c": 3, "dura_n": 1},
-            {"hhid": 9999, "dura_c": 4, "dura_n": -1},
+            {"hhid": 990005, "dura_c": 3, "dura_n": 1},
+            {"hhid": 990099, "dura_c": 4, "dura_n": -1},
         ]
     )
-    strata = pd.DataFrame({"hhid": [5001, 5002, 5003, 5004, 5005]})
+    strata = pd.DataFrame({"hhid": [990001, 990002, 990003, 990004, 990005]})
     decoded_m2 = raw_m2.copy()
     decoded_m2.loc[decoded_m2["dura_n"].isin([-4, -3]), "dura_n"] = np.nan
     served = pd.DataFrame({"Quantity": [0.0, 1.0, 2.0, 1.0, -1.0]})
@@ -315,11 +315,11 @@ def test_synthetic_south_africa_negative_and_zero_reconciliation():
 
 def test_synthetic_south_africa_validation_errors():
     with pytest.raises(ValueError, match="raw_m2 missing"):
-        audit.reconcile_south_africa_dura_n_frame(pd.DataFrame({"hhid": [1]}))
+        audit.reconcile_south_africa_dura_n_frame(pd.DataFrame({"hhid": [990001]}))
     with pytest.raises(ValueError, match="strata missing"):
         audit.reconcile_south_africa_dura_n_frame(
-            pd.DataFrame({"hhid": [1], "dura_c": [2], "dura_n": [1]}),
-            strata=pd.DataFrame({"other": [1]}),
+            pd.DataFrame({"hhid": [990001], "dura_c": [2], "dura_n": [1]}),
+            strata=pd.DataFrame({"other": [990001]}),
         )
 
 
@@ -614,3 +614,20 @@ def test_held_south_africa_1993_m2_nfs4_dura_n_reconciliation_pins():
     assert int(comp.loc[("M2_NFS4.dta", "dura_n"), "n_minus_4"]) == 8
     assert int(comp.loc[("M2_NFS4.dta", "dura_n"), "n_minus_3"]) == 1
     assert int(comp.loc[("M2_NFS4.dta", "dura_n"), "n_minus_1"]) == 0
+
+
+@pytest.mark.requires_s3
+def test_synthetic_household_ids_disjoint_from_held_samples():
+    """Guard that synthetic test IDs do not collide with any real sample() household ID."""
+    syn_ids = {
+        *(f"100-1-{k}" for k in range(1, 6)),
+        "999-999-1",
+        *(str(k) for k in range(990001, 990006)),
+        "990099",
+        *(str(k) for k in range(990101, 990111)),
+    }
+    for country_name in ("Guyana", "Panama", "South Africa"):
+        real_ids = set(
+            lsms_library.Country(country_name).sample().index.get_level_values("i").astype(str)
+        )
+        assert syn_ids.isdisjoint(real_ids), f"Collision in {country_name}: {syn_ids & real_ids}"
