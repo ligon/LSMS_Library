@@ -609,6 +609,52 @@ no ~v~ declared) which matches sample at 0% orphans.
 
 Tracked in GitHub issue #340.
 
+** 2002-2012 ~household_roster~ grandchild vs. niece/nephew coding (GH #2384)
+
+Every Albania wave (2002-2012) carries separate survey codes for =Grandchild=
+and =Niece/Nephew=, and =Country("Albania").household_roster()= serves both as
+filed (=Grandchild= -> =Generation=-2, Distance=0, Affinity=consanguineal=;
+=Niece/Nephew= -> =Generation=-1, Distance=1, Affinity=consanguineal=).
+In Albanian, however, *nip* covers both grandson and nephew and *mbesë* covers
+both granddaughter and niece.  Across the series, a large share of people coded
+=Niece/Nephew= are actually grandchildren of the household head:
+
+| Wave | Coded Grandchild | Coded Niece/Nephew | Niece/Nephew w/ child or child-in-law parent | Niece/Nephew w/ sibling or sibling-in-law parent | Niece/Nephew w/ other or no in-HH parent | Niece/Nephew age gap > 45 yr |
+|------+------------------+--------------------+----------------------------------------------+--------------------------------------------------+------------------------------------------+------------------------------|
+| 2002 |              919 |                217 | n/a (no parent IDs in =hhroster_cl.dta=)     | n/a                                              | n/a                                      |                          186 |
+| 2003 |              497 |                 26 |                                            9 |                                               14 |                                        3 |                            9 |
+| 2004 |              504 |                 23 |                                            7 |                                               11 |                                        5 |                            8 |
+| 2005 |              973 |                 66 |                                           23 |                                               34 |                                        9 |                           31 |
+| 2008 |              732 |                138 |                                          109 |                                               22 |                                        7 |                          119 |
+| 2012 |              784 |                451 |                                          405 |                                               20 |                                       26 |                          412 |
+
+Parent-link classification rule: a =Niece/Nephew= row is counted under "child
+or child-in-law parent" when at least one in-household parent line number
+(=B1_Q22=/=B1_Q24= in 2003, =m1_q21=/=m1_q23= in 2004, =m1a_q12=/=m1a_q18= in
+2005-2012) points to the head's child or child-in-law AND neither in-household
+parent points to the head's sibling or sibling-in-law.
+
+- *2005 sibling-plus-child-in-law nuance.*  Four 2005 =Niece/Nephew= rows list
+  a father coded =Sister/brother= and a mother coded =Son/daughter in-law=
+  (likely Albanian *nuse*, covering both daughter-in-law and sister-in-law).
+  They are genuine nieces/nephews (counted under sibling/sibling-in-law parent,
+  34 total), leaving 23 of 66 with child/child-in-law parents (23 + 109 + 405 =
+  537 across 2005/2008/2012; 553 across all five parent-linked waves 2003-2012).
+- *2002 corroboration via 2002-2004 panel tracking.*  =2002/Data/hhroster_cl.dta=
+  omits parent line numbers, but 186 of 217 (85.7%) =Niece / Nephew= rows are
+  more than 45 years younger than the head (compared with 890 of 919, 96.8%,
+  among coded =Grandchild=).  Tracking confirmed individuals (matching
+  =(psu, hh, line)=, sex, and birth year within 1 year) from 2002 into 2003
+  recovers 72 people coded =Niece / Nephew= in 2002: 55 (76.4%) are recoded
+  =grandchild= in 2003 (54 under the same household head, 54 with a child or
+  child-in-law parent in 2003, 53 with 2002 age gap > 45 yr), and 50 remain
+  =grandchild= in 2004.
+
+Analysts computing generational composition or grandchild counts in Albania
+should treat the served =Niece/Nephew= code with caution (especially in 2002,
+2008, and 2012).  Whether to also serve derived =Grandchild= values for the
+parent-linked rows remains an open maintainer decision (GH #2384).
+
 * cluster_features: cluster grain, and why 2004 needed a semantic fix (GH #323)
 
 ~cluster_features~ is CLUSTER grain -- index ~(t, v)~ -- but every Albania wave's
@@ -710,6 +756,51 @@ a 2005 stratum can also have similar names, such as TIRANE and Tirana.
 =Rural= is missing on all 449 rows in 2003 and 448 in 2004. The
 roster and cover files used here supply no settlement classification
 for those waves. A lookup by 2002 PSU gives only the earlier type.
+
+** Instrument check for 2003 and 2004 =Rural= (2026-12-29, GH #2631)
+
+Whether the 2003 (Wave 2 Panel, WB catalog 87) and 2004 (Wave 3 Panel, WB
+catalog 88) panel forms recorded a current-location urban/rural classification
+remains *unconfirmed* from repository-held documentation.  Both waves therefore
+remain without =status:= / =evidence:= in =_/absent_columns.yml= so Site B
+(=NullReadWarning= / strict =NullReadError=) stays active.
+
+- *2003 (catalog 87).* =2003/Documentation/ddi-documentation-english_microdata-87.pdf=
+  (PDF p. 10, "Related Materials > Questionnaires") lists two household
+  questionnaire PDFs: =alb03q1.pdf= ("Albania Panel Survey - Wave 2 - 2003") and
+  =alb03q2.pdf= ("LSMS 2003: Other Modules Household Questionnaire").  Only
+  =alb03q2.pdf= (44 PDF pages, Modules 2-11 + roster flap + district/country
+  codes) is held in this repository; it starts at Module 2 and contains no
+  urban/rural settlement classification item (PDF p. 38 refers back to "the
+  Control Form, page 1").  In the held Stata files (=w2_hh_all.dta=,
+  =w2_ind_all.dta=, =w2_roster_all.dta=), cover variables jump from =B0_Q08=
+  ("address status") to =B0_Q14= ("municipality or comune", free text) and
+  =B0_Q15= ("city or village", free text), omitting =B0_Q09=-=B0_Q13=.  Without
+  =alb03q1.pdf=, =alb03bid.pdf=, and =VariableReconciliationLSMS_Panel_final.pdf=,
+  neither =not-asked= nor =asked-not-distributed= can be confirmed.
+- *2004 (catalog 88).* =2004/Documentation/ddi-documentation-english_microdata-88.pdf=
+  (PDF p. 11, "Related Materials > Questionnaires") likewise lists two
+  questionnaire PDFs: =alb04hhq1.pdf= ("Albania Panel Survey - Wave 3 - 2004")
+  and =alb04hhq2.pdf= ("LSMS 2004: Other Modules Household Questionnaire").  Only
+  =alb04hhq2.pdf= (44 PDF pages, printed pp. 5-47, Modules 2-13 + flap + code
+  table) is held in this repository; printed pp. 1-4 (Control Form / cover +
+  Module 1) live in the unheld =alb04hhq1.pdf=.  All 44 pages of
+  =alb04hhq2.pdf= were checked; the only two urban/rural strings are not
+  household settlement classifications:
+  - PDF p. 36 (printed p. 41, Module 10B "Social Capital", Q7): bracketed
+    interviewer wording guide =[RURAL: enough to pay for expenses for your
+    household for one week; URBAN: equal to about one week's wages]=.
+  - PDF p. 39 (printed p. 44, Module 12 "Social Assistance"): benefit source
+    lines =2 Urban Old-age pension= and =3 Rural Old-age pension=.
+  In held =w3_hh_basic.dta=, cover variables jump from =m0_q08= to =m0_q14= /
+  =m0_q15= / =m0_distr= / =m0_q16=, omitting =m0_q09=-=m0_q13=.  Without
+  =alb04hhq1.pdf=, =BasicInformationDocument_2004.pdf=, and
+  =Codebook_w3_hh_all.pdf=, neither =not-asked= nor =asked-not-distributed= can
+  be confirmed.
+- *No 2002-PSU backfill.*  Both DDIs confirm that moved panel households are
+  traced to new addresses, so looking up urban/rural from the 2002 PSU would
+  describe only the 2002 location.  All 449 (2003) and 448 (2004) cluster rows
+  and the required =Rural= column are preserved with missing values.
 
 * 2026-12-27 — The delivered stratum field in 2002–05 (GH #1577)
 

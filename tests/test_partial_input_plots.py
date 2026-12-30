@@ -194,7 +194,7 @@ def test_no_line_in_scope():
 
 
 def test_malawi_module_h_acquisitions_are_not_seed_lines():
-    """GH #1190: a reported_H_component row records an acquisition, not an application."""
+    """GH #1190 / #2449: a reported_H_component row records an acquisition, not an application."""
     plain = _seed_frame()
     rows = SEED_ROWS + [('2019', 'h1', 'p1', 'Seed', 'sorghum', 'Unknown', NAN),
                         ('2019', 'h5', 'p1', 'Seed', 'sorghum', 'Unknown', NAN)]
@@ -202,7 +202,10 @@ def test_malawi_module_h_acquisitions_are_not_seed_lines():
                     role=[pd.NA] * len(SEED_ROWS) + ['reported_H_component'] * 2)
     a, b = T.seed_kg(plain), T.seed_kg(with_h)
     pd.testing.assert_frame_equal(a, b, check_exact=True)
-    assert a.attrs == b.attrs
+    ra, rb = dict(a.attrs[SEED]), dict(b.attrs[SEED])
+    assert ra.pop('lines_acquisition_only') == 0
+    assert rb.pop('lines_acquisition_only') == 2
+    assert ra == rb
 
 
 def test_pooled_frame_keys_and_waves_by_country():

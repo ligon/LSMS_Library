@@ -466,6 +466,11 @@ Data Scheme:
     Applied:
       type: bool
       optional: true
+    # GH #2449: 'reported_s5_purchase' on section 5 Farm-level seed-purchase
+    # rows (from 2013-14; Quantity NA), NA on all plot-level rows.
+    Carrier_role:
+      type: str
+      optional: true
     materialize: make
 
   livestock:

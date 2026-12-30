@@ -1752,6 +1752,17 @@ def _input_labels(series):
 _GIFT_FIELDS = ('Received_as_gift', 'Quantity_received_as_gift',
                 'Unit_received_as_gift', 'Value_received_as_gift')
 
+#: ``Carrier_role`` of Mali EAC-I household-level acquisition rows (s2d in
+#: 2014-15, s7b in 2017-18; purchases and gifts beside plot-level s2c/s7d
+#: applications; GH #2214 / #2391 / #2449).  EHCVM 2018-19 and 2021-22 s16b
+#: Farm-level rows ARE the application module and carry no such role.
+S2D_ACQUISITION_ROLE = 'reported_s2d_acquisition'
+S7B_ACQUISITION_ROLE = 'reported_s7b_acquisition'
+_EACI_ACQUISITION_ROLE = {
+    '2014-15': S2D_ACQUISITION_ROLE,
+    '2017-18': S7B_ACQUISITION_ROLE,
+}
+
 
 def eaci_farm_gifts(farm, roster, wave, *, coded=False):
     """Join Q05/Q07 to the farm roster before the EAC-I row admission test.
@@ -1808,6 +1819,7 @@ def eaci_farm_gifts(farm, roster, wave, *, coded=False):
     out = farm.join(gifts, how='outer', validate='one_to_one')
     out['t'] = wave
     out['plot_id'] = FARM_LEVEL
+    out['Carrier_role'] = _EACI_ACQUISITION_ROLE[wave]
     out['_recorded_answer'] = (out['_recorded_answer'].astype('boolean').fillna(False)
                                | out.pop('_gift_detail').astype('boolean').fillna(False))
     return out.reset_index()
@@ -1914,6 +1926,10 @@ def plot_inputs_finalize(df):
     # application-quantity sentinel applies to a gift or its recorded value.
     if 'Received_as_gift' in df:
         out[list(_GIFT_FIELDS)] = g[list(_GIFT_FIELDS)].first()
+    # GH #2449: preserve explicit acquisition-only Carrier_role without treating
+    # it as content in has_content above (NA on all plot-level rows).
+    if 'Carrier_role' in df.columns:
+        out['Carrier_role'] = g['Carrier_role'].first().astype('string')
     # GH #1118 under the #1041 ruling: a retained record with no unit carries
     # the canonical sentinel, never NaN.  Filled AFTER the collapse so a blank
     # duplicate cannot displace a real unit via g['u'].first().  Measured on

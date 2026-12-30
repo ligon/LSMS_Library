@@ -9396,6 +9396,24 @@ def _plot_input_country_index(df):
 PARTIAL_INPUT_REASONS = ('refused_organic', 'no_share', 'missing_quantity',
                          'missing_unit', 'currency_unit', 'no_unit_factor')
 
+#: ``Carrier_role`` values marking household/farm-level acquisition-only rows
+#: (purchase or gift summary modules beside a survey's plot-level application
+#: module; GH #2449, ruling 2026-12-25).  When such a row carries no
+#: application ``Quantity`` (or is a Malawi Module H carrier, GH #1190), it is
+#: excluded from :func:`nitrogen_kg` label matching and from
+#: ``attrs['nitrogen_partial_plots']`` / ``attrs['seed_partial_plots']``, with
+#: its count reported separately.  Household-grain application modules (EHCVM
+#: ``s16b`` in Côte d'Ivoire and Mali 2018-19 / 2021-22) carry no such role and
+#: remain counted.
+_ACQUISITION_ONLY_CARRIER_ROLES = frozenset({
+    'reported_H_component',
+    'reported_F_purchase',
+    'reported_E_coupon_purchase',
+    'reported_s5_purchase',
+    'reported_s2d_acquisition',
+    'reported_s7b_acquisition',
+})
+
 
 def _json_key(key):
     """A plot key as a JSON-safe list of plain Python scalars."""
@@ -9403,7 +9421,8 @@ def _json_key(key):
     return [k.item() if isinstance(k, np.generic) else k for k in key]
 
 
-def _partial_plot_record(df, value, qty, *, share=None, tally=None):
+def _partial_plot_record(df, value, qty, *, share=None, tally=None,
+                         acquisition_only=0):
     """Count and name the plots whose plot-input total omits a line (ruling G11).
 
     REPORT ONLY: it reads what the transform already built and changes no
@@ -9412,6 +9431,11 @@ def _partial_plot_record(df, value, qty, *, share=None, tally=None):
     ``.dropna()``) and ``qty`` (the numeric ``Quantity``).  For
     :func:`nitrogen_kg`, ``share`` is each line's nitrogen share and ``tally``
     its label-match tally; for :func:`seed_kg` both are ``None``.
+    ``acquisition_only`` is the number of in-scope rows carrying an
+    acquisition-only :data:`_ACQUISITION_ONLY_CARRIER_ROLES` mark (and no
+    application quantity) that were excluded before building this record
+    (GH #2449); it is reported separately on ``lines_acquisition_only`` and
+    does not enter ``lines``.
 
     A line is IN SCOPE when the transform could count it: every seed line, or
     a fertilizer line -- one with a share, or an unmatched label that
@@ -9438,7 +9462,9 @@ def _partial_plot_record(df, value, qty, *, share=None, tally=None):
     level spelled ``plot_id``); ``lines`` (in scope), ``lines_used``,
     ``lines_nil`` (``not_applied``, ``zero_quantity`` and, for nitrogen,
     ``zero_share``), ``lines_omitted`` (per reason) and ``lines_unkeyed``,
-    which partition ``lines``; ``plots_served`` (the rows of the result),
+    which partition ``lines``; ``lines_acquisition_only`` (excluded
+    acquisition-only rows in scope for the transform, outside ``lines``);
+    ``plots_served`` (the rows of the result),
     ``plots_partial``, ``plots_none``, ``households_partial`` and
     ``households_none``;
     ``by_wave`` (those four counts and ``lines_omitted`` per ``t``, nested
@@ -9528,6 +9554,7 @@ def _partial_plot_record(df, value, qty, *, share=None, tally=None):
         'lines_nil': {k: int(v.sum()) for k, v in nil.items()},
         'lines_omitted': {k: int(v.sum()) for k, v in reasons.items()},
         'lines_unkeyed': int(unkeyed.sum()),
+        'lines_acquisition_only': int(acquisition_only),
         'plots_served': int(served.sum()),
         **counts(np.ones(len(plots), dtype=bool)),
     }
@@ -9624,10 +9651,13 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
         (label -> row count, descending), and ``refused_organic_rows`` /
         ``refused_organic_labels``, the organic subset of the unmatched
         labels (refused a share by policy, GH #867) -- all over the rows
-        label matching saw; and ``use_answer_rows``, the number of use-answer rows
-        skipped (always present, ``0`` where there are none), so
-        ``matched_rows + unmatched_rows + use_answer_rows`` is every input
-        row.
+        label matching saw; ``use_answer_rows``, the number of use-answer rows
+        skipped (always present, ``0`` where there are none); and
+        ``acquisition_only_rows``, the number of acquisition-only
+        ``Carrier_role`` rows skipped before label matching (always present,
+        ``0`` where there are none; GH #2449), so
+        ``matched_rows + unmatched_rows + use_answer_rows + acquisition_only_rows``
+        is every input row.
         ``attrs['nitrogen_assumed_share']`` is present ONLY when some row's
         share is an assumption about a mixed bucket rather than a product
         grade (:data:`_ASSUMED_NITROGEN_SHARES`; GH #1696): ``{label:
@@ -9716,11 +9746,43 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
     if 'Quantity' not in df.columns:
         raise ValueError("plot_inputs must have a 'Quantity' column")
 
-    # Malawi H components report acquisition, not application (GH #1190).
-    # Exclude only this explicit role before matching/counting input labels;
-    # role-absent and every other role retain their previous behavior.
+    # Acquisition-only Farm-level summary rows (Malawi Modules H/F/E, Ethiopia
+    # §5 seed purchases, Mali EAC-I s2d/s7b; GH #1190 / #2449) report
+    # acquisitions rather than applications.  Malawi's ``reported_H_component``
+    # is excluded unconditionally (GH #1190); every other explicit acquisition
+    # role is excluded only when ``Quantity`` is NA so no row with a reported
+    # application quantity can be dropped.  Household-grain application modules
+    # (EHCVM s16b) carry no such role and remain in scope.
+    acq_excluded = 0
+    acq_in_scope = 0
     if 'Carrier_role' in df.columns:
-        df = df.loc[~df['Carrier_role'].eq('reported_H_component').fillna(False)]
+        role = df['Carrier_role']
+        is_h = role.eq('reported_H_component').fillna(False).to_numpy(dtype=bool)
+        is_acq = role.isin(_ACQUISITION_ONLY_CARRIER_ROLES).fillna(False).to_numpy(dtype=bool)
+        no_qty = pd.to_numeric(df['Quantity'], errors='coerce').isna().to_numpy(dtype=bool)
+        drop_acq = is_h | (is_acq & no_qty)
+        acq_excluded = int(drop_acq.sum())
+        if acq_excluded:
+            acq_df = df.loc[drop_acq]
+            if 'input' in (acq_df.index.names or []):
+                acq_inp = acq_df.index.get_level_values('input').astype(str)
+            elif 'input' in acq_df.columns:
+                acq_inp = acq_df['input'].astype(str)
+            else:
+                acq_inp = None
+            if acq_inp is not None:
+                acq_ans = acq_inp.map(is_use_answer_label).to_numpy(dtype=bool)
+                acq_inp = acq_inp[~acq_ans]
+                if len(acq_inp):
+                    acq_share, acq_tally = _nitrogen_shares(acq_inp, content)
+                    acq_in_scope = int(
+                        acq_share.notna().sum()
+                        + acq_tally['refused_organic_rows']
+                        + sum(cnt for k, cnt in acq_tally['unmatched_labels'].items()
+                              if k not in acq_tally['refused_organic_labels']
+                              and any(h in k.lower() for h in _FERTILIZER_LABEL_HINTS))
+                    )
+            df = df.loc[~drop_acq]
 
     # ``input`` is an index level in the canonical grain.
     if 'input' in (df.index.names or []):
@@ -9741,9 +9803,10 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
     # lives in _normalise_input_label, where the three candidate spellings
     # are documented together.
     n_share, _match_tally = _nitrogen_shares(inp, content)
-    # The skipped use answers are counted, not hidden: the partition is
-    # matched + unmatched + use_answer.
+    # The skipped use answers and acquisition-only rows are counted, not hidden:
+    # the partition is matched + unmatched + use_answer + acquisition_only.
     _match_tally['use_answer_rows'] = int(answer.sum())
+    _match_tally['acquisition_only_rows'] = acq_excluded
     n_share.index = df.index
 
     if 'u' not in (df.index.names or []) and 'u' not in df.columns:
@@ -9775,9 +9838,10 @@ def nitrogen_kg(plot_inputs, *, nitrogen_content=None, volume_as_mass=True,
     # its input has them: every other result keeps exactly its attrs.
     if assumed:
         res.attrs['nitrogen_assumed_share'] = assumed
-    # Ruling G11 (2026-12-20): name the plots whose total omits a line.
+    # Ruling G11 (2026-12-20) + GH #2449: name the plots whose total omits a line.
     res.attrs['nitrogen_partial_plots'] = _partial_plot_record(
-        df, line_n_kg, qty, share=n_share, tally=_match_tally)
+        df, line_n_kg, qty, share=n_share, tally=_match_tally,
+        acquisition_only=acq_in_scope)
     _warn_nitrogen_coverage(_match_tally,
                             float(res['Nitrogen_kg'].sum()) if len(res) else 0.0,
                             len(res), row_conversion=(n_share, mass_kg))
@@ -9815,7 +9879,8 @@ def seed_kg(plot_inputs, *, seed_label='Seed', volume_as_mass=True, unit_kg=None
         does not add an axis.  ``attrs['seed_partial_plots']`` (always
         present) counts and names the plots whose total omits a seed line
         with no kilograms, as ``attrs['nitrogen_partial_plots']`` does for
-        :func:`nitrogen_kg`. Uganda carries each crop's seed-use answer
+        :func:`nitrogen_kg` (with excluded acquisition-only ``Carrier_role``
+        seed rows reported separately on ``lines_acquisition_only``, GH #2449). Uganda carries each crop's seed-use answer
         in ``Applied`` from 2011-12 through 2019-20 (GH #2252). Of 35,871
         lines without a quantity, 35,075 report No and count as nil.
         A line with a quantity that converts still contributes to
@@ -9858,18 +9923,22 @@ def seed_kg(plot_inputs, *, seed_label='Seed', volume_as_mass=True, unit_kg=None
                 if n is not None and n in out.index.names]
     res = out.groupby(group_by).sum()
     res = _canonicalise_plot_level(res, plot_level)
-    # Ruling G11 (2026-12-20): name the plots whose total omits a seed line.
-    # A Malawi Module H acquisition record (``reported_H_component``,
-    # GH #1190) is not an application, so one with no kilograms is not an
-    # omitted line.  None carries a ``Quantity`` today (all 61,287 Malawi H
-    # seed rows, PR #2223 review); one that did would enter the total above,
-    # so it is then a used line, and ``plots_served`` stays the rows served.
+    # Ruling G11 (2026-12-20) + GH #2449: name the plots whose total omits a
+    # seed line.  An acquisition-only ``Carrier_role`` record (Malawi Modules
+    # H/E, Ethiopia §5 Farm-level seed purchases; ``_ACQUISITION_ONLY_CARRIER_ROLES``)
+    # is not an application, so one with no ``Quantity`` is excluded from the
+    # partial-plot note and counted separately on ``lines_acquisition_only``.
+    # Any row that carries a reported ``Quantity`` stays in scope (and if its
+    # unit converts, enters the total above and counts as a used line).
+    acq_excluded = 0
     lines = np.ones(len(seed), dtype=bool)
     if 'Carrier_role' in seed.columns:
-        lines = (~seed['Carrier_role'].eq('reported_H_component').fillna(False)
-                 ).to_numpy(dtype=bool) | kg.notna().to_numpy(dtype=bool)
+        is_acq = seed['Carrier_role'].isin(_ACQUISITION_ONLY_CARRIER_ROLES).fillna(False).to_numpy(dtype=bool)
+        drop_acq = is_acq & qty.isna().to_numpy(dtype=bool)
+        acq_excluded = int(drop_acq.sum())
+        lines = ~drop_acq
     res.attrs['seed_partial_plots'] = _partial_plot_record(
-        seed[lines], kg[lines], qty[lines])
+        seed[lines], kg[lines], qty[lines], acquisition_only=acq_excluded)
     return res
 
 

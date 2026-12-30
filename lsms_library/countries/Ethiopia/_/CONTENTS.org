@@ -1720,8 +1720,17 @@ plots, or no plot row) it is served once, on one row per household and crop with
   it without a payment.
 - 2011-12 has no such row.  Its form says to list each seed once, but the file has one line per field,
   and the payment differs between fields for 576 of the 725 holder-crops bought for two or more.
-- =seed_kg=, =nitrogen_kg= and =fertilizer_rate= are unchanged.  =attrs['seed_partial_plots']= counts
-  each =Farm-level= row as a plot with no seed quantity (3,834 lines).
+- =seed_kg=, =nitrogen_kg= and =fertilizer_rate= are unchanged.  Until GH #2449
+  (2026-12-29), =attrs['seed_partial_plots']= counted each =Farm-level= row as a plot with no seed
+  quantity (3,834 lines, inflating =plots_none= to 27,794 and =households_none= to 7,764).  Each
+  =Farm-level= section 5 row now carries =Carrier_role = 'reported_s5_purchase'=
+  (=ethiopia.SEED_PURCHASE_ROLE=, declared optional in =_/data_scheme.yml=; NA on all plot rows),
+  so =seed_kg= excludes those 3,834 rows from =seed_partial_plots= (=plots_none= 24,997,
+  =households_none= 6,346, =lines_omitted['missing_quantity']= 40,480) and reports them separately
+  on =lines_acquisition_only = 3,834=.  =nitrogen_kg= excludes them from =nitrogen_input_match=
+  (=unmatched_rows= 150,929 -> 147,095, =acquisition_only_rows = 3,834=), while
+  =nitrogen_partial_plots= keeps the plot-level =Other Inorganic Fertilizer= rows (=plots_none =
+  24,427=, =lines_acquisition_only = 0=).
 
 | Wave    | On a plot row: rows with a payment |    Birr | On a =Farm-level= row |    Birr | =Farm-level= rows |
 |---------+------------------------------------+---------+-----------------------+---------+-------------------|
