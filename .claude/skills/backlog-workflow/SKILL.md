@@ -108,6 +108,25 @@ them.**
 - **Not every issue is a bug.** Triage honestly — a large share classify as
   by-design / already-fixed / enhancement. The win is often *closing* and
   *reconciling*, not patching.
+- **Pre-screen L1 DVC blobs before offline compute-node dispatch.** Offline pool
+  workers (`LSMS_SKIP_AUTH=1`, no S3) cannot pull uncached `.dvc` inputs. Before
+  queueing a data-touching issue, resolve every referenced `.dvc` `md5` against
+  `~/.local/share/lsms_library/dvc-cache/{md5[:2]}/{md5[2:]}` and project only
+  those verified blobs read-only; defer issues with missing L1 blobs instead of
+  burning a worker slot.
+- **Build once per private `$LSMS_DATA_DIR`, simulate in memory.** An isolated
+  worker starts with an empty private `$LSMS_DATA_DIR`: the first multi-wave
+  call (e.g., 7-wave `GhanaLSS` `food_acquired`, ~5–6 min) populates L2 parquets
+  inside that private root so repeat reads take `<1s`. Briefs for multi-option
+  audits (such as `food_kg_factors(..., no_kg=...)` comparisons) must forbid
+  wiping `$LSMS_DATA_DIR` or passing `LSMS_NO_CACHE=1` across ad-hoc probes and
+  pytest, and instruct the worker to pass one cached DataFrame across options.
+- **Avoid hot `{Country}/_/CONTENTS.org` merge serialization during parallel
+  waves.** Read `_/CONTENTS.org` first on every country task, but when several
+  in-flight PRs target the same country, write proposed `CONTENTS.org` additions
+  to `$SUCODER_DISPATCH_EVIDENCE_DIR/contents_addition.org` (and mark the PR
+  `Addresses #N` with an explicit doc residual when `#N` requires `CONTENTS.org`
+  text) so parallel code/diagnostic PRs remain conflict-free.
 
 ## Running a multi-country sweep on Savio
 The reviewed operational recipe is in [savio-sweep.md](savio-sweep.md), with
