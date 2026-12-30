@@ -6930,6 +6930,25 @@ price one cut at the other's price.  This country's =u= table keeps the four mea
 =tests/test_food_audit_last_purchase.py=; the cross-country table is in Burkina Faso's
 =CONTENTS.org= (2026-12-17).
 
+** Physical checks, cut preservation & NSU offal weights (2026-12-29, GH #2132)
+
+Niger has 0 opposing bone-in/boneless switches in 2018-19 and 2 in 2021-22
+(1 both-heaps =Viande de bœuf= 141 Petit vs 104 Petit, which passes #1452
+physical checks — ordered sizes, no =several_scales= — and 0 valued by #876).
+Because =Niger/_/categorical_mapping.org:96-99,157-160= preserves all four
+cut labels (=Avec os au Kg=, =Sans os au Kg=, =Avec os au tas (<Size>)=,
+=Sans os au tas (<Size>)=), Niger avoids downstream =Tas=/=Kg= cross-cut
+pooling: =median_price= and =purchase_gap_median= preserve distinct imputed
+prices (e.g. 2018-19 =Avec os au Kg= 2,400 vs =Sans os au Kg= 3,000 FCFA/kg;
+2021-22 =Avec os au tas (Petit)= 500 vs =Sans os au tas (Petit)= 750 FCFA).
+Note one #1452 interaction of preserving =Avec os au Kg= / =Sans os au Kg=
+outside =_EXACT_METRIC_LABELS=: those rows read =ehcvm_nsu_ner2021.dta=
+(=survey_kg=) rather than =metric= (1.0 kg); beef/camel NSU weights are
+1,000 g, while product 31 (=Abats et tripes=) weighs 853.5 g (103) and
+852.8 g (140).  Audited read-only by
+=lsms_library/_ehcvm_meat_unit_cut_audit.py= and pinned by
+=tests/test_gh2132_ehcvm_meat_unit_cuts.py=; no served value changed.
+
 * 2026-12-20 -- =plot_features= for the ECVMA visits alone is the declared empty frame (GH #1944)
 
 /Superseded 2026-12-21 by GH #2187 (next section): both ECVMA visits now have a
