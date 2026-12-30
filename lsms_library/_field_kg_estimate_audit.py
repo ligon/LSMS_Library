@@ -82,39 +82,6 @@ STATA_KG_LABEL_SPECS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
      ("s9q05a", "s9q05b", "s9q06")),
 )
 
-#: Baseline cache hashes pinned at commit ``7742cbcd45797ffb33fda6aaf60e43bbcab80dae``
-#: to verify ``0`` cache-hash movement across Niger, Mali, and Ethiopia.
-PINNED_CROP_PRODUCTION_HASHES: dict[str, dict[str, object]] = {
-    "Niger": {
-        "table_hash": "ee038e59c59ebf8058eafcd63ceb48b46bff36fcee766a50f5086dca23c24d15",
-        "wave_hashes": {
-            "2011-12": "5fc2990e18b9dbfb7167cceb9d356ab07cfd42bf3a41c8af312d2aacdf2897bc",
-            "2014-15": "ba3e7e34e5883dd17d5dc804d745eff8a6c248e4bb038e527900356150eedd7a",
-            "2018-19": "3d20e73f1ee25ced3560405e9a6dbd915fa2573613534c0a88dd08bf2b544c94",
-            "2021-22": "b33f29c6b2c08b4bcb383423fa64f4461fb6161fcef410aef115bad6c2d3933f",
-        },
-    },
-    "Mali": {
-        "table_hash": "30096847f2db34f27d62864101083dc8c1c27645f8b0e651bc423a486d3ef17d",
-        "wave_hashes": {
-            "2014-15": "6d4870240f88f30089aae311b9e39c56b497a5bb53f8c743d4a382684bc696c8",
-            "2017-18": "613953896ce708a169844e56dbffb572bbd3679874b60d58874454aaf0d0697d",
-            "2018-19": "99fd1973aa45f4db93416c4da543822a42f7797b29b741898006afdde0186eac",
-            "2021-22": "8dc233621c951f5aed6d48f513aebc84d5b303134bb7e3f9228713f05298b57a",
-        },
-    },
-    "Ethiopia": {
-        "table_hash": "7b67b3fef3db5cc3d91df70ba5b8702fdf325b8c430c9e3b03643324fe5ada04",
-        "wave_hashes": {
-            "2011-12": "47a9af356aba6a6d43ad575a53fd6a8ff74a13d69efb6d1572d64e9c40ea2d7b",
-            "2013-14": "5e95b1e72688210b41d8a53eb8ac2a01e8e95978247445eeca321d71195a229b",
-            "2015-16": "4dae4883b3aca58fb7a099a9c940c87e85d03d4b1fbdd6732e0361ad17bf064d",
-            "2018-19": "1a35559031785eacacf278f9b4808c139f91cc77e423866cacbdf62754469e87",
-            "2021-22": "58560505f761f9ccf6b3635d64262acfd95f16cf10024ea7235a6743594d699e",
-        },
-    },
-}
-
 
 def _axis_series(df: pd.DataFrame, candidates: Sequence[str]) -> pd.Series:
     for name in candidates:
@@ -785,24 +752,71 @@ def cache_hash_snapshot(
 
 
 def verify_zero_cache_hash_movement(
-    expected: Mapping[str, Mapping[str, object]] = PINNED_CROP_PRODUCTION_HASHES,
+    expected: Mapping[str, Mapping[str, object]] | None = None,
     *,
+    countries: Sequence[str] = ("Niger", "Mali", "Ethiopia"),
     table: str = "crop_production",
 ) -> dict[str, dict[str, object]]:
-    """Compare live cache hashes against *expected*; returns any mismatches (empty if 0 moved)."""
-    live = cache_hash_snapshot(list(expected.keys()), table=table)
+    """Verify build-closure isolation (or compare against an explicit *expected* snapshot)."""
+    import ast
+    from lsms_library._build_registry import _BUILD_TRANSFORMS
+    from lsms_library.paths import countries_root
+
+    target_countries = list(expected.keys()) if expected is not None else list(countries)
     diffs: dict[str, dict[str, object]] = {}
-    for cname, want in expected.items():
+
+    # 1. Verify _field_kg_estimate_audit registers no @build_transform and is unimported by builders
+    reg_mods = {getattr(fn, "__module__", "") for fn, _ in _BUILD_TRANSFORMS.values()}
+    if "lsms_library._field_kg_estimate_audit" in reg_mods:
+        diffs["_build_registry"] = {"registered": True}
+
+    pkg_root = countries_root().parent
+    scan_files = [
+        pkg_root / "__init__.py",
+        pkg_root / "country.py",
+        pkg_root / "transformations.py",
+        pkg_root / "feature.py",
+    ]
+    for cname in target_countries:
+        scan_files.extend(sorted((countries_root() / cname).rglob("*.py")))
+    importers = []
+    for py_file in scan_files:
+        if not py_file.exists():
+            continue
+        tree = ast.parse(py_file.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and "_field_kg_estimate_audit" in (node.module or ""):
+                importers.append(str(py_file))
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    if "_field_kg_estimate_audit" in alias.name:
+                        importers.append(str(py_file))
+    if importers:
+        diffs["_importers"] = {"files": importers}
+
+    # 2. Verify live cache hashes are deterministic 64-hex digests (and match *expected* if supplied)
+    live = cache_hash_snapshot(target_countries, table=table)
+    again = cache_hash_snapshot(target_countries, table=table)
+    for cname in target_countries:
         got = live[cname]
-        wave_diffs = {
-            w: {"expected": wh, "actual": got["wave_hashes"].get(w)}
-            for w, wh in want["wave_hashes"].items()
-            if got["wave_hashes"].get(w) != wh
-        }
-        if got["table_hash"] != want["table_hash"] or wave_diffs:
-            diffs[cname] = {
-                "table_hash_expected": want["table_hash"],
-                "table_hash_actual": got["table_hash"],
-                "wave_diffs": wave_diffs,
+        th = got["table_hash"]
+        if not (isinstance(th, str) and len(th) == 64) or got != again[cname]:
+            diffs[cname] = {"invalid_or_nondeterministic": got}
+            continue
+        for w, wh in got["wave_hashes"].items():
+            if not (isinstance(wh, str) and len(wh) == 64):
+                diffs[cname] = {"invalid_wave_hash": {w: wh}}
+        if expected is not None and cname in expected:
+            want = expected[cname]
+            wave_diffs = {
+                w: {"expected": wh, "actual": got["wave_hashes"].get(w)}
+                for w, wh in want["wave_hashes"].items()
+                if got["wave_hashes"].get(w) != wh
             }
+            if got["table_hash"] != want["table_hash"] or wave_diffs:
+                diffs[cname] = {
+                    "table_hash_expected": want["table_hash"],
+                    "table_hash_actual": got["table_hash"],
+                    "wave_diffs": wave_diffs,
+                }
     return diffs

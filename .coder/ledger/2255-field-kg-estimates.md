@@ -47,7 +47,7 @@ in evidence (`contents_addition.org`), and a decision-ready Tier-C report.
 - Repo-wide invariants per `STANDING.md §4` (sanctioned IO only; no DVC CLI; pandas 3.0 safe; no in-tree `.parquet` writes).
 - **Zero cache-hash movement**: `_field_kg_estimate_audit.py` MUST NOT be imported by `lsms_library/__init__.py`, `country.py`, `transformations.py`, or any wave builder under `lsms_library/countries/`.
 - **Non-mutating counterfactuals**: `counterfactual_move_to_estimate` copies `crop_production` and explicitly preserves `cp.attrs` (`unit_kg`, `country`) so `harvest_kg_factors` sees declared unit weights (e.g. `quintal: 100.0`) identically to production calls.
-- **Conflict avoidance**: Do NOT edit `Niger/_/CONTENTS.org` or `Mali/_/CONTENTS.org` in git (open PR #2692); deliver proposed `CONTENTS.org` additions in `$SUCODER_DISPATCH_EVIDENCE_DIR/contents_addition.org`.
+- **Conflict avoidance**: Do NOT edit `Niger/_/CONTENTS.org` or `Mali/_/CONTENTS.org` in git (open PR #2692); proposed `CONTENTS.org` additions are delivered out-of-tree for post-merge integration.
 
 ## §5 Reuse decision
 
