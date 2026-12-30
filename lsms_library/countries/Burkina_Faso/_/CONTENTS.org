@@ -7192,3 +7192,166 @@ None admits a joint spread test. Combining those three pairs reduced
 default validation coverage by 17 household-periods. The selected
 names retain all 24 literal harvest matches. See the seven names and
 the study design in [[file:../../../../docs/guide/isa-food-aggregate.md][the ISA food guide]].
+
+* 2026-12-29 -- Out-of-sample & R32 valuation audit of EHCVM harvest containers (GH #1976)
+
+*Status: Tier-C ruling pending; NO served value and NO cache hash moved.*
+After GH #1963 converted unit code 3 (=Plat yorouba=), three named local containers remain
+unconverted (=none= on the default =harvest_kg= ladder) in =2018-19= and =2021-22=
+=crop_production=: =Sac gros= (code 6: 7,464 / 1,424 unconverted positive harvest rows),
+=Sac moyen= (code 5: 1,718 / 258), and =Tine= (code 4: 653 / 162); =Autres (à préciser)=
+(code 7) is out of scope.  This section records the pre-stated empirical tests requested by
+GH #1976 (=lsms_library/_burkina_harvest_container_audit.py=, unimported by any runtime
+builder; ledger =.coder/ledger/1976-burkina-harvest-containers.md=).
+
+*Note on harvest-state variables.*  =s16cq09= in both EHCVM waves is seed variety
+(=1 Locales=, =2 Améliorées=), not crop physical state.  Crop physical state ("Etat du
+produit", folded by =harmonize_crop_condition_ehcvm1=: 1 =Epis= / 4 =Non-décortiqué= ->
+=unshelled=, 2 =Grain= / 3 =Décortiqué= -> =shelled=, 5 =Non concerné= ->
+=shell_not_applicable=) is recorded in =s16cq12c= (harvest) and =s16cq16c= (sold) in
+=2018-19=, and in =s16cq16d= (harvest-to-date) and =s16dq05d= (sold) in =2021-22= (=Panel=
+and =Cross_Section=).
+
+** 2014 EMC =Y09C= calibration audit (in-sample)
+
+On the 31,875 EMC crop lines (=emc2014_agri_caracteristiques_cultures.dta=, positive =Y09A=
+and positive =Y09C=), separating genuine per-unit weights from line-total entries
+(=Y09A != 1= with =Y09C == Y09A x nominal=, total-like =Y09C > 1.5 x nominal= with
+=Y09C / Y09A= in =[0.5, 1.5] x nominal=, and => 250 kg=):
+
+| 2014 EMC unit | nominal | N | med (IQR) | mode (% exact) | exact line-total | total-like | >250 kg | clean N | clean med (mean) |
+|---------------+---------+-------+-----------+----------------+------------------+------------+---------+---------+------------------|
+| =Sac gros (100kg)= | 100 | 19,107 | 100 (100–100) | 100 (66.3%) | 263 | 318 | 274 | 18,752 | 100.0 (100.9) |
+| =Sac moyen (50kg)= | 50 | 3,429 | 50 (50–50) | 50 (70.0%) | 72 | 106 | 16 | 3,319 | 50.0 (50.4) |
+| =Tine= | 20 | 2,072 | 20 (18–21) | 20 (27.9%) | 23 | 92 | 4 | 1,979 | 20.0 (20.2) |
+
+In 2014 EMC, every crop with =n >= 30= reports has clean median =100 kg= for =Sac gros (100kg)=
+and =50 kg= for =Sac moyen (50kg)= (only =Arachide= has a lower Q25 of 80 / 40 kg, reflecting
+unshelled pods).  For =Tine= (=n >= 30=), clean crop medians are =Arachide= =16 kg= (IQR 10–20),
+=Riz Paddy= =19 kg= (raw 20), =Voandzou= =21 kg=, and =Niébé=, =Sésame=, =Mil=, =Sorgho=,
+=Maïs= =20 kg=.  Crucially, 2014 printed =(100kg)= and =(50kg)= on the sack labels, whereas
+EHCVM =2018-19= and =2021-22= print bare =Sac gros= and =Sac moyen=.
+
+** Pre-stated acceptance bar & =2021-22= out-of-sample =s16d= / =s16c= evaluation
+
+Pre-stated bar (=.coder/ledger/1976-burkina-harvest-containers.md= §5): a container passes
+universal nominal conversion only if (1) OOS =2021-22= Combined =s16d= =|median log ratio| <= 0.15=;
+(2) share within =[0.75x, 1.33x] >= 70%=, within =[0.5x, 2.0x] >= 85%=, and median =|log ratio| <= 0.20=;
+(3) no major crop (=n >= 20=) or physical state (=n >= 20=) outside =[0.75, 1.25]= without a
+conditioned rule; and (4) R32 valuation median in =[0.80, 1.20]= (strict =[0.85, 1.15]=),
+kg-weighted ratio in =[0.75, 1.20]=, and =>= 75%= within =[0.5x, 2.0x]= across =2018-19= and
+=2021-22= Combined.
+
+*** Test 1A: =2021-22= sales =s16dq05c / s16dq05a= (excluding =9999=)
+
+| Sample | Unit | N | Med (IQR) | Mode (%) | Med |log r| | In [0.75, 1.33] | In [0.5, 2.0] | Single-unit-as-total | Excl. single-unit [0.75, 1.33] / [0.5, 2.0] |
+|--------+------+---+-----------+----------+-----------+-----------------+---------------+----------------------+---------------------------------------------|
+| Panel | =Sac gros= | 642 | 100 (80–100) | 100 (56.2%) | 0.000 | 76.0% | 86.9% | 41 | 81.2% / 92.8% |
+| Cross_Section | =Sac gros= | 1,389 | 100 (98–100) | 100 (59.7%) | 0.000 | 77.8% | 90.3% | 63 | 81.4% / 94.6% |
+| Combined | =Sac gros= | 2,031 | 100 (90–100) | 100 (58.6%) | 0.000 | *77.2%* | *89.2%* | 104 | *81.4% / 94.0%* |
+| Panel | =Sac moyen= | 129 | 50 (25–60) | 50 (34.1%) | 0.470 | 43.4% | 69.8% | 10 | 47.1% / 75.6% |
+| Cross_Section | =Sac moyen= | 286 | 50 (30–50) | 50 (42.0%) | 0.182 | 58.7% | 79.4% | 7 | 60.2% / 81.4% |
+| Combined | =Sac moyen= | 415 | 50 (25–50) | 50 (39.5%) | *0.223* | *54.0%* | *76.4%* | 17 | *56.3% / 79.6%* |
+| Panel | =Tine= | 72 | 20 (14.6–21) | 20 (34.7%) | 0.182 | 62.5% | 79.2% | 7 | 69.2% / 87.7% |
+| Cross_Section | =Tine= | 176 | 20 (14.4–20) | 20 (31.2%) | 0.182 | 68.2% | 80.7% | 5 | 70.2% / 83.0% |
+| Combined | =Tine= | 248 | 20 (14.6–21) | 20 (32.3%) | 0.182 | *66.5%* | *80.2%* | 12 | *69.9% / 84.3%* |
+
+Including the 8 =Cross_Section= =s16dq05c == 9999= sales changes Combined shares by <= 0.4 pp.
+Stratification by crop and sold state (=s16dq05d=):
+- *=Sac gros=*: all nine major staples/oilseeds (=Arachide= n=505, =Maïs= 396, =Sorgho= 307,
+  =Sésame= 189, =Riz Paddy= 150, =Mil= 132, =Niébé= 88, =Anacarde= 58, =Soja= 53 -- over 96%
+  of served EHCVM =Sac gros= harvests) have median =100.0 kg=.  All three folded states have
+  median =100.0 kg= (=shelled= n=1,293: 85.2% in [0.75, 1.33] / 93.2% in [0.5, 2.0];
+  =unshelled= n=526: IQR 50–100, 62.5% / 83.3%; =shell_not_applicable= n=212: 65.1% / 79.7%).
+  Only minor horticulture diverges: =Piment= (n=21, med 50 kg) and =Aubergine= (n=18, med 56.25 kg).
+- *=Sac moyen=*: bimodal across crop types and fails the precision bar even after excluding
+  the 17 single-unit-as-total rows.  On grains/oilseeds, =s16dq05c / s16dq05a= runs 50–70 kg
+  (=Sorgho= n=22 med 70 kg, =Sésame= n=34 med 60 kg, =Mil= n=10 med 60 kg); on horticulture
+  (=Non concerné=, n=191) it drops to med 40 kg (=Gombo= 25, =Piment= 18.8, =Oseille= 13.3).
+- *=Tine=*: =shelled= (n=164) passes cleanly (med 20.0, IQR 16.7–20.0, 73.2% in [0.75, 1.33],
+  86.0% in [0.5, 2.0]); =unshelled= (n=72, of which 68 are =Arachide=) has med 17.75 kg
+  (=Arachide unshelled= 16.67, IQR 9–21, 54.4% / 72.2%).  Substituting 2014 EMC crop medians
+  (=Arachide= 16 kg) slightly raises Combined within-2x (80.2% -> 81.5%) but lowers within
+  [0.75, 1.33] (66.5% -> 62.9%) because many groundnut sales still report 20 kg.
+
+*** Test 1B: =2021-22= harvest-to-date =s16cq16c / s16cq16a= -- explaining the =s16c= vs =s16d= gap
+
+| Sample | Unit | N | % unshelled | Med (IQR) | In [0.75, 1.33] | In [0.5, 2.0] | Single-unit-as-total | Excl. single-unit med |
+|--------+------+---+-------------+-----------+-----------------+---------------+----------------------+-----------------------|
+| Panel | =Sac gros= | 44 | 40.9% | 90.0 (23.8–100) | 50.0% | 68.2% | 1 (2.3%) | 90.0 |
+| Cross_Section | =Sac gros= | 112 | 33.9% | 77.5 (23.8–100) | 47.3% | 68.8% | 15 (13.4%) | 100.0 |
+| Combined | =Sac gros= | 156 | 35.9% | 80.0 (23.8–100) | 48.1% | 68.6% | 16 (10.3%) | 100.0 |
+| Panel | =Sac moyen= | 21 | 23.8% | 50.0 (12.5–50) | 42.9% | 52.4% | 4 (19.0%) | 50.0 |
+| Cross_Section | =Sac moyen= | 57 | 43.9% | 30.0 (7.5–50) | 43.9% | 59.6% | 2 (3.5%) | 40.0 |
+| Combined | =Sac moyen= | 78 | 38.5% | 35.0 (7.7–50) | 43.6% | 57.7% | 6 (7.7%) | 40.0 |
+| Panel | =Tine= | 4 | 50.0% | 12.5 (3.8–20) | 50.0% | 50.0% | 0 | 12.5 |
+| Cross_Section | =Tine= | 13 | 53.8% | 20.0 (20–25) | 61.5% | 84.6% | 0 | 20.0 |
+| Combined | =Tine= | 17 | 52.9% | 20.0 (12–25) | 58.8% | 76.5% | 0 | 20.0 |
+
+Two concrete mechanisms account for the =s16c= vs =s16d= gaps noted in GH #1722 / #1976:
+1. *=Tine= =12.5 kg= (Panel =s16c=) vs =20 kg= (=s16d=)*: Panel =s16c= has only =n = 4= Tine lines:
+   two shelled grain lines (=Maïs Décortiqué= 3 -> 60 kg, =Niébé Grain= 10 -> 200 kg) are
+   *exactly 20.0 kg/Tine*, one unshelled =Arachide= line is 1 -> 5 kg (=5.0 kg/Tine=), and one
+   unshelled =Niébé= line is 50 -> 5 kg (=0.10 kg/Tine=, an obvious unit/quantity swap); the
+   median of ={0.10, 5.0, 20.0, 20.0}= is 12.5.  In =Cross_Section= (=n = 13=), =s16c= Tine
+   median is =20.0 kg= (IQR 20–25), and Combined (=n = 17=) is =20.0 kg=.
+2. *=Sac gros= =90 kg= (Panel) / =77.5 kg= (CS) vs =100 kg= (=s16d=)*: (i) In =Cross_Section=,
+   15 of 112 lines (13.4%) entered a single sack's mass (100 kg) into =s16cq16c= on =qty > 1=;
+   excluding them restores CS median from 77.5 to =100.0 kg=.  (ii) Unfinished =s16c= lines are
+   heavily skewed toward unshelled/pod harvests (35.9% unshelled, 19.9% =Non concerné= vs 17.2%
+   unshelled / 3.1% =Non concerné= in all 2018-19 =Sac gros= harvests).  Within =s16c=,
+   =shelled= (=n = 69=) has median =100.0 kg= in both Panel and Cross_Section, whereas
+   =Non-décortiqué= (=n = 46=) has median =50.0 kg= (=Arachide unshelled= 50, =Maïs unshelled= 60)
+   and =Non concerné= (=n = 31=) has median =66.7 kg= (=Oseille= 20, =Piment= 5).
+
+** Test 2: R32-style sale valuation cross-check (=2018-19= & =2021-22=)
+
+Comparing each container sale's implied price per nominal kg =(val / (qty x nominal))= to the
+same wave-crop's median =Kg= sale price (=n_kg >= 5=; sensitivity at =n_kg >= 10= and
+condition-matched =(crop, condition)= give the same verdicts):
+
+| Wave / Component | Unit | Judged (crops) | Med implied kg | R32 med ratio | In [0.5, 2.0] | Cand kg (M) | Val-imp kg (M) | Kg-weighted ratio |
+|------------------+------+----------------+----------------+---------------+---------------+-------------+----------------+-------------------|
+| =2018-19= | =Sac gros= | 2,555 (12) | 88.9 | *0.889* | 90.9% | 2.187 | 1.800 | *0.823* (0.906*) |
+| =2018-19= | =Sac moyen= | 441 (11) | 63.5 | *1.270* | 78.5% | 0.149 | 0.193 | *1.295* |
+| =2018-19= | =Tine= | 263 (10) | 19.7 | *0.987* | 85.6% | 0.025 | 0.025 | *0.979* |
+| =2021-22 Panel= | =Sac gros= | 579 (9) | 92.0 | 0.920 | 90.2% | 0.333 | 0.315 | 0.948 |
+| =2021-22 Panel= | =Sac moyen= | 62 (9) | 76.2 | 1.524 | 72.6% | 0.017 | 0.024 | 1.407 |
+| =2021-22 Panel= | =Tine= | 64 (7) | 16.2 | 0.808 | 79.7% | 0.006 | 0.004 | 0.697 |
+| =2021-22 CS= | =Sac gros= | 1,106 (9) | 106.2 | 1.062 | 94.9% | 0.957 | 0.687 | 0.718 |
+| =2021-22 CS= | =Sac moyen= | 139 (7) | 75.0 | 1.500 | 75.5% | 0.030 | 0.045 | 1.482 |
+| =2021-22 CS= | =Tine= | 162 (7) | 18.0 | 0.900 | 85.2% | 0.014 | 0.014 | 0.950 |
+| =2021-22 Combined= | =Sac gros= | 1,909 (12) | 106.7 | *1.067* | 93.8% | 1.500 | 1.265 | *0.843* (1.047*) |
+| =2021-22 Combined= | =Sac moyen= | 260 (11) | 80.0 | *1.600* | 68.5% | 0.103 | 0.141 | *1.375* |
+| =2021-22 Combined= | =Tine= | 235 (11) | 17.8 | *0.889* | 85.5% | 0.027 | 0.024 | *0.886* |
+
+*=* Excluding one obvious mis-unit-coded =Coton= sale in =2018-19= (=grappe=467, menage=67=,
+2,017 kg harvested in =Kg= and recorded as 2,017 =Sac gros= at 250 FCFA/unit -> kg-wt =0.906=)
+and two in =2021-22 Cross_Section= (=598-77 Coton= 2,500 units = 2,500 kg at 270 FCFA/unit;
+=663-85 Sésame= 440 units = 110 kg -> kg-wt =1.047=).
+
+*Headline R32 result.*  Unlike Nigeria R32 (where 50 kg sacks priced at 0.19x nominal and all
+containers kg-weighted at 0.40–0.43x), Burkina Faso's =Sac gros= (0.889 / 1.067) and =Tine=
+(0.987 / 0.889) corroborate their nominal masses cleanly across both waves.  By contrast,
+*=Sac moyen= fails in the opposite direction*: the market prices a =Sac moyen= of staples at
+*63.5–80.0 kg* (70–92% of a =Sac gros= across =Sorgho=, =Maïs=, =Arachide=, =Riz Paddy=, =Mil=,
+=Sésame= in both waves), so a universal 50 kg rate would understate staple =Sac moyen= harvests
+by ~25–40% while overstating vegetable/spice =Sac moyen= harvests (13–40 kg) by 2–3x.
+
+** Impact simulation on served =harvest_kg= and =yield_kg= (non-mutating)
+
+| Wave | Scenario | =harvest_kg= rows | Total kg | Med kg | p90 / p99 kg | =yield_kg= parcels | Med kg/ha | p90 / p99 kg/ha |
+|------+----------+-------------------+----------+--------+--------------+--------------------+-----------+-----------------|
+| 2018-19 | (a) Current (unconverted) | 3,574 | 1,859,488 | 100 | 1,500 / 5,500 | 3,204 | 265 | 1,150 / 7,993 |
+| 2018-19 | (b2) =Sac gros= (100) only | 11,038 | 8,587,929 | 300 | 1,700 / 7,000 | 9,707 | 500 | 1,750 / 12,000 |
+| 2018-19 | (b2) =Sac gros= (100) + =Tine= (20) | 11,691 | 8,664,100 | 300 | 1,700 / 7,000 | 10,105 | 500 | 1,731 / 11,987 |
+| 2018-19 | (b1) All three (100/50/20) | 13,409 | 9,184,457 | 300 | 1,500 / 6,400 | 11,262 | 484 | 1,731 / 13,593 |
+| 2021-22 | (a) Current (unconverted) | 1,922 | 1,063,727 | 97 | 1,200 / 6,000 | 1,528 | 281 | 1,534 / 13,766 |
+| 2021-22 | (b2) =Sac gros= (100) only | 3,346 | 2,503,257 | 249 | 1,700 / 6,775 | 2,719 | 464 | 2,000 / 15,492 |
+| 2021-22 | (b2) =Sac gros= (100) + =Tine= (20) | 3,508 | 2,534,307 | 207 | 1,600 / 6,205 | 2,846 | 450 | 2,000 / 14,739 |
+| 2021-22 | (b1) All three (100/50/20) | 3,766 | 2,768,407 | 200 | 1,590 / 7,000 | 3,049 | 450 | 2,000 / 16,000 |
+
+=Sac gros= alone delivers 91.8% of the =2018-19= kg gain and 84.4% of the =2021-22= kg gain
+(and =Sac gros + Tine= 92.9% / 86.3%).  *Cache:* 0 Burkina Faso country or wave cache hashes
+move; =lsms_library/_burkina_harvest_container_audit.py= is unimported by any runtime builder.
+Tests: =tests/test_gh1976_burkina_harvest_containers.py=.
