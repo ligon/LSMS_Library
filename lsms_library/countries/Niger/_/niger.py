@@ -1604,6 +1604,7 @@ def inputs_hh_crop_sale_single_row(wave):
     own names.  Registry ``inputs``; re-reads the source.  One row per keyed served row:
     an s16d line repeated once per harvest line is one record (see the 2021-22 script),
     and it needs one line to carry the key."""
+    from lsms_library import missing_codes
     from lsms_library.local_tools import get_dataframe
     from lsms_library.paths import countries_root
     if wave not in _HH_SALE_SOURCE:
@@ -1626,12 +1627,15 @@ def inputs_hh_crop_sale_single_row(wave):
         return out
 
     lines = read(spec['harvest'], spec['harvest_crop'], spec['hh']).dropna(subset=['i', 'crop'])
+    # derivation_inputs runs inside missing_codes.native(); decode a copy for
+    # row selection so the same missing_codes.yml rules apply as at build time.
+    lines_dec, _, _ = missing_codes.decode(lines, 'Niger', f'{wave}/Data/{spec["harvest"]}')
     # The same count as the wave script's: the served lines.
     lines = lines.assign(
-        Quantity=_na_exact(lines[spec['harvest_qty']], spec.get('qty_codes', ())),
-        harvest_start_month=(_ecvma2_harvest_start_month(lines[spec['harvest_start_month']])
+        Quantity=pd.to_numeric(lines_dec[spec['harvest_qty']], errors='coerce').astype('Float64'),
+        harvest_start_month=(_ecvma2_harvest_start_month(lines_dec[spec['harvest_start_month']])
                              if spec.get('harvest_start_month') else pd.NA),
-        intercropped=(pd.to_numeric(lines[spec['harvest_stand']], errors='coerce').where(
+        intercropped=(pd.to_numeric(lines_dec[spec['harvest_stand']], errors='coerce').where(
             lambda v: v.isin([1, 2])) if spec.get('harvest_stand') else pd.NA))
     lines = lines[served_harvest_lines(lines)]
     per_pair = lines.groupby(['i', 'crop']).size().rename('_lines').reset_index()
@@ -1640,8 +1644,9 @@ def inputs_hh_crop_sale_single_row(wave):
         sale = sale[~get_dataframe(str(root / spec['sale']),
                                    convert_categoricals=False).duplicated(keep='first').to_numpy()]
     sale = sale.dropna(subset=['i', 'crop'])
-    qty = _na_exact(sale[spec['qty']], spec.get('qty_codes', ()))
-    value = _na_exact(sale[spec['value']], spec.get('value_codes', ()))
+    sale_dec, _, _ = missing_codes.decode(sale, 'Niger', f'{wave}/Data/{spec["sale"]}')
+    qty = pd.to_numeric(sale_dec[spec['qty']], errors='coerce').astype('Float64')
+    value = pd.to_numeric(sale_dec[spec['value']], errors='coerce').astype('Float64')
     sold = (qty.astype('float64').gt(0) | value.astype('float64').gt(0)).to_numpy(dtype=bool)
     kept = sale[sold].merge(per_pair, on=['i', 'crop'], validate='many_to_one')
     kept = kept[kept['_lines'] == 1]
@@ -1655,7 +1660,7 @@ _HH_SALE_SOURCE = {
                     harvest_crop='CULTURE', sale_crop='AS02EQ110B',
                     harvest_qty='AS02EQ07A', harvest_start_month='AS02EQ06A',
                     hh=['GRAPPE', 'MENAGE', 'EXTENSION'],
-                    qty='AS02EQ12A', value='AS02EQ13', qty_codes=(9999,), value_codes=(9999999,),
+                    qty='AS02EQ12A', value='AS02EQ13',
                     raw=['AS02EQ110B', 'AS02EQ12A', 'AS02EQ12B', 'AS02EQ12C', 'AS02EQ13']),
     '2021-22': dict(harvest='s16c_me_ner2021.dta', sale='s16d_me_ner2021.dta',
                     harvest_crop='s16cq04', sale_crop='s16dq01', hh=['grappe', 'menage'],
@@ -1773,9 +1778,6 @@ def inputs_dry_season_sale_window(wave):
 # as03eq11a or as03eq12; their own sold flag says Non on six, and six equal the line's
 # harvest kilograms.  The kilograms are masked; the row, a harvest, is served.
 DRY_SEASON_SOLD_KG_NO_SALE = 'Niger::crop_production::dry-season-sold-kg-no-sale'
-#: 3E's codes, the wave script's DRY_QTY_SENTINELS and VALUE_SENTINELS.
-_DRY_SOLD_KG_CODES = (99999,)
-_DRY_VALUE_CODES = (9999999,)
 
 
 def derive_dry_season_sold_kg_no_sale(kilograms_sold, quantity_sold, value_sold):
@@ -1813,13 +1815,17 @@ def inputs_dry_season_sold_kg_no_sale(wave):
     """The registry ``inputs`` callable of dry-season-sold-kg-no-sale: the 3E records
     whose sold kilograms are masked, as recorded, with their sold flag, sale and harvest
     kilograms, keyed by the served ``(t, i, plot_id, production_obs)``."""
-    raw = _dry_season_inputs(wave, ['hid', 'as03eq01', 'as03eq03', 'as03eq06', 'as03eq09a',
-                                    'as03eq09b', 'as03eq09c', 'as03eq10', 'as03eq11a',
-                                    'as03eq11b', 'as03eq11c', 'as03eq12'])
-    kg = _na_exact(raw['as03eq11c'], _DRY_SOLD_KG_CODES)
-    kept = derive_dry_season_sold_kg_no_sale(kg, _na_exact(raw['as03eq11a'], _DRY_SOLD_KG_CODES),
-                                             _na_exact(raw['as03eq12'], _DRY_VALUE_CODES))
-    return raw[(kg.notna() & kept.isna()).to_numpy()]
+    from lsms_library import missing_codes
+    cols = ['hid', 'as03eq01', 'as03eq03', 'as03eq06', 'as03eq09a',
+            'as03eq09b', 'as03eq09c', 'as03eq10', 'as03eq11a',
+            'as03eq11b', 'as03eq11c', 'as03eq12']
+    # Include as03eq08 (decided under GH #2161) so missing_codes.decode sees
+    # every decision column of ecvmaas3e_p1.dta; return the original 12 columns.
+    raw = _dry_season_inputs(wave, cols + ['as03eq08'])
+    dec, _, _ = missing_codes.decode(raw, 'Niger', f'{wave}/Data/{_DRY_SEASON_SOURCE}')
+    kg = pd.to_numeric(dec['as03eq11c'], errors='coerce').astype('Float64')
+    kept = derive_dry_season_sold_kg_no_sale(kg, dec['as03eq11a'], dec['as03eq12'])
+    return raw.loc[(kg.notna() & kept.isna()).to_numpy(), cols]
 
 
 # ---------------------------------------------------------------------------
@@ -2664,14 +2670,9 @@ def _coerce_wage(series, sentinel=999999):
 def _na_exact(series, codes):
     """Numeric cell -> Float64 with each EXACT value in *codes* mapped to NA.
 
-    The ECVMA harvest / sale modules record "don't know" as an all-nines
-    value with no value label (GH #865: 2011-12 ``as02eq07a`` / ``as02eq12a``
-    999999 and ``as02eq13`` 9999999; 2014-15 ``AS02EQ07A`` / ``AS02EQ12A``
-    9999 and ``AS02EQ13`` 9999999; 2021-22 ``s16bq03a`` 9999).  The same
-    convention the wage (``_coerce_wage``, 999999) and community-price
-    (``_COMMUNITY_PRICE_SENTINELS``) helpers already honour.  Only the literal
-    codes are stripped -- never a range -- and the codes live in the WAVE
-    script that names the column, so a new one moves that wave's hash only.
+    Retained as a small utility; Niger's GH #865 / #1088 / #1436 / #1462 / #1560
+    unlabelled missing codes now live in ``Niger/_/missing_codes.yml`` and are
+    decoded at the source read by ``get_dataframe`` (GH #2219).
     """
     s = pd.to_numeric(series, errors='coerce').astype('Float64')
     for code in codes:
@@ -3295,15 +3296,10 @@ def _item_labels(item_series, item_map):
     return lab.map(lambda x: item_map.get(x, x) if pd.notna(x) else pd.NA).astype('string')
 
 
-# Price sentinels meaning "no answer / not recorded" in the CS07 grids.
-_COMMUNITY_PRICE_SENTINELS = (9999.0, 99999.0)
-# Quantity additionally carries the nominal 9999.9 missing code (GH #1088;
-# ledger 1088, section 4).  The held 2014 columns are Stata doubles holding
-# 9999.900390625, the promoted float32 representation; their earlier storage
-# history is unknown.  Match both exact forms, without rounding other weights
-# or extending the Price filter.
-_COMMUNITY_QUANTITY_SENTINELS = _COMMUNITY_PRICE_SENTINELS + (
-    9999.9, float(np.float32(9999.9)))
+# CS07 price/quantity missing codes (GH #1088: 9999, 99999, 9999.9 /
+# 9999.900390625) live in Niger/_/missing_codes.yml and are decoded at the
+# source read by get_dataframe (GH #2219).  _community_price_slots enforces
+# only the positivity rule (Price > 0, Quantity > 0).
 # Unit Preferred Labels that mark the product as absent / missing in the
 # cluster — these rows carry no surveyed price and are dropped.
 #
@@ -3457,11 +3453,11 @@ def _community_price_slots(df, item_map, unit_map, triples, passage=1,
     for slot, (pcol, qcol, ucol) in enumerate(triples, start=1):
         price = pd.to_numeric(df[pcol], errors='coerce').astype('Float64')
         qty = pd.to_numeric(df[qcol], errors='coerce').astype('Float64')
-        # Quantity 0 / 9999 / 9999.9 / 99999 are "no answer" markers, not a measured
-        # basis — null them (the surveyed Price row is still kept; only the
-        # missing quantity basis is dropped, per the reported-only rule).
-        qty = qty.where((qty > 0)
-                        & (~qty.isin(_COMMUNITY_QUANTITY_SENTINELS)), pd.NA)
+        # Missing codes (9999 / 9999.9 / 9999.900390625 / 99999, GH #1088) are
+        # decoded at the source read via Niger/_/missing_codes.yml (GH #2219).
+        # Keep only strictly positive quantities; non-positive values are not a
+        # measured basis (the surveyed Price row is still kept).
+        qty = qty.where(qty > 0, pd.NA)
         u = _unit_labels(df[ucol].astype(str).str.strip(), unit_map)
         piece = pd.DataFrame({
             'v': v.values, 'j': j.values, 'u': u.values,
@@ -3473,10 +3469,8 @@ def _community_price_slots(df, item_map, unit_map, triples, passage=1,
         })
         pieces.append(piece)
     out = pd.concat(pieces, ignore_index=True)
-    # Drop rows with no surveyed price.
+    # Drop rows with no surveyed price (sentinels decoded at the source read).
     out = out[out['Price'].notna() & (out['Price'] > 0)]
-    for sv in _COMMUNITY_PRICE_SENTINELS:
-        out = out[out['Price'] != sv]
     out = out[~out['u'].isin(_COMMUNITY_MISSING_UNITS)]
     # A second record's slot that repeats a served row in every served column
     # is a duplicate entry, not an observation (docstring, step 2).  After the
@@ -3575,17 +3569,27 @@ def _cs07_2014_visit2(labels, codes, item_map, unit_map):
 
 
 def _cs07_source_slots(wave):
-    """Read the CS07 grids subject to the #1087 first-entry rule."""
+    """Read the CS07 grids subject to the #1087 first-entry rule.
+
+    Called from ``derivation_inputs`` inside ``missing_codes.native()``: yield
+    the raw ``codes`` frame unchanged so returned inputs carry stored values,
+    while decoding copies for ``_community_price_slots`` so slot selection
+    matches the build (GH #2219).
+    """
+    from lsms_library import missing_codes
     from lsms_library.paths import countries_root
     root = countries_root() / 'Niger'
     item_map, unit_map = _community_prices_maps(dirs=[root / wave / '_', root / '_'])
     for name, passage in _CS07_FILES[wave]:
-        src = str(root / wave / 'Data' / name)
+        rel = f'{wave}/Data/{name}'
+        src = str(root / rel)
         labels = tools.get_dataframe(src, convert_categoricals=True)
         codes = tools.get_dataframe(src, convert_categoricals=False).reset_index(drop=True)
-        slots = _community_price_slots(labels, item_map, unit_map,
+        labels_dec, _, _ = missing_codes.decode(labels, 'Niger', rel)
+        codes_dec, _, _ = missing_codes.decode(codes, 'Niger', rel)
+        slots = _community_price_slots(labels_dec, item_map, unit_map,
                                        CS07_TRIPLES[wave], passage=passage,
-                                       codes=codes)
+                                       codes=codes_dec)
         yield codes, slots
 
 
