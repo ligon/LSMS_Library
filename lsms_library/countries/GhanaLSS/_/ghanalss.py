@@ -736,13 +736,10 @@ def _farmgate_hhid(wave, df):
 def inputs_produced_farmgate(wave):
     """The raw section-8H answers behind the derived produced rows of one wave.
 
-    Returns a frame at the INPUT grain -- one row per source record, before the
-    wave script's visit melt and unit canonicalisation -- indexed ``(t, i)``
-    with the ORIGINAL variable names kept, so a row can be read against the
-    questionnaire.  ``i`` goes through the wave's own ``mapping.i`` so the frame
-    joins to the served rows (``CLAUDE.md`` §"Derived Values", step 4: reusing
-    the YAML's ``idxvars`` is not enough where ``mapping.py`` rewrites the
-    index).  Nothing is cached.
+    Return one wide record per item passing the wave's ``s8hq1`` screener,
+    indexed by ``(t, i)`` with the wave's household key and original answers.
+    This is before the visit melt, unit decoding and valuation. A record
+    can pass the screener without supplying both factors at any visit.
     """
     from lsms_library.paths import countries_root
 
@@ -758,7 +755,24 @@ def inputs_produced_farmgate(wave):
         '2016-17': 'Data/g7sec8h.dta',
     }
     root = countries_root() / 'GhanaLSS' / wave
-    df = get_dataframe(str(root / sources[wave]), convert_categoricals=False)
+    path = str(root / sources[wave])
+    df = get_dataframe(path, convert_categoricals=False)
+
+    # Match the food_acquired scripts at the household-item grain (#1141).
+    # Only GLSS7 drops just "No" (#1140). Extending that to GLSS4–6 is #1145.
+    if wave == '2016-17':
+        eligible = df['s8hq1'].ne(2).fillna(True)
+    elif wave == '1998-99':
+        # GLSS4's SEC*.DTA have no Stata value labels (CONTENTS.org).
+        eligible = df['s8hq1'].eq(1)
+    else:
+        # GLSS5 and GLSS6 compare the Stata label. Use it only for selection
+        # so the returned screener and units retain their original codes.
+        screen = get_dataframe(path, convert_categoricals=True, columns=['s8hq1'])
+        if not screen.index.equals(df.index):
+            raise ValueError(f'GhanaLSS {wave}: s8hq1 and raw 8H rows are misaligned')
+        eligible = screen['s8hq1'].eq('yes')
+    df = df.loc[eligible]
 
     price_var = FARMGATE_PRICE_VARIABLE[wave]
     keep = [c for c in df.columns
