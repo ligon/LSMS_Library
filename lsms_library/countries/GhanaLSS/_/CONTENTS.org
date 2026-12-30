@@ -3071,7 +3071,7 @@ failed in *both* directions:
 - *2016-17: still 15x too big.*  It caught only the widest tier, leaving the
   9999999 rows in place -- 40 of them carrying 4.0e8 of a served 4.509e8.
   *93% of the delivered total was sentinel.*  The measured total is *2.99e7*.
-- *2005-06: it DELETED REAL DATA.*  GLSS5 is in OLD cedi (100:1 redenomination,
+- *2005-06: it DELETED REAL DATA.*  GLSS5 is in OLD cedi (10,000:1 redenomination,
   July 2007), so 1e8 GHC is an ordinary large purchase, not an error code.  The
   threshold masked *28 genuine rows carrying 4.17e10 cedi -- 43% of the wave*,
   and reported 5.43e10 where the truth is 9.60e10.
@@ -3309,6 +3309,85 @@ Median row: 2005-06 *60,000*, 2012-13 *23*, 2016-17 *35*.  That is the July
 =lsms_library/data_info.yml= (Currency), and =nonfood_expenditures(currency=
 'index')= labels the waves =GHC / GHS / GHS=.  =Expenditure= is nominal local
 currency by contract -- not deflated, not converted.
+
+*** GLSS5 (2005-06) low-tail =u='Value'= purchase rows: raw =sec9b.dta= keypunch slips, not library wiring or GHS redenomination (GH #1533)
+
+Site Q's lower-tail screen (=quantity_audit.audit_near_zero=, GH #1493) flags
+*413* of the 966,597 =u='Value'= rows in =2005-06= =food_acquired= (median
+*3.0* old GHC against a =(t, u, j)= cell =p10= median of *2,000.0* GHC; range
+1.0--60.0 GHC, total *3,431.0* GHC = *0.0000234%* of the wave's
+14,636,239,744.0 GHC purchased food total).
+
+*Not a library wiring bug (H1 refuted).*  On all 966,597 =u='Value'= rows in
+=2005-06= (as well as 561,732 in =1998-99= and 1,511,750 in =2012-13=),
+=s == 'purchased'=, =Quantity == Expenditure= identically (=max |Q - E| = 0.0=,
+0 disagreements), and =Price= is NaN.  Section 9B (=G5QPartB.pdf=, pp. 36--49 /
+printed pp. 9.13--9.26) elicits only =AMOUNT= spent ("How much was spent on ...
+since my first/last visit?") across columns 1--10 (calendar visits 2--11);
+=partb/sec9b.dta= carries no quantity or unit column.  Every flagged served row
+traces verbatim to =partb/sec9b.dta=: 412 match 1-to-1 (=raw_val == Quantity=),
+and 1 (=Milk (powder)=, visit 2, =4.0=) is the exact sum of two harmonized
+codes (=freqcd= 45 =Milk (powder)= = 2.0 + =freqcd= 46 =Baby milk= = 2.0),
+giving *414* raw positive cells across *394* =(clust, nh, freqcd)= records and
+*335* households.
+
+*Not post-July 2007 GHS redenomination (H2-redenomination refuted).*  GLSS5
+fieldwork ran September 2005 -- September 2006 (=ddi-documentation-english-5.pdf=,
+pp. 9--10, with manual CSPro data capture per 33-day field cycle), 10--22 months
+before the July 2007 =10,000 GHC = 1 GHS= redenomination.  Zero of the 335
+flagged households sit in GHS scale: whole-household medians over all positive
+=sec9b= food cells run 1,000--10,000 GHC (median 3,000 GHC), and only 10 of 414
+flagged cells sit in a visit whose same-visit median is <= 100 GHC.  Among the
+*165* flagged raw cells whose same =(clust, nh, freqcd)= has at least one other
+positive visit, the median =other_visit_median / raw_val= ratio is *1,000.0*
+(not 10,000.0): *99 / 165* (60.0%) fall in =[500, 2,000]= (38 at exactly
+1,000.0), against only 3 at exact 10,000.0 (8 in =[5,000, 20,000]=) and 5 in
+=[50, 200]=.
+
+*Primary mechanism: raw trailing-zero truncation (~1,000x) plus boundary-visit
+keypunch artifacts.*  Within-household multi-visit trajectories directly display
+dropped trailing zeros (e.g. a 3,000 GHC series carrying both =3= and =300= on
+different visits, or a 5,000 GHC series carrying =5= and =10=).  Flags are also
+concentrated in the two boundary visit columns: visit 2 (=s9bq1=, *109 / 414*
+= 26.3%, led by 47 cells of =20.0=, which mirrors 130 of 147 total food =20.0=
+cells sitting in visit 2) and visit 11 (=s9bq10=, *85 / 414* = 20.5%, led by 38
+cells of =3.0= and 20 of =1.0=, vs only 12 in visit 10).  Across the remaining
+*249* single-visit-only cells and *25* repeated-small multi-visit cells
+(=other_visit_median / raw_val <= 2=), dropped trailing zeros cannot be
+distinguished from count/code entry (H3) without the original paper forms.  The
+413 flagged rows sit inside a wider tail of *912* positive food cells < 100 GHC
+in raw =sec9b.dta= (498 unflagged where cell =p10 <= 100 x val=) plus *224*
+non-food =sec9b.dta= cells <= 50 GHC, spanning all 10 regions (highest rate in
+Brong Ahafo: 107 cells, 12.9 per 10k vs 4.25 per 10k nationally), 212 of 580
+clusters, 74 of 92 interviewers, and all 25 supervisors.  By comparison,
+=1998-99= (GLSS4, old GHC) shows the same boundary-visit pattern on a smaller
+scale (66 flagged =Value= rows, median 1.0), whereas =2012-13= (GLSS6, GHS)
+flags only 1 row (0.01 GHS).
+
+*GSS official aggregate oracle: 394 / 394 reconciled verbatim, zero rescaling.*
+Cross-checking all 394 flagged =(clust, nh, freqcd)= records against GSS's
+released GLSS5 aggregates accounts for 100.0% of them:
+- *384 / 394* match =Data/aggregates/GLSS5-e.zip/e10.dta= and
+  =GLSS5-exp.zip/exp10.dta=.  Across all 233,814 rows in =e10.dta=,
+  =foodexp == sum(s9bq1..s9bq10) x (365/31)= on 100.000% of rows; on every
+  matched flagged record (including all 248 with =sum <= 100= GHC), GSS
+  multiplied the raw sum verbatim with *zero* 1,000x or 10,000x rescaling
+  (and =exp10.foodexp == e10.foodexpd == sum(s9bq2..s9bq10) x (365/25)= on
+  99.90% globally: 165 verbatim at 14.6x and 83 equal to 0.0 where only visit 2
+  was positive).
+- The remaining *10 / 394* records are all tobacco items (=freqcd= 163, 164,
+  165), which GSS places in =Data/aggregates/GLSS5-e.zip/e9.dta= (frequent
+  non-food); all 10 match verbatim at =dayexp == sum(s9bq1..s9bq10) x (365/30)=
+  with zero rescaling.
+- At household level (=GLSS5-agg.zip/agg7.dta=, n = 8,687), =expfoodc / expfood=
+  is a uniform scalar (~0.94443 across all households), confirming no per-row
+  editing of these cells.
+
+*Served data preserved.*  Per Site Q's count-and-name contract
+(=lsms_library/quantity_audit.py=), served =2005-06= =food_acquired= rows are
+preserved verbatim and =GhanaLSS= cache hashes do not move.  Read-only
+diagnostic helpers live in =lsms_library/_ghanalss_2005_value_unit_audit.py=
+(pinned by =tests/test_gh1533_ghanalss_2005_value_unit.py=).
 
 ** The four unwired waves are absent, not broken
 
