@@ -2344,3 +2344,30 @@ imputed in local currency on the affected acquisition lines.
 | Wave | =median_price= | =purchase_gap_median= |
 |------+----------------+-----------------------|
 | 2013-14 | 187 (4,930) | 35 (2,207) |
+
+* 2026-12-29 -- Which rows enter the food and harvest sums (GH #905)
+
+In all three food waves the keep rule is *nonzero* quantity or value.
+The shared food finalizer tests for *positive* quantity or value. This
+matters even before adding anything. A negative amount on its own passes
+the GhanaSPS rule. Each acquisition source carries its own value, and a
+missing unit is a grouping key. The older concatenator's comment about
+having no sample table predates the cluster join documented above.
+
+The index lists above describe the keys. At the wave boundary they are
+=(t, i, j, u, s)= for food and =(t, i, plot_id, j, u, season)= for harvests.
+After joining =v=, =Country._finalize_result= orders both public indices
+with =i, t, v= first. For the 2017-18 harvest-to-sales join the framework
+prepends =t= to the three keys declared in the YAML. The join is left
+from harvests, so an unmatched sale never creates a harvest record.
+
+A harvest with no repeated key leaves =sum_duplicate_harvest_records=
+unchanged. Once any key repeats, =month_string= runs on *every* key,
+including the ones that occur only once. A faster numeric sum must keep
+that distinction and the first-seen order of the harvest keys.
+
+For either table a grouped floating-point sum can change a cancellation
+by more than four ULP. On invented operands =[1e16, 1, 1, -1e16]= it
+gives 2 where the original scalar sum gives 0. Only singletons use the
+grouped result. Every repeated key keeps the scalar sum in source order,
+including its missing operands and the =min_count=1= rule.

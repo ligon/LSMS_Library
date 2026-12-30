@@ -18,14 +18,15 @@ Three acquisition sources, EACH carrying its own quantity AND value (cedis):
 GhanaSPS records value on all three sources, so each emitted source row carries
 both Quantity and Expenditure.  The legacy script had the i/j SWAP
 (j=household, i=item); this fixes it to i=household, j=item.  Price is
-api-derived; v omitted (no sample table -- accepted data gap).
+api-derived.  Country joins v from sample at read time.
 """
 import sys
 
 import numpy as np
 import pandas as pd
 
-sys.path.append('../../../_/')
+sys.path.append('../../_/')
+from ghanasps import _sum_measures
 from lsms_library.local_tools import to_parquet, get_dataframe, df_from_orgfile
 
 t = '2013-14'
@@ -77,9 +78,7 @@ exp = out['Expenditure'].fillna(0.0)
 out = out[(qty != 0) | (exp != 0)].copy()
 out = out[out['j'].notna() & (out['j'].astype(str).str.strip() != '')]
 
-out = (out.groupby(['t', 'i', 'j', 'u', 's'], dropna=False)
-          .agg(Quantity=('Quantity', lambda s: s.sum(min_count=1)),
-               Expenditure=('Expenditure', lambda s: s.sum(min_count=1)))
-          .sort_index())
+out = _sum_measures(out, ['t', 'i', 'j', 'u', 's'],
+                    ['Quantity', 'Expenditure'], sort=True).sort_index()
 
 to_parquet(out, 'food_acquired.parquet')
