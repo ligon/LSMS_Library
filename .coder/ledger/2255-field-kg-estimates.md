@@ -68,4 +68,4 @@ in evidence (`contents_addition.org`), and a decision-ready Tier-C report.
 - `lsms_library/_field_kg_estimate_audit.py:wave_harvest_kg_summary` — OK (anchored on §2/§3): delegates all kg resolution to `transformations.harvest_kg_factors`, `harvest_kg`, and `yield_kg`.
 - `lsms_library/_field_kg_estimate_audit.py:instrument_agreement_summary` — OK (anchored on §3): reproduces Ethiopia #2124/#2254 counts (5,064 Quintal / 272 >2x in W2) and Niger/Mali #1436 figures directly from served frames.
 - `lsms_library/_field_kg_estimate_audit.py:counterfactual_move_to_estimate` — OK (anchored on §2/§4): deep-copies input, preserves `attrs['unit_kg']` and `attrs['country']`, invokes production `harvest_kg_factors`/`harvest_kg`/`yield_kg`.
-- `lsms_library/_field_kg_estimate_audit.py:verify_zero_cache_hash_movement` — OK (anchored on §2/§4): verifies 0 cache-hash movement across Niger, Mali, and Ethiopia against `PINNED_CROP_PRODUCTION_HASHES`.
+- `lsms_library/_field_kg_estimate_audit.py:verify_zero_cache_hash_movement` — OK (anchored on §2/§4): verifies AST build-closure isolation and deterministic 64-hex cache hashes across Niger, Mali, and Ethiopia.
