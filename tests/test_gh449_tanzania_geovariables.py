@@ -1,4 +1,4 @@
-"""GH #449 -- only invented frames, real declarations/finalizer, forbid raw IO."""
+"""GH #449 / #2290 -- only invented frames, real declarations/finalizer, forbid raw IO."""
 from pathlib import Path
 
 import pandas as pd
@@ -20,13 +20,16 @@ R2_HH = DATA + "NPS-R2/HH.Geovariables_Y2.dta"
 R2_PLOT = DATA + "NPS-R2/Plot.Geovariables_Y2.dta"
 R3_HH = DATA + "NPS-R3/HouseholdGeovars_Y3.dta"
 R3_PLOT = DATA + "NPS-R3/PlotGeovars_Y3.dta"
-HH_FIELDS = ["dist01", "dist02", "dist03", "dist04", "dist05", "soil01", "soil02"]
+R4_OFFSET = DATA + "NPS-R4/npsy4.ea.offset.dta"
+HH_COVARIATES = ["dist01", "dist02", "dist03", "dist04", "dist05", "soil01", "soil02"]
+R12_HH_FIELDS = HH_COVARIATES + ["lat_modified", "lon_modified"]
+R3_HH_FIELDS = HH_COVARIATES + ["lat_dd_mod", "lon_dd_mod"]
 CASES = [
-    (R1_HH, 76, 1, "2008-09", ["hhid"], HH_FIELDS),
+    (R1_HH, 76, 1, "2008-09", ["hhid"], R12_HH_FIELDS),
     (R1_PLOT, 76, 1, "2008-09", ["hhid", "plotnum"], ["dist01"]),
-    (R2_HH, 1050, 2, "2010-11", ["y2_hhid"], HH_FIELDS),
+    (R2_HH, 1050, 2, "2010-11", ["y2_hhid"], R12_HH_FIELDS),
     (R2_PLOT, 1050, 2, "2010-11", ["y2_hhid", "plotnum"], ["dist01"]),
-    (R3_HH, 2252, 3, "2012-13", ["y3_hhid"], HH_FIELDS),
+    (R3_HH, 2252, 3, "2012-13", ["y3_hhid"], R3_HH_FIELDS),
     (R3_PLOT, 2252, 3, "2012-13", ["y3_hhid", "plotnum"],
      ["plot01", "plot02", "plot03", "plot04"]),
 ]
@@ -52,9 +55,13 @@ def invented(keys, fields, ids, plots=None):
     for i, f in enumerate(fields):
         out[f] = pd.array([i + j + 0.125 if j % 2 == 0 else pd.NA
                            for j in range(len(ids))], dtype="Float64")
-    # Poison labels and attrs only, with no actual coordinate observations.
-    out = out.assign(ea_id="not-sample", unrelated="not-admitted", round=4,
-                     lat_modified=None, lon_modified=None, lat_dd_mod=None, lon_dd_mod=None)
+    # Poison extra columns/attrs that must never be admitted. Plot members
+    # continue to reject all coordinate columns.
+    extra = {"ea_id": "not-sample", "unrelated": "not-admitted", "round": 4}
+    for coord in ("lat_modified", "lon_modified", "lat_dd_mod", "lon_dd_mod"):
+        if coord not in fields:
+            extra[coord] = None
+    out = out.assign(**extra)
     out.attrs["untrusted_source_metadata"] = "not-admitted"
     out.index = pd.Index([f"invented-{i}" for i in range(len(out))])
     return out
@@ -106,8 +113,16 @@ def test_source_manifest_and_units_do_not_treat_bare_names_as_concepts():
         assert meanings(path)["soil01"] == ("household_elevation", "m")
         assert meanings(path)["soil02"] == ("household_slope", "%")
     assert meanings(R1_HH)["dist03"] == ("nearest_market", "km")
+    assert meanings(R1_HH)["lat_modified"] == ("latitude", "deg")
+    assert meanings(R1_HH)["lon_modified"] == ("longitude", "deg")
+    assert geo.SOURCES[R1_HH].offset_basis == "enumeration area"
     for path in (R2_HH, R3_HH):
         assert meanings(path)["dist03"] == ("nearest_agricultural_market", "km")
+        assert geo.SOURCES[path].offset_basis is None
+    assert meanings(R2_HH)["lat_modified"] == ("latitude", "deg")
+    assert meanings(R2_HH)["lon_modified"] == ("longitude", "deg")
+    assert meanings(R3_HH)["lat_dd_mod"] == ("latitude", "deg")
+    assert meanings(R3_HH)["lon_dd_mod"] == ("longitude", "deg")
     assert meanings(R2_PLOT)["dist01"] == ("plot_to_household_distance", "km")
     assert meanings(R2_HH)["dist04"] == meanings(R3_HH)["dist05"] == (
         "nearest_border_crossing", "km")
@@ -115,6 +130,15 @@ def test_source_manifest_and_units_do_not_treat_bare_names_as_concepts():
         "district_residence_headquarters", "km")
     assert tuple(v[1] for v in meanings(R3_PLOT).values()) == ("km", "%", "m", "index")
     assert meanings(R1_PLOT) == {"dist01": ("plot_to_household_distance", "km")}
+    # Plot geovariables remain strictly coordinate-free.
+    for path in (R1_PLOT, R2_PLOT, R3_PLOT):
+        assert not {"latitude", "longitude"} & {f.concept for f in geo.SOURCES[path].fields}
+    # WB 2862 R4 Refresh EA offset sidecar pin.
+    r4_sidecar = yaml.safe_load((COUNTRIES / (R4_OFFSET + ".dvc")).read_text())["outs"][0]
+    assert geo.R4_EA_OFFSET.path == R4_OFFSET
+    assert (geo.R4_EA_OFFSET.member, geo.R4_EA_OFFSET.md5, geo.R4_EA_OFFSET.size) == (
+        r4_sidecar["path"], r4_sidecar["md5"], r4_sidecar["size"])
+    assert geo.R4_EA_OFFSET.offset_basis == "enumeration area"
 
 
 @pytest.mark.parametrize("path", [
@@ -130,7 +154,7 @@ def test_rejects_unadmitted_member_even_with_a_plausible_schema(path):
 
 
 @pytest.mark.parametrize("path,keys,fields", [
-    (R2_HH, ["y2_hhid"], HH_FIELDS), (R2_PLOT, ["y2_hhid", "plotnum"], ["dist01"]),
+    (R2_HH, ["y2_hhid"], R12_HH_FIELDS), (R2_PLOT, ["y2_hhid", "plotnum"], ["dist01"]),
 ])
 def test_w2_leading_zero_key_is_neither_bare_text_nor_numeric(path, keys, fields):
     padded = "0000000000000017"
@@ -152,7 +176,7 @@ def test_missing_and_duplicate_columns_refuse_without_row_values():
 
 
 @pytest.mark.parametrize("source_path,keys,fields", [
-    (R3_HH, ["y3_hhid"], HH_FIELDS), (R3_PLOT, ["y3_hhid", "plotnum"], ["plot01",
+    (R3_HH, ["y3_hhid"], R3_HH_FIELDS), (R3_PLOT, ["y3_hhid", "plotnum"], ["plot01",
        "plot02", "plot03", "plot04"]),
 ])
 def test_review_partitions_round_conflicts_duplicates_bad_keys_and_collision(
@@ -201,7 +225,7 @@ def test_w3_household_only_corrections_preserve_source_and_raw_input_walk(monkey
     monkeypatch.setattr(plots, "Y3_HHID_CORRECTIONS", replacements)
     wave = "2012-13"
     ids = ["missing", "old-B", "old-A", "exact"]
-    raw = invented(["y3_hhid"], HH_FIELDS, ids)
+    raw = invented(["y3_hhid"], R3_HH_FIELDS, ids)
     native = geo.extract_native(R3_HH, raw)
     before = native.rows.copy(deep=True)
     cover = pd.DataFrame({"round": [3, 3, 3, 3, 4],
@@ -214,7 +238,7 @@ def test_w3_household_only_corrections_preserve_source_and_raw_input_walk(monkey
     assert result.review == (geo.ReviewRow(0, ("unmatched_cover_key",)),)
     assert list(result.admitted.index.get_level_values("i")) == ["new-B", "new-A", "exact"]
     pd.testing.assert_frame_equal(result.admitted.reset_index(drop=True),
-                                  before.loc[1:, HH_FIELDS].reset_index(drop=True),
+                                  before.loc[1:, R3_HH_FIELDS].reset_index(drop=True),
                                   check_exact=True)
     served = geo._serving_fields(result, "household_geovariables")
     key = "Tanzania::household_geovariables::y3-hhid-upd-correction"
@@ -233,7 +257,7 @@ def test_w3_household_only_corrections_preserve_source_and_raw_input_walk(monkey
             return cover
         assert path == "Data/NPS-R3/HouseholdGeovars_Y3.dta"
         assert checksum == "255b31633e2b54ec44f9d7fc45ce62b5"
-        assert list(columns) == ["y3_hhid", *HH_FIELDS]
+        assert list(columns) == ["y3_hhid", *R3_HH_FIELDS]
         return raw
 
     # The derivation registry loads a fresh copy of the country module by
@@ -270,7 +294,7 @@ def test_w3_household_corrections_cannot_bypass_existing_checks(monkeypatch):
     monkeypatch.setattr(plots, "Y3_HHID_CORRECTIONS", {"old": "new"})
 
     def check(ids, cover, walk=None):
-        raw = geo.extract_native(R3_HH, invented(["y3_hhid"], HH_FIELDS, ids))
+        raw = geo.extract_native(R3_HH, invented(["y3_hhid"], R3_HH_FIELDS, ids))
         upd = pd.DataFrame({"round": 3, "r_hhid": cover})
         return geo.bridge_native(raw, upd, walk or {})
 
@@ -288,7 +312,7 @@ def test_w3_household_corrections_cannot_bypass_existing_checks(monkeypatch):
 
 
 def test_plot_bridge_uses_own_household_key_not_household_geovars():
-    hh = geo.extract_native(R2_HH, invented(["y2_hhid"], HH_FIELDS, ["0001"]))
+    hh = geo.extract_native(R2_HH, invented(["y2_hhid"], R12_HH_FIELDS, ["0001"]))
     plot = geo.extract_native(R2_PLOT, invented(["y2_hhid", "plotnum"], ["dist01"],
                                                 ["0002", "0002"], [1, 2]))
     cover = pd.DataFrame({"round": [2, 2], "r_hhid": ["0001", "0002"]})
@@ -312,7 +336,7 @@ def test_combined_reasons_are_private_and_no_bad_row_is_hidden():
 
 
 @pytest.mark.parametrize("path,keys,fields", [
-    (R3_HH, ["y3_hhid"], HH_FIELDS),
+    (R3_HH, ["y3_hhid"], R3_HH_FIELDS),
     (R3_PLOT, ["y3_hhid", "plotnum"], ["plot01", "plot02", "plot03", "plot04"]),
 ])
 def test_real_finalizer_walks_once_before_its_sample_join(monkeypatch, path, keys, fields):
@@ -354,16 +378,19 @@ def test_eligibility_is_logical_and_separate_from_shared_folder():
     c = Country("Tanzania", preload_panel_ids=False)
     assert c["2012-13"].wave_folder == c["2014-15"].wave_folder == "2008-15"
     assert {w: len(geo.sources_for_wave(w)) for w in c.waves} == {
-        "2008-09": 2, "2010-11": 2, "2012-13": 2, "2014-15": 0,
+        "2008-09": 2, "2010-11": 2, "2012-13": 2, "2014-15": 1,
         "2019-20": 0, "2020-21": 0}
     for w in c.waves[:3]:
         hh, plot = geo.sources_for_wave(w)
         assert hh.plot_key is None and plot.plot_key is not None
         assert hh.wave == plot.wave == w
+    (r4_off,) = geo.sources_for_wave("2014-15")
+    assert r4_off == geo.R4_EA_OFFSET
     tables = {"household_geovariables", "plot_geovariables"}
     assert tables <= set(c.data_scheme)
     for w in c.waves:
-        assert tables.intersection(c[w].data_scheme) == (tables if geo.sources_for_wave(w) else set())
+        expected = tables if w in c.waves[:3] else {"household_geovariables"}
+        assert tables.intersection(c[w].data_scheme) == expected
 
 
 def test_shared_folder_driver_alone_cannot_enforce_w1_w3_eligibility(tmp_path, monkeypatch):
