@@ -1915,11 +1915,15 @@ def inputs_sold_kg_estimate(wave):
 def inputs_survey_kg_estimate(wave):
     """The registry ``inputs`` callable of survey-kg-estimate: the quantity, unit, kg
     and state as recorded, keyed by the served ``(t, i, plot_id, production_obs)``."""
+    from lsms_library import missing_codes
     from lsms_library.paths import countries_root
     path = countries_root() / 'Niger' / wave / 'Data' / 's16c_me_ner2021.dta'
     src = tools.get_dataframe(str(path), convert_categoricals=False)
+    # GH #2336: select rows on decoded values while returning them as recorded.
+    where = missing_codes.locate(str(path))
+    decoded = src if where is None else missing_codes.decode(src, *where)[0]
     observations = _crop_row_observations(len(src), path, script_path=__file__)
-    keep = pd.to_numeric(src['s16cq16c'], errors='coerce').notna().to_numpy()
+    keep = pd.to_numeric(decoded['s16cq16c'], errors='coerce').notna().to_numpy()
     out = src[['s16cq04', 's16cq16a', 's16cq16b', 's16cq16c', 's16cq16d']].copy()
     out['t'] = wave
     out['i'] = src.apply(lambda r: i(pd.Series([r['grappe'], r['menage']],

@@ -1791,6 +1791,85 @@ the channel units after combining sales. The usual sold-quantity
 and price diagnostics require an explicit =Unit_sold=, so use the
 source channels to check this pattern.
 
+*** Pre-addition Section 4O channel audit and reusable diagnostic (GH #2071, 2026-12-29)
+
+A full source-level replay and sibling-file audit of
+=2017-18/Data/04o_cropsalesstoresquestions.dta= (10,573 rows, 9 buyer
+channels) against delivered =crop_production= (6,428 harvest rows; 3,490
+positive =Value_sold= totalling GHS 157,334,818.67 unweighted across Wave,
+Country, and =Feature('crop_production')(['GhanaSPS'])= with 0.0 max diff)
+establishes why the wave's sales tail is concentrated and why standard
+served-table screens miss it:
+
+- *Why =quantity_audit= is silent on =GhanaSPS.crop_production= sales.*
+  =ghanasps._sales_from_channels= sums =quantity x unit_price= across up to
+  nine channels (in source dtype: Stata =float32= on six channels, =float64=
+  on =other=/=outgrow= and =contractors=/=agg= prices) and drops all
+  per-channel unit columns, populating =Quantity_sold= only on the 3,012 rows
+  whose selling channel(s) share one named unit equal to harvest =u=.
+  Because =Unit_sold= is absent from the served table,
+  =quantity_audit.audit_quantities= returns =[]= on both =Quantity_sold= and
+  =Sale_price= (it explicitly refuses to substitute harvest =u=).
+- *Exact Section 4O channel census.*  Across all 9 channels, =04o= contains
+  4,992 non-empty channel entries: 4,915 complete positive =(q > 0, u, p > 0)=
+  triples and 77 incomplete triples (40 missing quantity, 25 unit only, 12
+  missing price -- 11 matched to delivered harvests, blanking =Value_sold=
+  while 10 keep =Quantity_sold=).  At record grain =(i, plot_id, j)=, 4,738
+  records report a channel quantity: 3,501 match a delivered harvest and
+  1,237 are unlinked; 171 are multi-channel (97 matched) and 15 span two+
+  sale units (7 matched).  Replaying the nine channels at source precision
+  reproduces served =Value_sold= and =Quantity_sold= with 0.0 max difference
+  (33 rows differ between =float32= and =float64= multiplication, including
+  Ranks #1--#3 by +2, -1, and -1 GHS).
+- *Mechanism behind the Top 4 (70.03%, GHS 110.17M) and Top 10 (82.09%,
+  GHS 129.15M).*
+  - *Ranks #1--#3 (57.31% of wave total; 27.20% + 15.06% + 15.06%)* are three
+    Cocoa / Maxi bag / =orgs= (trade-organization) sales in the *same
+    enumeration area* (EA 241, Brong Ahafo Region, two adjacent smallholder
+    households on 2.0--4.9 ha rented land, zero livestock, GHS 21--102 food
+    expenditure).  Every other EA 241 cocoa seller reports =unit_price = 475=
+    GHS/bag (the 2017--18 COCOBOD producer price) and =sold_qty == harvest_qty=.
+    On these three rows, plot-level total revenues at 475 GHS/bag were keyed
+    into BOTH the quantity and price slots (e.g., 15 bags x 475 = 7,125 in
+    quantity and 7 bags x 475 = 3,325 in price, copied onto both plots; and
+    14 bags x 475 = 6,650 in price beside 6,435 in quantity), giving
+    quantities 1,287x--1,425x the leave-one-out median (5 bags, =n_ref= 538
+    all / 413 matched).
+  - *Rank #4 (12.71%, GHS 20.00M)* is a Northern Region Yam / Tuber /
+    =traders= sale (1-member household, 4.05 ha; other crops on the same plot
+    carry normal GHS prices) reporting 2,000 tubers sold (vs 400 harvested)
+    at =traderssoldprice = 10,000= -- 3,333x the all-04o median (3.0 GHS,
+    =n_ref= 129) / 2,857x the matched median (3.5 GHS, =n_ref= 119),
+    consistent with total revenue in the unit-price slot or an Old-Cedi
+    10,000:1 slip.  It is the *only* one of the top 4 carrying the 10,000
+    float32 value.
+  - *Ranks #5--#10 (12.06%, GHS 18.98M)* show total revenue entered in the
+    unit-price slot (corroborated on sibling crops of the same households,
+    where cocoa plots compute as =q x (q x 475)=).  Ranks #5, #8, #9, and #10
+    all exceed 100x their leave-one-out channel price medians (214x--833x,
+    =n_ref >= 30=); Ranks #6 (Palm Nuts / Single / =other=, =n_ref= 0) and #7
+    (Plantain / Maxi bag / =traders=, =n_ref= 4) sit in thin cells and would
+    be missed by any screen that stayed silent below =n_ref= 30.
+  - *Why blanket 10,000 recoding fails:* of the four 10,000 entries in =04o=
+    (three matched = 13.23% of total value), two are literal 10,000 counts of
+    yams/oranges (one matched to 12,000 single yams harvested but coded under
+    =Groups of 100 pieces=, a container/sub-unit mismatch alongside an
+    adjacent household's 9,000) and one is a 1-=Other=-unit mango lump sum
+    (10,000 GHS).
+- *Reusable diagnostic.*  =lsms_library/_ghanasps_sales_audit.py= (opt-in,
+  unimported by runtime builders so *0* GhanaSPS cache hashes move and served
+  values remain untouched) provides =extract_ghanasps_4o_channel_sales=,
+  =replay_served_crop_sales=, =screen_ghanasps_channel_sales=, and
+  =audit_ghanasps_2017_crop_sales=.  It preserves all nine channels without
+  inferring a sold unit from harvest =u= or joining plots to 2013--14, and
+  emits explicit structured alerts for extreme (>1,000x) and high (>100x)
+  leave-one-out channel/pooled ratios (=min_ref=30=), thin reference cells
+  (1,576 channel / 872 pooled across all 4,813 comparable positive sales),
+  uncomparable units (102 =Other= rows), incomplete triples (77), two-unit
+  multi-channel sales (15 records / 7 matched), and unlinked sales (1,237
+  records).  Pinned by =tests/test_gh2071_ghanasps_crop_sales.py= and
+  =.coder/ledger/2071-ghanasps-2017-crop-sales-channels.md=.
+
 *** Units: the food_acquired vocabulary, and the residual codes
 
 =u= is the =harmonizedunit= Preferred Label set of =_/units.org= -- exactly

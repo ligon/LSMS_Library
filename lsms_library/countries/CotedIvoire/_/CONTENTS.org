@@ -1541,9 +1541,9 @@ Served: 7,528.  168 households have the 22-row block two or more times.  Each re
 ** =crop_production=
 
 =s16c= holds the harvest, =s16d= with no plot the dispositions.  *This wave is Mali's shape, not Togo's.*
-=s16cq16a= is filled on 3,595 of 21,737 crop rows, all unfinished, none of the 12,263 finished rows, though the form
+=s16cq16a= is filled on 3,595 of 21,737 raw crop rows (3,589 served after GH #2161 decoded 6 =9,999= cells), all unfinished, none of the 12,263 finished rows, though the form
 sends a finished crop to that question (16C.11: 1 = Oui goes to 16C.16, PDF p. 89).  So:
-- the 3,595 are served as recorded, keyed =harvest-to-date=;
+- the 3,589 served non-coded rows are served as recorded, keyed =harvest-to-date= (since GH #2336, =derivation_inputs= returns these same 3,589 rows);
 - a finished crop takes the sum of its dispositions where they state one unit, keyed =harvest-from-dispositions=, on its
   single row or its one =Farm-level= row: the rule ruled for Mali (#1437).  [2026-11-12: its extension to this wave is
   ruled, "Extend Mali's derivation"; GH #1437, why =s16cq16a= is blank, stays open.]  The ruling names Mali and Burkina Faso;
@@ -1570,8 +1570,8 @@ The dispositions hold 9999 on 9
 records, with no label calling it missing: they enter the sum as recorded, and Site Q names the rows.  171 derived totals are in =Autres=, whose free text
 (=tonnes=, =tricycle=, =régimes=) may hide two units, as Mali's disclosed.
 
-=s16d= has no exact repeats, unlike Togo's: 14,171 records on 14,171 keys.  Sales, option (d): 8,467, 7,675 on their single
-row, keyed =hh-crop-sale-single-row=; 792 on one =Farm-level= row each.
+=s16d= has no exact repeats, unlike Togo's: 14,171 records on 14,171 keys.  Sales, option (d): 8,466 served (8,467 raw before GH #2161 decoded =E2_703007='s cotton =9,999=), 7,674 on their single
+row, keyed =hh-crop-sale-single-row= (7,675 before #2161; =derivation_inputs= aligned to 7,674 under GH #2336); 792 on one =Farm-level= row each.
 - =s16dq05b= labels codes 1 to 7 and holds 20 others from section 7B's list with no label, 183 sales.  They read through this
   file's =s07bq03b= labels, =harmonize_unit_s16d=: cocoa sold in code 339 prices at 825,000 FCFA against 825 per kilo, and
   =s16dq05c/s16dq05a= is 1,000, so 339 is the =Tonne= the list says.  =Autres= (200 sales) has free text and is served =Autres=.
@@ -1586,7 +1586,7 @@ row, keyed =hh-crop-sale-single-row=; 792 on one =Farm-level= row each.
   waves), and =Banane ou plantain=: a tested patch, one wave table and one CotedIvoire re-warm.
 - =condition= is =s16cq16d=, read by code through this wave's own table, =2021-22/_/categorical_mapping.org=, with the
   answer in =condition_native=: 1 =Epis=, 2 =Grain=, 3 =Décortiqué=, 4 =Non-décortiqué=, 5 =Non concerné=.  No answer falls outside the ruled fold.  The file
-  states it on 3,578 of the 3,595 recorded rows, so a derived total carries =unknown_condition=: its dispositions have states of
+  states it on 3,578 of the 3,595 raw recorded rows (3,589 served after GH #2161), so a derived total carries =unknown_condition=: its dispositions have states of
   their own, not read here.
 - =s16cq16c= and =s16dq05c= are totals in kg, and =s16cq16b_autre= free text.  Not served.  Reading the kg totals is the survey-kg
   lane's: they would give every sale a kilogram, sack sizes included (=Sac moyen= 50, =Sac gros= 100 at the median on the sold side;
@@ -2777,3 +2777,44 @@ All 9,379 sale units use the seven labels on =s16cq16b=. The sale
 and harvest lists share codes, but the recorded units differ on 624
 lines. Keep the sale units even on the 14 lines whose =s16cq17= answer
 is the missing code 9,999.
+
+* 2026-12-29 -- =derivation_inputs= selects rows on decoded values (GH #2336)
+
+=Country.derivation_inputs()= runs inside =missing_codes.native()= so returned rows keep their
+stored survey answers.  Until GH #2336, =2021-22/_/mapping.py::inputs_hh_crop_sale= and
+=inputs_harvest_to_date= also ran their row-selection predicates on the native frame, admitting
+rows whose only presence came from GH #2161's decoded =9,999= codes:
+- =CotedIvoire::crop_production::hh-crop-sale-single-row=: 7,675 -> 7,674 rows (excludes
+  =E2_703007= =Coton=, where both =s16dq05a= and =s16dq06= are =9,999=; retains native =9,999=
+  on the 2 =s16dq05a= and 4 =s16dq06= single-row sales where the companion field is positive);
+- =CotedIvoire::crop_production::harvest-to-date=: 3,595 -> 3,589 rows (excludes the 6
+  unfinished lines carrying =s16cq16a == 9,999=).
+
+Both callables now reuse =_decoded()= (the PR #2328 pattern) for row selection while returning
+the selected rows with native recorded values intact.  The rebuilt =2021-22/crop_production=
+parquet is cell-for-cell identical to base.  Pinned by =tests/test_gh2336_derivation_inputs_counts.py=.
+
+* 2026-12-29 -- 2018-19 =s16b= floor investigation (GH #2426)
+
+Cross-module audit of all 42 held =2018-19/Data/Menage/*.dta= files and all 17 held
+=2018-19/Documentation/*= PDFs and Excel workbooks (plus the 2021-22 BID):
+- The four unit-conditioned lower floors in =s16b_me_CIV2018.dta= (=s16bq03a= = 350 Kg on
+  4,442/5,399 = 82.3%; =s16bq03a= = 3,650 g on 109/119 = 91.6%; =s16bq09a= = 3,600 g on
+  73/83 = 88.0%; =s16bq07a= = 370 g on 16/22 = 72.7%) are unique to =s16b_me_CIV2018.dta= across
+  all 42 files (including =s16a_me_CIV2018.dta=, whose parcel-level fertilizer and phytosanitary
+  quantities have no floor).
+- *Post-collection proof:* CAPI validation E2 (=CIV-EHCVM1-QNR-MEN-CAPI-VAGUE1.pdf= p. 188,
+  =VAGUE2.pdf= p. 194) enforces =(s16Bq09a + s16Bq07a) <= s16Bq03a= when all three units agree,
+  yet one Phosphates (=s16bq01 == 4=) row in fieldwork group 1 stores =s16bq03a= 3,650 g,
+  =s16bq07a= 370 g, and =s16bq09a= 3,600 g (=3,970 > 3,650=), the sole E2 violation in the file.
+- *Corroboration from =s16a= and =s16bq09a=:* On all 27 matched =s16b == 3,650 g= phytosanitary
+  lines whose household also reports =s16a= in grams (16 pesticide, 8 fungicide, 2 herbicide,
+  1 other phyto), 27/27 have parcel-summed =s16a= strictly below 3,650 g (1 g to 3,380 g).
+  On all 2,431 =s16b == 350 kg= bought lines with both units in Kg, 2,431/2,431 (100.0%) have
+  =s16bq09a <= 350= kg (98.35% strictly below; p80 of unclipped =s16bq09a= Kg is exactly 350.0).
+- *Hypotheses:* Standard package / NSU weight (a) and unit-conversion error (c) are refuted;
+  NSU covers food items only and upper tails above each floor are untouched.  The data match
+  independent per-(variable, unit) post-collection lower-clamping (consistent with an inverted
+  inequality =<= for =>= in an upper-tail outlier-capping script).  Neither BID documents it;
+  the origin remains open for INS Cote d'Ivoire / World Bank LSMS inquiry, and =s16bq07a == 370=
+  (16/22 gram gift lines) remains unruled.  Pinned by =tests/test_gh2426_civ_gram_fillers.py=.
