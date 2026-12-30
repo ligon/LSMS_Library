@@ -326,9 +326,10 @@ class TestBuildClosureIsolation:
         assert importers == [], f"Unexpected build/package imports: {importers}"
 
     def test_no_build_transform_registered_from_audit_module(self):
+        assert len(_build_registry._BUILD_TRANSFORMS) > 0
         offenders = [
             name
-            for name, fn in _build_registry._BUILD_TRANSFORMS.items()
+            for name, (fn, _tables) in _build_registry._BUILD_TRANSFORMS.items()
             if getattr(fn, "__module__", "") == audit.__name__
         ]
         assert offenders == []
