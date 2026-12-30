@@ -33,9 +33,10 @@ FILES = {'Niger': 'ner2021', 'Senegal': 'sen2021', 'Togo': 'tgo2021', 'Benin': '
 #: Lines blanked by the rule (ruling item 1), and by name (item 2, Togo only).
 RULE = {'Niger': 23, 'Senegal': 28, 'Togo': 7, 'Benin': 2, 'Mali': 3}
 NAMED = {'Togo': [(310, 2, 1, 99.0)]}
-#: Released s16bq03a values a country's script serves missing for another, documented reason:
-#: Niger 2021-22's "don't know" 9999 (GH #865, Niger/_/CONTENTS.org; one Organic manure line).
-SENTINELS = {'Niger': (9999.0,)}
+#: Released s16bq03a values a country's script serves missing for another, documented reason.
+#: Niger 2021-22's "don't know" 9999 (GH #865) migrated from script-side masking to
+#: Niger/_/missing_codes.yml under GH #2219, so get_dataframe decodes it at read time.
+SENTINELS: dict[str, tuple[float, ...]] = {}
 KEY = '{}::plot_inputs::organic-total-98-unknown'
 
 
@@ -185,7 +186,6 @@ class TestConfig:
 
 def _read(country, name, wave=WAVE, **kwargs):
     from lsms_library.local_tools import get_dataframe
-    kwargs.setdefault('missing_codes', False)
     tag = FILES.get(country)
     path = ROOT / country / wave / 'Data' / name.format(tag=tag)
     return get_dataframe(str(path), **kwargs)
