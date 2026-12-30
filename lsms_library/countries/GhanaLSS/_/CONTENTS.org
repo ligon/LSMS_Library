@@ -1482,6 +1482,63 @@ algebraically a no-op here -- measured, not assumed), and
 *Knock-on:* =food_prices(units='kgvalue')= (= =Expenditure / Quantity_kg=) now
 returns values on produced rows in these four waves where it returned NaN.
 
+**** Which 8H records the farmgate inputs include (GH #1141, #1145)
+
+=derivation_inputs= for =8h-farmgate= follows each wave's =s8hq1= filter
+on individual food lines, before stacking visits. GLSS4 keeps numeric 1.
+GLSS5 and GLSS6 compare the Stata label =yes= but return the original codes.
+GLSS7 excludes numeric 2, retaining blank screeners under GH #1140. Its
+recorded census below therefore gives 65,609 + 720 = 66,329 eligible source
+records. The three earlier gates still exclude blanks (GH #1145).
+GLSS3 also reads 8H, without a screener filter. Its exclusion from this
+key is the coverage decision above.
+
+An eligible line can lack a quantity at every visit. GLSS4 and GLSS5 drop
+empty quantities before serving a visit. GLSS5 also groups on =Price=,
+so a missing or zero price can exclude a reported quantity. GLSS6 averages
+prices within =(i, j, u)= /before/ dropping visits without quantity, so
+even a price alone can affect another line's valuation. GLSS7 can serve
+a price alone without stamping the key. Among blank screeners its census
+counts 17 price-only /visit cells/ and 9 /source records/ with price but
+no quantity at any visit. The inputs retain the wide answers in all these cases.
+Their =(t, i)= index repeats across foods. The projection includes GLSS4's
+=homagrcd= but omits =foodcd= in GLSS5–7, so a household match alone cannot
+establish which item contributed.
+
+GLSS4 and GLSS5 have no blank screens. GLSS6 has 60 in six households.
+All 60 lack months consumed, every quantity, unit and price, even
+counting a recorded zero as an answer. Applying GLSS7's rule to the
+three earlier rounds would add those empty inputs. A replay found no
+change in any round's acquisitions, kilograms or nutrient totals.
+
+An explicit “No” can coexist with a positive quantity. The last three
+columns count those food lines, the households reporting them and
+the lines with at least one nonzero quantity paired with a nonzero price.
+GLSS4–6 share the line price across visits. GLSS7 asks for a price at
+each visit.
+
+| Wave    | All lines | Eligible | Explicit No | No with quantity | Households | Of these lines, priced |
+|---------+-----------+----------+-------------+------------------+------------+------------------------|
+| 1998-99 |    44,603 |   44,257 |         346 |              346 |        272 |                    257 |
+| 2005-06 |   424,052 |   48,270 |     375,782 |              422 |        240 |                    366 |
+| 2012-13 | 1,056,270 |   76,980 |     979,230 |              212 |        153 |                    204 |
+| 2016-17 |   934,584 |   66,329 |     868,255 |                0 |          0 |                      0 |
+
+Every current filter excludes the explicit No lines. Their answers remain in
+the source. The conflicting answers cannot establish which is correct.
+
+One correction to the historical GH #1140 account below. In GLSS7
+the 39 blank-screen lines with quantities all have months
+consumed. All 109 quantity cells have a unit. Only 108 have a price.
+One at calendar visit 2 lacks it. The sums are 285.00 in mixed units
+over all 109 and 1,009.05 in recorded currency over the 108 priced cells.
+
+The returned inputs omit =foodcd= in GLSS5–7. In these rounds 4,475,
+4,606 and 10,146 returned rows respectively have at least one other
+row with identical household key and returned answers. Each eligible
+household and source item pair was unique. Use the source item
+identifier when distinguishing those lines.
+
 **** 12B is a value per eating occasion, not a recall value (fixed 2026-09-11)
 
 GLSS1/GLSS2 =food_acquired= served =Y12B.VFOODCPD= as the produced-side
@@ -3772,6 +3829,9 @@ every wave.  A duplicate key is Trap 1's disease in a new coat: not a wrong
 answer that raises, but a plausible one chosen by file order, indistinguishable
 from a correct table.
 
+File order also mattered when the two Section 12 =FOODCD= tables
+shared a name.  See the GLSS1 and GLSS2 code lists below (GH #1082).
+
 *Which meaning occurs where* -- measured on the raw source variable of every
 wave (=slurm_logs/ghana_audit/u6_measure_731.py=, output =.out= alongside):
 
@@ -4142,9 +4202,30 @@ encoding artefact (2012-13 code 262's Aggregate read =Cooked Rice and Stew=
 followed by two mojibake =Ê= characters, a twin of code 254's clean label).
 
 /Correction, 2026-09-16./  "User-visible through =labels='Aggregate'="
-above overstated it: =Country._relabel_j= reads the COUNTRY table only, and
-the wave =Aggregate Label= columns are never consumed by the API.  They are
-configuration checked for spelling drift, not live aggregation rules.
+above overstated it.  =Country._relabel_j= uses the country table alone
+for this request.  The wave columns are checked for spelling drift.
+
+*** Comparing the historical wave groups with the published groups (GH #956, 2026-12-29)
+
+=Wave.categorical_mapping= exposes each wave's =Aggregate Label= and
+=tests/test_ghanalss_food_label_canonical.py= reads it.  To compare it
+with the published grouping, match each nonblank wave =Preferred Label=
+to its own year column in the country table.  Count each code row even
+when several share a name.
+In GLSS5–7 the 264 blank wave names are purchase codes with no food
+name, so never join on blanks.
+
+After the GLSS4 code corrections (#2376), all 968 named rows match one
+country row each.  On 409 rows the group strings differ, including 22
+blank wave targets.  Equal names alone cannot establish equal groups.
+In GLSS7 the wave gives both =Milk (fresh)= and =Milk (evaporated)= two
+targets each, their own name and =Milk=.  Both keep their own names in
+the country selection.  Taking the last wave row would hide the split.
+
+The reverse lookup can also have several answers.  In GLSS3 and GLSS4
+three wave names lead to =Guinea Corn/Sorghum=, then to =Millet/Sorghum=
+on the Aggregate axis.  The first step can create duplicate keys, which
+is why those two scripts call =ghanalss.reconcile_after_crosswalk=.
 
 *** The country =Aggregate Label= column (2026-09-17, supersedes PR #937)
 
@@ -4152,9 +4233,10 @@ configuration checked for spelling drift, not live aggregation rules.
 Label= for every one of its 215 Preferred Labels, so
 =Country('GhanaLSS').food_expenditures(labels='Aggregate')= resolves
 (215 -> 209 groups) and =Feature('food_expenditures')(['GhanaLSS'],
-labels='Aggregate')= no longer drops the country.  A blank cell would be a
-silent merge, not a partial feature (GH #925), which is why the column is
-complete and a singleton carries its own name.
+labels='Aggregate')= no longer drops the country.  The column is complete
+and a singleton carries its own name.  GH #925 fixed a silent merge
+on blank cells.  Today a missing target keeps the Preferred Label with
+a =LabelPassThroughWarning=, or raises in strict mode (GH #787).
 
 *Why this had to be done twice.*  PR #937 (2026-09-16) published the same
 column keyed on the =j= the API served that day -- the WAVE vocabulary,
@@ -4671,15 +4753,30 @@ rows change*, all =Nigeria -> Foreign Country=; the ten Ghanaian labels and
 their counts, the 6 NA, =Relationship= and the kinship columns are
 byte-identical.  1987-88 and 1988-89 now share one =Birthplace= vocabulary.
 
-** The two GLSS1/GLSS2 =categorical_mapping.org= files each name the other wave
+** GLSS1 and GLSS2 have two different =FOODCD= lists (GH #1082, 2026-12-29)
 
-=1987-88/_/categorical_mapping.org= line 1 says "...for *1988-89*";
-=1988-89/_/categorical_mapping.org= line 1 says "...for *1987-88*".  Harmless,
-but it is evidence the two are near-copies: =diff= is the header line, three
-=Refined= / =Regined oil= typos, and the =* Y01C= section, which exists only in
-1988-89.  Fix when either file is next touched.  /1988-89's header was fixed
-2026-09-02 (GH #692); 1987-88's still says "1988-89" -- fix when that file is
-next touched./
+=Y12A.DAT= (purchases) and =Y12B.DAT= (home production) both call the
+variable =FOODCD=.  See the household questionnaires, sections 12A and
+12B, PDF pp. 64–69.  In each wave =FOODCD_12A= lists 61 codes and
+=FOODCD_12B= lists 52.  All 52 occur in 12A, but six have different
+wording.  In particular, 360 in 12A is food eaten away from home.  In
+12B it is the residual item numbered 361 in 12A.
+
+Both lists previously had the same Org name.  A named read warned and
+returned 12A, while the wave dictionary silently kept 12B.  The scripts
+decode through =harmonize_food= columns =Code_12A= and =Code_12B= to
+=Preferred Label=.  This also explains the harmless text difference at
+GLSS2 code 330, “Regined oil” in the 12A list and “Refined oil” in
+=Label_12A=.  Both point to =Other Oils= by code.  All list entries and
+the raw variable name are preserved.
+
+** The two GLSS1/GLSS2 =categorical_mapping.org= files each named the other wave
+
+Each header once named the other wave.  The files were near-copies,
+differing only in the header, three =Refined= / =Regined oil= spellings
+and the =* Y01C= section found only in 1988-89.  The 1988-89 header was
+corrected on 2026-09-02 (GH #692) and the 1987-88 header on 2026-12-29
+(GH #1082).
 
 * Adjudication of the 11 =absent= coverage cells (2026-08-20)
 
@@ -5636,6 +5733,32 @@ the last unwired money in Section 9.
 
 ** The =Farm-level= convention: mark the axis a survey does not resolve
 
+*** 2026-12-29 — Separate plot and crop markers in =plot_inputs= (GH #1119)
+
+This supersedes the =j= spellings and pending migration below, including
+the Q43–44 example.  In 1987-88 and 1988-89, =plot_id='Farm-level'= on
+every row because Section 9 has no plot roster.  Only the six household
+expense categories in =Y09D3B.DAT= (Q43–44, =CRLABOT1= through =CRLABOT6=)
+use =j='(not crop-specific)'=.  The earlier “STILL UNWIRED” entry predates
+their inclusion in =ca35289b5=.  The scripts retain positive cells from
+that list.  The other seven files (=Y09D1A= through =Y09D3A=) each name a
+crop field, even for Transport, Containers and Storage.  A missing quantity or
+unit therefore cannot identify household expenses.
+
+Eight crop-specific lines have a literal dot in the crop field, four
+per wave.  The existing crop filter omits these lines, including seven
+positive payments totalling 14,250 old cedis and one recorded zero.
+Three lines also give a quantity and unit.  These are missing crop
+identities, distinct from the six household expense categories.
+
+The native key is =(t, i, plot_id, input, j)=.  Each expense category
+appears in only one of these two branches, so the marker change cannot
+combine a household expense with a crop row in the duplicate reduction.
+The recall period is twelve months.  The input key records the survey
+wave, and interview dates cannot date the expense within that period.
+
+*** Historical convention (2026-09-16)
+
 Established here (@ligon, 2026-09-16) and expected to recur: surveys record
 farm quantities at four different grains, and *none is better or worse in
 general* -- which you want depends on the application.
@@ -5865,8 +5988,8 @@ stack.  The first ruling was spelled =s8hq1 == 1=, which is what 1998-99
 (=== 1=), 2005-06 and 2012-13 (=== 'yes'=) do; red-team r2 measured that it
 also dropped 39 blank-screener rows carrying real consumption, and the
 ruling on GH #1140 (@ligon, 2026-10-19) fixed the gate at =!= 2=: drop only
-"No".  The sibling waves still drop their blank screeners; measuring them
-is GH #1145.  2016-17 was the only multi-visit round without any gate.
+"No". See the GH #1145 counts above for the other rounds. Before this
+change 2016-17 was the only valued multi-visit round without a gate.
 
 Census of =g7sec8h.dta= (934,584 rows), what the gate removes and keeps:
 

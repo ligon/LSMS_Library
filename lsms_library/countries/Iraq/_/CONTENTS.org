@@ -532,3 +532,31 @@ uses the uppercase 2012 labels for those pairs. The two readings
 =mosul= and =NAINAWA= remain distinct, giving 19 pooled names. The
 replacement discussion's “Ninevah” does not settle which area is meant.
 A matching label alone establishes no continuity of sample clusters.
+
+* 2012 durable instances (GH #316, #905)
+
+Section 18 distinguishes instances by =durable_serial=. The 2012 script
+groups them by =questid= and =durable_code= before the library adds =t=.
+It sums =q1801= (Quantity), =q1805= (Value) and =q1803= (Purchase Price)
+independently. An unreported price on every instance stays missing even
+when the count and value are present. The generic assets collapse adds
+only Value. The mixed registry keeps 2006-07 on its YAML path.
+
+** Interpreting the ownership count (2026-12-29)
+
+The script's “one row per physical instance” description needs a
+qualification. Of 601,928 Section 18 rows, 470,928 have no serial,
+purchase price or current value. Each stands alone for its household
+and durable code. Of these rows, 190,223 report a positive =q1801=.
+The other 131,000 rows have a serial and a current value. One lacks
+a purchase price and two report zero owned.
+
+The dictionary calls =q1801= “Number of durable good owned”. Within
+all 20,524 repeated =(questid, durable_code)= groups the reported
+count is constant. In 20,444 groups it equals the number of
+serials. The existing sum gives 106,035 across the repeated groups.
+Counting each group's common answer once would give 45,877. The
+60,158 difference is a diagnostic. GH #905 preserves the existing
+sum. Check the questionnaire and the 80 exceptions before treating
+the sum as a count of distinct goods. Review the two monetary fields
+separately.
