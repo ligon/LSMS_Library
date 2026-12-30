@@ -64,6 +64,14 @@ Inherit `STANDING.md §4`. Task-specific invariants:
 - None. No scientific, schema, or policy change is requested; this is a pure performance vectorization of the existing GhanaLSS reducer.
 
 ---
-### Phase 3 — verification (fill at task end)
+### Phase 3 — verification
 
-_Pending implementation and verification._
+- `lsms_library/countries/GhanaLSS/_/ghanalss.py::reduce_duplicate_food_rows` — **OK (anchored on §§1–5)**: replaced `_sum = lambda s: s.sum(min_count=1)` with vectorized Cython `grouped[sum_cols].sum(min_count=1)` and `grouped[[price] + first_cols].first()`, with object-column numeric coercion (`pd.to_numeric`), exact column order (`[*keys, quantity, *carried, price]`), `dropna=False` / `sort=False`, non-mutation of input `df`, and `df.attrs` preservation. Static AST check confirms zero `lambda` nodes in `reduce_duplicate_food_rows`.
+- `lsms_library/countries/GhanaLSS/_/ghanalss.py::reconcile_after_crosswalk` — **OK (anchored on §§2–5)**: unchanged; verified both unique-key identity fast path and duplicate-key reduction path with `Derivation` and `Expenditure`.
+- `tests/test_gh905_ghanalss_food_reducer.py` — **OK (anchored on §§1–4)**: 19 offline synthetic unit tests + 9 `@pytest.mark.requires_s3` held-data tests covering all 7 GhanaLSS waves (`1987-88` through `2016-17`) and all live call sites (`1991-92`, `1998-99`).
+- **Held-data 100%-row live call-site verification**:
+  - `1991-92` `reconcile_after_crosswalk`: 682,627 -> 682,547 rows (160 dup rows), `0` NA diffs, `0` ULP (`Quantity`, `Expenditure`, `Price`), `90.729s -> 0.2705s` (**335.4×** speedup; full wave script `105.85s -> 18.20s`).
+  - `1998-99` Section 8H `prod_long`: 98,482 -> 98,475 rows (14 dup rows), `0` NA diffs, `0` ULP (`Quantity`, `Price`), `7.652s -> 0.0369s` (**207.2×** speedup).
+  - `1998-99` `reconcile_after_crosswalk`: 660,207 -> 660,172 rows (70 dup rows), `0` NA diffs, `0` ULP (`Quantity`, `Expenditure`, `Price`), `80.886s -> 0.3466s` (**233.3×** speedup; full wave script `89.75s -> 5.88s`).
+- **All-7-wave cross-visit parity verification** (`keys=['t', 'i', 'j', 'u', 's']`, 4,000-group real slices per wave): `0` NA diffs across all 7 waves; max ULP `0` on 5 waves, `<= 2` ULP on `1998-99` (`Quantity` 1, `Price` 2), `<= 1` ULP on `2016-17` (`Expenditure` 1); `58.0×–76.2×` speedup.
+- **Test suites & audits**: `tests/test_gh905_ghanalss_food_reducer.py` 28/28 passed (19 offline + 9 held-data); offline suite (`test_gh905_ghanalss_food_reducer.py`, `test_gh905_foodfast.py`, `test_gh905_spfast.py`, `test_windows_portability.py`, and all GhanaLSS unit tests) passed with 0 failures; `scripts/api_surface_audit.py --strict` exited 0; `find lsms_library/countries -name '*.parquet'` empty.
