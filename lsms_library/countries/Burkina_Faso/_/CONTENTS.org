@@ -534,11 +534,12 @@ Variable names differ from EHCVM waves: cluster is =zd= (not =grappe=), food ite
 *** 2018-19 and 2021-22 waves (EHCVM)
 Section 7B records the food item (=s07bq01=), seven-day consumption
 (=s07bq03a=), its unit and size (=s07bq03b/c=), own production (=s07bq04=)
-and gifts received (=s07bq05=).  #876 subtracts both sources from consumption
-and serves them separately as =produced= and =inkind=.  The last purchase
-has its own recency (=s07bq06=), quantity, unit and size (=s07bq07a/b/c=)
-and bill (=s07bq08=).  That bill covers one transaction.  =vague= identifies
-the fieldwork group.  Each household answers once and has =visit= 1 (#851).
+and gifts or other receipts (=s07bq05=).  #876 subtracts both sources from
+consumption and serves them separately as =produced= and =inkind=.  The last
+purchase has its own timing (=s07bq06=), quantity, unit and size
+(=s07bq07a/b/c=) and bill (=s07bq08=).  That bill covers one transaction.
+=vague= identifies the fieldwork group; each household answers once and has
+=visit= 1 (#851).
 
 [2026-11-03, GH #1224] =food_acquired.u= now carries =s07bq03c= as =<unit> (<Size>)= where it names a size (only Petit, Moyen, Grand occur here).  The =ehcvm_units= decode runs at extraction, so the base is the decoded label; 176 2018-19 rows (=Litre= / =Grand= 175, =Kg= / =Grand= 1) keep the bare unit so the kg ladder still reads them.  Cold: 2018-19 rows 138,416 -> 138,429, =u= 36 -> 77; 2021-22 rows 69,708 -> 69,721, =u= 34 -> 81.  =lsms_library/ehcvm.py=.
 
@@ -1696,6 +1697,29 @@ the 14 rice lines (#2130), seven pasta lines (#2131) or 258
 low-unit-value lines with a positive remainder (#2135) shares a purchased
 key with another line.  Grouping therefore cannot explain these flags.
 
+** 2026-12-29 -- Reading the two files and the three result levels
+
+Both 2021-22 questionnaires (=bfa_ehcvm2_vague1.pdf= and
+=bfa_ehcvm2_vague2.pdf=, PDF p. 38) route responses 4 and 5 in 7B.06
+to the next line. The interviewer manual (=manuelagent_ehcvm2_version_v2.pdf=,
+PDF pp. 82–83) confirms the skip. It allows a different unit for 7B.07.
+The bill in 7B.08 covers the quantity in 7B.07. A difference in units
+can therefore be a valid response even when #876 cannot price that line.
+
+For #2087 use =get_dataframe(..., missing_codes=False)= on each component.
+Since #1983 the ordinary reader decodes the two #2054 panel bills before
+the valuation. Also apply the #1965 purchase-unit formatter to both files
+when checking the comparison. Replaying only the original input labels
+misses the seven sack matches described below.
+
+For #2088 compare the purchased lines from =Wave.food_acquired()= with
+the Country sum after one panel-ID substitution. Keep the cross-section
+namespace separate. Both samples carry =visit= 1. A later Feature call
+drops this constant for these waves. Its common-grain pairing report
+cannot recover the lines already combined in Country. A blank =Price=
+on a sum (#2104) does not prevent =food_prices(units="unitvalue")= from
+dividing the available amount by the whole quantity.
+
 ** Checking the mass of the two lots (GH #2086)
 
 A check of the last-purchase unit field found five 2021–22 purchase lines
@@ -1723,7 +1747,9 @@ The #876 valuation rule stands.
 =food_acquired.Expenditure= used to be wired straight to =s07bq08=, whose
 Stata label is "7B.08. Valeur (en FCFA) du [PRODUIT] achete la derniere
 fois" -- the value of *one* purchase, with recency recorded in =s07bq06=,
-on the same row as =Quantity=, a *7-day* consumption figure.
+on the same row as =Quantity=, a *7-day* consumption figure.  The 30-day
+purchase window is the intended one; the calculation does not check
+=s07bq06= for recency (GH #2087).
 Section 7B is headed "Consommation alimentaire des 7 derniers jours et achat
 des 30 derniers jours"; the row carried both clocks and nothing in the frame
 said so.  =s07bq05=, the quantity received as a GIFT, was never read at all.
@@ -1734,11 +1760,14 @@ identity (construction "C", @ligon 2026-09-12):
   : Quantity     = (s07bq03a - s07bq04 - s07bq05).clip(0)
   : Expenditure  = Quantity * (s07bq08 / s07bq07a)
 
-On a single priced line, =Expenditure / Quantity= recovers the last bill
-per unit.  This identity can fail after grouping (#2088).  The value stays
-missing if the bill is unavailable, the last count is missing or nonpositive,
-or either unit or size is missing or differs.  #1452 uses the unit weights
-for =Quantity_kg=.  #876 makes no conversion between packages.
+-- the 7-day consumption net of own production AND of gifts, times the unit
+value of the last purchase.  On a single valued product line,
+=Expenditure / Quantity= recovers that last-purchase unit value; this
+identity need not survive grouping (#2088).  The value stays missing if the
+bill is unavailable, the last quantity is missing or nonpositive, or either
+unit or size is missing or differs.  #1452 uses the survey unit weights for
+=Quantity_kg= on consumption; those weights do not enter this comparison and
+#876 makes no conversion between packages.
 
 And the gift quantity is now SERVED, on its own =s = 'inkind'= rows in the
 consumption unit =s07bq03b=, with =Expenditure= *NA*.  EHCVM asks no value
@@ -1803,10 +1832,12 @@ is settled by =ehcvm_conso=, not by the size of the number.
 ** What this does NOT fix
 
 - At the time of #876 the index omitted size.  Since #1224, =u= carries
-  named sizes on non-metric packages.  The comparison still requires both
-  unit and size, including for units that keep a bare label.
-- The intended purchase window is 30 days.  #876 applies no recency filter.
-  See the exceptions under #2087 above.
+  named sizes on non-metric packages, and the comparison still requires both
+  unit and size, including for units that keep a bare label.  Two distinct
+  products can still share the same sized unit and harmonized food (#2088).
+- The intended purchase window is 30 days, but a positive last bill alone
+  cannot establish the date of purchase and an older purchase can supply food
+  consumed this week.  #876 applies no recency filter; see #2087 above.
 - =s07bq07a/b/c= (the last purchase's own quantity and unit) are still not
   served as rows of their own; they are inputs to the unit value, retrievable
   through =derivation_inputs=.
