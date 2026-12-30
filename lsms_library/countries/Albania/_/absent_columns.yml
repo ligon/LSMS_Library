@@ -24,8 +24,20 @@ absent_columns:
     waves: ['2003', '2004']
     columns: [Rural]
     reason: >-
-      As for sample: not in the files of either round, derivable per PSU from the
-      2002 round.
+      As for sample: not in the released files of either round (2003 w2_*
+      omits cover items B0_Q09..B0_Q13; 2004 w3_* omits m0_q09..m0_q13), and a
+      lookup by 2002 PSU describes only the 2002 location rather than a mover's
+      current settlement.  Instrument check (GH #2631, 2026-12-29): repo-held
+      PDFs contain only Part 2 modules (alb03q2.pdf, 44 pp., Modules 2-11, no
+      urban/rural item; alb04hhq2.pdf, 44 pp., printed pp. 5-47, Modules 2-13,
+      where PDF p. 36 / printed p. 41 Module 10B Q7 has only a bracketed
+      [RURAL:/URBAN:] interviewer wording prompt and PDF p. 39 / printed p. 44
+      Module 12 lists urban/rural old-age pension codes).  DDIs (catalogs 87
+      p. 10 and 88 p. 11) list separate Part 1 forms alb03q1.pdf and
+      alb04hhq1.pdf (printed pp. 1-4, Control Form / cover + Module 1) plus
+      BIDs/codebooks that are not held in this repository.  Disposition
+      (not-asked vs. asked-not-distributed) therefore remains unconfirmed;
+      status/evidence are intentionally omitted so Site B warnings stay active.
   - table: plot_features
     waves: ['2008']
     columns: [Tenure, LandTitleDocument, Irrigated]
