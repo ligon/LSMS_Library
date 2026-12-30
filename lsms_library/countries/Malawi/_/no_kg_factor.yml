@@ -2,6 +2,10 @@
 # foods that households wrote in 2019-20 (malawi.solid_volume_label). The labels occur in no
 # other round. See CONTENTS.org, 2026-12-24.
 no_kg_factor:
+  # GH #2017. The Preferred food name is generic in all five rounds
+  # that serve it. Keep measured weights and direct metric conversions.
+  - item: Other
+    reason: Module G pools different foods under this name. Neither item nor unit averages identify their weights.
   - item: 'Bean, Brown'
     units: ['Millilitre (Volume)']
     reason: A volume of a solid food. Its weight is not recorded, and prices do not give it.

@@ -210,7 +210,9 @@ def test_volumes_of_solid_foods_have_no_weight(food):
     new = _volumes(food)
     assert len(new) == 87 and new.Quantity_kg.isna().all() and new.Derivation.eq(VOLUME).all()
     levels = new.index.get_level_values
-    assert set(zip(levels("j"), levels("u"))) == set(malawi._no_kg_factor_cells())
+    # #2017 adds a whole-food declaration independently of these unit pairs.
+    assert set(malawi._no_kg_factor_cells()) == (
+        set(zip(levels("j"), levels("u"))) | {("Other", None)})
     assert set(_volumes(malawi.food_acquired()).index.get_level_values("t")) == {"2019-20"}
     assert len(_volumes(malawi.food_quantities(units="kgs", waves=["2019-20"]))) == 87  # in their own unit
 

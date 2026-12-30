@@ -2424,8 +2424,73 @@ responses changed the fallback for 476 of their 927 source rows from
 rows represent 322.86 kg under the former estimate and 107.14 kg under
 the new one. No reported survey kilograms changed. No other item or
 earlier wave changed factor. The generic label combines different foods,
-so an inferred kilogram for this group needs care. GH #2017 tracks this
-sensitivity to the choice of label.
+so an inferred kilogram for this group needs care. The #2017 decision
+below supersedes this inference for generic foods.
+
+* 2026-12-28 -- Which weights can reach generic Module G foods? (GH #2017, #2521)
+
+The comparison above dates from #2008.  The food concordances
+(=kg_factor_items.csv= in each wave) give nine generic codes in 2010–11
+and 2013–14, ten in 2016–17 and ten in 2019–20.  Only nine of the last
+two sets coincide.  Code 414 changes from =Other vegetables (specify)=
+to generic, and 837 from =Other(specify)= to =Kalongonda (mucuna)=.
+The 2019–20 and 2024–25 dictionaries agree on all ten generic codes
+(=2024-25/_/borrow_dictionaries.json=).  Only 414 has an IHS5 factor
+match (#2398).  Even the rule for a volume written under unit 23 treats
+916 as liquid and the other nine as solids (#2457).  The common display
+label =Other= provides no evidence for a common weight.
+
+At =60ea6d443=, reversing only the 2024–25 name on the same six-wave
+acquisitions gives a different count from the #2008 comparison.  Going
+from =Other (specify)= to =Other= moves 352 of 927 rows from =unit= to
+=item_unit= (312 purchased, 18 produced, 22 in kind).  Their estimated
+mass falls from 218.03 to 44.99 kg.  No earlier wave, named food or
+precomputed weight changes.  The 663 bills still sum to MWK 609,500.
+
+Before #2017, 921 of the 927 rows had a mass under the default rule.
+They total 621.80 kg.  Using the available unit estimates in place of
+item estimates gives 794.84 kg on the same rows.  Withholding inferred
+factors for =Other= leaves 206.14 kg on 173 rows, including the default
+treatment of volumes.  With =units='iu'= and =allow_inferred=False=,
+118 rows have kilograms and 55 have litres.  These comparisons measure
+sensitivity and coverage.
+
+The 2024–25 producer checks IHS5 weights by native food number, region,
+unit and specify text.  None of the 927 rows has a borrowed weight.
+The separate optional =published= step in #2521 looks up IHS3 weights for
+2004–05 only.  None of its 306 eligible item, unit and region cells
+has item =Other=.
+
+** Decision and coverage
+
+The =Other= entry in =no_kg_factor.yml= withholds price-based estimates
+in every wave.  It keeps reported kilograms and metric conversions.
+=Other Cereals= and other named groups retain their own rules.  A code
+for an unspecified food is independent of a code for an unspecified unit.
+
+The table counts source rows in =food_acquired= before combining like
+units.  The last column counts purchases with a positive bill and mass.
+The 2004–05 release has no rows under this generic label.
+
+| Wave    | Other rows | Positive kg rows | Total kg | Purchases with kg |
+|---------+------------+------------------+----------+-------------------|
+| 2010–11 |        213 |               69 |  207.532 |                49 |
+| 2013–14 |        161 |               68 |  125.434 |                57 |
+| 2016–17 |        439 |               63 |  146.822 |                35 |
+| 2019–20 |       1357 |              192 |  400.134 |               143 |
+| 2024–25 |        927 |              173 |  206.142 |               117 |
+|---------+------------+------------------+----------+-------------------|
+| Total   |       3097 |              565 | 1086.064 |               401 |
+
+Nine of these rows have survey weights in kilograms.  The other 556
+use metric conversions, including 114 volumes under the usual one
+kilogram per litre convention.  Use =units='iu'= to keep litres separate.
+After combining like units, =food_quantities(units='kgs')= has 561
+kilogram rows for =Other=, down from 3,016.  A unit-only estimate would
+give about 2,970 kg across the five rounds.  The former pooled rule
+gave 2,541.54 kg and 2,448 purchase prices per kg.  Neither estimate
+has a common physical basis here.  The new rule leaves the original
+answers, bills and dietary participation unchanged.
 
 Brief table of contents and todo list. Malawi has 6 waves of data (2004-05 to 2024-25), corresponding to IHS2-IHS6 plus IHPS.
 
@@ -4316,12 +4381,12 @@ Three things follow, all of them easy to get wrong:
    price and not a recalled price -- it is what the item sells for in that
    community *now*.
 2. *The basis is explicit*: the per-unit price is =Price / NumberOfUnits=.
-   Do not assume =NumberOfUnits= is 1; it is 50 for 2,345 rows, 250 for
-   1,085, 500 for 875.  The one exception is constructed, not reported:
-   on the 17 items whose count cell the form strikes out, a priced row is
-   served 1 under the registry key
+   The reported count is 50 for 2,345 rows, 250 for 1,085 and 500 for
+   875.  On 16 of the 17 items whose count cell the form strikes out, a priced
+   row is served 1 under the registry key
    =Malawi::community_prices::struck-item-one-unit= (GH #827, below) --
-   filter on =Derivation= to tell the two apart.
+   filter on =Derivation= to tell the two apart.  The count stays missing
+   for cigarettes (CK33).
 3. *The unit is a free field for 34 of the 51 items; for the other 17 the
    form STRIKES IT OUT* (corrected by GH #827, entry below).  Before #827
    this point read: "The unit is a free field, not pre-printed, and is
@@ -4342,14 +4407,12 @@ Three things follow, all of them easy to get wrong:
    not all non-food -- Soft Drink and Beer are struck -- and Bar Soap is
    not struck: it carries a unit on 99-100% of priced rows.)
 
-*The 19/51 label overlap with =food_acquired= is not the defect it looks
-like.*  =harmonize_price_item= prices 51 items of which only *21 are
-foods*; 19 of those 21 join =food_acquired.j=.  The two that do not are
-=Beans= (=food_acquired= splits it into =Bean, White= / =Bean, Brown=,
-which share the Aggregate Label =Pulses, Mid-b=) and =Soft Drink
-(Bottle)= (=Soft Drinks (Coca-Cola, Fanta, Sprite, Etc.)=).  The other 32
-are soap, tools, medicines, fertiliser, transport and a day's ganyu wage,
-which have no food counterpart *by design*.
+*Food names in Module CK.*  Of 51 items in =harmonize_price_item=, 21
+are foods and 20 now share a Preferred Label with =harmonize_food=.
+CK31 has shared the household soft drink name since =d68bd7074=
+(2026-12-24).  The market unit is still =Bottle= and household units
+vary.  CK8 =Beans= remains distinct from the household categories
+=Bean, White= and =Bean, Brown=.
 
 *2013-14 prices almost no food.*  The IHPS price list is the reduced
 subset CK1, CK3, CK4, CK22-CK50: it omits CK5-CK21, i.e. every perishable
@@ -4370,6 +4433,24 @@ EAs (710 cross-section + 101 panel -- 7 + 1 EAs ship no Module CK record);
 units or availability, which empties *84* EAs (60 cross-section + 24
 panel, 4,284 rows), leaving 727.  So 77 panel EAs ARE priced; the 92 are 67
 cross-section + 25 panel EAs.
+
+** 2026-12-28 -- Reported mass in Module CK, 2019–20 (GH #2652)
+
+For CK1, 2, 5, 6, 14 and 16–19 the form asks for a count and unit.
+Read =Cross_Sectional/com_ck.dta= with the =cs-19-= EA prefix and
+=Panel/com_ck_19.dta= with bare EAs.  Of 7,299 rows for these nine
+foods, 3,642 report availability (=cka= 1) and a mass unit (=ckd= 1
+for kilograms or 18 for grams).  Four of these counts are nonnumeric.
+The other 3,638 have positive payment and amount.  Each matches the
+served unit, =Price= (=ckb=) and =NumberOfUnits= (numeric =ckc=) and
+links to a sample EA with both Region and Rural in =cluster_features=.
+Divide the payment once by the mass in kilograms.
+
+These quotes span 724 EAs, 562 with both gram and kilogram answers.
+Of 931 gram amounts, eight equal one.  Of 2,707 kilogram amounts, nine
+are below one.  These counts precede any comparison with other markets.
+Agreement with the source establishes the recorded basis only.  A small
+amount alone cannot distinguish a package from a mass or a unit error.
 
 ** 2026-10-23 -- the 38,506 unit-less rows: why, and what is served (GH #827)
 
@@ -4415,8 +4496,9 @@ unit-less rows are 6,357: 3,324 not available (no price), 3,003 priced
 Soft Drink / Beer (struck; now =Bottle=), 26 priced rows of unit-asked
 foods with a blank (13) or off-list (13) code -- now =Unknown=, which is
 not a unit -- and 4 other.  Matched against household purchase unit
-values on =(t, v, j, u)= the recovered rows find *0 cells*: Soft Drink is
-not a =food_acquired.j= label, and the household table spells beer's unit
+values on =(t, v, j, u)= the recovered rows found *0 cells* on that build.
+Soft Drink then had a different household label (changed 2026-12-24,
+above), and the household table spells beer's unit
 =Bottle= only in 2016-17, a wave with no Module CK (=Bottles= in 2010-11,
 =Bottle (Small)= in 2019-20; not unified here).  The unit-bearing
 community rows (=NumberOfUnits= > 0, per-unit price) still agree with
@@ -5372,22 +5454,52 @@ carry the label Lilongwe City in both rounds after the correction.
 The panel now has 29 occupied =District= names. The six carried
 design strata are unchanged.
 
-*** Evidence for the carried stratum (GH #1962, checked 2026-12-27)
+*** Evidence for the carried stratum (GH #1962, checked 2026-12-27 and 2026-12-28)
 
 The [[https://microdata.worldbank.org/catalog/3819/download/49109][2019 IHPS Basic Information Document]] explains the six strata and
 their allocation on pp. 5–7, the baseline EA and =qx_type= on pp. 23–25,
 and the weights on pp. 30–33.  =qx_type= distinguishes the two panel
-subsamples.  Neither this document nor the held 2016 panel BID names a
-released stratum field for those two rounds.
+subsamples.  Neither this document nor the [[https://microdata.worldbank.org/catalog/3819/download/49085][2016 panel BID]] (pp. 5,
+26–29, 33) names a released stratum field for those two rounds.
 
 In the [[https://microdata.worldbank.org/metadata/export/3819/ddi][catalogue 3819 v07 DDI]], all 99 held 2016 and 98 held 2019 file
 stems match names in its 396-file list.  A search of all 14,372 variable
 names and labels finds the baseline =stratum= in the 2010 cover and two
 2010 geovariable files (F3, F1 and F2) and the 2013 cover (F87).  No
 equivalent is identified for 2016 or 2019, including in the covers F397
-and F398.  The 197 local files are v06.  A v07 name match cannot verify
-the contents of the other 199 v06 members.  No new files were added and
-the existing derivation stands.
+and F398.  The 197 held files are v06.  The 199 additional names are
+from the v07 catalogue.  The number and contents of unheld v06 members
+remain unverified.  No new files were added and the derivation stands.
+
+On 2026-12-28 a case-insensitive search for =strat= in every held Panel
+file found no matches among 3,532 column names in 2016 and 3,581 in
+2019, counting each file separately.  On all 2,508 and 3,178 interviews
+respectively, the draw EA agrees with the original IHS3 cover and the
+carried class agrees with the region from the IHS3 district code crossed
+with IHS3 residence.  The check uses the draw EA even on the one 2019
+row where the released EA differs.  This validates the construction.
+
+The label search found no stratum term in the 7,110 populated variable
+labels and no set of six region and residence classes in 2,418 value
+dictionaries.  Both checks detected the recorded fields on the 2013
+and 2024 covers.  In 184 files all rows linked to the reference and
+all six classes were represented.  None of their 6,878 fields gave a
+complete one-to-one recoding of the six classes.  This last check
+cannot rule out partial fields or cover the other 13 files.
+
+The 197 Panel sidecars all match entries in the earlier
+=MalawiIHPS/2010-2019/Data/= tree at =ae90114fb= by basename, declared
+MD5 and size.  That tree (removed in =c57b746ac=) had 395 sidecars,
+198 more than the current Panel holdings.  Of those 198 file stems,
+83 end in =_10=, 101 in =_13=, nine start with =IND_MOD_=, four are
+conversion files and one is
+=ihps2019memberdatabase.dta=.  The member database in the present Panel
+directories is for 2016.  All 395 historical stems match the v07 DDI
+ignoring case.  The extra v07 entry is =ind_mod_g= (land).  This
+accounts for all 199 additional v07 names.  Any further check of v06
+should start with its own manifest and preserve both partial Panel
+holdings. See =CATALOG_SUBDIR= and =CATALOG_HELD= for entry 3819 in
+the 2016–17 and 2019–20 =Documentation/SOURCE.org= files.
 
 *** The 51 retained sampling areas (GH #1275, checked 2026-12-27)
 
@@ -10366,9 +10478,10 @@ Texts are compared without case, spaces and brackets.  Eleven texts are read as 
 
 What is peculiar here:
 
-- /A row that loses the average is weighed by inference/ under the name it wrote (=Satchet=, =Basin=), like the same
-  words in 2010-11 and 2016-17: 2,168 rows from prices of that food in that unit, 564 from the unit alone, 32 not at
-  all.  The label =Other (Specify)= itself is not served, and =Unknown= gets nothing.
+- /Named units after #2457./ At that point, the written unit (=Satchet=, =Basin= and others) let the library estimate
+  2,168 weights from prices of that food in that unit and 564 from the unit alone. A further 32 had no weight.
+  These are historical counts. Since #2017 a named unit alone cannot restore an inferred weight for the generic
+  food =Other=. The unit label =Other (Specify)= itself is not served, and =Unknown= gets nothing.
   Rule 4 of GH #2457 says no weight from prices; the maintainer approved this exception for named units on 2026-12-24.
 - /A volume of a solid food has no weight/, unless the file prints a figure for that text.  The library reads a litre as
   a kilogram for any food; 87 such lines, mostly =5L BUCKET=, would be 430 kg.  They are served as =Bucket (Litres: 5)=,
