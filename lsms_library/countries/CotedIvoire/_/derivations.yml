@@ -341,7 +341,7 @@ CotedIvoire::crop_production::harvest-to-date:
   assumptions:
     - text: >-
         the recorded quantity on an unfinished row is what has been harvested so far, and
-        not the season.  3,595 of the 9,473 unfinished rows record one, and no finished row
+        not the season.  3,589 of the 9,473 unfinished rows record one, and no finished row
         does.
       basis: variable-label
       evidence: >-

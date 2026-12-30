@@ -8472,3 +8472,12 @@ and Mali. Neither spelling occurs in Niger's =crop_production=.
 The nine records retain their values. There are 48 distinct input
 names under each grouping. =Petit pois secs= remains separate. See the
 [[file:../../../../docs/guide/isa-food-aggregate.md][ISA food guide]] for the input-only warning counts.
+
+* 2026-12-29 -- =derivation_inputs= for =survey-kg-estimate= selects on decoded values (GH #2336)
+
+After GH #2161 decoded =s16cq16c == 999= (1 cell, zero-based row 11489) in
+=2021-22/Data/s16c_me_ner2021.dta=, served =Niger::crop_production::survey-kg-estimate= rows
+dropped from 11,942 to 11,941.  =Niger/_/niger.py::inputs_survey_kg_estimate= now evaluates
+its presence predicate on =missing_codes.decode(src, *where)[0]= while returning native recorded
+values on the selected rows (11,942 -> 11,941).  The rebuilt =2021-22/crop_production= parquet
+is cell-for-cell identical to base.  Pinned by =tests/test_gh2336_derivation_inputs_counts.py=.
