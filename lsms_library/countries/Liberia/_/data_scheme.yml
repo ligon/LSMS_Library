@@ -51,11 +51,10 @@ Data Scheme:
     # 2018-19 Section 17 (National Household Forest Survey). The source
     # has 14 shock rows per household. Shock takes the shock_name label.
     # mapping.shocks keeps S17_1=Yes ("severely negatively affected in the
-    # past 12 months") and removes Experienced. This leaves just the forest
-    # products reported for recovery, in order of importance (S17_5_A/B/C).
-    # Country drops 2,164 of 3,522 Yes rows because all three slots are
-    # missing. Of the 1,358 retained, 11 have S17_4=No despite a recorded
-    # product (GH #1957). The survey asks for no breakdown of impacts on
+    # past 12 months") and removes Experienced. Preserve the source labels
+    # for hindered forest access (S17_3) and collection or use of products
+    # to help recover (S17_4), independently of the ordered products
+    # (S17_5_A/B/C). The survey asks for no breakdown of impacts on
     # income, assets, production or consumption, so Affected* is omitted.
     # ForestProduct0/1/2 replaced HowCoped0/1/2 under GH #1562 (ruling
     # 2026-11-13, "LBR own column"). The filler "no other product" is NA.
@@ -68,6 +67,8 @@ Data Scheme:
     ForestProduct0: str
     ForestProduct1: str
     ForestProduct2: str
+    ForestAccessHindered: str
+    ForestProductsForRecovery: str
 
   months_food_inadequate:
     # 2018-19 §16 'Food security' (sect16a_public.dta). MonthsInadequate=S16_2
