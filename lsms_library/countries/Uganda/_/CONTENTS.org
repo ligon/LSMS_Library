@@ -10423,6 +10423,65 @@ with every answer blank and no known age (2009-10 1, 2010-11 9, 2011-12 1,
 11,504 / 8,723 / 11,193. Every served =(t, i, pid)= is in the served
 =household_roster=. Tests: =tests/test_gh2183_uganda_people_last7days.py=.
 
+** =people_last7days= hours and industry design audit (GH #2279, Tier C -- designed, not served)
+
+/2026-12-29./  Empirical 8-wave audit of =GSEC7=/=GSEC7B= (2005-06) and
+=GSEC8=/=GSEC8_1=/=gsec8= (2009-10..2019-20) for =farm_hrs=, =SB_hrs=,
+=wage_hrs=, =industry=, and =wage_industry= (prototype:
+=lsms_library/_uganda_gsec8_hours_industry_audit.py=, unimported by any builder;
+ledger: =.coder/ledger/2279-uganda-people-last7days-hours-industry.md=; tests:
+=tests/test_gh2279_uganda_gsec8_hours_industry.py=). Served
+=people_last7days()= is unchanged pending maintainer Tier-C sign-off.
+
+Idiosyncrasies documented across the eight waves:
+- *Two-job-slot ceiling vs 3-activity workers.* Unlike Malawi and Tanzania
+  (activity-dedicated 7-day hours), Uganda's 2009-10..2019-20 GSEC8 collects
+  hours for at most two job slots: main-job daily grid (=h8q36a..g= /
+  =s8q36a..g=, status =h8q22= / =s8q22=) and secondary/other hours (=h8q43=
+  weekly scalar in 2009-10..2015-16; =s8q43a..g= "OTHER JOBS" daily grid in
+  2018-19..2019-20, status =h8q41= / =s8q41=). Status codes map =1= -> wage,
+  =2/3/4= -> SB, =6= -> farm, =5= (apprentice, 246 main / 30 secondary) and
+  =96= (Other in 2010-11..2011-12, 14 / 14) unbucketed. Across
+  2009-10..2019-20, 308 person-waves (=78/70/40/34/24/33/29=) report all three
+  GH #2183 flags True, so one activity has no job slot (or is pooled into
+  =s8q43a..g= in 2018-19..2019-20).
+- *Temporary absence (=Q15 == 1=) differs across waves.* 2009-10, 2013-14,
+  2015-16 and 2019-20 record =q22= and =q36a..g = 0=; 2011-12 records =h8q22=
+  with =h8q36a..g= blank (948 of 953 =q22=-only rows); 2018-19 records
+  =s8q36a..g = 0= with =s8q22= blank (449 of 452 hours-only rows).
+- *Paper-wave own-account farmer mis-coding.* In 2009-10..2011-12, =206 / 198 /
+  96= main-job rows with =h8q22 in {2,3,4}= carry an Agriculture/Fishing
+  industry code and =farm_work=True, SOB_work=False= (dropping to 0 in 2018-19
+  under CAPI routing).
+- *Hours tails and absence of =99=/=999= sentinels.* Zero daily cells equal 99
+  or 999; all 12 main totals equal to 99 are genuine 7-day sums. Only 2009-10
+  has daily cells > 24 (21 rows, up to 95, including weekly totals entered in
+  one day cell). No single job exceeds 168 h/wk; 6 combined main+secondary rows
+  exceed 168 (4 same-bucket =SB+SB=).
+- *Four ISIC coding regimes.*
+  1. 2005-06 (=GSEC7B.h7bq4b=) & 2009-10 (=h8q20b=/=h8q39b=): 3-digit ISIC Rev
+     3.1 integer (leading zero stripped; 6 truncated codes in 2005-06, 7 main
+     incl. =999= + 2 sec in 2009-10). =GSEC7B= has one duplicate =(HHID, PID)=
+     where one copy is blank and the other holds valid =h7bq2=/=h7bq4b=.
+  2. 2010-11 & 2011-12: both =h8q20b=/=h8q39b= (1--17 ISIC Rev 3.1 sections,
+     =df_HHANNEXA=) and =h8q20a=/=h8q39a= (3-digit ISIC Rev 3.1,
+     =df_HHANNEXB=); 99.94% / 99.92% agreement, zero unmapped codes, fallback
+     adds 44 / 103 main rows.
+  3. 2013-14 & 2015-16 (=h8q20B=/=h8q39B=): string-typed 4-digit ISIC Rev 4
+     plus non-numeric UBOS sentinels =Y9998= (92/48; 118/36) and =Z9999=
+     (138/22; 9/5).
+  4. 2018-19 & 2019-20: 4-column hierarchical ISIC Rev 4; =h8q20b_twoDigit= /
+     =h8q39b_twoDigit= separates Agriculture (1, 2) from Fishing (3) (unlike
+     =oneDigit= =11111=), zero unmapped codes.
+  Secondary-job fallback (=q22 != 1 & q41 == 1=) supplies 17--30% of
+  =wage_industry= rows (=222--356= per wave).
+- *2005-06 daily totals (=hh7q10a..hh7q16a=).* Not activity-specific: 6,052 of
+  7,168 workers (84.4%) have a single True flag (4,275 farm-only, median 16h;
+  883 SB-only, 41h; 894 wage-only, 44h) and 1,116 (15.6%: 500 farm+SB, 459
+  farm+wage, 94 SB+wage, 63 all 3) cannot be split. Recommended Option 1 leaves
+  2005-06 hours NA (=absent_columns.yml= =not-asked=) while serving =industry=
+  and =wage_industry= from =GSEC7B=.
+
 * plot_features: 2018-19 unchanged parcels, a household-level carry-forward -- designed, not built (GH #2126, U15, 2026-12-20)
 
 2018-19 =AGSEC2A= =s2aq3_1a= / =AGSEC2B= =s2aq03_1= ask whether a parcel's

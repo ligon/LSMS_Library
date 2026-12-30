@@ -2388,3 +2388,89 @@ village 16, and yam, 0.83 in villages 15 and 16).  Shiferaw has one price, 0.06 
 kilogram; it matches no household row.  Adenguare is 0.175 in village 15, against 2.00
 and 2.50 in the two other villages that have a price, and all 70 household rows with an
 adenguare price are in village 15.  Households there paid roughly 0.7 a kilogram.
+
+* 2026-12-29 — 1995 =g=-coded Sugar purchase serving 6,000 ETB/kg (GH #1884)
+
+One row in =1995/Data/food3.dta= (row index 2323 of 11,811; Region =q1a= = 3,
+Woreda =q1b= = 4 Basso na Worana, village =q1c= = 19 Debre Birhan; not one of
+the five GH #1883 renumbered households) records a Sugar (=q36_1b= = 75,
+=q36_1bw1= = 182) purchase with =q36_2a= = 0.25, =q36_2b= = 92, and
+=q36_2c= = 1.50 ETB (own-production =q36_3*= and in-kind =q36_4*= are blank).
+Because =1995/_/data_info.yml= decodes =q36_2b/3b/4b= through the pooled
+=_/categorical_mapping.org::harmonize_unit= table (=| 92 | g |=), the library
+serves:
+
+- =food_acquired=: =u = 'g'=, =Quantity = 0.25=, =Expenditure = 1.50=;
+- =food_kg_factors=: =KgFactorSource = 'metric'=, =kg_per_unit = 0.001= (with
+  =StatedVsInferredKgWarning=: ='g': stated 0.001 kg, inferred 6=);
+- =food_quantities(units='kgs')=: =0.00025 kg= — flagged by Site Q's low-tail
+  =audit_near_zero= (933.3x below the =(1995, kg, Sugar)= p10 of 0.2333 kg);
+- =food_prices(units='kgvalue')=: =6,000.0 ETB/kg= — the sole 1995 high-tail
+  =QuantityImplausibleWarning= in Site Q (=250.0x= above the 1995 wave-rung p90
+  of 24.0 ETB/kg, since =(1995, g, Sugar)= and =(1995, g)= each hold n = 1 < 30;
+  and 1,000x above 1995 Sugar's median of 6.00 ETB/kg across 256 priced rows,
+  p90 = 9.8828 ETB/kg on 1995 alone / 10.00 ETB/kg pooled over 1994a/1995/1997);
+- =food_prices(units='unitvalue')=: =6.00 ETB/g=;
+- =food_expenditures= / =food_acquired_valued=: =1.50 ETB= (reported bill,
+  unaffected by unit scaling).
+
+** Source unit-code and authority audit
+- *Singleton across all roles and held rounds.*  Row 2323 is the ONLY row in
+  =1995/Data/food3.dta= (out of 12,110 measured role-rows across =q36_2b=,
+  =q36_3b=, =q36_4b=, plus =q36_12b= and =q36_14b=) carrying numeric unit code
+  92.  Neither =1994a/Data/food1.dta= (0 rows) nor =1997/Data/food4.dta= (0
+  rows) uses code 92 (=1994b/Data/food2.dta= was not held in this check and is
+  left unexamined).
+- *=food3.dta= Stata value labels stop at 31.*  All three food unit variables
+  (=q36_2b=, =q36_3b=, =q36_4b=) define only codes 1--31 (31 labels, ending at
+  =30 = 'Birr'=, =31 = 'Other'=; 30 of the 31 appear on measured rows, with
+  code 13 Bags absent).  Code 92 carries no value label in =food3.dta=
+  (=convert_categoricals=True= returns ='92.0'=).
+- *=1995/Documentation/ERHS_hhquestionnaire_1995.pdf= does not print code 92.*
+  Across all 14 printings of the =QUANTITY UNITS= card in the 77-page Round 3
+  instrument (including Section 6 on PDF pp. 62, 64, 66, 68), the printed
+  scheme lists codes 1--30 (=KILOGRAMMES=..=BIRR=), 40--64
+  (=BIG MADABERIA=..=KOLELA=; p. 48 Livestock Section 5 adds =65 PARTS/LEG=),
+  and =95 OTHER (Specify)=.  Neither code 92 nor =Gram= appears anywhere in the
+  1995 questionnaire.
+- *Held SPSS syntax files do not redefine unit code 92.*
+  =Codepridc1item1234.SPS= and =Codepridp1item1234.SPS= recode food/crop item
+  codes (=q36_15b=/=q16_5c= -> =item1234=: e.g. 182->75 Sugar, 245->92 Flour),
+  not units.  =Codeunit1.SPS= recodes Round 1 credit units (=q16_5d=, codes
+  1--10 and 34).  =Codeunit1unit1234.SPS= maps Round 1 =q16_5d= codes 31--86
+  into unified =unit1234= (40--112) and neither takes 92 as input nor outputs
+  92.  =Overview and Acknowledgements and Data Description.pdf= (pp. 17--18)
+  describes external =Unitconv.dta= and =Conv_rev.dta= files not held in the
+  repository.
+- *Where =92 -> g= comes from.*  =1997/Data/food4.dta= carries the 90-entry
+  unified unit dictionary (=max = 103=, =92 = 'Gram'=) that =harmonize_unit=
+  follows.  In =food3.dta=, 2,168 measured role-rows span 44 high codes
+  40--98 (including 238 rows on 21 codes 65--98 beyond the 1995 form's printed
+  64, plus one stray code 32 on produced Horse Beans), and their item/price
+  distributions follow the unified 1997 scheme (e.g. 51 Melekia n=421, 52
+  Guchiye n=584, 43 Dirib n=176, 49 Kerchat n=128, 58 Lemba n=109, 56 Number
+  n=99, 53 Bekolo n=98, 62 Mesferia n=94, 80 Gebete/Buchu n=82, 68
+  Kettle/Jebena/Pot n=70, 85 Temene n=15, 94 Spoon n=1, 95 Other n=5, 98 Kidan
+  n=1; see also #1044 / #1061 / #2457 above).  No held 1995 authority assigns
+  code 92 a non-gram meaning.
+
+** Economic signal vs. why served values remain unchanged
+In =food3.dta=, the 195 raw (194 served, after one exact double-punch drop)
+kilogram-coded (=q36_2b = 1=) Sugar purchases price at a median of =6.00 ETB/kg=
+(p90 = 8.00 ETB/kg); 39 are for 0.25 kg, and the exact pair =(0.25 kg, 1.50
+ETB)= occurs 17 times in 1995 (14 of them in Debre Birhan villages 17--20; in
+village 19 itself, the 15 kg-coded Sugar purchases also have median 6.00
+ETB/kg).  The Round 3 community price (=price1234_rev.tab=, =item1234 = 75=,
+=p_r3=) is 9.09 ETB/kg in Basso na Worana (=q1b = 4=) and 6.50 ETB/kg at the
+median across all 15 woredas.  The same household's other 1995 purchases use
+=kg= (code 1) for Coffee and Salt, and it has no recorded Sugar purchase in
+1994a or 1997.
+
+Thus =0.25= for =1.50 ETB= (=6.00 ETB/unit=) strongly resembles a =0.25 kg=
+purchase entered under code 92.  However, no held 1995 unit authority,
+conversion file, or cleaning script corroborates rewriting =q36_2b = 92= to
+kilograms or rescaling the quantity.  Consistent with #2067 and Site Q's
+no-mutation contract, the served quantity (=0.25 g= / =0.00025 kg=), price
+(=6,000.0 ETB/kg=), =harmonize_unit= mapping, and Site Q warnings are retained
+unchanged (zero EthiopiaRHS cache-hash movement).  Read-only diagnostics live
+in =lsms_library/_erhs_1995_sugar_unit_audit.py=.
