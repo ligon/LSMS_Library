@@ -1539,6 +1539,57 @@ row with identical household key and returned answers. Each eligible
 household and source item pair was unique. Use the source item
 identifier when distinguishing those lines.
 
+**** Pre-ruling Step 1 & Step 3 measurement of Section 8H blank screeners (GH #1145, 2026-12-30)
+
+Read-only audit and counterfactual simulation implemented in
+=lsms_library/_ghanalss_8h_screener_audit.py= (uncoupled from build
+closures; =0= GhanaLSS cache hashes moved; verified by
+=tests/test_gh1145_ghanalss_8h_blank_screener.py=).  All four wave
+simulations match the served =food_acquired= =s='produced'= rows with
+=index_equal = True= and =0.0= maximum absolute difference on =Quantity=,
+=Expenditure=, =Price=, and =Derivation= (98,440 / 170,291 / 197,925 /
+139,683 rows in 1998-99 / 2005-06 / 2012-13 / 2016-17).
+
+*Step 1 — Raw Section 8H screener × payload census (zero real household IDs):*
+
+| Wave    | Currency | Total rows | =yes= rows | =no= rows | =blank= rows (HH) | Blank w/ any pos payload | Blank =sum_Q= / =sum_E= | Explicit =No= w/ qty>0 (HH; cells; priced) | Explicit =No= =sum_Q= / =sum_E= | Explicit =No= price-only / unit-or-m2-only |
+|---------+----------+------------+------------+-----------+-------------------+--------------------------+-------------------------+--------------------------------------------+---------------------------------+--------------------------------------------|
+| 1998-99 | GHC      |     44,603 |     44,257 |       346 |            0 (0)  |                        0 | 0.00 / 0.00             | 346 (272; 578; 482; 306 served-elig.)      | 5,380.52 / 1,822,907.00         | 0 / 0                                      |
+| 2005-06 | GHC      |    424,052 |     48,270 |   375,782 |            0 (0)  |                        0 | 0.00 / 0.00             | 422 (240; 1,148; 1,070; 366 served-elig.)  | 8,285.00 / 38,131,910.01        | 299 / 64                                   |
+| 2012-13 | GHS      |  1,056,270 |     76,980 |   979,230 |           60 (6)  |                        0 | 0.00 / 0.00             | 212 (153; 504; 496; 211 served-elig.)      | 1,926.30 / 4,029.54             | 316 / 176                                  |
+| 2016-17 | GHS      |    934,584 |     65,609 |   868,255 |          720 (77) |       48 (39 qty + 9 p)  | 285.00 / 1,009.05       | 0 (0; 0; 0; 0 qty)                         | 0.00 / 0.00                     | 12,038 / 13                                |
+
+- *Unrecognised screener codes (=other=)*: =0= rows across all four waves.
+- *GLSS6 (2012-13) blank rows*: all 60 blank-screener rows (6 households; 55
+  non-null =foodcd=, 53 mapped via =Label_8h=, 2 carrying the GH #782
+  ='alchoholic'/'non-alchoholic'= typos) are 100% =NaN= across =s8hq1..s8hq10=
+  (0 non-null cells, even counting zeros).
+- *GLSS7 (2016-17) blank rows (#1140 reference control)*: 48 rows (14
+  households, 25 items) carry positive payload — 39 quantity-bearing rows (11
+  households, 22 items, 109 quantity cells, 108 priced cells, =sum_Q = 285.00=,
+  =sum_E = 1,009.05= GHS, 38 rows with all qty cells priced and complete
+  price/unit/months) plus 9 price-only rows (6 households, 5 items; 17 total
+  blank price-only visit cells on =u='Unknown'=, 9 on price-only rows and 8 on
+  other visits of quantity-bearing rows).
+
+*Step 3 — Before vs after counterfactual downstream impact (4-wave pooled
+GLSS4–7 frame; =no_kg_factor.yml= applied on =food_quantities(units='kgs')=
+and omitted on =nutrition= to match =_/nutrition.py=):*
+
+| Counterfactual | =food_acquired= delta | =food_expenditures(purchased)= delta | =food_expenditures(total)= delta | =food_quantities(units='kgs')= delta | =nutrition= (WAFCT) delta |
+|----------------+-----------------------+--------------------------------------+----------------------------------+--------------------------------------+---------------------------|
+| Align GLSS4–6 (=1998-99=, =2005-06=, =2012-13=): === 'yes'= -> =!= 'no'= | 0 rows; 0.0 Q; 0.0 E | 0 rows; 0.0 E | 0 rows; 0.0 E | 0 rows; 0 kg rows; 0.0 kg | 0 rows; 0.0 kg; 0.0 kcal (max abs diff 0.0) |
+| Control GLSS7 (=2016-17=, #1140): === 1= -> =!= 2= | +126 rows (+108 stamped); +285.00 Q; +1,009.05 GHS E | 0 rows; 0.0 E | +38 rows; +1,009.05 GHS E | +39 rows (+38 kg rows); +241.0806 kg (0.0 kg spillover into GLSS4–6) | 0 rows; +241.0878 kg; +480,240.99 kcal (max abs diff 379,130.84) |
+
+*Tier-C ruling input*: Aligning GLSS4–6 to =!= 'no'= yields *zero* change in
+any served table (=food_acquired=, =food_expenditures=, =food_quantities=, or
+=nutrition=), while adding 60 all-NA wide rows to =2012-13= =derivation_inputs=
+(=76,980 -> 77,040=) and invalidating all GhanaLSS L2 food cache hashes.
+Retaining the current GLSS4–6 screener predicates avoids unnecessary cache
+churn and empty input rows; overriding explicit ="No"= rows with positive
+quantities in GLSS4–6 (346 / 422 / 212 rows) is outside #1140/#1145 and would
+require a separate ruling.
+
 **** 12B is a value per eating occasion, not a recall value (fixed 2026-09-11)
 
 GLSS1/GLSS2 =food_acquired= served =Y12B.VFOODCPD= as the produced-side
