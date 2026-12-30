@@ -50,23 +50,23 @@ def _synthetic_s16a_frame() -> pd.DataFrame:
             dict(vague=1, grappe=10, menage=2, s16aq02=1, s16aq03=1,
                  s16aq45=1, s16aq47=0.25, s16aq09a=2500.0, s16aq09b=2, region="agadez"),
             # 2: gps_in_m2 surviving #327 (<= 1,000 ha), exact 10,000x copy
-            dict(vague=1, grappe=15, menage=4, s16aq02=1, s16aq03=5,
-                 s16aq45=1, s16aq47=264.11, s16aq09a=264.11, s16aq09b=2, region="agadez"),
+            dict(vague=1, grappe=11, menage=1, s16aq02=1, s16aq03=2,
+                 s16aq45=1, s16aq47=250.00, s16aq09a=250.00, s16aq09b=2, region="agadez"),
             # 3: gps_in_m2 clamped by #327 (> 1,000 ha)
-            dict(vague=2, grappe=304, menage=9, s16aq02=1, s16aq03=1,
-                 s16aq45=1, s16aq47=12307.0, s16aq09a=1.5, s16aq09b=1, region="tillaberi"),
-            # 4: gps_in_m2 smaller garden (16.4026 vs 40 m^2 -> ratio 4,100.65)
-            dict(vague=1, grappe=51, menage=12, s16aq02=1, s16aq03=3,
-                 s16aq45=1, s16aq47=16.4026, s16aq09a=40.0, s16aq09b=2, region="agadez"),
-            # 5: farmer_unit_miscode (s16aq47=0.3056 ha, farmer entered 0.50 with code 2 m^2)
-            dict(vague=2, grappe=412, menage=8, s16aq02=3, s16aq03=1,
-                 s16aq45=1, s16aq47=0.3056, s16aq09a=0.50, s16aq09b=2, region="zinder"),
-            # 6: farmer_est_dissonant (2021-22 shape: 5.3783 ha vs 50 m^2 -> ratio 1,075.66)
-            dict(vague=1, grappe=151, menage=13, s16aq02=1, s16aq03=1,
-                 s16aq45=1, s16aq47=5.3783, s16aq09a=50.0, s16aq09b=2, region="dosso"),
-            # 7: grey_zone [100, 1000) (5.03 ha vs 500 m^2 -> ratio 100.66)
-            dict(vague=2, grappe=370, menage=9, s16aq02=2, s16aq03=1,
-                 s16aq45=1, s16aq47=5.0332, s16aq09a=500.0, s16aq09b=2, region="zinder"),
+            dict(vague=2, grappe=12, menage=1, s16aq02=1, s16aq03=1,
+                 s16aq45=1, s16aq47=12000.0, s16aq09a=1.5, s16aq09b=1, region="tillaberi"),
+            # 4: gps_in_m2 smaller garden (20.0 vs 50 m^2 -> ratio 4,000.0)
+            dict(vague=1, grappe=13, menage=1, s16aq02=1, s16aq03=2,
+                 s16aq45=1, s16aq47=20.0, s16aq09a=50.0, s16aq09b=2, region="agadez"),
+            # 5: farmer_unit_miscode (s16aq47=0.40 ha, farmer entered 0.50 with code 2 m^2)
+            dict(vague=2, grappe=14, menage=1, s16aq02=2, s16aq03=1,
+                 s16aq45=1, s16aq47=0.40, s16aq09a=0.50, s16aq09b=2, region="zinder"),
+            # 6: farmer_est_dissonant (2021-22 shape: 6.00 ha vs 50 m^2 -> ratio 1,200.0)
+            dict(vague=1, grappe=15, menage=1, s16aq02=1, s16aq03=1,
+                 s16aq45=1, s16aq47=6.00, s16aq09a=50.0, s16aq09b=2, region="dosso"),
+            # 7: grey_zone [100, 1000) (4.80 ha vs 400 m^2 -> ratio 120.0)
+            dict(vague=2, grappe=16, menage=1, s16aq02=1, s16aq03=1,
+                 s16aq45=1, s16aq47=4.80, s16aq09a=400.0, s16aq09b=2, region="zinder"),
             # 8: flagged zero GPS reading
             dict(vague=1, grappe=10, menage=3, s16aq02=1, s16aq03=1,
                  s16aq45=1, s16aq47=0.0, s16aq09a=1.0, s16aq09b=1, region="dosso"),
@@ -102,10 +102,10 @@ def _synthetic_plot_and_crop_frames(audit_rows: pd.DataFrame):
     # Attach realistic kg harvests to rows 0, 2, 3, 5, 6
     crop_specs = [
         (0, "Mil", 300.0),       # 1.20 ha -> 250 kg/ha
-        (2, "Maïs", 26.5),       # 0.026411 ha -> 1,003.4 kg/ha (raw: 0.10 kg/ha)
-        (3, "Mil", 150.0),       # 1.2307 ha -> 121.9 kg/ha (raw: clamped NA!)
-        (5, "Arachide", 24.6),   # 0.3056 ha -> 80.5 kg/ha (naive /1e4: 804,974 kg/ha!)
-        (6, "Mil", 1512.0),      # 5.3783 ha -> 281.1 kg/ha (naive /1e4: 2,811,297 kg/ha!)
+        (2, "Maïs", 25.0),       # 0.025 ha -> 1,000.0 kg/ha (raw: 0.10 kg/ha)
+        (3, "Mil", 150.0),       # 1.20 ha -> 125.0 kg/ha (raw: clamped NA!)
+        (5, "Arachide", 32.0),   # 0.40 ha -> 80.0 kg/ha (naive /1e4: 800,000 kg/ha!)
+        (6, "Mil", 1800.0),      # 6.00 ha -> 300.0 kg/ha (naive /1e4: 3,000,000 kg/ha!)
     ]
     cp_rows = []
     for row_i, crop, qty_kg in crop_specs:
@@ -190,21 +190,21 @@ def test_synthetic_policy_simulation_separates_verified_m2_from_naive_ratio():
     pd.testing.assert_frame_equal(pf, pf_orig)  # pure: zero mutation
     pol = sim["policies"]
 
-    # Native leaves 264.11 ha served (yield_min ~ 0.10) and drops clamped row 3 (4 yields)
+    # Native leaves 250.00 ha served (yield_min = 0.10) and drops clamped row 3 (4 yields)
     assert pol.loc["native", "yield_rows"] == 4
-    assert pol.loc["native", "yield_min"] == pytest.approx(26.5 / 264.11, rel=1e-4)
-    assert pol.loc["native", "measured_max"] == pytest.approx(264.11)
+    assert pol.loc["native", "yield_min"] == pytest.approx(25.0 / 250.0, rel=1e-4)
+    assert pol.loc["native", "measured_max"] == pytest.approx(250.0)
 
     # Recommended Option (a): divide_verified_m2 fixes all 3 gps_in_m2 rows,
     # recovers clamped row 3 (5 yields), and preserves rows 5 & 6 untouched!
     assert pol.loc["divide_verified_m2", "changed_area_rows"] == 3
     assert pol.loc["divide_verified_m2", "changed_measured_rows"] == 3
     assert pol.loc["divide_verified_m2", "yield_rows"] == 5
-    assert pol.loc["divide_verified_m2", "yield_min"] == pytest.approx(24.6 / 0.3056, rel=1e-4)
-    assert pol.loc["divide_verified_m2", "yield_max"] == pytest.approx(26.5 / 0.026411, rel=1e-4)
-    assert pol.loc["divide_verified_m2", "measured_max"] == pytest.approx(5.3783)
+    assert pol.loc["divide_verified_m2", "yield_min"] == pytest.approx(32.0 / 0.40, rel=1e-4)
+    assert pol.loc["divide_verified_m2", "yield_max"] == pytest.approx(25.0 / 0.025, rel=1e-4)
+    assert pol.loc["divide_verified_m2", "measured_max"] == pytest.approx(6.00)
 
-    # Naive ratio-only wrongly divides rows 5 & 6, exploding yield_max to 2.81M kg/ha!
+    # Naive ratio-only wrongly divides rows 5 & 6, exploding yield_max to 3.0M kg/ha!
     assert pol.loc["divide_ratio_only", "changed_area_rows"] == 5
     assert pol.loc["divide_ratio_only", "yield_max"] > 2_800_000.0
 
