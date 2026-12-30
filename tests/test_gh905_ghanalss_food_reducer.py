@@ -14,7 +14,6 @@ import runpy
 import sys
 import time
 from pathlib import Path
-from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
@@ -428,16 +427,29 @@ def test_held_wave_script_call_sites_exact_parity(monkeypatch, ghanalss_mod, wav
         return real_reduce(df, keys, quantity=quantity, price=price)
 
     written: list[tuple[pd.DataFrame, str]] = []
+    wave_dir = (GHANALSS_ROOT / wave / '_').resolve()
+    country_helper_dir = (GHANALSS_ROOT / '_').resolve()
     monkeypatch.setattr(ghanalss_mod, 'reduce_duplicate_food_rows', spy_reduce)
     monkeypatch.setattr(local_tools, 'to_parquet', lambda frame, name: written.append((frame, name)))
-    monkeypatch.setattr(sys, 'path', sys.path.copy())
-    for stale in ('../../_', '../../_/', '../../../_/', '.'):
+    monkeypatch.setattr(sys, 'path', [str(wave_dir), str(country_helper_dir), *sys.path])
+    for stale in (str(wave_dir), str(country_helper_dir), '', '.', '../../_', '../../_/', '../../../_/'):
         monkeypatch.delitem(sys.path_importer_cache, stale, raising=False)
-    monkeypatch.chdir(GHANALSS_ROOT / wave / '_')
-    with patch.dict(sys.modules):
+    monkeypatch.chdir(wave_dir)
+    saved_mapping = sys.modules.pop('mapping', None)
+    saved_ghanalss = sys.modules.get('ghanalss')
+    sys.modules['ghanalss'] = ghanalss_mod
+    try:
+        runpy.run_path(str(wave_dir / 'food_acquired.py'), run_name='__main__')
+        if wave == '1991-92':
+            assert Path(sys.modules['mapping'].__file__).resolve() == (wave_dir / 'mapping.py').resolve()
+    finally:
         sys.modules.pop('mapping', None)
-        sys.modules['ghanalss'] = ghanalss_mod
-        runpy.run_path('food_acquired.py', run_name='__main__')
+        if saved_mapping is not None:
+            sys.modules['mapping'] = saved_mapping
+        if saved_ghanalss is None:
+            sys.modules.pop('ghanalss', None)
+        else:
+            sys.modules['ghanalss'] = saved_ghanalss
 
     assert len(written) == 1
     out_frame, filename = written[0]
