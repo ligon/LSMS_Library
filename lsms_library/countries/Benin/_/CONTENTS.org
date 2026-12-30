@@ -1725,6 +1725,100 @@ intent. Country and Feature expose two purchases, one own-production
 quantity and one gift. Their four IU annotations are price equivalents,
 so they supply no independent check on either 9.999.
 
+** 2026-12-29 -- 2018-19 Section 7B single =9,999= last-purchase bill & restricted =ehcvm_conso= audit (GH #2066)
+
+Follow-up verification and documentation audit to the 2026-12-16 Section 7B
+runs-of-nines note (=GH #1983, #2066=).  Raw =s07bq08= is preserved unchanged,
+=Benin/_/missing_codes.yml= carries no decode decision for =s07b_me_ben2018.dta=
+=s07bq08=, no published seven-day amount changes, and zero Benin cache hashes
+move (audit helper: =lsms_library/_benin_2018_s07b_9999_audit.py=; ledger:
+=.coder/ledger/2066-benin-2018-s07b-9999-bill.md=; tests:
+=tests/test_gh2066_benin_2018_s07b_9999.py=).
+
+*** Raw =s07b_me_ben2018.dta= screen
+
+- =187,672= total rows; =152,499= non-null / positive =s07bq08= answers (=0=
+  zero, =0= negative; min =5.0=, max =242,327.22=; Stata storage =double= /
+  pandas =float64=, display format =%12.0g=, no value label; identical under
+  =missing_codes=False= and =missing_codes=True=).
+- Exactly =1= row has =s07bq08 == 9999=.  Neighbor counts: =999=: =0=,
+  =1,000=: =4,920=, =9,995..9,998=: =0= each, =9,999=: =1=, =10,000=: =61=,
+  =10,001..10,005=: =0= each, =99,998=: =0=, =99,999=: =0=.  Of =7,001=
+  positive =s07bq08= values off the 5-FCFA grid, =6,991= are non-integer
+  values and =10= are integers ({=12=: 1, =42=: 1, =72=: 2, =84=: 3, =396=: 1,
+  =1,584=: 1, =9,999=: 1}).
+- On the single =9,999= row (product code =57=, =Huile de coton=, =vague= 1):
+  7-day consumption is =1.0= =Litre= (code =101=, size =0= =Unite de taille
+  unique=, =s07bq04 = 0=, =s07bq05 = 0=), whereas the last purchase
+  (=s07bq06 = 3=, =30 derniers jours=) is =1.0= =Bidon= =Moyen= (code =106=,
+  size =2=) at =s07bq08 = 9,999.0= FCFA.
+- Same-(product =57=, unit =106= =Bidon=, size =2= =Moyen=) positive-bill
+  peers (excluding the =9,999= row): =n = 5= (< 10), bills
+  =[93.75, 187.5, 1500.0, 3500.0, 4500.0]= (median =1,500.0= FCFA, ratio
+  =6.666x=), unit prices =[375.0, 375.0, 375.0, 3500.0, 4500.0]= (median
+  =375.0= FCFA per =Bidon Moyen=, implied price ratio =26.664x= > 10x).
+- Under the GH #876 matched-unit rule, both =Country('Benin').food_acquired=
+  and =Feature('food_acquired')(['Benin'])= retain =Quantity = 1.0= (=u =
+  'Litre'=, =s = 'purchased'=), stamp
+  =Benin::food_acquired::7day-purchase-at-last-purchase-unit-value=, and serve
+  =Expenditure = NA=.  Benin exposes no separate =purchase_records= table; the
+  raw =9,999= bill appears only in =derivation_inputs=.
+
+*** Held =2018-19/Documentation/= audit
+
+All five held =2018-19/Documentation/= files were audited in full:
+
+- =ddi-documentation-english_microdata-4291.pdf= (MD5
+  =89b38f943a8a7c5e6b14016c196beb6c=): PDF p. 39 summarizes =s07b_me_ben2018=
+  (=187,672= cases, =15= variables); PDF p. 426 documents =S07BQ08= as
+  =Continuous=, =Valid: 152499=, =Invalid: 35173=, =Range: 5 - 242327.217712402=,
+  with no value-label category list and no missing-code, top-coding, or
+  editing note.  No =Data Processing= / =Data Editing= section exists in the
+  DDI.
+- =ben_ehcvm1_qnr_household_excel_vague1.xls= (MD5
+  =964ea82bb6320ac3d2bcfe74f4cd5fac=) and =..._vague2.xls= (MD5
+  =0eb5f99c97bf53bfb1ee8d1eff77d377=): sheet =S7b_Conso_Al= (=K5= =(7B.08)=,
+  =K6= ="Quelle est la valeur du [PRODUIT] achete la derniere fois?"=, =K17=
+  =MONTANT (FCFA)=, =B79= =Huile de coton=) carries *no* =9999= missing-code,
+  top-coding, or editing instruction.  By contrast, the same workbooks *do*
+  print explicit =9999= NSP/NC instructions in =S02_Educ!BF13=, =S03_Sante=
+  (12 cells), =S04_Emploi_B= (3 cells), =S04_Emploi_C= (3 cells),
+  =S13a_Transferts!F17=, and =S13B_Transferts!F16= (and the community
+  workbooks =ben_ehcvm1_qnr_community_excel_vague{1,2}.xls= print six =9999=
+  instructions on =Sect3_Agri=).  Thus while an informal enumerator carryover
+  of =9999= is plausible, no held document declares =9999= a Section 7B
+  missing code; definitive adjudication would require an external producer
+  CAPI/cleaning specification not held in this repository.
+
+*** Restricted =ehcvm_conso_ben2018.dta= cross-check
+
+- Comparing all =138= Section 7B (=s07bq01=) labels against =ehcvm_conso=
+  (=codpr=) after UTF-8/cp1252 mojibake repair, Stata-115 =Å__= / =œ= / =æ=
+  ligature expansion (=code 23= =Viande de boeuf=, =code 52= =Oeufs=),
+  NFKD accent folding, lowercasing, and punctuation collapse yields exactly
+  *102 / 138* unique normalized same-code matches (including product =57=
+  =Huile de coton=).
+- The =36= non-matching codes comprise =14= genericized WAEMU numbered-slot
+  labels (=1..4= rice, =35..40= fish, =85..88= local leaves), =19= shortened /
+  parenthetical-stripped / reworded labels (=27, 31, 32, 42, 49, 59, 71, 77,
+  89, 114, 116, 117, 121, 122, 126, 132, 133, 135, 137=), and =3= distinct
+  labels (=41= =Poissons seches / frits= vs =Poisson seche=, =58= =Huile de
+  soja= vs =Huile de palme raffinee=, =123= =Afintin (Moutarde africaine)= vs
+  =Soumbala=).
+- On the =102= verified codes, all *93,014 / 93,014* positive compatible-unit
+  7-day computations join =ehcvm_conso= =modep == 1= (median
+  =annualized / depan = 1.0000000=, =99.69%= within =1%=).
+- For the =9,999= household and product =57=, =ehcvm_conso= records a positive
+  purchase =modep == 1= with =depan = 37,595.0= FCFA (=721.0 * 365 / 7=).
+  Across all *18* mismatched-unit =Litre= rows for product =57= in =littoral
+  Urbain= =vague 1= (spanning =3= distinct =s07bq08= values, including both
+  =187.5= and =9,999.0=), =depan * (7 / 365) / purchased_qty_7d= equals the
+  exact constant *721.0* FCFA/Litre on all 18 rows (and =747.5973= FCFA/Litre
+  on all 27 =vague 2= rows).  This proves mathematically that =ehcvm_conso=
+  confirms a genuine positive purchase event occurred while ignoring the
+  household's mismatched-unit =s07bq08= bill, and therefore cannot validate or
+  invert the raw =9,999= FCFA figure.
+
 * 2026-12-16 -- Section 12 asset amounts (GH #1983)
 
 Clarification to the #1566 check above. In the 2021-22 source, one
