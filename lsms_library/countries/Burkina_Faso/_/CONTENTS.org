@@ -7325,10 +7325,10 @@ condition-matched =(crop, condition)= give the same verdicts):
 | =2021-22 Combined= | =Sac moyen= | 260 (11) | 80.0 | *1.600* | 68.5% | 0.103 | 0.141 | *1.375* |
 | =2021-22 Combined= | =Tine= | 235 (11) | 17.8 | *0.889* | 85.5% | 0.027 | 0.024 | *0.886* |
 
-*=* Excluding one obvious mis-unit-coded =Coton= sale in =2018-19= (=grappe=467, menage=67=,
-2,017 kg harvested in =Kg= and recorded as 2,017 =Sac gros= at 250 FCFA/unit -> kg-wt =0.906=)
-and two in =2021-22 Cross_Section= (=598-77 Coton= 2,500 units = 2,500 kg at 270 FCFA/unit;
-=663-85 Sésame= 440 units = 110 kg -> kg-wt =1.047=).
+*=* Excluding one obvious mis-unit-coded =Coton= sale in =2018-19= (one household
+where 2,017 kg harvested in =Kg= was recorded as 2,017 =Sac gros= at 250 FCFA/unit -> kg-wt =0.906=)
+and two in =2021-22 Cross_Section= (one =Coton= sale of 2,500 units = 2,500 kg at 270 FCFA/unit and
+one =Sésame= sale of 440 units = 110 kg -> kg-wt =1.047=).
 
 *Headline R32 result.*  Unlike Nigeria R32 (where 50 kg sacks priced at 0.19x nominal and all
 containers kg-weighted at 0.40–0.43x), Burkina Faso's =Sac gros= (0.889 / 1.067) and =Tine=
