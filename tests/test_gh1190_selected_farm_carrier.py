@@ -199,7 +199,14 @@ def test_append_full_legacy_payload_attrs_and_application_consumers(mw):
         warnings.simplefilter('ignore')
         for fn in (seed_kg, nitrogen_kg):
             a,b = fn(old),fn(new)
-            # Numerical application rows, masks/types/attrs must all remain exact.
+            # GH #2449 reports excluded acquisition-only rows separately; every
+            # other attr and every served value/mask/dtype stays exact.
+            if fn is seed_kg:
+                assert a.attrs['seed_partial_plots'].pop('lines_acquisition_only') == 0
+                assert b.attrs['seed_partial_plots'].pop('lines_acquisition_only') == len(extra)
+            else:
+                assert a.attrs['nitrogen_input_match'].pop('acquisition_only_rows') == 0
+                assert b.attrs['nitrogen_input_match'].pop('acquisition_only_rows') == len(extra)
             exact(a,b)
             assert 'Farm-level' not in b.index.get_level_values('plot_id')
         for nutrient in ('N','product'):
@@ -767,9 +774,12 @@ def test_nitrogen_exact_old_role_absent_and_other_country_behavior(mw,role):
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         got=tr.nitrogen_kg(frame)
-        # Ruling G11 (2026-12-20) adds one record the old source never wrote; the
-        # rest of the frame and attrs stay exact.  The H rows are no nitrogen line.
+        # Ruling G11 (2026-12-20) adds one record the old source never wrote,
+        # and GH #2449 counts excluded acquisition-only rows on the match tally;
+        # the rest of the frame and attrs stay exact.
         partial=got.attrs.pop('nitrogen_partial_plots')
+        acq=got.attrs['nitrogen_input_match'].pop('acquisition_only_rows')
+        assert acq == (len(frame) if role=='reported_H_component' else 0)
         exact(got,ns['nitrogen_kg'](expected))
     assert partial['plots_served']==len(got)
     assert partial['lines']==partial['lines_used']+sum(partial['lines_nil'].values())+sum(partial['lines_omitted'].values())+partial['lines_unkeyed']

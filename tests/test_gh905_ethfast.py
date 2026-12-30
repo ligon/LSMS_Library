@@ -157,10 +157,13 @@ def test_native_attachment_keeps_the_quantity_beside_its_payment(eth, kg_grams):
     _exact(before, seeds)
     assert got.index.names == ['t', 'i', 'plot_id', 'input', 'j']
     assert list(got) == ['Quantity', 'u', 'Purchased', 'Quantity_purchased',
-                         'Value_purchased', 'Improved', 'Applied', 'Derivation']
+                         'Value_purchased', 'Improved', 'Applied', 'Derivation',
+                         'Carrier_role']
     assert got.index.is_unique and got.index.is_monotonic_increasing
     out = got.droplevel(['t', 'i', 'input'])
     assert len(out) == 6
+    assert out.loc[('Farm-level', 'A'), 'Carrier_role'] == 'reported_s5_purchase'
+    assert out.drop(index=('Farm-level', 'A'))['Carrier_role'].isna().all()
     cols = ['Purchased', 'Quantity_purchased', 'Value_purchased']
     assert out.loc[('a_1_1', 'A'), cols].tolist() == [True, 0., 14.]
     assert out.loc[('a_1_1', 'B'), cols].tolist() == [False, 8.25 if kg_grams else 8., 3.]

@@ -4468,13 +4468,19 @@ def _seed_purchase_quantities(quantity, group):
     return pd.concat([single, scalar_sums])
 
 
+#: ``Carrier_role`` of a section 5 Farm-level seed-purchase row (GH #2395 / #2449).
+SEED_PURCHASE_ROLE = 'reported_s5_purchase'
+
+
 def _farm_level_seed(lines, crop_map):
     """One ``Farm-level`` seed row per household and crop for purchases no plot row holds.
 
     ``lines`` are section 5 lines (``i``, ``_code``, ``_bought``, ``Quantity_purchased``,
     ``Value_purchased``, ``Derivation``) of the holder-crops that are not on exactly one plot.  A line
     enters where the holder bought, or where it records an amount or a payment above 0;
-    a plain "No" makes no row.  Missing stays missing.
+    a plain "No" makes no row.  Missing stays missing.  Each row carries
+    ``Carrier_role = SEED_PURCHASE_ROLE`` so application transforms exclude it from
+    partial-plot counts (GH #2449).
     """
     x = lines.assign(j=lines['_code'].map(crop_map).astype('string'))
     yes, no = (x['_bought'].eq(v).fillna(False).astype(bool) for v in (True, False))
@@ -4490,7 +4496,7 @@ def _farm_level_seed(lines, crop_map):
                         .mask(out.pop('_no').astype(bool), False)
                         .mask(out.pop('_yes').astype(bool), True))
     return out.assign(plot_id=FARM_LEVEL, input='Seed', u='Kg', Quantity=pd.NA,
-                      Improved=pd.NA, Applied=pd.NA)
+                      Improved=pd.NA, Applied=pd.NA, Carrier_role=SEED_PURCHASE_ROLE)
 
 
 def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
@@ -4559,7 +4565,8 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
     pd.DataFrame indexed by ``(t, i, plot_id, input, j)`` with columns
         Quantity (float), u (str), Purchased (boolean),
         Quantity_purchased (float), Value_purchased (float),
-        Improved (boolean), Applied (boolean), Derivation (str).
+        Improved (boolean), Applied (boolean), Derivation (str),
+        Carrier_role (str).
 
     ``Value_purchased`` (#2395) is the Birr the survey records for the purchase:
     a blank is NA, a recorded 0 is 0, an answer that is not a number is NA.  It is
@@ -4897,12 +4904,16 @@ def plot_inputs_for_wave(t, plot_roster, planting, seeds, colmap, labels=None):
     if 'Derivation' not in out.columns:
         out['Derivation'] = pd.NA
     out['Derivation'] = out['Derivation'].astype('string')
+    if 'Carrier_role' not in out.columns:
+        out['Carrier_role'] = pd.NA
+    out['Carrier_role'] = out['Carrier_role'].astype('string')
     # #1118 / #1041: use-only observations remain inputs even without an
     # amount, but an absent unit is the existing sentinel (ledger §3/§4).
     out['u'] = out['u'].mask(out['u'].isna() | out['u'].str.strip().eq(''), U_UNKNOWN)
     out = out.set_index(['t', 'i', 'plot_id', 'input', 'j'])
     out = out[['Quantity', 'u', 'Purchased', 'Quantity_purchased',
-               'Value_purchased', 'Improved', 'Applied', 'Derivation']]
+               'Value_purchased', 'Improved', 'Applied', 'Derivation',
+               'Carrier_role']]
     # Collapse any exact-duplicate index rows (defensive; e.g. a plot that
     # reports the same fertilizer type twice) by taking the first.
     out = out[~out.index.duplicated(keep='first')]

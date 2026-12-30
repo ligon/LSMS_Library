@@ -56,8 +56,8 @@ import pandas as pd
 
 from lsms_library import missing_codes
 from lsms_library.local_tools import get_dataframe, to_parquet
-from mali import (FARM_LEVEL, _input_labels, _unit_labels, eaci14_i as mali_i, eaci_farm_gifts,
-                  plot_inputs_finalize)
+from mali import (FARM_LEVEL, S2D_ACQUISITION_ROLE, _input_labels, _unit_labels,
+                  eaci14_i as mali_i, eaci_farm_gifts, plot_inputs_finalize)
 
 WAVE = '2014-15'
 
@@ -352,6 +352,7 @@ farm = pd.DataFrame({
     'Quantity_purchased': hh_purch['Quantity_purchased'],
     'Value_purchased': hh_purch['Value_purchased'],
     'Improved': pd.NA,
+    'Carrier_role': S2D_ACQUISITION_ROLE,
     '_recorded_answer': (_did_not_buy & _applied_somewhere).to_numpy() | _no_answer,
 })
 # Q2D.01 truncates three crop-protection types to the same text. Keep the

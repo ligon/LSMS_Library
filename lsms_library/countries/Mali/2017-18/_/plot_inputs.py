@@ -50,8 +50,8 @@ sys.path.append('../../_/')
 import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet
-from mali import (CROP_NA, FARM_LEVEL, _input_labels, _unit_labels, eaci17_i as mali_i, eaci_farm_gifts,
-                  plot_inputs_finalize)
+from mali import (CROP_NA, FARM_LEVEL, S7B_ACQUISITION_ROLE, _input_labels, _unit_labels,
+                  eaci17_i as mali_i, eaci_farm_gifts, plot_inputs_finalize)
 from mapping import _CROP_NA, _apply_tonne_code_rules, _apply_sac_code_rules, _s7b_type
 
 WAVE = '2017-18'
@@ -274,6 +274,7 @@ farm = pd.DataFrame({
     'Quantity_purchased': hh_purch['Quantity_purchased'],
     'Value_purchased': hh_purch['Value_purchased'],
     'Improved': pd.NA,
+    'Carrier_role': S7B_ACQUISITION_ROLE,
     '_recorded_answer': (_did_not_buy & _applied_somewhere).to_numpy(),
 })
 farm = eaci_farm_gifts(farm, s7b, WAVE)
