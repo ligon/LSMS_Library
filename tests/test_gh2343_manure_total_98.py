@@ -185,6 +185,7 @@ class TestConfig:
 
 def _read(country, name, wave=WAVE, **kwargs):
     from lsms_library.local_tools import get_dataframe
+    kwargs.setdefault('missing_codes', False)
     tag = FILES.get(country)
     path = ROOT / country / wave / 'Data' / name.format(tag=tag)
     return get_dataframe(str(path), **kwargs)
