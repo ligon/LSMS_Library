@@ -244,11 +244,11 @@ assets:
 shocks:
     # s14a is the COVID-19 module; s14b is the module 2018-19 called s14.  The coping
     # columns hold ranks here, not 2018-19's indicators, except Cope25: see mapping.shocks.
-    # This file's keys are damaged (_/CONTENTS.org, "2021-22 wired" and the GH #1958
-    # entry).  The hook settles them as ruled on 2026-12-20 (mapping.settle_shock_keys:
-    # key-less rows dropped, a repeated block keeps the rows whose `vague` agrees with the
-    # cover s00_me_civ2021.dta, a key still repeated keeps its most complete row), then
-    # serves every reported shock under the GH #1917 rule, as 2018-19 does.
+    # mapping.settle_shock_keys drops records without a key. Where a
+    # household and shock key repeats, it prefers a row matching the
+    # cover round in s00_me_civ2021.dta. Among remaining reports it
+    # keeps the most complete one, breaking ties by file order.
+    # See CotedIvoire/_/CONTENTS.org under GH #1958 for counts by step.
     file: s14b_me_civ2021.dta
     # The hook uses this file to resolve repeated blocks. Track its
     # sidecar even though the survey answers come from section 14b.
@@ -331,7 +331,8 @@ shocks:
         # follow only shocks of the last 12 months.  The rule is ../../_/cotedivoire_shocks.py.
         Experienced:
             - s14bq02
-            # Unlabelled in the release: 1 on all 7,588 followed-up rows (yes), 0 otherwise.
+            # Before key checks, 15,473 records have 1 (Yes).
+            # Of these, 7,588 also carry follow-up answers.
             - mapping:
                 1: Oui
                 0: Non

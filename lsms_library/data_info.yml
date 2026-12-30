@@ -1902,7 +1902,7 @@ Columns:
         A write-in naming the shock (Nigeria shock_other / 2010-11
         s15aq1b, Ethiopia shock_type_os, Malawi hh_u0a_os / hh_u01b /
         ab02oth) supplies no follow-up. A write-in specifying a coping
-        or effect answer counts. Uganda and the three EHCVM countries
+        or effect answer counts. Uganda and all eight EHCVM countries
         raise ShockMembershipError when the only evidence on an unanswered
         occurrence would disappear from the served row. Experienced stays
         optional here. A country declaration can require it.
@@ -1913,8 +1913,7 @@ Columns:
         rests on an unserved follow-up alone.
         Served under THE RULE today (GH1917, GH1958): Uganda, Nigeria,
         Ethiopia, Niger, Burkina Faso, Mali, Tanzania, Malawi, Togo, Benin,
-        Guinea-Bissau, Senegal and Cote d'Ivoire (2021-22 on its followed-up
-        rows only), each with its rule in
+        Guinea-Bissau, Senegal and Cote d'Ivoire, each with its rule in
         countries/<C>/_/<country>_shocks.py (e.g. burkina_faso_shocks.py).
         Per-wave counts are in each country's CONTENTS.org (GH1917).
         Uganda: occurrence question 2005-06 h16q3, 2009-10 to 2015-16 h16q01,
@@ -1954,6 +1953,14 @@ Columns:
         refuses a row that carries it without the served s14q04f.  No row of
         these releases that is answered No, or left unanswered, has a
         follow-up, served or not, so every served row is True.
+        Benin, Togo, Senegal, Guinea-Bissau and Cote d'Ivoire (GH1958)
+        use s14q02 in 2018-19 (2018 in Togo) and s14bq02 in 2021-22.
+        Unranked reports in the first survey and reports without the
+        narrower 2021-22 follow-ups still count. Cote d'Ivoire 2021-22
+        records 1 for Yes and 0 for No. It drops records without keys,
+        prefers a matching cover round for repeated household and shock
+        keys, then retains the most complete report, first in file order
+        on a tie. See countries/CotedIvoire/_/CONTENTS.org under GH #1958.
         Tanzania (UPD rounds hr_01; 2019-20 / 2020-21 hh_r01) and Malawi
         (hh_u01; 2004-05 ab01): the GH1834 rule (a Rank, an Affected* or a
         HowCoped* answer) extended to every follow-up, served or not, read
@@ -2018,7 +2025,9 @@ Columns:
         2018-19 s14q03): a recorded answer that is not a rank (Niger and Mali
         'Pas parmi les trois', Mali 'Non classé' and 'Non concerné') is NA
         (it still counts as a follow-up; see Experienced).
-        Not asked in EHCVM 2021-22, nor in Uganda.
+        Benin, Togo, Senegal, Guinea-Bissau and Cote d'Ivoire use s14q03
+        for the severity rank in 2018-19 (2018 in Togo). Reports without
+        a rank keep Rank NA. EHCVM 2021-22 and Uganda ask no severity rank.
     Year:
       type: int
       optional: true
@@ -2028,7 +2037,7 @@ Columns:
         does not ask it or the answer is not recorded, with one registered
         exception below. Uganda 2018-19's single s16q02y of 1 is served
         NA and counted. That script also rewrites a recorded 20018 as
-        2018. In Uganda, Malawi, Tanzania, Niger, Burkina Faso and Mali,
+        2018. In Uganda, Malawi, Tanzania and the EHCVM surveys,
         impossible reported years, including years beyond the wave's last
         calendar year, are NA and counted (GH1957). Early calendar years
         are kept. A year before a recall window stated on the questionnaire
@@ -2043,11 +2052,13 @@ Columns:
         record one column per calendar year (s15aq3a..; flags, but counts in
         2010-11), served as Years, not Year (ruling 2026-12-11, item 2);
         2010-11's per-year counts are not served (confirmed in GH1957).
-        EHCVM 2021-22: Burkina Faso and Mali s14bq03b; Niger the year part of
-        s14bq03, which the release stores as one YYYY-MM-DD string.
-        Splitting Niger's year and month is a parse. The day is omitted.
-        All three serve 9999 as missing and retain reported years before
-        2018 with a count against the three-year recall window.
+        In EHCVM 2021-22, Benin, Burkina Faso, Guinea-Bissau, Mali,
+        Senegal and Togo record the year in s14bq03b. Niger and Cote
+        d'Ivoire record one YYYY-MM-DD string in s14bq03. The parser
+        takes its year and month and omits the day. All eight serve 9999
+        as missing and count retained years before 2018 against the
+        three-year recall window. Cote d'Ivoire counts dates only on
+        the reports retained after the key checks (see Experienced).
         Malawi 2019-20 and 2024-25: hh_u01_2b, the year the shock LAST
         occurred, recorded on rows answered Yes, ranked or not, but not on
         every one: 5,544 of 44,757 (2019-20) and 4,256 of 100,328 (2024-25)
@@ -2088,17 +2099,16 @@ Columns:
         not asked or not recorded.  Uganda: h16q02a (2009-10 to 2015-16),
         s16q02a (2018-19 / 2019-20). Uganda 2005-06 asks only a year.
         The 2009-10 parser takes the first three letters of the label.
-        EHCVM 2021-22:
-        Burkina Faso and Mali s14bq03a (French month labels); Niger the month
-        part of s14bq03, whose day is not served.  The don't-know code 9999
-        ('Ne sait pas' in Burkina Faso) is NA. Malawi 2019-20 / 2024-25
-        hh_u01_2a (the month the shock last occurred) and Tanzania UPD
-        rounds 1-3 hr_05_2 use English labels and serve DON'T KNOW as NA.
-        Unrecognised labels still raise in these five countries. In all
-        six countries, impossible numeric months are NA and counted
-        (ShockDateWarning, GH1957). A valid year survives a bad month,
-        and a valid month survives a bad year. Nigeria records no month.
-        Ethiopia serves none.
+        In EHCVM 2021-22, s14bq03a uses French month labels in Benin,
+        Burkina Faso, Mali, Senegal and Togo and Portuguese labels in
+        Guinea-Bissau. Niger and Cote d'Ivoire use the month in s14bq03.
+        The don't-know code 9999 ('Ne sait pas' in Burkina Faso) is NA.
+        Malawi 2019-20 / 2024-25 hh_u01_2a (the month the shock last
+        occurred) and Tanzania UPD rounds 1-3 hr_05_2 use English labels
+        and serve DON'T KNOW as NA. Unrecognised month labels raise.
+        Impossible numeric months are NA and counted (ShockDateWarning,
+        GH1957). A valid year survives a bad month, and a valid month
+        survives a bad year. Nigeria records no month. Ethiopia serves none.
     Duration:
       type: float
       optional: true
