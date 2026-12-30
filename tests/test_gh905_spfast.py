@@ -107,6 +107,8 @@ def test_acquisition_scripts(monkeypatch, wave, dtype):
     monkeypatch.setattr(local_tools, 'get_dataframe', lambda *a, **kw: raw.copy())
     monkeypatch.setattr(local_tools, 'to_parquet', lambda frame, name: writes.append((frame, name)))
     monkeypatch.setattr(sys, 'path', sys.path.copy())
+    for stale in ('../../_', '../../_/', '../../../_/', '.'):
+        monkeypatch.delitem(sys.path_importer_cache, stale, raising=False)
     monkeypatch.chdir(ROOT / wave / '_')
     with patch.dict(sys.modules):
         sys.modules.pop('ghanasps', None)
