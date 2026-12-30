@@ -10306,10 +10306,10 @@ Idiosyncrasies:
   served here.
 - 2005-06, 2009-10, 2010-11 and 2011-12 record no harvest year, so every row
   of those waves is NA. 2010-11 and 2011-12 record the month alone (#1987).
-- 2015-16's =harvest_month= is a running index (1 = January 2014, #1955),
-  masked to 1-12, so in that wave read the year on its own. Where the index is
-  1-12 the year agrees with it: index 12 (December 2014) carries 2014 on 5,534
-  of 5,587 visit-A rows.
+- 2015-16's =harvest_month= is masked to 1-12 in both visits. Visit A
+  uses a running index (1 = January 2014, #1955). Read the year on its
+  own in this wave. Agreement is incomplete even within that range.
+  Index 12 (December 2014) carries 2014 on 5,534 of 5,587 visit-A rows.
 - 2019-20 visit A's "part harvest" slots (=s5aq06f_1_11=, =_1_21=, 94 and 3
   records) belong to no wired slot (#647 ruling: PART stays out), so their
   years are not read.
@@ -10337,6 +10337,22 @@ on 93; 2018-19 A: December 2017 3,443, January 2018 567; 2019-20 A: December
 2018 4,227, January 2019 713; 2019-20 B: December 2019 387, January 2020 142).
 A January in the season's own year is served as recorded. Tests:
 =tests/test_gh2230_uganda_harvest_year.py=.
+
+** 2015-16 completion months by visit (GH #1955 item 1, 2026-12-29)
+
+The 5A reading above does not establish the origin of the 5B codes.
+Check =a5bq6f= against its own dictionary, =a5bq6f_1= and the start pair
+=a5bq6e= / =a5bq6e_1=. Even a close fit to the recorded years can leave
+several possible first months. The single cover date has no visit label
+(#2231). Count later completions separately and keep the recorded dates.
+
+Count answers before and after the crop and quantity-or-sale screens.
+A date alone cannot keep a row. Repeated production ids can acquire a
+suffix containing the physical position *before* those screens (#1198).
+=tests/test_gh1955_crop_end_months.py= checks that an intervening discarded
+line and repeated DataFrame index labels do not move the surviving year
+or month. Its two invented mappings are examples only. The served mask
+and reported-year rule are unchanged.
 
 * people_last7days: seven-day work, person by person; the counts are members_present_last7days (GH #2183, P6, 2026-12-21)
 

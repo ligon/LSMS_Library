@@ -5049,6 +5049,24 @@ script are in every Niger table's input hash), 96 of 2,280 =Wave._input_hash= (N
 44 =build_transforms_fingerprint= and 0 of 38 =framework_imports_fingerprint= (=niger.py= is a
 country module, not a framework import).  This entry is documentation and moves nothing.
 
+** 2014-15 completion and sale placement (GH #1955 item 2, 2026-12-29)
+
+The 2E.6b choice also affects the single-line rule (#1457).
+=served_harvest_lines= already counts a nonmissing =harvest_month=.
+=inputs_hh_crop_sale_single_row= reconstructs support from quantity and
+the start in this wave. With two lines, an end alone on the second can
+turn one eligible line into two. If neither line had content, both were
+eligible under the fallback, and adding an end to just one leaves only
+that line eligible. Check both paths and the Farm-level residual together.
+These are synthetic counterexamples, with no claim about their frequency.
+
+2E.6b's 99 means unfinished. Passing it as a sentinel to the shared
+month parser counts it separately, warns and raises in strict mode.
+Separating it before parsing gives the same missing month but counts it
+as a blank unless its status is retained separately. Only 2E.6a has
+a registered crop-month parse report. See
+=tests/test_gh1955_crop_end_months.py=. R6 remains in force.
+
 * 2026-11-12 -- 2018-19 =s07bq07a= computed on 14.2% of records (GH #1708)
 
 /Ruling @ligon 2026-11-12, "Flag now, diagnose"./  Registered key, keep serving, diagnose; the drop
