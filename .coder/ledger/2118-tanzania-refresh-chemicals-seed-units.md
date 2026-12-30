@@ -49,7 +49,7 @@ Deliver an opt-in top-level audit module `lsms_library/_tanzania_refresh_inputs_
 | 3-pair seed unit + purchase price eligibility & 3B overlap audit | new (`lsms_library/_tanzania_refresh_inputs_audit.py`) | `plot_inputs` intentionally omits saved-seed `Q10a` and does not compute seed unit prices; an explicit opt-in top-level audit module checks all 3 pairs, Q61 blankness, and price-denominator eligibility without altering Tanzania build closures |
 
 ## §6 Open questions for the human
-- None blocking `#2118`. Note for coordinator merge: `Tanzania/_/CONTENTS.org` already documents the `#2118` summary counts in three places (lines 81–87, 3425–3429, 3459–3482); the proposed dedicated consolidation section is provided in `$SUCODER_DISPATCH_EVIDENCE_DIR/contents_addition.org` for clean integration after `b10` merges.
+- None blocking `#2118`. Note for coordinator merge: `Tanzania/_/CONTENTS.org` already documents the `#2118` summary counts in three places (lines 81–87, 3425–3429, 3459–3482) and was left untouched on this branch to stay merge-disjoint from sibling Tanzania work on `#2290`.
 
 ---
 ### Phase 3 — verification (fill at task end)
