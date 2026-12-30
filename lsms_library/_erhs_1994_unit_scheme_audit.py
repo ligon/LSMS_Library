@@ -190,8 +190,7 @@ def parse_sps_recode(text: str) -> dict[str, Any]:
 def _resolve_doc_blob(rel_path: str | Path) -> Path | None:
     """Resolve a held DVC-tracked doc path under EthiopiaRHS to its L1 blob."""
     target = countries_root() / "EthiopiaRHS" / Path(rel_path)
-    if target.exists():
-        return target
+    local_tools._ensure_dvc_pulled(target)
     cached = local_tools._dvc_cache_path(target)
     if cached is not None and cached.exists():
         return cached
@@ -888,14 +887,38 @@ def evaluate_food_downstream(
 
 
 def _read_dta_variable_labels(path: Path) -> dict[str, str]:
-    """Read Stata variable labels metadata-only for forensic SPSS-trace checks."""
-    import pyreadstat  # local import; metadata-only read of variable labels
+    """Read Stata 105-115 variable labels from binary header bytes without pyreadstat."""
+    import struct
 
-    _, meta = pyreadstat.read_dta(str(path), metadataonly=True)
-    return {
-        col: (lbl or "")
-        for col, lbl in zip(meta.column_names, meta.column_labels)
-    }
+    with path.open("rb") as fh:
+        head = fh.read(262144)
+    rel = head[0] if head else 0
+    if rel not in (105, 108, 110, 111, 113, 114, 115):
+        raise ValueError(f"Unsupported Stata release {rel} in {path.name}")
+    endian = ">" if head[1] == 1 else "<"
+    nvar = struct.unpack_from(endian + "H", head, 4)[0]
+    name_w = 9 if rel < 110 else 33
+    fmt_w = 12 if rel < 114 else 49
+    lbl_w = 32 if rel == 105 else 81
+    need = (60 if rel == 105 else 109) + nvar + nvar * name_w + 2 * (nvar + 1) + nvar * fmt_w + nvar * name_w + nvar * lbl_w
+    if len(head) < need:
+        with path.open("rb") as fh:
+            head = fh.read(need)
+    pos = (60 if rel == 105 else 109) + nvar
+    names = [
+        head[pos + i * name_w : pos + (i + 1) * name_w]
+        .split(b"\x00", 1)[0]
+        .decode("latin-1")
+        for i in range(nvar)
+    ]
+    pos += nvar * name_w + 2 * (nvar + 1) + nvar * fmt_w + nvar * name_w
+    labels = [
+        head[pos + i * lbl_w : pos + (i + 1) * lbl_w]
+        .split(b"\x00", 1)[0]
+        .decode("latin-1")
+        for i in range(nvar)
+    ]
+    return dict(zip(names, labels))
 
 
 def audit_erhs_1994_unit_scheme() -> dict[str, Any]:

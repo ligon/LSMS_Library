@@ -330,14 +330,22 @@ class TestGH1061ZeroHashCouplingAndBuildClosure:
     def test_build_transforms_and_ethiopiarhs_cache_hashes_deterministic_and_uncoupled(self):
         from lsms_library._build_registry import (
             _BUILD_TRANSFORMS,
+            _closure_parts,
             build_transforms_fingerprint,
             framework_imports_fingerprint,
             registered_entry_points,
         )
 
-        # Audit module never registers a @build_transform
+        # Audit module never registers a @build_transform and is unreachable from build closures
+        assert len(_BUILD_TRANSFORMS) > 0
         assert not any("_erhs_1994_unit_scheme_audit" in q for q in _BUILD_TRANSFORMS)
         assert not any("_erhs_1994_unit_scheme_audit" in q for q in registered_entry_points())
+        for qn, (fn, _tables) in _BUILD_TRANSFORMS.items():
+            parts = _closure_parts(fn, set())
+            assert len(parts) > 0
+            assert not any(
+                "_erhs_1994_unit_scheme_audit" in p for p in parts
+            ), f"Build closure reaches _erhs_1994_unit_scheme_audit: {qn}"
 
         # Deterministic 64-hex digests (never hardcoded!)
         erhs = ll.Country("EthiopiaRHS", preload_panel_ids=False)
