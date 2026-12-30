@@ -6251,6 +6251,123 @@ Only 19 of these households have a cluster in =POV_GH.DTA=. For the other
 ten there is no cluster record to use (see /Strata/ above).
 Drafted as a new issue alongside GH #1008.
 
+**** Follow-up empirical audit: GLSS1--3 =sample= & =labor= coverage/keys (GH #1142, #1139, #1138, 2026-12-29)
+
+Read-only diagnostic module: =lsms_library/_ghanalss_glss123_sample_audit.py=.
+No served =sample= or =labor= rows were added, dropped, broadcast, or re-keyed
+here; each issue below awaits a maintainer ruling on the narrowed evidence.
+
+***** GH #1142 (GLSS3 =1991-92=): duplicate =sample:= YAML cleaned; 29 omitted HHs are Part-A-only
+
+- *Duplicate YAML key fixed.*  =1991-92/_/data_info.yml= carried two top-level
+  =sample:= blocks (commit =55e8e9fbd= inserted a second block carrying
+  =cluster_features='s =idxvars=/=myvars= above the real =sample:= block,
+  which silently overwrote it at YAML parse time).  The dead duplicate block
+  was removed while preserving the corrected #713 workload comment; the parsed
+  YAML dict and served =1991-92= =sample= DataFrame are byte-identical before
+  vs after (moving only =1991-92= wave cache hashes because =Wave._input_hash=
+  hashes raw =data_info.yml= bytes).
+- *All-module scan of the 29 households (=S0A= / =S1= minus =POV_GH=).*
+  =S0A.DTA= and =S1.DTA= share the exact same 4,552 households across 366
+  clusters (20,403 roster rows); =POV_GH.DTA= holds 4,523 households across
+  365 clusters (0 in =POV_GH= outside =S0A=).  The 29 omitted households
+  (142 roster rows, 126 =S2= education rows, 29 =S7= housing rows) completed
+  Part A (=S0A=, =S1=, =S2=, =S3A=, =S6=, =S7=: 29/29; =S4A=, =S4B=, =S5=:
+  28/29; =AGG1..12=: 29/29) and have *zero* Part B agriculture or food
+  records (=S8A1..S8H=: 0/29; =S9A2=, =S9B=, =EXP9=, =EXP10=: 0/29;
+  =S10A..S10E=: 0/29; only 2/29 appear in =S0B= and 1/29 in =S9A11=/=S9A12=/
+  =S9C=/=S11*=/=S12*=).  =food_acquired= is therefore unaffected.
+- *Within-cluster constancy in =POV_GH.DTA=.*  Across all 365 clusters
+  (cluster size 6--30, 0 singletons), =region=, =loc2= (=Rural=), =loc3=,
+  =loc5=, =ez=, and =weight= (= 1.0) have *0 mixed clusters* and *0 nulls*.
+  Cluster-level broadcast is therefore 100% deterministic for the *19*
+  households (97 roster rows) in 14 =POV_GH=-present clusters.
+- *Cluster 3743 (10 households, 45 roster rows) IS in =Data/Community/cs1.dta=.*
+  While absent from =POV_GH.DTA= and =Prices/G3PRICE.DTA=, cluster 3743
+  appears in all 7 GLSS3 Community Questionnaire files (=cs1.dta=..=cs5b.dta=).
+  =cs1.dta= records =region = 5= (Volta) and =ecozone = 3= (Savannah), dated
+  29/11/1991, independently corroborating the #1577 report-table shortfall in
+  Volta (44/45 members in =S1.DTA= also report birthplace code 5).  Across the
+  280 =cs1.dta= rows matched to =POV_GH.DTA=, 280/280 have =POV_GH.loc2 = 2=
+  (Rural; 0/100 Urban clusters appear in =cs1.dta=), =cs1.ecozone == POV_GH.ez=
+  agrees on 278/280, and =cs1.region == POV_GH.region= agrees on 261/280
+  (including 22/22 where =cs1.region = 5=; the 19 disagreements include 13 where
+  =cs1.region = 4= vs =POV_GH.region = 5=).  No =Rural= or =strata= is
+  assigned pending maintainer ruling on #1142.
+
+***** GH #1139 (GLSS1/GLSS2): all-module scan of the 13 cover-only =Y00A= rows; =114518= confirmed mis-keyed, =260605= refuted as =220629=
+
+- *All-module scan across every HID-bearing =.DAT= file* (75 files in 1987-88,
+  81 in 1988-89): 11 of the 12 1987-88 cover-only households appear in *zero*
+  non-cover files, and =111202= appears only as an all-zero/all-NA stub in
+  =Y09A.DAT= (1 row).  In 1988-89, =260605= appears in *zero* questionnaire
+  modules and only as an all-NA stub in =EXPEND.DAT= (1 row).
+- *The 13 rows split cleanly into two classes:*
+  1. *12 non-interviewed / replaced cover stubs* (11 in 1987-88 + =260605= in
+     1988-89): all 12 have blank =RELIGION=, =LANGHD=, =LANGR=, =INTRPRET=,
+     and blank Round 2 (=INTID2=/=DAY2=).  Ten of the 11 in 1987-88 and
+     =260605= in 1988-89 carry a non-null =REPLACED= target NH whose
+     replacement household exists in both =Y00A.DAT= and =Y01A.DAT= with full
+     data (=108712->108717=, =111202->111217=, =111915->111917=,
+     =115328->115337=, =115331->115338=, =115607->115619=, =116507->116518=,
+     =116508->116519=, =116515->116517=, =119502->119517=, and
+     =260605->260619=).  The 12th (=119006=) has =LOC = 2= (not located) and
+     is replaced by =119020= (=REPLACES = 6=).
+  2. *1 mis-keyed complete cover record (=114518= -> =114519=).*  =114518= is
+     the sole cover-only row carrying a complete two-round cover page
+     (=LOC=1=, =HHSAME=1=, =RELIGION=1=, =LANGHD=2=, =LANGR=2=, =INTRPRET=2=,
+     =REPLACES=7=, =REPLACED=NaN=, =INTID=34=, =DAY1=11/2/88=, =DAY2=24/2/88=,
+     =SUPERID=5=, =OPERID=67=).  Cluster 1145 holds 31 households in =Y00A=
+     (including NH =18=, omitting =19=) and 31 households in =Y01A= and 32
+     other modules (omitting =18=, including =19=); =114519='s =Y16A=/=Y16B=
+     dates (=10/2/88=, =23/2/88=) sit 1 day before =114518='s =DAY1=/=DAY2=,
+     matching the +/-1-day offset on adjacent cluster-1145 households.
+     /Correction to the #1008 note above/: cluster 1145 therefore has *31*
+     distinct interviewed households, not 32, and =1987-88= =sample= currently
+     double-counts that household (=114518= + =114519=).
+- */Correction to the #1008 caveat above regarding =260605= vs =220629=/*:
+  the hypothesis that =260605= may be =220629='s mis-keyed cover record is
+  *refuted*.  =260605= is a replaced non-respondent in cluster 2606
+  (=REPLACED=19=, matched by =260619= carrying =REPLACES=5=, same interviewer
+  =INTID=36=, supervisor =3=, operator =15=, date =23/3/89=), whereas cluster
+  2206 was worked by completely different staff (=INTID=42/53=, =SUPERID=8=,
+  =OPERID=76=).  The 1-for-1 count difference between =Y00A= and =Y00C= is two
+  independent defects, not a swap.
+
+***** GH #1138 (GLSS1/GLSS2 =labor=): 20 null-=v= rows (=2198= is a dropped urban cluster; =112516= is a partial household in cluster =1125=)
+
+- *1988-89 cluster =2198= (15 HH, 19 rows in =Y05B1.DAT=): NOT a keypunch
+  transposition of any served cluster.*
+  - Every one of the 170 genuine =Y01A= clusters carries substantial =Y05B1=
+    records (0 =Y05B1=-missing clusters; minimum 11 rows).
+  - Across all 170 clusters, =Y05E1= rows claiming =OCCMSWK = 1= ("same as
+    7-day main job") match =Y05B1= with a maximum shortfall of 2 rows across
+    the entire wave (0 shortfalls on every Hamming-distance-1 neighbour:
+    =2398=, =2118=, =2158=, =2798=, =2193=, =2598=).
+  - Cluster =2198= appears independently in *three* 1988-89 files: =Y05B1.DAT=
+    (19 rows, 100% urban non-agricultural industries =INDM= in
+    ={230,323,383,500,620,711,810,931}=, 0 farming =111= rows), =PRICE.DAT=
+    (48 rows dated July 1989), and =ZSCOREH.DAT= (7 child anthropometry rows
+    in =219805= PIDs 5--7 and =219812= PIDs 6,7,9,10 -- disjoint from
+    =Y05B1='s adult PIDs 1 / 1,2,8 -- with 0/7 matching any 1988-89
+    =Y16A=/=Y16B= record by height/weight).  The only three non-sample cluster
+    prefixes in =ZSCOREH.DAT= are =2177=, =2198=, and =2209=, where =2177= and
+    =2209= are BID Appendix I "Extra Workloads: (should be excluded)".  Cluster
+    =2198= is absent from both =appendix_i_clusters.org= and
+    =appendix_i_extra_workloads.org= (and =CLYR1YR2.DAT= has =CLYR2=NaN= for
+    GLSS1 =1198=).  It is a genuine dropped/excluded urban cluster; no cluster
+    ID can be fabricated or re-keyed.
+- *1987-88 household =112516= (1 row in =Y05E1.DAT=): genuine partial 16th
+  household of genuine cluster =1125=.*  Cluster =1125= holds 15 households in
+  =Y00A= and =Y01A= (=NH= 1--5, 7--14, 17, 18, with 18 replacing 15, missing 6
+  and 16).  =112516= appears in four files: =Y05E1.DAT= (1 row: PID 1,
+  self-employed farmer =OCCMY=61=, =INDMY=111=, =OCCMSWK=3=), =Y16A.DAT= (2
+  persons dated 27/9/87), =Y16B.DAT= (same 2 persons dated 11/10/87, 14 days
+  later), and =ZSCORE.DAT= (1 infant row).  PID 1's Round-1 anthropometric
+  signature is globally unique across all 1987-88 =Y16A.DAT=, and both dates
+  sit inside cluster 1125's fieldwork window (27/9--2/10 and 11--16/10/87).
+  Left untouched pending maintainer ruling on #1138.
+
 * =food_acquired.u = 'None'= -- meaning UNVERIFIED, served inferred kilograms (GH #962, 2026-10-17)
 
 =_/unit_labels.org= maps the raw labels =None= / =none= to the Preferred

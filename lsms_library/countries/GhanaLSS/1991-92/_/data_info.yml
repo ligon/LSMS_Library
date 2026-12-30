@@ -60,44 +60,12 @@ sample:
     # carve-out refers to a monthly CPI DEFLATOR (to March 1992, keyed on
     # interview date; Sept 1991 = 1.0503), NOT to a sampling weight.  Do not
     # read it as contradicting the constant weight.
-    file: POV_GH.DTA
-    idxvars:
-        v: clust
-    myvars:
-        Region: region
-        Rural: loc2
-
-
-sample:
-    # GH #713: `weight` / `panel_weight` were 100% NULL here.  POV_GH.DTA has a
-    # `weight` column that is EXACTLY 1.0 for all 4,523 rows, and an earlier
-    # pass on this issue called that a placeholder and left it unwired.
     #
-    # THAT WAS WRONG.  GLSS3 is a self-weighting sample, and GSS says so --
-    # `Documentation/GHA_1991_GLSS_Data_User_Guide_EN.pdf`:
-    #
-    #     The sample designed used for the GLSS3, and with the very high
-    #     response rate achieved, the sample can be considered as being
-    #     self-weighting
-    #
-    # So 1.0 is the producer's own, correct value, not a fill.  Serving NULL
-    # instead made the wave needlessly unusable for weighted analysis.
-    #
-    # Note GSS's hedge -- "can be CONSIDERED AS being self-weighting" -- and
-    # that the claim rests on two conditions, the design AND the high response
-    # rate.  Treat the constant as GSS licensing equal weighting in practice,
-    # not as a proof of exact EPSEM.
-    #
-    # One thing the User Guide does NOT explain, recorded so nobody thinks it
-    # was overlooked: households per cluster are NOT uniform.  Of 365 clusters,
-    # 234 hold exactly 10 households, 73 hold 15, 31 hold 20, with ragged
-    # values (6, 8, 9, 14, 24, 27, 29, 30) besides.  Under textbook PPS the
-    # inclusion probability tracks the take, so 10-vs-20 would be a factor of
-    # two -- which is not self-weighting.  Possible readings: the take was
-    # fixed and the round 15s/20s are structural (replicates? two EAs per
-    # `clust` code?); or the takes vary and GSS's claim is a practical
-    # approximation.  Unresolved from anything shipped; see the "main report"
-    # the User Guide refers to.  GH #713.
+    # GH #1142: A duplicate dead `sample:` block inserted above this one in
+    # commit 55e8e9fbd (carrying `cluster_features`'s idxvars/myvars and
+    # silently overwritten at YAML parse time) was removed; the parsed YAML
+    # dict and served 1991-92 `sample` frame are unchanged.  Coverage of the
+    # 29 S0A/S1 households absent from POV_GH.DTA remains open under #1142.
     file: POV_GH.DTA
     idxvars:
         i:
