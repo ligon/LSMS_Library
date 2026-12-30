@@ -1,6 +1,92 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* Configuration status: deliberately unstarted (GH #702)
+
+*Afghanistan table wiring in =lsms_library= is deliberately unstarted.*
+There is intentionally no =Afghanistan/_/data_scheme.yml= and no wave-level
+=2016-17/_/data_info.yml= or =2020/_/data_info.yml=.
+
+Why no =data_scheme.yml= is declared yet:
+
+- Neither survey wave (=2016-17= ALCS nor =2020= IE&LFS) has had its raw =.dta=
+  files or questionnaires inspected and mapped into =lsms_library= wave
+  extraction specs (=*/_/data_info.yml=).
+- Keeping =Afghanistan/_/data_scheme.yml= absent is deliberate:
+  =lsms_library.catalog.countries()= excludes =Afghanistan=,
+  =Country("Afghanistan")= refuses with =UnregisteredCountryError= (GH #915)
+  instead of silently serving an empty scheme, and
+  =lsms_library.coverage_matrix.unconfigured_countries()= continues to report
+  =Afghanistan= honestly as =unconfigured= (2 waves with =Data/=) until both
+  waves are formally wired via the =add-wave= and =add-feature= workflows.
+
+** Inventory of existing files in =Afghanistan/_/=
+
+What sits under =Afghanistan/_/= today is *not* an abandoned =lsms_library=
+table configuration; it consists of two separate pieces:
+
+1. *Survey-universe / population documentation (2026-07-21, GH #601 / #603)*:
+   - =CONTENTS.org= (this file): verbatim sampling-universe, exclusion,
+     sub-population, and weighting notes extracted from the local CSO/NSIA
+     survey reports (below).
+   - =population.yml=: generated population record matching this file, with
+     both waves explicitly marked =status: inert= because neither wave is in
+     =Country.waves=.
+2. *Legacy pre-=lsms_library= scaffolding (not a wired =Country= module)*:
+   - =afghanistan.py=: an unported stub importing
+     =from ligonlibrary.dataframes import from_dta= (a legacy pre-=lsms_library=
+     package) with only inline age-sex helper code (=_household_roster_from_df=,
+     =age_sex_composition=) referencing raw columns =q_3_5=, =q_3_4=, =hh_id=.
+     Nothing in =lsms_library= imports or executes it.
+   - =Makefile=: a copy-pasted template Makefile (its =%.parquet: %.py panama.py=
+     pattern rule still references =panama.py=) with empty =var == and zero wave
+     =.py= scripts under =2016-17/= or =2020/= to build.
+
+When =Afghanistan= is eventually wired into =lsms_library=, these legacy stubs
+should be replaced or retired alongside authoring =_/data_scheme.yml= and
+wave-level =*/_/data_info.yml= configs, and =Afghanistan= should be removed from
+the documented-unstarted allowlist in
+=tests/test_gh702_afghanistan_unstarted_config.py=.
+
+** Inventory of DVC-tracked wave trees (=2016-17/= and =2020/=)
+
+Both wave directories hold DVC-tracked =.dvc= sidecars for raw Stata microdata
+and local documentation, with *no* wave-level =_/= directory, *no*
+=data_info.yml=, and *no* =Documentation/SOURCE.org=:
+
+- =2016-17/= (ALCS 2016-17, CSO):
+  - =2016-17/Data/= (14 =.dta.dvc= sidecars):
+    =Core household.dta.dvc=, =Core individual.dta.dvc=, =H_01.dta.dvc=,
+    =H_02.dta.dvc=, =H_03.dta.dvc=, =H_04-10.dta.dvc=, =H_11.dta.dvc=,
+    =H_12.dta.dvc=, =H_14.dta.dvc=, =H_22-23.dta.dvc=, =H_24.dta.dvc=,
+    =H_25.dta.dvc=, =Male shura.dta.dvc=, =market price.dta.dvc=.
+  - =2016-17/Documentation/= (11 =.dvc= sidecars):
+    - =Report/= (1): =ALCS - 2016-17 Analysis report draft version.pdf.dvc=.
+    - =Questionnaire2/Dari/= (4): =ALCS 2015-16 Market price questionnaire - 150427.xlsx.dvc=,
+      =ALCS 2015-16 Shura Male questionnaire - 150427.xlsx.dvc=,
+      =ALCS 2016-17 Household questionnaire - Dari 160403.xlsx.dvc=, and the
+      165-byte Office owner-file artifact
+      =~$ALCS 2016-17 Household questionnaire - Dari 160403.xlsx.dvc= (GH #1983).
+    - =Questionnaire2/English/= (3): =ALCS 2015-16 Market price questionnaire - 150205 BdB.xlsx.dvc=,
+      =ALCS 2015-16 Shura Male questionnaire - 150323 BdB.xlsx.dvc=,
+      =ALCS 2016-17 Household questionnaire - 161010 BdB.xlsx.dvc=.
+    - =Questionnaire2/Pushtu/= (3): =ALCS 2015-16 Household questionnaire - Pash 160426.xlsx.dvc=,
+      =ALCS 2016-17 Market price questionnaire - 160313 Pashto.xlsx.dvc=,
+      =ALCS 2016-17 Shura Male questionnaire - 160313 pashto.xlsx.dvc=.
+  - No =2016-17/_/= directory or =2016-17/_/data_info.yml=.
+- =2020/= (IE&LFS 2020, NSIA):
+  - =2020/Data/= (12 =.dta.dvc= sidecars):
+    =child_labour.dta.dvc=, =disability.dta.dvc=, =health.dta.dvc=,
+    =hh_core.dta.dvc=, =household_female.dta.dvc=, =household_male.dta.dvc=,
+    =labour_male.dta.dvc=, =market_price.dta.dvc=, =roster_male.dta.dvc=,
+    =shura.dta.dvc=, =water_testing.dta.dvc=, =weights.dta.dvc=.
+  - =2020/Documentation/= (2 =.dvc= sidecars):
+    =!Income and Expenditure _ Labor Force Surveys-2020 .pdf.dvc= and
+    =REACH_AFG_WoAA-2022-MSNA_Main-HH_Analysis_Sept2022.xlsx.dvc= (flagged
+    below as a different survey, not IE&LFS 2020 documentation).
+  - No =2020/_/= directory or =2020/_/data_info.yml=.
+- =var/=: contains only =.gitkeep=.
+
 * Sampling universe, exclusions and sub-samples
 
 # ASCII EXCEPTION (deliberate, per the orgmode skill's "leave a comment" rule):
