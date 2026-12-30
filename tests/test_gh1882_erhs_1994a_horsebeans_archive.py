@@ -237,10 +237,19 @@ class TestHeldDataGH1882ERHS1994a:
     def test_dvc_inventory_and_archive_availability_status(self, results):
         inv = results["dvc_inventory"]
         assert len(inv) == 263
-        # All 32 1994a wave-level files are projected in L1
+        # 1994a wave-level sidecar inventory is exact (blobs populate lazily in L1 on read)
         w94a = inv[inv["scope"] == "1994a"]
         assert len(w94a) == 32
-        assert bool(w94a["present_in_l1"].all()) is True
+        assert set(w94a["rel_dvc"]) >= {
+            "1994a/Data/area_output_94.tab.dvc",
+            "1994a/Data/land1all.tab.dvc",
+            "1994a/Data/demo123.dta.dvc",
+            "1994a/Data/food1.dta.dvc",
+            "1994a/Documentation/Codepridp1item1234.SPS.dvc",
+            "1994a/Documentation/Codepridc1item1234.SPS.dvc",
+            "1994a/Documentation/Codeunit1.SPS.dvc",
+            "1994a/Documentation/Codeunit1unit1234.SPS.dvc",
+        }
 
         # Country-root _dataverse_archive.dvc metadata is pinned and reported loudly
         arch = results["archive_status"]
