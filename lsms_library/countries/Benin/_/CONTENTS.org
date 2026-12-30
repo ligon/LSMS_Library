@@ -1559,6 +1559,73 @@ framework renormalises each weight column to mean 1 over its non-null rows and t
   to renumbering, with the caveat that its scorer is lenient on missing birth years.  No link is
   possible without a recorded origin or a roster-linkage rule, which would be a ruling of its own.
 
+** What moved, measured
+
+Every table, cold, base =f138a3d61= against the branch at =8b278cb96= (the 6,815-link crosswalk),
+each in its own empty private root (burst jobs 41279985 / 41279986; compare job 41280134;
+=slurm_logs/isa_backlog_2026-11-13/1705-benin-panel/scripts/build_side.py=, =compare.py=,
+=pw_check.py=).  The base frame is mapped through the committed crosswalk and compared with the
+branch on every column: *equal on every table but =plot_inputs= 2018-19 (next section) and =sample=
+2021-22's =panel_weight= (above)*, and no row count moves anywhere.  2018-19 rows are untouched; on
+2021-22 exactly the rows of the 6,815 linked households change =i=:
+| table                      | rows, both | 2021-22 rows re-keyed |
+|----------------------------+------------+-----------------------|
+| sample                     |     16,044 |                 6,815 |
+| household_roster           |     85,003 |                37,126 |
+| individual_education       |     85,003 |                37,126 |
+| people_last7days           |     77,702 |                37,126 |
+| household_characteristics  |     16,009 |                 6,807 |
+| housing                    |     16,044 |                 6,815 |
+| food_security              |     16,028 |                 6,800 |
+| subjective_well_being      |     15,868 |                 6,719 |
+| interview_date             |     48,129 |                20,443 |
+| assets                     |     78,526 |                33,231 |
+| shocks                     |     17,061 |                 4,096 |
+| food_acquired              |    393,306 |               174,703 |
+| food_expenditures          |    271,639 |               117,495 |
+| food_prices                |    273,676 |               118,564 |
+| food_quantities            |    390,741 |               173,389 |
+| plot_features              |     15,142 |                 6,830 |
+| plot_inputs                |     21,973 |                10,443 |
+| plot_labor                 |     20,992 |                 9,309 |
+| crop_production            |     18,374 |                 8,392 |
+| livestock                  |     13,750 |                 5,893 |
+| cluster_features           |      1,340 |          no =i=: 0 |
+| community_prices           |    222,296 |          no =i=: 0 |
+=v= = =Mover= rows: 0 before and after in every table that carries =v=.  =nitrogen_kg= and =seed_kg=
+over =plot_inputs= are equal after the mapping (1,474,131.9 kg N, 10,772,713.0 kg seed).  Per-wave
+calls (=waves=['2018-19']= / =['2021-22']=) of =sample=, =household_roster=, =plot_inputs=,
+=food_acquired=, =household_characteristics=, =food_quantities= and =shocks= behave the same.  A warm
+read in the same process, under =assume_cache_fresh=True= and in a fresh process serves the cold frame
+on every table, with no =IdWalkError= (=interview_date='s =visit= level is =int64= cold and =Int64=
+warm on base and branch alike, the known CLAUDE.md quirk).  =check_panel_consistency= passes all
+eight checks: 6,815 chain endpoints present, 2018-19 -> 2021-22 attrition 6,815 households (85%),
+=id_walk= idempotent on 16,044 roster households.  (At =547f0ab86=, with the 6,878-link crosswalk, the
+same comparison re-keyed 176,180 =food_acquired= rows, 37,387 roster rows, and so on.)
+
+** What is still open
+
+- *The 116, the 11 and the 96* above: the rulings leave PanelHH the rule, with the one exception.
+- *Cost.*  Every Benin hash moves (=data_scheme.yml=, =panel_ids.py= and the two JSON files, the
+  Makefile, the wave scripts and hooks): every existing Benin =Country._table_cache_hash= and
+  =Wave._input_hash=, plus the new =panel_ids= entries; no other country, =build_transforms_fingerprint=
+  0 of 42, =framework_imports_fingerprint= 0 of 38.  One Benin re-warm.
+- *The Makefile is Benin's first* (=_/Makefile=).  It exists for =make panel-ids=, but once it exists
+  =Wave.grab_data= builds every script-path wave table through =make=, so it carries one rule per wave
+  script, with the recipe the framework ran directly before.  The cold comparison above is the check
+  that the route changed nothing served.  *Failure behaviour is unchanged*: a failing wave script raised
+  =CalledProcessError= before the Makefile existed too, from the direct run (measured by the red team,
+  job 41277364, a =raise SystemExit= at the top of =2021-22/_/plot_labor.py=, cold, serial, all waves;
+  an earlier version of this paragraph said the opposite, wrongly).  What does change:
+  - the "Makefile not found" =UserWarning= is gone (2 per script table per cold build before, 0 now);
+  - the error names the make target (=make -s ../2021-22/_/plot_labor.parquet=) instead of the script;
+  - the wave scripts now run in =Wave.grab_data=, the stage-1 builder that =_parallel_waves= fans out
+    when =LSMS_BUILD_WORKERS= > 1 (measured frame-equal at 2 by the red team, job 41277363), instead of
+    in the serial legacy fallback;
+  - =Country._probe_country_builder= now asks =make -n= for each =materialize: make= table where it
+    used to answer "no _/Makefile"; the answer is the same for every Benin table (no =var/= rule;
+    =plot_features= has its country script).
+
 
 * 2026-12-30 -- Audit of unlinked 2021-22 pre-loaded panel rosters (GH #1738)
 
@@ -1659,73 +1726,6 @@ grappes containing both (median =Non panel / Panel= ratio 2.183, p10 1.339, p90 
 mean =poids= 278.61 on linked vs 450.21 on Group A and 403.40 on Group B).  Any ruling
 that links =Non panel= households from Group A or B must separately decide whether
 their ~2.2x refresh =poids= enters =panel_weight= or stays =NA=.
-
-** What moved, measured
-
-Every table, cold, base =f138a3d61= against the branch at =8b278cb96= (the 6,815-link crosswalk),
-each in its own empty private root (burst jobs 41279985 / 41279986; compare job 41280134;
-=slurm_logs/isa_backlog_2026-11-13/1705-benin-panel/scripts/build_side.py=, =compare.py=,
-=pw_check.py=).  The base frame is mapped through the committed crosswalk and compared with the
-branch on every column: *equal on every table but =plot_inputs= 2018-19 (next section) and =sample=
-2021-22's =panel_weight= (above)*, and no row count moves anywhere.  2018-19 rows are untouched; on
-2021-22 exactly the rows of the 6,815 linked households change =i=:
-| table                      | rows, both | 2021-22 rows re-keyed |
-|----------------------------+------------+-----------------------|
-| sample                     |     16,044 |                 6,815 |
-| household_roster           |     85,003 |                37,126 |
-| individual_education       |     85,003 |                37,126 |
-| people_last7days           |     77,702 |                37,126 |
-| household_characteristics  |     16,009 |                 6,807 |
-| housing                    |     16,044 |                 6,815 |
-| food_security              |     16,028 |                 6,800 |
-| subjective_well_being      |     15,868 |                 6,719 |
-| interview_date             |     48,129 |                20,443 |
-| assets                     |     78,526 |                33,231 |
-| shocks                     |     17,061 |                 4,096 |
-| food_acquired              |    393,306 |               174,703 |
-| food_expenditures          |    271,639 |               117,495 |
-| food_prices                |    273,676 |               118,564 |
-| food_quantities            |    390,741 |               173,389 |
-| plot_features              |     15,142 |                 6,830 |
-| plot_inputs                |     21,973 |                10,443 |
-| plot_labor                 |     20,992 |                 9,309 |
-| crop_production            |     18,374 |                 8,392 |
-| livestock                  |     13,750 |                 5,893 |
-| cluster_features           |      1,340 |          no =i=: 0 |
-| community_prices           |    222,296 |          no =i=: 0 |
-=v= = =Mover= rows: 0 before and after in every table that carries =v=.  =nitrogen_kg= and =seed_kg=
-over =plot_inputs= are equal after the mapping (1,474,131.9 kg N, 10,772,713.0 kg seed).  Per-wave
-calls (=waves=['2018-19']= / =['2021-22']=) of =sample=, =household_roster=, =plot_inputs=,
-=food_acquired=, =household_characteristics=, =food_quantities= and =shocks= behave the same.  A warm
-read in the same process, under =assume_cache_fresh=True= and in a fresh process serves the cold frame
-on every table, with no =IdWalkError= (=interview_date='s =visit= level is =int64= cold and =Int64=
-warm on base and branch alike, the known CLAUDE.md quirk).  =check_panel_consistency= passes all
-eight checks: 6,815 chain endpoints present, 2018-19 -> 2021-22 attrition 6,815 households (85%),
-=id_walk= idempotent on 16,044 roster households.  (At =547f0ab86=, with the 6,878-link crosswalk, the
-same comparison re-keyed 176,180 =food_acquired= rows, 37,387 roster rows, and so on.)
-
-** What is still open
-
-- *The 116, the 11 and the 96* above: the rulings leave PanelHH the rule, with the one exception.
-- *Cost.*  Every Benin hash moves (=data_scheme.yml=, =panel_ids.py= and the two JSON files, the
-  Makefile, the wave scripts and hooks): every existing Benin =Country._table_cache_hash= and
-  =Wave._input_hash=, plus the new =panel_ids= entries; no other country, =build_transforms_fingerprint=
-  0 of 42, =framework_imports_fingerprint= 0 of 38.  One Benin re-warm.
-- *The Makefile is Benin's first* (=_/Makefile=).  It exists for =make panel-ids=, but once it exists
-  =Wave.grab_data= builds every script-path wave table through =make=, so it carries one rule per wave
-  script, with the recipe the framework ran directly before.  The cold comparison above is the check
-  that the route changed nothing served.  *Failure behaviour is unchanged*: a failing wave script raised
-  =CalledProcessError= before the Makefile existed too, from the direct run (measured by the red team,
-  job 41277364, a =raise SystemExit= at the top of =2021-22/_/plot_labor.py=, cold, serial, all waves;
-  an earlier version of this paragraph said the opposite, wrongly).  What does change:
-  - the "Makefile not found" =UserWarning= is gone (2 per script table per cold build before, 0 now);
-  - the error names the make target (=make -s ../2021-22/_/plot_labor.parquet=) instead of the script;
-  - the wave scripts now run in =Wave.grab_data=, the stage-1 builder that =_parallel_waves= fans out
-    when =LSMS_BUILD_WORKERS= > 1 (measured frame-equal at 2 by the red team, job 41277363), instead of
-    in the serial legacy fallback;
-  - =Country._probe_country_builder= now asks =make -n= for each =materialize: make= table where it
-    used to answer "no _/Makefile"; the answer is the same for every Benin table (no =var/= rule;
-    =plot_features= has its country script).
 
 
 * 2026-11-13 -- 2018-19 =plot_inputs=: the purchase, the gift and the blank unit
