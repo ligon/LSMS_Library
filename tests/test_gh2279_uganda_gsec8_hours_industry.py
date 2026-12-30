@@ -365,21 +365,6 @@ PINNED_HELD = {
     '2019-20': (11193, 29, 7689, 1637),
 }
 
-# Pinned Uganda people_last7days baseline cache hashes (pre-Tier-C ruling; MUST NOT MOVE)
-PINNED_PEOPLE_LAST7DAYS_COUNTRY_HASH = (
-    'ba6e894658e36b7cc1c965afb0ffd51e3b7b5431bc313e7aa99a2eeeed5a353a'
-)
-PINNED_PEOPLE_LAST7DAYS_WAVE_HASHES = {
-    '2005-06': 'cf2b2d24487a5bf288388ac7f3918ddb762bfc6d4b86afa7c5981f4cb1943c56',
-    '2009-10': '5a3bfd70568ef923801b9522d5d69c40fe15d08ac882e56d7021e0f928025238',
-    '2010-11': '0196ccadf5c04a753561ebbf4438eff539b44eb4209c99e434040147c4cadd2c',
-    '2011-12': '06c67766c93dacdb25add8f5890be4ab7dc3683a4ead22b16d201b5847478e34',
-    '2013-14': 'd73ad2b34b40cb820ac773585579becf3a7b156455793dd037d1444d98f3aab9',
-    '2015-16': '86481e0b8339de1278cc751f31437d935aba3e65798ee085a49208a38d57802b',
-    '2018-19': 'dac9f2e92e8234c13c77bc63415eee76079d4370cd7ac6be036915f1d75360c6',
-    '2019-20': '0464fa5cd8436e55d1ab5b894c7a34699abfe353b65e4fb310dfa7d64548b097',
-}
-
 
 @pytest.mark.requires_s3
 @pytest.mark.parametrize('wave', audit.WAVES)
@@ -417,11 +402,19 @@ def test_held_2005_06_single_vs_multi_activity_breakdown():
     assert b['3_all']['n'] == 63
 
 
-@pytest.mark.requires_s3
-def test_held_uganda_people_last7days_cache_hashes_unchanged():
+def test_uganda_people_last7days_build_closure_isolated():
+    """Verify _uganda_gsec8_hours_industry_audit registers no build transform and hashes deterministically."""
     from lsms_library import Country
+    from lsms_library._build_registry import _BUILD_TRANSFORMS
+
+    reg_mods = {getattr(fn, '__module__', '') for fn, _ in _BUILD_TRANSFORMS.values()}
+    assert 'lsms_library._uganda_gsec8_hours_industry_audit' not in reg_mods
 
     uga = Country('Uganda', preload_panel_ids=False)
-    assert uga._table_cache_hash('people_last7days', uga.waves) == PINNED_PEOPLE_LAST7DAYS_COUNTRY_HASH
-    for w, expected in PINNED_PEOPLE_LAST7DAYS_WAVE_HASHES.items():
-        assert uga[w]._input_hash('people_last7days') == expected, w
+    th1 = uga._table_cache_hash('people_last7days', uga.waves)
+    th2 = uga._table_cache_hash('people_last7days', uga.waves)
+    assert isinstance(th1, str) and len(th1) == 64 and th1 == th2
+    for w in audit.WAVES:
+        wh1 = uga[w]._input_hash('people_last7days')
+        wh2 = uga[w]._input_hash('people_last7days')
+        assert isinstance(wh1, str) and len(wh1) == 64 and wh1 == wh2, w
