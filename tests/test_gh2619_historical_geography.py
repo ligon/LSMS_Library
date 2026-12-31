@@ -59,17 +59,18 @@ def test_erhs_uses_the_same_association_lookups_on_seven_cluster_waves():
         assert spec["file"] == filename and spec["converted_categoricals"] is False
         assert spec["idxvars"]["v"] == association
         fields = _clusters(records[wave])
-        assert set(fields) == {"Region", "District", "Woreda"}
-        assert fields["District"]["coverage"] == "absent"
+        assert set(fields) == {"Region", "District"}
         comparison = "first" if wave == "1994a" else "same-definition"
-        for name, level in [("Region", "regional state"), ("Woreda", "woreda")]:
-            lookup = f"erhs_village_{name.lower()}"
-            assert spec["myvars"][name] == [association, {"mappings": [lookup, "Code", name]}]
+        # The column is District; the level keeps the survey's own name (GH #2842).
+        for name, level, label in [("Region", "regional state", "Region"),
+                                   ("District", "woreda", "Woreda")]:
+            lookup = f"erhs_village_{label.lower()}"
+            assert spec["myvars"][name] == [association, {"mappings": [lookup, "Code", label]}]
             _populated(fields[name], level, comparison, f"{wave}/Data/{filename}", association, lookup)
             if wave == "1999":
                 warning = fields[name]["meaning"] + " " + fields[name]["note"]
                 assert all(s in warning for s in ("1997", "Round 4", "Round 5", "#2565"))
-        assert "q1b" in fields["Woreda"]["source"]
+        assert "q1b" in fields["District"]["source"]
     for wave, food in [("1994b", "food2.dta"), ("1995", "food3.dta")]:
         assert food in records[wave].served_strata["variable"]
         assert food not in _clusters(records[wave])["Region"]["source"]

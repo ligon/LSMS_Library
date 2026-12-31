@@ -5394,7 +5394,11 @@ class Country:
         ``cluster_features`` labels two ways raises ``MergeError`` only when
         a row of *df* carries it.  A frame with neither an ``i`` nor a ``v``
         index level raises ``ValueError``.
+
+        A name in ``_RENAMED_MARKETS`` (Azerbaijan's ``'Rayon'``, GH #2842)
+        is read as the column's present name, with a ``DeprecationWarning``.
         """
+        column = _current_market_name(self, column)
         idx_names = list(df.index.names)
         flat = df.reset_index()
 
@@ -5738,13 +5742,7 @@ class Country:
             # handlers re-raise a subclass (_GENERIC_BUILD_FAILURES, GH #1532),
             # and all three _add_market_index call sites sit outside them.
             raise NullIndexKeyError(msg)
-        # Point the warning at the first frame outside lsms_library (the
-        # user's Country/Feature call), not at the generated method.
-        level, frame = 1, sys._getframe(0)
-        pkg = os.path.dirname(os.path.abspath(__file__)) + os.sep
-        while frame is not None and frame.f_code.co_filename.startswith(pkg):
-            frame, level = frame.f_back, level + 1
-        warnings.warn(msg, NullIndexKeyWarning, stacklevel=level)
+        _warn_caller(msg, NullIndexKeyWarning)
 
     def _location_lookup(self) -> pd.DataFrame:
         """
@@ -14672,6 +14670,36 @@ def merge_label_pass_through_reports(sources) -> dict:
 
 
 _TANZANIA_RESIDENCE_MARKETS = ('ResidenceRegion', 'ResidenceDistrict')
+
+#: ``cluster_features`` columns that became ``District`` (GH #2842, ruling
+#: 2026-12-31).  ``market=`` still accepts the old name, for its own country
+#: only: elsewhere the name was never a column and still raises ``KeyError``.
+_RENAMED_MARKETS = {
+    ('Azerbaijan', 'Rayon'): 'District',
+    ('EthiopiaRHS', 'Woreda'): 'District',
+    ('Liberia', 'County'): 'District',
+}
+
+
+def _warn_caller(message: str, category: type[Warning]) -> None:
+    """Warn at the first frame outside lsms_library: the user's Country or
+    Feature call, not the generated method."""
+    level, frame = 1, sys._getframe(0)
+    pkg = os.path.dirname(os.path.abspath(__file__)) + os.sep
+    while frame is not None and frame.f_code.co_filename.startswith(pkg):
+        frame, level = frame.f_back, level + 1
+    warnings.warn(message, category, stacklevel=level)
+
+
+def _current_market_name(country: Country, column: str) -> str:
+    """*column*, or the name that replaced it (with a ``DeprecationWarning``)."""
+    new = _RENAMED_MARKETS.get((getattr(country, 'name', None), column))
+    if new is None:
+        return column
+    _warn_caller(
+        f"{country.name}: market={column!r} is deprecated. {column} is now "
+        f"cluster_features.{new}. Use market={new!r}.", DeprecationWarning)
+    return new
 
 
 def _tanzania_residence_market(country: Country, flat: pd.DataFrame, column: str,

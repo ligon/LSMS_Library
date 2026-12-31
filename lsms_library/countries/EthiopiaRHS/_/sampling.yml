@@ -43,13 +43,6 @@ Sampling:
             1994a/_/data_info.yml cluster_features, _/categorical_mapping.org
             erhs_village_region.
         District:
-          coverage: absent
-          source_type: derived-from-data
-          confidence: high
-          locator: >-
-            1994a/_/data_info.yml and _/ethiopiarhs.py cluster_features serve Woreda
-            separately and omit District.
-        Woreda:
           coverage: complete
           level: woreda
           meaning: >-
@@ -105,13 +98,6 @@ Sampling:
             1994b/_/data_info.yml cluster_features, _/categorical_mapping.org
             erhs_village_region and _/CONTENTS.org under GH #1883.
         District:
-          coverage: absent
-          source_type: derived-from-data
-          confidence: high
-          locator: >-
-            1994b/_/data_info.yml and _/ethiopiarhs.py cluster_features serve Woreda
-            separately and omit District.
-        Woreda:
           coverage: complete
           level: woreda
           meaning: >-
@@ -168,13 +154,6 @@ Sampling:
             1995/_/data_info.yml cluster_features, _/categorical_mapping.org
             erhs_village_region and _/CONTENTS.org under GH #1883.
         District:
-          coverage: absent
-          source_type: derived-from-data
-          confidence: high
-          locator: >-
-            1995/_/data_info.yml and _/ethiopiarhs.py cluster_features serve Woreda
-            separately and omit District.
-        Woreda:
           coverage: complete
           level: woreda
           meaning: >-
@@ -226,13 +205,6 @@ Sampling:
             1997/_/data_info.yml cluster_features, _/categorical_mapping.org
             erhs_village_region.
         District:
-          coverage: absent
-          source_type: derived-from-data
-          confidence: high
-          locator: >-
-            1997/_/data_info.yml and _/ethiopiarhs.py cluster_features serve Woreda
-            separately and omit District.
-        Woreda:
           coverage: complete
           level: woreda
           meaning: >-
@@ -290,13 +262,6 @@ Sampling:
             1999/_/data_info.yml cluster_features, _/categorical_mapping.org
             erhs_village_region and _/CONTENTS.org under GH #2565.
         District:
-          coverage: absent
-          source_type: derived-from-data
-          confidence: high
-          locator: >-
-            1999/_/data_info.yml and _/ethiopiarhs.py cluster_features serve Woreda
-            separately and omit District.
-        Woreda:
           coverage: complete
           level: woreda
           meaning: >-
@@ -351,13 +316,6 @@ Sampling:
             2004/_/data_info.yml cluster_features, _/categorical_mapping.org
             erhs_village_region and _/ethiopiarhs.py sample and cluster_features.
         District:
-          coverage: absent
-          source_type: derived-from-data
-          confidence: high
-          locator: >-
-            2004/_/data_info.yml and _/ethiopiarhs.py cluster_features serve Woreda
-            separately and omit District.
-        Woreda:
           coverage: complete
           level: woreda
           meaning: >-
@@ -410,13 +368,6 @@ Sampling:
             2009/_/data_info.yml cluster_features, _/categorical_mapping.org
             erhs_village_region and _/ethiopiarhs.py sample and cluster_features.
         District:
-          coverage: absent
-          source_type: derived-from-data
-          confidence: high
-          locator: >-
-            2009/_/data_info.yml and _/ethiopiarhs.py cluster_features serve Woreda
-            separately and omit District.
-        Woreda:
           coverage: complete
           level: woreda
           meaning: >-

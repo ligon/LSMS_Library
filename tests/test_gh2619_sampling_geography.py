@@ -94,11 +94,20 @@ def test_parents_are_observable_on_this_table_and_form_no_cycles():
         _record(sample={"District": district, "Region": {"level": "province"}})
 
 
-@pytest.mark.parametrize("name", ["County", "Ecological_zone", "Rayon", "Woreda"])
-def test_local_cluster_fields_keep_their_own_names(name):
+def test_a_zone_keeps_its_own_field():
     fields = {"Region": _area(), "District": _evidence("absent"),
-              name: _area(level=name, parents=["Region"])}
+              "Ecological_zone": _area(level="ecological zone")}
     assert _record(cluster_features=fields).geography["cluster_features"] == fields
+
+
+@pytest.mark.parametrize("name", ["County", "Rayon", "Woreda"])
+def test_a_local_name_for_the_district_is_a_level_not_a_field(name):
+    """GH #2842: the column is District, and the record's level names it."""
+    fields = {"Region": _area(), "District": _area(level=name.lower(), parents=["Region"])}
+    record = _record(cluster_features=fields).geography["cluster_features"]
+    assert record["District"]["level"] == name.lower()
+    with pytest.raises(ValueError, match=name):
+        _record(cluster_features={**fields, name: fields["District"]})
 
 
 def test_selection_and_attributes_preserve_the_record_and_missing_review(
@@ -161,8 +170,9 @@ def test_feature_preserves_the_country_wave_readings_across_code_collisions():
             fields = record.geography["cluster_features"]
             assert fields["Region"]["coverage"] == "complete"
             assert selected.xs(wave, level="t").Region.notna().all()
-            assert fields["District"]["coverage"] == "absent"
-        assert "District" not in country.cluster_features()
+            served = name == "Azerbaijan"  # its rayon codes, GH #2842
+            assert fields["District"]["coverage"] == ("complete" if served else "absent")
+        assert ("District" in country.cluster_features()) == served
     early = rows.xs("Albania", level="country")
     districts = early.xs("2002", level="t").Region
     strata = early.xs("2003", level="t").Region
@@ -172,17 +182,17 @@ def test_feature_preserves_the_country_wave_readings_across_code_collisions():
 
 
 @pytest.mark.requires_s3
-def test_rayon_codes_need_the_zone_and_keep_their_numeric_values():
+def test_rayon_codes_need_the_zone_and_equal_the_source_as_text():
     from lsms_library.local_tools import format_id, get_dataframe
 
     country = Country("Azerbaijan", preload_panel_ids=False)
     points = get_dataframe(country["1995"].file_path / "Data" / "PP.dta")
     frame = country.cluster_features().xs("1995", level="t")
-    field = country.sampling["1995"].geography["cluster_features"]["Rayon"]
+    field = country.sampling["1995"].geography["cluster_features"]["District"]
     assert field["parents"] == ["Region"] and field["level"] == "rayon"
-    assert frame.groupby("Rayon", observed=True).Region.nunique().gt(1).sum() == 2
-    codes = points.raion.set_axis(points.ppid.map(format_id))
-    matched = codes.reindex(frame.index).eq(frame.Rayon).sum()
+    assert frame.groupby("District", observed=True).Region.nunique().gt(1).sum() == 2
+    codes = points.raion.astype(str).set_axis(points.ppid.map(format_id))
+    matched = codes.reindex(frame.index).eq(frame.District).sum()
     assert matched == len(frame) == 168
 
 
