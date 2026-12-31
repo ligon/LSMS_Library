@@ -1226,6 +1226,13 @@ On sales, 13 zeros beside positive quantities become NA. After decoding,
 1,429 positive sale weights sum to 2,680,669 kg. In 2018–19 the field
 named =s16cq16c= instead describes sold state.
 
+Senegal's derived harvest tables therefore cover two waves where they
+covered one. =harvest_kg= serves 7,317 plot-crop rows, 2,366 from 2018–19
+as before and 4,951 from 2021–22 (5,026,656.51 kg). Of the 6,719 rows
+of 2021–22, 28 are zero, 1,631 have no quantity, two have no unit and
+107 are in a unit with no weight. =yield_kg= goes from 2,280 plots to
+7,016, and household crop revenue from 1,755 households to 2,820.
+
 Of 878 unfinished lines, 175 have native quantities and four more have
 kg alone. All 179 carry =harvest-to-date=. Récolte nulle is separate.
 Its eight answered quantities (seven positive and one zero) stay as
@@ -2627,6 +2634,21 @@ above still describes the pre-ruling return.  The diagnostic calls that set
 of use units =before_2485_units=.  =current= now gives 300,673.39 kg of
 seed and 55,094.84 kg of nitrogen, scenario (ii-a).  The purchase flag has
 no effect on these totals.
+
+*The size of that movement, stated.*  =nitrogen_kg= on 2021-22 goes from
+1,033.21 to 55,094.84 kg (53 times) and =seed_kg= from 29,202.51 to
+300,673.39 kg (10 times); 2018-19 is unchanged at 82,746.39 kg of nitrogen.
+The earlier total was the 47 DAP
+lines on use-unit code 1 (5,409.5 kg, 973.71 kg N) and the two NPK lines
+#2214 had already put in kilograms (350 kg, 59.5 kg N).  Every urea and
+every other NPK line sat in =Sac Gros= or another sack and converted to
+nothing.  Recounted from =s16b_me_sen2021.dta= (applied lines, 2026-12-31):
+urea 556 lines on code 2 sum to 79,780, NPK 544 to 93,854, DAP 71 to 9,718
+beside its 47 on code 1.  Reading every one of them as kilograms would give
+55,377 kg N.  The served total is below that by the uses kept as =Sac Gros=
+(urea 252, NPK 801, DAP 25, in recorded units).  =nitrogen_partial_plots=
+moves with it: 2021-22 households served 52 partial and 1,842 none before,
+394 and 1,128 now (=tests/test_gh2251_g11_partial_sum_disclosures.py=).
 
 ** Reproducing the #2485 classification
 
