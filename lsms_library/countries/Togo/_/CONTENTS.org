@@ -938,7 +938,11 @@ heading below says what they should reuse.
 =i= is =E2_<grappe>0<menage>=, by =2021-22/_/mapping.py:i=, which the wave's scripts
 import.  =pid= is the file's member number, one number in every table of the wave.
 =v= is the bare =grappe=: the clusters are the same (below), the households are not
-known to be.
+known to be.  [2026-12-30, GH #2748: superseded — Togo is now a Design-A panel country;
+the 4,044 households with =ehcvm_ponderations.panel == 1= and a recurring 2018 key are
+walked onto their bare 2018 id via =_/panel_ids.json= and =_/updated_ids.json=, while
+the 2,418 unlinked households keep their =E2_= prefix.  See "2026-12-30 -- Togo is a
+panel country (GH #2748)" below.]
 
 Measured, 2026-11-04, against each household's 2018 roster on (sex, birth year +-1), and
 against its 2018 head (=ehcvm_individu=: same sex; age 1 to 6 years older):
@@ -946,24 +950,28 @@ against its 2018 head (=ehcvm_individu=: same sex; age 1 to 6 years older):
 |----------------------------------------------------+-------+------------------------+----------------+----------+------------------|
 | recurring key, =panel= = 1 (=ehcvm_ponderations=)  | 4,044 |                   0.50 |          51.3% |    96.1% |            61.3% |
 | recurring key, =PanelHH= = 1, =panel= = 2          |   431 |                   0.14 |          24.4% |    55.7% |            11.1% |
-| recurring key, =PanelHH= = 0, =panel= = 1          |   109 |                   0.43 |          49.5% |    93.6% |            56.0% |
+| recurring key, =PanelHH= = 0, =panel= = 1          |   109 |                   0.43 |          49.5% |        - |                - |
 | recurring key, =PanelHH= = 0, =panel= = 2          |   966 |                   0.00 |           6.3% |    57.9% |             7.5% |
 | baseline: another household in the grappe          |       |                   0.00 |             5% |    62.2% |             7.9% |
+Head comparisons for linked households are reported only in aggregate.
 5,441 of the 6,462 keys occur in 2018, so a link by identity would join 1,397 households
-(=panel= = 2) that sit at the baseline: different households under a recurring number (the
-Mali #1494 trap).  The file carries three flags that disagree: =PanelHH= (4,377), the
+(=panel= = 2) under recurring numbers without confirming household continuity.
+[GH #2748 update: the 431 cover-only cases among them show mixed evidence. See the
+sensitivity check below.]  The file carries three flags that disagree: =PanelHH= (4,377), the
 weights file's =panel= (4,044), =s00q07d= "interviewed in 2018/19" (3,938).  =panel= is
 the one that separates; =PanelHH= alone would admit the 431.  Its 96.1% is at real-link
 level (the =s00q07f= links of Mali and Niger give 94.5% and 89.5%); the 61% on sex and age
 is noise in reported age, not a weak link.  The BID's merge variables =s00q07f1=/=f2= are filled in vague 2 only, on 1,941 households
 (0 of 3,236 in vague 1),
-and on the 55 where they differ from the current key their overlap sits at the baseline
-while the current key's does not, so they do not rescue a link.  Linking is a decision:
+and some differing pointers lack a baseline roster at the current number.
+[GH #2748 correction: see the separate denominators below.]  Linking is a decision:
 memo in the PR of this change.  It would make Togo a panel country, with committed
 crosswalks under =test_panel_ids_persistence=.  [2026-11-12: the day's link ruling covers
 Benin only ("Make Benin a panel country", GH #1705); Togo's link is not ruled, and none is
 served (GH #1697).  Note that GH #1705's text says Togo's flagged keys sit at the baseline:
 that is true of =panel= = 2 (1,397) and not of =panel= = 1, measured above at real-link level.]
+[2026-12-30, GH #2748: superseded — Togo's Design-A crosswalk is now wired on
+=ehcvm_ponderations.panel == 1= (4,044 links); see "2026-12-30 -- Togo is a panel country (GH #2748)" below.]
 
 *Clusters are the same.*  All 540 grappes recur; region, prefecture and milieu agree on
 540 of 540 and the point agrees on all 535 2018 fixes.  Region code 6 is =Lomé commune=
@@ -977,7 +985,10 @@ label: see "2026-11-12 -- 2021-22 strata on the #1575 rule, and the day's other 
 
 *Weights.*  =poids= takes two values in most grappes, by =panel= (one value in each of the
 1,054 (grappe, panel) pairs), and no longitudinal weight is shipped, so =panel_weight= is
-=poids=, as 2018's is =hhweight=.  Do not read it as a panel weight.
+=poids=, as 2018's is =hhweight=.  Do not read it as a panel weight.  [2026-12-30, GH #2748:
+superseded — in 2021-22 =sample()=, =panel_weight= is now =poids= (normalized to mean 1) on
+the 4,044 linked households and NA on the 2,418 unlinked households; see "2026-12-30 --
+Togo is a panel country (GH #2748)" below.]
 
 ** Tracing the capital label across surveys (GH #2614, #2619)
 
@@ -1524,7 +1535,9 @@ wiring before this change (=df1df60ed=), on the same household ids.
 
 *The link.*  The day's link ruling covers Benin only ("Make Benin a panel country", GH #1705).  Togo's
 is not ruled; none is served.  See the note under "2021-22 wired": =panel= = 1 sits at real-link level
-here, =panel= = 2 at the baseline.
+here, =panel= = 2 at the baseline.  [2026-12-30, GH #2748: superseded — Togo's Design-A panel crosswalk
+is now wired on =ehcvm_ponderations.panel == 1= (4,044 linked households, 2,418 keeping their =E2_= id);
+see "2026-12-30 -- Togo is a panel country (GH #2748)" below.]
 
 *Issue numbers.*  GH #1697 is the wiring (this branch "Addresses #1697"); GH #552 acquisition only;
 GH #1556's shock ruling is applied (purchases =s14bq04f=, stock =s14bq04e=, above); GH #791 is the UEMOA
@@ -2291,3 +2304,155 @@ The file records 6,279 sale units. The sale list spells a 100 kg sack
 spelling. Five more reports have a positive quantity or value and no unit
 answer, one of them with positive quantity. Those five keep =Unit_sold=
 blank and Metrology still borrows =u= for them under Q2210-2.
+
+* 2026-12-30 -- Togo is a panel country (GH #2748)
+
+The maintainer authorized a Design-A panel with roster verification in
+#2748 and #2425 on 30 December Pacific time (31 December UTC). The choice
+of flag when sources disagree follows the evidence below.
+Togo joins the committed Design-A panel countries (=tests/test_panel_ids_persistence.py=).
+=_/panel_ids.py= writes =_/panel_ids.json= and =_/updated_ids.json=; =_/data_scheme.yml=
+declares =panel_ids: !make=; =make panel-ids= regenerates the JSON files by hand; and no
+Make rule in =_/Makefile= names either JSON file as a build target or deletes it on
+=make clean= (GH #914, #894).
+
+** The rule, and why =ehcvm_ponderations.panel= governs
+
+A 2021-22 household is linked to the 2018 household with the SAME =(grappe, menage)= when
+=2021-22/Data/ehcvm_ponderations_tgo2021.dta= flags it =panel == 1= and that =(grappe, menage)=
+exists on the 2018 cover =2018/Data1/s00_me_tgo2018.dta= (satisfied by all 4,044 =panel == 1=
+households).
+
+- *The roster has no recorded retention answers.*  In =2021-22/Data/s01_me_tgo2021.dta=
+  the column =s01q00aa= is empty on all 28,815 rows.  We cannot apply Benin's
+  =all-preloaded-left-not-linked= exception to this release.
+- *The two explicit 2018 fields are incomplete.* Both =s00q07f1= and =s00q07f2=
+  are blank for all 3,236 vague-1 households and present for 1,941 in vague 2.
+  Of these, 1,886 agree with the current key and 55 differ. Some targets
+  appear among both agreeing and differing records. Within each group the
+  targets are unique.
+- *The weight groups agree with the panel flag in the weights file.* The cover
+  =PanelHH= flags 4,377 households. The weights file flags 4,044 and =s00q07d=
+  records 3,938 positive answers about an earlier interview. Each of the 1,054
+  =(grappe, panel)= groups has one =poids=. Grouping by =(grappe, PanelHH)=
+  mixes weights in 359 groups across 323 clusters. Mean raw =poids= is 249.0
+  for all 4,044 links and 360.3 for the 2,418 other households.
+
+We compare raw =s01= rosters, using =s01q02 == 1= for heads. The head columns
+count households with the same head sex, then those also reporting a head age
+increase of one to five years. Use =s01q04a= for age and =s01q03c= for birth year.
+If either is missing or invalid, subtract the other from 2018 or 2021. Valid
+reported ages are 0 through 120 and birth years 1900 through the survey year.
+The calculation uses neither the harmonized age nor person numbers.
+
+For each household pair the *member* column counts the largest possible number
+of one-to-one matches with equal sex and birth years at most one year apart.
+Divide the total by the number of eligible 2021-22 members across that group.
+Each member needs sex and a usable year. Exclude follow-up births after 2019.
+The control uses the same 4,044 follow-up rosters and seeded draw as below.
+
+| Weights panel | Cover panel | 2018 key | Count | Head sex | Sex and age | Members matched | Mean =poids= | Served =i=   |
+|---------------+-------------+----------+-------+----------+-------------+-----------------+--------------+--------------|
+| yes           | yes         | recurs   | 3,935 |        - |           - |  9,316 / 17,777 |        249.3 | bare 2018 id |
+| yes           | no          | recurs   |   109 |        - |           - |       236 / 470 |        235.4 | bare 2018 id |
+| no            | yes         | recurs   |   431 |    55.7% |       10.7% |     511 / 1,818 |        345.2 | own =E2_= id |
+| no            | yes         | new      |    11 |        - |           - |               - |            - | own =E2_= id |
+| no            | no          | recurs   |   966 |    57.9% |        6.8% |     335 / 3,515 |            - | own =E2_= id |
+| no            | no          | new      | 1,010 |        - |           - |               - |            - | own =E2_= id |
+| all links     |             |          | 4,044 |    96.1% |       58.2% |  9,552 / 18,247 |        249.0 | bare 2018 id |
+| control       |             |          | 4,044 |    63.6% |        7.1% |  2,295 / 18,247 |            - | -            |
+
+The head columns pool the linked households across cover flags. Reporting
+either subgroup separately would also reveal the other subgroup by subtraction.
+
+Every explicit destination has a 2018 roster. Some differing pointers have
+no 2018 roster at the current number. A tie requires eligible members in
+the follow-up and at both 2018 numbers, with equal one-to-one match counts
+for the two alternatives. We withdraw the earlier split into wins and ties
+because it treated unavailable alternatives as ties.
+
+Across the 55 differing pointers, 29 of 215 eligible follow-up members
+match the explicit destination. Among the 38 with =panel == 1=, 77 of 160
+match the current number. These totals describe different groups and cannot
+rank the alternatives. Neither explicit field determines the committed map.
+
+Total linked: 4,044 (=3,935 + 109=), 0 duplicate targets, 4,044 of 4,044 preserving grappe,
+vague, and milieu.  Total keeping own =E2_= id: 2,418 (=431 + 11 + 966 + 1,010=).
+The two recurring-key cells where =PanelHH= and =ehcvm_ponderations.panel= disagree are
+registered in =_/derivations.yml= (=rows: 0= on =panel_ids=) as
+=Togo::panel_ids::cover-panel-flag-excluded-by-ponderations= (431 households) and
+=Togo::panel_ids::ponderations-panel-linked-against-cover-flag= (109 households).
+Each disclosure returns one row per household with the eight cover and weights
+fields in =raw_variables=. The two flags and the baseline key determine the
+selection, so this operation needs no person records. Both readers are fixed
+to 2021-22 and take no wave argument. Omit =wave= or specify =wave="2021-22"=.
+Even =wave="2018"= returns the follow-up rows. These groups describe the
+bundled rule. Private overrides can rekey the returned rows without changing
+which households the readers select.
+
+** How much continuity do the rosters show? (GH #2425)
+
+The 4,366 recurring keys flagged by the *cover* in #2425 comprise 3,935 links
+and 431 excluded households. The weights file gives the 4,044 links above.
+Some of the 431 exclusions are plausible continuations. Applying #2425's
+stricter same-key demographic criterion to those exclusions would add 117
+links for a total of 4,161. The shipped crosswalk keeps their IDs separate.
+See =audit_togo_panel_linkability= in =_ehcvm_panel_link_audit.py=.
+
+The #2425 demographic screen rewards equal raw =s01q02= codes. The two
+Togo dictionaries agree on head, spouse and child roles, but codes 8–10
+change meaning. For example, the earlier other-relative code denotes
+nephews and nieces in the follow-up. Equal codes can therefore earn a
+bonus for different roles. The household linkage rule uses no such score.
+
+The following check counts household pairs, once each regardless of size.
+For each linked pair we looked for anyone of the same sex within two birth
+years on the other roster, and repeated the check at five years. For heads,
+we compared the two people coded =s01q02 == 1= at the five-year tolerance.
+
+| Pairing, 4,044 pairs each    | Head matches | No member within 2 years | No member within 5 years |
+|------------------------------+--------------+--------------------------+--------------------------|
+| Served links                 |        2,994 |                      452 |                      244 |
+| Another household in cluster |          612 |                    2,062 |                    1,393 |
+
+Use the same birth years and eligibility rules as for the one-year check.
+In 2021-22 cover order, the control draws a different 2018 household from
+the sorted alternatives in the same cluster with NumPy =default_rng(2425)=.
+The two-year check finds a match for 3,592 links. Age errors and turnover may
+hide a match, and two unrelated households may share a demographic profile.
+These comparisons assess the household rule. Member numbers remain wave-specific.
+
+** Single-pass =id_walk= safety and 2021-22 =panel_weight= masking
+
+The generator and both disclosure selectors check recurrence on positive
+integer =(grappe, menage)= pairs. The two-digit =menage= suffix accepts
+1 through 99. The generator checks that distinct pairs across both covers
+have distinct bare spellings, and that both endpoints of every link exist.
+
+2021-22 wave builders keep =ID_PREFIX = 'E2_'= (=2021-22/_/mapping.py:i=).  =updated_ids['2021-22']=
+maps the 4,044 linked =E2_= ids onto their bare 2018 ids (=updated_ids['2018'] == {}=), so
+every crosswalk key carries =E2_= and no target does: transitive chains and renames onto
+occupied 2021-22 ids are impossible by construction and asserted by =panel_ids.py:check_single_pass=
+and =local_tools._walk_partition=.  The 1,397 recurring =panel == 2= keys (=431 + 966=)
+retain =E2_= and never collide with their 2018 namesakes.
+
+Following Benin (GH #1705) and Senegal (GH #2425), =2021-22/_/mapping.py:sample= masks
+=panel_weight= to =poids= on the 4,044 linked households (normalized to mean 1 over them by
+=Country.sample()=) and sets =panel_weight = NA= on all 2,418 unlinked households; cross-sectional
+=weight= remains populated across all 6,462 households, and 2018's =hhweight= proxy is unchanged.
+=_/sampling.yml= records 2021-22 =household_continuity: rotating-panel=.  Pinned by
+=tests/test_gh2748_togo_panel_ids.py=, =tests/test_togo_2021_wave.py=, and
+=tests/test_panel_ids_persistence.py=.
+
+The sample hook checks membership against =panel_ids.json= on the raw keys.
+Only then does =id_walk= apply the renames from =updated_ids.json=. A private
+map under the data root takes precedence over its bundled counterpart. Keep
+the two maps in step when overriding them. With the bundled files, run from
+the project root in the project environment to check the count without data
+access.
+
+#+begin_src sh
+PYTHONPATH="$PWD" python -c "from lsms_library import Country; print(len(Country('Togo').panel_ids))"
+#+end_src
+
+The result is 4044.

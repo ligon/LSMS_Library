@@ -1,5 +1,9 @@
 """GH #1697: Togo 2021-22 (EHCVM-2, WB 6279) is wired, under ids of its own.
 
+Since GH #2748 the 4,044 linked panel households (``ehcvm_ponderations.panel == 1``
+with a recurring 2018 key) are served under their bare 2018 id: the oracle's ``_i``
+applies the link's rule, read from the raw cover and weights files (``_linked``).
+
 The first class needs no microdata.  ``TestServed`` builds real tables and carries
 ``requires_s3``; its ORACLE reads the ``.dta`` files through ``get_dataframe``,
 imports nothing from ``Togo/_/`` or ``Togo/2021-22/_/``, spells the household id
@@ -7,6 +11,7 @@ itself and decodes values from the CODES in the file, with its own tables.
 """
 from __future__ import annotations
 
+import functools
 import warnings
 
 import numpy as np
@@ -16,18 +21,39 @@ import pytest
 import lsms_library as ll
 from lsms_library.local_tools import get_dataframe
 from lsms_library.paths import countries_root
+from tests._held_checks import private_held_check
 
 WAVE = "2021-22"
+OLD = "2018"
 ROOT = countries_root() / "Togo" / WAVE / "Data"
+OLD_ROOT = countries_root() / "Togo" / OLD / "Data1"
 PREFIX = "E2_"
+KEYS = ["grappe", "menage"]
 
 
-def _raw(name, labels=False):
-    return get_dataframe(ROOT / name, convert_categoricals=labels)
+def _raw(name, labels=False, root=ROOT, *, columns=None):
+    return get_dataframe(root / name, convert_categoricals=labels, columns=columns)
+
+
+@functools.lru_cache(maxsize=1)
+def _linked():
+    """The (grappe, menage) keys the panel link serves (GH #2748), by its rule, read
+    here from the raw files and not from the committed crosswalk: panel == 1 in
+    ehcvm_ponderations_tgo2021.dta and the same (grappe, menage) on the 2018 cover."""
+    weights = _raw("ehcvm_ponderations_tgo2021.dta", columns=KEYS + ["panel"])
+    old = _raw("s00_me_tgo2018.dta", root=OLD_ROOT, columns=KEYS)
+    old_keys = set(zip(old.grappe, old.menage))
+    return frozenset(
+        (int(g), int(m))
+        for g, m, p in zip(weights["grappe"], weights["menage"], weights["panel"])
+        if p == 1 and (g, m) in old_keys
+    )
 
 
 def _i(grappe, menage):
-    return f"{PREFIX}{int(grappe)}0{int(menage):02d}"
+    """The SERVED id: a linked household's 2018 id, else this wave's prefixed id."""
+    bare = f"{int(grappe)}0{int(menage):02d}"
+    return bare if (int(grappe), int(menage)) in _linked() else f"{PREFIX}{bare}"
 
 
 def _ids(frame):
@@ -96,7 +122,7 @@ class TestSaleRules:
     def test_records_drop_exact_repeats_and_refuse_a_conflict(self):
         from lsms_library.ehcvm import hh_crop_records
 
-        frame = pd.DataFrame({"grappe": [1, 1], "menage": [2, 2], "s16dq01": [3, 3],
+        frame = pd.DataFrame({"grappe": [9904, 9904], "menage": [2, 2], "s16dq01": [3, 3],
                               "s16dq06": [10.0, 10.0]})
         assert len(hh_crop_records(frame)) == 1
         frame.loc[1, "s16dq06"] = 11.0
@@ -199,45 +225,88 @@ class TestDeclared:
         fns = ll.Country("Togo")
         new = fns[WAVE].formatting_functions["i"]
         old = fns["2018"].formatting_functions["i"]
-        assert new(pd.Series([100, 1])) == "E2_100001"
-        assert old(pd.Series([100, 1])) == "100001"
+        # An invented cluster checked against both samples by the #2748 tests.
+        assert new(pd.Series([9904, 1])) == "E2_9904001"
+        assert old(pd.Series([9904, 1])) == "9904001"
 
     def test_the_person_id_is_one_number_in_this_wave(self):
         pid = ll.Country("Togo")[WAVE].formatting_functions["pid"]
         assert pid(3) == "3"
 
 
+def _same_weights(served, expected):
+    """Preserve the series tolerance and compare every key without rendering a diff."""
+    actual = served.astype(float).sort_index()
+    expected = expected.sort_index()
+    return (actual.index.rename(None).identical(expected.index.rename(None))
+            and actual.dtype == expected.dtype and actual.flags == expected.flags
+            and np.allclose(actual.to_numpy(), expected.to_numpy(), rtol=1e-5, atol=1e-8))
+
+
 @pytest.mark.requires_s3
 class TestServed:
-    def test_the_ids_cannot_meet_2018s(self):
-        s = _served("sample")
-        assert s.index.get_level_values("i").str.startswith(PREFIX).all()
-        c18 = get_dataframe(countries_root() / "Togo" / "2018" / "Data1" / "s00_me_tgo2018.dta",
-                            convert_categoricals=False)
+    @private_held_check
+    def test_only_linked_households_share_their_2018_id(self):
+        """GH #2748: exactly the 4,044 linked households (ehcvm_ponderations.panel == 1
+        with a 2018 key) are served under their bare 2018 id; the 2,418 unlinked
+        households, the 1,397 recurring keys with panel == 2 included, keep this wave's
+        E2_ prefix and meet no 2018 id."""
+        served = set(_served("sample").index.get_level_values("i"))
+        complete = len(served) == 6462
+        assert complete
+        c18 = _raw("s00_me_tgo2018.dta", root=OLD_ROOT, columns=KEYS)
         bare = {f"{int(g)}0{int(m):02d}" for g, m in zip(c18["grappe"], c18["menage"])}
-        assert not bare & set(s.index.get_level_values("i"))
+        linked = {f"{g}0{m:02d}" for g, m in _linked()}
+        unlinked = served - linked
+        correct = (len(linked) == 4044 and len(unlinked) == 2418 and served & bare == linked
+                   and all(i.startswith(PREFIX) for i in unlinked)
+                   and not any(i.startswith(PREFIX) for i in linked))
+        assert correct
+        weights = _raw("ehcvm_ponderations_tgo2021.dta", columns=KEYS + ["panel"])
+        non_panel = {
+            f"{int(g)}0{int(m):02d}"
+            for g, m, p in zip(weights["grappe"], weights["menage"], weights["panel"])
+            if int(p) != 1
+        }
+        recurring_non_panel = non_panel & bare
+        separate = (len(recurring_non_panel) == 1397 and recurring_non_panel.isdisjoint(served)
+                    and {PREFIX + i for i in recurring_non_panel} <= unlinked)
+        assert separate
 
+    @private_held_check
     def test_sample_is_the_cover_and_the_weights(self):
-        cover = _raw("s00_me_tgo2021.dta")
-        weights = _raw("ehcvm_ponderations_tgo2021.dta")
+        cover = _raw("s00_me_tgo2021.dta", columns=KEYS + ["s00q01", "s00q04"])
+        weights = _raw("ehcvm_ponderations_tgo2021.dta", columns=KEYS + ["poids"])
         s = _served("sample").droplevel("t")
-        assert set(s.index) == set(_ids(cover))
-        assert len(s) == len(cover) == 6462
+        complete = (s.index.is_unique and len(s) == len(cover) == len(weights) == 6462
+                    and set(s.index) == set(_ids(cover)) == set(_ids(weights)))
+        assert complete
         region = {1: "Maritime", 2: "Plateaux", 3: "Centrale", 4: "Kara", 5: "Savanes",
                   6: "Grand Lomé"}
         milieu = {1: "Urbain", 2: "Rural"}
         # GH #1575's region x milieu, extended to this wave on 2026-11-12: this file's own
         # labels, so code 6 is `Grand Lomé`, never 2018's `Lomé commune`.
         by_id = dict(zip(_ids(cover), cover["s00q01"].map(region) + " " + cover["s00q04"].map(milieu)))
-        assert s["strata"].to_dict() == by_id  # every household's value; no count golden (GH #1575)
-        assert (s["Derivation"] == "Togo::sample::region-milieu-stratum").all()
+        # Check every household's value (#1575) without printing keys on failure.
+        strata = s["strata"].to_dict()
+        same_strata = strata == by_id
+        stamped = s["Derivation"].eq("Togo::sample::region-milieu-stratum").all()
+        assert same_strata and stamped
         # Weights come back at mean 1 in the wave, each household keeping its share.
         raw = pd.Series(weights["poids"].to_numpy() / weights["poids"].mean(), index=_ids(weights))
-        pd.testing.assert_series_equal(s["weight"].astype(float).sort_index(),
-                                       raw.sort_index(), check_names=False)
-        pd.testing.assert_series_equal(s["panel_weight"].astype(float).sort_index(),
-                                       raw.sort_index(), check_names=False)
+        cross_section = _same_weights(s["weight"], raw)
+        assert cross_section
+        # The proxy is normalized over the links only. Check coverage before lookup.
+        linked = [f"{g}0{m:02d}" for g, m in _linked()]
+        covered = len(linked) == 4044 and set(linked) <= set(s.index)
+        assert covered
+        on = raw.loc[linked] / raw.loc[linked].mean()
+        proxy = _same_weights(s.loc[linked, "panel_weight"], on)
+        unlinked = s.drop(index=linked)
+        masked = len(unlinked) == 2418 and unlinked["panel_weight"].isna().all()
+        assert proxy and masked
 
+    @private_held_check
     def test_the_registered_inputs_rederive_the_served_strata(self):
         key = "Togo::sample::region-milieu-stratum"
         with warnings.catch_warnings():
@@ -247,9 +316,10 @@ class TestServed:
         rebuilt = pd.Series([rec.resolve()(r, m) for r, m in zip(inputs["s00q01"], inputs["s00q04"])],
                             index=inputs.index.droplevel("t"))
         served = _served("sample").droplevel("t")["strata"]
-        assert len(rebuilt) == len(served)
-        assert (rebuilt.reindex(served.index) == served).all()
+        matches = len(rebuilt) == len(served) and (rebuilt.reindex(served.index) == served).all()
+        assert matches
 
+    @private_held_check
     def test_the_cluster_point_is_constant_within_a_grappe(self):
         cover = _raw("s00_me_tgo2021.dta")
         points = cover.groupby("grappe")[["GPS__Latitude", "GPS__Longitude"]].nunique()
@@ -262,6 +332,7 @@ class TestServed:
         pd.testing.assert_series_equal(got.sort_index(), expected.sort_index(),
                                        check_names=False, check_index_type=False)
 
+    @private_held_check
     def test_roster_people_sex_and_relationship_are_the_files(self):
         s01 = _raw("s01_me_tgo2021.dta")
         r = _served("household_roster").reset_index()
@@ -273,6 +344,7 @@ class TestServed:
         assert got.sort_index().equals(sex.sort_index())
         assert (r.groupby("i")["Generation"].apply(lambda g: (g == 0).any())).all()
 
+    @private_held_check
     def test_age_agrees_with_the_surveys_own_derived_age(self):
         ind = _raw("ehcvm_individu_tgo2021.dta")
         own = pd.Series(ind["age"].to_numpy(dtype=float),
@@ -284,11 +356,13 @@ class TestServed:
         assert len(both) >= 28800
         assert ((both["own"] - both["age"]).abs() <= 1).mean() > 0.98
 
+    @private_held_check
     def test_people_join_across_tables(self):
         r = _served("household_roster").reset_index()
         e = _served("individual_education").reset_index()
         assert set(zip(r["i"], r["pid"])) == set(zip(e["i"], e["pid"]))
 
+    @private_held_check
     def test_step_follows_the_label_not_the_code(self):
         s20 = _raw("s20a_me_tgo2021.dta")
         # The file's codes run the other way from the served step.
@@ -298,6 +372,7 @@ class TestServed:
         pd.testing.assert_series_equal(got.astype(int).sort_index(), expected.sort_index(),
                                        check_names=False, check_dtype=False)
 
+    @private_held_check
     def test_housing_reads_the_roof_and_floor_of_this_wave(self):
         s11 = _raw("s11_me_tgo2021.dta")
         h = _served("housing").reset_index().set_index("i")
@@ -306,6 +381,7 @@ class TestServed:
         expected = pd.Series(s11["s11q19"].map(roof).to_numpy(), index=_ids(s11))
         assert h["Roof"].astype(str).sort_index().equals(expected.sort_index())
 
+    @private_held_check
     def test_assets_are_the_owned_lines_of_the_file(self):
         s12 = _raw("s12_me_tgo2021.dta")
         a = _served("assets")
@@ -316,6 +392,7 @@ class TestServed:
         labels = set(_raw("s12_me_tgo2021.dta", labels=True)["s12q01"].astype(str))
         assert not labels & set(a.index.get_level_values("j"))
 
+    @private_held_check
     def test_a_shock_row_is_a_shock_the_household_reported(self):
         s14 = _raw("s14b_me_tgo2021.dta")
         s = _served("shocks")
@@ -326,6 +403,7 @@ class TestServed:
         assert len(s) > 0
         assert s["HowCoped0"].notna().sum() <= (ranked == 1).any(axis=1).sum()
 
+    @private_held_check
     def test_food_effects_read_purchases_and_stock_not_the_herd(self):
         """Ruling GH #1556 / #1561: AffectedConsumption is food purchases (s14bq04f),
         AffectedFoodStock food stocks (s14bq04e); s14bq04d is the herd."""
@@ -343,6 +421,7 @@ class TestServed:
         assert s["AffectedFoodStock"].astype("boolean").sum() == stock.sum()
         assert len({purchases.sum(), stock.sum(), herd.sum()}) == 3
 
+    @private_held_check
     def test_other_strategy_is_served_though_its_column_says_oui(self):
         s14 = _raw("s14b_me_tgo2021.dta", labels=True)
         answered = s14[s14["s14bq04a"].notna()]
@@ -356,6 +435,7 @@ class TestServed:
         # and the hook writes no Derivation column (as Mali; PR #2172 review).
         assert "Derivation" not in s.columns
 
+    @private_held_check
     def test_only_column_25_of_the_coping_grid_is_not_ranked(self):
         s14 = _raw("s14b_me_tgo2021.dta", labels=True)
         ranks = {"Non", "Première stratégie", "Deuxième strategie", "Troisième stratégie"}
@@ -363,6 +443,7 @@ class TestServed:
                if not set(s14[f"s14bq05__{n}"].dropna().astype(str)) <= ranks]
         assert off == [25]
 
+    @private_held_check
     def test_fies_score_counts_the_yes_answers(self):
         s08 = _raw("s08a_me_tgo2021.dta")
         items = s08[[f"s08aq0{n}" for n in range(1, 9)]]
@@ -371,6 +452,7 @@ class TestServed:
         pd.testing.assert_series_equal(got.sort_index(), yes.reindex(got.index).sort_index(),
                                        check_names=False, check_dtype=False)
 
+    @private_held_check
     def test_interview_dates_are_the_covers(self):
         cover = _raw("s00_me_tgo2021.dta")
         d = _served("interview_date").xs(1, level="visit").reset_index().set_index("i")
@@ -409,6 +491,7 @@ class TestServed:
         implied = withheld & ((~own_or_gift) | (q3 - q4 - q5 > 1e-6))
         return s07, answer, withheld, implied, q4, q5
 
+    @private_held_check
     def test_food_acquired_sums_are_the_files(self):
         s07, answer, withheld, implied, q4, q5 = self._answer()
         qty = (answer - q4 - q5).clip(lower=0)
@@ -427,6 +510,7 @@ class TestServed:
         assert purchased.loc[purchased["Quantity"].isna(), "Expenditure"].isna().all()
         assert f.index.is_unique
 
+    @private_held_check
     def test_the_factor_is_gone_from_the_residual(self):
         """11,952 of 12,963 Jamais rows had a positive residual as filed (2018: 166); the
         recovered answer leaves the genuine ones, each at least 0.01."""
@@ -438,6 +522,7 @@ class TestServed:
         assert int(left.sum()) < 400
         assert ((answer - q4 - q5)[left] >= 0.01).all()
 
+    @private_held_check
     def test_the_new_keys_are_on_the_rows_they_name(self):
         f = _served("food_acquired")
         d = f["Derivation"].fillna("")
@@ -450,6 +535,7 @@ class TestServed:
         assert f.loc[held, "Quantity"].isna().all() and f.loc[held, "Expenditure"].isna().all()
         assert f.loc[~held, "Quantity"].notna().all()
 
+    @private_held_check
     def test_the_deletion_entry_returns_the_rows_the_division_removed(self):
         """Red team r2, N4: a row with a positive filed residual and none after the division
         has no purchased row to carry a key, so the `rows: 0` entry's inputs are exactly
@@ -469,6 +555,7 @@ class TestServed:
         served = _served("food_acquired")["Derivation"].fillna("")
         assert not served.str.contains(key, regex=False).any()
 
+    @private_held_check
     def test_the_inputs_rederive_the_recovered_quantity(self):
         c = ll.Country("Togo")
         key = "Togo::food_acquired::s07bq03a-regional-factor-divided-out"
@@ -481,6 +568,7 @@ class TestServed:
         ratio = pd.Series(raw["s07bq03a"].to_numpy() / got).round(4)
         assert set(ratio.unique()) <= set(FACTOR.values()) | {1.2}
 
+    @private_held_check
     def test_the_purchase_unit_reads_as_the_code_says(self):
         """Without the wave's map, 15,412 rows read as another unit (all sachets)."""
         from lsms_library.ehcvm import unit_match
@@ -498,6 +586,7 @@ class TestServed:
                          labels["s07bq07b"], labels["s07bq07c"]).to_numpy()
         assert (raw != by_code).sum() > 15000
 
+    @private_held_check
     def test_unit_labels_are_the_codes_ehcvm_units_name(self):
         """u agrees with 2018's across the file's lower-case labels; the size rides."""
         f = _served("food_acquired")
@@ -508,6 +597,7 @@ class TestServed:
         # The file labels three codes 2018's has no name for.
         assert {"Main", "Tête"} <= bases
 
+    @private_held_check
     def test_every_item_label_of_the_file_is_mapped(self):
         from lsms_library.local_tools import df_from_orgfile
 
@@ -517,6 +607,7 @@ class TestServed:
         labels = set(_raw("s07b_me_tgo2021.dta", labels=True)["s07bq01"].astype(str).str.strip())
         assert not labels - keys
 
+    @private_held_check
     def test_crop_production_is_the_harvest_rows_and_each_sale_once(self):
         s16c = _raw("s16c_me_tgo2021.dta")
         s16c = s16c[s16c["s16cq04"].notna()]
@@ -533,6 +624,7 @@ class TestServed:
         assert cp["Quantity_sold"].astype(float).sum() == pytest.approx(sales["s16dq05a"].sum())
         assert cp["Value_sold"].notna().sum() == len(sales)
 
+    @private_held_check
     def test_a_sale_is_on_its_single_row_or_on_one_farm_level_row(self):
         s16c = _raw("s16c_me_tgo2021.dta")
         s16c = s16c[s16c["s16cq04"].notna()]
@@ -551,6 +643,7 @@ class TestServed:
         assert keyed.sum() == (count == 1).sum()
         assert (count == 0).sum() == 0
 
+    @private_held_check
     def test_the_window_key_is_on_the_unfinished_rows_that_record_a_quantity(self):
         s16c = _raw("s16c_me_tgo2021.dta")
         expected = ((s16c["s16cq11"] == 2) & s16c["s16cq16a"].notna()).sum()
@@ -559,6 +652,7 @@ class TestServed:
                                                                regex=False).fillna(False)
         assert keyed.sum() == expected == 111
 
+    @private_held_check
     def test_the_inputs_join_to_the_keyed_rows(self):
         c = ll.Country("Togo")
         cp = _served("crop_production").reset_index()
@@ -570,6 +664,7 @@ class TestServed:
             if count:
                 assert len(raw) == count
 
+    @private_held_check
     def test_plot_inputs_read_the_purchase_not_the_gift(self):
         s16b = _raw("s16b_me_tgo2021.dta")
         from tests.s16b_oracle import reviewed_answers
@@ -595,6 +690,7 @@ class TestServed:
         assert crops.eq("Arachide").sum() == (s16b["s16bq01"] == 19).sum()
         assert crops.eq("Hévéa, teck").sum() == (s16b["s16bq01"] == 21).sum()
 
+    @private_held_check
     def test_plot_features_area_prefers_the_measure(self):
         s16a = _raw("s16a_me_tgo2021.dta")
         f = _served("plot_features").reset_index()
@@ -604,6 +700,7 @@ class TestServed:
         area = area.where(area > 0)
         assert f["Area"].astype(float).sum() == pytest.approx(area.sum())
 
+    @private_held_check
     def test_plot_labor_totals_are_the_grids(self):
         s16a = _raw("s16a_me_tgo2021.dta")
         family = s16a.filter(regex=r"^s16aq(33|35|37)b_\d+$").fillna(0).to_numpy().sum()
@@ -618,6 +715,7 @@ class TestServed:
         assert got.loc["hired", "PersonDays"] == pytest.approx(hired)
         assert got.loc["hired", "Wage"] == pytest.approx(wage)
 
+    @private_held_check
     def test_livestock_is_the_roster(self):
         s17 = _raw("s17_me_tgo2021.dta")
         got = _served("livestock")
@@ -627,6 +725,7 @@ class TestServed:
         cattle = got.xs("Cattle", level="animal")["HeadCount"].astype(float).sum()
         assert cattle == pytest.approx(s17.loc[s17["s17q01"] == 1, "s17q06"].sum())
 
+    @private_held_check
     def test_people_last7days_carries_every_member(self):
         s04 = _raw("s04a_me_tgo2021.dta")
         got = _served("people_last7days")
@@ -634,6 +733,7 @@ class TestServed:
         assert got["farm_work"].astype("boolean").sum() == (s04["s04q06"] == 1).sum()
         assert got["wage_work"].astype("boolean").sum() == (s04["s04q08"] == 1).sum()
 
+    @private_held_check
     def test_every_nonfood_label_is_in_the_waves_own_table(self):
         from lsms_library.local_tools import df_from_orgfile
 
@@ -642,6 +742,7 @@ class TestServed:
         got = set(_served("nonfood_expenditures").index.get_level_values("j"))
         assert got <= set(table["Preferred Label"].astype(str).str.strip())
 
+    @private_held_check
     def test_nonfood_items_follow_the_label_not_the_code(self):
         got = _served("nonfood_expenditures")
         assert got.index.is_unique
@@ -658,6 +759,7 @@ class TestServed:
         s16c = _raw("s16c_me_tgo2021.dta")
         return s16c[s16c["s16cq04"].notna()]
 
+    @private_held_check
     def test_condition_and_the_answer_are_the_files_by_code(self):
         s16c = self._harvest_rows()
         cp = _served("crop_production")
@@ -670,6 +772,7 @@ class TestServed:
         assert {k: native[k] for k in answers.index} == answers.to_dict()
         assert plots["condition_native"].isna().sum() == s16c["s16cq16d"].isna().sum()
 
+    @private_held_check
     def test_the_two_answers_outside_the_fold_stay_visible(self):
         cp = _served("crop_production").reset_index()
         for answer, rows in (("Tubercule", 1008), ("Régime", 24)):
@@ -677,12 +780,14 @@ class TestServed:
             assert len(row) == rows
             assert (row["condition"] == "other_condition").all()
 
+    @private_held_check
     def test_a_farm_level_row_has_no_state(self):
         cp = _served("crop_production").reset_index()
         farm = cp[cp["plot_id"] == "Farm-level"]
         assert (farm["condition"] == "unknown_condition").all()
         assert farm["condition_native"].isna().all()
 
+    @private_held_check
     def test_a_null_harvest_stays_na_with_an_unknown_unit(self):
         """As ruled for Mali: `Recolte nulle` is not written in as a zero."""
         s16c = self._harvest_rows()

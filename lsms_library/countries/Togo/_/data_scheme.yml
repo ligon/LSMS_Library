@@ -20,6 +20,12 @@ Data Scheme:
     Period: {type: str, optional: true}
     Prices: {type: str, optional: true}
     PriceBase: {type: str, optional: true}
+  # The panel crosswalk, 2021-22 -> 2018 (GH #2748).  A COMMITTED SOURCE
+  # (_/panel_ids.json, _/updated_ids.json), written by _/panel_ids.py from
+  # ehcvm_ponderations_tgo2021.dta (`panel == 1` with a 2018 household) and
+  # regenerated only by `make panel-ids` (design A, GH #894 / #914).  4,044
+  # households linked; every other 2021-22 household keeps its own E2_ id.
+  panel_ids: !make
   cluster_features:
     # GRAIN (GH #323).  df_main is the EHCVM *household* cover page
     # (2018/Data1/s00_me_tgo2018.dta, 6,171 households / 540 grappes), so

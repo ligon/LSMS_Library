@@ -23,8 +23,9 @@ farm_participation:
 
 # EHCVM-2 (WB 6279).  Read _/CONTENTS.org "2021-22 wired" first.  The two facts
 # that shape every block here:
-#   - `i` is `E2_<grappe>0<menage>`, by mapping.i: the (grappe, menage) keys recur
-#     from 2018 and do not mean the same household (GH #1697, no link is served);
+#   - mapping.i prefixes every raw household key with `E2_` (GH #1697).
+#     The crosswalk gives 4,044 linked households their 2018 IDs at the
+#     country level. The other 2,418 retain the prefix (GH #2748).
 #   - variable names survive where meanings do not: compare labels, not names.
 
 sample:

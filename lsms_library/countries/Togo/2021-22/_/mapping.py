@@ -24,18 +24,29 @@ from lsms_library.transformations import (
 # helper, and `sample` stamps the registry key on every row with a stratum.  The
 # registry's `inputs` callable is 2018's, which reads each wave's own cover.
 from lsms_library.ehcvm import (  # noqa: E402
+    sample_with_linked_proxy as _sample_with_linked_proxy,
     stamp_region_milieu_stratum as _stamp_region_milieu_stratum,
     strata_label,
 )
 
 
 def sample(df):
-    return _stamp_region_milieu_stratum(df, 'Togo')
+    '''The strata key (GH #1575), and `panel_weight` only on the linked households (GH #2748).
+
+    No longitudinal weight is shipped: `poids` is the wave's cross-sectional weight
+    (taking one distinct value per `(grappe, panel)` pair).  Following Benin (GH #1705),
+    `panel_weight` is `poids` on the 4,044 households the crosswalk links and NA on
+    every other one (the sample() convention for a household outside the panel).
+    '''
+    return _sample_with_linked_proxy(df, 'Togo')
 
 
-#: `i` of this wave.  5,441 of the 6,462 (grappe, menage) keys also occur in 2018,
-#: and 1,397 of those are at the wrong-household baseline (GH #1697; Mali's #1494 is
-#: the same trap).  No link is served, so the ids must not be able to meet.
+#: `i` of this wave, as built.  5,441 of the 6,462 (grappe, menage) keys also occur in
+#: 2018, so the raw ids carry a prefix and cannot meet.  The link is the committed
+#: crosswalk (_/panel_ids.py, _/updated_ids.json, GH #2748): id_walk renames the 4,044
+#: linked households (ehcvm_ponderations.panel == 1 with a 2018 key) onto their bare
+#: 2018 id, and every other household keeps this prefix.  panel_ids.py relies on the
+#: prefix for its no-chain / no-rename-onto-occupied guarantee: do not remove it.
 ID_PREFIX = 'E2_'
 
 
