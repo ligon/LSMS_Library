@@ -6,22 +6,18 @@ rows, and 5,396 rows of households with no field.  Keep the applied rows.
   s16bq03a/b                 the quantity used, and its unit: `u`
   s16bq05, s16bq07a/b        a gift or donation, its quantity and unit
   s16bq08, s16bq09a/b        a purchase, its quantity and unit
-  s16bq09c                   the CFA paid for it: Value_purchased (GH #2214), as recorded
-                             except on four pinned lines (below)
+  s16bq09c                   the CFA paid for it, after reviewed corrections (GH #2214)
 
-THE PURCHASE IS s16bq08 (the Stata labels of both waves; Burkina Faso's GH #1188).
-CotedIvoire 2018-19's script serves s16bq05 and s16bq07a under Purchased and
-Quantity_purchased, which is the gift question.  This wave reads the purchase.  So those two
-columns do not mean the same thing across the waves until 2018-19 is corrected: _/CONTENTS.org.
+Both waves now read the purchase from s16bq08 (GH #1188). See the 2026-11-13
+entry in _/CONTENTS.org. The gift remains a separate question.
 
 The seed's crop sits in the input label, through harmonize_seed_crop.  Grain
 (t, i, input, crop, u).
 
-THE FILE REPEATS A KEY.  38 households have 24 rows carrying only 2 distinct s16bq01 codes,
-mostly code 20, where every other household has 24 distinct ones.  Their applied rows collide
-on the key (88 rows on 32 keys) and differ in value, so the file has lost which input each
-one is.  They are written as filed and core's audited collapse reports them.  Any other
-repeat raises here.
+GH #2782. The 38 households with just two distinct codes across 24 positions
+have unreliable input identities. Flag their applied rows even if the
+served key never repeats. The older repeat check below still raises on
+collisions in grids with 24 distinct codes.
 
 A PAYMENT MUST NOT CHOOSE THE ROW (GH #2214).  Core keeps the most complete row of each
 repeated key, ties by file order (country.most_complete_row).  A payment adds a cell, so on
@@ -70,8 +66,21 @@ def _units(series):
     return raw.map(served).astype('string')
 
 
+def _input_code_compromised(codes):
+    """Assess complete native 16B grids before the applied rows are selected."""
+    # A grid with missing keys, a missing or unknown code, or an unexpected
+    # size or diversity cannot establish either of the two known patterns.
+    item = codes['s16bq01']
+    groups = item.where(item.isin(range(1, 29))).groupby(
+        [codes['grappe'], codes['menage']], sort=False)
+    complete = groups.transform('size').eq(24) & groups.transform('count').eq(24)
+    distinct = groups.transform('nunique')
+    return distinct.eq(2).astype('boolean').where(complete & distinct.isin([2, 24]))
+
+
 src = get_dataframe('../Data/s16b_me_civ2021.dta', convert_categoricals=True)
 codes = get_dataframe('../Data/s16b_me_civ2021.dta', convert_categoricals=False)
+compromised = _input_code_compromised(codes)
 # GH #2214. Check the reviewed source lines before mapping units.
 codes, src, reviewed = correct_s16b(codes, src, country='CotedIvoire', wave='2021-22')
 
@@ -83,8 +92,8 @@ src, codes = src[applied], codes[applied]
 
 label = src['s16bq01'].astype('string').str.strip()
 input_map = _table('harmonize_input')
-unknown = sorted(set(label) - set(input_map))
-assert not unknown, f'plot_inputs 2021-22: labels with no harmonize_input row: {unknown}'
+unknown = set(label) - set(input_map)
+assert not unknown, f'plot_inputs 2021-22: {len(unknown)} labels have no harmonize_input row'
 seed_crop = _table('harmonize_seed_crop')
 
 yes_no = {'Oui': True, 'Non': False}
@@ -121,4 +130,6 @@ df['Value_purchased'] = df['Value_purchased'].mask(discarded)
 # GH #2214 (maintainer, 2026-12-24): the pinned payments, after the masking above.
 df = derive_fertilizer_payment_at_sack_price(df, codes, '2021-22')
 df = stamp_s16b(df, reviewed, country='CotedIvoire', wave='2021-22')
+# A household-constant flag adds the same completeness to all competing rows.
+df['Input_code_compromised'] = compromised[applied].array
 to_parquet(df, 'plot_inputs.parquet')
