@@ -159,12 +159,15 @@ def _load_food_codes(root):
     return by_wave, by_label
 
 
-def _quantities_from_acquired(fa, *, no_kg=()):
+def _quantities_from_acquired(fa, *, no_kg=(), unit_kg=None):
     """Household food quantities in kg from a ``food_acquired`` DataFrame.
 
     Drops ``NON_PHYSICAL_UNITS`` before calling
-    :func:`food_quantities_from_acquired` with ``no_kg=no_kg``, keeps
-    ``u == 'kg'`` rows, and sums to ``(i, t, j)``.
+    :func:`food_quantities_from_acquired` with ``no_kg=no_kg`` and
+    ``unit_kg=unit_kg``, keeps ``u == 'kg'`` rows, and sums to ``(i, t, j)``.
+    ``unit_kg`` is the country's declared unit weights (GH #2793: a
+    ``Gallon`` is a stated volume); without it this script would keep the
+    inferred factor that ``Country.food_quantities()`` no longer serves.
     """
     from lsms_library.transformations import food_quantities_from_acquired
 
@@ -176,7 +179,7 @@ def _quantities_from_acquired(fa, *, no_kg=()):
               '-- see this module\'s docstring')
     fa = fa[~u.isin(NON_PHYSICAL_UNITS)]
 
-    q = food_quantities_from_acquired(fa, units='kgs', no_kg=no_kg)
+    q = food_quantities_from_acquired(fa, units='kgs', no_kg=no_kg, unit_kg=unit_kg)
     kg = q.index.get_level_values('u').astype(str).str.lower() == 'kg'
     q = q[kg]
     q = q['Quantity'] if isinstance(q, pd.DataFrame) else q
@@ -188,7 +191,8 @@ def _quantities(root):
 
     Passes ``no_kg=c._no_kg_factor_cells()`` into
     :func:`food_quantities_from_acquired` so ``GhanaLSS/_/no_kg_factor.yml``
-    declarations are honored, matching ``Country.food_quantities()`` (GH #1072).
+    declarations are honored, matching ``Country.food_quantities()`` (GH #1072),
+    and ``unit_kg=c._unit_kg_factors()`` so the ``u_kg`` table is (GH #2793).
 
     Returns a Series indexed (i, t, j) where j is the wave's own food label.
     """
@@ -196,7 +200,8 @@ def _quantities(root):
 
     c = ll.Country('GhanaLSS')
     fa = c.food_acquired()
-    return _quantities_from_acquired(fa, no_kg=c._no_kg_factor_cells())
+    return _quantities_from_acquired(fa, no_kg=c._no_kg_factor_cells(),
+                                     unit_kg=c._unit_kg_factors())
 
 
 def build(report=False):
