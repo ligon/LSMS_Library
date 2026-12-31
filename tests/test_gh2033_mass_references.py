@@ -176,8 +176,8 @@ def test_volume_opt_out_can_still_infer_but_never_anchors_a_gram():
 
 
 def test_rounded_evidence_and_withheld_counts_stay_distinct():
-    # #1725. The released even quantities still vote. A row with a
-    # withheld count can receive the factor without contributing kilograms.
+    # #1725. No earlier-wave donor in this example. The withheld count
+    # has a different key and must never produce a quantity.
     key = "Guinea-Bissau::food_acquired::"
     df = _food("Gramme").reset_index()
     df.loc[df.u.eq("Sachet"), "Quantity"] = 4.
@@ -187,6 +187,24 @@ def test_rounded_evidence_and_withheld_counts_stay_distinct():
         Derivation=key + "s07bq03a-rounded-to-zero-withheld")
     df = pd.concat([df, gap]).set_index(["t", "i", "j", "u", "s"])
     f = T.food_kg_factors(df)
-    assert f.loc[_units(df, "Unité"), "KgFactorSource"].eq("item_unit").all()
-    assert f.kg_per_unit.iloc[-1] == pytest.approx(25. / 27.5)
+    direct = _units(df, "Kg", "Gramme")
+    assert f.loc[direct, "KgFactorSource"].eq("metric").all()
+    assert f.loc[~direct, "KgFactorSource"].eq("none").all()
+    assert f.loc[~direct, "kg_per_unit"].isna().all()
+    record = f.attrs["kg_factor_evidence"]["rounded"]
+    assert record["rows_excluded"] == record["positive_reports"] == 100
+    assert record["direct"] == 69
+    assert record["inferred"] == 0
+    assert record["without_factor"] == 31
+    assert not record["borrowed_from"]
     assert "gap" not in T.food_quantities_from_acquired(df).index.get_level_values("i")
+
+    # Change only the evidence key. The same quantities now support the
+    # original price ratio, even for the unreported count's unit.
+    control = df.copy()
+    control.loc[control.Derivation.eq(key + "s07b-quantities-rounded-to-even"), "Derivation"] = ""
+    f = T.food_kg_factors(control)
+    assert "rounded" not in f.attrs["kg_factor_evidence"]
+    assert f.loc[_units(control, "Unité"), "KgFactorSource"].eq("item_unit").all()
+    assert f.kg_per_unit.iloc[-1] == pytest.approx(25. / 27.5)
+    assert "gap" not in T.food_quantities_from_acquired(control).index.get_level_values("i")

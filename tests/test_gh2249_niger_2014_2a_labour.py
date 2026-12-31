@@ -1,4 +1,7 @@
-"""Tests for Niger ECVMA 2014-15 Section 2A repeated parcel labour audit (GH #2249).
+"""Historical SUM vs MEAN diagnostic for Niger ECVMA2 (#2718, GH #2249).
+
+These controls describe the source and the two counterfactuals. The served
+stage-specific construction is tested in test_gh2249_niger_stage_dedup.py.
 
 Two tiers:
   1. Synthetic offline unit tests (always run, data-free): verify repeated-key
@@ -27,6 +30,7 @@ import pytest
 from lsms_library import _build_registry as R
 from lsms_library import _niger_2014_2a_labour_audit as audit
 from lsms_library.country import Country, Wave
+from tests._section2a_checks import private_section2a_check
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -327,6 +331,7 @@ class TestNiger20142AAuditSynthetic:
 
 @pytest.mark.requires_s3
 class TestNiger20142AHeldL1Audit:
+    @private_section2a_check
     def test_held_2014_15_baseline_and_cross_roster_counts(self):
         res = audit.run_niger_2014_2a_audit(include_2011=False)
         ka = res["key_audit"]
@@ -359,6 +364,7 @@ class TestNiger20142AHeldL1Audit:
         assert al["as2e1p2"]["exact_order_set_keys"] == 280
         assert al["as2e1p2"]["same_crop_collision_keys"] == 0
 
+    @private_section2a_check
     def test_held_2014_15_stage_block_exact_repetitions(self):
         res = audit.run_niger_2014_2a_audit(include_2011=False)
         sa = res["stage_audit"]
@@ -396,6 +402,7 @@ class TestNiger20142AHeldL1Audit:
         assert fam["2A.36-41"]["exact_block_excess_rows"] == 78
         assert fam["2A.36-41"]["exact_block_excess_days"] == pytest.approx(1772.0)
 
+    @private_section2a_check
     def test_held_intensity_and_2011_12_longitudinal_benchmarks(self):
         res = audit.run_niger_2014_2a_audit(include_2011=True)
         ic = res["intensity"]

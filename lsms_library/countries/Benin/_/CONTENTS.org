@@ -546,6 +546,29 @@ no yes/no response and drop out at country level. The other 16,028 match
 the documented row count after re-keying and keep all 57,742 negative answers.
 Of the 2,616 zero =FIES_score= values, 142 come from incomplete forms.
 
+*Partial-score convention and coverage diagnostics (GH #2075).* =FIES_score=
+counts affirmative (=True=) responses among answered binary items whenever at
+least one item has a yes/no response, and is =<NA>= when all eight items are
+missing (a wholly unanswered household never receives =0= and is dropped by
+=Country._finalize_result='s =dropna(how='all')=). Served item values and scores
+are unchanged. Answered-item coverage is exposed read-only in three ways
+(0 cache hashes moved):
+- =df.attrs['fies_coverage']= on =Country('Benin').food_security()= and
+  =Feature('food_security')= (per-wave =scored_rows=, =complete_rows=,
+  =partial_rows=, =complete_zero_rows=, =partial_zero_rows=,
+  =single_answer_zero_rows=, and =unanswered_dropped_rows=: 1 in 2018-19 and
+  15 in 2021-22);
+- =lsms_library.fies_item_coverage(df)= (alias for
+  =lsms_library._fies_coverage_audit.annotate_fies_coverage=) to append
+  =fies_answered_count=, =fies_missing_count=, =fies_is_partial=, and
+  =fies_zero_kind= to a copy of any =Wave=, =Country=, or =Feature= frame;
+- =lsms_library._fies_coverage_audit.audit_ehcvm_fies_coverage('Benin')= for
+  the source-backed refusal vs unknown breakdown (42 partial zeros in 2018-19
+  incl. 12 with refusal and 1 single-answer zero; 100 in 2021-22 incl. 14 with
+  refusal and 2 single-answer zeros) and the 16 dropped unanswered rows
+  separately (1 all-8-unknown in 2018-19; 1 all-8-refused, 13 all-8-unknown,
+  and 1 mixed 7-refused/1-unknown in 2021-22).
+
 * 2026-12-21 -- =consumption=: the EHCVM welfare aggregates (GH #2212, #2166)
 
 =consumption= serves the producer's own household consumption aggregates
@@ -2334,3 +2357,26 @@ The 4,881 sale units use two lists. Of these, 2,016 have labels on
 =s16cq12b=. We look up the sale code on that list independently of the
 household's harvest answer. Both 33 and 135 mean =Sac (100 Kg)=. A sale
 with a value and no recorded unit keeps =Unit_sold= blank.
+
+* 2026-12-31 -- Exact household spellings and other food lookups (GH #794)
+
+The shared =harmonize_food= now has 254 Original spellings for 184
+Preferred labels. The earlier 160 → 146 count describes a narrower table.
+Of 47 keys reversible by one strict Latin-1 → UTF-8 round trip, 39 have a
+decoded twin with the same target and eight have no twin. Together the 47
+match 58,881 of 187,672 =s07bq01= rows in 2018-19. The separate =bÅ__uf=
+spelling matches 1,579 more. The category list also names =BlÃ©=, unused
+in this file. Replacing shared keys would change the ambiguous =Original=
+reversal even where the forward targets still agree (GH #787).
+
+The opening comment in =2018-19/_/crop_production.py= says Benin has no
+such table. The script actually calls =_label_map('harmonize_food')= and
+the country table exists. Include harvest labels in any review of a key
+change. S05 also reads household labels by code and keeps =variety= for
+the ten priced codes sharing five Preferred labels.
+
+One portability limit (GH #926). In =2018-19/_/mapping.py=, =_s05_base=
+uses =get_categorical_mapping= with the process text codec. With an ASCII
+default it raises =UnicodeDecodeError= opening the food table, before any
+quote is mapped. With a UTF-8 default the same invented quotes resolve.
+The explicit UTF-8 named read recovers all 254 pairs in either locale.

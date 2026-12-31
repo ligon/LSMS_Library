@@ -941,8 +941,8 @@ returns =NaN= (the earlier delivery check found zero leaked cells).
 =pyreadstat= leaves it numeric.  The fix requires pandas 3.0 (PR #59325).
 This repository has required =pandas >=3.0= since =f38bcf96c= (2026-08-22).
 
-*=GAST-A.DTA= is the wave that matters*, because =1997/_/food_acquired.py= reads
-eleven affected columns from it:
+=1997/_/food_acquired.py= selects eleven columns from =GAST-A.DTA=.
+The keys =form= and =ga100= have no reader nulls. The other nine do.
 
 | column   | wired to                    | sentinel share |
 |----------+-----------------------------+----------------|
@@ -953,11 +953,11 @@ eleven affected columns from it:
 | =ga110b= | unit code -> =u=            |         90.7 % |
 | =ga111a-d= | source flags -> =s=       |       ~83 % ea |
 
-On pandas 2.2.x the =Expenditure= total would be *1.31e105* instead of
-*7.65e7*.  Worse, the script selects rows with
-=df['ga106a'].notna() | df['ga106c'].notna()= -- and =notna()= is *True* for the
-sentinel -- so 74,657 empty expenditure records would be admitted as
-observations.  The row count changes, not only the values.
+The historical pandas 2.2.x total of *1.31e105* concerns the input.
+An unmasked =notna()= test would count the marker as present. On pandas
+3.0.6 the reader returns 74,657 nulls in =ga106c= and its sum is *7.65e7*.
+The current script masks high amounts before testing =notna()=. This
+leaves B/. 356,079.56 in payments.
 
 Do *not* "fix" this with a sentinel list: it is a legitimate,
 type-and-format-specific missing code the supported reader already understands.
@@ -965,6 +965,70 @@ The discriminator is *format stamp <= 105 AND storage type =double=*, never the
 survey year.
 
 Full audit: =slurm_logs/sentinel_audit/FINDINGS_1.7498e100.org=.
+
+* ENV-97 long-nine candidates (GH #2051, partial review)
+
+Inspect all =signals= in the #1983 inventory. A format missing takes
+precedence in the primary review category. The long-nine screen selects
+numeric code signals containing =9999= after removing the decimal point,
+including numbers read from text.
+
+Across the 17 files (2,901 fields), =get_dataframe= with
+=missing_codes=False= and =convert_categoricals=False= retains 28,445
+matches in 336 fields of 12 files. The reader returns no value-label
+assignments for these fields. =PERSONA.DTA= contributes 457 decimal
+matches in 40 fields. In each, the match is the observed maximum and
+there are lower observations. Elsewhere in the wave some matches lie
+between lower and higher finite observations outside the screen.
+
+Of the matches, 28,398 share a field with reader nulls in other cells
+(331 fields). The typed overlap reported in #2051 comes from the earlier
+storage-position audit. A reader null alone establishes neither storage
+type nor survey routing.
+
+** Which amounts reach the 1997 food builder?
+
+The =sample= declarations have no matches. All 14,474 matches in the
+three selected =GAST-A.DTA= amounts meet the existing cutoff of 9,999
+or more. The script masks them before constructing acquisitions.
+
+| Input    | Use in =food_acquired=            | Matches |
+|----------+-----------------------------------+---------|
+| =ga106a= | Purchased quantity, unit =ga106b= |   5,712 |
+| =ga106c= | Payment in balboas                |   7,614 |
+| =ga110a= | Obtained quantity, unit =ga110b=  |   1,148 |
+
+The script uses the 15-day amounts (evidence level =config-comment=
+in =_/recall.yml=). It excludes =ga105= (8,999 matches) and =ga109a=
+(1,183), describing the latter as a monthly measure overlapping =ga110a=.
+Another 3,789 matches occur in 11 other files. These 13,971 matches in
+333 fields outside the reviewed bindings do not measure losses from the
+delivered tables.
+
+The household and mapped item together identify a unique source row.
+Three item codes repeat in the 1997 column of =harmonize_food=. The
+script uses the last label in table order for each repeated code.
+The comparison by key covers 133,666 payments, 124,763 purchase
+quantities excluding constructed =Value=, and 19,967 obtained quantities.
+Multiple source flags expand the last group to 20,282 delivered rows.
+
+Both purchase measures match on 5,634 keys, which have no purchase
+row. All 78 positive payments below the cutoff paired with a matched
+quantity survive, including 44 purchases with constructed =Value=.
+Of 1,980 positive quantities below the cutoff paired with a matched
+payment, 206 have unit 77 and leave no purchase. The remaining 1,774
+retain quantity without payment or price. See #777 below.
+
+** What remains open
+
+The cutoff also covers =9999.5= quantities outside this screen. The
+builder's NR comment records its interpretation. Neither a display
+format, a maximum nor a nearby =.95= amount establishes the original
+coding. The tracked documentation lists five blank forms and no separate
+entry layout or coding manual. Check the question, unit, implied
+decimals, allowed codes, routing and exceptions for each file, variable
+and code before assigning a meaning. This review changes no data rule.
+The reproducible checks are in =tests/test_gh2051_panama_1997_long_nines.py=.
 
 * Strata in the three ENV samples (GH #1577)
 
@@ -1013,8 +1077,11 @@ are *not one thing*, and the difference matters for anyone building Step 2 of
 | 2008 | =Value=   |  6,662 | 100%                      |                       0% |
 | 1997 | =value=   | 11,026 | *0.06%*                   |                  *99.5%* |
 
+The table above predates #777. Its 1997 lowercase =value= count is
+10,614 after the unit-code rule below. The capital =Value= count stays 46.
+
 ** Capital-=Value= (6,795 rows) is written by the LIBRARY
-=Panama/{1997,2003,2008}/_/food_acquired.py:169-175= applies the value-only
+The =value_only= block in each wave's =_/food_acquired.py= applies the value-only
 convention (food-acquired skill / GhanaLSS): /"a purchase with a monetary
 value but no physical quantity/unit is carried as u='Value' with
 Quantity = Expenditure"/.  These are LCU-only goods and excluding them from
@@ -1216,3 +1283,58 @@ twice. Median fallback means =('own_price', 'median_price')=.
   and none had an own price. The reduction with either median option
   is 39,242.54 (262.50 in 1997, 27,820.80 in 2003 and 11,159.25 in
   2008, each rounded independently).
+
+* 2026-12-31 -- 2008 food prices are total paid over quantity (GH #1700)
+
+ENV 2008 asks no food price. Section 11 A.I, question 6 (=hogar_V2.pdf= p. 36,
+form page S11-34) reads "¿En los últimos 15 días qué CANTIDAD de [...]
+COMPRARON Y CUÁNTO PAGARON EN TOTAL?". Its columns are =CANTIDAD=, =UNIDAD=,
+=TOTAL B/.= and =SUPER= (=s11a6a=, =s11a6b=, =s11a6c=, and =s11a6d=, a tick).
+So every 2008 =food_acquired.Price= is the library's own
+=Expenditure / Quantity=. Do not count it as a second observation beside them.
+
+- Ruling (@ligon, 2026-12-31): where several purchases combine on one row,
+  =Price= is total paid divided by total quantity. The script used to average
+  the lines' ratios. This changes 8 prices, all =Otros=.
+- 12 rows combine purchases (25 source lines). All are =Otros=, which is
+  three products (=producto= 81, 82, 83). On the other four the lines had equal
+  quantities, so the two rules agree.
+- Of the 196,295 prices, 189,633 carry
+  =Panama::food_acquired::price-total-paid-over-quantity= in =Derivation=. The
+  other 6,662 have =u = 'Value'=, where =Quantity= is the money paid and
+  =Price= is 1.0. The unit says so, and they take no key.
+- =Country('Panama').derivation_inputs(key)= returns the 189,646 source lines.
+- =food_prices(units='kgprice')= now equals =units='kgvalue'=, and
+  ='unitprice'= equals ='unitvalue'= on every row both serve. ='unitprice'=
+  also serves 7,185 rows with =u= ='Value'= or ='Unknown'= (all waves), which
+  ='unitvalue'= leaves out (GH #1129). For Panama these are not two
+  measurements of a price.
+
+*1997 and 2003 are not labelled.* Their scripts also compute =Price= from the
+amount paid and the quantity. No row there combines purchases, so the ruling
+changes nothing. A blank =Derivation= in those waves does not mean the survey
+asked for a price.
+
+** TODO Five 2008 quantities under =other= are doubled (GH #2274)
+
+Question 10 asks for one quantity obtained without buying it in the last 15
+days. Question 11, "¿De dónde obtienen el (la) [...]?", has four separate
+yes/no boxes: own production, gift, part of payment (=s11a11c=), from the
+business (=s11a11d=). A household may tick several, and the form does not split
+the quantity between them. The script writes the whole quantity once for each
+box ticked. Part of payment and business are both =s = 'other'=, so a line with
+both is added to itself.
+
+| hogar | item             | =producto= | unit  | recorded | served as =other= | gift also ticked |
+|-------+------------------+------------+-------+----------+-------------------+------------------|
+|   608 | Aguacates        |         58 | unit  |        1 |                 2 | yes              |
+|  3227 | Raspados Y Duros |         71 | unit  |       10 |                20 | no               |
+|  3522 | Mangos           |         61 | unit  |       10 |                20 | yes              |
+|  3860 | Ñame             |         49 | pound |        5 |                10 | yes              |
+|  4087 | Guineos (Bananos) |        54 | unit  |       30 |                60 | yes              |
+
+Two more lines tick both boxes (=hogar= 6563 yuca, 6683 chicken) with a
+quantity of 0, so nothing is served. Not fixed here.
+
+The 1997 and 2003 scripts do the same with their third and fourth boxes:
+10 rows in 1997 and 16 in 2003 are doubled.

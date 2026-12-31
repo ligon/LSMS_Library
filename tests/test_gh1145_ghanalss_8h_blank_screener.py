@@ -25,6 +25,7 @@ import lsms_library as ll
 from lsms_library import _build_registry
 from lsms_library import _ghanalss_8h_screener_audit as audit
 from lsms_library.paths import countries_root
+from tests._held_checks import private_held_check
 
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
@@ -390,6 +391,7 @@ class TestGH1145ZeroBuildClosureAndZeroHashCoupling:
 # ---------------------------------------------------------------------------
 
 @pytest.fixture(scope="module")
+@private_held_check
 def held_audit():
     return audit.audit_ghanalss_8h_blank_screeners_held()
 
@@ -397,6 +399,7 @@ def held_audit():
 @pytest.mark.requires_s3
 @pytest.mark.filterwarnings("ignore")
 class TestGH1145HeldGhanaLSS8HBlankScreeners:
+    @private_held_check
     def test_wave_simulation_matches_served_produced_rows_exactly(self, held_audit):
         expected_rows = {
             "1998-99": 98_440,
@@ -414,6 +417,7 @@ class TestGH1145HeldGhanaLSS8HBlankScreeners:
             assert pc["max_abs_P_diff"] == 0.0
             assert pc["derivation_equal"] is True
 
+    @private_held_check
     def test_step1_raw_8h_screener_and_blank_counts_all_four_waves(self, held_audit):
         s98 = held_audit["step1"]["1998-99"]
         assert s98["total_rows"] == 44_603
@@ -497,6 +501,7 @@ class TestGH1145HeldGhanaLSS8HBlankScreeners:
         assert s16["explicit_no_with_payload"]["sum_Q"] == 0.0
         assert s16["explicit_no_with_payload"]["sum_E"] == 0.0
 
+    @private_held_check
     def test_step3_pre_glss7_alignment_has_exact_zero_downstream_delta(self, held_audit):
         cf = held_audit["counterfactual_pre_glss7_alignment"]
         assert cf["food_acquired"]["delta"]["rows"] == 0
@@ -516,6 +521,7 @@ class TestGH1145HeldGhanaLSS8HBlankScreeners:
         assert cf["nutrition"]["delta"]["sum_energy_kcal"] == 0.0
         assert cf["nutrition"]["max_abs_cell_diff"] == 0.0
 
+    @private_held_check
     def test_step3_glss7_1140_control_detects_exact_nonzero_deltas(self, held_audit):
         ctrl = held_audit["counterfactual_glss7_1140_control"]
         assert ctrl["food_acquired"]["delta"]["rows"] == 126
