@@ -37,10 +37,17 @@ Expand the 2026-11-26 ISA-8-only categorical cascade audit (`#1080` read-time em
 ## §4 Invariants & assumptions
 - `STANDING.md §4` applies in full; 100% source-free (no DVC/S3/microdata reads).
 - **Zero cache-hash movement for this diagnostic PR**: `lsms_library/_categorical_cascade_corpus_audit.py` is unimported by runtime code and excluded from every `_BUILD_TRANSFORMS` closure.
-- **Empirical cache-hash finding for maintainer scheduling (Part C)**:
-  - `load_categorical_level`, `all_dfs_from_orgfile`, `_all_dfs_from_org_lines`, `Country.categorical_mapping`, `Wave.categorical_mapping`, `_merge_categorical_tables`, `_row_union_categorical`, and `_categorical_key_column` are ALL reachable from 5 `@build_transform` roots (`Wave.grab_data` -> `Wave.column_mapping` -> `self.categorical_mapping`), so editing ANY of them for `#1080` moves **640/640 country-table hashes (100%)** and **2,767/2,767 wave-table hashes (100%)**.
-  - `get_categorical_mapping`, `_get_categorical_mapping`, `code_label_map`, and `_raise_if_declared_empty` are in **0** `_BUILD_TRANSFORMS` roots, but are folded into `framework_imports_fingerprint` by country/wave `_/*.py` build scripts: editing `_get_categorical_mapping` moves **382/640 country-table hashes (13 countries)** / **1,797/2,767 wave-table hashes**; editing `code_label_map` moves **166/640 (6 countries)** / **789/2,767**; editing a shared helper called by both (like `_raise_if_declared_empty` or a new `#1079` column guard) moves **392/640 (14 countries)** / **1,873/2,767**.
-  - Even `Country._apply_categorical_mappings` moves **278/640 country-table hashes** / **672/2,767 wave-table hashes** via `framework_imports_fingerprint` (`_apply_build_categorical_mappings` and `ehcvm.served_unit_labels` / `food_acquired_ehcvm`).
+- **Static closure estimates for the original checkout.** The grid has 640 country/table pairs and 2,767 candidate wave/table pairs. Of the latter 2,737 can produce a hash. Peru’s CONTENTS.org under “Wiring status of the four waves” says “Only =1994/= has a =_/= wave config.” The other three waves each have ten candidate tables. For each of the 30, the test verifies that Wave._input_hash returns None. Peru has no country-level Python build helper here, so removing these cells reduces the common-transform numerator alone.
+
+| Closure containing the callable | Country/table pairs reached | Eligible wave/table pairs reached |
+|---|---:|---:|
+| Common categorical loader and merge transforms | 640 / 640 | 2,737 / 2,737 |
+| get_categorical_mapping | 382 / 640 | 1,797 / 2,737 |
+| code_label_map | 166 / 640 | 789 / 2,737 |
+| Shared _raise_if_declared_empty | 392 / 640 | 1,873 / 2,737 |
+| Country._apply_categorical_mappings | 278 / 640 | 672 / 2,737 |
+
+The diagnostic's *_moved fields estimate keys reachable under a semantic source change. They do not measure a changed fingerprint at every cell. Separate tests use simulated source edits to measure the first declared country table in Albania, Peru and Uganda for selected callables. An additional synthetic control verifies the import-only and common closures both exclude an unconfigured sibling, even for a helper imported at country scope.
 
 ## §5 Reuse decision
 
@@ -53,13 +60,13 @@ Expand the 2026-11-26 ISA-8-only categorical cascade audit (`#1080` read-time em
 | Full-corpus census & Option A/B simulator | new (unimported module) | Diagnostic-only surface; must stay unimported to move 0 cache hashes |
 
 ## §6 Open questions for the human
-- **Scheduling `#1080` & `#1079` against L2 cache invalidation**: Neither `#1080` (640/640 country-tables via BTF) nor `#1079` (392/640 country-tables via `framework_imports_fingerprint`) is a 0-hash edit. Should both be bundled into a planned cache-moving release window (Option A refusal, 0 current corpus breakages), or should pure-reporting/guard helpers be explicitly evaluated for `_build_registry._EXCLUDED_CALLABLES`?
-- **Latent `#1079` column-gap policy**: Confirm whether Option (a) (`MissingCategoricalColumnError`, raising on both missing value and missing key columns) is preferred over Option (b) (`CategoricalMappingWarning` + fallthrough) given 0 live corpus hits and 13 latent multi-level column-gap surfaces (9 in `GhanaLSS`, 4 in `Malawi`/`Mali`/`Nigeria`/`Uganda` `u`).
+- **Scheduling #1080 and #1079.** A semantic edit in a common transform or imported helper can invalidate many caches. Should the changes share a planned rebuild window, or should reporting-only helpers be evaluated for _build_registry._EXCLUDED_CALLABLES?
+- **Latent `#1079` column-gap policy**: Confirm whether Option (a) (`MissingCategoricalColumnError`, raising on both missing value and missing key columns) is preferred over Option (b) (`CategoricalMappingWarning` + fallthrough) given zero fallthroughs among the checked requests and 13 latent multi-level column-gap surfaces (9 in `GhanaLSS`, 4 in `Malawi`/`Mali`/`Nigeria`/`Uganda` `u`).
 
 ---
 ### Phase 3 — verification
 - `lsms_library._categorical_cascade_corpus_audit.audit_cascade_org_corpus` — `OK (anchored on §2, §3, §5)`: reuses `global_categorical_level`, `categorical_mapping_files`, `load_categorical_level`, `df_from_orgfile`, `all_dfs_from_orgfile`, and `Country`/`Wave.categorical_mapping`.
-- `lsms_library._categorical_cascade_corpus_audit.audit_cascade_call_sites` — `OK (anchored on §2, §5)`: AST-scans all 1,069 `.py` files and replays `get_categorical_mapping` / `code_label_map` directly.
+- `lsms_library._categorical_cascade_corpus_audit.audit_cascade_call_sites` — `OK (anchored on §2, §5)`. The original checkout scans 1,069 Python files. The audit replays source columns through the resolver named in the call, including the packaged variant. It does not run country code, caller-provided Python transforms or variable expressions.
 - `lsms_library._categorical_cascade_corpus_audit.audit_yaml_mappings` — `OK (anchored on §2, §5)`: reuses `country.load_yaml` (0 parse errors across all `data_info.yml` / `data_scheme.yml`).
 - `lsms_library._categorical_cascade_corpus_audit.audit_multi_level_shadows` — `OK (anchored on §2, §3, §5)`: reuses `country._categorical_key_column` (no positional column picks).
 - `lsms_library._categorical_cascade_corpus_audit.probe_categorical_cache_hash_closures` — `OK (anchored on §2, §4, §5)`: unpacks `_build_registry._BUILD_TRANSFORMS.items()` and mirrors `framework_imports_fingerprint` AST resolution.
@@ -70,9 +77,35 @@ Expand the 2026-11-26 ISA-8-only categorical cascade audit (`#1080` read-time em
 The totals above describe the original tree. CI combined cde2024dd with a
 larger package and counted 1,074 Python files. The source-only comparison
 against 6ea2b4e78 identifies ten added modules and twenty more target calls.
-Measure coverage independently from the installed checkout's declarations,
+Measure coverage independently from the active configuration's declarations,
 AST, YAML and live framework import paths. Retain the named exceptions,
 column-gap identities and empirical hash controls. Report every unreplayed
 request and test unknown table names in direct and expanded calls. These
 changes are confined to this ledger, the isolated diagnostic and its tests.
 The runtime resolvers and both policy decisions remain unchanged.
+
+### Scope and activation checks after independent review
+
+The original #2746 probe conflated logical wave/table pairs with eligible
+hashes. Wave._input_hash returns None before fingerprinting when a wave lacks
+a configuration directory (country.py, lines 2557–2559). The full grid and
+the eligible subset must be reported separately. Count closure reachability
+only on the latter, even when a country script imports a helper.
+
+Use the configured countries_root alongside the installed framework. Exercise
+the existing resolver for each bound name, honoring explicit directories,
+key and value columns, and the packaged variant. Distinguish inferred paths
+and unknown arguments. A lower declaration needs to serve the complete
+request before the audit can report silent fallthrough. Synthetic roots
+and split-column counterexamples exercise these boundaries without sources.
+A loader conflict can abort the census before duplicate counts are available.
+
+On the c8d84ed62 tree with the revised diagnostic, 103 of 105 direct country
+requests replayed. Two key expressions remained unknown. All 109 expanded
+requests replayed, including three previously skipped dictionary expansions
+and two additional lookup forms from declared caller defaults. These counts
+cover requested source columns and one in-file caller. Framework-only requests,
+computed table names without a static binding and overrides from more distant
+callers remain outside the replay claim. Inferred default and dynamic directories
+are identified separately in the output. No fallthrough was found among the
+requests checked. Keep the two policy decisions open.
