@@ -1787,6 +1787,15 @@ the cover flags and their earlier answers (shared names suffixed =_2018=).
 =head_sex_2021= include evidence outside the matched preloads. The raw
 pair stays in columns and the framework maps =(t, i)= once to join =sample=.
 
+Both =panel_ids.json= and =updated_ids.json= affect the 2021-22 wave
+=sample= before the ID walk.  Each file in =data_root('Benin') / '_'=
+takes precedence over its installed counterpart.  An inconsistent pair
+cannot support the sample.  Previously, replacing a private pair could
+give the new household IDs with the old proxy and derivation masks on
+a warm read.  Ordinary reads now check both choices at the wave and
+country levels.  Replace the pair together before reading.  The
+=assume_cache_fresh=True= option bypasses normal validation.
+
 
 * 2026-11-13 -- 2018-19 =plot_inputs=: the purchase, the gift and the blank unit
 
