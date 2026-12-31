@@ -3530,7 +3530,9 @@ NA, because its three answers map one to one.  Burkina Faso and Mali carry the f
 *RULED (@ligon, 2026-11-04, option (c) of #1087).*  The ECVMA second records are
 duplicate entries of one questionnaire, so a record's FIRST entry is served
 (=niger.derive_cs07_first_entry=), and the 30 slots that used to be =obs= 4-6 are
-not.  =obs= is now 1-3 in every CS07 row.  2018-19 s05 is a different mechanism (two
+not.  =obs= is 1-3 in those CS07 grids. In the additional 2014–15
+visit-2 grid, #2335 retains two forms where their status is uncertain
+and numbers the second form's slots from 4. 2018-19 s05 is a different mechanism (two
 readings per key, and 140 keys with a second record whose prices differ) and keeps
 =obs= 3 / 4.
 
@@ -3718,9 +3720,10 @@ mistake:
    on the exact same row sharing =CS07Q03 = 2= records =(400 XOF,
    2,905 g)= (137.7 XOF/kg) while slot 2 records =(450 XOF, 1 g)=.  On
    another form, =7013= records =(900 XOF, 1 g)= beside same-form
-   =7014= =(900 XOF, 2,837 g)= and =7022= =(1,000 XOF, 2,708 g)=.  In
-   visit 1, all four sites coded these cereals under =cs07q03 = 3=
-   (=tia=) with =Quantity = 1= at 700-750 XOF; across all 19,800 rows
+   =7014= =(900 XOF, 2,837 g)= and =7022= =(1,000 XOF, 2,708 g)=.  The
+   four maize quotes span three sites. In visit 1 each site has a
+   one-tiya cereal quote (=cs07q03 = 3=). Only some have a maize
+   comparison, and the varieties need not match. Across all 19,800 rows
    of =COMPRIXC07P2.dta=, =CS07Q03= takes only codes ={1, 2, 10, 90}=
    (code =3 = Tia= never occurs in visit 2).
 2. *The three =3 g= readings (varieties =7022=, =7053=) are consistent
@@ -3729,18 +3732,20 @@ mistake:
    sits beside =7053= =(350 XOF, 3,002 g)= and =7054= =(350 XOF,
    2,990 g)=; on the third, =7022= =(500 XOF, 3 g)= sits beside =7013=
    =(500 XOF, 2,900 g)= and visit-1 same-site =7022= =(600 XOF,
-   2,600 g)=.  Among visit-2 =CS07Q03 = 1= (=Kilogramme=) cereal slots,
-   71 of 103 report =Quantity = 3.0= at a median price of 450 XOF.
+   2,600 g)=. The median price across all 103 visit-2 full-tiya cereal
+   slots with =CS07Q03 = 1= (=Kilogramme=) is 450 XOF. Among the 71
+   reporting =Quantity = 3.0= the median is 350 XOF. The same-form
+   kilogram comparison supports the amount across different cereals.
 
 *Instrument note.*  Both held community questionnaires
 (=ecvma2014_quest_com_p1.pdf= p. 17; =ECVMA2_P2_Quest_COM.pdf= p. 2)
 print the same 11-code unit table (including =3 = Tia=) with a single
 shared =(7.03) Unite= column across all three =(Prix, Poids)= pairs,
 and print =vendu en vrac= for =7013, 7014, 7022, 7053, 7054=, whereas
-the attached =.dta= value labels print =vendu a la tia=.
+the attached =.dta= value labels in both visits print =vendu à la tia=.
 
-*Handling and sensitivity.*  All eight native readings remain
-unchanged in served =community_prices= pending a maintainer ruling.
+*Historical sensitivity (#2690).* Before the 31 December ruling,
+=community_prices= served all eight readings on their recorded basis.
 In a two-step full-tiya lookup (median within variety, then across
 varieties at each site, food and visit), withholding the seven visit-2
 sub-100g slots removes 4 visit-2 cells and shifts 2 surviving visit-2
@@ -3748,6 +3753,61 @@ maize cells (largest =|Delta log(price/kg)| = 7.40=, from 225,069 to
 137.69 XOF/kg on the shared-unit slot-2 cell); withholding all eight
 also removes 1 visit-1 millet cell.  The 100 g screen is review-only
 and available opt-in through =lsms_library/_niger_diagnostics.py=.
+
+** Full-tiya cereal weights after review (GH #2636)
+
+The 31 December 2026 ruling applies only to the eight reviewed 2014–15
+quotes. The site counts and peer medians above reflect the same review.
+The questionnaire records one unit for several slots. A neighboring
+weight can be valid even when that shared unit misstates this slot's
+basis. A sub-100 g reading alone never authorizes a conversion.
+
+Three =Derivation= keys distinguish the outcomes.
+- =full-tiya-kilograms= serves the reviewed visit-2 millet and sorghum
+  quotes at three kilograms each.
+- =full-tiya-bowl= serves the reviewed visit-2 maize quotes at one
+  =Tiya= each. No metric weight is imputed.
+- =full-tiya-weight-withheld= retains the visit-1 millet price and
+  recorded unit with =Quantity= missing. A decimal shift remains a
+  hypothesis.
+
+The quoted price always stays as recorded. =u_native= holds the
+original label where the unit changed and =Quantity_native= holds
+the answer where Quantity was withheld. Each full key starts with
+=Niger::community_prices::=. Its =derivation_inputs= returns native
+CS07 fields, including the shared unit, on =(t, v, variety, visit, obs)=.
+Before any caller relabels the items, the Preferred product from Q01
+must match the Q02 variety for every reviewed slot. The three-slot
+form numbering and both #2335 decisions still apply.
+
+=full_tiya_cereal_lookup= now uses the reviewed kilograms alongside
+ordinary gram readings. There are 2,070 eligible weights across 855
+site, food and visit cells in 2014–15. The native gram screen and
+withholding comparison deliberately restore the original basis to
+reproduce the earlier diagnostic. Pass Niger alone. Keep =Derivation=,
+=u_native= and =Quantity_native= with the data. A frame stripped of
+all review evidence cannot be distinguished from historical data.
+The historical =sibling_slots_n= and =sibling_max_g= pool forms for
+each site, variety and visit. For the slots on the same source row,
+use =inspect_cs07_neighbor_slots=.
+
+Run this example from the repository root in the project environment.
+The invented quote illustrates an already reviewed row. Use the keys
+supplied by =community_prices= for survey work. A price of 60 for
+three kilograms gives 20.0 per kilogram.
+
+#+begin_src sh
+python - <<'PY'
+import pandas as pd
+from lsms_library._niger_diagnostics import full_tiya_cereal_lookup
+from lsms_library.countries.Niger._.niger import CS07_TIYA_KG
+
+quote = pd.DataFrame([dict(t='2014-15', v='example', variety='7022',
+                           visit=2, obs=1, u='Kg', u_native='Gramme',
+                           Price=60., Quantity=3., Derivation=CS07_TIYA_KG)])
+print(float(full_tiya_cereal_lookup(quote).iloc[0]['price_per_kg']))
+PY
+#+end_src
 
 * 2026-12-29 -- EHCVM 2021-22 Section 16C plot-link audit for harvests and yields (GH #2592)
 
