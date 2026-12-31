@@ -153,3 +153,17 @@ masked minus pooled.
   matched in fresh interpreters (default and food builds, country and
   both wave food keys, and three framework import fingerprints). No
   production importer or build input changed. No corpus-wide census ran.
+
+## Follow-up after the borrowing decision, 2026-12-31
+
+The maintainer chose Option A with provenance. The production estimator
+will ignore the exact rounded-quantity key when fitting both purchase and
+non-purchase factors. The original diagnostic delegated its historical
+baseline to that same estimator with no intervention, so a production
+filter would erase the comparison. Preserve the pooled fit in this private
+diagnostic by removing only that token from a temporary fit input for the
+baseline. Keep the zero-withheld marker, metric-copy keys, other registry
+keys, direct quantities and source data. The policy arms and public API
+have no switch to re-enable the historical fit. Verify the frozen pooled
+counts both before and after combining the diagnostic with the production
+change. Search of Python references finds only the diagnostic and its tests.
