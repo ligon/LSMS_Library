@@ -82,6 +82,11 @@ Data Scheme:
     materialize: make
 
   sample:
+    # The TLSS 1999 Basic Information Document (WB catalog 279, “Weights”)
+    # reports no weighting variables. Keep weight missing for SHLDDTA.DTA
+    # and never substitute 1.0 (GH #792). Later sample mappings use wgt_nat
+    # in new_expend.dta (2003), weight in weights.dta (2007) and Weight in
+    # weights2009.dta (2009). Only 2007 and 2009 supply strata.
     index: (i, t)
     v: str
     weight: float

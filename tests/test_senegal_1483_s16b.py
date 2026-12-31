@@ -102,7 +102,11 @@ def adapter():
     imports = [node for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))]
     assert [(node.module, [x.name for x in node.names]) if isinstance(node, ast.ImportFrom)
             else (None, [x.name for x in node.names]) for node in imports] == [
-                ('copy', ['deepcopy']), (None, ['pandas'])]
+                ('copy', ['deepcopy']), (None, ['pandas']),
+                ('hashlib', ['sha256']),
+                ('lsms_library._senegal_2021_sac_gros_audit',
+                 ['classify_sac_gros_lines', 'find_sack_priced_mineral_purchases']),
+                ('lsms_library.derivations', ['union_keys'])]
     spec = importlib.util.spec_from_file_location('senegal1483_pure', ADAPTER)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -490,7 +494,15 @@ def test_actual_driver_only_one_numeric_source_and_no_write_before_gate(adapter,
     def write(frame, path):
         assert path == 'plot_inputs.parquet'
         writes.append(deepcopy(frame))
+    # The decision step runs on the original household and parcel files.
+    # Its release mask and the resulting cells are tested separately in #2485.
+    def decisions(frame, original, evidence):
+        pd.testing.assert_frame_equal(original, raw, check_exact=True)
+        pd.testing.assert_frame_equal(evidence, parcels, check_exact=True)
+        rule.append('decisions')
+        return frame
     build = extract(DRIVER, ['build'], {'correct_s16b': correct_s16b, 'stamp_s16b': stamp_s16b,
+        'derive_sac_gros': decisions,
         'get_dataframe': read,
         'get_categorical_mapping': get_map, 'to_parquet': write,
         'i': kwargs['household_id'], 's16b_plot_inputs': module.s16b_plot_inputs,
@@ -499,7 +511,8 @@ def test_actual_driver_only_one_numeric_source_and_no_write_before_gate(adapter,
         build()
         assert len(writes) == 1
         pd.testing.assert_frame_equal(writes[0], module.s16b_plot_inputs(raw, **kwargs), check_exact=True)
-        [(_, projected, s16a), (_, country, blank)] = rule
+        [(_, projected, s16a), (_, country, blank), last] = rule
+        assert last == 'decisions'
         pd.testing.assert_frame_equal(projected, writes[0], check_exact=True)
         pd.testing.assert_frame_equal(s16a, parcels, check_exact=True)
         assert country == 'Senegal' and blank == [False] * len(writes[0])
@@ -599,6 +612,7 @@ def test_actual_wave_writer_resolver_retains_wave_context_without_serializing(ad
     ns['_tmp_sibling'] = stop_before_serialization
     frame = module.s16b_plot_inputs(all_yes(1), **kwargs)
     build = extract(DRIVER, ['build'], {'correct_s16b': correct_s16b, 'stamp_s16b': stamp_s16b,
+        'derive_sac_gros': lambda data, original, parcels: data,
         'get_dataframe': lambda *a, **k: all_yes(1),
         'get_categorical_mapping': lambda **k: {}, 'i': kwargs['household_id'],
         's16b_plot_inputs': lambda *a, **k: frame, 'to_parquet': ns['to_parquet'],
@@ -633,9 +647,23 @@ def test_actual_source_discovery_and_optional_registry_preserve_old_contract():
     node = next(value for key, value in scheme.value if key.value == 'plot_inputs')
     got = yaml.safe_load(yaml.serialize(node))
     # GH #2214: Value_purchased (s16bq09c, the CFA paid), optional float.
-    additions = {'Unit_purchased': 'str', 'Value_purchased': 'float', 'Received_as_gift': 'bool',
-                 'Quantity_received_as_gift': 'float', 'Unit_received_as_gift': 'str',
-                 'Input_native': 'str', 'input_code_native': 'int'}
+    # GH #1737: 27 optional s16b_2021 transport, Used alias, and *_unlisted check columns.
+    additions = {
+        'u_native': 'str', 'Purchase_sack_price_unresolved': 'bool',
+        'Unit_purchased': 'str', 'Value_purchased': 'float', 'Received_as_gift': 'bool',
+        'Quantity_received_as_gift': 'float', 'Unit_received_as_gift': 'str',
+        'Input_native': 'str', 'input_code_native': 'int',
+        'grappe': 'int', 'menage': 'int', 'vague': 'int',
+        's16bq01': 'int', 's16bq02': 'int', 's16bq03a': 'float', 's16bq03b': 'int',
+        's16bq03b_autre': 'str', 's16bq04': 'int', 's16bq04_autre': 'str',
+        's16bq05': 'int', 's16bq06': 'int', 's16bq06_autre': 'str',
+        's16bq07a': 'float', 's16bq07b': 'int', 's16bq08': 'int',
+        's16bq09a': 'float', 's16bq09b': 'int', 's16bq09c': 'int',
+        'Used': 'bool',
+        'Input_native_unlisted': 'bool', 'Used_unlisted': 'bool', 'u_unlisted': 'bool',
+        'Received_as_gift_unlisted': 'bool', 'Unit_received_as_gift_unlisted': 'bool',
+        'Purchased_unlisted': 'bool', 'Unit_purchased_unlisted': 'bool',
+    }
     for name, kind in additions.items():
         assert got.pop(name) == {'type': kind, 'optional': True}
     assert got == {'index': '(t, i, input, crop, u)', 'Quantity': 'float',

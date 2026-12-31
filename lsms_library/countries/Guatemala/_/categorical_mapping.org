@@ -71,9 +71,15 @@ was a prerequisite for the move.
   =_relabel_j= renames FROM and =_/fct.py= indexes on.
 - =2000= :: the raw Spanish item text from ENCOVI 2000, the join key used
   by =2000/_/food_acquired.py=.
-- =FCT code= :: the food-composition-table key consumed by =_/fct.py=
-  (note the lower-case "code" -- =labels='FCT code'= is the spelling that
-  resolves).
+- =FCT code= :: the food-composition-table key consumed directly by
+  =_/fct.py= via =df_from_orgfile('./categorical_mapping.org',
+  name='harmonize_food')=.  =Country.categorical_mapping= parses this
+  column as numeric (=float64=, with blank cells as =NaN=), so
+  =Country._relabel_j= refuses =labels='FCT code'= with
+  =LabelUnavailableError= (a numeric code column is not a label); read
+  the codes off
+  =Country('Guatemala').categorical_mapping['harmonize_food']['FCT code']=
+  directly.
 
 Readers repointed here: =_/fct.py= and =2000/_/food_acquired.py=, plus the
 =_/Makefile= prerequisites that used to name =food_items.org=.

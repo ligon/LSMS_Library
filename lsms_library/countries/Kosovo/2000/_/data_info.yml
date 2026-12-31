@@ -21,6 +21,9 @@ cluster_features:
 household_roster:
     file:
         - "../Data/POP.dta"
+    # POP.dta value labels are truncated to 8 chars, colliding blood and in-law
+    # codes (3/8 -> 'Son/Daug', 6/11 -> 'Father/M'). Decode by code (#1103).
+    converted_categoricals: false
     idxvars:
         v: psu
         i: hhid

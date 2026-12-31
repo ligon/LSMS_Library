@@ -500,12 +500,12 @@ Benin::panel_ids::all-preloaded-left-not-linked:
   waves: ['2021-22']
   rows: 0
   rule: >-
-    PanelHH stays the rule of the 2021-22 -> 2018-19 crosswalk (_/panel_ids.py), with
-    one exception: a household flagged PanelHH = Panel whose (grappe, menage) is a
+    For native links in the 2021-22 -> 2018-19 crosswalk (_/panel_ids.py),
+    a household flagged PanelHH = Panel whose (grappe, menage) is a
     2018-19 household is NOT linked when s01_me_ben2021.dta records its whole
     pre-loaded 2018-19 roster as gone -- at least one s01 row answers s01q00aa, and
     every such row answers 2 (Non).  It keeps its own E2_ id in every table.  63 of the
-    6,878 households PanelHH and the key would link meet it, leaving 6,815 links.
+    6,878 households PanelHH and the key would link meet it, leaving 6,815 native links.
   function: lsms_library.countries.Benin._.panel_ids:all_preloaded_left
   inputs: lsms_library.countries.Benin._.panel_ids:inputs_all_preloaded_left
   raw_variables: [PanelHH, s00q07d, s00q07e, s01q00aa, membres__id]
@@ -533,21 +533,56 @@ Benin::panel_ids::all-preloaded-left-not-linked:
     - text: >-
         a Panel flag on a household whose whole 2018-19 roster has left is not a
         household link, so the household is served as a new one rather than as the
-        2018-19 household.  The other exceptions the files suggest (the 116 recurring
-        keys flagged Non panel, the 11 flagged Panel with no 2018-19 key, new keys with
-        pre-loaded members) are not taken: PanelHH stays the rule.
+        2018-19 household. GH #1738 separately admits a subset of recurring Non panel
+        keys and leaves this exclusion intact.
       basis: modelling-choice
       evidence: >-
         Ruling @ligon 2026-11-13, "Unlink the 63 (Recommended)": "PanelHH stays the
         rule, but a household whose whole pre-loaded 2018-19 roster is recorded as left
         is not linked (keeps its E2_ id); registered, disclosed exception; 6,815 links."
   validated_against: >-
-    _/panel_ids.py asserts the counts on the release (6,815 linked, 63 excepted, 11
-    flagged Panel with no 2018-19 key, 116 recurring keys flagged Non panel, 1,217
-    keeping their own id) and the two single-pass hazards; tests/test_benin_panel_ids.py
-    re-derives the crosswalk from the raw files with its own rule.
+    _/panel_ids.py checks the release partition and both single-pass hazards.
+    tests/test_benin_panel_ids.py independently checks the 63 exclusions.
   contents: 'Benin/_/CONTENTS.org, "2026-11-13 -- Benin is a panel country (GH #1705)"'
   since: '2026-11-13'
+
+Benin::panel_ids::same-key-roster-continuation:
+  waves: ['2021-22']
+  columns: [i]
+  rule: >-
+    Link a Non panel household only to its own 2018-19 (grappe, menage).
+    Every preloaded member number (s01q00aa answered) must occur there.
+    Count still-members (code 1) matching that number on sex and an age
+    increase of 1 to 5 years inclusive. Require at least one match, at
+    least half the entire earlier roster, and either agreement on the
+    heads' sex or at least two matches. Stamp the 2021-22 sample row
+    alongside its stratum derivation. Keep panel_weight missing.
+  function: lsms_library.countries.Benin._.panel_ids:group_a_continuations
+  inputs: lsms_library.countries.Benin._.panel_ids:inputs_group_a
+  raw_variables: [grappe, menage, PanelHH, s00q07d, s00q07e, s00q08, s00q23a,
+                  s01q00aa, membres__id, s01q00a, s01q01, s01q02, s01q03c, s01q04a]
+  assumptions:
+    - text: >-
+        Compare raw ages from s01q04a or, where absent, interview year
+        from s00q23a less s01q03c. The published individual age may
+        already use prior-wave information.
+      basis: derived-from-data
+      evidence: >-
+        GH #1738, PR #2722, Benin/_/CONTENTS.org, 2026-12-30 audit.
+    - text: >-
+        The high-confidence Group A tier overrides the cover flag for
+        identity only. s00q08 can still indicate a replacement. The BID
+        section 7.1 restricts native links to PanelHH = Panel. Non panel
+        poids differs from Panel poids in every mixed grappe.
+      basis: modelling-choice
+      evidence: >-
+        GH #1738, @ligon 2026-12-31, comment 8241740275, Option 1.
+  validated_against: >-
+    tests/test_gh1738_benin_group_a.py and tests/test_benin_panel_ids.py
+    compare to the independent PR #2722 classification and both full covers.
+    The 45 inferred and 6,815 native links have disjoint targets.
+  contents: 'Benin/_/CONTENTS.org, "2026-12-31 -- Same-key roster continuations (GH #1738)"'
+  since: '2026-12-31'
 
 # GH #2343 (maintainer ruling 2026-12-23): an organic-fertilizer total of 98 carried up
 # from the 16A.24 corralling code.  The row stays, with its unit and this key; the released

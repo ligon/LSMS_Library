@@ -1,0 +1,14 @@
+#+title: Categorical mappings of Senegal 2021-22 (read before the country's)
+
+# harmonize_crop_condition_ehcvm2 (GH #1436, #2747): "Etat du produit", s16cq16d, read by code.
+# This wave has its own three-code list: 1 = Epis/coques, 2 = Grains, 3 = NA (16C.16d).
+# 2018-19's s16cq12c has five codes and its code 3 is Decortique, so 2018-19's table would
+# serve `3. NA` as `shelled`.  The list and the fold match Benin and Niger 2021-22 under the
+# same ruling (@ligon 2026-11-04): none of the three falls outside it, so nothing here serves
+# `other_condition`.  Each answer has its own token, so `condition_native` stays NA.
+#+NAME: harmonize_crop_condition_ehcvm2
+| Code | Preferred Label      | Source Label   |
+|------+----------------------+----------------|
+|    1 | unshelled            | 1. Epis/coques |
+|    2 | shelled              | 2. Grains      |
+|    3 | shell_not_applicable | 3. NA          |
