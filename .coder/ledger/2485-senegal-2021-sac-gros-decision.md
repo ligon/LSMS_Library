@@ -118,3 +118,15 @@ With the body reference, both keys change, a five-purchase slot
 falls back under a raised minimum and an explicit override restores
 its own price. The focused selection passed 54 tests with 15
 source-gated skips.
+
+### Replaying decisions from the public inputs
+
+A review of the registered keys found that recomputing the medians
+from the selected purchases alone changes decisions. The existing
+`derivation_inputs` contract returns one row per affected line. Keep
+that join. Document the full-wave `plot_inputs` call in each rule and
+verify the two calls together. The public table transports the original
+decoded 16B columns. Recover the #2214 row positions from its earlier
+derivation keys on this slice. The selected 16A tuples suffice to check
+the selected uses. The existing complete-source check remains necessary
+for all other uses. No production calculation or schema changes.
