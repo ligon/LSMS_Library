@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 
 import lsms_library.local_tools as tools
+from lsms_library.derivations import union_keys as _union_keys
 # GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
 # the country module, so that only the waves wiring it fold it into their hashes.
 from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
@@ -29,38 +30,57 @@ from lsms_library.ehcvm import (  # noqa: E402
 )
 
 
+GROUP_A_KEY = 'Benin::panel_ids::same-key-roster-continuation'
+
+
 def _linked_ids():
-    '''The raw (E2_) ids the committed crosswalk links, Benin/_/updated_ids.json (GH #1705).'''
-    import json
-    from pathlib import Path
-    path = Path(__file__).resolve().parents[2] / '_' / 'updated_ids.json'
-    with open(path, encoding='utf-8') as fh:
-        return set(json.load(fh).get('2021-22', {}))
+    """Validate both Design A sources before masking on the original IDs."""
+    from lsms_library.country import _read_crosswalk_json
+    from lsms_library.paths import countries_root, data_root
+
+    def read(name):
+        # Country.load_json_cache checks the private JSON first.
+        path = data_root('Benin') / '_' / f'{name}.json'
+        if not path.exists():
+            path = countries_root() / 'Benin' / '_' / path.name
+        return _read_crosswalk_json(path, name)
+
+    updated = read('updated_ids')
+    links = updated.get('2021-22')
+    if (set(updated) != {'2018-19', '2021-22'} or updated['2018-19'] or not links
+            or any(not prev.isdecimal() or cur != ID_PREFIX + prev for cur, prev in links.items())
+            or read('panel_ids') != {f'2021-22,{k}': f'2018-19,{v}' for k, v in links.items()}):
+        raise ValueError('Benin sample requires paired same-key links to 2018-19')
+    return set(links)
 
 
 def sample(df):
-    '''The strata key (GH #1575), and `panel_weight` only on the linked households.
+    """Stamp the stratum and any roster link. Only native links keep the proxy.
 
-    No longitudinal weight is shipped: `poids` is the wave's cross-sectional weight
-    ("calculated for each household, taking into account the panel dimension", BID).
-    Ruling @ligon 2026-11-13, "NA for unlinked": `panel_weight` is `poids` on the
-    households the crosswalk links and NA on every other one (the sample()
-    convention for a household outside the panel).  It is still a cross-sectional
-    weight on the linked households: _/CONTENTS.org.
-    '''
+    The survey supplies a cross-sectional poids, with different weights for
+    Panel and Non panel in mixed clusters. The 2026-12-31 ruling leaves
+    panel_weight missing on the Non panel continuations (GH #1738).
+    """
     out = _stamp_region_milieu_stratum(df, 'Benin')
-    ids = (out.index.get_level_values('i') if 'i' in out.index.names else out['i'])
-    linked = pd.Index(ids).astype(str).isin(_linked_ids())
-    out['panel_weight'] = out['panel_weight'].where(linked)
+    ids = pd.Index(out.index.get_level_values('i') if 'i' in out.index.names else out['i'])
+    flag = out.pop('PanelHH').astype('string').str.strip()
+    if not flag.isin(['Panel', 'Non panel']).all():
+        raise ValueError('Benin sample requires a known PanelHH flag on every household')
+    if ids.has_duplicates or not ids.astype(str).str.startswith(ID_PREFIX, na=False).all():
+        raise ValueError('Benin sample requires unique raw 2021-22 household IDs')
+    linked = ids.isin(_linked_ids())
+    derived = linked & flag.eq('Non panel')
+    out.loc[derived, 'Derivation'] = out.loc[derived, 'Derivation'].map(
+        lambda key: _union_keys([key, GROUP_A_KEY]))
+    out['panel_weight'] = out['panel_weight'].where(linked & flag.eq('Panel'))
     return out
 
 
 #: `i` of this wave, as built.  6,994 of the 8,032 (grappe, menage) keys also occur in
 #: 2018-19, so the raw ids carry a prefix and cannot meet.  The link is the committed
-#: crosswalk (_/panel_ids.py, _/updated_ids.json, GH #1705): id_walk renames the 6,815
-#: linked households (PanelHH = Panel, less the 63 excepted) onto their bare 2018-19
-#: id, and every other household,
-#: the 116 recurring Non-panel keys included, keeps this prefix.  panel_ids.py relies on
+#: crosswalk (_/panel_ids.py, _/updated_ids.json, GH #1705 and #1738). Only native
+#: links and the high-confidence same-key continuations take the bare earlier ID.
+#: Every other household keeps its own prefix. panel_ids.py relies on
 #: the prefix for its no-chain / no-rename-onto-occupied guarantee: do not remove it.
 ID_PREFIX = 'E2_'
 

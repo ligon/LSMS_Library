@@ -1,7 +1,7 @@
 """GH #1697: Benin 2021-22 (EHCVM-2, WB 6272) is wired, under ids of its own.
 
-Since GH #1705 the 6,815 linked panel households are served under their 2018-19 id:
-the oracle's ``_i`` applies the link's rule, read from the raw covers (``_linked``).
+GH #1705 and #1738 link 6,815 native and 45 inferred households to their 2018-19
+ids. The oracle's ``_i`` applies the rule from the raw covers and rosters (``_linked``).
 
 ``TestDeclared``, ``TestHarvestRule`` and ``TestCopingHook`` need no microdata.
 ``TestServed`` builds real tables and carries ``requires_s3``; its ORACLE reads the
@@ -24,6 +24,8 @@ import yaml
 import lsms_library as ll
 from lsms_library.local_tools import df_from_orgfile, get_dataframe
 from lsms_library.paths import countries_root
+from tests._held_checks import private_held_check
+from tests.test_gh1738_benin_unlinked_panel_rosters import audited_group_a
 
 WAVE = "2021-22"
 OLD = "2018-19"
@@ -38,12 +40,13 @@ def _raw(name, labels=False, root=ROOT):
 
 
 @functools.lru_cache(maxsize=1)
+@private_held_check
 def _linked():
     """The (grappe, menage) keys the panel link serves (GH #1705), by its rule, read here
     from the raw files and not from the committed crosswalk: PanelHH = Panel on the
     2021-22 cover, the same (grappe, menage) on the 2018-19 cover, and NOT the ruled
     exception ("Unlink the 63", 2026-11-13): a household whose every pre-loaded s01
-    member answers s01q00aa = 2 (Non)."""
+    member answers s01q00aa = 2 (Non). Add the strict Group A continuations."""
     new = _raw("s00_me_ben2021.dta", labels=True)
     old = _raw("s00_me_ben2018.dta", root=OLD_ROOT)
     s01 = _raw("s01_me_ben2021.dta")
@@ -51,9 +54,13 @@ def _linked():
     gone = {(int(g), int(m)) for (g, m), every in
             (pre["s01q00aa"] == 2).groupby([pre["grappe"], pre["menage"]]).all().items() if every}
     old_keys = {(int(g), int(m)) for g, m in zip(old["grappe"], old["menage"])}
-    return frozenset((int(g), int(m)) for g, m, p in zip(new["grappe"], new["menage"], new["PanelHH"])
-                     if str(p).strip() == "Panel" and (int(g), int(m)) in old_keys
-                     and (int(g), int(m)) not in gone)
+    native = {(int(g), int(m)) for g, m, p in zip(new["grappe"], new["menage"], new["PanelHH"])
+              if str(p).strip() == "Panel" and (int(g), int(m)) in old_keys
+              and (int(g), int(m)) not in gone}
+    prior = _raw("s01_me_ben2018.dta", root=OLD_ROOT)
+    derived = audited_group_a(old, new, prior, s01)
+    assert len(native) == 6815 and derived.isdisjoint(native | gone)
+    return derived | native
 
 
 def _i(grappe, menage):
@@ -253,16 +260,14 @@ def _dedup(s16d):
 
 @pytest.mark.requires_s3
 class TestServed:
+    @private_held_check
     def test_only_the_linked_ids_meet_2018s(self):
-        """GH #1705: exactly the linked households (PanelHH = Panel, a 2018-19 key, not the
-        63 excepted) are served under their 2018-19 id; every other household, the
-        recurring keys flagged Non panel included, keeps this wave's prefix and meets no
-        2018-19 id."""
+        """Only the native links and the strict Group A tier meet 2018-19."""
         served = set(_served("sample").index.get_level_values("i"))
         old = _raw("s00_me_ben2018.dta", root=OLD_ROOT)
         bare = {f"{int(g)}{int(m):03d}" for g, m in zip(old["grappe"], old["menage"])}
         linked = {f"{g}{m:03d}" for g, m in _linked()}
-        assert len(linked) == 6815    # 6,878 PanelHH = Panel with a key, less the 63 excepted
+        assert len(linked) == 6860
         assert served & bare == linked
         assert all(i.startswith(PREFIX) for i in served - linked)
         new = _raw("s00_me_ben2021.dta", labels=True)
@@ -271,9 +276,10 @@ class TestServed:
                      if str(p).strip() != "Panel"}
         recurring_non_panel = non_panel & bare
         assert len(recurring_non_panel) == 116
-        assert not recurring_non_panel & served
-        assert {PREFIX + i for i in recurring_non_panel} <= served
+        assert len(recurring_non_panel & served) == 45
+        assert {PREFIX + i for i in recurring_non_panel - linked} <= served
 
+    @private_held_check
     def test_sample_is_the_cover_and_the_weights(self):
         cover = _raw("s00_me_ben2021.dta")
         weights = _raw("ehcvm_ponderations_ben2021.dta")
@@ -288,21 +294,29 @@ class TestServed:
         by_id = dict(zip(_ids(cover), cover["s00q01"].map(region) + " " + cover["s00q04"].map(milieu)))
         assert s["strata"].astype(str).to_dict() == by_id  # every household; no count golden (GH #1575)
         assert "strat" not in s.columns
-        assert (s["Derivation"] == "Benin::sample::region-milieu-stratum").all()
+        assert "PanelHH" not in s
+        linked = {f"{g}{m:03d}" for g, m in _linked()}
+        native = linked & set(_ids(cover[cover["PanelHH"].eq(1)]))
+        inferred = s.index.isin(linked - native)
+        assert len(native) == 6815 and inferred.sum() == 45
+        stratum = "Benin::sample::region-milieu-stratum"
+        assert s.loc[~inferred, "Derivation"].eq(stratum).all()
+        assert s.loc[inferred, "Derivation"].eq(
+            "Benin::panel_ids::same-key-roster-continuation+" + stratum).all()
         rural = dict(zip(_ids(cover), cover["s00q04"].map({1: "Urban", 2: "Rural"})))
         assert s["Rural"].astype(str).to_dict() == rural
         # Weights come back at mean 1 in the wave, each household keeping its share.
         raw = pd.Series(weights["poids"].to_numpy() / weights["poids"].mean(), index=_ids(weights))
         pd.testing.assert_series_equal(s["weight"].astype(float).sort_index(),
                                        raw.sort_index(), check_names=False)
-        # panel_weight (ruling 2026-11-13, "NA for unlinked"): poids on the linked
-        # households, at mean 1 over them, and NA on every other household.
-        linked = [f"{g}{m:03d}" for g, m in _linked()]
-        on = raw.loc[linked] / raw.loc[linked].mean()
-        pd.testing.assert_series_equal(s.loc[linked, "panel_weight"].astype(float).sort_index(),
+        # Only the native links contribute to the proxy's denominator.
+        eligible = sorted(native)
+        on = raw.loc[eligible] / raw.loc[eligible].mean()
+        pd.testing.assert_series_equal(s.loc[eligible, "panel_weight"].astype(float).sort_index(),
                                        on.sort_index(), check_names=False)
-        assert s.drop(index=linked)["panel_weight"].isna().all()
+        assert s.drop(index=eligible)["panel_weight"].isna().all()
 
+    @private_held_check
     def test_the_registered_inputs_rederive_the_served_strata(self):
         key = "Benin::sample::region-milieu-stratum"
         with warnings.catch_warnings():

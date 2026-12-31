@@ -1751,6 +1751,43 @@ that links =Non panel= households from Group A or B must separately decide wheth
 their ~2.2x refresh =poids= enters =panel_weight= or stays =NA=.
 
 
+* 2026-12-31 -- Same-key roster continuations (GH #1738)
+
+@ligon chose Option 1 in comment 8241740275. The BID §7.1 says “only
+households marked as panel in the "PanelHH" variable will have valid
+values for merging”. The 45 additional links are library inferences.
+Even =s00q08= can indicate replacement among these continuations.
+Keep that conflict visible alongside =PanelHH=, =s00q07d= and =s00q07e=.
+None of these supplementary cover answers substitutes for the roster test.
+
+Before any id walk, take only recurring =Non panel= pairs =(grappe, menage)=.
+Each preloaded =membres__id=, including a leaver's, must occur as =s01q00a=
+in that pair's 2018-19 roster. Count only still-members with matching
+sex and age up 1–5 years inclusive, using =s01q04a= or interview year
+less =s01q03c= as in the audit above. Require at least one such match
+and at least half the full earlier roster. With a single match the two
+heads must agree on sex. A new arrival may be the current head.
+
+This adds 45 to the 6,815 native links, with no target shared or occupied.
+The other 71 recurring =Non panel= keys, every new key (including Group B),
+and the 63 households excluded under #1705 retain their =E2_= ids.
+Review both Design A maps together. The generator checks the four source
+sidecars before reading the rosters, since another release could yield
+the same totals on different households. The roster filter is separate (#1565).
+
+The crosswalk is a dictionary. Filter the 2021-22 =sample= rows for the
+=Benin::panel_ids::same-key-roster-continuation= token in =Derivation=
+(split on =+=). These rows also retain their stratum key. All 45 keep
+their cross-sectional =weight= and have missing =panel_weight=. Only
+the 6,815 native links carry the proxy. The baseline wave is unchanged.
+
+=Country.derivation_inputs= for that key returns the 252 preloads with
+the cover flags and their earlier answers (shared names suffixed =_2018=).
+=members_2018= counts the full baseline roster. =head_sex_2018= and
+=head_sex_2021= include evidence outside the matched preloads. The raw
+pair stays in columns and the framework maps =(t, i)= once to join =sample=.
+
+
 * 2026-11-13 -- 2018-19 =plot_inputs=: the purchase, the gift and the blank unit
 
 Two fixes in =2018-19/_/plot_inputs.py=, measured on the same cold builds as above.
