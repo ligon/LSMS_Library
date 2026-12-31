@@ -1,5 +1,6 @@
 #!/usr/bin/env python
-"""Generate ``countries/{C}/_/missing_codes_tier_a.yml`` (GH #1983).
+"""Generate ``countries/{C}/_/missing_codes_tier_a.yml`` (GH #1983) or run the
+on-demand missing-code suspect & Tier-A review scan (GH #2160).
 
 Tier A is a code whose own value label is nonresponse (maintainer ruling 1).
 It needs no adjudication, so it is generated rather than curated: this script
@@ -21,6 +22,16 @@ and in ``--detail``; the table is then incomplete and says so.
 
     python scripts/generate_missing_codes.py --out-dir OUT [--countries A B]
         [--detail detail.jsonl] [--write-tree]
+
+On-demand Tier-A + Tier-B/C ``[9]+[789]`` suspect scan (per-field ``min``,
+``max``, ``sum``, ``storage_width``, ``top_mass_points``, ``neighbor_counts``,
+and ``candidate_mass_share`` ranking; GH #2160):
+
+    python scripts/generate_missing_codes.py --scan-wave COUNTRY/WAVE
+        [--subdir SUBDIR] [--out-dir OUT] [--no-fetch]
+
+    python scripts/generate_missing_codes.py --suspects --countries COUNTRY [...]
+        [--wave WAVE] [--subdir SUBDIR] [--out-dir OUT] [--no-fetch]
 
 ``--detail`` writes one private JSON line per labelled variable with a tier-A
 code (file, variable, labels, role, codes); it carries no label text.
@@ -44,17 +55,18 @@ label of the variable is tier A (rule (b)); keep when any label is an answer.
 Only decode entries are decoded.  labels: size of the variable's label set."""
 
 
-def _blob(sidecar: Path):
+def _blob(sidecar: Path, *, fetch: bool = True):
     from lsms_library import local_tools as lt
     from lsms_library.paths import data_root
-    md5 = yaml.safe_load(sidecar.read_text())['outs'][0]['md5']
+    md5 = yaml.safe_load(sidecar.read_text(encoding='utf-8'))['outs'][0]['md5']
     cache = data_root() / 'dvc-cache'
     candidates = (cache / md5[:2] / md5[2:], cache / 'files' / 'md5' / md5[:2] / md5[2:])
-    for attempt in range(2):
+    attempts = 2 if fetch else 1
+    for attempt in range(attempts):
         for p in candidates:
             if p.is_file():
                 return p
-        if attempt == 0:
+        if attempt == 0 and fetch:
             try:
                 lt._ensure_dvc_pulled(str(sidecar.with_suffix('')))
             except Exception as error:  # report, never guess
@@ -92,6 +104,105 @@ def country_table(country_dir: Path, detail=None):
     return entries, sidecars, unavailable, unreadable
 
 
+def _collect_wave_inputs(country_dir: Path, wave: str, *, subdir: str | None = None,
+                         fetch: bool = True):
+    """Collect ``ScanInput`` items for ``country_dir / wave / Data[/subdir]``.
+
+    Prefers newly landed raw files on disk when present (pre-push acquisition
+    state); otherwise resolves tracked ``.dvc`` sidecars to their L1 blobs.
+    """
+    from lsms_library._acquisition_missing_scan import ScanInput
+
+    data_dir = country_dir / wave / 'Data'
+    if subdir:
+        data_dir = data_dir / subdir
+    if not data_dir.is_dir():
+        return [], []
+
+    by_rel: dict[str, ScanInput] = {}
+    unavailable: list[str] = []
+
+    # 1. Raw files on disk (pre-push or local working copy)
+    for p in sorted(data_dir.rglob('*')):
+        if not p.is_file() or p.suffix == '.dvc' or p.name.startswith('.'):
+            continue
+        rel = p.relative_to(country_dir).as_posix()
+        by_rel[rel] = ScanInput(physical_path=p, rel_file=rel)
+
+    # 2. DVC sidecars for files not already on disk
+    sidecar_blobs: dict[str, Path] = {}
+    for sidecar in sorted(data_dir.rglob('*.dvc')):
+        if not sidecar.is_file():
+            continue
+        raw_path = sidecar.with_suffix('')
+        rel = raw_path.relative_to(country_dir).as_posix()
+        if rel in by_rel:
+            continue
+        blob = _blob(sidecar, fetch=fetch)
+        if blob is None:
+            unavailable.append(rel)
+            continue
+        sidecar_blobs[rel] = blob
+
+    for rel, blob in sorted(sidecar_blobs.items()):
+        fmt = '.dta.gz' if rel.lower().endswith('.dta.gz') else Path(rel).suffix.lower()
+        dictionary = None
+        if fmt == '.dat':
+            stem = Path(rel).with_suffix('').as_posix()
+            for cand_rel, cand_blob in sidecar_blobs.items():
+                if (Path(cand_rel).suffix.lower() == '.dct'
+                        and Path(cand_rel).with_suffix('').as_posix().casefold() == stem.casefold()):
+                    dictionary = cand_blob
+                    break
+            if dictionary is None:
+                for cand_rel, cand_inp in by_rel.items():
+                    if (Path(cand_rel).suffix.lower() == '.dct'
+                            and Path(cand_rel).with_suffix('').as_posix().casefold() == stem.casefold()):
+                        dictionary = cand_inp.physical_path
+                        break
+        by_rel[rel] = ScanInput(physical_path=blob, rel_file=rel, fmt=fmt, dictionary=dictionary)
+
+    return [by_rel[k] for k in sorted(by_rel)], unavailable
+
+
+def _run_suspect_scan(countries_root_dir: Path, targets: list[tuple[str, str, str | None]],
+                      *, out_dir: Path | None, fetch: bool) -> dict:
+    from lsms_library import local_tools as lt
+    from lsms_library._acquisition_missing_scan import (
+        format_scan_summary,
+        scan_and_write_review,
+    )
+
+    results = {}
+    with lt.allow_intree_sources():
+        for country, wave, subdir in targets:
+            cdir = countries_root_dir / country
+            inputs, unavailable = _collect_wave_inputs(cdir, wave, subdir=subdir, fetch=fetch)
+            target_out = None
+            if out_dir is not None:
+                target_out = (
+                    out_dir
+                    if len(targets) == 1
+                    else (out_dir / country / wave / subdir if subdir else out_dir / country / wave)
+                )
+            res = scan_and_write_review(
+                country,
+                wave,
+                inputs,
+                countries_dir=countries_root_dir,
+                subdir=subdir,
+                out_dir=target_out,
+            )
+            key = f'{country}/{wave}' + (f'/{subdir}' if subdir else '')
+            entry = dict(res.summary)
+            if unavailable:
+                entry['unavailable_dvc_files'] = unavailable
+            entry['review_dir'] = str(res.review_dir)
+            results[key] = entry
+            print(format_scan_summary(res), file=sys.stderr)
+    return results
+
+
 def main(argv=None):
     import lsms_library as ll
     from lsms_library import missing_codes as mc
@@ -101,14 +212,56 @@ def main(argv=None):
     p.add_argument('--countries', nargs='*')
     p.add_argument('--detail', type=Path)
     p.add_argument('--write-tree', action='store_true')
+    p.add_argument('--suspects', action='store_true',
+                   help='Run per-field max/sum/mass-point Tier-A & Tier-B/C suspect scan (GH #2160)')
+    p.add_argument('--scan-wave', metavar='COUNTRY/WAVE',
+                   help='Scan one wave (COUNTRY/WAVE) and write review artifacts (GH #2160)')
+    p.add_argument('--wave', help='Wave filter for --suspects (default: all waves with Data/)')
+    p.add_argument('--subdir', help='Optional Data/<subdir>/ confinement for --scan-wave / --suspects')
+    p.add_argument('--no-fetch', action='store_true',
+                   help='Do not fetch missing L1 blobs during --scan-wave / --suspects')
     a = p.parse_args(argv)
+    root = Path(countries_root())
+
+    if a.scan_wave or a.suspects:
+        if a.write_tree:
+            p.error('--write-tree cannot be combined with --scan-wave or --suspects '
+                    '(review artifacts are never written into countries/{C}/_/)')
+        targets: list[tuple[str, str, str | None]] = []
+        if a.scan_wave:
+            parts = a.scan_wave.strip('/').split('/')
+            if len(parts) == 2:
+                targets.append((parts[0], parts[1], a.subdir))
+            elif len(parts) == 3 and not a.subdir:
+                targets.append((parts[0], parts[1], parts[2]))
+            elif len(parts) == 1 and a.countries and len(a.countries) == 1:
+                targets.append((a.countries[0], parts[0], a.subdir))
+            else:
+                p.error('--scan-wave expects COUNTRY/WAVE (or WAVE with a single --countries entry)')
+        else:
+            countries = a.countries or sorted(ll.countries())
+            for country in countries:
+                cdir = root / country
+                if a.wave:
+                    targets.append((country, a.wave, a.subdir))
+                elif cdir.is_dir():
+                    waves = sorted(
+                        d.name for d in cdir.iterdir()
+                        if d.is_dir() and d.name != '_' and (d / 'Data').is_dir()
+                    )
+                    for w in waves:
+                        targets.append((country, w, a.subdir))
+        results = _run_suspect_scan(root, targets, out_dir=a.out_dir, fetch=not a.no_fetch)
+        json.dump(results, sys.stdout, indent=1)
+        print()
+        return
+
     if not a.write_tree and a.out_dir is None:
         p.error('give --out-dir or --write-tree')
-    root = Path(countries_root())
     countries = a.countries or sorted(ll.countries())
     if a.detail:
         a.detail.parent.mkdir(parents=True, exist_ok=True)
-    detail = a.detail.open('w') if a.detail else None
+    detail = a.detail.open('w', encoding='utf-8') if a.detail else None
     summary = {}
     for country in countries:
         cdir = root / country
@@ -128,7 +281,7 @@ def main(argv=None):
                 header += f'\n{kind} -- this table is incomplete for:\n' + \
                     '\n'.join(f'  {n}' for n in names)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(mc.dump_tier_a(entries, header=header))
+        target.write_text(mc.dump_tier_a(entries, header=header), encoding='utf-8')
         mc.load_tier_a(target)  # the loader must accept what was written
     if detail is not None:
         detail.close()
