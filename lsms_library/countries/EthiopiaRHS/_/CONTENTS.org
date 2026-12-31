@@ -1849,81 +1849,56 @@ Kunna, Tassa and Sini across rounds as well changes 3,510 later prices
 even though their count stays the same.  These are unweighted sensitivity
 calculations.  The whole-wave instruction and the coverage grade stand.
 
-* 2026-12-30 -- 1994a Round-1 unit codes and 1994b/1995 unified high-code scheme (GH #1061)
+* 2026-12-30 -- Food unit codes of 1994a, and codes above 31 in 1994b and 1995 (GH #1061)
 
-Read-only forensic and counterfactual audit (=lsms_library/_erhs_1994_unit_scheme_audit.py=,
-ledger =.coder/ledger/1061-erhs-1994-unit-scheme.md=).  Nothing in
-=categorical_mapping.org= or =ethiopiarhs.py= was edited here (0 cache hashes
-moved); this entry settles the empirical questions left open under GH #1044
-("Not fixed here (residuals)") and prepares the maintainer's ruling.
+/Revised 2026-12-31: the first version said the 1994b and 1995 scheme was proved./
+Read-only audit (=lsms_library/_erhs_1994_unit_scheme_audit.py=, ledger
+=.coder/ledger/1061-erhs-1994-unit-scheme.md=).  =categorical_mapping.org= and
+=ethiopiarhs.py= are unchanged.  1994a and 1997 share numeric unit codes with
+different labels.  In 1994b and 1995, prices, villages and code counts support
+1997's scheme on selected codes.  The 1994b unit card, the match between raw and
+processed rows, and conflicting recode evidence remain to be checked.
 
-** Correction to the GH #1044 residual: =1994b= and =1995= follow the unified =1997= scheme on codes 40+
+** What is known about codes above 31 in =1994b= and =1995=
 
-The earlier #1044 entry stated: /"1994b and 1995 label only 1-31 in their
-files; their 40+ distribution matches 1997's, but which scheme they follow is
-not stated anywhere held."/  *That claim is refuted by held documents and five
-independent data tests:*
+The residual under GH #1044 (above) says which scheme they follow "is not stated
+anywhere held".  For 1995 that is true of the data file, but not of the form.
 
-1. *Held questionnaires print the unified 40-64 & 95 card.*
-   =1995/Documentation/ERHS_hhquestionnaire_1995.pdf= (Section 6, pp. 62, 64,
-   66, 68) prints the exact unified unit card =1..30=, =40 BIG MADABERIA=,
-   =41 SMALL MADABERIA=, =42 DIRIB=, =43 SAHIN/LOTERY=, ..., =51 MELEKIA/LIK=,
-   =52 GUCHIYE=, =53 BEKOLE=, ..., =64 KOLELA=, =95 OTHER= -- identical to
-   =1997/Documentation/ERHS_hhquestionnaire_1997.pdf= (pp. 79, 82, 86).  (The
-   1994b questionnaire prints the same Section 6 code list per #2340 above,
-   though its PDF blob is outside this audit's L1 slice.)  By contrast,
-   =1994a/Documentation/ERHS_hhquestionnaire_1994a.pdf= (pp. 42, 44, 46, 48,
-   65, 67, 71) prints ONLY =1..30= and =31 OTHER=.
-2. *Embedded SPSS syntax trace in =q36_2b= variable labels.*  =food1.dta='s
-   =q36_2b= variable label carries the fragment ="=27  or q36_2b=39 or
-   dumisun = 1)'+"= (referencing Round-1 code =39= =Sahen=), whereas
-   =food2.dta='s =q36_2b= variable label carries ="=43 or q36_2b=52 or
-   dumisun = 1).'+"= (referencing unified codes =43= and =52= =Guchiye=, the
-   exact =Codeunit1unit1234.SPS= recode targets =39->43= and =34->52=).
-3. *Code-set & frequency split.*  Round-1-exclusive codes =32-36, 38, 39=
-   account for 966 measured (deduped) rows in =1994a= vs. 5 in =1994b=, 1 in
-   =1995=, and 2 in =1997=.  Unified-exclusive high codes (=43, 51-55, 65, 66,
-   70, 77, 79, 95=) account for 0 rows in =1994a= vs. 1,310 in =1994b=, 1,312
-   in =1995=, and 1,409 in =1997=.  Secondary bulk-purchase unit columns
-   (=q36_14b= in =food1= vs. =q36_12b= in =food2/3/4=) show the same switch:
-   42 rows of code 34 in =1994a= -> 0 rows of 34 and 14/26/43 rows of code 52
-   in =1994b=/=1995=/=1997=.
-4. *Village (=q1c=) & item fingerprints.*  Every major recoded pair matches
-   =1994a='s Round-1 PA signature at the *unified* code in =1994b=/=1995=/=1997=
-   with PA cosine > 0.90--1.00 (PA6 =34->52= Guchiye 542 -> 497/582/498,
-   PA3 =82->79= Weket/Woket 149 -> 25/1/120, PA14 =73->80= Gebete/Buchu 33 ->
-   55/82/1, PA5 =39->43= Sahen/Sahin 158 -> 139/130/174, PA15 =81->68=
-   Kettle/Jebena/Pot 1 -> 67/69/33), while PA cosine at the Round-1 code drops
-   to 0.00.  On code =40=, =1994b= (med 46.25 ETB, PA16/PA10) and =1995= (med
-   47.50 ETB, PA16/PA18) are genuine ~50 kg Big Madaberia sacks, ~38x higher
-   than =1994a='s =40 MENELIK= (med 1.23 ETB, PA1/PA2, which moves to unified
-   =100 Minilik= in =1997=, 54 rows in PA1, med 1.73 ETB, PA cosine 0.995).
-5. *Item-specific unit-price (=ETB/unit=) compatibility vs. =1997= on codes 40+.*
-   - =1994b= vs. =1997=: 72 matched =(item, unit_code)= cells (1,002 rows),
-     median ratio 1.000 (IQR 0.695--1.290), 80.6% within 2x (metric =kg=
-     benchmark: 31 items, median 0.941, IQR 0.796--1.225).
-   - =1995= vs. =1997=: 73 matched cells (1,180 rows), median ratio 1.167
-     (IQR 1.000--1.481), 87.7% within 2x (metric =kg= benchmark: 33 items,
-     median 1.000, IQR 0.889--1.167).
-   - =1994a= raw vs. =1997=: only 12 matched cells (63 rows, confined to
-     unchanged codes 46/58/62); after applying =Codeunit1unit1234.SPS= with
-     =40->100=, overlap jumps to 57 cells (663 rows), median ratio 0.800
-     (IQR 0.625--1.200), 84.2% within 2x (metric =kg= benchmark: 25 items,
-     median 0.944, IQR 0.786--1.067).
+- *1995: a printed card, up to 64.*  =1995/Documentation/ERHS_hhquestionnaire_1995.pdf=
+  (Section 6, pp. 62, 64, 66, 68) prints =40 BIG MADABERIA=, =41 SMALL
+  MADABERIA=, =42 DIRIB=, =43 SAHIN/LOTERY=, ..., =52 GUCHIYE=, ..., =64 KOLELA=,
+  =95 OTHER=: 1997's codes (=ERHS_hhquestionnaire_1997.pdf= pp. 79, 82, 86).  It
+  names no code from 65 to 94 or above 95.  The 1994a form (pp. 42--48, 65--71)
+  stops at =31 OTHER=.
+- *1994b: no card read.*  Its form is not in the local cache and was not opened for
+  this audit.  GH #2340 cites that form for /food/ codes, not units.
+- *Comparisons with 1997.*  They use the same rows and a chosen list of codes, so
+  they support each other less than their number suggests.
+  - /Counts./  Codes 32--36, 38 and 39: 966 rows in 1994a, 5 in 1994b, 1 in 1995, 2
+    in 1997.  Codes 43, 51--55, 65, 66, 70, 77, 79 and 95: 0, 1,310, 1,312 and
+    1,409.  In the bulk-purchase columns (=q36_14b= in 1994a, =q36_12b= later) 42
+    rows of code 34 give way to 14, 26 and 43 rows of code 52.
+  - /Villages./  For the pairs 34/52, 82/79 and 73/80 the later waves' rows at the
+    second code sit in the same villages as 1994a's rows at the first (cosine above
+    0.99; above 0.90 for 39/43).  Code 40 has a median price of 1.23 ETB in 1994a
+    and 46.25 and 47.50 in 1994b and 1995.
+  - /Unit prices, codes 40 up, same item and code as 1997./  1994b: 72 cells, 1,002
+    rows, median ratio 1.000, 80.6% within a factor of 2.  1995: 73, 1,180, 1.167,
+    87.7%.  1994a as coded: 12 cells, 63 rows.  1994a after =Codeunit1unit1234.SPS=
+    with 40 set to 100 by hand: 57 cells, 663 rows, 0.800, 84.2%.
+  - /A label./  The =q36_2b= variable label holds a piece of a filter, with code 39
+    in =food1.dta= and codes 43 and 52 in =food2.dta=.
 
-This also confirms GH #2457's inference treating code =95= as "Other" in
-=1994b= and =1995= (now directly grounded on the 1995 printed card and the
-unified-scheme proof).  The raw =_dataverse_archive= Part-3 modules
-(=r1p3*=/=r2p3*=/=r3p3s6a3.tab=) were outside this audit's L1 cache; the
-module ships =compare_raw_vs_processed_units()= for direct row-level checking
-whenever the archive directory is mounted.
+GH #2457 reads code 95 as "Other" in both waves.  The 1995 card says so for 1995;
+for 1994b it is still an inference.  The raw Part-3 files of =_dataverse_archive=
+are not held, so whether =food1.dta= to =food3.dta= were recoded was not checked.
+=compare_raw_vs_processed_units()= is there for that check.
 
 ** =1994a= (=food1.dta=) code audit: 238 labelled collisions, 54 unlabelled SPS collisions, and two codebook discrepancies
 
-=food1.dta= is untouched Round-1 coding (not partially recoded): codes 1--30
-and non-colliding 42--64/88 were kept in place by IFPRI when constructing
-=unit1234=, while the 29 codes in =Codeunit1unit1234.SPS= were remapped for
-later rounds.
+=food1.dta='s own labels follow the round-1 list.  =Codeunit1unit1234.SPS= moves 29
+codes and is written for =q16_5d= (Part I, Section 6), not for the food columns;
+that it applies to them is an inference from the labels both share.
 
 - *The 7 labelled collisions (238 raw/deduped rows; 236 post-collapse served
   rows; 546.10 ETB)*: =82 WEKET= (149 raw/deduped, 147 collapsed -- 2 repeat
@@ -1945,30 +1920,34 @@ later rounds.
   =food1.dta= labels =40 = MENELIK= (54 rows, PA1/PA2, med 1.23 ETB, matching
   =food4.dta= =100 = Minilik=, 54 rows in PA1, med 1.73 ETB), whereas
   =Codeunit1unit1234.SPS= (written for =q16_5d=) recodes =(40=72)= (=Sifir=)
-  and =(41=100)= (=Minilik=).  Follow =food1.dta='s own label (=40 -> Minilik=),
-  not the SPS off-by-one.
+  and =(41=100)= (=Minilik=).  The file's own label and
+  the villages favour =40 -> Minilik=; the script says otherwise.  For the
+  maintainer.
 - *Codebook discrepancy 2 (=42=/=43= Dirib/Sahin swap)*: both the 1995 and
   1997 printed questionnaires list =42 DIRIB= and =43 SAHIN/LOTERY=, and
   =Codeunit1unit1234.SPS= sends =39= (=SAHEN=, PA5) to =43= (PA5 in
   =1994b=/=1995=/=1997=), whereas =food4.dta= and =harmonize_unit= label
   =42 = Sahin= and =43 = Dirib=.  Flagged for a separate maintainer decision.
 
-** Counterfactual downstream impact of adding a =1994a= column to =harmonize_unit=
+** Sensitivity of the kilogram factors to the =1994a= labels
 
-Simulated cleanly from raw =food1.dta= (keeping code =28 = Gembo=, 13 rows in
-=1994a=, separate from code =86 = TCHIBIT=, 7 rows).  Fixing the 7 labelled
-=1994a= codes leaves =food_acquired= row counts (54,905; 13,049 in =1994a=)
-and expenditure (235,854.11 ETB) unchanged, and produces a major *cross-wave
-decontamination* on later waves:
+Rebuilt from =food1.dta= with the changed codes laid over the full code map
+(keeping code =28 = Gembo=, 13 rows in =1994a=, separate from code =86 = TCHIBIT=,
+7 rows).  *A =1994a= column in =harmonize_unit= would change nothing by itself*: the
+three unit selectors in =1994a/_/data_info.yml= ask for =Code= by name.  They would
+have to name the new column, and the column would have to carry every code.
+Relabelling the 7 codes leaves =food_acquired= row counts (54,905; 13,049 in
+=1994a=) and expenditure (235,854.11 ETB) unchanged and moves inferred factors in
+later waves.  These are changes in an inference.  No weight was checked, and the
+frames were assembled by hand rather than by =Country.food_acquired()=.
 
 - *=Big mada= (code 40)*: separating =1994a='s 54 Menelik rows (~0.56 kg/u)
-  from =1994b=/=1995=/=1997='s 26 Big Madaberia sack rows jumps =Big mada='s
-  inferred factor 32.1x, from =0.3333 kg/u= to =10.7143 kg/u=, adding ~+188 kg
+  from =1994b=/=1995=/=1997='s 26 rows moves =Big mada='s inferred factor 32.1x, from =0.3333 kg/u= to =10.7143 kg/u=, adding ~+188 kg
   in =1994b=, ~+121 kg in =1995=, and ~+127--194 kg in =1997=.
 - *=Gembo= (code 28 vs. 86)*: separating =1994a='s 7 Tchibit (Kale, 0.10 kg/u)
-  rows jumps =Gembo= across all 4 waves (105 rows) by +62.4%, from
+  rows moves =Gembo= across all 4 waves (105 rows) by +62.4%, from
   =0.2662 kg/u= to =0.4324 kg/u=.
-- *Fabricated factors removed*: 4 unpriced =1994a= rows (=85 Sale= 2, =80
+- *Factors that go*: 4 unpriced =1994a= rows (=85 Sale= 2, =80
   Folle= 1, =81 Jebena= 1) move from =Temene=/=Gebete/Buchu=/=Jemb= factors to
   =KgFactorSource = 'none'= (=1994a= =none=: 340 -> 344; kg rows: 12,598 ->
   12,594).
