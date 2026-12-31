@@ -125,24 +125,31 @@ def roster_age(stated, day, month, year, visit):
 
 
 def household_roster(df):
-    '''Members only, with Age from the stated years, else the birth date.
-
-    s01 lists the 2018-19 roster again and asks of each person whether they are still a
-    member (s01q00aa).  The 6,138 who are not record why and when they left (s01q00b,
-    s01q00c) and no sex, relationship or age, and ehcvm_individu leaves them out, so they
-    are not served.
+    '''Flag the people s01 records as having left, including those without a coded
+    reason (GH #1565). The question is blank on some current members.
 
     s01q04a is filled on 42 of the 42,660 members and s01q03c on the other 42,618.  A
     birth date just after the interview gives a negative age, served NA, as 2018-19.
     '''
-    gone = df['StillMember'].astype('string').str.strip().str.lower().eq('non').fillna(False)
-    df = df[~gone.astype(bool)].copy()
-    # Those rows were the column's only NA, and they made it a float.  Whole numbers, as
-    # 2018-19's, so the concat does not widen that wave's column.
-    df['MonthsSpent'] = df['MonthsSpent'].astype('int64')
+    df = df.copy()
+    still = df.pop('StillMember').astype('string').str.strip().str.lower().fillna('')
+    if not still.isin(['oui', 'non', '']).all():
+        raise ValueError('Benin 2021-22 s01q00aa: unknown membership answer')
+    gone = still.eq('non').astype('boolean')
+    reason = df['DepartureReason'].astype('string').str.strip().replace('', pd.NA)
+    if (reason.notna() & ~gone).any():
+        raise ValueError('Benin 2021-22 s01q00b: reason without a departure')
+    # Even a coded refusal counts as present under #1983.
+    answered = df['MonthsSpent'].notna() | df.get('ResidenceMissingCode', False)
+    if (gone & answered).any():
+        raise ValueError('Benin 2021-22 s01q12: residence answer on a leaver')
+    df['Departed'], df['DepartureReason'] = gone, reason
+    df['MonthsSpent'] = df['MonthsSpent'].astype('Int64')
 
     df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
-    return df.drop(columns=['interview_date', 'StillMember'])
+    # A False flag alone must not save an empty row from the all-null finalizer.
+    live = df[['Sex', 'Age', 'Relationship', 'MonthsSpent']].notna().any(axis=1)
+    return df.loc[gone | live].drop(columns='interview_date')
 
 
 def cluster_features(df):
@@ -390,9 +397,8 @@ def inputs_unknown_manure_total(wave='2021-22'):
 
 
 def members(frame):
-    '''A (grappe, menage, membres__id) file without the people who have left (s01q00aa =
-    non).  s01 and s04a still list them, and s04a's answers are blank on all of them, as
-    `household_roster` drops them.'''
+    '''Keep current members for people_last7days. s04a has no answers on the
+    leavers that household_roster flags via s01q00aa (GH #1565).'''
     from pathlib import Path
 
     from lsms_library.paths import countries_root

@@ -632,14 +632,32 @@ EHCVM uses two binary eligibility filters:
   least 6 months?"
 - =s01q13= :: "Does [NAME] intend to stay at least 6 months?"
 
-These determine membership eligibility but do not give a continuous
-duration measure.  Downstream analysts who need a presence filter for
-=household_characteristics= should use these binary variables directly
-rather than expecting a =MonthsSpent= column in =household_roster()=.
+Both waves serve =MonthsSpent= as a proxy from =s01q12= (Oui maps to 12,
+Non to 0).  =household_characteristics= uses that residence measure.
 
 Benin has no pre-EHCVM waves in the library, so no continuous
 months-of-presence variable is available for any wave.  =2021-22= asks the same
 two filters.
+
+* 2026-12-31 -- 2021-22 roster departures (GH #1565)
+
+The ruling supersedes the provisional roster exclusion in GH #1697 below.
+=household_roster= serves all 48,798 people in =s01=.  The 6,138 explicit
+=s01q00aa= Non answers across 2,860 households give =Departed= true.
+The other 42,660 people, including those without a membership answer, have
+=Departed= false.  This is a person question independent of the household
+link and =panel_weight=.  =ehcvm_individu= and =people_last7days= still
+cover current members only.
+
+=DepartureReason= carries the released =s01q00b= label where coded (about
+99.98% of leavers).  An absent reason stays missing.  Leavers have no
+=s01q12= answer, so =MonthsSpent= stays missing and they contribute nothing
+to =household_characteristics=.  Counting roster rows includes departures.
+Requesting 2018-19 alone omits both new fields.  In a two-wave roster
+they are missing on 2018-19 rows.  To keep that wave when selecting
+current members use
+
+: current = roster[~roster["Departed"].fillna(False)]
 
 * 2026-12-20 -- household_roster: =Age= keeps its fraction (GH #2057, ruling Q-2057)
 
@@ -973,6 +991,8 @@ Compare labels, never names.
   =household_roster= and =people_last7days=: 42,660 members of 48,798 rows.  [2026-11-12: whether they belong in the
   roster, and where a departure reason would be served, is GH #1565's open decision, which that issue says should precede
   this =household_roster= step.  This wiring serves =ehcvm_individu='s choice, as Senegal 2021-22 does, until it is ruled.]  =s04a='s =membres__id= is labelled "Qui est le répondant", wrongly: it joins =s01= one to one.
+  [2026-12-31, GH #1565 above.  The roster now flags these people and
+  serves the coded reasons.  The work table still excludes them.]
 - =s17q01= is the species; 2018-19's =s17q02= is gone.  Code 12 has no label and is not on the questionnaire's list; it is on
   the grid of vague 2 only and 5 households answer Oui.  Served as =12=.
 - =s16bq05= is the GIFT question in both waves; the purchase is =s16bq08=.  This wave reads both.  2018-19's script serves
@@ -1382,11 +1402,9 @@ Every constructed stratum splits across its department's two =strat= codes, and 
 code but Littoral's holds both milieux.  What =strat= was built for is not established here (no
 document was searched for it).  The ruled construction is served; =strat= is read nowhere.
 
-*Leavers (GH #1565).*  =household_roster= and =people_last7days= leave out the 6,138 people =s01=
-lists as gone, as =ehcvm_individu= does.  GH #1565 asks whether they belong in the roster and says
-that decision should precede this wave's =household_roster= step.  It has not been made, so this
-wiring serves =ehcvm_individu='s choice, the de facto result in Senegal 2021-22, and is revisited
-when it is.
+*Leavers (GH #1565).*  The original wiring followed =ehcvm_individu= and
+excluded leavers from =household_roster= and =people_last7days=.  The
+2026-12-31 ruling above changes only the roster.
 
 *Issue numbers.*  GH #1697 is the wiring (this branch "Addresses #1697"); GH #552 acquisition only;
 GH #1556's shock ruling is applied here (purchases =s14bq04f=, stock =s14bq04e=, above); GH #791 is
@@ -1402,7 +1420,8 @@ full cold re-warm of GhanaLSS; no GhanaLSS served value changes (measured, burst
 
 * 2026-11-12 -- must-states from the red team (GH #1697)
 
-- *Leavers are dropped pending GH #1565* (red team F5).  =household_roster= and =people_last7days= of
+- *Leavers are dropped pending GH #1565* (red team F5, roster exclusion
+  superseded 2026-12-31 above).  =household_roster= and =people_last7days= of
   2021-22 leave out the 6,138 people =s01= lists as gone (=s01q00aa= = non; 6,138 of 48,798 =s01= rows),
   matching =ehcvm_individu= (42,660).  That is a de facto choice made before #1565's decision, which the
   issue says should precede this step; it is reversible and revisited when #1565 is ruled.  Togo and Cote

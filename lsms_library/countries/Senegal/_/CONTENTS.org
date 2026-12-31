@@ -113,13 +113,32 @@ EHCVM uses two binary eligibility filters:
   least 6 months?"
 - =s01q13= :: "Does [NAME] intend to stay at least 6 months?"
 
-These determine membership eligibility but do not give a continuous
-duration measure.  Downstream analysts who need a presence filter for
-=household_characteristics= should use these binary variables directly
-rather than expecting a =MonthsSpent= column in =household_roster()=.
+Both waves serve =MonthsSpent= as a proxy from =s01q12= (Oui maps to 12,
+Non to 0).  =household_characteristics= uses that residence measure.
 
 Senegal has no pre-EHCVM waves in the library, so no continuous
 months-of-presence variable is available for any wave.
+
+* 2026-12-31 -- 2021-22 roster departures (GH #1565)
+
+The 15,201 rows called "CAPI ghost rows" in GH #813 below all carry
+explicit =s01q00aa= Non answers and coded =s01q00b= reasons.  A departure
+can carry a relationship answer.  Keep that answer and its kinship
+fields.  The blank demographic screen still excludes empty rows
+without an explicit departure.
+
+=household_roster= serves 78,732 people.  The 15,202 explicit departures
+across 4,610 households have =Departed= true and the released =s01q00b=
+label in =DepartureReason=.  Membership comes from the person's answer
+independently of the household crosswalk.  The other 63,530 people,
+including those without a membership answer, have =Departed= false and
+no reason.  Leavers have no =s01q12= answer, so =MonthsSpent= stays
+missing and they contribute nothing to =household_characteristics=.
+Counting roster rows includes departures.  Requesting 2018-19 alone
+omits both new fields.  In a two-wave roster they are missing on
+2018-19 rows.  To keep that wave when selecting current members use
+
+: current = roster[~roster["Departed"].fillna(False)]
 
 * 2026-12-20 -- household_roster: =Age= keeps its fraction (GH #2057, ruling Q-2057)
 
@@ -781,6 +800,9 @@ is settled by =ehcvm_conso=, not by the size of the number.
   through =derivation_inputs=.
 
 * 2026-09-18 -- =Relationship= served a missing answer as the string 'Nan' (GH #813)
+
+The 2026-12-31 GH #1565 finding above supersedes the ghost-row
+interpretation and the 2021-22 exclusion.  The missing-label fix stands.
 
 Both waves' =_/mapping.py= guarded the =s01q02= formatter with =if value:=,
 and a float =nan= is *TRUTHY* -- so every unanswered relationship went through

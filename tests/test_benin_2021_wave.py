@@ -342,21 +342,31 @@ class TestServed:
         pd.testing.assert_series_equal(got.sort_index(), expected.sort_index(),
                                        check_names=False, check_index_type=False)
 
-    def test_those_who_have_left_say_why_and_nothing_else_and_are_not_served(self):
+    @private_held_check
+    def test_the_roster_includes_leavers_beside_the_individual_file_members(self):
         s01 = _raw("s01_me_ben2021.dta")
         gone = s01[s01["s01q00aa"] == 2]
         assert len(gone) > 0
         assert gone[["s01q01", "s01q02", "s01q03c", "s01q04a", "s01q12"]].isna().all(axis=None)
         assert gone[["s01q00b", "s01q00c"]].notna().mean().min() > 0.99
-        r = _served("household_roster").reset_index()
+        full = _served("household_roster").reset_index()
+        assert len(full) == len(s01) and full["Departed"].notna().all()
+        left = full[full["Departed"]]
+        assert len(left) == len(gone)
+        assert set(zip(left["i"], left["pid"].astype(str))) == set(
+            zip(_ids(gone), gone["membres__id"].astype(int).astype(str)))
+        r = full[~full["Departed"]]
         kept = _members(s01)
         assert len(r) == len(kept) == len(_raw("ehcvm_individu_ben2021.dta"))
         served = set(zip(r["i"], r["pid"].astype(str)))
         assert served == set(zip(_ids(kept), kept["membres__id"].astype(int).astype(str)))
 
+    @private_held_check
     def test_roster_sex_and_relationship_are_the_files(self):
         s01 = _members(_raw("s01_me_ben2021.dta"))
         r = _served("household_roster").reset_index()
+        assert r["Departed"].notna().all()
+        r = r[~r["Departed"]]
         key = pd.MultiIndex.from_arrays([_ids(s01), s01["membres__id"].astype(int).astype(str)])
         sex = pd.Series(s01["s01q01"].map({1: "M", 2: "F"}).to_numpy(), index=key)
         got = pd.Series(r["Sex"].astype(str).to_numpy(),
@@ -384,8 +394,12 @@ class TestServed:
         joined = pd.concat({"own": own, "age": age}, axis=1).dropna()
         assert ((joined["own"] - joined["age"]).abs() <= 1).mean() > 0.9
 
+    @private_held_check
     def test_people_join_across_tables(self):
         r = _served("household_roster").reset_index()
+        # Education and work both cover current members only (#1565).
+        assert r["Departed"].notna().all()
+        r = r[~r["Departed"]]
         e = _served("individual_education").reset_index()
         p = _served("people_last7days").reset_index()
         people = set(zip(r["i"], r["pid"]))

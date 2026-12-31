@@ -35,9 +35,8 @@ farm_participation:
 #     receive the panel weight proxy. The other 1,172 households retain E2_ IDs.
 #   - variable names survive where meanings do not: compare labels, not names;
 #   - the files are full grids where 2018-19's held only the answered lines, and s01
-#     and s04a carry 6,138 people who have left, with only why and when they left.
-#     They are left out, as ehcvm_individu leaves them; whether they belong in the
-#     roster is GH #1565's open decision.
+#     and s04a carry 6,138 people who have left.  The roster flags them (GH #1565).
+#     people_last7days and ehcvm_individu still cover current members only.
 
 sample:
     dfs:
@@ -136,10 +135,6 @@ household_roster:
                 - menage
             pid: membres__id
         myvars:
-            # s01q00aa, "is [NOM] still a member of this household?": the 6,138 who are not
-            # record why and when they left, and no sex, relationship or age.
-            # mapping.household_roster drops them.
-            StillMember: s01q00aa
             Sex: s01q01
             Relationship: s01q02
             Age:
@@ -152,6 +147,9 @@ household_roster:
                 - mapping:
                     Oui: 12
                     Non: 0
+            # GH #1565. Only an explicit Non flags a departure.
+            StillMember: s01q00aa
+            DepartureReason: s01q00b
     df_cover:
         file: s00_me_ben2021.dta
         idxvars:

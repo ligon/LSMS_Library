@@ -256,18 +256,8 @@ def Relationship(value):
     GH #813.  The former guard was ``if value:``, and a float ``nan`` is
     TRUTHY -- so every unanswered ``s01q02`` went through
     ``str(nan).title()`` and was served as the literal string ``'Nan'``.
-    That is 15,201 of this wave's 78,732 person-rows (and 3 in 2018-19):
-    Survey Solutions pre-populates the roster grid from the 2018-19
-    enumeration (``s01qpreload_*``, populated in 15,200 of the 15,201) and
-    the interviewer left every live Section-1 column blank -- ``s01q01``,
-    ``s01q03a``, ``s01q04a``, ``s01q00`` and ``s01q12`` are ALL null on
-    exactly those rows.  They are CAPI ghost rows, which is why
-    ``household_roster`` below drops rows whose Sex, Age and Relationship
-    are all null -- a filter that could never fire while this function
-    guaranteed a non-null string.
-
-    A missing answer is ``pd.NA``.  Non-null values are title-cased exactly
-    as before, and ``pd.isna`` leaves nothing else changed.
+    A leaver can have a relationship answer. Use s01q00aa to determine
+    departure (GH #1565).
     '''
     if pd.isna(value):
         return pd.NA
@@ -442,9 +432,20 @@ def shocks(df):
 
 
 def household_roster(df):
-    '''
-    Formatting dataframe to calculate ages
-    '''
+    '''Calculate ages and flag explicit s01q00aa departures (GH #1565).'''
+    df = df.copy()
+    still = df.pop('StillMember').astype('string').str.strip().str.lower().fillna('')
+    if not still.isin(['oui', 'non', '']).all():
+        raise ValueError('Senegal 2021-22 s01q00aa: unknown membership answer')
+    gone = still.eq('non').astype('boolean')
+    reason = df['DepartureReason'].astype('string').str.strip().replace('', pd.NA)
+    if (reason.notna() & ~gone).any():
+        raise ValueError('Senegal 2021-22 s01q00b: reason without a departure')
+    # Even a coded refusal counts as present under #1983.
+    answered = df['MonthsSpent'].notna() | df.get('ResidenceMissingCode', False)
+    if (gone & answered).any():
+        raise ValueError('Senegal 2021-22 s01q12: residence answer on a leaver')
+    df['Departed'], df['DepartureReason'] = gone, reason
 
     # The previous -1 pre-strip and negative-result post-null in this
     # function were subsumed by the 2026-04-25 age_handler hardening
@@ -458,16 +459,9 @@ def household_roster(df):
         )
 
     df["Age"] = df.apply(_age_from_row, axis=1)
-    df = df.drop('interview_date', axis='columns')
-
-    # Drop CAPI preload ghost rows: Survey Solutions pre-populates a fixed
-    # roster grid from a prior enumeration round (s01qpreload_* columns).
-    # Rows where the interviewer did not fill in Section-1 live columns
-    # (s01q01-s01q04a) remain as blank entries.  Drop any row where all
-    # three of Sex, Age, and Relationship are null.
-    df = df.dropna(subset=['Sex', 'Age', 'Relationship'], how='all')
-
-    return df
+    # Keep #813's blank-row screen except where s01 explicitly records a departure.
+    live = df[['Sex', 'Age', 'Relationship']].notna().any(axis=1)
+    return df.loc[gone | live].drop(columns='interview_date')
 
 
 # GH #2343 (ruling @ligon 2026-12-23): an organic-fertilizer total of 98 in a household
