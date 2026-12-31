@@ -914,9 +914,11 @@ through =harmonize_crop_condition_ehcvm1=.
 | 5 | Non concerné | 2,020 | =shell_not_applicable= |
 | blank | | 606 | =unknown_condition=, column NA |
 
-11,565 lines, unique on (household, field, parcel, crop code, unit), so the level separates nothing and adds no row.  A blank state is a
-blank unit on all 606.  The answer describes the harvest quantity only: =s16cq16c= is the sold state, not served (GH #1462).
-2021-22 has its own list: see "2021-22 wired".
+The 11,565 Wave rows are unique on (household, field, parcel, crop code, unit), so the
+level separates nothing and adds no row.  Country and Feature serve 11,563 for 2018 after
+finalization drops rows with an entirely empty payload.  A blank state has a blank unit
+on all 606.  The answer describes the harvest quantity only.  The sold state =s16cq16c=
+is outside this table (GH #1462).  2021-22 has its own list under "2021-22 wired".
 
 *The printed forms are not what was fielded.*  All three held Excel forms
 (=tgo_ehcvm1_qnr_household_excel_vague1.xls=, =..._vague2.xls=, =EHCVM_UEMOA_MEN_TOGO_V2.xls=, sheet
@@ -1184,15 +1186,17 @@ unfinished crops record a quantity and are keyed =harvest-to-date=.
   |------+-------+------+-------------|
   | 1 | Epis | 45 | =unshelled= |
   | 2 | Grain | 7,790 | =shelled= |
-  | 3 | Tubercule | 1,008 | =other_condition= |
-  | 4 | Gousse | 0 | =other_condition= |
-  | 5 | Régime | 24 | =other_condition= |
+  | 3 | Tubercule | 1,008 | =tuber= |
+  | 4 | Gousse | 0 | =pod= |
+  | 5 | Régime | 24 | =bunch= |
   | 6 | Décortiqué | 11 | =shelled= |
   | 7 | Non-décortiqué | 791 | =unshelled= |
   | 8 | Non concerné | 649 | =shell_not_applicable= |
   | blank | | 559 | =unknown_condition=, column NA |
-  WAITING: =Tubercule=, =Gousse= and =Régime= are outside the ruled fold of #1436, and a ruling
-  is asked for.  =Farm-level= rows carry =unknown_condition=: their state is the sale's, GH #1462.
+  Codes 3–5 name physical forms only (#1697 item 4, @ligon 2026-12-31).  They say
+  nothing about dryness or shelling.  The file labels =Gousse= even though no harvest
+  reports it.  =Farm-level= rows keep =unknown_condition= and a blank native answer
+  because their state belongs to the sale (GH #1462).
 - =Récolte nulle= (258 rows) stays NA with =u= = =Unknown=, as the maintainer ruled for Mali:
   =s16cq16a= and =s16cq16b= are blank there, and the answer is in the file for anyone who wants
   a zero.  So a reported nil harvest reads the same as a question not asked; disclosed, not
@@ -1655,11 +1659,19 @@ frame-equal to base =e5fdd2fa8= once base's =659=, =660= and =662= are read as =
 Igname 1,342, Banane douce 441, Manioc 153, Plantain 98, goat 14, mutton 8, other meat 2, beef 1.  No
 =Expenditure= moves.  The evidence is in "food_acquired units" above.
 
-*Still WAITING (not ruled):* =crop_production= =condition= codes 3-5 (=Tubercule=, =Gousse=, =Régime=;
-1,032 served rows) map to =other_condition=, outside the ruled fold of #1436, with the answer kept in
-=condition_native= (red team F6).
+*Update 2026-12-31 (red team F6, #1697 item 4).*  The maintainer ruled that the three
+2021-22 harvest forms previously pooled at =other_condition= should be distinct.  The
+1,032 affected rows keep their original =condition_native= answers.  See the eight-code
+table above.  The five-code 2018 fold stays in force.
 
-*Cost.*  Config-only for every country but Togo and Cote d'Ivoire: against the previous head, Togo 22 of 22
+On the held Togo waves, =median_price_valuation= with =geo_levels=['v']= and
+=item_keys=('crop', 'condition')= now separates forms that previously shared a crop's
+price pool.  Some promoted rows lose their imputed price and harvest value when
+their own form has no eligible sale.  No row gains an estimate, and estimates
+available under both mappings agree exactly.  With =item_keys=('crop',)= the prices
+and values are unchanged.  Both comparisons use harvest quantities converted to kg.
+
+*Cost of the 2026-11-12 work.*  Config-only for every country but Togo and Cote d'Ivoire: against the previous head, Togo 22 of 22
 =_table_cache_hash= and 44 of 44 =Wave._input_hash=, Cote d'Ivoire 21 of 21 and 21 of 126, every other
 country 0, =build_transforms_fingerprint= 0 of 40 (burst job 41249059).  =derived-from-data= in
 =derivations.BASES= moves no hash.

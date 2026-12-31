@@ -67,9 +67,9 @@ def _served(table):
 
 
 #: The eight answers of s16cq16d, by code, written out here so a wrong table cannot
-#: agree with itself.  3, 4 and 5 are not in the ruled fold: GH #1436, memo in the PR.
-CONDITION = {1: "unshelled", 2: "shelled", 3: "other_condition", 4: "other_condition",
-             5: "other_condition", 6: "shelled", 7: "unshelled", 8: "shell_not_applicable"}
+#: agree with itself.  GH #1697 item 4 adds three bare forms to the GH #1436 fold.
+CONDITION = {1: "unshelled", 2: "shelled", 3: "tuber", 4: "pod", 5: "bunch",
+             6: "shelled", 7: "unshelled", 8: "shell_not_applicable"}
 CONDITION_LABEL = {1: "Epis", 2: "Grain", 3: "Tubercule", 4: "Gousse", 5: "Régime",
                    6: "Décortiqué", 7: "Non-décortiqué", 8: "Non concerné"}
 
@@ -181,6 +181,58 @@ class TestRecoveryRules:
 
 
 class TestDeclared:
+    def test_crop_state_card_keeps_the_waves_own_eight_answers(self):
+        from lsms_library.local_tools import df_from_orgfile
+
+        card = df_from_orgfile(countries_root() / "Togo" / WAVE / "_" / "categorical_mapping.org",
+                               name="harmonize_crop_condition_ehcvm2").set_index("Code")
+        card.index = card.index.astype(int)
+        assert card.index.is_unique
+        assert card["Source Label"].to_dict() == CONDITION_LABEL
+        assert card["Preferred Label"].to_dict() == CONDITION
+
+    def test_all_eight_crop_states_including_unobserved_gousse(self, monkeypatch):
+        """Exercise the wave producer with invented harvests and one separate sale."""
+        import runpy
+        import sys
+        from types import SimpleNamespace
+
+        from lsms_library import local_tools as tools
+        from lsms_library.diagnostics import _check_declared_spellings
+
+        # A second code 4 with invented wording tests that only the code drives the fold.
+        codes = pd.Series([*CONDITION, 4, np.nan, 99])
+        answers = codes.map(CONDITION_LABEL).mask(codes.eq(99), "Invented form")
+        answers.iloc[len(CONDITION)] = "Invented wording"
+        plots = range(1, len(codes) + 1)
+
+        def source(path, *, convert_categoricals):
+            if path == "../Data/s16d_me_tgo2021.dta":
+                return pd.DataFrame({"grappe": [1], "menage": [1], "s16dq01": ["Test crop"],
+                                     "s16dq05a": [2], "s16dq05b": ["Kg"], "s16dq06": [10]})
+            assert path == "../Data/s16c_me_tgo2021.dta"
+            return pd.DataFrame({
+                "grappe": 1, "menage": 1, "s16cq02": 1, "s16cq03": plots, "s16cq04": "Test crop",
+                "s16cq07": "Pure", "s16cq11": "Oui", "s16cq16a": plots, "s16cq16b": "Kg",
+                "s16cq16d": answers if convert_categoricals else codes,
+            })
+
+        saved = {}
+        monkeypatch.chdir(countries_root() / "Togo" / WAVE / "_")
+        monkeypatch.setattr(sys, "path", sys.path.copy())  # the producer appends to it
+        monkeypatch.setattr(tools, "get_dataframe", source)
+        monkeypatch.setattr(tools, "to_parquet", lambda df, name: saved.update({name: df}))
+        monkeypatch.setitem(sys.modules, "mapping", SimpleNamespace(**runpy.run_path("mapping.py")))
+        runpy.run_path("crop_production.py")
+        cp = saved["crop_production.parquet"]
+        assert cp.index.is_unique
+        got = cp.reset_index().sort_values("Quantity", ignore_index=True)
+        assert got["plot_id"].tolist() == [f"1_{p}" for p in plots] + ["Farm-level"]
+        assert got["condition"].tolist() == [*CONDITION.values(), "pod"] + ["unknown_condition"] * 3
+        native = pd.Series([*answers, pd.NA], dtype="string")
+        assert got["condition_native"].equals(native)
+        assert _check_declared_spellings(cp, "crop_production").status == "pass"
+
     def test_a_split_good_does_not_take_2018s_bundle_label(self):
         """#833's rule.  2018's `Fromage local` is 20x this wave's `Fromage` per small
         unit and 1x its soy cheese; `Piment frais` is the one recorded exception."""
@@ -761,24 +813,35 @@ class TestServed:
 
     @private_held_check
     def test_condition_and_the_answer_are_the_files_by_code(self):
-        s16c = self._harvest_rows()
+        labels = get_dataframe(ROOT / "s16c_me_tgo2021.dta", categories_only=True)
+        labelled = labels["s16cq16d"] == CONDITION_LABEL
+        assert labelled, "harvest condition codebook changed"
+        codes = self._harvest_rows()["s16cq16d"]
+        observed = set(codes.dropna()) == set(CONDITION) - {4}
+        assert observed, "harvest condition code coverage changed"
         cp = _served("crop_production")
         plots = cp[cp.index.get_level_values("plot_id") != "Farm-level"]
-        got = plots.index.get_level_values("condition").to_series().value_counts()
-        want = s16c["s16cq16d"].map(CONDITION).fillna("unknown_condition").value_counts()
-        assert got.sort_index().to_dict() == want.sort_index().to_dict()
-        native = plots["condition_native"].astype("string").value_counts(dropna=False)
-        answers = s16c["s16cq16d"].map(CONDITION_LABEL).value_counts()
-        assert {k: native[k] for k in answers.index} == answers.to_dict()
-        assert plots["condition_native"].isna().sum() == s16c["s16cq16d"].isna().sum()
+        want = pd.DataFrame({
+            "condition": codes.map(CONDITION).fillna("unknown_condition"),
+            "condition_native": codes.map(CONDITION_LABEL),
+        }, dtype="string")
+        got = plots.reset_index()[want.columns].astype("string")
+        # Compare the joint distribution including NA. Keep survey cells out of failures.
+        matches = got.value_counts(dropna=False).sort_index().equals(
+            want.value_counts(dropna=False).sort_index())
+        assert matches, "harvest states and native answers differ from the source codes"
 
     @private_held_check
-    def test_the_two_answers_outside_the_fold_stay_visible(self):
+    def test_promoted_states_keep_their_native_answers(self):
         cp = _served("crop_production").reset_index()
         for answer, rows in (("Tubercule", 1008), ("Régime", 24)):
-            row = cp[cp["condition_native"].astype("string") == answer]
-            assert len(row) == rows
-            assert (row["condition"] == "other_condition").all()
+            count_matches = cp["condition_native"].eq(answer).sum() == rows
+            assert count_matches
+        for code in (3, 4, 5):
+            native = cp["condition_native"].eq(CONDITION_LABEL[code]).fillna(False)
+            canonical = cp["condition"].eq(CONDITION[code])
+            same_rows = native.astype(bool).equals(canonical.astype(bool))
+            assert same_rows, "a promoted crop state and its native answer disagree"
 
     @private_held_check
     def test_a_farm_level_row_has_no_state(self):
