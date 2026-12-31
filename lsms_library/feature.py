@@ -141,6 +141,10 @@ from .conversion import (  # noqa: E402
     ATTRS_KEY as _CONVERSION_ATTRS_KEY,
     merge_attrs as _conversion_merge_attrs,
 )
+from ._fies_coverage_audit import (  # noqa: E402
+    ATTRS_KEY as _FIES_COVERAGE_ATTRS_KEY,
+    merge_attrs as _fies_coverage_merge_attrs,
+)
 
 
 def _merge_into(key: str, merge: Callable[[Any], dict]) -> Callable[..., None]:
@@ -320,6 +324,13 @@ _ATTRS_CARRIERS: tuple[_AttrsCarrier, ...] = (
         "conversion",
         (_CONVERSION_ATTRS_KEY,),
         _merge_into(_CONVERSION_ATTRS_KEY, _conversion_merge_attrs),
+    ),
+    # GH #2075: FIES answered-item coverage and dropped unanswered counts,
+    # {country: {wave: counts}}.
+    _AttrsCarrier(
+        "fies_coverage",
+        (_FIES_COVERAGE_ATTRS_KEY,),
+        _merge_into(_FIES_COVERAGE_ATTRS_KEY, _fies_coverage_merge_attrs),
     ),
 )
 
