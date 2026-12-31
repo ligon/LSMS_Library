@@ -71,6 +71,7 @@ def test_line_support_precedes_both_provenance_switches(joint, override, validat
         _line("negative count", -1., 2500.),
         _line("negative receipt", 4., -2.),
         _line("partial", 10., 2500., coverage="partial"),
+        _line("unmatched", 10., 2500., coverage="unmatched"),
         _line("disjoint", coverage="disjoint", derivation=SUSPECT),
         _line("negative", gate="no"),
         _line("mixed", gate="mixed"),
@@ -274,7 +275,7 @@ def test_supplied_sale_checks_observe_coverage_even_after_reopening(state, names
     quantity, value = "Quantity_sold", "Value_sold"
     marked = _crop(_line("eligible"), _line("no", gate="no"), _line("mixed", gate="mixed"),
                    _line("unknown", gate="unknown"), _line("partial", coverage="partial"),
-                   _line("disjoint", coverage="disjoint"),
+                   _line("disjoint", coverage="disjoint"), _line("unmatched", coverage="unmatched"),
                    _line("missing", gate=pd.NA, coverage=pd.NA))
     legacy = marked.iloc[:1].drop(columns=FLAGS)
     rows = pd.concat({"Malawi": marked, "mWi": legacy, "MW": legacy, "Plain": legacy},
@@ -287,7 +288,7 @@ def test_supplied_sale_checks_observe_coverage_even_after_reopening(state, names
         value = "bill"
     fit = _supplier(rows, quantity, value, state)
     report = _report(fit)
-    expected = [names != "conflict"] + [False] * 8 + [True]
+    expected = [names != "conflict"] + [False] * 9 + [True]
     assert report.check_ratio.notna().tolist() == expected
     assert report.check_status.tolist() == ["compared" if ok else "unknown" for ok in expected]
     assert report.evaluation.eq(state).all()
@@ -377,6 +378,8 @@ def test_malformed_amounts_cannot_back_a_price_with_an_explicit_kg_total(field, 
 @pytest.mark.parametrize("donor, marker, invalid", [
     ("kg0", "Sale_gate", "mixed"),
     ("basket0", "Sale_coverage", "disjoint"),
+    ("basket0", "Sale_coverage", "unmatched"),
+    ("kg0", "Sale_coverage", "unmatched"),
     ("kg0", "Sale_coverage", "partial"),
     ("basket0", "Sale_gate", pd.NA),
 ])
@@ -403,6 +406,7 @@ def test_a_suspect_fifth_sale_cannot_support_either_side_of_a_price_check(donor,
 def test_median_uses_matched_prices_only_but_values_every_recipient(explicit_kg, weighted):
     crop = _crop(
         _line("anchor"), _line("partial", 10., coverage="partial"),
+        _line("unmatched", 10., coverage="unmatched"),
         _line("disjoint", 10., coverage="disjoint"), _line("no", 10., gate="no"),
         _line("observed zero", 0., 2500.), _line("inferred zero", 0., 0., "no", "blank"),
     ).assign(Quantity=3., weight=1., condition="as_reported", country="Malawi")

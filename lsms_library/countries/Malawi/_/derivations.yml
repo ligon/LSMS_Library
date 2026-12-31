@@ -43,7 +43,9 @@
 # side), SALE_BASIS_MARGIN = 0.5 (the sale's log-price margin between the two
 # medians exceeds half their gap), and the GH #833 1:1 gate on every rung.
 # GH #2775. Both donor and target price require Sale_gate=yes,
-# Sale_coverage=complete and two positive totals. Gate and coverage stay
+# Sale_coverage=complete and two positive totals. Each complete line
+# records two positives or two zeros. A group with both amounts recorded
+# on every line and any other pair is unmatched. Gate and coverage stay
 # visible on every attached I/Q report, including nonpositive groups with
 # no sale-basis key. Only no + blank supplies zeros for missing amounts.
 # A reported zero pair has complete coverage. These dedicated source

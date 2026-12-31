@@ -332,12 +332,12 @@ def _reverse_sale_coverage(old, new):
         assert ast.get_docstring(previous[name]) and ast.get_docstring(current[name])
         current[name].body[0] = previous[name].body[0]
 
-    # Check both literal declarations exactly. The four new functions are
+    # Check both literal declarations exactly. The new functions are
     # checked by signature with the other modern additions below.
     for declaration in ast.parse("""
 _SALE_KEY = ['i', '_crop_code', 'u', 'condition_sold']
 _SALE_COUNTS = ['_sale_both', '_sale_quantity_only', '_sale_value_only', '_sale_blank',
-                '_sale_yes', '_sale_no', '_sale_unknown']
+                '_sale_unmatched', '_sale_yes', '_sale_no', '_sale_unknown']
 """).body:
         match, = [node for node in new.body if ast.dump(node) == ast.dump(declaration)]
         new.body.remove(match)
@@ -361,10 +361,16 @@ _SALE_COUNTS = ['_sale_both', '_sale_quantity_only', '_sale_value_only', '_sale_
     expansion, counts = frame.keys.pop(), frame.values.pop()
     assert expansion is None
     assert ast.dump(counts) == ast.dump(ast.parse(
-        '_sale_line_counts(qs.notna(), vs.notna(), df[sold_flag])', mode='eval').body)
+        '_sale_line_counts(qs, vs, df[sold_flag])', mode='eval').body)
     for key, value in (('_quantity_recorded', 'qs'), ('_value_recorded', 'vs')):
         frame.keys.append(ast.Constant(key))
         frame.values.append(ast.parse(f'{value}.notna().values', mode='eval').body)
+    restore('_sale_block', """
+qs = (_sale_amount(df[qty_sold]) if qty_sold is not None and qty_sold in df.columns
+      else pd.Series(pd.NA, index=df.index, dtype='Float64'))
+vs = (_sale_amount(df[value_sold]) if value_sold is not None and value_sold in df.columns
+      else pd.Series(pd.NA, index=df.index, dtype='Float64'))
+""", width=2)
     restore('_sale_block', 'grp = _group_sales(out)')
 
     # Both reductions use the same keys. Check the price eligibility calls
@@ -465,7 +471,10 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         'inputs_blank_area_unit_acres': 'wave',
         'inputs_partial_sum_hours': 'wave',
         # #2775. The raw gate and pair counts and the common price test.
+        '_sale_amount': 'column',
+        '_crop_2024_positive_sales': 'frame, qty, value, flag, error',
         '_sale_line_counts': 'quantity, value, gate',
+        '_sale_labels': 'out',
         '_group_sales': 'frame',
         '_sale_pieces': 'sale',
         '_sale_log_price': 'frame',

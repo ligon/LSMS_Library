@@ -103,8 +103,11 @@ stay out of the fit.
 
 Keep `Sale_gate` and `Sale_coverage` on Malawi crop sales. Only a
 `yes` response, `complete` coverage and two positive amounts support
-training or a validation ratio. The same rule applies when another
-provider supplies either diagnostic anywhere in its crop frame, even on
+training or a validation ratio. Each complete line records two
+positive amounts or two zeros. If every line records both amounts
+but one contains a different pairing, coverage is `unmatched`.
+Positive totals cannot repair that mismatch. The same rule applies
+when another provider supplies either diagnostic anywhere in its crop frame, even on
 an unsold harvest or an incomplete key. Empty columns inherited from
 another country in a pooled table leave an unrelated provider unchanged.
 Neither `eligible` nor `validate_non_donors` replaces the evidence.

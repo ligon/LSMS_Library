@@ -1,4 +1,5 @@
 """Malawi sale coverage on invented I/Q lines and harvest rows (#2775)."""
+from decimal import Decimal
 from io import BytesIO
 
 import numpy as np
@@ -6,7 +7,7 @@ import pandas as pd
 import pytest
 
 from lsms_library.derivations import derivation_records
-from tests.test_gh1724_malawi_modern_crop import _with_perennials, modern_crop
+from tests.test_gh1724_malawi_modern_crop import XS, _with_perennials, modern_crop
 from tests.test_malawi_sale_basis import S, U, UNK, _harv, _sale, malawi_mod
 
 
@@ -100,7 +101,15 @@ def _answers(row, q, v, coverage, gate):
 @pytest.mark.parametrize('rows,q,v,coverage', [
     ([(1, 4, None)], 4, None, 'quantity_only'),
     ([(1, None, 2500)], None, 2500, 'value_only'),
-    ([(1, 4, 0)], 4, 0, 'complete'),
+    ([(1, 4, 0)], 4, 0, 'unmatched'),
+    ([(1, 0, 12)], 0, 12, 'unmatched'),
+    ([(1, 3, 0), (1, 0, 12)], 3, 12, 'unmatched'),
+    ([(1, 3, 0), (1, 0, 12), (1, 2, 7)], 5, 19, 'unmatched'),
+    ([(1, 3, 0), (1, 2, 7)], 5, 7, 'unmatched'),
+    ([(1, 0, 12), (1, 2, 7)], 2, 19, 'unmatched'),
+    ([(1, -1, 2), (1, 2, 7)], 1, 9, 'unmatched'),
+    ([(1, 0, 0), (1, 2, 7)], 2, 7, 'complete'),
+    ([(1, 3, 0), (1, 0, 12), (1, None, None)], 3, 12, 'partial'),
     ([(1, 0, 0)], 0, 0, 'complete'),
     ([(1, 0, None)], 0, None, 'quantity_only'),
     ([(1, 4, 2500), (1, 6, None)], 10, 2500, 'partial'),
@@ -124,6 +133,8 @@ def test_same_or_different_source_lines(mw, route, rows, q, v, coverage):
     ([(None, None, None)], None, None, 'blank', 'unknown'),
     ([(2, None, None), (None, None, None)], None, None, 'blank', 'mixed'),
     ([(2, 0, 0)], 0, 0, 'complete', 'no'),
+    ([(2, 0, 3)], 0, 3, 'unmatched', 'no'),
+    ([(2, 2, 0), (1, 0, 3)], 2, 3, 'unmatched', 'mixed'),
     ([(2, 0, None)], 0, None, 'quantity_only', 'no'),
     ([(2, None, 8)], None, 8, 'value_only', 'no'),
     ([(1, 0, None), (1, None, 0)], 0, 0, 'disjoint', 'yes'),
@@ -188,6 +199,11 @@ def test_other_unit_placement_and_farm_records_round_trip(mw):
 @pytest.mark.parametrize('gate,rows,eligible', [
     ('yes', [(1, 106)], True),
     ('yes', [(1, 106), (1, 106)], True),
+    ('yes', [(1, 106), (0, 0)], True),
+    ('yes', [(1, 0), (0, 106)], False),
+    ('yes', [(1, 0), (0, 106), (1, 106)], False),
+    ('yes', [(1, 0), (1, 212)], False),
+    ('yes', [(0, 6), (1, 100)], False),
     ('no', [(1, 106)], False),
     ('unknown', [(1, 106)], False),
     (None, [(1, 106)], False),
@@ -250,7 +266,7 @@ def test_absent_gate_and_mixed_answers_never_license_a_price(mw):
 
 
 @pytest.mark.parametrize('stated', ['partial', 'disjoint', 'blank', 'quantity_only', 'value_only',
-                                    'unrecognized'])
+                                    'unmatched', 'unrecognized'])
 def test_summary_without_line_counts_cannot_be_relabelled_complete(mw, stated):
     piece = _sale([('alpha', CROP, UNIT, S, 4, 15)]).assign(Sale_gate='yes')
     with pytest.raises(ValueError, match='line counts'):
@@ -272,6 +288,117 @@ def test_grouped_evidence_must_be_intact_and_can_travel_with_direct_input(mw):
             _assemble(mw, [stripped])
 
 
+@pytest.mark.parametrize('field', ['Quantity_sold', 'Value_sold'])
+@pytest.mark.parametrize('invalid', [True, np.bool_(False), pd.Timestamp('2000-01-02'),
+                                     pd.Timedelta(days=1), 2 + 1j, 'bad-answer', np.inf])
+def test_invalid_amounts_cannot_supply_a_price_or_inferred_zeros(mw, field, invalid):
+    source = 'amount' if field == 'Quantity_sold' else 'cash'
+    for gate, q, v in [(1, 1., 2.), (2, None, None)]:
+        lines = _lines([(gate, q, v)])
+        lines[source] = invalid
+        with pytest.raises(ValueError, match='^Malawi sale amounts require finite numbers') as err:
+            _block(mw, lines)
+        assert err.value.__cause__ is None and err.value.__context__ is None
+        direct = _sale([('alpha', CROP, UNIT, S, q, v)]).assign(
+            Sale_gate='yes' if gate == 1 else 'no')
+        grouped = _block(mw, _lines([(gate, q, v)]))
+        for piece in (direct, grouped):
+            piece[field] = invalid
+            with pytest.raises(ValueError, match='^Malawi sale amounts require finite numbers'):
+                _assemble(mw, [piece])
+            priced = piece.assign(Sale_gate='yes', Sale_coverage='complete')
+            assert np.isnan(mw._sale_log_price(priced)).all()
+
+
+@pytest.mark.parametrize('field', ['Quantity_sold', 'Value_sold'])
+@pytest.mark.parametrize('dtype', ['float64', 'int64'])
+def test_boolean_piece_cannot_be_promoted_when_combined(mw, field, dtype):
+    good = _sale([('alpha', CROP, UNIT, S, 1, 4)]).assign(Sale_gate='yes').astype({field: dtype})
+    bad = good.assign(**{field: True})
+    with pytest.raises(ValueError, match='^Malawi sale amounts require finite numbers'):
+        _assemble(mw, [good, bad])
+
+
+@pytest.mark.parametrize('gate', [True, np.bool_(True), 1+0j, pd.Timestamp('2000-01-02')])
+def test_non_numeric_yes_lookalikes_are_unknown(mw, gate):
+    lines = _lines([(gate, 1, 4)])
+    group = _block(mw, lines)
+    _answers(group.iloc[0], 1, 4, 'complete', 'unknown')
+    assert np.isnan(mw._sale_log_price(group)).all()
+
+
+def test_decimal_amounts_sum_numerically_in_module_and_direct_inputs(mw):
+    lines = _lines([(1, '1.25', Decimal('0.50')), (1, '2.5', Decimal('1.00'))])
+    piece = _sale([('alpha', CROP, UNIT, S, 0, 0)] * 2).assign(
+        Sale_gate='yes', Quantity_sold=lines.amount, Value_sold=lines.cash)
+    for pieces in ([_block(mw, lines)], [piece], [_block(mw, lines.iloc[:1]), piece.iloc[1:]]):
+        out = _assemble(mw, pieces)
+        _answers(out.iloc[0], 3.75, 1.5, 'complete', 'yes')
+        assert out.attrs['sale_basis_ladder']['reference']['sales'] == 1
+
+
+def test_presummed_piece_cannot_contribute_a_false_positive_match(mw):
+    cross = _block(mw, _lines([(1, 3, 0), (1, 0, 12)]))
+    genuine = _block(mw, _lines([(1, 1, 4)]))
+    direct = _sale([('alpha', CROP, UNIT, S, 1, 4)]).assign(Sale_gate='yes')
+    assert cross['_sale_unmatched'].item() == 2
+    for extra in (genuine, direct):
+        out = _assemble(mw, [cross, extra])
+        _answers(out.iloc[0], 4, 16, 'unmatched', 'yes')
+        assert out.attrs['sale_basis_ladder']['reference']['sales'] == 0
+    for invalid in (cross.drop(columns='_sale_unmatched'), cross.assign(_sale_unmatched=0),
+                    cross.assign(_sale_unmatched=-1), cross.assign(_sale_unmatched=1.5),
+                    cross.assign(Sale_gate='mixed'), cross.assign(_sale_yes=3)):
+        with pytest.raises(ValueError, match='line counts'):
+            _assemble(mw, [invalid, genuine])
+
+
+@pytest.mark.parametrize('joint', [False, True])
+def test_both_public_fits_respect_line_support_after_both_reductions(mw, joint):
+    from tests.test_gh2775_metrology_sale_evidence import _crop as sales, _fit, _line, _report
+
+    groups = {
+        'cross': [(1, 3, 0), (1, 0, 12)],
+        'partial match': [(1, 3, 0), (1, 0, 12), (1, 1, 4)],
+        'mixed': [(1, 3, 12), (2, 0, 0)],
+        'control': [(1, 3, 12), (1, 0, 0)],
+    }
+    reports, held = [], []
+    for name, rows in groups.items():
+        for route in ('module', 'split'):
+            table = _assemble(mw, _pieces(mw, rows, route)).iloc[0]
+            key = f'{name} {route}'
+            reports.append(_line(key, table.Quantity_sold, table.Value_sold,
+                                 table.Sale_gate, table.Sale_coverage))
+            if route == 'split':
+                held.append(key)
+    fit = _fit(sales(*reports), joint, held=held, override=True, validate=True)
+    rows = _report(fit).reset_index().set_index('i')
+    assert len(rows) == len(reports)
+    assert rows.index[rows.evaluation.eq('in_fit')].tolist() == ['control module']
+    assert rows.index[rows.evaluation.eq('held_out')].tolist() == ['control split']
+    assert rows.index[rows.check_ratio.notna()].tolist() == ['control split']
+
+
+@pytest.mark.parametrize('module', ['i', 'q'])
+@pytest.mark.parametrize('field,invalid', [
+    ('01', True), ('01', 'invented-answer'), ('02a', 'invented-answer'),
+    ('03', 'invented-answer'), ('02a', True), ('03', pd.Timestamp('2024-01-01')),
+])
+def test_modern_prefilters_refuse_invalid_sale_answers_privately(modern_crop, module, field, invalid):
+    files, _, build = modern_crop
+    _with_perennials(files)
+    frame = files[XS + f'ag_mod_{module}.dta']
+    column = f'ag_{module}{field}'
+    frame[column] = frame[column].astype(object)
+    frame.loc[0, column] = invalid
+    message = 'without Sale Yes' if field == '01' else '^Malawi sale amounts require finite numbers'
+    with pytest.raises(ValueError, match=message) as err:
+        build()
+    assert 'invented-answer' not in str(err.value)
+    assert err.value.__cause__ is None and err.value.__context__ is None
+
+
 def test_modern_rainy_and_perennial_reports_keep_both_indicators(modern_crop):
     files, _, build = modern_crop
     _with_perennials(files)
@@ -283,6 +410,7 @@ def test_modern_rainy_and_perennial_reports_keep_both_indicators(modern_crop):
     coverage = pd.Series('complete', index=rows.index, dtype='string')
     coverage.loc[q.isna()] = 'value_only'
     coverage.loc[v.isna()] = 'quantity_only'
+    coverage.loc[sold & q.notna() & v.notna() & (q.le(0) | v.le(0))] = 'unmatched'
     pd.testing.assert_series_equal(
         rows.Sale_coverage, coverage.where(sold), check_names=False)
     assert sold[rows.plot_id.eq('Farm-level')].any()

@@ -732,7 +732,10 @@ in `manifest["options"]["incomplete_keys"]`.
 Keep `Sale_gate` and `Sale_coverage` on Malawi's crop table. A sale with
 a missing quantity or receipt still appears in the report if the other
 amount is positive and the key is complete. Even two positive totals
-can come from different lines. Both the sale-only and joint fits require
+can come from different lines. For example, a quantity beside a zero
+receipt and a receipt beside a zero quantity give `unmatched` coverage.
+Each `complete` line records a positive pair or two zeros.
+Both the sale-only and joint fits require
 positive amounts, `Sale_gate="yes"` and `Sale_coverage="complete"` before
 using a Malawi sale for training or a validation ratio. The same check
 applies to another provider that supplies either diagnostic on any row.

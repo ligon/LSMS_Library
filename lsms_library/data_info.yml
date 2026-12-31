@@ -3059,14 +3059,17 @@ Columns:
       type: str
       optional: true
       note: >-
-        Malawi sale amounts before summing (GH #2775). `complete` means both
-        amounts were recorded on every contributing line, including recorded
-        zeros. `partial` has both complete and incomplete lines. `disjoint`
-        has both totals but no complete line. `quantity_only`, `value_only`
-        and `blank` identify the remaining patterns. NA means no matched
-        report or a provider without this field. Only unanimous `no` with
+        Malawi sale amounts before summing (GH #2775). `complete` means
+        every line records two positive amounts or two zeros. `unmatched`
+        means every line records both amounts but at least one fails that
+        test, such as a positive quantity with zero receipt. `partial`
+        has a line recording both amounts and a line missing at least one.
+        `disjoint` has both totals but no line recording both.
+        `quantity_only`, `value_only` and `blank` identify the remaining
+        patterns. NA means no matched report or a provider without this
+        field. Only unanimous `no` with
         `blank` supplies two inferred zeros. A Malawi sale price requires
-        `Sale_gate=yes`, `Sale_coverage=complete` and positive totals.
+        `Sale_gate=yes`, `Sale_coverage=complete` and positive finite totals.
     Value_harvested:
       optional: true
       additive: true

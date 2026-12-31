@@ -497,9 +497,11 @@ Data Scheme:
     Quantity_sold: float
     Value_sold: float
     # Both markers are NA without an attached I/Q report. Gate answers
-    # are yes, no, unknown or mixed. Coverage means complete, partial,
+    # are yes, no, unknown or mixed. Coverage means complete, unmatched, partial,
     # disjoint, quantity_only, value_only or blank across the native lines.
-    # A price requires yes, complete and two positive totals.
+    # Each complete line records a positive pair or two zeros. A fully
+    # recorded group with any other pair is unmatched. A price requires
+    # yes, complete and two positive totals.
     Sale_gate:
       type: str
       optional: true

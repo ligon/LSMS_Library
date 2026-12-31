@@ -10575,13 +10575,25 @@ groups still create no row. Both the #1457 placement on the sole harvest
 in another unit and the Farm-level fallback require a positive quantity
 or receipt.
 
+The earlier audit’s “every positive sale that wave is a =Farm-level=
+row” applies to the rainy I sales in 2024–25. Under #1724 a positive
+perennial Q report can attach to a compatible same-unit P harvest
+through the unknown-condition wildcard. P’s fresh/dry answer describes
+the harvest. The two sales modules still exclude the repeated panel
+copy of a shared interview.
+
 Two columns travel with the sale through each placement.
 - =Sale_gate= is =yes=, =no= or =unknown= when all lines agree.
   A blank or unrecognized answer counts as unknown. Other combinations
   are =mixed=.
-- =Sale_coverage= is =complete= if every line records both amounts.
-  =partial= means at least one pair and at least one incomplete line.
-  =disjoint= means both totals have evidence but have no paired line.
+- =Sale_coverage= is =complete= if each line records two positive
+  amounts or two zeros. If every line records both amounts but any
+  line fails that test, coverage is =unmatched=. For example, a
+  positive quantity beside a zero receipt cannot match a receipt on
+  a second line, even when a third line supplies a genuine pair.
+  =partial= means at least one line records both amounts and at least
+  one line lacks an amount. =disjoint= means both totals have evidence
+  but no line records both amounts.
   =quantity_only= or =value_only= means only that side has any answers.
   =blank= means neither side has an answer.
 
@@ -10593,19 +10605,22 @@ both fields stay missing. An attached blank report still owns its
 slot and cannot be displaced by a second sale in a different unit.
 
 Use the recorded receipt for cash totals even when the quantity is
-unknown. A unit price requires =yes=, =complete= and positive totals
-on both sides. This applies equally to agreeing reference sales and
+unknown. Keep the quantities and receipts on =unmatched= reports.
+The two sums carry counts of matched and unmatched lines. A unit
+price requires =yes=, =complete= and positive finite totals on both
+sides. This applies equally to agreeing reference sales and
 to sales whose basis might be resolved by price. Existing attachment
 and refusal keys still describe placement. The legacy
 =zero_quantity= tally includes missing quantities. It is not a
 count of households answering No.
 
 Across all 16 I/Q inputs the existing admission rules retain 124,365
-lines in 124,004 groups. Comparing both reductions finds no released
-positive pair with unmatched line support. The partial and disjoint
-cases are tested on invented lines. Applying the price rule changes
-the pool of agreeing sales in the earlier waves without changing any
-released placement or price-based decision.
+lines in 124,004 groups. The original comparison checked whether both
+amounts were recorded. It found a change in the pool of agreeing
+sales in the earlier waves and no change in released placement or
+price-based decisions. Checking presence alone does not check signs.
+The tests use invented lines to distinguish positive amounts paired
+with zeros, partial coverage and disjoint coverage.
 
 * 2026-12-23 -- the food scripts drop empty food lines first (GH #2398, PR #2402)
 
