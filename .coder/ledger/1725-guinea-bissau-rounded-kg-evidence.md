@@ -37,7 +37,7 @@ moving **0** cache hashes and modifying no existing library/country files.
 | `transformations.food_kg_factors` | `lsms_library/transformations.py:2827` | Per-row kg-per-unit ladder (`survey_kg` > `metric` > `item_unit` > `item_unit_tight` > `item_unit_nonpurchase` > `unit` > `unit_nonpurchase` > `none`) pooling priced purchases across waves (`serve_waves=` for GH `#1487`) | yes (`tests/test_gh2033_mass_references.py`, etc.) | reuse (unchanged; wrapped in read-only audit prototype) |
 | `transformations._purchase_evidence` / `_nonpurchase_evidence` | `lsms_library/transformations.py:2740` / `2777` | Blanks `Expenditure` on non-purchase (or purchase) rows before calling `_pooled_kg_rungs`, preserving row positions so every row is still served a factor | yes | reuse (pattern for evidence-blanking counterfactual) |
 | `transformations._apply_kg_conversion` | `lsms_library/transformations.py:3566` | Positionally applies a per-row `kg_per_unit` Series to produce `Quantity_kg` (preserving `survey_kg` where present) | yes | reuse |
-| `transformations.food_quantities_from_acquired` / `food_prices_from_acquired` | `lsms_library/transformations.py:5407` / `5560` | Canonical derived `food_quantities(units='kgs')` (carry rule for `none`) and `food_prices(units='kgvalue')` (`Expenditure / Quantity_kg`, median over non-canonical recall levels) | yes | reuse |
+| `transformations.food_quantities_from_acquired` / `food_prices_from_acquired` | `lsms_library/transformations.py:5407` / `5560` | Canonical derived `food_quantities(units='kgs')` (carry rule for `none`) and `food_prices(units='kgvalue')` (`Expenditure / Quantity_kg`, median over non-canonical recall levels) | yes | synthetic comparison |
 | `transformations.PURCHASE_GAP_DONOR_CLASSES` / `_purchase_gap_donors` | `lsms_library/transformations.py:3689` / `4857` | Classifies `food_acquired` `Derivation` keys for purchase-gap valuation and `Metrology.capeau_dercon` (`MULTI_SEP = '+'` splitting); currently classifies `s07b-quantities-rounded-to-even` as `'own-evidence'` | yes (`tests/test_purchase_gap_valuation.py`) | cite (contrasting precedent) |
 | `derivations.MULTI_SEP` / `parse_key` / `union_keys` | `lsms_library/derivations.py:137` / `164` / `191` | Canonical `'+'`-separated multi-key `Derivation` column contract | yes (`tests/test_derivations.py`) | reuse (plus defensive splitting on `|`, `;`, `,` in prototype) |
 | `Guinea-Bissau/2021-22/_/mapping.py:food_acquired` | `lsms_library/countries/Guinea-Bissau/2021-22/_/mapping.py:422` | Stamps `KEY_ROUNDED` (`s07b-quantities-rounded-to-even`) and `KEY_ZERO_WITHHELD` (`s07bq03a-rounded-to-zero-withheld`) on `2021-22` rows | yes (`tests/test_gnb_2021_wave.py`) | read-only reference |
@@ -88,11 +88,11 @@ moving **0** cache hashes and modifying no existing library/country files.
   (and any `Quantity_kg` in the evidence frame, while preserving `df`'s own
   `Quantity_kg` for `survey_kg`) on rows carrying `s07b-quantities-rounded-to-even`
   must reproduce `food_kg_factors(fa_2018_19)` on `2018-19` rows across all 13
-  output columns and `attrs`. Subtle edge case handled in the prototype: if an
+  output columns. The attributes describe different evidence pools. If an
   excluded wave introduced a sized unit sibling (e.g. `Foo (Pequeno)`) that
   never occurred in the clean wave, simply blanking `Expenditure` would still
-  trigger `_size_pooled_frame` on bare `Foo` unless evidence exclusion is
-  careful; on `Guinea-Bissau` `2018-19`, parity holds bit-for-bit (`0` diffs
+  trigger `_size_pooled_frame` on bare `Foo`. No general guarantee is made.
+  On `Guinea-Bissau` `2018-19`, the column comparison passes at the tested tolerances (`0` diffs
   across all `126,925` rows and all 13 columns, `kg_size_pooled` identical at
   `28,892` rows on `['Pacotinho', 'Unidade']`).
 - **Non-purchase evidence exclusion**: `exclude_derivation_keys` also excludes
@@ -107,9 +107,21 @@ moving **0** cache hashes and modifying no existing library/country files.
 | quantity | decision (reuse / extend / new) | reason |
 |----------|--------------------------------|--------|
 | Per-row baseline kg factors | reuse `transformations.food_kg_factors` | Single authoritative implementation of the 8-rung ladder |
-| Derived `food_quantities` / `food_prices` aggregation | reuse `transformations._apply_kg_conversion`, `food_quantities_from_acquired`, `food_prices_from_acquired` | Guarantees exact carry-rule, median-price, and drop-ledger semantics |
+| Derived `food_quantities` / `food_prices` aggregation | reuse `transformations._apply_kg_conversion`, group quantities and prices locally | Pass the counterfactual factors positionally. Compare values and columns to canonical transforms on synthetic data. Attribute and drop-ledger parity are outside that comparison |
 | Evidence-filtered `food_kg_factors` prototype (`exclude_derivation_keys`, Option A / Option B) | new (read-only wrapper in `_guinea_bissau_rounded_kg_evidence_audit.py`) | Editing `transformations.py` directly is forbidden pre-ruling (moves 75+ hashes across GhanaLSS/Uganda/Ethiopia) |
 | Held-data loader | reuse `Country('Guinea-Bissau')` | Sanctioned API; reads `unit_kg` and `no_kg` directly from `Country` |
+
+### Review correction, 2026-12-31
+
+The diagnostic restores direct survey kilograms and optionally withholds
+inferred weights after fitting. Recount final sources, item-wave spread and
+size pooling whenever the selected source changes. Retain the original
+estimator diagnostics under `kg_factor_before_serving_policy` in that case.
+Those include fallback and refusal counters that require internal fit masks.
+Reuse the ladder constants, factor validation and spread threshold. The
+diagnostic and its tests are the only callers found in the repository.
+The production transformation, its cache fingerprint and served data stay
+unchanged. Check the parent and subprocess hashes under the #1966 fixture.
 
 ## §6 Open questions for the human
 
