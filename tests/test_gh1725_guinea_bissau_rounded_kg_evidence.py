@@ -1,4 +1,4 @@
-"""GH #1725 pre-ruling counterfactual tests for Guinea-Bissau 2021-22 rounded-key rows.
+"""GH #1725 counterfactual tests for Guinea-Bissau 2021-22 rounded-key rows.
 
 Covers:
 1. Offline synthetic unit tests for ``exclude_derivation_keys`` under Option A
@@ -143,6 +143,38 @@ class TestDerivationTokenParsing:
 
 
 class TestSyntheticCounterfactuals:
+    def test_historical_fit_alone_omits_the_exact_rounded_token(self, monkeypatch):
+        df = _synthetic_two_wave_food()
+        key = ROUNDED_DERIVATION_KEY
+        other = _SEVEN_DAY_KEY
+        marker = ZERO_WITHHELD_DERIVATION_KEY
+        codes = [key, f"{key} +{other}", key + "-suffix", marker, pd.NA,
+                 f"{other}+{key}+{marker}"]
+        df.iloc[:len(codes), df.columns.get_loc("Derivation")] = codes
+        df["Derivation"] = df["Derivation"].astype("category")
+        original = df.copy(deep=True)
+        fit = T.food_kg_factors
+        seen = []
+
+        def record(evidence, **kwargs):
+            seen.append(evidence.copy(deep=True))
+            return fit(evidence, **kwargs)
+
+        monkeypatch.setattr(T, "food_kg_factors", record)
+        for policy in ("baseline", "option_a", "option_b"):
+            food_kg_factors_excluding_derivation_keys(
+                df, policy=policy, exclude_derivation_keys=key
+            )
+            pd.testing.assert_frame_equal(df, original)
+        historical, borrow, withhold = seen
+        assert historical["Derivation"].iloc[:6].fillna("-").tolist() == [
+            "-", other, key + "-suffix", marker, "-", f"{other}+{marker}",
+        ]
+        pd.testing.assert_frame_equal(historical.drop(columns="Derivation"),
+                                      original.drop(columns="Derivation"))
+        for frame in (borrow, withhold):
+            pd.testing.assert_series_equal(frame["Derivation"], original["Derivation"])
+
     def test_exclude_derivation_keys_restores_exact_wave1_factors_under_both_options(self):
         df = _synthetic_two_wave_food()
         w1 = df.xs("2018-19", level="t", drop_level=False)

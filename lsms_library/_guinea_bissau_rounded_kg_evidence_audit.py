@@ -2,7 +2,7 @@
 rounded-key rows out of ``food_kg_factors`` estimation evidence.
 
 Runtime builders do not import this diagnostic. It uses the production
-factor ladder in memory and leaves the serving decision open.
+factor ladder in memory. Option A is the approved serving policy.
 
 Background (GH #1725, #1697, #1487, #1509)
 ------------------------------------------
@@ -13,9 +13,9 @@ Background (GH #1725, #1697, #1487, #1509)
   zero (served with ``Quantity = NA`` and ``Expenditure = NA``).
 - Because :func:`lsms_library.transformations.food_kg_factors` pools priced
   purchase rows across all waves of a country (GH #1487, #1509), the rounded
-  ``2021-22`` rows enter the price-ratio evidence pool and alter ``2018-19``'s
+  ``2021-22`` rows entered the historical price-ratio pool and altered ``2018-19``'s
   inferred ``kg_per_unit`` factors at read time.
-- The maintainer's decision on serving 2021-22 is open. The baseline
+- The maintainer chose earlier-wave estimates with provenance. The baseline
   pools both waves. Both alternatives mask rounded reports before the
   purchase and nonpurchase estimators. The labels remain in the frame
   and can still trigger size pooling.
@@ -65,7 +65,7 @@ ZERO_WITHHELD_DERIVATION_KEY = (
     "Guinea-Bissau::food_acquired::s07bq03a-rounded-to-zero-withheld"
 )
 
-#: Serving policies compared in this pre-ruling counterfactual audit.
+#: Serving policies compared in this counterfactual audit.
 SERVE_POLICIES = ("baseline", "option_a", "option_b")
 
 #: Price-inferred kg factor rungs (all rungs below ``survey_kg`` and ``metric``).
@@ -200,6 +200,27 @@ def _recount_served_factors(out: pd.DataFrame, source: np.ndarray) -> None:
     }
 
 
+def _historical_fit_input(df: pd.DataFrame) -> pd.DataFrame:
+    """Reproduce the pre-#1725 pool without changing the serving frame.
+
+    Only this counterfactual fit omits the exact registered marker. Other
+    derivations, including metric copies, still constrain the estimator.
+    """
+    if "Derivation" not in df:
+        return df
+
+    def omit_marker(value):
+        if not isinstance(value, str):
+            return value
+        parts = value.split(MULTI_SEP)
+        keep = [part for part in parts if part.strip() != ROUNDED_DERIVATION_KEY]
+        if len(keep) == len(parts):
+            return value
+        return MULTI_SEP.join(keep) or pd.NA
+
+    return df.assign(Derivation=df["Derivation"].astype(object).map(omit_marker))
+
+
 def food_kg_factors_excluding_derivation_keys(
     df: pd.DataFrame,
     *,
@@ -226,7 +247,8 @@ def food_kg_factors_excluding_derivation_keys(
         ``policy`` in ``{'option_a', 'option_b'}``. Ignored under
         ``policy == 'baseline'``.
     policy : {'baseline', 'option_a', 'option_b'}, default 'option_a'
-        - ``'baseline'``: delegates directly to :func:`transformations.food_kg_factors`.
+        - ``'baseline'``: replays the historical pooled fit on a copy without
+          the rounded-quantity marker. No released value changes.
         - ``'option_a'``: blanks ``Expenditure`` (and ``Quantity_kg`` in the
           evidence copy) on flagged rows so they do not vote in price-ratio
           estimation, while still serving clean donor factors to every row.
@@ -284,7 +306,7 @@ def food_kg_factors_excluding_derivation_keys(
     # Blank Expenditure (and Quantity_kg if present) on flagged rows in an
     # evidence-only copy, following the same row-preserving masking pattern as
     # transformations._purchase_evidence (ledger #1725, §2/§4).
-    evidence = df
+    evidence = _historical_fit_input(df) if policy == "baseline" else df
     if excluded_mask.any():
         evidence = df.copy()
         for col in ("Expenditure", "Quantity_kg"):
