@@ -96,3 +96,19 @@ step on the original frames. Its application is separately checked under
 #2485. The #1737 script test uses an invented all-zero decision vector.
 Held checks were scoped to Senegal. The earlier nine-release comparison
 was outside this verification.
+
+### Follow-up after the combined review
+
+The review identified a cache dependency in the price calculation.
+The classifier and purchase flag share the per-input median. The build
+registry follows names loaded by executable code. A constant used only
+in a default argument escapes this search. Read the existing observation
+minimum in the median calculation, retain the explicit override and
+test the wave and country keys with the minimum changed in memory.
+
+The area denominator predates the public area screen. Keep the
+approved calculation and name the difference. An input-level lookup
+returns the selected evidence. Replaying its price comparison needs
+all eligible purchases in the wave. Use the #2810 guard for Python
+logging as well as exception protection. Retain the wave checks for
+NullReadWarning. #2804 and #2816 precede this combined review.
