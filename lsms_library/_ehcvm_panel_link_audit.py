@@ -73,8 +73,8 @@ _PROJECTIONS = {
 }
 #: Togo's corrections to the weights flag by name (maintainer, 2026-12-31, GH #2748),
 #: written out here apart from the crosswalk's own list so that the two check each other.
-_TOGO_RELINKED = {(48, 8): (48, 11)}
-_TOGO_UNLINKED = {(470, 3)}
+_TOGO_RELINKED = {(48, 8): (48, 11), (76, 15): (76, 5), (377, 1): (377, 3), (470, 3): (470, 7)}
+_TOGO_UNLINKED = {(470, 7)}
 _TOGO_LINKED = {
     (24, 5), (32, 8), (44, 2), (50, 1), (55, 2), (55, 6), (91, 1), (95, 3),
     (147, 6), (152, 5), (178, 8), (324, 1), (326, 2), (392, 6), (405, 10), (414, 2),
@@ -85,7 +85,7 @@ _REFERENCES = {
     "Mali": "681ee2619fb1596ff5c95f9168d4df77fd0bbfca046af72dfa3724454abdc198",
     "Niger": "4d4afdf3f60d72889bc5f21301c86eb642e4055b663a6bfa0029b9943f921848",
     "Senegal": "592eed76773fc18e60fe2edf3a98e94182dd32886ef9e5f9d330a5320fc7e971",
-    "Togo": "7fe08517f41ffaa8757be4a18374ff3ecb456b865380fdb29266d4eaa254054c",
+    "Togo": "6075b7c787b0b8c299ecf31e06bb5bcb1d89481f5ad93d104b2eb4b071d91235",
 }
 
 
@@ -1111,7 +1111,7 @@ def _benchmark(load, register) -> dict[str, Any]:
         counts["n_unlinked"] = len(data.late) - len(reference)
         totals.update(counts)
         # Give the disagreements and the selections without a registered
-        # link by country. Togo has 18 of the latter's 20 (GH #2748).
+        # link by country. Togo has 16 of the latter's 18 (GH #2748).
         countries[country] = {name: counts[name] for name in (
             "n_households_2021", "n_registered", "n_unlinked", "n_candidates",
             "n_evaluated", "n_comparisons", "n_selected_registered",

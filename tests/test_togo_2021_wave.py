@@ -1,6 +1,6 @@
 """GH #1697: Togo 2021-22 (EHCVM-2, WB 6279) is wired, under ids of its own.
 
-Since GH #2748 the 4,067 linked panel households (``ehcvm_ponderations.panel == 1``
+Since GH #2748 the 4,069 linked panel households (``ehcvm_ponderations.panel == 1``
 with a recurring 2018 key) are served under their bare 2018 id: the oracle's ``_i``
 applies the link's rule, read from the raw cover and weights files (``_linked``).
 
@@ -40,20 +40,22 @@ SAME_PEOPLE = {
     (147, 6), (152, 5), (178, 8), (324, 1), (326, 2), (392, 6), (405, 10), (414, 2),
     (415, 2), (416, 8), (435, 6), (446, 5), (470, 4), (477, 9), (501, 8), (539, 6),
 }
+#: Linked by their people to another 2018 number.
+RELINKED = {(48, 8): (48, 11), (76, 15): (76, 5), (377, 1): (377, 3), (470, 3): (470, 7)}
 
 
 @functools.lru_cache(maxsize=1)
 def _linked():
     """{(grappe, menage) in 2021-22: the same in 2018} of the linked households (GH #2748),
     read here from the raw files and not from the committed crosswalk: panel == 1 in
-    ehcvm_ponderations_tgo2021.dta and the same key on the 2018 cover, then the 26
+    ehcvm_ponderations_tgo2021.dta and the same key on the 2018 cover, then the 29
     corrections by name of 2026-12-31."""
     weights = _raw("ehcvm_ponderations_tgo2021.dta", columns=KEYS + ["panel"])
     old = _raw("s00_me_tgo2018.dta", root=OLD_ROOT, columns=KEYS)
     old_keys = set(zip(old.grappe, old.menage))
     flagged = {(int(g), int(m)) for g, m, p in zip(weights["grappe"], weights["menage"], weights["panel"])
                if p == 1 and (g, m) in old_keys}
-    return {key: key for key in (flagged - {(470, 3)}) | SAME_PEOPLE} | {(48, 8): (48, 11)}
+    return {key: key for key in (flagged - {(470, 7)}) | SAME_PEOPLE} | RELINKED
 
 
 def _i(grappe, menage):
@@ -323,9 +325,9 @@ class TestDeclared:
 @pytest.mark.requires_s3
 class TestServed:
     def test_only_linked_households_share_their_2018_id(self):
-        """GH #2748: exactly the 4,067 linked households (ehcvm_ponderations.panel == 1
-        with a 2018 key, corrected by name) are served under their bare 2018 id; the 2,395
-        unlinked households, 1,373 recurring keys with panel == 2 included, keep this
+        """GH #2748: exactly the 4,069 linked households (ehcvm_ponderations.panel == 1
+        with a 2018 key, corrected by name) are served under their bare 2018 id; the 2,393
+        unlinked households, 1,372 recurring keys with panel == 2 included, keep this
         wave's E2_ prefix and meet no 2018 id."""
         served = set(_served("sample").index.get_level_values("i"))
         assert len(served) == 6462
@@ -333,7 +335,7 @@ class TestServed:
         bare = {f"{int(g)}0{int(m):02d}" for g, m in zip(c18["grappe"], c18["menage"])}
         linked = {f"{g}0{m:02d}" for g, m in _linked().values()}
         unlinked = served - linked
-        assert (len(linked), len(unlinked)) == (4067, 2395)
+        assert (len(linked), len(unlinked)) == (4069, 2393)
         assert served & bare == linked
         assert not [i for i in unlinked if not i.startswith(PREFIX)]
         assert not [i for i in linked if i.startswith(PREFIX)]
@@ -341,10 +343,10 @@ class TestServed:
         non_panel = {
             f"{int(g)}0{int(m):02d}"
             for g, m, p in zip(weights["grappe"], weights["menage"], weights["panel"])
-            if int(p) != 1 and (int(g), int(m)) not in SAME_PEOPLE
+            if int(p) != 1 and (int(g), int(m)) not in SAME_PEOPLE | RELINKED.keys()
         }
         recurring_non_panel = non_panel & bare
-        assert len(recurring_non_panel) == 1373
+        assert len(recurring_non_panel) == 1372
         # Only 48-8, which is linked to 2018's 48-11, is served under another
         # household's 2021-22 number. The raw 48-11 is E2_48011.
         assert recurring_non_panel & served == {"48011"}
@@ -352,7 +354,7 @@ class TestServed:
 
     def test_sample_is_the_cover_and_the_weights(self):
         cover = _raw("s00_me_tgo2021.dta", columns=KEYS + ["s00q01", "s00q04"])
-        weights = _raw("ehcvm_ponderations_tgo2021.dta", columns=KEYS + ["poids"])
+        weights = _raw("ehcvm_ponderations_tgo2021.dta", columns=KEYS + ["poids", "panel"])
         s = _served("sample").droplevel("t")
         assert s.index.is_unique
         assert len(s) == len(cover) == len(weights) == 6462
@@ -369,16 +371,18 @@ class TestServed:
         raw = pd.Series(weights["poids"].to_numpy() / weights["poids"].mean(), index=_ids(weights))
         pd.testing.assert_series_equal(s["weight"].astype(float).sort_index(),
                                        raw.sort_index(), check_names=False)
-        # The proxy is normalized over the links only. Check coverage before lookup.
-        linked = [f"{g}0{m:02d}" for g, m in _linked().values()]
-        assert len(linked) == 4067
-        assert set(linked) <= set(s.index)
-        on = raw.loc[linked] / raw.loc[linked].mean()
-        pd.testing.assert_series_equal(s.loc[linked, "panel_weight"].astype(float).sort_index(),
-                                       on.sort_index(), check_names=False)
-        unlinked = s.drop(index=linked)
-        assert len(unlinked) == 2395
-        assert unlinked["panel_weight"].isna().all()
+        # The proxy is on, and normalized over, the links that the weights file calls panel.
+        linked = {f"{g}0{m:02d}" for g, m in _linked().values()}
+        assert len(linked) == 4069 and linked <= set(s.index)
+        panel = pd.Series(weights["panel"].to_numpy(), index=_ids(weights))
+        on = raw[raw.index.isin(linked) & panel.eq(1)]
+        assert len(on) == 4043
+        pd.testing.assert_series_equal(s.loc[on.index, "panel_weight"].astype(float).sort_index(),
+                                       (on / on.mean()).sort_index(), check_names=False)
+        without = s.drop(index=on.index)
+        assert without["panel_weight"].isna().all()
+        # The 26 linked against that flag have none. 48-8 and 470-3 have theirs.
+        assert linked & set(without.index) == {_i(*k) for k in SAME_PEOPLE | {(76, 15), (377, 1)}}
 
     def test_the_registered_inputs_rederive_the_served_strata(self):
         key = "Togo::sample::region-milieu-stratum"

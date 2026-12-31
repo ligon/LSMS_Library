@@ -638,8 +638,8 @@ Togo::plot_inputs::organic-total-98-unknown:
 
 # Panel crosswalk disclosures (GH #2748).  Togo's 2021-22 -> 2018 crosswalk
 # (_/panel_ids.py) links on ehcvm_ponderations_tgo2021.dta `panel == 1` and
-# recurring 2018 `(grappe, menage)` (4,044 links), and corrects 26 households by
-# name (4,067 links).  The two entries below
+# recurring 2018 `(grappe, menage)` (4,044 links), and corrects 29 households by
+# name (4,069 links).  The two entries below
 # disclose the two recurring-key cells where `s00_me_tgo2021.dta` `PanelHH`
 # disagrees with `ehcvm_ponderations.panel` (`rows: 0`, mirroring Benin's
 # GH #1705 and Senegal's GH #2425 panel_ids registry entries).
@@ -652,8 +652,9 @@ Togo::panel_ids::cover-panel-flag-excluded-by-ponderations:
     ehcvm_ponderations_tgo2021.dta flags it panel == 1 and that key exists in
     2018/Data1/s00_me_tgo2018.dta (4,044 links).  431 recurring-key households
     flagged PanelHH == 'Ménage panel' on s00_me_tgo2021.dta carry panel == 2 in
-    ehcvm_ponderations_tgo2021.dta.  21 of them are linked by name
-    (Togo::panel_ids::same-people-linked-by-name).  The other 410 are NOT linked: they
+    ehcvm_ponderations_tgo2021.dta.  22 of them are linked by name
+    (Togo::panel_ids::same-people-linked-by-name and ::linked-by-people-not-number).  The
+    other 409 are NOT linked: they
     keep their own E2_ id in every table and carry panel_weight = NA in 2021-22 sample().
   function: lsms_library.countries.Togo._.panel_ids:cover_panel_excluded_by_ponderations
   inputs: lsms_library.countries.Togo._.panel_ids:inputs_cover_panel_excluded_by_ponderations
@@ -700,7 +701,7 @@ Togo::panel_ids::ponderations-panel-linked-against-cover-flag:
     109 recurring-key households flagged PanelHH == 'Ménage non-panel' on
     s00_me_tgo2021.dta carry panel == 1 in ehcvm_ponderations_tgo2021.dta and
     ARE linked to the 2018 household of the same (grappe, menage) under
-    _/panel_ids.py (part of the 4,067 links in panel_ids.json / updated_ids.json).
+    _/panel_ids.py (part of the 4,069 links in panel_ids.json / updated_ids.json).
   function: lsms_library.countries.Togo._.panel_ids:ponderations_panel_against_cover_flag
   inputs: lsms_library.countries.Togo._.panel_ids:inputs_ponderations_panel_against_cover_flag
   raw_variables: [grappe, menage, PanelHH, s00q07d, s00q07e, s00q08, panel, poids]
@@ -726,65 +727,70 @@ Togo::panel_ids::ponderations-panel-linked-against-cover-flag:
   contents: 'Togo/_/CONTENTS.org, "2026-12-30 -- Togo is a panel country (GH #2748)"'
   since: '2026-12-30'
 
-# Corrected by name (maintainer, 2026-12-31, GH #2748): the people decide, not the flag.
+# Corrected by name (maintainer, two rulings of 2026-12-31, GH #2748): the people decide,
+# not the flag.
 Togo::panel_ids::linked-by-people-not-number:
   waves: ['2021-22']
   rows: 0
   rule: >-
-    2021-22 household 48-8 is linked to 2018's (48, 11), whose people it has, and not to
-    (48, 8).  It is served as 48011.  2021-22's own 48-11 is another family and is served
-    as E2_48011, and no 2021-22 household has the id 48008.  1 household.
+    four 2021-22 households are linked to the 2018 household of ANOTHER number, whose people
+    they have, and served under its id: 48-8 to (48, 11), 76-15 to (76, 5), 377-1 to
+    (377, 3) and 470-3 to (470, 7).  2021-22's own 48-11 and 470-7 are other families and
+    are served as E2_48011 and E2_470007.  76-15 and 377-1 have panel == 2, so they have no
+    panel_weight.  4 households.
   function: lsms_library.countries.Togo._.panel_ids:linked_by_people
   inputs: lsms_library.countries.Togo._.panel_ids:inputs_linked_by_people
   raw_variables: [PanelHH, s00q07d, panel, s01q01, s01q02, s01q03a, s01q03b, s01q03c]
   assumptions:
     - text: >-
-        all four people of 48-8 match one of 2018's (48, 11) on sex and birth year: the
-        head, a woman born 1966, a man born 3/4/1993 (the full date), and women born 2000
-        and 2005.  One, the woman born 2000, also fits 2018's (48, 8).
+        48-8: all four people match one of 2018's (48, 11) on sex and birth year, one on the
+        full date (a man, 3/4/1993).  76-15: all three match (76, 5), two on the full date
+        and one a year off.  377-1: the head and first wife match (377, 3) on the full date
+        and the second wife is a year off.  470-3: two of the three children of (470, 7)
+        match on the full date and the third is a month off; the parents do not match.
       basis: derived-from-data
       evidence: s01_me_tgo2018.dta and s01_me_tgo2021.dta, s01q01 to s01q03c, 2026-12-31.
     - text: >-
-        2021-22's 48-11 is not linked to 2018's (48, 8).  One of its two people, the spouse,
-        has the birth year of the 2018 head, whose recorded date (15 June) is a rounded
-        one.  Nobody else matches, and PanelHH, panel and s00q07d all call the household
-        new.
+        no 2018 household is claimed twice: 2021-22 has no 76-5 or 377-3, 48-11 is outside
+        the panel by every flag, and 470-7 is unlinked by name
+        (Togo::panel_ids::other-people-not-linked).
       basis: derived-from-data
-      evidence: the same files, s00_me_tgo2021.dta and ehcvm_ponderations_tgo2021.dta, 2026-12-31.
+      evidence: s00_me_tgo2021.dta and ehcvm_ponderations_tgo2021.dta, 2026-12-31.
     - text: >-
-        the people decide, not the number, although panel, PanelHH and s00q07f1 / s00q07f2
-        name (48, 8).  By name, not a rule.
+        the people decide, not the number or the survey's flags and pointers.  By name, not
+        a rule.
       basis: modelling-choice
       evidence: maintainer, 2026-12-31 (GH #2748).
   validated_against: >-
     tests/test_gh2748_togo_panel_ids.py recounts the matches from the raw rosters.
-  contents: 'Togo/_/CONTENTS.org, "2026-12-31 -- Twenty-six households by name: the people decide, not the number"'
+  contents: 'Togo/_/CONTENTS.org, "2026-12-31 -- Twenty-nine households by name: the people decide, not the number"'
   since: '2026-12-31'
 
 Togo::panel_ids::other-people-not-linked:
   waves: ['2021-22']
   rows: 0
   rule: >-
-    2021-22 household 470-3 has panel == 1 and is NOT linked to 2018's (470, 3): its people
-    are others.  It is served as E2_470003, with panel_weight NA.  1 household.
+    2021-22 household 470-7 has panel == 1 and is NOT linked to 2018's (470, 7), whose
+    children are in 2021-22's 470-3.  It is served as E2_470007, with panel_weight NA.
+    1 household.
   function: lsms_library.countries.Togo._.panel_ids:other_people
   inputs: lsms_library.countries.Togo._.panel_ids:inputs_other_people
   raw_variables: [PanelHH, s00q07d, panel, s01q01, s01q02, s01q03a, s01q03b, s01q03c]
   assumptions:
     - text: >-
-        nobody in 470-3 has the full birth date of a person of 2018's (470, 3), and the
-        heads are men born 1982 and 1993.  Two children have the full dates of two
-        grandchildren in 2018's (470, 7), to which 2021-22's 470-7 is already linked.
-        s00q07d says that 470-3 was not interviewed in 2018/19.
+        neither adult of 470-7 (born 1972 and 1977) was in 2018's (470, 7).  Its two children
+        share a birth year with two of the 2018 children, on the rounded date 15 June, and
+        those children are in 470-3 (Togo::panel_ids::linked-by-people-not-number).
       basis: derived-from-data
-      evidence: s01_me_tgo2018.dta, s01_me_tgo2021.dta and s00_me_tgo2021.dta, 2026-12-31.
+      evidence: s01_me_tgo2018.dta and s01_me_tgo2021.dta, 2026-12-31.
     - text: >-
-        the people decide, not the flag.  By name, not a rule.
+        the people decide, although panel, PanelHH, s00q07d and s00q07f1 / s00q07f2 all name
+        (470, 7).  By name, not a rule.
       basis: modelling-choice
       evidence: maintainer, 2026-12-31 (GH #2748).
   validated_against: >-
     tests/test_gh2748_togo_panel_ids.py recounts the matches from the raw rosters.
-  contents: 'Togo/_/CONTENTS.org, "2026-12-31 -- Twenty-six households by name: the people decide, not the number"'
+  contents: 'Togo/_/CONTENTS.org, "2026-12-31 -- Twenty-nine households by name: the people decide, not the number"'
   since: '2026-12-31'
 
 Togo::panel_ids::same-people-linked-by-name:
@@ -794,7 +800,8 @@ Togo::panel_ids::same-people-linked-by-name:
     24 2021-22 households with panel == 2 ARE linked to the 2018 household of the same
     (grappe, menage), by name: 24-5, 32-8, 44-2, 50-1, 55-2, 55-6, 91-1, 95-3, 147-6, 152-5,
     178-8, 324-1, 326-2, 392-6, 405-10, 414-2, 415-2, 416-8, 435-6, 446-5, 470-4, 477-9,
-    501-8 and 539-6.  Their 2021-22 panel_weight is poids, as on every linked household.
+    501-8 and 539-6.  Their 2021-22 panel_weight is NA, because the survey does not call
+    them panel households.  Their cross-sectional weight stays.
   function: lsms_library.countries.Togo._.panel_ids:linked_by_name
   inputs: lsms_library.countries.Togo._.panel_ids:inputs_linked_by_name
   raw_variables: [PanelHH, s00q07d, panel, poids, s01q01, s01q02, s01q03a, s01q03b, s01q03c]
@@ -802,8 +809,9 @@ Togo::panel_ids::same-people-linked-by-name:
     - text: >-
         each has two or more people with the sex and the full birth date of a person of the
         2018 household of its number, and nobody with those of a person in another
-        household of the grappe.  63 of their 102 usable dates recur.  The dates 1 and 15
-        January, 15 and 30 June, 1 July and 31 December are left out as often rounded.
+        household of the grappe.  63 of their 102 usable combinations of sex and date (born
+        before 2020, twins counted once) recur.  The dates 1 and 15 January, 15 and 30 June,
+        1 July and 31 December are left out as often rounded.
         8 of the 24 heads have the sex of the 2018 head.
       basis: derived-from-data
       evidence: s01_me_tgo2018.dta and s01_me_tgo2021.dta, s01q01 to s01q03c, 2026-12-31.
@@ -812,15 +820,14 @@ Togo::panel_ids::same-people-linked-by-name:
       basis: modelling-choice
       evidence: maintainer, 2026-12-31 (GH #2748).
     - text: >-
-        poids stands in for a panel weight, as on every linked household.  On these 24 it is
-        the value that the file gives to the grappe's non-panel group.  It averages 393.1,
-        against 249.0 on the 4,044 households with panel == 1.
+        no panel_weight.  The survey ships none, and the proxy is poids, which on these 24 is
+        the value that the file gives to the grappe's non-panel group.  They get NA, as
+        Benin's inferred links do.
       basis: modelling-choice
       evidence: >-
-        ehcvm_ponderations_tgo2021.dta, which ships no panel weight.  The rule that linked
-        households carry poids is the maintainer's of 2026-12-26
-        (.coder/ledger/ehcvm-panel-proxies.md).
+        maintainer, 2026-12-31 (GH #2748, following GH #1738).  poids is in
+        ehcvm_ponderations_tgo2021.dta.
   validated_against: >-
     tests/test_gh2748_togo_panel_ids.py derives the 24 from the raw rosters.
-  contents: 'Togo/_/CONTENTS.org, "2026-12-31 -- Twenty-six households by name: the people decide, not the number"'
+  contents: 'Togo/_/CONTENTS.org, "2026-12-31 -- Twenty-nine households by name: the people decide, not the number"'
   since: '2026-12-31'

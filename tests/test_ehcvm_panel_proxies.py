@@ -42,13 +42,15 @@ def test_original_source_keys_only(country, as_index, crosswalk):
         "i": ["z", "c", "a", "b"], "t": NEW, "strata": ["A", "B", "A", "B"],
         "weight": [7., 5., 2., 4.], "panel_weight": [7., 5., 2., 4.],
     }, index=[3, 1, 4, 2])
+    if country == "Togo":  # its hook also reads the weights file's own flag
+        frame["WeightsPanel"] = 1
     if as_index:
         frame = frame.set_index(["t", "i"])
     original = frame.copy()
     out = sample(frame)
     pd.testing.assert_frame_equal(frame, original)
     pd.testing.assert_frame_equal(out.drop(columns=["panel_weight", "Derivation"]),
-                                  frame.drop(columns="panel_weight"))
+                                  frame.drop(columns=["panel_weight", "WeightsPanel"], errors="ignore"))
     assert out.Derivation.notna().all()
     wanted = frame.panel_weight.where([False, False, True, True])
     pd.testing.assert_series_equal(out.panel_weight, wanted)
@@ -79,7 +81,8 @@ def test_unusable_crosswalk_fails_loudly(text, crosswalk):
 def test_private_map_precedes_the_config_and_rejects_corruption(country, crosswalk, tmp_path):
     old = BASELINES[country]
     sample = crosswalk(country, json.dumps({f"{NEW},a": f"{old},a"}))
-    frame = pd.DataFrame({"i": ["a", "b"], "strata": ["A", "A"], "panel_weight": [2., 3.]})
+    frame = pd.DataFrame({"i": ["a", "b"], "strata": ["A", "A"], "panel_weight": [2., 3.],
+                          **({"WeightsPanel": 1} if country == "Togo" else {})})
     private = tmp_path / "data" / country / "_" / "panel_ids.json"
     private.parent.mkdir(parents=True)
     assert sample(frame).panel_weight.notna().tolist() == [True, False]
@@ -146,6 +149,10 @@ def test_served_proxy_matches_recurrence_even_for_one_wave(country):
     mixed = linked.any() and not linked.all()
     positive = late.weight.notna().all() and late.weight.gt(0).all()
     assert mixed and positive
+    if country == "Togo":  # GH #2748: no proxy on the 26 linked against the survey's flag
+        gen = import_module("lsms_library.countries.Togo._.panel_ids")
+        named = {gen._id_2018(*k) for k in {*gen.LINKED_BY_NAME, (76, 5), (377, 3)}}
+        linked &= ~late.index.get_level_values("i").isin(named)
     expected = late.weight.where(linked)
     expected = expected / expected.mean()
     actual = late.panel_weight

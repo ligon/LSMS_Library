@@ -23,8 +23,8 @@ Data Scheme:
   # The panel crosswalk, 2021-22 -> 2018 (GH #2748).  A COMMITTED SOURCE
   # (_/panel_ids.json, _/updated_ids.json), written by _/panel_ids.py from
   # ehcvm_ponderations_tgo2021.dta (`panel == 1` with a 2018 household, and
-  # 26 households corrected by name) and regenerated only by `make panel-ids`
-  # (design A, GH #894 / #914).  4,067
+  # 29 households corrected by name) and regenerated only by `make panel-ids`
+  # (design A, GH #894 / #914).  4,069
   # households linked; every other 2021-22 household keeps its own E2_ id.
   panel_ids: !make
   cluster_features:

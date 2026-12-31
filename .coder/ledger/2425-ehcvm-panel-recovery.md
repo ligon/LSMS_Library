@@ -217,13 +217,13 @@ country's correct, false and unreferenced selections:
 | Country | Selected with a reference | Correct | False | Without a reference |
 |---|---|---|---|---|
 | Benin | 2,515 | 2,511 | 4 | 1 |
-| Togo | 1,265 | 1,263 | 2 | 18 |
+| Togo | 1,267 | 1,265 | 2 | 16 |
 | Senegal | 3,976 | 3,973 | 3 | 1 |
 | Mali | 1,562 | 1,557 | 5 | 0 |
 | Niger | 2,431 | 2,429 | 2 | 0 |
 
-Togo's row follows the 26 corrections by name of 2026-12-31 (#2748). Before
+Togo's row follows the 29 corrections by name of 2026-12-31 (#2748). Before
 them it was 1,245, 1,241, 4 and 38, and the pooled counts were unchanged. The
-pool is now 11,733 correct of 11,749, with 20 selections without a reference. The module still accepts only the pinned
+pool is now 11,735 correct of 11,751, with 18 selections without a reference. The module still accepts only the pinned
 inputs, seed and permutation count, and still replaces reader errors with fixed
 sentences. Relaxing those is separate work.

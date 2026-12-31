@@ -945,7 +945,7 @@ GhanaLSS, Malawi, Mali, Niger, Nigeria, Senegal, Tanzania, Togo, Uganda) ship
 git-tracked `_/panel_ids.json` + `_/updated_ids.json`. Benin joined in GH #1705
 (EHCVM 2018-19 -> 2021-22 from `PanelHH`, ruling @ligon 2026-11-12, with one registered
 exception, `Benin::panel_ids::all-preloaded-left-not-linked`, 2026-11-13), and Togo in GH #2748
-(2018 -> 2021-22 from the weights file's `panel`, 26 households corrected by name,
+(2018 -> 2021-22 from the weights file's `panel`, 29 households corrected by name,
 rulings @ligon 2026-12-31). Benin's
 `_/Makefile`, its first, exists for the `panel-ids` target, and once a country
 has one `Wave.grab_data` builds every script-path wave table through `make`,

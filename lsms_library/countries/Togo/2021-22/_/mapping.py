@@ -31,21 +31,29 @@ from lsms_library.ehcvm import (  # noqa: E402
 
 
 def sample(df):
-    '''The strata key (GH #1575), and `panel_weight` only on the linked households (GH #2748).
+    '''The strata key (GH #1575), and `panel_weight` only where the survey has a panel household.
 
-    No longitudinal weight is shipped: `poids` is the wave's cross-sectional weight
-    (taking one distinct value per `(grappe, panel)` pair).  Following Benin (GH #1705),
-    `panel_weight` is `poids` on the 4,067 households the crosswalk links and NA on
-    every other one (the sample() convention for a household outside the panel).  On the
-    24 linked by name it is the `poids` of the file's non-panel group (`panel == 2`).
+    No longitudinal weight is shipped: `poids` is the wave's cross-sectional weight, one
+    value per `(grappe, panel)` pair.  `panel_weight` is `poids` on the 4,043 households
+    that the crosswalk links and the weights file calls panel (`panel == 1`), and NA on
+    every other one.  The 26 links made by name against that flag have none, because
+    their `poids` is the non-panel group's (maintainer, 2026-12-31, GH #2748, as for
+    Benin's inferred links, GH #1738).  `weight` is not touched.
     '''
-    return _sample_with_linked_proxy(df, 'Togo')
+    out = _sample_with_linked_proxy(df, 'Togo')
+    if 'panel_weight' not in out:   # the weights file is unavailable
+        return out
+    flag = out.pop('WeightsPanel')
+    if not flag.isin([1, 2]).all():
+        raise ValueError('Togo 2021-22 sample: `panel` must be 1 or 2 on every household')
+    out['panel_weight'] = out['panel_weight'].where(flag.eq(1))
+    return out
 
 
 #: `i` of this wave, as built.  5,441 of the 6,462 (grappe, menage) keys also occur in
 #: 2018, so the raw ids carry a prefix and cannot meet.  The link is the committed
-#: crosswalk (_/panel_ids.py, _/updated_ids.json, GH #2748): id_walk renames the 4,067
-#: linked households (ehcvm_ponderations.panel == 1 with a 2018 key, and 26 corrected by
+#: crosswalk (_/panel_ids.py, _/updated_ids.json, GH #2748): id_walk renames the 4,069
+#: linked households (ehcvm_ponderations.panel == 1 with a 2018 key, and 29 corrected by
 #: name) onto their bare
 #: 2018 id, and every other household keeps this prefix.  panel_ids.py relies on the
 #: prefix for its no-chain / no-rename-onto-occupied guarantee: do not remove it.

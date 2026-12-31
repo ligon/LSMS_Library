@@ -131,4 +131,5 @@ by a crosswalk.
 
 Some links follow the people and not the household number. In Togo,
 2021-22 household 48-8 has the ID `48011`, because its members are those of
-2018's household 48-11. The country notes name each such household.
+2018's household 48-11. The country notes name each such household. Households
+linked against the survey's own panel flag have no `panel_weight`.

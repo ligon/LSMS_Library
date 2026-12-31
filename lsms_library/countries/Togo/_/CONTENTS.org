@@ -941,10 +941,10 @@ heading below says what they should reuse.
 import.  =pid= is the file's member number, one number in every table of the wave.
 =v= is the bare =grappe=: the clusters are the same (below), the households are not
 known to be.  [2026-12-30, GH #2748: superseded — Togo is now a Design-A panel country;
-the 4,067 linked households (=ehcvm_ponderations.panel == 1= and a recurring 2018 key,
-with 26 corrected by name) are
+the 4,069 linked households (=ehcvm_ponderations.panel == 1= and a recurring 2018 key,
+with 29 corrected by name) are
 walked onto their bare 2018 id via =_/panel_ids.json= and =_/updated_ids.json=, while
-the 2,395 unlinked households keep their =E2_= prefix.  See "2026-12-30 -- Togo is a
+the 2,393 unlinked households keep their =E2_= prefix.  See "2026-12-30 -- Togo is a
 panel country (GH #2748)" below.]
 
 Measured, 2026-11-04, against each household's 2018 roster on (sex, birth year +-1), and
@@ -974,7 +974,7 @@ Benin only ("Make Benin a panel country", GH #1705); Togo's link is not ruled, a
 served (GH #1697).  Note that GH #1705's text says Togo's flagged keys sit at the baseline:
 that is true of =panel= = 2 (1,397) and not of =panel= = 1, measured above at real-link level.]
 [2026-12-30, GH #2748: superseded — Togo's Design-A crosswalk is now wired on
-=ehcvm_ponderations.panel == 1= (4,044 links, 4,067 after 26 corrections by name); see "2026-12-30 -- Togo is a panel country (GH #2748)" below.]
+=ehcvm_ponderations.panel == 1= (4,044 links, 4,069 after 29 corrections by name); see "2026-12-30 -- Togo is a panel country (GH #2748)" below.]
 
 *Clusters are the same.*  All 540 grappes recur; region, prefecture and milieu agree on
 540 of 540 and the point agrees on all 535 2018 fixes.  Region code 6 is =Lomé commune=
@@ -990,7 +990,7 @@ label: see "2026-11-12 -- 2021-22 strata on the #1575 rule, and the day's other 
 1,054 (grappe, panel) pairs), and no longitudinal weight is shipped, so =panel_weight= is
 =poids=, as 2018's is =hhweight=.  Do not read it as a panel weight.  [2026-12-30, GH #2748:
 superseded — in 2021-22 =sample()=, =panel_weight= is now =poids= (normalized to mean 1) on
-the 4,067 linked households and NA on the 2,395 unlinked households; see "2026-12-30 --
+the 4,043 linked households with =panel == 1= and NA on the others; see "2026-12-30 --
 Togo is a panel country (GH #2748)" below.]
 
 ** Tracing the capital label across surveys (GH #2614, #2619)
@@ -1541,7 +1541,7 @@ wiring before this change (=df1df60ed=), on the same household ids.
 *The link.*  The day's link ruling covers Benin only ("Make Benin a panel country", GH #1705).  Togo's
 is not ruled; none is served.  See the note under "2021-22 wired": =panel= = 1 sits at real-link level
 here, =panel= = 2 at the baseline.  [2026-12-30, GH #2748: superseded — Togo's Design-A panel crosswalk
-is now wired on =ehcvm_ponderations.panel == 1= (with 26 corrections by name: 4,067 linked households, 2,395 keeping their =E2_= id);
+is now wired on =ehcvm_ponderations.panel == 1= (with 29 corrections by name: 4,069 linked households, 2,393 keeping their =E2_= id);
 see "2026-12-30 -- Togo is a panel country (GH #2748)" below.]
 
 *Issue numbers.*  GH #1697 is the wiring (this branch "Addresses #1697"); GH #552 acquisition only;
@@ -2331,8 +2331,8 @@ declares =panel_ids: !make=; =make panel-ids= regenerates the JSON files by hand
 Make rule in =_/Makefile= names either JSON file as a build target or deletes it on
 =make clean= (GH #914, #894).
 
-The weights flag gives 4,044 links. Since 2026-12-31, 26 households are corrected by
-name, which gives 4,067 (see "Twenty-six households by name" below). The figures up to that
+The weights flag gives 4,044 links. Since 2026-12-31, 29 households are corrected by
+name, which gives 4,069 (see "Twenty-nine households by name" below). The figures up to that
 section describe the flag's 4,044.
 
 ** The rule, and why =ehcvm_ponderations.panel= governs
@@ -2411,7 +2411,7 @@ Total linked by the flag: 4,044 (=3,935 + 109=), 0 duplicate targets, 4,044 of 4
 vague, and milieu.  Total outside the flag: 2,418 (=431 + 11 + 966 + 1,010=).
 The two recurring-key cells where =PanelHH= and =ehcvm_ponderations.panel= disagree are
 registered in =_/derivations.yml= (=rows: 0= on =panel_ids=) as
-=Togo::panel_ids::cover-panel-flag-excluded-by-ponderations= (410 households, the 431 less 21 linked by name) and
+=Togo::panel_ids::cover-panel-flag-excluded-by-ponderations= (409 households, the 431 less 22 linked by name) and
 =Togo::panel_ids::ponderations-panel-linked-against-cover-flag= (109 households).
 Each disclosure returns one row per household with the eight cover and weights
 fields in =raw_variables=. The two flags and the baseline key determine the
@@ -2438,16 +2438,16 @@ household in the cluster. It does not by itself show which of the two is right.
 | Country | Selected with a registered link | Agrees | Differs | Selected with no registered link |
 |---------+---------------------------------+--------+---------+----------------------------------|
 | Benin   |                           2,515 |  2,511 |       4 |                                1 |
-| Togo    |                           1,265 |  1,263 |       2 |                               18 |
+| Togo    |                           1,267 |  1,265 |       2 |                               16 |
 | Senegal |                           3,976 |  3,973 |       3 |                                1 |
 | Mali    |                           1,562 |  1,557 |       5 |                                0 |
 | Niger   |                           2,431 |  2,429 |       2 |                                0 |
 
 Before the corrections by name of 2026-12-31, Togo's row read 1,245, 1,241, 4 and 38. The four
-were 48-8, 465-12, 470-3 and 520-8, and 21 of the 38 are now linked. The corrections
-used the same rosters, so the new row is no independent check of them. The 18 that remain are 470-3,
-14 households whose own number the screen prefers, but with fewer than two exact dates, and three
-that it finds at another number (243-2, 377-1 and 500-11). The 14 are 8-6, 51-5, 216-9, 227-1,
+were 48-8, 465-12, 470-3 and 520-8, and 22 of the 38 are now linked. The corrections
+used the same rosters, so the new row is no independent check of them. The 16 that remain are
+14 households whose own number the screen prefers, but with fewer than two exact dates, and two
+that it finds at another number (243-2 and 500-11). The 14 are 8-6, 51-5, 216-9, 227-1,
 325-1, 330-1, 368-1, 385-3, 439-10, 455-3, 458-2, 508-12, 518-10 and 523-10. Each has one exact
 date at its own number (439-10 has none).
 
@@ -2474,68 +2474,82 @@ The two-year check finds a match for 3,592 links. Age errors and turnover may
 hide a match, and two unrelated households may share a demographic profile.
 These comparisons assess the household rule. Member numbers remain wave-specific.
 
-** 2026-12-31 -- Twenty-six households by name: the people decide, not the number
+** 2026-12-31 -- Twenty-nine households by name: the people decide, not the number
 
-*For analysts:* 2021-22 household 48-8 is served as =48011=, because its people are those of
-2018's household 48-11. Household 470-3 is served as =E2_470003= and has no 2018 household.
-Another 24 households that the weights file calls "non-panel" are linked to 2018.
+*For analysts:* four 2021-22 households carry the id of a 2018 household with another number,
+because its people are theirs: 48-8 is =48011=, 76-15 is =76005=, 377-1 is =377003= and 470-3 is
+=470007=. 2021-22's own 470-7 is =E2_470007= and has no 2018 household. Another 24 households
+that the weights file calls non-panel are linked to 2018. These 24, 76-15 and 377-1 have no
+=panel_weight=.
 
 The maintainer kept the weights flag as the general rule and corrected these households by
-name (2026-12-31, #2748), as in Burkina Faso, Mali, Niger and Senegal. The names are in
-=_/panel_ids.py= (=LINKED_BY_PEOPLE=, =OTHER_PEOPLE= and =LINKED_BY_NAME=), and three registry
-entries return the rosters (=Togo::panel_ids::linked-by-people-not-number=,
-=::other-people-not-linked= and =::same-people-linked-by-name=). There are now 4,067 links
-(=4,044 - 1 + 24=), and 2,395 households keep an =E2_= id. No 2018 household has two
+name, in two rulings of 2026-12-31 (#2748), as in Burkina Faso, Mali, Niger and Senegal. The
+names are in =_/panel_ids.py= (=LINKED_BY_PEOPLE=, =OTHER_PEOPLE= and =LINKED_BY_NAME=), and three
+registry entries return the rosters (=Togo::panel_ids::linked-by-people-not-number=,
+=::other-people-not-linked= and =::same-people-linked-by-name=). There are now 4,069 links
+(=4,044 - 1 + 2 + 24=), and 2,393 households keep an =E2_= id. No 2018 household has two
 successors.
 
 The evidence is people of the same sex with the same full birth date in both rosters.
 It leaves out dates that are often rounded guesses (1 January, 15 January, 15 June,
-30 June, 1 July and 31 December). "Usable" below counts 2021-22 members with a full
-date that is not one of these. The released rosters have no names of people, and the 2018
+30 June, 1 July and 31 December). The released rosters have no names of people, and the 2018
 cover has no coordinates, so neither could be checked.
 
-*48-8 is 2018's 48-11.* All four of its people match 2018's 48-11 on sex and birth year, the
-head included, and one on the full date. Only the woman born in 2000 also fits 2018's 48-8.
-The cover flag and =s00q07d= say yes, and the explicit field names 48-8, so they are wrong here.
-
-| Round, household | People (sex, birth date, day/month/year) |
-|------------------+------------------------------------------|
+| Round, household | People (birth date, day/month/year) |
+|------------------+-------------------------------------|
 | 2021-22, 48-8    | woman 28/8/1966 (head), man 3/4/1993, woman 5/10/2000, woman 1/1/2005 |
-| 2018, 48-8       | woman 15/6/1974 (head), woman 12/6/2000, boy 9/9/2007 |
 | 2018, 48-11      | woman 2/8/1966 (head), man 3/4/1993, man 25/10/1995, woman 25/11/2000, woman 5/1/2005 |
+| 2018, 48-8       | woman 15/6/1974 (head), woman 12/6/2000, boy 9/9/2007 |
 | 2021-22, 48-11   | man 28/12/1973 (head), woman 12/8/1974 (spouse) |
-
-*2021-22's own 48-11 stays unlinked, as =E2_48011=.* The two numbers were not simply
-exchanged. The household has two people. The spouse has the birth year of the 2018 head of 48-8.
-Her date differs, but the 2018 one (15 June) is a rounded date, so that settles nothing.
-The man is not in 2018's 48-8, neither of its two children is here, and the cover flag, the weights
-flag and =s00q07d= all say that it is new. So 2018's 48-8 has no 2021-22 household.
-
-*470-3 is not linked.* The cover flag says yes, =s00q07d= says no, and the explicit field is
-blank. None of its people has an exact date in 2018's 470-3. Two members are within a year of
-one there (the spouse and a girl), but the heads are men born in 1993 and 1982. Two of its
-children have the exact dates of two grandchildren in 2018's 470-7.
-
-| Round, household | People |
-|------------------+--------|
-| 2021-22, 470-3   | man 14/11/1982 (head), woman 1/4/1996 (spouse), boys 20/12/2012, 9/1/2016 and 3/1/2022, girl 23/2/2018 |
-| 2018, 470-3      | man 2/2/1993 (head), woman 31/12/1995 (spouse), girl 3/4/2017 |
+|------------------+-------------------------------------|
+| 2021-22, 76-15   | woman 23/3/1983 (head), girls 4/8/2009 and 25/3/2019 |
+| 2018, 76-5       | woman 23/3/1983 (head), girls 4/8/2009 and 25/3/2018 |
+|------------------+-------------------------------------|
+| 2021-22, 377-1   | man 22/1/1996 (head), wives 28/2/1993 and 15/6/1998, boys 15/6/2009, 15/6/2010 and 15/6/2020 |
+| 2018, 377-3      | man 22/1/1996 (head), wives 28/2/1993 and 31/12/1999, girl 15/6/2017 |
+| 2018, 377-1      | man 31/12/1978 (head), wife 31/12/1978, boys 15/6/2005, 15/6/2010 and 15/6/2014, girl 15/6/2011 |
+|------------------+-------------------------------------|
+| 2021-22, 470-3   | man 14/11/1982 (head), wife 1/4/1996, boys 20/12/2012, 9/1/2016 and 3/1/2022, girl 23/2/2018 |
 | 2018, 470-7      | man 31/12/1944 (head), man 31/12/1990, woman 31/12/1994, boys 20/12/2012 and 9/2/2016, girl 23/2/2018 |
-| 2021-22, 470-7   | man 15/6/1972 (head), woman 15/6/1977 (spouse), boy 15/6/2016, girl 15/6/2018 |
+| 2018, 470-3      | man 2/2/1993 (head), wife 31/12/1995, girl 3/4/2017 |
+| 2021-22, 470-7   | man 15/6/1972 (head), wife 15/6/1977, boy 15/6/2016, girl 15/6/2018 |
 
-2021-22's 470-7 keeps the link to =470007= that the flag gives it, so 470-3 cannot have it too.
-That link is itself weak. No exact date supports it (all four people have a rounded one), and only
-the two small children are within a year of somebody in 2018. The ruling did not cover it.
+*48-8 is 2018's 48-11.* All four of its people match on sex and birth year, the head
+included, and one on the full date. Only the woman born in 2000 also fits 2018's 48-8. The
+flags and the explicit field name 48-8, so they are wrong here.
+
+*2021-22's own 48-11 stays unlinked, as =E2_48011=.* Neither of its two people was in 2018's
+48-11, and all three flags call it new. The spouse has the birth year of the 2018 head of 48-8,
+and nothing else ties the two households. So 2018's 48-8 has no 2021-22 household.
+
+*76-15 is 2018's 76-5.* All three people match, two of them on the full date and the third a year
+off. 2018 has no 76-15 and 2021-22 no 76-5. All three flags call the household new.
+
+*377-1 is 2018's 377-3.* The head and the first wife match on the full date and the second wife is a
+year off. 2021-22 has no 377-3. The cover flag and =s00q07d= call 377-1 a panel household, and
+the weights flag does not. The head of 2018's 377-1 is 17 years older, and that household has no
+2021-22 successor.
+
+*470-3 is 2018's 470-7.* The three children of 470-7 are there, two on the full date and the third
+a month off. In both rounds they live with both parents. The parents' dates do not match (the
+2018 ones are 31 December), and the widowed grandfather who headed 470-7 is gone. In 2018's
+470-3 nobody has the full date of anybody in 2021-22's, and the heads are 11 years apart.
+
+*2021-22's own 470-7 is not linked, as =E2_470007=.* Neither adult was in 2018's 470-7. The two
+children share only a birth year with 2018's, on 15 June, and those 2018 children are in 470-3.
+Both flags, =s00q07d= and the explicit field name 470-7, as they named 48-8.
 
 *The 24 linked to the 2018 household of the same number.* Each shares two or more exact dates
-with it and none with any other household in the cluster. In all, 63 of their 102 usable dates
-recur, and 90 of 125 members match on sex and birth year within a year (72%, against 52.3% on
-the 4,044 links). By contrast, only 8 of the 24 heads have the same sex as in 2018. In most of
-the others the children or a former head stay and somebody else is now the head. In 21 the
-cover flag and =s00q07d= say yes. The strict screen of =_ehcvm_panel_link_audit.py=, which does not
-read the links, selects the same household for all 21. In 24-5, 32-8 and 415-2 both say no. The
-explicit field, where filled, names the same number except for 44-2, where it names 44-4 (nobody
-in 44-2 has an exact date there).
+with it and none with any other household in the cluster. The table counts combinations of sex
+and exact date. "Usable" is the number of such combinations in 2021-22 among people born before
+2020, without the rounded dates. Twins count once, so in 55-6 four people match and not three. In
+all, 63 of 102 usable combinations recur (64 of 104 people), and 90 of 125 members match on sex
+and birth year within a year (72%, against 52.3% on the 4,044 links). By contrast, only 8 of the
+24 heads have the same sex as in 2018. In most of the others the children or a former head stay
+and somebody else is now the head. In 21 the cover flag and =s00q07d= say yes. The strict screen of
+=_ehcvm_panel_link_audit.py=, which does not read the links, selects the same household for all 21.
+In 24-5, 32-8 and 415-2 both say no. The explicit field, where filled, names the same number
+except for 44-2, where it names 44-4 (nobody in 44-2 has an exact date there).
 
 | Household | Exact / usable | Household | Exact / usable | Household | Exact / usable |
 |-----------+----------------+-----------+----------------+-----------+----------------|
@@ -2551,18 +2565,23 @@ in 44-2 has an exact date there).
 Among the 4,044 links of the flag only 470-3 shares two exact dates with another household,
 and 598 share two or more with their own.
 
-*Their =panel_weight= is not a panel weight.* The survey ships no panel weight. Under the rule for
-linked households, the 24 now have their =poids= as =panel_weight=, where they had NA. That =poids=
-is the one the file gives to the cluster's non-panel group (=panel == 2=). It averages 393.1 on the
-24, against 249.0 on the 4,044. After division by the new mean (249.8) theirs run from 0.26 to 5.28
-and average 1.57, and the 24 hold 0.9% of the total for 0.6% of the households. 470-3 now has NA, and
-48-8 keeps its own. Because the mean moved, every other =panel_weight= of 2021-22 falls by 0.35%.
-=weight= does not change. To leave the 24 out of a weighted panel, drop those that
-=Country('Togo').derivation_inputs('Togo::panel_ids::same-people-linked-by-name')= returns.
+*No =panel_weight= on the links against the flag.* The survey ships no panel weight, so
+=panel_weight= is the cross-sectional =poids=. The 24, 76-15 and 377-1 have =panel == 2=, and their
+=poids= is the one the file gives to the cluster's non-panel group. They get NA, as Benin's
+inferred links do (maintainer, 2026-12-31, #2748 and #1738). The ruling named the 24. The same rule
+covers 76-15 and 377-1. 48-8 and 470-3 have =panel == 1= and keep theirs, and =E2_470007= has none
+because it is not linked. So 4,043 households have a =panel_weight=. =weight= is not changed on any
+household.
 
-*Still unlinked.* Five other households share two or three exact dates with a 2018 household
-of another number: 76-15 with 76-5 (2), 377-1 with 377-3 (2), 378-15 with 378-7 (2), 387-14 with
-387-6 (3) and 388-3 with 388-6 (2). They may be renumbered households or split-offs.
+*Split-offs, unlinked.* Three other households share exact dates with a 2018 household of another
+number, but left it, so they keep their =E2_= id:
+
+- 378-15, from 378-7. A woman (2/2/1984) and a girl (30/8/2013) match, and a child of 5/10/2007 has the
+  sex changed. The old head (1953) is still in 378-7.
+- 387-14, from 387-6. Four grandchildren match, twins included, on three dates. The old head (1953) is
+  still in 387-6.
+- 388-3, from 388-6. A daughter of the 2018 head (16/2/1991) and her son (2/9/2015), on their own.
+
 Four links have one exact date in another household and none in their own (406-5, 424-12, 498-5
 and 537-5). One date is weak evidence, and they keep their links. So do 465-12 and 520-8, where the
 strict screen prefers another household (465-8 and 520-6) with no exact date in either.
@@ -2577,15 +2596,16 @@ integer =(grappe, menage)= pairs. The two-digit =menage= suffix accepts
 have distinct bare spellings, and that both endpoints of every link exist.
 
 2021-22 wave builders keep =ID_PREFIX = 'E2_'= (=2021-22/_/mapping.py:i=).  =updated_ids['2021-22']=
-maps the 4,067 linked =E2_= ids onto their bare 2018 ids (=updated_ids['2018'] == {}=), so
+maps the 4,069 linked =E2_= ids onto their bare 2018 ids (=updated_ids['2018'] == {}=), so
 every crosswalk key carries =E2_= and no target does: transitive chains and renames onto
 occupied 2021-22 ids are impossible by construction and asserted by =panel_ids.py:check_single_pass=
-and =local_tools._walk_partition=.  The 1,397 recurring =panel == 2= keys (=431 + 966=)
-retain =E2_= and never collide with their 2018 namesakes.
+and =local_tools._walk_partition=.  The 1,372 recurring =panel == 2= keys that stay unlinked
+(=431 + 966 - 25=) retain =E2_= and never collide with their 2018 namesakes.
 
 Following Benin (GH #1705) and Senegal (GH #2425), =2021-22/_/mapping.py:sample= masks
-=panel_weight= to =poids= on the 4,067 linked households (normalized to mean 1 over them by
-=Country.sample()=) and sets =panel_weight = NA= on all 2,395 unlinked households; cross-sectional
+=panel_weight= to =poids= on the 4,043 linked households with =panel == 1= (normalized to mean 1 over
+them by =Country.sample()=) and sets =panel_weight = NA= on the other 2,419: the 2,393 unlinked, and the
+26 linked by name against that flag (as Benin's GH #1738); cross-sectional
 =weight= remains populated across all 6,462 households, and 2018's =hhweight= proxy is unchanged.
 =_/sampling.yml= records 2021-22 =household_continuity: rotating-panel=.  Pinned by
 =tests/test_gh2748_togo_panel_ids.py=, =tests/test_togo_2021_wave.py=, and
@@ -2602,4 +2622,4 @@ access.
 PYTHONPATH="$PWD" python -c "from lsms_library import Country; print(len(Country('Togo').panel_ids))"
 #+end_src
 
-The result is 4044.
+The result is 4069.

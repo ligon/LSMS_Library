@@ -24,8 +24,8 @@ farm_participation:
 # EHCVM-2 (WB 6279).  Read _/CONTENTS.org "2021-22 wired" first.  The two facts
 # that shape every block here:
 #   - mapping.i prefixes every raw household key with `E2_` (GH #1697).
-#     The crosswalk gives 4,067 linked households their 2018 IDs at the
-#     country level. The other 2,395 retain the prefix (GH #2748).
+#     The crosswalk gives 4,069 linked households their 2018 IDs at the
+#     country level. The other 2,393 retain the prefix (GH #2748).
 #   - variable names survive where meanings do not: compare labels, not names.
 
 sample:
@@ -56,7 +56,8 @@ sample:
     df_weights:
         # One row per household, unlike 2018's one per grappe.  `poids` takes two
         # values within most grappes, by the file's own `panel` flag.  There is no
-        # longitudinal weight, so panel_weight is poids, as Niger and Mali 2021-22.
+        # longitudinal weight, so panel_weight is poids on a linked household with
+        # panel = 1 and NA elsewhere.  The `sample` hook reads WeightsPanel and drops it.
         file: ehcvm_ponderations_tgo2021.dta
         idxvars:
             i:
@@ -65,6 +66,7 @@ sample:
         myvars:
             weight: poids
             panel_weight: poids
+            WeightsPanel: panel
     merge_on:
         - i
     final_index:

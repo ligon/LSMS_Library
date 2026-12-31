@@ -220,34 +220,37 @@ are public, so nothing about them is withheld.
 - **Dead Makefile rule.** Togo has no `community_prices.py`. The rule and its
   entry in `tables` are gone.
 
-### Corrections by name (maintainer, 2026-12-31, #2748)
+### Corrections by name (maintainer, two rulings of 2026-12-31, #2748)
 
-The ruling keeps the weights flag and corrects 26 households by name, "decided
+The rulings keep the weights flag and correct 29 households by name, "decided
 by the people rather than the number". This replaces "No further choice is
 needed" in §6 and changes the committed links. Each case was recomputed from
-the raw rosters first, and all 26 hold.
+the raw rosters first, and all hold.
 
-- 48-8 is linked to 2018's 48-11 (all four people fit on sex and birth year).
-  2021-22's own 48-11 stays `E2_48011`. One of its two people has the birth
-  year of the 2018 head of 48-8, and three flags call it new.
-- 470-3 is not linked. It shares no exact date with its own number, and
-  2018's 470-7, where two of its children were, already has a link.
 - The 24 are linked to their own number.
+- 48-8 is linked to 2018's 48-11, 76-15 to 76-5, 377-1 to 377-3 and 470-3 to
+  470-7. 76-5 and 377-3 are not used in 2021-22.
+- 2021-22's 470-7 is not linked (`E2_470007`). Its two children share only a
+  birth year with 2018's, whose own children are in 470-3.
+- 48-11 stays `E2_48011`. 378-15, 387-14 and 388-3 are split-offs and stay
+  unlinked.
 
-Links go from 4,044 to 4,067 and own ids from 2,418 to 2,395. The regenerated
-JSON differs from the flag's in these 26 entries only. `_apply_names` refuses a
-name that the flag already settles, and `check_single_pass` allows no other
-link between two numbers. No target is shared, occupied or chained.
+Links go from 4,044 to 4,069 and own ids from 2,418 to 2,393. The first ruling
+gave 4,067 (`6a0038f1b`), and the second changes four entries of the
+regenerated JSON (470-3, 470-7, 76-15, 377-1). `check_single_pass` allows no
+other link between two numbers. No target is shared, occupied or chained.
 
-`panel_weight`: the 24 receive `poids` under the rule of 2026-12-26
-(`.coder/ledger/ehcvm-panel-proxies.md`). It is the value of the file's
-non-panel group, and averages 393.1 against 249.0. 470-3 becomes NA. The mean
-over the links moves from 248.95 to 249.83, so the other values fall by 0.35%.
+`panel_weight` (second ruling): the 24 get NA, as Benin's inferred links do
+(#1738). The rule is "linked, and `panel == 1` in the weights file", so it also
+covers 76-15 and 377-1, which have `panel == 2`. 48-8 and 470-3 have
+`panel == 1` and keep the proxy. 4,043 households have one. At `6a0038f1b` the 24
+had `poids`, on the author's reading of the 2026-12-26 rule for Senegal, Niger
+and Mali. That rule never covered Togo. `weight` does not change.
 
-The benchmark reference for Togo moved with the links: 1,263 of 1,265
-selections agree, and 18 have no reference (before, 1,241 of 1,245 and 38).
-The pooled counts are 11,733 correct, 16 false and 20 without a reference. The
-names came from the same rosters, so this does not validate them.
+The benchmark reference for Togo moved with the links: 1,265 of 1,267
+selections agree, and 16 have no reference (by the flag alone, 1,241 of 1,245
+and 38). The names came from the same rosters, so this does not validate them.
 
-Not covered by the ruling: 2021-22's 470-7 keeps a weak link to 2018's 470-7,
-with no exact date and heads born in 1972 and 1944.
+The valuation by crop and condition is unchanged by the links: 10,291 priced
+2021-22 rows before the harvest-state change and 10,287 after, and FCFA 30,600
+lost of 1,021,557,819.
