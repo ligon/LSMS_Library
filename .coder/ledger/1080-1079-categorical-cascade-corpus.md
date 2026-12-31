@@ -109,3 +109,39 @@ computed table names without a static binding and overrides from more distant
 callers remain outside the replay claim. Inferred default and dynamic directories
 are identified separately in the output. No fallthrough was found among the
 requests checked. Keep the two policy decisions open.
+
+### Review of empty declarations, logical visits and argument binding
+
+At d9a3e7198 the §2 declaration scanner identified each file, but the
+diagnostic parsed even an unused lower table. Read the first declaration
+and consult lower rows only to locate a successful replay. Treat the
+parser's bare name or header at EOF as empty, following
+`local_tools._raise_if_declared_empty` at lines 3431–3484. Retain the
+resolver's actual refusal type. Duplicate declarations still raise.
+Synthetic levels exercise both positions, both missing-column prototypes,
+and the case where the requested value is also the key.
+
+`country._logical_folder_visits` at lines 730–731 maps a physical folder to
+the logical visits using it. Count a YAML reference once and check
+`Wave.categorical_mapping` for each such visit. Use the country mapping
+only for country declarations. List orphan references separately. The
+test independently enumerates the visits from Wave.file_path. The reviewer
+identified seven references in shared folders corresponding to fourteen
+logical checks.
+
+Bind simple Python assignments in source order. A function's defaults
+use the definition environment. One named caller can supply current
+globals, explicit arguments and dictionary values. Keep caller lines
+when a static site's requests agree. Expose unbound table names and
+unresolved options, including missing_ok, separately. The static scan
+executes no survey scripts. Keep fallthrough on estimated paths separate
+from literal-path evidence. Control flow, object dispatch, deeper call
+chains and actual dynamically computed paths are outside the claim.
+
+An AST recount on the revised d9a3e7198 tree found 105 direct and 109
+expanded requests. Six had literal directories, 134 used inferred defaults
+and 74 used inferred dynamic paths. Two common sites previously treated as
+default use computed directory lists. Five dynamic sites have no expansion.
+The five callers with unknown names include callers of partially expanded
+sites, so these two groups can overlap. Two key expressions are unresolved.
+These bounded checks leave #1080 and #1079 policy and scheduling open.
