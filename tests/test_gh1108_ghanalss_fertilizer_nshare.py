@@ -169,7 +169,7 @@ def test_option_b_discloses_partial_plots_when_container_units_lack_kg_factor():
     assert bags["plots_none"] == 1  # hh4 (Manure only)
 
 
-def test_zero_runtime_import_build_closure_and_cache_hash_coupling():
+def test_zero_runtime_import_build_closure_and_cache_hash_coupling(fresh_process_fingerprints):
     """Verify the audit module is unimported at runtime and moves zero hashes."""
     pkg_root = Path(transformations.__file__).resolve().parent
     target_mod = "_ghanalss_fertilizer_nshare_audit"
