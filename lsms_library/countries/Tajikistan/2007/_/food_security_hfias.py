@@ -2,15 +2,24 @@
 """Tajikistan 2007 food_security_hfias (HFIAS 9-item Household Food Insecurity
 Access Scale).
 
-Source: ../Data/r1m9.dta -- Module 9a (round 1), the round whose roster
-(r1m1.dta) is the canonical household_roster source for the 2007 wave, so
-i: hhid matches the roster's i.  r1m9 has exactly one row per hhid (4644 HH),
-covering every household in the round-1 roster.
+Sources: ../Data/r1m9.dta (4,644 regular Round-1 households, Sep-Oct 2007) and
+../Data/sm9.dta (216 disjoint Sughd Oblast households whose Round-1 interviews
+were excluded during monitoring and re-collected with the complete Sughd
+questionnaire TLSS07HHQSE.pdf in Nov 2007).  Together these cover all 4,860
+positively weighted households in weights.dta / Pov_final.dta with zero
+household overlap (GH #2048).  Round-2 revisits (r2m9.dta, 4,490 households --
+all a subset of r1m9 with zero in sm9) are NOT combined here.
 
 The 9 standard HFIAS occurrence questions, each paired with a frequency-of-
-occurrence follow-up.  Variable labels confirmed via pyreadstat metadata; value
-labels are: occurrence {1: yes, 2: no}; frequency {1: rarely (1-2 times),
-2: sometimes (3-10 times), 3: often (more than 10 times)}.  Recall: past 4 weeks.
+occurrence follow-up.  Column names and value labels match 1:1 between r1m9
+and sm9: occurrence {1: yes, 2: no}; frequency {1: rarely (1-2 times),
+2: sometimes (3-10 times), 3: often (more than 10 times)}.
+
+Recall-window caveat (2007/Documentation/ddi-documentation-english_microdata-72.pdf
+pp. 4, 6; TLSS07HHQE.pdf pp. 59-60 vs TLSS07HHQSE.pdf pp. 59-60): Round 1
+(r1m9.dta, 4,644 HHs) asked about the past 4 weeks, whereas the Sughd
+re-collection (sm9.dta, 216 HHs) asked about the past 2 weeks (shortened to
+avoid Ramadan overlap) while keeping the identical 1/2/3 frequency buckets.
 
   HFIAS item                          occurrence  frequency
   1 worried not enough food           m9aq14      m9aq15
@@ -32,6 +41,11 @@ import pandas as pd
 from lsms_library.local_tools import get_dataframe, format_id, to_parquet
 
 ID = 'hhid'
+
+SOURCES = (
+    '../Data/r1m9.dta',
+    '../Data/sm9.dta',
+)
 
 # (occurrence column, frequency column) for HFIAS items 1..9, in order.
 PAIRS = [
@@ -81,29 +95,50 @@ def hfias_category(row):
     return 'Food secure'
 
 
-cols = [ID] + [c for pair in PAIRS for c in pair]
-df = get_dataframe('../Data/r1m9.dta')[cols].copy()
-df['i'] = df[ID].apply(format_id)
+def build_food_security_hfias(frames, *, wave='2007'):
+    """Combine disjoint Module 9a frames into canonical (t, i) HFIAS output."""
+    cols = [ID] + [c for pair in PAIRS for c in pair]
+    parts = []
+    seen_ids = set()
+    for frame in frames:
+        sub = frame[cols].copy()
+        sub['i'] = sub[ID].apply(format_id)
+        frame_ids = set(sub['i'])
+        overlap = seen_ids & frame_ids
+        if overlap:
+            raise ValueError(
+                f"Overlapping household IDs across food_security_hfias sources: {len(overlap)}"
+            )
+        seen_ids |= frame_ids
+        parts.append(sub)
 
-out = pd.DataFrame({'i': df['i']})
-for k, (occ, freq) in enumerate(PAIRS, start=1):
-    out[f'HFIAS{k}'] = [_item_score(o, f) for o, f in zip(df[occ], df[freq])]
+    df = pd.concat(parts, axis=0, ignore_index=True)
 
-item_cols = [f'HFIAS{k}' for k in range(1, 10)]
-present = out[item_cols].notna().all(axis=1)
-out['HFIAS_score'] = pd.NA
-out.loc[present, 'HFIAS_score'] = out.loc[present, item_cols].sum(axis=1)
-out['HFIAS_category'] = out.apply(hfias_category, axis=1)
+    out = pd.DataFrame({'i': df['i']})
+    for k, (occ, freq) in enumerate(PAIRS, start=1):
+        out[f'HFIAS{k}'] = [_item_score(o, f) for o, f in zip(df[occ], df[freq])]
 
-out = out[out[item_cols].notna().any(axis=1)].copy()
+    item_cols = [f'HFIAS{k}' for k in range(1, 10)]
+    present = out[item_cols].notna().all(axis=1)
+    out['HFIAS_score'] = pd.NA
+    out.loc[present, 'HFIAS_score'] = out.loc[present, item_cols].sum(axis=1)
+    out['HFIAS_category'] = out.apply(hfias_category, axis=1)
 
-for c in item_cols + ['HFIAS_score']:
-    out[c] = out[c].astype('Int64')
+    out = out[out[item_cols].notna().any(axis=1)].copy()
 
-out['t'] = '2007'
-out = (out[['t', 'i'] + item_cols + ['HFIAS_score', 'HFIAS_category']]
-       .drop_duplicates(subset=['t', 'i'])
-       .set_index(['t', 'i'])
-       .sort_index())
+    for c in item_cols + ['HFIAS_score']:
+        out[c] = out[c].astype('Int64')
 
-to_parquet(df=out, fn='food_security_hfias.parquet')
+    out['t'] = wave
+    out = (out[['t', 'i'] + item_cols + ['HFIAS_score', 'HFIAS_category']]
+           .drop_duplicates(subset=['t', 'i'])
+           .set_index(['t', 'i'])
+           .sort_index())
+    assert out.index.is_unique, "Non-unique (t, i) in food_security_hfias 2007"
+    return out
+
+
+if __name__ == '__main__':
+    frames = [get_dataframe(src) for src in SOURCES]
+    out = build_food_security_hfias(frames, wave='2007')
+    to_parquet(df=out, fn='food_security_hfias.parquet')

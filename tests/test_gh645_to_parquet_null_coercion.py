@@ -43,7 +43,7 @@ against the merge-base for each arm):
 country          before (cold/warm)  after         rows recovered
 ===============  ==================  ============  =============
 Guatemala        20,678 / 20,678     29,527        8,849  (30%)
-Tajikistan       59,297 / 54,462     59,790        493 / 5,328
+Tajikistan       59,297 / 54,462     60,856        493 / 5,328  (+1,066 GH #2048)
 Ethiopia         63,139 / 62,939     63,181        42 / 242
 ===============  ==================  ============  =============
 
@@ -306,7 +306,7 @@ def test_declared_education_vocabulary_matches_the_canonical_org_file():
 # (country, expected rows, rows recovered vs. the pre-fix warm cache)
 RECOVERED = [
     ("Guatemala", 29527, 8849),
-    ("Tajikistan", 59790, 5328),
+    ("Tajikistan", 60856, 5328),
     ("Ethiopia", 63181, 242),
 ]
 
