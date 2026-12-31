@@ -223,7 +223,17 @@ country's correct, false and unreferenced selections:
 | Niger | 2,431 | 2,429 | 2 | 0 |
 
 Togo's row follows the 29 corrections by name of 2026-12-31 (#2748). Before
-them it was 1,245, 1,241, 4 and 38, and the pooled counts were unchanged. The
-pool is now 11,735 correct of 11,751, with 18 selections without a reference. The module still accepts only the pinned
-inputs, seed and permutation count, and still replaces reader errors with fixed
-sentences. Relaxing those is separate work.
+them it was 1,245, 1,241, 4 and 38, and the pool 11,711 correct of 11,729. The
+pool is now 11,735 correct of 11,751, with 18 selections without a reference.
+Benin's 45 roster continuations (#1738) are outside the candidate pool, so its
+row does not move. Its reference and link report do (6,860 links).
+
+#2835 carried a parallel version of the module and its test (`687206af5`). In
+the merge this one was kept. Both treat Benin's departed members as unavailable
+and draw no precision from shuffled clusters. They differ in the loose screen:
+there a matched head alone passes, and here a second member must match. That
+version also counts the 267 Benin households whose head is matched only by a
+departed member's number, which this one does not report. The
+module still accepts only the pinned inputs, seed and permutation count, and
+still replaces reader errors with fixed sentences. Relaxing those is separate
+work.

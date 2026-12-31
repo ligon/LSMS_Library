@@ -64,9 +64,15 @@ looks up =proizvod= -> Preferred Label.
   the join key.  Grouped by leading digits: 01 cereals/bread, 02
   vegetables, 03 fruit/nuts, 04 meat, 05 fish, 06 fats/oils, 07
   dairy/eggs, 08 sugar/spices/misc, 09 beverages, 10 tobacco, 11 meals
-  away.  Note that =Country.categorical_mapping= parses this file with
-  =to_numeric=True=, so a =labels='proizvod'= request returns =101=, not
-  the zero-padded =0101=; the wave script reads it through
+  away.  =Country.categorical_mapping= parses this file with
+  =to_numeric=True=, so =proizvod= is =int64= (=101=, not the
+  zero-padded =0101=) and =Country._relabel_j= refuses
+  =labels='proizvod'= with =LabelUnavailableError= (a numeric code
+  column is not a label; read the codes off
+  =Country('Serbia').categorical_mapping['harmonize_food']['proizvod']=
+  directly, or request the string display target
+  =labels='Serbian Label'=).  The wave script
+  =2007/_/food_acquired.py= reads the table through
   =df_from_orgfile(..., to_numeric=False)= and is unaffected.
 - =Serbian Label= :: the =nsifra= product name decoded from the source
   YUSCII transliteration into readable Serbian Latin (documentation

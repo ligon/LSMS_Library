@@ -88,8 +88,8 @@ SINCE = {OV: '2026-09-25', NR: '2026-09-25'}
 #: VALUE_SOLD_AFTER move below).  Rows now fall below the attached sales only
 #: through the GH #869 unmapped-crop drop (13 rows, all 2013-14), which
 #: `test_every_attached_sale_reaches_a_served_row` accounts for.  Unsold Module I/Q
-#: lines summed to 0/0 by `_sale_block` (901 / 225 / 2,433 / 2,185) attach on
-#: the wildcard as 0.0, as they always did, and carry NO key.
+#: lines on the wildcard carry no key. Since #2775 a wholly blank report
+#: receives two zeros only when every gate answer is explicitly No.
 #: Before 2026-09-25 the not-applicable key carried N + NR (122 / 11 / 79 /
 #: 198) and the from-price key's harvest side refused what OV now carries.
 ROWS = {
@@ -500,7 +500,8 @@ class TestAssemble:
             _harv([('h1', 'R1', 'Groundnut', 11, None, S, 10)])])
         sale = _sale([('h1', 11, None, S, 3, 30),
                       ('h1', 11, '50 kg Bag', S, 3, 300)])
-        out, decisions, tallies = malawi_mod._attach_sales('2010-11', harv, sale)
+        out, decisions, tallies = malawi_mod._attach_sales(
+            '2010-11', harv, sale.assign(Sale_gate='yes'))
         pd.testing.assert_frame_equal(harv, out[harv.columns])
         assert out['u'].isna().all()
         assert out['Quantity_sold'].iloc[0] == 3.0
@@ -584,7 +585,8 @@ class TestAssemble:
         sale += [('x', 1, KG, S, 1, 51), ('y', 1, KG, NA, 1, 51)]
         with warnings.catch_warnings():
             warnings.simplefilter('error', malawi_mod.SaleAttachmentWarning)
-            out = malawi_mod.assemble_crop_production('2010-11', [_harv(harv)], [_sale(sale)])
+            out = malawi_mod.assemble_crop_production(
+                '2010-11', [_harv(harv)], [_sale(sale).assign(Sale_gate='yes')])
         d = out.reset_index().set_index('i')['Derivation']
         assert d.loc['x'] == N and d.loc['y'] == N
         assert d.drop(['x', 'y']).isna().all()
@@ -634,7 +636,7 @@ class TestAssemble:
                  ('z', 11, KG, S, 1, 100), ('m', 11, KG, NA, 1, 55),
                  ('n', 11, KG, S, 1, 100), ('o', 11, KG, S, 1, 30),
                  ('q', 11, KG, S, 1, 100), ('q', 11, KG, NA, 1, 100)]
-        return _harv(harv), _sale(sale)
+        return _harv(harv), _sale(sale).assign(Sale_gate='yes')
 
     def test_price_rungs_on_a_separating_reference(self, malawi_mod, priced):
         harv, sale = priced
@@ -710,7 +712,7 @@ def country():
 def delivered(country):
     try:
         cp = country.crop_production()
-    except Exception as e:                    # pragma: no cover - no microdata
+    except FileNotFoundError as e:                    # pragma: no cover - no microdata
         pytest.skip(f'{COUNTRY} crop_production not buildable here: {e}')
     # GH #1457: the ladder's rows.  What it did not attach is on Farm-level, with its
     # own oracle in tests/test_gh1457_malawi_farm_level_sales.py.
@@ -753,7 +755,7 @@ class TestDelivered:
         """
         try:
             harvest, sale, _ = malawi_mod._crop_pieces(wave)
-        except Exception as e:                # pragma: no cover - no microdata
+        except FileNotFoundError as e:                # pragma: no cover - no microdata
             pytest.skip(f'{COUNTRY} {wave} sources not available here: {e}')
         harv = malawi_mod._consolidate_harvest(harvest)
         with warnings.catch_warnings():
@@ -781,8 +783,7 @@ class TestDelivered:
             .to_numpy(dtype=bool)
         keyed = delivered[ladder]
         assert ((keyed['Quantity_sold'] > 0) | (keyed['Value_sold'] > 0)).all()
-        # and the side without a ladder key still carries the exact matches AND the 0.0
-        # "did not sell" lines
+        # Exact matches and explicit non-sales still sit outside the ladder.
         unkeyed = delivered[~ladder]
         assert (unkeyed['Value_sold'] > 0).sum() > 10_000
         assert (unkeyed['Value_sold'] == 0).sum() > 1_000
@@ -839,7 +840,7 @@ class TestDelivered:
         wave = '2013-14'
         try:
             raw = country.derivation_inputs(CS, wave=wave)
-        except Exception as e:                # pragma: no cover - no microdata
+        except FileNotFoundError as e:                # pragma: no cover - no microdata
             pytest.skip(f'{COUNTRY} {wave} sources not available here: {e}')
         assert list(raw.index.names) == ['t', 'i', 'crop', 'u']
         assert {'ag_i02a', 'ag_i02b', 'ag_i02c', 'ag_i03'} <= set(raw.columns)
@@ -866,7 +867,7 @@ class TestDelivered:
         wave = '2013-14'
         try:
             raw = country.derivation_inputs(DEL, wave=wave)
-        except Exception as e:                # pragma: no cover - no microdata
+        except FileNotFoundError as e:                # pragma: no cover - no microdata
             pytest.skip(f'{COUNTRY} {wave} sources not available here: {e}')
         keys = raw.reset_index()[['i', '_crop_code', 'u', 'condition_sold']].drop_duplicates()
         assert len(keys) == UNRESOLVED[wave][0]
@@ -876,7 +877,7 @@ class TestDelivered:
     def test_the_overrule_inputs_are_the_contradicted_sales(self, country, wave):
         try:
             raw = country.derivation_inputs(OV, wave=wave)
-        except Exception as e:                # pragma: no cover - no microdata
+        except FileNotFoundError as e:                # pragma: no cover - no microdata
             pytest.skip(f'{COUNTRY} {wave} sources not available here: {e}')
         keys = raw.reset_index()[['i', '_crop_code', 'u', 'condition_sold']].drop_duplicates()
         assert len(keys) == 2
@@ -892,7 +893,7 @@ class TestDelivered:
         wave = '2013-14'
         try:
             harvest, sale, _ = malawi_mod._crop_pieces(wave)
-        except Exception as e:                # pragma: no cover - no microdata
+        except FileNotFoundError as e:                # pragma: no cover - no microdata
             pytest.skip(f'{COUNTRY} {wave} sources not available here: {e}')
         harv = malawi_mod._consolidate_harvest(harvest)
         with warnings.catch_warnings():

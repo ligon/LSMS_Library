@@ -826,14 +826,15 @@ class TestHeldData:
         # Pin every reported primitive, including the operands of differences
         # and the rates that could recover a withheld count. These fingerprints
         # cover complete reviewed reports at d0fbb6b7a. The validation report
-        # has since gained three counts for each country, and Togo's links the
-        # 29 corrections by name of 2026-12-31 (GH #2748).
+        # has since gained three counts for each country, Togo's links the 29
+        # corrections by name of 2026-12-31 (GH #2748), and Benin's the 45 roster
+        # continuations of the same day (GH #1738).
         reviewed = {
-            "Benin": "40df0ac0692e5a8798e7c2d4b17a623970b29dad5ec22258ec0a05c6117780d6",
+            "Benin": "bf39a2c11f409183f3a8e8ec7e2519b41910599fb70f7331c5b508d57ad04ac9",
             "CotedIvoire": "629124c08fc370b5ff443c5cc438dd239bb121a4174b272a49b1312da922d139",
             "Senegal": "b8611ffef5ff508a55461f649c36c879dc73512ca5818237dc960fb16e401df5",
             "Togo": "22f1f3ede0346b404610759a3beb778cdc22c32ae5eeda2f76d74c8584817a44",
-            "validation": "63b4fd996c54ace41d1edbad81d7a4e8a16c5782372ca369d0a3535b486c8aa6",
+            "validation": "0e12cd7fa887e9d0dcb954067fb7742603c45f9580c2de99c83adcc8ca583679",
         }
         for name, digest in reviewed.items():
             payload = json.dumps(reports[name], sort_keys=True, separators=(",", ":"), allow_nan=False)
@@ -856,25 +857,25 @@ class TestHeldData:
         result = reports["Benin"]
         _check(result["n_households_2018"] == 8012)
         _check(result["n_households_2021"] == 8032)
-        _check(result["n_links"] == result["n_same_grappe_menage"] == 6815)
-        _check(result["n_unlinked_recurring_keys"] == 179)
+        _check(result["n_links"] == result["n_same_grappe_menage"] == 6860)
+        _check(result["n_unlinked_recurring_keys"] == 134)
         _check(not result["has_preload_demographics"])
         served, chance = result["served"], result["chance"]
-        _check(served["n_links"] == chance["n_links"] == 6815)
-        _check(served["preloaded_current_total"] == 30821)
-        _check(served["preloaded_departed_total"] == served["preloaded_departed_unavailable"] == 5837)
+        _check(served["n_links"] == chance["n_links"] == 6860)
+        _check(served["preloaded_current_total"] == 31059)
+        _check(served["preloaded_departed_total"] == served["preloaded_departed_unavailable"] == 5851)
         _check(served["preloaded_departed_comparable"] == 0)
         _check(served["preloaded_current_unavailable"] == 284)
-        _check(served["preloaded_current_comparable"] == served["preloaded_all_demo_denominator"] == 30537)
-        _check(served["preloaded_all_demo_y5"] == served["preloaded_current_pid_sex_y5"] == 26212)
-        _check(served["preloaded_all_demo_y5_rate"] == round(26212 / 30537, 6))
-        _check(served["preloaded_current_pid_sex_y1"] == 19821)
-        _check(chance["preloaded_current_comparable"] == 22137)
-        _check(chance["preloaded_current_pid_sex_y5_rate"] == round(4621 / 22137, 6))
-        _check((served["hh_with_preloaded_current_match_y5"], chance["hh_with_preloaded_current_match_y5"]) == (6414, 2757))
+        _check(served["preloaded_current_comparable"] == served["preloaded_all_demo_denominator"] == 30775)
+        _check(served["preloaded_all_demo_y5"] == served["preloaded_current_pid_sex_y5"] == 26436)
+        _check(served["preloaded_all_demo_y5_rate"] == round(26436 / 30775, 6))
+        _check(served["preloaded_current_pid_sex_y1"] == 19984)
+        _check(chance["preloaded_current_comparable"] == 22306)
+        _check(chance["preloaded_current_pid_sex_y5_rate"] == round(4607 / 22306, 6))
+        _check((served["hh_with_preloaded_current_match_y5"], chance["hh_with_preloaded_current_match_y5"]) == (6459, 2735))
         _check("hh_head_current_or_departed_match" not in served)
-        _check((served["hh_head_current_match"], chance["hh_head_current_match"]) == (4975, 1168))
-        _check((served["hh_zero_overlap_current_y5"], chance["hh_zero_overlap_current_y5"]) == (281, 1787))
+        _check((served["hh_head_current_match"], chance["hh_head_current_match"]) == (5014, 1205))
+        _check((served["hh_zero_overlap_current_y5"], chance["hh_zero_overlap_current_y5"]) == (281, 1778))
 
     @private_held_check
     def test_senegal_includes_renumbered_links_and_partial_preloads(self, reports):
@@ -1002,7 +1003,7 @@ class TestHeldData:
         expected = {
             # Interviews, registered EHCVM links, candidates, comparisons, selected with
             # reference, false matches, selected without reference.
-            "Benin": (8032, 6815, 6889, 82431, 2515, 4, 1),
+            "Benin": (8032, 6860, 6889, 82431, 2515, 4, 1),
             "Togo": (6462, 4069, 4377, 50866, 1267, 2, 16),
             "Senegal": (7120, 6366, 6127, 73452, 3976, 3, 1),
             "Mali": (6143, 5029, 5023, 60216, 1562, 5, 0),
@@ -1018,8 +1019,8 @@ class TestHeldData:
             })
         pooled = result["pooled"]
         _check(pooled["n_households_2021"] == 34379)
-        _check(pooled["n_registered"] == 27310)
-        _check(pooled["n_unlinked"] == 7069)
+        _check(pooled["n_registered"] == 27355)
+        _check(pooled["n_unlinked"] == 7024)
         _check(pooled["n_candidates"] == pooled["n_evaluated"] == 27471)
         _check(pooled["n_comparisons"] == 327434)
         _check(pooled["n_unevaluable"] == 0)
@@ -1028,7 +1029,7 @@ class TestHeldData:
         _check(pooled["n_below_tier"] == 14842)
         _check(pooled["n_unselected"] == 15702)
         _check(pooled["n_registered_candidates"] == 26929)
-        _check(pooled["n_registered_outside_pool"] == 381)
+        _check(pooled["n_registered_outside_pool"] == 426)
         _check(pooled["n_registered_candidates_unselected"] == 15178)
         _check(pooled["n_candidates_without_reference"] == 542)
         _check(pooled["n_unique_matched"] == 11769)

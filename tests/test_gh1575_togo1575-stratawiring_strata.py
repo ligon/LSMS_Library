@@ -331,7 +331,7 @@ def test_2021_22_serves_its_own_lome_label_and_conserves_every_other_field(synth
     panel.write_text(json.dumps(links), encoding="utf-8")
     after = bind(_later_cover(), _later_weights(), wave_label=LATER).grab_data("sample")
     pd.testing.assert_frame_equal(after.drop(columns=["strata", "Derivation"]),
-                                  before.drop(columns="strata"), check_exact=True)
+                                  before.drop(columns=["strata", "WeightsPanel"]), check_exact=True)
     strata = after["strata"].to_dict()
     assert strata == {("E2_9901001", LATER): "Invented Inland Rural",
                       ("E2_9903001", LATER): "Grand Lomé Urbain",

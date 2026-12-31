@@ -2602,14 +2602,20 @@ class Wave:
             parts.append("parent_cmap=" + (cached_file_hash(fallback) or "none"))
             parts += _categorical_dir_hash_parts("parent_cmap", parent)
 
-        # Three EHCVM sample hooks read panel_ids before caching. The
-        # committed map is in binp below. A private JSON takes precedence
-        # (GH #1468) and must invalidate both tiers on change or removal.
+        # Sample hooks that use the crosswalk before caching need the
+        # selected private inputs too. Installed JSON is in binp below.
         if table == "sample" and self.year == "2021-22":
-            from .ehcvm import _panel_proxy_maps
-            override = _panel_proxy_maps(self.country.name).get("panel_ids")
-            if override is not None and override.parent != cdir:
-                parts.append("private-panel-ids=" + (cached_file_hash(override) or "none"))
+            if self.country.name == "Benin":
+                # #1738 verifies *both* maps before setting the proxy and
+                # stamping inferred links. Mark the bundled choice too,
+                # retiring old waves built under a now-removed override.
+                parts.extend(self.country._panel_json_hash_parts())
+            else:
+                # The other three proxy hooks only consult membership.
+                from .ehcvm import _panel_proxy_maps
+                override = _panel_proxy_maps(self.country.name).get("panel_ids")
+                if override is not None and override.parent != cdir:
+                    parts.append("private-panel-ids=" + (cached_file_hash(override) or "none"))
 
         data_info = _parse_data_info_cached(wave_dir / "data_info.yml", di_hash)
         block = data_info.get(table) if isinstance(data_info, dict) else None
@@ -7146,15 +7152,10 @@ class Country:
                 "cmake=" + (cached_file_hash(cdir / "Makefile") or "none"),
             ]
             # Isolated Make builders can use membership and renames,
-            # even when they aggregate away the household index. A raw
-            # wave does not acquire this country dependency (#2748).
+            # even when they aggregate away the household index (#2748).
+            # Wave keys separately track what their own producers use.
             if method_name not in JSON_CACHE_METHODS and "panel_ids" in self.data_scheme:
-                for name in sorted(JSON_CACHE_METHODS):
-                    chosen = self._panel_json_source(name)
-                    # Installed inputs are already hashed by cbinp. Mark
-                    # that choice too so removing an override invalidates.
-                    key = "bundled" if chosen.parent == cdir else cached_file_hash(chosen)
-                    country_parts.append(f"{name}=" + (key or "unreadable"))
+                country_parts.extend(self._panel_json_hash_parts())
             # The prepared-Wave collectors choose which physical evidence
             # becomes the Country footer. A later warm read can validate the
             # report fields, but cannot reconstruct that original path.
@@ -12081,6 +12082,15 @@ class Country:
 
         path = data_root(self.name) / "_" / f"{name}.json"
         return path if path.exists() else self.file_path / "_" / path.name
+
+    def _panel_json_hash_parts(self) -> list[str]:
+        """Record the selected maps. The build-input scans hash bundled files."""
+        parts = []
+        for name in sorted(JSON_CACHE_METHODS):
+            chosen = self._panel_json_source(name)
+            key = "bundled" if chosen.parent == self.file_path / "_" else cached_file_hash(chosen)
+            parts.append(f"{name}=" + (key or "unreadable"))
+        return parts
 
     def _panel_source_keys(self) -> tuple[str | None, str | None]:
         return tuple(cached_file_hash(self._panel_json_source(name))

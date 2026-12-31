@@ -269,12 +269,13 @@ class TestPromotion:
 
     def test_the_committed_yaml_is_what_the_csv_generates(self):
         m = _promotion_script()
-        rows = list(csv.DictReader(m.CSV.open()))
+        with m.CSV.open(encoding="utf-8", newline="") as _fh:
+            rows = list(csv.DictReader(_fh))
         assert m.validate(rows) == []
         drift = []
         for country, text in m.generate(rows).items():
             path = Path(countries_root()) / country / "_" / "recall.yml"
-            if path.parent.is_dir() and path.read_text() != text:
+            if path.parent.is_dir() and path.read_text(encoding="utf-8") != text:
                 drift.append(country)
         assert not drift, (
             f"recall.yml differs from what food_recall.csv generates for "
@@ -290,7 +291,8 @@ class TestCoverage:
                     / ".coder" / "coverage" / "food_recall.csv")
         if not csv_path.exists():
             pytest.skip("evidence CSV is source-checkout only")
-        want = {(r["country"], r["wave"]) for r in csv.DictReader(csv_path.open())}
+        with csv_path.open(encoding="utf-8", newline="") as _fh:
+            want = {(r["country"], r["wave"]) for r in csv.DictReader(_fh)}
         got = {(c, w) for c, w, _ in _all_records()}
         missing = want - got
         assert not missing, f"CSV rows that reached no recall.yml: {sorted(missing)}"

@@ -81,7 +81,7 @@ _TOGO_LINKED = {
     (415, 2), (416, 8), (435, 6), (446, 5), (470, 4), (477, 9), (501, 8), (539, 6),
 }
 _REFERENCES = {
-    "Benin": "436c53b6b0c9d66e4c044ca0431d6ded260c2b801d7884ee3ca6138ec9c7679b",
+    "Benin": "7c21bf77ef91e1e4056eb40000cea8760f13df75724b2c304519f6f499300f53",
     "Mali": "681ee2619fb1596ff5c95f9168d4df77fd0bbfca046af72dfa3724454abdc198",
     "Niger": "4d4afdf3f60d72889bc5f21301c86eb642e4055b663a6bfa0029b9943f921848",
     "Senegal": "592eed76773fc18e60fe2edf3a98e94182dd32886ef9e5f9d330a5320fc7e971",

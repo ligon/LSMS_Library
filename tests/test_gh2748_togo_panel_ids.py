@@ -306,7 +306,7 @@ def _named_covers(key, panel, others=()):
     """Covers holding one named household, whose people the names speak of."""
     keys = [key, *others, (9901, 1), (9901, 2)]
     old = pd.DataFrame(keys, columns=["grappe", "menage"])
-    flags = [panel] + [2] * len(others) + [1, 2]
+    flags = [panel] + [1 if k == UNLINKED else 2 for k in others] + [1, 2]
     label = {1: "Ménage panel", 2: "Ménage non-panel"}
     return old, old.assign(PanelHH=[label[f] for f in flags]), old.assign(panel=flags)
 
@@ -367,7 +367,6 @@ class TestNames:
         """470-3 can have 470007 only because 2021-22's 470-7 is unlinked, by name."""
         gen = _generator()
         frames = _named_covers((470, 3), 1, others=[(470, 7)])
-        frames[2]["panel"] = [1, 1, 1, 2]
         gen.check_single_pass(*gen.link(*frames)[:3])
         monkeypatch.setattr(gen, "OTHER_PEOPLE", frozenset())
         with pytest.raises(AssertionError, match="claim one 2018 household"):

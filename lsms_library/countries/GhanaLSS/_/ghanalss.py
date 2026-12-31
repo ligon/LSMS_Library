@@ -959,23 +959,38 @@ def reduce_duplicate_food_rows(df, keys, quantity='Quantity', price='Price'):
     d = df.copy()
     d['_qp'] = (pd.to_numeric(d[quantity], errors='coerce')
                 * pd.to_numeric(d[price], errors='coerce'))
-    # min_count=1 throughout: a plain 'sum' returns 0.0 for an ALL-NA group,
-    # which would turn "this visit recorded nothing" into a recorded zero and
-    # smuggle the row past the caller's dropna(how='all').  Measured when this
-    # was wrong: +32,040 phantom rows on the delivered table.
-    _sum = lambda s: s.sum(min_count=1)
-    spec = {quantity: (quantity, _sum), '_qp': ('_qp', _sum), '_pf': (price, 'first')}
     # Every OTHER column is carried, not dropped: the additive measures SUM
     # (they are `_ADDITIVE_MEASURE_COLUMNS` and a sum of all-NA stays NA), and
     # anything else -- `s`, a wave tag -- is constant within a key by
     # construction, so `first` is exact rather than a choice.
-    carried = [c for c in d.columns if c not in keys and c not in (quantity, price, '_qp')]
-    for c in carried:
-        spec[c] = (c, _sum) if c in _ADDITIVE_MEASURES else (c, 'first')
-    out = d.groupby(keys, sort=False, dropna=False).agg(**spec).reset_index()
+    key_cols = [keys] if isinstance(keys, str) else list(keys)
+    carried = [c for c in d.columns
+               if c not in key_cols and c not in (quantity, price, '_qp')]
+    sum_cols = [quantity, '_qp'] + [c for c in carried if c in _ADDITIVE_MEASURES]
+    first_cols = [c for c in carried if c not in _ADDITIVE_MEASURES]
+    # Coerce object-typed additive columns to numeric so Cython sum(min_count=1)
+    # matches legacy Series.sum(min_count=1) float inference for numeric/NA rows.
+    # Text that is not a number raises: a coerced NaN would drop a recorded value.
+    for c in sum_cols:
+        if d[c].dtype == object:
+            d[c] = pd.to_numeric(d[c])
+    # Vectorized Cython GroupBy reductions (GH #905): min_count=1 keeps an
+    # ALL-NA group as NA rather than 0.0 (which would turn "this visit recorded
+    # nothing" into a recorded zero and smuggle the row past the caller's
+    # dropna(how='all'); measured +32,040 phantom rows when wrong), while a
+    # group with a recorded 0.0 sums to 0.0 and triggers the _pf fallback.
+    grouped = d.groupby(keys, sort=False, dropna=False)
+    out = grouped[sum_cols].sum(min_count=1).reset_index()
+    firsts = grouped[[price] + first_cols].first().reset_index(drop=True)
+    for c in first_cols:
+        out[c] = firsts[c]
+    out = out[key_cols + [quantity, '_qp'] + carried]
     q = pd.to_numeric(out[quantity], errors='coerce')
-    out[price] = (out['_qp'] / q).where(q.notna() & (q != 0), out['_pf'])
-    return out.drop(columns=['_qp', '_pf'])
+    out[price] = (out['_qp'] / q).where(q.notna() & (q != 0), firsts[price])
+    out = out.drop(columns=['_qp'])
+    if df.attrs:
+        out.attrs = d.attrs
+    return out
 
 
 def reconcile_after_crosswalk(df):
