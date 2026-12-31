@@ -202,13 +202,16 @@ G and the positive sales keep the #1724 Farm-level route.
 
 - The convention is narrow. The ladder joins on the unit and a No has none,
   so only a harvest row without a unit can match. This gives 3,301 rows of
-  31,673. Stamping every harvest row of the crop would be a new rule for
-  all waves and needs a ruling.
+  31,673. Before #824 (`85947ff52`) the four earlier waves showed a zero on
+  every single-plot row; that commit removed 62,550 of them unannounced
+  (both versions built and counted). Going wider again is the maintainer's
+  decision.
 - Only code 2 is admitted. A blank gate and a Yes without amounts are left
   out, so `Sale_gate` is missing there. Earlier waves serve `unknown` or
   `yes` on the 5 such rows that would match.
 - The raw recount used `pandas.read_stata` on the released files. The served
   count equals the raw count row by row in both modules.
 - Mutations: the new tests fail on `d885ae678` (5 of 9) and when a blank
-  counts as a No (3 of 9). The #1190 source comparison lists the renamed
+  counts as a No (3 of 9). Losing the panel households' No answers fails
+  `test_a_panel_households_no_is_served`, which needs no survey files. The #1190 source comparison lists the renamed
   helper.

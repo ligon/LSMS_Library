@@ -121,6 +121,20 @@ def test_the_repeated_panel_copy_of_a_no_is_left_out(answers):
     pd.testing.assert_frame_equal(build(), before)
 
 
+def test_a_panel_households_no_is_served(answers):
+    """A panel household that was not refreshed keeps its rainy No answers."""
+    files, build = answers
+    for name, extra in (
+            ('ag_mod_g_24.dta', _g('y5_hhid', [('retained', 'a', 5, 0, None)])
+             .assign(ag_g13c=None, ag_g13b_oth=None)),
+            ('ag_mod_i_24.dta', _i('y5_hhid', [('retained', 5, None, None, None)])
+             .assign(ag_i01=2, ag_i02c=None, ag_i02b_oth=None))):
+        files[PN + name] = pd.concat([files[PN + name], extra], ignore_index=True)
+    row, = _row(build().reset_index(), 5).query("i == 'retained'").to_dict('records')
+    assert (row['Quantity_sold'], row['Value_sold']) == (0, 0)
+    assert (row['Sale_gate'], row['Sale_coverage']) == ('no', 'blank')
+
+
 def test_a_perennial_no_and_a_no_for_no_crop(modern_crop, perennial_inputs):
     files, _, build = modern_crop
     files[XS + 'ag_mod_p.dta'] = _p('case_id', 'ag_p0c', [

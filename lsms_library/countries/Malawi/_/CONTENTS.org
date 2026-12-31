@@ -2858,6 +2858,9 @@ Quantity_sold= is a price *per kg* sitting on a row whose declared =u=
 says =50 kg Bag=: a *silent factor-of-50 error* in any per-kg farmgate
 price, with nothing in the table to signal it.
 
+(Added 2026-12-31: the same change turned 62,550 zero-sale rows into missing
+ones, because a No has no unit. See the GH #2775 entry on No answers.)
+
 The fix carries the sale unit through =_sale_block= and merges on
 =(i, _crop_code, u)=, so the ratio is a price per the row's declared unit
 by construction.  Harvest rows are unchanged in every wave (33,349 /
@@ -10655,18 +10658,45 @@ That row is served =Quantity_sold= = =Value_sold= = 0 with =Sale_gate= =no=,
 zero. The rule is the same in all four waves, for G/I and for P/Q. No wave
 serves dry-season (dimba) harvests or sales.
 
+The table leaves out crops where a No line also carries an amount (6 harvest
+rows in 2010-11 and 1 in 2013-14).
+
 | wave    | harvest rows whose crop has only No | harvest above 0 | served 0/0 |
 |---------+-------------------------------------+-----------------+------------|
-| 2010-11 |                              24,748 |          23,544 |        892 |
-| 2013-14 |                               9,422 |           9,054 |        224 |
+| 2010-11 |                              24,742 |          23,538 |        892 |
+| 2013-14 |                               9,421 |           9,053 |        224 |
 | 2016-17 |                              27,772 |          24,137 |      2,428 |
 | 2019-20 |                              37,454 |          34,204 |      2,160 |
 | 2024-25 |                              31,673 |          26,862 |      3,301 |
 
 *So 28,372 of the 31,673 stay missing*, as 96%, 98%, 91% and 94% do in the
 earlier waves. Of the 3,301 rows (2,480 of G, 821 of P) 3,292 are a harvest
-of 0, 8 a blank and 1 a positive amount without a unit. Showing No on the
-other rows would be a new rule for every wave, and no ruling asks for it.
+of 0, 8 a blank and 1 a positive amount without a unit.
+
+*The rows shown do not represent the households that answered No.* In
+2024-25, 5,244 households answered No for every crop. A zero shows for 280
+of the 312 with no positive harvest (90%), but for only 1,001 of the 4,932
+with one (20%).
+
+*The narrow reach dates from GH #824, not from the first version.* Until
+=85947ff52= (2026-09-08) the four earlier waves matched a sale on household
+and crop alone, so every harvest row of a single-plot crop showed the zero.
+That commit added the sale unit to the match, for prices. It also turned
+62,550 zero rows into missing ones. Neither its message nor the #824 section
+of this file says so. Counted by building both versions, rows with quantity
+and value sold both 0:
+
+| wave    | before #824 | after #824 |    now |
+|---------+-------------+------------+--------|
+| 2010-11 |      18,587 |        899 |    892 |
+| 2013-14 |       6,918 |        225 |    224 |
+| 2016-17 |      19,048 |      2,351 |  2,428 |
+| 2019-20 |      23,526 |      2,054 |  2,160 |
+
+The old zeros came from summing blanks and not from reading the No, so a few
+stood for unanswered questions. Showing an explicit No on every single-plot
+row would restore the old reach in four waves. Multi-plot rows, and 2024-25,
+would be new. Whether to do it is open (GH #2775).
 
 *The 2024-25 answers*, read from the raw files without the library, one line
 per household and crop, repeated panel copies left out:
@@ -10699,7 +10729,10 @@ and =Feature= agree with the cold build.
 - =gross_crop_revenue= gains 1,281 household-waves (3,273 household-crops),
   all 0. The total does not change, but the 2024-25 mean falls from 505,704
   to 421,694 MWK per household listed and the median from 112,500 to 75,000,
-  because more households are listed.
+  because more households are listed. Such a zero means "no rainy-season or
+  tree-crop sale", not "sold no crops": 105 of the 1,281 households report a
+  dry-season sale in Module O (104 with a positive amount), which this table
+  does not serve.
 - Nothing else moves: =harvest_kg_factors= (with and without the
   price-implied rung), =sold_kg_factors=, =harvest_kg=, =survey_kg_price_factors=,
   =median_price_valuation=, =crop_diversity=, the sale fit of every wave, the
