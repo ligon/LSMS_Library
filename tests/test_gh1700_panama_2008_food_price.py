@@ -62,13 +62,15 @@ def test_only_a_computed_price_on_a_physical_unit_takes_the_key(script):
         ('money', 'Otros', pd.NA, 'purchased', 0.0, 6.0),
         ('no-payment', 'Arroz', 'pound', 'purchased', 5.0, np.nan),
         ('no-quantity', 'Arroz', 'pound', 'purchased', 0.0, 10.0),
+        ('sums-to-zero', 'Arroz', 'pound', 'purchased', 2.0, 4.0),
+        ('sums-to-zero', 'Arroz', 'pound', 'purchased', -2.0, 6.0),
         ('own', 'Arroz', 'pound', 'produced', 4.0, 8.0),
         ('gift', 'Arroz', 'pound', 'inkind', 2.0, np.nan),
         ('no-unit', 'Arroz', pd.NA, 'purchased', 2.0, 3.0)))
     money = _one(out, 'money')
     assert (money.Quantity, money.Expenditure, money.Price) == (10.0, 10.0, 1.0)
     assert pd.isna(money.Derivation)
-    for i in ('no-payment', 'no-quantity', 'own', 'gift'):
+    for i in ('no-payment', 'no-quantity', 'sums-to-zero', 'own', 'gift'):
         assert pd.isna(_one(out, i).Price) and pd.isna(_one(out, i).Derivation), i
     # A priced purchase with no recorded unit is still a ratio.
     assert _one(out, 'no-unit').Price == 1.5 and _one(out, 'no-unit').Derivation == KEY
