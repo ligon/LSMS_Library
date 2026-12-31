@@ -2468,3 +2468,17 @@ by more than four ULP. On invented operands =[1e16, 1, 1, -1e16]= it
 gives 2 where the original scalar sum gives 0. Only singletons use the
 grouped result. Every repeated key keeps the scalar sum in source order,
 including its missing operands and the =min_count=1= rule.
+
+* 2026-12-31 -- The standalone unit tables still need a codec (GH #926)
+
+The “pure ASCII” observation above concerns the retired =food_items.org=.
+=_/units.org= contains 38 high bytes, all non-breaking spaces (0xA0).
+It fails strict UTF-8. ISO-8859-1 and Windows-1252 give identical typed
+tables here, which cannot identify the historical encoding.
+
+The explicit ISO-8859-1 reads cover =unit09= (44 codes) and
+=harmonizedunit= (47 Preferred labels). Four calls in the three food
+scripts and three in =w1_unit_labels= and =harvest_unit_vocabulary=
+share this file. Checks with invented purchases cover both lookups in
+2009-10 and the later wave columns. The global =Kilogram= → =Kg= mapping
+comes after the script. A change needs both food and harvest checks.

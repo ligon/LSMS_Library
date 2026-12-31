@@ -7417,3 +7417,25 @@ by ~25–40% while overstating vegetable/spice =Sac moyen= harvests (13–40 kg)
 (and =Sac gros + Tine= 92.9% / 86.3%).  *Cache:* 0 Burkina Faso country or wave cache hashes
 move; =lsms_library/_burkina_harvest_container_audit.py= is unimported by any runtime builder.
 Tests: =tests/test_gh1976_burkina_harvest_containers.py=.
+
+* 2026-12-31 -- Household spellings behind S05 quote slots (GH #794)
+
+Of the 138,534 current 2018-19 price slots, 131,968 have a household
+product label by code and 6,566 use the separate S05 description fallback.
+On the first branch 31 of the 45 guarded spellings account for 44,004
+slots. Counted on these fixed slots, replacing the keys alone loses those
+44,004 matches. Reversing the household strings alone loses 5,882 matches
+but changes only 3,052 projected item names. A miss can return text equal
+to the Preferred label. These are lookup counts, with R35(a) unchanged.
+
+For the household file itself the historical =Ã= or =Â= search finds 47,240
+rows. The extra 1,394 with U+00C5 U+0093 account for the difference to
+48,634. The live =&nbsp;= keys in 2021-22 and the earlier cp1252 repairs
+are separate from this format-118 count.
+
+The price helper uses =_get_packaged_categorical_mapping=. Its named
+lookup passes the key through =format_id=, so the literal =11.0= and
+=15.0= in the 295-row table become =11= and =15= there. The household
+Wave dictionary keeps the two literal keys. This distinction supplies
+no missing household category labels. All 45 guarded pairs agree across
+the two lookups.
