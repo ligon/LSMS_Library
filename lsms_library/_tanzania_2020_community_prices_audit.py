@@ -14,7 +14,6 @@ import pandas as pd
 from ._community_prices import _LINKED_FOODS
 from .countries.Tanzania._ import tanzania_residence as residence
 from .countries.Tanzania._.tanzania import harmonized_food_labels
-from .crop_valuation import _other_sellers
 from .diagnostics import suspect_community_prices
 from .local_tools import get_categorical_mapping, get_dataframe
 from .paths import countries_root
@@ -52,13 +51,14 @@ def _unique(frame, keys, what):
 def _quote(unit, amount, payment):
     """Mass and rate only for positive, finite, explicit-mass reports.
 
-    Keep decimal quantities and rates as fractions through the household
-    median. Rounding both rates separately can miss an exact tenfold gap.
+    Keep decimal quantities and rates as fractions through both comparisons.
+    Use numeric coercion only for the validity check, preserving the submitted
+    decimals when forming the fractions.
     Assignment by index leaves invalid reports blank in the caller's frame.
     """
-    amount, payment = pd.to_numeric(amount), pd.to_numeric(payment)
-    valid = (unit.isin([1, 2]) & amount.gt(0) & np.isfinite(amount)
-             & payment.gt(0) & np.isfinite(payment))
+    size, paid = pd.to_numeric(amount), pd.to_numeric(payment)
+    valid = (unit.isin([1, 2]) & size.gt(0) & np.isfinite(size)
+             & paid.gt(0) & np.isfinite(paid))
     quantity = amount[valid].map(lambda x: Fraction(str(x)))
     kg = quantity.where(unit[valid].eq(1), quantity / 1000)
     bill = payment[valid].map(lambda x: Fraction(str(x)))
@@ -91,6 +91,10 @@ def _markets(raw, walk, hits, item_names):
     linked = _y5(hits, tagged=True)
     if "country" not in linked:
         raise ValueError("Missing linked country")
+    screen = hits.attrs.get("screen", "linked")
+    if (not isinstance(screen, str) or screen != "linked"
+            or ("screen" in linked and not linked.screen.eq("linked").fillna(False).all())):
+        raise ValueError("Expected linked screen for Tanzania Y5 overlap")
     # Compare contributors, including their village basis, entirely in memory.
     keys = ["t", "v", "cluster", "item_id", *VILLAGE]
     contributors = linked.rename(columns={
@@ -105,20 +109,36 @@ def _markets(raw, walk, hits, item_names):
     return rows
 
 
+def _peer_medians(rates):
+    """Exact median after removing each voter's one vote, in input order.
+
+    The shared _other_sellers converts to float, which can lose a 1% tie.
+    Sort once per source item. Removing a vote at or below a middle rank
+    shifts that rank one place to the right, including when votes tie.
+    """
+    ordered = sorted(rates)
+    others = len(ordered) - 1
+    if not others:
+        return None
+    left, right = (others - 1) // 2, others // 2
+
+    def remaining(rank, removed):
+        return ordered[rank + int(removed <= ordered[rank])]
+
+    return [(remaining(left, vote) + remaining(right, vote)) / 2 for vote in rates]
+
+
 def _kg_comparison(rows, voter):
     """One median per source code and voter. Judge each report individually."""
     kg = rows.loc[rows.cm_f061.eq(1) & rows.rate.notna() & rows[voter].notna()].copy()
-    kg["rate"] = kg.rate.astype(float)  # #2633 uses the library's leave-one-voter-out median.
     keys = ["t", "item_id", voter]
-    votes = kg.groupby(keys, sort=False).rate.median().reset_index()
-    n = len(votes)
-    votes["peer"], votes["others"] = _other_sellers(
-        votes[["t", "item_id"]], votes[voter].to_numpy(), np.ones(n, dtype=bool),
-        votes.rate.to_numpy(dtype=float), np.ones(n),
-    )
+    votes = kg.groupby(keys, sort=False).rate.agg(median).reset_index()
+    groups = votes.groupby(["t", "item_id"], sort=False).rate
+    votes["others"] = groups.transform("size") - 1
+    votes["peer"] = groups.transform(_peer_medians)
     peers = votes.set_index(keys)[["peer", "others"]]
     eligible = kg.join(peers.loc[peers.others.ge(10)], on=keys, how="inner", validate="many_to_one")
-    low = eligible.loc[eligible.cm_f062.ge(100) & (eligible.rate / eligible.peer).le(.01)]
+    low = eligible.loc[eligible.cm_f062.ge(100) & (100 * eligible.rate).le(eligible.peer)]
     one = low.loc[low.cm_f063.eq(1)]
     other = low.loc[low.cm_f063.ne(1)]
     interviews = rows.loc[rows.v.isin(one.v), DISTRICT]
@@ -127,8 +147,8 @@ def _kg_comparison(rows, voter):
         "quotes": len(kg), "voters": kg[voter].nunique(), "eligible": len(eligible),
         "possible_reversals": len(one), "other_low": len(other),
         "fewest_peers_for_reversals": int(one.others.min()) if len(one) else 0,
-        "reversed_in_band": int(((one.cm_f062 / one.cm_f063) / one.peer).between(.5, 2).sum()),
-        "grams_in_band": int((other.rate * 1000 / other.peer).between(.5, 2).sum()),
+        "reversed_in_band": int((1 / one.rate / one.peer).between(Fraction(1, 2), 2).sum()),
+        "grams_in_band": int((other.rate * 1000 / other.peer).between(Fraction(1, 2), 2).sum()),
         "district_fields_blank": bool(len(one) and interviews.isna().all().all()),
         "partial_linked_overlap": partial_overlap,
     }, low.index

@@ -2852,6 +2852,9 @@ a regional match. Repeating it by sampling cluster requires
 The nine possible reversals remain. The count of low rates with other
 bills falls from 12 to 11. Both comparisons use each source item
 separately, even where #2657 groups several varieties under one food.
+In each comparison, a rate exactly 1% of the other voters' median
+qualifies when the amount is at least 100 kg and there are at least ten
+other voters. The audit retains fractional amounts through both medians.
 
 For #2649, count quotes in the fourteen foods with complete geography
 before requiring either reference. Of 4,372 single-quote cells, 923
@@ -2863,6 +2866,11 @@ at least three households. Excluding only =new location= leaves 604,
 since it retains unknown and inapplicable cases. A match in the same
 wave and sampling cluster establishes neither the place of purchase nor
 simultaneous interviews.
+
+In Y5 v02, all 453 sampling clusters matched to the 458 linked community
+interviews have both Region and Rural. The seven-day test in the
+crosswalk resolves ties between possible clusters. It does not date a
+household purchase.
 
 *** =CONTENTS.org= WAS a build input here --- RESOLVED by retiring the script (GH #836, 2026-10-17)
 

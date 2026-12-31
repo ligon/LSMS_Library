@@ -1,5 +1,10 @@
 """Tanzania Y5 village prices. Only counts and predicates leave the held fixture."""
 
+from decimal import Decimal
+from fractions import Fraction
+from math import inf, nextafter
+from statistics import median
+
 import pandas as pd
 import pytest
 
@@ -76,6 +81,46 @@ def test_kg_amount_and_rate_thresholds_are_inclusive_and_independent():
     kg = audit.summarize(**data)["interview"]
     assert kg["other_low"] == 2
     assert kg["possible_reversals"] == 1
+
+
+@pytest.mark.parametrize("amount,expected", [
+    (nextafter(111.25, 0), 0), (111.25, 1), (nextafter(111.25, inf), 1),
+    (Decimal("111.249999999999999999"), 0),
+])
+def test_fractional_lots_on_either_side_of_one_percent(amount, expected):
+    lot = Fraction("111.25")
+    focus, peer = 1 / lot, 100 / lot
+    assert 100 * focus == peer and float(focus) / float(peer) > .01
+    rows = [(f"mock/peer/{k}", ITEM, 1, 111.25, 100) for k in range(10)]
+    rows.append(("mock/focus", ITEM, 1, amount, 1))
+    data = _inputs([(*row, None, None, None) for row in rows])
+    result = audit.summarize(**data)
+    for population in ("interview", "exact_cluster"):
+        assert result[population]["eligible"] == 11
+        assert result[population]["possible_reversals"] == expected
+
+
+def test_the_middle_votes_are_exact_after_dropping_a_whole_cluster():
+    # The donor has two readings. Its one vote lies halfway between them.
+    # The focus cluster also has two readings, both excluded together.
+    bills = [50] * 5 + [80, 220] + [200] * 4
+    rows = [(f"mock/peer/{k}", ITEM, 1, 111.25, bill) for k, bill in enumerate(bills)]
+    rows += [("mock/first", ITEM, 1, 111.25, 1), ("mock/second", ITEM, 1, 111.25, 25)]
+    data = _inputs([(*row, None, None, None) for row in rows])
+    links = data["walk"]
+    links.loc[6, "cluster"] = links.loc[5, "cluster"]
+    links.loc[12, "cluster"] = links.loc[11, "cluster"]
+    result = audit.summarize(**data)
+    assert result["exact_cluster"]["voters"] == 11
+    assert result["exact_cluster"]["fewest_peers_for_reversals"] == 10
+    assert result["exact_cluster"]["possible_reversals"] == 1
+
+
+def test_peer_medians_match_direct_exclusion_with_ties_and_both_parities():
+    for n in range(11, 24):
+        votes = [Fraction(1 + (k * 5) % 7, 13) for k in range(n)]
+        expected = [median(votes[:i] + votes[i + 1:]) for i in range(n)]
+        assert audit._peer_medians(votes) == expected
 
 
 @pytest.mark.parametrize("link", ["region", "blank", "shared"])
@@ -220,6 +265,20 @@ def test_missing_mappings_and_unchecked_overlap_cannot_become_empty_results():
         audit.summarize(**data)
 
 
+@pytest.mark.parametrize("tag_location", ["column", "attribute"])
+def test_a_contributor_cannot_claim_another_screen(tag_location):
+    data = _paired()
+    hits = _hits(data["raw"].iloc[:1]).assign(screen="linked")
+    data["linked_hits"] = hits
+    assert audit.summarize(**data)["linked_contributors"] == 1
+    if tag_location == "column":
+        hits["screen"] = "source"
+    else:
+        hits.attrs["screen"] = "source"
+    with pytest.raises(ValueError, match="linked screen"):
+        audit.summarize(**data)
+
+
 def test_form_uses_its_own_item_dictionary_by_code():
     raw = pd.DataFrame({
         "y5_hhid": ["mock/buyer/a", "mock/buyer/b"], "itemcode": [OTHER, ITEM],
@@ -232,17 +291,76 @@ def test_form_uses_its_own_item_dictionary_by_code():
         audit._food_form(raw, "toy", {}, names)
 
 
+def _fields(counts, predicates):
+    return {**dict.fromkeys(counts.split(), int), **dict.fromkeys(predicates.split(), bool)}
+
+
+_KG_FIELDS = _fields(
+    "quotes voters eligible possible_reversals other_low fewest_peers_for_reversals "
+    "reversed_in_band grams_in_band",
+    "district_fields_blank partial_linked_overlap",
+)
+_SUPPORT_FIELDS = _fields("with_purchases both both_supported", "fewer_supported_flags")
+_HELD_FIELDS = {
+    "interview": _KG_FIELDS, "exact_cluster": _KG_FIELDS,
+    "same_candidates_among_matches": bool, "linked_contributors": int,
+    "dual": {
+        **_fields("mass_purchases quotes cells singletons with_district with_purchases "
+                  "both both_supported flags supported_flags",
+                  "distinct_markets both_directions equal_mass_different_bill "
+                  "equal_bill_different_mass disjoint"),
+        "same_location": _SUPPORT_FIELDS, "exclude_new": _SUPPORT_FIELDS,
+    },
+}
+
+
+def _permitted(value, schema):
+    if isinstance(schema, type):
+        return type(value) is schema
+    return (type(value) is dict and value.keys() == schema.keys()
+            and all(_permitted(value[k], spec) for k, spec in schema.items()))
+
+
+def _checked_held_summary():
+    # An unexpected key or a source exception can contain an answer.
+    # Fail outside the exception handler so no original exception is chained.
+    result = None
+    try:
+        result = audit.held_summary()
+        if _permitted(result, _HELD_FIELDS):
+            return result
+        problem = "Unexpected Tanzania held aggregate fields or types"
+    except Exception:
+        problem = "Tanzania held calculation failed"
+    del result  # Keep unapproved fields out of traceback locals too.
+    pytest.fail(problem, pytrace=False)
+
+
+def test_held_failures_do_not_print_keys_answers_or_source_exceptions(monkeypatch):
+    result = audit.summarize(**_paired())
+    monkeypatch.setattr(audit, "held_summary", lambda: result)
+    assert _checked_held_summary() == result
+    result["dual"]["same_location"]["mock/private"] = 1
+    with pytest.raises(pytest.fail.Exception, match="Unexpected Tanzania held"):
+        _checked_held_summary()
+    del result["dual"]["same_location"]["mock/private"]
+    result["interview"]["quotes"] = "mock/private"
+    with pytest.raises(pytest.fail.Exception, match="Unexpected Tanzania held"):
+        _checked_held_summary()
+
+    def fail():
+        raise ValueError("mock/private")
+
+    monkeypatch.setattr(audit, "held_summary", fail)
+    with pytest.raises(pytest.fail.Exception) as failure:
+        _checked_held_summary()
+    assert str(failure.value) == "Tanzania held calculation failed"
+    assert failure.value.__context__ is None
+
+
 @pytest.fixture(scope="module")
 def held_audit():
-    def aggregate(value):
-        if isinstance(value, dict):
-            return all(aggregate(v) for v in value.values())
-        return type(value) in (int, bool)
-
-    result = audit.held_summary()
-    if not aggregate(result):
-        pytest.fail("Expected only counts and predicates in the held fixture", pytrace=False)
-    return result
+    return _checked_held_summary()
 
 
 @pytest.mark.requires_s3
