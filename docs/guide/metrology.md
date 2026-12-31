@@ -729,6 +729,16 @@ sale, a 0 sold for 0 included, is not a report. A sale whose index has a
 missing value cannot be linked back to its row: it is left out and counted
 in `manifest["options"]["incomplete_keys"]`.
 
+Keep `Sale_gate` and `Sale_coverage` on Malawi's crop table. A sale with
+a missing quantity or receipt still appears in the report if the other
+amount is positive and the key is complete. Even two positive totals
+can come from different lines. Both the sale-only and joint fits require
+positive amounts, `Sale_gate="yes"` and `Sale_coverage="complete"` before
+using a Malawi sale for training or a validation ratio. The same check
+applies to another provider that supplies either diagnostic on any row.
+Empty columns inherited from another country in a pooled table do not
+change an unrelated provider's eligibility.
+
 ```python
 crop = ll.Country("Malawi").crop_production()
 sales = ll.Metrology.capeau_dercon_sales(crop, country="Malawi")
@@ -793,27 +803,39 @@ held-out sale casts no vote on its cell's dimension.
 `manifest["options"]` counts the admitted sales (`observations`) and their
 distinct `sellers`.
 
-The donor rule for sales is the purchase rule's `Derivation` half. A sale
-whose key is in one of the three classes trains nothing and is not checked.
-The same holds for a sale whose own shelled or unshelled answer other
-households' prices overrule (Malawi's `contradiction-price-harvest` and
-`sale-basis-from-price-overrule`, class `suspect-lot` in
-`_fit_sales.SALE_DONOR_CLASSES`; 106 sales). The two sides are governed as
-for purchases: `eligible=` replaces the rule for training only, and the
-record counts the flagged sales your mask admits (`admitted_by_eligible`);
-`validate_non_donors=True` admits the flagged held-out sales as validation
-targets (`validation_targets`). An all-true mask puts Malawi's 106 back into
-training (`observations` 38,855 to 38,961). The rule's Site Q half is not
-applied to sales: none is left out for its `Quantity_sold`, and whether one
-should be is an open question.
+For sales that pass the amount and coverage checks, the donor rule uses
+the purchase rule's `Derivation` classes. By default, `suspect-lot`,
+`estimated-from-others` and `withheld` sales neither train the model nor
+receive validation ratios. This includes Malawi sales where other
+households' prices overrule the seller's shelled or unshelled answer.
+The keys `contradiction-price-harvest` and `sale-basis-from-price-overrule`
+belong to `suspect-lot` in `_fit_sales.SALE_DONOR_CLASSES`.
+
+`eligible=` replaces the provenance rule for training only.
+`validate_non_donors=True` allows flagged held-out sales to serve as
+validation targets. Neither switch waives the coverage requirement.
+Even an all-true training mask leaves sales with insufficient evidence
+out of the fit. For the sale-only fit above, read
+`sales.manifest["options"]["observations"]` for the actual training count.
+The purchase rule's Site Q outlier screen does not apply to sales.
 
 `manifest["options"]["provenance"]` counts every keyed sale
 (`sales_by_key`) and the flagged ones (`nondonor_by_key`). Its `applied`
 says only whether the rule governed training, so it is false whenever you
-pass `eligible=`. Validation is answered by which count the record holds:
-`excluded_from_validation` where the rule kept the flagged held-out sales
-unchecked, `validation_targets` where `validate_non_donors=True` admitted
-them.
+pass `eligible=`. The per-key counts include reports with missing evidence.
+Of the flagged sales that pass the evidence check, `admitted_by_eligible`
+counts the training candidates your mask admits. For held-out sales,
+`excluded_from_validation` counts those excluded by default. With
+`validate_non_donors=True`, `validation_targets` counts those admitted
+for a possible comparison.
+
+For a [supplier report](../api/metrology.md) or a saved catalogue,
+`measurements` preserves the supplier's `evaluation` and recorded amounts.
+Even a query for one wave checks for the provider's diagnostics across
+the attached reports. When an external or held-out sale lacks the
+required evidence, it gets `check_status="unknown"` and no `check_ratio`.
+Reading a catalogue cannot remove sales from an earlier fit. Refit older
+Malawi models from the current crop table.
 
 A sale that is the seller's own answer can still pair a quantity and a value
 from different windows. Two registered keys mark such sales, and both train
