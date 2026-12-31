@@ -9,6 +9,7 @@ Feature parity across 2018-19 and 2021-22.
 """
 from __future__ import annotations
 
+from functools import wraps
 import importlib.util
 import warnings
 
@@ -20,6 +21,7 @@ import yaml
 import lsms_library as ll
 from lsms_library import _build_registry, diagnostics
 from lsms_library.country import (
+    _no_cache,
     _optional_scheme_columns,
     _required_scheme_columns,
 )
@@ -86,8 +88,17 @@ ALL_NEW_OPTIONAL_COLUMNS = {
     **NEW_OPTIONAL_BOOL_COLUMNS,
 }
 
-# Disjoint synthetic cluster/household integers for s16b_2021.s16b_plot_inputs
-# (which enforces bare decimal IDs); Senegal clusters are 1..598.
+# The older producer omits both pre-existing native labels as well (ledger §3).
+LATER_ONLY = set(ALL_NEW_OPTIONAL_COLUMNS) | {'Input_native', 'input_code_native'}
+BOTH_WAVES = set(REQUIRED_COLUMNS) | (set(PRIOR_OPTIONAL_COLUMNS) - LATER_ONLY)
+SHARED_RAW = (
+    'grappe', 'menage', 'vague', 's16bq01', 's16bq02', 's16bq03a',
+    's16bq03b', 's16bq05', 's16bq07a', 's16bq07b', 's16bq08',
+    's16bq09a', 's16bq09b', 's16bq09c',
+)
+
+# The adapter requires decimal household IDs. Check this invented cluster
+# against the served sample and 2021-22 applications in the held test.
 _SYNTHETIC_GRAPPE = 999901
 _SYNTHETIC_MENAGE = 1
 _SYNTHETIC_DECIMAL_HH = f'{_SYNTHETIC_GRAPPE}0{_SYNTHETIC_MENAGE:02d}'
@@ -154,12 +165,7 @@ def test_scheme_declares_all_s16b_2021_optional_columns_and_canonical_types():
 
     # Exact Burkina_Faso Own2021 type alignment on all 14 shared raw s16b fields
     bfa_scheme = _load_plot_inputs_scheme_raw('Burkina_Faso')
-    shared_raw = (
-        'grappe', 'menage', 'vague', 's16bq01', 's16bq02', 's16bq03a',
-        's16bq03b', 's16bq05', 's16bq07a', 's16bq07b', 's16bq08',
-        's16bq09a', 's16bq09b', 's16bq09c',
-    )
-    for col in shared_raw:
+    for col in SHARED_RAW:
         assert scheme[col] == bfa_scheme[col], col
 
 
@@ -185,20 +191,41 @@ def test_offline_s16b_2021_projection_columns_and_dtypes_match_scheme():
     undeclared = set(out.columns) - declared
     assert undeclared == set(), f'Undeclared s16b_2021 columns: {sorted(undeclared)}'
 
-    for col in NEW_OPTIONAL_BOOL_COLUMNS:
-        assert str(out[col].dtype) == 'boolean', col
-    for col in UNLISTED_CHECK_COLUMNS:
-        assert out[col].eq(False).all(), col
-    assert out['Used'].eq(True).all()
+    assert set(out) == BOTH_WAVES | LATER_ONLY
+    _check_later_flags(out)
 
     for stage in ('native', 'finalized'):
         chk = diagnostics._check_dtype_consistency(out, country_scheme, 'plot_inputs', stage=stage)
-        assert chk.status == 'pass', f'{stage}: {chk.detail}'
+        assert chk.status == 'pass', f'{stage}: {chk.message}'
     decl_chk = diagnostics._check_declared_columns(out, country_scheme, 'plot_inputs')
-    assert decl_chk.status == 'pass', decl_chk.detail
+    assert decl_chk.status == 'pass', decl_chk.message
 
 
-def test_offline_two_wave_country_and_feature_preserve_optional_dtypes(monkeypatch):
+def _check_later_flags(frame):
+    # eq(...).all() alone accepts an entirely missing nullable series.
+    for col in NEW_OPTIONAL_BOOL_COLUMNS:
+        if str(frame[col].dtype) != 'boolean' or not frame[col].eq(col == 'Used').fillna(False).all():
+            pytest.fail(f'2021-22 expected complete nullable boolean for {col}', pytrace=False)
+
+
+def _check_earlier(frame, *, wide, provenance):
+    # #1742. An earlier-only producer has a narrower schema than a row
+    # slice of a combined table. Reject partial or populated later fields.
+    expected = BOTH_WAVES | ({DERIVATION_COL} if provenance else set())
+    if wide:
+        expected |= LATER_ONLY
+    if not frame.columns.is_unique or set(frame) != expected:
+        pytest.fail('Unexpected 2018-19 plot_inputs columns', pytrace=False)
+    if wide:
+        if not frame[list(LATER_ONLY)].isna().all(axis=None):
+            pytest.fail('2018-19 carries a 2021-22 value', pytrace=False)
+        for col in NEW_OPTIONAL_BOOL_COLUMNS:
+            if str(frame[col].dtype) != 'boolean':
+                pytest.fail(f'2018-19 projected {col} lost nullable dtype', pytrace=False)
+
+
+@pytest.mark.parametrize('wide', [False, True], ids=['standalone', 'combined-slice'])
+def test_offline_two_wave_country_and_feature_preserve_optional_dtypes(monkeypatch, wide):
     mod = _load_s16b_2021_module()
     raw = _synthetic_s16b_raw()
     later = mod.s16b_plot_inputs(
@@ -243,38 +270,74 @@ def test_offline_two_wave_country_and_feature_preserve_optional_dtypes(monkeypat
         'Rural': ['Rural', 'Rural'],
     }).set_index(['i', 't'])
 
+    # Invent a second household roster with Burkina Faso's shared transport
+    # and declared farm-level index. No comparator survey reads (ledger §6).
+    comparator = later[[*sorted(BOTH_WAVES), *SHARED_RAW]].assign(plot_id='Farm-level')
+    comparator = comparator.set_index('plot_id', append=True)
+    comparator = comparator.reorder_levels(['t', 'i', 'plot_id', 'input', 'crop', 'u'])
+
     def fake_cache(self, method_name, cache_path, waves, **options):
-        assert self.name == 'Senegal'
-        frame = sample if method_name == 'sample' else combined
+        assert self.name in {'Senegal', 'Burkina_Faso'}
+        assert method_name in {'sample', 'plot_inputs'}
+        if method_name == 'sample':
+            frame = sample
+        elif self.name == 'Burkina_Faso':
+            frame = comparator
+        elif not wide and waves is not None and len(waves) == 1:
+            frame = {'2018-19': earlier, '2021-22': later}[next(iter(waves))]
+        else:
+            frame = combined
         if waves is not None:
-            want = set(waves)
-            frame = frame[frame.index.get_level_values('t').isin(want)]
+            frame = frame[frame.index.get_level_values('t').isin(waves)]
         return frame.copy(), waves, None
 
     monkeypatch.setattr(ll.Country, '_read_l2_country_cache', fake_cache)
-
-    with warnings.catch_warnings(record=True) as w_18:
-        warnings.simplefilter('always')
+    monkeypatch.setattr(ll.Country, 'updated_ids', None)
+    with warnings.catch_warnings():
+        warnings.simplefilter('error', NullReadWarning)
         df_18 = ll.Country('Senegal').plot_inputs(waves=['2018-19'])
-    null_warns = [w for w in w_18 if issubclass(w.category, NullReadWarning)]
-    assert null_warns == [], [str(w.message) for w in null_warns]
+        df_21 = ll.Country('Senegal').plot_inputs(waves=['2021-22'])
+        df_all = ll.Country('Senegal').plot_inputs()
+        df_feat = ll.Feature('plot_inputs')(['Senegal']).xs('Senegal', level='country')
+        pooled = ll.Feature('plot_inputs')(['Senegal', 'Burkina_Faso'])
 
-    df_all = ll.Country('Senegal').plot_inputs()
-    df_feat = ll.Feature('plot_inputs')(['Senegal']).xs('Senegal', level='country')
+    assert len(df_18) == len(earlier) and len(df_21) == len(later)
+    _check_earlier(df_18, wide=wide, provenance=False)
+    _check_later_flags(df_21)
+    for frame in (df_all, df_feat):
+        assert len(frame) == len(combined)
+        _check_earlier(frame.xs('2018-19', level='t'), wide=True, provenance=False)
+        _check_later_flags(frame.xs('2021-22', level='t'))
+    for frame in (df_all, df_21, df_feat):
+        assert set(frame) == BOTH_WAVES | LATER_ONLY
+    for frame in (df_all, df_18, df_21, df_feat):
+        _check_diagnostics(frame)
 
-    country_scheme = diagnostics._load_scheme('Senegal')
-    declared = set(country_scheme['plot_inputs']['columns'])
-    optional = country_scheme['plot_inputs']['optional']
+    assert set(pooled.index.get_level_values('country')) == {'Senegal', 'Burkina_Faso'}
+    sen = pooled.xs('Senegal', level='country')
+    bfa = pooled.xs('Burkina_Faso', level='country')
+    assert len(bfa) == len(comparator)
+    pd.testing.assert_frame_equal(sen.sort_index(), df_feat.sort_index(), check_exact=True)
+    assert bfa[sorted(LATER_ONLY - set(SHARED_RAW))].isna().all(axis=None)
+    # These five invented integer fields widen because Senegal 2018-19
+    # contributes missing rows. Preserve every other dtype exactly.
+    widened = {col: 'float64' for col in ('grappe', 'menage', 'vague', 's16bq01', 's16bq02')}
+    pd.testing.assert_frame_equal(
+        bfa.sort_values('input')[list(SHARED_RAW)].reset_index(drop=True),
+        comparator.sort_values('input')[list(SHARED_RAW)].astype(widened).reset_index(drop=True),
+        check_exact=True,
+    )
 
-    for frame in (df_all, df_18, df_feat):
-        assert set(frame.columns) - {DERIVATION_COL} <= declared
-        for col in NEW_OPTIONAL_BOOL_COLUMNS:
-            assert str(frame[col].dtype) == 'boolean', col
-        assert diagnostics._check_declared_columns(frame, country_scheme, 'plot_inputs').status == 'pass'
-        assert diagnostics._check_no_all_null_columns(frame, optional).status == 'pass'
-        assert diagnostics._check_dtype_consistency(
-            frame, country_scheme, 'plot_inputs', stage='finalized'
-        ).status == 'pass'
+
+def _check_diagnostics(frame):
+    scheme = diagnostics._load_scheme('Senegal')
+    for check in (
+        diagnostics._check_declared_columns(frame, scheme, 'plot_inputs'),
+        diagnostics._check_no_all_null_columns(frame, scheme['plot_inputs']['optional']),
+        diagnostics._check_dtype_consistency(frame, scheme, 'plot_inputs', stage='finalized'),
+    ):
+        if check.status != 'pass':
+            pytest.fail(f'{check.name} {check.message}', pytrace=False)
 
 
 def test_build_transforms_closure_coupling_intact():
@@ -283,119 +346,141 @@ def test_build_transforms_closure_coupling_intact():
         assert len(parts) > 0, name
 
 
-# ---------------------------------------------------------------------------
-# Held-data tests (load each multi-wave DataFrame ONCE per module)
-# ---------------------------------------------------------------------------
+class _HeldTables(dict):
+    def __repr__(self):
+        return '<Senegal plot_inputs tables>'
+
+
+def _private(fn):
+    """Keep frame diffs, keys and warning text out of held-data failures."""
+    @wraps(fn)
+    def guarded(*args, **kwargs):
+        try:
+            with warnings.catch_warnings(record=True) as seen:
+                warnings.simplefilter('always')
+                result = fn(*args, **kwargs)
+        except Exception as exc:
+            problem = type(exc).__name__
+        else:
+            if not any(issubclass(w.category, NullReadWarning) for w in seen):
+                return result
+            problem = 'NullReadWarning'
+        # Leave the exception handler before failing so the original error
+        # cannot appear in a chained traceback. Explicit pytest.fail checks
+        # below already use fixed messages and pytrace=False.
+        pytest.fail(f'{fn.__name__} failed ({problem})', pytrace=False)
+
+    return guarded
+
+
+def test_private_comparisons_and_warnings_do_not_reveal_values():
+    marker = 'synthetic-private-value'
+    frame = pd.DataFrame({'answer': [marker]}, index=[marker])
+    assert marker not in repr(_HeldTables(all=frame))
+
+    @_private
+    def parity():
+        pd.testing.assert_frame_equal(frame, frame.assign(answer='other'), check_exact=True)
+
+    @_private
+    def read():
+        warnings.warn(marker, NullReadWarning)
+
+    for check, reason in ((parity, 'AssertionError'), (read, 'NullReadWarning')):
+        with pytest.raises(pytest.fail.Exception) as failure:
+            check()
+        assert str(failure.value) == f'{check.__name__} failed ({reason})'
+        assert failure.value.__context__ is None
+        assert not failure.value.pytrace
+
+
+def _check_earlier_read(frame):
+    if len(frame) != 9916 or set(frame.index.get_level_values('t')) != {'2018-19'}:
+        pytest.fail('Unexpected 2018-19 coverage', pytrace=False)
+    wide = not _no_cache() and bool(set(frame) & LATER_ONLY)
+    _check_earlier(frame, wide=wide, provenance=True)
+    _check_diagnostics(frame)
+
+
+@pytest.mark.requires_s3
+@_private
+def test_held_standalone_earlier_wave():
+    # Run independently before a combined build. A no-cache build always
+    # uses the standalone producer, even when a wider cache already exists.
+    _check_earlier_read(ll.Country('Senegal').plot_inputs(waves=['2018-19']))
+
 
 @pytest.fixture(scope='module')
+@_private
 def held_senegal_plot_inputs():
     country = ll.Country('Senegal')
-    sample = country.sample()
-
-    with warnings.catch_warnings(record=True) as w_all:
-        warnings.simplefilter('always')
-        df_all = country.plot_inputs()
-
-    with warnings.catch_warnings(record=True) as w_18:
-        warnings.simplefilter('always')
-        df_18 = country.plot_inputs(waves=['2018-19'])
-
-    with warnings.catch_warnings(record=True) as w_21:
-        warnings.simplefilter('always')
-        df_21 = country.plot_inputs(waves=['2021-22'])
-
-    with warnings.catch_warnings(record=True) as w_feat:
-        warnings.simplefilter('always')
-        df_feat = ll.Feature('plot_inputs')(['Senegal'])
-
-    return {
-        'sample': sample,
-        'all': df_all,
-        '2018-19': df_18,
-        '2021-22': df_21,
-        'feature': df_feat,
-        'warnings': {'all': w_all, '2018-19': w_18, '2021-22': w_21, 'feature': w_feat},
-    }
+    tables = _HeldTables(sample=country.sample(), all=country.plot_inputs())
+    for wave in ('2018-19', '2021-22'):
+        tables[wave] = country.plot_inputs(waves=[wave])
+    tables['feature'] = ll.Feature('plot_inputs')(['Senegal'])
+    return tables
 
 
 @pytest.mark.requires_s3
+@_private
 def test_held_zero_undeclared_columns_and_synthetic_id_disjoint(held_senegal_plot_inputs):
-    sample_ids = set(held_senegal_plot_inputs['sample'].index.get_level_values('i'))
-    assert _SYNTHETIC_DECIMAL_HH not in sample_ids
+    tables = held_senegal_plot_inputs
+    declared = set(diagnostics._load_scheme('Senegal')['plot_inputs']['columns'])
+    if declared != BOTH_WAVES | LATER_ONLY:
+        pytest.fail('Unexpected plot_inputs scheme', pytrace=False)
+    for key in ('all', '2021-22', 'feature'):
+        frame = tables[key]
+        if not frame.columns.is_unique or set(frame.columns) != declared | {DERIVATION_COL}:
+            pytest.fail(f'Unexpected {key} plot_inputs columns', pytrace=False)
+    _check_earlier_read(tables['2018-19'])
 
-    country_scheme = diagnostics._load_scheme('Senegal')
-    declared = set(country_scheme['plot_inputs']['columns'])
-    assert len(declared) == len(REQUIRED_COLUMNS) + len(PRIOR_OPTIONAL_COLUMNS) + len(ALL_NEW_OPTIONAL_COLUMNS)
-
-    for key in ('all', '2018-19', '2021-22', 'feature'):
-        frame = held_senegal_plot_inputs[key]
-        undeclared = set(frame.columns) - declared - {DERIVATION_COL}
-        assert undeclared == set(), f'{key} undeclared columns: {sorted(undeclared)}'
-        assert set(ALL_NEW_OPTIONAL_COLUMNS) <= set(frame.columns)
+    # Served sample IDs may have been re-keyed. Check the native application
+    # cluster separately, without claiming coverage of unapplied inputs.
+    sample = tables['sample']
+    if (_SYNTHETIC_DECIMAL_HH in sample.index.get_level_values('i').astype(str)
+            or sample['v'].astype(str).eq(str(_SYNTHETIC_GRAPPE)).any()
+            or tables['2021-22']['grappe'].eq(_SYNTHETIC_GRAPPE).any()):
+        pytest.fail('Invented IDs overlap served survey data', pytrace=False)
 
 
 @pytest.mark.requires_s3
+@_private
 def test_held_country_vs_feature_dtype_and_value_parity(held_senegal_plot_inputs):
-    df_all = held_senegal_plot_inputs['all']
-    df_feat = held_senegal_plot_inputs['feature'].xs('Senegal', level='country')
+    country = held_senegal_plot_inputs['all']
+    feature = held_senegal_plot_inputs['feature']
+    sentinels = {
+        'country': 'Senegal', 'plot_id': 'Farm-level',
+        'season': 'unknown_season', 'input_obs': 'unresolved_observation',
+    }
+    if 'currency' in feature.index.names and 'currency' not in country.index.names:
+        sentinels['currency'] = 'XOF'
+    for level, expected in sentinels.items():
+        if set(feature.index.get_level_values(level)) != {expected}:
+            pytest.fail(f'Unexpected Feature {level} level', pytrace=False)
+    aligned = (feature.droplevel(list(sentinels)).rename_axis(index={'j': 'crop'})
+               .reorder_levels(country.index.names))
+    if not country.index.is_unique or not aligned.index.is_unique:
+        pytest.fail('Duplicate plot_inputs keys', pytrace=False)
 
-    # Drop Feature's constant sentinel/currency levels and restore Country's crop level name
-    assert df_feat.index.get_level_values('plot_id').unique().tolist() == ['Farm-level']
-    assert df_feat.index.get_level_values('season').unique().tolist() == ['unknown_season']
-    assert df_feat.index.get_level_values('input_obs').unique().tolist() == ['unresolved_observation']
-    drop_levels = ['plot_id', 'season', 'input_obs']
-    if 'currency' in df_feat.index.names and 'currency' not in df_all.index.names:
-        assert df_feat.index.get_level_values('currency').unique().tolist() == ['XOF']
-        drop_levels.append('currency')
-    feat_aligned = (
-        df_feat
-        .droplevel(drop_levels)
-        .rename_axis(index={'j': 'crop'})
-        .reorder_levels(df_all.index.names)
-    )
-
-    assert list(df_all.columns) == list(feat_aligned.columns)
-    for col in df_all.columns:
-        assert df_all[col].dtype == feat_aligned[col].dtype, col
-    for col in NEW_OPTIONAL_BOOL_COLUMNS:
-        assert str(df_all[col].dtype) == 'boolean', col
-        assert str(feat_aligned[col].dtype) == 'boolean', col
-
-    pd.testing.assert_frame_equal(
-        df_all.sort_index(),
-        feat_aligned.sort_index(),
-        check_exact=True,
-    )
+    # Keep pandas' exact comparison, suppressing its row-level diff on failure.
+    pd.testing.assert_frame_equal(country.sort_index(), aligned.sort_index(), check_exact=True)
 
 
 @pytest.mark.requires_s3
+@_private
 def test_held_single_waves_no_null_read_warning_and_diagnostics_pass(held_senegal_plot_inputs):
-    for key in ('all', '2018-19', '2021-22'):
-        null_warns = [
-            w for w in held_senegal_plot_inputs['warnings'][key]
-            if issubclass(w.category, NullReadWarning)
-        ]
-        assert null_warns == [], f'{key}: {[str(w.message) for w in null_warns]}'
-
-    df_18 = held_senegal_plot_inputs['2018-19']
-    df_21 = held_senegal_plot_inputs['2021-22']
-    assert len(df_18) == 9916 and len(df_21) == 9368
-
-    # 2018-19: all 27 2021-22-only optional columns are all-NA
-    assert df_18[list(ALL_NEW_OPTIONAL_COLUMNS)].isna().all(axis=None)
-    # 2021-22: Used is all True; all 7 *_unlisted checks are boolean False (never string 'False')
-    assert df_21['Used'].eq(True).all()
-    for col in UNLISTED_CHECK_COLUMNS:
-        assert str(df_21[col].dtype) == 'boolean', col
-        assert df_21[col].eq(False).all(), col
-
-    country_scheme = diagnostics._load_scheme('Senegal')
-    optional = country_scheme['plot_inputs']['optional']
-    for key in ('all', '2018-19', '2021-22'):
-        frame = held_senegal_plot_inputs[key]
-        assert diagnostics._check_declared_columns(frame, country_scheme, 'plot_inputs').status == 'pass'
-        assert diagnostics._check_no_all_null_columns(frame, optional).status == 'pass'
-        chk = diagnostics._check_dtype_consistency(
-            frame, country_scheme, 'plot_inputs', stage='finalized'
-        )
-        assert chk.status == 'pass', f'{key}: {chk.detail}'
+    tables = held_senegal_plot_inputs
+    later = tables['2021-22']
+    if len(later) != 9368 or set(later.index.get_level_values('t')) != {'2021-22'}:
+        pytest.fail('Unexpected 2021-22 coverage', pytrace=False)
+    _check_later_flags(later)
+    for key in ('all', 'feature'):
+        frame = tables[key]
+        earlier_rows = frame.xs('2018-19', level='t')
+        later_rows = frame.xs('2021-22', level='t')
+        if len(frame) != 19284 or len(earlier_rows) != 9916 or len(later_rows) != 9368:
+            pytest.fail(f'Unexpected {key} wave coverage', pytrace=False)
+        _check_earlier(earlier_rows, wide=True, provenance=True)
+        _check_later_flags(later_rows)
+    for key in ('all', '2018-19', '2021-22', 'feature'):
+        _check_diagnostics(tables[key])
