@@ -6555,6 +6555,36 @@ and 333 comparison reports above XOF 1, respectively, from the screen's 165,
 1,255 and 371.  The files do not say whether the bill, the count or neither is
 wrong.  Checking the interview prompts and validation rules remains open.
 
+- *2026-12-29 (GH #2135; revised 2026-12-31).*  =_burkina_2021_sub1xof_audit.py= describes the
+  260 lines further (ledger =.coder/ledger/2135-burkina-2021-sub1xof-purchases.md=, tests
+  =tests/test_gh2135_burkina_2021_sub1xof.py=).  The screen changes no reported values.  The two
+  2021-22 samples differ in field labels and in how bills scale with reported counts.  These
+  patterns motivate a check of the producer's validation and cleaning rules.  The affected field
+  and the mechanism are unresolved.
+  - /Documents./  The five held 2021-22 PDFs (=bfa_ehcvm2_vague{1,2}.pdf= p. 38,
+    =manuelagent_ehcvm2_version_v2.pdf= pp. 81--83, =bid_bfa_ehcvm2.pdf=,
+    =ddi-documentation-english_microdata-6224.pdf= pp. 407--419) print =MONTANT (FCFA)= for the
+    bill and cover catalog 6224 (panel) only; none is held for 6277.  In the panel file the labels of =s07bq03a=, =06=,
+    =07a= and =08= keep the placeholder =%rostertitle%=; in the cross-section they read =[PRODUIT]=.
+  - /Bills off the 25-FCFA grid./  Panel 2,873 (5.72% of paid lines), cross-section 11,899 (10.97%,
+    all multiples of 5).  In the panel their median unit value is 1.71--1.90 times the cell median
+    in every count bin below 50 (four lines lie above).  In the cross-section the median bill is
+    0.90, 1.05, 0.80 and 0.50 times the cell median unit value for counts of 5--10, 10--20, 20--50
+    and 50 up, so the median unit value falls to 0.158, 0.090, 0.031 and 0.008 of it.  238 of the
+    260 lines are among them (bills of 5, 10, 15, 20 or 30); 21 have a bill of 25 and one of 75.
+  - /Readings./  Ratio to the peer median under each: the bill times 1,000, median 17.5, none
+    within 25%; bill and count exchanged, 0.095, 3; the bill as a price per unit, 0.40, 53; the
+    bill times 100, 1.75, 71.  No reading fits most lines.  In the seven cells with ten or more
+    flagged lines the slope of log bill on log count is -0.29 to +0.24, against +0.41 to +0.95 on
+    the cell's other paid lines.  One constant divisor would keep the slope.  A bill that does not
+    depend on the count and a wrong count both flatten it, and the lines are selected on the ratio.
+  - /Consumption file./  In =ehcvm_conso_bfa2021.dta= (=modep == 1=, =depan= times 7/365), 161 of
+    the 253 valued lines are within 1% of the #876 value (1,781.17 FCFA a week) and 92 differ, all
+    of them higher (29,161.19 against 813.63).  The file does not say how it was made.
+  - /If the 253 values were withheld/ (computed once for the PR, not by the module or its tests):
+    2,594.80 FCFA less, 0.0031% of 2021-22 cash food spending, and 4 of 29 =(j, u)= median unit
+    values move, the most =Beignets, galettes / Unité (Petit)=, 12.50 to 20.00.
+
 *Issue 2131: one table cell, several scales.*  Table product 20 (=Pâtes alimentaires=), unit 129
 (=Paquet=), size 2 (=Moyen=): 26 weighings, 200 g to 10,000 g, quartiles 200 and 7,281.25, median
 225.25, nine over 1 kg; small packets weigh 200 g at the median; the medium cell weighs more than
@@ -6615,6 +6645,48 @@ Senegal's flagged lines include volumes: 12 of 25 in 2018-19 and all 11 in
 at 50 kg, 16 at 5 kg; six of them stored a hair below the mark, five as 24.9999995 and one
 50 kg count as 49.99999412, which the comparison =np.isclose= matches) have not been examined
 beside their peers.  [2026-12-20, issue 2150: this read "24.9999995 or 49.999999".]
+
+** Correction & measurement (2026-12-29, GH #2132)
+
+*Correction to the 2026-12-17 entry above.*  It states that
+"This country's =u= table, like Mali's, serves both heaps as =Tas= (and both
+'au Kg' as =Kg=), so in =food_acquired= a bone-in heap (753 consumption lines
+in 2018-19, 1,249 in 2021-22) and a boneless one (77, 43) share =(j, u)=".
+That holds for *2021-22* (both Panel and Cross-Section), where native Stata
+labels spell code 104 as =Avec os au tas= and code 141 as =Sans os au tas=,
+so =Burkina_Faso/_/categorical_mapping.org:369,407= folds both to =Tas= (0
+served rows contain =os= in 2021-22).
+
+It does *not* hold for *2018-19*.  =s07b_me_bfa2018.dta= leaves codes 103,
+104, 140 and 141 unlabelled; =2018-19/_/data_info.yml:362= decodes them via
+=ehcvm_units.org=, where code 104 is spelled =Avec os en tas= (=en=, not
+=au=).  Because =categorical_mapping.org:369= only maps =Avec os au tas ->
+Tas=, 2018-19 serves code 104 *un-folded* as =Avec os en tas (Petit/Moyen/Grand)=
+(756 served rows: 372 Petit, 320 Moyen, 64 Grand), while folding code 141
+(=Sans os au tas=) into =Tas (<Size>)= and folding both 103 and 140 into =Kg=.
+Code 104 therefore splits across waves (=Avec os en tas (<Size>)= in 2018-19
+vs =Tas (<Size>)= in 2021-22).
+
+*Cut switches and prices* (prices reworded 2026-12-31).  After the two #2054 panel bill
+exclusions, Burkina Faso has 0 opposing bone-in/boneless switches in 2018-19 and 2
+in 2021-22 (both cross-section, neither between two heaps, neither valued by #876).
+
+On paid last purchases, boneless against bone-in, as the median ratio over cells of
+product x Region x Rural (and size, for heaps) that hold both:
+
+| wave    | per kg, bought by the kg | FCFA per heap    | FCFA per weighed kg of heap |
+|---------+--------------------------+------------------+-----------------------------|
+| 2018-19 | 1.000 (7 cells)          | 1.000 (28 cells) | 1.235 (28 cells)            |
+| 2021-22 | 1.111 (17 cells)         | 1.000 (25 cells) | 1.300 (25 cells)            |
+
+The heap difference per kilogram comes from the unit weights: boneless beef heaps
+weigh 237.0, 270.0 and 484.25 g (Petit, Moyen, Grand) against 277.5, 351.0 and
+537.75 g.  Pooled over strata, boneless beef by the kilogram has the higher median
+in both waves (2,000 against 1,500 FCFA; 2,500 against 2,000), and in 2018-19 that
+gap is not there within cells.  Cells count alike whatever their size, and none
+follows one vendor's price for both cuts.  Audit:
+=lsms_library/_ehcvm_meat_unit_cut_audit.py=, tests
+=tests/test_gh2132_ehcvm_meat_unit_cuts.py=; no served value changed.
 
 * 2026-12-21 -- The refused =Y09C= factors are shown per row (GH #2138)
 Ruling @ligon 2026-12-21, (b): =harvest_kg_factors= now carries each reported
@@ -7417,3 +7489,25 @@ by ~25–40% while overstating vegetable/spice =Sac moyen= harvests (13–40 kg)
 (and =Sac gros + Tine= 92.9% / 86.3%).  *Cache:* 0 Burkina Faso country or wave cache hashes
 move; =lsms_library/_burkina_harvest_container_audit.py= is unimported by any runtime builder.
 Tests: =tests/test_gh1976_burkina_harvest_containers.py=.
+
+* 2026-12-31 -- Household spellings behind S05 quote slots (GH #794)
+
+Of the 138,534 current 2018-19 price slots, 131,968 have a household
+product label by code and 6,566 use the separate S05 description fallback.
+On the first branch 31 of the 45 guarded spellings account for 44,004
+slots. Counted on these fixed slots, replacing the keys alone loses those
+44,004 matches. Reversing the household strings alone loses 5,882 matches
+but changes only 3,052 projected item names. A miss can return text equal
+to the Preferred label. These are lookup counts, with R35(a) unchanged.
+
+For the household file itself the historical =Ã= or =Â= search finds 47,240
+rows. The extra 1,394 with U+00C5 U+0093 account for the difference to
+48,634. The live =&nbsp;= keys in 2021-22 and the earlier cp1252 repairs
+are separate from this format-118 count.
+
+The price helper uses =_get_packaged_categorical_mapping=. Its named
+lookup passes the key through =format_id=, so the literal =11.0= and
+=15.0= in the 295-row table become =11= and =15= there. The household
+Wave dictionary keeps the two literal keys. This distinction supplies
+no missing household category labels. All 45 guarded pairs agree across
+the two lookups.

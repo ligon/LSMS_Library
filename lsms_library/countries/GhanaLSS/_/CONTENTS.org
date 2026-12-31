@@ -4297,6 +4297,41 @@ produced rows there lack =Expenditure=, so the earlier ratio was also
 missing. Every recorded quote in that round belongs to a group of
 several reports. Use the country view to see the original visits.
 
+*** Vectorized =reduce_duplicate_food_rows= (GH #905, 2026-12-30)
+
+=lsms_library/countries/GhanaLSS/_/ghanalss.py::reduce_duplicate_food_rows=
+previously aggregated =Quantity=, =_qp= (=Quantity * Price=), and carried
+additive columns (=_ADDITIVE_MEASURES = ('Expenditure',)=) through a per-group
+Python callback (=_sum = lambda s: s.sum(min_count=1)=).  Because
+=reconcile_after_crosswalk= invokes =reduce_duplicate_food_rows= on the full
+wave table whenever =to_country_food_labels= introduces even one duplicate key
+(guinea corn + sorghum -> =Guinea Corn/Sorghum= in GLSS3 and GLSS4), every
+singleton row also paid the Python-callback cost.
+
+It now uses vectorized pandas =GroupBy= Cython reductions
+(=grouped[sum_cols].sum(min_count=1)= and =grouped[[price] + first_cols].first()=),
+eliminating the per-group Python callback while preserving:
+- exact output column order (=keys + [quantity] + carried + [price]=) and
+  default =RangeIndex= from =reset_index()=;
+- =dropna=False= and =sort=False= grouping semantics (including =NA= keys and
+  nullable dtypes);
+- all-NA vs recorded =0.0= distinction (an all-NA measure group stays NA rather
+  than becoming =0.0=, while a recorded =0.0= sums to =0.0= and falls back to
+  first non-NA =Price=);
+- quantity-weighted mean =Price = sum(q * p) / sum(q)= where =q.notna() & (q != 0)=
+  (preserving mixed-NA behavior such as =(q=NA, p=10) + (q=2, p=NA) -> Price=NA=);
+- non-mutation of the input DataFrame and preservation of =df.attrs=.
+
+Measured on held GLSS microdata (100% of rows on all three live call sites,
+0 NA mismatches, 0 ULP across every numeric cell on all live call sites, and
+<= 2 ULP across all 7 waves under cross-visit collapse):
+- =1991-92= =reconcile_after_crosswalk= (682,627 -> 682,547 rows; 160 dup rows):
+  =90.73 s -> 0.27 s= (*335.4x* reducer speedup; full wave script =105.85 s -> 18.20 s=).
+- =1998-99= Section 8H =prod_long= (98,482 -> 98,475 rows; 14 dup rows):
+  =7.65 s -> 0.04 s= (*207.2x* reducer speedup).
+- =1998-99= =reconcile_after_crosswalk= (660,207 -> 660,172 rows; 70 dup rows):
+  =80.89 s -> 0.35 s= (*233.3x* reducer speedup; full wave script =89.75 s -> 5.88 s=).
+
 ** One food vocabulary, not seven: the cross-wave drift (2026-09-05, GH #782)
 
 Each wave's =harmonize_food= carries its *own* =Preferred Label= column and
@@ -5688,6 +5723,43 @@ docstring as well:
 input spend -- the canonical vocabulary is =Quantity= / =Purchased= /
 =Quantity_purchased= -- and four of GLSS's seven blocks record spend and
 nothing else, so omitting it would omit the module.
+
+*** What fertilizer quantity measures (GH #1108, 2026-12-31)
+
+See the GLSS1 form, Section 9D, PDF p.47, as transcribed in both
+=plot_inputs.py= scripts and =_/categorical_mapping.org=. Q7–13 ask about
+fertilizer and Q14–19 separately ask about organic manure. The second
+questionnaire PDF repeats the first scan (see GH #781 above). The joint
+Basic Information Document and the corresponding files support the same
+reading for GLSS2. There is no independent second form here.
+
+=Y09D1B.DAT= records the quantity used for a crop over twelve months
+(=FERTQNT= in =FERTQNTU=) and a separate payment (=FERTAMT=, old cedis).
+Source, credit and payment do not establish the quantity purchased.
+The distinction from manure suggests a mineral input. The dictionaries
+give field names only. In particular, the name =FERTNO= alone does not
+identify a product. No grade or nitrogen fraction is established.
+In both files, a nonmissing =FERTNO= can repeat within a household
+across named crop lines. Do not use it as a unique line key.
+The sentence above, “Every other country names the chemical”, has an
+exception in Uganda, whose UNPS also uses classes (see
+=transformations._NITROGEN_CONTENT=).
+
+Across both waves 1,091 fertilizer lines in 706 household-waves have
+quantities, units and costs. The audit matches the crop-named source
+lines to the Country table after panel ID conversion and label mapping
+(including =Kilogram= to =Kg=). Each cluster agrees with =CLUST=.
+The check excludes lines with missing crops (GH #1119 below).
+
+Of these 1,091 lines, 789 use the two bag labels combined. A preferred
+unit on the form gives no bag weight. With the volume approximation
+disabled, neither bag has a conversion factor and 198 lines across all
+units have positive quantity and a usable mass factor.
+No share matches any of the 11,282 input lines. The default
+=nitrogen_kg= warning distinguishes the fertilizer gap from the organic
+refusal for manure. Its empty result leaves nitrogen unknown.
+See =lsms_library/_ghanalss_fertilizer_nshare_audit.py=. The decision on
+generic fertilizer remains open.
 
 ** =plot_labor= is NOT wired, and the reason is a misreading worth recording
 

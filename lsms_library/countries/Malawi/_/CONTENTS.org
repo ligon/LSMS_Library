@@ -10551,6 +10551,97 @@ file (=_/missing_codes.yml=):
   impossible, so this is the weakest of the six asset-age decisions.  The row
   keeps =Quantity= and =Value=.
 
+* 2026-12-31 -- Coverage of recorded crop sales (GH #2775)
+
+The explanation under #2161 that “=_sale_block= sums lines with blanks
+read as 0 on a harvest row” described the earlier same-unit attachment.
+#1457 already kept blanks on Farm-level and other-unit placements, and
+#1724 applied that rule to modern P/Q. A matching sale key alone does
+not prove a No reply. In the five production waves there are matched
+blank amounts after other gate answers and positive reports without
+an affirmative gate. The reviewed #1702 receipt and the #2161 code
+decisions still stand. No new sentinel is inferred.
+
+The 31 December ruling applies to both sums, first within I or Q and
+then across pieces of a household, crop code, sale unit and sale state.
+Count which amounts were answered on each admitted line before summing.
+On retained reports keep every recorded quantity and receipt, including
+zero. If no line records an amount, leave that amount missing. The only
+exception is an explicit No on every line with both amounts wholly blank.
+Serve 0/0 in that case.
+
+Some groups record only zeros and have no matching harvest. These
+groups still create no row. Both the #1457 placement on the sole harvest
+in another unit and the Farm-level fallback require a positive quantity
+or receipt.
+
+The earlier audit’s “every positive sale that wave is a =Farm-level=
+row” applies to the rainy I sales in 2024–25. Under #1724 a positive
+perennial Q report can attach to a compatible same-unit P harvest
+through the unknown-condition wildcard. P’s fresh/dry answer describes
+the harvest. The two sales modules still exclude the repeated panel
+copy of a shared interview.
+
+Two columns travel with the sale through each placement.
+- =Sale_gate= is =yes=, =no= or =unknown= when all lines agree.
+  A blank or unrecognized answer counts as unknown. Other combinations
+  are =mixed=.
+- =Sale_coverage= is =complete= if each line records two positive
+  amounts or two zeros. If every line records both amounts but any
+  line fails that test, coverage is =unmatched=. For example, a
+  positive quantity beside a zero receipt cannot match a receipt on
+  a second line, even when a third line supplies a genuine pair.
+  =partial= means at least one line records both amounts and at least
+  one line lacks an amount. =disjoint= means both totals have evidence
+  but no line records both amounts.
+  =quantity_only= or =value_only= means only that side has any answers.
+  =blank= means neither side has an answer.
+
+Thus =no= with =blank= identifies a supplied zero pair. A recorded
+zero pair has =complete= coverage. The dedicated source columns
+disclose the distinction. No additional sale-basis key applies to
+either kind of zero. On a harvest without an attached I/Q report,
+both fields stay missing. An attached blank report still owns its
+slot and cannot be displaced by a second sale in a different unit.
+
+Use the recorded receipt for cash totals even when the quantity is
+unknown. Keep the quantities and receipts on =unmatched= reports.
+The two sums carry counts of matched and unmatched lines. A unit
+price requires =yes=, =complete= and positive finite totals on both
+sides. This applies equally to agreeing reference sales and
+to sales whose basis might be resolved by price. Existing attachment
+and refusal keys still describe placement. The legacy
+=zero_quantity= tally includes missing quantities. It is not a
+count of households answering No.
+
+Across all 16 I/Q inputs the existing admission rules retain 124,365
+lines in 124,004 groups. The original comparison checked whether both
+amounts were recorded. It found a change in the pool of agreeing
+sales in the earlier waves and no change in released placement or
+price-based decisions. Checking presence alone does not check signs.
+The tests use invented lines to distinguish positive amounts paired
+with zeros, partial coverage and disjoint coverage.
+
+An independent recount of all 44,731 rows that carry the two columns
+agreed with the raw files on 44,730. The other is a raw 999 already
+ruled a missing code. Forty =Quantity_sold= and 42 =Value_sold= cells
+went from 0 to missing. Five positive sales without an affirmative
+gate leave the price fits. That moves other results slightly:
+- 53 price-implied factors, 2013-14 citrus by the large pail, from
+  20.14 to 19.08 kg.
+- 1,331 median unit prices, by a factor of 1.002 to 1.125: tobacco
+  2010-11 (1,031), soyabean (241) and citrus (59) 2013-14. The total
+  they value rises by 0.016%.
+- 20 household-waves and 42 household-crops leave =gross_crop_revenue=
+  because their only receipts were zeros the library had filled in.
+  Total revenue does not change.
+
+2024-25 still serves no explicit No. #1724 admits only positive sales
+there, so the 31,673 harvest rows whose crop has only No answers have
+all four sale columns missing. The earlier waves serve some such rows
+as 0/0. In every wave, a missing =Sale_gate= does not mean that the
+question was not asked.
+
 * 2026-12-23 -- the food scripts drop empty food lines first (GH #2398, PR #2402)
 
 The food files (Module G; Module I in 2004-05) hold a line for every food in every household.
