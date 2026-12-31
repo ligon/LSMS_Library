@@ -12,15 +12,26 @@ Covers:
 
 Standalone, read-only diagnostic module.  It is intentionally NOT imported by
 any framework module, country module, wave script, or ``_BUILD_TRANSFORMS``
-entry, so adding or editing it moves zero cache hashes and changes zero served
-values.
+entry, so it is expected to move no cache hash and it changes no served value.
+
+What it can and cannot say.  It counts ``Tonne`` rows and shows how a
+HYPOTHETICAL rule modelled on Mali 2017-18's ruling (which covers Mali only)
+would sort them.  It does not establish that any row is miscoded or genuine:
+
+- a missing price, reference price, area or kilogram dose reference gives the
+  verdict ``indeterminate``, never ``confirmed_tonne`` and never ``kept``;
+- two reports are compared only when every contributing unit is recorded and
+  states the same thing (``unit_key``): blank units, catch-all units, mixed
+  sack sizes and a repeated ``s16b`` line leave the pair uncompared;
+- the price bands and the pooled ``p99`` dose are heuristics, and a farm area
+  sums only the parcels whose area is recorded.
 
 Ledger: ``.coder/ledger/1482-tonne-plot-inputs-burkina-nonisa.md``.
 """
 from __future__ import annotations
 
-import functools
 import json
+import re
 import warnings
 from collections.abc import Callable, Sequence
 from typing import Any
@@ -59,8 +70,6 @@ CODE_TO_SERVED_INPUTS: dict[int, tuple[str, ...]] = {
 
 DEFAULT_TONNE_PRICE_RATIO_MIN = 200.0
 DEFAULT_SACK_PRICE_RATIO_MIN = 15.0
-SITE_Q_MIN_CELL_N = 30
-SITE_Q_K = 100.0
 
 #: All 11 EHCVM country-wave cells covered by GH #1482 Items 1 & 2.
 #: Each tuple is ``(country, wave, s16b_rel, s16a_rel, is_served)``.
@@ -123,8 +132,8 @@ def normalize_unit_label(val: Any) -> str:
     s = str(val).strip()
     if not s:
         return ''
-    low = s.lower()
-    if 'tonne' in low:
+    low = re.sub(r'^\d+\s*[.\-]\s*', '', s.lower())  # a leading menu code
+    if low in {'tonne', 'tonnes'}:
         return 'Tonne'
     if low in {'kg', 'kilogramme', 'kilogram', 'quilograma'} or low.startswith('kilo'):
         return 'Kg'
@@ -135,6 +144,17 @@ def normalize_unit_label(val: Any) -> str:
     if 'charret' in low:
         return 'Charrette'
     return s
+
+
+def unit_key(unit: str) -> str:
+    """Comparison key of a normalized unit: case and spacing only.
+
+    ``Sac (50 kg)`` and ``Sac(50kg)`` agree; ``Sac`` and ``Sac(50kg)`` do not.
+    A blank or catch-all unit has no key (``''``) and matches nothing, itself
+    included.
+    """
+    low = re.sub(r'\s+', '', str(unit).lower())
+    return '' if low.startswith(('autre', 'outro')) else low
 
 
 def _key_series(frame: pd.DataFrame, col: str) -> pd.Series:
@@ -149,9 +169,10 @@ def _key_series(frame: pd.DataFrame, col: str) -> pd.Series:
 
 
 def _parcel_area_array(s16a_codes: pd.DataFrame, s16a_labels: pd.DataFrame | None) -> np.ndarray:
-    """Parcel area in hectares matching canonical EHCVM ``plot_features_for_wave``.
+    """Parcel area in hectares, modelled on the EHCVM ``plot_features_for_wave``.
 
-    Applies the three canonical ``plot_features_for_wave`` rules:
+    Not compared with the served areas, and the country scripts differ in
+    detail.  Applies three of their rules:
       1. Filter ``s16aq02.notna() & s16aq03.notna()`` when those columns are
          present so non-farming placeholder rows contribute ``NaN``.
       2. Prefer GPS area ``s16aq47`` only where ``s16aq45 == 1`` (defaulting to
@@ -232,13 +253,17 @@ def aggregate_s16a_inputs(
     """Aggregate positive ``s16a`` parcel applications per ``(grappe, menage, code)``.
 
     Covers inorganic fertilizers (``s16aq29{a..d}1/2`` -> codes 3–6),
-    phytosanitary products (``s16aq31{a..d}1/2`` -> codes 7–10), and organic
-    manure (``s16aq24a/b`` -> codes 1 and 2 via a household-level organic key
-    ``code = 1``).
+    and phytosanitary products (``s16aq31{a..d}1/2`` -> codes 7–10).  The
+    parcel manure question (``s16aq24a/b``) does not say which of the two
+    organic codes it is about, so it is compared with neither.
+
+    ``p_unit`` is the group's unit when every contributing line records one and
+    they agree by :func:`unit_key`; otherwise it is blank and the sum is not a
+    quantity of anything.
     """
     empty_idx = pd.MultiIndex.from_arrays([[], [], []], names=['grappe', 'menage', 'code'])
     if s16a_codes is None or s16a_codes.empty:
-        return pd.DataFrame(columns=['p_sum', 'p_units', 'p_n'], index=empty_idx)
+        return pd.DataFrame(columns=['p_sum', 'p_unit', 'p_n'], index=empty_idx)
 
     g_all = _key_series(s16a_codes, 'grappe')
     m_all = _key_series(s16a_codes, 'menage')
@@ -261,25 +286,13 @@ def aggregate_s16a_inputs(
                 'pu': s16a_labels.loc[mask, uc].map(normalize_unit_label).to_numpy(),
             }))
 
-    if 's16aq24a' in s16a_codes.columns and 's16aq24b' in s16a_labels.columns:
-        q = pd.to_numeric(s16a_codes['s16aq24a'], errors='coerce')
-        mask = q > 0
-        if mask.any():
-            for org_code in (1, 2):
-                parts.append(pd.DataFrame({
-                    'grappe': g_all.loc[mask].to_numpy(),
-                    'menage': m_all.loc[mask].to_numpy(),
-                    'code': org_code,
-                    'pq': q.loc[mask].to_numpy(dtype=float),
-                    'pu': s16a_labels.loc[mask, 's16aq24b'].map(normalize_unit_label).to_numpy(),
-                }))
-
     if not parts:
-        return pd.DataFrame(columns=['p_sum', 'p_units', 'p_n'], index=empty_idx)
+        return pd.DataFrame(columns=['p_sum', 'p_unit', 'p_n'], index=empty_idx)
     df = pd.concat(parts, ignore_index=True)
     return df.groupby(['grappe', 'menage', 'code']).agg(
         p_sum=('pq', 'sum'),
-        p_units=('pu', lambda s: ','.join(sorted({x for x in s if x}))),
+        p_unit=('pu', lambda s: s.iloc[0] if (len({unit_key(x) for x in s}) == 1
+                                              and unit_key(s.iloc[0])) else ''),
         p_n=('pq', 'size'),
     )
 
@@ -306,6 +319,17 @@ def compute_kg_purchase_median_cfa(
     return float(ratios.median()), int(len(ratios))
 
 
+def _dose_verdict(dose: float, threshold: float) -> tuple[str, str]:
+    """Verdict of the dose step; a missing side is ``indeterminate``."""
+    if not np.isfinite(dose):
+        return 'indeterminate', 'no_area'
+    if not np.isfinite(threshold):
+        return 'indeterminate', 'no_kg_dose_reference'
+    if dose > threshold:
+        return 'withheld', 'dose_exceeds_p99_kg'
+    return 'kept', 'dose_within_p99_kg'
+
+
 def classify_s16b_tonne_rows(
     s16b_codes: pd.DataFrame,
     s16b_labels: pd.DataFrame,
@@ -329,8 +353,12 @@ def classify_s16b_tonne_rows(
         When True, a ``Tonne`` purchase anchor shields a row from Step 2 dose
         withholding ONLY if its implied purchase unit-value
         ``s16bq09c / s16bq09a`` is at least ``tonne_price_ratio_min`` times the
-        wave median CFA/kg (genuine tonne price).  When False, any exact
+        wave median CFA/kg (a tonne-like price).  When False, any exact
         ``Tonne`` anchor shields the row (strict Mali ML6 quantity identity).
+
+    Under the price gate the price read is that of the purchase that MATCHES
+    the reported amount.  A ``Tonne`` repeated in a gift or parcel report, or a
+    matching purchase with no usable price, is ``indeterminate``.
     """
     if scope not in {'inorganic', 'all'}:
         raise ValueError(f'scope must be "inorganic" or "all", got {scope!r}')
@@ -388,24 +416,30 @@ def classify_s16b_tonne_rows(
     for r in tonne.itertuples(index=False):
         code_int = int(r.code)
         anchors: list[tuple[str, str]] = []
-        if r.p_flag and np.isfinite(r.qp) and r.qp > 0 and r.up and np.isclose(r.q, r.qp, rtol=0, atol=1e-6):
+        if r.p_flag and np.isfinite(r.qp) and r.qp > 0 and unit_key(r.up) and np.isclose(r.q, r.qp, rtol=0, atol=1e-6):
             anchors.append(('purchase', str(r.up)))
-        if r.g_flag and np.isfinite(r.qg) and r.qg > 0 and r.ug and np.isclose(r.q, r.qg, rtol=0, atol=1e-6):
+        if r.g_flag and np.isfinite(r.qg) and r.qg > 0 and unit_key(r.ug) and np.isclose(r.q, r.qg, rtol=0, atol=1e-6):
             anchors.append(('gift', str(r.ug)))
         pkey = (r.grappe, r.menage, code_int)
         if not p_agg.empty and pkey in p_agg.index:
             pa = p_agg.loc[pkey]
-            pu = str(pa['p_units'])
-            if pu and ',' not in pu and np.isclose(r.q, float(pa['p_sum']), rtol=0, atol=1e-6):
-                anchors.append(('s16a', pu))
+            if pa['p_unit'] and np.isclose(r.q, float(pa['p_sum']), rtol=0, atol=1e-6):
+                anchors.append(('s16a', str(pa['p_unit'])))
 
-        non_tonne_units = {u for _, u in anchors if u != 'Tonne'}
+        # keyed by spelling-insensitive unit; keep the first label seen
+        non_tonne_units = {}
+        for _, u in anchors:
+            if u != 'Tonne':
+                non_tonne_units.setdefault(unit_key(u), u)
         has_tonne_anchor = any(u == 'Tonne' for _, u in anchors)
+        tonne_purchase_matches = ('purchase', 'Tonne') in anchors
 
         cfa_per_unit = (float(r.vp) / float(r.qp)) if (r.p_flag and np.isfinite(r.qp) and r.qp > 0 and np.isfinite(r.vp) and r.vp > 0) else np.nan
         price_ratio = (cfa_per_unit / med_cfa_kg) if (np.isfinite(cfa_per_unit) and np.isfinite(med_cfa_kg) and med_cfa_kg > 0) else np.nan
-        if not np.isfinite(price_ratio):
+        if not np.isfinite(cfa_per_unit):
             price_band = 'no_price'
+        elif not np.isfinite(price_ratio):
+            price_band = 'no_reference'
         elif price_ratio >= tonne_price_ratio_min:
             price_band = 'tonne_priced'
         elif price_ratio >= sack_price_ratio_min:
@@ -420,27 +454,20 @@ def classify_s16b_tonne_rows(
         target_unit: str | None = None
         if len(non_tonne_units) == 1 and not has_tonne_anchor:
             verdict = 'reunited'
-            target_unit = next(iter(non_tonne_units))
+            target_unit = next(iter(non_tonne_units.values()))
             reason = 'exact_own_report_unit'
         else:
-            # Determine whether a Tonne anchor confirms and shields from Step 2
-            tonne_confirmed_strict = has_tonne_anchor and not non_tonne_units
-            tonne_confirmed_price_gated = tonne_confirmed_strict and (
-                (str(r.up) != 'Tonne') or (price_band in {'tonne_priced', 'no_price'})
-            )
-            shield = tonne_confirmed_price_gated if price_gate_tonne_anchor else tonne_confirmed_strict
-            if shield:
-                verdict = 'confirmed_tonne'
-                reason = 'tonne_anchor_price_confirmed' if price_band == 'tonne_priced' else 'tonne_anchor_confirmed'
-            elif np.isfinite(dose) and np.isfinite(thr) and dose > thr:
-                verdict = 'withheld'
-                reason = 'dose_exceeds_p99_kg'
-            elif not np.isfinite(dose):
-                verdict = 'kept'
-                reason = 'no_area_not_withheld'
+            tonne_only = has_tonne_anchor and not non_tonne_units
+            if tonne_only and not price_gate_tonne_anchor:
+                verdict, reason = 'confirmed_tonne', 'tonne_anchor_repeated'
+            elif tonne_only and tonne_purchase_matches and price_band == 'tonne_priced':
+                verdict, reason = 'confirmed_tonne', 'tonne_anchor_price_confirmed'
+            elif tonne_only and tonne_purchase_matches and price_band in {'no_price', 'no_reference'}:
+                verdict, reason = 'indeterminate', f'tonne_anchor_{price_band}'
+            elif tonne_only and not tonne_purchase_matches:
+                verdict, reason = 'indeterminate', 'tonne_anchor_unpriced_report'
             else:
-                verdict = 'kept'
-                reason = 'dose_within_p99_kg'
+                verdict, reason = _dose_verdict(dose, thr)
 
         rows.append({
             'record_1based': int(r.record_1based),
@@ -493,7 +520,8 @@ def classify_s16b_tonne_rows(
         'n_confirmed_tonne': int(out['verdict'].eq('confirmed_tonne').sum()),
         'n_withheld': int(out['verdict'].eq('withheld').sum()),
         'n_kept': int(out['verdict'].eq('kept').sum()),
-        'n_kept_no_area': int(out['reason'].eq('no_area_not_withheld').sum()),
+        'n_indeterminate': int(out['verdict'].eq('indeterminate').sum()),
+        'indeterminate_reasons': out.loc[out['verdict'].eq('indeterminate'), 'reason'].value_counts().to_dict(),
         'n_up_tonne': int(len(up_tonne)),
         'up_tonne_price_bands': up_tonne['price_band'].value_counts().to_dict(),
         'up_tonne_median_cfa': float(up_tonne['cfa_per_unit'].median()) if up_tonne['cfa_per_unit'].notna().any() else float('nan'),
@@ -521,6 +549,12 @@ def classify_s16a_parcel_tonne_rows(
     (``s16bq03a/b``) or purchased (``s16bq09a/b``) report, then applies the
     wave's parcel-level ``p99(Kg dose)`` withholding threshold to unsettled
     ``Tonne`` parcel rows.
+
+    The household amount is comparable with a parcel sum only if the household
+    has ONE applied ``s16b`` line for the product and every parcel line is
+    either ``Tonne`` or in the household's unit.  Nothing requires the two
+    reports to be equal (Burkina Faso ``CONTENTS.org``), so equality is
+    evidence and inequality is not.
     """
     area = compute_parcel_area_ha(s16a_codes, s16a_labels)
     med_cfa_kg, _ = compute_kg_purchase_median_cfa(s16b_codes, s16b_labels, inorganic_only=True)
@@ -533,9 +567,12 @@ def classify_s16a_parcel_tonne_rows(
     b_g = _key_series(s16b_codes, 'grappe')
     b_m = _key_series(s16b_codes, 'menage')
     b_anchors: dict[tuple[Any, Any, int], dict[str, Any]] = {}
+    repeated: set[tuple[Any, Any, int]] = set()
     for idx in s16b_codes.index[app]:
         code_v = int(pd.to_numeric(s16b_codes.at[idx, 's16bq01'], errors='coerce'))
         key = (b_g.at[idx], b_m.at[idx], code_v)
+        if key in b_anchors:
+            repeated.add(key)
         q03 = pd.to_numeric(s16b_codes.at[idx, 's16bq03a'], errors='coerce')
         u03 = normalize_unit_label(s16b_labels.at[idx, 's16bq03b'])
         p_ok = pd.to_numeric(s16b_codes.at[idx, 's16bq08'], errors='coerce') == 1 if 's16bq08' in s16b_codes.columns else False
@@ -545,6 +582,9 @@ def classify_s16a_parcel_tonne_rows(
         b_anchors[key] = dict(q03=float(q03) if pd.notna(q03) else np.nan, u03=u03,
                               q09=float(q09) if pd.notna(q09) else np.nan, u09=u09,
                               v09=float(v09) if pd.notna(v09) else np.nan)
+
+    for key in repeated:
+        del b_anchors[key]
 
     # Extract all positive s16a inorganic parcel rows
     a_g = _key_series(s16a_codes, 'grappe')
@@ -561,7 +601,6 @@ def classify_s16a_parcel_tonne_rows(
         mask = q > 0
         for idx in s16a_codes.index[mask]:
             u_norm = normalize_unit_label(s16a_labels.at[idx, uc])
-            u_cls = 'kg' if u_norm == 'Kg' else ('t' if u_norm == 'Tonne' else ('sac' if 'sac' in u_norm.lower() else 'other'))
             fv, pv = f_col.at[idx], p_col.at[idx]
             plot_id = f'{fv}_{pv}' if (pd.notna(fv) and pd.notna(pv)) else f'rec_{int(idx) + 1}'
             recs.append({
@@ -572,50 +611,42 @@ def classify_s16a_parcel_tonne_rows(
                 'code': code,
                 'q': float(q.at[idx]),
                 'u': u_norm,
-                'u_cls': u_cls,
                 'parcel_area_ha': float(area.at[idx]) if pd.notna(area.at[idx]) else np.nan,
             })
 
     rdf = pd.DataFrame(recs)
     if rdf.empty:
         return rdf, {'n_tonne_pos': 0, 'kg_dose_n': 0, 'kg_dose_p99': float('nan'),
-                     'n_reunited': 0, 'n_confirmed_tonne': 0, 'n_withheld': 0, 'n_kept': 0}
+                     'n_reunited': 0, 'n_confirmed_tonne': 0, 'n_withheld': 0, 'n_kept': 0,
+                     'n_indeterminate': 0}
 
-    kg_rows = rdf.loc[rdf['u_cls'].eq('kg') & (rdf['q'] > 0) & (rdf['parcel_area_ha'] > 0)]
+    kg_rows = rdf.loc[rdf['u'].eq('Kg') & (rdf['q'] > 0) & (rdf['parcel_area_ha'] > 0)]
     kg_doses = kg_rows['q'] / kg_rows['parcel_area_ha']
     p99 = float(kg_doses.quantile(0.99)) if len(kg_doses) else float('nan')
 
-    # Sum per (grappe, menage, code) by u_cls (exactly Mali ML6 _q7d26_sums)
-    sums = rdf.pivot_table(index=['grappe', 'menage', 'code'], columns='u_cls', values='q', aggfunc='sum').fillna(0.0)
-    for col in ('kg', 'sac', 't', 'other'):
-        if col not in sums.columns:
-            sums[col] = 0.0
+    groups = {k: (float(g['q'].sum()), {unit_key(u) for u in g['u']})
+              for k, g in rdf.groupby(['grappe', 'menage', 'code'])}
 
-    tonne = rdf.loc[rdf['u_cls'].eq('t')].copy()
+    tonne = rdf.loc[rdf['u'].eq('Tonne')].copy()
     out_rows: list[dict[str, Any]] = []
     for r in tonne.itertuples(index=False):
         key = (r.grappe, r.menage, int(r.code))
-        s = sums.loc[key]
+        total, keys = groups[key]
         anc = b_anchors.get(key)
 
         def _match_anchor(aq: float, au: str) -> str | None:
-            if not (np.isfinite(aq) and aq > 0 and au):
+            if not (np.isfinite(aq) and aq > 0 and unit_key(au)):
                 return None
-            low = au.lower()
-            if au == 'Kg' and s['sac'] == 0 and s['other'] == 0 and np.isclose(s['t'] + s['kg'], aq, rtol=0, atol=1e-6):
-                return 'Kg'
-            if 'sac' in low and s['kg'] == 0 and s['other'] == 0 and np.isclose(s['t'] + s['sac'], aq, rtol=0, atol=1e-6):
+            if keys <= {'tonne', unit_key(au)} and np.isclose(total, aq, rtol=0, atol=1e-6):
                 return au
-            if au == 'Tonne' and s['kg'] == 0 and s['sac'] == 0 and s['other'] == 0 and np.isclose(s['t'], aq, rtol=0, atol=1e-6):
-                return 'Tonne'
             return None
 
         used_hit = _match_anchor(anc['q03'], anc['u03']) if anc else None
         bought_hit = _match_anchor(anc['q09'], anc['u09']) if anc else None
-        agree = (used_hit is None) or (bought_hit is None) or (used_hit == bought_hit)
+        agree = (used_hit is None) or (bought_hit is None) or (unit_key(used_hit) == unit_key(bought_hit))
         anchor_u = (used_hit or bought_hit) if agree else None
 
-        # Check whether s16b confirms Tonne even on partial sum (e.g. two parcels 2t+4t under 6.4t s16b bought at 293k CFA/t)
+        # Unit value of the household's own purchase, whether or not it matches
         s16b_u03 = anc['u03'] if anc else ''
         s16b_q03 = anc['q03'] if anc else np.nan
         s16b_uv = (anc['v09'] / anc['q09']) if (anc and np.isfinite(anc['v09']) and anc['v09'] > 0 and np.isfinite(anc['q09']) and anc['q09'] > 0) else np.nan
@@ -630,15 +661,16 @@ def classify_s16a_parcel_tonne_rows(
             verdict = 'reunited'
             target_unit = anchor_u
             reason = 'exact_s16b_sum_match'
-        elif anchor_u == 'Tonne' and ((not price_gate_tonne_anchor) or s16b_tonne_priced or not np.isfinite(s16b_uv)):
-            verdict = 'confirmed_tonne'
-            reason = 's16b_tonne_exact_match'
-        elif np.isfinite(dose) and np.isfinite(p99) and dose > p99:
-            verdict = 'withheld'
-            reason = 'parcel_dose_exceeds_p99_kg'
+        elif anchor_u == 'Tonne' and not price_gate_tonne_anchor:
+            verdict, reason = 'confirmed_tonne', 's16b_tonne_exact_match'
+        elif anchor_u == 'Tonne' and bought_hit is None:
+            verdict, reason = 'indeterminate', 'tonne_match_unpriced_report'
+        elif anchor_u == 'Tonne' and s16b_tonne_priced:
+            verdict, reason = 'confirmed_tonne', 's16b_tonne_exact_match_priced'
+        elif anchor_u == 'Tonne' and not (np.isfinite(s16b_uv) and np.isfinite(med_cfa_kg)):
+            verdict, reason = 'indeterminate', 'tonne_match_no_price_or_reference'
         else:
-            verdict = 'kept'
-            reason = 'parcel_dose_within_p99_kg' if np.isfinite(dose) else 'no_area_not_withheld'
+            verdict, reason = _dose_verdict(dose, p99)
 
         out_rows.append({
             'record_1based': int(r.record_1based),
@@ -669,18 +701,27 @@ def classify_s16a_parcel_tonne_rows(
         'n_confirmed_tonne': int(out['verdict'].eq('confirmed_tonne').sum()) if len(out) else 0,
         'n_withheld': int(out['verdict'].eq('withheld').sum()) if len(out) else 0,
         'n_kept': int(out['verdict'].eq('kept').sum()) if len(out) else 0,
+        'n_indeterminate': int(out['verdict'].eq('indeterminate').sum()) if len(out) else 0,
+        'indeterminate_reasons': (out.loc[out['verdict'].eq('indeterminate'), 'reason'].value_counts().to_dict()
+                                  if len(out) else {}),
     }
     return out, summary
 
 
-def diagnose_site_q_tonne_blindness(
+def summarize_site_q_on_tonne(
     df: pd.DataFrame,
     *,
     country: str,
     wave: str,
     column: str = 'Quantity',
 ) -> dict[str, Any]:
-    """Run production Site Q on *df* and explain why ``Tonne`` rows are or are not flagged."""
+    """Run production Site Q on *df* and count the ``Tonne`` rows it names.
+
+    It reports the outcome beside pooled descriptive statistics.  It does not
+    say WHY a row is not named: the screen judges each row against its own
+    reference cell on a ladder this function does not trace, so
+    ``tonne_max_over_p90`` is not the ratio it used.  Silence clears nothing.
+    """
     reports = quantity_audit.audit_quantities(df, column, country=country, table='plot_inputs')
     tonne_flagged = 0
     total_flagged = 0
@@ -699,18 +740,13 @@ def diagnose_site_q_tonne_blindness(
     pos_t = q.loc[u_norm.eq('Tonne') & (q > 0)]
     n_pos = int(len(pos_t))
     p90 = float(pos_t.quantile(0.90)) if n_pos else float('nan')
-    cutoff = float(SITE_Q_K * p90) if np.isfinite(p90) else float('nan')
     q_max = float(pos_t.max()) if n_pos else float('nan')
     max_ratio = float(q_max / p90) if (np.isfinite(q_max) and np.isfinite(p90) and p90 > 0) else float('nan')
 
     if n_pos == 0:
-        mechanism = 'no_tonne_rows'
-    elif tonne_flagged > 0:
-        mechanism = 'flagged'
-    elif n_pos < SITE_Q_MIN_CELL_N:
-        mechanism = 'below_min_n'
+        outcome = 'no_tonne_rows'
     else:
-        mechanism = 'self_inflated_p90'
+        outcome = 'flagged' if tonne_flagged else 'not_flagged'
 
     return {
         'country': country,
@@ -718,12 +754,11 @@ def diagnose_site_q_tonne_blindness(
         'column': column,
         'tonne_n_pos': n_pos,
         'tonne_p90': p90,
-        'tonne_cutoff_100x_p90': cutoff,
         'tonne_max': q_max,
         'tonne_max_over_p90': max_ratio,
         'site_q_total_flagged': total_flagged,
         'site_q_tonne_flagged': tonne_flagged,
-        'mechanism': mechanism,
+        'outcome': outcome,
     }
 
 
@@ -739,9 +774,9 @@ def _updated_id_map(country: str, wave: str) -> dict[str, str]:
     return {}
 
 
-def make_served_id_resolver(country: str, wave: str, *, walked: bool = True) -> Callable[[Any, Any], str]:
+def make_served_id_resolver(country: str, wave: str) -> Callable[[Any, Any], str]:
     """Return ``(grappe, menage) -> served_i`` matching ``plot_inputs``."""
-    umap = _updated_id_map(country, wave) if walked else {}
+    umap = _updated_id_map(country, wave)
 
     def _resolve(grappe: Any, menage: Any) -> str:
         nid = s16b_corrections._native_id(country, wave, grappe, menage)
@@ -899,7 +934,11 @@ def apply_s16a_ml6_counterfactual(
 
 
 def _nitrogen_totals(pi_frame: pd.DataFrame) -> tuple[float, float, int]:
-    """Return ``(total_nitrogen_kg, tonne_nitrogen_kg, n_positive_units)``."""
+    """Return ``(total_nitrogen_kg, tonne_nitrogen_kg, n_positive_units)``.
+
+    Totals cover the rows ``nitrogen_kg`` can convert.  A row in a unit with no
+    known mass (a bare ``Sac``) is absent from them, which is not zero nitrogen.
+    """
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         n_all = transformations.nitrogen_kg(pi_frame)
@@ -946,8 +985,8 @@ def summarize_nitrogen_impact(
         if mode == 'current':
             base_tot = tot
         delta = tot - (base_tot or 0.0)
-        pct_change = (100.0 * delta / base_tot) if base_tot else 0.0
-        tonne_share = (100.0 * t_tot / tot) if tot else 0.0
+        pct_change = (100.0 * delta / base_tot) if base_tot else float('nan')
+        tonne_share = (100.0 * t_tot / tot) if tot else float('nan')
         rows.append({
             'grain': grain,
             'mode': mode,
@@ -975,41 +1014,26 @@ def _raw_s16b_inorganic_nitrogen_kg(
     n_share = sub_c.map(INORGANIC_N_SHARE).to_numpy(dtype=float)
 
     u_low = sub_u.str.lower()
-    fac = np.where(
-        u_low.eq('tonne'), 1000.0,
-        np.where(
-            u_low.eq('kg'), 1.0,
-            np.where(
-                u_low.eq('gramme'), 0.001,
-                np.where(
-                    u_low.eq('litre'), 1.0,
-                    np.where(
-                        u_low.str.contains('50 kg', regex=False) | u_low.str.contains('50kg', regex=False), 50.0,
-                        np.where(
-                            u_low.str.contains('25 kg', regex=False) | u_low.str.contains('25kg', regex=False), 25.0,
-                            np.where(
-                                u_low.str.contains('100 kg', regex=False) | u_low.str.contains('100kg', regex=False), 100.0,
-                                np.nan,
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    )
-    nkg = sub_q.to_numpy(dtype=float) * fac * n_share
+    fac = u_low.map({'tonne': 1000.0, 'kg': 1.0, 'gramme': 0.001, 'litre': 1.0}).astype(float)
+    stated = pd.to_numeric(u_low.str.extract(r'(?<![\d.,])(25|50|100)\s*kg', expand=False), errors='coerce')
+    fac = fac.where(fac.notna(), stated).to_numpy(dtype=float)
+    pos_q = sub_q.where(sub_q > 0).to_numpy(dtype=float)
+    nkg = pos_q * fac * n_share
+    n_no_mass = int((np.isfinite(pos_q) & ~np.isfinite(fac) & (n_share > 0)).sum())
     t_mask = sub_u.eq('Tonne').to_numpy() & (sub_q.to_numpy(dtype=float) > 0)
     all_u = s16b_labels.loc[app, 's16bq03b'].map(normalize_unit_label)
     all_q = pd.to_numeric(s16b_codes.loc[app, 's16bq03a'], errors='coerce')
     n_tonne_all = int((all_u.eq('Tonne') & (all_q > 0)).sum())
-    tot = float(np.nansum(nkg))
-    t_tot = float(np.nansum(nkg[t_mask]))
+    # Sums over the convertible lines; the others are counted, not added as 0.
+    tot = float(pd.Series(nkg).sum(min_count=1))
+    t_tot = float(pd.Series(nkg[t_mask]).sum(min_count=1)) if t_mask.any() else 0.0
     return {
         'raw_tonne_all_pos': n_tonne_all,
         'raw_tonne_inorg_pos': int(t_mask.sum()),
         'raw_nitrogen_kg_total': tot,
         'raw_nitrogen_kg_tonne': t_tot,
-        'raw_tonne_share_pct': (100.0 * t_tot / tot) if tot else 0.0,
+        'raw_tonne_share_pct': (100.0 * t_tot / tot) if tot > 0 else float('nan'),
+        'raw_n_lines_without_mass': n_no_mass,
     }
 
 
@@ -1041,35 +1065,23 @@ def _gh2214_tonne_use_summary(
     }
 
 
-def _load_served_plot_inputs_for_country(country: str, waves: Sequence[str]) -> tuple[dict[str, pd.DataFrame], bool]:
-    """Load served ``plot_inputs`` per wave ONCE; returns ``(wave_frames, used_country_api)``.
+def _load_served_plot_inputs_for_country(country: str, waves: Sequence[str]) -> dict[str, pd.DataFrame]:
+    """Served ``plot_inputs`` per wave, from one ``Country`` call.
 
-    Falls back to ``Country(country)[wave].plot_inputs()`` if country-level
-    assembly raises (for instance when an uncached wave's ``sample()`` cannot
-    be fetched offline).
+    A failure of that call raises.  It used to fall back to the ``Wave`` route,
+    which would have reported a refusal as a differently keyed result.
     """
     import lsms_library as ll
 
-    co = ll.Country(country)
-    try:
-        full = co.plot_inputs()
-        frames = {
-            w: full.xs(w, level='t', drop_level=False)
-            for w in waves
-            if w in full.index.get_level_values('t')
-        }
-        return frames, True
-    except Exception:
-        frames = {w: co[w].plot_inputs() for w in waves}
-        return frames, False
+    full = ll.Country(country).plot_inputs()
+    return {w: full.xs(w, level='t', drop_level=False) for w in waves}
 
 
-@functools.lru_cache(maxsize=1)
 def run_full_audit() -> dict[str, Any]:
     """Run the complete GH #1482 re-measurement & ML6 simulation across all 11 EHCVM cells.
 
-    Cached in-process so repeated test assertions reuse the already-loaded
-    frames in memory without rebuilding or re-reading any parquet/DTA file.
+    Not memoized: the result depends on the data and configuration roots, so a
+    caller that needs it twice keeps it (the tests use a module fixture).
 
     Note on ``post2214_s16b_all_tonne_pos`` vs ``served_hh_tonne_all_pos``:
     ``post2214_s16b_all_tonne_pos`` counts positive ``Tonne`` rows directly on
@@ -1080,7 +1092,7 @@ def run_full_audit() -> dict[str, Any]:
     ``served_hh_tonne_all_pos`` by +1/+2 on non-inorganic rows.
     """
     root = countries_root()
-    served_by_country: dict[str, tuple[dict[str, pd.DataFrame], bool]] = {}
+    served_by_country: dict[str, dict[str, pd.DataFrame]] = {}
     served_waves_by_country: dict[str, list[str]] = {}
     for country, wave, _, _, is_served in EHCVM_AUDIT_CELLS:
         if is_served:
@@ -1132,7 +1144,7 @@ def run_full_audit() -> dict[str, Any]:
         if (country, wave) == ('Burkina_Faso', '2018-19'):
             pre_pg, pre_sum_pg = classify_s16b_tonne_rows(bc_raw, bl_raw, ac, al, scope='inorganic', price_gate_tonne_anchor=True)
             pre_all_pg, pre_sum_all_pg = classify_s16b_tonne_rows(bc_raw, bl_raw, ac, al, scope='all', price_gate_tonne_anchor=True)
-            # Raw pre-#2214 Site Q blindness check
+            # Site Q on the raw pre-#2214 amounts
             app_raw = pd.to_numeric(bc_raw['s16bq02'], errors='coerce') == 1
             raw_sq_frame = pd.DataFrame({
                 't': wave,
@@ -1142,7 +1154,7 @@ def run_full_audit() -> dict[str, Any]:
                 'u': bl_raw.loc[app_raw, 's16bq03b'].astype('string').to_numpy(),
                 'Quantity': pd.to_numeric(bc_raw.loc[app_raw, 's16bq03a'], errors='coerce').to_numpy(dtype=float),
             })
-            raw_site_q = diagnose_site_q_tonne_blindness(raw_sq_frame, country=country, wave=wave)
+            raw_site_q = summarize_site_q_on_tonne(raw_sq_frame, country=country, wave=wave)
             pre_details = {
                 'inorg_classified': pre_pg,
                 'inorg_summary': pre_sum_pg,
@@ -1159,14 +1171,14 @@ def run_full_audit() -> dict[str, Any]:
         # Served plot_inputs stats, Site Q, and counterfactual nitrogen_kg
         served_tot = served_tonne = float('nan')
         served_tonne_share = float('nan')
-        served_tonne_all_pos = served_tonne_inorg_pos = 0
-        served_parcel_tonne_pos = 0
+        # NaN where the grain is not served; 0 would read as "none found"
+        served_tonne_all_pos = served_tonne_inorg_pos = float('nan')
+        served_parcel_tonne_pos = float('nan')
         served_parcel_n_tot = served_parcel_n_tonne = float('nan')
 
         if is_served:
-            wave_frames, used_country_api = served_by_country[country]
-            wpi = wave_frames[wave]
-            site_q_rows.append(diagnose_site_q_tonne_blindness(wpi, country=country, wave=wave))
+            wpi = served_by_country[country][wave]
+            site_q_rows.append(summarize_site_q_on_tonne(wpi, country=country, wave=wave))
 
             flat = wpi.reset_index()
             has_plot = 'plot_id' in flat.columns
@@ -1178,7 +1190,7 @@ def run_full_audit() -> dict[str, Any]:
             inorg_names = {nm for vals in CODE_TO_SERVED_INPUTS.values() for nm in vals}
             served_tonne_inorg_pos = int(t_hh['input'].astype('string').isin(inorg_names).sum())
 
-            id_res = make_served_id_resolver(country, wave, walked=used_country_api)
+            id_res = make_served_id_resolver(country, wave)
             hh_imp = summarize_nitrogen_impact(wpi, cls_pg, cls_st, id_resolver=id_res, grain='household')
             hh_imp.insert(0, 'wave', wave)
             hh_imp.insert(0, 'country', country)
@@ -1228,6 +1240,7 @@ def run_full_audit() -> dict[str, Any]:
             'all_confirmed_tonne': int(sum_all_pg['n_confirmed_tonne']),
             'all_withheld': int(sum_all_pg['n_withheld']),
             'all_kept': int(sum_all_pg['n_kept']),
+            'all_indeterminate': int(sum_all_pg['n_indeterminate']),
             'inorg_tonne_pos': int(sum_pg['n_tonne_pos']),
             'inorg_kg_dose_n': int(sum_pg['kg_dose_n']),
             'inorg_kg_dose_median': float(sum_pg['kg_dose_median']),
@@ -1238,9 +1251,11 @@ def run_full_audit() -> dict[str, Any]:
             'inorg_confirmed_tonne_pg': int(sum_pg['n_confirmed_tonne']),
             'inorg_withheld_pg': int(sum_pg['n_withheld']),
             'inorg_kept_pg': int(sum_pg['n_kept']),
+            'inorg_indeterminate_pg': int(sum_pg['n_indeterminate']),
             'inorg_confirmed_tonne_strict': int(sum_st['n_confirmed_tonne']),
             'inorg_withheld_strict': int(sum_st['n_withheld']),
             'inorg_kept_strict': int(sum_st['n_kept']),
+            'inorg_indeterminate_strict': int(sum_st['n_indeterminate']),
             'inorg_up_tonne_n': int(sum_pg['n_up_tonne']),
             'inorg_up_tonne_price_bands': sum_pg['up_tonne_price_bands'],
             'inorg_up_tonne_median_cfa': float(sum_pg['up_tonne_median_cfa']),
@@ -1268,5 +1283,4 @@ def run_full_audit() -> dict[str, Any]:
         'site_q': pd.DataFrame(site_q_rows),
         'nitrogen_impact': pd.concat(nitrogen_impact_frames, ignore_index=True),
         'cell_details': cell_details,
-        'used_country_api': {c: used for c, (_, used) in served_by_country.items()},
     }
