@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 
 from lsms_library import crop_expenditures as costs
+from lsms_library.country import Country
 from tests import test_crop_expenditures as fixtures
 
 COUNTRY, WAVE, BEFORE = 'CotedIvoire', '2021-22', '2018-19'
@@ -23,6 +24,16 @@ def seed(name, flag, *, paid=False, **kw):
 def table(rows, **kw):
     kw = {'country': COUNTRY, 'rounds': (WAVE,), **kw}
     return fixtures.table(rows, **kw)
+
+
+def test_the_column_is_declared_optional_for_the_library_and_the_country():
+    import yaml
+    from lsms_library.paths import countries_root
+    canonical = yaml.safe_load((countries_root().parent / 'data_info.yml').read_text(encoding='utf-8'))
+    own = Country(COUNTRY).resources['Data Scheme']
+    for declared in (canonical['Columns'], own):
+        entry = declared['plot_inputs'][FLAG]
+        assert (entry['type'], entry['optional']) == ('bool', True)
 
 
 def test_flagged_payment_is_retained_but_never_a_third_donor():
