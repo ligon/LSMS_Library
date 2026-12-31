@@ -2505,6 +2505,50 @@ def _record_acquired_release(country: str, wave: str,
     return prov
 
 
+def _run_acquisition_missing_code_scan(
+    country: str,
+    wave: str,
+    data_files: list[Path],
+    *,
+    subdir: str | None = None,
+    con: object | None = None,
+):
+    """Pre-push missing-code scan hook (GH #2160, Ruling 5 of #1983).
+
+    Scans newly landed files before any DVC/S3 push, writes deterministic,
+    privacy-safe review artifacts under
+    ``data_root() / "missing_code_review" / country / wave`` (never editing
+    ``countries/{C}/_/``), and emits a concise human-readable summary.
+    Malformed files are recorded in ``summary.json`` rather than aborting
+    acquisition; unexpected review-write errors log a warning and continue.
+    """
+    try:
+        from ._acquisition_missing_scan import (
+            format_scan_summary,
+            scan_and_write_review,
+        )
+        result = scan_and_write_review(
+            country,
+            wave,
+            data_files,
+            countries_dir=_COUNTRIES_DIR,
+            subdir=subdir,
+        )
+        summary_line = format_scan_summary(result)
+        logger.info("%s", summary_line)
+        if con is not None:
+            con.print(f"  {summary_line}")
+        else:
+            print(summary_line)
+        return result
+    except Exception as exc:  # noqa: BLE001 -- never abort acquisition or corrupt provenance
+        logger.warning(
+            "%s/%s: pre-push missing-code scan failed (%s: %s); continuing acquisition.",
+            country, wave, type(exc).__name__, exc,
+        )
+        return None
+
+
 @_acquisition
 def populate_and_push(country: str, wave: str,
                       remote: str | None = None,
@@ -2611,6 +2655,8 @@ def populate_and_push(country: str, wave: str,
         _ACQUIRED_RELEASES.pop(key, None)
         logger.warning("No data files found in %s", data_dir)
         return []
+
+    _run_acquisition_missing_code_scan(country, wave, data_files, subdir=subdir)
 
     rel_paths = [f.relative_to(_COUNTRIES_DIR) for f in data_files]
     logger.info("Downloaded %d data files for %s/%s; adding to DVC ...",
@@ -3321,6 +3367,10 @@ def add_wave(country: str, catalog_id: str,
     total_bytes = sum(f.stat().st_size for f in data_files)
     log(f"Extracted {len(data_files)} files "
         f"({total_bytes / 1e6:.1f} MB)")
+
+    _run_acquisition_missing_code_scan(
+        country, wave, data_files, subdir=subdir, con=con,
+    )
 
     # --- DVC add + push -----------------------------------------------------
     if push:

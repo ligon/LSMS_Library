@@ -2767,6 +2767,64 @@ choice is how to combine multiple weighings across markets.  The
 20 December decision leaves these observations outside the lookup
 until the source, weight column, corrections and averaging are settled.
 
+** 2026-12-30 -- Pre-wiring 4-dimension construction audit of =ehcvm_nsu_civ2021.dta= (GH #1598)
+
+Read-only audit (=lsms_library/_ehcvm_togo_civ_nsu_audit.py=,
+=tests/test_gh1598_togo_civ_nsu_weights.py=,
+=.coder/ledger/1598-togo-civ-nsu-weights.md=); no builder changed and no cache
+hash moved.
+
+- *Inventory.*  =2021-22/Data/ehcvm_nsu_civ2021.dta= holds 53,078 market
+  weighings across 48 columns and 33 regions x 2 milieux (66 strata), stacked
+  from three sources: =nsu_principal_2021= (46,825), =nsu_complement_2018=
+  (5,666), and =nsu_complement_2021= (587).  All five stated-mass sacks
+  (=Sac 5/10/25/50/100 Kg=) sit at ratio 1.000 against =poids=.
+- *Dimension 1 (=poids= vs =ipoids=).*  Despite its Stata variable label
+  (=poids imputé=), =ipoids= is an uncleaned intermediate column and =poids=
+  is the cleaned final weight.  =poids= is non-null and positive on all 53,078
+  rows (1 g to 130 kg; 0 cells with =max/min >= 10=, max ratio 4.77), whereas
+  =ipoids= is null on all 6,253 complement rows (+2 principal rows = 6,255
+  nulls), reaches 2,510 kg (33 rows > 100 kg; 175 cells with =max/min >= 10=),
+  and loses to =poids= on 77.4% (1,158/1,496) of differing rows with a
+  same-cell peer median (4 vs 411 rows off >3x; p90 =|log(ipoids/ref)|= = 2.30
+  = ln 10).  Using =poids= covers 251,902 vs 245,846 served 2021-22 rows (0
+  positive-quantity =none= rows) and 215,140 vs 208,117 served 2018-19 rows.
+- *Dimension 2 (raw vs =unite_corr= / =taille_corr=).*  261 =unite_corr=
+  entries (21 differing from =uniteID=) and 632 =taille_corr= entries (297
+  differing from =tailleID=) move 316 rows.  Raw keys match 1,767/1,769
+  =s07b_me_civ2021= keys vs 1,766/1,769 under =corr= (which loses key
+  =(114, 149, 8)= and gains 0 in 2021-22, while increasing moved-row =s07b=
+  hits from 233/316 to 279/316 and adding 973 served 2018-19 rows via 5 new
+  keys).  Aggregate =Quantity_kg= moves by only +0.02% in 2021-22 (339,028 ->
+  339,112 kg) and +0.006% in 2018-19 (383,790 -> 383,815 kg).
+- *Dimension 3 (2-stage stratum median vs 1-stage pooled median).*  Identical
+  =survey_kg= row coverage; 2,013/2,853 keys (70.6%) agree within 1%, 2,521
+  (88.4%) within 5%, and 2,719 (95.3%) within 10%; total kg differs by -0.18%
+  in 2021-22 (339,028 vs 338,432 kg) and -0.10% in 2018-19 (383,790 vs
+  383,415 kg).
+- *Dimension 4 (=2018-19= linkage: =id_2018= vs normalized label join).*  All
+  six non-zero size codes shifted between 2018-19 and 2021-22 (={0:0, 1:2,
+  2:3, 3:4, 4:7, 5:8, 6:9}=, 86.5% of consumed rows), so code-only linkage is
+  invalid and =ehcvm.NSU_TABLES= needs a =sizes= translation slot.  39 unit
+  codes carry by served label (including 120 =Cuillère=), 4 move cleanly
+  (=303->316 Cuvette=, =306->307 Bâtonnet=, =318->330 Poignée=, =320->310
+  Brochette=), and 125/136 observed 2018-19 products match.  =id_2018= exists
+  only on the 5,666 =nsu_complement_2018= rows (247 distinct concatenated
+  =p+u+z= keys, 216 in =s07b_me_CIV2018=), covers only 27,455/296,945 (9.25%)
+  of 2018-19 served rows, and diverges from the label join on 124/276 parsed
+  pairs for product (101 joined by raw code despite product renumbering) and
+  140/276 for size (often copying one 2018 size across multiple 2021 sizes).
+  Those same =nsu_complement_2018= rows account for 27 of the 32 =(Petit,
+  Moyen, Grand)= size inversions in =poids=; excluding =nsu_complement_2018=
+  reduces 2021-22 =survey_kg= coverage modestly (82.46% -> 81.30%).
+- *Served =food_acquired= simulation (exact row alignment, 581,855/581,855).*
+  Baseline price-ratio ladder: 361,326 kg (2018-19), 324,686 kg (2021-22).
+  Recommended =poids + raw + 2-stage + label18(moved)=: 215,140/296,945
+  (72.45%) =survey_kg= and 383,790 kg (+6.22%) in 2018-19; 251,902/305,482
+  (82.46%) =survey_kg= and 339,028 kg (+4.42%) in 2021-22.  2021-22 wiring
+  must compute =kg_factor= before H-withholding/L-flagging subset splits in
+  =2021-22/_/mapping.py=.
+
 * 2026-12-27 -- 2018-19 recorded sale units in =crop_production= (GH #2210)
 
 Q2210-11 supersedes the 21 December account of borrowing harvest units.

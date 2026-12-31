@@ -256,7 +256,7 @@ def _tia_source():
 @pytest.mark.requires_s3
 class TestServed:
     def test_2011_12_rainy_is_as02eq07c_with_its_code_masked(self, built):
-        raw = _read("2011-12", RAINY_2011, convert_categoricals=False)
+        raw = _read("2011-12", RAINY_2011, convert_categoricals=False, missing_codes=False)
         want = _numeric(raw, "as02eq07c").where(lambda s: s != 999999)
         assert int((_numeric(raw, "as02eq07c") == 999999).sum()) == 11
         key = pd.MultiIndex.from_arrays([_id(raw["hid"]),
@@ -269,7 +269,7 @@ class TestServed:
         assert np.isclose(float(got.sum()), float(want.sum()))
 
     def test_2011_12_dry_is_as03eq09c_times_the_cycles(self, built):
-        raw = _read("2011-12", DRY_2011, convert_categoricals=False)
+        raw = _read("2011-12", DRY_2011, convert_categoricals=False, missing_codes=False)
         raw = raw[~raw.duplicated()]
         per_cycle = _numeric(raw, "as03eq09c")
         harvest = _numeric(raw, "as03eq09a")
@@ -289,7 +289,7 @@ class TestServed:
         assert int((got == 0).sum()) == 0
 
     def test_2014_15_is_as02eq07c_with_both_its_codes_masked(self, built):
-        raw = _read("2014-15", FILE_2014, convert_categoricals=False)
+        raw = _read("2014-15", FILE_2014, convert_categoricals=False, missing_codes=False)
         recorded = _numeric(raw, "AS02EQ07C")
         assert int((recorded == 999999).sum()) == 23 and int((recorded == 999998).sum()) == 1
         no_answer = (recorded == 0) & (_numeric(raw, "AS02EQ07A") > 0)

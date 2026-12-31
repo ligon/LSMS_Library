@@ -6617,6 +6617,12 @@ class Country:
             # maintainer, deliberately not made here.
             n_before = len(df)
             unfiltered = df if asset_item_codes is not None else None
+            # GH #2075: capture per-wave wholly unanswered FIES rows right
+            # before dropna(how='all') removes them; read path, 0 cache hashes.
+            _fies_unanswered = None
+            if method_name == 'food_security' and isinstance(df, pd.DataFrame):
+                from ._fies_coverage_audit import count_unanswered_by_wave as _count_fies_unanswered
+                _fies_unanswered = _count_fies_unanswered(df)
             df = df.dropna(how='all')
             if len(df) < n_before and n_before:
                 if unfiltered is not None:
@@ -6808,6 +6814,21 @@ class Country:
             audited = (self._restrict_to_waves(df, audit_scope[1])
                        if audit_scope is not None and audit_scope[0] == method_name
                        else df)
+
+            # GH #2075: attach read-time FIES answered-item coverage counts on
+            # `df.attrs['fies_coverage']` (metadata only; `_finalize_result` is
+            # in `_EXCLUDED_CALLABLES`, so 0 cache hashes move).
+            if method_name == 'food_security' and isinstance(df, pd.DataFrame):
+                from ._fies_coverage_audit import attach_fies_coverage as _attach_fies_coverage
+                _fies_waves = (
+                    audit_scope[1]
+                    if audit_scope is not None and audit_scope[0] == method_name
+                    else None
+                )
+                _attach_fies_coverage(
+                    df, audited, country=self.name,
+                    unanswered_by_wave=_fies_unanswered, waves=_fies_waves,
+                )
 
             # SITE B of the null-content audit.  Every other guard on this
             # table checks that a required declared column is PRESENT; this one

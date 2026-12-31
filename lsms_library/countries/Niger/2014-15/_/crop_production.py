@@ -50,33 +50,15 @@ from lsms_library.datetime_parse import (
     DatetimeParseError, _record_empty_crop_month, parse_datetime, wave_datetime_audit,
 )
 from niger import (i as niger_i, _crop_maps, _crop_labels, _unit_labels,
-                   _finish_crop_production, _na_exact,
+                   _finish_crop_production,
                    derive_hh_crop_sale_attachment,
                    served_harvest_lines, stamp_hh_crop_sale)
 
-# "Don't know" codes of these modules, unlabelled in the .dta (GH #865) --
-# a DIFFERENT width from 2011-12's 999999.  Exact values only.  Raw counts:
-# AS02EQ07A == 9999 on 23 rows of ECVMA2_AS2E1P2 (all with unit code 99
-# 'Manquant'; Mil 7, Niebe 7, Sorgho 4, Voandzou 2, Oseille 1, Sesame 1,
-# Autre 1); AS02EQ12A == 9999 on 7 rows and AS02EQ13 == 9999999 on 7 rows of
-# ECVMA2_AS2E2P2.
-QTY_SENTINELS = (9999,)
-VALUE_SENTINELS = (9999999,)
-# The kilogram column's own codes (GH #1436).  AS02EQ07C == 999999 on the 23 rows
-# with AS02EQ07A == 9999.  999998 is one row, and is TREATED AS a code: the questionnaire
-# documents only 9999 and 99999.  The next largest total here is 24,000; the crop-level
-# sibling AS02EQ110E holds 9998 once beside 9999 ten times; this wave's files use a
-# "...98" family (AS01Q20 holds 99999998 on 1,275 rows, 9999998 on 620, 999998 on 70);
-# and the line's own sale would be 0.42 FCFA per kg.  One value to remove to reverse it.
-# See CONTENTS.org, "the survey harvest kilograms are served".
-KG_SENTINELS = (999999, 999998)
-# The SOLD kilograms' code (GH #1560, ruling 2026-11-12: sold kg are served as totals).
-# AS02EQ12C == 9999 on 11 of its 1,089 answers and is the column maximum: 7 are
-# all-code lines (AS02EQ12A 9999, AS02EQ13 9999999, unit and sold flag 'Manquant'),
-# the other 4 would be 83-5,000 kg per 50 / 100 kg sack, and 8 of the 11 sit beside
-# AS02EQ110E == 9999, the crop's harvest kg.  The quantity code's width, not the
-# harvest kg's.  Exact value only.
-SOLD_KG_SENTINELS = (9999,)
+# Unlabelled missing-value codes for both modules (GH #865, #1436, #1560:
+# ECVMA2_AS2E1P2 AS02EQ07A 9999, AS02EQ07C 999999/999998; ECVMA2_AS2E2P2
+# AS02EQ12A 9999, AS02EQ12C 9999, AS02EQ13 9999999) live in
+# Niger/_/missing_codes.yml and are decoded at the source read by get_dataframe
+# (GH #2219).
 
 
 crop_map, unit_map = _crop_maps()
@@ -123,9 +105,9 @@ df = pd.DataFrame({
     'plot_id':          plot.values,
     'crop':          _crop_labels(srcn['CULTURE'], src['CULTURE'], crop_map).values,
     'u':             _unit_labels(src['AS02EQ07B'], unit_map).values,
-    'Quantity':      _na_exact(srcn['AS02EQ07A'], QTY_SENTINELS).values,
+    'Quantity':      pd.to_numeric(srcn['AS02EQ07A'], errors='coerce').astype('Float64').values,
     # A total for the line, not a factor per unit (GH #1436).
-    'Quantity_kg':   _na_exact(srcn['AS02EQ07C'], KG_SENTINELS).values,
+    'Quantity_kg':   pd.to_numeric(srcn['AS02EQ07C'], errors='coerce').astype('Float64').values,
     # The month the harvest STARTED (GH #1045, R6), never harvest_month.
     'harvest_start_month': hmonth.values,
 })
@@ -139,10 +121,10 @@ sold_crop = _crop_labels(soldn['AS02EQ110B'], sold['AS02EQ110B'], crop_map)
 sold_df = pd.DataFrame({
     'i':             sold_i.values,
     'crop':          sold_crop.values,
-    'Quantity_sold': _na_exact(sold['AS02EQ12A'], QTY_SENTINELS).values,
+    'Quantity_sold': pd.to_numeric(sold['AS02EQ12A'], errors='coerce').astype('Float64').values,
     # The sale in kilograms, a TOTAL (GH #1560): kg == quantity on 20 of 22 Kg sales.
-    'Quantity_sold_kg': _na_exact(soldn['AS02EQ12C'], SOLD_KG_SENTINELS).values,
-    'Value_sold':    _na_exact(sold['AS02EQ13'], VALUE_SENTINELS).values,
+    'Quantity_sold_kg': pd.to_numeric(soldn['AS02EQ12C'], errors='coerce').astype('Float64').values,
+    'Value_sold':    pd.to_numeric(sold['AS02EQ13'], errors='coerce').astype('Float64').values,
     # The SOLD unit (AS02EQ12B; same 12-code label set as the harvest unit
     # AS02EQ07B, same `u` table) -- GH #824.  Part of the KEY below, so a
     # sale is never summed across units.

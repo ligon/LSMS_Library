@@ -16,8 +16,7 @@ SHARED = {'niger_i': 'i', **{name: name for name in (
 EARLY = {name: name for name in ('_crop_maps', '_crop_labels', '_ecvma_input_observations')}
 MODERN = {name: name for name in ('_seed_crop_labels', 'ehcvm_parcel_plot_inputs',
                                   'ehcvm_plot_inputs_with_parcels')}
-EXTRA = {'2011-12': ('ecvma_2011_input_rulings', 'check_ecvma_2011_input_rulings', 'withhold_ecvma_2011_answers'),
-         '2021-22': ('_na_exact',)}
+EXTRA = {'2011-12': ('ecvma_2011_input_rulings', 'check_ecvma_2011_input_rulings', 'withhold_ecvma_2011_answers')}
 
 
 @pytest.mark.parametrize('wave', WAVES)

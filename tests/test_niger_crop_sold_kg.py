@@ -195,7 +195,7 @@ def _wave(built, wave):
 @pytest.mark.requires_s3
 class TestServed:
     def test_2011_12_rainy_is_as02eq12c_on_its_line_with_9999_masked(self, built):
-        raw = _read("2011-12", RAINY_2011, convert_categoricals=False)
+        raw = _read("2011-12", RAINY_2011, convert_categoricals=False, missing_codes=False)
         kg = _numeric(raw, "as02eq12c")
         assert int((kg == 9999).sum()) == 10 and int((kg == 0).sum()) == 0
         want = pd.Series(kg.where(kg != 9999).to_numpy(),
@@ -210,7 +210,7 @@ class TestServed:
         assert np.isclose(float(got.sum()), 333567.8, atol=1e-3)
 
     def test_2011_12_dry_is_as03eq11c_per_cycle_with_its_codes_masked(self, built):
-        raw = _read("2011-12", DRY_2011, convert_categoricals=False)
+        raw = _read("2011-12", DRY_2011, convert_categoricals=False, missing_codes=False)
         raw = raw[~raw.duplicated()]
         kg, sold = _numeric(raw, "as03eq11c"), _numeric(raw, "as03eq11a")
         value = _numeric(raw, "as03eq12")
@@ -250,7 +250,7 @@ class TestServed:
         assert float(pd.to_numeric(raw["as03eq11c"]).sum()) == 8740.0
 
     def test_2014_15_is_AS02EQ12C_with_9999_masked(self, built):
-        raw = _read("2014-15", SALE_2014, convert_categoricals=False)
+        raw = _read("2014-15", SALE_2014, convert_categoricals=False, missing_codes=False)
         kg, sold = _numeric(raw, "AS02EQ12C"), _numeric(raw, "AS02EQ12A")
         assert int((kg == 9999).sum()) == 11 and float(kg.max()) == 9999
         want = kg.where((kg != 9999) & ~((kg == 0) & (sold > 0) & (sold != 9999)))
