@@ -62,6 +62,12 @@ cluster_features:
                 2.0: Rural
 
 sample:
+    # The reported SHLDDTA.DTA totals (2,000 households, 125 pop_pt PSUs)
+    # match the main design totals. Dangara/Varzob oversample membership
+    # remains unverified. See the Appendix C caveat in _/CONTENTS.org.
+    # The TLSS 1999 Basic Information Document (WB catalog 279, “Weights”)
+    # reports no weighting variables. Keep weight missing, never 1.0.
+    # See _/absent_columns.yml and _/sampling.yml (GH #792).
     file: ../Data/SHLDDTA.DTA
     idxvars:
         i: [pop_pt, hhid]

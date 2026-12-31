@@ -159,15 +159,14 @@ def _load_food_codes(root):
     return by_wave, by_label
 
 
-def _quantities(root):
-    """Household food quantities in kg, with non-physical units removed.
+def _quantities_from_acquired(fa, *, no_kg=()):
+    """Household food quantities in kg from a ``food_acquired`` DataFrame.
 
-    Returns a Series indexed (i, t, j) where j is the wave's own food label.
+    Drops ``NON_PHYSICAL_UNITS`` before calling
+    :func:`food_quantities_from_acquired` with ``no_kg=no_kg``, keeps
+    ``u == 'kg'`` rows, and sums to ``(i, t, j)``.
     """
-    import lsms_library as ll
     from lsms_library.transformations import food_quantities_from_acquired
-
-    fa = ll.Country('GhanaLSS').food_acquired()
 
     u = fa.index.get_level_values('u').astype(str).str.strip().str.lower()
     dropped = int(u.isin(NON_PHYSICAL_UNITS).sum())
@@ -177,11 +176,27 @@ def _quantities(root):
               '-- see this module\'s docstring')
     fa = fa[~u.isin(NON_PHYSICAL_UNITS)]
 
-    q = food_quantities_from_acquired(fa, units='kgs')
+    q = food_quantities_from_acquired(fa, units='kgs', no_kg=no_kg)
     kg = q.index.get_level_values('u').astype(str).str.lower() == 'kg'
     q = q[kg]
     q = q['Quantity'] if isinstance(q, pd.DataFrame) else q
     return q.groupby(['i', 't', 'j']).sum()
+
+
+def _quantities(root):
+    """Household food quantities in kg, with non-physical units removed.
+
+    Passes ``no_kg=c._no_kg_factor_cells()`` into
+    :func:`food_quantities_from_acquired` so ``GhanaLSS/_/no_kg_factor.yml``
+    declarations are honored, matching ``Country.food_quantities()`` (GH #1072).
+
+    Returns a Series indexed (i, t, j) where j is the wave's own food label.
+    """
+    import lsms_library as ll
+
+    c = ll.Country('GhanaLSS')
+    fa = c.food_acquired()
+    return _quantities_from_acquired(fa, no_kg=c._no_kg_factor_cells())
 
 
 def build(report=False):
