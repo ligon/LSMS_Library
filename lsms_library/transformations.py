@@ -2943,7 +2943,7 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
         cell that matches no row emits :class:`UnmatchedNoKgCellWarning`
         (a misspelt label, or a frame without such rows).
     serve_waves : collection of wave labels, optional
-        Estimate from EVERY row of *df*, return only the rows whose ``t`` is
+        Estimate using eligible rows across *df*. Return rows whose ``t`` is
         listed (GH #1487), so a request for some waves is a slice of the
         request for all of them.  The cells and baselines read all of *df*;
         the returned frame, its ``attrs`` and the row-level warnings describe
@@ -2972,7 +2972,7 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
         ``kg_unit_nonpurchase`` (the two fallback rungs' candidates, NA
         wherever the row's cell has purchase evidence) and
         ``kg_cell_has_purchase`` (that eligibility test, per row; on a frame
-        without ``s``, where every row is evidence, any priced row).
+        without ``s``, any eligible priced row).
         ``attrs['kg_factor_sources']`` maps each layer to its row count;
         ``attrs['kg_factor_wave_spread']`` reports how far the pooled waves
         disagreed; ``attrs['kg_factor_baseline_gate']`` reports how many rows
@@ -3038,7 +3038,9 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
     ``(j, u)`` give it, and falls down the ladder where they give none.  The
     floors count purchases.  ``produced``, ``inkind``, ``other`` and an NA
     ``s`` are not purchases and do not enter.  ``survey_kg`` and ``metric``
-    read no price and do not move.  A frame without ``s`` is all evidence.
+    read no price and do not move. Without ``s`` there is no source filter.
+    The Guinea-Bissau rounding key still excludes a row from price
+    evidence, with or without ``s`` (GH #1725).
 
     THE DISCLOSED FALLBACK (GH #1509 amendment, @ligon 2026-11-12, "Fallback
     rung, disclosed").  One exception, on its own rung.  A row whose own
@@ -3108,8 +3110,8 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
     non-purchase row, or with no item level (the cell is ``(j, u)``) makes no
     second estimate.
 
-    "All purchase rows" means a row the country LABELS a purchase, whatever
-    its quantity's construction.  Known case, the ``allocated-quantity``
+    Among eligible rows the country label identifies purchases, including
+    those with allocated quantities. Known case, the ``allocated-quantity``
     caveat: Cambodia 2019-20 records one total quantity and two values, so
     its purchased ``Quantity`` is ``total x spent / (spent + obtained)``
     (#108).  Its purchased unit value is then ``(spent + obtained) / total``,
