@@ -157,3 +157,8 @@ Carrier: a registered key with no value changed, as Cote d'Ivoire's
 `s07bq03a-partial-triplet-conversion`. `comparable_sets` compares a sale with a harvest in one
 unit and cannot see `Kg` beside sacks or an `Unknown` harvest. A Site Q screen would be new core
 code and would make both waves raise under `LSMS_QUANTITY_STRICT`.
+
+Verification: 14 mutations of the new conditions, 13 caught; the other drops `mass_sold > 1`, which
+the under-a-tenth price condition implies. Against the first ruling's build 2 `Quantity_kg` and 11
+`Derivation` cells differ and nothing else; kilograms sold and Site Q's 8 reports are the same.
+25 more hashes move, all Benin's; against #2837 the count is still 62 of 641.

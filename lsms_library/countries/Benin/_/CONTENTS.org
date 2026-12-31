@@ -2624,22 +2624,21 @@ so few sacks the value is as likely to be the slip.
 ** Still open
 
 - *Correcting the nine flagged sales* is a follow-up.
-- *The sale fit of GH #2301* (=metrology/_fit_sales.py=) still trains on 25
-  of the marked sales, counted before the second ruling.  It does not read
-  these keys, so the flagged sales train it too.  A follow-up.
+- *178031* keeps no kilograms: its price, 75, is not that of cotton.
 - *=s16dq05c= is not used.*  It equals the number of sacks on 57 sales.  43
   are under 100 sacks and sell at 6,333 to 60,000 a sack, so they are true
   sacks.  Of the other 14, six are corrected, 376064 is withheld, four are
   true sacks by price, and three are flagged above.
 - *The metrology sale fit* (GH #2301) reads =Quantity_sold= in =Unit_sold=
   (=metrology/_fit_sales.py=, lines 225-262).  It still trains on 25 marked sales, 13
-  corrected and 12 withheld, and counts their keys as "unclassified".
+  corrected and 12 withheld, and on the nine flagged, and counts their
+  keys as "unclassified".  A follow-up.
 
 - =harvest_kg_factors= is imported by Ethiopia's module, so this change
   rebuilds Ethiopia's caches once. Its factors are equal on its 98,350
   cached rows.
 
 Site Q's warnings do not change: it judges the recorded =Quantity=, and
-both waves raised under =LSMS_QUANTITY_STRICT=1= before. The 13 corrected
+both waves raised under =LSMS_QUANTITY_STRICT=1= before. The 15 corrected
 rows appear in =harvest_kg_factors='s =survey_kg_off_label= count as =low=:
 their kilograms are far below the mass their label states, as intended.
