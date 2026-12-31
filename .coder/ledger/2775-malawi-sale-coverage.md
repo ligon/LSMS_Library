@@ -153,3 +153,16 @@ targets. Extend the precise #1190 inverse for the new counter and
 readers while retaining its fixture digest and full source comparison.
 Review the registry, country note and canonical `Sale_coverage` wording.
 Released counts for the new category need a separate replay.
+
+### 2024–25 admission before the common reducer
+
+Synthetic `modern_crop` cases at the same base exposed an earlier
+validation step in the 2024–25 I driver (`_sales`) and in
+`_crop_2024_perennial_sales` for Q. In both, the numeric conversion
+error included a supplied malformed count, bill or gate. A Boolean
+True also passed the required Yes screen. Reuse the sale amount
+reader before the positive-row filter and the real numeric Yes test
+after it. Preserve the #1724 key checks, existing constant messages
+for nonaffirmative sales and the different I and Q placements. The
+2024–25 `crop_production` script is outside #1831’s enrolled leaves.
+No new hash exemption or Make change is needed.
