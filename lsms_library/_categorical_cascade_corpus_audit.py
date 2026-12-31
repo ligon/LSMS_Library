@@ -633,6 +633,7 @@ def _check_request_against_rungs(
     ) if missing_key else False
 
     replayed_ok = False
+    replay_error = None
     if val_cols and key_cols and len(key_cols) == 1 and not missing_val and not missing_key:
         try:
             with warnings.catch_warnings(record=True):
@@ -650,8 +651,8 @@ def _check_request_against_rungs(
                         **{v: v for v in val_cols},
                     )
             replayed_ok = bool(res)
-        except Exception:
-            replayed_ok = False
+        except Exception as exc:
+            replay_error = f"{type(exc).__name__}: {exc}"
 
     return {
         "status": "resolved" if not (missing_val or missing_key) else "missing_column",
@@ -662,6 +663,7 @@ def _check_request_against_rungs(
         "silent_value_fallthrough": bool(missing_val and later_val_hit),
         "silent_key_fallthrough": bool(missing_key and later_key_hit),
         "replayed_ok": replayed_ok,
+        "replay_error": replay_error,
     }
 
 
@@ -677,10 +679,6 @@ def audit_cascade_call_sites() -> dict[str, Any]:
     by_bucket_func: Counter[tuple[str, str]] = Counter()
     cascade_sites: list[dict[str, Any]] = []
     expanded_wrapper_requests: list[dict[str, Any]] = []
-    live_value_fallthroughs: list[dict[str, Any]] = []
-    live_key_fallthroughs: list[dict[str, Any]] = []
-    missing_column_sites: list[dict[str, Any]] = []
-    absent_everywhere_sites: list[dict[str, Any]] = []
 
     skip_gcm_opts = {
         "fn", "tablename", "idxvars", "dirs", "asdict",
@@ -840,14 +838,6 @@ def audit_cascade_call_sites() -> dict[str, Any]:
                     func_name=fname,
                 )
                 site_rec["check"] = chk
-                if chk["silent_value_fallthrough"]:
-                    live_value_fallthroughs.append(site_rec)
-                if chk["silent_key_fallthrough"]:
-                    live_key_fallthroughs.append(site_rec)
-                if chk["status"] == "missing_column":
-                    missing_column_sites.append(site_rec)
-                elif chk["status"] == "absent_everywhere":
-                    absent_everywhere_sites.append(site_rec)
             elif not is_dta and country is not None and tablename is _UNRESOLVED and enc is not None:
                 # Wrapper expansion: inspect every in-file call to enc.name whose first arg resolves to a string
                 param_names = [a.arg for a in enc.args.args]
@@ -918,12 +908,6 @@ def audit_cascade_call_sites() -> dict[str, Any]:
                             "check": w_chk,
                         }
                         expanded_wrapper_requests.append(exp_rec)
-                        if w_chk["silent_value_fallthrough"]:
-                            live_value_fallthroughs.append(exp_rec)
-                        if w_chk["silent_key_fallthrough"]:
-                            live_key_fallthroughs.append(exp_rec)
-                        if w_chk["status"] == "missing_column":
-                            missing_column_sites.append(exp_rec)
 
             cascade_sites.append(site_rec)
 
@@ -931,6 +915,9 @@ def audit_cascade_call_sites() -> dict[str, Any]:
     dta_sites = [s for s in cascade_sites if s["is_dta"]]
     static_org_sites = [s for s in org_sites if s["tablename"] is not None]
     dynamic_org_sites = [s for s in org_sites if s["tablename"] is None]
+    # An expanded wrapper request can be just as absent as a direct one.
+    checked = [s for s in static_org_sites if s["check"] is not None]
+    requests = checked + expanded_wrapper_requests
 
     return {
         "python_files_scanned": len(py_files),
@@ -943,20 +930,18 @@ def audit_cascade_call_sites() -> dict[str, Any]:
             "org_calls": len(org_sites),
             "static_org_calls": len(static_org_sites),
             "dynamic_wrapper_org_calls": len(dynamic_org_sites),
-            "country_static_replayed": sum(
-                1 for s in static_org_sites
-                if s["check"] is not None and s["check"]["replayed_ok"]
-            ),
-            "country_static_checked": sum(1 for s in static_org_sites if s["check"] is not None),
+            "country_static_replayed": sum(s["check"]["replayed_ok"] for s in checked),
+            "country_static_checked": len(checked),
             "wrapper_expanded_requests": len(expanded_wrapper_requests),
             "wrapper_expanded_replayed": sum(
                 1 for r in expanded_wrapper_requests if r["check"]["replayed_ok"]
             ),
         },
-        "live_value_fallthroughs": live_value_fallthroughs,
-        "live_key_fallthroughs": live_key_fallthroughs,
-        "missing_column_sites": missing_column_sites,
-        "absent_everywhere_sites": absent_everywhere_sites,
+        "live_value_fallthroughs": [r for r in requests if r["check"]["silent_value_fallthrough"]],
+        "live_key_fallthroughs": [r for r in requests if r["check"]["silent_key_fallthrough"]],
+        "missing_column_sites": [r for r in requests if r["check"]["status"] == "missing_column"],
+        "absent_everywhere_sites": [r for r in requests if r["check"]["status"] == "absent_everywhere"],
+        "unreplayed_requests": [r for r in requests if not r["check"]["replayed_ok"]],
     }
 
 
