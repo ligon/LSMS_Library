@@ -68,4 +68,35 @@ the remaining #1697 work.
 ---
 ### Phase 3 — verification
 
-Pending implementation and bounded replay.
+Implementation `ffa5f2d0c7e72e9e1950d70fb1aa1ebb7c41069d`, compared with the
+base above using the private Togo inputs.
+
+- **Wave table and vocabulary — OK (§§2–5).** Only preferred labels 3–5
+  changed. The shared vocabulary grew from 29 to 32 with no spelling variants.
+  The independent eight-code test failed on the old fold and the spelling
+  check failed with the table change alone. The final synthetic test detects
+  reverting any single target, including the unobserved code 4.
+- **`_conditions` — OK (§§2–4).** The shared kernel matched the original on
+  six synthetic carriers under each dictionary. Missing and incomplete
+  tables still fail. The native read and all other producer logic match the
+  base AST outside the import and kernel call.
+- **Serving — OK (§§3–5).** Both source dictionaries and all harvest
+  keys, states, answers and quantities matched through Wave and finalization.
+  Country and Feature retain the §4 counts and unique grain. Reversing only
+  the 1,032 promoted index entries restores every served frame digest.
+- **Transformations — OK (§§2, 4).** Harvest kg with and without price
+  inference, sold factors, revenue, diversity and crop-only price payloads
+  match. Explicit crop-and-condition pricing loses estimates where the new
+  form has no eligible sale. An independent median calculation reproduced
+  both outcomes. No new estimates appear, and all estimates available under
+  both mappings agree.
+- **Freshness — OK (§2).** All 20 declared Togo country keys and 20 later
+  wave keys moved, with zero earlier wave key or build-transform changes.
+  Only the 2021-22 import fingerprint moved. The ordinary stale read rebuilt
+  a fresh full manifest. A new process matched all 36 candidate comparisons.
+  With no cache and strict grain/read checks, all 13 full-build comparisons
+  matched as well.
+- **Regression controls — OK (§5).** One worker, 63 standard tests and
+  16 separately staged Togo harvest tests passed. Strict API audit passed.
+  The private dispatch report records commands, aggregate evidence, the
+  condition-keyed valuation effect and the limits of this Togo-only replay.
