@@ -298,6 +298,32 @@ def test_supplied_sale_checks_observe_coverage_even_after_reopening(state, names
     pd.testing.assert_frame_equal(report, _report(Metrology.open(path, expected_id=fit.fit_id)))
 
 
+@pytest.mark.parametrize("state", ["external", "held_out"])
+@pytest.mark.parametrize("field,quantity,value", [
+    ("Quantity_sold", "alternate", "Value_sold"),
+    ("Value_sold", "Quantity_sold", "alternate"),
+])
+def test_redundant_supplier_amounts_must_agree_exactly(field, quantity, value, state, tmp_path):
+    large = 2**60
+    # A float comparison alone accepts the first two pairs.
+    pairs = [(large, large + 1), (large + 1, float(large)),
+             (str(large + 1), large), ("2.5000000000000001", 2.5),
+             (large + 1, large + 1), (large, float(large)),
+             (str(large), float(large)), (4, 4.), ("2.50", 2.5), ("0.1", 0.1)]
+    crop = _crop(*[_line(f"sale-{n}") for n in range(len(pairs))])
+    rows = pd.concat({"Malawi": crop}, names=["country"])
+    rows[field] = pd.Series([a for a, _ in pairs], dtype=object, index=rows.index)
+    rows["alternate"] = pd.Series([b for _, b in pairs], dtype=object, index=rows.index)
+    fit = _supplier(rows, quantity, value, state)
+    report = _report(fit)
+    assert report.check_status.tolist() == ["unknown"] * 4 + ["compared"] * 6
+    assert report.check_ratio.notna().tolist() == [False] * 4 + [True] * 6
+    pd.testing.assert_frame_equal(report[[field, "alternate"]], rows[[field, "alternate"]])
+    path = tmp_path / "model"
+    fit.save(path)
+    pd.testing.assert_frame_equal(report, _report(Metrology.open(path, expected_id=fit.fit_id)))
+
+
 def test_querying_one_wave_keeps_supplier_evidence_from_the_rest():
     marked = _crop(_line("complete"))
     thin = marked.drop(columns=FLAGS).reset_index().assign(t="other").set_index(marked.index.names)

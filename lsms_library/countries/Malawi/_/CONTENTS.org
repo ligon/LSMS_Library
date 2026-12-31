@@ -10565,10 +10565,15 @@ decisions still stand. No new sentinel is inferred.
 The 31 December ruling applies to both sums, first within I or Q and
 then across pieces of a household, crop code, sale unit and sale state.
 Count which amounts were answered on each admitted line before summing.
-Keep every reported quantity and receipt, including zero. If no line
-records an amount, leave that amount missing. The only exception is
-an explicit No on every line with both amounts wholly blank. Serve
-0/0 in that case.
+On retained reports keep every recorded quantity and receipt, including
+zero. If no line records an amount, leave that amount missing. The only
+exception is an explicit No on every line with both amounts wholly blank.
+Serve 0/0 in that case.
+
+Some groups record only zeros and have no matching harvest. These
+groups still create no row. Both the #1457 placement on the sole harvest
+in another unit and the Farm-level fallback require a positive quantity
+or receipt.
 
 Two columns travel with the sale through each placement.
 - =Sale_gate= is =yes=, =no= or =unknown= when all lines agree.

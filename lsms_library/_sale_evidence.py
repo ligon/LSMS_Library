@@ -41,6 +41,22 @@ def _amount(column):
     return pd.to_numeric(column, errors="coerce").to_numpy(dtype=float, na_value=np.nan)
 
 
+def _same_amount(supplied, native):
+    """Compare finite amounts before rounding either integer to a float."""
+    # Python compares an integer with a float exactly. NumPy can round
+    # the integer first. The supplier's count and bill are numeric, but
+    # the optional native copy may use decimal text, e.g. "0.1".
+    if isinstance(supplied, np.generic):
+        supplied = supplied.item()
+    if isinstance(native, np.generic):
+        native = native.item()
+    if isinstance(native, str):
+        native = Decimal(native)
+        if isinstance(supplied, float) and not supplied.is_integer():
+            supplied = Decimal(str(supplied))
+    return supplied == native
+
+
 def requires_sale_evidence(rows, *, country=None):
     """Return a positional mask for providers that require the sale-coverage rule.
 
@@ -86,5 +102,8 @@ def supported_sale_prices(rows, *, required=None, quantity="Quantity_sold", valu
         amount = _amount(rows[field])
         support &= np.isfinite(amount) & (amount > 0)
         if field != native and native in rows:
-            support &= amount == _amount(rows[native])
+            support &= np.isfinite(_amount(rows[native]))
+            pos = np.flatnonzero(needs & support)
+            support[pos] = [_same_amount(a, b) for a, b in
+                            zip(rows[field].iloc[pos], rows[native].iloc[pos])]
     return ~needs | support
