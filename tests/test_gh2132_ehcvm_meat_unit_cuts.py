@@ -6,8 +6,6 @@ Two tiers:
   cut-switch table across Burkina_Faso, Mali, and Niger (2018-19 & 2021-22),
   Burkina Faso 2018-19's asymmetric ``Avec os en tas`` serving, and empirical
   bone-in vs boneless price/weight gaps.
-
-Zero hardcoded 64-hex cache hashes, zero real household IDs, zero runtime skips.
 """
 from __future__ import annotations
 
@@ -166,6 +164,7 @@ class TestNativeUnitMatchAndCutSwitch:
             exclude_mask=frame["vague"].isna(),
             nsu_weights=nsu_weights,
             nsu_spread=nsu_spread,
+            product_walk={27: [27], 29: [29]},
         )
         assert res.summary == {
             "paid_cut_switches": 5,
@@ -174,11 +173,71 @@ class TestNativeUnitMatchAndCutSwitch:
             "both_kg": 1,
             "heap_vs_kg": 1,
             "both_heaps_physical_ok": 1,
+            "both_heaps_physical_unknown": 0,
             "valued_876": 0,
         }
         assert bool(res.rows.loc[0, "physical_check_passed"]) is True
         assert bool(res.rows.loc[1, "physical_check_passed"]) is False
         assert bool(res.rows.loc[6, "valued_876"]) is True
+
+    def test_physical_check_reads_flags_through_the_walk_and_reports_unknown(self):
+        """Weights are keyed on the wave's code, flags on the table's: never by number."""
+        frame = pd.DataFrame([
+            _synthetic_s7b_row(1, 23, cons=(141, 2), last=(104, 2)),
+            _synthetic_s7b_row(2, 29, cons=(141, 2), last=(104, 2)),
+        ])
+        # Table product 27 is the wave's 23.  Table product 23 is something else, and its
+        # sizes are out of order.  Table product 29 is not what the wave calls 29.
+        table = pd.DataFrame(
+            [(q, u, z, w) for q in (27, 29) for u in (104, 141) for z, w in ((1, 130.0), (2, 210.0))]
+            + [(23, u, z, w) for u in (104, 141) for z, w in ((1, 300.0), (2, 100.0))],
+            columns=["p", "u", "z", "w"],
+        )
+        cols = dict(product="p", unit="u", size="z", weight="w")
+        spread = food_audit.unit_weight_spread(table, **cols)
+        weights = pd.concat([
+            ehcvm.nsu_unit_weights(table[table["p"] == 27].assign(p=code), **cols) for code in (23, 29)
+        ])
+
+        def check(spread=spread, walk={23: [27]}, weights=weights):
+            res = audit.detect_cut_switches(
+                frame, _synthetic_labels(frame), nsu_weights=weights, nsu_spread=spread, product_walk=walk
+            )
+            return res.rows["physical_check_passed"].tolist(), res.summary
+
+        rows, summary = check()
+        assert rows[0] is True and rows[1] is pd.NA
+        assert (summary["both_heaps_physical_ok"], summary["both_heaps_physical_unknown"]) == (1, 1)
+        # Reading the flags by the wave's own number would have failed the first line.
+        assert check(walk={23: [23], 29: [29]})[0] == [False, True]
+        # No walk, no flags, or a cell the flags do not cover: unknown, not a pass.
+        for kwargs in ({"walk": None}, {"spread": None}, {"spread": spread.drop((27, 104, 2))},
+                       {"weights": weights.drop((23, 141, 2))}):
+            assert check(**kwargs)[0][0] is pd.NA, kwargs
+        # One bad side settles it, whatever the other side lacks.
+        flagged = spread.assign(several_scales=[k == (27, 104, 2) for k in spread.index])
+        assert check(spread=flagged.drop((27, 141, 2)))[0][0] is False
+
+    def test_unit_codes_and_exclusion_columns_are_not_guessed(self):
+        assert audit.classify_meat_unit_cut(103) == "bone_in"
+        assert audit.classify_meat_unit_cut("141.0") == "boneless"
+        for bad in (103.5, float("inf"), pd.NA, None, "x", 143):
+            assert audit.classify_meat_unit_cut(bad) is None
+        rows = pd.DataFrame({"s07bq08": [9999, 500], "vague": [np.nan, 1], "component": ["Panel", "Panel"]})
+        assert audit._exclusion_mask_for("Mali", "2018-19", rows).tolist() == [True, False]
+        assert audit._exclusion_mask_for("Burkina_Faso", "2021-22", rows).tolist() == [True, False]
+        with pytest.raises(KeyError):
+            audit._exclusion_mask_for("Mali", "2018-19", rows.drop(columns="vague"))
+        with pytest.raises(KeyError):
+            audit._exclusion_mask_for("Burkina_Faso", "2021-22", rows.drop(columns="component"))
+
+    def test_rows_without_a_stratum_are_not_paired(self):
+        paid = pd.DataFrame(
+            [("Beef", 103, 0, pd.NA, 2000.0, 1.0), ("Beef", 140, 0, pd.NA, 2600.0, 1.0)],
+            columns=["product", "unit", "size", "stratum", "unit_value", "nsu_kg"],
+        )
+        gap = audit.measure_cut_price_and_weight_gap(paid)
+        assert gap.paired_kg["cells"] == 0 and gap.by_kg["n"].sum() == 2
 
     def test_measure_cut_price_and_weight_gap_synthetic(self):
         paid = pd.DataFrame([
@@ -223,7 +282,7 @@ class TestPostFoldTasPoolingAndMetrology:
         assert uv_s.loc["Avec os au tas (Moyen)", "median_price"] == pytest.approx(300.0)
         assert uv_s.loc["Sans os au tas (Moyen)", "median_price"] == pytest.approx(500.0)
 
-        # 2. purchase_gap_median & median_price under-value the boneless rows at 300 when folded!
+        # 2. in this frame, folding values the boneless rows at 300 and not 500
         pg_p = pooled.purchase_gap_imputed.set_index("u")
         pg_s = separated.purchase_gap_imputed.set_index("u")
         assert pg_p.loc["Tas (Moyen)", "median_valuation_price"] == pytest.approx(300.0)
@@ -293,7 +352,8 @@ class TestStaticEhcvmUnitMappingConfig:
         assert summary.loc["Burkina_Faso", "served_141"] == "Tas"
         assert bool(summary.loc["Burkina_Faso", "asymmetric_104_en_vs_au"]) is True
 
-        # All six other EHCVM countries preserve all four meat-cut units distinct
+        # The six other tables fold none of these spellings (Guinea-Bissau's files are in
+        # Portuguese, so for it this shows only that French labels pass through)
         for country in ("Benin", "CotedIvoire", "Guinea-Bissau", "Niger", "Senegal", "Togo"):
             assert bool(summary.loc[country, "folds_kg_cuts"]) is False, country
             assert bool(summary.loc[country, "folds_heap_cuts_all"]) is False, country
@@ -301,7 +361,7 @@ class TestStaticEhcvmUnitMappingConfig:
 
 
 # ---------------------------------------------------------------------------
-# 4. Build-closure isolation & zero cache-hash coupling proof
+# 4. Build-closure isolation
 # ---------------------------------------------------------------------------
 
 class TestBuildClosureIsolation:
@@ -380,6 +440,8 @@ def test_held_58_13_7_cut_switch_census(held_audit_results):
         assert int(row["both_heaps"]) == expected["both_heaps"], key
         assert int(row["both_heaps_physical_ok"]) == expected["both_heaps_physical_ok"], key
         assert int(row["valued_876"]) == 0, key
+        assert int(row["both_heaps_physical_unknown"]) == 0, key
+        assert int(row["paid_meat_rows_no_stratum"]) == 0, key
     assert int(summary_df["with_remainder"].sum()) == 58
     assert int(summary_df["both_heaps"].sum()) == 13
     assert int(summary_df["both_heaps_physical_ok"].sum()) == 7
@@ -390,32 +452,58 @@ def test_held_58_13_7_cut_switch_census(held_audit_results):
 def test_held_mali_burkina_niger_bonein_vs_boneless_price_and_weight_gaps(held_audit_results):
     _, gaps = held_audit_results
 
-    # Mali 2021-22: boneless beef by kg commands +500 FCFA/kg (2,500 vs 3,000);
-    # same-stratum paired boneless vs bone-in heaps command +100 FCFA/heap (1.125x) and +782 FCFA/kg (1.323x)
+    # Boneless over bone-in, median ratio within product x Region|Rural (x size) cells:
+    # by the kilogram, by the heap, and by the heap's weighed kilograms.
+    expected = {  # kg cells, kg ratio, heap cells, FCFA/heap ratio, FCFA/kg ratio
+        ("Burkina_Faso", "2018-19"): (7, 1.000, 28, 1.000, 1.235),
+        ("Burkina_Faso", "2021-22"): (17, 1.111, 25, 1.000, 1.300),
+        ("Mali", "2018-19"): (29, 1.000, 53, 1.000, 1.079),
+        ("Mali", "2021-22"): (15, 1.000, 39, 1.125, 1.323),
+        ("Niger", "2018-19"): (4, 1.200, 4, 1.083, 0.914),
+        ("Niger", "2021-22"): (6, 1.045, 16, 1.225, 0.935),
+    }
+    for key, want in expected.items():
+        kg, heap = gaps[key].paired_kg, gaps[key].paired_heap
+        assert (kg["cells"], heap["cells"], heap["kg_cells"]) == (want[0], want[2], want[2]), key
+        got = (kg["median_ratio"], heap["median_ratio_heap"], heap["median_ratio_kg"])
+        assert got == pytest.approx((want[1], want[3], want[4]), abs=6e-4), key
+
+    # Weights of beef heaps (g), Petit / Moyen / Grand: boneless lighter in Burkina Faso,
+    # heavier in Mali, and heavier in Niger except Grand.
+    def grams(key, unit):
+        beef = gaps[key].by_heap
+        beef = beef[beef["product"].str.contains("Viande de b") & beef["unit"].eq(unit) & beef["size"].gt(0)]
+        return beef.sort_values("size")["nsu_median_g"].round(1).tolist()
+
+    assert grams(("Burkina_Faso", "2018-19"), 104) == pytest.approx([277.5, 351.0, 537.75], abs=0.06)
+    assert grams(("Burkina_Faso", "2018-19"), 141) == pytest.approx([237.0, 270.0, 484.25], abs=0.06)
+    assert grams(("Mali", "2021-22"), 104) == pytest.approx([133.6, 210.2, 303.0], abs=0.1)
+    assert grams(("Mali", "2021-22"), 141) == pytest.approx([141.4, 219.6, 322.3], abs=0.1)
+    assert grams(("Niger", "2018-19"), 104) == pytest.approx([151.2, 388.7, 692.0], abs=0.1)
+    assert grams(("Niger", "2018-19"), 141) == pytest.approx([202.4, 519.6, 688.8], abs=0.1)
+
+    # Pooled over strata, boneless beef by the kilogram has the higher median in Mali
+    # 2021-22 (2,500 and 3,000), where the paired ratio is 1.
     m21 = gaps[("Mali", "2021-22")]
     beef21 = m21.by_kg[m21.by_kg["product"].str.contains("bœuf|boeuf", case=False)].set_index("unit")
     assert beef21.loc[103, "median_fcfa_kg"] == pytest.approx(2500.0)
     assert beef21.loc[140, "median_fcfa_kg"] == pytest.approx(3000.0)
-    assert m21.paired_heap["cells"] == 39
-    assert m21.paired_heap["median_ratio_heap"] == pytest.approx(1.125, rel=1e-3)
-    assert m21.paired_heap["median_ratio_kg"] > 1.30
-
-    # Burkina Faso 2018-19 & 2021-22: fixed 500 FCFA heap nominal price, lighter boneless NSU weight ->
-    # same-stratum paired FCFA/kg boneless premium of 1.235x (2018-19) and 1.300x (2021-22)
-    b18 = gaps[("Burkina_Faso", "2018-19")]
-    b21 = gaps[("Burkina_Faso", "2021-22")]
-    assert b18.paired_heap["median_ratio_heap"] == pytest.approx(1.0)
-    assert b18.paired_heap["median_ratio_kg"] == pytest.approx(1.235, rel=1e-2)
-    assert b21.paired_heap["median_ratio_heap"] == pytest.approx(1.0)
-    assert b21.paired_heap["median_ratio_kg"] == pytest.approx(1.300, rel=1e-2)
-
-    # Niger 2018-19 & 2021-22: boneless beef by kg commands +500 to +600 FCFA/kg over bone-in
-    n18 = gaps[("Niger", "2018-19")]
     n21 = gaps[("Niger", "2021-22")]
-    assert n18.paired_kg["median_ratio"] == pytest.approx(1.200, rel=1e-2)
     n21_beef = n21.by_kg[n21.by_kg["product"].str.contains(r"Viande de b(?:œ|oe)uf", case=False)].set_index("unit")
     assert float(n21_beef.loc[103, "median_fcfa_kg"]) == pytest.approx(2500.0)
     assert float(n21_beef.loc[140, "median_fcfa_kg"]) == pytest.approx(3000.0)
+
+
+@pytest.mark.requires_s3
+def test_held_product_walk_matches_labels_not_numbers():
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        mali = audit._product_walk("Mali", "2018-19")
+        burkina = audit._product_walk("Burkina_Faso", "2018-19")
+        own = audit._product_walk("Mali", "2021-22")
+    assert mali[23] == [27]  # beef is 23 in 2018-19 and 27 in the weight table
+    assert 33 not in burkina  # no weighed product under its label, so its flags are unknown
+    assert own[27] == [27]
 
 
 @pytest.mark.requires_s3

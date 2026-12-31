@@ -8,27 +8,26 @@
 **Search tier used:** ripgrep + git floor (no gitnexus index rebuild needed).
 
 ## §1 Task, restated
-Read-only forensic and counterfactual impact audit for GH `#1061` on
+Read-only audit and sensitivity exercise for GH `#1061` on
 `EthiopiaRHS` `food_acquired` (`1994a`, `1994b`, `1995`, `1997`):
 1. Reconcile every unit code in `1994a/Data/food1.dta` (`q36_2b`, `q36_3b`,
    `q36_4b`) against `food1.dta`'s own embedded Stata value labels, IFPRI's
    `Codeunit1unit1234.SPS` crosswalk, `1997/Data/food4.dta`'s value labels,
    printed questionnaire unit cards (`ERHS_hhquestionnaire_{1994a,1995,1997}.pdf`),
    and `EthiopiaRHS/_/categorical_mapping.org` (`harmonize_unit`).
-2. Test empirically and forensically whether `1994b` (`food2.dta`) and `1995`
-   (`food3.dta`) codes `40+` follow the unified `1997` (`unit1234`) scheme or
-   Round-1's scheme, and supply a reusable row-by-row raw-vs-processed checker
+2. Compare codes to see how far `1994b` (`food2.dta`) and `1995`
+   (`food3.dta`) codes `40+` agree with the `1997` (`unit1234`) scheme or
+   Round-1's, and supply a reusable row-by-row raw-vs-processed checker
    for when `_dataverse_archive` raw Part-3 modules (`r1p3*`/`r2p3*`/`r3p3*`)
    are available.
-3. Simulate adding a `1994a` unit-code column to `harmonize_unit` (without
-   mutating any config, country hook, or cache hash in git) and quantify exact
-   before-vs-after impacts on `food_acquired`, `food_kg_factors`,
+3. Overlay other labels on the 1994a codes (without mutating any config, country
+   hook, or cache hash in git) and measure how far they move `food_acquired`, `food_kg_factors`,
    `food_quantities(units='kgs')`, and `food_prices(units='kgvalue')`,
    including cross-wave factor spillovers onto `1994b`/`1995`/`1997`.
 
-Zero-mutation contract: `EthiopiaRHS/_/categorical_mapping.org`,
-`EthiopiaRHS/_/ethiopiarhs.py`, and `EthiopiaRHS/_/CONTENTS.org` are NOT edited
-in git (`0` cache hashes moved; avoids conflict with open PRs `#2709`/`#2714`).
+Zero-mutation contract: `EthiopiaRHS/_/categorical_mapping.org` and
+`EthiopiaRHS/_/ethiopiarhs.py` are not edited (`0` cache hashes moved).
+`EthiopiaRHS/_/CONTENTS.org` carries a dated note.
 
 ## §2 Existing machinery (this task's area)
 
@@ -43,7 +42,7 @@ in git (`0` cache hashes moved; avoids conflict with open PRs `#2709`/`#2714`).
 | `transformations.food_kg_factors` | `lsms_library/transformations.py` | Infers per-row `kg_per_unit` and `KgFactorSource` ladder (`metric`, `item_unit_tight`, `item_unit`, `unit`, `none`), applying GH `#2457` catch-all unit exclusions (`31`, `95` in ERHS) | `tests/test_ethiopiarhs_units_1044.py` | reuse |
 | `transformations.food_quantities_from_acquired` | `lsms_library/transformations.py` | Derives `food_quantities(units='kgs')` from `food_acquired` (`Country._FOOD_DERIVED`) | yes | reuse |
 | `transformations.food_prices_from_acquired` | `lsms_library/transformations.py` | Derives `food_prices(units='kgvalue')` from `food_acquired` (`Country._FOOD_DERIVED`) | yes | reuse |
-| `_erhs_1994_unit_scheme_audit` | `lsms_library/_erhs_1994_unit_scheme_audit.py` | Standalone read-only forensic & counterfactual audit module (unimported by runtime builders) | `tests/test_gh1061_erhs_1994_unit_scheme.py` | new |
+| `_erhs_1994_unit_scheme_audit` | `lsms_library/_erhs_1994_unit_scheme_audit.py` | Standalone read-only audit module (unimported by runtime builders) | `tests/test_gh1061_erhs_1994_unit_scheme.py` | new |
 
 ## §3 Definitions & conventions in force
 - **Canonical `food_acquired` grain & additive collapse**: `(i, t, v, j, u, s)`
@@ -65,10 +64,11 @@ in git (`0` cache hashes moved; avoids conflict with open PRs `#2709`/`#2714`).
 - **Known GH `#1061` residual in `CONTENTS.org`** (`lsms_library/countries/EthiopiaRHS/_/CONTENTS.org:1694-1710`):
   records the 7 labelled `1994a` collisions (`40, 76, 80, 81, 82, 85, 86` ->
   `238` measured rows) and previously stated that for `1994b`/`1995`, "which
-  scheme they follow is not stated anywhere held" — which this audit directly
-  refutes using `ERHS_hhquestionnaire_1995.pdf` pp. 62, 64, 66, 68 (and
-  `1997` pp. 79, 82, 86), plus `food2.dta`'s own `q36_2b` variable label and
-  PA/item/price proofs.
+  scheme they follow is not stated anywhere held". `ERHS_hhquestionnaire_1995.pdf`
+  (pp. 62, 64, 66, 68) prints 1997's codes 40-64 and 95, so for 1995 those codes
+  are documented; it names no code from 65 to 94 or above 95. For 1994b the form
+  was not read (not in the local cache), and the evidence is the comparison with
+  1997 on selected codes.
 
 ## §4 Invariants & assumptions
 - **All `STANDING.md §4` invariants apply**: sanctioned IO (`get_dataframe`,
@@ -89,8 +89,6 @@ in git (`0` cache hashes moved; avoids conflict with open PRs `#2709`/`#2714`).
   the 7 codes), of which 2 repeat-line pairs share `(i, j, u, s)` with
   different measurements and sum during `Country.food_acquired` collapse to
   `147` served rows (`236` total post-collapse).
-- **Privacy**: no real household IDs (`q1c_hh`) appear in any returned summary,
-  test assertion, ledger, or report.
 - **Offline L1 wave scope**: the five food waves (`1989`, `1994a`, `1994b`,
   `1995`, `1997`) are assembled from per-wave `c[w].food_acquired()` +
   `c[w].sample()` so `1999`/`2004`/`2009` (no food module; not needed) are
@@ -105,13 +103,18 @@ in git (`0` cache hashes moved; avoids conflict with open PRs `#2709`/`#2714`).
 | `harmonize_unit` / `harmonize_food` parsing | reuse `local_tools.df_from_orgfile` | Canonical org-table parser |
 | `1994a` melt & double-punch drop | reuse `ethiopiarhs.food_acquired` & `ethiopiarhs.i` | Guarantees byte-for-byte parity with built `1994a` wave |
 | Downstream kg factors, quantities, prices | reuse `transformations.food_kg_factors`, `food_quantities_from_acquired`, `food_prices_from_acquired` | Exact runtime derivation pipeline (`STANDING.md §2`) |
-| `.SPS` RECODE parser, collision sweep, raw-vs-processed verifier, cross-wave unified-scheme forensics | new (`_erhs_1994_unit_scheme_audit.py`) | Task-specific read-only forensic logic not present elsewhere |
+| `.SPS` RECODE parser, collision sweep, raw-vs-processed verifier, cross-wave code comparison | new (`_erhs_1994_unit_scheme_audit.py`) | Task-specific; not present elsewhere |
 
 ## §6 Open questions for the human
+0. **How a decode would be wired.** A `1994a` column in `harmonize_unit` has no effect
+   alone: the three unit selectors in `1994a/_/data_info.yml` (`q36_2b`, `q36_3b`,
+   `q36_4b`) name `Code`. They would have to name the new column, which would have
+   to carry every code, `0` and `30` included. The exercise here overlays the
+   changed codes on the full map, so it is not a test of that wiring.
 1. **Canonical pooling vs literal `food1.dta` spellings for the 7 labelled `1994a` codes**:
    - Mapping `82 -> Woket`, `40 -> Minilik`, `81 -> Kettle/Jebena/Pot`, `85 -> Sale`
      (plus new labels `76 -> Sifet`, `86 -> Tchibit`, `80 -> Folle`) pools `1994a`
-     with `1994b`/`1995`/`1997`'s identical physical units and upgrades `+32` rows
+     with `1994b`/`1995`/`1997`'s units of the same name and moves `+32` rows
      from `unit`-fallback to `item_unit` relative to keeping separate spellings
      (`Weket`, `Menelik`, `Jebena`). Recommend canonical pooling.
 2. **Additional `54` unlabelled SPS-recoded colliding rows in `1994a`**:
@@ -139,10 +142,13 @@ in git (`0` cache hashes moved; avoids conflict with open PRs `#2709`/`#2714`).
 - `lsms_library/_erhs_1994_unit_scheme_audit.py` — `OK (anchored on §2, §4, §5)`:
   reuses `get_dataframe`, `df_from_orgfile`, `read_value_labels`,
   `ethiopiarhs.food_acquired`, `ethiopiarhs.i`, `food_kg_factors`,
-  `food_quantities_from_acquired`, and `food_prices_from_acquired`; zero
-  runtime imports and zero cache-hash movement verified by AST + hash tests.
+  `food_quantities_from_acquired`, and `food_prices_from_acquired`; no
+  runtime imports it (AST scan). `parse_sps_recode` refuses anything but a single
+  integer RECODE; `compare_raw_vs_processed_units` has never been run on the raw
+  archive, which is not held, and returns `indeterminate` when nothing is
+  comparable. The parity check compares two frames put through the same assembly;
+  it does not test `Country.food_acquired()`.
 - `tests/test_gh1061_erhs_1994_unit_scheme.py` — `OK (anchored on §3, §4)`:
   offline synthetic unit tests + `@pytest.mark.requires_s3` held-data checks
-  pinning `238` raw/deduped (`236` collapsed) rows, `1994b`/`1995` unified-scheme
-  evidence, exact counterfactual deltas, and zero household IDs / zero
-  hardcoded cache hashes.
+  pinning `238` raw/deduped (`236` collapsed) rows, the `1994b`/`1995` comparison
+  and the sensitivity figures.

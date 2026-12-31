@@ -6,27 +6,25 @@ Two tiers:
    - Wave-specific unit-code collision classification (labelled collisions,
      unlabelled SPS collisions, ``40``/``41`` Menelik/Minilik shift, double-punch
      vs additive collapse, and code ``28`` vs ``86`` ``Gembo`` separation).
-   - Row-by-row raw-vs-processed recode verification (untouched, fully SPS-recoded,
-     partially recoded, divergent, repeated item lines).
-   - Cross-wave unified-scheme forensics & counterfactual ``food_kg_factors`` /
-     ``food_quantities_from_acquired(units='kgs')`` simulation.
-   - AST + ``_BUILD_TRANSFORMS`` + deterministic 64-hex zero-hash-coupling proof
-     confirming ``0`` EthiopiaRHS cache hashes move.
+   - Row-by-row raw-vs-processed comparison (untouched, fully SPS-recoded,
+     partially recoded, divergent, nothing to compare, unmatched rows).
+   - Cross-wave code comparison and ``food_kg_factors`` /
+     ``food_quantities_from_acquired(units='kgs')`` sensitivity.
+   - No build path imports or registers the module.
 2. Held-data L1 verification tests (``@pytest.mark.requires_s3``):
    - Pin all ``238`` raw/deduped (``236`` collapsed) ``1994a`` colliding rows
      (``82: 149, 40: 54, 76: 24, 86: 7, 85: 2, 80: 1, 81: 1``) plus the ``54``
      unlabelled SPS-colliding rows.
-   - Pin the ``1994b``/``1995`` unified-scheme forensic proof (code distribution,
-     PA/item cosine fingerprints, item-specific ``ETB/unit`` price ratios,
-     secondary unit columns, and ``q36_2b`` variable-label trace).
-   - Pin exact counterfactual ``food_kg_factors`` and ``food_quantities(units='kgs')``
-     deltas (including ``Big mada`` ``0.3333 -> 10.7143`` and ``Gembo``
-     ``0.2662 -> 0.4324``) and verify zero household IDs in the output.
+   - Pin the comparison of ``1994b``/``1995`` codes with ``1997`` (code counts,
+     village profiles, item-specific ``ETB/unit`` price ratios, secondary unit
+     columns, ``q36_2b`` variable label).  Pins of a comparison on selected codes,
+     not a proof of the scheme.
+   - Pin the sensitivity of ``food_kg_factors`` and ``food_quantities(units='kgs')``
+     (``Big mada`` ``0.3333 -> 10.7143``, ``Gembo`` ``0.2662 -> 0.4324``).
 """
 from __future__ import annotations
 
 import ast
-import json
 import re
 from pathlib import Path
 
@@ -81,6 +79,19 @@ class TestGH1061SpsRecodeParserSynthetic:
             audit.parse_sps_recode("RECODE q16_5d INTO unit1234 .")
         with pytest.raises(ValueError, match="Conflicting RECODE"):
             audit.parse_sps_recode("RECODE q16_5d (40=72) (40=100) INTO unit1234 .")
+
+    @pytest.mark.parametrize("text", [
+        # Two statements: pooling them, or reading the first only, would give a wrong map.
+        "RECODE q16_5d (40=72) INTO unit1234 . RECODE q36_2b (40=100) INTO unit1234 .",
+        "RECODE q16_5d (40=72) (ELSE=COPY) INTO unit1234 .",
+        "RECODE q16_5d (40 THRU 45=72) (41=100) INTO unit1234 .",
+        "RECODE q16_5d (SYSMIS=0) (40=72) INTO unit1234 .",
+        "RECODE q16_5d q36_2b (40=72) .",
+        "RECODE q16_5d (40=72.5) (41=100) INTO unit1234 .",
+    ])
+    def test_refuses_what_it_does_not_read(self, text):
+        with pytest.raises(ValueError, match="single one|not understood"):
+            audit.parse_sps_recode(text)
 
 
 class TestGH1061UnitCodeCollisionSynthetic:
@@ -137,6 +148,15 @@ class TestGH1061UnitCodeCollisionSynthetic:
         assert res["by_status"]["r1_other_unlisted"]["codes"] == [31]
         assert res["by_status"]["core_1_30_shared"]["codes"] == [28]
         assert res["sps_40_41_discrepancy"]["has_menelik_shift"] is True
+
+    def test_collision_status_follows_the_active_mapping(self):
+        def status(code, served, food4="Efigne"):
+            return audit._classify_1994a_code(code, "WEKET", food4, 79, served)
+
+        assert status(82, "Efigne") == "labelled_collision"
+        # A corrected mapping no longer collides, though 82 is on the known list.
+        assert status(82, "Woket") == "labelled_remapped"
+        assert status(82, "Efigne", food4=None) == "labelled_no_1997_label"
 
     def test_raw_rebuild_keeps_code_28_gembo_distinct_from_code_86_tchibit(self):
         raw = pd.DataFrame([
@@ -207,6 +227,33 @@ class TestGH1061RawVsProcessedRecodeSynthetic:
         )
         assert res_d["verdict"] == "divergent"
         assert res_d["n_other_diff"] == 1
+        assert res_u["complete"] and res_d["complete"]
+
+    def test_no_comparable_pair_is_indeterminate_and_gaps_are_counted(self):
+        keys = ("q1c", "hh", "item")
+        cols = ["q1c", "hh", "item", "q36_2b", "q36_3b", "q36_4b"]
+        raw = pd.DataFrame([(6, 1, 100, 34, np.nan, np.nan), (5, 2, 101, 1, np.nan, np.nan)], columns=cols)
+
+        # Disjoint keys, then only a code the script leaves alone: neither shows "untouched".
+        other = raw.assign(hh=[8, 9])
+        res = audit.compare_raw_vs_processed_units(raw, other, key_cols=keys, sps_map={34: 52})
+        assert res["verdict"] == "indeterminate" and not res["complete"]
+        assert (res["n_matched_rows"], res["n_raw_only_rows"], res["n_processed_only_rows"]) == (0, 2, 2)
+        res = audit.compare_raw_vs_processed_units(raw.iloc[[1]], raw.iloc[[1]], key_cols=keys, sps_map={34: 52})
+        assert res["verdict"] == "indeterminate" and res["complete"]
+
+        # A unit or a key lost on one side leaves the verdict on the rest, marked incomplete.
+        lost = raw.copy()
+        lost.loc[1, "q36_2b"] = np.nan
+        res = audit.compare_raw_vs_processed_units(raw, lost, key_cols=keys, sps_map={34: 52})
+        assert res["verdict"] == "untouched" and res["n_unit_raw_only"] == 1 and not res["complete"]
+        res = audit.compare_raw_vs_processed_units(
+            raw, raw.assign(hh=[1, np.nan]), key_cols=keys, sps_map={34: 52}
+        )
+        assert res["n_rows_without_key"] == 1 and res["n_raw_only_rows"] == 1 and not res["complete"]
+
+        with pytest.raises(ValueError, match="non-integer"):
+            audit.compare_raw_vs_processed_units(raw.assign(q36_2b=34.5), raw, key_cols=keys, sps_map={34: 52})
 
     def test_missing_columns_raise(self):
         df = pd.DataFrame({"q1c": [1], "hh": [1]})
@@ -250,24 +297,24 @@ class TestGH1061UnifiedSchemeAndCounterfactualSynthetic:
         assert res["code_40_comparison"]["1994a"]["median_price"] == pytest.approx(1.5)
         assert res["code_40_comparison"]["1994b"]["median_price"] == pytest.approx(50.0)
 
-    def test_counterfactual_uncontaminates_big_mada_factor_in_later_waves(self):
-        # Synthetic EthiopiaRHS frame mirroring real Big mada contamination:
+    def test_1994a_label_moves_big_mada_factor_in_later_waves(self):
+        # Synthetic EthiopiaRHS frame shaped like the Big mada case:
         # 1994a Menelik (3 grain items @ 1.0 ETB for 1 unit => 0.5 kg/unit) is
-        # mislabelled 'Big mada' alongside genuine 1994b/1997 Big mada sacks
+        # labelled 'Big mada' alongside 1994b/1997 Big mada sacks
         # (Maize @ 20.0 ETB => 10.0 kg/unit, 3 priced rows per wave so each wave
         # relies on the cross-wave unit pool).
         # Metric kg baseline + shared-(t, i) households so the unit-level
         # fallback rung in conversion_to_kgs (grouped on [t, i]) fires cleanly,
-        # mirroring real EthiopiaRHS Big mada contamination.
+        # as it does on the held data.
         rows = []
         # 1994a: 15 households buying both Wheat in kg (@ 2 ETB/kg) and
-        # Menelik mislabelled 'Big mada' (@ 1.0 ETB => 0.5 kg/unit)
+        # Menelik labelled 'Big mada' (@ 1.0 ETB => 0.5 kg/unit)
         for k in range(15):
             hh = f"1_m{k}"
             rows.append((hh, "1994a", "1", "Wheat", "kg", "purchased", 2.0, 4.0))
             rows.append((hh, "1994a", "1", "Wheat", "Big mada", "purchased", 1.0, 1.0))
         # 1994b & 1997: 3 households per wave buying Wheat in kg (@ 2 ETB/kg)
-        # and genuine Big mada Maize sacks (@ 20.0 ETB => 10.0 kg/unit), plus
+        # and Big mada Maize sacks (@ 20.0 ETB => 10.0 kg/unit), plus
         # 3 produced Maize rows per wave (below per-wave item_unit floor of 5,
         # so both waves rely on the cross-wave unit pool!)
         for wave in ("1994b", "1997"):
@@ -297,7 +344,7 @@ class TestGH1061UnifiedSchemeAndCounterfactualSynthetic:
 
         # In baseline, 1994a's Menelik rows drag Big mada's cross-wave factor down to 0.5 kg/unit!
         assert base_ev["unit_factors"]["Big mada"]["by_wave"]["1994b"]["median_kg_per_unit"] == pytest.approx(0.5)
-        # After separating 1994a -> Minilik, Big mada recovers its true 10.0 kg/unit sack weight!
+        # With 1994a relabelled Minilik, Big mada gets the 10.0 kg/unit this frame was built with.
         assert cf_ev["unit_factors"]["Big mada"]["by_wave"]["1994b"]["median_kg_per_unit"] == pytest.approx(10.0)
         assert cf_ev["unit_factors"]["Minilik"]["by_wave"]["1994a"]["median_kg_per_unit"] == pytest.approx(0.5)
         assert cf_ev["fq_by_wave"]["1994b"]["kg_sum"] == pytest.approx(
@@ -414,7 +461,7 @@ class TestGH1061HeldEthiopiaRHSUnitScheme:
         }
         assert a94["sps_40_41_discrepancy"]["has_menelik_shift"] is True
 
-    def test_1994b_and_1995_follow_unified_1997_scheme(self, result):
+    def test_1994b_and_1995_codes_compared_with_1997(self, result):
         u = result["audit_1994b_1995"]
 
         # 1) Code-set & frequency fingerprint
@@ -440,7 +487,7 @@ class TestGH1061HeldEthiopiaRHSUnitScheme:
         assert p["1995"]["median_ratio"] == pytest.approx(1.167, abs=0.02)
         assert p["1995"]["share_within_2x"] > 0.85
 
-        # Raw 1994a barely overlaps 1997 on codes >= 40; SPS-recoded + 40->100 matches!
+        # Raw 1994a has few matching cells; recoded with the script and 40 -> 100 it has more.
         assert p["1994a"]["n_cells"] == 12
         assert p["1994a"]["n_rows_wave"] == 63
         assert p["1994a_sps_recoded_with_40_to_100"]["n_cells"] == 57
@@ -453,7 +500,7 @@ class TestGH1061HeldEthiopiaRHSUnitScheme:
         assert c40["1994b"]["median_price"] == pytest.approx(46.25, abs=0.1)
         assert c40["1995"]["median_price"] == pytest.approx(47.50, abs=0.1)
 
-        # 4) PA cosine fingerprints for diagnostic recoded pairs
+        # 4) Village profiles for four chosen pairs
         by_pair = {(d["r1_code"], d["unified_code"]): d for d in u["diagnostic_fingerprints"]}
         for pair in ((34, 52), (73, 80), (82, 79)):
             for w in ("1994b", "1995", "1997"):
@@ -461,7 +508,7 @@ class TestGH1061HeldEthiopiaRHSUnitScheme:
         for w in ("1994b", "1995", "1997"):
             assert by_pair[(39, 43)]["waves"][w]["pa_cos_unified_vs_1994a_r1"] > 0.90
 
-        # 5) Embedded SPSS variable-label trace in food1.dta vs food2.dta
+        # 5) Fragment of a filter left in the q36_2b variable label
         assert "q36_2b=39" in u["q36_2b_variable_labels"]["1994a"]
         assert "q36_2b=52" in u["q36_2b_variable_labels"]["1994b"]
 
@@ -472,7 +519,7 @@ class TestGH1061HeldEthiopiaRHSUnitScheme:
         assert 34 not in sec["1995"]["q36_12b"] and sec["1995"]["q36_12b"][52] == 26
         assert 34 not in sec["1997"]["q36_12b"] and sec["1997"]["q36_12b"][52] == 43
 
-    def test_counterfactual_kg_factors_and_quantities_and_privacy(self, result):
+    def test_kg_factors_and_quantities_under_other_1994a_labels(self, result):
         cf = result["counterfactual"]
         assert cf["baseline_raw_rebuild_parity_exact"] is True
 
@@ -487,7 +534,7 @@ class TestGH1061HeldEthiopiaRHSUnitScheme:
             assert sc["fa_rows_1994a"] == 13_049
             assert sc["fa_expenditure_sum"] == pytest.approx(235_854.11, abs=0.01)
 
-        # Baseline Big mada contamination & Gembo contamination
+        # Big mada and Gembo as served now
         assert base["unit_factors"]["Big mada"]["rows"] == 80
         assert base["unit_factors"]["Big mada"]["by_wave"]["1994b"]["median_kg_per_unit"] == pytest.approx(
             0.3333, abs=1e-3
@@ -497,7 +544,7 @@ class TestGH1061HeldEthiopiaRHSUnitScheme:
         assert base["kgf_sources_by_wave"]["1994a"]["none"] == 340
         assert base["fq_kg_sum_all"] == pytest.approx(216_751.39, abs=0.05)
 
-        # Both 7-code fixes uncontaminate Big mada (32x jump!) and Gembo (+62%!)
+        # Under either 7-code map (labels only; no weight is checked)
         for sc in (lit, can):
             assert sc["unit_factors"]["Big mada"]["rows"] == 26
             assert sc["unit_factors"]["Big mada"]["by_wave"]["1994b"]["median_kg_per_unit"] == pytest.approx(
@@ -517,6 +564,3 @@ class TestGH1061HeldEthiopiaRHSUnitScheme:
         assert can["unit_factors"]["Woket"]["rows"] == 294
         assert can["unit_factors"]["Minilik"]["rows"] == 108
 
-        # Privacy guard: no composite household IDs (<pa>_<hh>) anywhere in serialized result
-        serialized = json.dumps(result, default=str)
-        assert not re.search(r"\b\d+_\d+\b", serialized)

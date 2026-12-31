@@ -7,18 +7,19 @@ Two tiers:
      candidate harmonized Region assignment, ``Country._add_market_index``
      resolution without ``MarketFallbackWarning``, regional price dispersion,
      and the AST / ``_BUILD_TRANSFORMS`` closure / deterministic 64-hex
-     zero-hash-coupling invariants.
+     no-build-import invariants.
   2. ``@pytest.mark.requires_s3`` held-data verification tests on ``Panama``
      (``1997``, ``2003``, ``2008``): pin ``18,353`` ``sample`` rows (``0`` null
      ``v``), exact presence, value sets, and ``(t, v)`` homogeneity / collision
      counts across ``INFORM.DTA``, ``E97BASE2.DTA``, ``E03BASE.DTA``, and
      ``02hogar.dta``, the current GH ``#1913`` ``MarketFallbackWarning``
-     baseline, and simulated ``market='Region'`` coverage & dispersion.
+     baseline, and simulated ``market='Region'`` coverage.
 """
 from __future__ import annotations
 
 import ast
 import re
+import unicodedata
 import warnings
 from pathlib import Path
 
@@ -61,7 +62,7 @@ def _synthetic_panama_like_wave() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 class TestOfflinePanamaRegionAudit:
-    def test_cluster_homogeneity_detects_upm_collision_and_composite_restoration(self):
+    def test_cluster_homogeneity_detects_shared_upm_and_composite_key(self):
         df_cat, df_raw = _synthetic_panama_like_wave()
         inv = aud.inventory_geography_columns(
             df_cat, df_raw, ['prov', 'dominio', 'region', 'area', 'regplan'],
@@ -75,7 +76,7 @@ class TestOfflinePanamaRegionAudit:
         assert inv.loc['prov', 'max_vals_per_upm'] == 2
         assert bool(inv.loc['prov', 'upm_single_valued']) is False
 
-        # Composite (region, area, upm) restores exact 1-to-1 homogeneity
+        # Each column is constant within (region, area, upm); that does not make it a PSU
         comp = aud.check_cluster_homogeneity(
             df_cat, ['region', 'area', 'upm'], ['prov', 'dominio', 'regplan'],
         ).set_index('column')
@@ -83,6 +84,9 @@ class TestOfflinePanamaRegionAudit:
         assert (comp['multi_cluster_count'] == 0).all()
         assert (comp['rows_in_multi_clusters'] == 0).all()
         assert comp['is_single_valued'].all()
+
+        with pytest.raises(KeyError, match='corregim'):
+            aud.inventory_geography_columns(df_cat, df_raw, ['prov', 'corregim'], upm_col='upm')
 
     def test_province_domain_orthogonality_and_dom1997_swap_detection(self):
         df_cat, _ = _synthetic_panama_like_wave()
@@ -109,6 +113,10 @@ class TestOfflinePanamaRegionAudit:
         assert swap['code4_provinces'] == ['Darién']
         assert swap['code4_indigenous_area_rows'] == 0
         assert swap['code5_indigenous_area_rows'] == 2
+        # Not a swap unless code 5 carries the counterpart label, and code 4 has rows.
+        other = e03_cat.assign(dom1997=['Indígenas'] * 2 + ['Región Oriental'] * 2)
+        assert not aud.detect_dom1997_label_swap(other, e03_raw)['has_label_swap']
+        assert not aud.detect_dom1997_label_swap(e03_cat.iloc[2:], e03_raw.iloc[2:])['has_label_swap']
 
     def test_assign_candidate_regions_and_unknown_code_refusal(self):
         hh = pd.DataFrame({
@@ -132,6 +140,26 @@ class TestOfflinePanamaRegionAudit:
         bad = hh.assign(prov_code=[99, 1, 2, 3])
         with pytest.raises(ValueError, match='Unexpected Panama province/comarca codes'):
             aud.assign_candidate_regions(bad)
+        # A Comarca code in 1997, and a missing or unknown area, have no label.
+        with pytest.raises(ValueError, match='province'):
+            aud.assign_candidate_regions(hh.assign(prov_code=[10, 10, 1, 12]))
+        for area in (pd.NA, 4, 9):
+            with pytest.raises(ValueError, match='area'):
+                aud.assign_candidate_regions(hh.assign(area_code=[3, 3, 3, area]))
+
+    def test_geography_joins_sample_one_to_one_on_the_same_cluster(self):
+        sample = pd.DataFrame({
+            'i': ['1', '2'], 't': ['1997', '1997'], 'v': ['7', '8'],
+        }).set_index(['i', 't'])
+        geo = pd.DataFrame({'t': ['1997', '1997'], 'i': ['2', '1'], 'v_current': ['8', '7'], 'x': ['b', 'a']})
+        joined = aud.join_geography_to_sample(sample, geo).set_index('i')
+        assert joined['x'].to_dict() == {'1': 'a', '2': 'b'}
+        with pytest.raises(ValueError, match='only one'):
+            aud.join_geography_to_sample(sample, geo.iloc[:1])
+        with pytest.raises(ValueError, match='another v'):
+            aud.join_geography_to_sample(sample, geo.assign(v_current=['7', '8']))
+        with pytest.raises(pd.errors.MergeError):
+            aud.join_geography_to_sample(sample, pd.concat([geo, geo]))
 
     def test_market_region_resolution_without_warning_and_price_dispersion(self):
         sample_with_region = pd.DataFrame({
@@ -164,6 +192,9 @@ class TestOfflinePanamaRegionAudit:
         m_series = pd.Series(resolved.index.get_level_values('m'))
         assert int(m_series.isna().sum()) == 0
         assert set(m_series.unique()) == {'Panamá', 'Darién'}
+        assert resolved.attrs['n_unlabelled'] == 0
+        blank = sample_with_region.assign(Region=['Panamá'] * 4 + [pd.NA] * 4)
+        assert aud.attach_region_via_sample(prices, blank).attrs['n_unlabelled'] == 4
 
         disp = aud.compute_regional_price_dispersion(
             resolved, price_col='Price', market_level='m', group_levels=('t', 'j'),
@@ -251,7 +282,7 @@ class TestHeldDataGH1009Panama:
         # Zero missingness across every held geography column in all four files
         assert int(inv['n_missing'].sum()) == 0
 
-        # 1997 INFORM.DTA (4,945 rows, 148 raw upm values: NOT globally unique!)
+        # 1997 INFORM.DTA (4,945 rows, 148 raw upm values, shared across provinces)
         assert inv.loc[('1997_INFORM', 'provinci'), 'n_unique'] == 9
         assert inv.loc[('1997_INFORM', 'dominio'), 'n_unique'] == 5
         assert inv.loc[('1997_INFORM', 'region'), 'n_unique'] == 4
@@ -269,7 +300,7 @@ class TestHeldDataGH1009Panama:
         assert all(v == 0 for v in ivb['column_diffs'].values())
         assert ivb['area_vs_narea_diff_rows'] == 63
 
-        # 2003 E03BASE.DTA (6,363 rows, 159 raw upm values: NOT globally unique!)
+        # 2003 E03BASE.DTA (6,363 rows, 159 raw upm values, shared across provinces)
         assert inv.loc[('2003_E03BASE', 'prov'), 'n_unique'] == 12
         assert inv.loc[('2003_E03BASE', 'rprov'), 'n_unique'] == 10
         assert inv.loc[('2003_E03BASE', 'doprov20'), 'n_unique'] == 10
@@ -282,7 +313,7 @@ class TestHeldDataGH1009Panama:
         assert inv.loc[('2003_E03BASE', 'prov'), 'rows_in_multi_upms'] == 5927
         assert bool(inv.loc[('2003_E03BASE', 'prov'), 'upm_single_valued']) is False
 
-        # 2008 02hogar.dta (7,045 rows, 817 globally unique upm values: 100% homogeneous!)
+        # 2008 02hogar.dta (7,045 rows, 817 upm values, each with one value of every column)
         assert inv.loc[('2008_02hogar', 'prov'), 'n_unique'] == 12
         assert inv.loc[('2008_02hogar', 'area'), 'n_unique'] == 3
         assert inv.loc[('2008_02hogar', 'indice'), 'n_unique'] == 26
@@ -290,13 +321,37 @@ class TestHeldDataGH1009Panama:
             assert inv.loc[('2008_02hogar', col), 'multi_upms'] == 0
             assert bool(inv.loc[('2008_02hogar', col), 'upm_single_valued']) is True
 
-        # Composite (region, area, upm) restores 100% cluster homogeneity in 1997 (491) and 2003 (798)
+        # Every column tested is constant within (region, area, upm).  The counts are of keys;
+        # the designs had 495 (1997), 790 (2003) and 800 (2008) PSUs.
         comp = held_panama_audit['composite_psu']
         assert comp['is_single_valued'].all()
         assert (comp['multi_cluster_count'] == 0).all()
         assert set(comp.loc[comp['wave'] == '1997', 'n_clusters']) == {491}
         assert set(comp.loc[comp['wave'] == '2003', 'n_clusters']) == {798}
         assert set(comp.loc[comp['wave'] == '2008', 'n_clusters']) == {817}
+
+    def test_candidate_names_are_the_files_own(self, held_panama_audit):
+        def plain(text):
+            bare = unicodedata.normalize('NFKD', text.lower())
+            return ''.join(c for c in bare if not unicodedata.combining(c))
+
+        native = held_panama_audit['native_labels']
+        for wave in ('1997', '2003', '2008'):
+            assert set(native[wave]) == aud.PROVINCE_CODES_BY_WAVE[wave]
+            for code in range(1, 10):  # 1997's labels are cut at eight characters
+                ours, theirs = plain(aud.PROVINCE_CANONICAL_NAMES[code]), plain(native[wave][code])
+                assert ours[:8].strip() == theirs[:8].strip(), (wave, code)
+        assert [native['2003'][c] for c in (10, 11, 12)] == [
+            'Comarca de San Blas', 'Comarca Emberá', 'Comarca Ngobe Bugle',
+        ]
+        assert [native['2008'][c] for c in (10, 11, 12)] == [
+            'comarca kuna yala', 'comarca emberá', 'comarca ngöbe bugle',
+        ]
+        assert native['2003_regplan'] == dict(aud.PLANNING_REGION_FROM_PROVINCE)
+        # The pooled and indigenous-area candidates split 2003 as the file's own columns do.
+        for cand, pairs in held_panama_audit['native_2003'].items():
+            assert len(pairs) == 10, cand
+            assert pairs['candidate'].is_unique and pairs['native'].is_unique, cand
 
     def test_orthogonality_and_2003_dom1997_label_swap(self, held_panama_audit):
         ortho = held_panama_audit['orthogonality']
@@ -341,7 +396,7 @@ class TestHeldDataGH1009Panama:
         sim = held_panama_audit['simulations'].set_index('candidate')
         assert list(sim.index) == list(aud.CANDIDATE_REGION_SCHEMES)
 
-        # Every candidate gives 100% coverage (0 nulls) and 0 MarketFallbackWarnings
+        # Every household and food row gets a label under each candidate
         assert (sim['sample_rows'] == 18353).all()
         assert (sim['sample_null_region'] == 0).all()
         assert (sim['food_expenditures_rows'] == 501480).all()
@@ -350,6 +405,8 @@ class TestHeldDataGH1009Panama:
         assert (sim['food_prices_kg_null_m'] == 0).all()
         assert (sim['food_quantities_rows'] == 560263).all()
         assert (sim['food_quantities_null_m'] == 0).all()
+        assert (sim['food_prices_uv_null_m'] == 0).all()
+        assert (sim['n_unlabelled'] == 0).all()
         assert (sim['n_market_fallback_warnings'] == 0).all()
         assert (~sim['has_market_fallback_attr']).all()
 
@@ -359,6 +416,6 @@ class TestHeldDataGH1009Panama:
         assert tuple(sim.loc['regplan_from_prov', ['markets_1997', 'markets_2003', 'markets_2008', 'markets_total_unique']]) == (4, 4, 4, 4)
         assert tuple(sim.loc['doprov_indig', ['markets_1997', 'markets_2003', 'markets_2008', 'markets_total_unique']]) == (10, 10, 10, 10)
 
-        # Finer Provincia/Comarca resolution preserves substantially more regional price dispersion than 4 Planning Regions
+        # Spread of market medians, each on its own cells: a description, not a ranking
         assert sim.loc['prov_comarca', 'kgvalue_median_cv'] > sim.loc['regplan_from_prov', 'kgvalue_median_cv']
         assert sim.loc['prov_comarca', 'kgvalue_median_max_min'] > sim.loc['regplan_from_prov', 'kgvalue_median_max_min']

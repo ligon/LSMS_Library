@@ -14,13 +14,12 @@ held Burkina Faso L1 files and documentation PDFs).
 
 Audit the 260 Section 7B last-purchase lines in `Burkina_Faso` wave `2021-22`
 `Cross_Section` (`Data/Cross_Section/s07b_me_bfa2021.dta`, WB catalog 6277)
-whose implied native unit value `s07bq08 / s07bq07a <= 1 XOF`, explain why the
-defect occurs exclusively in the 2021-22 Cross-Section (`260 / 108,453` paid
+whose implied native unit value `s07bq08 / s07bq07a <= 1 XOF`, describe how
+these lines differ from the rest, which occur in the 2021-22 Cross-Section (`260 / 108,453` paid
 lines) and never in the 2021-22 Panel (`0 / 50,270`) or 2018-19 (`0 / 97,966`),
-test competing data-generation mechanisms quantitatively (unit-price / lower-fence
-written into `s07bq08` without multiplying by `s07bq07a`, thousands/hundreds
-truncation, and field swap), reconcile all 260 lines against INSD's official
-`ehcvm_conso_bfa2021.dta` (`modep == 1`), quantify downstream effects on served
+compare five arithmetic readings with the peer median (as recorded, the bill as a
+price per unit, the bill times 100 or 1,000, bill and count exchanged), reconcile all 260 lines against the consumption
+file `ehcvm_conso_bfa2021.dta` (`modep == 1`), quantify downstream effects on served
 `food_acquired`, `food_expenditures`, `food_prices`, `food_quantities`, and
 Site Q (`quantity_audit`), and deliver a read-only, build-isolated audit module
 and synthetic + held-data test suite without moving any served values or
@@ -39,7 +38,7 @@ and synthetic + held-data test suite without moving any served values or
 | `local_tools.get_dataframe` | `lsms_library/local_tools.py:805` | Sanctioned L1 reader (per `STANDING.md §2/§4`) | repo-wide | **reuse** |
 | `paths.countries_root` | `lsms_library/paths.py` | Sanctioned config/data root resolver (`LSMS_COUNTRIES_ROOT`-aware) | repo-wide | **reuse** |
 | `quantity_audit.audit_quantities` / `implausible_quantities` | `lsms_library/quantity_audit.py:1351` / `1403` | Site Q quantity outlier screening (`food_acquired.Quantity`) | Site Q tests | **reuse** (read-only verification) |
-| `_burkina_2021_sub1xof_audit` | `lsms_library/_burkina_2021_sub1xof_audit.py` | GH #2135 hypothesis tests, off-25-FCFA scaling diagnostic, `ehcvm_conso` reconciliation, 17-product summary | `tests/test_gh2135_burkina_2021_sub1xof.py` | **new** (read-only diagnostic module, unimported by builders) |
+| `_burkina_2021_sub1xof_audit` | `lsms_library/_burkina_2021_sub1xof_audit.py` | GH #2135 ratios and slopes, off-25-FCFA scaling diagnostic, `ehcvm_conso` reconciliation, 17-product summary | `tests/test_gh2135_burkina_2021_sub1xof.py` | **new** (read-only diagnostic module, unimported by builders) |
 
 ---
 
@@ -60,7 +59,6 @@ and synthetic + held-data test suite without moving any served values or
 - Repo-wide invariants per `STANDING.md §4`: sanctioned IO only (`get_dataframe`, `countries_root`), no `dvc` CLI calls, pandas 3.0 compliance (no `inplace=`, no chained assignment).
 - **Zero served-value mutation & zero cache-hash movement**: GH #2135 is a Tier-C maintainer decision question. `_burkina_2021_sub1xof_audit.py` MUST NOT be imported by any country/wave builder (`mapping.py`, `burkina_faso.py`, `ehcvm.py`, `country.py`, `build_transforms.py`) and MUST NOT register any `@build_transform`.
 - **No hardcoded cache hashes in tests**: cache-hash isolation is proven via AST import scan, `_BUILD_TRANSFORMS` non-registration, and deterministic 64-hex SHA-256 digest checks, never hardcoded hex literals.
-- **No real household identifiers in tracked files or fixtures**: `grappe`/`menage`/`hhid` remain confined to runtime-returned private diagnostic frames and never appear in tracked markdown, code, or tests.
 - **Annualization factor for `ehcvm_conso`**: UEMOA's `depan` (`modep == 1`) annualizes weekly consumption by `365 / 7` (`lsms_library/ehcvm.py:45-58`).
 - **Zero grouping collisions for the 253 valued rows**: `Burkina_Faso/_/CONTENTS.org` (lines 1696–1698) confirms none of the 258 positive-remainder `#2135` lines shares a canonical `(t, v, i, j, u, s, visit)` key with another purchased line; 1 additional served row (`Beignets, galettes`, `Unité (Petit)`) has `Expenditure == 0.0` (the `#1985` zero-bill row, not a paid `#2135` row).
 
@@ -72,35 +70,47 @@ and synthetic + held-data test suite without moving any served values or
 |---------------------|----------|--------|
 | Source-grain 7B screening (`paid`, `unit_value`, `valued_876`, `low_unit_value`, `cell_unit_value`) | **reuse** `food_audit.last_purchase_screen` / `screen_last_purchases` | Already implements `#876` + `#1965` formatter replay + `#2135` flag with full unit & held-data test coverage (`tests/test_food_audit_last_purchase.py`). |
 | Reading raw `.dta` files (`s07b_me_bfa2021.dta`, `ehcvm_conso_bfa2021.dta`) | **reuse** `local_tools.get_dataframe` + `paths.countries_root` | Sanctioned IO invariant (`STANDING.md §4`). |
-| Hypothesis testing, off-25-FCFA scaling & elasticity diagnostics, `ehcvm_conso` reconciliation | **new** `lsms_library/_burkina_2021_sub1xof_audit.py` | Read-only diagnostic layer specifically for `#2135` that stays outside build closures so zero cache hashes move. |
+| Ratios, slopes, off-25-FCFA scaling, `ehcvm_conso` reconciliation | **new** `lsms_library/_burkina_2021_sub1xof_audit.py` | Read-only diagnostic layer specifically for `#2135` that stays outside build closures so zero cache hashes move. |
 | Downstream served-table comparison | **reuse** `Country._FOOD_DERIVED` + `transformations.food_acquired_valued` + `quantity_audit` | Measures exact downstream impact without duplicating derived-table logic. |
 
 ---
 
 ## §6 Open questions for the human (Tier-C maintainer decisions)
 
-The audit establishes that `2021-22 Cross_Section` `s07b_me_bfa2021.dta` went
-through a distinct post-collection Stata editing script (independent evidence:
-its Stata variable labels rewrite Survey Solutions' `%rostertitle%` to `[PRODUIT]`,
-and `10.97%` of paid bills — `11,899 / 108,453` — lie off the 25-FCFA coin grid
-while `0` lie off the 5-FCFA grid, vs `5.72%` in Panel and `0.08%` in 2018-19).
-Crucially, where Panel's cleaning script multiplied capped unit values back by
-`s07bq07a` (`med(bill / cell_uv)` grows linearly from `1.9` at `q=1` to `40.4` at
-`q in [20, 50)`), Cross-Section's script wrote a 5-FCFA-rounded per-unit lower
-fence/price directly into `s07bq08` without multiplying by `s07bq07a`
-(`med(bill / cell_uv)` stays flat at `0.50–1.05` across `q >= 3` while
-`med(uv / cell_uv)` collapses as `1 / q`, and within-cell `log(bill)` vs
-`log(count)` elasticity is `-0.295` to `+0.088` on flagged rows vs `+0.41` to
-`+0.96` on normal rows). Both thousands-scaling (`1000x`, median ratio `17.5x`,
-`0/260` within 25%) and field-swap (`count / bill`, median `0.095x`) are
-refuted. INSD's own `ehcvm_conso` (`modep == 1`) kept the raw sub-1-XOF unit
-value on `161 / 253` valued rows (`1,781.17 XOF` weekly) and revalued `92 / 253`
-(`29,161.19 XOF` vs `813.63 XOF` raw).
+The audit shows that the two 2021-22 files differ, not why. The affected field
+and the mechanism are unresolved; no document or cleaning script for catalog
+6277 is held. Producer validation and cleaning rules remain to be checked
+(the open item on `#2135`).
+
+- Field labels: `%rostertitle%` in the panel file, `[PRODUIT]` in the
+  cross-section (read once; not pinned by a test).
+- Bills off the 25-FCFA grid: `11,899 / 108,453` (10.97%) in the cross-section,
+  none off the 5-FCFA grid; 5.72% in the panel; 0.08% in 2018-19.
+- Off-grid bills by count: in the panel the median unit value stays at 1.7-1.9
+  times the cell median (counts below 50); in the cross-section the median bill
+  stays at 0.50-1.05 times it for counts of 3 up.
+- Slopes of log bill on log count in the seven cells with ten or more flagged
+  rows: -0.29 to +0.24, against +0.41 to +0.95 on the other paid rows. This
+  counts against one constant divisor. It does not separate a wrong bill from a
+  wrong count, and the rows are selected on the ratio.
+- Readings, rows within 25% / within a factor of 2 of the peer median, of 260:
+  bill times 1,000 `0 / 3`; exchanged `3 / 6`; bill as a unit price `53 / 112`;
+  bill times 100 `71 / 138`. The first version of this ledger did not report the
+  last one, which fits more rows than the reading it favoured.
+- `ehcvm_conso` (`modep == 1`): `161 / 253` valued rows within 1% of #876,
+  `92 / 253` higher (`29,161.19 XOF` against `813.63 XOF` a week).
+
+The downstream figures under Option B were computed once for the PR. Neither the
+module nor its tests recompute them.
+
+Two peer medians are in use: the ratios take the screen's `cell_unit_value`
+(recent, paid, above the cutoff); the scaling table takes paid reports on the
+25-FCFA grid with no recency rule.
 
 Narrowed Tier-C options for maintainer ruling on `#2135`:
 1. **Option A (Status quo + documentation + read-only flag — default until ruled)**:
    Keep served `food_acquired` unchanged (`0` cache hashes moved), document the
-   producer lower-tail `s07bq08` editing bug in `Burkina_Faso/_/CONTENTS.org`,
+   pattern in `Burkina_Faso/_/CONTENTS.org`,
    and expose the read-only screen via `food_audit.last_purchase_screen` and
    `_burkina_2021_sub1xof_audit`.
 2. **Option B (Withhold `Expenditure` -> `NA` on the 253 Cross-Section `<= 1 XOF` valued rows, registered derivation)**:
@@ -111,14 +121,14 @@ Narrowed Tier-C options for maintainer ruling on `#2135`:
    median `unitvalue` recovers from `12.50` to `20.00 XOF` (`+60%`), and
    `median_price` non-purchase valuation rises by `+4,745.62 XOF` (`+784.38`
    produced, `+3,961.24` in-kind). Caveat: the `<= 1 XOF` threshold is a sharp
-   cutoff inside a broader off-25-FCFA lower-tail defect that also affects
-   `q in [2, 10)` rows with `1 < uv <= 5 XOF`.
+   cutoff inside a wider set of low off-25-FCFA bills, some with
+   `1 < uv <= 5 XOF` at counts of 2 to 10.
 3. **Option C (Re-interpret `s07bq08` as per-unit price — NOT recommended)**:
-   Because `s07bq08` on these rows is frequently a stratum lower fence (`5–15 XOF`)
-   below normal peer unit values (`med(s07bq08 / cell_uv) = 0.40`, only `53 / 260`
+   `s07bq08` on these rows is mostly below the peer unit value
+   (`med(s07bq08 / cell_uv) = 0.40`, only `53 / 260`
    within 25% of peer median), treating `s07bq08` as the household's paid unit
-   price would still understate true spending (`71,915 XOF` vs `151,618 XOF` at
-   peer medians) and invent a bill the household never reported.
+   price would still give less than peer medians do (`71,915 XOF` vs `151,618 XOF` at
+   peer medians) and replace a reported bill by an assumption.
 
 ---
 
@@ -126,9 +136,9 @@ Narrowed Tier-C options for maintainer ruling on `#2135`:
 
 - `lsms_library/_burkina_2021_sub1xof_audit.py::screen_sub1xof_hypotheses` — `OK (anchored on §2/§5)`: consumes `food_audit.screen_last_purchases` output directly without reimplementing `#876` or `#2135` screening; non-mutating.
 - `lsms_library/_burkina_2021_sub1xof_audit.py::summarize_hypotheses` — `OK (anchored on §1/§5)`: pure summary over hypothesis ratio columns.
-- `lsms_library/_burkina_2021_sub1xof_audit.py::bill_quantity_elasticity` — `OK (anchored on §1/§5)`: pure within-cell log-log slope diagnostic testing constant-scaling vs per-unit-price mechanisms.
+- `lsms_library/_burkina_2021_sub1xof_audit.py::bill_quantity_elasticity` — `OK (anchored on §1/§5)`: within-cell log-log slopes; a flat slope counts against one constant divisor and does not separate a wrong bill from a wrong count.
 - `lsms_library/_burkina_2021_sub1xof_audit.py::compare_non25_bill_scaling` — `OK (anchored on §1/§5)`: pure Panel vs Cross-Section off-25-FCFA-grid scaling diagnostic.
-- `lsms_library/_burkina_2021_sub1xof_audit.py::reconcile_with_conso` — `OK (anchored on §4/§5)`: pure `ehcvm_conso` (`modep == 1`, `365/7` annualization) reconciliation with duplicate-key guard.
-- `lsms_library/_burkina_2021_sub1xof_audit.py::summarize_by_product` — `OK (anchored on §4/§5)`: aggregate-only product breakdown free of household IDs.
+- `lsms_library/_burkina_2021_sub1xof_audit.py::reconcile_with_conso` — `OK (anchored on §4/§5)`: pure `ehcvm_conso` (`modep == 1`, `365/7` annualization) comparison; keys must be recorded and unique on both sides.
+- `lsms_library/_burkina_2021_sub1xof_audit.py::summarize_by_product` — `OK (anchored on §4/§5)`: one row per product; a sum over no recorded value is NaN.
 - `lsms_library/_burkina_2021_sub1xof_audit.py::audit_burkina_three_files` — `OK (anchored on §2/§4/§5)`: sanctioned `get_dataframe` + `countries_root` + `food_audit.last_purchase_screen` only; zero build-closure imports; zero cache-hash movement.
-- `tests/test_gh2135_burkina_2021_sub1xof.py` — `OK (anchored on §4)`: offline synthetic tests, AST + `_BUILD_TRANSFORMS` + deterministic 64-hex cache-hash isolation checks (no hardcoded hex strings), and `@pytest.mark.requires_s3` held-data L1 pins with zero real household IDs.
+- `tests/test_gh2135_burkina_2021_sub1xof.py` — `OK (anchored on §4)`: offline synthetic tests, AST + `_BUILD_TRANSFORMS` + deterministic 64-hex cache-hash isolation checks (no hardcoded hex strings), and `@pytest.mark.requires_s3` held-data pins.

@@ -1,26 +1,7 @@
-"""Diagnostic and regression tests for GH #2274 non-ISA missing-code residuals.
+"""Tests of the GH #2274 source traces (Guyana 1992, Panama 2008, South Africa 1993).
 
-Covers:
-  * Fast offline synthetic unit tests (zero S3 / L1 blobs, zero real household
-    IDs) verifying:
-      - Item 1 (Guyana ``DRBLS.dta``): wide-block single-cell ``999`` /
-        ``9,999`` vs multi-row detail sums (``500 + 499``) vs multi-block
-        ``31/31a/31b`` sums, out-of-sample ``COVERN`` drops, and peer statistics.
-      - Item 2 (Panama 2008 ``05alimentos.dta``): ``Quantity == 999`` provenance
-        (single raw purchased cell vs ``u='Value'`` ``s11a6c`` vs multi-product
-        sum), ``>= 99999`` blanking, and ``s11a11c`` + ``s11a11d`` double-
-        ``'other'`` duplication vs deduplication across 4-flag combinations.
-      - Item 3 (South Africa 1993 ``M2_NFS4.dta``): negative-code (``-4``,
-        ``-3``, ``-1``) + zero raw-vs-served reconciliation, duplicate
-        ``(hhid, dura_c)`` and ``STRATA2`` orphan detection, and companion-file
-        negative sentinel tabulation.
-  * Offline zero-hash-coupling proof: AST scan verifying no other module under
-    ``lsms_library/`` imports ``_nonisa_missing_residuals_audit``,
-    ``_BUILD_TRANSFORMS`` closure check verifying zero coupling, and
-    deterministic 64-hex cache-hash format checks without hardcoded hashes.
-  * ``@pytest.mark.requires_s3`` held-data integration tests pinning the exact
-    empirical counts for Guyana 1992, Panama 2008, and South Africa 1993
-    without real household identifiers.
+The offline tests run each trace on small invented frames, including cases a comparison
+of counts would pass.  The ``requires_s3`` tests pin the counts on the held files.
 """
 from __future__ import annotations
 
@@ -40,7 +21,7 @@ _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
 
 # ---------------------------------------------------------------------------
-# Fast offline synthetic unit tests (no S3 / no L1 blobs / no real HH IDs)
+# Offline tests on invented frames
 # ---------------------------------------------------------------------------
 
 
@@ -93,6 +74,10 @@ def _synthetic_guyana_frames() -> tuple[pd.DataFrame, pd.DataFrame]:
         _row(10000105, item12=1, vali12=800, yri12=72, item25=1, vali25=10000, yri25=92),
         # Out-of-sample row (absent from COVERN) carrying vali12 == 99999
         _row(99999901, item12=1, vali12=99999, yri12=90),
+        # No newid at all: dropped from assets, still scanned
+        _row(np.nan, item12=1, vali12=999999, yri12=90),
+        # HH 1 again: a second sewing machine with no value recorded
+        _row(10000101, item12=1),
     ]
     return pd.DataFrame(rows, columns=cols), covern
 
@@ -113,21 +98,22 @@ def test_synthetic_guyana_wide_block_single_cell_vs_sums():
     pd.testing.assert_frame_equal(drb, drb_before)
     pd.testing.assert_frame_equal(cov, cov_before)
 
-    assert res["raw_rows"] == 7
-    assert res["in_sample_rows"] == 6
-    assert res["dropped_rows"] == 1
+    assert res["raw_rows"] == 9
+    assert res["in_sample_rows"] == 7
+    assert res["dropped_rows"] == 2
     assert res["blocks_checked"] == 5
 
     # Raw target counts distinguish in-sample vs out-of-sample.
     assert res["raw_target_counts"][999] == {"total_raw": 1, "in_sample": 1, "out_of_sample": 0}
     assert res["raw_target_counts"][9999] == {"total_raw": 1, "in_sample": 1, "out_of_sample": 0}
     assert res["raw_target_counts"][99999] == {"total_raw": 1, "in_sample": 0, "out_of_sample": 1}
-    assert res["raw_target_counts"][999999] == {"total_raw": 0, "in_sample": 0, "out_of_sample": 0}
+    assert res["raw_target_counts"][999999] == {"total_raw": 1, "in_sample": 0, "out_of_sample": 1}
 
-    # Aggregated 999: 1 single cell (HH 1) + 1 multi-row sum (HH 2: 500 + 499).
+    # Aggregated 999: one value beside a row with none (HH 1) + 1 multi-row sum (HH 2: 500 + 499).
     dec_999 = res["agg_decomposition"][999]
     assert dec_999["total"] == 2
-    assert dec_999["single_cell"] == 1
+    assert dec_999["single_cell"] == 0
+    assert dec_999["single_nonnull_multi_row"] == 1
     assert dec_999["multi_cell_sum"] == 1
     assert dec_999["multi_block_sum"] == 0
 
@@ -139,16 +125,60 @@ def test_synthetic_guyana_wide_block_single_cell_vs_sums():
     assert dec_9999["multi_block_sum"] == 1
 
     prov = res["agg_provenance"]
-    assert set(prov.loc[prov["target"] == 999, "provenance"]) == {"single_cell", "multi_row_sum"}
+    assert set(prov.loc[prov["target"] == 999, "provenance"]) == {"one_value_among_rows", "multi_row_sum"}
     assert set(prov.loc[prov["target"] == 9999, "provenance"]) == {"single_cell", "multi_block_sum"}
-    assert "i" not in prov.columns and "newid" not in prov.columns
-    assert "i" not in res["raw_hits"].columns and "newid" not in res["raw_hits"].columns
 
-    # Peer statistics for block 12 & block 25.
-    assert res["peer_summaries"]["12"]["n_pos"] == 6
-    assert res["peer_summaries"]["25"]["n_pos"] == 4
-    assert res["peer_summaries"]["25"]["same_year_peers"]["year"] == pytest.approx(92.0)
-    assert res["peer_summaries"]["25"]["same_year_peers"]["n_pos"] == 3
+    # Peers are the block's other positive values: the hit itself is not among them.
+    assert res["peer_summaries"][("12", 999)]["n_pos"] == 5
+    assert res["peer_summaries"][("12", 999)]["n_gt_target"] == 2
+    p25 = res["peer_summaries"][("25", 9999)]
+    assert p25["n_pos"] == 3
+    assert p25["same_year_peers"]["years"] == [92.0]
+    assert p25["same_year_peers"]["n_pos"] == 2
+
+
+def test_guyana_peers_pair_each_target_with_its_own_year():
+    drb, cov = _synthetic_guyana_frames()
+    drb.loc[drb["vali12"] == 1000, ["vali12", "yri12"]] = [9999, 85]
+    peers = audit.trace_guyana_drbls_frame(drb, cov, items={"12": "SEWING MACHINE"})["peer_summaries"]
+    assert {k: v["same_year_peers"]["years"] for k, v in peers.items()} == {
+        ("12", 999): [70.0], ("12", 9999): [85.0],
+    }
+    assert peers[("12", 9999)]["same_year_peers"]["n_pos"] == 1
+
+
+def test_guyana_served_values_are_compared_with_the_raw_sums():
+    drb, cov = _synthetic_guyana_frames()
+    served = pd.DataFrame({
+        "i": [f"100-1-{k}" for k in range(1, 6)], "t": "1992", "j": "SEWING MACHINE",
+        "Value": [999.0, 999.0, 1000.0, 2000.0, 800.0],
+    }).set_index(["i", "t", "j"])
+
+    def differs(table):
+        res = audit.trace_guyana_drbls_frame(
+            drb, cov, items={"12": "SEWING MACHINE"}, served_assets=table
+        )
+        found = res["served_summary"]["value_vs_native"]
+        assert (found["common_keys"], found["served_only"], found["expected_only"]) == (5, 0, 0)
+        return found["differs"]
+
+    assert differs(served) == 0
+    assert differs(served.assign(Value=[np.nan, 999.0, 1000.0, 2000.0, 800.0])) == 1
+    assert differs(served.assign(Value=[999.0, 1000.0, 999.0, 2000.0, 800.0])) == 2
+
+
+def test_match_by_key_sees_what_counts_do_not():
+    a = pd.DataFrame({"i": ["1", "2", "3"], "u": ["g", None, "g"], "Quantity": [999.0, 5.0, np.nan]})
+    same = {"common_keys": 3, "served_only": 0, "expected_only": 0, "differs": 0}
+    assert audit.match_by_key(a, a.iloc[::-1], "Quantity", ("i", "u")) == same
+    swapped = a.assign(Quantity=[5.0, 999.0, np.nan])  # same rows, same number of 999s
+    assert audit.match_by_key(a, swapped, "Quantity", ("i", "u")) == {**same, "differs": 2}
+    assert audit.match_by_key(a, a.fillna({"Quantity": 0}), "Quantity", ("i", "u"))["differs"] == 1
+    assert audit.match_by_key(a, a.assign(i=["1", "2", "4"]), "Quantity", ("i", "u")) == {
+        "common_keys": 2, "served_only": 1, "expected_only": 1, "differs": 0,
+    }
+    with pytest.raises(pd.errors.MergeError):
+        audit.match_by_key(pd.concat([a, a]), a, "Quantity", ("i", "u"))
 
 
 def test_synthetic_guyana_validation_errors():
@@ -236,23 +266,60 @@ def test_synthetic_panama_999_provenance_and_double_other_dedup():
     assert bool(t999.loc["Cervezas", "is_value_only"]) is True
     assert t999.loc["Otros", "provenance"] == "multi_row_sum"
     assert t999.loc["Otros", "contributing_productos"] == (81, 82)
-    assert "hogar" not in t999.columns and "i" not in t999.columns
 
-    # Exact s11a11c & s11a11d double-'other' overlap and overcount.
+    # Rows with both s11a11c and s11a11d enter 'other' twice.
     assert res["both_cd_all_rows"] == 3
     assert res["both_cd_obtained_rows"] == 2
     assert res["both_cd_harmonized_rows"] == 2
-    assert res["duplicated_other_intermediate_rows"] == 2
-    assert res["double_other_quantity_overcount"] == pytest.approx(15.0)
     dup = res["double_other_rows"].set_index("j")
-    assert dup.loc["Aguacates", "served_other_quantity_loop"] == pytest.approx(20.0)
-    assert dup.loc["Aguacates", "deduplicated_other_quantity"] == pytest.approx(10.0)
-    assert dup.loc["Ñame", "served_other_quantity_loop"] == pytest.approx(10.0)
+    assert dup.loc["Aguacates", "loop_other_quantity"] == pytest.approx(20.0)
+    assert dup.loc["Aguacates", "single_other_quantity"] == pytest.approx(10.0)
+    assert dup.loc["Ñame", "loop_other_quantity"] == pytest.approx(10.0)
     assert bool(dup.loc["Ñame", "also_inkind"]) is True
     assert res["multi_contributing_groups_total"] == 3
     assert res["multi_contributing_double_other_groups"] == 2
     assert res["multi_contributing_product_collapse_groups"] == 1
     assert res["cross_source_multiflag_obtained_rows"] == 2  # rows 8 (b+other) and 9 (a+b)
+
+
+def test_panama_served_quantities_are_compared_key_by_key():
+    """The two emission rules give the same rows, so only a keyed comparison tells them apart."""
+    raw, labels, item_map = _synthetic_panama_frame()
+    raw.loc[8, "s11a10b"] = np.nan  # a missing unit, which the library serves as Unknown
+    obtained = raw["s11a10a"] > 0
+    rows = raw.loc[obtained & raw["s11a11c"].eq(1)]
+    served = pd.DataFrame({
+        "t": "2008", "i": rows["hogar"].astype(str), "j": ["Aguacates", "Ñame"],
+        "u": ["unit", "Unknown"], "s": "other",
+    })
+    index = ["t", "i", "j", "u", "s"]
+
+    def check(quantity):
+        food = served.assign(Quantity=quantity).set_index(index)
+        res = audit.trace_panama_2008_food_frame(
+            raw, prod_labels=labels, item_map=item_map, served_food=food
+        )
+        found = res["served_check"]
+        assert found["loop"]["common_keys"] == found["single"]["common_keys"] == 2
+        return found["loop"]["differs"], found["single"]["differs"], res["double_other_rows"]
+
+    loop, single, rows = check([20.0, 10.0])
+    assert (loop, single) == (0, 2)
+    assert rows["served_other_quantity"].tolist() == [20.0, 10.0]
+    assert check([10.0, 5.0])[:2] == (2, 0)
+    assert check([10.0, 20.0])[:2] == (2, 1)
+
+
+def test_panama_flags_on_two_source_rows_are_not_one_row_twice():
+    raw, _, item_map = _synthetic_panama_frame()
+    pair = raw.iloc[[7, 7]].copy()  # one household, one item: c on one row, d on the other
+    pair["s11a11c"], pair["s11a11d"] = [1, 2], [2, 1]
+    res = audit.trace_panama_2008_food_frame(
+        pair, prod_labels=pd.Series(["aguacates"] * 2), item_map=item_map
+    )
+    assert res["multi_contributing_groups_total"] == 1
+    assert res["multi_contributing_double_other_groups"] == 0
+    assert res["multi_contributing_product_collapse_groups"] == 1
 
 
 def test_synthetic_panama_validation_errors():
@@ -279,11 +346,15 @@ def test_synthetic_south_africa_negative_and_zero_reconciliation():
     strata = pd.DataFrame({"hhid": [990001, 990002, 990003, 990004, 990005]})
     decoded_m2 = raw_m2.copy()
     decoded_m2.loc[decoded_m2["dura_n"].isin([-4, -3]), "dura_n"] = np.nan
-    served = pd.DataFrame({"Quantity": [0.0, 1.0, 2.0, 1.0, -1.0]})
+    unique = raw_m2.drop(index=5)
+    served = pd.DataFrame({
+        "i": ["990003", "990004", "990005", "990099"], "t": "1993",
+        "j": ["2", "3", "3", "4"], "Quantity": [0.0, 1.0, 2.0, -1.0],
+    }).set_index(["i", "t", "j"])
 
     before = raw_m2.copy(deep=True)
     rec = audit.reconcile_south_africa_dura_n_frame(
-        raw_m2, strata=strata, decoded_m2=decoded_m2, served_assets=served
+        raw_m2, strata=strata, decoded_m2=decoded_m2
     )
     pd.testing.assert_frame_equal(raw_m2, before)
 
@@ -295,10 +366,24 @@ def test_synthetic_south_africa_negative_and_zero_reconciliation():
     assert rec["duplicate_hhid_dura_c_rows"] == 2
     assert rec["in_strata_rows"] == 6
     assert rec["missing_from_strata_rows"] == 1
-    assert rec["decoded_na_count"] == 2
-    assert rec["served_summary"]["rows_dropped_vs_raw"] == 2
-    assert rec["served_summary"]["zero_count"] == 1
-    assert "hhid" not in rec["raw_le0_by_item"].columns
+    assert rec["decoded_by_value"] == {-4: 1, -3: 1}
+    assert rec["otherwise_changed_by_decode"] == 0
+    # Two blanks in all, but of other cells: the wrong rows were decoded.
+    wrong = raw_m2.assign(dura_n=raw_m2["dura_n"].where(~raw_m2["dura_n"].isin([-4, 2])))
+    moved = audit.reconcile_south_africa_dura_n_frame(raw_m2, decoded_m2=wrong)
+    assert moved["decoded_by_value"] == {-4: 1, 2: 1}
+    with pytest.raises(ValueError, match="differ in hhid"):
+        audit.reconcile_south_africa_dura_n_frame(raw_m2, decoded_m2=decoded_m2.iloc[::-1])
+    with pytest.raises(ValueError, match="non-integral"):
+        audit.reconcile_south_africa_dura_n_frame(raw_m2.assign(dura_n=raw_m2["dura_n"] - 0.5))
+
+    def against(table):
+        found = audit.reconcile_south_africa_dura_n_frame(unique, served_assets=table)
+        return found["served_summary"]["quantity_vs_raw"]
+
+    same = {"common_keys": 4, "served_only": 0, "expected_only": 2, "differs": 0}
+    assert against(served) == same
+    assert against(served.assign(Quantity=[1.0, 0.0, 2.0, -1.0])) == {**same, "differs": 2}
 
     comp = audit.summarize_negative_sentinels_by_column(
         {
@@ -324,7 +409,7 @@ def test_synthetic_south_africa_validation_errors():
 
 
 # ---------------------------------------------------------------------------
-# Zero-hash-coupling, unimported-module AST, and deterministic 64-hex proofs
+# The module is not a build input
 # ---------------------------------------------------------------------------
 
 
@@ -391,7 +476,7 @@ def test_zero_build_transforms_closure_coupling_and_deterministic_64hex_hashes()
 
 
 # ---------------------------------------------------------------------------
-# Held-data empirical pins (@pytest.mark.requires_s3; zero real HH IDs)
+# Held files
 # ---------------------------------------------------------------------------
 
 
@@ -450,21 +535,19 @@ def test_held_guyana_1992_drbls_999_and_9999_cell_vs_sum_pins():
     assert res["agg_decomposition"][10000]["total"] == 134
     assert res["agg_decomposition"][10000]["multi_cell_sum"] == 5
 
-    # Peer distributions confirm both values sit well inside genuine GYD prices.
-    p12 = res["peer_summaries"]["12"]
-    assert p12["n_pos"] == 296
-    assert p12["n_ge_target"] == 103
-    assert p12["share_ge_target"] == pytest.approx(103 / 296)
+    # Many other values of the same item are larger.  That does not say what 999 meant.
+    p12 = res["peer_summaries"][("12", 999)]
+    assert p12["n_pos"] == 295
+    assert p12["n_gt_target"] == 102
     assert p12["p50"] == pytest.approx(550.0)
 
-    p25 = res["peer_summaries"]["25"]
-    assert p25["n_pos"] == 611
-    assert p25["n_ge_target"] == 142
-    assert p25["share_ge_target"] == pytest.approx(142 / 611)
+    p25 = res["peer_summaries"][("25", 9999)]
+    assert p25["n_pos"] == 610
+    assert p25["n_gt_target"] == 141
     assert p25["p50"] == pytest.approx(5000.0)
-    assert p25["same_year_peers"]["year"] == pytest.approx(92.0)
-    assert p25["same_year_peers"]["n_pos"] == 105
-    assert p25["same_year_peers"]["n_ge_target"] == 37
+    assert p25["same_year_peers"]["years"] == [92.0]
+    assert p25["same_year_peers"]["n_pos"] == 104
+    assert p25["same_year_peers"]["n_gt_target"] == 36
 
     # Curated Guyana/_/missing_codes.yml currently decodes both cells -> 0 served.
     assert res["curated_decoded_cells"] == [
@@ -477,6 +560,10 @@ def test_held_guyana_1992_drbls_999_and_9999_cell_vs_sum_pins():
     assert res["served_summary"]["checkpoint_counts"][9999] == 0
     assert res["served_summary"]["checkpoint_counts"][1000] == 361
     assert res["served_summary"]["checkpoint_counts"][10000] == 134
+    # Every other served value is the sum of its raw cells.
+    assert res["served_summary"]["value_vs_native"] == {
+        "common_keys": 11227, "served_only": 0, "expected_only": 0, "differs": 2,
+    }
 
 
 @pytest.mark.requires_s3
@@ -489,10 +576,14 @@ def test_held_panama_2008_alimentos_999_and_double_other_pins():
     assert res["sentinel_ge_99999_counts"] == {"s11a6a": 0, "s11a6c": 54, "s11a10a": 0}
     assert res["raw_target_field_counts"] == {"s11a6a": 1, "s11a6c": 0, "s11a10a": 0}
 
+    # The served quantities are the per-flag loop's on every key, and differ from one
+    # emission per source row on exactly the five doubled rows.
+    keys = {"common_keys": 220334, "served_only": 0, "expected_only": 0}
     assert res["served_check"] == {
         "n_rows": 220334,
-        "row_count_matches_simulation": True,
         "target_quantity_count": 1,
+        "loop": {**keys, "differs": 0},
+        "single": {**keys, "differs": 5},
     }
 
     # Exact provenance of the single served Quantity == 999 row.
@@ -536,8 +627,6 @@ def test_held_panama_2008_alimentos_999_and_double_other_pins():
     assert res["both_cd_all_rows"] == 7
     assert res["both_cd_obtained_rows"] == 5
     assert res["both_cd_harmonized_rows"] == 5
-    assert res["duplicated_other_intermediate_rows"] == 5
-    assert res["double_other_quantity_overcount"] == pytest.approx(56.0)
     dup = res["double_other_rows"].set_index("j")
     assert sorted(dup.index.tolist()) == [
         "Aguacates",
@@ -551,9 +640,10 @@ def test_held_panama_2008_alimentos_999_and_double_other_pins():
     assert dup.loc["Mangos", "raw_quantity"] == pytest.approx(10.0)
     assert dup.loc["Ñame", "raw_quantity"] == pytest.approx(5.0)
     assert dup.loc["Guineos (Bananos)", "raw_quantity"] == pytest.approx(30.0)
-    assert dup["served_other_quantity_loop"].sum() == pytest.approx(112.0)
+    assert (dup["single_other_quantity"] == dup["raw_quantity"]).all()
+    assert (dup["served_other_quantity"] == 2 * dup["raw_quantity"]).all()
 
-    # All 32 multi-contributing served groups = 27 Otros collapses + 5 double-'other' bugs.
+    # 32 served rows sum several emitted rows: 27 several source rows, 5 one row twice.
     assert res["multi_contributing_groups_total"] == 32
     assert res["multi_contributing_product_collapse_groups"] == 27
     assert res["multi_contributing_double_other_groups"] == 5
@@ -573,8 +663,8 @@ def test_held_south_africa_1993_m2_nfs4_dura_n_reconciliation_pins():
     assert res["duplicate_hhid_dura_c_rows"] == 0
     assert res["in_strata_rows"] == 35187
     assert res["missing_from_strata_rows"] == 0
-    assert res["decoded_na_count"] == 9
-    assert res["questionnaire_pdf_held"] is False
+    assert res["decoded_by_value"] == {-4: 8, -3: 1}
+    assert res["otherwise_changed_by_decode"] == 0
 
     by_item = res["raw_le0_by_item"].set_index(["dura_n", "dura_c"])["count"].to_dict()
     assert by_item == {
@@ -593,10 +683,12 @@ def test_held_south_africa_1993_m2_nfs4_dura_n_reconciliation_pins():
         "negative_count": 0,
         "zero_count": 1,
         "positive_count": 35177,
-        "rows_dropped_vs_raw": 9,
+        "quantity_vs_raw": {
+            "common_keys": 35178, "served_only": 0, "expected_only": 9, "differs": 0,
+        },
     }
 
-    # Companion release-wide negative sentinels match 1993/_/data_info.yml conventions.
+    # The same negative codes in other files of the release.
     comp = res["companion_negative_sentinels"].set_index(["file", "column"])
     assert int(comp.loc[("M8_HROST.dta", "age"), "n_minus_4"]) == 481
     assert int(comp.loc[("M8_HROST.dta", "age"), "n_minus_3"]) == 11
@@ -614,20 +706,3 @@ def test_held_south_africa_1993_m2_nfs4_dura_n_reconciliation_pins():
     assert int(comp.loc[("M2_NFS4.dta", "dura_n"), "n_minus_4"]) == 8
     assert int(comp.loc[("M2_NFS4.dta", "dura_n"), "n_minus_3"]) == 1
     assert int(comp.loc[("M2_NFS4.dta", "dura_n"), "n_minus_1"]) == 0
-
-
-@pytest.mark.requires_s3
-def test_synthetic_household_ids_disjoint_from_held_samples():
-    """Guard that synthetic test IDs do not collide with any real sample() household ID."""
-    syn_ids = {
-        *(f"100-1-{k}" for k in range(1, 6)),
-        "999-999-1",
-        *(str(k) for k in range(990001, 990006)),
-        "990099",
-        *(str(k) for k in range(990101, 990111)),
-    }
-    for country_name in ("Guyana", "Panama", "South Africa"):
-        real_ids = set(
-            lsms_library.Country(country_name).sample().index.get_level_values("i").astype(str)
-        )
-        assert syn_ids.isdisjoint(real_ids), f"Collision in {country_name}: {syn_ids & real_ids}"

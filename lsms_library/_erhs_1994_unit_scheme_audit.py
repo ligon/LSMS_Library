@@ -1,32 +1,27 @@
-"""Read-only forensic & counterfactual audit of EthiopiaRHS 1994a-1997 food unit codes (GH #1061).
+"""Read-only audit of EthiopiaRHS 1994a-1997 food unit codes (GH #1061).
 
-Investigates two empirical questions on ``EthiopiaRHS`` ``food_acquired`` before
-any edit to ``EthiopiaRHS/_/categorical_mapping.org`` (``harmonize_unit``) or
-cache re-warm:
+Three parts, none of which edits ``EthiopiaRHS/_/categorical_mapping.org``
+(``harmonize_unit``) or a cache:
 
-1. **Exact ``1994a`` (``food1.dta``) vs ``Codeunit1unit1234.SPS`` vs ``1997``
-   (``food4.dta``) reconciliation**: reproduces all 238 measured (236
-   post-collapse served) rows across the 7 labelled colliding codes
-   (``40, 76, 80, 81, 82, 85, 86``), sweeps every unit code present in
-   ``food1.dta``, surfaces 54 additional unlabelled SPS-recoded colliding rows
-   (notably ``73 -> 80 Gebete/Buchu`` and ``75 -> 67 Bere'lei``), and documents
-   both the ``40``/``41`` (``MENELIK``/``Minilik``) discrepancy in
-   ``Codeunit1unit1234.SPS`` and the ``42``/``43`` (``Dirib``/``Sahin``) label
-   swap between printed 1995/1997 questionnaires and ``food4.dta``.
-2. **Definitive forensic test of ``1994b`` (``food2.dta``) and ``1995``
-   (``food3.dta``) codes ``40+``**: tests whether ``1994b`` and ``1995`` follow
-   the unified ``1997`` (``unit1234``) scheme using five independent signals
-   (code-set/frequency signature, PA x item profile similarity, item-specific
-   ``ETB/unit`` price compatibility vs ``1997``, secondary bulk/gift unit
-   columns, and raw-vs-processed recode verification when raw Part-3 modules
-   are present).
-3. **Counterfactual downstream impact**: rebuilds ``1994a`` cleanly from raw
-   ``food1.dta`` (keeping code ``28 = Gembo`` distinct from code ``86 =
-   Tchibit``) and measures exact before-vs-after deltas on ``food_acquired``,
-   ``food_kg_factors``, ``food_quantities(units='kgs')``, and
-   ``food_prices(units='kgvalue')``, including cross-wave factor spillovers
-   onto ``1994b``/``1995``/``1997`` (e.g. uncontaminating ``Big mada`` and
-   ``Gembo``).
+1. **1994a codes.** Compares every unit code in ``food1.dta`` with that file's own
+   labels, ``food4.dta``'s labels, ``Codeunit1unit1234.SPS`` and the active
+   ``harmonize_unit``.  238 rows (236 after the collapse) carry one of seven codes
+   that the file labels differently from the served 1997 name; 54 more carry a code
+   the file does not label and the SPS script moves.  The SPS script is written for
+   ``q16_5d`` (Part I, Section 6), not for the food module's ``q36_*`` columns, and it
+   disagrees with ``food1.dta`` on ``40`` (``MENELIK``).
+2. **1994b and 1995 codes above 31.** Neither file labels them.  Compares code
+   frequencies, village and item profiles and unit prices with 1997's.  These are
+   comparisons on selected codes from the same rows, not separate tests, and one of
+   them uses a hand-set ``40 -> 100``.  They support a common scheme on those codes.
+   They do not establish the coding of every code or row.
+3. **Sensitivity.** Rebuilds ``1994a`` from ``food1.dta`` under an overlaid code map and
+   compares ``food_kg_factors``, ``food_quantities(units='kgs')`` and
+   ``food_prices(units='kgvalue')``.  The differences show what depends on the labels.
+   No physical weight is checked.
+
+:func:`compare_raw_vs_processed_units` is a tool for the raw archive files.  They are
+not held here, so :func:`audit_erhs_1994_unit_scheme` does not call it.
 
 **Zero-mutation / zero-cache-hash contract:** this module is intentionally NOT
 imported by ``lsms_library/__init__.py``, ``country.py``, ``transformations.py``,
@@ -35,9 +30,6 @@ sanctioned helpers (:func:`lsms_library.local_tools.get_dataframe`,
 :func:`lsms_library.local_tools.df_from_orgfile`,
 :func:`lsms_library.missing_codes.read_value_labels`) via
 :func:`lsms_library.paths.countries_root`.
-
-Privacy: summary functions return aggregate counts, distributions, and
-ratios only — never household IDs.
 """
 from __future__ import annotations
 
@@ -81,10 +73,10 @@ LABELLED_COLLISION_CODES_1994A: tuple[int, ...] = (40, 76, 80, 81, 82, 85, 86)
 #: unlisted in harmonize_unit so it stays raw '37').
 UNLABELLED_SPS_COLLISION_CODES_1994A: tuple[int, ...] = (41, 67, 69, 72, 73, 74, 75)
 
-#: Round-1-exclusive codes (32..36, 38, 39) that IFPRI recoded onto 40+ in unit1234.
+#: Codes 32..36, 38 and 39: frequent in 1994a, and moved to 40+ by Codeunit1unit1234.SPS.
 R1_EXCLUSIVE_CODES: tuple[int, ...] = (32, 33, 34, 35, 36, 38, 39)
 
-#: Unified-scheme codes absent from 1994a (all >= 40) that dominate 1994b/1995/1997.
+#: Codes >= 40 with no 1994a row that are frequent in 1997.
 UNIFIED_EXCLUSIVE_HIGH_CODES: tuple[int, ...] = (
     43, 51, 52, 53, 54, 55, 65, 66, 70, 77, 79, 95,
 )
@@ -161,7 +153,14 @@ def parse_sps_recode(text: str) -> dict[str, Any]:
     ``n_pairs``.  Raises :class:`ValueError` if no ``RECODE`` block or no
     numeric ``(old=new)`` pairs are found, or if a source code is mapped twice
     to different targets.
+
+    It reads one form only: a single ``RECODE`` of one variable whose clauses are all
+    integer pairs, as in every held ``Code*.SPS``.  A second ``RECODE``, a range, ``ELSE``,
+    ``SYSMIS`` or several variables is refused, so nothing is skipped in silence.
     """
+    n_recode = len(re.findall(r"\bRECODE\b", text, flags=re.IGNORECASE))
+    if n_recode > 1:
+        raise ValueError(f"{n_recode} RECODE statements; this parser reads a single one.")
     match = _RECODE_BLOCK_RE.search(text)
     if match is None:
         raise ValueError("No SPSS RECODE statement found in input text.")
@@ -169,6 +168,9 @@ def parse_sps_recode(text: str) -> dict[str, Any]:
     target_var = match.group("target") or source_var
     body = match.group("body")
     pairs = _RECODE_PAIR_RE.findall(body)
+    unread = _RECODE_PAIR_RE.sub("", body).strip()
+    if unread:
+        raise ValueError(f"RECODE clause not understood for {source_var!r}: {unread[:80]!r}")
     if not pairs:
         raise ValueError(f"SPSS RECODE for {source_var!r} contained no (old=new) pairs.")
     mapping: dict[int, int] = {}
@@ -287,20 +289,26 @@ def _classify_1994a_code(
     sps_target: int | None,
     harm_label: str | None,
 ) -> str:
-    """Classify one 1994a unit code's alignment with harmonize_unit & SPS."""
+    """Classify one 1994a unit code against the active ``harmonize_unit`` and the SPS script.
+
+    ``labelled_collision`` needs three things now true: food1 labels the code, food4
+    labels it differently, and ``harmonize_unit`` still serves food4's name.  Once the
+    mapping serves another name the code reads ``labelled_remapped``.
+    """
     if code <= 30:
         return "core_1_30_shared"
     if code == 31:
         return "r1_other_unlisted"
     if food1_label is not None and harm_label is not None:
-        # Compare food1's own label against current harmonize_unit (which follows 1997 for 40+)
-        if code in LABELLED_COLLISION_CODES_1994A:
-            return "labelled_collision"
-        # Check if labels semantically differ even outside the known 7 (for synthetic tests)
-        if food4_label is not None and _norm_label(food1_label) != _norm_label(food4_label):
-            # Ignore benign spelling variants on shared 48/49/50/58/59
-            if sps_target is not None:
+        # Spelling variants of one unit (48/49/50/58/59) differ too, but the SPS script
+        # leaves them alone; so a differing label counts only on a listed or moved code.
+        suspect = code in LABELLED_COLLISION_CODES_1994A or sps_target is not None
+        if suspect and food4_label is None:
+            return "labelled_no_1997_label"
+        if suspect and _norm_label(food1_label) != _norm_label(food4_label):
+            if _norm_label(harm_label) == _norm_label(food4_label):
                 return "labelled_collision"
+            return "labelled_remapped"
         if sps_target is not None:
             return "r1_only_harmonized"
         return "shared_high_code"
@@ -443,7 +451,12 @@ def compare_raw_vs_processed_units(
     - ``n_sps_eligible_unchanged``: SPS-eligible rows left at ``raw_code``
     - ``n_other_diff``: pairs that differ in a way not explained by ``sps_map``
     - ``verdict``: ``'sps_recoded'``, ``'untouched'``, ``'partially_recoded'``,
-      or ``'divergent'``.
+      ``'divergent'``, or ``'indeterminate'`` when no pair carries a code ``sps_map``
+      moves and nothing else differs: such a comparison cannot tell the two apart.
+
+    The verdict covers the paired entries only.  ``complete`` is False when a row is
+    unmatched or has no usable key, or a unit is recorded on one side only; the counts
+    say which.  Repeated keys are paired in file order, which is an assumption.
     """
     sps = dict(sps_map or {})
     missing_raw = (set(key_cols) | set(unit_cols)) - set(raw_df.columns)
@@ -457,6 +470,10 @@ def compare_raw_vs_processed_units(
         out = df[list(key_cols) + list(unit_cols)].copy()
         for c in key_cols:
             out[c] = pd.to_numeric(out[c], errors="coerce")
+        for c in unit_cols:
+            out[c] = pd.to_numeric(out[c], errors="coerce")
+            if (out[c].dropna() % 1 != 0).any():
+                raise ValueError(f"non-integer unit code in {c}")
         out = out.dropna(subset=list(key_cols)).copy()
         out["_occ"] = out.groupby(list(key_cols), sort=False).cumcount()
         return out
@@ -466,10 +483,18 @@ def compare_raw_vs_processed_units(
     merged = left.merge(
         right,
         on=[*key_cols, "_occ"],
-        how="inner",
+        how="outer",
         suffixes=("_raw", "_proc"),
+        validate="one_to_one",
+        indicator=True,
     )
+    n_raw_only = int((merged["_merge"] == "left_only").sum())
+    n_proc_only = int((merged["_merge"] == "right_only").sum())
+    n_no_key = len(raw_df) - len(left) + len(processed_df) - len(right)
+    merged = merged[merged["_merge"] == "both"]
 
+    n_unit_raw_only = 0
+    n_unit_proc_only = 0
     n_pairs = 0
     n_identical = 0
     n_sps_eligible = 0
@@ -482,6 +507,8 @@ def compare_raw_vs_processed_units(
         r_vals = pd.to_numeric(merged[f"{col}_raw"], errors="coerce")
         p_vals = pd.to_numeric(merged[f"{col}_proc"], errors="coerce")
         both = r_vals.notna() & p_vals.notna()
+        n_unit_raw_only += int((r_vals.notna() & p_vals.isna()).sum())
+        n_unit_proc_only += int((r_vals.isna() & p_vals.notna()).sum())
         for rv, pv in zip(r_vals[both].astype(int), p_vals[both].astype(int)):
             n_pairs += 1
             expected = sps.get(rv)
@@ -500,7 +527,7 @@ def compare_raw_vs_processed_units(
                 transitions[(rv, pv)] = transitions.get((rv, pv), 0) + 1
 
     if n_sps_eligible == 0:
-        verdict = "untouched" if n_other_diff == 0 else "divergent"
+        verdict = "indeterminate" if n_other_diff == 0 else "divergent"
     elif n_sps_recoded == n_sps_eligible and n_other_diff == 0:
         verdict = "sps_recoded"
     elif n_sps_unchanged == n_sps_eligible and n_other_diff == 0:
@@ -514,6 +541,12 @@ def compare_raw_vs_processed_units(
         "n_raw_rows": int(len(left)),
         "n_processed_rows": int(len(right)),
         "n_matched_rows": int(len(merged)),
+        "n_raw_only_rows": n_raw_only,
+        "n_processed_only_rows": n_proc_only,
+        "n_rows_without_key": n_no_key,
+        "n_unit_raw_only": n_unit_raw_only,
+        "n_unit_processed_only": n_unit_proc_only,
+        "complete": not any((n_raw_only, n_proc_only, n_no_key, n_unit_raw_only, n_unit_proc_only)),
         "n_unit_pairs": n_pairs,
         "n_identical": n_identical,
         "n_sps_eligible_raw": n_sps_eligible,
@@ -606,9 +639,10 @@ def audit_1994b_1995_unified_scheme(
     *,
     sps_map: Mapping[int, int],
 ) -> dict[str, Any]:
-    """Forensic test of whether 1994b and 1995 high unit codes (40+) follow the unified 1997 scheme.
+    """Compare 1994b's and 1995's unit codes of 40 up with 1997's.
 
-    Combines:
+    The comparisons share rows and use a chosen list of codes, so they are not
+    independent, and none covers every code:
     1. Code-set & frequency fingerprint (R1-exclusive codes 32-36/38/39 vs
        unified-exclusive codes 43/51/52/53/54/55/65/66/70/77/79/95).
     2. Per-code PA (``q1c``) & item (``item``) cosine similarities and median
@@ -645,7 +679,7 @@ def audit_1994b_1995_unified_scheme(
         for w in ("1994b", "1995", "1994a")
     }
 
-    # Also test 1994a after applying Codeunit1unit1234.SPS (with 40->100 Menelik fix)
+    # And 1994a after Codeunit1unit1234.SPS, with 40 -> 100 set by hand (the script says 72)
     sps_menelik = dict(sps_map)
     sps_menelik[40] = 100
     d94a_sps = deduped_by_wave["1994a"].copy()
@@ -760,7 +794,7 @@ def build_1994a_wave_from_raw(
 
     Uses ``EthiopiaRHS/_/ethiopiarhs.py``'s ``i`` formatter and ``food_acquired``
     hook directly so code ``28`` (``Gembo``) stays completely separate from code
-    ``86`` (``TCHIBIT``), and baseline parity is exact.
+    ``86`` (``TCHIBIT``).
     """
     erhs_mod = _load_erhs_module()
 
@@ -795,7 +829,10 @@ def assemble_country_food_acquired(
     *,
     country: str = "EthiopiaRHS",
 ) -> pd.DataFrame:
-    """Collapse per-wave ``food_acquired`` frames and join ``v`` exactly as ``Country`` does."""
+    """Collapse per-wave ``food_acquired`` frames and join ``v``.
+
+    Assembled by hand for the comparison; not checked against ``Country.food_acquired()``.
+    """
     fa_raw = pd.concat(wave_frames.values())
     fa_coll = fa_raw.groupby(level=fa_raw.index.names, dropna=False)[
         ["Quantity", "Expenditure"]
@@ -922,10 +959,10 @@ def _read_dta_variable_labels(path: Path) -> dict[str, str]:
 
 
 def audit_erhs_1994_unit_scheme() -> dict[str, Any]:
-    """Run the full read-only GH #1061 audit against held L1 EthiopiaRHS files.
+    """Run the GH #1061 audit against the held EthiopiaRHS files.
 
-    Never mutates repo config or L2 cache hashes, never touches 1999/2004/2009
-    waves, and never emits household IDs.
+    Edits no config and reads no 1999/2004/2009 table.  The wave calls build and cache
+    ``food_acquired`` and ``sample`` as any read does.
     """
     from lsms_library import Country
 
@@ -1001,15 +1038,16 @@ def audit_erhs_1994_unit_scheme() -> dict[str, Any]:
         harmonize_unit_map=base_unit_map,
     )
 
-    # 2. 1994b & 1995 unified-scheme forensics
+    # 2. 1994b and 1995 codes against 1997
     audit_1994b_1995 = audit_1994b_1995_unified_scheme(
         deduped_by_wave, sps_map=sps_1234["mapping"]
     )
     audit_1994b_1995["q36_2b_variable_labels"] = q36_2b_var_labels
     audit_1994b_1995["secondary_unit_counts_ge_31"] = secondary_unit_counts
-    audit_1994b_1995["raw_dataverse_archive_present"] = (erhs_dir / "_dataverse_archive").exists()
+    # A directory only: this does not say that the Part-3 modules are in it.
+    audit_1994b_1995["raw_dataverse_archive_dir_exists"] = (erhs_dir / "_dataverse_archive").exists()
 
-    # 3. Counterfactual downstream simulation across the 5 food waves
+    # 3. Sensitivity of the derived tables across the 5 food waves
     erhs_c = Country("EthiopiaRHS", preload_panel_ids=False)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -1017,7 +1055,7 @@ def audit_erhs_1994_unit_scheme() -> dict[str, Any]:
         wave_sm = {w: erhs_c[w].sample() for w in FOOD_WAVES}
     sample_v = pd.concat(wave_sm.values())
 
-    # Verify exact baseline parity of raw 1994a rebuild
+    # The rebuild from raw against the wave's own build, both put through the same assembly
     rebuilt_base_94a = build_1994a_wave_from_raw(
         raw_frames["1994a"], unit_map=base_unit_map, food_map=food_maps["1994a"]
     )
