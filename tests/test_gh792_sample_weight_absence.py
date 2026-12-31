@@ -52,7 +52,7 @@ def test_ghanasps_sampling_records_document_weight_absence():
     assert "ppweight3" in note_09 and "per-person" in note_09
 
     root = countries_root() / "GhanaSPS"
-    baseline = yaml.safe_load((root / "2009-10/_/data_info.yml").read_text())["sample"]
+    baseline = yaml.safe_load((root / "2009-10/_/data_info.yml").read_text(encoding="utf-8"))["sample"]
     assert baseline["myvars"]["weight"] == baseline["myvars"]["panel_weight"] == "hhweight3"
 
 
@@ -66,7 +66,7 @@ def test_ghanasps_sampling_records_document_weight_absence():
 def test_ghana_followup_inventory_scope(wave, rows, source, count):
     """The historical inventory and the report about publication are distinct."""
     path = countries_root() / "GhanaSPS" / wave / "_/data_info.yml"
-    sample = yaml.safe_load(path.read_text())["sample"]
+    sample = yaml.safe_load(path.read_text(encoding="utf-8"))["sample"]
     assert Path(sample["file"]).name == source
     assert {"weight", "panel_weight"}.isdisjoint(sample["myvars"])
     note = S.sampling_records("GhanaSPS")[wave].served_strata["note"]
@@ -154,7 +154,7 @@ def test_tajikistan_config_comments_and_yaml_structure():
         ("2007", "weights.dta", "weight"),
         ("2009", "weights2009.dta", "Weight"),
     ):
-        sample = yaml.safe_load((root / wave / "_/data_info.yml").read_text())["sample"]
+        sample = yaml.safe_load((root / wave / "_/data_info.yml").read_text(encoding="utf-8"))["sample"]
         weights = sample["df_weights"]
         assert Path(weights["file"]).name == filename
         assert weights["myvars"]["weight"] == variable
@@ -164,7 +164,7 @@ def test_tajikistan_config_comments_and_yaml_structure():
 def synthetic_sample(tmp_path, monkeypatch):
     """Use the shipped sample schema with only two invented, private CSVs."""
     source = countries_root() / "Tajikistan/_"
-    scheme = yaml.safe_load((source / "data_scheme.yml").read_text())["Data Scheme"]
+    scheme = yaml.safe_load((source / "data_scheme.yml").read_text(encoding="utf-8"))["Data Scheme"]
     conf = tmp_path / "countries"
     own = conf / "Tajikistan"
     (own / "_").mkdir(parents=True)
@@ -173,19 +173,19 @@ def synthetic_sample(tmp_path, monkeypatch):
         "Waves": ["1999", "2007"],
         "Data Scheme": {"sample": scheme["sample"]},
     }
-    (own / "_/data_scheme.yml").write_text(yaml.safe_dump(config, sort_keys=False))
+    (own / "_/data_scheme.yml").write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
     for wave in config["Waves"]:
         (own / wave / "_").mkdir(parents=True)
         csv = tmp_path / f"{wave}.csv"
         variables = {"v": "ea", "Rural": "rur"}
         if wave == "1999":
-            csv.write_text("hh,ea,rur\nalpha,lime,Urban\nbeta,plum,Rural\n")
+            csv.write_text("hh,ea,rur\nalpha,lime,Urban\nbeta,plum,Rural\n", encoding="utf-8")
         else:
-            csv.write_text("hh,ea,rur,wgt,st\nmu,lilac,Rural,2.0,green\nnu,pear,Urban,6.0,orange\n")
+            csv.write_text("hh,ea,rur,wgt,st\nmu,lilac,Rural,2.0,green\nnu,pear,Urban,6.0,orange\n", encoding="utf-8")
             variables.update(weight="wgt", strata="st")
         sample = {"file": str(csv), "idxvars": {"i": "hh"}, "myvars": variables}
         (own / wave / "_/data_info.yml").write_text(
-            yaml.safe_dump({"Wave": wave, "sample": sample}, sort_keys=False)
+            yaml.safe_dump({"Wave": wave, "sample": sample}, sort_keys=False), encoding="utf-8"
         )
 
     monkeypatch.setenv("LSMS_COUNTRIES_ROOT", str(conf))
@@ -219,9 +219,9 @@ def test_metadata_files_move_zero_cache_hashes_and_refuse_optional_column(synthe
     assert {w: c[w]._input_hash("sample") for w in c.waves} == before_waves
 
     path = config / "absent_columns.yml"
-    invalid = yaml.safe_load(path.read_text())
+    invalid = yaml.safe_load(path.read_text(encoding="utf-8"))
     invalid["absent_columns"][0]["columns"].append("panel_weight")
-    path.write_text(yaml.safe_dump(invalid))
+    path.write_text(yaml.safe_dump(invalid), encoding="utf-8")
     A._load_records.cache_clear()
     with pytest.raises(A.AbsentColumnConfigError, match="panel_weight"):
         A.check_against_scheme(
