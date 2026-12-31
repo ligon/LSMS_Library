@@ -101,6 +101,16 @@ recorded and marks the source in `u_source`. The crosswalk still has
 to identify the package. Harvest quantities and survey kilogram totals
 stay out of the fit.
 
+Keep `Sale_gate` and `Sale_coverage` on Malawi crop sales. Only a
+`yes` response, `complete` coverage and two positive amounts support
+training or a validation ratio. The same rule applies when another
+provider supplies either diagnostic anywhere in its crop frame, even on
+an unsold harvest or an incomplete key. Empty columns inherited from
+another country in a pooled table leave an unrelated provider unchanged.
+Neither `eligible` nor `validate_non_donors` replaces the evidence.
+Rebuild older Malawi frames before fitting. Keep the country label
+consistent with the source when passing `country=`.
+
 Pass a common country and currency as for purchases, or supply them in
 each source. If food uses a currency Series, include `currency` in the
 sale data.
@@ -258,6 +268,15 @@ that cannot be recognized from these fields.
 Use separate roles for harvests, sales and input purchases. Their native
 keys, forms and units may differ. Each call to `measurements` returns a
 single role without allocating one sale to multiple plots.
+
+For `("crop_production", "sale")` the reader checks the sale evidence
+above across all supplied waves before selecting the requested reports.
+The declared count and bill must agree with `Quantity_sold` and
+`Value_sold` when those columns are present. Without support, an external
+or held-out sale keeps the supplier's `evaluation` and original amounts,
+with `check_status="unknown"` and no `check_ratio`. This applies to saved
+reports too. A read cannot correct an estimate fitted on earlier evidence.
+Refit those catalogues to exclude unsupported sales from training.
 
 The food views use `("food_acquired", "acquisition")`, the original
 `Quantity` and the native index including `i, j, u, s`. A supplied mapping

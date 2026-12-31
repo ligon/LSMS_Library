@@ -1985,7 +1985,9 @@ def audit_survey_kg_prices(df: Any, *, country: str,
     """
     if str(table) != "crop_production":
         return []
-    factors = survey_kg_price_factors(df)
+    from ._sale_evidence import sale_audit_frame
+
+    factors = survey_kg_price_factors(sale_audit_frame(df, country))
     if factors is None:
         return []
     flagged = factors["kg_price_flag"].notna().to_numpy(dtype=bool)
@@ -2175,7 +2177,9 @@ def audit_reported_kg_factor_prices(df: Any, *, country: str,
     """
     if str(table) != "crop_production":
         return []
-    factors = reported_kg_factor_price_factors(df)
+    from ._sale_evidence import sale_audit_frame
+
+    factors = reported_kg_factor_price_factors(sale_audit_frame(df, country))
     if factors is None:
         return []
     flagged = factors["kg_price_flag"].notna().to_numpy(dtype=bool)

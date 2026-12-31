@@ -205,6 +205,109 @@ def test_empty_union_columns_do_not_change_an_unrelated_fit_id(joint):
             == _fit(empty, joint, country="Plain").fit_id)
 
 
+@pytest.mark.parametrize("joint", [False, True])
+@pytest.mark.parametrize("incomplete", [False, True])
+@pytest.mark.parametrize("override", [False, True])
+@pytest.mark.parametrize("validate", [False, True])
+def test_the_only_marker_can_be_outside_the_sale_report(joint, incomplete, override, validate):
+    unmarked = _crop(_line("train"), _line("check")).drop(columns=FLAGS)
+    if incomplete:
+        witness = _crop(_line("no key")).reset_index()
+        witness["v"] = pd.NA
+        witness = witness.set_index(unmarked.index.names)
+    else:
+        witness = _crop(_line("no sale", 0., 0., "no", "blank"))
+    sparse = pd.concat([unmarked, witness])
+    pooled = pd.concat({"Sparse": sparse, "Plain": unmarked}, names=["country"])
+    report = _report(_fit(pooled, joint, held=["check"], override=override, validate=validate))
+    assert set(FLAGS) <= set(report)
+    unseen = report.xs("Sparse", level="country")
+    assert len(unseen) == 2 and unseen.evaluation.eq("unknown").all()
+    assert unseen.check_ratio.isna().all()
+    other = report.xs("Plain", level="country")
+    assert other.evaluation.tolist() == ["in_fit", "held_out"]
+    assert other.check_ratio.notna().tolist() == [False, True]
+
+
+@pytest.mark.parametrize("joint", [False, True])
+@pytest.mark.parametrize("source", ["column", "attribute"])
+def test_callers_cannot_hide_malawi_behind_a_country_argument(joint, source):
+    crop = _crop(_line("train"), _line("check")).drop(columns=FLAGS)
+    if source == "column":
+        crop["country"] = "MWI"
+    else:
+        crop.attrs["country"] = "MW"
+    with pytest.raises(ValueError, match="consistent country"):
+        _fit(crop, joint, held=["check"], country="Plain", override=True, validate=True)
+    same = _report(_fit(crop, joint, held=["check"], country="Malawi"))
+    assert same.evaluation.eq("unknown").all() and same.check_ratio.isna().all()
+
+
+def _supplier(rows, quantity, value, state):
+    """Supply a quoted price and independent bills without either fit adapter."""
+    terms = dict(period="T", market="A", good="grain", form="dry", stage="producer",
+                 unit="kg", currency="XTS")
+    cells = rows.index.to_frame(index=False)[["country", "t"]].drop_duplicates()
+    keys = [dict(**c, **terms) for c in cells.to_dict("records")]
+    prices = pd.DataFrame([dict(**key, lot=1, price=625., price_status="quoted",
+                                price_se_log=None, price_n=1, price_places=("A",),
+                                price_periods=("T",)) for key in keys])
+    conversions = pd.DataFrame([dict(
+        **key, u="kg", factor=1., factor_status="exact", factor_se_log=0.,
+        factor_n=None, factor_places=(), factor_periods=(), price_equivalent=None,
+        equivalent_se_log=None, price_equivalent_cov_log=None, native_price=625.,
+        native_status="quoted", native_price_se_log=None, native_n=1,
+        native_places=("A",), native_periods=("T",)) for key in keys])
+    manifest = dict(method="quotes", version="1", evidence_id="test", options={},
+                    domain={"terms": "test"}, lot_rule="constant", native_rule="constant",
+                    uncertainty="unavailable", validation="independent")
+    targets = pd.DataFrame(dict(**terms, lot=1, u="kg", evaluation=state,
+                                group=[f"group-{n}" for n in range(len(rows))]), index=rows.index)
+    view = dict(rows=rows, targets=targets, quantity=quantity, value=value, source_id="test")
+    return Metrology.from_tables(manifest, prices=prices, conversions=conversions,
+                                 reports={("crop_production", "sale"): view})
+
+
+@pytest.mark.parametrize("state", ["external", "held_out"])
+@pytest.mark.parametrize("names", ["native", "aliases", "conflict"])
+def test_supplied_sale_checks_observe_coverage_even_after_reopening(state, names, tmp_path):
+    quantity, value = "Quantity_sold", "Value_sold"
+    marked = _crop(_line("eligible"), _line("no", gate="no"), _line("mixed", gate="mixed"),
+                   _line("unknown", gate="unknown"), _line("partial", coverage="partial"),
+                   _line("disjoint", coverage="disjoint"),
+                   _line("missing", gate=pd.NA, coverage=pd.NA))
+    legacy = marked.iloc[:1].drop(columns=FLAGS)
+    rows = pd.concat({"Malawi": marked, "mWi": legacy, "MW": legacy, "Plain": legacy},
+                     names=["country"])
+    if names == "aliases":
+        rows = rows.rename(columns={quantity: "count", value: "bill"})
+        quantity, value = "count", "bill"
+    elif names == "conflict":
+        rows["bill"] = rows[value] * 2
+        value = "bill"
+    fit = _supplier(rows, quantity, value, state)
+    report = _report(fit)
+    expected = [names != "conflict"] + [False] * 8 + [True]
+    assert report.check_ratio.notna().tolist() == expected
+    assert report.check_status.tolist() == ["compared" if ok else "unknown" for ok in expected]
+    assert report.evaluation.eq(state).all()
+    assert report.native_value.eq(rows[value]).all()
+    assert report.native_quantity.eq(rows[quantity]).all()
+    path = tmp_path / "model"
+    fit.save(path)
+    pd.testing.assert_frame_equal(report, _report(Metrology.open(path, expected_id=fit.fit_id)))
+
+
+def test_querying_one_wave_keeps_supplier_evidence_from_the_rest():
+    marked = _crop(_line("complete"))
+    thin = marked.drop(columns=FLAGS).reset_index().assign(t="other").set_index(marked.index.names)
+    rows = pd.concat({"Sparse": pd.concat([marked, thin]), "Plain": thin}, names=["country"])
+    fit = _supplier(rows, "Quantity_sold", "Value_sold", "external")
+    direct = fit.measurements("crop_production", role="sale", waves=["other"])
+    assert direct.check_ratio.notna().tolist() == [False, True]
+    pd.testing.assert_frame_equal(direct, _report(fit).xs("other", level="t", drop_level=False))
+
+
 def _market():
     # Exactly enough on both sides to price a basket at 500 / 200 = 2.5 kg.
     kg = [_line(f"kg{k}", 1., 200.) for k in range(5)]
@@ -215,6 +318,34 @@ def _market():
 
 def _target(frame):
     return frame.xs("target", level="i").iloc[0]
+
+
+@pytest.mark.parametrize("screen", [audit.audit_survey_kg_prices,
+                                    audit.audit_reported_kg_factor_prices])
+def test_explicit_audit_country_requires_coverage_even_without_frame_metadata(screen):
+    marked = _market().assign(Quantity_kg=1200., KgFactor=120.)
+    plain = marked.drop(columns=FLAGS)
+    assert screen(marked, country="Malawi")
+    assert screen(plain, country="Plain")
+    assert not screen(plain, country="MWI")
+    assert "country" not in plain.attrs
+    plain.attrs["country"] = "MW"
+    assert not screen(plain, country="Plain")
+
+
+@pytest.mark.parametrize("field", ["Quantity_sold", "Value_sold"])
+@pytest.mark.parametrize("invalid", [True, 2 + 1j, pd.Timestamp("2000-01-01"),
+                                     pd.Timedelta(days=2)])
+def test_malformed_amounts_cannot_back_a_price_with_an_explicit_kg_total(field, invalid):
+    crop = _market()
+    crop[field] = invalid
+    priced = median_price_valuation(crop, [], item_keys=("crop",), kg_qty=np.ones(len(crop)))
+    assert priced._unit_price.isna().all()
+    # Keep the remaining numeric answers in a mixed object column.
+    crop = _market().assign(Quantity_kg=1200.)
+    crop[field] = crop[field].astype(object)
+    crop.iloc[0, crop.columns.get_loc(field)] = invalid
+    assert pd.isna(_target(audit.survey_kg_price_factors(crop)).kg_price_implied)
 
 
 @pytest.mark.parametrize("donor, marker, invalid", [

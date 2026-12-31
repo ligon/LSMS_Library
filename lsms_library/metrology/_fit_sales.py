@@ -118,10 +118,13 @@ def _sale_rows(crop, country, currency):
     rows = rows.reorder_levels(order)
     if not all(label(c) for c in rows.index.get_level_values("country").unique()):
         raise ValueError("Use a country label for each report")
-    # A non-reporting provider sliced from Feature may inherit only empty
-    # Malawi columns. Keep its original snapshot and fit ID in that case.
+    # Count diagnostics on the whole provider. The only marked record may
+    # be an unsold harvest or have an incomplete key. Neither survives pos.
+    required = requires_sale_evidence(crop, country=country)[pos]
+    supported = supported_sale_prices(rows, required=required)
+    # An unrelated provider may inherit empty columns from Feature.
     extra = [c for c in SALE_DIAGNOSTICS if c in rows]
-    if extra and not requires_sale_evidence(rows).any():
+    if extra and not required.any():
         rows = rows.drop(columns=extra)
     if "currency" in order or "currency" in rows:
         raise ValueError("Pass currency as an argument, not in the frame")
@@ -133,7 +136,7 @@ def _sale_rows(crop, country, currency):
         currency = _take(_aligned(currency, crop.index, "currency"), pos)
     if not rows.index.is_unique or any((c < 0).any() for c in rows.index.codes):
         raise ValueError("Supply complete, unique sale keys")
-    return rows, currency, pos, good, country, incomplete
+    return rows, currency, pos, good, country, incomplete, supported
 
 
 def _groups(crop, country, groups):
@@ -218,7 +221,7 @@ def _forms(rows, form, crop, pos):
     return state.mask(state.eq("")).fillna(UNKNOWN_CONDITION).array
 
 
-def _provenance(rows, held, candidate, supplied, validate):
+def _provenance(rows, held, candidate, supplied, validate, *, supported):
     """The #2147 donor rule on sale values (GH #2210, as #2016 for purchases).
 
     A sale whose ``Derivation`` carries a key of a class in
@@ -247,7 +250,6 @@ def _provenance(rows, held, candidate, supplied, validate):
     """
     from ..derivations import MULTI_SEP
 
-    supported = supported_sale_prices(rows)
     candidate = candidate & supported
     held = held & supported
     every = np.ones(len(rows), dtype=bool)
@@ -308,7 +310,7 @@ def fit_sales(crop, *, unit, country, currency, market, period, form, stage,
     """Prepare the sale records, feed the solver, and save the admission decisions."""
     from . import Metrology
 
-    rows, currency, pos, good, country, incomplete = _sale_rows(crop, country, currency)
+    rows, currency, pos, good, country, incomplete, supported = _sale_rows(crop, country, currency)
     keys = rows.index.to_frame()
     if market is None:
         market = "m" if "m" in keys else "v"
@@ -342,8 +344,8 @@ def fit_sales(crop, *, unit, country, currency, market, period, form, stage,
         raise TypeError("validate_non_donors must be True or False")
     # Ruling Q-S2-1 (2026-12-22), as #2016 for purchases: eligible= governs
     # training only; validate_non_donors= governs validation.
-    untrained, unchecked, provenance = _provenance(rows, held, candidate, supplied,
-                                                   validate_non_donors)
+    untrained, unchecked, provenance = _provenance(
+        rows, held, candidate, supplied, validate_non_donors, supported=supported)
     admit = candidate & ~untrained
     if supplied is not None:
         admit &= supplied

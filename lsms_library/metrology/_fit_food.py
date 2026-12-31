@@ -460,7 +460,7 @@ def _sales(sales, mapping, *, country, currency, period, unit, custom_groups):
             raise ValueError("Supply one currency per sale")
         currency = data.currency
         data = data.drop(columns="currency")
-    rows, money, pos, _, country, incomplete = crop._sale_rows(data, country, currency)
+    rows, money, pos, _, country, incomplete, supported = crop._sale_rows(data, country, currency)
     # As in crop CD, a flag on a harvest record also holds the household
     # out. Its purchases and sales may be on entirely different rows.
     flagged = _harvest_holdouts(sales, mapping, country)
@@ -485,6 +485,7 @@ def _sales(sales, mapping, *, country, currency, period, unit, custom_groups):
     usable = reported.valid & ~reported.blocked & ~reported.conflict
     controls = _controls(mapping.index, rows, True, usable, mapping.get("eligible"),
                          None, mapping.get("group"))
+    controls["supported"] = supported
     info = dict(sales=len(rows), incomplete_keys=incomplete, without_unit=int(without_unit.sum()),
                 unit_source=crop._unit_source_counts(u_source, without_unit))
     src = _Source(rows.assign(u_source=u_source), requested, controls,
@@ -548,7 +549,8 @@ def _admission(src, held, *, sale, validate_non_donors):
     if sale:
         from ._fit_sales import _provenance as sale_provenance
         untrained, unchecked, provenance = sale_provenance(
-            src.rows, held, candidate, supplied, validate_non_donors)
+            src.rows, held, candidate, supplied, validate_non_donors,
+            supported=c.supported.to_numpy(dtype=bool))
     else:
         purchased = c.transaction.to_numpy(dtype=bool, na_value=False)
         untrained, unchecked, provenance = _provenance(
