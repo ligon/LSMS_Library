@@ -245,7 +245,8 @@ def main() -> int:
                     help="validate and report; write nothing")
     args = ap.parse_args()
 
-    rows = list(csv.DictReader(CSV.open()))
+    with CSV.open(encoding="utf-8", newline="") as _fh:
+        rows = list(csv.DictReader(_fh))
     errs = validate(rows)
     if errs:
         print(f"REFUSING to promote -- {len(errs)} contradiction(s) in {CSV}:")
@@ -260,7 +261,7 @@ def main() -> int:
             print(f"  skip {country}: no {cdir}")
             continue
         if not args.check:
-            (cdir / "recall.yml").write_text(text)
+            (cdir / "recall.yml").write_text(text, encoding="utf-8")
         written += 1
 
     verb = "would write" if args.check else "wrote"

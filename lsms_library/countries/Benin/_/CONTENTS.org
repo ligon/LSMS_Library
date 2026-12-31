@@ -2454,3 +2454,11 @@ uses =get_categorical_mapping= with the process text codec. With an ASCII
 default it raises =UnicodeDecodeError= opening the food table, before any
 quote is mapped. With a UTF-8 default the same invented quotes resolve.
 The explicit UTF-8 named read recovers all 254 pairs in either locale.
+
+* 2026-12-31 -- Food expenditure coverage in Section 7B (GH #828)
+
+In =ben_ehcvm2_qnr_men_excel_vague1.pdf=, PDF pages 37–43 correspond to
+printed pages 33–39. Questions 7B.04 and 7B.05 record quantities from own
+production and gifts or other sources. Only 7B.08 records the value of the last purchase.
+Printed page 37 is PDF page 41. These locators refer to the 2021–22
+form for fieldwork group 1 (=vague 1=).

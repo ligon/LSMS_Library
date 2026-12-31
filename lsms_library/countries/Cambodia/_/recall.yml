@@ -6,7 +6,7 @@
 #
 #   `basis` IS THE EVIDENCE RUNG, AND IT IS NOT DECORATION.
 #
-# Only 57 of the corpus's 67 stated windows are questionnaire-grade.  A
+# Only 62 of the corpus's 73 stated windows are questionnaire-grade.  A
 # `config-comment` rung means a maintainer asserted the number, not that an
 # instrument states it -- consumers are entitled to discount it, and a
 # `not-recorded` rung means nobody has looked, which is NOT the same as "no
@@ -20,5 +20,11 @@
 
 Recall:
   '2019-20':
-    basis: not-recorded
-    ask_count_basis: unknown
+    basis: questionnaire
+    ask_count_basis: declared
+    recall_days: 7
+    n_asks: 1
+    recall_verbatim: 'Did your household eat and consume foods, drinks, and tobacco as below during the last 7days?'
+    evidence: '2019-20/Documentation/cambodia_lsms_plus_questionnaire_english_public.pdf pp. 8–10, Section 05. B. Q1 (''05. B. FOOD, BEVERAGES AND TOBACCO CONSUMPTION DURING THE LAST 7 DAYS''; cols. 3–6 = s05q03–s05q06 in 2019-20/Data/hh_sec_5.dta)'
+    notes: 'Single 7-day grid (items 01–64; B1A–B1H, including away-from-home items 57–63). One row per (HHID, item) in hh_sec_5.dta (96,768 rows across 1,512 households); s05q04 reports one total 7-day quantity apportioned by value share between s=''purchased'' (s05q05) and s=''produced'' (s05q06, own production + wages in kind + gifts + free collections).'
+    n_items_delivered: 64

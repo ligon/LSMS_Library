@@ -350,7 +350,10 @@ Some of these people may have left the household, because many surveys do not as
 a leaver's age; the report cannot tell which. The table itself is the same with and without the report.
 `LSMS_AGE_STRICT=1` turns the warning into an `UnknownAgeError`, also when the count could not run.
 
-For the reviewed EHCVM waves of Burkina Faso, Mali, and Niger,
+The review covers both EHCVM rounds in Benin, Burkina Faso,
+Côte d’Ivoire, Guinea-Bissau, Mali, Niger, Senegal and Togo.
+Togo calls its first round `2018`. The other seven use `2018-19`.
+All eight use `2021-22` for the second round. In those waves,
 `food_expenditures(basis='total')` keeps the available values and reports
 coverage only if recorded own production or gifts still lack a value after
 any requested valuation. With no remaining gap, the
