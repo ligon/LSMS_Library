@@ -1,33 +1,16 @@
-"""Opt-in read-only source-cell trace for GH #2274 non-ISA missing-code residuals.
+"""Source cells behind the three open items of GH #2274 (missing codes, non-ISA countries).
 
-Provides deterministic, non-mutating empirical per-cell traces across the three
-non-ISA items raised by GH #2274 (following the GH #1983 / #2161 missing-code
-census):
+- Guyana 1992: every ``valiNN`` cell of ``DRBLS.dta`` equal to 999, 9,999, 99,999 or
+  999,999, whether an ``assets`` value of that size is one cell or a sum, and the other
+  values of the same item.
+- Panama 2008: the source of every ``food_acquired`` row with ``Quantity == 999``, and the
+  effect of mapping both ``s11a11c`` and ``s11a11d`` to ``s='other'``.
+- South Africa 1993: the ``dura_n <= 0`` cells of ``M2_NFS4.dta``.
 
-1. **Guyana 1992** (``1992/Data/DRBLS.dta`` vs ``Country('Guyana').assets()``):
-   scans all 46 wide ``itemNN`` / ``valiNN`` / ``yriNN`` durable blocks
-   (``01..44``, including ``31``/``31a``/``31b`` sharing ``OTHER AUDIO-VISUAL``)
-   before and after the ``DRBLS.newid <-> COVERN.NEWID`` sample join, decomposes
-   aggregated ``Value`` hits at ``999`` / ``9,999`` / ``99,999`` / ``999,999``
-   into single raw cells vs multi-row or multi-block sums, and compares each hit
-   against item-specific and all-block Guyanese-dollar price peers.
-2. **Panama 2008** (``2008/Data/05alimentos.dta`` vs
-   ``Country('Panama')['2008'].grab_data('food_acquired')``): traces every
-   served ``Quantity == 999`` row back to raw purchased (``s11a6a``),
-   value-only (``s11a6c`` via ``u='Value'``), or non-purchased (``s11a10a``)
-   fields and multi-``producto`` collapses, and quantifies the
-   ``s11a11c`` + ``s11a11d`` double-``'other'`` duplication defect across all
-   16 four-flag combinations of ``s11a11a..s11a11d``.
-3. **South Africa 1993** (``1993/Data/M2_NFS4.dta`` vs
-   ``Country('South Africa').assets()``): reconciles the ``"~10 rows carry
-   dura_n<=0"`` note in ``1993/_/data_info.yml`` against the 9 negative cells
-   (``-4``, ``-3``) and 1 zero cell (``0``), verifies duplicate ``(hhid, dura_c)``
-   and ``STRATA2.dta`` join counts, and tabulates release-wide negative sentinel
-   usage across companion 1993 source files (``za94hh85_V2.pdf`` is not read).
-
-This module is strictly read-only, never imported by library builders or
-country scripts (zero ``_BUILD_TRANSFORMS`` closure coupling and zero cache-hash
-movement), and never emits real household identifiers.
+Each trace is compared with the served table key by key (:func:`match_by_key`).  How a
+value sits among its peers does not decide whether it was meant as a code; the scanned
+questionnaires were not examined.  No builder imports this module.  Ledger:
+``.coder/ledger/2274-nonisa-missing-code-residuals.md``.
 """
 from __future__ import annotations
 
@@ -131,6 +114,41 @@ def _value_counts_float_dict(series: pd.Series) -> dict[float, int]:
     return {float(k): int(v) for k, v in vc.items()}
 
 
+def match_by_key(
+    served: pd.DataFrame, expected: pd.DataFrame, value: str, keys: Sequence[str]
+) -> dict[str, int]:
+    """Compare column *value* of two frames on *keys*; a missing key matches a missing key.
+
+    ``differs`` counts common keys whose values are unequal or missing on one side only.
+    Raises ``MergeError`` if *keys* repeat in either frame.
+    """
+    sides = []
+    for frame in (served, expected):
+        flat = frame.reset_index()
+        side = pd.DataFrame({k: flat[k].astype("string").fillna("<NA>") for k in keys})
+        side["value"] = pd.to_numeric(flat[value], errors="coerce").astype("float64")
+        sides.append(side)
+    joined = sides[0].merge(
+        sides[1], on=list(keys), how="outer", validate="one_to_one", indicator=True,
+        suffixes=("_served", "_expected"),
+    )
+    both = joined.loc[joined["_merge"].eq("both")]
+    a, b = both["value_served"].to_numpy(dtype=float), both["value_expected"].to_numpy(dtype=float)
+    return {
+        "common_keys": int(len(both)),
+        "served_only": int(joined["_merge"].eq("left_only").sum()),
+        "expected_only": int(joined["_merge"].eq("right_only").sum()),
+        "differs": int((~np.isclose(a, b, rtol=1e-9, atol=0.0, equal_nan=True)).sum()),
+    }
+
+
+def _refuse_fractional(series: pd.Series, name: str) -> None:
+    bad = series.dropna()
+    bad = bad.loc[bad % 1 != 0]
+    if len(bad):
+        raise ValueError(f"{name} holds non-integral codes: {sorted(set(bad))[:5]}")
+
+
 def trace_guyana_drbls_frame(
     drb_raw: pd.DataFrame,
     covern: pd.DataFrame,
@@ -139,9 +157,10 @@ def trace_guyana_drbls_frame(
     items: Mapping[str, str] = GUYANA_DRBLS_ITEMS,
     served_assets: pd.DataFrame | None = None,
 ) -> dict[str, object]:
-    """Trace raw ``DRBLS.dta`` cells vs native aggregated and served ``assets``.
+    """Trace raw ``DRBLS.dta`` cells to the summed ``assets`` rows.
 
-    Read-only: never mutates inputs and omits all household identifiers.
+    Every raw row is scanned, including rows with no ``newid`` or one absent from *covern*.
+    Values are as recorded for the row, not divided by the number owned.
     """
     if "newid" not in drb_raw.columns:
         raise ValueError("drb_raw missing required column 'newid'")
@@ -155,17 +174,14 @@ def trace_guyana_drbls_frame(
     cov["NEWID"] = cov["NEWID"].astype("int64")
     id_map = cov.drop_duplicates("NEWID").set_index("NEWID")[["ED", "SN", "HH"]]
 
-    drb = drb_raw.copy()
-    drb_newid_num = pd.to_numeric(drb["newid"], errors="coerce")
-    n_null_newid = int(drb_newid_num.isna().sum())
-    drb = drb.loc[drb_newid_num.notna()].copy()
-    drb["newid_int"] = drb_newid_num.loc[drb.index].astype("int64")
+    drb = drb_raw.reset_index(drop=True)
+    drb["newid_int"] = pd.to_numeric(drb["newid"], errors="coerce").astype("Int64")
     drb = drb.join(id_map, on="newid_int")
     drb["in_sample"] = drb["ED"].notna()
 
     n_raw_rows = int(len(drb_raw))
     n_in_sample = int(drb["in_sample"].sum())
-    n_dropped = int((~drb["in_sample"]).sum()) + n_null_newid
+    n_dropped = int((~drb["in_sample"]).sum())
     hh_row_counts = drb.groupby("newid_int").size().to_dict()
 
     present_blocks: list[tuple[str, str]] = [
@@ -199,7 +215,7 @@ def trace_guyana_drbls_frame(
                     if ycol in drb.columns
                     else np.nan
                 )
-                nid = int(drb.loc[idx_r, "newid_int"])
+                nid = drb.loc[idx_r, "newid_int"]
                 raw_cell_rows.append(
                     {
                         "target": int(target),
@@ -209,7 +225,7 @@ def trace_guyana_drbls_frame(
                         "item_qty": float(qty_val) if pd.notna(qty_val) else np.nan,
                         "value": float(vals.loc[idx_r]),
                         "year_acquired": float(yr_val) if pd.notna(yr_val) else np.nan,
-                        "hh_drbls_rows": int(hh_row_counts[nid]),
+                        "hh_drbls_rows": None if pd.isna(nid) else int(hh_row_counts[nid]),
                     }
                 )
         raw_target_counts[int(target)] = {
@@ -272,7 +288,8 @@ def trace_guyana_drbls_frame(
     agg = grp[["Quantity", "Value"]].sum(min_count=1)
     agg["n_detail_rows"] = grp.size()
     agg["n_nonnull_val"] = grp["Value"].count()
-    agg["n_distinct_blocks"] = grp["block"].nunique()
+    valued = owned.loc[owned["Value"].notna()].groupby(["_hh_key", "j"], observed=True)
+    agg["n_distinct_blocks"] = valued["block"].nunique().reindex(agg.index, fill_value=0)
 
     check_values = sorted(set(int(v) for v in targets) | set(GUYANA_NEIGHBOR_CHECKPOINTS))
     agg_decomposition: dict[int, dict[str, int]] = {}
@@ -299,12 +316,12 @@ def trace_guyana_drbls_frame(
             hit_keys = agg.index[m]
             for hh_key, j_name in hit_keys:
                 sub = owned.loc[(owned["_hh_key"] == hh_key) & (owned["j"] == j_name)]
-                blocks_tuple = tuple(sorted(set(sub["block"].astype(str))))
+                blocks_tuple = tuple(sorted(set(sub.loc[sub["Value"].notna(), "block"].astype(str))))
                 vals_tuple = tuple(float(x) for x in sub["Value"].dropna().tolist())
                 qtys_tuple = tuple(float(x) for x in sub["Quantity"].dropna().tolist())
                 yrs_tuple = tuple(float(x) for x in sub["Year"].dropna().tolist())
-                if len(vals_tuple) == 1 and len(sub) == 1:
-                    prov = "single_cell"
+                if len(vals_tuple) == 1:
+                    prov = "single_cell" if len(sub) == 1 else "one_value_among_rows"
                 elif len(blocks_tuple) > 1:
                     prov = "multi_block_sum"
                 else:
@@ -340,67 +357,34 @@ def trace_guyana_drbls_frame(
         ],
     )
 
-    # 3. Item-specific peer distributions for every block with an in-sample target hit.
-    peer_summaries: dict[str, dict[str, object]] = {}
-    hit_blocks = (
-        sorted(set(raw_hits_df.loc[raw_hits_df["in_sample"], "block"].astype(str)))
-        if not raw_hits_df.empty
-        else []
-    )
-    for suf in hit_blocks:
-        item_name = str(items[suf])
-        blk_owned = owned.loc[owned["block"] == suf]
-        pos = blk_owned.loc[blk_owned["Value"].notna() & (blk_owned["Value"] > 0.0), "Value"]
-        hit_targets_for_blk = sorted(
-            set(
-                raw_hits_df.loc[
-                    (raw_hits_df["block"] == suf) & raw_hits_df["in_sample"], "target"
-                ].astype(int)
-            )
-        )
-        t_ref = hit_targets_for_blk[0]
-        hit_years = sorted(
-            set(
-                float(y)
-                for y in raw_hits_df.loc[
-                    (raw_hits_df["block"] == suf) & raw_hits_df["in_sample"], "year_acquired"
-                ].dropna()
-            )
-        )
-        same_year_stats: dict[str, object] = {}
-        if hit_years:
-            yr0 = hit_years[0]
-            yr_pos = blk_owned.loc[
-                (blk_owned["Year"] == yr0) & blk_owned["Value"].notna() & (blk_owned["Value"] > 0.0),
-                "Value",
-            ]
-            same_year_stats = {
-                "year": float(yr0),
-                "n_pos": int(len(yr_pos)),
-                "p50": float(yr_pos.median()) if len(yr_pos) else np.nan,
-                "p75": float(yr_pos.quantile(0.75)) if len(yr_pos) else np.nan,
-                "max": float(yr_pos.max()) if len(yr_pos) else np.nan,
-                "n_ge_target": int((yr_pos >= float(t_ref)).sum()),
-                "share_ge_target": float((yr_pos >= float(t_ref)).mean()) if len(yr_pos) else np.nan,
+    # 3. The other positive values of the same block, for every in-sample hit.  Cells equal
+    #    to the target are left out, so a hit is not its own peer.
+    peer_summaries: dict[tuple[str, int], dict[str, object]] = {}
+    in_hits = raw_hits_df.loc[raw_hits_df["in_sample"].astype(bool)]
+    for (suf, target), hits in in_hits.groupby(["block", "target"]):
+        blk = owned.loc[(owned["block"] == suf) & (owned["Value"] > 0.0) & (owned["Value"] != target)]
+        years = sorted(set(hits["year_acquired"].dropna()))
+
+        def describe(values: pd.Series) -> dict[str, object]:
+            n = len(values)
+            return {
+                "n_pos": int(n),
+                **{f"p{q}": float(values.quantile(q / 100)) if n else np.nan for q in (10, 25, 50, 75, 90)},
+                "max": float(values.max()) if n else np.nan,
+                "n_gt_target": int((values > target).sum()),
+                "share_gt_target": float((values > target).mean()) if n else np.nan,
             }
-        peer_summaries[suf] = {
-            "block": suf,
-            "item_name": item_name,
-            "target": int(t_ref),
-            "n_pos": int(len(pos)),
-            "min": float(pos.min()) if len(pos) else np.nan,
-            "p10": float(pos.quantile(0.10)) if len(pos) else np.nan,
-            "p25": float(pos.quantile(0.25)) if len(pos) else np.nan,
-            "p50": float(pos.median()) if len(pos) else np.nan,
-            "p75": float(pos.quantile(0.75)) if len(pos) else np.nan,
-            "p90": float(pos.quantile(0.90)) if len(pos) else np.nan,
-            "max": float(pos.max()) if len(pos) else np.nan,
-            "n_ge_target": int((pos >= float(t_ref)).sum()),
-            "share_ge_target": float((pos >= float(t_ref)).mean()) if len(pos) else np.nan,
+
+        pos = blk["Value"]
+        peer_summaries[(str(suf), int(target))] = {
+            "item_name": str(items[suf]),
+            **describe(pos),
             "neighborhood_around_target": _value_counts_float_dict(
-                pos.loc[pos.between(float(t_ref) * 0.8, float(t_ref) * 1.2)]
+                pos.loc[pos.between(target * 0.8, target * 1.2)]
             ),
-            "same_year_peers": same_year_stats,
+            "same_year_peers": {
+                "years": years, **describe(blk.loc[blk["Year"].isin(years), "Value"]),
+            },
         }
 
     # 4. All-block value continuum neighborhoods around 999 and 9,999.
@@ -417,6 +401,9 @@ def trace_guyana_drbls_frame(
             "n_rows": int(len(served_assets)),
             "value_na_count": int(sv.isna().sum()),
             "checkpoint_counts": {int(v): int((sv == float(v)).sum()) for v in check_values},
+            "value_vs_native": match_by_key(
+                served_assets, agg.rename_axis(["i", "j"]), "Value", ("i", "j")
+            ),
         }
 
     return {
@@ -440,7 +427,7 @@ def trace_guyana_drbls_frame(
 
 
 def audit_guyana_1992_drbls_from_source() -> dict[str, object]:
-    """Run the full Item 1 empirical trace against held Guyana 1992 L1 blobs."""
+    """Run the Guyana 1992 trace on the held files."""
     croot = countries_root()
     drb_raw = local_tools.get_dataframe(
         str(croot / "Guyana" / "1992" / "Data" / "DRBLS.dta"),
@@ -503,8 +490,10 @@ def trace_panama_2008_food_frame(
 ) -> dict[str, object]:
     """Trace Panama 2008 ``Quantity == 999`` provenance and ``s11a11c``/``s11a11d`` overlap.
 
-    Replicates ``Panama/2008/_/food_acquired.py`` without mutating ``raw_num``
-    and without emitting any household identifiers.
+    ``loop`` below repeats ``Panama/2008/_/food_acquired.py``, which writes one row per
+    flag set.  ``single`` differs in one respect: a source row enters each ``s`` at most
+    once, so a row with both ``s11a11c`` and ``s11a11d`` counts once in ``other``.
+    Quantities are in each row's own unit and are not added across items.
     """
     required = {
         "hogar",
@@ -523,7 +512,8 @@ def trace_panama_2008_food_frame(
     if missing:
         raise ValueError(f"raw_num missing required columns: {sorted(missing)}")
 
-    p = raw_num.loc[:, sorted(required)].copy()
+    p = raw_num.loc[:, sorted(required)].reset_index(drop=True)
+    p["src_row"] = p.index
     if prod_labels is not None:
         if len(prod_labels) != len(p):
             raise ValueError("prod_labels length must match raw_num")
@@ -556,7 +546,7 @@ def trace_panama_2008_food_frame(
 
     buy = p.loc[
         p["s11a6a"].notna() | p["s11a6c"].notna(),
-        ["_hh_key", "j", "producto", "u_bought", "s11a6a", "s11a6c"],
+        ["src_row", "_hh_key", "j", "producto", "u_bought", "s11a6a", "s11a6c"],
     ].copy()
     buy = buy.rename(columns={"u_bought": "u", "s11a6a": "Quantity", "s11a6c": "Expenditure"})
     buy["s"] = "purchased"
@@ -567,7 +557,7 @@ def trace_panama_2008_food_frame(
     for flag, s_val in PANAMA_2008_FLAG_TO_S.items():
         sub = obtained.loc[
             obtained[flag] == 1,
-            ["_hh_key", "j", "producto", "u_obtained", "s11a10a"],
+            ["src_row", "_hh_key", "j", "producto", "u_obtained", "s11a10a"],
         ].copy()
         if sub.empty:
             continue
@@ -585,7 +575,7 @@ def trace_panama_2008_food_frame(
     )
     unflagged = obtained.loc[
         ~flagset,
-        ["_hh_key", "j", "producto", "u_obtained", "s11a10a"],
+        ["src_row", "_hh_key", "j", "producto", "u_obtained", "s11a10a"],
     ].copy()
     if not unflagged.empty:
         unflagged = unflagged.rename(columns={"u_obtained": "u", "s11a10a": "Quantity"})
@@ -608,10 +598,15 @@ def trace_panama_2008_food_frame(
     out.loc[value_only, "Quantity"] = out.loc[value_only, "Expenditure"]
     out = out.loc[out["Quantity"].notna() | out["Expenditure"].notna()].copy()
 
-    g = out.groupby(["_hh_key", "j", "u", "s"], dropna=False)
-    sim = g[["Quantity", "Expenditure"]].sum(min_count=1)
-    sim["n_contributing"] = g.size()
-    sim = sim.dropna(subset=["Quantity", "Expenditure"], how="all")
+    def serve(rows: pd.DataFrame) -> pd.DataFrame:
+        g = rows.groupby(["_hh_key", "j", "u", "s"], dropna=False)
+        table = g[["Quantity", "Expenditure"]].sum(min_count=1)
+        table["n_contributing"] = g.size()
+        table["n_source_rows"] = g["src_row"].nunique()
+        return table.dropna(subset=["Quantity", "Expenditure"], how="all")
+
+    sim = serve(out)
+    single = serve(out.drop_duplicates(["src_row", "s"]))
 
     # Trace every simulated served row with Quantity == target_quantity.
     m_target = sim["Quantity"] == float(target_quantity)
@@ -634,6 +629,7 @@ def trace_panama_2008_food_frame(
 
         qty_v = float(srow["Quantity"])
         exp_v = float(srow["Expenditure"]) if pd.notna(srow["Expenditure"]) else np.nan
+        # Ratio of the sums; the builder serves the mean of the rows' own ratios.
         price_v = (exp_v / qty_v) if (pd.notna(exp_v) and qty_v > 0.0) else np.nan
 
         # Peer distribution for same (j, u, s), excluding this target row.
@@ -714,7 +710,6 @@ def trace_panama_2008_food_frame(
     obt["f_c"] = (obt["s11a11c"] == 1).astype(int)
     obt["f_d"] = (obt["s11a11d"] == 1).astype(int)
     obt["is_harm"] = obt["j"].notna().astype(int)
-    obt["qty_harm"] = obt["s11a10a"].where(obt["j"].notna(), 0.0)
 
     if not obt.empty:
         combo_df = (
@@ -722,67 +717,50 @@ def trace_panama_2008_food_frame(
             .agg(
                 raw_rows=("s11a10a", "size"),
                 harmonized_rows=("is_harm", "sum"),
-                qty_sum_raw=("s11a10a", "sum"),
-                qty_sum_harmonized=("qty_harm", "sum"),
             )
             .sort_values(["f_a", "f_b", "f_c", "f_d"])
             .reset_index(drop=True)
         )
     else:
         combo_df = pd.DataFrame(
-            columns=["f_a", "f_b", "f_c", "f_d", "raw_rows", "harmonized_rows", "qty_sum_raw", "qty_sum_harmonized"]
+            columns=["f_a", "f_b", "f_c", "f_d", "raw_rows", "harmonized_rows"]
         )
 
     both_cd_obt = obt.loc[(obt["f_c"] == 1) & (obt["f_d"] == 1)].copy()
     both_cd_harm = both_cd_obt.loc[both_cd_obt["j"].notna()].copy()
     both_cd_all_rows = p.loc[(p["s11a11c"] == 1) & (p["s11a11d"] == 1)]
 
-    # Deduplicated s='other' comparison: emit once where (c==1 | d==1) instead of twice.
-    dup_other_rows: list[dict[str, object]] = []
-    for _, rr in both_cd_harm.iterrows():
-        raw_q = float(rr["s11a10a"])
-        dup_other_rows.append(
-            {
-                "producto": int(rr["producto"]) if pd.notna(rr["producto"]) else -1,
-                "j": str(rr["j"]),
-                "u": str(rr["u_obtained"]) if pd.notna(rr["u_obtained"]) else "<NA>",
-                "raw_quantity": raw_q,
-                "served_other_quantity_loop": 2.0 * raw_q,
-                "deduplicated_other_quantity": raw_q,
-                "quantity_overcount": raw_q,
-                "also_produced": bool(rr["f_a"] == 1),
-                "also_inkind": bool(rr["f_b"] == 1),
-            }
-        )
+    # The library serves a missing ``u`` as 'Unknown', which the wave script does not write.
+    def as_served(table: pd.DataFrame) -> pd.DataFrame:
+        flat = table.reset_index().rename(columns={"_hh_key": "i"})
+        return flat.assign(u=flat["u"].astype("string").fillna("Unknown"))
+
+    # The s='other' quantity of each such row's key: per flag, once per source row, served.
+    names = ["i", "j", "u", "s"]
+    other = as_served(both_cd_harm.drop(columns="u", errors="ignore").rename(columns={"u_obtained": "u"}))
+    other["s"] = "other"
+    columns = {"loop_other_quantity": as_served(sim), "single_other_quantity": as_served(single)}
+    if served_food is not None:
+        columns["served_other_quantity"] = as_served(served_food)
+    for column, table in columns.items():
+        lookup = table[[*names, "Quantity"]].rename(columns={"Quantity": column})
+        other = other.merge(lookup, on=names, how="left", validate="many_to_one")
     dup_other_df = pd.DataFrame(
-        dup_other_rows,
-        columns=[
-            "producto",
-            "j",
-            "u",
-            "raw_quantity",
-            "served_other_quantity_loop",
-            "deduplicated_other_quantity",
-            "quantity_overcount",
-            "also_produced",
-            "also_inkind",
-        ],
+        {
+            "producto": other["producto"].astype("Int64"),
+            "j": other["j"],
+            "u": other["u"],
+            "raw_quantity": other["s11a10a"],
+            **{column: other[column] for column in columns},
+            "also_produced": other["f_a"].eq(1),
+            "also_inkind": other["f_b"].eq(1),
+        }
     )
 
-    # Classify ALL simulated served groups with n_contributing > 1.
+    # Served rows made of several emitted rows: one source row twice, or several source rows.
     multi = sim.loc[sim["n_contributing"] > 1]
-    n_multi_double_other = 0
-    n_multi_product_collapse = 0
-    for (hh_key, j_val, u_val, s_val), _srow in multi.iterrows():
-        u_cmp = out["u"].isna() if pd.isna(u_val) else (out["u"] == u_val)
-        contrib = out.loc[
-            (out["_hh_key"] == hh_key) & (out["j"] == j_val) & u_cmp & (out["s"] == s_val)
-        ]
-        fset = set(contrib["flag_src"].astype(str))
-        if s_val == "other" and {"s11a11c", "s11a11d"}.issubset(fset):
-            n_multi_double_other += 1
-        else:
-            n_multi_product_collapse += 1
+    n_multi_double_other = int((multi["n_contributing"] > multi["n_source_rows"]).sum())
+    n_multi_product_collapse = int((multi["n_source_rows"] > 1).sum())
 
     # Distinct canonical s buckets activated per obtained row (measures cross-source replication).
     distinct_s_count = (
@@ -790,14 +768,16 @@ def trace_panama_2008_food_frame(
     )
     n_cross_source_multiflag = int((distinct_s_count >= 2).sum())
 
-    # Verify against served_food if supplied.
     served_check: dict[str, object] | None = None
     if served_food is not None:
         sf_q = pd.to_numeric(served_food["Quantity"], errors="coerce")
         served_check = {
             "n_rows": int(len(served_food)),
-            "row_count_matches_simulation": bool(len(served_food) == len(sim)),
             "target_quantity_count": int((sf_q == float(target_quantity)).sum()),
+            **{
+                name: match_by_key(served_food, as_served(table), "Quantity", ("i", "j", "u", "s"))
+                for name, table in (("loop", sim), ("single", single))
+            },
         }
 
     return {
@@ -815,8 +795,6 @@ def trace_panama_2008_food_frame(
         "both_cd_all_rows": int(len(both_cd_all_rows)),
         "both_cd_obtained_rows": int(len(both_cd_obt)),
         "both_cd_harmonized_rows": int(len(both_cd_harm)),
-        "duplicated_other_intermediate_rows": int(len(both_cd_harm)),
-        "double_other_quantity_overcount": float(both_cd_harm["s11a10a"].sum()),
         "double_other_rows": dup_other_df,
         "multi_contributing_groups_total": int(len(multi)),
         "multi_contributing_double_other_groups": n_multi_double_other,
@@ -827,7 +805,7 @@ def trace_panama_2008_food_frame(
 
 
 def audit_panama_2008_alimentos_from_source() -> dict[str, object]:
-    """Run the full Item 2 empirical trace against held Panama 2008 L1 blobs."""
+    """Run the Panama 2008 trace on the held file."""
     croot = countries_root()
     alimentos_path = str(croot / "Panama" / "2008" / "Data" / "05alimentos.dta")
     pan_num = local_tools.get_dataframe(
@@ -866,9 +844,9 @@ def reconcile_south_africa_dura_n_frame(
     decoded_m2: pd.DataFrame | None = None,
     served_assets: pd.DataFrame | None = None,
 ) -> dict[str, object]:
-    """Reconcile ``M2_NFS4.dta`` ``dura_n <= 0`` rows against served ``assets``.
+    """Trace the ``dura_n <= 0`` cells of ``M2_NFS4.dta`` to the decoded read and ``assets``.
 
-    Read-only: never mutates inputs and never emits household identifiers.
+    *decoded_m2* must hold the same rows in the same order as *raw_m2*.
     """
     req = {"hhid", "dura_c", "dura_n"}
     missing = req - set(raw_m2.columns)
@@ -877,6 +855,8 @@ def reconcile_south_africa_dura_n_frame(
 
     dura_n = pd.to_numeric(raw_m2["dura_n"], errors="coerce")
     dura_c = pd.to_numeric(raw_m2["dura_c"], errors="coerce")
+    _refuse_fractional(dura_n, "dura_n")
+    _refuse_fractional(dura_c, "dura_c")
 
     dup_mask = raw_m2.duplicated(subset=["hhid", "dura_c"], keep=False)
     n_dup_rows = int(dup_mask.sum())
@@ -913,12 +893,29 @@ def reconcile_south_africa_dura_n_frame(
     else:
         by_item = pd.DataFrame(columns=["dura_n", "dura_c", "count"])
 
-    decoded_na_count: int | None = None
+    decoded_by_value: dict[int, int] | None = None
+    n_otherwise_changed: int | None = None
     if decoded_m2 is not None:
-        decoded_na_count = int(pd.to_numeric(decoded_m2["dura_n"], errors="coerce").isna().sum())
+        for key in ("hhid", "dura_c"):
+            if not np.array_equal(raw_m2[key].to_numpy(), decoded_m2[key].to_numpy()):
+                raise ValueError(f"raw_m2 and decoded_m2 differ in {key}")
+        dec = pd.to_numeric(decoded_m2["dura_n"], errors="coerce").to_numpy(dtype=float, na_value=np.nan)
+        raw = dura_n.to_numpy(dtype=float, na_value=np.nan)
+        blanked = ~np.isnan(raw) & np.isnan(dec)
+        decoded_by_value = {
+            int(k): int(v) for k, v in pd.Series(raw[blanked]).value_counts().sort_index().items()
+        }
+        n_otherwise_changed = int((~blanked & ~np.isclose(raw, dec, equal_nan=True)).sum())
 
-    served_summary: dict[str, int] | None = None
+    served_summary: dict[str, object] | None = None
     if served_assets is not None:
+        expected = pd.DataFrame(
+            {
+                "i": raw_m2["hhid"].map(local_tools.format_id),
+                "j": raw_m2["dura_c"].map(local_tools.format_id),
+                "Quantity": dura_n,
+            }
+        )
         sq = pd.to_numeric(served_assets["Quantity"], errors="coerce")
         served_summary = {
             "n_rows": int(len(served_assets)),
@@ -926,7 +923,7 @@ def reconcile_south_africa_dura_n_frame(
             "negative_count": int((sq < 0.0).sum()),
             "zero_count": int((sq == 0.0).sum()),
             "positive_count": int((sq > 0.0).sum()),
-            "rows_dropped_vs_raw": int(len(raw_m2) - len(served_assets)),
+            "quantity_vs_raw": match_by_key(served_assets, expected, "Quantity", ("i", "j")),
         }
 
     return {
@@ -940,7 +937,8 @@ def reconcile_south_africa_dura_n_frame(
         "duplicate_hhid_dura_c_rows": n_dup_rows,
         "in_strata_rows": in_strata_count,
         "missing_from_strata_rows": missing_from_strata_count,
-        "decoded_na_count": decoded_na_count,
+        "decoded_by_value": decoded_by_value,
+        "otherwise_changed_by_decode": n_otherwise_changed,
         "served_summary": served_summary,
     }
 
@@ -960,6 +958,7 @@ def summarize_negative_sentinels_by_column(
                 continue
             s = pd.to_numeric(df[col], errors="coerce")
             neg = s.loc[s < 0.0]
+            _refuse_fractional(neg, f"{filename}:{col}")
             counts = {int(k): int(v) for k, v in neg.value_counts().sort_index().items()}
             rows.append(
                 {
@@ -991,10 +990,7 @@ def summarize_negative_sentinels_by_column(
 
 
 def audit_south_africa_1993_assets_from_source() -> dict[str, object]:
-    """Run the full Item 3 reconciliation against held South Africa 1993 L1 blobs.
-
-    Does not open unheld documentation (``za94hh85_V2.pdf``).
-    """
+    """Run the South Africa 1993 trace on the held files; ``za94hh85_V2.pdf`` is not opened."""
     data_dir = countries_root() / "South Africa" / "1993" / "Data"
     raw_m2 = local_tools.get_dataframe(
         str(data_dir / "M2_NFS4.dta"), convert_categoricals=False, missing_codes=False
@@ -1019,5 +1015,4 @@ def audit_south_africa_1993_assets_from_source() -> dict[str, object]:
         raw_m2, strata=strata, decoded_m2=dec_m2, served_assets=served
     )
     rec["companion_negative_sentinels"] = summarize_negative_sentinels_by_column(frames_by_file)
-    rec["questionnaire_pdf_held"] = False
     return rec
