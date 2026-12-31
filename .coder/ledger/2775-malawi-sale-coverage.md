@@ -25,7 +25,7 @@ The paths below use `M` for `lsms_library/countries/Malawi`.
 | `derive_other_unit_sale`, `_farm_level_sales` | lines 3060, 3102 | Keep occupied harvest rows occupied, including a match with blank amounts. Check #1457 sale provenance and the sold unit. |
 | `assemble_crop_production`, `attach_sold_kg` | lines 3253, 2006 | Preserve #2457 kg and keys and #637 native coordinates. Use durable columns for diagnostics. |
 | `_crop_pieces`, `sale_basis_decisions`, `_inputs_sale_basis` | lines 3707, 3798, 4024 | Replay the same rules. Keep raw I/Q multiplicity and #1457 refusal suffixes. |
-| `_crop_2024_perennial_pieces`, `_sales` | line 3687 and `M/2024-25/_/crop_production.py` | #1724 retains only positive, gate-checked sales after removing refreshment overlap. I goes to Farm-level directly. Q uses P’s same-unit ladder. |
+| `_crop_2024_perennial_pieces`, `_sales` | line 3687 and `M/2024-25/_/crop_production.py` | #1724 retains only positive, gate-checked sales after removing refreshment overlap. I goes to Farm-level directly. Q uses P’s same-unit ladder. (Before the ruling of 31 December 2026; see the last section.) |
 | `_sale_rows`, `_provenance`, `_admission` | `metrology/_fit_sales.py`, `metrology/_fit_food.py` | Shared integration must address training and validation, including explicit overrides. See #2210 and `test_metrology_sales.py`. |
 | `_price_implied_offer`, `median_price_valuation`, `gross_crop_revenue` | `lsms_library/transformations.py` | Price evidence and recorded cash serve different purposes. See #1698. |
 | `_input_hash`, `_table_cache_hash`, `_join_v_from_sample` | `lsms_library/country.py` | Verify five crop waves and separate sample coverage including the 2004–05 cover. |
@@ -191,3 +191,24 @@ Malawi with no price donors.
 The source-backed checks no longer replace a failure with a fixed
 message. They skip only when a source file is absent, so a failed build
 is a failure.
+
+### 2024–25 explicit No answers (ruling of 31 December 2026)
+
+Reuse `_attach_sales` and `_group_sales` unchanged. Only admission moves:
+`_crop_2024_positive_sales` becomes `_crop_2024_reported_sales`, which also
+keeps gate code 2. The Q pieces already go through the ladder. For I, the
+driver splits the grouped sales: No goes to `assemble_crop_production` with
+G and the positive sales keep the #1724 Farm-level route.
+
+- The convention is narrow. The ladder joins on the unit and a No has none,
+  so only a harvest row without a unit can match. This gives 3,301 rows of
+  31,673. Stamping every harvest row of the crop would be a new rule for
+  all waves and needs a ruling.
+- Only code 2 is admitted. A blank gate and a Yes without amounts are left
+  out, so `Sale_gate` is missing there. Earlier waves serve `unknown` or
+  `yes` on the 5 such rows that would match.
+- The raw recount used `pandas.read_stata` on the released files. The served
+  count equals the raw count row by row in both modules.
+- Mutations: the new tests fail on `d885ae678` (5 of 9) and when a blank
+  counts as a No (3 of 9). The #1190 source comparison lists the renamed
+  helper.
