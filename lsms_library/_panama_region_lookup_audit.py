@@ -1,11 +1,12 @@
-"""GH #1009 pre-ruling audit: Panama geography, survey domains, and Region lookup.
+"""Panama's geography columns and candidate ``Region`` labels (GH #1009, before a ruling).
 
-Standalone, read-only diagnostic module.  It is intentionally NOT imported by
-any country/wave builder, ``country.py``, or ``transformations.py``, so adding
-or editing it enters zero ``_BUILD_TRANSFORMS`` closures, moves zero cache
-hashes, and changes zero served values.
+Reads the held household files of 1997, 2003 and 2008 and reports which geography columns
+are constant within which cluster keys, and what ``market='Region'`` would return under
+four candidate labels.  A column that is constant within ``(region, area, upm)`` shows
+that the key does not contradict it.  It does not show that the key identifies a primary
+sampling unit: two units in one place would look the same.
 
-Ledger: ``.coder/ledger/1009-panama-region-lookup.md``.
+No builder imports this module.  Ledger: ``.coder/ledger/1009-panama-region-lookup.md``.
 """
 from __future__ import annotations
 
@@ -98,8 +99,22 @@ PROVINCE_COMARCAS_POOLED_NAMES: Mapping[int, str] = {
     12: 'Comarcas Indígenas',
 }
 
-#: Exact 4-region Panamanian Planning Regions mapping observed in
-#: ``E03BASE.DTA`` ``prov -> regplan`` (1-to-1 on all 12 codes).
+#: Province codes each wave's file uses; the 1997 file has no Comarca codes.
+PROVINCE_CODES_BY_WAVE: Mapping[str, frozenset[int]] = {
+    '1997': frozenset(range(1, 10)),
+    '2003': frozenset(range(1, 13)),
+    '2008': frozenset(range(1, 13)),
+}
+
+#: ``area`` codes per wave.  3 is the indigenous area in all three; 4 is difficult access.
+AREA_CODES_BY_WAVE: Mapping[str, frozenset[int]] = {
+    '1997': frozenset({1, 2, 3, 4}),
+    '2003': frozenset({1, 2, 3}),
+    '2008': frozenset({1, 2, 3}),
+}
+
+#: Planning region of each province code, as in the 2003 file (``prov -> regplan``).
+#: Applying it to 1997 and 2008, whose files have no such column, is an assumption.
 PLANNING_REGION_FROM_PROVINCE: Mapping[int, str] = {
     1: 'Región Occidental',
     2: 'Región Central',
@@ -158,7 +173,10 @@ def check_cluster_homogeneity(
     cluster_cols: Sequence[str],
     target_cols: Sequence[str],
 ) -> pd.DataFrame:
-    """Test whether each cluster defined by *cluster_cols* maps 1-to-1 to *target_cols*.
+    """Test whether each *target_cols* column is constant within *cluster_cols*.
+
+    A functional dependency, key -> column.  It says nothing of the reverse, nor that the
+    key is a sampling unit.
 
     Does not mutate *df*.  Returns one row per column in *target_cols* with:
     ``column``, ``cluster_key``, ``n_rows``, ``n_clusters``, ``n_unique_target``,
@@ -210,8 +228,8 @@ def inventory_geography_columns(
     wave: str = '',
     upm_col: str = 'upm',
 ) -> pd.DataFrame:
-    """Build a complete column-level geography inventory including ``upm`` homogeneity."""
-    target_cols = [c for c in columns if c in df_cat.columns]
+    """One row per declared column; a declared column the file lacks raises ``KeyError``."""
+    target_cols = list(columns)
     homog = check_cluster_homogeneity(df_cat, [upm_col], target_cols).set_index('column')
     records = []
     for col in target_cols:
@@ -299,6 +317,9 @@ def assign_candidate_regions(hh_geo: pd.DataFrame) -> pd.DataFrame:
         - ``prov_comarcas_pooled``: 9 provinces + ``Comarcas Indígenas`` (9 in 1997; 10 in 2003/2008).
         - ``regplan_from_prov``: 4 Panamanian Planning Regions per ``E03BASE.regplan``.
         - ``doprov_indig``: 9 non-indigenous provinces + ``Área Indígena`` (10 in all 3 waves).
+
+    A wave, province or area code that the wave's file does not use, or a missing one,
+    raises: none of the candidates has a label for it.
     """
     required = {'t', 'i', 'prov_code', 'area_code'}
     missing = required - set(hh_geo.columns)
@@ -308,9 +329,15 @@ def assign_candidate_regions(hh_geo: pd.DataFrame) -> pd.DataFrame:
     out = hh_geo.copy()
     codes = pd.to_numeric(out['prov_code'], errors='coerce').astype('Int64')
     areas = pd.to_numeric(out['area_code'], errors='coerce').astype('Int64')
-    unknown = sorted(set(codes.dropna().astype(int)) - set(PROVINCE_CANONICAL_NAMES))
-    if unknown:
-        raise ValueError(f'Unexpected Panama province/comarca codes: {unknown}')
+    waves = out['t'].astype(str)
+    for what, values, allowed in (
+        ('province/comarca', codes, PROVINCE_CODES_BY_WAVE),
+        ('area', areas, AREA_CODES_BY_WAVE),
+    ):
+        pairs = pd.DataFrame({'t': waves, 'code': values}).drop_duplicates()
+        bad = [(t, c) for t, c in pairs.itertuples(index=False) if pd.isna(c) or c not in allowed.get(t, ())]
+        if bad:
+            raise ValueError(f'Unexpected Panama {what} codes: {bad}')
 
     out['prov_comarca'] = codes.map(PROVINCE_CANONICAL_NAMES).astype('string')
     out['prov_comarcas_pooled'] = codes.map(PROVINCE_COMARCAS_POOLED_NAMES).astype('string')
@@ -332,8 +359,8 @@ def attach_region_via_sample(
 ) -> pd.DataFrame:
     """Apply ``Country._add_market_index`` using a caller-supplied ``sample`` frame.
 
-    Exercises the exact live ``Country._add_market_index`` household-lookup path
-    on ``(i, t)`` without touching on-disk configs or mutating *df*.
+    Runs ``Country._add_market_index``'s household lookup on ``(i, t)`` with no cluster
+    fallback.  ``attrs['n_unlabelled']`` is the number of rows it left with ``m`` NA.
     """
     class _SimulatedCountry:
         name = country_name
@@ -346,11 +373,15 @@ def attach_region_via_sample(
         def _market_lookup(self, col='Region'):
             return None
 
+        n_unlabelled = 0
+
         def _report_unlabelled_markets(self, flat, unlabelled, *, column, table, cluster_grain=False):
-            return None
+            self.n_unlabelled += int(unlabelled.sum())
 
     sim = _SimulatedCountry()
-    return Country._add_market_index(sim, df, column=column, table='simulated')
+    result = Country._add_market_index(sim, df, column=column, table='simulated')
+    result.attrs['n_unlabelled'] = sim.n_unlabelled
+    return result
 
 
 def compute_regional_price_dispersion(
@@ -362,7 +393,11 @@ def compute_regional_price_dispersion(
     min_obs_per_market: int = 5,
     min_markets: int = 2,
 ) -> dict:
-    """Compute cross-market median price dispersion (CV and max/min ratio).
+    """Describe the spread of market median prices (CV and max/min ratio) over cells.
+
+    Only cells with ``min_markets`` markets of ``min_obs_per_market`` prices enter, so two
+    ways of drawing markets are measured on different cells.  Neither figure is a share of
+    price variation kept.
 
     Does not mutate *price_df*.
     """
@@ -420,7 +455,11 @@ def compute_regional_price_dispersion(
 
 
 def detect_dom1997_label_swap(e03_cat: pd.DataFrame, e03_raw: pd.DataFrame) -> dict:
-    """Detect the ``E03BASE.DTA`` ``dom1997`` code 4/5 indigenous-vs-Darién swap."""
+    """Whether ``E03BASE.DTA`` ``dom1997`` codes 4 and 5 carry each other's labels.
+
+    True when code 4 is labelled indigenous and has rows, none in an indigenous area, and
+    code 5 is labelled difficult access and has rows, all of them in one.
+    """
     tbl = pd.crosstab(e03_cat['dom1997'], e03_cat['area'])
     dom4_mask = e03_raw['dom1997'] == 4
     dom5_mask = e03_raw['dom1997'] == 5
@@ -439,6 +478,8 @@ def detect_dom1997_label_swap(e03_cat: pd.DataFrame, e03_raw: pd.DataFrame) -> d
         'code5_indigenous_area_rows': dom5_indig,
         'has_label_swap': (
             'indíg' in dom4_label.lower()
+            and 'difícil' in dom5_label.lower()
+            and dom4_mask.any()
             and dom4_indig == 0
             and dom5_indig == int(dom5_mask.sum())
             and dom5_indig > 0
@@ -530,6 +571,24 @@ def measure_current_market_fallback(country: Country | None = None) -> dict:
     return results
 
 
+def join_geography_to_sample(sample: pd.DataFrame, hh_geo: pd.DataFrame) -> pd.DataFrame:
+    """Join ``sample`` to the geography one to one on ``(t, i)``, with equal cluster ids.
+
+    Raises if a household is on one side only or if ``v`` and ``v_current`` differ.
+    """
+    flat = sample.reset_index()
+    flat['t'] = flat['t'].astype(str)
+    flat['i'] = flat['i'].astype(str)
+    joined = flat.merge(hh_geo, on=['t', 'i'], how='outer', validate='one_to_one', indicator=True)
+    one_sided = int((joined['_merge'] != 'both').sum())
+    if one_sided:
+        raise ValueError(f'{one_sided} households are in only one of sample and geography')
+    moved = int((joined['v'].astype(str) != joined['v_current']).sum())
+    if moved:
+        raise ValueError(f'{moved} households have another v in sample than in the geography')
+    return joined.drop(columns='_merge')
+
+
 def simulate_panama_market_candidates(
     hh_geo: pd.DataFrame,
     country: Country | None = None,
@@ -538,9 +597,10 @@ def simulate_panama_market_candidates(
 ) -> pd.DataFrame:
     """Simulate ``market='Region'`` across candidate schemes on Panama's served food tables.
 
-    Measures exact household coverage, food row coverage, market counts per wave,
-    zero-warning resolution through ``Country._add_market_index``, and regional
-    median price dispersion on both ``kgvalue`` and ``unitvalue`` food prices.
+    Reports household and food row coverage, markets per wave, warnings from
+    ``Country._add_market_index``, and the spread of median prices across markets on
+    ``kgvalue`` and ``unitvalue`` prices (descriptive: see
+    :func:`compute_regional_price_dispersion`).
     """
     pa = country if country is not None else Country('Panama')
     sample = pa.sample()
@@ -551,10 +611,7 @@ def simulate_panama_market_candidates(
         fp_uv = pa.food_prices(units='unitvalue')
         fq = pa.food_quantities()
 
-    s_flat = sample.reset_index()
-    s_flat['t'] = s_flat['t'].astype(str)
-    s_flat['i'] = s_flat['i'].astype(str)
-    s_merged = s_flat.merge(hh_geo, on=['t', 'i'], how='left')
+    s_merged = join_geography_to_sample(sample, hh_geo)
 
     records = []
     for cand in candidates:
@@ -570,7 +627,7 @@ def simulate_panama_market_candidates(
             fq_m = attach_region_via_sample(fq, sim_sample, column='Region')
         mf_warns = [w for w in caught if issubclass(w.category, MarketFallbackWarning)]
 
-        by_wave = hh_geo.groupby('t')[cand].nunique().to_dict()
+        by_wave = s_merged.groupby('t')[cand].nunique().to_dict()
         disp_kg = compute_regional_price_dispersion(
             fp_kg_m, price_col='Price', market_level='m', group_levels=('t', 'j'),
         )
@@ -582,13 +639,15 @@ def simulate_panama_market_candidates(
             'markets_1997': int(by_wave.get('1997', 0)),
             'markets_2003': int(by_wave.get('2003', 0)),
             'markets_2008': int(by_wave.get('2008', 0)),
-            'markets_total_unique': int(hh_geo[cand].nunique(dropna=True)),
+            'markets_total_unique': int(s_merged[cand].nunique(dropna=True)),
             'sample_rows': int(len(sim_sample)),
             'sample_null_region': int(sim_sample['Region'].isna().sum()),
             'food_expenditures_rows': int(len(fe_m)),
             'food_expenditures_null_m': int(pd.Series(fe_m.index.get_level_values('m')).isna().sum()),
             'food_prices_kg_rows': int(len(fp_kg_m)),
             'food_prices_kg_null_m': int(pd.Series(fp_kg_m.index.get_level_values('m')).isna().sum()),
+            'food_prices_uv_null_m': int(pd.Series(fp_uv_m.index.get_level_values('m')).isna().sum()),
+            'n_unlabelled': sum(f.attrs['n_unlabelled'] for f in (fe_m, fp_kg_m, fp_uv_m, fq_m)),
             'food_quantities_rows': int(len(fq_m)),
             'food_quantities_null_m': int(pd.Series(fq_m.index.get_level_values('m')).isna().sum()),
             'n_market_fallback_warnings': len(mf_warns),
@@ -605,12 +664,12 @@ def simulate_panama_market_candidates(
 
 
 def run_panama_region_lookup_audit() -> dict:
-    """Run the complete GH #1009 pre-ruling audit on held Panama data."""
+    """Run the GH #1009 audit on the held Panama files."""
     pa = Country('Panama')
     sample = pa.sample()
     loaded = load_panama_geo_sources()
 
-    # 1. Exhaustive 3-wave geography column inventory & upm homogeneity
+    # 1. Declared geography columns, and whether each is constant within upm
     inv_frames = []
     for spec in PANAMA_GEO_SOURCES:
         df_cat, df_raw = loaded[spec.key]
@@ -620,7 +679,7 @@ def run_panama_region_lookup_audit() -> dict:
         ))
     inventory = pd.concat(inv_frames, ignore_index=True)
 
-    # 2. Composite PSU (region, area, upm) vs raw upm verification
+    # 2. The same test within (region, area, upm)
     inf_c, inf_r = loaded['1997_INFORM']
     e97_c, e97_r = loaded['1997_E97BASE2']
     e03_c, e03_r = loaded['2003_E03BASE']
@@ -641,12 +700,12 @@ def run_panama_region_lookup_audit() -> dict:
         ).assign(wave='2008'),
     ], ignore_index=True)
 
-    # 3. 1997 INFORM vs E97BASE2 agreement (aggregate counts only, zero HH IDs)
+    # 3. 1997 INFORM vs E97BASE2 agreement
     m97 = inf_r[['form', 'upm', 'dominio', 'region', 'provinci', 'distrito', 'corregim', 'area']].merge(
         e97_r[['form', 'upm', 'dominio', 'region', 'provinci', 'distrito', 'corregim', 'area']],
-        on='form', how='left', suffixes=('_inf', '_base'),
+        on='form', how='left', suffixes=('_inf', '_base'), validate='one_to_one', indicator=True,
     )
-    matched = m97['upm_base'].notna()
+    matched = m97['_merge'].eq('both')
     unmatched_counts = (
         inf_c.loc[~inf_r['form'].isin(e97_r['form']), ['provinci', 'dominio', 'region', 'area']]
         .value_counts()
@@ -705,7 +764,30 @@ def run_panama_region_lookup_audit() -> dict:
         },
     }
 
+    # 6. The files' own names for the codes the candidate tables label
+    def names(codes, labels):
+        pairs = pd.DataFrame({'code': codes, 'label': labels.astype(str)}).drop_duplicates()
+        if pairs['code'].duplicated().any():
+            raise ValueError('a code has two labels')
+        return {int(c): x.strip() for c, x in pairs.sort_values('code').itertuples(index=False)}
+
+    native_labels = {
+        '1997': names(inf_r['provinci'], inf_c['provinci']),
+        '2003': names(e03_r['prov'], e03_c['prov']),
+        '2008': names(h08_r['prov'], h08_c['prov']),
+        '2003_regplan': names(e03_r['prov'], e03_c['regplan']),
+    }
+    geo_2003 = hh_geo[hh_geo['t'] == '2003']
+    native_2003 = {
+        cand: pd.DataFrame({
+            'candidate': geo_2003[cand].to_numpy(), 'native': e03_c[col].astype(str).to_numpy(),
+        }).drop_duplicates()
+        for cand, col in (('prov_comarcas_pooled', 'rprov'), ('doprov_indig', 'doprov20'))
+    }
+
     return {
+        'native_labels': native_labels,
+        'native_2003': native_2003,
         'sample_summary': sample_summary,
         'inventory': inventory,
         'composite_psu': composite_psu,
