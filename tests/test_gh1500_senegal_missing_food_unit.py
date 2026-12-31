@@ -363,7 +363,7 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # block restores the prior digest. Both waves' food rows are unchanged.
         # #2747 changes only crop_production. The food block is byte-identical.
         # Re-pinned 2026-12-31 (GH #2774): the plot_labor comment only.
-        '_/data_scheme.yml': '88f8d4141dd5e4d053b9d188c0a300ccec869116169e0610eea2a67dd1b4d712',
+        '_/data_scheme.yml': '47de87ec4c4347a3c226b827f9c090432b44079d2785c9d85c9f0221e6494869',
         # Re-pinned 2026-12-18 (issue 2163): one u cell, `129. paquet (250 g)` now serves
         # `Paquet` (was `Paquet (250 g)`); no key and no Unknown row changed.
         '_/categorical_mapping.org': '6f4f1773a769606bf3263dc4dd3118df7fccd69438e0038381a52c579f069261',

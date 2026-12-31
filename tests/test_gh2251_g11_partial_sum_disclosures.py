@@ -640,15 +640,16 @@ def test_senegal_held_data_7_reduction_sizing(held_sizing):
     assert npp['by_wave']['2021-22']['plots_partial'] == 394
     assert npp['by_wave']['2021-22']['plots_none'] == 1128
 
-    # 4. total_labor_days: the omitted lines have pay and no days
+    # 4. total_labor_days: three omitted lines have pay and no days; the fourth is
+    # the family total that is missing with its answer of 9,999
     tld = sen['total_labor_days']['record']
     assert sen['total_labor_days']['served_rows'] == tld['households_served'] == 5472
     assert _waves(tld, 'households_total', 'households_complete',
                   'households_partial', 'households_none') == {
-        '2018-19': (2854, 2852, 1, 1), '2021-22': (2619, 2618, 1, 0)}
+        '2018-19': (2854, 2852, 1, 1), '2021-22': (2619, 2617, 2, 0)}
     assert _waves(tld, 'lines_omitted') == {
         '2018-19': ({'missing_person_days': 2},),
-        '2021-22': ({'missing_person_days': 1},)}
+        '2021-22': ({'missing_person_days': 2},)}
 
     # 5. farm_size (2018-19 & 2021-22)
     fs = sen['farm_size']['record']

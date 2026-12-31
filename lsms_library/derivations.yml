@@ -625,7 +625,8 @@
     Since 2026-12-24 (GH #2142) also: the family rows of the other EHCVM
     countries (Benin and Togo in both waves, Cote d'Ivoire, Guinea-Bissau,
     Senegal, whose 2021-22 rows are served since 2026-12-31, GH #2774),
-    built as Mali's are; Nigeria 2018-19's family rows
+    built as Mali's are, except one Senegal plot whose total is missing
+    (Senegal::plot_labor::family-days-9999-missing); Nigeria 2018-19's family rows
     (sa2aq1b, one row per member, a plot with one member included) and its
     2010-11 to 2015-16 exchange rows (days of men, women and children); and
     Malawi's hired and exchange rows (days of men, women and children, by

@@ -17,7 +17,7 @@ both waves, under the shared key (this replaced a same-day ruling for totals).
 | `ehcvm_labor_inputs`, `plot_labor_inputs` | `lsms_library/labor_days.py` | Reuse for both waves |
 | `workers_times_days` | `lsms_library/labor_days.py` | Reuse unchanged |
 | `::plot_labor::member-day-sum`, `::plot_labor::workers-times-days` | `lsms_library/derivations.yml` | Reuse for family and hired rows; Senegal stays in both `countries` lists |
-| tier-B decisions, `collect_masks` | `lsms_library/missing_codes.py` | Reuse for the 9,999 pay answers |
+| tier-B decisions, `collect_masks` | `lsms_library/missing_codes.py` | Reuse for the 9,999 answers |
 
 ## §3 Definitions and conventions in force
 
@@ -31,27 +31,22 @@ both waves, under the shared key (this replaced a same-day ruling for totals).
 ## §4 Invariants and assumptions
 
 - 2018-19: every served row, value and key unchanged (7,420 family, 3,027 hired).
-- 2021-22: 5,875 family and 2,086 hired rows; pay 79,399,615 francs, 79,749,580
-  with the 9,999 answers. Hired days 156,305 on 2,085 plots.
+- 2021-22: 5,875 family and 2,086 hired rows; family days
+  1,060,416; pay 79,149,615 francs. Hired days 156,305 on 2,085 plots.
 - The builder refuses a file whose non-family grid is not 3 phases x 4
   categories x (a, b, c), or whose plot key is blank or repeated.
 
 ## §5 Reuse decision
 
-New: `senegal.plot_labor_for_wave`, one construction for both waves, and `Senegal::plot_labor::pay-9999-missing`.
+New: `senegal.plot_labor_for_wave`, one construction for both waves, and
+`Senegal::plot_labor::pay-9999-missing` and `::family-days-9999-missing`.
 
-## §6 Open questions for the maintainer
+## §6 Decided during review
 
-Both are undecided, and each is a separate change.
+Maintainer, 2026-12-31: the 2021-22 family answer of 9,999 days (70006, plot 1_3)
+is missing, and a total with a missing part is missing, for those family days and
+for the four plots with a 9,999 beside other pay. The rows and their other values
+stay, under `family-days-9999-missing` and `pay-9999-missing`.
 
-1. A family answer of 9,999 days in 2021-22 (70006, plot 1_3) is served as
-   recorded. To treat it as missing: one decision for `s16aq37b_1` in
-   `missing_codes.yml`, and a key for the row. `PersonDays` is then NA, or 60 from
-   the other answers.
-2. Four plots have a 9,999 pay answer beside recorded pay and serve the sum of
-   the rest. #2161 serves no total for a harvest with a missing part. To serve
-   NA: mask `Wage` on `pay_missing` in `plot_labor_for_wave`, mask the same rows
-   in `derive_pay_without_9999`, and reword the registry rule.
-
-Not a question put to the maintainer: one 2021-22 answer of 356 boys for 28 days
-is 9,968 of the hired days, probably a typing error, and is served as recorded.
+One 2021-22 answer of 356 boys for 28 days is 9,968 of the hired days, probably a
+typing error. It has no ruling and is served as recorded.

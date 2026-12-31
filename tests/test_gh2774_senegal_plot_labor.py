@@ -1,8 +1,9 @@
 """Senegal plot_labor in both EHCVM waves (GH #2774).
 
 Pay of 16A.39 / 41 / 43 is a total for the worker category and is summed once;
-an answer of exactly 9,999 in 2021-22 is missing.  Hired days are workers times
-days in both waves (maintainer rulings of 2026-12-31).
+an answer of exactly 9,999 in 2021-22, of pay or of family days, is missing, and
+so is the total it belongs to.  Hired days are workers times days in both waves
+(maintainer rulings of 2026-12-31).
 """
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ W18, W21 = "2018-19", "2021-22"
 MDS = "::plot_labor::member-day-sum"
 WTD = "::plot_labor::workers-times-days"
 PAY = "Senegal::plot_labor::pay-9999-missing"
+DAYS = "Senegal::plot_labor::family-days-9999-missing"
 LEVELS = ["t", "i", "plot_id", "source"]
 NAN = np.nan
 HIRED = {x: [f"s16aq{q}{x}_{k}" for q in (39, 41, 43) for k in (1, 2, 3, 4)] for x in "abc"}
@@ -103,8 +105,18 @@ def test_a_missing_pay_answer_marks_the_hired_row_only(sen):
     both = D.union_keys([WTD, PAY])
     assert got == {("1_1", "family"): (1.0, None, MDS),
                    ("1_1", "hired"): (2.0, None, both),
-                   ("1_2", "hired"): (2.0, 50.0, both),
+                   ("1_2", "hired"): (2.0, None, both),       # not 50, the known part
                    ("1_3", "hired"): (2.0, 9.0, WTD)}
+
+
+def test_a_missing_family_answer_leaves_no_partial_total(sen):
+    work = {"s16aq39a_1": 1, "s16aq39b_1": 2, "s16aq39c_1": 5}
+    df = _form([{"s16aq33b_1": 60, **work}, {}, {"s16aq33b_1": 60}])
+    got = _rows(sen.plot_labor_for_wave(W21, df, days_missing=pd.Series([True, True, False])))
+    assert got == {("1_1", "family"): (None, None, DAYS),       # not 60, the known part
+                   ("1_1", "hired"): (2.0, 5.0, WTD),
+                   ("1_2", "family"): (None, None, DAYS),
+                   ("1_3", "family"): (60.0, None, MDS)}
 
 
 def test_the_frame_has_the_declared_types(sen):
@@ -133,16 +145,18 @@ def test_the_registry_names_senegal_under_the_keys_it_stamps():
     assert "Senegal" in framework[MDS].countries
     assert "Senegal" in framework[WTD].countries and "Senegal" in framework[WTD].rule
     assert any("sen2018 / sen2021" in v for v in framework[WTD].raw_variables)
-    record = D.records_for("Senegal")[PAY]
-    assert list(record.waves) == [W21] and list(record.columns) == ["Wage"]
-    pay = pd.DataFrame({"a": [9999, 9999, 100, NAN], "b": [NAN, 50, 200, NAN]})
-    got = D.resolve_callable(record.function)(pay)
-    assert got.iloc[1:3].tolist() == [50, 300] and got.iloc[[0, 3]].isna().all()
+    cells = pd.DataFrame({"a": [9999, 9999, 100, NAN], "b": [NAN, 50, 200, NAN]})
+    for key, column in ((PAY, "Wage"), (DAYS, "PersonDays")):
+        record = D.records_for("Senegal")[key]
+        assert list(record.waves) == [W21] and list(record.columns) == [column]
+        got = D.resolve_callable(record.function)(cells)
+        assert got.iloc[2] == 300 and got.iloc[[0, 1, 3]].isna().all()
 
 
-def test_the_pay_reader_refuses_the_other_wave(sen):
+@pytest.mark.parametrize("reader", ["inputs_pay_9999", "inputs_family_days_9999"])
+def test_the_readers_refuse_the_other_wave(sen, reader):
     with pytest.raises(KeyError):
-        sen.inputs_pay_9999(W18)
+        getattr(sen, reader)(W18)
 
 
 # --- held data ---------------------------------------------------------------
@@ -169,7 +183,7 @@ def _keyed(frame):
 @pytest.mark.requires_s3
 @pytest.mark.parametrize("wave,family,hired,days,totals,wage", [
     (W18, (7420, 1127774), 3027, (3025, 229737), 56183, 83112235.49),
-    (W21, (5875, 1070475), 2086, (2085, 156305), 41663, 79399615.0),
+    (W21, (5875, 1060416), 2086, (2085, 156305), 41663, 79149615.0),
 ])
 def test_lines_days_and_pay_by_wave(served, raw, wave, family, hired, days, totals, wage):
     s = served.xs(wave, level="t")
@@ -193,11 +207,10 @@ def test_every_hired_row_replays_from_the_file(served, raw, wave):
         "plot_id": src.s16aq02.astype(int).astype(str) + "_" + src.s16aq03.astype(int).astype(str),
         "t": wave, "source": "hired"})
     pay = src[HIRED["c"]]
-    if wave == W21:
-        pay = pay.mask(pay.eq(9999))
+    coded = pay.eq(9999).any(axis=1)
     want = key.assign(PersonDays=_product(src).to_numpy(),
-                      Wage=pay.sum(axis=1, min_count=1)).set_index(LEVELS)
-    want = want[(want.notna().any(axis=1) | src[HIRED["c"]].eq(9999).any(axis=1).to_numpy())]
+                      Wage=pay.sum(axis=1, min_count=1).mask(coded)).set_index(LEVELS)
+    want = want[want.notna().any(axis=1) | coded.to_numpy()]
     want = ll.local_tools.id_walk(want, ll.Country("Senegal").updated_ids, state="raw")
     got = _keyed(served.xs("hired", level="source", drop_level=False)
                  .xs(wave, level="t", drop_level=False))
@@ -213,15 +226,15 @@ def test_the_9999_pay_is_missing_and_reachable(served, raw):
     assert int(raw[W21][HIRED["c"]].eq(9999).sum().sum()) == 35
     rows = _keyed(served[served.Derivation.str.contains(PAY, regex=False, na=False)])
     assert len(rows) == 17 and rows.PersonDays.notna().all()
-    assert int(rows.Wage.isna().sum()) == 13
-    assert sorted(rows.Wage.dropna()) == [0, 50000, 100000, 100000]
+    assert rows.Wage.isna().all()
     inputs = ll.Country("Senegal").derivation_inputs(PAY)
     assert set(inputs.index) == set(rows.index)
     cells = inputs[HIRED["c"]]
     assert int(cells.eq(9999).sum().sum()) == 35
-    again = D.resolve_callable(D.records_for("Senegal")[PAY].function)(cells)
-    assert np.allclose(again.loc[rows.index].astype("float64"),
-                       rows.Wage.astype("float64"), equal_nan=True)
+    assert D.resolve_callable(D.records_for("Senegal")[PAY].function)(cells).isna().all()
+    # the known part of the four totals that are not served
+    known = cells.mask(cells.eq(9999)).sum(axis=1, min_count=1).dropna()
+    assert sorted(known) == [0, 50000, 100000, 100000]
 
 
 @pytest.mark.requires_s3
@@ -236,10 +249,20 @@ def test_days_fewer_than_workers_are_still_on_record(raw):
 
 
 @pytest.mark.requires_s3
-def test_the_unruled_family_answer_is_served_as_recorded(served, raw):
-    days = raw[W21][[c for c in raw[W21] if c.startswith(("s16aq33b_", "s16aq35b_", "s16aq37b_"))]]
-    assert int(days.gt(365).sum().sum()) == 1 and days.max().max() == 9999
-    assert served.xs("family", level="source").PersonDays.max() == 10059
+def test_the_9999_family_answer_is_missing_and_reachable(served, raw):
+    phases = ("s16aq33b_", "s16aq35b_", "s16aq37b_")
+    for wave, coded in ((W18, 0), (W21, 1)):
+        days = raw[wave][[c for c in raw[wave] if c.startswith(phases)]]
+        assert int(days.eq(9999).sum().sum()) == coded
+    assert days.mask(days.eq(9999)).max().max() == 90
+    rows = _keyed(served[served.Derivation.str.contains(DAYS, regex=False, na=False)])
+    assert list(rows.index) == [(W21, "70006", "1_3", "family")]
+    assert rows.PersonDays.isna().all() and rows.Derivation.tolist() == [DAYS]
+    inputs = ll.Country("Senegal").derivation_inputs(DAYS)
+    assert list(inputs.index) == list(rows.index)
+    cells = inputs[[c for c in inputs if c.startswith(phases)]]
+    assert cells.sum(axis=1).tolist() == [10059]
+    assert D.resolve_callable(D.records_for("Senegal")[DAYS].function)(cells).isna().all()
 
 
 @pytest.mark.requires_s3
@@ -250,9 +273,9 @@ def test_one_wave_is_a_slice_and_a_warm_read_agrees(served, wave):
     pd.testing.assert_frame_equal(alone, whole)
     summary = alone.attrs["derivations"]["Senegal"]
     served_keys = {k for k, entry in summary.items() if entry["rows"]}
-    assert served_keys == {MDS, WTD} | ({PAY} if wave == W21 else set())
+    assert served_keys == {MDS, WTD} | ({PAY, DAYS} if wave == W21 else set())
     coded = alone.attrs.get("missing_codes", {}).get("Senegal", {}).get("cells", 0)
-    assert coded == (35 if wave == W21 else 0)
+    assert coded == (36 if wave == W21 else 0)
 
 
 @pytest.mark.requires_s3

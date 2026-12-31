@@ -333,7 +333,8 @@ Data Scheme:
     #   phases; hired = workers x days, summed over worker categories
     #   and phases (the form asks for category totals; see CONTENTS.org).
     #   Wage -- the worker categories' pay totals summed (CFA francs), NA for
-    #   family.  A 2021-22 pay answer of 9,999 is missing (missing_codes.yml).
+    #   family.  A 2021-22 answer of 9,999, pay or family days, is missing and
+    #   so is its total (missing_codes.yml, derivations.yml).
     #   v auto-joins from sample().  Counts: CONTENTS.org, 2026-12-31
     #   plot_labor entry.
     index: (t, i, plot_id, source)

@@ -279,6 +279,7 @@ PLOT_LABOR_SOURCES = {
 _FAMILY_LABOR = (33, 35, 37)
 _HIRED_LABOR = (39, 41, 43)
 PAY_9999_KEY = 'Senegal::plot_labor::pay-9999-missing'
+DAYS_9999_KEY = 'Senegal::plot_labor::family-days-9999-missing'
 
 
 def labor_columns(columns):
@@ -307,15 +308,19 @@ def labor_columns(columns):
     return family, grid['a'], grid['b'], grid['c']
 
 
-def plot_labor_for_wave(t, source, pay_missing=None):
+def plot_labor_for_wave(t, source, pay_missing=None, days_missing=None):
     """``plot_labor`` for one wave: a row per plot and labour source.
 
     source
         The 16A file, read with ``convert_categoricals=False``.
     pay_missing
         Boolean, indexed like *source*: some pay answer on the plot was a
-        missing-value code the read decoded.  Its hired row carries
+        missing-value code the read decoded.  Its hired ``Wage`` is NA,
+        whatever other pay is recorded, and the row carries
         :data:`PAY_9999_KEY`.
+    days_missing
+        The same for the family day answers: the family ``PersonDays`` is NA
+        and the row carries :data:`DAYS_9999_KEY`.
 
     Family ``PersonDays`` is the sum of each member's days over the three
     phases.  Hired ``PersonDays`` is workers times days, summed over the worker
@@ -337,10 +342,11 @@ def plot_labor_for_wave(t, source, pay_missing=None):
     hh = keys[['grappe', 'menage']].apply(i, axis=1)
     plot = (keys['s16aq02'].apply(tools.format_id).astype('string') + '_'
             + keys['s16aq03'].apply(tools.format_id).astype('string'))
-    if pay_missing is None:
-        pay_missing = pd.Series(False, index=source.index)
+    never = pd.Series(False, index=source.index)
+    pay_missing = never if pay_missing is None else pay_missing
+    days_missing = never if days_missing is None else days_missing
 
-    def lines(label, days, key, pay, coded):
+    def lines(label, days, key, pay, coded, coded_key):
         return pd.DataFrame({
             't': t, 'i': hh.array, 'plot_id': plot.array,
             'source': pd.array([label] * len(source), dtype='string'),
@@ -349,15 +355,15 @@ def plot_labor_for_wave(t, source, pay_missing=None):
             'Derivation': line_keys(
                 (days.notna() | pay.notna() | coded).to_numpy(),
                 {key: days.notna().to_numpy(),
-                 PAY_9999_KEY: coded.to_numpy()}).to_numpy(),
+                 coded_key: coded.to_numpy()}).to_numpy(),
         })
 
     no_pay = pd.Series(np.nan, index=source.index)
     df = pd.concat([
-        lines('family', member_day_sum(source[family]), MEMBER_DAY_SUM, no_pay,
-              pd.Series(False, index=source.index)),
+        lines('family', member_day_sum(source[family]).mask(days_missing), MEMBER_DAY_SUM,
+              no_pay, days_missing, DAYS_9999_KEY),
         lines('hired', workers_times_days(source[workers], source[days]), WORKERS_TIMES_DAYS,
-              member_day_sum(source[pay]), pay_missing),
+              member_day_sum(source[pay]).mask(pay_missing), pay_missing, PAY_9999_KEY),
     ], ignore_index=True)
     df['Derivation'] = df['Derivation'].astype('string')
     df = df[df[['PersonDays', 'Wage', 'Derivation']].notna().any(axis=1)]
@@ -376,28 +382,42 @@ def plot_labor_inputs(wave=None):
                       for t, path in PLOT_LABOR_SOURCES.items() if wave in (None, t)])
 
 
-def derive_pay_without_9999(cells):
-    """``Wage`` from the pay cells as filed: the category totals summed once,
-    a cell of exactly 9,999 left out, NA where no other pay is recorded.  The
-    function of :data:`PAY_9999_KEY` (maintainer ruling 2026-12-31, GH #2774)."""
+def derive_total_unless_9999(cells):
+    """The row sum of *cells* as filed, NA where one of them is exactly 9,999.
+
+    The function of :data:`PAY_9999_KEY` (hired ``Wage``) and
+    :data:`DAYS_9999_KEY` (family ``PersonDays``): 9,999 is missing, so the
+    total is not known (maintainer rulings 2026-12-31, GH #2774)."""
     from lsms_library.labor_days import member_day_sum
-    pay = cells.apply(pd.to_numeric, errors='coerce')
-    return member_day_sum(pay.mask(pay.eq(9999)))
+    cells = cells.apply(pd.to_numeric, errors='coerce')
+    return member_day_sum(cells).mask(cells.eq(9999).any(axis=1))
+
+
+def _inputs_9999(wave, key, source, questions, cell):
+    """The cells of *questions*, as filed, of each 2021-22 plot with a 9,999 in
+    a *cell* column, at the served row's ``(t, i, plot_id, source)`` before the
+    household ID walk."""
+    from lsms_library.missing_codes import native
+    if wave not in (None, '2021-22'):
+        raise KeyError(f'{key} applies to 2021-22 only, not {wave!r}')
+    with native():
+        out = plot_labor_inputs('2021-22')
+    coded = [c for c in out if c.startswith(tuple(f's16aq{q}{cell}_' for q in questions))]
+    out = out.loc[out[coded].eq(9999).any(axis=1),
+                  [c for c in out if c.startswith(tuple(f's16aq{q}' for q in questions))]]
+    return out.assign(source=source).set_index('source', append=True)
 
 
 def inputs_pay_9999(wave=None):
-    """The non-family worker, day and pay cells, as filed, of each 2021-22 plot
-    with a pay answer of 9,999, at the served row's ``(t, i, plot_id, source)``
-    before the household ID walk."""
-    from lsms_library.missing_codes import native
-    if wave not in (None, '2021-22'):
-        raise KeyError(f'{PAY_9999_KEY} applies to 2021-22 only, not {wave!r}')
-    with native():
-        out = plot_labor_inputs('2021-22')
-    pay = [c for c in out if c.startswith(tuple(f's16aq{q}c_' for q in _HIRED_LABOR))]
-    out = out.loc[out[pay].eq(9999).any(axis=1),
-                  [c for c in out if c.startswith(tuple(f's16aq{q}' for q in _HIRED_LABOR))]]
-    return out.assign(source='hired').set_index('source', append=True)
+    """The non-family worker, day and pay cells of each plot with a pay answer
+    of 9,999."""
+    return _inputs_9999(wave, PAY_9999_KEY, 'hired', _HIRED_LABOR, 'c')
+
+
+def inputs_family_days_9999(wave=None):
+    """The family member and day cells of each plot with a family day answer
+    of 9,999."""
+    return _inputs_9999(wave, DAYS_9999_KEY, 'family', _FAMILY_LABOR, 'b')
 
 
 def _sac_gros_inputs(wave, decision):

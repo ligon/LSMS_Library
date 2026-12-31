@@ -2671,8 +2671,8 @@ at the gate question should be a 0 is GH #2256.
 | | 2018-19 | 2021-22 |
 |---|---|---|
 | rows, family / hired | 7,420 / 3,027 | 5,875 / 2,086 |
-| family days | 1,127,774 | 1,070,475 |
-| hired pay, CFA francs | 83,112,235 | 79,399,615 |
+| family days | 1,127,774 | 1,060,416 |
+| hired pay, CFA francs | 83,112,235 | 79,149,615 |
 
 ** Hired days are workers times days, against the form's wording
 
@@ -2732,17 +2732,19 @@ workers times days, =a= x =b=, as the other EHCVM countries do under ruling G9 Q
 - *Pay* (=c=) is a total for the category and is summed once.
 - *Pay of exactly 9,999.*  Thirty-five 2021-22 pay answers on 17 plots are
   missing, by the maintainer's ruling of 2026-12-31 (=missing_codes.yml=).
-  2018-19 has none.  Thirteen of the plots have no other pay and =Wage= is NA.
-  Four have, and =Wage= is the sum of the rest: 100,000, 50,000, 100,000 and 0
-  francs, a lower bound.  All 17 carry =Senegal::plot_labor::pay-9999-missing=,
-  whose =derivation_inputs= holds the answers as filed.
+  2018-19 has none.  =Wage= is NA on all 17.  Four of them have other pay
+  (100,000, 50,000, 100,000 and 0 francs), which is not served: a total with a
+  missing part is missing (second ruling of 2026-12-31).  Days are kept.  The 17
+  carry =Senegal::plot_labor::pay-9999-missing=, whose =derivation_inputs= holds
+  every answer as filed.
 - *Mutual aid is inside =hired=.*  The form has one non-family question and no
   category for mutual aid or exchange labour, so =source= has only =family= and
   =hired=.  Work with pay of 0 may be mutual aid, but the form does not say so.
 - *A family answer of 9,999 days* (2021-22, =s16aq37b_1=, household 70006, plot
-  1_3) is served as recorded, a plot total of 10,059 days.  It is the only
-  family answer above 90.  The same household has 9,999 as pay on four other
-  plots.  No ruling covers it, and the quantity screen does not name it.
+  1_3) is missing by the same ruling, and so is the plot's family total; the other
+  answers sum to 60 days.  It is the only family answer above 90, and the same
+  household has 9,999 as pay on four other plots.  The row stays and carries
+  =Senegal::plot_labor::family-days-9999-missing=, with the answers in its inputs.
 - *Pay of 5 to 50 francs* is served as recorded: 9 answers in 2018-19 and 23 in
   2021-22 (555 francs in all).  Nine of the 23 equal the worker or day count
   beside them, so they may be misplaced.
