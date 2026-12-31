@@ -283,7 +283,8 @@ def test_the_two_new_keys_on_the_ladder():
     f, s = T.harvest_kg_factors(df), T.sold_kg_factors(df)
     assert f["KgFactorSource"].iloc[-2:].tolist() == ["survey_kg", "metric"]
     assert f["kg_per_unit"].iloc[-2] == 1.0
-    assert s["kg_per_sold_unit"].iloc[-1] == s["kg_per_sold_unit"].iloc[-3] == 1000
+    # KG_SALE begins with KG, whose sold number is kilograms: a prefix match would give 1
+    assert s["kg_per_sold_unit"].iloc[-3:].tolist() == [1000, 1000, 1000]
 
 
 def test_without_a_key_nothing_changes():

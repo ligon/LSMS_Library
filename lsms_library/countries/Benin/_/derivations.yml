@@ -880,7 +880,7 @@ Benin::crop_production::number-read-as-kg-from-kg-sale:
     The harvest is recorded in tonnes or `Sac (N Kg)`, the household's sale of the same row is
     recorded in Kg, and that sale shows that the harvest's number is kilograms too:
     Quantity_kg = Quantity.  All of these must hold.  (1) In its recorded unit the harvest is over
-    100,000 kg, the ruling's limit for an impossible one.  (2) Value_sold / Quantity_sold is within
+    100,000 kg, one of the ruling's two limits for an impossible one.  (2) Value_sold / Quantity_sold is within
     a factor of 1.5 of the median price of OTHER households' Kg sales of the crop in the wave, 10
     of them or more.  (3) The number sold is between a quarter of the number harvested and all of
     it.  Quantity_sold_kg stays blank, because the sale states its own kilograms.
@@ -898,7 +898,8 @@ Benin::crop_production::number-read-as-kg-from-kg-sale:
     - text: >-
         the sale's price only confirms that the sale is in Kg.  A true harvest of 200 sacks can
         also sell 200 Kg at the going price (2018-19 household 75002, sorghum on 50 ha), so
-        condition (1) is what rules out the recorded unit.
+        condition (1) asks for more: read in sacks, a farm of over 100 tonnes that sold under 1%
+        of it, by the Kg.  That is unlikely, not impossible (223028 would be 18 t/ha by GPS).
       basis: modelling-choice
       evidence: .coder/ledger/2767-benin-harvest-units.md, section 6
     - text: >-
@@ -914,7 +915,7 @@ Benin::crop_production::number-read-as-kg-from-kg-sale:
     were set after these three rows had been seen.  How often would a true sack harvest pass?  Its
     household would have to sell between 0.25% and 1% of it, by the Kg: 10 of 6,239 sales in the
     harvest's own unit are that small a share, and among harvests of 10 tonnes or more 8 of 269
-    are 1% or less.  A band of 1.25 instead of 1.5 loses 223028; 2 or 3 add nothing.
+    are 1% or less.  With three candidates in the survey, no error rate can be measured.  A band of 1.25 instead of 1.5 loses 223028; 2 or 3 add nothing.
   contents: 'Benin/_/CONTENTS.org, "2026-12-31 -- Harvests recorded in the wrong unit (GH #2767)"'
   since: '2026-12-31'
 

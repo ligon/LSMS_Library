@@ -2530,7 +2530,7 @@ kilograms of the sale.  On the six sack rows it equals the number of
 This is weak alone: the two are equal on 57 sales, most of them true sacks.
 
 *No 2021-22 row here has a recorded harvest.*  =s16cq16a= is blank on all
-12 harvests the rule marks in that wave (15 keys: 7 read as kilograms, 5
+12 harvests the first ruling marks in that wave (15 keys: 7 read as kilograms, 5
 harvests and 3 sales withheld).  Their =Quantity= and =u= are the sum of
 the dispositions in s16d, as served before, so there "as recorded" means
 "as the household stated its sales, gifts, use and stock".
@@ -2538,7 +2538,8 @@ the dispositions in s16d, as served before, so there "as recorded" means
 The false matches of the first trial fail the test: 22107, 221015 and
 222039 (8, 28 and 38 sacks, with a sale value that looks like a price per
 kilogram, or a sale larger than the harvest), and 38073 and 345040, whose
-price is 2.5 times the reference.
+price is 2.5 times the reference.  The sales of 221015 and 222039 are now
+flagged, below; their harvests are true sacks and stay so.
 
 The limits were fixed after these false matches had been seen, and before
 the rule was run.  So they are set in advance, but not blind.
@@ -2558,7 +2559,9 @@ stronger evidence; until then it was served without kilograms.  Both are
 The price only confirms that the sale is in =Kg=.  It cannot rule out the
 sacks: 75002 harvested 200 sacks of sorghum on 50 ha and sold 200 Kg at 200
 (others 120), which may be true.  So the harvest must also be over the
-ruling's 100 tonnes as recorded.  Of 78 sack harvests with a priced sale in
+ruling's 100 tonnes as recorded: in sacks, a very large farm that sold under
+1% of its crop, by the kilogram.  That is unlikely, not impossible, and three
+candidates are too few to measure an error rate.  Of 78 sack harvests with a priced sale in
 =Kg=, three are.  The third, 178031 (5,000 sacks of cotton, 5,000 Kg sold),
 sold at 75 against 250, so it fails and keeps no kilograms.
 
