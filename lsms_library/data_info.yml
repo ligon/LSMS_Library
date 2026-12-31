@@ -901,14 +901,13 @@ Columns:
         those the question was not put to; NA where the round's roster does not
         flag leavers (some rounds ask and drop their leavers instead).  A
         leaver's MonthsSpent is NA, so household_characteristics and household
-        size do not count them.  For current members use
-        `df[df['Departed'].ne(True)]`, never `df[~df['Departed']]`, which drops
-        every NA row (whole waves and countries).  Promoted
-        from a Guinea-Bissau country column (GH #1565, ruling @ligon
-        2026-12-01).  Served by Guinea-Bissau 2021-22 (341 leavers, ruling
-        2026-11-13) and Burkina Faso 2021-22 (4,161).  A country serving a
-        departure reason does so in its own optional column (Burkina:
-        `DepartureReason`).
+        size do not count them. For current members, keep the whole roster
+        when this column is absent. Otherwise use
+        `df.loc[~df['Departed'].fillna(False)]`. Directly negating or
+        comparing the nullable flag can drop earlier waves with no question.
+        Served in 2021-22 by Benin, Burkina Faso, Guinea-Bissau and Senegal
+        (GH #1565). A country may also serve the reported reason in its own
+        optional column, such as `DepartureReason`.
     ResidenceMissingCode:
       type: bool
       optional: true
