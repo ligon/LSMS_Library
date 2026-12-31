@@ -110,8 +110,10 @@ module imports `harvest_kg_factors`. GhanaLSS, Uganda and every other country ar
 - Tests ran on the parent commit, `712becdba`; this commit only changes documents. Data-free:
   6,060 passed. One failure, `test_gh1906...test_cli_timeout...`, comes from the runner's own
   `--timeout` timer; that file passes without it (130). Source-backed: 138 passed, 2 skipped.
-- 27 mutations of the rule and the ladder. 25 were caught at once; the price rung got a new
-  test; the other survivor is a condition checked twice, and removing both is caught.
+  Ten more source-backed files, Ethiopia's among them, on `034929953`: 84 passed, 0 skipped.
+- 25 mutations of the rule and the ladder. 23 were caught at once. The price rung's got a new
+  test that catches it. The last removes a condition that the reference lookup also applies;
+  a mutation removing both is caught.
 - Cold, warm in a new process, one wave at a time and `Feature()` agree. Every column that
   existed before, except `Derivation`, is identical.
 - On the cached `crop_production` of 14 other countries every harvest and sale factor is equal.
