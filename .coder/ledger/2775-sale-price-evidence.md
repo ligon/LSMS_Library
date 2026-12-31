@@ -1,4 +1,4 @@
-# #2775 | Sale evidence in Metrology
+# #2775 | Sale evidence in Metrology and crop price donors
 
 Search used ripgrep and local Git history at
 `4790785935d3e3d49409c40fa5fba3d38d57fcf1`.
@@ -10,7 +10,10 @@ Distinguish a recorded crop sale from usable price evidence in both
 sale-only and joint fits. A positive total on each side can combine
 quantities and receipts from different lines. Keep the amounts visible.
 A caller changing the provenance policy must never turn an unsupported
-ratio into evidence for training or validation.
+ratio into evidence for training or validation. Apply the same requirement
+when sold quantities and receipts supply price-implied weights or the
+standard median crop price. Leave the non-sale and sum rules to the
+country producer.
 
 ## §2 Existing machinery
 
@@ -22,6 +25,9 @@ ratio into evidence for training or validation.
 | `metrology/_capeau_dercon.py:366–392`, `metrology/_hierarchical.py:657–690` | Existing eligibility decides the training rows, candidate dimension votes and tuning inputs. Joint validation scores purchases. No solver changes needed. |
 | `metrology/__init__.py:333–420`, `metrology/_contract.py:375–410` | The stored report includes the original fields and evaluation. A report with unknown evaluation receives no validation ratio. Verify save and reopen. |
 | `lsms_library/data_info.yml`, `Columns.crop_production` | Sale amounts are additive on compatible relabels. Diagnostic labels are optional, non-additive strings. |
+| `_pooled.py:31–47` | Resolve country level or column before an inherited single-country attribute. |
+| `quantity_audit.py:1847–1880`, `transformations.py:7241–7264` | Reuse the existing positive sale and unit masks before grouping. Both sides of the comparison require eligible prices. |
+| `transformations.py:12136,12527` | Filter the standard crop price donors before all median, weighting and geographic fallback steps. Preserve the recipient rows, custom value columns and food pools. |
 
 ## §3 Definitions in force
 
@@ -37,6 +43,13 @@ condition. Module Q has no shelled/unshelled field before 2016–17.
 Keep the missing-unit fallback of Q2210-2. Preserve the #1702 value and
 the #2161 exceptions. No quantity or receipt is recoded by the fit.
 
+The 31 December 2026 decision requires an affirmative, fully matched
+positive pair. Malawi amounts with `Sale_gate=yes` and
+`Sale_coverage=complete` can qualify. A group with explicit No throughout
+and both fields wholly blank gets 0/0 at production, identifiable from
+`no` and `blank`. Preserve recorded amounts. A known Malawi frame that
+predates the change or drops a required marker cannot establish coverage.
+
 ## §4 Invariants
 
 - The seller's original amounts, unit source and flags survive in the
@@ -48,13 +61,19 @@ the #2161 exceptions. No quantity or receipt is recoded by the fit.
 - Missing optional fields contributed by another country in a pooled
   table must leave unrelated providers unchanged. Mixed and standalone
   admissions must agree within each provider.
-- Cash totals, diagnostic screens, physical weights, external catalogues
-  and the country producer's attachment decisions are separate concerns.
+- Positive finite native quantity and receipt are both necessary on
+  affected providers. Even an explicit kg denominator cannot establish
+  the missing match. A rejected donor can still be valued as a recipient.
+- Cash totals, individually labelled ratios, external catalogues and
+  the country producer's attachment decisions are separate concerns.
 
 ## §5 Reuse decision
 
 Carry the two source diagnostics through the shared sale projection and
-apply one support check to the two admission masks. Preserve the
+apply one support check to both admission masks and the two other price
+pools. Place it in a private library helper because the existing
+provenance and numeric masks cannot detect incompatible line coverage.
+This keeps the price code independent of any fitted model. Preserve the
 derivation registry, estimators, snapshot format and existing reader.
 Exercise both public suppliers with invented households, partial and
 disjoint totals, independent override combinations, rejected extreme
@@ -63,10 +82,10 @@ prices, positive controls, holdouts, dimension votes and pooled frames.
 ## §6 Limits and verification
 
 A fit cannot recover line membership from marginal sums. The country
-producer owns the gate and coverage labels. This ledger covers the shared
-schema and the two Metrology adapters. The opt-in price-implied harvest
-factor (`quantity_audit._sale_price_reference`, `transformations._price_implied_offer`)
-and `transformations.median_price_valuation` are separate price consumers.
+producer owns the gate and coverage labels. Its build fingerprint must
+change so normal Malawi refreshes provide both columns. For an older
+snapshot or a forced stale read, rebuild before fitting. Verify the two
+additional price consumers separately from the two Metrology adapters.
 
 On the base an invented frame with four complete, four partial and
 four disjoint reports trained both fits on all twelve. Holding the eight
