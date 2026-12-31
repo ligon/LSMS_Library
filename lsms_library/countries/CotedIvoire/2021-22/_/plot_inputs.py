@@ -92,8 +92,8 @@ src, codes = src[applied], codes[applied]
 
 label = src['s16bq01'].astype('string').str.strip()
 input_map = _table('harmonize_input')
-unknown = set(label) - set(input_map)
-assert not unknown, f'plot_inputs 2021-22: {len(unknown)} labels have no harmonize_input row'
+unknown = sorted(set(label) - set(input_map))
+assert not unknown, f'plot_inputs 2021-22: labels with no harmonize_input row: {unknown}'
 seed_crop = _table('harmonize_seed_crop')
 
 yes_no = {'Oui': True, 'Non': False}

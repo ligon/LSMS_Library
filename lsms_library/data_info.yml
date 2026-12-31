@@ -4238,6 +4238,15 @@ Columns:
       optional: true
       additive: true
       note: The part of the input that was purchased.
+    Input_code_compromised:
+      type: bool
+      optional: true
+      note: |
+        True where the survey file has lost which input the row is about, so
+        `input` and `j` may be wrong.  The quantities and the payment are as
+        recorded; `crop_expenditures` never prices such a row or prices
+        another with it.  False means only that this check was passed; NA, that
+        it was not made.  First instance: Cote d'Ivoire 2021-22 (GH #2782).
   food_acquired:
     # Acquisition source 's' is an INDEX level (see Index Info above),
     # not a column.  Canonical values: purchased, produced, inkind,
