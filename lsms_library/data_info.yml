@@ -4327,7 +4327,10 @@ Columns:
           'kgvalue')` divide Expenditure by Quantity and never read this
           column.  Do not count a Price as a second observation beside its
           own Expenditure and Quantity unless the country's CONTENTS.org
-          says its instrument asked for the price separately.
+          says its instrument asked for the price separately.  Panama 2008
+          marks such a ratio in `Derivation` (GH #1700).  A blank `Derivation`
+          does not show that a price was recorded: Panama 1997 and 2003
+          compute theirs too, unmarked.
         - A summed row is blank: where a frame holds a duplicate key and
           the additive collapse sums it (`Country.
           _normalize_dataframe_index`, per wave; `Feature`'s

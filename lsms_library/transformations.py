@@ -3860,6 +3860,8 @@ PURCHASE_GAP_DONOR_CLASSES = {
     # The household's own most recent purchase, its quantity and cost.
     'Nigeria::food_acquired::w4-last-purchase-30d': 'own-evidence',
     'Nigeria::food_acquired::w5-last-purchase-30d': 'own-evidence',
+    # GH #1700: Price only. The purchase quantity and bill are reported.
+    'Panama::food_acquired::price-total-paid-over-quantity': 'own-evidence',
     'Senegal::food_acquired::salt-per-capita-withheld': 'withheld',
     'Senegal::food_acquired::near-zero-quantity-withheld': 'withheld',
     'Togo::food_acquired::s07bq03a-floored-count-withheld': 'withheld',
@@ -5702,10 +5704,11 @@ def food_prices_from_acquired(df, units='kgvalue', *, volume_as_mass=True, unit_
         ``'kgvalue'``) are **not independent sources**: comparing them can
         return an identity dressed as a validation.  Check the agreement
         share for the country you hold before treating them as two
-        measurements (GH #845).  Same-day measurement on the other
-        ``Price``-bearing countries, provenance not established: Panama
-        100%, GhanaLSS 100% (produced rows only), Guatemala 97.7%, Serbia
-        88.5% of comparable rows.
+        measurements (GH #845).  Panama agrees on 100%, because the
+        library divides in all three waves (GH #1700).  Same-day
+        measurement on the other ``Price``-bearing countries, provenance
+        not established: GhanaLSS 100% (produced rows only), Guatemala
+        97.7%, Serbia 88.5% of comparable rows.
 
         See ``slurm_logs/DESIGN_food_prices_units_kwarg_2026-05-06.org``.
     serve_waves : collection of wave labels, optional
