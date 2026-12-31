@@ -224,6 +224,13 @@ class TestSyntheticCounterfactuals:
         assert np.allclose(kgf_optB_w2.loc[kg_rows, "kg_per_unit"], 1.0)
         assert sum(kgf_optB_w2.attrs["kg_factor_sources"].values()) == len(w2)
 
+        # One row with its own zero-withheld key still has an item factor.
+        for result in (kgf_optA_w2, kgf_optB_w2):
+            item = result["KgFactorSource"].isin(["item_unit", "item_unit_tight"])
+            spread = result.attrs["kg_factor_wave_spread"]
+            assert spread["rows_served_by_item_rung"] == int(item.sum())
+            assert spread["rows_single_wave"] == int(item.sum())
+
         # End-to-end helpers agree with manual expectations
         decomp = decompose_wave_impact(df, target_wave="2018-19")
         assert decomp["summary"]["exact_single_wave_parity_all_columns"] is True
@@ -236,6 +243,33 @@ class TestSyntheticCounterfactuals:
         assert int(pc.loc["option_a", "pos_none_rows"]) == 8
         assert int(pc.loc["option_b", "pos_converted_rows"]) == 28  # Kg rows only
         assert int(pc.loc["option_b", "pos_none_rows"]) == 28
+
+    @pytest.mark.parametrize("policy", ["option_a", "option_b"])
+    def test_final_pool_counts_after_restoring_and_withholding(self, policy):
+        df = _synthetic_two_wave_food().reset_index()
+        # Older sized reports provide the pool for both unsized item and unit rows.
+        df.loc[(df.t == "2018-19") & (df.u == "Heap"), "u"] = "Heap (Pequeno)"
+        df["Quantity_kg"] = np.nan
+        flagged = (df.t == "2021-22") & (df.u == "Heap") & (df.j == "ItemA")
+        df.loc[df.index[flagged][0], "Quantity_kg"] = 4.0
+        df = df.set_index(["i", "t", "v", "j", "u", "s"])
+        out = food_kg_factors_excluding_derivation_keys(
+            df, policy=policy, serve_waves=iter(["2021-22"]),
+            exclude_derivation_keys=[ROUNDED_DERIVATION_KEY, ZERO_WITHHELD_DERIVATION_KEY],
+        )
+        fit = out.attrs["kg_factor_before_serving_policy"]
+        assert fit["kg_factor_size_pool"]["rows_served"] == 21
+        assert "kg_factor_evidence" in fit and "kg_factor_evidence" not in out.attrs
+        assert out.attrs["kg_factor_sources"]["survey_kg"] == 1
+        a = policy == "option_a"
+        assert out.attrs["kg_factor_size_pool"] == {
+            "rows_served": 20 if a else 0,
+            "served_by_item_rung": 10 if a else 0,
+            "served_by_unit_rung": 10 if a else 0,
+            "labels": ["Heap"] if a else [],
+        }
+        assert out.attrs["kg_factor_wave_spread"]["rows_served_by_item_rung"] == (10 if a else 0)
+        assert not out.loc[out["KgFactorSource"].isin(["survey_kg", "none"]), "kg_size_pooled"].any()
 
     def test_survey_kg_preserved_on_flagged_row_without_voting_in_evidence(self):
         """A flagged row carrying direct Quantity_kg keeps survey_kg on itself
@@ -285,7 +319,7 @@ class TestZeroHashCoupling:
                         offenders.append(str(py))
         assert offenders == []
 
-    def test_build_transforms_closure_and_hashes_unmodified(self):
+    def test_build_transforms_closure_and_hashes_unmodified(self, fresh_process_fingerprints):
         for name, (fn, _tables) in _build_registry._BUILD_TRANSFORMS.items():
             parts = _build_registry._closure_parts(fn, set())
             assert len(parts) > 0, name
@@ -312,10 +346,10 @@ class TestZeroHashCoupling:
             "from lsms_library._build_registry import build_transforms_fingerprint\n"
             f"assert 'lsms_library.{_AUDIT_MOD}' not in sys.modules\n"
             "fp = build_transforms_fingerprint()\n"
-            "assert isinstance(fp, str) and len(fp) == 64\n"
+            f"assert fp == {fp1!r}\n"
             "c = Country('Guinea-Bissau', preload_panel_ids=False)\n"
             "h = c._table_cache_hash('food_acquired', c.waves)\n"
-            "assert isinstance(h, str) and len(h) == 64\n"
+            f"assert h == {h1!r}\n"
             f"assert 'lsms_library.{_AUDIT_MOD}' not in sys.modules\n"
         )
         proc = subprocess.run(

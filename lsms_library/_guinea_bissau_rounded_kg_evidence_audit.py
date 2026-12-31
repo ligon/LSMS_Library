@@ -148,6 +148,33 @@ def _served_slice(df: pd.DataFrame, serve_waves: Iterable[str] | None) -> pd.Dat
     return df if keep is None else df.iloc[keep]
 
 
+def _recount_served_factors(out: pd.DataFrame, source: np.ndarray) -> None:
+    """Separate evidence-fit diagnostics from counts after policy overrides."""
+    # Some diagnostics (e.g. fallback eligibility and reasons for missing
+    # factors) need the estimator's private masks. Keep those with the fit.
+    out.attrs = {"kg_factor_before_serving_policy": dict(out.attrs)}
+    item = np.isin(source, ("item_unit", "item_unit_tight"))
+    wide = out["kg_item_wave_spread"].to_numpy() > T.FOOD_KG_WAVE_SPREAD_REPORT
+    single = out["kg_item_n_waves"].to_numpy() == 1
+    out.attrs["kg_factor_wave_spread"] = {
+        "threshold": T.FOOD_KG_WAVE_SPREAD_REPORT,
+        "rows_served_by_item_rung": int(item.sum()),
+        "rows_over_threshold": int((item & wide).sum()),
+        "rows_single_wave": int((item & single).sum()),
+    }
+    # Both overrides can only take rows off an inferred rung.
+    pooled = out["kg_size_pooled"].to_numpy() & np.isin(source, tuple(INFERRED_KG_RUNGS))
+    out["kg_size_pooled"] = pooled
+    pooled_item = pooled & (item | (source == T.FOOD_KG_NONPURCHASE_LAYER))
+    units = out.index.get_level_values("u")[pooled] if pooled.any() else ()
+    out.attrs["kg_factor_size_pool"] = {
+        "rows_served": int(pooled.sum()),
+        "served_by_item_rung": int(pooled_item.sum()),
+        "served_by_unit_rung": int((pooled & ~pooled_item).sum()),
+        "labels": sorted({str(u) for u in units}),
+    }
+
+
 def food_kg_factors_excluding_derivation_keys(
     df: pd.DataFrame,
     *,
@@ -186,10 +213,17 @@ def food_kg_factors_excluding_derivation_keys(
     withhold_derivation_keys : iterable of str or str, optional
         Override which flagged rows have inferred rungs withheld under
         ``policy == 'option_b'``. Defaults to *exclude_derivation_keys*.
+
+    When a row changes source, ``attrs["kg_factor_before_serving_policy"]``
+    records the original fit including its fallback and refusal diagnostics.
+    Top-level source counts, wave spread and size pooling describe the final rows.
     """
     if policy not in SERVE_POLICIES:
         raise ValueError(f"Unknown policy {policy!r}; expected one of {SERVE_POLICIES}")
 
+    # Both the estimator and the serving overlay need the same selection.
+    if serve_waves is not None:
+        serve_waves = tuple(serve_waves)
     excl_keys = _normalize_key_set(exclude_derivation_keys)
     withhold_keys = (
         _normalize_key_set(withhold_derivation_keys)
@@ -197,7 +231,7 @@ def food_kg_factors_excluding_derivation_keys(
         else excl_keys
     )
 
-    if policy == "baseline" or not excl_keys:
+    if policy == "baseline" or not (excl_keys or (policy == "option_b" and withhold_keys)):
         out = T.food_kg_factors(
             df,
             volume_as_mass=volume_as_mass,
@@ -262,11 +296,7 @@ def food_kg_factors_excluding_derivation_keys(
         restore = served_excl & np.isfinite(qkg_orig)
         if restore.any():
             with np.errstate(divide="ignore", invalid="ignore"):
-                implied = np.where(
-                    np.isfinite(qty_orig) & (qty_orig > 0) & (qkg_orig > 0),
-                    qkg_orig / qty_orig,
-                    np.nan,
-                )
+                implied = T._valid_factor(qkg_orig / qty_orig)
             kg_survey = out["kg_survey"].to_numpy(dtype=float, copy=True)
             kg_per = out["kg_per_unit"].to_numpy(dtype=float, copy=True)
             src = out["KgFactorSource"].astype(object).to_numpy(copy=True)
@@ -274,6 +304,9 @@ def food_kg_factors_excluding_derivation_keys(
             has_implied = restore & np.isfinite(implied)
             kg_per[has_implied] = implied[has_implied]
             src[restore] = "survey_kg"
+            out["baseline_refused_spread"] = (
+                out["baseline_refused_spread"].to_numpy() & ~has_implied
+            )
             out["kg_survey"] = kg_survey
             out["kg_per_unit"] = kg_per
             out["KgFactorSource"] = src
@@ -292,6 +325,8 @@ def food_kg_factors_excluding_derivation_keys(
             out["KgFactorSource"] = src
 
     src_final = out["KgFactorSource"].astype(str).to_numpy()
+    if not np.array_equal(src_final, kgf["KgFactorSource"].to_numpy()):
+        _recount_served_factors(out, src_final)
     out.attrs["kg_factor_sources"] = {
         layer: int((src_final == layer).sum()) for layer in T.FOOD_KG_FACTOR_LAYERS
     }
@@ -316,9 +351,8 @@ def derive_food_quantities_and_prices(
     """Apply precomputed *kgf* to *df* using the canonical ``food_quantities``
     (``units='kgs'`` carry rule) and ``food_prices`` (``units='kgvalue'``) rules.
 
-    Reuses :func:`transformations._apply_kg_conversion` so the returned frames
-    match :func:`transformations.food_quantities_from_acquired` and
-    :func:`transformations.food_prices_from_acquired` on every row and value.
+    Reuses :func:`transformations._apply_kg_conversion` and groups the
+    converted values locally. It does not reproduce the runtime drop ledgers.
     """
     served_df = _served_slice(T._normalize_columns(df), serve_waves)
     if len(served_df) != len(kgf):
@@ -634,7 +668,9 @@ def decompose_wave_impact(
         "kg_factor_size_pool_baseline": dict(kgf_base.attrs["kg_factor_size_pool"]),
         "kg_factor_size_pool_excluded": dict(kgf_excl.attrs["kg_factor_size_pool"]),
         "kg_factor_evidence_baseline": dict(kgf_base.attrs["kg_factor_evidence"]),
-        "kg_factor_evidence_excluded": dict(kgf_excl.attrs["kg_factor_evidence"]),
+        "kg_factor_evidence_excluded": dict(
+            kgf_excl.attrs.get("kg_factor_before_serving_policy", kgf_excl.attrs)["kg_factor_evidence"]
+        ),
         "kg_factor_derivation_exclusion": dict(
             kgf_excl.attrs["kg_factor_derivation_exclusion"]
         ),
