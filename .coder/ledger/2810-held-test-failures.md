@@ -31,10 +31,19 @@ result. The report of a failed check needs only the static test name.
 A failed assertion, reader error or explicit pytest failure must still
 fail. Leave the original exception handler before raising the fixed
 failure. Preserve the fixture signature, successful return value,
-parametrization and intentional pytest skips. Keep node IDs, messages
-on skip, logging and warnings free of survey values at their source.
-The helper covers failures raised inside a check. It cannot protect
-independent fixture setup, logging or code after a generator yields.
+parametrization and intentional pytest skips. Keep node IDs, intentional skips, fixture
+arguments and any uncaptured output free of survey values. Explicit
+fixture protection is required. Generator bodies and unrelated threads
+are outside this synchronous check.
+
+Independent #140, #792 and #828 controls showed that Python warnings and
+logging can reach pytest even when a traceback is safe. XML can record
+logs for successful tests. Capture warnings inside the check, respecting
+warning errors and more local warning assertions. Disable ordinary
+Python logging while it runs and restore the precise prior threshold on
+all exits. This change affects only decorated checks in the calling
+pytest worker. Keep the existing capfd drains where readers can print
+directly or launch subprocesses.
 
 ## §5 Reuse
 
@@ -59,3 +68,9 @@ These are separate review items. No survey interpretation needs a ruling.
   values appeared. The chaining, skip and signature controls passed.
   The focused run passed 195 tests with four expected data skips,
   including the #932 reporting and portability checks.
+- OK (§4). With the additional controls, 150 focused tests passed and
+  four required source access. An injected warning with its own filter,
+  a critical log message, and an exception chain left no marker in the
+  terminal or in JUnit with all logging enabled. Both failed tests and
+  the fixture error were reported. The passing control stayed green,
+  and a warning promoted to an exception still failed the check.
