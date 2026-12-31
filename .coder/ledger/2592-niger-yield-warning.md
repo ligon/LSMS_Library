@@ -47,3 +47,22 @@ depend on local survey access.
 
 The separate upstream v02 correction or crosswalk check remains
 open. This change applies to the held release.
+
+### Phase 3 — verification
+
+- `group_by_line` and `FieldworkGroup` — OK (§§2–5). All 12,933
+  16C observations agree with the independent opt-in screen, including
+  6,862 in group 1. All 553 Farm-level sales lack a 16C group.
+- `_has_niger_group_one_plots` and `yield_kg` — OK (§§1, 4). Compared
+  the parent and revision on direct Wave, one-wave Country, all-wave
+  Country and Feature frames. Each route emitted one warning per
+  calculation. All original crop columns and indices matched by
+  ordered frame hashes. The same check matched the yield results on
+  both land routes. Country joins 5,546 plots in 2021–22 and returns
+  16,737 yields across four waves. A direct Wave pair already returned
+  zero rows on the default parcel route because the Wave area lacks
+  country identity. Use Country or explicit `on='plot'` for that pair.
+- `data_scheme.yml` — OK (§3). Compared 534 country and 2,338 wave
+  keys. Only Niger changed, 28 country and 28 wave keys. The scoped
+  offline suite passed 251 tests and skipped 94. A separate run on
+  the admitted files passed 49 data-dependent checks.
