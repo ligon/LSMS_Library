@@ -21,6 +21,7 @@ import numpy as np
 import pandas as pd
 
 from .._food_iu import IU_COLUMNS, _Reports
+from .._sale_evidence import SALE_DIAGNOSTICS, requires_sale_evidence, supported_sale_prices
 from ..currency import currency_for
 from ..transformations import (PURCHASE_GAP_NON_DONOR_CLASSES, U_UNKNOWN,
                                _is_currency_denominated, _purchase_gap_donors,
@@ -33,12 +34,12 @@ from ._frames import _canonical, _numeric
 #: The report key of this role.
 SALE_ROLE = ("crop_production", "sale")
 
-#: The sale fields a report carries, where the frame has them: the four the
-#: ruling names and the row's provenance.  No harvest field is among them, and
+#: The sale fields a report carries, where the frame has them, include
+#: coverage and provenance. No harvest field is among them, and
 #: neither is a kilogram conversion of the sale (``Quantity_sold_kg``,
 #: ``KgFactor_sold``), which in some waves rests on a harvest-side factor.
 SALE_COLUMNS = ("Quantity_sold", "Value_sold", "Unit_sold", "Condition_sold",
-                "Derivation")
+                *SALE_DIAGNOSTICS, "Derivation")
 
 #: ``form`` of a sale whose condition at sale is not recorded: the canonical
 #: ``crop_production`` sentinel (``data_info.yml``, ``condition``).  Never the
@@ -117,6 +118,11 @@ def _sale_rows(crop, country, currency):
     rows = rows.reorder_levels(order)
     if not all(label(c) for c in rows.index.get_level_values("country").unique()):
         raise ValueError("Use a country label for each report")
+    # A non-reporting provider sliced from Feature may inherit only empty
+    # Malawi columns. Keep its original snapshot and fit ID in that case.
+    extra = [c for c in SALE_DIAGNOSTICS if c in rows]
+    if extra and not requires_sale_evidence(rows).any():
+        rows = rows.drop(columns=extra)
     if "currency" in order or "currency" in rows:
         raise ValueError("Pass currency as an argument, not in the frame")
     if currency is None:
@@ -228,26 +234,27 @@ def _provenance(rows, held, candidate, supplied, validate):
     admits these sales as VALIDATION targets.  The purchase rule's Site Q half
     is not applied to sales; that question is open.
 
-    Returns the per-row masks the rule removes from training and from
-    validation (all False on the side the caller governs) and the manifest
-    record (``None`` where no sale carries a ``Derivation`` key).  The record
-    counts sales by key: every keyed sale, the non-donor ones, and the keys
-    the registry does not list (those sales train, as the purchase rule's
-    unclassified keys do).  ``applied`` says whether the rule governed
-    training; then ``excluded_from_eligible``, or under a supplied
-    ``eligible`` the ``admitted_by_eligible``.  Validation:
-    ``excluded_from_validation``, or under ``validate`` the
-    ``validation_targets``.  A default call's record is the one it was before
-    the split, so a default fit keeps its fit ID.
+    GH #2775 applies before either switch. A marginal sum over unmatched
+    sale lines cannot support a price, even on a row with no derivation key.
+
+    Returns the per-row masks removed from training and validation and the
+    manifest record (``None`` where no sale carries a ``Derivation`` key).
+    The record counts every keyed sale, the non-donor ones, and the keys
+    the registry does not list. An unclassified key poses no obstacle to
+    training if the sale itself qualifies. ``applied`` identifies the training
+    policy. Counts of exclusions and override admissions consider only sales
+    that pass the coverage check. The per-key census retains all reports.
     """
     from ..derivations import MULTI_SEP
 
+    supported = supported_sale_prices(rows)
+    candidate = candidate & supported
+    held = held & supported
     every = np.ones(len(rows), dtype=bool)
     donor, seen = _purchase_gap_donors(rows, every)
     keyed = ("Derivation" in rows) and rows.Derivation.notna().any()
     if not keyed:
-        none = np.zeros(len(rows), dtype=bool)
-        return none, none, None
+        return ~supported, ~supported, None
     col = rows.Derivation.to_numpy(dtype=object, na_value=None)
     keys = [[] if v is None else [p.strip() for p in str(v).split(MULTI_SEP) if p.strip()]
             for v in col]
@@ -283,7 +290,6 @@ def _provenance(rows, held, candidate, supplied, validate):
                   nondonor=int(nondonor.sum()),
                   nondonor_by_key=dict(sorted(excluded.items())),
                   unclassified_by_key=dict(sorted(unclassified.items())))
-    none = np.zeros(len(rows), dtype=bool)
     if supplied is None:
         record.update(excluded_from_eligible=int((candidate & nondonor).sum()))
     else:   # the caller's mask governs training; say how many of these it admits
@@ -292,8 +298,9 @@ def _provenance(rows, held, candidate, supplied, validate):
         record.update(validation_targets=int((held & nondonor).sum()))
     else:
         record.update(excluded_from_validation=int((held & nondonor).sum()))
-    return (nondonor if supplied is None else none,
-            none if validate else nondonor, record)
+    untrained = ~supported if supplied is not None else ~supported | nondonor
+    unchecked = ~supported if validate else ~supported | nondonor
+    return untrained, unchecked, record
 
 
 def fit_sales(crop, *, unit, country, currency, market, period, form, stage,

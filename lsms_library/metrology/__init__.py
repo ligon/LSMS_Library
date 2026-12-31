@@ -515,6 +515,13 @@ class Metrology:
         (``incomplete_keys``). The report keeps the row's native index, so
         each sale links back to its row.
 
+        Malawi sales require positive quantity and receipt, ``Sale_gate=yes``
+        and ``Sale_coverage=complete`` for training and validation (GH #2775).
+        A sale without this evidence stays in the report with unknown
+        evaluation. Neither provenance override supplies the missing evidence.
+        Rebuild old Malawi tables and keep both fields when selecting columns.
+        Other countries without sale diagnostics retain their own rules.
+
         By default a sale unit stating no size takes the dimension holding
         the majority of the eligible sales stating one, of that crop, form and
         stage in its country (Q2210-6, ruling 2026-12-21), none on an exact
@@ -626,6 +633,8 @@ class Metrology:
         Unit_sold may use the harvest record's unit. The crosswalk's
         eligible mask overrides the sale donor rule for training only.
         ``validate_non_donors`` controls validation for both roles.
+        Neither switch bypasses the sale gate and matched-coverage
+        requirements of ``capeau_dercon_sales`` (GH #2775).
         Only purchases contribute to the tuning scores.
         Explicitly match good, form and u to the food vocabulary.
         Optional columns are eligible, holdout and period.

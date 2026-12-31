@@ -3047,6 +3047,26 @@ Columns:
       optional: true
       additive: true
       note: What the sale brought in, in local currency.
+    Sale_gate:
+      type: str
+      optional: true
+      note: >-
+        Malawi sale responses on the lines contributing to this row (GH #2775).
+        `yes` and `no` are unanimous recorded answers. `unknown` marks missing
+        or unrecognized answers and `mixed` marks several response types.
+        NA means no matched sale report or a provider without this field.
+    Sale_coverage:
+      type: str
+      optional: true
+      note: >-
+        Malawi sale amounts before summing (GH #2775). `complete` means both
+        amounts were recorded on every contributing line, including recorded
+        zeros. `partial` has both complete and incomplete lines. `disjoint`
+        has both totals but no complete line. `quantity_only`, `value_only`
+        and `blank` identify the remaining patterns. NA means no matched
+        report or a provider without this field. Only unanimous `no` with
+        `blank` supplies two inferred zeros. A Malawi sale price requires
+        `Sale_gate=yes`, `Sale_coverage=complete` and positive totals.
     Value_harvested:
       optional: true
       additive: true
