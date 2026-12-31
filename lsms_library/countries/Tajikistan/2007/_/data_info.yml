@@ -1,7 +1,12 @@
 Country: Tajikistan
 Wave: 2007
 household_roster:
-    file: ../Data/r1m1.dta
+    # Combine regular round 1 (r1m1, 4,644 HH / 28,957 persons) and the
+    # disjoint Nov 2007 Sughd re-collection (sm1, 216 HH / 1,366 persons)
+    # to cover all 4,860 sampled households (GH #2048).
+    file:
+        - ../Data/r1m1.dta
+        - ../Data/sm1.dta
     idxvars:
         i: hhid
         pid: memid
@@ -41,7 +46,12 @@ household_roster:
                 'not related': not related
 
 cluster_features:
-    file: ../Data/r1m0.dta
+    # Combine regular round 1 (r1m0, 267 PSUs) and the disjoint Sughd
+    # re-collection (sm0, 18 PSUs including 3 Sughd-only PSUs / 54 HHs)
+    # to cover all 270 sampled clusters (GH #2048).
+    file:
+        - ../Data/r1m0.dta
+        - ../Data/sm0.dta
     idxvars:
         i: hhid
         v: psuid
@@ -76,7 +86,11 @@ sample:
 individual_education:
     # m3bq5 "what is the highest diploma you have obtained?" — clean 8-level
     # diploma labels in the .dta; pass through verbatim (free-text attainment).
-    file: ../Data/r1m3b.dta
+    # Combine regular round 1 (r1m3b) and disjoint Sughd re-collection (sm3b)
+    # to cover all 4,860 sampled households (GH #2048).
+    file:
+        - ../Data/r1m3b.dta
+        - ../Data/sm3b.dta
     idxvars:
         i: hhid
         pid: memid
@@ -86,15 +100,18 @@ individual_education:
             - mappings: ['harmonize_education', 'Original Label', 'Preferred Label']
 
 housing:
-    # Module 7: r1m7a (structure + tenure), r1m7b (electricity),
-    # r1m7c (water + toilet).  One row per hhid in each; merged on i.
+    # Module 7: r1m7a/sm7a (structure + tenure), r1m7b/sm7b (electricity),
+    # r1m7c/sm7c (water + toilet).  One row per hhid across disjoint round-1
+    # (4,644 HH) and Sughd re-collection (216 HH) files = 4,860 HH (GH #2048).
     # Source labels are already human-readable strings (verbatim pass-through).
     dfs:
         - df_a
         - df_b
         - df_c
     df_a:
-        file: ../Data/r1m7a.dta
+        file:
+            - ../Data/r1m7a.dta
+            - ../Data/sm7a.dta
         idxvars:
             i: hhid
         myvars:
@@ -104,13 +121,17 @@ housing:
             Floor: m7aq5
             Rooms: m7aq9
     df_b:
-        file: ../Data/r1m7b.dta
+        file:
+            - ../Data/r1m7b.dta
+            - ../Data/sm7b.dta
         idxvars:
             i: hhid
         myvars:
             Electricity: m7bq9
     df_c:
-        file: ../Data/r1m7c.dta
+        file:
+            - ../Data/r1m7c.dta
+            - ../Data/sm7c.dta
         idxvars:
             i: hhid
         myvars:

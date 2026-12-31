@@ -610,9 +610,10 @@ market and then repeating that sample request could append =.0= to
 all 4,860 sample keys and break every literal match. The all-wave
 sample showed the suffix in all four waves. Apply =format_id= at
 extraction, as on the cluster index. For older extracts, apply it
-to both sets of keys before joining. In 2007 the cluster file covers
-267 of the 270 sample areas. The three missing areas account for all
-54 unmatched households (#1441, #2048).
+to both sets of keys before joining. Before GH #2048, the 2007 cluster
+table read =r1m0.dta= alone (267 of 270 sample areas, leaving 54 unmatched
+households, #1441); combining =r1m0.dta= and =sm0.dta= covers all 270
+sample areas and links all 4,860 households directly (GH #2048).
 
 The 2003 and 2007 cluster files use lower-case settlement names.
 The =Rural= table in =categorical_mapping.org= maps them to the
@@ -635,7 +636,10 @@ following =lsms_library/data_info.yml='s canonical contract. The registry
 comment "Area is in sotka (1/100 ha)" contradicts that implementation and
 must not be interpreted as the served-unit contract.
 
-The October cold corpus reproduced 3,974 rows with Area total 882.38 hectares.
+The October cold corpus reproduced 3,974 rows with Area total 882.38 hectares
+from the Round-1 files alone; adding the Sughd re-collection plots (=sm12a1.dta=
+187 owned and =sm12a2.dta= 101 rented-in, GH #2048) raises the 2007 land roster
+to 4,262 unique =(t, i, plot_id)= keys and 955.68 hectares.
 The prior shared country aggregate held 88,238, while its wave parquet already
 matched the rebuilt country frame by fingerprint. This exposes an older stale
 aggregate, not a conversion introduced by the v0.15.0 train. The total is a
@@ -647,48 +651,57 @@ Module 12 A1 Q9 records documentary evidence, including certificates, sealed act
 These responses appear in =LandTitleDocument=.
 An explicit no-document response is distinct from the missing values on plots for which the question was unasked or unanswered.
 
-* Which 2007 sources include the 216 re-collected Sughd households (GH #1983)
+* Which 2007 sources include the 216 re-collected Sughd households (GH #1983, #2048)
 
 The 2026-12-16 input audit checked household keys using =format_id=.
 The fieldwork account above distinguishes the full Sughd re-collection
 from the shorter second-round visit.  The released files agree with that
 distinction.  Within each row of this table the household sets match.
 
-| Files in =2007/Data/=        | Households | Coverage                                  |
-|------------------------------+------------+-------------------------------------------|
-| =weights= and =Pov_final=    |      4,860 | All weights positive                      |
-| =r1m0=, =r1m1=, =r1m9=      |      4,644 | Regular first-round sources               |
-| =sm0=, =sm1=, =sm9=         |        216 | All in Sughd, disjoint from =r1m1=        |
-| =r2m9=                      |      4,490 | All in =r1m9=, none in =sm9=              |
+| Files in =2007/Data/=                       | Households | Coverage                           |
+|---------------------------------------------+------------+------------------------------------|
+| =weights= and =Pov_final=                   |      4,860 | All weights positive               |
+| =r1m0=, =r1m1=, =r1m3b=, =r1m7a/b/c=, =r1m9= |      4,644 | Regular first-round sources        |
+| =sm0=, =sm1=, =sm3b=, =sm7a/b/c=, =sm9=     |        216 | All in Sughd, disjoint from =r1m*= |
+| =r2m9=                                      |      4,490 | All in =r1m9=, none in =sm9=       |
 
 The union of the regular first-round and re-collected households equals
-the sample in both =weights= and =Pov_final=.  The roster in
-=2007/_/data_info.yml= uses =r1m1= alone (28,957 person rows).
-=sm1= contains another 1,366 person rows.  Both =life_satisfaction.py=
-and =food_security_hfias.py= use =r1m9= alone.
-
-=cluster_features= uses =r1m0= alone (GH #1441 and #2048). All 267
-returned clusters have a =Region= and =Rural= answer. The two cover
-files =r1m0= and =sm0= together match all 4,860 records in =weights=
-by =hhid= and =psuid=. Neither =h_q7= nor =location= varies within
-any of the 270 clusters in the combined covers. Three clusters appear
-only in =sm0=. Their 54 households all have positive weights and
-account for every missing Region market in 2007. The fieldwork
-account above also counts 54 households missed on a second visit.
-That count alone cannot identify them with these re-collected cases.
-
-The comment in =2007/_/life_satisfaction.py= says “folding sm9 in under
-the same t would duplicate (t, i, Domain) for panel households
-re-interviewed in the supplement.”  The observed overlap is zero.  Both
-satisfaction items and all 18 HFIAS inputs have matching variable and
-response labels in =sm9= and =r1m9= after normalizing case and whitespace.
-The existing filters retain 216 additional responses in each satisfaction
-domain.  In =r2m9= the same two field names have different meanings.
-
-Check correspondence module by module.  For example, =sm12c2.dta=
-contains 3,180 crop records for 159 of the =sm1= households.  The audit
-reads all eight numeric columns with its legacy Stata reader (format 113).
-Only two column names match those of =r1m12c2.dta= even after folding case.
+the sample in both =weights= and =Pov_final=.  Under GH #2048, every
+verified 2007 loader unions the disjoint =r1m*= and =sm*= files:
+- =2007/_/data_info.yml= pairs =r1m1= + =sm1= in =household_roster=
+  (28,957 + 1,366 = 30,323 person rows across 4,860 households, driving
+  =household_characteristics= as well), =r1m3b= + =sm3b= in
+  =individual_education= (23,663 + 1,066 = 24,729 rows across 4,845
+  households), and =r1m7a/b/c= + =sm7a/b/c= in =housing= (4,860 households).
+- =cluster_features= combines =r1m0= + =sm0= across all 270 clusters
+  (GH #1441 and #2048).  The two cover files together match all 4,860
+  records in =weights= by =hhid= and =psuid=; neither =h_q7= nor
+  =location= varies within any of the 270 clusters.  Adding the three
+  clusters that appear only in =sm0= resolves the 54 previously unmatched
+  households so 2007 has zero missing =Region= or =Rural= markets.
+  =2007/_/interview_date.py= likewise unions =r1m0= + =sm0= (4,643 + 216
+  = 4,859 valid 2007 dates; all 216 =sm0= interviews fall in November 2007).
+- =2007/_/life_satisfaction.py= and =2007/_/food_security_hfias.py= union
+  disjoint =r1m9= and =sm9= (9,251 + 432 = 9,683 satisfaction rows and
+  4,644 + 216 = 4,860 HFIAS rows).  Both current-satisfaction items and
+  all 18 HFIAS inputs share matching variable and response labels after
+  normalizing case and whitespace, whereas in =r2m9= the two satisfaction
+  field names have different meanings.  Note the recall-window caveat on
+  =food_security_hfias=: Round 1 (=r1m9.dta=, =TLSS07HHQE.pdf= pp. 59--60)
+  asked HFIAS items over a *4-week* recall window, whereas the November
+  2007 Sughd re-collection (=sm9.dta=, =TLSS07HHQSE.pdf= pp. 59--60;
+  DDI pp. 4, 6) shortened the HFIAS recall window to *2 weeks* to avoid
+  overlapping Ramadan, while keeping identical frequency-category labels.
+- =2007/_/plot_features.py= unions =r1m12a1/a2/a3= (3,974 plots) with
+  =sm12a1.dta= (187 owned plots) and =sm12a2.dta= (101 rented-in plots)
+  for 4,262 plots across 3,088 households (955.68 ha), normalizing
+  lowercase =sm12a*= value labels on =SoilType=, =Irrigated=, and
+  =LandTitleDocument= and disambiguating one household's duplicate
+  within-subsection rented-in =plotcode= by appending a =-2= suffix
+  (=rented_in-<n>=, =rented_in-<n>-2=).  No =sm12a3.dta= (rented-out
+  plots) file was distributed; =sm12c2.dta= is a 3,180-row Module 12
+  Part C crop file (legacy Stata format 113 with cp1251-corrupted column
+  names) and is NOT an equivalent of =r1m12a3.dta=.
 
 * 2026-12-21 -- Code-shaped values decoded under GH #2161
 
@@ -702,10 +715,11 @@ file (=_/missing_codes.yml=):
 | =2007/Data/r1m7a.dta= | =m7aq9= | 99 | =housing.Rooms= | 2007 | 2 |
 | =2007/Data/r1m7a.dta= | =m7aq9= | -8 | =housing.Rooms= | 2007 | 1 |
 
-- =housing= reads the regular first-round =r1m7a.dta= only (4,644
-  households, see "Which 2007 sources include the 216 re-collected Sughd
-  households" above), so the decision is keyed on that file and does not
-  reach =sm7a.dta=.
+- =housing= reads both the regular first-round =r1m7a.dta= (4,644
+  households) and the Sughd re-collection =sm7a.dta= (216 households,
+  GH #2048; see "Which 2007 sources include the 216 re-collected Sughd
+  households" above).  The =missing_codes.yml= rule remains keyed on
+  =2007/Data/r1m7a.dta= (neither =99= nor =-8= occurs in =sm7a.dta= =m7aq9=).
 - -8 has support beyond the ruling: other variables of =r1m7a.dta= label
   -8 "unknown" and -9 "refusal" (the generated tier-A entries for
   =m7aq14=, =m7aq16=, =m7aq17=).  99 rests on the ruling and the census

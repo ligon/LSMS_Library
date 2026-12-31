@@ -70,7 +70,7 @@ def test_direct_cluster_matches_survive_coverage_expansion():
     pd.testing.assert_frame_equal(first, single(), check_exact=True)
     clusters = country().cluster_features()
     counts = {"1999": (2000, 125, 2000), "2003": (4160, 208, 4160),
-              "2007": (4860, 267, 4806), "2009": (1503, 167, 1503)}
+              "2007": (4860, 270, 4860), "2009": (1503, 167, 1503)}
     assert set(sample.index.unique("t")) == set(counts)
     for wave, (households, areas, linked) in counts.items():
         keys = sample.xs(wave, level="t").v
@@ -98,6 +98,5 @@ def test_rural_cluster_and_household_markets_agree_where_linked():
     assert len(sample) == len(markets) == 12523
     joined = sample.join(labels.rename("settlement"), on=["t", "v"], validate="many_to_one")
     missing = joined.settlement.isna()
-    assert missing.sum() == 54 and joined.loc[missing, "t"].eq("2007").all()
-    assert joined.loc[missing, "m"].notna().all()
-    assert joined.loc[~missing, "m"].eq(joined.loc[~missing, "settlement"]).all()
+    assert missing.sum() == 0
+    assert joined["m"].eq(joined["settlement"]).all()

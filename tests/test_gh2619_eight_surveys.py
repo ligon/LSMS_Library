@@ -83,7 +83,7 @@ def test_pooled_district_blanks_and_unmatched_households_keep_their_meanings():
 
     names = ["Kazakhstan", "Pakistan", "Tajikistan"]
     markets = ll.Feature("sample")(names, market="Region")
-    for name, missing in zip(names, [0, 11, 54]):
+    for name, missing in zip(names, [0, 11, 0]):
         assert markets.attrs["sampling"][name] == attached[name]
         values = markets.xs(name, level="country").index.get_level_values("m")
         assert values.isna().sum() == missing

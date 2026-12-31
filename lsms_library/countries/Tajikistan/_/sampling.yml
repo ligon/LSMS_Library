@@ -85,21 +85,21 @@ Sampling:
           coverage: complete
           level: oblast
           meaning: >-
-            Oblast recorded on the regular first-round household cover. Each returned
-            cluster has an oblast.
-          source: 2007/Data/r1m0.dta, h_q7 by psuid
+            Oblast recorded on the regular first-round and Sughd re-collection
+            household covers. Every sampled cluster has a single oblast.
+          source: 2007/Data/r1m0.dta and 2007/Data/sm0.dta — h_q7 by psuid
           parents: []
           comparability: changed
           note: >-
             The code set differs from 2003. The library retains RRP and Sogd separately
-            from the earlier RRS and sogdian. Clusters found only in the Sughd
-            re-collection lack a row here, so some sampled households lack a Region
-            market.
+            from the earlier RRS and sogdian. Combining r1m0.dta and sm0.dta covers all
+            270 clusters and all 4,860 sampled households with zero missing Region
+            markets (GH #2048).
           source_type: derived-from-data
           confidence: high
           locator: >-
-            2007/_/data_info.yml, cluster_features. Compare h_q7 in sm0.dta and psuid
-            in weights.dta. See the re-collection discussion in _/CONTENTS.org.
+            2007/_/data_info.yml, cluster_features (r1m0.dta and sm0.dta), matching
+            all 270 psuid values in weights.dta. See _/CONTENTS.org.
         District:
           coverage: absent
           source_type: derived-from-data
