@@ -100,3 +100,13 @@ base above using the private Togo inputs.
   16 separately staged Togo harvest tests passed. Strict API audit passed.
   The private dispatch report records commands, aggregate evidence, the
   condition-keyed valuation effect and the limits of this Togo-only replay.
+
+### Panel integration
+
+A state and its native wording can move together to the wrong plot without
+changing either marginal or their joint counts. The merged checks should
+also match the survey codes to each serving key. Construct the Togo panel
+household from the weights and 2018 cover using the existing test oracle.
+Use the survey's field and parcel and the crop vocabulary, independently of
+the two outcomes, and reject duplicated or missing keys. The sales-only
+Farm-level check remains separate. No production changes.
