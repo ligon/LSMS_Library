@@ -454,27 +454,29 @@ def test_held_food_acquired_litro_2018_and_2021_pins(litro_without_mass):
     assert pb["total_litro_pos_rows"] == 10247
     assert pb["total_litro_na_rows"] == 1682
     assert pb["total_litro_sum_L"] == pytest.approx(31060.50, abs=1e-4)
-    assert pb["total_litro_kg_current"] == pytest.approx(41395.333333, abs=1e-2)
+    assert pb["total_litro_kg_current"] == pytest.approx(38825.625, abs=1e-2)
     assert pb["total_litro_kg_1to1"] == pytest.approx(31060.50, abs=1e-4)
     assert pb["total_litro_kg_phys"] == pytest.approx(31614.6648, abs=1e-2)
-    assert pb["total_delta_kg_1to1"] == pytest.approx(-10334.833333, abs=1e-2)
+    assert pb["total_delta_kg_1to1"] == pytest.approx(-7765.125, abs=1e-2)
 
-    assert pb["pooled_litro_rung_counts"] == {
-        "unit": 11847,
-        "item_unit": 65,
-        "item_unit_tight": 17,
-    }
-    assert pb["pooled_litro_kg_unit_values"] == [pytest.approx(4.0 / 3.0)]
+    # Since GH #1725 (PR #2799) the rounded 2021-22 reports supply no price evidence,
+    # so every Litro row reads 2018-19's u-pooled factor.  With that filter switched off
+    # the figures were 41,395.33 kg, unit 11,847 / item_unit 65 / item_unit_tight 17,
+    # 4/3 kg pooled and 10/7 kg for 2021-22 alone.
+    assert pb["pooled_litro_rung_counts"] == {"unit": 11929}
+    assert pb["pooled_litro_kg_unit_values"] == [pytest.approx(1.25)]
     assert pb["single_wave_litro_factors"]["2018-19"]["kg_unit_values"] == [pytest.approx(1.25)]
-    assert pb["single_wave_litro_factors"]["2021-22"]["kg_unit_values"] == [pytest.approx(10.0 / 7.0)]
+    # 2021-22 alone has no eligible price, so no Litro row gets a factor.
+    assert pb["single_wave_litro_factors"]["2021-22"]["rung_counts"] == {"none": 6532}
+    assert pb["single_wave_litro_factors"]["2021-22"]["kg_unit_values"] == []
 
     bw = pb["by_wave_summary"].set_index("wave")
     assert int(bw.loc["2018-19", "litro_rows"]) == 5397
     assert int(bw.loc["2018-19", "litro_na_rows"]) == 0
     assert int(bw.loc["2018-19", "litro_items"]) == 15
     assert bw.loc["2018-19", "litro_sum_L"] == pytest.approx(14308.50, abs=1e-4)
-    assert bw.loc["2018-19", "litro_kg_current"] == pytest.approx(19090.666667, abs=1e-2)
-    assert bw.loc["2018-19", "delta_litro_kg_1to1"] == pytest.approx(-4782.166667, abs=1e-2)
+    assert bw.loc["2018-19", "litro_kg_current"] == pytest.approx(17885.625, abs=1e-2)
+    assert bw.loc["2018-19", "delta_litro_kg_1to1"] == pytest.approx(-3577.125, abs=1e-2)
     assert bw.loc["2018-19", "litro_kg_phys"] == pytest.approx(14235.4448, abs=1e-2)
 
     assert int(bw.loc["2021-22", "litro_rows"]) == 6532
@@ -482,6 +484,6 @@ def test_held_food_acquired_litro_2018_and_2021_pins(litro_without_mass):
     assert int(bw.loc["2021-22", "litro_na_rows"]) == 1682
     assert int(bw.loc["2021-22", "litro_items"]) == 25
     assert bw.loc["2021-22", "litro_sum_L"] == pytest.approx(16752.00, abs=1e-4)
-    assert bw.loc["2021-22", "litro_kg_current"] == pytest.approx(22304.666667, abs=1e-2)
-    assert bw.loc["2021-22", "delta_litro_kg_1to1"] == pytest.approx(-5552.666667, abs=1e-2)
+    assert bw.loc["2021-22", "litro_kg_current"] == pytest.approx(20940.0, abs=1e-2)
+    assert bw.loc["2021-22", "delta_litro_kg_1to1"] == pytest.approx(-4188.0, abs=1e-2)
     assert bw.loc["2021-22", "litro_kg_phys"] == pytest.approx(17379.22, abs=1e-2)
