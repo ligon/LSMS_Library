@@ -12163,7 +12163,9 @@ def median_price_valuation(item_df, geo_levels, *,
         ``kg_qty`` is the sold quantity in kilograms.  Rows with a zero or
         missing price are excluded from the median pool (matching the WB
         ``replace crop_price_temp = . if ==0``), but still *receive* an
-        imputed price in step 3.
+        imputed price in step 3. For Malawi ``Value_sold`` donors, an
+        affirmative sale, complete coverage and positive native amounts
+        are required even with explicit ``kg_qty`` (GH #2775).
     2.  *Median ladder*.  For each ``(geo_cell, *item_keys)`` group, count the
         usable observed prices ``n``.  Walking ``geo_levels`` from finest
         to coarsest, then a final national level, the imputed price for a row
@@ -12529,6 +12531,10 @@ def median_price_valuation(item_df, geo_levels, *,
         price = value / sold_kg
     price = price.replace([np.inf, -np.inf], np.nan)
     price = price.where(price > 0)
+    if value_col == 'Value_sold':
+        from ._sale_evidence import supported_sale_prices
+
+        price = price.where(supported_sale_prices(df))
 
     # GH #1254: local currency prices from different survey years must not
     # mix by default, at either a geographic rung or the national fallback.

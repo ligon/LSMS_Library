@@ -1797,6 +1797,9 @@ def survey_kg_price_factors(df: Any) -> pd.DataFrame | None:
 
     A sale is a row with ``Quantity_sold > 0``, ``Value_sold > 0`` and a usable
     ``Unit_sold`` -- the sale's OWN unit, never the harvest's (GH #824).  The
+    Malawi price reference further requires an affirmative sale and complete
+    line coverage on each donor, on both sides of the ratio (GH #2775). A
+    harvest can be judged even if its household has no eligible sale. The
     survey's sold kilograms (``Quantity_sold_kg``) are not read: on a sale in the
     harvest's unit they equal the harvest's kilograms per unit on most rows (Niger
     2021-22: 939 of 1,134), so they would judge the survey by itself.
@@ -1856,6 +1859,8 @@ def _sale_price_reference(df: pd.DataFrame, candidate: np.ndarray
     ``None`` when the frame has no ``u`` or no ``Unit_sold`` axis; arrays of
     ``len(df)`` otherwise (``implied`` NaN where no rung passes its gates).
     """
+    from ._sale_evidence import supported_sale_prices
+
     n = len(df)
     units: dict[str, int] = {}
     harvest_u = _axis_ids(df, "u", units)
@@ -1873,6 +1878,7 @@ def _sale_price_reference(df: pd.DataFrame, candidate: np.ndarray
     usable_harvest = _per_row(harvest_u, _usable_units(harvest_u[1]), False)
     sale = (np.isfinite(sold_q) & (sold_q > 0) & np.isfinite(sold_v) & (sold_v > 0)
             & np.isfinite(price) & (price > 0) & usable_sold)
+    sale &= supported_sale_prices(df)
     by_mass = sale & np.isfinite(mass_sold)
     by_unit = sale & ~np.isfinite(mass_sold)
     judged = candidate & usable_harvest & ~np.isfinite(mass_harvest)

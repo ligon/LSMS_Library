@@ -1,4 +1,4 @@
-"""GH #2775. Synthetic crop sales and buyers in the two sale-price fits."""
+"""GH #2775. Synthetic sales in both price fits and crop price pools."""
 from importlib.resources import files
 
 import numpy as np
@@ -6,7 +6,8 @@ import pandas as pd
 import pytest
 import yaml
 
-from lsms_library import Metrology
+from lsms_library import Metrology, quantity_audit as audit
+from lsms_library.transformations import harvest_kg_factors, median_price_valuation
 
 FLAGS = ["Sale_gate", "Sale_coverage"]
 SUSPECT = "Malawi::crop_production::sale-basis-from-price-overrule"
@@ -202,3 +203,85 @@ def test_empty_union_columns_do_not_change_an_unrelated_fit_id(joint):
     empty = sales.assign(Sale_gate=pd.NA, Sale_coverage=pd.NA)
     assert (_fit(sales, joint, country="Plain").fit_id
             == _fit(empty, joint, country="Plain").fit_id)
+
+
+def _market():
+    # Exactly enough on both sides to price a basket at 500 / 200 = 2.5 kg.
+    kg = [_line(f"kg{k}", 1., 200.) for k in range(5)]
+    baskets = [_line(f"basket{k}", 1., 500., unit="basket") for k in range(5)]
+    crop = _crop(*kg, *baskets, _line("target", 0., 0., "no", "blank"))
+    return crop.assign(Quantity=10., Quantity_kg=np.nan, KgFactor=np.nan)
+
+
+def _target(frame):
+    return frame.xs("target", level="i").iloc[0]
+
+
+@pytest.mark.parametrize("donor, marker, invalid", [
+    ("kg0", "Sale_gate", "mixed"),
+    ("basket0", "Sale_coverage", "disjoint"),
+    ("kg0", "Sale_coverage", "partial"),
+    ("basket0", "Sale_gate", pd.NA),
+])
+def test_a_suspect_fifth_sale_cannot_support_either_side_of_a_price_check(donor, marker, invalid):
+    crop = _market()
+    crop.attrs["country"] = "Malawi"
+    measured = crop.assign(KgFactor=2.5, Quantity_kg=25.)
+    screens = [audit.survey_kg_price_factors, audit.reported_kg_factor_price_factors]
+    for screen in screens:
+        assert _target(screen(measured)).kg_price_implied == pytest.approx(2.5)
+    # A household without sales can receive a weight based on eligible donors.
+    target = _target(harvest_kg_factors(crop, price_implied=True))
+    assert target.KgFactorSource == "price_implied"
+    assert (target.kg_price_n_kg, target.kg_price_n_unit) == (5, 5)
+    for df in (crop, measured):
+        df.loc[df.index.get_level_values("i") == donor, marker] = invalid
+    for screen in screens:
+        assert pd.isna(_target(screen(measured)).kg_price_implied)
+    assert _target(harvest_kg_factors(crop, price_implied=True)).KgFactorSource == "none"
+
+
+@pytest.mark.parametrize("explicit_kg", [False, True])
+@pytest.mark.parametrize("weighted", [False, True])
+def test_median_uses_matched_prices_only_but_values_every_recipient(explicit_kg, weighted):
+    crop = _crop(
+        _line("anchor"), _line("partial", 10., coverage="partial"),
+        _line("disjoint", 10., coverage="disjoint"), _line("no", 10., gate="no"),
+        _line("observed zero", 0., 2500.), _line("inferred zero", 0., 0., "no", "blank"),
+    ).assign(Quantity=3., weight=1., condition="as_reported", country="Malawi")
+    # Supplying even a positive denominator cannot repair an unqualified pair.
+    kg = crop.Quantity_sold.where(crop.Quantity_sold > 0, 10.) if explicit_kg else None
+    valued = median_price_valuation(
+        crop, ["v"], item_keys=("crop", "condition"), kg_qty=kg,
+        weight_col="weight" if weighted else None, donor_keys={"condition": "Condition_sold"})
+    assert valued.index.equals(crop.index)
+    assert valued._unit_price.eq(625.).all()
+    assert valued.Value.eq(1875.).all()
+
+
+@pytest.mark.parametrize("drop", [*FLAGS, FLAGS])
+def test_stale_malawi_prices_are_refused_even_in_a_mixed_market(drop):
+    sales = _market().drop(columns=drop)
+    legacy = _market().drop(columns=FLAGS)
+    pooled = pd.concat({"Malawi": sales, "Plain": legacy}, names=["country"])
+    # Even an entirely blank union column must leave the other country alone.
+    for frame in (pooled, pooled.assign(Sale_gate=pd.NA, Sale_coverage=pd.NA)):
+        factors = harvest_kg_factors(frame, price_implied=True)
+        prices = median_price_valuation(frame, [], item_keys=("crop",), kg_qty=frame.Quantity_sold)
+        for provider, source in [("Malawi", "none"), ("Plain", "price_implied")]:
+            assert _target(factors.xs(provider, level="country")).KgFactorSource == source
+        assert prices.xs("Malawi", level="country")._unit_price.isna().all()
+        assert prices.xs("Plain", level="country")._unit_price.eq(350.).all()
+
+
+def test_a_custom_value_pool_and_an_unmarked_generic_market_keep_their_rules():
+    legacy = _market().drop(columns=FLAGS)
+    assert _target(harvest_kg_factors(legacy, price_implied=True)).KgFactorSource == "price_implied"
+    sales = legacy.assign(custom_value=legacy.Value_sold)
+    sales.attrs["country"] = "Malawi"
+    assert _target(harvest_kg_factors(sales, price_implied=True)).KgFactorSource == "none"
+    valued = median_price_valuation(sales, [], item_keys=("crop",), kg_qty=sales.Quantity_sold)
+    assert valued._unit_price.isna().all()
+    custom = median_price_valuation(sales, [], item_keys=("crop",), kg_qty=sales.Quantity_sold,
+                                    value_col="custom_value")
+    assert custom._unit_price.eq(350.).all()
