@@ -645,14 +645,20 @@ class TestServedEHCVM2:
         with_kg = coded & flat["Quantity_kg"].notna()
         assert flat.loc[with_kg, "Derivation"].astype("string").str.contains(
             "::crop_disposition::sold-kg-estimate", regex=False).all()
-        # crop_production serves no sale at a "No" (Value_sold NA); here it is worth 0.
+        # crop_production serves a sold "No" as 0 on every row of the crop, as here
+        # (GH #2847, ruling 2026-12-31; it served NA until then).
         at = flat.loc[gate_no & sold, ["i", "crop"]].merge(cp, on=["i", "crop"])
-        assert at[["Value_sold", "Quantity_sold"]].isna().all().all()
+        if "Sale_response" in cp.columns:
+            assert at[["Value_sold", "Quantity_sold"]].eq(0).all().all()
+            assert at["Sale_response"].eq("gate-no").all()
+        else:
+            assert at[["Value_sold", "Quantity_sold"]].isna().all().all()
         assert at[["i", "crop"]].drop_duplicates().shape[0] == int((gate_no & sold).sum())
 
     def test_I3_sold_identity(self, served):
         country, _, flat, cp = served
-        sales = cp[cp["Quantity_sold"].notna() | cp["Value_sold"].notna()]
+        # A sale is a positive amount: a "No" is 0 on every row of its crop (GH #2847).
+        sales = cp[(cp["Quantity_sold"].fillna(0) > 0) | (cp["Value_sold"].fillna(0) > 0)]
         sold = flat[flat["use"].eq("sold")
                     & ((flat["Quantity"].fillna(0) > 0) | (flat["Value"].fillna(0) > 0))]
         m = sales.merge(sold, on=["i", "crop"], how="outer", indicator=True,
@@ -722,7 +728,7 @@ class TestServedEHCVM2:
         _, _, _, cp = served
         derived = _derived(cp)
         assert not cp.loc[derived].duplicated(["t", "i", "crop"]).any()
-        assert not cp.loc[cp["Quantity_sold"].notna()].duplicated(["t", "i", "crop"]).any()
+        assert not cp.loc[cp["Quantity_sold"].fillna(0) > 0].duplicated(["t", "i", "crop"]).any()
 
     def test_section_4_overwrite_recipe(self, served):
         """A caller's own one-unit sum, written by the recipe, reproduces the served
@@ -736,7 +742,7 @@ class TestServedEHCVM2:
                                       check_exact=False)
         moved = _moved_cells(overwrite_derived_total(cp, totals * 2), cp)
         assert moved == {"Quantity": int((derived & cp["Quantity"].notna()).sum())}
-        assert int((derived & cp["Quantity_sold"].notna()).sum()) in SALES_ON_DERIVED[country]
+        assert int((derived & (cp["Quantity_sold"].fillna(0) > 0)).sum()) in SALES_ON_DERIVED[country]
         # The caller's kilograms go on the same row (the served total kept here, so only
         # Quantity_kg moves, on every derived row).
         assert (int(derived.sum()), int((derived & cp["Quantity_kg"].notna()).sum())) \

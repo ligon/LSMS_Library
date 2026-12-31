@@ -304,6 +304,7 @@ def _oracle_2018():
         "Quantity_sold": pd.to_numeric(codes["s16cq16a"]).values,
         "Unit_sold": _codes(codes["s16cq16b"]).values,
         "Value_sold": pd.to_numeric(codes["s16cq17"]).values,
+        "gate": labels["s16cq15"].astype("string").str.strip().values,
     }).set_index(["i", "plot_id", "crop"]).sort_index()
 
 
@@ -371,8 +372,15 @@ class TestServed:
         oracle = _oracle_2018()
         assert oracle.index.is_unique
         assert w18.index.equals(oracle.index)
-        for col in ("Quantity", "Quantity_sold", "Value_sold"):
-            _same(w18[col], oracle[col])
+        # GH #2847 (ruling 2026-12-31): a line answering s16cq15 'Non' with no amount
+        # is 0 sold; every other cell is as recorded.
+        no = oracle["gate"].eq("Non").fillna(False) & oracle["Quantity_sold"].isna() \
+            & oracle["Value_sold"].isna()
+        assert int(no.sum()) == 5275
+        _same(w18["Quantity"], oracle["Quantity"])
+        for col in ("Quantity_sold", "Value_sold"):
+            _same(w18[col], oracle[col].mask(no, 0.0))
+        assert w18["Sale_response"].eq("gate-no").fillna(False).equals(no)
         for col in ("u", "Unit_sold"):
             pd.testing.assert_series_equal(
                 w18[col].astype("string"), oracle[col].astype("string"), check_names=False)
@@ -419,7 +427,7 @@ class TestServed:
         assert int((n == 0).sum()) == FARM_NO_ROW
         # Re-pinned for GH #1437: a Farm-level row can also be a derived total alone.
         farm = w21[w21.plot_id == FARM]
-        assert int((farm.Quantity_sold.notna() | farm.Value_sold.notna()).sum()) == (
+        assert int(((farm.Quantity_sold > 0) | (farm.Value_sold > 0)).sum()) == (
             FARM_TWO_ROWS + FARM_THREE_PLUS + FARM_NO_ROW)
 
     def test_2021_each_sale_is_on_one_row_as_recorded(self, w21):
@@ -427,7 +435,8 @@ class TestServed:
         lines = harvest.groupby(["i", "crop"]).size().rename("lines").reset_index()
         sales = records[(records.Quantity_sold > 0) | (records.Value_sold > 0)].merge(
             lines, on=["i", "crop"], how="left")
-        sold = w21[w21.Quantity_sold.notna() | w21.Value_sold.notna()]
+        # A sale is a positive amount; a "Non" is 0 on every row of its crop (GH #2847).
+        sold = w21[(w21.Quantity_sold > 0) | (w21.Value_sold > 0)]
         assert not sold.duplicated(["i", "crop"]).any(), "a sale on two rows"
         joined = sales.merge(sold, on=["i", "crop"], how="outer", suffixes=("_raw", ""),
                              indicator=True, validate="one_to_one")
@@ -450,8 +459,8 @@ class TestServed:
         keyed = w21[has_key]
         assert len(keyed) == ATTACHED
         assert (keyed.plot_id != FARM).all()
-        assert (keyed.Quantity_sold.notna() | keyed.Value_sold.notna()).all()
-        assert not (w21.Quantity_sold.notna() & (w21.plot_id != FARM) & ~has_key).any()
+        assert ((keyed.Quantity_sold > 0) | (keyed.Value_sold > 0)).all()
+        assert not ((w21.Quantity_sold > 0) & (w21.plot_id != FARM) & ~has_key).fillna(False).any()
 
     def test_2021_a_farm_level_row_states_a_sale_or_a_derived_total(self, w21):
         # Re-pinned for GH #1437: the row that holds a sale can hold the total too.
@@ -459,7 +468,7 @@ class TestServed:
         farm = w21[w21.plot_id == FARM]
         keys = farm.Derivation.astype("string").fillna("").str.split("+")
         total = keys.map(lambda k: TOTAL in k)
-        assert (farm.Quantity_sold.notna() | farm.Value_sold.notna() | total).all()
+        assert ((farm.Quantity_sold > 0) | (farm.Value_sold > 0) | total).fillna(False).all()
         assert (farm.Quantity.notna() == total).all() and (farm.u.notna() == total).all()
         assert keys[~total].map(lambda k: set(k) <= {"", SOLD_KG}).all()
         for col in ("intercropped", "KgFactor_sold"):
@@ -480,9 +489,14 @@ class TestServed:
 
     @pytest.mark.parametrize("wave", sorted(WAVE_ROWS))
     def test_no_sale_zero_is_fabricated(self, flat, wave):
+        # Re-pinned for GH #2847 (rulings 2026-12-31, replacing 2026-11-04): the only
+        # zeros are the "Non" answers, each marked gate-no; the file records no 0.
         rows = flat[flat.t == wave]
-        assert int((rows.Quantity_sold == 0).sum()) == 0
-        assert int((rows.Value_sold == 0).sum()) == 0
+        no = rows.Sale_response.eq("gate-no").fillna(False)
+        assert int(no.sum()) == {"2018-19": 5275, "2021-22": 4604}[wave]
+        assert int((rows.Quantity_sold == 0).sum()) == int(no.sum())
+        assert int((rows.Value_sold == 0).sum()) == int(no.sum())
+        assert (rows.loc[no, ["Quantity_sold", "Value_sold"]] == 0).all().all()
 
     @pytest.mark.parametrize("wave", sorted(WAVE_ROWS))
     @pytest.mark.parametrize("col", ["KgFactor_sold", "months_harvested", "planting_month",

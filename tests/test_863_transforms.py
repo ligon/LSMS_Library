@@ -793,8 +793,12 @@ def test_malawi_warm_crop_revenue_by_crop_sums_back_to_the_household():
     by_crop = gross_crop_revenue(cp, by='j')
     assert list(by_crop.index.names) == ['t', 'i', 'crop']
     regrouped = by_crop.groupby(['t', 'i'])['Gross_crop_revenue'].sum()
-    assert regrouped.round(4).equals(
-        rev['Gross_crop_revenue'].reindex(regrouped.index).round(4))
+    # GH #2847 (D3): a household whose crops sum to 0 beside a sale of unknown size
+    # is missing at household grain; every household listed is its crops' sum.
+    omitted = regrouped.index.difference(rev.index)
+    assert regrouped.loc[omitted].eq(0).all() and len(omitted) < 20
+    assert rev.index.difference(regrouped.index).empty
+    assert regrouped.reindex(rev.index).round(4).equals(rev['Gross_crop_revenue'].round(4))
 
 
 @pytest.mark.requires_s3
