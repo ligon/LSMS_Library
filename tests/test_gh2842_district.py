@@ -3,7 +3,10 @@
 The served values are compared with the released files, one cluster at a time.
 The old names still work in market=, for their own survey only.
 """
+import re
+import subprocess
 import warnings
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -11,6 +14,7 @@ import yaml
 
 import lsms_library as ll
 from lsms_library.country import Country
+from lsms_library.null_index_audit import NullIndexKeyWarning
 from lsms_library.local_tools import code_label_map, format_id, get_dataframe
 from lsms_library.paths import countries_root
 
@@ -116,6 +120,41 @@ def test_an_old_name_means_nothing_in_another_survey():
                 warnings.simplefilter("error")
                 _stub(country, seen)._add_market_index(_purchases(), column)
             assert seen == [column]
+
+
+def _released():
+    """The highest version known here: the installed package or a git tag.
+
+    A source checkout has no installed version, so there only the tags count.
+    """
+    versions = [ll.__version__]
+    try:
+        versions += subprocess.run(["git", "tag", "--list", "v*"], cwd=Path(__file__).parent,
+                                   capture_output=True, text=True, check=True).stdout.split()
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    found = (re.match(r"v?(\d+)\.(\d+)", v) for v in versions)
+    return max(tuple(map(int, m.groups())) for m in found if m)
+
+
+def test_the_old_market_names_are_gone_by_the_release_that_was_announced():
+    """Fails from 0.23 on: delete _RENAMED_MARKETS and what reads it, and its tests."""
+    from lsms_library.country import _RENAMED_MARKETS_REMOVED_IN
+    limit = tuple(map(int, _RENAMED_MARKETS_REMOVED_IN.split(".")[:2]))
+    assert _released() < limit, "the old market= names were announced as removed in this release"
+
+
+@pytest.mark.parametrize("frame", [_purchases(), _purchases().droplevel("i")], ids=["household", "cluster"])
+def test_a_later_warning_names_the_market_that_was_typed(frame):
+    class Blank(type(_stub("EthiopiaRHS", []))):
+        def _market_lookup(self, column):
+            return pd.DataFrame({"t": ["2"], "v": ["a"], "m": ["here"]})
+    stub = Blank()
+    stub.name = "EthiopiaRHS"
+    with pytest.warns(DeprecationWarning, match="will be removed in 0.23.0"), \
+            pytest.warns(NullIndexKeyWarning, match="market='Woreda'.*no 'District' label"):
+        out = stub._add_market_index(frame, "Woreda")
+    assert out.index.get_level_values("m").isna().all()
 
 
 # --- with survey data ----------------------------------------------------

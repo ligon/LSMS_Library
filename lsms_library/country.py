@@ -5398,6 +5398,7 @@ class Country:
         A name in ``_RENAMED_MARKETS`` (Azerbaijan's ``'Rayon'``, GH #2842)
         is read as the column's present name, with a ``DeprecationWarning``.
         """
+        asked = column  # what the caller typed; messages say market=<this>
         column = _current_market_name(self, column)
         idx_names = list(df.index.names)
         flat = df.reset_index()
@@ -5409,7 +5410,7 @@ class Country:
                 }
                 if not _MARKET_FALLBACK_DEFERRED.get():
                     warnings.warn(
-                        f"{self.name}: market={column!r} has no geography; "
+                        f"{self.name}: market={asked!r} has no geography; "
                         "the whole survey is one market. See df.attrs['market_fallback'].",
                         MarketFallbackWarning, stacklevel=3,
                     )
@@ -5495,7 +5496,7 @@ class Country:
                     if len(clash):
                         # Core does not choose between them.
                         raise pd.errors.MergeError(
-                            f"{self.name}: market={column!r}: cluster_features "
+                            f"{self.name}: market={asked!r}: cluster_features "
                             f"labels {clash[['_t_key', key]].drop_duplicates().shape[0]} "
                             f"(t, v) key(s) of this {table or 'table'} two or more "
                             f"ways once cluster ids are matched "
@@ -5510,7 +5511,7 @@ class Country:
                                   index=flat.index, dtype=object)
             unlabelled = flat['m'].isna()
             if unlabelled.any():
-                self._report_unlabelled_markets(flat, unlabelled, column=column,
+                self._report_unlabelled_markets(flat, unlabelled, column=column, asked=asked,
                                                 table=table, cluster_grain=True)
             new_idx = []
             for n in idx_names:
@@ -5526,7 +5527,7 @@ class Country:
             # (above).  This used to surface as a bare KeyError: 'i' from the
             # merge when sample() carried the column (GH #1909 review).
             raise ValueError(
-                f"{self.name}: market={column!r} needs a household (i) or "
+                f"{self.name}: market={asked!r} needs a household (i) or "
                 f"cluster (v) index level to attach m to; "
                 f"{table or 'this table'} has neither (index: {idx_names}).")
 
@@ -5537,7 +5538,7 @@ class Country:
         residence = self.name == 'Tanzania' and column in _TANZANIA_RESIDENCE_MARKETS
         if residence:
             if 'i' not in idx_names or 't' not in idx_names:
-                raise ValueError(f"Tanzania: market={column!r} needs i and t index levels.")
+                raise ValueError(f"Tanzania: market={asked!r} needs i and t index levels.")
             flat['m'] = _tanzania_residence_market(self, flat, column, table)
         elif 'sample' in self.data_scheme:
             try:
@@ -5551,7 +5552,7 @@ class Country:
                 # not the household.  Anything else is sample's own refusal or
                 # bug and is not caught (GH #1546).
                 warnings.warn(
-                    f"{self.name}: market={column!r} is attempting to label households from "
+                    f"{self.name}: market={asked!r} is attempting to label households from "
                     f"cluster_features, because sample() could not read a source "
                     f"({type(exc).__name__}: {exc}).",
                     SampleUnavailableWarning, stacklevel=2)
@@ -5622,7 +5623,7 @@ class Country:
         # every market= call; see _report_unlabelled_markets.
         unlabelled = flat['m'].isna()
         if unlabelled.any():
-            self._report_unlabelled_markets(flat, unlabelled, column=column,
+            self._report_unlabelled_markets(flat, unlabelled, column=column, asked=asked,
                                             table=table)
 
         # Household frame: drop the cluster index (v); m supersedes it and i
@@ -5651,6 +5652,7 @@ class Country:
     def _report_unlabelled_markets(self, flat: pd.DataFrame,
                                    unlabelled: pd.Series, *, column: str,
                                    table: str | None,
+                                   asked: str | None = None,
                                    cluster_grain: bool = False) -> None:
         """Report the rows ``_add_market_index`` kept with ``m`` NA.
 
@@ -5667,7 +5669,11 @@ class Country:
         ``cluster_grain`` (GH #1909): the frame is keyed by ``v`` with no
         ``i`` and was labelled from ``cluster_features`` alone, so the message
         names that source and that fix only, and no household count is taken.
+
+        ``asked`` is the ``market=`` the caller typed, where it differs from
+        *column* (``_RENAMED_MARKETS``).
         """
+        asked = asked or column
         t = flat.loc[unlabelled, 't'].astype(str)
         rows_by_wave = {str(w): int(n) for w, n in t.value_counts().sort_index().items()}
         hh_by_wave = None
@@ -5695,7 +5701,7 @@ class Country:
             for w in rows_by_wave)
         if cluster_grain:
             msg = (
-                f"{self.name}/{tname}(market={column!r}): {n_rows:,} of "
+                f"{self.name}/{tname}(market={asked!r}): {n_rows:,} of "
                 f"{len(flat):,} row(s) have no {column!r} label in "
                 f"cluster_features() for their (t, v) -- {per_wave}. This "
                 f"table's unit is the cluster, so it is labelled from "
@@ -5712,7 +5718,7 @@ class Country:
         elif self.name == 'Tanzania' and column in _TANZANIA_RESIDENCE_MARKETS:
             names = "both region and district" if column == 'ResidenceDistrict' else "region"
             msg = (
-                f"{self.name}/{tname}(market={column!r}): {n_rows:,} of "
+                f"{self.name}/{tname}(market={asked!r}): {n_rows:,} of "
                 f"{len(flat):,} row(s) have no {column!r} market for their "
                 f"(i, t) -- {per_wave}. They are KEPT with m=NA. "
                 "Only 2008-09 uses the sampled cluster. Later rounds require "
@@ -5725,7 +5731,7 @@ class Country:
             )
         else:
             msg = (
-                f"{self.name}/{tname}(market={column!r}): {n_rows:,} of "
+                f"{self.name}/{tname}(market={asked!r}): {n_rows:,} of "
                 f"{len(flat):,} row(s) have no {column!r} label in sample() or in "
                 f"cluster_features() for their (t, v) -- {per_wave}. They are KEPT "
                 f"with m=NA. Any groupby on "
@@ -14679,6 +14685,9 @@ _RENAMED_MARKETS = {
     ('EthiopiaRHS', 'Woreda'): 'District',
     ('Liberia', 'County'): 'District',
 }
+#: The old names last one minor release: they ship deprecated in 0.22 (0.21.0 is
+#: the latest release) and go in this one.  tests/test_gh2842_district.py fails then.
+_RENAMED_MARKETS_REMOVED_IN = '0.23.0'
 
 
 def _warn_caller(message: str, category: type[Warning]) -> None:
@@ -14697,8 +14706,9 @@ def _current_market_name(country: Country, column: str) -> str:
     if new is None:
         return column
     _warn_caller(
-        f"{country.name}: market={column!r} is deprecated. {column} is now "
-        f"cluster_features.{new}. Use market={new!r}.", DeprecationWarning)
+        f"{country.name}: market={column!r} is deprecated and will be removed in "
+        f"{_RENAMED_MARKETS_REMOVED_IN}. {column} is now cluster_features.{new}. "
+        f"Use market={new!r}.", DeprecationWarning)
     return new
 
 

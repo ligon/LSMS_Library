@@ -1010,12 +1010,14 @@ Columns:
     District:
       type: str
       note: |
-        The level below `Region` that the survey records.  Its administrative
-        rank differs by country: a county in Liberia, a woreda in EthiopiaRHS,
+        The first level below `Region` that is served.  Some surveys record a
+        lower one too (Liberia's own districts, Ethiopia's woredas).  Its rank
+        differs by country: a county in Liberia, a woreda in EthiopiaRHS,
         a rayon in Azerbaijan, a state in Nigeria, a province in Burkina Faso.
-        Always group it together with `Region`: a label can repeat in several
-        regions (Azerbaijan's codes 20 and 57 do).  The local name and meaning
-        are in `Country(c).sampling[wave].geography['cluster_features']`, from
+        When pooling countries, group it with `Region`: a label can repeat in
+        two regions (Azerbaijan's codes 20 and 57 do).  `parents` in the
+        sampling record says where a survey needs that.  The local name,
+        meaning and parents are in `Country(c).sampling[wave].geography['cluster_features']`, from
         `_/sampling.yml` (GH #2842).
     Latitude:
       type: float

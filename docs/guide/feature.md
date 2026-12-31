@@ -723,10 +723,10 @@ areas = x.groupby(
 rows with missing area fields in `areas`. For a selection without a
 `District` column, leave it out of the grouping.
 
-`District` is the level below `Region` that the survey records. Its
+`District` is the first level below `Region` that is served. Its
 administrative rank differs by country. It is a county in Liberia, a
 woreda in EthiopiaRHS, a rayon in Azerbaijan, a state in Nigeria and a
-province in Burkina Faso. Always group it together with `Region`. For
+province in Burkina Faso. When pooling countries, group it with `Region`. For
 example, Azerbaijan's district codes 20 and 57 each occur in two economic
 zones.
 

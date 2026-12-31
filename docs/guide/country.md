@@ -131,7 +131,7 @@ label differs from a household’s answer.
 Three surveys used to have their own name for this level: Azerbaijan
 (`Rayon`), Liberia (`County`) and EthiopiaRHS (`Woreda`). The columns are now
 called `District`. `market='Rayon'`, `'County'` and `'Woreda'` still work for
-those surveys and give a `DeprecationWarning`.
+those surveys and give a `DeprecationWarning`. They will be removed in 0.23.0.
 
 ### Which asset ages need review?
 
