@@ -106,3 +106,8 @@ a helper so pytest only sees summary counts, booleans or a public wave
 label on failure. Reuse `tests.released_data.names_no_household` for
 reader exceptions. The aggregate facts cover the separately loaded
 1999 frame, too. No oversample or classification decision is implied.
+
+The #2810 guard also keeps warning text and Python logs out of the
+terminal and JUnit output, including for successful tests. The inner
+captures still classify expected and forbidden warnings. The reader
+checks use UTF-8 on all test files, even with a different system locale.

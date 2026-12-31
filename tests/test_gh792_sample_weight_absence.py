@@ -22,6 +22,7 @@ from lsms_library import null_read_audit as N
 from lsms_library import sampling as S
 from lsms_library.local_tools import read_parquet_cache_waves
 from lsms_library.paths import countries_root, data_root
+from tests._held_checks import private_held_check
 from tests.released_data import names_no_household
 
 
@@ -325,6 +326,7 @@ def _ghana_checks():
 
 
 @pytest.mark.requires_s3
+@private_held_check
 @names_no_household
 def test_ghanasps_sample_weight_absence(capfd):
     try:
@@ -379,6 +381,7 @@ def _tajikistan_checks():
 
 
 @pytest.mark.requires_s3
+@private_held_check
 @names_no_household
 def test_tajikistan_sample_weight_absence(capfd):
     try:
@@ -429,6 +432,7 @@ def _feature_checks():
 
 
 @pytest.mark.requires_s3
+@private_held_check
 @names_no_household
 def test_feature_sample_preserves_sampling_attrs_and_na_weights(capfd):
     try:
