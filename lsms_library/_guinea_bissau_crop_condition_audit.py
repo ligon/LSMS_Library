@@ -1,16 +1,19 @@
 """GH #1436 pre-ruling audit: Guinea-Bissau (2018-19 & 2021-22) ``crop_production``
 Portuguese condition Code 5 (``Completo/inteiro``), duplicate-row & ``harvest_kg`` impact.
 
-Standalone read-only diagnostic and simulation module.  It is intentionally NOT
-imported by any country/wave builder, ``ehcvm.py``, ``transformations.py``, or
-``_build_registry._BUILD_TRANSFORMS``, so adding or editing it moves zero cache
-hashes and changes zero served values.
+Standalone read-only diagnostic and simulation module, imported by no
+country/wave builder or library module.
+
+How ``Completo/inteiro`` folds is @ligon's to rule and is open.  Nothing here
+settles it: 2021-22 prints a different label at code 5, which is a different
+instrument and not an erratum for 2018-19, and the crop and price comparisons
+are associations.  Every kilogram total is a simulation on frames built here;
+2018-19 serves no ``condition`` and 2021-22 serves no ``crop_production``.
 
 Ledger: ``.coder/ledger/1436-guinea-bissau-crop-condition-audit.md``.
 """
 from __future__ import annotations
 
-import functools
 import hashlib
 import warnings
 from pathlib import Path
@@ -44,7 +47,7 @@ CODE_TABLE_2018: dict[int, str] = {
 }
 
 #: 2021-22 ``s16c_me_gnb2021.dta`` Portuguese condition code table (``s16cq16d``).
-#: Code 5 was corrected from ``Completo/inteiro`` (2018-19) to ``Não aplicável`` (2021-22).
+#: Code 5 reads ``Não aplicável`` here and ``Completo/inteiro`` in 2018-19.
 CODE_TABLE_2021: dict[int, str] = {
     1: "Espiga/catcho",
     2: "Grão",
@@ -61,7 +64,8 @@ BASE_CONDITION_FOLD: dict[int, str] = {
     4: "unshelled",
 }
 
-#: Shell-, husk-, pod-, or cob-bearing crop codes in ``s16cq04`` (2018-19).
+#: Shell-, husk-, pod-, or cob-bearing crop codes in ``s16cq04`` (2018-19): this
+#: module's own classification, an assumption that Option C rests on.
 #: 1 Milho preto (millet), 2 Milho cavalo (sorghum), 3 Arroz paddy (paddy rice),
 #: 4 Milho bacil (maize), 6 Trigo (wheat), 7 Fundo (fonio), 8 Feijão (beans/cowpea),
 #: 9 Feijão-congo (pigeon pea), 10 Mancarra (groundnut), 13 Sésamo (sesame),
@@ -79,8 +83,8 @@ SHELL_BEARING_CROP_CODES_2021: frozenset[int] = frozenset({
     1, 2, 3, 4, 6, 7, 8, 9, 10, 13, 37, 45, 48, 49, 55, 60, 64, 69,
 })
 
-#: Instrument-backed ``(crop_code_18 -> crop_code_21)`` crosswalk across the
-#: 2018-19 and 2021-22 ``s16cq04`` value-label tables.
+#: ``(crop_code_18 -> crop_code_21)`` crosswalk, written by hand from the 2018-19
+#: and 2021-22 ``s16cq04`` value-label tables.
 #: Codes 1..55 denote the same crop in both waves; codes >= 56 were renumbered in
 #: 2021-22 (``56 Arroz Mpampam -> 69 Arroz de Mpampam``, ``58 Ananas -> 56 Abacaxi/Ananás``,
 #: ``64 Tifa -> 66 Tifa``, while ``59 Goiabeira/Goiaba``, ``60 Coconete``,
@@ -126,9 +130,8 @@ def _gnb_dir() -> Path:
     return countries_root() / COUNTRY / "_"
 
 
-@functools.lru_cache(maxsize=4)
 def load_country_maps() -> tuple[dict[str, str], dict[str, str]]:
-    """Load Guinea-Bissau's ``harmonize_food`` and ``u`` tables once via sanctioned IO."""
+    """Load Guinea-Bissau's ``harmonize_food`` and ``u`` tables."""
     dirs = [str(_gnb_dir())]
     crop_map = get_categorical_mapping(
         tablename="harmonize_food",
@@ -147,9 +150,8 @@ def load_country_maps() -> tuple[dict[str, str], dict[str, str]]:
     return dict(crop_map), dict(unit_map)
 
 
-@functools.lru_cache(maxsize=4)
 def load_s16c_frames(wave: str) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, dict[Any, str]]]:
-    """Load raw numeric, labelled, and value-label dict views of Guinea-Bissau ``s16c`` once."""
+    """Load raw numeric, labelled, and value-label dict views of Guinea-Bissau ``s16c``."""
     if wave not in S16C_REL_PATHS:
         raise ValueError(f"Unsupported wave {wave!r}; expected one of {sorted(S16C_REL_PATHS)}")
     path = str(countries_root() / S16C_REL_PATHS[wave])
@@ -164,8 +166,9 @@ def inspect_xlsx_s16c_condition_table() -> dict[str, Any]:
 
     Verifies whether both workbooks are byte-identical, extracts every printed
     Portuguese ``Código do Estado`` cell in sheet ``S16c_Agri``, extracts skip
-    formulas and grain instructions, and records whether any Excel data
-    validations or CAPI enabling/filter rules for Section 16C exist.
+    formulas and grain instructions, and counts data validations and the
+    ``Note_AmendCAPI`` cells that mention Section 16C.  The workbook is a design
+    document: it cannot show what the fielded CAPI application enforced.
     """
     p1 = _try_get_data_file(XLSX_REL_PATHS["vague1"])
     p2 = _try_get_data_file(XLSX_REL_PATHS["vague2"])
@@ -244,12 +247,17 @@ def map_condition_option(
         ``condition_native``, paralleling Mali R39 a for ``Egrener``);
       - ``option='B'``: ``shell_not_applicable`` (French EHCVM positional code-5 fold);
       - ``option='C'``: ``unshelled`` when ``crop_codes`` is in ``shell_bearing_codes``,
-        else ``shell_not_applicable``.
+        else ``shell_not_applicable``; a missing crop stays ``unknown_condition``.
+
+    A fractional condition or crop code raises.
     """
     if option not in OPTION_NAMES:
         raise ValueError(f"Unknown option {option!r}; expected one of {OPTION_NAMES}")
     code_arr = pd.to_numeric(codes, errors="coerce").to_numpy(dtype="float64")
     crop_arr = pd.to_numeric(crop_codes, errors="coerce").to_numpy(dtype="float64")
+    for name, arr in (("condition", code_arr), ("crop", crop_arr)):
+        if np.any(arr[~np.isnan(arr)] % 1):
+            raise ValueError(f"fractional {name} code")
     out: list[str] = []
     for c, cr in zip(code_arr, crop_arr):
         if np.isnan(c):
@@ -264,7 +272,9 @@ def map_condition_option(
             elif option == "B":
                 out.append("shell_not_applicable")
             else:  # option == "C"
-                if not np.isnan(cr) and int(cr) in shell_bearing_codes:
+                if np.isnan(cr):
+                    out.append(SENTINEL_CONDITION)
+                elif int(cr) in shell_bearing_codes:
                     out.append("unshelled")
                 else:
                     out.append("shell_not_applicable")
@@ -331,6 +341,20 @@ def summarize_condition_codes(
     return out.sort_values(["code", "label"], na_position="last").reset_index(drop=True)
 
 
+def harvest_block_missingness(df21_num: pd.DataFrame) -> pd.DataFrame:
+    """2021-22 crop rows by ``vague``: is the whole harvest block blank, partly or full?
+
+    The block is ``s16cq16a`` to ``s16cq16d`` (quantity, unit, kilograms, state).
+    A row with no ``vague`` is counted under ``<NA>``.
+    """
+    n = df21_num.loc[df21_num["s16cq04"].notna()]
+    answered = n[["s16cq16a", "s16cq16b", "s16cq16c", "s16cq16d"]].notna().sum(axis=1)
+    state = answered.map(lambda k: "all_blank" if k == 0 else "all_answered" if k == 4 else "partial")
+    vague = pd.to_numeric(n["vague"], errors="coerce").astype("Int64").astype("string").fillna("<NA>")
+    out = pd.crosstab(vague.rename("vague"), state.rename("block"))
+    return out.reindex(columns=["all_blank", "partial", "all_answered"], fill_value=0)
+
+
 def crop_by_condition_crosstab(
     df_num: pd.DataFrame,
     df_lbl: pd.DataFrame,
@@ -340,7 +364,10 @@ def crop_by_condition_crosstab(
     crop_col: str = "s16cq04",
     shell_bearing_codes: frozenset[int] = SHELL_BEARING_CROP_CODES_2018,
 ) -> pd.DataFrame:
-    """Complete ``crop x raw condition code`` cross-tabulation with Code 5 share."""
+    """``crop x raw condition code`` cross-tabulation with Code 5 share.
+
+    Rows with a crop only.  A condition code outside 1-5 raises.
+    """
     mask = df_num[crop_col].notna()
     n = df_num.loc[mask]
     l = df_lbl.loc[mask]
@@ -361,6 +388,9 @@ def crop_by_condition_crosstab(
     for col in ("code_1", "code_2", "code_3", "code_4", "code_5", "blank"):
         if col not in ct.columns:
             ct[col] = 0
+    unexpected = sorted(set(ct.columns) - {"code_1", "code_2", "code_3", "code_4", "code_5", "blank"})
+    if unexpected:
+        raise ValueError(f"condition codes outside 1-5: {unexpected}")
     ct = ct[["code_1", "code_2", "code_3", "code_4", "code_5", "blank"]].reset_index()
     ct["answered"] = ct[["code_1", "code_2", "code_3", "code_4", "code_5"]].sum(axis=1)
     ct["total"] = ct["answered"] + ct["blank"]
@@ -383,7 +413,10 @@ def compare_code5_across_waves(
 ) -> pd.DataFrame:
     """Compare 2018-19 Code 5 (``Completo/inteiro``) vs 2021-22 Code 5 (``Não aplicável``) by crop.
 
-    Joins waves through the explicit instrument-backed ``(crop_code_18, crop_code_21)``
+    A difference between two cross-sections whose households, response and wording
+    all differ; it does not say what a 2018-19 respondent meant by code 5.
+
+    Joins waves through the ``(crop_code_18, crop_code_21)``
     ``s16cq04`` crosswalk (:data:`S16CQ04_CROSSWALK_2018_TO_2021`) rather than raw
     integer equality so the 2021-22 ``>= 56`` renumbering links ``Arroz Mpampam``
     (``56 <-> 69``), ``Ananas`` (``58 <-> 56``), and ``Tifa`` (``64 <-> 66``) while
@@ -449,7 +482,11 @@ def sale_unit_value_by_condition(
     *,
     min_obs: int = 3,
 ) -> pd.DataFrame:
-    """2018-19 CFA sale unit values (``s16cq17 / s16cq16a``) by ``(crop, u_sold, condition_sold)``."""
+    """2018-19 CFA sale unit values (``s16cq17 / s16cq16a``) by ``(crop, u_sold, condition_sold)``.
+
+    The state is that of the SOLD crop, not of the harvest, and neither quality
+    nor package size is held fixed: a price association.
+    """
     q_sold = pd.to_numeric(df18_num["s16cq16a"], errors="coerce")
     val = pd.to_numeric(df18_num["s16cq17"], errors="coerce")
     u_sold = df18_lbl["s16cq16b"].astype("string")
@@ -587,7 +624,7 @@ def audit_duplicate_rows(
 ) -> dict[str, Any]:
     """Audit duplicate plot-crop rows across progressively finer candidate index grains.
 
-    Answers GH #1436's duplicate-row question: counts colliding groups, rows in
+    For rows with a crop, under the literal state labels: counts colliding groups, rows in
     colliding groups, and excess rows (``duplicated(keep='first')``) at:
       - ``(i, plot_id, crop_code)``
       - ``(i, plot_id, crop)`` (after ``crop_map``)
@@ -810,8 +847,11 @@ def simulate_survey_median_2018_from_2021_donors(
     unit_kg: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run ``transformations.harvest_kg_factors`` on 2018-19 under Options A, B, C
-    using 2021-22's implied ``KgFactor = s16cq16c / s16cq16a`` as the ``survey_median`` donor pool.
+    with 2021-22 rows added as donors, under one pooled wave label.  The library
+    estimates each wave from its own reports, so this is a sensitivity exercise.
+    It uses 2021-22's implied ``KgFactor = s16cq16c / s16cq16a`` as the ``survey_median`` donor pool.
 
+    Totals are quantity times factor, summed here; ``harvest_kg`` is not run.
     This exercises ``_survey_median_factors`` (GH #1968: ``unknown_condition`` falls back to
     pooled ``u`` median while ``shell_not_applicable`` and ``unshelled`` read their own
     ``(u, condition)`` cells) directly through ``transformations.harvest_kg_factors`` without
@@ -856,12 +896,12 @@ def simulate_survey_median_2018_from_2021_donors(
 
         factors_by_opt[opt] = hf18
         totals_kg[opt] = float(np.nansum(kg18))
-        crop_totals[opt] = pd.Series(kg18, index=d18["crop"].to_numpy()).groupby(level=0).sum()
+        crop_totals[opt] = pd.Series(kg18, index=d18["crop"].to_numpy()).groupby(level=0).sum(min_count=1)
         sources_by_opt[opt] = {
             str(k): int(v) for k, v in hf18["KgFactorSource"].value_counts().items()
         }
 
-    crop_df = pd.DataFrame(crop_totals).fillna(0.0)
+    crop_df = pd.DataFrame(crop_totals)  # NaN: no row of the crop got a factor
     crop_df["B_minus_A"] = crop_df["B"] - crop_df["A"]
     crop_df["C_minus_A"] = crop_df["C"] - crop_df["A"]
     crop_df["C_minus_B"] = crop_df["C"] - crop_df["B"]
@@ -890,7 +930,12 @@ def simulate_harvest_kg_2018_options(
     unit_map: dict[str, str] | None = None,
     unit_kg: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Run ``transformations.harvest_kg`` on 2018-19 under Options A, B, C (default & ``price_implied=True``)."""
+    """Run ``transformations.harvest_kg`` on 2018-19 under Options A, B, C.
+
+    Default, ``price_implied=True``, and the latter with the sold state too.  In
+    the third mode the option applies to the harvest and the sale state together,
+    so a change from the second mode is their joint effect.
+    """
     out: dict[str, Any] = {}
     for mode, pi_flag, inc_sold in (
         ("default", False, False),
@@ -913,8 +958,8 @@ def simulate_harvest_kg_2018_options(
             sources[opt] = dict(hk.attrs["kg_factor_sources"])
             if pi_flag:
                 rungs[opt] = dict(hk.attrs["kg_price_implied"]["by_rung"])
-            crops[opt] = hk.groupby(level="j")["Harvest_kg"].sum()
-        crop_df = pd.DataFrame(crops).fillna(0.0)
+            crops[opt] = hk.groupby(level="j")["Harvest_kg"].sum(min_count=1)
+        crop_df = pd.DataFrame(crops)
         crop_df["B_minus_A"] = crop_df["B"] - crop_df["A"]
         crop_df["C_minus_A"] = crop_df["C"] - crop_df["A"]
         out[mode] = {
@@ -933,7 +978,12 @@ def simulate_harvest_kg_2021(
     crop_map: dict[str, str] | None = None,
     unit_kg: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Run ``transformations.harvest_kg`` on 2021-22 under ``Quantity_kg`` and ``KgFactor`` modes."""
+    """Run ``transformations.harvest_kg`` on 2021-22 under ``Quantity_kg`` and ``KgFactor`` modes.
+
+    The modes differ in more than the 250 kg ceiling: a survey total needs no
+    native quantity, while a ratio needs both, meets several validity rules, and
+    feeds the medians other rows read.  Units are the 2018-19 spellings in both.
+    """
     out: dict[str, Any] = {}
     for label, c5_tok in (
         ("shell_not_applicable", "shell_not_applicable"),
