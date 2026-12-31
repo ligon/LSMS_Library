@@ -340,7 +340,8 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # derivation_inputs); no hook changed.
         # Re-pinned 2026-12-26 (#2513). Only sample's imported helper
         # and the call to it changed. All food hooks are byte-identical.
-        '2021-22/_/mapping.py': '288332b63aaf7d2ff41c6219b3dbe63bd9c0ea810cb6e0f75ec444ddb8c20351',
+        # #2747 appends the 16C and 16D helpers after the entire original module.
+        '2021-22/_/mapping.py': 'ba92302519aedaff0537466ad0a3f19b84700d3d29498f67b7ef5c880f4427d2',
         # Re-pinned 2026-11-13 (GH #1118 / #1119, stream manquant): the plot_inputs
         # comment in data_scheme.yml now names the Unknown fill, and
         # harmonize_seed_crop maps maize / cowpea seed to crop_production's 'Maïs'
@@ -356,7 +357,8 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # two-line comment; food_acquired's entry is unchanged.
         # Re-pinned 2026-12-27 (#2211). Removing the new farm_participation
         # block restores the prior digest. Both waves' food rows are unchanged.
-        '_/data_scheme.yml': '6fd00d3daf10d09eede77751af184b4a3f3d43f1c85c901bbf671d9684712703',
+        # #2747 changes only crop_production. The food block is byte-identical.
+        '_/data_scheme.yml': '19c01b87540d60b44ae69770f4a2204a5149376079be0943780ca64c95ba9664',
         # Re-pinned 2026-12-18 (issue 2163): one u cell, `129. paquet (250 g)` now serves
         # `Paquet` (was `Paquet (250 g)`); no key and no Unknown row changed.
         '_/categorical_mapping.org': '6f4f1773a769606bf3263dc4dd3118df7fccd69438e0038381a52c579f069261',
@@ -364,10 +366,11 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
     for rel, digest in protected.items():
         source = (COUNTRY / rel).read_bytes()
         if rel == '_/data_scheme.yml':
-            # #2210 adds only the unit of sale to crop_production. Check the
-            # complete insertion and keep the original digest for the rest.
-            sold = b'    Quantity_sold: float\n'
-            unit = (b'    # The sale has its own unit (s16cq16b) on this plot-crop row.\n'
+            # Keep checking #2210's sale-unit block immediately after both
+            # sale measures. #2747 adds reported kg to the 2021-22 wave.
+            sold = (b'    Quantity_sold: float\n'
+                    b'    Quantity_sold_kg: {type: float, optional: true}\n')
+            unit = (b'    # Each sale has its own unit, s16cq16b in 2018-19 and s16dq05b in 2021-22.\n'
                     b'    Unit_sold:\n'
                     b'      type: str\n'
                     b'      optional: true\n')

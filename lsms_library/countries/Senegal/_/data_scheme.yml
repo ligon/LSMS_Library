@@ -202,31 +202,25 @@ Data Scheme:
     materialize: make
 
   crop_production:
-    # Item-level crop harvest (GAP 1), cloned from the Niger EHCVM template.
-    # One row per REPORTED (field, parcel, crop) harvest line from the EHCVM
-    # agriculture module s16c (s16c_me_sen2018.dta) — REPORTED values only;
-    # harvest_kg / yield / main_crop / value-shares are transformations,
-    # never columns here.  EHCVM 2018-19 only.  crop joins food via
-    # harmonize_food Preferred Labels; u via the u table (both label-
-    # preserving — Senegal's tables cover a subset of the s16c labels, the
-    # rest surface in raw French and are flagged by the sanity checker).
-    # plot = "{s16cq02}_{s16cq03}" aligns with plot_features' plot_id.  `u`
-    # is in the index (as in food_acquired): one (plot, crop) can be reported
-    # in several units.  Quantity_sold / Value_sold are at plot-crop grain
-    # (s16cq16a / s16cq17).  harvest_month is NA (the EHCVM s16c module has
-    # no planting/harvest-date question); intercropped from s16cq07.
-    #
-    # condition (GH #1436) is "Etat du produit", s16cq12c, the state of the crop
-    # when the harvest Quantity was measured, read by code through
-    # harmonize_crop_condition_ehcvm1 in categorical_mapping.org.  The instrument
-    # asks the form and never the dryness, so the values are the BARE FORM tokens
-    # `shelled` / `unshelled` / `shell_not_applicable`, plus `unknown_condition`
-    # for a blank code.  Five answers fold onto those tokens (ruled @ligon
-    # 2026-11-04); condition_native below keeps what was answered.
+    # Both waves record plot harvests in 16C. The field and parcel form
+    # plot_id as in plot_features. 2018-19 records plot sales in 16C.
+    # In 2021-22, 16D records one sale per household and crop. A single
+    # harvest line receives that sale. Several lines share one Farm-level
+    # row. The same placement applies to an eligible disposition total
+    # for a finished crop with a missing harvest (#2747, #1437).
+    # The 2021-22 16C.16c and 16D.05c estimates are totals in kg. In
+    # 2018-19 the field named s16cq16c is the sold product's state.
+    # Both waves lack harvest dates. The intercrop flag is s16cq07.
+    # Use harmonize_food for crop and the u table for units, retaining
+    # labels that have no mapping. harvest_kg and yield are transformations.
+    # 16C.12c in 2018-19 folds five states into three tokens. In 2021-22
+    # 16C.16d has its own one-to-one table, with code 3 meaning N/A.
     index: (t, i, plot_id, crop, u, condition)
     Quantity: float
+    Quantity_kg: {type: float, optional: true}
     Quantity_sold: float
-    # The sale has its own unit (s16cq16b) on this plot-crop row.
+    Quantity_sold_kg: {type: float, optional: true}
+    # Each sale has its own unit, s16cq16b in 2018-19 and s16dq05b in 2021-22.
     Unit_sold:
       type: str
       optional: true
@@ -237,7 +231,7 @@ Data Scheme:
     intercropped: bool
     # condition_native (GH #1436, ruling @ligon 2026-11-04) is the state label as
     # recorded (s16cq12c), the answer the `condition` fold cannot show.  `optional`
-    # because a blank state is NA, never a sentinel.
+    # because a blank state and the one-to-one 2021-22 answers are NA.
     condition_native:
       type: str
       optional: true

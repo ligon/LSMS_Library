@@ -1102,9 +1102,146 @@ through =harmonize_crop_condition_ehcvm1=.
 
 8,428 lines, unique on (household, field, parcel, crop code, unit), so the level separates nothing and adds no row.  A blank state is a
 blank unit on all 597.  The answer describes the harvest quantity only: =s16cq16c= is the sold state, not served (GH #1462).
-2021-22 has no =crop_production= script, so this table reaches no 2021-22 row.  For whoever wires it: =s16c_me_sen2021.dta= =s16cq16d= has three answers, =1. Epis/coques= 1,899, =2. Grains= 2,420, =3. NA= 549, blank 1,626.  Code 3 collides with Décortiqué here, so that wave needs its own table (Niger's =harmonize_crop_condition_ehcvm2=), and =condition_native= stays NA there because nothing is folded.  The blank state is not quite the blank unit there: 1,626 against 1,622, and 240 lines state a condition with no quantity.
+At the time of this note 2021-22 had no =crop_production= script.
+Its =s16c_me_sen2021.dta= =s16cq16d= has three answers, =1. Epis/coques=
+1,899, =2. Grains= 2,420, =3. NA= 549 and 1,626 blanks. Code 3 collides
+with Décortiqué here, so that wave needs its own table (Niger's
+=harmonize_crop_condition_ehcvm2=), and =condition_native= stays NA
+there because nothing is folded. Across all slots 1,626 lack a state
+and 1,622 lack a unit. 240 lines state a condition with no quantity.
+See “2021-22 crop production (GH #2747)” below for the delivered wave.
 
 *Cost:* one Senegal re-warm (=data_scheme.yml=, =categorical_mapping.org= and the wave script).
+
+* 2021-22 crop production (GH #2747)
+
+Under the 2026-12-31 ruling the 2021–22 wave joins the existing 2018–19
+wave. Wave files carry the original household keys. The ordinary Country
+build applies the #2425 panel changes before combining waves. The explicit
+Make route runs =_/crop_production.py= on both declared waves (#1287),
+even for a cold request for one wave. It concatenates before =id_walk=.
+The API must apply the changes once and join the sample cluster.
+Country and Feature each serve 15,135 rows, 8,416 from 2018–19 and 6,719
+from 2021–22. One empty 16C line loses its row at finalization. The later
+wave has 2,649 served households, all present in =sample()=.
+Section 16C covers 2,650 households including empty crop slots. The
+crop-bearing lines and the served table cover exactly the same 2,649
+households. Dropping the empty line costs no crop-bearing household.
+
+The 6,442 entries in =updated_ids= include 89 renames. The panel links
+and the intersection of the two samples each count 6,366 households.
+Of the crop-bearing 16C lines, 21 across 11 households need a rename
+before the cluster join.
+
+** Matching 16C plot harvests to 16D household-crop answers
+
+The 2021 Stata files prefix labels with a number. Strip that prefix for
+display. Match crops by numeric code and use the 16C.04 dictionary for
+both files. 16D.01 lacks labels in the 53–60 range, four of which occur.
+The unit lists also differ. Code 19 means Charette in 16C and Autre
+(à préciser) throughout 16D. 16C uses 21 for that other-unit answer.
+Each sale keeps its own unit. None of the 105 sales with the other-unit
+answer gets a pooled kg factor (#2457).
+
+=s16c_me_sen2021.dta= has 6,488 crop lines and six empty crop slots.
+The three codes of 16C.16d are 1 Epis/coques (1,899), 2 Grains (2,420)
+and 3 NA (549). The wave's =harmonize_crop_condition_ehcvm2= maps each
+to its own token. Code 3 means =shell_not_applicable=. A blank answer
+uses =unknown_condition=. The native column stays NA here because the
+mapping is one-to-one (#1436). The five-answer 2018–19 fold, including
+code 3 Décortiqué, still preserves the recorded answer.
+
+=s16d_me_sen2021.dta= has 4,754 empty crop slots and 4,721 records across
+4,719 household-crop pairs. Two have distinct non-sale records and an
+observed 16C harvest. Check sale conflicts among sale records and
+disposition conflicts among eligible pairs. Compare the stored numeric
+unit codes even when no missing code was decoded. Keep them in the
+derivation inputs. Never select arbitrarily between competing answers.
+
+** Missing codes and sale placement
+
+The December 31 issue comment on #2747 specifies the harvest, survey kg,
+condition and sale rules. The maintainer approved the field-specific
+masks and the treatment of prior kg later in the 2026-12-31 review.
+See =.coder/ledger/2747-senegal-2021-crop-production.md= §6.
+These tier B decisions in =_/missing_codes.yml= apply only to the 2021
+16D file. They are based on the pattern of answers in the release.
+Three sales have 9999 simultaneously on quantity, value and kg. A
+single 999999 accounts for a quarter of all unadjusted sale kg.
+
+| 16D field | Meaning | 9999 | 999999 |
+|-----------+---------+------+--------|
+| 02a | consumed | 38 |       |
+| 03a | given | 4 |       |
+| 05a | sold | 4 |       |
+| 13a | stock | 11 |       |
+| 06  | sale value | 5 |       |
+| 05c | sold kg | 32 | 1 |
+
+A sale needs positive decoded quantity or value. Of 1,475 positive
+records before decoding, 1,472 qualify, with 442,802,435 FCFA from
+1,470 recorded payments. The other two lack usable payment amounts.
+One sale has value alone. Each of the 1,270 sales with one plot-crop
+line goes there with =hh-crop-sale-single-row=. The other 202 go on
+one =Farm-level= row per household-crop under #824 option (d). The
+sale's own kg travels with it. Inputs show the original answers,
+including codes on a sale retained through the other answer (#2336).
+
+** Harvest estimates, partial harvests and disposition totals
+
+16C.16c and 16D.05c both read “Estimation Quantité totale UML en kg”.
+For multiple 50 kg sacks the harvest estimate equals the nominal total
+on 847 of 1,192 controls, and one sack on 14. The sale comparison gives
+244 of 372 and six respectively. Both median implied weights are 50 kg.
+Serve totals under =survey-kg-estimate= and =sold-kg-estimate=.
+Keep unusual weights and let the quantity diagnostics report them.
+
+Of 24 harvest zeros, 17 accompany positive quantities and become NA.
+The other seven are recorded alongside blank native quantities.
+3,656 positive harvest weights sum to 4,034,400.01 kg. Of these 94
+have no native quantity. =harvest_kg= uses each positive weight first.
+On sales, 13 zeros beside positive quantities become NA. After decoding,
+1,429 positive sale weights sum to 2,680,669 kg. In 2018–19 the field
+named =s16cq16c= instead describes sold state.
+
+Of 878 unfinished lines, 175 have native quantities and four more have
+kg alone. All 179 carry =harvest-to-date=. Récolte nulle is separate.
+Its eight answered quantities (seven positive and one zero) stay as
+recorded. Of 319 blank quantities, five have units and two have kg
+answers, one positive and one zero. Never supply a zero from the status.
+
+The published #2747 comment extends #1437 to finished blanks. In the
+subsequent review the maintainer confirmed “Yes, preserve all recorded
+kg and derive the 333 unambiguous totals”. Of 5,279 finished lines,
+4,478 have a native quantity. A household-crop qualifies only if
+every line is finished and none records
+a native quantity or kg. This protects 31 otherwise eligible pairs,
+including five with weights on all ten plots, which total 13,622 kg.
+
+Sum the positive amounts consumed, given, sold and in stock only in
+one stated unit. A single positive amount can retain its other unit.
+For several positive other-unit amounts the specifications must all be
+nonblank and agree after trimming, case folding and collapsing whitespace
+runs to a single space. Two sets disagree. The write-ins stay private.
+Any decoded amount withholds the entire sum (#2161).
+Of 50 records with a coded amount, five would otherwise give a partial
+sum. =harvest-from-dispositions-refused= lists those five through
+=derivation_inputs= and marks no served row. Read refusal counts through
+the 2021–22 Wave loader, which checks the launch stamp. A current country
+cache can coexist with a missing or obsolete wave file.
+
+=harvest-from-dispositions= supplies 299 single-line and 34 Farm-level
+totals, sharing four existing Farm-level sale rows and adding 30.
+The total uses the dispositions' unit. Its inputs include original plot
+answers in plot order. Product state stays as recorded on the plot and
+is unknown on Farm-level rows. Among 1,299 finished single-line controls
+with a native answer, one 16D record and matching unit labels before code
+masking, the sum agrees exactly on 551. Checking the other-unit write-ins
+leaves 548 agreements in 1,293 controls. Also excluding coded amounts
+leaves 548 in 1,291. The dispositions may omit uses and mix states.
+The result is an estimate. #1437 leaves the fielded cause of blanks
+undetermined.
+
 * 2026-11-04 -- =shocks= 2021-22: =s14bq04d= is the livestock (GH #1556)
 
 By the file's labels and the questionnaire's column heads (=sen_ehcvm2_qnr_men_excel_vague1.pdf= p. 67),
@@ -1542,7 +1679,8 @@ the slots in use.  Measured on the cold base frames (burst jobs 41275616, 412757
 The 2021-22 rows move because =_/s16b_2021.py= reads the same table.  This is a household/crop existence
 join: the input roster has no parcel axis, so a seed quantity must not be allocated to a harvest plot.
 =seed_kg= is a household total and does not read =crop=.  =harmonize_food= keeps =Maïs en grain= and
-=Niébé/Haricots secs= as food labels.
+=Niébé/Haricots secs= as food labels. The 2021-22 crop table has since
+been added. See “2021-22 crop production (GH #2747)” above.
 
 *GH #1287, the =plot_features= concatenator.*  =_/plot_features.py= looped over a hardcoded
 =['2018-19', '2021-22']= with =try: get_dataframe(...) except Exception: continue=, so a declared wave

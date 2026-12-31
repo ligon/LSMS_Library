@@ -450,7 +450,15 @@ def test_every_curated_decision_names_a_file_the_library_can_fetch():
                   if country == 'Mali' and path.name == 'EACIS2D_p2.dta'
                   and d.variable.startswith('s2dq07')) == [
         ('s2dq07a', (9999,)), ('s2dq07c', (999999,))]
-    assert len(shipped) == 164 + 32 + 1 + 3 + 2 + 2 + 11 + 2 + 30
+    # GH #2747, ledger §6. Both sold kg codes belong to one 16D decision.
+    senegal_16d = [d for country, _, d in shipped
+                   if country == 'Senegal' and d.file == '2021-22/Data/s16d_me_sen2021.dta']
+    assert sorted((d.variable, d.codes) for d in senegal_16d) == [
+        ('s16dq02a', (9999,)), ('s16dq03a', (9999,)), ('s16dq05a', (9999,)),
+        ('s16dq05c', (9999, 999999)), ('s16dq06', (9999,)), ('s16dq13a', (9999,)),
+    ]
+    assert all(d.tier == 'B' and d.meanings == ('missing',) for d in senegal_16d)
+    assert len(shipped) == 164 + 32 + 1 + 3 + 2 + 2 + 11 + 2 + 30 + 6
     for country, path, d in shipped:
         _check_curated_file(country, path, d)
 

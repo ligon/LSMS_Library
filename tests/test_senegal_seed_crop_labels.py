@@ -87,7 +87,7 @@ def test_harmonize_food_keeps_its_food_categories():
 
 @pytest.mark.requires_s3
 def test_served_seed_rows_join_the_harvest_of_the_same_household():
-    """(t, i, crop) existence join, 2018-19 (2021-22 has no crop_production).
+    """Check the (t, i, crop) join in 2018-19 and seed label counts in 2021-22.
     Measured 2026-11-13: maize 0 -> 723 of 735 seed rows, cowpea 0 -> 448 of 460."""
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
