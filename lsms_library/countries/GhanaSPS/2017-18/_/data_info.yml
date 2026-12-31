@@ -10,12 +10,24 @@ sample:
     # 528-row COMMUNITY lookup keyed by communitycode (with -666 sentinels)
     # that would have to be joined via 00_hh_info.comm_code, and it covers only
     # ~70.5% of households.  Left out rather than shipped partial and unexplained.
+    #
+    # Region (10 canonical Ghana region names, matching 2009-10 `id1` 1:1) and
+    # District (207 district names) are wired here at HOUSEHOLD grain `(i, t)`
+    # rather than into `(t, v)` `cluster_features` (GH #140 Item 1): in wave 3,
+    # `v = FPrimary[-6:-3]` is the 2009-10 baseline EA (334 EAs), while
+    # `region` and `district` record each tracked/split-off household's 2017-18
+    # residence (215 of 334 EAs span 2-6 regions and 301 of 334 span 2-11
+    # districts; CONTENTS.org, sampling.yml).  Keeping them on `sample` lets
+    # `_add_market_index` resolve all 5,669 households' exact 2017-18 markets
+    # without mislabelling panel movers or breaking `(t, v)` grain.
     file: 00_hh_info.dta
     idxvars:
         i: FPrimary
     myvars:
         v: FPrimary
         strata: region
+        Region: region
+        District: district
 
 household_roster:
     # TWO-SOURCE table, same shape as 2013-14: roster + background for
