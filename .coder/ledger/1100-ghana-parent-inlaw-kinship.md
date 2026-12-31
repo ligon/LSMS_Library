@@ -20,12 +20,12 @@ conflated `"Parent/Parent-in-law"` code (code `5`) that country-level
 `Preferred Label = 'Parent'` before `_expand_kinship`, serving Kroeber tuple
 `[1, 0, 'consanguineal']` instead of the GH `#698` affinity-only conflation
 tuple `[1, 0, null]`. Compare all 10 Ghana waves (`GhanaLSS` GLSS1–4 separate
-codes vs GLSS5–7 & `GhanaSPS` W1–3 conflated codes), test whether biological
-parent-ID (`s1q15`/`s1q19`, `s1d_17ii`/`s1d_20ii`, `fatherid`/`motherid`) or
-spouse-presence/marital-status fields disambiguate blood parents from
-parents-in-law, and simulate the `#797` `Preferred` vs `Comparable` interaction
+codes vs GLSS5–7 & `GhanaSPS` W1–3 conflated codes), count, as exploration
+only, how often the head's or spouse's father/mother person-number fields
+(`s1q15`/`s1q19`, `s1d_17ii`/`s1d_20ii`, `fatherid`/`motherid`) name a code-`5`
+person, and simulate the `#797` `Preferred` vs `Comparable` interaction
 (Option A vs Option B1 vs Option B2) without mutating any existing config,
-`kinship.yml`, `CONTENTS.org`, or build hash (`0` cache hashes moved).
+`kinship.yml` or `CONTENTS.org`.
 
 ## §2 Existing machinery (this task's area)
 
@@ -40,7 +40,7 @@ parents-in-law, and simulate the `#797` `Preferred` vs `Comparable` interaction
 | `GhanaSPS/_/categorical_mapping.org::relationship` | `lsms_library/countries/GhanaSPS/_/categorical_mapping.org:1032` | 3-wave GSPS `Original -> Preferred / Comparable` harmonization table mapping three parent/parent-in-law spellings onto `Parent` | wave roster builds | reuse (read-only; no mutation) |
 | `categorical_mapping/kinship.yml` | `lsms_library/categorical_mapping/kinship.yml:53-71` & `673-687` | Documents `#698` affinity-only `[G, D, null]` rule and explicitly flags Ghana's upstream `Parent` relabeling for its own ruling (`#1100`) | `tests/test_kinship_affinity_conflation.py`, `tests/test_kinship_yml_hygiene.py` | reuse (read-only; no mutation) |
 | `local_tools.get_dataframe` / `paths.countries_root` | `lsms_library/local_tools.py:2506`, `lsms_library/paths.py` | Sanctioned L1 reader and country-root resolver (per `STANDING.md §2/§4`) | core IO test suite | reuse |
-| `_ghana_parent_inlaw_kinship_audit` | `lsms_library/_ghana_parent_inlaw_kinship_audit.py` | Unimported read-only GH `#1100` 10-wave native/served audit, parent-PID disambiguation check, and `#797` Option A/B1/B2 simulation module | `tests/test_gh1100_ghana_parent_inlaw_kinship.py` | new (diagnostic-only, 0 hash movement) |
+| `_ghana_parent_inlaw_kinship_audit` | `lsms_library/_ghana_parent_inlaw_kinship_audit.py` | Unimported read-only GH `#1100` 10-wave native audit, exploratory parent person-number counts, and `#797` Option A/B1/B2 simulation module | `tests/test_gh1100_ghana_parent_inlaw_kinship.py` | new (diagnostic-only, 0 hash movement) |
 
 ## §3 Definitions & conventions in force
 - **Kinship decomposition & `#698` affinity-only conflation rule**:
@@ -78,9 +78,14 @@ parents-in-law, and simulate the `#797` `Preferred` vs `Comparable` interaction
   existing `lsms_library/` runtime file is edited. The new diagnostic module
   `lsms_library/_ghana_parent_inlaw_kinship_audit.py` is unimported by
   `lsms_library/__init__.py`, `country.py`, `_build_registry.py`, and all
-  country modules, leaving `0 / 22` `GhanaLSS` and `0 / 13` `GhanaSPS`
-  `Country._table_cache_hash` values and `0 / 7` + `0 / 3`
-  `Wave._input_hash('household_roster')` values moved.
+  country modules (AST and closure tests), so it enters no build fingerprint.
+  The hash test runs in one tree; it is not a before/after comparison.
+- **The parent person-number counts are not links.** The parent fields' wording,
+  skip rules and special codes, duplicate person numbers, and households with no
+  head or several spouses are not checked; `GhanaLSS/_/CONTENTS.org` records two
+  1991-92 households with no code-1 row. The GhanaSPS W2–3 background join is
+  checked one-to-one. The conflation itself rests on the instruments' wording:
+  code `5` is labelled parent *or* parent-in-law in all six source files.
 - **Structural guard caveat in `tests/test_kinship_affinity_conflation.py`**:
   `_mixes_blood_and_in_law("Parent/Parent-In-Law")` currently returns `False`
   because splitting on `/` produces `["Parent", "Parent-In-Law"]`, which matches
@@ -106,31 +111,35 @@ parents-in-law, and simulate the `#797` `Preferred` vs `Comparable` interaction
 | Pre-finalize wave rosters & served country rosters | reuse `Country`, `Wave.grab_data`, `Feature` | `STANDING.md §2/§5` |
 | Categorical key resolution & relabeling | reuse `country._categorical_key_column` & `Country._apply_categorical_mappings` | `STANDING.md §2` / GH `#928` / `#797`; avoids reimplementing replace-dict rules |
 | Kinship expansion under `#1100` ruling simulation | extend `_expand_kinship` / `_load_kinship_map` via non-mutating `expand_kinship_with_overrides` | `_expand_kinship` reads cached `kinship.yml` directly; pre-ruling simulation must test `"Parent/Parent-In-Law": [1, 0, null]` without mutating `kinship.yml` or the LRU cache |
-| 10-wave native/served audit, parent-PID disambiguation, `#797` Option A/B1/B2 simulation | new (`lsms_library/_ghana_parent_inlaw_kinship_audit.py`) | Read-only diagnostic specific to GH `#1100`, matching existing `_erhs_1995_sugar_unit_audit.py` / `_tanzania_muac_audit.py` pattern with 0 hash impact |
+| 10-wave native audit, exploratory parent person-number counts, `#797` Option A/B1/B2 simulation | new (`lsms_library/_ghana_parent_inlaw_kinship_audit.py`) | Read-only diagnostic specific to GH `#1100`, matching existing `_erhs_1995_sugar_unit_audit.py` / `_tanzania_muac_audit.py` pattern with 0 hash impact |
 
 ## §6 Open questions for the human
+No option below has been ruled on, adopted or rejected. The counts cover
+parent-family labels only; other labels were not compared.
+
 - **Ruling needed on `Comparable Label` for GH `#1100`**:
   - **Option A** (`Preferred = 'Parent/parent-in-law'`, `Comparable = 'Parent'`):
-    Fixes all `2,962` rows on default `household_roster()` (`Affinity = <NA>`)
-    and keeps the 8-label `Comparable` common denominator and
-    `tests/test_finalize_order_797.py` verbatim, but `labels={'Relationship':
+    Serves `Affinity = <NA>` on all `2,962` rows of the default
+    `household_roster()` and keeps one `Comparable` parent label, but `labels={'Relationship':
     'Comparable'}` still re-expands `Parent` to `[1, 0, 'consanguineal']` on
     `2,992` non-pure-consanguineal rows (`2,962` conflated + `30` GLSS1/2
     parents-in-law).
   - **Option B2** (`Preferred = 'Parent/parent-in-law'`, `Comparable =
     'Parent/parent-in-law'` for all parent/parent-in-law rows across all 10
     waves, adding an explicit `Parent | Parent | Parent/parent-in-law` row to
-    `GhanaLSS`): Keeps one unified 8-label `Comparable` common denominator AND
-    never serves `'consanguineal'` on pooled parent/in-law rows (`Affinity =
+    `GhanaLSS`): Keeps one `Comparable` parent label and never serves `'consanguineal'` on pooled parent/in-law rows (`Affinity =
     <NA>` on all `3,983` pooled rows), at the cost of also setting `Affinity =
     <NA>` on GLSS1–4's `991` blood-parent rows under `Comparable` (and
-    revisiting the `#797` conceptual example where `Parent-in-law -> Parent`
+    revisiting the `#797` test's invented example where `Parent-in-law -> Parent`
     yields `'consanguineal'`).
   - **Option B1** (`Comparable = 'Parent/parent-in-law'` only on conflated +
-    in-law rows, leaving GLSS1–4 blood `Parent` as `'Parent'`): Not recommended
-    as a pooled `Comparable` target because it splits `Comparable` into two
+    in-law rows, leaving GLSS1–4 blood `Parent` as `'Parent'`): Keeps the
+    `991` known blood parents `'consanguineal'`, and splits `Comparable` into two
     parent labels (`Parent` in GLSS1–4 vs `Parent/parent-in-law` in GLSS5–7 and
-    `GhanaSPS`), breaking cross-wave `Comparable` vocabulary unity.
+    `GhanaSPS`). The author of this audit prefers A or B2 for that reason; it is
+    a preference, not a decision.
+  - Under every option GLSS3/4's parents-in-law stay in `Relative of head or
+    head's spouse`, so the pooled parent category still differs in membership.
 
 ---
 ### Phase 3 — verification (fill at task end)
@@ -138,12 +147,12 @@ parents-in-law, and simulate the `#797` `Preferred` vs `Comparable` interaction
   unimported read-only diagnostic module using sanctioned IO only
   (`Country`, `Feature`, `local_tools.get_dataframe`, `countries_root`,
   `country._categorical_key_column`), non-mutating simulation over
-  `Country._apply_categorical_mappings` and `_load_kinship_map`, zero household
-  identifiers emitted, `0` cache hashes moved.
+  `Country._apply_categorical_mappings` and `_load_kinship_map`.
 - `tests/test_gh1100_ghana_parent_inlaw_kinship.py` — `OK (anchored on §2, §3, §4)`:
   synthetic offline tests for `_expand_kinship`, `#797` Option A/B1/B2
-  relabel-then-expand paths, parent-PID classification, AST / `_BUILD_TRANSFORMS`
-  closure / deterministic 64-hex zero-hash-coupling checks (no hardcoded hex
-  hashes, no `pytest.skip`), plus `@pytest.mark.requires_s3` held-data tests
+  relabel-then-expand paths, parent person-number counts, AST /
+  `_BUILD_TRANSFORMS` closure checks, plus `@pytest.mark.requires_s3` held-data tests
   pinning all 10 Ghana waves (`2,457` `GhanaLSS` + `505` `GhanaSPS` = `2,962`
-  conflated; `991` GLSS1–4 blood parents; `30` GLSS1–2 parents-in-law).
+  conflated; `991` GLSS1–4 blood parents; `30` GLSS1–2 parents-in-law), and
+  comparing the baseline simulation with the served rosters of both countries
+  under both label variants, and with `Feature('household_roster')`.

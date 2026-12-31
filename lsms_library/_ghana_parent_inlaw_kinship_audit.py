@@ -16,25 +16,30 @@ tuple ``[1, 0, null]``.
 
 This module provides strictly read-only, non-mutating diagnostics:
 
-* 10-wave native raw-code vs pre-finalize vs served kinship inventory across
+* 10-wave native raw-code vs pre-finalize vs simulated kinship inventory across
   all seven ``GhanaLSS`` waves (comparing GLSS1--4 separate blood-parent /
   parent-in-law treatment against GLSS5--7 conflated code ``5``) and all three
   ``GhanaSPS`` waves.
-* Biological parent-ID (``s1q15``/``s1q19`` in GLSS5--7, ``s1q17``/``s1q21``
-  in GLSS3, ``s1q14``/``s1q18`` in GLSS4, ``s1d_17ii``/``s1d_20ii`` in GSPS
-  Wave 1, ``fatherid``/``motherid`` in GSPS Waves 2--3) and spouse-presence /
-  head-marital-status disambiguation checks, proving both that affinal
-  parents-in-law genuinely sit inside code ``5`` and that parent-ID links leave
-  a substantial share unresolved.
+* An exploratory count of whether a code-``5`` person's roster number appears in
+  the head's or the spouse's father/mother person-number fields (``s1q15``/
+  ``s1q19`` in GLSS5--7, ``s1q17``/``s1q21`` in GLSS3, ``s1q14``/``s1q18`` in
+  GLSS4, ``s1d_17ii``/``s1d_20ii`` in GSPS Wave 1, ``fatherid``/``motherid`` in
+  GSPS Waves 2--3).  These are matches between numbers, not established
+  relationships: the fields' wording, skip rules and special codes, duplicate
+  person numbers and households with no head or several spouses were not
+  checked.  A missing match says nothing about blood relationship, and no label
+  should be assigned from one.  The finding that code ``5`` pools the two
+  relationships rests on the instruments' own wording, not on these counts.
 * Full GH #797 ``Preferred`` vs ``Comparable`` relabel-then-expand simulations
   for Baseline vs Option A (``Preferred='Parent/parent-in-law'``,
   ``Comparable='Parent'``) vs Option B1 (``Comparable='Parent/parent-in-law'``
   on conflated and in-law rows only) vs Option B2 (unified
-  ``Comparable='Parent/parent-in-law'`` across all parent/in-law rows).
+  ``Comparable='Parent/parent-in-law'`` across all parent/in-law rows).  Only
+  parent-family labels are tabulated.  Which option to adopt is undecided.
 
 Never imported by ``lsms_library/__init__.py``, ``country.py``,
-``_build_registry.py``, or any country config/script (``0`` cache hashes
-moved).  No real household identifiers are emitted by any function here.
+``_build_registry.py``, or any country config/script, so it enters no build
+fingerprint.
 """
 from __future__ import annotations
 
@@ -98,7 +103,13 @@ _NA_SENTINELS: frozenset[str] = frozenset(
 
 @dataclass(frozen=True)
 class RawWaveSpec:
-    """Metadata for reading raw roster relationship and parent-ID columns."""
+    """Columns to read, and what each code means, for one wave.
+
+    ``conflated_parent_code``, ``blood_parent_code`` and ``inlaw_parent_code``
+    are transcribed here, not derived from the data.  For GLSS5--7 and GhanaSPS
+    the source file's own value label is reported beside the code; GLSS1--4 carry
+    none, and their labels come from the repository's Org tables.
+    """
 
     country: str
     wave: str
@@ -373,9 +384,8 @@ def build_ruling_relationship_table(
     * ``'baseline'``: unchanged current table.
     * ``'option_a'``: conflated ``Original Label`` rows map to
       ``Preferred Label = 'Parent/parent-in-law'``, while ``Comparable Label``
-      stays ``'Parent'`` everywhere (preserving cross-wave 8-label Comparable
-      unity and ``tests/test_finalize_order_797.py``, at the cost of
-      ``Comparable`` still serving ``Affinity = 'consanguineal'`` on pooled
+      stays ``'Parent'`` everywhere (one Comparable parent label in every wave,
+      at the cost of ``Comparable`` still serving ``Affinity = 'consanguineal'`` on pooled
       parent/parent-in-law rows).
     * ``'option_b1'``: conflated rows map to
       ``Preferred Label = 'Parent/parent-in-law'`` and conflated +
@@ -388,8 +398,11 @@ def build_ruling_relationship_table(
       parent-in-law rows across all 10 waves (including GLSS1/2 ``Parent`` via
       an explicit ``Parent | Parent | Parent/parent-in-law`` row and GLSS3/4
       ``Father/mother``) map to ``Comparable Label = 'Parent/parent-in-law'``
-      (unified 8-label Comparable vocabulary with ``Affinity = <NA>`` on pooled
-      rows).
+      (one Comparable parent label, with ``Affinity = <NA>`` on every pooled
+      row, GLSS1--4's known blood parents included).
+
+    The difference in membership stays under every option: GLSS3/4 put
+    parents-in-law in ``Relative of head or head's spouse``.
     """
     valid_options = ("baseline", "option_a", "option_b1", "option_b2")
     if option not in valid_options:
@@ -606,7 +619,7 @@ def summarize_option_comparison(simulation_table: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def classify_parent_pid_disambiguation(
+def tabulate_parent_pid_references(
     raw_df: pd.DataFrame,
     *,
     hh_cols: Sequence[str],
@@ -620,9 +633,12 @@ def classify_parent_pid_disambiguation(
     marital_col: str | None = None,
     raw_cat_df: pd.DataFrame | None = None,
 ) -> dict[str, object]:
-    """Classify ``parent_code`` rows via biological father/mother PID links of head vs spouse.
+    """Count ``parent_code`` rows whose person number the head or spouse names as a parent.
 
-    Operates strictly in aggregate and emits zero household identifiers.  Does
+    Exploratory.  "Head" is every row coded ``head_code`` in the household and
+    "spouse" every row coded ``spouse_code``, pooled; duplicate person numbers,
+    absent or repeated heads and the parent fields' special codes are not
+    screened.  A person number that is not a whole number matches nothing.  Does
     not mutate ``raw_df`` or ``raw_cat_df``.
     """
     required = set(hh_cols) | {pid_col, rel_col, fid_col, mid_col}
@@ -642,6 +658,9 @@ def classify_parent_pid_disambiguation(
     work["_rel"] = pd.to_numeric(raw_df[rel_col], errors="coerce")
     work["_fid"] = pd.to_numeric(raw_df[fid_col], errors="coerce")
     work["_mid"] = pd.to_numeric(raw_df[mid_col], errors="coerce")
+
+    for col in ("_pid", "_fid", "_mid"):
+        work[col] = work[col].where(work[col] % 1 == 0)
 
     parents = work.loc[work["_rel"] == parent_code]
     parent_hhs = set(parents["_hh"].dropna().astype(str).unique().tolist())
@@ -681,13 +700,13 @@ def classify_parent_pid_disambiguation(
                     head_marital[key] = str(mval) if pd.notna(mval) else "<NA>"
 
     counts = {
-        "head_blood_parent_by_pid": 0,
-        "spouse_blood_parent_by_pid": 0,
-        "both_head_and_spouse_parent_pid": 0,
-        "unmatched_pid_with_spouse_present": 0,
-        "unmatched_pid_no_spouse_in_hh": 0,
+        "named_by_head_only": 0,
+        "named_by_spouse_only": 0,
+        "named_by_head_and_spouse": 0,
+        "not_named_spouse_present": 0,
+        "not_named_no_spouse": 0,
     }
-    unmatched_no_spouse_marital: dict[str, int] = {}
+    not_named_no_spouse_marital: dict[str, int] = {}
     n_with_spouse_in_hh = 0
 
     for _, row in parents.iterrows():
@@ -699,35 +718,35 @@ def classify_parent_pid_disambiguation(
         is_h = pid is not None and pid in head_parent_pids.get(h, set())
         is_s = pid is not None and pid in spouse_parent_pids.get(h, set())
         if is_h and is_s:
-            counts["both_head_and_spouse_parent_pid"] += 1
+            counts["named_by_head_and_spouse"] += 1
         elif is_h:
-            counts["head_blood_parent_by_pid"] += 1
+            counts["named_by_head_only"] += 1
         elif is_s:
-            counts["spouse_blood_parent_by_pid"] += 1
+            counts["named_by_spouse_only"] += 1
         elif has_sp:
-            counts["unmatched_pid_with_spouse_present"] += 1
+            counts["not_named_spouse_present"] += 1
         else:
-            counts["unmatched_pid_no_spouse_in_hh"] += 1
+            counts["not_named_no_spouse"] += 1
             mval = head_marital.get(h, "<NA>")
-            unmatched_no_spouse_marital[mval] = unmatched_no_spouse_marital.get(mval, 0) + 1
+            not_named_no_spouse_marital[mval] = not_named_no_spouse_marital.get(mval, 0) + 1
 
     total = int(len(parents))
-    unresolved = (
-        counts["both_head_and_spouse_parent_pid"]
-        + counts["unmatched_pid_with_spouse_present"]
-        + counts["unmatched_pid_no_spouse_in_hh"]
+    not_one_side = (
+        counts["named_by_head_and_spouse"]
+        + counts["not_named_spouse_present"]
+        + counts["not_named_no_spouse"]
     )
     return {
         "n_parent_code_rows": total,
         "n_with_spouse_in_hh": int(n_with_spouse_in_hh),
         "n_without_spouse_in_hh": int(total - n_with_spouse_in_hh),
         **counts,
-        "n_unresolved_by_parent_pid": int(unresolved),
-        "pct_head_blood_parent": (100.0 * counts["head_blood_parent_by_pid"] / total) if total else 0.0,
-        "pct_spouse_blood_parent": (100.0 * counts["spouse_blood_parent_by_pid"] / total) if total else 0.0,
-        "pct_unresolved_by_parent_pid": (100.0 * unresolved / total) if total else 0.0,
-        "unmatched_no_spouse_head_marital": dict(
-            sorted(unmatched_no_spouse_marital.items(), key=lambda kv: (-kv[1], kv[0]))
+        "n_not_named_by_exactly_one": int(not_one_side),
+        "pct_named_by_head_only": (100.0 * counts["named_by_head_only"] / total) if total else 0.0,
+        "pct_named_by_spouse_only": (100.0 * counts["named_by_spouse_only"] / total) if total else 0.0,
+        "pct_not_named_by_exactly_one": (100.0 * not_one_side / total) if total else 0.0,
+        "not_named_no_spouse_head_marital": dict(
+            sorted(not_named_no_spouse_marital.items(), key=lambda kv: (-kv[1], kv[0]))
         ),
     }
 
@@ -757,7 +776,9 @@ def audit_raw_wave_relationships() -> pd.DataFrame:
     Reads every wave's raw roster source via :func:`local_tools.get_dataframe`
     (sanctioned L1 IO only) and returns aggregate counts per
     ``(country, wave, rel_file, raw_code, raw_label, scheme_code_count,
-    parent_role, n)``.  Emits zero household identifiers.
+    parent_role, n)``.  ``parent_role`` comes from ``TEN_WAVE_RAW_SPECS``;
+    ``raw_label`` is the file's own value label for GLSS5--7 and GhanaSPS, and
+    the repository's Org table for GLSS1--4.
     """
     rows: list[dict[str, object]] = []
     for spec in TEN_WAVE_RAW_SPECS:
@@ -828,8 +849,13 @@ def audit_raw_wave_relationships() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def audit_parent_pid_disambiguation_all_waves() -> pd.DataFrame:
-    """Run parent-PID disambiguation on GLSS3--7 (GLSS3--4 as controls) and GSPS W1--3."""
+def audit_parent_pid_references_all_waves() -> pd.DataFrame:
+    """Run :func:`tabulate_parent_pid_references` on GLSS3--7 and GSPS W1--3.
+
+    GSPS W2--3 keep the parent fields in the background file, joined one-to-one
+    on household and person; a duplicate key in either file raises
+    ``pandas.errors.MergeError``.  The marital breakdown is not returned.
+    """
     rows: list[dict[str, object]] = []
     for spec in TEN_WAVE_RAW_SPECS:
         if spec.fid_col is None or spec.mid_col is None:
@@ -858,9 +884,10 @@ def audit_parent_pid_disambiguation_all_waves() -> pd.DataFrame:
                     bg_num[merge_keys + [spec.fid_col, spec.mid_col]],
                     on=merge_keys,
                     how="left",
+                    validate="one_to_one",
                 )
 
-        res = classify_parent_pid_disambiguation(
+        res = tabulate_parent_pid_references(
             df_num,
             hh_cols=spec.hh_cols,
             pid_col=spec.pid_col,
@@ -879,14 +906,16 @@ def audit_parent_pid_disambiguation_all_waves() -> pd.DataFrame:
                 "wave": spec.wave,
                 "is_conflated_wave": spec.conflated_parent_code is not None,
                 "target_code": target_code,
-                **{k: v for k, v in res.items() if k != "unmatched_no_spouse_head_marital"},
+                **{k: v for k, v in res.items() if k != "not_named_no_spouse_head_marital"},
             }
         )
     return pd.DataFrame(rows)
 
 
-def audit_ten_wave_served_and_simulated() -> dict[str, object]:
-    """Run the complete 10-wave native vs served and GH #797 simulation audit.
+def audit_ten_wave_simulated() -> dict[str, object]:
+    """Run the 10-wave GH #797 relabel-then-expand simulation on pre-finalize rosters.
+
+    Simulates; it does not read the served roster.
 
     Loads pre-finalize wave rosters via ``Country(name)[wave].grab_data('household_roster')``
     and country ``categorical_mapping['relationship']`` tables for both
