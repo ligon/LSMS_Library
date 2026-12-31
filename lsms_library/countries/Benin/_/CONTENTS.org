@@ -1076,8 +1076,10 @@ comparison by label reads vague 1 alone (2,920 rows, 79.1% exact) and by code mo
 
 *Neither wave's total is a statistic.*  =harvest_kg=: 2021-22 84,486 kg recorded, 45,369,658 with the total; 2018-19 33,462,707.  Each wave's top four rows hold 75.5% and 54.5% of its total.  Without them 11,119,658 against 15,212,707, and per row with a
 kilogram figure 2,521 kg against 2,527 kg, over 4,410 and 6,020 rows.  That per-row match is the strongest support for the rule.
+[2026-12-31: superseded.  With the units of GH #2767 the totals are 10,379,259 and 11,659,207 kg; see "Harvests recorded in the wrong unit".]
 
-*2021-22's four rows are =Tonne= rows and read as kilograms.*  Nothing is trimmed; they stay as recorded, and Site Q names all four.  On the farmer's stated area:
+*2021-22's four rows are =Tonne= rows and read as kilograms.*  Nothing is trimmed; they stay as recorded, and Site Q names all four.  [2026-12-31, ruled (GH #2767): =Quantity= and =u= still stay as recorded, and the cotton
+5,800 is served 5,800 kg; the other three are served no kilograms.  See "Harvests recorded in the wrong unit".]  On the farmer's stated area:
 | row                      | as tonnes       | as kilograms                                                  |
 |--------------------------+-----------------+---------------------------------------------------------------|
 | cotton 5,800             | 0.28 FCFA/kg    | 275 FCFA/kg, 1,160 kg/ha                                      |
@@ -1085,7 +1087,7 @@ kilogram figure 2,521 kg against 2,527 kg, over 4,410 and 6,020 rows.  That per-
 | cotton 20,000            | 0.03 FCFA/kg    | 26.5 FCFA/kg, 10,000 kg/ha; its =s16dq05c= of 2,000 is 265 FCFA/kg, about the crop's median, and 1,000 kg/ha |
 | maize 6,400, stock only  | no price        | 3,200 kg/ha                                                   |
 On the 5,800 and 2,050 rows =s16dq05c= (275, 130) is the implied price and not a weight.  =Tonne= is sound below these: 5 of the 414 sold lines are at or above 100, each under 1 FCFA/kg and one a sentinel-shaped 9,999, and the rest have a median of 260 FCFA/kg.  A
-registered correction would be its own ruling.  =Quantity_sold= serves the same slips with or without the total.
+registered correction would be its own ruling [given 2026-12-31, GH #2767].  =Quantity_sold= serves the same slips with or without the total.
 
 Pure-stand medians, kg/ha, 2018-19 / 2021-22 (one crop row on the plot, served =Area= over 0.01 and at most 100 ha):
 maize 1,165 / 958, cotton 1,247 / 1,212, sorghum 794 / 700, yam 3,148 / 2,299, rice 1,625 / 1,722, groundnut 1,161 / 1,000, all crops 1,200 / 976.  A narrower selection moves the levels and not the direction (the review's all crops: 1,094 / 909).  Quantities in one unit sum across states: 132 of the
@@ -2431,3 +2433,86 @@ The 4,881 sale units use two lists. Of these, 2,016 have labels on
 =s16cq12b=. We look up the sale code on that list independently of the
 household's harvest answer. Both 33 and 135 mean =Sac (100 Kg)=. A sale
 with a value and no recorded unit keeps =Unit_sold= blank.
+
+* 2026-12-31 -- Harvests recorded in the wrong unit (GH #2767)
+
+Some harvests are recorded in =Tonne= or =Sac (100 Kg)= while the number
+is kilograms: 5,800 "tonnes" of cotton sold at 275 FCFA a "tonne", where
+cotton sells at 265 a kilogram.  Ruling (@ligon, 2026-12-31): keep the
+recorded =Quantity= and =u=; read the number as kilograms where the
+household's own sale price supports it and rules out the recorded unit;
+serve no kilograms where a harvest is impossible (over 100 tonnes AND
+over 50 tonnes per hectare) and cannot be corrected.
+
+=benin.derive_harvest_units= does it for both waves.  Its limits were
+committed before it was run, from rows recorded in =Kg= alone
+(=.coder/ledger/2767-benin-harvest-units.md=).
+
+|                                       | 2018-19             | 2021-22            |
+|---------------------------------------+---------------------+--------------------|
+| =number-read-as-kg=                   | 6                   | 7                  |
+| =impossible-harvest-kg-withheld=      | 13                  | 5                  |
+| =impossible-sale-kg-withheld=         | 9                   | 3                  |
+| =harvest_kg= total, before            | 33,462,707          | 45,369,658         |
+| =harvest_kg= total, after             | 11,659,207          | 10,379,259         |
+| rows with kilograms, before / after   | 6,020 / 6,007       | 4,410 / 4,405      |
+| median kg per row, before / after     | 800 / 800           | 1,000 / 1,000      |
+| largest row, before / after           | 12,500,000 / 230,000 | 20,000,000 / 100,000 |
+
+** What was corrected
+
+2018-19: cotton 58047, 79065, 81043, 83061, 83086 and 83099.  2021-22:
+cotton 63038, maize 77058, soya 75037, 75064, 347096, 375011 and 376077.
+Read as kilograms they yield 590 to 4,000 kg/ha, but for 375011, whose GPS
+area of 174.6 ha is a square-metre reading beside a stated 1.5 ha.
+
+2021-22 has a check the rule does not use.  =s16dq05c= is the survey's own
+kilograms of the sale.  On the six sack rows it equals the number of
+"sacks": 300 sacks, 300 kg.  On the =Tonne= row it holds the price.
+
+The false matches of the first trial fail the test: 22107, 221015 and
+222039 (8, 28 and 38 sacks, with a sale value that looks like a price per
+kilogram, or a sale larger than the harvest), and 38073 and 345040, whose
+price is 2.5 times the reference.
+
+** What is served without kilograms
+
+- 2018-19: 54068, 58057, 60035, 79003, 79055, 85040, 178031, 220029,
+  220047 (plots 1_1 and 1_4), 220065, 221029, 221051.
+- 2021-22: 63062, 66137, 66153, 186092, 376064.
+
+A blank =Quantity_kg= would not do it: =harvest_kg= would fall through to
+the 1,000 kg that =Tonne= states.  The key in =Derivation= is what
+=harvest_kg_factors= reads.  Dropping that column brings the label's
+kilograms back.
+
+Five of these are probably kilograms too, and fail one condition each:
+- 58057 and 178031 record the harvest in sacks and the sale of the same
+  number in =Kg= (2,000 and 5,000), so harvest and sale are not in one unit.
+- 376064 sold 300 of 1,600, under the quarter that is asked.  79055 sold
+  3,500 of 35,000, and 35,000 kg is over ten times the usual harvest.
+- 186092 sold at 129, half the reference.
+
+** Sales and areas
+
+A sale is judged on its own number.  So 220047's cotton harvest of
+600,000 kg has none served, and its sale of 50 sacks keeps 5,000 kg; and
+40096 and 52095 keep an ordinary harvest while their sales, 7,000 and
+18,000 sacks, have none.
+
+The area test takes the larger of the GPS area and the farmer's, because
+=s16aq47= mixes hectares and square metres: a harvest loses its kilograms
+only if no recorded area makes it possible.  223028 (2,300 sacks of rice,
+12.49 ha by GPS and 3 ha by the farmer) and 219015 (175,000 Kg of maize on
+8 ha) therefore keep theirs.  A =Farm-level= row has no parcel and is
+never withheld; the largest is 18,000 kg.  It can be corrected, and none is.
+
+** Still open
+
+- Fourteen 2021-22 sales of 100 or more "sacks of 100 kg" state as many
+  kilograms as sacks in =s16dq05c=.  Seven are above.  Whether that answer
+  should correct the others is not ruled.
+- The metrology sale fit reads =Quantity_sold= in =Unit_sold=, so these
+  sales still train it in the recorded unit (GH #2301).
+- =harvest_kg_factors= is imported by Ethiopia's module, so this change
+  rebuilds Ethiopia's caches once, with equal numbers.

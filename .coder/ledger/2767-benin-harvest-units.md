@@ -28,7 +28,7 @@ price of OTHER households' `Kg` sales of the crop in the wave.
 | | n | p2.5 | p5 | p10 | p25 | p50 | p75 | p90 | p95 | p97.5 |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Kg price / reference (30+ other households) | 1,667 | .22 | .47 | .61 | .82 | 1.0 | 1.10 | 1.52 | 2.39 | 10.4 |
-| Kg harvest / median Kg harvest of the crop and wave (30+) | 2,346 | .04 | .09 | .20 | .48 | 1.0 | 2.08 | 5.3 | 8.9 | 13.4 |
+| Kg harvest / median Kg harvest of the crop and wave (30+) | 2,246 | .04 | .09 | .20 | .48 | 1.0 | 2.08 | 5.3 | 8.9 | 13.4 |
 | share sold, Kg harvest and Kg sale | 1,689 | | .25 | .33 | .61 | .99 | 1.0 | 1.0 | 1.0 | |
 
 **Step 2, all of:**
@@ -60,3 +60,47 @@ counted.
 kilograms with the harvest under step 2; missing under step 3 only where the SALE is itself
 over both limits. So a possible sale of an impossible harvest keeps its kilograms, and a
 harvest whose only problem is its sale keeps its own.
+
+## §3 Outcome (measured after §2 was committed as `9deffdd1b`; one figure in §2, 2,346, corrected to 2,246)
+
+- Accepted: 6 rows in 2018-19, 7 in 2021-22. The trial changed 23. All five rows the trial
+  got wrong or that look like them (38073, 222039, 22107, 345040, 221015) fail.
+- **Ordinary labelled sales**: 3,864 sack and tonne sales can be judged. 3,655 have a price
+  per stated kilogram within a factor of three of the reference, and none is accepted.
+- **Kg sales relabelled** (1,537 rows harvested and sold in Kg, 893 + 644): called 25 kg,
+  50 kg, 100 kg sacks or tonnes, 71% are recovered (68% and 75% by wave); called 10 kg sacks,
+  26%.
+- **The same sales rewritten as true units** (count = kg / mass, so nothing is mislabelled):
+  accepted 5, 3, 1, 1 and 0 times in 1,537 for 10, 25, 50, 100 kg and a tonne. The two price
+  conditions alone would give 10, 4, 1, 2 and 2.
+- **The band does not decide it**: with everything else fixed, a factor of 1.25 accepts 10,
+  1.5 and 2 accept 13, and 3 accepts 15.
+- **Unused evidence agrees**: `s16dq05c`, the survey's own kilograms of a 2021-22 sale, equals
+  the number of "sacks" on all six accepted sack rows.
+- 1.6% of ordinary Kg prices are below a tenth of the reference (§2 said fewer than 2.5%).
+
+## §4 Existing machinery and the reuse decision
+
+| need | decision | reason |
+|---|---|---|
+| kilograms of a corrected row | reuse `Quantity_kg` / `Quantity_sold_kg` | the `survey_kg` rung serves a registered total on its own row and lends it to no other |
+| `KgFactor = 1` | refused | the schema says it is REPORTED, and five of them would become the wave's median weight of a 100 kg sack |
+| kilograms missing beside a recorded unit | new, `transformations.KG_WITHHELD_KEYS` | no existing column can say it: a blank or zero `Quantity_kg`, or a refused `KgFactor`, falls through to the label's mass; `u = Unknown` would break step 1 |
+| the sale's kilograms | new, two key sets read by `_sold_kg_factors` | `median_price_valuation` does not read `Quantity_sold_kg` by default, and making it do so would move Niger, Mali and Burkina Faso |
+
+Blast radius (`rg`): `harvest_kg_factors` is called by `harvest_kg`, `yield_kg`,
+`crop_valuation` (disposition frames, which Benin does not have), Ethiopia's module and the
+audit modules; `_sold_kg_factors` by `sold_kg_factors` and `median_price_valuation`. Without
+one of Benin's keys neither function changes a value.
+
+Cost: 62 of 641 `_table_cache_hash` values move, 25 of Benin's and all 37 of Ethiopia's, whose
+module imports `harvest_kg_factors`. GhanaLSS, Uganda and every other country are unmoved.
+
+## §5 Open questions for the maintainer
+
+1. A harvest in sacks beside a sale of the same number in `Kg` (58057, 178031): (a) leave it
+   without kilograms, as built, because harvest and sale differ in unit; (b) let the sale's own
+   `Kg` correct the harvest.
+2. Should `s16dq05c` = number of sacks (14 sales of 100 or more; 7 not covered) correct a
+   2021-22 row?
+3. The withheld sale is an extension: the ruling names harvests.
