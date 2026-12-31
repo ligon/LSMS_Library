@@ -6930,6 +6930,29 @@ price one cut at the other's price.  This country's =u= table keeps the four mea
 =tests/test_food_audit_last_purchase.py=; the cross-country table is in Burkina Faso's
 =CONTENTS.org= (2026-12-17).
 
+** Unit-weight checks and prices by cut (2026-12-29, GH #2132)
+
+Niger has 0 opposing bone-in/boneless switches in 2018-19 and 2 in 2021-22
+(1 both-heaps =Viande de bœuf= 141 Petit vs 104 Petit, which passes #1452
+physical checks — ordered sizes, no =several_scales= — and 0 valued by #876).
+=Niger/_/categorical_mapping.org= keeps all four cut labels (=Avec os au Kg=, =Sans os
+au Kg=, =Avec os au tas (<Size>)=, =Sans os au tas (<Size>)=), so tables keyed on =u= do
+not pool the cuts.
+
+*Prices* (added 2026-12-31).  Boneless against bone-in on paid last purchases, as the
+median ratio over cells of product x Region x Rural (and size, for heaps): per kilogram
+bought by the kilogram 1.200 (4 cells, 2018-19) and 1.045 (6 cells, 2021-22); per heap
+1.083 (4) and 1.225 (16); per weighed kilogram of heap *0.914* and *0.935*.  Boneless
+heaps cost more here, and less per kilogram, because the weight table has them heavier
+(Petit 202.4 against 151.2 g).
+
+Because =Avec os au Kg= and =Sans os au Kg= are not exact metric labels, those rows
+read =ehcvm_nsu_ner2021.dta= (=survey_kg=) and not =metric= (1.0 kg).  From one run,
+with no test behind it: beef and camel weigh 1,000 g there, and product 31 (=Abats et
+tripes=) 853.5 g (103) and 852.8 g (140).  Audit:
+=lsms_library/_ehcvm_meat_unit_cut_audit.py=, tests
+=tests/test_gh2132_ehcvm_meat_unit_cuts.py=; no served value changed.
+
 * 2026-12-20 -- =plot_features= for the ECVMA visits alone is the declared empty frame (GH #1944)
 
 /Superseded 2026-12-21 by GH #2187 (next section): both ECVMA visits now have a

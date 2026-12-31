@@ -17,6 +17,8 @@ Two tiers:
    - Zero build-closure coupling: ``_ghanasps_sales_audit`` absent from
      ``ghanasps`` / build-transform closures, and ``quantity_audit`` silence
      when ``Unit_sold`` is absent.
+   - Equal cache keys for the nine original GhanaSPS tables with and
+     without importing the private audit, on the same revision (#2800).
 2. Held-data verification tests (``@pytest.mark.requires_s3``):
    - Exact ``6,428`` rows, ``3,490`` positive ``Value_sold`` totalling
      ``GHS 157,334,818.67``, ``27.20%`` top-1 / ``70.03%`` top-4 / ``82.09%``
@@ -27,11 +29,15 @@ Two tiers:
      1 unit price ``>1,000x``, all ``n_ref >= 30``, all 4 exceeding same-unit
      harvest quantity, only 1 carrying ``10,000``), plus thin-reference alerts
      catching Ranks #6 and #7.
-   - Exact structural counts and ``0`` GhanaSPS cache hashes moved.
+   - Exact structural counts.
 """
 from __future__ import annotations
 
 import ast
+import json
+from pathlib import Path
+import subprocess
+import sys
 import warnings
 
 import numpy as np
@@ -341,23 +347,50 @@ class TestGH2071SyntheticChannelAudit:
         assert _build_registry.framework_imports_fingerprint((str(gsps_root / "_" / "ghanasps.py"),)) is not None
 
 
+def test_sales_audit_leaves_ghanasps_build_keys_unchanged(fresh_process_fingerprints):
+    """Compare this worker, which imports the audit, to a clean control (#2800)."""
+    tables = (
+        "crop_production", "food_acquired", "household_roster", "housing",
+        "individual_education", "livestock", "plot_features", "plot_labor", "sample",
+    )
+    assert audit.__name__ in sys.modules
+    c = ll.Country("GhanaSPS", preload_panel_ids=False)
+    keys = {table: c._table_cache_hash(table, c.waves) for table in tables}
+    keys["transforms"] = _build_registry.build_transforms_fingerprint()
+    assert all(isinstance(key, str) and len(key) == 64 for key in keys.values())
+
+    # A historical digest also changes for unrelated framework and scheme
+    # edits. Compute the control from this checkout, with no audit import.
+    control = """
+import json
+from pathlib import Path
+import sys
+import lsms_library as ll
+from lsms_library import _build_registry
+from lsms_library.paths import countries_root
+
+module, package, countries, *tables = sys.argv[1:]
+assert Path(ll.__file__).resolve() == Path(package)
+assert countries_root().resolve() == Path(countries)
+assert module not in sys.modules
+c = ll.Country("GhanaSPS", preload_panel_ids=False)
+keys = {table: c._table_cache_hash(table, c.waves) for table in tables}
+keys["transforms"] = _build_registry.build_transforms_fingerprint()
+assert module not in sys.modules
+print(json.dumps(keys))
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", control, audit.__name__, str(Path(ll.__file__).resolve()),
+         str(countries_root().resolve()), *tables],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert keys == json.loads(result.stdout)
+
+
 # ---------------------------------------------------------------------------
 # Held-data verification tests (GhanaSPS 2017-18)
 # ---------------------------------------------------------------------------
-
-# Baseline Country._table_cache_hash values at pinned development commit c14d09e0b
-_PINNED_GHANASPS_HASHES = {
-    "crop_production": "68b2a9a50063fb336047a70538d14f946b8fd578864943301226a72073ab0fbb",
-    "food_acquired": "62f76cea3e429fbeec352e183f5117bd4be28cf52d8b0a4c5bef756ed2f1605f",
-    "household_roster": "ba5d3c8361137b13ccab0f21e91e608ee7fbf9eed4311170b6b7603baf518c21",
-    "housing": "fdb6b6965fdf562d0015ba94c6551385d0a62854a25aafb3b801828c6958bd29",
-    "individual_education": "6344cf31861c649f78acb9f95b452b02ac5fe184bc791b8ba282d862cecfaf61",
-    "livestock": "94d84b60ebd79f0befc403c9dc0324aab3aa217c22cde770ff217742aa581f5f",
-    "plot_features": "098b8e733772b339e565a26e6aa6acce2e205a8fdd5f9c0e51d9774c59fa3f29",
-    "plot_labor": "a065512920ea41e26fe177a5547694883120813a71cfc6eecdc7766ab8ffa3d0",
-    "sample": "3de850fed9cc65033f69317acbe3e99107c04398f1f65c97c12b80268bd33c9d",
-}
-
 
 @pytest.mark.requires_s3
 class TestGH2071HeldGhanaSPS2017CropSales:
@@ -378,7 +411,6 @@ class TestGH2071HeldGhanaSPS2017CropSales:
         screened_matched = audit.screen_ghanasps_channel_sales(extracted, matched_only=True)
         replayed = audit.replay_served_crop_sales(extracted)
         return {
-            "country": c,
             "w17": w17,
             "cp17": cp17,
             "fp17": fp17,
@@ -502,8 +534,3 @@ class TestGH2071HeldGhanaSPS2017CropSales:
             ("Palm Nuts", "Single", "other"),
             ("Plantain", "Maxi bag", "traders"),
         }
-
-    def test_zero_ghanasps_cache_hashes_moved(self, held_artifacts):
-        c = held_artifacts["country"]
-        for tbl, expected_hash in _PINNED_GHANASPS_HASHES.items():
-            assert c._table_cache_hash(tbl, c.waves) == expected_hash, tbl

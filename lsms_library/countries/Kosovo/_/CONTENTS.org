@@ -276,6 +276,24 @@ and in =market='Region'= for all 2,880 households. The qualifier identifies
 a released category. It does not establish a municipality boundary or
 a modern place name. The sample keeps its own =Rural= and weight fields.
 
+* 2000 -- Household roster relationship codes and 8-byte label truncation (GH #1103)
+
+In =2000/Data/POP.dta=, Stata value labels on =s1a_q03= (relationship to the
+household head) are truncated to eight bytes.  Reading categoricals directly
+collapses blood relatives and in-laws onto identical strings -- codes =3=
+(Son/Daughter) and =8= (Son/Daughter-in-law) both arrive as ='Son/Daug'=, and
+codes =6= (Father/Mother) and =11= (Father/Mother-in-law) both arrive as
+='Father/M'= -- while truncating code =9= (Brother/Sister-in-law) to
+='Brother/'=, code =5= (Niece/Nephew) to ='Niece/Ne'=, and code =12= (Other
+relative) to ='Other re'=.
+
+=2000/_/data_info.yml= sets =converted_categoricals: false= on
+=household_roster= and maps integer codes =1..15= on =s1a_q03= (together with
+=1..2= on =s1a_q02= and =1..6= on =s1a_q06=) directly from Part A of the
+English household questionnaire (=2000/Documentation/hheng.pdf=, p. 3).  All
+15 relationship labels then resolve without collision through standard entries
+in =categorical_mapping/kinship.yml=.
+
 * housing 2000: DWELLING.dta is a DWELLING-TYPE MENU, one row per option (GH #871, 2026-09-12)
 
 The single largest cell in the GH #871 corpus census, and the reason to read
