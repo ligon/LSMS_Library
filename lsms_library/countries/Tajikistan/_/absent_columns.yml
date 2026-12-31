@@ -1,0 +1,13 @@
+# Only required columns belong here. The scheme marks panel_weight optional.
+# A reason alone keeps the Site B NullReadWarning active (GH #792).
+absent_columns:
+  - table: sample
+    waves: ['1999']
+    columns: [weight, strata]
+    reason: >-
+      The TLSS 1999 Basic Information Document (WB catalog 279, section
+      "Weights") reports no weighting variables. For the 2,000 households
+      across 125 pop_pt PSUs in SHLDDTA.DTA, weight must remain NA. Do
+      not substitute unit weights (1.0). The separate search of 1,486 field
+      names and labels in 16 Stata files identified no stratum variable
+      (see _/sampling.yml).
