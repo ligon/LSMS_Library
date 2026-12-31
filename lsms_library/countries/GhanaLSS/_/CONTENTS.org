@@ -7038,8 +7038,10 @@ A price per kilogram on these rows falls as the kilograms rise: 2012-13
 
 *Solids.*  57 rows are not liquids: Egg (one household, 42 "gallons"),
 fresh coconut, palm nut, other oil seeds, and shea butter.  They are served
-at the same 4.546 kg, a gallon measure filled with water.  Not excluded:
-that needs its own decision.
+at the same 4.546 kg, a gallon measure filled with water.  The egg rows go
+from 28.40 to 190.94 kg, and =no_kg_factor.yml= cannot refuse them: a
+declared weight outranks it, as =Kg= does.  Not excluded: that needs its own
+decision.
 
 *=nutrition=.*  =_/nutrition.py= calls the transform itself, so it now
 passes the country's declared weights (=unit_kg=) beside =no_kg=; without
@@ -7047,15 +7049,28 @@ that it would have kept 0.676 kg.  The two diagnostics that replay it
 (=_ghanalss_8h_screener_audit=, =_ghanalss_egg_units_nokg_audit=) pass them
 too.
 
-*Other tables.*  =u_kg= is also read by the crop ladders.  Seven
-=crop_production= rows of 1987-88 and 1988-89 have =Unit_sold = Gallon=
-(cocoa, maize, oil palm, rice), and 140 =plot_inputs= rows of those waves are
-bought by the gallon (pesticide, one fertilizer).  The served tables are
-unchanged.  =transformations.sold_kg_factors= now gives those seven sales
-(210 gallons) 4.546 kg per gallon where it gave no factor; =nitrogen_kg= and
-=seed_kg= return no GhanaLSS row before or after.  A gallon measure of cocoa
-beans or maize does not weigh what a gallon of water does, and the
-declaration cannot be limited to food at the country level: open.
+*Other tables.*  =u_kg= is also read by the crop ladders, so the gallon
+is declared there too.  The served tables are unchanged; three derived
+figures move, all in 1987-88 and 1988-89:
+
+- =crop_production=: seven rows have =Unit_sold = Gallon= (cocoa, maize, oil
+  palm, rice; 210 gallons).  =transformations.sold_kg_factors= now gives them
+  4.546 kg per gallon where it gave no factor.
+- =plot_inputs=: 140 rows are in gallons (pesticide or herbicide 104, manure
+  24, fertilizer 12).  The 12 fertilizer lines (40 gallons, 8 households) now
+  have a mass.  =nitrogen_kg= still returns nothing by default, because
+  GhanaLSS fertilizer has no nitrogen share; told a share of 0.20 it returns
+  110 plots where it returned 103 (885.9 to 922.3 kg N).  =seed_kg= returns
+  no row before or after.
+
+A gallon measure of cocoa beans or maize does not weigh what a gallon of
+water does.  A =u_kg= row cannot be limited to food or to liquids at the
+country level: open.
+
+*=units='iu'=.*  That mode reports litres for a label that states a volume
+and kilograms for a declared weight.  =u_kg= declares a weight, so a gallon
+is reported there as 4.546 kg, not 4.546 litres.  The library has no way to
+declare a unit as a volume.  Not measured.
 
 *=volume_as_mass=False=.*  That option drops =Liter= and keeps a declared
 weight, so a =Gallon= still converts under it.  This is shared code

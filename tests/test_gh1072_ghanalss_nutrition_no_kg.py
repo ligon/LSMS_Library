@@ -227,7 +227,7 @@ def test_held_quantities_match_country_food_quantities_on_physical_units(ghanals
 
     # Pre-dropping NON_PHYSICAL_UNITS leaves every physical row's kg factor unchanged.
     kgf_full = food_kg_factors(fa, unit_kg=unit_kg, no_kg=no_kg)
-    kgf_phys = food_kg_factors(fa_phys, no_kg=no_kg)
+    kgf_phys = food_kg_factors(fa_phys, unit_kg=unit_kg, no_kg=no_kg)
     assert kgf_full.loc[~is_non_phys, 'kg_per_unit'].equals(kgf_phys['kg_per_unit'])
     assert kgf_full.loc[~is_non_phys, 'KgFactorSource'].equals(kgf_phys['KgFactorSource'])
 
