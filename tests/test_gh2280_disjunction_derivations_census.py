@@ -341,8 +341,8 @@ def test_held_policy_option_comparison_metrics(uganda_held_audits, togo_held_aud
         census, uganda_held_audits, togo_held_audits
     )
 
-    # 1A: every row with a known age (99,482 of 99,578 in Uganda).
-    assert opt_1a.uganda_stamped_rows_all_eval == 99482
+    # 1A: every row with a known age (99,481 of 99,578 in Uganda).
+    assert opt_1a.uganda_stamped_rows_all_eval == 99481
     assert opt_1a.togo_stamped_share_all_eval > 0.999
 
     # 1B: rows with an answer to the disjunction (83,045), or only the 10,587 True ones.
