@@ -83,6 +83,9 @@ assert (finished.eq('Non').fillna(False).to_numpy(dtype=bool)
 assert observations.is_unique, 'crop_production 2021-22: a repeated row token'
 finished_by_line = pd.Series(finished.to_numpy(), index=observations.to_numpy())
 code_by_line = pd.Series(srcn['s16cq11'].to_numpy(), index=observations.to_numpy())
+# Native fieldwork group for the 16A/16C yield warning (#2592).
+group_by_line = pd.Series(pd.array(srcn['vague'], dtype='Int64'),
+                          index=observations.to_numpy())
 
 df = pd.DataFrame({
     'i':            hh.values,
@@ -186,6 +189,10 @@ df['finished'] = tokens.map(finished_by_line).to_numpy()
 df['HarvestStatusCode'] = tokens.map(code_by_line).to_numpy()
 df = stamp_harvest_to_date(df, HARVEST_TO_DATE_KEY)
 df = _serve_harvest_status(df, labelled_three=True)
+# Farm-level sale tokens have no 16C line. Direct Wave reads also need
+# the country identity that Country normally adds during finalization.
+df['FieldworkGroup'] = group_by_line.reindex(tokens).array
+df.attrs['country'] = 'Niger'
 
 assert df.index.is_unique, 'crop_production 2021-22 repeats a native harvest line'
 # Conservation: the records' sums, on one row each.

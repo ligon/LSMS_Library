@@ -3848,6 +3848,15 @@ opt-in via =plantings= or
 =lsms_library/_niger_diagnostics.py:niger_2021_plot_link_flags(crop_production=...)=;
 =Niger/_/data_scheme.yml= qualifies plot-match completeness accordingly.
 
+*Yield warning (decision on #2592, 2026-12-31).*  Keep the 16C
+=vague= as =FieldworkGroup= on each 2021-22 harvest line.
+=Farm-level= sales have no such group.  When supplied group 1 plots,
+=yield_kg= warns that the 16A area can refer to a different plot
+than the 16C harvest, even on keys that pass the voluntary screen.
+Keep the group and country identity when subsetting.  This warning
+leaves the harvest, area and calculated yield unchanged.  A check for
+a corrected release or crosswalk remains open.
+
 * 2026-11-04 -- plot_inputs: ECVMA's NPK is NPK 15-15-15 (GH #1445)
 
 *RULED (@ligon, 2026-11-04, option A).*  Code 5 of the two ECVMA input rosters is

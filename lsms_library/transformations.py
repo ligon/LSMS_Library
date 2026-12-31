@@ -8463,6 +8463,29 @@ def _area_on_harvest_rounds(pf, area_t):
     return pf.assign(t=moved.astype(pf['t'].dtype))
 
 
+def _has_niger_group_one_plots(crops, countries, plot_key):
+    """Identify the exposed 16C rows before aggregating harvests (#2592)."""
+    groups = _level_or_column(crops, 'FieldworkGroup')
+    if groups is None:
+        return False
+    if countries is None:
+        country = _one_country(crops)
+        if not isinstance(country, str) or country != 'Niger':
+            return False
+    waves = _level_or_column(crops, 't')
+    plots = _level_or_column(crops, plot_key)
+    if waves is None or plots is None:
+        return False
+    # Combine positionally. A pooled frame can have repeated land keys
+    # and a stale scalar country attribute.
+    exposed = pd.Index(waves).isin(['2021-22'])
+    if countries is not None:
+        exposed &= pd.Index(countries).isin(['Niger'])
+    exposed &= pd.Index(pd.to_numeric(groups, errors='coerce')).isin([1])
+    exposed &= pd.notna(plots) & ~pd.Index(plots).isin([_PLOT_FARM_LEVEL, _PLOT_UNKNOWN])
+    return exposed.any()
+
+
 def yield_kg(crop_production, plot_features, *, area_col='Area',
              volume_as_mass=True, on='parcel',
              min_reports=SURVEY_MEDIAN_MIN_REPORTS, shipped_factors=None,
@@ -8563,6 +8586,12 @@ def yield_kg(crop_production, plot_features, *, area_col='Area',
     Rows without a usable total or conversion can leave the numerator
     incomplete. Neither ``Farm-level`` nor ``unknown_plot``
     identifies a land key. A nonfinite summed area produces no yield.
+
+    For Niger 2021–22, keep the native ``FieldworkGroup`` and country
+    identity. Group 1 plots trigger a RuntimeWarning about the uncertain
+    link between 16A areas and 16C harvests. The optional screen
+    ``_niger_diagnostics.niger_2021_plot_link_flags`` can identify suspect
+    links. No rows are removed by the warning.
     """
     if on not in {'parcel', 'plot'}:
         raise ValueError(f"yield_kg on= must be 'parcel' or 'plot', got {on!r}")
@@ -8599,6 +8628,13 @@ def yield_kg(crop_production, plot_features, *, area_col='Area',
         raise ValueError(f"plot_features must have a {area_col!r} column")
     if area_t is not None:
         pf = _area_on_harvest_rounds(pf, area_t)
+
+    if _has_niger_group_one_plots(crop_production, crop_country, hk_key):
+        warnings.warn(
+            "Niger 2021–22 fieldwork group 1 has uncertain plot links between "
+            "Sections 16A (area) and 16C (harvest). Yields may pair different "
+            "plots. Screen with _niger_diagnostics.niger_2021_plot_link_flags.",
+            RuntimeWarning, stacklevel=2)
 
     # Preserve the harvest calculation and its pre-join disclosure. Neither
     # sentinel is a joinable plot, even before the parcel vocabulary is cut.

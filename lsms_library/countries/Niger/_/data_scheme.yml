@@ -454,6 +454,9 @@ Data Scheme:
       type: float
       optional: true
     intercropped: bool
+    # Native 16C vague in 2021-22. Other waves and sale-only rows lack it.
+    # Group 1 has uncertain 16A/16C plot links, see #2592.
+    FieldworkGroup: {type: int, optional: true}
     HarvestStatusCode:
       type: int
       optional: true
