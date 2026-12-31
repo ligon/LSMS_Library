@@ -11,14 +11,13 @@ Two tiers:
    - Static global ``harmonize_assets.org`` many-to-one audit, ``Ethiopia`` /
      ``Nigeria`` static config audits, and corpus-wide
      ``AssetLabelCollisionWarning`` scope audit.
-   - AST + ``_BUILD_TRANSFORMS`` closure + deterministic 64-hex zero-hash-coupling
-     verification (no hardcoded cache hashes).
+   - Static checks that no library module or build closure reaches the audit.
 2. Held-data verification tests (``@pytest.mark.requires_s3``):
    - Module-scoped loaders read each country's ``assets`` ONCE and pin exact
      current ``(t, i, j)`` collision counts across ``Togo`` (``2021-22``),
      ``Benin`` (``2018-19``, ``2021-22``), ``CotedIvoire`` (``2018-19``,
      ``2021-22``), ``Malawi`` (``2004-05``–``2024-25``), and ``Tanzania``
-     (``2019-20``), proving ``0`` collisions and exact ``Aggregate`` ``Value``
+     (``2019-20``), and check ``0`` collisions and exact ``Aggregate`` ``Value``
      parity under the proposed ``Togo``/``Benin``/``CotedIvoire`` splits.
 """
 from __future__ import annotations
@@ -182,9 +181,18 @@ class TestGH1710ProposedSplitAndStaticAudits:
 
     def test_global_harmonize_assets_and_isa_static_audits(self):
         g = audit.audit_global_harmonize_assets_table()
-        assert g["n_rows"] == 147
-        assert g["has_aggregate_column"] is False
-        assert g["n_semantic_coarse_targets"] == len(audit.GLOBAL_SEMANTIC_COARSE_TARGETS)
+        # The same table, counted from its text.
+        text = audit._global_harmonize_assets_path().read_text(encoding="utf-8")
+        body = text.split("#+name: harmonize_assets", 1)[1]
+        lines = [ln for ln in body.splitlines() if ln.startswith("|") and not ln.startswith("|-")]
+        header, *rows = [[c.strip() for c in ln.strip("|").split("|")] for ln in lines]
+        targets = pd.Series([r[header.index("Preferred Label")] for r in rows]).value_counts()
+        assert g["n_rows"] == len(rows) > 100
+        assert g["n_many_to_one_targets"] == int((targets > 1).sum())
+        assert (
+            g["n_semantic_coarse_targets"] + g["n_spelling_or_case_only_targets"]
+            == g["n_many_to_one_targets"]
+        )
         assert "Truck/Van" in g["semantic_coarse_targets"]
         assert "Appliances" in g["semantic_coarse_targets"]
         assert "Other" in g["semantic_coarse_targets"]
@@ -195,7 +203,6 @@ class TestGH1710ProposedSplitAndStaticAudits:
         assert eth["declares_value"] is False
         assert eth["aggregate_labels_supported_by_schema"] is False
         assert eth["inherits_global_only"] is True
-        assert eth["in_warning_scope"] is False
         assert set(eth["waves_declaring_assets"]) == {
             "2011-12", "2013-14", "2015-16", "2018-19", "2021-22"
         }
@@ -204,28 +211,59 @@ class TestGH1710ProposedSplitAndStaticAudits:
         assert nga["declares_assets"] is True
         assert nga["declares_value"] is True
         assert nga["inherits_global_only"] is True
-        assert nga["in_warning_scope"] is False
         assert set(nga["waves_declaring_assets"]) == {
             "2010-11", "2012-13", "2015-16", "2018-19"
         }
         assert nga["waves_declaring_assets"]["2010-11"]["is_multi_df"] is True
         assert nga["waves_declaring_assets"]["2012-13"]["is_multi_df"] is True
 
-    def test_warning_scope_corpus_audit(self):
-        corpus = audit.audit_warning_scope_corpus()
-        assert corpus["n_assets_countries"] == 25
-        assert len(corpus["global_only_countries"]) == 16
-        assert corpus["warning_scope"] == ["Burkina_Faso", "Mali", "Niger", "Uganda"]
-        assert corpus["monitored_all_have_aggregate_column"] is True
-        assert set(corpus["unmonitored_local_many_to_one_countries"]) == {
-            "Benin", "CotedIvoire", "Guinea-Bissau", "Senegal", "Togo"
-        }
-        assert {"Ethiopia", "Malawi", "Nigeria", "Tanzania"} <= set(
-            corpus["global_only_countries"]
+    def test_warning_scope_corpus_audit(self, tmp_path, monkeypatch):
+        """Four invented countries, one for each answer the audit can give."""
+        split = (
+            "| Original Label | Preferred Label | Aggregate Label |\n|-\n"
+            "| Fer a | Iron A | Iron |\n| Fer b | Iron B | Iron |\n"
         )
+        coarse = (
+            "| Original Label | Preferred Label |\n|-\n| Fer a | Iron |\n| Fer b | Iron |\n"
+        )
+        for name, table, assets in (
+            ("Coarse", coarse, True), ("Split", split, True),
+            ("GlobalOnly", None, True), ("NoAssets", coarse, False),
+        ):
+            d = tmp_path / name / "_"
+            d.mkdir(parents=True)
+            line = "  assets:\n    index: (t, i, j)\n" if assets else "  shocks:\n    index: (t, i)\n"
+            (d / "data_scheme.yml").write_text("Data Scheme:\n" + line)
+            if table is not None:
+                (d / "categorical_mapping.org").write_text("#+name: harmonize_assets\n" + table)
+        monkeypatch.setattr(audit, "countries_root", lambda: tmp_path)
+        monkeypatch.setattr(audit, "_ASSET_LABEL_COLLISION_COUNTRIES", frozenset({"Split"}))
+        out = audit.audit_warning_scope_corpus()
+        assert out["n_assets_countries"] == 3
+        assert out["global_only_countries"] == ["GlobalOnly"]
+        assert out["unmonitored_local_many_to_one_countries"] == ["Coarse"]
+        assert out["monitored_all_have_aggregate_column"] is True
+
+        monkeypatch.setattr(audit, "_ASSET_LABEL_COLLISION_COUNTRIES", frozenset({"Coarse"}))
+        out = audit.audit_warning_scope_corpus()
+        assert out["unmonitored_local_many_to_one_countries"] == []
+        assert out["monitored_all_have_aggregate_column"] is False
+
+    def test_proposal_still_builds_after_a_country_lands_its_split(self, monkeypatch):
+        before = audit.build_proposed_harmonize_assets_table("Togo")
+        monkeypatch.setattr(audit, "load_country_local_harmonize_assets", lambda _name: before.copy())
+        after = audit.build_proposed_harmonize_assets_table("Togo")
+        pd.testing.assert_frame_equal(after, before)
+        coarse = audit.coarse_mapping(audit.merge_with_global_harmonize_assets(after))
+        assert coarse["Fer à repasser à charbon"] == coarse["Fer à repasser électrique"] == "Iron"
+
+        wrong = before.assign(**{"Aggregate Label": "Other"})
+        monkeypatch.setattr(audit, "load_country_local_harmonize_assets", lambda _name: wrong)
+        with pytest.raises(ValueError, match="Aggregate mismatch"):
+            audit.build_proposed_harmonize_assets_table("Togo")
 
 
-class TestGH1710ZeroBuildClosureAndZeroHashCoupling:
+class TestGH1710StaticReach:
     def test_audit_module_unimported_by_all_runtime_modules(self):
         pkg_root = Path(ll.__file__).resolve().parent
         audit_path = Path(audit.__file__).resolve()
@@ -255,7 +293,7 @@ class TestGH1710ZeroBuildClosureAndZeroHashCoupling:
             for part in parts:
                 assert "_assets_preferred_collisions_audit" not in str(part)
 
-    def test_deterministic_64_hex_cache_hashes_without_hardcoding(self):
+    def test_cache_hashes_are_deterministic(self):
         fp_assets = _build_registry.build_transforms_fingerprint("assets")
         _assert_64_hex(fp_assets)
         assert _build_registry.build_transforms_fingerprint("assets") == fp_assets
@@ -313,7 +351,7 @@ def held_tanzania():
 @pytest.mark.filterwarnings("ignore")
 class TestGH1710HeldItem1EHCVMCollisionsAndSplit:
     def test_togo_2021_22_exact_collisions_and_zero_collision_split(self, held_togo):
-        cur = held_togo["current"]
+        cur = held_togo["coarse"]
         assert held_togo["served_rows"] == 33_619
         assert cur["raw_is_unique"] is True
         assert cur["mapped_is_unique"] is False
@@ -352,7 +390,7 @@ class TestGH1710HeldItem1EHCVMCollisionsAndSplit:
         assert sim["aggregate_max_abs_diff"] == pytest.approx(0.0)
 
     def test_benin_exact_collisions_and_zero_collision_split(self, held_benin):
-        cur = held_benin["current"]
+        cur = held_benin["coarse"]
         assert held_benin["served_rows"] == 78_526
         assert cur["raw_is_unique"] is True
         assert cur["mapped_is_unique"] is False
@@ -403,7 +441,7 @@ class TestGH1710HeldItem1EHCVMCollisionsAndSplit:
         assert sim["aggregate_max_abs_diff"] == pytest.approx(0.0)
 
     def test_cotedivoire_exact_collisions_and_zero_collision_split(self, held_cotedivoire):
-        cur = held_cotedivoire["current"]
+        cur = held_cotedivoire["coarse"]
         assert held_cotedivoire["served_rows"] == 143_737
         assert cur["raw_is_unique"] is True
         assert cur["mapped_is_unique"] is False

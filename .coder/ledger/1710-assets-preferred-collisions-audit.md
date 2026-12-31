@@ -17,7 +17,7 @@ global-vocabulary audit of `Ethiopia`, `Nigeria`, and all 25 countries declaring
 Execute the remaining diagnostic and design items of GH #1710 under maintainer ruling E3
 (2026-12-01, "keep distinct `Preferred` items and make coarse groups opt-in via
 `labels='Aggregate'` with `Value` as the sole additive measure") without editing any
-existing runtime or country configuration file (`0` cache hashes moved):
+existing runtime or country configuration file:
 
 1. **Item 1 (`Togo`, `Benin`, `CotedIvoire`)**: Measure every native item pair/group
    that currently collides onto the same `(t, i, j)` key after `Preferred Label` relabeling
@@ -38,11 +38,11 @@ existing runtime or country configuration file (`0` cache hashes moved):
 
 | Source | Role and verification anchor | Reuse decision |
 |---|---|---|
-| `lsms_library/country.py:1614-1648,6561-6579,6903-6911` | `_ASSET_LABEL_COLLISION_COUNTRIES`, `AssetLabelCollisionWarning`, `_asset_label_collision_counts`, read-time `harmonize_assets` rename in `_finalize_result`. | Reuse `_asset_label_collision_counts` and `_categorical_key_column` verbatim; leave `country.py` untouched (`0` hashes moved). |
+| `lsms_library/country.py:1614-1648,6561-6579,6903-6911` | `_ASSET_LABEL_COLLISION_COUNTRIES`, `AssetLabelCollisionWarning`, `_asset_label_collision_counts`, read-time `harmonize_assets` rename in `_finalize_result`. | Reuse `_asset_label_collision_counts` and `_categorical_key_column` verbatim; leave `country.py` untouched. |
 | `lsms_library/country.py:6298-6380` | `Country._aggregate_asset_labels` — Value-only opt-in `labels='Aggregate'` path (`_ADDITIVE_MEASURE_COLUMNS['assets'] == ('Value',)`), `LabelUnavailableError` when `Aggregate Label` or `Value` is absent. | Reuse semantics in in-memory simulation and offline tests. |
 | `lsms_library/categorical_mapping/harmonize_assets.org` | 147-row global asset mapping (50 distinct `Preferred Label` targets, no `Aggregate Label` column, 22 semantic many-to-one coarse targets). | Audit statically; leave untouched. |
 | `lsms_library/countries/{Burkina_Faso,Mali,Niger,Uganda}/_/categorical_mapping.org` | Reviewed Ruling E3 `harmonize_assets` exemplars (PR #1924 / PR #1929). Mali's 47-row table is a strict superset of `Togo` (47), `Benin` (47), and `CotedIvoire` (45) with 100% agreement on prior `Preferred Label == Aggregate Label`. | Reuse exact reviewed English `Preferred Label` and `Aggregate Label` names for identical French EHCVM questionnaire labels. |
-| `lsms_library/_build_registry.py` | `_BUILD_TRANSFORMS`, `_closure_parts`, `build_transforms_fingerprint`. | Verify zero closure coupling from new read-only audit module. |
+| `lsms_library/_build_registry.py` | `_BUILD_TRANSFORMS`, `_closure_parts`, `build_transforms_fingerprint`. | Check statically that no build closure names the audit module. |
 
 ## §3 Definitions, `CONTENTS.org` idiosyncrasies, and empirical evidence
 
@@ -121,12 +121,12 @@ existing runtime or country configuration file (`0` cache hashes moved):
     bucket.
 
 - **Item 3 (`AssetLabelCollisionWarning`) evaluation**:
-  - Across all 25 countries declaring `assets`, `_ASSET_LABEL_COLLISION_COUNTRIES` currently
+  - At the pinned base, of the 25 countries declaring `assets`, `_ASSET_LABEL_COLLISION_COUNTRIES` currently
     monitors only the 4 countries that *already* landed Ruling E3 splits (`Burkina_Faso`, `Mali`,
-    `Niger`, `Uganda`), while all 5 remaining EHCVM countries with active local many-to-one
-    collisions (`Togo`, `Benin`, `CotedIvoire`, `Senegal`, `Guinea-Bissau`) are outside the
-    warning set.
-  - Recommended policy: widen the guard to all `assets` countries (O(1) fast path when
+    `Niger`, `Uganda`), while the 5 other EHCVM countries whose local table maps several items to one
+    label (`Togo`, `Benin`, `CotedIvoire`, `Senegal`, `Guinea-Bissau`) are outside the
+    warning set. Collisions were measured on data in the first three only.
+  - Proposed, not ruled: widen the guard to all `assets` countries (O(1) fast path when
     `index.is_unique` holds) rather than retiring it now; retire (or promote to `LSMS_GRAIN_STRICT`
     error) only after all 5 remaining EHCVM countries land E3 splits, all 16 global-only `assets`
     countries are empirically verified at `0` collisions, and CI enforces within-wave injectivity
@@ -135,8 +135,9 @@ existing runtime or country configuration file (`0` cache hashes moved):
 ## §4 Invariants and assumptions
 
 - Read-only diagnostic work: zero edits to existing `lsms_library/` runtime modules, country
-  `categorical_mapping.org`, or `CONTENTS.org`; zero cache-hash movement across all countries.
-- No real household IDs or environment-specific paths in tracked files.
+  `categorical_mapping.org`, or `CONTENTS.org`. No before/after hash comparison was made.
+- The held collision counts use the proposal's `Aggregate Label` as the coarse map, which
+  equals the map served at the base, so landing a split does not break them.
 - `Togo/2018` (`Data1/`) is unexecuted in held-data checks due to L1 scope omission and is
   explicitly documented rather than inferred.
 
@@ -154,6 +155,4 @@ existing runtime or country configuration file (`0` cache hashes moved):
   blobs before landing `Togo`'s `categorical_mapping.org` PR.
 - `Senegal` and `Guinea-Bissau` (the other two unfixed EHCVM countries) and held-data verification
   of `Ethiopia`/`Nigeria` remain follow-up work for full #1710 closure.
-- Verification results (offline + held-data pytest, AST / `_BUILD_TRANSFORMS` closure check,
-  zero-hash-movement check, and `scripts/api_surface_audit.py --strict`) are recorded in the
-  companion diagnostic report.
+- Ruling E3 already authorises these splits; the missing step is a PR per country.
