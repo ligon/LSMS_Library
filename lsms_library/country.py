@@ -8633,6 +8633,16 @@ class Country:
             # no unverified cached parquet is offered to any producer.
             managed_tables = (() if _answer_only else
                               ((self.resources or {}).get('Data Scheme') or {}))
+            # A native Make recipe can itself walk the household IDs.
+            # Give it the same private JSON inputs as the parent. Verify
+            # even an absent override so creation during a build is caught.
+            if "panel_ids" in managed_tables:
+                for name in sorted(JSON_CACHE_METHODS):
+                    companion = live / self.name / "_" / f"{name}.json"
+                    if signature(companion) is None:
+                        originals[companion] = None
+                    else:
+                        copy_input(companion)
             for table in managed_tables:
                 if table in JSON_CACHE_METHODS:
                     continue
@@ -9407,11 +9417,11 @@ class Country:
         if recovery_miss is None and df_cached is not None:
             return self._finalize_result(df_cached, scheme_entry, method_name, currency=currency)
 
-        if (
-            not self._panel_ids_attempted
-            and method_name not in ("panel_ids", "updated_ids")
-        ):
+        if method_name not in JSON_CACHE_METHODS:
             try:
+                # Both public table calls and test_all_data_schemes()
+                # reach this point before writing a country product.
+                self._refresh_panel_sources()
                 _ = self.updated_ids
             except (json.JSONDecodeError, UnicodeDecodeError):
                 # A present but corrupt crosswalk is not optional absence.
@@ -12080,6 +12090,10 @@ class Country:
         path = data_root(self.name) / "_" / f"{name}.json"
         return path if path.exists() else self.file_path / "_" / path.name
 
+    def _panel_source_keys(self) -> tuple[str | None, str | None]:
+        return tuple(cached_file_hash(self._panel_json_source(name))
+                     for name in ("panel_ids", "updated_ids"))
+
     def _refresh_panel_sources(self) -> None:
         """Check both maps once per table request, before a build can use them.
 
@@ -12087,13 +12101,11 @@ class Country:
         previously used Country must not write the old walk under a new
         table hash. Keep the crosswalk stable within the individual walk.
         """
-        if self.assume_cache_fresh or "panel_ids" not in self.data_scheme:
+        if (not self._panel_ids_attempted or self.assume_cache_fresh
+                or "panel_ids" not in self.data_scheme):
             return
-        keys = tuple(cached_file_hash(self._panel_json_source(name))
-                     for name in ("panel_ids", "updated_ids"))
-        if self._panel_ids_attempted and self.__dict__.get("_panel_sources") != keys:
+        if self.__dict__.get("_panel_sources") != self._panel_source_keys():
             self._compute_panel_ids()
-        self._panel_sources = keys
 
     def _compute_panel_ids(self) -> None:
         """
@@ -12119,7 +12131,12 @@ class Country:
             self._updated_ids_cache = None
             return
 
+        # A property read can load a repaired map between requests.
+        # Track what was loaded, not the last table call's inputs.
+        self._panel_ids_cache = self._updated_ids_cache = None
         try:
+            self._panel_sources = (None if self.assume_cache_fresh
+                                   else self._panel_source_keys())
             panel_ids_dic = self._aggregate_wave_data(None, 'panel_ids')
             if isinstance(panel_ids_dic, dict):
                 updated_ids_dic = self._aggregate_wave_data(None, 'updated_ids')
@@ -12547,7 +12564,6 @@ class Country:
                 if units == 'iu' and 'food_acquired' not in self.data_scheme:
                     raise UnitsUnavailableError(units=units, missing=['food_acquired'],
                                                 country=self.name, table=name)
-                self._refresh_panel_sources()
                 # Set when a derivation failed and the legacy path is being tried.
                 derive_failure = None
                 # For derived food tables, try deriving from food_acquired first

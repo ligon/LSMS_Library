@@ -38,22 +38,35 @@ Keep the existing single-pass walker and reader. Add source-free
 counterexamples to the tests of private sample overrides and of trusted
 country reads. Use Git and ripgrep for the call graph. The relevant
 paths are listed in §2. Affects users of panel tables, including
-derivation inputs. Scope any additional invalidation to country rows.
+derivation inputs. Scope the private rename dependency to country rows. The producer
+change itself affects the shared build fingerprint.
 
 ## §6 Open questions
 
 No new linking rule is proposed.
 
-## §7 Verification
+## §7 Verification and revision
 
-Three synthetic counterexamples failed on the original implementation.
-Six focused cases now pass, including the raw Make product, a two-cycle,
-a changed mapping with the same file length, removal and recovery after
-malformed JSON. A wider synthetic check passed 122 and skipped four.
+The first correction passed 296 focused tests with four skips. It moved
+277 country keys and no wave keys. Independent, synthetic review still
+found three paths to stale IDs. Ten of fourteen adversarial cases failed.
 
-The source-free hash probe against development at 479078593 changed
-277 of 534 country fingerprints across 12 panel surveys and zero of
-2,338 wave fingerprints. A one-time rebuild of the affected country
-tables prevents an old private walk from surviving removal of an
-override. This count measures invalidation, not elapsed rebuild time.
-Map properties remain lazy. Complete edits before reading a table.
+- The public diagnostic bypassed the table wrapper. Refresh in the shared
+  aggregation path before combining waves and writing the country result.
+- A Make country recipe already doing the walk saw the installed files.
+  Copy private JSON through the existing verified input mechanism and
+  check for an override that first appeared during the build.
+- A map property could load repaired JSON after a failed table call and
+  retain an obsolete fingerprint. Record the inputs during the map load.
+
+All fourteen cases then passed. Regressions cover the diagnostic,
+property recovery, both raw and walked Make results, private inputs
+added or changed during Make, and the trusted read without a hash probe.
+
+The revised source-free hash probe against development at 479078593
+moved all 534 country keys and 2,320 of 2,338 wave keys. The shared
+producer change requires that one-time rebuild. No callable was excluded
+from the fingerprint. These measurements cover registered keys and do
+not estimate elapsed rebuild time. The crosswalk addition and removal
+tests check that later private rename edits keep the raw wave hash stable.
+Map properties remain lazy. Finish editing before requesting a table.

@@ -8,7 +8,7 @@ from lsms_library import country as C, local_tools as L
 from tests.test_gh1039_make_backend_no_country_rule import (
     _COUNTRY_SCRIPT, _SCHEME, fakeland, needs_make,
 )
-from tests.test_gh1590_wave_failure_manifest import GOOD, survey
+from tests.test_gh1590_wave_failure_manifest import BAD, GOOD, survey
 from tests.test_make_country_wave_subset import MAKEFILE
 
 
@@ -84,21 +84,26 @@ def test_trusted_country_hit_walks_once_including_swap(survey, converted, monkey
     reader = survey.country()
     reader.assume_cache_fresh = True
     monkeypatch.setattr(reader, "_own_table_cache_hash", no_hash)
+    monkeypatch.setattr(reader, "_panel_source_keys", no_hash)
     for _ in range(2):
         served = reader.facts(waves=[GOOD])
         assert served.x.droplevel("t").to_dict() == {"registered": 2., "left": 5., "right": 3.}
     assert not survey.reads
 
 
-@needs_make
-def test_fresh_trusting_reader_agrees_with_real_make_product(fakeland, monkeypatch):
+def _make_panel(fakeland, script):
     root = fakeland.country_dir / "_"
     (root / "data_scheme.yml").write_text(
         _SCHEME + "  panel_ids: {}\n  updated_ids: {}\n")
     (root / "panel_ids.json").write_text("{}")
     (root / "updated_ids.json").write_text(
         json.dumps({"2001": {"c1": "renamed"}}))
-    built = fakeland.build(makefile=MAKEFILE, country_script=_COUNTRY_SCRIPT)
+    return fakeland.build(makefile=MAKEFILE, country_script=script)
+
+
+@needs_make
+def test_fresh_trusting_reader_agrees_with_real_make_product(fakeland, monkeypatch):
+    built = _make_panel(fakeland, _COUNTRY_SCRIPT)
     cold = built.build_me()
     assert _ids(cold) == ["renamed"]
     assert _ids(pd.read_parquet(fakeland.var)) == ["c1"]
@@ -119,3 +124,83 @@ def test_broken_private_pair_fails_and_recovers_on_same_reader(survey):
         reader.facts(waves=[GOOD])
     _mapping(private, "repaired")
     assert _ids(reader.facts(waves=[GOOD])) == ["repaired"]
+
+
+def test_public_diagnostic_must_not_stamp_obsolete_household_ids(survey):
+    private = _panel(survey)
+    reader = survey.country()
+    assert _ids(reader.facts(waves=[GOOD])) == ["registered"]
+    private.write_text(json.dumps({GOOD: {"synthetic": "private"}}))
+    assert reader.test_all_data_schemes() == {}
+    assert _ids(survey.country().facts(waves=[GOOD])) == ["private"]
+    assert _ids(reader.facts(waves=[GOOD])) == ["private"]
+
+
+def test_property_load_after_repair_belongs_to_the_repaired_inputs(survey):
+    private = _panel(survey)
+    reader = survey.country()
+    assert _ids(reader.facts(waves=[BAD])) == ["synthetic"]
+    private.write_text("{incomplete")
+    with pytest.raises(json.JSONDecodeError):
+        reader.facts(waves=[GOOD])
+    _mapping(private, "repaired")
+    assert reader.updated_ids[GOOD]["synthetic"] == "repaired"
+    private.unlink()
+    private.with_name("panel_ids.json").unlink()
+    assert _ids(reader.facts(waves=[GOOD])) == ["registered"]
+    assert _ids(survey.country().facts(waves=[GOOD])) == ["registered"]
+
+
+_WALKED_SCRIPT = '''\
+import os
+from pathlib import Path
+import pandas as pd
+from lsms_library import Country
+from lsms_library.local_tools import id_walk, to_parquet
+
+out = Path(os.environ["LSMS_DATA_DIR"]) / "Fakeland" / "var" / "build_me.parquet"
+out.parent.mkdir(parents=True, exist_ok=True)
+frame = pd.DataFrame({"t": ["2001"], "i": ["c1"], "x": [7.0]}).set_index(["t", "i"])
+reader = Country("Fakeland")
+walked = id_walk(frame, reader.updated_ids, state="raw")
+if reader.panel_ids:
+    assert reader.panel_ids["2001,c1"] == "earlier," + walked.index[0][1]
+to_parquet(walked, out, absolute_path=True)
+'''
+
+
+@needs_make
+def test_isolated_make_country_producer_walks_with_the_private_pair(fakeland, monkeypatch):
+    reader = _make_panel(fakeland, _WALKED_SCRIPT)
+    assert _ids(reader.build_me()) == ["renamed"]
+    source = fakeland.var.parent.parent / "_"
+    source.mkdir(exist_ok=True)
+    maps = {"panel_ids.json": {"2001,c1": "earlier,override"},
+            "updated_ids.json": {"2001": {"c1": "override"}}}
+    for name, values in maps.items():
+        (source / name).write_text(json.dumps(values))
+    assert _ids(reader.build_me()) == ["override"]
+    assert _ids(C.Country("Fakeland").build_me()) == ["override"]
+    monkeypatch.delenv("LSMS_BUILD_BACKEND")
+    for trust in (True, False):
+        assert _ids(C.Country("Fakeland", assume_cache_fresh=trust).build_me()) == ["override"]
+    for name, values in maps.items():
+        assert json.loads((source / name).read_text()) == values
+
+
+@needs_make
+@pytest.mark.parametrize("initial", [False, True])
+def test_make_verifies_live_crosswalk_before_promoting(fakeland, initial):
+    reader = _make_panel(fakeland, _COUNTRY_SCRIPT)
+    source = fakeland.var.parent.parent / "_" / "panel_ids.json"
+    source.parent.mkdir(parents=True, exist_ok=True)
+    if initial:
+        source.write_text("{}")
+    with reader._make_build_root("build_me") as (root, _, verify, _, _):
+        copy = root / "Fakeland" / "_" / "panel_ids.json"
+        assert copy.exists() == initial
+        if initial:
+            assert not copy.samefile(source)
+        source.write_text(json.dumps({"2001,c1": "earlier,other"}))
+        with pytest.raises(RuntimeError, match="changed during Make build"):
+            verify()

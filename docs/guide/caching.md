@@ -451,6 +451,12 @@ tables at country level. The rename alone leaves the original wave IDs
 intact. The EHCVM sample also uses panel membership when building a
 wave. Finish editing both files before requesting a table.
 
+An isolated Make country build copies the selected private JSON files
+into the temporary data directory. This lets a producer apply the same
+renames as its parent. Make checks the original inputs before it promotes
+the result. A private JSON symlink is refused by the same check as other
+linked Make inputs. Use regular files for these overrides.
+
 ## Assume Cache Fresh Mode
 
 !!! note "Stored grain-audit replay (GH1066)"
