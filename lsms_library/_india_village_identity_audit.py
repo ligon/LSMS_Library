@@ -279,7 +279,7 @@ def _calculate():
         blocks.append((set(range(start, start + len(group))), group))
         start += len(group)
     note_path = get_data_file("India/1997-98/Data/Read_Village_Files.TXT")
-    alternatives = _assignments(primary, frame, blocks, modules, note_path.read_text("latin-1"))
+    alternatives = _assignments(primary, frame, blocks, modules, note_path.read_text(encoding="latin-1"))
 
     served = {}
     sample = country.sample().reset_index()
