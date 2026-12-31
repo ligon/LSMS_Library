@@ -10551,6 +10551,57 @@ file (=_/missing_codes.yml=):
   impossible, so this is the weakest of the six asset-age decisions.  The row
   keeps =Quantity= and =Value=.
 
+* 2026-12-31 -- Coverage of recorded crop sales (GH #2775)
+
+The explanation under #2161 that “=_sale_block= sums lines with blanks
+read as 0 on a harvest row” described the earlier same-unit attachment.
+#1457 already kept blanks on Farm-level and other-unit placements, and
+#1724 applied that rule to modern P/Q. A matching sale key alone does
+not prove a No reply. In the five production waves there are matched
+blank amounts after other gate answers and positive reports without
+an affirmative gate. The reviewed #1702 receipt and the #2161 code
+decisions still stand. No new sentinel is inferred.
+
+The 31 December ruling applies to both sums, first within I or Q and
+then across pieces of a household, crop code, sale unit and sale state.
+Count which amounts were answered on each admitted line before summing.
+Keep every reported quantity and receipt, including zero. If no line
+records an amount, leave that amount missing. The only exception is
+an explicit No on every line with both amounts wholly blank. Serve
+0/0 in that case.
+
+Two columns travel with the sale through each placement.
+- =Sale_gate= is =yes=, =no= or =unknown= when all lines agree.
+  A blank or unrecognized answer counts as unknown. Other combinations
+  are =mixed=.
+- =Sale_coverage= is =complete= if every line records both amounts.
+  =partial= means at least one pair and at least one incomplete line.
+  =disjoint= means both totals have evidence but have no paired line.
+  =quantity_only= or =value_only= means only that side has any answers.
+  =blank= means neither side has an answer.
+
+Thus =no= with =blank= identifies a supplied zero pair. A recorded
+zero pair has =complete= coverage. The dedicated source columns
+disclose the distinction. No additional sale-basis key applies to
+either kind of zero. On a harvest without an attached I/Q report,
+both fields stay missing. An attached blank report still owns its
+slot and cannot be displaced by a second sale in a different unit.
+
+Use the recorded receipt for cash totals even when the quantity is
+unknown. A unit price requires =yes=, =complete= and positive totals
+on both sides. This applies equally to agreeing reference sales and
+to sales whose basis might be resolved by price. Existing attachment
+and refusal keys still describe placement. The legacy
+=zero_quantity= tally includes missing quantities. It is not a
+count of households answering No.
+
+Across all 16 I/Q inputs the existing admission rules retain 124,365
+lines in 124,004 groups. Comparing both reductions finds no released
+positive pair with unmatched line support. The partial and disjoint
+cases are tested on invented lines. Applying the price rule changes
+the pool of agreeing sales in the earlier waves without changing any
+released placement or price-based decision.
+
 * 2026-12-23 -- the food scripts drop empty food lines first (GH #2398, PR #2402)
 
 The food files (Module G; Module I in 2004-05) hold a line for every food in every household.

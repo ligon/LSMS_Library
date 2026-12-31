@@ -29,6 +29,7 @@ The paths below use `M` for `lsms_library/countries/Malawi`.
 | `_sale_rows`, `_provenance`, `_admission` | `metrology/_fit_sales.py`, `metrology/_fit_food.py` | Shared integration must address training and validation, including explicit overrides. See #2210 and `test_metrology_sales.py`. |
 | `_price_implied_offer`, `median_price_valuation`, `gross_crop_revenue` | `lsms_library/transformations.py` | Price evidence and recorded cash serve different purposes. See #1698. |
 | `_input_hash`, `_table_cache_hash`, `_join_v_from_sample` | `lsms_library/country.py` | Verify five crop waves and separate sample coverage including the 2004–05 cover. |
+| `test_old_helper_and_r1_r3_source_inverse_exact` | `tests/test_gh1190_selected_farm_carrier.py` | Reuse the source comparison against the unchanged historical fixture. Undo only the specific coverage edits before comparing. |
 
 ## §3 Definitions and conventions in force
 
@@ -83,10 +84,45 @@ gate conflicts, incompatible bases, and two-sided and disjoint partial data.
 
 ## §6 Open questions for the human
 
-The release census preceded the request for a ruling on non-sale and blank
-amounts, diagnostic columns, and admissibility for training and validation.
-Do not infer an affirmative answer solely from the presence of amounts.
+The 31 December 2026 ruling retains the reported amounts. Supply 0/0
+only when every gate answers No and neither amount was recorded. Show
+both `Sale_gate` and `Sale_coverage`. Pricing requires an affirmative
+answer and complete paired support with positive totals. Training and
+validation in the shared code are the coordinated integration work.
 
 ### Phase 3 — verification
 
-Pending the ruling and implementation.
+- `_sale_line_counts`, `_group_sales`, `_sale_pieces` and `_sale_block`
+  — OK (§§4–6). Reconciled 16 released modules after their existing
+  admission steps. An independent synthetic interpreter checked 1,458
+  reductions, including splits of the same two-line group. Another
+  98,415 checks varied three-line order, grouping and direct inputs.
+  A pre-grouped summary inconsistent with a single line needs joint
+  counts. Two nonmissing totals alone would otherwise imply a pair.
+- `_sale_log_price` and `_attach_sales` — OK (§§4–6). The affirmative
+  and complete requirement applies both to agreeing reference prices and
+  to conflicting-basis decisions. Older pre-shaped input without gate
+  evidence never supplies a price. The test includes read-only boolean
+  masks, missing fields and nonfinite amounts. Only the early reference
+  pools changed.
+- `derive_other_unit_sale`, `_farm_level_sales`, `assemble_crop_production`
+  and `sale_basis_decisions` — OK (§§2,4–6). Markers stay on the report.
+  A matched blank still occupies the slot. All 197,008 released records,
+  keys, reported amounts, weights, placement and provenance were checked
+  against the prior version.
+- Country scheme, registry and notes — OK (§§3–6). The two dedicated
+  indicators distinguish a supplied zero pair from a recorded one, per
+  `AGENTS.md` “Derived Values”. There is no additional row key.
+  The seven price-dependent registry descriptions explain the new
+  evidence requirement, including when only the reference needs a price.
+- #1190 source comparison — OK (§§2,4–6). Require the literal sale key
+  and counters, the new function signatures, the two sum calls, price
+  checks, indicators and sale-slot check. Keep the pre-existing fixture
+  digest and whole-tree comparison. Negative controls perturbed only
+  in-memory source and all 16 mutations failed the comparison.
+- Make and default reads, warm country reads, reordered subsets, Feature,
+  sample joins and exactly one ID walk from raw to served keys
+  reconciled across all five waves. The ordinary
+  `map_index` handling of missing harvest units applies after index
+  promotion (#1234). The Malawi module and scheme move country-wide
+  cache fingerprints.

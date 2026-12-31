@@ -500,7 +500,8 @@ class TestAssemble:
             _harv([('h1', 'R1', 'Groundnut', 11, None, S, 10)])])
         sale = _sale([('h1', 11, None, S, 3, 30),
                       ('h1', 11, '50 kg Bag', S, 3, 300)])
-        out, decisions, tallies = malawi_mod._attach_sales('2010-11', harv, sale)
+        out, decisions, tallies = malawi_mod._attach_sales(
+            '2010-11', harv, sale.assign(Sale_gate='yes'))
         pd.testing.assert_frame_equal(harv, out[harv.columns])
         assert out['u'].isna().all()
         assert out['Quantity_sold'].iloc[0] == 3.0
@@ -584,7 +585,8 @@ class TestAssemble:
         sale += [('x', 1, KG, S, 1, 51), ('y', 1, KG, NA, 1, 51)]
         with warnings.catch_warnings():
             warnings.simplefilter('error', malawi_mod.SaleAttachmentWarning)
-            out = malawi_mod.assemble_crop_production('2010-11', [_harv(harv)], [_sale(sale)])
+            out = malawi_mod.assemble_crop_production(
+                '2010-11', [_harv(harv)], [_sale(sale).assign(Sale_gate='yes')])
         d = out.reset_index().set_index('i')['Derivation']
         assert d.loc['x'] == N and d.loc['y'] == N
         assert d.drop(['x', 'y']).isna().all()
@@ -634,7 +636,7 @@ class TestAssemble:
                  ('z', 11, KG, S, 1, 100), ('m', 11, KG, NA, 1, 55),
                  ('n', 11, KG, S, 1, 100), ('o', 11, KG, S, 1, 30),
                  ('q', 11, KG, S, 1, 100), ('q', 11, KG, NA, 1, 100)]
-        return _harv(harv), _sale(sale)
+        return _harv(harv), _sale(sale).assign(Sale_gate='yes')
 
     def test_price_rungs_on_a_separating_reference(self, malawi_mod, priced):
         harv, sale = priced
