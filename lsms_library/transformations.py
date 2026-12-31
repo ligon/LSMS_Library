@@ -10699,11 +10699,11 @@ def gross_crop_revenue(crop_production, *, by=None, value_col='Value_sold'):
     a single country, reindex its household result on
     ``sample.reorder_levels(['t', 'i']).index``.
 
-    In Malawi, ``Sale_gate="no"`` with ``Sale_coverage="blank"`` identifies
-    a supplied zero when every line explicitly answered No and both
-    amounts were blank. That zero counts too. Restoring missing receipts
-    in GH #2775 removes some former zero totals at both grains without
-    changing the sum of recorded receipts.
+    In Malawi, a crop the household said it did not sell counts as zero
+    (``Sale_gate="no"`` with ``Sale_coverage="blank"``, GH #2775), so a
+    household that sold no crop is listed at zero and lowers the mean. Such
+    a zero covers the rainy season and tree crops only. Dry-season sales
+    are not served, so it does not mean the household sold no crops.
     """
     df = _country_index_for_transform(crop_production, 'crop_production')
     if value_col not in df.columns:
