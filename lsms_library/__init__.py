@@ -244,6 +244,7 @@ from . import derivations as _derivations_mod
 from .derivations import DerivationRecord, derivation_records
 from .derivations import derivations_table as derivations
 from . import transformations
+from ._fies_coverage_audit import annotate_fies_coverage as fies_item_coverage
 from . import visualizations
 from .visualizations import population_pyramid, coordinate_map, lorenz_curve
 from .dvc_permissions import authenticate

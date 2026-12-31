@@ -158,6 +158,98 @@ dating problem is separate.
   library.  No entry name contains =p1sec1= or =r5p1s1=.  This leaves
   open other names and archive editions.
 
+*** Forensic confirmation: =1999/Data/roster.tab= is a pre-Round-5 master tracking list (GH #2565, 2026-12-29)
+
+Read-only verification (=lsms_library/_erhs_1999_roster_audit.py=,
+=tests/test_gh2565_erhs_1999_roster_tracking.py=,
+=.coder/ledger/2565-erhs-1999-roster-tracking.md=; zero served tables
+changed, zero cache hashes moved) establishes definitively that
+=1999/Data/roster.tab= (=11 3.3.99 roster.tab=, Stata 6 binary) is a
+cumulative Rounds 1--4 pre-fieldwork tracking master compiled through
+Round 4 (1997), with zero Round 5 (1999) demographic or interview
+columns:
+
+1. *Exact 8-column, row-order identity with =1997/Data/age_sex_r4.dta=.*
+   All 8 columns (=q1a=, =q1b=, =q1c=, =q1d=, =pid=, =sex=, =age4=,
+   =reltn4=) match =age_sex_r4.dta= identically across all 10,788
+   person-rows (1,475 households, 18 PAs), including every =NaN=
+   position and exact row order.  Served =1997= and =1999= household IDs
+   have zero overlap solely because =1997= keys on =[q1c, q1d]=
+   (=<q1c>_<q1d>=) whereas =1999= keys on =[q1c, hh]= where =hh=
+   (variable label: ="hh number as a string. useful to do a find using
+   CTRL F"=) equals ="{q1c}.{q1d}."= on all 10,788 rows (yielding
+   =<q1c>_<q1c>.<q1d>.=).  Likewise =id= (="combined ID (a.b.c.d.e) as a
+   string. Useful for finding individual using CTRL F"=) equals
+   ="{q1b}.{q1c}.{q1d}.{pid}"= on all 10,788 rows.
+2. *Complete 149-column partition (zero Round 5 columns).*  All 149
+   columns of =roster.tab= classify with zero unclassified columns and
+   zero Round 5 columns:
+   - 2 cohort flags (=rnd123=, =rnd4only=);
+   - 7 identifiers & Ctrl-F search strings (=q1a=, =q1b=, =q1c=, =q1d=,
+     =pid=, =hh=, =id=);
+   - 6 compiled R3/R4 demographics (=sex=, =age4=, =reltn3=, =reltn4=,
+     =status=, =activity=);
+   - 6 R1--R3 presence & Stefan-roster age columns (=rnd1=..=rnd3=,
+     =agernd1=..=agernd3=);
+   - 24 Round 4 =demo4.dta= questionnaire columns (=q4= labeled ="Round
+     4 questions from here on: Same HH head as on the roster?"=, 8
+     =q11a_*=, 4 =q11b_*= matching =demo4.dta= on 1,107/1,108 rows, 11
+     =q12_*=);
+   - 43 Rounds 1--3 =demo123.dta= columns (13 R1, 12 R2, 12 R3, 6
+     =hhs1..3=/=aeu1..3=);
+   - 2 unlabeled merge markers (=oscar= constant 1 on 10,788 rows,
+     =stefan= 1 on 9,589 rows);
+   - 59 formatted-label string twins (cols 90--148: 58 =*j= plus
+     =activit1= for =activity=, with Stata missing ="."= matching
+     =base.isna()= on all 59/59 columns).
+3. *Five convergent proofs against Round 5 membership.*
+   - *Date*: Dataverse filename =11 3.3.99 roster.tab= (3 March 1999)
+     predates Round 5 fieldwork in all 15 villages (June--September
+     1999; Dercon & Hoddinott 2011, Table 3, p. 11) by 3--6 months.
+   - *Status coding*: =status= (="Status of individual based on Round 4
+     roster"=) compares to Round 3 (=1= Countinuing member 7,254; =2=
+     New member 1,121; =3= Died since R3 336; =4= Left since R3 1,057;
+     =5= Returned since R3 123; =6= Died 678; 219 missing), not Round 4
+     as in =ERHS_hhquestionnaire_1999.pdf= (pp. 5, 7, 9).  Note that
+     this cumulative roster retains 1,014 deceased and 1,057 departed
+     individuals (which =1997/Data/age_sex_r4.dta= also carries).
+   - *Activity coding*: =activity= uses the R1--R4 two-digit scheme
+     =10..80= (zero values in =1..9=), not Round 5's =1..21= code list
+     (=ERHS_hhquestionnaire_1999.pdf= pp. 5--6, 9).
+   - *New-member IDs*: =pid= spans =1..58= (zero rows with =pid >= 71=,
+     the Round 5 new-member ID block =71..80= on p. 10 of the 1999
+     questionnaire).
+   - *Relationship wiring*: =1999/_/data_info.yml= reads =reltn3=
+     (9,562 non-null, 1,226 null, 1,467 Heads; disagrees with =reltn4=
+     on 319 of 9,561 overlapping rows) alongside =age4=, whereas =1997=
+     reads =reltn4= (10,727 raw non-null including 76 =-9= sentinels ->
+     10,651 served non-null, 1,475 Heads).  Because =Age= and =Sex= are
+     positionally identical, served =1999= =sample=, =cluster_features=,
+     and derived =household_characteristics= (1,475 HH x 15 cols) are
+     bit-for-bit identical to =1997= once =1999='s =<q1c>_<q1c>.<q1d>.=
+     key is remapped to =<q1c>_<q1d>=.
+4. *Cross-module & 2004/2009 inventory.*  None of the other 11 files in
+   =1999/Data/= is Round 5: all 7 =*lvs5.tab= (541 HH) and 4 =*inc5.tab=
+   (252 HH) are 1989 files (Dercon & Hoddinott 2011, pp. 13--14; SPSS
+   =_date= 1989--1990; packed 5-digit =hhid= matching =roster.tab.q2= on
+   354/541 and 205/252 HH, 0/541 on =q1d=).  None of the 32 Round 5
+   Stata files (incl. =P1sec1.dta=, Appendix p. 20; =Table of
+   Contents.pdf= p. 1) is held.  Genuine Round 5 household-level scalars
+   exist only as =*5= slices in =2004/Data/consumptionaggregates_123456.tab=
+   (=cons5=/=hhsize5=: 1,452 HH, 18 PAs) and
+   =2004/Data/livestockaggregates_123456.tab= (=livval5=/=lsu5=: 1,452
+   HH, 18 PAs; union 1,477 HH, intersection 1,427).  Whereas =cons4=
+   (1,411 HH) is 100.0% contained in =roster.tab= (0 only-in-agg) and
+   =hhsize4= matches =roster.tab= =status in {1,2,5}= on 82.5%
+   (1,163/1,409), =cons5= has 98 HH absent from =roster.tab= (0 with
+   =cons4=, 12 from R1--R3, 86 new to R5, 66 continuing to =cons6=),
+   =livval5= has 121 absent (union: 123 absent from =roster.tab= and 121
+   =roster.tab= HH absent from both), and =hhsize5= matches =status in
+   {1,2,5}= on only 35.0% (474/1,354).  No =2009/Data/= file carries
+   Round 5 roster or demographic columns.  Pending maintainer ruling on
+   external =P1sec1.dta= acquisition vs retiring =1999= from
+   =household_roster=, the served records remain unchanged.
+
 ** How to read the cluster names (GH #2619)
 
 The seven =geography= records in =_/sampling.yml= describe the names
@@ -1716,6 +1808,46 @@ excluded from hashing.
     (not held) become necessary.
   - Also confirm the site -> village key, which this file records as
     unverified.
+
+** GH #1044 follow-up (2026-12-31 UTC) — limits of the weekly price and site evidence
+
+The diagnostic in =lsms_library/_erhs_1989_food_units_audit.py= leaves the
+weekly codes open.  Of 483 households in =food89=, 314 have a five-digit
+integral absolute =q2= match in pooled =demo123=.  Only 281 have a unique
+match in both directions.  Of those 281, 185 also appear in the partial
+1989 roster required by the panel.  Site 1 links to four named areas.
+Only 8 of 100 households link at site 6 and none of 39 at site 7.
+The proposed Sidamo attribution remains unconfirmed.
+
+Of 2,355 coded reports with positive quantity and value, 348 fall
+outside the three served sources.  Keep purchases, own production and
+gifts separate when comparing unit values.
+
+For a 100 kg quintal and a hypothetical 50–100 kg sack the expected
+same-item price ratio (1 over 4) at equal prices per kg is 1–2.  No
+site and item has even three purchasing households on each side.
+Own-production valuations cannot supply an independent conversion rule.
+Against 1994a purchases of the same item in kg, seven items at code 4
+have at least five purchasing households on each side.  The median
+1989/1994a ratio is 0.57 (range 0.35–1.00).  This weighs against a large
+sack across the board.  Prices vary with site, market, quality and year.
+Restricting 1989 to the 149 purchasing households with a unique link and
+a roster entry, then matching the item within the linked 1994a association,
+gives a median of 0.60 over 18 qualifying item and association pairs.
+This selected group cannot establish a village key for other households.
+At 14, the oil and milk ratios against 1994a litres are 0.75 and 1.24.
+No item at 15 clears the same five-household floor against kg.
+
+The baseline mechanism above needs qualification.  In the current
+=food_kg_factors=, =100 kg= gives a direct weight but cannot anchor
+price-ratio inference.  Simulating 1 alone as =100 kg= converts 32 rows
+(875 kg) and leaves 2,036 without factors.  Assuming 4 alone means kg
+converts 486 directly and 1,568 by inference.  With 1 as =100 kg=, 4 as
+kg and 14 as litre (1 L ≈ 1 kg),
+8,724.82 of 12,144.23 simulated kg come from inferred weights.  Sharing
+Kunna, Tassa and Sini across rounds as well changes 3,510 later prices
+even though their count stays the same.  These are unweighted sensitivity
+calculations.  The whole-wave instruction and the coverage grade stand.
 
 * 1994a — Horse Beans and the harvest period (GH #1882)
 

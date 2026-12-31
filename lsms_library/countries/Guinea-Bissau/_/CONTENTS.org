@@ -1389,6 +1389,19 @@ Wiring the wave also brings a =StatedVsInferredKgWarning= on =food_quantities= a
 base): =saco (25 kg)= is inferred at 0.0125 kg against its stated 25 kg; the stated factor is served
 (=metric= rung).  Which wave's rows carry the label was not counted.
 
+*Follow-up on 2026-12-31 (GH #1725).*  The two-wave diagnostic locates
+=Saco (25 Kg)= in 2021-22 only.  Serving the 2018-19 slice gives no
+=StatedVsInferredKgWarning= under either the pooled or the masked fit.
+On the 2021-22 slice the pooled baseline warns.  Both alternatives that
+exclude rounded-key price evidence retain the stated mass and give no such
+warning.  Allowing 2018-19 estimates on rounded reports leaves 29,624
+positive reports without a conversion.  Their 26 distinct unit labels
+are absent from 2018-19 after trimming whitespace and ignoring case.
+The maintainer chose to retain the released quantities and permit
+2018-19 estimates with provenance.  Of 129,384 positive reports, 11,856
+convert directly and 87,904 use earlier-wave estimates.  The diagnostic
+replays the historical pooled fit on a copy for comparison.
+
 ** 2018-19 finding, not served through
 
 =s07bq07a= is filled on every =Nunca= (23,204) and =Há mais de 30 dias= (11,458) row of 2018-19, with

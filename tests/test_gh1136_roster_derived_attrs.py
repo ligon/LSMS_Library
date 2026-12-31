@@ -77,6 +77,8 @@ NOT_CARRIED = {
         "written by food valuation= only; the roster has no valuation"),
     "valuation_prior_donors": "written by food valuation= only; the roster has no valuation",
     "crop_expenditures": "counts by step and note (GH #2395), attached only to that table",
+    "fies_coverage": (
+        "FIES answered-item coverage counts (GH #2075), attached only to food_security"),
 }
 
 

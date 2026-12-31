@@ -37,35 +37,17 @@ import pandas as pd
 
 from lsms_library.local_tools import get_dataframe, to_parquet, format_id
 from niger import (i as niger_i, _crop_maps, _crop_labels, _unit_labels,
-                   _finish_crop_production, _na_exact,
+                   _finish_crop_production,
                    _crop_reported_observations, FARM_LEVEL,
                    derive_dry_season_cycle_total, derive_dry_season_sale_window,
                    stamp_dry_season_derivations, derive_dry_season_sold_kg_no_sale,
                    stamp_dry_season_sold_kg_no_sale, DRY_SEASON_SOLD_KG_NO_SALE)
 
-# "Don't know" codes of this module, unlabelled in the .dta (GH #865).  Exact
-# values only.  Raw counts, ecvmaas2e_p2.dta (12,091 rows): as02eq07a ==
-# 999999 on 11 rows (all with unit code 99 'manquant', four crops: mil 3,
-# sorgho 3, niebe 3, riz paddy 2), as02eq12a == 999999 on 3, as02eq13 ==
-# 9999999 on 2 (both hid 20607, which carries all three codes).  as02eq07c ==
-# 999999 on the same 11 rows as as02eq07a (GH #1436).
-QTY_SENTINELS = (999999,)
-VALUE_SENTINELS = (9999999,)
-# Section 3E's quantity code, a different width (GH #1462).  ecvmaas3e_p1.dta (576
-# rows): as03eq09a == 99999 on 1, and its sibling kg columns as03eq09c / as03eq11c
-# on 42 / 39.  Its value code is the rainy one: as03eq12 == 9999999 on 1.
-DRY_QTY_SENTINELS = (99999,)
-# The rainy SOLD kilograms' code (GH #1560, ruling 2026-11-12: sold kg are served as
-# totals).  as02eq12c == 9999 on 10 of its 1,296 answers, NARROWER than the module's
-# 999999 and unlabelled, and a code by RULING (@ligon 2026-11-12, "Sold-kg details"
-# (b)), on the file's own evidence: 10 rows sit
-# on exactly 9999 against 13 anywhere in 5,000-9,998 and 1 above (max 11,000); 2 of the
-# 10 are all-code lines (as02eq12a 999999, as02eq13 9999999); the other 7 with a sold
-# quantity would be 500-5,000 kg per Tiya / Botte; 7 of the 8 beside a harvest kg exceed
-# the SAME line's as02eq07c (24 of 1,286 other sales do); and the one sold in Kg would
-# break kg == quantity, which holds on 151 of 151 other Kg sales.  The dry module's code
-# for its sold kg (as03eq11c) is DRY_QTY_SENTINELS, 39 rows.  See CONTENTS.org.
-SOLD_KG_SENTINELS = (9999,)
+# Unlabelled missing-value codes for both modules (GH #865, #1436, #1462, #1560:
+# rainy as02eq07a/07c/12a 999999, as02eq12c 9999, as02eq13 9999999; dry
+# as03eq09a/09c/11c 99999, as03eq12 9999999; as03eq11a holds none) live in
+# Niger/_/missing_codes.yml and are decoded at the source read by get_dataframe
+# (GH #2219).
 
 
 src = get_dataframe(
@@ -89,14 +71,14 @@ df = pd.DataFrame({
     'production_obs': _crop_reported_observations(hh, srcn['as02eq0']).values,
     'crop':          _crop_labels(srcn['as02eq06'], src['as02eq06'], crop_map).values,
     'u':             _unit_labels(src['as02eq07b'], unit_map).values,
-    'Quantity':      _na_exact(srcn['as02eq07a'], QTY_SENTINELS).values,
+    'Quantity':      pd.to_numeric(srcn['as02eq07a'], errors='coerce').astype('Float64').values,
     # A total for the line, not a factor per unit (GH #1436).
-    'Quantity_kg':   _na_exact(srcn['as02eq07c'], QTY_SENTINELS).values,
-    'Quantity_sold': _na_exact(srcn['as02eq12a'], QTY_SENTINELS).values,
+    'Quantity_kg':   pd.to_numeric(srcn['as02eq07c'], errors='coerce').astype('Float64').values,
+    'Quantity_sold': pd.to_numeric(srcn['as02eq12a'], errors='coerce').astype('Float64').values,
     # The sale in kilograms, a TOTAL for the line's sale (GH #1560): 2E12 asks quantity,
     # unit and kg side by side, and kg == quantity on all 151 Kg sales.
-    'Quantity_sold_kg': _na_exact(srcn['as02eq12c'], SOLD_KG_SENTINELS).values,
-    'Value_sold':    _na_exact(srcn['as02eq13'], VALUE_SENTINELS).values,
+    'Quantity_sold_kg': pd.to_numeric(srcn['as02eq12c'], errors='coerce').astype('Float64').values,
+    'Value_sold':    pd.to_numeric(srcn['as02eq13'], errors='coerce').astype('Float64').values,
     # The SOLD unit (as02eq12b), a second unit on the same line (GH #824);
     # same 12-code label set as the harvest unit, same `u` table.
     'Unit_sold':     _unit_labels(src['as02eq12b'], unit_map).values,
@@ -109,14 +91,15 @@ df = pd.DataFrame({
 # rainy as02eq07a has it too) beside the count as03eq06.  as03eq09c, "Quantity in Kgs",
 # is a line total and not per-unit (kg equals the quantity on 5 of 7 Kg lines, a median
 # 86.7 per 100 kg sack), and per cycle like as03eq09a, so Quantity_kg takes the same
-# product under the same key.  Its 99999 (42 rows) is masked first, and the tail masks
-# its 0 beside a positive quantity (74 rows), so 116 of 549 harvests here have no
+# product under the same key.  Its 99999 (42 rows) is decoded at the read, and the tail
+# masks its 0 beside a positive quantity (74 rows), so 116 of 549 harvests here have no
 # kilogram (GH #1436).  as03eq11c, the sold kilograms, is Quantity_sold_kg (GH #1560): a
 # total in the window of as03eq11a, the first cycle, so NOT multiplied by as03eq06; its
-# 99999 (39 rows, 33 of them beside as03eq09c's own 99999) is masked, and the tail masks
-# its 0 beside a positive sold quantity (36 rows).  Sold kilograms on a record with no
-# positive sold quantity or value (7 rows, 8,740 kg) are masked by a registered rule
-# (dry-season-sold-kg-no-sale, ruling 2026-11-12); those rows keep their harvest.
+# 99999 (39 rows, 33 of them beside as03eq09c's own 99999) is decoded at the read, and
+# the tail masks its 0 beside a positive sold quantity (36 rows).  Sold kilograms on a
+# record with no positive sold quantity or value (7 rows, 8,740 kg) are masked by a
+# registered rule (dry-season-sold-kg-no-sale, ruling 2026-11-12); those rows keep their
+# harvest.
 # One row of 576 is byte-identical to another, with one (hid, line): the same
 # record, dropped as the s16d repeats are, or the line token would repeat.
 dry = get_dataframe(
@@ -129,9 +112,9 @@ _dup = dryn.duplicated(keep='first').values
 dry, dryn = dry[~_dup], dryn[~_dup]
 
 dry_hh = dryn['hid'].apply(lambda x: niger_i(x) if pd.notna(x) else pd.NA)
-dry_sale = derive_dry_season_sale_window(_na_exact(dryn['as03eq11a'], DRY_QTY_SENTINELS),
-                                         _na_exact(dryn['as03eq12'], VALUE_SENTINELS),
-                                         _na_exact(dryn['as03eq11c'], DRY_QTY_SENTINELS))
+dry_sale = derive_dry_season_sale_window(dryn['as03eq11a'],
+                                         dryn['as03eq12'],
+                                         dryn['as03eq11c'])
 # Sold kilograms on a record that states no sale are masked, by a registered rule
 # (ruling @ligon 2026-11-12, "Sold-kg details" (a); dry-season-sold-kg-no-sale).
 _recorded_sold_kg = dry_sale['Quantity_sold_kg'].copy()
@@ -144,9 +127,9 @@ dry_df = pd.DataFrame({
     'production_obs': _crop_reported_observations(dry_hh, dryn['as03eq01'], module='3E').values,
     'crop':          _crop_labels(dryn['as03eq03'], dry['as03eq03'], crop_map).values,
     'u':             _unit_labels(dry['as03eq09b'], unit_map).values,
-    'Quantity':      derive_dry_season_cycle_total(_na_exact(dryn['as03eq09a'], DRY_QTY_SENTINELS),
+    'Quantity':      derive_dry_season_cycle_total(dryn['as03eq09a'],
                                                    dryn['as03eq06']).values,
-    'Quantity_kg':   derive_dry_season_cycle_total(_na_exact(dryn['as03eq09c'], DRY_QTY_SENTINELS),
+    'Quantity_kg':   derive_dry_season_cycle_total(dryn['as03eq09c'],
                                                    dryn['as03eq06']).values,
     'Quantity_sold': dry_sale['Quantity_sold'].values,
     'Quantity_sold_kg': dry_sale['Quantity_sold_kg'].values,

@@ -54,14 +54,12 @@ _input_labels = _country['_input_labels']
 _seed_crop_labels = _country['_seed_crop_labels']
 _unit_labels = _country['_unit_labels']
 _finish_plot_inputs = _country['_finish_plot_inputs']
-_na_exact = _country['_na_exact']
 ehcvm_parcel_plot_inputs = _country['ehcvm_parcel_plot_inputs']
 ehcvm_plot_inputs_with_parcels = _country['ehcvm_plot_inputs_with_parcels']
 
-# "Don't know" code of s16bq03a, unlabelled in the .dta (GH #865): 9999 on
-# exactly one applied Organic manure row with no unit (see CONTENTS).
-# Exact value only for this household field, never an s16a rule.
-QTY_SENTINELS = (9999,)
+# Unlabelled s16bq03a == 9999 code (GH #865: one applied Organic manure line
+# with no unit) lives in Niger/_/missing_codes.yml and is decoded at the source
+# read by get_dataframe (GH #2219).
 
 
 #: The acquisition columns niger._finish_plot_inputs does not keep.  They are
@@ -151,7 +149,7 @@ df = pd.DataFrame({
     'input':              _input_labels(src['s16bq01'], input_map).values,
     'crop':               _seed_crop_labels(src['s16bq01'], seed_crop_map).values,
     'u':                  _unit_labels(src['s16bq03b'], unit_map).values,
-    'Quantity':           _na_exact(srcn['s16bq03a'], QTY_SENTINELS).values,
+    'Quantity':           pd.to_numeric(srcn['s16bq03a'], errors='coerce').values,
     'Purchased':          purchased.values,
     'Quantity_purchased': pd.to_numeric(srcn['s16bq09a'], errors='coerce').values,
     'Unit_purchased':     _served_units(src['s16bq09b']).values,

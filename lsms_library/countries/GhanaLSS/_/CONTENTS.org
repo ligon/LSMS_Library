@@ -1539,6 +1539,57 @@ row with identical household key and returned answers. Each eligible
 household and source item pair was unique. Use the source item
 identifier when distinguishing those lines.
 
+**** Pre-ruling Step 1 & Step 3 measurement of Section 8H blank screeners (GH #1145, 2026-12-30)
+
+Read-only audit and counterfactual simulation implemented in
+=lsms_library/_ghanalss_8h_screener_audit.py= (uncoupled from build
+closures; =0= GhanaLSS cache hashes moved; verified by
+=tests/test_gh1145_ghanalss_8h_blank_screener.py=).  All four wave
+simulations match the served =food_acquired= =s='produced'= rows with
+=index_equal = True= and =0.0= maximum absolute difference on =Quantity=,
+=Expenditure=, =Price=, and =Derivation= (98,440 / 170,291 / 197,925 /
+139,683 rows in 1998-99 / 2005-06 / 2012-13 / 2016-17).
+
+*Step 1 — Raw Section 8H screener × payload census (zero real household IDs):*
+
+| Wave    | Currency | Total rows | =yes= rows | =no= rows | =blank= rows (HH) | Blank w/ any pos payload | Blank =sum_Q= / =sum_E= | Explicit =No= w/ qty>0 (HH; cells; priced) | Explicit =No= =sum_Q= / =sum_E= | Explicit =No= price-only / unit-or-m2-only |
+|---------+----------+------------+------------+-----------+-------------------+--------------------------+-------------------------+--------------------------------------------+---------------------------------+--------------------------------------------|
+| 1998-99 | GHC      |     44,603 |     44,257 |       346 |            0 (0)  |                        0 | 0.00 / 0.00             | 346 (272; 578; 482; 306 served-elig.)      | 5,380.52 / 1,822,907.00         | 0 / 0                                      |
+| 2005-06 | GHC      |    424,052 |     48,270 |   375,782 |            0 (0)  |                        0 | 0.00 / 0.00             | 422 (240; 1,148; 1,070; 366 served-elig.)  | 8,285.00 / 38,131,910.01        | 299 / 64                                   |
+| 2012-13 | GHS      |  1,056,270 |     76,980 |   979,230 |           60 (6)  |                        0 | 0.00 / 0.00             | 212 (153; 504; 496; 211 served-elig.)      | 1,926.30 / 4,029.54             | 316 / 176                                  |
+| 2016-17 | GHS      |    934,584 |     65,609 |   868,255 |          720 (77) |       48 (39 qty + 9 p)  | 285.00 / 1,009.05       | 0 (0; 0; 0; 0 qty)                         | 0.00 / 0.00                     | 12,038 / 13                                |
+
+- *Unrecognised screener codes (=other=)*: =0= rows across all four waves.
+- *GLSS6 (2012-13) blank rows*: all 60 blank-screener rows (6 households; 55
+  non-null =foodcd=, 53 mapped via =Label_8h=, 2 carrying the GH #782
+  ='alchoholic'/'non-alchoholic'= typos) are 100% =NaN= across =s8hq1..s8hq10=
+  (0 non-null cells, even counting zeros).
+- *GLSS7 (2016-17) blank rows (#1140 reference control)*: 48 rows (14
+  households, 25 items) carry positive payload — 39 quantity-bearing rows (11
+  households, 22 items, 109 quantity cells, 108 priced cells, =sum_Q = 285.00=,
+  =sum_E = 1,009.05= GHS, 38 rows with all qty cells priced and complete
+  price/unit/months) plus 9 price-only rows (6 households, 5 items; 17 total
+  blank price-only visit cells on =u='Unknown'=, 9 on price-only rows and 8 on
+  other visits of quantity-bearing rows).
+
+*Step 3 — Before vs after counterfactual downstream impact (4-wave pooled
+GLSS4–7 frame; =no_kg_factor.yml= applied on =food_quantities(units='kgs')=
+and omitted on =nutrition= to match =_/nutrition.py=):*
+
+| Counterfactual | =food_acquired= delta | =food_expenditures(purchased)= delta | =food_expenditures(total)= delta | =food_quantities(units='kgs')= delta | =nutrition= (WAFCT) delta |
+|----------------+-----------------------+--------------------------------------+----------------------------------+--------------------------------------+---------------------------|
+| Align GLSS4–6 (=1998-99=, =2005-06=, =2012-13=): === 'yes'= -> =!= 'no'= | 0 rows; 0.0 Q; 0.0 E | 0 rows; 0.0 E | 0 rows; 0.0 E | 0 rows; 0 kg rows; 0.0 kg | 0 rows; 0.0 kg; 0.0 kcal (max abs diff 0.0) |
+| Control GLSS7 (=2016-17=, #1140): === 1= -> =!= 2= | +126 rows (+108 stamped); +285.00 Q; +1,009.05 GHS E | 0 rows; 0.0 E | +38 rows; +1,009.05 GHS E | +39 rows (+38 kg rows); +241.0806 kg (0.0 kg spillover into GLSS4–6) | 0 rows; +241.0878 kg; +480,240.99 kcal (max abs diff 379,130.84) |
+
+*Tier-C ruling input*: Aligning GLSS4–6 to =!= 'no'= yields *zero* change in
+any served table (=food_acquired=, =food_expenditures=, =food_quantities=, or
+=nutrition=), while adding 60 all-NA wide rows to =2012-13= =derivation_inputs=
+(=76,980 -> 77,040=) and invalidating all GhanaLSS L2 food cache hashes.
+Retaining the current GLSS4–6 screener predicates avoids unnecessary cache
+churn and empty input rows; overriding explicit ="No"= rows with positive
+quantities in GLSS4–6 (346 / 422 / 212 rows) is outside #1140/#1145 and would
+require a separate ruling.
+
 **** 12B is a value per eating occasion, not a recall value (fixed 2026-09-11)
 
 GLSS1/GLSS2 =food_acquired= served =Y12B.VFOODCPD= as the produced-side
@@ -3071,7 +3122,7 @@ failed in *both* directions:
 - *2016-17: still 15x too big.*  It caught only the widest tier, leaving the
   9999999 rows in place -- 40 of them carrying 4.0e8 of a served 4.509e8.
   *93% of the delivered total was sentinel.*  The measured total is *2.99e7*.
-- *2005-06: it DELETED REAL DATA.*  GLSS5 is in OLD cedi (100:1 redenomination,
+- *2005-06: it DELETED REAL DATA.*  GLSS5 is in OLD cedi (10,000:1 redenomination,
   July 2007), so 1e8 GHC is an ordinary large purchase, not an error code.  The
   threshold masked *28 genuine rows carrying 4.17e10 cedi -- 43% of the wave*,
   and reported 5.43e10 where the truth is 9.60e10.
@@ -3309,6 +3360,85 @@ Median row: 2005-06 *60,000*, 2012-13 *23*, 2016-17 *35*.  That is the July
 =lsms_library/data_info.yml= (Currency), and =nonfood_expenditures(currency=
 'index')= labels the waves =GHC / GHS / GHS=.  =Expenditure= is nominal local
 currency by contract -- not deflated, not converted.
+
+*** GLSS5 (2005-06) low-tail =u='Value'= purchase rows: raw =sec9b.dta= keypunch slips, not library wiring or GHS redenomination (GH #1533)
+
+Site Q's lower-tail screen (=quantity_audit.audit_near_zero=, GH #1493) flags
+*413* of the 966,597 =u='Value'= rows in =2005-06= =food_acquired= (median
+*3.0* old GHC against a =(t, u, j)= cell =p10= median of *2,000.0* GHC; range
+1.0--60.0 GHC, total *3,431.0* GHC = *0.0000234%* of the wave's
+14,636,239,744.0 GHC purchased food total).
+
+*Not a library wiring bug (H1 refuted).*  On all 966,597 =u='Value'= rows in
+=2005-06= (as well as 561,732 in =1998-99= and 1,511,750 in =2012-13=),
+=s == 'purchased'=, =Quantity == Expenditure= identically (=max |Q - E| = 0.0=,
+0 disagreements), and =Price= is NaN.  Section 9B (=G5QPartB.pdf=, pp. 36--49 /
+printed pp. 9.13--9.26) elicits only =AMOUNT= spent ("How much was spent on ...
+since my first/last visit?") across columns 1--10 (calendar visits 2--11);
+=partb/sec9b.dta= carries no quantity or unit column.  Every flagged served row
+traces verbatim to =partb/sec9b.dta=: 412 match 1-to-1 (=raw_val == Quantity=),
+and 1 (=Milk (powder)=, visit 2, =4.0=) is the exact sum of two harmonized
+codes (=freqcd= 45 =Milk (powder)= = 2.0 + =freqcd= 46 =Baby milk= = 2.0),
+giving *414* raw positive cells across *394* =(clust, nh, freqcd)= records and
+*335* households.
+
+*Not post-July 2007 GHS redenomination (H2-redenomination refuted).*  GLSS5
+fieldwork ran September 2005 -- September 2006 (=ddi-documentation-english-5.pdf=,
+pp. 9--10, with manual CSPro data capture per 33-day field cycle), 10--22 months
+before the July 2007 =10,000 GHC = 1 GHS= redenomination.  Zero of the 335
+flagged households sit in GHS scale: whole-household medians over all positive
+=sec9b= food cells run 1,000--10,000 GHC (median 3,000 GHC), and only 10 of 414
+flagged cells sit in a visit whose same-visit median is <= 100 GHC.  Among the
+*165* flagged raw cells whose same =(clust, nh, freqcd)= has at least one other
+positive visit, the median =other_visit_median / raw_val= ratio is *1,000.0*
+(not 10,000.0): *99 / 165* (60.0%) fall in =[500, 2,000]= (38 at exactly
+1,000.0), against only 3 at exact 10,000.0 (8 in =[5,000, 20,000]=) and 5 in
+=[50, 200]=.
+
+*Primary mechanism: raw trailing-zero truncation (~1,000x) plus boundary-visit
+keypunch artifacts.*  Within-household multi-visit trajectories directly display
+dropped trailing zeros (e.g. a 3,000 GHC series carrying both =3= and =300= on
+different visits, or a 5,000 GHC series carrying =5= and =10=).  Flags are also
+concentrated in the two boundary visit columns: visit 2 (=s9bq1=, *109 / 414*
+= 26.3%, led by 47 cells of =20.0=, which mirrors 130 of 147 total food =20.0=
+cells sitting in visit 2) and visit 11 (=s9bq10=, *85 / 414* = 20.5%, led by 38
+cells of =3.0= and 20 of =1.0=, vs only 12 in visit 10).  Across the remaining
+*249* single-visit-only cells and *25* repeated-small multi-visit cells
+(=other_visit_median / raw_val <= 2=), dropped trailing zeros cannot be
+distinguished from count/code entry (H3) without the original paper forms.  The
+413 flagged rows sit inside a wider tail of *912* positive food cells < 100 GHC
+in raw =sec9b.dta= (498 unflagged where cell =p10 <= 100 x val=) plus *224*
+non-food =sec9b.dta= cells <= 50 GHC, spanning all 10 regions (highest rate in
+Brong Ahafo: 107 cells, 12.9 per 10k vs 4.25 per 10k nationally), 212 of 580
+clusters, 74 of 92 interviewers, and all 25 supervisors.  By comparison,
+=1998-99= (GLSS4, old GHC) shows the same boundary-visit pattern on a smaller
+scale (66 flagged =Value= rows, median 1.0), whereas =2012-13= (GLSS6, GHS)
+flags only 1 row (0.01 GHS).
+
+*GSS official aggregate oracle: 394 / 394 reconciled verbatim, zero rescaling.*
+Cross-checking all 394 flagged =(clust, nh, freqcd)= records against GSS's
+released GLSS5 aggregates accounts for 100.0% of them:
+- *384 / 394* match =Data/aggregates/GLSS5-e.zip/e10.dta= and
+  =GLSS5-exp.zip/exp10.dta=.  Across all 233,814 rows in =e10.dta=,
+  =foodexp == sum(s9bq1..s9bq10) x (365/31)= on 100.000% of rows; on every
+  matched flagged record (including all 248 with =sum <= 100= GHC), GSS
+  multiplied the raw sum verbatim with *zero* 1,000x or 10,000x rescaling
+  (and =exp10.foodexp == e10.foodexpd == sum(s9bq2..s9bq10) x (365/25)= on
+  99.90% globally: 165 verbatim at 14.6x and 83 equal to 0.0 where only visit 2
+  was positive).
+- The remaining *10 / 394* records are all tobacco items (=freqcd= 163, 164,
+  165), which GSS places in =Data/aggregates/GLSS5-e.zip/e9.dta= (frequent
+  non-food); all 10 match verbatim at =dayexp == sum(s9bq1..s9bq10) x (365/30)=
+  with zero rescaling.
+- At household level (=GLSS5-agg.zip/agg7.dta=, n = 8,687), =expfoodc / expfood=
+  is a uniform scalar (~0.94443 across all households), confirming no per-row
+  editing of these cells.
+
+*Served data preserved.*  Per Site Q's count-and-name contract
+(=lsms_library/quantity_audit.py=), served =2005-06= =food_acquired= rows are
+preserved verbatim and =GhanaLSS= cache hashes do not move.  Read-only
+diagnostic helpers live in =lsms_library/_ghanalss_2005_value_unit_audit.py=
+(pinned by =tests/test_gh1533_ghanalss_2005_value_unit.py=).
 
 ** The four unwired waves are absent, not broken
 
@@ -5559,6 +5689,43 @@ input spend -- the canonical vocabulary is =Quantity= / =Purchased= /
 =Quantity_purchased= -- and four of GLSS's seven blocks record spend and
 nothing else, so omitting it would omit the module.
 
+*** What fertilizer quantity measures (GH #1108, 2026-12-31)
+
+See the GLSS1 form, Section 9D, PDF p.47, as transcribed in both
+=plot_inputs.py= scripts and =_/categorical_mapping.org=. Q7–13 ask about
+fertilizer and Q14–19 separately ask about organic manure. The second
+questionnaire PDF repeats the first scan (see GH #781 above). The joint
+Basic Information Document and the corresponding files support the same
+reading for GLSS2. There is no independent second form here.
+
+=Y09D1B.DAT= records the quantity used for a crop over twelve months
+(=FERTQNT= in =FERTQNTU=) and a separate payment (=FERTAMT=, old cedis).
+Source, credit and payment do not establish the quantity purchased.
+The distinction from manure suggests a mineral input. The dictionaries
+give field names only. In particular, the name =FERTNO= alone does not
+identify a product. No grade or nitrogen fraction is established.
+In both files, a nonmissing =FERTNO= can repeat within a household
+across named crop lines. Do not use it as a unique line key.
+The sentence above, “Every other country names the chemical”, has an
+exception in Uganda, whose UNPS also uses classes (see
+=transformations._NITROGEN_CONTENT=).
+
+Across both waves 1,091 fertilizer lines in 706 household-waves have
+quantities, units and costs. The audit matches the crop-named source
+lines to the Country table after panel ID conversion and label mapping
+(including =Kilogram= to =Kg=). Each cluster agrees with =CLUST=.
+The check excludes lines with missing crops (GH #1119 below).
+
+Of these 1,091 lines, 789 use the two bag labels combined. A preferred
+unit on the form gives no bag weight. With the volume approximation
+disabled, neither bag has a conversion factor and 198 lines across all
+units have positive quantity and a usable mass factor.
+No share matches any of the 11,282 input lines. The default
+=nitrogen_kg= warning distinguishes the fertilizer gap from the organic
+refusal for manure. Its empty result leaves nitrogen unknown.
+See =lsms_library/_ghanalss_fertilizer_nshare_audit.py=. The decision on
+generic fertilizer remains open.
+
 ** =plot_labor= is NOT wired, and the reason is a misreading worth recording
 
 Q41-42 look like a labour roster and are not one.  Q42 asks "How much was
@@ -6250,6 +6417,123 @@ would have to be broadcast from the cluster, which needs its own decision.
 Only 19 of these households have a cluster in =POV_GH.DTA=. For the other
 ten there is no cluster record to use (see /Strata/ above).
 Drafted as a new issue alongside GH #1008.
+
+**** Follow-up empirical audit: GLSS1--3 =sample= & =labor= coverage/keys (GH #1142, #1139, #1138, 2026-12-29)
+
+Read-only diagnostic module: =lsms_library/_ghanalss_glss123_sample_audit.py=.
+No served =sample= or =labor= rows were added, dropped, broadcast, or re-keyed
+here; each issue below awaits a maintainer ruling on the narrowed evidence.
+
+***** GH #1142 (GLSS3 =1991-92=): duplicate =sample:= YAML cleaned; 29 omitted HHs are Part-A-only
+
+- *Duplicate YAML key fixed.*  =1991-92/_/data_info.yml= carried two top-level
+  =sample:= blocks (commit =55e8e9fbd= inserted a second block carrying
+  =cluster_features='s =idxvars=/=myvars= above the real =sample:= block,
+  which silently overwrote it at YAML parse time).  The dead duplicate block
+  was removed while preserving the corrected #713 workload comment; the parsed
+  YAML dict and served =1991-92= =sample= DataFrame are byte-identical before
+  vs after (moving only =1991-92= wave cache hashes because =Wave._input_hash=
+  hashes raw =data_info.yml= bytes).
+- *All-module scan of the 29 households (=S0A= / =S1= minus =POV_GH=).*
+  =S0A.DTA= and =S1.DTA= share the exact same 4,552 households across 366
+  clusters (20,403 roster rows); =POV_GH.DTA= holds 4,523 households across
+  365 clusters (0 in =POV_GH= outside =S0A=).  The 29 omitted households
+  (142 roster rows, 126 =S2= education rows, 29 =S7= housing rows) completed
+  Part A (=S0A=, =S1=, =S2=, =S3A=, =S6=, =S7=: 29/29; =S4A=, =S4B=, =S5=:
+  28/29; =AGG1..12=: 29/29) and have *zero* Part B agriculture or food
+  records (=S8A1..S8H=: 0/29; =S9A2=, =S9B=, =EXP9=, =EXP10=: 0/29;
+  =S10A..S10E=: 0/29; only 2/29 appear in =S0B= and 1/29 in =S9A11=/=S9A12=/
+  =S9C=/=S11*=/=S12*=).  =food_acquired= is therefore unaffected.
+- *Within-cluster constancy in =POV_GH.DTA=.*  Across all 365 clusters
+  (cluster size 6--30, 0 singletons), =region=, =loc2= (=Rural=), =loc3=,
+  =loc5=, =ez=, and =weight= (= 1.0) have *0 mixed clusters* and *0 nulls*.
+  Cluster-level broadcast is therefore 100% deterministic for the *19*
+  households (97 roster rows) in 14 =POV_GH=-present clusters.
+- *Cluster 3743 (10 households, 45 roster rows) IS in =Data/Community/cs1.dta=.*
+  While absent from =POV_GH.DTA= and =Prices/G3PRICE.DTA=, cluster 3743
+  appears in all 7 GLSS3 Community Questionnaire files (=cs1.dta=..=cs5b.dta=).
+  =cs1.dta= records =region = 5= (Volta) and =ecozone = 3= (Savannah), dated
+  29/11/1991, independently corroborating the #1577 report-table shortfall in
+  Volta (44/45 members in =S1.DTA= also report birthplace code 5).  Across the
+  280 =cs1.dta= rows matched to =POV_GH.DTA=, 280/280 have =POV_GH.loc2 = 2=
+  (Rural; 0/100 Urban clusters appear in =cs1.dta=), =cs1.ecozone == POV_GH.ez=
+  agrees on 278/280, and =cs1.region == POV_GH.region= agrees on 261/280
+  (including 22/22 where =cs1.region = 5=; the 19 disagreements include 13 where
+  =cs1.region = 4= vs =POV_GH.region = 5=).  No =Rural= or =strata= is
+  assigned pending maintainer ruling on #1142.
+
+***** GH #1139 (GLSS1/GLSS2): all-module scan of the 13 cover-only =Y00A= rows; =114518= confirmed mis-keyed, =260605= refuted as =220629=
+
+- *All-module scan across every HID-bearing =.DAT= file* (75 files in 1987-88,
+  81 in 1988-89): 11 of the 12 1987-88 cover-only households appear in *zero*
+  non-cover files, and =111202= appears only as an all-zero/all-NA stub in
+  =Y09A.DAT= (1 row).  In 1988-89, =260605= appears in *zero* questionnaire
+  modules and only as an all-NA stub in =EXPEND.DAT= (1 row).
+- *The 13 rows split cleanly into two classes:*
+  1. *12 non-interviewed / replaced cover stubs* (11 in 1987-88 + =260605= in
+     1988-89): all 12 have blank =RELIGION=, =LANGHD=, =LANGR=, =INTRPRET=,
+     and blank Round 2 (=INTID2=/=DAY2=).  Ten of the 11 in 1987-88 and
+     =260605= in 1988-89 carry a non-null =REPLACED= target NH whose
+     replacement household exists in both =Y00A.DAT= and =Y01A.DAT= with full
+     data (=108712->108717=, =111202->111217=, =111915->111917=,
+     =115328->115337=, =115331->115338=, =115607->115619=, =116507->116518=,
+     =116508->116519=, =116515->116517=, =119502->119517=, and
+     =260605->260619=).  The 12th (=119006=) has =LOC = 2= (not located) and
+     is replaced by =119020= (=REPLACES = 6=).
+  2. *1 mis-keyed complete cover record (=114518= -> =114519=).*  =114518= is
+     the sole cover-only row carrying a complete two-round cover page
+     (=LOC=1=, =HHSAME=1=, =RELIGION=1=, =LANGHD=2=, =LANGR=2=, =INTRPRET=2=,
+     =REPLACES=7=, =REPLACED=NaN=, =INTID=34=, =DAY1=11/2/88=, =DAY2=24/2/88=,
+     =SUPERID=5=, =OPERID=67=).  Cluster 1145 holds 31 households in =Y00A=
+     (including NH =18=, omitting =19=) and 31 households in =Y01A= and 32
+     other modules (omitting =18=, including =19=); =114519='s =Y16A=/=Y16B=
+     dates (=10/2/88=, =23/2/88=) sit 1 day before =114518='s =DAY1=/=DAY2=,
+     matching the +/-1-day offset on adjacent cluster-1145 households.
+     /Correction to the #1008 note above/: cluster 1145 therefore has *31*
+     distinct interviewed households, not 32, and =1987-88= =sample= currently
+     double-counts that household (=114518= + =114519=).
+- */Correction to the #1008 caveat above regarding =260605= vs =220629=/*:
+  the hypothesis that =260605= may be =220629='s mis-keyed cover record is
+  *refuted*.  =260605= is a replaced non-respondent in cluster 2606
+  (=REPLACED=19=, matched by =260619= carrying =REPLACES=5=, same interviewer
+  =INTID=36=, supervisor =3=, operator =15=, date =23/3/89=), whereas cluster
+  2206 was worked by completely different staff (=INTID=42/53=, =SUPERID=8=,
+  =OPERID=76=).  The 1-for-1 count difference between =Y00A= and =Y00C= is two
+  independent defects, not a swap.
+
+***** GH #1138 (GLSS1/GLSS2 =labor=): 20 null-=v= rows (=2198= is a dropped urban cluster; =112516= is a partial household in cluster =1125=)
+
+- *1988-89 cluster =2198= (15 HH, 19 rows in =Y05B1.DAT=): NOT a keypunch
+  transposition of any served cluster.*
+  - Every one of the 170 genuine =Y01A= clusters carries substantial =Y05B1=
+    records (0 =Y05B1=-missing clusters; minimum 11 rows).
+  - Across all 170 clusters, =Y05E1= rows claiming =OCCMSWK = 1= ("same as
+    7-day main job") match =Y05B1= with a maximum shortfall of 2 rows across
+    the entire wave (0 shortfalls on every Hamming-distance-1 neighbour:
+    =2398=, =2118=, =2158=, =2798=, =2193=, =2598=).
+  - Cluster =2198= appears independently in *three* 1988-89 files: =Y05B1.DAT=
+    (19 rows, 100% urban non-agricultural industries =INDM= in
+    ={230,323,383,500,620,711,810,931}=, 0 farming =111= rows), =PRICE.DAT=
+    (48 rows dated July 1989), and =ZSCOREH.DAT= (7 child anthropometry rows
+    in =219805= PIDs 5--7 and =219812= PIDs 6,7,9,10 -- disjoint from
+    =Y05B1='s adult PIDs 1 / 1,2,8 -- with 0/7 matching any 1988-89
+    =Y16A=/=Y16B= record by height/weight).  The only three non-sample cluster
+    prefixes in =ZSCOREH.DAT= are =2177=, =2198=, and =2209=, where =2177= and
+    =2209= are BID Appendix I "Extra Workloads: (should be excluded)".  Cluster
+    =2198= is absent from both =appendix_i_clusters.org= and
+    =appendix_i_extra_workloads.org= (and =CLYR1YR2.DAT= has =CLYR2=NaN= for
+    GLSS1 =1198=).  It is a genuine dropped/excluded urban cluster; no cluster
+    ID can be fabricated or re-keyed.
+- *1987-88 household =112516= (1 row in =Y05E1.DAT=): genuine partial 16th
+  household of genuine cluster =1125=.*  Cluster =1125= holds 15 households in
+  =Y00A= and =Y01A= (=NH= 1--5, 7--14, 17, 18, with 18 replacing 15, missing 6
+  and 16).  =112516= appears in four files: =Y05E1.DAT= (1 row: PID 1,
+  self-employed farmer =OCCMY=61=, =INDMY=111=, =OCCMSWK=3=), =Y16A.DAT= (2
+  persons dated 27/9/87), =Y16B.DAT= (same 2 persons dated 11/10/87, 14 days
+  later), and =ZSCORE.DAT= (1 infant row).  PID 1's Round-1 anthropometric
+  signature is globally unique across all 1987-88 =Y16A.DAT=, and both dates
+  sit inside cluster 1125's fieldwork window (27/9--2/10 and 11--16/10/87).
+  Left untouched pending maintainer ruling on #1138.
 
 * =food_acquired.u = 'None'= -- meaning UNVERIFIED, served inferred kilograms (GH #962, 2026-10-17)
 

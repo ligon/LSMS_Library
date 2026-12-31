@@ -443,11 +443,14 @@ def test_every_curated_decision_names_a_file_the_library_can_fetch():
     # Mali EAC-I 2014-15 adds nine quantity and two payment decisions
     # under #2482. Both payment decisions describe the same variable.
     # GH #2391 adds gift quantity and value in the same EAC-I file.
+    # plus 30 for GH #2219 (Niger: 14 CS07 community-price #1088 decisions,
+    # 15 ECVMA crop_production #865/#1436/#1462/#1560 decisions, 1 EHCVM
+    # 2021-22 plot_inputs #865 decision).
     assert sorted((d.variable, d.codes) for country, path, d in shipped
                   if country == 'Mali' and path.name == 'EACIS2D_p2.dta'
                   and d.variable.startswith('s2dq07')) == [
         ('s2dq07a', (9999,)), ('s2dq07c', (999999,))]
-    assert len(shipped) == 164 + 32 + 1 + 3 + 2 + 2 + 11 + 2
+    assert len(shipped) == 164 + 32 + 1 + 3 + 2 + 2 + 11 + 2 + 30
     for country, path, d in shipped:
         _check_curated_file(country, path, d)
 

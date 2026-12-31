@@ -853,6 +853,26 @@ refusals. The 17 and 47 that remain on partially answered forms are missing
 in the Boolean items. The score counts the affirmative answers available.
 The one excluded 2018-19 form has eight blank items.
 
+*Partial-score convention and coverage diagnostics (GH #2075).* =FIES_score=
+counts affirmative (=True=) responses among answered binary items whenever at
+least one item has a yes/no response, and is =<NA>= when all eight items are
+missing (a wholly unanswered household never receives =0= and is dropped by
+=Country._finalize_result='s =dropna(how='all')=). Served item values and scores
+are unchanged. Answered-item coverage is exposed read-only (0 cache hashes
+moved) via:
+- =df.attrs['fies_coverage']= on =Country('Burkina_Faso').food_security()= and
+  =Feature('food_security')= (per-wave counts including =unanswered_dropped_rows=:
+  1 in 2018-19 and 4 in 2021-22);
+- =lsms_library.fies_item_coverage(df)= (=annotate_fies_coverage=) on any
+  =Wave=, =Country=, or =Feature= frame;
+- =lsms_library._fies_coverage_audit.audit_ehcvm_fies_coverage('Burkina_Faso')=
+  for the source-backed refusal vs unknown breakdown (including the 2021-22
+  =Panel= vs =Cross_Section= split in =by_component=: 3,224 scored / 30 partial
+  zeros incl. 8 with refusal / 3 all-8-refused in Panel; 7,175 scored / 78
+  partial zeros incl. 17 with refusal / 1 all-8-refused in Cross_Section; and
+  7,009 scored / 90 partial zeros incl. 12 with refusal / 1 all-blank dropped
+  in 2018-19).
+
 * EHCVM cash transfers received (GH #2276)
 
 =private_transfers= covers money received from people outside the
@@ -1741,6 +1761,48 @@ covered from 536 to 524. In 2021-22 two such lines lack the table
 description. The household count goes from 1,036 to 1,035. The two
 components were checked separately before applying the panel crosswalk once.
 The #876 valuation rule stands.
+
+* 2026-12-29 -- GH #2130 & #2131: extended audit of imported-rice kg-in-sack counts and pasta medium-packet NSU dispersion
+
+*Classification: read-only audit & test pinning; no served value changes and zero cache hashes move.*  Implemented in =lsms_library/_burkina_rice_pasta_nsu_audit.py= (unimported by every build path; 0 of 35 =Country._table_cache_hash=, 0 of 41 =Wave._input_hash=, and 0 of 18 =_BUILD_TRANSFORMS= moved) with offline synthetic tests and held-data L1 tests in =tests/test_gh2130_2131_burkina_rice_pasta_nsu.py= and ledger =.coder/ledger/2130-2131-burkina-rice-sacks-pasta-nsu.md=.  Extends =food_audit.last_purchase_screen= and =food_audit.ehcvm_unit_weight_spread= without duplicating them.
+
+** GH #2130: 2021-22 imported rice (=s07bq01 == 3=) kg-in-sack counts vs ordinary sack controls and =ehcvm_conso=
+
+Keeping Panel (with the #2054 exact =s07bq08 == 9999= exclusion applied) and Cross-Section strictly separate and excluding each household from its own =(component, vague, grappe)= kg peer group:
+
+- *Eligible peers*: 2,939 recent paid =(100, 0)= kg transactions of imported rice (944 Panel + 1,995 Cross-Section; 2,940 before #2054 removes 1 Panel 9,999 bill).
+- *Eligible kg-to-sack comparisons*: 371 lines (116 Panel + 255 Cross-Section; 139 on 25 kg code 136, 232 on 50 kg code 138) consumed in =(100, 0)= with positive 7-day purchased remainder and recent paid last purchase in =(136, 0)= or =(138, 0)=; 328 have >= 1 peer and 185 have >= 3 peers.
+- *The 14 =s07bq07a == sack_kg= rows*: 8 Panel + 6 Cross-Section in 14 distinct =(component, vague, grappe)= clusters; 0 valued by #876.
+  - 25 kg sack (code 136): 6 rows (5 with >= 3 peers), median ratio 0.0396 as sacks (0.0400 on >= 3 peers) vs 0.9889 as kg (1.0000 on >= 3 peers).
+  - 50 kg sack (code 138): 8 rows (2 with >= 3 peers), median ratio 0.0200 as sacks (0.0211 on >= 3 peers) vs 1.0000 as kg (1.0571 on >= 3 peers).
+  - All 14 sit below 0.10 as sacks (range 0.0173--0.0427) and inside [0.80, 1.25] as kg (range 0.8276--1.1143).
+- *The 178 ordinary sack-count controls with >= 3 peers*: 177 / 178 (99.4%) sit within 2x ([0.5, 2.0]) of cluster kg peers as sacks (median ratio 0.9614), and only 1 / 178 sits within 2x as kg (median ratio 44.22).  Across all 314 ordinary counts with >= 1 peer, 312 / 314 sit within 2x as sacks and 1 / 314 as kg.  A blanket remap of sack counts to kilograms would therefore corrupt 99.4% of ordinary sack purchases.
+- *INSD =ehcvm_conso= (=modep == 1=) cross-check*: all 14 / 14 flagged rows appear in =ehcvm_conso_bfa2021.dta= (=Panel= and =Cross_Section=); de-annualised =depan * 7 / 365= matches kg/peer pricing (median =depan_over_kg= 1.0192, median =depan_over_peer= 1.0152) and NEVER the as-sack price (=depan_over_sack= 23.24x--58.07x).  All 178 / 178 ordinary controls with >= 3 peers also match =ehcvm_conso= (median =depan_over_sack= 1.0457, =depan_over_peer= 1.0219).
+- *Broader sized-unit scan across 2018-19 and 2021-22*: Burkina Faso's =s07bq07b= codebook carries printed measures only on sacks (=135= 100 kg, =136= 25 kg, =137= 5 kg, =138= 50 kg); =106= (=Bidon=) and =113= (=Bouteille=) carry no printed litre marking in either wave, and 2021-22 adds =259/260/261= (=Carton de 5/10/25 paquets=, 1 paid last purchase in Panel).  Across all marked units: 2018-19 has 0 / 142 flagged; 2021-22 has 19 / 336 flagged in Panel and 8 / 721 in Cross-Section, with 0 valued by #876.
+
+** GH #2131: Pasta medium packet (=codpr= 20 / 2018-19 =16=, =uniteID= 129, =tailleID= 2) bimodal NSU cell, 3-method valuation sensitivity & full NSU census
+
+- *NSU table (=Panel/ehcvm_nsu_bfa2021.dta=, =codpr= 20, =uniteID= 129, =tailleID= 2)*: 26 strata spanning 200 g to 10,000 g, national median 225.25 g, quartiles 200 g and 7,281.25 g (=IQR/median= = 31.44, rank #1 of all 1,266 Burkina NSU cells), 9 / 26 strata exceeding 1 kg (4,100--10,000 g carton weights mixed into the individual-packet cell), small packet (=tailleID= 1) national median 200 g (198.5--249 g), large packet (=tailleID= 3) median 4,554 g (2,370--10,000 g), and 5 / 26 strata where =medium > large= (Centre-Est Urbain/Rural, Centre-Nord Rural, Plateau Central Urbain/Rural).
+- *2018-19 Section 7B (=s07bq01 == 16=, linked by label to 2021-22 product 20)*: of 412 recent paid medium-packet =(129, 2)= purchases, the 7 target lines (consumed in small packets =(129, 1)= with positive purchased remainder, summing to 68 small packets) carry a median unit value of 10,000 XOF (range 3,250--11,000 XOF) against 200 XOF across the 405 other recent paid medium-packet purchases (all 7 / 7 exceed 10x the 200 XOF median).  Hypothetical 7-day valuation totals for those 7 rows diverge by 56.8x:
+  - National-median weight ratio (=200 / 225.25=): *578,912.32 XOF*
+  - Stratum-matched weight ratio (=w_small(strate) / w_medium(strate)=): *239,709.33 XOF*
+  - Median of the 599 recent paid small-packet =(129, 1)= purchases (150 XOF x 68): *10,200.00 XOF*
+  - INSD =ehcvm_conso_bfa2018.dta= (=codpr= 16, =modep= 1, de-annualised =depan * 7 / 365=): *12,105.83 XOF* across all 7 / 7 rows (~173.8--189.7 XOF per small packet), confirming INSD priced them at single-packet scale rather than transferring carton bills across the bimodal NSU ratio.
+- *Served =food_acquired= / =food_kg_factors= exposure (=Pâtes alimentaires= / =Paquet (Moyen)=)*:
+  - 2018-19: 492 served rows (478 purchased, 14 inkind; 449.15 kg total, all at 0.22525 kg via =KgFactorSource= =survey_kg=).  Of 404 priced purchased rows, 402 (99.5%) are single-packet-priced (< 1,000 XOF, median 200 XOF, 310,952 XOF, 365.47 kg) and 2 (0.5%) are carton-priced (3,000 and 8,000 XOF; 83,000 XOF total = 21.1% of served expenditure, receiving only 2.48 kg at 0.22525 kg/unit).
+  - 2021-22: 901 served rows (844 purchased, 57 inkind; 247 Panel + 654 Cross-Section; 873.29 kg total, all at 0.22525 kg via =survey_kg=).  All 684 / 684 priced purchased rows (189 Panel, 495 Cross-Section) are single-packet-priced (median 200 XOF, max 500 XOF; 0 carton-priced).
+- *Full Burkina NSU table multi-scale / size-inversion census (1,266 cells across 655 product-unit keys)*:
+  - =scale_ratio >= 10=: 130 cells
+  - =IQR / median >= 3=: 13 cells (strict subset of the 130; pasta medium packet ranks #1 at 31.44)
+  - =medium > large= in >= 1 stratum: 115 of 340 medium-size cells (115 product-unit keys)
+  - National =size_order == 'inverted'=: 56 of 323 product-unit keys with >= 2 graded sizes
+  - Union guard (=scale_ratio >= 10= OR =IQR/median >= 3= OR =medium > large= stratum): 232 cells (366 including national size inversions).
+
+** Recommended narrowed Tier-C cross-unit valuation guard (for any future cross-unit extension of #876)
+
+Keep #876's matched-unit valuation and #1452's consumption-side weights unchanged.  Any future opt-in cross-unit valuation should apply two targeted refusals rather than blanket remapping or unguarded NSU transfers:
+1. *Container-marking guard (#2130)*: refuse/quarantine cross-unit sack-to-kg pricing whenever =count_equals_marking= holds and the as-recorded measure price sits below 0.10x (or outside 0.5x--2.0x) of local cluster kg peers while the as-kg price sits within [0.5, 2.0] of peers (preserving the 177 / 178 ordinary sack counts untouched).
+2. *Multi-scale NSU & carton-bill guard (#2131)*: refuse NSU weight-ratio transfers whenever either the consumption or last-purchase NSU cell triggers the multi-scale/inversion guard (=scale_ratio >= 10=, =IQR/median >= 3=, or =strata_medium_over_large > 0= / national =size_order == 'inverted'=) OR the buyer's last-purchase unit value flags =high_unit_value= (>= 10x same-cell median on >= 10 reports).
 
 * 2026-09-12 -- =food_acquired=: one row, two windows (GH #876)
 

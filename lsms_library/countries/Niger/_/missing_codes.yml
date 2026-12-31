@@ -974,3 +974,308 @@ decisions:
     tier: B
     pair: {variable: s04q58_unite, policy: keep}
     evidence: *salary_2275
+
+  # ECVMA community prices CS07 price/quantity missing codes (GH #1088, migrated
+  # from niger.py _COMMUNITY_PRICE_SENTINELS / _COMMUNITY_QUANTITY_SENTINELS under
+  # GH #2219).  Only files and variables with observed sentinel cells are listed;
+  # positivity (Price > 0, Quantity > 0) remains in niger._community_price_slots.
+  # 2011-12 passage 1: prices hold 0 sentinels; quantities hold 9999.
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta
+    variable: cs07q04
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence: &cs07_qty_2011_p1
+      - kind: issue
+        locator: "GH #1088, migrated to missing_codes.yml under GH #2219: CS07 quantity 9,999 is an unlabelled missing code"
+      - kind: field-maximum
+        locator: "ecvmacoms07_p1.dta (23,409 rows): 9,999 is the maximum of all three quantity columns — cs07q04 (1,768 cells), cs07q07 (2,045), cs07q10 (2,168); unlabelled in Stata"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 'Quantity's nominal 9999.9 missing code (GH #1088, 2026-10-21)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta
+    variable: cs07q07
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence: *cs07_qty_2011_p1
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p1.dta
+    variable: cs07q10
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence: *cs07_qty_2011_p1
+  # 2011-12 passage 2: prices hold 99999; quantities hold 9999.
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p2.dta
+    variable: cs07q03
+    codes: [99999]
+    meaning: missing
+    tier: B
+    evidence: &cs07_price_2011_p2
+      - kind: issue
+        locator: "GH #1088, migrated to missing_codes.yml under GH #2219: CS07 price 99,999 is an unlabelled missing code"
+      - kind: field-maximum
+        locator: "ecvmacoms07_p2.dta (34,380 rows): 99,999 is the maximum of all three price columns — cs07q03 (2,156 cells), cs07q06 (2,495), cs07q09 (2,710); unlabelled in Stata"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 'Quantity's nominal 9999.9 missing code (GH #1088, 2026-10-21)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p2.dta
+    variable: cs07q06
+    codes: [99999]
+    meaning: missing
+    tier: B
+    evidence: *cs07_price_2011_p2
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p2.dta
+    variable: cs07q09
+    codes: [99999]
+    meaning: missing
+    tier: B
+    evidence: *cs07_price_2011_p2
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p2.dta
+    variable: cs07q04
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence: &cs07_qty_2011_p2
+      - kind: issue
+        locator: "GH #1088, migrated to missing_codes.yml under GH #2219: CS07 quantity 9,999 is an unlabelled missing code"
+      - kind: field-maximum
+        locator: "ecvmacoms07_p2.dta (34,380 rows): 9,999 is the maximum of all three quantity columns — cs07q04 (2,183 cells), cs07q07 (2,495), cs07q10 (2,699); unlabelled in Stata"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 'Quantity's nominal 9999.9 missing code (GH #1088, 2026-10-21)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p2.dta
+    variable: cs07q07
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence: *cs07_qty_2011_p2
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmacoms07_p2.dta
+    variable: cs07q10
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence: *cs07_qty_2011_p2
+  # 2014-15 passage 1 (comprixcs07.dta): prices cs07q06/08 hold 99999 (cs07q04
+  # has none); quantities hold float32-promoted 9999.900390625 (43/32/1) and 9999
+  # (0/2/3).  COMPRIXC07P2.dta holds none in any price or quantity column.
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta
+    variable: cs07q06
+    codes: [99999]
+    meaning: missing
+    tier: B
+    evidence: &cs07_price_2014_p1
+      - kind: issue
+        locator: "GH #1088, migrated to missing_codes.yml under GH #2219: CS07 price 99,999 is an unlabelled missing code"
+      - kind: field-maximum
+        locator: "comprixcs07.dta (21,960 rows): 99,999 is the maximum of cs07q06 (2 cells) and cs07q08 (3 cells); cs07q04 holds 0"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 'Quantity's nominal 9999.9 missing code (GH #1088, 2026-10-21)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta
+    variable: cs07q08
+    codes: [99999]
+    meaning: missing
+    tier: B
+    evidence: *cs07_price_2014_p1
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta
+    variable: cs07q05
+    codes: [9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    evidence: &cs07_qty_2014_p1
+      - kind: issue
+        locator: "GH #1088 (2026-10-21 ruling), migrated to missing_codes.yml under GH #2219: nominal 9999.9 stored as float32-promoted Stata double 9999.900390625 (and 9999 in slots 2-3)"
+      - kind: field-maximum
+        locator: "comprixcs07.dta (21,960 rows): 9999.900390625 is the maximum of cs07q05 (43 cells), cs07q07 (32, plus 2 at 9,999) and cs07q09 (1, plus 3 at 9,999); 76 served 2014-15 quantities"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 'Quantity's nominal 9999.9 missing code (GH #1088, 2026-10-21)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta
+    variable: cs07q07
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    evidence: *cs07_qty_2014_p1
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta
+    variable: cs07q09
+    codes: [9999, 9999.9, 9999.900390625]
+    meaning: missing
+    tier: B
+    evidence: *cs07_qty_2014_p1
+
+  # ECVMA 2011-12 rainy-season crop_production (GH #865, #1436, #1560; migrated
+  # from 2011-12/_/crop_production.py under GH #2219).
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2e_p2.dta
+    variable: as02eq07a
+    codes: [999999]
+    meaning: unknown
+    tier: B
+    evidence: &crop_2011_rainy_qty
+      - kind: issue
+        locator: "GH #865 (2026-09-24) and GH #1436, migrated to missing_codes.yml under GH #2219: unlabelled all-nines don't-know code on 2011-12 rainy harvest/sale quantities"
+      - kind: field-maximum
+        locator: "ecvmaas2e_p2.dta (12,091 rows): 999,999 is the maximum of as02eq07a (11 rows, all with unit 99 'manquant'), as02eq07c (same 11 rows) and as02eq12a (3 rows)"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 'The VALUE sentinel: an all-nines \"don't know\" on a quantity or a sale value (GH #865, 2026-09-24)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2e_p2.dta
+    variable: as02eq07c
+    codes: [999999]
+    meaning: unknown
+    tier: B
+    evidence: *crop_2011_rainy_qty
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2e_p2.dta
+    variable: as02eq12a
+    codes: [999999]
+    meaning: unknown
+    tier: B
+    evidence: *crop_2011_rainy_qty
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2e_p2.dta
+    variable: as02eq12c
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #1560 (ruling 2026-11-12, 'Sold-kg details' (b)), migrated to missing_codes.yml under GH #2219: 9,999 in rainy sold kilograms is a missing code"
+      - kind: mass-point
+        locator: "ecvmaas2e_p2.dta: as02eq12c == 9,999 on 10 of 1,296 answers against 13 anywhere in 5,000-9,998 and 1 above (11,000); 2 are all-code lines and 7 would imply 500-5,000 kg per Tiya/Botte"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-11-12 -- crop_production: the sold kilograms are served (GH #1560, #1571)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2e_p2.dta
+    variable: as02eq13
+    codes: [9999999]
+    meaning: unknown
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #865 (2026-09-24), migrated to missing_codes.yml under GH #2219: unlabelled 9,999,999 sale-value don't-know code"
+      - kind: field-maximum
+        locator: "ecvmaas2e_p2.dta: as02eq13 == 9,999,999 on 2 rows (both hid 20607, which carries 999,999 on harvest and sold quantity too), the column maximum"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 'The VALUE sentinel: an all-nines \"don't know\" on a quantity or a sale value (GH #865, 2026-09-24)'"
+
+  # ECVMA 2011-12 dry-season crop_production section 3E (GH #1462, #1436, #1560;
+  # migrated from 2011-12/_/crop_production.py under GH #2219).  as03eq11a has max
+  # 900 (0 sentinel rows) and is not listed.
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3e_p1.dta
+    variable: as03eq09a
+    codes: [99999]
+    meaning: missing
+    tier: B
+    evidence: &crop_2011_dry_qty
+      - kind: issue
+        locator: "GH #1462, #1436 and #1560, migrated to missing_codes.yml under GH #2219: section 3E uses 99,999 on harvest and kg fields"
+      - kind: field-maximum
+        locator: "ecvmaas3e_p1.dta (576 rows): 99,999 is the maximum of as03eq09a (1 cell), as03eq09c (42 cells) and as03eq11c (39 cells, 33 beside as03eq09c == 99,999)"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-11-04 -- the dry season: read in 2011-12, not asked in 2014-15 (GH #1462)' and '2026-11-12 -- crop_production: the sold kilograms are served (GH #1560, #1571)'"
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3e_p1.dta
+    variable: as03eq09c
+    codes: [99999]
+    meaning: missing
+    tier: B
+    evidence: *crop_2011_dry_qty
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3e_p1.dta
+    variable: as03eq11c
+    codes: [99999]
+    meaning: missing
+    tier: B
+    evidence: *crop_2011_dry_qty
+  - file: 2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas3e_p1.dta
+    variable: as03eq12
+    codes: [9999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #1462, migrated to missing_codes.yml under GH #2219: section 3E sale value uses 9,999,999"
+      - kind: field-maximum
+        locator: "ecvmaas3e_p1.dta (576 rows): as03eq12 == 9,999,999 on 1 cell, the column maximum"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-11-04 -- the dry season: read in 2011-12, not asked in 2014-15 (GH #1462)'"
+
+  # ECVMA 2014-15 crop_production (GH #865, #1436, #1560; migrated from
+  # 2014-15/_/crop_production.py under GH #2219).
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2E1P2.dta
+    variable: AS02EQ07A
+    codes: [9999]
+    meaning: unknown
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #865 (2026-09-24), migrated to missing_codes.yml under GH #2219: unlabelled 9,999 harvest-quantity code in 2014-15"
+      - kind: field-maximum
+        locator: "ECVMA2_AS2E1P2.dta (9,528 rows): AS02EQ07A == 9,999 on 23 rows (all with unit code 99 'Manquant'), the column maximum"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 'The VALUE sentinel: an all-nines \"don't know\" on a quantity or a sale value (GH #865, 2026-09-24)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2E1P2.dta
+    variable: AS02EQ07C
+    codes: [999999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #1436, migrated to missing_codes.yml under GH #2219: 999,999 harvest-kg code in 2014-15"
+      - kind: field-maximum
+        locator: "ECVMA2_AS2E1P2.dta: AS02EQ07C == 999,999 on 23 rows (the exact 23 rows with AS02EQ07A == 9,999), the column maximum"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 'the survey harvest kilograms are served' (GH #1436)"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2E1P2.dta
+    variable: AS02EQ07C
+    codes: [999998]
+    meaning: unknown
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #1436, migrated to missing_codes.yml under GH #2219: single 999,998 row treated as the wave's '...98' don't-know code"
+      - kind: impossible
+        locator: "ECVMA2_AS2E1P2.dta: AS02EQ07C == 999,998 on 1 row beside 999,999 (23 rows), next largest total 24,000; the line's own sale would imply 0.42 FCFA/kg"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 'the survey harvest kilograms are served' (GH #1436)"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2E2P2.dta
+    variable: AS02EQ12A
+    codes: [9999]
+    meaning: unknown
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #865 (2026-09-24), migrated to missing_codes.yml under GH #2219: unlabelled 9,999 sold-quantity code in 2014-15"
+      - kind: field-maximum
+        locator: "ECVMA2_AS2E2P2.dta (5,226 rows): AS02EQ12A == 9,999 on 7 rows (all with sold-unit code 99), the column maximum"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 'The VALUE sentinel: an all-nines \"don't know\" on a quantity or a sale value (GH #865, 2026-09-24)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2E2P2.dta
+    variable: AS02EQ12C
+    codes: [9999]
+    meaning: missing
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #1560 (ruling 2026-11-12), migrated to missing_codes.yml under GH #2219: 9,999 sold-kg code in 2014-15"
+      - kind: field-maximum
+        locator: "ECVMA2_AS2E2P2.dta: AS02EQ12C == 9,999 on 11 of 1,089 answers, the column maximum (7 all-code lines, 8 beside AS02EQ110E == 9,999)"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, '2026-11-12 -- crop_production: the sold kilograms are served (GH #1560, #1571)'"
+  - file: 2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2E2P2.dta
+    variable: AS02EQ13
+    codes: [9999999]
+    meaning: unknown
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #865 (2026-09-24), migrated to missing_codes.yml under GH #2219: unlabelled 9,999,999 sale-value code in 2014-15"
+      - kind: field-maximum
+        locator: "ECVMA2_AS2E2P2.dta: AS02EQ13 == 9,999,999 on 7 rows, the column maximum"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 'The VALUE sentinel: an all-nines \"don't know\" on a quantity or a sale value (GH #865, 2026-09-24)'"
+
+  # EHCVM 2021-22 plot_inputs (GH #865; migrated from 2021-22/_/plot_inputs.py
+  # under GH #2219).
+  - file: 2021-22/Data/s16b_me_ner2021.dta
+    variable: s16bq03a
+    codes: [9999]
+    meaning: unknown
+    tier: B
+    evidence:
+      - kind: issue
+        locator: "GH #865 (2026-09-24), migrated to missing_codes.yml under GH #2219: unlabelled 9,999 applied input quantity"
+      - kind: field-maximum
+        locator: "s16b_me_ner2021.dta (73,006 rows): s16bq03a == 9,999 on 1 applied Organic manure line (grappe 315, menage 10, s16bq01 = 1) with no unit, the column maximum"
+      - kind: documentation
+        locator: "Niger/_/CONTENTS.org, 'The VALUE sentinel' (GH #865, 2026-09-24) and the 2026-10-21 contradiction note naming s16bq01 = 1 Organic manure"

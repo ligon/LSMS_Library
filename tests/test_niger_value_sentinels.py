@@ -37,14 +37,22 @@ from lsms_library.paths import countries_root
 
 COUNTRY = "Niger"
 
-#: (wave, script) -> the literal codes the script must declare, per name.
+#: (file relative to Niger/, variable) -> literal codes declared in
+#: Niger/_/missing_codes.yml (migrated from wave scripts under GH #2219).
 DECLARED = {
-    ("2011-12", "crop_production.py"): {"QTY_SENTINELS": (999999,),
-                                        "VALUE_SENTINELS": (9999999,)},
-    ("2014-15", "crop_production.py"): {"QTY_SENTINELS": (9999,),
-                                        "VALUE_SENTINELS": (9999999,)},
-    ("2021-22", "plot_inputs.py"): {"QTY_SENTINELS": (9999,)},
+    ("2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2e_p2.dta", "as02eq07a"): (999999,),
+    ("2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2e_p2.dta", "as02eq12a"): (999999,),
+    ("2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2e_p2.dta", "as02eq13"): (9999999,),
+    ("2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2E1P2.dta", "AS02EQ07A"): (9999,),
+    ("2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2E2P2.dta", "AS02EQ12A"): (9999,),
+    ("2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2E2P2.dta", "AS02EQ13"): (9999999,),
+    ("2021-22/Data/s16b_me_ner2021.dta", "s16bq03a"): (9999,),
 }
+MIGRATED_SCRIPTS = (
+    ("2011-12", "crop_production.py"),
+    ("2014-15", "crop_production.py"),
+    ("2021-22", "plot_inputs.py"),
+)
 
 #: Every code any Niger wave uses on these columns; a served value equal to
 #: one of them, in ANY wave, is the bug returning.
@@ -121,16 +129,25 @@ def _module_constants(path: Path) -> dict:
 
 class TestStripIsDeclared:
 
-    @pytest.mark.parametrize("wave,script", sorted(DECLARED))
-    def test_wave_script_declares_its_own_literal_codes(self, wave, script):
+    @pytest.mark.parametrize("key,codes", sorted(DECLARED.items()))
+    def test_missing_codes_declares_each_literal_code(self, key, codes):
+        from lsms_library import missing_codes as mc
+        rel, var = key
+        spec = mc.country_specs(COUNTRY)[rel]
+        found = tuple(c for d in spec.decisions if d.variable == var for c in d.codes)
+        assert found == codes, f"{rel} {var}: declared {found!r}, expected {codes}"
+
+    @pytest.mark.parametrize("wave,script", MIGRATED_SCRIPTS)
+    def test_wave_script_has_no_local_sentinel_mask(self, wave, script):
         consts = _module_constants(_root() / wave / "_" / script)
-        for name, codes in DECLARED[(wave, script)].items():
-            assert consts.get(name) == codes, (
-                f"{wave}/{script}: {name} is {consts.get(name)!r}, expected {codes}")
+        for name in ("QTY_SENTINELS", "VALUE_SENTINELS", "DRY_QTY_SENTINELS",
+                     "KG_SENTINELS", "SOLD_KG_SENTINELS"):
+            assert name not in consts, f"{wave}/{script} still declares {name}"
         src = (_root() / wave / "_" / script).read_text(encoding="utf-8")
-        assert "_na_exact(" in src, f"{wave}/{script} does not call _na_exact"
+        assert "_na_exact(" not in src, f"{wave}/{script} still calls _na_exact"
 
     def test_the_strip_is_exact_not_a_range(self):
+        from lsms_library import missing_codes as mc
         sys.path.insert(0, str(_root() / "_"))
         try:
             from niger import _na_exact
@@ -142,6 +159,15 @@ class TestStripIsDeclared:
         assert out.dtype == "Float64"
         # A code not listed for this wave is NOT stripped.
         assert _na_exact(pd.Series([9999.0]), (999999,)).iloc[0] == 9999.0
+        # And the curated decode in missing_codes.yml is equally exact.
+        rel = "2011-12/Data/NER_2011_ECVMA_v01_M_Stata8/ecvmaas2e_p2.dta"
+        raw = pd.DataFrame({
+            "as02eq07a": [999999.0, 999998.0, 1000000.0, 9999.0],
+            "as02eq07c": [1.0] * 4, "as02eq12a": [1.0] * 4,
+            "as02eq12c": [1.0] * 4, "as02eq13": [1.0] * 4,
+        })
+        dec, _, _ = mc.decode(raw, COUNTRY, rel)
+        assert dec["as02eq07a"].isna().tolist() == [True, False, False, False]
 
     def test_no_strip_lives_in_the_shared_tail(self):
         """The literals belong to the wave scripts (one wave's hash), not to
@@ -173,9 +199,11 @@ class TestNothingServedIsACode:
         from lsms_library.local_tools import get_dataframe
         wave, fname, col, code = key
         path = _root() / wave / "Data" / RAW_DIRS[wave] / fname
-        df = get_dataframe(str(path), convert_categoricals=False)
+        df = get_dataframe(str(path), convert_categoricals=False, missing_codes=False)
         n = int((pd.to_numeric(df[col], errors="coerce") == code).sum())
         assert n == RAW_COUNTS[key], f"{wave} {col} == {code}: {n} raw rows"
+        dec = get_dataframe(str(path), convert_categoricals=False)
+        assert int((pd.to_numeric(dec[col], errors="coerce") == code).sum()) == 0
 
     @pytest.mark.parametrize("table,columns", [
         ("crop_production", ["Quantity", "Quantity_sold", "Value_sold"]),
