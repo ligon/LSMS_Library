@@ -568,6 +568,18 @@ MINTED_UNIT_SPELLINGS = {
         'unit, not a missing-unit spelling.  The frame is the registered '
         'borrow-ihs5-factor inputs, which no kg ladder reads.  Recorded at '
         'integration (#1604 had not run the full offline suite).'),
+    ('Senegal/_/s16b_2021.py', 'Kg'): (
+        'plot_inputs 2021-22, GH #2485: the 16B use lines that '
+        'classify_sac_gros_lines calls likely_kilograms, only where the '
+        'printed unit is "Sac Gros", are served as kilograms under the '
+        'maintainer ruling.  u_native keeps the original label and '
+        'Derivation carries sac-gros-read-as-kilogram.  A reading of a '
+        'recorded answer, not a fill for a missing unit.'),
+    ('Senegal/_/senegal.py', 'Kg'): (
+        'derivation_inputs replay of the same GH #2485 lines: it gives each '
+        'returned raw row the u its served row carries, so the two frames '
+        'join.  It writes "Kg" exactly where the s16b_2021.py entry above '
+        'does (the shared classifier decides both).'),
 }
 
 #: A unit column, by subscript key or receiver text: ``u`` itself, or any
