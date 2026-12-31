@@ -143,7 +143,7 @@ Limits: a function the caller writes in place of a step is not inspected.
 A fit whose reports leave out part of its evidence is believed, as under
 `holdout=`.
 
-Measured cold in private roots, base `479078593` (library code) against
+Measured cold in private roots, base `fbc265d46` (`479078593` plus #2817) against
 `1a4225e63`.
 
 | What | Result |
