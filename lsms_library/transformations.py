@@ -8470,12 +8470,13 @@ def _has_niger_group_one_plots(crops, countries):
     # the usual level-before-column convention, and require row agreement.
     def levels(name):
         return [crops.index.get_level_values(i)
-                for i, key in enumerate(crops.index.names) if key == name]
+                for i, key in enumerate(crops.index.names)
+                if isinstance(key, str) and key == name]
 
     groups = levels('FieldworkGroup')
     if not groups:
         groups = [crops.iloc[:, i] for i, key in enumerate(crops.columns)
-                  if key == 'FieldworkGroup']
+                  if isinstance(key, str) and key == 'FieldworkGroup']
     if not groups:
         return False
 

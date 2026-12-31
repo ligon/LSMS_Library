@@ -147,6 +147,26 @@ def test_absent_scalar_country_permits_warning_only_source_lookup(absent):
     _check_warning(crop, area, 'plot', True)
 
 
+@pytest.mark.parametrize('on', ['plot', 'parcel'])
+@pytest.mark.parametrize('country,has_group,expected', [
+    ('Niger', True, True), ('Niger', False, False), ('Mali', True, False),
+])
+@pytest.mark.parametrize('dtype', [object, 'string'])
+def test_a_missing_unrelated_column_name_has_no_effect(
+        on, country, has_group, expected, dtype):
+    crop, area = _frames([1])
+    crop.attrs['country'] = area.attrs['country'] = country
+    if not has_group:
+        crop = crop.drop(columns='FieldworkGroup')
+    reference = _check_warning(crop, area, on, expected)
+    crop['extra'] = 0
+    crop.columns = pd.Index([*crop.columns[:-1], pd.NA], dtype=dtype)
+    assert crop.columns[-1] is pd.NA
+    after = _check_warning(crop, area, on, expected)
+    pd.testing.assert_frame_equal(after, reference, check_exact=True)
+    assert after.attrs == reference.attrs
+
+
 @pytest.mark.parametrize('group', [True, b'1', pd.Timestamp(1), pd.Timedelta(1)])
 def test_malformed_group_evidence_does_not_imply_exposure(group):
     crop, area = _frames([1])
