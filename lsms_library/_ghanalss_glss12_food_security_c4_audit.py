@@ -244,9 +244,9 @@ class ScanPageEntry:
         return BID_HOUSEHOLD_SECTIONS[lo : hi + 1]
 
 
-#: Complete 78-page visual inventory verified across all 78 decoded CCITT Group-4
-#: page scans of ``GHA_1987_GLSS_Questionnaire_EN.pdf`` (identical pixel-for-pixel
-#: to ``GHA_1988_GLSS_Household_Questionnaire_EN.pdf``).
+#: Page inventory of ``GHA_1987_GLSS_Questionnaire_EN.pdf``, written by hand from
+#: its page images (``GHA_1988_GLSS_Household_Questionnaire_EN.pdf`` has the same
+#: 78).  No code reads the pages, so its titles and flags are an attestation.
 GLSS12_SCAN_PAGE_INVENTORY: tuple[ScanPageEntry, ...] = (
     ScanPageEntry(1, "", "", "Cover", "Republic of Ghana Statistical Service / Ghana Living Standards Survey / Household Questionnaire", "landscape", False, 'Blank booklet cover with handwritten "CLUSTER 03 HOUSEHOLD 07"'),
     ScanPageEntry(2, "", "", "Title", "Title page (near-blank): Ghana Living Standards Survey Household Questionnaire", "landscape"),
