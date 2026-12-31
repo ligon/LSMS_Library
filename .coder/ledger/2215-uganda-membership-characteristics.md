@@ -48,7 +48,7 @@ runtime builder, country config, or cache hash:
 | `ug.GSEC2_FILES`, `ug.PEOPLE_LAST7DAYS_SOURCES` | `lsms_library/countries/Uganda/_/uganda.py:338,6570` | Per-wave Uganda `GSEC2`/`gsec2` filenames and raw `hhid`/`pid`/stated-age column specs | `tests/test_gh2183_uganda_people_last7days.py` | reuse |
 | `format_id` | `lsms_library/transformations.py` | Canonical ID normalization for joining raw `GSEC2` onto `household_roster` | widely tested | reuse |
 | `get_dataframe`, `countries_root` | `lsms_library/local_tools.py`, `lsms_library/paths.py` | Sanctioned L1/config IO (`STANDING.md §4`) | widely tested | reuse |
-| `_household_membership_characteristics_audit` | `lsms_library/_household_membership_characteristics_audit.py` | Unimported read-only diagnostic helpers: counterfactual membership/age-unknown prototype, 8-wave Uganda census, source-free corpus schema inventory | `tests/test_gh2215_uganda_membership_characteristics.py` | new (pure diagnostic module; unimported by runtime builders so zero cache hashes move) |
+| `_household_membership_characteristics_audit` | `lsms_library/_household_membership_characteristics_audit.py` | Unimported read-only diagnostic helpers: counterfactual membership/age-unknown prototype, 8-wave Uganda census, source-free corpus schema inventory | `tests/test_gh2215_uganda_membership_characteristics.py` | new (pure diagnostic module; unimported by runtime builders so no build closure folds it in) |
 
 ## §3 Definitions & conventions in force
 
@@ -103,14 +103,19 @@ runtime builder, country config, or cache hash:
 
 ## §4 Invariants & assumptions
 
-- **Zero cache-hash movement**: No existing `lsms_library/` builder, country
-  config, `data_scheme.yml`, `data_info.yml`, or `CONTENTS.org` is modified;
-  `lsms_library/_household_membership_characteristics_audit.py` is unimported
-  by all production modules and absent from all `_BUILD_TRANSFORMS` closures.
-- **Exact baseline parity**: Across all 8 Uganda waves, the diagnostic's
-  replicated residence + non-null `Age`/`Sex` filter matches
-  `Country('Uganda').household_characteristics()` to the exact household count
-  (`24,364` total) and person count (`134,193` total).
+- **No build path reaches the module** (static): no existing `lsms_library/`
+  builder, country config, `data_scheme.yml`, `data_info.yml`, or
+  `CONTENTS.org` is modified; the audit module is unimported by all production
+  modules and absent from all `_BUILD_TRANSFORMS` closures. The hash test
+  repeats one tree's hashes; it compares no two revisions.
+- **Baseline parity**: in all 8 Uganda waves the diagnostic's replicated
+  residence + non-null `Age`/`Sex` filter gives every household the size
+  `Country('Uganda').household_characteristics()` serves (`24,364` households,
+  `134,193` persons). Until 2026-12-31 only the two totals were compared.
+- **Status rows add up** (corrected 2026-12-31). A missing `h2q7` used to be
+  lost: pandas turned the `None` key into NaN, which matches nothing. It is now
+  one group (`2,959` rows in `2018-19`), and the audit raises unless the status
+  rows sum to the wave.
 - **Headline empirical findings (Uganda all 8 waves)**:
   1. **GH `#2215`'s unmeasured leak is large and concentrated in `2010-11` and
      `2011-12`**: Across `2009-10`..`2019-20`, **`2,139`** `Left permanently`
@@ -120,18 +125,21 @@ runtime builder, country config, or cache hash:
      `168` + `157`), `Usual member left >6 months ago` (`142`: `3` + `73` +
      `66`), and `Deceased` (`68` in `2010-11`), **`2,674` explicit non-members**
      are currently counted in Uganda's served `household_characteristics()`!
-     (`2010-11` mean `HSize` is inflated by **+0.60** persons, `6.27 -> 5.67`;
-     `2011-12` by **+0.37** persons, `6.05 -> 5.67`.)
+     (Mean `HSize` under the strict rule against today's: `6.27 -> 5.67` in
+     `2010-11`, `6.05 -> 5.67` in `2011-12`. This is a difference between two
+     rules: the strict rule also counts unknown ages and changes which
+     households are in the mean.) "Pass `MonthsSpent > 0`" here and below
+     includes the infant exception (`Age < 1` with zero months).
   2. **Reconciliation of `2011-12` `1,439` and `1,297` -> `1,256`**:
      - `Left permanently` (`4,359` rows) has `1,532` raw `h2q8` non-null; minus
        U14's `93` age-99-no-year rows = **`1,439`** (exact `#2215` figure).
-       `age_handler` also reconstructs served `Age` from DOB (`h2q9a-c`) on
-       `136` blank-`h2q8` `Left permanently` rows, yielding `1,575` with served
-       `Age` — of which **`836`** pass `MonthsSpent > 0` and enter
+       Another `136` have a blank `h2q8` and a served `Age` (`age_handler` can
+       use the date of birth, `h2q9a-c`; this audit does not test the origin),
+       yielding `1,575` with served `Age` — of which **`836`** pass `MonthsSpent > 0` and enter
        `household_characteristics()` today!
      - Raw `h2q8` blank with `h2q5 > 0` is **`1,297`** (`1,165` Left permanently,
        `81` Guest, `49` Left 6 months ago, `1` Present, `1` NA); minus `76` rows
-       where `age_handler`/`infant_age` filled served `Age` + `35` U14 age-99
+       whose served `Age` is present + `35` U14 age-99
        rows = **`1,256`** (exact `unknown_age_members` count today).
   3. **Genuinely age-unknown current members are tiny**: Across all 8 Uganda
      waves combined, only **`19`** current members (`h2q7` in `1..4`) passing
@@ -139,11 +147,14 @@ runtime builder, country config, or cache hash:
      `2011-12`: `2`, `2013-14`: `4`, all other waves: `0`).
   4. **`2018-19` `h2q7 == NA` deceased trap**: All `39` rows coded
      `h2q6 == 10` (`Members that left - Deceased`) in `2018-19` have `h2q7 == NA`,
-     and `13` of them have `h2q5 > 0`. An exclusion list `{5, 6, 7, 10}` without
+     and `13` of them have `h2q5 > 0` (the audit reads `h2q6` for this since
+     2026-12-31; before, it only saw the 13 move). They are the only people of
+     that wave with no `h2q7` and positive months. An exclusion list `{5, 6, 7, 10}` without
      requiring `h2q7 in {1..4}` (or checking `h2q6 == 10`) would admit those 13
      deceased people into `HSize` once blank-age members are counted.
   5. **Corpus-wide schema inventory (38 countries with `data_scheme.yml`; 37
-     declaring `household_roster`, 118 declared waves, 27 undeclared waves;
+     registering `household_roster`, of which 36 supply the 118 declared waves
+     (Nepal's data are pending), 27 undeclared waves;
      `Panama` declares no roster)**:
      - `Departed` served: **2 waves / 2 countries** (`Burkina_Faso 2021-22`,
        `Guinea-Bissau 2021-22`), both alongside `MonthsSpent` (with `MonthsSpent`
@@ -153,7 +164,8 @@ runtime builder, country config, or cache hash:
      - `MonthsAway`: **40 waves / 11 countries**.
      - `WeeksAway`: **3 waves / 2 countries** (`Cambodia 2019-20`, `Ethiopia
        2018-19`, `2021-22`).
-     - `Count-everyone` (neither residence duration nor `Departed`): **41 waves
+     - `Count-everyone` (no duration column and no `Departed` detected in config
+       or scripts; says nothing about the questionnaire): **41 waves
        / 12 countries** (`Armenia`, `Azerbaijan`, `CotedIvoire` 1985–89,
        `EthiopiaRHS`, `GhanaAHIES`, `Guatemala`, `Guyana`, `Kosovo`, `Mali
        2021-22`, `Nigeria` all 10 waves, `South Africa`, `Timor-Leste`).
@@ -165,9 +177,9 @@ runtime builder, country config, or cache hash:
 | quantity | decision (reuse / extend / new) | reason |
 |----------|--------------------------------|--------|
 | Per-wave Uganda `GSEC2` files & raw ID/age columns | reuse `ug.GSEC2_FILES`, `ug.PEOPLE_LAST7DAYS_SOURCES` | Single source of truth in `Uganda/_/uganda.py` |
-| Baseline `household_characteristics` & residence filter | reuse `Country('Uganda').household_characteristics()`, `roster_to_characteristics` | Verified 100% parity against served output |
+| Baseline `household_characteristics` & residence filter | reuse `Country('Uganda').household_characteristics()`, `roster_to_characteristics` | Household sizes match the served table in all 8 waves |
 | Sanctioned L1 & config IO | reuse `get_dataframe`, `countries_root`, `Wave.sources.uses()` | `STANDING.md §4` invariant |
-| Pre-ruling diagnostic census + counterfactual prototype + static corpus scanner | new (`lsms_library/_household_membership_characteristics_audit.py`) | Pure read-only audit module unimported by any builder; zero hash movement |
+| Pre-ruling diagnostic census + counterfactual prototype + static corpus scanner | new (`lsms_library/_household_membership_characteristics_audit.py`) | Read-only audit module unimported by any builder |
 
 ## §6 Open questions for the human (ruling inputs for GH #2215)
 
@@ -212,11 +224,9 @@ runtime builder, country config, or cache hash:
 - `lsms_library/_household_membership_characteristics_audit.py` — `OK (anchored on §2, §4, §5)`:
   Pure read-only diagnostic module using only sanctioned IO (`Country`,
   `get_dataframe`, `countries_root`, `Wave.sources.uses()`), unimported by any
-  runtime builder and absent from all `_BUILD_TRANSFORMS` closures (`0` cache
-  hashes moved).
+  runtime builder and absent from all `_BUILD_TRANSFORMS` closures.
 - `tests/test_gh2215_uganda_membership_characteristics.py` — `OK (anchored on §3, §4)`:
   Offline synthetic counterfactual tests, source-free 38-country static schema
-  inventory test, AST / `_BUILD_TRANSFORMS` closure / deterministic 64-hex hash
-  proof, and `@pytest.mark.requires_s3` held-data 8-wave Uganda census pins
+  inventory test, static reachability checks, and `@pytest.mark.requires_s3` held-data 8-wave Uganda census pins
   (zero hardcoded 64-hex hashes, zero undeclared runtime skips, zero real
   household IDs).

@@ -14,18 +14,19 @@ analogous boolean/status constructions in `labor` and sibling tables, are built
 and whether they are registered in `derivations.yml`. Produce:
 
 1. An unimported, read-only diagnostic module
-   `lsms_library/_disjunction_derivation_audit.py` (zero `_BUILD_TRANSFORMS`
-   closure coupling; zero cache hashes moved).
-2. Complete static & AST 38-country census of `people_last7days` (14 countries)
-   and `labor` (9 countries), flagging every lossy 2-valued `fillna(False)` OR
-   or NA-to-False coercion.
+   `lsms_library/_disjunction_derivation_audit.py` that no library
+   module imports.
+2. A manual inventory of `people_last7days` (14 countries) and `labor` (9
+   countries), read at `76e7d1a32`. The tests check that it lists every country
+   that declares either table, and six of its constructions against the live
+   source by AST. The remaining entries are a reading, and the tests cannot tell
+   when one goes stale.
 3. Held-data empirical sizing on `Uganda` (all 8 waves `2005-06`..`2019-20`) and
    `Togo` (`2018`, `2021-22`).
 4. Quantitative cache-cost, schema, sparsity, and `derivation_inputs()`
    comparison of **Option 1** (register derivation keys) vs **Option 2**
    (explicit doctrinal exemption paired with strict 3-valued Kleene OR).
-5. Offline synthetic + AST + zero-hash-coupling tests and held-data regression
-   pins in `tests/test_gh2280_disjunction_derivations_census.py`.
+5. Offline tests on invented rows, static checks and counts from held data in `tests/test_gh2280_disjunction_derivations_census.py`.
 
 ## §2 Existing machinery & prior art
 
@@ -49,8 +50,10 @@ and whether they are registered in `derivations.yml`. Produce:
   `Malawi::people_last7days::partial-sum-hours` for `[farm_hrs, SB_hrs,
   wage_hrs]` only; uses explicit 3-valued Kleene OR for `wage_work`
   (`hh_e11` OR `hh_e10`), but derives modern-wave `farm_work` (`hh_e07a/b/c`)
-  and `SOB_work` (`hh_e08/09`) through `_dummy_from_hours(_sum_cols(...))` —
-  which silently evaluates `0 + NA -> 0 -> False` (lossy 2-valued OR!).
+  and `SOB_work` (`hh_e08/09`) through `_dummy_from_hours(_sum_cols(...))`,
+  so `(0, NA)` gives `False` where a Kleene OR gives `<NA>`. Malawi documents
+  this: `CONTENTS.org` says each activity sums "the answered activities only" and
+  "A skipped question permits a partial sum".
 - `lsms_library/countries/Nigeria/_/nigeria.py` (`_either01`,
   `people_last7days_from_s3q`, `people_last7days_from_s4aq`): uses 3-valued
   Kleene OR `_either01` for W5 `farm_work` (`s4aq10 | s4aq11`) and `SOB_work`
@@ -99,10 +102,11 @@ and whether they are registered in `derivations.yml`. Produce:
      to `False` where `working_age == 0`).
    - `Malawi` (5 waves `2010-11`..`2024-25`): `wage_work` (`hh_e11 | hh_e10`,
      Kleene 3-valued across all 5 waves), AND modern-wave (`2016-17`, `2019-20`,
-     `2024-25`) **`farm_work` (`hh_e07a | hh_e07b | hh_e07c`) and `SOB_work`
-     (`hh_e08 | hh_e09`) — LOSSY 2-VALUED `fillna(0)` BUG** via
-     `_dummy_from_hours(_sum_cols(...))`, collapsing `(0, NA) -> False` instead
-     of `<NA>`!
+     `2024-25`) `farm_work` (`hh_e07a | hh_e07b | hh_e07c`) and `SOB_work`
+     (`hh_e08 | hh_e09`) through `_dummy_from_hours(_sum_cols(...))`, where
+     `(0, NA)` gives `False`. That follows Malawi's documented partial-sum rule.
+     Whether the flags should instead be `<NA>` needs a ruling; this ledger does
+     not call it a defect.
 3. **`working_age` in `people_last7days`**: **11 of 14** countries compute
    `working_age` from an age-threshold comparison (`>= 6` in Benin,
    Burkina_Faso, CotedIvoire, Guinea-Bissau, Mali, Niger, Senegal, Togo;
@@ -139,15 +143,25 @@ and whether they are registered in `derivations.yml`. Produce:
    other>0`, whereas `Ethiopia/_/ethiopia_employee_pay.py` applies the exact
    same 4-way disjunction unregistered.
 
-## §5 Policy recommendation (Option 1 vs Option 2)
+## §5 Proposal, for a ruling (Option 1 vs Option 2)
 
-Recommend **Option 2** (explicit doctrinal exemption in `derivations.py` /
+The cost figures behind this are projections. They assume the registered function
+would live in the country module, which every table of that country hashes; nothing
+was registered and no hash was compared. The key would sit on 83,045 of Uganda's
+99,578 served rows (83.4%), counting rows where the disjunction has a value.
+
+Rulings and notes already in force, which this proposal does not reopen:
+Uganda `CONTENTS.org` ("True if either question is Yes, False only if both are
+No"), Nigeria's Kleene OR (GH #2188), and Niger's `working_age` cutoff (GH #1927,
+which "must never be called Section 4A eligibility").
+
+Proposed: **Option 2** (explicit doctrinal exemption in `derivations.py` /
 `data_info.yml` for strict 3-valued Kleene boolean combinations of symmetric
 sub-questions measuring one canonical concept and for documented deterministic
 age-threshold eligibility indicators), paired with:
 1. Enforcing strict 3-valued Kleene OR (`False | NA -> NA`) across the corpus
-   (fixing Malawi's modern `farm_work`/`SOB_work` `_sum_cols` bug in a targeted
-   follow-up PR).
+   (Malawi's modern `farm_work`/`SOB_work` would change; that reverses a
+   documented choice).
 2. Documenting every country's `working_age` cutoff vs questionnaire floor
    (including EHCVM's `>= 6` vs floor `5`, and fixing NA-to-False coercions).
 3. Reserving `Derivation` registration for **heterogeneous-evidence inferences
@@ -155,8 +169,8 @@ age-threshold eligibility indicators), paired with:
    `Ethiopia` twin, `Malawi::people_last7days::partial-sum-hours`, gate-zeros,
    unit conversions) so `Derivation` remains sparse and high-signal.
 
-## §6 Reuse & cache-invariance proof
+## §6 Reach
 
-- Zero runtime/framework/country files modified; `lsms_library/_disjunction_derivation_audit.py`
-  is unimported by any builder (`0` `_BUILD_TRANSFORMS` closure references;
-  `0` cache hashes moved across all 38 countries).
+- No runtime, framework or country file changes. No library module imports
+  `lsms_library/_disjunction_derivation_audit.py`, and no `_BUILD_TRANSFORMS`
+  closure names it. No before/after hash comparison was made.

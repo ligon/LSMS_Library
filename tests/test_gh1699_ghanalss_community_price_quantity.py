@@ -6,11 +6,8 @@ Covers:
    hierarchical geographic fallback (``v`` -> ``Region``/``strata`` -> ``t``),
    ``Derivation`` key stamping, and preserving ``food_acquired`` / ``food_prices``
    untouched (GH #1132 invariant).
-2. Zero cache-hash coupling proof (AST scan, ``_BUILD_TRANSFORMS`` closure check,
-   and deterministic 64-hex ``Country._table_cache_hash`` / ``Wave._input_hash``
-   invariance without hardcoding hash strings).
-3. ``@pytest.mark.requires_s3`` held-data pins on ``Country('GhanaLSS')``
-   (aggregate counts and accuracy metrics only; zero household identifiers).
+2. Static checks that no library module or build closure reaches the audit.
+3. ``@pytest.mark.requires_s3`` counts from ``Country('GhanaLSS')``.
 """
 from __future__ import annotations
 
@@ -30,22 +27,6 @@ from lsms_library import transformations as tr
 # ---------------------------------------------------------------------------
 # Offline synthetic unit tests
 # ---------------------------------------------------------------------------
-
-
-SYNTHETIC_CLUSTER_IDS = frozenset(
-    {
-        "syn_v_01",
-        "syn_v_02",
-        "syn_v_03",
-        "syn_v_04",
-        "syn_v_71",
-        "syn_v_72",
-        "syn_v_73",
-        "syn_v_11",
-        "syn_v_41",
-    }
-)
-SYNTHETIC_HOUSEHOLD_IDS = frozenset({"syn_hh_01", "syn_hh_02", "syn_hh_03", "syn_hh_04"})
 
 
 def _synthetic_cluster_geo() -> pd.DataFrame:
@@ -142,6 +123,44 @@ class TestObsReductionAndLadder:
         assert sum10["rung_counts"].get("Region", 0) == 0
         assert sum10["rung_counts"]["wave"] == 3
         assert out10["imputation_rung"].iloc[0] == "wave"
+
+
+class TestRowsAndKeys:
+    def test_repeated_row_labels_do_not_mix_rows(self):
+        cp = pd.DataFrame([
+            {"t": "1991-92", "v": "syn_v_01", "j": "Maize", "u": "Kg", "obs": 1, "Price": 100.0, "NumberOfUnits": 1.0},
+        ])
+        rows = [
+            {"t": "1991-92", "v": "syn_v_01", "j": "Maize", "u": "Value", "Quantity": 500.0, "Expenditure": 500.0},
+            {"t": "1991-92", "v": "syn_v_01", "j": "Yam", "u": "Kg", "Quantity": 7.0, "Expenditure": 70.0},
+        ]
+        out, _ = audit.impute_value_quantities(
+            pd.DataFrame(rows, index=[0, 0]), cp, _synthetic_cluster_geo()
+        )
+        assert out["Quantity"].tolist() == [5.0, 7.0]
+        assert out["imputation_rung"].isna().tolist() == [False, True]
+
+    def test_a_cluster_in_two_regions_is_refused(self):
+        geo = _synthetic_cluster_geo()
+        other = geo.iloc[[0]].assign(Region="Volta")
+        cp = pd.DataFrame([
+            {"t": "1991-92", "v": "syn_v_01", "j": "Maize", "u": "Kg", "obs": 1, "Price": 100.0, "NumberOfUnits": 1.0},
+        ])
+        with pytest.raises(ValueError, match="more than one Region"):
+            audit.build_community_price_ladder(cp, pd.concat([geo, other]))
+
+    def test_factors_in_another_order_are_refused(self):
+        fa = pd.DataFrame({
+            "t": "2016-17", "v": "syn_v_71", "j": ["Maize", "Rice"], "u": "Kg", "s": "purchased",
+            "Quantity": [1.0, 2.0], "Expenditure": [4.0, 9.0],
+        })
+        factors = pd.DataFrame({"kg_per_unit": [1.0, 1.0]}, index=[1, 0])
+        cp = pd.DataFrame([
+            {"t": "2016-17", "v": "syn_v_71", "j": "Maize", "u": "Kg", "obs": 1, "Price": 4.0, "NumberOfUnits": 1.0},
+        ])
+        geo = pd.DataFrame({"t": ["2016-17"], "v": ["syn_v_71"], "Region": ["Volta"]})
+        with pytest.raises(ValueError, match="same order"):
+            audit.validate_holdout_quantified_waves(fa, cp, geo, kg_factors_df=factors)
 
 
 class TestMultiUnitAndGH826Screen:
@@ -263,11 +282,11 @@ class TestDerivationAndGH1132Preservation:
 
 
 # ---------------------------------------------------------------------------
-# Zero cache-hash coupling proof (AST + _BUILD_TRANSFORMS closure + 64-hex)
+# Static reachability
 # ---------------------------------------------------------------------------
 
 
-class TestZeroCacheHashCoupling:
+class TestStaticReach:
     def test_audit_module_unimported_and_outside_all_build_transform_closures(self):
         pkg_root = Path(audit.__file__).resolve().parent
         target = "_ghanalss_community_price_imputation_audit"
@@ -315,7 +334,7 @@ class TestZeroCacheHashCoupling:
 
 
 # ---------------------------------------------------------------------------
-# Held-data L1 verification tests (aggregate counts only; zero household IDs)
+# Held data
 # ---------------------------------------------------------------------------
 
 
@@ -371,11 +390,15 @@ class TestGH1699HeldGhanaLSSAudit:
         assert census.loc["2016-17", "value_exp_ambig_nonkg_pct"] == pytest.approx(73.1202, abs=0.05)
 
     def test_glss123_and_later_ladder_match_rates_and_strata_vs_region(self, held_ghanalss_audit):
-        _, res = held_ghanalss_audit
+        c, res = held_ghanalss_audit
         census = res["census"]
 
-        # Exact metric-kg matched row counts at v / Region / wave for GLSS1-3
-        assert int(census.loc["1987-88", "rung_v_rows"]) == 24706
+        # Three 1987-88 Value rows have no positive Expenditure, so no price can reach them.
+        gap = census["value_rows"] - census["value_eligible_rows"]
+        assert gap[gap > 0].to_dict() == {"1987-88": 3}
+
+        # Rows a metric price reaches at v / Region / wave for GLSS1-3
+        assert int(census.loc["1987-88", "rung_v_rows"]) == 24704
         assert int(census.loc["1987-88", "rung_region_rows"]) == 4420
         assert int(census.loc["1987-88", "rung_wave_rows"]) == 152
 
@@ -394,10 +417,11 @@ class TestGH1699HeldGhanaLSSAudit:
         assert census.loc["1998-99", "value_exp_metric_kg_pct"] == pytest.approx(73.81, abs=0.05)
         assert census.loc["2012-13", "value_exp_metric_kg_pct"] == pytest.approx(85.75, abs=0.05)
 
-        # GLSS1/2 sample().strata is NULL -> 0% hits strata rung (all fall to wave)
-        assert census.loc["1987-88", "strata_rung_strata_exp_pct"] == 0.0
-        assert census.loc["1988-89", "strata_rung_strata_exp_pct"] == 0.0
-        assert census.loc["1988-89", "strata_rung_wave_exp_pct"] == pytest.approx(16.90, abs=0.05)
+        # The strata rung is reached in a wave if and only if sample() has strata there.
+        strata = c.sample()["strata"]
+        for wave in ("1987-88", "1988-89", "1991-92", "1998-99", "2012-13"):
+            has_strata = bool(strata.xs(wave, level="t").notna().any())
+            assert (census.loc[wave, "strata_rung_strata_exp_pct"] > 0) == has_strata, wave
 
         # threshold=10 (median_price_valuation default) collapses v-rung below 1% in every wave
         for wave in ("1987-88", "1988-89", "1991-92", "1998-99", "2012-13", "2016-17"):
@@ -453,20 +477,9 @@ class TestGH1699HeldGhanaLSSAudit:
         assert p16_un["p90"] > p16["p90"] + 0.8
         assert pr16_un["p90"] > 8.0
 
-    def test_gh1132_food_prices_empty_in_glss123_untouched(self, held_ghanalss_audit):
+    def test_gh1132_food_prices_empty_in_glss12(self, held_ghanalss_audit):
         c, _ = held_ghanalss_audit
         fp = c.food_prices()
         present_waves = set(fp.index.get_level_values("t").unique())
-        assert present_waves.isdisjoint({"1987-88", "1988-89", "1991-92"})
-        assert present_waves == {"1998-99", "2005-06", "2012-13", "2016-17"}
-
-    def test_synthetic_ids_disjoint_from_held_sample_and_community_prices(self, held_ghanalss_audit):
-        c, _ = held_ghanalss_audit
-        smp = c.sample()
-        cp = c.community_prices()
-        real_i = {str(x) for x in smp.index.get_level_values("i").unique()}
-        real_v = {str(x) for x in smp["v"].dropna().unique()} | {
-            str(x) for x in cp.index.get_level_values("v").unique()
-        }
-        assert SYNTHETIC_HOUSEHOLD_IDS.isdisjoint(real_i)
-        assert SYNTHETIC_CLUSTER_IDS.isdisjoint(real_v)
+        # Closed as correctly-empty.  1991-92 is pending (#1130), so nothing is said of it.
+        assert present_waves.isdisjoint({"1987-88", "1988-89"})

@@ -1,4 +1,4 @@
-"""GH #1531: Pre-ruling GPS plot-area scale, export-field (s16aq47 vs s16aq47a),
+"""GH #1531: GPS plot-area scale, export-field (s16aq47 vs s16aq47a),
 and farm_size / yield_kg policy audit in Guinea-Bissau, Benin, and Togo.
 
 Two tiers:
@@ -7,16 +7,13 @@ Two tiers:
      farmer-unit breakdown.
    - ``log10(GPS / farmer_ha)`` bimodal (``0`` vs ``+4``) mode detection,
      unmeasured ``flag == 2`` pre-fill detection, anonymized cluster purity,
-     and latitude-locked geographic-band artifact check.
+     and value bands against latitude.
    - Baseline vs Policy 1 vs Policy 2 ``MeasuredArea``, ``Area``, ``farm_size``,
      Site Q, and ``#1460`` ``yield_kg`` counterfactual accounting.
-   - Zero runtime-import AST scan, ``_BUILD_TRANSFORMS`` closure check, and
-     deterministic 64-hex ``Country._table_cache_hash`` / ``Wave._input_hash``
-     stability check (zero cache hashes moved, no hardcoded digests).
+   - Static checks that no library module or build closure reaches the audit.
 2. Held-data verification tests (``@pytest.mark.requires_s3``):
-   - Aggregate-only verification across all six EHCVM waves of
-     ``Guinea-Bissau``, ``Benin``, and ``Togo`` (loaded once via
-     ``@lru_cache``; zero real household, cluster, or enumerator IDs).
+   - Counts across all six EHCVM waves of
+     ``Guinea-Bissau``, ``Benin``, and ``Togo`` (loaded once via ``@lru_cache``).
 """
 from __future__ import annotations
 
@@ -31,6 +28,7 @@ import pytest
 import lsms_library as ll
 from lsms_library import _build_registry
 from lsms_library import _ehcvm_gps_area_nonisa_audit as audit
+from lsms_library.paths import countries_root
 
 
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -101,7 +99,7 @@ class TestGH1531GnbQ47VsQ47aSynthetic:
         assert rec["n_both_zero"] == 0
         assert rec["n_both_pos"] == 4
         assert rec["n_exact_q47_eq_q47a"] == 1
-        assert rec["n_exact_q47_eq_q47a_div_10000"] == 1
+        assert rec["n_within_1pct_q47_eq_q47a_div_10000"] == 1
         assert rec["q47_magnitude_bands"]["q47_1000_to_35000"] == 1
         assert rec["q47_magnitude_bands"]["q47_50000_to_70000"] == 1
 
@@ -111,6 +109,15 @@ class TestGH1531GnbQ47VsQ47aSynthetic:
         assert res["q47_only_vague_2"]["n_pos"] == 2
         assert res["q47_only_vague_2"]["log10_ratio_bins"]["ha_band_neg1_to_1"] == 1
         assert res["q47_only_vague_2"]["by_farmer_unit"]["square_meters"]["n_exact_eq_est_raw"] == 1
+
+    def test_magnitude_bands_hold_every_dual_row_once(self):
+        q47 = [-1.0, 0.0, 5.0, 10.0, 1000.0, 35_000.0, 41_000.0, 50_000.0, 70_000.0, 90_000.0]
+        raw = pd.DataFrame({
+            "s16aq45": 1, "s16aq47": q47, "s16aq47a": 300.0, "s16aq09a": 1.0, "s16aq09b": 1,
+        })
+        rec = audit.audit_gnb_q47_vs_q47a(raw)["dual_reconciliation"]
+        assert sum(rec["q47_magnitude_bands"].values()) == rec["n_dual"] == len(q47)
+        assert rec["q47_magnitude_bands"]["q47_35000_to_50000"] == 1
 
     def test_missing_columns_raise(self):
         with pytest.raises(ValueError, match="missing required columns"):
@@ -137,7 +144,7 @@ class TestGH1531WaveScaleAndModesSynthetic:
         rows.append((2, 99999101, 9, 1, 1, 2.0, 2.0, 2.0, 1, "North", 11.2, -15.8))
         # Placeholder row (missing s16aq02/s16aq03)
         rows.append((1, 99999101, 10, np.nan, np.nan, np.nan, np.nan, np.nan, np.nan, "North", 11.2, -15.8))
-        # Geographic-band latitude-locked cluster in [20k, 30k]
+        # Two tight clusters in [20k, 30k], the northern one higher
         for grp_id, lat_val, val_base in [(99999401, 11.2, 25000.0), (99999402, 12.4, 27600.0)]:
             for p in range(1, 4):
                 rows.append((2, grp_id, p, 1, 1, 1.0, val_base + 50.0 * p, 1.0, 1, "West", lat_val, -16.0))
@@ -190,14 +197,9 @@ class TestGH1531WaveScaleAndModesSynthetic:
         assert geo["within_cluster_median_cv"] < 0.01
         assert geo["corr_latitude"] > 0.95
 
-        # Privacy check: raw cluster/household identifiers never appear in serialized summary
-        dumped = str(res)
-        for token in ("99999101", "99999202", "99999303", "99999401", "99999402"):
-            assert token not in dumped
-
 
 class TestGH1531PolicyCounterfactualsSynthetic:
-    def test_policies_and_downstream_farm_size_site_q_yield_accounting(self):
+    def test_policies_and_downstream_farm_size_site_q_yield_accounting(self, monkeypatch):
         # 5 synthetic plots across 3 households in one wave
         src = pd.DataFrame(
             [
@@ -259,11 +261,29 @@ class TestGH1531PolicyCounterfactualsSynthetic:
         cp = pd.DataFrame({"Quantity": [1000.0, 1500.0, 40.0, 2000.0, 500.0]}, index=cp_idx)
         cp.attrs["country"] = "Togo"
 
+        monkeypatch.setattr(audit.tr, "_YIELD_LAND_ROUTE_HELD", frozenset({"Togo"}))
         summary = audit.summarize_policy_impacts(pf_base, cp, pols, country="Togo")
+        assert summary["key_coverage"]["baseline"] == {
+            "served_not_in_source": 0, "source_not_in_served": 0,
+        }
+
+        # A served Area that no longer follows the historical rule changes only the parity.
+        ruled = pf_base.assign(Area=pols["policy_2"]["Area"].to_numpy())
+        after = audit.summarize_policy_impacts(ruled, cp, pols, country="Togo")
+        assert after["baseline_parity"]["na_pattern_exact"] is False
+        assert after["policies"] == summary["policies"]
+
+        # A source row the served table lacks is counted, not hidden by the reindex.
+        short = audit.summarize_policy_impacts(pf_base.iloc[1:], cp, pols, country="Togo")
+        assert short["key_coverage"]["baseline"]["source_not_in_served"] == 1
+
+        assert audit.policy_1_by_gps_band(src_idx, pols["policy_1"])["gt_100_le_500"] == {
+            "q47_m2_corroborated": 1,
+        }
         assert summary["baseline_parity"]["na_pattern_exact"] is True
         assert summary["baseline_parity"]["max_abs_diff"] == pytest.approx(0.0)
-        # Togo is in _YIELD_LAND_ROUTE_HELD -> default on='parcel' returns 0 rows
-        assert summary["default_yield_kg_on_parcel_held"]["rows_returned"] == 0
+        held = summary["default_yield_kg_on_parcel_held"]
+        assert held["rows_returned"] == 0 and held["plot_grain_mismatch_warnings"] == 1
 
         # Baseline yield_kg(on='plot'): only p1 (1000), p3 (40/400=0.1), p4 (2000/700=2.86) join -> 2 rows < 10 kg/ha
         b_y = summary["policies"]["baseline"]["2018"]["yield_kg_literal"]
@@ -278,7 +298,7 @@ class TestGH1531PolicyCounterfactualsSynthetic:
             assert py["n_lt_10"] == 0
 
 
-class TestGH1531ZeroBuildClosureAndZeroHashDrift:
+class TestGH1531StaticReach:
     def test_audit_module_not_imported_by_any_runtime_module(self):
         """AST-verify zero runtime imports of _ehcvm_gps_area_nonisa_audit anywhere under lsms_library/."""
         pkg_root = Path(ll.__file__).resolve().parent
@@ -311,14 +331,12 @@ class TestGH1531ZeroBuildClosureAndZeroHashDrift:
                 "_ehcvm_gps_area_nonisa_audit" in str(p) for p in parts
             ), f"{name} closure unexpectedly references _ehcvm_gps_area_nonisa_audit"
 
-    def test_country_and_wave_cache_hashes_deterministic_64hex_and_unmoved(self):
-        """Verify 64-hex deterministic cache hashes across all three countries (no hardcoded digests)."""
+    def test_country_and_wave_cache_hashes_are_deterministic(self):
         country_waves = {
             "Guinea-Bissau": ["2018-19"],
             "Benin": ["2018-19", "2021-22"],
             "Togo": ["2018", "2021-22"],
         }
-        pkg_root = Path(ll.__file__).resolve().parent
         for cname, waves in country_waves.items():
             c = ll.Country(cname, preload_panel_ids=False)
             ch_1 = c._table_cache_hash("plot_features", waves)
@@ -329,14 +347,13 @@ class TestGH1531ZeroBuildClosureAndZeroHashDrift:
                 assert HEX64_RE.match(wh), f"{cname}/{w} wave hash not 64-hex: {wh!r}"
 
             pf_scripts = tuple(
-                str(pkg_root / "countries" / cname / w / "_" / "plot_features.py")
+                str(countries_root() / cname / w / "_" / "plot_features.py")
                 for w in waves
             )
             fp_fw = _build_registry.framework_imports_fingerprint(pf_scripts)
             fp_tr = _build_registry.build_transforms_fingerprint("plot_features")
             assert fp_fw and fp_tr
 
-            # Re-evaluating after audit import/fingerprint inspection produces identical hashes
             assert c._table_cache_hash("plot_features", waves) == ch_1
             assert {w: c[w]._input_hash("plot_features") for w in waves} == wh_1
 
@@ -348,7 +365,7 @@ class TestGH1531ZeroBuildClosureAndZeroHashDrift:
 @pytest.mark.requires_s3
 @pytest.mark.filterwarnings("ignore")
 class TestGH1531HeldNonIsaGpsAudit:
-    def test_guinea_bissau_2018_19_partition_q47_vs_q47a_and_geo_artifact(self):
+    def test_guinea_bissau_2018_19_partition_q47_vs_q47a_and_value_bands(self):
         full = audit.run_full_nonisa_gps_audit()
         gnb = full["Guinea-Bissau"]
         q = gnb["gnb_2018_19_q47_vs_q47a"]
@@ -365,17 +382,18 @@ class TestGH1531HeldNonIsaGpsAudit:
         assert part["n_dual_farmer_unit_1"] == 442
         assert part["n_dual_farmer_unit_2"] == 749
 
-        # Pin exact dual-present reconciliation: q47 is NOT q47a / 10000!
+        # No dual row has q47 within 1% of q47a / 10000.
         rec = q["dual_reconciliation"]
         assert rec["n_q47_zero_q47a_pos"] == 653
         assert rec["n_q47_pos_q47a_zero"] == 4
         assert rec["n_both_zero"] == 0
         assert rec["n_both_pos"] == 534
         assert rec["n_exact_q47_eq_q47a"] == 33
-        assert rec["n_exact_q47_eq_q47a_div_10000"] == 0
+        assert rec["n_within_1pct_q47_eq_q47a_div_10000"] == 0
         assert rec["ratio_q47_over_q47a_quantiles"]["median"] == pytest.approx(73.76, abs=0.1)
         assert rec["q47_magnitude_bands"]["q47_1000_to_35000"] == 232
         assert rec["q47_magnitude_bands"]["q47_50000_to_70000"] == 231
+        assert sum(rec["q47_magnitude_bands"].values()) == 1_191
 
         # Pin q47_only vague 1 vs vague 2 distributions
         assert q["q47_only_vague_1"]["n_total"] == 659
@@ -387,7 +405,8 @@ class TestGH1531HeldNonIsaGpsAudit:
         assert q["q47_only_vague_2"]["n_pos"] == 2_868
         assert q["q47_only_vague_2"]["log10_ratio_bins"]["m2_band_3_to_5"] == 2_158
 
-        # Pin latitude-locked coordinate artifact in [20k, 30k] & [50k, 70k] vs control (100, 1000]
+        # [20k, 30k] and [50k, 70k] vary little within a cluster and rise with latitude;
+        # (100, 1000] does neither.
         geo18 = gnb["wave_audits"]["2018-19"]["geographic_bands"]
         assert geo18["band_20k_to_30k"]["n"] == 662
         assert geo18["band_20k_to_30k"]["within_cluster_median_cv"] < 0.02
@@ -398,7 +417,7 @@ class TestGH1531HeldNonIsaGpsAudit:
         assert geo18["band_100_to_1000_control"]["within_cluster_median_cv"] > 0.40
         assert abs(geo18["band_100_to_1000_control"]["corr_latitude"]) < 0.05
 
-        # Pin Guinea-Bissau 2021-22 (unwired) extreme GPS contamination & recurring geo bands
+        # Pin Guinea-Bissau 2021-22 (unwired) has the same bands
         w21 = gnb["wave_audits"]["2021-22"]
         assert w21["has_q47a"] is False
         assert w21["counts"]["n_source_rows"] == 10_807
@@ -449,7 +468,7 @@ class TestGH1531HeldNonIsaGpsAudit:
         assert t18["log10_ratio_bins"]["ha_band_neg1_to_1"] == 4_415
         assert t18["log10_ratio_bins"]["m2_band_3_to_5"] == 1_753
 
-        # Togo 2021-22: already clean in hectares, zero >100 ha, flag==2 pre-filled with est_ha
+        # Togo 2021-22: nothing over 100; flag==2 rows repeat the farmer's area
         t21 = full["Togo"]["wave_audits"]["2021-22"]
         assert t21["has_q47a"] is False
         assert t21["counts"]["n_valid_plots"] == 9_182
@@ -467,12 +486,13 @@ class TestGH1531HeldNonIsaGpsAudit:
 
         for cname in audit.COUNTRIES:
             imp = full[cname]["policy_impacts"]
-            assert imp["has_served_measured_area"] is False
-            assert imp["baseline_parity"]["na_pattern_exact"] is True
-            assert imp["baseline_parity"]["max_abs_diff"] == pytest.approx(0.0, abs=1e-12)
-            # All three countries are currently held off yield_kg(on='parcel')
-            assert imp["default_yield_kg_on_parcel_held"]["rows_returned"] == 0
-            assert imp["default_yield_kg_on_parcel_held"]["warnings_count"] >= 1
+            cover = imp["key_coverage"]["baseline"]
+            assert cover["served_not_in_source"] == 0
+            assert cover["source_not_in_served"] <= (4 if cname == "Togo" else 0)
+            if cname in audit.tr._YIELD_LAND_ROUTE_HELD:
+                held = imp["default_yield_kg_on_parcel_held"]
+                assert held["rows_returned"] == 0
+                assert held["plot_grain_mismatch_warnings"] >= 1
 
         # Guinea-Bissau 2018-19 counterfactuals
         gnb_p = full["Guinea-Bissau"]["policy_impacts"]["policies"]
@@ -480,7 +500,6 @@ class TestGH1531HeldNonIsaGpsAudit:
         assert gnb_p["baseline"]["2018-19"]["site_q"]["high_flags"] == 0  # self-masked by p90=497 ha
         assert gnb_p["policy_2"]["2018-19"]["area"]["mean"] < 5.0
         assert gnb_p["policy_2"]["2018-19"]["farm_size"]["n"] == 3_515
-        assert gnb_p["policy_2"]["2018-19"]["yield_kg_literal"]["n"] == 651
         assert gnb_p["policy_2"]["2018-19"]["yield_kg_literal"]["n_lt_10"] < (
             gnb_p["baseline"]["2018-19"]["yield_kg_literal"]["n_lt_10"]
         )
@@ -493,8 +512,6 @@ class TestGH1531HeldNonIsaGpsAudit:
         assert ben_p["policy_2"]["2021-22"]["area"]["mean"] < 2.0
         assert ben_p["policy_2"]["2018-19"]["site_q"]["high_flags"] == 0
         assert ben_p["policy_2"]["2021-22"]["site_q"]["high_flags"] <= 2
-        assert ben_p["policy_2"]["2018-19"]["yield_kg_literal"]["n"] == 5_318
-        assert ben_p["policy_2"]["2021-22"]["yield_kg_literal"]["n"] == 3_961
 
         # Togo 2018 & 2021-22 counterfactuals
         tgo_p = full["Togo"]["policy_impacts"]["policies"]
@@ -506,16 +523,3 @@ class TestGH1531HeldNonIsaGpsAudit:
         # Togo 2021-22 unchanged across all policies
         assert tgo_p["policy_1"]["2021-22"]["n_area_changed_vs_baseline"] == 0
         assert tgo_p["policy_2"]["2021-22"]["n_area_changed_vs_baseline"] == 0
-
-        # Synthetic IDs never collide with real sample() household/cluster IDs
-        syn_tokens = {str(x) for x in TestGH1531WaveScaleAndModesSynthetic.SYNTHETIC_GRAPPES} | {
-            "hh1",
-            "hh2",
-            "hh3",
-        }
-        for cname in ("Guinea-Bissau", "Benin", "Togo"):
-            smp = ll.Country(cname, preload_panel_ids=False).sample()
-            real_ids = {str(x) for x in smp.index.get_level_values("i").unique()} | {
-                str(x) for x in smp["v"].dropna().unique()
-            }
-            assert syn_tokens.isdisjoint(real_ids), f"Synthetic ID collision in {cname}"

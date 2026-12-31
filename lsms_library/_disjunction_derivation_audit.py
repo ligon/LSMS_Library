@@ -1,27 +1,29 @@
 """Read-only diagnostic census for GH #2280 (disjunction & age-threshold derivations).
 
-Not imported by any runtime table builder, so adding or updating this module
-moves zero table cache hashes across the corpus.  All held-file reads go
+Not imported by any library module.  All held-file reads go
 through the sanctioned ``lsms_library`` interfaces (``Country``,
 ``get_dataframe``, ``get_formatting_functions``, ``countries_root``).
 
 Covers three diagnostic surfaces:
-- **Part A (Static & AST Corpus Census)**: classifies every served boolean
-  activity flag (``farm_work``, ``SOB_work``, ``wage_work``) and
-  ``working_age`` across every country declaring ``people_last7days`` (14 of 38
-  catalog countries), plus boolean/status disjunctions in ``labor`` (9
-  countries) and sibling tables, verifying each construction via AST inspection
-  of the country/wave scripts and checking registration against
-  ``lsms_library.derivations``.
+- **Part A (manual inventory)**: how each country builds ``farm_work``,
+  ``SOB_work``, ``wage_work`` and ``working_age``, and the status disjunctions of
+  ``labor``, as read from the scripts at 76e7d1a32.  It is typed in here, so it
+  does not follow later edits to the scripts.  Which countries declare the tables
+  and which keys are registered are read live.  Six constructions also have a live
+  AST spot check; the others have none.
 - **Part B (Held-Data Empirical Sizing)**: decomposes ``SOB_work`` (9-cell
   truth table comparing 3-valued Kleene OR against lossy 2-valued
   ``fillna(False)`` OR) and ``working_age`` (eligibility cutoff vs actual
   module responses and roster omissions) on held ``Uganda`` (all 8 waves) and
   ``Togo`` (``2018``, ``2021-22``).
-- **Part C (Policy Option Comparison)**: quantifies row stamping density,
-  ``Derivation`` sparsity impact, ``derivation_inputs()`` contract cost, and L2
-  cache re-warm blast radius for Option 1 (register derivation keys) versus
-  Option 2 (explicit doctrinal exemption + strict 3-valued Kleene OR).
+- **Part C (policy projections)**: rows each option would stamp, and the re-warm
+  it would cost IF every registration function went into the country module.
+
+Reading a missing answer as "no" is not by itself a defect here.  Malawi registers
+its hour sums and documents them ("each summing the answered activities only"), so
+whether its flags should be NA instead is a question for a ruling, as are the other
+proposals below.  Niger's ``working_age`` threshold was ruled in GH #1927; its
+``CONTENTS.org`` says it "must never be called Section 4A eligibility".
 """
 from __future__ import annotations
 
@@ -68,7 +70,7 @@ def kleene_or(*inputs: pd.Series) -> pd.Series:
 def lossy_fillna_or(*inputs: pd.Series) -> pd.Series:
     """Lossy 2-valued OR that treats missing components as False unless all are NA.
 
-    Reproduces the ``_dummy_from_hours(_sum_cols(...))`` pattern (Malawi modern
+    Same truth table as ``_dummy_from_hours(_sum_cols(...))`` (Malawi modern
     ``farm_work`` and ``SOB_work``): ``(False, NA)`` collapses to ``False``
     instead of remaining ``<NA>``.
     """
@@ -235,7 +237,7 @@ def decompose_working_age(
 
 
 # ---------------------------------------------------------------------------
-# Part A: Complete Corpus Static & AST Census
+# Part A: Manual inventory and six AST spot checks
 # ---------------------------------------------------------------------------
 
 #: Canonical taxonomy values for ``ColumnConstruction.mechanism``.
@@ -285,7 +287,7 @@ class ColumnConstruction:
 
 
 @dataclass(frozen=True)
-class AstDefectCheck:
+class AstPatternCheck:
     """AST verification result for a specific code pattern in a country builder."""
 
     country: str
@@ -298,14 +300,14 @@ class AstDefectCheck:
 
 @dataclass(frozen=True)
 class CorpusCensus:
-    """Complete static & AST census across all countries in ``countries_root()``."""
+    """The manual inventory, the live declarations and the six AST spot checks."""
 
     catalog_countries: tuple[str, ...]
     non_catalog_dirs: tuple[str, ...]
     people_last7days_countries: tuple[str, ...]
     labor_countries: tuple[str, ...]
     constructions: tuple[ColumnConstruction, ...]
-    ast_checks: tuple[AstDefectCheck, ...]
+    ast_checks: tuple[AstPatternCheck, ...]
 
     @property
     def lossy_disjunctions(self) -> tuple[ColumnConstruction, ...]:
@@ -336,7 +338,7 @@ class CorpusCensus:
         )
 
     @property
-    def na_to_false_bugs(self) -> tuple[ColumnConstruction, ...]:
+    def na_to_false_constructions(self) -> tuple[ColumnConstruction, ...]:
         return tuple(
             c for c in self.constructions
             if c.kleene_semantics in (
@@ -399,9 +401,9 @@ def _ast_has_subscript_assign_from_call(
     return False
 
 
-def _verify_ast_patterns(croot: Path) -> tuple[AstDefectCheck, ...]:
-    """Run deterministic AST checks on key country builders."""
-    checks: list[AstDefectCheck] = []
+def _verify_ast_patterns(croot: Path) -> tuple[AstPatternCheck, ...]:
+    """Look for six code patterns.  Absent is an answer too: ``detected`` False."""
+    checks: list[AstPatternCheck] = []
 
     # 1. Malawi: _sum_cols fills NA with 0.0 and _people_last7days_block derives
     #    farm_work / SOB_work from _dummy_from_hours(hours[...]) while wage_work
@@ -420,7 +422,7 @@ def _verify_ast_patterns(croot: Path) -> tuple[AstDefectCheck, ...]:
         and _ast_has_subscript_assign_from_call(block_fn, "SOB_work", "_dummy_from_hours")
     )
     checks.append(
-        AstDefectCheck(
+        AstPatternCheck(
             country="Malawi",
             table="people_last7days",
             source_file="Malawi/_/malawi.py",
@@ -445,7 +447,7 @@ def _verify_ast_patterns(croot: Path) -> tuple[AstDefectCheck, ...]:
         and _ast_contains_call(any_yes_fn, "_yes_no")
     )
     checks.append(
-        AstDefectCheck(
+        AstPatternCheck(
             country="Uganda",
             table="people_last7days",
             source_file="Uganda/_/uganda.py",
@@ -474,7 +476,7 @@ def _verify_ast_patterns(croot: Path) -> tuple[AstDefectCheck, ...]:
         and any(isinstance(n, ast.Name) and n.id == "notwa" for n in ast.walk(s4aq_fn))
     )
     checks.append(
-        AstDefectCheck(
+        AstPatternCheck(
             country="Nigeria",
             table="people_last7days",
             source_file="Nigeria/_/nigeria.py",
@@ -497,7 +499,7 @@ def _verify_ast_patterns(croot: Path) -> tuple[AstDefectCheck, ...]:
         and any(isinstance(n, ast.Name) and n.id == "not_wa" for n in ast.walk(tz_fn))
     )
     checks.append(
-        AstDefectCheck(
+        AstPatternCheck(
             country="Tanzania",
             table="people_last7days",
             source_file="Tanzania/_/tanzania.py",
@@ -525,7 +527,7 @@ def _verify_ast_patterns(croot: Path) -> tuple[AstDefectCheck, ...]:
         and isinstance(n11_wa_assign.ops[0], ast.GtE)
     )
     checks.append(
-        AstDefectCheck(
+        AstPatternCheck(
             country="Niger",
             table="people_last7days",
             source_file="Niger/2011-12/_/people_last7days.py",
@@ -556,7 +558,7 @@ def _verify_ast_patterns(croot: Path) -> tuple[AstDefectCheck, ...]:
     eth_labor_reg = _registered_key_for("Ethiopia", "labor", "EmploymentStatus")
     mwi_labor_reg = _registered_key_for("Malawi", "labor", "EmploymentStatus")
     checks.append(
-        AstDefectCheck(
+        AstPatternCheck(
             country="Ethiopia",
             table="labor",
             source_file="Ethiopia/_/ethiopia_employee_pay.py",
@@ -623,7 +625,7 @@ def _ehcvm_p7_constructions(
 
 
 def build_corpus_census() -> CorpusCensus:
-    """Inspect all countries under ``countries_root()`` statically (no L1/S3 reads)."""
+    """Assemble the typed-in inventory beside what the config tree declares today."""
     croot = Path(countries_root())
     cat = tuple(catalog_countries())
     all_dirs = tuple(
@@ -1006,7 +1008,7 @@ def build_corpus_census() -> CorpusCensus:
             registered_key=_registered_key_for("Malawi", "people_last7days", "farm_work"),
             source_file="Malawi/_/malawi.py",
             notes=(
-                "BUG: derived via _dummy_from_hours(_sum_cols(hh_e07a, hh_e07b, hh_e07c)); "
+                "Derived via _dummy_from_hours(_sum_cols(hh_e07a, hh_e07b, hh_e07c)); "
                 "0 + NA -> 0 -> False instead of <NA>. partial-sum-hours covers hours only."
             ),
         ),
@@ -1022,7 +1024,7 @@ def build_corpus_census() -> CorpusCensus:
             registered_key=_registered_key_for("Malawi", "people_last7days", "SOB_work"),
             source_file="Malawi/_/malawi.py",
             notes=(
-                "BUG: derived via _dummy_from_hours(_sum_cols(hh_e08, hh_e09)); "
+                "Derived via _dummy_from_hours(_sum_cols(hh_e08, hh_e09)); "
                 "0 + NA -> 0 -> False instead of <NA>. partial-sum-hours covers hours only."
             ),
         ),
@@ -1540,20 +1542,25 @@ def audit_togo_people_last7days_held(
 
 @dataclass(frozen=True)
 class PolicyOptionMetrics:
-    """Quantitative comparison metrics for one GH #2280 policy option."""
+    """Rows stamped (measured) and re-warm cost (projected) for one policy option.
+
+    ``projected_tables_rewarmed`` counts the tables those countries declare today and
+    assumes the registration function goes into the country module, which is in every
+    table's hash.  ``None`` means not measured.
+    """
 
     option_id: str
     label: str
-    countries_rewarmed: int
-    country_tables_rewarmed: int
+    projected_countries_rewarmed: int
+    projected_tables_rewarmed: int
     uganda_stamped_rows_all_eval: int
     uganda_stamped_share_all_eval: float
-    uganda_stamped_rows_true_only: int
-    uganda_stamped_share_true_only: float
+    uganda_stamped_rows_true_only: int | None
+    uganda_stamped_share_true_only: float | None
     togo_stamped_rows_all_eval: int
     togo_stamped_share_all_eval: float
-    breaks_derivation_sparsity: bool
-    requires_new_derivation_inputs_readers: int
+
+    projected_inputs_readers: int
     summary: str
 
 
@@ -1576,7 +1583,10 @@ def compare_policy_options(
         a.working_age_breakdown.wa_true_total + a.working_age_breakdown.wa_false_total
         for a in ug_list
     )
-    ug_disj_served = sum(a.n_served for a in ug_list if a.sob_is_disjunction)
+    ug_disj_eval = sum(
+        a.sob_breakdown.n_rows - a.sob_breakdown.kleene_na
+        for a in ug_list if a.sob_breakdown is not None
+    )
     ug_disj_true = sum(
         a.sob_breakdown.total_true for a in ug_list if a.sob_breakdown is not None
     )
@@ -1599,61 +1609,59 @@ def compare_policy_options(
     opt_1a = PolicyOptionMetrics(
         option_id="option_1a_full_registration",
         label="Option 1A: Register both boolean disjunctions AND age-threshold working_age",
-        countries_rewarmed=len(union_countries),
-        country_tables_rewarmed=_table_count(union_countries),
-        uganda_stamped_rows_all_eval=ug_served,  # every served row has either working_age or SOB_work
-        uganda_stamped_share_all_eval=(ug_served / ug_served) if ug_served else 0.0,
-        uganda_stamped_rows_true_only=ug_wa_non_na,  # working_age non-NA alone stamps 99.9%
-        uganda_stamped_share_true_only=(ug_wa_non_na / ug_served) if ug_served else 0.0,
+        projected_countries_rewarmed=len(union_countries),
+        projected_tables_rewarmed=_table_count(union_countries),
+        # working_age alone; a row with no age but a SOB_work answer would add to it.
+        uganda_stamped_rows_all_eval=ug_wa_non_na,
+        uganda_stamped_share_all_eval=(ug_wa_non_na / ug_served) if ug_served else 0.0,
+        # Needs the union of the two True masks, which the wave audits do not keep.
+        uganda_stamped_rows_true_only=None,
+        uganda_stamped_share_true_only=None,
         togo_stamped_rows_all_eval=tg_wa_non_na,
         togo_stamped_share_all_eval=(tg_wa_non_na / tg_served) if tg_served else 0.0,
-        breaks_derivation_sparsity=True,
-        requires_new_derivation_inputs_readers=len(union_countries),
+        projected_inputs_readers=len(union_countries),
         summary=(
-            "Stamps ~99.9-100% of people_last7days rows across 12 countries, breaking "
-            "derivations.py's sparsity invariant and forcing 12 country-wide L2 re-warms "
-            "plus duplicate roster-age derivation_inputs() readers."
+            "Stamps nearly every people_last7days row in Uganda and Togo, the two "
+            "countries measured; one re-warm and one inputs reader per country assumed."
         ),
     )
 
     opt_1b = PolicyOptionMetrics(
         option_id="option_1b_disjunctions_only",
         label="Option 1B: Register multi-question boolean disjunctions only (exempt working_age)",
-        countries_rewarmed=len(disj_countries),
-        country_tables_rewarmed=_table_count(disj_countries),
-        uganda_stamped_rows_all_eval=ug_disj_served,
-        uganda_stamped_share_all_eval=(ug_disj_served / ug_served) if ug_served else 0.0,
+        projected_countries_rewarmed=len(disj_countries),
+        projected_tables_rewarmed=_table_count(disj_countries),
+        uganda_stamped_rows_all_eval=ug_disj_eval,
+        uganda_stamped_share_all_eval=(ug_disj_eval / ug_served) if ug_served else 0.0,
         uganda_stamped_rows_true_only=ug_disj_true,
         uganda_stamped_share_true_only=(ug_disj_true / ug_served) if ug_served else 0.0,
         togo_stamped_rows_all_eval=0,
         togo_stamped_share_all_eval=0.0,
-        breaks_derivation_sparsity=True,
-        requires_new_derivation_inputs_readers=len(disj_countries),
+        projected_inputs_readers=len(disj_countries),
         summary=(
-            "Limits scope to 3 countries (Malawi, Nigeria W5, Uganda), but still stamps "
-            "86.5% of Uganda rows unconditionally (or 10.6% if True-only, which hides "
-            "False/NA provenance) while adding 3 country re-warms."
+            "Limits scope to the countries with multi-question disjunctions, and still "
+            "stamps most Uganda rows, or about a tenth if only True is stamped."
         ),
     )
 
     opt_2 = PolicyOptionMetrics(
         option_id="option_2_doctrinal_exemption_plus_kleene",
         label="Option 2: Doctrinal exemption for Kleene sub-question OR & age cutoffs + strict Kleene invariant",
-        countries_rewarmed=0,
-        country_tables_rewarmed=0,
+        projected_countries_rewarmed=0,
+        projected_tables_rewarmed=0,
         uganda_stamped_rows_all_eval=0,
         uganda_stamped_share_all_eval=0.0,
         uganda_stamped_rows_true_only=0,
         uganda_stamped_share_true_only=0.0,
         togo_stamped_rows_all_eval=0,
         togo_stamped_share_all_eval=0.0,
-        breaks_derivation_sparsity=False,
-        requires_new_derivation_inputs_readers=0,
+
+        projected_inputs_readers=0,
         summary=(
             "Exempts strict 3-valued Kleene OR of symmetric sub-questions and documented "
-            "age-threshold flags; preserves Derivation sparsity for numeric/heterogeneous "
-            "derivations; targets targeted bug-fixes only where Kleene/NA semantics fail "
-            "(Malawi modern farm_work/SOB_work _sum_cols bug, Niger/Ethiopia/Tanzania/Nigeria NA->False)."
+            "age-threshold flags. Stamps nothing. Its second half (NA instead of False "
+            "where one part is missing) would change served values in Malawi, Niger, "
+            "Ethiopia, Tanzania and Nigeria, so it needs a ruling and is not free."
         ),
     )
 

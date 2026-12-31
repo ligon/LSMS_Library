@@ -1,36 +1,21 @@
-"""Unimported read-only diagnostic audit for GH #1729 (Guinea-Bissau ``Tonelada`` & ``Litro``).
+"""Read-only audit of GH #1729: Guinea-Bissau's ``Tonelada`` and ``Litro``.
 
-This module is intentionally **unimported** by all runtime builders (``country.py``,
-``transformations.py``, ``ehcvm.py``, ``_build_registry.py``, country modules, and
-wave scripts) so that inspecting ``Guinea-Bissau``'s Portuguese unit mass routes
-moves zero cache hashes and leaves all served tables unchanged.
+No library module imports this file.
 
-Scope (GH #1729):
-- **Part A — ``plot_inputs`` (``2018-19`` & ``2021-22`` ``s16b`` / ``s16a``)**:
-  - Complete ``input x unit`` breakdown across all three unit columns
-    (``u`` / ``s16bq03b``, ``Unit_purchased`` / ``s16bq09b``,
-    ``Unit_received_as_gift`` / ``s16bq07b``) for both waves.
-  - ``#1482`` tonne-dominance adjudication of every ``'Tonelada'`` row using
-    same-wave ``'Quilograma'`` / ``'Litro'`` purchase unit values, same-row
-    cross-side unit checks, and ``s16a`` farmer-estimated cultivated plot area.
-  - Characterization of ``'Litro'`` across seeds, phytosanitary products,
-    organic manure, and inorganic fertilizers (``Urea``, ``Phosphate``,
-    ``NPK``, ``DAP``).
-  - Exact ``transformations.nitrogen_kg`` counterfactuals under
-    ``Tonelada = 1000 kg`` vs ``excluded`` vs ``1 kg`` and ``Litro = 1 kg``
-    (both ``volume_as_mass=True`` and ``volume_as_mass=False``).
-- **Part B — ``food_acquired`` & ``food_quantities`` ``'Litro'`` (``2018-19`` & ``2021-22``)**:
-  - Re-measurement of current conversion behavior across both wired waves
-    (including ``2021-22`` even-integer rounding and ``KEY_ZERO_WITHHELD``).
-  - Complete per-item ``j`` breakdown with current ``kg_per_unit`` and
-    ``KgFactorSource``, single-wave vs pooled price-ratio anchors,
-    ``volume_as_mass=False`` and ``units='iu'`` checks, and exact mass/price
-    deltas under direct ``1.0 kg/L`` vs FAO/INFOODS item-specific physical
-    densities.
+``plot_inputs`` (16B, both waves; 2021-22 is not wired): counts by input and unit, a
+label for each ``Tonelada`` row, the ``Litro`` rows, and ``nitrogen_kg`` under local
+``unit_kg`` factors.  The labels come from thresholds assumed here (a price band, a
+seed rate, a manure rate, a seed quantity of 10 or more) and settle no row.  The
+kilogram price they compare with has no minimum count, and includes the row itself
+when it was bought in kilograms.  Household area covers every crop and only the plots
+with an estimate, so a rate per hectare can be too high.
 
-No real household identifiers (``grappe``, ``menage``, or ``i``) are emitted
-by any public function; row-level diagnostics use 1-based source file positions
-(``record_pos``) only.
+``food_acquired``: how ``Litro`` reaches kilograms today, against a local
+``unit_kg={'litro': 1.0}`` and an assumed density per item.  Today's factors are price
+equivalents, not densities.  Adding ``litro`` to ``KNOWN_METRIC`` and ``_FLUID_UNITS``
+is a different change and was not run.
+
+Rows are named by their 1-based position in the source file (``record_pos``).
 """
 from __future__ import annotations
 
@@ -46,6 +31,7 @@ from . import country as _country_mod
 from . import local_tools
 from . import transformations as T
 from .country import Country
+from .derivations import MULTI_SEP
 from .paths import countries_root
 
 COUNTRY: str = "Guinea-Bissau"
@@ -83,8 +69,8 @@ HARMONIZE_INPUT_2021_PROPOSAL: dict[str, str] = {
     "Fertilizantes Inorgânicos - NPK / Fórmula Única": "NPK",
 }
 
-#: FAO/INFOODS Density Database (v2.0) reference physical densities (kg/L)
-#: for every food item served in ``u == 'Litro'`` across Guinea-Bissau
+#: Assumed densities (kg/L), rounded by product group from the FAO/INFOODS
+#: Density Database (v2.0) and not matched entry by entry, for every food item served in ``u == 'Litro'`` across Guinea-Bissau
 #: 2018-19 and 2021-22.
 FAO_INFOODS_LITRO_DENSITIES: dict[str, float] = {
     # Vegetable oils (~0.92 kg/L)
@@ -123,15 +109,15 @@ FAO_INFOODS_LITRO_DENSITIES: dict[str, float] = {
     "Miel": 1.42,
 }
 
-#: Agronomic ceiling (kg/ha) above which a seed application rate in tonnes is
-#: physically impossible (typical West African rice/cereal seeding rates are
+#: Assumed ceiling (kg/ha) above which a seed rate read in tonnes is labelled
+#: implausible (typical West African rice/cereal seeding rates are
 #: 10–120 kg/ha).
 SEED_RATE_IMPLAUSIBLE_KG_PER_HA: float = 500.0
-#: Agronomic ceiling (kg/ha) above which organic manure/compost application is
+#: Assumed ceiling (kg/ha) above which organic manure/compost application is
 #: flagged as implausibly high (typical smallholder manure rates <= 20 t/ha).
 ORGANIC_RATE_IMPLAUSIBLE_KG_PER_HA: float = 25000.0
-#: Factor band around same-wave kg median purchase unit value that identifies
-#: a nominal ``Tonelada`` purchase as a mis-coded ``Quilograma``.
+#: Assumed band around the same-wave kg median purchase unit value within which
+#: a ``Tonelada`` row is labelled kilogram-like.
 KG_UV_MATCH_BAND: tuple[float, float] = (0.2, 5.0)
 
 
@@ -258,7 +244,8 @@ def same_wave_purchase_unit_values(
 def summarize_hh_plot_area(s16a_num: pd.DataFrame) -> pd.DataFrame:
     """Summarize farmer-estimated cultivated plot area (ha) per ``(grappe, menage)``.
 
-    Uses ``s16aq09a`` converted via ``s16aq09b`` (``1 = Ha``, ``2 = m² / 10000``),
+    Uses ``s16aq09a`` converted via ``s16aq09b`` (``1 = Ha``, ``2 = m² / 10000``;
+    any other code gives no area).  A household with no usable estimate has NA.
     clamping single-parcel estimates outside ``(0, 1000]`` ha to NA (consistent
     with ``guinea_bissau.plot_features_for_wave``). GPS ``s16aq47`` is kept out
     of the sum because GH #1531 documented mixed/unverified units in ``s16aq47``.
@@ -270,13 +257,13 @@ def summarize_hh_plot_area(s16a_num: pd.DataFrame) -> pd.DataFrame:
 
     est_raw = pd.to_numeric(s16a_num["s16aq09a"], errors="coerce")
     est_unit = pd.to_numeric(s16a_num["s16aq09b"], errors="coerce")
-    est_ha = est_raw.where(est_unit != 2, est_raw / 10000.0)
+    est_ha = est_raw.where(est_unit.eq(1)).fillna((est_raw / 10000.0).where(est_unit.eq(2)))
     est_ha = est_ha.where((est_ha > 0.0) & (est_ha <= 1000.0))
 
     has_gps = (
         pd.to_numeric(s16a_num["s16aq45"], errors="coerce").eq(1)
-        & pd.to_numeric(s16a_num.get("s16aq47", np.nan), errors="coerce").notna()
-        if "s16aq45" in s16a_num.columns
+        & pd.to_numeric(s16a_num["s16aq47"], errors="coerce").notna()
+        if {"s16aq45", "s16aq47"} <= set(s16a_num.columns)
         else pd.Series(False, index=s16a_num.index)
     )
 
@@ -297,7 +284,7 @@ def summarize_hh_plot_area(s16a_num: pd.DataFrame) -> pd.DataFrame:
     return work.groupby(["grappe", "menage"], as_index=False).agg(
         n_plots=("est_ha", "size"),
         n_est_plots=("est_ha", "count"),
-        est_ha_sum=("est_ha", "sum"),
+        est_ha_sum=("est_ha", lambda s: s.sum(min_count=1)),
         n_gps_plots=("has_gps", "sum"),
     )
 
@@ -309,13 +296,12 @@ def adjudicate_tonelada_rows(
     *,
     wave: str = "2018-19",
 ) -> pd.DataFrame:
-    """Adjudicate every applied ``s16b`` row carrying ``'Tonelada'`` on any unit column.
+    """Label every applied ``s16b`` row carrying ``'Tonelada'`` on any unit column.
 
-    Emits anonymized row diagnostics keyed by 1-based ``record_pos`` (never
-    ``grappe`` or ``menage``). Compares each row's quantities, cross-side units,
+    Rows are keyed by 1-based ``record_pos``. Compares each row's quantities, cross-side units,
     purchase unit value against same-wave ``'Quilograma'`` / ``'Litro'`` medians,
-    and farmer-estimated cultivated plot area to distinguish genuine metric
-    tonnes from mis-coded kilograms, litres, or sacks.
+    and farmer-estimated plot area.  ``classification`` is a screening label from
+    the thresholds above, not a finding about what the household meant.
     """
     required = {
         "grappe", "menage", "s16bq01", "s16bq02",
@@ -392,7 +378,7 @@ def adjudicate_tonelada_rows(
             else np.nan
         )
 
-        # Classification ladder (evidence-ordered, never guessing silently)
+        # Screening labels, first match wins
         on_use = bool(u_use_ton.iloc[pos0])
         on_pur = bool(u_pur_ton.iloc[pos0])
         on_gft = bool(u_gft_ton.iloc[pos0])
@@ -408,7 +394,7 @@ def adjudicate_tonelada_rows(
             and np.isfinite(ratio_kg)
             and KG_UV_MATCH_BAND[0] <= ratio_kg <= KG_UV_MATCH_BAND[1]
         ):
-            cls = "miscoded_kilogram_purchase_uv"
+            cls = "kilogram_like_purchase_uv"
         elif (
             on_use
             and u_pur == "Quilograma"
@@ -418,7 +404,7 @@ def adjudicate_tonelada_rows(
             and np.isfinite(ratio_kg)
             and KG_UV_MATCH_BAND[0] <= ratio_kg <= KG_UV_MATCH_BAND[1]
         ):
-            cls = "miscoded_kilogram_use_vs_purchase"
+            cls = "kilogram_like_use_vs_purchase"
         elif (
             on_use
             and inp_cls == "phytosanitary"
@@ -427,7 +413,7 @@ def adjudicate_tonelada_rows(
             and np.isfinite(q_pur)
             and np.isclose(q_use, q_pur)
         ):
-            cls = "miscoded_litre_use_vs_purchase"
+            cls = "litre_like_use_vs_purchase"
         elif on_use and inp_cls == "seed":
             if (np.isfinite(kg_per_ha_ton) and kg_per_ha_ton > SEED_RATE_IMPLAUSIBLE_KG_PER_HA) or (
                 np.isfinite(q_use) and q_use >= 10.0
@@ -485,8 +471,8 @@ def audit_litro_plot_inputs(
 ) -> dict[str, Any]:
     """Characterize ``'Litro'`` rows across all three unit columns in ``s16b``.
 
-    Returns counts by agronomic input class, counts by input label, and an
-    anonymized detail table of every inorganic-fertilizer row carrying
+    Returns counts by agronomic input class, counts by input label, and a
+    detail table of every inorganic-fertilizer row carrying
     ``'Litro'`` on any unit column alongside same-wave ``Quilograma`` medians.
     """
     required = {
@@ -657,18 +643,13 @@ def build_raw_2021_plot_inputs_counterfactual(
     *,
     input_map: Mapping[str, str] | None = None,
 ) -> pd.DataFrame:
-    """Build a minimal synthetic-ID ``plot_inputs`` frame from raw 2021-22 ``s16b``.
-
-    Uses anonymized sequential household ids (``syn_hh_<k>``) so no real
-    household identifiers enter the counterfactual ``nitrogen_kg`` frame.
-    """
+    """A minimal ``plot_inputs`` frame from raw 2021-22 ``s16b``, with sequential ids."""
     imap = HARMONIZE_INPUT_2021_PROPOSAL if input_map is None else input_map
     applied = pd.to_numeric(raw_num["s16bq02"], errors="coerce").eq(1).to_numpy(dtype=bool)
     pos = np.flatnonzero(applied)
     rn = raw_num.iloc[pos]
     rl = raw_lbl.iloc[pos]
 
-    # Anonymized household key preserving within-household grouping
     hh_pairs = pd.MultiIndex.from_arrays(
         [pd.to_numeric(rn["grappe"], errors="coerce"), pd.to_numeric(rn["menage"], errors="coerce")]
     )
@@ -713,7 +694,7 @@ def audit_food_litro(
 ) -> dict[str, Any]:
     """Re-measure how ``food_acquired`` / ``food_quantities`` currently convert ``'Litro'``.
 
-    Pure read-only DataFrame audit (does not mutate ``fa`` and emits no household IDs).
+    Pure read-only DataFrame audit (does not mutate ``fa``).
     Measures:
     - Current ``food_kg_factors`` (``volume_as_mass=True`` and ``False``),
       confirming whether ``'Litro'`` hits ``metric`` or falls through to the
@@ -921,16 +902,20 @@ def audit_held_plot_inputs() -> dict[str, Any]:
     )
     served_nkg_cf = nitrogen_kg_counterfactuals(pi_served, base_unit_kg=base_ukg)
 
+    n_reversed = 0
     # Reconstruct pre-#2214 2018-19 plot_inputs (reverting the two reviewed Tonelada lines)
     pi_pre = pi_served.reset_index().copy()
     if "Derivation" in pi_pre.columns:
-        rev_mask = pi_pre["Derivation"].isin(
-            {
-                "::plot_inputs::use-unit-read-as-kilogram",
-                "::plot_inputs::use-tonne-read-as-litre",
-            }
-        ).fillna(False)
+        # A row can carry several keys.
+        reviewed = {
+            "::plot_inputs::use-unit-read-as-kilogram",
+            "::plot_inputs::use-tonne-read-as-litre",
+        }
+        rev_mask = pi_pre["Derivation"].map(
+            lambda v: pd.notna(v) and not reviewed.isdisjoint(str(v).split(MULTI_SEP))
+        ).astype(bool)
         pi_pre.loc[rev_mask, "u"] = "Tonelada"
+        n_reversed = int(rev_mask.sum())
     pi_pre_idx = pi_pre.set_index(list(pi_served.index.names))
     pre2214_nkg_cf = nitrogen_kg_counterfactuals(pi_pre_idx, base_unit_kg=base_ukg)
 
@@ -966,6 +951,7 @@ def audit_held_plot_inputs() -> dict[str, Any]:
         "served_unit_tabs": served_tabs,
         "served_nitrogen_counterfactuals": served_nkg_cf,
         "pre2214_nitrogen_counterfactuals": pre2214_nkg_cf,
+        "pre2214_reversed_rows": n_reversed,
         "raw2021_nitrogen_counterfactuals": raw2021_nkg_cf,
         "raw_by_wave": raw_by_wave,
     }

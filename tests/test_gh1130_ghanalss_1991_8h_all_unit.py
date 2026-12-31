@@ -5,12 +5,11 @@ Two layers:
   covering ``wide_to_long`` price-only visit-padding exclusion vs active
   ``Quantity > 0`` ``8h-farmgate`` valuation, separate ``u == 'All'``
   derivation-key stamping, raw ``S8H`` reconciliation, GSS ``EXP7``/``POV_GH``
-  formula benchmarking, plus AST / ``_BUILD_TRANSFORMS`` closure / deterministic
-  64-hex zero-hash-coupling proofs.
+  formula benchmarking, plus static checks that no build closure reaches the audit.
 - ``@pytest.mark.requires_s3`` held-data tests pinning the empirical ``GhanaLSS``
   ``1991-92`` counts, ``EXP7``/``SUBAGG26``/``POV_GH`` alignment ratios across
-  ``u == 'All'`` households, and simulated ``food_prices(units='kgvalue')``
-  non-emptiness & sanity under Option A and Option B (zero real household IDs).
+  ``u == 'All'`` households, and ``food_prices_from_acquired`` on the 1991-92 slice
+  alone, whose kilogram factors are not the pooled ones the API would use.
 """
 from __future__ import annotations
 
@@ -171,8 +170,8 @@ def test_option_simulation_excludes_padding_and_stamps_separate_all_key():
     fa = _synthetic_food_acquired()
     sim = audit.simulate_8h_valuation_options(fa, run_sanity=True)
 
-    # Option C: nothing valued, food_prices(kgvalue) empty & not sane
-    c = sim["Option_C"]
+    # none: nothing valued, food_prices(kgvalue) empty & not sane
+    c = sim["none"]
     assert c["valued_produced_rows"] == 0
     assert c["stamped_countable_rows"] == 0
     assert c["stamped_all_rows"] == 0
@@ -181,8 +180,8 @@ def test_option_simulation_excludes_padding_and_stamps_separate_all_key():
     assert c["food_prices_kgvalue_rows"] == 0
     assert c["food_prices_kgvalue_sane"] is False
 
-    # Option A: countable active Q&P rows only (3 of 7 active = 42.86%, NOT 3/11)
-    a = sim["Option_A"]
+    # countable_qp: countable active Q&P rows only (3 of 7 active = 42.86%, NOT 3/11)
+    a = sim["countable_qp"]
     assert a["valued_produced_rows"] == 3
     assert a["valued_share_of_all_produced"] == pytest.approx(3 / 11)
     assert a["valued_share_of_active_produced"] == pytest.approx(3 / 7)
@@ -195,8 +194,8 @@ def test_option_simulation_excludes_padding_and_stamps_separate_all_key():
     assert a["food_prices_kgvalue_rows"] >= 1
     assert a["food_prices_kgvalue_sane"] is True
 
-    # Option B (Q*P): all 6 active Q&P rows (3 countable + 3 All = 6/7 active)
-    b = sim["Option_B_QP"]
+    # all_units_qp: all 6 active Q&P rows (3 countable + 3 All = 6/7 active)
+    b = sim["all_units_qp"]
     assert b["valued_produced_rows"] == 6
     assert b["valued_share_of_active_produced"] == pytest.approx(6 / 7)
     assert b["stamped_countable_rows"] == 3
@@ -207,11 +206,22 @@ def test_option_simulation_excludes_padding_and_stamps_separate_all_key():
     assert b["food_expenditures_total_sum"] == pytest.approx(1500.0 + 2190.0)
     assert b["food_prices_kgvalue_sane"] is True
 
-    # Option B (1*P per visit negative control): Egg gets 40+40=80 instead of 240 (-160)
-    b1 = sim["Option_B_1P_per_visit"]
+    # all_unit_price_per_visit, the control: Egg gets 40+40=80 instead of 240 (-160)
+    b1 = sim["all_unit_price_per_visit"]
     assert b1["valued_produced_rows"] == 6
     assert b1["produced_expenditure_sum"] == pytest.approx(2190.0 - 160.0)
     assert b1["stamped_price_only_rows"] == 0
+
+
+def test_actions_start_from_unvalued_own_production():
+    """Once 1991-92 is wired the table arrives valued; each action must still mean what it says."""
+    fa = _synthetic_food_acquired()
+    wired = audit.apply_valuation_option(fa, "all_units_qp")
+    for action in ("none", "countable_qp", "all_units_qp", "all_unit_price_per_visit"):
+        pd.testing.assert_frame_equal(
+            audit.apply_valuation_option(wired, action),
+            audit.apply_valuation_option(fa, action),
+        )
 
 
 def test_reconcile_raw_s8h_and_gss_benchmark_distinguishes_qp_from_1p():
@@ -246,7 +256,7 @@ def test_reconcile_raw_s8h_and_gss_benchmark_distinguishes_qp_from_1p():
 
 
 # ---------------------------------------------------------------------------
-# Zero-coupling & zero-hash-movement proofs (AST + _BUILD_TRANSFORMS + hashes)
+# Static reachability (AST and _BUILD_TRANSFORMS closures)
 # ---------------------------------------------------------------------------
 
 def test_diagnostic_module_is_unimported_by_library_and_country_code():
@@ -323,7 +333,6 @@ def test_held_ghanalss_1991_8h_all_unit_anatomy_and_gss_benchmark():
     assert anat["produced_both_qp_rows"] == 80_277
     assert anat["produced_price_only_rows"] == 207_293
     assert anat["produced_qty_only_rows"] == 142
-    assert anat["produced_expenditure_nonnull_rows"] == 0
 
     assert anat["all_total_rows"] == 94_039
     assert anat["all_active_qty_rows"] == 22_597
@@ -358,12 +367,12 @@ def test_held_ghanalss_1991_8h_all_unit_anatomy_and_gss_benchmark():
     assert bench["chain"]["pov_to_agg10_impfoodc_max_abs_diff"] < 1e-4
     assert bench["chain"]["screener_no_with_exp7_hp_gt_0"] == 279
 
-    # Counterfactual Option A / B / C simulation
+    # What each action would value, on this wave alone
     sim = res["simulation"]
-    assert sim["Option_C"]["food_prices_kgvalue_rows"] == 0
-    assert sim["Option_C"]["food_prices_kgvalue_sane"] is False
+    assert sim["none"]["food_prices_kgvalue_rows"] == 0
+    assert sim["none"]["food_prices_kgvalue_sane"] is False
 
-    opt_a = sim["Option_A"]
+    opt_a = sim["countable_qp"]
     assert opt_a["valued_produced_rows"] == 57_729
     assert opt_a["valued_share_of_active_produced"] == pytest.approx(57_729 / 80_419)
     assert opt_a["stamped_price_only_rows"] == 0
@@ -371,7 +380,7 @@ def test_held_ghanalss_1991_8h_all_unit_anatomy_and_gss_benchmark():
     assert opt_a["food_prices_kgvalue_rows"] == 13_194
     assert opt_a["food_prices_kgvalue_sane"] is True
 
-    opt_b = sim["Option_B_QP"]
+    opt_b = sim["all_units_qp"]
     assert opt_b["valued_produced_rows"] == 80_277
     assert opt_b["valued_share_of_active_produced"] == pytest.approx(80_277 / 80_419)
     assert opt_b["stamped_countable_rows"] == 57_729

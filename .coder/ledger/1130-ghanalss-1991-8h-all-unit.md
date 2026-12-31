@@ -20,8 +20,18 @@ derivation key), or Option C (status quo), GH #1130 requires reading the GLSS3
 Section 8H questionnaire and interviewer manual and testing `u == 'All'`
 empirically against GSS's own consumption aggregates (`EXP7.DTA`, `SUBAGG26.DTA`,
 `AGG10.DTA`, `POV_GH.DTA`). This task delivers a read-only, unimported
-diagnostic module and regression test suite (`0` cache hashes moved; no country
-config or derivation registry mutated).
+diagnostic module and tests. No country config or derivation registry changes.
+
+**Names.** The issue's Option B values `All` as the whole harvest. Multiplying the
+counted `All` items by their unit price is a different action, so this audit names
+actions instead of reusing the letter:
+
+| action | own production valued | in the issue |
+|---|---|---|
+| `none` | nothing | Option C |
+| `countable_qp` | `Q * P`, units other than `All` | Option A |
+| `all_units_qp` | `Q * P`, `All` included | not an option there |
+| `all_unit_price_per_visit` | `1 * P` per visit on `All` | the whole-lot reading, as a control |
 
 ## §2 Existing machinery (this task's area)
 
@@ -33,7 +43,7 @@ config or derivation registry mutated).
 | `food_expenditures_from_acquired`, `food_prices_from_acquired`, `food_kg_factors` | `lsms_library/transformations.py:5186, 5560, 2827` | Canonical derived food tables and kg-factor inference | `tests/test_coverage_matrix.py`, food suite | **reuse** in counterfactual simulation |
 | `is_this_feature_sane` | `lsms_library/diagnostics.py` | Sanity grader behind `coverage_matrix.grade_feature` | `tests/test_coverage_matrix.py` | **reuse** to test `sane` transition |
 | `_ghanalss_glss123_sample_audit.py` | `lsms_library/_ghanalss_glss123_sample_audit.py` | Precedent read-only unimported audit module for GhanaLSS GLSS1–3 (`#1142`) | `tests/test_gh1142_1139_1138_ghanalss_glss123.py` | **pattern to follow** |
-| `_ghanalss_1991_8h_all_unit_audit.py` | `lsms_library/_ghanalss_1991_8h_all_unit_audit.py` | Read-only GH #1130 anatomy, `EXP7`/`POV_GH` benchmark, and Option A/B/C simulation | `tests/test_gh1130_ghanalss_1991_8h_all_unit.py` | **new** (unimported diagnostic) |
+| `_ghanalss_1991_8h_all_unit_audit.py` | `lsms_library/_ghanalss_1991_8h_all_unit_audit.py` | Read-only GH #1130 anatomy, `EXP7`/`POV_GH` benchmark, and one-wave valuation of each action | `tests/test_gh1130_ghanalss_1991_8h_all_unit.py` | **new** (unimported diagnostic) |
 
 ## §3 Definitions & conventions in force
 
@@ -59,25 +69,29 @@ config or derivation registry mutated).
   match on `All` under actual `S0B` schedule), sums to `SUBAGG26.homepro`, and
   applies the Scott & Amenuvegbe (1990) recall-duration factors (`1 / 1.029^2`
   urban, `1 / 1.029^3` rural) to produce `AGG10.impfoodc == POV_GH.impfoodc`.
-- **Prior-art holdback statement**: `GhanaLSS/_/CONTENTS.org:1468-1472`,
+- **Contradiction with `GhanaLSS/_/CONTENTS.org`, reported and not edited here.**
+  It says `All` "reads as \"the whole harvest\" rather than a countable quantity",
+  and gives that and the 28% as why `1991-92` is not wired "until someone reads the
+  GLSS3 form". The manual, reread for this correction, gives "64 coconuts could be 64
+  ALL". Also `CONTENTS.org:1468-1472`,
   `GhanaLSS/_/ghanalss.py:648-652`, `GhanaLSS/_/derivations.yml:178-181`, and
-  `.coder/ledger/ghanalss-produced-qp.md §4` (both premises — "only 28% carry
-  both factors" and "`All` reads as the whole harvest" — are contradicted by the
-  `wide_to_long` padding decomposition and `G3Intman.pdf` p. 42 + `EXP7`/`POV_GH`
-  measurements).
+  `.coder/ledger/ghanalss-produced-qp.md §4` repeat both premises. The 28% counts price-only visit slots as
+  rows; of the rows with a quantity, 99.8% also have a price.
 
 ## §4 Invariants & assumptions
 
 - All `STANDING.md §4` invariants apply (sanctioned IO only via `get_dataframe`
   and `Country`; pandas 3.0 discipline; no hardcoded 64-char hex hashes in tests;
   `encoding="utf-8"` on text reads).
-- **Zero cache-hash movement**: `_ghanalss_1991_8h_all_unit_audit.py` MUST NOT
-  be imported by any package entry point, build transform, or country script, and
-  no existing `lsms_library/` or `GhanaLSS/_/` file is modified.
+- `_ghanalss_1991_8h_all_unit_audit.py` MUST NOT be imported by a package entry
+  point, build transform or country script. The test checks that statically; no
+  before/after hash comparison was made.
 - **Wave-subset safety**: `Country('GhanaLSS').food_prices(waves=['1991-92'], units='kgvalue')`
   triggers GH #1487 all-waves pooling (`country.py:12575-12591`), so single-wave
   counterfactual simulations call `transformations.food_prices_from_acquired`
-  directly on `Country('GhanaLSS').food_acquired(waves=['1991-92'])`.
+  directly on `Country('GhanaLSS').food_acquired(waves=['1991-92'])`. The API
+  estimates its kilogram factors from all seven waves, so these row counts and the
+  `sane` result are not what it would serve. **They retire no coverage verdict.**
 - **Price-only padding invariant**: `1991-92` `food_acquired` carries `207,293`
   price-only replicated visit rows (`Quantity` NaN, `Price` non-null) out of
   `287,712` produced rows; active consumption denominator is `80,419`
@@ -91,11 +105,11 @@ config or derivation registry mutated).
 | `food_expenditures` / `food_prices` counterfactuals | **reuse** `transformations.food_*_from_acquired` | §0 default; avoids duplicating derivation or kg-factor ladder |
 | `food_prices` sanity check | **reuse** `diagnostics.is_this_feature_sane` | exact boundary used by `coverage_matrix.grade_feature` |
 | raw `S8H` / `EXP7` / `POV_GH` / `S0B` reads | **reuse** `local_tools.get_dataframe` | sanctioned IO (§0/§4) |
-| GH #1130 anatomy, GSS benchmark, & Option A/B/C simulator | **new**, in `lsms_library/_ghanalss_1991_8h_all_unit_audit.py` | read-only unimported diagnostic (follows `_ghanalss_glss123_sample_audit.py` precedent) |
+| GH #1130 anatomy, GSS benchmark, & one-wave valuation of each action | **new**, in `lsms_library/_ghanalss_1991_8h_all_unit_audit.py` | read-only unimported diagnostic (follows `_ghanalss_glss123_sample_audit.py` precedent) |
 
 ## §6 Open questions for the maintainer (GH #1130 ruling)
 
-1. **Option B vs Option A vs Option C**: Given that `G3Intman.pdf` p. 42 defines
+1. **Which action** (`none`, `countable_qp`, `all_units_qp`): Given that `G3Intman.pdf` p. 42 defines
    `All` (code 25) as single-item counts and GSS `EXP7.DTA` / `POV_GH.DTA`
    values `All` by `Q * P` with `99.83%` exact float agreement (and GLSS4–GLSS6
    already apply `8h-farmgate` `Q * P` to `u == 'All'`), should `1991-92` extend
@@ -103,7 +117,7 @@ config or derivation registry mutated).
    (`99.82%` of active consumption), or stamp `u == 'All'` (`22,548` rows) under
    a separate key, or restrict to non-`All` (`57,729` rows = `71.79%`, dropping
    `99.4%` of Egg and `72.9%` of Chicken)?
-2. **Follow-up items if Option B lands**:
+2. **Follow-up items if `all_units_qp` lands**:
    - Should `1991-92/_/food_acquired.py` drop the `207,293` `wide_to_long`
      price-only phantom visit slots (GH #851) before or alongside extending
      `8h-farmgate`?
@@ -112,9 +126,9 @@ config or derivation registry mutated).
      `0.363` kg/egg on the single-wave slice)?
    - Should `1991-92` keep its `280` `s8hq1 == 2` positive-quantity rows (which
      GSS `EXP7.DTA` includes on `279/280` rows), aligning with GH #1141/#1145?
-   - Retire `.coder/coverage/absent_verdicts.csv:37` (`GhanaLSS,food_prices,1991-92`)
-     and update `tests/test_coverage_matrix.py::test_ghanalss_food_prices_grades_against_its_verdicts`
-     in the implementation PR once `1991-92` grades `sane`.
+   - `.coder/coverage/absent_verdicts.csv:37` (`GhanaLSS,food_prices,1991-92`) can be
+     retired only after the implementation PR builds the pooled
+     `food_prices(units='kgvalue')` and `1991-92` grades `sane` there.
 
 ---
 ### Phase 3 — verification
@@ -122,9 +136,7 @@ config or derivation registry mutated).
 - `lsms_library/_ghanalss_1991_8h_all_unit_audit.py` — `OK (anchored on §2, §4, §5)`:
   unimported read-only diagnostic module; reuses `get_dataframe`,
   `transformations.food_expenditures_from_acquired`,
-  `transformations.food_prices_from_acquired`, and `diagnostics.is_this_feature_sane`;
-  zero `_BUILD_TRANSFORMS` closure coupling and zero cache hashes moved.
+  `transformations.food_prices_from_acquired`, and `diagnostics.is_this_feature_sane`.
 - `tests/test_gh1130_ghanalss_1991_8h_all_unit.py` — `OK (anchored on §3, §4)`:
-  offline synthetic tests + AST/closure/deterministic-hash-stability checks +
-  `@pytest.mark.requires_s3` held-data pins on `GhanaLSS` `1991-92` with zero
-  real household IDs and zero hardcoded 64-char hex hashes.
+  invented frames, static reachability checks, and `requires_s3` counts for
+  `1991-92`. No test needs `1991-92` to stay unwired.

@@ -2,8 +2,7 @@
 residence vs. explicit membership vs. blank-age filtering.
 
 Pure diagnostic module, NOT imported by any runtime table builder or framework
-module, so adding or updating this file moves zero table cache hashes or build
-fingerprints.
+module, so no build fingerprint folds it in.
 
 All held-data reads use sanctioned LSMS Library IO (``Country``,
 ``get_dataframe``, ``countries_root``); the cross-country roster schema
@@ -23,6 +22,7 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from lsms_library._pooled import refuse_pooled
 from lsms_library.countries.Uganda._ import uganda as ug
 from lsms_library.local_tools import get_dataframe
 from lsms_library.paths import countries_root
@@ -53,9 +53,13 @@ UGANDA_CURRENT_MEMBER_CODES: frozenset[int] = frozenset({1, 2, 3, 4})
 
 #: ``h2q7`` codes explicitly marking non-members:
 #: 5 = Guest, 6 = Usual member left >6 months ago, 7 = Left permanently,
-#: 10 = Deceased (used in 2010-11 and 2015-16; in 2018-19 deceased rows carry
-#: ``h2q7 == NA`` and ``h2q6 == 10``).
+#: 10 = Deceased (used in 2010-11 and 2015-16).
 UGANDA_EXPLICIT_NONMEMBER_CODES: frozenset[int] = frozenset({5, 6, 7, 10})
+
+#: ``h2q6`` (reason for staying less than 12 months, 2009-10 onward) code for a
+#: death.  In 2018-19 every such row has ``h2q7`` missing; the audit counts the
+#: two fields jointly (``h2q6_deceased_*`` in ``reconciliation``).
+UGANDA_H2Q6_DECEASED_CODE: int = 10
 
 #: 2005-06 ``mbr2vst`` code for still-member at Visit 2 (codes 2 and 3 left
 #: between visits).
@@ -106,7 +110,14 @@ class WaveStatusRow:
 
 @dataclass(frozen=True)
 class CounterfactualDelta:
-    """Household- and person-level delta between served and counterfactual rules."""
+    """Household- and person-level delta between served and counterfactual rules.
+
+    ``households_changed`` counts households whose SIZE differs.  A household that
+    loses one person and gains another is not in it; ``moved_out`` / ``moved_in``
+    count those people.  The two means are taken over different sets of households
+    and mix exits with newly counted unknown ages, so their difference compares
+    two rules and is not the effect of the exits alone.
+    """
 
     wave: str
     rule_name: str
@@ -250,7 +261,14 @@ def counterfactual_roster_characteristics(
        unknown ``Sex`` when ``count_sex_unknown_members=True``).  Households
        whose only kept members lack age survive with ``0`` in every bracket and
        a positive ``HSize`` reflected in ``log HSize``.
+
+    A frame of several countries is refused: households of two countries can
+    share an ``i``.
     """
+    refuse_pooled(
+        df, "counterfactual_roster_characteristics",
+        "households of two countries can share an i",
+    )
     final_index_list = list(final_index)
     roster_df = df.copy()
     roster_df.columns = roster_df.columns.str.lower()
@@ -420,6 +438,22 @@ def audit_uganda_wave_frames(
     if raw_keys.duplicated().any():
         raise ValueError(f"Uganda {wave}: duplicate (walked_i, pid) keys in GSEC2")
 
+    # The labelled read is a second read of the file: line it up by person.
+    c_hh = cat_df[src["r_hhid"]].map(format_id)
+    cat_keys = pd.MultiIndex.from_arrays(
+        [
+            c_hh.map(lambda x: wmap.get(x, x)).to_numpy(),
+            cat_df[src["r_pid"]].map(format_id).to_numpy(),
+        ],
+        names=["i", "pid"],
+    )
+    cat_pos = cat_keys.get_indexer(raw_keys) if cat_keys.is_unique else None
+    if cat_pos is None or len(cat_keys) != len(raw_keys) or (cat_pos < 0).any():
+        raise ValueError(
+            f"Uganda {wave}: the labelled read does not hold the same people as the coded read"
+        )
+    cat_df = cat_df.iloc[cat_pos]
+
     sr = served_wave_roster.reset_index()
     sr_keys = pd.MultiIndex.from_arrays(
         [sr["i"].map(format_id).to_numpy(), sr["pid"].map(format_id).to_numpy()],
@@ -469,23 +503,12 @@ def audit_uganda_wave_frames(
             "admitted": admitted_today,
         }
     )
-    status_pairs["code_key"] = status_pairs["code"].apply(
-        lambda v: None if pd.isna(v) else int(v)
-    )
+    status_pairs["label"] = status_pairs["label"].astype(str)
 
     status_rows: list[WaveStatusRow] = []
-    grouped_keys = sorted(
-        {
-            (ck, str(lbl))
-            for ck, lbl in zip(status_pairs["code_key"], status_pairs["label"])
-        },
-        key=lambda t: (t[0] is None, -1 if t[0] is None else t[0], t[1]),
-    )
-    for ck, lbl in grouped_keys:
-        if ck is None:
-            sub = status_pairs[status_pairs["code_key"].isna() & (status_pairs["label"] == lbl)]
-        else:
-            sub = status_pairs[(status_pairs["code_key"] == ck) & (status_pairs["label"] == lbl)]
+    # dropna=False: a missing status is a group of its own, and it sorts last.
+    for (code, lbl), sub in status_pairs.groupby(["code", "label"], dropna=False, sort=True):
+        ck = None if pd.isna(code) else int(code)
         ms = sub["ms"].to_numpy()
         age_ok = sub["age_ok"].to_numpy(dtype=bool)
         raw_age_ok = sub["raw_age_ok"].to_numpy(dtype=bool)
@@ -521,6 +544,14 @@ def audit_uganda_wave_frames(
                 pass_res_sex_na=int((pres & ~sex_ok).sum()),
             )
         )
+    for field, whole in (
+        ("total_rows", len(raw_df)),
+        ("ms_na", int(np.isnan(aligned_ms).sum())),
+        ("pass_res_served", int(pass_res_served.sum())),
+        ("admitted_today", int(admitted_today.sum())),
+    ):
+        if sum(getattr(r, field) for r in status_rows) != whole:
+            raise AssertionError(f"Uganda {wave}: status rows do not add up to {field}={whole}")
 
     # Now compute counterfactual deltas on served_wave_roster rows (with canonical (v, i))
     raw_status_series = pd.Series(code_arr.to_numpy(), index=raw_keys)
@@ -588,7 +619,26 @@ def audit_uganda_wave_frames(
         "raw_age_na_ms_1_to_11": raw_age_na_ms_1_11,
         "served_age_na_pass_res": served_age_na_pass_res,
         "infants_zero_ms_kept": infants_zero_ms_kept,
+        "status_missing": int(code_arr.isna().sum()),
     }
+    if wave != "2005-06" and "h2q6" in raw_df.columns:
+        is_dead = (
+            pd.to_numeric(raw_df["h2q6"], errors="coerce")
+            .eq(UGANDA_H2Q6_DECEASED_CODE)
+            .to_numpy(dtype=bool)
+        )
+        no_status = code_arr.isna().to_numpy(dtype=bool)
+        with np.errstate(invalid="ignore"):
+            reconciliation.update(
+                {
+                    "h2q6_deceased": int(is_dead.sum()),
+                    "h2q6_deceased_status_missing": int((is_dead & no_status).sum()),
+                    "h2q6_deceased_status_missing_ms_gt_0": int(
+                        (is_dead & no_status & (raw_ms > 0)).sum()
+                    ),
+                    "status_missing_ms_gt_0": int((no_status & (raw_ms > 0)).sum()),
+                }
+            )
     if wave != "2005-06":
         is_left_perm = code_arr.eq(7).to_numpy(dtype=bool)
         is_guest = code_arr.eq(5).to_numpy(dtype=bool)
@@ -606,7 +656,9 @@ def audit_uganda_wave_frames(
                     "left_perm_raw_age_present_served_age_present": int(
                         (is_left_perm & ~np.isnan(raw_age) & ~np.isnan(aligned_age)).sum()
                     ),
-                    "left_perm_dob_reconstructed_age": int(
+                    # Stated age blank, served age present.  Where the served age
+                    # came from is not tested here.
+                    "left_perm_raw_age_na_served_age_present": int(
                         (is_left_perm & np.isnan(raw_age) & ~np.isnan(aligned_age)).sum()
                     ),
                     "left_perm_admitted_today": int((is_left_perm & admitted_today).sum()),
@@ -640,26 +692,41 @@ def audit_uganda_wave_frames(
             {
                 "v2_left_total": int(is_v2_left.sum()),
                 "v2_left_admitted_today": int((is_v2_left & admitted_today).sum()),
-                "current_members_pass_res_served_age_na": 0,
+                # The visit-1 status (h2q3) is not released; "current" here is
+                # still a member at visit 2.
+                "current_members_pass_res_served_age_na": int(
+                    (
+                        code_arr.eq(UGANDA_2005_STILL_MEMBER_CODE).to_numpy(dtype=bool)
+                        & pass_res_served
+                        & np.isnan(aligned_age)
+                    ).sum()
+                ),
             }
         )
 
-    # Verify exact agreement with served household_characteristics if supplied
-    hc_hh_count = int(
+    # Verify agreement with served household_characteristics, household by household
+    base_size = (
         pd.Series(sr_base.astype("int64"), index=hh_keys)
         .groupby(level=list(hh_keys.names))
         .sum()
-        .gt(0)
-        .sum()
     )
+    base_size = base_size[base_size > 0]
+    hc_hh_count = int(len(base_size))
     hc_person_count = int(sr_base.sum())
     if served_wave_hc is not None:
-        served_hh = int(len(served_wave_hc))
-        served_p = int(np.round(np.exp(served_wave_hc["log HSize"])).sum())
-        if served_hh != hc_hh_count or served_p != hc_person_count:
+        served_size = np.exp(served_wave_hc["log HSize"].astype("float64")).round().astype("int64")
+        served_size.index = pd.MultiIndex.from_arrays(
+            [
+                served_size.index.get_level_values("v").astype(str),
+                served_size.index.get_level_values("i"),
+            ],
+            names=["v", "i"],
+        )
+        off = int(base_size.sub(served_size, fill_value=0).ne(0).sum())
+        if off or not served_size.index.is_unique:
             raise AssertionError(
                 f"Uganda {wave}: baseline mismatch against served household_characteristics "
-                f"(hh {hc_hh_count} vs {served_hh}, persons {hc_person_count} vs {served_p})"
+                f"in {off} households"
             )
 
     return UgandaWaveAudit(
@@ -713,6 +780,13 @@ def audit_corpus_roster_schemas(
     ``data_scheme.yml``, wave ``data_info.yml``, ``household_roster.py``,
     ``mapping.py``, ``missing_codes_tier_a.yml``, and ``Wave.sources.uses()``.
     Reads zero raw ``.dta`` source files.
+
+    ``category == "count_everyone"`` means that no duration column and no
+    ``Departed`` was detected in the config or scripts.  It does not say that the
+    questionnaire asked no membership question, or that nobody was dropped
+    upstream (``upstream_filter_notes`` quotes comments where it finds them).
+    ``countries_declaring_roster`` counts registrations; a country can register
+    the table and supply no wave (Nepal, whose data are pending).
     """
     import lsms_library as ll
 
@@ -928,6 +1002,7 @@ def audit_corpus_roster_schemas(
         "dirs_without_data_scheme": tuple(dirs_without_scheme),
         "countries_declaring_roster": len({s.country for s in schemas}),
         "countries_without_roster": tuple(countries_without_roster),
+        "countries_supplying_roster_waves": len({s.country for s in declared}),
         "declared_waves": len(declared),
         "undeclared_waves": sum(1 for s in schemas if s.category == "undeclared"),
         "departed_waves": tuple((s.country, s.wave) for s in declared if s.serves_departed),

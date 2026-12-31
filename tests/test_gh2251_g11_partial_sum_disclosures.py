@@ -4,9 +4,10 @@ disclosures across all 7 read-path reductions:
 ``farm_size``, ``gross_crop_revenue``, and ``tlu``.
 
 Offline tests use synthetic frames and static AST / ``_build_registry`` closure
-probes (no microdata, no hardcoded 64-hex hashes, no runtime skips).
-Held-data tests are marked ``@pytest.mark.requires_s3`` and pin exact
-anonymized counts on Senegal (2018-19, 2021-22) and Guinea-Bissau (2018-19).
+probes (no microdata).  Held-data tests are marked ``@pytest.mark.requires_s3``
+and pin counts on Senegal (2018-19; 2021-22 for the two plot tables it declares)
+and Guinea-Bissau (2018-19).  In both, ``plot_inputs`` names no plot, so six of
+the seven reductions are measured and the fertilizer rate is unavailable.
 """
 from __future__ import annotations
 
@@ -53,6 +54,7 @@ def test_partial_sum_record_waterfall_partition_frozen_and_parquet(tmp_path):
         omission_reasons=om,
         excluded_counts={'structural': 3},
         entity_prefix='households',
+        served_index=pd.MultiIndex.from_tuples([('2019', 'h1')], names=['t', 'i']),
     )
     assert audit.verify_partition_invariant(rec)
     assert rec['lines'] == 7
@@ -95,6 +97,72 @@ def test_partial_sum_record_rejects_unclassified_dropped_line():
             nil_reasons={'nil_a': np.array([False])},
             omission_reasons={'om_a': np.array([False])},
         )
+
+
+def test_balanced_totals_alone_do_not_pass():
+    """Counts that add up say nothing about which lines were summed."""
+    idx = pd.DataFrame({'t': ['2019', '2019'], 'i': ['h1', 'h2']})
+    kwargs = dict(omission_reasons={'gone': np.array([True, True])})
+    used = np.array([True, False])
+    names = ['t', 'i']
+    right = pd.MultiIndex.from_tuples([('2019', 'h1')], names=names)
+    wrong = pd.MultiIndex.from_tuples([('2019', 'h2')], names=names)
+
+    rec = audit.partial_sum_record(idx, names, used, served_index=right, **kwargs)
+    assert rec['served_keys'] == 'matched' and audit.verify_partition_invariant(rec)
+    # Same number of served groups, a different household: refused.
+    with pytest.raises(ValueError, match='served groups'):
+        audit.partial_sum_record(idx, names, used, served_index=wrong, **kwargs)
+    # Never compared with a reduction: balanced, and still not verified.
+    rec = audit.partial_sum_record(idx, names, used, **kwargs)
+    assert rec['served_keys'] == 'not_compared'
+    assert not audit.verify_partition_invariant(rec)
+
+
+def test_reductions_that_group_differently_are_refused():
+    sales = pd.DataFrame(
+        {'Value_sold': [100.0, 50.0]},
+        index=pd.MultiIndex.from_tuples(
+            [('2019', 'h1', 'p1', 'Maize', 'Kg'), ('2019', 'h1', 'p1', NAN, 'Kg')],
+            names=['t', 'i', 'plot_id', 'j', 'u']),
+    )
+    assert len(T.gross_crop_revenue(sales, by='j')) == 2  # a null crop is a group there
+    with pytest.raises(ValueError, match='served groups'):
+        audit.audit_gross_crop_revenue(sales, by='j')
+
+    harvest = sales.rename(columns={'Value_sold': 'Quantity'})
+    area = pd.DataFrame(
+        {'Area': [1.0]},
+        index=pd.MultiIndex.from_tuples([('2019', 'h1', 'p1')], names=['t', 'i', 'plot_id']),
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        served, rec = audit.audit_yield_kg(harvest, area, on='plot')
+    # harvest_kg drops the line with no crop name, so the yield is a partial 100.
+    assert served.iloc[0, 0] == 100.0
+    assert rec['lines_omitted']['missing_crop'] == 1
+    assert rec['plots_partial_numerator'] == 1
+
+    labor = pd.DataFrame(
+        {'PersonDays': [1.0], 'Other': [NAN]},
+        index=pd.MultiIndex.from_tuples(
+            [('2019', 'h1', 'p1', 'family')], names=['t', 'i', 'plot_id', 'source']),
+    )
+    with pytest.raises(ValueError, match='PersonDays'):
+        audit.audit_total_labor_days(labor, days_col='Other')
+
+
+def test_merge_refuses_a_native_or_ratio_record():
+    idx = pd.DataFrame({'t': ['2019'], 'i': ['h1']})
+    rec = audit.partial_sum_record(
+        idx, ['t', 'i'], np.array([True]), omission_reasons={'gone': np.array([False])})
+    native = {k: v for k, v in rec.items() if k != 'entity_prefix'}
+    ratio = {**rec, 'plots_partial_numerator': 0}
+    other = audit.partial_sum_record(
+        idx, ['t', 'i'], np.array([True]), omission_reasons={'lost': np.array([False])})
+    for bad in (native, ratio, other):
+        with pytest.raises(ValueError, match='merge_partial_sum_records'):
+            audit.merge_partial_sum_records({'A': rec, 'B': bad})
 
 
 def test_merge_partial_sum_records_matches_single_pass_pooled():
@@ -203,6 +271,34 @@ def test_audit_yield_kg_multi_crop_numerator_and_subplot_area_denominator():
     assert rec['none']['missing_area'] == [['2019', 'h4', '1']]
     # Fallow plot h9 must not appear as a yield omission.
     assert rec['plots_total'] == 4
+    assert rec['plots_unmatched'] == 0
+
+
+def test_a_used_harvest_without_an_area_row_is_unmatched_not_nil():
+    names = ['t', 'i', 'plot_id', 'j', 'u']
+    cp = pd.DataFrame([
+        ('2019', 'h1', 'p1', 'Maize', 'Kg', 200.0),
+        ('2019', 'h2', 'p1', 'Maize', 'Kg', 100.0),   # no area row at all
+        ('2019', 'h3', 'p1', 'Maize', 'Kg', 0.0),     # nothing harvested
+        ('2019', 'h4', 'Farm-level', 'Maize', 'Kg', 5.0),
+    ], columns=[*names, 'Quantity']).set_index(names)
+    pf = pd.DataFrame([
+        ('2019', 'h1', 'p1', 2.0),
+        ('2019', 'h3', 'p1', 1.0),
+        ('2019', 'h4', 'Farm-level', 1.0),
+        ('2019', 'h4', 'unknown_plot', 1.0),
+    ], columns=['t', 'i', 'plot_id', 'Area']).set_index(['t', 'i', 'plot_id'])
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        res, rec = audit.audit_yield_kg(cp, pf, on='plot')
+    assert len(res) == rec['plots_served'] == 1
+    assert rec['plots_unmatched'] == 1
+    assert rec['plots_nil_only'] == 1
+    assert rec['plots_total'] == 3
+    assert rec['by_wave']['2019']['plots_unmatched'] == 1
+    assert audit.verify_partition_invariant(rec)
+    # A count of keys is not a count of lines, and an unknown plot is not the farm.
+    assert rec['lines_excluded'] == {'unknown_plot': 0, 'farm_level': 2, 'unknown_area_plot': 1}
 
 
 def test_audit_fertilizer_rate_parcel_rollup_and_household_grain_fallback():
@@ -234,9 +330,9 @@ def test_audit_fertilizer_rate_parcel_rollup_and_household_grain_fallback():
 
     res, info = audit.audit_fertilizer_rate(pi, pf, nutrient='N', on='parcel')
     assert info['status'] == 'projected_to_land_key'
-    # Proves current fertilizer_rate drops nitrogen_partial_plots!
-    assert info['currently_dropped_by_fertilizer_rate'] is True
-    assert 'nitrogen_partial_plots' not in res.attrs
+    # Whatever the live rate does with the numerator's record, the audit says so.
+    assert info['currently_dropped_by_fertilizer_rate'] is (
+        'nitrogen_partial_plots' not in res.attrs)
 
     proj = info['fertilizer_partial_plots']
     assert audit.verify_partition_invariant(proj)
@@ -257,7 +353,13 @@ def test_audit_fertilizer_rate_parcel_rollup_and_household_grain_fallback():
     ], columns=['t', 'i', 'input', 'crop', 'u', 'Quantity']).set_index(['t', 'i', 'input', 'crop', 'u'])
     res_hh, info_hh = audit.audit_fertilizer_rate(pi_hh, pf)
     assert res_hh is None
-    assert info_hh['status'] == 'no_plot_id_household_grain'
+    assert info_hh['status'] == 'unavailable_no_plot_id'
+    # No rate, so nothing to say about what the rate drops; the error is the live one.
+    assert info_hh['currently_dropped_by_fertilizer_rate'] is None
+    assert info_hh['fertilizer_partial_plots'] is None
+    with pytest.raises(ValueError) as live:
+        T.fertilizer_rate(pi_hh, pf)
+    assert info_hh['fertilizer_rate_error'] == f'ValueError: {live.value}'
     assert info_hh['numerator_nitrogen_partial_plots']['plots_partial'] == 1
 
 
@@ -321,6 +423,16 @@ def test_audit_farm_size_missing_nonpositive_and_given_up():
     assert rec['partial']['missing_area'] == [['2019', 'h1']]
     assert rec['partial']['nonpositive_area'] == [['2019', 'h2']]
     assert rec['none']['missing_area'] == [['2019', 'h4']]
+    assert rec['households_partial_farm_level_unresolved'] == 0
+
+    # A Farm-level total may already hold the blank plots' area (Uganda 2018-19).
+    carried = pd.DataFrame(
+        [('2019', 'h1', 'Farm-level', 4.0), ('2019', 'h1', 'p1', NAN)],
+        columns=['t', 'i', 'plot_id', 'Area'],
+    ).set_index(['t', 'i', 'plot_id'])
+    _, rec = audit.audit_farm_size(carried)
+    assert rec['households_partial'] == 1
+    assert rec['households_partial_farm_level_unresolved'] == 1
 
 
 def test_audit_gross_crop_revenue_distinguishes_nonsale_from_unvalued_sale():
@@ -406,7 +518,7 @@ def test_audit_tlu_unmapped_positive_vs_zero_headcount_and_reason_order():
 
 
 # ---------------------------------------------------------------------------
-# 3. Static AST / _BUILD_TRANSFORMS closure / zero-hash-coupling proof
+# 3. Static reachability: AST imports and _BUILD_TRANSFORMS closures
 # ---------------------------------------------------------------------------
 
 
@@ -448,7 +560,7 @@ def test_zero_build_transforms_and_framework_imports_closure_coupling():
     # Known positive control: Ethiopia/_/ethiopia.py imports harvest_kg_factors.
     assert 'Ethiopia' in probe['shared_helper_closure_owners']['lsms_library.transformations.harvest_kg_factors']
 
-    # Deterministic 64-hex hash format check on Senegal & Guinea-Bissau (never hardcoded!).
+    # The hashes repeat within one tree.  This compares no two revisions.
     for cname in ('Senegal', 'Guinea-Bissau'):
         c = ll.Country(cname)
         for tbl in ('crop_production', 'plot_features', 'plot_inputs', 'plot_labor', 'livestock'):
@@ -493,8 +605,9 @@ def test_senegal_held_data_7_reduction_sizing(held_sizing):
 
     # 3. fertilizer_rate (household-grain s16b -> no plot_id; upstream nitrogen_partial_plots)
     fr = sen['fertilizer_rate']
-    assert fr['status'] == 'no_plot_id_household_grain'
-    assert fr['currently_dropped_by_fertilizer_rate'] is True
+    assert fr['status'] == 'unavailable_no_plot_id'
+    assert fr['served_rows'] is None and fr['fertilizer_partial_plots'] is None
+    assert fr['currently_dropped_by_fertilizer_rate'] is None
     npp = fr['numerator_nitrogen_partial_plots']
     assert (npp['plots_served'], npp['plots_partial'], npp['plots_none']) == (984, 529, 2950)
     assert npp['by_wave']['2018-19']['plots_partial'] == 477
@@ -557,7 +670,10 @@ def test_guinea_bissau_held_data_7_reduction_sizing(held_sizing):
     # 2. yield_kg (2018-19): held on 'parcel' (GH #1531), active on 'plot'
     yk_p = gnb['yield_kg_parcel']['record']
     assert gnb['yield_kg_parcel']['served_rows'] == yk_p['plots_served'] == 0
-    assert yk_p['lines_excluded']['unmatched_numerator_land'] == 686
+    # 545 usable harvests with no usable area row and nothing omitted.  A plot that
+    # also omits a harvest line is in plots_none.
+    assert yk_p['plots_unmatched'] == 545
+    assert audit.verify_partition_invariant({**yk_p})
 
     yk = gnb['yield_kg_plot']['record']
     assert gnb['yield_kg_plot']['served_rows'] == yk['plots_served'] == 473
@@ -569,8 +685,9 @@ def test_guinea_bissau_held_data_7_reduction_sizing(held_sizing):
 
     # 3. fertilizer_rate (household-grain s16b -> no plot_id; upstream nitrogen_partial_plots)
     fr = gnb['fertilizer_rate']
-    assert fr['status'] == 'no_plot_id_household_grain'
-    assert fr['currently_dropped_by_fertilizer_rate'] is True
+    assert fr['status'] == 'unavailable_no_plot_id'
+    assert fr['served_rows'] is None and fr['fertilizer_partial_plots'] is None
+    assert fr['currently_dropped_by_fertilizer_rate'] is None
     npp = fr['numerator_nitrogen_partial_plots']
     assert (npp['plots_served'], npp['plots_partial'], npp['plots_none']) == (189, 121, 330)
     assert npp['lines_omitted'] == {

@@ -1,8 +1,6 @@
 """Read-only empirical collision census and Ruling E3 split audit for GH #1710.
 
-This module is intentionally unimported by any runtime builder or framework
-module under ``lsms_library/`` so it introduces zero build-closure coupling and
-zero cache-hash drift.
+No library module imports this file.
 
 Scope (GH #1710, maintainer ruling E3 of 2026-12-01):
 1. Remaining Item 1: Empirical duplicate ``(t, i, j)`` asset-label collision
@@ -12,11 +10,13 @@ Scope (GH #1710, maintainer ruling E3 of 2026-12-01):
    ``Malawi`` and ``Tanzania`` held data plus static config and vocabulary
    audit of ``Ethiopia`` and ``Nigeria`` against global
    ``categorical_mapping/harmonize_assets.org``.
-3. Item 3: Corpus-wide evaluation of ``AssetLabelCollisionWarning`` scope
+   Ethiopia and Nigeria were not measured on data.
+3. Item 3: Static, corpus-wide evaluation of ``AssetLabelCollisionWarning`` scope
    (``_ASSET_LABEL_COLLISION_COUNTRIES``) and retirement criteria.
 
-All counts are privacy-safe aggregates: no respondent household identifiers are
-returned by any helper in this module.
+The collision counts use the coarse map, ``Original Label -> Aggregate Label`` of
+the proposal, which is the map served today.  They therefore still measure the
+problem after a country lands its split.
 """
 from __future__ import annotations
 
@@ -152,8 +152,8 @@ def build_proposed_harmonize_assets_table(country_name: str) -> pd.DataFrame:
 
     Validates that every existing local ``Original Label`` in ``country_name``
     is covered, that ``Preferred Label`` is strictly injective across all local
-    rows, and that ``Aggregate Label`` reproduces the exact prior ``Preferred
-    Label`` for every row.
+    rows, and that ``Aggregate Label`` reproduces the coarse bucket of every row:
+    the country's ``Preferred Label`` before its split, its ``Aggregate Label`` after.
     """
     local = load_country_local_harmonize_assets(country_name)
     if local is None:
@@ -165,7 +165,8 @@ def build_proposed_harmonize_assets_table(country_name: str) -> pd.DataFrame:
     rows: list[tuple[str, str, str]] = []
     missing: list[str] = []
     agg_mismatch: list[tuple[str, str, str]] = []
-    for orig, old_pref in local[[key_col, "Preferred Label"]].itertuples(index=False, name=None):
+    coarse_col = "Aggregate Label" if "Aggregate Label" in local.columns else "Preferred Label"
+    for orig, old_pref in local[[key_col, coarse_col]].itertuples(index=False, name=None):
         if orig not in PROPOSED_EHCVM_ASSET_SPLITS:
             missing.append(str(orig))
             continue
@@ -177,7 +178,7 @@ def build_proposed_harmonize_assets_table(country_name: str) -> pd.DataFrame:
     if missing:
         raise KeyError(f"{country_name!r} unmapped local labels in proposed split: {missing}")
     if agg_mismatch:
-        raise ValueError(f"{country_name!r} Aggregate mismatch vs prior Preferred: {agg_mismatch}")
+        raise ValueError(f"{country_name!r} Aggregate mismatch vs {coarse_col}: {agg_mismatch}")
 
     out = pd.DataFrame(rows, columns=["Original Label", "Preferred Label", "Aggregate Label"])
     if not out["Original Label"].is_unique:
@@ -200,6 +201,15 @@ def merge_with_global_harmonize_assets(local_table: pd.DataFrame) -> pd.DataFram
         if col not in g_only.columns:
             g_only[col] = pd.NA
     return pd.concat([g_only[list(local_table.columns)], local_table], ignore_index=True)
+
+
+def coarse_mapping(merged_table: pd.DataFrame) -> dict[str, str]:
+    """Item -> coarse bucket: ``Aggregate Label``, or ``Preferred Label`` on a global row."""
+    key_col = _categorical_key_column(merged_table) or "Original Label"
+    bucket = merged_table["Aggregate Label"].where(
+        merged_table["Aggregate Label"].notna(), merged_table["Preferred Label"]
+    )
+    return dict(zip(merged_table[key_col], bucket))
 
 
 def format_proposed_org_table(country_name: str) -> str:
@@ -700,10 +710,12 @@ def audit_held_country_assets(
     if simulate_split:
         prop_local = build_proposed_harmonize_assets_table(country_name)
         prop_merged = merge_with_global_harmonize_assets(prop_local)
+        coarse_map = coarse_mapping(prop_merged)
+        result["coarse"] = measure_collisions_on_frame(df_raw, coarse_map)
         result["proposed_split"] = simulate_preferred_and_aggregate(
             df_raw,
             prop_merged,
-            current_mapping=current_map,
+            current_mapping=coarse_map,
         )
         result["proposed_local_row_count"] = int(len(prop_local))
 

@@ -22,20 +22,24 @@ ruling on extending ``GhanaLSS::food_acquired::8h-farmgate`` to ``1991-92``:
    ``countable_only``, ``mixed``, and ``all_only`` households against
    ``SUBAGG26.homepro``, ``AGG10.impfoodc``, and ``POV_GH.impfoodc``.
 
-3. **Counterfactual Option A / B / C simulation**:
+3. **What each valuation would do, on the 1991-92 rows alone**:
    Quantifies ``1991-92`` ``food_acquired``, ``food_expenditures(basis='total')``,
    ``food_prices(units='kgvalue')``, ``food_prices(units='unitvalue')``, and
    ``diagnostics.is_this_feature_sane`` under:
-   - ``Option_C``: status quo (``Expenditure = NaN`` on produced rows);
-   - ``Option_A``: ``8h-farmgate`` (``Q * P``) on active countable non-``All``
+   - ``none``: no own production valued;
+   - ``countable_qp``: ``8h-farmgate`` (``Q * P``) on active countable non-``All``
      units only, leaving ``u == 'All'`` unvalued;
-   - ``Option_B_QP``: ``Q * P`` on all active produced rows (including
-     ``u == 'All'``, with optional distinct derivation key for ``u == 'All'``);
-   - ``Option_B_1P_per_visit``: negative control valuing active ``u == 'All'``
-     rows at ``1 * P`` per visit rather than ``Q * P``.
+   - ``all_units_qp``: ``Q * P`` on all active produced rows, ``u == 'All'``
+     included (optionally under a key of its own).  This is NOT the issue's Option B,
+     which reads ``All`` as the whole harvest;
+   - ``all_unit_price_per_visit``: a control valuing active ``u == 'All'`` rows at
+     ``1 * P`` per visit, the whole-lot reading.
 
-Unimported diagnostic module: mutates no country config, derivation registry,
-wave script, or cache hash.
+   The kilogram factors come from this one wave.  ``Country.food_prices`` estimates
+   them from every wave (GH #1487), so these price rows and the sanity result are not
+   what the API would serve.
+
+No library module imports this file.
 """
 from __future__ import annotations
 
@@ -443,7 +447,7 @@ def benchmark_s8h_against_gss_aggregates(
 
 
 # ---------------------------------------------------------------------------
-# 3. Counterfactual Option A / B / C simulation
+# 3. What each valuation would do, on one wave
 # ---------------------------------------------------------------------------
 
 def apply_valuation_option(
@@ -459,37 +463,41 @@ def apply_valuation_option(
     purchased rows are NEVER valued or stamped under any option.
 
     Supported ``option`` values:
-    - ``'Option_C'``: status quo (no produced valuation, no derivation stamp).
-    - ``'Option_A'``: ``Q * P`` on active countable non-``All`` rows only.
-    - ``'Option_B_QP'``: ``Q * P`` on all active produced rows (``countable_key``
+    Any value already on a produced row is removed first, so an action means the
+    same whether or not the wave is wired.
+
+    - ``'none'``: no produced valuation, no derivation stamp.
+    - ``'countable_qp'``: ``Q * P`` on active countable non-``All`` rows only.
+    - ``'all_units_qp'``: ``Q * P`` on all active produced rows (``countable_key``
       on non-``All``, ``all_key`` on ``u == 'All'``; pass ``all_key=countable_key``
       to simulate unified ``8h-farmgate``).
-    - ``'Option_B_1P_per_visit'``: negative control applying ``1 * P`` per active
+    - ``'all_unit_price_per_visit'``: negative control applying ``1 * P`` per active
       visit on ``u == 'All'`` and ``Q * P`` on countable units.
     """
-    valid_options = ("Option_C", "Option_A", "Option_B_QP", "Option_B_1P_per_visit")
+    valid_options = ("none", "countable_qp", "all_units_qp", "all_unit_price_per_visit")
     if option not in valid_options:
         raise ValueError(f"unknown option {option!r}; expected one of {valid_options}")
 
     out = fa_df.copy()
     is_prod = out.index.get_level_values("s").astype(str) == "produced"
     is_all = out.index.get_level_values("u").astype(str) == ALL_UNIT_LABEL
+    out.loc[is_prod, "Expenditure"] = np.nan
     qv = pd.to_numeric(out["Quantity"], errors="coerce")
     pv = pd.to_numeric(out["Price"], errors="coerce")
     both = is_prod & qv.notna() & np.isfinite(qv) & (qv > 0) & pv.notna() & np.isfinite(pv) & (pv > 0)
 
     deriv = pd.Series(pd.NA, index=out.index, dtype="object")
-    if option == "Option_A":
+    if option == "countable_qp":
         mask = both & (~is_all)
         out.loc[mask, "Expenditure"] = qv.loc[mask] * pv.loc[mask]
         deriv.loc[mask] = countable_key
-    elif option == "Option_B_QP":
+    elif option == "all_units_qp":
         mask_cnt = both & (~is_all)
         mask_all = both & is_all
         out.loc[both, "Expenditure"] = qv.loc[both] * pv.loc[both]
         deriv.loc[mask_cnt] = countable_key
         deriv.loc[mask_all] = all_key
-    elif option == "Option_B_1P_per_visit":
+    elif option == "all_unit_price_per_visit":
         mask_cnt = both & (~is_all)
         mask_all = both & is_all
         out.loc[mask_cnt, "Expenditure"] = qv.loc[mask_cnt] * pv.loc[mask_cnt]
@@ -506,10 +514,10 @@ def simulate_8h_valuation_options(
     *,
     unit_kg: Mapping[str, float] | None = None,
     no_kg: Mapping[str, set[str]] | None = None,
-    options: tuple[str, ...] = ("Option_C", "Option_A", "Option_B_QP", "Option_B_1P_per_visit"),
+    options: tuple[str, ...] = ("none", "countable_qp", "all_units_qp", "all_unit_price_per_visit"),
     run_sanity: bool = True,
 ) -> dict[str, dict[str, object]]:
-    """Simulate Options A, B, and C on ``1991-92`` ``food_acquired`` and derived tables."""
+    """Apply each action to ``fa_df`` and derive the food tables from that frame alone."""
     is_purch = fa_df.index.get_level_values("s").astype(str) == "purchased"
     is_prod = fa_df.index.get_level_values("s").astype(str) == "produced"
     n_prod = int(is_prod.sum())

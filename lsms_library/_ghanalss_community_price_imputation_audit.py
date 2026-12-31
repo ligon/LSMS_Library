@@ -7,9 +7,16 @@ GLSS1--7), the derived ``food_quantities`` path should impute
 ladder over ``Country('GhanaLSS').community_prices()`` while leaving
 ``food_acquired`` and ``food_prices`` untouched (GH #1132 / #781).
 
-This module is strictly unimported by all production build paths, registers
-nothing in ``_build_registry._BUILD_TRANSFORMS``, mutates no served table or
-cache file, and moves zero cache hashes.
+This is part of what #1699 asks.  The kilogram scenarios count a litre as a kilogram
+unless ``volume_as_mass=False``, which is an assumption.  The issue's native-unit path,
+with kilograms worked out afterwards, is covered only for items priced in one unit.
+The holdout uses rows whose unit the household reported; the rows to be imputed have
+none, and are bought in other proportions, so its errors do not measure theirs.
+
+In 2012-13 up to 20 clusters share one market and carry its prices, so "one vote per
+cluster" counts a shared market more than once.
+
+No library module imports this file.
 """
 from __future__ import annotations
 
@@ -47,6 +54,19 @@ def _to_flat(df: pd.DataFrame) -> pd.DataFrame:
     """Return a flat copy with named index levels promoted to columns."""
     has_named_index = any(name is not None for name in (df.index.names or []))
     return df.reset_index().copy() if has_named_index else df.copy()
+
+
+def _cluster_geo(df: pd.DataFrame, geo_col: str) -> pd.DataFrame:
+    """One ``geo_col`` per ``(t, v)``; refuses a cluster with two."""
+    geo = _to_flat(df)
+    if not {"t", "v", geo_col}.issubset(geo.columns):
+        raise ValueError(f"cluster_geo_df must contain columns ('t', 'v', {geo_col!r})")
+    geo = geo[["t", "v", geo_col]].astype("string").dropna(subset=["t", "v"])
+    geo = geo.drop_duplicates().reset_index(drop=True)
+    conflicting = int(geo.duplicated(["t", "v"]).sum())
+    if conflicting:
+        raise ValueError(f"{conflicting} (t, v) with more than one {geo_col}")
+    return geo
 
 
 def _combine_derivation(existing: Any, added: str) -> str:
@@ -301,13 +321,7 @@ def build_community_price_ladder(
             columns=["resolved_unit"]
         )
 
-    geo = _to_flat(cluster_geo_df)
-    if not {"t", "v", geo_col}.issubset(geo.columns):
-        raise ValueError(f"cluster_geo_df must contain columns ('t', 'v', {geo_col!r})")
-    geo = geo[["t", "v", geo_col]].drop_duplicates(subset=["t", "v"]).copy()
-    geo["t"] = geo["t"].astype("string")
-    geo["v"] = geo["v"].astype("string")
-    geo[geo_col] = geo[geo_col].astype("string")
+    geo = _cluster_geo(cluster_geo_df, geo_col)
 
     if len(norm) == 0:
         empty_v = pd.DataFrame(columns=["t", "v", "j", "price_unit", "price", "n"])
@@ -331,7 +345,7 @@ def build_community_price_ladder(
             },
         }
 
-    norm = norm.merge(geo, on=["t", "v"], how="left")
+    norm = norm.merge(geo, on=["t", "v"], how="left", validate="many_to_one")
 
     v_table = (
         norm.groupby(["t", "v", "j", "price_unit"], dropna=False)["unit_price"]
@@ -427,7 +441,8 @@ def impute_value_quantities(
         volume_as_mass=volume_as_mass,
     )
 
-    fa = _to_flat(food_acquired_df)
+    # Rows are written back by label below, so the labels must name one row each.
+    fa = _to_flat(food_acquired_df).reset_index(drop=True)
     fa["t"] = fa["t"].astype("string")
     fa["v"] = fa["v"].astype("string")
     fa["j"] = fa["j"].astype("string")
@@ -439,10 +454,7 @@ def impute_value_quantities(
     else:
         fa["Derivation"] = fa["Derivation"].astype("string")
 
-    geo = _to_flat(cluster_geo_df)[["t", "v", geo_col]].drop_duplicates(subset=["t", "v"]).copy()
-    geo["t"] = geo["t"].astype("string")
-    geo["v"] = geo["v"].astype("string")
-    geo[geo_col] = geo[geo_col].astype("string")
+    geo = _cluster_geo(cluster_geo_df, geo_col)
 
     is_value = fa["u"] == "Value"
     if target_waves is not None:
@@ -458,7 +470,7 @@ def impute_value_quantities(
     if eligible.any():
         sub = fa.loc[eligible, ["t", "v", "j", "Expenditure"]].copy()
         sub["_row_pos"] = sub.index.to_numpy()
-        sub = sub.merge(geo, on=["t", "v"], how="left")
+        sub = sub.merge(geo, on=["t", "v"], how="left", validate="many_to_one")
 
         vt = ladder["v_table"][["t", "v", "j", "price_unit", "price"]].rename(
             columns={"price": "p_v", "price_unit": "u_v"}
@@ -470,9 +482,9 @@ def impute_value_quantities(
             columns={"price": "p_w", "price_unit": "u_w"}
         )
 
-        sub = sub.merge(vt, on=["t", "v", "j"], how="left")
-        sub = sub.merge(gt, on=["t", geo_col, "j"], how="left")
-        sub = sub.merge(wt, on=["t", "j"], how="left")
+        sub = sub.merge(vt, on=["t", "v", "j"], how="left", validate="many_to_one")
+        sub = sub.merge(gt, on=["t", geo_col, "j"], how="left", validate="many_to_one")
+        sub = sub.merge(wt, on=["t", "j"], how="left", validate="many_to_one")
 
         p_hat = sub["p_v"].fillna(sub["p_g"]).fillna(sub["p_w"])
         u_hat = sub["u_v"].fillna(sub["u_g"]).fillna(sub["u_w"])
@@ -530,7 +542,13 @@ def census_ghanalss_value_vs_community_prices(
     min_wave_n: int = 1,
     waves: Sequence[str] | None = None,
 ) -> dict[str, Any]:
-    """Run the 7-wave ``u == 'Value'`` x ``community_prices`` coverage census."""
+    """Coverage of ``u == 'Value'`` rows by ``community_prices``, by wave.
+
+    ``value_exp_j_in_cp_pct`` and the ``value_exp_*_pct`` by unit status are shares of
+    expenditure on items the price file covers at all.  They are ceilings.  The
+    ``rung_*`` columns count the rows a price reaches, among rows with a finite positive
+    ``Expenditure``.
+    """
     fa = _to_flat(fa_df)
     cp = _to_flat(cp_df)
     samp = _to_flat(sample_df)
@@ -544,8 +562,8 @@ def census_ghanalss_value_vs_community_prices(
     wave_list = list(waves) if waves is not None else sorted(fa["t"].dropna().unique().tolist())
 
     # Cluster geography tables: Region (all 7 waves) and strata (NULL in GLSS1/2)
-    v_reg = cgeo[["t", "v", "Region"]].drop_duplicates(subset=["t", "v"])
-    v_str = samp[["t", "v", "strata"]].drop_duplicates(subset=["t", "v"])
+    v_reg = _cluster_geo(cgeo, "Region")
+    v_str = _cluster_geo(samp, "strata")
 
     # Build ladders for comparisons
     lad_cmf = build_community_price_ladder(
@@ -576,9 +594,9 @@ def census_ghanalss_value_vs_community_prices(
         vt = ladder["v_table"][["t", "v", "j", "price"]].rename(columns={"price": "p_v"})
         gt = ladder["geo_table"][["t", geo_col, "j", "price"]].rename(columns={"price": "p_g"})
         wt = ladder["wave_table"][["t", "j", "price"]].rename(columns={"price": "p_w"})
-        m = val_df.merge(vt, on=["t", "v", "j"], how="left")
-        m = m.merge(gt, on=["t", geo_col, "j"], how="left")
-        m = m.merge(wt, on=["t", "j"], how="left")
+        m = val_df.merge(vt, on=["t", "v", "j"], how="left", validate="many_to_one")
+        m = m.merge(gt, on=["t", geo_col, "j"], how="left", validate="many_to_one")
+        m = m.merge(wt, on=["t", "j"], how="left", validate="many_to_one")
         m["p_hat"] = m["p_v"].fillna(m["p_g"]).fillna(m["p_w"])
         m["rung"] = np.where(
             m["p_v"].notna(),
@@ -619,7 +637,9 @@ def census_ghanalss_value_vs_community_prices(
         j_single_nonkg = set(cls_t.loc[cls_t["status"] == "single_nonkg", "j"])
         j_ambig = set(cls_t.loc[cls_t["status"] == "ambiguous_multi_unit", "j"])
 
-        fa_val_geo = fa_val[["t", "v", "j", "Expenditure"]].merge(v_reg, on=["t", "v"], how="left")
+        spent = pd.to_numeric(fa_val["Expenditure"], errors="coerce").astype(float)
+        fa_eligible = fa_val.loc[np.isfinite(spent) & (spent > 0)]
+        fa_val_geo = fa_eligible[["t", "v", "j", "Expenditure"]].merge(v_reg, on=["t", "v"], how="left")
         fa_val_geo = fa_val_geo.merge(v_str, on=["t", "v"], how="left")
 
         m_cmf = _attach_prices(fa_val_geo, lad_cmf, "Region")
@@ -652,6 +672,7 @@ def census_ghanalss_value_vs_community_prices(
                 "t": t,
                 "fa_rows": int(len(fa_t)),
                 "value_rows": int(len(fa_val)),
+                "value_eligible_rows": int(len(fa_eligible)),
                 "value_purchased_rows": val_purch,
                 "value_produced_rows": val_prod,
                 "value_row_share_pct": float(len(fa_val) / len(fa_t) * 100.0) if len(fa_t) else 0.0,
@@ -783,7 +804,9 @@ def validate_holdout_quantified_waves(
     exclude_clusters: Iterable[str] | None = None,
     waves: Sequence[str] = HOLDOUT_WAVES,
 ) -> pd.DataFrame:
-    """Out-of-sample holdout validation of ``Expenditure / community_price``.
+    """Compare ``Expenditure / community_price`` with quantities households reported.
+
+    Descriptive.  These rows have a reported unit; the rows to be imputed do not.
 
     Evaluates both:
     - ``mode='native_exact_ju'``: compares ``Expenditure / p_native(j, u)``
@@ -796,6 +819,9 @@ def validate_holdout_quantified_waves(
     """
     if kg_factors_df is None:
         kg_factors_df = tr.food_kg_factors(fa_df, no_kg=no_kg)
+    # The factors are attached by position.
+    if not kg_factors_df.index.equals(fa_df.index):
+        raise ValueError("kg_factors_df must have the index of fa_df, in the same order")
 
     fa = _to_flat(fa_df)
     fa["t"] = fa["t"].astype("string")
@@ -808,11 +834,8 @@ def validate_holdout_quantified_waves(
     fa["kg_per_unit"] = pd.to_numeric(kg_factors_df["kg_per_unit"].to_numpy(), errors="coerce").astype(float)
     fa["Quantity_kg"] = fa["Quantity"] * fa["kg_per_unit"]
 
-    cgeo = _to_flat(cluster_geo_df)[["t", "v", "Region"]].drop_duplicates(subset=["t", "v"]).copy()
-    cgeo["t"] = cgeo["t"].astype("string")
-    cgeo["v"] = cgeo["v"].astype("string")
-    cgeo["Region"] = cgeo["Region"].astype("string")
-    fa = fa.merge(cgeo, on=["t", "v"], how="left")
+    cgeo = _cluster_geo(cluster_geo_df, "Region")
+    fa = fa.merge(cgeo, on=["t", "v"], how="left", validate="many_to_one")
 
     lad_nat = build_community_price_ladder(
         cp_df, cgeo, geo_col="Region", obs_reducer=obs_reducer,

@@ -2,18 +2,18 @@
 
 Offline unit tests cover within-cluster bipartite member matching, unique-margin vs
 ambiguous tie rejection, 1-to-1 collision filtering, departed preloaded member
-inclusion, deterministic permutation false-match rate estimation, and zero build-path
-or cache-hash coupling of ``lsms_library._ehcvm_panel_link_audit``.
+inclusion, the mismatched-cluster comparison, and that no library module imports
+``lsms_library._ehcvm_panel_link_audit``.
 
 Held-data tests (``@pytest.mark.requires_s3``) pin aggregate flagged-pair counts,
-served-link verification rates vs within-cluster chance baselines for Benin and
-Senegal, within-cluster recovery counts and permutation false-match rates for Côte
-d'Ivoire (2018-19 -> 2021-22), and linkability diagnostics for Togo (2018 -> 2021-22).
-Zero real household identifiers or personal records appear in this file.
+served-link agreement rates against another household of the cluster for Benin and
+Senegal, within-cluster match counts for Côte d'Ivoire (2018-19 -> 2021-22), and
+same-key agreement by flag for Togo (2018 -> 2021-22).
 """
 from __future__ import annotations
 
 import ast
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -21,13 +21,14 @@ import pytest
 
 import lsms_library as ll
 from lsms_library import _build_registry
+from lsms_library.paths import countries_root
 from lsms_library import _ehcvm_panel_link_audit as audit
 from lsms_library._ehcvm_panel_link_audit import (
     MemberRecord,
     audit_cotedivoire_within_cluster_recovery,
     audit_served_country_panel_links,
     audit_togo_panel_linkability,
-    estimate_permutation_false_match_rate,
+    mismatched_cluster_match_rate,
     evaluate_served_links,
     extract_members_from_s01,
     match_within_clusters,
@@ -241,24 +242,51 @@ class TestOfflineMemberMatchingAndAuditLogic:
         assert out["chance"]["hh_head_current_match"] == 0
         assert out["chance"]["hh_head_current_or_departed_match"] == 0
 
-    def test_permutation_false_match_rate_is_deterministic_and_zero_on_distinct_clusters(self):
+    def test_departed_members_without_demographics_are_unavailable_not_failures(self):
+        # Benin's follow-up file gives a departed member a number and nothing else.
+        m18 = {(10, 1): [_member(1, 1, 1965, age=53.0, rel=1)],
+               (10, 2): [_member(1, 2, 1991, age=27.0, rel=1)]}
+        m21 = {(10, 1): [_member(1, None, None, rel=0,
+                                 preloaded_status=audit.DEPARTED_MEMBER, preload_pid=1)],
+               (10, 2): [_member(1, 2, 1991, age=30.0, rel=1,
+                                 preloaded_status=audit.STILL_MEMBER, preload_pid=1)]}
+        links = [(k, k) for k in m18]
+        served = evaluate_served_links(links, m18, m21, has_preload_demographics=False)["served"]
+        assert served["preloaded_departed_total"] == 1
+        assert served["preloaded_departed_pid_in_18"] == 1
+        for name in ("preloaded_departed_demo_y5", "preloaded_all_demo_y5",
+                     "hh_with_preloaded_all_match_y5", "hh_head_current_or_departed_match",
+                     "hh_zero_overlap_all_y5"):
+            assert served[name] is None and served[name + "_rate"] is None, name
+        assert served["hh_head_current_match"] == 1
+        assert served["hh_head_departed_by_number"] == 1
+
+    def test_a_head_alone_passes_the_loose_rule_and_not_the_strict_one(self):
+        head_only = score_household_pair(
+            [_member(1, 1, 1965, rel=1), _member(2, 2, 1970, rel=2)],
+            [_member(1, 1, 1966, rel=1), _member(2, 2, 1999, rel=2)])
+        assert (head_only.head_match_1, head_only.within_1_matches) == (1, 1)
+        assert audit._same_key_matched(head_only)
+        assert not audit._same_key_strict_matched(head_only)
+
+    def test_mismatched_cluster_run_is_deterministic_and_zero_on_distinct_clusters(self):
         m18 = {
             (1, 1): [_member(1, 1, 1960, dob=(1960, 2, 14), rel=1), _member(2, 2, 1965, dob=(1965, 8, 22), rel=2)],
             (2, 1): [_member(1, 2, 1981, dob=(1981, 11, 5), rel=1), _member(2, 1, 2009, dob=(2009, 4, 17), rel=3)],
             (3, 1): [_member(1, 1, 1990, dob=(1990, 7, 29), rel=1), _member(2, 2, 1993, dob=(1993, 3, 9), rel=2)],
         }
         m21 = {k: list(v) for k, v in m18.items()}
-        p1 = estimate_permutation_false_match_rate(m18, m21, list(m21), n_permutations=4, seed=42, tier="ultra")
-        p2 = estimate_permutation_false_match_rate(m18, m21, list(m21), n_permutations=4, seed=42, tier="ultra")
+        p1 = mismatched_cluster_match_rate(m18, m21, list(m21), n_permutations=4, seed=42, tier="ultra")
+        p2 = mismatched_cluster_match_rate(m18, m21, list(m21), n_permutations=4, seed=42, tier="ultra")
         assert p1 == p2
         assert p1["n_evaluated"] == 3
-        assert p1["false_match_counts"] == [0, 0, 0, 0]
-        assert p1["mean_false_match_rate"] == 0.0
+        assert p1["mismatched_match_counts"] == [0, 0, 0, 0]
+        assert p1["mean_mismatched_match_rate"] == 0.0
 
         with pytest.raises(ValueError, match="at least 2 clusters"):
-            estimate_permutation_false_match_rate({(1, 1): m18[(1, 1)]}, {(1, 1): m21[(1, 1)]}, [(1, 1)])
+            mismatched_cluster_match_rate({(1, 1): m18[(1, 1)]}, {(1, 1): m21[(1, 1)]}, [(1, 1)])
         with pytest.raises(ValueError, match="n_permutations"):
-            estimate_permutation_false_match_rate(m18, m21, list(m21), n_permutations=0)
+            mismatched_cluster_match_rate(m18, m21, list(m21), n_permutations=0)
 
     def test_max_bipartite_and_pair_score_empty_inputs(self):
         assert max_bipartite_member_matches([], []) == 0
@@ -267,8 +295,8 @@ class TestOfflineMemberMatchingAndAuditLogic:
         assert ps.ehcvm_core_pass is False
 
 
-class TestZeroHashCouplingAndIsolation:
-    """Prove _ehcvm_panel_link_audit is unimported and moves zero cache hashes."""
+class TestIsolation:
+    """No library module or build closure reaches the audit (static, one tree)."""
 
     def test_no_package_module_imports_diagnostic_module(self):
         pkg_dir = Path(ll.__file__).resolve().parent
@@ -339,7 +367,10 @@ class TestHeldDataFourCountryAudit:
         assert served["hh_with_preloaded_current_match_y5_rate"] > 0.94
         assert chance["hh_with_preloaded_current_match_y5_rate"] < 0.42
         assert served["hh_head_current_match"] == 4975
-        assert served["hh_head_current_or_departed_match"] == 5242
+        # 267 more households match only by the departed head's member number.
+        assert served["hh_head_departed_by_number"] == 267
+        assert served["hh_head_current_or_departed_match"] is None
+        assert served["preloaded_departed_demo_y5"] is None
         assert served["hh_head_current_match_rate"] > 0.72
         assert chance["hh_head_current_match_rate"] < 0.18
         assert served["hh_zero_overlap_current_y5"] == 281
@@ -399,7 +430,7 @@ class TestHeldDataFourCountryAudit:
         assert dob["panel_flagged"]["n_same_menage"] == 264
         assert dob["panel_flagged"]["n_different_menage"] == 3442
         assert dob["panel_flagged"]["vague_agree_rate"] == 1.0
-        assert dob["permutation_false_match"]["mean_false_match_rate"] < 0.001
+        assert dob["mismatched_clusters"]["mean_mismatched_match_rate"] < 0.001
 
         ultra = res["tiers"]["ultra"]
         assert ultra["panel_flagged"]["n_unique_matched"] == 4324
@@ -408,19 +439,22 @@ class TestHeldDataFourCountryAudit:
         assert ultra["panel_flagged"]["different_menage_share"] > 0.92
         assert abs(ultra["panel_flagged"]["corr_m21_m18"]) < 0.02
         assert ultra["panel_flagged"]["vague_agree_rate"] == 1.0
-        assert ultra["panel_flagged"]["estimated_ppv"] > 0.99
-        assert ultra["permutation_false_match"]["mean_false_match_rate"] < 0.0035
+
+        assert ultra["mismatched_clusters"]["mean_mismatched_match_rate"] < 0.0035
         assert ultra["nonpanel_control"]["unique_match_rate"] < 0.01
 
         high = res["tiers"]["high"]
         assert high["panel_flagged"]["n_unique_matched"] == 4729
         assert high["panel_flagged"]["n_same_menage"] == 358
         assert high["panel_flagged"]["n_different_menage"] == 4371
-        assert high["permutation_false_match"]["mean_false_match_rate"] < 0.007
+        assert high["mismatched_clusters"]["mean_mismatched_match_rate"] < 0.007
 
     def test_item3_togo_panel_linkability_diagnosis(self):
         res = audit_togo_panel_linkability(n_permutations=3, seed=2425)
-        assert res["currently_serves_panel_ids"] is False
+        # Read the committed crosswalk itself, whether or not Togo has one yet.
+        crosswalk = countries_root() / "Togo" / "_" / "panel_ids.json"
+        committed = json.loads(crosswalk.read_text()) if crosswalk.exists() else {}
+        assert res["currently_serves_panel_ids"] is bool(committed)
         assert res["n_households_2018"] == 6171
         assert res["n_households_2021"] == 6462
         assert res["n_recurring_keys"] == 5441
@@ -447,17 +481,18 @@ class TestHeldDataFourCountryAudit:
         assert strata["panelhh_panel_new_key"]["n_households"] == 11
         assert strata["panelhh_nonpanel_new_key"]["n_households"] == 1010
 
-        # Real-link signal in pond.panel==1 (3,935 and 109), mixed signal in 431, baseline in 966.
+        # Members agree far more often where pond.panel==1 (3,935 and 109) than in the 966;
+        # the 431 lie between.
         assert strata["panelhh_panel_pond1_in18"]["same_key_head_match_y5_rate"] > 0.74
         assert strata["panelhh_nonpanel_pond1_in18"]["same_key_head_match_y5_rate"] > 0.70
         assert strata["panelhh_panel_pond2_in18"]["same_key_head_match_y5_rate"] < 0.17
-        assert strata["panelhh_panel_pond2_in18"]["same_key_member_verified_rate"] > 0.35
-        assert strata["panelhh_nonpanel_pond2_in18"]["same_key_member_verified_rate"] < 0.12
-        # No systematic within-cluster renumbering in Togo (diff-menage ultra matches sit near FPR).
+        assert strata["panelhh_panel_pond2_in18"]["same_key_member_matched_rate"] > 0.35
+        assert strata["panelhh_nonpanel_pond2_in18"]["same_key_member_matched_rate"] < 0.12
+        # Few of the 3,935 match another menage of their cluster.
         assert strata["panelhh_panel_pond1_in18"]["ultra_within_cluster_diff_menage"] <= 10
-        assert res["within_cluster_ultra_permutation_fpr"]["mean_false_match_rate"] < 0.005
+        assert res["ultra_mismatched_clusters"]["mean_mismatched_match_rate"] < 0.005
 
         opts = res["wiring_options"]
         assert opts["pond_panel_eq_1"]["n_links"] == 4044
         assert opts["panelhh_recurring_4366"]["n_links"] == 4366
-        assert opts["pond_panel_eq_1_plus_strict_verified_431"]["n_links"] == 4161
+        assert opts["pond_panel_eq_1_plus_strict_matched_431"]["n_links"] == 4161

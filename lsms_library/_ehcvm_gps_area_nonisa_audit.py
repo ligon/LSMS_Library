@@ -9,14 +9,19 @@ literal land-key route (:data:`lsms_library.transformations._YIELD_LAND_ROUTE_HE
 - ``Benin`` ``2018-19`` (``s16a_me_ben2018.dta``) and ``2021-22`` (``s16a_me_ben2021.dta``).
 - ``Togo`` ``2018`` (``Data1/s16a_me_tgo2018.dta``) and ``2021-22`` (``s16a_me_tgo2021.dta``).
 
-Intentionally UNIMPORTED by runtime builders (``lsms_library/__init__.py``,
-``country.py``, ``transformations.py``, ``ehcvm.py``, country modules, and wave
-scripts) so importing or calling this module moves zero cache hashes and mutates
-no served ``plot_features`` values (ledger
-``.coder/ledger/1531-ehcvm-gps-plot-area-tgo-ben-gnb.md``).
+**The two policies are historical.**  They predate the 2026-12-31 ruling on #1531 and
+are not it.  The ruling corroborates a rescaled reading within [0.25, 4] of the
+farmer's area, uses ``s16aq47a`` where Guinea-Bissau has it, and leaves ``Area``
+missing for an uncorroborated ``s16aq47`` over 100, with the farmer's estimate kept
+separately.  Policy 1 here uses [0.1, 10] and a 500 cutoff; both policies fill ``Area``
+with the farmer's estimate.  Do not read their numbers as the effect of the ruling.
 
-Privacy: every summary function returns aggregate counts, quantiles, ratios, and
-anonymized cluster statistics only — never household, cluster, or enumerator IDs.
+The released ``s16aq47`` states no unit in any of the six files.  The magnitude and
+latitude summaries describe it; they do not say what unit a record is in or how a
+value came to be.
+
+No library module or country script imports this file (ledger
+``.coder/ledger/1531-ehcvm-gps-plot-area-tgo-ben-gnb.md``).
 """
 from __future__ import annotations
 
@@ -247,7 +252,7 @@ def audit_gnb_q47_vs_q47a(df: pd.DataFrame) -> dict[str, Any]:
     dual_both_pos = dual & (q47 > 0) & (q47a > 0)
     ratio_47_to_47a = (q47[dual_both_pos] / q47a[dual_both_pos]).replace([np.inf, -np.inf], np.nan).dropna()
     exact_equal = dual & (q47 == q47a)
-    exact_1e4_ratio = dual_both_pos & np.isclose(q47, q47a / M2_PER_HECTARE, rtol=0.01, atol=0.0)
+    near_1e4_ratio = dual_both_pos & np.isclose(q47, q47a / M2_PER_HECTARE, rtol=0.01, atol=0.0)
     within_10pct_equal = dual_both_pos & (q47 / q47a).between(0.9, 1.1)
 
     def _subgroup_vs_farmer(mask: pd.Series, gps_series: pd.Series) -> dict[str, Any]:
@@ -287,11 +292,14 @@ def audit_gnb_q47_vs_q47a(df: pd.DataFrame) -> dict[str, Any]:
             "by_farmer_unit": by_farmer_unit,
         }
 
+    # Disjoint, and together every dual row.
     dual_bands = {
+        "q47_negative": int((dual & (q47 < 0)).sum()),
         "q47_zero": int((dual & (q47 == 0)).sum()),
         "q47_0_to_10": int((dual & (q47 > 0) & (q47 <= 10.0)).sum()),
         "q47_10_to_1000": int((dual & (q47 > 10.0) & (q47 <= 1000.0)).sum()),
         "q47_1000_to_35000": int((dual & (q47 > 1000.0) & (q47 <= 35_000.0)).sum()),
+        "q47_35000_to_50000": int((dual & (q47 > 35_000.0) & (q47 < 50_000.0)).sum()),
         "q47_50000_to_70000": int((dual & (q47 >= 50_000.0) & (q47 <= 70_000.0)).sum()),
         "q47_gt_70000": int((dual & (q47 > 70_000.0)).sum()),
     }
@@ -320,7 +328,7 @@ def audit_gnb_q47_vs_q47a(df: pd.DataFrame) -> dict[str, Any]:
             "n_both_pos": int(dual_both_pos.sum()),
             "n_exact_q47_eq_q47a": int(exact_equal.sum()),
             "n_within_10pct_q47_eq_q47a": int(within_10pct_equal.sum()),
-            "n_exact_q47_eq_q47a_div_10000": int(exact_1e4_ratio.sum()),
+            "n_within_1pct_q47_eq_q47a_div_10000": int(near_1e4_ratio.sum()),
             "ratio_q47_over_q47a_quantiles": _safe_quantiles(ratio_47_to_47a),
             "q47_magnitude_bands": dual_bands,
         },
@@ -338,7 +346,11 @@ def _geographic_band_stats(
     lat: pd.Series | None,
     lon: pd.Series | None,
 ) -> dict[str, Any]:
-    """Check whether high-value GPS bands are latitude-locked geographic artifacts."""
+    """Spread of GPS values within clusters, and their correlation with coordinates, by band.
+
+    A band that barely varies within a cluster and rises with latitude is unlike a
+    plot area.  This does not show what the values are.
+    """
     out: dict[str, Any] = {}
     bands = {
         "band_100_to_1000_control": (100.0, 1_000.0),
@@ -515,7 +527,7 @@ def audit_wave_gps_scale(
             "n_pure_m2_gt90pct_m2": int((g5["mean"] > 0.9).sum()),
         }
 
-    # Geographic artifact band check
+    # Value bands against location
     geo_bands: dict[str, Any] = {}
     if "grappe" in work.columns:
         lat_aligned = lat_series.reindex(work.index) if lat_series is not None else None
@@ -710,6 +722,21 @@ def apply_gps_area_policies(
     }
 
 
+def policy_1_by_gps_band(df: pd.DataFrame, policy_1: pd.DataFrame) -> dict[str, dict[str, int]]:
+    """What Policy 1 did with the measured readings in each value band."""
+    gps = pd.to_numeric(df["s16aq47"], errors="coerce").astype("float64")
+    gps = gps.where(pd.to_numeric(df["s16aq45"], errors="coerce").eq(1).fillna(False))
+    bands = {
+        "gt_100_le_500": (gps > 100.0) & (gps <= 500.0),
+        "band_20k_to_30k": gps.between(*GNB_GEO_BAND_WEST),
+        "band_50k_to_70k": gps.between(*GNB_GEO_BAND_EAST),
+    }
+    return {
+        name: {str(k): int(v) for k, v in policy_1.loc[m, "Action"].value_counts().items()}
+        for name, m in bands.items()
+    }
+
+
 def summarize_policy_impacts(
     pf_base: pd.DataFrame,
     cp: pd.DataFrame,
@@ -733,10 +760,24 @@ def summarize_policy_impacts(
     )
     base_area_actual = pd.to_numeric(pf_base["Area"], errors="coerce").to_numpy(dtype="float64")
 
-    # Verify baseline parity if supplied
+    # Reindexing hides a missing or extra key, so count both.
+    coverage: dict[str, dict[str, int]] = {}
+    for pname, p_frame in policy_frames.items():
+        if not p_frame.index.is_unique:
+            raise ValueError(f"{pname}: repeated plot keys")
+        coverage[pname] = {
+            "served_not_in_source": int((~pf_keys.isin(p_frame.index)).sum()),
+            "source_not_in_served": int((~p_frame.index.isin(pf_keys)).sum()),
+        }
+
+    # The policies are compared with the historical rule computed from the source, so
+    # the comparison does not move when the served Area does.  Whether the served Area
+    # still equals that rule is reported separately.
     parity: dict[str, Any] = {}
+    reference_area = base_area_actual
     if "baseline" in policy_frames:
         b_aligned = policy_frames["baseline"].reindex(pf_keys)["Area"].to_numpy(dtype="float64")
+        reference_area = b_aligned
         both_valid = ~np.isnan(b_aligned) & ~np.isnan(base_area_actual)
         parity = {
             "na_pattern_exact": bool((np.isnan(b_aligned) == np.isnan(base_area_actual)).all()),
@@ -752,6 +793,9 @@ def summarize_policy_impacts(
     default_yield_held = {
         "rows_returned": int(len(yk_default_held)),
         "warnings_count": int(len(w_held)),
+        "plot_grain_mismatch_warnings": sum(
+            issubclass(w.category, tr.PlotGrainMismatchWarning) for w in w_held
+        ),
     }
 
     t_vals = pf_base.index.get_level_values("t")
@@ -778,7 +822,7 @@ def summarize_policy_impacts(
             wm = t_vals == w
             w_area = pd.Series(sim_area[wm])
             w_meas = pd.Series(sim_meas[wm])
-            w_base = pd.Series(base_area_actual[wm])
+            w_base = pd.Series(reference_area[wm])
             changed = (
                 (w_area.isna() != w_base.isna())
                 | (w_area.notna() & w_base.notna() & ~np.isclose(w_area, w_base, rtol=1e-9, atol=1e-12))
@@ -830,6 +874,7 @@ def summarize_policy_impacts(
         "served_columns": list(pf_base.columns),
         "has_served_measured_area": "MeasuredArea" in pf_base.columns,
         "baseline_parity": parity,
+        "key_coverage": coverage,
         "default_yield_kg_on_parcel_held": default_yield_held,
         "policies": policies_out,
     }
@@ -925,6 +970,7 @@ def audit_country(country: str) -> dict[str, Any]:
         "policy_2_thresh100": [],
     }
     unwired_policy_actions: dict[str, Any] = {}
+    policy_1_bands: dict[str, Any] = {}
 
     for spec in SPECS_BY_COUNTRY[country]:
         winfo = bundle["wave_inputs"][spec.wave]
@@ -945,6 +991,7 @@ def audit_country(country: str) -> dict[str, Any]:
 
         valid_src = s16a[s16a["s16aq02"].notna() & s16a["s16aq03"].notna()].copy()
         pols = apply_gps_area_policies(valid_src, has_q47a=spec.has_q47a)
+        policy_1_bands[spec.wave] = policy_1_by_gps_band(valid_src, pols["policy_1"])
 
         if spec.is_plot_features_wired:
             id_fn = _load_country_id_formatter(spec.country_module_relpath)
@@ -989,6 +1036,7 @@ def audit_country(country: str) -> dict[str, Any]:
         "waves_declared": bundle["waves_declared"],
         "wave_audits": wave_audits,
         "policy_impacts": impacts,
+        "policy_1_by_gps_band": policy_1_bands,
     }
     if gnb_q47a_audit is not None:
         result["gnb_2018_19_q47_vs_q47a"] = gnb_q47a_audit
