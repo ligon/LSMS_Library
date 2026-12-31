@@ -203,7 +203,7 @@ def _recount_served_factors(out: pd.DataFrame, source: np.ndarray) -> None:
 def _historical_fit_input(df: pd.DataFrame) -> pd.DataFrame:
     """Reproduce the pre-#1725 pool without changing the serving frame.
 
-    Only this counterfactual fit omits the exact registered marker. Other
+    A control fit can omit the exact registered marker. Other
     derivations, including metric copies, still constrain the estimator.
     """
     if "Derivation" not in df:
@@ -245,7 +245,9 @@ def food_kg_factors_excluding_derivation_keys(
         Exact ``Derivation`` key tokens excluded from the price-ratio
         estimation pool (both purchase and non-purchase evidence) under
         ``policy`` in ``{'option_a', 'option_b'}``. Ignored under
-        ``policy == 'baseline'``.
+        ``policy == 'baseline'``. A control that omits the rounded key
+        from this list also fits the historical pool for those reports.
+        The high-level comparison requires this key in both alternatives.
     policy : {'baseline', 'option_a', 'option_b'}, default 'option_a'
         - ``'baseline'``: replays the historical pooled fit on a copy without
           the rounded-quantity marker. No released value changes.
@@ -306,9 +308,15 @@ def food_kg_factors_excluding_derivation_keys(
     # Blank Expenditure (and Quantity_kg if present) on flagged rows in an
     # evidence-only copy, following the same row-preserving masking pattern as
     # transformations._purchase_evidence (ledger #1725, §2/§4).
-    evidence = _historical_fit_input(df) if policy == "baseline" else df
+    # The baseline and the low-level serving-only control both need the
+    # historical pool. Keep the independent evidence and serving masks
+    # effective even when production excludes rounded reports by default.
+    evidence = df
+    if ROUNDED_DERIVATION_KEY not in excl_keys:
+        evidence = _historical_fit_input(df)
     if excluded_mask.any():
-        evidence = df.copy()
+        if evidence is df:
+            evidence = df.copy()
         for col in ("Expenditure", "Quantity_kg"):
             if col in df:
                 evidence[col] = df[col].mask(excluded_mask)

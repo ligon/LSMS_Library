@@ -143,7 +143,7 @@ class TestDerivationTokenParsing:
 
 
 class TestSyntheticCounterfactuals:
-    def test_historical_fit_alone_omits_the_exact_rounded_token(self, monkeypatch):
+    def test_historical_controls_alone_omit_the_exact_rounded_token(self, monkeypatch):
         df = _synthetic_two_wave_food()
         key = ROUNDED_DERIVATION_KEY
         other = _SEVEN_DAY_KEY
@@ -166,7 +166,19 @@ class TestSyntheticCounterfactuals:
                 df, policy=policy, exclude_derivation_keys=key
             )
             pd.testing.assert_frame_equal(df, original)
-        historical, borrow, withhold = seen
+        # Low-level controls can withhold inferred conversions without
+        # excluding their prices, or mask another key independently.
+        for keys in ((), (other,)):
+            food_kg_factors_excluding_derivation_keys(
+                df, policy="option_b", exclude_derivation_keys=keys,
+                withhold_derivation_keys=key,
+            )
+            pd.testing.assert_frame_equal(df, original)
+        historical, borrow, withhold, serving_only, separate = seen
+        pd.testing.assert_frame_equal(serving_only, historical)
+        pd.testing.assert_series_equal(separate["Derivation"], historical["Derivation"])
+        assert pd.isna(separate["Expenditure"].iloc[1])
+        assert separate["Expenditure"].iloc[0] == original["Expenditure"].iloc[0]
         assert historical["Derivation"].iloc[:6].fillna("-").tolist() == [
             "-", other, key + "-suffix", marker, "-", f"{other}+{marker}",
         ]

@@ -162,8 +162,12 @@ non-purchase factors. The original diagnostic delegated its historical
 baseline to that same estimator with no intervention, so a production
 filter would erase the comparison. Preserve the pooled fit in this private
 diagnostic by removing only that token from a temporary fit input for the
-baseline. Keep the zero-withheld marker, metric-copy keys, other registry
-keys, direct quantities and source data. The policy arms and public API
-have no switch to re-enable the historical fit. Verify the frozen pooled
+baseline and the low-level serving-only controls. The latter independently
+select prices to omit and conversions to withhold. A paired regression on
+this case found 20 withheld estimates in place of 28 when the production
+marker survived in a control fit. Keep the zero-withheld marker,
+metric-copy keys, other registry keys, direct quantities and source data.
+The high-level alternatives always mask rounded prices. The public API
+has no switch to re-enable the historical fit. Verify the frozen pooled
 counts both before and after combining the diagnostic with the production
 change. Search of Python references finds only the diagnostic and its tests.
