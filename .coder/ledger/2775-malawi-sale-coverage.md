@@ -166,3 +166,13 @@ after it. Preserve the #1724 key checks, existing constant messages
 for nonaffirmative sales and the different I and Q placements. The
 2024–25 `crop_production` script is outside #1831’s enrolled leaves.
 No new hash exemption or Make change is needed.
+
+### Preserve input types across pieces
+
+A Boolean amount in one invented direct piece became numeric when
+`assemble_crop_production` concatenated it with a separate ordinary
+integer or floating column before checking the values. The nullable
+numeric controls stayed mixed objects and were rejected as intended.
+Normalize each piece through `_sale_pieces` before concatenating their
+counts. Preserve the second sum, units and placement. Test both
+amounts and both ordinary numeric column types.
