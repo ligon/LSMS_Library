@@ -25,7 +25,7 @@ Data Scheme:
   # written by _/panel_ids.py from both covers and rosters via `make panel-ids`
   # (design A, GH #894 / #914). The 6,815 native links exclude the 63 whose
   # entire preload left. GH #1738 adds 45 same-key inferred links, identified
-  # in sample().Derivation and without a 2021-22 panel_weight. See _/CONTENTS.org.
+  # in sample().Derivation. All 6,860 have a 2021-22 panel_weight. See _/CONTENTS.org.
   panel_ids: !make
   cluster_features:
     # GRAIN (GH #323).  The declared grain is the cluster, (t, v) -- 670

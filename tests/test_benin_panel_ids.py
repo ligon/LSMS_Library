@@ -8,8 +8,8 @@ it ``PanelHH = Panel``, that key is a 2018-19 household, and its 2021-22 roster
 does not record its whole pre-loaded 2018-19 roster as gone
 (``Benin::panel_ids::all-preloaded-left-not-linked``).  The 2021-22 files carry no
 2018-19 identifier of their own. GH #1738 (2026-12-31) adds the high-confidence
-same-key Group A continuations. Only the native links retain the 2021-22
-``panel_weight`` proxy.
+same-key Group A continuations. Every link has the 2021-22 ``panel_weight``
+proxy.
 
 ``TestCommittedCrosswalk`` reads only the committed JSON and needs no microdata.
 It pins what makes a single-pass ``id_walk`` safe here: every key carries the
@@ -331,7 +331,7 @@ class TestAgainstTheFiles:
         assert len(both) == LINKED
         assert (a.loc[both] == b.loc[both]).all()
         assert not (hc.index.get_level_values("v") == "Mover").any()
-        # Rulings #1705 and #1738 restrict the proxy to native links.
+        # The proxy follows the link, native or inferred (rulings on #1705 and #1738).
         new = s[s["t"] == NEW].set_index("i")
         linked = new.index.isin(set(_committed()[0][NEW].values()))
         assert int(linked.sum()) == LINKED
@@ -339,8 +339,7 @@ class TestAgainstTheFiles:
         panel = cover.loc[cover["PanelHH"].astype(str).str.strip() == "Panel", "key"]
         native = linked & new.index.isin(panel)
         assert int(native.sum()) == NATIVE
-        assert new.loc[native, "panel_weight"].notna().all()
-        assert new.loc[linked & ~native, "panel_weight"].isna().all()
+        assert new.loc[linked, "panel_weight"].notna().all()
         assert new.loc[~linked, "panel_weight"].isna().all() and int((~linked).sum()) == 8032 - LINKED
         assert new["weight"].notna().all()
         assert s.loc[s["t"] == OLD, "panel_weight"].notna().all()

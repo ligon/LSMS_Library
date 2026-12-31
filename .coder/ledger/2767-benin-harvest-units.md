@@ -98,7 +98,7 @@ module imports `harvest_kg_factors`. GhanaLSS, Uganda and every other country ar
 
 ## §5 Open questions for the maintainer
 
-1. A harvest in sacks beside a sale of the same number in `Kg` (58057, 178031): (a) leave it
+1. A harvest in sacks beside a sale of the same number in `Kg` (58057 at 260 a unit; 178031 at 75, itself far from 250): (a) leave it
    without kilograms, as built, because harvest and sale differ in unit; (b) let the sale's own
    `Kg` correct the harvest.
 2. Should `s16dq05c` = number of sacks (14 sales of 100 or more; 7 not covered) correct a

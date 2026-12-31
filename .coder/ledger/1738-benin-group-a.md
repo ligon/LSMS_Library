@@ -177,3 +177,13 @@ implementation and require separate rechecking by the coordinator.
   passed, including #1468, #1966, #2748, #1738 and build-registry controls.
   Ordinary reads validate the current selection. An explicit all-cache
   trust request and concurrent edits during a build remain outside this fix.
+
+### 2026-12-31 — the ruling on `panel_weight` was replaced
+
+@ligon replaced "keep their 2021-22 `panel_weight` missing" (§1) the same day: the 45 get
+one, equal to their `poids`, as every household linked to 2018-19 in Senegal, Niger, Mali and
+Togo. `sample` now masks on the link alone: 6,860 households have a `panel_weight`, not 6,815.
+Measured from the raw weights file: 12 of the 45 have linked `Panel` neighbours in their own
+cluster and a median of 1.67 times their `poids`; 33 are in clusters with no `Panel` household.
+The 45 hold 0.89% of the total, and every other normalised value falls by 0.23%.
+Only `sample` changes. See `Benin/_/CONTENTS.org`, "Same-key roster continuations".

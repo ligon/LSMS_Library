@@ -62,11 +62,13 @@ def _linked_ids():
 
 
 def sample(df):
-    """Stamp the stratum and any roster link. Only native links keep the proxy.
+    """Stamp the stratum and any roster link. Every linked household has a panel_weight.
 
-    The survey supplies a cross-sectional poids, with different weights for
-    Panel and Non panel in mixed clusters. The 2026-12-31 ruling leaves
-    panel_weight missing on the Non panel continuations (GH #1738).
+    The survey ships no longitudinal weight, so panel_weight is the cross-sectional
+    poids of each household linked to 2018-19, flagged Panel or not, as in Senegal,
+    Niger, Mali and Togo (ruling 2026-12-31, GH #1738, replacing that day's NA for the
+    45 Non panel continuations). In a cluster with both, the Non panel poids has a
+    median of 2.18 times the Panel one.
     """
     out = _stamp_region_milieu_stratum(df, 'Benin')
     ids = pd.Index(out.index.get_level_values('i') if 'i' in out.index.names else out['i'])
@@ -79,7 +81,7 @@ def sample(df):
     derived = linked & flag.eq('Non panel')
     out.loc[derived, 'Derivation'] = out.loc[derived, 'Derivation'].map(
         lambda key: _union_keys([key, GROUP_A_KEY]))
-    out['panel_weight'] = out['panel_weight'].where(linked & flag.eq('Panel'))
+    out['panel_weight'] = out['panel_weight'].where(linked)
     return out
 
 

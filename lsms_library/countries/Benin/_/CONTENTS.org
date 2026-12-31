@@ -959,7 +959,7 @@ record is =_/sampling.yml=.
 *Weights.*  =poids= (=ehcvm_ponderations=, labelled "PS poids de sondage lissé pop_2022") equals
 =ehcvm_welfare.hhweight= on 8,032 of 8,032.  The BID's =hhweight= is not this file's name.  It takes one value in each
 of the 1,007 (grappe, =PanelHH=) pairs, two in 337 of 670 grappes.  No longitudinal weight is shipped, so
-=panel_weight= is =poids=, as Togo.  Do not read it as a panel weight; a family ruling is pending.
+=panel_weight= is =poids=, as Togo, on the linked households only.  Do not read it as a longitudinal weight.
 
 ** GPS: a cluster point, not stated to be displaced or not
 
@@ -1575,9 +1575,9 @@ is not compared).
 No longitudinal weight is shipped.  =poids= (=ehcvm_ponderations_ben2021.dta=) is the wave's
 CROSS-SECTIONAL weight: the BID calls it "calculated for each household, taking into account the
 panel dimension", and it equals =ehcvm_welfare.hhweight= on all 8,032.  Since the ruling,
-=2021-22/_/mapping.py:sample= serves it as =panel_weight= on the 6,815 linked households only and NA
-on the 1,217 others (the =sample()= convention for a household outside the panel); =weight= is
-unchanged.  On the linked households it is still a cross-sectional weight: read it as "the weight of
+=2021-22/_/mapping.py:sample= serves it as =panel_weight= on the linked households only (6,815, and
+6,860 since 2026-12-31, GH #1738) and NA on the others (the =sample()= convention for a household
+outside the panel); =weight= is unchanged.  On the linked households it is still a cross-sectional weight: read it as "the weight of
 a household the panel follows", not as a longitudinal weight.
 Measured (compare job 41280134): 2021-22 =panel_weight= non-NA on 6,815 of 8,032 (was 8,032); on
 each linked household it is the base value times 1.09887, the same constant on all 6,815, because the
@@ -1766,7 +1766,7 @@ collision with an already-linked 6,815 household.  None can be linked 1-to-1.
 
 No raw 2021-22 file ships a longitudinal =panel_weight=; =poids= equals =hhweight= on
 all 8,032 households and is served as =panel_weight= only on the 6,815 linked
-households (=NA= on all 1,217 others).  Crucially, =poids= takes one value per
+households (=NA= on all 1,217 others) [2026-12-31: on all 6,860 links, below].  Crucially, =poids= takes one value per
 =(grappe, PanelHH)= cell and differs between =Non panel= and =Panel= in all 337 of 337
 grappes containing both (median =Non panel / Panel= ratio 2.183, p10 1.339, p90 3.400;
 mean =poids= 278.61 on linked vs 450.21 on Group A and 403.40 on Group B).  Any ruling
@@ -1800,9 +1800,28 @@ the same totals on different households. The roster filter is separate (#1565).
 
 The crosswalk is a dictionary. Filter the 2021-22 =sample= rows for the
 =Benin::panel_ids::same-key-roster-continuation= token in =Derivation=
-(split on =+=). These rows also retain their stratum key. All 45 keep
-their cross-sectional =weight= and have missing =panel_weight=. Only
-the 6,815 native links carry the proxy. The baseline wave is unchanged.
+(split on =+=). These rows also retain their stratum key. The baseline
+wave is unchanged.
+
+*Their =panel_weight= is their =poids=* (ruling @ligon, 2026-12-31,
+replacing the NA of comment 8241740275). The survey ships no longitudinal
+weight. As in Senegal, Niger, Mali and Togo, =panel_weight= is the
+cross-sectional weight of every household linked to 2018-19, flagged
+=Panel= or not: 6,860 households. The 1,172 unlinked ones have none.
+
+The 45 come from the refreshment group, whose =poids= is larger. In the
+337 clusters with both groups its median is 2.18 times the =Panel= value.
+- 12 of the 45, in 11 clusters, have linked =Panel= neighbours. Their
+  =poids= over the neighbours' has a median of 1.67 (0.33 to 3.37) and is
+  larger for 8 of the 12.
+- The other 33 are in 14 clusters with no =Panel= household at all, so
+  there is nobody to compare them with.
+- The 45 average 377.1 against 278.6 for the 6,815. Normalised, they run
+  from 0.43 to 2.29 and average 1.35. They hold 0.89% of the total
+  =panel_weight= and are 0.66% of the linked households.
+- Every other =panel_weight= falls by 0.23%, because the mean moved.
+  =weight= does not change.
+To leave them out of a weighted panel, drop the rows with the key above.
 
 =Country.derivation_inputs= for that key returns the 252 preloads with
 the cover flags and their earlier answers (shared names suffixed =_2018=).
@@ -1876,7 +1895,8 @@ were merged into =_/sampling.yml=: 2018-19 a new, =served_strata=-only entry; 20
 =panel:= block (no duplicate wave key).  Both =constructed=, naming
 =Benin::sample::region-milieu-stratum=.  Measured cold at the integrated tree =fbed85bba= (burst job
 41283665): 2021-22 =sample()= serves a stratum on all 8,032 households with the key on every one,
-after the GH #1705 id walk (1,217 households keep their =E2_= id, =panel_weight= on 6,815).  Benin
+after the GH #1705 id walk (1,217 households keep their =E2_= id, =panel_weight= on 6,815; both counts
+changed with GH #1738).  Benin
 leaves =tests/test_sampling.py::SERVED_STRATA_PENDING=.  The option-25 key of 2021-22 =shocks= is on
 13 rows and =derivation_inputs= returns the same 13 =(t, i, Shock)= rows on the walked ids (coping red
 team F10; =tests/test_gh1562_coping_build.py::test_option_25_key_sits_on_its_rows_and_joins_its_inputs=).

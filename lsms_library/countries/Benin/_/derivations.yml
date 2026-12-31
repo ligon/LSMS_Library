@@ -558,7 +558,8 @@ Benin::panel_ids::same-key-roster-continuation:
     increase of 1 to 5 years inclusive. Require at least one match, at
     least half the entire earlier roster, and either agreement on the
     heads' sex or at least two matches. Stamp the 2021-22 sample row
-    alongside its stratum derivation. Keep panel_weight missing.
+    alongside its stratum derivation. panel_weight is poids, as on every
+    linked household.
   function: lsms_library.countries.Benin._.panel_ids:group_a_continuations
   inputs: lsms_library.countries.Benin._.panel_ids:inputs_group_a
   raw_variables: [grappe, menage, PanelHH, s00q07d, s00q07e, s00q08, s00q23a,
@@ -579,6 +580,14 @@ Benin::panel_ids::same-key-roster-continuation:
       basis: modelling-choice
       evidence: >-
         GH #1738, @ligon 2026-12-31, comment 8241740275, Option 1.
+    - text: >-
+        poids stands in for a panel weight, whether or not the cover flags the household,
+        as in Senegal, Niger, Mali and Togo. It is cross-sectional, and in the 337 grappes
+        with both groups the Non panel value has a median of 2.18 times the Panel one.
+      basis: modelling-choice
+      evidence: >-
+        Ruling @ligon 2026-12-31 (GH #1738), replacing the NA of comment 8241740275 on the
+        same day. ehcvm_ponderations_ben2021.dta ships no longitudinal weight.
   validated_against: >-
     tests/test_gh1738_benin_group_a.py and tests/test_benin_panel_ids.py
     compare to the independent PR #2722 classification and both full covers.
