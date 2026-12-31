@@ -7547,6 +7547,44 @@ price one cut at the other's price.  This country's =u= table, like Burkina Faso
 =tests/test_food_audit_last_purchase.py=; the cross-country table is in Burkina Faso's
 =CONTENTS.org= (2026-12-17).
 
+** Physical checks, cut premium & downstream Tas-fold pooling (2026-12-29, GH #2132)
+
+After the 3,357 #1707 no-=vague= rice exclusions, Mali accounts for 54 of the
+58 opposing bone-in/boneless switches with positive purchased remainder across
+Burkina Faso, Mali and Niger (33 in 2018-19, 21 in 2021-22; 0 valued by #876
+because =ehcvm.unit_match= runs on native =s07bq03b/07b= before =u= folding).
+Of Mali's 12 both-heaps (104 <-> 141) switches (11 in 2018-19, 1 in 2021-22),
+*6 pass #1452 NSU physical checks* (5 in 2018-19, 1 in 2021-22 — all =Viande
+de bœuf=, where both 104 and 141 have ordered graded sizes and no
+=several_scales= flag).  The other 6 (all 2018-19) fail because
+=ehcvm_nsu_mli2021.dta= has inverted graded size medians on =Viande de mouton=
+104 (5 rows: Petit 231.0 g > Moyen 212.0 g) and =Viande de chèvre= 141 (1 row:
+Moyen 509.0 g > Grand 277.5 g).
+
+*Empirical cut premium.*  On paid last purchases in 2021-22, boneless beef by
+the kg (140) sits at 3,000 FCFA/kg vs 2,500 FCFA/kg for bone-in (103, +500
+FCFA/kg, +20.0%).  Across same-stratum paired meat heap cells (141 vs 104),
+boneless heaps carry a median premium of +263 FCFA/kg (1.079x, 53 cells) in
+2018-19 and +100 FCFA/heap (1.125x) / +782 FCFA/kg (1.323x, 39 cells) in
+2021-22 (beef Petit 500 vs 300 FCFA/heap, 3,537 vs 2,245 FCFA/kg).
+
+*Downstream =Tas= / =Kg= folding consequences.*  Because
+=Mali/_/categorical_mapping.org:78-79,98-99= folds all four meat-cut codes to
+=Kg= and =Tas=, 0 within-household =(t, i, j, u, s)= collisions occur (each
+meat species is a distinct =harmonize_food= Preferred Label), and #1452
+=Quantity_kg= reads native codes before folding (100% of Mali's 3,202 2018-19
+and 2,743 2021-22 meat =Tas= rows are served by =survey_kg=).  However, every
+downstream consumer keyed on served =u= pools bone-in and boneless cuts across
+households: =food_prices(units='unitvalue')= mixes 104 and 141 inside
+=Tas (Petit/Moyen/Grand)= and 103 and 140 inside =Kg=; =purchase_gap_median=
+(443 meat rows) and =median_price= (2,033 non-purchase meat rows) value
+unpriced boneless heaps using 95%+-bone-in =Tas= donor pools; =Metrology=
+(=_fit_food._native_units=) fits one unit key per =Tas (<Size>)= and =Kg=;
+and pre-EHCVM =food_kg_factors= (2014-15 under option B with #1452 stripped)
+pools both cuts in its price-ratio estimator.  Audited read-only by
+=lsms_library/_ehcvm_meat_unit_cut_audit.py= and pinned by
+=tests/test_gh2132_ehcvm_meat_unit_cuts.py=; no served value changed.
+
 * 2026-12-21 -- The refused =s7fq13d= factors are shown per row (GH #2138)
 Ruling @ligon 2026-12-21, (b): =harvest_kg_factors= now carries each reported
 =KgFactor= its screen refuses, with the rule, as =kg_reported_refused= and

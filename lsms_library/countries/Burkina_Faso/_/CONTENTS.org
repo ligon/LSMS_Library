@@ -6646,6 +6646,44 @@ at 50 kg, 16 at 5 kg; six of them stored a hair below the mark, five as 24.99999
 50 kg count as 49.99999412, which the comparison =np.isclose= matches) have not been examined
 beside their peers.  [2026-12-20, issue 2150: this read "24.9999995 or 49.999999".]
 
+** Correction & measurement (2026-12-29, GH #2132)
+
+*Correction to lines 6519--6522 above.*  The 2026-12-17 entry states that
+"This country's =u= table, like Mali's, serves both heaps as =Tas= (and both
+'au Kg' as =Kg=), so in =food_acquired= a bone-in heap (753 consumption lines
+in 2018-19, 1,249 in 2021-22) and a boneless one (77, 43) share =(j, u)=".
+That holds for *2021-22* (both Panel and Cross-Section), where native Stata
+labels spell code 104 as =Avec os au tas= and code 141 as =Sans os au tas=,
+so =Burkina_Faso/_/categorical_mapping.org:369,407= folds both to =Tas= (0
+served rows contain =os= in 2021-22).
+
+It does *not* hold for *2018-19*.  =s07b_me_bfa2018.dta= leaves codes 103,
+104, 140 and 141 unlabelled; =2018-19/_/data_info.yml:362= decodes them via
+=ehcvm_units.org=, where code 104 is spelled =Avec os en tas= (=en=, not
+=au=).  Because =categorical_mapping.org:369= only maps =Avec os au tas ->
+Tas=, 2018-19 serves code 104 *un-folded* as =Avec os en tas (Petit/Moyen/Grand)=
+(756 served rows: 372 Petit, 320 Moyen, 64 Grand), while folding code 141
+(=Sans os au tas=) into =Tas (<Size>)= and folding both 103 and 140 into =Kg=.
+Code 104 therefore splits across waves (=Avec os en tas (<Size>)= in 2018-19
+vs =Tas (<Size>)= in 2021-22).
+
+*Cut-switch physical checks & empirical price/weight gap.*  After the two
+#2054 panel bill exclusions, Burkina Faso has 0 opposing bone-in/boneless
+switches in 2018-19 and 2 in 2021-22 (both cross-section, 0 both-heaps, 0
+passing the #1452 both-heaps physical check, 0 valued by #876).  Within-household
+=(t, i, j, u, s)= collisions from unit folding are 0 in both waves.  On paid
+meat last purchases, boneless beef by the kg (140) commands +500 FCFA/kg over
+bone-in (103) unconditionally in both waves (1,500 vs 2,000 in 2018-19; 2,000
+vs 2,500 in 2021-22; same-stratum paired 2021-22 median +250 FCFA/kg, 1.111x
+over 17 cells).  On heaps (141 vs 104), vendors hold the nominal heap price
+fixed at 500 FCFA (same-stratum paired ratio 1.000x) while NSU boneless heaps
+weigh 10--23% less (beef Petit 237.0 vs 277.5 g, Moyen 270.0 vs 351.0 g,
+Grand 484.25 vs 537.75 g), producing a same-stratum paired boneless FCFA/kg
+premium of +368 FCFA/kg (1.235x, 28 cells) in 2018-19 and +855 FCFA/kg
+(1.300x, 25 cells) in 2021-22.  Audited read-only by
+=lsms_library/_ehcvm_meat_unit_cut_audit.py= and pinned by
+=tests/test_gh2132_ehcvm_meat_unit_cuts.py=; no served value changed.
+
 * 2026-12-21 -- The refused =Y09C= factors are shown per row (GH #2138)
 Ruling @ligon 2026-12-21, (b): =harvest_kg_factors= now carries each reported
 =KgFactor= its screen refuses, with the rule, as =kg_reported_refused= and
