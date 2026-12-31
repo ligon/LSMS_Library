@@ -5704,6 +5704,8 @@ Source, credit and payment do not establish the quantity purchased.
 The distinction from manure suggests a mineral input. The dictionaries
 give field names only. In particular, the name =FERTNO= alone does not
 identify a product. No grade or nitrogen fraction is established.
+In both files, a nonmissing =FERTNO= can repeat within a household
+across named crop lines. Do not use it as a unique line key.
 The sentence above, “Every other country names the chemical”, has an
 exception in Uganda, whose UNPS also uses classes (see
 =transformations._NITROGEN_CONTENT=).

@@ -1,7 +1,7 @@
 """Read-only GLSS1/2 Section 9D coverage for #1108.
 
 From a checkout with its GhanaLSS inputs and sample sources available, run
-    python -c "from lsms_library._ghanalss_fertilizer_nshare_audit import audit; print(audit()['nitrogen'])"
+    python -c "from lsms_library._ghanalss_fertilizer_nshare_audit import audit; print(audit())"
 The current map gives no estimate. See GhanaLSS/_/CONTENTS.org, Section 9D.
 """
 
