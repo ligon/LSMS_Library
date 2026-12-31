@@ -11,19 +11,24 @@ in GH #2425 without modifying any country configuration, crosswalk JSON, or buil
    zero-member-overlap links benchmarked against a deterministic within-cluster
    random-pairing permutation baseline.
 2. **Within-cluster member-matching recovery (`CotedIvoire`, `2018-19` -> `2021-22`)**:
-   Audits raw linkage fields and tests within-cluster bipartite household member
-   matching across all shared ``grappe`` clusters (accounting for full within-cluster
-   ``menage`` renumbering).  Quantifies unambiguous unique matches, same-``menage`` vs
-   different-``menage`` counts, and permuted-cluster false-match rates.
+   Reads the raw linkage fields and matches households inside each shared ``grappe``
+   on their members' sex and birth date.  Counts the matches with one best candidate,
+   those that keep their ``menage``, and those that do not.
 3. **Linkability diagnosis (`Togo`, `2018` -> `2021-22`)**:
-   Documents why Togo currently serves no ``panel_ids``, decomposes the ``4,366``
-   repeat-flagged ``(grappe, menage)`` pairs (and sibling flag strata) into continuing
-   same-key households, within-cluster renumbered households, and replacements, and
-   reports projected match and false-match rates for member-verified wiring options.
+   Splits the ``4,366`` repeat-flagged ``(grappe, menage)`` pairs (and the sibling flag
+   strata) by how well the members under the same key agree, and projects what each
+   way of wiring ``panel_ids`` would link.
 
-No build path or country module imports this file (zero ``Country._table_cache_hash``
-or ``Wave._input_hash`` movement).  All public outputs contain aggregate statistics
-only — no raw household identifiers or personal records are emitted in summaries.
+What these counts are not.  A match is an agreement of recorded sex and birth dates;
+nobody has confirmed that the two households are the same.  The matcher keeps each
+household's best candidate, so its matches agree by construction.  The comparison runs
+use the wrong clusters or another household of the cluster.  They show how often the
+rule fires there, not the share of matches in the right cluster that are wrong, so no
+precision follows from them.  That most matched Côte d'Ivoire households have another
+``menage`` fits a renumbering; it does not show that every cluster was renumbered.
+The wiring options are projections under each option's rule.
+
+No library module imports this file.
 """
 from __future__ import annotations
 
@@ -50,7 +55,7 @@ __all__ = [
     "score_household_pair",
     "evaluate_served_links",
     "match_within_clusters",
-    "estimate_permutation_false_match_rate",
+    "mismatched_cluster_match_rate",
     "audit_served_country_panel_links",
     "audit_cotedivoire_within_cluster_recovery",
     "audit_togo_panel_linkability",
@@ -426,12 +431,18 @@ def _evaluate_link_set(
     has_preload_demographics: bool,
     baseline_year: int = 2018,
 ) -> dict[str, Any]:
-    """Evaluate served or chance-permuted ``(gm_21, gm_18)`` household pairs."""
+    """Evaluate served or chance-permuted ``(gm_21, gm_18)`` household pairs.
+
+    ``has_preload_demographics`` False means the follow-up file carries no sex or age
+    for a departed member (Benin).  What needs them is then None, not a failure.
+    ``hh_head_departed_by_number`` counts households whose 2018-19 head is matched only
+    by a departed member's number.
+    """
     n_pairs = len(pairs)
     pre_cur_total = pre_cur_y1 = pre_cur_y5 = 0
     pre_dep_total = pre_dep_pid_present = pre_dep_demo_y5 = 0
     hh_pre_cur_match_y5 = hh_pre_all_match_y5 = 0
-    hh_head_cur_match = hh_head_cur_or_dep_match = 0
+    hh_head_cur_match = hh_head_cur_or_dep_match = hh_head_dep_number = 0
     hh_zero_cur_y1 = hh_zero_cur_y5 = hh_zero_all_y5 = 0
     hh_zero_cur_y5_with_pid_sex = hh_zero_cur_y5_with_dep_pid = 0
     hh_zero_cur_y5_neither = 0
@@ -519,7 +530,7 @@ def _evaluate_link_set(
                         dep_head_ok = True
                         break
                 else:
-                    dep_head_ok = True
+                    hh_head_dep_number += 1
                     break
             if dep_head_ok:
                 hh_head_cur_or_dep_match += 1
@@ -560,16 +571,18 @@ def _evaluate_link_set(
                         )
                     )
             ov_all_y5 = max_bipartite_member_matches(valid_18, valid_21_all, year_tol=5)
-        else:
-            ov_all_y5 = ov_cur_y5
-
-        if ov_all_y5 == 0 and not any_all_pre_y5:
-            hh_zero_all_y5 += 1
+            if ov_all_y5 == 0 and not any_all_pre_y5:
+                hh_zero_all_y5 += 1
 
     pre_all_total = pre_cur_total + pre_dep_total
     pre_all_demo_y5 = pre_cur_y5 + pre_dep_demo_y5
+    if not has_preload_demographics:
+        pre_dep_demo_y5 = pre_all_demo_y5 = hh_pre_all_match_y5 = None
+        hh_head_cur_or_dep_match = hh_zero_all_y5 = None
 
-    def _rate(num: int, den: int) -> float:
+    def _rate(num: int | None, den: int) -> float | None:
+        if num is None:
+            return None
         return round(num / den, 6) if den > 0 else 0.0
 
     return {
@@ -595,6 +608,7 @@ def _evaluate_link_set(
         "hh_head_current_match_rate": _rate(hh_head_cur_match, n_pairs),
         "hh_head_current_or_departed_match": hh_head_cur_or_dep_match,
         "hh_head_current_or_departed_match_rate": _rate(hh_head_cur_or_dep_match, n_pairs),
+        "hh_head_departed_by_number": None if has_preload_demographics else hh_head_dep_number,
         "hh_zero_overlap_current_y1": hh_zero_cur_y1,
         "hh_zero_overlap_current_y1_rate": _rate(hh_zero_cur_y1, n_pairs),
         "hh_zero_overlap_current_y5": hh_zero_cur_y5,
@@ -663,7 +677,7 @@ def _passes_match_tier(
     *,
     tier: str,
 ) -> bool:
-    """Decision predicate for unambiguous within-cluster household matching."""
+    """Whether the best candidate in the cluster is far enough ahead of the next one."""
     if tier == "dob_anchor":
         return bool(best.nondefault_dob_matches >= 1 and best.score >= 6.5 and margin_score >= 5.0)
     if tier == "ehcvm_rule":
@@ -822,7 +836,7 @@ def match_within_clusters(
         Follow-up ``(grappe, menage)`` keys to evaluate.
     cluster_remap
         Optional derangement ``{grappe_21: grappe_18}`` used for mismatched-cluster
-        permutation false-match estimation.
+        comparison runs.
     tier
         One of ``'dob_anchor'``, ``'ehcvm_rule'``, ``'ultra'``, ``'high'``.
     enforce_one_to_one
@@ -857,7 +871,7 @@ def _derange_clusters(clusters: Sequence[int], rng: np.random.Generator) -> dict
     return {int(a): int(b) for a, b in zip(arr, perm)}
 
 
-def estimate_permutation_false_match_rate(
+def mismatched_cluster_match_rate(
     members_18: Mapping[tuple[int, int], Sequence[MemberRecord]],
     members_21: Mapping[tuple[int, int], Sequence[MemberRecord]],
     keys_21: Iterable[tuple[int, int]],
@@ -867,7 +881,11 @@ def estimate_permutation_false_match_rate(
     tier: str = "ultra",
     enforce_one_to_one: bool = True,
 ) -> dict[str, Any]:
-    """Estimate false-match rate by running the identical matcher across mismatched clusters."""
+    """How often the matcher fires when each cluster is paired with another one.
+
+    Not a false-match rate for the right clusters: a wrong household there shares the
+    cluster's own age structure, ethnicity and religion.
+    """
     if n_permutations < 1:
         raise ValueError("n_permutations must be >= 1")
     clusters = sorted({g for g, _ in members_18})
@@ -896,9 +914,9 @@ def estimate_permutation_false_match_rate(
         "n_permutations": n_permutations,
         "seed": seed,
         "n_evaluated": n_eval,
-        "false_match_counts": counts,
-        "mean_false_matches": round(float(np.mean(counts)), 2),
-        "mean_false_match_rate": round(float(np.mean(rates)), 6),
+        "mismatched_match_counts": counts,
+        "mean_mismatched_matches": round(float(np.mean(counts)), 2),
+        "mean_mismatched_match_rate": round(float(np.mean(rates)), 6),
     }
 
 
@@ -1000,7 +1018,7 @@ def audit_cotedivoire_within_cluster_recovery(
     n_permutations: int = 3,
     seed: int = 2425,
 ) -> dict[str, Any]:
-    """Item 2: Côte d'Ivoire 2018-19 -> 2021-22 within-cluster member-matching recovery audit."""
+    """Item 2: households of Côte d'Ivoire 2021-22 with one best 2018-19 match in the cluster."""
     root = countries_root()
     s00_18 = get_dataframe(root / "CotedIvoire/2018-19/Data/Menage/s00_me_CIV2018.dta", convert_categoricals=False)
     s01_18 = get_dataframe(root / "CotedIvoire/2018-19/Data/Menage/s01_me_CIV2018.dta", convert_categoricals=False)
@@ -1069,9 +1087,9 @@ def audit_cotedivoire_within_cluster_recovery(
             "n_permutations": n_permutations,
             "seed": seed,
             "n_evaluated": perm_eval,
-            "false_match_counts": perm_counts,
-            "mean_false_matches": round(float(np.mean(perm_counts)), 2),
-            "mean_false_match_rate": round(float(np.mean(perm_rates)), 6),
+            "mismatched_match_counts": perm_counts,
+            "mean_mismatched_matches": round(float(np.mean(perm_counts)), 2),
+            "mean_mismatched_match_rate": round(float(np.mean(perm_rates)), 6),
         }
 
         vague_agree = sum(
@@ -1085,19 +1103,20 @@ def audit_cotedivoire_within_cluster_recovery(
             if q07d_map.get((row["g21"], row["m21"])) == "Oui"
         )
         n_u = p1_res["n_unique_matched"]
-        ppv = round(max(0.0, 1.0 - perm_res["mean_false_matches"] / n_u), 6) if n_u else 0.0
+        # Descriptive: matches here beyond the count in mismatched clusters. Not a precision.
+        excess = round(max(0.0, 1.0 - perm_res["mean_mismatched_matches"] / n_u), 6) if n_u else 0.0
         tiers_report[tier] = {
             "panel_flagged": {
                 **_strip_private_matches(p1_res),
                 "vague_agree": vague_agree,
                 "vague_agree_rate": round(vague_agree / n_u, 6) if n_u else 0.0,
-                "estimated_ppv": ppv,
+                "excess_over_mismatched_share": excess,
             },
             "nonpanel_control": {
                 **_strip_private_matches(p0_res),
                 "n_s00q07d_oui": p0_q07d_oui,
             },
-            "permutation_false_match": perm_res,
+            "mismatched_clusters": perm_res,
         }
 
     # Size breakdown under the primary 'ultra' tier.
@@ -1146,18 +1165,25 @@ def audit_cotedivoire_within_cluster_recovery(
     }
 
 
-def _same_key_verified(ps: PairScore) -> bool:
-    """Member-verified same-key criterion (non-default DOB, 2+ exact years, head+1, or 2+ within-1yr)."""
+def _same_key_matched(ps: PairScore) -> bool:
+    """A non-default birth date, two exact birth years, two within a year, or the head alone.
+
+    The head counts among ``within_1_matches``, so a head of the same sex born within a
+    year is enough by itself.
+    """
     return bool(
         ps.nondefault_dob_matches >= 1
         or ps.exact_year_matches >= 2
-        or (ps.head_match_1 >= 1 and ps.within_1_matches >= 1)
+        or ps.head_match_1 >= 1
         or ps.within_1_matches >= 2
     )
 
 
-def _same_key_strict_verified(ps: PairScore) -> bool:
-    """Stricter same-key criterion for low false-match screening on mixed groups."""
+def _same_key_strict_matched(ps: PairScore) -> bool:
+    """As :func:`_same_key_matched`, but the head needs one other member within a year.
+
+    A one-person follow-up household passes on the head's exact birth year.
+    """
     return bool(
         ps.nondefault_dob_matches >= 1
         or ps.exact_year_matches >= 2
@@ -1171,7 +1197,7 @@ def audit_togo_panel_linkability(
     n_permutations: int = 3,
     seed: int = 2425,
 ) -> dict[str, Any]:
-    """Item 3: Togo 2018 -> 2021-22 panel linkability and member-verification diagnosis."""
+    """Item 3: how well Togo's 2018 and 2021-22 households agree under each panel flag."""
     root = countries_root()
     s00_18 = get_dataframe(root / "Togo/2018/Data1/s00_me_tgo2018.dta", convert_categoricals=False)
     s01_18 = get_dataframe(root / "Togo/2018/Data1/s01_me_tgo2018.dta", convert_categoricals=False)
@@ -1252,9 +1278,9 @@ def audit_togo_panel_linkability(
                         head_was_nonhead += 1
                 if ps.within_1_matches >= 1 and 2 * ps.within_1_matches >= min(ps.n_18, ps.n_21):
                     same_w1_half += 1
-                if _same_key_verified(ps):
+                if _same_key_matched(ps):
                     same_ver += 1
-                if _same_key_strict_verified(ps):
+                if _same_key_strict_matched(ps):
                     same_strict += 1
                 if ps.within_5_matches == 0:
                     same_zero5 += 1
@@ -1273,10 +1299,10 @@ def audit_togo_panel_linkability(
             "same_key_head_was_2018_nonhead": head_was_nonhead,
             "same_key_within1_half_roster": same_w1_half,
             "same_key_within1_half_roster_rate": round(same_w1_half / n, 6) if n else 0.0,
-            "same_key_member_verified": same_ver,
-            "same_key_member_verified_rate": round(same_ver / n, 6) if n else 0.0,
-            "same_key_strict_verified": same_strict,
-            "same_key_strict_verified_rate": round(same_strict / n, 6) if n else 0.0,
+            "same_key_member_matched": same_ver,
+            "same_key_member_matched_rate": round(same_ver / n, 6) if n else 0.0,
+            "same_key_strict_matched": same_strict,
+            "same_key_strict_matched_rate": round(same_strict / n, 6) if n else 0.0,
             "same_key_zero_overlap_y5": same_zero5,
             "same_key_zero_overlap_y5_rate": round(same_zero5 / n, 6) if n else 0.0,
             "ultra_within_cluster_same_menage": ultra_same,
@@ -1304,14 +1330,14 @@ def audit_togo_panel_linkability(
         ch_n += 1
         if ps.head_match_5 >= 1:
             ch_head5 += 1
-        if _same_key_verified(ps):
+        if _same_key_matched(ps):
             ch_ver += 1
-        if _same_key_strict_verified(ps):
+        if _same_key_strict_matched(ps):
             ch_strict += 1
         if ps.within_5_matches == 0:
             ch_zero5 += 1
 
-    perm_ultra = estimate_permutation_false_match_rate(
+    perm_ultra = mismatched_cluster_match_rate(
         members_18,
         members_21,
         repeat_4366_keys,
@@ -1327,38 +1353,39 @@ def audit_togo_panel_linkability(
     n_4366 = s_p1["n_households"] + s_p2["n_households"]
     n_pond1 = s_p1["n_households"] + s_np1["n_households"]
 
-    # Projected wiring options if Togo panel_ids were wired
+    # Projections: links each rule would make. The chance figures assume that a wrong
+    # link agrees as often as another household of the same cluster does.
     wiring_options = {
         "pond_panel_eq_1": {
             "n_links": n_pond1,
             "same_key_head_match_y5_rate": round((s_p1["same_key_head_match_y5"] + s_np1["same_key_head_match_y5"]) / n_pond1, 6),
-            "same_key_member_verified": s_p1["same_key_member_verified"] + s_np1["same_key_member_verified"],
-            "same_key_member_verified_rate": round((s_p1["same_key_member_verified"] + s_np1["same_key_member_verified"]) / n_pond1, 6),
-            "same_key_strict_verified": s_p1["same_key_strict_verified"] + s_np1["same_key_strict_verified"],
-            "same_key_strict_verified_rate": round((s_p1["same_key_strict_verified"] + s_np1["same_key_strict_verified"]) / n_pond1, 6),
+            "same_key_member_matched": s_p1["same_key_member_matched"] + s_np1["same_key_member_matched"],
+            "same_key_member_matched_rate": round((s_p1["same_key_member_matched"] + s_np1["same_key_member_matched"]) / n_pond1, 6),
+            "same_key_strict_matched": s_p1["same_key_strict_matched"] + s_np1["same_key_strict_matched"],
+            "same_key_strict_matched_rate": round((s_p1["same_key_strict_matched"] + s_np1["same_key_strict_matched"]) / n_pond1, 6),
             "same_key_zero_overlap_y5": s_p1["same_key_zero_overlap_y5"] + s_np1["same_key_zero_overlap_y5"],
             "same_key_zero_overlap_y5_rate": round((s_p1["same_key_zero_overlap_y5"] + s_np1["same_key_zero_overlap_y5"]) / n_pond1, 6),
         },
         "panelhh_recurring_4366": {
             "n_links": n_4366,
             "same_key_head_match_y5_rate": round((s_p1["same_key_head_match_y5"] + s_p2["same_key_head_match_y5"]) / n_4366, 6),
-            "same_key_member_verified": s_p1["same_key_member_verified"] + s_p2["same_key_member_verified"],
-            "same_key_member_verified_rate": round((s_p1["same_key_member_verified"] + s_p2["same_key_member_verified"]) / n_4366, 6),
-            "same_key_strict_verified": s_p1["same_key_strict_verified"] + s_p2["same_key_strict_verified"],
-            "same_key_strict_verified_rate": round((s_p1["same_key_strict_verified"] + s_p2["same_key_strict_verified"]) / n_4366, 6),
+            "same_key_member_matched": s_p1["same_key_member_matched"] + s_p2["same_key_member_matched"],
+            "same_key_member_matched_rate": round((s_p1["same_key_member_matched"] + s_p2["same_key_member_matched"]) / n_4366, 6),
+            "same_key_strict_matched": s_p1["same_key_strict_matched"] + s_p2["same_key_strict_matched"],
+            "same_key_strict_matched_rate": round((s_p1["same_key_strict_matched"] + s_p2["same_key_strict_matched"]) / n_4366, 6),
             "same_key_zero_overlap_y5": s_p1["same_key_zero_overlap_y5"] + s_p2["same_key_zero_overlap_y5"],
             "same_key_zero_overlap_y5_rate": round((s_p1["same_key_zero_overlap_y5"] + s_p2["same_key_zero_overlap_y5"]) / n_4366, 6),
         },
-        "pond_panel_eq_1_plus_strict_verified_431": {
-            "n_links": n_pond1 + s_p2["same_key_strict_verified"],
-            "added_from_431": s_p2["same_key_strict_verified"],
-            "chance_strict_fpr_in_431": round(ch_strict / ch_n, 6) if ch_n else 0.0,
-            "expected_false_added_from_431": round((ch_strict / ch_n) * s_p2["n_households"], 1) if ch_n else 0.0,
+        "pond_panel_eq_1_plus_strict_matched_431": {
+            "n_links": n_pond1 + s_p2["same_key_strict_matched"],
+            "added_from_431": s_p2["same_key_strict_matched"],
+            "other_household_strict_rate": round(ch_strict / ch_n, 6) if ch_n else 0.0,
+            "projected_chance_added_from_431": round((ch_strict / ch_n) * s_p2["n_households"], 1) if ch_n else 0.0,
         },
-        "strict_member_verified_flagged_union": {
-            "n_links": s_p1["same_key_strict_verified"] + s_p2["same_key_strict_verified"] + s_np1["same_key_strict_verified"],
+        "strict_member_matched_flagged_union": {
+            "n_links": s_p1["same_key_strict_matched"] + s_p2["same_key_strict_matched"] + s_np1["same_key_strict_matched"],
             "pool_size": n_pond1 + s_p2["n_households"],
-            "chance_strict_fpr": round(ch_strict / ch_n, 6) if ch_n else 0.0,
+            "other_household_strict_rate": round(ch_strict / ch_n, 6) if ch_n else 0.0,
         },
     }
 
@@ -1390,11 +1417,11 @@ def audit_togo_panel_linkability(
         "same_key_chance_baseline": {
             "n_evaluated": ch_n,
             "head_match_y5_rate": round(ch_head5 / ch_n, 6) if ch_n else 0.0,
-            "member_verified_rate": round(ch_ver / ch_n, 6) if ch_n else 0.0,
-            "strict_verified_rate": round(ch_strict / ch_n, 6) if ch_n else 0.0,
+            "member_matched_rate": round(ch_ver / ch_n, 6) if ch_n else 0.0,
+            "strict_matched_rate": round(ch_strict / ch_n, 6) if ch_n else 0.0,
             "zero_overlap_y5_rate": round(ch_zero5 / ch_n, 6) if ch_n else 0.0,
         },
-        "within_cluster_ultra_permutation_fpr": perm_ultra,
+        "ultra_mismatched_clusters": perm_ultra,
         "wiring_options": wiring_options,
     }
 
