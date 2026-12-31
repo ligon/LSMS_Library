@@ -1,0 +1,92 @@
+# Prior-art ledger for #2775, Malawi sale coverage
+
+**Search tier used** — ripgrep and Git history at
+`4790785935d3e3d49409c40fa5fba3d38d57fcf1`. This inherits
+`STANDING.md`, `CLAUDE.md` and `lsms_library/data_info.yml`.
+
+## §1 Task, restated
+
+Keep the reported pieces of a sale identifiable through both reductions
+in Malawi `crop_production`. Distinguish an unanswered amount from a
+recorded zero and distinguish the two answer sets when a household reports
+more than one line. Preserve quantities, receipts, units, states, attachment
+and provenance on valid records. Check that price decisions have evidence
+for the ratio. Shared price-fit changes require separate coordination.
+
+## §2 Existing machinery
+
+The paths below use `M` for `lsms_library/countries/Malawi`.
+
+| Symbol | File at the starting commit | Prior checks and use |
+| --- | --- | --- |
+| `drop_repeated_records` | `M/_/malawi.py` line 2870 | Keep #637 full-record deduplication before the 2010–11 projection. See `test_gh637a_malawi_native_crop.py`. |
+| `_sale_block` | same file, line 2246 | Extend this first sum. It already reads the sale’s unit, text and state. Its two presence flags lose which answers travel together. |
+| `_attach_sales` and `derive_sale_basis` | lines 2676 and 2550 | Extend evidence through the second sum and use it before constructing price references and candidate prices. Reuse the ladder and 1:1 test in `test_malawi_sale_basis.py`. |
+| `derive_other_unit_sale`, `_farm_level_sales` | lines 3060, 3102 | Keep occupied harvest rows occupied, including a match with blank amounts. Check #1457 sale provenance and the sold unit. |
+| `assemble_crop_production`, `attach_sold_kg` | lines 3253, 2006 | Preserve #2457 kg and keys and #637 native coordinates. Use durable columns for diagnostics. |
+| `_crop_pieces`, `sale_basis_decisions`, `_inputs_sale_basis` | lines 3707, 3798, 4024 | Replay the same rules. Keep raw I/Q multiplicity and #1457 refusal suffixes. |
+| `_crop_2024_perennial_pieces`, `_sales` | line 3687 and `M/2024-25/_/crop_production.py` | #1724 retains only positive, gate-checked sales after removing refreshment overlap. I goes to Farm-level directly. Q uses P’s same-unit ladder. |
+| `_sale_rows`, `_provenance`, `_admission` | `metrology/_fit_sales.py`, `metrology/_fit_food.py` | Shared integration must address training and validation, including explicit overrides. See #2210 and `test_metrology_sales.py`. |
+| `_price_implied_offer`, `median_price_valuation`, `gross_crop_revenue` | `lsms_library/transformations.py` | Price evidence and recorded cash serve different purposes. See #1698. |
+| `_input_hash`, `_table_cache_hash`, `_join_v_from_sample` | `lsms_library/country.py` | Verify five crop waves and separate sample coverage including the 2004–05 cover. |
+
+## §3 Definitions and conventions in force
+
+- `STANDING.md` §§3–4 and `lsms_library/data_info.yml`, `Columns.crop_production`,
+  particularly `production_obs`, `Quantity_sold`, `Unit_sold`, `Value_sold`.
+- `M/_/data_scheme.yml`, `crop_production`, and `M/_/derivations.yml`,
+  sale-basis entries and `sale-other-unit-single-row`.
+- `M/_/CONTENTS.org`, sale-basis ladder, 2010–11 exact repeats, Farm-level,
+  2026-11-10 sole-row other-unit ruling, 2024–25 rainy and perennial
+  decisions, and 2026-12-21 missing-code ruling. The #1228 cowpea TODO
+  and the #116 unit TODOs remain outside this issue.
+- Prior ledgers `637-malawi-tail`, `637a-malawi-native-crop`,
+  `malawi-sale-basis-pr`, `1457-malawi-r3-provenance`,
+  `1724-malawi-modern-rainy-crop`, `1724-malawi-2024-perennial-reconstruction`
+  and `2457-malawi-crop-other-unit`.
+
+## §4 Invariants and evidence
+
+1. Reduce within household, normalized native crop, sale unit and sale state,
+   keeping missing keys as the current producer does. Align quantity, receipt
+   and gate on the **same input position** before summing. Marginal counts
+   cannot prove a pair. Keep the separate harvest and sale units and states.
+2. Preserve the existing crop-key exclusions, recurring record rule, modern
+   arm selection, masks in `missing_codes.yml`, and the reviewed #1702 and
+   #2161 receipt answers. This issue grants no new missing-code interpretation.
+3. A sale on several plots remains a single Farm-level record. Keep #1457’s
+   sole-row other-unit rule, fallback, production suffix and refusal replay.
+   The #1724 P/Q wildcard replay is separate from the four earlier waves.
+4. At the starting commit an independent package-reader census covered all
+   16 I/Q files. It found 162,504 source lines. Existing rules admitted 124,365
+   to 124,004 module groups. There were 38,987 positive groups. The second
+   grouping did not combine different module groups in these releases.
+   One-sided positive answers, positive amounts without an affirmative gate,
+   blank answers on matching keys and recorded zeros occur. The two multi-line
+   counterexamples in #2775 require synthetic controls.
+5. `CONTENTS.org` records “a harvest row keeps as it always did” about a
+   zero from a blank sum. The historical wave builders do serve a blank
+   receipt that way. A matched blank group need not mean the household
+   answered No. The phrase `it is the survey's "did not sell"` in the
+   derivation preamble cannot describe every such group. Preserve the dated
+   history and record the resolution alongside it.
+
+## §5 Reuse decision
+
+Extend the two existing group operations with additive joint answer counts.
+Compute the public diagnostic from that evidence and carry it through the
+same one-to-one match, other-unit placement and Farm-level construction.
+Keep the existing price ladder, native crop keys, reported-amount accessors,
+unit-text weights and source dictionaries. Synthetic tests must include both
+module and cross-piece reductions, absent inputs, zeros, genuine non-sales,
+gate conflicts, incompatible bases, and two-sided and disjoint partial data.
+
+## §6 Open questions for the human
+
+The release census preceded the request for a ruling on non-sale and blank
+amounts, diagnostic columns, and admissibility for training and validation.
+Do not infer an affirmative answer solely from the presence of amounts.
+
+### Phase 3 — verification
+
+Pending the ruling and implementation.
