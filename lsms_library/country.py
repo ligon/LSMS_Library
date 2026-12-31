@@ -5572,7 +5572,19 @@ class Country:
         # A missing residence cannot be filled from the sampling cluster or
         # the country, even for a slice with no recorded addresses (§4, #2591).
         needs_lookup = not residence and missing.any()
-        lookup = self._market_lookup(column) if needs_lookup else None
+        if needs_lookup:
+            try:
+                lookup = self._market_lookup(column)
+            except KeyError:
+                if sample_labels is None:
+                    raise
+                # ``sample()`` declares ``column`` at household grain while
+                # ``cluster_features`` omits it (e.g. GhanaSPS ``District``,
+                # wired on 2017-18 ``sample`` only; Refs #140): no cluster
+                # fallback exists for waves where ``sample[column]`` is NA.
+                lookup = None
+        else:
+            lookup = None
         country_market = (needs_lookup and lookup is None and not sample_read_failed
                           and (sample_labels is None or not sample_labels.notna().any()))
         if country_market:

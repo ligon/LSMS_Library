@@ -1,0 +1,21 @@
+# Required columns genuinely absent in specific waves (GH #2281, Refs #140).
+# Entries with `status` (`not-asked` or `asked-not-distributed`) and `evidence`
+# suppress Site B's NullReadWarning / NullReadError for those exact
+# (table, wave, column) cells and nothing else; AbsentColumnArrivedWarning
+# fires if values ever arrive.  Read-path only: moves no cache hash.
+absent_columns:
+  - table: sample
+    waves: ['2013-14']
+    columns: [Region]
+    status: asked-not-distributed
+    evidence: >-
+      GhanaSPS/2013-14/Documentation/Variable Lists/key_hhinfo_panel.xlsx names
+      w2_hh_geodata_w3preloads for wave-2 geography, which is absent from the
+      distributed 2013-14/Data/ extract; 01ea_employmentscreener.dta declares
+      regioncode/eacode/communitycode with 0 of 13,643 rows populated, and
+      01a_consent.dta carries only FPrimary and consent/language fields
+      (GhanaSPS/_/CONTENTS.org; 2013-14/_/data_info.yml).
+    reason: >-
+      The distributed 2013-14 (Wave 2) extract ships no region or urban/rural
+      geography; wave-2 Region is absent from the shipped files rather than
+      miswired.

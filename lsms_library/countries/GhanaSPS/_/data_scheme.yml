@@ -147,12 +147,55 @@ Data Scheme:
     # waves 2 and 3 are NaN.
     #
     # `Rural` is 2009-10 only (urbrur); `strata` is loc7 in 2009-10 and region
-    # in 2017-18.  2013-14 ships no geography at all.
+    # in 2017-18.  `Region` is wired directly from source (2009-10 `id1`,
+    # 2017-18 `region`) and `District` from 2017-18 `district` (207 names;
+    # 2009-10's `id2` carries numeric codes without names and splits one
+    # wave-1 EA).
+    # Both live on household-grain `sample` (Malawi / Niger precedent) because
+    # in 2017-18 `region` and `district` are the household's current residence
+    # while `v` is the 2009-10 baseline EA (215 of 334 EAs span 2-6 regions and
+    # 301 of 334 span 2-11 districts; CONTENTS.org, sampling.yml).  2013-14
+    # ships no geography at all (`Region` absence evidenced in
+    # _/absent_columns.yml).
     index: (i, t)
     v: str
     weight: float
     panel_weight: float
     strata: str
+    Rural: str
+    Region: str
+    District:
+        type: str
+        optional: true
+
+  cluster_features:
+    # Cluster-level geography at canonical `(t, v)` grain (GH #140 Item 1).
+    #
+    # Wired for 2009-10 ONLY (334 EAs, `id3` formatted as 3-digit zero-padded
+    # EA codes to match `sample().v` 1:1): `id1` (`Region`, 10 canonical Ghana
+    # regions) and `urbrur` (`Rural`, canonical `'Rural'`/`'Urban'` str per
+    # data_info.yml) are 100% populated and single-valued within every EA
+    # (max nunique == 1; 0 GrainCollapseWarning).  `id2` is omitted: numeric
+    # codes without names and one wave-1 EA spans two numeric codes.
+    #
+    # 2013-14 is absent because the distributed wave-2 extract ships no
+    # geography (`w2_hh_geodata_w3preloads` absent; CONTENTS.org).  No national
+    # market is fabricated.
+    #
+    # 2017-18 is deliberately NOT wired into `(t, v)` `cluster_features`:
+    # `00_hh_info.dta`'s `region` (10 names matching 2009-10 1:1) and `district`
+    # (207 names) record each tracked/split-off household's 2017-18 residence,
+    # whereas `v = FPrimary[-6:-3]` is the 2009-10 baseline EA (215/334 EAs
+    # carry 2-6 distinct regions and 301/334 carry 2-11 distinct districts).
+    # Household-keying `v = FPrimary` (5,669 rows) would violate `(t, v)` grain
+    # and match 0% of `sample().v` on market joins; collapsing unguarded to 334
+    # EAs assigns a mover's region to 77/334 EAs (1,530/5,669 HHs) and fails
+    # LSMS_GRAIN_STRICT=1.  Instead, 2017-18 household-level `Region` and
+    # `District` are wired on `(i, t)` `sample` above, which `_add_market_index`
+    # consults first so `market='Region'` / `market='District'` resolve all
+    # 5,669 households accurately without mislabelling movers.
+    index: (t, v)
+    Region: str
     Rural: str
 
   housing:

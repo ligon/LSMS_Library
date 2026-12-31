@@ -2318,28 +2318,37 @@ Verified on a warm-then-rebuilt read 2026-09-07: 54,251 rows, ten labels, no
 "Unknown relationship labels" warning; the tuple change is confined to the
 617 adopted rows.
 
-** Region-market dependency remains missing (2026-10-14 release audit; GH #140)
+** Source-backed =cluster_features= and =sample= geography (2026-12-30; GH #140 Item 1, superseding 2026-10-14 audit note)
 
-Cluster identity is available through =sample()=, as documented above; it is
-not a geographic =Region= lookup. The current =sample= exposes no =Region=
-column (=2017-18='s source =region= is mapped to =strata=), and neither the
-country scheme nor its wave configs declares =cluster_features=. The frozen
-release audit at =7fa05179= records =market='Region'= calls for
-=food_expenditures=, =food_prices= and =food_quantities= raising
-="cluster_features returned no data for any wave."=; =Feature= warns and
-excludes GhanaSPS from those variants. It records the same exception for
-=household_characteristics(market='Region')=. Ordinary declared-table calls
-succeed. The relevant market helpers and declarations are unchanged since
-=v0.14.0=; this is a retained dependency gap.
+The 2026-10-14 release audit (=7fa05179=) had recorded =market='Region'= calls
+raising ="cluster_features returned no data for any wave."= when neither
+=cluster_features= nor =sample.Region= was declared.  GH [[https://github.com/ligon/LSMS_Library/issues/140][#140]] Item 1
+resolves that dependency gap from source microdata at each wave's true grain:
 
-The earlier =other_features.py= TODO says, "For now, all of 2013-14 has Ghana
-set as its region." That is not an implemented fallback in the current API.
-It remains a historical claim to reconcile, alongside the documented wave-2
-source geography gap. Do not recreate the earlier false claim that cluster
-identity is unavailable, infer Region from =strata= without source review, or
-fabricate a national market to hide the dependency failure. GH #110 was closed
-as superseded by the still-open umbrella [[https://github.com/ligon/LSMS_Library/issues/140][#140]],
-whose plan already includes =cluster_features=.
+- =2009-10= declares =(t, v)= =cluster_features= from =key_hhld_info.dta= across
+  all 334 baseline EAs (3-digit zero-padded EA codes matching =sample().v= 1:1):
+  =Region= from =id1= (10 canonical Ghana region names) and canonical =str=
+  =Rural= from =urbrur= (='Rural'= / ='Urban'=), both 100% populated and 100%
+  single-valued per EA (0 =GrainCollapseWarning=).  =id2= is omitted because it
+  carries 115 numeric district codes without names and splits one wave-1 EA.
+- =sample= (=(i, t)= household grain) wires required =Region= from =2009-10=
+  =id1= and =2017-18= =region= (10 identical region names across both waves) and
+  optional =District= from =2017-18= =district= (207 district names).  In
+  =2017-18=, =v = FPrimary[-6:-3]= is the 2009-10 baseline EA while =region= and
+  =district= record each tracked/split-off household's current residence (215 of
+  334 EAs span 2--6 regions and 301 of 334 span 2--11 districts), so =2017-18=
+  geography lives on =(i, t)= =sample= (Malawi / Niger precedent) and is
+  deliberately omitted from =(t, v)= =cluster_features= to avoid mislabelling
+  panel movers or violating cluster grain.
+- =2013-14= ships no geography in the distributed extract
+  (=w2_hh_geodata_w3preloads= absent from =2013-14/Data/=).  No national market
+  (such as the unimplemented historical =other_features.py= "Ghana" TODO) is
+  fabricated and =Region= is never inferred without source backing: =sample.Region=
+  absence in =2013-14= is evidenced as =asked-not-distributed= in
+  =_/absent_columns.yml=, and =2013-14= rows stay =m = NA= (reported via
+  =NullIndexKeyWarning=) under =market='Region'=.  Under =market='District'=,
+  =2017-18= resolves all 207 districts while =2009-10= and =2013-14= stay
+  =m = NA= with =NullIndexKeyWarning=.
 
 * 2026-12-21 -- food_expenditures(valuation=...): Site Q's flagged quantities neither price nor are priced (GH #2084, rulings Q-2084 and Q-2084r)
 
@@ -2369,6 +2378,11 @@ twice. Median fallback means =('own_price', 'median_price')=.
   adding 10.75 to the total. Own prices stay the same. With median
   fallback four prices change, adding 2.75 to the total.
 - No recipient quantity is flagged.
+- *Updated 2026-12-30 (GH #140 Item 1)*: declaring =2009-10= =(t, v)=
+  =cluster_features= activates the =Region= rung
+  (=['v', 'Region', 'national']=) for =2009-10= in
+  =food_expenditures(basis='total', valuation='median_price')=, moving the
+  all-wave =median_price= total from =4,968,512.02= to =4,963,685.83= GHS.
 
 * 2026-12-21 -- Crop sale prices in Metrology: sales take the harvest unit (GH #2210)
 

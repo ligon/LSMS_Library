@@ -31,6 +31,130 @@ sample:
         panel_weight: hhweight3
         strata: loc7
         Rural: urbrur
+        Region: id1
+
+cluster_features:
+    # Wave-1 cluster geography from key_hhld_info.dta (5,009 HHs across 334 EAs,
+    # globally unique `id3`).  Both `id1` (10 canonical Ghana region names) and
+    # `urbrur` ('Rural' / 'Urban', canonical str via mapping.Rural) are 100%
+    # populated and 100% single-valued within every EA (max nunique per id3 == 1,
+    # 0 contested EAs), so the household->cluster deduplication onto 334 unique
+    # (t, v) rows is strictly lossless (0 GrainCollapseWarning).
+    #
+    # `id2` (District) is deliberately NOT wired: it carries 115 numeric codes
+    # without names and takes 2 distinct values inside one wave-1 EA.
+    #
+    # Inline 1..99 zero-padding dict formats 3-digit zero-padded EA codes 1:1
+    # with `sample().v` (`Wave.column_mapping` skips `mapping.v` on
+    # single-column string `idxvars` and passes a 1-element Series for
+    # list-valued `idxvars`).
+    file: key_hhld_info.dta
+    idxvars:
+        v:
+            - id3
+            - mapping:
+                1: '001'
+                2: '002'
+                3: '003'
+                4: '004'
+                5: '005'
+                6: '006'
+                7: '007'
+                8: '008'
+                9: '009'
+                10: '010'
+                11: '011'
+                12: '012'
+                13: '013'
+                14: '014'
+                15: '015'
+                16: '016'
+                17: '017'
+                18: '018'
+                19: '019'
+                20: '020'
+                21: '021'
+                22: '022'
+                23: '023'
+                24: '024'
+                25: '025'
+                26: '026'
+                27: '027'
+                28: '028'
+                29: '029'
+                30: '030'
+                31: '031'
+                32: '032'
+                33: '033'
+                34: '034'
+                35: '035'
+                36: '036'
+                37: '037'
+                38: '038'
+                39: '039'
+                40: '040'
+                41: '041'
+                42: '042'
+                43: '043'
+                44: '044'
+                45: '045'
+                46: '046'
+                47: '047'
+                48: '048'
+                49: '049'
+                50: '050'
+                51: '051'
+                52: '052'
+                53: '053'
+                54: '054'
+                55: '055'
+                56: '056'
+                57: '057'
+                58: '058'
+                59: '059'
+                60: '060'
+                61: '061'
+                62: '062'
+                63: '063'
+                64: '064'
+                65: '065'
+                66: '066'
+                67: '067'
+                68: '068'
+                69: '069'
+                70: '070'
+                71: '071'
+                72: '072'
+                73: '073'
+                74: '074'
+                75: '075'
+                76: '076'
+                77: '077'
+                78: '078'
+                79: '079'
+                80: '080'
+                81: '081'
+                82: '082'
+                83: '083'
+                84: '084'
+                85: '085'
+                86: '086'
+                87: '087'
+                88: '088'
+                89: '089'
+                90: '090'
+                91: '091'
+                92: '092'
+                93: '093'
+                94: '094'
+                95: '095'
+                96: '096'
+                97: '097'
+                98: '098'
+                99: '099'
+    myvars:
+        Region: id1
+        Rural: urbrur
 
 household_roster:
     # S1D.dta is the wave-1 person roster: 18,889 rows, 5,009 households,
