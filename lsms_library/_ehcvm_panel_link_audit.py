@@ -71,12 +71,21 @@ _PROJECTIONS = {
     "Togo": "c460fa6ebf71cd6264c1801ac626799b881897e9172d9c9c8d935089ac1d31f3",
     "Togo-detail": "c54c799a9da597abfbaccaafaec5de2cdbe60a8e80b399da089482fdc0d8633d",
 }
+#: Togo's corrections to the weights flag by name (maintainer, 2026-12-31, GH #2748),
+#: written out here apart from the crosswalk's own list so that the two check each other.
+_TOGO_RELINKED = {(48, 8): (48, 11)}
+_TOGO_UNLINKED = {(470, 3)}
+_TOGO_LINKED = {
+    (24, 5), (32, 8), (44, 2), (50, 1), (55, 2), (55, 6), (91, 1), (95, 3),
+    (147, 6), (152, 5), (178, 8), (324, 1), (326, 2), (392, 6), (405, 10), (414, 2),
+    (415, 2), (416, 8), (435, 6), (446, 5), (470, 4), (477, 9), (501, 8), (539, 6),
+}
 _REFERENCES = {
     "Benin": "436c53b6b0c9d66e4c044ca0431d6ded260c2b801d7884ee3ca6138ec9c7679b",
     "Mali": "681ee2619fb1596ff5c95f9168d4df77fd0bbfca046af72dfa3724454abdc198",
     "Niger": "4d4afdf3f60d72889bc5f21301c86eb642e4055b663a6bfa0029b9943f921848",
     "Senegal": "592eed76773fc18e60fe2edf3a98e94182dd32886ef9e5f9d330a5320fc7e971",
-    "Togo": "cbbe5281e0b67bb62dde666556b0d8720021270418c85bf36ea854d02ac267f8",
+    "Togo": "7fe08517f41ffaa8757be4a18374ff3ecb456b865380fdb29266d4eaa254054c",
 }
 
 
@@ -1102,7 +1111,7 @@ def _benchmark(load, register) -> dict[str, Any]:
         counts["n_unlinked"] = len(data.late) - len(reference)
         totals.update(counts)
         # Give the disagreements and the selections without a registered
-        # link by country. Togo has 38 of the latter's 40 (GH #2748).
+        # link by country. Togo has 18 of the latter's 20 (GH #2748).
         countries[country] = {name: counts[name] for name in (
             "n_households_2021", "n_registered", "n_unlinked", "n_candidates",
             "n_evaluated", "n_comparisons", "n_selected_registered",
@@ -1322,9 +1331,10 @@ def audit_togo_panel_linkability(
     flagged = _keys(late.loc[late.PanelHH.eq(1)])
     recurring = [key for key in flagged if key in prior]
     links = _registered("Togo", data)
-    matches_weights = links == {key: key for key in weights}
+    expected = {key: key for key in (weights - _TOGO_UNLINKED) | _TOGO_LINKED} | _TOGO_RELINKED
+    matches_weights = links == expected
     if not matches_weights:
-        raise ValueError("Togo reference disagrees with the reviewed weights rule")
+        raise ValueError("Togo reference disagrees with the reviewed weights rule and its named corrections")
     # Match the independent #2748 control's cover order and sorted alternatives.
     served = [(key, links[key]) for key in current if key in links]
     control = _within_cluster_control(served, data.baseline, seed)

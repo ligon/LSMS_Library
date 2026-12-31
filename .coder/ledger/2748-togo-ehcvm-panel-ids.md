@@ -206,7 +206,7 @@ are public, so nothing about them is withheld.
 - **Benchmark by country.** `_benchmark` now reports correct, false and
   unreferenced selections for each country. The 18 disagreements are Benin 4,
   Togo 4, Senegal 3, Mali 5 and Niger 2. Of the 40 selections without a
-  registered link, 38 are Togo's.
+  registered link, 38 are Togo's. (Before the corrections by name below.)
 - **Tests.** The Togo source tests no longer use `private_held_check`, and
   compare values directly so that a failure shows them.
 - **Cache rebuild.** Editing `ehcvm.sample_with_linked_proxy` makes three other
@@ -220,7 +220,34 @@ are public, so nothing about them is withheld.
 - **Dead Makefile rule.** Togo has no `community_prices.py`. The rule and its
   entry in `tables` are gone.
 
-Open, for the maintainer: the rosters contradict two links (48-8 and 470-3)
-and support 24 households left unlinked. The evidence and three options are in
-`Togo/_/CONTENTS.org` under "WAITING: two doubtful links and 24 households left
-unlinked". This replaces "No further choice is needed" in §6. No link changed.
+### Corrections by name (maintainer, 2026-12-31, #2748)
+
+The ruling keeps the weights flag and corrects 26 households by name, "decided
+by the people rather than the number". This replaces "No further choice is
+needed" in §6 and changes the committed links. Each case was recomputed from
+the raw rosters first, and all 26 hold.
+
+- 48-8 is linked to 2018's 48-11 (all four people fit on sex and birth year).
+  2021-22's own 48-11 stays `E2_48011`. One of its two people has the birth
+  year of the 2018 head of 48-8, and three flags call it new.
+- 470-3 is not linked. It shares no exact date with its own number, and
+  2018's 470-7, where two of its children were, already has a link.
+- The 24 are linked to their own number.
+
+Links go from 4,044 to 4,067 and own ids from 2,418 to 2,395. The regenerated
+JSON differs from the flag's in these 26 entries only. `_apply_names` refuses a
+name that the flag already settles, and `check_single_pass` allows no other
+link between two numbers. No target is shared, occupied or chained.
+
+`panel_weight`: the 24 receive `poids` under the rule of 2026-12-26
+(`.coder/ledger/ehcvm-panel-proxies.md`). It is the value of the file's
+non-panel group, and averages 393.1 against 249.0. 470-3 becomes NA. The mean
+over the links moves from 248.95 to 249.83, so the other values fall by 0.35%.
+
+The benchmark reference for Togo moved with the links: 1,263 of 1,265
+selections agree, and 18 have no reference (before, 1,241 of 1,245 and 38).
+The pooled counts are 11,733 correct, 16 false and 20 without a reference. The
+names came from the same rosters, so this does not validate them.
+
+Not covered by the ruling: 2021-22's 470-7 keeps a weak link to 2018's 470-7,
+with no exact date and heads born in 1972 and 1944.

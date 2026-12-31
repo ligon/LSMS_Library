@@ -35,16 +35,18 @@ def sample(df):
 
     No longitudinal weight is shipped: `poids` is the wave's cross-sectional weight
     (taking one distinct value per `(grappe, panel)` pair).  Following Benin (GH #1705),
-    `panel_weight` is `poids` on the 4,044 households the crosswalk links and NA on
-    every other one (the sample() convention for a household outside the panel).
+    `panel_weight` is `poids` on the 4,067 households the crosswalk links and NA on
+    every other one (the sample() convention for a household outside the panel).  On the
+    24 linked by name it is the `poids` of the file's non-panel group (`panel == 2`).
     '''
     return _sample_with_linked_proxy(df, 'Togo')
 
 
 #: `i` of this wave, as built.  5,441 of the 6,462 (grappe, menage) keys also occur in
 #: 2018, so the raw ids carry a prefix and cannot meet.  The link is the committed
-#: crosswalk (_/panel_ids.py, _/updated_ids.json, GH #2748): id_walk renames the 4,044
-#: linked households (ehcvm_ponderations.panel == 1 with a 2018 key) onto their bare
+#: crosswalk (_/panel_ids.py, _/updated_ids.json, GH #2748): id_walk renames the 4,067
+#: linked households (ehcvm_ponderations.panel == 1 with a 2018 key, and 26 corrected by
+#: name) onto their bare
 #: 2018 id, and every other household keeps this prefix.  panel_ids.py relies on the
 #: prefix for its no-chain / no-rename-onto-occupied guarantee: do not remove it.
 ID_PREFIX = 'E2_'

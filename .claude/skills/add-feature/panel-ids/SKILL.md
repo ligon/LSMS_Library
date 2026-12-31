@@ -29,7 +29,7 @@ Many LSMS-ISA countries have waves from **different survey programs** that canno
 | Mali | EHCVM 2018-19 → 2021-22 | — | Only within EHCVM |
 | Burkina Faso | EHCVM 2018-19 → 2021-22 | EMC 2014 | Different program |
 | Benin | EHCVM 2018-19 → 2021-22 (`PanelHH = Panel`, identity on `(grappe, menage)`, less a registered exception: a household whose whole pre-loaded roster is recorded as gone) | — | 2021-22 adds new households beside the panel ones (GH #1705) |
-| Togo | EHCVM 2018 → 2021-22 (`panel == 1` in the weights file `ehcvm_ponderations_tgo2021.dta`, identity on `(grappe, menage)`) | — | The cover's `PanelHH` disagrees with `panel` on 540 recurring numbers; the weights file governs (GH #2748) |
+| Togo | EHCVM 2018 → 2021-22 (`panel == 1` in the weights file `ehcvm_ponderations_tgo2021.dta`, identity on `(grappe, menage)`) | — | The cover's `PanelHH` disagrees with `panel` on 540 recurring numbers; the weights file governs, with 26 households corrected by name from their rosters (GH #2748) |
 
 Nigeria's repository folder `2018-19/` is **GHS-Panel Wave 4**, not the
 separate same-year NLSS. Its [recorded provenance](../../../../lsms_library/countries/Nigeria/2018-19/Documentation/SOURCE.org)

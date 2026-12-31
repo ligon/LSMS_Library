@@ -1,6 +1,6 @@
 """GH #1697: Togo 2021-22 (EHCVM-2, WB 6279) is wired, under ids of its own.
 
-Since GH #2748 the 4,044 linked panel households (``ehcvm_ponderations.panel == 1``
+Since GH #2748 the 4,067 linked panel households (``ehcvm_ponderations.panel == 1``
 with a recurring 2018 key) are served under their bare 2018 id: the oracle's ``_i``
 applies the link's rule, read from the raw cover and weights files (``_linked``).
 
@@ -34,25 +34,33 @@ def _raw(name, labels=False, root=ROOT, *, columns=None):
     return get_dataframe(root / name, convert_categoricals=labels, columns=columns)
 
 
+#: panel == 2 and linked by name: two or more members with the same exact birth date.
+SAME_PEOPLE = {
+    (24, 5), (32, 8), (44, 2), (50, 1), (55, 2), (55, 6), (91, 1), (95, 3),
+    (147, 6), (152, 5), (178, 8), (324, 1), (326, 2), (392, 6), (405, 10), (414, 2),
+    (415, 2), (416, 8), (435, 6), (446, 5), (470, 4), (477, 9), (501, 8), (539, 6),
+}
+
+
 @functools.lru_cache(maxsize=1)
 def _linked():
-    """The (grappe, menage) keys the panel link serves (GH #2748), by its rule, read
-    here from the raw files and not from the committed crosswalk: panel == 1 in
-    ehcvm_ponderations_tgo2021.dta and the same (grappe, menage) on the 2018 cover."""
+    """{(grappe, menage) in 2021-22: the same in 2018} of the linked households (GH #2748),
+    read here from the raw files and not from the committed crosswalk: panel == 1 in
+    ehcvm_ponderations_tgo2021.dta and the same key on the 2018 cover, then the 26
+    corrections by name of 2026-12-31."""
     weights = _raw("ehcvm_ponderations_tgo2021.dta", columns=KEYS + ["panel"])
     old = _raw("s00_me_tgo2018.dta", root=OLD_ROOT, columns=KEYS)
     old_keys = set(zip(old.grappe, old.menage))
-    return frozenset(
-        (int(g), int(m))
-        for g, m, p in zip(weights["grappe"], weights["menage"], weights["panel"])
-        if p == 1 and (g, m) in old_keys
-    )
+    flagged = {(int(g), int(m)) for g, m, p in zip(weights["grappe"], weights["menage"], weights["panel"])
+               if p == 1 and (g, m) in old_keys}
+    return {key: key for key in (flagged - {(470, 3)}) | SAME_PEOPLE} | {(48, 8): (48, 11)}
 
 
 def _i(grappe, menage):
     """The SERVED id: a linked household's 2018 id, else this wave's prefixed id."""
-    bare = f"{int(grappe)}0{int(menage):02d}"
-    return bare if (int(grappe), int(menage)) in _linked() else f"{PREFIX}{bare}"
+    key = int(grappe), int(menage)
+    g, m = _linked().get(key, key)
+    return f"{'' if key in _linked() else PREFIX}{g}0{m:02d}"
 
 
 def _ids(frame):
@@ -315,17 +323,17 @@ class TestDeclared:
 @pytest.mark.requires_s3
 class TestServed:
     def test_only_linked_households_share_their_2018_id(self):
-        """GH #2748: exactly the 4,044 linked households (ehcvm_ponderations.panel == 1
-        with a 2018 key) are served under their bare 2018 id; the 2,418 unlinked
-        households, the 1,397 recurring keys with panel == 2 included, keep this wave's
-        E2_ prefix and meet no 2018 id."""
+        """GH #2748: exactly the 4,067 linked households (ehcvm_ponderations.panel == 1
+        with a 2018 key, corrected by name) are served under their bare 2018 id; the 2,395
+        unlinked households, 1,373 recurring keys with panel == 2 included, keep this
+        wave's E2_ prefix and meet no 2018 id."""
         served = set(_served("sample").index.get_level_values("i"))
         assert len(served) == 6462
         c18 = _raw("s00_me_tgo2018.dta", root=OLD_ROOT, columns=KEYS)
         bare = {f"{int(g)}0{int(m):02d}" for g, m in zip(c18["grappe"], c18["menage"])}
-        linked = {f"{g}0{m:02d}" for g, m in _linked()}
+        linked = {f"{g}0{m:02d}" for g, m in _linked().values()}
         unlinked = served - linked
-        assert (len(linked), len(unlinked)) == (4044, 2418)
+        assert (len(linked), len(unlinked)) == (4067, 2395)
         assert served & bare == linked
         assert not [i for i in unlinked if not i.startswith(PREFIX)]
         assert not [i for i in linked if i.startswith(PREFIX)]
@@ -333,11 +341,13 @@ class TestServed:
         non_panel = {
             f"{int(g)}0{int(m):02d}"
             for g, m, p in zip(weights["grappe"], weights["menage"], weights["panel"])
-            if int(p) != 1
+            if int(p) != 1 and (int(g), int(m)) not in SAME_PEOPLE
         }
         recurring_non_panel = non_panel & bare
-        assert len(recurring_non_panel) == 1397
-        assert not recurring_non_panel & served
+        assert len(recurring_non_panel) == 1373
+        # Only 48-8, which is linked to 2018's 48-11, is served under another
+        # household's 2021-22 number. The raw 48-11 is E2_48011.
+        assert recurring_non_panel & served == {"48011"}
         assert {PREFIX + i for i in recurring_non_panel} <= unlinked
 
     def test_sample_is_the_cover_and_the_weights(self):
@@ -360,14 +370,14 @@ class TestServed:
         pd.testing.assert_series_equal(s["weight"].astype(float).sort_index(),
                                        raw.sort_index(), check_names=False)
         # The proxy is normalized over the links only. Check coverage before lookup.
-        linked = [f"{g}0{m:02d}" for g, m in _linked()]
-        assert len(linked) == 4044
+        linked = [f"{g}0{m:02d}" for g, m in _linked().values()]
+        assert len(linked) == 4067
         assert set(linked) <= set(s.index)
         on = raw.loc[linked] / raw.loc[linked].mean()
         pd.testing.assert_series_equal(s.loc[linked, "panel_weight"].astype(float).sort_index(),
                                        on.sort_index(), check_names=False)
         unlinked = s.drop(index=linked)
-        assert len(unlinked) == 2418
+        assert len(unlinked) == 2395
         assert unlinked["panel_weight"].isna().all()
 
     def test_the_registered_inputs_rederive_the_served_strata(self):

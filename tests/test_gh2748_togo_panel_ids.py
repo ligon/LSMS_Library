@@ -37,19 +37,39 @@ C_DIR = countries_root() / "Togo" / "_"
 OLD, NEW = "2018", "2021-22"
 PREFIX = "E2_"
 
-LINKED = 4044
+#: The weights flag alone, then the committed links after the 26 names.
+FLAGGED = 4044
+LINKED = 4067
+#: Corrected by name, the people decide (maintainer, 2026-12-31).
+RELINKED = {(48, 8): (48, 11)}
+UNLINKED = (470, 3)
+#: panel == 2 and linked to the same number: (members with the same sex and exact birth
+#: date in both rosters, 2021-22 members with a usable date).
+SAME_PEOPLE = {
+    (24, 5): (3, 5), (32, 8): (3, 5), (44, 2): (2, 5), (50, 1): (2, 3), (55, 2): (5, 7),
+    (55, 6): (3, 7), (91, 1): (4, 6), (95, 3): (2, 6), (147, 6): (3, 3), (152, 5): (3, 4),
+    (178, 8): (2, 3), (324, 1): (2, 2), (326, 2): (5, 7), (392, 6): (2, 3),
+    (405, 10): (2, 4), (414, 2): (2, 4), (415, 2): (2, 5), (416, 8): (3, 4),
+    (435, 6): (2, 2), (446, 5): (3, 4), (470, 4): (2, 2), (477, 9): (2, 2),
+    (501, 8): (2, 4), (539, 6): (2, 5),
+}
 PANEL_BOTH = 3935
 PONDERATIONS_AGAINST_COVER = 109
 COVER_EXCLUDED_BY_PONDERATIONS = 431
 COVER_NO_TARGET = 11
 RECURRING_NON_PANEL = 966
 NEW_NON_PANEL = 1010
-OWN_ID = 2418
+FLAG_OWN_ID = 2418
+OWN_ID = 2395
 
 SYNTHETIC_HH_IDS = ("syn_hh_01", "syn_hh_02", "syn_hh_03")
 SYNTHETIC_EA_IDS = ("syn_ea_01", "syn_ea_02")
 # Also covers the numeric examples in the #1575 strata and #1697 wave tests.
 SYNTHETIC_GRAPPES = (9901, 9902, 9903, 9904)
+
+
+def _bare(key):
+    return f"{key[0]}0{key[1]:02d}"
 
 
 def _committed():
@@ -89,10 +109,34 @@ class TestCommittedCrosswalk:
         assert len(updated[NEW]) == LINKED
         assert panel == {f"{NEW},{k}": f"{OLD},{v}" for k, v in updated[NEW].items()}
 
-    def test_every_link_is_prefixed_same_key_bijection(self):
+    def test_every_link_is_same_key_but_one_and_bijective(self):
         links = _committed()[0][NEW]
-        assert not {k: v for k, v in links.items() if k != PREFIX + v or v.startswith(PREFIX)}
+        assert {k: v for k, v in links.items() if k != PREFIX + v} == {"E2_48008": "48011"}
+        assert not [v for v in links.values() if v.startswith(PREFIX)]
         assert len(links) == len(set(links.values()))
+
+    def test_the_households_corrected_by_name(self):
+        links = _committed()[0][NEW]
+        assert links.get("E2_48008") == "48011"
+        # 2021-22's own 48-11 is another family, and nobody has 2018's 48-8 or 470-3.
+        assert not {"E2_48011", "E2_470003"} & links.keys()
+        assert not {"48008", "470003"} & set(links.values())
+        assert links["E2_470007"] == "470007"
+        assert not [k for k in SAME_PEOPLE if links.get(PREFIX + _bare(k)) != _bare(k)]
+        # The five that match a 2018 household of another number stay unlinked.
+        renumbered = [(76, 15), (377, 1), (378, 15), (387, 14), (388, 3)]
+        assert not [k for k in renumbered if PREFIX + _bare(k) in links]
+
+    def test_a_walk_moves_the_relinked_household_and_no_other(self):
+        """48-8 becomes 48011 beside the raw E2_48011, which keeps its id."""
+        ids = ["E2_48008", "E2_48011", "E2_470003", "E2_24005", "E2_470007"]
+        frame = pd.DataFrame({"x": range(6)}, index=pd.MultiIndex.from_tuples(
+            [(NEW, k) for k in ids] + [(OLD, "48011")], names=["t", "i"]))
+        once = id_walk(frame, _committed()[0])
+        assert list(once.index.get_level_values("i")) == [
+            "48011", "E2_48011", "E2_470003", "24005", "470007", "48011"]
+        once.attrs = {}
+        pd.testing.assert_frame_equal(id_walk(once, _committed()[0]), once)
 
     def test_single_pass_walk_partition_has_no_chain(self):
         links = _committed()[0][NEW]
@@ -222,6 +266,9 @@ class TestCommittedCrosswalk:
             "cover_panel_no_target": 1,
             "recurring_non_panel": 1,
             "new_non_panel": 1,
+            "linked_by_people": 0,
+            "other_people": 0,
+            "linked_by_name": 0,
             "own_id": 4,
         }
         assert gen.cover_panel_excluded_by_ponderations(old, new, weights) == {(g2, 1)}
@@ -247,6 +294,64 @@ class TestCommittedCrosswalk:
         bad_c.loc[0, "PanelHH"] = "Oui"
         with pytest.raises(AssertionError, match="PanelHH vocabulary"):
             gen.link(old, bad_c, weights)
+
+
+def _named_covers(key, panel, others=()):
+    """Covers holding one named household, whose people the names speak of."""
+    keys = [key, *others, (9901, 1), (9901, 2)]
+    old = pd.DataFrame(keys, columns=["grappe", "menage"])
+    flags = [panel] + [2] * len(others) + [1, 2]
+    label = {1: "Ménage panel", 2: "Ménage non-panel"}
+    return old, old.assign(PanelHH=[label[f] for f in flags]), old.assign(panel=flags)
+
+
+class TestNames:
+    """Each name changes the outcome of the flag, on covers without the survey's answers."""
+
+    def test_the_names_are_the_ruled_ones(self):
+        gen = _generator()
+        assert gen.LINKED_BY_PEOPLE == RELINKED
+        assert gen.OTHER_PEOPLE == {UNLINKED}
+        assert gen.LINKED_BY_NAME == SAME_PEOPLE.keys()
+
+    @pytest.mark.parametrize("key", sorted(SAME_PEOPLE), ids=_bare)
+    def test_same_people(self, key, monkeypatch):
+        gen = _generator()
+        frames = _named_covers(key, 2)
+        links, baseline, current, counts = gen.link(*frames)
+        gen.check_single_pass(links, baseline, current)
+        assert links[PREFIX + _bare(key)] == _bare(key)
+        assert (counts["linked"], counts["linked_by_name"]) == (2, 1)
+        with pytest.raises(AssertionError, match="review the names"):
+            gen.link(*_named_covers(key, 1))           # the flag links it already
+        monkeypatch.setattr(gen, "LINKED_BY_NAME", gen.LINKED_BY_NAME - {key})
+        assert PREFIX + _bare(key) not in gen.link(*frames)[0]
+
+    def test_other_people(self, monkeypatch):
+        gen = _generator()
+        frames = _named_covers(UNLINKED, 1)
+        links, _, _, counts = gen.link(*frames)
+        assert "E2_470003" not in links and counts["other_people"] == 1
+        with pytest.raises(AssertionError, match="review the names"):
+            gen.link(*_named_covers(UNLINKED, 2))      # the flag does not link it
+        monkeypatch.setattr(gen, "OTHER_PEOPLE", frozenset())
+        assert gen.link(*frames)[0]["E2_470003"] == "470003"
+
+    def test_linked_by_people(self, monkeypatch):
+        gen = _generator()
+        frames = _named_covers((48, 8), 1, others=[(48, 11)])
+        links, baseline, current, counts = gen.link(*frames)
+        gen.check_single_pass(links, baseline, current)
+        assert links["E2_48008"] == "48011" and "E2_48011" not in links
+        assert (counts["linked"], counts["linked_by_people"]) == (2, 1)
+        # If the flag linked 2021-22's 48-11 too, two households would claim 2018's.
+        both = frames[2].assign(panel=[1, 1, 1, 2])
+        with pytest.raises(AssertionError, match="claim one 2018 household"):
+            gen.check_single_pass(*gen.link(*frames[:2], both)[:3])
+        monkeypatch.setattr(gen, "LINKED_BY_PEOPLE", {})
+        with pytest.raises(AssertionError, match="nor one of LINKED_BY_PEOPLE"):
+            gen.check_single_pass(links, baseline, current)
+        assert gen.link(*frames)[0]["E2_48008"] == "48008"
 
 
 def _invented_covers():
@@ -396,6 +501,9 @@ class TestMakefileAndConfig:
         for key, fn_name in (
             ("Togo::panel_ids::cover-panel-flag-excluded-by-ponderations", "cover_panel_excluded_by_ponderations"),
             ("Togo::panel_ids::ponderations-panel-linked-against-cover-flag", "ponderations_panel_against_cover_flag"),
+            ("Togo::panel_ids::linked-by-people-not-number", "linked_by_people"),
+            ("Togo::panel_ids::other-people-not-linked", "other_people"),
+            ("Togo::panel_ids::same-people-linked-by-name", "linked_by_name"),
         ):
             rec = recs[key]
             assert rec.rows == 0 and list(rec.waves) == [NEW] and rec.table == "panel_ids"
@@ -406,7 +514,7 @@ class TestMakefileAndConfig:
         panel_meta = samp[NEW]["panel"]
         assert panel_meta["household_continuity"] == "rotating-panel"
         assert panel_meta["cluster_id_continuity"] == "stable"
-        assert "4,044" in panel_meta["cluster_id_note"]
+        assert "4,044" in panel_meta["cluster_id_note"] and "4,067" in panel_meta["cluster_id_note"]
 
     def test_makefile_gh914_and_wave_script_recipes(self):
         mk_text = (C_DIR / "Makefile").read_text(encoding="utf-8")
@@ -598,6 +706,9 @@ class TestHeldSources:
             "cover_panel_no_target": COVER_NO_TARGET,
             "recurring_non_panel": RECURRING_NON_PANEL,
             "new_non_panel": NEW_NON_PANEL,
+            "linked_by_people": 1,
+            "other_people": 1,
+            "linked_by_name": len(SAME_PEOPLE),
             "own_id": OWN_ID,
         }
 
@@ -633,8 +744,8 @@ class TestHeldSources:
         flagged = records.PanelHH.astype("string").str.strip().eq("Ménage panel")
         recurring = records.set_index(keys).index.isin(raw_togo_sources["c18"].set_index(keys).index)
         for mask, n, mean in (
-            (linked, LINKED, 249.0),
-            (~linked, OWN_ID, 360.3),
+            (linked, FLAGGED, 249.0),
+            (~linked, FLAG_OWN_ID, 360.3),
             (linked & flagged, PANEL_BOTH, 249.3),
             (linked & ~flagged, PONDERATIONS_AGAINST_COVER, 235.4),
             (~linked & flagged & recurring, COVER_EXCLUDED_BY_PONDERATIONS, 345.2),
@@ -660,14 +771,16 @@ class TestHeldSources:
             incl = c.derivation_inputs(
                 "Togo::panel_ids::ponderations-panel-linked-against-cover-flag", wave=NEW
             )
-        for frame, n in ((excl, COVER_EXCLUDED_BY_PONDERATIONS), (incl, PONDERATIONS_AGAINST_COVER)):
+        # 21 of the 431 are linked by name and leave this entry.
+        unlinked = COVER_EXCLUDED_BY_PONDERATIONS - 21
+        for frame, n in ((excl, unlinked), (incl, PONDERATIONS_AGAINST_COVER)):
             assert frame.index.names == ["t", "i"] and frame.index.is_unique
             assert len(frame) == n
             assert list(frame.columns) == [
                 "grappe", "menage", "PanelHH", "s00q07d", "s00q07e", "s00q08", "panel", "poids"
             ]
         excl_ids = set(excl.index.get_level_values("i"))
-        assert len(excl_ids) == COVER_EXCLUDED_BY_PONDERATIONS
+        assert len(excl_ids) == unlinked
         assert not [i for i in excl_ids if not i.startswith(PREFIX)]
         assert excl["PanelHH"].astype(str).str.strip().eq("Ménage panel").all()
         assert excl["panel"].eq(2).all()
@@ -676,6 +789,23 @@ class TestHeldSources:
         assert incl_ids <= set(_committed()[0][NEW].values())
         assert incl["PanelHH"].astype(str).str.strip().eq("Ménage non-panel").all()
         assert incl["panel"].eq(1).all()
+
+    def test_derivation_inputs_return_the_rosters_of_the_named(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            c = ll.Country("Togo")
+            frames = {name: c.derivation_inputs(f"Togo::panel_ids::{name}") for name in (
+                "linked-by-people-not-number", "other-people-not-linked", "same-people-linked-by-name")}
+        ids = {name: {t: set(f.xs(t, level="t").index.get_level_values("i")) for t in (OLD, NEW)}
+               for name, f in frames.items()}
+        same = {_bare(k) for k in SAME_PEOPLE}
+        assert ids == {
+            "linked-by-people-not-number": {OLD: {"48008", "48011"}, NEW: {"48011", "E2_48011"}},
+            "other-people-not-linked": {OLD: {"470003", "470007"}, NEW: {"E2_470003", "470007"}},
+            "same-people-linked-by-name": {OLD: same, NEW: same},
+        }
+        now = frames["same-people-linked-by-name"].xs(NEW, level="t")
+        assert now["panel"].eq(2).all() and now["poids"].notna().all()
 
     def test_roster_continuity_strongly_exceeds_control(self, raw_togo_sources):
         c18 = raw_togo_sources["c18"]
@@ -721,7 +851,7 @@ class TestHeldSources:
         grp431 = [k for k, f in zip(k21, p_flag) if k in old_set and f == "Ménage panel" and w_map[k] == 2]
         assert (len(grp109), len(grp431)) == (PONDERATIONS_AGAINST_COVER, COVER_EXCLUDED_BY_PONDERATIONS)
         assert set(grp109) <= set(linked)
-        assert not set(grp431) & set(linked)
+        assert set(grp431) & set(linked) == {_bare(k) for k in SAME_PEOPLE} - {"24005", "32008", "415002"}
         agree_431 = float((sex21.reindex(grp431).to_numpy() == sex18.reindex(grp431).to_numpy()).mean())
         assert agree_431 < 0.65 and agree - agree_431 > 0.25
 
@@ -796,8 +926,8 @@ class TestHeldSources:
             10, 8, 49, {"current": 4, "pointer": 5, "tie": 5})
         assert all(_pointer_tie(early, late, k, dest) is None for k, dest in without)
 
-    def test_exact_birth_dates_name_the_cases_awaiting_a_ruling(self, raw_togo_sources):
-        """CONTENTS.org, "WAITING: two doubtful links and 24 households left unlinked"."""
+    def test_exact_birth_dates_name_the_corrected_households(self, raw_togo_sources):
+        """CONTENTS.org, "Twenty-six households by name: the people decide, not the number"."""
         rounded = {(1, 1), (15, 1), (15, 6), (30, 6), (1, 7), (31, 12)}
 
         def dates(frame):
@@ -831,22 +961,28 @@ class TestHeldSources:
             (48, 8): ((48, 11), 1), (470, 3): ((470, 7), 2), (406, 5): ((406, 1), 1),
             (424, 12): ((424, 1), 1), (498, 5): ((498, 10), 1), (537, 5): ((537, 1), 1),
         }
-        assert own_only == {
-            (24, 5): (3, 5), (32, 8): (3, 5), (44, 2): (2, 5), (50, 1): (2, 3), (55, 2): (5, 7),
-            (55, 6): (3, 7), (91, 1): (4, 6), (95, 3): (2, 6), (147, 6): (3, 3), (152, 5): (3, 4),
-            (178, 8): (2, 3), (324, 1): (2, 2), (326, 2): (5, 7), (392, 6): (2, 3),
-            (405, 10): (2, 4), (414, 2): (2, 4), (415, 2): (2, 5), (416, 8): (3, 4),
-            (435, 6): (2, 2), (446, 5): (3, 4), (470, 4): (2, 2), (477, 9): (2, 2),
-            (501, 8): (2, 4), (539, 6): (2, 5),
-        }
+        assert own_only == SAME_PEOPLE
         assert renumbered == {
             (76, 15): ((76, 5), 2), (377, 1): ((377, 3), 2), (378, 15): ((378, 7), 2),
             (387, 14): ((387, 6), 3), (388, 3): ((388, 6), 2),
         }
-        # Until the maintainer rules, the committed map keeps the two and leaves out the 24.
-        links = _committed()[0][NEW]
-        assert links["E2_48008"] == "48008" and links["E2_470003"] == "470003"
-        assert not {f"{PREFIX}{g}0{m:02d}" for g, m in own_only} & links.keys()
+
+        # 48-8 against 2018's 48-11: every one of its people, by sex and birth year.
+        def born(frame, key):
+            rows = frame[frame.grappe.eq(key[0]) & frame.menage.eq(key[1])]
+            return sorted(zip(rows.s01q01.astype(int), rows.s01q03c.astype(int)))
+
+        s18, s21 = raw_togo_sources["s18"], raw_togo_sources["s21"]
+        now = born(s21, (48, 8))
+        assert now == [(1, 1993), (2, 1966), (2, 2000), (2, 2005)]
+        assert set(now) - set(born(s18, (48, 11))) == set()
+        assert set(now) & set(born(s18, (48, 8))) == {(2, 2000)}
+        # 2021-22's 48-11, two people: one woman of the birth year of 2018's head of 48-8.
+        assert born(s21, (48, 11)) == [(1, 1973), (2, 1974)]
+        assert born(s18, (48, 8)) == [(1, 2007), (2, 1974), (2, 2000)]
+        assert (48, 11) not in linked and not late[48, 11] & early[48, 8]
+        # 470-3 shares no exact date with its own number, and 470-7 keeps its link.
+        assert not late[470, 3] & early[470, 3] and (470, 7) in linked
 
     def test_member_overlap_and_households_without_a_match(self, raw_togo_sources):
         """Independent #2425 demographic check, without inferring personal identifiers."""
@@ -877,7 +1013,7 @@ class TestHeldSources:
         for key, other in _linked_and_control_keys(raw_togo_sources, early):
             linked.append(compare(key, key))
             alternatives.append(compare(other, key))
-        assert len(linked) == len(alternatives) == LINKED
+        assert len(linked) == len(alternatives) == FLAGGED
         # Same-sex head within five birth years, no member within two, no member within five.
         assert np.sum(linked, axis=0).tolist() == [2994, 452, 244]
         assert np.sum(alternatives, axis=0).tolist() == [612, 2062, 1393]
@@ -928,6 +1064,7 @@ class TestServedMultiWave:
         assert set(both) == targets
         moved = w18.loc[both, "v"].astype(str) != w21.loc[both, "v"].astype(str)
         assert not list(both[moved])
+        assert {"48011", "24005"} <= set(both) and not {"48008", "470003"} & set(both)
 
         linked_mask = w21.index.isin(targets)
         assert (int(linked_mask.sum()), int((~linked_mask).sum())) == (LINKED, OWN_ID)

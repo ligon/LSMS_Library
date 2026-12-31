@@ -129,7 +129,6 @@ different household. Use the returned IDs directly when counting
 overlap. Check the country notes for the rounds and samples covered
 by a crosswalk.
 
-In Togo, the rosters suggest that households `48008` and `470003` hold
-different families in 2018 and 2021-22. Consider leaving both out when you
-follow households over time. The country notes give the evidence, and list 24
-households that may be continuations but have separate IDs.
+Some links follow the people and not the household number. In Togo,
+2021-22 household 48-8 has the ID `48011`, because its members are those of
+2018's household 48-11. The country notes name each such household.

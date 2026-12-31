@@ -826,13 +826,14 @@ class TestHeldData:
         # Pin every reported primitive, including the operands of differences
         # and the rates that could recover a withheld count. These fingerprints
         # cover complete reviewed reports at d0fbb6b7a. The validation report
-        # has since gained three counts for each country.
+        # has since gained three counts for each country, and Togo's links the
+        # 26 corrections by name of 2026-12-31 (GH #2748).
         reviewed = {
             "Benin": "40df0ac0692e5a8798e7c2d4b17a623970b29dad5ec22258ec0a05c6117780d6",
             "CotedIvoire": "629124c08fc370b5ff443c5cc438dd239bb121a4174b272a49b1312da922d139",
             "Senegal": "b8611ffef5ff508a55461f649c36c879dc73512ca5818237dc960fb16e401df5",
-            "Togo": "bbb2b95ab7672f6840ec15c4c00a82cde8c9258b58c004f6babc73a41f830dec",
-            "validation": "0bae01d3dee96d5ae9aff2c5e74352d4c2fb388e15621e9280bea80ad99825c3",
+            "Togo": "a2695b6e25a451d2942189e8d2371324a77ae1bb686ed0cf08bedab3f0caa144",
+            "validation": "1feba6a5ddcfa50f4cdd9f8c92747edeaf698dd773aebacdba1039409334e8fb",
         }
         for name, digest in reviewed.items():
             payload = json.dumps(reports[name], sort_keys=True, separators=(",", ":"), allow_nan=False)
@@ -962,7 +963,8 @@ class TestHeldData:
     def test_togo_checks_the_integrated_register_against_both_flags(self, reports):
         result = reports["Togo"]
         _check(result["currently_serves_panel_ids"] and result["weights_rule_matches_register"])
-        _check(result["n_served_panel_ids"] == result["n_pond_panel_eq_1"] == 4044)
+        # The flag's 4,044, less 470-3, and 24 households linked by name.
+        _check((result["n_served_panel_ids"], result["n_pond_panel_eq_1"]) == (4067, 4044))
         _check(result["n_households_2018"] == 6171)
         _check(result["n_households_2021"] == 6462)
         _check(result["n_recurring_keys"] == 5441)
@@ -980,13 +982,13 @@ class TestHeldData:
             "differs_from_current_key": 55, "all_differences_comparable": False,
         })
         served, chance = result["served"], result["chance"]
-        _check(served["n_evaluated"] == chance["n_evaluated"] == 4044)
-        _check(served["eligible_followup_members"] == chance["eligible_followup_members"] == 18247)
-        _check((served["members_within_one"], chance["members_within_one"]) == (9552, 2295))
-        _check((served["head_within_five"], chance["head_within_five"]) == (2994, 612))
-        _check((served["no_member_within_two"], chance["no_member_within_two"]) == (452, 2062))
-        _check((served["no_member_within_five"], chance["no_member_within_five"]) == (244, 1393))
-        _check((served["loose_screen"], chance["loose_screen"]) == (2701, 532))
+        _check(served["n_evaluated"] == chance["n_evaluated"] == 4067)
+        _check(served["eligible_followup_members"] == chance["eligible_followup_members"] == 18367)
+        _check((served["members_within_one"], chance["members_within_one"]) == (9643, 2397))
+        _check((served["head_within_five"], chance["head_within_five"]) == (3000, 611))
+        _check((served["no_member_within_two"], chance["no_member_within_two"]) == (452, 2097))
+        _check((served["no_member_within_five"], chance["no_member_within_five"]) == (244, 1474))
+        _check((served["loose_screen"], chance["loose_screen"]) == (2725, 556))
         _check(result["recurring_cover"]["n_pairs"] == 4366)
         _check(result["recurring_cover_ultra"]["n_unique_matched"] == 1283)
         _check("n_different_menage" not in result["recurring_cover_ultra"])
@@ -1001,7 +1003,7 @@ class TestHeldData:
             # Interviews, registered EHCVM links, candidates, comparisons, selected with
             # reference, false matches, selected without reference.
             "Benin": (8032, 6815, 6889, 82431, 2515, 4, 1),
-            "Togo": (6462, 4044, 4377, 50866, 1245, 4, 38),
+            "Togo": (6462, 4067, 4377, 50866, 1265, 2, 18),
             "Senegal": (7120, 6366, 6127, 73452, 3976, 3, 1),
             "Mali": (6143, 5029, 5023, 60216, 1562, 5, 0),
             "Niger": (6622, 5031, 5055, 60469, 2431, 2, 0),
@@ -1016,8 +1018,8 @@ class TestHeldData:
             })
         pooled = result["pooled"]
         _check(pooled["n_households_2021"] == 34379)
-        _check(pooled["n_registered"] == 27285)
-        _check(pooled["n_unlinked"] == 7094)
+        _check(pooled["n_registered"] == 27308)
+        _check(pooled["n_unlinked"] == 7071)
         _check(pooled["n_candidates"] == pooled["n_evaluated"] == 27471)
         _check(pooled["n_comparisons"] == 327434)
         _check(pooled["n_unevaluable"] == 0)
@@ -1025,16 +1027,16 @@ class TestHeldData:
         _check(pooled["n_collisions_dropped"] == 22)
         _check(pooled["n_below_tier"] == 14842)
         _check(pooled["n_unselected"] == 15702)
-        _check(pooled["n_registered_candidates"] == 26908)
-        _check(pooled["n_registered_outside_pool"] == 377)
+        _check(pooled["n_registered_candidates"] == 26928)
+        _check(pooled["n_registered_outside_pool"] == 380)
         _check(pooled["n_registered_candidates_unselected"] == 15179)
-        _check(pooled["n_candidates_without_reference"] == 563)
+        _check(pooled["n_candidates_without_reference"] == 543)
         _check(pooled["n_unique_matched"] == 11769)
-        _check(pooled["n_selected_without_reference"] == 40)
-        _check(pooled["n_selected_registered"] == 11729)
-        _check(pooled["n_correct"] == 11711)
-        _check(pooled["n_false_matches"] == 18)
-        _check(pooled["precision"] == round(11711 / 11729, 6))
-        _check(pooled["false_match_share"] == round(18 / 11729, 6))
-        _check(pooled["registered_candidate_recovery"] == round(11711 / 26908, 6))
-        _check(pooled["confirmed_share_of_selections"] == round(11711 / 11769, 6))
+        _check(pooled["n_selected_without_reference"] == 20)
+        _check(pooled["n_selected_registered"] == 11749)
+        _check(pooled["n_correct"] == 11733)
+        _check(pooled["n_false_matches"] == 16)
+        _check(pooled["precision"] == round(11733 / 11749, 6))
+        _check(pooled["false_match_share"] == round(16 / 11749, 6))
+        _check(pooled["registered_candidate_recovery"] == round(11733 / 26928, 6))
+        _check(pooled["confirmed_share_of_selections"] == round(11733 / 11769, 6))

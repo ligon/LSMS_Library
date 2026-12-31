@@ -14,6 +14,20 @@ THE RULE.  A 2021-22 household is linked to the 2018 household with the SAME
      ``2018/Data1/s00_me_tgo2018.dta`` (satisfied by all 4,044 ``panel == 1``
      households).
 
+THE EXCEPTIONS, BY NAME.  In 26 households the people decide and not the flag
+(maintainer, 2026-12-31, GH #2748), as in Burkina Faso, Mali, Niger and Senegal.
+The evidence is members of the same sex with the same full birth date in both
+raw rosters, leaving out dates that are often rounded guesses.  ``CONTENTS.org``
+gives it for each household.
+
+  - ``LINKED_BY_PEOPLE``: 48-8 has the people of 2018's 48-11, not of 48-8, and
+    is linked to 48-11.  2021-22's own 48-11 is another family and keeps its id.
+  - ``OTHER_PEOPLE``: 470-3 has none of the people of 2018's 470-3 and is not
+    linked.  Two of its children were in 2018's 470-7, which already has a link.
+  - ``LINKED_BY_NAME``: 24 households with ``panel == 2`` share two or more exact
+    birth dates with the 2018 household of the same number, and none with any
+    other in the cluster.  They are linked to it.
+
 EVIDENCE FOR THE RULE. In Togo's 2021-22 roster ``s01_me_tgo2021.dta``,
 ``s01q00aa`` is blank on all 28,815 rows. We cannot tell which preloaded
 members left or apply Benin's retention test (GH #1705).
@@ -35,7 +49,7 @@ Neither these fields nor demographic scores determine the map. See
 ``CONTENTS.org`` under GH #2748 for denominators and limitations (GH #2425).
 
 Measured on the release held at ``fc42f3ab`` (``__main__`` refuses a release whose
-counts differ):
+counts differ), by the flags alone and then with the names:
 
   panel == 1, PanelHH == 'Ménage panel', key recurs     3,935  -> linked
   panel == 1, PanelHH == 'Ménage non-panel', key recurs   109  -> linked (disclosed)
@@ -44,17 +58,20 @@ counts differ):
   panel == 2, PanelHH == 'Ménage panel', new key           11  -> own id
   panel == 2, PanelHH == 'Ménage non-panel', key recurs   966  -> own id
   panel == 2, PanelHH == 'Ménage non-panel', new key    1,010  -> own id
-  total linked                                          4,044
-  total keeping own E2_ id                              2,418
+  by name: linked to another number                         1  (was linked to its own)
+  by name: not linked                                       1  (was linked)
+  by name: linked (21 of the 431, 3 of the 966)            24  (were not)
+  total linked                                          4,067  = 4,044 - 1 + 24
+  total keeping own E2_ id                              2,395
   duplicate targets                                         0
 
 THE IDS.  2018's ``i`` is ``togo.i`` = ``format_id(grappe) + '0' +
 format_id(menage, zeropadding=2)``; 2021-22's is ``2021-22/_/mapping.i`` = the
 same digits behind ``mapping.ID_PREFIX`` (``'E2_'``).  Both formatters are
 imported here, not re-implemented, so the crosswalk cannot drift from the ids
-the tables serve.  ``updated_ids['2021-22']`` maps each of the 4,044 linked
-households' ``E2_`` id onto its bare 2018 id; every other 2021-22 household
-keeps its ``E2_`` id, preventing recurring unlinked keys (431 + 966 = 1,397)
+the tables serve.  ``updated_ids['2021-22']`` maps each of the 4,067 linked
+households' ``E2_`` id onto its bare 2018 id (``E2_48008`` onto ``48011``); every
+other 2021-22 household keeps its ``E2_`` id, preventing recurring unlinked keys
 from colliding with their 2018 namesakes.
 
 THE SINGLE-PASS HAZARDS (CLAUDE.md, "Panel ID Transitive Chains").  Every key
@@ -84,9 +101,21 @@ COVER_PANEL, COVER_NON_PANEL = 'Ménage panel', 'Ménage non-panel'
 #: Producer panel codes in ``ehcvm_ponderations_tgo2021.dta`` column ``panel``.
 WEIGHT_PANEL, WEIGHT_NON_PANEL = 1, 2
 
+#: Linked by its people to another 2018 number (maintainer, 2026-12-31):
+#: ``{(grappe, menage) in 2021-22: (grappe, menage) in 2018}``.
+LINKED_BY_PEOPLE = {(48, 8): (48, 11)}
+#: ``panel == 1`` and not linked, by name (same day): its people are others.
+OTHER_PEOPLE = frozenset({(470, 3)})
+#: ``panel == 2`` and linked to the same number, by name (same day).
+LINKED_BY_NAME = frozenset({
+    (24, 5), (32, 8), (44, 2), (50, 1), (55, 2), (55, 6), (91, 1), (95, 3),
+    (147, 6), (152, 5), (178, 8), (324, 1), (326, 2), (392, 6), (405, 10), (414, 2),
+    (415, 2), (416, 8), (435, 6), (446, 5), (470, 4), (477, 9), (501, 8), (539, 6),
+})
+
 #: The counts of the release this crosswalk was verified on (``__main__`` refuses another).
 EXPECTED = {
-    'linked': 4044,
+    'linked': 4067,
     'panel_both': 3935,
     'ponderations_panel_against_cover_flag': 109,
     'ponderations_panel_no_target': 0,
@@ -94,7 +123,10 @@ EXPECTED = {
     'cover_panel_no_target': 11,
     'recurring_non_panel': 966,
     'new_non_panel': 1010,
-    'own_id': 2418,
+    'linked_by_people': 1,
+    'other_people': 1,
+    'linked_by_name': 24,
+    'own_id': 2395,
 }
 
 
@@ -169,7 +201,8 @@ def _validated_households(cover_18, cover_21, weights_21):
 
 def cover_panel_excluded_by_ponderations(cover_18, cover_21, weights_21):
     """Recurring 2021-22 ``(grappe, menage)`` keys flagged ``PanelHH == 'Ménage panel'``
-    on the cover but ``panel == 2`` in ``ehcvm_ponderations_tgo2021.dta``.
+    on the cover but ``panel == 2`` in ``ehcvm_ponderations_tgo2021.dta``, without the
+    21 that ``LINKED_BY_NAME`` links.
 
     Registered function of ``Togo::panel_ids::cover-panel-flag-excluded-by-ponderations``.
     """
@@ -177,6 +210,7 @@ def cover_panel_excluded_by_ponderations(cover_18, cover_21, weights_21):
     return {
         k for k, _, cf, code in followup
         if k in baseline and cf == COVER_PANEL and code == WEIGHT_NON_PANEL
+        and k not in LINKED_BY_NAME
     }
 
 
@@ -193,11 +227,53 @@ def ponderations_panel_against_cover_flag(cover_18, cover_21, weights_21):
     }
 
 
+def linked_by_people(cover_21):
+    """``{2021-22 key: 2018 key}`` of the household linked to another number by its people.
+
+    Registered function of ``Togo::panel_ids::linked-by-people-not-number``.
+    """
+    return {k: LINKED_BY_PEOPLE[k] for k in _pair(cover_21) if k in LINKED_BY_PEOPLE}
+
+
+def other_people(cover_21):
+    """The 2021-22 keys that are not linked, by name, because their people are others.
+
+    Registered function of ``Togo::panel_ids::other-people-not-linked``.
+    """
+    return OTHER_PEOPLE.intersection(_pair(cover_21))
+
+
+def linked_by_name(cover_21):
+    """The 2021-22 keys outside the weights-file panel that are linked by name.
+
+    Registered function of ``Togo::panel_ids::same-people-linked-by-name``.
+    """
+    return LINKED_BY_NAME.intersection(_pair(cover_21))
+
+
+def _apply_names(links, followup, baseline, cover_21):
+    """Correct the flag's links in place for the named households of this cover."""
+    raw = {key: cur for key, cur, _, _ in followup}
+    moved, others, named = linked_by_people(cover_21), other_people(cover_21), linked_by_name(cover_21)
+    _require(all(raw[k] in links for k in others.union(moved)),
+             'corrected by name, but the flag does not link it: review the names')
+    _require(all(k in baseline and raw[k] not in links for k in named),
+             'linked by name, but the flag links it already or 2018 lacks its number: review the names')
+    _require(all(k[0] == v[0] and v in baseline for k, v in moved.items()),
+             'linked by its people to no 2018 household of its cluster')
+    for k in others:
+        del links[raw[k]]
+    links.update({raw[k]: baseline[v] for k, v in moved.items()})
+    links.update({raw[k]: baseline[k] for k in named})
+    return {'linked_by_people': len(moved), 'other_people': len(others), 'linked_by_name': len(named)}
+
+
 def link(cover_18, cover_21, weights_21):
     """Build the crosswalk from the two covers and the 2021-22 weights file.
 
     Returns ``(links, baseline, current, counts)``: ``{2021-22 E2_ id: 2018 bare id}``,
-    the set of 2018 ids, the full set of 2021-22 raw ids, and the partition counts.
+    the set of 2018 ids, the full set of 2021-22 raw ids, and the counts: the partition
+    by the flags, the three groups of names, and the totals after them.
     """
     baseline, followup = _validated_households(cover_18, cover_21, weights_21)
     current = {raw for _, raw, _, _ in followup}
@@ -234,6 +310,7 @@ def link(cover_18, cover_21, weights_21):
         else:
             counts['new_non_panel'] += 1
 
+    counts.update(_apply_names(links, followup, baseline, cover_21))
     counts['linked'] = len(links)
     counts['own_id'] = len(current) - len(links)
     return dict(sorted(links.items())), set(baseline.values()), current, counts
@@ -242,7 +319,7 @@ def link(cover_18, cover_21, weights_21):
 def check_single_pass(links, baseline, current):
     """Raise AssertionError unless a single-pass ``id_walk`` over ``links`` is safe.
 
-    Refuses missing sources, duplicate or absent targets, non-same-key links, chains
+    Refuses missing sources, duplicate or absent targets, unnamed links to another key, chains
     (a key that is also a target), and renames onto occupied 2021-22 raw ids.
     """
     _require(isinstance(links, dict) and all(
@@ -251,8 +328,9 @@ def check_single_pass(links, baseline, current):
     targets = list(links.values())
     _require(len(set(targets)) == len(targets), 'two 2021-22 households claim one 2018 household')
     _require(set(targets) <= set(baseline), 'a target is not a 2018 household')
-    _require(all(cur == PREFIX + prev for cur, prev in links.items()),
-             'a link is not the same (grappe, menage)')
+    named = {_id_2021_22(*k): _id_2018(*v) for k, v in LINKED_BY_PEOPLE.items()}
+    _require(all(cur == PREFIX + prev or named.get(cur) == prev for cur, prev in links.items()),
+             'a link is not the same (grappe, menage), nor one of LINKED_BY_PEOPLE')
     current = set(current)
     _require(set(links) <= current, 'a source is not a 2021-22 household')
     _require(not set(links).intersection(targets), 'chained entries')
@@ -299,13 +377,56 @@ def _inputs_for_keys(select):
 
 
 def inputs_cover_panel_excluded_by_ponderations():
-    """The 431 recurring cover-panel households outside the weights-file panel."""
+    """The 410 recurring cover-panel households outside the weights-file panel and not linked by name."""
     return _inputs_for_keys(cover_panel_excluded_by_ponderations)
 
 
 def inputs_ponderations_panel_against_cover_flag():
     """The 109 recurring non-panel cover households in the weights-file panel."""
     return _inputs_for_keys(ponderations_panel_against_cover_flag)
+
+
+_ROSTER = ['grappe', 'menage', 's01q01', 's01q02', 's01q03a', 's01q03b', 's01q03c', 's01q04a']
+
+
+def _rosters(now, then):
+    """The raw ``s01`` rows of the 2021-22 households ``now`` and the 2018 households ``then``,
+    at ``(t, i)``, by CODE, with each 2021-22 household's cover and weights answers."""
+    cover_18, cover_21, weights_21 = _sources(disclosure=True)
+    keys = ['grappe', 'menage']
+    answers = cover_21[keys + ['PanelHH', 's00q07d']].merge(
+        weights_21[keys + ['panel', 'poids']], on=keys, validate='one_to_one')
+    frames = []
+    for wave, wanted, frame, spell in (
+        (OLD, then, _read_2018('s01_me_tgo2018.dta', columns=_ROSTER, convert_categoricals=False), _id_2018),
+        (NEW, now, _read_2021('s01_me_tgo2021.dta', columns=_ROSTER, convert_categoricals=False), _id_2021_22),
+    ):
+        pairs = [(int(g), int(m)) for g, m in zip(frame['grappe'], frame['menage'])]
+        rows = frame[[k in wanted for k in pairs]].copy()
+        _require({k for k in pairs if k in wanted} == set(wanted), 'a named household has no roster')
+        if wave == NEW:
+            rows = rows.merge(answers, on=keys, how='left', validate='many_to_one')
+        rows['t'] = wave
+        rows['i'] = [spell(int(g), int(m)) for g, m in zip(rows['grappe'], rows['menage'])]
+        frames.append(rows)
+    return pd.concat(frames).set_index(['t', 'i'])
+
+
+def inputs_linked_by_people():
+    """The 2021-22 rosters of 48-8 and 48-11 and the 2018 rosters of the same two numbers."""
+    both = {*LINKED_BY_PEOPLE, *LINKED_BY_PEOPLE.values()}
+    return _rosters(both, both)
+
+
+def inputs_other_people():
+    """The 2021-22 rosters of 470-3 and 470-7 and the 2018 rosters of the same two numbers."""
+    both = {*OTHER_PEOPLE, (470, 7)}
+    return _rosters(both, both)
+
+
+def inputs_linked_by_name():
+    """The 2021-22 and 2018 rosters of the 24 households linked by name."""
+    return _rosters(LINKED_BY_NAME, LINKED_BY_NAME)
 
 
 def write(links):

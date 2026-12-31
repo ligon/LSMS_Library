@@ -107,7 +107,10 @@ Sampling:
         with `panel == 2`, disclosed in _/derivations.yml; 11 new keys flagged
         PanelHH == 'Ménage panel'; 966 recurring keys and 1,010 new keys flagged
         'Ménage non-panel' with `panel == 2`).  The link is identity on (grappe,
-        menage). All 4,044 pairs share `v`, milieu and vague. Head sex agrees
+        menage).  Then 26 households are corrected by name because their people decide
+        (2026-12-31, GH #2748): 24 of the 2,418 are linked, 470-3 is not, and 48-8 is
+        linked to 2018's 48-11.  That gives 4,067 links and 2,395 own ids.  The figures
+        below are for the flag's 4,044. All 4,044 pairs share `v`, milieu and vague. Head sex agrees
         for 96.1% of links and 63.6% of pairs with another 2018 household
         from the same cluster (seed 2425). For each pair of raw s01 rosters
         we maximize one-to-one matches by sex and birth year within one year.
@@ -116,7 +119,7 @@ Sampling:
         comparison. See CONTENTS.org under GH #2748 for the age fallback
         and the separate household-level checks. Retention is unknown.
         The 2021-22 `panel_weight` proxy uses cross-sectional `poids`
-        normalized to mean one over the 4,044 links. The other 2,418
+        normalized to mean one over the 4,067 links. The other 2,395
         households have NA for this proxy and retain cross-sectional weights.
       source_type: local-documentation
       confidence: high
