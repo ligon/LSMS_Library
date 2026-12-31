@@ -241,34 +241,46 @@ def _same_groups(left, right, column):
     left = left.reorder_levels(right.index.names)
     if (len(left) != len(right) or not left.index.is_unique or not right.index.is_unique
             or not left.index.isin(right.index).all()):
-        pytest.fail("Group keys differ")
+        pytest.fail("Group keys differ", pytrace=False)
     if not np.allclose(left[column].reindex(right.index).to_numpy(dtype=float),
                        right[column].to_numpy(dtype=float),
                        equal_nan=True, rtol=1e-12, atol=1e-15):
-        pytest.fail("Group values differ")
+        pytest.fail("Group values differ", pytrace=False)
+
+
+class _HeldFood:
+    """Keep survey values out of the default pytest fixture representation."""
+
+    def __init__(self):
+        self.frame = ll.Country(COUNTRY).food_acquired()
 
 
 @pytest.mark.requires_s3
 class TestReleasedReports:
     @pytest.fixture(scope="class")
     def acquired(self):
-        country = ll.Country(COUNTRY)
-        return country.food_acquired()
+        return _HeldFood()
 
     def test_direct_estimates_and_provenance(self, acquired):
-        df = acquired
+        df = acquired.frame
         before = df.copy()
         f = T.food_kg_factors(df)
         later = df.index.get_level_values("t") == NEW
         positive = later & df.Quantity.gt(0).fillna(False).to_numpy(dtype=bool)
         withheld = later & df.Quantity.isna().to_numpy()
-        assert int(positive.sum()) == 129_384
-        assert int(withheld.sum()) == 3_945
+        # Reduce to scalars before asserting. Rewriting a failed chained
+        # assertion can display every intermediate Series and its index.
+        n_positive, n_withheld = int(positive.sum()), int(withheld.sum())
+        assert n_positive == 129_384
+        assert n_withheld == 3_945
         if not df.Expenditure[withheld].isna().all():
             pytest.fail("Zero-withheld reports contributed a bill")
-        assert int(f.kg_per_unit[positive].notna().sum()) == 99_760
-        assert int(f.KgFactorSource[positive].eq("metric").sum()) == 11_856
-        assert int(f.KgFactorSource[positive].eq("none").sum()) == 29_624
+        converted = int(f.kg_per_unit[positive].notna().sum())
+        metric = int(f.KgFactorSource[positive].eq("metric").sum())
+        unresolved = int(f.KgFactorSource[positive].eq("none").sum())
+        assert converted == 99_760
+        assert metric == 11_856
+        assert unresolved == 29_624
         rec = record(f)
         assert rec["rows_excluded"] == rec["positive_reports"] == 129_384
         assert rec["priced_rows_excluded"] == 80_647
@@ -277,7 +289,8 @@ class TestReleasedReports:
         assert rec["without_factor"] == 29_624
         assert rec["eligible_price_waves"] == [OLD]
         assert rec["borrowed_from"] == {OLD: 87_904}
-        assert f.attrs["kg_factor_evidence"]["priced_rows_read"] == 77_155
+        priced = f.attrs["kg_factor_evidence"]["priced_rows_read"]
+        assert priced == 77_155
         earlier = df[~later]
         alone = T.food_kg_factors(earlier)
         paired = f[~later]
@@ -296,28 +309,34 @@ class TestReleasedReports:
         old = all_waves.xs(OLD, level="t", drop_level=False)
         new = all_waves.xs(NEW, level="t", drop_level=False)
         alone = getattr(T, method + "_from_acquired")(
-            acquired.xs(OLD, level="t", drop_level=False), units=mode)
+            acquired.frame.xs(OLD, level="t", drop_level=False), units=mode)
         _same_groups(old.droplevel("v"), alone, column)
+        old_count, new_count = len(old), len(new)
         if column == "Quantity":
-            assert len(old) == 126_925
-            assert old.xs("kg", level="u").Quantity.sum() == pytest.approx(
-                226_906.88, rel=0, abs=0.01)
-            assert new.xs("kg", level="u").Quantity.sum() == pytest.approx(
-                179_147.86, rel=0, abs=0.01)
-            assert int((new.index.get_level_values("u") != "kg").sum()) == 29_624
+            old_kg = old.xs("kg", level="u").Quantity.sum()
+            new_kg = new.xs("kg", level="u").Quantity.sum()
+            native = int((new.index.get_level_values("u") != "kg").sum())
+            assert old_count == 126_925
+            assert old_kg == pytest.approx(226_906.88, rel=0, abs=0.01)
+            assert new_kg == pytest.approx(179_147.86, rel=0, abs=0.01)
+            assert native == 29_624
         else:
-            assert len(old) == 77_155
-            assert old.Price.sum() == pytest.approx(64_909_901.59, rel=0, abs=0.01)
-            assert len(new) == 62_744
+            price_sum = old.Price.sum()
+            assert old_count == 77_155
+            assert price_sum == pytest.approx(64_909_901.59, rel=0, abs=0.01)
+            assert new_count == 62_744
         for t, rows in [(OLD, old), (NEW, new)]:
             one = read(waves=[t], units=mode)
             _same_groups(one, rows, column)
-            assert record(one)["eligible_price_waves"] == [OLD]
-            assert record(one)["borrowed_from"] == ({OLD: 87_904} if t == NEW else {})
+            metadata = record(one)
+            assert metadata["eligible_price_waves"] == [OLD]
+            assert metadata["borrowed_from"] == ({OLD: 87_904} if t == NEW else {})
         feature = ll.Feature(method)([COUNTRY], units=mode)
         if column == "Price":
-            assert set(feature.index.get_level_values("currency")) == {"XOF"}
+            currencies = set(feature.index.get_level_values("currency"))
+            assert currencies == {"XOF"}
             feature = feature.droplevel("currency")
         _same_groups(feature.droplevel("country"), all_waves, column)
-        assert record(feature) == record(all_waves)
-        assert record(feature)["borrowed_from"] == {OLD: 87_904}
+        carried, expected = record(feature), record(all_waves)
+        assert carried == expected
+        assert carried["borrowed_from"] == {OLD: 87_904}
