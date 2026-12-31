@@ -1,7 +1,7 @@
 # Prior-art ledger for #794 and #926 — EHCVM food spellings and legacy unit readers
 
 Inherits [STANDING.md](STANDING.md). Search used git and ripgrep as in
-`AGENTS.md` § Code intelligence. On `4cfc827e0` only the companion test imports
+`AGENTS.md` § Code intelligence. Against `479078593`, only the companion test imports
 the private audit module. No production caller of its helpers was found.
 
 ## §1 Question
@@ -64,5 +64,12 @@ exact hits, source codes, sized units, purchase eligibility, acquisition
 keys including `s`, reductions, values, nulls, dtypes, attrs and warnings
 cold and warm. Include S05 slots, description, variety and fallback, active
 NSU edges, tiers and factors, crop and seed consumers and Original conflict
-reports. Recheck Togo 2018 against Data1. Neither a different display nor
+reports. Neither a different display nor
 a general transcode is authorized by these diagnostics.
+
+## §7 Data1 check
+
+The 2018 Togo product and unit projection covers all 112,087 rows. The
+unit card has 15 entries and covers only part of the observed codes.
+The added test checks both the labelled and numeric cases. This corrects
+the country note and leaves the #1557 rule and the shared codebook intact.

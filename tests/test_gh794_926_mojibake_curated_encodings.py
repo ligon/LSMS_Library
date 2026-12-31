@@ -644,6 +644,30 @@ def test_held_s07b_lookup_projection(name, year, rows, null_j, null_u, unmapped_
 
 
 @requires_s3
+def test_held_togo_2018_partial_category_cards():
+    country = Country("Togo")
+    filename = SOURCES["Togo", "2018"]
+    idx = _bindings(country, "2018")[filename]["idxvars"]
+    rows, card, counts = _read_projection(
+        country["2018"], filename, ["s07bq01", "s07bq03b"])
+    items, units = counts["s07bq01"], counts["s07bq03b"]
+    assert rows == items.total() == units.total() == 112087
+    products, book = idx["j"][1], idx["u"][1]
+    assert (len(items), len(card["s07bq01"])) == (138, 136)
+    assert all((k in products) == isinstance(k, str) for k in items)
+    assert sum(n for k, n in items.items() if k in products) == 112075
+    _check_projection(items, card["s07bq01"], products, FOOD["Togo"],
+                      reader_loss=15745, reader_changes=15500, reversible_rows=38363)
+    assert items[LIGATURE] == 877
+    assert (len(units), len(card["s07bq03b"])) == (38, 15)
+    assert card["s07bq03b"].items() <= book.items()
+    assert len(set(units) & set(card["s07bq03b"].values())) == 13
+    assert sum(n for k, n in units.items() if isinstance(k, str)) == 93991
+    assert sum(n for k, n in units.items() if k in book) == 16071
+    assert {k for k in units if k not in book and not isinstance(k, str)} == {114, 659, 660, 662}
+
+
+@requires_s3
 def test_held_burkina_four_passages_after_cp1252_repair():
     country = Country("Burkina_Faso")
     bindings = _bindings(country, "2014")
