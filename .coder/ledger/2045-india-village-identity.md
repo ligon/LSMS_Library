@@ -70,3 +70,12 @@ source-specific identity decision.
   existing subprocess fingerprint tests passed in the isolated checkout.
   No production, schema or build inputs changed. Git and ripgrep found
   no existing audit of within-wave village assignments in this release.
+
+### Portability review, 31 December
+
+The combined offline run failed `test_core_text_io_names_its_encoding`.
+The note reader passed Latin-1 as the first argument to `Path.read_text`.
+Name that argument explicitly so the repository check recognizes it.
+This keeps the producer note's decoding, the only reader and every
+assignment decision unchanged. Recheck the portability test, #2045
+and the four held comparisons.
