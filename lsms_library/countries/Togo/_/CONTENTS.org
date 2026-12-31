@@ -2291,3 +2291,24 @@ The file records 6,279 sale units. The sale list spells a 100 kg sack
 spelling. Five more reports have a positive quantity or value and no unit
 answer, one of them with positive quantity. Those five keep =Unit_sold=
 blank and Metrology still borrows =u= for them under Q2210-2.
+
+* 2026-12-31 -- Distinguish the 2018 notes from the Data1 release (GH #794)
+
+=2018/_/notes.org= takes category positions from another food extract.
+Its beef entry has U+00C5 U+0093. The country table has =Viande de bÅ__uf=
+(with two underscores). Neither establishes a product code or the spelling
+read from =2018/Data1/s07b_me_tgo2018.dta=. That file was absent from this
+check. The 2021-22 household product projection had no such spellings.
+
+The shared =harmonize_food= has 251 inputs and 179 Preferred labels. Of 47
+strictly reversible inputs, 36 have same-target twins and 11 have none.
+The comment saying the table is absent in =2018/_/crop_production.py=
+conflicts with the current table and its =_maybe_map('harmonize_food')=
+call. Check that consumer before changing any shared key. On the unit axis,
+the 2021-22 card confirms =Caisse= for 114 as noted above. The 2018 hook
+only borrows labels for 659, 660 and 662 and leaves 114 unchanged.
+
+The named food lookup used by the harvest script also depends on the
+process text codec (GH #926). The lookup alone raises =UnicodeDecodeError=
+with an ASCII default. With explicit UTF-8 it gives all 251 pairs. This
+checks the dictionary only, without reading harvest records.
