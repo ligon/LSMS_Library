@@ -7387,13 +7387,65 @@ Both sowing/upkeep (=2.21x= SUM / =1.05x= MEAN, cluster FE) and harvest
 (=2.11x= SUM / =1.00x= MEAN, cluster FE) inflate by ~2x under SUM once cluster
 and area are controlled; unconditional harvest medians looked near 1.07x only
 because repeated-key parcels are larger (median 1.65 ha vs 1.30 ha) and sit in
-lower-intensity clusters.  A genuine crop-split minority remains on hired
-harvest (=2A.43=: =1.17x= SUM vs =0.60x= MEAN because 36 of 94 positive rows
-sit alone on one crop line while sibling lines answer No), and longitudinal
-harvest DiD under MEAN is =0.82x= (t=-1.5).  Because neither blanket SUM nor
-blanket MEAN is lossless across every parcel-block and =ECVMA_Manuel_P2.pdf=
-is not held, served =plot_labor= remains unchanged; downstream analysts can
+lower-intensity clusters.  Hired harvest (=2A.43=) gives =1.17x= under SUM
+and =0.60x= under MEAN.  Of the 94 positive hired-harvest lines on repeated
+parcels, 36 have no other positive sibling.  Sibling gates may be No or blank.
+Crop allocation is unresolved.  Longitudinal harvest DiD under MEAN is
+=0.82x= (t=-1.5).  Because neither blanket SUM nor blanket MEAN is lossless
+across every parcel-block and =ECVMA_Manuel_P2.pdf= is not held, served
+=plot_labor= remains unchanged at the time of this audit.  Analysts can
 screen or quantify sensitivity with =lsms_library/_niger_2014_2a_labour_audit.py=.
+
+* 2026-12-31 -- Repeated sowing and upkeep reports (GH #2249)
+
+The maintainer's ruling supersedes the preceding statement that served
+=plot_labor= remains unchanged for sowing and upkeep.  The 2026-12-30
+audit's SUM and MEAN comparisons remain historical controls.  The
+questionnaire does not establish how enumerators apportioned work among
+crops.  Both visits use the full household key including =EXTENSION=
+(#679).  The entry order =AS02AQA= is local to this household.
+
+For =2014-15= only, form a sowing and upkeep total on each order in
+=ECVMA2_AS2AP2=, separately for family (2A.28–33B), mutual aid (34B–D)
+and hired labour (35B–D).  Within the same =(GRAPPE, MENAGE, EXTENSION,
+AS02AQ01, AS02AQ03)= and source, average the available line totals.
+Equal reports give one parcel total.  Every valid report has equal
+weight, including ties when reports disagree.  The day codes 99 and 999
+are blanked before summing the cells.  A No over blank cells supplies
+zero days under #2142.  This zero counts even beside a positive sibling
+line.  An unanswered block supplies no observation.  The first visit
+can also carry the labelled gate code 9 (Manquant), which supplies no zero.
+
+Hired pay 35E has its own denominator.  Count a recorded zero, skip a
+blank or 999999 and never infer pay from a gate.  =Wage= uses the reported
+amount in FCFA, with no attempt to separate cash and in-kind payment.
+The mutual-aid outlays 34E and 42E remain excluded.  Add all first-visit
+contributions and all harvest contributions (36–43), including the full
+43E sum.  Whether hired harvest 43 should be flagged remains open.
+
+=Niger::plot_labor::preharvest-parcel-mean= accompanies the existing day
+origins when either mean has at least two contributions, including repeated
+gate zeros.  Count the individual keys in =Derivation= or use the summary
+in =attrs= (#2256).  The 1,137 marked rows include 379 per source with
+repeated day totals.  The pay mean has multiple reports on 85 hired rows.
+Of 15,935 served rows, 526 change in days and 77 in pay.  The plot keys,
+missingness and original #2142 origins are unchanged.
+
+The percentages in the 2026-12-30 audit describe the share of the old
+full-wave totals on the 405 repeated parcels, including the first visit.
+These parcels accounted for 16.31% of all days and 17.62% of hired pay.
+The stage ruling reduces the full-wave totals by 5.88% in days and 4.99%
+in pay, relative to #2196.
+
+=Country('Niger').derivation_inputs('Niger::plot_labor::preharvest-parcel-mean')=
+returns all 5,139 original second-visit lines with both stages, indexed by
+=(t, i, plot_id)= after household linkage.  Use =AS02AQA= within the
+household to distinguish lines, including those with no labour answer.
+The builder requires an unambiguous order and agreement of the field,
+parcel and order headers across pages.  The registered function returns
+the pre-harvest contribution and its repeat indicator.  See
+=tests/test_gh2249_niger_stage_dedup.py= and
+=.coder/ledger/2249-niger-stage-dedup.md=.
 
 * 2026-12-21 -- =plot_labor= registry keys (GH #2142; rulings G8, G9)
 
