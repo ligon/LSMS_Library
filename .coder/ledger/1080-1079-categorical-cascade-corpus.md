@@ -145,3 +145,14 @@ default use computed directory lists. Five dynamic sites have no expansion.
 The five callers with unknown names include callers of partially expanded
 sites, so these two groups can overlap. Two key expressions are unresolved.
 These bounded checks leave #1080 and #1079 policy and scheduling open.
+
+### Simulator control after independent review
+
+When a caller requests the key as a value, the baseline simulator
+previously used the same name for the index and output. The index
+assignment consumed the only column and the simulated result was empty.
+All three options now use the same distinct output alias as the replay.
+The new equality check failed on the previous implementation. The
+census and subprocess guard then passed all 44 checks. No inspected
+request used this overlap, so the corpus counts and the two open
+decisions are unchanged.
