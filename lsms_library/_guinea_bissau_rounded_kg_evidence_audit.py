@@ -1,44 +1,36 @@
 """Read-only counterfactual audit for GH #1725: scoping Guinea-Bissau 2021-22
 rounded-key rows out of ``food_kg_factors`` estimation evidence.
 
-This module is intentionally **unimported** by runtime builders (``country.py``,
-``transformations.py``, ``_build_registry.py``, country modules, and wave
-scripts) so that running pre-ruling counterfactuals moves **zero** cache hashes
-and leaves every served ``food_acquired`` / ``food_quantities`` / ``food_prices``
-output on ``development`` unchanged until a maintainer ruling and bundled
-``transformations.py`` re-warm land.
+Runtime builders do not import this diagnostic. It uses the production
+factor ladder in memory and leaves the serving decision open.
 
 Background (GH #1725, #1697, #1487, #1509)
 ------------------------------------------
 - ``Guinea-Bissau`` ``2021-22`` ``food_acquired`` stamps ``Derivation`` key
-  :data:`ROUNDED_DERIVATION_KEY` on every positive-quantity row (129,384 rows;
-  released ``s07b`` quantities were rounded to even integers upstream) and
+  :data:`ROUNDED_DERIVATION_KEY` on every positive-quantity row (129,384 rows,
+  including the odd own-production and gift exceptions) and
   :data:`ZERO_WITHHELD_DERIVATION_KEY` on the 3,945 consumed rows rounded to
   zero (served with ``Quantity = NA`` and ``Expenditure = NA``).
 - Because :func:`lsms_library.transformations.food_kg_factors` pools priced
   purchase rows across all waves of a country (GH #1487, #1509), the rounded
   ``2021-22`` rows enter the price-ratio evidence pool and alter ``2018-19``'s
   inferred ``kg_per_unit`` factors at read time.
-- GH #1725 also poses an open maintainer question for ``2021-22`` itself once
-  rounded-key rows are excluded from the estimation pool:
-
-  - **Baseline** (current ``development``): ``2018-19 + 2021-22`` pooled
-    evidence served to both waves.
-  - **Option A** (``2018-19``-only evidence, still serving inferred donor
-    factors to ``2021-22``): excludes flagged rows from estimation evidence
-    while letting ``2021-22`` read clean ``2018-19`` donor factors on shared
-    cells/units and fall cleanly to native carry (``none``) on ``2021-22``-only
-    units.
-  - **Option B** (``2018-19``-only evidence AND withholding inferred factors on
-    flagged ``2021-22`` rows): serves only direct ``survey_kg`` / ``metric``
-    factors (e.g. ``Kg``, ``Saco (25 Kg)``) on flagged rows and drops all
-    price-inferred rungs on those rows to ``none``.
+- The maintainer's decision on serving 2021-22 is open. The baseline
+  pools both waves. Both alternatives mask rounded reports before the
+  purchase and nonpurchase estimators. The labels remain in the frame
+  and can still trigger size pooling.
+- Option A lets 2021-22 borrow inferred factors from 2018-19. Sharing a
+  label alone does not establish that a conversion is available. Option B
+  withholds inferred factors on the selected reports. Both alternatives
+  retain genuine survey totals and stated mass. Unconverted reports keep
+  their native units.
 """
 
 from __future__ import annotations
 
 import re
 import warnings
+from collections import Counter
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -46,7 +38,8 @@ import numpy as np
 import pandas as pd
 
 from . import transformations as T
-from .derivations import MULTI_SEP
+from ._pooled import refuse_pooled
+from .derivations import KEY_SEP, MULTI_SEP
 
 __all__ = [
     "INFERRED_KG_RUNGS",
@@ -76,27 +69,16 @@ ZERO_WITHHELD_DERIVATION_KEY = (
 SERVE_POLICIES = ("baseline", "option_a", "option_b")
 
 #: Price-inferred kg factor rungs (all rungs below ``survey_kg`` and ``metric``).
-INFERRED_KG_RUNGS = frozenset({
-    "item_unit",
-    "item_unit_tight",
-    "item_unit_nonpurchase",
-    "unit",
-    "unit_nonpurchase",
-})
-
-#: Token split pattern: canonical ``+`` (``derivations.MULTI_SEP``) plus
-#: defensive support for ``|``, ``;``, and ``,`` composite Derivation strings.
-_DERIVATION_TOKEN_SPLIT = re.compile(
-    rf"[{re.escape(MULTI_SEP)}|;,]"
-)
+INFERRED_KG_RUNGS = frozenset(T.FOOD_KG_FACTOR_LAYERS) - {"survey_kg", "metric", "none"}
+_DONOR, _TARGET = "2018-19", "2021-22"
+_FOOD_GROUP = ("t", "i", "j", "u", "s")
 
 
 def parse_derivation_tokens(value: object) -> tuple[str, ...]:
     """Split a ``Derivation`` cell into stripped non-empty key tokens.
 
-    Handles canonical ``+``-joined keys (``lsms_library.derivations.MULTI_SEP``)
-    as well as pipe (``|``), semicolon (``;``), and comma (``,``) delimited
-    composite strings without substring false positives.
+    Only ``+`` joins registry keys. Accept the prototype's other delimiters
+    between complete keys, preserving punctuation within a single key.
     """
     if value is None:
         return ()
@@ -104,9 +86,14 @@ def parse_derivation_tokens(value: object) -> tuple[str, ...]:
         if pd.isna(value):
             return ()
         value = str(value)
-    if not value.strip():
-        return ()
-    return tuple(tok.strip() for tok in _DERIVATION_TOKEN_SPLIT.split(value) if tok.strip())
+    tokens = []
+    for key in value.split(MULTI_SEP):
+        parts = re.split(r"[|;,]", key)
+        if all(part.count(KEY_SEP) == 2 for part in parts):
+            tokens.extend(part.strip() for part in parts)
+        elif key.strip():
+            tokens.append(key.strip())
+    return tuple(tokens)
 
 
 def _normalize_key_set(keys: Iterable[str] | str | None) -> frozenset[str]:
@@ -146,6 +133,44 @@ def derivation_key_mask(
 def _served_slice(df: pd.DataFrame, serve_waves: Iterable[str] | None) -> pd.DataFrame:
     keep = T._served_rows(df, serve_waves)
     return df if keep is None else df.iloc[keep]
+
+
+def _single_country(df):
+    if "country" in df.index.names and "country" in df.columns:
+        raise ValueError("Supply country once, as an index level or a column")
+    refuse_pooled(df, "Guinea-Bissau kg audit", "the comparison uses one country's prices")
+
+
+def _comparison_keys(df, keys):
+    """Prove which wave can supply prices before calling it a donor."""
+    _single_country(df)
+    if T._rows_country(df) not in (None, "Guinea-Bissau"):
+        raise ValueError("The #1725 comparison requires Guinea-Bissau")
+    keys = _normalize_key_set(keys)
+    if ROUNDED_DERIVATION_KEY not in keys or keys - {
+        ROUNDED_DERIVATION_KEY, ZERO_WITHHELD_DERIVATION_KEY
+    }:
+        raise ValueError("Exclude the rounded key and optionally the zero-withheld key")
+    if not {"Derivation", "Quantity", "Expenditure"} <= set(df.columns):
+        raise ValueError("The comparison needs row-level Derivation, Quantity and Expenditure")
+    if any(n not in df.index.names or df.index.get_level_values(n).hasnans for n in _FOOD_GROUP):
+        raise ValueError("The comparison requires complete t, i, j, u and s index levels")
+    waves = df.index.get_level_values("t")
+    if set(waves.unique()) != {_DONOR, _TARGET}:
+        raise ValueError("The comparison requires exactly 2018-19 and 2021-22")
+    rounded = derivation_key_mask(df, ROUNDED_DERIVATION_KEY)
+    withheld = derivation_key_mask(df, ZERO_WITHHELD_DERIVATION_KEY)
+    if (rounded & withheld).any() or not np.array_equal(rounded | withheld, waves == _TARGET):
+        raise ValueError("Rounded and withheld keys must partition 2021-22 only")
+    q = T._as_float(df["Quantity"])[rounded]
+    if not len(q) or not (np.isfinite(q) & (q > 0)).all():
+        raise ValueError("Rounded reports must have positive finite quantities")
+    for col in ("Quantity", "Expenditure", "Quantity_kg"):
+        if col in df and df[col].iloc[withheld].notna().any():
+            raise ValueError("Zero-withheld reports must have missing quantities and expenditure")
+    if not (T._priced_rows(df) & (waves == _DONOR)).any():
+        raise ValueError("The 2018-19 donor has no priced reports")
+    return keys
 
 
 def _recount_served_factors(out: pd.DataFrame, source: np.ndarray) -> None:
@@ -208,8 +233,9 @@ def food_kg_factors_excluding_derivation_keys(
         - ``'option_b'``: same evidence exclusion as ``'option_a'``, plus
           withholds all price-inferred rungs (:data:`INFERRED_KG_RUNGS`) on rows
           carrying *withhold_derivation_keys* (defaulting to
-          *exclude_derivation_keys*), leaving only direct ``survey_kg`` and
-          ``metric`` factors on those rows.
+          *exclude_derivation_keys*). A direct survey total survives even
+          without a usable native quantity. If it implies no factor, only
+          a stated metric factor may remain on that row.
     withhold_derivation_keys : iterable of str or str, optional
         Override which flagged rows have inferred rungs withheld under
         ``policy == 'option_b'``. Defaults to *exclude_derivation_keys*.
@@ -218,41 +244,32 @@ def food_kg_factors_excluding_derivation_keys(
     records the original fit including its fallback and refusal diagnostics.
     Top-level source counts, wave spread and size pooling describe the final rows.
     """
+    _single_country(df)
     if policy not in SERVE_POLICIES:
         raise ValueError(f"Unknown policy {policy!r}; expected one of {SERVE_POLICIES}")
 
     # Both the estimator and the serving overlay need the same selection.
     if serve_waves is not None:
         serve_waves = tuple(serve_waves)
-    excl_keys = _normalize_key_set(exclude_derivation_keys)
-    withhold_keys = (
-        _normalize_key_set(withhold_derivation_keys)
-        if withhold_derivation_keys is not None
-        else excl_keys
-    )
+    excl_keys = frozenset()
+    if policy != "baseline":
+        excl_keys = _normalize_key_set(exclude_derivation_keys)
+    withhold_keys = frozenset()
+    if policy == "option_b":
+        if withhold_derivation_keys is None or withhold_derivation_keys is exclude_derivation_keys:
+            withhold_keys = excl_keys
+        else:
+            withhold_keys = _normalize_key_set(withhold_derivation_keys)
+    if (excl_keys or withhold_keys) and "Derivation" not in df:
+        raise ValueError("A key filter requires the row-level Derivation column")
 
-    if policy == "baseline" or not (excl_keys or (policy == "option_b" and withhold_keys)):
-        out = T.food_kg_factors(
-            df,
-            volume_as_mass=volume_as_mass,
-            item_col=item_col,
-            unit_kg=unit_kg,
-            no_kg=no_kg,
-            serve_waves=serve_waves,
-            **kg_factor_kwargs,
-        )
-        out = out.copy()
-        out.attrs = dict(out.attrs)
-        out.attrs["kg_factor_derivation_exclusion"] = {
-            "policy": policy,
-            "exclude_derivation_keys": sorted(excl_keys) if policy != "baseline" else [],
-            "withhold_derivation_keys": [],
-            "rows_flagged_in_evidence": 0,
-            "priced_purchase_rows_excluded": 0,
-            "priced_nonpurchase_rows_excluded": 0,
-            "served_rows_withheld_inferred": 0,
-        }
-        return out
+    # The same screen as the estimator and the conversion. A copy of a
+    # labelled metric quantity is not an independent survey weight (#2444).
+    df = T._without_metric_totals(df)
+    if "Quantity_kg" in df and (
+        df["Quantity_kg"].notna().to_numpy() & derivation_key_mask(df, T._METRIC_PURCHASE_KEYS)
+    ).any():
+        raise ValueError("Metric restatements require canonical '+'-joined registry keys")
 
     excluded_mask = derivation_key_mask(df, excl_keys)
     priced_all = T._priced_rows(df)
@@ -267,11 +284,12 @@ def food_kg_factors_excluding_derivation_keys(
     # Blank Expenditure (and Quantity_kg if present) on flagged rows in an
     # evidence-only copy, following the same row-preserving masking pattern as
     # transformations._purchase_evidence (ledger #1725, §2/§4).
-    evidence = df.copy()
-    if "Expenditure" in evidence.columns and excluded_mask.any():
-        evidence["Expenditure"] = evidence["Expenditure"].mask(excluded_mask)
-    if "Quantity_kg" in evidence.columns and excluded_mask.any():
-        evidence["Quantity_kg"] = evidence["Quantity_kg"].mask(excluded_mask)
+    evidence = df
+    if excluded_mask.any():
+        evidence = df.copy()
+        for col in ("Expenditure", "Quantity_kg"):
+            if col in df:
+                evidence[col] = df[col].mask(excluded_mask)
 
     kgf = T.food_kg_factors(
         evidence,
@@ -291,8 +309,8 @@ def food_kg_factors_excluding_derivation_keys(
     served_df = _served_slice(df, serve_waves)
     if "Quantity_kg" in served_df.columns and excluded_mask.any():
         served_excl = derivation_key_mask(served_df, excl_keys)
-        qkg_orig = pd.to_numeric(served_df["Quantity_kg"], errors="coerce").to_numpy(dtype=float)
-        qty_orig = pd.to_numeric(served_df["Quantity"], errors="coerce").to_numpy(dtype=float)
+        qkg_orig = T._as_float(served_df["Quantity_kg"])
+        qty_orig = T._as_float(served_df["Quantity"])
         restore = served_excl & np.isfinite(qkg_orig)
         if restore.any():
             with np.errstate(divide="ignore", invalid="ignore"):
@@ -312,15 +330,22 @@ def food_kg_factors_excluding_derivation_keys(
             out["KgFactorSource"] = src
 
     served_withheld = 0
-    if policy == "option_b" and withhold_keys:
+    if withhold_keys:
         withhold_mask = derivation_key_mask(served_df, withhold_keys)
         src = out["KgFactorSource"].astype(object).to_numpy(copy=True)
         kg_per = out["kg_per_unit"].to_numpy(dtype=float, copy=True)
-        drop = withhold_mask & np.isin(src, tuple(INFERRED_KG_RUNGS))
+        inferred = np.isin(src, tuple(INFERRED_KG_RUNGS))
+        # T retains a ladder factor under survey_kg if kg / quantity is
+        # undefined. B keeps that total but withholds any borrowed factor.
+        borrowed = (
+            (src == "survey_kg") & out["kg_survey"].isna().to_numpy()
+            & out["kg_metric"].isna().to_numpy() & np.isfinite(kg_per)
+        )
+        drop = withhold_mask & (inferred | borrowed)
         served_withheld = int(drop.sum())
         if served_withheld:
             kg_per[drop] = np.nan
-            src[drop] = "none"
+            src[drop & inferred] = "none"
             out["kg_per_unit"] = kg_per
             out["KgFactorSource"] = src
 
@@ -333,12 +358,18 @@ def food_kg_factors_excluding_derivation_keys(
     out.attrs["kg_factor_derivation_exclusion"] = {
         "policy": policy,
         "exclude_derivation_keys": sorted(excl_keys),
-        "withhold_derivation_keys": sorted(withhold_keys) if policy == "option_b" else [],
+        "withhold_derivation_keys": sorted(withhold_keys),
         "rows_flagged_in_evidence": int(excluded_mask.sum()),
         "priced_purchase_rows_excluded": priced_purchase_excluded,
         "priced_nonpurchase_rows_excluded": priced_nonpurchase_excluded,
         "served_rows_withheld_inferred": served_withheld,
     }
+    if "t" in evidence.index.names:
+        waves = evidence.index.get_level_values("t")
+        priced = T._priced_rows(evidence)
+        out.attrs["kg_factor_derivation_exclusion"]["priced_rows_by_wave"] = {
+            str(w): int((priced & (waves == w)).sum()) for w in waves.unique()
+        }
     return out
 
 
@@ -354,17 +385,27 @@ def derive_food_quantities_and_prices(
     Reuses :func:`transformations._apply_kg_conversion` and groups the
     converted values locally. It does not reproduce the runtime drop ledgers.
     """
-    served_df = _served_slice(T._normalize_columns(df), serve_waves)
-    if len(served_df) != len(kgf):
-        raise ValueError(
-            f"Served frame length ({len(served_df)}) does not match kgf length ({len(kgf)})"
-        )
-    v = T._apply_kg_conversion(served_df, kgf["kg_per_unit"])
+    return _group_food(_converted_food(df, kgf, serve_waves))
 
+
+def _converted_food(df, kgf, serve_waves=None):
+    _single_country(df)
+    served = _served_slice(T._normalize_columns(df.copy(deep=False)), serve_waves)
+    # T consumes the factor Series positionally, even on non-unique indices.
+    if served.index.names != kgf.index.names or not served.index.equals(kgf.index):
+        raise ValueError("The factor index must match the served reports in order")
+    converted = T._apply_kg_conversion(served, kgf["kg_per_unit"])
+    if np.isinf(T._as_float(converted["Quantity_kg"])).any():
+        raise ValueError("An infinite mass cannot be attributed to a finite change")
+    return converted
+
+
+def _group_food(v):
+    """Sum converted or native quantities and take medians of unit values."""
     # food_quantities(units='kgs'): carry rule
     converted = v["Quantity_kg"].notna().to_numpy()
-    qty_kg = v["Quantity_kg"].to_numpy()
-    qty_native = v["Quantity"].to_numpy()
+    qty_kg = T._as_float(v["Quantity_kg"])
+    qty_native = T._as_float(v["Quantity"])
     qty = np.where(converted, qty_kg, qty_native)
 
     u_native = v.index.get_level_values("u").astype(str).to_numpy()
@@ -375,7 +416,7 @@ def derive_food_quantities_and_prices(
     ]
     new_idx = pd.MultiIndex.from_arrays(new_levels, names=v.index.names)
     fq = pd.DataFrame({"Quantity": qty}, index=new_idx).replace(0, np.nan).dropna()
-    group_by = [n for n in ("t", "i", "j", "u", "s") if n in fq.index.names]
+    group_by = [n for n in _FOOD_GROUP if n in fq.index.names]
     if group_by:
         fq = fq.groupby(group_by).sum()
 
@@ -383,23 +424,76 @@ def derive_food_quantities_and_prices(
     with np.errstate(divide="ignore", invalid="ignore"):
         fp = v.assign(Price=v["Expenditure"] / v["Quantity_kg"])[["Price"]]
     fp = fp.replace([np.inf, -np.inf, 0], np.nan).dropna()
-    group_by_p = [n for n in ("t", "i", "j", "u", "s") if n in fp.index.names]
-    if group_by_p:
-        fp = fp.groupby(group_by_p).median()
+    if group_by:
+        fp = fp.groupby(group_by).median()
 
     return fq, fp
 
 
-def _capture_kg_factors_with_warnings(fn, *args, **kwargs):
+def _capture_warnings(fn, *args, **kwargs):
+    """Keep categories and counts. Warning text can contain survey examples."""
     with warnings.catch_warnings(record=True) as caught:
-        warnings.simplefilter("always")
+        warnings.simplefilter("always", T.StatedVsInferredKgWarning)
         result = fn(*args, **kwargs)
-    stated_warnings = [
-        str(w.message)
-        for w in caught
-        if issubclass(w.category, T.StatedVsInferredKgWarning)
-    ]
-    return result, stated_warnings
+    return result, dict(Counter(w.category.__name__ for w in caught))
+
+
+def _changed_values(left, right):
+    """One numeric tolerance for factor parity, transitions and grouped outputs."""
+    return ~np.isclose(
+        left.to_numpy(dtype=float, na_value=np.nan),
+        right.to_numpy(dtype=float, na_value=np.nan),
+        rtol=1e-12, atol=1e-15, equal_nan=True,
+    )
+
+
+def _same_factor_column(left, right):
+    if pd.api.types.is_numeric_dtype(left) and not pd.api.types.is_bool_dtype(left):
+        return not _changed_values(left, right).any()
+    return left.equals(right)
+
+
+def _impact_columns(metric, baseline, excluded):
+    """Split the signed change into within-support changes, losses and gains."""
+    old, new = np.isfinite(baseline), np.isfinite(excluded)
+    matched = np.where(old & new, excluded - baseline, 0.0)
+    lost = np.where(old & ~new, -baseline, 0.0)
+    gained = np.where(~old & new, excluded, 0.0)
+    return {
+        f"{metric}_baseline": baseline,
+        f"{metric}_excluded": excluded,
+        f"delta_{metric}_matched": matched,
+        f"delta_{metric}_lost": lost,
+        f"delta_{metric}_gained": gained,
+        f"delta_{metric}": matched + lost + gained,
+    }
+
+
+def _cell_source(values):
+    """A direct weight can occur alongside an inferred factor in one cell."""
+    return values.iloc[0] if values.nunique() == 1 else "mixed"
+
+
+def _cell_value(values):
+    return values.iloc[0] if values.nunique(dropna=False) == 1 else np.nan
+
+
+def _prices_once_per_group(df, prices, before, after, changed):
+    """Attribute a grouped median once, only where its transition is unambiguous."""
+    group = pd.MultiIndex.from_arrays(
+        [df.index.get_level_values(n) for n in prices.index.names], names=prices.index.names
+    )
+    aligned = prices.reindex(group)
+    if not group.is_unique:
+        repeated = group.duplicated(keep=False) & group.isin(prices.index)
+        visits = pd.DataFrame(
+            {"before": before[repeated], "after": after[repeated], "changed": changed[repeated]},
+            index=group[repeated],
+        )
+        if visits.groupby(level=list(prices.index.names)).nunique().gt(1).any().any():
+            raise ValueError("Cannot assign a grouped price across different factor transitions")
+        aligned.iloc[group.duplicated()] = np.nan
+    return T._as_float(aligned["Price_base"]), T._as_float(aligned["Price_excl"])
 
 
 def _kg_sum_on_kg_rows(fq: pd.DataFrame) -> float:
@@ -423,9 +517,22 @@ def decompose_wave_impact(
     """Compare baseline pooled ``food_kg_factors`` vs evidence-excluded
     counterfactual on *target_wave* (default ``'2018-19'``).
 
-    Also checks exact parity against estimating on *target_wave* alone.
+    Requires both Guinea-Bissau waves and their registered row keys.
+    The historical ``exact_single_wave_parity_*`` fields compare to a fit on
+    *target_wave* alone (rtol=1e-12, atol=1e-15, matching missing values
+    and exact source labels). Fit attributes intentionally differ.
+
+    Kilograms add over reports. Prices are medians over visits. A grouped
+    price spanning different source transitions cannot be assigned to a
+    unique transition and is refused. All changes are excluded minus baseline.
+    The item/unit table marks heterogeneous sources as ``mixed`` and leaves
+    non-unique factors blank. The transition table retains each actual source.
     """
-    kgf_base, base_stated_warns = _capture_kg_factors_with_warnings(
+    if target_wave not in (_DONOR, _TARGET):
+        raise ValueError("The target must be 2018-19 or 2021-22")
+    exclude_derivation_keys = _comparison_keys(df, exclude_derivation_keys)
+    no_kg = tuple(no_kg) if no_kg is not None else ()
+    kgf_base, base_warnings = _capture_warnings(
         food_kg_factors_excluding_derivation_keys,
         df,
         policy="baseline",
@@ -434,7 +541,7 @@ def decompose_wave_impact(
         serve_waves=[target_wave],
         **kg_factor_kwargs,
     )
-    kgf_excl, excl_stated_warns = _capture_kg_factors_with_warnings(
+    kgf_excl, excl_warnings = _capture_warnings(
         food_kg_factors_excluding_derivation_keys,
         df,
         exclude_derivation_keys=exclude_derivation_keys,
@@ -446,82 +553,30 @@ def decompose_wave_impact(
     )
 
     target_df = _served_slice(df, [target_wave])
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        kgf_single = T.food_kg_factors(
-            target_df,
-            unit_kg=unit_kg,
-            no_kg=no_kg,
-            **kg_factor_kwargs,
-        )
+    kgf_single, single_warnings = _capture_warnings(
+        T.food_kg_factors, target_df, unit_kg=unit_kg, no_kg=no_kg, **kg_factor_kwargs
+    )
 
-    parity_kg = bool(
-        np.allclose(
-            kgf_excl["kg_per_unit"].to_numpy(dtype=float),
-            kgf_single["kg_per_unit"].to_numpy(dtype=float),
-            rtol=1e-12,
-            atol=1e-15,
-            equal_nan=True,
-        )
+    parity_kg = _same_factor_column(kgf_excl["kg_per_unit"], kgf_single["kg_per_unit"])
+    parity_src = kgf_excl["KgFactorSource"].equals(kgf_single["KgFactorSource"])
+    parity_all_cols = (
+        kgf_excl.index.identical(kgf_single.index)
+        and kgf_excl.columns.identical(kgf_single.columns)
+        and kgf_excl.dtypes.equals(kgf_single.dtypes)
+        and all(_same_factor_column(kgf_excl[c], kgf_single[c]) for c in kgf_single)
     )
-    parity_src = bool(
-        (
-            kgf_excl["KgFactorSource"].astype(str).to_numpy()
-            == kgf_single["KgFactorSource"].astype(str).to_numpy()
-        ).all()
-    )
-    parity_all_cols = True
-    for col in kgf_single.columns:
-        a, b = kgf_excl[col], kgf_single[col]
-        if pd.api.types.is_numeric_dtype(a) and not pd.api.types.is_bool_dtype(a):
-            if not np.allclose(
-                a.to_numpy(dtype=float),
-                b.to_numpy(dtype=float),
-                rtol=1e-12,
-                atol=1e-15,
-                equal_nan=True,
-            ):
-                parity_all_cols = False
-                break
-        elif not (a.to_numpy() == b.to_numpy()).all():
-            parity_all_cols = False
-            break
 
-    fq_base, fp_base = derive_food_quantities_and_prices(
-        df, kgf_base, serve_waves=[target_wave]
-    )
-    fq_excl, fp_excl = derive_food_quantities_and_prices(
-        df, kgf_excl, serve_waves=[target_wave]
-    )
+    v_base = _converted_food(target_df, kgf_base)
+    v_excl = _converted_food(target_df, kgf_excl)
+    fq_base, fp_base = _group_food(v_base)
+    fq_excl, fp_excl = _group_food(v_excl)
 
     fq_join = fq_base.join(fq_excl, lsuffix="_base", rsuffix="_excl", how="outer")
-    fq_changed_rows = int(
-        (
-            ~np.isclose(
-                fq_join["Quantity_base"].to_numpy(dtype=float),
-                fq_join["Quantity_excl"].to_numpy(dtype=float),
-                rtol=1e-12,
-                atol=1e-15,
-                equal_nan=True,
-            )
-        ).sum()
-    )
+    fq_changed_rows = int(_changed_values(fq_join["Quantity_base"], fq_join["Quantity_excl"]).sum())
     fp_join = fp_base.join(fp_excl, lsuffix="_base", rsuffix="_excl", how="outer")
-    fp_changed_rows = int(
-        (
-            ~np.isclose(
-                fp_join["Price_base"].to_numpy(dtype=float),
-                fp_join["Price_excl"].to_numpy(dtype=float),
-                rtol=1e-12,
-                atol=1e-15,
-                equal_nan=True,
-            )
-        ).sum()
-    )
+    fp_changed_rows = int(_changed_values(fp_join["Price_base"], fp_join["Price_excl"]).sum())
 
     # Row-level decomposition on target_df
-    q = pd.to_numeric(target_df["Quantity"], errors="coerce").to_numpy(dtype=float)
-    e = pd.to_numeric(target_df["Expenditure"], errors="coerce").to_numpy(dtype=float)
     u = target_df.index.get_level_values("u").astype(str).to_numpy()
     j = target_df.index.get_level_values("j").astype(str).to_numpy()
 
@@ -531,15 +586,15 @@ def decompose_wave_impact(
     se = kgf_excl["KgFactorSource"].astype(str).to_numpy()
     nwb = kgf_base["kg_item_n_waves"].to_numpy(dtype=float)
 
-    factor_changed = ~np.isclose(fb, fe, rtol=1e-12, atol=1e-15, equal_nan=True)
-    kg_b = np.where(np.isfinite(fb) & np.isfinite(q), q * fb, np.nan)
-    kg_e = np.where(np.isfinite(fe) & np.isfinite(q), q * fe, np.nan)
-    dkg = np.where(np.isfinite(kg_b) & np.isfinite(kg_e), kg_e - kg_b, 0.0)
-
-    with np.errstate(divide="ignore", invalid="ignore"):
-        pb = np.where((e > 0) & (kg_b > 0), e / kg_b, np.nan)
-        pe = np.where((e > 0) & (kg_e > 0), e / kg_e, np.nan)
-    dp = np.where(np.isfinite(pb) & np.isfinite(pe), pe - pb, 0.0)
+    factor_changed = _changed_values(kgf_base["kg_per_unit"], kgf_excl["kg_per_unit"])
+    kg_b = T._as_float(v_base["Quantity_kg"].replace(0, np.nan))
+    kg_e = T._as_float(v_excl["Quantity_kg"].replace(0, np.nan))
+    pb, pe = _prices_once_per_group(target_df, fp_join, sb, se, factor_changed)
+    impact = {
+        **_impact_columns("kg", kg_b, kg_e),
+        **_impact_columns("price_sum", pb, pe),
+    }
+    totals = {col: (col, "sum") for col in impact}
 
     row_df = pd.DataFrame({
         "j": j,
@@ -548,16 +603,14 @@ def decompose_wave_impact(
         "source_excluded": se,
         "factor_changed": factor_changed,
         "n_waves_baseline": nwb,
+        "wave_spread": kgf_base["kg_item_wave_spread"].where(
+            (nwb > 1) & np.isin(sb, ("item_unit", "item_unit_tight"))
+        ).to_numpy(),
         "nw1": np.isclose(nwb, 1.0),
         "nw2": np.isclose(nwb, 2.0),
         "factor_baseline": fb,
         "factor_excluded": fe,
-        "kg_baseline": kg_b,
-        "kg_excluded": kg_e,
-        "delta_kg": dkg,
-        "price_baseline": pb,
-        "price_excluded": pe,
-        "delta_price": dp,
+        **impact,
         "priced": np.isfinite(pb),
     })
 
@@ -565,17 +618,12 @@ def decompose_wave_impact(
         rows=("factor_changed", "size"),
         changed_rows=("factor_changed", "sum"),
         priced_rows=("priced", "sum"),
-        source_baseline=("source_baseline", "first"),
-        source_excluded=("source_excluded", "first"),
-        n_waves_baseline=("n_waves_baseline", "first"),
-        factor_baseline=("factor_baseline", "first"),
-        factor_excluded=("factor_excluded", "first"),
-        kg_baseline=("kg_baseline", "sum"),
-        kg_excluded=("kg_excluded", "sum"),
-        delta_kg=("delta_kg", "sum"),
-        price_sum_baseline=("price_baseline", "sum"),
-        price_sum_excluded=("price_excluded", "sum"),
-        delta_price_sum=("delta_price", "sum"),
+        source_baseline=("source_baseline", _cell_source),
+        source_excluded=("source_excluded", _cell_source),
+        n_waves_baseline=("n_waves_baseline", _cell_value),
+        factor_baseline=("factor_baseline", _cell_value),
+        factor_excluded=("factor_excluded", _cell_value),
+        **totals,
     )
     by_cell["abs_delta_kg"] = by_cell["delta_kg"].abs()
     by_cell["abs_delta_price_sum"] = by_cell["delta_price_sum"].abs()
@@ -596,12 +644,8 @@ def decompose_wave_impact(
             priced_rows=("priced", "sum"),
             n_waves_baseline_1_rows=("nw1", "sum"),
             n_waves_baseline_2_rows=("nw2", "sum"),
-            kg_baseline=("kg_baseline", "sum"),
-            kg_excluded=("kg_excluded", "sum"),
-            delta_kg=("delta_kg", "sum"),
-            price_sum_baseline=("price_baseline", "sum"),
-            price_sum_excluded=("price_excluded", "sum"),
-            delta_price_sum=("delta_price", "sum"),
+            median_baseline_item_wave_spread=("wave_spread", "median"),
+            **totals,
         )
         .join(cell_keys)
     )
@@ -674,9 +718,11 @@ def decompose_wave_impact(
         "kg_factor_derivation_exclusion": dict(
             kgf_excl.attrs["kg_factor_derivation_exclusion"]
         ),
-        "stated_vs_inferred_warnings_baseline": len(base_stated_warns),
-        "stated_vs_inferred_warnings_excluded": len(excl_stated_warns),
-        "stated_vs_inferred_warning_messages_baseline": base_stated_warns,
+        "stated_vs_inferred_warnings_baseline": base_warnings.get("StatedVsInferredKgWarning", 0),
+        "stated_vs_inferred_warnings_excluded": excl_warnings.get("StatedVsInferredKgWarning", 0),
+        "warning_counts": {
+            "baseline": base_warnings, "excluded": excl_warnings, "single": single_warnings,
+        },
         "exact_single_wave_parity_kg_per_unit": parity_kg,
         "exact_single_wave_parity_source": parity_src,
         "exact_single_wave_parity_all_columns": parity_all_cols,
@@ -747,13 +793,24 @@ def compare_serving_options(
     - **Option B**: *exclude_derivation_keys* excluded from estimation evidence
       AND inferred rungs withheld on rows carrying *exclude_derivation_keys*,
       serving only direct ``survey_kg`` / ``metric`` on those rows.
+
+    This comparison has one fixed donor and target. Priced counts refer to
+    eligible input reports before estimator thresholds. The dropped-unit
+    table covers every A ``none`` row, with separate counts for newly lost
+    conversions. An item is lost only if the baseline converted it.
     """
+    if (donor_wave, target_wave) != (_DONOR, _TARGET):
+        raise ValueError("Only 2018-19 as donor for 2021-22 is supported")
+    if "withhold_derivation_keys" in kg_factor_kwargs:
+        raise ValueError("This comparison withholds on the excluded keys")
+    exclude_derivation_keys = _comparison_keys(df, exclude_derivation_keys)
+    no_kg = tuple(no_kg) if no_kg is not None else ()
     target_df = _served_slice(df, [target_wave])
     donor_df = _served_slice(df, [donor_wave])
 
-    rounded_mask = derivation_key_mask(target_df, exclude_derivation_keys)
+    rounded_mask = derivation_key_mask(target_df, ROUNDED_DERIVATION_KEY)
     withheld_mask = derivation_key_mask(target_df, (ZERO_WITHHELD_DERIVATION_KEY,))
-    q = pd.to_numeric(target_df["Quantity"], errors="coerce").to_numpy(dtype=float)
+    q = T._as_float(target_df["Quantity"])
     pos_mask = np.isfinite(q) & (q > 0)
     j_target = target_df.index.get_level_values("j").astype(str).to_numpy()
     u_target = target_df.index.get_level_values("u").astype(str).to_numpy()
@@ -762,9 +819,10 @@ def compare_serving_options(
     kgfs: dict[str, pd.DataFrame] = {}
     fqs: dict[str, pd.DataFrame] = {}
     fps: dict[str, pd.DataFrame] = {}
-    stated_warns: dict[str, list[str]] = {}
+    masses = {}
+    warning_counts = {}
     for pol in SERVE_POLICIES:
-        kgfs[pol], stated_warns[pol] = _capture_kg_factors_with_warnings(
+        kgfs[pol], warning_counts[pol] = _capture_warnings(
             food_kg_factors_excluding_derivation_keys,
             df,
             exclude_derivation_keys=exclude_derivation_keys,
@@ -774,9 +832,9 @@ def compare_serving_options(
             serve_waves=[target_wave],
             **kg_factor_kwargs,
         )
-        fqs[pol], fps[pol] = derive_food_quantities_and_prices(
-            df, kgfs[pol], serve_waves=[target_wave]
-        )
+        converted = _converted_food(target_df, kgfs[pol])
+        masses[pol] = T._as_float(converted["Quantity_kg"])
+        fqs[pol], fps[pol] = _group_food(converted)
 
     base_total_kg = _kg_sum_on_kg_rows(fqs["baseline"])
     base_fp_rows = int(len(fps["baseline"]))
@@ -785,30 +843,28 @@ def compare_serving_options(
     # rows (rounded + zero-withheld) for completeness of the kg_factor_sources
     # partition; food_quantities and food_prices are identical because zero-withheld
     # rows have Quantity = NA and Expenditure = NA.
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        kgf_optb_all = food_kg_factors_excluding_derivation_keys(
-            df,
-            exclude_derivation_keys=exclude_derivation_keys,
-            policy="option_b",
-            withhold_derivation_keys=(
-                tuple(_normalize_key_set(exclude_derivation_keys))
-                + (ZERO_WITHHELD_DERIVATION_KEY,)
-            ),
-            unit_kg=unit_kg,
-            no_kg=no_kg,
-            serve_waves=[target_wave],
-            **kg_factor_kwargs,
-        )
+    kgf_optb_all, warning_counts["option_b_all"] = _capture_warnings(
+        food_kg_factors_excluding_derivation_keys,
+        df,
+        exclude_derivation_keys=exclude_derivation_keys,
+        policy="option_b",
+        withhold_derivation_keys=exclude_derivation_keys | {ZERO_WITHHELD_DERIVATION_KEY},
+        unit_kg=unit_kg,
+        no_kg=no_kg,
+        serve_waves=[target_wave],
+        **kg_factor_kwargs,
+    )
 
+    coverage = {
+        pol: pos_mask & np.isfinite(kg) & (kg > 0) for pol, kg in masses.items()
+    }
     records = []
     for pol in SERVE_POLICIES:
         kgf = kgfs[pol]
         fq = fqs[pol]
         fp = fps[pol]
         src = kgf["KgFactorSource"].astype(str).to_numpy()
-        has_factor = kgf["kg_per_unit"].notna().to_numpy()
-        pos_converted = pos_mask & has_factor
+        pos_converted = coverage[pol]
 
         fq_kg = _kg_sum_on_kg_rows(fq)
         fq_kg_rows = (
@@ -823,16 +879,11 @@ def compare_serving_options(
             "rounded_key_rows": int(rounded_mask.sum()),
             "withheld_key_rows": int(withheld_mask.sum()),
             "positive_qty_rows": int(pos_mask.sum()),
-            "all_metric_rows": int((src == "metric").sum()),
-            "all_item_unit_rows": int((src == "item_unit").sum()),
-            "all_item_unit_tight_rows": int((src == "item_unit_tight").sum()),
-            "all_unit_rows": int((src == "unit").sum()),
-            "all_none_rows": int((src == "none").sum()),
-            "pos_metric_rows": int((pos_mask & (src == "metric")).sum()),
-            "pos_item_unit_rows": int((pos_mask & (src == "item_unit")).sum()),
-            "pos_item_unit_tight_rows": int((pos_mask & (src == "item_unit_tight")).sum()),
-            "pos_unit_rows": int((pos_mask & (src == "unit")).sum()),
-            "pos_none_rows": int((pos_mask & (src == "none")).sum()),
+            **{f"all_{k}_rows": n for k, n in kgf.attrs["kg_factor_sources"].items()},
+            **{
+                f"pos_{k}_rows": int((pos_mask & (src == k)).sum())
+                for k in T.FOOD_KG_FACTOR_LAYERS
+            },
             "pos_converted_rows": int(pos_converted.sum()),
             "pos_row_kg_coverage_pct": (
                 100.0 * int(pos_converted.sum()) / int(pos_mask.sum())
@@ -858,7 +909,7 @@ def compare_serving_options(
             "fp_price_p75": float(np.percentile(p_vals, 75)) if len(p_vals) else np.nan,
             "fp_price_p90": float(np.percentile(p_vals, 90)) if len(p_vals) else np.nan,
             "fp_price_p99": float(np.percentile(p_vals, 99)) if len(p_vals) else np.nan,
-            "stated_vs_inferred_warnings": len(stated_warns[pol]),
+            "stated_vs_inferred_warnings": warning_counts[pol].get("StatedVsInferredKgWarning", 0),
         }
         records.append(row_rec)
 
@@ -877,30 +928,22 @@ def compare_serving_options(
     )
 
     # Breakdown of target_wave-only (j, u) cells vs shared with donor_wave
-    donor_cells = set(
-        zip(
-            donor_df.index.get_level_values("j").astype(str).str.strip().str.lower(),
-            donor_df.index.get_level_values("u").astype(str).str.strip().str.lower(),
-        )
-    )
-    target_cells_norm = list(
-        zip(
-            pd.Series(j_target).str.strip().str.lower(),
-            pd.Series(u_target).str.strip().str.lower(),
-        )
-    )
+    donor_units = T._normalise_join_key(donor_df.index.get_level_values("u"))
+    donor_cells = set(zip(T._normalise_join_key(donor_df.index.get_level_values("j")), donor_units))
+    target_units = T._normalise_join_key(u_target)
+    target_cells_norm = zip(T._normalise_join_key(j_target), target_units)
     in_donor_cell = np.array([cell in donor_cells for cell in target_cells_norm], dtype=bool)
     cell_frame = pd.DataFrame({
         "j": j_target,
         "u": u_target,
         "in_donor_cell": in_donor_cell,
         "pos": pos_mask,
-        "rounded": rounded_mask,
         "withheld": withheld_mask,
+        "in_donor_wave": pd.Index(target_units).isin(donor_units),
+        "had_conversion": coverage["baseline"],
         "src_base": src_base,
         "src_optA": src_optA,
-        "q": q,
-        "kg_optA": q * kgfs["option_a"]["kg_per_unit"].to_numpy(dtype=float),
+        "kg_optA": masses["option_a"],
     })
 
     only_target_cells_df = (
@@ -909,8 +952,8 @@ def compare_serving_options(
         .agg(
             rows=("pos", "size"),
             positive_rows=("pos", "sum"),
-            src_base=("src_base", "first"),
-            src_optA=("src_optA", "first"),
+            src_base=("src_base", _cell_source),
+            src_optA=("src_optA", _cell_source),
         )
     )
     target_only_cell_transitions = pd.crosstab(
@@ -928,15 +971,14 @@ def compare_serving_options(
             rows=("pos", "size"),
             positive_rows=("pos", "sum"),
             withheld_rows=("withheld", "sum"),
+            in_donor_wave=("in_donor_wave", "first"),
+            newly_unconverted_positive_rows=("had_conversion", "sum"),
             distinct_items=("j", "nunique"),
         )
         .sort_values("rows", ascending=False)
     )
 
-    pos_items_ok_A = set(
-        cell_frame.loc[cell_frame["pos"] & (cell_frame["src_optA"] != "none"), "j"]
-    )
-    lost_items_list = sorted(set(cell_frame.loc[cell_frame["pos"], "j"]) - pos_items_ok_A)
+    lost_items_list = set(j_target[coverage["baseline"]]) - set(j_target[coverage["option_a"]])
     lost_items = (
         cell_frame[cell_frame["pos"] & cell_frame["j"].isin(lost_items_list)]
         .groupby("j", observed=True)
@@ -962,6 +1004,11 @@ def compare_serving_options(
 
     return {
         "policy_comparison": policy_comparison,
+        "priced_evidence_by_wave": {
+            pol: factors.attrs["kg_factor_derivation_exclusion"]["priced_rows_by_wave"]
+            for pol, factors in kgfs.items()
+        },
+        "warning_counts": warning_counts,
         "option_b_withhold_all_wave_sources": dict(
             kgf_optb_all.attrs["kg_factor_sources"]
         ),
@@ -987,19 +1034,25 @@ def audit_guinea_bissau_rounded_kg_evidence(
     no_kg: Iterable[tuple[str, str | None]] | None = None,
     top_n: int = 10,
 ) -> dict[str, Any]:
-    """Run the complete GH #1725 pre-ruling counterfactual audit on Guinea-Bissau."""
-    if fa is None:
-        if country is None:
-            from .country import Country
+    """Run the GH #1725 audit with the country's declarations even for a supplied frame.
 
-            country = Country("Guinea-Bissau", preload_panel_ids=False)
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            fa = country.food_acquired()
-        if unit_kg is None:
-            unit_kg = country._unit_kg_factors()
-        if no_kg is None:
-            no_kg = country._no_kg_factor_cells()
+    Explicit empty declarations override the country defaults. With ``fa=``,
+    the caller is responsible for any warnings from loading acquisitions.
+    """
+    if country is None:
+        from .country import Country
+
+        country = Country("Guinea-Bissau", preload_panel_ids=False)
+    if country.name != "Guinea-Bissau":
+        raise ValueError("The #1725 audit requires Guinea-Bissau declarations")
+    load_warnings = {}
+    if fa is None:
+        fa, load_warnings = _capture_warnings(country.food_acquired)
+    if unit_kg is None:
+        unit_kg = country._unit_kg_factors()
+    if no_kg is None:
+        no_kg = country._no_kg_factor_cells()
+    no_kg = tuple(no_kg) if no_kg is not None else ()
 
     wave_2018_19 = decompose_wave_impact(
         fa,
@@ -1018,6 +1071,7 @@ def audit_guinea_bissau_rounded_kg_evidence(
         no_kg=no_kg,
     )
     return {
+        "load_warning_counts": load_warnings,
         "wave_2018_19": wave_2018_19,
         "wave_2021_22": wave_2021_22,
     }
