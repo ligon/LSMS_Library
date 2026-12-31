@@ -3,6 +3,8 @@
 Ruling (@ligon, 2026-12-31): the recorded Quantity and unit stay; the number is read as
 kilograms where the household's own sale price supports it and rules out the recorded unit;
 a harvest over 100 tonnes AND 50 tonnes per hectare that is not corrected has no kilograms.
+Second ruling, same day: a sale in Kg of the same crop is evidence too, and a sale in sacks
+priced like kilograms is flagged with its values unchanged.
 """
 import functools
 import importlib.util
@@ -21,6 +23,8 @@ from lsms_library.paths import countries_root
 KG = "Benin::crop_production::number-read-as-kg"
 HARVEST = "Benin::crop_production::impossible-harvest-kg-withheld"
 SALE = "Benin::crop_production::impossible-sale-kg-withheld"
+KG_SALE = "Benin::crop_production::number-read-as-kg-from-kg-sale"
+SUSPECT = "Benin::crop_production::sale-priced-like-kilograms"
 SACK = "Sac (100 Kg)"
 
 
@@ -69,7 +73,6 @@ def test_a_number_that_sells_like_kilograms_is_kilograms(u):
 
 
 @pytest.mark.parametrize("change", [
-    dict(unit_sold="Kg"),                                  # harvest and sale in two units
     dict(sellers=29),                                      # too few other sellers
     dict(value=2000 * 250 * 1.51),                         # price too high for kilograms
     dict(value=2000 * 250 / 1.51),                         # and too low
@@ -80,13 +83,73 @@ def test_a_number_that_sells_like_kilograms_is_kilograms(u):
     dict(q=20_001.0, sold=20_001.0, value=20_001 * 260.0),  # nor is over ten times the usual
     dict(value=np.nan),                                    # no price
     dict(value=2000 * 25_000.0),                           # an ordinary sale of sacks
-], ids=["units", "support", "high", "low", "recorded-unit", "oversold", "tiny-sale",
+], ids=["support", "high", "low", "recorded-unit", "oversold", "tiny-sale",
         "tiny-harvest", "huge-harvest", "no-price", "ordinary"])
 def test_each_condition_is_needed(change):
     change = {"u": SACK, **change}
     row = _judge(area=1000.0, **change)                    # a large area, so step 3 is silent
     assert pd.isna(row["Quantity_kg"]) and pd.isna(row["Quantity_sold_kg"])
+    # the harvest is not corrected, but a sale in kilograms' range at their price is flagged
+    flagged = change.get("sold") in (2001.0, 499.0)
+    assert row["Derivation"] == SUSPECT if flagged else pd.isna(row["Derivation"])
+
+
+@pytest.mark.parametrize("change", [
+    {}, dict(sellers=10), dict(sold=500.0, value=500 * 260.0), dict(plot="Farm-level"),
+    dict(area=1000.0), dict(u="Tonne")])
+def test_a_kg_sale_shows_an_impossible_sack_harvest_is_kilograms(change):
+    row = _judge(**{**dict(u=SACK, unit_sold="Kg"), **change})
+    assert (row["Quantity_kg"], row["Derivation"]) == (2000, KG_SALE)
+    assert pd.isna(row["Quantity_sold_kg"])                # the sale states its own kilograms
+
+
+@pytest.mark.parametrize("change", [
+    dict(sellers=9),                                       # too few other sellers
+    dict(value=2000 * 250 * 1.51),                         # not the price of a kilogram
+    dict(value=2000 * 250 / 1.51),
+    dict(sold=2001.0, value=2001 * 260.0),                 # more sold than harvested
+    dict(sold=499.0, value=499 * 260.0),                   # under a quarter of it
+    dict(q=1000.0, sold=1000.0, value=1000 * 260.0),       # 100 t, which sacks can be
+    dict(value=np.nan),
+    dict(unit_sold="Panier"),                              # no kilograms stated
+    dict(u="Unknown"), dict(u="Kg"),
+], ids=["support", "high", "low", "oversold", "tiny-sale", "possible", "no-price", "basket",
+        "unknown", "kg"])
+def test_each_condition_of_the_kg_sale_is_needed(change):
+    row = _judge(**{**dict(u=SACK, unit_sold="Kg", area=1000.0), **change})
+    assert pd.isna(row["Quantity_kg"]) and pd.isna(row["Derivation"])
+
+
+def test_a_true_sack_harvest_with_a_kg_sale_is_left_alone():
+    """The case price cannot tell apart: 200 sacks, 200 kg of them sold at the going price."""
+    row = _judge(u=SACK, q=200.0, sold=200.0, unit_sold="Kg", value=200 * 250.0, area=50.0)
+    assert pd.isna(row["Quantity_kg"]) and pd.isna(row["Derivation"])
+
+
+# ---- a sale in sacks at a kilogram's price --------------------------------
+
+@pytest.mark.parametrize("u, q", [("Kg", 2000.0), ("Unknown", np.nan), (SACK, 20.0)])
+def test_a_sale_priced_like_kilograms_is_flagged_and_unchanged(u, q):
+    row = _judge(u=u, q=q, unit_sold=SACK, area=1000.0)
+    assert row["Derivation"] == SUSPECT
+    assert pd.isna(row["Quantity_kg"]) and pd.isna(row["Quantity_sold_kg"])
+
+
+@pytest.mark.parametrize("change", [
+    dict(sellers=29), dict(value=2000 * 250 * 1.51), dict(value=2000 * 250 / 1.51),
+    dict(sold=8.0, value=8 * 260.0),                       # 8 sacks: the value is the slip
+    dict(sold=20_001.0, value=20_001 * 260.0, area=1e6),
+    dict(unit_sold="Sac (5 Kg)"),                          # a cheap small sack, not a slip
+    dict(unit_sold="Kg"), dict(value=np.nan),
+    dict(value=2000 * 25_000.0),                           # an ordinary sale of sacks
+], ids=["support", "high", "low", "tiny", "huge", "small-sack", "kg", "no-price", "ordinary"])
+def test_other_sales_are_not_flagged(change):
+    row = _judge(**{**dict(u="Kg", unit_sold=SACK, area=1000.0), **change})
     assert pd.isna(row["Derivation"])
+
+
+def test_a_withheld_sale_is_not_also_flagged():
+    assert _judge(u="Kg", unit_sold=SACK, area=2.0)["Derivation"] == SALE
 
 
 def test_the_reference_leaves_the_own_household_out():
@@ -213,6 +276,16 @@ def test_the_sale_side_reads_its_own_keys():
     assert price.tolist() == [260.0, 260.0]
 
 
+def test_the_two_new_keys_on_the_ladder():
+    """The corrected harvest is the survey's number; the flag changes no kilogram."""
+    df = _served([KG_SALE, SUSPECT])
+    df.loc[[k == KG_SALE for k in df["Derivation"].fillna("")], "Quantity_kg"] = 2000.0
+    f, s = T.harvest_kg_factors(df), T.sold_kg_factors(df)
+    assert f["KgFactorSource"].iloc[-2:].tolist() == ["survey_kg", "metric"]
+    assert f["kg_per_unit"].iloc[-2] == 1.0
+    assert s["kg_per_sold_unit"].iloc[-1] == s["kg_per_sold_unit"].iloc[-3] == 1000
+
+
 def test_without_a_key_nothing_changes():
     df = _served(["Benin::a::b"])
     for frame in (df, df.drop(columns="Derivation")):
@@ -224,7 +297,7 @@ def test_without_a_key_nothing_changes():
 
 def test_the_keys_the_ladder_reads_are_registered():
     registered = set(ll.Country("Benin").derivations("crop_production"))
-    assert {KG, HARVEST, SALE} <= registered
+    assert {KG, HARVEST, SALE, KG_SALE, SUSPECT} <= registered
     assert T.KG_WITHHELD_KEYS == {HARVEST}
     assert T.SOLD_KG_WITHHELD_KEYS == {SALE} and T.SOLD_NUMBER_IS_KG_KEYS == {KG}
 
@@ -237,11 +310,16 @@ CORRECTED = {
     "2021-22": {("63038", "1_2"), ("75037", "1_2"), ("75064", "1_1"), ("77058", "1_1"),
                 ("347096", "1_1"), ("375011", "1_2"), ("376077", "1_2")}}
 WITHHELD = {
-    "2018-19": {("54068", "1_1"), ("58057", "1_1"), ("60035", "2_2"), ("79003", "1_2"),
+    "2018-19": {("54068", "1_1"), ("60035", "2_2"), ("79003", "1_2"),
                 ("79055", "1_3"), ("85040", "1_1"), ("178031", "1_1"), ("220029", "1_1"),
                 ("220047", "1_1"), ("220047", "1_4"), ("220065", "1_2"), ("221029", "1_3"),
                 ("221051", "1_7")},
     "2021-22": {("E2_63062", "2_1"), ("66137", "1_3"), ("66153", "1_1"), ("186092", "1_1"),
+                ("376064", "1_1")}}
+CORRECTED_BY_KG_SALE = {"2018-19": {("223028", "1_1"), ("58057", "1_1")}, "2021-22": set()}
+FLAGGED_SALES = {          # the first two, and the first three, are those the ruling names
+    "2018-19": {("178014", "1_1"), ("385017", "1_3"), ("221015", "1_2"), ("222039", "1_1")},
+    "2021-22": {("376050", "1_2"), ("77058", "1_2"), ("29017", "1_1"), ("132004", "1_1"),
                 ("376064", "1_1")}}
 WITHHELD_SALES = {
     "2018-19": {("40096", "1_1"), ("52095", "1_1"), ("54068", "1_1"), ("60035", "2_2"),
@@ -271,10 +349,26 @@ class TestDelivered:
         assert _where(c, _has(c, KG), wave) == CORRECTED[wave]
         assert _where(c, _has(c, HARVEST), wave) == WITHHELD[wave]
         assert _where(c, _has(c, SALE), wave) == WITHHELD_SALES[wave]
-        assert _where(c, c["Quantity_kg"].notna(), wave) == CORRECTED[wave]
-        assert not (_has(c, KG) & (_has(c, HARVEST) | _has(c, SALE))).any()
+        assert _where(c, _has(c, KG_SALE), wave) == CORRECTED_BY_KG_SALE[wave]
+        assert _where(c, _has(c, SUSPECT), wave) == FLAGGED_SALES[wave]
+        read = CORRECTED[wave] | CORRECTED_BY_KG_SALE[wave]
+        assert _where(c, c["Quantity_kg"].notna(), wave) == read
+        assert _where(c, c["Quantity_sold_kg"].notna(), wave) == CORRECTED[wave]
+        assert not ((_has(c, KG) | _has(c, KG_SALE)) & (_has(c, HARVEST) | _has(c, SALE))).any()
+        assert not (_has(c, SUSPECT) & (_has(c, KG) | _has(c, SALE))).any()
         assert not (c.index.get_level_values("plot_id") == "Farm-level")[
             _has(c, KG) | _has(c, HARVEST) | _has(c, SALE)].any()
+
+    def test_the_flag_changes_no_kilogram(self):
+        c = _crops()
+        flag = _has(c, SUSPECT)
+        bare = c.assign(Derivation=pd.NA)
+        for kg in (lambda d: T.sold_kg_factors(d)["kg_per_sold_unit"],):
+            np.testing.assert_array_equal(kg(c)[flag], kg(bare)[flag])
+        sold = (c["Quantity_sold"].astype(float) * T.sold_kg_factors(c)["kg_per_sold_unit"])[flag]
+        assert sorted(sold) == [10_000, 25_000, 30_000, 40_000, 60_000, 70_800, 80_000,
+                                200_000, 210_000]
+        assert c.attrs["derivations"]["Benin"][SUSPECT]["rows"] == 9
 
     def test_the_recorded_harvest_and_unit_stay(self):
         """Step 1, against the 2018-19 file: every number, and the unit on the keyed rows."""
@@ -291,14 +385,14 @@ class TestDelivered:
         assert set(late[_has(late, HARVEST)].index.get_level_values("u")) == {"Tonne", SACK}
         assert late[_has(late, HARVEST)]["Quantity"].max() == 20_000
 
-    @pytest.mark.parametrize("wave, rows, total", [("2018-19", 6007, 11_659_206.82),
+    @pytest.mark.parametrize("wave, rows, total", [("2018-19", 6008, 11_433_506.82),
                                                    ("2021-22", 4405, 10_379_259.15)])
     def test_totals(self, wave, rows, total):
         c = _crops()
         c = c[c.index.get_level_values("t") == wave]
         kg = T.harvest_kg(c)["Harvest_kg"]
         assert len(kg) == rows and kg.sum() == pytest.approx(total)
-        assert kg.max() <= 230_000
+        assert kg.max() <= 175_000
 
     def test_the_kilograms_a_unit_states_are_the_ladders(self):
         """benin.stated_kg judges a harvest by the mass harvest_kg would serve it."""
@@ -308,11 +402,11 @@ class TestDelivered:
         pd.testing.assert_series_equal(
             _benin().stated_kg(units), pd.Series(f["kg_metric"].to_numpy()), check_names=False)
 
-    @pytest.mark.parametrize("key, wave", [(k, w) for k in (KG, HARVEST, SALE)
+    @pytest.mark.parametrize("key, wave", [(k, w) for k in (KG, HARVEST, SALE, KG_SALE, SUSPECT)
                                            for w in ("2018-19", "2021-22")])
     def test_the_inputs_join_to_the_keyed_rows(self, key, wave):
-        raw = ll.Country("Benin").derivation_inputs(key, wave=wave)
         c = _crops()
+        raw = ll.Country("Benin").derivation_inputs(key, wave=wave)
         assert _where(raw, slice(None), wave) == _where(c, _has(c, key), wave)
         assert raw.index.is_unique
         if key == KG:
@@ -331,7 +425,7 @@ class TestDelivered:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             pooled = ll.Feature("crop_production")(["Benin"])
-        assert _has(pooled, HARVEST).sum() == 18 and _has(pooled, KG).sum() == 13
+        assert _has(pooled, HARVEST).sum() == 17 and _has(pooled, KG).sum() == 13
         assert T.harvest_kg(pooled)["Harvest_kg"].sum() == pytest.approx(
             T.harvest_kg(c)["Harvest_kg"].sum())
         for wave in ("2018-19", "2021-22"):
