@@ -115,3 +115,10 @@ invalid Boolean, time and binary inputs. The original positions of the
 anonymous source tags remain part of their identity. These are in-memory
 controls and do not establish the existence of any such malformed input
 in the release.
+
+### Optional labels
+
+An unrelated column can have a missing name. A comparison with a
+nullable scalar can raise before the warning has even found the group
+field. Check for a string label first and verify both supported routes
+when the group is present or absent, including another country.
