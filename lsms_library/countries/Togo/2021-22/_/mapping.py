@@ -31,23 +31,16 @@ from lsms_library.ehcvm import (  # noqa: E402
 
 
 def sample(df):
-    '''The strata key (GH #1575), and `panel_weight` only where the survey has a panel household.
+    '''The strata key (GH #1575), and `panel_weight` only on the linked households (GH #2748).
 
-    No longitudinal weight is shipped: `poids` is the wave's cross-sectional weight, one
-    value per `(grappe, panel)` pair.  `panel_weight` is `poids` on the 4,043 households
-    that the crosswalk links and the weights file calls panel (`panel == 1`), and NA on
-    every other one.  The 26 links made by name against that flag have none, because
-    their `poids` is the non-panel group's (maintainer, 2026-12-31, GH #2748, as for
-    Benin's inferred links, GH #1738).  `weight` is not touched.
+    No longitudinal weight is shipped: `poids` is the wave's cross-sectional weight
+    (taking one distinct value per `(grappe, panel)` pair).  `panel_weight` is `poids` on
+    the 4,069 households the crosswalk links and NA on every other one, whether or not the
+    survey flagged the household as panel (maintainer, 2026-12-31, GH #2748, as Senegal,
+    Niger and Mali).  On the 26 linked by name with `panel == 2` it is the `poids` of the
+    file's non-panel group.
     '''
-    out = _sample_with_linked_proxy(df, 'Togo')
-    if 'panel_weight' not in out:   # the weights file is unavailable
-        return out
-    flag = out.pop('WeightsPanel')
-    if not flag.isin([1, 2]).all():
-        raise ValueError('Togo 2021-22 sample: `panel` must be 1 or 2 on every household')
-    out['panel_weight'] = out['panel_weight'].where(flag.eq(1))
-    return out
+    return _sample_with_linked_proxy(df, 'Togo')
 
 
 #: `i` of this wave, as built.  5,441 of the 6,462 (grappe, menage) keys also occur in

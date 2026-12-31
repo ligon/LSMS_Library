@@ -727,7 +727,7 @@ Togo::panel_ids::ponderations-panel-linked-against-cover-flag:
   contents: 'Togo/_/CONTENTS.org, "2026-12-30 -- Togo is a panel country (GH #2748)"'
   since: '2026-12-30'
 
-# Corrected by name (maintainer, two rulings of 2026-12-31, GH #2748): the people decide,
+# Corrected by name (maintainer, rulings of 2026-12-31, GH #2748): the people decide,
 # not the flag.
 Togo::panel_ids::linked-by-people-not-number:
   waves: ['2021-22']
@@ -736,11 +736,11 @@ Togo::panel_ids::linked-by-people-not-number:
     four 2021-22 households are linked to the 2018 household of ANOTHER number, whose people
     they have, and served under its id: 48-8 to (48, 11), 76-15 to (76, 5), 377-1 to
     (377, 3) and 470-3 to (470, 7).  2021-22's own 48-11 and 470-7 are other families and
-    are served as E2_48011 and E2_470007.  76-15 and 377-1 have panel == 2, so they have no
-    panel_weight.  4 households.
+    are served as E2_48011 and E2_470007.  Their panel_weight is poids, as on every linked
+    household.  4 households.
   function: lsms_library.countries.Togo._.panel_ids:linked_by_people
   inputs: lsms_library.countries.Togo._.panel_ids:inputs_linked_by_people
-  raw_variables: [PanelHH, s00q07d, panel, s01q01, s01q02, s01q03a, s01q03b, s01q03c]
+  raw_variables: [PanelHH, s00q07d, panel, poids, s01q01, s01q02, s01q03a, s01q03b, s01q03c]
   assumptions:
     - text: >-
         48-8: all four people match one of 2018's (48, 11) on sex and birth year, one on the
@@ -761,6 +761,13 @@ Togo::panel_ids::linked-by-people-not-number:
         a rule.
       basis: modelling-choice
       evidence: maintainer, 2026-12-31 (GH #2748).
+    - text: >-
+        poids stands in for a panel weight, whether or not the survey flagged the household.
+        76-15 and 377-1 have panel == 2, so theirs is the grappe's non-panel group's.  48-8
+        and 470-3 have the panel group's.
+      basis: modelling-choice
+      evidence: >-
+        maintainer, 2026-12-31 (GH #2748).  ehcvm_ponderations_tgo2021.dta ships no panel weight.
   validated_against: >-
     tests/test_gh2748_togo_panel_ids.py recounts the matches from the raw rosters.
   contents: 'Togo/_/CONTENTS.org, "2026-12-31 -- Twenty-nine households by name: the people decide, not the number"'
@@ -800,8 +807,7 @@ Togo::panel_ids::same-people-linked-by-name:
     24 2021-22 households with panel == 2 ARE linked to the 2018 household of the same
     (grappe, menage), by name: 24-5, 32-8, 44-2, 50-1, 55-2, 55-6, 91-1, 95-3, 147-6, 152-5,
     178-8, 324-1, 326-2, 392-6, 405-10, 414-2, 415-2, 416-8, 435-6, 446-5, 470-4, 477-9,
-    501-8 and 539-6.  Their 2021-22 panel_weight is NA, because the survey does not call
-    them panel households.  Their cross-sectional weight stays.
+    501-8 and 539-6.  Their 2021-22 panel_weight is poids, as on every linked household.
   function: lsms_library.countries.Togo._.panel_ids:linked_by_name
   inputs: lsms_library.countries.Togo._.panel_ids:inputs_linked_by_name
   raw_variables: [PanelHH, s00q07d, panel, poids, s01q01, s01q02, s01q03a, s01q03b, s01q03c]
@@ -820,13 +826,14 @@ Togo::panel_ids::same-people-linked-by-name:
       basis: modelling-choice
       evidence: maintainer, 2026-12-31 (GH #2748).
     - text: >-
-        no panel_weight.  The survey ships none, and the proxy is poids, which on these 24 is
-        the value that the file gives to the grappe's non-panel group.  They get NA, as
-        Benin's inferred links do.
+        poids stands in for a panel weight, whether or not the survey flagged the household,
+        as in Senegal, Niger and Mali.  On these 24 it is the value that the file gives to
+        the grappe's non-panel group.  Its ratio to the panel group's in the same grappe has
+        a median of 1.06 (0.70 to 3.27).
       basis: modelling-choice
       evidence: >-
-        maintainer, 2026-12-31 (GH #2748, following GH #1738).  poids is in
-        ehcvm_ponderations_tgo2021.dta.
+        maintainer, 2026-12-31 (GH #2748).  ehcvm_ponderations_tgo2021.dta ships no panel
+        weight.
   validated_against: >-
     tests/test_gh2748_togo_panel_ids.py derives the 24 from the raw rosters.
   contents: 'Togo/_/CONTENTS.org, "2026-12-31 -- Twenty-nine households by name: the people decide, not the number"'

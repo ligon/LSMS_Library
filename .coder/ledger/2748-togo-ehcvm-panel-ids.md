@@ -220,7 +220,7 @@ are public, so nothing about them is withheld.
 - **Dead Makefile rule.** Togo has no `community_prices.py`. The rule and its
   entry in `tables` are gone.
 
-### Corrections by name (maintainer, two rulings of 2026-12-31, #2748)
+### Corrections by name (maintainer, rulings of 2026-12-31, #2748)
 
 The rulings keep the weights flag and correct 29 households by name, "decided
 by the people rather than the number". This replaces "No further choice is
@@ -240,12 +240,14 @@ gave 4,067 (`6a0038f1b`), and the second changes four entries of the
 regenerated JSON (470-3, 470-7, 76-15, 377-1). `check_single_pass` allows no
 other link between two numbers. No target is shared, occupied or chained.
 
-`panel_weight` (second ruling): the 24 get NA, as Benin's inferred links do
-(#1738). The rule is "linked, and `panel == 1` in the weights file", so it also
-covers 76-15 and 377-1, which have `panel == 2`. 48-8 and 470-3 have
-`panel == 1` and keep the proxy. 4,043 households have one. At `6a0038f1b` the 24
-had `poids`, on the author's reading of the 2026-12-26 rule for Senegal, Niger
-and Mali. That rule never covered Togo. `weight` does not change.
+`panel_weight` (third ruling, replacing point 1 of the second): every linked
+household has the proxy, which is the cross-sectional `poids`, whether or not
+the survey flagged it. This is the 2026-12-26 rule of Senegal, Niger and Mali.
+4,069 households have one. The code is `6a0038f1b`'s, unchanged. The second
+ruling had left the households linked against the flag without one, as in Benin
+(#1738). On 26 links the value is the file's non-panel group's. In the same
+clusters its median ratio to the panel group's is 1.06. `weight` does not
+change.
 
 The benchmark reference for Togo moved with the links: 1,265 of 1,267
 selections agree, and 16 have no reference (by the flag alone, 1,241 of 1,245

@@ -354,7 +354,7 @@ class TestServed:
 
     def test_sample_is_the_cover_and_the_weights(self):
         cover = _raw("s00_me_tgo2021.dta", columns=KEYS + ["s00q01", "s00q04"])
-        weights = _raw("ehcvm_ponderations_tgo2021.dta", columns=KEYS + ["poids", "panel"])
+        weights = _raw("ehcvm_ponderations_tgo2021.dta", columns=KEYS + ["poids"])
         s = _served("sample").droplevel("t")
         assert s.index.is_unique
         assert len(s) == len(cover) == len(weights) == 6462
@@ -371,18 +371,16 @@ class TestServed:
         raw = pd.Series(weights["poids"].to_numpy() / weights["poids"].mean(), index=_ids(weights))
         pd.testing.assert_series_equal(s["weight"].astype(float).sort_index(),
                                        raw.sort_index(), check_names=False)
-        # The proxy is on, and normalized over, the links that the weights file calls panel.
-        linked = {f"{g}0{m:02d}" for g, m in _linked().values()}
-        assert len(linked) == 4069 and linked <= set(s.index)
-        panel = pd.Series(weights["panel"].to_numpy(), index=_ids(weights))
-        on = raw[raw.index.isin(linked) & panel.eq(1)]
-        assert len(on) == 4043
-        pd.testing.assert_series_equal(s.loc[on.index, "panel_weight"].astype(float).sort_index(),
-                                       (on / on.mean()).sort_index(), check_names=False)
-        without = s.drop(index=on.index)
-        assert without["panel_weight"].isna().all()
-        # The 26 linked against that flag have none. 48-8 and 470-3 have theirs.
-        assert linked & set(without.index) == {_i(*k) for k in SAME_PEOPLE | {(76, 15), (377, 1)}}
+        # The proxy is normalized over the links only. Check coverage before lookup.
+        linked = [f"{g}0{m:02d}" for g, m in _linked().values()]
+        assert len(linked) == 4069
+        assert set(linked) <= set(s.index)
+        on = raw.loc[linked] / raw.loc[linked].mean()
+        pd.testing.assert_series_equal(s.loc[linked, "panel_weight"].astype(float).sort_index(),
+                                       on.sort_index(), check_names=False)
+        unlinked = s.drop(index=linked)
+        assert len(unlinked) == 2393
+        assert unlinked["panel_weight"].isna().all()
 
     def test_the_registered_inputs_rederive_the_served_strata(self):
         key = "Togo::sample::region-milieu-stratum"

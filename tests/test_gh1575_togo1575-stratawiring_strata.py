@@ -143,8 +143,7 @@ def _later_cover():
 
 def _later_weights():
     # One row per household in 2021-22, keyed like the cover (merge_on: i).
-    return pd.DataFrame({"grappe": [9903, 9901, 9903], "menage": [2, 1, 1], "poids": [3.5, 2.0, 3.5],
-                         "panel": [1, 1, 1]})
+    return pd.DataFrame({"grappe": [9903, 9901, 9903], "menage": [2, 1, 1], "poids": [3.5, 2.0, 3.5]})
 
 
 def test_only_the_strata_declaration_changes_the_sample_contract():
@@ -314,8 +313,7 @@ def test_2021_22_declares_the_same_construction_with_its_own_cover_and_hook():
     # Everything else in 2021-22's block is the wiring of GH #1697, unchanged.
     assert set(LATER_SPEC) == {"dfs", "df_cover", "df_weights", "merge_on", "final_index"}
     assert LATER_SPEC["merge_on"] == ["i"] and LATER_SPEC["final_index"] == ["i", "t"]
-    assert LATER_SPEC["df_weights"]["myvars"] == {
-        "weight": "poids", "panel_weight": "poids", "WeightsPanel": "panel"}
+    assert LATER_SPEC["df_weights"]["myvars"] == {"weight": "poids", "panel_weight": "poids"}
 
 
 def test_2021_22_serves_its_own_lome_label_and_conserves_every_other_field(synthetic, tmp_path):
@@ -331,7 +329,7 @@ def test_2021_22_serves_its_own_lome_label_and_conserves_every_other_field(synth
     panel.write_text(json.dumps(links), encoding="utf-8")
     after = bind(_later_cover(), _later_weights(), wave_label=LATER).grab_data("sample")
     pd.testing.assert_frame_equal(after.drop(columns=["strata", "Derivation"]),
-                                  before.drop(columns=["strata", "WeightsPanel"]), check_exact=True)
+                                  before.drop(columns="strata"), check_exact=True)
     strata = after["strata"].to_dict()
     assert strata == {("E2_9901001", LATER): "Invented Inland Rural",
                       ("E2_9903001", LATER): "Grand Lomé Urbain",

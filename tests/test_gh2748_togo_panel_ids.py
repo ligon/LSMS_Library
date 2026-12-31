@@ -502,7 +502,6 @@ class TestMakefileAndConfig:
                 "Rural": ["Rural", "Urban"],
                 "weight": [2.0, 4.0],
                 "panel_weight": [2.0, 4.0],
-                "WeightsPanel": [1, 1],
             },
             index=pd.MultiIndex.from_tuples(
                 [(linked_syn, NEW), (unlinked_syn, NEW)], names=["i", "t"]
@@ -511,15 +510,7 @@ class TestMakefileAndConfig:
         out = m21.sample(frame)
         assert out.loc[(linked_syn, NEW), "panel_weight"] == 2.0
         assert pd.isna(out.loc[(unlinked_syn, NEW), "panel_weight"])
-        assert out["weight"].notna().all() and "WeightsPanel" not in out
-        # A household linked against the survey's flag has no panel weight (GH #2748).
-        against = m21.sample(frame.assign(WeightsPanel=[2, 1]))
-        assert against["panel_weight"].isna().all() and against["weight"].notna().all()
-        with pytest.raises(ValueError, match="must be 1 or 2"):
-            m21.sample(frame.assign(WeightsPanel=[None, 1]))
-        # Without the weights file there is no proxy to mask.
-        assert "panel_weight" not in m21.sample(
-            frame.drop(columns=["weight", "panel_weight", "WeightsPanel"]))
+        assert out["weight"].notna().all()
 
     def test_derivations_and_sampling_registered(self):
         from lsms_library.derivations import derivation_records, resolve_callable
@@ -1122,13 +1113,11 @@ class TestServedMultiWave:
 
         linked_mask = w21.index.isin(targets)
         assert (int(linked_mask.sum()), int((~linked_mask).sum())) == (LINKED, OWN_ID)
-        # The 26 linked against the weights flag have no panel weight.
-        against = {_bare(k) for k in SAME_PEOPLE} | {"76005", "377003"}
-        assert against <= targets
-        proxied = w21.index.isin(targets - against)
-        assert int(proxied.sum()) == LINKED - 26 == FLAGGED - 1
-        assert w21.loc[proxied, "panel_weight"].notna().all()
-        assert w21.loc[~proxied, "panel_weight"].isna().all()
+        # Every link has the proxy, the 28 made by name included (maintainer, 2026-12-31).
+        named = {_bare(k) for k in SAME_PEOPLE} | {_bare(v) for v in RELINKED.values()}
+        assert len(named) == 28 and named <= targets
+        assert w21.loc[linked_mask, "panel_weight"].notna().all()
+        assert w21.loc[~linked_mask, "panel_weight"].isna().all()
         assert w21["weight"].notna().all() and w18["panel_weight"].notna().all()
 
         # Feature('sample')(['Togo']) matches Country('Togo').sample()

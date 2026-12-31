@@ -990,7 +990,7 @@ label: see "2026-11-12 -- 2021-22 strata on the #1575 rule, and the day's other 
 1,054 (grappe, panel) pairs), and no longitudinal weight is shipped, so =panel_weight= is
 =poids=, as 2018's is =hhweight=.  Do not read it as a panel weight.  [2026-12-30, GH #2748:
 superseded — in 2021-22 =sample()=, =panel_weight= is now =poids= (normalized to mean 1) on
-the 4,043 linked households with =panel == 1= and NA on the others; see "2026-12-30 --
+the 4,069 linked households and NA on the 2,393 unlinked households; see "2026-12-30 --
 Togo is a panel country (GH #2748)" below.]
 
 ** Tracing the capital label across surveys (GH #2614, #2619)
@@ -2509,11 +2509,11 @@ These comparisons assess the household rule. Member numbers remain wave-specific
 *For analysts:* four 2021-22 households carry the id of a 2018 household with another number,
 because its people are theirs: 48-8 is =48011=, 76-15 is =76005=, 377-1 is =377003= and 470-3 is
 =470007=. 2021-22's own 470-7 is =E2_470007= and has no 2018 household. Another 24 households
-that the weights file calls non-panel are linked to 2018. These 24, 76-15 and 377-1 have no
-=panel_weight=.
+that the weights file calls non-panel are linked to 2018. Every linked household has a
+=panel_weight=, which is the cross-sectional weight.
 
 The maintainer kept the weights flag as the general rule and corrected these households by
-name, in two rulings of 2026-12-31 (#2748), as in Burkina Faso, Mali, Niger and Senegal. The
+name, in rulings of 2026-12-31 (#2748), as in Burkina Faso, Mali, Niger and Senegal. The
 names are in =_/panel_ids.py= (=LINKED_BY_PEOPLE=, =OTHER_PEOPLE= and =LINKED_BY_NAME=), and three
 registry entries return the rosters (=Togo::panel_ids::linked-by-people-not-number=,
 =::other-people-not-linked= and =::same-people-linked-by-name=). There are now 4,069 links
@@ -2595,13 +2595,21 @@ except for 44-2, where it names 44-4 (nobody in 44-2 has an exact date there).
 Among the 4,044 links of the flag only 470-3 shares two exact dates with another household,
 and 598 share two or more with their own.
 
-*No =panel_weight= on the links against the flag.* The survey ships no panel weight, so
-=panel_weight= is the cross-sectional =poids=. The 24, 76-15 and 377-1 have =panel == 2=, and their
-=poids= is the one the file gives to the cluster's non-panel group. They get NA, as Benin's
-inferred links do (maintainer, 2026-12-31, #2748 and #1738). The ruling named the 24. The same rule
-covers 76-15 and 377-1. 48-8 and 470-3 have =panel == 1= and keep theirs, and =E2_470007= has none
-because it is not linked. So 4,043 households have a =panel_weight=. =weight= is not changed on any
-household.
+*Their =panel_weight= is not a panel weight.* The survey ships none. The maintainer ruled on
+2026-12-31 (#2748) that =panel_weight= is the cross-sectional =poids= on every household linked to
+2018, whether or not the survey flagged it, as in Senegal, Niger and Mali. So all 4,069 links have
+one, and =E2_470007= has none. This replaces a ruling of the same day that left the 24 without.
+
+On 26 of them (the 24, 76-15 and 377-1) =panel == 2=, so that =poids= is the one the file gives to the
+cluster's non-panel group. 48-8 and 470-3 have the panel group's. The 26 are close to their
+neighbours: the ratio of their =poids= to the panel group's in the same cluster has a median of 1.06
+(0.70 to 3.27; the same median for the 24 alone). Their mean, 391.7, is far above the 249.0 of the
+4,044, mostly because their clusters have large weights: the panel group's mean there is 368.1.
+Divided by the mean over the links (249.9), the 26 run from 0.26 to 5.28 and average 1.57. They hold
+1.0% of the total for 0.6% of the households. Because the mean moved, every other =panel_weight= is
+0.38% lower than under the flag alone. =weight= does not change. To leave the 26 out of a weighted
+panel, use the households with =panel == 2= that =Country('Togo').derivation_inputs= returns for
+=Togo::panel_ids::same-people-linked-by-name= and =::linked-by-people-not-number=.
 
 *Split-offs, unlinked.* Three other households share exact dates with a 2018 household of another
 number, but left it, so they keep their =E2_= id:
@@ -2633,9 +2641,8 @@ and =local_tools._walk_partition=.  The 1,372 recurring =panel == 2= keys that s
 (=431 + 966 - 25=) retain =E2_= and never collide with their 2018 namesakes.
 
 Following Benin (GH #1705) and Senegal (GH #2425), =2021-22/_/mapping.py:sample= masks
-=panel_weight= to =poids= on the 4,043 linked households with =panel == 1= (normalized to mean 1 over
-them by =Country.sample()=) and sets =panel_weight = NA= on the other 2,419: the 2,393 unlinked, and the
-26 linked by name against that flag (as Benin's GH #1738); cross-sectional
+=panel_weight= to =poids= on the 4,069 linked households (normalized to mean 1 over them by
+=Country.sample()=) and sets =panel_weight = NA= on all 2,393 unlinked households; cross-sectional
 =weight= remains populated across all 6,462 households, and 2018's =hhweight= proxy is unchanged.
 =_/sampling.yml= records 2021-22 =household_continuity: rotating-panel=.  Pinned by
 =tests/test_gh2748_togo_panel_ids.py=, =tests/test_togo_2021_wave.py=, and

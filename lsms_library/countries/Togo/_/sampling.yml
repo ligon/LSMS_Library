@@ -120,7 +120,7 @@ Sampling:
         comparison. See CONTENTS.org under GH #2748 for the age fallback
         and the separate household-level checks. Retention is unknown.
         The 2021-22 `panel_weight` proxy uses cross-sectional `poids`
-        normalized to mean one over the 4,043 links with panel == 1. The other 2,419
+        normalized to mean one over the 4,069 links. The other 2,393
         households have NA for this proxy and retain cross-sectional weights.
       source_type: local-documentation
       confidence: high
