@@ -42,6 +42,7 @@ import pytest
 
 from lsms_library.derivations import derivation_records, resolve_callable
 from lsms_library.paths import countries_root
+from tests._malawi_sale_checks import protect_sale_data
 
 COUNTRY = 'Malawi'
 WAVES = ['2010-11', '2013-14', '2016-17', '2019-20']
@@ -88,8 +89,8 @@ SINCE = {OV: '2026-09-25', NR: '2026-09-25'}
 #: VALUE_SOLD_AFTER move below).  Rows now fall below the attached sales only
 #: through the GH #869 unmapped-crop drop (13 rows, all 2013-14), which
 #: `test_every_attached_sale_reaches_a_served_row` accounts for.  Unsold Module I/Q
-#: lines summed to 0/0 by `_sale_block` (901 / 225 / 2,433 / 2,185) attach on
-#: the wildcard as 0.0, as they always did, and carry NO key.
+#: lines on the wildcard carry no key. Since #2775 a wholly blank report
+#: receives two zeros only when every gate answer is explicitly No.
 #: Before 2026-09-25 the not-applicable key carried N + NR (122 / 11 / 79 /
 #: 198) and the from-price key's harvest side refused what OV now carries.
 ROWS = {
@@ -703,28 +704,30 @@ class TestAssemble:
 # ---------------------------------------------------------------------------
 
 @pytest.fixture(scope='module')
+@protect_sale_data
 def country():
     import lsms_library as ll
     return ll.Country(COUNTRY)
 
 
 @pytest.fixture(scope='module')
+@protect_sale_data
 def delivered(country):
-    try:
-        cp = country.crop_production()
-    except Exception as e:                    # pragma: no cover - no microdata
-        pytest.skip(f'{COUNTRY} crop_production not buildable here: {e}')
+    cp = country.crop_production()
     # GH #1457: the ladder's rows.  What it did not attach is on Farm-level, with its
     # own oracle in tests/test_gh1457_malawi_farm_level_sales.py.
-    return cp[cp.index.get_level_values('plot_id') != 'Farm-level']
+    delivered = cp[cp.index.get_level_values('plot_id') != 'Farm-level']
+    # pytest can render fixture arguments even when the check itself is guarded.
+    return lambda: delivered
 
 
 @pytest.mark.requires_s3
 @pytest.mark.slow
 class TestDelivered:
     @pytest.mark.parametrize('wave', WAVES)
+    @protect_sale_data
     def test_rows_per_key_per_wave(self, delivered, wave):
-        x = delivered.xs(wave, level='t', drop_level=False)
+        x = delivered().xs(wave, level='t', drop_level=False)
         literal_49 = ((wave == '2019-20') & (x.index.get_level_values('crop') == '49')
                       & (x.index.get_level_values('production_obs') == 'reported:G:49'))
         literal_49 = pd.array(literal_49, dtype='boolean').fillna(False).to_numpy(dtype=bool)
@@ -738,12 +741,14 @@ class TestDelivered:
         assert set(got) <= set(KEYS)
 
     @pytest.mark.parametrize('wave', WAVES)
+    @protect_sale_data
     def test_value_sold_moved_by_the_re_attached_sales(self, delivered, wave):
-        x = _without(delivered.xs(wave, level='t', drop_level=False), OFF_LADDER)
+        x = _without(delivered().xs(wave, level='t', drop_level=False), OFF_LADDER)
         assert x['Value_sold'].sum() == pytest.approx(VALUE_SOLD_AFTER[wave], rel=1e-9)
         assert VALUE_SOLD_AFTER[wave] > VALUE_SOLD_BEFORE[wave]
 
     @pytest.mark.parametrize('wave', WAVES)
+    @protect_sale_data
     def test_every_attached_sale_reaches_a_served_row(self, malawi_mod, delivered, wave):
         """The rule #1373 restored: nothing after the ladder loses a sale.
 
@@ -753,10 +758,7 @@ class TestDelivered:
         The collapse this replaces lost 19 sales worth 373,600 MWK and 8
         zero-value "did not sell" lines.
         """
-        try:
-            harvest, sale, _ = malawi_mod._crop_pieces(wave)
-        except Exception as e:                # pragma: no cover - no microdata
-            pytest.skip(f'{COUNTRY} {wave} sources not available here: {e}')
+        harvest, sale, _ = malawi_mod._crop_pieces(wave)
         harv = malawi_mod._consolidate_harvest(harvest)
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
@@ -764,7 +766,7 @@ class TestDelivered:
                 wave, harv, pd.concat(sale, ignore_index=True))
         ladder = tallies['sale_basis_ladder']
         dropped = attached[attached['crop'].isna()]
-        served = delivered.xs(wave, level='t', drop_level=False)
+        served = delivered().xs(wave, level='t', drop_level=False)
         got = _keys_of(served)
         for key in KEYS:
             positive = ladder[key]['sales'] - ladder[key]['zero_quantity']
@@ -775,20 +777,21 @@ class TestDelivered:
         assert _without(served, [k for k in OFF_LADDER if 'other-unit' in k])['Value_sold'].sum() == pytest.approx(
             value - dropped['Value_sold'].sum(), rel=1e-9)
 
+    @protect_sale_data
     def test_a_key_marks_a_sale_and_only_a_sale(self, delivered):
         # A LADDER key marks a sale.  The crop-text key (GH #1228) marks a label and rides
         # on unsold harvest rows too. The four #2457 weight keys have their own scope too.
-        keys = delivered['Derivation'].astype('string').str.split('+')
+        keys = delivered()['Derivation'].astype('string').str.split('+')
         ladder = keys.map(lambda ks: isinstance(ks, list) and bool(set(ks) - SIDE_KEYS)) \
             .to_numpy(dtype=bool)
-        keyed = delivered[ladder]
+        keyed = delivered()[ladder]
         assert ((keyed['Quantity_sold'] > 0) | (keyed['Value_sold'] > 0)).all()
-        # and the side without a ladder key still carries the exact matches AND the 0.0
-        # "did not sell" lines
-        unkeyed = delivered[~ladder]
+        # Exact matches and explicit non-sales still sit outside the ladder.
+        unkeyed = delivered()[~ladder]
         assert (unkeyed['Value_sold'] > 0).sum() > 10_000
         assert (unkeyed['Value_sold'] == 0).sum() > 1_000
 
+    @protect_sale_data
     def test_attrs_summary_counts_the_labelled_rows_and_lists_the_deletion(self, delivered, country):
         full = country.crop_production()
         summ = full.attrs['derivations'][COUNTRY]
@@ -797,26 +800,27 @@ class TestDelivered:
             assert summ[key]['rows'] == _keys_of(full).get(key, 0) > 0
         assert set(summ) - OFF_LADDER - SIDE_KEYS == set(KEYS) | {DEL}
         for key in KEYS:
-            assert summ[key]['rows'] == _keys_of(delivered).get(key, 0)
+            assert summ[key]['rows'] == _keys_of(delivered()).get(key, 0)
             assert summ[key]['in'] == 'crop_production'
         assert summ[DEL]['rows'] == _keys_of(full).get(DEL, 0)
         assert summ[DEL]['rows'] == sum(n for n, _ in UNRESOLVED.values())
 
+    @protect_sale_data
     def test_the_two_new_keys_stamp_exactly_their_rows(self, delivered):
         """The overrule rung is Groundnut on a not-applicable harvest row
         with an S/U sale; the no-reference rung never lands on a Groundnut
         row (every wave has a Groundnut reference)."""
-        ov = _carrying(delivered, OV)
+        ov = _carrying(delivered(), OV)
         assert len(ov) == sum(r[OV] for r in ROWS.values()) == 4
         assert set(ov.index.get_level_values('crop')) == {'Groundnut'}
         assert set(ov.index.get_level_values('condition')) == {'shell_not_applicable'}
         assert (ov['Value_sold'] > 0).all()
         assert ov['Value_sold'].sum() == pytest.approx(157_000.0)
-        nr = _carrying(delivered, NR)
+        nr = _carrying(delivered(), NR)
         assert len(nr) == sum(r[NR] for r in ROWS.values()) == 296
         assert 'Groundnut' not in set(nr.index.get_level_values('crop'))
         assert nr['Value_sold'].sum() == pytest.approx(13_270_507.0)
-        n = _carrying(delivered, N)
+        n = _carrying(delivered(), N)
         assert len(n) == sum(r[N] for r in ROWS.values()) == 114
         assert n['Value_sold'].sum() == pytest.approx(25_416_200.0)
         # Cotton is entirely no-reference; Tobacco is split across the two
@@ -824,6 +828,7 @@ class TestDelivered:
         assert crops['Cotton'] == 57 and crops['Tobacco'] == 37
         assert n.index.get_level_values('crop').value_counts()['Tobacco'] == 72
 
+    @protect_sale_data
     def test_registry_lists_every_key(self, country):
         import lsms_library as ll
         assert (set(country.derivations('crop_production')) - OFF_LADDER - SIDE_KEYS
@@ -832,21 +837,20 @@ class TestDelivered:
         tbl = ll.derivations()
         assert set(KEYS) | {DEL} <= set(tbl.index)
 
+    @protect_sale_data
     def test_derived_food_tables_do_not_carry_the_column(self, country):
         fe = country.food_expenditures()
         assert 'Derivation' not in fe.columns and len(fe) > 0
 
+    @protect_sale_data
     def test_inputs_join_to_the_served_rows(self, country, delivered):
         """2013-14, the smallest wave: the contradiction-price-sale inputs."""
         wave = '2013-14'
-        try:
-            raw = country.derivation_inputs(CS, wave=wave)
-        except Exception as e:                # pragma: no cover - no microdata
-            pytest.skip(f'{COUNTRY} {wave} sources not available here: {e}')
+        raw = country.derivation_inputs(CS, wave=wave)
         assert list(raw.index.names) == ['t', 'i', 'crop', 'u']
         assert {'ag_i02a', 'ag_i02b', 'ag_i02c', 'ag_i03'} <= set(raw.columns)
         assert (raw['outcome'] == CS).all()
-        served = delivered.xs(wave, level='t', drop_level=False)
+        served = delivered().xs(wave, level='t', drop_level=False)
         served = served[served['Derivation'] == CS]
         served_keys = set(zip(served.index.get_level_values('i'),
                               served.index.get_level_values('crop'),
@@ -854,32 +858,25 @@ class TestDelivered:
         raw_keys = set(zip(raw.index.get_level_values('i'),
                            raw.index.get_level_values('crop'),
                            raw.index.get_level_values('u')))
-        assert served_keys <= raw_keys, sorted(served_keys - raw_keys)[:5]
+        assert served_keys.issubset(raw_keys)
         assert len(served) == ROWS[wave][CS]
-        # (i, crop, u) is NOT unique on the served side: a household growing
-        # two Groundnut VARIETIES (codes 12 and 13, both `crop` 'Groundnut')
-        # on two plots is single-plot for each code and gets a sale on each
-        # (2013-14 206023630354, R02 / R03).  The raw frame keeps
-        # `_crop_code`, so the pair is separable through `crop_variety`.
+        # Distinct varieties on different plots can share (i, crop, u).
+        # The source keeps `_crop_code` and the served table keeps `crop_variety`.
         assert '_crop_code' in raw.columns
-        assert len(served) - len(served_keys) == 1        # exactly that household
+        assert len(served) - len(served_keys) == 1
 
+    @protect_sale_data
     def test_the_deletion_inputs_are_the_suppressed_sales(self, country):
         wave = '2013-14'
-        try:
-            raw = country.derivation_inputs(DEL, wave=wave)
-        except Exception as e:                # pragma: no cover - no microdata
-            pytest.skip(f'{COUNTRY} {wave} sources not available here: {e}')
+        raw = country.derivation_inputs(DEL, wave=wave)
         keys = raw.reset_index()[['i', '_crop_code', 'u', 'condition_sold']].drop_duplicates()
         assert len(keys) == UNRESOLVED[wave][0]
         assert (raw['outcome'] == 'unresolved').all()
 
     @pytest.mark.parametrize('wave', ['2016-17', '2019-20'])
+    @protect_sale_data
     def test_the_overrule_inputs_are_the_contradicted_sales(self, country, wave):
-        try:
-            raw = country.derivation_inputs(OV, wave=wave)
-        except Exception as e:                # pragma: no cover - no microdata
-            pytest.skip(f'{COUNTRY} {wave} sources not available here: {e}')
+        raw = country.derivation_inputs(OV, wave=wave)
         keys = raw.reset_index()[['i', '_crop_code', 'u', 'condition_sold']].drop_duplicates()
         assert len(keys) == 2
         assert (raw['outcome'] == OV).all()
@@ -888,14 +885,12 @@ class TestDelivered:
         assert (raw['basis'] != raw['condition_sold']).all()
         assert set(raw.index.get_level_values('crop')) == {'Groundnut'}
 
+    @protect_sale_data
     def test_unresolved_grounds_sum_to_the_tally(self, malawi_mod):
         """Replayed from sources for the smallest wave: the by-ground count
         partitions the deletion."""
         wave = '2013-14'
-        try:
-            harvest, sale, _ = malawi_mod._crop_pieces(wave)
-        except Exception as e:                # pragma: no cover - no microdata
-            pytest.skip(f'{COUNTRY} {wave} sources not available here: {e}')
+        harvest, sale, _ = malawi_mod._crop_pieces(wave)
         harv = malawi_mod._consolidate_harvest(harvest)
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')

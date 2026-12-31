@@ -22,6 +22,7 @@ import pytest
 from lsms_library import transformations as T
 from lsms_library.metrology import Metrology
 from lsms_library.metrology._fit_sales import SALE_DONOR_CLASSES
+from tests._malawi_sale_checks import protect_sale_data
 
 INDEX = ["t", "v", "i", "plot_id", "crop", "u", "condition"]
 SALE = ("crop_production", "sale")
@@ -577,18 +578,12 @@ def test_a_sale_whose_own_basis_other_prices_overrule_trains_nothing():
 # Real data, cache-gated: Malawi 2019-20
 # ---------------------------------------------------------------------------
 
-@pytest.fixture(scope="module")
-def malawi_2019():
+@pytest.mark.requires_s3
+@protect_sale_data
+def test_malawi_sales_fit_and_withhold_a_household():
     from lsms_library.country import Country
-    try:
-        cp = Country("Malawi").crop_production(waves=["2019-20"])
-    except Exception as exc:                                  # pragma: no cover
-        pytest.skip(f"Malawi 2019-20 unavailable: {type(exc).__name__}: {exc}")
-    return cp
 
-
-def test_malawi_sales_fit_and_withhold_a_household(malawi_2019):
-    cp = malawi_2019
+    cp = Country("Malawi").crop_production(waves=["2019-20"])
     sale = np.asarray(cp.Quantity_sold.gt(0).fillna(False)
                       | cp.Value_sold.gt(0).fillna(False), dtype=bool)
     hh = cp.index.get_level_values("i")[sale][0]
