@@ -759,7 +759,7 @@ Benin::food_acquired::nsu-national-unit-weight:
   contents: 'Benin/_/CONTENTS.org, "2026-12-20 -- the survey''s own unit weights, 2021-22 (GH #1598)"'
   since: '2026-12-20'
 
-# GH #2767 (ruling @ligon 2026-12-31), three entries, one rule: benin.derive_harvest_units.
+# GH #2767 (two rulings @ligon 2026-12-31), five entries, one rule: benin.derive_harvest_units.
 # Quantity, u, Quantity_sold and Unit_sold are as recorded on every row that carries them.
 Benin::crop_production::number-read-as-kg:
   waves: ['2018-19', '2021-22']
@@ -817,7 +817,7 @@ Benin::crop_production::impossible-harvest-kg-withheld:
   waves: ['2018-19', '2021-22']
   columns: [Quantity_kg]
   rule: >-
-    A harvest that number-read-as-kg does not correct has no kilograms where, in its recorded
+    A harvest that neither number-read-as-kg key corrects has no kilograms where, in its recorded
     unit, it is over 100,000 kg AND over 50,000 kg per hectare on the larger of the parcel's two
     recorded areas (GPS where measured, the farmer's estimate; each only above 0 and up to 1,000
     ha).  Quantity and u stay as recorded.  This key, not a blank Quantity_kg, is what makes
@@ -837,12 +837,13 @@ Benin::crop_production::impossible-harvest-kg-withheld:
       evidence: ruling @ligon 2026-12-31 on GH 2767, step 3
     - text: >-
         the larger area is used because s16aq47 mixes hectares and square metres: a harvest is
-        withheld only if no recorded area makes it possible.  The cost is that 2018-19's 2,300
-        sacks of rice on 12.49 ha by GPS and 3 ha by the farmer (18 and 77 t/ha) keep 230 tonnes.
+        withheld only if no recorded area makes it possible.  2018-19's 2,300 sacks of rice on
+        12.49 ha by GPS and 3 ha by the farmer (18 and 77 t/ha) would so have kept 230 tonnes;
+        number-read-as-kg-from-kg-sale reads them as 2,300 kg.
       basis: modelling-choice
       evidence: 'Benin/_/CONTENTS.org, "plot_features: s16aq47 holds two scales, in both waves"'
   validated_against: >-
-    tests/test_gh2767_benin_harvest_units.py: 13 rows in 2018-19 and 5 in 2021-22.
+    tests/test_gh2767_benin_harvest_units.py: 12 rows in 2018-19 and 5 in 2021-22.
   contents: 'Benin/_/CONTENTS.org, "2026-12-31 -- Harvests recorded in the wrong unit (GH #2767)"'
   since: '2026-12-31'
 
@@ -863,11 +864,91 @@ Benin::crop_production::impossible-sale-kg-withheld:
   assumptions:
     - text: >-
         more than an impossible harvest cannot have been sold from the parcel, so the ruling's
-        limits for a harvest hold for its sale.  The ruling names harvests; applying it to a
-        sale is this entry's reading.
+        limits for a harvest hold for its sale.  The first ruling named harvests; the second
+        confirmed that these 12 sales stay withheld.
       basis: modelling-choice
-      evidence: ruling @ligon 2026-12-31 on GH 2767, step 3
+      evidence: the two rulings @ligon 2026-12-31 on GH 2767
   validated_against: >-
     tests/test_gh2767_benin_harvest_units.py: 9 rows in 2018-19 and 3 in 2021-22.
+  contents: 'Benin/_/CONTENTS.org, "2026-12-31 -- Harvests recorded in the wrong unit (GH #2767)"'
+  since: '2026-12-31'
+
+Benin::crop_production::number-read-as-kg-from-kg-sale:
+  waves: ['2018-19', '2021-22']
+  columns: [Quantity_kg]
+  rule: >-
+    The harvest is recorded in tonnes or `Sac (N Kg)`, the household's sale of the same row is
+    recorded in Kg, and that sale shows that the harvest's number is kilograms too:
+    Quantity_kg = Quantity.  All of these must hold.  (1) In its recorded unit the harvest is over
+    100,000 kg, the ruling's limit for an impossible one.  (2) Value_sold / Quantity_sold is within
+    a factor of 1.5 of the median price of OTHER households' Kg sales of the crop in the wave, 10
+    of them or more.  (3) The number sold is between a quarter of the number harvested and all of
+    it.  Quantity_sold_kg stays blank, because the sale states its own kilograms.
+  function: lsms_library.countries.Benin._.benin:derive_harvest_units
+  inputs: lsms_library.countries.Benin._.benin:inputs_kg_sale
+  raw_variables: [s16cq02, s16cq03, s16cq04, s16cq12a, s16cq12b, s16cq16a, s16cq16b, s16cq17,
+                  s16dq02a, s16dq02b, s16dq03a, s16dq03b, s16dq05a, s16dq05b, s16dq06, s16dq13a,
+                  s16dq13b]
+  assumptions:
+    - text: >-
+        a sale in Kg of the same crop is evidence that the harvest's number is kilograms.  The
+        ruling took it so for household 223028 of 2018-19: 2,300 "sacks" of rice, 2,000 Kg sold at 200.
+      basis: modelling-choice
+      evidence: second ruling @ligon 2026-12-31 on GH 2767, item 2
+    - text: >-
+        the sale's price only confirms that the sale is in Kg.  A true harvest of 200 sacks can
+        also sell 200 Kg at the going price (2018-19 household 75002, sorghum on 50 ha), so
+        condition (1) is what rules out the recorded unit.
+      basis: modelling-choice
+      evidence: .coder/ledger/2767-benin-harvest-units.md, section 6
+    - text: >-
+        10 other sellers, not the 30 of number-read-as-kg, because 15 other households sold rice
+        by the Kg and the ruling requires that row.  Any number up to 15 reaches the same rows.
+      basis: modelling-choice
+      evidence: second ruling @ligon 2026-12-31 on GH 2767, item 2
+  validated_against: >-
+    tests/test_gh2767_benin_harvest_units.py.  78 harvests in sacks have a priced sale in Kg.
+    Three are over 100 tonnes: 223028 (rice, sold at 200 against 140) and 58057 (cotton, 2,000
+    "sacks", 2,000 Kg sold at 260 against 250) are read as kilograms, and 178031 (cotton, 5,000 and
+    5,000 Kg at 75 against 250) fails on price and stays withheld.  2021-22 has none.  The limits
+    were set after these three rows had been seen.  How often would a true sack harvest pass?  Its
+    household would have to sell between 0.25% and 1% of it, by the Kg: 10 of 6,239 sales in the
+    harvest's own unit are that small a share, and among harvests of 10 tonnes or more 8 of 269
+    are 1% or less.  A band of 1.25 instead of 1.5 loses 223028; 2 or 3 add nothing.
+  contents: 'Benin/_/CONTENTS.org, "2026-12-31 -- Harvests recorded in the wrong unit (GH #2767)"'
+  since: '2026-12-31'
+
+Benin::crop_production::sale-priced-like-kilograms:
+  waves: ['2018-19', '2021-22']
+  columns: [Quantity_sold_kg]
+  rule: >-
+    A flag: no value is changed.  The sale is recorded in tonnes or `Sac (N Kg)`, but the price of
+    one unit is that of one kilogram, so the kilograms transformations.sold_kg_factors gives it are
+    probably N times too large.  All of these hold: 30 or more OTHER households sold the crop by
+    the Kg in the wave; Value_sold / Quantity_sold is within a factor of 1.5 of the median of their
+    prices, and divided by the unit's stated mass is below a tenth of it; the number sold is within
+    a factor of ten of the crop's median harvest recorded in Kg; and neither number-read-as-kg key
+    nor impossible-sale-kg-withheld is on the row.
+  function: lsms_library.countries.Benin._.benin:derive_harvest_units
+  inputs: lsms_library.countries.Benin._.benin:inputs_sale_priced_like_kg
+  raw_variables: [s16cq02, s16cq03, s16cq04, s16cq12a, s16cq12b, s16cq16a, s16cq16b, s16cq17,
+                  s16dq02a, s16dq02b, s16dq03a, s16dq03b, s16dq05a, s16dq05b, s16dq06, s16dq13a,
+                  s16dq13b]
+  assumptions:
+    - text: >-
+        flagged now, corrected later: Quantity_sold, Unit_sold and Value_sold are as recorded,
+        and sold_kg_factors still reads the label.  The ruling names five sales; the rule reaches
+        nine.
+      basis: modelling-choice
+      evidence: second ruling @ligon 2026-12-31 on GH 2767, item 3
+    - text: >-
+        the slip is in the unit and not in the value.  Where only a few "sacks" were sold (22107,
+        8 at 344; 664007, 1 at 400) the value is as likely to be the slip, so the number must be
+        the size of a harvest in kilograms.
+      basis: modelling-choice
+      evidence: 'Benin/_/CONTENTS.org, "Sales flagged, not corrected"'
+  validated_against: >-
+    tests/test_gh2767_benin_harvest_units.py: 4 rows in 2018-19 and 5 in 2021-22, each listed in
+    CONTENTS.org.  Together they are served as 725,800 kg sold; read as kilograms, 7,258.
   contents: 'Benin/_/CONTENTS.org, "2026-12-31 -- Harvests recorded in the wrong unit (GH #2767)"'
   since: '2026-12-31'

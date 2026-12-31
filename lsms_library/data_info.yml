@@ -3160,9 +3160,10 @@ Columns:
         The Grain restriction followed inspection of the comparison data.
         Totals for this wave remain partial.
 
-        Benin fills it on 13 harvests recorded in tonnes or sacks whose own
-        sale price shows the number is kilograms:
-        `Benin::crop_production::number-read-as-kg` (GH #2767). Its key
+        Benin fills it on 15 harvests recorded in tonnes or sacks whose own
+        sale shows the number is kilograms:
+        `Benin::crop_production::number-read-as-kg`, and
+        `number-read-as-kg-from-kg-sale` on two (GH #2767). Its key
         `impossible-harvest-kg-withheld` marks a harvest that has no
         kilograms at all; `harvest_kg` reads the key, because a blank here
         falls through to the mass the unit's label states.

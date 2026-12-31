@@ -1076,7 +1076,7 @@ comparison by label reads vague 1 alone (2,920 rows, 79.1% exact) and by code mo
 
 *Neither wave's total is a statistic.*  =harvest_kg=: 2021-22 84,486 kg recorded, 45,369,658 with the total; 2018-19 33,462,707.  Each wave's top four rows hold 75.5% and 54.5% of its total.  Without them 11,119,658 against 15,212,707, and per row with a
 kilogram figure 2,521 kg against 2,527 kg, over 4,410 and 6,020 rows.  That per-row match is the strongest support for the rule.
-[2026-12-31: superseded.  With the units of GH #2767 the totals are 10,379,259 and 11,659,207 kg; see "Harvests recorded in the wrong unit".]
+[2026-12-31: superseded.  With the units of GH #2767 the totals are 10,379,259 and 11,433,507 kg; see "Harvests recorded in the wrong unit".]
 
 *2021-22's four rows are =Tonne= rows and read as kilograms.*  Nothing is trimmed; they stay as recorded, and Site Q names all four.  [2026-12-31, ruled (GH #2767): =Quantity= and =u= still stay as recorded, and the cotton
 5,800 is served 5,800 kg; the other three are served no kilograms.  See "Harvests recorded in the wrong unit".]  On the farmer's stated area:
@@ -2499,16 +2499,23 @@ over 50 tonnes per hectare) and cannot be corrected.
 committed before it was run, from rows recorded in =Kg= alone
 (=.coder/ledger/2767-benin-harvest-units.md=).
 
+A second ruling the same day settled three cases: the 12 impossible sales
+stay without kilograms; a sale of the same crop in =Kg= is evidence too;
+and sales in sacks at a kilogram's price are flagged, not changed.  The
+limits for the last two were set after the rows had been seen.
+
 |                                       | 2018-19             | 2021-22            |
 |---------------------------------------+---------------------+--------------------|
 | =number-read-as-kg=                   | 6                   | 7                  |
-| =impossible-harvest-kg-withheld=      | 13                  | 5                  |
+| =number-read-as-kg-from-kg-sale=      | 2                   | 0                  |
+| =impossible-harvest-kg-withheld=      | 12                  | 5                  |
 | =impossible-sale-kg-withheld=         | 9                   | 3                  |
+| =sale-priced-like-kilograms= (flag)   | 4                   | 5                  |
 | =harvest_kg= total, before            | 33,462,707          | 45,369,658         |
-| =harvest_kg= total, after             | 11,659,207          | 10,379,259         |
-| rows with kilograms, before / after   | 6,020 / 6,007       | 4,410 / 4,405      |
+| =harvest_kg= total, after             | 11,433,507          | 10,379,259         |
+| rows with kilograms, before / after   | 6,020 / 6,008       | 4,410 / 4,405      |
 | median kg per row, before / after     | 800 / 800           | 1,000 / 1,000      |
-| largest row, before / after           | 12,500,000 / 230,000 | 20,000,000 / 100,000 |
+| largest row, before / after           | 12,500,000 / 175,000 | 20,000,000 / 100,000 |
 
 ** What was corrected
 
@@ -2536,9 +2543,28 @@ price is 2.5 times the reference.
 The limits were fixed after these false matches had been seen, and before
 the rule was run.  So they are set in advance, but not blind.
 
+** Corrected by a sale in Kg
+
+|  household | crop   | "sacks" harvested | Kg sold | price | others' price | other sellers | as kg per ha |
+|------------+--------+-------------------+---------+-------+---------------+---------------+--------------|
+|     223028 | rice   |             2,300 |   2,000 |   200 |           140 |            15 |   184 or 767 |
+|      58057 | cotton |             2,000 |   2,000 |   260 |           250 |           522 |        1,000 |
+
+The ruling names 223028.  The rule is general and also reaches 58057, on
+stronger evidence; until then it was served without kilograms.  Both are
+2018-19; 2021-22 has no such row.  223028's areas are 12.49 ha by GPS and
+3 ha by the farmer.
+
+The price only confirms that the sale is in =Kg=.  It cannot rule out the
+sacks: 75002 harvested 200 sacks of sorghum on 50 ha and sold 200 Kg at 200
+(others 120), which may be true.  So the harvest must also be over the
+ruling's 100 tonnes as recorded.  Of 78 sack harvests with a priced sale in
+=Kg=, three are.  The third, 178031 (5,000 sacks of cotton, 5,000 Kg sold),
+sold at 75 against 250, so it fails and keeps no kilograms.
+
 ** What is served without kilograms
 
-- 2018-19: 54068, 58057, 60035, 79003, 79055, 85040, 178031, 220029,
+- 2018-19: 54068, 60035, 79003, 79055, 85040, 178031, 220029,
   220047 (plots 1_1 and 1_4), 220065, 221029, 221051.
 - 2021-22: E2_63062, 66137, 66153, 186092, 376064.
 
@@ -2547,9 +2573,8 @@ the 1,000 kg that =Tonne= states.  The key in =Derivation= is what
 =harvest_kg_factors= reads.  Dropping that column brings the label's
 kilograms back.
 
-Five of these are probably kilograms too, but fail a condition:
-- 58057 and 178031 record the harvest in sacks and the sale of the same
-  number in =Kg= (2,000 and 5,000), so harvest and sale are not in one unit.
+Four of these are probably kilograms too, but fail a condition:
+- 178031 sold 5,000 =Kg= at 75, under a third of the cotton price.
 - 376064 sold 300 of 1,600, under the quarter that is asked.  79055 sold
   3,500 of 35,000, and 35,000 kg is over ten times the usual harvest.
 - 186092 sold at 129, half the reference.
@@ -2563,41 +2588,49 @@ A sale is judged on its own number.  So 220047's cotton harvest of
 
 The area test takes the larger of the GPS area and the farmer's, because
 =s16aq47= mixes hectares and square metres: a harvest loses its kilograms
-only if no recorded area makes it possible.  223028 (2,300 sacks of rice,
-12.49 ha by GPS and 3 ha by the farmer) and 219015 (175,000 Kg of maize on
-8 ha) therefore keep theirs.  A =Farm-level= row has no parcel and is
+only if no recorded area makes it possible.  219015 (175,000 Kg of maize on
+8 ha) therefore keeps its own.  A =Farm-level= row has no parcel and is
 never withheld; the largest is 18,000 kg.  It can be corrected, and none is.
+
+The 12 withheld sales stay withheld (second ruling).  Kept, they would be
+71% and 72% of all kilograms sold in the two waves, at 0.003 to 26 FCFA a
+kilogram.
+
+** Sales flagged, not corrected
+
+Nine sales are in =Sac (100 Kg)= at the price of a kilogram.  Their values
+are as recorded, and =sold_kg_factors= still counts 100 kg a sack, so their
+kilograms are probably 100 times too large.  The row's =Derivation= says
+=Benin::crop_production::sale-priced-like-kilograms=, =attrs['derivations']=
+counts them, and =Country('Benin').derivation_inputs(key)= returns the
+answers behind them.  No warning is raised.
+
+| wave    | household | crop   | harvest served  | "sacks" sold | price each | others' Kg price | served kg sold |
+|---------+-----------+--------+-----------------+--------------+------------+------------------+----------------|
+| 2018-19 |    178014 | cotton | 2,000 Kg        |        2,000 |        250 |              250 |        200,000 |
+| 2018-19 |    385017 | cotton | 708 Kg          |          708 |        200 |              250 |         70,800 |
+| 2021-22 |    376050 | soya   | none            |          250 |        380 |              350 |         25,000 |
+| 2021-22 |     77058 | soya   | none            |          400 |        300 |              350 |         40,000 |
+| 2021-22 |     29017 | maize  | none            |          800 |        180 |              200 |         80,000 |
+| 2018-19 |    222039 | maize  | 38 sacks        |        2,100 |        100 |              110 |        210,000 |
+| 2018-19 |    221015 | maize  | 28 sacks        |          600 |        120 |              110 |         60,000 |
+| 2021-22 |    132004 | maize  | none            |          100 |        250 |              200 |         10,000 |
+| 2021-22 |    376064 | maize  | 1,600, withheld |          300 |        250 |              200 |         30,000 |
+
+The ruling names the first five; the rule is general and reaches four more.
+22107 (8 sacks of soya at 344) and 664007 (1 at 400) are not flagged: with
+so few sacks the value is as likely to be the slip.
 
 ** Still open
 
-The maintainer will rule on these.  No data are changed for them.
-- *The 12 withheld sales.*  The ruling names harvests; withholding a sale
-  extends it.  Kept, they would be 71% and 72% of all kilograms sold in the
-  two waves, at 0.003 to 26 FCFA a kilogram.  The review recommends keeping
-  them withheld.
-- *223028, rice, 2018-19* keeps 230,000 kg, the wave's largest harvest.  It
-  records 2,300 sacks and a sale of 2,000 =Kg= at 200, which says kilograms.
-  Only 15 other households sold rice by the Kg, and the sale is in another
-  unit, so it is not corrected.  It is not withheld because the larger area
-  is used: 18 t/ha on the GPS 12.49 ha, 77 t/ha on the farmer's 3 ha.
-- *58057 and 178031, cotton, 2018-19*: sacks harvested, the same number sold
-  in =Kg=.  58057 sold at 260, the cotton price; 178031 at 75, which is not.
-  Both are withheld.
-- *Five sales about 100 times too large.*  Only the sale is in sacks, so the
-  rule does not read it as kilograms, and it is not impossible on its area:
-  | wave    | household | crop  | "sacks" sold | price each | served kg |
-  |---------+-----------+-------+--------------+------------+-----------|
-  | 2018-19 |    178014 | cotton |        2,000 |        250 |   200,000 |
-  | 2018-19 |    385017 | cotton |          708 |        200 |    70,800 |
-  | 2021-22 |    376050 | soya  |          250 |        380 |    25,000 |
-  | 2021-22 |     77058 | soya  |          400 |        300 |    40,000 |
-  | 2021-22 |     29017 | maize |          800 |        180 |    80,000 |
-  The 2018-19 harvests are the same numbers in =Kg=.  The 2021-22 harvests
-  have no served quantity.
+- *Correcting the nine flagged sales* is a follow-up.
+- *The sale fit of GH #2301* (=metrology/_fit_sales.py=) still trains on 25
+  of the marked sales, counted before the second ruling.  It does not read
+  these keys, so the flagged sales train it too.  A follow-up.
 - *=s16dq05c= is not used.*  It equals the number of sacks on 57 sales.  43
   are under 100 sacks and sell at 6,333 to 60,000 a sack, so they are true
   sacks.  Of the other 14, six are corrected, 376064 is withheld, four are
-  true sacks by price, and three are in the table above.
+  true sacks by price, and three are flagged above.
 - *The metrology sale fit* (GH #2301) reads =Quantity_sold= in =Unit_sold=
   (=metrology/_fit_sales.py=, lines 225-262).  It still trains on 25 marked sales, 13
   corrected and 12 withheld, and counts their keys as "unclassified".

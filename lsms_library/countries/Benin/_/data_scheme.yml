@@ -307,11 +307,13 @@ Data Scheme:
       optional: true
     # Kilograms (GH #2767, ruling @ligon 2026-12-31).  Quantity and u stay as recorded.  Some
     # "tonnes" and "sacks" are kilograms: where the household's own sale price shows it,
-    # Quantity_kg and Quantity_sold_kg are the two numbers, keyed number-read-as-kg.  NA on
+    # Quantity_kg and Quantity_sold_kg are the two numbers, keyed number-read-as-kg; where a
+    # sale in Kg shows it, Quantity_kg only, keyed number-read-as-kg-from-kg-sale.  NA on
     # every other row, whose kilograms follow from u; NA is not "no kilograms".  A harvest
     # over 100 tonnes and 50 t/ha that is not corrected keeps Quantity and u and is keyed
     # impossible-harvest-kg-withheld, and harvest_kg serves it none; a sale likewise,
-    # impossible-sale-kg-withheld.  benin.derive_harvest_units; keys in Derivation.
+    # impossible-sale-kg-withheld.  sale-priced-like-kilograms flags a sale and changes
+    # nothing.  benin.derive_harvest_units; keys in Derivation.
     Quantity_kg:
       type: float
       optional: true

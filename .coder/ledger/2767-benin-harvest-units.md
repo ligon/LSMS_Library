@@ -98,21 +98,17 @@ one of Benin's keys neither function changes a value.
 Cost: 62 of 641 `_table_cache_hash` values move, 25 of Benin's and all 37 of Ethiopia's, whose
 module imports `harvest_kg_factors`. GhanaLSS, Uganda and every other country are unmoved.
 
-## §5 Open questions for the maintainer
+## §5 The open questions, answered
 
-1. A harvest in sacks beside a sale of the same number in `Kg` (58057 at 260 a unit; 178031 at 75, itself far from 250): (a) leave it
-   without kilograms, as built, because harvest and sale differ in unit; (b) let the sale's own
-   `Kg` correct the harvest.
-2. Should `s16dq05c` = number of sacks (14 sales of 100 or more; 7 not covered) correct a
-   2021-22 row?
-3. The withheld sale is an extension: the ruling names harvests. The review recommends keeping it.
-4. The cases under "Still open" in `Benin/_/CONTENTS.org`: 223028, five sale-only slips, and the
-   sale fit of #2301.
+Second ruling (@ligon, 2026-12-31T22:01Z): the 12 sales stay withheld; 223028's harvest is read
+as kilograms, its own sale (2,000 kg at 200) being the evidence, so the rule accepts a kilogram
+sale of the same crop; the five sales about 100 times too large are flagged now with values
+unchanged, their correction a follow-up. Built in §6. Still open: `s16dq05c`, and #2301's fit.
 
 The limits were fixed after the trial's false matches had been seen and before the rule was run.
 The size limit rejects 22107 alone, one of those matches.
 
-## Phase 3, verification
+## Phase 3, verification of the first ruling
 
 - Tests ran on the parent commit, `712becdba`; this commit only changes documents. Data-free:
   6,060 passed. One failure, `test_gh1906...test_cli_timeout...`, comes from the runner's own
@@ -128,3 +124,36 @@ The size limit rejects 22107 alone, one of those matches.
   evidence is that none of its cache keys move.
 - Site Q files the same 8 reports before and after.
 - Only `_table_cache_hash` was counted, not `Wave._input_hash`.
+
+## §6 The second ruling (not blind)
+
+223028, 58057, 178031 and the five sales had all been seen before these limits were written, and
+the ruling requires 223028. So nothing here is a prediction.
+
+**A sale in Kg.** Harvest in tonnes or `Sac (N Kg)`, sale in `Kg`. The price band (1.5) and the
+share sold (a quarter to all) are §2's, unchanged. Two things differ:
+
+- *other sellers: 10, not 30.* Rice has 15. Any floor up to 15 reaches the same rows.
+- *the harvest is over 100 tonnes as recorded*, in place of the under-a-tenth price condition. The
+  price of a sale in `Kg` says nothing about the harvest's unit. Without this, a band of 2 adds
+  75002 (200 sacks of sorghum on 50 ha, 200 Kg sold), which may be true. With it the reach is the
+  same at bands of 1.5, 2 and 3; at 1.25, 223028 (1.43) is lost.
+- The usual-harvest condition is not asked: rice has 10 harvests in `Kg`, and it changes nothing.
+
+Reach, both waves: 223028 and 58057 of 78 sack harvests with a priced sale in `Kg`; three are over
+100 tonnes, and 178031 fails on price (0.3).
+
+False positives. Rewriting 1,660 Kg sales as true sacks with a Kg sale fires 0 times, but almost
+none of them is over 100 tonnes, so that check can hardly fail and is not offered as evidence.
+What a true sack harvest would need is a sale, by the Kg, of 0.25% to 1% of it: 5 of 1,689 Kg and
+5 of 4,550 sack harvests sold that share in their own unit. Of harvests of 10 tonnes or more, 3
+of 83 and 5 of 186 sold 1% or less.
+
+**The flag.** §2's conditions on the sale alone, without the same unit or the share. Nine rows,
+not the ruling's five: 222039, 221015, 132004 and 376064 meet the same rule. The size condition
+leaves out 22107 and 664007 (8 and 1 sacks).
+
+Carrier: a registered key with no value changed, as Cote d'Ivoire's
+`s07bq03a-partial-triplet-conversion`. `comparable_sets` compares a sale with a harvest in one
+unit and cannot see `Kg` beside sacks or an `Unknown` harvest. A Site Q screen would be new core
+code and would make both waves raise under `LSMS_QUANTITY_STRICT`.
