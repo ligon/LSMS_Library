@@ -79,3 +79,12 @@ combined read. Keep the producer, unit mappings and earlier declarations intact.
 - **Contradiction corrected (§§3–4).** The first version required all 27 new fields on standalone 2018-19. On the held files that assertion and an unconditional selection failed under `LSMS_NO_CACHE=1`. A first cold ordinary read and both earlier-only no-cache reads served nine columns. A subset after a combined ordinary read served 38, including 29 entirely missing columns. Both shapes carried 9,916 earlier rows. The 9,368 later rows had complete nullable booleans for `Used` and every check. No null-read warnings appeared.
 - **OK (§§2–6).** 129 passed and four held tests skipped in the ordinary run of the #1737 scheme and acquisition tests, #1483 adapter, #1500 pin and #1966 fixture checks. All four held tests passed separately on the admitted Senegal projection with ordinary caching and with `LSMS_NO_CACHE=1`. The standalone no-cache test also passed in isolation. Exact Senegal Country and Feature comparisons retain all keys, columns, values and dtypes after alignment. The synthetic Senegal and Burkina Faso test retains both countries and checks the five integer fields widened by the missing rows. A negative test with invented private text exercises mismatches and warning suppression. The strict API surface audit passed.
 - **OK (§§3–5).** Each ordinary Country frame passed the 17-check sanity report with warnings only for the extra index level and constant columns. Country joins the sample cluster at read time. Applied-input flags are constant by design, and the wider earlier subset includes entirely missing optional fields. Both ordinary subsets matched their slices of the combined table exactly. Ten invented counterexamples covering nullable gaps and partially present columns were refused.
+
+### Follow-up from independent review
+
+One explicit failure still interpolated a diagnostic message. A generated
+sparse dtype or unexpected column name demonstrated the problem. Keep
+the three real diagnostic calls and identify the failed check by a
+fixed label only. Exercise each failure with an invented message,
+including the ordinary pytest failure path that bypasses the exception
+handler. The source and survey declarations are unchanged.
