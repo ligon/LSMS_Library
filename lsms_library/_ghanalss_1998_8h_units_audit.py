@@ -1124,6 +1124,7 @@ def simulate_counterfactual_scenarios(
         DEFAULT_COUNTERFACTUAL_SCENARIOS
     ),
     no_kg: Sequence[tuple[str, str | None]] | None = None,
+    unit_kg: Mapping[str, float] | None = None,
     include_nutrition: bool = False,
     nutrition_tables: tuple[pd.DataFrame, pd.DataFrame, Mapping[str, str], frozenset[str]] | None = None,
     skip_value_rows_for_kg: bool = True,
@@ -1201,7 +1202,7 @@ def simulate_counterfactual_scenarios(
 
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            kgf_raw = T.food_kg_factors(fa_s, no_kg=None)
+            kgf_raw = T.food_kg_factors(fa_s, no_kg=None, unit_kg=unit_kg)
         kgf_nk = _apply_no_kg_mask_to_kgf(kgf_raw, no_kg)
 
         sources = dict(kgf_nk.attrs["kg_factor_sources"])
@@ -1363,6 +1364,7 @@ def run_ghanalss_1998_8h_audit(
             fa,
             scenarios=scenarios,
             no_kg=no_kg,
+            unit_kg=c._unit_kg_factors(),
             include_nutrition=include_nutrition,
             skip_value_rows_for_kg=True,
         )

@@ -117,10 +117,15 @@ def test_quantities_forwards_country_no_kg_factor_cells(monkeypatch):
             calls.append('called')
             return (('Egg', 'Single'),)
 
+        def _unit_kg_factors(self):
+            # GH #2793: nutrition also forwards the declared unit weights.
+            calls.append('unit_kg')
+            return {}
+
     monkeypatch.setattr(ll, 'Country', _StubCountry)
     q = mod._quantities(countries_root())
 
-    assert calls == ['called']
+    assert sorted(calls) == ['called', 'unit_kg']
     assert ('H13', '2016-17', 'Egg') not in q.index
     assert q.loc[('H01', '2016-17', 'Rice')] == pytest.approx(2.5)
     assert q.loc[('H01', '2016-17', 'Egg')] == pytest.approx(1.0)
