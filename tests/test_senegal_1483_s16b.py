@@ -633,9 +633,22 @@ def test_actual_source_discovery_and_optional_registry_preserve_old_contract():
     node = next(value for key, value in scheme.value if key.value == 'plot_inputs')
     got = yaml.safe_load(yaml.serialize(node))
     # GH #2214: Value_purchased (s16bq09c, the CFA paid), optional float.
-    additions = {'Unit_purchased': 'str', 'Value_purchased': 'float', 'Received_as_gift': 'bool',
-                 'Quantity_received_as_gift': 'float', 'Unit_received_as_gift': 'str',
-                 'Input_native': 'str', 'input_code_native': 'int'}
+    # GH #1737: 27 optional s16b_2021 transport, Used alias, and *_unlisted check columns.
+    additions = {
+        'Unit_purchased': 'str', 'Value_purchased': 'float', 'Received_as_gift': 'bool',
+        'Quantity_received_as_gift': 'float', 'Unit_received_as_gift': 'str',
+        'Input_native': 'str', 'input_code_native': 'int',
+        'grappe': 'int', 'menage': 'int', 'vague': 'int',
+        's16bq01': 'int', 's16bq02': 'int', 's16bq03a': 'float', 's16bq03b': 'int',
+        's16bq03b_autre': 'str', 's16bq04': 'int', 's16bq04_autre': 'str',
+        's16bq05': 'int', 's16bq06': 'int', 's16bq06_autre': 'str',
+        's16bq07a': 'float', 's16bq07b': 'int', 's16bq08': 'int',
+        's16bq09a': 'float', 's16bq09b': 'int', 's16bq09c': 'int',
+        'Used': 'bool',
+        'Input_native_unlisted': 'bool', 'Used_unlisted': 'bool', 'u_unlisted': 'bool',
+        'Received_as_gift_unlisted': 'bool', 'Unit_received_as_gift_unlisted': 'bool',
+        'Purchased_unlisted': 'bool', 'Unit_purchased_unlisted': 'bool',
+    }
     for name, kind in additions.items():
         assert got.pop(name) == {'type': kind, 'optional': True}
     assert got == {'index': '(t, i, input, crop, u)', 'Quantity': 'float',

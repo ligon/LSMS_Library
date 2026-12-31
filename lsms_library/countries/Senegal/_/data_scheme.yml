@@ -284,6 +284,37 @@ Data Scheme:
     Input_native: {type: str, optional: true}
     # Own2021 slot identity, including full native uncurated seed descriptions.
     input_code_native: {type: int, optional: true}
+    # Own2021 (_/s16b_2021.py, GH #1483 / #1737) retains its 19 raw source
+    # transport fields (including q09c alongside Value_purchased per GH #2214),
+    # the Used application-gate alias, and 7 nullable boolean *_unlisted checks
+    # (60c4f5e01).  Absent in 2018-19, so every column is optional.
+    grappe: {type: int, optional: true}
+    menage: {type: int, optional: true}
+    vague: {type: int, optional: true}
+    s16bq01: {type: int, optional: true}
+    s16bq02: {type: int, optional: true}
+    s16bq03a: {type: float, optional: true}
+    s16bq03b: {type: int, optional: true}
+    s16bq03b_autre: {type: str, optional: true}
+    s16bq04: {type: int, optional: true}
+    s16bq04_autre: {type: str, optional: true}
+    s16bq05: {type: int, optional: true}
+    s16bq06: {type: int, optional: true}
+    s16bq06_autre: {type: str, optional: true}
+    s16bq07a: {type: float, optional: true}
+    s16bq07b: {type: int, optional: true}
+    s16bq08: {type: int, optional: true}
+    s16bq09a: {type: float, optional: true}
+    s16bq09b: {type: int, optional: true}
+    s16bq09c: {type: int, optional: true}
+    Used: {type: bool, optional: true}
+    Input_native_unlisted: {type: bool, optional: true}
+    Used_unlisted: {type: bool, optional: true}
+    u_unlisted: {type: bool, optional: true}
+    Received_as_gift_unlisted: {type: bool, optional: true}
+    Unit_received_as_gift_unlisted: {type: bool, optional: true}
+    Purchased_unlisted: {type: bool, optional: true}
+    Unit_purchased_unlisted: {type: bool, optional: true}
     materialize: make
 
   plot_labor:
