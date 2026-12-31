@@ -152,4 +152,16 @@ Accepted limits:
 food and sale fits read no `plot_inputs`. `seed_kg` and `nitrogen_kg` price
 nothing and still count these rows by the served label.
 
-@MEASURE@
+Measured cold in private roots, base `cddb672b1` (#2837) against its merge
+`3c003ff13`:
+
+| What | Result |
+|---|---|
+| `plot_inputs`, every other cell: Country (each round, both, either order), Feature, Wave | equal |
+| Cold, fresh-process warm, 2018-19 alone on an empty cache | equal, flag always `boolean` |
+| Explicit empty rules, 2021-22, with crop sales | 42 uses under a lost label lose a value (CFA 1,828,931). 93 other seed uses are repriced (CFA 1,856,000 to 1,798,000). The round goes from CFA 1,118,553,075 to 1,116,666,144 |
+| The same, 2018-19, and all recorded expenditure | unchanged |
+| The same on the Country grain | 21,338 uses kept, 0 before |
+| A Metrology fit on the 2021-22 purchases | made without the lost labels it serves the round and a slice; made with them (22 households) it is refused |
+| `crop_expenditures` of Burkina Faso, Mali and Niger, both views | identical |
+| Hashes | 23 of 640 country and 46 of 2,767 wave hashes move, all Côte d'Ivoire. No build fingerprint moves |

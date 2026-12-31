@@ -105,5 +105,5 @@ def test_what_the_exclusion_moves(round_, geo):
     assert set(after.index.get_level_values('input')[changed]) == {'Seed'}
     assert before.Value[lost].notna().any() and after.Value[lost].isna().all()
     others = changed & ~lost
-    print(f'lost: {before.Value[lost].notna().sum()} uses, {before.Value[lost].sum()}; others: {others.sum()}, '
-          f'{before.Value[others].sum()} to {after.Value[others].sum()}')
+    assert (before.Value[lost].notna().sum(), round(before.Value[lost].sum())) == (42, 1828931)
+    assert (others.sum(), before.Value[others].sum(), after.Value[others].sum()) == (93, 1856000, 1798000)
