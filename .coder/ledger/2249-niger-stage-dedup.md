@@ -128,3 +128,41 @@ The previous owner verified implementation `3c2c41331` against `a09e8c22f`.
   stamps. Wave and stamp changes are confined to 2014–15. The wave
   hash includes every Python file in that wave's `_/`. These are
   fingerprint comparisons, with no corpus-wide extrapolation.
+
+### Phase 3 — revision 2
+
+Implementation `a14289b10` on `fbc265d46`. The verification here uses
+invented passages and repository metadata only. The held results above
+belong to the earlier verification. Recheck the release on the new head
+before merging.
+
+- OK (§§1–3, §5). Reproduced the #679 static failure on the original
+  candidate. The original candidate passed a three-column frame to
+  `niger.i`, but the projection did not satisfy the existing script
+  check. `_parcels` again spells out all three values and labels. The
+  existing check passes unchanged. Invented PP and PH orders distinguish
+  neighbours differing in one component, including all three extensions.
+  Dropping any one of the three columns on either passage is refused.
+- OK (§§3–4, §6). The earlier “sibling lines answer No” description
+  was too strong. The #2718 counts establish that some positive 2A.43 lines
+  have no positive sibling. Independent review found both blank and No
+  sibling gates. The note now distinguishes that observation from the
+  unresolved allocation. No harvest rule changed.
+- OK (§§2–5). A separate scalar comparison using 1,440 invented first-visit
+  reports and 4,945 shuffled second-visit orders reproduced the 4,314
+  served keys, both measures (absolute tolerance 1e-10), missingness and
+  the exact sets of origin tokens. This included ties, pay-only reports,
+  mixed gates, sentinels and deliberately varied household components.
+- OK (§§2, 4–5). `private_section2a_check` combines the #2817 guard with
+  synchronous Python stream redirection. The two module fixtures and
+  twelve comparisons failed safely on invented reader errors or a key
+  mismatch. Both stream markers leaked before redirection. Afterwards,
+  ordinary and long tracebacks with locals and JUnit logging contained
+  no markers. This covers synchronous Python output, warnings and logs.
+  It makes no claim about writes to raw file descriptors or child processes.
+  Removed sample keys and answers from #2142's failure messages.
+- OK (§§2, 4–5). The focused offline suite passed 61 checks, including
+  #679, #1288, #1966, #2013, #2142, #2249, #2256 and #2817 controls.
+  The strict API audit passed. Against `fbc265d46`, 33 of 33 Niger
+  Country hashes, 33 of 132 wave hashes and 7 of 29 script stamps move.
+  All affected waves and stamps are 2014–15. No cache files were cleared.
