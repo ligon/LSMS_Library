@@ -472,6 +472,25 @@ establish a collision. Four modules have a blank key. Only the row in
 village questionnaire for linkage. Reproduce the counts with
 =lsms_library._india_village_identity_audit.audit()=.
 
+* Educational attainment is in =individual_education= only (GH #2845, 2026-12-31)
+
+Ruling (@ligon, 2026-12-31, #2845): =Educational Attainment= lives in
+=individual_education= only. Until then =household_roster= also served
+=v01a05= of =SECT01A.DTA=, as the raw eight-character Stata label, and
+=individual_education= served the same variable through
+=harmonize_education=. The roster column is removed.
+
+Measured on =SECT01A.DTA= before the removal: 14,493 people in each
+table, the same =(t, i, pid)= keys, no blank attainment in either, and
+every roster label equal to the =individual_education= value after the
+mapping (0 disagreements). Nobody and no mapped value is lost.
+
+The mapping takes 11 source labels to 10 levels: =Prof. de= (95 people)
+and =BA/BSc= (245) both become =Bachelor=. The roster's raw label kept
+them apart; =individual_education= does not. Whether a professional
+degree should stay distinguishable is an open question on #2845, and
+=v01a05= is still in the file for anyone who needs it.
+
 * District text in the 1997-98 village list (GH #2601)
 
 The 25 district codes in =PSULIST.DTA= have eight-byte value-label slots.
