@@ -1,4 +1,4 @@
-"""Read-only empirical wave-boundary audit and validated Site C ``sampling.yml``
+"""Read-only empirical wave-boundary audit and PROPOSED Site C ``sampling.yml``
 ``panel:`` / ``cluster_id_measurement:`` records for Iraq, Albania, and
 Timor-Leste (GH #1247).
 
@@ -15,24 +15,34 @@ Three capabilities are provided:
    ``2004 -> 2005``, ``2005 -> 2008``, ``2008 -> 2012``), plus a check of the
    undeclared ``Albania/1996`` Documentation-only directory and Albania's
    ``2002 -> 2003 -> 2004`` raw panel linkage.
-2. **Validated ``panel:`` + ``cluster_id_measurement:`` records** for all seven
-   boundaries, verified in memory against each country's shipped
+2. **Proposed ``panel:`` + ``cluster_id_measurement:`` records** for six of the
+   seven boundaries, checked in memory against each country's shipped
    ``_/sampling.yml`` through :class:`lsms_library.sampling.SamplingRecord`,
-   the canonical-integer YAML loader ``_SamplingLoader``, and
-   :class:`lsms_library.sampling.ClusterIdentityWarning` emission / first-line
-   formatting.
+   ``_SamplingLoader`` and :class:`lsms_library.sampling.ClusterIdentityWarning`.
+   Passing the loader shows that a record is well formed, not that its design
+   claim is true.  Nothing here is installed.
 3. **GH #1247 Item-2 candidate screen** (``screen_undeclared_cluster_collisions``)
    that scans consecutive boundaries lacking ``panel.cluster_id_continuity``
-   for overlapping ``v`` with contradicting comparable geographic attributes
-   while honoring ``sampling.yml`` ``geography.cluster_features.Region``
-   ``comparability`` tags so coding/spelling shifts (``changed`` / ``unknown``)
-   do not produce false positives.
+   for overlapping ``v`` whose comparable geographic attributes contradict,
+   leaving out ``Region`` where ``sampling.yml`` tags its ``comparability``
+   ``changed`` / ``unknown``.  A candidate is a boundary to read about, not a
+   finding; the screen's error rate has not been measured.
+
+**Albania 2005 -> 2008 has no proposed record.**  ``Albania/_/CONTENTS.org``
+says of the 2008 design "*This is a documented gap, not an unsearched cell.*"
+and "The design remains =not-stated="; ``sampling.yml`` says of that wave "Do
+not fill this by adjacency from 2005 or 2012."  The overlap counts for that
+boundary are measurements and are reported; they do not say whether 2008 was a
+new draw.  It stays unresolved.
+
+"Unrelated clusters" in the notes is ``lsms_library/sampling.py``'s phrase for
+``redefined``: ids taken from separate lists.  Whether two draws happened to
+select the same place is not tested.
 """
 from __future__ import annotations
 
 import copy
 from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 from typing import Any, Mapping
 from unittest.mock import patch
@@ -127,7 +137,7 @@ PROPOSED_BOUNDARY_PANELS: dict[str, dict[str, dict[str, Any]]] = {
                 "10*suco+{1,2,3}) vs 2007-08 TLSLS-2 (`cluster`, 300 "
                 "contiguous serials 201-500 across 269 distinct EAs). On the "
                 "90 overlapping `v`, `cluster_features.Rural` disagrees on 43 "
-                "(47.8%, matching the 45.3 chance expectation); `Region` "
+                "(47.8%; about 45 expected by chance); `Region` "
                 "differs on all 90 because its coding also changes from "
                 "unkeyed 2001 letter codes (C/E/W) to 2007-08 numbered "
                 "district groups (R1-R5, `comparability: unknown`), with no "
@@ -194,10 +204,11 @@ PROPOSED_BOUNDARY_PANELS: dict[str, dict[str, dict[str, Any]]] = {
                 "The 46 weighted 2003 households with `v=<NA>` carry "
                 "administrative sentinel `B0_Q01=999` (45 moved to a new "
                 "address in Albania, 1 address unknown). `cluster_features."
-                "Region` differs on 437 of 449 PSUs strictly because 2002 "
+                "Region` differs on 437 of 449 PSUs, which says nothing "
+                "about the clusters because its coding changed: 2002 "
                 "serves 36 numeric district codes while 2003 serves 16 "
-                "numeric stratum codes (`comparability: changed`, GH #2610), "
-                "not because clusters changed; `Rural` is absent in 2003."
+                "numeric stratum codes (`comparability: changed`, GH #2610); "
+                "`Rural` is absent in 2003."
             ),
             "source_type": "derived-from-data",
             "confidence": "high",
@@ -234,8 +245,8 @@ PROPOSED_BOUNDARY_PANELS: dict[str, dict[str, dict[str, Any]]] = {
                 "weighted households without a cover row in `w3_hh_basic.dta`. "
                 "`v` denotes the original 2002 design PSU even for movers "
                 "(21 cover rows report a different current district). "
-                "`cluster_features.Region` differs on all 448 PSUs strictly "
-                "because 2003 serves 16 stratum codes while 2004 serves 36 "
+                "`cluster_features.Region` differs on all 448 PSUs, but "
+                "its coding changed: 2003 serves 16 stratum codes while 2004 serves 36 "
                 "district names (`comparability: changed`, GH #2610); `Rural` "
                 "is absent in both waves."
             ),
@@ -301,60 +312,6 @@ PROPOSED_BOUNDARY_PANELS: dict[str, dict[str, dict[str, Any]]] = {
                 ),
             },
         },
-        "2008": {
-            "household_continuity": "independent",
-            "cluster_id_continuity": "redefined",
-            "cluster_id_note": (
-                "Both 2005 (480 PSUs, 1-480) and 2008 (450 PSUs, 1-450; no "
-                "`cluster_features` table) number PSUs sequentially from 1 in "
-                "geographic order (Tirana Urban at 376-480 in 2005 and "
-                "376-450 in 2008), so all 450 integers 1-450 overlap and name "
-                "unrelated clusters: on `sample()`'s cluster-constant fields, "
-                "74 of 450 overlapping `v` flip `Rural` and 22 of 450 flip "
-                "the 4-stratum `strata` label (all 74 and 22 within PSUs "
-                "1-375). Do NOT measure this boundary by shared `i`: both "
-                "waves format `i` as `psu-hh`, producing 3,022 colliding `i` "
-                "strings that all 'keep' `v` by construction yet contradict "
-                "`Rural` on 493 rows and `strata` on 145 rows -- an "
-                "unnamespaced composite-key collision across independent "
-                "draws, not linked households. The 2008 DDI carries no "
-                "sampling text (`design_tag: not-stated`), and `poverty.sav` "
-                "/ `Weight_retro_2008.sav` carry no 2005 panel pointer. "
-                "`redefined`, not `unobservable`: the serial keyspaces "
-                "overlap on 450 integers naming unrelated clusters."
-            ),
-            "source_type": "derived-from-data",
-            "confidence": "high",
-            "source_file": None,
-            "locator": (
-                'Country("Albania").sample(); 2005/Data/identification_cl.dta '
-                "and 2008/Data/poverty.sav; Albania/_/CONTENTS.org (\"2008 -- "
-                'NO STATEMENT FOUND" and "Sample labels in the two SPSS '
-                'waves (GH #1577)")'
-            ),
-            "cluster_id_measurement": {
-                "linked_households": 0,
-                "not_applicable": ["clusters_renumbered"],
-                "note": (
-                    "No household links 2005 to 2008: `2008/Data/poverty.sav` "
-                    "and `Weight_retro_2008.sav` carry no 2005 household "
-                    "pointer, and `Country('Albania').panel_ids` is absent. "
-                    "The 3,022 shared `i` strings in `sample()` are an "
-                    "unnamespaced `psu-hh` composite-key collision across two "
-                    "independent draws (493 contradict `Rural` and 145 "
-                    "contradict `strata`), mirroring Burkina Faso's pre-prefix "
-                    "key collisions. The 450 overlapping `v` serials name "
-                    "unrelated clusters (74 Rural and 22 stratum flips), so "
-                    "`clusters_renumbered` does not apply."
-                ),
-                "source_type": "derived-from-data",
-                "confidence": "high",
-                "locator": (
-                    'Country("Albania").sample(); 2008/Data/poverty.sav and '
-                    "Weight_retro_2008.sav; Albania/_/CONTENTS.org"
-                ),
-            },
-        },
         "2012": {
             "household_continuity": "independent",
             "cluster_id_continuity": "redefined",
@@ -407,10 +364,9 @@ PROPOSED_BOUNDARY_PANELS: dict[str, dict[str, dict[str, Any]]] = {
 
 
 # ---------------------------------------------------------------------------
-# Cached single-load helpers (respect performance rule: load once per country)
+# Loader.  Not memoized: a caller that needs a country twice passes the frames.
 # ---------------------------------------------------------------------------
 
-@lru_cache(maxsize=8)
 def _load_country_tables(
     country: str,
 ) -> tuple[tuple[str, ...], pd.DataFrame, pd.DataFrame, bool]:
@@ -429,6 +385,8 @@ def _load_country_tables(
 
 def _normalize_frame(df: pd.DataFrame) -> pd.DataFrame:
     """Return a shallow copy with index levels exposed as columns and string ``t``."""
+    if df.columns.duplicated().any():
+        raise ValueError("duplicate columns")
     out = df.reset_index() if any(n is not None for n in df.index.names) else df.copy()
     if "t" in out.columns:
         out["t"] = out["t"].astype(str)
@@ -550,10 +508,10 @@ def audit_wave_boundary(
 
     # Household key overlap (note: may reflect composite-key collisions, e.g. Albania 2005->2008)
     cols_keep = [c for c in ("i", "v", "Rural", "strata") if c in s1.columns]
-    s1_i = s1[cols_keep].copy()
+    s1_i = s1.loc[s1["i"].notna(), cols_keep].copy()
     s1_i["i"] = s1_i["i"].astype(str)
     cols_keep2 = [c for c in ("i", "v", "Rural", "strata") if c in s2.columns]
-    s2_i = s2[cols_keep2].copy()
+    s2_i = s2.loc[s2["i"].notna(), cols_keep2].copy()
     s2_i["i"] = s2_i["i"].astype(str)
     m_i = s1_i.merge(s2_i, on="i", suffixes=("_1", "_2"))
 
@@ -573,8 +531,10 @@ def audit_wave_boundary(
         n_i_strata_dis = int((bs["strata_1"].astype(str) != bs["strata_2"].astype(str)).sum())
 
     # cluster_features comparison on overlapping v
-    cf1 = cf.loc[cf["t"] == str(from_wave)].copy()
-    cf2 = cf.loc[cf["t"] == str(to_wave)].copy()
+    cf1 = cf.loc[(cf["t"] == str(from_wave)) & cf["v"].notna()].copy()
+    cf2 = cf.loc[(cf["t"] == str(to_wave)) & cf["v"].notna()].copy()
+    if cf1["v"].astype(str).duplicated().any() or cf2["v"].astype(str).duplicated().any():
+        raise ValueError("cluster_features is not unique on (t, v)")
     if not cf1.empty:
         cf1["v"] = cf1["v"].astype(str)
         cf1 = cf1.set_index("v")
@@ -757,14 +717,37 @@ def _count_strict_renumbered_clusters(v_prev: pd.Series, v_curr: pd.Series) -> i
     return int(len(one_to_one))
 
 
-@lru_cache(maxsize=1)
-def audit_albania_panel_linkage() -> dict[str, Any]:
+def compare_link_pairs(
+    a: pd.DataFrame, b: pd.DataFrame, cols: tuple[str, str] = ("prev", "curr"),
+) -> dict[str, int]:
+    """Compare two sets of ``(earlier id, later id)`` links pair by pair.
+
+    Two linkages with the same number of pairs can still link different
+    households; only the set differences show whether they agree.
+    """
+    pa = set(a[list(cols)].astype(str).itertuples(index=False, name=None))
+    pb = set(b[list(cols)].astype(str).itertuples(index=False, name=None))
+    return {
+        "pairs_a": len(pa),
+        "pairs_b": len(pb),
+        "pairs_shared": len(pa & pb),
+        "pairs_only_a": len(pa - pb),
+        "pairs_only_b": len(pb - pa),
+    }
+
+
+def audit_albania_panel_linkage(
+    sample_df: pd.DataFrame | None = None,
+    has_panel_ids: bool | None = None,
+) -> dict[str, Any]:
     """Audit Albania's 2002->2003->2004 panel linkage and 2004->2005 2002-anchor check.
 
-    Uses sanctioned ``get_dataframe`` reads on the L1-cached cover/weight files
-    plus the cached ``Country('Albania').sample()`` frame.
+    Uses sanctioned ``get_dataframe`` reads of the cover/weight files.  Pass
+    what :func:`_load_country_tables` returned to avoid a second read.
     """
-    _, s, _, has_panel_ids = _load_country_tables("Albania")
+    if sample_df is None or has_panel_ids is None:
+        _, sample_df, _, has_panel_ids = _load_country_tables("Albania")
+    s = _normalize_frame(sample_df)
     alb_root = Path(countries_root()) / "Albania"
 
     s02 = s.loc[s["t"] == "2002"].copy()
@@ -836,12 +819,20 @@ def audit_albania_panel_linkage() -> dict[str, Any]:
         s02[["i", "v"]], left_on="key02", right_on="i", suffixes=("_04", "_02")
     )
 
-    # 2004 -> 2005 via 2002 PSU anchor (since 2004 lacks Rural & strata)
-    c02 = s02.dropna(subset=["v"]).drop_duplicates("v").set_index("v")
-    c05 = s05.dropna(subset=["v"]).drop_duplicates("v").set_index("v")
-    v04_sorted = sorted(v04, key=int)
-    anchor_rural_dis = int((c02.loc[v04_sorted, "Rural"] != c05.loc[v04_sorted, "Rural"]).sum())
-    anchor_strata_dis = int((c02.loc[v04_sorted, "strata"] != c05.loc[v04_sorted, "strata"]).sum())
+    link_sets = compare_link_pairs(
+        c_both_v.rename(columns={"i_03": "prev", "i_04": "curr"}),
+        p_both_v.rename(columns={"bhid_str": "prev", "chid_str": "curr"}),
+    )
+
+    # 2004 -> 2005 via 2002 PSU anchor (2004 lacks Rural & strata), over PSUs
+    # whose households all agree on the attribute in both 2002 and 2005
+    anchor: dict[str, int] = {}
+    for col in ("Rural", "strata"):
+        a02, _ = _cluster_constant_map(s02, col)
+        a05, _ = _cluster_constant_map(s05, col)
+        both = sorted(v04 & set(a02) & set(a05))
+        anchor[f"{col.lower()}_compared"] = len(both)
+        anchor[f"{col.lower()}_disagree"] = sum(a02[k] != a05[k] for k in both)
 
     return {
         "country_has_panel_ids": has_panel_ids,
@@ -881,6 +872,7 @@ def audit_albania_panel_linkage() -> dict[str, Any]:
             "pid_clusters_renumbered": _count_strict_renumbered_clusters(
                 p_both_v["v_03"], p_both_v["v_04"]
             ),
+            "cover_vs_pid_pairs": link_sets,
             "pid_v03_notna_v04_na": int((pid_pairs["v_03"].notna() & pid_pairs["v_04"].isna()).sum()),
             "pid_v03_na_v04_notna": int((pid_pairs["v_03"].isna() & pid_pairs["v_04"].notna()).sum()),
             "pid_both_v_na": int((pid_pairs["v_03"].isna() & pid_pairs["v_04"].isna()).sum()),
@@ -894,9 +886,8 @@ def audit_albania_panel_linkage() -> dict[str, Any]:
             ),
         },
         "anchor_2004_2005_via_2002": {
-            "overlapping_v": len(v04_sorted),
-            "rural_disagree": anchor_rural_dis,
-            "strata_disagree": anchor_strata_dis,
+            "overlapping_v": len(v04 & set(s05["v"].dropna().astype(str))),
+            **anchor,
         },
     }
 
@@ -923,7 +914,10 @@ def load_merged_sampling_records(
     else:
         data = copy.deepcopy(dict(base_config))
 
-    sampling_map = copy.deepcopy(data.get("Sampling") or {})
+    raw_map = data.get("Sampling") or {}
+    sampling_map = {str(k): copy.deepcopy(v) for k, v in raw_map.items()}
+    if len(sampling_map) != len(raw_map):
+        raise ValueError(f"{country}: two wave keys are the same once read as text")
     panels = (
         PROPOSED_BOUNDARY_PANELS.get(country, {})
         if proposed_panels is None
@@ -1048,7 +1042,7 @@ def screen_undeclared_cluster_collisions(
         comparability == "same-definition"``. When ``comparability`` is
         ``"changed"``, ``"unknown"``, or unrecorded, raw ``Region`` differences
         are suppressed (``region_suppressed_by_comparability=True``) so
-        coding/spelling shifts never cause false positives.
+        a recorded coding shift is not read as a contradiction.
       * Comparable binary ``Rural`` (from ``cluster_features.Rural`` when
         available on both sides, else cluster-constant ``sample.Rural``) and
         shared-vocabulary ``sample.strata`` are evaluated against
@@ -1099,8 +1093,13 @@ def screen_undeclared_cluster_collisions(
         reg_suppressed = (m.cf_region_both > 0) and (reg_comp != "same-definition")
 
         strata_usable = m.sample_strata_shared_vocab and (m.sample_strata_ov > 0)
-        i_collision = (m.n_i_overlap > 0) and (
-            m.n_i_overlap_rural_disagree > 0 or m.n_i_overlap_strata_disagree > 0
+        # A few contradictions among shared `i` can be movers or miscodes, so the
+        # same thresholds apply; strata count only on a shared vocabulary.
+        i_dis = [m.n_i_overlap_rural_disagree]
+        if m.sample_strata_shared_vocab:
+            i_dis.append(m.n_i_overlap_strata_disagree)
+        i_collision = m.n_i_overlap > 0 and any(
+            d >= min_disagree_count and d / m.n_i_overlap >= min_disagree_share for d in i_dis
         )
 
         reasons: list[str] = []
