@@ -307,6 +307,27 @@ def _load_no_kg_cells(root: Path | None = None) -> tuple[tuple[str, str], ...]:
     return tuple(cells)
 
 
+def _load_unit_kg(root: Path | None = None) -> dict[str, float]:
+    """Read GhanaLSS's declared unit weights (``u_kg``) without instantiating Country.
+
+    ``nutrition.py`` hands ``Country._unit_kg_factors()`` to the kilogram
+    ladder (GH #2793: a ``Gallon`` is a stated volume), so this replica must
+    too.  GhanaLSS has no ``u`` table of its own, so the canonical name is the
+    only key ``_unit_kg_factors`` would add.
+    """
+    base = Path(root) if root is not None else countries_root()
+    org = base / "GhanaLSS" / "_" / "categorical_mapping.org"
+    if not org.exists() or not re.search(
+        r"^#\+name:\s*u_kg\s*$", org.read_text(encoding="utf-8"), flags=re.M
+    ):
+        return {}
+    table = df_from_orgfile(str(org), name="u_kg")
+    return {
+        str(unit).strip().lower(): float(kg)
+        for unit, kg in zip(table["Unit"], table["Kg"])
+    }
+
+
 def _load_nutrition_tables(
     root: Path | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, str]]:
@@ -1102,6 +1123,7 @@ def compute_nutrition_from_acquired(
     by_wave: pd.DataFrame,
     by_label: Mapping[str, str],
     no_kg: Sequence[tuple[str, str]] | None = None,
+    unit_kg: Mapping[str, float] | None = None,
 ) -> tuple[pd.DataFrame, pd.Series]:
     """Reproduce ``GhanaLSS/_/nutrition.py`` in memory on a ``food_acquired`` frame."""
     u = fa.index.get_level_values("u").astype(str).str.strip().str.lower()
@@ -1119,7 +1141,9 @@ def compute_nutrition_from_acquired(
         )
         return empty_n, empty_q
 
-    q = food_quantities_from_acquired(fa_phys, units="kgs", no_kg=no_kg)
+    q = food_quantities_from_acquired(
+        fa_phys, units="kgs", no_kg=no_kg, unit_kg=unit_kg
+    )
     kg = q.index.get_level_values("u").astype(str).str.lower() == "kg"
     q = q[kg]
     q_ser = q["Quantity"] if isinstance(q, pd.DataFrame) else q
@@ -1264,6 +1288,7 @@ def _evaluate_downstream(
     fa: pd.DataFrame,
     *,
     no_kg: Sequence[tuple[str, str]] | None = None,
+    unit_kg: Mapping[str, float] | None = None,
     fct: pd.DataFrame | None = None,
     by_wave: pd.DataFrame | None = None,
     by_label: Mapping[str, str] | None = None,
@@ -1271,7 +1296,7 @@ def _evaluate_downstream(
     """Compute all downstream metrics for a single ``food_acquired`` frame once."""
     fe_pur = food_expenditures_from_acquired(fa, basis="purchased")
     fe_tot = food_expenditures_from_acquired(fa, basis="total")
-    fq = food_quantities_from_acquired(fa, units="kgs", no_kg=no_kg)
+    fq = food_quantities_from_acquired(fa, units="kgs", no_kg=no_kg, unit_kg=unit_kg)
     out: dict[str, Any] = {
         "food_acquired": _fa_metrics(fa),
         "food_expenditures_purchased": _fe_metrics(fe_pur),
@@ -1282,7 +1307,8 @@ def _evaluate_downstream(
     }
     if fct is not None and by_wave is not None and by_label is not None:
         nut, qn = compute_nutrition_from_acquired(
-            fa, fct=fct, by_wave=by_wave, by_label=by_label, no_kg=no_kg
+            fa, fct=fct, by_wave=by_wave, by_label=by_label, no_kg=no_kg,
+            unit_kg=unit_kg,
         )
         out["nutrition_metrics"] = _nut_metrics(nut, qn)
         out["nutrition_frame"] = nut
@@ -1340,19 +1366,22 @@ def compare_downstream_counterfactual(
     fa_after: pd.DataFrame,
     *,
     no_kg: Sequence[tuple[str, str]] | None = None,
+    unit_kg: Mapping[str, float] | None = None,
     fct: pd.DataFrame | None = None,
     by_wave: pd.DataFrame | None = None,
     by_label: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Evaluate before vs after counterfactual impact across all downstream food tables."""
     ev_before = _evaluate_downstream(
-        fa_before, no_kg=no_kg, fct=fct, by_wave=by_wave, by_label=by_label
+        fa_before, no_kg=no_kg, unit_kg=unit_kg, fct=fct, by_wave=by_wave,
+            by_label=by_label
     )
     if fa_before is fa_after or fa_before.equals(fa_after):
         ev_after = ev_before
     else:
         ev_after = _evaluate_downstream(
-            fa_after, no_kg=no_kg, fct=fct, by_wave=by_wave, by_label=by_label
+            fa_after, no_kg=no_kg, unit_kg=unit_kg, fct=fct, by_wave=by_wave,
+            by_label=by_label
         )
     return _compare_evaluated_downstream(ev_before, ev_after)
 
@@ -1546,6 +1575,7 @@ def audit_ghanalss_8h_blank_screeners_held(
         parity_checks[w] = _verify_simulation_matches_served(current_sim, served_fa, w)
 
     no_kg = _load_no_kg_cells(root=base)
+    unit_kg = _load_unit_kg(root=base)
     fct, by_wave, by_label = _load_nutrition_tables(root=base)
 
     # Purchased slice stays identical across screener counterfactuals.
@@ -1568,13 +1598,15 @@ def audit_ghanalss_8h_blank_screeners_held(
     fa_aligned = _assemble(modes_all_ne_no)
 
     ev_current = _evaluate_downstream(
-        fa_current, no_kg=no_kg, fct=fct, by_wave=by_wave, by_label=by_label
+        fa_current, no_kg=no_kg, unit_kg=unit_kg, fct=fct, by_wave=by_wave,
+            by_label=by_label
     )
     ev_aligned = (
         ev_current
         if fa_aligned.equals(fa_current)
         else _evaluate_downstream(
-            fa_aligned, no_kg=no_kg, fct=fct, by_wave=by_wave, by_label=by_label
+            fa_aligned, no_kg=no_kg, unit_kg=unit_kg, fct=fct, by_wave=by_wave,
+            by_label=by_label
         )
     )
     cf_pre_glss7 = _compare_evaluated_downstream(ev_current, ev_aligned)
@@ -1589,7 +1621,8 @@ def audit_ghanalss_8h_blank_screeners_held(
             ev_current
             if fa_glss7_eq_yes.equals(fa_current)
             else _evaluate_downstream(
-                fa_glss7_eq_yes, no_kg=no_kg, fct=fct, by_wave=by_wave, by_label=by_label
+                fa_glss7_eq_yes, no_kg=no_kg, unit_kg=unit_kg, fct=fct, by_wave=by_wave,
+            by_label=by_label
             )
         )
         cf_glss7_control = _compare_evaluated_downstream(ev_glss7_eq_yes, ev_current)

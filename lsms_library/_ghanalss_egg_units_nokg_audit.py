@@ -1100,8 +1100,8 @@ def simulate_no_kg_policies(
         if kgf_nutrition_unmasked is None:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
-                kgf_nutrition_unmasked = food_kg_factors(fa_phys, unit_kg=None, no_kg=None)
-        nut_pre_cand = _pre_catch_all_candidate_mask(fa_phys, kgf_nutrition_unmasked, unit_kg=None)
+                kgf_nutrition_unmasked = food_kg_factors(fa_phys, unit_kg=unit_kg, no_kg=None)
+        nut_pre_cand = _pre_catch_all_candidate_mask(fa_phys, kgf_nutrition_unmasked, unit_kg=unit_kg)
         for opt_name in POLICY_ORDER:
             no_kg_spec = specs[opt_name]
             kgf_n = apply_no_kg_declaration(
@@ -1181,7 +1181,7 @@ def _load_ghanalss_inputs() -> tuple[pd.DataFrame, dict[str, float], tuple[tuple
         kgf_unmasked = food_kg_factors(fa, unit_kg=unit_kg, no_kg=None)
         u_low = pd.Series(_index_str(fa, "u")).str.strip().str.lower().to_numpy()
         fa_phys = fa.loc[~np.isin(u_low, list(NON_PHYSICAL_UNITS_NUTRITION))]
-        kgf_nut_unmasked = food_kg_factors(fa_phys, unit_kg=None, no_kg=None)
+        kgf_nut_unmasked = food_kg_factors(fa_phys, unit_kg=unit_kg, no_kg=None)
     return fa, unit_kg, base_no_kg, kgf_unmasked, kgf_nut_unmasked
 
 
