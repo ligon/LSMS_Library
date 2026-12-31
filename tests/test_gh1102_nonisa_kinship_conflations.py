@@ -9,7 +9,7 @@ Two tiers:
      counts, relationship code cards, anonymized demographic/co-residence
      profiles, ``(Generation, Distance, Affinity)`` counterfactual shifts,
      ``household_characteristics`` byte-identity, and the Kosovo GH #1103
-     8-char truncation count across ``Timor-Leste``, ``Cambodia``, ``Guyana``,
+     historical and current comparisons across ``Timor-Leste``, ``Cambodia``, ``Guyana``,
      ``Azerbaijan``, and ``Kosovo``.
 """
 from __future__ import annotations
@@ -73,9 +73,18 @@ class TestKinshipYmlLookupAndCounterfactualsOffline:
         assert kmap["Stepchild"] == (-1, 0, "step")
         assert kmap["Adopted/Foster/Stepchild"] == (-1, 0, None)
         assert kmap["Other Non-Relative Including Boarder"] == (0, 0, "guest")
-        # Kosovo truncated keys currently in kinship.yml:
-        assert kmap["Niece/Ne"] == (-1, 2, "consanguineal")
-        assert kmap["Other Re"] == (0, 0, "unrelated")
+        # #1103 retired the Kosovo-only keys. The prior observations remain
+        # checkable without adding those labels to the live dictionary.
+        retired = {"Wife/Hus", "Sister/B", "Grandfat", "Niece/Ne", "Other Re"}
+        assert retired.isdisjoint(kmap)
+        assert nka._KOSOVO_BEFORE_1103[5] == (
+            "Niece/Ne", (-1, 2, "consanguineal"), (-1, 1, "consanguineal"),
+        )
+        assert nka._KOSOVO_BEFORE_1103[12] == (
+            "Other re", (0, 0, "unrelated"), (None, None, "consanguineal"),
+        )
+        assert kmap["Niece/Nephew"] == (-1, 1, "consanguineal")
+        assert kmap["Other Relative"] == (None, None, "consanguineal")
 
     def test_resolve_kinship_label_matches_expand_kinship_order(self):
         assert nka.resolve_kinship_label("other") == ("Other", (0, 0, "unrelated"))
@@ -95,7 +104,8 @@ class TestKinshipYmlLookupAndCounterfactualsOffline:
         assert nka.resolve_kinship_label(None) == (None, None)
 
         catchalls = nka.find_bare_other_kinship_keys()
-        assert set(catchalls) == {"Other", "Other (Specify)", "Autre", "Other Re"}
+        assert set(catchalls) == {"Other", "Other (Specify)", "Autre"}
+        assert nka.resolve_kinship_label("Other re") == (None, None)
         assert all(v == (0, 0, "unrelated") for v in catchalls.values())
 
     def test_synthetic_counterfactual_simulation_and_profiles(self):
@@ -152,6 +162,63 @@ class TestKinshipYmlLookupAndCounterfactualsOffline:
         assert prof["hh_only_children_lt_15"] == 1
         assert prof["hh_both_child_lt_15_and_adult_ge_18"] == 0
         assert prof["age_diff_vs_head_bands"]["child_gen_lt_minus15"] == 2
+
+
+def test_kosovo_compares_people_before_counting(monkeypatch):
+    # Use unrelated synthetic keys only. Two codes share one Stata label.
+    idx = pd.MultiIndex.from_product(
+        [["2000"], ["syn_hh"], ["syn_ea"], ["first", "second", "third"]],
+        names=["t", "i", "v", "pid"],
+    )
+    raw = pd.DataFrame(
+        {"raw_code": [3, 8, 8], "raw_label": ["Son/Daug"] * 3},
+        index=idx.droplevel(["t", "v"]),
+    )
+    labels = ["Son/Daughter", "Son/Daughter-in-law", "Son/Daughter-in-law"]
+    roster = _expand_kinship(pd.DataFrame({"Relationship": labels}, index=idx))
+    check = nka._kosovo_code_comparison
+
+    clean = check(raw, roster.iloc[::-1])
+    assert not clean["current_mismatch"].any()
+    assert clean.loc[clean["historical_tuple_error"], "n_rows"].sum() == 2
+    assert clean["served_tuple"].tolist() == [
+        (-1, 0, "consanguineal"), (-1, 0, "affinal"),
+    ]
+
+    # A swap preserves all marginal counts. A partial regression affects only
+    # one member of code 8. Label-only and tuple-only errors must both count.
+    swapped = roster.iloc[[1, 0, 2]].set_axis(idx)
+    report = check(raw, swapped)
+    wrong = report.loc[report["current_mismatch"]]
+    assert dict(zip(wrong["raw_code"], wrong["n_rows"])) == {3: 1, 8: 1}
+    assert report.loc[report["historical_tuple_error"], "n_rows"].sum() == 2
+    for column, wrong_answer in (("Relationship", "Son/Daug"), ("Affinity", pd.NA)):
+        partial = roster.copy()
+        partial.loc[idx[-1], column] = wrong_answer
+        report = check(raw, partial)
+        assert report.loc[report["current_mismatch"], "n_rows"].sum() == 1
+
+    with pytest.raises(ValueError, match="complete and unique"):
+        check(raw, swapped.iloc[[0, 0, 2]])
+    with pytest.raises(ValueError, match="complete and unique"):
+        check(raw.iloc[[0, 0, 2]], roster)
+    with pytest.raises(ValueError, match="different people"):
+        check(raw, roster.iloc[:-1])
+    with pytest.raises(ValueError, match="different people"):
+        check(raw.iloc[:-1], roster)
+    with pytest.raises(ValueError, match="different source label"):
+        check(raw.assign(raw_label="Other"), roster)
+    with pytest.raises(ValueError, match="lacks pre-#1103 observations"):
+        check(raw.assign(raw_code=13), roster)
+
+    # A later dictionary edit can move today's target without rewriting
+    # what the historical audit measured against its full-label dictionary.
+    changed = dict(_load_kinship_map())
+    changed["Son/Daughter-In-Law"] = (-1, 0, "consanguineal")
+    monkeypatch.setattr(nka, "_load_kinship_map", lambda: changed)
+    report = check(raw, roster)
+    assert report.loc[report["historical_tuple_error"], "n_rows"].sum() == 2
+    assert report.loc[report["current_mismatch"], "n_rows"].sum() == 2
 
 
 class TestCorpusWideBareOtherStaticCensus:
@@ -457,8 +524,41 @@ class TestGH1102NonISAHeldDataAudit:
         assert int(trunc.loc[14, "n_rows"]) == 1    # Tenant
         assert int(trunc.loc[15, "n_rows"]) == 12   # Other
         assert 13 not in trunc.index                # Servant (0 observed)
-        assert ks["gh1103_n_rows_corrupted"] == 971 + 22 + 187 + 455 + 71
-        assert ks["gh1103_n_rows_corrupted"] == 1706
+        assert trunc.index.is_unique
+        assert int(trunc["n_rows"].sum()) == ks["n_rows_total"]
+        assert set(trunc.index) == set(range(1, 16)) - {13}
+        assert ks["explicit_servant_in_card_observed"] == 0
+        assert ks["explicit_tenant_observed"] == 1
+
+        historical = trunc.loc[trunc["historical_tuple_error"]]
+        assert historical["historical_tuple"].to_dict() == {
+            5: (-1, 2, "consanguineal"),
+            8: (-1, 0, "consanguineal"),
+            9: (0, 1, "consanguineal"),
+            11: (1, 0, "consanguineal"),
+            12: (0, 0, "unrelated"),
+        }
+        assert ks["gh1103_n_rows_historically_corrupted"] == 971 + 22 + 187 + 455 + 71
+        assert ks["gh1103_n_rows_historically_corrupted"] == 1706
+        assert ks["gh1103_n_rows_current_mismatches"] == 0
+        assert not trunc["current_mismatch"].any()
+        assert trunc["served_label"].equals(trunc["intended_label"])
+        assert trunc["served_tuple"].equals(trunc["intended_tuple"])
+        assert trunc["historical_intended_tuple"].equals(trunc["intended_tuple"])
+        assert trunc.loc[[5, 8, 9, 11, 12, 15], "served_tuple"].to_dict() == {
+            5: (-1, 1, "consanguineal"),
+            8: (-1, 0, "affinal"),
+            9: (0, 1, "affinal"),
+            11: (1, 0, "affinal"),
+            12: (None, None, "consanguineal"),
+            15: (0, 0, "unrelated"),
+        }
+        assert trunc.loc[12, "served_label"] == "Other relative"
+        assert ks["profiles"]["other_relative_code12"]["n_rows"] == 71
+        assert trunc.loc[15, "served_label"] == "Other"
+        assert ks["profiles"]["tenant"]["n_rows"] == 1
+        assert set(trunc.columns).isdisjoint({"t", "v", "i", "pid"})
+        assert isinstance(nka.load_held_raw_relationship("Kosovo", "2000").index, pd.RangeIndex)
 
         prof = ks["profiles"]["other"]
         assert prof["n_rows"] == 12

@@ -17,8 +17,9 @@ Scope:
        - ``Azerbaijan`` (``1995``): bare ``Other`` alongside ``Other relative``,
          ``Not related``, and ``Lodger``.
        - ``Kosovo`` (``2000``): bare ``Other`` alongside ``Other relative``,
-         ``Servant``, and ``Tenant``, plus verification of the GH #1103 8-char
-         Stata label-truncation bug in ``POP.dta``.
+         ``Servant``, and ``Tenant``, plus a per-person check of the integer
+         decode in GH #1103 and a separate historical count of errors caused
+         by eight-byte labels in ``POP.dta``.
   2. Static corpus-wide bare-``Other`` resolution census across every configured
      country in ``lsms_library.countries()`` (and every unconfigured country
      directory under ``countries_root()``), plus exact cache-hash blast-radius
@@ -42,7 +43,7 @@ from lsms_library.country import (
     _expand_kinship,
     _load_kinship_map,
 )
-from lsms_library.local_tools import countries_root, get_dataframe
+from lsms_library.local_tools import countries_root, format_id, get_dataframe
 from lsms_library.transformations import roster_to_characteristics
 
 
@@ -138,6 +139,27 @@ KOSOVO_2000_CODE_CARD: dict[int, str] = {
     15: "Other",
 }
 
+# Observations on a46b6e7d9 before #1103 (ledger §4). Each row records the
+# Stata label, the served tuple matched by person and the full-label tuple
+# in *that* revision. Later policy decisions must not rewrite the history.
+# No observation for code 13. Only the audit consumes this evidence.
+_KOSOVO_BEFORE_1103 = {
+    1: ("Head", (0, 0, "consanguineal"), (0, 0, "consanguineal")),
+    2: ("Wife/Hus", (0, 0, "affinal"), (0, 0, "affinal")),
+    3: ("Son/Daug", (-1, 0, "consanguineal"), (-1, 0, "consanguineal")),
+    4: ("Grandchi", (-2, 0, "consanguineal"), (-2, 0, "consanguineal")),
+    5: ("Niece/Ne", (-1, 2, "consanguineal"), (-1, 1, "consanguineal")),
+    6: ("Father/M", (1, 0, "consanguineal"), (1, 0, "consanguineal")),
+    7: ("Sister/B", (0, 1, "consanguineal"), (0, 1, "consanguineal")),
+    8: ("Son/Daug", (-1, 0, "consanguineal"), (-1, 0, "affinal")),
+    9: ("Brother/", (0, 1, "consanguineal"), (0, 1, "affinal")),
+    10: ("Grandfat", (2, 0, "consanguineal"), (2, 0, "consanguineal")),
+    11: ("Father/M", (1, 0, "consanguineal"), (1, 0, "affinal")),
+    12: ("Other re", (0, 0, "unrelated"), (None, None, "consanguineal")),
+    14: ("Tenant", (0, 0, "guest"), (0, 0, "guest")),
+    15: ("Other", (0, 0, "unrelated"), (0, 0, "unrelated")),
+}
+
 #: Exact GH #1102 residual target labels in ``kinship.yml``.
 GH1102_TARGET_KEYS: tuple[str, ...] = (
     "Adopted/Stepchild",
@@ -173,7 +195,7 @@ def find_bare_other_kinship_keys(
 ) -> dict[str, tuple[Any, Any, Any]]:
     """Return ``kinship.yml`` catch-all keys of the bare-``Other`` family."""
     kmap = _load_kinship_map() if kinship_map is None else kinship_map
-    targets = {"other", "other (specify)", "autre", "other re"}
+    targets = {"other", "other (specify)", "autre"}
     return {
         k: tuple(v)
         for k, v in kmap.items()
@@ -912,7 +934,7 @@ def load_held_roster(country_name: str) -> pd.DataFrame:
 
 
 @lru_cache(maxsize=16)
-def load_held_raw_relationship(country_name: str, wave: str) -> pd.DataFrame:
+def _held_relationship_source(country_name: str, wave: str) -> pd.DataFrame:
     """Read raw numeric codes & Stata value labels ONCE via sanctioned ``get_dataframe``."""
     spec = HELD_RAW_SPECS[(country_name, wave)]
     path = Path(countries_root()) / country_name / wave / spec["rel_path"]
@@ -921,6 +943,8 @@ def load_held_raw_relationship(country_name: str, wave: str) -> pd.DataFrame:
         raw_df = get_dataframe(str(path), convert_categoricals=False)
         cat_df = get_dataframe(str(path), convert_categoricals=True)
 
+    if not raw_df.index.equals(cat_df.index):
+        raise ValueError("Relationship code and label reads do not align")
     out = pd.DataFrame(
         {
             "raw_code": raw_df[spec["rel_col"]],
@@ -931,13 +955,24 @@ def load_held_raw_relationship(country_name: str, wave: str) -> pd.DataFrame:
     )
     if spec["marital_col"] is not None:
         out["marital"] = cat_df[spec["marital_col"]].astype("object")
+    if (country_name, wave) == ("Kosovo", "2000"):
+        # Temporary join keys for the person-level check, as in #1103.
+        out.index = pd.MultiIndex.from_arrays(
+            [raw_df["hhid"].map(format_id), raw_df["s1a_q00"].map(format_id)],
+            names=["i", "pid"],
+        )
     return out
+
+
+def load_held_raw_relationship(country_name: str, wave: str) -> pd.DataFrame:
+    """Return source answers without the temporary Kosovo linkage keys."""
+    return _held_relationship_source(country_name, wave).reset_index(drop=True)
 
 
 def _code_card_table(
     raw_df: pd.DataFrame,
     served_wave_df: pd.DataFrame,
-) -> pd.DataFrame:
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Build exact raw-code vs raw-label counts, plus served tuple counts."""
     raw_vc = (
         raw_df.groupby(["raw_code", "raw_label"], dropna=False)
@@ -1144,36 +1179,63 @@ def audit_azerbaijan() -> dict[str, Any]:
     }
 
 
-def audit_kosovo() -> dict[str, Any]:
-    """Empirical audit of Kosovo 2000 bare ``Other`` (code 15) & GH #1103 truncation."""
-    hr = load_held_roster("Kosovo")
-    raw = load_held_raw_relationship("Kosovo", "2000")
-    raw_card, served_card = _code_card_table(raw, hr)
+def _kosovo_code_comparison(raw: pd.DataFrame, roster: pd.DataFrame) -> pd.DataFrame:
+    """Count historical tuple errors and current label or tuple errors separately.
 
-    # Quantify the GH #1103 8-character Stata label truncation corruption directly on POP.dta.
+    Match people before grouping so a swap between blood and in-law codes
+    cannot hide behind unchanged marginal counts. Never emit person keys.
+    """
+    if not len(roster) or not roster.index.get_level_values("t").isin(["2000"]).all():
+        raise ValueError("Expected the Kosovo 2000 roster")
+    columns = ["Relationship", "Generation", "Distance", "Affinity"]
+    served = roster[columns].droplevel(["t", "v"]).reorder_levels(["i", "pid"])
+    for index in (raw.index, served.index):
+        if not index.is_unique or any(index.get_level_values(k).hasnans for k in ("i", "pid")):
+            raise ValueError("Kosovo person keys must be complete and unique")
+    if len(raw) != len(served) or not raw.index.isin(served.index).all():
+        raise ValueError("Kosovo source and roster cover different people")
+    if not raw["raw_code"].isin(_KOSOVO_BEFORE_1103).all():
+        raise ValueError("Kosovo relationship code lacks pre-#1103 observations")
+
+    joined = raw[["raw_code", "raw_label"]].join(served, validate="one_to_one")
+    counts = joined.groupby(
+        ["raw_code", "raw_label", *columns], dropna=False, observed=True,
+    ).size()
     kmap = _load_kinship_map()
-    trunc_rows: list[dict[str, Any]] = []
-    for code, grp in raw.groupby("raw_code", dropna=False):
-        code_int = int(code)
-        raw_lbl = str(grp["raw_label"].iloc[0])
-        intended_lbl = KOSOVO_2000_CODE_CARD[code_int]
-        _, served_tuple = resolve_kinship_label(raw_lbl, kmap)
-        _, intended_tuple = resolve_kinship_label(intended_lbl, kmap)
-        trunc_rows.append(
-            {
-                "raw_code": code_int,
-                "raw_dta_label": raw_lbl,
-                "intended_label": intended_lbl,
-                "n_rows": int(len(grp)),
-                "served_tuple": served_tuple,
-                "intended_tuple": intended_tuple,
-                "corrupted_by_truncation": served_tuple != intended_tuple,
-            }
-        )
-    trunc_df = pd.DataFrame(trunc_rows).sort_values("raw_code").reset_index(drop=True)
-    n_corrupted_gh1103 = int(
-        trunc_df.loc[trunc_df["corrupted_by_truncation"], "n_rows"].sum()
-    )
+    rows = []
+    for (code, label, relationship, g, d, a), count in counts.items():
+        code = int(code)
+        historical_label, historical_tuple, historical_target = _KOSOVO_BEFORE_1103[code]
+        if pd.isna(label) or label != historical_label:
+            raise ValueError(f"Kosovo relationship code {code} has a different source label")
+        intended_label = KOSOVO_2000_CODE_CARD[code]
+        _, intended_tuple = resolve_kinship_label(intended_label, kmap)
+        if intended_tuple is None:
+            raise ValueError(f"Kosovo relationship code {code} lacks a full kinship entry")
+        served_label = None if pd.isna(relationship) else str(relationship)
+        served_tuple = _tuple_key(g, d, a)
+        rows.append({
+            "raw_code": code,
+            "raw_dta_label": label,
+            "n_rows": int(count),
+            "historical_tuple": historical_tuple,
+            "historical_intended_tuple": historical_target,
+            "intended_label": intended_label,
+            "intended_tuple": intended_tuple,
+            "served_label": served_label,
+            "served_tuple": served_tuple,
+            "historical_tuple_error": historical_tuple != historical_target,
+            "current_mismatch": served_label != intended_label or served_tuple != intended_tuple,
+        })
+    return pd.DataFrame(rows)
+
+
+def audit_kosovo() -> dict[str, Any]:
+    """Audit bare Other (15) separately from Other relative (12) and GH #1103."""
+    hr = load_held_roster("Kosovo")
+    raw = _held_relationship_source("Kosovo", "2000")
+    raw_card, served_card = _code_card_table(raw, hr)
+    trunc_df = _kosovo_code_comparison(raw, hr)
 
     return {
         "country": "Kosovo",
@@ -1184,16 +1246,21 @@ def audit_kosovo() -> dict[str, Any]:
         "served_card": served_card,
         "explicit_other_relative": True,
         "explicit_non_relative": False,
-        "explicit_servant_in_card_observed": 0,
-        "explicit_tenant_observed": 1,
+        "explicit_servant_in_card_observed": int(raw["raw_code"].eq(13).sum()),
+        "explicit_tenant_observed": int(raw["raw_code"].eq(14).sum()),
         "gh1103_truncation_table": trunc_df,
-        "gh1103_n_rows_corrupted": n_corrupted_gh1103,
+        "gh1103_n_rows_historically_corrupted": int(
+            trunc_df.loc[trunc_df["historical_tuple_error"], "n_rows"].sum()
+        ),
+        "gh1103_n_rows_current_mismatches": int(
+            trunc_df.loc[trunc_df["current_mismatch"], "n_rows"].sum()
+        ),
         "profiles": {
             "other": profile_relationship_group(
                 hr, hr["Relationship"].eq("Other").fillna(False)
             ),
-            "other_re_code12": profile_relationship_group(
-                hr, hr["Relationship"].eq("Other re").fillna(False)
+            "other_relative_code12": profile_relationship_group(
+                hr, hr["Relationship"].eq(KOSOVO_2000_CODE_CARD[12]).fillna(False)
             ),
             "tenant": profile_relationship_group(
                 hr, hr["Relationship"].eq("Tenant").fillna(False)
