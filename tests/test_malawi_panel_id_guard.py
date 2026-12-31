@@ -39,6 +39,8 @@ def _country(resources, payload):
         return payload[table]
 
     country = SimpleNamespace(resources=resources, data_scheme={'panel_ids': {}},
+                              assume_cache_fresh=False,
+                              _panel_source_keys=lambda: (None, None),
                               _aggregate_wave_data=aggregate)
     return country, calls
 
