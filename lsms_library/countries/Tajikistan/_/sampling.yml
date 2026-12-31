@@ -1,4 +1,5 @@
-# What sample().strata contains in each wave (GH #1577).
+# What sample().strata contains in each wave (GH #1577) and sample weight
+# availability across waves (GH #792).
 Sampling:
   '1999':
     geography:
@@ -38,6 +39,15 @@ Sampling:
       note: >-
         The design describes stratification by oblast and residence.
         The sample reports settlement type separately in Rural.
+        Household sampling weights are also absent across all 2,000 rows
+        (125 pop_pt PSUs in SHLDDTA.DTA; zero household weighting
+        variable across all 16 released 1999 .DTA files). The TLSS 1999
+        Basic Information Document (WB catalog 279, section "Weights")
+        states that there are no weighting variables, in contrast to
+        2003 (wgt_nat in new_expend.dta), 2007 (weight in weights.dta),
+        and 2009 (Weight in weights2009.dta). Declared in
+        _/absent_columns.yml; weight must remain NA and must never be
+        replaced by synthetic unit weights (1.0) (GH #792).
 
   '2003':
     geography:

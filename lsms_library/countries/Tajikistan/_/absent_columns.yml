@@ -1,0 +1,21 @@
+# Required columns that a round's released files do not hold.  Rules:
+# lsms_library/absent_columns.py.  Read-path only: editing this file moves no
+# cache hash.  Note: `panel_weight` is declared `optional: true` in
+# _/data_scheme.yml (no panel weight exists in any TLSS wave), so it is not a
+# required column and is excluded from this list per check_against_scheme().
+# status/evidence are omitted so Site B NullReadWarning stays active on reads
+# spanning 1999 (GH #792).
+absent_columns:
+  - table: sample
+    waves: ['1999']
+    columns: [weight, strata]
+    reason: >-
+      SHLDDTA.DTA (2,000 households across 125 pop_pt PSUs) and all 16
+      released TLSS 1999 .DTA files contain neither a household sampling-weight
+      variable nor a stratum variable (1,486 field names and labels searched).
+      The TLSS 1999 Basic Information Document (WB catalog 279, section
+      "Weights") states "Since the sample is nationally representative there
+      are no weighting variables."  Contrast 2003 (wgt_nat in new_expend.dta),
+      2007 (weight in weights.dta), and 2009 (Weight in weights2009.dta).
+      Weights for 1999 must remain NA and must never be filled with synthetic
+      unit weights (1.0) (GH #792).

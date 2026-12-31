@@ -82,6 +82,15 @@ Data Scheme:
     materialize: make
 
   sample:
+    # `weight` is distributed in 2003 (wgt_nat in new_expend.dta), 2007
+    # (weight in weights.dta), and 2009 (Weight in weights2009.dta) only.
+    # 1999 (SHLDDTA.DTA, 2,000 households across 125 pop_pt PSUs) ships no
+    # household sampling-weight variable across all 16 released .DTA files
+    # (TLSS 1999 Basic Information Document, WB catalog 279, section
+    # "Weights") and serves `weight` 100% NA — never filled with synthetic
+    # unit weights (1.0).  `panel_weight` is optional (absent in all TLSS
+    # waves); `strata` is absent in 1999 and 2003 (2007 and 2009 only).
+    # See _/absent_columns.yml and _/sampling.yml (GH #792).
     index: (i, t)
     v: str
     weight: float

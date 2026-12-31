@@ -62,6 +62,16 @@ cluster_features:
                 2.0: Rural
 
 sample:
+    # SHLDDTA.DTA holds 2,000 households across 125 pop_pt PSUs (the
+    # nationally representative sample; the 15-PSU / 400-HH Dangara/Varzob
+    # oversample is not present in SHLDDTA.DTA).  NO household sampling-weight
+    # variable and NO stratum variable exist across all 16 released 1999 .DTA
+    # files; TLSS 1999 Basic Information Document (WB catalog 279, section
+    # "Weights") states "Since the sample is nationally representative there
+    # are no weighting variables."  `weight` (and `strata`) therefore remain
+    # 100% NA — never filled with synthetic unit weights (1.0).  Contrast
+    # 2003 (wgt_nat), 2007 (weight), and 2009 (Weight).  See
+    # _/absent_columns.yml and _/sampling.yml (GH #792).
     file: ../Data/SHLDDTA.DTA
     idxvars:
         i: [pop_pt, hhid]
