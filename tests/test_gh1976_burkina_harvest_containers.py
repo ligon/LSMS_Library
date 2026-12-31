@@ -24,7 +24,6 @@ import pytest
 from lsms_library import _burkina_harvest_container_audit as audit
 from lsms_library.derivations import records_for, resolve_callable
 from lsms_library.paths import countries_root
-from tests._held_checks import private_held_check
 
 COUNTRY = "Burkina_Faso"
 KEY = "Burkina_Faso::crop_production::harvest-container-kg"
@@ -215,6 +214,9 @@ class TestHarvestWeights:
         assert list(record["columns"]) == ["Quantity_kg"]
         assert "66.5%" in record.validated_against and "70%" in record.validated_against
         assert "unshelled groundnuts" in record.validated_against
+        # The crop that missed the pre-stated crop-level check, and who chose the rate.
+        assert "Piment" in record.validated_against
+        assert "The maintainer chose 100 kg" in record.validated_against
         assert {"s16cq12b", "s16cq16c", "s16dq13a"} <= set(record.raw_variables)
         with pytest.raises(ValueError, match="does not cover"):
             resolve_callable(record.inputs)("2014")
@@ -236,7 +238,8 @@ class TestHarvestWeights:
         partial = "Burkina_Faso::crop_production::harvest-to-date"
         measured = "Burkina_Faso::crop_production::survey-kg-estimate"
         frame = pd.DataFrame({
-            "t": [wave] * 6, "plot_id": ["A", "Farm-level", "C", "D", "E", "F"],
+            "t": [wave] * 6, "i": ["h"] * 6, "crop": ["Mil"] * 6,
+            "plot_id": ["A", "Farm-level", "C", "D", "E", "F"],
             "u": ["Tine", "Sac gros", "Sac moyen", "Sac gros", "Tine", "Kg"],
             "Quantity": [2, 3, 4, 5, 6, 7],
             "Quantity_kg": pd.array([None, None, None, 120., 0., None], dtype="Float64"),
@@ -245,7 +248,7 @@ class TestHarvestWeights:
             "Quantity_sold_kg": [240., np.nan, np.nan, 5., 24., np.nan],
             "Derivation": pd.array([plate + "+" + partial, None, None, measured, None, None],
                                    dtype="string"),
-        }).set_index(["t", "plot_id", "u"])
+        }).set_index(["t", "i", "plot_id", "crop", "u"])
         original = frame.copy()
         expected = frame.copy()
         expected["Quantity_kg"] = pd.array([40., 300., None, 120., 0., None], dtype="Float64")
@@ -266,16 +269,106 @@ class TestHarvestWeights:
             check(pd.Series([code]), pd.Series([unit]))
 
 
+MAP21 = "lsms_library.countries.Burkina_Faso.2021-22._.mapping:"
+SIX = {"s16cq16b": "Sac gros", "s16dq02b": "Sac gros", "s16dq03b": "Sac gros",
+       "s16dq05b": "Sac gros", "s16dq13b": "Sac gros"}
+
+
+def _panel_files(codes=(), labels=()):
+    """Invented 2021-22 s16c and s16d, one household and crop, every unit code 6."""
+    codes, labels = {**dict.fromkeys(SIX, 6.0), **dict(codes)}, {**SIX, **dict(labels)}
+    num = {f: pd.DataFrame({k: [v] for k, v in codes.items() if k.startswith(f)})
+           for f in ("s16c", "s16d")}
+    lab = {f: pd.DataFrame({k: [v] for k, v in labels.items() if k.startswith(f)})
+           for f in ("s16c", "s16d")}
+    for frame, value in ((num, 1.0), (lab, "Mil")):
+        frame["s16c"]["s16cq04"] = [value]
+        frame["s16d"]["s16dq01"] = [value]
+    return lab["s16c"], num["s16c"], lab["s16d"], num["s16d"]
+
+
+class TestFutureReleaseStops:
+    """The independent review's counterexamples. No held release has any of them."""
+
+    def test_an_agreeing_unit_card_is_read_as_one(self):
+        _, units = resolve_callable(MAP21 + "_crop_tables")(*_panel_files())
+        assert units == {6: "Sac gros"}
+
+    def test_the_known_plate_spellings_are_one_unit(self):
+        plates = {k: "Plat Yoruba" if k == "s16cq16b" else "Yorouba" for k in SIX}
+        _, units = resolve_callable(MAP21 + "_crop_tables")(
+            *_panel_files(codes=dict.fromkeys(SIX, 3.0), labels=plates))
+        assert units == {3: "Plat Yoruba"}
+
+    @pytest.mark.parametrize("field", list(SIX))
+    def test_two_fields_labelling_one_code_differently_are_refused(self, field):
+        with pytest.raises(ValueError, match="unit code 6.*Sac moyen|unit code 6.*Sac gros"):
+            resolve_callable(MAP21 + "_crop_tables")(*_panel_files(labels={field: "Sac moyen"}))
+
+    @pytest.mark.parametrize("field", [*SIX, "s16cq04", "s16dq01"])
+    def test_a_fractional_code_is_refused_not_truncated(self, field):
+        files = _panel_files()
+        for frame in (files[1], files[3]):
+            if field in frame:
+                frame[field] = [6.5]
+        with pytest.raises(ValueError, match=f"{field}.*not whole numbers.*6.5"):
+            resolve_callable(MAP21 + "_crop_tables")(*files)
+
+    def test_a_fractional_2018_19_code_is_refused(self):
+        with pytest.raises(ValueError, match="not whole numbers.*6.5"):
+            resolve_callable(MODULE + "check_harvest_container_codes")(
+                pd.Series([6.0, 6.5, None]), pd.Series(["Sac gros", "6.5", pd.NA]))
+
+    @pytest.fixture
+    def early_file(self, monkeypatch):
+        """The 2018-19 inputs on an invented s16c, one line per (code, label)."""
+        inputs = resolve_callable(MODULE + "inputs_harvest_container_kg")
+
+        def install(*units):
+            n = len(units)
+            num = pd.DataFrame({"grappe": [1] * n, "menage": [1] * n, "s16cq02": [1] * n,
+                                "s16cq03": [1] * n, "s16cq04": [1] * n, "s16cq12a": [2.0] * n,
+                                "s16cq12b": [code for code, _ in units],
+                                "s16cq16a": [None] * n, "s16cq16b": [None] * n})
+            lab = num.assign(s16cq04="Mil", s16cq12b=[label for _, label in units])
+            monkeypatch.setattr(inputs.__globals__["tools"], "get_dataframe",
+                                lambda path, convert_categoricals: lab if convert_categoricals else num)
+            return inputs
+
+        return install
+
+    def test_the_2018_19_inputs_run_the_builders_code_check(self, early_file):
+        got = early_file((6.0, "Sac gros"))("2018-19")
+        assert (got.containers * got.kg_per_container).tolist() == [200.0]
+        with pytest.raises(ValueError, match="crop unit code"):
+            early_file((6.0, "Sac moyen"))("2018-19")
+
+    @pytest.mark.parametrize("wave", ["2018-19", "2021-22"])
+    def test_two_estimates_on_one_plot_crop_stop_the_build(self, wave):
+        add = resolve_callable(MODULE + "add_harvest_container_kg")
+        frame = pd.DataFrame({"t": wave, "i": "h", "plot_id": ["1_1", "1_1"], "crop": "Mil",
+                              "u": ["Sac gros", "Tine"], "Quantity": [2.0, 3.0],
+                              "Quantity_kg": pd.array([None, None], dtype="Float64")})
+        levels = ["t", "i", "plot_id", "crop", "u"]
+        with pytest.raises(ValueError, match="more than one estimate"):
+            add(frame.set_index(levels))
+        # One estimate beside a harvest that needs none is still a single match.
+        apart = add(frame.assign(u=["Sac gros", "Kg"]).set_index(levels))
+        assert apart["Quantity_kg"].tolist() == [200.0, pd.NA]
+
+    def test_two_estimates_on_one_plot_crop_stop_the_inputs(self, early_file):
+        with pytest.raises(ValueError, match="more than one estimate"):
+            early_file((6.0, "Sac gros"), (4.0, "Tine"))("2018-19")
+
+
 @pytest.mark.requires_s3
 class TestHeldDataGH1976:
     @pytest.fixture(scope="class")
-    @private_held_check
     def results(self):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             return audit.run_full_audit()
 
-    @private_held_check
     def test_2014_emc_y09c_audit_counts_and_medians(self, results):
         u = results["emc_units"].set_index("unit")
         assert int(u.loc["Sac gros", "n"]) == 19107
@@ -289,7 +382,6 @@ class TestHeldDataGH1976:
         assert results["emc_crop_medians"]["Tine"]["Arachide"] == pytest.approx(16.0)
         assert results["emc_crop_medians"]["Tine"]["Niébé"] == pytest.approx(20.0)
 
-    @private_held_check
     def test_2021_oos_s16d_sales_and_s16c_gap_diagnosis(self, results):
         comb = results["oos_s16d_combined"]["overall"].set_index("unit")
         assert int(comb.loc["Sac gros", "n"]) == 2031
@@ -320,7 +412,15 @@ class TestHeldDataGH1976:
         assert int(c_cs.loc["Sac gros", "looks_single_unit_n"]) == 15
         assert c_cs.loc["Sac gros", "excl_single_med_obs"] == pytest.approx(100.0)
 
-    @private_held_check
+    def test_piment_is_the_one_qualifying_crop_outside_the_band(self, results):
+        """Check 3 of the pre-stated bar, which the pooled verdict does not apply."""
+        low, high = audit.PRE_STATED_BAR["oos_crop_state_ratio_band"]
+        crops = results["oos_s16d_combined"]["by_crop"].query("n >= 20").set_index(["unit", "crop"])
+        ruled = crops.loc[["Sac gros", "Tine"]]
+        outside = ruled[~ruled["med_ratio"].between(low, high)]
+        assert outside.index.tolist() == [("Sac gros", "Piment")]
+        assert int(outside["n"].iloc[0]) == 21 and outside["med_obs"].iloc[0] == pytest.approx(50.0)
+
     def test_r32_valuation_crosscheck_and_bar_verdict(self, results):
         r18 = results["r32_2018_unit"].set_index("unit")
         r21 = results["r32_2021_combined_unit"].set_index("unit")
@@ -343,7 +443,6 @@ class TestHeldDataGH1976:
         assert bool(verdict.loc["Tine", "pass_r32_2021"]) is True
         assert bool(verdict.loc["Tine", "pass_all_universal"]) is False
 
-    @private_held_check
     def test_served_totals_match_the_ruled_scenario(self, results):
         import lsms_library as ll
 
@@ -375,7 +474,6 @@ class TestHeldDataGH1976:
         gain_all_21 = hk.loc[("2021-22", "b1_nominal_all3"), "total_kg"] - hk.loc[("2021-22", "a_current"), "total_kg"]
         assert gain_sg_21 / gain_all_21 > 0.84
 
-    @private_held_check
     def test_source_inputs_reproduce_every_estimate_and_only_estimates(self):
         import lsms_library as ll
 

@@ -7428,15 +7428,20 @@ fills a missing =Quantity_kg= from positive finite =Quantity= in =Sac gros=
 no rate. The original units, quantities and sale answers remain available.
 The 2014 EMC factors, food units and plot inputs are unchanged.
 
-In #2707 the large sack passed the pooled sales bias and precision
-checks and both waves' valuation checks. The separate crop comparison
-above includes a crop outside the band despite meeting the minimum
-sample size. The ruling uses 100 kg across crops and states.
+In #2707 =Sac gros= met the pooled sales bias and precision checks and
+both waves' valuation checks. It did not meet check (3) of the pre-stated
+bar. =Piment= has enough sales to qualify (21, the minimum is 20) and its
+median is 50 kg per sack, half the rate and outside the 0.75 to 1.25
+band. No other qualifying crop falls outside it. The audit's
+=bar_verdict= never applied check (3), so its "pass" covers the pooled
+checks only. The maintainer chose 100 kg per large sack across crops and
+states.
 
 The tin passes the sale-valuation and shelled-crop checks in #2707.
 Across 2021-22 Panel and Cross_Section sales, 66.5% of the observed kg
 per tin were within 0.75 to 4/3 times 20 kg, below the 70% threshold.
-Results were weaker for unshelled groundnuts. The ruling applies the same
+Results were weaker for unshelled groundnuts (54.4% of 68 sales, median
+16.7 kg per tin). The ruling applies the same
 20 kg estimate to all states. The Cross_Section contributes evidence only
 and stays outside the served crop table under R34.
 
@@ -7453,6 +7458,18 @@ The =survey_kg= rung now includes 8,117 more harvests in 2018-19
 (1,424 and 162). The two-wave results match the =Sac gros= plus =Tine=
 scenario above. Inspect =Country("Burkina_Faso").derivation_inputs(key)=
 for the original answers, =containers=, =container_unit= and =kg_per_container=.
+
+*Before admitting another release.* The build and the inputs stop, with a
+=ValueError=, on a crop unit or crop code that is not a whole number, on a
+2021-22 unit code that two of the five unit fields label differently (unit 3,
+=Plat Yoruba= in s16c and =Yorouba= in s16d, is the one known alias), and on
+two container estimates at one household, plot and crop, where the inputs
+could no longer be joined to a single row. None occurs in the held files. A
+stop there calls for a decision about the new release. Do not work around it.
+
+*Rerunning the audit.* Its scenarios fill only missing kilograms, and these
+are now filled. See the module docstring before comparing with the table above.
+
 A synthetic example in a checkout uses the registered rule directly.
 
 #+begin_src python

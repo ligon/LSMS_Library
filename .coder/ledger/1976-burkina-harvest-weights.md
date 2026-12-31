@@ -41,8 +41,8 @@ Paths starting with a wave or `_/` are under `lsms_library/countries/Burkina_Fas
 - Respect `STANDING.md` §4. Crop code 6 is Sac gros and code 4 is Tine.
   Do not infer food, input or sale weights from harvest labels. Preserve
   2014 EMC and the 2021-22 Cross_Section exclusion.
-- `s16cq16c` means sold product state in 2018-19 and measured harvest total
-  in 2021-22. Keep every existing total after the #1722 rules. Only positive
+- `s16cq16c` means sold product state in 2018-19 and the respondent's estimate
+  of the harvest total in 2021-22. Keep every existing total after the #1722 rules. Only positive
   finite native quantities with finite products can receive a missing total.
 - Use the existing quantity on a single line or Farm-level row. No additional
   disposition sums, no weighing incomplete or mixed-unit totals, no splitting
@@ -68,10 +68,40 @@ None. The maintainer selected both rates and the tin qualification.
 
 ### Response to independent review
 
-The four pooled checks in #2707 do not exhaust the written validation
-protocol. At least one crop with the required support missed its band.
-Keep the maintainer's rates while documenting that result and the tin
-qualification. The audit uses 4/3 for the upper precision limit. Check
-each input column before combining unit cards and protect the trace
-grain when a code or label changes. New protections must reproduce the
-existing 9,703 estimates on the declared sources.
+**F1, accepted.** Rerun on the declared sources: over the 2021-22 Panel and
+Cross_Section sales, Piment has 21 Sac gros sales with a median of 50 kg per
+sack, a ratio of 0.50 against a pre-stated band of 0.75 to 1.25 for crops with
+at least 20 sales. Every other qualifying crop, by sales or by a 10% share of
+harvest lines, has a median ratio of 1.00. The four flags of
+`evaluate_against_bar` never apply that check. The registry and the country
+note now name the crop and say that the maintainer chose the weight.
+
+**F2, accepted.** `_unit_code_table` kept the first label it found for a code,
+and `int` cut a code such as 6.5 to 6. Both now raise, in the helpers that the
+builder, the inputs and the audit share. The 2018-19 inputs run the builder's
+code check. The held files pass: every code in the five 2021-22 unit fields and
+the two crop fields (both components) and in the two 2018-19 unit fields is a
+whole number, and the five fields differ only on unit 3, `Plat Yoruba` in s16c
+and `Yorouba` in s16d.
+
+**F3, accepted.** Two container estimates at one household, plot and crop now
+stop the build and the inputs. The alternative, a wider input index, would
+change a public shape for a case no release holds.
+
+**F4, rejected in part.** The survey data are public, so there is nothing to
+suppress. The held-check wrapper this branch had put on the three Burkina
+suites replaced every traceback with one fixed line, which is the opposite of
+what a failure needs. It is gone from them. They keep the standard
+`requires_s3` marker, which lets an offline run with cached sources select them.
+
+**F5, accepted.** Do not rerun the #2707 scenarios on current code and read the
+result as the pre-ruling comparison. `simulate_harvest_and_yield_impact` fills
+only a missing `Quantity_kg`. Before the ruling both containers were missing.
+Now they are filled, so `a_current` already is the ruled result, the gain of the
+approved scenario is zero, and `b2_sg_only` still contains 76,171 kg of tins in
+2018-19 and 31,050 kg in 2021-22. The shares in the 29 December table (91.8% and
+84.4% of the gain from the large sack) are shares of the gain of all three
+containers, Sac moyen included, over the old baseline. To recover that baseline,
+blank `Quantity_kg` on a copy on the rows keyed `harvest-container-kg` and on no
+others. Blanking by unit would also remove kilograms the survey recorded.
+`test_served_totals_match_the_ruled_scenario` does this.

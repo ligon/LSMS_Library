@@ -214,6 +214,9 @@ KEY_EMC_PLATE_KG = 'Burkina_Faso::crop_production::emc-plate-kg'
 HARVEST_CONTAINER_UNITS = {4: 'Tine', 6: 'Sac gros'}
 HARVEST_CONTAINER_KG = {'Tine': 20.0, 'Sac gros': 100.0}
 KEY_HARVEST_CONTAINER_KG = 'Burkina_Faso::crop_production::harvest-container-kg'
+# The grain on which an estimate joins its source answers. The served row also has u,
+# condition and production_obs, so uniqueness here is a property of the release.
+_CONTAINER_TRACE_LEVELS = ['t', 'i', 'plot_id', 'crop']
 
 
 def _check_crop_unit(codes, units, code, label):
@@ -229,8 +232,22 @@ def check_plate_codes(codes, units):
 
 def check_harvest_container_codes(codes, units):
     """Reject changes in either direction between the harvest codes and folded labels."""
+    num = pd.to_numeric(codes, errors='coerce')
+    broken = sorted(num[num.notna() & num.mod(1).ne(0)].unique())
+    if broken:
+        raise ValueError(f'Burkina Faso crop unit codes that are not whole numbers: {broken}')
     for code, label in HARVEST_CONTAINER_UNITS.items():
         _check_crop_unit(codes, units, code, label)
+
+
+def _refuse_shared_trace_key(index):
+    keys = index.to_frame(index=False)[_CONTAINER_TRACE_LEVELS]
+    shared = keys[keys.duplicated(keep=False)].drop_duplicates()
+    if len(shared):
+        raise ValueError(
+            f'{KEY_HARVEST_CONTAINER_KG}: {len(shared)} plot-crop(s) hold more than one '
+            f'estimate, so their inputs would join to the wrong row, e.g. '
+            f'{shared.head(3).to_dict("records")}')
 
 
 def _plate_rates(crop):
@@ -291,6 +308,7 @@ def add_harvest_container_kg(frame):
     units = pd.Series(out.index.get_level_values('u'), index=out.index)
     estimates = derive_harvest_container_kg(out['Quantity'], units)
     added = out['Quantity_kg'].isna() & estimates.notna()
+    _refuse_shared_trace_key(out.index[added])
     out.loc[added, 'Quantity_kg'] = estimates[added]
     return _stamp_kg(out, added, KEY_HARVEST_CONTAINER_KG)
 
@@ -311,6 +329,12 @@ def _crop_kg_inputs_2018():
     raw['plot_id'] = (raw['s16cq02'].map(tools.format_id).astype(str) + '_'
                       + raw['s16cq03'].map(tools.format_id).astype(str))
     raw['crop'] = labels['s16cq04'].astype('string').replace(crop_map)
+    # The builder's check, so that a relabelled release stops the inputs too (GH #1976).
+    unit_map = tools.get_categorical_mapping(
+        tablename='u', idxvars='Original Label', dirs=[str(root / '_') + '/'],
+        **{'Preferred Label': 'Preferred Label'})
+    check_harvest_container_codes(
+        raw['s16cq12b'], labels['s16cq12b'].astype('string').replace(unit_map))
     return raw
 
 
@@ -357,7 +381,9 @@ def inputs_harvest_container_kg(wave):
     raw = raw.loc[estimates.notna()].copy()
     raw['kg_per_container'] = raw['container_unit'].map(HARVEST_CONTAINER_KG)
     raw['t'] = wave
-    return raw.set_index(['t', 'i', 'plot_id', 'crop'])
+    raw = raw.set_index(_CONTAINER_TRACE_LEVELS)
+    _refuse_shared_trace_key(raw.index)
+    return raw
 
 
 def plot_features_for_wave(t, source, colmap, id_fn=None):

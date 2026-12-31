@@ -31,7 +31,6 @@ import pytest
 import lsms_library as ll
 from lsms_library.local_tools import get_dataframe
 from lsms_library.paths import countries_root
-from tests._held_checks import private_held_check
 
 COUNTRY = "Burkina_Faso"
 WAVE = "2021-22"
@@ -255,7 +254,6 @@ def test_household_id_is_the_country_rule(mapping):
 # ----------------------------------------------------------------------- data
 
 @pytest.fixture(scope="module")
-@private_held_check
 def raw():
     data = ROOT / WAVE / "Data" / "Panel"
     c = get_dataframe(str(data / "s16c_me_bfa2021.dta"), convert_categoricals=False)
@@ -270,7 +268,6 @@ def raw():
 
 
 @pytest.fixture(scope="module")
-@private_held_check
 def served():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -295,7 +292,6 @@ def _lines_per_pair(c, d):
 
 
 @pytest.mark.requires_s3
-@private_held_check
 def test_value_sold_is_the_raw_s16d_sum(served):
     d = get_dataframe(str(ROOT / WAVE / "Data" / "Panel" / "s16d_me_bfa2021.dta"),
                       convert_categoricals=False)
@@ -304,7 +300,6 @@ def test_value_sold_is_the_raw_s16d_sum(served):
 
 
 @pytest.mark.requires_s3
-@private_held_check
 def test_every_sale_is_on_exactly_one_row_by_crop_code(served, raw):
     c, d = raw
     sales = _sales(d)
@@ -321,7 +316,6 @@ def test_every_sale_is_on_exactly_one_row_by_crop_code(served, raw):
 
 
 @pytest.mark.requires_s3
-@private_held_check
 def test_the_sale_state_is_served_on_every_sale(served, raw):
     """GH #1528 for 2021-22: s16dq05d, folded as 2018-19 folds it, answer kept literally."""
     _, d = raw
@@ -336,7 +330,6 @@ def test_the_sale_state_is_served_on_every_sale(served, raw):
 
 
 @pytest.mark.requires_s3
-@private_held_check
 def test_recorded_harvest_is_partial_and_keyed(served, raw):
     c, _ = raw
     q = pd.to_numeric(c["s16cq16a"], errors="coerce")
@@ -349,7 +342,6 @@ def test_recorded_harvest_is_partial_and_keyed(served, raw):
 
 
 @pytest.mark.requires_s3
-@private_held_check
 def test_harvest_from_dispositions_follows_mali_rule(served, raw):
     """A finished crop with no recorded quantity and one disposition unit (by code) gets
     the sum of its dispositions, on its single line or on its one Farm-level row.  A crop
@@ -389,7 +381,6 @@ def test_harvest_from_dispositions_follows_mali_rule(served, raw):
 
 
 @pytest.mark.requires_s3
-@private_held_check
 def test_served_index_is_unique_and_condition_is_in_vocabulary(served):
     assert served.index.is_unique
     cond = served.index.get_level_values("condition")
@@ -400,7 +391,6 @@ def test_served_index_is_unique_and_condition_is_in_vocabulary(served):
 
 
 @pytest.mark.requires_s3
-@private_held_check
 def test_production_obs_keeps_the_repeated_lines_apart(served, raw):
     c, _ = raw
     assert served.index.is_unique
@@ -421,7 +411,6 @@ def test_production_obs_keeps_the_repeated_lines_apart(served, raw):
 
 
 @pytest.mark.requires_s3
-@private_held_check
 def test_grain_strict_passes_on_crop_production(monkeypatch):
     monkeypatch.setenv("LSMS_GRAIN_STRICT", "1")
     with warnings.catch_warnings():
@@ -431,7 +420,6 @@ def test_grain_strict_passes_on_crop_production(monkeypatch):
 
 
 @pytest.mark.requires_s3
-@private_held_check
 def test_units_share_one_vocabulary(served):
     flat = served.reset_index()
     sold = set(flat["Unit_sold"].dropna())
@@ -444,7 +432,6 @@ def test_units_share_one_vocabulary(served):
 
 
 @pytest.mark.requires_s3
-@private_held_check
 def test_crop_labels_from_the_roster_text(served, raw):
     c, _ = raw
     flat = served.reset_index()
@@ -457,7 +444,6 @@ def test_crop_labels_from_the_roster_text(served, raw):
 
 
 @pytest.mark.requires_s3
-@private_held_check
 def test_served_crops_carry_the_2018_19_spellings(served, raw):
     """GH #1723 (UNRUN at authoring: needs the held s16c).  The four codes are served in
     the aliased words on exactly their own lines, and the old words are gone."""
@@ -472,7 +458,6 @@ def test_served_crops_carry_the_2018_19_spellings(served, raw):
 
 
 @pytest.mark.requires_s3
-@private_held_check
 def test_no_household_is_off_sample(served):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -482,7 +467,6 @@ def test_no_household_is_off_sample(served):
 
 @pytest.mark.requires_s3
 @pytest.mark.parametrize("key", KEYS)
-@private_held_check
 def test_inputs_join_to_the_keyed_served_rows(served, key):
     """`derivation_inputs` returns the raw answers of each keyed row, at the served line
     grain (t, i, plot_id, crop) after the id walk (COMMON-RULES): one input row per keyed
@@ -505,7 +489,6 @@ def test_inputs_join_to_the_keyed_served_rows(served, key):
 
 
 @pytest.mark.requires_s3
-@private_held_check
 def test_2018_19_keeps_plate_and_container_estimates_separate():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
