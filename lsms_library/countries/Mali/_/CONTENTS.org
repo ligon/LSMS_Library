@@ -7547,6 +7547,46 @@ price one cut at the other's price.  This country's =u= table, like Burkina Faso
 =tests/test_food_audit_last_purchase.py=; the cross-country table is in Burkina Faso's
 =CONTENTS.org= (2026-12-17).
 
+** Unit-weight checks, prices by cut, and the Tas fold (2026-12-29, GH #2132)
+
+After the 3,357 #1707 no-=vague= rice exclusions, Mali accounts for 54 of the
+58 opposing bone-in/boneless switches with positive purchased remainder across
+Burkina Faso, Mali and Niger (33 in 2018-19, 21 in 2021-22; 0 valued by #876
+because =ehcvm.unit_match= runs on native =s07bq03b/07b= before =u= folding).
+Of Mali's 12 both-heaps (104 <-> 141) switches (11 in 2018-19, 1 in 2021-22),
+*6 pass #1452 NSU physical checks* (5 in 2018-19, 1 in 2021-22 — all =Viande
+de bœuf=, where both 104 and 141 have ordered graded sizes and no
+=several_scales= flag).  The other 6 (all 2018-19) fail because
+=ehcvm_nsu_mli2021.dta= has inverted graded size medians on =Viande de mouton=
+104 (5 rows: Petit 231.0 g > Moyen 212.0 g) and =Viande de chèvre= 141 (1 row:
+Moyen 509.0 g > Grand 277.5 g).
+
+*Prices* (reworded 2026-12-31).  On paid last purchases, boneless against bone-in, as
+the median ratio over cells of product x Region x Rural (and size, for heaps) that
+hold both:
+
+| wave    | per kg, bought by the kg | FCFA per heap    | FCFA per weighed kg of heap |
+|---------+--------------------------+------------------+-----------------------------|
+| 2018-19 | 1.000 (29 cells)         | 1.000 (53 cells) | 1.079 (53 cells)            |
+| 2021-22 | 1.000 (15 cells)         | 1.125 (39 cells) | 1.323 (39 cells)            |
+
+So for meat bought by the kilogram the median cell has the two cuts at the same price,
+although the pooled 2021-22 beef medians are 3,000 and 2,500 FCFA.
+Boneless beef heaps weigh slightly more than bone-in ones here (141.4 against
+133.6 g for Petit), the reverse of Burkina Faso.
+
+*What the =Tas= / =Kg= fold can do.*  =Mali/_/categorical_mapping.org= folds all four
+codes to =Kg= and =Tas=.  #1452's =Quantity_kg= reads the native codes, so the weights
+do not depend on it.  Anything keyed on the served =u= puts the two cuts in one cell:
+=food_prices(units='unitvalue')= across households, the median valuations, and
+=Metrology='s unit key.  Which cut priced which row cannot be read from the served
+table, and no effect on a served number was measured.  Counts from one run, with no
+test behind them: 443 purchased and 2,033 other meat rows valued by
+=purchase_gap_median= and =median_price=, and 0 within-household =(t, i, j, u, s)=
+collisions.  The test file shows the mechanism on a synthetic frame.  Audit:
+=lsms_library/_ehcvm_meat_unit_cut_audit.py=, tests
+=tests/test_gh2132_ehcvm_meat_unit_cuts.py=; no served value changed.
+
 * 2026-12-21 -- The refused =s7fq13d= factors are shown per row (GH #2138)
 Ruling @ligon 2026-12-21, (b): =harvest_kg_factors= now carries each reported
 =KgFactor= its screen refuses, with the rule, as =kg_reported_refused= and

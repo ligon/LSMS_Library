@@ -14,7 +14,7 @@ from lsms_library.local_tools import get_dataframe, to_parquet
 
 sys.path.append('../../_/')
 from malawi import (CS_24, _CROPS_2024, _crop_2024_covers, _crop_2024_ids,
-                    _crop_2024_perennial_pieces, _crop_2024_select,
+                    _crop_2024_perennial_pieces, _crop_2024_positive_sales, _crop_2024_select,
                     _farm_level_sales, _harvest_block, _sale_block,
                     assemble_crop_production, attach_sold_kg, p_condition_labels)
 
@@ -55,12 +55,9 @@ def _harvest(frame):
 
 
 def _sales(frame):
-    qty = pd.to_numeric(frame['ag_i02a'], errors='raise')
-    value = pd.to_numeric(frame['ag_i03'], errors='raise')
-    positive = qty.gt(0).fillna(False) | value.gt(0).fillna(False)
-    frame = frame.loc[positive]
-    if not pd.to_numeric(frame['ag_i01'], errors='raise').eq(1).fillna(False).all():
-        raise ValueError('Malawi 2024-25 crop_production has a positive I record without Sale Yes')
+    frame = _crop_2024_positive_sales(
+        frame, 'ag_i02a', 'ag_i03', 'ag_i01',
+        'Malawi 2024-25 crop_production has a positive I record without Sale Yes')
     _native_key(frame, _SALE_KEY)
     sale = _sale_block(
         frame, hhid='hhid', cropcode='crop_code', sold_flag='ag_i01',

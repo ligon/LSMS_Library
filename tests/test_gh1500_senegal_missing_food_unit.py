@@ -325,7 +325,9 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # and two membership-only columns; no food_acquired line changed.
         # Re-pinned 2026-12-22 (issue 2212): a new `consumption` block and its comment
         # are added, as in 2018-19; no other line changed.
-        '2021-22/_/data_info.yml': 'eb28324361af00153cf00af75e6bc6d1df136ea077410633259f79adc521517b',
+        # Re-pinned 2026-12-31 (#1565): household_roster reads s01q00aa and s01q00b, with
+        # one comment; food_acquired is unchanged.
+        '2021-22/_/data_info.yml': '67201c822e3db4a1f853ba90b4a449738073e53374d1aacd02b9dd45768707f8',
         # GH #2074 changes only food_security's docstring and nullable item
         # assignment in both waves. Keep the entire 2021-22 module pinned.
         # Re-pinned 2026-12-18 (issues 1958, 1731): only the shocks hook and the
@@ -341,7 +343,9 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
         # Re-pinned 2026-12-26 (#2513). Only sample's imported helper
         # and the call to it changed. All food hooks are byte-identical.
         # #2747 appends the 16C and 16D helpers after the entire original module.
-        '2021-22/_/mapping.py': 'ba92302519aedaff0537466ad0a3f19b84700d3d29498f67b7ef5c880f4427d2',
+        # Re-pinned 2026-12-31 (#1565): only the household_roster hook and Relationship's
+        # docstring changed; no food hook did.
+        '2021-22/_/mapping.py': '6667e859b9ca4f1816b23f0ae9a524f6cc139446f9278b1710f48168b7800841',
         # Re-pinned 2026-11-13 (GH #1118 / #1119, stream manquant): the plot_inputs
         # comment in data_scheme.yml now names the Unknown fill, and
         # harmonize_seed_crop maps maize / cowpea seed to crop_production's 'Maïs'
@@ -367,6 +371,13 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
     for rel, digest in protected.items():
         source = (COUNTRY / rel).read_bytes()
         if rel == '_/data_scheme.yml':
+            # #1565 adds DepartureReason to household_roster; food_acquired is untouched.
+            departure = (b'    # 2021-22 s01q00b label on Departed rows where recorded (GH #1565).\n'
+                         b'    DepartureReason:\n'
+                         b'      type: str\n'
+                         b'      optional: true\n')
+            assert source.count(departure) == 1
+            source = source.replace(departure, b'')
             # Keep checking #2210's sale-unit block immediately after both
             # sale measures. #2747 adds reported kg to the 2021-22 wave.
             sold = (b'    Quantity_sold: float\n'

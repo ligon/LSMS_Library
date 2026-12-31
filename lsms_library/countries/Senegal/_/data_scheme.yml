@@ -20,6 +20,10 @@ Data Scheme:
     Generation: int
     Distance: int
     Affinity: str
+    # 2021-22 s01q00b label on Departed rows where recorded (GH #1565).
+    DepartureReason:
+      type: str
+      optional: true
 
   individual_education:
     index: (t, i, pid)

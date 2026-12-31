@@ -583,11 +583,12 @@ def malawi_2019():
     from lsms_library.country import Country
     try:
         cp = Country("Malawi").crop_production(waves=["2019-20"])
-    except Exception as exc:                                  # pragma: no cover
+    except FileNotFoundError as exc:                                  # pragma: no cover
         pytest.skip(f"Malawi 2019-20 unavailable: {type(exc).__name__}: {exc}")
     return cp
 
 
+@pytest.mark.requires_s3
 def test_malawi_sales_fit_and_withhold_a_household(malawi_2019):
     cp = malawi_2019
     sale = np.asarray(cp.Quantity_sold.gt(0).fillna(False)

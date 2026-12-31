@@ -337,6 +337,11 @@ class Metrology:
         separate columns. Only held-out or external bills with a supported
         positive count and price can receive a validation ratio.
 
+        Crop sale checks require the same line evidence as a sale fit,
+        including supplier reports and older snapshots. A missing match
+        yields ``check_status="unknown"`` without changing the supplier's
+        evaluation claim or the saved catalogue.
+
         For crop sales, pass the result of ``harvest_kg_factors`` on the same
         native table as ``harvest_factors``. Columns prefixed ``harvest_``
         show the factor used, the harvest label comparison, the separate
@@ -399,6 +404,16 @@ class Metrology:
         why.loc[~(usable.gt(0) & v.gt(0))] = "no_pair"
         for state in ("in_fit", "unknown"):
             why.loc[mapping.evaluation.eq(state)] = state
+        if (table, role) == ("crop_production", "sale"):
+            from .._sale_evidence import supported_sale_prices
+
+            # A supplier may provide external bills or a historical fit.
+            # Check all waves before slicing, since a provider's only
+            # marker may be in another wave. Preserve its original claims.
+            all_rows = spec["rows"]
+            mask = supported_sale_prices(all_rows, quantity=spec["quantity"], value=spec["value"])
+            supported = pd.Series(mask, index=all_rows.index).reindex(rows.index)
+            why.loc[~supported & mapping.evaluation.isin(["held_out", "external"])] = "unknown"
         keep = why.eq("compared")
         with np.errstate(over="ignore", under="ignore", divide="ignore"):
             per_unit = v.where(keep) / q.where(keep)
@@ -515,6 +530,13 @@ class Metrology:
         (``incomplete_keys``). The report keeps the row's native index, so
         each sale links back to its row.
 
+        Malawi sales require positive quantity and receipt, ``Sale_gate=yes``
+        and ``Sale_coverage=complete`` for training and validation (GH #2775).
+        A sale without this evidence stays in the report with unknown
+        evaluation. Neither provenance override supplies the missing evidence.
+        Rebuild old Malawi tables and keep both fields when selecting columns.
+        Other countries without sale diagnostics retain their own rules.
+
         By default a sale unit stating no size takes the dimension holding
         the majority of the eligible sales stating one, of that crop, form and
         stage in its country (Q2210-6, ruling 2026-12-21), none on an exact
@@ -626,6 +648,8 @@ class Metrology:
         Unit_sold may use the harvest record's unit. The crosswalk's
         eligible mask overrides the sale donor rule for training only.
         ``validate_non_donors`` controls validation for both roles.
+        Neither switch bypasses the sale gate and matched-coverage
+        requirements of ``capeau_dercon_sales`` (GH #2775).
         Only purchases contribute to the tuning scores.
         Explicitly match good, form and u to the food vocabulary.
         Optional columns are eligible, holdout and period.
