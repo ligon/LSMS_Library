@@ -19,6 +19,9 @@ sale attachments and choice of screen intact.
 | `_level_or_column`, `_one_country` | `lsms_library/transformations.py:6449,8367` | #1160 and #1460. Row identity takes precedence over frame attributes. |
 | `yield_kg` | `lsms_library/transformations.py:8466` | #1460. Both land routes can consume the same uncertain observation. |
 | `_finalize_result` | `lsms_library/country.py:6698` | Country labels its output. A direct Wave read does not pass this step. |
+| `_crop_row_observations`, `source_fingerprint` | `Niger/_/niger.py:1346`, `local_tools.py:4112` | Direct Wave lines already carry the source filename, sidecar digest and original position on `production_obs`. |
+| `_resolve_plot_level` | `transformations.py:5953` | Resolve the original harvest index before the warning. The normalized `harvest_kg` result always uses `plot_id`. |
+| `_one_country`, `safe_concat_dataframe_dict` | `transformations.py:8367`, `country.py:9424` | Country labels affect land routing and conversion. A new attribute on one wave can drop an existing panel-walk receipt on concatenation. |
 
 ## §3 Definitions and conventions in force
 
@@ -36,19 +39,33 @@ once per call. Never reassign a plot or change a reported amount.
 
 ## §5 Reuse decision
 
-Reuse the source observation alignment and the nullable
-`FieldworkGroup` convention. Include the country attribute on the
-16C wave producer for direct reads. Inspect the supplied frame in
-`yield_kg` before aggregation loses the group. Loading a country's
-files inside a transformation would make a frame-only calculation
-depend on local survey access.
+Reuse the source observation alignment and nullable `FieldworkGroup`.
+Check the supplied rows before joining. Keep each original plot index,
+including the `plot` alias, authoritative over ordinary columns.
+Preserve the existing warning wherever the row country or scalar
+country identifies Niger. For an anonymous Wave, recognize only an
+original 16C coordinate in the exact source format for
+`s16c_me_ner2021.dta`. The coordinate is evidence for this warning
+only. This identifies the named survey without consulting a local file
+and keeps the warning in force pending review of any corrected release.
+
+The review at `cccf880a7` found that setting `attrs['country']` on the
+raw wave authorized a new land join against panel-mapped area. A
+different wave's attributes could also erase `id_converted` on concat.
+Keep the producer's original attributes, including on group 2. Compare
+mixed and aligned household domains, unit declarations, home-country
+and pooled frames, valid aliases and misleading columns. The pre-existing
+literal plot join requires both operands in the same household domain.
 
 ## §6 Open questions for the human
 
 The separate upstream v02 correction or crosswalk check remains
 open. This change applies to the held release.
 
-### Phase 3 — verification
+### First candidate verification at `cccf880a7`
+
+These checks covered matching pairs. They missed the mixed-domain
+change and the accepted plot alias above.
 
 - `group_by_line` and `FieldworkGroup` — OK (§§2–5). All 12,933
   16C observations agree with the independent opt-in screen, including
