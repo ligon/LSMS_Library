@@ -127,3 +127,18 @@ roles, custom valuation columns, unmarked providers and all-empty union
 columns for those providers unchanged. Add invented controls for these
 boundaries, both provenance switches, native and mapped fields and
 save/open. Repeat the joined Malawi checks against the producer.
+
+The two standalone `quantity_audit` wrappers also know the country even
+when the input lacks a country axis or attribute. Carry that information
+to the existing factor audits on a shallow view. Retain the per-provider
+axis for mixed inputs. Restrict the native amounts in §4 to positive
+finite numbers or numeric text. A date, a Boolean answer or a complex
+number is insufficient even with caller-supplied sold kg.
+
+The #2210 and Malawi sale-basis release checks need constant skip and
+failure messages. The generic `tests/released_data.py` helper explicitly
+leaves assertion output and local variables to pytest. Guard these checks
+across assertions, fixture setup and chained exceptions. As in
+`tests/served_data.py` skip a missing source only on `FileNotFoundError`.
+The sale-specific guard omits the exception itself from the skip reason.
+Keep the original checks and mark the #2210 release case `requires_s3`.
