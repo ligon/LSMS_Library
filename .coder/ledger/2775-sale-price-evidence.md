@@ -94,3 +94,36 @@ both provenance opt-ins. Both fits discarded the diagnostic fields.
 The regression criteria are four retained donors, zero unsupported
 comparisons, unchanged evidence under changes to rejected amounts and
 preserved validation of eligible held-out controls.
+
+### 31 December follow-up to §§1–6
+
+At `b2e0b4c127b61e43fe718a9f067173e4582a4391` independent synthetic
+checks found two points where the evidence in §3 could disappear.
+
+- The sale projection in `metrology/_fit_sales.py:_sale_rows` discarded
+  the only diagnostic when it belonged to a zero pair or a report
+  lacking a complete native key. It also dropped an explicit country
+  column, and a conflicting argument could hide a country attribute.
+  Compute the provider requirement on the original frame before
+  selecting sales. Preserve that decision in the CD and joint HCD
+  admission controls. Keep the existing household exclusion and
+  dimension rules in `_fit_food.py` and `_fit_sales.py`.
+- A supplier can attach a held or external sale to a price catalogue
+  through `Metrology.from_tables`. Its `measurements` check previously
+  depended on the evaluation claim and a positive bill and count alone.
+  Use the same coverage requirement for the sale role before comparing
+  any bill, including a saved view, country selection or thin wave.
+  `docs/api/metrology.md` permits original count and bill field names.
+  Read those fields as supplied. Do not permit another field to
+  contradict available native sale amounts.
+
+Reuse `_sale_evidence.py` (§§2, 5). Preserve the source report, archive
+format, pinned identity, dependency-group and duplicate bill checks.
+A reader cannot refit a historical catalogue or infer transactions no
+supplier reported. This safeguard covers the library's admission and
+validation, including fresh supplier reports, without rewriting a
+provider's statement of how it estimated its catalogue. Leave unrelated
+roles, custom valuation columns, unmarked providers and all-empty union
+columns for those providers unchanged. Add invented controls for these
+boundaries, both provenance switches, native and mapped fields and
+save/open. Repeat the joined Malawi checks against the producer.
