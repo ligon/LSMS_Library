@@ -33,12 +33,24 @@ def _ids(frame):
     return frame.index.get_level_values("i").tolist()
 
 
-def test_in_memory_walk_is_independent_of_unread_panel_files(survey):
-    _panel(survey)
+def test_initially_absent_json_can_supersede_a_legacy_walk_then_disappear(survey):
+    private = survey.panel()
+    membership = private.with_name("panel_ids.json")
+    private.unlink()
+    membership.unlink()
+    legacy = pd.DataFrame({
+        "t": [GOOD], "i": ["synthetic"], "previous_i": ["legacy"],
+    }).set_index(["t", "i"])
+    L.to_parquet(legacy, membership.with_suffix(".parquet"), absolute_path=True)
+
     reader = survey.country()
-    reader._panel_ids_attempted = True
-    reader._updated_ids_cache = {GOOD: {"synthetic": "in-memory"}}
-    assert _ids(reader.facts(waves=[GOOD])) == ["in-memory"]
+    assert _ids(reader.facts(waves=[GOOD])) == ["legacy"]
+    _mapping(private, "revised")
+    assert _ids(reader.facts(waves=[GOOD])) == ["revised"]
+    private.unlink()
+    membership.unlink()
+    assert _ids(reader.facts(waves=[GOOD])) == ["legacy"]
+    assert _ids(survey.country().facts(waves=[GOOD])) == ["legacy"]
 
 
 def test_reused_reader_and_fresh_reader_follow_new_edits_and_removal(survey):
