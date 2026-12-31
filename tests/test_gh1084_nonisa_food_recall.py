@@ -12,6 +12,7 @@ import lsms_library as ll
 from lsms_library import _build_registry
 from lsms_library.paths import countries_root
 from lsms_library.recall import recall_records, unavailable_reason
+from tests.released_data import names_no_household
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -218,13 +219,13 @@ def test_build_transforms_closures_nonempty():
 
 
 # ---------------------------------------------------------------------------
-# Held-data tests (module-scoped fixtures load each country ONCE)
+# Keep readers below the public test entry point. The released_data
+# guard replaces unexpected errors from helpers with their type and line.
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture(scope="module")
-def cambodia_frames():
-    c = ll.Country("Cambodia")
+def _held_frames(country):
+    c = ll.Country(country)
     return {
         "country": c,
         "acquired": c.food_acquired(),
@@ -235,21 +236,28 @@ def cambodia_frames():
     }
 
 
-@pytest.fixture(scope="module")
-def erhs_frames():
-    c = ll.Country("EthiopiaRHS")
-    return {
-        "country": c,
-        "acquired": c.food_acquired(),
-        "exp": c.food_expenditures(),
-        "exp_day": c.food_expenditures(period="day"),
-        "qty": c.food_quantities(units="units"),
-        "qty_day": c.food_quantities(units="units", period="day"),
-    }
+def _check_daily_conversion(daily, original, column):
+    same_index = daily.index.equals(original.index)
+    assert same_index
+    actual = daily[column].to_numpy(dtype=float)
+    expected = original[column].to_numpy(dtype=float) / 7.0
+    match = actual.shape == expected.shape and np.allclose(
+        actual, expected, rtol=1e-12, atol=0., equal_nan=True
+    )
+    assert match
 
 
 @pytest.mark.requires_s3
-def test_cambodia_delivered_recall_and_period_scaling(cambodia_frames):
+@names_no_household
+def test_cambodia_delivered_recall_and_period_scaling(capfd):
+    try:
+        _check_cambodia()
+    finally:
+        capfd.readouterr()
+
+
+def _check_cambodia():
+    cambodia_frames = _held_frames("Cambodia")
     fa = cambodia_frames["acquired"]
     exp = cambodia_frames["exp"]
     exp_day = cambodia_frames["exp_day"]
@@ -260,13 +268,7 @@ def test_cambodia_delivered_recall_and_period_scaling(cambodia_frames):
     assert fa.attrs["recall"]["Cambodia"]["2019-20"] == rec
     assert int(fa.index.get_level_values("j").nunique()) == rec.n_items_delivered == 64
 
-    assert exp_day.index.equals(exp.index)
-    np.testing.assert_allclose(
-        exp_day["Expenditure"].to_numpy(dtype=float),
-        exp["Expenditure"].to_numpy(dtype=float) / 7.0,
-        rtol=1e-12,
-        equal_nan=True,
-    )
+    _check_daily_conversion(exp_day, exp, "Expenditure")
     meta_e = exp_day.attrs["period"]["Cambodia"]["waves"]["2019-20"]
     assert meta_e["exposure_days"] == 7.0
     assert meta_e["n_asks"] == 1
@@ -274,13 +276,7 @@ def test_cambodia_delivered_recall_and_period_scaling(cambodia_frames):
     assert meta_e["factor"] == pytest.approx(1.0 / 7.0)
     assert exp_day.attrs["recall"]["Cambodia"]["2019-20"] == rec
 
-    assert qty_day.index.equals(qty.index)
-    np.testing.assert_allclose(
-        qty_day["Quantity"].to_numpy(dtype=float),
-        qty["Quantity"].to_numpy(dtype=float) / 7.0,
-        rtol=1e-12,
-        equal_nan=True,
-    )
+    _check_daily_conversion(qty_day, qty, "Quantity")
     meta_q = qty_day.attrs["period"]["Cambodia"]["waves"]["2019-20"]
     assert meta_q["exposure_days"] == 7.0
     assert meta_q["basis"] == "questionnaire"
@@ -290,7 +286,16 @@ def test_cambodia_delivered_recall_and_period_scaling(cambodia_frames):
 
 
 @pytest.mark.requires_s3
-def test_ethiopiarhs_delivered_recall_and_period_scaling(erhs_frames):
+@names_no_household
+def test_ethiopiarhs_delivered_recall_and_period_scaling(capfd):
+    try:
+        _check_erhs()
+    finally:
+        capfd.readouterr()
+
+
+def _check_erhs():
+    erhs_frames = _held_frames("EthiopiaRHS")
     fa = erhs_frames["acquired"]
     exp = erhs_frames["exp"]
     exp_day = erhs_frames["exp_day"]
@@ -306,13 +311,7 @@ def test_ethiopiarhs_delivered_recall_and_period_scaling(erhs_frames):
     for wave in expected_waves:
         assert int(by_wave[wave]) == recs[wave].n_items_delivered
 
-    assert exp_day.index.equals(exp.index)
-    np.testing.assert_allclose(
-        exp_day["Expenditure"].to_numpy(dtype=float),
-        exp["Expenditure"].to_numpy(dtype=float) / 7.0,
-        rtol=1e-12,
-        equal_nan=True,
-    )
+    _check_daily_conversion(exp_day, exp, "Expenditure")
     waves_meta = exp_day.attrs["period"]["EthiopiaRHS"]["waves"]
     assert set(waves_meta) == expected_waves
     for wave in expected_waves:
@@ -323,13 +322,7 @@ def test_ethiopiarhs_delivered_recall_and_period_scaling(erhs_frames):
             "variable-label" if wave == "1994b" else "questionnaire"
         )
 
-    assert qty_day.index.equals(qty.index)
-    np.testing.assert_allclose(
-        qty_day["Quantity"].to_numpy(dtype=float),
-        qty["Quantity"].to_numpy(dtype=float) / 7.0,
-        rtol=1e-12,
-        equal_nan=True,
-    )
+    _check_daily_conversion(qty_day, qty, "Quantity")
 
     with pytest.raises(TypeError, match="not a flow"):
         erhs_frames["country"].food_prices(period="day")
