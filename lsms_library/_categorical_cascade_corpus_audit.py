@@ -1431,7 +1431,7 @@ def simulate_missing_column_policy(
     if policy == "baseline":
         res = lt.get_categorical_mapping(
             fn=fn, tablename=tablename, idxvars=idxvars, dirs=dirs,
-            **{value_col: value_col},
+            **_value_aliases(idxvars, [value_col]),
         )
         return dict(res) if isinstance(res, dict) else res.to_dict()
 

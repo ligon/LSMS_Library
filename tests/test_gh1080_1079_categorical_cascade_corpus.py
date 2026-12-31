@@ -756,7 +756,11 @@ def test_dynamic_option_and_key_as_value(column_gap):
     assert unknown["check"]["selected_level"] is None
     assert alias["check"]["replayed_ok"]
     assert alias["check"]["selected_level"] == "countries/Example/W1/_/categorical_mapping.org"
-    assert simulate_missing_column_policy(**args, idxvars="Code", value_col="Code")
+    expected = lt.get_categorical_mapping(**args, out="Code")
+    for policy in ("baseline", "option_a", "option_b"):
+        assert simulate_missing_column_policy(
+            **args, idxvars="Code", value_col="Code", policy=policy,
+        ) == expected
 
 
 def _mapping_entries(doc):
