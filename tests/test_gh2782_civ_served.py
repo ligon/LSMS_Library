@@ -70,8 +70,10 @@ def test_the_column_survives_every_read(served, round_):
     assert str(served[FLAG].dtype) == 'boolean'
     country = ll.Country(COUNTRY)
     pd.testing.assert_frame_equal(country.plot_inputs(waves=[WAVE]), round_)
-    earlier = country.plot_inputs(waves=[BEFORE])
-    assert earlier.get(FLAG, pd.Series(pd.NA, index=earlier.index)).isna().all()
+    pd.testing.assert_frame_equal(country.plot_inputs(waves=[BEFORE]), served.xs(BEFORE, level='t', drop_level=False))
+    # A request for 2018-19 alone on an empty cache is built from this frame only.
+    earlier = country[BEFORE].plot_inputs()[FLAG]
+    assert str(earlier.dtype) == 'boolean' and earlier.isna().all()
     feature = ll.Feature('plot_inputs')([COUNTRY])
     assert str(feature[FLAG].dtype) == 'boolean' and feature[FLAG].sum() == 66
     assert len(feature) == len(served)
@@ -94,13 +96,11 @@ def test_no_lost_label_supplies_or_receives_a_price(round_, geo):
 
 
 def test_what_the_exclusion_moves(round_, geo):
-    """Against a build that trusts the lost labels: only seed, and only in this round."""
+    """Against a build that trusts the lost labels, only seed values of this round move."""
     before = build(round_.assign(**{FLAG: False}), geo)
     after = build(round_, geo)
     assert before.index.equals(after.index)
     changed = before.Value.fillna(-1).ne(after.Value.fillna(-1))
     lost = after.Price_note.eq(costs.CODE_LOST).fillna(False)
     assert set(after.index.get_level_values('input')[changed]) == {'Seed'}
-    counts = dict(lost_valued=int(before.Value[lost].notna().sum()), others_changed=int((changed & ~lost).sum()))
-    assert counts['lost_valued'] > 0
-    print(counts, before.Value.sum(), after.Value.sum())
+    assert before.Value[lost].notna().any() and after.Value[lost].isna().all()

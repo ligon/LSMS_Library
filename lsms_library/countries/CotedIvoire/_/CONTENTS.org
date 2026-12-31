@@ -1620,8 +1620,10 @@ Under GH #2782, =Input_code_compromised= is a nullable boolean.  The check
 runs on each complete 2021-22 grid before selecting applied lines.  It is
 true on every line of a two-code grid, including all 34 singletons, and
 false on a 24-distinct grid.  Both require 24 positions with valid codes
-and a known household.  Other grids get no verdict.  The field is unknown
-in 2018-19 and can be absent on a return for that wave alone.
+and a known household.  Other grids get no verdict.  The field is missing
+on every 2018-19 row: that file lists applied inputs only, so the check cannot be made.
+=Feature()= drops a column that is missing throughout, so it is absent from a =Feature=
+call for 2018-19 alone.
 
 Keep the labels, quantities and payments as served.  A compromised label
 cannot supply a price or be priced by crop.  A false flag clears only this
