@@ -1809,6 +1809,46 @@ excluded from hashing.
   - Also confirm the site -> village key, which this file records as
     unverified.
 
+** GH #1044 follow-up (2026-12-31 UTC) — limits of the weekly price and site evidence
+
+The diagnostic in =lsms_library/_erhs_1989_food_units_audit.py= leaves the
+weekly codes open.  Of 483 households in =food89=, 314 have a five-digit
+integral absolute =q2= match in pooled =demo123=.  Only 281 have a unique
+match in both directions.  Of those 281, 185 also appear in the partial
+1989 roster required by the panel.  Site 1 links to four named areas.
+Only 8 of 100 households link at site 6 and none of 39 at site 7.
+The proposed Sidamo attribution remains unconfirmed.
+
+Of 2,355 coded reports with positive quantity and value, 348 fall
+outside the three served sources.  Keep purchases, own production and
+gifts separate when comparing unit values.
+
+For a 100 kg quintal and a hypothetical 50–100 kg sack the expected
+same-item price ratio (1 over 4) at equal prices per kg is 1–2.  No
+site and item has even three purchasing households on each side.
+Own-production valuations cannot supply an independent conversion rule.
+Against 1994a purchases of the same item in kg, seven items at code 4
+have at least five purchasing households on each side.  The median
+1989/1994a ratio is 0.57 (range 0.35–1.00).  This weighs against a large
+sack across the board.  Prices vary with site, market, quality and year.
+Restricting 1989 to the 149 purchasing households with a unique link and
+a roster entry, then matching the item within the linked 1994a association,
+gives a median of 0.60 over 18 qualifying item and association pairs.
+This selected group cannot establish a village key for other households.
+At 14, the oil and milk ratios against 1994a litres are 0.75 and 1.24.
+No item at 15 clears the same five-household floor against kg.
+
+The baseline mechanism above needs qualification.  In the current
+=food_kg_factors=, =100 kg= gives a direct weight but cannot anchor
+price-ratio inference.  Simulating 1 alone as =100 kg= converts 32 rows
+(875 kg) and leaves 2,036 without factors.  Assuming 4 alone means kg
+converts 486 directly and 1,568 by inference.  With 1 as =100 kg=, 4 as
+kg and 14 as litre (1 L ≈ 1 kg),
+8,724.82 of 12,144.23 simulated kg come from inferred weights.  Sharing
+Kunna, Tassa and Sini across rounds as well changes 3,510 later prices
+even though their count stays the same.  These are unweighted sensitivity
+calculations.  The whole-wave instruction and the coverage grade stand.
+
 * 1994a — Horse Beans and the harvest period (GH #1882)
 
 *Beans production is unavailable in the served 1994a table.*  Leave it
