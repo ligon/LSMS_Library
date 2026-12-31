@@ -1,6 +1,6 @@
 # Prior-art ledger — EthiopiaRHS 1989 weekly food units (GH #1044)
 
-**Search tier** — Local git and ripgrep, anchored at `e2bfb05e8`.
+**Search tier** — Local git and ripgrep against development at `479078593` and this change.
 The only caller of `_erhs_1989_food_units_audit` is
 `tests/test_gh1044_erhs_1989_food_units.py`. No builder imports it.
 The similarly named unit lookup in the #1884 audit belongs to that module.
