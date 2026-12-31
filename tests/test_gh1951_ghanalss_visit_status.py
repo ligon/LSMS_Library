@@ -1,29 +1,7 @@
-"""Regression & diagnostic test suite for GH #1951 (GhanaLSS 7-wave visit-status
-inventory, independent cover x food cross-tabulation, and pre-ruling refusal/degrade
-rules; split from GH #1148).
+"""#1951 GhanaLSS independent visit evidence and measurement controls.
 
-Includes:
-  * Fast offline synthetic unit tests (``-m "not requires_s3"``) covering:
-      - 7-wave cover-evidence taxonomy;
-      - ``#1148``-style independent cross-tabulation of cover status/date vs.
-        purchase rows and own-production rows (both failure directions:
-        accepted/dated visit with zero food, and positive food on missing,
-        blank, partial, discontinued/NA, undated, duplicated, or out-of-vocab
-        cover slots);
-      - GLSS3-style urban (11-visit) vs. rural (8-visit, slots 9..11 blank)
-        stratification without misclassifying rural slots 9..11;
-      - GLSS7-style household-level binary summary (``hhstatus``) cross-tab;
-      - Pre-ruling refusal/degrade rules separating ``purchased`` and
-        ``produced`` without selecting any household-specific denominator.
-  * Zero cache-hash coupling proof:
-      - AST scan confirming no production module in ``lsms_library`` imports
-        ``_ghanalss_visit_status_audit``;
-      - ``_BUILD_TRANSFORMS`` closure check proving zero registration and zero
-        transitive closure coupling;
-      - Deterministic 64-hex ``Country._table_cache_hash`` and
-        ``Wave._input_hash`` verification (without hardcoding hash literals).
-  * ``@pytest.mark.requires_s3`` held-data 7-wave inventory assertions pinning
-    exact aggregate counts (zero real household identifiers).
+Synthetic records drive every exact count assertion. Held checks use broad
+aggregate patterns and grade invariants only. No household conversion.
 """
 from __future__ import annotations
 
@@ -74,241 +52,370 @@ def test_wave_cover_schema_inventory_covers_all_seven_waves():
     assert bool(by_w.loc["2016-17", "has_hh_final_status"]) is True
 
 
-def test_synthetic_visit_crosstab_both_gh1148_directions_and_immutability():
-    """Verify both #1148 failure directions separately for purchases & own-prod."""
-    # Synthetic households over visits 2..3 (10 households x 2 visits = 20 slots)
-    cover_rows = pd.DataFrame(
-        [
-            # HH_OK: both visits complete & dated, has purchases & own-prod at v2, ZERO food at v3 (Dir 1)
-            {"i": "SYN_OK", "visit": 2, "result": 1, "dated": True},
-            {"i": "SYN_OK", "visit": 3, "result": 1, "dated": True},
-            # HH_PART: v2 partial & dated with positive purchases ONLY; v3 discontinued with positive own-prod ONLY
-            {"i": "SYN_PART", "visit": 2, "result": 2, "dated": True},
-            {"i": "SYN_PART", "visit": 3, "result": 3, "dated": True},
-            # HH_BLANK: v2 blank result + dated with positive purchases; v3 complete but undated with positive both
-            {"i": "SYN_BLANK", "visit": 2, "result": np.nan, "dated": True},
-            {"i": "SYN_BLANK", "visit": 3, "result": 1, "dated": False},
-            # HH_MISS_SLOT: v2 complete & dated (zero purchases, pos own-prod); v3 missing slot with pos purchases
-            {"i": "SYN_MISS_SLOT", "visit": 2, "result": 1, "dated": True},
-            # HH_DUP: v2 duplicate conflicting rows (1 and 2) with pos pur; v3 out-of-vocab code 4 with pos own
-            {"i": "SYN_DUP", "visit": 2, "result": 1, "dated": True},
-            {"i": "SYN_DUP", "visit": 2, "result": 2, "dated": True},
-            {"i": "SYN_DUP", "visit": 3, "result": 4, "dated": True},
-            # SYN_NO_COVER: absent from cover_rows entirely, yet has positive food at v2
-        ]
-    )
-    pur = pd.DataFrame(
-        [
-            {"i": "SYN_OK", "visit": 2},
-            {"i": "SYN_PART", "visit": 2},
-            {"i": "SYN_BLANK", "visit": 2},
-            {"i": "SYN_BLANK", "visit": 3},
-            {"i": "SYN_MISS_SLOT", "visit": 3},
-            {"i": "SYN_DUP", "visit": 2},
-            {"i": "SYN_NO_COVER", "visit": 2},
-        ]
-    )
-    own = pd.DataFrame(
-        [
-            {"i": "SYN_OK", "visit": 2},
-            {"i": "SYN_PART", "visit": 3},
-            {"i": "SYN_BLANK", "visit": 3},
-            {"i": "SYN_MISS_SLOT", "visit": 2},
-            {"i": "SYN_DUP", "visit": 3},
-            {"i": "SYN_NO_COVER", "visit": 2},
-        ]
-    )
-    cover_before = cover_rows.copy(deep=True)
-    pur_before = pur.copy(deep=True)
-    own_before = own.copy(deep=True)
+def _ids(*names):
+    return pd.Index(names, dtype="string", name="i")
 
-    households = [
-        "SYN_OK",
-        "SYN_PART",
-        "SYN_BLANK",
-        "SYN_MISS_SLOT",
-        "SYN_DUP",
-        "SYN_NO_COVER",
+
+def _dates(*day):
+    return pd.to_datetime([f"2040-03-{d:02d}" if d else None for d in day])
+
+
+def _sheet(ids, visits, dates, results=None):
+    rows = pd.DataFrame({"i": ids, "visit": visits, "date": _dates(*dates)})
+    if results is not None:
+        rows["result"] = results
+    return rows
+
+
+def _readings(*names, visits=(2, 3)):
+    df = pd.DataFrame({"i": list(names), **{str(v): 0.0 for v in visits}})
+    values = audit._measurement(df, {str(v): v for v in visits})
+    return {"food_purchase_expenditure": values, "food_own_quantity": values}
+
+
+def test_duplicate_household_rows_unknown_and_absence_are_distinct():
+    hh = _ids("left", "right", "missing", "blank")
+    page = pd.DataFrame({
+        "i": ["left", "left", "right", "right", "blank"],
+        "status": ["done", "done", "done", None, None],
+    })
+    seen = audit._household_status(page.i, page.status, hh)
+    assert seen.to_list() == ["duplicate_agree", "duplicate_conflict", "no_page", "unknown"]
+    shuffled = page.iloc[::-1]
+    pd.testing.assert_series_equal(seen, audit._household_status(shuffled.i, shuffled.status, hh))
+
+
+def test_round_dates_increasing_or_not_never_stand_for_acceptance():
+    first = _dates(3, 3, 3, 3, 3, None, None)
+    second = _dates(3, 2, 6, 21, None, 3, None)
+    assert audit._round_status(first.to_series(index=range(7)), second.to_series(index=range(7))).tolist() == [
+        "same_day", "reversed", "outside_fortnight_band", "ordered_in_band",
+        "no_second", "no_first", "both_missing_or_invalid",
     ]
-    grid = audit.normalize_per_visit_cover(
-        cover_rows, households=households, visit_range=[2, 3]
-    )
-    res = audit.cross_tabulate_visit_status_vs_food(grid, pur, own)
-
-    # Inputs must never be mutated.
-    pd.testing.assert_frame_equal(cover_rows, cover_before)
-    pd.testing.assert_frame_equal(pur, pur_before)
-    pd.testing.assert_frame_equal(own, own_before)
-
-    ct = res["crosstab"]
-    assert int(ct["n_slots"].sum()) == 12
-    assert int(ct.loc["complete_dated", "n_slots"]) == 3
-    assert int(ct.loc["no_cover_hh", "n_slots"]) == 2
-    assert int(ct.loc["missing_slot", "n_slots"]) == 1
-    assert int(ct.loc["dup_conflict", "n_slots"]) == 1
-    assert int(ct.loc["out_of_vocab", "n_slots"]) == 1
-
-    # Direction 1: accepted & dated slots with zero food rows
-    d1 = res["direction_1_accepted_zero_food"]
-    assert d1["accepted_dated_slots"] == 3
-    assert d1["pur_zero_on_accepted_dated"] == 2  # SYN_OK v3 + SYN_MISS_SLOT v2
-    assert d1["own_zero_on_accepted_dated"] == 1  # SYN_OK v3
-    assert d1["either_zero_on_accepted_dated"] == 1  # SYN_OK v3
-
-    # Direction 2: positive food sitting beside non-accepted cover status
-    d2 = res["direction_2_food_without_accepted"]
-    assert d2["pur_pos_without_accepted_dated"] == 6
-    assert d2["own_pos_without_accepted_dated"] == 4
-    assert d2["pur_pos_on_missing_cover_or_slot"] == 2  # SYN_MISS_SLOT v3 + SYN_NO_COVER v2
-    assert d2["own_pos_on_missing_cover_or_slot"] == 1  # SYN_NO_COVER v2
-    assert d2["pur_pos_on_blank_status"] == 1
-    assert d2["pur_pos_on_partial"] == 1
-    assert d2["own_pos_on_discontinued_or_na"] == 1
-    assert d2["pur_pos_on_undated_complete"] == 1
-    assert d2["own_pos_on_undated_complete"] == 1
-    assert d2["pur_pos_on_dup_slot"] == 1
-    assert d2["own_pos_on_out_of_vocab"] == 1
+    parts = pd.DataFrame({"d": [1, 31, 2.5, 1, None], "m": [4, 4, 4, 4, 4],
+                          "y": [55, 55, 55, 0, 55]})
+    dates = audit._parse_dmy(parts, "d", "m", "y", short=True)
+    assert dates.notna().to_list() == [True, False, False, False, False]
 
 
-def test_synthetic_stratified_glss3_respects_urban_rural_slot_boundary():
-    """Rural visits 9..11 are structurally blank and separated from visits 2..8."""
-    rows = []
-    # Urban HH: visits 2..11 complete_dated
-    for v in range(2, 12):
-        rows.append({"i": "SYN_URB", "visit": v, "result": 1, "dated": True})
-    # Rural HH: visits 2..8 complete_dated; visits 9..11 blank & undated (structural)
-    for v in range(2, 9):
-        rows.append({"i": "SYN_RUR", "visit": v, "result": 1, "dated": True})
-    for v in range(9, 12):
-        rows.append({"i": "SYN_RUR", "visit": v, "result": np.nan, "dated": False})
-
-    cover = pd.DataFrame(rows)
-    pur = pd.DataFrame(
-        [{"i": "SYN_URB", "visit": v} for v in range(2, 12)]
-        + [{"i": "SYN_RUR", "visit": v} for v in range(2, 9)]
-        + [{"i": "SYN_RUR", "visit": 9}]  # single leakage cell in rural slot 9
-    )
-    own = pd.DataFrame([{"i": "SYN_RUR", "visit": 2}])
-    strata = {"SYN_URB": "Urban", "SYN_RUR": "Rural"}
-
-    grid = audit.normalize_per_visit_cover(
-        cover, households=["SYN_URB", "SYN_RUR", "SYN_UNM"], visit_range=range(2, 12)
-    )
-    res = audit.cross_tabulate_visit_status_vs_food(
-        grid, pur, own, strata=strata, slot_split_visit=8
-    )
-    ct = res["crosstab"]
-    # Rural slots > 8 are isolated under ("Rural", "v_gt_8", "blank_undated")
-    assert int(ct.loc[("Rural", "v_gt_8", "blank_undated"), "n_slots"]) == 3
-    assert int(ct.loc[("Rural", "v_gt_8", "blank_undated"), "pur_pos"]) == 1
-    assert int(ct.loc[("Urban", "v_gt_8", "complete_dated"), "n_slots"]) == 3
-    assert int(ct.loc[("Unmatched", "v_le_8", "no_cover_hh"), "n_slots"]) == 7
+def test_section_result_can_exist_without_second_date_or_y00a(monkeypatch):
+    """A missing Round 2 date cannot erase a Y00B result."""
+    a = pd.DataFrame({
+        "i": ["undated", "no_section"], "DAY1": 12, "MO1": 5, "YR1": 53,
+        "DAY2": [np.nan, 22], "MO2": 5, "YR2": 53,
+    })
+    b = pd.DataFrame({
+        "i": ["undated", "no_a", "blank", "no_section"],
+        "SECTION": [12, 12, 12, 11], "RESULT1": [1, 2, np.nan, 1],
+        "RESULT2": [np.nan, 1, np.nan, np.nan],
+    })
+    b = b.assign(DAY1=22, MO1=5, YR1=53, DAY2=np.nan, MO2=np.nan, YR2=np.nan)
+    c = pd.DataFrame({"i": ["only_c"]})
+    pages = {"Data/Y00A.DAT": a, "Data/Y00B.DAT": b, "Data/Y00C.DAT": c}
+    monkeypatch.setattr(audit, "_read", lambda w, f: pages[f])
+    monkeypatch.setattr(audit, "_read_dct_variable_names", lambda *args: ["HID"])
+    readings = _readings("no_a", visits=[1])
+    readings["food_own_value_per_occasion"] = readings.pop("food_own_quantity")
+    monkeypatch.setattr(audit, "_source_measurements", lambda *args: (readings, {}))
+    monkeypatch.setattr(audit, "_release", lambda x: x)
+    out = audit.audit_wave_1988_89()
+    assert out["households"] == 5
+    assert out["section_by_round"]["complete/no_second"] == 1
+    assert out["section_by_round"]["partial/no_page"] == 1
+    assert out["section_by_round"]["no_page/ordered_in_band"] == 1
+    assert out["section_by_round"]["blank/no_page"] == 1
+    assert out["section_by_checkup"]["partial/complete"] == 1
+    assert out["section_result2_date"]["complete_undated"] == 1
+    assert out["dispositions"]["food_own_value_per_occasion"] == {"withhold_nonrecall": 5}
+    assert out["dispositions"]["food_purchase_expenditure"] == {"withhold_no_visit_result": 5}
 
 
-def test_synthetic_hh_summary_glss7_style_both_directions():
-    """Verify binary hhstatus x visit-count cross-tabulation (GLSS7 pattern)."""
-    cover_hh = pd.DataFrame(
-        [
-            {"i": "SYN_C6", "cover_status": "all_7_visits_completed"},
-            {"i": "SYN_C3", "cover_status": "all_7_visits_completed"},
-            {"i": "SYN_C0", "cover_status": "all_7_visits_completed"},
-            {"i": "SYN_N6", "cover_status": "not_all_visits_completed"},
-            {"i": "SYN_N0", "cover_status": "not_all_visits_completed"},
-        ]
-    )
-    pur_counts = {"SYN_C6": 6, "SYN_C3": 3, "SYN_N6": 6}
-    own_counts = {"SYN_C6": 4, "SYN_N6": 6}
-
-    res = audit.cross_tabulate_hh_summary_vs_food(
-        cover_hh,
-        pur_counts,
-        own_counts,
-        scheduled_asks=6,
-        accepted_statuses=("all_7_visits_completed",),
-    )
-    d1 = res["direction_1_accepted_zero_or_short_food"]
-    assert d1["accepted_households"] == 3
-    assert d1["pur_zero_on_accepted"] == 1  # SYN_C0
-    assert d1["pur_short_on_accepted"] == 2  # SYN_C3 + SYN_C0
-    assert d1["either_zero_on_accepted"] == 1  # SYN_C0
-
-    d2 = res["direction_2_food_on_non_accepted"]
-    assert d2["non_accepted_households"] == 2
-    assert d2["pur_pos_on_non_accepted"] == 1  # SYN_N6
-    assert d2["pur_full_schedule_on_non_accepted"] == 1  # SYN_N6 has all 6 visits!
-    assert d2["own_full_schedule_on_non_accepted"] == 1
+def test_measurements_distinguish_absence_blank_zero_and_other_payloads():
+    ids = ["zero", "absent", "blank", "positive", "negative", "bad", "marker", "mixed"]
+    hh = _ids(*ids)
+    df = pd.DataFrame({
+        "i": ["zero", "blank", "positive", "negative", "bad", "marker", "mixed", "mixed"],
+        "v": [0, np.nan, 7.5, -9, "non-numeric", 1e100, 0, 14.75],
+    })
+    before = df.copy(deep=True)
+    data = audit._measurement(df, {"v": 2})
+    flags = audit._observed(data.cells.reindex(audit._grid(hh, [2]), fill_value=0))
+    for key, expected in [
+        ("zero", "only_zero_among_reported"), ("absent", "no_source_row"),
+        ("blank", "all_blank"), ("negative", "negative"), ("positive", "positive"),
+        ("bad", "invalid"), ("marker", "marker"),
+    ]:
+        assert flags.loc[(key, 2), expected]
+    assert flags.loc[("mixed", 2), ["zero", "positive"]].all()
+    assert not flags.loc[("mixed", 2), "only_zero_among_reported"]
+    assert not flags.loc[("marker", 2), "positive"]
+    assert flags["zero"].sum() == 2
+    pd.testing.assert_frame_equal(df, before)
 
 
-def test_synthetic_pre_ruling_refusal_rules_separate_purchased_and_produced():
-    """Verify pre-ruling eligibility refuses/degrades purchased & produced separately."""
-    # 1. Wave without per-visit status & separate own-prod recall (1987-88 / 1988-89)
-    e_early = audit.evaluate_pre_ruling_exposure_eligibility(
-        None,
-        wave_evidence_tier="round_dates_only_no_visit_result",
-        own_prod_separate_recall=True,
-        households=["SYN_1", "SYN_2"],
-    )
-    assert e_early["purchased"] == {audit.VERDICT_REFUSE_NO_VISIT_STATUS: 2}
-    assert e_early["produced"] == {audit.VERDICT_REFUSE_SEPARATE_RECALL: 2}
+def test_both_directions_by_measurement_with_independent_cover():
+    hh = _ids("blank", "absent", "partial", "na", "clear", "unknown", "dup", "undated")
+    df = _sheet(["blank", "partial", "na", "clear", "unknown", "dup", "dup", "undated"],
+                [2] * 8, [3] * 7 + [None], [None, 2, 3, 1, 11, 1, 2, 1])
+    before = df.copy(deep=True)
+    page = audit._page(df, hh, [2], third="not_applicable")
+    pur = pd.DataFrame({"i": hh.drop("clear"), "v": 2.75})
+    own = pd.DataFrame({"i": ["na", "clear"], "v": [0.75, 0]})
+    readings = {"purchase": audit._measurement(pur, {"v": 2}),
+                "own": audit._measurement(own, {"v": 2})}
+    result, outside = audit._compare(readings, hh, [2], pages={"source": page})
+    assert not outside.any()
+    p = result["purchase"]["source"]
+    assert p["complete_dated"]["no_source_row"] == 1
+    assert p["complete_dated"]["zero"] == 0
+    for name in ("no_page_unlinked", "blank_dated", "partial_dated", "not_applicable_dated",
+                 "duplicate_unlinked", "unknown_dated", "complete_unlinked"):
+        assert p[name]["positive"] == 1
+    assert result["own"]["source"]["complete_dated"]["zero"] == 1
+    assert result["own"]["source"]["partial_dated"]["positive"] == 0
+    pd.testing.assert_frame_equal(df, before)
 
-    # 2. Multi-visit status-bearing wave: one HH has partial visit 3 with pur>0 & own=0
-    cover = pd.DataFrame(
-        [
-            {"i": "SYN_FULL", "visit": 2, "result": 1, "dated": True},
-            {"i": "SYN_FULL", "visit": 3, "result": 1, "dated": True},
-            {"i": "SYN_ASYM", "visit": 2, "result": 1, "dated": True},
-            {"i": "SYN_ASYM", "visit": 3, "result": 2, "dated": True},
-            {"i": "SYN_MISS", "visit": 2, "result": 1, "dated": True},
-        ]
-    )
-    grid = audit.normalize_per_visit_cover(
-        cover, households=["SYN_FULL", "SYN_ASYM", "SYN_MISS", "SYN_ABS"], visit_range=[2, 3]
-    )
-    pur = pd.DataFrame(
-        [
-            {"i": "SYN_FULL", "visit": 2},
-            {"i": "SYN_ASYM", "visit": 3},  # positive purchase on partial visit 3!
-        ]
-    )
-    own = pd.DataFrame([{"i": "SYN_FULL", "visit": 2}])  # zero own-prod on SYN_ASYM v3
-    ct = audit.cross_tabulate_visit_status_vs_food(grid, pur, own)
-    elig = audit.evaluate_pre_ruling_exposure_eligibility(
-        ct["slot_frame"], wave_evidence_tier="per_visit_long_partb_and_parta_grid"
-    )
 
-    assert elig["purchased"] == {
-        audit.VERDICT_ELIGIBLE_FULL_COMPLETE: 1,
-        audit.VERDICT_REFUSE_COVER_ABSENT_HH: 1,
-        audit.VERDICT_REFUSE_MISSING_OR_BLANK_SLOT: 1,
-        audit.VERDICT_REFUSE_NON_ACCEPTED_WITH_FOOD: 1,  # SYN_ASYM
-    }
-    assert elig["produced"] == {
-        audit.VERDICT_DEGRADE_NON_ACCEPTED_ZERO_FOOD: 1,  # SYN_ASYM has 0 own-prod on partial v3
-        audit.VERDICT_ELIGIBLE_FULL_COMPLETE: 1,
-        audit.VERDICT_REFUSE_COVER_ABSENT_HH: 1,
-        audit.VERDICT_REFUSE_MISSING_OR_BLANK_SLOT: 1,
+def test_blank_markers_and_malformed_numbers_remain_separate():
+    df = pd.DataFrame({"i": ["x"] * 4, "v": [None, "  ", ".", "unreadable"]})
+    cells = audit._measurement(df, {"v": 2}).cells
+    assert cells.loc[("x", 2), "blank"] == 3
+    assert cells.loc[("x", 2), "invalid"] == 1
+    states = audit._result(df.v)
+    assert states.to_list() == ["blank", "blank", "blank", "unknown"]
+
+
+def test_reports_extra_status_and_food_without_approving_subset():
+    hh = _ids("wrong_code", "only_food", "unknown_code", "valid")
+    rows = _sheet([name for name in hh for _ in (2, 3)], [2, 3] * len(hh),
+                  [1, 4] * len(hh), [1] * (2 * len(hh)))
+    extras = _sheet(["wrong_code", "unknown_code"], [9, None], [7, 8], [2, 1])
+    page = audit._page(pd.concat([rows, extras], ignore_index=True), hh, [2, 3])
+    food = pd.DataFrame({"i": ["only_food"], "v": [12.5]})
+    readings = {"food_purchase_expenditure": audit._measurement(food, {"v": 9})}
+    out = audit._assess({"main": page}, [], {}, readings, hh, [2, 3], "main", {})
+    assert out["pages"]["main"]["unexpected_or_null_rows"] == 2
+    assert out["household_blockers"]["unexpected_measurement"] == 1
+    assert out["measurements"]["food_purchase_expenditure"]["outside_calendar_cells"]["positive"] == 1
+    assert out["dispositions"]["food_purchase_expenditure"] == {
+        "withhold_unresolved_cover": 3, "complete_cover_pending_ruling": 1,
     }
 
-    # 3. Stratified wave (1991-92) refused wholesale pending #1083
-    e_strat = audit.evaluate_pre_ruling_exposure_eligibility(
-        ct["slot_frame"],
-        wave_evidence_tier="per_visit_wide_partial_result_stratified",
-        stratified_schedule=True,
-    )
-    assert e_strat["purchased"] == {audit.VERDICT_REFUSE_STRATIFIED_UNESTABLISHED: 4}
-    assert e_strat["produced"] == {audit.VERDICT_REFUSE_STRATIFIED_UNESTABLISHED: 4}
+
+def test_missing_cover_or_measurement_identity_fails_closed():
+    with pytest.raises(ValueError, match="Unkeyed"):
+        audit._universe(pd.Series(["alpha", pd.NA]))
+    df = pd.DataFrame({"i": ["unexpected"], "x": 0})
+    with pytest.raises(ValueError, match="outside household"):
+        audit._compare({"test": audit._measurement(df, {"x": 2})}, _ids("first"), [2])
 
 
-def test_missing_columns_guard():
-    with pytest.raises(ValueError, match="missing required columns"):
-        audit.normalize_per_visit_cover(
-            pd.DataFrame({"i": ["SYN_1"]}), households=["SYN_1"], visit_range=[2]
-        )
+def test_nonfood_and_screen_exclusions_and_glss7_distinct_payloads(monkeypatch):
+    table = pd.DataFrame({"Preferred Label": ["dish", ""], "Code_9b": [71, 82],
+                          "Code_8h": [53, np.nan], "Label_8h": ["mock", ""]})
+    monkeypatch.setattr(audit, "df_from_orgfile", lambda *args, **kwargs: table)
+    p = pd.DataFrame({"i": list("abcd"), "freqcd": [71, 82, 71, 35],
+                      "s9bq1a": [0.0, 1.25, 4.25, 6.75], "s9bq1b": [3.5, np.nan, np.nan, 7]})
+    o = pd.DataFrame({"i": list("abc"), "foodcd": 53, "s8hq1": [1, 2, np.nan],
+                      "s8hq3q": [2.25, 3.75, 1.5]})
+    monkeypatch.setattr(audit, "_read", lambda w, path, **kw: p if "9b" in path else o)
+    reads, counts = audit._source_measurements("2016-17", [2])
+    assert counts["purchase"]["unknown_item"] == 1
+    assert reads["module_purchase_expenditure"].cells.positive.sum() == 3
+    assert reads["nonfood_purchase_expenditure"].cells.positive.sum() == 1
+    assert reads["food_purchase_expenditure"].cells.positive.sum() == 1
+    assert reads["food_purchase_quantity"].cells.positive.sum() == 1
+    assert reads["food_purchase_quantity"].cells.loc[("a", 2), "positive"] == 1
+    assert reads["food_purchase_expenditure"].cells.loc[("a", 2), "positive"] == 0
+    assert reads["food_own_quantity"].cells.positive.sum() == 2
+    assert reads["screen_excluded_own_quantity"].cells.positive.sum() == 1
+    assert audit._food_selection("2005-06", o, purchases=False)["food_selected"].sum() == 1
+    o6 = o.assign(foodcd=["mock", "unmatched", "mock"], s8hq1=["yes", "yes", "no"])
+    assert audit._food_selection("2012-13", o6, purchases=False)["food_selected"].sum() == 1
+    with pytest.raises(ValueError, match="Unexpected questionnaire"):
+        audit._source_measurements("2016-17", [2, 3])
 
 
-# ---------------------------------------------------------------------------
-# Zero cache-hash coupling proof (AST + _BUILD_TRANSFORMS + deterministic hash)
-# ---------------------------------------------------------------------------
+def test_glss3_locality_uses_cluster_field_not_id_prefix_or_inferred_protocol():
+    # Deliberately share the household-key prefix across separate clusters.
+    hh = _ids("SYN_first", "SYN_second", "SYN_absent", "SYN_unknown")
+    pov = pd.DataFrame({"i": hh[:3], "clust": [12, 12345, 75]})
+    local = pd.Series(["urban", "urban", "urban", "no_page"], index=hh)
+    first = _sheet([hh[0]] * 11, range(1, 12), list(range(1, 12)), [1] * 11)
+    second = _sheet([hh[1]] * 8, range(1, 9), list(range(1, 9)), [1] * 8)
+    b = pd.concat([first, second], ignore_index=True)
+    page = audit._page(b, hh, range(1, 12), third="not_applicable")
+    profiles = audit._date_patterns(pov, b, page, local)
+    assert profiles["urban_cluster_pattern"] == {
+        "no_grid": 1, "no_valid_late_date": 1, "late_date_seen": 1,
+    }
+    # Repeated positives can produce several rows in a single slot.
+    f = pd.DataFrame({"i": [hh[0], hh[0], hh[1]],
+                      "late_a": [4.5, 3.5, 1e92], "late_b": [9, 3.5, np.nan]})
+    readings = {"food_own_quantity": audit._measurement(f, {"late_a": 9, "late_b": 10})}
+    late = audit._late_evidence(readings, local)["food_own_quantity"]["urban"]
+    assert late == {"positive_rows": 2, "positive_cells": 4, "positive_slots": 2,
+                    "positive_households": 1, "marker_cells": 1}
+    refused = audit._withhold(readings, hh, "withhold_stratified_protocol")
+    assert refused["food_own_quantity"] == {"withhold_stratified_protocol": 4}
+
+
+def test_exact_numbering_cannot_be_inferred_from_endpoints():
+    variants = {
+        "complete": [6, 3, 1, 5, 4, 2],
+        "calendar": [5, 4, 2, 7, 6, 3],
+        "gap": [1, 2, 4, 5, 6],
+        "repeated": [1, 2, 2, 4, 5, 6],
+        "extra": [1, 2, 3, 4, 5, 6, 7],
+        "blank": [2, 3, 4, 5, 6, 7, np.nan],
+        "fraction": [1, 2, 3.5, 4, 5, 6],
+    }
+    b = pd.DataFrame([(i, n) for i, numbers in variants.items() for n in numbers],
+                     columns=["i", "reported"])
+    group = audit._numbering(b, _ids(*variants, "absent"))
+    assert group["complete"] == "exact_1_to_6"
+    assert group["calendar"] == "exact_2_to_7"
+    assert group["absent"] == "no_page"
+    assert group[["gap", "repeated", "extra", "blank", "fraction"]].eq("other_or_incomplete").all()
+
+
+def _glss4_inputs(*, shifted=False, conflict=False):
+    records = []
+    for source, days in (("SEC0A.DTA", [1]), ("SEC0C.DTA", [1, 2, 3]),
+                         ("SEC0B.DTA", [2, 3, 4, 5, 6, 7])):
+        for d in days:
+            is_b = source == "SEC0B.DTA"
+            number = d - 1 if shifted and is_b else d
+            result = 2 if source == "SEC0C.DTA" and d == 2 and conflict else 1
+            records.append({
+                "i": "fiction", "source": source, "visitcd": number, "s0result": result,
+                "parsed_date": _dates(d)[0], "s0rsltck": np.nan, "s0chkrst": np.nan,
+            })
+    return pd.DataFrame(records)
+
+
+def _run_four(rows):
+    key = ["t", "i", "source", "source_record"]
+    original = rows.assign(t="1998-99", source_record=range(len(rows))).set_index(key)
+    _, linked = audit.visit_dates._reconcile(original, "1998-99")
+    readings = _readings("fiction", visits=range(2, 8))
+    return audit._glss4(linked.reset_index(), audit._universe(rows.i), readings, {})
+
+
+@pytest.mark.parametrize("shifted", [False, True])
+def test_conflict_compared_on_common_event_even_when_raw_codes_differ(shifted):
+    clean = _run_four(_glss4_inputs(shifted=shifted))
+    assert clean["overlap"]["B_C"] == {"result_agree": 2}
+    assert clean["dispositions"]["food_purchase_expenditure"]["complete_cover_pending_ruling"] == 1
+    conflict = _run_four(_glss4_inputs(shifted=shifted, conflict=True))
+    assert conflict["overlap"]["B_C"] == {"result_agree": 1, "result_conflict": 1}
+    assert conflict["household_blockers"]["B_C"] == 1
+    for refusal in conflict["dispositions"].values():
+        assert refusal["complete_cover_pending_ruling"] == 0
+
+
+def test_missing_anchor_and_c_only_cover_veto_and_stay_in_universe():
+    rows = _glss4_inputs()
+    c = rows.loc[rows.source.eq("SEC0C.DTA")].assign(i="only_c")
+    no_a = rows.loc[rows.source.ne("SEC0A.DTA")]
+    raw = pd.concat([no_a, c], ignore_index=True)
+    out = _run_four(raw)
+    assert out["only_c"] == 1
+    assert out["household_blockers"]["A"] == 2
+    assert out["dispositions"]["food_own_quantity"]["withhold_unresolved_cover"] == 2
+    assert out["overlap"]["B_C"] == {"unresolved": 4}
+
+
+def test_duplicate_date_or_result_cannot_change_evidence_with_order():
+    rows = _glss4_inputs()
+    extra = rows.loc[rows.source.eq("SEC0B.DTA") & rows.visitcd.eq(3)].assign(s0result=2)
+    raw = pd.concat([rows, extra], ignore_index=True)
+    one = _run_four(raw)
+    assert _run_four(raw.iloc[::-1]) == one
+    assert one["pages"]["B"]["duplicate_reported"]["conflict"] == 1
+    assert one["pages"]["B"]["adjacent_gaps"]["pairs"] == 3
+    assert one["overlap"]["B_C"] == {"result_agree": 1, "unresolved": 1}
+    assert one["dispositions"]["food_purchase_expenditure"]["complete_cover_pending_ruling"] == 0
+    extra = extra.assign(s0result=1)
+    agree = _run_four(pd.concat([rows, extra], ignore_index=True))
+    assert agree["pages"]["B"]["duplicate_reported"]["agree"] == 1
+    assert agree["dispositions"]["food_purchase_expenditure"]["complete_cover_pending_ruling"] == 0
+
+
+def test_different_days_are_unresolved_as_outcomes_and_bad_gaps_veto():
+    a = _sheet(["story"] * 3, [1, 2, 3], [3, 4, 6], [1, 1, 1])
+    b = _sheet(["story"] * 3, [1, 2, 3], [3, 5, 2], [1, 2, 1])
+    hh = _ids("story")
+    left = audit._page(a, hh, [1, 2, 3])
+    right = audit._page(b, hh, [1, 2, 3])
+    overlap, unresolved = audit._overlap(left, right, results=True)
+    assert overlap == {"result_agree": 1, "different_dates": 2}
+    assert unresolved.all()
+    assert right.problems["nonincreasing"].all()
+    assert right.report["adjacent_gaps"]["reversed"] == 1
+
+
+def test_same_day_observed_but_not_linked_or_usable_for_completion():
+    hh = _ids("repeat")
+    raw = _sheet(["repeat"] * 3, [1, 2, 3], [1, 1, 2], [1, 1, 1])
+    page = audit._page(raw, hh, range(1, 4))
+    assert page.report["adjacent_gaps"]["same_day"] == 1
+    assert page.report["adjacent_gaps"]["pairs"] == 2
+    assert page.slots.linked.sum() == 1
+    assert page.problems["repeated_date"].all()
+    assert page.problems["nonincreasing"].all()
+
+
+def test_unresolved_and_repeat_in_reported_numbers_even_when_assigned_dates_distinct():
+    b = _sheet(["story"] * 3, [2, 3, 4], [3, 4, 5], [1, 1, 1])
+    b["reported"] = [2, 2, np.nan]
+    hh = _ids("story")
+    page = audit._page(b, hh, [2, 3, 4])
+    assert page.report["duplicate_reported"]["conflict"] == 1
+    assert page.report["unexpected_or_null_rows"] == 1
+    assert page.report["adjacent_gaps"]["pairs"] == 0
+    assert page.slots["linked"].sum() == 0
+    assert page.problems["duplicate"].all()
+
+
+def test_glss5_b1_only_and_absent_b2_are_not_absent_from_part_b():
+    hh = _ids("A_B1", "B1", "only_A")
+    a = pd.DataFrame({"i": ["A_B1", "only_A"]})
+    b1 = pd.DataFrame({"i": ["A_B1", "B1"]})
+    empty = pd.DataFrame({"i": []})
+    evidence = audit._part_b_coverage(hh, a, empty, b1, empty)
+    assert evidence == {"a_without_b2": 2, "a_without_any_part_b_cover": 1,
+                        "b1_without_b2": 2, "only_b1_cover": 1}
+
+
+def test_glss6_checkup_is_never_a_primary_result():
+    hh = _ids("skipped", "partial", "unknown", "complete")
+    rows = _sheet(hh, [2] * 4, [1] * 4, [3, 2, np.nan, 1])
+    rows["check"] = [1, 1, 1, 2]
+    page = audit._page(rows, hh, [2], third="discontinued")
+    assert page.report["slot_states"] == {"discontinued": 1, "partial": 1, "blank": 1, "complete": 1}
+    assert page.problems["unclear_checkup"].sum() == 1
+    assert page.problems.any(axis=1).all()
+
+
+def test_release_is_banded_and_rejects_keyed_frames():
+    assert audit._release({"example": {"none": 0, "little": 6, "more": 427}}) == {
+        "example": {"none": "none", "little": "under 100", "more": "400–499"}
+    }
+    for invalid in (pd.DataFrame({"i": ["fiction"]}), 2.0, "unexpected", -1):
+        with pytest.raises(TypeError, match="aggregate cover"):
+            audit._release({"slots": invalid})
+    assert audit._release({"positive_median_days": 1.5})["positive_median_days"] == 1.5
+
+
+def test_nullable_and_plain_flags_still_release_only_banded_counts():
+    hh = _ids("test")
+    rows = _sheet(["test"], [2], [1], [1])
+    page = audit._page(rows, hh, [2])
+    flags = {"nullable": pd.Series(True, index=hh, dtype="boolean")}
+    out = audit._assess({"main": page}, [], flags, _readings("test", visits=[2]),
+                        hh, [2], "main", {})
+    assert audit._release(out)["household_blockers"]["nullable"] == "under 100"
 
 
 class TestZeroCacheHashCoupling:
@@ -358,10 +465,6 @@ class TestZeroCacheHashCoupling:
                 assert wh1 == wh2
 
 
-# ---------------------------------------------------------------------------
-# Held-data L1 7-wave inventory assertions (aggregate counts only, zero HH IDs)
-# ---------------------------------------------------------------------------
-
 
 @pytest.fixture(scope="module")
 def held_ghanalss_audit():
@@ -369,182 +472,77 @@ def held_ghanalss_audit():
 
 
 @pytest.mark.requires_s3
-class TestGH1951HeldGhanaLSSSevenWaveAudit:
-    def test_1987_88_glss1_round_dates_only_and_cover_gaps(self, held_ghanalss_audit):
-        w = held_ghanalss_audit["waves"]["1987-88"]
-        assert w["evidence_tier"] == "round_dates_only_no_visit_result"
-        assert w["dct_var_count"] == 50
-        assert w["n_cover_hh"] == 3147
-        assert w["n_pur_pos_hh"] == 3122
-        assert w["n_own_pos_hh"] == 2272
-        assert w["n_food_hh_missing_cover"] == 2
-        assert w["gap_median_days"] == 14.0
-        assert w["gap_same_day_count"] == 336
-        assert w["gap_outside_7_21_count"] == 410
-        assert w["gap_negative_count"] == 16
+class TestReleasedAggregates:
+    @pytest.mark.parametrize("wave", audit.GHANALSS_WAVES)
+    def test_independent_waves_are_banded_and_have_no_keyed_output(self, held_ghanalss_audit, wave):
+        report = held_ghanalss_audit["waves"][wave]
+        assert report["wave"] == wave
+        assert report["households"] != "none"
+        assert report["measurements"]["module_purchase_expenditure"]["slots"]["positive"] != "none"
+        assert report["measurements"]["food_purchase_expenditure"]["slots"]["positive"] != "none"
+        assert "households" in report and "dispositions" in report
 
-        d1 = w["hh_crosstab"]["direction_1_accepted_zero_or_short_food"]
-        d2 = w["hh_crosstab"]["direction_2_food_on_non_accepted"]
-        assert d1["accepted_households"] == 3134
-        assert d1["pur_zero_on_accepted"] == 15
-        assert d1["either_zero_on_accepted"] == 8
-        assert d2["pur_pos_on_non_accepted"] == 3
-        assert w["pre_ruling_eligibility"] == {
-            "purchased": {audit.VERDICT_REFUSE_NO_VISIT_STATUS: 3149},
-            "produced": {audit.VERDICT_REFUSE_SEPARATE_RECALL: 3149},
-        }
+        def walk(item):
+            if isinstance(item, dict):
+                assert not ({"i", "HID", "clust", "nh", "slot_frame", "source_record"} & set(item))
+                for key, child in item.items():
+                    if key == "positive_median_days":
+                        assert child is None or isinstance(child, float)
+                    else:
+                        walk(child)
+            else:
+                assert isinstance(item, str)
 
-    def test_1988_89_glss2_y00b_section12_result_and_food_crosstab(self, held_ghanalss_audit):
-        w = held_ghanalss_audit["waves"]["1988-89"]
-        assert w["evidence_tier"] == "section_result_only"
-        assert w["dct_y00a_var_count"] == 50
-        assert w["dct_y00b_var_count"] == 16
-        assert w["n_y00a_hh"] == 3194
-        assert w["n_y00b_s12_hh"] == 3186
-        assert w["n_pur_pos_hh"] == 3185
-        assert w["n_own_pos_hh"] == 2438
-        assert w["n_food_hh_missing_y00a"] == 2
-        assert w["n_food_hh_missing_y00b_s12"] == 3
+        walk(report)
 
-        d1 = w["hh_crosstab"]["direction_1_accepted_zero_or_short_food"]
-        d2 = w["hh_crosstab"]["direction_2_food_on_non_accepted"]
-        assert d1["accepted_households"] == 3088
-        assert d1["pur_zero_on_accepted"] == 4
-        assert d1["either_zero_on_accepted"] == 3
-        assert d2["pur_pos_on_non_accepted"] == 101
-        assert d2["own_pos_on_non_accepted"] == 82
-        assert w["pre_ruling_eligibility"] == {
-            "purchased": {audit.VERDICT_REFUSE_NO_VISIT_STATUS: 3196},
-            "produced": {audit.VERDICT_REFUSE_SEPARATE_RECALL: 3196},
-        }
+    def test_rounds_and_section_results_are_distinct(self, held_ghanalss_audit):
+        waves = held_ghanalss_audit["waves"]
+        for wave in ("1987-88", "1988-89"):
+            out = waves[wave]
+            assert "round_interval" in out["household_evidence"]
+            assert "withhold_nonrecall" in out["dispositions"]["food_own_value_per_occasion"]
+            assert "withhold_no_visit_result" in out["dispositions"]["food_purchase_expenditure"]
+        assert "section12" not in waves["1987-88"]["household_evidence"]
+        assert "section12_checkup" in waves["1988-89"]["household_evidence"]
 
-    def test_1991_92_glss3_stratified_s0b_blank_vr_and_11_urban_8v_clusters(
-        self, held_ghanalss_audit
-    ):
-        w = held_ghanalss_audit["waves"]["1991-92"]
-        assert w["n_s0a_hh"] == 4552
-        assert w["n_s0b_hh"] == 4522
-        assert w["n_pov_gh_hh"] == 4523
-        assert w["n_s0a_absent_from_pov_gh"] == 29
-        assert w["n_s0a_absent_from_s0b"] == 30
-        assert w["n_food_hh_absent_from_s0b"] == 1
-        assert w["n_urban_clusters_total"] == 100
-        assert w["n_urban_clusters_on_8v_rural_schedule"] == 11
-        assert w["n_urban_hh_on_8v_rural_schedule"] == 110
-        assert w["step_gaps_by_schedule_group"]["Urban_11v"]["median_step_days"] == 3.0
-        assert w["step_gaps_by_schedule_group"]["Urban_8v"]["median_step_days"] == 2.0
-        assert w["step_gaps_by_schedule_group"]["Rural"]["median_step_days"] == 2.0
-        assert w["rural_slots_9_11_pur_pos"] == 9
-        assert w["rural_slots_9_11_own_pos"] == 14
+    def test_glss3_strata_remain_open(self, held_ghanalss_audit):
+        out = held_ghanalss_audit["waves"]["1991-92"]
+        for name in ("food_purchase_expenditure", "food_own_quantity"):
+            evidence = out["late_slots_by_locality"][name]
+            assert {"urban", "rural"}.issubset(evidence)
+            assert evidence["urban"]["positive_slots"] != "none"
+            assert "withhold_stratified_protocol" in out["dispositions"][name]
 
-        d1 = w["visit_crosstab"]["direction_1_accepted_zero_food"]
-        d2 = w["visit_crosstab"]["direction_2_food_without_accepted"]
-        assert d1["accepted_dated_slots"] == 23053
-        assert d1["pur_zero_on_accepted_dated"] == 334
-        assert d1["either_zero_on_accepted_dated"] == 70
-        assert d2["pur_pos_on_blank_status"] == 12622
-        assert d2["own_pos_on_blank_status"] == 3604
-        assert d2["pur_pos_on_missing_cover_or_slot"] == 7
-        assert w["pre_ruling_eligibility"] == {
-            "purchased": {audit.VERDICT_REFUSE_STRATIFIED_UNESTABLISHED: 4552},
-            "produced": {audit.VERDICT_REFUSE_STRATIFIED_UNESTABLISHED: 4552},
-        }
+    def test_glss4_overlap_and_exact_grid(self, held_ghanalss_audit):
+        out = held_ghanalss_audit["waves"]["1998-99"]
+        assert {"exact_1_to_6", "exact_2_to_7", "other_or_incomplete"}.issubset(
+            out["b_reported_numbering"]
+        )
+        assert {"unresolved", "result_agree", "result_conflict"}.issubset(out["overlap"]["B_C"])
+        assert out["household_blockers"]["b_not_confirmed_by_chronology"] != "none"
 
-    def test_1998_99_glss4_shifted_sec0b_conflicts_and_recall_gaps(self, held_ghanalss_audit):
-        w = held_ghanalss_audit["waves"]["1998-99"]
-        assert w["n_sec0a_hh"] == 5998
-        assert w["n_sec0b_hh"] == 5998
-        assert w["n_sec0c_hh"] == 5996
-        assert w["n_sec0a_minus_sec0b"] == 10
-        assert w["n_sec0b_minus_sec0a"] == 10
-        assert w["n_sec0b_null_visitcd"] == 8
-        assert w["n_sec0b_dup_pairs"] == 149
-        assert w["n_sec0b_dup_hh"] == 148
-        assert w["sec0c_vs_sec0b_overlap"]["date_shifted_plus_5d"] == 2450
-        assert w["sec0c_vs_sec0b_overlap"]["result_disagree"] == 177
+    def test_glss5_and_glss6_compare_all_part_b_pages(self, held_ghanalss_audit):
+        for wave in ("2005-06", "2012-13"):
+            out = held_ghanalss_audit["waves"][wave]
+            assert "a_without_any_part_b_cover" in out["part_b_coverage"]
+            assert "B1_B2" in out["overlap"]
+            assert "nonfood_purchase_expenditure" in out["measurements"]
+            assert "screen_excluded_own_quantity" in out["measurements"]
+            assert "food_purchase_quantity" not in out["measurements"]
+            assert "partial_dated" in out["measurements"]["food_purchase_expenditure"]["B2"]
+        assert "A04_B2" in held_ghanalss_audit["waves"]["2012-13"]["overlap"]
 
-        d1 = w["visit_crosstab"]["direction_1_accepted_zero_food"]
-        d2 = w["visit_crosstab"]["direction_2_food_without_accepted"]
-        assert d1["accepted_dated_slots"] == 33527
-        assert d1["pur_zero_on_accepted_dated"] == 135
-        assert d1["either_zero_on_accepted_dated"] == 91
-        assert d2["pur_pos_on_missing_cover_or_slot"] == 2125
-        assert d2["pur_pos_on_partial"] == 219
-        assert d2["pur_pos_on_discontinued_or_na"] == 37
-        assert d2["pur_pos_on_dup_slot"] == 123
+    def test_glss7_has_independent_summary_and_physical_quantity(self, held_ghanalss_audit):
+        out = held_ghanalss_audit["waves"]["2016-17"]
+        for name in ("food_purchase_quantity", "food_purchase_expenditure", "food_own_quantity"):
+            assert {"all_visits", "not_all_visits"}.issubset(out["measurements"][name]["hhstatus"])
+            assert "withhold_no_visit_result" in out["dispositions"][name]
 
-        v7 = w["visit7_pattern_crosstab"]
-        assert int(v7.loc["v1_to_6_only", "n_hh"]) == 1902
-        assert int(v7.loc["v1_to_6_only", "pur_pos"]) == 1892
-
-    def test_2005_06_glss5_secb2_grid_and_partb_absent_hhs(self, held_ghanalss_audit):
-        w = held_ghanalss_audit["waves"]["2005-06"]
-        assert w["n_sec0_hh"] == 8687
-        assert w["n_secb2_hh"] == 8639
-        assert w["n_sec0_minus_secb2"] == 48
-        assert w["n_secb2_dup_pairs"] == 78
-        assert w["n_secb1_dup_pairs"] == 157
-        assert w["n_food_hh_absent_from_secb2"] == 0
-
-        d1 = w["visit_crosstab"]["direction_1_accepted_zero_food"]
-        d2 = w["visit_crosstab"]["direction_2_food_without_accepted"]
-        assert d1["accepted_dated_slots"] == 85185
-        assert d1["pur_zero_on_accepted_dated"] == 1163
-        assert d1["either_zero_on_accepted_dated"] == 718
-        assert d2["pur_pos_on_missing_cover_or_slot"] == 142
-        assert d2["pur_pos_on_partial"] == 652
-        assert d2["pur_pos_on_discontinued_or_na"] == 6
-        assert d2["pur_pos_on_dup_slot"] == 77
-
-    def test_2012_13_glss6_secb2_grid_and_discontinued_food_rows(self, held_ghanalss_audit):
-        w = held_ghanalss_audit["waves"]["2012-13"]
-        assert w["n_g6loc_hh"] == 16772
-        assert w["n_secb2_hh"] == 16772
-        assert w["n_secb2_dup_pairs"] == 1
-        assert w["n_food_hh_absent_from_secb2"] == 0
-
-        d1 = w["visit_crosstab"]["direction_1_accepted_zero_food"]
-        d2 = w["visit_crosstab"]["direction_2_food_without_accepted"]
-        assert d1["accepted_dated_slots"] == 99981
-        assert d1["pur_zero_on_accepted_dated"] == 382
-        assert d1["either_zero_on_accepted_dated"] == 240
-        assert d2["pur_pos_on_partial"] == 513
-        assert d2["pur_pos_on_discontinued_or_na"] == 66
-        assert d2["own_pos_on_discontinued_or_na"] == 33
-        assert d2["pur_pos_on_blank_status"] == 15
-        assert d2["pur_pos_on_missing_cover_or_slot"] == 2
-
-    def test_2016_17_glss7_hhstatus_only_and_both_directions(self, held_ghanalss_audit):
-        w = held_ghanalss_audit["waves"]["2016-17"]
-        assert w["n_g7sec0_hh"] == 14009
-        assert w["n_intake_undated_hh"] == 1
-        assert w["n_hhstatus_all_7"] == 13791
-        assert w["n_hhstatus_not_all_7"] == 218
-        assert w["n_food_hh_absent_from_g7sec0"] == 0
-
-        d1 = w["hh_crosstab"]["direction_1_accepted_zero_or_short_food"]
-        d2 = w["hh_crosstab"]["direction_2_food_on_non_accepted"]
-        assert d1["accepted_households"] == 13791
-        assert d1["pur_zero_on_accepted"] == 18
-        assert d1["pur_short_on_accepted"] == 603
-        assert d1["either_zero_on_accepted"] == 12
-        assert d2["non_accepted_households"] == 218
-        assert d2["pur_pos_on_non_accepted"] == 151
-        assert d2["pur_full_schedule_on_non_accepted"] == 5
-        assert d2["own_full_schedule_on_non_accepted"] == 5
-        assert d2["either_pos_on_non_accepted"] == 152
-
-    def test_recall_yml_config_comment_protocols_verified_on_held_cover_files(
-        self, held_ghanalss_audit
-    ):
-        rc = held_ghanalss_audit["recall_config_comment_verification"]
-        for wave in ("1998-99", "2012-13"):
-            assert rc[wave]["recall_yml_basis"] == "config-comment"
-            assert rc[wave]["recall_yml_days"] == 5.0
-            assert rc[wave]["recall_yml_n_asks"] == 6
-        assert rc["1998-99"]["measured_gaps"]["sec0b_median_days"] == 5.0
-        assert rc["1998-99"]["measured_gaps"]["sec0b_exact_5d_share"] > 0.96
-        assert rc["1998-99"]["measured_gaps"]["sec0c_median_days"] == 5.0
-        assert rc["1998-99"]["measured_gaps"]["sec0c_exact_5d_share"] > 0.98
-        assert rc["2012-13"]["measured_gaps"]["secb2_median_days"] == 5.0
-        assert rc["2012-13"]["measured_gaps"]["secb2_exact_5d_share"] > 0.95
+    def test_spacing_keeps_configuration_grade(self, held_ghanalss_audit):
+        checks = held_ghanalss_audit["empirical_spacing_comparison"]
+        assert set(checks) == {"1998-99", "2012-13"}
+        for check in checks.values():
+            assert check["basis"] == "config-comment"
+            assert check["declared_asks"] == 6
+            assert check["declared_days"] == 5
+            assert check["observed_adjacent_gaps"]["positive_median_days"] == check["declared_days"]
