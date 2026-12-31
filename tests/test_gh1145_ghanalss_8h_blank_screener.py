@@ -117,7 +117,7 @@ def _synthetic_wave_inputs(wave: str) -> tuple[pd.DataFrame, pd.DataFrame | None
             ["kilogram", "kilogram", "kilogram", pd.NA, pd.NA, "kilogram"], dtype="object"
         )
         maps = {
-            "food_8h": {"cassava-tubers": "Cassava (fresh)"},
+            "food_8h": {10: "Cassava (fresh)"},
             "wave_to_country": {"Cassava (fresh)": "Cassava"},
             "unit_map": {"kilogram": "Kg"},
         }
@@ -223,6 +223,18 @@ class TestGH1145OfflineClassificationAndCounterfactual:
         assert nwp["qty_pos_rows"] == 1
         assert nwp["sum_Q"] == pytest.approx(7.0)
         assert nwp["sum_E"] == pytest.approx(350.0)
+
+    @pytest.mark.parametrize("mode", ["eq_yes", "ne_no"])
+    @pytest.mark.parametrize("unmapped", [np.nan, 10.5, 9901])
+    def test_glss6_rejects_bad_codes_on_affirmative_lines(self, mode, unmapped):
+        raw, labelled, maps = _synthetic_wave_inputs("2012-13")
+        raw["foodcd"] = raw["foodcd"].astype(float)
+        raw.loc[labelled["s8hq1"].eq("no"), "foodcd"] = unmapped
+        args = dict(df_cat=labelled, maps=maps, screener_mode=mode)
+        assert not audit.simulate_wave_produced_counterfactual(raw, "2012-13", **args).empty
+        raw.loc[labelled["s8hq1"].eq("yes"), "foodcd"] = unmapped
+        with pytest.raises(ValueError, match="affirmative foodcd"):
+            audit.simulate_wave_produced_counterfactual(raw, "2012-13", **args)
 
     @pytest.mark.parametrize("wave", audit.AUDIT_WAVES)
     def test_simulate_wave_produced_eq_yes_vs_ne_no(self, wave):
@@ -401,7 +413,7 @@ class TestGH1145HeldGhanaLSS8HBlankScreeners:
         expected_rows = {
             "1998-99": 98_440,
             "2005-06": 170_291,
-            "2012-13": 197_925,
+            "2012-13": 199_125,  # #2793 restores priced visits by Code_8h
             "2016-17": 139_683,
         }
         for wave, n_rows in expected_rows.items():
@@ -457,7 +469,7 @@ class TestGH1145HeldGhanaLSS8HBlankScreeners:
         assert s12["raw_inputs_delta_ne_no_minus_eq_yes"] == 60
         assert s12["blank_all"]["rows"] == 60
         assert s12["blank_all"]["households"] == 6
-        assert s12["blank_all"]["item_mapped_rows"] == 53
+        assert s12["blank_all"]["item_mapped_rows"] == 55  # every nonblank code (#2793; was 53)
         assert s12["blank_all"]["any_nonnull_payload_rows"] == 0
         assert s12["blank_with_payload"]["rows"] == 0
         assert s12["blank_with_payload"]["sum_Q"] == 0.0
@@ -468,7 +480,7 @@ class TestGH1145HeldGhanaLSS8HBlankScreeners:
         assert s12["explicit_no_with_payload"]["qty_pos_households"] == 153
         assert s12["explicit_no_with_payload"]["qty_cells"] == 504
         assert s12["explicit_no_with_payload"]["priced_qty_cells"] == 496
-        assert s12["explicit_no_with_payload"]["served_eligible_rows"] == 211
+        assert s12["explicit_no_with_payload"]["served_eligible_rows"] == 212  # #2793 (was 211)
         assert s12["explicit_no_with_payload"]["sum_Q"] == pytest.approx(1_926.30, abs=1e-3)
         assert s12["explicit_no_with_payload"]["sum_E"] == pytest.approx(4_029.54, abs=1e-2)
 
@@ -537,11 +549,14 @@ class TestGH1145HeldGhanaLSS8HBlankScreeners:
         for pre_w in audit.PRE_GLSS7_WAVES:
             assert ctrl["food_quantities_kgs"]["delta"]["by_wave"][pre_w]["sum_kg"] == 0.0
 
+        # The replica applies no_kg_factor.yml as _/nutrition.py does since #1072.
+        # Without it these two were 241.087756 kg and 480,240.99 kcal, the
+        # difference being 0.0072 kg of refused eggs.
         assert ctrl["nutrition"]["delta"]["rows"] == 0
         assert ctrl["nutrition"]["delta"]["by_wave"]["2016-17"]["kg_entering_fct"] == pytest.approx(
-            241.087756143, abs=1e-4
+            241.080556144, abs=1e-4
         )
         assert ctrl["nutrition"]["delta"]["by_wave"]["2016-17"]["sum_energy_kcal"] == pytest.approx(
-            480_240.9899, abs=1e-2
+            480_230.1899, abs=1e-2
         )
         assert ctrl["nutrition"]["max_abs_cell_diff"] == pytest.approx(379_130.8447, abs=1e-2)

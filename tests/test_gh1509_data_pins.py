@@ -43,10 +43,14 @@ GHANASPS_KG = 1_418_145.1441629913
 #: from ``unit`` and 150 from ``unit_nonpurchase``.  Measured cold.
 #: Issue 2457: so have the 20,161 ``Other Unit`` rows of 2016-17 (was
 #: 10_209_150.72; ``unit`` 814_836, ``item_unit`` 532_603, ``item_unit_tight`` 5_980).
-GHANALSS_KG = 10_197_726.587048467
+#: Issue 2793 restores 1,200 own-production visits in GLSS6. Their
+#: expenditures also enter the pooled nonpurchase evidence. Previously
+#: 10_197_726.587048467 kg, unit 798_346, unit_nonpurchase 28_789 and
+#: item_unit 529_055. The other two source counts are unchanged.
+GHANALSS_KG = 10_201_459.015610892
 #: ``attrs['kg_factor_sources']`` on GhanaLSS ``food_quantities``.
-GHANALSS_SOURCES = {'item_unit_nonpurchase': 288_017, 'unit': 798_346,
-                    'unit_nonpurchase': 28_789, 'item_unit': 529_055,
+GHANALSS_SOURCES = {'item_unit_nonpurchase': 288_017, 'unit': 798_779,
+                    'unit_nonpurchase': 29_168, 'item_unit': 529_088,
                     'item_unit_tight': 5_857}
 GHANASPS_SOURCES = {'item_unit_nonpurchase': 0, 'unit': 276_559,
                     'unit_nonpurchase': 0, 'item_unit': 92_331,
@@ -58,7 +62,9 @@ GHANASPS_SOURCES = {'item_unit_nonpurchase': 0, 'unit': 276_559,
 #: in ``GhanaLSS/_/nutrition.py`` excludes the 16,633 declared-none Egg count-unit
 #: rows (-159.742902 kg * 1,500 kcal/kg = -239,614.35 kcal across 2005-06,
 #: 2012-13, and 2016-17; -15 households in 2012-13).
-GHANALSS_ENERGY = 15_455_729_146.844383
+#: Issue 2793, after the 1072 exclusions above. The restored visits
+#: and pooled factors move energy from 15_455_729_146.844383 kcal.
+GHANALSS_ENERGY = 15_456_955_071.748055
 # Keep the #1509 total and the #1990 oil contribution separately checkable.
 UGANDA_ENERGY = 2_065_011_048.4727514
 # GH #1990 restored 62.89 litres of oil in 2019-20. At the existing 1 kg

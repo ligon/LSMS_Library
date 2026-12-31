@@ -277,10 +277,19 @@ def _ids(df, wave):
     return i
 
 
-def _read(wave, path, *, labels=False):
-    kwargs = {"convert_categoricals": labels} if path.lower().endswith(".dta") else {}
-    frame = get_dataframe(str(countries_root() / "GhanaLSS" / wave / path), **kwargs)
-    return frame.assign(i=_ids(frame, wave))
+def _read(wave, path):
+    location = str(countries_root() / "GhanaLSS" / wave / path)
+    kwargs = {"convert_categoricals": False} if path.lower().endswith(".dta") else {}
+    frame = get_dataframe(location, **kwargs)
+    fields = {"i": _ids(frame, wave)}
+    if wave == "2012-13" and path == _FOOD_FILES[wave][1]:
+        # GLSS6 selects on the Stata screener label and numeric foodcd.
+        # Decoding all categoricals loses the item key (GH #2793).
+        screen = get_dataframe(location, categories_only=True).get("s8hq1", {})
+        if "yes" not in screen.values():
+            raise ValueError("GLSS6 s8hq1 dictionary lacks the affirmative label")
+        fields["s8hq1"] = frame["s8hq1"].map(screen)
+    return frame.assign(**fields)
 
 
 def _parse_dmy(df, day, month, year, *, short=False):
@@ -510,7 +519,7 @@ def _measurement(df, columns):
 def _food_selection(wave, frame, *, purchases):
     """Use the wave table's actual lookup axis, before unit and price rules."""
     early = wave in GHANALSS_WAVES[:2]
-    label_axis = wave == "2012-13" and not purchases
+    glss6_own = wave == "2012-13" and not purchases
     if early:
         source, key = "FOODCD", "Code_12A" if purchases else "Code_12B"
     elif wave in ("1991-92", "1998-99"):
@@ -518,20 +527,28 @@ def _food_selection(wave, frame, *, purchases):
     elif purchases:
         source, key = "freqcd", "Code_9b"
     else:
-        source, key = "foodcd", "Label_8h" if label_axis else "Code_8h"
+        source, key = "foodcd", "Code_8h"
     fn = countries_root() / "GhanaLSS" / wave / "_" / "categorical_mapping.org"
-    labels = df_from_orgfile(fn, name="harmonize_food", encoding="ISO-8859-1")
-
-    def canonical(s):
-        return s.astype("string") if label_axis else _fmt_id_col(s)
-
-    item = canonical(labels[key])
-    valid = item.notna() & item.ne("")
+    labels = df_from_orgfile(fn, name="harmonize_food",
+                             encoding=None if glss6_own else "ISO-8859-1")
+    if glss6_own:
+        # The shared table also contains 9B-only entries. Validate the 8H
+        # keys before mapping. format_id would truncate fractional codes.
+        labels = labels.dropna(subset=[key])
+        item = pd.to_numeric(labels[key], errors="coerce")
+        raw = pd.to_numeric(frame[source], errors="coerce")
+    else:
+        item = _fmt_id_col(labels[key])
+        raw = _fmt_id_col(frame[source])
     food = labels["Preferred Label"].astype("string").str.strip().fillna("").ne("")
+    if glss6_own and (item.empty or item.isna().any() or not item.mod(1).eq(0).all()
+                      or not food.all()):
+        raise ValueError("GLSS6 requires integer Code_8h keys with preferred labels")
+    valid = item.notna() & item.ne("")
     selection = pd.Series(food.loc[valid].to_numpy(bool), index=item.loc[valid])
     if not selection.index.is_unique:
         raise ValueError("Ambiguous food lookup in wave configuration")
-    mapped = canonical(frame[source]).map(selection)
+    mapped = raw.map(selection)
     selected = mapped.eq(True)
     screen = pd.Series(True, index=frame.index)
     if not purchases and not early and wave != "1991-92":
@@ -539,7 +556,9 @@ def _food_selection(wave, frame, *, purchases):
         if wave == "2016-17":
             screen = q.ne(2) | q.isna()  # explicit No only, keep blank
         else:
-            screen = q.eq("yes" if label_axis else 1).fillna(False)
+            screen = q.eq("yes" if glss6_own else 1).fillna(False)
+    if glss6_own and (screen & ~selected).any():
+        raise ValueError("GLSS6 affirmative foodcd missing from Code_8h")
     return {
         "food_selected": selected & screen,
         "known_blank_label": mapped.eq(False),
@@ -566,7 +585,7 @@ def _source_measurements(wave, visits):
     selection = {}
     for source, path in zip(("purchase", "own"), _FOOD_FILES[wave]):
         purchase = source == "purchase"
-        df = _read(wave, path, labels=wave == "2012-13" and not purchase)
+        df = _read(wave, path)
         choose = _food_selection(wave, df, purchases=purchase)
         selection[source] = {k: int(mask.sum()) for k, mask in choose.items()}
         selection[source]["module_rows"] = len(df)

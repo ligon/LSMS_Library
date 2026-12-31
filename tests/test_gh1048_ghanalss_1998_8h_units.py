@@ -593,14 +593,14 @@ class TestHeldDataGH1048:
         assert (s["rows_wave_after"] == 660172).all()
         assert (s["declared_none_refused"] == 16633).all()
 
-        # Baseline pinned totals
-        assert s.loc["baseline", "total_kg"] == pytest.approx(10197726.59, abs=0.05)
-        assert w.loc[("baseline", "1998-99"), "total_kg"] == pytest.approx(345432.18, abs=0.05)
-        assert int(s.loc["baseline", "fp_kgvalue_rows"]) == 549746
-        assert int(s.loc["baseline", "fp_kgprice_rows"]) == 187051
-        assert int(s.loc["baseline", "fp_unitvalue_rows"]) == 568130
-        assert int(s.loc["baseline", "fp_unitprice_rows"]) == 190575
-        assert s.loc["baseline", "nut_total_kg"] == pytest.approx(9971254.41, abs=0.05)
+        # Baseline pinned totals (levels moved by #2793; no scenario delta does)
+        assert s.loc["baseline", "total_kg"] == pytest.approx(10201459.02, abs=0.05)
+        assert w.loc[("baseline", "1998-99"), "total_kg"] == pytest.approx(345224.00, abs=0.05)
+        assert int(s.loc["baseline", "fp_kgvalue_rows"]) == 550053
+        assert int(s.loc["baseline", "fp_kgprice_rows"]) == 187358
+        assert int(s.loc["baseline", "fp_unitvalue_rows"]) == 568437
+        assert int(s.loc["baseline", "fp_unitprice_rows"]) == 190883
+        assert s.loc["baseline", "nut_total_kg"] == pytest.approx(9974979.04, abs=0.05)
 
         # Page-scoped p.8.17: no served row to move, so the deltas are 0 by construction
         assert int(s.loc["p817_page_scoped", "rows_moved"]) == 0
@@ -630,10 +630,10 @@ class TestHeldDataGH1048:
         for scen in ("code_11_only_single", "code_17_only_box", "p817_all_8h"):
             for other_wave in ("1991-92", "2005-06", "2012-13", "2016-17"):
                 assert w.loc[(scen, other_wave), "delta_kg"] == pytest.approx(0.0, abs=1e-6)
-            assert int(s.loc[scen, "fp_kgvalue_rows"]) == 549746
-            assert int(s.loc[scen, "fp_kgprice_rows"]) == 187051
-            assert int(s.loc[scen, "fp_unitvalue_rows"]) == 568130
-            assert int(s.loc[scen, "fp_unitprice_rows"]) == 190575
+            assert int(s.loc[scen, "fp_kgvalue_rows"]) == 550053
+            assert int(s.loc[scen, "fp_kgprice_rows"]) == 187358
+            assert int(s.loc[scen, "fp_unitvalue_rows"]) == 568437
+            assert int(s.loc[scen, "fp_unitprice_rows"]) == 190883
 
         # Top item-level delta in p817_all_8h is Plantain (-27,388.22 kg)
         base_tj = cf["item_wave_kg"]["baseline"]

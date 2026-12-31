@@ -48,8 +48,8 @@ _EXPECTED = {
     # 1,450 / 970 were the first pass; the count-unit follow-up serves the
     # Chicken rows among them (2005-06 184, 2012-13 203) on 'Single', and the
     # rulings of 2026-10-18 the Egg (200, 26) and Coconut (fresh) (28, 18)
-    # rows: 1,266 -> 1,038 and 767 -> 723.
-    'GhanaLSS': ('None', {'1998-99': 88, '2005-06': 1038, '2012-13': 723}),
+    # rows: 1,266 -> 1,038 and 767 -> 723.  #2793 restores 6 more in 2012-13.
+    'GhanaLSS': ('None', {'1998-99': 88, '2005-06': 1038, '2012-13': 729}),
     # 24 / 19 were the first pass ('N/A' only); the code-23 rule adds
     # 2004-05 'Other' 892, 2010-11 'Other (Specify)' 17 + 'Unit' 8, 2013-14
     # 'Other (Specify)' 110, 2016-17 'Other (Specify)' 404 + 'Other' 1,
