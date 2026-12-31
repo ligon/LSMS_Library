@@ -246,6 +246,67 @@ _REVIEWED_SOURCES["Tanzania"] = {
                       _TANZANIA_PRODUCER, _TANZANIA_VQ),
 }
 
+# Non-ISA EHCVM (GH #828, R6): Senegal, Benin, Togo, Guinea-Bissau and
+# CotedIvoire (EHCVM-1 and EHCVM-2).  Section 7B asks total 7-day
+# consumption (7B.03), own production (7B.04, ``s07bq04``) and gifts /
+# other sources (7B.05, ``s07bq05``) as quantity only; the sole money
+# column is (7B.08) last purchase value (``s07bq08``, MONTANT FCFA /
+# FRANCOS CFA).  Each wave's ``mapping.py::food_acquired`` wraps
+# ``ehcvm.food_acquired_ehcvm`` (or ``food_acquired_with_unit_weights``)
+# and serves ``produced`` and ``inkind`` with NaN Expenditure (GH #876).
+# All ten cells are ``"not_asked"``: every held household questionnaire
+# was read directly — EHCVM-1 Excel workbooks (``S7b_Conso_Al``, rows 5-6
+# and 17: ``sen_ehcvm1_qnr_household_excel_vague1.xls``,
+# ``ben_ehcvm1_qnr_household_excel_vague1.xls``,
+# ``tgo_ehcvm1_qnr_household_excel_vague1.xls``,
+# ``gnb_ehcvm1_qnr_household_excel_vague1.xlsx``,
+# ``CIV-EHCVM1-QNR-MEN-EXCEL-VAGUE1.xlsx``) and EHCVM-2 PDFs
+# (``sen_ehcvm2_qnr_men_excel_vague1.pdf`` p. 36,
+# ``ben_ehcvm2_qnr_men_excel_vague1.pdf`` p. 37,
+# ``tgo_ehcvm2_qnr_men_excel_vague1.pdf`` p. 37,
+# ``gnb_ehcvm2_qnr_men_excel_vague1.pdf`` p. 35,
+# ``civ_ehcvm2_qnr_men_excel_vague1.pdf`` and ``_vague2.pdf`` p. 38).
+# Wave-specific paths and scope notes: Senegal 2018-19's
+# ``food_acquired.py`` is dead code (YAML + ``mapping.py`` is live);
+# Togo 2018 binds ``2018/Data1/`` rather than ``Data/``; CotedIvoire
+# 2018-19 binds ``2018-19/Data/Menage/s07b_me_CIV2018.dta``; CotedIvoire
+# 1985-89 CILSS waves declare no ``food_acquired`` and are outside EHCVM
+# Section 7B.  CotedIvoire 2021-22 withholds H outlier-replaced rows with
+# NaN Quantity (GH #1697), which ``_count_coverage`` keeps in
+# ``acquisition_rows`` without counting as ``observed_missing_input``;
+# Guinea-Bissau 2021-22's ``s='other'`` rounded-to-zero rows carry NaN
+# Quantity and sit outside the reviewed roles.
+_NONISA_EHCVM_SOURCES = {
+    "Senegal": {
+        "2018-19": "2018-19/Data/s07b_me_sen2018.dta",
+        "2021-22": "2021-22/Data/s07b_me_sen2021.dta",
+    },
+    "Benin": {
+        "2018-19": "2018-19/Data/s07b_me_ben2018.dta",
+        "2021-22": "2021-22/Data/s07b_me_ben2021.dta",
+    },
+    "Togo": {
+        "2018": "2018/Data1/s07b_me_tgo2018.dta",
+        "2021-22": "2021-22/Data/s07b_me_tgo2021.dta",
+    },
+    "Guinea-Bissau": {
+        "2018-19": "2018-19/Data/s07b_me_gnb2018.dta",
+        "2021-22": "2021-22/Data/s07b_me_gnb2021.dta",
+    },
+    "CotedIvoire": {
+        "2018-19": "2018-19/Data/Menage/s07b_me_CIV2018.dta",
+        "2021-22": "2021-22/Data/s07b_me_civ2021.dta",
+    },
+}
+_REVIEWED_SOURCES.update({
+    country: {
+        wave: _roles(file, "7B", _QUANTITY_FIELDS,
+                     f"{wave}/_/mapping.py::food_acquired")
+        for wave, file in files.items()
+    }
+    for country, files in _NONISA_EHCVM_SOURCES.items()
+})
+
 def _reviewed_sources(country, waves):
     reviewed = _REVIEWED_SOURCES.get(country.name)
     if not reviewed or country.assume_cache_fresh:
