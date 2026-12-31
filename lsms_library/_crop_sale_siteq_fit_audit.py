@@ -1,7 +1,7 @@
-"""Pre-ruling Site Q crop-sale screen prototype & fit-sensitivity audit (GH #2301).
+"""Site Q crop-sale screen prototype and fit sensitivity (GH #2301).
 
-Read-only, unimported diagnostic module.  Never imported by any country builder,
-transform, or production Metrology/Site Q path (zero cache hashes moved).
+Read-only.  No library module imports this file.  Whether the sale fit should
+apply the screen is open; the comparison here is exploratory and does not choose.
 
 Provides:
 1. ``implausible_crop_sales``: a per-row boolean predicate aligned to a native
@@ -17,7 +17,8 @@ Provides:
 3. ``compare_sale_fit_policies``: fit sensitivity across candidate screening
    policies via ``eligible=~flagged`` (observations, sellers, parameter and
    ``price_equivalent`` unit-factor shifts, in-sample log-residual spread, and
-   deterministic household holdout accuracy).
+   a household holdout).  The screen's thresholds are computed on the whole
+   frame, held households included, so the holdout is not a validation.
 """
 from __future__ import annotations
 
@@ -107,8 +108,10 @@ def _effective_sold_units(
 ) -> tuple[tuple[np.ndarray, np.ndarray], np.ndarray] | None:
     """Resolve effective sale unit axis and unsupported-unit mask.
 
-    When ``fallback_to_harvest_u`` is ``False``, uses ``Unit_sold`` strictly
-    (exact parity with ``quantity_audit._audit_crop_sales``).  When ``True``,
+    When ``fallback_to_harvest_u`` is ``False``, this is the axis and the
+    unsupported-unit rule of ``quantity_audit._audit_crop_sales``: labels as
+    recorded, so ``'Kg'`` and ``'Kg '`` are two cells, and a currency label is
+    a unit.  When ``True``, labels are stripped, a currency label is no unit, and
     a row with missing/blank ``Unit_sold`` borrows its harvest ``u`` provided
     ``u`` names a real unit (neither a sentinel under ``_unit_sentinel_mask``
     nor currency-denominated under ``_is_currency_denominated``), matching
@@ -121,6 +124,14 @@ def _effective_sold_units(
     if unit_sold_axis is None and (not fallback_to_harvest_u or harvest_axis is None):
         return None
 
+    if not fallback_to_harvest_u:
+        codes, cats = unit_sold_axis
+        recorded = pd.Series([cats[c] if c >= 0 else None for c in codes])
+        blank = recorded.astype("string").str.strip().eq("").fillna(False)
+        return unit_sold_axis, (
+            _unit_sentinel_mask(pd.DataFrame({"u": recorded})) | blank.to_numpy(bool)
+        )
+
     if unit_sold_axis is not None:
         codes, cats = unit_sold_axis
         sold = pd.Series(
@@ -131,7 +142,7 @@ def _effective_sold_units(
     else:
         sold = pd.Series(pd.NA, index=range(n), dtype="string")
 
-    if fallback_to_harvest_u and harvest_axis is not None:
+    if harvest_axis is not None:
         hcodes, hcats = harvest_axis
         harvest = pd.Series(
             [hcats[c] if c >= 0 else pd.NA for c in hcodes],
@@ -328,7 +339,8 @@ def summarize_siteq_sales(
 ) -> dict[str, Any]:
     """Aggregate Site Q sale-screen counts, overlaps, and default-fit membership.
 
-    Returns aggregate counts only (zero household identifiers).
+    ``fallback_diffs`` counts the verdicts the harvest-``u`` fallback changes, and is
+    ``None`` when the fallback is off.
     """
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -355,14 +367,14 @@ def summarize_siteq_sales(
             "in_fit_by_wave": _wave_counts(df, mask & in_fit),
         }
 
-    # Check exact parity against quantity_audit._audit_crop_sales (strict Unit_sold)
+    # Compare the strict verdicts with quantity_audit._audit_crop_sales's.
     strict_bd = (
         bd
         if not fallback_to_harvest_u
         else crop_sale_siteq_breakdown(df, fallback_to_harvest_u=False)
     )
     qa_parity_diffs: dict[str, int] = {}
-    fallback_diffs: dict[str, int] = {}
+    fallback_diffs: dict[str, int] | None = {} if fallback_to_harvest_u else None
     for key, col, tail in (
         ("qs_high", "Quantity_sold", "high"),
         ("qs_low", "Quantity_sold", "low"),
@@ -377,9 +389,10 @@ def summarize_siteq_sales(
             for offender in rep["offenders"]:
                 qa_mask[offender["row_position"]] = True
         qa_parity_diffs[key] = int((strict_bd[key].to_numpy(dtype=bool) != qa_mask).sum())
-        fallback_diffs[key] = int(
-            (bd[key].to_numpy(dtype=bool) != strict_bd[key].to_numpy(dtype=bool)).sum()
-        )
+        if fallback_diffs is not None:
+            fallback_diffs[key] = int(
+                (bd[key].to_numpy(dtype=bool) != strict_bd[key].to_numpy(dtype=bool)).sum()
+            )
 
     return {
         "country": country,
@@ -442,13 +455,7 @@ def compare_sale_fit_policies(
     df: pd.DataFrame,
     *,
     country: str,
-    policies: tuple[str, ...] = (
-        "baseline",
-        "qs_high",
-        "qs_both",
-        "qs_sp_high",
-        "qs_sp_both",
-    ),
+    policies: tuple[str, ...] = tuple(POLICY_SPECS),
     fallback_to_harvest_u: bool = True,
     holdout_stride: int = 10,
 ) -> dict[str, dict[str, Any]]:
@@ -458,6 +465,14 @@ def compare_sale_fit_policies(
     sellers, price/native-price/``price_equivalent`` shifts vs baseline,
     in-sample log-residual RMSE/MAE/max, and deterministic household-holdout
     log-residual metrics on all and unflagged held-out sales.
+
+    An exploratory sensitivity calculation.  The thresholds and the "clean" subset
+    use the held households' own quantities and prices, dropping outliers lowers the
+    in-sample spread by construction, and each policy is scored on the held sales it
+    can price, whose number (``held_out_compared_*``) can differ.
+
+    ``eligible=`` replaces the fit's own donor rule for training, so a frame with
+    sales that rule excludes is refused: the policies would readmit them.
     """
     for p in policies:
         if p not in POLICY_SPECS:
@@ -505,6 +520,12 @@ def compare_sale_fit_policies(
             )
 
         opts = fit.manifest["options"]
+        nondonor = int((opts.get("provenance") or {}).get("nondonor", 0))
+        if nondonor:
+            raise ValueError(
+                f"{nondonor} sales are excluded by the fit's donor rule; "
+                "eligible= would readmit them"
+            )
         meas = fit.measurements("crop_production", role="sale")
         in_fit = meas[meas["evaluation"].eq("in_fit") & meas["native_price"].notna()]
         obs_price = in_fit["Value_sold"].to_numpy(dtype=float) / in_fit[
@@ -594,13 +615,7 @@ def compare_sale_fit_policies(
 def audit_country_sales(
     country: str,
     *,
-    policies: tuple[str, ...] = (
-        "baseline",
-        "qs_high",
-        "qs_both",
-        "qs_sp_high",
-        "qs_sp_both",
-    ),
+    policies: tuple[str, ...] = tuple(POLICY_SPECS),
     fallback_to_harvest_u: bool = True,
     holdout_stride: int = 10,
 ) -> dict[str, Any]:
@@ -625,13 +640,7 @@ def audit_country_sales(
 def audit_all_held_countries(
     countries: tuple[str, ...] = HELD_SALE_COUNTRIES,
     *,
-    policies: tuple[str, ...] = (
-        "baseline",
-        "qs_high",
-        "qs_both",
-        "qs_sp_high",
-        "qs_sp_both",
-    ),
+    policies: tuple[str, ...] = tuple(POLICY_SPECS),
     fallback_to_harvest_u: bool = True,
     holdout_stride: int = 10,
 ) -> dict[str, dict[str, Any]]:

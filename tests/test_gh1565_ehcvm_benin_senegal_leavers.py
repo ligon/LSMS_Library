@@ -8,11 +8,9 @@ Two tiers:
        explicit coded leavers, missing-reason leavers, blank preload ghost
        slots, uninterviewed households, and Senegal-style leaked leavers.
      - Exercise ``simulate_1908_adoption`` on a two-wave synthetic roster
-       (verifying non-mutation, ``roster_to_characteristics`` bit-identity,
+       (verifying non-mutation, ``roster_to_characteristics`` equality,
        ``df[df['Departed'].ne(True)]`` filtering, and ``_expand_kinship``).
-     - Prove zero build-closure coupling across every ``_BUILD_TRANSFORMS``
-       entry point, zero AST imports in country/framework builders, and
-       deterministic 64-hex cache hashes with zero hash movement.
+     - Check statically that no build closure or builder reaches the audit.
   2. ``@pytest.mark.requires_s3`` held-data verification tests:
      - Pin Benin 2021-22's 6,138 leavers (6,137 / 6,138 coded reasons, 14
        labels, 0 blank ghosts, 0 live demographics) and exact
@@ -189,6 +187,37 @@ class TestOfflineSynthetic:
         assert c['linked_leaver_rows'] == 3
         assert c['unlinked_leaver_rows'] == 0
 
+    def test_equal_totals_do_not_hide_a_swap(self):
+        """One departed person kept in ``individu`` and one member left out: same totals."""
+        s01, codes, s00, _ = _synthetic_s01_s00_ind()
+        s01, codes = s01.iloc[:6], codes.iloc[:6]
+        ind = s01.loc[s01['s01q00aa'].ne('non').fillna(True), ['grappe', 'menage', 'membres__id']]
+        ind = ind.rename(columns={'membres__id': 'numind'}).reset_index(drop=True)
+        good = aud.analyze_s01_anatomy('Senegal', s01, codes, s00, ind)['counts']
+        assert (good['absent_not_departed'], good['departed_not_absent']) == (0, 0)
+
+        swapped = ind.copy()
+        swapped.loc[swapped['numind'].eq(2), 'numind'] = 3
+        bad = aud.analyze_s01_anatomy('Senegal', s01, codes, s00, swapped)['counts']
+        assert bad['not_in_individu_rows'] == good['not_in_individu_rows']
+        assert (bad['absent_not_departed'], bad['departed_not_absent']) == (1, 1)
+        assert bad['individu_keys_not_in_s01'] == 0
+
+        with pytest.raises(ValueError, match='repeated person keys'):
+            aud.analyze_s01_anatomy('Senegal', s01, codes, s00, pd.concat([ind, ind.iloc[:1]]))
+
+    def test_simulation_accepts_a_roster_that_already_flags_its_leavers(self):
+        s01, _, _, _ = _synthetic_s01_s00_ind()
+        args = dict(updated_ids_map={'9901002': 'E2_9901002'},
+                    relationship_formatter=aud._senegal_relationship_formatter)
+        once = aud.simulate_1908_adoption(
+            'Senegal', _synthetic_two_wave_served_roster(), s01.iloc[:6], **args)
+        again = aud.simulate_1908_adoption('Senegal', once['simulated_roster'], s01.iloc[:6], **args)
+        pd.testing.assert_frame_equal(again['simulated_roster'], once['simulated_roster'])
+        assert again['summary']['added_leaver_rows'] == 0
+        assert again['summary']['hc_bit_identical'] is True
+        assert again['summary']['current_filter_matches_true_members'] is True
+
     def test_1908_simulation_preserves_household_characteristics_and_does_not_mutate(self):
         s01, _, _, _ = _synthetic_s01_s00_ind()
         # Keep only interviewed HH rows (exclude uninterviewed row 7 and blank ghost row 6 for clean s01)
@@ -258,7 +287,7 @@ class TestOfflineSynthetic:
         assert sim_blank['summary']['hc_bit_identical'] is True
         assert sim_blank['summary']['current_filter_matches_true_members'] is True
 
-    def test_zero_build_closure_coupling_ast_imports_and_deterministic_hashes(self):
+    def test_static_reach_and_deterministic_hashes(self):
         target_mod = 'lsms_library._ehcvm_benin_senegal_leavers_audit'
         target_leaf = '_ehcvm_benin_senegal_leavers_audit'
 
@@ -326,6 +355,8 @@ class TestHeldDataGH1565:
         assert c['not_in_s00_rows'] == 0
         assert c['in_individu_rows'] == 42660
         assert c['not_in_individu_rows'] == 6138
+        assert c['individu_keys_not_in_s01'] == 0
+        assert c['absent_not_departed'] == c['departed_not_absent'] == 0
         assert c['s01q00aa_oui'] == 31592
         assert c['s01q00aa_non'] == 6138
         assert c['s01q00aa_na'] == 11068
@@ -384,14 +415,12 @@ class TestHeldDataGH1565:
 
     def test_benin_2021_1908_simulation_and_characteristics_invariance(self, held_audit):
         sim = held_audit['Benin']['simulation']
-        assert sim['served_total_rows'] == 85003
-        assert sim['served_wave_rows'] == 42660
+        assert sim['simulated_total_rows'] == sim['served_total_rows'] + sim['added_leaver_rows']
         assert sim['simulated_total_rows'] == 91141
         assert sim['simulated_wave_rows'] == 48798
         assert sim['simulated_departed_rows'] == 6138
         assert sim['simulated_current_wave_rows'] == 42660
-        assert sim['added_leaver_rows'] == 6138
-        assert sim['leaked_leaver_rows_reclassified'] == 0
+        assert sim['added_leaver_rows'] + sim['leaked_leaver_rows_reclassified'] == 6138
         assert sim['dropped_by_all_null_finalizer'] == 0
         assert sim['index_is_unique'] is True
         assert sim['departed_months_all_na'] is True
@@ -407,7 +436,6 @@ class TestHeldDataGH1565:
         assert sim['hc_bit_identical'] is True
         assert sim['api_hc_bit_identical'] is True
         assert sim['current_filter_matches_true_members'] is True
-        assert sim['current_filter_matches_full_served'] is True
         assert sim['wave_bare_ne_true_matches_true_members'] is True
 
     def test_senegal_2021_15202_decomposition_zero_ghosts_and_one_leaked_leaver(self, held_audit):
@@ -421,12 +449,13 @@ class TestHeldDataGH1565:
         assert c['not_in_s00_rows'] == 0
         assert c['in_individu_rows'] == 63530
         assert c['not_in_individu_rows'] == 15202
+        assert c['individu_keys_not_in_s01'] == 0
+        assert c['absent_not_departed'] == c['departed_not_absent'] == 0
         assert c['s01q00aa_oui'] == 47045
         assert c['s01q00aa_non'] == 15202
         assert c['s01q00aa_na'] == 16485
 
-        # Crucial decomposition of the 15,202 non-individu rows:
-        # 100% explicit coded panel leavers, ZERO blank preload ghosts!
+        # Every row absent from individu is a recorded departure with a coded reason.
         assert c['explicit_leaver_coded_reason'] == 15202
         assert c['explicit_leaver_missing_reason'] == 0
         assert c['blank_preload_ghost'] == 0
@@ -451,7 +480,7 @@ class TestHeldDataGH1565:
         comp = sen['anatomy']['live_completeness_on_leavers']
         for col in ('s01q01', 's01q03a', 's01q03b', 's01q03c', 's01q04a', 's01q07', 's01q12', 's01q13'):
             assert comp[col] == 0, col
-        assert comp['s01q02'] == 1  # The 1 leaked leaver currently surviving dropna!
+        assert comp['s01q02'] == 1  # the leaver with a live relationship
         assert comp['s01q00b'] == 15202
         assert comp['s01q00c'] == 15202
         assert comp['s01q00b_autre'] == 952
@@ -491,14 +520,12 @@ class TestHeldDataGH1565:
 
     def test_senegal_2021_1908_simulation_and_characteristics_invariance(self, held_audit):
         sim = held_audit['Senegal']['simulation']
-        assert sim['served_total_rows'] == 129650
-        assert sim['served_wave_rows'] == 63531  # 63,530 true members + 1 leaked leaver
+        assert sim['simulated_total_rows'] == sim['served_total_rows'] + sim['added_leaver_rows']
         assert sim['simulated_total_rows'] == 144851
         assert sim['simulated_wave_rows'] == 78732
         assert sim['simulated_departed_rows'] == 15202
         assert sim['simulated_current_wave_rows'] == 63530
-        assert sim['added_leaver_rows'] == 15201
-        assert sim['leaked_leaver_rows_reclassified'] == 1
+        assert sim['added_leaver_rows'] + sim['leaked_leaver_rows_reclassified'] == 15202
         assert sim['dropped_by_all_null_finalizer'] == 0
         assert sim['index_is_unique'] is True
         assert sim['departed_months_all_na'] is True
@@ -515,7 +542,6 @@ class TestHeldDataGH1565:
         assert sim['hc_bit_identical'] is True
         assert sim['api_hc_bit_identical'] is True
         assert sim['current_filter_matches_true_members'] is True
-        assert sim['current_filter_matches_full_served'] is False  # 1 leaked leaver reclassified
         assert sim['wave_bare_ne_true_matches_true_members'] is True
 
         # Blanking the 1 leaked leaver's live Relationship gives identical characteristics invariance

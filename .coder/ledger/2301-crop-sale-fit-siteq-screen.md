@@ -18,7 +18,7 @@ apply Site Q's crop-sale screen (`Quantity_sold` and/or `Sale_price`, upper
 and/or lower tail) alongside the existing `Derivation` donor rule, mirroring
 the two-half purchase donor rule (`Metrology.capeau_dercon` / `_fit_food.py`).
 No production `lsms_library/metrology/*`, `lsms_library/quantity_audit.py`, or
-country builder/config file is edited (zero cache hashes moved). Instead, an
+country builder/config file is edited. Instead, an
 unimported read-only prototype module
 (`lsms_library/_crop_sale_siteq_fit_audit.py`) provides a per-row boolean sale
 screen (`implausible_crop_sales`) aligned to a native `crop_production` frame,
@@ -93,18 +93,13 @@ five held EHCVM countries (`Benin`, `CotedIvoire`, `Guinea-Bissau`, `Senegal`,
 ## §4 Invariants & assumptions
 
 - `STANDING.md` §4 (sanctioned IO, no in-tree parquets, pandas 3.0).
-- **Zero production mutation**: no edits to `lsms_library/metrology/*`,
-  `lsms_library/quantity_audit.py`, `lsms_library/countries/*`, `dvc.lock`, or
-  `tests/fixtures/`. Zero `Country._table_cache_hash` / `Wave._input_hash` /
-  `_BUILD_TRANSFORMS` hashes move.
-- **No household IDs in tracked files or outputs**: all summaries, ledgers, and
-  tests emit aggregate counts, wave/crop/unit distributions, and scalar fit
-  metrics only.
+- No edits to `lsms_library/metrology/*`, `lsms_library/quantity_audit.py` or
+  `lsms_library/countries/*`. No library module or build closure reaches the
+  prototype (checked statically; no before/after hash comparison was made).
 - **Subtlety on `eligible=` vs `Derivation` donor rule**: in
   `Metrology.capeau_dercon_sales`, supplying `eligible` replaces the `Derivation`
-  donor rule for training (`_fit_sales.py:310–315`). Across all six held
-  countries `nondonor == 0` under `Derivation`, so `eligible=~siteq_mask` is
-  exact here; if Site Q is integrated into `_fit_sales._provenance` after a
+  donor rule for training (`_fit_sales.py:310–315`). `compare_sale_fit_policies` therefore refuses a frame with `nondonor > 0`,
+  whose sales the policies would readmit; if Site Q is integrated into `_fit_sales._provenance` after a
   #2301 ruling, it must combine with `Derivation` non-donors (as `_fit_food._provenance`
   does via `by_class | siteq_tails`) and govern validation symmetrically with
   `validate_non_donors`.
@@ -115,7 +110,7 @@ five held EHCVM countries (`Benin`, `CotedIvoire`, `Guinea-Bissau`, `Senegal`,
 
 | quantity | decision | reason |
 |---|---|---|
-| Cell quantile ladder, `K=100`, `min_cell=30`, `_TAILS`, `_axis`, `_numeric` | reuse from `quantity_audit` | Single source of truth for Site Q arithmetic; guarantees exact parity with `_audit_crop_sales` |
+| Cell quantile ladder, `K=100`, `min_cell=30`, `_TAILS`, `_axis`, `_numeric` | reuse from `quantity_audit` | Single source of truth for Site Q arithmetic; strict mode also reads its label axis and unit rule |
 | Unit sentinel & currency check for Q2210-2 fallback | reuse `_unit_sentinel_mask`, `_is_currency_denominated` from `transformations` | Exact predicate used in `_fit_sales._sale_units` |
 | Sale fit estimation & report alignment | reuse `Metrology.capeau_dercon_sales` and `_fit_sales._sale_rows` | Avoids duplicating sale admission or CD solver logic |
 | Per-row crop-sale boolean predicate `implausible_crop_sales` | new (prototype in `_crop_sale_siteq_fit_audit.py`) | `quantity_audit.implausible_quantities` currently refuses `crop_production.{Quantity_sold, Sale_price}` pending #2301 ruling |
@@ -124,27 +119,25 @@ five held EHCVM countries (`Benin`, `CotedIvoire`, `Guinea-Bissau`, `Senegal`,
 
 ## §6 Open questions for the human (GH #2301)
 
-1. **Apply Site Q to `capeau_dercon_sales` at all?** Empirical re-measurement
-   across all 6 held countries shows every flagged sale in Tanzania (42/42) and
-   the 5 EHCVM countries (195/195) currently enters the default fit, and
-   excluding them monotonically improves clean held-out log-RMSE and MAE.
-2. **Which column(s): `Quantity_sold`, `Sale_price`, or both?** In the upper
-   tail alone, `Quantity_sold` and `Sale_price` are 100% disjoint (`0` overlap
-   across all 6 countries); across opposite tails they overlap heavily
-   (`13/17` of Tanzania `QS_hi` are in `SP_lo`, `1/1` of `QS_lo` is in `SP_hi`;
-   `4/5` and `10/11` in Benin). Because equation (8) regresses `log(Sale_price)`,
-   `Sale_price` screens both quantity slips and value-only slips (shifting local
-   prices up to 115x in Tanzania and unit `price_equivalent` factors up to 51x
-   in Togo) while sparing normal-priced large commercial sales.
-3. **Lower tail: no, or new screening?** Adding the lower tail—especially
-   `Sale_price` lower tail—accounts for the largest share of clean held-out
-   RMSE reduction across Benin (-10.3%), Togo (-5.7%), CotedIvoire (-5.1%),
-   Guinea-Bissau (-5.1%), and Tanzania (-1.2%), while removing only 0.03%–0.71%
-   of observations.
-4. **Harvest-`u` fallback (Q2210-2) in Site Q?** On all 6 held countries post
-   Q2210-11, `fallback_to_harvest_u=True` and `False` yield identical verdicts
-   (0 row differences), but enabling Q2210-2 fallback ensures future/un-migrated
-   borrowed-unit sales are screened in the same unit that enters the fit.
+The comparison is exploratory. Thresholds are computed on the whole frame, held
+households included, and each policy is scored on the held sales it can price. Its
+held-out errors do not validate a rule.
+
+1. **Apply Site Q to `capeau_dercon_sales` at all?** Every flagged sale in
+   Tanzania (42) enters the default fit, as does every one in Benin (56),
+   Cote d'Ivoire (82) and Togo (20).
+2. **Which column(s): `Quantity_sold`, `Sale_price`, or both?** In those four
+   countries no sale is flagged high on both. Of Tanzania's 17 high quantities, 13
+   have a low price, and its one low quantity has a high price. Equation (8)
+   regresses `log(Sale_price)`, so a price screen also reaches a wrong value with an
+   ordinary quantity, and passes a large sale at an ordinary price. In Tanzania the
+   high-quantity screen alone moves one estimated price more than 100-fold.
+3. **Lower tail?** In Tanzania 35 of the 42 have a low price. In the four countries
+   screening both columns in both tails gave a smaller held-out log error on
+   unflagged sales than no screen, with the limits above. Guinea-Bissau and Senegal
+   can be run (`audit_country_sales`) and have no test.
+4. **Harvest-`u` fallback (Q2210-2) in Site Q?** It changes no verdict in the four
+   countries: since Q2210-11 almost every sale has its own unit.
 
 ---
 
@@ -152,14 +145,13 @@ five held EHCVM countries (`Benin`, `CotedIvoire`, `Guinea-Bissau`, `Senegal`,
 
 - `implausible_crop_sales` — OK (§§2–5): reuses `quantity_audit._axis`,
   `_numeric`, `_cell_references`, `_TAILS`, `QUANTITY_OUTLIER_K` and
-  `transformations._unit_sentinel_mask`, `_is_currency_denominated`; verified
-  0-row parity with `quantity_audit._audit_crop_sales` across all 6 held
-  countries and both tails when `fallback_to_harvest_u=False`, plus Q2210-2
+  `transformations._unit_sentinel_mask`, `_is_currency_denominated`; no
+  row differs from `quantity_audit._audit_crop_sales` in the four countries
+  tested, in either tail, when `fallback_to_harvest_u=False`, nor on invented
+  padded and currency labels; plus Q2210-2
   harvest-`u` fallback when `True`.
 - `crop_sale_siteq_breakdown`, `summarize_siteq_sales`,
   `compare_sale_fit_policies` — OK (§§2–5): reuse `Metrology.capeau_dercon_sales`
-  and `_fit_sales._sale_rows`; emit aggregate counts and scalar fit metrics only
-  (zero household IDs).
+  and `_fit_sales._sale_rows`.
 - `audit_country_sales`, `audit_all_held_countries` — OK (§§3–4): sanctioned
-  `Country(c).crop_production()` IO only; zero production/builder imports, zero
-  `_BUILD_TRANSFORMS` registration, zero cache-hash movement.
+  `Country(c).crop_production()` IO only.

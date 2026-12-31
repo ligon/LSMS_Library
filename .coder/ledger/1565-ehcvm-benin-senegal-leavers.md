@@ -1,4 +1,4 @@
-# Prior-Art Ledger — GH #1565 Pre-Ruling Audit & #1908 `Departed` Simulation (`Benin` & `Senegal` `2021-22`)
+# Prior-Art Ledger — GH #1565 Audit & #1908 `Departed` Simulation (`Benin` & `Senegal` `2021-22`)
 
 > Per-task ledger. Inherits `.coder/ledger/STANDING.md` and `.coder/ledger/1565-burkina-2021-leavers.md`;
 > cites `CLAUDE.md`, `lsms_library/data_info.yml`, and country `_/CONTENTS.org` files rather than
@@ -8,13 +8,15 @@
 
 ## §1 Task, restated
 
-Provide a read-only, zero-cache-hash diagnostic audit and `#1908` `Departed` / `DepartureReason`
-adoption simulation for the two remaining unadjudicated EHCVM `2021-22` panel-leaver countries
+> **Ruled 2026-12-31 on #1565**, after this audit was written: the `#1908` form is adopted
+> in both countries. The simulation here is not that implementation.
+
+Provide a read-only diagnostic audit and `#1908` `Departed` / `DepartureReason`
+adoption simulation for two EHCVM `2021-22` panel-leaver countries
 under GH `#1565`: **`Benin`** (`6,138` leavers) and **`Senegal`** (`15,202` panel leavers,
 previously mislabelled as `15,201` "CAPI preload ghost rows" in GH `#813`).
 
-Deliverables (zero modifications to existing `lsms_library/` framework or country config files;
-`0` cache hashes moved):
+Deliverables (no framework or country config file changes):
 1. This ledger (`.coder/ledger/1565-ehcvm-benin-senegal-leavers.md`).
 2. Standalone unimported diagnostic module `lsms_library/_ehcvm_benin_senegal_leavers_audit.py`.
 3. Offline + `@pytest.mark.requires_s3` test suite `tests/test_gh1565_ehcvm_benin_senegal_leavers.py`.
@@ -23,15 +25,15 @@ Deliverables (zero modifications to existing `lsms_library/` framework or countr
 
 | symbol | path:line | what it does | tested? | reuse / extend / new |
 |--------|-----------|--------------|---------|----------------------|
-| Canonical `Departed` column | `lsms_library/data_info.yml:894-911` | Optional canonical `bool` column on `household_roster` (promoted by 2026-12-01 `#1908` ruling); documents `df[df['Departed'].ne(True)]` filter | `tests/test_gh1565_burkina_leavers.py` | **cite & mirror** in simulation |
+| Canonical `Departed` column | `lsms_library/data_info.yml:894-911` | Optional canonical `bool` column on `household_roster` (promoted by 2026-12-01 `#1908` ruling); documents `df[df['Departed'].ne(True)]`, which drops the earlier wave (see Phase 3) | `tests/test_gh1565_burkina_leavers.py` | **cite & mirror** in simulation |
 | Burkina `departed_members` | `lsms_library/countries/Burkina_Faso/2021-22/_/mapping.py:390-427` | Maps `s01q00aa` -> `Departed`, `s01q00b` -> `DepartureReason`; refuses unknown answers, stray reason on non-leaver, or `s01q12` on leaver | `tests/test_gh1565_burkina_leavers.py` | **mirror contract** in read-only audit module (no cross-country import of wave `mapping.py`) |
 | Guinea-Bissau `household_roster` / `withhold_departed_months` | `lsms_library/countries/Guinea-Bissau/2021-22/_/mapping.py:67-142` | Serves 341 leavers with `Departed=True`, `MonthsSpent=NA`, registered withholding key for 12 answered `s01q12` rows | `tests/test_gnb_2021_wave.py` | **cite precedent** (neither Benin nor Senegal has any leaver `s01q12` answer, so no withholding key is needed) |
 | Benin `2021-22` `household_roster` & `members` | `lsms_library/countries/Benin/2021-22/_/mapping.py:121-139, 444-455` | Drops `s01q00aa == 'non'` (`6,138` rows) in `household_roster` and `people_last7days`; casts `MonthsSpent` to non-nullable `int64` | Benin roster/panel tests | **audit & simulate** (untouched in this PR) |
 | Senegal `2021-22` `household_roster` & `Relationship` | `lsms_library/countries/Senegal/2021-22/_/mapping.py:254-273, 441-464` | Drops rows via `dropna(subset=['Sex', 'Age', 'Relationship'], how='all')` (`15,201` rows) without reading `s01q00aa` or `s01q00b`; leaks `1` departed row carrying live `s01q02` | Senegal roster tests | **audit & simulate** (untouched in this PR) |
-| `roster_to_characteristics` | `lsms_library/transformations.py:745-945` | Runtime derivation of `household_characteristics`; skips rows with `MonthsSpent` NA (unless `ResidenceMissingCode=True`) and drops rows with `Sex`/`Age` NA | `tests/test_roster_residence_filter.py`, `tests/test_gh1565_burkina_leavers.py` | **reuse directly** in simulation invariance proof |
+| `roster_to_characteristics` | `lsms_library/transformations.py:745-945` | Runtime derivation of `household_characteristics`; skips rows with `MonthsSpent` NA (unless `ResidenceMissingCode=True`) and drops rows with `Sex`/`Age` NA | `tests/test_roster_residence_filter.py`, `tests/test_gh1565_burkina_leavers.py` | **reuse directly** in the simulation |
 | `_expand_kinship` & `_finalize_result` `dropna(how='all')` | `lsms_library/country.py:6596-6634` | Kinship expansion on `Relationship` and all-null row safety net | core roster & schema tests | **reuse** in simulation |
 | `get_dataframe` / `countries_root` / `Country` | `lsms_library/local_tools.py`, `lsms_library/paths.py`, `lsms_library/country.py` | Sanctioned IO and API readers (`STANDING.md` §2/§4) | core suite | **reuse** exclusively |
-| `_build_registry._BUILD_TRANSFORMS` / `_closure_parts` | `lsms_library/_build_registry.py:70, 712` | Build-closure hashing registry | build-registry tests | **reuse** to prove zero hash coupling |
+| `_build_registry._BUILD_TRANSFORMS` / `_closure_parts` | `lsms_library/_build_registry.py:70, 712` | Build-closure hashing registry | build-registry tests | **reuse** for a static reachability check |
 
 ## §3 Definitions & conventions in force
 
@@ -39,7 +41,7 @@ Deliverables (zero modifications to existing `lsms_library/` framework or countr
   - `Departed` (`boolean`, canonical optional): `True` on `s01q00aa == 'non'`, `False` on every other `2021-22` row (including unasked new members), `NA` on waves that do not ask (`2018-19`).
   - `DepartureReason` (`string`, country optional): raw decoded `s01q00b` label on `Departed == True` rows only, `NA` elsewhere.
   - `MonthsSpent` (`Float64`, canonical optional since GH `#2031`): `NA` on departed rows so `household_characteristics` and household size are unchanged.
-  - Current-member filter: `df[df['Departed'].ne(True)]` (never `df[~df['Departed']]`).
+  - Current-member filter: `df[df['Departed'].ne(True).fillna(True)]`. Without the `fillna`, a wave whose `Departed` is `NA` is dropped.
 - **Country idiosyncrasies documented in `_/CONTENTS.org`**:
   - `Benin/_/CONTENTS.org:947-952, 1362-1366, 1382-1386, 1453-1478`: documents the `6,138` `s01q00aa = non` leavers (blank `Sex`/`Relationship`/`Age`/`s01q12`, `s01q00b` on `6,137`, `s01q00c` on `6,135`, free text on `345`, `s01q07` on `4`), and the `63` `PanelHH = Panel` households unlinked in GH `#1705` because every preloaded member left (`81` households total under the roster condition).
   - `Senegal/_/CONTENTS.org:783-819` (GH `#813`) and `:2086-2157` (GH `#2425`): GH `#813` diagnosed `15,201` dropped `s01_me_sen2021.dta` rows as "CAPI ghost rows. The preload offered people whom the interviewer did not enrol" without inspecting `s01q00aa` or `s01q00b`. **This audit contradicts that framing**: all `15,202` rows absent from `ehcvm_individu_sen2021.dta` are explicitly answered panel leavers (`s01q00aa = non`, `s01q00b` coded on `15,202 / 15,202` = `100.00%`, `s01q00c` answered on `15,202 / 15,202`), **`0` are blank preload ghost slots**, and **`1` of the `15,202` leavers** carries a live `s01q02` (`Autres Parents du CM/Conjoint`) and currently leaks through Senegal's `dropna(subset=['Sex', 'Age', 'Relationship'], how='all')` hook into the served `63,531`-row `2021-22` roster (vs `63,530` in `ehcvm_individu_sen2021.dta`).
@@ -61,7 +63,8 @@ Deliverables (zero modifications to existing `lsms_library/` framework or countr
   - Live demographics on leavers: `0` `s01q01`, `0` `s01q03a-c`, `0` `s01q04a`, `0` `s01q12`, `0` `s01q13`, **`1` `s01q02` (`Autres Parents du CM/Conjoint`, whose kinship `(Generation, Distance, Affinity)` is all `NA`)**. That `1` row currently leaks past Senegal's `dropna(subset=['Sex', 'Age', 'Relationship'], how='all')` into served `household_roster` (`63,531` vs `63,530` in `ehcvm_individu`).
   - `0` active members are wholly blank on live roster columns.
   - `s04a_me_sen2021.dta` (`54,526` rows) contains `0` leaver rows (and Senegal does not wire `2021-22` `people_last7days`).
-- **Zero cache-hash movement**: `_ehcvm_benin_senegal_leavers_audit.py` is unimported by all builders and excluded from every `_BUILD_TRANSFORMS` closure.
+- **The absent people are the departed people.** In both files the person key `(grappe, menage, membres__id)` is complete and unique, no `individu` person is missing from `s01`, and the rows absent from `individu` are exactly the rows with `s01q00aa = non`, compared person by person rather than by total.
+- `_ehcvm_benin_senegal_leavers_audit.py` is not imported by a builder, checked statically. No before/after hash comparison was made.
 
 ## §5 Reuse decision
 
@@ -72,10 +75,10 @@ Deliverables (zero modifications to existing `lsms_library/` framework or countr
 | Kinship expansion | reuse `Country._expand_kinship` / served kinship check | avoids reinventing `kinship.yml` logic (`STANDING.md` §2) |
 | Raw `.dta` / API IO | reuse `get_dataframe`, `countries_root`, `Country` | sanctioned IO only (`STANDING.md` §4) |
 
-## §6 Open decisions for the maintainer (`#1565`)
+## §6 For the implementation (the adoption itself was ruled on 2026-12-31)
 
-1. **Benin `2021-22`**: Approve `#1908` adoption for `6,138` leavers (`6,137` coded `DepartureReason`, `1` `NA` `DepartureReason` — unlike Burkina's `100%` coded rate, Benin's test/hook must allow `DepartureReason = NA` on that `1` `s01q00aa = non` row).
-2. **Senegal `2021-22`**: Approve `#1908` adoption for all `15,202` leavers (`100.00%` coded `DepartureReason`, `0` blank preload ghosts), replacing the broken `dropna(subset=['Sex', 'Age', 'Relationship'], how='all')` heuristic — and rule whether the `1` departed row carrying live `s01q02 = 'Autres Parents du CM/Conjoint'` keeps its live `Relationship` as recorded (Guinea-Bissau precedent: `246/341` leavers keep live `Sex`) or blanks it (zero impact on `household_characteristics` or kinship `(Generation, Distance, Affinity)` either way). Also rule whether Senegal's `s01qpreload_*` columns stay unread (recommended, matching Burkina/Benin/Guinea-Bissau live-column parity).
+1. **Benin `2021-22`**: `6,138` leavers (`6,137` coded `DepartureReason`, `1` `NA` `DepartureReason` — unlike Burkina's `100%` coded rate, Benin's test/hook must allow `DepartureReason = NA` on that `1` `s01q00aa = non` row).
+2. **Senegal `2021-22`**: `15,202` leavers (`100.00%` coded `DepartureReason`, `0` blank preload ghosts), replacing the `dropna(subset=['Sex', 'Age', 'Relationship'], how='all')` heuristic. This audit found no ruling that blanks a live answer, so the `1` departed row with a live `s01q02 = 'Autres Parents du CM/Conjoint'` keeps it, as Guinea-Bissau's leavers keep a recorded `Sex` (`246/341`). Its kinship columns are `NA` with or without the label. Still open: whether Senegal's `s01qpreload_*` columns stay unread (recommended, matching Burkina/Benin/Guinea-Bissau live-column parity).
 3. **Unlinked all-preloaded-left households**: Both Benin (`121` unlinked HHs holding `301` leavers, including the `63` GH `#1705` unlinked `PanelHH=Panel` HHs) and Senegal (`140` unlinked HHs holding `365` leavers, including the `69` GH `#2425` unlinked `Nouveau Ménage` HHs) carry `s01q00aa = non` rows under their own `E2_` / new IDs — identical to Guinea-Bissau (`227 / 341` leavers in `Ménage non-panel` HHs). Serving all `s01q00aa = non` rows uniformly matches Burkina and Guinea-Bissau.
 
 ---
@@ -85,7 +88,7 @@ Deliverables (zero modifications to existing `lsms_library/` framework or countr
 - Test suite `tests/test_gh1565_ehcvm_benin_senegal_leavers.py` — OK:
   - Offline pytest (`-m "not requires_s3"`): `4 passed, 4 deselected`.
   - Standard pytest (unmodified `conftest.py`, no S3 reader creds in isolated environment): `4 passed, 4 skipped` (`requires_s3` collection skip).
-  - Direct execution of all `4` `TestHeldDataGH1565` methods against the local L1/L2 cache: `4 / 4 PASSED` (`Benin` `6,138` leavers & `6,137 / 6,138` coded reasons; `Senegal` `15,202 / 15,202` coded leavers, `0` blank preload ghosts, `1` leaked leaver; `100%` bit-identical `household_characteristics` in both countries).
+  - Direct execution of all `4` `TestHeldDataGH1565` methods against the local L1/L2 cache: `4 / 4 PASSED` (`Benin` `6,138` leavers & `6,137 / 6,138` coded reasons; `Senegal` `15,202 / 15,202` coded leavers, `0` blank preload ghosts, `1` leaked leaver; `household_characteristics` equal before and after in both countries).
 - **Doc note surfaced during verification**: on canonical nullable `boolean` `Departed`, `pd.NA != True` evaluates to `<NA>`, so bare `df[df['Departed'].ne(True)]` (documented in `lsms_library/data_info.yml:905`) works within `2021-22` (no `NA`s) but silently drops `2018-19` (`Departed = NA`); across waves the NA-safe idiom is `df[df['Departed'].ne(True).fillna(True)]` (or `df[~df['Departed'].fillna(False)]`). Recorded for maintainer follow-up; `data_info.yml` untouched here.
 - `scripts/api_surface_audit.py --strict` — OK (exit `0`, `hashed build inputs untracked by git: none`).
-- Zero cache-hash movement & hygiene — OK: `0` existing tracked files modified, `18 / 18` `_BUILD_TRANSFORMS` closures verified free of `_ehcvm_benin_senegal_leavers_audit`, `0` in-tree `.parquet` files under `lsms_library/countries/`.
+- Static reachability — OK: no `_BUILD_TRANSFORMS` closure contains `_ehcvm_benin_senegal_leavers_audit`, `0` in-tree `.parquet` files under `lsms_library/countries/`.

@@ -1,29 +1,8 @@
-"""GH #2301: Pre-ruling Site Q crop-sale screen prototype & fit-sensitivity tests.
+"""GH #2301: Site Q crop-sale screen prototype and fit sensitivity.
 
-Two tiers:
-1. Offline synthetic unit tests (always run, no microdata):
-   - Per-row ``Unit_sold``-cell screening parity with ``quantity_audit._audit_crop_sales``
-     across ``Quantity_sold`` and ``Sale_price``, upper and lower tails,
-     ``Condition_sold`` / ``season`` separation, crop -> base rung fallback,
-     and thin-cell silence.
-   - Q2210-2 harvest-``u`` fallback (``fallback_to_harvest_u=True`` vs ``False``),
-     refusal of sentinel/currency harvest units, absent ``Unit_sold`` column,
-     and input non-mutation.
-   - Tail isolation and ``Quantity_sold`` vs ``Sale_price`` overlap accounting
-     (inverse-tail overlap, disjoint same-tail flags, value-only slips, and
-     normal-priced large sales).
-   - Stacked ``Feature``-shaped country isolation.
-   - Passing ``eligible=~mask`` into ``Metrology.capeau_dercon_sales`` and
-     ``compare_sale_fit_policies`` parameter / unit-factor / RMSE deltas.
-   - Zero cache-hash coupling proof via AST import scan across ``lsms_library/``,
-     ``_BUILD_TRANSFORMS`` closure scan, and deterministic 64-hex cache hashes
-     (no hardcoded hash strings).
-2. Held-data L1 verification tests (``@pytest.mark.requires_s3``):
-   - Aggregate counts and scalar fit metrics only (zero household IDs):
-     pins post-#2270 ``Tanzania`` (all 6 waves) default-fit counts, upper and
-     lower tail ``Quantity_sold`` and ``Sale_price`` flags, cross-column
-     overlaps, and policy fit deltas; plus ``Benin``, ``CotedIvoire``, and
-     ``Togo`` counts, overlaps, and unit-factor/RMSE deltas.
+Invented frames compare the prototype with ``quantity_audit`` and exercise the
+harvest-unit fallback, country separation and the fit comparison.  ``requires_s3``
+tests count flags and fit changes in Tanzania, Benin, Cote d'Ivoire and Togo.
 """
 from __future__ import annotations
 
@@ -40,6 +19,8 @@ from lsms_library import _crop_sale_siteq_fit_audit as audit
 from lsms_library import quantity_audit as qa
 from lsms_library.country import Country
 from lsms_library.metrology import Metrology
+from lsms_library.metrology._fit_sales import SALE_DONOR_CLASSES
+from lsms_library.transformations import PURCHASE_GAP_NON_DONOR_CLASSES
 
 
 # ---------------------------------------------------------------------------
@@ -231,6 +212,45 @@ class TestImplausibleCropSalesSynthetic:
         assert ov["qs_low_and_sp_low"] == 0
         assert ov["qs_any_and_sp_any"] == 3
 
+    @pytest.mark.parametrize("label, normal", [
+        # 20 'Kg' and 20 'Kg ' rows are two cells below the support floor, not one above it.
+        ("Kg ", 20),
+        # A currency label is a unit to quantity_audit.
+        ("Value", 35),
+    ])
+    def test_strict_mode_reads_the_labels_quantity_audit_reads(self, label, normal):
+        extras = [
+            _extra_row(f"n{k}", i=f"N{k}", qs=10.0 + k, vs=1000.0, unit_sold=label)
+            for k in range(normal)
+        ]
+        extras.append(_extra_row("large", i="BIG", qs=50000.0, vs=5000000.0, unit_sold=label))
+        df = _make_sale_frame(n_kg=20, n_sac=0, extras=extras)
+        reports = qa.audit_quantities(
+            df, "Quantity_sold", country="Synthland", table="crop_production", tails=("high",)
+        )
+        named = np.zeros(len(df), dtype=bool)
+        for report in reports:
+            for offender in report["offenders"]:
+                named[offender["row_position"]] = True
+        assert named.sum() == (label == "Value")
+        strict = audit.implausible_crop_sales(df, fallback_to_harvest_u=False)
+        assert np.array_equal(strict.to_numpy(), named)
+
+    def test_fallback_comparison_is_absent_without_the_fallback(self):
+        df = _make_sale_frame()
+        off = audit.summarize_siteq_sales(df, country="Synthland", fallback_to_harvest_u=False)
+        on = audit.summarize_siteq_sales(df, country="Synthland")
+        assert off["fallback_diffs"] is None
+        assert set(on["fallback_diffs"].values()) == {0}
+
+    def test_policies_refuse_a_frame_with_non_donor_sales(self):
+        key = next(k for k, c in SALE_DONOR_CLASSES.items()
+                   if c in PURCHASE_GAP_NON_DONOR_CLASSES)
+        df = _make_sale_frame()
+        df["Derivation"] = pd.array([key] + [pd.NA] * (len(df) - 1), dtype="string")
+        with pytest.raises(ValueError, match="donor rule"):
+            audit.compare_sale_fit_policies(df, country="Tanzania")
+
     def test_q2210_2_harvest_u_fallback_and_sentinel_refusal(self):
         """Missing Unit_sold borrows valid harvest u; refuses Unknown and Value."""
         extras = [
@@ -361,11 +381,11 @@ class TestImplausibleCropSalesSynthetic:
 
 
 # ---------------------------------------------------------------------------
-# Part B — Zero cache-hash coupling proof (AST + _BUILD_TRANSFORMS + hashes)
+# Part B — Static reachability
 # ---------------------------------------------------------------------------
 
 
-class TestZeroCacheHashCoupling:
+class TestStaticReach:
     def test_prototype_module_is_unimported_and_outside_build_transforms_closure(self):
         pkg_root = Path(audit.__file__).resolve().parent
         target = "_crop_sale_siteq_fit_audit"
@@ -410,7 +430,7 @@ class TestZeroCacheHashCoupling:
 
 
 # ---------------------------------------------------------------------------
-# Part C — Held-data verification tests (aggregate counts only, zero HH IDs)
+# Part C — Held data
 # ---------------------------------------------------------------------------
 
 
@@ -439,7 +459,7 @@ class TestGH2301HeldTanzaniaSiteQSales:
             "qs_high": 0, "qs_low": 0, "sp_high": 0, "sp_low": 0
         }
 
-        # Exact answers to all 3 unmeasured Tanzania questions in GH #2301
+        # The three Tanzania questions of GH #2301
         flags = s["flags"]
         assert flags["qs_high"]["total"] == 17
         assert flags["qs_high"]["in_fit"] == 17

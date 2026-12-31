@@ -1,10 +1,10 @@
-"""GH #1565 pre-ruling audit and #1908 ``Departed`` simulation for Benin & Senegal 2021-22.
+"""GH #1565 audit and #1908 ``Departed`` simulation for Benin & Senegal 2021-22.
 
-Standalone read-only diagnostic module.  It is intentionally NOT imported by any
-country/wave builder, ``country.py``, ``transformations.py``, or ``ehcvm.py``, so
-adding or editing it moves zero cache hashes and changes zero served values.
+No library module or country script imports this file.  It was written before the
+2026-12-31 ruling on #1565, which adopts the #1908 form in both countries; the
+simulation does not implement that ruling.
 
-Key empirical findings established by this module:
+Measured on the held files:
 - **Benin 2021-22** (``s01_me_ben2021.dta``, 48,798 rows across 8,032 HHs):
   6,138 explicit panel leavers (``s01q00aa == 'non'``, 2,860 HHs), 0 blank
   preload ghosts, 0 live demographics or ``s01q12`` answers on leavers, and
@@ -24,7 +24,7 @@ Key empirical findings established by this module:
 - **#1908 adoption simulation**: serving ``Departed`` (canonical optional
   ``boolean``), ``DepartureReason`` (country optional ``string``), and
   ``MonthsSpent = NA`` on departed rows leaves ``household_characteristics()``
-  (``roster_to_characteristics``) **100% bit-identical** in both countries.
+  (``roster_to_characteristics``) exactly equal in both countries.
 
 Ledger: ``.coder/ledger/1565-ehcvm-benin-senegal-leavers.md``.
 """
@@ -293,6 +293,17 @@ def classify_s01_rows(
     }, index=idx)
 
 
+def _person_keys(df: pd.DataFrame, pid_col: str, name: str) -> pd.MultiIndex:
+    """``(grappe, menage, person)``, refused unless complete and unique."""
+    keys = df[['grappe', 'menage', pid_col]].apply(pd.to_numeric, errors='coerce')
+    if keys.isna().any().any():
+        raise ValueError(f'{name}: a person key has a missing part')
+    out = pd.MultiIndex.from_frame(keys.astype('int64'), names=['grappe', 'menage', 'pid'])
+    if not out.is_unique:
+        raise ValueError(f'{name}: {int(out.duplicated().sum())} repeated person keys')
+    return out
+
+
 def analyze_s01_anatomy(
     country: str,
     s01_labelled: pd.DataFrame,
@@ -304,11 +315,10 @@ def analyze_s01_anatomy(
     linked_raw_ids: set[str] | frozenset[str] | None = None,
     s04a_labelled: pd.DataFrame | None = None,
 ) -> dict:
-    """Compute complete anonymized leaver & ghost-row anatomy from raw ``s01``/``s00``/``individu``.
+    """Count leavers and blank rows in raw ``s01``/``s00``/``individu``.
 
     Returns aggregate counts, column completeness tables, departure-reason code/label
-    distributions, household attrition composition, and panel-link breakdowns.  Zero
-    real household identifiers are included in the output.
+    distributions, household attrition composition, and panel-link breakdowns.
     """
     classified = classify_s01_rows(
         s01_labelled, s00_labelled=s00_labelled, ind_labelled=ind_labelled,
@@ -480,7 +490,20 @@ def analyze_s01_anatomy(
         else:
             s04a_leaver_nonempty_answers = 0
 
+    # Are the people absent from ``individu`` the people recorded as departed?  Equal
+    # totals do not say so: compare person by person, on keys that name one person.
+    pid_col = 'numind' if 'numind' in ind_labelled.columns else 'membres__id'
+    s01_keys = _person_keys(s01_labelled, 'membres__id', 's01')
+    ind_keys = _person_keys(ind_labelled, pid_col, 'individu')
+    absent = ~s01_keys.isin(ind_keys)
+    membership = {
+        'individu_keys_not_in_s01': int((~ind_keys.isin(s01_keys)).sum()),
+        'absent_not_departed': int((absent & ~is_leaver).sum()),
+        'departed_not_absent': int((~absent & is_leaver).sum()),
+    }
+
     counts = {
+        **membership,
         's01_total_rows': int(len(s01_labelled)),
         's01_unique_hh': n_hh_total,
         's00_unique_hh': int(s00_labelled[['grappe', 'menage']].drop_duplicates().shape[0]),
@@ -555,11 +578,16 @@ def simulate_1908_adoption(
     1. All-null finalizer ``dropna(how='all')`` removes 0 rows (every departed row
        survives via ``Departed = True``).
     2. Index uniqueness is preserved.
-    3. ``roster_to_characteristics(simulated_roster)`` is **100% bit-identical** to
-       ``roster_to_characteristics(served_roster)`` and to
-       ``roster_to_characteristics(simulated_roster[simulated_roster['Departed'].ne(True)])``.
-    4. Current-member filtering ``df[df['Departed'].ne(True)]`` matches the true
-       non-departed rows of ``served_roster`` bit-for-bit on all served columns.
+    3. ``roster_to_characteristics(simulated_roster)`` equals
+       ``roster_to_characteristics(served_roster)`` and
+       ``roster_to_characteristics`` of the current members.
+    4. The current members, ``df[df['Departed'].ne(True).fillna(True)]``, are the rows
+       of ``served_roster`` that ``s01`` does not record as departed.  Both sides use
+       the same departure mask, so this checks that no other row or value moved.  Who
+       departed is checked against ``individu`` in :func:`analyze_s01_anatomy`.
+
+    ``served_roster`` may already hold the departed rows; they are then reclassified,
+    not added again.
     """
     if raw_id_fn is None:
         raw_id_fn = _raw_id_formatter(country)
@@ -673,7 +701,7 @@ def simulate_1908_adoption(
     simulated = simulated.dropna(how='all')
     n_dropped_by_finalizer = n_before_dropna - len(simulated)
 
-    # Prove household_characteristics bit-identity via roster_to_characteristics.
+    # Compare household_characteristics via roster_to_characteristics.
     # Note: on pandas nullable `boolean` dtype, `pd.NA != True` evaluates to `<NA>`,
     # so across waves (where 2018-19 has Departed = NA) the NA-safe filter is
     # `df['Departed'].ne(True).fillna(True)` (equivalently `~df['Departed'].fillna(False)`),
@@ -693,7 +721,7 @@ def simulate_1908_adoption(
     except AssertionError:
         hc_bit_identical = False
 
-    # Prove current-member filtering matches served members
+    # The current members should be the served rows not recorded as departed
     orig_cols = list(served_roster.columns)
     sim_current_orig = sim_current[orig_cols]
     expected_current = served_roster.loc[~leaked_in_served_mask]
@@ -817,7 +845,7 @@ def _load_country_inputs(country: str) -> dict:
 
 @functools.lru_cache(maxsize=None)
 def audit_country_2021(country: str) -> dict:
-    """Run full pre-ruling anatomy + #1908 simulation for ``Benin`` or ``Senegal``."""
+    """Run the anatomy and the #1908 simulation for ``Benin`` or ``Senegal``."""
     data = _load_country_inputs(country)
     spec = data['spec']
     s01 = data['s01_labelled']

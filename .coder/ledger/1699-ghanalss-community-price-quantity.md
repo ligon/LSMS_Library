@@ -17,8 +17,12 @@ ladder over `Country('GhanaLSS').community_prices()`, while keeping
 unimported read-only diagnostic and prototype module
 (`lsms_library/_ghanalss_community_price_imputation_audit.py`) plus synthetic
 and held-data tests (`tests/test_gh1699_ghanalss_community_price_quantity.py`),
-with zero mutations to existing framework or country files and zero cache-hash
-movement.
+with no change to framework or country files.
+
+It answers part of the issue. The issue asks for a native-unit path with kilograms worked
+out afterwards; here native units are used only for items priced in a single unit, and the
+main scenario is metric. Litres are counted as kilograms unless `volume_as_mass=False`, an
+assumption.
 
 ## §2 Existing machinery (this task's area)
 
@@ -60,10 +64,11 @@ movement.
 
 ## §4 Invariants & assumptions
 - All repo-wide invariants in `STANDING.md §4` (sanctioned IO only, pandas 3.0 hygiene, no `v` baked into household parquets, `countries_root()` path resolution).
-- **Zero-impact / pre-ruling scope**: `_ghanalss_community_price_imputation_audit.py` MUST NOT be imported by any production module in `lsms_library/` and MUST NOT appear in `_build_registry._BUILD_TRANSFORMS` or any closure part (`0` cache hashes moved).
+- **Zero-impact / pre-ruling scope**: `_ghanalss_community_price_imputation_audit.py` MUST NOT be imported by any production module in `lsms_library/` and MUST NOT appear in `_build_registry._BUILD_TRANSFORMS` or any closure part (checked statically; no before/after hash comparison was made).
 - **`#1132` non-contamination invariant**: `food_acquired` and `food_prices` MUST remain completely untouched; any future Phase 3b imputation belongs strictly on the derived `food_quantities` path.
-- **Threshold incompatibility with `median_price_valuation`**: `median_price_valuation` defaults to `threshold=10` (`lsms_library/transformations.py:12144`), designed for household transactions. Because GLSS price forms record at most 3 vendor observations (`obs=1..3`) per cluster-item, `threshold=10` reduces cluster `v`-rung coverage from 25%–58% to 0.0%–0.7%.
-- **GLSS7 GH `#826` screen is mandatory**: without filtering `2016-17` observations to `u in KNOWN_METRIC or NumberOfUnits == 1`, `Price / NumberOfUnits` produces 4,000x quantity overestimates on container rows (holdout `p90` log error explodes `+1.20 -> +8.24` on produced rows and `+0.69 -> +1.63` on purchased rows).
+- **Threshold incompatibility with `median_price_valuation`**: `median_price_valuation` defaults to `threshold=10` (`lsms_library/transformations.py:12144`), designed for household transactions. A GLSS price form has three vendor slots per item. A cluster and item can hold more rows than that, where several forms or several price items meet on one label (`CONTENTS.org`, "three vendors per item"), but few hold ten: `threshold=10` reduces cluster `v`-rung coverage from 25%–58% to 0.0%–0.7%.
+- **One vote per cluster is not one vote per market in GLSS6.** Prices there were collected at 323 market keys for 1,015 EAs, and up to 20 EAs carry one market's prices.
+- **GLSS7 GH `#826` screen is a scenario, not a ruling.** `CONTENTS.org` leaves "consumer screening and quantity-basis metadata" open. In this audit, without filtering `2016-17` observations to `u in KNOWN_METRIC or NumberOfUnits == 1`, `Price / NumberOfUnits` produces 4,000x quantity overestimates on container rows (holdout `p90` log error explodes `+1.20 -> +8.24` on produced rows and `+0.69 -> +1.63` on purchased rows).
 - **No real household identifiers** in tracked files or tests; no hardcoded 64-char hex cache hashes; no `pytest.skip` / `pytest.importorskip`.
 
 ## §5 Reuse decision
@@ -78,7 +83,7 @@ movement.
 
 ## §6 Open questions for the human (GH `#1699` ruling decisions)
 1. **Default vs opt-in API**: Should `food_quantities` impute `u='Value'` rows from `community_prices` **opt-in only** (e.g. `price_source='community_prices'` or `impute_value=True`, leaving default `food_quantities()` untouched so `u='Value'` carry-through stays pure reported quantities) or by default on GLSS1–4 & GLSS6?
-2. **Unit scope (`metric_kg` vs `kg_else_single_native`) & GLSS7 exclusion**: Should imputation restrict to metric `community_prices` units (`u -> 'kg'` directly; zero unit ambiguity; covers 46%/42%/75%/74%/86% of `u='Value'` expenditure in GLSS1/2/3/4/6) or also emit single-unit native containers (`Beer Bottle`, `Fanta Bottle`, `Stick`, `Piece`)? And should `2016-17` be excluded (99.98% of its `u='Value'` rows are prepared meals eaten away from home, where `community_prices` is multi-unit `Plate`/`Service`/`Bowl`)?
+2. **Unit scope (`metric_kg` vs `kg_else_single_native`) & GLSS7 exclusion**: Should imputation restrict to metric `community_prices` units (`u -> 'kg'` directly; zero unit ambiguity; at most 46%/42%/75%/74%/86% of `u='Value'` expenditure in GLSS1/2/3/4/6: the share on items with any metric price, a ceiling on what a rung reaches) or also emit single-unit native containers (`Beer Bottle`, `Fanta Bottle`, `Stick`, `Piece`)? And should `2016-17` be excluded (99.98% of its `u='Value'` rows are prepared meals eaten away from home, where `community_prices` is multi-unit `Plate`/`Service`/`Bowl`)?
 3. **GLSS1/2 `s='produced'` rows (`12b-fortnight`)**: In GLSS1/2, `u='Value'` covers both `s='purchased'` (50.8k / 49.3k rows) and `s='produced'` (20.8k / 23.3k rows, whose `Expenditure` is already derived via `12b-fortnight` at market replacement cost). Should Phase 3b impute both sources or `s='purchased'` only?
 4. **Geographic intermediate rung & `obs` reducer**: Confirm `cluster_median_first` (one vote per cluster, matching `_community_prices._compare`), `cluster_features().Region` (recovering the 10-region intermediate rung in GLSS1/2 where `sample().strata` is NULL), and cluster-rung minimum `min_v_obs=1` (vs `median_price_valuation`'s `threshold=10`, which kills the `v` rung).
 5. **`Derivation` registration on derived `food_quantities`**: `derivations.yml` currently governs stored table derivations (`food_acquired`, `interview_date`, `crop_production`, `livestock`, `labor`). Confirm whether `GhanaLSS::food_quantities::community-price-imputed` should be stamped as a `Derivation` column on the derived `food_quantities` output (and `+`-joined with `12b-fortnight` if GLSS1/2 produced rows are included).
@@ -89,5 +94,5 @@ movement.
 - `lsms_library/_ghanalss_community_price_imputation_audit.py::build_community_price_ladder` — OK (anchored on §2/§4/§5): implements both `cluster_median_first` (per `_community_prices._compare`) and `pooled_obs`, plus configurable rung thresholds and multi-unit classification.
 - `lsms_library/_ghanalss_community_price_imputation_audit.py::impute_value_quantities` — OK (anchored on §3/§4): pure read-only prototype; preserves `food_acquired` and `food_prices` (`#1132` invariant) and uses `derivations.py` `+`-joined key contract.
 - `lsms_library/_ghanalss_community_price_imputation_audit.py::census_ghanalss_value_vs_community_prices` — OK (anchored on §3/§5): complete 7-wave census across `Region`, `strata`, `threshold=10`, and `obs` reducers.
-- `lsms_library/_ghanalss_community_price_imputation_audit.py::validate_holdout_quantified_waves` — OK (anchored on §2/§3/§5): reuses `transformations.food_kg_factors` and benchmarks native `(j, u)` and metric per-kg accuracy on GLSS4–7.
-- `tests/test_gh1699_ghanalss_community_price_quantity.py` — OK (anchored on §4): offline synthetic + `@pytest.mark.requires_s3` held-data pins + AST / `_BUILD_TRANSFORMS` closure / 64-hex zero-hash-coupling proof, zero household IDs, zero `pytest.skip`.
+- `lsms_library/_ghanalss_community_price_imputation_audit.py::validate_holdout_quantified_waves` — OK (anchored on §2/§3/§5): reuses `transformations.food_kg_factors` and compares native `(j, u)` and metric per-kg quantities with reported ones on GLSS4–7. Descriptive: those rows have a reported unit and a different item mix, so the errors are not those of the rows to be imputed.
+- `tests/test_gh1699_ghanalss_community_price_quantity.py` — OK (anchored on §4): invented frames, `requires_s3` counts, and static reachability checks.
