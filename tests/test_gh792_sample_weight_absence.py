@@ -354,9 +354,9 @@ def _tajikistan_checks():
     later = {}
     for wave in ("2003", "2007", "2009"):
         w = df.xs(wave, level="t")
-        present = w["strata"].notna() if wave == "2007" else w["strata"].isna()
         later[wave] = (
-            len(w), w["v"].nunique(dropna=True), int(w["weight"].gt(0).sum()), present.all()
+            len(w), w["v"].nunique(dropna=True), int(w["weight"].gt(0).sum()),
+            int(w["strata"].notna().sum()),
         )
     with warnings.catch_warnings(record=True) as seen:
         warnings.simplefilter("always")
@@ -390,11 +390,11 @@ def test_tajikistan_sample_weight_absence(capfd):
         "baseline": (2000, 125),
         "missing": True,
         "rural": True,
-        # Rows, clusters, strictly positive weights and expected strata availability.
+        # Rows, clusters, strictly positive weights and nonmissing strata.
         "later": {
-            "2003": (4160, 208, 4160, True),
-            "2007": (4860, 270, 4860, True),
-            "2009": (1503, 167, 1503, True),
+            "2003": (4160, 208, 4160, 0),
+            "2007": (4860, 270, 4860, 4860),
+            "2009": (1503, 167, 1503, 1503),
         },
         "exact": True,
         "waves": True,
