@@ -66,7 +66,9 @@ harvest whose only problem is its sale keeps its own.
 - Accepted: 6 rows in 2018-19, 7 in 2021-22. The trial changed 23. All five rows the trial
   got wrong or that look like them (38073, 222039, 22107, 345040, 221015) fail.
 - **Ordinary labelled sales**: 3,864 sack and tonne sales can be judged. 3,655 have a price
-  per stated kilogram within a factor of three of the reference, and none is accepted.
+  per stated kilogram within a factor of three of the reference, and none is accepted. That is
+  true by construction, since the under-a-tenth condition excludes them all. It is not a
+  false-positive rate. The simulations below are the evidence on error.
 - **Kg sales relabelled** (1,537 rows harvested and sold in Kg, 893 + 644): called 25 kg,
   50 kg, 100 kg sacks or tonnes, 71% are recovered (68% and 75% by wave); called 10 kg sacks,
   26%.
@@ -103,7 +105,12 @@ module imports `harvest_kg_factors`. GhanaLSS, Uganda and every other country ar
    `Kg` correct the harvest.
 2. Should `s16dq05c` = number of sacks (14 sales of 100 or more; 7 not covered) correct a
    2021-22 row?
-3. The withheld sale is an extension: the ruling names harvests.
+3. The withheld sale is an extension: the ruling names harvests. The review recommends keeping it.
+4. The cases under "Still open" in `Benin/_/CONTENTS.org`: 223028, five sale-only slips, and the
+   sale fit of #2301.
+
+The limits were fixed after the trial's false matches had been seen and before the rule was run.
+The size limit rejects 22107 alone, one of those matches.
 
 ## Phase 3, verification
 

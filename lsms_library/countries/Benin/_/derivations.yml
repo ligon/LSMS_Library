@@ -795,13 +795,18 @@ Benin::crop_production::number-read-as-kg:
     - text: >-
         the sale's number is kilograms because the harvest's is: same row, same unit.  In 2021-22
         the harvest is itself the sum of the dispositions (harvest-from-dispositions), the sale
-        among them, so its agreement with the sale is not independent evidence there.
+        among them, so its agreement with the sale is not independent evidence there.  s16cq16a,
+        the recorded harvest, is blank on all 7 of that wave's rows, as it is on the 5 withheld.
       basis: modelling-choice
       evidence: Benin::crop_production::harvest-from-dispositions
   validated_against: >-
     tests/test_gh2767_benin_harvest_units.py.  6 rows in 2018-19 and 7 in 2021-22 of the 3,864
-    sales in a sack or tonne that can be judged; none of the 3,655 whose price in the recorded
-    unit is within a factor of three of the reference.  Kg sales relabelled as 25 kg sacks up to
+    sales in a sack or tonne that can be judged.  3,655 of those have a price in the recorded
+    unit within a factor of three of the reference.  None is accepted, but condition (3) alone
+    excludes them, so this shows only that a plausibly labelled sale is left alone; it is not
+    a measured false-positive rate.  The next two figures are the evidence on error.  The limits
+    were fixed after the false matches of a first, looser trial had been seen (22107, 38073,
+    222039, 345040) and before this rule was run, so they are not blind.  Kg sales relabelled as 25 kg sacks up to
     tonnes are recovered 71% of the time; the same sales rewritten as true 100 kg sacks fire once
     in 1,537.  Read as kilograms, 12 of the 13 harvests yield 590 to 4,000 kg/ha; the other's area
     is a square-metre reading.

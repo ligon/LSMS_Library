@@ -2520,11 +2520,21 @@ area of 174.6 ha is a square-metre reading beside a stated 1.5 ha.
 2021-22 has a check the rule does not use.  =s16dq05c= is the survey's own
 kilograms of the sale.  On the six sack rows it equals the number of
 "sacks": 300 sacks, 300 kg.  On the =Tonne= row it holds the price.
+This is weak alone: the two are equal on 57 sales, most of them true sacks.
+
+*No 2021-22 row here has a recorded harvest.*  =s16cq16a= is blank on all
+12 harvests the rule marks in that wave (15 keys: 7 read as kilograms, 5
+harvests and 3 sales withheld).  Their =Quantity= and =u= are the sum of
+the dispositions in s16d, as served before, so there "as recorded" means
+"as the household stated its sales, gifts, use and stock".
 
 The false matches of the first trial fail the test: 22107, 221015 and
 222039 (8, 28 and 38 sacks, with a sale value that looks like a price per
 kilogram, or a sale larger than the harvest), and 38073 and 345040, whose
 price is 2.5 times the reference.
+
+The limits were fixed after these false matches had been seen, and before
+the rule was run.  So they are set in advance, but not blind.
 
 ** What is served without kilograms
 
@@ -2560,12 +2570,38 @@ never withheld; the largest is 18,000 kg.  It can be corrected, and none is.
 
 ** Still open
 
-- Fourteen 2021-22 sales of 100 or more "sacks of 100 kg" state as many
-  kilograms as sacks in =s16dq05c=.  Seven are above.  Whether that answer
-  should correct the others is not ruled.
-- The metrology sale fit reads =Quantity_sold= in =Unit_sold=, so these
-  sales still train it in the recorded unit (GH #2301).
-  They count there under their new keys as "unclassified".
+The maintainer will rule on these.  No data are changed for them.
+- *The 12 withheld sales.*  The ruling names harvests; withholding a sale
+  extends it.  Kept, they would be 71% and 72% of all kilograms sold in the
+  two waves, at 0.003 to 26 FCFA a kilogram.  The review recommends keeping
+  them withheld.
+- *223028, rice, 2018-19* keeps 230,000 kg, the wave's largest harvest.  It
+  records 2,300 sacks and a sale of 2,000 =Kg= at 200, which says kilograms.
+  Only 15 other households sold rice by the Kg, and the sale is in another
+  unit, so it is not corrected.  It is not withheld because the larger area
+  is used: 18 t/ha on the GPS 12.49 ha, 77 t/ha on the farmer's 3 ha.
+- *58057 and 178031, cotton, 2018-19*: sacks harvested, the same number sold
+  in =Kg=.  58057 sold at 260, the cotton price; 178031 at 75, which is not.
+  Both are withheld.
+- *Five sales about 100 times too large.*  Only the sale is in sacks, so the
+  rule does not read it as kilograms, and it is not impossible on its area:
+  | wave    | household | crop  | "sacks" sold | price each | served kg |
+  |---------+-----------+-------+--------------+------------+-----------|
+  | 2018-19 |    178014 | cotton |        2,000 |        250 |   200,000 |
+  | 2018-19 |    385017 | cotton |          708 |        200 |    70,800 |
+  | 2021-22 |    376050 | soya  |          250 |        380 |    25,000 |
+  | 2021-22 |     77058 | soya  |          400 |        300 |    40,000 |
+  | 2021-22 |     29017 | maize |          800 |        180 |    80,000 |
+  The 2018-19 harvests are the same numbers in =Kg=.  The 2021-22 harvests
+  have no served quantity.
+- *=s16dq05c= is not used.*  It equals the number of sacks on 57 sales.  43
+  are under 100 sacks and sell at 6,333 to 60,000 a sack, so they are true
+  sacks.  Of the other 14, six are corrected, 376064 is withheld, four are
+  true sacks by price, and three are in the table above.
+- *The metrology sale fit* (GH #2301) reads =Quantity_sold= in =Unit_sold=
+  (=metrology/_fit_sales.py=, lines 225-262).  It still trains on 25 marked sales, 13
+  corrected and 12 withheld, and counts their keys as "unclassified".
+
 - =harvest_kg_factors= is imported by Ethiopia's module, so this change
   rebuilds Ethiopia's caches once. Its factors are equal on its 98,350
   cached rows.
