@@ -2690,9 +2690,11 @@ workers times days, =a= x =b=, as the other EHCVM countries do under ruling G9 Q
 | hired days served, workers x days | 229,737 on 3,025 plots | 156,305 on 2,085 |
 | the same answers as category totals | 56,183 | 41,663 |
 | cells with =b= below =a=, of those with both | 2,503 of 6,555 | 1,576 of 4,633 |
-| elasticity of pay with workers | 0.37 (s.e. 0.02) | 0.11 (0.03) |
-| elasticity of pay with days | 0.55 (0.02) | 0.47 (0.03) |
-| paid cells in that regression | 2,791 | 1,828 |
+| elasticity of pay with workers, across households | 0.37 (s.e. 0.05) | 0.11 (0.06) |
+| elasticity of pay with days, across households | 0.55 (0.04) | 0.47 (0.04) |
+| elasticity of pay with workers, within households | 0.41 (0.05) | 0.38 (0.06) |
+| elasticity of pay with days, within households | 0.44 (0.05) | 0.36 (0.05) |
+| paid cells (households) in those regressions | 2,791 (900) | 1,828 (649) |
 
 - *Days below workers.*  A category's total in whole days cannot be below its
   number of workers, so on those cells =b= is not a total of whole days.
@@ -2700,13 +2702,30 @@ workers times days, =a= x =b=, as the other EHCVM countries do under ruling G9 Q
   little to pay once =b= is given.  In 2018-19 pay rises with both.  The figures
   are an unweighted regression of log pay on log workers and log days, with an
   effect for each question and category, on cells with all three positive and pay
-  other than 9,999.
-- *2021-22 is the least certain round.*  Pay there hardly rises with workers, the
-  weakest of the 12 EHCVM rounds in which the regression was run (0.37 to 0.84 in
-  the others; Togo 2018 was not run).  One plot reaches 14,343 days.
+  other than 9,999.  The within-household rows add an effect for each household.
+  Standard errors are clustered by household.
+- *2021-22 is the least certain round.*  Its pay points both ways.
+  - For workers x days: within a household, pay rises with workers about as much
+    as in 2018-19 (0.38 and 0.41).
+  - Against: across households the elasticity is 0.11, not distinguishable from 0
+    at 5%.  It is 0.31 to 0.84 in the other EHCVM files.  2021-22 is also the only
+    round where log days alone fit log pay better than log workers x days: its
+    residual sum of squares is 5% lower, against 5% to 85% higher in the others.
+    Each has its own slope there.  With the slope fixed at 1, days alone also fit
+    better in Benin, Mali and Togo 2021-22, Mali and Cote d'Ivoire 2018-19 and
+    Togo 2018.
+- *One answer gives 9,968 of the 2021-22 days*, 6.4% of them: 356 boys for 28 days
+  of sowing (household 166/11, plot 1_1).  It is probably a typing error: the
+  household reports 35 boys in the next phase.  It is served as recorded and the
+  quantity screen does not name it.  The plot reaches 14,343 days; the next
+  largest in the wave has 1,755.
 - *Days with no worker count* have no product and are not served: two cells in
-  2018-19 and four in 2021-22.  Two 2018-19 hired rows and one of 2021-22
-  therefore have pay and no days.  =derivation_inputs= returns the cells.
+  2018-19 and four in 2021-22.  Where the plot has other days (one plot in 2018-19
+  and two in 2021-22) the sum leaves that work out.  =derivation_inputs= returns
+  the cells.
+- *Pay and no days.*  Three hired rows have =Wage= and no =PersonDays=.  In 436/10
+  plot 1_1 (2018-19) and 308/11 plot 4_2 (2021-22) the days have no worker count.
+  In 153/9 plot 1_1 (2018-19) there are workers, no days, and pay of 0.
 
 ** Pay, mutual aid and family days
 
@@ -2724,7 +2743,14 @@ workers times days, =a= x =b=, as the other EHCVM countries do under ruling G9 Q
   1_3) is served as recorded, a plot total of 10,059 days.  It is the only
   family answer above 90.  The same household has 9,999 as pay on four other
   plots.  No ruling covers it, and the quantity screen does not name it.
+- *Pay of 5 to 50 francs* is served as recorded: 9 answers in 2018-19 and 23 in
+  2021-22 (555 francs in all).  Nine of the 23 equal the worker or day count
+  beside them, so they may be misplaced.
 - *Family days* fill more member slots than the form prints.  All are summed.
+- *Family work with no days.*  On 107 plots in 2018-19 and 52 in 2021-22 the
+  family worked in a phase, by the gate question, and no days are filed for it.
+  On 99 and 50 of them the other phases are summed; 8 and 2 have no family row,
+  as in the other EHCVM countries.
 
 Editing =senegal.py=, =missing_codes.yml= and =data_scheme.yml= rebuilds every
 Senegal table once.  Ledger: =.coder/ledger/2774-senegal-plot-labor.md=.

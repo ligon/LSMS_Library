@@ -42,6 +42,16 @@ New: `senegal.plot_labor_for_wave`, one construction for both waves, and `Senega
 
 ## §6 Open questions for the maintainer
 
-1. A family answer of 9,999 days in 2021-22 is served as recorded.
+Both are undecided, and each is a separate change.
+
+1. A family answer of 9,999 days in 2021-22 (70006, plot 1_3) is served as
+   recorded. To treat it as missing: one decision for `s16aq37b_1` in
+   `missing_codes.yml`, and a key for the row. `PersonDays` is then NA, or 60 from
+   the other answers.
 2. Four plots have a 9,999 pay answer beside recorded pay and serve the sum of
-   the rest. #2161 serves no total for a harvest with a missing part.
+   the rest. #2161 serves no total for a harvest with a missing part. To serve
+   NA: mask `Wage` on `pay_missing` in `plot_labor_for_wave`, mask the same rows
+   in `derive_pay_without_9999`, and reword the registry rule.
+
+Not a question put to the maintainer: one 2021-22 answer of 356 boys for 28 days
+is 9,968 of the hired days, probably a typing error, and is served as recorded.
