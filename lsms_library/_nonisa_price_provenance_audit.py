@@ -3,16 +3,15 @@ provenance across ``Panama``, ``GhanaLSS``, ``Guatemala``, and ``Serbia``,
 plus a warn-once read-time ``>90%`` ``unitprice``-vs-``unitvalue`` redundancy
 diagnostic prototype and cache-closure placement probe.
 
-This module is strictly read-only and unimported by every library/country build
-path so it moves zero ``Country._table_cache_hash`` or ``Wave._input_hash``
-values.  It reads data exclusively through sanctioned :class:`Country`,
+This module is read-only and no library or country build path imports it, so it
+is expected to move no cache hash (no base-versus-head comparison was made).
+It reads data exclusively through sanctioned :class:`Country`,
 :func:`get_dataframe`, :func:`df_from_orgfile`, and :func:`countries_root`.
 """
 from __future__ import annotations
 
 import ast
 from dataclasses import dataclass
-import functools
 import importlib
 import warnings
 
@@ -38,13 +37,12 @@ _WARNED_REDUNDANCY_KEYS: set[tuple[object, ...]] = set()
 
 class PriceUnitValueRedundancyWarning(UserWarning):
     """Emitted when ``Price`` (``unitprice``) agrees with ``Expenditure / Quantity``
-    (``unitvalue``) on more than the redundancy threshold of comparable rows.
+    (``unitvalue``) on more than the threshold share of the keys on which
+    ``food_prices`` serves both.
 
-    Agreement above ``> 90%`` indicates that ``unitprice`` and ``unitvalue`` are
-    not independent measurements: either ``Price`` was back-calculated from
-    ``Expenditure / Quantity`` (by the statistics office or library builder), or
-    ``Expenditure`` was constructed as ``Quantity * Price`` (e.g. GhanaLSS
-    ``8h-farmgate``).
+    Agreement is a rate, not a cause.  It cannot say which variable was
+    computed from the other, or whether either was; that needs the country's
+    questionnaire and wave script.
     """
 
 
@@ -73,7 +71,8 @@ class RedundancyDiagnosticResult:
     exceeds_threshold: bool
     warned: bool
     already_warned: bool
-    excluded_currency_rows: int
+    n_unitprice: int
+    n_unitvalue: int
     median_rel_diff: float
     p95_rel_diff: float
     max_rel_diff: float
@@ -83,13 +82,28 @@ def _as_float_array(series: pd.Series) -> np.ndarray:
     return pd.to_numeric(series, errors="coerce").to_numpy(dtype=float)
 
 
-def _currency_mask(df: pd.DataFrame) -> np.ndarray:
-    if "u" in (df.index.names or []):
-        u_vals = df.index.get_level_values("u")
-        return np.asarray(tr._is_currency_denominated(u_vals), dtype=bool)
-    if "u" in df.columns:
-        return np.asarray(tr._is_currency_denominated(df["u"]), dtype=bool)
-    return np.zeros(len(df), dtype=bool)
+def public_price_overlap(fa: pd.DataFrame) -> tuple[pd.DataFrame, int, int]:
+    """The keys on which ``food_prices`` serves BOTH modes, with both prices.
+
+    Each mode applies its own eligibility rule and its own median over
+    ``visit`` (``transformations._drop_unpriceable``: ``unitvalue`` drops
+    currency and unrecorded units, ``unitprice`` keeps them), so the
+    comparison has to be made on what the two modes return, not on
+    ``food_acquired`` rows.  Returns ``(joined, n_unitprice, n_unitvalue)``;
+    only finite positive pairs are kept in ``joined``.
+    """
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        up = tr.food_prices_from_acquired(fa, units="unitprice")
+        uv = tr.food_prices_from_acquired(fa, units="unitvalue")
+    joined = up[["Price"]].rename(columns={"Price": "unitprice"}).join(
+        uv[["Price"]].rename(columns={"Price": "unitvalue"}),
+        how="inner",
+    )
+    p = _as_float_array(joined["unitprice"])
+    u = _as_float_array(joined["unitvalue"])
+    ok = (p > 0.0) & (u > 0.0) & np.isfinite(p) & np.isfinite(u)
+    return joined[ok], int(len(up)), int(len(uv))
 
 
 def check_price_unitvalue_redundancy(
@@ -102,16 +116,18 @@ def check_price_unitvalue_redundancy(
     atol: float = DEFAULT_ATOL,
     min_comparable: int = DEFAULT_MIN_COMPARABLE,
     warn_once: bool = True,
-    exclude_currency_units: bool = True,
 ) -> RedundancyDiagnosticResult:
-    """Measure agreement between ``Price`` and ``Expenditure / Quantity`` and
-    emit :class:`PriceUnitValueRedundancyWarning` (once per key) when agreement
-    strictly exceeds *threshold* (default ``0.90``).
+    """Measure agreement between the two served price modes and emit
+    :class:`PriceUnitValueRedundancyWarning` when it strictly exceeds
+    *threshold* (default ``0.90``).
 
-    Accepts either:
-    - a ``food_acquired``-shaped frame carrying ``Price``, ``Expenditure``, and
-      ``Quantity`` columns, or
-    - a joined comparison frame carrying ``unitprice`` and ``unitvalue`` columns.
+    Accepts a ``food_acquired``-shaped frame (``Price``, ``Expenditure``,
+    ``Quantity``), which is reduced by :func:`public_price_overlap`, or a frame
+    already joined as ``unitprice`` / ``unitvalue``.  The denominator is the
+    number of keys both modes serve.  The threshold, *rtol* and
+    *min_comparable* are prototype choices.  With *warn_once* the warning is
+    given once per ``(country, units)``; a frame whose country is unknown is
+    not deduplicated.
 
     The input DataFrame is never mutated.
     """
@@ -124,50 +140,19 @@ def check_price_unitvalue_redundancy(
 
     resolved_country = country if country is not None else df.attrs.get("country")
 
+    n_up = n_uv = 0
     if {"unitprice", "unitvalue"}.issubset(df.columns):
-        p_arr = _as_float_array(df["unitprice"])
-        uv_arr = _as_float_array(df["unitvalue"])
-        base_ok = (p_arr > 0.0) & (uv_arr > 0.0) & np.isfinite(p_arr) & np.isfinite(uv_arr)
+        joined = df
+        n_up = int(df["unitprice"].notna().sum())
+        n_uv = int(df["unitvalue"].notna().sum())
     elif {"Price", "Expenditure", "Quantity"}.issubset(df.columns):
-        p_arr = _as_float_array(df["Price"])
-        e_arr = _as_float_array(df["Expenditure"])
-        q_arr = _as_float_array(df["Quantity"])
-        with np.errstate(divide="ignore", invalid="ignore"):
-            uv_arr = np.where((q_arr > 0.0) & np.isfinite(q_arr), e_arr / q_arr, np.nan)
-        base_ok = (
-            (p_arr > 0.0)
-            & (e_arr > 0.0)
-            & (q_arr > 0.0)
-            & np.isfinite(p_arr)
-            & np.isfinite(uv_arr)
-        )
+        joined, n_up, n_uv = public_price_overlap(df)
     else:
-        return RedundancyDiagnosticResult(
-            country=resolved_country,
-            units=units,
-            n_comparable=0,
-            n_agree=0,
-            agreement_rate=float("nan"),
-            threshold=threshold,
-            rtol=rtol,
-            atol=atol,
-            exceeds_threshold=False,
-            warned=False,
-            already_warned=False,
-            excluded_currency_rows=0,
-            median_rel_diff=float("nan"),
-            p95_rel_diff=float("nan"),
-            max_rel_diff=float("nan"),
-        )
+        joined = pd.DataFrame({"unitprice": [], "unitvalue": []}, dtype=float)
 
-    excluded_currency = 0
-    if exclude_currency_units:
-        curr = _currency_mask(df)
-        excluded_currency = int((base_ok & curr).sum())
-        comparable = base_ok & ~curr
-    else:
-        comparable = base_ok
-
+    p_arr = _as_float_array(joined["unitprice"])
+    uv_arr = _as_float_array(joined["unitvalue"])
+    comparable = (p_arr > 0.0) & (uv_arr > 0.0) & np.isfinite(p_arr) & np.isfinite(uv_arr)
     n_comp = int(comparable.sum())
     if n_comp == 0:
         return RedundancyDiagnosticResult(
@@ -182,7 +167,8 @@ def check_price_unitvalue_redundancy(
             exceeds_threshold=False,
             warned=False,
             already_warned=False,
-            excluded_currency_rows=excluded_currency,
+            n_unitprice=n_up,
+            n_unitvalue=n_uv,
             median_rel_diff=float("nan"),
             p95_rel_diff=float("nan"),
             max_rel_diff=float("nan"),
@@ -196,7 +182,8 @@ def check_price_unitvalue_redundancy(
     rel_diff = np.abs(p_c - uv_c) / uv_c
 
     exceeds = (n_comp >= min_comparable) and (rate > threshold)
-    key = (resolved_country or "<unknown>", units)
+    key = (resolved_country, units)
+    warn_once = warn_once and resolved_country is not None
     already_warned = bool(warn_once and key in _WARNED_REDUNDANCY_KEYS)
     did_warn = False
 
@@ -205,11 +192,11 @@ def check_price_unitvalue_redundancy(
         warnings.warn(
             f"{prefix}food_prices(units={units!r}): reported Price (unitprice) agrees with "
             f"Expenditure / Quantity (unitvalue) within rtol={rtol:g} on "
-            f"{n_agree:,}/{n_comp:,} comparable rows ({rate:.2%}, threshold >{threshold:.0%}). "
-            "unitprice and unitvalue are NOT independent measurements here -- either Price "
-            "is derived from Expenditure / Quantity (by the statistics office or library "
-            "builder) or Expenditure is derived from Quantity * Price (e.g. farmgate "
-            "valuation). See country CONTENTS.org for Price provenance (GH #845).",
+            f"{n_agree:,}/{n_comp:,} keys that both modes serve "
+            f"({rate:.2%}, threshold >{threshold:.0%}). Do not treat them as two "
+            "independent measurements without checking where Price comes from: "
+            "agreement does not say which was computed from which. See the "
+            "country's CONTENTS.org (GH #845).",
             PriceUnitValueRedundancyWarning,
             stacklevel=2,
         )
@@ -229,7 +216,8 @@ def check_price_unitvalue_redundancy(
         exceeds_threshold=bool(exceeds),
         warned=did_warn,
         already_warned=already_warned,
-        excluded_currency_rows=excluded_currency,
+        n_unitprice=n_up,
+        n_unitvalue=n_uv,
         median_rel_diff=float(np.median(rel_diff)),
         p95_rel_diff=float(np.quantile(rel_diff, 0.95)),
         max_rel_diff=float(np.max(rel_diff)),
@@ -294,6 +282,7 @@ def summarize_price_agreement_by_wave_source(
             n_diff4 = 0
             n_nonval = 0
         d_series = pd.Series(g["d"]).dropna()
+        n_comp_derived = int(comp["d"].notna().sum())
         rows.append({
             "country": country,
             "t": str(tv),
@@ -303,6 +292,7 @@ def summarize_price_agreement_by_wave_source(
             "n_qty_pos": int(q_pos.sum()),
             "n_exp_pos": int(e_pos.sum()),
             "n_comparable": n_comp,
+            "n_comparable_derived": n_comp_derived,
             "n_diff_1e4": n_diff4,
             "agree_1e6": a6,
             "agree_1e4": a4,
@@ -328,20 +318,7 @@ def compare_unitprice_vs_unitvalue(
     """Compare ``food_prices_from_acquired(..., units='unitprice')`` against
     ``units='unitvalue'`` in memory on an already-loaded ``food_acquired`` frame.
     """
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        up = tr.food_prices_from_acquired(fa, units="unitprice")
-        uv = tr.food_prices_from_acquired(fa, units="unitvalue")
-    joined = up[["Price"]].rename(columns={"Price": "unitprice"}).join(
-        uv[["Price"]].rename(columns={"Price": "unitvalue"}),
-        how="inner",
-    )
-    pos = joined[
-        (joined["unitprice"] > 0.0)
-        & (joined["unitvalue"] > 0.0)
-        & np.isfinite(joined["unitprice"])
-        & np.isfinite(joined["unitvalue"])
-    ]
+    pos, n_up, n_uv = public_price_overlap(fa)
     by_ws: list[dict[str, object]] = []
     if len(pos):
         p_all = pos["unitprice"].to_numpy(dtype=float)
@@ -366,8 +343,8 @@ def compare_unitprice_vs_unitvalue(
         n_diff = 0
     return {
         "country": country,
-        "n_unitprice": int(len(up)),
-        "n_unitvalue": int(len(uv)),
+        "n_unitprice": n_up,
+        "n_unitvalue": n_uv,
         "n_overlap": int(len(pos)),
         "n_diff": n_diff,
         "agree_rtol": overall_agree,
@@ -376,51 +353,111 @@ def compare_unitprice_vs_unitvalue(
     }
 
 
+def reconcile_groups_with_served(
+    groups: pd.DataFrame,
+    served: pd.DataFrame,
+    *,
+    price_columns: tuple[str, ...] = ("Price",),
+    rtol: float = 1e-6,
+) -> dict[str, object]:
+    """Match reconstructed purchase groups to served rows KEY BY KEY.
+
+    Equal counts can hide a permutation, so this aligns on the index levels of
+    *groups* and counts keys on one side only and, per column, the matched
+    keys whose value or missingness differs.  Both sides must be unique.
+    """
+    keys = list(groups.index.names)
+    right = served.reset_index()
+    right = right[[*keys, "Quantity", "Expenditure", "Price"]].copy()
+    left = groups.reset_index()
+    for frame in (left, right):
+        for k in keys:
+            frame[k] = frame[k].astype("string").fillna("<NA>").str.lower()
+        if frame.duplicated(keys).any():
+            raise ValueError(f"Reconciliation keys {keys} are not unique")
+    m = left.merge(right, on=keys, how="outer", suffixes=("", "_served"), indicator=True)
+    both = m[m["_merge"] == "both"]
+
+    def _mismatch(a: str, b: str) -> int:
+        return int((~np.isclose(
+            _as_float_array(both[a]), _as_float_array(both[b]),
+            rtol=rtol, atol=0.0, equal_nan=True,
+        )).sum())
+
+    def _served_name(col: str) -> str:
+        return f"{col}_served" if f"{col}_served" in m.columns else col
+
+    return {
+        "n_matched": int(len(both)),
+        "n_only_reconstructed": int((m["_merge"] == "left_only").sum()),
+        "n_only_served": int((m["_merge"] == "right_only").sum()),
+        "quantity_mismatch": _mismatch("Quantity", _served_name("Quantity")),
+        "expenditure_mismatch": _mismatch("Expenditure", _served_name("Expenditure")),
+        "price_mismatch": {c: _mismatch(c, _served_name("Price")) for c in price_columns},
+    }
+
+
+def panama_2008_purchase_groups(raw_purchased: pd.DataFrame) -> pd.DataFrame:
+    """Panama 2008 purchases per ``(i, j, u)`` with both candidate prices.
+
+    ``PriceMeanOfRatios`` averages the row ratios (the recipe before GH #1700);
+    ``PriceRatioOfSums`` divides the summed columns (the recipe #1700 adopts).
+    """
+    work = raw_purchased[["i", "j", "u", "Quantity", "Expenditure"]].copy()
+    for c in ("Quantity", "Expenditure"):
+        work[c] = pd.to_numeric(work[c], errors="coerce").astype("float64")
+    with np.errstate(divide="ignore", invalid="ignore"):
+        work["ratio"] = work["Expenditure"] / work["Quantity"]
+    work.loc[~np.isfinite(work["ratio"]), "ratio"] = np.nan
+    g = work.groupby(["i", "j", "u"], dropna=False)
+    agg = g[["Quantity", "Expenditure"]].sum(min_count=1)
+    agg["PriceMeanOfRatios"] = g["ratio"].mean()
+    with np.errstate(divide="ignore", invalid="ignore"):
+        ros = agg["Expenditure"] / agg["Quantity"]
+    agg["PriceRatioOfSums"] = ros.where(np.isfinite(ros), np.nan)
+    agg["n_rows"] = g.size()
+    return agg
+
+
 def decompose_panama_2008_multi_row(
     raw_purchased: pd.DataFrame,
     *,
     rtol: float = DEFAULT_RTOL,
 ) -> dict[str, object]:
-    """Decompose Panama 2008 pre-groupby vs post-groupby ``_g['Price'].mean()``
-    discrepancies on a pre-collapsed purchased frame with columns
-    ``['i', 'j', 'u', 'Quantity', 'Expenditure']``.
+    """Where do the two Panama 2008 price recipes differ, on the RAW file?
+
+    This describes the reconstruction, whichever recipe the wave script uses;
+    :func:`reconcile_groups_with_served` says which one is served.
     """
-    work = raw_purchased[["i", "j", "u", "Quantity", "Expenditure"]].copy()
-    work["Quantity"] = pd.to_numeric(work["Quantity"], errors="coerce").astype("float64")
-    work["Expenditure"] = pd.to_numeric(work["Expenditure"], errors="coerce").astype("float64")
-    with np.errstate(divide="ignore", invalid="ignore"):
-        work["raw_price"] = work["Expenditure"] / work["Quantity"]
-    work.loc[~np.isfinite(work["raw_price"]), "raw_price"] = np.nan
-
-    raw_pos = (work["Quantity"] > 0.0) & (work["Expenditure"] > 0.0)
-    raw_exact = float(
-        np.isclose(
-            work.loc[raw_pos, "raw_price"],
-            work.loc[raw_pos, "Expenditure"] / work.loc[raw_pos, "Quantity"],
-            rtol=1e-12,
-            atol=0.0,
-        ).mean()
-    ) if raw_pos.any() else float("nan")
-
-    g = work.groupby(["i", "j", "u"], dropna=False)
-    agg = g[["Quantity", "Expenditure"]].sum(min_count=1)
-    agg["Price"] = g["raw_price"].mean()
-    agg["n_rows"] = g.size()
-    comp = agg[(agg["Price"] > 0.0) & (agg["Quantity"] > 0.0) & (agg["Expenditure"] > 0.0)].copy()
-    comp["uv"] = comp["Expenditure"] / comp["Quantity"]
-    comp["rel"] = (comp["Price"] - comp["uv"]).abs() / comp["uv"]
-    diff = comp[~np.isclose(comp["Price"], comp["uv"], rtol=rtol, atol=0.0)]
+    agg = panama_2008_purchase_groups(raw_purchased)
+    comp = agg[(agg["PriceMeanOfRatios"] > 0.0) & (agg["PriceRatioOfSums"] > 0.0)].copy()
+    comp["rel"] = (comp["PriceMeanOfRatios"] - comp["PriceRatioOfSums"]).abs() / comp["PriceRatioOfSums"]
+    diff = comp[~np.isclose(comp["PriceMeanOfRatios"], comp["PriceRatioOfSums"], rtol=rtol, atol=0.0)]
     return {
-        "raw_purchased_rows": int(len(work)),
-        "raw_pre_groupby_exact_rate": raw_exact,
+        "raw_purchased_rows": int(len(raw_purchased)),
         "group_size_counts": {int(k): int(v) for k, v in agg["n_rows"].value_counts().sort_index().items()},
         "n_comparable_groups": int(len(comp)),
         "n_multi_row_groups": int((agg["n_rows"] > 1).sum()),
         "n_differing_groups": int(len(diff)),
-        "all_differing_are_multi_row": bool((diff["n_rows"] > 1).all()) if len(diff) else True,
         "differing_by_item": diff.index.get_level_values("j").value_counts().to_dict(),
         "max_rel_diff": float(diff["rel"].max()) if len(diff) else 0.0,
     }
+
+
+def guatemala_2000_purchase_groups(raw_purchased: pd.DataFrame) -> pd.DataFrame:
+    """Guatemala 2000 purchases per ``(i, j)``: sums, median price, and the
+    number of rows and of distinct native items (``item``) behind each."""
+    work = raw_purchased[["i", "j", "item", "Quantity", "Expenditure"]].copy()
+    with np.errstate(divide="ignore", invalid="ignore"):
+        work["Price"] = (work["Expenditure"] / work["Quantity"]).replace([np.inf, -np.inf], np.nan)
+    g = work.groupby(["i", "j"], dropna=False)
+    return pd.DataFrame({
+        "Quantity": g["Quantity"].sum(min_count=1),
+        "Expenditure": g["Expenditure"].sum(min_count=1),
+        "Price": g["Price"].median(),
+        "n_rows": g.size(),
+        "n_native_items": g["item"].nunique(dropna=False),
+    })
 
 
 def decompose_guatemala_2000_pairs(
@@ -430,18 +467,9 @@ def decompose_guatemala_2000_pairs(
 ) -> dict[str, object]:
     """Decompose Guatemala 2000 ``median(Price)`` vs ``sum(Expenditure) / sum(Quantity)``
     discrepancies on a pre-collapsed purchased frame with columns
-    ``['i', 'j', 'Quantity', 'Expenditure']``.
+    ``['i', 'j', 'item', 'Quantity', 'Expenditure']`` (``item`` is the native label).
     """
-    work = raw_purchased[["i", "j", "Quantity", "Expenditure"]].copy()
-    with np.errstate(divide="ignore", invalid="ignore"):
-        work["Price"] = (work["Expenditure"] / work["Quantity"]).replace([np.inf, -np.inf], np.nan)
-    g = work.groupby(["i", "j"], dropna=False)
-    agg = pd.DataFrame({
-        "Quantity": g["Quantity"].sum(min_count=1),
-        "Expenditure": g["Expenditure"].sum(min_count=1),
-        "Price": g["Price"].median(),
-        "n_rows": g.size(),
-    })
+    agg = guatemala_2000_purchase_groups(raw_purchased)
     comp = agg[(agg["Price"] > 0.0) & (agg["Quantity"] > 0.0) & (agg["Expenditure"] > 0.0)].copy()
     comp["uv"] = comp["Expenditure"].astype("float64") / comp["Quantity"].astype("float64")
     comp["rel"] = (comp["Price"].astype("float64") - comp["uv"]).abs() / comp["uv"]
@@ -449,7 +477,7 @@ def decompose_guatemala_2000_pairs(
     multi = comp[comp["n_rows"] > 1]
     diff = comp[~np.isclose(comp["Price"], comp["uv"], rtol=rtol, atol=0.0)]
     return {
-        "raw_purchased_rows": int(len(work)),
+        "raw_purchased_rows": int(len(raw_purchased)),
         "n_comparable_groups": int(len(comp)),
         "n_singletons": int(len(sing)),
         "n_multi_row_groups": int(len(multi)),
@@ -457,21 +485,18 @@ def decompose_guatemala_2000_pairs(
         "singleton_max_rel": float(sing["rel"].max()) if len(sing) else 0.0,
         "multi_row_diff_count": int((~np.isclose(multi["Price"], multi["uv"], rtol=rtol, atol=0.0)).sum()),
         "n_differing_total": int(len(diff)),
-        "all_differing_are_multi_row": bool((diff["n_rows"] > 1).all()) if len(diff) else True,
+        "multi_row_without_merged_items": int((multi["n_native_items"] < multi["n_rows"]).sum()),
         "differing_by_item": diff.index.get_level_values("j").value_counts().to_dict(),
         "diff_rel_median": float(diff["rel"].median()) if len(diff) else 0.0,
         "diff_rel_max": float(diff["rel"].max()) if len(diff) else 0.0,
     }
 
 
-def decompose_serbia_2007_diary(
-    daily_long: pd.DataFrame,
-    *,
-    rtol: float = DEFAULT_RTOL,
-) -> dict[str, object]:
-    """Decompose Serbia 2007 7-day diary ``median(daily_price)`` vs
-    ``sum(din) / sum(kol)`` discrepancies on a melted daily frame carrying
-    ``['i', 'j', 'u', 's', 'kol', 'din']``.
+def serbia_2007_diary_groups(daily_long: pd.DataFrame) -> pd.DataFrame:
+    """Serbia 2007 diary entries per ``(i, j, u, s)``: sums and median price.
+
+    The unit counted is the diary ENTRY.  The melted frame does not carry the
+    day, so two entries of one key are not shown to be two days.
     """
     work = daily_long[["i", "j", "u", "s", "kol", "din"]].copy()
     work["kol"] = pd.to_numeric(work["kol"], errors="coerce").astype("float64")
@@ -486,47 +511,59 @@ def decompose_serbia_2007_diary(
         "Quantity": g["kol"].sum(min_count=1),
         "Expenditure": g["din"].sum(min_count=1),
         "Price": g["daily_price"].median(),
-        "n_days": g.size(),
+        "n_entries": g.size(),
         "n_zero_kol_pos_din": g["zero_kol_pos_din"].sum(),
         "n_distinct_dp": g["daily_price"].nunique(dropna=True),
     })
+    return agg
+
+
+def decompose_serbia_2007_diary(
+    daily_long: pd.DataFrame,
+    *,
+    rtol: float = DEFAULT_RTOL,
+) -> dict[str, object]:
+    """Decompose Serbia 2007 diary ``median(entry price)`` vs
+    ``sum(din) / sum(kol)`` discrepancies on a melted daily frame carrying
+    ``['i', 'j', 'u', 's', 'kol', 'din']``.
+    """
+    agg = serbia_2007_diary_groups(daily_long)
     comp = agg[(agg["Price"] > 0.0) & (agg["Quantity"] > 0.0) & (agg["Expenditure"] > 0.0)].copy()
     comp["uv"] = comp["Expenditure"] / comp["Quantity"]
     comp["rel"] = (comp["Price"] - comp["uv"]).abs() / comp["uv"]
     comp["diff"] = ~np.isclose(comp["Price"], comp["uv"], rtol=rtol, atol=0.0)
 
-    single_day = comp["n_days"] == 1
-    const_multi = (comp["n_days"] > 1) & (comp["n_distinct_dp"] == 1) & (comp["n_zero_kol_pos_din"] == 0)
-    vary_multi = (comp["n_days"] > 1) & (comp["n_distinct_dp"] >= 2) & (comp["n_zero_kol_pos_din"] == 0)
-    zero_kol_multi = (comp["n_days"] > 1) & (comp["n_zero_kol_pos_din"] > 0)
+    single_entry = comp["n_entries"] == 1
+    const_multi = (comp["n_entries"] > 1) & (comp["n_distinct_dp"] == 1) & (comp["n_zero_kol_pos_din"] == 0)
+    vary_multi = (comp["n_entries"] > 1) & (comp["n_distinct_dp"] >= 2) & (comp["n_zero_kol_pos_din"] == 0)
+    zero_kol_multi = (comp["n_entries"] > 1) & (comp["n_zero_kol_pos_din"] > 0)
 
     diff = comp[comp["diff"]]
     return {
-        "n_daily_entries": int(len(work)),
+        "n_diary_entries": int(agg["n_entries"].sum()),
         "n_comparable_groups": int(len(comp)),
         "n_differing_total": int(len(diff)),
         "agree_rate": float((~comp["diff"]).mean()) if len(comp) else float("nan"),
-        "single_day_groups": int(single_day.sum()),
-        "single_day_diffs": int(comp.loc[single_day, "diff"].sum()),
-        "constant_price_multi_day_groups": int(const_multi.sum()),
-        "constant_price_multi_day_diffs": int(comp.loc[const_multi, "diff"].sum()),
-        "varying_price_multi_day_groups": int(vary_multi.sum()),
-        "varying_price_multi_day_diffs": int(comp.loc[vary_multi, "diff"].sum()),
-        "zero_kol_pos_din_multi_day_groups": int(zero_kol_multi.sum()),
-        "zero_kol_pos_din_multi_day_diffs": int(comp.loc[zero_kol_multi, "diff"].sum()),
+        "single_entry_groups": int(single_entry.sum()),
+        "single_entry_diffs": int(comp.loc[single_entry, "diff"].sum()),
+        "constant_price_multi_entry_groups": int(const_multi.sum()),
+        "constant_price_multi_entry_diffs": int(comp.loc[const_multi, "diff"].sum()),
+        "varying_price_multi_entry_groups": int(vary_multi.sum()),
+        "varying_price_multi_entry_diffs": int(comp.loc[vary_multi, "diff"].sum()),
+        "zero_kol_pos_din_multi_entry_groups": int(zero_kol_multi.sum()),
+        "zero_kol_pos_din_multi_entry_diffs": int(comp.loc[zero_kol_multi, "diff"].sum()),
         "diff_rel_median": float(diff["rel"].median()) if len(diff) else 0.0,
         "diff_rel_max": float(diff["rel"].max()) if len(diff) else 0.0,
     }
 
 
 # ---------------------------------------------------------------------------
-# Held-data loaders (cached per process so each country loads ONCE)
+# Held-data loaders (uncached: a caller that needs a frame twice keeps it)
 # ---------------------------------------------------------------------------
 
 
-@functools.lru_cache(maxsize=8)
 def load_country_food_acquired(country_name: str) -> pd.DataFrame:
-    """Load ``Country(country_name).food_acquired()`` once and cache in memory."""
+    """Load ``Country(country_name).food_acquired()``."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         return country_mod.Country(country_name).food_acquired()
@@ -576,6 +613,7 @@ def load_guatemala_2000_raw_purchased() -> pd.DataFrame:
     pur = raw[raw["p12a06a"] > 0].copy()
     return pd.DataFrame({
         "i": pur["hogar"].astype(int).astype(str).to_numpy(),
+        "item": pur["item"].astype(str).str.strip().to_numpy(),
         "j": pur["item"].astype(str).str.strip().replace(fmap).to_numpy(),
         "Quantity": (pur["p12a06a"] * pur["p12a06c"] * pur["cnlib"]).to_numpy(),
         "Expenditure": pur["p12a06d"].to_numpy(),
@@ -590,13 +628,9 @@ def load_serbia_2007_raw_daily() -> pd.DataFrame:
     smap = fi[["Preferred Label", "proizvod"]].replace(["", "---"], pd.NA).dropna()
     code_to_lbl = dict(zip(smap["proizvod"].str.strip(), smap["Preferred Label"].str.strip()))
 
-    hh_key = (
-        raw["opstina"].apply(format_id).astype(str)
-        + "-"
-        + raw["popkrug"].apply(format_id).astype(str)
-        + "-"
-        + raw["dom"].apply(format_id).astype(str)
-    )
+    # As 2007/_/mapping.i builds it: each part as an integer, so '0001' is '1'.
+    parts = [pd.to_numeric(raw[c]).astype("Int64").astype("string") for c in ("opstina", "popkrug", "dom")]
+    hh_key = parts[0] + "-" + parts[1] + "-" + parts[2]
     u_ser = raw["mera"].astype(str).replace({"dinar": "Value"})
     j_ser = raw["proizvod"].astype(str).str.strip().replace(code_to_lbl)
     frames = []
