@@ -207,3 +207,21 @@ any decision to serve new links remain separate work.
   Across fresh processes the diagnostic source changed and the three
   build fingerprints, 12 country hashes and 24 wave hashes checked
   for `sample` and `household_roster` stayed identical.
+
+### Review of 2026-12-31
+
+§4 item 6 and the pooling in items 4 and 7 rested on a privacy rule that does
+not apply to these public files. `validate_registered_panels` now gives each
+country's correct, false and unreferenced selections:
+
+| Country | Selected with a reference | Correct | False | Without a reference |
+|---|---|---|---|---|
+| Benin | 2,515 | 2,511 | 4 | 1 |
+| Togo | 1,245 | 1,241 | 4 | 38 |
+| Senegal | 3,976 | 3,973 | 3 | 1 |
+| Mali | 1,562 | 1,557 | 5 | 0 |
+| Niger | 2,431 | 2,429 | 2 | 0 |
+
+The pooled counts are unchanged. The module still accepts only the pinned
+inputs, seed and permutation count, and still replaces reader errors with fixed
+sentences. Relaxing those is separate work.

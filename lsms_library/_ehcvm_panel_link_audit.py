@@ -1088,7 +1088,7 @@ def validate_registered_panels() -> dict[str, Any]:
 
 
 def _benchmark(load, register) -> dict[str, Any]:
-    """Compute the pooled statistics. Only the public caller attests the inputs."""
+    """Counts for each country and pooled. Only the public caller attests the inputs."""
     totals = Counter()
     countries = {}
     for country in _PANELS:
@@ -1101,10 +1101,12 @@ def _benchmark(load, register) -> dict[str, Any]:
         counts["n_households_2021"] = len(data.late)
         counts["n_unlinked"] = len(data.late) - len(reference)
         totals.update(counts)
-        # No national error cells or differences identifying tiny missing-label groups.
+        # Give the disagreements and the selections without a registered
+        # link by country. Togo has 38 of the latter's 40 (GH #2748).
         countries[country] = {name: counts[name] for name in (
             "n_households_2021", "n_registered", "n_unlinked", "n_candidates",
             "n_evaluated", "n_comparisons", "n_selected_registered",
+            "n_correct", "n_false_matches", "n_selected_without_reference",
         )}
     return {
         "tier": "ultra",

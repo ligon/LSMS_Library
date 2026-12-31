@@ -188,3 +188,39 @@ That integration changed the diagnostic and its test. This review leaves both al
   pooled one-year member comparison. The population record dates the former
   wave separation. Regeneration from the canonical population statement and
   the population coverage check retained all waves and the stated universe.
+
+### Review of 2026-12-31 (`b7bc17671..a9f4b14df`)
+
+This entry supersedes §2 "Failure reporting" and §4 item 8. The survey files
+are public, so nothing about them is withheld.
+
+- **Published rates restored.** Head sex agrees on 102 of the 109 links that
+  the cover flag denies (93.6%) and 3,786 of the other 3,935 (96.2%). Sex and
+  a head age gain of one to five years hold for 59 (54.1%) and 2,295 (58.3%).
+- **Pointer comparison restored.** This replaces "These are different
+  populations" in §1. For the 38 linked households whose pointer names another
+  household, 77 of 160 members match at the current number and 21 at the
+  pointer. The current number does better in 29, the pointer in 3, and 6 tie.
+  All 38 have a roster at both numbers. Of the 17 unlinked, 3 have none at the
+  current number. The other 14 match 10 and 8 of 49.
+- **Benchmark by country.** `_benchmark` now reports correct, false and
+  unreferenced selections for each country. The 18 disagreements are Benin 4,
+  Togo 4, Senegal 3, Mali 5 and Niger 2. Of the 40 selections without a
+  registered link, 38 are Togo's.
+- **Tests.** The Togo source tests no longer use `private_held_check`, and
+  compare values directly so that a failure shows them.
+- **Cache rebuild.** Editing `ehcvm.sample_with_linked_proxy` makes three other
+  countries rebuild once, although their served `sample()` is unchanged (the
+  review compared the frames). Against `b7bc17671`, 113 of 628
+  `Country._table_cache_hash` values move: all 33 Mali tables, all 32 of Niger,
+  all 24 of Senegal and all 24 of Togo. At the wave level, Mali, Niger and
+  Senegal move in 2021-22 only (33, 32 and 24 `Wave._input_hash` values), so
+  their earlier wave files stay valid. Togo moves in both waves (24 each).
+  Benin's 24 tables do not move, nor does any other country.
+- **Dead Makefile rule.** Togo has no `community_prices.py`. The rule and its
+  entry in `tables` are gone.
+
+Open, for the maintainer: the rosters contradict two links (48-8 and 470-3)
+and support 24 households left unlinked. The evidence and three options are in
+`Togo/_/CONTENTS.org` under "WAITING: two doubtful links and 24 households left
+unlinked". This replaces "No further choice is needed" in §6. No link changed.

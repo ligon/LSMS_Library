@@ -32,7 +32,6 @@ from lsms_library import paths
 from lsms_library.country import _read_crosswalk_json
 from lsms_library.local_tools import _walk_partition, get_dataframe, id_walk
 from lsms_library.paths import countries_root
-from tests._held_checks import private_held_check
 
 C_DIR = countries_root() / "Togo" / "_"
 OLD, NEW = "2018", "2021-22"
@@ -56,15 +55,8 @@ SYNTHETIC_GRAPPES = (9901, 9902, 9903, 9904)
 def _committed():
     updated = _read_crosswalk_json(C_DIR / "updated_ids.json", "updated_ids")
     panel = _read_crosswalk_json(C_DIR / "panel_ids.json", "panel_ids")
-    waves_ok = updated.keys() == {OLD, NEW}
-    assert waves_ok
+    assert updated.keys() == {OLD, NEW}
     return updated, panel
-
-
-def _assert_same_links(actual, expected):
-    """Evaluate the whole comparison before pytest can inspect the operands."""
-    same = actual == expected
-    assert same
 
 
 def _generator():
@@ -91,27 +83,23 @@ def _mapping_2021():
 
 class TestCommittedCrosswalk:
 
-    @private_held_check
     def test_shape_and_bijection_of_committed_json(self):
         updated, panel = _committed()
-        _assert_same_links(updated[OLD], {})
-        size_ok = len(updated[NEW]) == LINKED
-        assert size_ok
-        _assert_same_links(panel, {f"{NEW},{k}": f"{OLD},{v}" for k, v in updated[NEW].items()})
+        assert updated[OLD] == {}
+        assert len(updated[NEW]) == LINKED
+        assert panel == {f"{NEW},{k}": f"{OLD},{v}" for k, v in updated[NEW].items()}
 
-    @private_held_check
     def test_every_link_is_prefixed_same_key_bijection(self):
         links = _committed()[0][NEW]
-        correct_names = all(k == PREFIX + v and not v.startswith(PREFIX) for k, v in links.items())
-        bijective = len(links) == len(set(links.values()))
-        assert correct_names and bijective
+        assert not {k: v for k, v in links.items() if k != PREFIX + v or v.startswith(PREFIX)}
+        assert len(links) == len(set(links.values()))
 
-    @private_held_check
     def test_single_pass_walk_partition_has_no_chain(self):
         links = _committed()[0][NEW]
         raw_only, walked_only, chained = _walk_partition(links)
-        disjoint = not chained and raw_only == links.keys() and walked_only == set(links.values())
-        assert disjoint
+        assert not chained
+        assert raw_only == links.keys()
+        assert walked_only == set(links.values())
 
     def test_synthetic_id_walk_uniqueness_and_idempotence(self):
         syn_links = {
@@ -146,12 +134,10 @@ class TestCommittedCrosswalk:
         fresh.attrs = {}
         pd.testing.assert_frame_equal(id_walk(fresh, syn_updated), once)
 
-    @private_held_check
     def test_generator_passes_committed_crosswalk(self):
         original_path = sys.path.copy()
         gen = _generator()
-        unchanged = sys.path == original_path
-        assert unchanged
+        assert sys.path == original_path
         links = _committed()[0][NEW]
         targets = set(links.values())
         gen.check_single_pass(
@@ -448,7 +434,6 @@ class TestMakefileAndConfig:
             assert bad not in script_text
 
         for table in (
-            "community_prices",
             "crop_production",
             "livestock",
             "nonfood_expenditures",
@@ -483,13 +468,12 @@ class TestMakefileAndConfig:
 
 
 @pytest.fixture(scope="module")
-@private_held_check
 def raw_togo_sources():
     root = countries_root() / "Togo"
     d18 = root / OLD / "Data1"
     d21 = root / NEW / "Data"
     keys = ["grappe", "menage"]
-    roster = keys + ["s01q01", "s01q02", "s01q03c", "s01q04a"]
+    roster = keys + ["s01q01", "s01q02", "s01q03a", "s01q03b", "s01q03c", "s01q04a"]
     return {
         "c18": get_dataframe(d18 / "s00_me_tgo2018.dta", convert_categoricals=False, columns=keys),
         "c21_lbl": get_dataframe(d21 / "s00_me_tgo2021.dta", convert_categoricals=True,
@@ -506,7 +490,6 @@ def raw_togo_sources():
 
 
 @pytest.fixture(scope="module")
-@private_held_check
 def served_togo_tables():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -597,7 +580,6 @@ def test_malformed_pointers_never_become_household_matches():
 @pytest.mark.requires_s3
 class TestHeldSources:
 
-    @private_held_check
     def test_generator_matches_committed_json_and_expected_counts(self, raw_togo_sources):
         gen = _generator()
         links, baseline, current, counts = gen.link(
@@ -606,8 +588,8 @@ class TestHeldSources:
             raw_togo_sources["w21"],
         )
         gen.check_single_pass(links, baseline, current)
-        _assert_same_links(links, _committed()[0][NEW])
-        partition_ok = counts == gen.EXPECTED == {
+        assert links == _committed()[0][NEW]
+        assert counts == gen.EXPECTED == {
             "linked": LINKED,
             "panel_both": PANEL_BOTH,
             "ponderations_panel_against_cover_flag": PONDERATIONS_AGAINST_COVER,
@@ -618,37 +600,35 @@ class TestHeldSources:
             "new_non_panel": NEW_NON_PANEL,
             "own_id": OWN_ID,
         }
-        assert partition_ok
 
-    @private_held_check
     def test_s01q00aa_null_and_s00q07f_vague2_only(self, raw_togo_sources):
         s21 = raw_togo_sources["s21"]
         c21 = raw_togo_sources["c21_code"]
-        empty = len(s21) == 28815 and s21["s01q00aa"].isna().all()
-        flags_ok = c21.vague.isin([1, 2]).all() and c21.s00q07d.isin([1, 2]).all()
-        assert empty and flags_ok
+        assert len(s21) == 28815
+        assert s21["s01q00aa"].isna().all()
+        assert c21.vague.isin([1, 2]).all() and c21.s00q07d.isin([1, 2]).all()
         pairs = _explicit_pairs(c21, raw_togo_sources["c18"])
-        later_only = len(pairs) == 1941 and c21.loc[c21.s00q07f1.notna(), "vague"].eq(2).all()
+        assert len(pairs) == 1941
+        assert c21.loc[c21.s00q07f1.notna(), "vague"].eq(2).all()
         differing = [dest for key, dest in pairs if key != dest]
         agreeing = [dest for key, dest in pairs if key == dest]
-        # Repetitions cross the two groups. Withhold their multiplicity.
-        target_structure = (len(set(differing)) == len(differing) == 55
-                            and len(set(agreeing)) == len(agreeing)
-                            and not set(differing).isdisjoint(agreeing))
-        assert later_only and target_structure
+        assert len(set(differing)) == len(differing) == 55
+        assert len(set(agreeing)) == len(agreeing)
+        # Two households can name one 2018 household, across the two groups only.
+        assert len(set(differing) & set(agreeing)) == 2
 
-    @private_held_check
     def test_weight_means_and_groups_on_the_raw_scale(self, raw_togo_sources):
         keys = ["grappe", "menage"]
         cover = raw_togo_sources["c21_lbl"]
         weights = raw_togo_sources["w21"]
         records = cover[keys + ["PanelHH"]].merge(weights, on=keys, validate="one_to_one")
-        complete = len(records) == len(cover) == len(weights) == 6462 and records.poids.notna().all()
+        assert len(records) == len(cover) == len(weights) == 6462
+        assert records.poids.notna().all()
         by_panel = records.groupby(["grappe", "panel"]).poids.nunique()
-        consistent = len(by_panel) == 1054 and by_panel.eq(1).all()
+        assert len(by_panel) == 1054
+        assert by_panel.eq(1).all()
         mixed = records.groupby(["grappe", "PanelHH"], observed=True).poids.nunique().gt(1)
-        mixed_ok = int(mixed.sum()) == 359 and int(mixed.groupby(level=0).any().sum()) == 323
-        assert complete and consistent and mixed_ok
+        assert (int(mixed.sum()), int(mixed.groupby(level=0).any().sum())) == (359, 323)
         linked = records.panel.eq(1)
         flagged = records.PanelHH.astype("string").str.strip().eq("Ménage panel")
         recurring = records.set_index(keys).index.isin(raw_togo_sources["c18"].set_index(keys).index)
@@ -658,17 +638,18 @@ class TestHeldSources:
             (linked & flagged, PANEL_BOTH, 249.3),
             (linked & ~flagged, PONDERATIONS_AGAINST_COVER, 235.4),
             (~linked & flagged & recurring, COVER_EXCLUDED_BY_PONDERATIONS, 345.2),
+            (~linked & flagged & ~recurring, COVER_NO_TARGET, 474.3),
+            (~linked & ~flagged & recurring, RECURRING_NON_PANEL, 359.7),
+            (~linked & ~flagged & ~recurring, NEW_NON_PANEL, 365.9),
         ):
-            matches = int(mask.sum()) == n and round(float(records.loc[mask, "poids"].mean()), 1) == mean
-            assert matches
-        # Verify the interview question on the full cover, without attributing
-        # a response to members of either disclosure group.
+            assert (int(mask.sum()), round(float(records.loc[mask, "poids"].mean()), 1)) == (n, mean)
         code = raw_togo_sources["c21_code"].set_index(keys).s00q07d
-        answers_ok = (code.index.is_unique and set(code.index) == set(records.set_index(keys).index)
-                      and code.eq(1).sum() == 3938 and code.eq(2).sum() == 2524)
-        assert answers_ok
+        assert code.index.is_unique and set(code.index) == set(records.set_index(keys).index)
+        assert (code.eq(1).sum(), code.eq(2).sum()) == (3938, 2524)
+        # 512 linked households answered "no" to an interview in 2018/19.
+        no = code.reindex(records.set_index(keys).index).eq(2).to_numpy()
+        assert ((no & linked & flagged).sum(), (no & linked & ~flagged).sum()) == (403, 109)
 
-    @private_held_check
     def test_disclosed_derivation_inputs(self):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -680,25 +661,22 @@ class TestHeldSources:
                 "Togo::panel_ids::ponderations-panel-linked-against-cover-flag", wave=NEW
             )
         for frame, n in ((excl, COVER_EXCLUDED_BY_PONDERATIONS), (incl, PONDERATIONS_AGAINST_COVER)):
-            valid_index = frame.index.names == ["t", "i"] and frame.index.is_unique and len(frame) == n
-            fields_ok = list(frame.columns) == [
+            assert frame.index.names == ["t", "i"] and frame.index.is_unique
+            assert len(frame) == n
+            assert list(frame.columns) == [
                 "grappe", "menage", "PanelHH", "s00q07d", "s00q07e", "s00q08", "panel", "poids"
             ]
-            assert valid_index and fields_ok
         excl_ids = set(excl.index.get_level_values("i"))
-        excludes = (len(excl_ids) == COVER_EXCLUDED_BY_PONDERATIONS
-                    and all(i.startswith(PREFIX) for i in excl_ids)
-                    and excl["PanelHH"].astype(str).str.strip().eq("Ménage panel").all()
-                    and excl["panel"].eq(2).all())
+        assert len(excl_ids) == COVER_EXCLUDED_BY_PONDERATIONS
+        assert not [i for i in excl_ids if not i.startswith(PREFIX)]
+        assert excl["PanelHH"].astype(str).str.strip().eq("Ménage panel").all()
+        assert excl["panel"].eq(2).all()
         incl_ids = set(incl.index.get_level_values("i"))
-        includes = (len(incl_ids) == PONDERATIONS_AGAINST_COVER
-                    and not any(i.startswith(PREFIX) for i in incl_ids)
-                    and incl_ids <= set(_committed()[0][NEW].values())
-                    and incl["PanelHH"].astype(str).str.strip().eq("Ménage non-panel").all()
-                    and incl["panel"].eq(1).all())
-        assert excludes and includes
+        assert len(incl_ids) == PONDERATIONS_AGAINST_COVER
+        assert incl_ids <= set(_committed()[0][NEW].values())
+        assert incl["PanelHH"].astype(str).str.strip().eq("Ménage non-panel").all()
+        assert incl["panel"].eq(1).all()
 
-    @private_held_check
     def test_roster_continuity_strongly_exceeds_control(self, raw_togo_sources):
         c18 = raw_togo_sources["c18"]
         c21_lbl = raw_togo_sources["c21_lbl"]
@@ -730,26 +708,23 @@ class TestHeldSources:
         control = float(
             (sex21.reindex([a for a, _ in other]).to_numpy() == sex18.reindex([b for _, b in other]).to_numpy()).mean()
         )
-        separates = agree > 0.90 and control < 0.75 and agree - control > 0.25
-        assert separates
+        assert agree > 0.90 and control < 0.75 and agree - control > 0.25
 
-        # Verify both decisions against the actual targets. Keep linked heads pooled.
+        # Verify both decisions against the actual targets.
         w_map = {_k(g, m): int(p) for g, m, p in zip(w21["grappe"], w21["menage"], w21["panel"])}
         old_set = {k for _, k in old_keys}
         p_flag = c21_lbl["PanelHH"].astype(str).str.strip()
         k21 = [_k(g, m) for g, m in zip(c21_lbl["grappe"], c21_lbl["menage"])]
-        aligned = len(w_map) == len(w21) == len(k21) and w_map.keys() == set(k21)
-        assert aligned
+        assert len(w_map) == len(w21) == len(k21)
+        assert w_map.keys() == set(k21)
         grp109 = [k for k, f in zip(k21, p_flag) if k in old_set and f == "Ménage non-panel" and w_map[k] == 1]
         grp431 = [k for k, f in zip(k21, p_flag) if k in old_set and f == "Ménage panel" and w_map[k] == 2]
-        groups_ok = (len(grp109) == PONDERATIONS_AGAINST_COVER and set(grp109) <= set(linked)
-                     and len(grp431) == COVER_EXCLUDED_BY_PONDERATIONS and set(grp431).isdisjoint(linked))
-        assert groups_ok
+        assert (len(grp109), len(grp431)) == (PONDERATIONS_AGAINST_COVER, COVER_EXCLUDED_BY_PONDERATIONS)
+        assert set(grp109) <= set(linked)
+        assert not set(grp431) & set(linked)
         agree_431 = float((sex21.reindex(grp431).to_numpy() == sex18.reindex(grp431).to_numpy()).mean())
-        separates = agree_431 < 0.65 and agree - agree_431 > 0.25
-        assert separates
+        assert agree_431 < 0.65 and agree - agree_431 > 0.25
 
-    @private_held_check
     def test_one_year_member_and_head_comparisons(self, raw_togo_sources):
         """Pin the numerators and denominators in CONTENTS using #2425's matcher."""
         from lsms_library._ehcvm_panel_link_audit import (
@@ -765,7 +740,7 @@ class TestHeldSources:
         flags = cover.PanelHH.astype("string").str.strip().eq("Ménage panel")
         panel = raw_togo_sources["w21"].set_index(keys).panel
 
-        def totals(pairs, *, heads=True):
+        def totals(pairs):
             households = matches = people = sex = age = 0
             for previous, now in pairs:
                 if previous not in early or now not in late:
@@ -774,48 +749,105 @@ class TestHeldSources:
                 households += 1
                 matches += max_bipartite_member_matches(first, second, year_tol=1)
                 people += len(second)
-                if heads:
-                    head = next(r for r in first if r.rel == 1)
-                    followup = next(r for r in second if r.rel == 1)
-                    if head.sex == followup.sex:
-                        sex += 1
-                        age += int(1 <= followup.age - head.age <= 5)
-            return (households, matches, people) + ((sex, age) if heads else ())
+                head = next(r for r in first if r.rel == 1)
+                followup = next(r for r in second if r.rel == 1)
+                if head.sex == followup.sex:
+                    sex += 1
+                    age += int(1 <= followup.age - head.age <= 5)
+            return households, matches, people, sex, age
 
-        # A linked subgroup and the pooled total would reveal the other
-        # subgroup's head outcomes by subtraction. Check only pooled heads.
         for code, flagged, expected in (
-            (1, True, (3935, 9316, 17777)),
-            (1, False, (109, 236, 470)),
+            (1, True, (3935, 9316, 17777, 3786, 2295)),
+            (1, False, (109, 236, 470, 102, 59)),
             (2, True, (431, 511, 1818, 240, 46)),
             (2, False, (966, 335, 3515, 559, 66)),
         ):
             group = cover.index[(panel.reindex(cover.index) == code) & (flags == flagged)]
-            correct = totals(((k, k) for k in group if k in early), heads=code != 1) == expected
-            assert correct
+            assert totals((k, k) for k in group if k in early) == expected
 
         links = list(_linked_and_control_keys(raw_togo_sources, early))
-        served = totals((k, k) for k, _ in links) == (4044, 9552, 18247, 3888, 2354)
-        control = totals((other, k) for k, other in links) == (4044, 2295, 18247, 2572, 287)
-        assert served and control
+        assert totals((k, k) for k, _ in links) == (4044, 9552, 18247, 3888, 2354)
+        assert totals((other, k) for k, other in links) == (4044, 2295, 18247, 2572, 287)
 
         pairs = _explicit_pairs(raw_togo_sources["c21_code"], raw_togo_sources["c18"])
-        explicit = [(dest, k) for k, dest in pairs if dest != k]
-        targets_present = all(dest in early and k in late for k, dest in pairs)
-        covered = all(k in panel.index for _, k in explicit)
-        assert targets_present and covered
-        baseline = set(raw_togo_sources["c18"].set_index(keys).index)
-        availability = {(_pointer_tie(early, late, k, dest) is not None, k in baseline)
-                        for dest, k in explicit}
-        coverage_ok = availability == {(True, True), (False, False)}
-        assert coverage_ok
-        # Separate populations, never a head-to-head comparison of the totals.
-        subset = [(k, k) for _, k in explicit if panel.at[k] == 1]
-        proposed = totals(explicit, heads=False) == (55, 29, 215)
-        same_key = totals(subset, heads=False) == (38, 77, 160)
-        assert proposed and same_key
+        assert all(dest in early and k in late for k, dest in pairs)
 
-    @private_held_check
+        # The same follow-up households at both 2018 numbers: matches at the current
+        # number, at the pointer, and which number does better.
+        def compare(households):
+            current = pointer = people = 0
+            better = {"current": 0, "pointer": 0, "tie": 0}
+            for k, dest in households:
+                same = max_bipartite_member_matches(early[k], late[k], year_tol=1)
+                other = max_bipartite_member_matches(early[dest], late[k], year_tol=1)
+                assert _pointer_tie(early, late, k, dest) is (same == other)
+                current, pointer, people = current + same, pointer + other, people + len(late[k])
+                better["current" if same > other else "pointer" if other > same else "tie"] += 1
+            return current, pointer, people, better
+
+        differing = [(k, dest) for k, dest in pairs if dest != k]
+        linked = [(k, dest) for k, dest in differing if panel.at[k] == 1]
+        others = [(k, dest) for k, dest in differing if panel.at[k] != 1]
+        without = [(k, dest) for k, dest in others if k not in early]
+        assert (len(linked), len(others), len(without)) == (38, 17, 3)
+        assert all(k in early for k, _ in linked)
+        assert compare(linked) == (77, 21, 160, {"current": 29, "pointer": 3, "tie": 6})
+        assert compare([p for p in others if p not in without]) == (
+            10, 8, 49, {"current": 4, "pointer": 5, "tie": 5})
+        assert all(_pointer_tie(early, late, k, dest) is None for k, dest in without)
+
+    def test_exact_birth_dates_name_the_cases_awaiting_a_ruling(self, raw_togo_sources):
+        """CONTENTS.org, "WAITING: two doubtful links and 24 households left unlinked"."""
+        rounded = {(1, 1), (15, 1), (15, 6), (30, 6), (1, 7), (31, 12)}
+
+        def dates(frame):
+            result = {}
+            fields = ["grappe", "menage", "s01q01", "s01q03a", "s01q03b", "s01q03c"]
+            for g, m, *person in frame[fields].dropna().astype(int).itertuples(index=False, name=None):
+                sex, day, month, year = person
+                if (day, month) not in rounded and 1 <= day <= 31 and 1 <= month <= 12 and 1900 < year < 2020:
+                    result.setdefault((g, m), set()).add((sex, year, month, day))
+            return result
+
+        early, late = dates(raw_togo_sources["s18"]), dates(raw_togo_sources["s21"])
+        clusters = {}
+        for g, m in raw_togo_sources["c18"][["grappe", "menage"]].astype(int).itertuples(index=False, name=None):
+            clusters.setdefault(g, []).append((g, m))
+        linked = {tuple(k) for k in raw_togo_sources["w21"].query("panel == 1")[["grappe", "menage"]]
+                  .astype(int).itertuples(index=False, name=None)}
+        contradicted, own_only, renumbered = {}, {}, {}
+        for key, people in late.items():
+            shared = {k: len(people & early.get(k, set())) for k in clusters.get(key[0], [])}
+            own = shared.pop(key, 0)
+            other = max(shared, key=shared.get, default=None)
+            most = shared[other] if other else 0
+            if key in linked and most > own:
+                contradicted[key] = (other, most)
+            elif key not in linked and own >= 2 and most == 0:
+                own_only[key] = (own, len(people))
+            elif key not in linked and most >= 2:
+                renumbered[key] = (other, most)
+        assert contradicted == {
+            (48, 8): ((48, 11), 1), (470, 3): ((470, 7), 2), (406, 5): ((406, 1), 1),
+            (424, 12): ((424, 1), 1), (498, 5): ((498, 10), 1), (537, 5): ((537, 1), 1),
+        }
+        assert own_only == {
+            (24, 5): (3, 5), (32, 8): (3, 5), (44, 2): (2, 5), (50, 1): (2, 3), (55, 2): (5, 7),
+            (55, 6): (3, 7), (91, 1): (4, 6), (95, 3): (2, 6), (147, 6): (3, 3), (152, 5): (3, 4),
+            (178, 8): (2, 3), (324, 1): (2, 2), (326, 2): (5, 7), (392, 6): (2, 3),
+            (405, 10): (2, 4), (414, 2): (2, 4), (415, 2): (2, 5), (416, 8): (3, 4),
+            (435, 6): (2, 2), (446, 5): (3, 4), (470, 4): (2, 2), (477, 9): (2, 2),
+            (501, 8): (2, 4), (539, 6): (2, 5),
+        }
+        assert renumbered == {
+            (76, 15): ((76, 5), 2), (377, 1): ((377, 3), 2), (378, 15): ((378, 7), 2),
+            (387, 14): ((387, 6), 3), (388, 3): ((388, 6), 2),
+        }
+        # Until the maintainer rules, the committed map keeps the two and leaves out the 24.
+        links = _committed()[0][NEW]
+        assert links["E2_48008"] == "48008" and links["E2_470003"] == "470003"
+        assert not {f"{PREFIX}{g}0{m:02d}" for g, m in own_only} & links.keys()
+
     def test_member_overlap_and_households_without_a_match(self, raw_togo_sources):
         """Independent #2425 demographic check, without inferring personal identifiers."""
         def members(frame, survey_year):
@@ -845,47 +877,36 @@ class TestHeldSources:
         for key, other in _linked_and_control_keys(raw_togo_sources, early):
             linked.append(compare(key, key))
             alternatives.append(compare(other, key))
-        sizes_ok = len(linked) == len(alternatives) == LINKED
+        assert len(linked) == len(alternatives) == LINKED
         # Same-sex head within five birth years, no member within two, no member within five.
-        served_ok = np.sum(linked, axis=0).tolist() == [2994, 452, 244]
-        control_ok = np.sum(alternatives, axis=0).tolist() == [612, 2062, 1393]
-        assert sizes_ok and served_ok and control_ok
+        assert np.sum(linked, axis=0).tolist() == [2994, 452, 244]
+        assert np.sum(alternatives, axis=0).tolist() == [612, 2062, 1393]
 
 
 @pytest.mark.requires_s3
 class TestServedMultiWave:
 
-    @private_held_check
     def test_country_and_feature_panel_ids_and_consistency(self, served_togo_tables):
         from lsms_library.diagnostics import check_panel_consistency
 
         c = served_togo_tables["country"]
-        mappings = (isinstance(c.panel_ids, dict) and len(c.panel_ids) == LINKED
-                    and isinstance(c.updated_ids, dict) and c.updated_ids.keys() == {OLD, NEW}
-                    and c.updated_ids[OLD] == {} and len(c.updated_ids[NEW]) == LINKED)
-        assert mappings
         updated, panel = _committed()
-        _assert_same_links(c.panel_ids, panel)
-        _assert_same_links(c.updated_ids, updated)
-        registered = "Togo" in ll.Feature("panel_ids").countries
-        assert registered
+        assert c.panel_ids == panel
+        assert c.updated_ids == updated
+        assert "Togo" in ll.Feature("panel_ids").countries
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             report = check_panel_consistency(c)
-        passed = report.ok
-        assert passed
+        assert report.ok, report
 
-    @private_held_check
     def test_sample_overlap_weights_and_zero_synthetic_collision(self, served_togo_tables):
         s = served_togo_tables["sample"]
         fs = served_togo_tables["feature_sample"]
-        unique = s.index.is_unique and fs.index.is_unique
-        assert unique
+        assert s.index.is_unique and fs.index.is_unique
 
         s_reset = s.reset_index()
         s_reset["t"] = s_reset["t"].astype(str)
-        unique_households = not s_reset.duplicated(["i", "t"]).any()
-        assert unique_households
+        assert not s_reset.duplicated(["i", "t"]).any()
 
         # Both forms of every numeric #1575, #1697 and #2748 example, including
         # the private membership map, must be disjoint from both whole waves.
@@ -894,37 +915,33 @@ class TestServedMultiWave:
         syn_grappe_hhs = {f"{g}0{m:02d}" for g in SYNTHETIC_GRAPPES for m in (1, 2, 9)}
         examples = set(SYNTHETIC_HH_IDS) | syn_grappe_hhs | {"a", "b", "c"}
         clusters = set(SYNTHETIC_EA_IDS) | {str(g) for g in SYNTHETIC_GRAPPES}
-        separate = (examples.isdisjoint(real_i) and {PREFIX + x for x in examples}.isdisjoint(real_i)
-                    and clusters.isdisjoint(real_v))
-        assert separate
+        assert not (examples | {PREFIX + x for x in examples}) & real_i
+        assert not clusters & real_v
 
         w18 = s_reset[s_reset["t"] == OLD].set_index("i")
         w21 = s_reset[s_reset["t"] == NEW].set_index("i")
-        size_ok = len(w18) == 6171 and len(w21) == 6462
-        assert size_ok
+        assert (len(w18), len(w21)) == (6171, 6462)
 
         both = w18.index.intersection(w21.index)
         targets = set(_committed()[0][NEW].values())
-        overlap_ok = len(both) == LINKED and set(both) == targets
-        assert overlap_ok
-        clusters_ok = w18.loc[both, "v"].astype(str).equals(w21.loc[both, "v"].astype(str))
-        assert clusters_ok
+        assert len(both) == LINKED
+        assert set(both) == targets
+        moved = w18.loc[both, "v"].astype(str) != w21.loc[both, "v"].astype(str)
+        assert not list(both[moved])
 
         linked_mask = w21.index.isin(targets)
-        proxy_ok = (int(linked_mask.sum()) == LINKED and int((~linked_mask).sum()) == OWN_ID
-                    and w21.loc[linked_mask, "panel_weight"].notna().all()
-                    and w21.loc[~linked_mask, "panel_weight"].isna().all()
-                    and w21["weight"].notna().all() and w18["panel_weight"].notna().all())
-        assert proxy_ok
+        assert (int(linked_mask.sum()), int((~linked_mask).sum())) == (LINKED, OWN_ID)
+        assert w21.loc[linked_mask, "panel_weight"].notna().all()
+        assert w21.loc[~linked_mask, "panel_weight"].isna().all()
+        assert w21["weight"].notna().all() and w18["panel_weight"].notna().all()
 
         # Feature('sample')(['Togo']) matches Country('Togo').sample()
         fs_togo = fs.xs("Togo", level="country")
-        size_ok = len(fs_togo) == len(s)
-        assert size_ok
+        assert len(fs_togo) == len(s)
         fs_i18 = set(fs_togo.xs(OLD, level="t").index.get_level_values("i"))
         fs_i21 = set(fs_togo.xs(NEW, level="t").index.get_level_values("i"))
-        feature_ok = fs_i18 == set(w18.index) and fs_i21 == set(w21.index)
-        assert feature_ok
+        assert fs_i18 == set(w18.index)
+        assert fs_i21 == set(w21.index)
 
     @pytest.mark.parametrize(
         "table_name,min_overlap",
@@ -938,59 +955,24 @@ class TestServedMultiWave:
             ("nonfood_expenditures", 3500),
         ],
     )
-    @private_held_check
     def test_multi_wave_tables_unique_and_longitudinally_linked(
         self, served_togo_tables, table_name, min_overlap
     ):
         df = served_togo_tables[table_name]
-        unique = df.index.is_unique
-        assert unique
+        assert df.index.is_unique
         t_vals = df.index.get_level_values("t").astype(str)
         sample = served_togo_tables["sample"]
         levels = ["t", "i", "v"]
-        present = {OLD, NEW} <= set(t_vals) and "v" in df.index.names
-        assert present
-        no_movers = not (df.index.get_level_values("v").astype(str) == "Mover").any()
-        assert no_movers
+        assert {OLD, NEW} <= set(t_vals)
+        assert "v" in df.index.names
+        assert not (df.index.get_level_values("v").astype(str) == "Mover").any()
         # Matching overlap counts alone cannot detect a wrong household or cluster.
         # sample owns v as a column, the joined features carry it on their index.
         expected = sample.reset_index()[levels].astype(str)
         observed = df.index.to_frame(index=False)[levels].astype(str).drop_duplicates()
-        missing = len(pd.MultiIndex.from_frame(observed).difference(pd.MultiIndex.from_frame(expected)))
-        aligned = missing == 0
-        assert aligned
+        unknown = pd.MultiIndex.from_frame(observed).difference(pd.MultiIndex.from_frame(expected))
+        assert not list(unknown)
         i18 = set(df.index.get_level_values("i")[t_vals == OLD].astype(str))
         i21 = set(df.index.get_level_values("i")[t_vals == NEW].astype(str))
         overlap = len(i18 & i21)
-        within_bounds = min_overlap <= overlap <= LINKED
-        assert within_bounds
-
-
-def test_failures_withhold_invented_keys_and_payloads(monkeypatch, tmp_path):
-    """Exercise actual guarded entry points including the fixture and JSON decoder."""
-    key, value = "artificial-key", "artificial-field"
-
-    def reader(*args, **kwargs):
-        try:
-            raise KeyError(key)
-        except KeyError as error:
-            raise ValueError(value) from error
-
-    def check_failure(check, *args):
-        with pytest.raises(pytest.fail.Exception) as failed:
-            check(*args)
-        error = failed.value
-        fixed = str(error) == f"{check.__name__} failed during a held comparison"
-        unchained = error.__context__ is None and error.__cause__ is None
-        assert fixed and unchained and error.pytrace is False
-
-    monkeypatch.setattr(sys.modules[__name__], "get_dataframe", reader)
-    check_failure(raw_togo_sources.__wrapped__)
-    monkeypatch.setattr(sys.modules[__name__], "C_DIR", tmp_path)
-    (tmp_path / "panel_ids.json").write_text("{}", encoding="utf-8")
-    for obj in ({NEW: {key: value}}, {OLD: {}, NEW: {key: [value]}}):
-        (tmp_path / "updated_ids.json").write_text(json.dumps(obj), encoding="utf-8")
-        check_failure(TestCommittedCrosswalk().test_shape_and_bijection_of_committed_json)
-    frame = pd.DataFrame({"field": [value, value]}, index=[key, key])
-    check_failure(TestServedMultiWave().test_sample_overlap_weights_and_zero_synthetic_collision,
-                  {"sample": frame, "feature_sample": frame})
+        assert min_overlap <= overlap <= LINKED

@@ -15,8 +15,8 @@ LSMS_DATA_ROOT ?= $(if $(LSMS_DATA_DIR),$(LSMS_DATA_DIR),$(if $(XDG_DATA_HOME),$
 VAR_DIR ?= $(LSMS_DATA_ROOT)/$(COUNTRY)/var
 
 # The wave-level script tables (materialize: make in data_scheme.yml).
-tables := community_prices crop_production livestock nonfood_expenditures \
-          people_last7days plot_features plot_inputs plot_labor
+tables := crop_production livestock nonfood_expenditures people_last7days \
+          plot_features plot_inputs plot_labor
 wave_scripts := $(foreach t,$(tables),$(wildcard $(addsuffix /_/$(t).py,$(rounds))))
 
 all: $(wave_scripts:.py=.parquet)
@@ -31,9 +31,6 @@ all: $(wave_scripts:.py=.parquet)
 .PHONY: all panel-ids clean
 panel-ids:
 	python panel_ids.py
-
-../%/_/community_prices.parquet: ../%/_/community_prices.py
-	(cd $(@D) && python community_prices.py)
 
 ../%/_/crop_production.parquet: ../%/_/crop_production.py
 	(cd $(@D) && python crop_production.py)

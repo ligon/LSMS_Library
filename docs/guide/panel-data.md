@@ -128,3 +128,8 @@ ID for `A` is `B`. Applying the mapping again could link `A` to a
 different household. Use the returned IDs directly when counting
 overlap. Check the country notes for the rounds and samples covered
 by a crosswalk.
+
+In Togo, the rosters suggest that households `48008` and `470003` hold
+different families in 2018 and 2021-22. Consider leaving both out when you
+follow households over time. The country notes give the evidence, and list 24
+households that may be continuations but have separate IDs.

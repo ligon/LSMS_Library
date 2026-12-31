@@ -952,10 +952,9 @@ against its 2018 head (=ehcvm_individu=: same sex; age 1 to 6 years older):
 |----------------------------------------------------+-------+------------------------+----------------+----------+------------------|
 | recurring key, =panel= = 1 (=ehcvm_ponderations=)  | 4,044 |                   0.50 |          51.3% |    96.1% |            61.3% |
 | recurring key, =PanelHH= = 1, =panel= = 2          |   431 |                   0.14 |          24.4% |    55.7% |            11.1% |
-| recurring key, =PanelHH= = 0, =panel= = 1          |   109 |                   0.43 |          49.5% |        - |                - |
+| recurring key, =PanelHH= = 0, =panel= = 1          |   109 |                   0.43 |          49.5% |    93.6% |            56.0% |
 | recurring key, =PanelHH= = 0, =panel= = 2          |   966 |                   0.00 |           6.3% |    57.9% |             7.5% |
 | baseline: another household in the grappe          |       |                   0.00 |             5% |    62.2% |             7.9% |
-Head comparisons for linked households are reported only in aggregate.
 5,441 of the 6,462 keys occur in 2018, so a link by identity would join 1,397 households
 (=panel= = 2) under recurring numbers without confirming household continuity.
 [GH #2748 update: the 431 cover-only cases among them show mixed evidence. See the
@@ -965,8 +964,9 @@ the one that separates; =PanelHH= alone would admit the 431.  Its 96.1% is at re
 level (the =s00q07f= links of Mali and Niger give 94.5% and 89.5%); the 61% on sex and age
 is noise in reported age, not a weak link.  The BID's merge variables =s00q07f1=/=f2= are filled in vague 2 only, on 1,941 households
 (0 of 3,236 in vague 1),
-and some differing pointers lack a baseline roster at the current number.
-[GH #2748 correction: see the separate denominators below.]  Linking is a decision:
+and on the 55 where they differ from the current key they do not rescue a link.
+[GH #2748 correction: like for like, the current number matches better on the 38 linked
+ones and neither number does well on the other 17.  See "The explicit 2018 fields" below.]  Linking is a decision:
 memo in the PR of this change.  It would make Togo a panel country, with committed
 crosswalks under =test_panel_ids_persistence=.  [2026-11-12: the day's link ruling covers
 Benin only ("Make Benin a panel country", GH #1705); Togo's link is not ruled, and none is
@@ -1666,9 +1666,11 @@ table above.  The five-code 2018 fold stays in force.
 
 On the held Togo waves, =median_price_valuation= with =geo_levels=['v']= and
 =item_keys=('crop', 'condition')= now separates forms that previously shared a crop's
-price pool.  Some promoted rows lose their imputed price and harvest value when
-their own form has no eligible sale.  No row gains an estimate, and estimates
-available under both mappings agree exactly.  With =item_keys=('crop',)= the prices
+price pool.  Four 2021-22 rows lose their imputed price because no =tuber= sale of their
+crop exists in the cluster: all are =Autre crop= / =tuber=, previously priced at FCFA 340 per kg
+(140001 on fields 1_1 and 1_2, E2_159010 and E2_226002).  Two of the four, both 140001's, had a
+harvest value, so FCFA 30,600 of the wave's 1,021,557,819 is no longer imputed.  No row gains an
+estimate, the other 10,287 priced rows are unchanged, and 2018 does not move.  With =item_keys=('crop',)= the prices
 and values are unchanged.  Both comparisons use harvest quantities converted to kg.
 
 *Cost of the 2026-11-12 work.*  Config-only for every country but Togo and Cote d'Ivoire: against the previous head, Togo 22 of 22
@@ -2365,28 +2367,40 @@ The control uses the same 4,044 follow-up rosters and seeded draw as below.
 
 | Weights panel | Cover panel | 2018 key | Count | Head sex | Sex and age | Members matched | Mean =poids= | Served =i=   |
 |---------------+-------------+----------+-------+----------+-------------+-----------------+--------------+--------------|
-| yes           | yes         | recurs   | 3,935 |        - |           - |  9,316 / 17,777 |        249.3 | bare 2018 id |
-| yes           | no          | recurs   |   109 |        - |           - |       236 / 470 |        235.4 | bare 2018 id |
+| yes           | yes         | recurs   | 3,935 |    96.2% |       58.3% |  9,316 / 17,777 |        249.3 | bare 2018 id |
+| yes           | no          | recurs   |   109 |    93.6% |       54.1% |       236 / 470 |        235.4 | bare 2018 id |
 | no            | yes         | recurs   |   431 |    55.7% |       10.7% |     511 / 1,818 |        345.2 | own =E2_= id |
-| no            | yes         | new      |    11 |        - |           - |               - |            - | own =E2_= id |
-| no            | no          | recurs   |   966 |    57.9% |        6.8% |     335 / 3,515 |            - | own =E2_= id |
-| no            | no          | new      | 1,010 |        - |           - |               - |            - | own =E2_= id |
+| no            | yes         | new      |    11 |        - |           - |               - |        474.3 | own =E2_= id |
+| no            | no          | recurs   |   966 |    57.9% |        6.8% |     335 / 3,515 |        359.7 | own =E2_= id |
+| no            | no          | new      | 1,010 |        - |           - |               - |        365.9 | own =E2_= id |
 | all links     |             |          | 4,044 |    96.1% |       58.2% |  9,552 / 18,247 |        249.0 | bare 2018 id |
 | control       |             |          | 4,044 |    63.6% |        7.1% |  2,295 / 18,247 |            - | -            |
 
-The head columns pool the linked households across cover flags. Reporting
-either subgroup separately would also reveal the other subgroup by subtraction.
+The counts behind the head columns are 3,786 and 2,295 of the 3,935, 102 and 59 of
+the 109, 240 and 46 of the 431, and 559 and 66 of the 966. The 109 match about as well
+as the 3,935. (The 2026-11-04 table under "2021-22 wired" gives 56.0% for the 109 on
+sex and age because it reads =ehcvm_individu= and allows a gain of one to six years.)
 
-Every explicit destination has a 2018 roster. Some differing pointers have
-no 2018 roster at the current number. A tie requires eligible members in
-the follow-up and at both 2018 numbers, with equal one-to-one match counts
-for the two alternatives. We withdraw the earlier split into wins and ties
-because it treated unavailable alternatives as ties.
+*The explicit 2018 fields.* On 55 households =s00q07f1= / =s00q07f2= name another
+2018 household than the current number does. Every pointer stays in the cluster and
+names a household with a 2018 roster. The table counts members matched at each of
+the two numbers for the same follow-up households.
 
-Across the 55 differing pointers, 29 of 215 eligible follow-up members
-match the explicit destination. Among the 38 with =panel == 1=, 77 of 160
-match the current number. These totals describe different groups and cannot
-rank the alternatives. Neither explicit field determines the committed map.
+| Households                          | Count | Members | Matched at current number | Matched at pointer | Current better | Pointer better | Tie |
+|-------------------------------------+-------+---------+---------------------------+--------------------+----------------+----------------+-----|
+| linked (=panel == 1=)               |    38 |     160 |                        77 |                 21 |             29 |              3 |   6 |
+| not linked, 2018 roster at both     |    14 |      49 |                        10 |                  8 |              4 |              5 |   5 |
+| not linked, no 2018 roster at own   |     3 |       6 |                         - |                  0 |              - |              - |   - |
+
+For the 38 linked households the current number is the better guide, which supports
+the committed rule. The three where the pointer does better are 234-1 (2 members
+against 1), 236-6 (1 against 0) and 248-5 (1 against 0). An earlier split was
+withdrawn because it scored a missing 2018 roster as a tie. None of the 38 has a
+roster missing at either number. The committed map uses neither explicit field.
+
+Of the 4,044 links, 512 answered "no" to =s00q07d= (interviewed in 2018/19): the 109
+above and 403 with a positive cover flag. Those 403 match as well as the rest,
+781 of 1,543 members (50.6%).
 
 Total linked: 4,044 (=3,935 + 109=), 0 duplicate targets, 4,044 of 4,044 preserving grappe,
 vague, and milieu.  Total keeping own =E2_= id: 2,418 (=431 + 11 + 966 + 1,010=).
@@ -2411,6 +2425,22 @@ stricter same-key demographic criterion to those exclusions would add 117
 links for a total of 4,161. The shipped crosswalk keeps their IDs separate.
 See =audit_togo_panel_linkability= in =_ehcvm_panel_link_audit.py=.
 
+The same module's strict screen, run without using the links, agrees with the
+registered link on nearly every household it selects. The table gives the count
+for each of the five panels. "Differs" means the screen prefers another 2018
+household in the cluster. It does not by itself show which of the two is right.
+
+| Country | Selected with a registered link | Agrees | Differs | Selected with no registered link |
+|---------+---------------------------------+--------+---------+----------------------------------|
+| Benin   |                           2,515 |  2,511 |       4 |                                1 |
+| Togo    |                           1,245 |  1,241 |       4 |                               38 |
+| Senegal |                           3,976 |  3,973 |       3 |                                1 |
+| Mali    |                           1,562 |  1,557 |       5 |                                0 |
+| Niger   |                           2,431 |  2,429 |       2 |                                0 |
+
+Togo's four are 48-8, 465-12, 470-3 and 520-8. Its 38 selections without a link
+stand out from the other countries. The next section takes up both.
+
 The #2425 demographic screen rewards equal raw =s01q02= codes. The two
 Togo dictionaries agree on head, spouse and child roles, but codes 8–10
 change meaning. For example, the earlier other-relative code denotes
@@ -2433,6 +2463,82 @@ the sorted alternatives in the same cluster with NumPy =default_rng(2425)=.
 The two-year check finds a match for 3,592 links. Age errors and turnover may
 hide a match, and two unrelated households may share a demographic profile.
 These comparisons assess the household rule. Member numbers remain wave-specific.
+
+** WAITING: two doubtful links and 24 households left unlinked (GH #2748, #2425)
+
+*For analysts: the rosters do not support two of the 4,044 links. Household =48008= and
+household =470003= appear to hold different families in 2018 and 2021-22, so consider
+leaving both out of any analysis that follows households over time.*
+
+The committed rule is unchanged. These cases await a maintainer ruling.
+
+The evidence is people of the same sex with the same full birth date in both rosters.
+It leaves out dates that are often rounded guesses (1 January, 15 January, 15 June,
+30 June, 1 July and 31 December). "Usable" below counts 2021-22 members with a full
+date that is not one of these.
+
+*Two links where the people point elsewhere.*
+
+- *48-8, served as =48008=.* The cover flag and =s00q07d= say yes, and the explicit field
+  names 48-8. The people resemble 2018's 48-11.
+  | Round, household | People (sex, birth date, day/month/year) |
+  |------------------+------------------------------------------|
+  | 2021-22, 48-8    | woman 28/8/1966 (head), man 3/4/1993, woman 5/10/2000, woman 1/1/2005 |
+  | 2018, 48-8       | woman 15/6/1974 (head), woman 12/6/2000, boy 9/9/2007 |
+  | 2018, 48-11      | woman 2/8/1966 (head), man 3/4/1993, man 25/10/1995, woman 25/11/2000, woman 5/1/2005 |
+  | 2021-22, 48-11   | man 28/12/1973 (head), woman 12/8/1974 |
+  Against 2018's 48-11 one date is exact and the other three people agree on sex and birth
+  year. Against 2018's 48-8 one person does, the woman born in 2000. 2021-22's 48-11 is not
+  linked, so 2018's =48011= is free. The two numbers may have been exchanged.
+- *470-3, served as =470003=.* The cover flag says yes, =s00q07d= says no, and the explicit
+  field is blank. Two children have the exact dates of two grandchildren in 2018's 470-7.
+  | Round, household | People |
+  |------------------+--------|
+  | 2021-22, 470-3   | man 14/11/1982 (head), woman 1/4/1996 (spouse), boys 20/12/2012, 9/1/2016 and 3/1/2022, girl 23/2/2018 |
+  | 2018, 470-3      | man 2/2/1993 (head), woman 31/12/1995 (spouse), girl 3/4/2017 |
+  | 2018, 470-7      | man 31/12/1944 (head), man 31/12/1990, woman 31/12/1994, boys 20/12/2012 and 9/2/2016, girl 23/2/2018 |
+  | 2021-22, 470-7   | man 15/6/1972 (head), woman 15/6/1977, boy 15/6/2016, girl 15/6/2018 |
+  2021-22's 470-7 is linked to =470007= already. The family in 470-3 may have split off
+  from it.
+
+Four more links have one exact date in another household and none in their own (406-5,
+424-12, 498-5 and 537-5). One date is weak evidence. The strict screen also prefers
+another household for 465-12 (465-8) and 520-8 (520-6), with no exact date in either.
+
+*Twenty-four households with their own =E2_= id that look like the 2018 household of the
+same number.* Each shares two or more exact dates with it and none with any other
+household in the cluster. Among the 4,044 links only 470-3 shares two exact dates with
+another household, and 598 share two or more with their own. All 24 have
+=panel == 2=, so they are served as new households with =panel_weight= NA. In 21 the cover
+flag and =s00q07d= say yes. In 24-5, 32-8 and 415-2 both say no. The explicit field, where
+filled, names the same number except for 44-2 (it names 44-4).
+
+| Household | Exact / usable | Household | Exact / usable | Household | Exact / usable |
+|-----------+----------------+-----------+----------------+-----------+----------------|
+| 24-5      | 3 / 5          | 147-6     | 3 / 3          | 415-2     | 2 / 5          |
+| 32-8      | 3 / 5          | 152-5     | 3 / 4          | 416-8     | 3 / 4          |
+| 44-2      | 2 / 5          | 178-8     | 2 / 3          | 435-6     | 2 / 2          |
+| 50-1      | 2 / 3          | 324-1     | 2 / 2          | 446-5     | 3 / 4          |
+| 55-2      | 5 / 7          | 326-2     | 5 / 7          | 470-4     | 2 / 2          |
+| 55-6      | 3 / 7          | 392-6     | 2 / 3          | 477-9     | 2 / 2          |
+| 91-1      | 4 / 6          | 405-10    | 2 / 4          | 501-8     | 2 / 4          |
+| 95-3      | 2 / 6          | 414-2     | 2 / 4          | 539-6     | 2 / 5          |
+
+Five other unlinked households share two or three exact dates with a 2018 household of
+another number: 76-15 with 76-5 (2), 377-1 with 377-3 (2), 378-15 with 378-7 (2), 387-14 with
+387-6 (3) and 388-3 with 388-6 (2). They may be renumbered households or split-offs.
+
+*Question for the maintainer.* The #2748 ruling asks for roster verification and does not
+say what to do when the rosters contradict the flag. In Senegal (2026-12-24, #2425) three
+households were decided by name, "the people decide, not the number".
+
+- (a) Keep the weights flag alone and register these cases by name as known exceptions.
+  No link changes.
+- (b) Keep the flag and add named exceptions decided by the people: 48-8, 470-3 and any
+  of the 24.
+- (c) Add a stated roster rule and apply it to every household.
+
+=tests/test_gh2748_togo_panel_ids.py= checks the dates and both lists against the files.
 
 ** Single-pass =id_walk= safety and 2021-22 =panel_weight= masking
 

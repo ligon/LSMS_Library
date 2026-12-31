@@ -116,3 +116,13 @@ new synthetic control rejects two state-pair transfers, a duplicated key
 and a missing key, while accepting reordered observations. The source
 comparison covers 10,877 harvest plots. A household's crop can occupy
 more than one plot.
+
+### Size of the valuation loss (review of 2026-12-31)
+
+`median_price_valuation` with `geo_levels=['v']` and
+`item_keys=('crop', 'condition')`, harvests in kg, comparing the served table
+with the same table after folding `tuber`, `pod` and `bunch` back into
+`other_condition`. In 2021-22 the priced rows fall from 10,291 to 10,287. The
+four lost are all `Autre crop` / `tuber`. Two of them had a value, FCFA 30,600
+of 1,021,557,819. No row gains a price and no other price changes. 2018 does not
+move, and neither wave moves with `item_keys=('crop',)`.

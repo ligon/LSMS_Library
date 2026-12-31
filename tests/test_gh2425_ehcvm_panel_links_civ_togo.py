@@ -87,11 +87,12 @@ def _selection_schema(tier, *, split=False):
 def _report_schema():
     """Allow fields only in their reviewed positions, including nested metrics."""
     national = _fields("n_households_2021 n_registered n_unlinked n_candidates n_evaluated "
-                       "n_comparisons n_selected_registered")
+                       "n_comparisons n_selected_registered n_correct n_false_matches "
+                       "n_selected_without_reference")
     pooled = _fields(
         "n_unevaluable n_exact_score_ties n_below_tier n_raw_matched n_collisions_dropped "
         "n_unique_matched n_unselected n_registered_candidates n_registered_outside_pool "
-        "n_candidates_without_reference n_selected_without_reference n_correct n_false_matches "
+        "n_candidates_without_reference "
         "n_registered_candidates_unselected", **national, precision=float, false_match_share=float,
         registered_candidate_recovery=float, confirmed_share_of_selections=float,
     )
@@ -824,13 +825,14 @@ class TestHeldData:
         _assert_aggregate(reports)
         # Pin every reported primitive, including the operands of differences
         # and the rates that could recover a withheld count. These fingerprints
-        # cover complete reviewed reports at d0fbb6b7a, never single outcomes.
+        # cover complete reviewed reports at d0fbb6b7a. The validation report
+        # has since gained three counts for each country.
         reviewed = {
             "Benin": "40df0ac0692e5a8798e7c2d4b17a623970b29dad5ec22258ec0a05c6117780d6",
             "CotedIvoire": "629124c08fc370b5ff443c5cc438dd239bb121a4174b272a49b1312da922d139",
             "Senegal": "b8611ffef5ff508a55461f649c36c879dc73512ca5818237dc960fb16e401df5",
             "Togo": "bbb2b95ab7672f6840ec15c4c00a82cde8c9258b58c004f6babc73a41f830dec",
-            "validation": "5bf33198d01cc445ba64e541d935aea749b8eb127274b6ae00c611d967de3ce7",
+            "validation": "0bae01d3dee96d5ae9aff2c5e74352d4c2fb388e15621e9280bea80ad99825c3",
         }
         for name, digest in reviewed.items():
             payload = json.dumps(reports[name], sort_keys=True, separators=(",", ":"), allow_nan=False)
@@ -996,19 +998,21 @@ class TestHeldData:
         _check(result["tier"] == "ultra")
         countries = result["countries"]
         expected = {
-            # Interviews, registered EHCVM links, candidates, comparisons, selected with reference.
-            "Benin": (8032, 6815, 6889, 82431, 2515),
-            "Togo": (6462, 4044, 4377, 50866, 1245),
-            "Senegal": (7120, 6366, 6127, 73452, 3976),
-            "Mali": (6143, 5029, 5023, 60216, 1562),
-            "Niger": (6622, 5031, 5055, 60469, 2431),
+            # Interviews, registered EHCVM links, candidates, comparisons, selected with
+            # reference, false matches, selected without reference.
+            "Benin": (8032, 6815, 6889, 82431, 2515, 4, 1),
+            "Togo": (6462, 4044, 4377, 50866, 1245, 4, 38),
+            "Senegal": (7120, 6366, 6127, 73452, 3976, 3, 1),
+            "Mali": (6143, 5029, 5023, 60216, 1562, 5, 0),
+            "Niger": (6622, 5031, 5055, 60469, 2431, 2, 0),
         }
         _check(countries.keys() == expected.keys())
-        for country, (n, links, candidates, pairs, scored) in expected.items():
+        for country, (n, links, candidates, pairs, scored, false, unknown) in expected.items():
             _check(countries[country] == {
                 "n_households_2021": n, "n_registered": links, "n_unlinked": n - links,
                 "n_candidates": candidates, "n_evaluated": candidates, "n_comparisons": pairs,
-                "n_selected_registered": scored,
+                "n_selected_registered": scored, "n_correct": scored - false,
+                "n_false_matches": false, "n_selected_without_reference": unknown,
             })
         pooled = result["pooled"]
         _check(pooled["n_households_2021"] == 34379)

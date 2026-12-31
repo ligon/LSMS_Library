@@ -707,10 +707,11 @@ Togo::panel_ids::ponderations-panel-linked-against-cover-flag:
         All 109 households have PanelHH == 'Ménage non-panel', s00q07d == 2
         and panel == 1. Their mean raw poids is 235.4. The 3,935 households
         with both positive flags average 249.3, giving 249.0 across all
-        4,044 links. Head sex agrees on 96.1% of all 4,044 links.
-        Matching by sex and birth year within one year, one to one within
-        each household, pairs 9,552 of 18,247 eligible follow-up members
-        (52.3%).
+        4,044 links. Head sex agrees on 102 of the 109 (93.6%), against
+        96.2% of the 3,935 and 96.1% of all links. Matching by sex and
+        birth year within one year, one to one within each household,
+        pairs 236 of the 109's 470 eligible follow-up members (50.2%),
+        against 9,552 of 18,247 (52.3%) across all links.
       basis: derived-from-data
       evidence: >-
         Togo/_/CONTENTS.org ("2026-12-30 -- Togo is a panel country (GH #2748)"
