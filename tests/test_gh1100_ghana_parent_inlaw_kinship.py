@@ -1,9 +1,8 @@
 """Pre-ruling diagnostic & GH #797 kinship simulation tests for GH #1100.
 
-Offline tests exercise synthetic frames without touching L1/S3 data or real
-household identifiers, and verify AST isolation, ``_BUILD_TRANSFORMS`` closure
-decoupling, and deterministic 64-hex zero-hash-coupling without hardcoding
-cache-hash digests.  ``TestHeldData`` verifies all 7 ``GhanaLSS`` waves and
+Offline tests exercise synthetic frames without touching L1/S3 data, and verify
+AST isolation, ``_BUILD_TRANSFORMS`` closure decoupling, and that running the
+simulation leaves the cache hashes as they were.  ``TestHeldData`` verifies all 7 ``GhanaLSS`` waves and
 all 3 ``GhanaSPS`` waves against held L1 sources and served rosters.
 """
 from __future__ import annotations
@@ -64,26 +63,26 @@ def _synthetic_gsps_pre_finalize() -> pd.DataFrame:
 
 
 def _synthetic_raw_parent_pid_frame() -> pd.DataFrame:
-    """Synthetic raw roster covering all five parent-PID disambiguation cases."""
+    """Synthetic raw roster covering all five parent person-number cases."""
     return pd.DataFrame(
         [
-            # HH 1: head's biological parent (pid 3 == head's fid 3)
+            # HH 1: only the head names pid 3 as a parent
             {"hh": "syn_1", "pid": 1, "rel": 1, "fid": 3, "mid": pd.NA, "mar": "Married"},
             {"hh": "syn_1", "pid": 2, "rel": 2, "fid": pd.NA, "mid": pd.NA, "mar": "Married"},
             {"hh": "syn_1", "pid": 3, "rel": 5, "fid": pd.NA, "mid": pd.NA, "mar": "Widowed"},
-            # HH 2: spouse's biological parent (pid 3 == spouse's mid 3) -> affinal in-law
+            # HH 2: only the spouse names pid 3 as a parent
             {"hh": "syn_2", "pid": 1, "rel": 1, "fid": pd.NA, "mid": pd.NA, "mar": "Married"},
             {"hh": "syn_2", "pid": 2, "rel": 2, "fid": pd.NA, "mid": 3, "mar": "Married"},
             {"hh": "syn_2", "pid": 3, "rel": 5, "fid": pd.NA, "mid": pd.NA, "mar": "Widowed"},
-            # HH 3: both head and spouse point to pid 3 (recording ambiguity)
+            # HH 3: head and spouse both name pid 3
             {"hh": "syn_3", "pid": 1, "rel": 1, "fid": 3, "mid": pd.NA, "mar": "Married"},
             {"hh": "syn_3", "pid": 2, "rel": 2, "fid": 3, "mid": pd.NA, "mar": "Married"},
             {"hh": "syn_3", "pid": 3, "rel": 5, "fid": pd.NA, "mid": pd.NA, "mar": "Widowed"},
-            # HH 4: unmatched parent PID with spouse present
+            # HH 4: nobody names pid 3, spouse present
             {"hh": "syn_4", "pid": 1, "rel": 1, "fid": pd.NA, "mid": pd.NA, "mar": "Married"},
             {"hh": "syn_4", "pid": 2, "rel": 2, "fid": pd.NA, "mid": pd.NA, "mar": "Married"},
             {"hh": "syn_4", "pid": 3, "rel": 5, "fid": pd.NA, "mid": pd.NA, "mar": "Widowed"},
-            # HH 5: unmatched parent PID, no spouse in HH, head is Widowed
+            # HH 5: nobody names pid 2, no spouse, head is Widowed
             {"hh": "syn_5", "pid": 1, "rel": 1, "fid": pd.NA, "mid": pd.NA, "mar": "Widowed"},
             {"hh": "syn_5", "pid": 2, "rel": 5, "fid": pd.NA, "mid": pd.NA, "mar": "Widowed"},
         ]
@@ -197,10 +196,8 @@ def test_gh797_preferred_and_comparable_simulation_options_on_synthetic_gsps():
     assert comp.loc[("option_b2", "Comparable"), "n_parent_or_inlaw_null_affinity"] == 3
 
 
-def test_classify_parent_pid_disambiguation_synthetic_and_non_mutating():
-    raw = _synthetic_raw_parent_pid_frame()
-    before = raw.copy(deep=True)
-    res = audit.classify_parent_pid_disambiguation(
+def _tabulate(raw: pd.DataFrame) -> dict:
+    return audit.tabulate_parent_pid_references(
         raw,
         hh_cols=("hh",),
         pid_col="pid",
@@ -210,17 +207,61 @@ def test_classify_parent_pid_disambiguation_synthetic_and_non_mutating():
         mid_col="mid",
         marital_col="mar",
     )
+
+
+def test_tabulate_parent_pid_references_synthetic_and_non_mutating():
+    raw = _synthetic_raw_parent_pid_frame()
+    before = raw.copy(deep=True)
+    res = _tabulate(raw)
     pd.testing.assert_frame_equal(raw, before)
 
     assert res["n_parent_code_rows"] == 5
-    assert res["head_blood_parent_by_pid"] == 1
-    assert res["spouse_blood_parent_by_pid"] == 1
-    assert res["both_head_and_spouse_parent_pid"] == 1
-    assert res["unmatched_pid_with_spouse_present"] == 1
-    assert res["unmatched_pid_no_spouse_in_hh"] == 1
-    assert res["n_unresolved_by_parent_pid"] == 3
-    assert res["unmatched_no_spouse_head_marital"] == {"Widowed": 1}
-    assert "syn_1" not in str(res)
+    assert res["named_by_head_only"] == 1
+    assert res["named_by_spouse_only"] == 1
+    assert res["named_by_head_and_spouse"] == 1
+    assert res["not_named_spouse_present"] == 1
+    assert res["not_named_no_spouse"] == 1
+    assert res["n_not_named_by_exactly_one"] == 3
+    assert res["not_named_no_spouse_head_marital"] == {"Widowed": 1}
+
+
+def test_a_fractional_person_number_matches_nobody():
+    """``int(3.5)`` is 3, which would match person 3."""
+    raw = _synthetic_raw_parent_pid_frame()
+    raw.loc[0, "fid"] = 3.5  # head of household 1
+    res = _tabulate(raw)
+    assert res["named_by_head_only"] == 0
+    assert res["not_named_spouse_present"] == 2
+
+
+def _parent_counts(df: pd.DataFrame) -> dict[tuple, int]:
+    """Parent-family rows by ``(t, Relationship, Generation, Distance, Affinity)``.
+
+    An unknown value is a key of its own (``None``).  ``(col == x).all()`` on a
+    nullable column skips it, and so passes on a column that is part unknown.
+    """
+    cols = ["Relationship", "Generation", "Distance", "Affinity"]
+    flat = df.reset_index()[["t", *cols]]
+    flat = flat.loc[flat["Relationship"].isin(audit.PARENT_FAMILY_SERVED_LABELS)]
+    out: dict[tuple, int] = {}
+    for row in flat.astype(object).itertuples(index=False):
+        key = tuple(None if pd.isna(x) else x for x in row)
+        out[key] = out.get(key, 0) + 1
+    return out
+
+
+def test_parent_counts_show_an_unknown_affinity_that_all_skips():
+    pre = _synthetic_gsps_pre_finalize()
+    table = ll.Country("GhanaSPS").categorical_mapping["relationship"]
+    df = audit.simulate_relabel_and_expand(pre, table, roster_country="GhanaSPS")
+    want = {(t, "Parent", 1, 0, "consanguineal"): 1 for t in ("2009-10", "2013-14", "2017-18")}
+    assert _parent_counts(df) == want
+
+    parent = df["Relationship"].eq("Parent").fillna(False).to_numpy(dtype=bool)
+    df.iloc[parent.argmax(), df.columns.get_loc("Affinity")] = pd.NA
+    assert (df.loc[parent, "Affinity"] == "consanguineal").all()  # the old check
+    assert _parent_counts(df) != want
+    assert _parent_counts(df)[("2009-10", "Parent", 1, 0, None)] == 1
 
 
 def test_structural_guard_distributive_blindspot_on_repeated_stem_parent_key():
@@ -262,7 +303,11 @@ def test_unimported_ast_isolation_and_zero_build_transform_closure_coupling():
 
 
 def test_deterministic_64_hex_cache_hashes_untouched_by_offline_audit():
-    """Country._table_cache_hash and Wave._input_hash are valid deterministic 64-hex digests."""
+    """Running the simulation leaves the country and wave hashes as they were.
+
+    This does not compare hashes with a tree that lacks the module; the import
+    and closure checks above are what keep it out of a build.
+    """
     before: dict[tuple[str, str], str] = {}
     for cname in ("GhanaLSS", "GhanaSPS"):
         c = ll.Country(cname)
@@ -292,7 +337,7 @@ def test_deterministic_64_hex_cache_hashes_untouched_by_offline_audit():
 
 @pytest.fixture(scope="module")
 def held_ten_wave_audit():
-    return audit.audit_ten_wave_served_and_simulated()
+    return audit.audit_ten_wave_simulated()
 
 
 @pytest.mark.requires_s3
@@ -314,6 +359,12 @@ class TestHeldData:
         assert sum(v for (c, _w), v in confl_map.items() if c == "GhanaLSS") == 2457
         assert sum(v for (c, _w), v in confl_map.items() if c == "GhanaSPS") == 505
         assert sum(confl_map.values()) == 2962
+        # The files' own value labels, not the spec, say code 5 pools the two.
+        assert confl["raw_label"].notna().all()
+        assert [
+            lbl for lbl in confl["raw_label"]
+            if not re.search(r"parent.*parent[\s-]*(?:in[\s-]*)?law", lbl, re.IGNORECASE)
+        ] == []
 
         # GLSS1-4 separate blood-parent and GLSS1-2 separate parent-in-law counts
         blood = raw.loc[raw["parent_role"] == "separate_blood_parent"]
@@ -383,53 +434,53 @@ class TestHeldData:
         assert int(opt.loc[("option_b2", "Comparable"), "n_parent_or_inlaw_null_affinity"]) == 3983
         assert int(opt.loc[("option_b2", "Comparable"), "n_distinct_parent_labels"]) == 1
 
-    def test_parent_pid_disambiguation_proves_affinal_mix_and_unresolved_share(self):
-        pid_df = audit.audit_parent_pid_disambiguation_all_waves()
+    def test_parent_pid_reference_counts_exploratory(self):
+        """Number matches only: they do not establish who is whose parent."""
+        pid_df = audit.audit_parent_pid_references_all_waves()
         by_wave = pid_df.set_index(["country", "wave"])
 
-        # GLSS4 control (separate blood-only code 5): zero spouse blood parents
+        # GLSS4 asks for "Father/mother" alone; no spouse there names a code-5 person.
         assert int(by_wave.loc[("GhanaLSS", "1998-99"), "n_parent_code_rows"]) == 369
-        assert int(by_wave.loc[("GhanaLSS", "1998-99"), "spouse_blood_parent_by_pid"]) == 0
+        assert int(by_wave.loc[("GhanaLSS", "1998-99"), "named_by_spouse_only"]) == 0
 
         # Conflated 6-wave totals (n = 2,962)
         confl = pid_df.loc[pid_df["is_conflated_wave"]]
         assert int(confl["n_parent_code_rows"].sum()) == 2962
-        assert int(confl["head_blood_parent_by_pid"].sum()) == 2338
-        assert int(confl["spouse_blood_parent_by_pid"].sum()) == 116
-        assert int(confl["both_head_and_spouse_parent_pid"].sum()) == 7
-        assert int(confl["unmatched_pid_with_spouse_present"].sum()) == 279
-        assert int(confl["unmatched_pid_no_spouse_in_hh"].sum()) == 222
-        assert int(confl["n_unresolved_by_parent_pid"].sum()) == 508
+        assert int(confl["named_by_head_only"].sum()) == 2338
+        assert int(confl["named_by_spouse_only"].sum()) == 116
+        assert int(confl["named_by_head_and_spouse"].sum()) == 7
+        assert int(confl["not_named_spouse_present"].sum()) == 279
+        assert int(confl["not_named_no_spouse"].sum()) == 222
+        assert int(confl["n_not_named_by_exactly_one"].sum()) == 508
 
-    def test_served_rosters_and_feature_match_current_baseline_kinship(self):
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            gsps_df = ll.Country("GhanaSPS").household_roster()
-            glss_df = ll.Country("GhanaLSS").household_roster()
-            feat_df = ll.Feature("household_roster")(["GhanaLSS", "GhanaSPS"])
+    def test_served_rosters_and_feature_match_the_baseline_simulation(self, held_ten_wave_audit):
+        sim = held_ten_wave_audit["simulation_by_wave"]
+        sim = sim.loc[sim["option"] == "baseline"]
+        n_rows = {"GhanaLSS": 246594, "GhanaSPS": 54251}
+        n_parent_family = {"GhanaLSS": 991 + 30 + 2457, "GhanaSPS": 505}
 
-        assert len(gsps_df) == 54251
-        assert len(glss_df) == 246594
+        served: dict[tuple[str, str], dict[tuple, int]] = {}
+        for country in n_rows:
+            for variant, labels in (("Preferred", None), ("Comparable", {"Relationship": "Comparable"})):
+                df = ll.Country(country).household_roster(labels=labels)
+                assert len(df) == n_rows[country]
+                counts = _parent_counts(df)
+                assert sum(counts.values()) == n_parent_family[country]
+                served[country, variant] = counts
 
-        # Baseline currently serves all 2,962 conflated rows as Parent [1, 0, consanguineal]
-        gsps_parent = gsps_df.loc[gsps_df["Relationship"] == "Parent"]
-        assert len(gsps_parent) == 505
-        assert (gsps_parent["Affinity"] == "consanguineal").all()
+                want = sim.loc[(sim["country"] == country) & (sim["variant"] == variant)]
+                cols = ["t", "Relationship", "Generation", "Distance", "Affinity"]
+                assert counts == {
+                    tuple(None if pd.isna(x) else x for x in key): int(n)
+                    for key, n in zip(
+                        want[cols].astype(object).itertuples(index=False, name=None), want["n"]
+                    )
+                }
 
-        glss_parent = glss_df.loc[glss_df["Relationship"] == "Parent"]
-        assert len(glss_parent) == 991 + 2457
-        assert (glss_parent["Affinity"] == "consanguineal").all()
-        glss_inlaw = glss_df.loc[glss_df["Relationship"] == "Parent-in-law"]
-        assert len(glss_inlaw) == 30
-        assert (glss_inlaw["Affinity"] == "affinal").all()
-
-        # Feature always includes GhanaSPS; when GhanaLSS sample() has full L1 access,
-        # Feature includes both countries (300,845 rows) with all 3,953 Parent rows.
-        feat_countries = set(feat_df.index.get_level_values("country").unique().tolist())
-        assert "GhanaSPS" in feat_countries
-        feat_gsps = feat_df.xs("GhanaSPS", level="country")
-        assert len(feat_gsps) == 54251
-        assert int((feat_gsps["Relationship"] == "Parent").sum()) == 505
-        if "GhanaLSS" in feat_countries:
-            assert len(feat_df) == 246594 + 54251
-            assert int((feat_df["Relationship"] == "Parent").sum()) == 3953
+        # Both countries, or the comparison has not been made.
+        feat_df = ll.Feature("household_roster")(["GhanaLSS", "GhanaSPS"])
+        assert set(feat_df.index.unique("country")) == set(n_rows)
+        for country in n_rows:
+            one = feat_df.xs(country, level="country")
+            assert len(one) == n_rows[country]
+            assert _parent_counts(one) == served[country, "Preferred"]

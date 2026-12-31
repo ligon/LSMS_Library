@@ -2,7 +2,11 @@
 
 Re-checks the two ``unsure`` rows in ``.coder/coverage/absent_verdicts.csv`` for
 ``GhanaLSS`` ``food_security`` (``1987-88`` / GLSS1 and ``1988-89`` / GLSS2)
-using four converging, reproducible checks:
+using four checks.  Together they are evidence for a human reader, not a closing
+verdict: the dictionaries carry variable NAMES only (C1 is partial), three
+sub-modules are missing from the scan, and the 1988-89 PDF is the 1987-88 scan
+republished.  :func:`evaluate_food_security_c4_verdicts` therefore returns
+``unsure`` for both waves on the held files, and names the checks that failed:
 
 1. **78-page CCITT-fax PDF stream & decoded-pixel identity** between
    ``1987-88/Documentation/questionnaire/GHA_1987_GLSS_Questionnaire_EN.pdf``
@@ -10,7 +14,8 @@ using four converging, reproducible checks:
    Uses a pure-Python PDF 1.6 object/ObjStm parser and synthetic single-strip
    TIFF wrapping for Pillow decoding (no ``pypdf``, ``pdfminer``, or
    ``poppler`` dependency).
-2. **Complete 78-page visual scan inventory** (``GLSS12_SCAN_PAGE_INVENTORY``),
+2. **78-page visual scan inventory** (``GLSS12_SCAN_PAGE_INVENTORY``), a
+   hand-made attestation (nothing here reads the page images' text),
    recording every page's form-block id, printed page number, section title,
    and whether any food-security / hunger / meal-skipping item appears, while
    explicitly noting:
@@ -30,8 +35,8 @@ using four converging, reproducible checks:
 3. **Complete ``.DCT`` dictionary sweep** across all 77 ``1987-88`` and all 93
    ``1988-89`` fixed-format ASCII data dictionaries (1,608 and 4,320 variables
    respectively): confirms zero variable labels in either wave, zero new
-   variables added in ``1988-89`` to any of the 71 shared household ``Y*``
-   files, exact 1-to-1 match of the 5 ``1988-89``-only household ``Y*`` files
+   variable names added in ``1988-89`` to any of the 71 shared household ``Y*``
+   files (three of them drop names), exact 1-to-1 match of the 5 ``1988-89``-only household ``Y*`` files
    (``Y00B``, ``Y00C``, ``Y17A``, ``Y17B``, ``Y17C``) to the joint BID, and
    zero food-security / hunger / meal-skipping variables across all 170 files.
 4. **Joint Basic Information Document text audit** of both
@@ -45,8 +50,8 @@ using four converging, reproducible checks:
    food-security module in §2.1.
 
 Strictly read-only: never mutates ``.coder/coverage/``, never writes in-tree
-files, never invokes the ``dvc`` CLI or S3/network directly, and emits no
-microdata household identifiers.
+files and never invokes the ``dvc`` CLI.  Sources are resolved through
+``local_tools._ensure_dvc_pulled``, which may fetch a blob that is not cached.
 """
 from __future__ import annotations
 
@@ -82,6 +87,14 @@ GLSS2_BASICINFO_REL: str = (
 )
 
 EXPECTED_SCAN_PAGE_COUNT: int = 78
+
+#: First 16 hex digits of the SHA-256 over the 78 concatenated per-page pixel
+#: digests of the scan ``GLSS12_SCAN_PAGE_INVENTORY`` describes.  It ties the
+#: inventory to that edition: another scan with 78 pages is not the one read.
+REVIEWED_SCAN_PIXEL_DIGEST: str = "327e4c3897a1b755"
+
+#: ``.DCT`` files each wave ships.  A sweep of fewer has not covered the wave.
+EXPECTED_DCT_FILE_COUNTS: Mapping[str, int] = {GLSS1_WAVE: 77, GLSS2_WAVE: 93}
 
 #: Sub-modules present in the ``.DAT``/``.DCT`` distribution and BID §2.1 that
 #: are absent from the 78-page scanned PDF booklet.
@@ -221,10 +234,19 @@ class ScanPageEntry:
     food_security_item: bool = False
     note: str = ""
 
+    @property
+    def section_codes(self) -> tuple[str, ...]:
+        """BID section codes on the page (``9G-9I`` covers 9G, 9H and 9I)."""
+        if "-" not in self.section:
+            return (self.section,)
+        first, last = self.section.split("-")
+        lo, hi = (BID_HOUSEHOLD_SECTIONS.index(x) for x in (first, last))
+        return BID_HOUSEHOLD_SECTIONS[lo : hi + 1]
 
-#: Complete 78-page visual inventory verified across all 78 decoded CCITT Group-4
-#: page scans of ``GHA_1987_GLSS_Questionnaire_EN.pdf`` (identical pixel-for-pixel
-#: to ``GHA_1988_GLSS_Household_Questionnaire_EN.pdf``).
+
+#: Page inventory of ``GHA_1987_GLSS_Questionnaire_EN.pdf``, written by hand from
+#: its page images (``GHA_1988_GLSS_Household_Questionnaire_EN.pdf`` has the same
+#: 78).  No code reads the pages, so its titles and flags are an attestation.
 GLSS12_SCAN_PAGE_INVENTORY: tuple[ScanPageEntry, ...] = (
     ScanPageEntry(1, "", "", "Cover", "Republic of Ghana Statistical Service / Ghana Living Standards Survey / Household Questionnaire", "landscape", False, 'Blank booklet cover with handwritten "CLUSTER 03 HOUSEHOLD 07"'),
     ScanPageEntry(2, "", "", "Title", "Title page (near-blank): Ghana Living Standards Survey Household Questionnaire", "landscape"),
@@ -481,7 +503,10 @@ def ccitt_to_tiff(
 
 
 def extract_ccitt_page_digests(pdf_bytes: bytes) -> dict[str, Any]:
-    """Extract page-ordered CCITT stream & decoded PIL pixel digests from a PDF."""
+    """Extract page-ordered CCITT stream & decoded PIL pixel digests from a PDF.
+
+    Takes the first CCITT image on each page; overlays, if any, are not compared.
+    """
     objs = parse_pdf_objects(pdf_bytes)
     page_ids = _ordered_page_ids(objs)
     font_count = len(re.findall(rb"/Font\b", pdf_bytes))
@@ -552,7 +577,11 @@ def extract_ccitt_page_digests(pdf_bytes: bytes) -> dict[str, Any]:
             raise ValueError(f"PDF page {pno} has no CCITTFaxDecode image XObject")
         pages.append(entry)
 
+    pixel_digest = hashlib.sha256(
+        "".join(p["pixel_sha256"] for p in pages).encode("ascii")
+    ).hexdigest()
     return {
+        "scan_pixel_digest": pixel_digest[:16],
         "file_bytes": len(pdf_bytes),
         "file_md5": hashlib.md5(pdf_bytes).hexdigest(),
         "page_count": len(pages),
@@ -641,6 +670,8 @@ def compare_questionnaire_pdfs(
     return {
         "glss1_file_bytes": a["file_bytes"],
         "glss2_file_bytes": b["file_bytes"],
+        "glss1_scan_pixel_digest": a["scan_pixel_digest"],
+        "glss2_scan_pixel_digest": b["scan_pixel_digest"],
         "file_bytes_equal": pdf_bytes_1987 == pdf_bytes_1988,
         "glss1_page_count": a["page_count"],
         "glss2_page_count": b["page_count"],
@@ -941,7 +972,8 @@ def audit_basicinfo_pdf(pdf_bytes: bytes) -> dict[str, Any]:
     ]
 
     fs_re = re.compile(
-        r"food\s*secur|hungr|hunger|food\s+adequa|skip\w*\s+meal|ran\s+out\s+of\s+food|"
+        # ``Food Insecurity`` (the GLSS7 module header) and hyphenated line breaks
+        r"food[\s-]*(?:in)?[\s-]*secur|hungr|hunger|food\s+adequa|skip\w*\s+meal|ran\s+out\s+of\s+food|"
         r"enough\s+food|famine|starv",
         re.IGNORECASE,
     )
@@ -1069,7 +1101,9 @@ def audit_dct_corpus(
                     vlabel and FOOD_SECURITY_DCT_PATTERN.search(vlabel)
                 ):
                     key = (fname, vname)
-                    reason = BENIGN_DCT_SUBSTRING_HITS.get(key, "")
+                    # The allow-list was reviewed on name-only dictionaries, so
+                    # a variable that has since gained a label is not exempt.
+                    reason = "" if vlabel else BENIGN_DCT_SUBSTRING_HITS.get(key, "")
                     hit = {
                         "file": fname,
                         "var": vname,
@@ -1083,6 +1117,10 @@ def audit_dct_corpus(
             "n_files": len(parsed),
             "n_vars": total_vars,
             "n_labelled_vars": total_labelled,
+            "files_without_vars": [f for f, i in sorted(parsed.items()) if not i["n_vars"]],
+            "files_with_unparsed_lines": [
+                f for f, i in sorted(parsed.items()) if i["unparsed_lines"]
+            ],
             "substring_hits": all_hits,
             "unclassified_candidates": unclassified,
         }
@@ -1137,77 +1175,118 @@ def audit_held_dct_corpus() -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# C4 verdict synthesis (strictly conservative; never mutates .coder/coverage/)
+# Which checks passed (never mutates .coder/coverage/)
 # ---------------------------------------------------------------------------
+def _wave_checks(
+    wave: str,
+    pdf_audit: Mapping[str, Any],
+    dct_audit: Mapping[str, Any],
+    basicinfo_audit: Mapping[str, Mapping[str, Any]],
+    scan_inventory: tuple[ScanPageEntry, ...],
+) -> dict[str, bool]:
+    """One wave's checks.  A result that is missing from an audit is a failure."""
+    prefix = "glss1" if wave == GLSS1_WAVE else "glss2"
+    sweep = dct_audit.get(wave, {})
+    bid = basicinfo_audit.get(wave, {})
+    not_in_wave = {"0B", "0C", "17A", "17B", "17C"} if wave == GLSS1_WAVE else set()
+    on_scan = {code for page in scan_inventory for code in page.section_codes}
+    omitted_dcts = dct_audit.get("omitted_scan_submodule_dcts", {})
+    return {
+        "scan_inventory_is_pages_1_to_78_in_order": (
+            [p.pdf_page for p in scan_inventory]
+            == list(range(1, EXPECTED_SCAN_PAGE_COUNT + 1))
+        ),
+        "scan_is_the_edition_inventoried": (
+            pdf_audit.get(f"{prefix}_page_count") == EXPECTED_SCAN_PAGE_COUNT
+            and pdf_audit.get(f"{prefix}_scan_pixel_digest") == REVIEWED_SCAN_PIXEL_DIGEST
+        ),
+        "scan_shows_no_food_security_item": (
+            len(scan_inventory) > 0
+            and not any(p.food_security_item for p in scan_inventory)
+        ),
+        "scan_covers_every_section": (
+            set(BID_HOUSEHOLD_SECTIONS) - not_in_wave <= on_scan
+        ),
+        "omitted_submodules_have_expected_dcts": all(
+            set(spec["dct_substantive_vars"])
+            <= set((omitted_dcts.get(spec["dct_file"]) or {}).get(wave) or ())
+            for spec in OMITTED_SCAN_SUBMODULES
+            if wave in spec["waves"]
+        ),
+        "every_dct_swept_and_parsed": (
+            sweep.get("n_files") == EXPECTED_DCT_FILE_COUNTS[wave]
+            and sweep.get("files_without_vars") == []
+            and sweep.get("files_with_unparsed_lines") == []
+        ),
+        "dct_names_show_no_candidate": sweep.get("unclassified_candidates") == [],
+        "dct_variables_are_labelled": (
+            sweep.get("n_vars", 0) > 0
+            and sweep.get("n_labelled_vars") == sweep.get("n_vars")
+        ),
+        "bid_lists_every_section_and_no_food_security": (
+            bid.get("section_2_1_food_security_hits") == []
+            and bid.get("section_2_1_sections_missing") == []
+        ),
+    }
+
+
 def evaluate_food_security_c4_verdicts(
     pdf_audit: Mapping[str, Any],
     dct_audit: Mapping[str, Any],
     basicinfo_audit: Mapping[str, Mapping[str, Any]],
     scan_inventory: tuple[ScanPageEntry, ...] = GLSS12_SCAN_PAGE_INVENTORY,
 ) -> dict[str, Any]:
-    """Evaluate GH #1131 C4 verdicts for ``1987-88`` and ``1988-89``.
+    """Say which GH #1131 checks passed; ``unsure`` unless every one of them did.
 
-    Returns structured recommendations without mutating ``.coder/coverage/``.
+    On the held files both waves are ``unsure``.  ``docs/guide/coverage.md``:
+    "A check you *cannot* run makes the verdict ``unsure``", and there C1 cannot
+    run on dictionaries without labels, and C4 has read a form with sub-modules
+    missing.  Whether names-only C1 plus the BID's module list is enough to close
+    a wave is the maintainer's decision, not this function's.
+
+    ``1988-89`` can never be better than ``unsure`` here: its PDF is the 1987-88
+    scan, so C4 reaches it only through the BID's "repeated".  C2 (the sibling
+    wave) is recorded in ``absent_verdicts.csv`` and is not re-run.
     """
-    n_scan_pages = len(scan_inventory)
-    scan_fs_hits = [p.pdf_page for p in scan_inventory if p.food_security_item]
-    bid_88 = basicinfo_audit[GLSS2_WAVE]
+    args = (pdf_audit, dct_audit, basicinfo_audit, scan_inventory)
+    checks_87 = _wave_checks(GLSS1_WAVE, *args)
+    checks_88 = _wave_checks(GLSS2_WAVE, *args)
+    bid_88 = basicinfo_audit.get(GLSS2_WAVE, {})
+    checks_88 |= {
+        "bid_says_questionnaires_were_repeated": bool(bid_88.get("p3_has_repeated_quote")),
+        "bid_flags_the_1988_only_sections": (
+            bool(bid_88.get("flags_0b_0c_1988_only"))
+            and bool(bid_88.get("flags_17a_17c_1988_only"))
+        ),
+        "only_1988_dcts_match_the_bid": bool(dct_audit.get("only_1988_y_matches_bid_list")),
+        "no_variable_name_added_to_shared_dcts": (
+            dct_audit.get("shared_y_vars_added_in_1988") == {}
+        ),
+        "independent_1988_form_was_read": False,
+    }
 
-    glss1_qualifies_not_asked = (
-        n_scan_pages == EXPECTED_SCAN_PAGE_COUNT
-        and pdf_audit["glss1_page_count"] == EXPECTED_SCAN_PAGE_COUNT
-        and len(scan_fs_hits) == 0
-        and len(dct_audit[GLSS1_WAVE]["unclassified_candidates"]) == 0
-        and len(bid_88["section_2_1_food_security_hits"]) == 0
-        and len(bid_88["section_2_1_sections_missing"]) == 0
-    )
-
-    glss2_joint_chain_clean = (
-        glss1_qualifies_not_asked
-        and bool(pdf_audit["all_pages_stream_and_pixel_identical"])
-        and bool(bid_88["p3_has_repeated_quote"])
-        and bool(bid_88["flags_0b_0c_1988_only"])
-        and bool(bid_88["flags_17a_17c_1988_only"])
-        and bool(dct_audit["only_1988_y_matches_bid_list"])
-        and len(dct_audit["shared_y_vars_added_in_1988"]) == 0
-        and len(dct_audit[GLSS2_WAVE]["unclassified_candidates"]) == 0
-    )
+    def _report(wave: str, checks: Mapping[str, bool]) -> dict[str, Any]:
+        failed = [name for name, ok in checks.items() if not ok]
+        return {
+            "checks": dict(checks),
+            "failed_checks": failed,
+            "recommended_verdict": "unsure" if failed else "not-asked",
+            "omitted_scan_submodules": [
+                spec["section"] for spec in OMITTED_SCAN_SUBMODULES if wave in spec["waves"]
+            ],
+        }
 
     return {
-        "1987-88": {
-            "qualifies_for_not_asked": glss1_qualifies_not_asked,
-            "recommended_verdict": "not-asked" if glss1_qualifies_not_asked else "unsure",
-            "checks_run": "C1-names-only;C2;C4",
-            "scan_pages_reviewed": n_scan_pages,
-            "scan_food_security_hits": scan_fs_hits,
-            "omitted_scan_submodules": ["14B", "16B"],
+        GLSS1_WAVE: {
+            **_report(GLSS1_WAVE, checks_87),
             "nearest_non_fies_item": "Section 9D4 Q55 (PDF p. 50, Y09D4C.DCT: crop storage for home consumption)",
         },
-        "1988-89": {
-            "independent_blank_form_shipped": False,
+        GLSS2_WAVE: {
+            **_report(GLSS2_WAVE, checks_88),
             "shipped_pdf_is_republished_78_page_scan": bool(
-                pdf_audit["all_pages_stream_and_pixel_identical"]
+                pdf_audit.get("all_pages_stream_and_pixel_identical")
             ),
-            "joint_bid_and_dct_chain_clean": glss2_joint_chain_clean,
-            "human_c4_judgment_required": True,
-            "option_a_joint_bid_chain": {
-                "verdict": "not-asked" if glss2_joint_chain_clean else "unsure",
-                "checks_run": "C1-names-only;C2;C4-via-joint-BID",
-                "precedent": "Matches GH #781 GhanaLSS food_prices 1988-89 (correctly-empty) evidentiary chain.",
-            },
-            "option_b_strict_per_wave_form": {
-                "verdict": "unsure",
-                "checks_run": "C1-names-only;C2;C4-republished-scan",
-                "rationale": (
-                    "Keep unsure if the joint BID's 'repeated' statement, composite scan "
-                    "(with 0B/0C and pen-annotated GLSY2.Y17A/17C), and zero-diff 71 shared "
-                    "Y* .DCT schemas are not judged sufficient C4 without an independent "
-                    "un-republished GLSS2 blank household form."
-                ),
-            },
-            "omitted_scan_submodules": ["14B", "16B", "17B"],
         },
-        "mutate_coverage_csv": False,
     }
 
 

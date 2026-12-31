@@ -15,20 +15,33 @@ Investigates the two conflicting unit-code lists printed in the GLSS4
   Beer Bottle 16, Box 17`` — reassigning codes ``10``, ``11``, and ``17`` and
   omitting ``0`` and ``18..25``.
 
-Neither printed Section 8H list includes ``0`` (``None``) or ``25`` (``All``),
-yet the GLSS4 Data User's Guide (``GHA_1998_GLSS_Data_User_Guide_EN.pdf``,
-PDF pp. 147–148, ``FILE SEC8H.SSD``, ``S8HQ9``), Sections 8C1/8C2/8D (printed
-pp. 8.5–8.8), and GLSS3 (``1991-92/Documentation/pdf/G3QPartB.pdf``, printed
-pp. 8.11–8.12) all define the unified ``00..25`` list (``10=Tree``,
-``11=Stick``, ``17=Bunch``, ``21=Box``, ``25=All``), and the GLSS4
-Interviewer's Instruction Manual (printed p. 48 / PDF p. 49) explicitly directs
-enumerators to use ``ALL`` for single-counted items.
+Neither printed Section 8H list includes ``0`` (``None``) or ``25`` (``All``).
+Four other documents give ``10=Tree``, ``11=Stick``, ``17=Bunch`` and
+``21=Box``, as p. 8.15 does: the GLSS4 Data User's Guide
+(``GHA_1998_GLSS_Data_User_Guide_EN.pdf``, PDF pp. 147–148, ``FILE SEC8H.SSD``,
+``S8HQ9``), codes ``0..25``; Sections 8C1/8C2/8D (printed pp. 8.5–8.8) and GLSS3
+Section 8H (``1991-92/Documentation/pdf/G3QPartB.pdf``, printed pp. 8.11–8.12),
+codes ``1..25`` with ``25=All``; and Section 8G (printed p. 8.10), codes
+``1..23`` with its own tail, ``23=All``.  The GLSS4 Interviewer's Instruction
+Manual (printed p. 48 / PDF p. 49) directs enumerators to use ``ALL`` for
+single-counted items.
 
-This module is strictly read-only and is intentionally NOT imported by any
-``lsms_library`` production module, ``_BUILD_TRANSFORMS`` transform, or
-country/wave builder, so adding or editing it moves zero cache hashes and
-alters zero served values.  No household identifiers (``i``, ``clust``, ``nh``)
-are emitted.
+What the numbers here are:
+
+* Counts by code, page and item are of **raw** ``SEC8H.DTA`` records and of
+  positive visit quantities in them.  The builder
+  (``1998-99/_/food_acquired.py``) then drops rows without a unit, merges items
+  that share a label, and renames; only ``rows_moved`` in a scenario counts
+  served ``food_acquired`` rows.
+* Kilogram, ``kgvalue``/``kgprice`` and nutrition figures in the scenarios are
+  **proxies** (see :func:`simulate_counterfactual_scenarios`), not what
+  ``food_quantities``, ``food_prices`` or ``nutrition`` would serve.  Only the
+  ``unitvalue`` and ``unitprice`` row counts come from the library's transform.
+* A remap that moves no rows shows the two readings cannot be told apart in
+  this file.  It does not show which list an enumerator had in hand.
+
+This module is read-only and is NOT imported by any ``lsms_library`` production
+module, ``_BUILD_TRANSFORMS`` transform, or country/wave builder.
 
 Ledger: ``.coder/ledger/1048-ghanalss-1998-8h-units.md``.
 """
@@ -49,8 +62,9 @@ from .paths import countries_root
 
 COUNTRY: str = "GhanaLSS"
 WAVE: str = "1998-99"
-CROP_PAGE_MAX_CODE: int = 48
-ANIMAL_DRINK_PAGE_MIN_CODE: int = 60
+#: ``homagrcd`` item codes printed on pp. 8.11–8.14 and on pp. 8.16–8.17.
+CROP_PAGE_CODES: frozenset[int] = frozenset(range(1, 49))
+ANIMAL_DRINK_PAGE_CODES: frozenset[int] = frozenset({*range(60, 72), 90, 91})
 
 #: Codes whose printed meaning directly conflicts between GLSS4 p. 8.15 and p. 8.17.
 CONFLICTING_CODES: tuple[int, ...] = (10, 11, 17)
@@ -229,6 +243,15 @@ DEFAULT_COUNTERFACTUAL_SCENARIOS: tuple[tuple[str, dict[str, str], frozenset[str
 )
 
 
+def _page_group(item_code: float) -> str:
+    """The pages an item code is printed on; ``not_printed`` if on neither set."""
+    if item_code in CROP_PAGE_CODES:
+        return "p8.11-8.15"
+    if item_code in ANIMAL_DRINK_PAGE_CODES:
+        return "p8.16-8.17"
+    return "not_printed"
+
+
 def _norm_unit_text(text: str | None) -> str:
     """Normalize a unit label for documentary-equivalence comparison."""
     if not text:
@@ -397,7 +420,9 @@ def parse_stata_105_header(raw_bytes: bytes) -> dict[str, Any]:
 
     row_width = sum(_type_size(t) for t in typlist)
     pos += nobs * row_width
-    tail_bytes = max(0, len(raw_bytes) - pos)
+    tail_bytes = len(raw_bytes) - pos
+    if tail_bytes < 0:
+        raise ValueError(f"Stata buffer ends {-tail_bytes} bytes before its last observation")
     return {
         "ds_format": int(ds_format),
         "byteorder": bo,
@@ -429,7 +454,9 @@ def extract_dta_unit_labels_via_get_dataframe(
     """Recover embedded Stata value labels using ``get_dataframe`` only.
 
     A numeric code carries an embedded value label iff its
-    ``convert_categoricals=True`` string differs from its numeric code.
+    ``convert_categoricals=True`` string differs from its numeric code.  A label
+    that itself reads as a number is ignored; the binary header check
+    (:func:`inspect_stata_value_labels`) does not have that gap.
     """
     target = str(countries_root() / rel_path)
     raw = local_tools.get_dataframe(target, convert_categoricals=False)
@@ -468,7 +495,7 @@ def build_code_list_crosswalk(
     (c) GLSS4 Data User's Guide ``FILE SEC8H.SSD`` (``S8HQ9``),
     (d) embedded Stata ``SEC8H.DTA`` value labels,
     (e) GLSS3 (``1991-92``) ``units`` org table,
-    (f) GLSS4 (``1998-99``) ``s8hq9`` org table and currently served canonical ``u``
+    (f) GLSS4 (``1998-99``) ``s8hq9`` org table and the canonical ``u`` it maps to
         after ``GhanaLSS/_/unit_labels.org`` (plus global ``u.org``), and
     (g) GLSS5 (``2005-06``) embedded ``sec8h.dta`` value labels at the same numeric code.
     """
@@ -576,11 +603,7 @@ def _prepare_sec8h(raw_sec8h: pd.DataFrame) -> pd.DataFrame:
     work["tot_qty"] = np.where(pos, vmat, 0.0).sum(axis=1)
     work["tot_val"] = np.where(work["price"].notna(), work["tot_qty"] * work["price"], 0.0)
     work["is_consumer_pos"] = (work["s8hq1"] == 1) & (work["pos_visits"] > 0)
-    work["page_group"] = np.where(
-        work["homagrcd"] <= CROP_PAGE_MAX_CODE,
-        "p8.11-8.15",
-        "p8.16-8.17",
-    )
+    work["page_group"] = work["homagrcd"].map(_page_group)
     return work
 
 
@@ -589,9 +612,11 @@ def summarize_sec8h_by_page_and_unit(
     *,
     glss4_org_units: Mapping[int, str] | None = None,
 ) -> pd.DataFrame:
-    """Cross-tabulate raw and served-equivalent Section 8H counts by (s8hq9, page_group).
+    """Cross-tabulate raw Section 8H counts by (s8hq9, page_group).
 
-    Household identifiers are never included.
+    ``positive_visits_*`` counts positive visit quantities of consuming
+    households in the raw file, before the builder's reductions.  They are not
+    served row counts.
     """
     work = _prepare_sec8h(raw_sec8h)
     u_map = dict(glss4_org_units) if glss4_org_units is not None else GLSS4_DUG_8H_UNITS
@@ -620,9 +645,9 @@ def summarize_sec8h_by_page_and_unit(
             "consumer_recs_total": int(len(c_sub)),
             "consumer_recs_p811_815": int(cp15.sum()),
             "consumer_recs_p816_817": int(cp17.sum()),
-            "visit_rows_total": int(c_sub["pos_visits"].sum()),
-            "visit_rows_p811_815": int(c_sub.loc[cp15, "pos_visits"].sum()),
-            "visit_rows_p816_817": int(c_sub.loc[cp17, "pos_visits"].sum()),
+            "positive_visits_total": int(c_sub["pos_visits"].sum()),
+            "positive_visits_p811_815": int(c_sub.loc[cp15, "pos_visits"].sum()),
+            "positive_visits_p816_817": int(c_sub.loc[cp17, "pos_visits"].sum()),
         })
     out = pd.DataFrame(rows)
     out["unit_code"] = pd.array(out["unit_code"], dtype="Int64")
@@ -641,7 +666,9 @@ def discriminate_unit_value_candidate(
 
     Discriminates whether a target unit prices like a single item (ratio ~1x to
     count peers), a crate (~30x a single item, band [15x, 45x]), or a multi-unit
-    bundle/bunch relative to finger/single peers.
+    bundle/bunch relative to finger/single peers.  The bands are rules of thumb;
+    a ratio between two of them is ``indeterminate``.  The peer is the first of
+    ``single_unit_keys`` with a price, and ``All`` or ``Log`` need not be one item.
     """
     if not np.isfinite(target_median_price) or target_median_price <= 0.0:
         return {
@@ -675,8 +702,10 @@ def discriminate_unit_value_candidate(
         regime = "crate_or_bunch_scale"
     elif ratio > crate_multiplier_band[1]:
         regime = "bulk_container_scale"
-    else:
+    elif ratio < single_multiplier_band[0]:
         regime = "sub_unit_scale"
+    else:
+        regime = "indeterminate"
 
     return {
         "count_peer_unit": chosen_peer,
@@ -695,9 +724,10 @@ def audit_conflicting_codes_unit_values(
 ) -> pd.DataFrame:
     """Per-(unit_code, item) record counts, quantities, farmgate values, and peer price ratios.
 
-    Includes both positive-visit consumer records (matching served ``food_acquired``)
-    and raw records with zero positive visits (e.g. the lone raw code-10 record
-    and the 2 zero-visit code-17 Chicken records) so zero-served anomalies are visible.
+    Raw-file figures: includes records with no positive visit (e.g. the lone
+    code-10 record and the 2 code-17 Chicken records).  ``positive_visits`` is not
+    a served row count.  ``median_price`` falls back to all records where no
+    consuming household has a price; ``n_priced_consumer`` is 0 there.
     """
     work = _prepare_sec8h(raw_sec8h)
     imap = dict(item_labels) if item_labels is not None else {}
@@ -764,12 +794,12 @@ def audit_conflicting_codes_unit_values(
                 "current_org_label": cur_u,
                 "p815_label": GLSS4_P815_UNITS.get(code, ""),
                 "p817_label": GLSS4_P817_UNITS.get(code, ""),
-                "page_group": "p8.11-8.15" if ic_int <= CROP_PAGE_MAX_CODE else "p8.16-8.17",
+                "page_group": _page_group(ic_int),
                 "item_code": ic_int,
                 "item_name": imap.get(ic_int, str(ic_int)),
                 "raw_records": int(len(grp_all)),
                 "consumer_records": int(len(grp_c)),
-                "served_visit_rows": int(grp_c["pos_visits"].sum()),
+                "positive_visits": int(grp_c["pos_visits"].sum()),
                 "total_quantity": float(grp_c["tot_qty"].sum()),
                 "total_farmgate_value": float(grp_c["tot_val"].sum()),
                 "n_priced_consumer": int(len(priced_c)),
@@ -788,7 +818,7 @@ def audit_conflicting_codes_unit_values(
     cols = [
         "unit_code", "current_org_label", "p815_label", "p817_label",
         "page_group", "item_code", "item_name", "raw_records",
-        "consumer_records", "served_visit_rows", "total_quantity",
+        "consumer_records", "positive_visits", "total_quantity",
         "total_farmgate_value", "n_priced_consumer", "median_price",
         "p25_price", "p75_price", "count_peer_unit", "count_peer_median",
         "ratio_to_count_peer", "ratio_to_fingers", "ratio_to_beer_bottle",
@@ -798,7 +828,7 @@ def audit_conflicting_codes_unit_values(
         return pd.DataFrame(columns=cols)
     out = pd.DataFrame(rows, columns=cols)
     return out.sort_values(
-        ["unit_code", "page_group", "served_visit_rows", "raw_records"],
+        ["unit_code", "page_group", "positive_visits", "raw_records"],
         ascending=[True, True, False, False],
     ).reset_index(drop=True)
 
@@ -824,13 +854,14 @@ def apply_1998_unit_remap(
     exp_col = pd.to_numeric(food_acquired["Expenditure"], errors="coerce")
     exp_before = float(exp_col.loc[t_mask.to_numpy()].sum())
     rows_wave_before = int(t_mask.sum())
+    dup_before = int(food_acquired.index.duplicated(keep=False).sum())
 
     if not unit_remap:
         out = food_acquired.copy()
         out.attrs = dict(food_acquired.attrs)
         return out, {
             "rows_moved": 0,
-            "duplicate_index_rows": 0,
+            "duplicate_index_rows": dup_before,
             "rows_total_before": int(len(food_acquired)),
             "rows_total_after": int(len(out)),
             "rows_wave_before": rows_wave_before,
@@ -931,7 +962,19 @@ def _derive_metrics_from_kgf(
     include_nutrition: bool,
     nutrition_tables: tuple[pd.DataFrame, pd.DataFrame, Mapping[str, str], frozenset[str]] | None,
 ) -> dict[str, Any]:
-    """Compute quantities, price row counts, and optional nutrition from one ``kgf`` pass."""
+    """Proxy kilograms, price group counts and nutrition from one ``kgf`` pass.
+
+    Kilograms are ``Quantity * kg_per_unit`` where positive, summed; the
+    library's survey-kg precedence, native-unit carry, dropped-price rules and
+    metadata are not reproduced.  ``kgvalue``/``kgprice`` count groups with a
+    positive value.  ``unitvalue``/``unitprice`` call the real transform, on a
+    frame without its ``Value`` rows.
+
+    The nutrition figures fit the kg factors before removing non-physical units;
+    ``GhanaLSS/_/nutrition.py`` removes them first.  ``nut_*`` also ignores
+    ``no_kg_factor.yml``, as that builder did before GH #1072; ``nut_nk_*``
+    applies it, as the builder does now.
+    """
     qty = pd.to_numeric(fa_s["Quantity"], errors="coerce").to_numpy(dtype=float)
     exp = pd.to_numeric(fa_s["Expenditure"], errors="coerce").to_numpy(dtype=float)
     prc = (
@@ -1087,11 +1130,18 @@ def simulate_counterfactual_scenarios(
 ) -> dict[str, Any]:
     """Run in-memory counterfactual scenarios across all waves without mutating inputs.
 
-    Calls ``transformations.food_kg_factors`` once per distinct scenario (skipping
-    redundant calls when ``rows_moved == 0``) and derives ``food_quantities``,
-    ``food_prices`` row counts, and optional ``nutrition`` totals from that single
-    pass so held-data runs complete quickly while staying exact.
+    Calls ``transformations.food_kg_factors`` once per scenario that moves a row and derives the
+    proxies of :func:`_derive_metrics_from_kgf` from it.  They size a remap; they
+    are not served values, and have not been reconciled with them.  Kilograms are
+    summed over units and sources, so an item's change is not the change of one
+    code's rows.
+
+    The first scenario is the baseline and must remap nothing.  A later scenario
+    that moves no rows repeats the baseline's figures: its zero deltas are by
+    construction.
     """
+    if not scenarios or scenarios[0][1]:
+        raise ValueError("the first scenario must be a baseline with an empty remap")
     u_all = food_acquired.index.get_level_values("u").astype(str)
     is_val = u_all.str.strip().str.lower() == "value"
     n_val = int(is_val.sum())
@@ -1101,6 +1151,14 @@ def simulate_counterfactual_scenarios(
         else food_acquired.copy()
     )
     work_base.attrs = dict(food_acquired.attrs)
+    # ``Value`` rows are set aside before the remap; add them back to its accounts.
+    in_wave = food_acquired.index.get_level_values("t").astype(str) == WAVE
+    aside = in_wave & is_val & skip_value_rows_for_kg
+    n_aside_all = n_val if skip_value_rows_for_kg else 0
+    n_aside_wave = int(aside.sum())
+    exp_aside_wave = float(
+        pd.to_numeric(food_acquired["Expenditure"], errors="coerce").loc[aside].sum()
+    )
 
     if include_nutrition and nutrition_tables is None:
         nutrition_tables = _load_ghanalss_nutrition_tables()
@@ -1108,24 +1166,16 @@ def simulate_counterfactual_scenarios(
     summary_rows: list[dict[str, Any]] = []
     wave_kg_rows: list[dict[str, Any]] = []
     item_wave_kg: dict[str, pd.Series] = {}
-    factor_tables: dict[str, pd.DataFrame] = {}
     scenario_details: dict[str, dict[str, Any]] = {}
 
     base_detail: dict[str, Any] | None = None
 
     for scen_name, u_remap, only_items in scenarios:
         fa_s, remap_meta = apply_1998_unit_remap(work_base, u_remap, only_items=only_items)
-        if skip_value_rows_for_kg and n_val > 0:
-            t_all = food_acquired.index.get_level_values("t").astype(str) == WAVE
-            remap_meta["rows_total_before"] = int(len(food_acquired))
-            remap_meta["rows_total_after"] = int(len(food_acquired))
-            remap_meta["rows_wave_before"] = int(t_all.sum())
-            remap_meta["rows_wave_after"] = int(t_all.sum())
-            exp_full = float(
-                pd.to_numeric(food_acquired["Expenditure"], errors="coerce").loc[t_all].sum()
-            )
-            remap_meta["exp_wave_before"] = exp_full
-            remap_meta["exp_wave_after"] = exp_full
+        for when in ("before", "after"):
+            remap_meta[f"rows_total_{when}"] += n_aside_all
+            remap_meta[f"rows_wave_{when}"] += n_aside_wave
+            remap_meta[f"exp_wave_{when}"] += exp_aside_wave
 
         if base_detail is not None and remap_meta["rows_moved"] == 0:
             detail = dict(base_detail)
@@ -1133,11 +1183,12 @@ def simulate_counterfactual_scenarios(
             detail["remap"] = remap_meta
             scenario_details[scen_name] = detail
             item_wave_kg[scen_name] = item_wave_kg[base_detail["scenario"]]
-            factor_tables[scen_name] = factor_tables[base_detail["scenario"]]
             row = dict(summary_rows[0])
             row["scenario"] = scen_name
             row["rows_moved"] = 0
-            row["duplicate_index_rows"] = 0
+            row["duplicate_index_rows"] = remap_meta["duplicate_index_rows"]
+            row["rows_wave_after"] = remap_meta["rows_wave_after"]
+            row["exp_wave_delta"] = remap_meta["exp_wave_after"] - remap_meta["exp_wave_before"]
             summary_rows.append(row)
             for w, v in sorted(detail["wave_kg"].items()):
                 wave_kg_rows.append({
@@ -1167,18 +1218,6 @@ def simulate_counterfactual_scenarios(
         total_kg = derived["total_kg"]
         wave_kg = derived["wave_kg"]
         item_wave_kg[scen_name] = derived["tj_kg"]
-
-        kf_summary = (
-            kgf_nk[["kg_per_unit", "KgFactorSource"]]
-            .groupby(level=["j", "u"])
-            .agg(
-                n_rows=("kg_per_unit", "size"),
-                kg_per_unit=("kg_per_unit", "first"),
-                KgFactorSource=("KgFactorSource", "first"),
-            )
-            .reset_index()
-        )
-        factor_tables[scen_name] = kf_summary
 
         nut_info = derived["nutrition"]
         detail = {
@@ -1229,6 +1268,11 @@ def simulate_counterfactual_scenarios(
                 if (nut_info and b_nut)
                 else np.nan
             ),
+            "nut_nk_delta_kcal": (
+                nut_info["nut_nk_total_kcal"] - b_nut["nut_nk_total_kcal"]
+                if (nut_info and b_nut)
+                else np.nan
+            ),
         })
         all_waves = sorted(set(base_detail["wave_kg"]) | set(wave_kg))
         for w in all_waves:
@@ -1245,7 +1289,6 @@ def simulate_counterfactual_scenarios(
         "summary": pd.DataFrame(summary_rows),
         "wave_kg": pd.DataFrame(wave_kg_rows),
         "item_wave_kg": item_wave_kg,
-        "factor_tables": factor_tables,
         "details": scenario_details,
     }
 
@@ -1262,7 +1305,7 @@ def run_ghanalss_1998_8h_audit(
 
     Returns crosswalk, Stata binary header verification, Section 8H page-by-unit
     counts, per-(code, item) unit-value discrimination, and optional cross-wave
-    counterfactual simulation results.  Never writes to disk or emits household IDs.
+    scenario proxies.
     """
     import lsms_library as ll
 
