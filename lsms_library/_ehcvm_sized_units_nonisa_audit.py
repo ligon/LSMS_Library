@@ -4,14 +4,16 @@ Covers the remaining non-ISA EHCVM residuals and generic unit-parser questions
 without mutating any served table, config file, or cache hash:
 
 1. **GH #1451 — Metric units carrying a recorded non-size-free size**:
-   - ``Benin`` ``2018-19`` ``Litre / Quart`` (``8`` rows, all ``Jus de fruits``):
-     reconciles household Section 7B unit values against same-wave bare
-     ``Litre`` purchases, ``ehcvm_nsu_nat_ben2021.dta`` oil weights, and
-     ``ehcvm_conso_ben2018.dta``, and simulates ``0.25 L`` vs ``1.0 L`` vs
-     unseeded price-ratio routing.
-   - ``Senegal`` ``2018-19`` ``Kg / Moyen`` (``1`` row, ``Poisson frais thiof``):
-     compares against same-wave bare ``Kg`` and ``Morceau (Moyen)`` purchases
-     and ``ehcvm_nsu_sen2021_nat.dta``.
+   - ``Benin`` ``2018-19`` ``Litre / Quart`` (``8`` rows, all ``Jus de fruits``)
+     and ``Senegal`` ``2018-19`` ``Kg / Moyen`` (``1`` row, ``Poisson frais
+     thiof``): last-purchase unit values beside those of the same product in the
+     bare unit, and what the kg ladder would do with a sized label.  These are
+     unit values of different purchases, so they do not measure what the sized
+     unit weighs, and the oil weights in ``ehcvm_nsu_nat_ben2021.dta`` are another
+     product.  The annual file ``ehcvm_conso_ben2018.dta`` is NOT used: product
+     133 is one of the codes whose labels do not match across the two files, and
+     ``Benin/_/CONTENTS.org`` says of the 102 that do, "Only compare those
+     products."
    - Full consumption and last-purchase metric+size scan across ``Benin``,
      ``Senegal``, and ``Togo`` (all six held waves).
 
@@ -21,16 +23,20 @@ without mutating any served table, config file, or cache hash:
      served ``food_acquired``, and pooled ``food_kg_factors``.
    - **(b) Togo code ``98``**: ``2018`` ``s07bq03c == 98`` (``208`` source rows /
      ``210`` served rows across ``8`` units and ``26`` items), ``2021-22``
-     ``s07b``, and ``ehcvm_nsu_tgo2021.dta`` (whose ``tailleID`` value-label
-     dictionary explicitly defines ``98: 'Autre taille 1'``, ``99: 'Autre
-     taille 2'``), plus relabel vs fold-to-bare counterfactuals.
+     ``s07b``, and ``ehcvm_nsu_tgo2021.dta`` (whose ``tailleID`` value labels name ``98``
+     ``'Autre taille 1'``, as ``Togo/_/CONTENTS.org`` already records; the later
+     table does not say what the 2018 instrument meant), plus a relabel and a
+     fold-to-bare simulation.
    - **(c) Bare-to-sized ``u_kg`` lookup**: audits merged
      ``Country(c)._unit_kg_factors()`` across all five non-ISA EHCVM countries
      (``Benin``, ``CotedIvoire``, ``Guinea-Bissau``, ``Senegal``, ``Togo``)
-     against served ``food_acquired`` ``u`` labels.
-   - **(d) Code-prefixed metric labels** (``'100. Kg' -> 100.0``): disambiguation
-     rule plus corpus-wide scan across all 40 countries' ``u`` tables, raw Stata
-     Section 7B labels, L2 ``var/food_acquired.parquet`` files, and served ``u``.
+     and, for the countries whose ``food_acquired`` the caller supplies, served
+     ``u`` labels.  A country not supplied is unchecked, not zero.
+   - **(d) Code-prefixed metric labels** (``'100. Kg' -> 100.0``): where stripping
+     a leading ``<int>. `` changes what the parser returns, over the countries'
+     ``u`` tables, six raw Section 7B files, three served countries and whatever
+     ``var/food_acquired.parquet`` is on disk.  A change is a sensitivity, not
+     proof that a label was misread or that the rule is safe elsewhere.
 
 Zero build/cache coupling: this module MUST NOT be imported by ``country.py``,
 ``ehcvm.py``, ``transformations.py``, ``build_transforms.py``, or any country /
@@ -180,10 +186,10 @@ def parse_explicit_metric_disambiguated(
     return T._parse_explicit_metric(cleaned, volume_as_mass=volume_as_mass)
 
 
-def is_code_prefixed_metric_misread(
+def prefix_stripping_changes_parse(
     label: object, *, volume_as_mass: bool = True,
 ) -> bool:
-    """True iff ``_parse_explicit_metric`` reads a Stata code prefix as a size."""
+    """True iff removing a leading code prefix changes ``_parse_explicit_metric``."""
     if not isinstance(label, str) or not CODE_PREFIX_RE.match(label):
         return False
     return (
@@ -199,7 +205,9 @@ def resolve_sized_metric_factor(
     route_fractional_sizes: bool = True,
     bare_fallback_for_qualitative: bool = True,
 ) -> tuple[float | None, str]:
-    """Simulate GH #1451 factor routing for a metric base carrying a size suffix.
+    """One POSSIBLE GH #1451 routing for a metric base carrying a size suffix.
+
+    The fractions are the words' ordinary meaning, not a measured weight.
 
     Returns ``(kg_per_unit, route_tag)`` where ``route_tag`` is one of:
     ``'exact_metric'``, ``'fractional_metric'``, ``'qualitative_bare_fallback'``,
@@ -260,8 +268,11 @@ def audit_bare_to_sized_ukg(
     lower-cased key in ``unit_kg``:
 
     * ``match_kind == 'exact_bare_hit'``: ``u.lower() in unit_kg``;
-    * ``match_kind == 'sized_miss'``: ``u`` has form ``<base> (<Size>)`` with
-      ``base.lower() in unit_kg`` and ``u.lower() not in unit_kg``.
+    * ``match_kind == 'exact_sized_hit'``: the same, where ``u`` is itself sized;
+    * ``match_kind == 'sized_miss'``: ``u`` is ``<base> (<Size>)`` by
+      ``transformations._unit_size_base`` (so a count, a stated weight or a gloss
+      in parentheses is not a size), ``base.lower() in unit_kg`` and
+      ``u.lower() not in unit_kg``.
     """
     ukg_low = {str(k).strip().lower(): float(v) for k, v in (unit_kg or {}).items()}
     ser = pd.Series(list(u_values), dtype=object)
@@ -269,24 +280,24 @@ def audit_bare_to_sized_ukg(
     rows: list[dict[str, Any]] = []
     for u_str, cnt in counts.items():
         u_low = u_str.strip().lower()
+        base = T._unit_size_base(u_str.strip())
         if u_low in ukg_low:
             rows.append({
                 "u": u_str,
                 "base_key": u_low,
                 "size_suffix": "",
                 "declared_kg": ukg_low[u_low],
-                "match_kind": "exact_bare_hit",
+                "match_kind": "exact_bare_hit" if base is None else "exact_sized_hit",
                 "rows": int(cnt),
             })
             continue
-        m = TRAILING_SIZE_RE.match(u_str.strip())
-        if m:
-            base_low = m.group(1).strip().lower()
+        if base is not None:
+            base_low = base.strip().lower()
             if base_low in ukg_low:
                 rows.append({
                     "u": u_str,
                     "base_key": base_low,
-                    "size_suffix": m.group(2).strip(),
+                    "size_suffix": u_str.strip()[len(base):].strip(" ()"),
                     "declared_kg": ukg_low[base_low],
                     "match_kind": "sized_miss",
                     "rows": int(cnt),
@@ -324,7 +335,13 @@ def simulate_food_kg_counterfactual(
     """Compare baseline vs candidate ``food_kg_factors`` in memory without mutation.
 
     Uses positional ``.to_numpy()`` alignment so relabelling index level ``u``
-    never misaligns rows during kg-total or factor-change accounting.
+    never misaligns rows during kg-total or factor-change accounting.  Raises if
+    a factor frame is not on the input's own index in the input's own order.
+
+    A kilogram total covers the rows that have a factor and is NaN when none
+    does; read it with ``target_factored_*``, because a relabelling can change
+    WHICH rows are covered.  Rows that a relabelling makes duplicates are not
+    collapsed here, as ``Country`` would.
     """
     base_ukg = dict(unit_kg or {})
     if baseline_factors is None:
@@ -345,6 +362,10 @@ def simulate_food_kg_counterfactual(
     cand_kf = T.food_kg_factors(
         cand_fa, volume_as_mass=volume_as_mass, unit_kg=cand_ukg,
     )
+
+    for kf, on in ((base_kf, food_acquired), (cand_kf, cand_fa)):
+        if not kf.index.equals(on.index):
+            raise ValueError("food_kg_factors is not aligned with its input")
 
     n = len(food_acquired)
     if target_mask is None:
@@ -367,10 +388,12 @@ def simulate_food_kg_counterfactual(
         atol=0.0,
     )
 
-    old_kg_all = float(np.nansum(qty * old_kpu))
-    new_kg_all = float(np.nansum(qty * new_kpu))
-    old_kg_target = float(np.nansum(qty[tmask] * old_kpu[tmask]))
-    new_kg_target = float(np.nansum(qty[tmask] * new_kpu[tmask]))
+    def _total(mask: np.ndarray, kpu: np.ndarray) -> float:
+        return float(pd.Series((qty * kpu)[mask]).sum(min_count=1))
+
+    every = np.ones(n, dtype=bool)
+    old_kg_all, new_kg_all = _total(every, old_kpu), _total(every, new_kpu)
+    old_kg_target, new_kg_target = _total(tmask, old_kpu), _total(tmask, new_kpu)
 
     summary = {
         "total_rows": int(n),
@@ -553,11 +576,12 @@ def audit_nonisa_metric_with_size(
 
     Includes:
     * per-wave consumption & last-purchase metric+size scan;
-    * Benin ``2018-19`` ``Litre / Quart`` (``8`` rows on ``Jus de fruits``)
-      price-ratio adjudication vs same-wave bare ``Litre``, ``ehcvm_nsu_nat_ben2021``,
-      ``ehcvm_conso_ben2018``, and in-memory ``food_kg_factors`` counterfactuals;
-    * Senegal ``2018-19`` ``Kg / Moyen`` (``1`` row on ``Poisson frais thiof``)
-      price-ratio adjudication vs bare ``Kg`` and ``Morceau (Moyen)``.
+    * Benin ``2018-19`` ``Litre / Quart`` and Senegal ``2018-19`` ``Kg / Moyen``:
+      descriptive unit values and in-memory ``food_kg_factors`` scenarios.
+
+    The consumption rows, the last purchases and the valued purchases are three
+    populations with their own counts below.  A served row is found by household,
+    unit and item label, so the served counts are only as good as that match.
     """
     root = countries_root()
     fa_map = dict(food_acquired_by_country or {})
@@ -575,7 +599,7 @@ def audit_nonisa_metric_with_size(
             df_cat, df_num, country=country, wave=wave, pre_map=pre_map,
         )
 
-    # --- Benin 2018-19 Litre / Quart adjudication ---
+    # --- Benin 2018-19 Litre / Quart ---
     ben18_cat, ben18_num = raw_frames[("Benin", "2018-19")]
     p133 = ben18_num["s07bq01"] == 133
     bare_lp = p133 & (ben18_num["s07bq07b"] == 101) & (ben18_num["s07bq07c"] == 0) & (ben18_num["s07bq07a"] > 0) & (ben18_num["s07bq08"] > 0)
@@ -594,16 +618,7 @@ def audit_nonisa_metric_with_size(
     nsu_ben_l_quart = nsu_ben[(nsu_ben["uniteID"] == 101) & (nsu_ben["tailleID"] == 4)]
     nsu_ben_jus = nsu_ben[(nsu_ben["produitID"] == 160) & (nsu_ben["uniteID"] == 101)]
 
-    # Benin ehcvm_conso_ben2018 cross-check on the 8 Litre/Quart rows (no HH IDs retained)
-    conso_ben18 = get_dataframe(root / "Benin/2018-19/Data/ehcvm_conso_ben2018.dta", convert_categoricals=False)
-    lq_raw = ben18_num[(ben18_num["s07bq03b"] == 101) & (ben18_num["s07bq03c"] == 4)].copy()
-    c133 = conso_ben18[conso_ben18["codpr"] == 133][["grappe", "menage", "modep", "depan"]]
-    lq_conso = lq_raw[["grappe", "menage", "s07bq03a", "s07bq04", "s07bq05", "s07bq07a", "s07bq07c", "s07bq08"]].merge(
-        c133, on=["grappe", "menage"], how="left",
-    )
-    lq_conso["weekly_depan"] = lq_conso["depan"] * (7.0 / 365.0)
-    mismatched_row = lq_conso[lq_conso["s07bq07c"] == 0]
-    mismatched_weekly_depan = float(mismatched_row["weekly_depan"].iloc[0]) if len(mismatched_row) else float("nan")
+    lq_raw = ben18_num[(ben18_num["s07bq03b"] == 101) & (ben18_num["s07bq03c"] == 4)]
 
     # Benin served food_acquired counterfactual
     ben_fa = fa_map["Benin"] if "Benin" in fa_map else Country("Benin").food_acquired()
@@ -631,7 +646,7 @@ def audit_nonisa_metric_with_size(
         unit_kg=ben_ukg,
         baseline_factors=ben_base_kf,
     )
-    ben_cf_unseeded = simulate_food_kg_counterfactual(
+    ben_cf_undeclared = simulate_food_kg_counterfactual(
         ben_fa,
         target_mask=lq_srv_mask,
         new_u_values=new_ben_u,
@@ -640,15 +655,17 @@ def audit_nonisa_metric_with_size(
         baseline_factors=ben_base_kf,
     )
 
-    benin_adjudication = {
+    lq_products = sorted(lq_raw["s07bq01"].dropna().astype(int).unique().tolist())
+    lq_purchased = lq_srv_mask & (ben_fa.index.get_level_values("s") == "purchased")
+    benin_summary = {
         "source_rows": int(len(lq_raw)),
         "served_rows": int(lq_srv_mask.sum()),
-        "served_purchased_rows": int((ben_fa.loc[lq_srv_mask].index.get_level_values("s") == "purchased").sum()),
+        "served_purchased_rows": int(lq_purchased.sum()),
         "served_inkind_rows": int((ben_fa.loc[lq_srv_mask].index.get_level_values("s") == "inkind").sum()),
-        "served_valued_purchased_rows": int(ben_fa.loc[lq_srv_mask, "Expenditure"].notna().sum()),
+        "served_valued_purchased_rows": int(ben_fa.loc[lq_purchased, "Expenditure"].notna().sum()),
         "served_quantity_sum": float(ben_fa.loc[lq_srv_mask, "Quantity"].sum()),
         "served_expenditure_sum": float(ben_fa.loc[lq_srv_mask, "Expenditure"].sum()),
-        "product_code_2018": 133,
+        "product_codes_2018": lq_products,
         "quart_lp_n": int(len(quart_uv)),
         "quart_lp_uv_median": float(quart_uv.median()),
         "quart_lp_uv_mean": float(quart_uv.mean()),
@@ -663,16 +680,13 @@ def audit_nonisa_metric_with_size(
         "benin_2021_jus_bare_litre_uv_median": float(uv21_l.median()),
         "benin_2021_jus_bare_litre_uv_mean": float(uv21_l.mean()),
         "nsu_nat_litre_quart_rows": int(len(nsu_ben_l_quart)),
-        "nsu_nat_litre_quart_median_kg": float(nsu_ben_l_quart["poids"].median()),
-        "nsu_nat_litre_quart_min_kg": float(nsu_ben_l_quart["poids"].min()),
-        "nsu_nat_litre_quart_max_kg": float(nsu_ben_l_quart["poids"].max()),
+        "nsu_nat_litre_quart_products": sorted(nsu_ben_l_quart["produitID"].astype(int).unique().tolist()),
         "nsu_nat_jus_litre_taille_codes": sorted(nsu_ben_jus["tailleID"].astype(int).tolist()),
-        "conso_mismatched_row_weekly_depan": mismatched_weekly_depan,
         "counterfactual_q25": ben_cf_q25.summary,
-        "counterfactual_unseeded": ben_cf_unseeded.summary,
+        "counterfactual_no_declared_factor": ben_cf_undeclared.summary,
     }
 
-    # --- Senegal 2018-19 Kg / Moyen adjudication ---
+    # --- Senegal 2018-19 Kg / Moyen ---
     _, sen18_num = raw_frames[("Senegal", "2018-19")]
     p36 = sen18_num["s07bq01"] == 36
     km_raw = sen18_num[(sen18_num["s07bq03b"] == 100) & (sen18_num["s07bq03c"] == 2)]
@@ -682,6 +696,8 @@ def audit_nonisa_metric_with_size(
     sen_bare_uv = sen18_num.loc[sen_bare_kg, "s07bq08"] / sen18_num.loc[sen_bare_kg, "s07bq07a"]
     sen_bare_same_uv = sen18_num.loc[sen_bare_same, "s07bq08"] / sen18_num.loc[sen_bare_same, "s07bq07a"]
     sen_morc_uv = sen18_num.loc[sen_morc_moy, "s07bq08"] / sen18_num.loc[sen_morc_moy, "s07bq07a"]
+    if len(km_raw) != 1 or int(km_raw["s07bq01"].iloc[0]) != 36:
+        raise ValueError("Expected one Kg / Moyen line, for product 36")
     km_uv = float((km_raw["s07bq08"] / km_raw["s07bq07a"]).iloc[0])
 
     nsu_sen = get_dataframe(root / "Senegal/2021-22/Data/ehcvm_nsu_sen2021_nat.dta", convert_categoricals=False)
@@ -697,10 +713,9 @@ def audit_nonisa_metric_with_size(
         & sen_fa.index.get_level_values("j").astype(str).str.contains("thiof", case=False, na=False)
     )
 
-    senegal_adjudication = {
+    senegal_summary = {
         "source_rows": int(len(km_raw)),
         "served_rows": int(km_srv_mask.sum()),
-        "product_code_2018": 36,
         "quantity": float(sen_fa.loc[km_srv_mask, "Quantity"].sum()),
         "expenditure": float(sen_fa.loc[km_srv_mask, "Expenditure"].sum()),
         "kg_moyen_uv": km_uv,
@@ -718,15 +733,20 @@ def audit_nonisa_metric_with_size(
 
     return {
         "wave_scans": wave_scans,
-        "benin_litre_quart": benin_adjudication,
-        "senegal_kg_moyen": senegal_adjudication,
+        "benin_litre_quart": benin_summary,
+        "senegal_kg_moyen": senegal_summary,
     }
 
 
 def audit_senegal_size_synonyms(
     *, food_acquired: pd.DataFrame | None = None,
 ) -> SenegalSizeSynonymResult:
-    """Audit GH #1454(a): Senegal code-7 size spelling split across waves and NSU."""
+    """Audit GH #1454(a): Senegal code-7 size spelling split across waves and NSU.
+
+    The NSU weights are joined by numeric size code (``ehcvm.nsu_unit_weights``),
+    so the spelling of the size is not part of that key.  That is a reading of
+    the code; no before-and-after count of join misses is made here.
+    """
     root = countries_root()
     within_wave_disagreements: dict[str, int] = {}
     raw_code7_counts: dict[str, dict[str, Any]] = {}
@@ -787,7 +807,7 @@ def audit_senegal_size_synonyms(
     new_u = np.asarray(
         [normalize_senegal_size_synonym(u) for u in sen_u], dtype=object,
     )
-    tmask_21 = pd.Series(sen_u).str.endswith("(Très petite)").to_numpy()
+    tmask_21 = (sen_t == "2021-22") & pd.Series(sen_u).str.endswith("(Très petite)").to_numpy()
     cf = simulate_food_kg_counterfactual(
         sen_fa,
         target_mask=tmask_21,
@@ -821,7 +841,6 @@ def audit_senegal_size_synonyms(
         "served_2018_bases": u18_bases,
         "served_2021_bases": u21_bases,
         "shared_split_bases": shared_bases,
-        "nsu_join_misses_from_synonym": 0,
         "nsu_code7_spellings": sorted(
             nsu_nat.loc[nsu_nat["tailleID"] == 7, "tailleNom"].dropna().astype(str).unique().tolist()
         ),
@@ -911,8 +930,14 @@ def audit_togo_code_98(
 
     nsu_taille_vmap = {int(k): str(v) for k, v in (vmap_nsu.get("tailleID") or {}).items()}
     nsu_unite_vmap = {int(k): str(v) for k, v in (vmap_nsu.get("uniteID") or {}).items()}
-    has_existing_autre_taille = bool(
-        pd.Series(tgo_u).str.contains("Autre taille", case=False, na=False).any()
+    renamed_u = pd.Series(tgo_u).str.replace(r" \(98\)$", " (Autre taille 1)", regex=True).to_numpy(dtype=object)
+    rename_cf = simulate_food_kg_counterfactual(
+        tgo_fa,
+        target_mask=t98_mask,
+        new_u_values=renamed_u,
+        volume_as_mass=True,
+        unit_kg=tgo_ukg,
+        baseline_factors=tgo_kf,
     )
 
     summary = {
@@ -937,7 +962,11 @@ def audit_togo_code_98(
         "served_98_kg_current": fold_cf.summary["target_kg_before"],
         "served_98_kg_folded_bare": fold_cf.summary["target_kg_after"],
         "served_98_kg_fold_delta": fold_cf.summary["target_kg_delta"],
-        "relabel_to_autre_taille_1_is_bijection": not has_existing_autre_taille,
+        "rename_distinct_u_before": rename_cf.summary["distinct_u_before"],
+        "rename_distinct_u_after": rename_cf.summary["distinct_u_after"],
+        "rename_rows_moved_target": rename_cf.summary["rows_moved_target"],
+        "rename_rows_moved_other": rename_cf.summary["rows_moved_other"],
+        "rename_kg_delta": rename_cf.summary["target_kg_delta"],
     }
     return TogoCode98Result(
         served_by_unit=by_unit,
@@ -968,14 +997,14 @@ def audit_nonisa_bare_to_sized_ukg(
                 fa.index.get_level_values("u"), ukg,
             )
             served_checked = True
-            bare_hits = int(hits.loc[hits["match_kind"] == "exact_bare_hit", "rows"].sum()) if len(hits) else 0
-            sized_misses = int(hits.loc[hits["match_kind"] == "sized_miss", "rows"].sum()) if len(hits) else 0
+            bare_hits, sized_hits, sized_misses = (
+                int(hits.loc[hits["match_kind"] == k, "rows"].sum())
+                for k in ("exact_bare_hit", "exact_sized_hit", "sized_miss")
+            )
             served_rows = int(len(fa))
         else:
             served_checked = False
-            bare_hits = 0
-            sized_misses = 0
-            served_rows = 0
+            bare_hits = sized_hits = sized_misses = served_rows = pd.NA
 
         rows.append({
             "country": country,
@@ -985,6 +1014,7 @@ def audit_nonisa_bare_to_sized_ukg(
             "served_checked": served_checked,
             "served_rows": served_rows,
             "served_bare_hits": bare_hits,
+            "served_sized_hits": sized_hits,
             "served_sized_misses": sized_misses,
         })
     return pd.DataFrame(rows)
@@ -999,7 +1029,8 @@ def audit_code_prefixed_metric_labels(
     root = countries_root()
     fa_map = dict(food_acquired_by_country or {})
 
-    # 1) All 40 countries' u tables
+    # 1) u tables of every country with a data_scheme.yml
+    no_u_table: list[str] = []
     org_rows: list[dict[str, Any]] = []
     scan_countries = (
         sorted(p.name for p in root.iterdir() if (p / "_" / "data_scheme.yml").exists())
@@ -1009,22 +1040,23 @@ def audit_code_prefixed_metric_labels(
     for c in scan_countries:
         u_tbl = Country(c).categorical_mapping.get("u")
         if u_tbl is None or "Preferred Label" not in getattr(u_tbl, "columns", ()):
+            no_u_table.append(c)
             continue
         kc = _categorical_key_column(u_tbl)
         for raw, pref in zip(u_tbl[kc], u_tbl["Preferred Label"]):
             raw_s, pref_s = str(raw), str(pref)
-            if is_code_prefixed_metric_misread(raw_s):
+            if prefix_stripping_changes_parse(raw_s):
                 org_rows.append({
                     "country": c,
                     "raw_label": raw_s,
                     "preferred_label": pref_s,
                     "parse_current": T._parse_explicit_metric(raw_s),
                     "parse_disambiguated": parse_explicit_metric_disambiguated(raw_s),
-                    "mapped_away": not bool(CODE_PREFIX_RE.match(pref_s)),
+                    "preferred_has_no_prefix": not bool(CODE_PREFIX_RE.match(pref_s)),
                 })
     org_df = pd.DataFrame(
         org_rows,
-        columns=["country", "raw_label", "preferred_label", "parse_current", "parse_disambiguated", "mapped_away"],
+        columns=["country", "raw_label", "preferred_label", "parse_current", "parse_disambiguated", "preferred_has_no_prefix"],
     ).drop_duplicates().reset_index(drop=True)
 
     # 2) Raw Stata s07bq03b / s07bq07b across the 6 held non-ISA waves
@@ -1033,7 +1065,7 @@ def audit_code_prefixed_metric_labels(
         vmap = get_categorical_mapping(str(root / country / wave / rel))
         for col in ("s07bq03b", "s07bq07b"):
             for code, lbl in sorted((vmap.get(col) or {}).items()):
-                if is_code_prefixed_metric_misread(lbl):
+                if prefix_stripping_changes_parse(lbl):
                     raw_rows.append({
                         "country": country,
                         "wave": wave,
@@ -1048,14 +1080,16 @@ def audit_code_prefixed_metric_labels(
         columns=["country", "wave", "variable", "code", "label", "parse_current", "parse_disambiguated"],
     )
 
-    # 3) L2 var/food_acquired.parquet direct-read hazard + 4) served food_acquired
+    # 3) var/food_acquired.parquet, read directly because the raw label is only
+    # there: whatever file is on disk, no freshness check; 4) served food_acquired
     l2_rows: list[dict[str, Any]] = []
+    l2_read: list[str] = []
     srv_rows: list[dict[str, Any]] = []
     for country in ("Benin", "Senegal", "Togo"):
         fa = fa_map[country] if country in fa_map else Country(country).food_acquired()
         srv_u = fa.index.get_level_values("u").astype(str)
         for u in sorted(set(srv_u)):
-            if is_code_prefixed_metric_misread(u):
+            if prefix_stripping_changes_parse(u):
                 srv_rows.append({
                     "country": country,
                     "u": u,
@@ -1066,11 +1100,12 @@ def audit_code_prefixed_metric_labels(
 
         pq_path = data_root() / country / "var" / "food_acquired.parquet"
         if pq_path.exists():
+            l2_read.append(country)
             pq = pd.read_parquet(pq_path)
             pq_u = pq.index.get_level_values("u").astype(str)
             qty = pd.to_numeric(pq["Quantity"], errors="coerce")
             for u in sorted(set(pq_u)):
-                if is_code_prefixed_metric_misread(u):
+                if prefix_stripping_changes_parse(u):
                     m = pq_u == u
                     l2_rows.append({
                         "country": country,
@@ -1090,14 +1125,17 @@ def audit_code_prefixed_metric_labels(
         columns=["country", "u", "rows", "parse_current", "parse_disambiguated"],
     )
     summary = {
-        "org_table_misread_count": int(len(org_df)),
-        "org_table_all_mapped_away": bool(org_df["mapped_away"].all()) if len(org_df) else True,
+        "org_table_prefix_sensitive_count": int(len(org_df)),
+        "org_tables_scanned": len(scan_countries) - len(no_u_table),
+        "org_countries_without_u_table": no_u_table,
+        "org_table_all_preferred_unprefixed": bool(org_df["preferred_has_no_prefix"].all()) if len(org_df) else None,
         "org_table_countries": sorted(org_df["country"].unique().tolist()) if len(org_df) else [],
-        "raw_stata_misread_count": int(len(raw_df)),
-        "l2_parquet_misread_labels": int(len(l2_df)),
-        "l2_parquet_misread_rows": int(l2_df["rows"].sum()) if len(l2_df) else 0,
-        "served_misread_labels": int(len(srv_df)),
-        "served_misread_rows": int(srv_df["rows"].sum()) if len(srv_df) else 0,
+        "raw_stata_prefix_sensitive_count": int(len(raw_df)),
+        "l2_parquets_read": l2_read,
+        "l2_parquet_prefix_sensitive_labels": int(len(l2_df)),
+        "l2_parquet_prefix_sensitive_rows": int(l2_df["rows"].sum()) if len(l2_df) else 0,
+        "served_prefix_sensitive_labels": int(len(srv_df)),
+        "served_prefix_sensitive_rows": int(srv_df["rows"].sum()) if len(srv_df) else 0,
     }
     return CodePrefixedMetricResult(
         org_table_hits=org_df,
