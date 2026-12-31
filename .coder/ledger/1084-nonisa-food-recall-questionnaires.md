@@ -111,3 +111,13 @@ source-free review did not repeat that inventory or the held-data checks.
   #2036, recall record and period tests, plus six #1966 checks (302 total).
   The #1084 module contributed 14 offline cases. Its two held cases were
   deselected. The strict API audit passed.
+
+### Failure checks in the food train
+
+The day conversion controls must keep the same indices, relative
+tolerance of 1e-12, zero absolute tolerance and paired missingness.
+Reuse `tests.released_data.names_no_household` around calls that
+load held frames. Keep all such frames out of pytest arguments and
+check that failed comparisons on invented amounts still fail without
+printing the amount. Qualify the stale 1994a harvest note where the
+recall record changes. The harvest interval remains open.
