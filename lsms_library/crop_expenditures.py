@@ -125,6 +125,8 @@ OTHER_UNITS = 'bought only in other units'
 NOT_SEED = 'crop sale is not the seed'
 NOBODY = 'nobody bought it'
 NO_FIT = 'no price in the fit'
+CODE_LOST = 'input code compromised'
+CODE_UNKNOWN = 'input code unverified'
 # What to know about a price or a value ---------------------------------------
 REPLACED = 'own price replaced'
 TOO_HIGH = 'own price kept, too high'
@@ -139,7 +141,7 @@ ROUNDS = 'price unlike other rounds'
 #: Every note, in the order in which a row's notes are written, joined by :data:`NOTE_SEP`.
 NOTES = (NOT_USED, QUANTITY, HUNDRED, NO_UNIT, MIXED, FERTILIZER_PRICE, PURCHASE_UNIT, SMALLER, NO_FIT, FEW_OTHERS,
          OTHER_UNITS, NOT_SEED, NOBODY, REPLACED, TOO_HIGH, UNCHECKED, PART, FEW_BUYERS, DOUBTFUL,
-         PLOTS_PAID, PLOTS_HIGH, PLOTS_LOW, ROUNDS)
+         PLOTS_PAID, PLOTS_HIGH, PLOTS_LOW, ROUNDS, CODE_LOST, CODE_UNKNOWN)
 NOTE_SEP = '; '
 
 _MALI_SACK_PURCHASE = 'Mali::plot_inputs::purchase-sac-as-kilogram'
@@ -1011,6 +1013,40 @@ def _with_iu(x: pd.DataFrame, out: pd.DataFrame) -> pd.DataFrame:
     return out.assign(**dict(zip(IU_COLUMNS, columns)))
 
 
+def _civ_input_groups(plot_inputs, geo, held):
+    """Separate the two unverified #2782 states before any price or size fit.
+
+    This only affects a caller supplying explicit rules. There is no registered
+    provider for Côte d'Ivoire. A pre-flag frame cannot clear the 2021-22 check.
+    """
+    rows = plot_inputs.reset_index()
+    wave = _labels(rows, 't').eq('2021-22')
+    if not wave.any():
+        return plot_inputs, []
+    flag = rows.get('Input_code_compromised', [None] * len(rows))
+    checked = pd.array([v if isinstance(v, (bool, np.bool_)) else pd.NA for v in flag], dtype='boolean')
+    lost = wave.to_numpy() & checked.to_numpy(dtype=bool, na_value=False)
+    unknown = wave.to_numpy() & checked.isna()
+    groups = []
+    for note, mask in ((CODE_LOST, lost), (CODE_UNKNOWN, unknown)):
+        if mask.any():
+            blocked = _flat(plot_inputs[mask], geo, 'CotedIvoire', held)
+            receipts = _purchase_lines(blocked, 'CotedIvoire')
+            # The fit_purchases recipe admits complete pairs. Retain the money
+            # and both quantities, but keep these pairs out of its training set.
+            receipts.loc[receipts.pair.eq('complete'), 'pair'] = note.replace(' ', '_')
+            groups.append((note, blocked, receipts))
+    return plot_inputs[~(lost | unknown)], groups
+
+
+def _unpriced_inputs(note, blocked, receipts, rules):
+    """Apply only the household accounting and the sizes stated on the unit."""
+    x = _households(blocked, receipts, rules)
+    x[['size', 'dimension', 'size_source']] = stated_sizes(x)
+    return x.assign(Price=np.nan, Value=np.nan, Price_source='', Price_level='',
+                    Price_households=0, Price_note=note, step_price=False)
+
+
 def build(plot_inputs: pd.DataFrame, crop_production: pd.DataFrame | None, geo: pd.DataFrame | None, country: str, *,
           view: str = 'households', units: str | None = None, rules: Rules | None = None,
           held_out: Iterable[str] = (), price_step: Callable = local_medians,
@@ -1020,20 +1056,45 @@ def build(plot_inputs: pd.DataFrame, crop_production: pd.DataFrame | None, geo: 
     *geo* has ``Region`` and ``District`` on ``(t, v)``.  The purchases and sales of the households
     in *held_out* price nothing, their own rows included, and no other purchase or sale is judged by
     them; their rows are served all the same.
+
+    For Côte d'Ivoire 2021-22 with explicit *rules*, preserve payments but
+    never price or fit a row with a compromised or unverified input code.
+    Such a purchase cannot be a complete pair for training (#2782).
     """
     rules, held = rules if rules is not None else rules_for(country), frozenset(held_out)
+    excluded = []
+    if country == 'CotedIvoire':
+        plot_inputs, excluded = _civ_input_groups(plot_inputs, geo, held)
     flat = _flat(plot_inputs, geo, country, held)
     lines = _purchase_lines(flat, country)
     if view == 'purchases':
+        if excluded:
+            lines = pd.concat([lines, *(p for _, _, p in excluded)], ignore_index=True)
         x = lines.drop(columns='u').rename(columns={'bought_u': 'u', 'paid': 'Expenditure', 'bought': 'Quantity_purchased'})
         levels, columns = PURCHASE_LEVELS, ['Expenditure', 'Quantity_purchased', 'Region', 'District', 'pair', 'Derivation']
         record = {'waves': {str(t): {str(k): int(n) for k, n in g.value_counts().items()} for t, g in x.groupby('t').pair}}
     else:
         _check_fit_purchases(country, rules, price_step, size_step)
-        evidence = _evidence(lines[~lines.i.isin(held)], rules, size_step)
-        sales = _sale_lines(crop_production, geo, country, size_step, held)
-        x = household_table(flat, lines, evidence, sales, held, country, rules,
-                            price_step=price_step, size_step=size_step)
+        if excluded and len(flat):
+            # Removing rows at prediction time cannot undo their contribution to a fit.
+            fits = {k: [fit for fit, _ in s.fits] for k, s in (('prices', price_step), ('sizes', size_step))
+                    if isinstance(s, _Fits)}
+            hidden = frozenset(i for _, group, _ in excluded for i in group.i)
+            try:
+                _refuse_trained(fits, country, hidden)
+            except CropExpendituresError:
+                raise CropExpendituresError(
+                    "CotedIvoire 2021-22 requires a fit excluding unverified input codes") from None
+        if len(flat) or not excluded:
+            evidence = _evidence(lines[~lines.i.isin(held)], rules, size_step)
+            sales = _sale_lines(crop_production, geo, country, size_step, held)
+            x = household_table(flat, lines, evidence, sales, held, country, rules,
+                                price_step=price_step, size_step=size_step)
+        else:
+            x = pd.DataFrame()
+        if excluded:
+            x = pd.concat([x, *(_unpriced_inputs(*group, rules) for group in excluded)], ignore_index=True)
+            flat = pd.concat([flat, *(group for _, group, _ in excluded)], ignore_index=True)
         levels, columns = HOUSEHOLD_LEVELS, ['Expenditure', 'Quantity_purchased', 'Quantity', 'Price', 'Value', 'Price_source',
                                              'Price_level', 'Price_households', 'Price_note', 'Derivation']
         x['Price_households'] = x.Price_households.astype('Int64').where(x.Price_households.gt(0))
@@ -1044,6 +1105,8 @@ def build(plot_inputs: pd.DataFrame, crop_production: pd.DataFrame | None, geo: 
     out = x[columns].set_axis(pd.MultiIndex.from_frame(x[levels]))
     for c in out.columns.intersection(['Region', 'District', 'pair', 'Price_source', 'Price_level', 'Price_note', 'Derivation']):
         out[c] = _blank_to_na(out[c])
+    if excluded and not out.index.is_unique:
+        raise CropExpendituresError("Inconsistent input code flags on the same household input")
     if units == 'iu':
         out = _with_iu(x, out)
     out = out.sort_index()
