@@ -114,3 +114,33 @@ process before accepting any change. Retain all 6,815 native links and
 the distinction between native and inferred panel weights. Update the
 historical population source and its generated note together, changing
 only the reference to household linkage.
+
+### Revision 3 — Benin sample cache identity
+
+**§§1–3.** Review of `95168001a` found a warm-cache counterexample to
+the paired-source verification. A private pair can change while the
+installed pair stays fixed. Benin 2021–22 `mapping._linked_ids` reads
+both selected files, then `sample` masks the proxy and stamps the inferred
+links before either ID walk. These are wave inputs. The earlier “PanelHH
+stays the rule” in the #1705 note now has the 45 same-key exceptions
+described in the #1738 entry. These continuations still receive no proxy.
+
+| Prior path | Existing rule and reuse |
+| --- | --- |
+| `country.py:12078`, `Country._panel_json_source` | #1468 selects private JSON first, independently by name. Use this same selector for the wave. |
+| `country.py:7151`, `Country._own_table_cache_hash` | #2816 / #2748 tracks both selected crosswalks for panel country builds. Reuse its ordered markers. |
+| `country.py:2605,2655`, `Wave._input_hash` | Shipped files already enter `binp`. The 2021–22 sample check via `ehcvm._panel_proxy_maps` currently covers only three other providers, whose mask needs membership alone. Preserve that distinction. |
+| `_build_registry.py:125–127` | These hash methods are already outside producer closures. Do not change the registry or its exclusions. |
+| `tests/test_gh2748_panel_cache_identity.py`, `tests/test_ehcvm_panel_proxies.py`, `tests/test_gh1738_benin_group_a.py` | Reuse the invented-source pattern, same-key masks and warm replacement controls. |
+
+**§§4–6.** Follow the committed JSON runtime and panel-cache ledgers
+(#1468 and #2748), STANDING §4, and the original ruling. No new eligibility,
+weight, linkage or roster decision. Keep the earlier sample and other raw
+waves independent of these private edits. Include the bundled choice for
+both files even when there is no override. This retires an old wave built
+under an override that has since been removed. Exercise same-count
+replacements, mixed private and installed selections, half updates, invalid
+pairs, recovery and removal with invented maps and input frames only.
+Compare independent Wave, Country and Feature results with a fresh build.
+Do not read or regenerate the actual crosswalks. Separate held review
+belongs to the coordinator.
