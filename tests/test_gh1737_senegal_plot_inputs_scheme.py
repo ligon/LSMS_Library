@@ -331,13 +331,34 @@ def test_offline_two_wave_country_and_feature_preserve_optional_dtypes(monkeypat
 
 def _check_diagnostics(frame):
     scheme = diagnostics._load_scheme('Senegal')
-    for check in (
+    checks = (
         diagnostics._check_declared_columns(frame, scheme, 'plot_inputs'),
         diagnostics._check_no_all_null_columns(frame, scheme['plot_inputs']['optional']),
         diagnostics._check_dtype_consistency(frame, scheme, 'plot_inputs', stage='finalized'),
-    ):
+    )
+    for name, check in zip(('declared columns', 'null columns', 'dtypes'), checks, strict=True):
         if check.status != 'pass':
-            pytest.fail(f'{check.name} {check.message}', pytrace=False)
+            pytest.fail(f'plot_inputs failed the {name} check', pytrace=False)
+
+
+@pytest.mark.parametrize('failed', ['declared columns', 'null columns', 'dtypes'])
+def test_private_diagnostic_failures_use_fixed_names(monkeypatch, failed):
+    from types import SimpleNamespace
+
+    def diagnostic(label):
+        status = 'fail' if label == failed else 'pass'
+        return lambda *a, **kw: SimpleNamespace(
+            name='invented-column', status=status, message='invented-answer',
+        )
+
+    monkeypatch.setattr(diagnostics, '_check_declared_columns', diagnostic('declared columns'))
+    monkeypatch.setattr(diagnostics, '_check_no_all_null_columns', diagnostic('null columns'))
+    monkeypatch.setattr(diagnostics, '_check_dtype_consistency', diagnostic('dtypes'))
+    with pytest.raises(pytest.fail.Exception) as raised:
+        _private(_check_diagnostics)(pd.DataFrame())
+    assert str(raised.value) == f'plot_inputs failed the {failed} check'
+    assert not raised.value.pytrace
+    assert raised.value.__context__ is None
 
 
 def test_build_transforms_closure_coupling_intact():
