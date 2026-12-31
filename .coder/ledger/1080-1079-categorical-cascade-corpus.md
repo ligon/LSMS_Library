@@ -64,3 +64,15 @@ Expand the 2026-11-26 ISA-8-only categorical cascade audit (`#1080` read-time em
 - `lsms_library._categorical_cascade_corpus_audit.audit_multi_level_shadows` — `OK (anchored on §2, §3, §5)`: reuses `country._categorical_key_column` (no positional column picks).
 - `lsms_library._categorical_cascade_corpus_audit.probe_categorical_cache_hash_closures` — `OK (anchored on §2, §4, §5)`: unpacks `_build_registry._BUILD_TRANSFORMS.items()` and mirrors `framework_imports_fingerprint` AST resolution.
 - `lsms_library._categorical_cascade_corpus_audit.simulate_empty_table_policy` / `simulate_missing_column_policy` — `OK (anchored on §3, §4)`: pure read-only prototypes with 0 runtime wiring and 0 cache-hash movement.
+
+### Integration review of #2746
+
+The totals above describe the original tree. CI combined cde2024dd with a
+larger package and counted 1,074 Python files. The source-only comparison
+against 6ea2b4e78 identifies ten added modules and twenty more target calls.
+Measure coverage independently from the installed checkout's declarations,
+AST, YAML and live framework import paths. Retain the named exceptions,
+column-gap identities and empirical hash controls. Report every unreplayed
+request and test unknown table names in direct and expanded calls. These
+changes are confined to this ledger, the isolated diagnostic and its tests.
+The runtime resolvers and both policy decisions remain unchanged.
