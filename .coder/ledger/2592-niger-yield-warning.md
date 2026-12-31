@@ -93,3 +93,16 @@ has been assessed.
   changed at the wave input tier. Earlier script launch stamps also
   depend on the scheme. Bypassing freshness on older caches can
   suppress the warning by omitting the group.
+
+### Follow-up for attached screen columns
+
+The screen already includes the group. Appending its full flag block to a
+frame that also carries the group can produce two columns with that name.
+The ordinary extraction helper then supplies two dimensions to a numeric
+conversion intended for a vector. This disclosure must never decide the
+land join. Check agreement row by row, include aligned duplicate columns,
+and skip ambiguous evidence. Check anonymous Wave source levels in the same
+way after filtering to possible exposures. Leave the shared extraction,
+harvest and area paths unchanged. Exercise both yield routes and the
+unlabelled Wave with fabricated inputs before rerunning the three Niger
+changes together.
