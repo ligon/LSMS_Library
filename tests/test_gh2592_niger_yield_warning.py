@@ -24,7 +24,7 @@ def _frames(groups, *, countries=None, waves=None, plots=None):
 @pytest.mark.parametrize('on', ['parcel', 'plot'])
 @pytest.mark.parametrize('pooled', [False, True])
 def test_warning_once_preserves_yields_and_input(on, pooled):
-    countries = ['Togo', 'Niger', 'Niger'] if pooled else None
+    countries = ['Mali', 'Niger', 'Niger'] if pooled else None
     cp, pf = _frames([None, 1, 1], countries=countries)
     before = cp.copy(deep=True)
     with warnings.catch_warnings():
@@ -43,7 +43,7 @@ def test_warning_once_preserves_yields_and_input(on, pooled):
 @pytest.mark.parametrize('kwargs,groups', [
     ({}, [None, 2]),
     ({'waves': ['2018-19', '2021-22']}, [1, 2]),
-    ({'countries': ['Niger', 'Togo']}, [2, 1]),
+    ({'countries': ['Niger', 'Mali']}, [2, 1]),
     ({'countries': ['Nigeria', 'Nigeria']}, [1, 1]),
     ({'plots': ['Farm-level', '1_2']}, [1, 2]),
     ({'plots': ['unknown_plot', '1_2']}, [1, 2]),
@@ -56,7 +56,7 @@ def test_no_warning_for_unrelated_rows_even_with_stale_attr(kwargs, groups):
 
 
 def test_row_country_column_wins_over_unrelated_attr():
-    cp, pf = _frames([1, 2], countries=['Niger', 'Togo'])
+    cp, pf = _frames([1, 2], countries=['Niger', 'Mali'])
     cp, pf = (frame.reset_index('country') for frame in (cp, pf))
     cp.attrs['country'] = pf.attrs['country'] = 'Togo'
     with pytest.warns(RuntimeWarning, match='16A.*16C'):
