@@ -902,6 +902,7 @@ def audit_held_plot_inputs() -> dict[str, Any]:
     )
     served_nkg_cf = nitrogen_kg_counterfactuals(pi_served, base_unit_kg=base_ukg)
 
+    n_reversed = 0
     # Reconstruct pre-#2214 2018-19 plot_inputs (reverting the two reviewed Tonelada lines)
     pi_pre = pi_served.reset_index().copy()
     if "Derivation" in pi_pre.columns:
@@ -914,6 +915,7 @@ def audit_held_plot_inputs() -> dict[str, Any]:
             lambda v: pd.notna(v) and not reviewed.isdisjoint(str(v).split(MULTI_SEP))
         ).astype(bool)
         pi_pre.loc[rev_mask, "u"] = "Tonelada"
+        n_reversed = int(rev_mask.sum())
     pi_pre_idx = pi_pre.set_index(list(pi_served.index.names))
     pre2214_nkg_cf = nitrogen_kg_counterfactuals(pi_pre_idx, base_unit_kg=base_ukg)
 
@@ -949,6 +951,7 @@ def audit_held_plot_inputs() -> dict[str, Any]:
         "served_unit_tabs": served_tabs,
         "served_nitrogen_counterfactuals": served_nkg_cf,
         "pre2214_nitrogen_counterfactuals": pre2214_nkg_cf,
+        "pre2214_reversed_rows": n_reversed,
         "raw2021_nitrogen_counterfactuals": raw2021_nkg_cf,
         "raw_by_wave": raw_by_wave,
     }

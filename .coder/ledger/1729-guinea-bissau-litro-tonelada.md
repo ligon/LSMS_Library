@@ -75,14 +75,14 @@ Pre-ruling diagnostic audit for GH `#1729` on `Guinea-Bissau` (`2018-19` and
 ## §6 Open questions for the human (ruling recommendations)
 1. **`'Tonelada'`: declare a mass, or leave it without one?**
    - It would not move `nitrogen_kg`: `#2214` already reads the one 2018-19 fertilizer row (`rec=1746`, Phosphate) as `Quilograma`, and 2021-22, which is not wired, has none.
-   - All 4 `Unit_purchased == 'Tonelada'` rows in 2018-19 are seed, used in the same quantity of `Quilograma`, at 150 to 333 XOF a unit, near the kilogram median. That is consistent with a slip for kilograms.
+   - All 4 `Unit_purchased == 'Tonelada'` rows in 2018-19 are seed, used in the same quantity of `Quilograma`, at 150 to 333 XOF a unit, which is 0.3 to 1.3 times the median price of a kilogram of the same input. That is consistent with a slip for kilograms.
    - The 7 seed rows used in `Tonelada` in 2018-19 and 9 in 2021-22 are labelled implausible (5 and 4) or unverified (2 and 5). The labels rest on the assumed thresholds and on household area, not on the crop's own. Manure rows are left ambiguous unless above the assumed ceiling, and `#867` keeps them out of `nitrogen_kg`.
 2. **`'Litro'` in food: keep the price inference, or give it a mass?**
    - 11,929 rows (5,397 and 6,532, of which 1,682 are withheld NA) are converted by price: 11,847 on the pooled `unit` rung at `4/3` kg, 65 on `item_unit`, 17 on `item_unit_tight`. These are price equivalents. They do not say what a litre weighs.
    - Under a local `unit_kg={'litro': 1.0}` with `volume_as_mass=True`, the `Litro` rows weigh 4,782.17 kg less in 2018-19 and 5,552.67 kg less in 2021-22, and no other row's factor changes. Against the assumed densities the present total is 9,780.67 kg higher.
    - `volume_as_mass=False` changes nothing today, because `Litro` has no volume seed to remove.
    - **Not measured**: `litro` and `litros` in `KNOWN_METRIC` + `_FLUID_UNITS`. That is the route to consider if `volume_as_mass=False` and `units='iu'` are to see litres. It would act on every country, so it needs its own run.
-3. **`'Litro'` in `plot_inputs`**: mostly seed (520 of 601 rows in 2018-19, 464 of 585 in 2021-22) and plant-protection products (75 and 97). Under the local factor nitrogen rises by 13.80 kg in 2018-19 and 4.14 kg in 2021-22. The urea rows behind it (`rec=891, 1745, 2407, 5228` in 2018-19) were not reviewed one by one: `rec=891` was used in litres and bought in the same number of kilograms.
+3. **`'Litro'` in `plot_inputs`**: mostly seed (512 of the 600 released rows in 2018-19, 464 of 585 in 2021-22) and plant-protection products (74 and 97). Under the local factor nitrogen rises by 13.80 kg in 2018-19 and 4.14 kg in 2021-22. The urea rows behind it (`rec=891, 1745, 2407, 5228` in 2018-19) were not reviewed one by one: `rec=891` was used in litres and bought in the same number of kilograms.
 
 `CONTENTS.org` says no 2018-19 `crop_production` or `food_acquired` unit "carries either label". Read with the comment above `u_kg`, "either" is `Quilograma` or `Grama`. Food carries `Litro` in both waves.
 

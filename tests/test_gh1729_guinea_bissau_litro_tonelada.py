@@ -14,6 +14,7 @@ import pytest
 
 from lsms_library import _build_registry
 from lsms_library import _guinea_bissau_litro_tonelada_audit as audit
+from lsms_library import transformations as T
 from lsms_library.country import Country
 from lsms_library.paths import countries_root
 
@@ -134,9 +135,7 @@ def _synthetic_food_acquired() -> pd.DataFrame:
 
 def test_load_country_u_kg_table_reads_guinea_bissau_u_kg():
     ukg = audit.load_country_u_kg_table()
-    assert ukg == {"Quilograma": 1.0, "Grama": 0.001}
-    assert "Tonelada" not in ukg
-    assert "Litro" not in ukg
+    assert (ukg["Quilograma"], ukg["Grama"]) == (1.0, 0.001)
 
 
 def test_tabulate_input_by_units_covers_all_three_unit_columns_non_mutating():
@@ -208,7 +207,7 @@ def test_audit_litro_plot_inputs_synthetic_and_validation():
         audit.audit_litro_plot_inputs(raw_num, raw_lbl.iloc[:-1])
 
 
-def test_nitrogen_kg_counterfactuals_synthetic_and_volume_bypass():
+def test_nitrogen_kg_counterfactuals_synthetic_and_volume_bypass(litro_without_mass):
     pi = pd.DataFrame(
         [
             ("2018-19", "syn_1", "Urea", "(not crop-specific)", "Quilograma", 10.0),
@@ -232,7 +231,23 @@ def test_nitrogen_kg_counterfactuals_synthetic_and_volume_bypass():
     assert cf.loc["litro_1kg_unit_kg_vol_false", "total_nitrogen_kg"] == pytest.approx(6.90)
 
 
-def test_audit_food_litro_synthetic_price_ratio_vs_1to1_vs_physical_density():
+@pytest.fixture
+def litro_without_mass(monkeypatch):
+    """The state audited: no mass for a litre, whatever a ruling on #1729 later declares."""
+    for word in ("litro", "litros"):
+        monkeypatch.delitem(T.KNOWN_METRIC, word, raising=False)
+    monkeypatch.setattr(
+        T, "_FLUID_UNITS", tuple(u for u in T._FLUID_UNITS if u not in ("litro", "litros"))
+    )
+
+
+def _skip_if_declared():
+    declared = {"Litro", "Tonelada"} & set(audit.load_country_u_kg_table())
+    if declared:
+        pytest.skip(f"u_kg now declares {sorted(declared)}; the figures describe the state before")
+
+
+def test_audit_food_litro_synthetic_price_ratio_vs_1to1_vs_physical_density(litro_without_mass):
     fa = _synthetic_food_acquired()
     before = fa.copy(deep=True)
     res = audit.audit_food_litro(fa, unit_kg={"quilograma": 1.0, "grama": 0.001})
@@ -316,7 +331,8 @@ def test_build_transforms_closure_isolated_and_hashes_deterministic():
 # ---------------------------------------------------------------------------
 
 @pytest.mark.requires_s3
-def test_held_plot_inputs_2018_and_2021_tonelada_and_litro_pins():
+def test_held_plot_inputs_2018_and_2021_tonelada_and_litro_pins(litro_without_mass):
+    _skip_if_declared()
     pa = audit.audit_held_plot_inputs()
     assert pa["u_kg_table"] == {"Quilograma": 1.0, "Grama": 0.001}
     assert pa["unit_kg_factors"] == {"quilograma": 1.0, "grama": 0.001, "quintal": 100.0}
@@ -350,13 +366,24 @@ def test_held_plot_inputs_2018_and_2021_tonelada_and_litro_pins():
     pur18 = t18[t18["tonelada_on_purchase"]].set_index("record_pos")
     assert set(pur18.index) == {993, 2361, 3205, 4806}
     assert (pur18["unit_used"] == "Quilograma").all()
+    assert (pur18["input_class"] == "seed").all()
+    assert (pur18["qty_used"] == pur18["qty_purchased"]).all()
     assert pur18["purchase_uv_xof"].between(150.0, 334.0).all()
+    assert pur18["ratio_purchase_uv_to_kg_median"].between(0.3, 1.34).all()
 
     l18 = r18["litro_audit"]
     assert l18["litro_use_total"] == 600
     assert l18["litro_purchase_total"] == 176
     assert l18["litro_gift_total"] == 45
-    assert len(l18["inorganic_litro_detail"]) == 7
+    assert l18["by_class"].set_index("input_class")["litro_use"].to_dict() == {
+        "inorganic_fertilizer": 5, "organic_fertilizer": 9, "phytosanitary": 74, "seed": 512
+    }
+    inorg18 = l18["inorganic_litro_detail"]
+    assert len(inorg18) == 7
+    urea18 = inorg18[inorg18["input_code"].eq(3) & inorg18["unit_used"].eq("Litro")]
+    assert urea18.set_index("record_pos")["qty_used"].to_dict() == {
+        891: 25.0, 1745: 2.0, 2407: 1.0, 5228: 2.0
+    }
 
     # Raw 2021-22 Tonelada & Litro pins (unwired s16b)
     r21 = pa["raw_by_wave"]["2021-22"]
@@ -378,6 +405,9 @@ def test_held_plot_inputs_2018_and_2021_tonelada_and_litro_pins():
     assert l21["litro_use_total"] == 585
     assert l21["litro_purchase_total"] == 164
     assert l21["litro_gift_total"] == 45
+    assert l21["by_class"].set_index("input_class")["litro_use"].to_dict() == {
+        "inorganic_fertilizer": 6, "organic_fertilizer": 18, "phytosanitary": 97, "seed": 464
+    }
     assert len(l21["inorganic_litro_detail"]) == 8
 
     # Exact nitrogen_kg counterfactuals
@@ -392,6 +422,8 @@ def test_held_plot_inputs_2018_and_2021_tonelada_and_litro_pins():
     assert s_cf.loc["litro_1kg_vol_true", "delta_nitrogen_kg"] == pytest.approx(13.8)
     assert s_cf.loc["litro_1kg_unit_kg_vol_false", "delta_nitrogen_kg"] == pytest.approx(13.8)
 
+    # Records 1746 and 889, each carrying its #2214 key
+    assert pa["pre2214_reversed_rows"] == 2
     p_cf = pa["pre2214_nitrogen_counterfactuals"].set_index("scenario")
     assert int(p_cf.loc["baseline_excluded", "households"]) == 188
     assert int(p_cf.loc["tonelada_1000kg", "households"]) == 189
@@ -407,7 +439,8 @@ def test_held_plot_inputs_2018_and_2021_tonelada_and_litro_pins():
 
 
 @pytest.mark.requires_s3
-def test_held_food_acquired_litro_2018_and_2021_pins():
+def test_held_food_acquired_litro_2018_and_2021_pins(litro_without_mass):
+    _skip_if_declared()
     pb = audit.audit_held_food_litro()
     assert pb["litro_in_known_metric"] is False
     assert pb["litro_in_fluid_units"] is False
