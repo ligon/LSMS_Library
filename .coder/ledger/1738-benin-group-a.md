@@ -144,3 +144,36 @@ pairs, recovery and removal with invented maps and input frames only.
 Compare independent Wave, Country and Feature results with a fresh build.
 Do not read or regenerate the actual crosswalks. Separate held review
 belongs to the coordinator.
+
+### Phase 3 — revision 3 verification
+
+Implementation `cbdaf35ec` over `95168001a`, with invented observations and
+an isolated pair of invented maps. No release rows or shipped maps were
+read or regenerated. The previous release results apply to the original
+implementation and require separate rechecking by the coordinator.
+
+- **OK (§§1–4)**. Before the correction, five reproductions failed. A
+  same-count replacement left the previous proxy on all three read routes.
+  A change to either file alone could reuse a wave without checking that
+  the maps agreed. The Country walk had already adopted the new IDs.
+- **OK (§§2–5)**. Extracted `Country._panel_json_hash_parts` from the
+  existing Country hash. `Wave._input_hash` now uses the same pair for
+  Benin 2021–22 sample. The earlier wave and the other proxy hooks retain
+  their own dependencies. The registry and its exclusions did not change.
+- **OK (§§3–6)**. Seven regression tests exercise Wave, Country and Feature
+  reads, both eager and lazy readers, both orders of partial replacement,
+  malformed inputs, removal and recovery. They pin each raw and served
+  ID, both weight columns and both derivation masks. Subsequent warm reads
+  reuse the result. An uncached rebuild agrees. A wave built without
+  selection markers is refused after the private pair is removed.
+- **OK (§§2, 4)**. In a copy of Benin's Python and YAML configuration with
+  synthetic maps and source declarations, only the sample Country key
+  (1/25) and 2021–22 sample wave key (1/50) changed against the base.
+  The same comparison held for bundled, private, replacement and mismatched
+  selections. All 25 framework transform keys stayed fixed. As before, an
+  actual private pair change within a version invalidates the broader
+  Country keys under #2816. These measurements do not estimate rebuild time.
+- **OK (§§2–4)**. The strict API audit and 102 further offline checks
+  passed, including #1468, #1966, #2748, #1738 and build-registry controls.
+  Ordinary reads validate the current selection. An explicit all-cache
+  trust request and concurrent edits during a build remain outside this fix.
