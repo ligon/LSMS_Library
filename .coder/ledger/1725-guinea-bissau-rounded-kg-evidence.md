@@ -106,4 +106,50 @@ liquid units and the #1727 weights remain separate questions.
 ---
 ### Phase 3 — verification
 
-Pending focused checks of the repaired diagnostic.
+Verified on the staged two-wave input and independently generated fixtures
+on 2026-12-31 at `c0e2c09f1`. All aggregate differences below are
+masked minus pooled.
+
+- `parse_derivation_tokens`, `_single_country`, `_comparison_keys` and the
+  wave/group constants — OK (§§2–4). Require the intended waves, usable
+  2018-19 prices and the row-key partition. Preserve punctuation within
+  registry keys. The prototype also recognizes separators between full keys.
+- `food_kg_factors_excluding_derivation_keys` and `INFERRED_KG_RUNGS` —
+  OK (§§2, 4–5). Mask both numeric inputs before estimation. Screen metric
+  copies before restoring direct totals. The invented litre opt-out now
+  converts none of the copies. Direct totals, withholding-only, fallback,
+  spread and pool controls pass.
+- `_converted_food`, `_group_food` and `derive_food_quantities_and_prices`
+  — OK (§§2–5). Check positional indices. Reuse T's conversion. Compare
+  grouped values to both canonical derived transforms on synthetic data
+  only. A further 12 shuffled synthetic frames passed 24 baseline view
+  comparisons and 24 reconciliations across the two waves.
+- `_changed_values`, `_same_factor_column` and `decompose_wave_impact` —
+  OK (§§3–5). Index, columns, dtypes, sources and all numeric columns agree
+  with the 2018-19-only fit at the stated tolerances. Masking restores
+  226,906.88 kg and a grouped unit-value sum of 64,909,901.59 XOF/kg.
+  The ten largest absolute cell changes account for 86.37% of the signed
+  price change. Baseline unit rows contribute −6,347.92 kg. The 7,618
+  changed item-to-item rows have two waves and median max/min ratio 2.0.
+- `_impact_columns`, `_prices_once_per_group`, `_cell_source` and
+  `_cell_value` — OK (§§3–5). Both axes reconcile on both waves. The
+  synthetic loss is −8 kg and −800 in grouped unit values. A synthetic
+  nonpurchase gain is +6 kg and +600. Repeated visits count one median.
+  Mixed cells retain their separate transitions. A grouped price spanning
+  distinct transitions raises.
+- `compare_serving_options`, `audit_guinea_bissau_rounded_kg_evidence` and
+  `_capture_warnings` — OK (§§1–5). Snapshot iterables, apply country
+  defaults with a supplied frame, and retain warning categories. Both
+  alternatives remove 80,647 priced reports and retain 77,155 from 2018-19.
+  Of 129,384 positive 2021-22 reports, A converts 99,760 across 169 items
+  and B converts 11,856 across 100 items. A loses 56,659.32 kg through
+  lost conversions and 12,802.42 kg through changes on retained reports.
+  This comparison leaves §6 open.
+- The #1725 tests, including `_assert_impact_reconciles`, `_HeldAudit`
+  and the #1966 fixture, and the country note — OK (§§3–5). The focused
+  standard run passed 58 and skipped four marked cases. All four passed
+  separately. The note records label location, coverage and warning scope.
+  The strict API check passed. Against `028764fa8`, eight scoped keys
+  matched in fresh interpreters (default and food builds, country and
+  both wave food keys, and three framework import fingerprints). No
+  production importer or build input changed. No corpus-wide census ran.
