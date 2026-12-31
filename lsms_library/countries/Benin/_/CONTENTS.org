@@ -2357,3 +2357,11 @@ The 4,881 sale units use two lists. Of these, 2,016 have labels on
 =s16cq12b=. We look up the sale code on that list independently of the
 household's harvest answer. Both 33 and 135 mean =Sac (100 Kg)=. A sale
 with a value and no recorded unit keeps =Unit_sold= blank.
+
+* 2026-12-31 -- Food expenditure coverage in Section 7B (GH #828)
+
+In =ben_ehcvm2_qnr_men_excel_vague1.pdf=, PDF pages 37–43 correspond to
+printed pages 33–39. Questions 7B.04 and 7B.05 record quantities from own
+production and gifts. The purchase bill in 7B.08 applies to purchases.
+Printed page 37 is PDF page 41. These locators refer to the 2021–22
+first-visit form.
