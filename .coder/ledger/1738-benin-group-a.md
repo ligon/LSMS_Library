@@ -1,0 +1,116 @@
+# Prior-Art Ledger — Benin recurring Non panel households (GH #1738)
+
+Search tier used was ripgrep and local Git history at
+`a09e8c22fe2fb204c4cfc518b29fd62fe050e994`, per AGENTS.md “Code intelligence”.
+Inherits [STANDING.md](STANDING.md), [the original audit](1738-benin-unlinked-preloaded-rosters.md),
+[Design A](894-panel-ids-design-a.md) and [held checks](2810-held-test-failures.md).
+
+## §1 Task, restated
+
+Apply @ligon's 2026-12-31 Option 1 ruling (comment 8241740275) to the
+Benin 2021-22 to 2018-19 crosswalk. Add only the 45 high-confidence
+same-key continuations. Disclose the inference on the corresponding
+households, expose its source observations and keep their 2021-22
+`panel_weight` missing. Leave membership and #1565 alone.
+
+## §2 Existing machinery
+
+| Existing path and symbol at parent | Purpose and controls | Decision |
+| --- | --- | --- |
+| `lsms_library/_benin_unlinked_panel_rosters_audit.py:85,211,283,469` | Partition, prepare raw ages, score own key and classify Group A. `test_gh1738_benin_unlinked_panel_rosters.py` also pins isolation from builds. | Reuse as independent oracle |
+| `Benin/_/panel_ids.py:121–251` | `all_preloaded_left`, `link`, both ID formatters, `check_single_pass`, inputs and Design A writer. `test_benin_panel_ids.py` and persistence tests. | Extend |
+| `Benin/2021-22/_/mapping.py:32–66` | Raw ID eligibility in `sample`, stratum stamp and wave prefix. #1575 and #1705 tests. | Extend |
+| `lsms_library/ehcvm.py:873,899` | Stratum stamp and a link-only proxy for other waves. Link membership alone cannot determine Benin eligibility. | Reuse stratum stamp |
+| `lsms_library/derivations.py:201,640,780`, `country.py:4835,12078` | Union of keys, row counts, native input reads and a single raw-to-served walk. Panel properties return dicts. | Reuse |
+| `country.py:2531,7047,10810,14283` | Wave and country fingerprints, JSON selection and within-wave weight scaling. | Measure with package helpers |
+| `tests/_held_checks.py` | Withhold failures from synchronous fixtures and comparisons. | Reuse |
+
+## §3 Definitions & conventions in force
+
+- See STANDING.md §§3–4, CLAUDE.md “Derived Values”, “sample() and Cluster
+  Identity” and “Panel ID Transitive Chains”, and `lsms_library/data_info.yml`
+  (sample, panel_ids). The panel-ids and sample subskills document the
+  committed crosswalk and independent weight normalization.
+- `Benin/_/CONTENTS.org`, “2026-11-13 -- Benin is a panel country” and
+  “2026-12-30 -- Audit of unlinked 2021-22 pre-loaded panel rosters”.
+  Use the survey answers for age. Published individual age can already
+  incorporate the earlier roster. The BID's “only households marked as
+  panel” is in tension with the new inference, which must be visible.
+
+## §4 Invariants & assumptions
+
+- Match on the original pair and person number. Require all preloads to
+  fit, including leavers. At least half the entire earlier roster must
+  match among still-members on sex and age increasing 1–5 years, with
+  at least one match and either head-sex agreement or two matches.
+  The replacement indicator can coexist with a strict match. The
+  decision gives it no veto. Keep it auditable.
+- The 6,815 native links, 63 anti-links, exclusions of new keys, and all
+  2018-19 IDs and weights stay intact. Check collisions against both
+  complete covers. Only the framework walks raw prefixed IDs.
+- Use the staged private runtime, sanctioned readers and aggregate
+  evidence. Both JSON files are reviewed sources. The dispatch forbids
+  writing them. Check their exact delta against an in-memory rebuild.
+
+## §5 Reuse decision
+
+| Quantity | Decision | Reason |
+| --- | --- | --- |
+| High-confidence membership | New production predicate checked against §2 | The diagnostic is intentionally isolated. Validate identity, missing evidence and unique heads before scoring. |
+| Linkage and provenance | Extend generator, registry and 2021-22 sample | A dict has no row stamps. Preserve the existing stratum key on the household carrier. |
+| Weights and IDs | Reuse existing mask and framework walk, restricting proxy eligibility to native links | Adding links alone would give refresh weights to all 45. |
+
+## §6 Open questions for the human
+
+Implementation `40586129322e4f0ada5ae102bcb2b775ca852408` follows the ruling.
+The coordinator approved the sample carrier and narrower fixture, metadata
+and panel-oracle edits at 06:53:43 UTC. The replacement indication stays
+visible with no additional veto. The two reviewed JSON sources remain a
+coordinator integration step under separate authority.
+
+---
+### Phase 3 — verification
+
+- **OK (§§2–4)**. `_load`, `_integer`, `_pair`, `_membership`, `_panel_flags`,
+  `_members` and `_head_sex` use local formatters and original household
+  and person numbers. Checks cover malformed and missing evidence, duplicate
+  identities, head conflicts and reordered numeric/string inputs.
+- **OK (§§2–5)**. `group_a_continuations` and `link` agree exactly with the
+  isolated audit on the 116 recurring Non panel keys. The 45 additions
+  leave the other 71 and every new key unlinked. The same classifier and
+  implementation agreed on 2,048 invented cases spanning all six tiers.
+  `all_preloaded_left` and its input reader retain the 63 exclusions.
+- **OK (§§2–4)**. `_native_sources`, `_sources`, `reviewed_links`,
+  `check_single_pass` and `crosswalks` check the release, counts and both
+  namespaces before publication. The in-memory pair has 6,860 links,
+  zero removals or retargets and no collisions on the 8,032-household cover.
+  The writer was deliberately not run.
+- **OK (§§2–5)**. `inputs_group_a`, the registry, `_linked_ids` and `sample`
+  agree on exactly 252 preload rows for 45 stamped households. The raw Wave
+  keeps the prefix. Country walks once. The carrier keeps the stratum key.
+  Aligned on the original cover, only `i` and `Derivation` change on those
+  45 rows. The 6,815 native proxies, both weight columns, all clusters and
+  the full baseline sample agree exactly. Benin-only Feature and Country agree.
+- **OK (§§2–4)**. Positive membership and paired-source checks fail on a
+  same-count swap or mismatched maps. On the projected pair 23 held checks
+  passed, plus seven additional weight checks and five repeated with cache
+  reads off. With the original maps installed, 86 standard tests and five
+  supplemental controls passed. The new entry-count check and eight of
+  23 held checks correctly reject that snapshot. All six #1966 checks
+  passed again after the code commit. Keep the guards through integration.
+- **OK (§2)**. Strict API audit and diff checks passed. The edits moved
+  25/25 Benin country and 50/50 table-wave fingerprints, including all
+  39 country/wave declarations in common. Projecting both source updates
+  moved them again. Framework transform fingerprints for these 25 names
+  did not move. No corpus-wide build or inference.
+
+### Paired-source integration
+
+The reviewed selection needs both committed Design A sources. Compare
+the original pair with the PR #2722 classifier first. Only the 45 strict
+same-key additions may differ in either map. Rebuild with the existing
+country generator in a private checkout. Verify both maps in a fresh
+process before accepting any change. Retain all 6,815 native links and
+the distinction between native and inferred panel weights. Update the
+historical population source and its generated note together, changing
+only the reference to household linkage.
