@@ -1624,3 +1624,30 @@ The file records 5,101 sale units. Keep the seven answered even
 where the harvest unit is blank, and keep the units on the three sales
 with =s16cq17= coded 9,999. Of the 5,094 records with both units, 282
 have different answers.
+
+* 2026-12-31 -- Food kilogram estimates use the earlier evidence (GH #1725)
+
+The 13 November account of the pooled estimate above describes what
+happened when the second wave was added. On 31 December the maintainer
+chose “Allow earlier-wave factors, with provenance.” Reports carrying
+=Guinea-Bissau::food_acquired::s07b-quantities-rounded-to-even= keep their
+released quantities and bills. The kilogram ladder excludes them when
+fitting both purchase and non-purchase price ratios. The separate 3,945
+zero-withheld reports keep their own key and missing amounts.
+
+For 2018-19 this restores 226,906.88 kg. The sum of the 77,155 grouped
+unit values returns to 64,909,901.59 XOF/kg. This sum is a diagnostic.
+Household spending is unchanged.
+
+For 2021-22 the 129,384 positive reports include 11,856 direct metric
+conversions and 87,904 conversions estimated from 2018-19 prices.
+Together they yield 179,147.86 kg. The other 29,624 positive reports
+keep their native units in =food_quantities(units='kgs')=. There are
+62,744 grouped prices in =food_prices(units='kgvalue')=. Restricting
+the request to 2021-22 still uses the earlier evidence (GH #1487).
+Both tables carry =attrs['kg_factor_evidence']['rounded']=. Its
+=borrowed_from= counts conversions by the wave supplying the prices.
+
+The estimates depend on the comparability of units across waves.
+They cannot recover unrounded answers. The separate weights in the
+20 December entry remain unused (GH #1727).

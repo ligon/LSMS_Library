@@ -2730,6 +2730,31 @@ def _rows_older_than_their_table(df):
 #: an NA ``s`` and any non-canonical spelling are not known to be purchases.
 _KG_EVIDENCE_SOURCE = 'purchased'
 
+# GH #1725. The released quantities and their derived bills remain on
+# food_acquired. This exact key makes them ineligible for kilogram estimation.
+_GNB_ROUNDED_KEY = 'Guinea-Bissau::food_acquired::s07b-quantities-rounded-to-even'
+
+
+def _rounded_kg_rows(df):
+    """Positions carrying the registered key, or None for an unaffected frame."""
+    if 'Derivation' not in df:
+        return None
+    country = df.attrs.get('country')
+    if not has_country(df) and isinstance(country, str) and country != 'Guinea-Bissau':
+        return None
+    from .derivations import MULTI_SEP
+
+    names = df['Derivation']
+    # Trim the parts of a union as derivations.union_keys does.
+    matches = [name for name in names.unique() if isinstance(name, str)
+               and any(key.strip() == _GNB_ROUNDED_KEY for key in name.split(MULTI_SEP))]
+    if not matches:
+        return None
+    marked = names.isin(matches).to_numpy(dtype=bool)
+    if has_country(df):
+        marked = marked & (_level_or_column(df, 'country') == 'Guinea-Bissau')
+    return marked if marked.any() else None
+
 
 def _purchase_rows(df):
     """Row mask of ``s == 'purchased'``, or ``None`` when *df* has no ``s``."""
@@ -2822,6 +2847,47 @@ def _kg_evidence_ledger(df, *, read=True):
         ('<NA>' if pd.isna(k) else str(k)): int(n)
         for k, n in left_out.value_counts(dropna=False).items()}
     return ledger
+
+
+def _rounded_kg_record(df, marked, keep, source, *, infer, fallback_ran):
+    """Count fit exclusions and conversions of served positive reports (#1725)."""
+    priced = _priced_rows(df)
+    eligible = ~marked
+    purchases = _purchase_rows(df)
+    if purchases is not None and not fallback_ran:
+        eligible &= purchases
+    q = _as_float(df['Quantity']) if 'Quantity' in df else np.zeros(len(df))
+    positive = marked & np.isfinite(q) & (q > 0)
+    if keep is not None:
+        positive = positive[keep]
+    direct = positive & np.isin(source, ('metric', 'survey_kg'))
+    inferred = positive & ~direct & (source != 'none')
+
+    waves, borrowed = [], {}
+    if infer and 't' in df.index.names:
+        t = df.index.get_level_values('t')
+        waves = sorted(str(w) for w in t[eligible & priced].dropna().unique())
+        # A wave with eligible prices may still fail the support gates.
+        # Attribute conversions only when every possible bill came from
+        # one known wave in one country, including measured-kg baselines.
+        bill = _as_float(df['Expenditure'])
+        possible = eligible & np.isfinite(bill) & (bill != 0)
+        donors = t[possible & ~_is_currency_denominated(_level_or_column(df, 'u'))].unique()
+        if (len(donors) == 1 and pd.notna(donors[0]) and inferred.any()
+                and not is_pooled(df, 'food_kg_factors')):
+            served = t if keep is None else t[keep]
+            count = int((inferred & served.notna() & ~served.isin(donors)).sum())
+            if count:
+                borrowed[str(donors[0])] = count
+    return {
+        'key': _GNB_ROUNDED_KEY, 'unit': 'kg',
+        'rows_excluded': int(marked.sum()),
+        'priced_rows_excluded': int((marked & priced).sum()) if infer else 0,
+        'eligible_price_waves': waves,
+        'positive_reports': int(positive.sum()), 'direct': int(direct.sum()),
+        'inferred': int(inferred.sum()), 'borrowed_from': borrowed,
+        'without_factor': int((positive & (source == 'none')).sum()),
+    }
 
 
 def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
@@ -2928,7 +2994,12 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
         #1509): ``source`` (``'purchased'``), ``source_level`` (the frame has
         an ``s``), ``priced_rows_read`` and, by ``s``,
         ``priced_rows_excluded``, over every row the estimators read (so not
-        restricted by ``serve_waves``).  Its ``fallback`` entry is the
+        restricted by ``serve_waves``).  On inputs carrying Guinea-Bissau's
+        rounded-quantity key, ``rounded`` records the excluded rows and
+        eligible price waves (#1725). It counts direct, inferred and
+        unresolved positive reports in the requested waves. ``borrowed_from``
+        counts inferred reports served from a uniquely identifiable other
+        wave. The ``fallback`` entry is the
         fallback rungs' own account: ``layer`` (``item_unit_nonpurchase``),
         ``ran`` (the non-purchase estimate, which gives both rungs, was
         made), ``priced_rows_read`` by ``s`` (every row it read), and over the
@@ -3142,9 +3213,16 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
                  tight_tolerance=tight_tolerance,
                  baseline_max_spread=baseline_max_spread)
     infer = have_price and bool(local_group_levels)
+    # GH #1725. Exclude the same positions before both source filters, the
+    # size pool and the older-wave overlay. Keep the originals for serving.
+    marked = _rounded_kg_rows(df)
+    fit = df
+    if marked is not None and infer:
+        fit = df.assign(**{col: df[col].mask(marked)
+                           for col in ('Expenditure', 'Quantity_kg') if col in df})
     # GH #1509 (ruling @ligon 2026-11-12, "all purchase rows"): the estimators
     # read purchases only.  Every row is still served below.
-    priced = _purchase_evidence(df)
+    priced = _purchase_evidence(fit)
     rungs, size_pool_rows = _pooled_kg_rungs(
         priced, units, seeded, group_levels, item_col, gates, infer,
         pool_countries=pool_countries)
@@ -3186,7 +3264,7 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
                 'kg_unit': np.full(n_read, np.nan)}
     fallback_ran = False
     fallback_read = np.zeros(n_read, dtype=bool)
-    nonpurchase = _nonpurchase_evidence(df) if (infer and have_item) else None
+    nonpurchase = _nonpurchase_evidence(fit) if (infer and have_item) else None
     if nonpurchase is not None:
         if not rungs['cell_priced'].all():
             est, _ = _pooled_kg_rungs(
@@ -3212,7 +3290,7 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
     evidence = df
     # GH #1509.  Over the rows the estimators READ, like the floors, so a
     # ``serve_waves=`` request reports the whole estimate.
-    evidence_ledger = _kg_evidence_ledger(evidence, read=infer)
+    evidence_ledger = _kg_evidence_ledger(fit, read=infer)
     if fallback_ran:
         s_read = pd.Series(_level_or_column(evidence, 's'), dtype=object)[
             fallback_read]
@@ -3585,6 +3663,9 @@ def food_kg_factors(df, *, volume_as_mass=True, item_col='j', unit_kg=None,
             'no_estimate': int((rest & ~cell_purchased).sum()),
         },
     }
+    if marked is not None:
+        evidence_ledger['rounded'] = _rounded_kg_record(
+            evidence, marked, keep, source, infer=infer, fallback_ran=fallback_ran)
     out.attrs['kg_factor_evidence'] = evidence_ledger
     out.attrs['kg_factor_baseline_gate'] = {
         'baseline_max_spread': baseline_max_spread,
@@ -3758,7 +3839,7 @@ PURCHASE_GAP_DONOR_CLASSES = {
     'GhanaLSS::food_acquired::12b-fortnight': 'own-evidence',
     'GhanaLSS::food_acquired::8h-farmgate': 'own-evidence',
     # Released quantities rounded; the unit value is the household's own.
-    'Guinea-Bissau::food_acquired::s07b-quantities-rounded-to-even': 'own-evidence',
+    _GNB_ROUNDED_KEY: 'own-evidence',
     'Guinea-Bissau::food_acquired::s07bq03a-rounded-to-zero-withheld': 'withheld',
     # Mali EAC-I keeps a missing-code passage (#2482). Any usable price
     # on the pooled row comes from that household's own measured purchase.
