@@ -331,13 +331,19 @@ def test_offline_two_wave_country_and_feature_preserve_optional_dtypes(monkeypat
 
 def _check_diagnostics(frame):
     scheme = diagnostics._load_scheme('Senegal')
-    checks = (
-        diagnostics._check_declared_columns(frame, scheme, 'plot_inputs'),
-        diagnostics._check_no_all_null_columns(frame, scheme['plot_inputs']['optional']),
-        diagnostics._check_dtype_consistency(frame, scheme, 'plot_inputs', stage='finalized'),
+    # Retain only booleans. A diagnostic from a different check can
+    # otherwise enter pytest's display of locals on an earlier failure.
+    passed = (
+        diagnostics._check_declared_columns(frame, scheme, 'plot_inputs').status == 'pass',
+        diagnostics._check_no_all_null_columns(
+            frame, scheme['plot_inputs']['optional']
+        ).status == 'pass',
+        diagnostics._check_dtype_consistency(
+            frame, scheme, 'plot_inputs', stage='finalized'
+        ).status == 'pass',
     )
-    for name, check in zip(('declared columns', 'null columns', 'dtypes'), checks, strict=True):
-        if check.status != 'pass':
+    for name, ok in zip(('declared columns', 'null columns', 'dtypes'), passed, strict=True):
+        if not ok:
             pytest.fail(f'plot_inputs failed the {name} check', pytrace=False)
 
 
@@ -357,6 +363,10 @@ def test_private_diagnostic_failures_use_fixed_names(monkeypatch, failed):
     with pytest.raises(pytest.fail.Exception) as raised:
         _private(_check_diagnostics)(pd.DataFrame())
     assert str(raised.value) == f'plot_inputs failed the {failed} check'
+    # The frame and scheme here are invented. Check what --showlocals
+    # could render, including messages from subsequent diagnostics.
+    entry, = (item for item in raised.traceback if item.name == '_check_diagnostics')
+    assert 'invented-answer' not in repr(entry.locals)
     assert not raised.value.pytrace
     assert raised.value.__context__ is None
 
