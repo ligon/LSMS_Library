@@ -397,11 +397,10 @@ nothing is reduced and =LSMS_GRAIN_STRICT=1= produces zero
   variable labels.
 - Relatedly, the =s09aq01= value label for event 02 says "Tabaski *2018*"
   where the questionnaire prints "Tabaski *2017*".  Recorded, not corrected.
-- *The item labels come from the INSTRUMENT, not the =.dta=.*  Unlike
-  =s07bq03b= (whose value labels were lost -- see "food_acquired units"
-  above), the s09 code variables *do* carry Stata value labels.  But those
-  are truncated at ~110 characters, so the questionnaire sheets are the
-  source for =nonfood_items= in =categorical_mapping.org=.
+- *The item labels come from the instrument.* The s09 code variables
+  carry Stata value labels truncated at ~110 characters, so the
+  questionnaire sheets supply =nonfood_items= in =categorical_mapping.org=.
+  For the partial labels on =s07bq03b= see “food_acquired units”.
 - *Two declared items are never reported*: 627 "Vignette automobile/moto"
   (Vehicle Road Tax) and 649 "Taxes d'habitation ... taxes de voiries"
   (Property and Municipal Taxes).  120 of 122 items are delivered.  They are
@@ -451,11 +450,12 @@ Niger.  *Verify per country before assuming it* -- that is what the
 
 * food_acquired units (Benin<->Togo codebook link)
 
-Togo's =s07bq03b= unit variable stores bare numeric codes (100-662): its
-=.dta= lost the Stata value labels, so =convert_categoricals=True= still
-returns codes.  The labels survive in the *sibling EHCVM countries* whose
-=.dta= kept them --- chiefly *Benin*, which uses the identical standardized
-coding (=100=Kg=, =101=Litre=, =107=Boite=, =124=Gousse=, ...).
+Correction for GH #794. The 2018 Data1 file has a partial label list
+for =s07bq03b=. All 15 labels agree with the shared codebook. The
+categorical reader returns 13 of them on 93,991 of 112,087 rows and
+numeric codes on the remaining 18,096. The shared numeric lookup covers
+16,071 of those rows. Benin and the other EHCVM countries use the same
+standard codes (=100=Kg=, =101=Litre=, =107=Boite=, =124=Gousse=, ...).
 
 The decode therefore borrows the sibling labels: the shared codebook
 =lsms_library/categorical_mapping/ehcvm_units.org= (=#+name:ehcvm_units=,
@@ -1055,7 +1055,7 @@ codes 70,581; the wave's =LastPurchaseUnitCode= formatter restores 70,581 row fo
 Without it those 15,412 rows read as another unit, and each with a purchased quantity
 serves =Expenditure= NA, silently.
 
-*=u=.*  This file labels its codes, unlike 2018's, in lower case for several.  The YAML
+*=u=.*  This file has more unit labels than 2018, several in lower case. The YAML
 maps nine labels onto what =ehcvm_units= calls the code, so =u= agrees across the waves.
 Three of the codes 2018 leaves undecoded have labels here (659 =Main=, 660 =Quartier=,
 662 =Tête=).  They are served as labels here and 2018 is not re-decoded.  [2026-11-12:
@@ -2291,3 +2291,33 @@ The file records 6,279 sale units. The sale list spells a 100 kg sack
 spelling. Five more reports have a positive quantity or value and no unit
 answer, one of them with positive quantity. Those five keep =Unit_sold=
 blank and Metrology still borrows =u= for them under Q2210-2.
+
+* 2026-12-31 -- Distinguish the 2018 notes from the Data1 release (GH #794)
+
+=2018/_/notes.org= takes category positions from another food extract.
+Its beef entry has U+00C5 U+0093. The country table has =Viande de bÅ__uf=
+(with two underscores). Neither establishes a product code or the spelling
+read from =2018/Data1/s07b_me_tgo2018.dta=. That release has labels for
+136 of 138 observed product codes. All 112,075 labelled rows match the
+lookup. The two remaining numeric codes pass through on 12 rows.
+
+The 47 reversible spellings account for 38,363 matches. A spelling with a
+lost ligature adds 877, giving 39,240 across 48 keys. Reversing the input
+alone loses 15,745 matches and changes 15,500 projected names. Changing
+only the keys loses 38,363 matches and changes 38,363 names. Moving both
+together preserves matches and projected names at this lookup. Reverse
+lookup conflicts still differ. The 2021-22 household product projection
+had no such spellings.
+
+The shared =harmonize_food= has 251 inputs and 179 Preferred labels. Of 47
+strictly reversible inputs, 36 have same-target twins and 11 have none.
+The comment saying the table is absent in =2018/_/crop_production.py=
+conflicts with the current table and its =_maybe_map('harmonize_food')=
+call. Check that consumer before changing any shared key. On the unit axis,
+the 2021-22 card confirms =Caisse= for 114 as noted above. The 2018 hook
+only borrows labels for 659, 660 and 662 and leaves 114 unchanged.
+
+The named food lookup used by the harvest script also depends on the
+process text codec (GH #926). The lookup alone raises =UnicodeDecodeError=
+with an ASCII default. With explicit UTF-8 it gives all 251 pairs. This
+checks the dictionary only, without reading harvest records.
