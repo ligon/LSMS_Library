@@ -393,8 +393,12 @@ class TestGH1699HeldGhanaLSSAudit:
         c, res = held_ghanalss_audit
         census = res["census"]
 
-        # Exact metric-kg matched row counts at v / Region / wave for GLSS1-3
-        assert int(census.loc["1987-88", "rung_v_rows"]) == 24706
+        # Three 1987-88 Value rows have no positive Expenditure, so no price can reach them.
+        gap = census["value_rows"] - census["value_eligible_rows"]
+        assert gap[gap > 0].to_dict() == {"1987-88": 3}
+
+        # Rows a metric price reaches at v / Region / wave for GLSS1-3
+        assert int(census.loc["1987-88", "rung_v_rows"]) == 24704
         assert int(census.loc["1987-88", "rung_region_rows"]) == 4420
         assert int(census.loc["1987-88", "rung_wave_rows"]) == 152
 
