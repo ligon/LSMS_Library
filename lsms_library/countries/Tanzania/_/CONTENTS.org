@@ -2846,6 +2846,24 @@ can give the same rate difference. Compare both fields.
 These checks cannot establish which field, if any, was entered in error.
 The served rate remains the village bill per reported native unit.
 
+In Y5 the #2633 comparison by source item includes interviews with only
+a regional match. Repeating it by sampling cluster requires
+=match == "cluster"=. This leaves 4,475 of 4,781 positive kg quotes.
+The nine possible reversals remain. The count of low rates with other
+bills falls from 12 to 11. Both comparisons use each source item
+separately, even where #2657 groups several varieties under one food.
+
+For #2649, count quotes in the fourteen foods with complete geography
+before requiring either reference. Of 4,372 single-quote cells, 923
+have both a district rate and a purchase median.
+Only 660 have at least three purchasing households. All six joint
+discrepancies meet that stronger condition. Restricting purchases to
+=same location= under #2290 leaves 345 cells with both references and
+at least three households. Excluding only =new location= leaves 604,
+since it retains unknown and inapplicable cases. A match in the same
+wave and sampling cluster establishes neither the place of purchase nor
+simultaneous interviews.
+
 *** =CONTENTS.org= WAS a build input here --- RESOLVED by retiring the script (GH #836, 2026-10-17)
 
 =Tanzania/_/food_acquired.py= used to read its item-label table out of *this
