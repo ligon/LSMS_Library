@@ -110,3 +110,16 @@ Verified on the supplied private base and implementation `807e5c714947`.
   wave input hash moves. The country schemes also change script stamps
   for 7 earlier and 6 later producers in Benin, and 9 earlier and 3
   later producers in Senegal. No wider sweep.
+
+### Integration with Benin Group A
+
+The #1738 household oracle still derives the native and inferred links
+separately. Keep that distinction when checking leavers. The household
+link does not determine a member's departure. Correct the shared field
+advice as well. Pandas nullable comparisons propagate a missing flag,
+so a direct negative comparison discards the whole earlier wave. The
+reviewed mixed-wave test instead treats an unasked flag as no evidence
+of departure. Only a recorded departure removes a person from the
+current-member view. The earlier reader can omit the column entirely.
+The Benin work module still covers current members only. Correcting
+its header moves its script fingerprint without changing its behavior.
