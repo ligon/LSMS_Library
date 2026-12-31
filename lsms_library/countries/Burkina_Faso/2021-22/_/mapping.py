@@ -1108,6 +1108,25 @@ def inputs_harvest_from_dispositions(wave):
     return out[['t', 'i', 'plot_id', 'crop', 's16dq01'] + raw].set_index(['t', 'i', 'plot_id', 'crop'])
 
 
+def harvest_container_inputs(container_units):
+    """GH #1976. Reuse the recorded-kg mask and the builder's disposition placement."""
+    from lsms_library.ehcvm import DISPOSITIONS
+    harvest, c, records, d, unit_table = _raw_crop_frames()
+    fields = ['i', 'plot_id', 'crop']
+    line = harvest[fields].join(
+        c[['s16cq02', 's16cq03', 's16cq04', 's16cq11', 's16cq16a', 's16cq16b', 's16cq16c']])
+    line['containers'] = c['s16cq16a']
+    line['container_unit'] = c['s16cq16b'].map(container_units)
+    missing = derive_survey_kg_estimate(c['s16cq16c'], c['s16cq16a']).isna()
+
+    totals = _crop_disposition_totals(harvest, records, d, unit_table)
+    raw = ['s16dq01', 's16dq12'] + [f'{var}{part}' for var in DISPOSITIONS for part in 'ab']
+    placed = _place_crop_records(harvest, records)[fields].join(d[raw])
+    placed['containers'] = totals['Quantity']
+    placed['container_unit'] = totals['u']
+    return pd.concat([line.loc[missing], placed], ignore_index=True)
+
+
 def plate_inputs(plate_unit):
     """2021-22 raw codes and amounts for #1963, one row per estimated role.
 

@@ -7257,8 +7257,9 @@ the study design in [[file:../../../../docs/guide/isa-food-aggregate.md][the ISA
 
 * 2026-12-29 -- Out-of-sample & R32 valuation audit of EHCVM harvest containers (GH #1976)
 
-*Status: Tier-C ruling pending; NO served value and NO cache hash moved.*
-After GH #1963 converted unit code 3 (=Plat yorouba=), three named local containers remain
+*Pre-ruling audit.* The audit changed no served value or cache hash.
+The decision and implementation appear in the 31 December entry below.
+After GH #1963 converted unit code 3 (=Plat yorouba=), three named local containers remained
 unconverted (=none= on the default =harvest_kg= ladder) in =2018-19= and =2021-22=
 =crop_production=: =Sac gros= (code 6: 7,464 / 1,424 unconverted positive harvest rows),
 =Sac moyen= (code 5: 1,718 / 258), and =Tine= (code 4: 653 / 162); =Autres (à préciser)=
@@ -7417,3 +7418,49 @@ by ~25–40% while overstating vegetable/spice =Sac moyen= harvests (13–40 kg)
 (and =Sac gros + Tine= 92.9% / 86.3%).  *Cache:* 0 Burkina Faso country or wave cache hashes
 move; =lsms_library/_burkina_harvest_container_audit.py= is unimported by any runtime builder.
 Tests: =tests/test_gh1976_burkina_harvest_containers.py=.
+
+* 2026-12-31 -- Harvest weights for Sac gros and Tine (GH #1976)
+
+The [[https://github.com/ligon/LSMS_Library/issues/1976#issuecomment-8243792407][31 December ruling]] selects the two-weight scenario from the 29 December
+audit. In 2018-19 and 2021-22 Panel, =Burkina_Faso::crop_production::harvest-container-kg=
+fills a missing =Quantity_kg= from positive finite =Quantity= in =Sac gros=
+(code 6, 100 kg) or =Tine= (code 4, 20 kg). =Sac moyen= (code 5) gets
+no rate. The original units, quantities and sale answers remain available.
+The 2014 EMC factors, food units and plot inputs are unchanged.
+
+In #2707 the large sack passed the pooled sales bias and precision
+checks and both waves' valuation checks. The separate crop comparison
+above includes a crop outside the band despite meeting the minimum
+sample size. The ruling uses 100 kg across crops and states.
+
+The tin passes the sale-valuation and shelled-crop checks in #2707.
+Across 2021-22 Panel and Cross_Section sales, 66.5% of the observed kg
+per tin were within 0.75 to 4/3 times 20 kg, below the 70% threshold.
+Results were weaker for unshelled groundnuts. The ruling applies the same
+20 kg estimate to all states. The Cross_Section contributes evidence only
+and stays outside the served crop table under R34.
+
+The 2018-19 harvest unit is =s16cq12b=. A sale on the same line may
+have a different unit and its own =emc-plate-kg= estimate. A harvest
+keyed =harvest-to-date= remains partial. Keep =s16cq16c= as sold state
+in 2018-19 and as the harvest total under #1722 in 2021-22. All added
+2021-22 estimates in the held release use existing single-unit
+=harvest-from-dispositions= quantities. Their plot or Farm-level placement,
+the #1722 and #2202 exclusions, and all earlier derivation keys stay intact.
+
+The =survey_kg= rung now includes 8,117 more harvests in 2018-19
+(7,464 sacks and 653 tin harvest lines) and 1,586 in 2021-22
+(1,424 and 162). The two-wave results match the =Sac gros= plus =Tine=
+scenario above. Inspect =Country("Burkina_Faso").derivation_inputs(key)=
+for the original answers, =containers=, =container_unit= and =kg_per_container=.
+A synthetic example in a checkout uses the registered rule directly.
+
+#+begin_src python
+import pandas as pd
+from lsms_library.derivations import records_for, resolve_callable
+
+key = "Burkina_Faso::crop_production::harvest-container-kg"
+rule = resolve_callable(records_for("Burkina_Faso", "crop_production")[key].function)
+print(rule(pd.Series([2, 3, 4]), pd.Series(["Sac gros", "Tine", "Sac moyen"])).tolist())
+# [200.0, 60.0, nan]
+#+end_src

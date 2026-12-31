@@ -23,7 +23,6 @@ Pure tests need no data.  The oracles read s16c and s16d directly through
 from __future__ import annotations
 
 import importlib.util
-import pathlib
 import warnings
 
 import pandas as pd
@@ -32,17 +31,7 @@ import pytest
 import lsms_library as ll
 from lsms_library.local_tools import get_dataframe
 from lsms_library.paths import countries_root
-
-
-def _tests_conftest():
-    path = pathlib.Path(__file__).with_name("conftest.py")
-    spec = importlib.util.spec_from_file_location("lsms_tests_conftest", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-requires_s3 = _tests_conftest().requires_s3
+from tests._held_checks import private_held_check
 
 COUNTRY = "Burkina_Faso"
 WAVE = "2021-22"
@@ -266,6 +255,7 @@ def test_household_id_is_the_country_rule(mapping):
 # ----------------------------------------------------------------------- data
 
 @pytest.fixture(scope="module")
+@private_held_check
 def raw():
     data = ROOT / WAVE / "Data" / "Panel"
     c = get_dataframe(str(data / "s16c_me_bfa2021.dta"), convert_categoricals=False)
@@ -280,6 +270,7 @@ def raw():
 
 
 @pytest.fixture(scope="module")
+@private_held_check
 def served():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -303,7 +294,8 @@ def _lines_per_pair(c, d):
     return lines.reindex(pd.MultiIndex.from_arrays([d["hh"], d["s16dq01"]])).fillna(0)
 
 
-@requires_s3
+@pytest.mark.requires_s3
+@private_held_check
 def test_value_sold_is_the_raw_s16d_sum(served):
     d = get_dataframe(str(ROOT / WAVE / "Data" / "Panel" / "s16d_me_bfa2021.dta"),
                       convert_categoricals=False)
@@ -311,7 +303,8 @@ def test_value_sold_is_the_raw_s16d_sum(served):
         pd.to_numeric(d["s16dq06"], errors="coerce").sum(), rel=1e-12)
 
 
-@requires_s3
+@pytest.mark.requires_s3
+@private_held_check
 def test_every_sale_is_on_exactly_one_row_by_crop_code(served, raw):
     c, d = raw
     sales = _sales(d)
@@ -327,7 +320,8 @@ def test_every_sale_is_on_exactly_one_row_by_crop_code(served, raw):
     assert (farm["production_obs"] == OBS_NA).all()
 
 
-@requires_s3
+@pytest.mark.requires_s3
+@private_held_check
 def test_the_sale_state_is_served_on_every_sale(served, raw):
     """GH #1528 for 2021-22: s16dq05d, folded as 2018-19 folds it, answer kept literally."""
     _, d = raw
@@ -341,7 +335,8 @@ def test_the_sale_state_is_served_on_every_sale(served, raw):
     assert others["Condition_sold"].isna().all() and others["condition_sold_native"].isna().all()
 
 
-@requires_s3
+@pytest.mark.requires_s3
+@private_held_check
 def test_recorded_harvest_is_partial_and_keyed(served, raw):
     c, _ = raw
     q = pd.to_numeric(c["s16cq16a"], errors="coerce")
@@ -353,7 +348,8 @@ def test_recorded_harvest_is_partial_and_keyed(served, raw):
     assert keyed["Quantity"].sum() == pytest.approx(q.sum())
 
 
-@requires_s3
+@pytest.mark.requires_s3
+@private_held_check
 def test_harvest_from_dispositions_follows_mali_rule(served, raw):
     """A finished crop with no recorded quantity and one disposition unit (by code) gets
     the sum of its dispositions, on its single line or on its one Farm-level row.  A crop
@@ -392,7 +388,8 @@ def test_harvest_from_dispositions_follows_mali_rule(served, raw):
     assert not keyed["Derivation"].str.contains(KEY_TO_DATE, regex=False).any()
 
 
-@requires_s3
+@pytest.mark.requires_s3
+@private_held_check
 def test_served_index_is_unique_and_condition_is_in_vocabulary(served):
     assert served.index.is_unique
     cond = served.index.get_level_values("condition")
@@ -402,7 +399,8 @@ def test_served_index_is_unique_and_condition_is_in_vocabulary(served):
     assert set(sold) <= {"shelled", "unshelled", "shell_not_applicable"}
 
 
-@requires_s3
+@pytest.mark.requires_s3
+@private_held_check
 def test_production_obs_keeps_the_repeated_lines_apart(served, raw):
     c, _ = raw
     assert served.index.is_unique
@@ -422,7 +420,8 @@ def test_production_obs_keeps_the_repeated_lines_apart(served, raw):
     assert served.loc[dup, "Derivation"].isna().all()
 
 
-@requires_s3
+@pytest.mark.requires_s3
+@private_held_check
 def test_grain_strict_passes_on_crop_production(monkeypatch):
     monkeypatch.setenv("LSMS_GRAIN_STRICT", "1")
     with warnings.catch_warnings():
@@ -431,7 +430,8 @@ def test_grain_strict_passes_on_crop_production(monkeypatch):
     assert df.index.is_unique and len(df) > 0
 
 
-@requires_s3
+@pytest.mark.requires_s3
+@private_held_check
 def test_units_share_one_vocabulary(served):
     flat = served.reset_index()
     sold = set(flat["Unit_sold"].dropna())
@@ -443,7 +443,8 @@ def test_units_share_one_vocabulary(served):
     assert {"Kg", "Plat yorouba"} <= sold
 
 
-@requires_s3
+@pytest.mark.requires_s3
+@private_held_check
 def test_crop_labels_from_the_roster_text(served, raw):
     c, _ = raw
     flat = served.reset_index()
@@ -455,7 +456,8 @@ def test_crop_labels_from_the_roster_text(served, raw):
     assert len(plots) == int(codes.sum())
 
 
-@requires_s3
+@pytest.mark.requires_s3
+@private_held_check
 def test_served_crops_carry_the_2018_19_spellings(served, raw):
     """GH #1723 (UNRUN at authoring: needs the held s16c).  The four codes are served in
     the aliased words on exactly their own lines, and the old words are gone."""
@@ -469,7 +471,8 @@ def test_served_crops_carry_the_2018_19_spellings(served, raw):
         assert int((lines["crop"] == word).sum()) == int((codes == code).sum()), code
 
 
-@requires_s3
+@pytest.mark.requires_s3
+@private_held_check
 def test_no_household_is_off_sample(served):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -477,8 +480,9 @@ def test_no_household_is_off_sample(served):
     assert set(served.index.get_level_values("i")) <= set(s.index.get_level_values("i"))
 
 
-@requires_s3
+@pytest.mark.requires_s3
 @pytest.mark.parametrize("key", KEYS)
+@private_held_check
 def test_inputs_join_to_the_keyed_served_rows(served, key):
     """`derivation_inputs` returns the raw answers of each keyed row, at the served line
     grain (t, i, plot_id, crop) after the id walk (COMMON-RULES): one input row per keyed
@@ -500,8 +504,9 @@ def test_inputs_join_to_the_keyed_served_rows(served, key):
         assert got["s16dq06"].astype("float64").sum() == pytest.approx(keyed["Value_sold"].sum())
 
 
-@requires_s3
-def test_2018_19_has_only_its_own_plate_estimates():
+@pytest.mark.requires_s3
+@private_held_check
+def test_2018_19_keeps_plate_and_container_estimates_separate():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         df = ll.Country(COUNTRY).crop_production(waves=["2018-19"])
@@ -515,7 +520,13 @@ def test_2018_19_has_only_its_own_plate_estimates():
     to_date = "Burkina_Faso::crop_production::harvest-to-date"
     keys = df["Derivation"].map(
         lambda v: frozenset() if pd.isna(v) else frozenset(str(v).split(MULTI_SEP)))
-    own = keys.map(lambda k: k - {to_date})
+    container = "Burkina_Faso::crop_production::harvest-container-kg"
+    units = df.index.get_level_values("u")
+    wanted = units.isin(["Sac gros", "Tine"]) & df.Quantity.gt(0).fillna(False)
+    assert int(wanted.sum()) == 8117
+    assert (keys.map(lambda k: container in k) == wanted).all()
+    assert (plate & wanted).any()  # a container harvest with a plate sale
+    own = keys.map(lambda k: k - {to_date, container})
     assert own[plate].tolist() == [frozenset({"Burkina_Faso::crop_production::emc-plate-kg"})] * 2178
     assert (own[~plate].map(len) == 0).all()
     assert int(keys.map(lambda k: to_date in k).sum()) > 0

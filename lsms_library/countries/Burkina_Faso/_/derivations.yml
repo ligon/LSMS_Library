@@ -826,9 +826,9 @@ Burkina_Faso::crop_production::harvest-to-date:
     2018-19 the key is on the 103 lines answering s16cq10 = Non with a recorded s16cq12a
     (all positive) of the 590 Non lines, and on no line answering Oui (14,956, every one
     with a quantity) or the unlabelled code 3 (41, none with a quantity); the wave records
-    no kilograms, but a Plat yorouba line's Quantity_kg from emc-plate-kg is then the same
-    partial harvest, and the two keys share the row through derivations.MULTI_SEP, in
-    sorted order.  The inputs callable is the 2018-19 one, which serves 2018-19 and hands
+    no kilograms. On such lines, Quantity_kg from emc-plate-kg or harvest-container-kg
+    covers the same partial harvest. The keys share the row through derivations.MULTI_SEP
+    in sorted order.  The inputs callable is the 2018-19 one, which serves 2018-19 and hands
     every other wave to the 2014 callable.
   function: lsms_library.ehcvm:derive_harvest_to_date
   inputs: lsms_library.countries.Burkina_Faso.2018-19._.mapping:inputs_harvest_to_date
@@ -1234,6 +1234,54 @@ Burkina_Faso::crop_production::emc-plate-kg:
   contents: 'Burkina_Faso/_/CONTENTS.org, "2026-12-13 -- Crop unit 3 in kilograms (GH #1963)"'
   since: '2026-12-13'
 
+Burkina_Faso::crop_production::harvest-container-kg:
+  waves: ['2018-19', '2021-22']
+  columns: [Quantity_kg]
+  rule: >-
+    For a missing harvest total, multiply positive finite Quantity by 100 kg per
+    Sac gros (crop unit 6) or 20 kg per Tine (crop unit 4). Require a finite
+    product. Leave Sac moyen without a conversion factor. Use the harvest unit u
+    and leave the sale untouched. Keep all kilograms already served under the
+    GH #1722 rules. A partial harvest stays partial. A finished harvest in
+    2021-22 Panel keeps its single-unit disposition total on its existing plot
+    or Farm-level row. No mixed-unit or withheld total is reconstructed here.
+    The survey_kg rung reads the resulting total. The inputs give containers,
+    container_unit and kg_per_container alongside the original answers.
+  function: lsms_library.countries.Burkina_Faso._.burkina_faso:derive_harvest_container_kg
+  inputs: lsms_library.countries.Burkina_Faso._.burkina_faso:inputs_harvest_container_kg
+  raw_variables: [s16cq04, s16cq12a, s16cq12b, s16cq11, s16cq16a, s16cq16b,
+                  s16cq16c, s16dq01, s16dq02a, s16dq02b, s16dq03a, s16dq03b,
+                  s16dq05a, s16dq05b, s16dq12, s16dq13a, s16dq13b]
+  assumptions:
+    - text: >-
+        Apply the two fixed weights across crops and product states. Treat
+        Tine as 20 kg even for unshelled groundnuts, where evidence is weaker.
+      basis: modelling-choice
+      evidence: >-
+        GH #1976, maintainer decision of 31 December 2026. The 2014 EMC Y09C
+        medians and 2021-22 sold kg per unit support these nominal weights.
+        The EHCVM labels themselves give no size. Sac moyen fails the checks.
+    - text: >-
+        The two EHCVM rounds use different questions. In 2018-19 the harvest
+        quantity and unit are s16cq12a/b and s16cq16c is sold product state.
+        In 2021-22 s16cq16a/b/c give harvest quantity, unit and estimated kg.
+        A reconstructed harvest uses the dispositions under GH #1437.
+      basis: variable-label
+      evidence: >-
+        Burkina Faso EHCVM s16c, 2018-19 and 2021-22 Panel, and Panel s16d.
+        GH #1722 and #2202 govern unavailable answers and withheld sums.
+  validated_against: >-
+    In #2707 Sac gros met the pooled sales bias and precision criteria
+    and both waves' valuation criteria. One crop with sufficient evidence
+    fell outside the pre-specified crop-level band. The ruling uses 100 kg
+    per large sack across crops and states. The tin passes the
+    sale-valuation and shelled-crop checks. Its overall out-of-sample rate
+    was 66.5% within 0.75 to 4/3 times 20 kg on 2021-22 Panel and
+    Cross_Section sales, below the 70% threshold. Results were weaker for
+    unshelled groundnuts. These estimates use stated quantities and weights.
+  contents: 'Burkina_Faso/_/CONTENTS.org, "2026-12-31 -- Harvest weights for Sac gros and Tine (GH #1976)"'
+  since: '2026-12-31'
+
 Burkina_Faso::crop_production::survey-kg-estimate:
   waves: ['2021-22']
   columns: [Quantity_kg]
@@ -1246,7 +1294,8 @@ Burkina_Faso::crop_production::survey-kg-estimate:
     (8 lines) is no answer and is NA.  The held release puts every positive answer (108) on an
     unfinished line with a recorded quantity, so every keyed row also carries
     harvest-to-date: the kilograms are the part harvested so far.  A harvest-from-dispositions
-    row has no recorded kg and may carry emc-plate-kg (GH #1963).
+    row has no recorded kg and may carry emc-plate-kg (GH #1963) or
+    harvest-container-kg (GH #1976).
     Shares a row with harvest-to-date, hh-crop-sale-single-row,
     sold-kg-estimate and crop-code-from-roster-text through derivations.MULTI_SEP, in sorted
     order.  In 2018-19 the name s16cq16c is the sold product's state, and is not read here.

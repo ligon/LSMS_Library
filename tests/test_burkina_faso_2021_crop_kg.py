@@ -8,13 +8,13 @@ Mali's and Niger's (PR #1711): a 0 beside a positive quantity (on a sale, for th
 kilograms) is NA, and so is the module's code: 9999 is NA in every s16d quantity (ruling
 2026-12-01, "Mask 9999 throughout s16d"), the sold quantity included, and a household-crop
 with a coded disposition gets no harvest-from-dispositions total.  2018-19's ``s16cq16c`` is
-the sold state. GH #1963 fills missing kg in both EHCVM waves for crop code 3 only.
+the sold state. GH #1963 covers crop unit 3. GH #1976 adds missing harvest totals
+for units 4 and 6 in both EHCVM waves.
 The served-data oracles read EMC and EHCVM through ``get_dataframe``.
 """
 from __future__ import annotations
 
 import importlib.util
-import pathlib
 import warnings
 
 import numpy as np
@@ -24,17 +24,7 @@ import pytest
 from lsms_library.derivations import MULTI_SEP, records_for, resolve_callable
 from lsms_library.paths import countries_root
 from lsms_library.yaml_utils import load_yaml
-
-
-def _tests_conftest():
-    path = pathlib.Path(__file__).with_name("conftest.py")
-    spec = importlib.util.spec_from_file_location("lsms_tests_conftest", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-requires_s3 = _tests_conftest().requires_s3
+from tests._held_checks import private_held_check
 
 COUNTRY = "Burkina_Faso"
 TABLE = "crop_production"
@@ -47,6 +37,7 @@ KEY_TO_DATE = "Burkina_Faso::crop_production::harvest-to-date"
 KEY_SALE = "Burkina_Faso::crop_production::hh-crop-sale-single-row"
 KEY_DISP = "Burkina_Faso::crop_production::harvest-from-dispositions"
 KEY_PLATE = "Burkina_Faso::crop_production::emc-plate-kg"
+KEY_CONTAINER = "Burkina_Faso::crop_production::harvest-container-kg"
 PLATE = "Plat yorouba"
 EARLY = "2018-19"
 
@@ -196,6 +187,7 @@ def _read(name):
 
 
 @pytest.fixture(scope="module")
+@private_held_check
 def built():
     import lsms_library as ll
     with warnings.catch_warnings():
@@ -211,6 +203,7 @@ def _keyed(frame, key):
 
 
 @pytest.fixture(scope="module")
+@private_held_check
 def emc_rates():
     """Reconstruct the calibration from the held release, independently of the builders."""
     from lsms_library.local_tools import get_dataframe
@@ -222,8 +215,9 @@ def emc_rates():
     return by_crop.loc[by_crop["size"] >= 30, "median"].to_dict()
 
 
-@requires_s3
+@pytest.mark.requires_s3
 class TestServed:
+    @private_held_check
     def test_frozen_plate_rates_are_exactly_the_supported_emc_medians(self, emc_rates):
         spec = importlib.util.spec_from_file_location("bfa_crop_kg", ROOT / "_" / "burkina_faso.py")
         module = importlib.util.module_from_spec(spec)
@@ -235,6 +229,7 @@ class TestServed:
         rates = module.derive_emc_plate_kg(pd.Series([2., 2.]), pd.Series(["Autre (à préciser)", "Piment"]))
         assert rates.tolist() == [6., 6.]
 
+    @private_held_check
     def test_harvest_kg_is_s16cq16c_line_by_line(self, built):
         """Each served line names its raw row (production_obs = row:<fingerprint>:<n>)."""
         raw = _read("s16c_me_bfa2021.dta")
@@ -252,7 +247,8 @@ class TestServed:
         assert served.sort_index().equals(want.astype("float64").sort_index())
         assert not (got["Quantity_kg"].astype("float64") <= 0).any()
 
-    def test_each_harvest_kg_is_either_recorded_and_partial_or_a_plate_total(self, built):
+    @private_held_check
+    def test_each_harvest_kg_is_recorded_and_partial_or_a_keyed_estimate(self, built):
         _, df = built
         got = df.xs(WAVE, level="t")
         has = _keyed(got, KEY_SURVEY)
@@ -261,11 +257,16 @@ class TestServed:
         totals = _keyed(got, KEY_DISP) & plate
         # 1231 until GH #2202 withheld two Plat yorouba totals with a blank stock.
         assert totals.sum() == 1229 and _keyed(got, KEY_PLATE)[totals].all()
-        assert np.array_equal(got["Quantity_kg"].notna(), has | totals)
+        containers = _keyed(got, KEY_CONTAINER)
+        assert containers.sum() == 1424 + 162
+        assert _keyed(got, KEY_DISP)[containers].all()
+        assert not (containers & (totals | has)).any()
+        assert np.array_equal(got["Quantity_kg"].notna(), has | totals | containers)
         assert _keyed(got, KEY_TO_DATE)[has].all()
         assert not (_keyed(got, KEY_DISP) & has).any()
         assert got.loc[has, "Quantity"].notna().all()
 
+    @private_held_check
     def test_sold_kg_is_s16dq05c_on_its_sale_or_a_missing_plate_total(self, built, emc_rates):
         """Each served sale is its own s16d record, one to one by (grappe, menage, crop code):
         the code is read off the served lines' production_obs (row:<fingerprint>:<n>, the raw
@@ -321,6 +322,7 @@ class TestServed:
         off_sale = got["Quantity_sold"].isna() & got["Value_sold"].isna()
         assert served[off_sale.to_numpy()].isna().all()
 
+    @private_held_check
     def test_the_code_is_na_in_every_served_s16d_quantity(self, built):
         """3 sales carry s16dq05a = 9999: still sales (by value), with Quantity_sold NA."""
         _, df = built
@@ -332,6 +334,7 @@ class TestServed:
         assert int(sale.sum()) == 1548 and int(unknown.sum()) == 3
         assert (got.loc[unknown, "Value_sold"].astype("float64") > 0).all()
 
+    @private_held_check
     def test_sold_kg_carries_its_key_wherever_the_sale_goes(self, built):
         _, df = built
         got = df.xs(WAVE, level="t")
@@ -343,18 +346,23 @@ class TestServed:
         assert int((has & farm).sum()) > 0 and int((has & ~farm).sum()) > 0
         assert (_keyed(got, KEY_SALE) | farm)[has].all()
 
-    def test_2018_19_carries_only_estimated_plate_kilograms(self, built):
+    @private_held_check
+    def test_2018_19_carries_only_estimated_plate_and_harvest_container_kilograms(self, built):
         _, df = built
         old = df.xs("2018-19", level="t")
         assert len(old) == 15_587
-        assert int(old["Quantity_kg"].count()) == 1968
+        containers = _keyed(old, KEY_CONTAINER)
+        assert containers.sum() == 7464 + 653
+        assert old.loc[containers, "Quantity_kg"].sum() == 6804612.
+        assert int(old.loc[~containers, "Quantity_kg"].count()) == 1968
         assert int(old["Quantity_sold_kg"].count()) == 783
-        assert old["Quantity_kg"].sum() == 223933.75
+        assert old.loc[~containers, "Quantity_kg"].sum() == 223933.75
         assert old["Quantity_sold_kg"].sum() == 121225.
         # GH #2203: a partial harvest carries harvest-to-date, beside the plate key or alone.
         keys = set().union(*(set(d.split(MULTI_SEP)) for d in old["Derivation"].dropna()))
-        assert keys == {KEY_PLATE, KEY_TO_DATE}
+        assert keys == {KEY_PLATE, KEY_TO_DATE, KEY_CONTAINER}
 
+    @private_held_check
     def test_plate_sales_keep_their_own_unit_when_kg_exceeds_the_harvest(self, built, emc_rates):
         """#824 treats an inconsistent unit as a flag. #1963 preserves both answers."""
         _, df = built
@@ -371,6 +379,7 @@ class TestServed:
         assert len(fallback) == 8 and fallback["Quantity_sold_kg"].sum() == 42930
         assert fallback["Quantity_sold"].eq(fallback["Quantity"]).sum() == 5
 
+    @private_held_check
     def test_no_total_becomes_a_factor(self, built):
         """The EHCVM waves carry no factor; 2014's reported factors are its own (GH #824)."""
         _, df = built
@@ -378,6 +387,7 @@ class TestServed:
         for col in ("KgFactor", "KgFactor_sold"):
             assert col not in ehcvm.columns or ehcvm[col].isna().all()
 
+    @private_held_check
     def test_plate_inputs_reproduce_exactly_the_estimated_roles(self, built, emc_rates):
         country, df = built
         inp = country.derivation_inputs(KEY_PLATE)
@@ -397,7 +407,8 @@ class TestServed:
                     & rows[unit].eq(PLATE).fillna(False).to_numpy(dtype=bool)
                     & rows[field].gt(0).fillna(False).to_numpy(dtype=bool) & ~direct)
             estimated |= need
-            assert np.array_equal(rows[field + "_kg"].notna(), direct | need)
+            container = _keyed(rows, KEY_CONTAINER) if role == "harvest" else False
+            assert np.array_equal(rows[field + "_kg"].notna(), direct | need | container)
             got = rows.loc[need].set_index(levels).sort_index()
             raw = inp.xs(role, level="role").sort_index()
             assert got.index.is_unique and got.index.tolist() == raw.index.tolist()
@@ -422,6 +433,7 @@ class TestServed:
         assert sales["s16dq05b"].eq(3).all() and sales["s16dq05c"].isin([0, 9999]).all()
         np.testing.assert_array_equal(sales["plates"], sales["s16dq05a"])
 
+    @private_held_check
     def test_harvest_kg_reads_the_survey_total_first(self, built):
         from lsms_library.transformations import harvest_kg_factors
         _, df = built
@@ -431,10 +443,12 @@ class TestServed:
         source = factors["KgFactorSource"].groupby(factors.index.get_level_values("t")).agg(
             lambda s: int((s == "survey_kg").sum()))
         # 2014 (GH #824 (a)) asks a factor per unit, never the line's total kilograms.
-        assert source.to_dict() == {"2014": 0, EARLY: 1968, WAVE: 108 + 1229}   # GH #2202
+        assert source.to_dict() == {
+            "2014": 0, EARLY: 1968 + 8117, WAVE: 108 + 1229 + 1586}  # GH #2202, #1976
         assert np.array_equal(factors["KgFactorSource"].eq("survey_kg"), df["Quantity_kg"].notna())
 
     @pytest.mark.parametrize("key", [KEY_SURVEY, KEY_SOLD])
+    @private_held_check
     def test_inputs_join_to_the_keyed_rows(self, built, key):
         country, df = built
         with warnings.catch_warnings():
