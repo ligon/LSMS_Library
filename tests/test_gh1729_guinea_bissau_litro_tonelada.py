@@ -1,21 +1,7 @@
-"""GH #1729 -- Pre-ruling diagnostic audit tests for Guinea-Bissau ``Tonelada`` & ``Litro``.
+"""GH #1729: audit of Guinea-Bissau's ``Tonelada`` and ``Litro``.
 
-Tiers:
-- Offline synthetic & static isolation tests (always run, no S3/L1):
-  - ``u_kg`` org table reading via ``country._categorical_key_column``;
-  - ``input x unit`` cross-tabulation across all three unit columns;
-  - ``#1482`` ``Tonelada`` adjudication classifications & zero household IDs;
-  - ``Litro`` ``plot_inputs`` characterization and ``nitrogen_kg`` counterfactuals
-    (including the ``unit_kg`` vs ``volume_as_mass=False`` bypass);
-  - ``food_acquired`` ``Litro`` price-ratio vs 1:1 vs physical-density audit;
-  - AST import isolation, ``_BUILD_TRANSFORMS`` closure isolation, and
-    deterministic 64-hex cache-hash stability (zero hardcoded hash literals).
-- Held-data L1 tests (``@pytest.mark.requires_s3``):
-  - Pin exact ``2018-19`` & ``2021-22`` ``plot_inputs`` ``Tonelada``/``Litro``
-    breakdowns, purchase unit-value ratios, and ``nitrogen_kg`` counterfactuals;
-  - Pin exact ``2018-19`` & ``2021-22`` ``food_acquired`` ``Litro`` conversion
-    factors, rung counts, withheld zeros, ``volume_as_mass=False`` no-op, and
-    exact mass/price deltas.
+Invented frames exercise the labels, the area summary, the nitrogen scenarios and the
+food conversion.  ``requires_s3`` tests count the released rows.
 """
 from __future__ import annotations
 
@@ -40,7 +26,7 @@ def _is_64_hex(value: object) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Synthetic builders (zero real household identifiers)
+# Invented frames
 # ---------------------------------------------------------------------------
 
 def _synthetic_s16b_and_s16a() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -68,13 +54,13 @@ def _synthetic_s16b_and_s16a() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame
         # 4: Litro peer for pesticide (6000 XOF/L)
         dict(grappe=9001, menage=4, s16bq01=7, s16bq02=1, s16bq03a=2.0, s16bq03b=4,
              s16bq05=2, s16bq07a=np.nan, s16bq07b=np.nan, s16bq08=1, s16bq09a=2.0, s16bq09b=4, s16bq09c=12000.0),
-        # 5: miscoded_kilogram_purchase_uv (used 25 kg, bought 25 Tonelada @ 200 XOF/u)
+        # 5: kilogram_like_purchase_uv (used 25 kg, bought 25 Tonelada @ 200 XOF/u)
         dict(grappe=9002, menage=1, s16bq01=14, s16bq02=1, s16bq03a=25.0, s16bq03b=2,
              s16bq05=2, s16bq07a=np.nan, s16bq07b=np.nan, s16bq08=1, s16bq09a=25.0, s16bq09b=3, s16bq09c=5000.0),
-        # 6: miscoded_kilogram_use_vs_purchase (used 50 Tonelada phosphate, bought 50 kg @ 340 XOF/u)
+        # 6: kilogram_like_use_vs_purchase (used 50 Tonelada phosphate, bought 50 kg @ 340 XOF/u)
         dict(grappe=9002, menage=2, s16bq01=4, s16bq02=1, s16bq03a=50.0, s16bq03b=3,
              s16bq05=2, s16bq07a=np.nan, s16bq07b=np.nan, s16bq08=1, s16bq09a=50.0, s16bq09b=2, s16bq09c=17000.0),
-        # 7: miscoded_litre_use_vs_purchase (used 1.5 Tonelada pesticide, bought 1.5 Litro)
+        # 7: litre_like_use_vs_purchase (used 1.5 Tonelada pesticide, bought 1.5 Litro)
         dict(grappe=9002, menage=3, s16bq01=7, s16bq02=1, s16bq03a=1.5, s16bq03b=3,
              s16bq05=2, s16bq07a=np.nan, s16bq07b=np.nan, s16bq08=1, s16bq09a=1.5, s16bq09b=4, s16bq09c=5000.0),
         # 8: implausible_seed_tonne (used 4 Tonelada rice seed on 0.1 ha -> 40,000 kg/ha)
@@ -171,27 +157,35 @@ def test_tabulate_input_by_units_covers_all_three_unit_columns_non_mutating():
     assert int(tabs["s16bq03b"].loc["All", "All"]) == 12  # non-applied row excluded
 
 
-def test_adjudicate_tonelada_rows_synthetic_classifications_and_no_hh_ids():
+def test_adjudicate_tonelada_rows_synthetic_classifications():
     raw_num, raw_lbl, s16a_num = _synthetic_s16b_and_s16a()
     res = audit.adjudicate_tonelada_rows(raw_num, raw_lbl, s16a_num, wave="2018-19")
     assert len(res) == 7
-    assert "grappe" not in res.columns
-    assert "menage" not in res.columns
-    assert "i" not in res.columns
 
     by_rec = res.set_index("record_pos")
-    assert by_rec.loc[5, "classification"] == "miscoded_kilogram_purchase_uv"
+    assert by_rec.loc[5, "classification"] == "kilogram_like_purchase_uv"
     assert by_rec.loc[5, "ratio_purchase_uv_to_kg_median"] == pytest.approx(0.8)
-    assert by_rec.loc[6, "classification"] == "miscoded_kilogram_use_vs_purchase"
+    assert by_rec.loc[6, "classification"] == "kilogram_like_use_vs_purchase"
     assert by_rec.loc[6, "implied_xof_per_kg_if_tonne"] == pytest.approx(0.34)
     assert by_rec.loc[6, "implied_xof_per_kg_if_1kg"] == pytest.approx(340.0)
-    assert by_rec.loc[7, "classification"] == "miscoded_litre_use_vs_purchase"
+    assert by_rec.loc[7, "classification"] == "litre_like_use_vs_purchase"
     assert by_rec.loc[8, "classification"] == "implausible_seed_tonne"
     assert by_rec.loc[8, "implied_use_kg_per_ha_if_tonne"] == pytest.approx(40000.0)
     assert by_rec.loc[9, "classification"] == "plausible_organic_or_ambiguous"
     assert bool(by_rec.loc[9, "tonelada_on_gift"]) is True
     assert by_rec.loc[10, "classification"] == "implausible_organic_rate"
     assert by_rec.loc[11, "classification"] == "missing_quantity_tonne"
+
+
+def test_plot_area_reads_only_hectares_and_square_metres():
+    s16a = pd.DataFrame({
+        "grappe": 9001, "menage": [1, 1, 2, 3], "s16aq09a": [2.0, 5000.0, 5.0, np.nan],
+        "s16aq09b": [1, 2, 3, 1], "s16aq45": 1,
+    })
+    area = audit.summarize_hh_plot_area(s16a).set_index("menage")
+    assert area.loc[1, "est_ha_sum"] == pytest.approx(2.5)
+    assert area.loc[[2, 3], "est_ha_sum"].isna().all()
+    assert area["n_gps_plots"].eq(0).all()
 
 
 def test_audit_litro_plot_inputs_synthetic_and_validation():
@@ -265,7 +259,7 @@ def test_audit_food_litro_synthetic_price_ratio_vs_1to1_vs_physical_density():
 
 
 # ---------------------------------------------------------------------------
-# Static AST isolation, _BUILD_TRANSFORMS closure, & 0-hash-coupling proof
+# Static reachability
 # ---------------------------------------------------------------------------
 
 def test_audit_module_unimported_by_runtime_and_guinea_bissau_builders():
@@ -296,7 +290,7 @@ def test_audit_module_unimported_by_runtime_and_guinea_bissau_builders():
 
 
 def test_build_transforms_closure_isolated_and_hashes_deterministic():
-    """Verify zero _BUILD_TRANSFORMS closure coupling and deterministic 64-hex hashes."""
+    """No build closure contains the audit; hashes repeat on one tree."""
     assert len(_build_registry._BUILD_TRANSFORMS) > 0
     for name, (fn, _tables) in _build_registry._BUILD_TRANSFORMS.items():
         assert _AUDIT_MOD_NAME not in (getattr(fn, "__module__", "") or ""), name
@@ -318,7 +312,7 @@ def test_build_transforms_closure_isolated_and_hashes_deterministic():
 
 
 # ---------------------------------------------------------------------------
-# Held-data L1 tests (zero real household IDs)
+# Held data
 # ---------------------------------------------------------------------------
 
 @pytest.mark.requires_s3
@@ -343,17 +337,16 @@ def test_held_plot_inputs_2018_and_2021_tonelada_and_litro_pins():
     assert r18["total_rows"] == 5534 and r18["applied_rows"] == 5534
     t18 = r18["tonelada_rows"]
     assert len(t18) == 20
-    assert "grappe" not in t18.columns and "menage" not in t18.columns
     assert t18["classification"].value_counts().to_dict() == {
         "plausible_organic_or_ambiguous": 5,
         "implausible_seed_tonne": 5,
-        "miscoded_kilogram_purchase_uv": 4,
+        "kilogram_like_purchase_uv": 4,
         "implausible_organic_rate": 2,
         "unverified_seed_tonne": 2,
-        "miscoded_litre_use_vs_purchase": 1,
-        "miscoded_kilogram_use_vs_purchase": 1,
+        "litre_like_use_vs_purchase": 1,
+        "kilogram_like_use_vs_purchase": 1,
     }
-    # All 4 Unit_purchased == Tonelada rows are proven mis-coded Quilograma seed purchases
+    # The 4 tonne purchases: used in kilograms, at about the price of a kilogram
     pur18 = t18[t18["tonelada_on_purchase"]].set_index("record_pos")
     assert set(pur18.index) == {993, 2361, 3205, 4806}
     assert (pur18["unit_used"] == "Quilograma").all()

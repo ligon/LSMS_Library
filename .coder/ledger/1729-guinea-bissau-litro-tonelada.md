@@ -9,8 +9,8 @@
 
 ## §1 Task, restated
 Pre-ruling diagnostic audit for GH `#1729` on `Guinea-Bissau` (`2018-19` and
-`2021-22`, EHCVM-1 and EHCVM-2), strictly read-only with zero changes to
-`lsms_library/countries/Guinea-Bissau/` or runtime builders (`0` cache hashes moved):
+`2021-22`, EHCVM-1 and EHCVM-2), strictly read-only with no change to
+`lsms_library/countries/Guinea-Bissau/` or a runtime builder:
 
 1. **Part A (`plot_inputs`, `s16b_me_gnb2018.dta` & `s16b_me_gnb2021.dta`)**:
    reconcile `development` state (`2018-19` wired with `u_kg = {Quilograma: 1,
@@ -18,7 +18,7 @@ Pre-ruling diagnostic audit for GH `#1729` on `Guinea-Bissau` (`2018-19` and
    `Tonelada` line corrections in `lsms_library/_s16b_decisions.py`; `2021-22`
    `s16b` held in L1 but unwired); tabulate every `input x unit` across all three
    unit columns (`u` / `s16bq03b`, `Unit_purchased` / `s16bq09b`,
-   `Unit_received_as_gift` / `s16bq07b`); adjudicate every `'Tonelada'` row
+   `Unit_received_as_gift` / `s16bq07b`); label every `'Tonelada'` row
    (`#1482` tonne-dominance check) via same-wave purchase unit values and `s16a`
    cultivated plot areas; characterize `'Litro'` across input classes; and
    quantify exact `transformations.nitrogen_kg` counterfactuals under
@@ -28,8 +28,8 @@ Pre-ruling diagnostic audit for GH `#1729` on `Guinea-Bissau` (`2018-19` and
    across both wired waves (`2018-19` and `2021-22`, including `2021-22`
    even-integer rounding `#1697`/`#1728` and `KEY_ZERO_WITHHELD`), tabulate every
    food item `j` served in `'Litro'` with its `kg_per_unit` and `KgFactorSource`,
-   check `volume_as_mass=False` and `units='iu'`, and quantify exact row/kg/price
-   deltas under direct `1.0 kg/L` vs item-specific FAO/INFOODS physical density.
+   check `volume_as_mass=False` and whether the `units='iu'` parser reads `'Litro'`, and quantify exact row/kg/price
+   deltas under direct `1.0 kg/L` vs an assumed density per item, rounded from FAO/INFOODS.
 
 ## §2 Existing machinery (this task's area)
 
@@ -55,9 +55,10 @@ Pre-ruling diagnostic audit for GH `#1729` on `Guinea-Bissau` (`2018-19` and
 - **`s16a` GPS area unit caveat (`#1531`)**: `Guinea-Bissau/_/CONTENTS.org` (lines 914–960) records `s16aq47` carries mixed/unverified magnitudes alongside `s16aq47a` (m²); farmer-estimated area `s16aq09a`/`s16aq09b` (`1 = Ha`, `2 = m²`) is kept separate in area diagnostics.
 
 ## §4 Invariants & assumptions
-- **Zero cache-hash movement & read-only isolation**: `lsms_library/_guinea_bissau_litro_tonelada_audit.py` is never imported by any runtime module, country module, wave script, or `_build_registry._BUILD_TRANSFORMS` closure.
-- **`unit_kg` vs `KNOWN_METRIC + _FLUID_UNITS` asymmetry** (`lsms_library/transformations.py:2010-2026`): placing `'Litro': 1.0` in country `u_kg` bypasses `volume_as_mass=False` and leaves `_food_iu.explicit_unit('Litro') is None`, whereas adding `'litro'`/`'litros'` to `KNOWN_METRIC` + `_FLUID_UNITS` honors `volume_as_mass=False` and fixes `units='iu'` (`('L', 1.0)`).
-- **No household IDs in tracked artifacts**: all row-level diagnostics identify records strictly by 1-based source file position (`record_pos`), never `grappe`, `menage`, or `i`.
+- **Static isolation** (no before/after hash comparison was made): `lsms_library/_guinea_bissau_litro_tonelada_audit.py` is never imported by any runtime module, country module, wave script, or `_build_registry._BUILD_TRANSFORMS` closure.
+- **`unit_kg` vs `KNOWN_METRIC + _FLUID_UNITS` asymmetry** (`lsms_library/transformations.py:2010-2026`): placing `'Litro': 1.0` in country `u_kg` bypasses `volume_as_mass=False` and leaves `_food_iu.explicit_unit('Litro') is None`, whereas entries in `KNOWN_METRIC` + `_FLUID_UNITS` are read by both, on reading the code. This audit runs only the first, with `volume_as_mass=True` for food. It ran neither the vocabulary change, nor the plural `litros`, nor `units='iu'` on the food table.
+- Rows are named by 1-based source file position (`record_pos`).
+- **Thresholds are assumed**: the price band (0.2 to 5 times the kilogram median, which has no minimum count and includes the row itself when it was bought in kilograms), 500 kg/ha and 10 tonnes for seed, 25,000 kg/ha for manure. Household area covers every crop and only plots with an estimate.
 - **Sanctioned IO only**: `get_dataframe`, `Country`, `countries_root`, `Country._categorical_key_column`; never touch `ehcvm_nsu_gnb2021.dta` (not in L1).
 
 ## §5 Reuse decision
@@ -69,19 +70,23 @@ Pre-ruling diagnostic audit for GH `#1729` on `Guinea-Bissau` (`2018-19` and
 | `nitrogen_kg` counterfactuals | reuse `transformations.nitrogen_kg` | §2 exact production formula |
 | `food_kg_factors` / `food_quantities` / `food_prices` counterfactuals | reuse `transformations.*` | §2 exact production formula |
 | `u_kg` table read | reuse `local_tools.df_from_orgfile` + `Country._categorical_key_column` | §2 avoids positional key pick |
-| `#1729` diagnostic report builders | new (`lsms_library/_guinea_bissau_litro_tonelada_audit.py`) | Pre-ruling audit; kept unimported so 0 hashes move |
+| `#1729` diagnostic report builders | new (`lsms_library/_guinea_bissau_litro_tonelada_audit.py`) | Pre-ruling audit; no builder imports it |
 
 ## §6 Open questions for the human (ruling recommendations)
-1. **Do NOT declare `'Tonelada': 1000` in `Guinea-Bissau` `u_kg` or `KNOWN_METRIC`**:
-   - Zero impact on `nitrogen_kg` in both `2018-19` (served: 189 HH, 1,012.51406 kg N) and `2021-22` (raw: 218 HH, 2,256.51552 kg N) because `#2214` already corrected the single 2018-19 inorganic `Tonelada` row (`rec=1746` Phosphate -> `Quilograma`) and 2021-22 has 0 inorganic `Tonelada` rows.
-   - All 4 `2018-19` `Unit_purchased == 'Tonelada'` rows are proven mis-coded `Quilograma` seed purchases (`150–333 XOF/unit` matching kg medians, with identical `u == 'Quilograma'` quantities on the same rows).
-   - Seed `u == 'Tonelada'` rows (7 in 2018-19; 9 in 2021-22, including `50.0 Tonelada` paddy rice seed on 4.0 ha) are agronomically impossible at 1,000 kg/tonne; organic manure `Tonelada` rows (7 in 2018-19; 6 in 2021-22) are mixed/ambiguous and excluded from `nitrogen_kg` by `#867`.
-2. **Route `'Litro'` via `KNOWN_METRIC` + `_FLUID_UNITS` (not country `u_kg`), if ruled**:
-   - In `food_acquired`, all 11,929 `'Litro'` rows (`5,397` in 2018-19; `6,532` in 2021-22, of which `1,682` are withheld NA) currently miss `metric` and hit price-ratio inference: 11,847 (99.31%) take the pooled `unit` rung at **`4/3 = 1.3333 kg/L`** (`1.25` in 2018-19 alone; `10/7 = 1.4286` in 2021-22 alone), overstating total `Litro` mass by **+10,334.83 kg (+33.27% vs 1:1; +9,780.67 kg vs FAO/INFOODS physical densities)** and leaving `volume_as_mass=False` a no-op and `units='iu'` with 0 `'L'` rows.
-   - Placing `'litro'`/`'litros'` in `KNOWN_METRIC` + `_FLUID_UNITS` (not `u_kg`) fixes both `food_quantities(units='kgs')` (`-4,782.17 kg` / `-2.03%` in 2018-19; `-5,552.67 kg` / `-2.23%` in 2021-22; 0 non-Litro spillover) and `units='iu'` (`('L', 1.0)`), while respecting `volume_as_mass=False`!
-   - In `plot_inputs`, `'Litro'` is overwhelmingly seeds (`520/601` in 2018-19, `464/585` in 2021-22) and liquid phytosanitary (`75/601`, `97/585`). Only 4 `Urea` use rows in 2018-19 (`+13.80 kg N`, `+1.36%`) and 4 in 2021-22 (`+4.14 kg N`, `+0.18%`) use `'Litro'`; 3 of the 4 in 2018-19 (`rec=1745, 2407, 5228`) trade at `2,500–10,000 XOF/unit` (5x–21x the kg median) while `rec=891` (`25.0 Litro` use vs `25.0 Quilograma` purchase @ `400 XOF/kg`) is a kg slip — so any `Litro` ruling on `plot_inputs` should decide whether to review those 4 `Urea` rows or accept `volume_as_mass` parity with `Litre` (`#2122 U5(ii)`).
+1. **`'Tonelada'`: declare a mass, or leave it without one?**
+   - It would not move `nitrogen_kg`: `#2214` already reads the one 2018-19 fertilizer row (`rec=1746`, Phosphate) as `Quilograma`, and 2021-22, which is not wired, has none.
+   - All 4 `Unit_purchased == 'Tonelada'` rows in 2018-19 are seed, used in the same quantity of `Quilograma`, at 150 to 333 XOF a unit, near the kilogram median. That is consistent with a slip for kilograms.
+   - The 7 seed rows used in `Tonelada` in 2018-19 and 9 in 2021-22 are labelled implausible (5 and 4) or unverified (2 and 5). The labels rest on the assumed thresholds and on household area, not on the crop's own. Manure rows are left ambiguous unless above the assumed ceiling, and `#867` keeps them out of `nitrogen_kg`.
+2. **`'Litro'` in food: keep the price inference, or give it a mass?**
+   - 11,929 rows (5,397 and 6,532, of which 1,682 are withheld NA) are converted by price: 11,847 on the pooled `unit` rung at `4/3` kg, 65 on `item_unit`, 17 on `item_unit_tight`. These are price equivalents. They do not say what a litre weighs.
+   - Under a local `unit_kg={'litro': 1.0}` with `volume_as_mass=True`, the `Litro` rows weigh 4,782.17 kg less in 2018-19 and 5,552.67 kg less in 2021-22, and no other row's factor changes. Against the assumed densities the present total is 9,780.67 kg higher.
+   - `volume_as_mass=False` changes nothing today, because `Litro` has no volume seed to remove.
+   - **Not measured**: `litro` and `litros` in `KNOWN_METRIC` + `_FLUID_UNITS`. That is the route to consider if `volume_as_mass=False` and `units='iu'` are to see litres. It would act on every country, so it needs its own run.
+3. **`'Litro'` in `plot_inputs`**: mostly seed (520 of 601 rows in 2018-19, 464 of 585 in 2021-22) and plant-protection products (75 and 97). Under the local factor nitrogen rises by 13.80 kg in 2018-19 and 4.14 kg in 2021-22. The urea rows behind it (`rec=891, 1745, 2407, 5228` in 2018-19) were not reviewed one by one: `rec=891` was used in litres and bought in the same number of kilograms.
+
+`CONTENTS.org` says no 2018-19 `crop_production` or `food_acquired` unit "carries either label". Read with the comment above `u_kg`, "either" is `Quilograma` or `Grama`. Food carries `Litro` in both waves.
 
 ---
 ### Phase 3 — verification (fill at task end)
-- `lsms_library/_guinea_bissau_litro_tonelada_audit.py` — `OK (anchored on §2, §4, §5)`: unimported read-only diagnostic module reusing `transformations` / `local_tools` / `Country` with zero runtime/hash coupling.
-- `tests/test_gh1729_guinea_bissau_litro_tonelada.py` — `OK (anchored on §4)`: offline synthetic tests, AST & `_BUILD_TRANSFORMS` closure isolation proof, deterministic 64-hex hash stability check (no hardcoded hashes), and `@pytest.mark.requires_s3` held-data empirical pins with zero household IDs.
+- `lsms_library/_guinea_bissau_litro_tonelada_audit.py` — `OK (anchored on §2, §4, §5)`: unimported read-only diagnostic module reusing `transformations` / `local_tools` / `Country` .
+- `tests/test_gh1729_guinea_bissau_litro_tonelada.py` — `OK (anchored on §4)`: invented frames, static reachability checks, and `requires_s3` counts.
