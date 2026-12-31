@@ -176,3 +176,18 @@ numeric controls stayed mixed objects and were rejected as intended.
 Normalize each piece through `_sale_pieces` before concatenating their
 counts. Preserve the second sum, units and placement. Test both
 amounts and both ordinary numeric column types.
+
+### Rebuild cost
+
+Of 640 country-table hashes, 71 move: Malawi's 34 and Ethiopia's 37.
+Ethiopia rebuilds although its output is not expected to change; the
+likely route is `ethiopia.py` importing `harvest_kg_factors`, which was
+not traced. Land the shared evidence rule and the Malawi columns
+together. That costs one rebuild, and the shared rule alone would leave
+Malawi with no price donors.
+
+### Test failures stay readable
+
+The source-backed checks no longer replace a failure with a fixed
+message. They skip only when a source file is absent, so a failed build
+is a failure.

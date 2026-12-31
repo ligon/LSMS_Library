@@ -10622,6 +10622,26 @@ price-based decisions. Checking presence alone does not check signs.
 The tests use invented lines to distinguish positive amounts paired
 with zeros, partial coverage and disjoint coverage.
 
+An independent recount of all 44,731 rows that carry the two columns
+agreed with the raw files on 44,730. The other is a raw 999 already
+ruled a missing code. Forty =Quantity_sold= and 42 =Value_sold= cells
+went from 0 to missing. Five positive sales without an affirmative
+gate leave the price fits. That moves other results slightly:
+- 53 price-implied factors, 2013-14 citrus by the large pail, from
+  20.14 to 19.08 kg.
+- 1,331 median unit prices, by a factor of 1.002 to 1.125: tobacco
+  2010-11 (1,031), soyabean (241) and citrus (59) 2013-14. The total
+  they value rises by 0.016%.
+- 20 household-waves and 42 household-crops leave =gross_crop_revenue=
+  because their only receipts were zeros the library had filled in.
+  Total revenue does not change.
+
+2024-25 still serves no explicit No. #1724 admits only positive sales
+there, so the 31,673 harvest rows whose crop has only No answers have
+all four sale columns missing. The earlier waves serve some such rows
+as 0/0. In every wave, a missing =Sale_gate= does not mean that the
+question was not asked.
+
 * 2026-12-23 -- the food scripts drop empty food lines first (GH #2398, PR #2402)
 
 The food files (Module G; Module I in 2004-05) hold a line for every food in every household.
