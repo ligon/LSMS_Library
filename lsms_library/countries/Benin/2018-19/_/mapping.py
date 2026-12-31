@@ -514,16 +514,14 @@ def sale_units(codes, labels):
     return units
 
 
-def crop_rows(path, extra=None):
+def crop_rows(labels, codes, value_labels):
     """s16c, one row per recorded (field, parcel, crop), as served and before kilograms.
 
-    `extra(labels, codes)` returns further columns, from the file read by label and by
-    code.  The index is the file's own row labels.
+    The file read by label, by code, and its value labels alone.  The index is the
+    file's own.
     """
-    labels = tools.get_dataframe(path, convert_categoricals=True)
-    codes = tools.get_dataframe(path, convert_categoricals=False)
     crop_map, unit_map = _crop_label_map('harmonize_food'), _crop_label_map('u')
-    sold_in = sale_units(codes['s16cq16b'], tools.get_dataframe(path, categories_only=True))
+    sold_in = sale_units(codes['s16cq16b'], value_labels)
     # benin.i(), the id of `sample`: format_id(grappe) and menage padded to three digits.
     household = codes['grappe'].apply(tools.format_id) + codes['menage'].apply(
         lambda value: tools.format_id(value, zeropadding=3))
@@ -540,7 +538,6 @@ def crop_rows(path, extra=None):
         # s16cq07 == 'Association de cultures' -> True, 'Pure' -> False
         'intercropped': labels['s16cq07'].astype('string').map(
             {'Association de cultures': True, 'Pure': False}).values,
-        **(extra(labels, codes) if extra else {}),
     }, index=labels.index)
 
 
@@ -549,6 +546,9 @@ def harvest_unit_rows(data):
     `data` is the wave's Data directory."""
     raw = ['s16cq02', 's16cq03', 's16cq04', 's16cq12a', 's16cq12b', 's16cq16a', 's16cq16b',
            's16cq17']
-    rows = crop_rows(f'{data}/s16c_me_ben2018.dta',
-                     lambda labels, codes: {name: labels[name].values for name in raw})
+    path = f'{data}/s16c_me_ben2018.dta'
+    labels = tools.get_dataframe(path, convert_categoricals=True)
+    rows = crop_rows(labels, tools.get_dataframe(path, convert_categoricals=False),
+                     tools.get_dataframe(path, categories_only=True))
+    rows = rows.join(labels[raw])
     return rows[rows['crop'].notna()], raw

@@ -96,12 +96,13 @@ def _finish_crop_production(df, t):
 # Named here as literals: the cache hash finds a script's source files in its text.
 CROPS, PARCELS = '../Data/s16c_me_ben2018.dta', '../Data/s16a_me_ben2018.dta'
 
-df = crop_rows(CROPS, lambda labels, codes: {
-    # By code; the fold is ruled, see categorical_mapping.org (GH #1436).
-    'condition': _crop_conditions(codes['s16cq12c']).values,
-    # What the fold cannot show: the answer as recorded, by label.
-    'condition_native': _crop_condition_labels(labels['s16cq12c']).values,
-})
+labels = tools.get_dataframe(CROPS, convert_categoricals=True)
+codes = tools.get_dataframe(CROPS, convert_categoricals=False)
+df = crop_rows(labels, codes, tools.get_dataframe(CROPS, categories_only=True))
+# By code; the fold is ruled, see categorical_mapping.org (GH #1436).
+df['condition'] = _crop_conditions(codes['s16cq12c'])
+# What the fold cannot show: the answer as recorded, by label.
+df['condition_native'] = _crop_condition_labels(labels['s16cq12c'])
 # Kilograms where the number is one, and none where the harvest is impossible (GH #2767).
 df = derive_harvest_units(df[df['crop'].notna()], plot_areas(PARCELS))
 

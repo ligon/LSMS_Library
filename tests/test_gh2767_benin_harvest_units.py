@@ -173,6 +173,20 @@ def test_a_withheld_harvest_gets_no_kilograms_from_any_layer(country):
     assert native.xs("y0", level="i").tolist() == [2000]
 
 
+def test_the_price_rung_does_not_serve_a_withheld_harvest():
+    """In a unit stating no mass, where other sales do give that opt-in rung a weight."""
+    rows = [dict(i=f"{u}{n}", u=u, Quantity=2.0, Quantity_sold=2.0, Unit_sold=u,
+                 Value_sold=2 * price, Derivation=pd.NA)
+            for u, price in (("Kg", 250.0), ("Bassine", 5000.0)) for n in range(8)]
+    rows[-1]["Derivation"] = HARVEST
+    df = pd.DataFrame(rows).assign(t="2021-22", plot_id="1_1", crop="Coton",
+                                   condition="unknown_condition")
+    df = df.set_index(["t", "i", "plot_id", "crop", "u", "condition"])
+    f = T.harvest_kg_factors(df, price_implied=True)
+    assert f["KgFactorSource"].iloc[-2:].tolist() == ["price_implied", "none"]
+    assert np.isnan(f["kg_per_unit"].iloc[-1])
+
+
 def test_a_withheld_harvest_is_absent_from_yield():
     df = _served([HARVEST])
     plots = pd.DataFrame({"Area": 2.0}, index=pd.MultiIndex.from_frame(
