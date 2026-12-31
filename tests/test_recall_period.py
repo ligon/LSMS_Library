@@ -1170,7 +1170,7 @@ class TestCoverage:
             pytest.skip("docs/ is source-checkout only")
         cells = list(_all_cells())
         n = sum(R.unavailable_reason(r) is None for _, _, r in cells)
-        guide = guide_path.read_text()
+        guide = guide_path.read_text(encoding="utf-8")
         assert f"**{n} of {len(cells)}**" in guide, (
             f"docs/guide/recall.md does not state the live coverage "
             f"'**{n} of {len(cells)}**' -- update its coverage section")
