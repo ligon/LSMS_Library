@@ -278,6 +278,9 @@ PLOT_LABOR_SOURCES = {
 #: 41 / 43 per category of non-family worker (men, women, boys, girls).
 _FAMILY_LABOR = (33, 35, 37)
 _HIRED_LABOR = (39, 41, 43)
+#: The ``source`` labels.  Hired is all non-family labour.
+LABOR_SOURCE_FAMILY = 'family'
+LABOR_SOURCE_HIRED = 'hired'
 PAY_9999_KEY = 'Senegal::plot_labor::pay-9999-missing'
 DAYS_9999_KEY = 'Senegal::plot_labor::family-days-9999-missing'
 
@@ -360,10 +363,10 @@ def plot_labor_for_wave(t, source, pay_missing=None, days_missing=None):
 
     no_pay = pd.Series(np.nan, index=source.index)
     df = pd.concat([
-        lines('family', member_day_sum(source[family]).mask(days_missing), MEMBER_DAY_SUM,
-              no_pay, days_missing, DAYS_9999_KEY),
-        lines('hired', workers_times_days(source[workers], source[days]), WORKERS_TIMES_DAYS,
-              member_day_sum(source[pay]).mask(pay_missing), pay_missing, PAY_9999_KEY),
+        lines(LABOR_SOURCE_FAMILY, member_day_sum(source[family]).mask(days_missing),
+              MEMBER_DAY_SUM, no_pay, days_missing, DAYS_9999_KEY),
+        lines(LABOR_SOURCE_HIRED, workers_times_days(source[workers], source[days]),
+              WORKERS_TIMES_DAYS, member_day_sum(source[pay]).mask(pay_missing), pay_missing, PAY_9999_KEY),
     ], ignore_index=True)
     df['Derivation'] = df['Derivation'].astype('string')
     df = df[df[['PersonDays', 'Wage', 'Derivation']].notna().any(axis=1)]
@@ -411,13 +414,13 @@ def _inputs_9999(wave, key, source, questions, cell):
 def inputs_pay_9999(wave=None):
     """The non-family worker, day and pay cells of each plot with a pay answer
     of 9,999."""
-    return _inputs_9999(wave, PAY_9999_KEY, 'hired', _HIRED_LABOR, 'c')
+    return _inputs_9999(wave, PAY_9999_KEY, LABOR_SOURCE_HIRED, _HIRED_LABOR, 'c')
 
 
 def inputs_family_days_9999(wave=None):
     """The family member and day cells of each plot with a family day answer
     of 9,999."""
-    return _inputs_9999(wave, DAYS_9999_KEY, 'family', _FAMILY_LABOR, 'b')
+    return _inputs_9999(wave, DAYS_9999_KEY, LABOR_SOURCE_FAMILY, _FAMILY_LABOR, 'b')
 
 
 def _sac_gros_inputs(wave, decision):
