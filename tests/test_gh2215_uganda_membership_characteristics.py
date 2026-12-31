@@ -3,8 +3,8 @@ residence vs. explicit membership vs. blank-age filtering.
 
 Tiers:
 - Offline synthetic unit tests, source-free 38-country static schema inventory,
-  and AST / ``_BUILD_TRANSFORMS`` closure / deterministic 64-hex zero-hash-
-  coupling proofs: always run (``-m "not requires_s3"``).
+  and static checks that no build path reaches the module: always run
+  (``-m "not requires_s3"``).
 - Held-data 8-wave Uganda empirical verification tests: marked
   ``@pytest.mark.requires_s3`` (skipped at collection time by
   ``tests/conftest.py`` when S3 credentials / L1 cache are absent; zero
@@ -133,6 +133,79 @@ class TestOfflineMembershipVsResidenceCounterfactual:
         assert "F 19-30" not in cf.columns  # departed pid 2 removed
         assert int(cf.loc[("2015Q3", "E1", "HH1"), "M 31-50"]) == 1  # current pid 1 kept
 
+    @staticmethod
+    def _missing_status_frames():
+        """Invented 2018-19 frames: mixed missing codes, a death in ``h2q6``."""
+        raw = pd.DataFrame(
+            {
+                "hhid": ["A", "A", "A", "B", "B", "B"],
+                "PID": ["1", "2", "3", "1", "2", "3"],
+                "h2q3": [1, 2, 1, 2, 1, 2],
+                "h2q5": [12.0, 7.0, 0.0, 12.0, 6.0, NA],
+                "h2q6": [NA, 10.0, 10.0, NA, 2.0, NA],
+                "h2q7": [1.0, NA, NA, 2.0, NA, 7.0],
+                "h2q8": [40.0, NA, NA, 33.0, 21.0, 50.0],
+            }
+        )
+        cat = raw.copy()
+        cat["h2q7"] = pd.array(
+            ["Present", pd.NA, pd.NA, "Absent", pd.NA, "Left permanently"], dtype="string"
+        )
+        roster = pd.DataFrame(
+            {
+                "i": raw["hhid"], "v": "V", "pid": raw["PID"],
+                "Sex": ["M", "F", "M", "F", "M", "F"],
+                "Age": raw["h2q8"], "MonthsSpent": raw["h2q5"],
+            }
+        ).set_index(["i", "v", "pid"])
+        return raw, cat, roster
+
+    def test_missing_status_is_one_reconciled_group(self):
+        """Mixed missing and numeric codes: the NA group is kept, once, in full."""
+        raw, cat, roster = self._missing_status_frames()
+        res = audit.audit_uganda_wave_frames("2018-19", raw, cat, roster)
+        got = {r.status_code: r.total_rows for r in res.status_rows}
+        assert got == {1: 1, 2: 1, 7: 1, None: 3}
+        assert len(res.status_rows) == 4
+        assert sum(r.total_rows for r in res.status_rows) == res.raw_rows == 6
+        na = next(r for r in res.status_rows if r.status_code is None)
+        assert (na.ms_zero, na.ms_1_to_11, na.pass_res_served, na.admitted_today) == (1, 2, 2, 1)
+
+        # Deaths come from h2q6, not from the missing status alone.
+        rec = res.reconciliation
+        assert rec["status_missing"] == 3
+        assert rec["h2q6_deceased"] == 2
+        assert rec["h2q6_deceased_status_missing"] == 2
+        assert rec["h2q6_deceased_status_missing_ms_gt_0"] == 1
+
+    def test_status_labels_follow_the_key_not_the_row_order(self):
+        raw, cat, roster = self._missing_status_frames()
+        want = audit.audit_uganda_wave_frames("2018-19", raw, cat, roster)
+        got = audit.audit_uganda_wave_frames("2018-19", raw, cat.iloc[::-1], roster)
+        assert got.status_rows == want.status_rows
+        with pytest.raises(ValueError, match="labelled read"):
+            audit.audit_uganda_wave_frames("2018-19", raw, cat.iloc[1:], roster)
+
+    def test_baseline_parity_is_checked_household_by_household(self):
+        """Two households whose errors cancel keep both totals and must still raise."""
+        raw, cat, roster = self._missing_status_frames()
+        good = pd.DataFrame(
+            {"log HSize": np.log([1.0, 2.0])},
+            index=pd.MultiIndex.from_tuples([("V", "A"), ("V", "B")], names=["v", "i"]),
+        )
+        audit.audit_uganda_wave_frames("2018-19", raw, cat, roster, served_wave_hc=good)
+        swapped = good.assign(**{"log HSize": np.log([2.0, 1.0])})
+        with pytest.raises(AssertionError, match="baseline mismatch"):
+            audit.audit_uganda_wave_frames("2018-19", raw, cat, roster, served_wave_hc=swapped)
+
+    def test_counterfactual_refuses_a_frame_of_several_countries(self):
+        one = _make_synthetic_roster(
+            [{"t": "2011-12", "v": "C1", "i": "HH", "pid": "1", "Sex": "M", "Age": 40.0, "MonthsSpent": 12.0}]
+        )
+        pooled = pd.concat({"Aland": one, "Bland": one}, names=["country"])
+        with pytest.raises(ValueError):
+            audit.counterfactual_roster_characteristics(pooled)
+
     def test_synthetic_uganda_wave_frames_audit_and_reconciliation(self):
         """End-to-end synthetic check of ``audit_uganda_wave_frames`` for 2011-12."""
         raw_df = pd.DataFrame(
@@ -162,7 +235,7 @@ class TestOfflineMembershipVsResidenceCounterfactual:
                 "v": ["V1", "V1", "V1", "V1", "V1", "V2"],
                 "pid": ["1", "2", "3", "1", "2", "1"],
                 "Sex": ["M", "F", "M", "F", "M", "M"],
-                # Suppose pid 3 of H1 had DOB-reconstructed Age=18, while H2 pid 1 stayed NA
+                # pid 3 of H1: stated age blank, served Age 18; H2 pid 1 stayed NA
                 "Age": [40.0, 25.0, 18.0, NA, NA, 30.0],
                 "MonthsSpent": [12.0, 5.0, 4.0, 12.0, 3.0, 2.0],
             }
@@ -172,7 +245,7 @@ class TestOfflineMembershipVsResidenceCounterfactual:
         rec = res.reconciliation
         assert rec["left_perm_total"] == 3
         assert rec["left_perm_raw_age_present"] == 2
-        assert rec["left_perm_dob_reconstructed_age"] == 1
+        assert rec["left_perm_raw_age_na_served_age_present"] == 1
         assert rec["left_perm_served_age_present"] == 3
         assert rec["left_perm_admitted_today"] == 3
         assert rec["guest_raw_age_na_ms_gt_0"] == 1
@@ -201,6 +274,7 @@ class TestOfflineCorpusRosterSchemaInventory:
         schemas, summary = audit.audit_corpus_roster_schemas()
         assert summary["countries_with_data_scheme"] == 38
         assert summary["countries_declaring_roster"] == 37
+        assert summary["countries_supplying_roster_waves"] == 36  # Nepal: data pending
         assert summary["countries_without_roster"] == ("Panama",)
         assert summary["declared_waves"] == 118
         assert summary["undeclared_waves"] == 27
@@ -232,13 +306,13 @@ class TestOfflineCorpusRosterSchemaInventory:
 
 
 # ---------------------------------------------------------------------------
-# Zero cache-hash coupling proof (AST + _BUILD_TRANSFORMS closure + 64-hex)
+# Static reachability: no build path folds the audit module in
 # ---------------------------------------------------------------------------
 
 
 class TestZeroCacheHashCoupling:
     def test_audit_module_unimported_and_outside_build_transforms_closures(self):
-        """AST scan + ``_BUILD_TRANSFORMS`` closure check prove zero hash coupling."""
+        """No package module imports the audit and no build closure names it."""
         pkg_root = Path(audit.__file__).resolve().parent
         target = "_household_membership_characteristics_audit"
         importers: list[str] = []
@@ -268,7 +342,7 @@ class TestZeroCacheHashCoupling:
             )
 
     def test_uganda_roster_and_sample_hashes_are_deterministic_64_hex(self):
-        """Deterministic 64-hex cache hashes without hardcoding hash strings."""
+        """The hashes repeat within one tree.  This compares no two revisions."""
         uga = Country("Uganda", preload_panel_ids=False)
         hex64 = re.compile(r"^[0-9a-f]{64}$")
         for table in ("household_roster", "sample"):
@@ -316,14 +390,14 @@ class TestGH2215HeldUgandaAllWavesCensus:
         assert rec["guest_raw_age_na_ms_gt_0"] == 81
         assert rec["left_6m_raw_age_na_ms_gt_0"] == 49
 
-        # Exact reconciliation to served unknown_age_members (1,297 - 76 DOB/infant + 35 U14 = 1,256)
+        # 1,297 - 76 whose served age is present + 35 U14 = 1,256
         assert rec["served_age_na_pass_res"] == 1256
 
-        # Exact GH #2215 Left-permanently reconciliation (1,532 raw - 93 U14 = 1,439; + 136 DOB = 1,575)
+        # Left permanently: 1,532 raw - 93 U14 = 1,439; + 136 blank stated, served present = 1,575
         assert rec["left_perm_total"] == 4359
         assert rec["left_perm_raw_age_present"] == 1532
         assert rec["left_perm_raw_age_present_served_age_present"] == 1439
-        assert rec["left_perm_dob_reconstructed_age"] == 136
+        assert rec["left_perm_raw_age_na_served_age_present"] == 136
         assert rec["left_perm_served_age_present"] == 1575
 
         # GH #2215's exact unmeasured question: non-members WITH non-null age admitted today!
@@ -374,6 +448,7 @@ class TestGH2215HeldUgandaAllWavesCensus:
         r05 = uganda_all_waves_audit["2005-06"]
         assert (r05.served_hc_households, r05.served_hc_persons) == (3122, 16703)
         assert r05.reconciliation["raw_age_na_total"] == 0
+        assert r05.reconciliation["current_members_pass_res_served_age_na"] == 0
         assert r05.reconciliation["v2_left_total"] == 621
         assert r05.reconciliation["v2_left_admitted_today"] == 614
 
@@ -405,12 +480,28 @@ class TestGH2215HeldUgandaAllWavesCensus:
                 cf.net_persons,
             ) == (bhh, chh, drp, add, chg, mout, min_, net), w
 
-        # 2018-19 critical contrast: excluding only {5, 6, 7, 10} lets 13 deceased
-        # rows (h2q7==NA, h2q6==10) enter HSize (+13), whereas strict 1..4 excludes them (0).
+        # 2018-19: excluding only {5, 6, 7, 10} admits 13 people whom strict 1..4
+        # leaves out.  They are the 13 with months recorded, no h2q7 and h2q6 == 10:
+        # nobody else without an h2q7 has months, and no current member lacks an age.
         cf18_excl = uganda_all_waves_audit["2018-19"].counterfactuals[
             "exclude_explicit_nonmembers_plus_ms"
         ]
         assert (cf18_excl.moved_out, cf18_excl.moved_in, cf18_excl.net_persons) == (0, 13, 13)
+        rec18 = uganda_all_waves_audit["2018-19"].reconciliation
+        assert rec18["h2q6_deceased"] == rec18["h2q6_deceased_status_missing"] == 39
+        assert rec18["status_missing"] == 2959
+        assert rec18["status_missing_ms_gt_0"] == 13
+        assert rec18["h2q6_deceased_status_missing_ms_gt_0"] == 13
+        assert rec18["current_members_pass_res_served_age_na"] == 0
+
+    def test_status_rows_account_for_every_person_in_every_wave(
+        self, uganda_all_waves_audit
+    ):
+        for w, res in uganda_all_waves_audit.items():
+            assert sum(r.total_rows for r in res.status_rows) == res.raw_rows, w
+            assert sum(r.admitted_today for r in res.status_rows) == res.served_hc_persons, w
+            missing = sum(r.total_rows for r in res.status_rows if r.status_code is None)
+            assert missing == res.reconciliation["status_missing"], w
 
         # 2005-06: Visit-1 baseline moves 0; Visit-2 stillmbr==No removes 614 across 382 HH (15 dropped).
         cf05_v1 = uganda_all_waves_audit["2005-06"].counterfactuals["v1_baseline_plus_age_unknown"]
