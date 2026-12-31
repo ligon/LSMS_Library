@@ -373,10 +373,12 @@ class TestHeldDataGH1565:
         assert c['leaver_hh_partial_attrition'] == 2779
         assert c['leaver_hh_all_preloaded_left'] == 81
         assert c['leaver_hh_zero_active_members'] == 0
-        assert c['linked_leaver_rows'] == 5837
-        assert c['unlinked_leaver_rows'] == 301
-        assert c['linked_leaver_hhs'] == 2739
-        assert c['unlinked_leaver_hhs'] == 121
+        # Linked counts moved with the 45 preloaded-roster links of GH #1738
+        # (was 5,837 / 301 rows and 2,739 / 121 households).
+        assert c['linked_leaver_rows'] == 5851
+        assert c['unlinked_leaver_rows'] == 287
+        assert c['linked_leaver_hhs'] == 2748
+        assert c['unlinked_leaver_hhs'] == 112
         assert c['s04a_leaver_rows'] == 6138
         assert c['s04a_leaver_nonempty_answers'] == 0
 
