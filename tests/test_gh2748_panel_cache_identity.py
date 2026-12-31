@@ -165,6 +165,7 @@ reader = Country("Fakeland")
 walked = id_walk(frame, reader.updated_ids, state="raw")
 if reader.panel_ids:
     assert reader.panel_ids["2001,c1"] == "earlier," + walked.index[0][1]
+    walked["x"] = 2.0
 to_parquet(walked, out, absolute_path=True)
 '''
 
@@ -179,13 +180,22 @@ def test_isolated_make_country_producer_walks_with_the_private_pair(fakeland, mo
             "updated_ids.json": {"2001": {"c1": "override"}}}
     for name, values in maps.items():
         (source / name).write_text(json.dumps(values))
-    assert _ids(reader.build_me()) == ["override"]
+    linked = reader.build_me()
+    assert _ids(linked) == ["override"]
+    assert linked.x.tolist() == [2.0]
     assert _ids(C.Country("Fakeland").build_me()) == ["override"]
     monkeypatch.delenv("LSMS_BUILD_BACKEND")
     for trust in (True, False):
         assert _ids(C.Country("Fakeland", assume_cache_fresh=trust).build_me()) == ["override"]
     for name, values in maps.items():
         assert json.loads((source / name).read_text()) == values
+    # Only membership changes. The same ID now has the unlinked payload.
+    monkeypatch.setenv("LSMS_BUILD_BACKEND", "make")
+    (source / "panel_ids.json").unlink()
+    for country in (reader, C.Country("Fakeland")):
+        unlinked = country.build_me()
+        assert _ids(unlinked) == ["override"]
+        assert unlinked.x.tolist() == [7.0]
 
 
 @needs_make
@@ -204,3 +214,18 @@ def test_make_verifies_live_crosswalk_before_promoting(fakeland, initial):
         source.write_text(json.dumps({"2001,c1": "earlier,other"}))
         with pytest.raises(RuntimeError, match="changed during Make build"):
             verify()
+
+
+def test_trusted_hit_keeps_the_optional_legacy_map_policy_on_first_call(survey):
+    path = survey.panel()
+    path.unlink()
+    path.with_name("panel_ids.json").unlink()
+    # The legacy builder needs previous_i. A missing column is one of
+    # the optional absences already supported by the ordinary reader.
+    raw = pd.DataFrame({"i": ["synthetic"], "t": [GOOD], "x": [3.]}).set_index(["t", "i"])
+    L.to_parquet(raw, path.with_name("panel_ids.parquet"), absolute_path=True)
+    assert _ids(survey.country().facts(waves=[GOOD])) == ["synthetic"]
+    reader = survey.country()
+    reader.assume_cache_fresh = True
+    for _ in range(2):
+        assert _ids(reader.facts(waves=[GOOD])) == ["synthetic"]

@@ -6482,7 +6482,7 @@ class Country:
                 # can promote a country parquet with raw IDs (#2747).
                 if (getattr(self, "assume_cache_fresh", False)
                         and not self._panel_ids_attempted):
-                    self._compute_panel_ids()
+                    self._load_optional_panel_ids()
                 if self._updated_ids_cache is not None:
                     df = _parcel_operand.walk_country(
                         df, self.updated_ids, id_walk, country=self.name, table=method_name)
@@ -7145,17 +7145,16 @@ class Country:
                 # since the Makefile is edited rarely).
                 "cmake=" + (cached_file_hash(cdir / "Makefile") or "none"),
             ]
-            # Country rows can already carry the private ID walk. Raw
-            # waves keep their own IDs (#2748). Mark the default too, so
-            # removing an override cannot revive a pre-fix, privately
-            # renamed parquet. Include scripts with an undeclared grain.
+            # Isolated Make builders can use membership and renames,
+            # even when they aggregate away the household index. A raw
+            # wave does not acquire this country dependency (#2748).
             if method_name not in JSON_CACHE_METHODS and "panel_ids" in self.data_scheme:
-                levels = _declared_index_levels(self._materialization_entry(method_name))
-                if not levels or "i" in levels:
-                    chosen = self._panel_json_source("updated_ids")
-                    # Bundled inputs are already hashed by cbinp below.
+                for name in sorted(JSON_CACHE_METHODS):
+                    chosen = self._panel_json_source(name)
+                    # Installed inputs are already hashed by cbinp. Mark
+                    # that choice too so removing an override invalidates.
                     key = "bundled" if chosen.parent == cdir else cached_file_hash(chosen)
-                    country_parts.append("household-renames=" + (key or "unreadable"))
+                    country_parts.append(f"{name}=" + (key or "unreadable"))
             # The prepared-Wave collectors choose which physical evidence
             # becomes the Country footer. A later warm read can validate the
             # report fields, but cannot reconstruct that original path.
@@ -9418,16 +9417,9 @@ class Country:
             return self._finalize_result(df_cached, scheme_entry, method_name, currency=currency)
 
         if method_name not in JSON_CACHE_METHODS:
-            try:
-                # Both public table calls and test_all_data_schemes()
-                # reach this point before writing a country product.
-                self._refresh_panel_sources()
-                _ = self.updated_ids
-            except (json.JSONDecodeError, UnicodeDecodeError):
-                # A present but corrupt crosswalk is not optional absence.
-                raise
-            except (FileNotFoundError, KeyError, ValueError):
-                pass  # updated_ids not available for this country
+            # Both public calls and test_all_data_schemes() reach this
+            # point before writing a country product.
+            self._load_optional_panel_ids()
 
         def safe_concat_dataframe_dict(df_dict):
             # Use the superset of all index levels as the reference order,
@@ -12106,6 +12098,17 @@ class Country:
             return
         if self.__dict__.get("_panel_sources") != self._panel_source_keys():
             self._compute_panel_ids()
+
+    def _load_optional_panel_ids(self) -> None:
+        """Use the same optional map policy on ordinary and trusted rows."""
+        try:
+            self._refresh_panel_sources()
+            _ = self.updated_ids
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            # A present but corrupt crosswalk is never optional absence.
+            raise
+        except (FileNotFoundError, KeyError, ValueError):
+            pass  # updated_ids not available for this country
 
     def _compute_panel_ids(self) -> None:
         """

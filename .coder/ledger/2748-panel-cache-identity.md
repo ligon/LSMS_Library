@@ -70,3 +70,12 @@ from the fingerprint. These measurements cover registered keys and do
 not estimate elapsed rebuild time. The crosswalk addition and removal
 tests check that later private rename edits keep the raw wave hash stable.
 Map properties remain lazy. Finish editing before requesting a table.
+
+A second review found a distinct membership dependency. A private link
+can change a producer's value with no change in the household rename.
+Both JSON choices now enter country keys for a panel survey. A producer
+can aggregate away the household index. Raw wave keys keep their own
+dependencies. A separate incomplete legacy parquet exposed a discrepancy
+between a first trusted read and a retry. The two read paths now share
+the ordinary optional-map policy and keep corrupt JSON retryable.
+The #1275 synthetic double supplies the two new constructor inputs.

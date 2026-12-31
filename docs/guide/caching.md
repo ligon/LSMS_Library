@@ -445,10 +445,11 @@ table calls and `derivation_inputs()` check both files on a reused
 `Country`. Reading a map property alone can still return the last map
 loaded by that object. Use a fresh `Country` to inspect edits directly.
 
-A country cache can already contain the renamed household IDs. Changing
-or removing a private `updated_ids.json` therefore invalidates household
-tables at country level. The rename alone leaves the original wave IDs
-intact. The EHCVM sample also uses panel membership when building a
+A country cache can already contain the renamed household IDs. Producers
+can also use panel membership before aggregating across households.
+Changing or removing either private JSON file therefore invalidates the
+country tables in that panel survey. A private rename leaves the original
+wave IDs intact. The EHCVM sample also uses panel membership to build a
 wave. Finish editing both files before requesting a table.
 
 An isolated Make country build copies the selected private JSON files
