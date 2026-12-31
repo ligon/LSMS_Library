@@ -1009,3 +1009,90 @@ Senegal::crop_production::sold-kg-estimate:
     sale weights at the household-crop grain.
   contents: 'Senegal/_/CONTENTS.org, "2021-22 crop production (GH #2747)"'
   since: '2026-12-31'
+
+Senegal::plot_inputs::sac-gros-read-as-kilogram:
+  waves: ['2021-22']
+  columns: [u]
+  rule: >-
+    Apply the #2485 classification to applied 16B lines with positive use and
+    s16bq03b code 2. Serve Kg for likely_kilograms. Keep the recorded use
+    label in u_native. This retains prior #2214 decisions, quantities and
+    payments. Other Sac Gros uses keep their unit.
+  function: lsms_library.countries.Senegal._.s16b_2021:derive_sac_gros
+  inputs: lsms_library.countries.Senegal._.senegal:inputs_sac_gros_kilograms
+  raw_variables:
+    - grappe
+    - menage
+    - s16bq01
+    - s16bq02
+    - s16bq03a
+    - s16bq03b
+    - s16bq05
+    - s16bq07a
+    - s16bq07b
+    - s16bq08
+    - s16bq09a
+    - s16bq09b
+    - s16bq09c
+    - s16aq09a
+    - s16aq09b
+    - s16aq47
+    - s16aq24a
+    - s16aq24b
+    - s16aq29a1
+    - s16aq29a2
+    - s16aq29b1
+    - s16aq29b2
+    - s16aq29c1
+    - s16aq29c2
+    - s16aq29d1
+    - s16aq29d2
+    - s16aq31a1
+    - s16aq31a2
+    - s16aq31b1
+    - s16aq31b2
+    - s16aq31c1
+    - s16aq31c2
+    - s16aq31d1
+    - s16aq31d2
+  assumptions:
+    - text: >-
+        Agreement with a purchase, a gift or the household's 16A parcel
+        evidence can identify a likely kilogram. Conflicts remain open.
+        When these sources are silent, a rate per hectare may rule out
+        a sack interpretation under the audited input-specific bounds.
+      basis: derived-from-data
+      evidence: >-
+        #2485 pre-ruling audit in Senegal/_/CONTENTS.org. Code 2 labels
+        Sac Gros on use and Kilogramme on purchase and gift. The procedure
+        excludes field period as a predictor.
+    - text: >-
+        The rate test assumes a nominal 50 kg sack for comparison only.
+        It assigns no mass to likely sacks or ambiguous uses.
+      basis: modelling-choice
+      evidence: Maintainer decision on GH #2485, 2026-12-31.
+  validated_against: tests/test_gh2485_senegal_2021_sac_gros.py
+  contents: 'Senegal/_/CONTENTS.org, 2026-12-31, #2485'
+  since: '2026-12-31'
+
+Senegal::plot_inputs::sack-priced-purchase:
+  waves: ['2021-22']
+  columns: [Purchase_sack_price_unresolved]
+  rule: >-
+    Flag applied mineral fertilizer purchases recorded in Kilogramme
+    whose price per recorded unit reaches 20 times the input's wave median,
+    excluding prior #2214 purchase-in-50kg-sacks corrections. Keep quantity,
+    payment and purchase unit unchanged, including when the use unit differs.
+  function: lsms_library.countries.Senegal._.s16b_2021:derive_sac_gros
+  inputs: lsms_library.countries.Senegal._.senegal:inputs_sack_priced_purchase
+  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b,
+                  s16bq05, s16bq07a, s16bq07b, s16bq08, s16bq09a, s16bq09b, s16bq09c]
+  assumptions:
+    - text: A price at this level raises doubt about the purchase unit without establishing a sack weight.
+      basis: derived-from-data
+      evidence: >-
+        #2485 audit and ruling, 2026-12-31. The inclusive price rule covers
+        16 unresolved purchases across two different recorded use units.
+  validated_against: tests/test_gh2485_senegal_2021_sac_gros.py
+  contents: 'Senegal/_/CONTENTS.org, 2026-12-31, #2485'
+  since: '2026-12-31'

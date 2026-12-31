@@ -272,3 +272,71 @@ def plot_labor_inputs(wave=None):
     if wave is not None and str(wave) != '2018-19':
         raise KeyError(f"Senegal plot_labor is built for 2018-19 only, not {wave!r}")
     return ehcvm_labor_inputs('Senegal/2018-19/Data/s16a_me_sen2018.dta', '2018-19', i)
+
+
+def _sac_gros_inputs(wave, decision):
+    """#2485 original 16B answers at the served key, before the country ID walk."""
+    from lsms_library.missing_codes import decode
+    from lsms_library.paths import countries_root
+
+    if wave not in (None, '2021-22'):
+        raise KeyError('Senegal #2485 applies to 2021-22 only')
+    base = countries_root() / 'Senegal'
+
+    def read(section):
+        path = f'2021-22/Data/s16{section}_me_sen2021.dta'
+        native = tools.get_dataframe(base / path, convert_categoricals=False,
+                                     missing_codes=False)
+        decoded, _, _ = decode(native, 'Senegal', path)
+        return native, decoded
+
+    # Registry replay runs under missing_codes.native(). Classify the exact
+    # decoded view used in production, then return the original answers.
+    raw, decoded = read('b')
+    parcels, evidence = read('a')
+    adapter = tools.get_formatting_functions(base / '_' / 's16b_2021.py', 's16b_2021')
+    decisions = adapter['_sac_gros_decisions'](decoded, evidence)
+    native_keys = list(decisions.index.names)
+    chosen = decisions.loc[decisions[decision]]
+    selected = decoded['s16bq02'].eq(1) & pd.MultiIndex.from_frame(
+        decoded[native_keys]).isin(chosen.index)
+    rows = decoded.loc[selected]
+    maps = {name: tools.get_categorical_mapping(
+        tablename=name, idxvars='Original Label',
+        dirs=[str(base / '2021-22' / '_'), str(base / '_')],
+        **{'Preferred Label': 'Preferred Label'})
+        for name in ('harmonize_input', 'harmonize_seed_crop', 'u')}
+    projected = adapter['s16b_plot_inputs'](
+        rows, household_id=i, input_map=maps['harmonize_input'],
+        seed_crop_map=maps['harmonize_seed_crop'], unit_map=maps['u'])
+    levels = projected.index.to_frame(index=False)
+    order = pd.MultiIndex.from_frame(projected[native_keys])
+    if not order.equals(chosen.index):
+        raise ValueError('Senegal #2485 input replay changed source order')
+    levels.loc[chosen['kg'].to_numpy(), 'u'] = 'Kg'
+    columns = native_keys + ['s16bq02', 's16bq03a', 's16bq03b', 's16bq05', 's16bq07a',
+                         's16bq07b', 's16bq08', 's16bq09a', 's16bq09b', 's16bq09c']
+    out = raw.loc[selected, columns].copy()
+    if decision == 'kg':
+        # Tuples retain every plot in source order, blanks included. All
+        # parcel inputs for the same household use the same positions.
+        fields = ['s16aq09a', 's16aq09b', 's16aq47', 's16aq24a', 's16aq24b']
+        fields.extend(f's16aq{q}{letter}{n}' for q in (29, 31)
+                      for letter in 'abcd' for n in (1, 2))
+        grouped = parcels.groupby(['grappe', 'menage'], sort=False)[fields].agg(tuple)
+        aligned = grouped.reindex(pd.MultiIndex.from_frame(out[['grappe', 'menage']]))
+        out[fields] = aligned.to_numpy()
+    out.index = pd.MultiIndex.from_frame(levels)
+    if not out.index.is_unique or len(out) != len(chosen):
+        raise ValueError('Senegal #2485 input replay does not reproduce the selected rows')
+    return out
+
+
+def inputs_sac_gros_kilograms(wave=None):
+    """Original 16B and matching 16A answers used for the kilogram decision."""
+    return _sac_gros_inputs(wave, 'kg')
+
+
+def inputs_sack_priced_purchase(wave=None):
+    """Original 16B answers behind unresolved sack-priced purchases."""
+    return _sac_gros_inputs(wave, 'unresolved')

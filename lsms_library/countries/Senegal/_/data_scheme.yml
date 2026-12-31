@@ -278,6 +278,9 @@ Data Scheme:
     Input_native: {type: str, optional: true}
     # Own2021 slot identity, including full native uncurated seed descriptions.
     input_code_native: {type: int, optional: true}
+    # GH #2485. The original use card and the separate unresolved purchase screen.
+    u_native: {type: str, optional: true}
+    Purchase_sack_price_unresolved: {type: bool, optional: true}
     # Own2021 (_/s16b_2021.py, GH #1483 / #1737) retains its 19 raw source
     # transport fields (including q09c alongside Value_purchased per GH #2214),
     # the Used application-gate alias, and 7 nullable boolean *_unlisted checks

@@ -5,10 +5,9 @@ Two tiers:
      every Tier 1 / Tier 2 / direct-conflict / Tier 3 classification branch,
      sack-priced mineral-fertilizer screening, cross-EHCVM unit-code shift
      detection, counterfactual seed_kg/nitrogen_kg computation without input
-     mutation, and the zero-build-closure invariant (the audit module must not
-     enter any country/wave build closure or move any cache hash).
+     mutation, and the production dependency on the two frame classifiers.
   2. ``@pytest.mark.requires_s3`` held-data verification tests: pin the 5,452
-     positive ``s16bq03b == 2`` count (5,487 total raw / 5,485 served), the
+     positive ``s16bq03b == 2`` count (5,487 total raw / 860 still served as sacks), the
      2,065 / 2,434 exact purchase match, the 1,196 mineral-fertilizer
      breakdown, the 15 uncorrected sack-priced kg purchases on ``Sac Gros``
      (16 at ``ratio >= 20``, 15 strictly ``> 20``), the 9-release cross-EHCVM
@@ -17,6 +16,10 @@ Two tiers:
 from __future__ import annotations
 
 import ast
+from contextlib import redirect_stderr, redirect_stdout
+from functools import wraps
+from hashlib import sha256
+from io import StringIO
 import warnings
 
 import numpy as np
@@ -31,6 +34,7 @@ from lsms_library import (
     local_tools as lt,
     s16b_corrections,
 )
+from lsms_library.countries.Senegal._ import s16b_2021 as adapter
 from lsms_library.paths import countries_root
 
 
@@ -226,48 +230,145 @@ class TestOfflineSynthetic:
         assert kg_s['omitted_no_unit_factor'] == 1 and kg_s['omitted_missing_quantity'] == 0
         assert na_s['omitted_no_unit_factor'] == 0 and na_s['omitted_missing_quantity'] == 1
 
-    def test_audit_module_is_outside_all_build_closures(self):
-        target_mod = 'lsms_library._senegal_2021_sac_gros_audit'
+    def test_only_the_frame_classifiers_enter_the_build(self):
+        target = 'lsms_library._senegal_2021_sac_gros_audit'
         for fn in (lt.get_dataframe, s16b_corrections.correct_s16b, ehcvm.served_unit_labels):
             names = {p.split('=', 1)[0] for p in br._closure_parts(fn, set())}
-            assert not any(n.startswith(target_mod) for n in names), f'{target_mod} leaked into {fn}'
-
-        for rel in (
-            'Senegal/2021-22/_/plot_inputs.py',
-            'Senegal/2018-19/_/plot_inputs.py',
-            'Senegal/_/s16b_2021.py',
-        ):
-            src = (countries_root() / rel).read_text(encoding='utf-8')
-            tree = ast.parse(src)
+            assert not any(n.startswith(target) for n in names)
+        for rel in ('2021-22/_/plot_inputs.py', '2018-19/_/plot_inputs.py', '_/s16b_2021.py'):
+            path = countries_root() / 'Senegal' / rel
+            tree = ast.parse(path.read_text(encoding='utf-8'))
+            imported = set()
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):
-                    assert all('_senegal_2021_sac_gros_audit' not in a.name for a in node.names)
-                elif isinstance(node, ast.ImportFrom):
-                    assert '_senegal_2021_sac_gros_audit' not in (node.module or '')
-            fp = br.framework_imports_fingerprint((str(countries_root() / rel),))
-            if rel.endswith('s16b_2021.py'):
-                assert fp == ''
-            else:
-                assert fp  # wave drivers have non-empty framework import fingerprints
+                    assert all(target not in name.name for name in node.names)
+                if isinstance(node, ast.ImportFrom) and node.module == target:
+                    imported.update(name.name for name in node.names)
+            expected = ({'classify_sac_gros_lines', 'find_sack_priced_mineral_purchases'}
+                        if rel == '_/s16b_2021.py' else set())
+            assert imported == expected
+            assert br.framework_imports_fingerprint((str(path),))
+
+
+@pytest.fixture
+def decisions(monkeypatch):
+    """Use the release mechanism with a hand-classified invented set."""
+    raw, plots = _synthetic_s16b_and_s16a()
+    # Exact threshold, with a different use unit.
+    extra = raw.iloc[[0]].assign(menage=90, s16bq03b=3, s16bq09a=1., s16bq09c=5000.)
+    raw = pd.concat([raw, extra], ignore_index=True)
+    monkeypatch.setattr(aud, '_default_gh2214_senegal_2021_records',
+                        lambda: (frozenset([15]), frozenset([13])))
+    # +4 = unresolved purchase. The first sack-priced purchase was reviewed.
+    marks = [0] * 12 + [1, 2, 2, 5, 7, 1, 2, 3, 1, 3, 1, 3, 2, 1, 0] + [4]
+    digest = sha256(bytes(marks))
+    selected = raw.loc[np.array(marks) != 0, ['grappe', 'menage', 's16bq01']]
+    digest.update(selected.to_numpy(dtype='<i8').tobytes())
+    monkeypatch.setattr(adapter, '_DECISION_DIGEST', digest.hexdigest())
+    rows = raw.copy()
+    rows['u'] = raw.s16bq03b.map(adapter.USED_UNITS)
+    rows.loc[12, 'u'] = 'Kg'
+    rows['Unit_purchased'] = raw.s16bq09b.map({2: 'Kg'})
+    rows['Derivation'] = pd.Series(pd.NA, index=raw.index, dtype='string')
+    rows.loc[12, 'Derivation'] = '::plot_inputs::use-from-plot-sacks'
+    rows = rows.assign(i=rows.index.astype(str), t='2021-22', input='Input', crop='Crop',
+                       Quantity=rows.s16bq03a, Quantity_purchased=rows.s16bq09a,
+                       Value_purchased=rows.s16bq09c).set_index(adapter.INDEX)
+    return rows, raw, plots
+
+
+def test_reclassification_keeps_prior_keys_and_cash_and_respects_row_order(decisions):
+    original, raw, plots = decisions
+    before = original.copy()
+    revised = adapter.derive_sac_gros(original.iloc[::-1], raw, plots).iloc[::-1]
+    pd.testing.assert_frame_equal(original, before)
+    old = before.reset_index().drop(columns=['u', 'Derivation'])
+    new = revised.reset_index()
+    pd.testing.assert_frame_equal(new[old.columns], old)
+    assert new['u_native'].tolist() == raw.s16bq03b.map(adapter.USED_UNITS).tolist()
+    assert new.index[new['Purchase_sack_price_unresolved']].tolist() == [15, 16, 27]
+    assert new.index[new.Derivation.str.contains(adapter._PRICE_KEY, na=False)].tolist() == [15, 16, 27]
+    kg = new.Derivation.str.contains(adapter._USE_KEY, na=False)
+    assert new.index[kg].tolist() == [12, 15, 17, 20, 22, 25]
+    assert new.loc[kg, 'u'].eq('Kg').all()
+    assert new.loc[~kg, 'u'].tolist() == new.loc[~kg, 'u_native'].tolist()
+    assert new.loc[12, 'Derivation'].split('+') == [before.Derivation.iloc[12], adapter._USE_KEY]
+    assert set(new.loc[15, 'Derivation'].split('+')) == {adapter._USE_KEY, adapter._PRICE_KEY}
+    prior = aud.apply_classification_scenario(
+        revised, aud.classify_sac_gros_lines(raw, plots), scenario='before_2485_units')
+    assert prior.index.equals(before.index)
+
+
+def test_same_totals_moved_to_other_records_require_review(decisions):
+    frame, raw, plots = decisions
+    order = np.arange(len(raw))
+    order[12:14] = [13, 12]
+    with pytest.raises(adapter.S16b2021Error, match='changed 16B decisions'):
+        adapter.derive_sac_gros(frame, raw.iloc[order], plots)
+    # Even the same decisions at every position cannot authorize new members.
+    changed = raw.copy()
+    changed.loc[27, 'menage'] += 10
+    with pytest.raises(adapter.S16b2021Error, match='changed 16B decisions'):
+        adapter.derive_sac_gros(frame, changed, plots)
+
+
+def test_incomplete_key_and_new_index_collision_are_refused(decisions):
+    frame, raw, plots = decisions
+    broken = frame.copy()
+    broken.loc[broken.index[0], 'menage'] = np.nan
+    with pytest.raises(adapter.S16b2021Error, match='keys disagree'):
+        adapter.derive_sac_gros(broken, raw, plots)
+    clash = frame.reset_index()
+    clash.loc[15, 'i'] = clash.loc[0, 'i']
+    assert not clash.duplicated(adapter.INDEX).any()
+    with pytest.raises(adapter.S16b2021Error, match='merge distinct'):
+        adapter.derive_sac_gros(clash.set_index(adapter.INDEX), raw, plots)
+
+
+def _private(check):
+    """Withhold frame values, rewritten assertions and reader error messages."""
+    @wraps(check)
+    def run(*args, **kwargs):
+        try:
+            with warnings.catch_warnings(), redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+                warnings.simplefilter('ignore')
+                return check(*args, **kwargs)
+        except (Exception, pytest.fail.Exception):
+            pass
+        pytest.fail(f'{check.__name__} failed during a held comparison', pytrace=False)
+    return run
+
+
+def test_held_check_withholds_failures(capsys):
+    @_private
+    def problem():
+        print('invented answers')
+        raise ValueError('invented evidence')
+
+    with pytest.raises(pytest.fail.Exception) as caught:
+        problem()
+    assert not capsys.readouterr().out
+    assert not caught.value.pytrace and caught.value.__context__ is None
+    assert str(caught.value) == 'problem failed during a held comparison'
 
 
 @pytest.fixture(scope='module')
+@_private
 def held_audit():
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
-        return aud.run_senegal_2021_audit()
+    return aud.run_senegal_2021_audit(include_cross_country=False)
 
 
 @pytest.mark.requires_s3
 class TestHeldDataGH2485:
+    @_private
     def test_senegal_2021_sac_gros_counts_and_classification(self, held_audit):
         c = held_audit['counts']
         assert c['raw_applied_rows'] == 9368
         assert c['raw_sac_gros_all'] == 5487
         assert c['raw_sac_gros_positive'] == 5452
         assert c['raw_sac_gros_missing_qty'] == 35
-        assert c['served_sac_gros_all'] == 5485
-        assert c['served_sac_gros_positive'] == 5450
+        assert c['served_sac_gros_all'] == 860
+        assert c['served_sac_gros_positive'] == 825
         assert c['mineral_sac_gros_positive'] == 1196
 
         cls = held_audit['classified']
@@ -300,6 +401,7 @@ class TestHeldDataGH2485:
         assert by_v.loc[('mineral_fertilizer', 1), 'likely_kilograms'] == 789
         assert by_v.loc[('mineral_fertilizer', 2), 'likely_sacks'] == 104
 
+    @_private
     def test_fifteen_uncorrected_sack_priced_mineral_fertilizer_purchases(self, held_audit):
         c = held_audit['counts']
         assert c['sack_priced_mineral_ge20_total'] == 22
@@ -310,16 +412,15 @@ class TestHeldDataGH2485:
 
         sp = held_audit['sack_priced_mineral']
         uncorr_sg = sp.loc[~sp['in_gh2214_reviewed'] & sp['on_sac_gros_use']]
-        assert sorted(uncorr_sg['record_1based'].tolist()) == [
-            30, 36, 162, 169, 12011, 29744, 39341, 42789,
-            43229, 43231, 50603, 68933, 68936, 68954, 69012,
-        ]
-        # The 16th >= 20x line is record 48725 (s16bq03b == 3, Sac moyen).
         extra = sp.loc[~sp['in_gh2214_reviewed'] & ~sp['on_sac_gros_use']]
-        assert extra['record_1based'].tolist() == [48725]
+        # Pin the same 15+1 release positions as the pre-ruling diagnostic.
+        ordered = sorted(uncorr_sg['record_1based']) + extra['record_1based'].tolist()
+        digest = sha256(','.join(map(str, ordered)).encode()).hexdigest()
+        assert digest == 'a9c7460658c041d29cd111e24a3dabf5a4f9cbde1fe9c0dccf2a3b2cc56899a4'
 
-    def test_cross_ehcvm_code_2_asymmetry_table(self, held_audit):
-        tbl = held_audit['ehcvm_code2'].set_index(['country', 'wave'])
+    @_private
+    def test_cross_ehcvm_code_2_asymmetry_table(self):
+        tbl = aud.audit_ehcvm_unit_code_2().set_index(['country', 'wave'])
         assert len(tbl) == 9
         shifted = tbl.index[tbl['has_numbering_shift']].tolist()
         assert shifted == [('Senegal', '2021-22')]
@@ -338,18 +439,19 @@ class TestHeldDataGH2485:
             assert row['s16bq09b_code2'] == 'Kilogramme'
             assert row['eq_share'] >= 0.89
 
+    @_private
     def test_seed_kg_and_nitrogen_kg_sensitivity_and_served_unchanged(self, held_audit):
         imp = held_audit['impact'].set_index(['scenario', 'metric'])
 
-        # Current served Senegal 2021-22
-        assert imp.loc[('current', 'seed_kg'), 'n_hh_positive'] == 511
-        assert imp.loc[('current', 'seed_kg'), 'total_kg'] == pytest.approx(29202.51, abs=0.02)
-        assert imp.loc[('current', 'nitrogen_kg'), 'n_hh'] == 52
-        assert imp.loc[('current', 'nitrogen_kg'), 'n_hh_positive'] == 49
-        assert imp.loc[('current', 'nitrogen_kg'), 'total_kg'] == pytest.approx(1033.21, abs=0.02)
+        # Historical use units after #2214 and before #2485
+        assert imp.loc[('before_2485_units', 'seed_kg'), 'n_hh_positive'] == 511
+        assert imp.loc[('before_2485_units', 'seed_kg'), 'total_kg'] == pytest.approx(29202.51, abs=0.02)
+        assert imp.loc[('before_2485_units', 'nitrogen_kg'), 'n_hh'] == 52
+        assert imp.loc[('before_2485_units', 'nitrogen_kg'), 'n_hh_positive'] == 49
+        assert imp.loc[('before_2485_units', 'nitrogen_kg'), 'total_kg'] == pytest.approx(1033.21, abs=0.02)
 
         # Reclassifying likely_kilograms -> Kg (amb unchanged vs NA)
-        for scen in ('likely_kg_amb_unchanged', 'likely_kg_amb_na'):
+        for scen in ('current', 'likely_kg_amb_unchanged', 'likely_kg_amb_na'):
             assert imp.loc[(scen, 'seed_kg'), 'n_hh_positive'] == 2212
             assert imp.loc[(scen, 'seed_kg'), 'total_kg'] == pytest.approx(300673.39, abs=0.02)
             assert imp.loc[(scen, 'nitrogen_kg'), 'n_hh'] == 767
@@ -373,8 +475,63 @@ class TestHeldDataGH2485:
         assert imp.loc[('likely_kg_plus_all_likely_sacks_50kg', 'seed_kg'), 'total_kg'] == pytest.approx(305273.39, abs=0.02)
         assert imp.loc[('likely_kg_plus_all_likely_sacks_50kg', 'nitrogen_kg'), 'total_kg'] == pytest.approx(63464.84, abs=0.02)
 
-        # Confirm served Country('Senegal').plot_inputs(waves=['2021-22']) was NOT mutated
+        # Running the sensitivity scenarios leaves the served return unchanged.
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             pi21 = ll.Country('Senegal').plot_inputs(waves=['2021-22'])
-        assert int(pd.Series(pi21.index.get_level_values('u'), dtype='string').eq('Sac Gros').sum()) == 5485
+        assert int(pd.Series(pi21.index.get_level_values('u'), dtype='string').eq('Sac Gros').sum()) == 860
+        assert int(pi21.u_native.eq('Sac Gros').sum()) == 5487
+
+    @_private
+    def test_registered_rows_match_the_release_and_replay_on_served_keys(self, held_audit):
+        country = ll.Country('Senegal')
+        frame = country.plot_inputs(waves=['2021-22'])
+        pooled = ll.Feature('plot_inputs')(['Senegal'], waves=['2021-22'])
+        assert len(frame) == len(pooled) == 9368
+        assert frame.index.is_unique and pooled.index.is_unique
+        assert frame.reset_index(drop=True).equals(pooled.reset_index(drop=True))
+        assert frame.u_native.eq('Sac Gros').sum() == 5487
+        assert frame.Value_purchased.notna().sum() == 4266
+        assert frame.Value_purchased.sum() == 173717070
+        assert frame.Purchase_sack_price_unresolved.notna().all()
+        assert str(frame.Purchase_sack_price_unresolved.dtype) == 'boolean'
+
+        path = countries_root() / 'Senegal/2021-22/Data/s16b_me_sen2021.dta'
+        raw = lt.get_dataframe(path, convert_categoricals=False, missing_codes=False)
+        keys = ['grappe', 'menage', 's16bq01']
+        original = raw[raw['s16bq02'].eq(1)].set_index(keys)
+        native = pd.MultiIndex.from_frame(frame[keys])
+        assert original.index.is_unique and native.is_unique and set(native) == set(original.index)
+        labels = original.reindex(native)['s16bq03b'].map(adapter.USED_UNITS)
+        assert frame.u_native.reset_index(drop=True).equals(
+            labels.astype('string').reset_index(drop=True))
+
+        uses = held_audit['classified']
+        purchases = held_audit['sack_priced_mineral']
+        units = frame.index.get_level_values('u')
+        assert set(units[native.isin(pd.MultiIndex.from_frame(
+            uses.loc[uses.classification.ne('likely_kilograms'), keys]))]) == {'Sac Gros'}
+        for key, group in (
+            (adapter._USE_KEY, uses.loc[uses.classification.eq('likely_kilograms')]),
+            (adapter._PRICE_KEY, purchases.loc[~purchases.in_gh2214_reviewed]),
+        ):
+            selected = frame.Derivation.str.contains(key, regex=False, na=False)
+            assert np.array_equal(selected, native.isin(pd.MultiIndex.from_frame(group[keys])))
+            if key == adapter._USE_KEY:
+                assert set(units[selected.to_numpy()]) == {'Kg'}
+                assert frame.loc[selected, 'Derivation'].str.contains(
+                    '::plot_inputs::use-from-plot-sacks', regex=False).sum() == 2
+            else:
+                assert selected.equals(frame.Purchase_sack_price_unresolved)
+                assert frame.loc[selected, 'Unit_purchased'].eq('Kg').all()
+            replay = country.derivation_inputs(key)
+            actual = frame.loc[selected].droplevel('v').reorder_levels(replay.index.names)
+            assert replay.index.is_unique and set(replay.index) == set(actual.index)
+            linked = pd.MultiIndex.from_frame(replay[keys])
+            assert linked.equals(pd.MultiIndex.from_frame(actual.reindex(replay.index)[keys]))
+            for name in replay.columns:
+                if name.startswith('s16b') and name not in keys:
+                    pd.testing.assert_series_equal(
+                        replay[name].reset_index(drop=True),
+                        original.reindex(linked)[name].reset_index(drop=True),
+                        check_dtype=False, check_exact=True)

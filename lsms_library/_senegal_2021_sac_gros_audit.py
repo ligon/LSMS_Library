@@ -1,9 +1,9 @@
 """GH #2485 audit: Senegal 2021-22 ``plot_inputs`` ``"Sac Gros"`` (``s16bq03b == 2``).
 
-Standalone diagnostic and impact-measurement module.  It is intentionally NOT
-imported by any country/wave builder, ``s16b_2021.py``, ``s16b_corrections.py``,
-or ``transformations.py``, so adding or editing it moves zero cache hashes and
-changes zero served values.
+The 2021-22 adapter calls the two frame classifiers below. The cross-country
+reads and counterfactuals remain diagnostic only. The current scenario uses
+the served units. The before_2485_units scenario restores the earlier use
+units while preserving the prior #2214 corrections.
 
 Ledger: ``.coder/ledger/2485-senegal-2021-sac-gros-audit.md``.
 """
@@ -62,6 +62,7 @@ EHCVM_S16B_SOURCES: tuple[tuple[str, str, str], ...] = (
 
 DEFAULT_SCENARIOS: tuple[str, ...] = (
     'current',
+    'before_2485_units',
     'likely_kg_amb_unchanged',
     'likely_kg_amb_na',
     'likely_kg_plus_15_sack_priced',
@@ -668,6 +669,9 @@ def apply_classification_scenario(
 
     Never mutates *plot_inputs*.  Scenarios:
       - ``'current'``: unchanged served table.
+      - ``'before_2485_units'``: restore only the use units changed by #2485
+        for the historical mass comparison. Keep earlier #2214 corrections.
+        As in other scenarios the source frame's provenance is retained.
       - ``'likely_kg_amb_unchanged'``: ``likely_kilograms`` ``Sac Gros`` rows -> ``u = 'Kg'``;
         ``likely_sacks`` and ``open_ambiguous`` stay ``u = 'Sac Gros'``.
       - ``'likely_kg_amb_na'``: same, except ``open_ambiguous`` ``Sac Gros`` rows set
@@ -699,7 +703,16 @@ def apply_classification_scenario(
     cls = pd.Series([cls_map.get(k) for k in keys], index=df.index)
     is_sg = df['u'].astype('string').eq('Sac Gros').fillna(False)
 
-    df.loc[is_sg & cls.eq('likely_kilograms'), 'u'] = 'Kg'
+    if scenario == 'before_2485_units':
+        if 'u_native' in df:
+            # Two likely kg already carried their #2214 correction.
+            prior = classified.loc[classified['in_gh2214_use_reviewed']]
+            reviewed = set(zip(prior['grappe'], prior['menage'], prior['s16bq01']))
+            changed = (df['u_native'].eq('Sac Gros') & cls.eq('likely_kilograms')
+                       & ~pd.Series([key in reviewed for key in keys], index=df.index))
+            df.loc[changed, 'u'] = 'Sac Gros'
+    else:
+        df.loc[is_sg & cls.eq('likely_kilograms'), 'u'] = 'Kg'
 
     if scenario == 'likely_kg_amb_na':
         df.loc[is_sg & cls.eq('open_ambiguous'), 'Quantity'] = np.nan
@@ -776,8 +789,8 @@ def summarize_seed_and_nitrogen_impact(
     return pd.DataFrame(rows)
 
 
-def run_senegal_2021_audit() -> dict[str, object]:
-    """Run the full GH #2485 audit against held Senegal 2021-22 and EHCVM files."""
+def run_senegal_2021_audit(*, include_cross_country: bool = True) -> dict[str, object]:
+    """Audit Senegal 2021-22, optionally comparing the other EHCVM releases."""
     import lsms_library as ll
 
     root = countries_root()
@@ -786,7 +799,7 @@ def run_senegal_2021_audit() -> dict[str, object]:
 
     classified = classify_sac_gros_lines(s16b, s16a)
     sack_priced = find_sack_priced_mineral_purchases(s16b, s16a)
-    ehcvm_code2 = audit_ehcvm_unit_code_2()
+    ehcvm_code2 = audit_ehcvm_unit_code_2() if include_cross_country else None
 
     sen = ll.Country('Senegal')
     pi21 = sen.plot_inputs(waves=['2021-22'])

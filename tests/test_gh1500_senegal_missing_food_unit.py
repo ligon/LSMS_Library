@@ -379,6 +379,14 @@ def test_live_yaml_and_2021_binding_remain_source_exact():
             # #1737 declares the 27 optional Own2021 s16b_2021 transport, Used,
             # and *_unlisted check columns on plot_inputs; food_acquired is untouched.
             code_native = b'    input_code_native: {type: int, optional: true}\n'
+            # #2485 adds just these 2021-22 input fields after input_code_native.
+            decisions = (
+                b'    # GH #2485. The original use card and the separate unresolved purchase screen.\n'
+                b'    u_native: {type: str, optional: true}\n'
+                b'    Purchase_sack_price_unresolved: {type: bool, optional: true}\n'
+            )
+            assert source.count(code_native + decisions) == 1
+            source = source.replace(code_native + decisions, code_native)
             s16b_2021_opt = (
                 b'    # Own2021 (_/s16b_2021.py, GH #1483 / #1737) retains its 19 raw source\n'
                 b'    # transport fields (including q09c alongside Value_purchased per GH #2214),\n'

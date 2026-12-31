@@ -2567,3 +2567,41 @@ lines (=omitted_no_unit_factor= 790 -> 299, =omitted_missing_quantity= 16 -> 507
 and 13 N-bearing fertilizer lines (577 -> 564, 1 -> 14; 2 of the 15 ambiguous
 mineral-fertilizer lines are Phosphate with 0 N share).
 Awaiting maintainer ruling under GH #2485 item 4 before changing any served unit.
+
+* 2026-12-31 -- Senegal 16B use kilograms and a separate purchase flag (GH #2485)
+
+The maintainer's 2026-12-31 decision resolves the pending use-unit ruling
+above.  The questionnaire and the released value labels still differ.
+The evidence by =vague= is consistent with different menus during fieldwork.
+The classifier does not use =vague= and cannot establish which screen an
+interviewer saw.
+
+For 2021-22, =u_native= holds the label on the original use card, including
+=Sac Gros= on all 5,487 applied lines with =s16bq03b= code 2.  The classifier
+uses the original decoded 16B and 16A answers before the individual #2214
+corrections.  The 4,627 =likely_kilograms= lines have =u= set to =Kg= and
+carry =Senegal::plot_inputs::sac-gros-read-as-kilogram=.  Two already had
+kilogram corrections under #2214 and keep both keys.  So 4,625 served units
+change.  The other 860 uses keep =Sac Gros=, including 199 likely sacks,
+626 ambiguous uses and 35 missing quantities.  No new mass is assigned to
+any of them.  These classes remain available in
+=lsms_library._senegal_2021_sac_gros_audit.classify_sac_gros_lines=.
+
+=Purchase_sack_price_unresolved= marks 16 mineral fertilizer purchases
+recorded in kilograms at or above 20 times their input's median price per
+kilogram.  The six purchases already corrected under #2214 are excluded.
+The 16 include 15 on uses labelled =Sac Gros= and one on =Sac moyen=.
+The independent =Senegal::plot_inputs::sack-priced-purchase= key may occur
+beside the use-unit key.  A suspicious price does not establish a sack
+weight.  Keep these purchases out of price fitting.  The purchase unit,
+all quantities, payment, gifts and reported 16B columns retain their prior
+values.  Both new fields are specific to this wave.
+
+For either key, =Country('Senegal').derivation_inputs(key)= returns the
+filed answers at =(t, i, input, crop, u)= after the household ID walk.
+For the kilogram decision, each 16A column is a tuple of matching parcel
+answers in file order, including blanks.  The historical sensitivity table
+above still describes the pre-ruling return.  The diagnostic calls that set
+of use units =before_2485_units=.  =current= now gives 300,673.39 kg of
+seed and 55,094.84 kg of nitrogen, scenario (ii-a).  The purchase flag has
+no effect on these totals.

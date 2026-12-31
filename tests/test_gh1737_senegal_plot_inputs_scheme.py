@@ -89,7 +89,9 @@ ALL_NEW_OPTIONAL_COLUMNS = {
 }
 
 # The older producer omits both pre-existing native labels as well (ledger §3).
-LATER_ONLY = set(ALL_NEW_OPTIONAL_COLUMNS) | {'Input_native', 'input_code_native'}
+# #2485 attaches these after the #1483 projection and prior corrections.
+DECISIONS = {'u_native': 'str', 'Purchase_sack_price_unresolved': 'bool'}
+LATER_ONLY = set(ALL_NEW_OPTIONAL_COLUMNS) | {'Input_native', 'input_code_native'} | set(DECISIONS)
 BOTH_WAVES = set(REQUIRED_COLUMNS) | (set(PRIOR_OPTIONAL_COLUMNS) - LATER_ONLY)
 SHARED_RAW = (
     'grappe', 'menage', 'vague', 's16bq01', 's16bq02', 's16bq03a',
@@ -158,7 +160,7 @@ def test_scheme_declares_all_s16b_2021_optional_columns_and_canonical_types():
         assert scheme[col] == typ
 
     # All prior + 27 newly declared optional columns present with exact types
-    expected_optional = {**PRIOR_OPTIONAL_COLUMNS, **ALL_NEW_OPTIONAL_COLUMNS}
+    expected_optional = {**PRIOR_OPTIONAL_COLUMNS, **ALL_NEW_OPTIONAL_COLUMNS, **DECISIONS}
     assert set(_optional_scheme_columns(scheme)) == set(expected_optional)
     for col, typ in expected_optional.items():
         assert scheme[col] == {'type': typ, 'optional': True}, col
@@ -191,7 +193,7 @@ def test_offline_s16b_2021_projection_columns_and_dtypes_match_scheme():
     undeclared = set(out.columns) - declared
     assert undeclared == set(), f'Undeclared s16b_2021 columns: {sorted(undeclared)}'
 
-    assert set(out) == BOTH_WAVES | LATER_ONLY
+    assert set(out) == BOTH_WAVES | (LATER_ONLY - set(DECISIONS))
     _check_later_flags(out)
 
     for stage in ('native', 'finalized'):
@@ -240,6 +242,8 @@ def test_offline_two_wave_country_and_feature_preserve_optional_dtypes(monkeypat
     )
     # Replace decimal ID with clearly non-numeric synthetic ID for Country/Feature mock
     later = later.reset_index()
+    later['u_native'] = later['s16bq03b'].map(mod.USED_UNITS).astype('string')
+    later['Purchase_sack_price_unresolved'] = pd.array([False] * len(later), dtype='boolean')
     later['i'] = 'syn_hh_01'
     later = later.set_index(['t', 'i', 'input', 'crop', 'u'])
 
