@@ -6555,6 +6555,36 @@ and 333 comparison reports above XOF 1, respectively, from the screen's 165,
 1,255 and 371.  The files do not say whether the bill, the count or neither is
 wrong.  Checking the interview prompts and validation rules remains open.
 
+- *2026-12-29 forensic update (GH #2135, =lsms_library/_burkina_2021_sub1xof_audit.py=,
+  =.coder/ledger/2135-burkina-2021-sub1xof-purchases.md=,
+  =tests/test_gh2135_burkina_2021_sub1xof.py=; zero served values or cache hashes
+  changed).*  All five held 2021-22 documentation PDFs (=bfa_ehcvm2_vague{1,2}.pdf=
+  p. 38, =manuelagent_ehcvm2_version_v2.pdf= pp. 81--83, =bid_bfa_ehcvm2.pdf=,
+  =ddi-documentation-english_microdata-6224.pdf= pp. 407--419) print explicit
+  =MONTANT (FCFA)= and cover catalog 6224 (Panel) only.  Two file signatures prove
+  that Panel (6224) and Cross-Section (6277) passed through different post-collection
+  Stata editing pipelines: (i) Panel retains Survey Solutions' =%rostertitle%=
+  placeholder on =s07bq03a/06/07a/08= while Cross-Section rewrites them to =[PRODUIT]=;
+  and (ii) Panel's 2,873 off-25-FCFA bills (5.72%) hold =uv / cell_median_uv= flat at
+  1.71--1.90 across every purchase-count bin while =bill / cell_median_uv= scales
+  linearly with =s07bq07a= (clamped unit value multiplied back by count), whereas
+  Cross-Section's 11,899 off-25-FCFA bills (10.97%, 100.0% on the 5-FCFA grid) include
+  a lower-tail edit that wrote a 5-FCFA-rounded per-unit lower fence (=5, 10, 15, 20,
+  25, 30= XOF) directly into =s07bq08= *without multiplying by =s07bq07a=*, so for
+  =q in [5, 10), [10, 20), [20, 50), >= 50= median =bill / cell_median_uv= stays flat
+  at 0.90, 1.05, 0.80, 0.50 while =uv / cell_median_uv= collapses as =1 / q= (0.158,
+  0.090, 0.031, 0.008), producing 238 of the 260 sub-1-XOF rows (and 22 on-25-grid
+  constant-25/75 rows).  Within-cell OLS slopes of =log(s07bq08)= on =log(s07bq07a)=
+  are negative (-0.295 to -0.111) on the five largest tight cells vs +0.409 to +0.955
+  on normal peers, refuting 1000x thousands scaling (median 17.5x peer, 0/260 within
+  25%) and field swaps (median 0.095x).  Against INSD's
+  =Data/Cross_Section/ehcvm_conso_bfa2021.dta= (=modep == 1=), 161 of the 253
+  #876-valued rows (63.6%) match #876 within 1% (1,781.17 XOF weekly) and 92 (36.4%)
+  were revalued upward by INSD (29,161.19 XOF vs 813.63 XOF).  Counterfactually
+  withholding the 253 rows to NA drops 2,594.80 XOF (0.0031% of 2021-22 cash food
+  spending) and moves 4 of 29 =(j, u)= =unitvalue= medians, led by
+  =Beignets, galettes / Unité (Petit)= (+60.0%, 12.50 -> 20.00 XOF).
+
 *Issue 2131: one table cell, several scales.*  Table product 20 (=Pâtes alimentaires=), unit 129
 (=Paquet=), size 2 (=Moyen=): 26 weighings, 200 g to 10,000 g, quartiles 200 and 7,281.25, median
 225.25, nine over 1 kg; small packets weigh 200 g at the median; the medium cell weighs more than
