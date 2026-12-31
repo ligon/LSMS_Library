@@ -40,7 +40,6 @@ What a country must say about its rounds is in ``countries/{C}/_/crop_expenditur
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
-from contextvars import ContextVar
 from dataclasses import dataclass, fields
 from functools import lru_cache
 from pathlib import Path
@@ -127,7 +126,6 @@ NOT_SEED = 'crop sale is not the seed'
 NOBODY = 'nobody bought it'
 NO_FIT = 'no price in the fit'
 CODE_LOST = 'input code compromised'
-CODE_UNKNOWN = 'input code unverified'
 # What to know about a price or a value ---------------------------------------
 REPLACED = 'own price replaced'
 TOO_HIGH = 'own price kept, too high'
@@ -142,7 +140,7 @@ ROUNDS = 'price unlike other rounds'
 #: Every note, in the order in which a row's notes are written, joined by :data:`NOTE_SEP`.
 NOTES = (NOT_USED, QUANTITY, HUNDRED, NO_UNIT, MIXED, FERTILIZER_PRICE, PURCHASE_UNIT, SMALLER, NO_FIT, FEW_OTHERS,
          OTHER_UNITS, NOT_SEED, NOBODY, REPLACED, TOO_HIGH, UNCHECKED, PART, FEW_BUYERS, DOUBTFUL,
-         PLOTS_PAID, PLOTS_HIGH, PLOTS_LOW, ROUNDS, CODE_LOST, CODE_UNKNOWN)
+         PLOTS_PAID, PLOTS_HIGH, PLOTS_LOW, ROUNDS, CODE_LOST)
 NOTE_SEP = '; '
 
 _MALI_SACK_PURCHASE = 'Mali::plot_inputs::purchase-sac-as-kilogram'
@@ -180,13 +178,9 @@ PAYMENT_CLASSES = {
 }
 PRICING_CLASSES = ('own', 'not-a-payment')
 
-#: True on a ``plot_inputs`` row whose input label the survey file has lost (GH #2782).  It keeps its
-#: quantities and payment, and neither gives a price nor gets one, whatever route is taken.
+#: True on a ``plot_inputs`` row whose input label is lost (GH #2782): :func:`build` gives it no price
+#: and leaves its purchase out of the evidence.
 CODE_FLAG = 'Input_code_compromised'
-#: The round the flag speaks of.  There, a row without a verdict is no evidence either.
-CODES_JUDGED = ('CotedIvoire', '2021-22')
-#: Households of that round whose labels the table being built shows to be sound (:meth:`_Fits.ask`).
-_SOUND: ContextVar[frozenset] = ContextVar('sound_input_labels', default=frozenset())
 
 
 class CropExpendituresError(ValueError):
@@ -291,36 +285,15 @@ def _usable(units: Iterable[Any], country: str) -> np.ndarray:
     return np.asarray(_usable_units(units), dtype=bool) & ~units.isin(_catch_all_units(country)[0]).to_numpy()
 
 
-def _code_notes(d: pd.DataFrame, country: str) -> pd.Series:
-    """Why the input label of a row is no evidence (:data:`CODE_LOST`, :data:`CODE_UNKNOWN`), or ''.
-
-    A True flag holds under any country name.  For the rest the country and the round must be known.
-    """
-    home, judged = CODES_JUDGED
-    named = set(_labels(d, 'country', country))
-    if home in named | {country} and named - {country}:
-        raise CropExpendituresError(f"{TABLE} is calculated for one country at a time: the rows are of "
-                                    f"{sorted(named)}, the country asked for is {country!r}")
-    flag, t = _labels(d, CODE_FLAG), _labels(d, 't')
-    if country == home and t.eq('').any():
-        raise CropExpendituresError(f"{home}: rows without the round `t`, so nothing says whether {CODE_FLAG} applies to "
-                                    "them.  Keep `t` when selecting a round, e.g. .xs(..., level='t', drop_level=False)")
-    unknown = t.eq(judged) & ~flag.isin(['True', 'False']) if country == home else False
-    return pd.Series(np.select([flag.eq('True'), unknown], [CODE_LOST, CODE_UNKNOWN], ''), index=d.index, dtype=object)
-
-
 def _flat(plot_inputs: pd.DataFrame, geo: pd.DataFrame | None, country: str, held_out: frozenset = frozenset()) -> pd.DataFrame:
     """One line per served row, as text and floats, with its place.
 
-    Quantities are screened without the rows whose label is lost, and purchases also without those
-    of *held_out*: they price nothing and so need no verdict.
+    Purchases are screened without those of *held_out* and those under a lost input label, which
+    price nothing and so need no verdict.
     """
     from .quantity_audit import implausible_purchases, implausible_quantities
     d = plot_inputs.reset_index()
     flat = pd.DataFrame({k: _labels(d, k) for k in ('t', 'v', 'i', 'plot_id', 'input')})
-    if 'plot_id' not in d:                          # a table on the household's own grain
-        flat['plot_id'] = FARM
-    flat['code'] = _code_notes(d, country)
     flat['j'] = _labels(d, 'crop' if 'crop' in d else 'j', ANY_CROP)
     flat['u'], flat['bought_u'] = _labels(d, 'u', UNKNOWN_UNIT), _labels(d, 'Unit_purchased', UNKNOWN_UNIT)
     improved = {'True': 'improved', 'False': 'not improved'}
@@ -329,11 +302,13 @@ def _flat(plot_inputs: pd.DataFrame, geo: pd.DataFrame | None, country: str, hel
     flat['paid'] = _numbers(d, 'Value_purchased')
     flat['Derivation'] = _labels(d, 'Derivation')
     flat['purchased'], flat['applied'] = _labels(d, 'Purchased').eq('True'), _labels(d, 'Applied').eq('True')
+    if 'plot_id' not in d:                          # a table on the household's own grain
+        flat['plot_id'] = FARM
     flat['farm'] = flat.plot_id.eq(FARM)
-    sound = flat.code.eq('').to_numpy()
-    judged = sound & ~flat.i.isin(held_out).to_numpy()
-    flat['used_bad'] = flat['bought_bad'] = False
-    flat.loc[sound, 'used_bad'] = np.asarray(implausible_quantities(plot_inputs[sound], 'Quantity', table='plot_inputs'), dtype=bool)
+    flat['lost'] = _labels(d, CODE_FLAG).eq('True')
+    flat['used_bad'] = np.asarray(implausible_quantities(plot_inputs, 'Quantity', table='plot_inputs'), dtype=bool)
+    judged = ~(flat.i.isin(held_out) | flat.lost).to_numpy()
+    flat['bought_bad'] = False
     flat.loc[judged, 'bought_bad'] = np.asarray(implausible_purchases(plot_inputs[judged]), dtype=bool)
     return _placed(flat, geo, country)
 
@@ -365,7 +340,7 @@ def _purchase_lines(flat: pd.DataFrame, country: str) -> pd.DataFrame:
         [~p.bought.gt(0) & ~p.paid.gt(0), ~p.bought.gt(0), p.paid.isna(), ~p.paid.gt(0),
          ~_usable(p.bought_u, country)],
         ['neither', 'no_quantity', 'no_payment', 'zero_payment', 'no_unit'], 'complete')
-    p['pair'] = p.pair.mask(p.pair.eq('complete') & p.code.ne(''), p.code.str.replace(' ', '_'))
+    p.loc[p.lost & p.pair.eq('complete'), 'pair'] = 'input_code_compromised'
     p['purchase_obs'] = p.groupby(['t', 'v', 'i', *GOOD, 'bought_u'], sort=False).cumcount() + 1
     return p
 
@@ -397,19 +372,20 @@ def _households(flat: pd.DataFrame, lines: pd.DataFrame, rules: Rules) -> pd.Dat
     """Use and purchase on one grain.  A purchase in another unit than the use is its own row."""
     by_plot = flat.t.isin(rules.use_from_plots)
     use = _added(flat[(flat.farm != by_plot) & flat.used.gt(0)], HOUSEHOLD_LEVELS,
-                 Quantity=('used', 'sum'), used_bad=('used_bad', 'any'))
+                 Quantity=('used', 'sum'), used_bad=('used_bad', 'any'), lost=('lost', 'any'))
     p = lines[lines.bought.gt(0) | lines.paid.gt(0)]
     # A payment asked for the use stands beside that use, in its unit.
     p = p.assign(u=p.u.where(_paid_for_use(p, rules) & p.bought.isna(), p.bought_u))
     total = lambda s: s.sum(min_count=1)  # noqa: E731
-    bought = _added(p, HOUSEHOLD_LEVELS, Expenditure=('paid', total), Quantity_purchased=('bought', total))
+    bought = _added(p, HOUSEHOLD_LEVELS, Expenditure=('paid', total), Quantity_purchased=('bought', total),
+                    lost=('lost', 'any'))
     out = use.join(bought, how='outer', lsuffix='', rsuffix='_p', sort=False).reset_index()
     keys = out[['Derivation', 'Derivation_p']].fillna('')
     both = keys.ne('').all(axis=1)
     out['Derivation'] = keys.Derivation.where(keys.Derivation.ne(''), keys.Derivation_p)
     out.loc[both, 'Derivation'] = [_joined(pd.Series(k)) for k in keys[both].to_numpy()]
-    out['used_bad'] = out.used_bad.eq(True)
-    return out.drop(columns='Derivation_p')
+    out['used_bad'], out['lost'] = out.used_bad.eq(True), out.lost.eq(True) | out.lost_p.eq(True)
+    return out.drop(columns=['Derivation_p', 'lost_p'])
 
 
 # ---------------------------------------------------------------------------
@@ -831,7 +807,9 @@ def household_table(flat: pd.DataFrame, lines: pd.DataFrame, evidence: pd.DataFr
     note[PLOTS_PAID] = apart & payment
     note[PLOTS_HIGH], note[PLOTS_LOW] = (apart & ~payment & side.to_numpy() for side in (times.gt(0), times.lt(0)))
 
-    no_value = note[QUANTITY] | note[HUNDRED] | note[DOUBTFUL] | note[PLOTS_HIGH] | _unlike_rounds(x, rules, blank=True)
+    note[CODE_LOST] = x.lost.to_numpy()
+    no_value = (note[QUANTITY] | note[HUNDRED] | note[DOUBTFUL] | note[PLOTS_HIGH] | note[CODE_LOST]
+                | _unlike_rounds(x, rules, blank=True))
     x.loc[no_value, ['Price', 'Value', 'Price_source', 'Price_level', 'Price_households']] = [np.nan, np.nan, '', '', 0]
     for n in (REPLACED, TOO_HIGH, UNCHECKED, PART, FEW_BUYERS):
         note[n] &= x.Price.notna().to_numpy()
@@ -906,39 +884,9 @@ class _Fits:
                 want = fit_targets(rows, self.country, level, dimension)
                 each = want.drop_duplicates().reset_index(drop=True)
                 got = fit.conversions(each).assign(level=level)
-                got = got[good_enough(got)]
-                _refuse_lost_codes(fit, got)
-                got = want.merge(got, how='left', on=list(want)).set_axis(rows.index)
+                got = want.merge(got[good_enough(got)], how='left', on=list(want)).set_axis(rows.index)
                 out = got if out is None else out.where(out.level.notna(), got)
         return out
-
-
-def _refuse_lost_codes(fit, answers: pd.DataFrame) -> None:
-    """Refuse answers that may rest on purchases whose input label is lost (GH #2782).
-
-    They may where they are for the round of :data:`CODES_JUDGED`, or share a component with another
-    round.  Then every purchase of that round behind the fit must be by a household whose labels the
-    table being built shows to be sound: one that is not in the table proves nothing.
-    """
-    home, judged = CODES_JUDGED
-    ours = answers[answers.country.eq(home)]
-    periods = [ours[c] for c in ('factor_periods', 'native_periods') if c in ours]
-    if not (ours.t.eq(judged).any() or any(set(p) - {t} for s in periods for p, t in zip(s, ours.t))):
-        return
-    why = 'carries no reports, so nothing says which purchases it used'
-    for r in fit.manifest['reports']:
-        rows = fit.measurements(r['table'], role=r['role']).evaluation.reset_index()
-        used = rows.country.eq(home) & rows.t.eq(judged) & ~rows.evaluation.isin(['held_out', 'external'])
-        lost = set(rows.i[used]) - _SOUND.get()
-        if lost:
-            why = f'used purchases of {len(lost)} households that these rows do not show to have a sound label'
-            break
-    else:
-        if fit.manifest['reports']:
-            return
-    raise CropExpendituresError(
-        f"{TABLE}: {home} {judged}: the fit {fit.fit_id[:12]} {why}.  Fit it on the 'complete' lines of view='purchases', "
-        f"which leave out {CODE_FLAG}, and give the whole round of plot_inputs")
 
 
 class FittedPrices(_Fits):
@@ -1016,20 +964,21 @@ def _check_fit_purchases(country: str, rules: Rules, *steps: Callable) -> None:
             check(fit, rows[~rows.evaluation.isin(['held_out', 'external'])])
 
 
-def _refuse_trained(fits: Mapping[str, list], country: str, held_out: frozenset) -> None:
-    """Refuse a fit that used a withheld household: ``holdout=`` cannot take it out again."""
+def _refuse_trained(fits: Mapping[str, list], country: str, held_out: frozenset, what: str = 'holdout=',
+                    who: str = 'the withheld households') -> None:
+    """Refuse a fit that used a household of *held_out*: nothing can take it out again."""
     for fit in {f.fit_id: f for group in fits.values() for f in group}.values():
         reports = fit.manifest['reports']
         if not reports:
-            raise CropExpendituresError(f"{TABLE}() holdout=: the fit {fit.fit_id[:12]} carries no reports, so nothing "
-                                        "says whether it used the withheld households")
+            raise CropExpendituresError(f"{TABLE}() {what}: the fit {fit.fit_id[:12]} carries no reports, so nothing "
+                                        f"says whether it used {who}")
         for r in reports:
             rows = fit.measurements(r['table'], role=r['role']).evaluation.reset_index()
             used = rows.country.eq(country) & rows.i.isin(held_out) & ~rows.evaluation.isin(['held_out', 'external'])
             if used.any():
                 raise CropExpendituresError(
-                    f"{TABLE}() holdout=: the fit {fit.fit_id[:12]} was made with purchases of {rows.i[used].nunique()} "
-                    "of the withheld households; fit it again without them")
+                    f"{TABLE}() {what}: the fit {fit.fit_id[:12]} was made with purchases of {rows.i[used].nunique()} "
+                    f"of {who}; fit it again without them")
 
 
 # ---------------------------------------------------------------------------
@@ -1076,14 +1025,6 @@ def _with_iu(x: pd.DataFrame, out: pd.DataFrame) -> pd.DataFrame:
     return out.assign(**dict(zip(IU_COLUMNS, columns)))
 
 
-def _unpriced(flat: pd.DataFrame, lines: pd.DataFrame, note: str, rules: Rules) -> pd.DataFrame:
-    """Household rows with what was recorded, the sizes their units state, and *note* for a price."""
-    x = _households(flat, lines, rules)
-    x[['size', 'dimension', 'size_source']] = stated_sizes(x)
-    return x.assign(Price=np.nan, Value=np.nan, Price_source='', Price_level='',
-                    Price_households=0, Price_note=note, step_price=False)
-
-
 def build(plot_inputs: pd.DataFrame, crop_production: pd.DataFrame | None, geo: pd.DataFrame | None, country: str, *,
           view: str = 'households', units: str | None = None, rules: Rules | None = None,
           held_out: Iterable[str] = (), price_step: Callable = local_medians,
@@ -1094,9 +1035,12 @@ def build(plot_inputs: pd.DataFrame, crop_production: pd.DataFrame | None, geo: 
     in *held_out* price nothing, their own rows included, and no other purchase or sale is judged by
     them; their rows are served all the same.
 
-    A row whose input label is lost (:data:`CODE_FLAG`) keeps its quantities and payment, and no step
-    sees it: its purchase is not a ``complete`` pair, and it gets no price.  A Metrology fit made with
-    such a purchase is refused.  A step of the caller's own answers for the evidence it brings along.
+    A row with :data:`CODE_FLAG` True, in any country and round, keeps its quantities and payment.
+    It gets no price, and its purchase is not ``complete``, so it prices no other row.  A
+    :class:`FittedPrices` or :class:`FittedSizes` step whose fit used a household flagged in
+    *plot_inputs* is refused, as ``holdout=`` does.  NOT caught: such a fit asked about a slice that
+    leaves the flagged households out, one wrapped in a function of the caller's own, and one
+    labelled with another country's name.  So make fits from the ``complete`` lines of ``view='purchases'``.
     """
     rules, held = rules if rules is not None else rules_for(country), frozenset(held_out)
     flat = _flat(plot_inputs, geo, country, held)
@@ -1107,19 +1051,14 @@ def build(plot_inputs: pd.DataFrame, crop_production: pd.DataFrame | None, geo: 
         record = {'waves': {str(t): {str(k): int(n) for k, n in g.value_counts().items()} for t, g in x.groupby('t').pair}}
     else:
         _check_fit_purchases(country, rules, price_step, size_step)
-        clean, buys = flat[flat.code.eq('')], lines[lines.code.eq('')]
-        x = [_unpriced(d, lines[lines.code.eq(note)], note, rules) for note, d in flat[flat.code.ne('')].groupby('code')]
-        if len(clean) or not x:
-            here = flat[flat.t.eq(CODES_JUDGED[1]) & (country == CODES_JUDGED[0])]
-            token = _SOUND.set(frozenset(here.i) - frozenset(here.i[here.code.ne('')]))
-            try:
-                evidence = _evidence(buys[~buys.i.isin(held)], rules, size_step)
-                sales = _sale_lines(crop_production, geo, country, size_step, held)
-                x.insert(0, household_table(clean, buys, evidence, sales, held, country, rules,
-                                            price_step=price_step, size_step=size_step))
-            finally:
-                _SOUND.reset(token)
-        x = pd.concat(x, ignore_index=True) if len(x) > 1 else x[0]
+        fits = [f for s in (price_step, size_step) if isinstance(s, _Fits) for f, _ in s.fits]
+        if flat.lost.any():
+            _refuse_trained({'given': fits}, country, frozenset(flat.i[flat.lost]), CODE_FLAG,
+                            'the households whose input label is lost')
+        evidence = _evidence(lines[~lines.i.isin(held)], rules, size_step)
+        sales = _sale_lines(crop_production, geo, country, size_step, held)
+        x = household_table(flat, lines, evidence, sales, held, country, rules,
+                            price_step=price_step, size_step=size_step)
         levels, columns = HOUSEHOLD_LEVELS, ['Expenditure', 'Quantity_purchased', 'Quantity', 'Price', 'Value', 'Price_source',
                                              'Price_level', 'Price_households', 'Price_note', 'Derivation']
         x['Price_households'] = x.Price_households.astype('Int64').where(x.Price_households.gt(0))
@@ -1130,8 +1069,6 @@ def build(plot_inputs: pd.DataFrame, crop_production: pd.DataFrame | None, geo: 
     out = x[columns].set_axis(pd.MultiIndex.from_frame(x[levels]))
     for c in out.columns.intersection(['Region', 'District', 'pair', 'Price_source', 'Price_level', 'Price_note', 'Derivation']):
         out[c] = _blank_to_na(out[c])
-    if view != 'purchases' and flat.code.ne('').any() and not out.index.is_unique:
-        raise CropExpendituresError("Inconsistent input code flags on the same household input")
     if units == 'iu':
         out = _with_iu(x, out)
     out = out.sort_index()

@@ -4244,9 +4244,11 @@ Columns:
       note: |
         True where the survey file has lost which input the row is about, so
         `input` and `j` may be wrong.  The quantities and the payment are as
-        recorded; `crop_expenditures` never prices such a row or prices
-        another with it.  False means only that this check was passed; NA, that
-        it was not made.  First instance: Cote d'Ivoire 2021-22 (GH #2782).
+        recorded.  `crop_expenditures` gives such a row no price and leaves
+        its purchase out of the prices it works out from the table; for a fit
+        made beforehand see `crop_expenditures.build`.  False means only that
+        this check was passed; NA, that it was not made, and such a row is
+        priced like any other.  First instance: Cote d'Ivoire 2021-22 (GH #2782).
   food_acquired:
     # Acquisition source 's' is an INDEX level (see Index Info above),
     # not a column.  Canonical values: purchased, produced, inkind,

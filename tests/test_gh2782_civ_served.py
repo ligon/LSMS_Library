@@ -85,7 +85,7 @@ def test_no_lost_label_supplies_or_receives_a_price(round_, geo):
     assert receipts.Expenditure.sum() == table.Expenditure.sum() == 600158765
     marked = receipts.pair.eq('input_code_compromised')
     assert (len(receipts), marked.sum(), receipts.Expenditure[marked].sum()) == (9096, 39, 1324000)
-    noted = table.Price_note.eq(costs.CODE_LOST).fillna(False)
+    noted = table.Price_note.str.contains(costs.CODE_LOST).fillna(False)
     assert (len(table), noted.sum(), table.Quantity[noted].notna().sum()) == (16710, 69, 66)
     assert table[noted][['Price', 'Value', 'Price_source']].isna().all(axis=None)
     # The others are exactly what they would be had the lost rows never been there.
@@ -101,6 +101,9 @@ def test_what_the_exclusion_moves(round_, geo):
     after = build(round_, geo)
     assert before.index.equals(after.index)
     changed = before.Value.fillna(-1).ne(after.Value.fillna(-1))
-    lost = after.Price_note.eq(costs.CODE_LOST).fillna(False)
+    lost = after.Price_note.str.contains(costs.CODE_LOST).fillna(False)
     assert set(after.index.get_level_values('input')[changed]) == {'Seed'}
     assert before.Value[lost].notna().any() and after.Value[lost].isna().all()
+    others = changed & ~lost
+    print(f'lost: {before.Value[lost].notna().sum()} uses, {before.Value[lost].sum()}; others: {others.sum()}, '
+          f'{before.Value[others].sum()} to {after.Value[others].sum()}')

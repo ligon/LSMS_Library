@@ -1625,28 +1625,27 @@ on every 2018-19 row: that file lists applied inputs only, so the check cannot b
 =Feature()= drops a column that is missing throughout, so it is absent from a =Feature=
 call for 2018-19 alone.
 
-Keep the labels, quantities and payments as served.  A compromised label
-cannot supply a price or be priced by crop.  A false flag clears only this
+Of these 38 grids, 35 hold an "other, specify" text (=s16bq01_autre=), always on an unused
+line, and in all 35 the code on the other 23 lines is the category of that text (=IGNAME=: 20,
+=riz=: 14).  Hypothesis, not established: the recode of one "other" line was written over the rest.
+
+Keep the labels, quantities and payments as served, and leave these rows out of
+crop-specific prices (maintainer, 2026-12-31).  A false flag clears only this
 test.  No row position, payment or missing flag establishes what crop was
 used.  Côte d'Ivoire has no registered =crop_expenditures= provider.
 
 Without that provider the only route to a price is =crop_expenditures.build= with
-explicit =rules=.  There a True flag excludes the row whatever country name is passed,
-and in 2021-22 a row with no verdict is excluded too:
-- the purchase view keeps the receipt, with =pair= =input_code_compromised= or
-  =input_code_unverified= where it would be =complete=;
-- the household view keeps expenditure and quantities; =Price= and =Value= are missing
-  and =Price_note= says why;
-- no step sees the row, as buyer or as user, and its quantities are no yardstick for
-  the implausible-quantity screens on the others;
-- a Metrology fit made with such a purchase is refused, also when the rows asked about
-  leave that buyer out.  Give =build= the whole round: a training household that is
-  not in the rows, or a fit without reports, cannot be shown to be sound.  A fit of
-  2018-19 alone is not affected, unless a size is shared between the rounds;
-- rows without =t= are refused.  Use =.xs(..., level='t', drop_level=False)=.
-A price or size function of the caller's own is not inspected.  =crop_production= does not
-read section 16B, so the seed prices taken from crop sales, and =price_implied=
-harvest factors, never touch these labels.
+explicit =rules=.  There a row with a True flag gets no =Price= or =Value=
+(=Price_note= says why) and its purchase prices no other row (=pair= is
+=input_code_compromised=).  Expenditure and quantities stay.  A row with no verdict is
+priced like any other; 2021-22 has none.  A Metrology fit made with a flagged household
+is refused when that household is among the rows.  It is not caught when the rows leave
+the household out, when the fit is wrapped in the caller's own function, or when it is
+labelled with another country's name.  So fit on the =complete= lines of
+=view='purchases'=.
+
+=seed_kg= and =nitrogen_kg= price nothing and still go by the served label: 33 of the
+2,109 households with =Seed_kg= are flagged, 10,575 of 2,279,123 kg.
 
 Of the 9,077 returned payments (CFA 600,158,765), the affected grids account
 for 39 (CFA 1,324,000).  The previous row choice already discarded 16

@@ -1,10 +1,8 @@
-"""GH #2782: an input label the survey file has lost never supplies or receives a price.
+"""GH #2782: an input label the survey file has lost neither supplies nor receives a price in ``build``.
 
 Côte d'Ivoire has no ``crop_expenditures.yml``, so every route here is the explicit ``rules=``
 override, on made-up receipts.  The served rows are in ``test_gh2782_civ_served.py``.
 """
-from functools import partial
-
 import pandas as pd
 import pytest
 
@@ -69,46 +67,37 @@ def test_flagged_payment_is_retained_but_never_a_third_donor():
     assert pd.isna(fixtures.of(clean, 'e').Price)
 
 
-@pytest.mark.parametrize('value', [pd.NA, None, 'unclear', 'absent'])
-def test_unverified_inputs_keep_both_units_and_exact_sizes_without_fitting(value):
-    rows = [seed('a', value, paid=True, bought_u='Sac (50 kg)'), seed('b', value)]
-    if isinstance(value, str) and value == 'absent':
+@pytest.mark.parametrize('value', [pd.NA, None, 'absent'])
+def test_a_row_without_a_verdict_is_priced_like_any_other(value):
+    rows = [seed('a', value, paid=True), seed('b', value, paid=True), seed('c', value, paid=True), seed('d', value)]
+    if isinstance(value, str):
         for row in rows:
             del row[FLAG]
+    pd.testing.assert_frame_equal(table(rows), table([{**row, FLAG: False} for row in rows]))
 
-    def no_fit(*args):
-        pytest.fail('an unverified input reached the fit')
 
-    out = table(rows, price_step=no_fit, size_step=no_fit, units='iu')
-    assert len(out) == 3 and out.Price_note.eq(costs.CODE_UNKNOWN).all()
-    assert out.Price.isna().all() and out.Value.isna().all()
+def test_a_lost_purchase_in_another_unit_keeps_its_own_row():
+    out = table([seed('a', True, paid=True, bought_u='Sac (50 kg)')], units='iu')
+    assert len(out) == 2 and out[['Price', 'Value']].isna().all(axis=None)
     assert fixtures.of(out, 'a', u='Kg').Quantity_iu == 10
     receipt = fixtures.of(out, 'a', u='Sac (50 kg)')
     assert (receipt.Expenditure, receipt.Quantity_purchased) == (500, 10)
-    lines = table(rows, view='purchases')
-    assert lines.pair.tolist() == ['input_code_unverified']
-    assert lines.Expenditure.tolist() == [500]
+    assert fixtures.notes(receipt) == [costs.NOT_USED, costs.CODE_LOST]
 
 
-def test_sales_and_a_replacement_price_or_size_do_not_reach_rejected_labels():
-    rows = [seed('bad', True, paid=True), seed('open', pd.NA), seed('clean', False)]
+def test_sales_and_a_replacement_price_do_not_price_a_lost_label():
+    rows = [seed('bad', True, paid=True), seed('clean', False)]
     sold = [fixtures.sale(f's{i}', 'Rice', 10, 900, t=WAVE) for i in range(3)]
 
-    def sizes(targets, evidence):
-        assert not set(targets.i) & {'bad', 'open'}
-        assert not set(evidence.i) & {'bad', 'open'}
-        return costs.stated_sizes(targets)
+    def steps(targets, evidence):
+        assert evidence.empty
+        return costs.local_medians(targets, evidence).assign(Price=70., Price_source=costs.LOCAL, Price_level='v')
 
-    def prices(targets, evidence):
-        assert set(targets.i) == {'clean'} and evidence.empty
-        return costs.local_medians(targets, evidence)
-
-    out = table(rows, sales=sold, size_step=sizes, price_step=prices)
-    assert fixtures.of(out, 'clean').Price_source == costs.SALES
-    assert fixtures.of(out, 'clean').Price == 90
-    assert out.Price.notna().sum() == 1 and out.Expenditure.sum() == 500
-    assert fixtures.of(out, 'bad').Price_note == costs.CODE_LOST
-    assert fixtures.of(out, 'open').Price_note == costs.CODE_UNKNOWN
+    for kw, price in (({}, 90), ({'price_step': steps}, 70)):
+        out = table(rows, sales=sold, **kw)
+        assert fixtures.of(out, 'clean').Price == price
+        assert out.Price.notna().sum() == 1 and out.Expenditure.sum() == 500
+        assert fixtures.of(out, 'bad').Price_note == costs.CODE_LOST
 
 
 # --- a fit made beforehand ---------------------------------------------------
@@ -144,101 +133,57 @@ def market(flag, t=WAVE, prefix=''):
     return [*kg, *tas]
 
 
-def ask(rows, fit, step, kind, wrap=lambda s: s, **kw):
-    return table(rows, **{kind: wrap(step([fit], COUNTRY))}, rounds=(BEFORE, WAVE), **kw)
+def ask(rows, fit, step, kind, name=COUNTRY):
+    return table(rows, **{kind: step([fit], name)}, rounds=(BEFORE, WAVE), country=name)
 
 
 TARGET = seed('target', False, u='Tas')
-OTHER_LOST = seed('elsewhere', True)
 
 
 @pytest.mark.parametrize('step,kind', STEPS)
 @pytest.mark.parametrize('reports', [True, False])
-@pytest.mark.parametrize('request_rows', [
-    [*market(True), TARGET], [TARGET], [TARGET, OTHER_LOST], [*market(True)[:12], TARGET]],
-    ids=['whole round', 'target alone', 'another lost household', 'without the lost buyer'])
-def test_a_fit_that_used_a_lost_label_is_refused_whatever_rows_are_asked(fit, step, kind, reports, request_rows):
+def test_a_fit_that_used_a_lost_label_is_refused(fit, step, kind, reports):
     old = fit(market(False), reports=reports)            # made before the flag was known
-    with pytest.raises(costs.CropExpendituresError, match='Input_code_compromised'):
-        ask(request_rows, old, step, kind)
+    with pytest.raises(costs.CropExpendituresError, match=f'{FLAG}: the fit'):
+        ask([*market(True), TARGET], old, step, kind)
 
 
 @pytest.mark.parametrize('step,kind', STEPS)
-@pytest.mark.parametrize('wrap', [lambda s: s.__call__, lambda s: partial(s), lambda s: lambda r, e: s(r, e)],
-                         ids=['bound', 'partial', 'lambda'])
-def test_wrapping_the_step_does_not_hide_the_fit(fit, step, kind, wrap):
-    with pytest.raises(costs.CropExpendituresError, match='Input_code_compromised'):
-        ask([*market(True), TARGET], fit(market(False)), step, kind, wrap)
-
-
-@pytest.mark.parametrize('step,kind', STEPS)
-def test_a_fit_without_the_lost_buyer_serves_the_whole_round(fit, step, kind):
+def test_a_fit_without_the_lost_buyer_serves_the_round_and_a_slice(fit, step, kind):
     clean = fit(market(True), scopes=None)
     assert 't0' not in clean.measurements(costs.TABLE, role='purchase').index.get_level_values('i')
     out = ask([*market(True), TARGET], clean, step, kind)
     assert fixtures.of(out, 'target').Price == pytest.approx(1000)
     lost = fixtures.of(out, 't0')
     assert (lost.Expenditure, lost.Quantity, lost.Price_note) == (9000, 1, costs.CODE_LOST) and pd.isna(lost.Price)
-    # A slice that leaves the training buyers out cannot show that they were sound.
-    with pytest.raises(costs.CropExpendituresError, match='whole round'):
-        ask([TARGET], clean, step, kind)
+    if kind == 'price_step':
+        assert fixtures.of(ask([TARGET], clean, step, kind), 'target').Price == pytest.approx(1000)
 
 
 @pytest.mark.parametrize('step,kind', STEPS)
-@pytest.mark.parametrize('reports', [True, False])
-def test_an_earlier_round_keeps_its_own_fit(fit, step, kind, reports):
-    good = dict(input='Seed', crop='Rice', t=BEFORE)
-    old = market(pd.NA, t=BEFORE, prefix='e')[1:12] + market(False, t=BEFORE, prefix='e')
-    earlier = fit(old, reports=reports)
-    target = fixtures.line('target', 1, u='Tas', **good)
+def test_an_earlier_round_keeps_its_own_fit_beside_a_lost_label(fit, step, kind):
+    old = market(False, t=BEFORE, prefix='e')
+    target = fixtures.line('target', 1, u='Tas', input='Seed', crop='Rice', t=BEFORE)
+    earlier = fit(old)
     alone = ask([*old, target], earlier, step, kind)
-    beside = ask([*old, target, OTHER_LOST], earlier, step, kind)
+    beside = ask([*old, target, seed('elsewhere', True)], earlier, step, kind)
     assert fixtures.of(alone, 'target').Price > 0
     pd.testing.assert_frame_equal(beside[beside.index.get_level_values('t') == BEFORE], alone)
 
 
-def test_a_size_shared_over_the_rounds_carries_the_refusal_to_the_earlier_one(fit):
-    rows = [*market(False, t=BEFORE, prefix='e'), *market(False)]
-    target = fixtures.line('target', 1, input='Seed', crop='Rice', t=BEFORE, u='Tas')
-    apart, shared = fit(rows), fit(rows, scopes={'Tas': 'country'})
-    assert fixtures.of(ask([target], apart, *STEPS[0]), 'target').Price > 0
-    with pytest.raises(costs.CropExpendituresError, match='Input_code_compromised'):
-        ask([target], shared, *STEPS[0])
-
-
-# --- slices, names and grain --------------------------------------------------
+# --- names, grain and screens -------------------------------------------------
 
 def donors(*flags):
     return [seed(f'b{n}', flag, paid=True) for n, flag in enumerate(flags)]
 
 
-def test_a_slice_without_the_round_is_refused():
-    whole = fixtures.frame([*donors(True, False, False), seed('d', False)])
-    loose = whole.xs(WAVE, level='t')
-    blank = whole.reset_index().assign(t=pd.NA).set_index(whole.index.names)
-    for data in (loose, blank):
-        for view in costs.VIEWS:
-            with pytest.raises(costs.CropExpendituresError, match='drop_level=False'):
-                costs.build(data, None, None, COUNTRY, rules=costs.Rules(), view=view)
-    kept = costs.build(whole.xs(WAVE, level='t', drop_level=False), None, None, COUNTRY, rules=costs.Rules())
-    assert pd.isna(fixtures.of(kept, 'd').Price)
-
-
 @pytest.mark.parametrize('name', ["Côte d'Ivoire", 'Mali'])
-def test_a_lost_label_prices_nothing_under_any_country_name(name):
-    out = table([*donors(True, False, False), seed('d', False)], country=name)
+@pytest.mark.parametrize('t', [WAVE, '2030-31'])
+def test_the_flag_counts_in_any_country_and_round(name, t):
+    rows = [{**row, 't': t} for row in [*donors(True, False, False), seed('d', False)]]
+    out = table(rows, country=name, rounds=(t,))
     assert pd.isna(fixtures.of(out, 'd').Price)
     assert fixtures.of(out, 'b0').Price_note == costs.CODE_LOST and pd.isna(fixtures.of(out, 'b0').Price)
-
-
-def test_a_feature_frame_must_be_the_country_named():
-    data = fixtures.frame(donors(False, False, False))
-    pooled = pd.concat({COUNTRY: data, 'Mali': data.drop(columns=FLAG)}, names=['country'])
-    for name in (COUNTRY, 'Mali', 'Niger'):
-        with pytest.raises(costs.CropExpendituresError, match='one country'):
-            costs.build(pooled, None, None, name, rules=costs.Rules())
-    one = costs.build(pooled.xs(COUNTRY, level='country', drop_level=False), None, None, COUNTRY, rules=costs.Rules())
-    pd.testing.assert_frame_equal(one, costs.build(data, None, None, COUNTRY, rules=costs.Rules()))
 
 
 def test_the_country_table_keeps_its_uses_without_a_plot_level():
@@ -248,14 +193,15 @@ def test_the_country_table_keeps_its_uses_without_a_plot_level():
     pd.testing.assert_frame_equal(native, farm)
 
 
-def test_a_lost_quantity_is_no_yardstick_for_the_others():
-    """100 times the p90 of 30 uses names the slip; ten lost labels as large would hide it."""
-    rows = [*(seed(f'u{n}', False) for n in range(40)), *(seed(f'x{n}', True) for n in range(10))]
-    rows[0]['Quantity'] = 50_000
+def test_a_lost_purchase_is_no_yardstick_for_the_others():
+    """100 times the p90 of 30 purchases names the slip; ten lost labels as large would hide it."""
+    rows = [seed(f'u{n}', False, paid=True) for n in range(40)] + [seed(f'x{n}', True, paid=True) for n in range(10)]
+    for row in (rows[0], *rows[40:]):
+        row['Quantity_purchased'] = 50_000
+    assert fixtures.of(table([*rows, seed('d', False)]), 'd').Price_households == 39
     for row in rows[40:]:
-        row['Quantity'] = 50_000
-    out = table(rows)
-    assert costs.QUANTITY in fixtures.notes(fixtures.of(out, 'u0'))
+        row[FLAG] = False
+    assert fixtures.of(table([*rows, seed('d', False)]), 'd').Price_households == 50
 
 
 def test_a_withheld_household_and_a_lost_label_are_separate_exclusions():
@@ -289,10 +235,10 @@ def test_distinct_household_inputs_and_earlier_round_stay_available():
             pd.testing.assert_frame_equal(direct(data), direct(data.drop(columns=FLAG)))
 
 
-def test_conflicting_marker_on_a_single_key_cannot_duplicate_the_receipt():
+def test_a_key_with_both_verdicts_is_lost_and_not_duplicated():
     rows = [seed('a', True, paid=True), seed('a', False, paid=True)]
-    with pytest.raises(costs.CropExpendituresError, match='Inconsistent input code flags'):
-        table(rows)
+    out = table(rows)
+    assert len(out) == 1 and out.Expenditure.sum() == 1000 and out.Price.isna().all()
     receipts = table(rows, view='purchases')              # one line per record, each with its own verdict
     assert sorted(receipts.pair) == ['complete', 'input_code_compromised'] and receipts.Expenditure.sum() == 1000
 

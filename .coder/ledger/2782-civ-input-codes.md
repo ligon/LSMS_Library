@@ -65,8 +65,9 @@ Paths under `lsms_library/`. CIV denotes `countries/CotedIvoire/`.
 
 ## §6 Open questions for the human
 
-The maintainer approved a nullable flag and exclusion of compromised
-labels from crop-specific fits. A corrected producer assignment is still
+The maintainer's ruling (2026-12-31): add a nullable
+`Input_code_compromised`, exclude bad labels from crop-specific fits, keep
+reported payments and labels. A corrected producer assignment is still
 unavailable. The World Bank catalogue lists v02. All 28 published
 frequencies and the missing count match this archive, documented as v01.
 The counts cannot recover the underlying identities.
@@ -101,8 +102,8 @@ the label can neither supply nor receive a price. The purchase recipe
 in `bench/research/crop_expenditures/fit.py` admits complete pairs.
 
 Payment amounts, purchase units and use units stay available on the
-excluded rows. How the exclusion is made is under "Rework after the
-independent review" below.
+excluded rows. How the exclusion is made is under "Pricing code after two
+reviews" below.
 
 The private control supplied explicit rules to the 2021–22 Feature return,
 without adding a provider. All 9,096 purchase lines and CFA 600,158,765
@@ -114,45 +115,41 @@ with a call on only the unaffected inputs. These checks establish the
 exclusion and accounting. A market or model may impose additional
 requirements on the remaining inputs.
 
+### Pricing code after two reviews (2026-12-31)
 
-### Rework after the independent review (2026-12-31)
+The review of `0bbde8561` found five faults, all confirmed. A first
+repair (`8cf684548`) checked every fitted answer for Côte d'Ivoire 2021-22
+against the whole round. The review of that commit found the check tied to a
+country name instead of the flag, and four times larger than needed for a
+country that has no `crop_expenditures` rules. The scrum master chose the
+plain version. `build` now reads the flag, whatever the country or round:
 
-The review of `0bbde8561` found five faults. All five were confirmed
-against the code. The tests in `tests/test_gh2782_civ_input_pricing.py`
-were committed first and 33 of 56 failed.
+- `_purchase_lines`: a flagged purchase is not a `complete` pair, so it is
+  no evidence. `_flat` also leaves it out of the implausible-purchase screen,
+  as it does a household of `holdout=`.
+- `household_table`: a flagged row gets no price, with the note
+  `input code compromised`. One key with both verdicts is flagged.
+- `_refuse_trained`, the check of `holdout=`, refuses a fit that used a
+  household flagged in the table, or that has no reports to say.
+- `_flat` reads a table with no `plot_id` as farm level, so the Country
+  table keeps its uses.
 
-| Finding | Repair in `crop_expenditures.py` |
-|---|---|
-| 1. A fit made with a lost label was accepted when that buyer was not in the rows asked about, or when the step was wrapped | `_refuse_lost_codes`, called in `_Fits.ask`, where the fit answers. Every 2021-22 training household must be in the table being built with a sound label |
-| 2. A 2018-19 fit was refused because a 2021-22 row was present | Only answers for 2021-22, or that share a component with another round (`factor_periods`, `native_periods`), are checked |
-| 3. Dropping `t`, or another country name, lifted the exclusion | `_code_notes`: a True flag holds under any name. Rows without `t`, or of a country other than the one named, are refused |
-| 4. The Country table, which has no `plot_id`, lost its uses | `_flat` reads a table with no `plot_id` as farm level. Burkina Faso, Mali and Niger all have the level |
-| 5. The count of rows lost in the collapse was misdescribed | Corrected in CONTENTS.org and above |
+Accepted limits:
 
-One behaviour is new and was not in the review: quantities under a lost
-label are left out of the reference cells of the implausible-quantity screens
-inside `crop_expenditures`. Site Q's own warning on `plot_inputs` still
-reads every row.
+- A fit made with flagged purchases is not caught when it is asked about a
+  slice without those households, wrapped in the caller's own function, or
+  labelled with another country's name.
+- The check goes by household, not round: a fit of an earlier round that used
+  a household flagged later is refused, and so is any fit without reports
+  beside a flagged row.
+- Rows whose flag is missing are priced like any other. That includes a table
+  from which the column was dropped.
+- Flagged uses still count in the reference cells of the implausible-quantity
+  screens. This changes nothing in the real data.
+- With `units='iu'`, a fitted size may still convert a flagged quantity.
 
-Routes that never meet these labels: `crop_valuation.py`,
-`harvest_kg_factors(price_implied=True)` and `Metrology` food and sale fits
-read no `plot_inputs`. `seed_kg` and `nitrogen_kg` add up quantities by
-the served label and price nothing, so they still count these rows.
+`crop_valuation.py`, `harvest_kg_factors(price_implied=True)` and Metrology
+food and sale fits read no `plot_inputs`. `seed_kg` and `nitrogen_kg` price
+nothing and still count these rows by the served label.
 
-Limits: a function the caller writes in place of a step is not inspected.
-A fit whose reports leave out part of its evidence is believed, as under
-`holdout=`.
-
-Measured cold in private roots, base `fbc265d46` (`479078593` plus #2817) against
-`1a4225e63`.
-
-| What | Result |
-|---|---|
-| `plot_inputs`, every other cell: Country (each round, both, either order), Feature, Wave | equal |
-| Cold, fresh-process warm, 2018-19 alone on an empty cache | equal, flag always `boolean` |
-| Explicit empty rules, 2021-22, Feature grain with crop sales | 42 uses under a lost label lose a value (CFA 1,828,931). 93 other seed uses are repriced (CFA 1,856,000 to 1,798,000). The round goes from CFA 1,118,553,075 to 1,116,666,144 |
-| The same, 2018-19, and all recorded expenditure | unchanged |
-| The same on the Country grain | 21,338 uses kept, 0 before |
-| A Metrology fit on the 2021-22 purchases | made without the lost labels it serves; made with them (22 households) it is refused, with and without those rows |
-| `crop_expenditures` of Burkina Faso, Mali and Niger, both views | identical |
-| Hashes | 23 of 640 country and 46 of 2,767 wave hashes move, all Côte d'Ivoire. No build fingerprint moves |
+@MEASURE@
