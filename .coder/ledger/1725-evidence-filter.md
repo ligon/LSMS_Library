@@ -107,3 +107,8 @@ reports have no unrounded donor. A final withheld count is a different
 key and never adds a quantity. Retain the original 25 / 27.5 ratio as
 the control obtained by removing only the rounding key. This changes
 an expectation in a generated example and no production logic.
+
+Independent review of the mass control found four sentences in
+food_kg_factors that predate the evidence exclusion. Qualify the
+description of price evidence for source-labelled and source-free
+inputs. The scope of cross-wave pooling is unchanged.
