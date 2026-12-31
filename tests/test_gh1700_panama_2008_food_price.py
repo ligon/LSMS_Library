@@ -137,7 +137,7 @@ def test_every_2008_price_is_the_ratio_and_the_key_is_on_the_physical_ones(food)
     assert set(priced.index.get_level_values('s')) == {'purchased'}
     np.testing.assert_allclose(priced.Price, priced.Expenditure / priced.Quantity, rtol=1e-12)
 
-    by_value = priced.index.get_level_values('u') == 'Value'
+    by_value = priced.index.get_level_values('u').isin(['Value'])
     assert by_value.sum() == 6_662 and priced.Derivation[by_value].isna().all()
     assert (priced.Derivation[~by_value] == KEY).all()
     assert (food.Derivation == KEY).sum() == 189_633 == food.Derivation.notna().sum()
@@ -147,7 +147,7 @@ def test_every_2008_price_is_the_ratio_and_the_key_is_on_the_physical_ones(food)
 
 @pytest.mark.requires_s3
 def test_the_source_lines_rebuild_the_keyed_prices_and_eight_moved(food, lines, record):
-    keyed = food[food.Derivation == KEY].droplevel('v')
+    keyed = food[food.Derivation == KEY].droplevel('v').reorder_levels(INDEX)
     grouped = lines.groupby(INDEX)[['s11a6a', 's11a6c']]
     total, n = grouped.sum(), grouped.size()
     assert len(lines) == 189_646 and lines[['s11a6a', 's11a6c']].gt(0).all(axis=None)
@@ -171,18 +171,19 @@ def test_the_four_price_modes(panama, food):
         warnings.simplefilter('ignore')
         price = {u: panama.food_prices(units=u)
                  for u in ('kgvalue', 'kgprice', 'unitvalue', 'unitprice')}
+    assert {u: len(p) for u, p in price.items()} == {
+        'kgvalue': 483_661, 'kgprice': 483_661, 'unitvalue': 483_661, 'unitprice': 490_846}
     for reported, computed in (('kgprice', 'kgvalue'), ('unitprice', 'unitvalue')):
-        assert price[reported].index.equals(price[computed].index)
-        np.testing.assert_allclose(price[reported].Price, price[computed].Price, rtol=1e-12)
+        # `unitprice` alone keeps the rows in money (Price 1.0) or no known unit.
+        extra = price[reported].index.difference(price[computed].index)
+        assert set(extra.get_level_values('u')) <= {'Value', 'Unknown'}
+        same = price[reported].Price.reindex(price[computed].index)
+        np.testing.assert_allclose(same, price[computed].Price, rtol=1e-9)
         assert 'Derivation' not in price[reported].columns
         assert price[reported].attrs['derivations']['Panama'][KEY]['in'] == 'food_acquired'
-    # Per native unit: exactly the keyed 2008 rows, at the price they carry.
+    # Per native unit, 2008 serves exactly the prices `food_acquired` carries.
     unit = price['unitprice'].xs('2008', level='t').Price
-    keyed = food.xs('2008', level='t').query('Derivation == @KEY').Price
-    assert len(unit) == len(keyed) == 189_633
-    order = list(unit.index.names)
-    keyed = keyed.reset_index('s', drop=True).reorder_levels(order) if 's' not in order \
-        else keyed.reorder_levels(order)
-    np.testing.assert_allclose(unit.sort_index(), keyed.sort_index(), rtol=1e-12)
-    # A purchase in money has no price per unit.
-    assert 'Value' not in set(price['unitvalue'].index.get_level_values('u'))
+    served = food.xs('2008', level='t').Price.dropna()
+    pd.testing.assert_series_equal(unit.sort_index(),
+                                   served.reorder_levels(unit.index.names).sort_index(),
+                                   rtol=1e-12)

@@ -1304,8 +1304,11 @@ So every 2008 =food_acquired.Price= is the library's own
   other 6,662 have =u = 'Value'=, where =Quantity= is the money paid and
   =Price= is 1.0. The unit says so, and they take no key.
 - =Country('Panama').derivation_inputs(key)= returns the 189,646 source lines.
-- =food_prices(units='unitprice')= now equals =units='unitvalue'=, and
-  ='kgprice'= equals ='kgvalue'=. For Panama these are not two measurements.
+- =food_prices(units='kgprice')= now equals =units='kgvalue'=, and
+  ='unitprice'= equals ='unitvalue'= on every row both serve. ='unitprice'=
+  also serves 7,185 rows with =u= ='Value'= or ='Unknown'= (all waves), which
+  ='unitvalue'= leaves out (GH #1129). For Panama these are not two
+  measurements of a price.
 
 *1997 and 2003 are not labelled.* Their scripts also compute =Price= from the
 amount paid and the quantity. No row there combines purchases, so the ruling
