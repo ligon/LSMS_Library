@@ -2565,5 +2565,12 @@ never withheld; the largest is 18,000 kg.  It can be corrected, and none is.
   should correct the others is not ruled.
 - The metrology sale fit reads =Quantity_sold= in =Unit_sold=, so these
   sales still train it in the recorded unit (GH #2301).
+  They count there under their new keys as "unclassified".
 - =harvest_kg_factors= is imported by Ethiopia's module, so this change
-  rebuilds Ethiopia's caches once, with equal numbers.
+  rebuilds Ethiopia's caches once. Its factors are equal on its 98,350
+  cached rows.
+
+Site Q's warnings do not change: it judges the recorded =Quantity=, and
+both waves raised under =LSMS_QUANTITY_STRICT=1= before. The 13 corrected
+rows appear in =harvest_kg_factors='s =survey_kg_off_label= count as =low=:
+their kilograms are far below the mass their label states, as intended.

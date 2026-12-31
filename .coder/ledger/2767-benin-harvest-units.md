@@ -104,3 +104,18 @@ module imports `harvest_kg_factors`. GhanaLSS, Uganda and every other country ar
 2. Should `s16dq05c` = number of sacks (14 sales of 100 or more; 7 not covered) correct a
    2021-22 row?
 3. The withheld sale is an extension: the ruling names harvests.
+
+## Phase 3, verification
+
+- Tests ran on the parent commit, `712becdba`; this commit only changes documents. Data-free:
+  6,060 passed. One failure, `test_gh1906...test_cli_timeout...`, comes from the runner's own
+  `--timeout` timer; that file passes without it (130). Source-backed: 138 passed, 2 skipped.
+- 27 mutations of the rule and the ladder. 25 were caught at once; the price rung got a new
+  test; the other survivor is a condition checked twice, and removing both is caught.
+- Cold, warm in a new process, one wave at a time and `Feature()` agree. Every column that
+  existed before, except `Derivation`, is identical.
+- On the cached `crop_production` of 14 other countries every harvest and sale factor is equal.
+  GhanaLSS's cached table is refused by `harvest_kg_factors` before and after, so its only
+  evidence is that none of its cache keys move.
+- Site Q files the same 8 reports before and after.
+- Only `_table_cache_hash` was counted, not `Wave._input_hash`.
