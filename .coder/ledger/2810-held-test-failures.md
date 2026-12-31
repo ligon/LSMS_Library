@@ -47,3 +47,15 @@ No changes to survey inputs, library code or cache keys.
 
 Apply the same checks to the affected #1951, #140 and #2750 changes.
 These are separate review items. No survey interpretation needs a ruling.
+
+### Phase 3 — verification
+
+- OK (§§1–4). With only a fake reader and no data, the real #1145
+  fixture failed on development and printed the invented marker under
+  `--tb=long --showlocals`. It failed again with the wrapper, this time
+  reporting the fixed check name and no marker.
+- OK (§§2–5). An isolated pytest process returned both assertion and
+  explicit failures plus one fixture error. None of the three invented
+  values appeared. The chaining, skip and signature controls passed.
+  The focused run passed 195 tests with four expected data skips,
+  including the #932 reporting and portability checks.
