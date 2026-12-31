@@ -12,14 +12,14 @@ record `C4-notrun` because the shipped 78-page questionnaire PDFs are
 image-only CCITT Group-4 scans with zero `/Font` objects. Deliver an opt-in
 read-only diagnostic audit (`lsms_library/_ghanalss_glss12_food_security_c4_audit.py`)
 and tests (`tests/test_gh1131_ghanalss_glss12_food_security_c4.py`) that:
-(a) prove byte/stream/pixel identity across all 78 pages of the GLSS1 and GLSS2
+(a) compare stream and pixel identity across all 78 pages of the GLSS1 and GLSS2
 questionnaire PDFs, (b) verify all 78 scan pages, all 170 `.DCT` dictionaries
 (`77` in `1987-88`, `93` in `1988-89`), and both joint Basic Information
 Document PDFs (`GHA_1988_GLSS_Basicinfo_EN.pdf` and
-`GHA_1987_GLSS_Basicinfo_EN.pdf`), and (c) evaluate whether `1987-88` qualifies
-for `not-asked` while framing both C4 options for `1988-89` without mutating
+`GHA_1987_GLSS_Basicinfo_EN.pdf`), and (c) report which checks each wave passes, returning `unsure` unless all of
+them do, without mutating
 `.coder/coverage/absent_verdicts.csv` or `lsms_library/countries/GhanaLSS/`
-until a human C4 decision is taken on `1988-89`.
+until a human C4 decision is taken.
 
 ## §2 Existing machinery (this task's area)
 
@@ -62,14 +62,15 @@ until a human C4 decision is taken on `1988-89`.
 - Three short sub-modules distributed in `.DAT`/`.DCT` files (`14B` Miscellaneous
   Income, `16B` Anthropometrics Round Two, and `17B` Cognitive Skills Tests
   Round Two in `1988-89`) are omitted from the 78-page scanned booklet; C4
-  analysis must record this gap explicitly and close it via BID §2.1 + `.DCT`
-  schemas rather than asserting 100% of printed pages were scanned.
+  analysis must record this gap explicitly. BID §2.1 and the `.DCT` variable
+  names say what those sub-modules contain; they are not the printed pages, so
+  the scan check stays failed.
 - Conversely, pages 4-5 (`0B`/`0C`) and pages 77-78 (pen-annotated `GLSY2.Y17A`
   and `GLSY2.17C`) are present inside the shared 78-page scan even though the
   BID notes `0B`/`0C` and `17A-C` data exist only for `1988-89`.
 - Zero edits to `lsms_library/countries/GhanaLSS/` or `.coder/coverage/` in this
   worker branch: `0` cache hashes moved, and `.coder/coverage/absent_verdicts.csv`
-  remains untouched pending human C4 judgment on `1988-89`.
+  remains untouched pending human C4 judgment.
 - All text IO passes `encoding="utf-8"`; zero hardcoded 64-char hex digests;
   zero `pytest.skip` / `pytest.importorskip`; zero microdata household IDs.
 
@@ -83,19 +84,28 @@ until a human C4 decision is taken on `1988-89`.
 | Pure-Python PDF 1.6 ObjStm + CCITT->TIFF + text-stream audit | new (`_ghanalss_glss12_food_security_c4_audit.py`) | `slurm_logs/.../render_pages.py` requires `pdfminer` (not in `.venv`) and performs no stream-identity, BID text, or `.DCT` audit |
 
 ## §6 Open questions for the human
-- **GH #1131 `1988-89` C4 evidentiary bar (Option A vs Option B)**:
-  `1987-88` qualifies for `not-asked` (`C1-names-only;C2;C4`). For `1988-89`,
-  does the maintainer accept **Option A (`not-asked`)** via the joint-BID
-  `"repeated"` + composite scan (`0B`/`0C`/`GLSY2.Y17A`/`GLSY2.17C`) + 71
-  shared `Y*` `.DCT` zero-added-variable chain (matching GH #781's precedent
-  for `food_prices 1988-89`), or prefer **Option B (keep `unsure`)** pending an
-  un-republished independent GLSS2 blank form? This decision gates updating
-  rows 2-3 of `.coder/coverage/absent_verdicts.csv`.
+On the held files the evaluator returns `unsure` for both waves. Failed checks:
+`dct_variables_are_labelled` (0 of 1,608 and 0 of 4,320 variables carry a label,
+so C1 is names-only) and `scan_covers_every_section` (14B and 16B, and 17B in
+1988-89, are not in the scan); for `1988-89` also `independent_1988_form_was_read`.
+
+- **Is that enough to close `1987-88`?** `docs/guide/coverage.md` says a check
+  that cannot run makes the verdict `unsure`. The GLSS3 row
+  (`absent_verdicts.csv`, `1991-92`) was closed `not-asked` with `C1-partial`.
+  Options: (A) accept names-only C1, the page-by-page reading and the BID's
+  module list for 14B/16B, and enter `not-asked`; (B) keep `unsure`.
+- **Is the link to `1988-89` enough?** The PDF is GLSS1's scan republished
+  (`GhanaLSS/_/CONTENTS.org`), so C4 reaches GLSS2 only through the BID's
+  "repeated", its list of year-specific sections, and 71 shared `Y*` dictionaries
+  with no variable name added. Options: (A) accept that chain; (B) keep `unsure`
+  until an independent GLSS2 form is found. GH #781 accepted the joint BID with
+  D1 for `food_prices 1988-89`, but that was a declared, empty table
+  (`correctly-empty`), a different adjudication.
 
 ---
 ### Phase 3 — verification
 - `resolve_dvc_tracked_blob` — OK (anchored on §2, §4): wraps `local_tools._ensure_dvc_pulled`, `countries_root()`, and `data_root()`.
-- `parse_pdf_objects` / `ccitt_to_tiff` / `extract_ccitt_page_digests` / `compare_questionnaire_pdfs` — OK (anchored on §4, §5): stdlib + Pillow only; handles `%PDF-1.6` `/ObjStm`; proves 78/78 CCITT stream & decoded pixel identity and 426/435 object identity.
+- `parse_pdf_objects` / `ccitt_to_tiff` / `extract_ccitt_page_digests` / `compare_questionnaire_pdfs` — OK (anchored on §4, §5): stdlib + Pillow only; handles `%PDF-1.6` `/ObjStm`; finds 78/78 CCITT stream & decoded pixel identity and 426/435 object identity.
 - `extract_pdf_text_pages` / `audit_basicinfo_pdf` — OK (anchored on §3, §5): stdlib FlateDecode text-stream audit of both joint BIDs (`56` pp and `60` pp).
 - `parse_dct_text` / `audit_dct_corpus` — OK (anchored on §4, §5): UTF-8 sweep of all 77 (`1987-88`) and 93 (`1988-89`) `.DCT` files.
-- `evaluate_food_security_c4_verdicts` / `run_full_c4_audit` — OK (anchored on §1, §3, §6): strictly read-only, leaves `.coder/coverage/absent_verdicts.csv` untouched, zero build-fingerprint coupling.
+- `evaluate_food_security_c4_verdicts` / `run_full_c4_audit` — OK (anchored on §1, §3, §6): read-only; `unsure` unless every named check passes, a missing result counts as a failure, and `1988-89` can never pass. The 78-page inventory is a hand-made attestation tied to the scan by a pixel digest; the audit does not read the pages. C2 is not re-run here.

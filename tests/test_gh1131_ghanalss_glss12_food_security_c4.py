@@ -2,7 +2,7 @@
 
 Offline tests exercise the pure-Python PDF CCITT/ObjStm parser, synthetic
 text-layer Basic Information Document extractor, ``.DCT`` corpus auditor,
-78-page scan inventory invariants, conservative verdict synthesis, coverage CSV
+78-page scan inventory invariants, the per-check verdict rule, coverage CSV
 integrity, and zero build-fingerprint coupling without touching S3 or real
 microdata household identifiers.
 
@@ -12,6 +12,8 @@ dictionaries (77 + 93), and both joint Basic Information Document PDFs.
 """
 from __future__ import annotations
 
+import copy
+import dataclasses
 import io
 import struct
 import warnings
@@ -250,6 +252,38 @@ def test_synthetic_dct_corpus_detects_clean_parity_and_flags_new_or_hunger_vars(
     assert len(dirty["1988-89"]["unclassified_candidates"]) == 1
     assert dirty["1988-89"]["unclassified_candidates"][0]["var"] == "HUNGRY12"
 
+    # A variable cleared by name is a candidate again once it carries a label.
+    relabelled = audit.audit_dct_corpus(
+        {"Y12A.DCT": y12a_87.replace("R FOODCD", "R FOODCD Went without food")}, {}
+    )
+    assert [c["var"] for c in relabelled["1987-88"]["unclassified_candidates"]] == ["FOODCD"]
+
+    # A line the parser cannot read, and a dictionary with no variables, are reported.
+    broken = audit.audit_dct_corpus(
+        {
+            "Y12A.DCT": y12a_87.replace("endvars", " 53 HUNGRY\nendvars"),
+            "Y14B.DCT": "dictionary\nvariables\nendvars\n",
+        },
+        {},
+    )
+    assert broken["1987-88"]["files_with_unparsed_lines"] == ["Y12A.DCT"]
+    assert broken["1987-88"]["files_without_vars"] == ["Y14B.DCT"]
+
+
+@pytest.mark.parametrize(
+    "heading, hit",
+    [
+        ("Section 9C Household Food Insecurity", True),  # GLSS7's own module header
+        ("9C FOOD SECURITY", True),
+        ("9C FOOD IN-\nSECURITY", True),
+        ("12A FOOD EXPENSES", False),
+        ("5B SOCIAL SECURITY", False),
+    ],
+)
+def test_basicinfo_search_finds_a_food_security_heading(heading, hit):
+    raw = _make_synthetic_text_pdf(["cover", "contents", "2.1 Household Questionnaire", heading])
+    assert bool(audit.audit_basicinfo_pdf(raw)["section_2_1_food_security_hits"]) is hit
+
 
 def test_scan_inventory_covers_all_78_pages_and_documents_omitted_submodules():
     inv = audit.GLSS12_SCAN_PAGE_INVENTORY
@@ -269,36 +303,167 @@ def test_scan_inventory_covers_all_78_pages_and_documents_omitted_submodules():
     assert "GLSY2.17C" in by_page[78].title
 
 
-def test_evaluate_verdicts_recommends_not_asked_for_glss1_and_gates_glss2():
-    pdf_ok = {
-        "glss1_page_count": 78,
-        "all_pages_stream_and_pixel_identical": True,
+def _complete_evidence() -> dict:
+    """Invented evidence that passes every GLSS1 check.  The held files do not."""
+    digest = audit.REVIEWED_SCAN_PIXEL_DIGEST
+    sweep = {
+        "n_vars": 10,
+        "n_labelled_vars": 10,
+        "files_without_vars": [],
+        "files_with_unparsed_lines": [],
+        "unclassified_candidates": [],
     }
-    dct_ok = {
-        "1987-88": {"unclassified_candidates": []},
-        "1988-89": {"unclassified_candidates": []},
-        "only_1988_y_matches_bid_list": True,
-        "shared_y_vars_added_in_1988": {},
+    bid = {
+        "p3_has_repeated_quote": True,
+        "flags_0b_0c_1988_only": True,
+        "flags_17a_17c_1988_only": True,
+        "section_2_1_food_security_hits": [],
+        "section_2_1_sections_missing": [],
     }
-    bid_ok = {
-        "1988-89": {
-            "p3_has_repeated_quote": True,
-            "flags_0b_0c_1988_only": True,
-            "flags_17a_17c_1988_only": True,
-            "section_2_1_food_security_hits": [],
-            "section_2_1_sections_missing": [],
-        }
+    # Put the sections the real booklet omits onto three of its divider pages.
+    spare = iter(["14B", "16B", "17B"])
+    pages = tuple(
+        dataclasses.replace(p, section=next(spare, p.section)) if p.section == "Divider" else p
+        for p in audit.GLSS12_SCAN_PAGE_INVENTORY
+    )
+    return {
+        "pdf_audit": {
+            "glss1_page_count": 78,
+            "glss2_page_count": 78,
+            "glss1_scan_pixel_digest": digest,
+            "glss2_scan_pixel_digest": digest,
+            "all_pages_stream_and_pixel_identical": True,
+        },
+        "dct_audit": {
+            "1987-88": {**sweep, "n_files": 77},
+            "1988-89": {**sweep, "n_files": 93},
+            "only_1988_y_matches_bid_list": True,
+            "shared_y_vars_added_in_1988": {},
+            "omitted_scan_submodule_dcts": {
+                spec["dct_file"]: {w: list(spec["dct_substantive_vars"]) for w in spec["waves"]}
+                for spec in audit.OMITTED_SCAN_SUBMODULES
+            },
+        },
+        "basicinfo_audit": {"1987-88": dict(bid), "1988-89": dict(bid)},
+        "scan_inventory": pages,
     }
-    res = audit.evaluate_food_security_c4_verdicts(pdf_ok, dct_ok, bid_ok)
-    assert res["1987-88"]["qualifies_for_not_asked"] is True
+
+
+def test_verdict_needs_every_check_and_1988_is_never_closed():
+    res = audit.evaluate_food_security_c4_verdicts(**_complete_evidence())
+    assert res["1987-88"]["failed_checks"] == []
     assert res["1987-88"]["recommended_verdict"] == "not-asked"
-    assert res["1988-89"]["human_c4_judgment_required"] is True
-    assert res["1988-89"]["option_a_joint_bid_chain"]["verdict"] == "not-asked"
-    assert res["1988-89"]["option_b_strict_per_wave_form"]["verdict"] == "unsure"
-    assert res["mutate_coverage_csv"] is False
+    # The 1988-89 PDF is the 1987-88 scan, so no input makes this wave better.
+    assert res["1988-89"]["failed_checks"] == ["independent_1988_form_was_read"]
+    assert res["1988-89"]["recommended_verdict"] == "unsure"
 
 
-def test_zero_build_fingerprint_coupling_and_coverage_csv_untouched():
+def _set(*path, value):
+    def change(ev):
+        node = ev
+        for key in path[:-1]:
+            node = node[key]
+        node[path[-1]] = value
+    return change
+
+
+def _drop(*path):
+    def change(ev):
+        node = ev
+        for key in path[:-1]:
+            node = node[key]
+        del node[path[-1]]
+    return change
+
+
+def _pages(edit):
+    def change(ev):
+        ev["scan_inventory"] = edit(ev["scan_inventory"])
+    return change
+
+
+_ORDER = "scan_inventory_is_pages_1_to_78_in_order"
+_EDITION = "scan_is_the_edition_inventoried"
+_SWEPT = "every_dct_swept_and_parsed"
+_GAPS = "omitted_submodules_have_expected_dcts"
+_BID = "bid_lists_every_section_and_no_food_security"
+
+
+@pytest.mark.parametrize(
+    "change, failed",
+    [
+        # 78 entries, one page twice and one page never
+        (_pages(lambda p: p[:5] + (p[4],) + p[6:]), _ORDER),
+        (_pages(lambda p: p[::-1]), _ORDER),
+        # A different scan that also has 78 pages
+        (_set("pdf_audit", "glss1_scan_pixel_digest", value="0" * 16), _EDITION),
+        (_set("pdf_audit", "glss1_page_count", value=77), _EDITION),
+        (_drop("pdf_audit", "glss1_scan_pixel_digest"), _EDITION),
+        (
+            _pages(lambda p: p[:-1] + (dataclasses.replace(p[-1], food_security_item=True),)),
+            "scan_shows_no_food_security_item",
+        ),
+        (
+            _pages(lambda p: tuple(
+                dataclasses.replace(e, section="Divider") if e.section == "14B" else e for e in p
+            )),
+            "scan_covers_every_section",
+        ),
+        (_set("dct_audit", "1987-88", "n_files", value=76), _SWEPT),
+        (_set("dct_audit", "1987-88", "files_without_vars", value=["Y12A.DCT"]), _SWEPT),
+        (_set("dct_audit", "1987-88", "files_with_unparsed_lines", value=["Y12A.DCT"]), _SWEPT),
+        (
+            _set("dct_audit", "1987-88", "unclassified_candidates", value=[{"var": "HUNGRY"}]),
+            "dct_names_show_no_candidate",
+        ),
+        (_set("dct_audit", "1987-88", "n_labelled_vars", value=0), "dct_variables_are_labelled"),
+        (_drop("dct_audit", "omitted_scan_submodule_dcts"), _GAPS),
+        (_set("dct_audit", "omitted_scan_submodule_dcts", "Y14B.DCT", "1987-88", value=None), _GAPS),
+        # GLSS1 is judged on its own BID, not on GLSS2's
+        (_set("basicinfo_audit", "1987-88", "section_2_1_food_security_hits", value=["Food Insecur"]), _BID),
+        (_set("basicinfo_audit", "1987-88", "section_2_1_sections_missing", value=["12A"]), _BID),
+        (_drop("basicinfo_audit", "1987-88"), _BID),
+    ],
+)
+def test_one_incomplete_check_makes_the_verdict_unsure(change, failed):
+    evidence = copy.deepcopy(_complete_evidence())
+    change(evidence)
+    res = audit.evaluate_food_security_c4_verdicts(**evidence)["1987-88"]
+    assert failed in res["failed_checks"]
+    assert res["recommended_verdict"] == "unsure"
+
+
+@pytest.mark.parametrize(
+    "change, failed",
+    [
+        (_set("basicinfo_audit", "1988-89", "p3_has_repeated_quote", value=False),
+         "bid_says_questionnaires_were_repeated"),
+        (_set("basicinfo_audit", "1988-89", "flags_0b_0c_1988_only", value=False),
+         "bid_flags_the_1988_only_sections"),
+        (_set("dct_audit", "only_1988_y_matches_bid_list", value=False),
+         "only_1988_dcts_match_the_bid"),
+        (_set("dct_audit", "shared_y_vars_added_in_1988", value={"Y12A.DCT": ["NEW"]}),
+         "no_variable_name_added_to_shared_dcts"),
+        (_drop("dct_audit", "1988-89"), _SWEPT),
+    ],
+)
+def test_1988_link_checks_fail_by_name(change, failed):
+    evidence = copy.deepcopy(_complete_evidence())
+    change(evidence)
+    res = audit.evaluate_food_security_c4_verdicts(**evidence)["1988-89"]
+    assert failed in res["failed_checks"]
+    assert res["recommended_verdict"] == "unsure"
+
+
+def test_no_evidence_at_all_is_unsure():
+    res = audit.evaluate_food_security_c4_verdicts({}, {}, {}, ())
+    for wave in ("1987-88", "1988-89"):
+        assert res[wave]["recommended_verdict"] == "unsure"
+        # No check may pass on nothing.
+        assert not any(res[wave]["checks"].values())
+
+
+def test_zero_build_fingerprint_coupling_and_coverage_csv_loads():
     """Guardrail: audit module must never enter any build-transform closure."""
     assert len(_build_registry._BUILD_TRANSFORMS) > 0
     for name, (fn, _tables) in _build_registry._BUILD_TRANSFORMS.items():
@@ -313,8 +478,9 @@ def test_zero_build_fingerprint_coupling_and_coverage_csv_untouched():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         verdicts = cov.load_verdicts(path)
-    assert verdicts[("GhanaLSS", "food_security", "1987-88")]["verdict"] == "unsure"
-    assert verdicts[("GhanaLSS", "food_security", "1988-89")]["verdict"] == "unsure"
+    # Not pinned to ``unsure``: entering the maintainer's verdict must not fail here.
+    assert ("GhanaLSS", "food_security", "1987-88") in verdicts
+    assert ("GhanaLSS", "food_security", "1988-89") in verdicts
 
 
 @pytest.mark.requires_s3
@@ -405,11 +571,17 @@ class TestHeldData:
         full = audit.run_full_c4_audit()
         v = full["verdict_evaluation"]
         assert full["scan_page_count"] == 78
-        assert v["1987-88"]["qualifies_for_not_asked"] is True
-        assert v["1987-88"]["recommended_verdict"] == "not-asked"
+        # Unlabelled dictionaries (C1) and the omitted sub-modules (C4) leave both
+        # waves incomplete; every other check passes.
+        assert v["1987-88"]["failed_checks"] == [
+            "scan_covers_every_section",
+            "dct_variables_are_labelled",
+        ]
+        assert v["1987-88"]["recommended_verdict"] == "unsure"
         assert v["1988-89"]["shipped_pdf_is_republished_78_page_scan"] is True
-        assert v["1988-89"]["joint_bid_and_dct_chain_clean"] is True
-        assert v["1988-89"]["human_c4_judgment_required"] is True
-        assert v["1988-89"]["option_a_joint_bid_chain"]["verdict"] == "not-asked"
-        assert v["1988-89"]["option_b_strict_per_wave_form"]["verdict"] == "unsure"
-        assert v["mutate_coverage_csv"] is False
+        assert v["1988-89"]["failed_checks"] == [
+            "scan_covers_every_section",
+            "dct_variables_are_labelled",
+            "independent_1988_form_was_read",
+        ]
+        assert v["1988-89"]["recommended_verdict"] == "unsure"
