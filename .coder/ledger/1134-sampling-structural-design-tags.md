@@ -104,3 +104,7 @@ strata and #1856 concerns Niger population coverage.
   tag freeze while adding nothing to the documentary count.
 - §5. Keep the existing flag and give the category the neutral name
   `curated_design`. Keep the `not-stated` sentinel in its own category.
+- Verification. The invented structural records initially failed at the
+  new category check. All four share the neutral status and exactly the
+  two documentary sources set the flag. The sampling and subprocess
+  suites passed 474 tests, with 146 skips. The strict API audit passed.

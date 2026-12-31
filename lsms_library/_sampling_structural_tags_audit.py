@@ -27,7 +27,9 @@ import lsms_library as ll
 from lsms_library import population, sampling
 from lsms_library.paths import countries_root
 
-STATUS_CURATED_DESIGN = "curated_documented_design"
+# The tag alone says nothing about source quality. See the separate
+# SamplingRecord.documented flag, including on structural designs.
+STATUS_CURATED_DESIGN = "curated_design"
 STATUS_NOT_STATED = "not_stated"
 STATUS_SELF_VOUCHING_ONLY = "self_vouching_only"
 STATUS_UNRECORDED = "unrecorded"

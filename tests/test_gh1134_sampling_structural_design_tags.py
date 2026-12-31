@@ -62,6 +62,25 @@ class TestCorpusSamplingCoverageAndFreeze:
         assert "Afghanistan" in report.non_scheme_with_population
         assert not set(report.countries).intersection(report.non_scheme_directories)
 
+    def test_design_status_is_independent_of_documentation(self, monkeypatch):
+        sources = ("derived-from-data", "not-found", "local-documentation", "wb-catalog")
+        records = {
+            source: sampling.SamplingRecord.from_config(
+                "Example", source,
+                dict(design_tag="two-stage-stratified-cluster",
+                     source_type=source, confidence="low"),
+            )
+            for source in sources
+        }
+        monkeypatch.setattr(audit, "_registered_records", lambda: {"Example": records})
+        monkeypatch.setattr(audit.population, "population_records", lambda country: {})
+        result = audit.audit_sampling_coverage()
+        assert result.status_counts["curated_design"] == len(sources)
+        assert {row.status for row in result.rows} == {"curated_design"}
+        assert {row.source_type for row in result.rows if row.documented} == {
+            "local-documentation", "wb-catalog",
+        }
+
     def test_live_bidirectional_freeze(self):
         report = audit.audit_sampling_coverage()
         assert report.freeze.compliant
