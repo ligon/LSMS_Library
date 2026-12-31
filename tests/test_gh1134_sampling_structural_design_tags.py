@@ -1,30 +1,20 @@
-"""GH #1134 — Structural sampling design-tag inventory & freeze-rule audit tests.
+"""Source-free controls for the GH #1134 inventory and proposal simulation.
 
-100% source-free (no microdata reads, no network/DVC/S3 calls, no runtime skips,
-no hardcoded 64-char hex cache hashes). Pins:
-
-1. Full registered-corpus (38 countries, 148 waves) ``sampling.yml`` coverage
-   breakdown and exact bidirectional ``DESIGN_TAGS`` freeze compliance.
-2. Verbatim ``CONTENTS.org`` quote-locator integrity for every ranked Option B
-   candidate structural ``design_tag``.
-3. Option B admission semantics: refusal under current ``DESIGN_TAGS``,
-   acceptance + JSON round-trip + ``documented`` check under simulated widened
-   ``DESIGN_TAGS``, bidirectional refusal of unused tags, and ``not-stated``
-   source-type restrictions.
-4. Negative-evidence pins for ``single-stage-cluster``, unstratified
-   ``two-stage-cluster``, and unclustered ``stratified-random`` (including
-   Tajikistan 2003's clustered fingerprint).
-5. Zero cache-hash coupling: AST non-import check, ``_BUILD_TRANSFORMS``
-   closure verification, deterministic 64-char hex hashes, and no in-tree
-   parquets under ``countries_root()``.
+Production metadata can establish registry membership and the vocabulary in
+use. The design blocks supplied to the simulator here are invented.
 """
 
 from __future__ import annotations
 
 import ast
+import json
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
+from threading import Event
+from types import SimpleNamespace
 
 import pytest
 
@@ -36,10 +26,6 @@ from lsms_library.paths import countries_root
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
 
-# ---------------------------------------------------------------------------
-# 1. Corpus coverage matrix & live bidirectional freeze compliance
-# ---------------------------------------------------------------------------
-
 class TestCorpusSamplingCoverageAndFreeze:
 
     def test_package_resolves_from_active_checkout(self):
@@ -50,8 +36,16 @@ class TestCorpusSamplingCoverageAndFreeze:
 
     def test_live_corpus_coverage_counts_and_unrecorded_breakdown(self):
         report = audit.audit_sampling_coverage()
+        assert report.countries == tuple(ll.countries())
         assert len(report.countries) == 38
-        assert report.total_waves == 148
+        assert {(r.country, r.wave) for r in report.rows} == {
+            (country, wave) for country in ll.countries() for wave in ll.Country(country).waves
+        }
+        assert report.total_waves == len(report.rows) == 148
+        assert all(
+            row.documented == (row.source_type in sampling.DOCUMENTED_SOURCE_TYPES)
+            for row in report.rows
+        )
         assert report.status_counts == {
             audit.STATUS_CURATED_DESIGN: 8,
             audit.STATUS_NOT_STATED: 1,
@@ -66,8 +60,9 @@ class TestCorpusSamplingCoverageAndFreeze:
             "Peru": 3,
         }
         assert "Afghanistan" in report.non_scheme_with_population
+        assert not set(report.countries).intersection(report.non_scheme_directories)
 
-    def test_live_bidirectional_freeze_is_100_percent_compliant(self):
+    def test_live_bidirectional_freeze(self):
         report = audit.audit_sampling_coverage()
         assert report.freeze.compliant
         assert report.freeze.unused_tags == frozenset()
@@ -78,56 +73,269 @@ class TestCorpusSamplingCoverageAndFreeze:
             "not-stated",
         })
 
-    def test_every_existing_tag_ready_wave_exists_in_registered_corpus(self):
-        report = audit.audit_sampling_coverage()
-        known_cells = {(r.country, r.wave) for r in report.rows}
-        for tag, cells in audit.EXISTING_TAG_READY_WAVES.items():
-            assert tag in sampling.DESIGN_TAGS
-            assert len(cells) >= 1
-            for country, wave in cells:
-                assert (country, wave) in known_cells, (tag, country, wave)
+    def test_manual_leads_are_distinct_registered_cells_without_design_tags(self):
+        rows = {(r.country, r.wave): r for r in audit.audit_sampling_coverage().rows}
+        groups = audit.EXISTING_TAG_REVIEW_LEADS
+        assert groups.keys() == sampling.DESIGN_TAGS
+        assert {tag: len(group) for tag, group in groups.items()} == {
+            "two-stage-stratified-cluster": 56,
+            "two-stage-stratified-cluster-rotating-panel": 11,
+            "not-stated": 1,
+        }
+        cells = [key for group in groups.values() for key in group]
+        assert len(cells) == len(set(cells)) == 68
+        assert all(rows[key].design_tag is None for key in cells)
+
+        for candidate in audit.CANDIDATE_STRUCTURAL_TAGS:
+            assert candidate.design_tag not in sampling.DESIGN_TAGS
+            assert rows[candidate.first_country, candidate.first_wave].design_tag is None
+            assert all(rows[key].design_tag is None for key in candidate.comparison_waves)
+        for question in audit.OPEN_TAG_QUESTIONS + audit.EDITORIAL_BOUNDARY_CANDIDATES:
+            assert all(key in rows for key in question.example_waves)
+
+    def test_freeze_compares_actual_values_in_both_directions(self):
+        record = sampling.SamplingRecord.from_config(
+            "Example", "one", dict(design_tag="not-stated", source_type="not-found",
+                                   confidence="low")
+        )
+        check = audit.verify_bidirectional_freeze
+        assert check([record]).allowed_tags == sampling.DESIGN_TAGS
+        assert check([record], frozenset({"not-stated"})).compliant
+        assert check([record], frozenset()).unknown_tags == {"not-stated"}
+        result = check([record], frozenset({"unused"}))
+        assert not result.compliant
+        assert result.unused_tags == {"unused"}
+        assert result.unknown_tags == {"not-stated"}
+        with pytest.raises(ValueError, match="Duplicate sampling record"):
+            check([record, record])
+
+    @pytest.mark.parametrize("waves,key,error", [
+        (["one"], "stray", "unregistered sampling waves"),
+        (["one"], "one", "key mismatch"),
+        (["stray", "stray"], "stray", "Duplicate registry"),
+    ])
+    def test_invalid_registry_cannot_supply_a_missing_tag(self, monkeypatch, waves, key, error):
+        record = sampling.SamplingRecord.from_config(
+            "Example", "stray", dict(design_tag="not-stated", source_type="not-found",
+                                     confidence="low")
+        )
+        monkeypatch.setattr(audit, "ll", SimpleNamespace(
+            countries=lambda: ["Example"], Country=lambda _: SimpleNamespace(waves=waves),
+        ))
+        monkeypatch.setattr(audit, "sampling", SimpleNamespace(
+            sampling_records=lambda _: {key: record},
+        ))
+        with pytest.raises(ValueError, match=error):
+            audit.audit_sampling_coverage()
 
 
-# ---------------------------------------------------------------------------
-# 2. Verbatim CONTENTS.org evidence & Option B candidate admission
-# ---------------------------------------------------------------------------
+def _proposal(candidate, **changes):
+    return {
+        "design_tag": candidate.design_tag,
+        "source_type": "local-documentation",
+        "confidence": "medium",
+        "locator": "Invented example for checking schema only",
+        **changes,
+    }
+
+
+@pytest.fixture
+def synthetic_candidate(monkeypatch):
+    """Provide a small registry for overlap and refusal controls."""
+    candidate = audit.CandidateTagEvidence("proposed", "Example", "new", (), "Synthetic")
+    records = {"new": None}
+    for tag in sampling.DESIGN_TAGS:
+        source = "not-found" if tag == "not-stated" else "local-documentation"
+        records[tag] = sampling.SamplingRecord.from_config(
+            "Example", tag, _proposal(candidate, design_tag=tag, source_type=source)
+        )
+    monkeypatch.setattr(audit, "_registered_records", lambda: {"Example": records})
+    return candidate
+
 
 class TestCandidateStructuralTagEvidenceAndAdmission:
 
-    def test_every_candidate_quote_exists_verbatim_at_cited_contents_lines(self):
+    def test_all_five_leads_have_matching_passages_in_the_named_sections(self):
         checks = audit.verify_evidence_quotes()
         assert len(checks) == 5
         assert all(checks.values()), checks
+        assert audit.verify_evidence_quotes(()) == {}
+
+    def test_anchor_check_requires_contiguous_text_in_the_right_section(self):
+        notes = "* First\nWords    spread\nover lines.\n** Second\nAnother passage."
+        anchor = (("First", "Words spread over lines."),)
+        assert audit._anchors_match(notes, anchor)
+        assert not audit._anchors_match(notes + "\n* First\nRepeated heading.", anchor)
+        for anchors in ((), (("First", "  "),), (("Second", "Words spread"),),
+                        (("First", "Words lines."),), (("First", "lines. Another"),)):
+            assert not audit._anchors_match(notes, anchors)
+
+    def test_quote_results_cannot_hide_a_bad_wave_or_overwrite_another_lead(self):
+        china, other = audit.CANDIDATE_STRUCTURAL_TAGS[:2]
+        wrong = replace(china, anchors=(("PSU identification", china.anchors[0][1]),))
+        assert audit.verify_evidence_quotes([wrong]) == {china.design_tag: False}
+        with pytest.raises(ValueError, match="Unregistered"):
+            audit.verify_evidence_quotes([replace(china, first_wave="missing")])
+        for duplicate in (replace(other, design_tag=china.design_tag),
+                          replace(china, design_tag=other.design_tag)):
+            with pytest.raises(ValueError, match="Duplicate candidate"):
+                audit.verify_evidence_quotes([china, duplicate])
 
     @pytest.mark.parametrize(
-        "candidate",
-        audit.CANDIDATE_STRUCTURAL_TAGS,
-        ids=lambda c: c.design_tag,
+        "candidate", audit.CANDIDATE_STRUCTURAL_TAGS, ids=lambda c: c.design_tag,
     )
-    def test_candidate_structural_tag_admission_and_freeze_rules(self, candidate):
-        result = audit.validate_candidate_admission(candidate)
-        assert result.rejected_under_current_vocab
-        assert result.accepted_under_widened_vocab
-        assert result.record_documented
-        assert result.json_round_trip_equal
+    def test_one_merged_record_keeps_all_independent_blocks(self, candidate):
+        country, wave = candidate.first_country, candidate.first_wave
+        shipped = sampling.sampling_records(country)[wave]
+        before = json.loads(json.dumps(shipped))
+        fields = {"geography", "served_strata"}
+        if country == "GhanaLSS":
+            fields.add("panel")
+        assert before.keys() == fields | {"country", "wave"}
+        original = sampling.DESIGN_TAGS
+        proposed = _proposal(candidate)
+        result = audit.validate_candidate_admission(candidate, proposed)
+        assert result.record == {**before, **proposed}
+        assert result.record.documented  # reflects our invented source_type only
+        assert json.loads(json.dumps(result.record)) == result.record
+        assert result.current_with_record.unknown_tags == {candidate.design_tag}
+        assert result.current_with_record.unused_tags == set()
+        assert not result.current_with_record.compliant
         assert result.freeze_with_record.compliant
-        assert result.freeze_with_record.unused_tags == frozenset()
+        assert result.freeze_with_record.allowed_tags == original | {candidate.design_tag}
         assert not result.freeze_without_record.compliant
-        assert result.freeze_without_record.unused_tags == frozenset({
-            candidate.design_tag
+        assert result.freeze_without_record.unused_tags == {candidate.design_tag}
+        assert not result.freeze_without_record.unknown_tags
+        assert sampling.DESIGN_TAGS is original
+        assert sampling.sampling_records(country)[wave] == before
+        block = {**{name: before[name] for name in fields}, **proposed}
+        with pytest.raises(ValueError, match=f"design_tag='{candidate.design_tag}'"):
+            sampling.SamplingRecord.from_config(country, wave, block)
+
+    def test_cannot_overwrite_even_an_identical_or_null_independent_block(self):
+        candidate = next(
+            c for c in audit.CANDIDATE_STRUCTURAL_TAGS if c.first_country == "GhanaLSS"
+        )
+        record = sampling.sampling_records(candidate.first_country)[candidate.first_wave]
+        for field, value in (("geography", record.geography), ("panel", None),
+                             ("served_strata", {"holds": "absent"})):
+            with pytest.raises(ValueError, match=f"duplicate sampling fields.*{field}"):
+                proposal = _proposal(candidate, **{field: value})
+                audit.validate_candidate_admission(candidate, proposal)
+
+    def test_mixed_wave_preserves_metadata_and_exposes_existing_freeze_gaps(self, monkeypatch):
+        evidence = dict(source_type="derived-from-data", confidence="high", locator="Synthetic")
+        existing = sampling.SamplingRecord.from_config("Example", "mixed", {
+            "location": dict(evidence, linkage="absent"),
+            "served_strata_by_component": {
+                "IHS": dict(evidence, holds="absent"),
+                "IHPS": dict(evidence, holds="native-code", variable="invented"),
+            },
         })
-        assert result.global_vocab_unchanged
+        registry = {"Example": {"mixed": existing}}
+        monkeypatch.setattr(audit, "_registered_records", lambda: registry)
+        lead = audit.CandidateTagEvidence("proposed", "Example", "mixed", (), "Synthetic")
+        result = audit.validate_candidate_admission(lead, _proposal(lead))
+        assert result.record == {**existing, **_proposal(lead)}
+        assert registry["Example"]["mixed"] is existing
+        # This registry has no users of the original vocabulary.
+        assert result.freeze_with_record.unused_tags == sampling.DESIGN_TAGS
+        assert not result.freeze_with_record.compliant
+
+    @pytest.mark.parametrize("change,error", [
+        ({"first_country": "Elsewhere"}, "Unregistered"),
+        ({"first_wave": "missing"}, "Unregistered"),
+        ({"first_wave": "two-stage-stratified-cluster"}, "already has"),
+        ({"first_wave": "not-stated"}, "already has"),
+        ({"design_tag": "two-stage-stratified-cluster"}, "new structural"),
+        ({"design_tag": sampling.UNRECORDED_TAG}, "new structural"),
+        ({"design_tag": ""}, "new structural"),
+        ({"design_tag": " not-stated "}, "new structural"),
+    ])
+    def test_first_use_requires_a_new_tag_and_an_eligible_wave(
+        self, synthetic_candidate, change, error,
+    ):
+        lead = replace(synthetic_candidate, **change)
+        with pytest.raises(ValueError, match=error):
+            audit.validate_candidate_admission(lead, _proposal(lead))
+
+    @pytest.mark.parametrize("changes,error", [
+        ({"design_tag": "another"}, "must match"),
+        ({"confidence": None}, "must travel together"),
+        ({"source_type": "high"}, "source_type='high'"),
+        ({"confidence": "wb-catalog"}, "confidence='wb-catalog'"),
+        ({"country": "Elsewhere"}, "unknown sampling field"),
+        ({"wave": "another"}, "unknown sampling field"),
+        ({"selection": {"confidence": "high"}}, "unknown field"),
+        ({"design_statement": "Synthetic", "source_type": "not-found"}, "not documentation"),
+    ])
+    def test_widening_only_changes_the_tag_check(self, synthetic_candidate, changes, error):
+        original = sampling.DESIGN_TAGS
+        with pytest.raises(ValueError, match=error):
+            audit.validate_candidate_admission(
+                synthetic_candidate, _proposal(synthetic_candidate, **changes)
+            )
+        assert sampling.DESIGN_TAGS is original
+
+    def test_proposal_needs_its_own_provenance(self, synthetic_candidate):
+        with pytest.raises(ValueError, match="must be a mapping"):
+            audit.validate_candidate_admission(synthetic_candidate, None)
+        with pytest.raises(ValueError, match="must travel together"):
+            audit.validate_candidate_admission(
+                synthetic_candidate, {"design_tag": synthetic_candidate.design_tag}
+            )
+
+    @pytest.mark.parametrize("fail_second", [False, True])
+    def test_overlapping_checks_keep_tags_private(self, synthetic_candidate, fail_second):
+        original = sampling.DESIGN_TAGS
+        candidates = [synthetic_candidate, replace(synthetic_candidate, design_tag="another")]
+        entered, resume = [Event(), Event()], [Event(), Event()]
+
+        class PauseAfterVocabularyCheck(list):
+            # from_config iterates oversamples only after it has checked the triple.
+            def __init__(self, index):
+                self.index = index
+                super().__init__([{"status": "invalid"}] if index and fail_second else [])
+
+            def __iter__(self):
+                entered[self.index].set()
+                assert resume[self.index].wait(10)
+                return super().__iter__()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            calls = []
+            try:
+                for index, lead in enumerate(candidates):
+                    block = _proposal(lead, oversamples=PauseAfterVocabularyCheck(index))
+                    calls.append(pool.submit(audit.validate_candidate_admission, lead, block))
+                    assert entered[index].wait(10)
+                    assert sampling.DESIGN_TAGS is original
+                    with pytest.raises(ValueError, match=f"design_tag='{lead.design_tag}'"):
+                        sampling.SamplingRecord.from_config("Example", "new", _proposal(lead))
+                # The first call returns while the second is still validating.
+                resume[0].set()
+                assert calls[0].result(timeout=10).freeze_with_record.compliant
+                assert sampling.DESIGN_TAGS is original
+            finally:
+                for gate in resume:
+                    gate.set()
+            if fail_second:
+                with pytest.raises(ValueError, match=r"oversamples\[0\]\.status"):
+                    calls[1].result(timeout=10)
+            else:
+                assert calls[1].result(timeout=10).freeze_with_record.compliant
+        assert sampling.DESIGN_TAGS is original
 
     def test_not_stated_source_type_restrictions_and_document_claim_refusal(self):
         for ok_src in sorted(sampling.NOT_STATED_SOURCE_TYPES):
             rec = sampling.SamplingRecord.from_config(
-                "Tajikistan",
-                "2009",
+                "Example",
+                "one",
                 {
                     "design_tag": "not-stated",
                     "source_type": ok_src,
                     "confidence": "low",
-                    "locator": "Tajikistan/_/CONTENTS.org L356-L374",
+                    "locator": "Synthetic locator",
                 },
             )
             assert rec.design_tag == "not-stated"
@@ -136,8 +344,8 @@ class TestCandidateStructuralTagEvidenceAndAdmission:
         for bad_src in sorted(sampling.DOCUMENTED_SOURCE_TYPES):
             with pytest.raises(ValueError, match="says nothing states a design"):
                 sampling.SamplingRecord.from_config(
-                    "Tajikistan",
-                    "2009",
+                    "Example",
+                    "one",
                     {
                         "design_tag": "not-stated",
                         "source_type": bad_src,
@@ -147,8 +355,8 @@ class TestCandidateStructuralTagEvidenceAndAdmission:
 
         with pytest.raises(ValueError, match="never be readable as documentation"):
             sampling.SamplingRecord.from_config(
-                "Tajikistan",
-                "2009",
+                "Example",
+                "one",
                 {
                     "design_tag": "not-stated",
                     "source_type": "not-found",
@@ -157,26 +365,21 @@ class TestCandidateStructuralTagEvidenceAndAdmission:
                 },
             )
 
-    def test_unsupported_mentioned_tags_have_zero_verified_waves_and_tajikistan_2003_is_clustered(self):
-        by_tag = {f.design_tag: f for f in audit.UNSUPPORTED_MENTIONED_TAGS}
-        assert set(by_tag) == {
-            "single-stage-cluster",
-            "two-stage-cluster",
-            "stratified-random",
+    def test_review_examples_include_an_undeclared_panel_boundary(self):
+        assert {q.label for q in audit.OPEN_TAG_QUESTIONS} == {
+            "single-stage-cluster", "two-stage-cluster", "stratified-random",
         }
-        assert all(f.verified_wave_count == 0 for f in by_tag.values())
+        assert any(("Senegal", "2021-22") in q.example_waves
+                   for q in audit.EDITORIAL_BOUNDARY_CANDIDATES)
+        assert "panel" not in sampling.sampling_records("Senegal")["2021-22"]
 
-        report = audit.audit_sampling_coverage()
-        tjk_2003 = next(
-            r for r in report.rows if r.country == "Tajikistan" and r.wave == "2003"
-        )
-        assert tjk_2003.fingerprint_n_hh == 4160.0
-        assert tjk_2003.fingerprint_n_psu == 208.0
+    def test_tajikistan_screen_reports_aggregate_counts_and_no_design_tag(self):
+        row = next(r for r in audit.audit_sampling_coverage().rows
+                   if (r.country, r.wave) == ("Tajikistan", "2003"))
+        assert (row.fingerprint_n_hh, row.fingerprint_n_psu) == (4160, 208)
+        assert row.fingerprint_n_hh / row.fingerprint_n_psu == 20
+        assert row.design_tag is None
 
-
-# ---------------------------------------------------------------------------
-# 3. Zero cache-hash coupling & _BUILD_TRANSFORMS closure isolation
-# ---------------------------------------------------------------------------
 
 class TestZeroCacheHashCoupling:
 
@@ -208,19 +411,17 @@ class TestZeroCacheHashCoupling:
             assert "_sampling_structural_tags_audit" not in joined, name
 
     def test_cache_hashes_are_deterministic_64_hex_and_no_intree_parquets(self):
-        from lsms_library.country import Wave
-
         for country_name in ("Uganda", "Albania", "China", "EthiopiaRHS"):
             country = ll.Country(country_name)
-            table = "sample" if "sample" in country.data_scheme else sorted(country.data_scheme)[0]
+            table = "sample"
+            assert table in country.data_scheme
             h1 = country._table_cache_hash(table, country.waves)
             h2 = country._table_cache_hash(table, country.waves)
             assert h1 == h2
             assert _HEX64.fullmatch(h1), (country_name, table, h1)
 
             w_label = country.waves[0]
-            w_folder = country.wave_folder_map.get(w_label, w_label)
-            wave_obj = Wave(w_label, w_folder, country)
+            wave_obj = country[w_label]
             wh1 = wave_obj._input_hash(table)
             wh2 = wave_obj._input_hash(table)
             assert wh1 == wh2
