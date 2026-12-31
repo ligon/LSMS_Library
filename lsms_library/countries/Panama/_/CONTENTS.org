@@ -1283,3 +1283,52 @@ twice. Median fallback means =('own_price', 'median_price')=.
   and none had an own price. The reduction with either median option
   is 39,242.54 (262.50 in 1997, 27,820.80 in 2003 and 11,159.25 in
   2008, each rounded independently).
+
+* 2026-12-31 -- 2008 food prices are total paid over quantity (GH #1700)
+
+ENV 2008 asks no food price. Section 11 A.I, question 6 (=hogar_V2.pdf= p. 36,
+form page S11-34) reads "¿En los últimos 15 días qué CANTIDAD de [...]
+COMPRARON Y CUÁNTO PAGARON EN TOTAL?". Its columns are =CANTIDAD=, =UNIDAD=,
+=TOTAL B/.= and =SUPER= (=s11a6a=, =s11a6b=, =s11a6c=, and =s11a6d=, a tick).
+So every 2008 =food_acquired.Price= is the library's own
+=Expenditure / Quantity=. Do not count it as a second observation beside them.
+
+- Ruling (@ligon, 2026-12-31): where several purchases combine on one row,
+  =Price= is total paid divided by total quantity. The script used to average
+  the lines' ratios. This changes 8 prices, all =Otros=.
+- 12 rows combine purchases (25 source lines). All are =Otros=, which is
+  three products (=producto= 81, 82, 83). On the other four the lines had equal
+  quantities, so the two rules agree.
+- Of the 196,295 prices, 189,633 carry
+  =Panama::food_acquired::price-total-paid-over-quantity= in =Derivation=. The
+  other 6,662 have =u = 'Value'=, where =Quantity= is the money paid and
+  =Price= is 1.0. The unit says so, and they take no key.
+- =Country('Panama').derivation_inputs(key)= returns the 189,646 source lines.
+- =food_prices(units='unitprice')= now equals =units='unitvalue'=, and
+  ='kgprice'= equals ='kgvalue'=. For Panama these are not two measurements.
+
+*1997 and 2003 are not labelled.* Their scripts also compute =Price= from the
+amount paid and the quantity. No row there combines purchases, so the ruling
+changes nothing. A blank =Derivation= in those waves does not mean the survey
+asked for a price.
+
+** TODO Five 2008 quantities are doubled (GH #2274)
+
+Question 10 asks for one quantity obtained without buying it in the last 15
+days. Question 11, "¿De dónde obtienen el (la) [...]?", has four separate
+yes/no boxes: own production, gift, part of payment (=s11a11c=), from the
+business (=s11a11d=). A household may tick several, and the form does not split
+the quantity between them. The script writes the whole quantity once for each
+box ticked. Part of payment and business are both =s = 'other'=, so a line with
+both is added to itself.
+
+| hogar | item             | =producto= | unit  | recorded | served as =other= | gift also ticked |
+|-------+------------------+------------+-------+----------+-------------------+------------------|
+|   608 | Aguacates        |         58 | unit  |        1 |                 2 | yes              |
+|  3227 | Raspados Y Duros |         71 | unit  |       10 |                20 | no               |
+|  3522 | Mangos           |         61 | unit  |       10 |                20 | yes              |
+|  3860 | Ñame             |         49 | pound |        5 |                10 | yes              |
+|  4087 | Guineos (Bananos) |        54 | unit  |       30 |                60 | yes              |
+
+Two more lines tick both boxes (=hogar= 6563 yuca, 6683 chicken) with a
+quantity of 0, so nothing is served. Not fixed here.

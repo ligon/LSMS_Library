@@ -2,7 +2,7 @@
 """Panama 2008 food_acquired -> canonical long form.
 
 Index   : (t, i, j, u, s)   -- NO `v` (joined from sample() at API time)
-Columns : [Quantity, Expenditure, Price]
+Columns : [Quantity, Expenditure, Price, Derivation]
 i = household (hogar), j = harmonized food item, u = native unit,
 s in {purchased, produced, inkind, other} (transformations.S_VALUES).
 
@@ -13,6 +13,9 @@ household x food item).  Per item:
     s11a6a = quantity bought                 -> Quantity (s='purchased')
     s11a6b = unit code (numeric)             -> u
     s11a6c = total comprado (total paid)     -> Expenditure (s='purchased')
+  The form asks no price (question 6: quantity, unit, total paid), so
+  Price = Expenditure / Quantity of the served row, and `Derivation` says so
+  (GH #1700; ../../_/derivations.yml).
 
   Acquisition WITHOUT purchase (last 15 days):
     s11a10a = quantity obtained (15 days)    -> Quantity
@@ -31,10 +34,8 @@ We use ONLY s11a10a so the non-purchased quantity shares the 15-day recall
 basis of purchased s11a6a.  s11a10a is NOT 'produced' wholesale: it is total
 non-purchased acquisition; the split is driven by the s11a11* source flags.
 """
-import sys
-
-sys.path.append('../../_/')
-sys.path.append('../../../_/')
+import contextlib
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -43,6 +44,8 @@ from lsms_library.local_tools import (df_from_orgfile, format_id,
                                        get_dataframe, to_parquet)
 
 t = '2008'
+
+PRICE_KEY = 'Panama::food_acquired::price-total-paid-over-quantity'
 
 # Codes from the Stata value labels on s11a6b/s11a10b.
 UNIT_CODE = {12: 'gallon', 13: 'gram', 20: 'pound', 21: 'liter',
@@ -68,16 +71,18 @@ def harmonize_item(label, item_map):
     return item_map.get(str(label).strip(), pd.NA)
 
 
-def aggregate_food_acquired(out: pd.DataFrame) -> pd.DataFrame:
-    """Clean, apply Value-only convention, aggregate by (t, i, j, u, s),
-    and compute purchased ``Price = Expenditure / Quantity`` after groupby
-    (GH #1700).
+def derive_price(expenditure: pd.Series, quantity: pd.Series) -> pd.Series:
+    """Total paid divided by total quantity; NaN where that is not a number."""
+    price = expenditure.astype('float64') / quantity.astype('float64')
+    return price.where(np.isfinite(price), np.nan)
 
-    ``05alimentos.dta`` elicits quantity (``s11a6a``), unit (``s11a6b``), and
-    total paid (``s11a6c``), with no unit-price variable.  When multiple raw
-    ``producto`` codes (81/82/83 -> ``Otros``) collapse to the same
-    ``(t, i, j, u, 'purchased')`` key, ``Price`` must be the post-groupby
-    ratio of sums rather than the unweighted mean of per-row ratios.
+
+def aggregate_food_acquired(out: pd.DataFrame) -> pd.DataFrame:
+    """Sum purchases and acquisitions per ``(t, i, j, u, s)``, then price them.
+
+    Several source lines can share a key: ``producto`` 81, 82 and 83 are all
+    ``Otros``.  Their ``Price`` is total paid over total quantity (GH #1700,
+    ruling @ligon 2026-12-31), not the mean of the lines' ratios.
     """
     out = out[out['j'].notna()].copy()
     out['u'] = out['u'].astype('string')
@@ -110,14 +115,13 @@ def aggregate_food_acquired(out: pd.DataFrame) -> pd.DataFrame:
     out = _g[['Quantity', 'Expenditure']].sum(min_count=1)
     out = out.dropna(how='all')
 
-    # Purchased Price = Expenditure / Quantity AFTER groupby (GH #1700).
-    # Non-purchased rows and non-finite ratios remain NaN (float64).
-    out['Price'] = np.nan
-    buy_mask = out.index.get_level_values('s') == 'purchased'
-    with np.errstate(divide='ignore', invalid='ignore'):
-        price = out.loc[buy_mask, 'Expenditure'] / out.loc[buy_mask, 'Quantity']
-    out.loc[buy_mask, 'Price'] = price.where(np.isfinite(price), np.nan)
-    out['Price'] = out['Price'].astype('float64')
+    # Only purchases are paid for.  A u='Value' row already says in its index
+    # that Quantity is money (Price is 1.0 there), so it takes no key.
+    purchased = out.index.get_level_values('s') == 'purchased'
+    out['Price'] = derive_price(out['Expenditure'], out['Quantity']).where(purchased)
+    by_value = out.index.get_level_values('u').isin(['Value'])
+    out['Derivation'] = pd.Series(pd.NA, index=out.index, dtype='string').mask(
+        out['Price'].notna() & ~by_value, PRICE_KEY)
     return out
 
 
@@ -181,7 +185,8 @@ def build_food_acquired(df: pd.DataFrame, prod_text: pd.Series,
     return aggregate_food_acquired(out)
 
 
-def main() -> None:
+def read_source() -> tuple[pd.DataFrame, pd.Series, dict[str, str]]:
+    """The food file, its product text, and the 2008 item labels."""
     # Read numerically: producto/units/flags are all numeric codes here.
     df = get_dataframe('../Data/05alimentos.dta', convert_categoricals=False)
 
@@ -200,8 +205,32 @@ def main() -> None:
     food_items[t] = food_items[t].astype(str).str.strip()
     food_items = food_items.replace(['', '---', 'nan'], pd.NA).dropna()
     item_map = dict(zip(food_items[t], food_items['Preferred Label'].str.strip()))
+    return df, prod_text, item_map
 
-    out = build_food_acquired(df, prod_text, item_map)
+
+def inputs_price(wave: str = t) -> pd.DataFrame:
+    """The raw purchase lines behind every keyed Price (registry ``inputs``).
+
+    One row per source line, indexed like the served table, so a key with
+    several lines appears several times.
+    """
+    if str(wave) != t:
+        raise ValueError(f'{PRICE_KEY} is a {t} derivation, not {wave!r}')
+    with contextlib.chdir(Path(__file__).resolve().parent):
+        df, prod_text, item_map = read_source()
+    served = build_food_acquired(df, prod_text, item_map)
+    keyed = served.index[served['Derivation'].notna()]
+    index = pd.MultiIndex.from_arrays(
+        [np.full(len(df), t), df['hogar'].map(format_id),
+         prod_text.map(lambda label: harmonize_item(label, item_map)),
+         df['s11a6b'].map(decode_unit).astype('string'),
+         np.full(len(df), 'purchased')], names=keyed.names)
+    lines = df[['hogar', 'producto', 's11a6a', 's11a6b', 's11a6c']].set_axis(index)
+    return lines[index.isin(keyed)]
+
+
+def main() -> None:
+    out = build_food_acquired(*read_source())
     to_parquet(out, 'food_acquired.parquet')
 
 

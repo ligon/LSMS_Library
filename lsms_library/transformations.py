@@ -3777,6 +3777,8 @@ PURCHASE_GAP_DONOR_CLASSES = {
     # The household's own most recent purchase, its quantity and cost.
     'Nigeria::food_acquired::w4-last-purchase-30d': 'own-evidence',
     'Nigeria::food_acquired::w5-last-purchase-30d': 'own-evidence',
+    # GH #1700: Price only. The purchase quantity and bill are reported.
+    'Panama::food_acquired::price-total-paid-over-quantity': 'own-evidence',
     'Senegal::food_acquired::salt-per-capita-withheld': 'withheld',
     'Senegal::food_acquired::near-zero-quantity-withheld': 'withheld',
     'Togo::food_acquired::s07bq03a-floored-count-withheld': 'withheld',
