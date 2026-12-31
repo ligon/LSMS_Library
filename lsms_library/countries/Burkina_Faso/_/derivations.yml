@@ -1278,8 +1278,8 @@ Burkina_Faso::crop_production::harvest-container-kg:
     fell outside it. The maintainer chose 100 kg per large sack across crops
     and states. Tine passed the sale-valuation and shelled-crop checks. Its
     overall out-of-sample result was 66.5% within 0.75 to 4/3 times 20 kg on
-    2021-22 Panel and Cross_Section sales, below the 70% threshold, with
-    weaker performance for unshelled groundnuts (68 sales, median 16.7 kg per
+    2021-22 Panel and Cross_Section sales, below the 70% threshold, and 80.2%
+    within 0.5 to 2 times, below the 85% threshold, with weaker performance for unshelled groundnuts (68 sales, median 16.7 kg per
     tin). The maintainer included it. These checks compare stated quantities
     and stated weights. Nobody weighed a container.
   contents: 'Burkina_Faso/_/CONTENTS.org, "2026-12-31 -- Harvest weights for Sac gros and Tine (GH #1976)"'

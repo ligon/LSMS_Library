@@ -7440,6 +7440,7 @@ states.
 The tin passes the sale-valuation and shelled-crop checks in #2707.
 Across 2021-22 Panel and Cross_Section sales, 66.5% of the observed kg
 per tin were within 0.75 to 4/3 times 20 kg, below the 70% threshold.
+Within 0.5 to 2 times it was 80.2%, below that check's 85%.
 Results were weaker for unshelled groundnuts (54.4% of 68 sales, median
 16.7 kg per tin). The ruling applies the same
 20 kg estimate to all states. The Cross_Section contributes evidence only
@@ -7458,6 +7459,13 @@ The =survey_kg= rung now includes 8,117 more harvests in 2018-19
 (1,424 and 162). The two-wave results match the =Sac gros= plus =Tine=
 scenario above. Inspect =Country("Burkina_Faso").derivation_inputs(key)=
 for the original answers, =containers=, =container_unit= and =kg_per_container=.
+
+Two 2018-19 harvests look like kilograms recorded as sacks. Household
+3880132 reports 1,240 =Sac gros= of sesame and sold 1,200 =Kg=, and
+household 370002 reports 600 =Sac gros= of sorghum and sold 500 =Kg=.
+Both sales are at ordinary prices per kilogram. The rows are served as
+recorded, so they hold 124,000 and 60,000 kg, 2.7% of the kilograms added
+in that wave. The sesame row raises =QuantityImplausibleWarning=.
 
 *Before admitting another release.* The build and the inputs stop, with a
 =ValueError=, on a crop unit or crop code that is not a whole number, on a

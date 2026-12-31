@@ -337,6 +337,18 @@ class TestFutureReleaseStops:
 
         return install
 
+    def test_the_2018_19_builder_checks_harvest_codes_before_adding_kilograms(self):
+        """Without this only the script's hash pin would notice the call going."""
+        import ast
+        from lsms_library.paths import countries_root
+
+        script = countries_root() / "Burkina_Faso/2018-19/_/crop_production.py"
+        calls = {node.func.id: node for node in ast.walk(ast.parse(script.read_text(encoding="utf-8")))
+                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
+        check = calls["check_harvest_container_codes"]
+        assert [ast.unparse(arg) for arg in check.args] == ["src_codes['s16cq12b']", "df['u']"]
+        assert check.lineno < calls["add_harvest_container_kg"].lineno
+
     def test_the_2018_19_inputs_run_the_builders_code_check(self, early_file):
         got = early_file((6.0, "Sac gros"))("2018-19")
         assert (got.containers * got.kg_per_container).tolist() == [200.0]
