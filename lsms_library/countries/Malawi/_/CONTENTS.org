@@ -10832,6 +10832,52 @@ and =Feature= agree with the cold build.
 
 Pinned by =tests/test_gh2775_malawi_2024_no_sales.py=.
 
+* 2026-12-31 -- =Sale_response=, the sale marker shared with the other countries (GH #2847)
+
+Rulings @ligon 2026-12-31 on GH #2847. No served amount changes in Malawi:
+the zeros of the two entries above stand. One column is added.
+
+=Sale_response= says what the survey holds for the sale cells of a row, in
+the words =crop_disposition= uses for =Response=
+(=lsms_library/crop_sale_response.py=). =Sale_gate= and =Sale_coverage=
+stay: they describe the lines behind a row and the price rule reads them.
+=malawi.with_sale_response= derives the new column from them.
+
+| =Sale_response=    | from                                                             |
+|--------------------+------------------------------------------------------------------|
+| =gate-no=          | =Sale_gate= =no= with =Sale_coverage= =blank=: the supplied zeros |
+| =reported=         | an amount on the row, a recorded zero pair included              |
+| =contradicts-gate= | a No beside a positive amount, or a Yes beside recorded zeros    |
+| =gate-yes-blank=   | a Yes with no amount: a sale of unknown size                     |
+| =blank=            | an unanswered gate with no amount                                |
+| NA                 | no I/Q record for the crop, or its sale is on another row        |
+
+A Yes or an unanswered gate that records no amount is now shown on every
+harvest row of its household, crop and season that the ladder left empty,
+as a No is. Those rows keep NA in both sale cells. Until now such a row
+could not be told from a crop with no sale record. No =Derivation= key
+marks a =gate-no= zero, as before: the column is the disclosure.
+
+Served rows by wave:
+
+| wave    | gate-no | reported | blank | gate-yes-blank | contradicts-gate |     NA |
+|---------+---------+----------+-------+----------------+------------------+--------|
+| 2010-11 |  24,742 |    7,378 |    18 |              1 |                1 |  2,847 |
+| 2013-14 |   9,421 |    2,597 |     1 |              1 |                1 |  1,202 |
+| 2016-17 |  27,772 |    7,412 |    41 |              2 |                0 |  3,639 |
+| 2019-20 |  37,454 |   11,179 |   110 |              2 |                0 |  5,967 |
+| 2024-25 |  31,673 |   10,419 |     0 |              0 |                0 | 13,128 |
+
+*=gross_crop_revenue= (ruling D3).* A household whose revenue sums to 0 and
+which holds a sale of unknown size (a Yes with no amount, or an unanswered
+gate beside a harvest) is missing, not 0: 0, 1, 2, 9 and 0 households by
+wave. Households listed: 10,237, 3,107, 11,732, 11,492 and 11,668. Total
+revenue and the households with a positive revenue do not change.
+Households with a positive revenue beside an unknown sale are kept (2, 0,
+0, 15 and 0). A sold quantity whose receipt is blank is not counted as
+unknown; it would omit 2 more households of 2013-14.
+
+
 * 2026-12-23 -- the food scripts drop empty food lines first (GH #2398, PR #2402)
 
 The food files (Module G; Module I in 2004-05) hold a line for every food in every household.

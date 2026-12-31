@@ -31,8 +31,9 @@ on the household's single harvest row for the crop (461: the row carries the
 key Mali::crop_production::hh-crop-sale-single-row) and otherwise, on a crop
 spanning two or more plots (200), on ONE row with plot_id = 'Farm-level' and no
 harvest Quantity (GH #1457, ruling on GH #843 option (d), the 2021-22 rule).  No
-sale is split, summed or dropped.  A record that is not a sale keeps the single-
-plot rule below: a filled-in 0 on a crop's one plot, and nothing elsewhere.
+sale is split, summed or dropped.  A 'Non' (s7gq20, no amount) is 0 sold on every
+field row of the household's crop, with Sale_response = gate-no (GH #2847, ruling
+2026-12-31); any other record that is not a sale keeps the single-plot rule below.
 
 Variable map (Stata labels; WB MLI_EACI2.do for the field/parcel keys):
   field=s7fq01 parcel=s7fq02 crop=s7fq03 harvest_qty=s7fq13a state=s7fq13b
@@ -108,7 +109,7 @@ which refuses a key it cannot place on exactly one served row.
 
 Unanswered sales (ruling @ligon 2026-10-23, PR #1272).  The s7g sale is
 summed with sum(min_count=1), so a sale whose quantity or value was not
-recorded stays NA; 0 is filled ONLY where s7gq20 == 'Non'.  The rows it
+recorded stays NA; 0 is served ONLY where s7gq20 == 'Non' (GH #2847).  The rows it
 affects are mostly Leger-questionnaire households: Leger's s7g asks 7G.20
 (sold?) but not 7G.21 / 7G.22 (how much, for how much) -- every one of the
 1,607 'Oui' rows without a quantity is Leger (Mali/_/CONTENTS.org).
@@ -128,7 +129,8 @@ from mali import (eaci17_i as mali_i, crop_production_finalize, producing_trees,
                   derive_hh_crop_sale_attachment, ehcvm_is_sale,
                   eaci17_crop_conditions, eaci17_crop_condition_labels,
                   stamp_hh_crop_sale, _is_quantity_sentinel,
-                  eaci17_plot_ids as _plot, stamp_eaci17_harvest_to_date)
+                  eaci17_plot_ids as _plot, stamp_eaci17_harvest_to_date,
+                  _crop_labels as crop_labels, sale_gate, serve_sale_answers)
 
 WAVE = '2017-18'
 
@@ -193,16 +195,14 @@ sold = pd.DataFrame({
     'KgFactor_sold': pd.to_numeric(s7g['s7gq21d'], errors='coerce'),
     'Value_sold': pd.to_numeric(s7g['s7gq22'], errors='coerce'),
 })
-not_sold = s7g['s7gq20'].astype('string').str.strip().eq('Non')
-sold.loc[not_sold, ['Quantity_sold', 'Value_sold']] = 0
-sold.loc[not_sold, 'Unit_sold'] = pd.NA   # a filled-in 0 has no unit
-sold.loc[not_sold, 'KgFactor_sold'] = pd.NA
+# A 'Non' (7G.20, "2=Non -> 7G.32") is written after the collapse, on every field
+# row of the household's crop, by mali.serve_sale_answers (GH #2847).
 # One sale record per (household, crop, SOLD UNIT) -- never a sum across
 # units (Niger 2021-22).  dropna=False keeps an unrecorded unit as its own
 # key.  sum(min_count=1), vectorised (no per-group callable: pandas
 # deep-copies attrs once per group, CLAUDE.md GH #871): an unrecorded sale
-# stays NA rather than becoming 0 -- the 0 above is filled only on an
-# explicit s7gq20 == 'Non' (ruling 2026-10-23; #1250 / #1253 / #1263).
+# stays NA rather than becoming 0 -- a 0 is served only on an explicit
+# s7gq20 == 'Non' (ruling 2026-10-23; #1250 / #1253 / #1263; written below).
 # s7g has one row per (household, crop), so each group is one row.
 # Reuse the explicit factor-only agreement policy (ledger #824 §2/4).
 # A missing report conflicts with a populated one; keep existing amounts.
@@ -242,8 +242,8 @@ assert on_a_row['Quantity_sold'].sum() == sales['Quantity_sold'].sum()
 # crop_production_finalize SUMS a repeated key, so a sale's Farm-level row must not
 # meet a tree row, which sits on the same plot_id.  Asserted below, once both exist.
 
-# A record that is not a sale serves only a crop on ONE plot: the filled-in 0 of a
-# 'Non' or an unrecorded answer's NA, as before (ruling 2026-10-23).
+# A record that is not a sale serves only a crop on ONE plot: a recorded 0, or an
+# unrecorded answer's NA (ruling 2026-10-23).  A 'Non' is written below (GH #2847).
 unsold = sold[~is_sale]
 one_plot = (seasonal[seasonal['plot_id'].ne(FARM_LEVEL).fillna(True)]
             .groupby(['i', 'crop'])['plot_id'].nunique())
@@ -308,6 +308,17 @@ df = crop_production_finalize(df)
 # (GH #1756), joined to whatever the row already carries.
 df['Derivation'] = stamp_eaci17_harvest_to_date(
     stamp_hh_crop_sale(stamp_tree_derivations(df), df), df, harvest_lines)
+
+# GH #2847 (rulings D1, D2 of 2026-12-31).  s7g answers per household and crop, so
+# a 'Non' is 0 sold on EVERY field row of that crop, whatever the number of plots
+# (a zero needs no allocation and no Farm-level row); until then it reached a crop on
+# one plot only.  A Leger 'Oui' (asked 7G.20, never 7G.21 / 7G.22) is gate-yes-blank
+# and stays NA: a sale of unknown size.  Tree rows (11F) have no gate.
+df = serve_sale_answers(
+    df, pd.DataFrame({'i': s7g['i'], 'crop': crop_labels(s7g['s7gq01'])}),
+    sale_gate(s7g['s7gq20']), quantity=s7g['s7gq21a'], value=s7g['s7gq22'],
+    on=['i', 'crop'],
+    where=~df['perennial'].fillna(False).to_numpy(dtype=bool), sentinels=True)
 
 assert len(df) > 0, "crop_production 2017-18 produced no rows"
 assert df.index.is_unique, "Non-unique (t, i, plot, crop, condition) in crop_production 2017-18"

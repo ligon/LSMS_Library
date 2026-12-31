@@ -2454,8 +2454,8 @@ It is now the column =Unit_sold=, decoded from each variable's OWN value labels
 and canonicalised at BUILD time by =crop_production_finalize= through the same
 =u= table as the harvest unit (the read-time auto-apply reaches only =u=,
 GH #1188).  NA-bearing, never sentinel-filled: NA on every row whose sale
-question was answered =Non= (where the build fills 0; the raw unit is NA on all
-9,117 / 13,012 such rows), and the survey's =Manquant= maps to NA.  Declared
+question was answered =Non= (where the build serves 0, =Sale_response= =gate-no=, GH #2847;
+the raw unit is NA on all 9,117 / 13,012 such rows), and the survey's =Manquant= maps to NA.  Declared
 =optional: true= (Niger's precedent).  The 2017-18 =s7g= sale is one row per
 (household, crop) -- 0 duplicates -- and is keyed (=i=, =crop=, =Unit_sold=)
 and attached only to a crop grown on ONE plot and sold in ONE unit, the Niger
@@ -2654,7 +2654,8 @@ The 2017-18 =s7g= sale was summed with a plain =sum= (=min_count=0=), so an
 unrecorded sale was served as 0: 1,653 =Quantity_sold= and 1,662 =Value_sold=
 rows on served single-plot field rows (624 with =s7gq20= unanswered, the rest
 =Oui= with nothing recorded).  It is now =sum(min_count=1)=, vectorised, and 0
-is filled only where =s7gq20 == 'Non'=.  This is the same class as #1250
+is filled only where =s7gq20 == 'Non'= (then on a crop's single plot; since GH #2847, 2026-12-31, on
+every field row of the crop: 19,983 rows, see the last entry of this file).  This is the same class as #1250
 (Uganda), #1253 (Ethiopia) and #1263.  The WB do-file does the same thing in
 two steps (=collapse (sum) ... (count)=, then =replace ... = . if n == 0=).
 Served zeros fall 10,460 -> 8,807 (=Quantity_sold=: 8,806 =Non= plus one =Oui=
@@ -2692,7 +2693,8 @@ the sampling section above.
 sale rows were filled zeros (by crop, 1,662 rows).  It still sums over a
 household's crops skipping NA, so 837 households with at least one unrecorded
 sale are served a revenue anyway: 809 of them as 0, from their other crops'
-explicit =Non=.
+explicit =Non=.  *Fixed 2026-12-31 (GH #2847, ruling D3)*: such a household is now
+missing, not 0; the counts are in the last entry of this file.
 
 ** Found on the way, not changed
 
@@ -3618,8 +3620,9 @@ and keeps it where it has none (the CONSUMER RULE in =data_info.yml=, GH #1469).
 
 ** What counts as a sale, and what is not written
 
-A sale is a record with a positive sold quantity or value.  Nothing here is 0 unless the
-source says 0.
+A sale is a record with a positive sold quantity or value.  Nothing here was 0 unless the
+source said 0; *since 2026-12-31 (GH #2847) an answered =Non= is 0 sold*, marked
+=Sale_response= =gate-no=, and the paragraph below the table is superseded (last entry of this file).
 
 | records                              | 2018-19 s16c | 2021-22 s16d |
 |--------------------------------------+--------------+--------------|
@@ -3630,6 +3633,7 @@ source says 0.
 | answered =Non=, nothing recorded     |        5,275 |        3,928 |
 | unanswered (=s16cq15= NA)            |          606 |            0 |
 
+*Superseded 2026-12-31 (GH #2847); kept as the record of what was served until then.*
 *Different from BOTH EAC-I waves on purpose*: 2014-15 =s3a= (=2014-15/_/crop_production.py=, on
 =s3aq22=) and 2017-18 =s7g= (ruling 2026-10-23, on =s7gq20=) serve 0 on an explicit =Non=, and
 these waves serve NA, as Niger does.  So =gross_crop_revenue= reports a 2018-19 or 2021-22
@@ -4190,6 +4194,11 @@ rows hold the 999 sentinel, which passage 1 never uses (it writes 0, 594 rows). 
 
 Rulings @ligon 2026-11-04.  Nothing here changes a served value.
 
+*This first ruling is REPLACED by the rulings of 2026-12-31 on GH #2847* (last entry of this file): a =Non= is now
+0 sold in every wave.  Its text also said "Both EAC-I waves zero-fill the same answer", which was not true of
+2017-18: that wave served 0 on 8,806 rows and NA on the 11,177 rows of the 4,206 =Non= records whose crop is on
+several plots.  The text below is what was ruled and served from 2026-11-04 to 2026-12-31.
+
 *"Did not sell" stays NA in the EHCVM waves.*  5,275 records of 2018-19 and 3,928 of 2021-22 answer =Non=
 and hold nothing, and they serve nothing, as Niger's do.  Both EAC-I waves zero-fill the same answer
 (2014-15 =s3aq22=, 2017-18 =s7gq20=).  So =gross_crop_revenue= is not comparable across Mali's programmes, and
@@ -4500,6 +4509,8 @@ else ONE =plot_id = 'Farm-level'= row with no =Quantity= or =u=.  The Farm-level
 - *What stays.*  A record that is not a sale still serves a crop on one plot: =s7gq20 = 'Non'= as a filled-in
   0 (ruling 2026-10-23), an unrecorded answer as NA.  The 1,607 Leger =Oui= rows have no quantity to carry,
   so a multi-plot crop's yes-with-no-number serves nothing.  No zero is written on a Farm-level row.
+  (Since 2026-12-31, GH #2847: a =Non= is 0 on every field row of its crop, on one plot or several, and a
+  Leger =Oui= marks its rows =gate-yes-blank=; still no row is made for either.)
 - *The key moved on the 459.*  They held the sale before, unkeyed; =Derivation= is the only column that moves.
 - *Tree rows share the sentinel.*  A sale's Farm-level row and a tree's sit on one =plot_id= and =crop_production_finalize=
   sums a repeated key, so the wave script refuses a meeting (0 today: the tree roster and =s7f= share no crop in one household
@@ -7641,8 +7652,9 @@ positive rows):
 *Against =crop_production=.*  Every one of its 1,140 2021-22 sales is one sold row
 here, with the same quantity, unit, value and crop state (I3: =Condition_sold= /
 =condition_sold_native= are the sold row's =condition= / =condition_native=, both
-from =s16dq05d=).  At a sold "Non" it serves no sale (=Value_sold= NA on all
-3,928); here that row is worth 0.  Its 3,360 =harvest-from-
+from =s16dq05d=).  At a sold "Non" it served no sale until 2026-12-31 (=Value_sold= NA on all
+3,928); since GH #2847 it serves 0 on every row of the crop, =Sale_response= =gate-no=, and the
+two tables agree answer for answer (=tests/test_gh2847_mali_no_sale.py=).  Its 3,360 =harvest-from-
 dispositions= totals are the one-unit sums of the positive rows (I2).  The
 kilograms of a sale (=s16dq05c=, =Quantity_kg= on =sold=) are =crop_production='s
 (ruling Q1, 2026-12-21, "apply crop_production's rules"): the same function,
@@ -8338,3 +8350,96 @@ row-selection filter on =missing_codes.decode(codes, *where)[0]= while returning
 values on the selected rows (3,090 -> 3,089, retaining native codes on sibling obs columns).
 The rebuilt =2014-15/community_prices= parquet is cell-for-cell identical to base.
 Pinned by =tests/test_gh2336_derivation_inputs_counts.py=.
+
+* 2026-12-31 -- "did not sell" is 0 sold in every wave; =Sale_response= (GH #2847)
+
+Rulings @ligon 2026-12-31 on GH #2847 (D1, D2, D3).  They replace the first ruling of the
+2026-11-04 entry ("Did not sell stays NA in the EHCVM waves") and extend the 2017-18 ruling of
+2026-10-23 from a crop's single plot to every row of the crop.
+
+*The rule.*  A =Non= to "Une partie de la production a-t-elle été vendue?" that records no
+amount is =Quantity_sold= 0 and =Value_sold= 0 on every served row of the crop the answer covers.
+No row is made.  The sold unit, factor, kilograms and state stay NA on such a row, and no
+=Derivation= key is added: the new column =Sale_response= is the disclosure (=gate-no=).
+Nothing else becomes 0.  The code is =lsms_library/crop_sale_response.py=, shared with the
+other countries, called through =mali.serve_sale_answers= after each wave's rows are final.
+
+*The skip, on the printed forms.*  In each wave a =Non= jumps the amount questions, so the blank
+amounts beside it are the form's, not a refusal:
+- 2014-15, =EACI2014_AGR_LOURD_P2_11082014.pdf= p. 23: 3A.22 "1=Oui 2=Non -> (3A.29)".
+- 2017-18, =eaci17_p2_french.pdf= p. 34: 7G.20 "1=Oui 2=Non -> (7G.32)"; the Leger form asks
+  7G.20 and never 7G.21 / 7G.22 (hatched, p. 35).
+- 2018-19, =mli_ehcvm1_qnr_household_excel_vague1.xls= and =vague2.xls=, sheet =S16c_Agri=:
+  16C.15 "1=Oui 2=Non ►(16C.21)".  Before it, 16C.10 "Avez vous fini la récolte? 1=Oui ►(16C.12)
+  2=Non" and 16C.11 "Si 100% (récolte non-entamée) ► Culture suivante".
+- 2021-22, =mli_ehcvm2_qnr_men_excel_vague2.pdf= p. 87: 16D.04 "1=Oui 2=Non ->(16D.12)".
+
+*Where the answer sits, and the rows it covers.*
+
+| wave    | gate, grain                    | =Non= answers | served rows =gate-no= | of which were NA before |
+|---------+--------------------------------+---------------+-----------------------+-------------------------|
+| 2014-15 | =s3aq22=, harvest line         |         9,117 |                 9,112 |                       0 |
+| 2017-18 | =s7gq20=, household and crop   |        13,012 |                19,983 |                  11,177 |
+| 2018-19 | =s16cq15=, harvest line        |         5,275 |                 5,275 |                   5,275 |
+| 2021-22 | =s16dq04=, household and crop  |         3,928 |                 4,604 |                   4,604 |
+
+- 2014-15 served these zeros already; its values do not move.  9,117 lines are 9,112 rows because
+  repeated lines of one plot and crop are one served row.
+- 2017-18 served 0 on the 8,806 rows of a crop on one plot and NA on the 11,177 rows of the 4,206
+  =Non= records whose crop is on several plots.  All 19,983 are 0 now.  The 1,607 Leger =Oui=
+  records stay NA and mark their 2,500 rows =gate-yes-blank=: a sale of unknown size.  The 773
+  unanswered records mark their rows =blank=.
+- 2018-19: the gate was not read before.  Its 606 blank gates are the form's own skips, 236 nil
+  harvests and 370 harvests not begun (16C.11 = 100 on all 370), so they are =not-asked=.
+- 2021-22: each =Non= record is 0 on every s16c row of its crop: 4,423 plot rows and the 181
+  =Farm-level= rows that hold a harvest derived from s16d.  The 1,294 household-crops with no
+  s16d record say nothing (=Sale_response= NA), as do plot rows whose crop's sale is on a
+  =Farm-level= row.
+- No =Non= lacks a served row in any wave (D2 has no case in Mali; the count is in each
+  wave's =attrs['sale_response']['answers_without_row']= at build time).
+- Tree rows (3B, 11F) have no gate: =reported= where they record an amount, else NA (86 rows).
+- No recorded amount moved: the sums of =Quantity_sold= and =Value_sold= per wave are unchanged,
+  as is every other column.
+
+=Sale_response= by wave (served rows):
+
+| wave    | gate-no | reported | gate-yes-blank | blank | not-asked | contradicts-gate | coded |    NA |
+|---------+---------+----------+----------------+-------+-----------+------------------+-------+-------|
+| 2014-15 |   9,112 |    1,191 |              0 |     0 |         0 |               34 |     3 |     1 |
+| 2017-18 |  19,983 |      846 |          2,500 | 1,005 |         0 |                1 |     0 |   586 |
+| 2018-19 |   5,275 |    2,111 |              0 |     0 |       606 |                0 |     0 |     0 |
+| 2021-22 |   4,604 |    1,140 |              0 |     0 |         0 |                0 |     0 | 1,754 |
+
+2014-15's 34 =contradicts-gate= are =Oui= lines that record 0 only, and its =Manquant= lines
+(193, never a "no") are =reported= where they record a 0.
+
+*=gross_crop_revenue=.*  A household that sold nothing is now listed at 0 in every wave.  Under
+ruling D3 a household whose total is 0 and which holds a sale of unknown size (a =Oui= with no
+amount, or an unanswered gate beside a harvest: the ruling's two cases) is missing instead.  The sum of revenue and the households with a positive revenue do not move.
+
+| wave    | households before | mean before | after D1 | D3 omits | households now | mean now | positive: n, mean |
+|---------+-------------------+-------------+----------+----------+----------------+----------+-------------------|
+| 2014-15 |             2,289 |      28,126 |    2,289 |        0 |          2,289 |   28,126 | 398, 161,760      |
+| 2017-18 |             4,740 |      44,379 |    5,777 |      830 |          4,947 |   42,522 | 555, 379,018      |
+| 2018-19 |             1,232 |     506,067 |    3,101 |        0 |          3,101 |  201,056 | 1,232, 506,067    |
+| 2021-22 |               820 |     510,607 |    2,401 |        0 |          2,401 |  174,385 | 820, 510,607      |
+
+Of 2017-18's 830, 784 hold only Leger =Oui= rows of unknown size, 38 an unanswered gate beside a
+harvest, and 8 both.  One 2017-18 household with a positive revenue beside an unknown sale is
+kept: that sum is a lower bound.  *Not counted as unknown, and put to the maintainer*: a coded
+amount and a sold quantity whose receipt is blank.  Counting them would omit 5, 10, 0 and 1
+more households (2 of 2014-15's 5 through a coded amount).
+The EAC-I and EHCVM means are now on one denominator; EHCVM is still about five times EAC-I.
+
+*=crop_disposition=.*  The two tables now agree on every 2021-22 answer: 3,928 =gate-no= and
+1,140 =reported= household-crops on both sides (=tests/test_gh2847_mali_no_sale.py=).
+
+*Open, put to the maintainer: a =Non= during an unfinished harvest.*  3A.23, 7G.21, 16C.16 and
+16D.05 ask the quantity "déjà vendue", so a =Non= on an unfinished harvest says nothing was sold
+yet.  It is served 0 like any other =Non= (a No is a No).  The answers concerned: 2017-18, 54
+=Non= records with an unfinished s7f line (76 lines); 2018-19, 240 lines (237 with a harvest to
+date); 2021-22, 269 records with an unfinished s16c line (423 lines).  Served =gate-no= rows that
+are also keyed =harvest-to-date=: 67, 238 and 223.  If those were treated as sales of unknown
+size instead, =gross_crop_revenue= would list 4,907, 2,936 and 2,253 households (means 42,868,
+212,355 and 185,840 FCFA) in place of 4,947, 3,101 and 2,401.  2014-15 asks it too (3A.05, =s3aq05=): 150 of its =Non= lines are on an
+unfinished harvest, and they were 0 before this change.

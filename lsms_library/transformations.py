@@ -10699,11 +10699,24 @@ def gross_crop_revenue(crop_production, *, by=None, value_col='Value_sold'):
     a single country, reindex its household result on
     ``sample.reorder_levels(['t', 'i']).index``.
 
-    In Malawi, a crop the household said it did not sell counts as zero
-    (``Sale_gate="no"`` with ``Sale_coverage="blank"``, GH #2775), so a
+    A crop the household said it did not sell counts as zero
+    (``Sale_response = "gate-no"``, GH #2847; Malawi since GH #2775), so a
     household that sold no crop is listed at zero and lowers the mean. Such
-    a zero covers the rainy season and tree crops only. Dry-season sales
-    are not served, so it does not mean the household sold no crops.
+    a zero covers the seasons and modules the table serves. In Malawi
+    dry-season sales are not served, so it does not mean the household sold
+    no crops.
+
+    **A zero beside a sale of unknown size is missing (GH #2847, ruling D3).**
+    Where the frame carries ``Sale_response``, a group whose known receipts
+    sum to 0 and which holds a sale of unknown size
+    (:func:`lsms_library.crop_sale_response.unknown_sale`: a Yes with no
+    amount, or an unanswered gate beside a harvest) is omitted, as an
+    all-missing group is: its revenue is not known to be 0. A group with a
+    positive sum is kept; that sum is a lower bound.
+    ``attrs['gross_crop_revenue_unknown']`` counts both kinds per wave
+    (``zero_omitted``, ``positive_lower_bound``). A frame without the
+    column, and any ``value_col`` other than ``Value_sold``, is summed as
+    before.
     """
     df = _country_index_for_transform(crop_production, 'crop_production')
     if value_col not in df.columns:
@@ -10730,11 +10743,29 @@ def gross_crop_revenue(crop_production, *, by=None, value_col='Value_sold'):
 
     value = pd.to_numeric(df[value_col], errors='coerce')
     out = pd.DataFrame({'Gross_crop_revenue': value})
-    return (out.groupby(group_by, dropna=False)['Gross_crop_revenue']
-               .sum(min_count=1)
-               .dropna()
-               .to_frame('Gross_crop_revenue')
-               .sort_index())
+    total = (out.groupby(group_by, dropna=False)['Gross_crop_revenue']
+                .sum(min_count=1)
+                .dropna())
+    # GH #2847, ruling D3: a zero beside a sale of unknown size is not a zero.
+    from .crop_sale_response import COLUMN as _SALE_RESPONSE, unknown_sale
+    counts = None
+    if value_col == 'Value_sold' and _SALE_RESPONSE in df.columns and len(total):
+        unknown = pd.Series(unknown_sale(df, value_col=value_col), index=df.index)
+        holds = unknown.groupby(group_by, dropna=False).any().reindex(total.index).fillna(False)
+        zero = holds & total.eq(0)
+        wave = [n for n in group_by if n in ('country', 't')]
+        _k = lambda k: '/'.join(map(str, k)) if isinstance(k, tuple) else str(k)  # noqa: E731
+        if wave:
+            counts = {
+                'zero_omitted': {_k(k): int(c) for k, c in zero.groupby(wave).sum().items() if c},
+                'positive_lower_bound': {_k(k): int(c) for k, c in
+                                         (holds & total.gt(0)).groupby(wave).sum().items() if c},
+            }
+        total = total[~zero.to_numpy()]
+    result = total.to_frame('Gross_crop_revenue').sort_index()
+    if counts is not None:
+        result.attrs['gross_crop_revenue_unknown'] = counts
+    return result
 
 
 def livestock_sales_value(livestock, *, price='reported',

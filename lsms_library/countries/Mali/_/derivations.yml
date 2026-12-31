@@ -315,7 +315,8 @@ Mali::crop_production::hh-crop-sale-single-row:
     and s7f (GH #1457): s7gq21a, s7gq21b, s7gq21d (kg per sold unit) and s7gq22, a
     quantity code 99 / 9999 masked as on every field row.  One difference, from the
     ruling of 2026-10-23: a 2017-18 record that is not a sale still serves a crop on
-    one plot, s7gq20 = 'Non' as Quantity_sold = Value_sold = 0, with no key.
+    one plot.  A 'Non' (s7gq20, s16dq04) is Quantity_sold = Value_sold = 0 on every row
+    of the household's crop, marked Sale_response = gate-no, with no key (GH #2847).
   function: lsms_library.countries.Mali._.mali:derive_hh_crop_sale_attachment
   inputs: lsms_library.countries.Mali._.mali:inputs_hh_crop_sale_single_row
   raw_variables: [s16cq02, s16cq03, s16cq04, s16dq01, s16dq04, s16dq05a, s16dq05b, s16dq05c,

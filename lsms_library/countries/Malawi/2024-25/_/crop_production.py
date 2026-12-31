@@ -18,7 +18,8 @@ sys.path.append('../../_/')
 from malawi import (CS_24, _CROPS_2024, _crop_2024_covers, _crop_2024_ids,
                     _crop_2024_perennial_pieces, _crop_2024_reported_sales, _crop_2024_select,
                     _farm_level_sales, _harvest_block, _sale_block,
-                    assemble_crop_production, attach_sold_kg, p_condition_labels)
+                    assemble_crop_production, attach_sold_kg, p_condition_labels,
+                    with_sale_response)
 
 
 WAVE = '2024-25'
@@ -109,7 +110,10 @@ def build_crop_production():
     # Nothing about a rainy Farm-level record is a sale-ladder decision.
     # Country's historical diagnostics are left unchanged.
     plot_rows.attrs = {}
-    out = pd.concat([plot_rows, *(s[plot_rows.columns] for s in sales)], ignore_index=True)
+    # The Farm-level I sales are built beside the assembler, which marks its own rows
+    # with Sale_response (GH #2847): mark these the same way.
+    out = pd.concat([plot_rows, *(with_sale_response(s)[plot_rows.columns] for s in sales)],
+                    ignore_index=True)
     if len(plot_rows) != sum(map(len, harvest)):
         raise ValueError('Malawi 2024-25 crop_production changed the native record grain')
 

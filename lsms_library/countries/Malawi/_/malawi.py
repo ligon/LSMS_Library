@@ -3204,7 +3204,65 @@ def _serve_no_sales(harv, sale_pieces):
     harv = harv.copy()
     harv.loc[at, ['Quantity_sold', 'Value_sold']] = 0.
     harv.loc[at, 'Sale_gate'], harv.loc[at, 'Sale_coverage'] = 'no', 'blank'
+    # GH #2847: the other answers that record no amount are a sale of unknown size
+    # (a Yes) or no answer (a blank gate, alone or beside a No).  They change no
+    # value; ``with_sale_response`` shows them on the rows the ladder left empty.
+    amounts = n[['_sale_both', '_sale_quantity_only', '_sale_value_only', '_sale_unmatched']].gt(0).any(axis=1)
+    other = n.loc[~amounts & ~(silent & n['_sale_no'].gt(0)), key].assign(
+        _sale_key_response=np.where(n.loc[~amounts & ~(silent & n['_sale_no'].gt(0)), '_sale_yes'].gt(0),
+                                    'gate-yes-blank', 'blank'))
+    answer = harv[key].astype(types).merge(other.astype(types | {'_sale_key_response': 'string'}),
+                                          on=key, how='left', validate='m:1')['_sale_key_response']
+    # Transient column, consumed by ``with_sale_response``.
+    harv['_sale_key_response'] = pd.array(
+        answer.where(harv['Sale_gate'].isna().to_numpy()).to_numpy(dtype=object, na_value=None),
+        dtype='string')
     return harv
+
+
+def with_sale_response(frame):
+    """``frame`` with the cross-country ``Sale_response`` (GH #2847), from ``Sale_gate``,
+    ``Sale_coverage`` and the row's own amounts.  Nothing else moves.
+
+    ``Sale_gate`` and ``Sale_coverage`` stay: they describe the LINES behind a row and
+    the price rule reads them.  ``Sale_response`` is the one column every country
+    serves (``lsms_library.crop_sale_response``), and it is what marks a zero that
+    comes from a No:
+
+    - ``no`` with ``blank`` coverage (the zeros of :func:`_serve_no_sales`): ``gate-no``;
+    - ``no`` with an amount: ``contradicts-gate`` if positive, else ``reported``;
+    - ``yes``: a positive amount ``reported``; no amount ``gate-yes-blank``; recorded
+      zeros only ``contradicts-gate``;
+    - ``unknown`` or ``mixed``: an amount ``reported``, none ``blank``;
+    - no matched report: an amount on the row ``reported`` (a Farm-level sale); else
+      the household-crop-season answer that records no amount, from
+      :func:`_serve_no_sales`: a Yes ``gate-yes-blank``, an unanswered gate ``blank``;
+      else NA (no sale record, or the crop's sale is on another row).
+    """
+    from lsms_library import crop_sale_response as R
+    gate = frame['Sale_gate'].astype('string').to_numpy(dtype=object, na_value=None)
+    blank = frame['Sale_coverage'].astype('string').eq('blank').fillna(False).to_numpy(dtype=bool)
+    q = pd.to_numeric(frame['Quantity_sold'], errors='coerce').to_numpy(dtype='float64', na_value=np.nan)
+    v = pd.to_numeric(frame['Value_sold'], errors='coerce').to_numpy(dtype='float64', na_value=np.nan)
+    recorded = ~np.isnan(q) | ~np.isnan(v)
+    positive = (np.nan_to_num(q) > 0) | (np.nan_to_num(v) > 0)
+    yes, no = gate == 'yes', gate == 'no'
+    other = (gate == 'unknown') | (gate == 'mixed')
+    out = np.full(len(frame), None, dtype=object)
+    out[recorded] = R.REPORTED
+    out[other & ~recorded] = R.BLANK
+    out[other & blank] = R.BLANK
+    out[yes & (blank | ~recorded)] = R.GATE_YES_BLANK
+    out[yes & recorded & ~blank & ~positive] = R.CONTRADICTS_GATE
+    out[no & positive] = R.CONTRADICTS_GATE
+    out[no & blank & ~positive] = R.GATE_NO
+    frame = frame.copy()
+    if '_sale_key_response' in frame.columns:
+        key = frame.pop('_sale_key_response').astype('string').to_numpy(dtype=object, na_value=None)
+        use = np.array([o is None and k is not None for o, k in zip(out, key)], dtype=bool)
+        out[use] = key[use]
+    frame[R.COLUMN] = pd.array(out, dtype='string')
+    return frame
 
 
 def _production_obs_of_sale(sale):
@@ -3608,7 +3666,7 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
     harv = harv[harv['crop'].notna()]
 
     if farm is not None and len(farm):
-        harv = pd.concat([harv, farm[harv.columns]], ignore_index=True)
+        harv = pd.concat([harv, farm.reindex(columns=harv.columns)], ignore_index=True)
 
     harv['t'] = t
 
@@ -3638,6 +3696,7 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
     harv = attach_sold_kg(harv, sale_pieces).drop(columns='_crop_code')
 
     harv['Value_harvested_check'] = harvest_value_check(harv)
+    harv = with_sale_response(harv)
 
     out = harv.set_index(['t', 'i', 'plot_id', 'crop'])
     # Readable by a test without parsing a warning message.  It does NOT

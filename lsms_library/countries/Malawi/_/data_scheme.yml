@@ -512,6 +512,11 @@ Data Scheme:
     Sale_coverage:
       type: str
       optional: true
+    # The cross-country sale marker (GH #2847), from the two above and the row's
+    # own amounts: gate-no marks the zeros that come from a No.
+    Sale_response:
+      type: str
+      optional: true
     # The sale's own unit and shelled/unshelled answer (ag_i02b / ag_q02b, ag_i02c /
     # ag_q02c). The unit may differ from the harvest's under #1457.
     # Both are NA when there is no positive amount.

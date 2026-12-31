@@ -11,8 +11,9 @@ The instrument splits the module 2018-19 kept together:
                        rows on 5,068 keys.
 
 A SALE is a record with a positive s16dq05a or s16dq06: 1,140, of 5,068.  The
-other 3,928 records answer s16dq04 'Non' and hold no quantity, unit or value,
-so they serve nothing and no zero is written.
+other 3,928 records answer s16dq04 'Non' and hold no quantity, unit or value:
+each is 0 sold on every served row of its household's crop, with Sale_response =
+gate-no (GH #2847, ruling 2026-12-31; until then they served nothing).
 
 A sale goes on the household's single harvest row for the crop where there is
 exactly one (1,070; the Niger 2021-22 rule after GH #1360, and the key
@@ -60,7 +61,8 @@ from mali import (derive_hh_crop_harvest_total, derive_hh_crop_sale_attachment,
                   ehcvm_crop_sold_conditions, ehcvm_sold_kilograms,
                   ehcvm_crop_labels, ehcvm_dispositions, ehcvm_household_ids,
                   ehcvm_intercropped, ehcvm_is_sale, ehcvm_plot_ids, ehcvm_unit_labels,
-                  finish_ehcvm_crop_production, stamp_harvest_to_date,
+                  finish_ehcvm_crop_production, sale_gate, serve_sale_answers,
+                  stamp_harvest_to_date,
                   stamp_sold_kg_estimate, stamp_survey_kg_estimate)
 
 src = get_dataframe('../Data/s16c_me_mli2021.dta', convert_categoricals=True)
@@ -130,6 +132,17 @@ df = stamp_survey_kg_estimate(df)
 df = stamp_sold_kg_estimate(df)
 
 df = finish_ehcvm_crop_production(df, '2021-22')
+
+
+# GH #2847 (rulings D1, D2 of 2026-12-31; replaces the 2026-11-04 ruling).  s16d
+# answers per household and crop (16D.04, "2=Non -> 16D.12"): a 'Non' is 0 sold on
+# EVERY served row of that crop, Sale_response = gate-no, and no row is added.  A crop
+# with no s16d record keeps NA and no marker.
+df = serve_sale_answers(
+    df, pd.DataFrame({'i': ehcvm_household_ids(records, wave='2021-22').astype('string').values,
+                      'crop': ehcvm_crop_labels(records['s16dq01']).values}),
+    sale_gate(records['s16dq04']), quantity=records['s16dq05a'], value=records['s16dq06'],
+    on=['i', 'crop'])
 
 assert len(df) >= len(src), 'crop_production 2021-22 lost a source row'
 to_parquet(df, 'crop_production.parquet')

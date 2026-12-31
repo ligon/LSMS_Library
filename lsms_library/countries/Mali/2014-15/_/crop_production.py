@@ -30,7 +30,7 @@ The sold unit (GH #824).  3A.23 asks the quantity sold "en UML de la colonne
 suivante" -- its own unit, s3aq23b, on the same 11-label set as the harvest
 unit s3aq08b -- and 3B.13 likewise (s3bq13b).  Both are carried as
 ``Unit_sold`` (canonicalised through the u table in crop_production_finalize),
-NA wherever s3aq22 == 'Non', where the sale is filled with 0.
+NA wherever s3aq22 == 'Non', where the sale is 0 (Sale_response = gate-no, GH #2847).
 
 The tree rows (GH #1267).  Until 2026-10-23 they served Quantity = s3bq09,
 the NUMBER OF HARVEST MONTHS.  That was copied from the WB MLI_EACI1.do
@@ -60,7 +60,8 @@ from lsms_library.country import grain_reports
 from lsms_library.datetime_parse import wave_datetime_audit
 from eaci_crop_month import eaci_crop_month
 from mali import (eaci14_i as mali_i, crop_production_finalize, producing_trees,
-                  tree_crop_rows, stamp_tree_derivations, FARM_LEVEL)
+                  tree_crop_rows, stamp_tree_derivations, FARM_LEVEL,
+                  _crop_labels as crop_labels, sale_gate, serve_sale_answers)
 
 WAVE = '2014-15'
 
@@ -97,14 +98,8 @@ seasonal = pd.DataFrame({
     'intercropped': pd.NA,
     'perennial': False,
 })
-# s3aq22 == 'Non' -> household reports not having sold this crop: 0 sold.
-not_sold = s3a['s3aq22'].astype('string').str.strip().eq('Non')
-seasonal.loc[not_sold, ['Quantity_sold', 'Value_sold']] = 0
-# ...and a 0 filled in has no unit: Unit_sold stays NA there (the raw s3aq23b
-# is already NA on every one of those rows; stated, not assumed).
-seasonal.loc[not_sold, 'Unit_sold'] = pd.NA
-seasonal.loc[not_sold, 'KgFactor_sold'] = pd.NA
-
+# s3aq22 == 'Non' (3A.22, "2=Non -> 3A.29"): 0 sold, written after the collapse
+# by mali.serve_sale_answers (GH #2847), which also marks every row.
 # --- planting month + intercrop from cultivation roster (s1c) ---
 s1c = get_dataframe('../Data/EACICULTURE_p1.dta').copy()
 s1c['i'] = _hhid(s1c)
@@ -155,6 +150,17 @@ df = crop_production_finalize(df)
 # the harvest key on every tree row, the sale-window key beside it on a tree
 # row with a positive sale.
 df['Derivation'] = stamp_tree_derivations(df)
+
+# GH #2847 (rulings D1, D2 of 2026-12-31): a line answering s3aq22 'Non' with no
+# amount is 0 sold, Sale_response = gate-no; every other row says what the file
+# holds.  The gate is on the harvest line, so the key is the served field row.
+# Tree rows (3B) have no gate: their own amounts, reported or blank.
+df = serve_sale_answers(
+    df, pd.DataFrame({'i': s3a['i'], 'plot_id': _plot(s3a, 's3aq01', 's3aq02'),
+                      'crop': crop_labels(s3a['s3aq03b'])}),
+    sale_gate(s3a['s3aq22']), quantity=s3a['s3aq23a'], value=s3a['s3aq24'],
+    on=['i', 'plot_id', 'crop'],
+    where=~df['perennial'].fillna(False).to_numpy(dtype=bool), sentinels=True)
 
 assert len(df) > 0, "crop_production 2014-15 produced no rows"
 assert df.index.is_unique, "Non-unique (t, i, plot, crop, condition) in crop_production 2014-15"
