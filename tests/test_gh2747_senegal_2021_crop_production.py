@@ -31,6 +31,7 @@ import pytest
 import yaml
 
 import lsms_library as ll
+from tests._held_checks import private_held_check
 from lsms_library import _build_registry, local_tools, missing_codes, paths
 from lsms_library.diagnostics import is_this_feature_sane
 from lsms_library.ehcvm import (
@@ -605,6 +606,7 @@ def _total_oracle(c, d, unit_names):
 
 
 @pytest.fixture(scope="module")
+@private_held_check
 def senegal_bundle():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -638,6 +640,7 @@ def senegal_bundle():
 
 
 @pytest.mark.requires_s3
+@private_held_check
 def test_synthetic_ids_have_zero_overlap_with_real_sample(senegal_bundle):
     samp = senegal_bundle["sample"]
     real_i = set(samp.index.get_level_values("i").astype(str))
@@ -652,6 +655,7 @@ def test_synthetic_ids_have_zero_overlap_with_real_sample(senegal_bundle):
 
 
 @pytest.mark.requires_s3
+@private_held_check
 def test_two_wave_assembly_uniqueness_and_sample_alignment(senegal_bundle):
     cp = senegal_bundle["cp"]
     samp = senegal_bundle["sample"]
@@ -690,6 +694,7 @@ def test_two_wave_assembly_uniqueness_and_sample_alignment(senegal_bundle):
 
 
 @pytest.mark.requires_s3
+@private_held_check
 def test_recorded_harvest_condition_kg_and_window_by_plot(senegal_bundle):
     from lsms_library.transformations import harvest_kg
 
@@ -750,6 +755,7 @@ def test_recorded_harvest_condition_kg_and_window_by_plot(senegal_bundle):
 
 
 @pytest.mark.requires_s3
+@private_held_check
 def test_disposition_totals_and_refusals_at_their_exact_keys(senegal_bundle):
     b = senegal_bundle
     rows, totals = b["served"], b["totals"]
@@ -789,6 +795,7 @@ def test_disposition_totals_and_refusals_at_their_exact_keys(senegal_bundle):
 
 
 @pytest.mark.requires_s3
+@private_held_check
 def test_sales_placement_and_original_answers(senegal_bundle):
     b = senegal_bundle
     c, d, rows = b["c"], b["d"].copy(), b["served"]
@@ -832,6 +839,7 @@ def test_sales_placement_and_original_answers(senegal_bundle):
 
 
 @pytest.mark.requires_s3
+@private_held_check
 def test_provenance_and_feature_parity(senegal_bundle):
     b = senegal_bundle
     cp, feat, rows = b["cp"], b["feat"], b["served"]

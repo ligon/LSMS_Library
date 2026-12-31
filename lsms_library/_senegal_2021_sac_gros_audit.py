@@ -95,9 +95,10 @@ def _seed_rate_ceiling(code: int) -> float:
 def compute_farm_area_ha(s16a: pd.DataFrame) -> pd.Series:
     """Household total cultivated area in hectares from ``s16a``.
 
-    Matches ``Senegal/_/senegal.py:plot_features_for_wave``: GPS ``s16aq47``
-    where positive, else farmer estimate ``s16aq09a`` converted via ``s16aq09b``
-    (``1 = ha``, ``2 = m^2``).  Indexed by ``(grappe, menage)``.
+    The #2485 rate screen uses positive ``s16aq47``, else the farmer
+    estimate ``s16aq09a`` in hectares or square metres (``s16aq09b``).
+    The public plot table additionally checks the measurement flag,
+    parcel identity and plausible area. Indexed by ``(grappe, menage)``.
     """
     if s16a is None or s16a.empty:
         idx = pd.MultiIndex.from_arrays([[], []], names=['grappe', 'menage'])
@@ -118,9 +119,12 @@ def compute_farm_area_ha(s16a: pd.DataFrame) -> pd.Series:
 def compute_kg_purchase_medians(
     s16b: pd.DataFrame,
     *,
-    min_obs: int = MIN_PER_INPUT_PRICE_OBS,
+    min_obs: int | None = None,
 ) -> tuple[dict[int, float], dict[str, float]]:
     """Wave median FCFA/kg purchase prices over applied ``s16bq09b == 2`` rows."""
+    if min_obs is None:
+        # The build registry follows names read in the function body.
+        min_obs = MIN_PER_INPUT_PRICE_OBS
     applied = s16b[
         (s16b['s16bq02'] == 1)
         & (s16b['s16bq08'] == 1)

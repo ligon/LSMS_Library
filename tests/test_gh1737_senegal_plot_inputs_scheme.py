@@ -19,6 +19,7 @@ import pytest
 import yaml
 
 import lsms_library as ll
+from tests._held_checks import private_held_check
 from lsms_library import _build_registry, diagnostics
 from lsms_library.country import (
     _no_cache,
@@ -438,6 +439,7 @@ def _check_earlier_read(frame):
 
 
 @pytest.mark.requires_s3
+@private_held_check
 @_private
 def test_held_standalone_earlier_wave():
     # Run independently before a combined build. A no-cache build always
@@ -446,6 +448,7 @@ def test_held_standalone_earlier_wave():
 
 
 @pytest.fixture(scope='module')
+@private_held_check
 @_private
 def held_senegal_plot_inputs():
     country = ll.Country('Senegal')
@@ -457,6 +460,7 @@ def held_senegal_plot_inputs():
 
 
 @pytest.mark.requires_s3
+@private_held_check
 @_private
 def test_held_zero_undeclared_columns_and_synthetic_id_disjoint(held_senegal_plot_inputs):
     tables = held_senegal_plot_inputs
@@ -479,6 +483,7 @@ def test_held_zero_undeclared_columns_and_synthetic_id_disjoint(held_senegal_plo
 
 
 @pytest.mark.requires_s3
+@private_held_check
 @_private
 def test_held_country_vs_feature_dtype_and_value_parity(held_senegal_plot_inputs):
     country = held_senegal_plot_inputs['all']
@@ -502,6 +507,7 @@ def test_held_country_vs_feature_dtype_and_value_parity(held_senegal_plot_inputs
 
 
 @pytest.mark.requires_s3
+@private_held_check
 @_private
 def test_held_single_waves_no_null_read_warning_and_diagnostics_pass(held_senegal_plot_inputs):
     tables = held_senegal_plot_inputs

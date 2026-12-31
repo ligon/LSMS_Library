@@ -112,3 +112,9 @@ returns the selected evidence. Replaying its price comparison needs
 all eligible purchases in the wave. Use the #2810 guard for Python
 logging as well as exception protection. Retain the wave checks for
 NullReadWarning. #2804 and #2816 precede this combined review.
+
+The old minimum left both keys unchanged in the mutation control.
+With the body reference, both keys change, a five-purchase slot
+falls back under a raised minimum and an explicit override restores
+its own price. The focused selection passed 54 tests with 15
+source-gated skips.

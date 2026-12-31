@@ -27,6 +27,7 @@ import pandas as pd
 import pytest
 
 import lsms_library as ll
+from tests._held_checks import private_held_check
 from lsms_library import (
     _build_registry as br,
     _senegal_2021_sac_gros_audit as aud,
@@ -325,17 +326,42 @@ def test_incomplete_key_and_new_index_collision_are_refused(decisions):
         adapter.derive_sac_gros(clash.set_index(adapter.INDEX), raw, plots)
 
 
+def test_price_sample_minimum_affects_decisions_and_build_keys(monkeypatch):
+    # One invented slot is just large enough for its own price reference.
+    purchases = pd.DataFrame({
+        's16bq01': [1] * 5, 's16bq02': 1, 's16bq08': 1,
+        's16bq09b': 2, 's16bq09a': 2, 's16bq09c': 50,
+    })
+    country = ll.Country('Senegal')
+
+    def keys():
+        br.clear_caches()
+        return (country['2021-22']._input_hash('plot_inputs'),
+                country._table_cache_hash('plot_inputs', country.waves))
+
+    try:
+        original = keys()
+        assert all(original)
+        assert aud.compute_kg_purchase_medians(purchases)[0] == {1: 25.0}
+        with monkeypatch.context() as changed:
+            changed.setattr(aud, 'MIN_PER_INPUT_PRICE_OBS', 6)
+            revised = keys()
+            assert all(revised)
+            assert all(a != b for a, b in zip(original, revised))
+            assert aud.compute_kg_purchase_medians(purchases)[0] == {}
+            assert aud.compute_kg_purchase_medians(purchases, min_obs=5)[0] == {1: 25.0}
+        assert keys() == original
+    finally:
+        br.clear_caches()
+
+
 def _private(check):
-    """Withhold frame values, rewritten assertions and reader error messages."""
+    """Protect stream output in addition to logging and failure details."""
+    @private_held_check
     @wraps(check)
     def run(*args, **kwargs):
-        try:
-            with warnings.catch_warnings(), redirect_stdout(StringIO()), redirect_stderr(StringIO()):
-                warnings.simplefilter('ignore')
-                return check(*args, **kwargs)
-        except (Exception, pytest.fail.Exception):
-            pass
-        pytest.fail(f'{check.__name__} failed during a held comparison', pytrace=False)
+        with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
+            return check(*args, **kwargs)
     return run
 
 

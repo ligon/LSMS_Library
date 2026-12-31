@@ -2605,3 +2605,22 @@ above still describes the pre-ruling return.  The diagnostic calls that set
 of use units =before_2485_units=.  =current= now gives 300,673.39 kg of
 seed and 55,094.84 kg of nitrogen, scenario (ii-a).  The purchase flag has
 no effect on these totals.
+
+** Reproducing the #2485 classification
+
+The rate screen sums positive GPS readings from 16A and uses the farmer’s
+estimate in hectares or square metres where the reading is unavailable
+or nonpositive. The public plot table also checks the measurement flag
+and parcel identity and excludes areas outside (0, 1,000] hectares.
+The impact table uses the public area. The two denominators differ in
+this release. Substituting public areas in the rate comparison kept the
+same classification in the review.
+
+For a price comparison, start with the whole 2021–22 Section 16B.
+Use the decoded original purchases on applied inputs with purchase
+answer 1, purchase unit code 2 and positive quantity and payment.
+Take the median payment per recorded unit for each input with at least
+five qualifying purchases. Otherwise use the input group’s median.
+A =derivation_inputs= selection identifies the affected observations.
+Rebuilding the comparison prices requires the other purchases too.
+Exclude purchases previously corrected under #2214 from the new flags.
