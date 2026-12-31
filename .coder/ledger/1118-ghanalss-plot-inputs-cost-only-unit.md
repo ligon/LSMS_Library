@@ -15,8 +15,8 @@ This task is strictly diagnostic and read-only: it delivers an unimported
 diagnostic module (`lsms_library/_ghanalss_plot_inputs_unit_audit.py`),
 synthetic + held-data regression tests, and a policy comparison of Options A,
 B, and C for maintainer ruling. It edits zero existing `lsms_library/`
-framework or country files (`0` cache hashes moved) and preserves
-`tests/test_1119_ghanalss_plot_inputs.py:72` untouched.
+framework or country files, and leaves
+`tests/test_1119_ghanalss_plot_inputs.py:70` untouched.
 
 ## §2 Existing machinery
 
@@ -32,7 +32,7 @@ framework or country files (`0` cache hashes moved) and preserves
 | `audit_quantities`, `check_quantities` | `lsms_library/quantity_audit.py` | Site Q plausibility screen on `plot_inputs.Quantity` | reuse unchanged; verify invariance |
 | `crop_expenditures.supports` | `lsms_library/crop_expenditures.py` | checks country rule file (`False` for `GhanaLSS`) | reuse unchanged |
 | `get_dataframe`, `df_from_orgfile`, `format_id` | `lsms_library/local_tools.py` | sanctioned IO (`STANDING.md` §2/§4) | reuse |
-| `Wave._input_hash`, `Country._table_cache_hash`, `_build_registry._BUILD_TRANSFORMS` | `lsms_library/country.py`, `lsms_library/_build_registry.py` | cache invalidation and closure fingerprinting | reuse; prove `0` hashes moved |
+| `Wave._input_hash`, `Country._table_cache_hash`, `_build_registry._BUILD_TRANSFORMS` | `lsms_library/country.py`, `lsms_library/_build_registry.py` | cache invalidation and closure fingerprinting | reuse; test that no build closure reaches the module |
 
 ## §3 Definitions & conventions in force
 
@@ -63,7 +63,7 @@ framework or country files (`0` cache hashes moved) and preserves
     contrasted with epistemic `u='Unknown'` (GH #842).
   - `lines 5940–5942` (GH #1008 / #1041 food note): `#1041` rule writes
     `U_UNKNOWN` only for a blank code, never laundering decode failures.
-  - `tests/test_1119_ghanalss_plot_inputs.py:72`: explicitly pins
+  - `tests/test_1119_ghanalss_plot_inputs.py:70`: explicitly pins
     `assert expenses[["Quantity", "u"]].isna().all(axis=None)` on the Q43–44
     `Y09D3B.DAT` household-expense rows.
 - Sibling `#1118` ledgers (`.coder/ledger/1118-{ethiopia,malawi,mali,nigeria,tanzania}-*.md`):
@@ -72,8 +72,8 @@ framework or country files (`0` cache hashes moved) and preserves
   Malawi via `#1251`/`map_index` because Malawi keys `u` in the index).
   `GhanaLSS` is structurally distinct because `u` is a column, `99.91%` of its
   null `u` rows (`8,755 / 8,763`) are spend-only questions where no quantity
-  or unit was ever asked, `0` rows have blank or unmapped unit codes in the
-  three quantity+unit blocks, and `8` rows (`0.09%`) are 1988-89 mixed-unit
+  or unit was ever asked, `0` rows with a decoded crop have a blank or unmapped
+  unit code in the three quantity+unit blocks, and `8` rows (`0.09%`) are 1988-89 mixed-unit
   duplicate collapses.
 
 ## §4 Empirical findings & invariants
@@ -96,11 +96,12 @@ Measured on held `GhanaLSS` L1 sources (`Y09D1A..Y09D3B.DAT`, `1987-88` and
        expense` `96`, `Fuel and electricity` `21`, `Maintenance and repair`
        `7`, `Irrigation` `6`).
   2. **Category 2 (`unmapped_or_blank_unit_code`) = `0` rows** (`0` in
-     `1987-88`, `0` in `1988-89`): every single row in `Y09D1B` (`Fertilizer`:
-     `529` + `562`), `Y09D1C` (`Manure`: `178` + `265`), and `Y09D2A`
-     (`Pesticide or Herbicide`: `492` + `513` pre-collapse) carries a valid
-     mapped integer `agric_unit` code (`1..22`). The defensive numeric-string
-     mask at `plot_inputs.py:113` fires on `0` rows.
+     `1987-88`, `0` in `1988-89`): among rows with a decoded crop in `Y09D1B`
+     (`Fertilizer`: `529` + `562`), `Y09D1C` (`Manure`: `178` + `265`), and
+     `Y09D2A` (`Pesticide or Herbicide`: `492` + `513` pre-collapse), every unit
+     decodes through `agric_unit`. Over ALL raw rows of the three files, before
+     formatting, `0` codes are blank, fractional, non-numeric or absent from the
+     table. The defensive mask at `plot_inputs.py:113` fires on `0` rows.
   3. **Category 3 (`mixed_unit_duplicate_collapse`) = `8` rows** (`0` in
      `1987-88`, `8` in `1988-89`, all `Pesticide or Herbicide` in `Y09D2A`):
      two lines for the same `(t, i, plot_id, input, j)` with disagreeing
@@ -110,6 +111,14 @@ Measured on held `GhanaLSS` L1 sources (`Y09D1A..Y09D3B.DAT`, `1987-88` and
   - **Present non-null `u`:** `2,519` rows (`1,199` + `1,320`), including
     `16` rows carrying `agric_unit` code `22 = 'All'` (`10` in `1987-88`, `6`
     in `1988-89`), a recorded non-container whole-lot code.
+- **The served rows are the raw ones, key by key.** The raw rows, collapsed as
+  the script does and passed through `id_walk`, match `Country` and `Feature` on
+  all `11,282` keys with `0` differences in `u` (after `Kilogram -> Kg` and
+  Feature's null -> `Unknown`), `Quantity` and `Cost`. No duplicate group joins a
+  labelled line to an unlabelled one, a case the script's `first()` would hide.
+- **Lineage is needed.** From the served frame alone a blank code and a
+  mixed-unit collapse look the same, so the classifier returns
+  `cause_indeterminate` without it and Option A refuses.
 - **3-layer `u` divergence (`Wave` vs `Country` vs `Feature`):**
   - `Wave` parquet (`1987-88`, `1988-89`): `u` is a column (`StringDtype`);
     carries `8,763` `<NA>`, `0` `'Unknown'`, and `316` `'Kilogram'` (`152` + `164`).
@@ -121,8 +130,11 @@ Measured on held `GhanaLSS` L1 sources (`Y09D1A..Y09D3B.DAT`, `1987-88` and
     promotes column `u` into the index and fills all `8,763` `<NA>` with
     `'Unknown'` (`canonical_alignment['promoted']['GhanaLSS']['u'] == 8763`),
     serving `0` `<NA>`, `8,763` `'Unknown'`, and `316` `'Kg'`.
-- **Downstream consumer invariance across Baseline, Option A, Option B, and
-  Feature:**
+- **Downstream consumers across Baseline, Option A, Option B, and Feature**
+  (`.equals` on frames plus the partial-plot tallies; other `attrs` are not
+  compared. `seed_kg` and the default `nitrogen_kg` serve `0` rows here, so
+  their equality is no evidence that an option preserves a served value; the
+  explicit-content `nitrogen_kg` compares `103` rows):
   - `seed_kg`: identical (`0` rows served; `4,371` seed lines across `2,403`
     `(t, i, plot_id)` farm-level plots omitted under `missing_quantity`,
     `0` under `missing_unit`, because `Quantity` is `NaN` on every `Seed` row).
@@ -134,9 +146,8 @@ Measured on held `GhanaLSS` L1 sources (`Y09D1A..Y09D3B.DAT`, `1987-88` and
   - Site Q `quantity_audit.audit_quantities(..., column='Quantity')`:
     identical (`0` reports under all options).
   - `crop_expenditures.supports('GhanaLSS')`: `False` (no country rules file).
-- **Cache-hash blast radius:**
-  - Diagnostic audit module (current deliverable): `0` wave hashes, `0`
-    country hashes, `0` `_BUILD_TRANSFORMS` closure coupling.
+- **Cache-hash blast radius** (a probe made when this was drafted, not a test):
+  - Diagnostic audit module: no build path imports it (tested).
   - Producer-script edit (`1987-88/_/plot_inputs.py` + `1988-89/_/plot_inputs.py`):
     moves `22/22` wave hashes in `1987-88`, `22/22` in `1988-89`, `0/22` in
     each of the five later waves (`44/154` total), `22/22` `GhanaLSS` country
@@ -154,7 +165,7 @@ Measured on held `GhanaLSS` L1 sources (`Y09D1A..Y09D3B.DAT`, `1987-88` and
 | missing-unit sentinel | reuse `transformations.U_UNKNOWN` | canonical `#1041` spelling |
 | Feature promotion simulation | reuse `feature._align_to_canonical_levels` + `country._canonical_index_levels` | exact production assembly logic |
 | downstream checks | reuse `transformations.seed_kg`, `transformations.nitrogen_kg`, `quantity_audit.audit_quantities`, `crop_expenditures.supports` | exact consumer contract |
-| diagnostic module | new unimported `lsms_library/_ghanalss_plot_inputs_unit_audit.py` | read-only pre-ruling audit with zero hash movement |
+| diagnostic module | new unimported `lsms_library/_ghanalss_plot_inputs_unit_audit.py` | read-only pre-ruling audit |
 
 ## §6 Open questions for maintainer ruling
 
@@ -163,7 +174,7 @@ Measured on held `GhanaLSS` L1 sources (`Y09D1A..Y09D3B.DAT`, `1987-88` and
    `1988-89` `Pesticide or Herbicide`):**
    - **Option A** keeps `u = <NA>` on Category 1 (preserving the structural
      distinction between "unit never asked on a spend-only block" and "unit
-     missing on a quantity block", and keeping `test_1119_ghanalss_plot_inputs.py:72`
+     missing on a quantity block", and keeping `test_1119_ghanalss_plot_inputs.py:70`
      intact), while serving `u = 'Unknown'` on Category 2 (`0` observed rows,
      defensive) and deciding Category 3 (`8` rows: either `'Unknown'` or `<NA>`).
      Note that under Option A, `Country` and `Feature` still diverge on `8,755`
@@ -172,7 +183,7 @@ Measured on held `GhanaLSS` L1 sources (`Y09D1A..Y09D3B.DAT`, `1987-88` and
    - **Option B** writes `u = 'Unknown'` uniformly across all `8,763` null-`u`
      rows in both wave scripts (aligning `Wave`, `Country`, and `Feature` with
      `promoted['GhanaLSS']['u'] == 0` and matching Ethiopia/Mali/Nigeria/Tanzania
-     `#1118`), requiring a targeted update to `test_1119_ghanalss_plot_inputs.py:72`
+     `#1118`), requiring a targeted update to `test_1119_ghanalss_plot_inputs.py:70`
      (and accepting that `u = 'Unknown'` covers spend-only rows).
    - **Option C** chooses the enforcement layer: read-time `_finalize_result`
      (`0` hashes moved, wave parquets keep `<NA>`) vs producer-script update
