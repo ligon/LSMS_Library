@@ -99,6 +99,7 @@ def _later_frames():
             "grappe": [42, 7, 42], "menage": [9, 2, 1],
             "s00q01": ["littoral", " Autre inventé ", "littoral"],
             "s00q04": ["Urbain", "Rural", "Urbain"],
+            "PanelHH": ["Panel", "Non panel", "Non panel"],
         }),
         "ehcvm_ponderations_ben2021.dta": pd.DataFrame({
             "grappe": [42, 7, 42], "menage": [9, 2, 1], "poids": [17.25, 4.5, 17.25],
@@ -315,7 +316,7 @@ def test_2021_22_extraction_and_hook_conserve_every_other_field(wiring, monkeypa
                                        ("E2_42001", LATER): "littoral Urbain"}
     out = module.sample(new)
     assert_frame_equal(out.drop(columns=["Derivation", "panel_weight"]),
-                       new.drop(columns="panel_weight"))
+                       new.drop(columns=["panel_weight", "PanelHH"]))
     assert out["Derivation"].eq(KEY).all()
     # GH #1705, ruling 2026-11-13 "NA for unlinked": the hook also keeps panel_weight
     # only on the ids the committed crosswalk links (E2_42009 is one; the other two are not).

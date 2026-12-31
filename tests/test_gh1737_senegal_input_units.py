@@ -1,4 +1,6 @@
 """Senegal 16B acquisition labels on invented rows, including a reviewed line."""
+from hashlib import sha256
+from importlib import import_module
 import runpy
 import sys
 
@@ -60,6 +62,11 @@ def _build(monkeypatch, raw):
         for name in ('senegal', 's16b_2021'):
             mp.delitem(sys.modules, name, raising=False)
         try:
+            # No positive Sac Gros use or sack-priced purchase in this
+            # invented file. Keep the release membership check live.
+            mp.syspath_prepend(str(script.parents[2] / '_'))
+            mp.setattr(import_module('s16b_2021'), '_DECISION_DIGEST',
+                       sha256(bytes(len(raw))).hexdigest())
             runpy.run_path(str(script), run_name='__main__')
         finally:
             for name in ('senegal', 's16b_2021'):

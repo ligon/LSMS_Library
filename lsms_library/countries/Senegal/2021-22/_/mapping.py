@@ -256,18 +256,8 @@ def Relationship(value):
     GH #813.  The former guard was ``if value:``, and a float ``nan`` is
     TRUTHY -- so every unanswered ``s01q02`` went through
     ``str(nan).title()`` and was served as the literal string ``'Nan'``.
-    That is 15,201 of this wave's 78,732 person-rows (and 3 in 2018-19):
-    Survey Solutions pre-populates the roster grid from the 2018-19
-    enumeration (``s01qpreload_*``, populated in 15,200 of the 15,201) and
-    the interviewer left every live Section-1 column blank -- ``s01q01``,
-    ``s01q03a``, ``s01q04a``, ``s01q00`` and ``s01q12`` are ALL null on
-    exactly those rows.  They are CAPI ghost rows, which is why
-    ``household_roster`` below drops rows whose Sex, Age and Relationship
-    are all null -- a filter that could never fire while this function
-    guaranteed a non-null string.
-
-    A missing answer is ``pd.NA``.  Non-null values are title-cased exactly
-    as before, and ``pd.isna`` leaves nothing else changed.
+    A leaver can have a relationship answer. Use s01q00aa to determine
+    departure (GH #1565).
     '''
     if pd.isna(value):
         return pd.NA
@@ -442,9 +432,20 @@ def shocks(df):
 
 
 def household_roster(df):
-    '''
-    Formatting dataframe to calculate ages
-    '''
+    '''Calculate ages and flag explicit s01q00aa departures (GH #1565).'''
+    df = df.copy()
+    still = df.pop('StillMember').astype('string').str.strip().str.lower().fillna('')
+    if not still.isin(['oui', 'non', '']).all():
+        raise ValueError('Senegal 2021-22 s01q00aa: unknown membership answer')
+    gone = still.eq('non').astype('boolean')
+    reason = df['DepartureReason'].astype('string').str.strip().replace('', pd.NA)
+    if (reason.notna() & ~gone).any():
+        raise ValueError('Senegal 2021-22 s01q00b: reason without a departure')
+    # Even a coded refusal counts as present under #1983.
+    answered = df['MonthsSpent'].notna() | df.get('ResidenceMissingCode', False)
+    if (gone & answered).any():
+        raise ValueError('Senegal 2021-22 s01q12: residence answer on a leaver')
+    df['Departed'], df['DepartureReason'] = gone, reason
 
     # The previous -1 pre-strip and negative-result post-null in this
     # function were subsumed by the 2026-04-25 age_handler hardening
@@ -458,16 +459,9 @@ def household_roster(df):
         )
 
     df["Age"] = df.apply(_age_from_row, axis=1)
-    df = df.drop('interview_date', axis='columns')
-
-    # Drop CAPI preload ghost rows: Survey Solutions pre-populates a fixed
-    # roster grid from a prior enumeration round (s01qpreload_* columns).
-    # Rows where the interviewer did not fill in Section-1 live columns
-    # (s01q01-s01q04a) remain as blank entries.  Drop any row where all
-    # three of Sex, Age, and Relationship are null.
-    df = df.dropna(subset=['Sex', 'Age', 'Relationship'], how='all')
-
-    return df
+    # Keep #813's blank-row screen except where s01 explicitly records a departure.
+    live = df[['Sex', 'Age', 'Relationship']].notna().any(axis=1)
+    return df.loc[gone | live].drop(columns='interview_date')
 
 
 # GH #2343 (ruling @ligon 2026-12-23): an organic-fertilizer total of 98 in a household
@@ -494,3 +488,286 @@ def inputs_unknown_manure_total(wave='2021-22'):
                              input_map=maps['harmonize_input'],
                              seed_crop_map=maps['harmonize_seed_crop'], unit_map=maps['u'])
     return unknown_manure_total_inputs(frame.reset_index(), s16a, wave)
+
+
+# --- crop_production 2021-22 (GH #2747) ------------------------------------
+
+KEY_HH_CROP_SALE = 'Senegal::crop_production::hh-crop-sale-single-row'
+KEY_HARVEST_TO_DATE = 'Senegal::crop_production::harvest-to-date'
+KEY_HARVEST_DISPOSITIONS = 'Senegal::crop_production::harvest-from-dispositions'
+KEY_SURVEY_KG = 'Senegal::crop_production::survey-kg-estimate'
+KEY_SOLD_KG = 'Senegal::crop_production::sold-kg-estimate'
+
+
+def strip_code_prefix(value):
+    '''Strip the leading numeric code prefix (e.g. "1. Kg" -> "Kg") from an
+    EHCVM-2 Stata value label; NA stays NA.'''
+    import re
+    if pd.isna(value):
+        return pd.NA
+    return re.sub(r'^\d+\s*\.\s*', '', str(value).strip())
+
+
+def household_ids(frame):
+    '''The pre-walk `i` of each row of a (grappe, menage) file, matching sample().i.'''
+    return frame[['grappe', 'menage']].apply(i, axis=1)
+
+
+def plot_ids(frame, field, parcel):
+    '''`{field}_{parcel}`: the spelling of plot_features' plot_id.'''
+    return (frame[field].apply(tools.format_id).astype('string') + '_'
+            + frame[parcel].apply(tools.format_id).astype('string'))
+
+
+def _food_table():
+    from pathlib import Path
+    from lsms_library.paths import countries_root
+    root = Path(countries_root()) / 'Senegal'
+    return tools.get_categorical_mapping(
+        tablename='harmonize_food', idxvars='Original Label',
+        dirs=[f'{root / "2021-22" / "_"}/', f'{root / "_"}/'],
+        **{'Preferred Label': 'Preferred Label'})
+
+
+def crop_labels(codes):
+    '''The served crop of each crop code, read BY CODE off s16cq04's value labels.
+
+    s16dq01 carries no value labels for codes 53-60 (Agrume, Manguier, Anacarde,
+    Ananas, Banane douce, goyavier, Noix de coco), four of which occur in s16d.
+    s16cq04 labels every code used in either file, with a leading "<N>. " prefix.
+    Stripping the prefix aligns every shared crop with 2018-19 and plot_inputs;
+    unmapped labels pass through unchanged, matching 2018-19 and Benin 2021-22.
+    '''
+    from pathlib import Path
+    from lsms_library.paths import countries_root
+    names = tools.get_dataframe(
+        str(Path(countries_root()) / 'Senegal' / '2021-22' / 'Data'
+            / 's16c_me_sen2021.dta'),
+        categories_only=True)['s16cq04']
+    table = _food_table()
+    served = {}
+    for code, label in names.items():
+        clean = strip_code_prefix(label)
+        served[int(code)] = table.get(clean, clean)
+    codes = pd.to_numeric(codes, errors='coerce').astype('Int64')
+    unknown = sorted(set(codes.dropna().astype(int)) - set(served))
+    if unknown:
+        raise ValueError(f'Senegal 2021-22 crop codes with no s16cq04 label: {unknown}')
+    return codes.map(served).astype('string')
+
+
+def unit_labels(series):
+    '''Strip EHCVM-2 numeric prefixes and map through the merged `u` table; NA stays NA.'''
+    from lsms_library.ehcvm import served_unit_labels
+    raw = series.astype('string').map(strip_code_prefix)
+    known = raw.dropna().unique()
+    served = dict(zip(known, served_unit_labels('Senegal', known)))
+    return raw.map(served).astype('string')
+
+
+# The release bindings below are specific to Senegal EHCVM-2 (ledger #2747 §§2–5).
+_CROP_PAIR = ['i', 'crop']
+_PLOT_FIELDS = ['s16cq02', 's16cq03', 's16cq04', 's16cq11', 's16cq12',
+                's16cq16a', 's16cq16b', 's16cq16c', 's16cq16d']
+_SALE_FIELDS = ['s16dq01', 's16dq04', 's16dq05a', 's16dq05b', 's16dq05c', 's16dq06']
+
+
+def derive_crop_kg_estimate(kilograms, quantity):
+    '''The estimated total in 16C.16c or 16D.05c, after missing-code decoding.
+
+    A zero beside a positive native amount is no answer (#1436). A reported
+    weight on its own survives, including a zero with no native quantity.
+    '''
+    kg = pd.to_numeric(kilograms, errors='raise').astype('float64')
+    amount = pd.to_numeric(quantity, errors='raise')
+    return kg.mask(kg.eq(0) & amount.gt(0).fillna(False))
+
+
+def _crop_source(wave, path, crop):
+    '''Pair the stored numeric answers with this file's own value labels.
+
+    The ordinary label read also files the build's missing-code audit.
+    Numeric answers stay available to derivation_inputs, including codes.
+    Crop joins use 16C's numeric identifiers until the final display step.
+    '''
+    if wave != '2021-22':
+        raise ValueError(f'Senegal crop_production covers 2021-22 only, not {wave!r}')
+    from lsms_library import missing_codes
+    raw = tools.get_dataframe(path, convert_categoricals=False, missing_codes=False)
+    labels = tools.get_dataframe(path, convert_categoricals=True)
+    if not raw.index.equals(labels.index):
+        raise ValueError('Senegal crop_production: misaligned label and code reads')
+    raw = raw.loc[raw[crop].notna()].copy()
+    raw['i'] = household_ids(raw).astype('string')
+    raw['crop'] = raw[crop].astype('Int64')
+    decoded, mask, _ = missing_codes.decode(raw, *missing_codes.locate(path))
+    return raw, decoded, labels.loc[raw.index], mask
+
+
+def crop_harvest_lines(wave, source=None):
+    '''16C plot inputs and native harvest answers before attaching 16D.'''
+    from lsms_library.paths import countries_root
+    if source is None:
+        source = countries_root() / 'Senegal' / wave / 'Data' / 's16c_me_sen2021.dta'
+    raw, decoded, labels, _ = _crop_source(wave, source, 's16cq04')
+    if raw[['s16cq02', 's16cq03']].isna().any(axis=None):
+        raise ValueError('Senegal crop_production: a crop line lacks a plot')
+    out = raw[_CROP_PAIR + _PLOT_FIELDS].copy()
+    out['plot_id'] = plot_ids(raw, 's16cq02', 's16cq03')
+    out['u'] = unit_labels(labels['s16cq16b'])
+    out['Quantity'] = decoded['s16cq16a']
+    out['Quantity_kg'] = derive_crop_kg_estimate(decoded['s16cq16c'], decoded['s16cq16a'])
+    out['finished'] = labels['s16cq11'].map(strip_code_prefix).astype('string')
+    if not out['finished'].equals(
+            raw['s16cq11'].map({1: 'Oui', 2: 'Non', 3: 'Récolte nulle'}).astype('string')):
+        raise ValueError('Senegal crop_production: unexpected 16C.11 harvest status')
+    inter = labels['s16cq07'].astype('string').map(strip_code_prefix)
+    out['intercropped'] = inter.map({'Association de cultures': True, 'Pure': False}).astype('boolean')
+    if not out['intercropped'].isna().equals(raw['s16cq07'].isna()):
+        raise ValueError('Senegal crop_production: unexpected 16C.07 association')
+    return out
+
+
+def crop_disposition_records(wave, source=None):
+    '''Stored and decoded 16D answers. Both views have the same source index.
+
+    Select rows on decoded values even inside missing_codes.native() (#2336).
+    In 16D unit 19 is Autre. In 16C it is Charette and Autre is 21.
+    '''
+    from lsms_library.ehcvm import CODED_OPERAND, DISPOSITIONS
+    from lsms_library.paths import countries_root
+    if source is None:
+        source = countries_root() / 'Senegal' / wave / 'Data' / 's16d_me_sen2021.dta'
+    raw, out, labels, mask = _crop_source(wave, source, 's16dq01')
+    if out is raw:  # No code matched. Keep numeric units for duplicate checks and inputs.
+        out = raw.copy()
+    out[CODED_OPERAND] = False
+    if mask is not None:
+        operands = [v + 'a' for v in DISPOSITIONS if v + 'a' in mask]
+        out[CODED_OPERAND] = mask[operands].any(axis=1)
+    for field in DISPOSITIONS:
+        unit = field + 'b'
+        out[unit] = unit_labels(labels[unit])
+        other = out[unit].eq('Autre (à préciser)').fillna(False)
+        if (other != raw[unit].eq(19)).any():
+            raise ValueError(f'Senegal crop_production: unexpected {unit} unit dictionary')
+    return raw, out
+
+
+def crop_sales(raw, records):
+    '''Filter sales before checking duplicates, comparing all stored fields.'''
+    from lsms_library.ehcvm import hh_crop_records, is_crop_sale
+    sale = is_crop_sale(records['s16dq05a'], records['s16dq06'])
+    kept = hh_crop_records(raw.loc[sale]).index
+    sold = records.loc[kept]
+    return sold[_CROP_PAIR].assign(
+        Quantity_sold=sold['s16dq05a'], Unit_sold=sold['s16dq05b'],
+        Value_sold=sold['s16dq06'],
+        Quantity_sold_kg=derive_crop_kg_estimate(sold['s16dq05c'], sold['s16dq05a']))
+
+
+def _same_other_unit(records):
+    '''Several positive 'other' quantities need one explicit common unit.
+
+    Keep a lone positive amount in its own other unit. Do not publish any
+    write-in. Unspecified or incompatible units cannot justify addition.
+    '''
+    from lsms_library.ehcvm import DISPOSITIONS
+    positive = pd.DataFrame({
+        v: records[v + 'a'].gt(0) & records[v + 'b'].eq('Autre (à préciser)')
+        for v in DISPOSITIONS
+    }).fillna(False)
+    count = positive.sum(axis=1)
+    names = pd.DataFrame({
+        v: records[v + 'b_autre'].astype('string').str.strip().str.casefold()
+        .str.replace(r'\s+', ' ', regex=True).replace('', pd.NA).where(positive[v])
+        for v in DISPOSITIONS
+    })
+    return count.le(1) | (names.count(axis=1).eq(count) & names.nunique(axis=1).eq(1))
+
+
+def harvest_dispositions(lines, raw, records):
+    '''16D candidates for ehcvm.harvest_totals, one per eligible pair.
+
+    Count any reported plot kg as a recorded harvest (#2747, ledger §6).
+    Two duplicate non-sale pairs already have native harvests. Exclude
+    ineligible pairs first, then reject conflicts before checking units.
+    '''
+    from lsms_library.ehcvm import hh_crop_records
+    admissible = (lines['finished'].eq('Oui').fillna(False)
+                  & lines['Quantity'].isna() & lines['Quantity_kg'].isna())
+    ok = admissible.groupby([lines['i'], lines['crop']]).all()
+    eligible = pd.MultiIndex.from_frame(raw[_CROP_PAIR]).isin(ok.index[ok])
+    keep = hh_crop_records(raw.loc[eligible]).index
+    candidates = records.loc[keep]
+    return candidates.loc[_same_other_unit(candidates)]
+
+
+def _crop_inputs(frame, wave):
+    '''Replace crop codes with served labels, leaving household rekeying to Country.'''
+    return (frame.assign(t=wave, crop=crop_labels(frame['crop']))
+            .set_index(['t', 'i'] + (['plot_id'] if 'plot_id' in frame else []) + ['crop']))
+
+
+def inputs_hh_crop_sale(wave='2021-22'):
+    '''The original sale and plot identifiers behind a single-line attachment.'''
+    lines = crop_harvest_lines(wave)
+    raw, records = crop_disposition_records(wave)
+    sold = crop_sales(raw, records)
+    single = lines.loc[~lines.duplicated(_CROP_PAIR, keep=False)]
+    out = raw.loc[sold.index, _CROP_PAIR + _SALE_FIELDS].merge(
+        single[_CROP_PAIR + ['s16cq02', 's16cq03', 's16cq04']],
+        on=_CROP_PAIR, how='inner', validate='one_to_one')
+    return _crop_inputs(out, wave)
+
+
+def inputs_sold_kg_estimate(wave='2021-22'):
+    '''Original 16D answers for each sale with a served kilogram total.'''
+    raw, records = crop_disposition_records(wave)
+    sold = crop_sales(raw, records).dropna(subset=['Quantity_sold_kg'])
+    return _crop_inputs(raw.loc[sold.index, _CROP_PAIR + _SALE_FIELDS], wave)
+
+
+def inputs_harvest_to_date(wave='2021-22'):
+    '''The unfinished plot lines that report a native amount or kg alone.'''
+    lines = crop_harvest_lines(wave)
+    keep = lines['finished'].eq('Non') & lines[['Quantity', 'Quantity_kg']].notna().any(axis=1)
+    return _crop_inputs(lines.loc[keep, _CROP_PAIR + ['plot_id'] + _PLOT_FIELDS], wave)
+
+
+def inputs_survey_kg_estimate(wave='2021-22'):
+    '''Original 16C answers for each plot with a served kilogram total.'''
+    lines = crop_harvest_lines(wave).dropna(subset=['Quantity_kg'])
+    return _crop_inputs(lines[_CROP_PAIR + ['plot_id'] + _PLOT_FIELDS], wave)
+
+
+def _disposition_inputs(wave, *, refused):
+    '''One original 16D record per total, with 16C answers in plot order.
+
+    For a multi-plot crop each 16C field is a tuple. Keeping the plot
+    evidence together avoids repeating a household's disposition amounts.
+    '''
+    from lsms_library.ehcvm import CODED_OPERAND, DISPOSITIONS, harvest_totals
+    lines = crop_harvest_lines(wave)
+    raw, records = crop_disposition_records(wave)
+    candidates = harvest_dispositions(lines, raw, records)
+    pairs = harvest_totals(lines, candidates).index
+    if refused:
+        otherwise = harvest_totals(lines, candidates.drop(columns=CODED_OPERAND)).index
+        pairs = otherwise.difference(pairs)
+    fields = ['s16dq01'] + [v + suffix for v in DISPOSITIONS for suffix in ('a', 'b')]
+    chosen = pd.MultiIndex.from_frame(candidates[_CROP_PAIR]).isin(pairs)
+    disp = raw.loc[candidates.index[chosen], _CROP_PAIR + fields]
+    plots = lines.loc[pd.MultiIndex.from_frame(lines[_CROP_PAIR]).isin(pairs)]
+    evidence = plots.sort_values('plot_id').groupby(_CROP_PAIR)[_PLOT_FIELDS].agg(tuple)
+    return _crop_inputs(disp.join(evidence, on=_CROP_PAIR, validate='one_to_one'), wave)
+
+
+def inputs_harvest_from_dispositions(wave='2021-22'):
+    '''The 16D answers and corresponding plot fields behind each harvest total.'''
+    return _disposition_inputs(wave, refused=False)
+
+
+def inputs_harvest_from_dispositions_refused(wave='2021-22'):
+    '''Stored answers where an amount code prevents an otherwise eligible sum.'''
+    return _disposition_inputs(wave, refused=True)
