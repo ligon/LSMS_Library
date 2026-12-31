@@ -279,8 +279,10 @@ class TestOfflineCorpusRosterSchemaInventory:
         assert summary["declared_waves"] == 118
         assert summary["undeclared_waves"] == 27
         assert summary["departed_waves"] == (
+            ("Benin", "2021-22"),
             ("Burkina_Faso", "2021-22"),
             ("Guinea-Bissau", "2021-22"),
+            ("Senegal", "2021-22"),
         )
         assert summary["months_spent_waves"] == 34
         assert summary["months_away_waves"] == 40
