@@ -1,34 +1,22 @@
-"""Forensic audit for EthiopiaRHS 1994a Horse Beans, held archive & harvest period (GH #1882).
+"""Audit of EthiopiaRHS 1994a crop totals and Horse Beans (GH #1882).
 
-Standalone diagnostic module covering the GH #1882 empirical residual on
-``EthiopiaRHS`` wave ``1994a`` (Round 1):
+:func:`run_full_audit` reads the held files and reports:
 
-1. Full ``.dvc`` and admitted-L1-cache inventory across ``EthiopiaRHS``
-   (``1989``--``2009`` plus country-root ``_dataverse_archive.dvc``).
-2. Household-key linkage audit across ``demo123.dta`` (``1,480`` HH),
-   ``area_output_94.tab`` (``1,477`` HH), ``land1all.tab`` (``1,477`` HH),
-   and ``food1.dta`` (``1,473`` HH).
-3. Cell-by-cell reconciliation of ``area_output_94.tab`` (``*ha94``, ``*prd94``,
-   ``*yld94``, ``_merge``) against ``land1all.tab`` crop slots 1--4
-   (``q21_8a..h``), slots 5--6 (``q21_8i..l``), and both-season Belg overflow
-   slots (``q21_8m..u``), plus the seasonal test contrasting Meher
-   (``q21_2 in {1, 3}``) vs Belg-only (``q21_2 == 2``) planters.
-4. Round-1 crop dictionary and Horse Beans / pulses cultivation audit across
-   ``land1all.tab``, ``food1.dta``, ``price1234_rev.tab``, and the held SPSS
-   recode scripts (``Codepridp1item1234.SPS``, ``Codepridc1item1234.SPS``,
-   ``Codeunit1.SPS``, ``Codeunit1unit1234.SPS``).
-5. Pure-DataFrame raw-harvest (``r1p2s4t5.tab``-shaped) reconciliation and
-   unit-conversion helpers ready for both offline unit tests and live runs
-   whenever ``_dataverse_archive.dvc`` is projected into L1.
+1. the ``.dvc`` sidecars under ``EthiopiaRHS`` and which blobs are in the local cache;
+2. household keys shared by ``demo123.dta``, ``area_output_94.tab``, ``land1all.tab``
+   and ``food1.dta``;
+3. ``area_output_94.tab`` ``*ha94`` against ``land1all.tab`` crop slots 1--4, 5--6 and
+   the Belg slots of both-season plots, and where ``*prd94`` is recorded;
+4. pulses listed in ``land1all.tab`` crop slots and acquired in ``food1.dta``, and four
+   SPSS recode scripts, each read against the variable it names.
 
-**Zero-mutation / zero-cache-hash contract:** this module is intentionally NOT
-imported by ``lsms_library/__init__.py``, ``country.py``, ``transformations.py``,
-``_build_registry.py``, or any ``EthiopiaRHS`` runtime builder.  All 18
-``EthiopiaRHS`` country cache hashes and 144 wave input hashes remain unchanged.
+The areas can be rebuilt from held files.  The production totals cannot: their source is
+``_dataverse_archive/r1p2s4t5.tab``, which is not held.  So the audit does not say which
+question or season ``*prd94`` comes from.  :func:`reconcile_raw_harvest_with_aggregate`
+and :func:`summarize_raw_harvest_pulses` are for that file.  They have run on synthetic
+frames only, and :func:`run_full_audit` does not call them.
 
-All held-data tabular reads use :func:`lsms_library.local_tools.get_dataframe`
-and :func:`lsms_library.paths.countries_root` / :func:`lsms_library.paths.data_root`
-(``STANDING.md`` §4).
+No builder imports this module.
 """
 from __future__ import annotations
 
@@ -103,24 +91,26 @@ LAND1_BELG_OVERFLOW_SLOTS: tuple[tuple[str, str], ...] = (
     ("q21_8u", "q21_8vha"),
 )
 
-#: Explicit metric unit-to-kg factors on the 1994a 31-code Part II unit card.
+#: Metric codes of the 1994a 31-code Part II unit card.  That ``r1p2s4t5.tab``'s
+#: ``q24_1b`` uses this card is an assumption until its labels can be read.
 ROUND1_METRIC_UNIT_KG: dict[int, float] = {
     1: 1.0,    # Kilogrammes
     2: 100.0,  # Quintal
 }
 
-#: Documented Round-1 harvest reference periods (ERHS_hhquestionnaire_1994a.pdf + Overview.pdf).
+#: What each questionnaire section asks about (ERHS_hhquestionnaire_1994a.pdf + Overview.pdf),
+#: and, separately, what the released totals say of themselves.
 HARVEST_REFERENCE_PERIOD_DOCS: dict[str, dict[str, str]] = {
     "part2_sec4_meher": {
         "questionnaire": "1994a/Documentation/ERHS_hhquestionnaire_1994a.pdf",
         "pdf_pages": "42-43 (printed p. 21)",
-        "annual_crops": "Meher harvest 1986 EC (main-season harvest Aug-Dec 1993 / Jan 1994)",
+        "annual_crops": "Meher harvest 1986 EC (Overview Table 3 puts village harvests in Aug 1993-Jan 1994)",
         "permanent_crops": "Since the beginning of Meskerem 1986 EC (11 Sept 1993 to R1 interview)",
     },
     "part2_sec5_belg": {
         "questionnaire": "1994a/Documentation/ERHS_hhquestionnaire_1994a.pdf",
         "pdf_pages": "44-45 (printed p. 23)",
-        "annual_crops": "Belg harvest 1985 EC (1993 short-rains harvest, prior to Sept 1993)",
+        "annual_crops": "Belg harvest 1985 EC (1993 short rains)",
         "permanent_crops": "Last 12 months excluding quantities reported in Section 4 (Meher)",
     },
     "part2_sec6_recall": {
@@ -130,6 +120,7 @@ HARVEST_REFERENCE_PERIOD_DOCS: dict[str, dict[str, str]] = {
     },
     "area_output_94": {
         "stata_file_label": "Area in hectars for selected meher crops in round 1, 1994",
+        "interval": "not stated: the label names meher crops and a round, not a section or dates",
         "fieldwork_table": "Overview and Acknowledgements and Data Description.pdf, Table 3 (p. 11): Mar-Jul 1994",
         "ec_conversion": "Overview Sec. 2 vi (p. 5): 1 Meskerem 1986 EC = 11 September 1993",
     },
@@ -153,12 +144,39 @@ def _blob_for_md5(md5: str, cache_dir: Path | None = None) -> Path:
     return cdir / md5[:2] / md5[2:]
 
 
-def parse_sps_recode(text: str) -> dict[int, int]:
-    """Parse ``(src=dst)`` integer pairs from an ERHS SPSS ``RECODE`` script."""
+_RECODE_RE = re.compile(
+    r"\bRECODE\s+(\w+)\s*((?:\(\s*\d+\s*=\s*\d+\s*\)\s*)+)(?:INTO\s+(\w+)\s*)?\.",
+    re.IGNORECASE,
+)
+
+
+def parse_sps_recode(text: str, source: str, into: str | None = None) -> dict[int, int]:
+    """Read the ``RECODE source (a=b)... [INTO into].`` of an ERHS SPSS script.
+
+    Refuses anything else: another variable or target, no or several ``RECODE``
+    statements, a clause that is not an integer pair, or a code sent to two targets.
+    """
+    if len(re.findall(r"\bRECODE\b", text, flags=re.IGNORECASE)) != 1:
+        raise ValueError("expected exactly one RECODE statement")
+    match = _RECODE_RE.search(text)
+    if match is None:
+        raise ValueError("RECODE is not a list of integer pairs for one variable")
+    found = (match.group(1).lower(), (match.group(3) or "").lower())
+    if found != (source.lower(), (into or "").lower()):
+        raise ValueError(f"RECODE is for {found}, not {(source, into)}")
     pairs: dict[int, int] = {}
-    for src, dst in re.findall(r"\(\s*(\d+)\s*=\s*(\d+)\s*\)", text):
-        pairs[int(src)] = int(dst)
+    for src, dst in re.findall(r"\(\s*(\d+)\s*=\s*(\d+)\s*\)", match.group(2)):
+        if pairs.setdefault(int(src), int(dst)) != int(dst):
+            raise ValueError(f"code {src} is sent to two targets")
     return pairs
+
+
+def _whole_codes(values: pd.Series, name: str) -> pd.Series:
+    """Numeric codes, refusing a fraction that ``astype(int)`` would truncate."""
+    out = pd.to_numeric(values, errors="coerce")
+    if (out.dropna() % 1 != 0).any():
+        raise ValueError(f"non-integer code in {name}")
+    return out
 
 
 def extract_hh_keys(
@@ -172,6 +190,18 @@ def extract_hh_keys(
     hh = pd.to_numeric(sub[hh_col], errors="coerce")
     ok = pa.notna() & hh.notna()
     return set(zip(pa[ok].astype(int), hh[ok].astype(int)))
+
+
+def check_ao94_keys(ao_df: pd.DataFrame) -> dict[str, bool | int]:
+    """Compare ``area_output_94.tab``'s two village and two household columns row by row."""
+    keys = ao_df[["q1c", "paid", "hhid", "q5"]].apply(pd.to_numeric, errors="coerce")
+    return {
+        "n_rows": len(keys),
+        "n_null": int(keys.isna().any(axis=1).sum()),
+        "hhid_equals_q5": bool((keys["hhid"] == keys["q5"]).all()),
+        "q1c_equals_paid": bool((keys["q1c"] == keys["paid"]).all()),
+        "n_duplicate_keys": int(keys.duplicated(["q1c", "hhid"]).sum()),
+    }
 
 
 def household_join_summary(
@@ -202,20 +232,24 @@ def collect_land_crop_entries(
     land_df: pd.DataFrame,
     slot_pairs: Sequence[tuple[str, str]],
 ) -> pd.DataFrame:
-    """Stack ``(crop_code_col, area_ha_col)`` slot pairs from ``land1all.tab``."""
+    """Stack ``(crop_code_col, area_ha_col)`` slot pairs from ``land1all.tab``.
+
+    A slot column the file lacks raises ``KeyError``: a skipped slot would read as one
+    with no crop in it.  Codes stay as recorded: one Belg slot holds 0.5, which names no
+    crop, and ``astype(int)`` would make it 0.
+    """
+    absent = [c for pair in slot_pairs for c in pair if c not in land_df.columns]
+    if absent:
+        raise KeyError(f"land frame lacks crop-slot columns {absent}")
     parts: list[pd.DataFrame] = []
     meta_cols = [c for c in ("q1c", "q5", "q21_1", "q21_2") if c in land_df.columns]
     for slot_idx, (crop_col, area_col) in enumerate(slot_pairs, 1):
-        if crop_col not in land_df.columns or area_col not in land_df.columns:
-            continue
         sub = land_df[meta_cols + [crop_col, area_col]].dropna(subset=[crop_col]).copy()
         sub = sub.rename(columns={crop_col: "crop_code", area_col: "area_ha"})
         sub["crop_code"] = pd.to_numeric(sub["crop_code"], errors="coerce")
         sub["area_ha"] = pd.to_numeric(sub["area_ha"], errors="coerce")
         sub["slot"] = slot_idx
-        sub = sub[sub["crop_code"].notna()]
-        sub["crop_code"] = sub["crop_code"].astype(int)
-        parts.append(sub)
+        parts.append(sub[sub["crop_code"].notna()])
     if not parts:
         return pd.DataFrame(columns=meta_cols + ["crop_code", "area_ha", "slot"])
     return pd.concat(parts, ignore_index=True)
@@ -231,9 +265,12 @@ def reconcile_land_areas_with_aggregate(
 
     Tests slots 1--4 (``q21_8a..h``), slots 5--6 (``q21_8i..l``), Belg-only
     plot-use rows (``q21_2 == 2``), and both-season Belg overflow slots
-    (``q21_8m..u``), plus the seasonal asymmetry test comparing ``*prd94``
-    presence between Meher (``q21_2 in {1, 3}``) and Belg-only (``q21_2 == 2``)
-    planters.
+    (``q21_8m..u``).  Also counts households with ``*prd94`` among those listing the
+    crop on a Meher plot (``q21_2 in {1, 3}``) and those listing it on Belg-only plots
+    (``q21_2 == 2``).  That contrast is an association: it does not identify the
+    question or season behind ``*prd94``.
+
+    A household whose every slot area is missing gets no area sum, not zero.
     """
     lc_14 = collect_land_crop_entries(land_df, LAND1_SLOTS_1_4)
     lc_56 = collect_land_crop_entries(land_df, LAND1_SLOTS_5_6)
@@ -259,7 +296,8 @@ def reconcile_land_areas_with_aggregate(
         g14 = (
             lc_14[lc_14["crop_code"] == code]
             .groupby(["q1c", "q5"])["area_ha"]
-            .sum()
+            .sum(min_count=1)
+            .dropna()
         )
         g14.index = pd.MultiIndex.from_tuples(
             [(int(a), int(b)) for a, b in g14.index], names=["_pa", "_hh"]
@@ -280,7 +318,7 @@ def reconcile_land_areas_with_aggregate(
             )
         )
 
-        # Meher (q21_2 in {1, 3}) vs Belg-only (q21_2 == 2) planters in main slots
+        # Meher (q21_2 in {1, 3}) vs Belg-only (q21_2 == 2) households in main slots
         c_main = lc_main[lc_main["crop_code"] == code]
         hh_meher = set(
             zip(
@@ -362,7 +400,7 @@ def reconcile_land_areas_with_aggregate(
 
 
 def summarize_land_pulses(land_df: pd.DataFrame) -> pd.DataFrame:
-    """Summarize Horse Beans (code 9) and all other pulses planted in ``land1all.tab``."""
+    """Count code 9 (printed ``BEANS``) and other pulses listed in ``land1all.tab`` crop slots."""
     lc_main = collect_land_crop_entries(land_df, LAND1_SLOTS_1_4 + LAND1_SLOTS_5_6)
     lc_belg = collect_land_crop_entries(land_df, LAND1_BELG_OVERFLOW_SLOTS)
 
@@ -470,14 +508,18 @@ def reconcile_raw_harvest_with_aggregate(
     Converts raw quantities using ``unit_to_kg`` (defaulting to
     :data:`ROUND1_METRIC_UNIT_KG`), aggregates to ``(pa, hh, crop_code)``, and
     compares the 9 served crops against ``{stub}prd94`` in ``area_output_94.tab``.
+
+    A household with a line that has no kilograms (missing quantity, or a unit without a
+    factor) is left out of the comparison and counted in ``kg_incomplete_hhs``: its
+    partial sum could match, or miss, by accident.
     """
     factors = dict(ROUND1_METRIC_UNIT_KG if unit_to_kg is None else unit_to_kg)
     df = raw_harvest[[pa_col, hh_col, crop_col, qty_col, unit_col]].copy()
     df["_pa"] = pd.to_numeric(df[pa_col], errors="coerce")
     df["_hh"] = pd.to_numeric(df[hh_col], errors="coerce")
-    df["_crop"] = pd.to_numeric(df[crop_col], errors="coerce")
+    df["_crop"] = _whole_codes(df[crop_col], crop_col)
     df["_qty"] = pd.to_numeric(df[qty_col], errors="coerce")
-    df["_unit"] = pd.to_numeric(df[unit_col], errors="coerce")
+    df["_unit"] = _whole_codes(df[unit_col], unit_col)
     df = df.dropna(subset=["_pa", "_hh", "_crop"])
     df["_pa"] = df["_pa"].astype(int)
     df["_hh"] = df["_hh"].astype(int)
@@ -499,11 +541,9 @@ def reconcile_raw_harvest_with_aggregate(
         raw_hhs = set(zip(sub["_pa"], sub["_hh"]))
         n_convertible = int(sub["_kg"].notna().sum())
         n_unconverted = int((sub["_qty"].notna() & sub["_kg"].isna()).sum())
-        raw_kg = (
-            sub.dropna(subset=["_kg"])
-            .groupby(["_pa", "_hh"])["_kg"]
-            .sum()
-        )
+        by_hh = sub.groupby(["_pa", "_hh"])["_kg"]
+        complete = by_hh.count() == by_hh.size()
+        raw_kg = by_hh.sum()[complete]
         ao_prd = pd.to_numeric(ao_idx[f"{stub}prd94"], errors="coerce").dropna()
         ao_hhs = set(ao_prd.index)
         shared_kg = raw_kg.index.intersection(ao_prd.index)
@@ -533,6 +573,7 @@ def reconcile_raw_harvest_with_aggregate(
             "raw_hhs": int(len(raw_hhs)),
             "raw_convertible_rows": n_convertible,
             "raw_unconverted_rows": n_unconverted,
+            "kg_incomplete_hhs": int((~complete).sum()),
             "ao_prd_hhs": int(len(ao_hhs)),
             "hh_overlap": int(len(raw_hhs & ao_hhs)),
             "kg_compared_hhs": int(len(shared_kg)),
@@ -552,14 +593,17 @@ def summarize_raw_harvest_pulses(
     qty_col: str = "q24_1a",
     unit_col: str = "q24_1b",
 ) -> pd.DataFrame:
-    """Summarize Horse Beans (code 9) and pulses in a raw Round-1 harvest table."""
+    """Count code 9 and other pulses in a raw Round-1 harvest table.
+
+    ``convertible_sum_kg`` covers the convertible lines only, and is NaN with none.
+    """
     factors = dict(ROUND1_METRIC_UNIT_KG if unit_to_kg is None else unit_to_kg)
     df = raw_harvest[[pa_col, hh_col, crop_col, qty_col, unit_col]].copy()
     df["_pa"] = pd.to_numeric(df[pa_col], errors="coerce")
     df["_hh"] = pd.to_numeric(df[hh_col], errors="coerce")
-    df["_crop"] = pd.to_numeric(df[crop_col], errors="coerce")
+    df["_crop"] = _whole_codes(df[crop_col], crop_col)
     df["_qty"] = pd.to_numeric(df[qty_col], errors="coerce")
-    df["_unit"] = pd.to_numeric(df[unit_col], errors="coerce")
+    df["_unit"] = _whole_codes(df[unit_col], unit_col)
     df = df.dropna(subset=["_pa", "_hh", "_crop"])
     df["_pa"] = df["_pa"].astype(int)
     df["_hh"] = df["_hh"].astype(int)
@@ -584,7 +628,7 @@ def summarize_raw_harvest_pulses(
             "n_hhs": int(len(hhs)),
             "n_pos_qty_rows": int(len(pos)),
             "n_convertible_pos_rows": int(len(conv)),
-            "convertible_sum_kg": float(conv["_kg"].sum()),
+            "convertible_sum_kg": float(conv["_kg"].sum(min_count=1)),
             "convertible_share": (len(conv) / len(pos)) if len(pos) else np.nan,
             "unconverted_unit_codes": unconv_units,
         })
@@ -666,16 +710,20 @@ def read_held_sps_recodes(
     erhs_root: Path | None = None,
     cache_dir: Path | None = None,
 ) -> dict[str, dict[int, int]]:
-    """Read and parse the held Round-1 SPSS recode scripts from the L1 cache."""
+    """Read the held Round-1 SPSS recode scripts from the L1 cache.
+
+    None is written for the harvest questions (``q24_*``).  ``q16_5c`` and ``q16_5d`` are
+    the item and unit of Part I, Section 6; ``q36_15b`` is a food-module item.
+    """
     root = Path(erhs_root) if erhs_root is not None else countries_root() / "EthiopiaRHS"
-    sps_names = (
-        "Codepridp1item1234.SPS",
-        "Codepridc1item1234.SPS",
-        "Codeunit1.SPS",
-        "Codeunit1unit1234.SPS",
-    )
+    scripts = {
+        "Codepridp1item1234.SPS": ("q16_5c", "item1234"),
+        "Codepridc1item1234.SPS": ("q36_15b", "item1234"),
+        "Codeunit1.SPS": ("q16_5d", None),
+        "Codeunit1unit1234.SPS": ("q16_5d", "unit1234"),
+    }
     out: dict[str, dict[int, int]] = {}
-    for name in sps_names:
+    for name, (source, into) in scripts.items():
         target = root / "1994a" / "Documentation" / name
         if cache_dir is None:
             local_tools._ensure_dvc_pulled(target)
@@ -683,7 +731,9 @@ def read_held_sps_recodes(
         doc = yaml.safe_load(dvc_path.read_text(encoding="utf-8"))
         md5 = str(doc["outs"][0]["md5"])
         blob = _blob_for_md5(md5, cache_dir)
-        out[name] = parse_sps_recode(blob.read_text(encoding="utf-8", errors="replace"))
+        out[name] = parse_sps_recode(
+            blob.read_text(encoding="utf-8", errors="replace"), source, into
+        )
     return out
 
 
@@ -776,12 +826,7 @@ def run_full_audit() -> dict[str, object]:
     }
 
     ao94_key_identity = {
-        "q1c_hhid_equals_q1c_q5": (
-            extract_hh_keys(ao94, "q1c", "hhid") == extract_hh_keys(ao94, "q1c", "q5")
-        ),
-        "q1c_hhid_equals_paid_hhid": (
-            extract_hh_keys(ao94, "q1c", "hhid") == extract_hh_keys(ao94, "paid", "hhid")
-        ),
+        **check_ao94_keys(ao94),
         "merge_counts": {
             int(k): int(v) for k, v in ao94["_merge"].value_counts(dropna=False).items()
         },

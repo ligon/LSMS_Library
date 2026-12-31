@@ -2187,18 +2187,17 @@ NO 2"; columns 3 and 5 match the neighbouring mappings (=Tenure= =
 1,079 do.  So 1994a's =Irrigated= True means intercropped.  Not fixed here
 (residual drafted in =.coder/ledger/sweep-framework-small-20261221.md=).
 
-* 2026-12-30 — 1994a Horse Beans, harvest reference period, and =area_output_94= construction (GH #1882 residual)
+* 2026-12-30 — 1994a Horse Beans, harvest windows, and the areas in =area_output_94= (GH #1882)
 
-Follow-up forensic audit (=lsms_library/_erhs_1994a_horsebeans_audit.py=,
-=.coder/ledger/1882-erhs-1994a-horsebeans-archive.md=,
-=tests/test_gh1882_erhs_1994a_horsebeans_archive.py=) refining the #1882 and
-#1964 entries above without modifying any served table or cache hash (=0 / 18=
-country hashes and =0 / 144= wave hashes moved).
+/Revised 2026-12-31: the first version read the questionnaire's windows as the
+interval of the released totals./
+Read-only audit (=lsms_library/_erhs_1994a_horsebeans_audit.py=, ledger
+=.coder/ledger/1882-erhs-1994a-horsebeans-archive.md=).  It adds to the #1882 and
+#1964 entries above and changes no served table.  The areas in =area_output_94.tab= can
+be rebuilt from =land1all.tab=.  The production totals cannot be rebuilt from held files,
+so "Reference interval unresolved" (above) still stands for them.
 
-** Harvest reference period (resolves "Reference interval unresolved" above)
-
-Held documentation and Stata file headers fix the exact reference intervals of
-both the Round-1 questionnaire and =1994a/Data/area_output_94.tab=:
+** Harvest windows the questionnaire asks about
 
 - *Round-1 fieldwork* (=1994a/Documentation/ERHS_hhquestionnaire_1994a.pdf=,
   cover PDF pp. 1 and 4; =Overview and Acknowledgements and Data
@@ -2224,14 +2223,22 @@ both the Round-1 questionnaire and =1994a/Data/area_output_94.tab=:
     FOR MEHER HARVEST IN PREVIOUS SECTION".
 - *Part II, Section 6* (PDF pp. 46–47): recall on preceding Meher 1985 EC
   (late 1992) and Belg 1984/85 EC for the two most important crops.
-- *=area_output_94.tab= Stata file header*:
-  ="Area in hectars for selected meher crops in round 1, 1994"=.  Sibling
-  headers confirm the same Meher-focused aggregate series (=area_output_r2r3rev=:
-  ="Selected Meher crops, area, production and yield-- 1994-r2,1995-r3"=;
-  =area_output_97= production labels: ="Meher r4"=; =erhs7_meher_area_output_cereals_2009=:
-  ="Area, production and yield for selected Meher crops, 2009 survey"=).
+** What the released totals say of themselves
 
-** Exact construction of =area_output_94.tab= =*ha94= vs =land1all.tab= (and seasonal asymmetry)
+=area_output_94.tab='s file label is ="Area in hectars for selected meher crops in
+round 1, 1994"=.  The labels of later files also say Meher (=area_output_r2r3rev=:
+="Selected Meher crops, area, production and yield-- 1994-r2,1995-r3"=;
+=area_output_97= production labels: ="Meher r4"=;
+=erhs7_meher_area_output_cereals_2009=: ="Area, production and yield for selected Meher
+crops, 2009 survey"=).
+
+None names a questionnaire section, a recall window or dates.  Which crops were chosen and
+which season was counted are different things: the 1994a file holds coffee, chat and enset, which
+Section 4 asks about since Meskerem 1986 and not for one Meher harvest.  Section 4 is
+the likely source of =*prd94=.  Checking that needs =_dataverse_archive/r1p2s4t5.tab=
+or the construction notes, and neither is held.
+
+** How =*ha94= follows from =land1all.tab=, and where =*prd94= is recorded
 
 This refines the #1964 note (which reported =3,018 of 3,221= positive cells):
 
@@ -2255,31 +2262,33 @@ This refines the #1964 note (which reported =3,018 of 3,221= positive cells):
 - *Area vs production seasonal asymmetry*: because =*ha94= did not filter out
   =q21_2 == 2= ("Cultivated land during last Belg (but not during Kiremt)"),
   all =112 / 112= Belg-only HH-crop cells enter =*ha94= — including *69
-  Belg-only Maize households*.  Of those 69 Belg-only Maize planters, *0 / 69
+  Belg-only Maize households*.  Of those 69, *0 / 69
   (0.0%) have positive =maizprd94=* (68 NaN, 1 zero), whereas *260 / 482
-  (53.9%; 299 non-null = 62.0%)* of Meher (=q21_2 in {1, 3}=) Maize planters
-  carry positive =maizprd94=.  This corroborates the Stata file header that
-  =*prd94= is drawn from Part II Section 4 (Meher 1986 EC), while =*ha94=
-  inadvertently pools Belg-only (=q21_2 == 2=) plot areas.  Conversely, *103 of
+  (53.9%; 299 non-null = 62.0%)* of Meher (=q21_2 in {1, 3}=) Maize households
+  carry positive =maizprd94=.  That fits production drawn from the Meher section
+  and does not establish it: 14 Belg-only cells of five other crops do have
+  production recorded.  Whether =*ha94= was meant to include Belg-only plots is not
+  stated.  *103 of
   174* =prd_only= cells in =area_output_94.tab= — including *59 / 68*
   =prd_only= White Teff households (concentrated in site 15) and *20 / 30*
-  =prd_only= Wheat households (site 10) — have their planted area recorded in
-  the excluded =q21_8m..u= overflow slots.
+  =prd_only= Wheat households (site 10) — list the crop in the =q21_8m..u= slots
+  that =*ha94= leaves out.  One of those 613 entries (=q21_8m=, site 10) has crop code
+  0.5 with 3.75 ha, which names no crop.
 
-** Round-1 crop dictionary, Horse Beans and pulses planting, and =_dataverse_archive= status
+** Crop codes, pulses in the plot listing, and what is not held
 
 - *Crop code dictionary*: on the 1994a questionnaire Part II (PDF pp. 29, 31,
   33, 35, 37, 42, 44, 46, 48), code =9= is printed =BEANS= (updated to
   =HORSE BEANS (Bakela) 9= on the 1995 and 1997 questionnaires and labelled
   =horse beans= in =price1234_rev.tab= =item1234=), code =13= is printed
-  =PULSES=, and code =14= is =LENTILS=.  Crucially, IFPRI's Round-1
-  production recode =1994a/Documentation/Codepridp1item1234.SPS= leaves code
+  =PULSES=, and code =14= is =LENTILS=.  =1994a/Documentation/Codepridp1item1234.SPS=, written for
+  =q16_5c= (Part I, Section 6) and not for the harvest item =q24_1=, leaves code
   =9= as =9= and *collapses code =13= (=PULSES=) into =item1234 = 9= (=horse
   beans=)* while mapping extended codes =24 -> 52= (Haricot Bean / Boloke),
   =31 -> 40= (Chick peas), =32 -> 41= (Cow peas), =60 -> 47= (Guaya / Vetch),
   and =64 -> 44= (Adenguare).
-- *Planted area in =1994a/Data/land1all.tab=*: code =9= (=Beans=) is planted
-  on =334= main-slot plot entries across =291= households (=294= including 7
+- *Listed in =1994a/Data/land1all.tab=* (a crop in a plot's slot, with the area
+  given to that slot; not a harvest): code =9= (=Beans=) is in =334= main-slot plot entries across =291= households (=294= including 7
   overflow-slot entries; =89.86 ha= across 11 PAs — 19.9% of landed households,
   more households than served Black Teff [264] or Chat [176]).  Code =13=
   (=Pulses=) has =53= rows / =47= HH / =8.98 ha=.  Other pulses: Haricot Bean
@@ -2288,18 +2297,15 @@ This refines the #1964 note (which reported =3,018 of 3,221= positive cells):
   HH, 11.93 ha), Adenguare (64: 3 / 9 HH, 0.31 ha).
 - *Cross-check with =1994a/Data/food1.dta=*: of =161= households reporting
   own-produced Horse Beans (=q36_1b == 122=, =q36_3a > 0=), *116 (72.0%)*
-  plant code =9= (=Beans=) in =land1all.tab= (*120 / 161 = 74.5%* plant code 9
-  or 13), corroborating that Round-1 agricultural code =9= is predominantly
-  Horse Beans.
-- *Residual blocked on L1 projection of =_dataverse_archive.dvc=*: direct
-  inspection of =_dataverse_archive/r1p2s4t5.tab= (exact code-9 / code-13
-  harvest rows, local unit codes, =conv_rev.tab= kg conversion, and 9-crop
-  =*prd94= reconciliation) could not be executed in the wave-scoped L1 cache
-  because country-root =EthiopiaRHS/_dataverse_archive.dvc= (md5
-  =109ab1bf475b0ae025e3ebbb5fdf83e3.dir=, 251 files) was not projected under
-  wave scopes =EthiopiaRHS/1989=..=2009=.  The pure reconciliation helpers in
-  =lsms_library/_erhs_1994a_horsebeans_audit.py= are ready to run as soon as
-  =_dataverse_archive.dvc= is projected.
+  list code =9= (=Beans=) in =land1all.tab= (*120 / 161 = 74.5%* list code 9
+  or 13).  That fits code =9= covering Horse Beans.  It does not show how much of
+  code =9= is Horse Beans, because the comparison starts from the households that
+  report them.
+- *Not held*: =_dataverse_archive.dvc= (md5
+  =109ab1bf475b0ae025e3ebbb5fdf83e3.dir=, 251 files) is not in the local cache, so
+  =r1p2s4t5.tab= (harvest lines for codes 9 and 13, local units) and =conv_rev.tab=
+  were not read.  The module's two raw-harvest helpers have run on synthetic frames
+  only.  Their metric factors assume =q24_1b= uses the 31-code unit card.
 
 * 2026-12-16 — 1997 food quantity with terminal nines (GH #1983, #2067)
 In =food4.dta=, =q36_3a= (=q_prod=) holds one double 99.99 among

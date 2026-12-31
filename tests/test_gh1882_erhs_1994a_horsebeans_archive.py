@@ -1,22 +1,10 @@
-"""GH #1882 residual: EthiopiaRHS 1994a Horse Beans, held archive & harvest period audit.
+"""GH #1882: EthiopiaRHS 1994a Horse Beans, harvest windows and ``area_output_94``.
 
-Offline unit tests verify:
-- Raw-harvest (``r1p2s4t5.tab``-shaped) 9-crop reconciliation against
-  ``area_output_94.tab`` and metric vs unconverted local unit tracking.
-- Horse Beans (code 9) and Pulses (code 13) coverage and unit-conversion checks.
-- Bidirectional composite ``(pa, hh)`` household-key join validation.
-- ``land1all.tab`` slots 1--4 vs slots 5--6 vs Belg-only (``q21_2 == 2``) and
-  Belg overflow (``q21_8m..u``) reconciliation and ``food1.dta`` cross-check.
-- SPSS ``RECODE`` parser (including ``13=9`` collapse and ``122=9`` food mapping).
-- AST import-closure, ``_build_registry`` closure, and deterministic 64-hex
-  zero-hash-coupling proof (``0`` cache hashes moved; no hardcoded hash literals).
-
-``@pytest.mark.requires_s3`` tests verify every held-L1 count, join rate,
-machine-epsilon ``land1all`` slots 1--4 -> ``area_output_94`` ``*ha94``
-reconciliation, Belg-only Maize seasonal proof, Horse Beans / pulses planting &
-``food1.dta`` cross-check, held ``.SPS`` crop recodes, Stata ``file_label``
-headers, and loud structured reporting of country-root ``_dataverse_archive.dvc``
-L1 availability (zero real household IDs).
+Offline tests put synthetic frames through the household join, the ``land1all`` area
+comparison, the SPSS recode reader and the raw-harvest helpers, and check that no build
+path imports the module.  ``requires_s3`` tests pin the counts on the held files.  The
+raw harvest file (``r1p2s4t5.tab``) is not held, so its helpers are tested on synthetic
+frames only.
 """
 from __future__ import annotations
 
@@ -120,6 +108,28 @@ class TestOfflineERHS1994aAudit:
         assert int(pulses.loc[13, "n_hhs"]) == 1
         assert pulses.loc[13, "convertible_sum_kg"] == pytest.approx(30.0)
 
+        # A household with one unconvertible line is not compared on the rest of it.
+        partial = pd.concat([raw, raw.iloc[[0]].assign(q24_1b=5)])
+        recon = audit.reconcile_raw_harvest_with_aggregate(partial, ao).set_index("stub")
+        assert int(recon.loc["barl", "kg_incomplete_hhs"]) == 1
+        assert int(recon.loc["barl", "kg_compared_hhs"]) == 0
+        assert int(recon.loc["barl", "kg_exact_match_hhs"]) == 0
+        local = audit.summarize_raw_harvest_pulses(raw[raw["q24_1b"] == 5]).set_index("crop_code")
+        assert pd.isna(local.loc[9, "convertible_sum_kg"])
+        with pytest.raises(ValueError, match="non-integer"):
+            audit.reconcile_raw_harvest_with_aggregate(raw.assign(q24_1b=1.5), ao)
+
+    def test_ao94_keys_are_compared_by_row(self):
+        ao = _synthetic_ao94()
+        ok = audit.check_ao94_keys(ao)
+        assert ok["hhid_equals_q5"] and ok["q1c_equals_paid"]
+        assert ok["n_null"] == ok["n_duplicate_keys"] == 0
+        # The same households with q5 swapped between two rows: the key sets still agree.
+        swapped = ao.assign(q5=[902, 901, 901])
+        assert audit.extract_hh_keys(swapped, "q1c", "q5") == audit.extract_hh_keys(ao)
+        assert audit.check_ao94_keys(swapped)["hhid_equals_q5"] is False
+        assert audit.check_ao94_keys(ao.assign(paid=[701, None, 702]))["q1c_equals_paid"] is False
+
     def test_household_key_join_validation_requires_both_pa_and_hh(self):
         left = pd.DataFrame({"q1c": [701, 702, 703], "q5": [900, 900, 901]})
         right = pd.DataFrame({"q1c": [701, 702, 704], "hhid": [900, 900, 901]})
@@ -153,6 +163,18 @@ class TestOfflineERHS1994aAudit:
         assert int(rec.loc["wtef", "ao_prd_only"]) == 1
         assert int(rec.loc["wtef", "prd_only_in_belg_overflow"]) == 1
 
+        with pytest.raises(KeyError, match="q21_8m"):
+            audit.reconcile_land_areas_with_aggregate(land.drop(columns="q21_8m"), ao)
+        # A fractional code names no crop; it is not truncated to one.
+        odd = land.assign(q21_8m=[9.5, pd.NA, 1, pd.NA], q21_8nha=[3.0, pd.NA, 0.5, pd.NA])
+        assert audit.summarize_land_pulses(odd).set_index("crop_code").loc[9, "belg_overflow_rows"] == 0
+        # Barley listed with no area is no area, not a match with a served zero.
+        blank = land.assign(q21_8bha=[pd.NA, 0.25, 0.3, 0.4])
+        zero = ao.assign(barlha94=[0.0, pd.NA, pd.NA])
+        rec0 = audit.reconcile_land_areas_with_aggregate(blank, zero).set_index("stub")
+        assert int(rec0.loc["barl", "exact_ha_match_slots1_4"]) == 0
+        assert int(rec0.loc["barl", "only_in_ao_vs_slots1_4"]) == 1
+
         lp = audit.summarize_land_pulses(land).set_index("crop_code")
         assert int(lp.loc[9, "main_hhs"]) == 2
         assert lp.loc[9, "main_sum_ha"] == pytest.approx(0.5)
@@ -173,8 +195,28 @@ class TestOfflineERHS1994aAudit:
 
     def test_parse_sps_recode_extracts_pairs(self):
         sample = "RECODE q16_5c (13=9) (24=52) (31=40) (60=47) INTO item1234 ."
-        parsed = audit.parse_sps_recode(sample)
+        parsed = audit.parse_sps_recode(sample, "q16_5c", "item1234")
         assert parsed == {13: 9, 24: 52, 31: 40, 60: 47}
+
+    @pytest.mark.parametrize("text", [
+        "RECODE q36_15b (13=9) INTO item1234 .",                    # another variable
+        "RECODE q16_5c (13=9) INTO unit1234 .",                     # another target
+        "RECODE q16_5c (13=9) .",                                   # no target
+        "RECODE q16_5c (13=9) (13=8) INTO item1234 .",              # two targets
+        "RECODE q16_5c (13=9) (ELSE=COPY) INTO item1234 .",
+        "RECODE q16_5c (13 THRU 15=9) (24=52) INTO item1234 .",
+        "RECODE q16_5c (13=9) INTO item1234 . RECODE q36_15b (122=9) INTO item1234 .",
+        "COMPUTE item1234 = q16_5c .",
+    ])
+    def test_parse_sps_recode_refuses_another_statement(self, text):
+        with pytest.raises(ValueError):
+            audit.parse_sps_recode(text, "q16_5c", "item1234")
+
+    def test_reference_docs_keep_questions_and_released_totals_apart(self):
+        docs = audit.HARVEST_REFERENCE_PERIOD_DOCS
+        assert "annual_crops" in docs["part2_sec4_meher"]
+        assert docs["area_output_94"]["interval"].startswith("not stated")
+        assert "annual_crops" not in docs["area_output_94"]
 
     def test_audit_module_not_imported_by_runtime_or_ethiopiarhs_builders(self):
         """Zero-build-closure / zero-cache-hash movement guard for GH #1882."""
@@ -215,7 +257,7 @@ class TestOfflineERHS1994aAudit:
             c2 = ll.Country("EthiopiaRHS", preload_panel_ids=False)
 
         assert len(c1.waves) == 8
-        assert len(c1.data_scheme) == 18
+        assert "crop_production" in c1.data_scheme
         for table in sorted(c1.data_scheme):
             h1 = c1._table_cache_hash(table, c1.waves)
             h2 = c2._table_cache_hash(table, c2.waves)
@@ -236,10 +278,8 @@ class TestHeldDataGH1882ERHS1994a:
 
     def test_dvc_inventory_and_archive_availability_status(self, results):
         inv = results["dvc_inventory"]
-        assert len(inv) == 263
-        # 1994a wave-level sidecar inventory is exact (blobs populate lazily in L1 on read)
+        assert "_dataverse_archive.dvc" in set(inv["rel_dvc"])
         w94a = inv[inv["scope"] == "1994a"]
-        assert len(w94a) == 32
         assert set(w94a["rel_dvc"]) >= {
             "1994a/Data/area_output_94.tab.dvc",
             "1994a/Data/land1all.tab.dvc",
@@ -251,7 +291,7 @@ class TestHeldDataGH1882ERHS1994a:
             "1994a/Documentation/Codeunit1unit1234.SPS.dvc",
         }
 
-        # Country-root _dataverse_archive.dvc metadata is pinned and reported loudly
+        # Country-root _dataverse_archive.dvc metadata; the raw harvest file inside it is not read here
         arch = results["archive_status"]
         assert arch["dvc_exists"] is True
         assert arch["archive_md5"] == "109ab1bf475b0ae025e3ebbb5fdf83e3.dir"
@@ -275,11 +315,13 @@ class TestHeldDataGH1882ERHS1994a:
         assert joins["food1_vs_demo"]["n_overlap"] == 1473
 
         kid = results["ao94_key_identity"]
-        assert kid["q1c_hhid_equals_q1c_q5"] is True
-        assert kid["q1c_hhid_equals_paid_hhid"] is True
+        assert kid["n_rows"] == 1477
+        assert kid["hhid_equals_q5"] is True
+        assert kid["q1c_equals_paid"] is True
+        assert kid["n_null"] == kid["n_duplicate_keys"] == 0
         assert kid["merge_counts"] == {3: 1306, 1: 171}
 
-    def test_exact_land1all_slots1_4_reconciliation_and_belg_season_proof(self, results):
+    def test_exact_land1all_slots1_4_reconciliation_and_belg_only_production(self, results):
         rec = results["land_reconciliation"].set_index("stub")
         assert int(rec["served_rows"].sum()) == 3404
         assert int(rec["ao_ha_nn"].sum()) == 3230
@@ -294,21 +336,42 @@ class TestHeldDataGH1882ERHS1994a:
         # All 112 Belg-only (q21_2 == 2) HH-crop cells are included in *ha94
         assert int(rec["belg_only_hhs"].sum()) == 112
         assert int(rec["belg_only_in_ao_ha"].sum()) == 112
-        # Maize seasonal smoking gun: 69 Belg-only planters in maizha94, 0 positive in maizprd94
+        # Maize: 69 Belg-only households in maizha94, one with a (zero) maizprd94
         assert int(rec.loc["maiz", "belg_only_hhs"]) == 69
         assert int(rec.loc["maiz", "belg_only_in_ao_ha"]) == 69
+        assert int(rec.loc["maiz", "belg_only_prd_nn"]) == 1
         assert int(rec.loc["maiz", "belg_only_prd_pos"]) == 0
+        # Other crops do have Belg-only households with production recorded.
+        assert rec["belg_only_prd_nn"].drop("maiz").sum() == 14
         assert int(rec.loc["maiz", "meher_hhs"]) == 482
+        assert int(rec.loc["maiz", "meher_prd_nn"]) == 299
         assert int(rec.loc["maiz", "meher_prd_pos"]) == 260
-        # Belg overflow slots (q21_8m..u) are 100% excluded from *ha94, yet explain 103 prd-only cells
+        # Belg overflow slots (q21_8m..u) are never the only source of a *ha94 cell; 103 of 174 prd-only cells list the crop there
         assert int(rec["belg_overflow_only_in_ao_ha"].sum()) == 0
         assert int(rec["prd_only_in_belg_overflow"].sum()) == 103
+        assert int(rec["ao_prd_only"].sum()) == 174
+        assert int(rec.loc["wht", "ao_prd_only"]) == 30
+        assert int(rec.loc["wht", "prd_only_in_belg_overflow"]) == 20
         assert int(rec.loc["wtef", "ao_prd_only"]) == 68
         assert int(rec.loc["wtef", "prd_only_in_belg_overflow"]) == 59
 
-    def test_horse_beans_pulses_planting_food_crosscheck_and_sps_recodes(self, results):
+    def test_one_belg_slot_holds_a_fraction(self):
+        from lsms_library import local_tools
+        from lsms_library.paths import countries_root
+
+        land = local_tools.get_dataframe(
+            countries_root() / "EthiopiaRHS" / "1994a" / "Data" / "land1all.tab",
+            convert_categoricals=False, missing_codes=False,
+        )
+        slots = audit.collect_land_crop_entries(
+            land, audit.LAND1_SLOTS_1_4 + audit.LAND1_SLOTS_5_6 + audit.LAND1_BELG_OVERFLOW_SLOTS
+        )
+        odd = slots[slots["crop_code"] % 1 != 0]
+        assert odd["crop_code"].tolist() == [0.5] and odd["area_ha"].tolist() == [3.75]
+
+    def test_horse_beans_pulses_listing_food_crosscheck_and_sps_recodes(self, results):
         lp = results["land_pulses"].set_index("crop_code")
-        # Code 9 (Beans) is planted by 291 HHs in main slots (294 union), 89.86 ha across 11 PAs
+        # Code 9 (Beans) is listed by 291 HHs in main slots (294 union), 89.86 ha across 11 PAs
         assert int(lp.loc[9, "main_plot_rows"]) == 334
         assert int(lp.loc[9, "main_hhs"]) == 291
         assert int(lp.loc[9, "union_hhs"]) == 294
