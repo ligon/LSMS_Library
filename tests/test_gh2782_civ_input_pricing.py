@@ -1,11 +1,17 @@
-"""#2782 on invented receipts through the explicit #2395 rules override."""
+"""GH #2782: an input label the survey file has lost never supplies or receives a price.
+
+Côte d'Ivoire has no ``crop_expenditures.yml``, so every route here is the explicit ``rules=``
+override, on made-up receipts.  The served rows are in ``test_gh2782_civ_served.py``.
+"""
+from functools import partial
+
 import pandas as pd
 import pytest
 
 from lsms_library import crop_expenditures as costs
 from tests import test_crop_expenditures as fixtures
 
-COUNTRY, WAVE = 'CotedIvoire', '2021-22'
+COUNTRY, WAVE, BEFORE = 'CotedIvoire', '2021-22', '2018-19'
 FLAG = 'Input_code_compromised'
 
 
@@ -15,7 +21,8 @@ def seed(name, flag, *, paid=False, **kw):
 
 
 def table(rows, **kw):
-    return fixtures.table(rows, country=COUNTRY, rounds=(WAVE,), **kw)
+    kw = {'country': COUNTRY, 'rounds': (WAVE,), **kw}
+    return fixtures.table(rows, **kw)
 
 
 def test_flagged_payment_is_retained_but_never_a_third_donor():
@@ -51,7 +58,7 @@ def test_flagged_payment_is_retained_but_never_a_third_donor():
     assert pd.isna(fixtures.of(clean, 'e').Price)
 
 
-@pytest.mark.parametrize('value', [pd.NA, None, 'False', 'absent'])
+@pytest.mark.parametrize('value', [pd.NA, None, 'unclear', 'absent'])
 def test_unverified_inputs_keep_both_units_and_exact_sizes_without_fitting(value):
     rows = [seed('a', value, paid=True, bought_u='Sac (50 kg)'), seed('b', value)]
     if isinstance(value, str) and value == 'absent':
@@ -93,13 +100,160 @@ def test_sales_and_a_replacement_price_or_size_do_not_reach_rejected_labels():
     assert fixtures.of(out, 'open').Price_note == costs.CODE_UNKNOWN
 
 
-@pytest.mark.parametrize('step,kind', [(costs.FittedPrices, 'price_step'), (costs.FittedSizes, 'size_step')])
-def test_a_fit_trained_on_an_excluded_payment_is_refused(step, kind):
-    rows = [seed('bad', True, paid=True), seed('clean', False)]
-    for reports in ([], [(COUNTRY, 'bad', 'in_fit')]):
-        fit = fixtures.Fit('v', [], reports=reports)
-        with pytest.raises(costs.CropExpendituresError, match='unverified input codes'):
-            table(rows, **{kind: step([fit], COUNTRY)})
+# --- a fit made beforehand ---------------------------------------------------
+
+STEPS = [(costs.FittedPrices, 'price_step'), (costs.FittedSizes, 'size_step')]
+
+
+@pytest.fixture
+def fit(monkeypatch):
+    """``fit(rows)``: a real Metrology fit on the purchase view of *rows*, as the bench recipe makes it."""
+    from bench.research.crop_expenditures.fit import fit_purchases
+    from lsms_library import Metrology
+
+    def make(rows, reports=True, **kw):
+        view = table(rows, view='purchases', rounds=(BEFORE, WAVE))
+        with monkeypatch.context() as m:
+            m.setattr(costs, 'rules_for', lambda country: costs.Rules())
+            if not reports:
+                original = Metrology.from_tables
+                m.setattr(Metrology, 'from_tables', staticmethod(
+                    lambda manifest, *, prices, conversions, reports: original(
+                        manifest, prices=prices, conversions=conversions)))
+            return fit_purchases(view, COUNTRY, 'country', **kw)
+    return make
+
+
+def market(flag, t=WAVE, prefix=''):
+    """Twelve buyers by the kilogram at 50 and twelve by the Tas at 1,000; the first Tas buyer has *flag*."""
+    good = dict(input='Seed', crop='Rice', t=t)
+    kg = [fixtures.line(f'{prefix}k{n}', 10, 500, 10, **good, **{FLAG: False}) for n in range(12)]
+    tas = [fixtures.line(f'{prefix}t{n}', 1, 9000 if n == 0 else 1000, 1, u='Tas', **good,
+                         **{FLAG: flag if n == 0 else False}) for n in range(12)]
+    return [*kg, *tas]
+
+
+def ask(rows, fit, step, kind, wrap=lambda s: s, **kw):
+    return table(rows, **{kind: wrap(step([fit], COUNTRY))}, rounds=(BEFORE, WAVE), **kw)
+
+
+TARGET = seed('target', False, u='Tas')
+OTHER_LOST = seed('elsewhere', True)
+
+
+@pytest.mark.parametrize('step,kind', STEPS)
+@pytest.mark.parametrize('reports', [True, False])
+@pytest.mark.parametrize('request_rows', [
+    [*market(True), TARGET], [TARGET], [TARGET, OTHER_LOST], [*market(True)[:12], TARGET]],
+    ids=['whole round', 'target alone', 'another lost household', 'without the lost buyer'])
+def test_a_fit_that_used_a_lost_label_is_refused_whatever_rows_are_asked(fit, step, kind, reports, request_rows):
+    old = fit(market(False), reports=reports)            # made before the flag was known
+    with pytest.raises(costs.CropExpendituresError, match='Input_code_compromised'):
+        ask(request_rows, old, step, kind)
+
+
+@pytest.mark.parametrize('step,kind', STEPS)
+@pytest.mark.parametrize('wrap', [lambda s: s.__call__, lambda s: partial(s), lambda s: lambda r, e: s(r, e)],
+                         ids=['bound', 'partial', 'lambda'])
+def test_wrapping_the_step_does_not_hide_the_fit(fit, step, kind, wrap):
+    with pytest.raises(costs.CropExpendituresError, match='Input_code_compromised'):
+        ask([*market(True), TARGET], fit(market(False)), step, kind, wrap)
+
+
+@pytest.mark.parametrize('step,kind', STEPS)
+def test_a_fit_without_the_lost_buyer_serves_the_whole_round(fit, step, kind):
+    clean = fit(market(True), scopes=None)
+    assert 't0' not in clean.measurements(costs.TABLE, role='purchase').index.get_level_values('i')
+    out = ask([*market(True), TARGET], clean, step, kind)
+    assert fixtures.of(out, 'target').Price == pytest.approx(1000)
+    lost = fixtures.of(out, 't0')
+    assert (lost.Expenditure, lost.Quantity, lost.Price_note) == (9000, 1, costs.CODE_LOST) and pd.isna(lost.Price)
+    # A slice that leaves the training buyers out cannot show that they were sound.
+    with pytest.raises(costs.CropExpendituresError, match='whole round'):
+        ask([TARGET], clean, step, kind)
+
+
+@pytest.mark.parametrize('step,kind', STEPS)
+@pytest.mark.parametrize('reports', [True, False])
+def test_an_earlier_round_keeps_its_own_fit(fit, step, kind, reports):
+    good = dict(input='Seed', crop='Rice', t=BEFORE)
+    old = market(pd.NA, t=BEFORE, prefix='e')[1:12] + market(False, t=BEFORE, prefix='e')
+    earlier = fit(old, reports=reports)
+    target = fixtures.line('target', 1, u='Tas', **good)
+    alone = ask([*old, target], earlier, step, kind)
+    beside = ask([*old, target, OTHER_LOST], earlier, step, kind)
+    assert fixtures.of(alone, 'target').Price > 0
+    pd.testing.assert_frame_equal(beside[beside.index.get_level_values('t') == BEFORE], alone)
+
+
+def test_a_size_shared_over_the_rounds_carries_the_refusal_to_the_earlier_one(fit):
+    rows = [*market(False, t=BEFORE, prefix='e'), *market(False)]
+    target = fixtures.line('target', 1, input='Seed', crop='Rice', t=BEFORE, u='Tas')
+    apart, shared = fit(rows), fit(rows, scopes={'Tas': 'country'})
+    assert fixtures.of(ask([target], apart, *STEPS[0]), 'target').Price > 0
+    with pytest.raises(costs.CropExpendituresError, match='Input_code_compromised'):
+        ask([target], shared, *STEPS[0])
+
+
+# --- slices, names and grain --------------------------------------------------
+
+def donors(*flags):
+    return [seed(f'b{n}', flag, paid=True) for n, flag in enumerate(flags)]
+
+
+def test_a_slice_without_the_round_is_refused():
+    whole = fixtures.frame([*donors(True, False, False), seed('d', False)])
+    loose = whole.xs(WAVE, level='t')
+    blank = whole.reset_index().assign(t=pd.NA).set_index(whole.index.names)
+    for data in (loose, blank):
+        for view in costs.VIEWS:
+            with pytest.raises(costs.CropExpendituresError, match='drop_level=False'):
+                costs.build(data, None, None, COUNTRY, rules=costs.Rules(), view=view)
+    kept = costs.build(whole.xs(WAVE, level='t', drop_level=False), None, None, COUNTRY, rules=costs.Rules())
+    assert pd.isna(fixtures.of(kept, 'd').Price)
+
+
+@pytest.mark.parametrize('name', ["Côte d'Ivoire", 'Mali'])
+def test_a_lost_label_prices_nothing_under_any_country_name(name):
+    out = table([*donors(True, False, False), seed('d', False)], country=name)
+    assert pd.isna(fixtures.of(out, 'd').Price)
+    assert fixtures.of(out, 'b0').Price_note == costs.CODE_LOST and pd.isna(fixtures.of(out, 'b0').Price)
+
+
+def test_a_feature_frame_must_be_the_country_named():
+    data = fixtures.frame(donors(False, False, False))
+    pooled = pd.concat({COUNTRY: data, 'Mali': data.drop(columns=FLAG)}, names=['country'])
+    for name in (COUNTRY, 'Mali', 'Niger'):
+        with pytest.raises(costs.CropExpendituresError, match='one country'):
+            costs.build(pooled, None, None, name, rules=costs.Rules())
+    one = costs.build(pooled.xs(COUNTRY, level='country', drop_level=False), None, None, COUNTRY, rules=costs.Rules())
+    pd.testing.assert_frame_equal(one, costs.build(data, None, None, COUNTRY, rules=costs.Rules()))
+
+
+def test_the_country_table_keeps_its_uses_without_a_plot_level():
+    data = fixtures.frame([*donors(True, False, False, False), seed('d', False), seed('e', pd.NA)])
+    farm, native = (costs.build(d, None, None, COUNTRY, rules=costs.Rules()) for d in (data, data.droplevel('plot_id')))
+    assert native.Quantity.notna().sum() == 6
+    pd.testing.assert_frame_equal(native, farm)
+
+
+def test_a_lost_quantity_is_no_yardstick_for_the_others():
+    """100 times the p90 of 30 uses names the slip; ten lost labels as large would hide it."""
+    rows = [*(seed(f'u{n}', False) for n in range(40)), *(seed(f'x{n}', True) for n in range(10))]
+    rows[0]['Quantity'] = 50_000
+    for row in rows[40:]:
+        row['Quantity'] = 50_000
+    out = table(rows)
+    assert costs.QUANTITY in fixtures.notes(fixtures.of(out, 'u0'))
+
+
+def test_a_withheld_household_and_a_lost_label_are_separate_exclusions():
+    rows = [*donors(True, False, False, False, False), seed('d', False)]
+    assert fixtures.of(table(rows), 'd').Price_households == 4
+    out = table(rows, held_out=['b1'])
+    assert fixtures.of(out, 'd').Price_households == 3
+    assert fixtures.of(out, 'b0').Price_note == costs.CODE_LOST and out.Expenditure.sum() == 2500
+    assert pd.isna(fixtures.of(table(rows, held_out=['b1', 'b2']), 'd').Price)
 
 
 def test_distinct_household_inputs_and_earlier_round_stay_available():
@@ -114,7 +268,9 @@ def test_distinct_household_inputs_and_earlier_round_stay_available():
     assert out.Value.dropna().sort_values().tolist() == [80, 90]
     pd.testing.assert_frame_equal(data, base)
 
-    for view in ('purchases', 'households'):
+    # The column says nothing about another country, whose rows never carry a True.
+    data[FLAG] = data[FLAG].mask(data[FLAG].fillna(False))
+    for view in costs.VIEWS:
         for country in costs.countries():
             def direct(frame):
                 return costs.build(frame, None, None, country, rules=costs.Rules(), view=view)
@@ -124,20 +280,10 @@ def test_distinct_household_inputs_and_earlier_round_stay_available():
 
 def test_conflicting_marker_on_a_single_key_cannot_duplicate_the_receipt():
     rows = [seed('a', True, paid=True), seed('a', False, paid=True)]
-    for view in ('purchases', 'households'):
-        with pytest.raises(costs.CropExpendituresError, match='Inconsistent input code flags'):
-            table(rows, view=view)
-
-
-def test_fit_excluding_the_affected_buyer_still_prices_the_control():
-    rows = [seed('bad', True, paid=True), seed('clean', False)]
-    answers = [dict(good='Seed: Rice', u='Kg', market='v1', native_price=70., native_n=4)]
-    fit = fixtures.Fit('v', answers, reports=[(COUNTRY, 'bad', 'held_out')])
-    out = table(rows, price_step=costs.FittedPrices([fit], COUNTRY))
-    assert fixtures.of(out, 'clean').Price == 70
-    assert fixtures.of(out, 'clean').Price_source == costs.FITTED
-    assert pd.isna(fixtures.of(out, 'bad').Price)
-    assert fixtures.of(out, 'bad').Expenditure == 500
+    with pytest.raises(costs.CropExpendituresError, match='Inconsistent input code flags'):
+        table(rows)
+    receipts = table(rows, view='purchases')              # one line per record, each with its own verdict
+    assert sorted(receipts.pair) == ['complete', 'input_code_compromised'] and receipts.Expenditure.sum() == 1000
 
 
 def test_payment_only_line_stays_separate_from_its_value():
