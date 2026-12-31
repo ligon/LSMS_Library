@@ -1280,8 +1280,16 @@ def audit_cotedivoire_within_cluster_recovery(
 
 
 def _same_key_verified(ps: PairScore) -> bool:
-    """Loose demographic screen. A matched head is already in the member count."""
-    return ps.nondefault_dob_matches >= 1 or ps.within_1_matches >= 2
+    """Loose demographic screen (#2835's). A head of the same sex within a year is enough.
+
+    Every pair that passes the strict screen passes this one.
+    """
+    return bool(
+        ps.nondefault_dob_matches >= 1
+        or ps.exact_year_matches >= 2
+        or ps.head_match_1 >= 1
+        or ps.within_1_matches >= 2
+    )
 
 
 def _same_key_strict_verified(ps: PairScore) -> bool:

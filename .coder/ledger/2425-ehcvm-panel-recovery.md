@@ -114,8 +114,8 @@ the five crosswalks. No fitting, threshold search or selection by results.
 
 Keep the matching scores and the #2748 helper behavior. Preserve the
 separation between available demographics, candidate selection and
-external validation. The loose “head plus one” test counts a matched
-head once. Keep the explicit singleton branch of the separate strict
+external validation. The loose screen accepts a matched head
+alone (since the review of 2026-12-31). Keep the explicit singleton branch of the separate strict
 sensitivity rule. Never infer a false positive rate from the alternative
 household control.
 
@@ -230,10 +230,23 @@ row does not move. Its reference and link report do (6,860 links).
 
 #2835 carried a parallel version of the module and its test (`687206af5`). In
 the merge this one was kept. Both treat Benin's departed members as unavailable
-and draw no precision from shuffled clusters. They differ in the loose screen:
-there a matched head alone passes, and here a second member must match. That
-version also counts the 267 Benin households whose head is matched only by a
-departed member's number, which this one does not report. The
+and draw no precision from shuffled clusters. The loose screen is now that
+version's: a matched head alone passes, so every strict match is a loose one.
+This version adds the Mali and Niger benchmark and the check of each registered
+link. That one reports results that this one does not:
+
+- Benin: 267 heads matched only by a departed member's number, and 273 of the
+  281 links with no overlap within five years that keep a member number with
+  the same sex.
+- Senegal: counts for departed members.
+- Côte d'Ivoire: the match rate among households not flagged as panel (under
+  1%), a useful control.
+- Togo: agreement in each of the six flag cells, the links projected under
+  other rules, and the pointer comparison by members (33 for the household's
+  own number, 8 for the pointer).
+
+Some were left out here under the withdrawn privacy rule. None affects a served
+value. Benin's 267 and the Côte d'Ivoire control are worth restoring later. The
 module still accepts only the pinned inputs, seed and permutation count, and
 still replaces reader errors with fixed sentences. Relaxing those is separate
 work.

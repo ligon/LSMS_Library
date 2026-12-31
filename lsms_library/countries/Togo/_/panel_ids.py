@@ -80,9 +80,9 @@ THE SINGLE-PASS HAZARDS (CLAUDE.md, "Panel ID Transitive Chains").  Every key
 carries ``E2_`` and no target does, so chains and renames onto occupied 2021-22
 ids are impossible by construction and asserted by :func:`check_single_pass`.
 
-THE PANEL WEIGHT.  A link does not by itself give a ``panel_weight``: ``2021-22/_/
-mapping.py:sample`` serves it on links with ``panel == 1`` only (same rulings, as
-Benin's GH #1738), so the 24, 76-15 and 377-1 have none.
+THE PANEL WEIGHT.  Every linked household has a ``panel_weight``, the cross-sectional
+``poids``, whether or not the survey flagged it (maintainer, 2026-12-31, GH #2748, as
+Senegal, Niger and Mali).  ``2021-22/_/mapping.py:sample`` serves it, and NA elsewhere.
 """
 
 import json

@@ -404,16 +404,17 @@ class TestScreenAndReferenceControls:
         }
         assert all(callable(getattr(audit, name)) for name in audit.__all__)
 
-    def test_no_extra_member_from_a_matched_head(self):
+    def test_a_head_alone_passes_the_loose_screen(self):
         head = _member(1, 1, 1970, rel=1)
         score = score_household_pair([head], [head])
         assert score.within_1_matches == score.head_match_1 == 1
-        assert not audit._same_key_verified(score)
-        # The separate strict rule explicitly includes an exact singleton head.
+        assert audit._same_key_verified(score)
+        # The strict rule takes a head alone only as an exact singleton.
         assert audit._same_key_strict_verified(score)
         child = _member(2, 2, 1994)
         assert audit._same_key_verified(score_household_pair([head, child], [head, child]))
-        assert not audit._same_key_verified(score_household_pair([head], [head, child]))
+        larger = score_household_pair([head], [head, child])
+        assert audit._same_key_verified(larger) and not audit._same_key_strict_verified(larger)
 
     def test_missing_departed_demographics_are_unavailable_even_with_number(self):
         key = (900001, 1)
@@ -833,7 +834,7 @@ class TestHeldData:
             "Benin": "bf39a2c11f409183f3a8e8ec7e2519b41910599fb70f7331c5b508d57ad04ac9",
             "CotedIvoire": "629124c08fc370b5ff443c5cc438dd239bb121a4174b272a49b1312da922d139",
             "Senegal": "b8611ffef5ff508a55461f649c36c879dc73512ca5818237dc960fb16e401df5",
-            "Togo": "22f1f3ede0346b404610759a3beb778cdc22c32ae5eeda2f76d74c8584817a44",
+            "Togo": "4e7b03b4dab8576423676086f1a4e48fab503f8c46f1593f6da099085398e6e9",
             "validation": "0e12cd7fa887e9d0dcb954067fb7742603c45f9580c2de99c83adcc8ca583679",
         }
         for name, digest in reviewed.items():
@@ -989,7 +990,7 @@ class TestHeldData:
         _check((served["head_within_five"], chance["head_within_five"]) == (3002, 627))
         _check((served["no_member_within_two"], chance["no_member_within_two"]) == (452, 2068))
         _check((served["no_member_within_five"], chance["no_member_within_five"]) == (244, 1450))
-        _check((served["loose_screen"], chance["loose_screen"]) == (2727, 520))
+        _check((served["loose_screen"], chance["loose_screen"]) == (3074, 602))
         _check(result["recurring_cover"]["n_pairs"] == 4366)
         _check(result["recurring_cover_ultra"]["n_unique_matched"] == 1283)
         _check("n_different_menage" not in result["recurring_cover_ultra"])
