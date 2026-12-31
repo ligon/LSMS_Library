@@ -102,6 +102,63 @@ def _token(file='s16c_me_ner2021.dta', digest='a' * 64, position='0'):
     return f'row:dvc:{file}:{digest}:{position}'
 
 
+@pytest.mark.parametrize('on', ['plot', 'parcel'])
+@pytest.mark.parametrize('groups,copy,expected', [
+    ([1, 2], ['1', 2], True),
+    ([2, 2], [2, 2], False),
+    ([1, 2], [2, 1], False),
+    ([1, 1], [None, 1], True),
+    ([1, 2], [True, 2], False),
+    ([1, 2], [b'1', 2], False),
+])
+def test_appended_flag_block_keeps_calculable_yields(on, groups, copy, expected):
+    crop, area = _frames(groups)
+    reference = _check_warning(crop, area, on, 1 in groups)
+    flags = pd.DataFrame({'FieldworkGroup': copy, 'SharesOver100': False},
+                         index=crop.index)
+    both = pd.concat([crop, flags], axis=1)
+    both.attrs.update(crop.attrs)
+    after = _check_warning(both, area, on, expected)
+    pd.testing.assert_frame_equal(after, reference, check_exact=True)
+    assert after.attrs == reference.attrs
+
+
+@pytest.mark.parametrize('on', ['plot', 'parcel'])
+@pytest.mark.parametrize('group,duplicate,expected', [
+    (1, _token(), True), (1, _token(position='1'), False),
+    (1, None, False), (2, _token(), False),
+])
+def test_repeated_anonymous_origin_only_warns_on_agreement(on, group, duplicate, expected):
+    crop, area = _frames([group])
+    crop.attrs.clear()
+    crop = crop.set_index(pd.Index([_token()], name='production_obs'), append=True)
+    reference = _check_warning(crop, area, on, group == 1)
+    both = crop.set_index(pd.Index([duplicate], name='production_obs'), append=True)
+    after = _check_warning(both, area, on, expected)
+    pd.testing.assert_frame_equal(after, reference, check_exact=True)
+    assert after.attrs == reference.attrs
+
+
+@pytest.mark.parametrize('absent', [pd.NA, float('nan'), pd.NaT])
+def test_absent_scalar_country_permits_warning_only_source_lookup(absent):
+    crop, area = _frames([1])
+    crop.attrs['country'] = absent
+    crop = crop.assign(production_obs=_token()).set_index('production_obs', append=True)
+    _check_warning(crop, area, 'plot', True)
+
+
+@pytest.mark.parametrize('group', [True, b'1', pd.Timestamp(1), pd.Timedelta(1)])
+def test_malformed_group_evidence_does_not_imply_exposure(group):
+    crop, area = _frames([1])
+    crop['FieldworkGroup'] = group
+    _check_warning(crop, area, 'plot', False)
+
+
+def test_blank_plot_code_is_not_an_identified_plot():
+    crop, area = _frames([1, 2], plots=['   ', '1_2'])
+    _check_warning(crop, area, 'plot', False)
+
+
 @pytest.mark.parametrize('invalid', [
     None, 1, _token('s16c_me_mli2021.dta'), _token('s16d_me_ner2021.dta'),
     _token(digest='not-a-digest'), _token(position='-1'), _token(position='0:any'),

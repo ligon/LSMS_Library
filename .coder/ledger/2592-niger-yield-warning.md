@@ -106,3 +106,12 @@ way after filtering to possible exposures. Leave the shared extraction,
 harvest and area paths unchanged. Exercise both yield routes and the
 unlabelled Wave with fabricated inputs before rerunning the three Niger
 changes together.
+
+The new tests reproduced 23 failures in the combined candidate before
+the correction. All 80 warning tests then passed. They check unchanged
+values and disclosures alongside the warning, including the alias and
+duplicate positions, contradictory labels, omitted identities and
+invalid Boolean, time and binary inputs. The original positions of the
+anonymous source tags remain part of their identity. These are in-memory
+controls and do not establish the existence of any such malformed input
+in the release.

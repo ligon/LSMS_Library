@@ -3857,7 +3857,13 @@ The check uses the supplied =plot_id= or =plot= index before joining,
 even if no yield survives.  Keep the group, wave and country identity
 when subsetting.  For a direct Wave without a country label, the
 original =production_obs= coordinate identifies the survey for this
-warning alone.  Older frames missing the group can be silent.
+warning alone. A missing scalar country tag also permits this check.
+Older frames missing the group can be silent. Use the copy returned by
+=niger_2021_plot_link_flags= directly. If the whole flag block was
+appended, repeated =FieldworkGroup= columns must agree on group 1 for
+the same row. On an anonymous Wave, repeated =production_obs= levels
+must agree too. A join that renames the group columns with suffixes
+removes the evidence used by the warning.
 
 Pair tables from the same household identifier system.  Direct Wave
 keys precede the Country panel walk.  Mixing the two can pair different
