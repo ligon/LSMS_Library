@@ -91,3 +91,16 @@ strata and #1856 concerns Niger population coverage.
   transform fingerprints (all and `sample`), ten country and 45 wave
   `sample` hashes. Three Peru waves lacked a wave-specific config directory
   on both sides and returned no hash. No survey was built.
+
+### Follow-up review of source labels
+
+- §2. `sampling.SamplingRecord.from_config` accepts a structural tag
+  with any of four sources, but `SamplingRecord.documented` recognizes
+  only `local-documentation` and `wb-catalog`. See `sampling.py` at
+  `DOCUMENTED_SOURCE_TYPES` and the validation of `_DOCUMENT_ONLY`.
+- §4. The status must identify structural records independently of
+  evidence strength. The shipped eight happen to cite documents. An
+  invented `derived-from-data` or `not-found` record can satisfy the
+  tag freeze while adding nothing to the documentary count.
+- §5. Keep the existing flag and give the category the neutral name
+  `curated_design`. Keep the `not-stated` sentinel in its own category.
