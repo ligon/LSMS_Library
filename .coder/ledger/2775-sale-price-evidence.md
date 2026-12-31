@@ -142,3 +142,22 @@ across assertions, fixture setup and chained exceptions. As in
 `tests/served_data.py` skip a missing source only on `FileNotFoundError`.
 The sale-specific guard omits the exception itself from the skip reason.
 Keep the original checks and mark the #2210 release case `requires_s3`.
+
+### Agreement of redundant supplier amounts and scope of retained sales
+
+At `a57f3750d033d029e7a04039c910a1a6928d574f` an invented supplier
+declared an integer count or bill differing from the native column by
+one above 2**53. The report retained distinct integers. The comparison
+in `_sale_evidence.supported_sale_prices` converted them both to the
+same float. As in `metrology/_contract.py:pack_report` and
+`_frames.py:_numeric` for support counts, preserve the original numeric
+scalars when testing agreement. Numeric text may occur in the optional
+native copy. Verify agreement and disagreement across integer, float
+and text forms with held and external reports. Keep the provider masks,
+price arithmetic and canonical fitter paths unchanged.
+
+The five-wave release replay also found zero-only groups without a
+harvest match. The #1457 alternate-unit and Farm-level placements require
+a positive quantity or receipt. Clarify the scope of the #2775 note in
+Malawi’s `_/CONTENTS.org`. The sale sums preserve recorded pieces on
+retained reports. Do not change the existing placements or add rows.
