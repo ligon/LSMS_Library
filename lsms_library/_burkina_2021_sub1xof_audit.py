@@ -5,6 +5,17 @@ Cross-Section (catalog 6277, ``Data/Cross_Section/s07b_me_bfa2021.dta``) whose
 implied native unit value ``s07bq08 / s07bq07a <= 1 XOF`` — a pattern absent
 from both the 2021-22 Panel (0 / 50,270 paid lines) and 2018-19 (0 / 97,966).
 
+What it measures, and what it does not.  The rows are selected on the ratio of
+the bill to the count, so a low ratio can come from the bill, from the count or
+from neither being wrong.  The ratios, slopes and ``ehcvm_conso`` comparison below
+describe the selected rows.  They can count against a reading that predicts
+something else, but they do not say which field is affected, or how.
+
+Two peer medians appear.  :func:`screen_sub1xof_hypotheses` uses the screen's
+``cell_unit_value`` (recent paid reports above the cutoff in the same product,
+unit and size).  :func:`compare_non25_bill_scaling` uses paid reports on the
+25-FCFA grid, with no recency rule or cutoff.
+
 Key design properties:
   * Read-only: never mutates served tables, cache files, or input DataFrames.
   * Build-isolated: imported by no wave/country builder and registered in no
@@ -14,8 +25,7 @@ Key design properties:
     files exclusively through :func:`lsms_library.local_tools.get_dataframe` and
     :func:`lsms_library.paths.countries_root`.
 
-Row-level outputs retain household keys (``grappe``, ``menage``) for local
-verification only; keep row-level frames private and report aggregates only.
+Row-level outputs retain the household keys (``grappe``, ``menage``).
 """
 from __future__ import annotations
 
@@ -70,19 +80,20 @@ def screen_sub1xof_hypotheses(
     coin_grid: float = CFA_COIN_GRID,
     five_grid: float = CFA_FIVE_GRID,
 ) -> pd.DataFrame:
-    """Annotate flagged ``<= max_unit_value`` rows with competing-hypothesis ratios.
+    """Annotate flagged ``<= max_unit_value`` rows with ratios for five arithmetic readings.
 
     Takes the ``rows`` DataFrame from :func:`lsms_library.food_audit.screen_last_purchases`
     (or :func:`lsms_library.food_audit.last_purchase_screen`) without mutating it,
     selects rows with ``paid`` and ``unit_value <= max_unit_value``, and attaches
-    quantitative tests for five competing mechanisms against ``cell_unit_value``:
+    one ratio to ``cell_unit_value`` per reading.  A ratio near 1 says the reading
+    lands on the peer median; it does not show that the reading is what happened:
 
     1. ``ratio_raw_uv_to_peer``: ``(s07bq08 / s07bq07a) / cell_unit_value`` (as recorded).
-    2. ``ratio_bill_as_uv_to_peer``: ``s07bq08 / cell_unit_value`` (per-unit price
-       or unit-value fence written into ``s07bq08`` without multiplying by ``s07bq07a``).
-    3. ``ratio_100x_uv_to_peer``: ``(100 * unit_value) / cell_unit_value`` (two dropped zeros).
-    4. ``ratio_1000x_uv_to_peer``: ``(1000 * unit_value) / cell_unit_value`` (thousands entry).
-    5. ``ratio_swapped_to_peer``: ``(s07bq07a / s07bq08) / cell_unit_value`` (field swap).
+    2. ``ratio_bill_as_uv_to_peer``: ``s07bq08 / cell_unit_value`` (the bill read as
+       a price per unit).
+    3. ``ratio_100x_uv_to_peer``: ``(100 * unit_value) / cell_unit_value`` (the bill times 100).
+    4. ``ratio_1000x_uv_to_peer``: ``(1000 * unit_value) / cell_unit_value`` (the bill times 1,000).
+    5. ``ratio_swapped_to_peer``: ``(s07bq07a / s07bq08) / cell_unit_value`` (bill and count exchanged).
     """
     cutoff = _validate_positive_finite(max_unit_value, "max_unit_value")
     c_grid = _validate_positive_finite(coin_grid, "coin_grid")
@@ -143,7 +154,7 @@ def screen_sub1xof_hypotheses(
 
 
 def summarize_hypotheses(flagged: pd.DataFrame) -> pd.DataFrame:
-    """Summarize each competing hypothesis ratio against ``cell_unit_value``."""
+    """Summarize each reading's ratio to ``cell_unit_value``."""
     specs = (
         ("raw_uv", "ratio_raw_uv_to_peer"),
         ("bill_as_unit_price", "ratio_bill_as_uv_to_peer"),
@@ -189,11 +200,12 @@ def bill_quantity_elasticity(
 ) -> pd.DataFrame:
     """Within-cell OLS elasticity of ``log(s07bq08)`` on ``log(s07bq07a)``.
 
-    A constant bill rescaling (``bill / 100`` or ``bill / 1000``) preserves the
-    unit elasticity ``d log(bill) / d log(count) ≈ +1``. Writing a per-unit
-    value or lower fence into ``s07bq08`` breaks that proportionality
-    (``slope <= 0`` on flagged rows vs ``+0.4`` to ``+0.96`` on unflagged rows
-    in the same product-unit-size cell).
+    Dividing ordinary bills by one constant would leave their slope as it was, so a
+    flat slope on the flagged rows counts against that reading in that cell.  It
+    does not separate the readings that remain: bills that do not depend on the
+    count and counts that are wrong beside ordinary bills give the same flat slope.
+    The flagged rows are selected on ``bill / count``, so neither slope is a
+    population elasticity.
     """
     cutoff = _validate_positive_finite(max_unit_value, "max_unit_value")
     if isinstance(min_flagged, bool) or not isinstance(min_flagged, Integral) or min_flagged < 2:
@@ -267,12 +279,14 @@ def compare_non25_bill_scaling(
 ) -> pd.DataFrame:
     """Measure how off-25-FCFA-grid bills scale with purchase count ``s07bq07a``.
 
-    In 2021-22 Panel, off-25-FCFA bills (5.72% of paid rows) maintain a constant
-    unit value ratio (``~1.7-1.9x`` cell median) while ``bill / cell_median_uv``
-    grows linearly with ``s07bq07a``. In 2021-22 Cross-Section, off-25-FCFA
-    bills (10.97% of paid rows) hold ``bill / cell_median_uv`` flat (~0.5-1.05)
-    for ``s07bq07a >= 3``, driving ``uv / cell_median_uv`` down as ``1 / count``
-    and producing 238 of the 260 sub-1-XOF rows.
+    The cell median here is over paid reports on the grid, with no recency rule.
+    Medians by count bin: in the 2021-22 Panel the unit value of the off-grid bills
+    (5.72% of paid rows) stays at 1.7-1.9 times the cell median up to a count of 50
+    (four rows lie above that), so their bills rise with the count.  In the
+    Cross-Section (10.97% of paid rows) the bill stays at 0.5-1.05 times the cell
+    median from a count of 3 up, so the unit value falls; 238 of the 260 flagged
+    rows are off the grid.  The table describes how the two files differ.  It does
+    not identify the step that made them differ.
     """
     grid = _validate_positive_finite(coin_grid, "coin_grid")
     cutoff = _validate_positive_finite(max_unit_value, "max_unit_value")
@@ -330,7 +344,11 @@ def reconcile_with_conso(
 
     Matches on ``(grappe, menage, vague, s07bq01 == codpr)`` without mutating
     either input. If ``conso_achat`` contains a ``modep`` column, filters to
-    ``modep == 1`` (Achat) before validating key uniqueness.
+    ``modep == 1`` (Achat).  Keys must be unique and recorded on both sides.
+
+    ``matches_876_raw`` means the annualised value is within ``rtol`` of the #876
+    value; ``differs_from_876`` means it is not, in either direction.  Neither says
+    how the consumption file was made.
     """
     tol = _validate_positive_finite(rtol, "rtol")
     ann = _validate_positive_finite(annualization, "annualization")
@@ -364,7 +382,7 @@ def reconcile_with_conso(
             ("conso_implied_uv", "float64"),
             ("ratio_conso_to_876", "float64"),
             ("conso_matches_876", "bool"),
-            ("conso_revalued_876", "bool"),
+            ("conso_differs_876", "bool"),
             ("conso_status", "string"),
         ):
             out[col] = pd.Series(dtype=dtype)
@@ -374,6 +392,12 @@ def reconcile_with_conso(
     out["_menage_k"] = pd.to_numeric(out["menage"], errors="coerce").astype("Int64")
     out["_vague_k"] = pd.to_numeric(out["vague"], errors="coerce").astype("Int64")
     out["_codpr_k"] = pd.to_numeric(out["s07bq01"], errors="coerce").astype("Int64")
+
+    keys_f = ["_grappe_k", "_menage_k", "_vague_k", "_codpr_k"]
+    if out[keys_f].isna().any().any():
+        raise ValueError("reconcile_with_conso: missing (grappe, menage, vague, s07bq01) in flagged")
+    if out.duplicated(subset=keys_f).any():
+        raise ValueError("reconcile_with_conso: duplicate (grappe, menage, vague, s07bq01) in flagged")
 
     conso_ren = conso[keys_c + ["depan"]].rename(columns={
         "grappe": "_grappe_k",
@@ -385,7 +409,7 @@ def reconcile_with_conso(
         conso_ren,
         on=["_grappe_k", "_menage_k", "_vague_k", "_codpr_k"],
         how="left",
-        validate="many_to_one",
+        validate="one_to_one",
     ).drop(columns=["_grappe_k", "_menage_k", "_vague_k", "_codpr_k"])
 
     rem = pd.to_numeric(merged["purchased_remainder"], errors="coerce").to_numpy(dtype=float)
@@ -410,20 +434,20 @@ def reconcile_with_conso(
         )
 
     matches = valued & has_depan & np.isclose(exp_wk, exp_876, rtol=tol, atol=0.0)
-    revalued = valued & has_depan & ~matches
+    differs = valued & has_depan & ~matches
     status = np.select(
         [
             ~pos_rem & ~has_depan,
             pos_rem & ~valued & has_depan,
             matches,
-            revalued,
+            differs,
             valued & ~has_depan,
         ],
         [
             "zero_remainder_no_achat",
             "unvalued_876_has_conso",
             "matches_876_raw",
-            "revalued_by_conso",
+            "differs_from_876",
             "missing_conso",
         ],
         default="other",
@@ -434,20 +458,41 @@ def reconcile_with_conso(
     merged["conso_implied_uv"] = conso_uv
     merged["ratio_conso_to_876"] = ratio
     merged["conso_matches_876"] = matches
-    merged["conso_revalued_876"] = revalued
+    merged["conso_differs_876"] = differs
     merged["conso_status"] = pd.Series(status, index=merged.index, dtype="string")
     return merged
 
 
+def _sum_recorded(values: pd.Series) -> float:
+    """Sum the recorded values; NaN, not 0, where none is recorded."""
+    return values.sum(min_count=1)
+
+
+def summarize_conso_status(reconciled: pd.DataFrame) -> pd.DataFrame:
+    """Rows and weekly sums by ``conso_status``."""
+    return (
+        reconciled.groupby("conso_status", dropna=False)
+        .agg(
+            rows=("s07bq08", "size"),
+            exp_876_sum=("exp_876", _sum_recorded),
+            exp_conso_weekly_sum=("exp_conso_weekly", _sum_recorded),
+            exp_if_bill_is_uv_sum=("exp_if_bill_is_uv", _sum_recorded),
+            exp_if_peer_uv_sum=("exp_if_peer_uv", _sum_recorded),
+        )
+        .reset_index()
+        .sort_values("rows", ascending=False, ignore_index=True)
+    )
+
+
 def summarize_by_product(reconciled: pd.DataFrame) -> pd.DataFrame:
-    """Aggregate flagged rows to the 17-product table (no household identifiers)."""
+    """Aggregate flagged rows to one row per product."""
     if reconciled.empty:
         return pd.DataFrame(columns=[
             "s07bq01", "prod_label", "n", "with_remainder", "valued_876",
             "unpriced_with_remainder", "strictly_below_cutoff", "equal_cutoff",
             "off_25_grid", "median_count", "median_bill", "median_uv",
             "exp_876_sum", "conso_matched", "conso_matches_876",
-            "conso_revalued_876", "exp_conso_weekly_sum",
+            "conso_differs_876", "exp_conso_weekly_sum",
         ])
 
     df = reconciled.copy()
@@ -471,11 +516,11 @@ def summarize_by_product(reconciled: pd.DataFrame) -> pd.DataFrame:
             median_count=("s07bq07a", "median"),
             median_bill=("s07bq08", "median"),
             median_uv=("unit_value", "median"),
-            exp_876_sum=("exp_876", "sum"),
+            exp_876_sum=("exp_876", _sum_recorded),
             conso_matched=("depan", "count"),
             conso_matches_876=("conso_matches_876", "sum"),
-            conso_revalued_876=("conso_revalued_876", "sum"),
-            exp_conso_weekly_sum=("exp_conso_weekly", "sum"),
+            conso_differs_876=("conso_differs_876", "sum"),
+            exp_conso_weekly_sum=("exp_conso_weekly", _sum_recorded),
         )
         .reset_index()
         .rename(columns={"_s07bq01_int": "s07bq01"})
@@ -484,7 +529,7 @@ def summarize_by_product(reconciled: pd.DataFrame) -> pd.DataFrame:
     for col in (
         "n", "with_remainder", "valued_876", "unpriced_with_remainder",
         "strictly_below_cutoff", "equal_cutoff", "off_25_grid",
-        "conso_matched", "conso_matches_876", "conso_revalued_876",
+        "conso_matched", "conso_matches_876", "conso_differs_876",
     ):
         grouped[col] = grouped[col].astype(int)
     return grouped
@@ -501,13 +546,13 @@ def audit_burkina_three_files(
     Never writes parquets or mutates served tables.
 
     Returns a dict with keys:
-      * ``three_file_table`` — exact 3-file reproduction table (aggregate only)
+      * ``three_file_table`` — counts for the three files
       * ``by_product`` — 17-product breakdown with ``ehcvm_conso`` counts
-      * ``hypotheses`` — quantitative scorecard of the 5 competing hypotheses
+      * ``hypotheses`` — ratio to the peer median under each of the 5 readings
       * ``elasticity`` — within-cell ``log(bill)`` vs ``log(count)`` slopes
       * ``panel_non25_scaling`` / ``cs_non25_scaling`` — off-25-FCFA scaling tables
       * ``conso_summary`` — breakdown of ``ehcvm_conso`` ``conso_status`` counts & sums
-      * ``flagged_reconciled`` — private row-level reconciled frame (keep private)
+      * ``flagged_reconciled`` — row-level reconciled frame
     """
     cutoff = _validate_positive_finite(max_unit_value, "max_unit_value")
     with warnings.catch_warnings():
@@ -580,19 +625,6 @@ def audit_burkina_three_files(
     )
     reconciled = reconcile_with_conso(flagged, conso_cs)
 
-    conso_summary = (
-        reconciled.groupby("conso_status", dropna=False)
-        .agg(
-            rows=("s07bq08", "size"),
-            exp_876_sum=("exp_876", "sum"),
-            exp_conso_weekly_sum=("exp_conso_weekly", "sum"),
-            exp_if_bill_is_uv_sum=("exp_if_bill_is_uv", "sum"),
-            exp_if_peer_uv_sum=("exp_if_peer_uv", "sum"),
-        )
-        .reset_index()
-        .sort_values("rows", ascending=False, ignore_index=True)
-    )
-
     return {
         "three_file_table": three_file_table,
         "by_product": summarize_by_product(reconciled),
@@ -600,6 +632,6 @@ def audit_burkina_three_files(
         "elasticity": bill_quantity_elasticity(cs_rows.loc[cs_rows["paid"].fillna(False)], max_unit_value=cutoff),
         "panel_non25_scaling": compare_non25_bill_scaling(p_rows.loc[p_rows["paid"].fillna(False)], max_unit_value=cutoff),
         "cs_non25_scaling": compare_non25_bill_scaling(cs_rows.loc[cs_rows["paid"].fillna(False)], max_unit_value=cutoff),
-        "conso_summary": conso_summary,
+        "conso_summary": summarize_conso_status(reconciled),
         "flagged_reconciled": reconciled,
     }

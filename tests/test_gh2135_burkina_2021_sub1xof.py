@@ -3,12 +3,10 @@
 Two tiers:
 1. Synthetic / static tests (offline, no microdata):
    - Sub-1-XOF screening boundaries, grid flags, and input immutability.
-   - Quantitative discrimination between unit-price-in-bill, 1000x thousands
-     truncation, 100x scaling, and bill/count field swap via hypothesis ratios,
-     within-cell ``log(bill)`` vs ``log(count)`` elasticity, and off-25-FCFA
-     scaling across quantity bins (Panel-like vs Cross-Section-like).
+   - Ratios to the peer median under five readings, within-cell ``log(bill)`` on
+     ``log(count)`` slopes, and off-25-FCFA scaling across count bins.
    - ``ehcvm_conso`` (``modep == 1``, 365/7 annualization) reconciliation across
-     all status arms and duplicate-key refusal.
+     all status arms, duplicate-key refusal on both sides, and NaN sums.
    - Build-closure isolation: AST scan confirming no builder imports
      ``_burkina_2021_sub1xof_audit``, non-registration in ``_BUILD_TRANSFORMS``,
      and deterministic 64-hex SHA-256 cache-hash checks (no hardcoded hashes).
@@ -18,11 +16,10 @@ Two tiers:
      17 products, 162 vague 1 / 98 vague 2; 258 positive remainder, 253 valued
      by #876, 5 unpriced positive remainder, 218 strictly < 1 XOF among positive
      remainder, 2,594.80 XOF served #876 sum).
-   - Pins the exact 17-product counts, hypothesis discrimination, Panel vs
-     Cross-Section off-25-FCFA scaling divergence, and ``ehcvm_conso`` oracle
-     reconciliation (161/253 raw match, 92/253 revalued).
+   - Pins the 17-product counts, the ratios, the Panel and Cross-Section scaling
+     tables, and the ``ehcvm_conso`` comparison (161 of 253 match, 92 differ).
 
-Zero real household IDs appear in this file.
+None of these identifies the field that is wrong or how it came to be.
 """
 from __future__ import annotations
 
@@ -171,19 +168,21 @@ class TestSub1XofHypothesesSynthetic:
         assert summary.loc["bill_as_unit_price", "within_2x"] == 2
         assert summary.loc["scale_1000x", "within_2x"] == 0
 
-    def test_distinguishes_thousands_truncation_from_unit_price_via_elasticity(self):
-        # Mechanism 1: unit-price-in-bill (bill constant ~15 across varied counts -> slope ~ 0)
-        # Mechanism 2: 1000x truncation of total bill (bill = count * 25000 / 1000 -> slope == +1)
+    def test_slope_separates_one_constant_rescaling_from_bills_unrelated_to_the_count(self):
+        # Product 10: the bill is 10 whatever the count.  A per-unit amount in the bill
+        # gives this, and so do ten one-unit purchases whose counts are wrong, so the slope
+        # does not say which field is wrong.
+        # Product 20: every bill divided by the same constant -> slope as before (+1).
         counts = np.array([10.0, 15.0, 20.0, 25.0, 30.0, 40.0, 50.0, 60.0, 80.0, 100.0])
         rows = []
         # Normal rows for both products (slope = +1.0)
         for i, q in enumerate(counts, start=1):
             rows.append({"s07bq01": 10, "s07bq07b": 139, "s07bq07c": 1, "s07bq07a": q, "s07bq08": 25.0 * q})
             rows.append({"s07bq01": 20, "s07bq07b": 139, "s07bq07c": 1, "s07bq07a": q, "s07bq08": 500.0 * q})
-        # Product 10 flagged: constant per-unit lower fence (10 XOF) regardless of count -> slope == 0
+        # Product 10 flagged: bill 10 at every count -> slope == 0
         for q in counts:
             rows.append({"s07bq01": 10, "s07bq07b": 139, "s07bq07c": 1, "s07bq07a": q, "s07bq08": 10.0})
-        # Product 20 flagged: true 1000x scaling of total bill (500 * q / 1000 = 0.5 * q) -> slope == +1
+        # Product 20 flagged: 500 * q / 1000 = 0.5 * q -> slope == +1
         for q in counts:
             rows.append({"s07bq01": 20, "s07bq07b": 139, "s07bq07c": 1, "s07bq07a": q, "s07bq08": 0.5 * q})
 
@@ -199,13 +198,13 @@ class TestSub1XofHypothesesSynthetic:
             {"s07bq01": 146, "s07bq07b": 111, "s07bq07c": 1, "s07bq07a": float(q), "s07bq08": 25.0 * q}
             for q in (1, 2, 4, 10, 20)
         ]
-        # Panel-like off-25-grid rows: clamped unit value 45 XOF multiplied by q -> uv/c = 1.8, bill/c = 1.8*q
+        # Panel-like off-25-grid rows: bill 45 * q -> uv/c = 1.8, bill/c = 1.8*q
         # Use counts not divisible by 5 so 45 * q stays off the 25-FCFA grid.
         panel_n25 = [
             {"s07bq01": 146, "s07bq07b": 111, "s07bq07c": 1, "s07bq07a": float(q), "s07bq08": 45.0 * q}
             for q in (1, 2, 7, 13, 27)
         ]
-        # Cross-section-like off-25-grid rows: unit-value fence 15 XOF NOT multiplied by q -> bill/c = 0.6 flat
+        # Cross-section-like off-25-grid rows: bill 15 at every q -> bill/c = 0.6
         cs_n25 = [
             {"s07bq01": 146, "s07bq07b": 111, "s07bq07c": 1, "s07bq07a": float(q), "s07bq08": 15.0}
             for q in (1, 2, 7, 13, 27)
@@ -246,13 +245,13 @@ class TestSub1XofHypothesesSynthetic:
 
         assert rec["conso_status"].tolist() == [
             "matches_876_raw",
-            "revalued_by_conso",
+            "differs_from_876",
             "missing_conso",
             "unvalued_876_has_conso",
             "zero_remainder_no_achat",
         ]
         assert rec["conso_matches_876"].tolist() == [True, False, False, False, False]
-        assert rec["conso_revalued_876"].tolist() == [False, True, False, False, False]
+        assert rec["conso_differs_876"].tolist() == [False, True, False, False, False]
         assert rec.loc[1, "conso_implied_uv"] == pytest.approx(25.0)
         assert rec.loc[1, "ratio_conso_to_876"] == pytest.approx(100.0)
 
@@ -260,12 +259,30 @@ class TestSub1XofHypothesesSynthetic:
         assert int(by_prod.loc[161, "n"]) == 3
         assert int(by_prod.loc[161, "valued_876"]) == 2
         assert int(by_prod.loc[161, "conso_matches_876"]) == 1
-        assert int(by_prod.loc[161, "conso_revalued_876"]) == 1
+        assert int(by_prod.loc[161, "conso_differs_876"]) == 1
 
         # Duplicate modep==1 keys in conso must raise.
         dup_conso = pd.concat([conso.iloc[[0]], conso.iloc[[0]]], ignore_index=True)
-        with pytest.raises(ValueError, match="duplicate"):
+        with pytest.raises(ValueError, match="in conso_achat"):
             audit.reconcile_with_conso(flagged, dup_conso)
+
+        # So must a flagged line that appears twice, or has no key: it would be counted twice.
+        dup_flagged = pd.concat([flagged, flagged.iloc[[0]]], ignore_index=True)
+        with pytest.raises(ValueError, match="duplicate .* in flagged"):
+            audit.reconcile_with_conso(dup_flagged, conso)
+        with pytest.raises(ValueError, match="missing .* in flagged"):
+            audit.reconcile_with_conso(flagged.assign(vague=np.nan), conso)
+
+        # A sum over no recorded value is missing, not 0.
+        status = audit.summarize_conso_status(rec).set_index("conso_status")
+        assert np.isnan(status.loc["missing_conso", "exp_conso_weekly_sum"])
+        assert np.isnan(status.loc["unvalued_876_has_conso", "exp_876_sum"])
+        assert status.loc["unvalued_876_has_conso", "exp_conso_weekly_sum"] == pytest.approx(300.0)
+        assert np.isnan(by_prod.loc[26, "exp_conso_weekly_sum"])
+
+        # A lower value differs too: the status has no direction.
+        lower = conso.assign(depan=conso["depan"].where(conso.index != 0, conso["depan"] / 2))
+        assert audit.reconcile_with_conso(flagged, lower).loc[0, "conso_status"] == "differs_from_876"
 
     def test_empty_and_invalid_argument_guards(self):
         screened = _synthetic_screened()
@@ -415,35 +432,39 @@ class TestGH2135HeldBurkinaFaso:
         got_counts = dict(zip(by_prod["s07bq01"].astype(int), by_prod["n"].astype(int)))
         assert got_counts == expected_counts
 
-    def test_hypothesis_discrimination_and_panel_vs_cs_scaling_divergence(self, burkina_audit):
+    def test_ratios_slopes_and_panel_vs_cs_scaling(self, burkina_audit):
         hyp = burkina_audit["hypotheses"].set_index("hypothesis")
-        # Thousands scaling (1000x) is strongly refuted: median 17.5x peer, 0 within 25%.
+        # Bills times 1,000: median 17.5 times the peer median, none within 25%.
         assert hyp.loc["scale_1000x", "evaluated"] == 260
         assert hyp.loc["scale_1000x", "median_ratio"] == pytest.approx(17.5)
         assert int(hyp.loc["scale_1000x", "within_25pct"]) == 0
         assert int(hyp.loc["scale_1000x", "within_2x"]) == 3
 
-        # Field swap is strongly refuted: median 0.095x peer, 6 within 2x.
+        # Bill and count exchanged: median 0.095 times the peer median, 6 within 2x.
         assert hyp.loc["field_swap", "median_ratio"] < 0.15
         assert int(hyp.loc["field_swap", "within_2x"]) == 6
 
-        # Unit-price-in-bill / lower-fence places 112/260 within 2x (53 within 25%, median 0.40).
+        # The bill read as a unit price: 112 of 260 within 2x, 53 within 25%, median 0.40.  The bill
+        # times 100 lands on more (138 and 71), so the ratios do not single out one reading.
         assert hyp.loc["bill_as_unit_price", "median_ratio"] == pytest.approx(0.40)
         assert int(hyp.loc["bill_as_unit_price", "within_25pct"]) == 53
         assert int(hyp.loc["bill_as_unit_price", "within_2x"]) == 112
+        assert int(hyp.loc["scale_100x", "within_25pct"]) == 71
+        assert int(hyp.loc["scale_100x", "within_2x"]) == 138
+        assert hyp.loc["scale_100x", "median_ratio"] == pytest.approx(1.75)
 
-        # Within-cell log(bill) vs log(count) elasticity refutes ANY constant bill scaling:
-        # normal rows scale positively (+0.41..+0.96), flagged rows are flat/negative (<= +0.27).
+        # Slopes in the seven cells with ten or more flagged rows: +0.41 to +0.95 on the other
+        # paid rows, -0.29 to +0.24 on the flagged ones.
         el = burkina_audit["elasticity"]
         assert len(el) == 7
         assert (el["slope_normal"] > 0.40).all()
         assert (el["slope_flagged"] < 0.30).all()
-        # The 5 largest tight cells (Beignets, The, Eau, Soumbala, Cafe) all have negative slopes.
+        # The 5 largest size-1 cells of products 26, 146, 156, 157 and 161 have negative slopes.
         neg_cells = el.loc[el["s07bq01"].isin([26, 146, 156, 157, 161]) & (el["s07bq07c"] == 1)]
         assert len(neg_cells) == 5
         assert (neg_cells["slope_flagged"] < 0.0).all()
 
-        # Panel vs Cross-Section off-25-FCFA-grid scaling divergence:
+        # Off-25-FCFA-grid bills in the two files:
         p_s = burkina_audit["panel_non25_scaling"].set_index("q_bin")
         cs_s = burkina_audit["cs_non25_scaling"].set_index("q_bin")
         # In Panel, bill/cell_uv grows linearly with q (~1.9 -> ~40.4) while uv/cell_uv stays ~1.7-1.9.
@@ -456,10 +477,10 @@ class TestGH2135HeldBurkinaFaso:
         assert cs_s.loc["[20,50)", "median_uv_over_cell"] < 0.05
         assert int(cs_s["n_uv_le_cutoff"].sum()) == 238
 
-    def test_ehcvm_conso_oracle_reconciliation(self, burkina_audit):
+    def test_ehcvm_conso_comparison(self, burkina_audit):
         csum = burkina_audit["conso_summary"].set_index("conso_status")
         assert int(csum.loc["matches_876_raw", "rows"]) == 161
-        assert int(csum.loc["revalued_by_conso", "rows"]) == 92
+        assert int(csum.loc["differs_from_876", "rows"]) == 92
         assert int(csum.loc["unvalued_876_has_conso", "rows"]) == 5
         assert int(csum.loc["zero_remainder_no_achat", "rows"]) == 2
         assert "missing_conso" not in csum.index
@@ -467,5 +488,5 @@ class TestGH2135HeldBurkinaFaso:
         # Weekly spending sums on the 253 valued rows:
         assert float(csum.loc["matches_876_raw", "exp_876_sum"]) == pytest.approx(1_781.17, abs=0.05)
         assert float(csum.loc["matches_876_raw", "exp_conso_weekly_sum"]) == pytest.approx(1_781.17, abs=0.05)
-        assert float(csum.loc["revalued_by_conso", "exp_876_sum"]) == pytest.approx(813.63, abs=0.05)
-        assert float(csum.loc["revalued_by_conso", "exp_conso_weekly_sum"]) == pytest.approx(29_161.19, abs=0.5)
+        assert float(csum.loc["differs_from_876", "exp_876_sum"]) == pytest.approx(813.63, abs=0.05)
+        assert float(csum.loc["differs_from_876", "exp_conso_weekly_sum"]) == pytest.approx(29_161.19, abs=0.5)
