@@ -203,8 +203,11 @@ def test_sample_refuses_a_half_update_or_a_cross_key_even_if_the_maps_agree(monk
     monkeypatch.setattr("lsms_library.country._read_crosswalk_json", lambda path, name: maps[name])
     assert gen._m21._linked_ids() == set(links)
     maps["panel_ids"] = {}
-    with pytest.raises(ValueError, match="paired same-key"):
+    with pytest.raises(ValueError, match="paired same-key") as caught:
         gen._m21._linked_ids()
+    # The reader must be able to find both files and the way out.
+    assert all(f"{name}.json" in str(caught.value) for name in maps)
+    assert "remove" in str(caught.value)
     maps["panel_ids"], maps["updated_ids"] = gen.crosswalks({"E2_98765004": "98765003"})
     with pytest.raises(ValueError, match="paired same-key"):
         gen._m21._linked_ids()

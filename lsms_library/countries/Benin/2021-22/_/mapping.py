@@ -38,11 +38,14 @@ def _linked_ids():
     from lsms_library.country import _read_crosswalk_json
     from lsms_library.paths import countries_root, data_root
 
+    paths = []
+
     def read(name):
         # Country.load_json_cache checks the private JSON first.
         path = data_root('Benin') / '_' / f'{name}.json'
         if not path.exists():
             path = countries_root() / 'Benin' / '_' / path.name
+        paths.append(path)
         return _read_crosswalk_json(path, name)
 
     updated = read('updated_ids')
@@ -50,7 +53,11 @@ def _linked_ids():
     if (set(updated) != {'2018-19', '2021-22'} or updated['2018-19'] or not links
             or any(not prev.isdecimal() or cur != ID_PREFIX + prev for cur, prev in links.items())
             or read('panel_ids') != {f'2021-22,{k}': f'2018-19,{v}' for k, v in links.items()}):
-        raise ValueError('Benin sample requires paired same-key links to 2018-19')
+        raise ValueError(
+            'Benin sample requires paired same-key links to 2018-19: every link must join a '
+            '2021-22 household to the 2018-19 household with the same number, in both files. '
+            f'Read {" and ".join(map(str, paths))}. Supply both files together, or remove '
+            'the private ones to use the installed links.')
     return set(links)
 
 

@@ -1270,8 +1270,9 @@ The fieldwork group does not identify a second visit.
 
 In 2021-22, 3,687 of 8,032 answer Yes to the 2021/22 cultivation gate
 and 4,345 are unobserved. Fishing has 161 Yes and 7,871 No. No household
-livestock answer is released. The framework links 6,815 later keys
-under GH #1705, superseding the earlier account of disjoint IDs.
+livestock answer is released. The framework links 6,860 later keys:
+6,815 under GH #1705 and 45 under GH #1738. This supersedes the earlier
+account of disjoint IDs.
 
 * 2026-11-10 — GH #1575 normal sample validation completed
 
@@ -1526,7 +1527,8 @@ A 2021-22 household is linked to the 2018-19 household with the SAME =(grappe, m
 | =PanelHH= = Panel, key in 2018-19                              | 6,815 | the 2018-19 id |
 | =PanelHH= = Panel, key in 2018-19, whole pre-loaded roster gone |    63 | own =E2_= id   |
 | =PanelHH= = Panel, key not in 2018-19                          |    11 | own =E2_= id   |
-| =PanelHH= = Non panel, key in 2018-19                          |   116 | own =E2_= id   |
+| =PanelHH= = Non panel, key in 2018-19, same people (GH #1738)  |    45 | the 2018-19 id |
+| =PanelHH= = Non panel, key in 2018-19, others                  |    71 | own =E2_= id   |
 | =PanelHH= = Non panel, new key                                 | 1,027 | own =E2_= id   |
 Duplicate targets: 0.  Every linked household kept its =vague=.  =panel_ids.py= refuses a release whose
 counts differ (=EXPECTED=).  The crosswalk had 6,878 links between =547f0ab86= and =efea3af54= of this
@@ -1534,14 +1536,14 @@ branch, before the ruling.
 
 ** The ids, and the single-pass hazards
 
-=updated_ids['2021-22']= maps =E2_<key>= to =<key>=, for the 6,815; =updated_ids['2018-19']= is empty.
+=updated_ids['2021-22']= maps =E2_<key>= to =<key>=, for the 6,860; =updated_ids['2018-19']= is empty.
 The =E2_= prefix (=2021-22/_/mapping.py:ID_PREFIX=) is kept on the ids the wave BUILDS, which is what
 makes =id_walk= safe here: every key of the map carries the prefix and no target does, so no key is
 also a target (no CHAIN, CLAUDE.md "Panel ID Transitive Chains") and no target is a 2021-22 household's
 own id (no RENAME-ONTO-OCCUPIED).  =panel_ids.py:check_single_pass= asserts both, over the full cover,
 as Burkina Faso's does; =tests/test_benin_panel_ids.py= executes it on the committed JSON, on each
 hazard built by hand, and on the real files, and pins the JSON through =local_tools._walk_partition=
-(chained empty, raw-only = the keys, walked-only = the targets).  The same prefix keeps the 116
+(chained empty, raw-only = the keys, walked-only = the targets).  The same prefix keeps the other 71
 recurring Non-panel keys and the 63 excepted households from meeting their 2018-19 namesakes.  Do
 not remove it.
 
@@ -1814,6 +1816,13 @@ give the new household IDs with the old proxy and derivation masks on
 a warm read.  Ordinary reads now check both choices at the wave and
 country levels.  Replace the pair together before reading.  The
 =assume_cache_fresh=True= option bypasses normal validation.
+
+A private pair must hold same-key links only, and at least one.
+Anything else stops =sample= and the tables that need it. Mali, Niger
+and Senegal accept links between different numbers. Whether Benin
+should too is undecided. A private same-key link on a Non panel
+household carries the inferred-link label without a roster check.
+=derivation_inputs= refuses it if the rosters disagree.
 
 
 * 2026-11-13 -- 2018-19 =plot_inputs=: the purchase, the gift and the blank unit
