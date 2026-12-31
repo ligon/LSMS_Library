@@ -161,3 +161,21 @@ harvest match. The #1457 alternate-unit and Farm-level placements require
 a positive quantity or receipt. Clarify the scope of the #2775 note in
 Malawi’s `_/CONTENTS.org`. The sale sums preserve recorded pieces on
 retained reports. Do not change the existing placements or add rows.
+
+### 31 December follow-up on source pairs
+
+At `ab7a5e14b4866104458c6ec608292d45e73cb77f` invented totals built
+from positive quantities beside zero receipts and the converse
+trained a sale and validated another in both public fits with both
+overrides. The same occurred with an additional genuine pair. The
+producer marked all these groups `complete`. See the companion
+[Malawi ledger](2775-malawi-sale-coverage.md) for the line correction.
+
+Keep the existing affirmative and complete check in
+`_sale_evidence.supported_sale_prices`. Test the new `unmatched`
+diagnostic through both estimators, held and external comparisons,
+archived reports, median prices and kilogram price screens. Leave
+other providers, custom valuations and cash sums alone. Explain the
+positive line requirement in the Metrology guide and API. Earlier
+totals alone cannot recreate that evidence. Rebuild from source
+before fitting an older frame.

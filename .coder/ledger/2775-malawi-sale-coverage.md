@@ -126,3 +126,30 @@ validation in the shared code are the coordinated integration work.
   `map_index` handling of missing harvest units applies after index
   promotion (#1234). The Malawi module and scheme move country-wide
   cache fingerprints.
+
+### 31 December follow-up on matched positive pairs
+
+At `ab7a5e14b4866104458c6ec608292d45e73cb77f` the counter
+`_sale_both` proves presence alone. Two invented Yes lines with a
+positive amount opposite a recorded zero on each side yielded a price
+after either grouping, even beside a third genuine pair. The statement
+in `CONTENTS.org` that every line recording both amounts is complete
+needs a qualification for pricing.
+
+Reuse `_sale_line_counts` and `_group_sales` to count mismatched pairs
+before either sum. For wholly recorded groups distinguish `unmatched`
+whenever any line is neither a positive pair nor a double zero. A
+recorded 0/0 adds nothing and is complete. Missing pieces keep their
+existing coverage distinctions. Keep the gate separate. Preserve known
+amounts, including zero, and supply two zeros only for wholly blank,
+unanimous No groups. Keep existing admission, placement and #1702.
+
+Use the existing numeric screen in `lsms_library/_sale_evidence.py`
+for sale amounts. Refuse malformed supplied amounts with constant
+diagnostics before they can count as missing or become synthetic
+numbers. A Boolean gate must not look like Yes. Verify direct and
+pre-summed pieces, nulls, decimals, reference prices and conflicting
+targets. Extend the precise #1190 inverse for the new counter and
+readers while retaining its fixture digest and full source comparison.
+Review the registry, country note and canonical `Sale_coverage` wording.
+Released counts for the new category need a separate replay.
