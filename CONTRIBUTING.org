@@ -780,6 +780,22 @@ required files before relying on the smoke test.
 
 A test file that skips tests while it runs (=pytest.skip= in a test or fixture) must be listed, with a reason, in ~.github/pr_data_shards.json~, or the =pr-data-validation= check fails and prints the line to add; the docstring of ~scripts/pr_data_shards.py~ explains this and how to refresh the numbers.
 
+** A short data check for a pull request tested in full locally
+
+The =pr-data-validation= check normally runs every test, survey-file tests included, on four GitHub machines (about 90 minutes).  A pull request whose exact merge already passed all of them locally can skip those machines (GH #2846).  =unit-tests= still runs on GitHub.
+
+1. Bring the branch up to date with ~development~, so the head commit is the merge to be tested (or make a local merge commit and test that).
+2. Run both local jobs on that commit: ~bin/local_suite.sbatch~ (the ordinary suite) and ~bin/local_suite_data.sbatch~ (every =requires_s3= test, offline, from the cached survey files, with an empty data root).  Each writes a one-line result file; their headers list the site settings.
+3. Certify: ~scripts/certify_local.py <PR number or head SHA> --results <dir> --dry-run~, then without ~--dry-run~.  It refuses unless both results exist and pass for exactly the tree that merging the head with the current ~development~ gives.  It posts a commit status, =local-certified=, on the head commit, holding the ~development~ commit, the tree and the four counts.
+4. Open the pull request, or mark it ready, *after* certifying: posting a status starts no run.  For a run that already started, use "Re-run all jobs".
+
+Who and what is trusted:
+- Anyone with write access may certify (@ligon, 2026-12-31); the workflow accepts the status only from a person with write or admin permission, never from an app or a workflow token.
+- The certificate covers one head commit merged with one ~development~ commit.  A push, or a new run after ~development~ has moved, validates in full unless that new merge is tested and certified again.
+- Any doubt (no status, a failed lookup, another base or tree, a later =error= status) gives the full run, never a green check.  ~scripts/certify_local.py <PR> --revoke~ withdraws a certificate; ~--check~ shows what the workflow would read.
+
+Do not add =local-certified= to the required checks.  The local survey-file run is not identical to GitHub's: it does not load ~tests/conftest.py~ and has no per-file skip accounting, so read the skipped count in the result line.
+
 ** Referencing issues from a pull request
 
 The repository's default branch is ~master~, but routine pull requests

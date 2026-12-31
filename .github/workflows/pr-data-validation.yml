@@ -50,15 +50,32 @@ env:
 jobs:
   # A draft PR runs nothing here: `classify` skips, so the shards skip with it.
   # The classifier still refuses a draft, as a second guard.
+  #
+  # Three routes (the third is GH #2846), chosen by each shard for the exact
+  # merge it checked out: `docs`, `full`, and `certified`.  `certified` is
+  # `full` with the work already done elsewhere: the head commit carries a
+  # `local-certified` status saying that this merge passed the ordinary suite
+  # and every survey-file test on the cluster.  Doubt of any kind (no status,
+  # a failed lookup, another base, another tree, a poster without write
+  # access) is `full`.
   classify:
     name: Classify PR data request
     if: ${{ github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
-    permissions: {}
+    # Read access to commit statuses, for the certificate lookup below (GH
+    # #2846).  Nothing else: no contents, no checkout, no secret.
+    permissions:
+      statuses: read
     outputs:
       mode: ${{ steps.event.outputs.mode }}
       head: ${{ steps.event.outputs.head }}
       base: ${{ steps.event.outputs.base }}
+      # Either `verified` with the four checked values, or `none` and nothing.
+      certificate: ${{ steps.certificate.outputs.certificate }}
+      certificate_base: ${{ steps.certificate.outputs.certificate_base }}
+      certificate_tree: ${{ steps.certificate.outputs.certificate_tree }}
+      certificate_id: ${{ steps.certificate.outputs.certificate_id }}
+      certificate_counts: ${{ steps.certificate.outputs.certificate_counts }}
     steps:
       - name: Classify and refuse ineligible requests before checkout
         id: event
@@ -115,6 +132,133 @@ jobs:
               print('PR data request classification: ' + decision['mode'])
           PY
           # END_PR_DATA_EVENT_GATE
+      # GH #2846.  A pull request whose exact merge passed every test on the
+      # cluster, survey-file tests included, may skip the four data machines.
+      # The record of that is a commit status with the context
+      # `local-certified` on the head commit, posted by scripts/certify_local.py.
+      # This step only LOOKS; it decides nothing about the route.  It runs
+      # once, so the four legs cannot read different answers, and it runs here
+      # so that the token never reaches a job that holds a checkout of the
+      # pull request or the data credentials.
+      #
+      # What it accepts: the NEWEST `local-certified` status on the event's
+      # head commit, in this repository, with state `success`, a description
+      # in the exact v1 form, and a creator who is a person (not an app or
+      # the Actions bot) with write or admin permission here.  A later
+      # `failure` or `error` status therefore revokes an earlier certificate.
+      # Anything else, a failed request included, is "no certificate": the
+      # step still succeeds, writes `certificate=none`, and the legs take the
+      # route they would have taken without this step.  It never fails the
+      # job and never selects green.
+      #
+      # It has no `if`: it runs only after the event gate above succeeded, so
+      # never for a fork, a draft or another base.  The description is text a
+      # writer chose; it is read from the API response, matched in full
+      # against a fixed pattern, and only the matched SHAs and integers leave
+      # this step.
+      - name: Look for a local certificate on the head commit
+        id: certificate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.event.outputs.head }}
+        run: |
+          # BEGIN_PR_DATA_CERTIFICATE_LOOKUP
+          python3 -I -S -B - <<'PY'
+          import json
+          import os
+          import re
+          import urllib.request
+
+          CONTEXT = 'local-certified'
+          DESCRIPTION = re.compile(r'v1 base=([0-9a-f]{40}) tree=([0-9a-f]{40})'
+                                   r' unit=([0-9]{1,7})/([0-9]{1,7}) data=([0-9]{1,7})/([0-9]{1,7})')
+          LOGIN = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?')
+          WRITERS = {'admin', 'write'}
+          PAGE = 100
+
+
+          class NoCertificate(Exception):
+              pass
+
+
+          def read_certificate(statuses, permission_of, head):
+              """The checked fields of a valid certificate on `head`, or NoCertificate.
+
+              `statuses` is the API's list for the head commit; `permission_of`
+              returns the collaborator-permission record of a login.
+              """
+              if not isinstance(statuses, list) or len(statuses) >= PAGE:
+                  raise NoCertificate('the status list is unreadable or too long to name the newest')
+              mine = [s for s in statuses if isinstance(s, dict) and s.get('context') == CONTEXT]
+              if not mine:
+                  raise NoCertificate('no local-certified status on the head commit')
+              if any(type(s.get('id')) is not int for s in mine):
+                  raise NoCertificate('a local-certified status has no identity')
+              newest = max(mine, key=lambda s: s['id'])
+              if newest.get('state') != 'success':
+                  raise NoCertificate('the newest local-certified status is not a success')
+              url = newest.get('url')
+              if not isinstance(url, str) or not url.endswith('/statuses/' + head):
+                  raise NoCertificate('the status is not on the head commit')
+              description = newest.get('description')
+              match = DESCRIPTION.fullmatch(description) if isinstance(description, str) else None
+              if match is None:
+                  raise NoCertificate('the description is not a v1 certificate')
+              base, tree, unit, unit_skipped, data, data_skipped = match.groups()
+              if int(unit) == 0 or int(data) == 0:
+                  raise NoCertificate('the certificate reports a suite that ran no test')
+              creator = newest.get('creator')
+              login = creator.get('login') if isinstance(creator, dict) else None
+              if (not isinstance(login, str) or not LOGIN.fullmatch(login)
+                      or creator.get('type') != 'User'):
+                  raise NoCertificate('the certificate was not posted by a person')
+              record = permission_of(login)
+              user = record.get('user') if isinstance(record, dict) else None
+              if (not isinstance(user, dict) or user.get('login') != login
+                      or user.get('type') != 'User' or record.get('permission') not in WRITERS):
+                  raise NoCertificate('the poster has no write access to this repository')
+              return {'certificate': 'verified', 'certificate_base': base, 'certificate_tree': tree,
+                      'certificate_id': str(newest['id']),
+                      'certificate_counts': f'unit={unit}/{unit_skipped} data={data}/{data_skipped}'}
+
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+
+
+          def get(path):
+              request = urllib.request.Request(os.environ['GITHUB_API_URL'] + path, headers={
+                  'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
+                  'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28',
+                  'User-Agent': 'pr-data-validation'})
+              with urllib.request.build_opener(NoRedirect).open(request, timeout=20) as response:
+                  if response.status != 200:
+                      raise NoCertificate('the lookup did not succeed')
+                  return json.load(response)
+
+
+          if __name__ == '__main__':
+              decision = {'certificate': 'none'}
+              try:
+                  repository, head = os.environ['GITHUB_REPOSITORY'], os.environ['HEAD_SHA']
+                  if (not re.fullmatch('[0-9a-f]{40}', head)
+                          or not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repository)):
+                      raise NoCertificate('no exact head commit to look up')
+                  decision = read_certificate(
+                      get(f'/repos/{repository}/commits/{head}/statuses?per_page={PAGE}'),
+                      lambda login: get(f'/repos/{repository}/collaborators/{login}/permission'), head)
+                  reason = 'found, to be checked against the merge by every shard'
+              except NoCertificate as error:
+                  reason = 'none (' + str(error) + ')'
+              except Exception as error:  # any doubt is "no certificate", never a failure
+                  reason = 'none (lookup failed: ' + type(error).__name__ + ')'
+              with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as stream:
+                  for key, value in decision.items():
+                      stream.write(f'{key}={value}\n')
+              print('Local certificate: ' + reason)
+          PY
+          # END_PR_DATA_CERTIFICATE_LOOKUP
 
   shard:
     # The work, in four equal legs.  Each leg has its own runner, so its own
@@ -203,6 +347,9 @@ jobs:
           EXPECTED_MERGE: ${{ github.sha }}
           EXPECTED_HEAD: ${{ needs.classify.outputs.head }}
           EVENT_BASE: ${{ needs.classify.outputs.base }}
+          CERTIFICATE: ${{ needs.classify.outputs.certificate }}
+          CERTIFICATE_BASE: ${{ needs.classify.outputs.certificate_base }}
+          CERTIFICATE_TREE: ${{ needs.classify.outputs.certificate_tree }}
         run: |
           # What this step guards (GH #932): the tree tested is GitHub's merge
           # of exactly the event's head onto a DEVELOPMENT commit, and both
@@ -261,13 +408,41 @@ jobs:
             ' <<< "$receipt")
           fi
 
-          case "$mode" in docs|full) ;; *) exit 1 ;; esac
+          # GH #2846: the certified route.  Reached only from `full`, only with
+          # a certificate the classifier verified, and only when the
+          # DEVELOPMENT commit this merge sits on holds the binding script, so
+          # the pull request that introduces the route cannot use it.  The
+          # script (no network, no token) accepts when the certificate names
+          # exactly this merge's development parent AND the tree that was
+          # tested is this merge's tree.  Every other outcome, an error
+          # included, leaves the route at `full`.
+          if [ "$mode" = full ] && [ "${CERTIFICATE:-}" = verified ]; then
+            certified_entry=$(git --no-replace-objects ls-tree "$EXPECTED_BASE" -- .github/scripts/pr_certified_route.py)
+            if [[ "$certified_entry" =~ ^100644[[:space:]]blob[[:space:]][0-9a-f]{40}[[:space:]]\.github/scripts/pr_certified_route\.py$ ]]; then
+              git --no-replace-objects show --no-textconv "$EXPECTED_BASE:.github/scripts/pr_certified_route.py" > "$policy/pr_certified_route.py"
+              if bound=$(python3 -I -S -B "$policy/pr_certified_route.py" "$PWD" "$EXPECTED_MERGE" "$EXPECTED_BASE" "$EXPECTED_HEAD" "${CERTIFICATE_BASE:-}" "${CERTIFICATE_TREE:-}") \
+                 && [ "$bound" = "certified $EXPECTED_MERGE $EXPECTED_BASE $EXPECTED_HEAD ${CERTIFICATE_TREE:-}" ]; then
+                mode=certified
+              else
+                printf 'The local certificate does not match this merge: full validation\n'
+              fi
+            else
+              printf 'Development commit %s has no certified route: full validation\n' "$EXPECTED_BASE"
+            fi
+          fi
+
+          case "$mode" in docs|full|certified) ;; *) exit 1 ;; esac
           printf 'mode=%s\n' "$mode" >> "$GITHUB_OUTPUT"
           printf 'Exact checkout validation route: %s\n' "$mode"
+      # A certified leg installs nothing and reads nothing more (GH #2846).
       - uses: actions/setup-python@v5
+        id: python
+        if: ${{ steps.route.outputs.mode != 'certified' }}
         with:
           python-version: '3.11'
       - name: Install Poetry
+        id: poetry
+        if: ${{ steps.route.outputs.mode != 'certified' }}
         run: pip install poetry
       # The docs route is short and runs whole on leg 1; the other legs only
       # confirm the route.
@@ -395,6 +570,9 @@ jobs:
           ELIGIBILITY: ${{ steps.guard.outcome }}
           EXACT_ROUTE: ${{ steps.route.outcome }}
           ROUTE: ${{ steps.route.outputs.mode }}
+          CERTIFICATE: ${{ needs.classify.outputs.certificate }}
+          SETUP_PYTHON: ${{ steps.python.outcome }}
+          SETUP_POETRY: ${{ steps.poetry.outcome }}
           DOC_DEPENDENCIES: ${{ steps.docs_dependencies.outcome }}
           DOC_RECIPE: ${{ steps.docs_recipe.outcome }}
           DATA_DEPENDENCIES: ${{ steps.native_dependencies.outcome }}
@@ -409,12 +587,25 @@ jobs:
           import os
 
 
-          def require_route(eligibility, exact_route, mode, docs, native, shard):
+          def require_route(eligibility, exact_route, mode, docs, native, shard,
+                            certificate=None, setup=None):
+              """The route the exact-checkout step selected ran, whole, and no other.
+
+              On the certified route (GH #2846) every later step is skipped, which
+              is also what a refusal or a failure looks like.  So it is accepted
+              only on three positive facts: the guard and the route step both
+              succeeded, the route step itself wrote `certified`, and the
+              classifier reported a verified certificate.  A skip, an empty
+              output or a failed lookup has none of them.
+              """
               if eligibility != 'success' or exact_route != 'success':
                   raise ValueError('PR validation did not establish an eligible exact checkout')
               ran_docs = ('success' if shard == '1' else 'skipped',) * 2
               if (mode == 'docs' and docs == ran_docs and native == ('skipped',) * 6
                       or mode == 'full' and native == ('success',) * 6 and docs == ('skipped',) * 2):
+                  return True
+              if (mode == 'certified' and certificate == 'verified' and setup == ('skipped',) * 2
+                      and docs == ('skipped',) * 2 and native == ('skipped',) * 6):
                   return True
               raise ValueError('The selected PR validation route did not complete exactly')
 
@@ -426,7 +617,8 @@ jobs:
                                 tuple(e.get(k) for k in ('DOC_DEPENDENCIES', 'DOC_RECIPE')),
                                 tuple(e.get(k) for k in ('DATA_DEPENDENCIES', 'DATA_CREDENTIALS', 'DATA_READER',
                                                          'DATA_PREBUILD', 'DATA_FINALIZE', 'DATA_RECIPE')),
-                                e.get('SHARD'))
+                                e.get('SHARD'), e.get('CERTIFICATE'),
+                                tuple(e.get(k) for k in ('SETUP_PYTHON', 'SETUP_POETRY')))
                   with open(e['GITHUB_OUTPUT'], 'a', encoding='utf-8') as stream:
                       stream.write(f"route_{e['SHARD']}={e['ROUTE']}\n")
               except (KeyError, OSError, ValueError) as error:
@@ -447,7 +639,9 @@ jobs:
     #
     # It has no checkout, no secret and no token permission.  It passes only if
     # the classifier accepted the event, all four legs finished with success,
-    # and their receipts add up to pytest's own full collection.
+    # and their receipts add up to pytest's own full collection, or all four
+    # took the docs route, or all four took the certified route (GH #2846) on a
+    # certificate the classifier verified.  Legs that disagree fail it.
     #
     # No concurrency group: a later event cancels the legs, and this job then
     # reports the cancellation as a failure of the older run.
@@ -472,6 +666,11 @@ jobs:
           RECEIPT_2: ${{ needs.shard.outputs.receipt_2 }}
           RECEIPT_3: ${{ needs.shard.outputs.receipt_3 }}
           RECEIPT_4: ${{ needs.shard.outputs.receipt_4 }}
+          CERTIFICATE: ${{ needs.classify.outputs.certificate }}
+          CERTIFICATE_BASE: ${{ needs.classify.outputs.certificate_base }}
+          CERTIFICATE_TREE: ${{ needs.classify.outputs.certificate_tree }}
+          CERTIFICATE_ID: ${{ needs.classify.outputs.certificate_id }}
+          CERTIFICATE_COUNTS: ${{ needs.classify.outputs.certificate_counts }}
         run: |
           # BEGIN_PR_DATA_SHARD_GATE
           python3 -I -S -B - <<'PY'
@@ -482,8 +681,13 @@ jobs:
           SHARDS = 4
 
 
-          def require_shards(classification, request, result, merge, routes, receipts):
-              """Every leg succeeded and, together, they ran the whole suite once."""
+          def require_shards(classification, request, result, merge, routes, receipts, certificate=None):
+              """Every leg succeeded and, together, they ran the whole suite once.
+
+              Or (GH #2846) every leg found the same verified local certificate
+              to cover exactly this merge.  `certificate` is the classifier's
+              record; a certified route without it is refused.
+              """
               if classification != 'success' or request != 'validate':
                   raise ValueError('Event classification failed; no data validation claimed')
               # Skipped, cancelled, timed out and missing are all "not success".
@@ -495,6 +699,16 @@ jobs:
                   if any(receipts):
                       raise ValueError('A docs-only run cannot carry a test receipt')
                   return 'docs-only route, on every shard'
+              if routes == ['certified'] * SHARDS:
+                  if any(receipts):
+                      raise ValueError('A certified run cannot carry a test receipt')
+                  fields = certificate if isinstance(certificate, dict) else {}
+                  if (fields.get('certificate') != 'verified'
+                          or not all(isinstance(fields.get(k), str) and fields[k] for k in ('base', 'tree', 'id', 'counts'))):
+                      raise ValueError('A certified route needs the classifier to have verified a certificate')
+                  return ('certified route, on every shard: local certificate {id} for this merge '
+                          '(development {base}, tree {tree}; passed/skipped {counts}); '
+                          'no survey-file test ran on GitHub').format(**fields)
               if routes != ['full'] * SHARDS:
                   raise ValueError('The shards did not all report one route: ' + repr(routes))
               records = [json.loads(receipt) for receipt in receipts]
@@ -536,7 +750,9 @@ jobs:
                       e.get('CLASSIFICATION_RESULT'), e.get('REQUEST_MODE'),
                       e.get('SHARDS_RESULT'), e.get('MERGE'),
                       [e.get(f'ROUTE_{k}') for k in range(1, SHARDS + 1)],
-                      [e.get(f'RECEIPT_{k}') for k in range(1, SHARDS + 1)]))
+                      [e.get(f'RECEIPT_{k}') for k in range(1, SHARDS + 1)],
+                      {'certificate': e.get('CERTIFICATE'),
+                       **{k: e.get('CERTIFICATE_' + k.upper()) for k in ('base', 'tree', 'id', 'counts')}}))
               except (ValueError, KeyError, TypeError, AttributeError) as error:
                   raise SystemExit('PR data validation refused: ' + (str(error) or type(error).__name__))
           PY
