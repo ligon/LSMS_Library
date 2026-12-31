@@ -96,3 +96,14 @@ codes remains a separate question and no such table enters this fit.
   Changes cover 84 of 534 country keys and 555 of 2,338 wave keys,
   confined to Ethiopia, GhanaLSS and Uganda. No Guinea-Bissau hash
   changes. The 18 missing wave hashes stay missing.
+
+### Integration with the mass-reference controls
+
+The full synthetic suite found one obsolete #2033 expectation. Its
+Guinea-Bissau case gives the registered rounding key to every observed
+row, then expects those same rows to set a price ratio. Under #1725 the
+69 direct metric conversions must survive and the other 31 positive
+reports have no unrounded donor. A final withheld count is a different
+key and never adds a quantity. Retain the original 25 / 27.5 ratio as
+the control obtained by removing only the rounding key. This changes
+an expectation in a generated example and no production logic.
