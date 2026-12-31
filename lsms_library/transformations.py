@@ -5621,10 +5621,11 @@ def food_prices_from_acquired(df, units='kgvalue', *, volume_as_mass=True, unit_
         ``'kgvalue'``) are **not independent sources**: comparing them can
         return an identity dressed as a validation.  Check the agreement
         share for the country you hold before treating them as two
-        measurements (GH #845).  Same-day measurement on the other
-        ``Price``-bearing countries, provenance not established: Panama
-        100%, GhanaLSS 100% (produced rows only), Guatemala 97.7%, Serbia
-        88.5% of comparable rows.
+        measurements (GH #845).  Panama agrees on 100%, because the
+        library divides in all three waves (GH #1700).  Same-day
+        measurement on the other ``Price``-bearing countries, provenance
+        not established: GhanaLSS 100% (produced rows only), Guatemala
+        97.7%, Serbia 88.5% of comparable rows.
 
         See ``slurm_logs/DESIGN_food_prices_units_kwarg_2026-05-06.org``.
     serve_waves : collection of wave labels, optional
