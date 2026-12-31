@@ -2357,3 +2357,26 @@ The 4,881 sale units use two lists. Of these, 2,016 have labels on
 =s16cq12b=. We look up the sale code on that list independently of the
 household's harvest answer. Both 33 and 135 mean =Sac (100 Kg)=. A sale
 with a value and no recorded unit keeps =Unit_sold= blank.
+
+* 2026-12-31 -- Exact household spellings and other food lookups (GH #794)
+
+The shared =harmonize_food= now has 254 Original spellings for 184
+Preferred labels. The earlier 160 → 146 count describes a narrower table.
+Of 47 keys reversible by one strict Latin-1 → UTF-8 round trip, 39 have a
+decoded twin with the same target and eight have no twin. Together the 47
+match 58,881 of 187,672 =s07bq01= rows in 2018-19. The separate =bÅ__uf=
+spelling matches 1,579 more. The category list also names =BlÃ©=, unused
+in this file. Replacing shared keys would change the ambiguous =Original=
+reversal even where the forward targets still agree (GH #787).
+
+The opening comment in =2018-19/_/crop_production.py= says Benin has no
+such table. The script actually calls =_label_map('harmonize_food')= and
+the country table exists. Include harvest labels in any review of a key
+change. S05 also reads household labels by code and keeps =variety= for
+the ten priced codes sharing five Preferred labels.
+
+One portability limit (GH #926). In =2018-19/_/mapping.py=, =_s05_base=
+uses =get_categorical_mapping= with the process text codec. With an ASCII
+default it raises =UnicodeDecodeError= opening the food table, before any
+quote is mapped. With a UTF-8 default the same invented quotes resolve.
+The explicit UTF-8 named read recovers all 254 pairs in either locale.
