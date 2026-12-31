@@ -15,13 +15,13 @@ sale attachments and choice of screen intact.
 | Symbol | Path | Existing check and use |
 |---|---|---|
 | `niger_2021_plot_link_flags` | `lsms_library/_niger_diagnostics.py:532` | #2592. Opt-in screen and independent control via `SourceObservation`. |
-| `finished_by_line`, `tokens` | `Niger/2021-22/_/crop_production.py:85,185` | #2203. Carries a native answer through row filtering and the addition of sale-only observations. |
+| `finished_by_line`, `tokens` | `Niger/2021-22/_/crop_production.py:84,187` | #2203. Carries a native answer through row filtering and the addition of sale-only observations. |
 | `_level_or_column`, `_one_country` | `lsms_library/transformations.py:6449,8367` | #1160 and #1460. Row identity takes precedence over frame attributes. |
-| `yield_kg` | `lsms_library/transformations.py:8466` | #1460. Both land routes can consume the same uncertain observation. |
+| `yield_kg` | `lsms_library/transformations.py:8499` | #1460. Both land routes can consume the same uncertain observation. |
 | `_finalize_result` | `lsms_library/country.py:6698` | Country labels its output. A direct Wave read does not pass this step. |
-| `_crop_row_observations`, `source_fingerprint` | `Niger/_/niger.py:1346`, `local_tools.py:4112` | Direct Wave lines already carry the source filename, sidecar digest and original position on `production_obs`. |
-| `_resolve_plot_level` | `transformations.py:5953` | Resolve the original harvest index before the warning. The normalized `harvest_kg` result always uses `plot_id`. |
-| `_one_country`, `safe_concat_dataframe_dict` | `transformations.py:8367`, `country.py:9424` | Country labels affect land routing and conversion. A new attribute on one wave can drop an existing panel-walk receipt on concatenation. |
+| `_crop_row_observations`, `source_fingerprint` | `Niger/_/niger.py:1344`, `local_tools.py:4112` | Direct Wave lines already carry the source filename, sidecar digest and original position on `production_obs`. |
+| `_resolve_plot_level` | `transformations.py:5955` | Resolve the original harvest index before the warning. The normalized `harvest_kg` result always uses `plot_id`. |
+| `_one_country`, `safe_concat_dataframe_dict` | `transformations.py:8367`, `country.py:9424` | Country labels affect land routing and conversion. When wave attributes differ, concatenation can discard the panel-walk flag. |
 
 ## §3 Definitions and conventions in force
 
@@ -60,26 +60,36 @@ literal plot join requires both operands in the same household domain.
 ## §6 Open questions for the human
 
 The separate upstream v02 correction or crosswalk check remains
-open. This change applies to the held release.
+open. Keep the warning for this survey until a corrected release
+has been assessed.
 
-### First candidate verification at `cccf880a7`
+### Verification of the corrected implementation at `d01184310`
 
-These checks covered matching pairs. They missed the mixed-domain
-change and the accepted plot alias above.
-
-- `group_by_line` and `FieldworkGroup` — OK (§§2–5). All 12,933
-  16C observations agree with the independent opt-in screen, including
-  6,862 in group 1. All 553 Farm-level sales lack a 16C group.
-- `_has_niger_group_one_plots` and `yield_kg` — OK (§§1, 4). Compared
-  the parent and revision on direct Wave, one-wave Country, all-wave
-  Country and Feature frames. Each route emitted one warning per
-  calculation. All original crop columns and indices matched by
-  ordered frame hashes. The same check matched the yield results on
-  both land routes. Country joins 5,546 plots in 2021–22 and returns
-  16,737 yields across four waves. A direct Wave pair already returned
-  zero rows on the default parcel route because the Wave area lacks
-  country identity. Use Country or explicit `on='plot'` for that pair.
-- `data_scheme.yml` — OK (§3). Compared 534 country and 2,338 wave
-  keys. Only Niger changed, 28 country and 28 wave keys. The scoped
-  offline suite passed 251 tests and skipped 94. A separate run on
-  the admitted files passed 49 data-dependent checks.
+- `group_by_line` and `FieldworkGroup` match the independent opt-in
+  screen on all 12,933 coded 16C lines, including 6,862 in group 1.
+  All 553 Farm-level sales lack a group (§§2–5). The 16D reconciliation
+  and the one-to-one check against plantings passed.
+- `_has_niger_group_one_plots` and `yield_kg` (§§1, 4–5) retained
+  the ordered hashes of pre-existing crop values and indices and both
+  yield outputs from `479078593` on direct Wave, one-wave Country,
+  all-wave Country and Niger-only Feature frames. Each call warned
+  once even under `plot` with an unrelated `plot_id` column. Dropping
+  the group silenced the warning with identical yields and disclosures.
+- On the 2021–22 pair, Country gave 5,546 yields. Direct Wave gave
+  5,546 on `on='plot'` and zero with the original mismatch warning on
+  the default parcel route. Both mixed defaults remained empty. All
+  four waves gave 16,737 yields on either Country route. Both panel
+  preload settings and both values of `assume_cache_fresh` matched
+  the original ordered results in a fresh process on warm inputs.
+  An independent cold Make build matched the all-wave Country crop
+  and both yield results with the same warning coverage.
+- The producer fixture reproduced a wrong mixed rate on group 2
+  and a change in multi-country unit conversion at `cccf880a7`.
+  The corrected fixture also tests the panel-walk flag and refusal
+  on an ambiguous key. All 273 selected offline tests and 26 selected
+  released-data checks passed. The strict API audit passed.
+- `data_scheme.yml` and the producer (§3) moved 28 of 534 Country
+  keys and 28 of 2,338 wave input keys, all in Niger. Only 2021–22
+  changed at the wave input tier. Earlier script launch stamps also
+  depend on the scheme. Bypassing freshness on older caches can
+  suppress the warning by omitting the group.
