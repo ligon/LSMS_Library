@@ -288,6 +288,8 @@ def test_part_b_full_corpus_ast_call_sites_and_zero_fallthrough():
     # Check the actual selection at each explicit global-only call.
     checked = res["checked_requests"]
     assert len(checked) == counts["country_static_checked"] + counts["wrapper_expanded_requests"]
+    assert res["dirs_sources"] == Counter(r["dirs_source"] for r in checked)
+    assert all(r["tablename"] is None for r in res["unknown_wrapper_callers"])
     framework = res["framework_org_sites"]
     assert all(r["bucket"] == "framework" and r["check"] is None for r in framework)
     assert sum(r["tablename"] is not None for r in framework) == (
@@ -339,6 +341,7 @@ def test_part_b_full_corpus_ast_call_sites_and_zero_fallthrough():
 
     assert res["live_value_fallthroughs"] == []
     assert res["live_key_fallthroughs"] == []
+    assert res["inferred_fallthroughs"] == []
     assert res["missing_column_sites"] == []
     assert res["absent_everywhere_sites"] == []
 
@@ -555,6 +558,207 @@ def test_matching_columns_alone_cannot_establish_a_fallback(external_config, mon
     assert not rejected["silent_value_fallthrough"]
 
 
+@pytest.mark.parametrize("declaration", ["#+name: foo\n", "#+name: foo\n| Code | Label |\n"])
+def test_bare_or_header_at_eof_respects_lookup_order(external_config, declaration):
+    _, country, wave = external_config
+    (wave / "categorical_mapping.org").write_text(
+        "#+name: foo\n| Code | Label |\n|---+---|\n| 1 | wave |\n", encoding="utf-8",
+    )
+    (country / "categorical_mapping.org").write_text(declaration, encoding="utf-8")
+    dirs = [str(wave), str(country)]
+    request = dict(
+        tablename="foo", fn_arg="categorical_mapping.org", key_cols=["Code"],
+        val_cols=["Label"], func_name="code_label_map",
+    )
+    assert lt.code_label_map("foo", dirs, value="Label")["1"] == "wave"
+    shadowed = audit._check_request_against_rungs(**request, dirs=dirs)
+    assert shadowed["declaring_rung_count"] == 2
+    assert shadowed["replayed_ok"]
+    assert shadowed["selected_level"] == "countries/Example/W1/_/categorical_mapping.org"
+
+    with pytest.raises(lt.EmptyCategoricalTableError):
+        lt.code_label_map("foo", dirs[::-1], value="Label")
+    first = audit._check_request_against_rungs(**request, dirs=dirs[::-1])
+    assert first["status"] == "declared_empty"
+    assert first["replay_error_type"] == "EmptyCategoricalTableError"
+    assert first["selected_level"] is None and not first["replayed_ok"]
+
+    lower = audit._check_request_against_rungs(**{**request, "val_cols": ["Missing"]}, dirs=dirs)
+    assert lower["replay_error_type"] == "EmptyCategoricalTableError"
+    assert lower["selected_level"] is None and not lower["silent_value_fallthrough"]
+    kwargs = dict(tablename="foo", dirs=dirs, idxvars="Code", value_col="Missing")
+    with pytest.raises(MissingCategoricalColumnError, match="no lower level served"):
+        simulate_missing_column_policy(**kwargs, policy="option_a")
+    with pytest.warns(CategoricalMappingWarning, match="no lower level served"):
+        with pytest.raises(lt.EmptyCategoricalTableError):
+            simulate_missing_column_policy(**kwargs, policy="option_b")
+
+
+def test_lookup_conflicts_stay_loud(external_config):
+    _, country, wave = external_config
+    extra = wave / "categorical_mapping"
+    extra.mkdir()
+    (extra / "dup.org").write_text(
+        "#+name: scope\n| Code | Label |\n|---+---|\n| 1 | duplicate |\n", encoding="utf-8",
+    )
+    with pytest.raises(lt.CategoricalMappingConflictError):
+        audit._check_request_against_rungs(
+            tablename="scope", fn_arg="categorical_mapping.org", key_cols=["Code"],
+            val_cols=["Label"], dirs=[str(wave), str(country)], func_name="code_label_map",
+        )
+
+
+@pytest.fixture
+def column_gap(external_config):
+    _, country, wave = external_config
+    for level, value in ((wave, "Label"), (country, "Missing")):
+        (level / "categorical_mapping.org").write_text(
+            f"#+name: foo\n| Code | {value} |\n|---+---|\n| 1 | {value} |\n", encoding="utf-8",
+        )
+    return wave / "mapping.py", [str(wave), str(country)]
+
+
+def test_source_order_for_direct_calls_wrapper_callers_and_defaults(column_gap):
+    script, dirs = column_gap
+    script.write_text(
+        "dirs = ['./', '../../_/']\n"
+        "value = 'Missing'\n"
+        "code_label_map('foo', dirs, value=value)\n"
+        "def direct(col=value):\n"
+        "    return code_label_map('foo', dirs, value=col)\n"
+        "def current():\n"
+        "    return code_label_map('foo', dirs, value=value)\n"
+        "direct(value)\n"
+        "current()\n"
+        "value = 'Label'\n"
+        "code_label_map('foo', dirs, value=value)\n"
+        "direct(value)\n"
+        "current()\n"
+        "direct()\n",
+        encoding="utf-8",
+    )
+    result = audit_cascade_call_sites()
+    requests = {r.get("caller_line", r.get("line")): r for r in result["checked_requests"]}
+    assert len(requests) == len(result["checked_requests"]) == 7
+    assert requests.keys() == {3, 8, 9, 11, 12, 13, 14}
+    for line, r in requests.items():
+        fallthrough = line in {3, 8, 9, 14}
+        value = "Missing" if fallthrough else "Label"
+        assert lt.code_label_map("foo", dirs, value=value)["1"] == value
+        assert r["val_cols"] == [value]
+        assert r["check"]["replayed_ok"] and r["check"]["silent_value_fallthrough"] is fallthrough
+        level = "Example" if fallthrough else "Example/W1"
+        assert r["check"]["selected_level"] == f"countries/{level}/_/categorical_mapping.org"
+    assert len(result["live_value_fallthroughs"]) == 4
+
+
+def test_wrapper_binds_local_dictionary_and_extra_keywords(column_gap):
+    script, dirs = column_gap
+    script.write_text(
+        "dirs = ['./', '../../_/']\n"
+        "def lookup(value='Label'):\n"
+        "    opts = {'shown': value}\n"
+        "    return get_categorical_mapping(tablename='foo', dirs=dirs, **opts)\n"
+        "lookup('Missing')\n"
+        "lookup('Label')\n"
+        "def forward(**cols):\n"
+        "    return get_categorical_mapping(tablename='foo', dirs=dirs, **cols)\n"
+        "forward(shown='Missing')\n"
+        "forward(shown='Label')\n",
+        encoding="utf-8",
+    )
+    result = audit_cascade_call_sites()
+    assert result["cascade_call_sites"]["wrapper_expanded_requests"] == 4
+    assert result["cascade_call_sites"]["country_static_checked"] == 0
+    assert {r["caller_line"] for r in result["live_value_fallthroughs"]} == {5, 9}
+    assert {r["caller_line"] for r in result["checked_requests"]} == {5, 6, 9, 10}
+    for r in result["checked_requests"]:
+        lower = r["caller_line"] in {5, 9}
+        value = "Missing" if lower else "Label"
+        assert lt.get_categorical_mapping(tablename="foo", dirs=dirs, shown=value) == {"1": value}
+        assert r["val_cols"] == [value] and r["check"]["replayed_ok"]
+        level = "Example" if lower else "Example/W1"
+        assert r["check"]["selected_level"] == f"countries/{level}/_/categorical_mapping.org"
+
+
+def test_common_computed_directories_keep_their_provenance(external_config):
+    _, _, wave = external_config
+    (wave / "mapping.py").write_text(
+        "def lookup(dirs=None):\n"
+        "    opts = {} if dirs is None else {'dirs': [str(d) for d in dirs]}\n"
+        "    return get_categorical_mapping(tablename='scope', out='Label', **opts)\n"
+        "lookup([root, local])\n"
+        "lookup([first, second])\n"
+        "def dynamic(table):\n"
+        "    return code_label_map(table, ['./'])\n"
+        "dynamic('scope')\n"
+        "dynamic(opaque_table)\n",
+        encoding="utf-8",
+    )
+    res = audit_cascade_call_sites()
+    assert res["dirs_sources"] == {"inferred_dynamic": 1, "literal": 1}
+    common, expanded = res["checked_requests"]
+    assert common["caller_lines"] == [4, 5]
+    assert common["dirs_source"] == "inferred_dynamic"
+    assert common["val_cols"] == ["Label"] and common["check"]["replayed_ok"]
+    assert expanded["caller_line"] == 8 and expanded["check"]["replayed_ok"]
+    assert [r["caller_line"] for r in res["unknown_wrapper_callers"]] == [9]
+
+
+def test_computed_search_path_only_estimates_fallthrough(column_gap):
+    script, _ = column_gap
+    script.write_text("code_label_map('foo', computed_paths, value='Missing')\n", encoding="utf-8")
+    res = audit_cascade_call_sites()
+    assert res["live_value_fallthroughs"] == res["live_key_fallthroughs"] == []
+    (estimated,) = res["inferred_fallthroughs"]
+    assert estimated["dirs_source"] == "inferred_dynamic"
+    assert estimated["check"]["silent_value_fallthrough"]
+    assert res["missing_column_sites"] == [estimated]
+
+
+def test_same_named_local_wrappers_keep_their_own_callers(column_gap):
+    script, _ = column_gap
+    script.write_text(
+        "dirs = ['./', '../../_/']\n"
+        "def first():\n"
+        "    def lookup(value):\n"
+        "        return code_label_map('foo', dirs, value=value)\n"
+        "    lookup('Missing')\n"
+        "def second():\n"
+        "    def lookup(value):\n"
+        "        return code_label_map('foo', dirs, value=value)\n"
+        "    lookup('Label')\n",
+        encoding="utf-8",
+    )
+    res = audit_cascade_call_sites()
+    assert {r["line"]: r["caller_lines"] for r in res["checked_requests"]} == {4: [5], 8: [9]}
+    assert [r["line"] for r in res["live_value_fallthroughs"]] == [4]
+
+
+def test_dynamic_option_and_key_as_value(column_gap):
+    script, dirs = column_gap
+    script.write_text(
+        "dirs = ['./', '../../_/']\n"
+        "get_categorical_mapping(tablename='foo', dirs=dirs, out='Missing', missing_ok=unknown)\n"
+        "get_categorical_mapping(tablename='foo', dirs=dirs, out='Code')\n",
+        encoding="utf-8",
+    )
+    args = dict(tablename="foo", dirs=dirs)
+    assert lt.get_categorical_mapping(**args, out="Missing", missing_ok=False) == {"1": "Missing"}
+    assert pd.isna(lt.get_categorical_mapping(**args, out="Missing", missing_ok=True)["1"])
+    assert lt.get_categorical_mapping(**args, out="Code")
+    result = audit_cascade_call_sites()
+    assert result["live_value_fallthroughs"] == result["live_key_fallthroughs"] == []
+    unknown, alias = result["checked_requests"]
+    assert result["unreplayed_requests"] == [unknown]
+    assert unknown["check"]["status"] == "unresolved_arguments"
+    assert unknown["check"]["unresolved_options"] == ["missing_ok"]
+    assert unknown["check"]["selected_level"] is None
+    assert alias["check"]["replayed_ok"]
+    assert alias["check"]["selected_level"] == "countries/Example/W1/_/categorical_mapping.org"
+    assert simulate_missing_column_policy(**args, idxvars="Code", value_col="Code")
+
+
 def _mapping_entries(doc):
     if isinstance(doc, dict):
         for key, value in doc.items():
@@ -566,13 +770,57 @@ def _mapping_entries(doc):
             yield from _mapping_entries(value)
 
 
-def test_part_b_full_corpus_yaml_mappings_clean():
-    """Match every YAML mapping against the files in the installed package."""
+@pytest.mark.parametrize("case", ["gap", "complete", "orphan"])
+def test_shared_wave_folder_uses_visits_and_never_inherits_country_by_accident(
+    external_config, monkeypatch, case,
+):
+    _, country, wave = external_config
+    declaration = "mapping: [foo, Code, Label]\n"
+    (wave / "data_info.yml").write_text(declaration, encoding="utf-8")
+    (country / "data_scheme.yml").write_text(declaration, encoding="utf-8")
+    visits = ["Spring", "Autumn"]
+    folder = "elsewhere" if case == "orphan" else wave.parent.name
+    requested = []
+
+    class Example:
+        waves = visits
+        wave_folder_map = dict.fromkeys(visits, folder)
+        categorical_mapping = {"foo": pd.DataFrame({"Code": [1], "Label": ["country"]})}
+
+        def __getitem__(self, visit):
+            requested.append(visit)
+            column = "Label" if case == "complete" else "Other"
+            tables = {"foo": pd.DataFrame({"Code": [1], column: [visit]})}
+            return SimpleNamespace(categorical_mapping=tables)
+
+    monkeypatch.setattr(audit, "ll", SimpleNamespace(Country=lambda *args, **kw: Example()))
+    res = audit_yaml_mappings()
+    assert res["yaml_parse_errors"] == []
+    assert res["categorical_table_refs"] == res["total_mapping_entries"] == 2
+    expected = set() if case == "orphan" else set(visits)
+    assert Counter(requested) == Counter(expected)
+    assert Counter((r["wave_folder"], r["wave"]) for r in res["resolved_scopes"]) == Counter(
+        [(None, None)] + [("W1", visit) for visit in expected]
+    )
+    assert [r["wave_folder"] for r in res["orphaned_wave_refs"]] == (["W1"] if case == "orphan" else [])
+    if case == "gap":
+        assert Counter(r["wave"] for r in res["issues"]) == Counter(visits)
+        for issue in res["issues"]:
+            assert issue["kind"] == "missing_column_or_empty"
+            assert issue["columns"] == ["Code", "Other"]
+            assert issue["wave_folder"] == "W1"
+    else:
+        assert res["issues"] == []
+
+
+def test_part_b_full_corpus_yaml_mappings_clean(catalogue):
+    """Check physical YAML counts and visits from independently resolved Wave paths."""
     res = audit_yaml_mappings()
     assert res["yaml_parse_errors"] == []
     entries = 0
     by_table = Counter()
     by_bucket = Counter()
+    scopes = Counter()
     for pattern in ("data_info.yml", "data_scheme.yml"):
         for path in COUNTRIES.rglob(pattern):
             country = path.relative_to(COUNTRIES).parts[0]
@@ -588,11 +836,24 @@ def test_part_b_full_corpus_yaml_mappings_clean():
                     if len(spec) >= 3:
                         by_table[spec[0]] += 1
                         by_bucket["isa8" if country in ISA_COUNTRIES else "non_isa"] += 1
+                        c = catalogue[country]
+                        if path.parent == c.file_path / "_":
+                            visits = [None]
+                        else:
+                            visits = [w for w in c.waves if path.parent == c[w].file_path / "_"]
+                        assert visits, path
+                        for visit in visits:
+                            scopes[(path.relative_to(COUNTRIES).as_posix(), *spec[:3], visit)] += 1
     assert res["total_mapping_entries"] == entries
     assert res["categorical_table_refs"] == sum(by_table.values())
     assert res["isa8_refs"] == by_bucket["isa8"]
     assert res["non_isa_refs"] == by_bucket["non_isa"]
     assert res["by_table"] == dict(by_table)
+    assert res["orphaned_wave_refs"] == []
+    assert Counter(
+        (r["file"], r["table"], r["key_col"], r["val_col"], r["wave"])
+        for r in res["resolved_scopes"]
+    ) == scopes
     assert res["issues"] == []
 
 

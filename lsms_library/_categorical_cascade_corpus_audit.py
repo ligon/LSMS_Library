@@ -25,8 +25,8 @@ reading any DVC microdata blob):
   ``data_info.yml`` / ``data_scheme.yml``, resolving direct static calls,
   wrapper-expanded calls, YAML ``mapping:``/``mappings:`` list references, and
   every multi-level table shadow (``wave->country``, ``wave->global``,
-  ``country->global``) to distinguish live silent column-fallthroughs from latent
-  column-gap surfaces.
+  ``country->global``). Replays check candidate requests for silent column
+  fallthrough, including estimates when the actual directories are unknown.
 - **Part C (GH #1080 & #1079)**: Static cache-hash closure reachability over
   ``_build_registry._BUILD_TRANSFORMS`` and ``framework_imports_fingerprint`` across
   all registered countries, tables, and waves, plus pure read-only Option (a)
@@ -516,9 +516,9 @@ def _ast_const(node: ast.AST, env: dict[str, Any] | None = None) -> Any:
     if isinstance(node, ast.Name) and env and node.id in env:
         return env[node.id]
     if isinstance(node, ast.List):
-        vals = [_ast_const(e, env) for e in node.elts]
-        if all(v is not _UNRESOLVED for v in vals):
-            return vals
+        # A list of computed paths is still known to be a list, e.g. for
+        # "dirs is None". _check_site requires every path to be a string.
+        return [_ast_const(e, env) for e in node.elts]
     if isinstance(node, ast.Tuple):
         vals = [_ast_const(e, env) for e in node.elts]
         if all(v is not _UNRESOLVED for v in vals):
@@ -622,6 +622,26 @@ def _infer_search_dirs(country: str, wave: str | None, rel_file: str) -> list[st
     return dirs
 
 
+def _declaration_frame(path: Path, name: str) -> pd.DataFrame:
+    """Mirror _raise_if_declared_empty for a bare name or header at EOF."""
+    with warnings.catch_warnings(record=True):
+        warnings.simplefilter("always")
+        try:
+            return lt.df_from_orgfile(path, name=name, encoding="utf-8")
+        except IndexError:
+            return pd.DataFrame()
+
+
+def _value_aliases(key: str, values: list[str]) -> dict[str, str]:
+    # Replay source columns under distinct names. Reusing the key as an
+    # output name loses that column when df_data_grabber sets the index.
+    aliases = {}
+    for i, column in enumerate(values):
+        alias = f"_audit_value_{i}"
+        aliases[alias + "_" if alias == key else alias] = column
+    return aliases
+
+
 def _check_request_against_rungs(
     *,
     tablename: str,
@@ -637,8 +657,10 @@ def _check_request_against_rungs(
     A later table that provides the missing value but lacks the key cannot
     establish a fallback. Require the actual resolver to return data too.
     """
+    kwargs = dict(options or {})
     result = {
         "status": "unresolved_arguments",
+        "unresolved_options": sorted(k for k, v in kwargs.items() if v is _UNRESOLVED),
         "first_declaration": None,
         "selected_level": None,
         "declaring_rung_count": 0,
@@ -648,6 +670,7 @@ def _check_request_against_rungs(
         "silent_key_fallthrough": False,
         "replayed_ok": False,
         "replay_error": None,
+        "replay_error_type": None,
     }
     if (not isinstance(fn_arg, str) or Path(fn_arg).suffix.lower() != ".org"
             or Path(fn_arg).is_absolute() or ".." in Path(fn_arg).parts):
@@ -662,31 +685,22 @@ def _check_request_against_rungs(
             candidate = Path(rung) / fn_arg
             path = candidate if candidate.is_file() and lt._org_declares_table(candidate, tablename) else None
         if path is not None:
-            with warnings.catch_warnings(record=True):
-                warnings.simplefilter("always")
-                df = lt.df_from_orgfile(path, name=tablename, encoding="utf-8")
-            declaring.append((path, df))
+            declaring.append(path)
 
     if not declaring:
         return {**result, "status": "absent_everywhere"}
-    first, frame = declaring[0]
+    # Count declarations by name. A lower table's rows may never be read.
+    first = declaring[0]
+    frame = _declaration_frame(first, tablename)
     result["first_declaration"] = _source_id(first)
     result["declaring_rung_count"] = len(declaring)
     missing_val = [v for v in val_cols or [] if v not in frame]
     missing_key = [k for k in key_cols or [] if k not in frame]
     result["missing_value_cols"] = missing_val
     result["missing_key_cols"] = missing_key
-    if missing_val or missing_key:
-        result["status"] = "missing_column"
-    if not val_cols or not key_cols or len(key_cols) != 1:
+    if result["unresolved_options"] or not val_cols or not key_cols or len(key_cols) != 1:
         return result
 
-    required = set(key_cols + val_cols)
-    complete = next(
-        (p for p, df in declaring if not df.empty and required.issubset(df.columns)),
-        None,
-    )
-    kwargs = dict(options or {})
     try:
         with warnings.catch_warnings(record=True):
             warnings.simplefilter("always")
@@ -700,28 +714,45 @@ def _check_request_against_rungs(
                             else lt.get_categorical_mapping)
                 mapping = resolver(
                     fn=fn_arg, tablename=tablename, idxvars=key_cols[0], dirs=dirs,
-                    **kwargs, **{v: v for v in val_cols},
+                    **kwargs, **_value_aliases(key_cols[0], val_cols),
                 )
         result["replayed_ok"] = len(mapping) > 0
+    except lt.CategoricalMappingConflictError:
+        raise
     except Exception as exc:
+        result["replay_error_type"] = type(exc).__name__
         result["replay_error"] = f"{type(exc).__name__}: {exc}"
-    if not (missing_val or missing_key):
+
+    if frame.empty:
+        result["status"] = "declared_empty"
+    elif missing_val or missing_key:
+        result["status"] = "missing_column"
+    else:
         result["status"] = "resolved" if result["replayed_ok"] else "replay_failed"
-    if result["replayed_ok"] and kwargs.get("missing_ok") and not frame.empty:
-        # df_data_grabber can fill a missing column at the first level. Even a
-        # compatible later declaration cannot establish that the lookup used it.
+    if not result["replayed_ok"]:
+        return result
+    if not (missing_val or missing_key) or kwargs.get("missing_ok"):
+        # A permissive read fills missing columns at the first declaration.
         result["selected_level"] = _source_id(first)
-    elif result["replayed_ok"] and complete is not None:
-        result["selected_level"] = _source_id(complete)
-        result["silent_value_fallthrough"] = complete != first and bool(missing_val)
-        result["silent_key_fallthrough"] = complete != first and bool(missing_key)
+        return result
+
+    required = set(key_cols + val_cols)
+    for path in declaring[1:]:
+        lower = _declaration_frame(path, tablename)
+        if lower.empty:
+            break  # GH #1036 refuses an empty declaration.
+        if required.issubset(lower.columns):
+            result["selected_level"] = _source_id(path)
+            result["silent_value_fallthrough"] = bool(missing_val)
+            result["silent_key_fallthrough"] = bool(missing_key)
+            break
     return result
 
 
-def _assignments(statements, env, before=None):
-    """Bind simple lexical assignments without executing any script."""
+def _assignments(statements, env, before):
+    """Bind only simple assignments completed before the expression."""
     for stmt in statements:
-        if before is not None and stmt.lineno >= before:
+        if (stmt.end_lineno, stmt.end_col_offset) > (before.lineno, before.col_offset):
             break
         if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
             env[stmt.targets[0].id] = _ast_const(stmt.value, env)
@@ -740,19 +771,20 @@ def _arguments(node, names, env):
     return args
 
 
-def _function_env(func, module_env, before, caller=None, caller_env=None):
-    """A supplied unknown overrides a default just as a literal does."""
+def _function_env(func, module_body, before, caller=None, caller_env=None):
+    """Defaults bind at definition. Direct callers supply current global values."""
+    definition = _assignments(module_body, {}, func)
+    env = _assignments(module_body, {}, caller) if caller else definition.copy()
     args = func.args
     positional = [a.arg for a in args.posonlyargs + args.args]
     keys = [a.arg for a in args.kwonlyargs]
-    env = dict(module_env)
     env.update(dict.fromkeys(positional + keys, _UNRESOLVED))
     for name, default in zip(reversed(positional), reversed(args.defaults)):
-        env[name] = _ast_const(default, module_env)
+        env[name] = _ast_const(default, definition)
     for name, default in zip(keys, args.kw_defaults):
         if default is not None:
-            env[name] = _ast_const(default, module_env)
-    supplied = _arguments(caller, positional, caller_env or module_env) if caller else {}
+            env[name] = _ast_const(default, definition)
+    supplied = _arguments(caller, positional, caller_env) if caller else {}
     for name in positional + keys:
         if name in supplied:
             env[name] = supplied.pop(name)
@@ -795,14 +827,14 @@ def _source_columns(node, func_name, env):
     # A dynamic argument must not be replaced with a convenient default.
     if None in args or not all(isinstance(v, str) for v in values):
         values = None
-    resolved_options = {k: args[k] for k in options if k in args and args[k] is not _UNRESOLVED}
+    supplied_options = {k: args[k] for k in options if k in args}
     return {
         "is_dta": is_dta,
         "tablename": args.get("tablename") if isinstance(args.get("tablename"), str) else None,
         "fn": fn if isinstance(fn, str) else None,
         "key_cols": keys,
         "val_cols": values,
-    }, args.get("dirs", _DEFAULT_DIRS), resolved_options
+    }, args.get("dirs", _DEFAULT_DIRS), supplied_options
 
 
 def _check_site(site, dirs_arg, options, path):
@@ -833,12 +865,33 @@ def _enclosing_function(node, parents):
     return owner
 
 
+def _direct_callers(tree, calls, parents, wrapper, node, fname):
+    """Bind one named caller. Re-evaluate local dictionaries and **kwargs too."""
+    if isinstance(parents.get(wrapper), ast.ClassDef):
+        return  # Method dispatch requires object identity.
+    scope = _enclosing_function(wrapper, parents)
+    for caller in calls:
+        if not isinstance(caller.func, ast.Name) or caller.func.id != wrapper.name:
+            continue
+        owner = _enclosing_function(caller, parents)
+        if owner is wrapper or (scope is not None and owner is not scope):
+            continue
+        if owner is None and caller.lineno <= wrapper.lineno:
+            continue
+        if owner is None:
+            caller_env = _assignments(tree.body, {}, caller)
+        else:
+            caller_env = _function_env(owner, tree.body, caller)
+        bound = _function_env(wrapper, tree.body, node, caller, caller_env)
+        yield caller, owner, _source_columns(node, fname, bound)
+
+
 def audit_cascade_call_sites() -> dict[str, Any]:
     """Count framework and active country sources. Replay statically bound requests.
 
-    Expand one in-file caller, including its local literals and declared
-    defaults. Computed table names and overrides from more distant callers
-    are outside the replay scope.
+    Follow simple assignments in source order and expand one named in-file
+    caller. Syntactic defaults and inferred paths describe candidate requests.
+    No control flow, object dispatch or additional caller is evaluated.
     """
     py_files = _python_files(_pkg_root())
     by_func: Counter[str] = Counter()
@@ -846,11 +899,11 @@ def audit_cascade_call_sites() -> dict[str, Any]:
     cascade_sites = []
     expanded_wrapper_requests = []
     unexpanded_sites = []
+    unknown_callers = []
 
     for p in py_files:
         tree = ast.parse(p.read_text(encoding="utf-8"), filename=str(p))
         bucket, country, wave, rel = _classify_py_path(p)
-        mod_env = _assignments(tree.body, {})
         parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
         calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
 
@@ -858,6 +911,7 @@ def audit_cascade_call_sites() -> dict[str, Any]:
             fname = _call_name(node)
             if fname not in AST_TARGET_CALLABLES:
                 continue
+            mod_env = _assignments(tree.body, {}, node)
             if fname == "df_data_grabber" and not any(kw.arg == "orgtbl" for kw in node.keywords):
                 a0 = _ast_const(node.args[0], mod_env) if node.args else _UNRESOLVED
                 if not (isinstance(a0, str) and a0.endswith(".org")):
@@ -868,7 +922,7 @@ def audit_cascade_call_sites() -> dict[str, Any]:
                 continue
 
             enc = _enclosing_function(node, parents)
-            env = _function_env(enc, mod_env, node.lineno) if enc else mod_env
+            env = _function_env(enc, tree.body, node) if enc else mod_env
             columns, dirs_arg, options = _source_columns(node, fname, env)
             origin = {"bucket": bucket, "country": country, "wave": wave, "file": rel, "func": fname}
             site = {**origin, **columns, "line": node.lineno,
@@ -876,34 +930,34 @@ def audit_cascade_call_sites() -> dict[str, Any]:
             cascade_sites.append(site)
             if columns["is_dta"] or country is None:
                 continue
-            if columns["tablename"] is not None:
+            variants = list(_direct_callers(tree, calls, parents, enc, node, fname)) if enc else []
+            # Count a static site once if all its callers agree. Keep the
+            # caller bindings even when they differ from declared defaults.
+            if columns["tablename"] is not None and not variants:
                 _check_site(site, dirs_arg, options, p)
+                continue
+            if columns["tablename"] is not None and variants:
+                common = variants[0][2]
+                request, paths, opts = common
+                if (request["tablename"] is not None and not request["is_dta"]
+                        and all(args == common for _, _, args in variants)):
+                    site.update(request, caller_lines=[c.lineno for c, _, _ in variants])
+                    _check_site(site, paths, opts, p)
+                    continue
             expanded = False
-            if enc is not None:
-                params = {a.arg for a in enc.args.posonlyargs + enc.args.args + enc.args.kwonlyargs}
-                # Look only at direct uses of wrapper arguments. Never execute
-                # a country script or evaluate a call to establish its values.
-                used = {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
-                if params & used:
-                    for caller in calls:
-                        if caller is node or _call_name(caller) != enc.name:
-                            continue
-                        owner = _enclosing_function(caller, parents)
-                        caller_env = _function_env(owner, mod_env, caller.lineno) if owner else mod_env
-                        bound = _function_env(enc, mod_env, node.lineno, caller, caller_env)
-                        request, paths, opts = _source_columns(node, fname, bound)
-                        if request["tablename"] is None or request["is_dta"]:
-                            continue
-                        # A static request with the same arguments is already covered.
-                        if (request, paths, opts) == (columns, dirs_arg, options):
-                            continue
-                        record = {**origin, **request, "wrapper": enc.name,
-                                  "wrapper_line": node.lineno, "caller_line": caller.lineno,
-                                  "caller_function": owner.name if owner else None}
-                        _check_site(record, paths, opts, p)
-                        expanded_wrapper_requests.append(record)
-                        expanded = True
-            if columns["tablename"] is None and not expanded:
+            for caller, owner, (request, paths, opts) in variants:
+                if request["is_dta"]:
+                    continue
+                record = {**origin, **request, "wrapper": enc.name,
+                          "wrapper_line": node.lineno, "caller_line": caller.lineno,
+                          "caller_function": owner.name if owner else None}
+                if request["tablename"] is None:
+                    unknown_callers.append(record)
+                    continue
+                _check_site(record, paths, opts, p)
+                expanded_wrapper_requests.append(record)
+                expanded = True
+            if not expanded:
                 unexpanded_sites.append(site)
 
     org_sites = [s for s in cascade_sites if not s["is_dta"]]
@@ -913,6 +967,9 @@ def audit_cascade_call_sites() -> dict[str, Any]:
     # An expanded wrapper request can be just as absent as a direct one.
     checked = [s for s in static_org_sites if s["check"] is not None]
     requests = checked + expanded_wrapper_requests
+    falls = [r for r in requests if r["check"]["silent_value_fallthrough"]
+             or r["check"]["silent_key_fallthrough"]]
+    explicit = [r for r in falls if r["dirs_source"] == "literal"]
 
     return {
         "python_files_scanned": len(py_files),
@@ -932,19 +989,22 @@ def audit_cascade_call_sites() -> dict[str, Any]:
                 1 for r in expanded_wrapper_requests if r["check"]["replayed_ok"]
             ),
         },
-        "live_value_fallthroughs": [r for r in requests if r["check"]["silent_value_fallthrough"]],
-        "live_key_fallthroughs": [r for r in requests if r["check"]["silent_key_fallthrough"]],
+        "live_value_fallthroughs": [r for r in explicit if r["check"]["silent_value_fallthrough"]],
+        "live_key_fallthroughs": [r for r in explicit if r["check"]["silent_key_fallthrough"]],
+        "inferred_fallthroughs": [r for r in falls if r["dirs_source"] != "literal"],
         "missing_column_sites": [r for r in requests if r["check"]["status"] == "missing_column"],
         "absent_everywhere_sites": [r for r in requests if r["check"]["status"] == "absent_everywhere"],
         "checked_requests": requests,
         "framework_org_sites": [s for s in org_sites if s["country"] is None],
         "unexpanded_sites": unexpanded_sites,
+        "unknown_wrapper_callers": unknown_callers,
+        "dirs_sources": dict(Counter(r["dirs_source"] for r in requests)),
         "unreplayed_requests": [r for r in requests if not r["check"]["replayed_ok"]],
     }
 
 
 def audit_yaml_mappings() -> dict[str, Any]:
-    """Scan every ``data_info.yml`` / ``data_scheme.yml`` using ``country.load_yaml``."""
+    """Count physical YAML references, then check each configured logical visit."""
     croot = countries_root().resolve()
     yaml_errors: list[dict[str, Any]] = []
     total_entries = 0
@@ -957,7 +1017,7 @@ def audit_yaml_mappings() -> dict[str, Any]:
             continue
         rel = yml_path.relative_to(croot)
         cname = rel.parts[0]
-        wave = rel.parts[1] if len(rel.parts) >= 4 and rel.parts[1] != "_" else None
+        folder = rel.parts[1] if len(rel.parts) >= 3 and rel.parts[1] != "_" else None
         try:
             with open(yml_path, "r", encoding="utf-8") as fh:
                 data = cmod.load_yaml(fh)
@@ -981,7 +1041,7 @@ def audit_yaml_mappings() -> dict[str, Any]:
                                 cat_refs.append({
                                     "bucket": "isa8" if cname in _ISA_SET else "non_isa",
                                     "country": cname,
-                                    "wave": wave,
+                                    "wave_folder": folder,
                                     "file": rel.as_posix(),
                                     "keypath": ".".join(path_keys + [k]),
                                     "table": spec[0],
@@ -995,33 +1055,39 @@ def audit_yaml_mappings() -> dict[str, Any]:
 
         _walk(data, [])
 
-    # Resolve every YAML categorical reference against Wave/Country.categorical_mapping
+    checks = []
+    orphaned_wave_refs = []
     for ref in cat_refs:
         cname = ref["country"]
-        wname = ref["wave"]
         if cname not in country_cache:
             country_cache[cname] = ll.Country(cname, preload_panel_ids=False)
         c = country_cache[cname]
-        wcm = c[wname].categorical_mapping if wname and wname in c.waves else c.categorical_mapping
-        tname = ref["table"]
-        kcol = ref["key_col"]
-        vcol = ref["val_col"]
-        if tname not in wcm:
-            issues.append({"kind": "missing_table", **ref})
-            continue
-        df = wcm[tname]
-        if df.shape[0] == 0 or kcol not in df.columns or vcol not in df.columns:
-            issues.append({
-                "kind": "missing_column_or_empty",
-                "columns": list(df.columns),
-                "shape": df.shape,
-                **ref,
-            })
+        folder = ref["wave_folder"]
+        visits = [None] if folder is None else sorted(cmod._logical_folder_visits(c, folder))
+        if not visits:
+            orphaned_wave_refs.append(ref)
+        for visit in visits:
+            check = {**ref, "wave": visit}
+            checks.append(check)
+            tables = c.categorical_mapping if visit is None else c[visit].categorical_mapping
+            if ref["table"] not in tables:
+                issues.append({"kind": "missing_table", **check})
+                continue
+            df = tables[ref["table"]]
+            if df.empty or ref["key_col"] not in df or ref["val_col"] not in df:
+                issues.append({
+                    "kind": "missing_column_or_empty",
+                    "columns": list(df.columns),
+                    "shape": df.shape,
+                    **check,
+                })
 
     return {
         "yaml_parse_errors": yaml_errors,
         "total_mapping_entries": total_entries,
         "categorical_table_refs": len(cat_refs),
+        "resolved_scopes": checks,
+        "orphaned_wave_refs": orphaned_wave_refs,
         "isa8_refs": sum(1 for r in cat_refs if r["bucket"] == "isa8"),
         "non_isa_refs": sum(1 for r in cat_refs if r["bucket"] == "non_isa"),
         "by_table": dict(sorted(Counter(r["table"] for r in cat_refs).items())),
@@ -1424,7 +1490,7 @@ def simulate_missing_column_policy(
 
         # Present with all required columns -- resolve via sanctioned df_data_grabber
         grabbed = lt.df_data_grabber(
-            path, idxvars, orgtbl=tablename, encoding="utf-8", **{value_col: value_col}
+            path, idxvars, orgtbl=tablename, encoding="utf-8", **_value_aliases(idxvars, [value_col])
         )
         return grabbed.squeeze(axis=1).to_dict()
 
