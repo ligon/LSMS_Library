@@ -11,11 +11,11 @@ GH #702 surfaced ``Afghanistan`` as the sole such directory in the corpus:
 ``population.yml``) plus legacy pre-``lsms_library`` scaffolding
 (``afghanistan.py``, ``Makefile``), while intentionally omitting
 ``_/data_scheme.yml`` so ``coverage_matrix.unconfigured_countries()`` continues
-to report it honestly as unconfigured until its waves are formally wired.
+to report it honestly as unconfigured while the scheme file is absent.
 
 These tests enforce that:
 1. Every non-hidden country directory under ``countries_root()`` that possesses
-   a ``_/`` subdirectory either declares a reachable, non-empty
+   a ``_/`` subdirectory either declares a non-empty
    ``_/data_scheme.yml`` *or* belongs to ``DOCUMENTED_UNSTARTED_COUNTRIES``
    with explicit documentation in ``_/CONTENTS.org`` and visibility in
    ``coverage_matrix.unconfigured_countries()``.

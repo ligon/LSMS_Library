@@ -9,16 +9,17 @@ There is intentionally no =Afghanistan/_/data_scheme.yml= and no wave-level
 
 Why no =data_scheme.yml= is declared yet:
 
-- Neither survey wave (=2016-17= ALCS nor =2020= IE&LFS) has had its raw =.dta=
-  files or questionnaires inspected and mapped into =lsms_library= wave
-  extraction specs (=*/_/data_info.yml=).
+- Neither =2016-17= ALCS nor =2020= IE&LFS has a wave extraction
+  specification. The sampling and population documentation below does
+  not establish the source columns, identifiers or table mappings.
 - Keeping =Afghanistan/_/data_scheme.yml= absent is deliberate:
   =lsms_library.catalog.countries()= excludes =Afghanistan=,
   =Country("Afghanistan")= refuses with =UnregisteredCountryError= (GH #915)
   instead of silently serving an empty scheme, and
   =lsms_library.coverage_matrix.unconfigured_countries()= continues to report
-  =Afghanistan= honestly as =unconfigured= (2 waves with =Data/=) until both
-  waves are formally wired via the =add-wave= and =add-feature= workflows.
+  =Afghanistan= as =unconfigured= (two waves with =Data/=) while the
+  scheme file is absent. Adding the scheme changes this status even
+  when only one of the two waves is configured.
 
 ** Inventory of existing files in =Afghanistan/_/=
 
@@ -37,16 +38,18 @@ table configuration; it consists of two separate pieces:
      =from ligonlibrary.dataframes import from_dta= (a legacy pre-=lsms_library=
      package) with only inline age-sex helper code (=_household_roster_from_df=,
      =age_sex_composition=) referencing raw columns =q_3_5=, =q_3_4=, =hh_id=.
-     Nothing in =lsms_library= imports or executes it.
+     Default construction refuses the unregistered country. Explicit
+     discovery via =Country("Afghanistan", allow_unregistered=True).waves=
+     executes the stub to look for wave declarations and returns an empty
+     list. The package declares =ligonlibrary= as a dependency.
    - =Makefile=: a copy-pasted template Makefile (its =%.parquet: %.py panama.py=
      pattern rule still references =panama.py=) with empty =var == and zero wave
      =.py= scripts under =2016-17/= or =2020/= to build.
 
-When =Afghanistan= is eventually wired into =lsms_library=, these legacy stubs
-should be replaced or retired alongside authoring =_/data_scheme.yml= and
-wave-level =*/_/data_info.yml= configs, and =Afghanistan= should be removed from
-the documented-unstarted allowlist in
-=tests/test_gh702_afghanistan_unstarted_config.py=.
+At first registration, replace or retire the legacy stubs and add
+=_/data_scheme.yml= and the relevant =*/_/data_info.yml= specifications.
+Update the status here and retire the allowlist entry and the tests of
+the unregistered state in =tests/test_gh702_afghanistan_unstarted_config.py=.
 
 ** Inventory of DVC-tracked wave trees (=2016-17/= and =2020/=)
 

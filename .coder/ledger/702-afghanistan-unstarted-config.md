@@ -87,3 +87,13 @@ files and `.dvc` sidecars) and adds a corpus-wide structural guard test in
 - `lsms_library/countries/Afghanistan/_/CONTENTS.org` (`* Configuration status: deliberately unstarted (GH #702)`) — `OK (anchored on §3, §4)`: documents deliberately unstarted status, explains all four files in `Afghanistan/_/`, inventories all 39 `.dvc` sidecars across `2016-17/` and `2020/`, preserves existing universe/population documentation intact, and keeps all non-quote prose pure ASCII.
 - `tests/test_gh702_afghanistan_unstarted_config.py` (`DOCUMENTED_UNSTARTED_COUNTRIES`, `_audit_country_underscore_dirs`, `TestCorpusUnderscoreReachability`, `TestUnderscoreReachabilityGuardSynthetic`) — `OK (anchored on §2, §3, §4, §5)`: reuses `countries_root`, `load_yaml`, `unconfigured_countries`, `catalog.countries`, and `UnregisteredCountryError`; pins corpus-wide `_/` reachability and Afghanistan's unstarted invariants without hardcoded hashes or undeclared skips.
 - Verification: `pytest -n 4 --dist=loadfile` passed 567 tests across GH #702 + schema/coverage/catalog/population suites (8/8 passed, 0 skipped in `test_gh702_afghanistan_unstarted_config.py`); `Country._table_cache_hash` (640 entries) and `Wave._input_hash` (2,996 entries) had 0 diffs across all configured countries; `scripts/api_surface_audit.py --strict` exited 0; zero in-tree `.parquet` files.
+
+## §7 Review of the opt-in route
+
+The catalog and coverage predicates depend on the scheme file. They
+do not measure whether every wave can be built. The explicit unregistered
+object in the test reaches `Country.waves`, which loads the country module
+through `_exec_declared_source_module` to look for wave declarations.
+The package declares the stub's `ligonlibrary` dependency. No survey
+table is registered by that import. At first registration revisit the
+allowlist, the absence assertions and the documentation together.
