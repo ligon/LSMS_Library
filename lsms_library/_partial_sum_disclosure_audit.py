@@ -1,7 +1,7 @@
 """Pre-ruling prototype & held-data sizing audit for GH #2251 (G11 partial-sum disclosures).
 
 READ-ONLY DIAGNOSTIC MODULE (unimported by any production ``lsms_library``
-builder or public entry point; moves 0 cache hashes).
+builder or public entry point, so no build fingerprint can reach it).
 
 Ruling G11 (PR #2223, maintainer 2026-12-20) added ``_partial_plot_record`` in
 :mod:`lsms_library.transformations` so :func:`~lsms_library.transformations.seed_kg`
@@ -26,21 +26,21 @@ This module provides:
 - :data:`PARTIAL_SUM_ATTRS_SPEC`: proposed ``attrs`` key names, reason schemas,
   and pooled-country / ``Feature`` carrier contract for all 9 G11 reductions.
 - :func:`partial_sum_record`: unified reusable helper generalising
-  ``transformations._partial_plot_record`` with waterfall mutual exclusivity,
-  exact line-partition invariants, ``sampling._FrozenList`` O(1) ``deepcopy``
-  lists, and :func:`anonymize_partial_sum_record` for privacy-safe reporting.
+  ``transformations._partial_plot_record``.  Given the reduction's own index it
+  refuses a record whose served groups are not the reduction's.
 - :func:`merge_partial_sum_records`: combines per-country flat records into the
   canonical country-prefixed record (for ``per_country`` / ``Feature`` carriers).
 - Seven read-only auditors (:func:`audit_harvest_kg`, :func:`audit_yield_kg`,
   :func:`audit_fertilizer_rate`, :func:`audit_total_labor_days`,
   :func:`audit_farm_size`, :func:`audit_gross_crop_revenue`, :func:`audit_tlu`)
-  that run each live reduction unchanged and attach its proposed G11 record.
-- :func:`probe_cache_hash_blast_radius`: static AST + ``_build_registry``
-  closure audit across all registered countries proving 0 build-path closure
-  coupling for the 7 target reductions while naming the shared helpers that
-  *are* in build closures (e.g. ``harvest_kg_factors`` in Ethiopia).
-- :func:`run_country_sizing_audit`: sanctioned ``Country`` runner producing
-  anonymized wave-by-wave sizing tables (zero raw household identifiers).
+  that run each live reduction unchanged and RETURN a proposed G11 record beside
+  it.  Nothing is attached to ``attrs``.
+- :func:`probe_cache_hash_blast_radius`: which build closures reach the 7 target
+  reductions (none today) or the helpers they share (``harvest_kg_factors`` in
+  Ethiopia, for one).  It compares no two revisions' hashes.
+- :func:`run_country_sizing_audit`: counts by wave from the ``Country`` tables.
+  Senegal and Guinea-Bissau name no plot in ``plot_inputs``, so there six
+  reductions are measured and the fertilizer rate is unavailable.
 
 Ledger: ``.coder/ledger/2251-g11-partial-sum-disclosures.md``.
 """
@@ -76,6 +76,7 @@ YIELD_OMISSION_REASONS: tuple[str, ...] = (
     'missing_unit',
     'currency_unit',
     'no_unit_factor',
+    'missing_crop',
     'missing_area',
     'nonpositive_area',
 )
@@ -110,7 +111,7 @@ TLU_OMISSION_REASONS: tuple[str, ...] = (
     'no_tlu_factor',
 )
 
-#: Authoritative pre-ruling contract table covering both existing PR #2223
+#: Proposed contract, before a ruling, covering both existing PR #2223
 #: reductions (``seed_kg``, ``nitrogen_kg``) and all 7 GH #2251 targets.
 PARTIAL_SUM_ATTRS_SPEC: dict[str, dict[str, Any]] = {
     'seed_kg': {
@@ -159,7 +160,7 @@ PARTIAL_SUM_ATTRS_SPEC: dict[str, dict[str, Any]] = {
         'entity_prefix': 'plots',
         'nil_reasons': ('zero_quantity', 'given_up'),
         'omission_reasons': YIELD_OMISSION_REASONS,
-        'excluded_keys': ('unknown_plot', 'farm_level', 'unmatched_harvest_land'),
+        'excluded_keys': ('unknown_plot', 'farm_level', 'unknown_area_plot'),
         'pooled_dispatch': '_country_index_for_transform',
         'pooled_attrs_shape': 'unified_country_prefixed',
         'feature_carrier_needed': False,
@@ -173,7 +174,7 @@ PARTIAL_SUM_ATTRS_SPEC: dict[str, dict[str, Any]] = {
         'entity_prefix': 'plots',
         'nil_reasons': ('not_applied', 'zero_quantity', 'zero_share', 'given_up'),
         'omission_reasons': FERTILIZER_RATE_OMISSION_REASONS,
-        'excluded_keys': ('acquisition_only', 'farm_level', 'unmatched_fertilizer_land'),
+        'excluded_keys': ('acquisition_only', 'farm_level'),
         'pooled_dispatch': '_plot_input_country_index',
         'pooled_attrs_shape': 'unified_country_prefixed',
         'feature_carrier_needed': False,
@@ -323,6 +324,7 @@ def partial_sum_record(
     entity_prefix: str = 'groups',
     household_levels: Sequence[str] | None = None,
     include_keys: bool = True,
+    served_index: pd.Index | None = None,
 ) -> dict[str, Any]:
     """Build a G11 partial-sum disclosure record for any groupby-sum reduction.
 
@@ -351,6 +353,10 @@ def partial_sum_record(
     - ``partial``: ``served & omits`` (served total omits >= 1 non-nil line)
     - ``none``: ``~served & omits`` (no used line; omitted >= 1 non-nil line)
     - ``nil_only``: ``~served & ~omits`` (every line was nil; legitimately absent)
+
+    ``served`` is reconstructed from ``used``.  Pass the reduction's own index as
+    ``served_index`` and a different set of groups raises :class:`ValueError`;
+    leave it out and the record says ``served_keys='not_compared'``.
     """
     n = len(index_frame)
     group_by_list = list(group_by)
@@ -415,6 +421,8 @@ def partial_sum_record(
         )
 
     served = groups['_used'].to_numpy(dtype=bool) if len(groups) else np.zeros(0, dtype=bool)
+    if served_index is not None:
+        _refuse_unmatched_groups(groups.index[served], served_index)
     if reason_names and len(groups):
         omits = groups[reason_names].any(axis=1).to_numpy(dtype=bool)
     else:
@@ -461,6 +469,7 @@ def partial_sum_record(
     record: dict[str, Any] = {
         'levels': levels_out,
         'entity_prefix': entity_prefix,
+        'served_keys': 'not_compared' if served_index is None else 'matched',
         'lines': int(scope_arr.sum()),
         'lines_used': int(used_keyed.sum()),
         'lines_nil': {k: int(v.sum()) for k, v in nil_masks.items()},
@@ -518,8 +527,26 @@ def partial_sum_record(
     return record
 
 
+def _refuse_unmatched_groups(ours: pd.Index, live: pd.Index) -> None:
+    """Raise unless the reconstructed served groups are the live reduction's."""
+    ours_set, live_set = set(ours.tolist()), set(live.tolist())
+    if ours_set != live_set:
+        raise ValueError(
+            "the served groups reconstructed from the lines are not the reduction's: "
+            f"{len(ours_set - live_set)} only here, {len(live_set - ours_set)} only in "
+            "its output. The lines cannot be classified.")
+
+
 def verify_partition_invariant(rec: Mapping[str, Any]) -> bool:
-    """Verify the exact G11 line-partition and group-partition invariants."""
+    """Whether *rec* adds up AND its served groups are the reduction's own.
+
+    Balanced totals are arithmetic: a line put in the wrong class still adds up.
+    So a record never compared with a live reduction (``served_keys`` is not
+    ``'matched'``) does not pass.  What stays unchecked is the reason given to
+    each omitted line.
+    """
+    if rec.get('served_keys') != 'matched':
+        return False
     line_sum = (
         rec['lines_used']
         + sum(rec['lines_nil'].values())
@@ -531,9 +558,8 @@ def verify_partition_invariant(rec: Mapping[str, Any]) -> bool:
     ep = rec['entity_prefix']
     if rec[f'{ep}_complete'] + rec[f'{ep}_partial'] != rec[f'{ep}_served']:
         return False
-    if rec[f'{ep}_served'] + rec[f'{ep}_none'] + rec[f'{ep}_nil_only'] != rec[f'{ep}_total']:
-        return False
-    return True
+    unserved = rec[f'{ep}_none'] + rec.get(f'{ep}_unmatched', 0) + rec[f'{ep}_nil_only']
+    return rec[f'{ep}_served'] + unserved == rec[f'{ep}_total']
 
 
 def anonymize_partial_sum_record(rec: Mapping[str, Any]) -> dict[str, Any]:
@@ -559,16 +585,30 @@ def anonymize_partial_sum_record(rec: Mapping[str, Any]) -> dict[str, Any]:
 def merge_partial_sum_records(
     per_country_records: Mapping[str, Mapping[str, Any]],
 ) -> dict[str, Any]:
-    """Combine per-country flat records into one unified country-prefixed record.
+    """Combine :func:`partial_sum_record` records, one per country, into one.
 
-    Bridges ``_pooled.per_country`` (used by ``total_labor_days`` and
-    ``farm_size``) and any future ``Feature`` carrier so pooled reductions
-    emit the exact same unified schema as ``_partial_plot_record``.
+    For the reductions that run country by country (``total_labor_days``,
+    ``farm_size``).  A ``transformations._partial_plot_record`` record, a ratio
+    record, and records with different levels or reasons are refused: their
+    counts would be dropped or added to something else.
     """
     if not per_country_records:
         return {}
     countries = sorted(per_country_records)
     first = per_country_records[countries[0]]
+
+    def _shape(r: Mapping[str, Any]) -> tuple[Any, ...]:
+        return (r.get('entity_prefix'),
+                [lvl for lvl in r['levels'] if lvl != 'country'],
+                sorted(r['lines_nil']), sorted(r['lines_omitted']))
+
+    for c in countries:
+        r = per_country_records[c]
+        if (r.get('entity_prefix') is None or 'plots_partial_numerator' in r
+                or _shape(r) != _shape(first)):
+            raise ValueError(
+                "merge_partial_sum_records combines records made by partial_sum_record "
+                f"with one set of levels and reasons; {c!r} is not one of them")
     ep = first['entity_prefix']
     base_levels = [lvl for lvl in first['levels'] if lvl != 'country']
     nil_keys = list(first['lines_nil'].keys())
@@ -578,6 +618,9 @@ def merge_partial_sum_records(
     merged: dict[str, Any] = {
         'levels': ['country', *base_levels],
         'entity_prefix': ep,
+        'served_keys': (
+            'matched' if all(r['served_keys'] == 'matched' for r in per_country_records.values())
+            else 'not_compared'),
         'lines': sum(r['lines'] for r in per_country_records.values()),
         'lines_used': sum(r['lines_used'] for r in per_country_records.values()),
         'lines_nil': {k: sum(r['lines_nil'].get(k, 0) for r in per_country_records.values()) for k in nil_keys},
@@ -706,6 +749,7 @@ def audit_harvest_kg(
         canonical_levels=canon,
         entity_prefix='groups',
         include_keys=include_keys,
+        served_index=res.index,
     )
     return res, rec
 
@@ -795,10 +839,17 @@ def _ratio_land_record(
 
     Combines numerator lines (cropped/fertilized rows projected to ``_land``)
     and matching denominator rows (``plot_features`` rows on the same land keys).
-    A land key is ``served`` iff it appears in ``served_index`` (finite positive
-    ratio); it is ``partial`` if served AND at least one numerator or denominator
-    line on that land key was omitted; it is ``none`` if not served AND at least
-    one numerator or denominator line on that land key was omitted.
+    A land key is ``served`` iff it appears in ``served_index``; ``partial`` if
+    also some line on it was omitted; ``none`` if not served and some line was
+    omitted; ``unmatched`` if nothing was omitted and it has a usable numerator
+    but no usable area row; ``nil_only`` otherwise.
+
+    Raises :class:`ValueError` where the lines cannot explain the live index: a
+    served key without a usable line on each side, or an unserved key with both.
+
+    ``partial_numerator`` and ``partial_denominator`` overlap.  A key in the first
+    only has a ratio that is too low, a key in the second only one that is too
+    high; a key in both has no guaranteed bound.
     """
     n_num = len(num_keys)
     n_den = len(den_keys)
@@ -820,16 +871,6 @@ def _ratio_land_record(
     else:
         den_in_universe = np.zeros(n_den, dtype=bool)
 
-    # Count numerator land keys that had a used numerator yet zero rows in plot_features.
-    if den_keyed.any():
-        den_land_set = set(pd.MultiIndex.from_frame(den_keys.loc[den_keyed, group_by].drop_duplicates()))
-    else:
-        den_land_set = set()
-    used_num_mi = (
-        pd.MultiIndex.from_frame(num_keys.loc[num_keyed & num_used, group_by].drop_duplicates())
-        if (num_keyed & num_used).any() else pd.MultiIndex.from_tuples([], names=group_by)
-    )
-    unmatched_num_land = int(sum(1 for k in used_num_mi if k not in den_land_set))
 
     # Concatenate numerator lines + in-universe denominator lines onto a unified key frame.
     nk_valid = num_keys.loc[num_keyed, group_by].reset_index(drop=True)
@@ -862,9 +903,12 @@ def _ratio_land_record(
 
     reason_names = list(all_om.keys())
 
+    is_num = np.arange(n_tot) < n_nv
+    side = {'_num_used': all_used & is_num, '_den_used': all_used & ~is_num}
+
     # Group to land key.
     if n_tot:
-        flag_df = pd.concat([all_keys, pd.DataFrame(all_om)], axis=1)
+        flag_df = pd.concat([all_keys, pd.DataFrame({**all_om, **side})], axis=1)
         groups = flag_df.groupby(group_by, dropna=True, sort=True).any()
     else:
         empty_idx = (
@@ -872,19 +916,21 @@ def _ratio_land_record(
             if len(group_by) > 1
             else pd.Index([], name=group_by[0])
         )
-        groups = pd.DataFrame({k: pd.Series([], dtype=bool) for k in reason_names}, index=empty_idx)
+        groups = pd.DataFrame(
+            {k: pd.Series([], dtype=bool) for k in (*reason_names, *side)}, index=empty_idx)
 
-    # Served membership is exact equality with the ratio's served index!
-    served_keys_set = set(served_index.tolist()) if len(served_index) else set()
-    served = np.array([k in served_keys_set for k in groups.index.tolist()], dtype=bool)
+    has_num = groups['_num_used'].to_numpy(dtype=bool)
+    served = has_num & groups['_den_used'].to_numpy(dtype=bool)
+    _refuse_unmatched_groups(groups.index[served], served_index)
     omits = groups[reason_names].any(axis=1).to_numpy(dtype=bool) if (reason_names and len(groups)) else np.zeros(len(groups), dtype=bool)
 
     complete = served & ~omits
     partial = served & omits
     none = ~served & omits
-    nil_only = ~served & ~omits
+    unmatched = ~served & ~omits & has_num
+    nil_only = ~served & ~omits & ~has_num
 
-    # Split partial plots into numerator-partial (lower bound) vs denominator-partial (upper bound).
+    # The two sides of a partial ratio; a key can be on both.
     num_reason_names = list(num_omissions.keys())
     den_reason_names = list(den_omissions.keys())
     partial_num = partial & (groups[num_reason_names].any(axis=1).to_numpy(dtype=bool) if (num_reason_names and len(groups)) else False)
@@ -907,24 +953,24 @@ def _ratio_land_record(
             'plots_partial_numerator': int((partial_num & at).sum()),
             'plots_partial_denominator': int((partial_den & at).sum()),
             'plots_none': int((none & at).sum()),
+            'plots_unmatched': int((unmatched & at).sum()),
             'plots_nil_only': int((nil_only & at).sum()),
             'households_partial': _hh(partial & at),
             'households_none': _hh(none & at),
         }
 
-    ex = dict(excluded_counts)
-    ex['unmatched_numerator_land'] = unmatched_num_land
     levels_out = [land_level if k == '_land' else k for k in group_by]
 
     rec: dict[str, Any] = {
         'levels': levels_out,
         'entity_prefix': 'plots',
+        'served_keys': 'matched',
         'lines': int(n_tot + num_unkeyed),
         'lines_used': int(all_used.sum()),
         'lines_nil': {k: int(v.sum()) for k, v in all_nil.items()},
         'lines_omitted': {k: int(v.sum()) for k, v in all_om.items()},
         'lines_unkeyed': num_unkeyed,
-        'lines_excluded': {str(k): int(v) for k, v in ex.items()},
+        'lines_excluded': {str(k): int(v) for k, v in excluded_counts.items()},
         **_counts(np.ones(len(groups), dtype=bool)),
     }
 
@@ -1026,8 +1072,13 @@ def audit_yield_kg(
 
     sentinel = T._unit_sentinel_mask(cp)
     currency = T._is_currency_denominated(T._level_or_column(cp, 'u'))
-    used_cp = (~np.isnan(kg)) & (kg != 0)
-    dropped_cp = (~excl_cp) & ~used_cp
+    # harvest_kg sums by crop first, and that sum drops a line with no crop name.
+    crop_level = T._resolve_crop_level(list(cp_reset.columns))
+    no_crop = (cp_reset[crop_level].isna().to_numpy(dtype=bool) if crop_level is not None
+               else np.zeros(len(cp_reset), dtype=bool))
+    has_kg = (~np.isnan(kg)) & (kg != 0)
+    used_cp = has_kg & ~no_crop
+    dropped_cp = (~excl_cp) & ~has_kg
     has_q = ~np.isnan(qty)
     zero_q = dropped_cp & has_q & (qty == 0)
     rem_cp = dropped_cp & ~zero_q
@@ -1036,6 +1087,7 @@ def audit_yield_kg(
         'missing_unit': rem_cp & has_q & sentinel,
         'currency_unit': rem_cp & has_q & ~sentinel & currency,
         'no_unit_factor': rem_cp & has_q & ~sentinel & ~currency,
+        'missing_crop': (~excl_cp) & has_kg & no_crop,
     }
 
     pf = plot_features
@@ -1045,7 +1097,9 @@ def audit_yield_kg(
     plot_level_pf = T._resolve_plot_level(pf_reset.columns)
     if area_t is not None:
         pf_reset = T._area_on_harvest_rounds(pf_reset, area_t)
-    excl_pf = np.asarray(pf_reset[plot_level_pf].isin([T._PLOT_FARM_LEVEL, T._PLOT_UNKNOWN]), dtype=bool)
+    farm_pf = np.asarray(pf_reset[plot_level_pf].eq(T._PLOT_FARM_LEVEL), dtype=bool)
+    unknown_pf = np.asarray(pf_reset[plot_level_pf].eq(T._PLOT_UNKNOWN), dtype=bool)
+    excl_pf = farm_pf | unknown_pf
 
     cp_sub = cp_reset.loc[~excl_cp].reset_index(drop=True)
     pf_sub = pf_reset.loc[~excl_pf].reset_index(drop=True)
@@ -1053,6 +1107,8 @@ def audit_yield_kg(
         cp_sub, pf_sub, crop_production, plot_features,
         plot_level_cp=plot_level_cp, plot_level_pf=plot_level_pf, on=on,
     )
+    # A harvest line that names no plot joins no land; without this it reads 'nan'.
+    cp_land = np.where(cp_sub[plot_level_cp].isna(), None, cp_land)
     cp_sub = cp_sub.assign(_land=cp_land)
     pf_sub = pf_sub.assign(_land=pf_land)
 
@@ -1086,7 +1142,8 @@ def audit_yield_kg(
         land_level=land_level,
         excluded_counts={
             'unknown_plot': int(unknown_cp.sum()),
-            'farm_level': int(farm_cp.sum() + excl_pf.sum()),
+            'farm_level': int(farm_cp.sum() + farm_pf.sum()),
+            'unknown_area_plot': int(unknown_pf.sum()),
         },
         served_index=res.index,
         include_keys=include_keys,
@@ -1108,10 +1165,10 @@ def audit_fertilizer_rate(
 
     When ``plot_inputs`` lacks a ``plot_id`` level (e.g. household-grain EHCVM
     ``s16b`` in Senegal and Guinea-Bissau), ``transformations.fertilizer_rate``
-    raises :class:`ValueError`.  This auditor catches that exact household-grain
-    error, reports ``status='no_plot_id_household_grain'``, and still returns
-    the upstream :func:`transformations.nitrogen_kg` ``nitrogen_partial_plots``
-    record that would otherwise be dropped.
+    raises :class:`ValueError`.  The rate is then UNAVAILABLE, not measured:
+    ``status='unavailable_no_plot_id'``, the live error is quoted, and nothing is
+    said about what the rate drops.  Only the household-level
+    :func:`transformations.nitrogen_kg` record is returned.
 
     When ``plot_id`` is present (including ``Feature('plot_inputs')`` frames
     with structural ``Farm-level`` or plot/parcel-grain frames), it runs
@@ -1133,28 +1190,32 @@ def audit_fertilizer_rate(
     # Check if plot_inputs has a plot_id level at all.
     num_reset = num.reset_index()
     num_key = T._resolve_plot_level(num_reset.columns)
-    if num_key is None:
-        return None, {
-            'status': 'no_plot_id_household_grain',
-            'fertilizer_rate_error': (
-                "ValueError: fertilizer_rate: the fertilizer numerator has no "
-                "'plot_id' level to join area on"
-            ),
-            'currently_dropped_by_fertilizer_rate': True,
-            'numerator_nitrogen_partial_plots': upstream_rec,
-            'fertilizer_partial_plots': None,
-        }
 
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', T.NutrientCoverageWarning)
-        res = T.fertilizer_rate(
-            plot_inputs,
-            plot_features,
-            nutrient=nutrient,
-            area_col=area_col,
-            volume_as_mass=volume_as_mass,
-            on=on,
-        )
+        try:
+            res = T.fertilizer_rate(
+                plot_inputs,
+                plot_features,
+                nutrient=nutrient,
+                area_col=area_col,
+                volume_as_mass=volume_as_mass,
+                on=on,
+            )
+        except ValueError as exc:
+            if num_key is not None:
+                raise
+            return None, {
+                'status': 'unavailable_no_plot_id',
+                'fertilizer_rate_error': f'{type(exc).__name__}: {exc}',
+                'currently_dropped_by_fertilizer_rate': None,
+                'numerator_nitrogen_partial_plots': upstream_rec,
+                'fertilizer_partial_plots': None,
+            }
+    if num_key is None:
+        raise ValueError(
+            "fertilizer_rate served rows for inputs that name no plot; "
+            "this audit cannot classify their lines")
 
     # Reconstruct line-level numerator classification aligned with nitrogen_kg.
     df = T._plot_input_country_index(plot_inputs.copy())
@@ -1338,7 +1399,13 @@ def audit_total_labor_days(
     days_col: str = 'PersonDays',
     include_keys: bool = True,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Run ``total_labor_days`` (or family/hired sibling) and compute its G11 record."""
+    """Run ``total_labor_days`` (or family/hired sibling) and compute its G11 record.
+
+    The public totals always sum ``PersonDays``, so another ``days_col`` is
+    refused unless ``source`` names a source that has no public total.
+    """
+    if days_col != 'PersonDays' and source in (None, 'family', 'hired'):
+        raise ValueError(f"the labor totals sum 'PersonDays', not {days_col!r}")
     if source is None:
         res = T.total_labor_days(plot_labor)
     elif source == 'family':
@@ -1371,6 +1438,7 @@ def audit_total_labor_days(
         omission_reasons={'missing_person_days': np.ones(len(df), dtype=bool)},
         entity_prefix='households',
         include_keys=include_keys,
+        served_index=res.index,
     )
     return res, rec
 
@@ -1381,7 +1449,14 @@ def audit_farm_size(
     area_col: str = 'Area',
     include_keys: bool = True,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Run :func:`transformations.farm_size` unchanged and compute its G11 record."""
+    """Run :func:`transformations.farm_size` unchanged and compute its G11 record.
+
+    A served ``Farm-level`` area can already include the plots left blank: Uganda
+    2018-19 carries the 2015-16 total of parcels whose own rows have none, "so the
+    total is counted once" (its ``CONTENTS.org``).  Such a household is counted as
+    partial, and again in ``households_partial_farm_level_unresolved``, because
+    this audit cannot tell a total that already holds the area from one that does not.
+    """
     res = T.farm_size(plot_features, area_col=area_col)
     df = T._country_index_for_transform(plot_features.copy(), 'plot_features')
 
@@ -1403,7 +1478,14 @@ def audit_farm_size(
         },
         entity_prefix='households',
         include_keys=include_keys,
+        served_index=res.index,
     )
+    farm_level = (
+        np.asarray(df.index.get_level_values(plot_level) == T._PLOT_FARM_LEVEL, dtype=bool)
+        if plot_level is not None else np.zeros(len(df), dtype=bool))
+    both = idx_df[group_by].assign(
+        carried=farm_level & used, omitted=~used & ~given_up).groupby(group_by).any()
+    rec['households_partial_farm_level_unresolved'] = int((both['carried'] & both['omitted']).sum())
     return res, rec
 
 
@@ -1461,6 +1543,7 @@ def audit_gross_crop_revenue(
         },
         entity_prefix='groups',
         include_keys=include_keys,
+        served_index=res.index,
     )
     return res, rec
 
@@ -1527,12 +1610,13 @@ def audit_tlu(
         omission_reasons=omission_reasons,
         entity_prefix='households',
         include_keys=include_keys,
+        served_index=res.index,
     )
     return res, rec
 
 
 # ---------------------------------------------------------------------------
-# Cache-hash blast-radius probe (0 cache hashes moved verification)
+# Which build closures reach the target reductions
 # ---------------------------------------------------------------------------
 
 TARGET_REDUCTION_QUALNAMES: tuple[str, ...] = (
@@ -1565,12 +1649,11 @@ SHARED_HELPER_QUALNAMES: tuple[str, ...] = (
 def probe_cache_hash_blast_radius() -> dict[str, Any]:
     """Audit ``_BUILD_TRANSFORMS`` and ``framework_imports_fingerprint`` closures.
 
-    Proves across all registered countries:
-    1. Every ``_BUILD_TRANSFORMS`` entry yields non-empty ``_closure_parts`` and
-       never reaches ``_partial_sum_disclosure_audit`` or any of the 7 reductions.
-    2. Which ``lsms_library.transformations`` symbols *do* enter any country's
-       ``framework_imports_fingerprint`` (warning implementers away from
-       ``harvest_kg_factors`` and the 4 shared low-level helpers!).
+    Reports, for all registered countries, which ``_BUILD_TRANSFORMS`` entries and
+    which countries' script imports reach this module, the 7 reductions, or the
+    helpers they share.  Static reachability on one tree: no hash is computed.
+    ``total_country_table_hashes`` and ``total_wave_input_hashes`` count declared
+    scheme entries.
     """
     import lsms_library as ll
 
@@ -1667,16 +1750,15 @@ def probe_cache_hash_blast_radius() -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Held-data empirical sizing runner (anonymized output: zero household IDs)
+# Counts from the Country tables
 # ---------------------------------------------------------------------------
 
 def run_country_sizing_audit(
     countries: Sequence[str] = ('Senegal', 'Guinea-Bissau'),
 ) -> dict[str, dict[str, Any]]:
-    """Run all 7 reduction auditors on *countries* via sanctioned ``Country`` API.
+    """Run the reduction auditors on *countries* and return counts by wave.
 
-    Returns strictly anonymized wave-by-wave counts (``include_keys=False`` and
-    :func:`anonymize_partial_sum_record`) so no household identifier ever appears.
+    ``fertilizer_rate`` has ``served_rows`` None where the rate is unavailable.
     """
     import lsms_library as ll
 
@@ -1702,15 +1784,10 @@ def run_country_sizing_audit(
             tlu_hf_df, tlu_hf_rec = audit_tlu(lv, reason_order='headcount_first', include_keys=False)
             _, tlu_ff_rec = audit_tlu(lv, reason_order='factor_first', include_keys=False)
 
-        assert verify_partition_invariant(hk_rec)
-        assert verify_partition_invariant(yk_parcel_rec)
-        assert verify_partition_invariant(yk_plot_rec)
-        assert verify_partition_invariant(tld_rec)
-        assert verify_partition_invariant(fs_rec)
-        assert verify_partition_invariant(gcr_hh_rec)
-        assert verify_partition_invariant(gcr_crop_rec)
-        assert verify_partition_invariant(tlu_hf_rec)
-        assert verify_partition_invariant(tlu_ff_rec)
+        for rec in (hk_rec, yk_parcel_rec, yk_plot_rec, tld_rec, fs_rec, gcr_hh_rec,
+                    gcr_crop_rec, tlu_hf_rec, tlu_ff_rec):
+            if not verify_partition_invariant(rec):
+                raise AssertionError(f"{cname}: a record on {rec['levels']} does not reconcile")
 
         results[cname] = {
             'harvest_kg': {
@@ -1727,7 +1804,7 @@ def run_country_sizing_audit(
             },
             'fertilizer_rate': {
                 'status': fr_rec['status'],
-                'served_rows': 0 if fr_df is None else len(fr_df),
+                'served_rows': None if fr_df is None else len(fr_df),
                 'currently_dropped_by_fertilizer_rate': fr_rec['currently_dropped_by_fertilizer_rate'],
                 'numerator_nitrogen_partial_plots': anonymize_partial_sum_record(
                     fr_rec['numerator_nitrogen_partial_plots']

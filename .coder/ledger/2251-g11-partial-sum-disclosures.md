@@ -30,13 +30,26 @@ total without a G11 `attrs` record:
 6. `gross_crop_revenue` (`crop_production` -> `(t, i)` or `(t, i, j|crop)`)
 7. `tlu` (`livestock` -> `(t, i)`)
 
-This pre-ruling task delivers an unimported read-only prototype and diagnostic
-audit module (`lsms_library/_partial_sum_disclosure_audit.py`), offline +
-held-data sizing tests (`tests/test_gh2251_g11_partial_sum_disclosures.py`),
-a cache-hash blast-radius proof across all 38 registered countries, and
-empirical sizing on `Senegal` (`2018-19`, `2021-22`) and `Guinea-Bissau`
-(`2018-19`, `2021-22`), with **zero** edits to existing framework or country
-files (`0` cache hashes moved).
+This pre-ruling task delivers an unimported, read-only prototype
+(`lsms_library/_partial_sum_disclosure_audit.py`), offline and held-data tests
+(`tests/test_gh2251_g11_partial_sum_disclosures.py`), and a static check of which
+build closures reach the seven reductions. No framework or country file changes.
+
+What is measured on held data:
+
+- Six of the seven reductions, in Senegal and Guinea-Bissau. The fertilizer rate
+  is **unavailable** in both: their `plot_inputs` names no plot and
+  `fertilizer_rate` raises. Only the household-level nitrogen record is measured.
+- Crop, labor and livestock are wired for `2018-19` only. Senegal's `2021-22`
+  declares just `plot_features` and `plot_inputs`; Guinea-Bissau's `2021-22`
+  declares none of the five tables.
+- The wrappers return a proposed record beside the unchanged result. They attach
+  nothing to `attrs`.
+
+A record is compared with the live reduction: the served groups rebuilt from the
+lines must be the groups the reduction served, or the audit raises. Totals that add
+up are not enough, since a line in the wrong class still adds up. The reason given
+to each omitted line is not checked against anything.
 
 ## §2 Existing machinery (this task's area)
 
@@ -53,7 +66,7 @@ files (`0` cache hashes moved).
 | `per_country`, `has_country`, `country_codes` | `lsms_library/_pooled.py:32-230` | Splits pooled `Feature` frames by `country` and wraps newly written `attrs` into `{country: value}` | yes | cite (critical asymmetry vs `_country_index_for_transform`!) |
 | `_ATTRS_CARRIERS`, `_attach_carried_attrs` | `lsms_library/feature.py:105-420,1378` | Preserves `attrs` records across `Feature.__call__` `pd.concat` | `tests/test_feature_attrs_carriers.py` | cite (applies to `Country` tables, not standalone reductions) |
 | `sampling._FrozenList` | `lsms_library/sampling.py` | Immutable `list` subclass whose `deepcopy` returns `self` (JSON-safe, O(1) pandas attrs propagation) | `tests/test_partial_input_plots.py` | reuse |
-| `_BUILD_TRANSFORMS`, `_closure_parts`, `framework_imports_fingerprint` | `lsms_library/_build_registry.py` | Computes content fingerprints for L2 cache invalidation | `tests/test_build_transform_hash.py` | reuse (for zero-hash-coupling proof) |
+| `_BUILD_TRANSFORMS`, `_closure_parts`, `framework_imports_fingerprint` | `lsms_library/_build_registry.py` | Computes content fingerprints for L2 cache invalidation | `tests/test_build_transform_hash.py` | reuse (static reachability only) |
 
 ## §3 Definitions & conventions in force
 
@@ -73,14 +86,17 @@ files (`0` cache hashes moved).
 ## §4 Invariants & assumptions
 
 - Repo-wide invariants per `STANDING.md §4` (sanctioned IO only; pandas 3.0; no in-tree parquets; no raw household IDs or absolute paths in tracked files).
-- **Cache-hash blast-radius boundary (verified across all 38 registered countries, 640 table hashes, 1,791 wave hashes)**:
+- **Which build closures reach the target functions** (static, one tree, all 38 registered countries). This compares no hashes before and after a change. The 640 tables and 1,791 wave tables counted are declared scheme entries.
   - All 7 target reductions (`harvest_kg`, `yield_kg`, `fertilizer_rate`, `total_labor_days`/`_labor_days_by_source`, `farm_size`, `gross_crop_revenue`, `tlu`), `_partial_plot_record`, `nitrogen_kg`, and `seed_kg` are in **0** `_BUILD_TRANSFORMS` closures and **0** `framework_imports_fingerprint` closures.
   - **LANDMINE**: `harvest_kg_factors` IS in `Ethiopia`'s `framework_imports_fingerprint` (via `Ethiopia/_/ethiopia.py`), and shared helpers `_level_or_column`, `_unit_sentinel_mask`, `_is_currency_denominated` (`Ethiopia`, `GhanaLSS`, `Mali`, `Uganda`) and `_as_float` (`Ethiopia`, `GhanaLSS`, `Uganda`) ARE in build closures. Any future `#2251` implementation in `transformations.py` MUST NOT edit `harvest_kg_factors` or those four low-level helpers if it wants `0` cache hashes moved.
 - **Pooled-dispatch asymmetry (`_pooled.py`)**:
   - `harvest_kg`, `yield_kg`, `fertilizer_rate`, `gross_crop_revenue`, `tlu`, `nitrogen_kg`, and `seed_kg` use `_country_index_for_transform` (single-pass pooled groupby -> single unified record with `levels=['country', ...]` and `by_wave={country: {t: ...}}`).
   - `total_labor_days` and `farm_size` currently route pooled frames through `per_country(...)`, which wraps per-country `attrs` into `{country: flat_record}`. Switching those two to `_country_index_for_transform` (or combining via `merge_partial_sum_records`) is required to keep one uniform `attrs` shape across all 9 G11 reductions.
 - **Ratio bounds (`yield_kg`, `fertilizer_rate`)**:
-  - Omitted numerator lines make the served ratio a **lower bound**; omitted denominator area rows (multi-subplot parcel where one sub-plot has `Area = NA`) make the served ratio an **upper bound**. Reason keys separate numerator omissions from denominator omissions (`missing_area`, `nonpositive_area`).
+  - Where only numerator lines are omitted the served ratio is a **lower bound**; where only area rows are omitted (a parcel with one sub-plot at `Area = NA`) it is an **upper bound**. A key with both has **no guaranteed bound**; `plots_partial_numerator` and `plots_partial_denominator` overlap on it.
+  - A harvest with no usable area row and nothing omitted is `plots_unmatched`, its own class. It used to be counted as `nil_only`, as if nothing had been harvested. Guinea-Bissau on `on='parcel'`: 545. One that also omits a harvest line stays in `plots_none`.
+- **`farm_size` with a carried total.** A `Farm-level` area can already hold the plots left blank (Uganda 2018-19: its `CONTENTS.org`, "so the total is counted once"). `households_partial_farm_level_unresolved` counts the households where that is possible. They stay in `households_partial`; nothing here decides whether their total is short.
+- **`gross_crop_revenue`** groups with `dropna=False`, so a null crop is a group of its own there. The record's rules drop it, and the audit raises on such a frame instead of classifying it.
 
 ## §5 Reuse decision
 
@@ -88,8 +104,8 @@ files (`0` cache hashes moved).
 |----------|----------|--------|
 | Frozen JSON-safe key lists | reuse `lsms_library.sampling._FrozenList` | Already O(1) under pandas `attrs` `deepcopy` and parquet round-trip (`test_partial_input_plots.py`). |
 | Unit sentinel & currency masks | reuse `transformations._unit_sentinel_mask`, `_is_currency_denominated` | Exact parity with `_partial_plot_record` and `harvest_kg_factors` without copying regexes/sets. |
-| Plot / crop level resolution & given-up mask | reuse `transformations._resolve_plot_level`, `_resolve_crop_level`, `_given_up`, `_parcel_from_crop_plot`, `_parcel_from_feature_plot` | Guarantees zero drift between the reduction's own grain/exclusion rules and the disclosure audit. |
-| Unified `partial_sum_record` helper | new (prototype in `_partial_sum_disclosure_audit.py`) | Generalises `_partial_plot_record` across all 7 reductions while staying unimported by production builders (0 cache hashes moved). |
+| Plot / crop level resolution & given-up mask | reuse `transformations._resolve_plot_level`, `_resolve_crop_level`, `_given_up`, `_parcel_from_crop_plot`, `_parcel_from_feature_plot` | Same helpers as the reductions. The audit still rebuilds their line rules by hand, so the served groups are compared as well. |
+| Unified `partial_sum_record` helper | new (prototype in `_partial_sum_disclosure_audit.py`) | Generalises `_partial_plot_record`; no production module imports it. `merge_partial_sum_records` combines only its own records: a ratio record, a `_partial_plot_record` record or one with other reasons is refused. |
 
 ## §6 Open questions for the human (pre-ruling decisions for `#2251`)
 
@@ -102,7 +118,7 @@ files (`0` cache hashes moved).
 ---
 ### Phase 3 — verification (filled at task end)
 
-- `lsms_library/_partial_sum_disclosure_audit.py::partial_sum_record` — OK (anchored on §2, §3, §5): generalizes `_partial_plot_record` with waterfall mutual-exclusivity, `sampling._FrozenList` O(1) deepcopy, exact partition invariant, and `anonymize_partial_sum_record` privacy helper.
-- `lsms_library/_partial_sum_disclosure_audit.py::audit_*` (7 functions) — OK (anchored on §2, §4, §5): read-only wrappers calling the live `transformations.py` functions and reusing `_resolve_plot_level`, `_resolve_crop_level`, `_unit_sentinel_mask`, `_is_currency_denominated`, `_given_up`, `_parcel_from_crop_plot`, `_parcel_from_feature_plot`.
-- `lsms_library/_partial_sum_disclosure_audit.py::probe_cache_hash_blast_radius` — OK (anchored on §4): proves 0 `_BUILD_TRANSFORMS` and 0 `framework_imports_fingerprint` coupling for all 7 reductions and `_partial_sum_disclosure_audit`, while documenting `harvest_kg_factors` (Ethiopia) and low-level helper boundaries.
-- `tests/test_gh2251_g11_partial_sum_disclosures.py` — OK (anchored on §3, §4): offline synthetic tests for all 7 reductions + pooled/carrier/closure tests + `@pytest.mark.requires_s3` held-data pinning on Senegal & Guinea-Bissau (zero real household IDs, zero hardcoded 64-hex hashes, zero runtime skips).
+- `partial_sum_record`, `_ratio_land_record`: the waterfall partition is arithmetic; the served groups are compared with the live reduction's index.
+- `audit_*` (7 functions): call the live functions unchanged and rebuild their line rules from `transformations` helpers.
+- `probe_cache_hash_blast_radius`: static reachability on one tree.
+- `tests/test_gh2251_g11_partial_sum_disclosures.py`: invented frames for all 7 reductions, including ones the audit must refuse, and `requires_s3` counts for Senegal and Guinea-Bissau.
