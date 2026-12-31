@@ -1249,3 +1249,39 @@ days.xs('Malawi', level='country')         # Malawi's own totals
   Do the same to use a refused function on one country.
 
 `tests/test_pooled_country_transforms.py` classifies every public function of these modules.
+
+### Where Guinea-Bissau's food conversions come from
+
+The 2021–22 release rounds food quantities. Reports carrying
+`Guinea-Bissau::food_acquired::s07b-quantities-rounded-to-even` keep their
+released answers. The food ladder excludes them when estimating weights
+from prices. A reported weight or stated conversion still takes priority.
+For the remaining reports, the ladder can use 2018–19 prices.
+
+```python
+import lsms_library as ll
+
+gb = ll.Country("Guinea-Bissau")
+amounts = gb.food_quantities(units="kgs", waves=["2021-22"])
+rounded = amounts.attrs["kg_factor_evidence"]["rounded"]
+print(rounded["positive_reports"], rounded["direct"], rounded["borrowed_from"])
+# 129384 11856 {'2018-19': 87904}
+```
+
+The counts describe input reports before grouping. `rows_excluded` and
+`priced_rows_excluded` cover the full fit. `eligible_price_waves` lists
+waves with eligible prices, including those that could fail a support
+test. `direct`, `inferred` and `without_factor` partition the positive
+rounded reports in the requested waves. `borrowed_from` counts inferred
+conversions only when the prices could have come from just one other
+wave in the same country. Such a conversion is an estimate. The remaining
+29,624 positive reports keep their original units in `amounts`. To sum
+kilograms, select `amounts.xs("kg", level="u")` first.
+
+The same record accompanies `food_prices(units="kgvalue")` and the
+single-country `Feature` results. A multi-country `Feature` of these
+derived tables can lose `kg_factor_evidence` during concatenation. To
+inspect each country's fit, call `Country` separately. For row-level
+`KgFactorSource`, use `ll.transformations.food_kg_factors` on all waves
+of `food_acquired` with the original `Derivation` column. The direct
+transform uses only the declarations and waves you supply.
