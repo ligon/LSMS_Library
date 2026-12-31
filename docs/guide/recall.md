@@ -22,12 +22,37 @@ record = ll.recall('Mali')
 daily = ll.Country('Mali').food_expenditures(period='day')
 ```
 
-Inspect the recall record before choosing a period. The packaged records
-currently establish a single declared exposure for **68 of 76** food cells.
-The remaining cells have no established window or vary within the wave.
-Questionnaire, variable-label and config-comment rungs remain distinct; a
-config-comment assertion converts but stays visibly weaker than a quoted
-questionnaire. Filename guesses and not-recorded cells do not convert.
+## Which windows support conversion
+
+`period=` can convert **68 of 76** food records, one record per country and
+wave. Five records have windows that vary within the wave. The three
+GhanaSPS waves remain `not-recorded` because the evidence reviewed did
+not establish a food reference period.
+
+Check `basis` in `ll.recall()` before choosing a period. Questionnaires
+support **62 of 73** stated windows. A `variable-label` cites a survey
+variable's label and a `config-comment` cites a maintainer's assertion.
+Both can support conversion. A `filename` guess or a `not-recorded` entry
+cannot.
+
+`n_items_delivered` counts distinct items in `food_acquired` by wave.
+Of the 68 records with item counts, 60 also support conversion.
+
+Cambodia 2019-20 and EthiopiaRHS 1989, 1994a, 1994b, 1995 and 1997 each
+have one seven-day food ask. For both expenditure and quantity,
+`period='day'` divides by seven and `period='week'` leaves values unchanged.
+
+- Cambodia's questionnaire uses one weekly grid. The library apportions
+  one quantity between two sources according to their shares of the value.
+- EthiopiaRHS 1989 cites one scanned village questionnaire. Its cropped
+  cover leaves the village uncertain. The inventory of weekly modules
+  across six villages and the quantity and value labels corroborate the period.
+- The later EthiopiaRHS rosters exclude longer-term bulk purchases.
+  The 1994a, 1995 and 1997 records cite their own questionnaires. For 1994b,
+  the expenditure label and that round's overview (p. 17, covering all food
+  consumption) support a weekly window at the `variable-label` level.
+
+## Counting asks by column
 
 `ll.recall()` includes `n_asks_by_column` where a column differs from the
 module's count. The retained Burkina Faso 2014 files contain expenditure

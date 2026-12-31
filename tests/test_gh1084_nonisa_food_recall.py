@@ -1,7 +1,6 @@
 """GH #1084: Non-ISA food recall questionnaire promotion (Cambodia & EthiopiaRHS)."""
 from __future__ import annotations
 
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -91,12 +90,14 @@ def test_promoted_nonisa_recall_records(
 def test_erhs_1989_and_1994b_limitations_are_explicit():
     r89 = recall_records("EthiopiaRHS")["1989"]
     assert "image-only scan, read visually" in r89.evidence
+    assert "Only one village instrument (likely Debre Berhan)" in r89.evidence
     assert "1989 Survey Instruments by Village.pdf pp. 1–6" in r89.evidence
     assert "1989/Data/food89.dta" in r89.evidence
 
     r94b = recall_records("EthiopiaRHS")["1994b"]
     assert r94b.basis == "variable-label"
     assert "Overview and Acknowledgements and Data Description.pdf p. 17" in r94b.evidence
+    assert "all food consumption in the last week" in r94b.evidence
     assert "not held locally" in r94b.evidence
 
 
@@ -141,49 +142,72 @@ def test_guide_and_docs_counts_match_live_inventory():
         assert f"{basis} {n}" in current
 
     docs_path = REPO / "docs" / "guide" / "recall.md"
-    docs_text = docs_path.read_text(encoding="utf-8")
-    convertible = sum(
-        unavailable_reason(rec) is None
-        for c in sorted(p.parent.parent.name for p in Path(countries_root()).glob("*/_/recall.yml"))
-        for rec in recall_records(c).values()
+    docs_text = " ".join(docs_path.read_text(encoding="utf-8").split())
+    convertible = {
+        (rec.country, rec.wave)
+        for path in countries_root().glob("*/_/recall.yml")
+        for rec in recall_records(path.parent.parent.name).values()
+        if unavailable_reason(rec) is None
+    }
+    with_items = set(df.index[df["n_items_delivered"].notna()])
+    assert f"**{len(convertible)} of {len(df)}** food records" in docs_text
+    assert f"**{counts['questionnaire']} of {len(recorded)}** stated windows" in docs_text
+    assert (
+        f"Of the {len(with_items)} records with item counts, "
+        f"{len(with_items & convertible)} also support conversion" in docs_text
     )
-    assert f"**{convertible} of {len(df)}**" in docs_text
 
 
 def test_recall_yml_excluded_from_country_and_wave_cache_hashes(tmp_path, monkeypatch):
-    """Mutating _/recall.yml moves zero Country._table_cache_hash or Wave._input_hash values."""
-    src_root = Path(countries_root())
-    alt_root = tmp_path / "countries"
-    for country in ("Cambodia", "EthiopiaRHS"):
-        shutil.copytree(src_root / country, alt_root / country)
+    """Both keys ignore recall metadata and track the wave's data_info.yml."""
+    root = tmp_path / "countries"
+    country_dir = root / "Fakeland"
+    wave_dir = country_dir / "first"
+    (country_dir / "_").mkdir(parents=True)
+    (wave_dir / "_").mkdir(parents=True)
+    (country_dir / "_" / "data_scheme.yml").write_text(
+        "Waves: [first]\nData Scheme:\n  food_acquired: {}\n", encoding="utf-8"
+    )
+    info = wave_dir / "_" / "data_info.yml"
+    mapping = "food_acquired:\n  myvars: {Quantity: amount}\n"
+    info.write_text(mapping, encoding="utf-8")
+    recall = country_dir / "_" / "recall.yml"
+    record = (
+        "Recall:\n  first:\n    basis: config-comment\n    ask_count_basis: declared\n"
+        "    recall_days: 7\n    n_asks: 1\n    evidence: {}\n"
+    )
+    recall.write_text(record.format("original"), encoding="utf-8")
 
-    before_country = {}
-    before_wave = {}
-    for country in ("Cambodia", "EthiopiaRHS"):
-        c = ll.Country(country)
-        for table in sorted(c.data_scheme):
-            before_country[(country, table)] = c._table_cache_hash(table, c.waves)
-            for wave in c.waves:
-                before_wave[(country, wave, table)] = c[wave]._input_hash(table)
+    def build_keys():
+        country = ll.Country("Fakeland", preload_panel_ids=False)
+        wave = country["first"]
+        assert country.file_path.resolve() == country_dir.resolve()
+        assert wave.file_path.resolve() == wave_dir.resolve()
+        country_key = country._table_cache_hash("food_acquired", country.waves)
+        wave_key = wave._input_hash("food_acquired")
+        assert country_key is not None and wave_key is not None
+        return country_key, wave_key
 
-    # Rewrite recall.yml in the copied tree and re-hash under LSMS_COUNTRIES_ROOT.
-    for country in ("Cambodia", "EthiopiaRHS"):
-        yml = alt_root / country / "_" / "recall.yml"
-        yml.write_text(
-            yml.read_text(encoding="utf-8") + "\n# synthetic cache-hash invariance probe\n",
-            encoding="utf-8",
-        )
-
-    monkeypatch.setenv("LSMS_COUNTRIES_ROOT", str(alt_root))
-    recall_records.cache_clear()
     try:
-        for country in ("Cambodia", "EthiopiaRHS"):
-            c = ll.Country(country)
-            for table in sorted(c.data_scheme):
-                assert c._table_cache_hash(table, c.waves) == before_country[(country, table)]
-                for wave in c.waves:
-                    assert c[wave]._input_hash(table) == before_wave[(country, wave, table)]
+        with monkeypatch.context() as patch:
+            patch.setenv("LSMS_COUNTRIES_ROOT", str(root))
+            countries_root.cache_clear()
+            recall_records.cache_clear()
+            assert recall_records("Fakeland")["first"].evidence == "original"
+            country_key, wave_key = build_keys()
+
+            recall.write_text(record.format("revised"), encoding="utf-8")
+            recall_records.cache_clear()
+            assert recall_records("Fakeland")["first"].evidence == "revised"
+            assert build_keys() == (country_key, wave_key)
+
+            # A comment changes the hashed bytes without changing the mapping.
+            info.write_text(mapping + "# positive control\n", encoding="utf-8")
+            new_country_key, new_wave_key = build_keys()
+            assert new_country_key != country_key
+            assert new_wave_key != wave_key
     finally:
+        countries_root.cache_clear()
         recall_records.cache_clear()
 
 
