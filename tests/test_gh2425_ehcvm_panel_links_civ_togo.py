@@ -347,26 +347,27 @@ class TestHeldDataFourCountryAudit:
     """Held-data verification pinning aggregate counts and rates (zero real IDs)."""
 
     def test_item1_benin_served_panel_links_vs_chance(self):
+        # Counts include the 45 preloaded-roster links of GH #1738 (was 6,815 links).
         res = audit_served_country_panel_links("Benin", seed=2425)
         assert res["n_households_2018"] == 8012
         assert res["n_households_2021"] == 8032
-        assert res["n_links"] == 6815
-        assert res["n_same_grappe"] == 6815
-        assert res["n_same_grappe_menage"] == 6815
-        assert res["n_unlinked_recurring_keys"] == 179
+        assert res["n_links"] == 6860
+        assert res["n_same_grappe"] == 6860
+        assert res["n_same_grappe_menage"] == 6860
+        assert res["n_unlinked_recurring_keys"] == 134
         assert res["has_preload_demographics"] is False
 
         served = res["served"]
         chance = res["chance"]
-        assert served["preloaded_current_total"] == 30821
-        assert served["preloaded_departed_total"] == 5837
+        assert served["preloaded_current_total"] == 31059
+        assert served["preloaded_departed_total"] == 5851
         assert served["preloaded_departed_pid_in_18_rate"] == 1.0
         assert served["preloaded_current_pid_sex_y1_rate"] > 0.64
         assert served["preloaded_current_pid_sex_y5_rate"] > 0.85
         assert chance["preloaded_current_pid_sex_y5_rate"] < 0.16
         assert served["hh_with_preloaded_current_match_y5_rate"] > 0.94
         assert chance["hh_with_preloaded_current_match_y5_rate"] < 0.42
-        assert served["hh_head_current_match"] == 4975
+        assert served["hh_head_current_match"] == 5014
         # 267 more households match only by the departed head's member number.
         assert served["hh_head_departed_by_number"] == 267
         assert served["hh_head_current_or_departed_match"] is None
