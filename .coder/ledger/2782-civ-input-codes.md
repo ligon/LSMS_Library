@@ -142,3 +142,17 @@ the served label and price nothing, so they still count these rows.
 Limits: a function the caller writes in place of a step is not inspected.
 A fit whose reports leave out part of its evidence is believed, as under
 `holdout=`.
+
+Measured cold in private roots, base `479078593` (library code) against
+`1a4225e63`.
+
+| What | Result |
+|---|---|
+| `plot_inputs`, every other cell: Country (each round, both, either order), Feature, Wave | equal |
+| Cold, fresh-process warm, 2018-19 alone on an empty cache | equal, flag always `boolean` |
+| Explicit empty rules, 2021-22, Feature grain with crop sales | 42 uses under a lost label lose a value (CFA 1,828,931). 93 other seed uses are repriced (CFA 1,856,000 to 1,798,000). The round goes from CFA 1,118,553,075 to 1,116,666,144 |
+| The same, 2018-19, and all recorded expenditure | unchanged |
+| The same on the Country grain | 21,338 uses kept, 0 before |
+| A Metrology fit on the 2021-22 purchases | made without the lost labels it serves; made with them (22 households) it is refused, with and without those rows |
+| `crop_expenditures` of Burkina Faso, Mali and Niger, both views | identical |
+| Hashes | 23 of 640 country and 46 of 2,767 wave hashes move, all Côte d'Ivoire. No build fingerprint moves |
