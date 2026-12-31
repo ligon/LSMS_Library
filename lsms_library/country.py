@@ -12093,10 +12093,13 @@ class Country:
         previously used Country must not write the old walk under a new
         table hash. Keep the crosswalk stable within the individual walk.
         """
-        if (not self._panel_ids_attempted or self.assume_cache_fresh
-                or "panel_ids" not in self.data_scheme):
+        # A caller can supply an in-memory walk with no backing files.
+        # Only _compute_panel_ids establishes ownership of a file snapshot.
+        # A snapshot of (None, None) still tracks files that appear later.
+        if ("_panel_sources" not in self.__dict__ or not self._panel_ids_attempted
+                or self.assume_cache_fresh or "panel_ids" not in self.data_scheme):
             return
-        if self.__dict__.get("_panel_sources") != self._panel_source_keys():
+        if self._panel_sources != self._panel_source_keys():
             self._compute_panel_ids()
 
     def _load_optional_panel_ids(self) -> None:
