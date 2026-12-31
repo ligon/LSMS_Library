@@ -101,7 +101,6 @@ between a first trusted read and a retry. The two read paths now share
 the ordinary optional-map policy and keep corrupt JSON retryable.
 The #1275 synthetic double supplies the two new constructor inputs.
 
-
 The generated regressions exposed two test assumptions. On development
 `479078593` all 53 selected cases passed. Of 31 corresponding checks on
 `a60de4d41`, seven rejected the new map request in the food stub and one
@@ -109,3 +108,12 @@ expected a trusted lazy read to leave its parcel key unverified. Both
 assumptions conflict with §§1–4. This comparison used the Burkina Faso
 and Malawi food cases and the full set of earlier failing checks from
 the other six modules.
+
+With both fixtures corrected, all 338 selected checks passed offline,
+including 102 food coverage cases, 41 parcel cases and 13 #2748 cases.
+Both trusted reader modes returned the same invented household and
+cluster at each map revision. The stored parcel receipt was unchanged.
+Substituting a different household key withheld all three fields that
+depend on observing the walk. The food loader rejected an unknown table.
+These checks exercise the loader on synthetic rows and establish no
+new survey links.
