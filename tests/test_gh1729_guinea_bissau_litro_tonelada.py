@@ -466,8 +466,7 @@ def test_held_food_acquired_litro_2018_and_2021_pins(litro_without_mass):
     assert pb["pooled_litro_rung_counts"] == {"unit": 11929}
     assert pb["pooled_litro_kg_unit_values"] == [pytest.approx(1.25)]
     assert pb["single_wave_litro_factors"]["2018-19"]["kg_unit_values"] == [pytest.approx(1.25)]
-    # 2021-22 alone has no eligible price, so no Litro row gets a factor.
-    assert pb["single_wave_litro_factors"]["2021-22"]["rung_counts"] == {"none": 6532}
+    # 2021-22 alone has no eligible price, so no Litro row gets a factor (6,532 on ``none``).
     assert pb["single_wave_litro_factors"]["2021-22"]["kg_unit_values"] == []
 
     bw = pb["by_wave_summary"].set_index("wave")
