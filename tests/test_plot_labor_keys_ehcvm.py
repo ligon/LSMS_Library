@@ -14,11 +14,12 @@ The follow-up to PR #2200 (ledger ``sweep-plot-labor-keys-20261221.md``):
   asks the category's total days; they carry
   ``::plot_labor::workers-times-days``.
 
-Builders sum several LINES (passages, phases, a repeated parcel) onto one
+Builders combine several LINES (passages, phases, a repeated parcel) onto one
 served row, so each line is keyed (``labor_days.line_keys``) and the summed
 row takes the union of its contributing lines' keys
 (``labor_days.union_line_keys``), after the collapse and beside it: the
-served numbers do not move.
+origin keys alone do not move served numbers. Niger's #2249 pre-harvest
+mean is a separate operation beside those origins.
 
 Two tiers:
 
@@ -42,6 +43,7 @@ import pytest
 
 import lsms_library as ll
 from lsms_library.paths import countries_root
+from tests._section2a_checks import private_section2a_check
 
 # Modules by name: the package exports a FUNCTION called ``derivations``.
 D = import_module("lsms_library.derivations")
@@ -693,6 +695,28 @@ def _mali_eaci_lines(mali, flat):
     return pd.concat(pieces, ignore_index=True)
 
 
+def _niger_preharvest(expected, flat):
+    """Adjust the historical sum by exactly the excess in 2A.28–35 (#2249)."""
+    ph = flat[flat["t"] == "2014-15"]
+    pieces = []
+    for source, question in (("family", None), ("other", 34), ("hired", 35)):
+        cells = ([f"AS02AQ{q}B_summed" for q in range(28, 34)] if question is None
+                 else [f"AS02AQ{question}{x}_summed" for x in "BCD"])
+        days = _num(ph[cells]).sum(axis=1, min_count=1)
+        if question is not None:
+            no = ph[f"AS02AQ{question}A"].eq(2).fillna(False)
+            days = days.mask(no & days.isna(), 0)
+        pay = ph["AS02AQ35E_summed"] if source == "hired" else NAN
+        pieces.append(ph[["t", "i", "plot_id"]].assign(source=source, days=days, pay=pay))
+    grouped = pd.concat(pieces).groupby(LEVELS)
+    repeated = grouped[["days", "pay"]].count().ge(2).any(axis=1)
+    excess = grouped.days.sum(min_count=1) - grouped.days.mean()
+    expected["PersonDays"] -= excess.reindex(expected.index).fillna(0)
+    mask = expected.index.isin(repeated.index[repeated])
+    expected.loc[mask, "Derivation"] = expected.loc[mask, "Derivation"].map(
+        lambda k: D.union_keys([k, "Niger::plot_labor::preharvest-parcel-mean"]))
+
+
 def _expected(country, inp):
     flat = inp.reset_index()
     ehcvm = flat[flat["t"].isin(["2018-19", "2021-22"])]
@@ -703,7 +727,10 @@ def _expected(country, inp):
     if country == "Mali":
         pieces.append(_mali_eaci_lines(_module("Mali", "mali"),
                                        flat[flat["t"].isin(EACI_WTD_WAVES)]))
-    return _union(pd.concat(pieces, ignore_index=True))
+    expected = _union(pd.concat(pieces, ignore_index=True))
+    if country == "Niger":
+        _niger_preharvest(expected, flat)
+    return expected
 
 
 def _keyed(frame, key):
@@ -720,6 +747,7 @@ def _modelled(country, frame):
 
 
 @pytest.fixture(scope="module", params=COUNTRIES)
+@private_section2a_check
 def country_frames(request):
     country = request.param
     model = ll.Country(country)
@@ -740,6 +768,7 @@ NONEMPTY = ({(c, k) for c in COUNTRIES for k in (MDS, WTD)}
 
 @requires_s3
 @pytest.mark.parametrize("key", [MDS, WTD, GZ, GO])
+@private_section2a_check
 def test_inputs_reproduce_every_keyed_row(country_frames, key):
     country, served, _inp, expected = country_frames
     got = _keyed(served, key)
@@ -749,18 +778,17 @@ def test_inputs_reproduce_every_keyed_row(country_frames, key):
         return
     assert len(got), f"{country}: no served row carries {key}"
     missing = got.index.difference(want.index)
-    assert missing.empty, f"{country}: {len(missing)} served {key} rows not reproduced, " \
-                          f"e.g. {list(missing[:3])}"
+    assert missing.empty, f"{country}: {len(missing)} served {key} rows not reproduced"
     extra = want.index.difference(got.index)
-    assert extra.empty, f"{country}: {len(extra)} {key} rows not served, e.g. {list(extra[:3])}"
+    assert extra.empty, f"{country}: {len(extra)} {key} rows not served"
     a = got["PersonDays"].astype(float)
     b = want.loc[got.index, "PersonDays"].astype(float)
     bad = ~np.isclose(a.to_numpy(), b.to_numpy(), rtol=0, atol=1e-9)
-    assert not bad.any(), f"{country}: {int(bad.sum())} {key} rows differ, e.g. " \
-                          f"{list(zip(got.index[bad][:3], a[bad][:3], b[bad][:3]))}"
+    assert not bad.any(), f"{country}: {int(bad.sum())} {key} rows differ"
 
 
 @requires_s3
+@private_section2a_check
 def test_every_modelled_row_is_served_with_the_inputs_key(country_frames):
     """The keys themselves, row by row: every served row with days in a
     modelled wave carries exactly the key the inputs give it (NA included)."""
@@ -769,18 +797,18 @@ def test_every_modelled_row_is_served_with_the_inputs_key(country_frames):
     with_days = with_days[with_days["PersonDays"].notna()]
     assert with_days.index.is_unique
     missing = with_days.index.difference(expected.index)
-    assert missing.empty, f"{country}: {len(missing)} served rows not modelled, e.g. {list(missing[:3])}"
+    assert missing.empty, f"{country}: {len(missing)} served rows not modelled"
     extra = expected.index.difference(with_days.index)
-    assert extra.empty, f"{country}: {len(extra)} modelled rows not served, e.g. {list(extra[:3])}"
+    assert extra.empty, f"{country}: {len(extra)} modelled rows not served"
     got = with_days["Derivation"].astype(object).where(with_days["Derivation"].notna(), None)
     want = expected.loc[with_days.index, "Derivation"].astype(object)
     want = want.where(want.notna(), None)
     bad = got.to_numpy() != want.to_numpy()
-    assert not bad.any(), f"{country}: {int(bad.sum())} rows differ in key, e.g. " \
-                          f"{list(zip(with_days.index[bad][:3], got[bad][:3], want[bad][:3]))}"
+    assert not bad.any(), f"{country}: {int(bad.sum())} rows differ in key"
 
 
 @requires_s3
+@private_section2a_check
 def test_the_ehcvm_rows_all_carry_their_key(country_frames):
     country, served, _inp, _exp = country_frames
     ehcvm = served[served.index.get_level_values("t").isin(["2018-19", "2021-22"])]
@@ -811,6 +839,7 @@ GATE_FILES["Mali"].update({
 
 @requires_s3
 @pytest.mark.parametrize("country", sorted(GATE_FILES))
+@private_section2a_check
 def test_gate_code_two_is_no(country):
     """The builders read the gates as codes and take 2 for No: pin the label."""
     from lsms_library.local_tools import get_dataframe

@@ -1,4 +1,9 @@
-# What sample().strata contains in each wave (GH #1577).
+# What sample().strata contains in each wave (GH #1577) and sample weight
+# availability across waves (GH #792).
+# The 189 follow-up files in the 2026-08-19 inventory are documented in
+# slurm_logs/ghana_audit/FINDINGS_ghanasps_weights_clusters.org §§3.1, 4.1.
+# For the 2026-07-22 public-release report in GH #140, see row 23 of
+# FINDINGS_ghanasps_provenance.org in that directory.
 Sampling:
   '2009-10':
     served_strata:
@@ -12,7 +17,11 @@ Sampling:
         Locality and Ecological zone. The wave formatter preserves them.
       note: >-
         Six of the seven classes span multiple regions. The household
-        file records ten regions separately in id1.
+        file records ten regions separately in id1. The 2009-10 sample
+        uses hhweight3 in key_hhld_info.dta for the cross-sectional
+        household weight (5,009 households). The baseline panel_weight
+        proxy repeats that weight. The separate ppweight3 is a per-person
+        expansion weight.
 
   '2013-14':
     served_strata:
@@ -24,6 +33,14 @@ Sampling:
         household and cluster. All 4,774 sample rows lack a stratum.
         A search of 3,585 field names and labels in the 89 Stata files
         found no field identified as a stratum.
+      note: >-
+        The 2026-08-19 inventory of 89 Stata files then held for 2013-14
+        identified no sampling or panel weight. Rows 17–18 of
+        key_hhinfo_panel.xlsx list hhweight and ppweight for wave 1
+        and leave wave 2 blank. GH #140 separately reported no published
+        sampling weight for 2013-14. For the 4,774 rows from 01a_consent.dta,
+        weight and panel_weight must remain NA. Do not substitute unit
+        weights (1.0).
 
   '2017-18':
     served_strata:
@@ -36,4 +53,11 @@ Sampling:
         All 5,669 values match the ten recorded region names.
       note: >-
         The region belongs to the household. In 215 of 334 clusters
-        the households have more than one recorded region.
+        the households have more than one recorded region. The
+        2026-08-19 inventory of 100 Stata files then held for 2017-18
+        identified no sampling or panel weight. The ten additions from
+        Harvard Dataverse v1.2 fall outside that inventory (see
+        2017-18/Documentation/SOURCE.org). GH #140 separately reported
+        no published sampling weight for 2017-18. For the 5,669 rows from
+        00_hh_info.dta, weight and panel_weight must remain NA. Do not
+        substitute unit weights (1.0).

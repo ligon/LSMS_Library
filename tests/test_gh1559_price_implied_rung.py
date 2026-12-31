@@ -64,6 +64,11 @@ def _frame(rows, country=None):
         df[c] = df[c].astype("float64")
     if country is not None:
         df.attrs["country"] = country
+    if country == "Malawi":
+        # These synthetic donors each reported a single affirmative, paired sale (#2775).
+        donors = df.Quantity_sold.gt(0) & df.Value_sold.gt(0)
+        df.loc[donors, "Sale_gate"] = "yes"
+        df.loc[donors, "Sale_coverage"] = "complete"
     return df
 
 
@@ -334,7 +339,7 @@ def test_a_catch_all_unit_is_never_priced():
     assert n.attrs[KG_PRICE_IMPLIED_ATTR]["refused_catch_all"] == 6
     # a Feature frame: each row is judged by its own country's list
     feat = pd.concat({"Malawi": _frame(_unit_market("Other (Specify)", 3.0)
-                                       + _unit_harvests("Other (Specify)")),
+                                       + _unit_harvests("Other (Specify)"), country="Malawi"),
                       "Tanzania": _frame(_unit_market("Other (Specify)", 3.0)
                                          + _unit_harvests("Other (Specify)"))},
                      names=["country"])
@@ -348,14 +353,15 @@ def test_a_listed_country_is_judged_by_its_own_list_only():
     by every country's: Mali's catch-all ``Autre`` names a unit in Malawi's
     vocabulary only by coincidence, and Mali's cart ``Charretée`` is no
     exemption for Malawi."""
-    def pair(unit, kg):
-        return _frame(_unit_market(unit, kg) + _unit_harvests(unit))
-    feat = pd.concat({"Malawi": pair("Autre", 3.0), "Mali": pair("Autre", 3.0)},
+    def pair(unit, kg, country=None):
+        return _frame(_unit_market(unit, kg) + _unit_harvests(unit), country=country)
+    feat = pd.concat({"Malawi": pair("Autre", 3.0, "Malawi"), "Mali": pair("Autre", 3.0)},
                      names=["country"])
     g = harvest_kg_factors(feat, price_implied=True)
     by = g["KgFactorSource"].groupby(level="country").agg(lambda x: (x == "price_implied").sum())
     assert by.to_dict() == {"Malawi": 6, "Mali": 0}
-    carts = pd.concat({"Malawi": pair("Charretée", 400.0), "Mali": pair("Charretée", 400.0)},
+    carts = pd.concat({"Malawi": pair("Charretée", 400.0, "Malawi"),
+                       "Mali": pair("Charretée", 400.0)},
                       names=["country"])
     c = harvest_kg_factors(carts, price_implied=True)
     by = c["KgFactorSource"].groupby(level="country").agg(lambda x: (x == "price_implied").sum())

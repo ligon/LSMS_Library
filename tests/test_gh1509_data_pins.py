@@ -54,7 +54,11 @@ GHANASPS_SOURCES = {'item_unit_nonpurchase': 0, 'unit': 276_559,
 #: ``nutrition()`` column totals.
 #: GhanaLSS moved 15_503_685_126.75 -> 15_502_229_331.09 by GH #2393 (above).
 #: Issue 2457: was 15_502_229_331.09, before the 2016-17 ``Other Unit`` rows left.
-GHANALSS_ENERGY = 15_455_968_761.197968
+#: Issue 1072: was 15_455_968_761.197968; passing ``no_kg=c._no_kg_factor_cells()``
+#: in ``GhanaLSS/_/nutrition.py`` excludes the 16,633 declared-none Egg count-unit
+#: rows (-159.742902 kg * 1,500 kcal/kg = -239,614.35 kcal across 2005-06,
+#: 2012-13, and 2016-17; -15 households in 2012-13).
+GHANALSS_ENERGY = 15_455_729_146.844383
 # Keep the #1509 total and the #1990 oil contribution separately checkable.
 UGANDA_ENERGY = 2_065_011_048.4727514
 # GH #1990 restored 62.89 litres of oil in 2019-20. At the existing 1 kg
