@@ -4854,6 +4854,7 @@ class Country:
             raise KeyError(
                 f"{self.name} has no derivation {key!r}; registered: "
                 f"{sorted(records)}")
+        self._refresh_panel_sources()
         frame = _call_derivation_inputs(records[key], wave=wave, country=self.name)
         if (
             isinstance(frame.index, pd.MultiIndex)
@@ -6475,11 +6476,16 @@ class Country:
             if (
                 'i' in df.index.names
                 and not df.attrs.get('id_converted')
-                and method_name not in ['panel_ids', 'updated_ids']
-                and self._updated_ids_cache is not None
+                and method_name not in JSON_CACHE_METHODS
             ):
-                df = _parcel_operand.walk_country(
-                    df, self.updated_ids, id_walk, country=self.name, table=method_name)
+                # A trusted hit precedes the normal lazy map load. Make
+                # can promote a country parquet with raw IDs (#2747).
+                if (getattr(self, "assume_cache_fresh", False)
+                        and not self._panel_ids_attempted):
+                    self._compute_panel_ids()
+                if self._updated_ids_cache is not None:
+                    df = _parcel_operand.walk_country(
+                        df, self.updated_ids, id_walk, country=self.name, table=method_name)
 
             # Join v from sample() for household-level tables that lack it.
             # Skip if v is already in the index OR already present as a
@@ -7139,13 +7145,17 @@ class Country:
                 # since the Makefile is edited rarely).
                 "cmake=" + (cached_file_hash(cdir / "Makefile") or "none"),
             ]
-            # A paired rename takes effect on the country rows, after the
-            # wave-level sample proxy has been masked on original keys.
-            if method_name == "sample" and "2021-22" in self.waves:
-                from .ehcvm import _panel_proxy_maps
-                override = _panel_proxy_maps(self.name).get("updated_ids")
-                if override is not None and override.parent != cdir:
-                    country_parts.append("private-updated-ids=" + (cached_file_hash(override) or "none"))
+            # Country rows can already carry the private ID walk. Raw
+            # waves keep their own IDs (#2748). Mark the default too, so
+            # removing an override cannot revive a pre-fix, privately
+            # renamed parquet. Include scripts with an undeclared grain.
+            if method_name not in JSON_CACHE_METHODS and "panel_ids" in self.data_scheme:
+                levels = _declared_index_levels(self._materialization_entry(method_name))
+                if not levels or "i" in levels:
+                    chosen = self._panel_json_source("updated_ids")
+                    # Bundled inputs are already hashed by cbinp below.
+                    key = "bundled" if chosen.parent == cdir else cached_file_hash(chosen)
+                    country_parts.append("household-renames=" + (key or "unreadable"))
             # The prepared-Wave collectors choose which physical evidence
             # becomes the Country footer. A later warm read can validate the
             # report fields, but cannot reconstruct that original path.
@@ -9025,18 +9035,6 @@ class Country:
         reuses the builder's own slice, index normalisation and finalizer, so
         it determines no cached byte.
         """
-        # A reused Country may still hold the previous ID walk. Refresh it
-        # before building a new sample, or even a fresh instance will read
-        # the new weights under the previous IDs from the country cache.
-        if method_name == "sample" and "2021-22" in self.waves and not self.assume_cache_fresh:
-            from .ehcvm import _panel_proxy_maps
-            maps = _panel_proxy_maps(self.name)
-            if maps:
-                keys = tuple(cached_file_hash(path) for path in maps.values())
-                if self._panel_ids_attempted and self.__dict__.get("_sample_map_hashes") != keys:
-                    self._compute_panel_ids()
-                self._sample_map_hashes = keys
-
         selected = None if waves is None else (waves if isinstance(waves, list) else list(waves))
         # Default Country is the report consumer. #891's ordinary cold
         # union can load additional logical waves without asking to serve them.
@@ -12075,6 +12073,28 @@ class Country:
                           and _typed_food_acquired_empty(final, scheme_entry)) else None)
         return final
 
+    def _panel_json_source(self, name: str) -> Path:
+        """Select a JSON with the same private precedence as load_json_cache."""
+        from .paths import data_root
+
+        path = data_root(self.name) / "_" / f"{name}.json"
+        return path if path.exists() else self.file_path / "_" / path.name
+
+    def _refresh_panel_sources(self) -> None:
+        """Check both maps once per table request, before a build can use them.
+
+        A roster or derived table may be requested before sample(). A
+        previously used Country must not write the old walk under a new
+        table hash. Keep the crosswalk stable within the individual walk.
+        """
+        if self.assume_cache_fresh or "panel_ids" not in self.data_scheme:
+            return
+        keys = tuple(cached_file_hash(self._panel_json_source(name))
+                     for name in ("panel_ids", "updated_ids"))
+        if self._panel_ids_attempted and self.__dict__.get("_panel_sources") != keys:
+            self._compute_panel_ids()
+        self._panel_sources = keys
+
     def _compute_panel_ids(self) -> None:
         """
         Compute and cache both panel_ids and updated_ids.
@@ -12527,6 +12547,7 @@ class Country:
                 if units == 'iu' and 'food_acquired' not in self.data_scheme:
                     raise UnitsUnavailableError(units=units, missing=['food_acquired'],
                                                 country=self.name, table=name)
+                self._refresh_panel_sources()
                 # Set when a derivation failed and the legacy path is being tried.
                 derive_failure = None
                 # For derived food tables, try deriving from food_acquired first
