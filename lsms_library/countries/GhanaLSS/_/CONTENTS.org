@@ -5689,6 +5689,41 @@ input spend -- the canonical vocabulary is =Quantity= / =Purchased= /
 =Quantity_purchased= -- and four of GLSS's seven blocks record spend and
 nothing else, so omitting it would omit the module.
 
+*** What fertilizer quantity measures (GH #1108, 2026-12-31)
+
+See the GLSS1 form, Section 9D, PDF p.47, as transcribed in both
+=plot_inputs.py= scripts and =_/categorical_mapping.org=. Q7–13 ask about
+fertilizer and Q14–19 separately ask about organic manure. The second
+questionnaire PDF repeats the first scan (see GH #781 above). The joint
+Basic Information Document and the corresponding files support the same
+reading for GLSS2. There is no independent second form here.
+
+=Y09D1B.DAT= records the quantity used for a crop over twelve months
+(=FERTQNT= in =FERTQNTU=) and a separate payment (=FERTAMT=, old cedis).
+Source, credit and payment do not establish the quantity purchased.
+The distinction from manure suggests a mineral input. The dictionaries
+give field names only. In particular, the name =FERTNO= alone does not
+identify a product. No grade or nitrogen fraction is established.
+The sentence above, “Every other country names the chemical”, has an
+exception in Uganda, whose UNPS also uses classes (see
+=transformations._NITROGEN_CONTENT=).
+
+Across both waves 1,091 fertilizer lines in 706 household-waves have
+quantities, units and costs. The audit matches the crop-named source
+lines to the Country table after panel ID conversion and label mapping
+(including =Kilogram= to =Kg=). Each cluster agrees with =CLUST=.
+The check excludes lines with missing crops (GH #1119 below).
+
+Of these 1,091 lines, 789 use the two bag labels combined. A preferred
+unit on the form gives no bag weight. With the volume approximation
+disabled, neither bag has a conversion factor and 198 lines across all
+units have positive quantity and a usable mass factor.
+No share matches any of the 11,282 input lines. The default
+=nitrogen_kg= warning distinguishes the fertilizer gap from the organic
+refusal for manure. Its empty result leaves nitrogen unknown.
+See =lsms_library/_ghanalss_fertilizer_nshare_audit.py=. The decision on
+generic fertilizer remains open.
+
 ** =plot_labor= is NOT wired, and the reason is a misreading worth recording
 
 Q41-42 look like a labour roster and are not one.  Q42 asks "How much was
