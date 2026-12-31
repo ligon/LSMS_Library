@@ -561,3 +561,43 @@ class TestHeldDataGH2485:
                         replay[name].reset_index(drop=True),
                         original.reindex(linked)[name].reset_index(drop=True),
                         check_dtype=False, check_exact=True)
+
+    @_private
+    def test_public_replay_uses_full_wave_prices_and_selected_parcels(self):
+        """Reproduce both selections with public calls and no direct file read."""
+        country = ll.Country('Senegal')
+        frame = country.plot_inputs(waves=['2021-22']).reset_index(drop=True)
+        uses = country.derivation_inputs(adapter._USE_KEY, wave='2021-22')
+        flags = country.derivation_inputs(adapter._PRICE_KEY, wave='2021-22')
+        household = ['grappe', 'menage']
+        keys = household + ['s16bq01']
+
+        def identities(rows):
+            index = pd.MultiIndex.from_frame(rows[keys])
+            assert index.is_unique
+            return index
+
+        def reviewed(key):
+            mask = frame.Derivation.str.contains('::plot_inputs::' + key, regex=False, na=False)
+            return frame.index[mask] + 1  # positions in this slice, not in the file
+
+        # The two calls have different grains. The applied table supplies
+        # comparison purchases even for inputs outside either selection.
+        fields = [col for col in uses if col.startswith('s16b')]
+        applied = frame[household + fields].astype('float64')
+        parcels = [col for col in uses if col.startswith('s16a')]
+        evidence = (uses[household + parcels].drop_duplicates(household)
+                    .explode(parcels, ignore_index=True).astype('float64'))
+        scores = aud.classify_sac_gros_lines(
+            applied, evidence, reviewed_use_records=reviewed('use-from-plot-sacks'))
+        # Unselected households can lack parcel evidence in this replay.
+        matched = scores.loc[identities(scores).isin(identities(uses))]
+        assert len(matched) == len(uses) == 4627
+        assert matched.classification.eq('likely_kilograms').all()
+
+        screened = aud.find_sack_priced_mineral_purchases(
+            applied.assign(vague=frame.vague),
+            reviewed_purchase_records=reviewed('purchase-in-50kg-sacks'))
+        unresolved = screened.loc[~screened.in_gh2214_reviewed]
+        assert len(unresolved) == len(flags) == 16
+        assert set(identities(unresolved)) == set(identities(flags))

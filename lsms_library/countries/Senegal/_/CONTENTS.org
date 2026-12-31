@@ -2624,3 +2624,17 @@ five qualifying purchases. Otherwise use the input group’s median.
 A =derivation_inputs= selection identifies the affected observations.
 Rebuilding the comparison prices requires the other purchases too.
 Exclude purchases previously corrected under #2214 from the new flags.
+
+Use both public calls for each decision. Start with
+=Country('Senegal').plot_inputs(waves=['2021-22'])= and take its decoded
+=s16b= columns in the returned row order. Get the selected lines with
+=derivation_inputs(key, wave='2021-22')= on that country. Match them by
+=(grappe, menage, s16bq01)=. For use, expand the parallel =s16a= tuples
+from the selected lines once per household. These tuples check the
+selected decisions. Checking every unselected use needs the full 16A.
+
+When passing the applied rows to the audit functions, number them from
+one in the same order. Use the positions carrying =use-from-plot-sacks=
+for =reviewed_use_records= and those carrying =purchase-in-50kg-sacks=
+for =reviewed_purchase_records=. The default positions refer to the
+complete release before filtering. Keep =vague= for the price report.

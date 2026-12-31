@@ -1018,6 +1018,11 @@ Senegal::plot_inputs::sac-gros-read-as-kilogram:
     s16bq03b code 2. Serve Kg for likely_kilograms. Keep the recorded use
     label in u_native. This retains prior #2214 decisions, quantities and
     payments. Other Sac Gros uses keep their unit.
+    To replay the selected rows, combine their derivation_inputs parcel
+    tuples with the decoded 16B fields from plot_inputs(waves=['2021-22']).
+    The price medians need the full wave. Expand each household's parcel
+    tuples once. Recover the earlier #2214 use positions from Derivation
+    on the applied rows, as described in CONTENTS.org.
   function: lsms_library.countries.Senegal._.s16b_2021:derive_sac_gros
   inputs: lsms_library.countries.Senegal._.senegal:inputs_sac_gros_kilograms
   raw_variables:
@@ -1083,6 +1088,10 @@ Senegal::plot_inputs::sack-priced-purchase:
     whose price per recorded unit reaches 20 times the input's wave median,
     excluding prior #2214 purchase-in-50kg-sacks corrections. Keep quantity,
     payment and purchase unit unchanged, including when the use unit differs.
+    To replay derivation_inputs, calculate the price medians from the
+    decoded 16B fields of plot_inputs(waves=['2021-22']). Use the full
+    wave including the #2214 purchases. Then exclude those purchases by
+    their earlier Derivation key on the applied rows. See CONTENTS.org.
   function: lsms_library.countries.Senegal._.s16b_2021:derive_sac_gros
   inputs: lsms_library.countries.Senegal._.senegal:inputs_sack_priced_purchase
   raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b,
