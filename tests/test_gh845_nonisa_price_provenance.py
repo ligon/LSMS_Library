@@ -5,20 +5,21 @@
 Two tiers:
   1. Offline synthetic & static/dynamic build-closure tests (always run):
      - Warn-once ``PriceUnitValueRedundancyWarning`` threshold, boundary,
-       currency-unit exclusion, non-mutation, and reset behavior (using
+       served-key population (currency and unrecorded units, repeated visits),
+       non-mutation, and reset behavior (using
        non-numeric ``syn_hh_*`` / ``syn_ea_*`` identifiers only).
      - Synthetic decompositions for Panama 2008 multi-row mean-vs-ratio,
        Guatemala 2000 harmonized pair median-vs-ratio, and Serbia 2007 7-day
        diary median-vs-ratio residuals.
-     - Zero-hash-movement proof: AST import isolation scan of ``lsms_library/``,
+     - Isolation of the audit module: AST import isolation scan of ``lsms_library/``,
        ``_BUILD_TRANSFORMS`` closure check, ``_EXCLUDED_CALLABLES`` &
-       ``framework_imports_fingerprint`` placement proof (static + dynamic
+       ``framework_imports_fingerprint`` placement probe (static + dynamic
        ``_norm`` mutation probe), and deterministic 64-hex cache hashes with
        zero hardcoded hash strings.
   2. Held-data L1 tests (``@pytest.mark.requires_s3``):
      - Load each country's ``food_acquired()`` once via module-scoped fixtures
-       and pin exact provenance, coverage, agreement, and residual mechanisms
-       for ``Panama``, ``GhanaLSS``, ``Guatemala``, and ``Serbia``.
+       and pin coverage and agreement; match the Panama 2008, Guatemala 2000 and
+       Serbia 2007 reconstructions to the served rows key by key.
 """
 from __future__ import annotations
 
@@ -138,23 +139,49 @@ class TestPriceRedundancyDiagnosticSynthetic:
         assert len(rec2) == 0
         assert r88.exceeds_threshold is False
 
-    def test_currency_denominated_rows_excluded_by_default(self):
-        # 10 real rows (50% agree) + 100 u='Value' rows (100% tautological 1.0):
-        # excluding u='Value' must NOT trigger a false-positive >90% warning.
+    @pytest.mark.parametrize("label", ["Value", "Unknown"])
+    def test_warning_population_is_the_served_overlap(self, label):
+        # 100 agreeing rows on a unit `unitvalue` does not serve, beside 20 real
+        # rows of which half agree: the rate is over the 20 served keys.
         df = _make_synth_food_acquired(n_agree=10, n_disagree=10, n_currency=100)
+        df = df.rename(index={"Value": label}, level="u")
         with warnings.catch_warnings(record=True) as rec:
             warnings.simplefilter("always")
-            r = audit.check_price_unitvalue_redundancy(df, country="SynCurrency", exclude_currency_units=True)
+            r = audit.check_price_unitvalue_redundancy(df, country="SynPop")
         assert len(rec) == 0
-        assert r.excluded_currency_rows == 100
-        assert r.n_comparable == 20
-        assert r.agreement_rate == pytest.approx(0.50)
+        assert (r.n_unitprice, r.n_unitvalue) == (120, 20)
+        assert (r.n_comparable, r.n_agree) == (20, 10)
 
-        # Including currency rows flips it above 90% and warns.
-        with pytest.warns(audit.PriceUnitValueRedundancyWarning):
-            r_inc = audit.check_price_unitvalue_redundancy(df, country="SynCurrencyInc", exclude_currency_units=False)
-        assert r_inc.n_comparable == 120
-        assert r_inc.agreement_rate == pytest.approx(110 / 120)
+        # Every agreeing row on such a unit: nothing is comparable, no warning.
+        only = df[df.index.get_level_values("u") == label]
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter("always")
+            r = audit.check_price_unitvalue_redundancy(only, country="SynPop")
+        assert len(rec) == 0
+        assert r.n_comparable == 0 and r.exceeds_threshold is False
+
+    def test_repeated_visits_count_once_as_served(self):
+        # Three visits per key; row by row every one agrees, but the median
+        # Price and the median unit value are taken over different rows when
+        # one visit records no Expenditure.
+        rows = []
+        for h in range(25):
+            for visit, (q, e, p) in enumerate([(1.0, 2.0, 2.0), (1.0, 4.0, 4.0), (1.0, np.nan, 9.0)]):
+                rows.append(("2000", f"syn_hh_{h:03d}", "Rice", "kg", "produced", visit, q, e, p))
+        df = pd.DataFrame(
+            rows, columns=["t", "i", "j", "u", "s", "visit", "Quantity", "Expenditure", "Price"],
+        ).set_index(["t", "i", "j", "u", "s", "visit"])
+        with warnings.catch_warnings(record=True) as rec:
+            warnings.simplefilter("always")
+            r = audit.check_price_unitvalue_redundancy(df, country="SynVisits")
+        assert len(rec) == 0
+        assert (r.n_comparable, r.n_agree) == (25, 0)  # median 4 against median 3
+
+    def test_unidentified_frames_are_not_deduplicated(self):
+        df = _make_synth_food_acquired(n_agree=25, n_disagree=0)
+        for _ in range(2):
+            with pytest.warns(audit.PriceUnitValueRedundancyWarning):
+                assert audit.check_price_unitvalue_redundancy(df).already_warned is False
 
     def test_min_comparable_and_reverse_derivation_and_invalid_args(self):
         small = _make_synth_food_acquired(n_agree=5, n_disagree=0)
@@ -165,7 +192,7 @@ class TestPriceRedundancyDiagnosticSynthetic:
         assert r_small.exceeds_threshold is False
 
         rev = _make_synth_food_acquired(n_agree=25, n_disagree=0, reverse_derived_expenditure=True)
-        with pytest.warns(audit.PriceUnitValueRedundancyWarning, match="Quantity \\* Price"):
+        with pytest.warns(audit.PriceUnitValueRedundancyWarning, match="does not say which"):
             r_rev = audit.check_price_unitvalue_redundancy(rev, country="SynGhanaLike")
         assert r_rev.agreement_rate == pytest.approx(1.0)
 
@@ -188,56 +215,76 @@ class TestResidualDecompositionsSynthetic:
             {"i": "syn_hh_03", "j": "Otros", "u": "pound", "Quantity": 3.0, "Expenditure": 12.0},
         ])
         res = audit.decompose_panama_2008_multi_row(raw)
-        assert res["raw_pre_groupby_exact_rate"] == pytest.approx(1.0)
         assert res["n_multi_row_groups"] == 2
         assert res["n_differing_groups"] == 1
-        assert res["all_differing_are_multi_row"] is True
         assert res["differing_by_item"] == {"Otros": 1}
+
+    def test_reconciliation_sees_a_permutation_and_a_missing_key(self):
+        raw = pd.DataFrame([
+            {"i": "syn_hh_01", "j": "Rice", "u": "pound", "Quantity": 2.0, "Expenditure": 4.0},
+            {"i": "syn_hh_02", "j": "Rice", "u": "pound", "Quantity": 2.0, "Expenditure": 8.0},
+            {"i": "syn_hh_03", "j": "Otros", "u": "pound", "Quantity": 1.0, "Expenditure": 2.0},
+            {"i": "syn_hh_03", "j": "Otros", "u": "pound", "Quantity": 3.0, "Expenditure": 12.0},
+        ])
+        groups = audit.panama_2008_purchase_groups(raw)
+        both = ("PriceMeanOfRatios", "PriceRatioOfSums")
+        served = groups.rename(columns={"PriceRatioOfSums": "Price"})[["Quantity", "Expenditure", "Price"]]
+        ok = audit.reconcile_groups_with_served(groups, served, price_columns=both)
+        assert ok["price_mismatch"] == {"PriceMeanOfRatios": 1, "PriceRatioOfSums": 0}
+        assert (ok["n_matched"], ok["n_only_reconstructed"], ok["n_only_served"]) == (3, 0, 0)
+
+        swapped = served.copy()
+        swapped["Price"] = served["Price"].to_numpy()[[1, 0, 2]]  # same marginals
+        got = audit.reconcile_groups_with_served(groups, swapped, price_columns=both)
+        assert got["price_mismatch"]["PriceRatioOfSums"] > 0
+
+        got = audit.reconcile_groups_with_served(groups, served.iloc[1:], price_columns=both)
+        assert (got["n_matched"], got["n_only_reconstructed"]) == (2, 1)
 
     def test_guatemala_2000_harmonized_pair_median_vs_ratio(self):
         raw = pd.DataFrame([
-            {"i": "syn_hh_01", "j": "Rice", "Quantity": 2.0, "Expenditure": 6.0},
+            {"i": "syn_hh_01", "j": "Rice", "item": "r", "Quantity": 2.0, "Expenditure": 6.0},
             # Merged pair ('Bananas'): (q=1, e=2 -> p=2) and (q=3, e=12 -> p=4)
             # median(p)=3.0 vs sum(e)/sum(q)=14/4=3.5
-            {"i": "syn_hh_01", "j": "Bananas", "Quantity": 1.0, "Expenditure": 2.0},
-            {"i": "syn_hh_01", "j": "Bananas", "Quantity": 3.0, "Expenditure": 12.0},
+            {"i": "syn_hh_01", "j": "Bananas", "item": "b1", "Quantity": 1.0, "Expenditure": 2.0},
+            {"i": "syn_hh_01", "j": "Bananas", "item": "b2", "Quantity": 3.0, "Expenditure": 12.0},
         ])
         res = audit.decompose_guatemala_2000_pairs(raw)
         assert res["n_singletons"] == 1
         assert res["singleton_diff_count"] == 0
         assert res["n_multi_row_groups"] == 1
         assert res["multi_row_diff_count"] == 1
-        assert res["all_differing_are_multi_row"] is True
+        assert res["multi_row_without_merged_items"] == 0
         assert res["differing_by_item"] == {"Bananas": 1}
 
     def test_serbia_2007_diary_decomposition(self):
         daily = pd.DataFrame([
-            # Single-day -> exact
+            # One entry -> exact
             {"i": "syn_hh_01", "j": "Bread", "u": "kg", "s": "purchased", "kol": 1.0, "din": 50.0},
-            # Multi-day constant daily price -> exact
+            # Several entries, one price -> exact
             {"i": "syn_hh_02", "j": "Bread", "u": "kg", "s": "purchased", "kol": 1.0, "din": 50.0},
             {"i": "syn_hh_02", "j": "Bread", "u": "kg", "s": "purchased", "kol": 2.0, "din": 100.0},
-            # Multi-day varying daily prices -> median(50, 100)=75 != 250/3=83.33
+            # Several entries, varying price -> median(50, 100)=75 != 250/3=83.33
             {"i": "syn_hh_03", "j": "Milk", "u": "litar", "s": "purchased", "kol": 1.0, "din": 50.0},
             {"i": "syn_hh_03", "j": "Milk", "u": "litar", "s": "purchased", "kol": 2.0, "din": 200.0},
-            # Multi-day with zero-kol positive-din day -> median(50)=50 != 150/1=150
+            # Entry with money and no quantity -> median(50)=50 != 150/1=150
             {"i": "syn_hh_04", "j": "Milk", "u": "litar", "s": "purchased", "kol": 1.0, "din": 50.0},
             {"i": "syn_hh_04", "j": "Milk", "u": "litar", "s": "purchased", "kol": 0.0, "din": 100.0},
         ])
         res = audit.decompose_serbia_2007_diary(daily)
-        assert res["single_day_groups"] == 1
-        assert res["single_day_diffs"] == 0
-        assert res["constant_price_multi_day_groups"] == 1
-        assert res["constant_price_multi_day_diffs"] == 0
-        assert res["varying_price_multi_day_groups"] == 1
-        assert res["varying_price_multi_day_diffs"] == 1
-        assert res["zero_kol_pos_din_multi_day_groups"] == 1
-        assert res["zero_kol_pos_din_multi_day_diffs"] == 1
+        assert res["single_entry_groups"] == 1
+        assert res["single_entry_diffs"] == 0
+        assert res["constant_price_multi_entry_groups"] == 1
+        assert res["constant_price_multi_entry_diffs"] == 0
+        assert res["varying_price_multi_entry_groups"] == 1
+        assert res["varying_price_multi_entry_diffs"] == 1
+        assert res["zero_kol_pos_din_multi_entry_groups"] == 1
+        assert res["zero_kol_pos_din_multi_entry_diffs"] == 1
         assert res["n_differing_total"] == 2
 
 
 class TestBuildClosureIsolationAndCacheProbe:
-    """Prove zero cache-hash movement statically and dynamically (GH #845 item a)."""
+    """The audit module is outside the build, and where a warning could go (GH #845 a)."""
 
     def test_audit_module_not_imported_by_library_or_builders(self):
         pkg_root = Path(audit.__file__).resolve().parent
@@ -265,7 +312,7 @@ class TestBuildClosureIsolationAndCacheProbe:
             assert not any("_nonisa_price_provenance_audit" in s for s in syms), name
             assert "lsms_library.transformations.food_prices_from_acquired" not in syms, name
 
-    def test_static_and_dynamic_placement_cache_cost_proof(self):
+    def test_static_and_dynamic_placement_cache_cost_probe(self):
         probe = audit.probe_cache_closure_placement()
         assert probe["n_configured_countries"] >= 38
         placements = probe["placements"]
@@ -319,9 +366,6 @@ class TestBuildClosureIsolationAndCacheProbe:
                 out[(c, str(w0))] = wh
             return out
 
-        base = _snap()
-        assert base == _snap()  # deterministic
-
         orig_norm = br._norm
 
         def _mutate_and_diff(fn):
@@ -335,13 +379,25 @@ class TestBuildClosureIsolationAndCacheProbe:
                 after = _snap()
             return sorted(k for k in base if after[k] != base[k])
 
-        assert _mutate_and_diff(country_mod.Country._finalize_result) == []
-        assert _mutate_and_diff(tr.food_prices_from_acquired) == []
-        moved_shared = _mutate_and_diff(tr._normalize_columns)
-        assert ("GhanaLSS", "country") in moved_shared
-        assert ("Panama", "country") not in moved_shared
-        assert ("Guatemala", "country") not in moved_shared
-        assert ("Serbia", "country") not in moved_shared
+        # The mock leaves mutated fingerprints memoized in the process.  Clear
+        # them whatever happens, or the next build on this worker stamps its
+        # parquets with a key no real source has.
+        try:
+            base = _snap()
+            assert base == _snap()  # deterministic
+            assert _mutate_and_diff(country_mod.Country._finalize_result) == []
+            assert _mutate_and_diff(tr.food_prices_from_acquired) == []
+            moved_shared = _mutate_and_diff(tr._normalize_columns)
+            assert ("GhanaLSS", "country") in moved_shared
+            assert ("Panama", "country") not in moved_shared
+            assert ("Guatemala", "country") not in moved_shared
+            assert ("Serbia", "country") not in moved_shared
+        finally:
+            br.clear_caches()
+
+        # Without _snap()'s own clearing: what a later reader in this process gets.
+        for c, co in countries.items():
+            assert co._table_cache_hash("food_acquired", co.waves) == base[(c, "country")]
 
 
 # ---------------------------------------------------------------------------
@@ -389,31 +445,43 @@ class TestHeldPriceProvenanceGH845:
         assert float(pur.loc["2003", "agree_1e4"]) == pytest.approx(1.0)
 
         assert int(pur.loc["2008", "n_comparable"]) == 196_295
-        assert int(pur.loc["2008", "n_diff_1e4"]) == 8
-        assert float(pur.loc["2008", "agree_1e4"]) == pytest.approx(196_287 / 196_295)
 
-        # Raw 2008 pre-groupby reconciliation: all 8 diffs live in 12 j='Otros' multi-row groups.
-        dec = audit.decompose_panama_2008_multi_row(audit.load_panama_2008_raw_purchased())
-        assert dec["raw_pre_groupby_exact_rate"] == pytest.approx(1.0)
+        # The two candidate recipes differ on 8 of the raw file's groups, all of
+        # them several `producto` codes harmonized to one label.  True of the
+        # raw file whichever recipe the wave script uses.
+        raw = audit.load_panama_2008_raw_purchased()
+        dec = audit.decompose_panama_2008_multi_row(raw)
         assert dec["n_multi_row_groups"] == 12
         assert dec["n_differing_groups"] == 8
-        assert dec["all_differing_are_multi_row"] is True
         assert dec["differing_by_item"] == {"Otros": 8}
+
+        # The served frame follows exactly one of them, key by key: the mean of
+        # row ratios before GH #1700, the ratio of sums after it.
+        served = panama_fa.xs(("2008", "purchased"), level=("t", "s"))
+        rec = audit.reconcile_groups_with_served(
+            audit.panama_2008_purchase_groups(raw), served,
+            price_columns=("PriceMeanOfRatios", "PriceRatioOfSums"),
+        )
+        assert (rec["n_only_reconstructed"], rec["n_only_served"]) == (0, 0)
+        assert (rec["quantity_mismatch"], rec["expenditure_mismatch"]) == (0, 0)
+        assert sorted(rec["price_mismatch"].values()) == [0, 8]
+        n_served_diff = rec["price_mismatch"]["PriceRatioOfSums"]
+        assert int(pur.loc["2008", "n_diff_1e4"]) == n_served_diff
 
         # Public derivation comparison in memory & >90% diagnostic fires.
         cmp = audit.compare_unitprice_vs_unitvalue(panama_fa, country="Panama")
         assert cmp["n_overlap"] == 483_661
-        assert cmp["n_diff"] == 8
+        assert cmp["n_diff"] == n_served_diff
         with pytest.warns(audit.PriceUnitValueRedundancyWarning):
             diag = audit.check_price_unitvalue_redundancy(panama_fa, country="Panama")
         assert diag.exceeds_threshold is True
-        assert diag.agreement_rate > 0.9999
+        assert (diag.n_comparable, diag.n_comparable - diag.n_agree) == (483_661, n_served_diff)
 
     def test_ghanalss_elicited_produced_price_and_8h_farmgate_provenance(self, ghanalss_fa: pd.DataFrame):
         audit.reset_price_redundancy_warnings()
         tbl = audit.summarize_price_agreement_by_wave_source(ghanalss_fa, country="GhanaLSS")
 
-        # 0 purchased rows carry Price across all 7 waves; 100% of non-null Price rows are s='produced'.
+        # No purchased row carries a positive Price in any of the 7 waves.
         pur = tbl[tbl["s"] == "purchased"]
         assert int(pur["n_price_pos"].sum()) == 0
         prod = tbl[tbl["s"] == "produced"].set_index("t")
@@ -423,7 +491,9 @@ class TestHeldPriceProvenanceGH845:
         assert int(prod.loc["1991-92", "n_price_pos"]) == 287_570
         assert int(prod.loc["1991-92", "n_comparable"]) == 0
 
-        # GLSS4..GLSS7: 100% of comparable rows are 8h-farmgate and agree to machine precision.
+        # GLSS4..GLSS7: every comparable produced row carries the 8h-farmgate key,
+        # whose rule IS Expenditure = Quantity * Price, so the agreement is by
+        # construction and says nothing about the elicited Price.
         expected_comp = {
             "1998-99": 98_370,
             "2005-06": 170_291,
@@ -433,6 +503,7 @@ class TestHeldPriceProvenanceGH845:
         for w, n_exp in expected_comp.items():
             assert int(prod.loc[w, "n_comparable"]) == n_exp
             assert int(prod.loc[w, "n_diff_1e4"]) == 0
+            assert int(prod.loc[w, "n_comparable_derived"]) == n_exp
             assert prod.loc[w, "derivations"] == {"GhanaLSS::food_acquired::8h-farmgate": n_exp}
 
         # 2016-17 also has 890 price-only produced rows with missing Quantity (unvalued by 8h-farmgate).
@@ -447,9 +518,9 @@ class TestHeldPriceProvenanceGH845:
         with pytest.warns(audit.PriceUnitValueRedundancyWarning):
             diag = audit.check_price_unitvalue_redundancy(ghanalss_fa, country="GhanaLSS")
         assert diag.exceeds_threshold is True
-        assert diag.agreement_rate == pytest.approx(1.0)
+        assert (diag.n_comparable, diag.n_agree) == (160_399, 160_397)
 
-    def test_guatemala_2000_residual_explained_by_three_merged_item_pairs(self, guatemala_fa: pd.DataFrame):
+    def test_guatemala_2000_residual_lies_in_three_merged_items(self, guatemala_fa: pd.DataFrame):
         audit.reset_price_redundancy_warnings()
         tbl = audit.summarize_price_agreement_by_wave_source(guatemala_fa, country="Guatemala")
         assert int(tbl[tbl["s"] != "purchased"]["n_price_pos"].sum()) == 0
@@ -458,14 +529,22 @@ class TestHeldPriceProvenanceGH845:
         assert int(pur["n_diff_1e4"]) == 4_445
         assert float(pur["agree_1e4"]) == pytest.approx(187_345 / 191_790)
 
-        dec = audit.decompose_guatemala_2000_pairs(audit.load_guatemala_2000_raw_purchased())
+        raw = audit.load_guatemala_2000_raw_purchased()
+        served = guatemala_fa.xs("purchased", level="s")
+        rec = audit.reconcile_groups_with_served(audit.guatemala_2000_purchase_groups(raw), served)
+        assert (rec["n_only_reconstructed"], rec["n_only_served"]) == (0, 0)
+        assert (rec["quantity_mismatch"], rec["expenditure_mismatch"]) == (0, 0)
+        assert rec["price_mismatch"] == {"Price": 0}
+
+        dec = audit.decompose_guatemala_2000_pairs(raw)
         assert dec["raw_purchased_rows"] == 197_505
         assert dec["n_singletons"] == 186_075
         assert dec["singleton_diff_count"] == 0
         assert dec["singleton_max_rel"] < 1e-6  # float32 precision only
         assert dec["n_multi_row_groups"] == 5_715
         assert dec["multi_row_diff_count"] == 4_445
-        assert dec["all_differing_are_multi_row"] is True
+        # Each such group is several NATIVE items under one Preferred Label.
+        assert dec["multi_row_without_merged_items"] == 0
         assert dec["differing_by_item"] == {"Bananas": 2_261, "Beef": 2_062, "Pork": 122}
 
         with pytest.warns(audit.PriceUnitValueRedundancyWarning):
@@ -473,7 +552,7 @@ class TestHeldPriceProvenanceGH845:
         assert diag.exceeds_threshold is True
         assert diag.agreement_rate == pytest.approx(187_345 / 191_790)
 
-    def test_serbia_2007_residual_explained_by_seven_day_diary_median(self, serbia_fa: pd.DataFrame):
+    def test_serbia_2007_residual_lies_in_multi_entry_groups(self, serbia_fa: pd.DataFrame):
         audit.reset_price_redundancy_warnings()
         tbl = audit.summarize_price_agreement_by_wave_source(serbia_fa, country="Serbia").set_index("s")
         assert int(tbl.loc["purchased", "n_comparable"]) == 165_179
@@ -483,20 +562,26 @@ class TestHeldPriceProvenanceGH845:
         assert float(tbl.loc["produced", "agree_1e4"]) > 0.91
         assert float(tbl.loc["purchased", "agree_1e4"]) < 0.88
 
-        dec = audit.decompose_serbia_2007_diary(audit.load_serbia_2007_raw_daily())
+        raw = audit.load_serbia_2007_raw_daily()
+        rec = audit.reconcile_groups_with_served(audit.serbia_2007_diary_groups(raw), serbia_fa)
+        assert (rec["n_only_reconstructed"], rec["n_only_served"]) == (0, 0)
+        assert (rec["quantity_mismatch"], rec["expenditure_mismatch"]) == (0, 0)
+        assert rec["price_mismatch"] == {"Price": 0}
+
+        dec = audit.decompose_serbia_2007_diary(raw)
         assert dec["n_comparable_groups"] == 196_279
-        assert dec["single_day_groups"] == 92_629
-        assert dec["single_day_diffs"] == 0
-        assert dec["constant_price_multi_day_groups"] == 71_294
-        assert dec["constant_price_multi_day_diffs"] == 0
-        assert dec["varying_price_multi_day_groups"] == 32_352
-        assert dec["varying_price_multi_day_diffs"] == 22_542
-        assert dec["zero_kol_pos_din_multi_day_groups"] == 4
-        assert dec["zero_kol_pos_din_multi_day_diffs"] == 4
+        assert dec["single_entry_groups"] == 92_629
+        assert dec["single_entry_diffs"] == 0
+        assert dec["constant_price_multi_entry_groups"] == 71_294
+        assert dec["constant_price_multi_entry_diffs"] == 0
+        assert dec["varying_price_multi_entry_groups"] == 32_352
+        assert dec["varying_price_multi_entry_diffs"] == 22_542
+        assert dec["zero_kol_pos_din_multi_entry_groups"] == 4
+        assert dec["zero_kol_pos_din_multi_entry_diffs"] == 4
         assert dec["n_differing_total"] == 22_546
 
-        # Pooled Serbia sits at 88.52% (below >90% at rtol=1e-4) -> silent pooled,
-        # but warns at rtol=1e-2 (90.19%) and on inkind/produced slices (>90%).
+        # The verdict depends on the tolerance: 88.5% at rtol=1e-4, just over
+        # 90% at rtol=1e-2.
         with warnings.catch_warnings(record=True) as rec:
             warnings.simplefilter("always")
             diag_pooled = audit.check_price_unitvalue_redundancy(serbia_fa, country="Serbia", rtol=1e-4)

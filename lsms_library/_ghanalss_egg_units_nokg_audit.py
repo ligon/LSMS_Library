@@ -1,13 +1,13 @@
 """Read-only diagnostic & policy-comparison audit for GH #1073 (GhanaLSS Egg units).
 
-Unimported by the library and every country/wave build script (zero cache-hash
-coupling).  Implements:
+No library module or build script imports it.  The options compared here are
+for @ligon to choose between; nothing below chooses.  Implements:
 
 1. **Complete per-(wave, source ``s``, unit ``u``) ``Egg`` census** across all
    7 ``GhanaLSS`` waves (plus native wave-label inspection via
    ``categorical_mapping.org`` and ``Other Eggs`` verification), tabulating row
-   counts, priced counts, quantity quantiles and sums, expenditure totals,
-   median/IQR unit values (``Expenditure / Quantity``), price ratios against
+   counts, priced counts, quantity quantiles and sums, within-wave expenditure
+   totals, median/IQR unit values (``Expenditure / Quantity``), price ratios against
    same-wave ``Single`` and ``Crate`` medians, current ``KgFactorSource`` and
    ``kg_per_unit``, unmasked counterfactual factors, and served kilograms.
 2. **Root-cause audit of ``Egg`` metric rows** (``Kg``, ``Liter``, ``Pound``,
@@ -26,28 +26,34 @@ coupling).  Implements:
      ``500 GHS/kg`` (~1,000x too high) and driving ``item_unit`` factors to
      ~1--5 grams (``Heap`` ``0.0050 kg``, ``Satchet`` ``0.0014 kg``, and
      counterfactual ``Single`` ``0.0012 kg`` / ``Crate`` ``0.030 kg``).
-3. **Audit of ``u == 'All'``** across all ``GhanaLSS`` waves and foods: tests
-   the ``GhanaLSS/_/no_kg_factor.yml`` ``evidence`` claim calling ``All``
-   ``"non-count"``, compares ``All`` unit values against ``Kg`` and ``Single``
-   on ``Egg`` vs top non-``Egg`` foods, and documents the ``NON_PHYSICAL_UNITS``
+3. **Audit of ``u == 'All'``** across all ``GhanaLSS`` waves and foods:
+   compares ``All`` unit values against ``Kg`` and ``Single``
+   on ``Egg`` vs top non-``Egg`` foods.  Produced ``Expenditure`` is a reported
+   farmgate price times the quantity, so dividing it by the quantity gives that
+   price back: equal prices are consistent with ``All`` counting eggs and do
+   not establish what the unit means (``CONTENTS.org``: "a decision for
+   @ligon, not taken here").  Also documents the ``NON_PHYSICAL_UNITS``
    divergence between ``GhanaLSS/_/nutrition.py`` and ``Country.food_quantities()``.
 4. **In-memory policy simulation** on a single loaded ``food_acquired`` frame:
    compares ``unmasked``, ``baseline``, ``option_i`` (blanket ``item: Egg``),
    ``option_ii`` (add ``All``, ``Nut``, ``Finger``, ``Stick``, ``Barrel``,
    ``Bunch``), ``option_ii_b`` (add remaining item-rung units ``Tuber``,
-   ``Heap``, ``Satchet``), and ``option_iii`` (evidence text only) across
+   ``Heap``, ``Satchet``; a sensitivity added here, not one of the issue's three
+   alternatives), and ``option_iii`` (evidence text only) across
    ``food_kg_factors`` (including exact ``u``-pooled spillover verification on
    all non-``Egg`` rows), ``food_quantities(units='kgs')``,
    ``food_prices(units='kgvalue'|'kgprice'|'unitvalue'|'unitprice')``, and
-   ``nutrition._quantities`` (current vs ``no_kg`` wired).
+   the food quantities ``nutrition`` starts from.  ``unmasked`` is what
+   ``nutrition.py`` did before GH #1072; since then it passes the declaration,
+   so ``baseline`` is the current behaviour.  Nutrients are not computed.
 
-All outputs are aggregate tables and counts; no household identifiers are
-emitted.
+What "matches the direct call" covers: ``KgFactorSource``, ``kg_per_unit`` and
+the four ``attrs`` records :func:`apply_no_kg_declaration` recomputes.  Other
+``attrs`` are dropped rather than carried over stale.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
-import functools
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence
 import warnings
@@ -202,19 +208,21 @@ def policy_no_kg_specs(
     ----------
     baseline_cells : sequence of ``(item, unit)`` pairs, optional
         Defaults to ``(('Egg', u) for u in BASELINE_EGG_UNITS)`` when omitted.
+        Declarations for other items are kept in every option but ``unmasked``.
     """
     base = (
         tuple((str(item), None if u is None else str(u)) for item, u in baseline_cells)
         if baseline_cells is not None
         else tuple(("Egg", u) for u in BASELINE_EGG_UNITS)
     )
+    other = tuple(c for c in base if c[0] != "Egg")
     return {
         "unmasked": (),
         "baseline": base,
         "option_iii": base,
-        "option_ii": tuple(("Egg", u) for u in OPTION_II_EGG_UNITS),
-        "option_ii_b": tuple(("Egg", u) for u in OPTION_II_B_EGG_UNITS),
-        "option_i": (("Egg", None),),
+        "option_ii": other + tuple(("Egg", u) for u in OPTION_II_EGG_UNITS),
+        "option_ii_b": other + tuple(("Egg", u) for u in OPTION_II_B_EGG_UNITS),
+        "option_i": other + (("Egg", None),),
     }
 
 
@@ -286,11 +294,18 @@ def apply_no_kg_declaration(
     ``_food_unit_catch_all_mask`` (it never re-estimates any other cell), keeps
     ``survey_kg`` and ``metric`` intact, and refuses every inferred layer in
     :data:`INFERRED_KG_LAYERS` to ``'none'``.
+
+    ``attrs`` holds only the four records recomputed here.  The evidence, gate
+    and size-pool records would still count refused rows as served, so they are
+    left off.  The per-row gate and size-pool columns are not updated either;
+    call ``food_kg_factors(no_kg=...)`` for those.
     """
     if len(df) != len(kgf_unmasked):
         raise ValueError(
             f"Length mismatch: df has {len(df)} rows, kgf_unmasked has {len(kgf_unmasked)}"
         )
+    if not (kgf_unmasked.index is df.index or kgf_unmasked.index.equals(df.index)):
+        raise ValueError("kgf_unmasked is not on df's index in df's order")
     no_kg_t = tuple((item, unit) for item, unit in (no_kg or ()))
     declared, declared_cells = _declared_no_kg_mask(df, no_kg_t, item_col=item_col)
 
@@ -333,7 +348,7 @@ def apply_no_kg_declaration(
     catch_all = _food_unit_catch_all_mask(df)
     would_average = catch_all & (~declared) & pre_catch_all_cand
 
-    out.attrs = dict(kgf_unmasked.attrs)
+    out.attrs = {}
     out.attrs["kg_factor_sources"] = {
         layer: int((new_src == layer).sum()) for layer in FOOD_KG_FACTOR_LAYERS
     }
@@ -371,7 +386,10 @@ def _derive_food_quantities_kgs_from_kgf(
     df: pd.DataFrame,
     kgf: pd.DataFrame,
 ) -> pd.DataFrame:
-    """Exact ``food_quantities_from_acquired(df, units='kgs')`` using precomputed *kgf*."""
+    """The rows of ``food_quantities_from_acquired(df, units='kgs')`` from a precomputed *kgf*.
+
+    The stock function's ``attrs`` disclosures are not reproduced.
+    """
     v = _apply_kg_conversion(df, kgf["kg_per_unit"])
     converted = v["Quantity_kg"].notna().to_numpy()
     qty_kg = v["Quantity_kg"].to_numpy()
@@ -399,7 +417,10 @@ def _derive_food_prices_kg_from_kgf(
     kgf: pd.DataFrame,
     units: str,
 ) -> pd.DataFrame:
-    """Exact ``food_prices_from_acquired(df, units=...)`` for ``kgvalue`` / ``kgprice``."""
+    """The rows of ``food_prices_from_acquired(df, units=...)`` for ``kgvalue`` / ``kgprice``.
+
+    As there, a frame with no ``Price`` cannot serve ``kgprice`` and raises.
+    """
     if units == "kgvalue":
         v = _apply_kg_conversion(df, kgf["kg_per_unit"])
         with np.errstate(divide="ignore", invalid="ignore"):
@@ -407,7 +428,7 @@ def _derive_food_prices_kg_from_kgf(
         expected = _as_float(df["Expenditure"]) > 0
     elif units == "kgprice":
         if "Price" not in df.columns:
-            return pd.DataFrame(columns=["Price"])
+            raise ValueError("units='kgprice' needs a recorded Price column")
         kg_per_unit = pd.Series(_as_float(kgf["kg_per_unit"]), index=df.index)
         with np.errstate(divide="ignore", invalid="ignore"):
             v = df.assign(
@@ -430,7 +451,7 @@ def _derive_nutrition_quantities_from_kgf(
     fa_phys: pd.DataFrame,
     kgf_phys: pd.DataFrame,
 ) -> pd.Series:
-    """Exact mirror of ``GhanaLSS/_/nutrition.py::_quantities`` on prefiltered *fa_phys*."""
+    """Per ``(i, t, j)`` kilograms as ``GhanaLSS/_/nutrition.py`` starts from, on prefiltered *fa_phys*."""
     v = _apply_kg_conversion(fa_phys, kgf_phys["kg_per_unit"])
     conv = v["Quantity_kg"].notna().to_numpy()
     q_kg = v.loc[conv, ["Quantity_kg"]].rename(columns={"Quantity_kg": "Quantity"})
@@ -641,7 +662,8 @@ def build_egg_unit_census(
             "waves": ",".join(sorted(g["t"].unique())),
             "sources": ",".join(sorted(g["s"].unique())),
             "qty_sum": float(np.nansum(g["qty"])),
-            "exp_sum": float(np.nansum(g["exp"])),
+            # no expenditure total: waves before and after the 2007 redenomination
+            # are in different cedis
             "baseline_source": ",".join(sorted(g["base_src"].unique())),
             "baseline_kg_factor": float(g["base_kf"].dropna().median()) if g["base_kf"].notna().any() else np.nan,
             "baseline_served_kg": float(np.nansum(g["base_kg"])),
@@ -884,9 +906,14 @@ def simulate_no_kg_policies(
         Output of ``food_kg_factors(fa, unit_kg=unit_kg, no_kg=None)``.
     verify_direct_options : sequence of option names, optional
         If provided, additionally runs direct ``food_kg_factors(fa, unit_kg=unit_kg, no_kg=spec)``
-        for each named option and asserts bit-for-bit equality with
-        :func:`apply_no_kg_declaration`.
+        for each named option and raises unless source, factor and the four
+        recomputed ``attrs`` records equal :func:`apply_no_kg_declaration`'s.
+
+    Kilograms are quantity times factor, so a frame carrying the survey's own
+    ``Quantity_kg`` is refused.  Without a ``Price`` the ``*price`` counts are NaN.
     """
+    if "Quantity_kg" in fa.columns and fa["Quantity_kg"].notna().any():
+        raise ValueError("this simulation does not handle survey-recorded Quantity_kg")
     specs = policy_no_kg_specs(baseline_cells)
     j_all = _index_str(fa, "j")
     u_all = _index_str(fa, "u")
@@ -906,8 +933,11 @@ def simulate_no_kg_policies(
         )
     unitvalue_total = int(len(fp_uv))
     unitvalue_egg = int((_index_str(fp_uv, "j") == "Egg").sum()) if len(fp_uv) else 0
-    unitprice_total = int(len(fp_up))
-    unitprice_egg = int((_index_str(fp_up, "j") == "Egg").sum()) if len(fp_up) else 0
+    unitprice_total = int(len(fp_up)) if has_price_col else np.nan
+    unitprice_egg = (
+        np.nan if not has_price_col
+        else int((_index_str(fp_up, "j") == "Egg").sum()) if len(fp_up) else 0
+    )
 
     unmasked_non_egg_src = kgf_unmasked.loc[non_egg_m, "KgFactorSource"].astype(str).to_numpy()
     unmasked_non_egg_kf = _to_float_array(kgf_unmasked.loc[non_egg_m, "kg_per_unit"])
@@ -1012,8 +1042,11 @@ def simulate_no_kg_policies(
             "fq_egg_kg": float(fq.loc[egg_kg_rows, "Quantity"].sum()),
             "fp_kgvalue_rows": int(len(fp_kv)),
             "fp_kgvalue_egg_rows": int((_index_str(fp_kv, "j") == "Egg").sum()) if len(fp_kv) else 0,
-            "fp_kgprice_rows": int(len(fp_kp)),
-            "fp_kgprice_egg_rows": int((_index_str(fp_kp, "j") == "Egg").sum()) if len(fp_kp) else 0,
+            "fp_kgprice_rows": int(len(fp_kp)) if has_price_col else np.nan,
+            "fp_kgprice_egg_rows": (
+                np.nan if not has_price_col
+                else int((_index_str(fp_kp, "j") == "Egg").sum()) if len(fp_kp) else 0
+            ),
             "fp_unitvalue_rows": unitvalue_total,
             "fp_unitvalue_egg_rows": unitvalue_egg,
             "fp_unitprice_rows": unitprice_total,
@@ -1085,7 +1118,10 @@ def simulate_no_kg_policies(
                     by_wave_cells[str(w)] = int(len(wg))
             nut_rows.append({
                 "option": opt_name,
-                "label": "current_nutrition_no_nokg" if opt_name == "unmasked" else f"nutrition_with_{opt_name}",
+                "label": {
+                    "unmasked": "nutrition_before_gh1072_no_declaration",
+                    "baseline": "nutrition_current",
+                }.get(opt_name, f"nutrition_with_{opt_name}"),
                 "total_cells": int(len(grp)),
                 "total_kg": float(grp.sum()) if len(grp) else 0.0,
                 "egg_cells": int(len(egg_g)),
@@ -1129,12 +1165,11 @@ def simulate_no_kg_policies(
 
 
 # ---------------------------------------------------------------------------
-# 5. Cached held-data entrypoints (loads Country('GhanaLSS').food_acquired() ONCE)
+# 5. Held-data entrypoint (not memoized: the caller keeps the report)
 # ---------------------------------------------------------------------------
 
-@functools.lru_cache(maxsize=1)
-def _cached_ghanalss_inputs() -> tuple[pd.DataFrame, dict[str, float], tuple[tuple[str, str | None], ...], pd.DataFrame, pd.DataFrame]:
-    """Load ``GhanaLSS`` ``food_acquired`` and unmasked kg factors ONCE per process."""
+def _load_ghanalss_inputs() -> tuple[pd.DataFrame, dict[str, float], tuple[tuple[str, str | None], ...], pd.DataFrame, pd.DataFrame]:
+    """Load ``GhanaLSS`` ``food_acquired`` and its unmasked kg factors."""
     import lsms_library as ll
 
     with warnings.catch_warnings():
@@ -1155,8 +1190,8 @@ def run_ghanalss_egg_audit(
     include_nutrition: bool = True,
     verify_direct_options: Sequence[str] = (),
 ) -> GhanaEggAuditReport:
-    """Run the complete GH #1073 audit on held ``GhanaLSS`` data (single cached load)."""
-    fa, unit_kg, base_no_kg, kgf_unmasked, kgf_nut_unmasked = _cached_ghanalss_inputs()
+    """Run the complete GH #1073 audit on held ``GhanaLSS`` data."""
+    fa, unit_kg, base_no_kg, kgf_unmasked, kgf_nut_unmasked = _load_ghanalss_inputs()
     kgf_baseline = apply_no_kg_declaration(fa, kgf_unmasked, base_no_kg)
 
     native = inspect_ghanalss_egg_native_labels()

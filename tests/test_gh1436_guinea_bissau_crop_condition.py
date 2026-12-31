@@ -8,15 +8,15 @@ Two tiers:
      - Candidate ``Completo/inteiro`` mapping (Options A, B, C), canonical
        vocabulary compliance, and ``harvest_kg`` / ``harvest_kg_factors``
        ``survey_median`` (#1968) & ``price_implied`` (#1559) factor-grouping;
-     - AST & ``_build_registry._BUILD_TRANSFORMS`` zero-hash-coupling proof.
+     - no ``_BUILD_TRANSFORMS`` closure or Guinea-Bissau script reaches the module.
   2. ``@pytest.mark.requires_s3`` held-data verification tests (module-scoped
      fixtures load each wave ONCE from the private cache):
      - Exact 2018-19 & 2021-22 Portuguese condition code tables & row counts;
      - Held 2018-19 Excel questionnaire workbooks (``vague1.xlsx`` == ``vague2.xlsx``);
-     - Natural-experiment Code 5 drop (2018-19 ``Completo/inteiro`` -> 2021-22 ``Não aplicável``)
-       and 2018-19 sale unit-value parity on groundnut & cashew;
+     - Code 5 share by crop in each wave (2018-19 ``Completo/inteiro``, 2021-22
+       ``Não aplicável``) and 2018-19 sale unit values on groundnut & cashew;
      - Duplicate-row resolution (0 collisions in both waves at head; 23/15/14 pre-#1539);
-     - Exact crop-by-crop ``harvest_kg`` counterfactual totals across Options A, B, C;
+     - Simulated ``harvest_kg`` totals across Options A, B, C (by wave, not by crop);
      - Strict disjointness of synthetic ``syn_hh_*`` / ``syn_ea_*`` IDs from real ``sample()``.
 """
 from __future__ import annotations
@@ -278,14 +278,35 @@ class TestOfflineSynthetic:
             "unshelled", "shelled", "shelled", "unshelled",
             "unshelled", "shell_not_applicable", "unknown_condition", "other_condition",
         ]
+        # an unrecorded crop is not evidence that the crop has no shell
+        assert aud.map_condition_option(
+            pd.Series([5]), pd.Series([np.nan]), option="C").tolist() == ["unknown_condition"]
+        for bad in ((pd.Series([5.5]), pd.Series([10])), (pd.Series([5]), pd.Series([10.5]))):
+            with pytest.raises(ValueError, match="fractional"):
+                aud.map_condition_option(*bad, option="C")
         for s in (opt_a, opt_b, opt_c):
             assert set(s.dropna().tolist()) <= vocab
+
+        num = pd.DataFrame({"s16cq04": [10, 10], "s16cq12c": [5, 9]})
+        with pytest.raises(ValueError, match="code_9"):
+            aud.crop_by_condition_crosstab(num, num, cond_col="s16cq12c")
 
         # condition_native keeps literal Completo/inteiro and leaves blanks as pd.NA
         native = aud.format_condition_native(pd.Series([" Completo/inteiro ", "", None, "Espiga"]))
         assert native.iloc[0] == "Completo/inteiro"
         assert pd.isna(native.iloc[1]) and pd.isna(native.iloc[2])
         assert native.iloc[3] == "Espiga"
+
+    def test_harvest_block_is_judged_jointly(self):
+        num = pd.DataFrame({
+            "s16cq04": [1, 1, 1, 1, np.nan], "vague": [1, 1, 2, np.nan, 1],
+            "s16cq16a": [np.nan, 2, 3, np.nan, np.nan], "s16cq16b": [np.nan, 1, 1, np.nan, np.nan],
+            "s16cq16c": [np.nan, np.nan, 30, np.nan, np.nan], "s16cq16d": [np.nan, 5, 5, np.nan, np.nan],
+        })
+        got = aud.harvest_block_missingness(num)
+        assert got.loc["1"].to_dict() == {"all_blank": 1, "partial": 1, "all_answered": 0}
+        assert got.loc["2"].to_dict() == {"all_blank": 0, "partial": 0, "all_answered": 1}
+        assert got.loc["<NA>", "all_blank"] == 1
 
     def test_synthetic_harvest_kg_survey_median_grouping_under_options_a_b_c(self):
         results = {}
@@ -339,10 +360,9 @@ class TestOfflineSynthetic:
         assert got["B"] == (pytest.approx(30.0), "t,j,state,u")
         assert got["C"] == (pytest.approx(35.0), "t,j,state,u")
 
-    def test_audit_module_has_zero_build_transform_or_country_script_coupling(self):
+    def test_no_build_transform_or_country_script_reaches_the_module(self):
         target_mod = "lsms_library._guinea_bissau_crop_condition_audit"
 
-        # Verify zero coupling across EVERY registered _BUILD_TRANSFORMS closure
         assert len(br._BUILD_TRANSFORMS) > 0
         for name, (fn, _tables) in br._BUILD_TRANSFORMS.items():
             parts = br._closure_parts(fn, set())
@@ -350,7 +370,6 @@ class TestOfflineSynthetic:
             leaked = [p for p in parts if p.startswith(target_mod)]
             assert not leaked, f"{target_mod} leaked into _BUILD_TRANSFORMS[{name!r}]: {leaked}"
 
-        # Also verify core read/condition helpers are untouched
         for fn in (lt.get_dataframe, ehcvm.crop_condition_codes, ehcvm.crop_condition_labels):
             parts = br._closure_parts(fn, set())
             assert len(parts) > 0
@@ -384,7 +403,6 @@ class TestOfflineSynthetic:
                 org_encodings.append((p_str, enc))
             return real_open(file, mode, *args, **kwargs)
 
-        aud.load_country_maps.cache_clear()
         monkeypatch.setattr(builtins, "open", _checked_open)
         crop_map, unit_map = aud.load_country_maps()
         monkeypatch.setattr(builtins, "open", real_open)
@@ -395,7 +413,7 @@ class TestOfflineSynthetic:
             for _, enc in org_encodings
         ), f"Missing explicit UTF-8 encoding on .org reads: {org_encodings}"
         assert crop_map["Feijão"] == "Niébé/Haricots secs"
-        assert "Saco Médio" in unit_map or len(unit_map) > 0
+        assert unit_map["Múndo"] == "Múndo"
 
         # 2. Subprocess check under strict POSIX C locale (LC_ALL=C LANG=C PYTHONUTF8=0)
         repo_root = str(Path(__file__).resolve().parents[1])
@@ -413,10 +431,9 @@ class TestOfflineSynthetic:
                 (
                     "import locale; "
                     "from lsms_library import _guinea_bissau_crop_condition_audit as aud; "
-                    "aud.load_country_maps.cache_clear(); "
                     "cm, um = aud.load_country_maps(); "
                     "assert cm['Feij\\u00e3o'] == 'Ni\\u00e9b\\u00e9/Haricots secs'; "
-                    "assert len(um) > 0"
+                    "assert um['M\\u00fando'] == 'M\\u00fando'"
                 ),
             ],
             cwd=repo_root,
@@ -606,7 +623,7 @@ class TestHeldGuineaBissau:
         assert int(s21.loc["<NA>", "rows"]) == 4873
         assert int(s21["kg_pos"].sum()) == 6078
 
-    def test_held_2018_xlsx_workbooks_match_code_table_and_have_no_capi_filters(self, gnb_audit_bundle):
+    def test_held_2018_xlsx_workbooks_print_completo_inteiro_and_no_validations(self, gnb_audit_bundle):
         info = gnb_audit_bundle["xlsx_info"]
         assert info["vague1_equals_vague2"] is True
         assert info["sheet_present"] is True
@@ -617,7 +634,7 @@ class TestHeldGuineaBissau:
             assert "completo/inteiro" in text.lower(), f"{key} missing Completo/inteiro: {text!r}"
             assert "não descascado" in text.lower()
 
-    def test_code5_shell_bearing_exposure_natural_experiment_and_sale_uv_parity(self, gnb_audit_bundle):
+    def test_code5_share_by_crop_in_each_wave_and_sale_unit_values(self, gnb_audit_bundle):
         ct18 = aud.crop_by_condition_crosstab(
             gnb_audit_bundle["df18_num"],
             gnb_audit_bundle["df18_lbl"],
@@ -628,7 +645,7 @@ class TestHeldGuineaBissau:
         nonshell_c5 = int(ct18.loc[~ct18["shell_bearing"], "code_5"].sum())
         assert (shell_c5, nonshell_c5) == (2505, 1999)
 
-        # Natural experiment: 2018-19 Completo/inteiro -> 2021-22 Não aplicável drops sharply on shell-bearing crops
+        # Two cross-sections with different labels at code 5; describes, does not explain
         comp = aud.compare_code5_across_waves(
             gnb_audit_bundle["df18_num"],
             gnb_audit_bundle["df18_lbl"],
@@ -675,7 +692,7 @@ class TestHeldGuineaBissau:
         assert by_18.loc[64, "pct5_21"] == pytest.approx(25.0)
         assert by_18.loc[64, "delta_pct5_21_minus_18"] == pytest.approx(-62.5)
 
-        # 2018-19 sale unit values: groundnut Completo/inteiro matches Não descascado (5,000) vs Descascado (10,500)
+        # 2018-19 median sale unit values by SOLD state
         uv = aud.sale_unit_value_by_condition(
             gnb_audit_bundle["df18_num"], gnb_audit_bundle["df18_lbl"]
         ).set_index(["crop", "u_sold", "condition_sold"])
@@ -713,6 +730,12 @@ class TestHeldGuineaBissau:
         assert d21["crop_rows"] == 10968
         for grain_stats in d21["grains"].values():
             assert grain_stats["excess_rows"] == 0
+
+        # 0 at (i, plot_id, crop) already, so any finer grain is unique whatever the fold
+
+        block = aud.harvest_block_missingness(gnb_audit_bundle["df21_num"])
+        assert int(block.to_numpy().sum()) == 10968
+        assert block["all_blank"].to_dict() == {"1": 4824, "2": 44}
 
         # Pre-#1539 Djagatu/Beringela -> Aubergine, counterfactual reproduces the historical 15-row collapse
         pre1539 = {**crop_map, "Djagatu": "Aubergine,", "Beringela": "Aubergine,"}

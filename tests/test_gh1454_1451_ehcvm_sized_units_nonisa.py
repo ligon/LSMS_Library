@@ -12,9 +12,9 @@ Two tiers:
        non-inheritance, and metric-alias sized miss detection).
      - Senegal size-synonym normalization (``'Très petite'`` -> ``'Très petit'``)
        and cross-wave pooling simulation.
-     - Build-closure isolation proof: AST scan of ``lsms_library/``, full
+     - Build-closure isolation: AST scan of ``lsms_library/``, full
        ``_build_registry._BUILD_TRANSFORMS`` closure check, and deterministic
-       64-hex hash verification (zero hardcoded hash strings).
+       64-hex hashes on one tree (no base-versus-head comparison).
   2. Held-data L1 tests (``@pytest.mark.requires_s3``):
      - Module-scoped fixtures load ``Country(c).food_acquired()`` ONCE per
        country (``Benin``, ``Senegal``, ``Togo``) and pin exact GH #1451 and
@@ -44,7 +44,7 @@ from lsms_library import transformations as T
 
 class TestCodePrefixDisambiguationSynthetic:
     @pytest.mark.parametrize(
-        "label, current_misread",
+        "label, current_parse",
         [
             ("100. Kg", 100.0),
             ("100. kg", 100.0),
@@ -56,16 +56,16 @@ class TestCodePrefixDisambiguationSynthetic:
         ],
     )
     def test_code_prefix_before_bare_metric_is_disambiguated_to_none(
-        self, label: str, current_misread: float,
+        self, label: str, current_parse: float,
     ):
-        assert T._parse_explicit_metric(label) == pytest.approx(current_misread)
+        assert T._parse_explicit_metric(label) == pytest.approx(current_parse)
         assert audit.parse_explicit_metric_disambiguated(label) is None
-        assert audit.is_code_prefixed_metric_misread(label) is True
+        assert audit.prefix_stripping_changes_parse(label) is True
 
-    def test_paren_code_prefix_is_never_misread(self):
+    def test_paren_code_prefix_is_not_sensitive(self):
         assert T._parse_explicit_metric("2) Litre") is None
         assert audit.parse_explicit_metric_disambiguated("2) Litre") is None
-        assert audit.is_code_prefixed_metric_misread("2) Litre") is False
+        assert audit.prefix_stripping_changes_parse("2) Litre") is False
 
     @pytest.mark.parametrize(
         "label, expected",
@@ -85,7 +85,7 @@ class TestCodePrefixDisambiguationSynthetic:
         self, label: str, expected: float,
     ):
         assert audit.parse_explicit_metric_disambiguated(label) == pytest.approx(expected)
-        assert audit.is_code_prefixed_metric_misread(label) is False
+        assert audit.prefix_stripping_changes_parse(label) is False
 
     def test_volume_as_mass_false_declines_fluid_quantities(self):
         assert audit.parse_explicit_metric_disambiguated("0.5 L", volume_as_mass=False) is None
@@ -166,13 +166,16 @@ class TestBareToSizedUkgSynthetic:
             "Quintal", "Quintal", "Quintal (Grand)",
             "Quilograma", "Quilograma (Moyen)",
             "Tas (Petit)", "Kg", None,
+            "Panier (30)", "Panier (5 Kg)", "Panier", "Sac (Grand)",
         ]
-        ukg = {"quintal": 100.0, "quilograma": 1.0}
+        ukg = {"quintal": 100.0, "quilograma": 1.0, "panier": 8.0, "sac (grand)": 90.0}
         out = audit.audit_bare_to_sized_ukg(u_vals, ukg)
 
         bare = out[out["match_kind"] == "exact_bare_hit"].set_index("u")
         miss = out[out["match_kind"] == "sized_miss"].set_index("u")
-        assert set(bare.index) == {"Quintal", "Quilograma"}
+        # a count or a stated weight in parentheses is not a size of the base
+        assert set(bare.index) == {"Quintal", "Quilograma", "Panier"}
+        assert out.loc[out["match_kind"] == "exact_sized_hit", "u"].tolist() == ["Sac (Grand)"]
         assert int(bare.loc["Quintal", "rows"]) == 2
         assert float(bare.loc["Quintal", "declared_kg"]) == pytest.approx(100.0)
         assert set(miss.index) == {"Quintal (Grand)", "Quilograma (Moyen)"}
@@ -224,13 +227,13 @@ class TestSenegalSizeSynonymSynthetic:
         assert s["distinct_u_after"] == 2
         assert s["target_factored_before"] == 0
         assert s["target_factored_after"] == 1
-        assert s["target_kg_before"] == pytest.approx(0.0)
+        assert np.isnan(s["target_kg_before"])  # no factor: unknown, not zero
         assert s["target_kg_after"] == pytest.approx(0.3, abs=1e-6)
         assert s["rows_moved_other"] == 0
 
 
 class TestBuildClosureIsolation:
-    """Prove zero cache-hash coupling via AST scan, _BUILD_TRANSFORMS closure, and 64-hex determinism."""
+    """No coupling to the build, via AST scan, _BUILD_TRANSFORMS closure, and 64-hex determinism."""
 
     def test_audit_module_not_imported_by_library_or_builders(self):
         pkg_root = Path(audit.__file__).resolve().parent
@@ -295,7 +298,7 @@ def nonisa_food_acquired() -> dict[str, pd.DataFrame]:
 
 @pytest.mark.requires_s3
 class TestHeldNonIsaGH1451:
-    def test_metric_with_size_counts_and_benin_senegal_adjudication(
+    def test_metric_with_size_counts_and_unit_values(
         self, nonisa_food_acquired: dict[str, pd.DataFrame],
     ):
         with warnings.catch_warnings():
@@ -318,7 +321,7 @@ class TestHeldNonIsaGH1451:
         assert scans[("Senegal", "2018-19")].summary["last_purchase_metric_with_size"] == 5
         assert scans[("Togo", "2021-22")].summary["last_purchase_metric_with_size"] == 34
 
-        # Benin 2018-19 Litre / Quart adjudication
+        # Benin 2018-19 Litre / Quart
         ben = res["benin_litre_quart"]
         assert ben["source_rows"] == 8
         assert ben["served_rows"] == 8
@@ -327,24 +330,27 @@ class TestHeldNonIsaGH1451:
         assert ben["served_valued_purchased_rows"] == 6
         assert ben["served_quantity_sum"] == pytest.approx(12.0)
         assert ben["served_expenditure_sum"] == pytest.approx(2800.0)
+        assert ben["product_codes_2018"] == [133]
+        assert not any("conso" in k for k in ben)  # Benin note: labels differ at 133
         assert ben["quart_lp_n"] == 7
         assert ben["quart_lp_uv_median"] == pytest.approx(200.0)
         assert ben["bare_lp_uv_median"] == pytest.approx(200.0)
         assert ben["ratio_quart_over_bare_median"] == pytest.approx(1.0)
         assert ben["benin_2021_jus_bare_litre_uv_median"] == pytest.approx(200.0)
-        # Benin NSU oil cells confirm quarter-litre physical meaning (~0.234 kg)
+        # Benin NSU weighs a Litre / Quart for other products only
         assert ben["nsu_nat_litre_quart_rows"] == 6
-        assert ben["nsu_nat_litre_quart_median_kg"] == pytest.approx(0.234, abs=0.005)
+        assert not {133, 160} & set(ben["nsu_nat_litre_quart_products"])
         assert ben["nsu_nat_jus_litre_taille_codes"] == [0, 1]
-        # Counterfactuals: 0.25 L -> 3.0 kg (-9.0 kg, 0 spillover); unseeded -> 0.88 kg/unit
+        # Counterfactuals: 0.25 L -> 3.0 kg (-9.0 kg, no other row moves); with no
+        # declared factor the ladder still infers one from prices
         assert ben["counterfactual_q25"]["target_kg_before"] == pytest.approx(12.0)
         assert ben["counterfactual_q25"]["target_kg_after"] == pytest.approx(3.0)
         assert ben["counterfactual_q25"]["target_kg_delta"] == pytest.approx(-9.0)
         assert ben["counterfactual_q25"]["rows_moved_other"] == 0
-        assert ben["counterfactual_unseeded"]["target_kg_after"] == pytest.approx(10.56, abs=0.02)
-        assert ben["counterfactual_unseeded"]["rows_moved_other"] == 0
+        assert ben["counterfactual_no_declared_factor"]["target_kg_after"] == pytest.approx(10.56, abs=0.02)
+        assert ben["counterfactual_no_declared_factor"]["rows_moved_other"] == 0
 
-        # Senegal 2018-19 Kg / Moyen adjudication
+        # Senegal 2018-19 Kg / Moyen
         sen = res["senegal_kg_moyen"]
         assert sen["source_rows"] == 1
         assert sen["served_rows"] == 1
@@ -378,7 +384,6 @@ class TestHeldNonIsaGH1454:
         assert s["served_2018_bases"] == ["Boule", "Boîte de tomate", "Sachet", "Tas", "Unité"]
         assert s["served_2021_bases"] == ["Sachet"]
         assert s["shared_split_bases"] == ["Sachet"]
-        assert s["nsu_join_misses_from_synonym"] == 0
         assert s["distinct_u_before"] == 144
         assert s["distinct_u_after"] == 143
         assert s["counterfactual_rows_moved"] == 2
@@ -400,7 +405,7 @@ class TestHeldNonIsaGH1454:
         assert s["source_2018_size_label_98"] is None
         assert s["source_2021_s07bq03c_98_rows"] == 0
         assert s["source_2021_s07bq07c_98_rows"] == 0
-        # Held Togo 2021-22 NSU Stata codebook explicitly names code 98 and 99!
+        # Held Togo 2021-22 NSU Stata codebook names codes 98 and 99
         assert s["nsu_2021_taille_label_98"] == "Autre taille 1"
         assert s["nsu_2021_taille_label_99"] == "Autre taille 2"
         assert s["nsu_2021_taille_98_data_rows"] == 0
@@ -415,7 +420,8 @@ class TestHeldNonIsaGH1454:
         assert s["served_98_kg_current"] == pytest.approx(145.453, abs=0.05)
         assert s["served_98_kg_folded_bare"] == pytest.approx(59.884, abs=0.05)
         assert s["served_98_kg_fold_delta"] == pytest.approx(-85.569, abs=0.05)
-        assert s["relabel_to_autre_taille_1_is_bijection"] is True
+        assert s["rename_distinct_u_after"] == s["rename_distinct_u_before"]
+        assert (s["rename_rows_moved_target"], s["rename_rows_moved_other"]) == (0, 0)
 
     def test_bare_to_sized_ukg_audit_across_nonisa_ehcvm(
         self, nonisa_food_acquired: dict[str, pd.DataFrame],
@@ -431,6 +437,9 @@ class TestHeldNonIsaGH1454:
             assert bool(df.loc[c, "served_checked"]) is True
             assert int(df.loc[c, "served_bare_hits"]) == 0
             assert int(df.loc[c, "served_sized_misses"]) == 0
+        for c in ("CotedIvoire", "Guinea-Bissau"):
+            assert bool(df.loc[c, "served_checked"]) is False
+            assert df.loc[c, ["served_rows", "served_bare_hits", "served_sized_misses"]].isna().all()
 
     def test_code_prefixed_metric_labels_org_raw_l2_and_served(
         self, nonisa_food_acquired: dict[str, pd.DataFrame],
@@ -440,17 +449,19 @@ class TestHeldNonIsaGH1454:
             include_all_org_tables=True,
         )
         s = res.summary
-        assert s["org_table_misread_count"] == 4
-        assert s["org_table_all_mapped_away"] is True
+        assert s["org_table_prefix_sensitive_count"] == 4
+        assert s["org_table_all_preferred_unprefixed"] is True
+        assert s["org_tables_scanned"] + len(s["org_countries_without_u_table"]) == 38
         assert s["org_table_countries"] == ["Niger", "Senegal"]
         # Raw Stata Senegal 2021-22: 2 in s07bq03b + 2 in s07bq07b
-        assert s["raw_stata_misread_count"] == 4
+        assert s["raw_stata_prefix_sensitive_count"] == 4
         # Served Country API path has 0 code-prefixed labels
-        assert s["served_misread_labels"] == 0
-        assert s["served_misread_rows"] == 0
-        # Direct L2 var/food_acquired.parquet hazard on Senegal 2021-22 bare metric rows
-        assert s["l2_parquet_misread_labels"] == 2
-        assert s["l2_parquet_misread_rows"] == 51_151
+        assert s["served_prefix_sensitive_labels"] == 0
+        assert s["served_prefix_sensitive_rows"] == 0
+        # The parquets this session built: raw labels on Senegal 2021-22 metric rows
+        assert s["l2_parquets_read"] == ["Benin", "Senegal", "Togo"]
+        assert s["l2_parquet_prefix_sensitive_labels"] == 2
+        assert s["l2_parquet_prefix_sensitive_rows"] == 51_151
         l2 = res.l2_parquet_hits.set_index("u")
         assert int(l2.loc["100. kg", "rows"]) == 44_338
         assert int(l2.loc["101. litre", "rows"]) == 6_813

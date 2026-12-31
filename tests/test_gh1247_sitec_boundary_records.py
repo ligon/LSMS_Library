@@ -1,4 +1,4 @@
-"""Tests for GH #1247: Empirical Site C wave-boundary audit & validated
+"""Tests for GH #1247: Empirical Site C wave-boundary audit & proposed
 ``sampling.yml`` ``panel:`` / ``cluster_id_measurement:`` records for
 ``Iraq``, ``Albania``, and ``Timor-Leste``.
 
@@ -6,7 +6,7 @@ Two tiers:
   1. Offline synthetic, config-validation, and static isolation tests (always
      run, zero S3/L1 dependency):
      - ``SamplingRecord.from_config`` and ``_SamplingLoader`` validation of
-       all seven proposed ``panel:`` + ``cluster_id_measurement:`` records
+       the six proposed ``panel:`` + ``cluster_id_measurement:`` records
        merged in memory into the shipped ``Iraq``, ``Albania``, and
        ``Timor-Leste`` ``_/sampling.yml`` files.
      - ``ClusterIdentityWarning`` emission and exact first-line measurement
@@ -18,7 +18,7 @@ Two tiers:
        absent ``cluster_features`` via ``sample.Rural`` / shared-vocab
        ``sample.strata``, flagging key collisions, and marking unscreenable
        overlapping boundaries explicitly.
-     - Build-closure isolation proof: AST scan of ``lsms_library/``, full
+     - Build-closure check: AST scan of ``lsms_library/``, full
        ``_build_registry._BUILD_TRANSFORMS`` closure check, and deterministic
        64-hex cache-hash computation (zero hardcoded hash strings).
   2. Held-data L1 tests (``@pytest.mark.requires_s3``):
@@ -73,8 +73,23 @@ def _synth_geo_rec(comparability: str | None) -> dict[str, object]:
     }
 
 
+@pytest.fixture(autouse=True)
+def _no_source_reads(request, monkeypatch):
+    """An unmarked test that reaches a loader fails here instead of reading data."""
+    if request.node.get_closest_marker("requires_s3"):
+        return
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("an offline test called a data loader")
+
+    monkeypatch.setattr(audit, "_load_country_tables", refuse)
+    monkeypatch.setattr(audit, "get_dataframe", refuse)
+    for table in ("sample", "cluster_features"):
+        monkeypatch.setattr(ll.Country, table, refuse, raising=False)
+
+
 class TestProposedSamplingRecordsValidation:
-    """Validate all 7 proposed Site C boundary records in memory."""
+    """Check the six proposed Site C boundary records against the loader, in memory."""
 
     @pytest.mark.parametrize(
         "country,expected_waves,expected_continuities",
@@ -96,7 +111,6 @@ class TestProposedSamplingRecordsValidation:
                     "2003": ("panel", "stable", False),
                     "2004": ("panel", "stable", False),
                     "2005": ("independent", "redefined", True),
-                    "2008": ("independent", "redefined", True),
                     "2012": ("independent", "redefined", True),
                 },
             ),
@@ -138,6 +152,9 @@ class TestProposedSamplingRecordsValidation:
             assert r08.source_type == "not-found"
             assert r08.confidence == "low"
             assert not r08.documented
+            # CONTENTS.org: "This is a documented gap"; no boundary record is proposed
+            assert "2008" not in audit.PROPOSED_BOUNDARY_PANELS["Albania"]
+            assert "panel" not in r08
 
     def test_measurement_block_refused_on_stable_boundary(self):
         bad_panel = dict(audit.PROPOSED_BOUNDARY_PANELS["Albania"]["2003"])
@@ -205,22 +222,7 @@ class TestClusterIdentityWarningFormatting:
         assert sim_panel["warned"] is False
         assert sim_panel["report"] is None
 
-        # Synthetic IDs in offline tests never intersect real sample() i or v
-        syn_ids = (
-            {f"syn_hh_{k}" for k in range(1, 11)}
-            | {f"syn_a_{k}" for k in range(1, 11)}
-            | {f"syn_b_{k}" for k in range(1, 11)}
-            | {f"syn_v_{k}" for k in range(1, 11)}
-            | {"syn_v_100", "syn_a1", "syn_b1", "syn_c1", "syn_d1"}
-        )
-        for country in audit.TARGET_COUNTRIES:
-            _, s_df, _, _ = audit._load_country_tables(country)
-            real_ids = {str(x) for x in s_df["i"].dropna().unique()} | {
-                str(x) for x in s_df["v"].dropna().unique()
-            }
-            assert syn_ids.isdisjoint(real_ids), country
-
-        # Full 2002..2012 span: 3 incomparable boundaries (2004->2005, 2005->2008, 2008->2012)
+        # Full 2002..2012 span: 2 declared incomparable boundaries; 2005->2008 has no record
         sim_full = audit.simulate_cluster_identity_warning(
             self._minimal_frame(all_waves),
             country="Albania",
@@ -229,13 +231,14 @@ class TestClusterIdentityWarningFormatting:
             records=recs,
         )
         assert sim_full["warned"] is True
-        assert "across 3 wave boundary(ies)" in sim_full["first_line"]
-        for pair in ("2004 -> 2005", "2005 -> 2008", "2008 -> 2012"):
+        assert "across 2 wave boundary(ies)" in sim_full["first_line"]
+        for pair in ("2004 -> 2005", "2008 -> 2012"):
             assert f"{pair}: cluster ids renumbered: not applicable" in sim_full["first_line"]
+        assert "2005 -> 2008" not in sim_full["first_line"]
         assert "2002 -> 2003" not in sim_full["first_line"]
         assert "2003 -> 2004" not in sim_full["first_line"]
 
-        # Non-adjacent waves [2002, 2008]: crosses 2004->2005 and 2005->2008 (both between!)
+        # Non-adjacent waves [2002, 2008]: crosses 2004->2005, which is between them
         sim_span = audit.simulate_cluster_identity_warning(
             self._minimal_frame(["2002", "2008"]),
             country="Albania",
@@ -245,7 +248,6 @@ class TestClusterIdentityWarningFormatting:
         )
         assert sim_span["warned"] is True
         assert "2004 -> 2005 (between the waves you asked for):" in sim_span["first_line"]
-        assert "2005 -> 2008 (between the waves you asked for):" in sim_span["first_line"]
 
 
 class TestItem2CandidateScreenSynthetic:
@@ -362,6 +364,29 @@ class TestItem2CandidateScreenSynthetic:
             "declared",
         ]
 
+    def test_a_few_shared_i_contradictions_are_not_a_key_collision(self):
+        rows = [(w, f"syn_hh_{k}", f"syn_v_{k}", "Rural", "S") for w in ("W1", "W2") for k in range(40)]
+        rows[-1] = ("W2", "syn_hh_39", "syn_v_39", "Urban", "S")  # one mover
+        res = audit.screen_undeclared_cluster_collisions(
+            "Synth", waves=["W1", "W2"], sample_df=_synth_sample(rows),
+            cf_df=_synth_cf([]), sampling_recs={},
+        )
+        assert res[0].i_collision_suspected is False
+        assert res[0].status == "clean_screened"
+
+    def test_missing_v_is_not_a_shared_cluster(self):
+        s_df = _synth_sample([("W1", "a", None, "Rural", "S"), ("W2", "b", None, "Urban", "S")])
+        cf_df = _synth_cf([("W1", None, "N", "Rural"), ("W2", None, "S", "Urban")])
+        m = audit.audit_wave_boundary("Synth", "W1", "W2", s_df, cf_df)
+        assert (m.n_v_overlap, m.n_cf_v_overlap, m.cf_rural_disagree) == (0, 0, 0)
+
+    def test_equal_link_counts_do_not_make_equal_links(self):
+        a = pd.DataFrame({"prev": ["1", "2"], "curr": ["11", "12"]})
+        b = pd.DataFrame({"prev": ["1", "2"], "curr": ["12", "11"]})
+        assert audit.compare_link_pairs(a, a)["pairs_shared"] == 2
+        got = audit.compare_link_pairs(a, b)
+        assert (got["pairs_a"], got["pairs_b"], got["pairs_shared"]) == (2, 2, 0)
+
     def test_invalid_thresholds_raise(self):
         s_df = _synth_sample([("W1", "syn_a1", "syn_v_1", "Rural", "S1")])
         cf_df = _synth_cf([])
@@ -376,7 +401,7 @@ class TestItem2CandidateScreenSynthetic:
 
 
 class TestBuildClosureIsolationAndHygiene:
-    """Prove zero cache-hash coupling via AST scan, closure walk, and hash determinism."""
+    """No library module imports the audit and no build closure reaches it."""
 
     def test_audit_module_not_imported_by_library_or_builders(self):
         pkg_root = Path(audit.__file__).resolve().parent
@@ -442,15 +467,25 @@ class TestBuildClosureIsolationAndHygiene:
 
 
 @pytest.fixture(scope="module")
-def held_boundary_audit() -> dict[str, list[audit.BoundaryMetrics]]:
-    """Compute boundary metrics once per country for the whole module."""
-    return {c: audit.audit_country_boundaries(c) for c in audit.TARGET_COUNTRIES}
+def held_tables() -> dict[str, tuple]:
+    """Each country's ``(waves, sample, cluster_features, has_panel_ids)``, read once."""
+    return {c: audit._load_country_tables(c) for c in audit.TARGET_COUNTRIES}
 
 
 @pytest.fixture(scope="module")
-def held_albania_linkage() -> dict[str, object]:
+def held_boundary_audit(held_tables) -> dict[str, list[audit.BoundaryMetrics]]:
+    """Compute boundary metrics once per country for the whole module."""
+    return {
+        c: audit.audit_country_boundaries(c, waves=w, sample_df=s, cf_df=cf)
+        for c, (w, s, cf, _) in held_tables.items()
+    }
+
+
+@pytest.fixture(scope="module")
+def held_albania_linkage(held_tables) -> dict[str, object]:
     """Compute Albania 2002->2003->2004 raw panel linkage once for the module."""
-    return audit.audit_albania_panel_linkage()
+    _, s, _, has_panel_ids = held_tables["Albania"]
+    return audit.audit_albania_panel_linkage(s, has_panel_ids)
 
 
 @pytest.mark.requires_s3
@@ -490,6 +525,7 @@ class TestSiteCHeldBoundaryAudit:
         assert (m.cf_region_both, m.cf_region_agree, m.cf_region_disagree) == (90, 0, 90)
         # Comparable Rural flips on 43 / 90 (chance ~ 45.3)
         assert (m.cf_rural_both, m.cf_rural_agree, m.cf_rural_disagree) == (90, 47, 43)
+        assert m.cf_rural_both - m.cf_rural_chance_agree == pytest.approx(45, abs=1)
 
     def test_albania_1996_directory_undeclared_documentation_only(self):
         info = audit.audit_albania_1996_directory_status()
@@ -549,20 +585,29 @@ class TestSiteCHeldBoundaryAudit:
         assert b34["pid_same_v"] == 1_697
         assert b34["pid_changed_v"] == 0
         assert b34["pid_clusters_renumbered"] == 0
+        # The two linkages name the same households, not only the same number
+        assert b34["cover_vs_pid_pairs"] == {
+            "pairs_a": 1_697, "pairs_b": 1_697, "pairs_shared": 1_697,
+            "pairs_only_a": 0, "pairs_only_b": 0,
+        }
 
         d24 = held_albania_linkage["direct_2002_2004"]
         assert d24["linked_households_both_v"] == 1_711
         assert d24["households_same_v"] == 1_711
         assert d24["households_changed_v"] == 0
 
-        # 2004 -> 2005: fresh draw collides on all 448 v; 2002 anchor proves 90 Rural & 50 strata flips
+        # 2004 -> 2005: fresh draw shares all 448 v; against the 2002 anchor 90 flip Rural, 50 strata
         assert (m04_05.n_distinct_v_prev, m04_05.n_distinct_v_curr, m04_05.n_v_overlap) == (448, 480, 448)
         assert m04_05.n_i_overlap == 0
         assert m04_05.cf_region_comparability == "changed"
         anchor = held_albania_linkage["anchor_2004_2005_via_2002"]
-        assert (anchor["overlapping_v"], anchor["rural_disagree"], anchor["strata_disagree"]) == (448, 90, 50)
+        assert anchor == {
+            "overlapping_v": 448,
+            "rural_compared": 448, "rural_disagree": 90,
+            "strata_compared": 448, "strata_disagree": 50,
+        }
 
-        # 2005 -> 2008: fresh draw collides on all 450 v AND 3,022 psu-hh composite keys
+        # 2005 -> 2008: 450 shared v and 3,022 shared psu-hh keys; the design is not stated
         assert (m05_08.n_distinct_v_prev, m05_08.n_distinct_v_curr, m05_08.n_v_overlap) == (480, 450, 450)
         assert m05_08.n_i_overlap == 3_022
         assert m05_08.n_i_overlap_same_v == 3_022
@@ -581,12 +626,13 @@ class TestSiteCHeldBoundaryAudit:
         assert m08_12.sample_strata_shared_vocab is True
         assert (m08_12.sample_strata_ov, m08_12.sample_strata_agree, m08_12.sample_strata_disagree) == (450, 161, 289)
 
-    def test_item2_screen_and_cluster_warning_on_held_frames(self):
-        # Before proposed records: 4 candidate_collision, 3 unscreened (Albania 2002->2005), 0 false positives
+    def test_item2_screen_and_cluster_warning_on_held_frames(self, held_tables):
+        # On the shipped records: 4 candidate_collision, 3 unscreened (Albania 2002->2005)
+        frames = {c: dict(waves=w, sample_df=s, cf_df=cf) for c, (w, s, cf, _) in held_tables.items()}
         before = {
             c: [
                 (x.from_wave, x.to_wave, x.status)
-                for x in audit.screen_undeclared_cluster_collisions(c)
+                for x in audit.screen_undeclared_cluster_collisions(c, **frames[c])
             ]
             for c in audit.TARGET_COUNTRIES
         }
@@ -600,13 +646,18 @@ class TestSiteCHeldBoundaryAudit:
             ("2008", "2012", "candidate_collision"),
         ]
 
-        # After merging proposed records: every boundary is declared, and real sample() frames warn cleanly
+        # With the proposed records merged every boundary but Albania 2005->2008 is declared
         for country in audit.TARGET_COUNTRIES:
             merged = audit.load_merged_sampling_records(country)
-            after = audit.screen_undeclared_cluster_collisions(country, sampling_recs=merged)
-            assert all(x.status == "declared" for x in after)
+            after = audit.screen_undeclared_cluster_collisions(
+                country, sampling_recs=merged, **frames[country]
+            )
+            undeclared = [(x.from_wave, x.to_wave, x.status) for x in after if x.status != "declared"]
+            assert undeclared == (
+                [("2005", "2008", "candidate_collision")] if country == "Albania" else []
+            )
 
-            waves, s_df, _, _ = audit._load_country_tables(country)
+            waves, s_df, _, _ = held_tables[country]
             s_idx = s_df.set_index(["i", "t"])
             sim = audit.simulate_cluster_identity_warning(
                 s_idx, country=country, table="sample", waves=waves, records=merged
@@ -616,25 +667,10 @@ class TestSiteCHeldBoundaryAudit:
 
         # Real Albania 2002..2004 panel slice must remain silent
         alb_merged = audit.load_merged_sampling_records("Albania")
-        alb_waves, alb_s, _, _ = audit._load_country_tables("Albania")
+        alb_waves, alb_s, _, _ = held_tables["Albania"]
         alb_panel = alb_s.loc[alb_s["t"].isin(["2002", "2003", "2004"])].set_index(["i", "t"])
         sim_panel = audit.simulate_cluster_identity_warning(
             alb_panel, country="Albania", table="sample", waves=alb_waves, records=alb_merged
         )
         assert sim_panel["warned"] is False
         assert sim_panel["report"] is None
-
-        # Synthetic IDs in offline tests never intersect real sample() i or v
-        syn_ids = (
-            {f"syn_hh_{k}" for k in range(1, 11)}
-            | {f"syn_a_{k}" for k in range(1, 11)}
-            | {f"syn_b_{k}" for k in range(1, 11)}
-            | {f"syn_v_{k}" for k in range(1, 11)}
-            | {"syn_v_100", "syn_a1", "syn_b1", "syn_c1", "syn_d1"}
-        )
-        for country in audit.TARGET_COUNTRIES:
-            _, s_df, _, _ = audit._load_country_tables(country)
-            real_ids = {str(x) for x in s_df["i"].dropna().unique()} | {
-                str(x) for x in s_df["v"].dropna().unique()
-            }
-            assert syn_ids.isdisjoint(real_ids), country

@@ -6,7 +6,7 @@ Covers:
   ``mixed_unit_duplicate_collapse``), ``Country`` vs ``Feature`` ``u``-column
   alignment, downstream consumer invariance (``seed_kg``, ``nitrogen_kg``,
   Site Q ``quantity_audit``, ``crop_expenditures``), and AST /
-  ``_BUILD_TRANSFORMS`` zero-hash-coupling proof.
+  ``_BUILD_TRANSFORMS`` isolation.
 * ``@pytest.mark.requires_s3`` held-data tests on ``GhanaLSS`` (``1987-88``,
   ``1988-89``) pinning exact total rows (11,282), exact Category 1/2/3 counts
   (8,755 / 0 / 8), exact ``Wave`` / ``Country`` / ``Feature`` ``u`` alignment,
@@ -133,6 +133,7 @@ def test_synthetic_three_way_missing_unit_classification():
         audit.CATEGORY_UNMAPPED_OR_BLANK: 2,
         audit.CATEGORY_MIXED_DUPLICATE: 1,
         audit.CATEGORY_PRESENT: 2,
+        audit.CATEGORY_INDETERMINATE: 0,
     }
 
     # Mixed-unit duplicate drops Quantity & u to NA while summing Cost
@@ -161,6 +162,51 @@ def test_synthetic_three_way_missing_unit_classification():
     summary = audit.summarize_missing_unit_categories(collapsed, cats)
     assert "i" not in summary.columns
     assert int(summary["rows"].sum()) == len(collapsed)
+
+
+def test_missing_unit_without_lineage_is_indeterminate_and_option_a_refuses():
+    collapsed, cats = audit.collapse_precollapse_like_script(_synthetic_precollapse_frame())
+    bare = audit.classify_served_missing_units(collapsed)
+    # the served frame alone cannot separate the blank code from the mixed collapse
+    assert int((bare == audit.CATEGORY_INDETERMINATE).sum()) == 3
+    assert not (bare == audit.CATEGORY_UNMAPPED_OR_BLANK).any()
+    for categories in (None, bare):
+        with pytest.raises(ValueError):
+            audit.apply_policy_option(collapsed, "A", categories=categories, mixed_as_unknown=False)
+    out = audit.apply_policy_option(collapsed, "A", categories=cats, mixed_as_unknown=False)
+    assert int((out["u"] == transformations.U_UNKNOWN).sum()) == 2
+
+
+def test_raw_codes_that_fail_to_decode_are_not_called_blank():
+    pre = _synthetic_precollapse_frame().iloc[[4, 4, 4, 4]].reset_index(drop=True)
+    pre["raw_u_code"] = pd.array([pd.NA, "nan", "99", "Botle"], dtype="string")
+    got = audit.classify_precollapse_units(pre)["raw_unit_status"].tolist()
+    assert got == ["blank_unit_code", "blank_unit_code", "unmapped_numeric_code", "undecoded_text_code"]
+    got = audit.classify_precollapse_units(pre.drop(columns="raw_u_code"))["raw_unit_status"]
+    assert set(got) == {audit.CATEGORY_INDETERMINATE}
+
+
+def test_all_missing_cost_is_not_zero_and_a_partly_labelled_group_keeps_its_unit():
+    pre = _synthetic_precollapse_frame().iloc[[8, 9]].reset_index(drop=True)
+    pre["Cost"] = np.nan
+    pre.loc[1, "u"] = pd.NA
+    collapsed, cats = audit.collapse_precollapse_like_script(pre)
+    assert collapsed[["Quantity", "u"]].to_numpy().tolist() == [[25.0, "Kilogram"]]  # as the script does
+    summary = audit.summarize_missing_unit_categories(collapsed, cats)
+    assert summary["cost_sum"].isna().all() and summary["cost_notna"].tolist() == [0]
+
+
+def test_layer_comparison_by_key_sees_a_transposed_cost():
+    collapsed, _ = audit.collapse_precollapse_like_script(_synthetic_precollapse_frame())
+    served = collapsed.copy()
+    served["u"] = served["u"].replace({"Kilogram": "Kg"}).fillna(transformations.U_UNKNOWN)
+    clean = audit.compare_layer_by_key(collapsed, served)
+    assert clean == {"matched": 8, "only_reconstructed": 0, "only_served": 0,
+                     "u_mismatch": 0, "quantity_mismatch": 0, "cost_mismatch": 0}
+    swapped = served.copy()
+    swapped["Cost"] = served["Cost"].to_numpy()[::-1]
+    assert audit.compare_layer_by_key(collapsed, swapped)["cost_mismatch"] > 0
+    assert audit.compare_layer_by_key(collapsed, served.iloc[1:])["only_reconstructed"] == 1
 
 
 def test_synthetic_country_vs_feature_u_column_alignment_and_kilogram_remap():
@@ -243,13 +289,13 @@ def test_synthetic_downstream_invariance_between_na_and_unknown_on_nan_quantity_
     assert policy["baseline"]["country_null_u"] == 4
     assert policy["option_A_mixed_unknown"]["country_null_u"] == 3
     assert policy["option_A_mixed_unknown"]["country_unknown_u"] == 1
-    assert policy["option_A_mixed_unknown"]["preserves_test_1119_line_72"] is True
+    assert policy["option_A_mixed_unknown"]["expense_rows_keep_null_unit"] is True
     assert policy["option_A_mixed_na"]["country_null_u"] == 4
-    assert policy["option_A_mixed_na"]["preserves_test_1119_line_72"] is True
+    assert policy["option_A_mixed_na"]["expense_rows_keep_null_unit"] is True
     assert policy["option_B_all_unknown"]["country_null_u"] == 0
     assert policy["option_B_all_unknown"]["country_unknown_u"] == 4
     assert policy["option_B_all_unknown"]["feature_promoted_null_u"] == 0
-    assert policy["option_B_all_unknown"]["preserves_test_1119_line_72"] is False
+    assert policy["option_B_all_unknown"]["expense_rows_keep_null_unit"] is False
 
     for opt_name, rec in policy.items():
         assert rec["feature_frame_equal_to_baseline"] is True, opt_name
@@ -266,7 +312,7 @@ def test_synthetic_downstream_invariance_between_na_and_unknown_on_nan_quantity_
 
 
 def test_zero_build_transforms_closure_coupling_and_no_runtime_imports():
-    """Diagnostic audit module is unimported and moves zero cache hashes."""
+    """No build closure and no library module reaches the diagnostic module."""
     assert len(_build_registry._BUILD_TRANSFORMS) > 0
     for name, (fn, _tables) in _build_registry._BUILD_TRANSFORMS.items():
         parts = _build_registry._closure_parts(fn, set())
@@ -381,6 +427,7 @@ def test_held_ghanalss_plot_inputs_total_rows_and_three_category_counts(ghanalss
         audit.CATEGORY_UNMAPPED_OR_BLANK: 0,
         audit.CATEGORY_MIXED_DUPLICATE: 8,
         audit.CATEGORY_PRESENT: 2519,
+        audit.CATEGORY_INDETERMINATE: 0,
     }
     assert rep["country_category_counts"] == expected_cats
     assert rep["feature_category_counts"] == expected_cats
@@ -397,6 +444,7 @@ def test_held_ghanalss_plot_inputs_total_rows_and_three_category_counts(ghanalss
         audit.CATEGORY_UNMAPPED_OR_BLANK: 0,
         audit.CATEGORY_MIXED_DUPLICATE: 0,
         audit.CATEGORY_PRESENT: 1199,
+        audit.CATEGORY_INDETERMINATE: 0,
     }
 
     assert tr88["precollapse_rows"] == 6103
@@ -409,14 +457,27 @@ def test_held_ghanalss_plot_inputs_total_rows_and_three_category_counts(ghanalss
         audit.CATEGORY_UNMAPPED_OR_BLANK: 0,
         audit.CATEGORY_MIXED_DUPLICATE: 8,
         audit.CATEGORY_PRESENT: 1320,
+        audit.CATEGORY_INDETERMINATE: 0,
     }
 
-    # Verify zero blank and zero unmapped numeric unit codes in all quantity+unit blocks
+    # Every layer matches the raw reconstruction key by key, not only in total
+    for layer in ("country", "feature"):
+        assert rep["layer_by_key"][layer] == {
+            "matched": 11282, "only_reconstructed": 0, "only_served": 0,
+            "u_mismatch": 0, "quantity_mismatch": 0, "cost_mismatch": 0,
+        }, layer
+    assert tr87["partly_labelled_groups"] == tr88["partly_labelled_groups"] == 0
+
+    # Unit codes in the quantity+unit blocks: rows with a valid crop, then ALL
+    # raw rows before any formatting
     for tr in (tr87, tr88):
         bs = tr["block_summary"]
         qty_blocks = bs[bs["block_kind"] == "quantity_unit"]
         assert int(qty_blocks["blank_u_rows"].sum()) == 0
         assert int(qty_blocks["unmapped_numeric_u_rows"].sum()) == 0
+        for col in ("raw_fractional_u_rows", "raw_nonnumeric_u_rows",
+                    "raw_blank_u_rows", "raw_code_not_in_table_rows"):
+            assert int(qty_blocks[col].sum()) == 0, col
 
     # Verify exact per-input counts for Category 1 never-asked blocks
     cat_tbl = rep["category_table"]
@@ -482,22 +543,22 @@ def test_held_ghanalss_downstream_invariance_across_policy_options(ghanalss_audi
 
     assert policy["baseline"]["country_null_u"] == 8763
     assert policy["baseline"]["feature_promoted_null_u"] == 8763
-    assert policy["baseline"]["preserves_test_1119_line_72"] is True
+    assert policy["baseline"]["expense_rows_keep_null_unit"] is True
 
     assert policy["option_A_mixed_unknown"]["country_null_u"] == 8755
     assert policy["option_A_mixed_unknown"]["country_unknown_u"] == 8
     assert policy["option_A_mixed_unknown"]["feature_promoted_null_u"] == 8755
-    assert policy["option_A_mixed_unknown"]["preserves_test_1119_line_72"] is True
+    assert policy["option_A_mixed_unknown"]["expense_rows_keep_null_unit"] is True
 
     assert policy["option_A_mixed_na"]["country_null_u"] == 8763
     assert policy["option_A_mixed_na"]["country_unknown_u"] == 0
     assert policy["option_A_mixed_na"]["feature_promoted_null_u"] == 8763
-    assert policy["option_A_mixed_na"]["preserves_test_1119_line_72"] is True
+    assert policy["option_A_mixed_na"]["expense_rows_keep_null_unit"] is True
 
     assert policy["option_B_all_unknown"]["country_null_u"] == 0
     assert policy["option_B_all_unknown"]["country_unknown_u"] == 8763
     assert policy["option_B_all_unknown"]["feature_promoted_null_u"] == 0
-    assert policy["option_B_all_unknown"]["preserves_test_1119_line_72"] is False
+    assert policy["option_B_all_unknown"]["expense_rows_keep_null_unit"] is False
 
     for opt_name, rec in policy.items():
         assert rec["feature_frame_equal_to_baseline"] is True, opt_name
@@ -508,6 +569,10 @@ def test_held_ghanalss_downstream_invariance_across_policy_options(ghanalss_audi
         assert rec["quantity_audit_report_count"] == 0, opt_name
         assert rec["consumers"]["crop_expenditures_supported"] is False
         assert rec["consumers"]["seed_kg_rows"] == 0
+        # seed_kg and default nitrogen_kg serve nothing here: no evidence either way
+        assert rec["compared_rows"] == {
+            "seed_kg": 0, "nitrogen_kg": 0, "nitrogen_kg_explicit_fert": 103,
+        }, opt_name
         assert rec["consumers"]["seed_partial_plots"]["lines"] == 4371
         assert rec["consumers"]["seed_partial_plots"]["plots_none"] == 2403
         assert rec["consumers"]["seed_partial_plots"]["lines_omitted"]["missing_quantity"] == 4371

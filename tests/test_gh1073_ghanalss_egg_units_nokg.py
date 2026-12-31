@@ -6,14 +6,14 @@ Three tiers:
        ``Kg`` baseline (1 egg = 1 kg) and broken purchased ``Milliliter``/``Gram``
        baseline (1 egg = 1 g), plus non-``Egg`` items sharing ``All``/``Bowl``/``Kg``.
      - Verifies ``build_egg_unit_census``, ``audit_all_unit_pricing``,
-       ``apply_no_kg_declaration`` bit-for-bit parity with direct
-       ``food_kg_factors``, ``simulate_no_kg_policies`` exact parity with
+       ``apply_no_kg_declaration`` against direct ``food_kg_factors``
+       (source, factor, four ``attrs`` records), the derived rows against
        ``food_quantities_from_acquired`` / ``food_prices_from_acquired``,
        exact zero non-``Egg`` ``u``-pooled spillover, and input non-mutation.
      - Verifies config-only ``inspect_ghanalss_egg_native_labels`` and
        unmodified ``GhanaLSS/_/no_kg_factor.yml``.
-  2. Build-closure & zero-hash-coupling proof (always run):
-     - AST scan of ``lsms_library/`` proving zero imports of the audit module.
+  2. Build-closure check (always run):
+     - AST scan of ``lsms_library/`` for imports of the audit module.
      - Full ``_build_registry._BUILD_TRANSFORMS`` / ``_closure_parts`` unpack
        confirming zero build-closure registration or reference.
      - Deterministic 64-hex ``Country._table_cache_hash`` and per-wave
@@ -29,6 +29,7 @@ Three tiers:
 from __future__ import annotations
 
 import ast
+import importlib.util
 from pathlib import Path
 import re
 import warnings
@@ -143,7 +144,13 @@ class TestSyntheticGH1073Audit:
             assert kgf_post.attrs["kg_factor_catch_all"] == kgf_direct.attrs["kg_factor_catch_all"], opt_name
             assert kgf_post.attrs["kg_factor_wave_spread"] == kgf_direct.attrs["kg_factor_wave_spread"], opt_name
 
-            # Verify derived quantities & prices match core transforms bit-for-bit
+            # The post-mask carries no record it did not recompute
+            assert set(kgf_post.attrs) == {
+                "kg_factor_sources", "kg_factor_declared_none",
+                "kg_factor_catch_all", "kg_factor_wave_spread",
+            }
+
+            # Derived rows equal the core transforms' (attrs are not compared)
             fq_fast = audit._derive_food_quantities_kgs_from_kgf(fa, kgf_post)
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
@@ -225,6 +232,57 @@ class TestSyntheticGH1073Audit:
 
         pd.testing.assert_frame_equal(fa, before, check_exact=True)
 
+    def test_no_expenditure_total_across_the_redenomination(self):
+        """One unit in old and new cedis: totals by wave only, never one sum."""
+        fa = _synthetic_egg_frame()  # Single and Kg occur in 2005-06 and in 2016-17
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            kgf = food_kg_factors(fa, no_kg=None)
+        census = audit.build_egg_unit_census(fa, kgf, kgf)
+        assert census.by_unit.set_index("u").loc["Single", "waves"] == "2005-06,2016-17"
+        assert not any("exp" in c for c in census.by_unit.columns)
+        by_wave = census.by_wave_source_unit.set_index(["t", "s", "u"])["exp_sum"]
+        assert by_wave[("2005-06", "produced", "Single")] == pytest.approx(36_000)
+        assert by_wave[("2016-17", "purchased", "Single")] == pytest.approx(36)
+
+    def test_missing_price_and_misaligned_factors_are_refused_not_zero(self):
+        fa = _synthetic_egg_frame()
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            kgf = food_kg_factors(fa, no_kg=None)
+        no_price = fa.drop(columns="Price")
+        with pytest.raises(ValueError, match="Price"):
+            audit._derive_food_prices_kg_from_kgf(no_price, kgf, "kgprice")
+        pol = audit.simulate_no_kg_policies(no_price, kgf, include_nutrition=False)
+        assert pol.policy_summary[["fp_kgprice_rows", "fp_unitprice_rows"]].isna().all(axis=None)
+        with pytest.raises(ValueError, match="index"):
+            audit.apply_no_kg_declaration(fa, kgf.iloc[::-1], None)
+
+    def test_other_items_declarations_survive_in_every_option(self):
+        specs = audit.policy_no_kg_specs([("Egg", "Single"), ("Pepper", "Bowl")])
+        for name in ("baseline", "option_iii", "option_ii", "option_ii_b", "option_i"):
+            assert ("Pepper", "Bowl") in specs[name], name
+
+    def test_nutrition_quantities_match_the_shipped_helper(self):
+        """``baseline`` is what ``nutrition.py`` does now; ``unmasked`` is not (GH #1072)."""
+        path = Path(audit.__file__).parent / "countries" / "GhanaLSS" / "_" / "nutrition.py"
+        spec = importlib.util.spec_from_file_location("gh1073_ghanalss_nutrition", path)
+        nutrition = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(nutrition)
+        assert audit.NON_PHYSICAL_UNITS_NUTRITION == frozenset(nutrition.NON_PHYSICAL_UNITS)
+
+        fa = _synthetic_egg_frame()
+        specs = audit.policy_no_kg_specs()
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            shipped = nutrition._quantities_from_acquired(fa, no_kg=specs["baseline"])
+            pol = audit.simulate_no_kg_policies(fa, food_kg_factors(fa, no_kg=None))
+        egg = shipped[shipped.index.get_level_values("j") == "Egg"]
+        nt = pol.nutrition_summary.set_index("label")
+        assert nt.loc["nutrition_current", "egg_kg"] == pytest.approx(egg.sum())
+        assert nt.loc["nutrition_current", "egg_cells"] == len(egg)
+        assert nt.loc["nutrition_before_gh1072_no_declaration", "egg_kg"] != pytest.approx(egg.sum())
+
     def test_config_native_labels_and_unmodified_no_kg_yml(self):
         native = audit.inspect_ghanalss_egg_native_labels()
         egg_waves = sorted(native.loc[native["Preferred Label"] == "Egg", "t"].unique())
@@ -238,11 +296,10 @@ class TestSyntheticGH1073Audit:
         entry = cfg["egg_entry"]
         assert entry is not None
         assert tuple(entry["units"]) == audit.BASELINE_EGG_UNITS
-        assert "non-count" in str(entry.get("evidence", ""))
 
 
 # ---------------------------------------------------------------------------
-# Tier 2: Build-closure & zero-hash-coupling isolation proof (offline)
+# Tier 2: Build-closure check (offline)
 # ---------------------------------------------------------------------------
 
 class TestBuildClosureIsolationGH1073:
@@ -377,7 +434,7 @@ class TestGhanaLSSHeldGH1073:
         assert by_u.loc["Satchet", "baseline_source"] == "item_unit"
         assert float(by_u.loc["Satchet", "baseline_kg_factor"]) == pytest.approx(0.0014, abs=1e-4)
 
-    def test_all_unit_audit_refutes_non_count_for_egg(
+    def test_all_priced_like_one_egg(
         self, ghanalss_audit_report: audit.GhanaEggAuditReport,
     ):
         a = ghanalss_audit_report.all_unit_audit
@@ -405,7 +462,7 @@ class TestGhanaLSSHeldGH1073:
     ):
         pol = ghanalss_audit_report.policy_comparison
 
-        # Exact ZERO u-pooled spillover across all 5,363,800 non-Egg rows!
+        # The declaration is applied after estimation, so no non-Egg row moves
         assert pol.summary["all_options_zero_non_egg_spillover"] is True
         for opt_name, sp in pol.spillover.items():
             assert sp["non_egg_rows"] == 5_363_800, opt_name
@@ -475,7 +532,7 @@ class TestGhanaLSSHeldGH1073:
         assert float(res.loc["Kg", "option_i_kg"]) == pytest.approx(518.70, abs=0.05)
         assert float(res.loc["Kg", "option_ii_kg"]) == pytest.approx(518.70, abs=0.05)
 
-        # Nutrition._quantities with no_kg wired vs current (unmasked)
+        # nutrition's quantities: `unmasked` is before GH #1072, `baseline` is current
         nt = pol.nutrition_summary.set_index("option")
         assert int(nt.loc["unmasked", "egg_cells"]) == 7_530
         assert float(nt.loc["unmasked", "egg_kg"]) == pytest.approx(2_157.50, abs=0.05)

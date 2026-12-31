@@ -1,25 +1,27 @@
 """Read-only instrument-backed audit of ``plot_labor.source`` taxonomy & containment (GH #1121).
 
-This module is strictly read-only, opt-in, and unimported by any country or
-core table builder, so adding or calling it moves zero
-``Country._table_cache_hash`` or ``Wave._input_hash`` values and never alters
-served ``plot_labor`` rows, sums, keys, or native labels.
+Read-only, and imported by no country or core table builder.  The containment
+buckets are a proposal to compare against; the ruling is open, and the current
+``total_*_labor_days`` selectors do what their contract says.
 
 Scope (GH #1121 Tier C, post-PR #1186 Mali casing repair):
   1. Static corpus inventory across all countries under ``countries_root()``:
      enumerates all ``plot_labor``-declaring countries, their native index
-     shapes, declared columns, ``harmonize_labor_source`` org tables, exact
-     served ``source`` vocabularies, post-PR #1186 lowercase conformance, and
-     the semantic overload of ``'other'`` (free/exchange mutual aid in six ISA
-     countries vs. residual free-text other-specify in GhanaSPS).
+     shapes, declared columns, ``harmonize_labor_source`` org tables, and the
+     ``source`` labels found in config and scripts.  It recognises a fixed list
+     of literals, so a new or computed label is not found; what is served was
+     checked for the two Ghana surveys only.  Also the semantic overload of ``'other'`` (free/exchange mutual aid in six ISA
+     countries vs. a residual category in GhanaSPS).
   2. Non-destructive hierarchical containment projection and counterfactual
      comparison against ``transformations.total_labor_days``,
      ``total_family_labor_days``, and ``total_hired_labor_days``:
        - Preserves native fine-grained ``Preferred`` ``source`` values at
-         ``Country`` level (zero grain/row collapse, zero hash movement).
-       - Maps fine-grained labels into five explicit non-conflating buckets:
+         ``Country`` level.
+       - Maps fine-grained labels into five buckets:
          ``own_household``, ``hired_paid``, ``communal_exchange``,
-         ``residual_other``, and ``conflated_nonfamily``.
+         ``residual_other``, and ``conflated_nonfamily``.  GhanaSPS 2009-10
+         ``family`` also holds exchange labour (A362), so ``own_household`` is a
+         mixed scope in that wave and is flagged as such.
        - Refuses to misfile any conflated non-family label (e.g.
          ``'exchange/hired'``) into pure ``hired_paid`` or pure
          ``communal_exchange``, refuses to conflate GhanaSPS residual
@@ -27,15 +29,14 @@ Scope (GH #1121 Tier C, post-PR #1186 Mali casing repair):
          non-additive wage-rate columns across colliding hired rows.
   3. Held-data forensic auditors for ``GhanaSPS`` (7-value vocabulary across
      2009-10 / 2013-14 / 2017-18) and ``GhanaLSS`` (1987-88 & 1988-89 Section 9
-     Part D disjoint ``hired`` cost-only vs. ``exchange`` person-days-only).
+     Part D: ``hired`` carries only a cost, ``exchange`` only person-days).
 
-All returned summaries contain aggregate counts and statistics only (never
-individual household identifiers).
+One country per frame: a frame that carries a key dimension as a column, or an
+unnamed or repeated index level, is refused.
 """
 from __future__ import annotations
 
 import ast
-import functools
 import warnings
 from pathlib import Path
 from typing import Any
@@ -45,6 +46,7 @@ import pandas as pd
 
 from lsms_library import transformations as tr
 from lsms_library.country import Country
+from lsms_library.derivations import union_keys
 from lsms_library.local_tools import all_dfs_from_orgfile, get_dataframe
 from lsms_library.paths import countries_root
 from lsms_library.yaml_utils import load_yaml
@@ -61,8 +63,9 @@ CORPUS_ISA_EXCHANGE_OTHER_COUNTRIES: frozenset[str] = frozenset({
     "Uganda",
 })
 
-#: Countries where ``plot_labor.source == 'other'`` is a residual free-text
-#: "Other (specify)" category rather than free/exchange labor.
+#: Countries where ``plot_labor.source == 'other'`` is a residual category
+#: rather than free/exchange labor.  Its days come from recorded workers and
+#: durations; the "Other (specify)" text is a separate field with its own count.
 CORPUS_RESIDUAL_OTHER_COUNTRIES: frozenset[str] = frozenset({
     "GhanaSPS",
 })
@@ -80,7 +83,7 @@ GHANASPS_ALL_SOURCES: tuple[str, ...] = (
 )
 GHANALSS_SOURCES: tuple[str, ...] = ("exchange", "hired")
 
-#: Canonical non-conflating Tier-C containment buckets.
+#: Proposed containment buckets.
 CONTAINMENT_BUCKETS: tuple[str, ...] = (
     "own_household",
     "hired_paid",
@@ -89,8 +92,8 @@ CONTAINMENT_BUCKETS: tuple[str, ...] = (
     "conflated_nonfamily",
 )
 
-#: Unambiguous fine-grained source -> containment bucket assignments that do not
-#: depend on country-specific semantics of `'other'`.
+#: Bucket assignments that do not depend on the country.  ``communal`` and
+#: ``exchange`` share a bucket as a proposal: GhanaLSS's notes keep them apart.
 UNAMBIGUOUS_SOURCE_TO_BUCKET: dict[str, str] = {
     "self": "own_household",
     "family": "own_household",
@@ -130,7 +133,7 @@ TIER_C_DESIGN_OPTIONS: dict[str, dict[str, Any]] = {
         "avoids_naive_rename_collisions": True,
         "avoids_conflation": False,
         "summary": (
-            "Rejected: destroys 2009-10 casual/permanent contract split and "
+            "Not recommended here: destroys 2009-10 casual/permanent contract split and "
             "2013-14/2017-18 self/family split, breaks tests/test_ghanasps_plot_labor.py, "
             "masks 2009-10 family superset scope (includes communal/exchange per A362), "
             "and conflates GhanaSPS residual 'other' with ISA free/exchange 'other'."
@@ -146,7 +149,7 @@ TIER_C_DESIGN_OPTIONS: dict[str, dict[str, Any]] = {
         "avoids_naive_rename_collisions": False,
         "avoids_conflation": False,
         "summary": (
-            "Rejected: renaming source without summing produces 1,253 colliding "
+            "Not recommended here: renaming source without summing produces 1,253 colliding "
             "casual+permanent (plot, season, stage) keys (2,506 rows) in GhanaSPS "
             "2009-10, 6,828 colliding self+family (plot, stage) keys (13,656 rows) "
             "in 2013-14, and 9,000 colliding keys (18,000 rows) in 2017-18, "
@@ -163,8 +166,8 @@ TIER_C_DESIGN_OPTIONS: dict[str, dict[str, Any]] = {
         "avoids_naive_rename_collisions": True,
         "avoids_conflation": True,
         "summary": (
-            "Recommended: keep native Preferred source labels untouched at Country "
-            "level (0 cache hashes moved, 0 rows/grain lost). Provide an explicit "
+            "Recommended here, not ruled: keep native Preferred source labels "
+            "untouched at Country level. Provide an explicit "
             "country-and-wave-aware read-time containment map (own_household, "
             "hired_paid, communal_exchange, residual_other, conflated_nonfamily) "
             "with additive-only reaggregation, rate-collision refusal, wave-scope "
@@ -343,6 +346,7 @@ def inventory_corpus_plot_labor_sources(root: Path | None = None) -> dict[str, A
 
         # For EHCVM-only countries that delegate via shared helper or wave scripts:
         # Mali/Niger/Nigeria/Malawi have explicit org tables or constants; union carefully.
+        # "served" in name only: these are the labels found in config and scripts.
         served_sources = sorted(set(org_labels) | script_sources)
         if country == "Mali":
             # Mali's _/categorical_mapping.org is the authoritative Preferred Label set
@@ -360,6 +364,8 @@ def inventory_corpus_plot_labor_sources(root: Path | None = None) -> dict[str, A
             # Filter out 'other' from STAGE = {4: 'other'} which is a stage, not source.
             served_sources = list(GHANALSS_SOURCES)
 
+        if not served_sources:
+            raise ValueError(f"no plot_labor source label found for {country}")
         if "other" not in served_sources:
             other_sem = "absent"
         elif country in CORPUS_ISA_EXCHANGE_OTHER_COUNTRIES:
@@ -442,7 +448,7 @@ def classify_labor_source(
         ``'communal_exchange'``.
       - ``'other'`` is disambiguated by *country*: free/exchange mutual aid in
         :data:`CORPUS_ISA_EXCHANGE_OTHER_COUNTRIES` -> ``'communal_exchange'``;
-        GhanaSPS free-text ``whoworkedother`` (or unspecified country) ->
+        GhanaSPS (or an unspecified country) ->
         ``'residual_other'``.
       - GhanaSPS ``2009-10`` ``'family'`` maps to ``'own_household'`` with an
         explicit ``wave_scope_caveat`` noting it structurally includes
@@ -492,12 +498,37 @@ def classify_labor_source(
     }
 
 
+#: ``plot_labor`` key dimensions.  As a column, one of these would be left out of
+#: the grouping and rows of different countries, waves or households summed.
+KEY_DIMENSIONS: tuple[str, ...] = (
+    "country", "t", "v", "i", "plot_id", "stage", "source", "worker", "season", "labor_obs",
+)
+
+
+def _total(values: pd.Series) -> float:
+    """Sum as a float; NaN, not 0, where nothing was recorded."""
+    return float(pd.to_numeric(values, errors="coerce").astype("float64").sum(min_count=1))
+
+
+def _require_keyed_layout(df: pd.DataFrame) -> None:
+    """Refuse a frame whose index does not hold every key dimension it carries."""
+    names = list(df.index.names or [])
+    if None in names or len(set(names)) != len(names):
+        raise ValueError(f"plot_labor index levels must be named and distinct, got {names}")
+    missing = [n for n in ("t", "i", "source") if n not in names]
+    if missing:
+        raise ValueError(f"plot_labor DataFrame must have {missing} as index level(s)")
+    as_columns = [n for n in KEY_DIMENSIONS if n in df.columns]
+    if as_columns:
+        raise ValueError(
+            f"plot_labor key dimension(s) {as_columns} are columns; move them into the index"
+        )
+
+
 def _resolve_row_countries(df: pd.DataFrame, country: str | None) -> list[str | None]:
     names = list(df.index.names or [])
     if "country" in names:
         return [None if pd.isna(v) else str(v) for v in df.index.get_level_values("country")]
-    if "country" in df.columns:
-        return [None if pd.isna(v) else str(v) for v in df["country"].tolist()]
     resolved = country if country is not None else df.attrs.get("country")
     return [resolved] * len(df)
 
@@ -514,25 +545,28 @@ def project_labor_source_containment(
     Parameters
     ----------
     df : pd.DataFrame
-        A ``plot_labor`` DataFrame carrying a ``'source'`` index level.
+        A ``plot_labor`` DataFrame with ``t``, ``i`` and ``source`` in the
+        index, and every other key dimension it carries there too.
     country : str, optional
         Country name used to disambiguate ``'other'`` and attach wave-scope
-        disclosures when *df* is not pooled with a ``'country'`` level/column.
+        disclosures when *df* is not pooled with a ``'country'`` level.
     reaggregate : bool, default True
         When True, sum additive columns (``PersonDays``, ``Wage``, ``Cost``)
         with ``min_count=1`` across rows that collide after bucket projection.
-        When False, raise ``ValueError`` if any index keys collide (proving
-        why a flat rename without reaggregation is invalid).
+        When False, raise ``ValueError`` if any index keys collide.
     on_rate_collision : {'refuse', 'null_and_count'}, default 'refuse'
         How to handle non-additive wage-rate columns (``WageRateMen``,
         ``WageRateWomen``, ``WageRateChildren``) when two or more rows carrying
-        non-null rates collide into one containment key.  Rates are NEVER summed.
+        non-null rates, or rows with different ``WageUnit``, collide into one
+        containment key.  Rates are never summed.
+
+    ``Hours`` on a collided key is an approximation: it is weighted by
+    ``PersonDays``, which counts workers who gave no hours.
     """
     if on_rate_collision not in ("refuse", "null_and_count"):
         raise ValueError(f"Unsupported on_rate_collision={on_rate_collision!r}")
-    idx_names = list(df.index.names or [])
-    if "source" not in idx_names:
-        raise ValueError("plot_labor DataFrame must have a 'source' index level")
+    _require_keyed_layout(df)
+    idx_names = list(df.index.names)
 
     work = df.reset_index().copy()
     row_countries = _resolve_row_countries(df, country)
@@ -572,12 +606,12 @@ def project_labor_source_containment(
         )
 
     pre_days = (
-        float(pd.to_numeric(work["PersonDays"], errors="coerce").sum(min_count=1))
+        _total(work["PersonDays"])
         if "PersonDays" in work.columns and work["PersonDays"].notna().any()
         else None
     )
     pre_cost = (
-        float(pd.to_numeric(work["Cost"], errors="coerce").sum(min_count=1))
+        _total(work["Cost"])
         if "Cost" in work.columns and work["Cost"].notna().any()
         else None
     )
@@ -595,6 +629,13 @@ def project_labor_source_containment(
         dup_rows = work.loc[dup_mask]
         dup_grouped = dup_rows.groupby(key_cols, dropna=False, sort=True)
         out_cols: dict[str, pd.Series] = {}
+        mixed_units = (
+            work["WageUnit"].groupby(
+                [work[k] for k in key_cols], dropna=False, sort=True
+            ).nunique(dropna=True) > 1
+            if "WageUnit" in work.columns
+            else None
+        )
 
         for col in df.columns:
             if col in additive_present:
@@ -607,6 +648,8 @@ def project_labor_source_containment(
                 nonnull_counts = vals.notna().groupby(
                     [work[k] for k in key_cols], dropna=False, sort=True
                 ).sum()
+                if mixed_units is not None:
+                    nonnull_counts = nonnull_counts.mask(mixed_units & nonnull_counts.gt(0), 2)
                 n_multi = int((nonnull_counts > 1).sum())
                 if n_multi > 0:
                     rate_collisions += n_multi
@@ -637,11 +680,7 @@ def project_labor_source_containment(
             elif col == "Derivation":
                 base = grouped[col].first().astype(object)
                 if len(multi_idx):
-                    def _join_deriv(s: pd.Series) -> object:
-                        toks = sorted({str(x) for x in s.dropna() if str(x).strip()})
-                        return "+".join(toks) if toks else pd.NA
-
-                    base.loc[multi_idx] = dup_grouped[col].agg(_join_deriv)
+                    base.loc[multi_idx] = dup_grouped[col].agg(union_keys)
                 out_cols[col] = base
             else:
                 base = grouped[col].first().astype(object)
@@ -654,12 +693,12 @@ def project_labor_source_containment(
         out.index.names = key_cols
 
     post_days = (
-        float(pd.to_numeric(out["PersonDays"], errors="coerce").sum(min_count=1))
+        _total(out["PersonDays"])
         if "PersonDays" in out.columns and out["PersonDays"].notna().any()
         else None
     )
     post_cost = (
-        float(pd.to_numeric(out["Cost"], errors="coerce").sum(min_count=1))
+        _total(out["Cost"])
         if "Cost" in out.columns and out["Cost"].notna().any()
         else None
     )
@@ -706,13 +745,19 @@ def simulate_total_labor_days_audit(
 ) -> dict[str, Any]:
     """Compare current ``transformations.total_*_labor_days`` against containment buckets.
 
-    Quantifies exact per-wave discrepancies where strict ``source == 'family'``
-    or ``source == 'hired'`` selectors omit fine-grained sources (such as
-    GhanaSPS ``self``, ``casual``, ``permanent``) or warn on rounds lacking
-    family person-days (such as GhanaLSS ``1987-88`` / ``1988-89``).
+    Per wave, the days in the proposed ``own_household`` and ``hired_paid``
+    buckets that the literal ``'family'`` / ``'hired'`` selectors do not return.
+    That is a difference between two definitions, not an error in the selectors.
+    Days are NaN where none were recorded, 0.0 only for a recorded zero; a
+    selector that found no such label is named in ``exact_*_error``.  One
+    country at a time, because a missing label would silence the selector for
+    every country in a pooled frame.
     """
+    _require_keyed_layout(df)
+    if "country" in df.index.names:
+        raise ValueError("audit one country at a time: drop the 'country' level")
     work = df.copy()
-    if country is not None and "country" not in (work.index.names or []) and "country" not in work.columns:
+    if country is not None:
         work.attrs = {**work.attrs, "country": country}
 
     with warnings.catch_warnings(record=True) as caught:
@@ -760,7 +805,7 @@ def simulate_total_labor_days_audit(
             bsub = sub[sub["source"] == bkt]
             days_s = pd.to_numeric(bsub["PersonDays"], errors="coerce") if "PersonDays" in bsub.columns else pd.Series(dtype=float)
             pos = bsub[days_s.notna()]
-            bucket_days[bkt] = float(days_s.sum()) if days_s.notna().any() else 0.0
+            bucket_days[bkt] = _total(days_s)
             bucket_hhs[bkt] = int(pos["i"].nunique()) if "i" in pos.columns else 0
 
         if not total_df.empty and "t" in (total_df.index.names or []):
@@ -776,14 +821,14 @@ def simulate_total_labor_days_audit(
         else:
             hir_w = exact_hired_df
 
-        exact_tot_days = float(tot_w["Total_labor_days"].sum()) if len(tot_w) else 0.0
-        exact_fam_days = float(fam_w["Total_family_labor_days"].sum()) if len(fam_w) else 0.0
-        exact_hir_days = float(hir_w["Total_hired_labor_days"].sum()) if len(hir_w) else 0.0
+        exact_tot_days = _total(tot_w["Total_labor_days"])
+        exact_fam_days = _total(fam_w["Total_family_labor_days"])
+        exact_hir_days = _total(hir_w["Total_hired_labor_days"])
 
         own_days = bucket_days["own_household"]
         hir_days = bucket_days["hired_paid"]
-        fam_gap = own_days - exact_fam_days
-        hir_gap = hir_days - exact_hir_days
+        fam_gap = own_days - (0.0 if np.isnan(exact_fam_days) else exact_fam_days)
+        hir_gap = hir_days - (0.0 if np.isnan(exact_hir_days) else exact_hir_days)
 
         per_wave[wave] = {
             "total_labor_days": exact_tot_days,
@@ -791,16 +836,17 @@ def simulate_total_labor_days_audit(
             "exact_family_days": exact_fam_days,
             "exact_family_hhs": int(len(fam_w)),
             "own_household_days": own_days,
+            "own_household_includes_exchange": country == "GhanaSPS" and wave == "2009-10",
             "own_household_hhs": bucket_hhs["own_household"],
             "family_selector_omitted_days": fam_gap,
-            "family_selector_omitted_share": (fam_gap / own_days) if own_days > 0 else 0.0,
+            "family_selector_omitted_share": (fam_gap / own_days) if own_days > 0 else np.nan,
             "family_selector_omitted_hhs": bucket_hhs["own_household"] - int(len(fam_w)),
             "exact_hired_days": exact_hir_days,
             "exact_hired_hhs": int(len(hir_w)),
             "hired_paid_days": hir_days,
             "hired_paid_hhs": bucket_hhs["hired_paid"],
             "hired_selector_omitted_days": hir_gap,
-            "hired_selector_omitted_share": (hir_gap / hir_days) if hir_days > 0 else 0.0,
+            "hired_selector_omitted_share": (hir_gap / hir_days) if hir_days > 0 else np.nan,
             "hired_selector_omitted_hhs": bucket_hhs["hired_paid"] - int(len(hir_w)),
             "bucket_days": bucket_days,
             "bucket_hhs": bucket_hhs,
@@ -971,12 +1017,13 @@ def audit_ghanalss_plot_labor(
 ) -> dict[str, Any]:
     """Forensic audit of ``GhanaLSS`` ``plot_labor`` across 1987-88 & 1988-89.
 
-    Verifies that ``GhanaLSS`` serves two strictly disjoint ``source`` values
+    Summarises the two ``source`` values ``GhanaLSS`` serves
     (``'hired'`` from Q41-42 paid labor ``Cost`` at ``stage x worker`` grain,
     with ``PersonDays=NaN``; ``'exchange'`` from Q45-46 unpaid labor exchange
     ``PersonDays`` at ``Farm-level`` stage/worker grain, with ``Cost=NaN``),
-    zero ``'family'`` rows, zero conflated ``'exchange/hired'`` strings, and
-    the exact ``transformations.total_*_labor_days`` behavior.
+    whether any row carries ``'exchange/hired'``, and what
+    ``transformations.total_*_labor_days`` returns.  A row carries a cost or
+    days, never both; the households overlap.
     """
     flat = df.reset_index().copy()
     flat["t"] = flat["t"].astype(str)
@@ -993,10 +1040,10 @@ def audit_ghanalss_plot_labor(
                 "rows": int(len(grp)),
                 "households": int(grp["i"].nunique()),
                 "cost_nonnull": int(cost_s.notna().sum()),
-                "cost_sum": float(cost_s.sum()) if cost_s.notna().any() else 0.0,
+                "cost_sum": _total(cost_s),
                 "cost_median": float(cost_s.median()) if cost_s.notna().any() else None,
                 "person_days_nonnull": int(pd_s.notna().sum()),
-                "person_days_sum": float(pd_s.sum()) if pd_s.notna().any() else 0.0,
+                "person_days_sum": _total(pd_s),
                 "person_days_median": float(pd_s.median()) if pd_s.notna().any() else None,
                 "stages": sorted(grp["stage"].astype(str).unique().tolist()) if "stage" in grp else [],
                 "workers": sorted(grp["worker"].astype(str).unique().tolist()) if "worker" in grp else [],
@@ -1023,8 +1070,8 @@ def audit_ghanalss_plot_labor(
             for (src, stg, wrk), grp in dfw.groupby(["source", "stage", "worker"], sort=True):
                 stage_worker_breakdown[f"{src}|{stg}|{wrk}"] = {
                     "rows": int(len(grp)),
-                    "cost_sum": float(pd.to_numeric(grp["Cost"], errors="coerce").sum()),
-                    "person_days_sum": float(pd.to_numeric(grp["PersonDays"], errors="coerce").sum()),
+                    "cost_sum": _total(grp["Cost"]),
+                    "person_days_sum": _total(grp["PersonDays"]),
                 }
 
         raw_counts: dict[str, Any] = {}
@@ -1071,20 +1118,18 @@ def audit_ghanalss_plot_labor(
     }
 
 
-@functools.lru_cache(maxsize=4)
-def load_ghanasps_plot_labor_once(
+def load_ghanasps_plot_labor(
     waves: tuple[str, ...] = ("2009-10", "2013-14", "2017-18"),
 ) -> pd.DataFrame:
-    """Load ``Country('GhanaSPS').plot_labor(waves=...)`` once per process."""
+    """Load ``Country('GhanaSPS').plot_labor(waves=...)``."""
     gsps = Country("GhanaSPS", preload_panel_ids=False)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         return gsps.plot_labor(waves=list(waves))
 
 
-@functools.lru_cache(maxsize=4)
-def load_ghanalss_plot_labor_once(waves: tuple[str, ...] = ("1987-88", "1988-89")) -> pd.DataFrame:
-    """Load ``Country('GhanaLSS').plot_labor(waves=...)`` once per process."""
+def load_ghanalss_plot_labor(waves: tuple[str, ...] = ("1987-88", "1988-89")) -> pd.DataFrame:
+    """Load ``Country('GhanaLSS').plot_labor(waves=...)``."""
     glss = Country("GhanaLSS", preload_panel_ids=False)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -1101,7 +1146,7 @@ def run_gh1121_held_audit(
     croot = Path(countries_root())
     corpus = inventory_corpus_plot_labor_sources(croot)
 
-    pl_gsps = load_ghanasps_plot_labor_once(ghanasps_waves)
+    pl_gsps = load_ghanasps_plot_labor(ghanasps_waves)
     raw_gsps_stage: dict[str, pd.DataFrame] = {}
     raw_gsps_pay13: pd.DataFrame | None = None
     if include_raw:
@@ -1120,7 +1165,7 @@ def run_gh1121_held_audit(
         raw_pay_2013=raw_gsps_pay13,
     )
 
-    pl_glss = load_ghanalss_plot_labor_once(ghanalss_waves)
+    pl_glss = load_ghanalss_plot_labor(ghanalss_waves)
     raw_glss: dict[str, pd.DataFrame] = {}
     if include_raw:
         for w in ghanalss_waves:

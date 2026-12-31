@@ -28,9 +28,11 @@ Why ``GhanaLSS`` is structurally distinct among GH #1118 countries:
      lines whose non-null units disagree, collapsed with ``Cost`` summed and
      ``Quantity = NaN``, ``u = pd.NA``.
 
-This module is strictly read-only, is never imported by any ``lsms_library``
-runtime module (zero cache-hash movement and zero ``_BUILD_TRANSFORMS``
-coupling), and omits household identifiers from all summary outputs.
+A missing unit whose cause cannot be told from the arguments given is
+``cause_indeterminate``: the served frame alone does not separate a blank code
+from a mixed-unit collapse.  The options compared here are proposals.
+
+This module is read-only and no ``lsms_library`` runtime module imports it.
 """
 from __future__ import annotations
 
@@ -63,12 +65,14 @@ CATEGORY_NOT_ASKED: str = "not_asked_cost_only"
 CATEGORY_UNMAPPED_OR_BLANK: str = "unmapped_or_blank_unit_code"
 CATEGORY_MIXED_DUPLICATE: str = "mixed_unit_duplicate_collapse"
 CATEGORY_PRESENT: str = "present_unit"
+CATEGORY_INDETERMINATE: str = "cause_indeterminate"
 
 ALL_CATEGORIES: tuple[str, ...] = (
     CATEGORY_NOT_ASKED,
     CATEGORY_UNMAPPED_OR_BLANK,
     CATEGORY_MIXED_DUPLICATE,
     CATEGORY_PRESENT,
+    CATEGORY_INDETERMINATE,
 )
 
 #: Per-crop Section 9 Part D blocks:
@@ -163,7 +167,7 @@ def _extract_key_frame(df: pd.DataFrame, key_cols: tuple[str, ...] = KEY_COLS) -
 
 def _missing_u_mask(u: pd.Series) -> pd.Series:
     s = u.astype("string")
-    return s.isna() | (s.str.strip() == "") | (s == "<NA>")
+    return s.isna() | s.str.strip().str.lower().isin(["", "<na>", "nan"])
 
 
 def classify_precollapse_units(
@@ -177,7 +181,8 @@ def classify_precollapse_units(
     Expects columns ``['t', 'i', 'plot_id', 'input', 'j', 'Quantity', 'u', 'Cost']``
     and optional ``raw_u_code`` (formatted raw code before numeric masking).
     Adds ``raw_unit_status`` in ``{'not_asked_cost_only', 'blank_unit_code',
-    'unmapped_numeric_code', 'present_unit'}``.
+    'unmapped_numeric_code', 'undecoded_text_code', 'present_unit'}``, or
+    ``cause_indeterminate`` for a missing unit with no ``raw_u_code`` to read.
     """
     out = precollapse_df.copy()
     inp = out["input"].astype("string")
@@ -190,13 +195,13 @@ def classify_precollapse_units(
     is_qty_block = inp.isin(quantity_unit_inputs)
     if "raw_u_code" in out.columns:
         raw_u = out["raw_u_code"].astype("string")
-        is_blank_raw = raw_u.isna() | (raw_u.str.strip() == "") | (raw_u == "<NA>")
+        is_blank_raw = _missing_u_mask(raw_u)
         is_num_raw = pd.to_numeric(raw_u, errors="coerce").notna()
         status.loc[is_qty_block & u_missing & is_blank_raw] = "blank_unit_code"
         status.loc[is_qty_block & u_missing & (~is_blank_raw) & is_num_raw] = "unmapped_numeric_code"
-        status.loc[is_qty_block & u_missing & (~is_blank_raw) & (~is_num_raw)] = "blank_unit_code"
+        status.loc[is_qty_block & u_missing & (~is_blank_raw) & (~is_num_raw)] = "undecoded_text_code"
     else:
-        status.loc[is_qty_block & u_missing] = "blank_unit_code"
+        status.loc[is_qty_block & u_missing] = CATEGORY_INDETERMINATE
 
     out["raw_unit_status"] = status
     return out
@@ -209,6 +214,9 @@ def collapse_precollapse_like_script(precollapse_df: pd.DataFrame) -> tuple[pd.D
     ``(t, i, plot_id, input, j)`` and columns ``['Quantity', 'u', 'Cost']``, and
     ``category_series`` classifies every served row into one of
     :data:`ALL_CATEGORIES`.
+
+    Like the script, a group with one known unit and one missing unit keeps the
+    known unit on the summed quantity; :func:`trace_raw_wave` counts such groups.
     """
     key = list(KEY_COLS)
     work = precollapse_df.copy()
@@ -255,8 +263,10 @@ def classify_served_missing_units(
     * ``mixed_unit_duplicate_collapse``: missing ``u`` on a quantity+unit input
       whose pre-collapse duplicate group had ``nunique(u) > 1``.
     * ``unmapped_or_blank_unit_code``: missing ``u`` on a quantity+unit input
-      that was NOT a mixed-unit duplicate collapse (blank or unmapped raw unit
-      code).
+      that the lineage says was NOT a mixed-unit duplicate collapse.
+    * ``cause_indeterminate``: missing ``u`` on a quantity+unit input with
+      neither ``mixed_keys`` nor ``precollapse_df`` given, or on an input this
+      module does not know.
     """
     u = _u_series(served_df).astype("string")
     inp = _level_series(served_df, "input").astype("string")
@@ -294,14 +304,11 @@ def classify_served_missing_units(
         categories.loc[u_missing & is_qty_block & is_mixed] = CATEGORY_MIXED_DUPLICATE
         categories.loc[u_missing & is_qty_block & (~is_mixed)] = CATEGORY_UNMAPPED_OR_BLANK
     else:
-        # Without pre-collapse lineage, missing-u rows in quantity+unit blocks
-        # default to unmapped_or_blank_unit_code (callers with raw data should
-        # pass precollapse_df or mixed_keys).
-        categories.loc[u_missing & is_qty_block] = CATEGORY_UNMAPPED_OR_BLANK
+        categories.loc[u_missing & is_qty_block] = CATEGORY_INDETERMINATE
 
     # Fallback for any unknown input label carrying missing u
     unclassified = u_missing & (~is_never_asked) & (~is_qty_block)
-    categories.loc[unclassified] = CATEGORY_UNMAPPED_OR_BLANK
+    categories.loc[unclassified] = CATEGORY_INDETERMINATE
     return categories
 
 
@@ -326,7 +333,8 @@ def summarize_missing_unit_categories(
         work.groupby(["t", "input", "category"], dropna=False)
         .agg(
             rows=("Cost", "size"),
-            cost_sum=("Cost", "sum"),
+            cost_sum=("Cost", lambda s: s.sum(min_count=1)),
+            cost_notna=("Cost", "count"),
             qty_notna=("qty_notna", "sum"),
             u_isna=("u_isna", "sum"),
             u_unknown=("u_unknown", "sum"),
@@ -392,6 +400,41 @@ def compare_layer_u_distributions(
     }
 
 
+def compare_layer_by_key(
+    reconstructed: pd.DataFrame, served: pd.DataFrame,
+) -> dict[str, int]:
+    """Match the raw reconstruction to one served layer KEY BY KEY.
+
+    Marginal unit counts agree under a transposition of costs; this does not.
+    ``u`` is compared after the two changes the layers make on purpose, the
+    country's ``Kilogram`` -> ``Kg`` and Feature's null -> ``'Unknown'``.
+    """
+    def _flat(df: pd.DataFrame) -> pd.DataFrame:
+        out = _extract_key_frame(df).reset_index(drop=True)
+        u = _u_series(df).astype("string").reset_index(drop=True).replace({"Kilogram": "Kg"})
+        out["u"] = u.mask(_missing_u_mask(u), transformations.U_UNKNOWN)
+        for c in ("Quantity", "Cost"):
+            out[c] = pd.to_numeric(df[c], errors="coerce").to_numpy(dtype=float)
+        if out.duplicated(list(KEY_COLS)).any():
+            raise ValueError("Layer keys are not unique")
+        return out
+
+    m = _flat(reconstructed).merge(
+        _flat(served), on=list(KEY_COLS), how="outer", suffixes=("", "_served"), indicator=True
+    )
+    both = m[m["_merge"] == "both"]
+    res = {
+        "matched": int(len(both)),
+        "only_reconstructed": int((m["_merge"] == "left_only").sum()),
+        "only_served": int((m["_merge"] == "right_only").sum()),
+        "u_mismatch": int((both["u"] != both["u_served"]).sum()),
+    }
+    for c in ("Quantity", "Cost"):
+        same = np.isclose(both[c], both[f"{c}_served"], rtol=1e-9, atol=0.0, equal_nan=True)
+        res[f"{c.lower()}_mismatch"] = int((~same).sum())
+    return res
+
+
 def apply_policy_option(
     country_df: pd.DataFrame,
     option: str,
@@ -405,7 +448,9 @@ def apply_policy_option(
     * ``'baseline'`` / ``'C_readonly'``: no mutation to ``u`` on ``Country``.
     * ``'A'``: ``not_asked_cost_only`` stays ``pd.NA``; ``unmapped_or_blank_unit_code``
       becomes ``U_UNKNOWN``; ``mixed_unit_duplicate_collapse`` becomes ``U_UNKNOWN``
-      when ``mixed_as_unknown=True`` else stays ``pd.NA``.
+      when ``mixed_as_unknown=True`` else stays ``pd.NA``.  Needs *categories*
+      with no ``cause_indeterminate`` row: without lineage a mixed collapse
+      would be filled as if it were a blank code.
     * ``'B'``: all null/blank ``u`` rows become ``U_UNKNOWN`` uniformly.
     """
     if "u" not in country_df.columns:
@@ -425,11 +470,11 @@ def apply_policy_option(
         return out
 
     if option == "A":
-        cats = (
-            categories
-            if categories is not None
-            else classify_served_missing_units(out)
-        )
+        if categories is None:
+            raise ValueError("Option A needs categories built from raw lineage")
+        cats = categories
+        if (u_missing & (cats == CATEGORY_INDETERMINATE)).any():
+            raise ValueError("Option A cannot place rows whose missing unit has no known cause")
         fill_mask = u_missing & (cats == CATEGORY_UNMAPPED_OR_BLANK)
         if mixed_as_unknown:
             fill_mask = fill_mask | (u_missing & (cats == CATEGORY_MIXED_DUPLICATE))
@@ -502,7 +547,11 @@ def compare_policy_options(
     categories: pd.Series | None = None,
     country: str = "GhanaLSS",
 ) -> dict[str, Any]:
-    """Compare Baseline, Option A (both Category-3 sub-options), and Option B in memory."""
+    """Compare Baseline, Option A (both Category-3 sub-options), and Option B in memory.
+
+    An ``*_equal_to_baseline`` flag is only as strong as the frame behind it;
+    ``compared_rows`` gives the rows each one compared (0 = nothing compared).
+    """
     canon_levels = list(_country_mod._canonical_index_levels()["plot_inputs"])
     sentinels = _feature_mod._missing_level_sentinels("plot_inputs")
 
@@ -536,13 +585,13 @@ def compare_policy_options(
             base_consumers = consumers
             base_feat = feat_aligned
 
-        # Check whether Q43-44 household expenses retain u = <NA>
-        # (tests/test_1119_ghanalss_plot_inputs.py:72 compatibility)
+        # The Q43-44 household expenses, whose null unit
+        # tests/test_1119_ghanalss_plot_inputs.py pins
         j_vals = _level_series(df_var, "j").astype("string")
         expenses = df_var.loc[j_vals == NOT_CROP_SPECIFIC]
-        preserves_test_1119_line_72 = bool(
-            expenses[["Quantity", "u"]].isna().all(axis=None)
-        ) if len(expenses) else True
+        expenses_keep_null = (
+            bool(expenses[["Quantity", "u"]].isna().all(axis=None)) if len(expenses) else None
+        )
 
         summary[name] = {
             "country_null_u": int(_missing_u_mask(u).sum()),
@@ -551,7 +600,8 @@ def compare_policy_options(
                 rep.get("promoted", {}).get(country, {}).get("u", 0)
             ),
             "feature_frame_equal_to_baseline": bool(feat_aligned.equals(base_feat)),
-            "preserves_test_1119_line_72": preserves_test_1119_line_72,
+            "expense_rows_keep_null_unit": expenses_keep_null,
+            "compared_rows": {k: int(len(v)) for k, v in consumers["_frames"].items()},
             "seed_kg_equal_to_baseline": bool(
                 consumers["_frames"]["seed_kg"].equals(base_consumers["_frames"]["seed_kg"])
                 and consumers["seed_partial_plots"] == base_consumers["seed_partial_plots"]
@@ -623,6 +673,7 @@ def trace_raw_wave(wave: str) -> dict[str, Any]:
             sub_clean = u_clean[valid_j]
             blank_mask = sub_raw.isna() | (sub_raw == "<NA>") | (sub_raw.str.strip() == "")
             unmapped_mask = (~blank_mask) & sub_num
+            raw_num = pd.to_numeric(raw[unit_col], errors="coerce")
             unmapped_codes = {
                 str(k): int(v)
                 for k, v in sub_raw[unmapped_mask].value_counts(dropna=False).items()
@@ -639,6 +690,14 @@ def trace_raw_wave(wave: str) -> dict[str, Any]:
                     "u_valid_rows": int(sub_clean.notna().sum()),
                     "blank_u_rows": int(blank_mask.sum()),
                     "unmapped_numeric_u_rows": int(unmapped_mask.sum()),
+                    # over ALL raw rows, before format_id: codes it would alter,
+                    # and codes not in the table at all
+                    "raw_fractional_u_rows": int((raw_num.notna() & (raw_num % 1 != 0)).sum()),
+                    "raw_nonnumeric_u_rows": int((raw[unit_col].notna() & raw_num.isna()).sum()),
+                    "raw_blank_u_rows": int(raw[unit_col].isna().sum()),
+                    "raw_code_not_in_table_rows": int(
+                        (raw_num.notna() & ~raw_num.isin([float(k) for k in unit_map])).sum()
+                    ),
                     "unmapped_numeric_codes": unmapped_codes,
                 }
             )
@@ -732,6 +791,7 @@ def trace_raw_wave(wave: str) -> dict[str, Any]:
                 "n_distinct_nonnull_u": int(sub["u"].nunique(dropna=True)),
                 "units": units_sorted,
                 "mixed_units": bool(sub["u"].nunique(dropna=True) > 1),
+                "partly_labelled": bool(sub["u"].isna().any() and sub["u"].notna().any()),
             }
         )
 
@@ -743,6 +803,7 @@ def trace_raw_wave(wave: str) -> dict[str, Any]:
         "duplicate_groups": int(len(dup_keys)),
         "extra_duplicate_lines": int(len(precollapse) - len(collapsed)),
         "mixed_unit_groups": int(sum(1 for d in dup_summary if d["mixed_units"])),
+        "partly_labelled_groups": int(sum(1 for d in dup_summary if d["partly_labelled"])),
         "duplicate_group_details": dup_summary,
         "category_counts": {
             cat: int((categories == cat).sum()) for cat in ALL_CATEGORIES
@@ -794,6 +855,14 @@ def run_ghanalss_audit(
     else:
         mixed_keys_walked = set()
 
+    walked = local_tools.id_walk(
+        pd.concat([raw_traces[w]["collapsed_df"] for w in WAVES]), gha.updated_ids
+    )
+    by_key = {
+        "country": compare_layer_by_key(walked, country_df),
+        "feature": compare_layer_by_key(walked, feature_df),
+    }
+
     country_categories = classify_served_missing_units(
         country_df, mixed_keys=mixed_keys_walked
     )
@@ -810,6 +879,7 @@ def run_ghanalss_audit(
     return {
         "raw_traces": raw_traces,
         "layer_comparison": layer_comparison,
+        "layer_by_key": by_key,
         "category_table": category_table,
         "country_category_counts": {
             cat: int((country_categories == cat).sum()) for cat in ALL_CATEGORIES

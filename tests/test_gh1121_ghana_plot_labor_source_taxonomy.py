@@ -4,7 +4,7 @@ Two tiers:
   1. Offline unit tests (data-free):
      - Static 40-country ``plot_labor.source`` vocabulary inventory across
        ``countries_root()`` (15 declaring countries, post-PR #1186 lowercase
-       invariant, GhanaSPS 7-value & GhanaLSS disjoint ``{exchange, hired}``,
+       labels, GhanaSPS 7-value & GhanaLSS ``{exchange, hired}``,
        ISA free/exchange ``'other'`` vs. GhanaSPS residual ``'other'``).
      - Containment classification & aggregation invariants on synthetic frames
        using strictly non-numeric prefixed IDs (``syn_hh_*``, ``syn_ea_*``,
@@ -13,8 +13,9 @@ Two tiers:
        reaggregation, non-conflation of ``'exchange/hired'`` into pure
        ``hired_paid`` or ``communal_exchange``, non-additive wage-rate guards,
        GhanaSPS 2009-10 ``family`` wave-scope disclosure, and
-       ``transformations.total_*_labor_days`` counterfactual undercount math.
-     - Zero cache-hash coupling & sanctioned IO verification: AST scan proving
+       the difference between ``transformations.total_*_labor_days`` and the
+       proposed buckets.  Unsafe layouts are refused.
+     - Import & sanctioned IO check: AST scan that
        ``_plot_labor_source_taxonomy_audit`` is unimported by package code,
        ``_BUILD_TRANSFORMS`` closure check, and deterministic 64-hex hash
        stability checks (zero hardcoded hex digests).
@@ -22,7 +23,7 @@ Two tiers:
      - Single-load module-scoped fixtures for ``GhanaSPS`` (2009-10, 2013-14,
        2017-18) and ``GhanaLSS`` (1987-88, 1988-89) pinning exact per-wave
        ``source`` row/household/day/cost/wage-rate distributions, collision
-       counts, ``total_labor_days`` warning & undercount behavior, and
+       counts, ``total_labor_days`` warning and selector differences, and
        disjointness of synthetic test IDs against real ``Country.sample()`` IDs
        across all waves.
 """
@@ -95,7 +96,7 @@ def _synthetic_ghanasps_frame() -> pd.DataFrame:
 
 
 def _synthetic_ghanalss_frame() -> pd.DataFrame:
-    """Synthetic GhanaLSS-like frame with disjoint hired (Cost) and exchange (PersonDays)."""
+    """Synthetic GhanaLSS-like frame with hired (Cost) and exchange (PersonDays)."""
     rows = [
         ("1987-88", "syn_hh_01", "Farm-level", "clearing_and_land_preparation", "hired", "male", 5000.0, np.nan),
         ("1987-88", "syn_hh_01", "Farm-level", "harvesting", "hired", "female", 1500.0, np.nan),
@@ -138,7 +139,7 @@ class TestCorpusVocabularyInventoryOffline:
         assert gsps["has_harmonize_labor_source_org"] is True
         assert gsps["other_semantics"] == "residual_specify"
 
-        # GhanaLSS: 2 disjoint values ('exchange', 'hired'), NOT a conflated 'exchange/hired'
+        # GhanaLSS: 'exchange' and 'hired', no combined 'exchange/hired'
         glss = inv["per_country"]["GhanaLSS"]
         assert glss["served_sources"] == ["exchange", "hired"]
         assert "exchange/hired" not in glss["served_sources"]
@@ -293,6 +294,61 @@ class TestContainmentAndAggregationInvariantsOffline:
         row_res13 = proj.loc[("syn_hh_01", "2013-14", "syn_ea_01", "syn_plot_01", "last", "weeding", "residual_other")]
         assert row_res13["PersonDays"] == pytest.approx(4.0)
 
+    @pytest.mark.parametrize("level", ["country", "t", "i", "plot_id", "season", "stage"])
+    def test_a_key_dimension_left_as_a_column_is_refused(self, level):
+        """Grouping on the index alone would add up different countries, waves, plots."""
+        df = pd.concat({"GhanaSPS": _synthetic_ghanasps_frame()}, names=["country"])
+        assert audit.project_labor_source_containment(df).index.is_unique
+        with pytest.raises(ValueError, match=level):
+            audit.project_labor_source_containment(df.reset_index(level))
+        with pytest.raises(ValueError, match=level):
+            audit.simulate_total_labor_days_audit(df.reset_index(level))
+
+    def test_unnamed_level_and_missing_household_are_refused(self):
+        df = _synthetic_ghanasps_frame()
+        unnamed = df.rename_axis(index={"v": None})
+        with pytest.raises(ValueError, match="named"):
+            audit.project_labor_source_containment(unnamed, country="GhanaSPS")
+        with pytest.raises(ValueError, match="'i'"):
+            audit.project_labor_source_containment(df.droplevel("i"), country="GhanaSPS")
+
+    @pytest.mark.parametrize("dtype", ["float64", "Float64"])
+    def test_a_total_over_nothing_recorded_is_nan(self, dtype):
+        assert np.isnan(audit._total(pd.Series([None, None], dtype=dtype)))
+        assert audit._total(pd.Series([None, 0], dtype=dtype)) == 0.0
+
+    def test_two_countries_with_the_same_local_keys_stay_apart(self):
+        one = _synthetic_ghanasps_frame()
+        pooled = pd.concat({"GhanaSPS": one, "Mali": one}, names=["country"])
+        proj = audit.project_labor_source_containment(pooled)
+        by_country = proj["PersonDays"].groupby(level="country").sum()
+        assert by_country.to_dict() == {
+            "GhanaSPS": one["PersonDays"].sum(), "Mali": one["PersonDays"].sum(),
+        }
+        # 'other' is residual in one and exchange in the other
+        assert "residual_other" not in proj.xs("Mali", level="country").index.get_level_values("source")
+        with pytest.raises(ValueError, match="one country"):
+            audit.simulate_total_labor_days_audit(pooled)
+
+    def test_rates_in_different_units_do_not_survive_side_by_side(self):
+        idx = pd.MultiIndex.from_tuples(
+            [("syn_hh_01", "2013-14", "syn_plot_01", s) for s in ("casual", "permanent")],
+            names=["i", "t", "plot_id", "source"],
+        )
+        df = pd.DataFrame(
+            {"PersonDays": [4.0, 6.0], "WageRateMen": [10.0, np.nan],
+             "WageRateWomen": [np.nan, 8.0], "WageUnit": ["Day", "Acres"],
+             "Derivation": ["::a::x+::a::y", "::a::x"]},
+            index=idx,
+        )
+        with pytest.raises(ValueError, match="non-additive rate column"):
+            audit.project_labor_source_containment(df, country="GhanaSPS")
+        got = audit.project_labor_source_containment(
+            df, country="GhanaSPS", on_rate_collision="null_and_count"
+        ).iloc[0]
+        assert got[["WageRateMen", "WageRateWomen", "WageUnit"]].isna().all()
+        assert got["Derivation"] == "::a::x+::a::y"
+
     def test_non_additive_wage_rates_never_summed_on_collision(self):
         idx = pd.MultiIndex.from_tuples(
             [
@@ -319,7 +375,8 @@ class TestContainmentAndAggregationInvariantsOffline:
     def test_transformations_selector_audit_on_synthetic_ghanasps_and_ghanalss(self):
         gsps_res = audit.simulate_total_labor_days_audit(_synthetic_ghanasps_frame(), country="GhanaSPS")
         w09 = gsps_res["per_wave"]["2009-10"]
-        assert w09["exact_hired_days"] == pytest.approx(0.0)
+        assert np.isnan(w09["exact_hired_days"])  # no 'hired' row, not a zero
+        assert w09["own_household_includes_exchange"] is True
         assert w09["hired_paid_days"] == pytest.approx(15.0)
         assert w09["hired_selector_omitted_days"] == pytest.approx(15.0)
         assert w09["hired_selector_omitted_share"] == pytest.approx(1.0)
@@ -336,7 +393,7 @@ class TestContainmentAndAggregationInvariantsOffline:
         assert glss_res["coverage_warnings"][0]["rounds"] == {("GhanaLSS", "1987-88"): ("exchange",)}
         w87 = glss_res["per_wave"]["1987-88"]
         assert w87["total_labor_days"] == pytest.approx(20.0)
-        assert w87["exact_hired_days"] == pytest.approx(0.0)
+        assert np.isnan(w87["exact_hired_days"])  # hired rows carry a cost, no days
         assert w87["bucket_days"]["communal_exchange"] == pytest.approx(20.0)
 
 
@@ -396,7 +453,7 @@ class TestZeroHashCouplingAndSanctionedIOOffline:
 
 @pytest.fixture(scope="module")
 def held_ghanasps_audit():
-    pl = audit.load_ghanasps_plot_labor_once(("2009-10", "2013-14", "2017-18"))
+    pl = audit.load_ghanasps_plot_labor(("2009-10", "2013-14", "2017-18"))
     croot = Path(countries_root())
     raw_stage = {
         w: get_dataframe(str(croot / "GhanaSPS" / w / "Data" / "04m_aglabourquestions.dta"))
@@ -408,7 +465,7 @@ def held_ghanasps_audit():
 
 @pytest.fixture(scope="module")
 def held_ghanalss_audit():
-    pl = audit.load_ghanalss_plot_labor_once(("1987-88", "1988-89"))
+    pl = audit.load_ghanalss_plot_labor(("1987-88", "1988-89"))
     croot = Path(countries_root())
     raw = {
         w: get_dataframe(str(croot / "GhanaLSS" / w / "Data" / "Y09D3B.DAT"))
@@ -419,7 +476,7 @@ def held_ghanalss_audit():
 
 @pytest.mark.requires_s3
 class TestHeldGhanaPlotLaborSourceTaxonomy:
-    def test_ghanasps_per_wave_source_counts_days_and_selector_undercount(self, held_ghanasps_audit):
+    def test_ghanasps_per_wave_source_counts_days_and_selector_differences(self, held_ghanasps_audit):
         pl, res = held_ghanasps_audit
         assert len(pl) == 89887
         assert list(pl.index.names) == ["i", "t", "v", "plot_id", "season", "stage", "source"]
@@ -493,16 +550,15 @@ class TestHeldGhanaPlotLaborSourceTaxonomy:
         assert w17["raw_instrument_notes"]["whoworkedother_nonempty"] == 191
 
         # Counterfactual selector audit across all 3 pooled waves:
-        # - 2009-10: total_hired_labor_days silently omits 315,471.0 casual+permanent days (2,034 HHs);
-        #   disclosure records the A362 wave-scope caveat on 2009-10 'family'.
-        # - 2013-14 & 2017-18: total_family_labor_days silently omits self days!
+        # - 2009-10 has no 'hired' label: its casual+permanent days are 315,471.0 (2,034 HHs)
+        # - 2013-14 & 2017-18: 'family' leaves out 'self'
         sa = res["selector_audit"]
         assert sa["disclosure"]["rows_in"] == 89887
         assert sa["disclosure"]["rows_out"] == 72806
         assert sa["disclosure"]["colliding_groups"] == 17081
         assert sa["disclosure"]["person_days_conserved"] is True
         assert any("2009-10" in c and "A362" in c for c in sa["disclosure"]["wave_scope_caveats"])
-        assert sa["per_wave"]["2009-10"]["exact_hired_days"] == pytest.approx(0.0)
+        assert np.isnan(sa["per_wave"]["2009-10"]["exact_hired_days"])
         assert sa["per_wave"]["2009-10"]["hired_paid_days"] == pytest.approx(315471.0)
         assert sa["per_wave"]["2009-10"]["hired_selector_omitted_days"] == pytest.approx(315471.0)
         assert sa["per_wave"]["2009-10"]["hired_selector_omitted_share"] == pytest.approx(1.0)
@@ -512,7 +568,7 @@ class TestHeldGhanaPlotLaborSourceTaxonomy:
         assert sa["per_wave"]["2017-18"]["family_selector_omitted_days"] == pytest.approx(117204.0)
         assert sa["per_wave"]["2017-18"]["family_selector_omitted_hhs"] == 500
 
-    def test_ghanalss_per_wave_disjoint_hired_and_exchange_counts(self, held_ghanalss_audit):
+    def test_ghanalss_per_wave_hired_and_exchange_counts(self, held_ghanalss_audit):
         pl, res = held_ghanalss_audit
         assert len(pl) == 6042
         assert list(pl.index.names) == ["i", "t", "v", "plot_id", "stage", "source", "worker"]
@@ -560,10 +616,10 @@ class TestHeldGhanaPlotLaborSourceTaxonomy:
         }
         assert sa["per_wave"]["1987-88"]["total_labor_days"] == pytest.approx(17309.0)
         assert sa["per_wave"]["1988-89"]["total_labor_days"] == pytest.approx(15952.0)
-        assert sa["per_wave"]["1987-88"]["exact_hired_days"] == pytest.approx(0.0)
-        assert sa["per_wave"]["1988-89"]["exact_hired_days"] == pytest.approx(0.0)
+        assert np.isnan(sa["per_wave"]["1987-88"]["exact_hired_days"])
+        assert np.isnan(sa["per_wave"]["1988-89"]["exact_hired_days"])
 
-    def test_synthetic_ids_strictly_disjoint_from_real_sample_ids(self):
+    def test_synthetic_ids_are_not_real_sample_ids(self):
         gsps_sample = Country("GhanaSPS", preload_panel_ids=False).sample()
         real_gsps_i = set(gsps_sample.index.get_level_values("i").astype(str))
         real_gsps_v = set(gsps_sample["v"].dropna().astype(str))

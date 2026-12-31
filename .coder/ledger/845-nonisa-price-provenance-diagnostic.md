@@ -9,7 +9,7 @@
 ## §1 Task, restated
 
 For GH `#845`, perform two read-only diagnostic tasks without modifying any existing
-`lsms_library/` framework file or country configuration (`0` cache hashes moved):
+`lsms_library/` framework file or country configuration:
 
 1. **Item (b) — Empirical `food_acquired.Price` provenance & agreement audit** across
    every wave and acquisition source `s` of `Panama` (`1997`, `2003`, `2008`),
@@ -18,11 +18,11 @@ For GH `#845`, perform two read-only diagnostic tasks without modifying any exis
    trace the raw source variables and wave-script formulas behind `food_acquired.Price`
    (`elicited` vs `stats-office` vs `library-derived`), measure raw-vs-served
    `Price == Expenditure / Quantity` agreement (`rtol=1e-6`, `1e-4`, `1e-2` and
-   discrepancy quantiles), explain 100% of every residual, and stage ready-to-paste
+   discrepancy quantiles), locate the groups where the two differ, and stage ready-to-paste
    `CONTENTS.org` tables in the evidence directory.
 2. **Item (a) — Read-time `>90%` `unitprice`-vs-`unitvalue` diagnostic prototype &
    exact cache-closure probe**: prototype a warn-once read-time diagnostic in an
-   unimported module (`lsms_library/_nonisa_price_provenance_audit.py`) and prove
+   unimported module (`lsms_library/_nonisa_price_provenance_audit.py`) and probe
    statically and dynamically via `_build_registry._EXCLUDED_CALLABLES`,
    `_build_registry._BUILD_TRANSFORMS`, and `framework_imports_fingerprint` which
    placement moves `0` of `38` configured countries' Country/Wave cache hashes.
@@ -69,10 +69,9 @@ For GH `#845`, perform two read-only diagnostic tasks without modifying any exis
 - Per `STANDING.md §4`: sanctioned IO only (`Country`, `get_dataframe`, `df_from_orgfile`,
   `countries_root`); never `pyreadstat` / `pd.read_stata` / `dvc` CLI; no in-tree
   `.parquet` writes.
-- **Zero cache-hash movement**: this task adds only an unimported diagnostic module,
-  tests, and ledger; `0` of `38` configured countries' `Country._table_cache_hash`
-  (`640` total), `Wave._input_hash` (`2,767` total), `framework_imports_fingerprint`,
-  or `build_transforms_fingerprint` (`59` tables) move.
+- **Cache hashes**: this task adds only a diagnostic module nothing imports, tests
+  and this ledger, so none is expected to move. The tests check the import and
+  closure isolation on one tree. No base-versus-head manifest was compared.
 - **No hardcoded 64-char hex hashes** in tests; verify format and determinism instead.
 - **Synthetic IDs only** (`'syn_hh_*'`, `'syn_ea_*'`) in tests; zero real household IDs
   or local/scratch paths in any tracked file.
@@ -105,16 +104,36 @@ For GH `#845`, perform two read-only diagnostic tasks without modifying any exis
   entry), and decide whether the threshold should evaluate per-source `(t, s)` slices
   in addition to pooled country level (since `Serbia` 2007 sits at `88.51%` pooled at
   `rtol=1e-4` vs `95.06%` `inkind` / `91.19%` `produced` and `90.18%` pooled at `rtol=1e-2`).
-- Should `Panama/2008/_/food_acquired.py`'s 12 `j='Otros'` multi-row groups (`8`
-  differing prices from `_g['Price'].mean()`), `Guatemala/2000/_/food_acquired.py`'s
+- Should `Guatemala/2000/_/food_acquired.py`'s
   `4,445` harmonized-pair differences (`median(p_k)` vs `sum(E)/sum(Q)`), or
   `Serbia/2007/_/food_acquired.py`'s library-derived `Price` column be dropped or
-  left as-is with `CONTENTS.org` provenance documentation?
+  left as-is with `CONTENTS.org` provenance documentation? (Panama 2008 is settled
+  separately by GH `#1700`, which divides after summing.)
 
 ---
 ### Phase 3 — verification (fill at task end)
 
-- `PriceUnitValueRedundancyWarning` / `check_price_unitvalue_redundancy` — OK (anchored on §2, §5): new unimported prototype; reuses `transformations._is_currency_denominated`; never mutates inputs; warn-once keyed by `(country, units)`.
-- `summarize_price_agreement_by_wave_source` / `compare_unitprice_vs_unitvalue` — OK (anchored on §2, §4, §5): reuses `transformations.food_prices_from_acquired` in memory on cached `food_acquired` frames.
-- `decompose_panama_2008_multi_row` / `decompose_guatemala_2000_pairs` / `decompose_serbia_2007_diary` — OK (anchored on §3, §4, §5): pure read-only forensic functions using sanctioned `get_dataframe`/`df_from_orgfile`/`countries_root`; zero build-path imports.
-- `probe_cache_closure_placement` — OK (anchored on §2, §4): directly queries `_build_registry._BUILD_TRANSFORMS`, `_EXCLUDED_CALLABLES`, `_closure_parts`, and `framework_imports_fingerprint` without modifying any framework file (`0/38` configured countries moved).
+- `check_price_unitvalue_redundancy` -- OK after revision 2026-12-31. The rate is over the
+  keys on which `food_prices` serves BOTH modes (`public_price_overlap`), so currency
+  units, unrecorded units and repeated visits count as the two modes count them. It used to
+  be over `food_acquired` rows, where agreeing rows on `u='Unknown'` could trigger it with
+  no served key to compare. Threshold, tolerance and minimum are prototype choices. The
+  message no longer says one variable was derived from the other: a rate cannot show that.
+- `reconcile_groups_with_served` -- new 2026-12-31. Panama 2008, Guatemala 2000 and Serbia
+  2007 reconstructions are matched to the served rows key by key (quantity, expenditure,
+  price, missingness). Before, only counts were compared, which a permutation passes. The
+  "pre-groupby exact rate" compared a ratio with itself and is gone. The match found
+  a fault the counts had hidden: Serbia's reconstruction kept the leading zeros of
+  `popkrug`, so no household's purchases matched its own served rows. Fixed.
+- `decompose_panama_2008_multi_row` -- describes the RAW file: two price recipes differ on
+  8 of 12 multi-row `Otros` groups. Which recipe is served is asked separately, so the check
+  holds before and after GH `#1700` (`456bdb13b`), and fails if the served price is neither.
+- `decompose_serbia_2007_diary` -- counts diary ENTRIES. The melted frame drops the day, so
+  "single-day / multi-day" was more than it knew.
+- `load_country_food_acquired` -- the per-process cache of whole frames is removed: keyed by
+  country alone, it would have served one data root's frame after a change of root.
+- The mocked-source probe clears `_build_registry`'s memo in a `finally` and then re-reads the
+  four keys, because a mutated fingerprint left behind would stamp later builds.
+- Not established: how often Price and Expenditure were computed from one another by the
+  statistics office. Agreement alone cannot say.
+- `probe_cache_closure_placement` — OK (anchored on §2, §4): directly queries `_build_registry._BUILD_TRANSFORMS`, `_EXCLUDED_CALLABLES`, `_closure_parts`, and `framework_imports_fingerprint` without modifying any framework file. It says where an edit WOULD reach today, not what a future implementation costs.
