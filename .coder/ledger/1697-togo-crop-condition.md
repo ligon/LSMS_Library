@@ -110,3 +110,9 @@ household from the weights and 2018 cover using the existing test oracle.
 Use the survey's field and parcel and the crop vocabulary, independently of
 the two outcomes, and reject duplicated or missing keys. The sales-only
 Farm-level check remains separate. No production changes.
+
+The keyed test and both nearby release checks passed for 2021–22. The
+new synthetic control rejects two state-pair transfers, a duplicated key
+and a missing key, while accepting reordered observations. The source
+comparison covers 10,877 harvest plots. A household's crop can occupy
+more than one plot.

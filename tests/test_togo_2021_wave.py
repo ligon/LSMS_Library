@@ -180,7 +180,33 @@ class TestRecoveryRules:
         assert list(implied(q4, q5, q3 - q4 - q5)) == [True, False, False, True]
 
 
+def _same_harvest_answers(left, right):
+    """Compare both answers at each harvest key, independent of row order."""
+    def indexed(frame):
+        keys = ["t", "i", "plot_id", "crop"]
+        fields = ["condition", "condition_native"]
+        return frame[keys + fields].astype("string").set_index(keys)[fields].sort_index()
+
+    a, b = indexed(left), indexed(right)
+    return a.index.is_unique and b.index.is_unique and a.equals(b)
+
+
 class TestDeclared:
+    def test_harvest_comparison_detects_displaced_answer_pairs(self):
+        frame = pd.DataFrame({
+            "t": WAVE, "i": "house", "plot_id": ["1_1", "1_2", "2_1"], "crop": "Test",
+            "condition": ["pod", "bunch", "unknown_condition"],
+            "condition_native": ["Gousse", "Régime", pd.NA],
+        })
+        assert _same_harvest_answers(frame, frame.iloc[::-1])
+        for a, b in [(0, 1), (0, 2)]:
+            moved = frame.copy()
+            moved.loc[[a, b], "plot_id"] = frame.loc[[b, a], "plot_id"].to_numpy()
+            assert not _same_harvest_answers(frame, moved)
+        repeated = pd.concat([frame, frame.iloc[:1]])
+        assert not _same_harvest_answers(repeated, repeated)
+        assert not _same_harvest_answers(frame, frame.iloc[:-1])
+
     def test_crop_state_card_keeps_the_waves_own_eight_answers(self):
         from lsms_library.local_tools import df_from_orgfile
 
@@ -816,20 +842,29 @@ class TestServed:
         labels = get_dataframe(ROOT / "s16c_me_tgo2021.dta", categories_only=True)
         labelled = labels["s16cq16d"] == CONDITION_LABEL
         assert labelled, "harvest condition codebook changed"
-        codes = self._harvest_rows()["s16cq16d"]
+        harvest = self._harvest_rows()
+        codes = harvest["s16cq16d"]
         observed = set(codes.dropna()) == set(CONDITION) - {4}
         assert observed, "harvest condition code coverage changed"
         cp = _served("crop_production")
         plots = cp[cp.index.get_level_values("plot_id") != "Farm-level"]
+
+        from lsms_library.local_tools import df_from_orgfile
+        table = df_from_orgfile(countries_root() / "Togo" / "_" / "categorical_mapping.org",
+                                name="harmonize_food")
+        preferred = dict(zip(table["Original Label"].str.strip(),
+                             table["Preferred Label"].str.strip()))
+        crop = harvest["s16cq04"].map(labels["s16cq04"]).astype("string").str.strip()
         want = pd.DataFrame({
+            "t": WAVE, "i": _ids(harvest),
+            "plot_id": [f"{int(f)}_{int(p)}"
+                        for f, p in zip(harvest["s16cq02"], harvest["s16cq03"])],
+            "crop": crop.map(lambda name: preferred.get(name, name)),
             "condition": codes.map(CONDITION).fillna("unknown_condition"),
             "condition_native": codes.map(CONDITION_LABEL),
-        }, dtype="string")
-        got = plots.reset_index()[want.columns].astype("string")
-        # Compare the joint distribution including NA. Keep survey cells out of failures.
-        matches = got.value_counts(dropna=False).sort_index().equals(
-            want.value_counts(dropna=False).sort_index())
-        assert matches, "harvest states and native answers differ from the source codes"
+        })
+        matches = _same_harvest_answers(plots.reset_index(), want)
+        assert matches, "a harvest key, state or native answer differs from the survey"
 
     @private_held_check
     def test_promoted_states_keep_their_native_answers(self):
