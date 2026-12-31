@@ -30,6 +30,7 @@ from lsms_library import _build_registry
 from lsms_library import _food_expenditure_coverage as FC
 from lsms_library.errors import FoodExpenditureCoverageWarning
 from lsms_library.local_tools import countries_root
+from tests._held_checks import private_held_check
 from tests.released_data import equal_frames, names_no_household
 
 C = ll.Country
@@ -407,6 +408,7 @@ def _assert_held_counts(country, coverage):
 
 @pytest.mark.requires_s3
 @pytest.mark.parametrize("country,waves", HELD_WAVES)
+@private_held_check
 @names_no_household
 def test_held_food_acquired_nonpurchase_rows_all_unvalued(country, waves, capfd):
     try:
@@ -441,6 +443,7 @@ def _check_food_acquired_nonpurchase_rows_all_unvalued(country, waves):
 
 @pytest.mark.requires_s3
 @pytest.mark.parametrize("country,waves", HELD_WAVES)
+@private_held_check
 @names_no_household
 def test_held_country_food_expenditures_parity_and_disclosure(country, waves, capfd):
     try:
@@ -454,6 +457,9 @@ def _check_country_food_expenditures_parity_and_disclosure(country, waves):
     df_default, w_default = _invoke(C(country).food_expenditures, waves=list(waves))
     df_purch, w_purch = _invoke(C(country).food_expenditures, waves=list(waves), basis="purchased")
     df_total, w_total = _invoke(C(country).food_expenditures, waves=list(waves), basis="total")
+
+    for delivered in (df_default, df_total):
+        assert set(delivered.index.get_level_values("t")) == set(waves)
 
     # Default and explicit purchased: silent, no coverage attr, check_exact identical.
     assert not _coverage_warnings(w_default)
@@ -479,6 +485,7 @@ def _check_country_food_expenditures_parity_and_disclosure(country, waves):
 
 
 @pytest.mark.requires_s3
+@private_held_check
 @names_no_household
 def test_held_feature_food_expenditures_discloses_nonisa_ehcvm(capfd):
     try:
@@ -492,6 +499,9 @@ def _check_feature_food_expenditures_discloses_nonisa_ehcvm():
     countries = list(NONISA_EHCVM_EXPECTED)
     fdf_total, w_total = _invoke(F("food_expenditures"), countries, basis="total")
     assert len(_coverage_warnings(w_total)) == 1
+    index = fdf_total.index
+    cells = set(zip(index.get_level_values("country"), index.get_level_values("t")))
+    assert cells == set(NONISA_EHCVM_CELLS)
     assert set(fdf_total.attrs[KEY]) == set(countries)
     for country in countries:
         _assert_held_counts(country, fdf_total.attrs[KEY][country])

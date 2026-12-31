@@ -112,9 +112,10 @@ requests in Benin and Senegal. Exercise those requests explicitly for #2748.
   caches and the legacy fallback remain outside this follow-up.
 - For Benin 2021–22, `Benin/_/recall.yml:36` and
   `.coder/coverage/food_recall.csv:3` locate the Section 7B heading in the
-  vague1 form at PDF page 43. Neither gives a printed page or the specific
-  page for 7B.04–05. The comment cites the heading only. The earlier
-  “p. 37” is unconfirmed for this form.
+  vague 1 form at PDF page 43. Review of the form
+  `ben_ehcvm2_qnr_men_excel_vague1.pdf` located questions 7B.04–05 and
+  7B.08 on PDF pages 37–43 (printed pages 33–39). Printed page 37 is
+  PDF page 41.
 
 ---
 ### Phase 3 — verification
@@ -197,3 +198,10 @@ Per §§2 and 4, compare frames with `tests.released_data.equal_frames`
 and `check_exact=True`. Put the reads and comparisons below
 `names_no_household` to keep failure reports free of survey values.
 Only public country and wave arguments belong in the pytest entry point.
+
+### Held checks after the combined review
+
+An unexpected price result can raise pytest's own failure type. A
+reader can emit Python logs and change its warning filter. Use the
+#2810 guard on the public test entry point and retain the capfd drain.
+For the ten known nonempty cells, also require delivered rows for every country and wave on both API paths.

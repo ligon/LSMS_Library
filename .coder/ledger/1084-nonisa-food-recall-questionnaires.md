@@ -121,3 +121,10 @@ load held frames. Keep all such frames out of pytest arguments and
 check that failed comparisons on invented amounts still fail without
 printing the amount. Qualify the stale 1994a harvest note where the
 recall record changes. The harvest interval remains open.
+
+### Held checks after the combined review
+
+An unexpected price result can raise pytest's own failure type. A
+reader can emit Python logs and change its warning filter. Use the
+#2810 guard on the public test entry point and retain the capfd drain.
+Require actual acquisition, expenditure and quantity rows for the six reviewed waves. The original and daily indices must still match.

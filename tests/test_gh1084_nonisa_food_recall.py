@@ -12,6 +12,7 @@ import lsms_library as ll
 from lsms_library import _build_registry
 from lsms_library.paths import countries_root
 from lsms_library.recall import recall_records, unavailable_reason
+from tests._held_checks import private_held_check
 from tests.released_data import names_no_household
 
 REPO = Path(__file__).resolve().parents[1]
@@ -226,7 +227,7 @@ def test_build_transforms_closures_nonempty():
 
 def _held_frames(country):
     c = ll.Country(country)
-    return {
+    frames = {
         "country": c,
         "acquired": c.food_acquired(),
         "exp": c.food_expenditures(),
@@ -234,6 +235,11 @@ def _held_frames(country):
         "qty": c.food_quantities(units="units"),
         "qty_day": c.food_quantities(units="units", period="day"),
     }
+    expected = set(recall_records(country))
+    for key in ("acquired", "exp", "qty"):
+        # An attr can describe a wave that contributed no actual rows.
+        assert set(frames[key].index.get_level_values("t")) == expected
+    return frames
 
 
 def _check_daily_conversion(daily, original, column):
@@ -248,6 +254,7 @@ def _check_daily_conversion(daily, original, column):
 
 
 @pytest.mark.requires_s3
+@private_held_check
 @names_no_household
 def test_cambodia_delivered_recall_and_period_scaling(capfd):
     try:
@@ -286,6 +293,7 @@ def _check_cambodia():
 
 
 @pytest.mark.requires_s3
+@private_held_check
 @names_no_household
 def test_ethiopiarhs_delivered_recall_and_period_scaling(capfd):
     try:
