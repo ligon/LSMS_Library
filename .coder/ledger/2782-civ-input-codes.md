@@ -100,13 +100,9 @@ A synthetic control with one compromised buyer among three showed why
 the label can neither supply nor receive a price. The purchase recipe
 in `bench/research/crop_expenditures/fit.py` admits complete pairs.
 
-The direct #2395 builder separates affected lines before evaluating prices
-or fitted sizes. Unverified 2021–22 lines in stale or incomplete frames
-also get no verdict. Receipt amounts, purchase units and use units remain
-available. An otherwise complete pair carries a separate status so the
-training recipe omits it. Previously trained size or price fits without
-reports, or with the excluded households among training purchases, are
-refused when they would supply predictions.
+Payment amounts, purchase units and use units stay available on the
+excluded rows. How the exclusion is made is under "Rework after the
+independent review" below.
 
 The private control supplied explicit rules to the 2021–22 Feature return,
 without adding a provider. All 9,096 purchase lines and CFA 600,158,765
@@ -119,11 +115,30 @@ exclusion and accounting. A market or model may impose additional
 requirements on the remaining inputs.
 
 
-### Verification after pricing review
+### Rework after the independent review (2026-12-31)
 
-The country flag can identify a compromised grid even when an applied
-line survives alone. The check must also reach the price fit when a
-caller supplies explicit rules. Challenge external precomputed fits,
-partial requests, missing wave levels, an earlier wave alone and native
-Country tables without a farm index. Preserve the existing payment
-choices and test the complete-grid counts separately from the return.
+The review of `0bbde8561` found five faults. All five were confirmed
+against the code. The tests in `tests/test_gh2782_civ_input_pricing.py`
+were committed first and 33 of 56 failed.
+
+| Finding | Repair in `crop_expenditures.py` |
+|---|---|
+| 1. A fit made with a lost label was accepted when that buyer was not in the rows asked about, or when the step was wrapped | `_refuse_lost_codes`, called in `_Fits.ask`, where the fit answers. Every 2021-22 training household must be in the table being built with a sound label |
+| 2. A 2018-19 fit was refused because a 2021-22 row was present | Only answers for 2021-22, or that share a component with another round (`factor_periods`, `native_periods`), are checked |
+| 3. Dropping `t`, or another country name, lifted the exclusion | `_code_notes`: a True flag holds under any name. Rows without `t`, or of a country other than the one named, are refused |
+| 4. The Country table, which has no `plot_id`, lost its uses | `_flat` reads a table with no `plot_id` as farm level. Burkina Faso, Mali and Niger all have the level |
+| 5. The count of rows lost in the collapse was misdescribed | Corrected in CONTENTS.org and above |
+
+One behaviour is new and was not in the review: quantities under a lost
+label are left out of the reference cells of the implausible-quantity screens
+inside `crop_expenditures`. Site Q's own warning on `plot_inputs` still
+reads every row.
+
+Routes that never meet these labels: `crop_valuation.py`,
+`harvest_kg_factors(price_implied=True)` and `Metrology` food and sale fits
+read no `plot_inputs`. `seed_kg` and `nitrogen_kg` add up quantities by
+the served label and price nothing, so they still count these rows.
+
+Limits: a function the caller writes in place of a step is not inspected.
+A fit whose reports leave out part of its evidence is believed, as under
+`holdout=`.

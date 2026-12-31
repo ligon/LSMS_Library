@@ -326,6 +326,10 @@ bought = lines[lines.pair == 'complete']
 price = bought.Expenditure / bought.Quantity_purchased
 ```
 
+A purchase whose input label the survey file has lost (`Input_code_compromised` in
+`plot_inputs`, so far only Côte d'Ivoire 2021-22, which has no rules here yet) is
+kept with `pair` `input_code_compromised`. It prices nothing and gets no price.
+
 Niger 2011-12 has 3,370 purchase lines. The questionnaire lacks a
 purchase unit, so none yields a price. Treating 14 reports of 99 units
 used as unknown lowers the estimated value of use by 153,600 CFA. Payments
