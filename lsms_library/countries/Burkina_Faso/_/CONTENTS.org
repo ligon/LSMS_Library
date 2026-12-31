@@ -6648,7 +6648,7 @@ beside their peers.  [2026-12-20, issue 2150: this read "24.9999995 or 49.999999
 
 ** Correction & measurement (2026-12-29, GH #2132)
 
-*Correction to lines 6519--6522 above.*  The 2026-12-17 entry states that
+*Correction to the 2026-12-17 entry above.*  It states that
 "This country's =u= table, like Mali's, serves both heaps as =Tas= (and both
 'au Kg' as =Kg=), so in =food_acquired= a bone-in heap (753 consumption lines
 in 2018-19, 1,249 in 2021-22) and a boneless one (77, 43) share =(j, u)=".
@@ -6667,21 +6667,25 @@ Tas=, 2018-19 serves code 104 *un-folded* as =Avec os en tas (Petit/Moyen/Grand)
 Code 104 therefore splits across waves (=Avec os en tas (<Size>)= in 2018-19
 vs =Tas (<Size>)= in 2021-22).
 
-*Cut-switch physical checks & empirical price/weight gap.*  After the two
-#2054 panel bill exclusions, Burkina Faso has 0 opposing bone-in/boneless
-switches in 2018-19 and 2 in 2021-22 (both cross-section, 0 both-heaps, 0
-passing the #1452 both-heaps physical check, 0 valued by #876).  Within-household
-=(t, i, j, u, s)= collisions from unit folding are 0 in both waves.  On paid
-meat last purchases, boneless beef by the kg (140) commands +500 FCFA/kg over
-bone-in (103) unconditionally in both waves (1,500 vs 2,000 in 2018-19; 2,000
-vs 2,500 in 2021-22; same-stratum paired 2021-22 median +250 FCFA/kg, 1.111x
-over 17 cells).  On heaps (141 vs 104), vendors hold the nominal heap price
-fixed at 500 FCFA (same-stratum paired ratio 1.000x) while NSU boneless heaps
-weigh 10--23% less (beef Petit 237.0 vs 277.5 g, Moyen 270.0 vs 351.0 g,
-Grand 484.25 vs 537.75 g), producing a same-stratum paired boneless FCFA/kg
-premium of +368 FCFA/kg (1.235x, 28 cells) in 2018-19 and +855 FCFA/kg
-(1.300x, 25 cells) in 2021-22.  Audited read-only by
-=lsms_library/_ehcvm_meat_unit_cut_audit.py= and pinned by
+*Cut switches and prices* (prices reworded 2026-12-31).  After the two #2054 panel bill
+exclusions, Burkina Faso has 0 opposing bone-in/boneless switches in 2018-19 and 2
+in 2021-22 (both cross-section, neither between two heaps, neither valued by #876).
+
+On paid last purchases, boneless against bone-in, as the median ratio over cells of
+product x Region x Rural (and size, for heaps) that hold both:
+
+| wave    | per kg, bought by the kg | FCFA per heap    | FCFA per weighed kg of heap |
+|---------+--------------------------+------------------+-----------------------------|
+| 2018-19 | 1.000 (7 cells)          | 1.000 (28 cells) | 1.235 (28 cells)            |
+| 2021-22 | 1.111 (17 cells)         | 1.000 (25 cells) | 1.300 (25 cells)            |
+
+The heap difference per kilogram comes from the unit weights: boneless beef heaps
+weigh 237.0, 270.0 and 484.25 g (Petit, Moyen, Grand) against 277.5, 351.0 and
+537.75 g.  Pooled over strata, boneless beef by the kilogram has the higher median
+in both waves (2,000 against 1,500 FCFA; 2,500 against 2,000), and in 2018-19 that
+gap is not there within cells.  Cells count alike whatever their size, and none
+follows one vendor's price for both cuts.  Audit:
+=lsms_library/_ehcvm_meat_unit_cut_audit.py=, tests
 =tests/test_gh2132_ehcvm_meat_unit_cuts.py=; no served value changed.
 
 * 2026-12-21 -- The refused =Y09C= factors are shown per row (GH #2138)

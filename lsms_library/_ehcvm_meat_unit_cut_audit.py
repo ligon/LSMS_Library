@@ -1,14 +1,17 @@
-"""Read-only audit of EHCVM bone-in (103/104) vs boneless (140/141) meat units (GH #2132).
+"""Read-only audit of EHCVM bone-in (103/104) and boneless (140/141) meat units (GH #2132).
 
-Diagnostic and verification helpers anchored on
+:func:`run_meat_cut_audit` covers Burkina Faso, Mali and Niger in 2018-19 and 2021-22.
+It counts Section 7B lines whose consumption and last purchase name opposite cuts, says
+which of the heap pairs have usable unit weights, and compares prices.  Weights and their
+flags are read through one product walk, the build's (:func:`lsms_library.ehcvm._nsu_walk`).
+
+Prices are medians over product x (Region | Rural) cells (and size, for heaps), each cell
+weighted alike.  They compare groups of purchases, not one vendor's two cuts.
+
+:func:`assess_tas_fold_pooling` is separate and the runner does not call it.
+
+No builder imports this module.  See
 ``.coder/ledger/2132-ehcvm-meat-bonein-boneless-units.md``.
-
-Deliberately NOT imported by ``lsms_library/__init__.py``, ``country.py``,
-``ehcvm.py``, ``transformations.py``, ``build_transforms.py``, or any country
-build module: zero ``Country._table_cache_hash`` and zero ``Wave._input_hash``
-values move, and no served table is modified.  All survey reads go through
-sanctioned library loaders (``local_tools.get_dataframe``,
-``local_tools.get_categorical_mapping``, ``food_audit``, ``ehcvm``, ``Country``).
 """
 from __future__ import annotations
 
@@ -50,7 +53,7 @@ MEAT_UNIT_PROBE_SPECS = (
 
 @dataclass(frozen=True)
 class CutSwitchAudit:
-    """Section 7B bone-in vs boneless switch screen and aggregate counts."""
+    """Section 7B bone-in vs boneless switch screen and its counts."""
 
     rows: pd.DataFrame
     summary: dict[str, int]
@@ -77,11 +80,14 @@ class TasFoldPooling:
 
 
 def classify_meat_unit_cut(code) -> str | None:
-    """Return ``'bone_in'`` for 103/104, ``'boneless'`` for 140/141, else ``None``."""
+    """Return ``'bone_in'`` for 103/104, ``'boneless'`` for 140/141, else ``None``.
+
+    A fraction or an infinity is no unit code: 103.5 is ``None``, not bone-in.
+    """
     if code is None or pd.isna(code):
         return None
     try:
-        c = int(float(code))
+        c = float(code)
     except (TypeError, ValueError):
         return None
     if c in BONE_IN_UNIT_CODES:
@@ -92,15 +98,116 @@ def classify_meat_unit_cut(code) -> str | None:
 
 
 def _exclusion_mask_for(country: str, wave: str, rows: pd.DataFrame) -> pd.Series:
-    """Apply registered GH #1707 (Mali 2018-19) and GH #2054 (Burkina 2021-22) exclusions."""
+    """Rows the build leaves out: GH #1707 (Mali 2018-19) and GH #2054 (Burkina 2021-22).
+
+    A shortcut for the two rules, without the checks ``Mali/2018-19/_/mapping.py`` makes
+    before it drops its block.  The column each rule reads must be there: without it the
+    wave would look as if nothing were excluded.
+    """
     mask = pd.Series(False, index=rows.index)
-    if (country, wave) == ("Mali", "2018-19") and "vague" in rows.columns:
+    if (country, wave) == ("Mali", "2018-19"):
         mask = rows["vague"].isna()
     elif (country, wave) == ("Burkina_Faso", "2021-22"):
-        comp = rows["component"] if "component" in rows.columns else pd.Series("", index=rows.index)
         bill = pd.to_numeric(rows["s07bq08"], errors="coerce")
-        mask = comp.eq("Panel") & bill.eq(9999)
+        mask = rows["component"].eq("Panel") & bill.eq(9999)
     return mask
+
+
+def _codes(values: pd.Series) -> np.ndarray:
+    """Integer codes; a blank or a fraction becomes -1, which no table holds."""
+    v = pd.to_numeric(values, errors="coerce").astype(float)
+    return v.where(v % 1 == 0, -1).astype("int64").to_numpy()
+
+
+def _heap_cell_check(
+    product: int,
+    unit: int,
+    size: int,
+    weight: float,
+    spread: dict[tuple[int, int, int], tuple[object, object]],
+    product_walk: dict[int, list[int]],
+) -> bool | None:
+    """Whether a unit-weight cell is usable: ``True``, ``False``, or ``None`` for unknown.
+
+    ``False``: a contributing table cell mixes scales (``several_scales``) or its graded
+    sizes are out of order (``size_order == 'inverted'``).  ``None``: no positive weight,
+    a product the walk does not reach, a contributing table product with no such cell, or
+    sizes that could not be compared.
+    """
+    if not (np.isfinite(weight) and weight > 0):
+        return None
+    flags = [spread[key] for tc in product_walk.get(product, []) if (key := (tc, unit, size)) in spread]
+    if not flags:
+        return None
+    if any((pd.notna(several) and several) or (pd.notna(order) and order == "inverted")
+           for several, order in flags):
+        return False
+    if any(pd.isna(several) or pd.isna(order) for several, order in flags):
+        return None
+    return True
+
+
+def annotate_cut_switches(
+    screened: pd.DataFrame,
+    *,
+    nsu_weights: pd.Series | None = None,
+    nsu_spread: pd.DataFrame | None = None,
+    product_walk: dict[int, list[int]] | None = None,
+) -> pd.DataFrame:
+    """Add ``cut_direction``, ``pair_kind`` and ``physical_check_passed`` to a screened frame.
+
+    ``product_walk`` is ``{product code in the wave: [product codes in the weight table]}``
+    and must be the walk that keyed ``nsu_weights``.  Codes are never matched by number: a
+    product the walk leaves out is unknown.  ``physical_check_passed`` is NA off the heap
+    pairs and wherever :func:`_heap_cell_check` cannot tell; without ``nsu_spread`` or a
+    walk that is every row.
+    """
+    out = screened.copy()
+    p = _codes(out["s07bq01"])
+    ua, za = _codes(out["s07bq03b"]), _codes(out["s07bq03c"])
+    ub, zb = _codes(out["s07bq07b"]), _codes(out["s07bq07c"])
+    is_sw = out["cut_switch"].fillna(False).to_numpy(dtype=bool)
+    out["cut_direction"] = pd.array(
+        np.select(
+            [is_sw & np.isin(ua, BONE_IN_UNIT_CODES), is_sw & np.isin(ub, BONE_IN_UNIT_CODES)],
+            ["bone_in_to_boneless", "boneless_to_bone_in"],
+            default=None,
+        ),
+        dtype="string",
+    )
+    out["pair_kind"] = pd.array(
+        np.select(
+            [
+                is_sw & np.isin(ua, MEAT_HEAP_UNIT_CODES) & np.isin(ub, MEAT_HEAP_UNIT_CODES),
+                is_sw & np.isin(ua, MEAT_KG_UNIT_CODES) & np.isin(ub, MEAT_KG_UNIT_CODES),
+                is_sw,
+            ],
+            ["both_heaps", "both_kg", "heap_vs_kg"],
+            default=None,
+        ),
+        dtype="string",
+    )
+    passed = pd.Series(pd.NA, index=out.index, dtype="boolean")
+    if nsu_weights is not None:
+        w_cons = nsu_weights.reindex(pd.MultiIndex.from_arrays([p, ua, za])).to_numpy(dtype=float)
+        w_last = nsu_weights.reindex(pd.MultiIndex.from_arrays([p, ub, zb])).to_numpy(dtype=float)
+        out["nsu_kg_cons"] = w_cons
+        out["nsu_kg_last"] = w_last
+        spread = {} if nsu_spread is None else {
+            key: flags for key, flags in zip(
+                nsu_spread.index, zip(nsu_spread["several_scales"], nsu_spread["size_order"]))
+        }
+        for k in np.flatnonzero(out["both_heaps"].fillna(False).to_numpy(dtype=bool)):
+            sides = [
+                _heap_cell_check(int(p[k]), int(ua[k]), int(za[k]), w_cons[k], spread, product_walk or {}),
+                _heap_cell_check(int(p[k]), int(ub[k]), int(zb[k]), w_last[k], spread, product_walk or {}),
+            ]
+            if False in sides:
+                passed.iloc[k] = False
+            elif None not in sides:
+                passed.iloc[k] = True
+    out["physical_check_passed"] = passed
+    return out
 
 
 def detect_cut_switches(
@@ -110,101 +217,35 @@ def detect_cut_switches(
     exclude_mask: pd.Series | np.ndarray | None = None,
     nsu_weights: pd.Series | None = None,
     nsu_spread: pd.DataFrame | None = None,
-    product_crosswalk: dict[int, list[int]] | None = None,
+    product_walk: dict[int, list[int]] | None = None,
 ) -> CutSwitchAudit:
     """Screen Section 7B rows for opposing bone-in (103/104) vs boneless (140/141) switches.
 
     Reuses :func:`lsms_library.food_audit.screen_last_purchases` (no reinvention of
     ``#876`` eligibility, ``purchased_remainder``, ``cut_switch``, or ``both_heaps``),
     optionally filters excluded records (``#1707`` / ``#2054``), and attaches
-    ``cut_direction``, ``pair_kind``, and ``physical_check_passed`` (when ``nsu_weights``
-    and ``nsu_spread`` are provided).
+    ``cut_direction``, ``pair_kind`` and ``physical_check_passed``
+    (:func:`annotate_cut_switches`, which the held audit uses too).
     """
     screened = food_audit.screen_last_purchases(frame, labels).rows
     if exclude_mask is not None:
         excl = pd.Series(exclude_mask, index=frame.index).fillna(False).to_numpy(dtype=bool)
-        screened = screened.loc[~excl].copy()
-    else:
-        screened = screened.copy()
-
-    a = pd.to_numeric(screened["s07bq03b"], errors="coerce").to_numpy(dtype=float)
-    b = pd.to_numeric(screened["s07bq07b"], errors="coerce").to_numpy(dtype=float)
-    is_sw = screened["cut_switch"].fillna(False).to_numpy(dtype=bool)
-    a_bone = np.isin(a, BONE_IN_UNIT_CODES)
-    b_bone = np.isin(b, BONE_IN_UNIT_CODES)
-    a_heap = np.isin(a, MEAT_HEAP_UNIT_CODES)
-    b_heap = np.isin(b, MEAT_HEAP_UNIT_CODES)
-    a_kg = np.isin(a, MEAT_KG_UNIT_CODES)
-    b_kg = np.isin(b, MEAT_KG_UNIT_CODES)
-
-    direction = np.select(
-        [is_sw & a_bone, is_sw & b_bone],
-        ["bone_in_to_boneless", "boneless_to_bone_in"],
-        default=None,
+        screened = screened.loc[~excl]
+    screened = annotate_cut_switches(
+        screened, nsu_weights=nsu_weights, nsu_spread=nsu_spread, product_walk=product_walk
     )
-    pair_kind = np.select(
-        [is_sw & a_heap & b_heap, is_sw & a_kg & b_kg, is_sw],
-        ["both_heaps", "both_kg", "heap_vs_kg"],
-        default=None,
-    )
-    screened["cut_direction"] = pd.array(direction, dtype="string")
-    screened["pair_kind"] = pd.array(pair_kind, dtype="string")
-
-    # Optional #1452 physical-check gating on both sides' NSU cells.
-    if nsu_weights is not None:
-        p = pd.to_numeric(screened["s07bq01"], errors="coerce").fillna(-1).astype("int64").to_numpy()
-        ua = pd.to_numeric(screened["s07bq03b"], errors="coerce").fillna(-1).astype("int64").to_numpy()
-        za = pd.to_numeric(screened["s07bq03c"], errors="coerce").fillna(-1).astype("int64").to_numpy()
-        ub = pd.to_numeric(screened["s07bq07b"], errors="coerce").fillna(-1).astype("int64").to_numpy()
-        zb = pd.to_numeric(screened["s07bq07c"], errors="coerce").fillna(-1).astype("int64").to_numpy()
-        w_cons = nsu_weights.reindex(pd.MultiIndex.from_arrays([p, ua, za])).to_numpy(dtype=float)
-        w_last = nsu_weights.reindex(pd.MultiIndex.from_arrays([p, ub, zb])).to_numpy(dtype=float)
-        screened["nsu_kg_cons"] = w_cons
-        screened["nsu_kg_last"] = w_last
-
-        def _cell_physical_ok(prod_codes, unit_codes, size_codes, weights_arr):
-            ok = np.isfinite(weights_arr) & (weights_arr > 0)
-            if nsu_spread is None:
-                return ok
-            bad_cells = set(nsu_spread.index[nsu_spread["several_scales"].fillna(False)])
-            inv_pu = set(
-                nsu_spread.index[nsu_spread["size_order"].eq("inverted").fillna(False)]
-                .droplevel("size")
-            )
-            out = np.zeros(len(prod_codes), dtype=bool)
-            for idx, (pc, uc, sc, fin) in enumerate(zip(prod_codes, unit_codes, size_codes, ok)):
-                if not fin:
-                    continue
-                t_codes = product_crosswalk.get(int(pc), [int(pc)]) if product_crosswalk else [int(pc)]
-                if not t_codes:
-                    continue
-                cell_ok = True
-                for tc in t_codes:
-                    if (tc, int(uc), int(sc)) in bad_cells or (tc, int(uc)) in inv_pu:
-                        cell_ok = False
-                        break
-                out[idx] = cell_ok
-            return out
-
-        cons_ok = _cell_physical_ok(p, ua, za, w_cons)
-        last_ok = _cell_physical_ok(p, ub, zb, w_last)
-        both_heaps_arr = screened["both_heaps"].fillna(False).to_numpy(dtype=bool)
-        phys_ok = both_heaps_arr & cons_ok & last_ok
-        screened["physical_check_passed"] = pd.arrays.BooleanArray(phys_ok, ~both_heaps_arr)
-    else:
-        screened["physical_check_passed"] = pd.Series(pd.NA, index=screened.index, dtype="boolean")
-
     return CutSwitchAudit(rows=screened, summary=summarize_cut_switches(screened))
 
 
 def summarize_cut_switches(screened: pd.DataFrame) -> dict[str, int]:
-    """Aggregate cut-switch counts without exposing household identifiers."""
+    """Count cut switches with a positive purchased remainder, by kind and check result."""
     sw = screened["cut_switch"].fillna(False).to_numpy(dtype=bool)
     rem = pd.to_numeric(screened["purchased_remainder"], errors="coerce").fillna(0).to_numpy(dtype=float) > 0
     hit = sw & rem
     heaps = hit & screened["both_heaps"].fillna(False).to_numpy(dtype=bool)
     pk = screened["pair_kind"].astype("string")
     phys = heaps & screened["physical_check_passed"].fillna(False).to_numpy(dtype=bool)
+    unknown = heaps & screened["physical_check_passed"].isna().to_numpy(dtype=bool)
     valued = hit & screened["valued_876"].fillna(False).to_numpy(dtype=bool)
     return {
         "paid_cut_switches": int(sw.sum()),
@@ -213,12 +254,18 @@ def summarize_cut_switches(screened: pd.DataFrame) -> dict[str, int]:
         "both_kg": int((hit & pk.eq("both_kg").fillna(False).to_numpy()).sum()),
         "heap_vs_kg": int((hit & pk.eq("heap_vs_kg").fillna(False).to_numpy()).sum()),
         "both_heaps_physical_ok": int(phys.sum()),
+        "both_heaps_physical_unknown": int(unknown.sum()),
         "valued_876": int(valued.sum()),
     }
 
 
 def audit_unit_label_folding(country: str) -> pd.DataFrame:
-    """Inspect how ``country``'s read-time ``u`` table maps EHCVM meat-cut labels."""
+    """Inspect how ``country``'s read-time ``u`` table maps the probe labels.
+
+    A label the table does not list passes through, so ``preserves_cut`` says the table
+    does not fold that spelling.  It does not say that the country's files use it.
+    Guinea-Bissau's files are in Portuguese, so these French labels say nothing about it.
+    """
     raw_labels = [spec[1] for spec in MEAT_UNIT_PROBE_SPECS]
     served = list(ehcvm.served_unit_labels(country, raw_labels))
     rows = []
@@ -241,7 +288,7 @@ def audit_unit_label_folding(country: str) -> pd.DataFrame:
 
 
 def audit_all_ehcvm_u_tables() -> pd.DataFrame:
-    """Summarize meat-cut ``u``-table folding across all eight EHCVM countries."""
+    """Which probe labels each EHCVM country's ``u`` table folds (:func:`audit_unit_label_folding`)."""
     rows = []
     for country in ehcvm.EHCVM_COUNTRIES:
         tbl = audit_unit_label_folding(country)
@@ -255,8 +302,10 @@ def audit_all_ehcvm_u_tables() -> pd.DataFrame:
             heap_policy = "folds_both_heaps_to_Tas"
         elif folds_104_au != folds_104_en and folds_141:
             heap_policy = "asymmetric_au_vs_en_tas_fold"
-        else:
+        elif by_raw["Sans os au tas"] not in (by_raw["Avec os au tas"], by_raw["Avec os en tas"]):
             heap_policy = "preserves_distinct_cuts"
+        else:
+            heap_policy = "other"
         rows.append({
             "country": country,
             "served_103": by_raw["Avec os au Kg"],
@@ -282,7 +331,11 @@ def measure_cut_price_and_weight_gap(
     unit_value_col: str = "unit_value",
     nsu_kg_col: str = "nsu_kg",
 ) -> CutPriceGap:
-    """Measure unpaired and same-stratum paired bone-in vs boneless price & weight gaps.
+    """Compare bone-in and boneless prices, pooled and within product x stratum cells.
+
+    The ``paired_*`` figures are medians over cells holding both cuts, each cell weighted
+    alike.  Rows with no stratum enter the pooled tables only.  A purchase in a kilogram
+    unit is priced per nominal kilogram.
 
     Accepts a DataFrame of paid last-purchase rows on meat products carrying
     numeric unit codes (``100, 103, 104, 140, 141``), size codes, stratum labels,
@@ -378,9 +431,11 @@ def assess_tas_fold_pooling(
     geo: pd.DataFrame | None = None,
     threshold: int = 10,
 ) -> TasFoldPooling:
-    """Assess downstream pooling on ``food_prices``, ``food_kg_factors``, and median valuation.
+    """Tabulate prices, kg factors and median valuations by served ``(t, j, u)``.
 
-    Works on either synthetic ``food_acquired`` frames or served ``Country`` frames.
+    On a synthetic frame, built with and without the fold, this shows how pooling can move
+    a median.  A served frame no longer holds the cut once ``u`` is folded, so there the
+    tables show what is pooled, not which cut priced which row.
     """
     fp_u = tr.food_prices_from_acquired(food_acquired, units="unitvalue")
     if len(fp_u):
@@ -440,31 +495,29 @@ def assess_tas_fold_pooling(
     )
 
 
-def _wave_product_crosswalk(country: str, wave: str) -> dict[int, list[int]] | None:
-    """Return ``{wave_product_code: [table_product_codes]}`` for 2018-19 NSU lookup."""
-    if wave == ehcvm.NSU_TABLE_WAVE:
-        return None
-    from .country import Country, _categorical_key_column
+def _product_walk(country: str, wave: str) -> dict[int, list[int]]:
+    """``{product code in the wave: [codes in the weight table]}``, as ``ehcvm._nsu_read`` walks.
 
+    A product the weight table does not weigh is not in it.
+    """
     spec = ehcvm.NSU_TABLES[country]
-    root = countries_root() / country
-    w_src = root / wave / "Data" / spec["sources"][wave]
-    t_src = root / ehcvm.NSU_TABLE_WAVE / "Data" / spec["sources"][ehcvm.NSU_TABLE_WAVE]
-    w_labs = local_tools.get_categorical_mapping(str(w_src)).get("s07bq01", {})
-    t_labs = local_tools.get_categorical_mapping(str(t_src)).get("s07bq01", {})
-    t_map = {int(k): [v] for k, v in t_labs.items()}
-    hf = Country(country).categorical_mapping.get("harmonize_food")
-    harm = None
-    if hf is not None and "Preferred Label" in hf.columns:
-        kcol = _categorical_key_column(hf)
-        if kcol is not None:
-            harm = {
-                ehcvm._label_key(k): v
-                for k, v in zip(hf[kcol], hf["Preferred Label"])
-                if isinstance(k, str) and isinstance(v, str) and ehcvm._label_key(k)
-            }
-    xwalk = ehcvm.nsu_product_crosswalk(w_labs, t_map, harm)
-    return {int(w_code): sorted(g["table_code"].astype(int).tolist()) for w_code, g in xwalk.groupby("wave_code")}
+    path = countries_root() / country / ehcvm.NSU_TABLE_WAVE / "Data" / spec["table"]
+    tab = local_tools.get_dataframe(path, convert_categoricals=False)
+    if wave == ehcvm.NSU_TABLE_WAVE:
+        return {int(c): [int(c)] for c in tab[spec["product"]].dropna().unique()}
+    walk = ehcvm._nsu_walk(country, wave, tab)
+    return {int(c): sorted(int(x) for x in g["table_code"]) for c, g in walk.groupby("wave_code")}
+
+
+def _product_labels(country: str, wave: str, products: set[int]) -> dict[int, str]:
+    """``products``' labels, which every Section 7B file of the wave must agree on."""
+    labels: dict[int, str] = {}
+    for _, path in food_audit._section_7b_files(country, wave):
+        named = local_tools.get_categorical_mapping(str(path)).get("s07bq01", {})
+        for code, name in named.items():
+            if int(code) in products and labels.setdefault(int(code), str(name).strip()) != str(name).strip():
+                raise ValueError(f"{country} {wave}: product {code} is labelled two ways")
+    return labels
 
 
 def audit_country_wave(country: str, wave: str) -> dict[str, object]:
@@ -475,67 +528,18 @@ def audit_country_wave(country: str, wave: str) -> dict[str, object]:
     raw_rows = scr.rows
     excl = _exclusion_mask_for(country, wave, raw_rows)
     _, nsu_weights, _, _ = ehcvm._nsu_read(country, wave)
-    nsu_spread = food_audit.ehcvm_unit_weight_spread(country)
-    xwalk = _wave_product_crosswalk(country, wave)
-
-    # Re-screen via detect_cut_switches? last_purchase_screen already ran screen_last_purchases
-    # per component file with wave formatters; attach direction, pair_kind, and #1452 checks
-    # directly onto the screened rows so multi-component waves (Burkina 2021-22) preserve component!
-    kept = raw_rows.loc[~excl].copy()
-    a = pd.to_numeric(kept["s07bq03b"], errors="coerce").to_numpy(dtype=float)
-    b = pd.to_numeric(kept["s07bq07b"], errors="coerce").to_numpy(dtype=float)
-    is_sw = kept["cut_switch"].fillna(False).to_numpy(dtype=bool)
-    a_bone = np.isin(a, BONE_IN_UNIT_CODES)
-    b_bone = np.isin(b, BONE_IN_UNIT_CODES)
-    a_heap = np.isin(a, MEAT_HEAP_UNIT_CODES)
-    b_heap = np.isin(b, MEAT_HEAP_UNIT_CODES)
-    a_kg = np.isin(a, MEAT_KG_UNIT_CODES)
-    b_kg = np.isin(b, MEAT_KG_UNIT_CODES)
-    kept["cut_direction"] = pd.array(
-        np.select([is_sw & a_bone, is_sw & b_bone], ["bone_in_to_boneless", "boneless_to_bone_in"], default=None),
-        dtype="string",
+    # last_purchase_screen has screened each source file with that wave's own labels, so
+    # its rows are annotated here, not screened a second time.
+    kept = annotate_cut_switches(
+        raw_rows.loc[~excl],
+        nsu_weights=nsu_weights,
+        nsu_spread=food_audit.ehcvm_unit_weight_spread(country),
+        product_walk=_product_walk(country, wave),
     )
-    kept["pair_kind"] = pd.array(
-        np.select([is_sw & a_heap & b_heap, is_sw & a_kg & b_kg, is_sw], ["both_heaps", "both_kg", "heap_vs_kg"], default=None),
-        dtype="string",
-    )
-    p = pd.to_numeric(kept["s07bq01"], errors="coerce").fillna(-1).astype("int64").to_numpy()
-    ua = pd.to_numeric(kept["s07bq03b"], errors="coerce").fillna(-1).astype("int64").to_numpy()
-    za = pd.to_numeric(kept["s07bq03c"], errors="coerce").fillna(-1).astype("int64").to_numpy()
-    ub = pd.to_numeric(kept["s07bq07b"], errors="coerce").fillna(-1).astype("int64").to_numpy()
-    zb = pd.to_numeric(kept["s07bq07c"], errors="coerce").fillna(-1).astype("int64").to_numpy()
-    w_cons = nsu_weights.reindex(pd.MultiIndex.from_arrays([p, ua, za])).to_numpy(dtype=float)
-    w_last = nsu_weights.reindex(pd.MultiIndex.from_arrays([p, ub, zb])).to_numpy(dtype=float)
-    kept["nsu_kg_cons"] = w_cons
-    kept["nsu_kg_last"] = w_last
-
-    bad_cells = set(nsu_spread.index[nsu_spread["several_scales"].fillna(False)])
-    inv_pu = set(
-        nsu_spread.index[nsu_spread["size_order"].eq("inverted").fillna(False)]
-        .droplevel("size")
-    )
-    both_heaps_arr = kept["both_heaps"].fillna(False).to_numpy(dtype=bool)
-    phys_ok = np.zeros(len(kept), dtype=bool)
-    for idx in np.flatnonzero(both_heaps_arr):
-        if not (np.isfinite(w_cons[idx]) and w_cons[idx] > 0 and np.isfinite(w_last[idx]) and w_last[idx] > 0):
-            continue
-        t_codes = xwalk.get(int(p[idx]), [int(p[idx])]) if xwalk is not None else [int(p[idx])]
-        if not t_codes:
-            continue
-        ok = True
-        for tc in t_codes:
-            if ((tc, int(ua[idx]), int(za[idx])) in bad_cells
-                    or (tc, int(ub[idx]), int(zb[idx])) in bad_cells
-                    or (tc, int(ua[idx])) in inv_pu
-                    or (tc, int(ub[idx])) in inv_pu):
-                ok = False
-                break
-        phys_ok[idx] = ok
-    kept["physical_check_passed"] = pd.arrays.BooleanArray(phys_ok, ~both_heaps_arr)
 
     summary = {"country": country, "wave": wave, "excluded_rows": int(excl.sum()), **summarize_cut_switches(kept)}
 
-    # Empirical bone-in vs boneless price & weight gap on paid meat purchases
+    # Prices on paid last purchases of products sold in any of the four meat units
     cf = Country(country).cluster_features(waves=[wave]).xs(wave, level="t")
     grappe_stratum = (cf["Region"].astype(str) + " | " + cf["Rural"].astype(str)).to_dict()
     meat_prods = set(
@@ -545,10 +549,9 @@ def audit_country_wave(country: str, wave: str) -> dict[str, object]:
         ].dropna().astype(int)
     )
     paid_meat = kept[kept["paid"] & kept["s07bq01"].isin(meat_prods) & kept["s07bq07b"].isin([100, *MEAT_UNIT_CODES])].copy()
-    src_path = food_audit._section_7b_files(country, wave)[0][1]
-    p_labs = local_tools.get_categorical_mapping(str(src_path)).get("s07bq01", {})
-    paid_meat["product"] = paid_meat["s07bq01"].astype(int).map(lambda x: str(p_labs.get(x, x)).strip())
-    paid_meat["stratum"] = paid_meat["grappe"].map(lambda g: grappe_stratum.get(str(int(g)) if pd.notna(g) else "", "NA"))
+    p_labs = _product_labels(country, wave, meat_prods)
+    paid_meat["product"] = paid_meat["s07bq01"].astype(int).map(lambda x: p_labs.get(x, str(x)))
+    paid_meat["stratum"] = paid_meat["grappe"].map(lambda g: grappe_stratum.get(str(int(g)) if pd.notna(g) else "", pd.NA))
     pm_codes = [
         paid_meat["s07bq01"].astype(int).to_numpy(),
         paid_meat["s07bq07b"].astype(int).to_numpy(),
@@ -564,6 +567,8 @@ def audit_country_wave(country: str, wave: str) -> dict[str, object]:
         unit_value_col="unit_value",
         nsu_kg_col="nsu_kg",
     )
+    summary["paid_meat_rows"] = len(paid_meat)
+    summary["paid_meat_rows_no_stratum"] = int(paid_meat["stratum"].isna().sum())
     return {
         "country": country,
         "wave": wave,
