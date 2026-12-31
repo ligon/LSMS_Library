@@ -465,3 +465,10 @@ def test_held_wave_script_call_sites_exact_parity(monkeypatch, ghanalss_mod, wav
         old = _legacy_reduce_duplicate_food_rows(subset, keys, quantity=q_col, price=p_col)
         new = real_reduce(subset, keys, quantity=q_col, price=p_col)
         _assert_equivalent(old, new, max_ulp=4)
+
+
+def test_text_in_an_additive_column_raises_rather_than_vanishing(ghanalss_mod):
+    df = pd.DataFrame({'i': ['a', 'a'], 'Quantity': pd.Series([1, 'two'], dtype=object),
+                       'Price': [1.0, 1.0]})
+    with pytest.raises(ValueError):
+        ghanalss_mod.reduce_duplicate_food_rows(df, ['i'])

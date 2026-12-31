@@ -970,9 +970,10 @@ def reduce_duplicate_food_rows(df, keys, quantity='Quantity', price='Price'):
     first_cols = [c for c in carried if c not in _ADDITIVE_MEASURES]
     # Coerce object-typed additive columns to numeric so Cython sum(min_count=1)
     # matches legacy Series.sum(min_count=1) float inference for numeric/NA rows.
+    # Text that is not a number raises: a coerced NaN would drop a recorded value.
     for c in sum_cols:
         if d[c].dtype == object:
-            d[c] = pd.to_numeric(d[c], errors='coerce')
+            d[c] = pd.to_numeric(d[c])
     # Vectorized Cython GroupBy reductions (GH #905): min_count=1 keeps an
     # ALL-NA group as NA rather than 0.0 (which would turn "this visit recorded
     # nothing" into a recorded zero and smuggle the row past the caller's
