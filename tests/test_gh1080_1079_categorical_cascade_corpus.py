@@ -16,6 +16,7 @@ import sys
 import warnings
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -23,7 +24,9 @@ import pytest
 import lsms_library as ll
 from lsms_library import _build_registry as br
 from lsms_library import _categorical_cascade_corpus_audit as audit
+from lsms_library import catalog
 from lsms_library import country as cmod
+from lsms_library.paths import countries_root
 from lsms_library import local_tools as lt
 from lsms_library._categorical_cascade_corpus_audit import (
     CategoricalMappingWarning,
@@ -47,7 +50,7 @@ HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 # ---------------------------------------------------------------------------
 
 
-COUNTRIES = PKG_ROOT / "countries"
+COUNTRIES = countries_root().resolve()
 
 
 @pytest.fixture(scope="module")
@@ -173,16 +176,19 @@ def test_part_a_full_corpus_cascade_org_census(catalogue):
 
 def _python_census():
     """Count the packaged calls independently, including in-file wrapper callers."""
-    files = set(PKG_ROOT.rglob("*.py")) - {PKG_ROOT / "_categorical_cascade_corpus_audit.py"}
+    files = set(COUNTRIES.rglob("*.py"))
+    files.update(p for p in PKG_ROOT.rglob("*.py") if p.relative_to(PKG_ROOT).parts[0] != "countries")
+    files.remove(PKG_ROOT / "_categorical_cascade_corpus_audit.py")
+    explicit_global = set()
     targets = {"get_categorical_mapping", "_get_packaged_categorical_mapping", "code_label_map"}
     others = {"df_from_orgfile", "all_dfs_from_orgfile", "load_categorical_level", "df_data_grabber"}
     calls, buckets, counts = Counter(), Counter(), Counter()
     for path in sorted(files):
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-        parts = path.relative_to(PKG_ROOT).parts
         bucket = "framework"
-        if parts[0] == "countries":
-            bucket = "isa8" if parts[1] in ISA_COUNTRIES else "non_isa"
+        if path.is_relative_to(COUNTRIES):
+            rel = path.relative_to(COUNTRIES)
+            bucket = "isa8" if rel.parts[0] in ISA_COUNTRIES else "non_isa"
         constants = {
             name.id: stmt.value.value
             for stmt in tree.body if isinstance(stmt, ast.Assign)
@@ -199,6 +205,27 @@ def _python_census():
             if isinstance(node, ast.Name):
                 return constants.get(node.id)
             return node.value if isinstance(node, ast.Constant) else None
+
+        def caller_literal(call, expression):
+            # A direct caller may pass a local constant or its own declared
+            # default rather than a string literal at the call site.
+            if isinstance(expression, ast.Name):
+                enclosing = [
+                    f for f in ast.walk(tree) if isinstance(f, ast.FunctionDef)
+                    and f.lineno <= call.lineno <= f.end_lineno
+                ]
+                if enclosing:
+                    outer = max(enclosing, key=lambda f: f.lineno)
+                    for stmt in reversed(outer.body):
+                        if isinstance(stmt, ast.Assign) and stmt.lineno < call.lineno:
+                            if any(isinstance(t, ast.Name) and t.id == expression.id for t in stmt.targets):
+                                return literal(stmt.value)
+                    positional = outer.args.posonlyargs + outer.args.args
+                    defaults = [None] * (len(positional) - len(outer.args.defaults)) + outer.args.defaults
+                    for arg, default in zip(positional + outer.args.kwonlyargs, defaults + outer.args.kw_defaults):
+                        if arg.arg == expression.id:
+                            return literal(default)
+            return literal(expression)
 
         def name(call):
             return getattr(call.func, "id", getattr(call.func, "attr", None))
@@ -226,6 +253,9 @@ def _python_census():
                 counts["dta_calls"] += 1
                 continue
             counts["org_calls"] += 1
+            levels = argument(node, 1 if fn == "code_label_map" else 3, "dirs")
+            if bucket != "framework" and isinstance(levels, ast.List) and not levels.elts:
+                explicit_global.add((f"countries/{rel.as_posix()}", node.lineno))
             tbl = argument(node, 0 if fn == "code_label_map" else 1, "tablename")
             if isinstance(literal(tbl), str):
                 counts["static_org_calls"] += 1
@@ -240,50 +270,72 @@ def _python_census():
                 if tbl.id in args and node in ast.walk(wrapper):
                     idx = args.index(tbl.id)
                     counts["wrapper_expanded_requests"] += sum(
-                        isinstance(literal(argument(c, idx, tbl.id)), str)
+                        isinstance(caller_literal(c, argument(c, idx, tbl.id)), str)
                         for c in sites if name(c) == wrapper.name
                     )
-    return len(files), calls, buckets, counts
+    return len(files), calls, buckets, counts, explicit_global
 
 
 def test_part_b_full_corpus_ast_call_sites_and_zero_fallthrough():
     """Cover every current call site and preserve the known replay boundaries."""
     res = audit_cascade_call_sites()
-    files, calls, buckets, counts = _python_census()
+    files, calls, buckets, counts, explicit_global = _python_census()
     assert res["python_files_scanned"] == files
     assert res["total_target_call_sites"] == sum(calls.values())
     assert res["by_func"] == dict(calls)
     assert res["by_bucket_func"] == dict(buckets)
 
-    # Two dynamic key expressions and three dynamic value expressions.
-    # Pin their identities, so a different skipped request cannot take a place.
+    # Check the actual selection at each explicit global-only call.
+    checked = res["checked_requests"]
+    assert len(checked) == counts["country_static_checked"] + counts["wrapper_expanded_requests"]
+    framework = res["framework_org_sites"]
+    assert all(r["bucket"] == "framework" and r["check"] is None for r in framework)
+    assert sum(r["tablename"] is not None for r in framework) == (
+        counts["static_org_calls"] - counts["country_static_checked"]
+    )
+    global_calls = {
+        (r["file"], r["line"]): r for r in checked
+        if "line" in r and r["dirs_source"] == "literal" and r["dirs"] == []
+    }
+    assert global_calls.keys() == explicit_global
+    assert explicit_global
+    for request in global_calls.values():
+        expected = lt.categorical_level_table_file(PKG_ROOT, request["tablename"])
+        assert request["check"]["selected_level"] == expected.relative_to(PKG_ROOT).as_posix()
+
+    # Keep the two unknown keys explicit. The three **columns expansions that
+    # were formerly unreplayed must now each succeed with the caller's values.
     expected_static = {
         ("countries/Malawi/_/malawi.py", "harmonize_food"),
         ("countries/Tanzania/_/tanzania.py", "harmonize_species"),
     }
-    expected_wrapped = {
-        ("countries/Burkina_Faso/2021-22/_/market_prices.py", "table", name)
-        for name in ("market_price_units", "harmonize_food", "market_price_food")
+    bound = [
+        r for r in checked if r["file"] == "countries/Burkina_Faso/2021-22/_/market_prices.py"
+        and r.get("wrapper") == "table"
+    ]
+    assert len(bound) == 3
+    assert {r["tablename"]: r["val_cols"] for r in bound} == {
+        "market_price_units": ["Preferred Label", "Code"],
+        "harmonize_food": ["Preferred Label"],
+        "market_price_food": ["Preferred Label"],
     }
+    for r in bound:
+        assert r["key_cols"] == ["Original Label"]
+        assert r["check"]["replayed_ok"], r
+
     cs = res["cascade_call_sites"]
     counts["country_static_replayed"] = counts["country_static_checked"] - len(expected_static)
-    counts["wrapper_expanded_replayed"] = counts["wrapper_expanded_requests"] - len(expected_wrapped)
-    assert cs == dict(counts)
+    counts["wrapper_expanded_replayed"] = counts["wrapper_expanded_requests"]
+    assert cs == dict(counts), res["unreplayed_requests"]
     skipped = res["unreplayed_requests"]
-    assert len(skipped) == len(expected_static) + len(expected_wrapped)
-    assert {
-        (r["file"], r["tablename"]) for r in skipped if "wrapper" not in r
-    } == expected_static
-    assert {
-        (r["file"], r["wrapper"], r["tablename"]) for r in skipped if "wrapper" in r
-    } == expected_wrapped
+    assert len(skipped) == len(expected_static)
+    assert {(r["file"], r["tablename"]) for r in skipped if "wrapper" not in r} == expected_static
     for r in skipped:
-        assert r["check"]["status"] == "resolved", r
+        assert r["check"]["status"] == "unresolved_arguments", r
+        assert r["check"]["first_declaration"]
+        assert r["check"]["selected_level"] is None
         assert r["check"]["replay_error"] is None, r
-        if "wrapper" in r:
-            assert (r["key_cols"], r["val_cols"]) == (["Original Label"], [])
-        else:
-            assert (r["key_cols"], r["val_cols"]) == (None, ["Preferred Label"])
+        assert (r["key_cols"], r["val_cols"]) == (None, ["Preferred Label"])
 
     assert res["live_value_fallthroughs"] == []
     assert res["live_key_fallthroughs"] == []
@@ -315,6 +367,192 @@ def test_unknown_tables_reported_for_direct_and_wrapped_calls(tmp_path, monkeypa
     assert result["missing_column_sites"] == []
     for key in ("absent_everywhere_sites", "unreplayed_requests"):
         assert sorted(r["tablename"] for r in result[key]) == ["unknown_direct", "unknown_wrapped"]
+
+
+@pytest.fixture
+def external_config(tmp_path, monkeypatch):
+    """A stale installed country, a separate active tree and three lookup levels."""
+    package = tmp_path / "installed"
+    stale = package / "countries" / "Example" / "_"
+    root = tmp_path / "active"
+    country, wave = root / "Example" / "_", root / "Example" / "W1" / "_"
+    for path in (country, wave, stale):
+        path.mkdir(parents=True)
+    (package / "framework.py").write_text("df_from_orgfile('test.org')\n", encoding="utf-8")
+    (stale / "mapping.py").write_text("code_label_map('stale', [])\n", encoding="utf-8")
+    (stale / "data_info.yml").write_text("mapping: [stale, Code, Label]\n", encoding="utf-8")
+    (wave / "data_info.yml").write_text("mapping: {1: one}\n", encoding="utf-8")
+    for level, label, extra in (
+        (package, "global", ""),
+        (country, "country", "#+name: split\n| Original Label | Preferred Label |\n|---+---|\n| a | x |\n"),
+        (wave, "wave", "#+name: split\n| Code | Label |\n|---+---|\n| 1 | y |\n"),
+    ):
+        (level / "categorical_mapping.org").write_text(
+            f"#+name: scope\n| Code | Label |\n|---+---|\n| 1 | {label} |\n\n{extra}",
+            encoding="utf-8",
+        )
+    monkeypatch.setattr(audit, "_pkg_root", lambda: package)
+    monkeypatch.setattr(lt, "global_categorical_level", lambda: package)
+    monkeypatch.setenv("LSMS_COUNTRIES_ROOT", str(root))
+    countries_root.cache_clear()
+    catalog._country_dirs.cache_clear()
+    try:
+        assert countries_root() == root
+        yield package, country, wave
+    finally:
+        countries_root.cache_clear()
+        catalog._country_dirs.cache_clear()
+
+
+def test_explicit_levels_and_external_root(external_config, monkeypatch):
+    package, country, wave = external_config
+    (wave / "mapping.py").write_text(
+        "get_categorical_mapping(tablename='scope', dirs=[], Label='Label')\n"
+        "_get_packaged_categorical_mapping(tablename='scope', dirs=['./'], Label='Label')\n"
+        "code_label_map('scope', ['../../_/'])\n"
+        "def lookup(name, levels=['./']):\n"
+        "    return code_label_map(name, levels)\n"
+        "lookup('scope', [])\n"
+        "lookup('scope', levels=['../../_/'])\n"
+        "lookup('scope')\n"
+        "code_label_map('scope', computed_levels)\n"
+        "def caller():\n"
+        "    explicit = []\n"
+        "    return lookup('scope', explicit)\n"
+        "def named(name='scope'):\n"
+        "    return lookup(name, [])\n",
+        encoding="utf-8",
+    )
+    packaged_calls = []
+    resolver = lt._get_packaged_categorical_mapping
+
+    def observe(**kwargs):
+        packaged_calls.append(kwargs["dirs"])
+        return resolver(**kwargs)
+
+    monkeypatch.setattr(lt, "_get_packaged_categorical_mapping", observe)
+    res = audit_cascade_call_sites()
+    assert packaged_calls == [[str(wave)]]
+    assert res["python_files_scanned"] == 2
+    assert res["by_func"]["df_from_orgfile"] == 1
+    assert res["absent_everywhere_sites"] == res["unreplayed_requests"] == []
+    requests = res["checked_requests"]
+    assert {r["file"] for r in requests} == {"countries/Example/W1/_/mapping.py"}
+    glob = "categorical_mapping.org"
+    local = "countries/Example/_/categorical_mapping.org"
+    visit = "countries/Example/W1/_/categorical_mapping.org"
+    assert {r.get("caller_line", r.get("line")): (r["check"]["selected_level"], r["dirs_source"])
+            for r in requests} == {
+        1: (glob, "literal"), 2: (visit, "literal"), 3: (local, "literal"),
+        6: (glob, "literal"), 7: (local, "literal"), 8: (visit, "literal"),
+        9: (visit, "inferred_dynamic"), 12: (glob, "literal"), 14: (glob, "literal"),
+    }
+    org = audit_cascade_org_corpus()
+    assert org["buckets"]["global"]["declared_tables"] == 1
+    assert org["buckets"]["unregistered"]["declared_tables"] == 4
+    assert org["totals"]["files"] == 3
+    yaml = audit_yaml_mappings()
+    assert yaml["total_mapping_entries"] == 1 and yaml["categorical_table_refs"] == 0
+
+
+@pytest.mark.parametrize("body", [
+    "code_label_map(table, dirs, value=value)",
+    "code_label_map(table, dirs, value)",
+    "get_categorical_mapping(tablename=table, dirs=dirs, Label=value)",
+    "get_categorical_mapping(tablename=table, dirs=dirs, **{value: value})",
+    "_get_packaged_categorical_mapping(tablename=table, dirs=dirs, **{value: value})",
+])
+def test_bound_columns_override_wrapper_defaults(external_config, body):
+    _, _, wave = external_config
+    (wave / "mapping.py").write_text(
+        f"def lookup(table, value='Label'):\n    return {body}\n"
+        "lookup('scope', 'Missing')\n"
+        "lookup('scope', value='Missing')\n"
+        "lookup('scope', dynamic_value)\n"
+        "lookup('scope')\n"
+        f"def required(table, value):\n    return {body}\n"
+        "required('scope', 'Missing')\n",
+        encoding="utf-8",
+    )
+    res = audit_cascade_call_sites()
+    assert res["cascade_call_sites"]["wrapper_expanded_requests"] == 5
+    assert res["cascade_call_sites"]["wrapper_expanded_replayed"] == 1
+    assert {r["caller_line"] for r in res["missing_column_sites"]} == {3, 4, 9}
+    assert all(r["check"]["missing_value_cols"] == ["Missing"] for r in res["missing_column_sites"])
+    by_line = {r["caller_line"]: r for r in res["checked_requests"]}
+    assert by_line[5]["check"]["status"] == "unresolved_arguments"
+    assert by_line[5]["val_cols"] is None
+    assert by_line[6]["check"]["replayed_ok"]
+    assert by_line[6]["val_cols"] == ["Label"]
+    assert res["live_value_fallthroughs"] == []
+
+
+@pytest.mark.parametrize("key,success", [("Code", False), ("Original Label", True)])
+def test_lower_level_must_serve_the_whole_request(external_config, key, success):
+    _, country, wave = external_config
+    dirs = [str(wave), str(country)]
+    request = dict(tablename="split", idxvars=key, dirs=dirs)
+    value = "Preferred Label"
+    if success:
+        assert lt.get_categorical_mapping(**request, **{value: value}) == {"a": "x"}
+    else:
+        with pytest.raises(KeyError):
+            lt.get_categorical_mapping(**request, **{value: value})
+    result = audit._check_request_against_rungs(
+        tablename="split", fn_arg="categorical_mapping.org", key_cols=[key],
+        val_cols=[value], dirs=dirs, func_name="get_categorical_mapping",
+    )
+    assert result["missing_value_cols"] == [value]
+    assert result["silent_value_fallthrough"] is success
+    assert result["silent_key_fallthrough"] is success
+    assert result["replayed_ok"] is success
+    assert result["selected_level"] == ("countries/Example/_/categorical_mapping.org" if success else None)
+    explanation = "would silently fall through" if success else "no lower level served"
+    with pytest.raises(MissingCategoricalColumnError, match=explanation):
+        simulate_missing_column_policy(**request, value_col=value, policy="option_a")
+    with pytest.warns(CategoricalMappingWarning, match=explanation):
+        if success:
+            assert simulate_missing_column_policy(**request, value_col=value, policy="option_b") == {"a": "x"}
+        else:
+            with pytest.raises(KeyError):
+                simulate_missing_column_policy(**request, value_col=value, policy="option_b")
+
+
+def test_matching_columns_alone_cannot_establish_a_fallback(external_config, monkeypatch):
+    package, country, wave = external_config
+    with (package / "categorical_mapping.org").open("a", encoding="utf-8") as fh:
+        fh.write("\n#+name: split\n| Code | Preferred Label |\n|---+---|\n| 1 | global |\n")
+    dirs = [str(wave), str(country)]
+    request = dict(
+        tablename="split", fn_arg="categorical_mapping.org", key_cols=["Code"],
+        val_cols=["Preferred Label"], dirs=dirs, func_name="get_categorical_mapping",
+    )
+    # The middle rung has the desired value but no Code. Only global qualifies.
+    ordinary = audit._check_request_against_rungs(**request)
+    assert ordinary["selected_level"] == "categorical_mapping.org"
+    assert ordinary["silent_value_fallthrough"]
+    with pytest.raises(MissingCategoricalColumnError, match="fall through to categorical_mapping.org"):
+        simulate_missing_column_policy(
+            tablename="split", dirs=dirs, idxvars="Code", value_col="Preferred Label",
+        )
+
+    # A permissive read succeeds with a missing value at the first rung.
+    result = lt.get_categorical_mapping(
+        tablename="split", dirs=dirs, missing_ok=True, **{"Preferred Label": "Preferred Label"}
+    )
+    assert len(result) == 1 and pd.isna(result["1"])
+    permissive = audit._check_request_against_rungs(**request, options={"missing_ok": True})
+    assert permissive["selected_level"] == permissive["first_declaration"]
+    assert permissive["replayed_ok"] and not permissive["silent_value_fallthrough"]
+
+    def reject(**kwargs):
+        raise KeyError("bad lookup")
+
+    monkeypatch.setattr(lt, "get_categorical_mapping", reject)
+    rejected = audit._check_request_against_rungs(**request)
+    assert "bad lookup" in rejected["replay_error"]
+    assert rejected["selected_level"] is None
+    assert not rejected["silent_value_fallthrough"]
 
 
 def _mapping_entries(doc):
@@ -440,7 +678,7 @@ def _import_closures(catalogue, monkeypatch):
 
 
 def test_part_c_cache_hash_closure_probe_counts(catalogue, monkeypatch):
-    """Check precise movement on the live country by table by wave grid."""
+    """Check closure reachability only for the wave cells that have a hash."""
     res = probe_categorical_cache_hash_closures()
     sizes = {name: len(c.data_scheme) for name, c in catalogue.items()}
     tables = sum(sizes.values())
@@ -448,6 +686,18 @@ def test_part_c_cache_hash_closure_probe_counts(catalogue, monkeypatch):
     assert res["registered_countries"] == len(catalogue)
     assert res["total_country_tables"] == tables
     assert res["total_wave_tables"] == wave_tables
+    assert res["measurement"] == "static_closure_reachability"
+    unconfigured = {
+        (cn, w) for cn, c in catalogue.items() for w in c.waves
+        if not (c[w].file_path / "_").is_dir()
+    }
+    assert sorted(res["unhashable_waves"]) == sorted(unconfigured)
+    for cn, w in unconfigured:
+        c = catalogue[cn]
+        for table in c.data_scheme:
+            assert c[w]._input_hash(table) is None, (cn, w, table)
+    eligible = wave_tables - sum(sizes[cn] for cn, _ in unconfigured)
+    assert res["eligible_wave_tables"] == eligible
 
     calls = res["callables"]
     # The read-time loader and merger are in every build-transform closure.
@@ -465,7 +715,7 @@ def test_part_c_cache_hash_closure_probe_counts(catalogue, monkeypatch):
         entry = calls[qname]
         assert entry["in_build_transforms"] is True, qname
         assert entry["country_tables_moved"] == tables, qname
-        assert entry["wave_tables_moved"] == wave_tables, qname
+        assert entry["wave_tables_moved"] == eligible, qname
 
     # These functions move keys only through imports. A country uses all its
     # wave scripts. A wave uses the country scripts and its own folder alone.
@@ -485,7 +735,7 @@ def test_part_c_cache_hash_closure_probe_counts(catalogue, monkeypatch):
         assert countries, target
         expected = sum(sizes[cn] for cn in countries)
         covered = {key for key in by_wave if key[0] in direct or key in wave_hits}
-        expected_waves = sum(sizes[cn] for cn, _ in covered)
+        expected_waves = sum(sizes[cn] for cn, _ in covered - unconfigured)
         assert entry["country_py_dirs"] == len(direct), target
         assert entry["wave_py_dirs"] == len(wave_hits), target
         assert entry["countries_fw_only"] == sorted(countries), target
@@ -502,6 +752,34 @@ def test_part_c_cache_hash_closure_probe_counts(catalogue, monkeypatch):
         assert calls[qname]["in_build_transforms"] is False
         assert calls[qname]["country_tables_moved"] == 0
         assert calls[qname]["wave_tables_moved"] == 0
+
+
+def test_country_import_cannot_move_an_unconfigured_wave(tmp_path, monkeypatch):
+    """A country import reaches its configured child only."""
+    (tmp_path / "_").mkdir()
+    (tmp_path / "configured" / "_").mkdir(parents=True)
+    (tmp_path / "_" / "helper.py").write_text(
+        "from lsms_library.local_tools import code_label_map\n", encoding="utf-8"
+    )
+
+    class Example:
+        file_path = tmp_path
+        waves = ("configured", "unwired")
+        data_scheme = ("example",)
+
+        def __getitem__(self, wave):
+            return SimpleNamespace(file_path=tmp_path / wave)
+
+    monkeypatch.setattr(audit, "ll", SimpleNamespace(
+        countries=lambda: ["Example"], Country=lambda *args, **kwargs: Example()
+    ))
+    result = probe_categorical_cache_hash_closures()
+    assert result["total_wave_tables"] == 2
+    assert result["eligible_wave_tables"] == 1
+    assert result["unhashable_waves"] == [("Example", "unwired")]
+    lookup = result["callables"]["lsms_library.local_tools.code_label_map"]
+    assert lookup["wave_tables_moved"] == lookup["wave_tables_fw_only"] == 1
+    assert result["callables"]["lsms_library.local_tools.load_categorical_level"]["wave_tables_moved"] == 1
 
 
 def test_part_c_empirical_hash_movement_via_monkeypatch(monkeypatch):
@@ -680,7 +958,8 @@ def test_audit_module_has_zero_runtime_or_build_closure_coupling():
     """Prove `_categorical_cascade_corpus_audit` is unimported at runtime, absent
     from every `_BUILD_TRANSFORMS` closure, and absent from every non-test import."""
     # 1. Static AST check: no file under lsms_library/ imports this audit module
-    for py_path in sorted(PKG_ROOT.rglob("*.py")):
+    installed = {p for p in PKG_ROOT.rglob("*.py") if not p.is_relative_to(PKG_ROOT / "countries")}
+    for py_path in sorted(installed.union(COUNTRIES.rglob("*.py"))):
         if py_path.name == "_categorical_cascade_corpus_audit.py":
             continue
         tree = ast.parse(py_path.read_text(encoding="utf-8"), filename=str(py_path))

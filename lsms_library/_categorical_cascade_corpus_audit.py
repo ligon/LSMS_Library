@@ -6,27 +6,28 @@ country modules, and wave scripts) so that auditing the full corpus and simulati
 read-time / cascade policy options moves **0** cache hashes and leaves all runtime
 behaviour unchanged.
 
-Scope (100% source-free -- inspects packaged Org mapping tables, YAML
+Scope (100% source-free -- inspects configured Org mapping tables, YAML
 ``mapping:``/``mappings:`` declarations, Python AST call sites, read-time
 ``Country``/``Wave`` categorical resolvers, and ``_build_registry`` closures without
 reading any DVC microdata blob):
 
 - **Part A (GH #1080)**: Full-corpus census across the cross-country global level,
-  all 8 ISA countries, all 30 non-ISA registered countries, and all 11 unregistered
+  the registered ISA and non-ISA countries, and the unregistered
   directories under ``countries_root()`` (plus non-cascade country ``.org`` files
   such as ``unit_labels.org`` / ``units.org``).  Detects zero-row tables, bare
   ``#+name:`` blocks, all-null/separator-only tables, within-file duplicate
   ``#+name:`` declarations, ``#+tblname:`` declarations, and unnamed Org tables,
   and exercises ``Country.categorical_mapping`` / ``Wave.categorical_mapping`` across
-  every registered country and declared wave.
-- **Part B (GH #1079)**: Full-corpus Python AST scan of every ``.py`` file under
-  ``lsms_library/`` plus sanctioned ``country.load_yaml`` scan of every
+  every registered country and declared wave. A loader conflict may abort
+  the census before raw duplicate counts are available.
+- **Part B (GH #1079)**: AST scan of installed framework Python and the
+  configured country scripts, plus a sanctioned ``country.load_yaml`` scan of every
   ``data_info.yml`` / ``data_scheme.yml``, resolving direct static calls,
   wrapper-expanded calls, YAML ``mapping:``/``mappings:`` list references, and
   every multi-level table shadow (``wave->country``, ``wave->global``,
   ``country->global``) to distinguish live silent column-fallthroughs from latent
   column-gap surfaces.
-- **Part C (GH #1080 & #1079)**: Empirical cache-hash closure probe over
+- **Part C (GH #1080 & #1079)**: Static cache-hash closure reachability over
   ``_build_registry._BUILD_TRANSFORMS`` and ``framework_imports_fingerprint`` across
   all registered countries, tables, and waves, plus pure read-only Option (a)
   refusal vs Option (b) warning policy prototypes for empty read-time tables and
@@ -38,7 +39,6 @@ import ast
 import importlib
 import warnings
 from collections import Counter, defaultdict
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -152,6 +152,17 @@ def _pkg_root() -> Path:
     return Path(ll.__file__).resolve().parent
 
 
+def _source_id(path: Path) -> str:
+    """A stable identifier when country configuration lives outside the package."""
+    path = path.resolve()
+    root = countries_root().resolve()
+    if path.is_relative_to(root):
+        return (Path("countries") / path.relative_to(root)).as_posix()
+    if path.is_relative_to(_pkg_root()):
+        return path.relative_to(_pkg_root()).as_posix()
+    return path.as_posix()  # caller-provided synthetic lookup level
+
+
 def _scan_org_structure(path: Path, *, encoding: str = "utf-8") -> dict[str, Any]:
     """Inspect raw Org lines for ``#+name:``, ``#+tblname:``, and unnamed tables."""
     lines = path.read_text(encoding=encoding).splitlines()
@@ -241,19 +252,19 @@ def _enumerate_country_levels(country_names: list[str]) -> list[tuple[str, str |
 
 def audit_cascade_org_corpus() -> dict[str, Any]:
     """Run the Part A census across global, ISA-8, non-ISA registered, and unregistered levels."""
-    pkg_root = _pkg_root()
     croot = countries_root().resolve()
     reg_countries = sorted(ll.countries())
     reg_set = set(reg_countries)
     all_country_dirs = sorted(
         p.name for p in croot.iterdir() if p.is_dir() and not p.name.startswith(".")
     )
+    isa_reg = sorted(reg_set & _ISA_SET)
     non_isa_reg = [c for c in reg_countries if c not in _ISA_SET]
     unregistered = [c for c in all_country_dirs if c not in reg_set]
 
     buckets_spec: list[tuple[str, list[tuple[str | None, str | None, Path]]]] = [
         ("global", [(None, None, lt.global_categorical_level().resolve())]),
-        ("isa8", _enumerate_country_levels(list(ISA_COUNTRIES))),
+        ("isa8", _enumerate_country_levels(isa_reg)),
         ("non_isa_registered", _enumerate_country_levels(non_isa_reg)),
         ("unregistered", _enumerate_country_levels(unregistered)),
     ]
@@ -284,7 +295,7 @@ def audit_cascade_org_corpus() -> dict[str, Any]:
             # Also confirm load_categorical_level parses cleanly with no conflict
             loaded_level = lt.load_categorical_level(lvl)
             for f in cm_files:
-                rel = f.resolve().relative_to(pkg_root).as_posix()
+                rel = _source_id(f)
                 struct = _scan_org_structure(f, encoding="utf-8")
                 declared = struct["declared"]
                 declared_count += len(declared)
@@ -428,7 +439,7 @@ def audit_cascade_org_corpus() -> dict[str, Any]:
                 continue
             if p.name == lt.CATEGORICAL_MAPPING_FILE or p.parent.name == lt.CATEGORICAL_MAPPING_DIR:
                 continue
-            if "Documentation" in p.parts:
+            if "Documentation" in p.relative_to(croot).parts:
                 continue
             rel_c = p.relative_to(croot).as_posix()
             enc = _NON_UTF8_NON_CASCADE_ENCODINGS.get(rel_c, "utf-8")
@@ -466,7 +477,7 @@ def audit_cascade_org_corpus() -> dict[str, Any]:
     return {
         "corpus": {
             "registered_countries": len(reg_countries),
-            "isa8_countries": len(ISA_COUNTRIES),
+            "isa8_countries": len(isa_reg),
             "non_isa_registered_countries": len(non_isa_reg),
             "unregistered_country_dirs": len(unregistered),
             "total_country_dirs": len(all_country_dirs),
@@ -513,10 +524,28 @@ def _ast_const(node: ast.AST, env: dict[str, Any] | None = None) -> Any:
         if all(v is not _UNRESOLVED for v in vals):
             return tuple(vals)
     if isinstance(node, ast.Dict):
-        keys = [_ast_const(k, env) for k in node.keys if k is not None]
-        vals = [_ast_const(v, env) for v in node.values]
-        if len(keys) == len(node.keys) and all(k is not _UNRESOLVED for k in keys) and all(v is not _UNRESOLVED for v in vals):
-            return dict(zip(keys, vals))
+        # Dictionary unpacking is common in wrappers, e.g. {label: label, **columns}.
+        result = {}
+        for key, value in zip(node.keys, node.values):
+            v = _ast_const(value, env)
+            if key is None:
+                if not isinstance(v, dict):
+                    return _UNRESOLVED
+                result.update(v)
+            else:
+                k = _ast_const(key, env)
+                if not isinstance(k, (str, int, float, tuple)):
+                    return _UNRESOLVED
+                result[k] = v
+        return result
+    if isinstance(node, ast.IfExp) and isinstance(node.test, ast.Compare):
+        # A wrapper may supply extra keyword arguments only when dirs is set.
+        test = node.test
+        if len(test.ops) == 1 and isinstance(test.ops[0], (ast.Is, ast.IsNot)):
+            obj = _ast_const(test.left, env)
+            if obj is not _UNRESOLVED and _ast_const(test.comparators[0], env) is None:
+                matches = (obj is None) == isinstance(test.ops[0], ast.Is)
+                return _ast_const(node.body if matches else node.orelse, env)
     return _UNRESOLVED
 
 
@@ -559,8 +588,18 @@ def _call_name(call_node: ast.Call) -> str | None:
     return None
 
 
-def _classify_py_path(path: Path, pkg_root: Path) -> tuple[str, str | None, str | None, str]:
-    rel = path.resolve().relative_to(pkg_root)
+def _python_files(pkg_root: Path) -> list[Path]:
+    """Use the installed framework with the active configuration tree."""
+    framework = {
+        p for p in pkg_root.rglob("*.py")
+        if not p.is_relative_to(pkg_root / "countries")
+        and p != pkg_root / "_categorical_cascade_corpus_audit.py"
+    }
+    return sorted(framework.union(countries_root().resolve().rglob("*.py")))
+
+
+def _classify_py_path(path: Path) -> tuple[str, str | None, str | None, str]:
+    rel = Path(_source_id(path))
     parts = rel.parts
     if parts[0] == "countries" and len(parts) >= 2:
         country = parts[1]
@@ -586,330 +625,286 @@ def _infer_search_dirs(country: str, wave: str | None, rel_file: str) -> list[st
 def _check_request_against_rungs(
     *,
     tablename: str,
-    fn_arg: str,
+    fn_arg: str | None,
     key_cols: list[str] | None,
-    val_cols: list[str],
+    val_cols: list[str] | None,
     dirs: list[str],
     func_name: str,
+    options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Inspect every declaring rung along ``dirs`` (+ global) and replay the real resolver."""
+    """Check the first declaration, then replay the complete source-column request.
+
+    A later table that provides the missing value but lacks the key cannot
+    establish a fallback. Require the actual resolver to return data too.
+    """
+    result = {
+        "status": "unresolved_arguments",
+        "first_declaration": None,
+        "selected_level": None,
+        "declaring_rung_count": 0,
+        "missing_value_cols": [],
+        "missing_key_cols": [],
+        "silent_value_fallthrough": False,
+        "silent_key_fallthrough": False,
+        "replayed_ok": False,
+        "replay_error": None,
+    }
+    if (not isinstance(fn_arg, str) or Path(fn_arg).suffix.lower() != ".org"
+            or Path(fn_arg).is_absolute() or ".." in Path(fn_arg).parts):
+        return result
     levels = fn_arg == lt.CATEGORICAL_MAPPING_FILE
     rungs = lt._categorical_rungs(dirs) if levels else list(dirs)
-
-    declaring: list[tuple[str, Path, pd.DataFrame]] = []
-    for r in rungs:
+    declaring = []
+    for rung in rungs:
         if levels:
-            p = lt.categorical_level_table_file(r, tablename)
+            path = lt.categorical_level_table_file(rung, tablename)
         else:
-            cand = Path(r) / fn_arg
-            p = cand if cand.is_file() and lt._org_declares_table(cand, tablename) else None
-        if p is not None:
+            candidate = Path(rung) / fn_arg
+            path = candidate if candidate.is_file() and lt._org_declares_table(candidate, tablename) else None
+        if path is not None:
             with warnings.catch_warnings(record=True):
                 warnings.simplefilter("always")
-                df = lt.df_from_orgfile(p, name=tablename, encoding="utf-8")
-            declaring.append((r, p, df))
+                df = lt.df_from_orgfile(path, name=tablename, encoding="utf-8")
+            declaring.append((path, df))
 
     if not declaring:
-        return {
-            "status": "absent_everywhere",
-            "selected_level": None,
-            "missing_value_cols": [],
-            "missing_key_cols": [],
-            "silent_value_fallthrough": False,
-            "silent_key_fallthrough": False,
-            "replayed_ok": False,
-        }
+        return {**result, "status": "absent_everywhere"}
+    first, frame = declaring[0]
+    result["first_declaration"] = _source_id(first)
+    result["declaring_rung_count"] = len(declaring)
+    missing_val = [v for v in val_cols or [] if v not in frame]
+    missing_key = [k for k in key_cols or [] if k not in frame]
+    result["missing_value_cols"] = missing_val
+    result["missing_key_cols"] = missing_key
+    if missing_val or missing_key:
+        result["status"] = "missing_column"
+    if not val_cols or not key_cols or len(key_cols) != 1:
+        return result
 
-    first_r, first_p, first_df = declaring[0]
-    first_cols = set(first_df.columns)
-    missing_val = [vc for vc in val_cols if vc not in first_cols]
-    missing_key = [kc for kc in (key_cols or []) if kc not in first_cols]
+    required = set(key_cols + val_cols)
+    complete = next(
+        (p for p, df in declaring if not df.empty and required.issubset(df.columns)),
+        None,
+    )
+    kwargs = dict(options or {})
+    try:
+        with warnings.catch_warnings(record=True):
+            warnings.simplefilter("always")
+            if func_name == "code_label_map":
+                mapping = lt.code_label_map(
+                    tablename, dirs, value=val_cols[0], idxvars=key_cols[0], fn=fn_arg, **kwargs
+                )
+            else:
+                resolver = (lt._get_packaged_categorical_mapping
+                            if func_name == "_get_packaged_categorical_mapping"
+                            else lt.get_categorical_mapping)
+                mapping = resolver(
+                    fn=fn_arg, tablename=tablename, idxvars=key_cols[0], dirs=dirs,
+                    **kwargs, **{v: v for v in val_cols},
+                )
+        result["replayed_ok"] = len(mapping) > 0
+    except Exception as exc:
+        result["replay_error"] = f"{type(exc).__name__}: {exc}"
+    if not (missing_val or missing_key):
+        result["status"] = "resolved" if result["replayed_ok"] else "replay_failed"
+    if result["replayed_ok"] and kwargs.get("missing_ok") and not frame.empty:
+        # df_data_grabber can fill a missing column at the first level. Even a
+        # compatible later declaration cannot establish that the lookup used it.
+        result["selected_level"] = _source_id(first)
+    elif result["replayed_ok"] and complete is not None:
+        result["selected_level"] = _source_id(complete)
+        result["silent_value_fallthrough"] = complete != first and bool(missing_val)
+        result["silent_key_fallthrough"] = complete != first and bool(missing_key)
+    return result
 
-    later_val_hit = any(
-        all(vc in df.columns for vc in val_cols) for _, _, df in declaring[1:]
-    ) if missing_val else False
-    later_key_hit = any(
-        all(kc in df.columns for kc in (key_cols or [])) for _, _, df in declaring[1:]
-    ) if missing_key else False
 
-    replayed_ok = False
-    replay_error = None
-    if val_cols and key_cols and len(key_cols) == 1 and not missing_val and not missing_key:
-        try:
-            with warnings.catch_warnings(record=True):
-                warnings.simplefilter("always")
-                if func_name == "code_label_map":
-                    res = lt.code_label_map(
-                        tablename, dirs, value=val_cols[0], idxvars=key_cols[0], fn=fn_arg
-                    )
-                else:
-                    res = lt.get_categorical_mapping(
-                        fn=fn_arg,
-                        tablename=tablename,
-                        idxvars=key_cols[0],
-                        dirs=dirs,
-                        **{v: v for v in val_cols},
-                    )
-            replayed_ok = bool(res)
-        except Exception as exc:
-            replay_error = f"{type(exc).__name__}: {exc}"
+def _assignments(statements, env, before=None):
+    """Bind simple lexical assignments without executing any script."""
+    for stmt in statements:
+        if before is not None and stmt.lineno >= before:
+            break
+        if isinstance(stmt, ast.Assign) and len(stmt.targets) == 1 and isinstance(stmt.targets[0], ast.Name):
+            env[stmt.targets[0].id] = _ast_const(stmt.value, env)
+    return env
 
+
+def _arguments(node, names, env):
+    """Bind positional, named and literal **keywords, retaining unknowns."""
+    args = {key: _ast_const(expr, env) for key, expr in zip(names, node.args)}
+    for kw in node.keywords:
+        val = _ast_const(kw.value, env)
+        if kw.arg is None and isinstance(val, dict):
+            args.update(val)
+        else:
+            args[kw.arg] = val  # None marks an unresolved **expression.
+    return args
+
+
+def _function_env(func, module_env, before, caller=None, caller_env=None):
+    """A supplied unknown overrides a default just as a literal does."""
+    args = func.args
+    positional = [a.arg for a in args.posonlyargs + args.args]
+    keys = [a.arg for a in args.kwonlyargs]
+    env = dict(module_env)
+    env.update(dict.fromkeys(positional + keys, _UNRESOLVED))
+    for name, default in zip(reversed(positional), reversed(args.defaults)):
+        env[name] = _ast_const(default, module_env)
+    for name, default in zip(keys, args.kw_defaults):
+        if default is not None:
+            env[name] = _ast_const(default, module_env)
+    supplied = _arguments(caller, positional, caller_env or module_env) if caller else {}
+    for name in positional + keys:
+        if name in supplied:
+            env[name] = supplied.pop(name)
+        elif None in supplied:
+            env[name] = _UNRESOLVED
+    if args.kwarg:
+        env[args.kwarg.arg] = supplied if None not in supplied else _UNRESOLVED
+    return _assignments(func.body, env, before)
+
+
+_CODE_PARAMS = ("tablename", "dirs", "value", "idxvars", "fn", "dual_keys")
+_MAP_PARAMS = ("fn", "tablename", "idxvars", "dirs", "asdict")
+_DEFAULT_DIRS = object()
+
+
+def _source_columns(node, func_name, env):
+    """Evaluate the resolver arguments afresh for each bound wrapper call."""
+    label_map = func_name == "code_label_map"
+    params = _CODE_PARAMS if label_map else _MAP_PARAMS
+    args = _arguments(node, params, env)
+    fn = args.get("fn", lt.CATEGORICAL_MAPPING_FILE)
+    is_dta = not label_map and (
+        (len(node.args) == 1 and not node.keywords)
+        or (isinstance(fn, str) and fn.lower().endswith(".dta"))
+    )
+    idx = params.index("idxvars")
+    idx_node = node.args[idx] if len(node.args) > idx else next(
+        (kw.value for kw in node.keywords if kw.arg == "idxvars"), None
+    )
+    keys = _extract_idxvar_source_cols(idx_node, env)
+    if idx_node is None and "idxvars" in args:
+        keys = [args["idxvars"]] if isinstance(args["idxvars"], str) else None
+
+    if label_map:
+        values = [args.get("value", "Label")]
+        options = {"dual_keys"}
+    else:
+        options = lt._GRABBER_OPTIONS | {"asdict"}
+        values = [val for k, val in args.items() if k not in params and k not in options]
+    # A dynamic argument must not be replaced with a convenient default.
+    if None in args or not all(isinstance(v, str) for v in values):
+        values = None
+    resolved_options = {k: args[k] for k in options if k in args and args[k] is not _UNRESOLVED}
     return {
-        "status": "resolved" if not (missing_val or missing_key) else "missing_column",
-        "selected_level": first_p.resolve().relative_to(_pkg_root()).as_posix(),
-        "declaring_rung_count": len(declaring),
-        "missing_value_cols": missing_val,
-        "missing_key_cols": missing_key,
-        "silent_value_fallthrough": bool(missing_val and later_val_hit),
-        "silent_key_fallthrough": bool(missing_key and later_key_hit),
-        "replayed_ok": replayed_ok,
-        "replay_error": replay_error,
-    }
+        "is_dta": is_dta,
+        "tablename": args.get("tablename") if isinstance(args.get("tablename"), str) else None,
+        "fn": fn if isinstance(fn, str) else None,
+        "key_cols": keys,
+        "val_cols": values,
+    }, args.get("dirs", _DEFAULT_DIRS), resolved_options
+
+
+def _check_site(site, dirs_arg, options, path):
+    """Anchor literal relative levels at the script, label other path estimates."""
+    if isinstance(dirs_arg, (list, tuple)) and all(isinstance(d, str) for d in dirs_arg):
+        levels = [(path.parent / d).resolve() for d in dirs_arg]
+        # The census never follows script literals into unrelated storage.
+        roots = (countries_root().resolve(), lt.global_categorical_level().resolve())
+        if any(not (d.is_relative_to(roots[0]) or d == roots[1]) for d in levels):
+            raise ValueError(f"Out-of-scope lookup in {site['file']} at {levels!r}")
+        dirs = [str(d) for d in levels]
+        site["dirs_source"] = "literal"
+    else:
+        dirs = _infer_search_dirs(site["country"], site["wave"], site["file"])
+        site["dirs_source"] = "inferred_default" if dirs_arg is _DEFAULT_DIRS else "inferred_dynamic"
+    site["dirs"] = [_source_id(Path(d)) for d in dirs]
+    site["check"] = _check_request_against_rungs(
+        tablename=site["tablename"], fn_arg=site["fn"],
+        key_cols=site["key_cols"], val_cols=site["val_cols"],
+        dirs=dirs, func_name=site["func"], options=options,
+    )
+
+
+def _enclosing_function(node, parents):
+    owner = parents.get(node)
+    while owner is not None and not isinstance(owner, ast.FunctionDef):
+        owner = parents.get(owner)
+    return owner
 
 
 def audit_cascade_call_sites() -> dict[str, Any]:
-    """Walk the AST of every ``.py`` file under ``lsms_library/`` (excluding this audit module)."""
-    pkg_root = _pkg_root()
-    py_files = sorted(
-        p for p in pkg_root.rglob("*.py")
-        if p.name != "_categorical_cascade_corpus_audit.py"
-    )
+    """Count framework and active country sources. Replay statically bound requests.
 
+    Expand one in-file caller, including its local literals and declared
+    defaults. Computed table names and overrides from more distant callers
+    are outside the replay scope.
+    """
+    py_files = _python_files(_pkg_root())
     by_func: Counter[str] = Counter()
     by_bucket_func: Counter[tuple[str, str]] = Counter()
-    cascade_sites: list[dict[str, Any]] = []
-    expanded_wrapper_requests: list[dict[str, Any]] = []
-
-    skip_gcm_opts = {
-        "fn", "tablename", "idxvars", "dirs", "asdict",
-        "convert_categoricals", "encoding", "missing_ok",
-    }
+    cascade_sites = []
+    expanded_wrapper_requests = []
+    unexpanded_sites = []
 
     for p in py_files:
-        src = p.read_text(encoding="utf-8")
-        tree = ast.parse(src, filename=str(p))
-        bucket, country, wave, rel = _classify_py_path(p, pkg_root)
+        tree = ast.parse(p.read_text(encoding="utf-8"), filename=str(p))
+        bucket, country, wave, rel = _classify_py_path(p)
+        mod_env = _assignments(tree.body, {})
+        parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
 
-        mod_env: dict[str, Any] = {}
-        for stmt in tree.body:
-            if (
-                isinstance(stmt, ast.Assign)
-                and len(stmt.targets) == 1
-                and isinstance(stmt.targets[0], ast.Name)
-            ):
-                val = _ast_const(stmt.value, mod_env)
-                if val is not _UNRESOLVED:
-                    mod_env[stmt.targets[0].id] = val
-
-        parent_map: dict[ast.AST, ast.AST] = {}
-        for parent in ast.walk(tree):
-            for child in ast.iter_child_nodes(parent):
-                parent_map[child] = parent
-
-        def _enclosing_func(n: ast.AST) -> ast.FunctionDef | None:
-            cur = parent_map.get(n)
-            while cur is not None:
-                if isinstance(cur, ast.FunctionDef):
-                    return cur
-                cur = parent_map.get(cur)
-            return None
-
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
-                continue
+        for node in calls:
             fname = _call_name(node)
             if fname not in AST_TARGET_CALLABLES:
                 continue
-            kw_names = {kw.arg for kw in node.keywords if kw.arg is not None}
-            if fname == "df_data_grabber":
-                if "orgtbl" not in kw_names:
-                    a0 = _ast_const(node.args[0], mod_env) if node.args else _UNRESOLVED
-                    if not (isinstance(a0, str) and a0.endswith(".org")):
-                        continue
-
+            if fname == "df_data_grabber" and not any(kw.arg == "orgtbl" for kw in node.keywords):
+                a0 = _ast_const(node.args[0], mod_env) if node.args else _UNRESOLVED
+                if not (isinstance(a0, str) and a0.endswith(".org")):
+                    continue
             by_func[fname] += 1
             by_bucket_func[(bucket, fname)] += 1
-
             if fname not in _CASCADE_CALLABLES:
                 continue
 
-            enc = _enclosing_func(node)
-            local_env = dict(mod_env)
+            enc = _enclosing_function(node, parents)
+            env = _function_env(enc, mod_env, node.lineno) if enc else mod_env
+            columns, dirs_arg, options = _source_columns(node, fname, env)
+            origin = {"bucket": bucket, "country": country, "wave": wave, "file": rel, "func": fname}
+            site = {**origin, **columns, "line": node.lineno,
+                    "enclosing": enc.name if enc else None, "check": None}
+            cascade_sites.append(site)
+            if columns["is_dta"] or country is None:
+                continue
+            if columns["tablename"] is not None:
+                _check_site(site, dirs_arg, options, p)
+            expanded = False
             if enc is not None:
-                # Default parameter values act as static fallbacks when caller omits them
-                n_args = len(enc.args.args)
-                n_defs = len(enc.args.defaults)
-                for a_node, d_node in zip(enc.args.args[n_args - n_defs:], enc.args.defaults):
-                    dv = _ast_const(d_node, mod_env)
-                    if dv is not _UNRESOLVED:
-                        local_env[a_node.arg] = dv
-                for kw_a, kw_d in zip(enc.args.kwonlyargs, enc.args.kw_defaults):
-                    if kw_d is not None:
-                        dv = _ast_const(kw_d, mod_env)
-                        if dv is not _UNRESOLVED:
-                            local_env[kw_a.arg] = dv
-                for stmt in enc.body:
-                    if (
-                        isinstance(stmt, ast.Assign)
-                        and len(stmt.targets) == 1
-                        and isinstance(stmt.targets[0], ast.Name)
-                    ):
-                        val = _ast_const(stmt.value, local_env)
-                        if val is not _UNRESOLVED:
-                            local_env[stmt.targets[0].id] = val
-
-            fn_arg: Any = lt.CATEGORICAL_MAPPING_FILE
-            tablename: Any = None
-            idx_node: ast.AST | None = None
-            val_cols: list[str] = []
-            is_dta = False
-
-            if fname == "code_label_map":
-                pos = [_ast_const(a, local_env) for a in node.args]
-                kws = {kw.arg: _ast_const(kw.value, local_env) for kw in node.keywords if kw.arg is not None}
-                tablename = pos[0] if len(pos) >= 1 else kws.get("tablename", _UNRESOLVED)
-                vcol = pos[2] if len(pos) >= 3 else kws.get("value", "Label")
-                idx_node = (
-                    node.args[3]
-                    if len(node.args) >= 4
-                    else next((kw.value for kw in node.keywords if kw.arg == "idxvars"), None)
-                )
-                fn_arg = pos[4] if len(pos) >= 5 else kws.get("fn", lt.CATEGORICAL_MAPPING_FILE)
-                if isinstance(vcol, str):
-                    val_cols = [vcol]
-            else:
-                pos = [_ast_const(a, local_env) for a in node.args]
-                kws_raw = {kw.arg: kw.value for kw in node.keywords if kw.arg is not None}
-                kws = {k: _ast_const(v, local_env) for k, v in kws_raw.items()}
-                star_kws = [_ast_const(kw.value, local_env) for kw in node.keywords if kw.arg is None]
-
-                if len(pos) >= 1:
-                    fn_arg = pos[0]
-                elif "fn" in kws:
-                    fn_arg = kws["fn"]
-                if len(pos) >= 2:
-                    tablename = pos[1]
-                elif "tablename" in kws:
-                    tablename = kws["tablename"]
-                if len(node.args) >= 3:
-                    idx_node = node.args[2]
-                elif "idxvars" in kws_raw:
-                    idx_node = kws_raw["idxvars"]
-
-                if tablename is None and len(pos) == 1 and not kws and not star_kws:
-                    is_dta = True
-                elif isinstance(fn_arg, str) and fn_arg.lower().endswith(".dta"):
-                    is_dta = True
-
-                for k, v in kws.items():
-                    if k not in skip_gcm_opts and isinstance(v, str):
-                        val_cols.append(v)
-                for sk in star_kws:
-                    if isinstance(sk, dict):
-                        for k, v in sk.items():
-                            if k not in skip_gcm_opts and isinstance(v, str):
-                                val_cols.append(v)
-
-            key_cols = _extract_idxvar_source_cols(idx_node, local_env)
-            site_rec: dict[str, Any] = {
-                "bucket": bucket,
-                "country": country,
-                "wave": wave,
-                "file": rel,
-                "line": node.lineno,
-                "func": fname,
-                "enclosing": enc.name if enc else None,
-                "is_dta": is_dta,
-                "tablename": tablename if isinstance(tablename, str) else None,
-                "fn": fn_arg if isinstance(fn_arg, str) else lt.CATEGORICAL_MAPPING_FILE,
-                "key_cols": key_cols,
-                "val_cols": val_cols,
-                "check": None,
-            }
-
-            if not is_dta and country is not None and isinstance(tablename, str):
-                dirs = _infer_search_dirs(country, wave, rel)
-                chk = _check_request_against_rungs(
-                    tablename=tablename,
-                    fn_arg=site_rec["fn"],
-                    key_cols=key_cols,
-                    val_cols=val_cols,
-                    dirs=dirs,
-                    func_name=fname,
-                )
-                site_rec["check"] = chk
-            elif not is_dta and country is not None and tablename is _UNRESOLVED and enc is not None:
-                # Wrapper expansion: inspect every in-file call to enc.name whose first arg resolves to a string
-                param_names = [a.arg for a in enc.args.args]
-                # Determine which parameter feeds tablename
-                t_node = (
-                    (node.args[0] if node.args else next((kw.value for kw in node.keywords if kw.arg == "tablename"), None))
-                    if fname == "code_label_map"
-                    else (node.args[1] if len(node.args) >= 2 else next((kw.value for kw in node.keywords if kw.arg == "tablename"), None))
-                )
-                t_param = t_node.id if isinstance(t_node, ast.Name) and t_node.id in param_names else None
-                t_idx = param_names.index(t_param) if t_param is not None else None
-                if t_idx is not None:
-                    dirs = _infer_search_dirs(country, wave, rel)
-                    for n2 in ast.walk(tree):
-                        if not isinstance(n2, ast.Call) or _call_name(n2) != enc.name:
+                params = {a.arg for a in enc.args.posonlyargs + enc.args.args + enc.args.kwonlyargs}
+                # Look only at direct uses of wrapper arguments. Never execute
+                # a country script or evaluate a call to establish its values.
+                used = {n.id for n in ast.walk(node) if isinstance(n, ast.Name)}
+                if params & used:
+                    for caller in calls:
+                        if caller is node or _call_name(caller) != enc.name:
                             continue
-                        if n2 is node:
+                        owner = _enclosing_function(caller, parents)
+                        caller_env = _function_env(owner, mod_env, caller.lineno) if owner else mod_env
+                        bound = _function_env(enc, mod_env, node.lineno, caller, caller_env)
+                        request, paths, opts = _source_columns(node, fname, bound)
+                        if request["tablename"] is None or request["is_dta"]:
                             continue
-                        c_pos = [_ast_const(a, mod_env) for a in n2.args]
-                        c_kws = {kw.arg: _ast_const(kw.value, mod_env) for kw in n2.keywords if kw.arg is not None}
-                        if t_idx < len(c_pos):
-                            w_tbl = c_pos[t_idx]
-                        else:
-                            w_tbl = c_kws.get(t_param, _UNRESOLVED)
-                        if not isinstance(w_tbl, str):
+                        # A static request with the same arguments is already covered.
+                        if (request, paths, opts) == (columns, dirs_arg, options):
                             continue
-                        # Bind key/value overrides if passed by caller
-                        call_env = dict(local_env)
-                        for p_i, p_name in enumerate(param_names):
-                            if p_i < len(c_pos) and c_pos[p_i] is not _UNRESOLVED:
-                                call_env[p_name] = c_pos[p_i]
-                        for k_name, k_val in c_kws.items():
-                            if k_val is not _UNRESOLVED:
-                                call_env[k_name] = k_val
-                        w_keys = _extract_idxvar_source_cols(idx_node, call_env)
-                        w_vals = list(val_cols)
-                        if not w_vals:
-                            # Re-evaluate value param in call_env
-                            for kw in node.keywords:
-                                if kw.arg is None:
-                                    sk = _ast_const(kw.value, call_env)
-                                    if isinstance(sk, dict):
-                                        for k, v in sk.items():
-                                            if k not in skip_gcm_opts and isinstance(v, str):
-                                                w_vals.append(v)
-                            if fname == "code_label_map" and not w_vals:
-                                w_vals = ["Label"]
-                        w_chk = _check_request_against_rungs(
-                            tablename=w_tbl,
-                            fn_arg=site_rec["fn"],
-                            key_cols=w_keys,
-                            val_cols=w_vals,
-                            dirs=dirs,
-                            func_name=fname,
-                        )
-                        exp_rec = {
-                            "bucket": bucket,
-                            "country": country,
-                            "wave": wave,
-                            "file": rel,
-                            "wrapper": enc.name,
-                            "wrapper_line": node.lineno,
-                            "caller_line": n2.lineno,
-                            "func": fname,
-                            "tablename": w_tbl,
-                            "key_cols": w_keys,
-                            "val_cols": w_vals,
-                            "check": w_chk,
-                        }
-                        expanded_wrapper_requests.append(exp_rec)
-
-            cascade_sites.append(site_rec)
+                        record = {**origin, **request, "wrapper": enc.name,
+                                  "wrapper_line": node.lineno, "caller_line": caller.lineno,
+                                  "caller_function": owner.name if owner else None}
+                        _check_site(record, paths, opts, p)
+                        expanded_wrapper_requests.append(record)
+                        expanded = True
+            if columns["tablename"] is None and not expanded:
+                unexpanded_sites.append(site)
 
     org_sites = [s for s in cascade_sites if not s["is_dta"]]
     dta_sites = [s for s in cascade_sites if s["is_dta"]]
@@ -941,6 +936,9 @@ def audit_cascade_call_sites() -> dict[str, Any]:
         "live_key_fallthroughs": [r for r in requests if r["check"]["silent_key_fallthrough"]],
         "missing_column_sites": [r for r in requests if r["check"]["status"] == "missing_column"],
         "absent_everywhere_sites": [r for r in requests if r["check"]["status"] == "absent_everywhere"],
+        "checked_requests": requests,
+        "framework_org_sites": [s for s in org_sites if s["country"] is None],
+        "unexpanded_sites": unexpanded_sites,
         "unreplayed_requests": [r for r in requests if not r["check"]["replayed_ok"]],
     }
 
@@ -1118,9 +1116,11 @@ def audit_multi_level_shadows() -> dict[str, Any]:
 
 
 def probe_categorical_cache_hash_closures() -> dict[str, Any]:
-    """Measure exact ``_BUILD_TRANSFORMS`` and ``framework_imports_fingerprint``
-    sensitivity for every categorical-mapping callable across all registered
-    countries, tables, and waves.
+    """Estimate reachability via build-transform and framework import closures.
+
+    The *_moved fields count eligible keys reached by a callable. A real
+    source edit can leave a normalized fingerprint unchanged. The empirical
+    controls in the tests measure changes separately.
     """
     root_qnames: dict[str, tuple[set[str], tuple[Any, ...]]] = {}
     bt_roots_by_target: dict[str, list[str]] = defaultdict(list)
@@ -1200,6 +1200,8 @@ def probe_categorical_cache_hash_closures() -> dict[str, Any]:
 
     total_country_tables = 0
     total_wave_tables = 0
+    eligible_wave_tables = 0
+    unhashable_waves = []
 
     for cname in reg_countries:
         c = ll.Country(cname, preload_panel_ids=False)
@@ -1213,7 +1215,11 @@ def probe_categorical_cache_hash_closures() -> dict[str, Any]:
         wave_q: dict[str, set[str]] = {}
         for w in c.waves:
             wdir = c[w].file_path / "_"
-            wpys = tuple(sorted(str(p) for p in wdir.glob("*.py"))) if wdir.is_dir() else ()
+            if not wdir.is_dir():
+                # Wave._input_hash returns None before either closure is folded in.
+                unhashable_waves.append((cname, w))
+                continue
+            wpys = tuple(sorted(str(p) for p in wdir.glob("*.py")))
             wq = _pys_qnames(wpys)
             wave_q[w] = wq
             for target in CACHE_PROBE_CALLABLES:
@@ -1221,15 +1227,16 @@ def probe_categorical_cache_hash_closures() -> dict[str, Any]:
                     wave_py_hits[target].add((cname, w))
 
         union_fw = set(cq)
-        for w in c.waves:
-            union_fw |= wave_q[w]
+        for qnames in wave_q.values():
+            union_fw |= qnames
 
         for tbl in c.data_scheme:
             total_country_tables += 1
             bt_tbl = _btf_qnames(tbl)
-            for w in c.waves:
-                total_wave_tables += 1
-                w_fw = cq | wave_q[w]
+            total_wave_tables += len(c.waves)
+            eligible_wave_tables += len(wave_q)
+            for qnames in wave_q.values():
+                w_fw = cq | qnames
                 w_eff = bt_tbl | w_fw
                 for target in CACHE_PROBE_CALLABLES:
                     if target in w_eff:
@@ -1263,6 +1270,9 @@ def probe_categorical_cache_hash_closures() -> dict[str, Any]:
         "registered_countries": len(reg_countries),
         "total_country_tables": total_country_tables,
         "total_wave_tables": total_wave_tables,
+        "eligible_wave_tables": eligible_wave_tables,
+        "unhashable_waves": unhashable_waves,
+        "measurement": "static_closure_reachability",
         "callables": per_callable,
     }
 
@@ -1346,8 +1356,8 @@ def simulate_missing_column_policy(
     - ``'option_a'``: refuse with :class:`MissingCategoricalColumnError` naming the
       declaring file, level, missing column(s), available columns, and the lower rung
       that would have been served silently.
-    - ``'option_b'``: emit :class:`CategoricalMappingWarning` disclosing the missing
-      column(s) and the lower rung being fallen through to, then continue the cascade.
+    - ``'option_b'``: warn about missing columns and any verified lower match,
+      then continue the cascade.
     """
     if policy not in ("baseline", "option_a", "option_b"):
         raise ValueError(f"Unknown policy {policy!r}")
@@ -1391,21 +1401,15 @@ def simulate_missing_column_policy(
 
         missing = [c for c in (idxvars, value_col) if c not in df.columns]
         if missing:
-            # Find lower rung if any
-            lower_hit = None
-            for d_low in rungs[k + 1:]:
-                if levels:
-                    hit = lt.categorical_level_table_file(d_low, tablename)
-                else:
-                    c_low = Path(d_low) / fn
-                    hit = c_low if c_low.is_file() and lt._org_declares_table(c_low, tablename) else None
-                if hit is not None:
-                    lower_hit = hit
-                    break
+            replay = _check_request_against_rungs(
+                tablename=tablename, fn_arg=fn, key_cols=[idxvars], val_cols=[value_col],
+                dirs=rungs[k:], func_name="get_categorical_mapping",
+            )
+            lower_hit = replay["selected_level"]
             where_next = (
                 f"would silently fall through to {lower_hit}"
                 if lower_hit is not None
-                else "would be reported as absent"
+                else "no lower level served the complete request"
             )
             msg = (
                 f"Non-empty categorical table {tablename!r} in {path} (level {d}) "
