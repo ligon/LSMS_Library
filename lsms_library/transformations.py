@@ -8463,27 +8463,37 @@ def _area_on_harvest_rounds(pf, area_t):
     return pf.assign(t=moved.astype(pf['t'].dtype))
 
 
-def _has_niger_group_one_plots(crops, countries, plot_key):
-    """Identify the exposed 16C rows before aggregating harvests (#2592)."""
+def _has_niger_group_one_plots(crops, countries):
+    """Identify the supplied 16C rows exposed to uncertain plot links (#2592)."""
     groups = _level_or_column(crops, 'FieldworkGroup')
     if groups is None:
         return False
-    if countries is None:
-        country = _one_country(crops)
-        if not isinstance(country, str) or country != 'Niger':
-            return False
+    # harvest_kg canonicalizes the plot alias. Inspect the original crop
+    # index here, even if an unrelated column has the canonical spelling.
+    plot_key = _resolve_plot_level(crops.index.names)
     waves = _level_or_column(crops, 't')
-    plots = _level_or_column(crops, plot_key)
-    if waves is None or plots is None:
+    if plot_key is None or waves is None:
         return False
+    plots = crops.index.get_level_values(plot_key)
     # Combine positionally. A pooled frame can have repeated land keys
     # and a stale scalar country attribute.
     exposed = pd.Index(waves).isin(['2021-22'])
-    if countries is not None:
-        exposed &= pd.Index(countries).isin(['Niger'])
     exposed &= pd.Index(pd.to_numeric(groups, errors='coerce')).isin([1])
-    exposed &= pd.notna(plots) & ~pd.Index(plots).isin([_PLOT_FARM_LEVEL, _PLOT_UNKNOWN])
-    return exposed.any()
+    exposed &= plots.notna() & ~plots.isin([_PLOT_FARM_LEVEL, _PLOT_UNKNOWN])
+    if countries is not None:
+        return (exposed & pd.Index(countries).isin(['Niger'])).any()
+    country = _one_country(crops)
+    if country is not None:
+        return isinstance(country, str) and country == 'Niger' and exposed.any()
+    # Direct Wave rows carry the source coordinate from _crop_row_observations.
+    # It identifies this survey for the warning alone. Assigning a country
+    # to the raw Wave would authorize land joins and unit conversions.
+    if 'production_obs' not in crops.index.names:
+        return False
+    source = crops.index.get_level_values('production_obs')
+    coordinate = re.compile(r'row:dvc:s16c_me_ner2021\.dta:[0-9a-f]{64}:(?:0|[1-9][0-9]*)')
+    return any(isinstance(value, str) and coordinate.fullmatch(value)
+               for value in source[exposed])
 
 
 def yield_kg(crop_production, plot_features, *, area_col='Area',
@@ -8587,9 +8597,13 @@ def yield_kg(crop_production, plot_features, *, area_col='Area',
     incomplete. Neither ``Farm-level`` nor ``unknown_plot``
     identifies a land key. A nonfinite summed area produces no yield.
 
-    For Niger 2021–22, keep the native ``FieldworkGroup`` and country
-    identity. Group 1 plots trigger a RuntimeWarning about the uncertain
-    link between 16A areas and 16C harvests. The optional screen
+    Pair both operands in the same household identifier system. Direct
+    Wave keys can differ from Country keys after panel mapping. For Niger
+    2021–22, supplied group 1 plots trigger a RuntimeWarning about the
+    uncertain link between 16A areas and 16C harvests, even if they yield
+    no match. Preserve ``FieldworkGroup``, ``t`` and country identity.
+    On an unlabelled Wave the warning uses the original ``production_obs``
+    coordinate. The optional screen
     ``_niger_diagnostics.niger_2021_plot_link_flags`` can identify suspect
     links. No rows are removed by the warning.
     """
@@ -8629,7 +8643,7 @@ def yield_kg(crop_production, plot_features, *, area_col='Area',
     if area_t is not None:
         pf = _area_on_harvest_rounds(pf, area_t)
 
-    if _has_niger_group_one_plots(crop_production, crop_country, hk_key):
+    if _has_niger_group_one_plots(crop_production, crop_country):
         warnings.warn(
             "Niger 2021–22 fieldwork group 1 has uncertain plot links between "
             "Sections 16A (area) and 16C (harvest). Yields may pair different "

@@ -3853,9 +3853,18 @@ opt-in via =plantings= or
 =Farm-level= sales have no such group.  When supplied group 1 plots,
 =yield_kg= warns that the 16A area can refer to a different plot
 than the 16C harvest, even on keys that pass the voluntary screen.
-Keep the group and country identity when subsetting.  This warning
-leaves the harvest, area and calculated yield unchanged.  A check for
-a corrected release or crosswalk remains open.
+The check uses the supplied =plot_id= or =plot= index before joining,
+even if no yield survives.  Keep the group, wave and country identity
+when subsetting.  For a direct Wave without a country label, the
+original =production_obs= coordinate identifies the survey for this
+warning alone.  Older frames missing the group can be silent.
+
+Pair tables from the same household identifier system.  Direct Wave
+keys precede the Country panel walk.  Mixing the two can pair different
+households even when country names match.  Use the same release for
+the voluntary screen and check coordinate coverage.  The warning
+leaves harvests, areas and yields unchanged.  It applies to this
+survey until a corrected release or crosswalk has been assessed.
 
 * 2026-11-04 -- plot_inputs: ECVMA's NPK is NPK 15-15-15 (GH #1445)
 

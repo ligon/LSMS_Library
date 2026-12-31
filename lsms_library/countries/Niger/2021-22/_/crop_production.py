@@ -189,10 +189,9 @@ df['finished'] = tokens.map(finished_by_line).to_numpy()
 df['HarvestStatusCode'] = tokens.map(code_by_line).to_numpy()
 df = stamp_harvest_to_date(df, HARVEST_TO_DATE_KEY)
 df = _serve_harvest_status(df, labelled_three=True)
-# Farm-level sale tokens have no 16C line. Direct Wave reads also need
-# the country identity that Country normally adds during finalization.
+# Farm-level sale tokens have no 16C line. The original production_obs
+# identifies the Wave for the warning without changing country routing.
 df['FieldworkGroup'] = group_by_line.reindex(tokens).array
-df.attrs['country'] = 'Niger'
 
 assert df.index.is_unique, 'crop_production 2021-22 repeats a native harvest line'
 # Conservation: the records' sums, on one row each.
