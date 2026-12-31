@@ -496,7 +496,8 @@ def test_niger_held_999_cells_served_and_conditional():
         got = get_dataframe(path, convert_categoricals=cats)
         assert got.loc[want, 'cs07q04'].isna().all()
         assert (got.loc[rice, 'cs07q04'] == 999).all()
-        assert int(got['cs07q04'].isna().sum() - native['cs07q04'].isna().sum()) == 4 + 2  # + 9,998
+        # 4 conditional 999s + 2 at 9,998 (#2161) + 1,768 at 9,999 (#1088/#2219)
+        assert int(got['cs07q04'].isna().sum() - native['cs07q04'].isna().sum()) == 4 + 2 + 1768
 
 
 @pytest.mark.requires_s3

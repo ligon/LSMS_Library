@@ -188,8 +188,9 @@ class TestBlindSpot:
     TRIPLES = [("cs07q04", "cs07q05", "cs07q03"), ("cs07q06", "cs07q07", "cs07q03"),
                ("cs07q08", "cs07q09", "cs07q03")]
 
-    @pytest.mark.parametrize("blank", [0.0, 9999.0, 99999.0, float("nan")])
+    @pytest.mark.parametrize("blank", [0.0, 99999.0, float("nan")])
     def test_a_blanked_price_does_not_flag(self, niger, blank):
+        from lsms_library import missing_codes as mc
         nan = float("nan")
         codes = pd.DataFrame(
             [(1, 1, 701, 7011, 1, 100.0, 2.0, 150.0, 3.0, nan, nan),
@@ -197,6 +198,9 @@ class TestBlindSpot:
             columns=["grappe", "numquest", "cs07q01", "cs07q02", "cs07q03",
                      "cs07q04", "cs07q05", "cs07q06", "cs07q07", "cs07q08", "cs07q09"])
         labels = codes.assign(cs07q01="Mil", cs07q02="mil vendu au kilo", cs07q03="Kg")
+        rel = "2014-15/Data/NER_2014_ECVMA-II_v02_M_STATA8/comprixcs07.dta"
+        labels, _, _ = mc.decode(labels, COUNTRY, rel)
+        codes, _, _ = mc.decode(codes, COUNTRY, rel)
         out = niger._community_price_triples(labels, {"Mil": "Millet"}, {"Kg": "Kg"},
                                              self.TRIPLES, codes=codes)
         assert out["Price"].tolist() == [100.0, 150.0]
@@ -379,7 +383,10 @@ class TestServed:
         raw = _original_scope(inputs).reset_index()
         assert raw["t"].eq(wave).all() and raw["u"].eq("Kg").all()
         if wave == "2014-15":
-            native, _ = _raw(wave, GRIDS[wave][0][0][0])
+            from lsms_library.local_tools import get_dataframe
+            path = str(countries_root() / COUNTRY / wave / "Data" / GRIDS[wave][0][0][0])
+            native = get_dataframe(path, convert_categoricals=False,
+                                   missing_codes=False).reset_index(drop=True)
             expected = native.iloc[raw["source_row"]].reset_index(drop=True)
             pd.testing.assert_frame_equal(raw[native.columns], expected, check_dtype=False, check_exact=True)
             assert raw.filter(regex="^CS07Q").isna().all().all()
