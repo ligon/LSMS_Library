@@ -1105,3 +1105,39 @@ Senegal::plot_inputs::sack-priced-purchase:
   validated_against: tests/test_gh2485_senegal_2021_sac_gros.py
   contents: 'Senegal/_/CONTENTS.org, 2026-12-31, #2485'
   since: '2026-12-31'
+
+Senegal::plot_labor::pay-9999-missing:
+  waves: ['2021-22']
+  columns: [Wage]
+  rows: {source: hired}
+  rule: >-
+    Wage is the pay for non-family labour on the plot, "le salaire total verse
+    a chaque categorie de personne" of 16A.39 / 41 / 43 summed once over the
+    four worker categories and three phases, multiplied by neither workers nor
+    days.  An answer of exactly 9,999 is missing and adds nothing.  The key
+    marks each hired row with such an answer: 35 answers on 17 plots.  On 13
+    plots no other pay is recorded and Wage is NA.  On 4 it is the sum of
+    the other answers (100,000, 50,000, 100,000 and 0 francs), a lower bound.
+    The key says nothing about PersonDays.  The inputs hold the answers as filed, 9,999
+    included.
+  function: lsms_library.countries.Senegal._.senegal:derive_pay_without_9999
+  inputs: lsms_library.countries.Senegal._.senegal:inputs_pay_9999
+  raw_variables: ['s16aq39c_1 to _4', 's16aq41c_1 to _4', 's16aq43c_1 to _4']
+  assumptions:
+    - text: >-
+        a pay answer of exactly 9,999 francs is a missing-value code.  No label
+        says so.  It is the only 2021-22 pay answer that is not a multiple of
+        five francs, and 2018-19 has none
+      basis: modelling-choice
+      evidence: "maintainer ruling 2026-12-31, GH #2774; Senegal/_/missing_codes.yml"
+    - text: >-
+        the pay recorded for the plot's other categories and phases is still
+        served where one answer is missing, as a blank pay answer beside
+        recorded ones is
+      basis: modelling-choice
+      evidence: "the builder's rule for blank cells, unchanged (GH #2142); Senegal/_/CONTENTS.org, 2026-12-31 plot_labor entry"
+  validated_against: >-
+    tests/test_gh2774_senegal_plot_labor.py applies the function to the inputs
+    and compares every keyed row.
+  contents: 'Senegal/_/CONTENTS.org, "plot_labor: 2021-22 is served (GH #2774)"'
+  since: '2026-12-31'

@@ -265,13 +265,139 @@ def interview_date(df):
     return tools.melt_visit_intervals(df)
 
 
+# ---------------------------------------------------------------------------
+# plot_labor (GH #2142, #2774)
+# ---------------------------------------------------------------------------
+
+#: Section 16A by wave: the parcel file both the builder and the readers use.
+PLOT_LABOR_SOURCES = {
+    '2018-19': 'Senegal/2018-19/Data/s16a_me_sen2018.dta',
+    '2021-22': 'Senegal/2021-22/Data/s16a_me_sen2021.dta',
+}
+#: Questions with day cells: 16A.33 / 35 / 37 per household member, 16A.39 /
+#: 41 / 43 per category of non-family worker (men, women, boys, girls).
+_FAMILY_LABOR = (33, 35, 37)
+_HIRED_LABOR = (39, 41, 43)
+PAY_9999_KEY = 'Senegal::plot_labor::pay-9999-missing'
+
+
+def labor_columns(columns):
+    """The family day cells and the non-family worker, day and pay cells, in
+    form order.
+
+    Every family phase must have a member grid, and every non-family phase
+    exactly the four worker categories with Effectif (a), Jours (b) and
+    Salaires (c).  A file laid out otherwise is refused, not half summed.
+    """
+    columns = list(columns)
+    family = []
+    for q in _FAMILY_LABOR:
+        cells = [c for c in columns if c.startswith(f's16aq{q}b_')]
+        if not cells:
+            raise ValueError(f'Senegal plot_labor: no family day cells s16aq{q}b_*')
+        family += cells
+    grid = {x: [f's16aq{q}{x}_{k}' for q in _HIRED_LABOR for k in range(1, 5)]
+            for x in 'abc'}
+    want = {c for cells in grid.values() for c in cells}
+    have = {c for c in columns
+            if c.startswith(tuple(f's16aq{q}{x}_' for q in _HIRED_LABOR for x in 'abc'))}
+    if have != want:
+        raise ValueError('Senegal plot_labor: unexpected non-family labour columns '
+                         f'{sorted(have ^ want)}')
+    return family, grid['a'], grid['b'], grid['c']
+
+
+def plot_labor_for_wave(t, source, pay_missing=None):
+    """``plot_labor`` for one wave: a row per plot and labour source.
+
+    source
+        The 16A file, read with ``convert_categoricals=False``.
+    pay_missing
+        Boolean, indexed like *source*: some pay answer on the plot was a
+        missing-value code the read decoded.  Its hired row carries
+        :data:`PAY_9999_KEY`.
+
+    Family ``PersonDays`` is the sum of each member's days over the three
+    phases.  Hired ``PersonDays`` is workers times days, summed over the worker
+    categories and phases, as in the other EHCVM countries, although the form
+    asks for each category's total (maintainer ruling 2026-12-31, GH #2774;
+    CONTENTS.org).  ``Wage`` is the sum of the category pay totals ("le salaire
+    total verse a chaque categorie"), not multiplied by workers or days.  A
+    blank cell adds nothing and a line with neither days nor a pay answer is
+    not served.
+    """
+    from lsms_library.labor_days import (MEMBER_DAY_SUM, WORKERS_TIMES_DAYS, line_keys,
+                                         member_day_sum, workers_times_days)
+    family, workers, days, pay = labor_columns(source.columns)
+    keys = source[['grappe', 'menage', 's16aq02', 's16aq03']]
+    if keys.isna().any(axis=None):
+        raise ValueError(f'Senegal plot_labor {t}: a 16A row lacks a household or plot number')
+    if keys.duplicated().any():
+        raise ValueError(f'Senegal plot_labor {t}: two 16A rows for one plot')
+    hh = keys[['grappe', 'menage']].apply(i, axis=1)
+    plot = (keys['s16aq02'].apply(tools.format_id).astype('string') + '_'
+            + keys['s16aq03'].apply(tools.format_id).astype('string'))
+    if pay_missing is None:
+        pay_missing = pd.Series(False, index=source.index)
+
+    def lines(label, days, key, pay, coded):
+        return pd.DataFrame({
+            't': t, 'i': hh.array, 'plot_id': plot.array,
+            'source': pd.array([label] * len(source), dtype='string'),
+            'PersonDays': days.astype('Float64').array,
+            'Wage': pay.astype('Float64').array,
+            'Derivation': line_keys(
+                (days.notna() | pay.notna() | coded).to_numpy(),
+                {key: days.notna().to_numpy(),
+                 PAY_9999_KEY: coded.to_numpy()}).to_numpy(),
+        })
+
+    no_pay = pd.Series(np.nan, index=source.index)
+    df = pd.concat([
+        lines('family', member_day_sum(source[family]), MEMBER_DAY_SUM, no_pay,
+              pd.Series(False, index=source.index)),
+        lines('hired', workers_times_days(source[workers], source[days]), WORKERS_TIMES_DAYS,
+              member_day_sum(source[pay]), pay_missing),
+    ], ignore_index=True)
+    df['Derivation'] = df['Derivation'].astype('string')
+    df = df[df[['PersonDays', 'Wage', 'Derivation']].notna().any(axis=1)]
+    return df.set_index(['t', 'i', 'plot_id', 'source']).sort_index()
+
+
 def plot_labor_inputs(wave=None):
-    """``inputs`` of the ``::plot_labor::`` entries for Senegal (GH #2142):
-    ``lsms_library.labor_days.ehcvm_labor_inputs`` for each built wave."""
+    """``inputs`` of the ``::plot_labor::`` entries for Senegal (GH #2142,
+    #2774): ``lsms_library.labor_days.ehcvm_labor_inputs`` for each wave.
+    2018-19 has more member slots; its extra columns are blank in 2021-22."""
     from lsms_library.labor_days import ehcvm_labor_inputs
-    if wave is not None and str(wave) != '2018-19':
-        raise KeyError(f"Senegal plot_labor is built for 2018-19 only, not {wave!r}")
-    return ehcvm_labor_inputs('Senegal/2018-19/Data/s16a_me_sen2018.dta', '2018-19', i)
+    if wave is not None and str(wave) not in PLOT_LABOR_SOURCES:
+        raise KeyError(f'Senegal plot_labor has no wave {wave!r}; '
+                       f'waves: {sorted(PLOT_LABOR_SOURCES)}')
+    return pd.concat([ehcvm_labor_inputs(path, t, i)
+                      for t, path in PLOT_LABOR_SOURCES.items() if wave in (None, t)])
+
+
+def derive_pay_without_9999(cells):
+    """``Wage`` from the pay cells as filed: the category totals summed once,
+    a cell of exactly 9,999 left out, NA where no other pay is recorded.  The
+    function of :data:`PAY_9999_KEY` (maintainer ruling 2026-12-31, GH #2774)."""
+    from lsms_library.labor_days import member_day_sum
+    pay = cells.apply(pd.to_numeric, errors='coerce')
+    return member_day_sum(pay.mask(pay.eq(9999)))
+
+
+def inputs_pay_9999(wave=None):
+    """The non-family worker, day and pay cells, as filed, of each 2021-22 plot
+    with a pay answer of 9,999, at the served row's ``(t, i, plot_id, source)``
+    before the household ID walk."""
+    from lsms_library.missing_codes import native
+    if wave not in (None, '2021-22'):
+        raise KeyError(f'{PAY_9999_KEY} applies to 2021-22 only, not {wave!r}')
+    with native():
+        out = plot_labor_inputs('2021-22')
+    pay = [c for c in out if c.startswith(tuple(f's16aq{q}c_' for q in _HIRED_LABOR))]
+    out = out.loc[out[pay].eq(9999).any(axis=1),
+                  [c for c in out if c.startswith(tuple(f's16aq{q}' for q in _HIRED_LABOR))]]
+    return out.assign(source='hired').set_index('source', append=True)
 
 
 def _sac_gros_inputs(wave, decision):

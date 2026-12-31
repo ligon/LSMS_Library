@@ -624,7 +624,8 @@
     sum (ruling Q2, 2026-12-21), which carries this key.
     Since 2026-12-24 (GH #2142) also: the family rows of the other EHCVM
     countries (Benin and Togo in both waves, Cote d'Ivoire, Guinea-Bissau,
-    Senegal 2018-19), built as Mali's are; Nigeria 2018-19's family rows
+    Senegal, whose 2021-22 rows are served since 2026-12-31, GH #2774),
+    built as Mali's are; Nigeria 2018-19's family rows
     (sa2aq1b, one row per member, a plot with one member included) and its
     2010-11 to 2015-16 exchange rows (days of men, women and children); and
     Malawi's hired and exchange rows (days of men, women and children, by
@@ -706,8 +707,8 @@
     hired labour only; no 2021-22 post-harvest form was read), which can be
     read as the category's total.
     Served for the EHCVM non-family ("hired") rows of Mali and Niger (2018-19,
-    2021-22), Burkina Faso, Cote d'Ivoire, Guinea-Bissau and Senegal (2018-19)
-    and Benin and Togo (both waves), 16A.39 / 41 / 43, and for every
+    2021-22), Burkina Faso, Cote d'Ivoire, Guinea-Bissau (2018-19)
+    and Benin, Senegal and Togo (both waves), 16A.39 / 41 / 43, and for every
     source of Mali's EAC-I 2017-18 (11E.05 / 07 / 09 at post-planting, 7E.05
     to 7E.15 at post-harvest), whose grids share the two-column form, and
     for every source of Mali's EAC-I 2014-15 (2B.05 / 07 / 09, 2F.04 to
@@ -731,7 +732,8 @@
     Mali 2018-19, 4,789 of 7,932 in 2021-22, 2,072 of 6,524 and 1,857 of
     4,927 in Niger, 6,836 of 11,856 in Burkina Faso, 3,728 of 7,678 and 4,082
     of 8,576 in Benin (2018-19, 2021-22), 8,841 of 19,334 in Cote d'Ivoire,
-    7,745 of 11,296 in Guinea-Bissau, 2,503 of 6,555 in Senegal, 2,278 of
+    7,745 of 11,296 in Guinea-Bissau, 2,503 of 6,555 and 1,576 of
+    4,633 in Senegal, 2,278 of
     14,536 and 4,212 of 16,682 in Togo; and on 1,578 of 4,091
     and 1,150 of 1,848 of Mali's 2017-18 post-planting hired and mutual-aid
     cells (2,030 of 56,770 family cells), and on 1,177 of 2,052 and 806 of
@@ -754,7 +756,7 @@
       s16aq39a_* x s16aq39b_*, s16aq41a_* x s16aq41b_*, s16aq43a_* x
       s16aq43b_*
     - the same EHCVM cells in s16a_me_ben2018 / ben2021, CIV2018, gnb2018,
-      sen2018, tgo2018 / tgo2021
+      sen2018 / sen2021, tgo2018 / tgo2021
     - Nigeria sa2q{2,5,8} x sa2q{3,6,9} hired (2010-11 to 2015-16) and
       sa2q1{c,f,i} x sa2q1{d,g,j} (2015-16, before the harvest); 2018-19
       sa2bq{2,5,8} x sa2bq{3,6,9} hired and sa2bq14{a,b,c} x sa2bq15{a,b,c}
