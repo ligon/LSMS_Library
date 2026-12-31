@@ -8,19 +8,16 @@ Two tiers:
      - Unit-value ratio discrimination (``Crate`` ~30x vs ``Single/Whole`` ~1x,
        ``Bunch`` vs ``Fingers``, ``Mini Bag`` vs ``Maxi Bag``, ``Gallon`` vs
        ``Beer Bottle``) without input mutation or household identifiers.
-     - In-memory counterfactual cross-wave kg-factor pooling simulation
-       (including cross-wave spillover on non-purchase/pooled rungs,
+     - In-memory scenario proxies (cross-wave kg-factor pooling,
        ``no_kg_factor.yml`` interaction, Trap 9 index-uniqueness check, and
-       ``Expenditure`` invariance).
-     - Zero cache-hash coupling proof via AST walk, ``_BUILD_TRANSFORMS``
-       closure inspection, and deterministic 64-hex hash stability checks
-       (without hardcoding any 64-hex literal).
+       ``Expenditure`` accounting).
+     - The module is in no import and no ``_BUILD_TRANSFORMS`` closure.
   2. ``@pytest.mark.requires_s3`` held-data verification tests:
      - Pins ``1998-99/Data/SEC8H.DTA`` Stata 105 header (0 embedded value
-       labels), exact page-by-unit counts on codes ``10``, ``11``, ``17``,
+       labels), raw page-by-unit counts on codes ``10``, ``11``, ``17``,
        ``4``, ``5``, ``15``, ``16``, ``21``, ``24``, ``25``, ``0``, exact
-       per-(code, item) unit-value medians/ratios, and exact cross-wave
-       counterfactual before/after kg/price/nutrition deltas.
+       per-(code, item) unit-value medians/ratios, and the scenario proxies'
+       kg/price/nutrition figures, which are not served values.
 """
 from __future__ import annotations
 
@@ -166,7 +163,13 @@ def test_code_list_crosswalk_detects_all_conflicts_misprints_and_omissions():
     omitted_17 = sorted(cw.index[cw["divergence_kind"] == "omitted_on_p817"].tolist())
     assert omitted_17 == list(range(18, 25))
 
-    # Currently served 1998-99 org table matches the GLSS4 Data User Guide and GLSS3 on all 26 codes.
+    # The 1998-99 org table matches the GLSS4 Data User Guide on codes 0..25, and
+    # GLSS3's printed list, which starts at 1, on 1..25.
+    norm = audit._norm_unit_text
+    for code, label in cw["glss4_1998_org_label"].items():
+        assert norm(label) == norm(audit.GLSS4_DUG_8H_UNITS[code]), code
+        if code:
+            assert norm(label) == norm(audit.GLSS3_8H_UNITS[code]), code
     assert cw.loc[0, "served_canonical_u"] == "Unknown"
     assert cw.loc[2, "served_canonical_u"] == "Kg"
     assert cw.loc[10, "served_canonical_u"] == "Tree"
@@ -191,6 +194,36 @@ def test_parse_stata_105_header_offline():
     assert info["nonempty_lbllist"] == []
     assert info["varlabels"]["s8hq9"] == "Unit of measure"
     assert info["value_label_tail_bytes"] == 0
+
+    # Value labels after the data are counted; a cut-off file is refused.
+    labelled = _build_synthetic_stata_105(["s8hq9"], ["Unit of measure"], tail=b"x" * 7)
+    assert audit.parse_stata_105_header(labelled)["value_label_tail_bytes"] == 7
+    with pytest.raises(ValueError, match="before its last observation"):
+        audit.parse_stata_105_header(buf[:-1])
+
+
+@pytest.mark.parametrize(
+    "price, regime",
+    [
+        (90.0, "sub_unit_scale"),
+        (200.0, "single_item_scale"),
+        (1000.0, "indeterminate"),  # 5x: neither one item nor a crate
+        (6000.0, "crate_or_bunch_scale"),
+        (20000.0, "bulk_container_scale"),
+    ],
+)
+def test_price_bands_leave_a_gap_undecided(price, regime):
+    assert audit.discriminate_unit_value_candidate(price, {"All": 200.0})["price_regime"] == regime
+
+
+def test_item_codes_on_neither_page_set_are_not_assigned_to_one():
+    raw = _synthetic_sec8h_frame()
+    raw.loc[raw["homagrcd"] == 60, "homagrcd"] = 55  # printed on no Section 8H page
+    row = audit.summarize_sec8h_by_page_and_unit(raw).set_index("unit_code").loc[17]
+    assert (row["raw_total"], row["raw_p811_815"], row["raw_p816_817"]) == (2, 1, 0)
+
+    items = audit.load_ghanalss_unit_maps()["glss4_items"]
+    assert {c for c in items if audit._page_group(c) == "not_printed"} == set()
 
 
 def test_unit_value_discrimination_crate_vs_single_and_bunch_vs_fingers():
@@ -218,15 +251,15 @@ def test_unit_value_discrimination_crate_vs_single_and_bunch_vs_fingers():
         assert col not in page_sum.columns
         assert col not in uv.columns
 
-    # Code 17 Chicken zero-visit record is visible in raw_records=1, served_visit_rows=0
+    # Code 17 Chicken zero-visit record is visible in raw_records=1, positive_visits=0
     c17_chk = uv[(uv["unit_code"] == 17) & (uv["item_code"] == 60)].iloc[0]
     assert c17_chk["page_group"] == "p8.16-8.17"
     assert c17_chk["raw_records"] == 1
-    assert c17_chk["served_visit_rows"] == 0
+    assert c17_chk["positive_visits"] == 0
 
     # Code 17 Plantain is 20x Fingers
     c17_pl = uv[(uv["unit_code"] == 17) & (uv["item_code"] == 15)].iloc[0]
-    assert c17_pl["served_visit_rows"] == 2
+    assert c17_pl["positive_visits"] == 2
     assert c17_pl["ratio_to_fingers"] == pytest.approx(20.0)
     assert c17_pl["price_regime"] == "crate_or_bunch_scale"
 
@@ -263,7 +296,7 @@ def test_counterfactual_simulation_synthetic_cross_wave_pooling_and_invariance()
     # Egg Single (12 rows) is refused by no_kg in every scenario.
     assert (s["declared_none_refused"] == 12).all()
 
-    # p817_page_scoped moves 0 rows -> identical to baseline.
+    # p817_page_scoped moves 0 rows, so it repeats the baseline by construction.
     assert s.loc["p817_page_scoped", "rows_moved"] == 0
     assert s.loc["p817_page_scoped", "delta_total_kg"] == pytest.approx(0.0)
 
@@ -277,6 +310,50 @@ def test_counterfactual_simulation_synthetic_cross_wave_pooling_and_invariance()
     # item_unit_nonpurchase rung -> spills over into 2016-17's Maize (cob) Single kg total!
     wkg = sim["wave_kg"].set_index(["scenario", "wave"])
     assert wkg.loc[("code_11_only_single", "2016-17"), "delta_kg"] > 0.0
+
+
+def test_scenario_accounts_are_measured_on_the_scenario_frame(monkeypatch):
+    """A collision, or a row lost by the remap, shows in the scenario's own accounts."""
+    fa = _synthetic_multiwave_food_acquired()
+    collide = (
+        ("baseline", {}, None),
+        ("stick_to_kg", {"Stick": "Kg"}, None),  # each 1998-99 household has both
+    )
+    s = audit.simulate_counterfactual_scenarios(fa, scenarios=collide)["summary"]
+    s = s.set_index("scenario")
+    assert s.loc["baseline", "duplicate_index_rows"] == 0
+    assert s.loc["stick_to_kg", "duplicate_index_rows"] == 24
+
+    # Duplicates already in the input are reported for the baseline too.
+    twice = pd.concat([fa, fa.iloc[[1]]])  # a physical (non-Value) row
+    s = audit.simulate_counterfactual_scenarios(twice, scenarios=collide[:1])["summary"]
+    assert s.loc[0, "duplicate_index_rows"] == 2
+
+    real = audit.apply_1998_unit_remap
+
+    def lossy(frame, remap, **kw):
+        if not remap:
+            return real(frame, remap, **kw)
+        out, meta = real(frame, remap, **kw)
+        lost = (out.index.get_level_values("t") == "1998-99").argmax()
+        amount = float(out["Expenditure"].iloc[lost])
+        meta["rows_wave_after"] -= 1
+        meta["exp_wave_after"] -= amount
+        return out.drop(out.index[lost]), meta
+
+    monkeypatch.setattr(audit, "apply_1998_unit_remap", lossy)
+    s = audit.simulate_counterfactual_scenarios(fa, scenarios=collide)["summary"]
+    s = s.set_index("scenario")
+    assert s.loc["stick_to_kg", "exp_wave_delta"] < 0
+    assert (
+        s.loc["stick_to_kg", "rows_wave_after"] == s.loc["baseline", "rows_wave_after"] - 1
+    )
+
+
+def test_scenarios_must_start_from_a_baseline():
+    fa = _synthetic_multiwave_food_acquired()
+    with pytest.raises(ValueError, match="baseline"):
+        audit.simulate_counterfactual_scenarios(fa, scenarios=(("x", {"Stick": "Single"}, None),))
 
 
 def test_p816_817_country_items_exact_crosswalk_and_page_scoped_remap():
@@ -360,8 +437,8 @@ def test_audit_module_has_zero_build_closure_and_hash_coupling():
                 assert target_stem not in (node.module or ""), str(py_file)
                 assert all(target_stem not in a.name for a in node.names), str(py_file)
 
-    # 3. framework_imports_fingerprint on GhanaLSS 1998-99 food_acquired.py does not change
-    #    and Country/Wave cache hashes are deterministic 64-hex digests (no hardcoded hex!).
+    # 3. The hashes repeat within this tree.  This is not a before/after comparison;
+    #    checks 1 and 2 are what keep the module out of a build.
     fa_script = str(countries_root() / "GhanaLSS" / "1998-99" / "_" / "food_acquired.py")
     fp = _build_registry.framework_imports_fingerprint((fa_script,))
     assert fp and target_stem not in fp
@@ -416,91 +493,96 @@ class TestHeldDataGH1048:
         assert g5[14] == "kilogram"
         assert g5[37] == "singles"
 
-    def test_exact_page_by_unit_counts_refute_p817_usage_on_p816_817(self, held_gh1048_audit):
+    def test_raw_page_by_unit_counts(self, held_gh1048_audit):
         ps = held_gh1048_audit["page_unit_summary"]
         by_code = ps.dropna(subset=["unit_code"]).set_index("unit_code")
 
-        # Code 10 (Tree vs Crate): 1 raw crop record (0 served); 0 on p.8.16-8.17.
+        # Every item code in the file is printed on one of the two page sets.
+        assert (ps["raw_total"] == ps["raw_p811_815"] + ps["raw_p816_817"]).all()
+
+        # Code 10 (Tree vs Crate): 1 raw crop record, no positive visit; 0 on p.8.16-8.17.
         assert int(by_code.loc[10, "raw_total"]) == 1
         assert int(by_code.loc[10, "raw_p811_815"]) == 1
         assert int(by_code.loc[10, "raw_p816_817"]) == 0
-        assert int(by_code.loc[10, "visit_rows_total"]) == 0
+        assert int(by_code.loc[10, "positive_visits_total"]) == 0
 
-        # Code 11 (Stick vs Single/Whole): 178 raw / 233 served, 100% on crops, 0 on p.8.16-8.17!
+        # Code 11 (Stick vs Single/Whole): 178 raw / 233 positive visits, all on crops.
         assert int(by_code.loc[11, "raw_total"]) == 178
         assert int(by_code.loc[11, "raw_p811_815"]) == 178
         assert int(by_code.loc[11, "raw_p816_817"]) == 0
         assert int(by_code.loc[11, "consumer_recs_total"]) == 82
-        assert int(by_code.loc[11, "visit_rows_total"]) == 233
-        assert int(by_code.loc[11, "visit_rows_p816_817"]) == 0
+        assert int(by_code.loc[11, "positive_visits_total"]) == 233
+        assert int(by_code.loc[11, "positive_visits_p816_817"]) == 0
 
-        # Code 17 (Bunch vs Box): 2,805 raw (2,803 crop + 2 zero-visit Chicken); 6,839 served (100% crop).
+        # Code 17 (Bunch vs Box): 2,805 raw (2,803 crop + 2 zero-visit Chicken); 6,839 positive visits, all crops.
         assert int(by_code.loc[17, "raw_total"]) == 2805
         assert int(by_code.loc[17, "raw_p811_815"]) == 2803
         assert int(by_code.loc[17, "raw_p816_817"]) == 2
         assert int(by_code.loc[17, "consumer_recs_total"]) == 1916
-        assert int(by_code.loc[17, "visit_rows_total"]) == 6839
-        assert int(by_code.loc[17, "visit_rows_p816_817"]) == 0
+        assert int(by_code.loc[17, "positive_visits_total"]) == 6839
+        assert int(by_code.loc[17, "positive_visits_p816_817"]) == 0
 
         # Codes absent from p.8.17 are heavily used on p.8.16-8.17 (All=25, Fingers=24, Box=21).
         assert int(by_code.loc[25, "raw_p816_817"]) == 2053
-        assert int(by_code.loc[25, "visit_rows_p816_817"]) == 2752
+        assert int(by_code.loc[25, "positive_visits_p816_817"]) == 2752
         assert int(by_code.loc[24, "raw_p816_817"]) == 128
-        assert int(by_code.loc[24, "visit_rows_p816_817"]) == 134
+        assert int(by_code.loc[24, "positive_visits_p816_817"]) == 134
         assert int(by_code.loc[21, "raw_p816_817"]) == 2
-        assert int(by_code.loc[21, "visit_rows_p816_817"]) == 5
+        assert int(by_code.loc[21, "positive_visits_p816_817"]) == 5
 
         # Misprint-omitted codes 4 and 15 are actively used on p.8.11-8.15.
-        assert int(by_code.loc[4, "visit_rows_p811_815"]) == 502
-        assert int(by_code.loc[15, "visit_rows_p811_815"]) == 153
-        assert int(by_code.loc[15, "visit_rows_p816_817"]) == 238
+        assert int(by_code.loc[4, "positive_visits_p811_815"]) == 502
+        assert int(by_code.loc[15, "positive_visits_p811_815"]) == 153
+        assert int(by_code.loc[15, "positive_visits_p816_817"]) == 238
 
-    def test_exact_unit_value_ratios_support_p815_dug_list(self, held_gh1048_audit):
+    def test_raw_unit_value_medians_and_ratios(self, held_gh1048_audit):
         uv = held_gh1048_audit["unit_value_audit"].set_index(["unit_code", "item_code"])
 
-        # Code 10: lone raw Sweet potato record with 0 served visits
+        # Code 10: lone raw Sweet potato record with no positive visit
         assert int(uv.loc[(10, 16), "raw_records"]) == 1
-        assert int(uv.loc[(10, 16), "served_visit_rows"]) == 0
+        assert int(uv.loc[(10, 16), "positive_visits"]) == 0
 
         # Code 11: Maize cob (141 visits @ 100 cedis, 1.0x All) & Other fruits (92 visits @ 200)
-        assert int(uv.loc[(11, 2), "served_visit_rows"]) == 141
+        assert int(uv.loc[(11, 2), "positive_visits"]) == 141
         assert uv.loc[(11, 2), "median_price"] == pytest.approx(100.0)
         assert uv.loc[(11, 2), "ratio_to_count_peer"] == pytest.approx(1.0)
-        assert int(uv.loc[(11, 37), "served_visit_rows"]) == 92
+        assert int(uv.loc[(11, 37), "positive_visits"]) == 92
         assert uv.loc[(11, 37), "median_price"] == pytest.approx(200.0)
 
         # Code 17: Plantain (5,298 @ 4,000 = 17.78x Fingers), Palm nuts (909 @ 1,500),
         # Bananas (493 @ 2,000 = 40.0x Fingers), Leafy veg (80 @ 150).
-        assert int(uv.loc[(17, 15), "served_visit_rows"]) == 5298
+        assert int(uv.loc[(17, 15), "positive_visits"]) == 5298
         assert uv.loc[(17, 15), "median_price"] == pytest.approx(4000.0)
         assert uv.loc[(17, 15), "ratio_to_fingers"] == pytest.approx(4000.0 / 225.0)
-        assert int(uv.loc[(17, 25), "served_visit_rows"]) == 909
+        assert int(uv.loc[(17, 25), "positive_visits"]) == 909
         assert uv.loc[(17, 25), "median_price"] == pytest.approx(1500.0)
-        assert int(uv.loc[(17, 30), "served_visit_rows"]) == 493
+        assert int(uv.loc[(17, 30), "positive_visits"]) == 493
         assert uv.loc[(17, 30), "median_price"] == pytest.approx(2000.0)
         assert uv.loc[(17, 30), "ratio_to_fingers"] == pytest.approx(40.0)
-        assert int(uv.loc[(17, 47), "served_visit_rows"]) == 80
+        assert int(uv.loc[(17, 47), "positive_visits"]) == 80
         assert uv.loc[(17, 47), "median_price"] == pytest.approx(150.0)
 
         # Misprint check: Palm Oil Gallon (15) = 6,000 vs Beer Bottle (16) = 1,200 (5.0x)
-        assert int(uv.loc[(15, 21), "served_visit_rows"]) == 116
+        assert int(uv.loc[(15, 21), "positive_visits"]) == 116
         assert uv.loc[(15, 21), "median_price"] == pytest.approx(6000.0)
         assert uv.loc[(15, 21), "ratio_to_beer_bottle"] == pytest.approx(5.0)
-        assert int(uv.loc[(16, 21), "served_visit_rows"]) == 1481
+        assert int(uv.loc[(16, 21), "positive_visits"]) == 1481
         assert uv.loc[(16, 21), "median_price"] == pytest.approx(1200.0)
 
         # Misprint check: Cassava (other forms) Mini Bag (4) = 6,000 vs Maxi Bag (5) = 31,000 (5.17x)
-        assert int(uv.loc[(4, 12), "served_visit_rows"]) == 275
+        assert int(uv.loc[(4, 12), "positive_visits"]) == 275
         assert uv.loc[(4, 12), "median_price"] == pytest.approx(6000.0)
-        assert int(uv.loc[(5, 12), "served_visit_rows"]) == 8
+        assert int(uv.loc[(5, 12), "positive_visits"]) == 8
         assert uv.loc[(5, 12), "median_price"] == pytest.approx(31000.0)
         assert uv.loc[(5, 12), "ratio_to_minibag"] == pytest.approx(31000.0 / 6000.0)
 
-        # Code 21 on p.8.16 Fish & Shellfish: Box priced at 30,000 cedis (5 served visits)
-        assert int(uv.loc[(21, 69), "served_visit_rows"]) == 5
+        # Code 21 on p.8.16 Fish & Shellfish: Box priced at 30,000 cedis (5 positive visits)
+        assert int(uv.loc[(21, 69), "positive_visits"]) == 5
         assert uv.loc[(21, 69), "median_price"] == pytest.approx(30000.0)
 
-    def test_exact_counterfactual_cross_wave_kg_price_nutrition_deltas(self, held_gh1048_audit):
+    def test_scenario_proxies(self, held_gh1048_audit):
+        """Pins this module's proxies.  Only ``rows_moved``, the row and Expenditure
+        accounts and the ``unitvalue``/``unitprice`` counts are of served rows."""
         cf = held_gh1048_audit["counterfactual"]
         s = cf["summary"].set_index("scenario")
         w = cf["wave_kg"].set_index(["scenario", "wave"])
@@ -520,12 +602,12 @@ class TestHeldDataGH1048:
         assert int(s.loc["baseline", "fp_unitprice_rows"]) == 190575
         assert s.loc["baseline", "nut_total_kg"] == pytest.approx(9971254.41, abs=0.05)
 
-        # Page-scoped p.8.17: 0 rows moved, 0.00 kg / 0.0 kcal delta everywhere
+        # Page-scoped p.8.17: no served row to move, so the deltas are 0 by construction
         assert int(s.loc["p817_page_scoped", "rows_moved"]) == 0
         assert s.loc["p817_page_scoped", "delta_total_kg"] == pytest.approx(0.0)
         assert s.loc["p817_page_scoped", "nut_delta_kcal"] == pytest.approx(0.0)
 
-        # Code 11 only (Stick -> Single): 233 rows, -79.97 kg in 1998-99, 0 spillover
+        # Code 11 only (Stick -> Single): 233 rows, -79.97 kg in 1998-99
         assert int(s.loc["code_11_only_single", "rows_moved"]) == 233
         assert s.loc["code_11_only_single", "delta_total_kg"] == pytest.approx(-79.97, abs=0.05)
         assert s.loc["code_11_only_single", "nut_delta_kcal"] == pytest.approx(-126312.2, abs=1.0)
@@ -535,14 +617,16 @@ class TestHeldDataGH1048:
         assert s.loc["code_17_only_box", "delta_total_kg"] == pytest.approx(-28735.33, abs=0.05)
         assert s.loc["code_17_only_box", "nut_delta_kcal"] == pytest.approx(-47015950.8, abs=5.0)
 
-        # Full p.8.17 across Section 8H: 7,072 rows, -28,815.29 kg, -47.14M kcal, 0 spillover
+        # Full p.8.17 across Section 8H: 7,072 rows, -28,815.29 kg, -47.14M kcal
         assert int(s.loc["p817_all_8h", "rows_moved"]) == 7072
         assert s.loc["p817_all_8h", "delta_total_kg"] == pytest.approx(-28815.29, abs=0.05)
         assert s.loc["p817_all_8h", "nut_delta_kg"] == pytest.approx(-28815.29, abs=0.05)
         assert s.loc["p817_all_8h", "nut_nk_delta_kg"] == pytest.approx(-28815.29, abs=0.05)
         assert s.loc["p817_all_8h", "nut_delta_kcal"] == pytest.approx(-47142263.0, abs=5.0)
 
-        # Zero cross-wave spillover on every other wave
+        # No other wave with positive kilograms changes.  1987-88 and 1988-89 are not in
+        # the proxy at all: they record food by value only.
+        assert {t for _s, t in w.index} == {"1991-92", "1998-99", "2005-06", "2012-13", "2016-17"}
         for scen in ("code_11_only_single", "code_17_only_box", "p817_all_8h"):
             for other_wave in ("1991-92", "2005-06", "2012-13", "2016-17"):
                 assert w.loc[(scen, other_wave), "delta_kg"] == pytest.approx(0.0, abs=1e-6)
