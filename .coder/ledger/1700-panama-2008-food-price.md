@@ -29,4 +29,5 @@ script averaged the lines' ratios instead.
 ## 4. Open
 - 1997 and 2003 compute `Price` the same way, with no combined purchases, and
   carry no key.
-- Five 2008 `other` quantities are doubled (GH #2274). See `CONTENTS.org`.
+- `other` quantities are doubled where two source boxes are ticked: 10 rows in
+  1997, 16 in 2003, 5 in 2008 (GH #2274). See `CONTENTS.org`.

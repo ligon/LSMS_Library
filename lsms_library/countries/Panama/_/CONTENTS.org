@@ -1315,7 +1315,7 @@ amount paid and the quantity. No row there combines purchases, so the ruling
 changes nothing. A blank =Derivation= in those waves does not mean the survey
 asked for a price.
 
-** TODO Five 2008 quantities are doubled (GH #2274)
+** TODO Five 2008 quantities under =other= are doubled (GH #2274)
 
 Question 10 asks for one quantity obtained without buying it in the last 15
 days. Question 11, "¿De dónde obtienen el (la) [...]?", has four separate
@@ -1335,3 +1335,6 @@ both is added to itself.
 
 Two more lines tick both boxes (=hogar= 6563 yuca, 6683 chicken) with a
 quantity of 0, so nothing is served. Not fixed here.
+
+The 1997 and 2003 scripts do the same with their third and fourth boxes:
+10 rows in 1997 and 16 in 2003 are doubled.
