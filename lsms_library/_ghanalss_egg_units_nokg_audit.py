@@ -208,14 +208,18 @@ def policy_no_kg_specs(
     ----------
     baseline_cells : sequence of ``(item, unit)`` pairs, optional
         Defaults to ``(('Egg', u) for u in BASELINE_EGG_UNITS)`` when omitted.
-        Declarations for other items are kept in every option but ``unmasked``.
+        Declarations other than the GH #1042 Egg count units are kept in every
+        option but ``unmasked``.
     """
     base = (
         tuple((str(item), None if u is None else str(u)) for item, u in baseline_cells)
         if baseline_cells is not None
         else tuple(("Egg", u) for u in BASELINE_EGG_UNITS)
     )
-    other = tuple(c for c in base if c[0] != "Egg")
+    # Everything but the GH #1042 Egg count units is kept in every option:
+    # other items, and Egg cells declared for another reason (GH #2793: Gallon).
+    egg_count = {("Egg", u) for u in BASELINE_EGG_UNITS}
+    other = tuple(c for c in base if c not in egg_count)
     return {
         "unmasked": (),
         "baseline": base,
@@ -948,9 +952,27 @@ def simulate_no_kg_policies(
     spillover: dict[str, dict[str, object]] = {}
     kgf_by_opt: dict[str, pd.DataFrame] = {}
     pre_cand = _pre_catch_all_candidate_mask(fa, kgf_unmasked, unit_kg=unit_kg)
+    # Declarations for other items (GH #2793: solids by the gallon) are in
+    # every option but ``unmasked``, so a non-Egg row is compared with the
+    # frame that carries them; only the Egg cells differ between options.
+    other_cells = tuple(c for c in specs["baseline"] if c[0] != "Egg")
+    if other_cells:
+        kgf_other = apply_no_kg_declaration(
+            fa, kgf_unmasked, other_cells, unit_kg=unit_kg, pre_catch_all_cand=pre_cand,
+        )
+        declared_non_egg = (
+            kgf_other.loc[non_egg_m, "KgFactorSource"].astype(str).to_numpy(),
+            _to_float_array(kgf_other.loc[non_egg_m, "kg_per_unit"]),
+        )
+    else:
+        declared_non_egg = (unmasked_non_egg_src, unmasked_non_egg_kf)
+    bare_non_egg = (unmasked_non_egg_src, unmasked_non_egg_kf)
 
     for opt_name in POLICY_ORDER:
         no_kg_spec = specs[opt_name]
+        unmasked_non_egg_src, unmasked_non_egg_kf = (
+            bare_non_egg if opt_name == "unmasked" else declared_non_egg
+        )
         kgf_opt = apply_no_kg_declaration(
             fa, kgf_unmasked, no_kg_spec, unit_kg=unit_kg, pre_catch_all_cand=pre_cand,
         )

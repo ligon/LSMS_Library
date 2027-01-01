@@ -516,7 +516,8 @@ def test_drop_unpriceable_unitvalue_drops_currency_by_label():
 #: 560,023 until issue 2457 (2026-12-24): the 2016-17 rows in ``Other Unit`` have no
 #: weight, so no price per kilogram.  10,277 rows leave, all of 2016-17.
 #: Issue 2793: +307 in 2012-13 (was 549_746), restored own-produced beverages.
-GHANALSS_FOOD_PRICES_ROWS = 550_053
+#: Issue 2793, 2026-12-31: -10 in 1998-99 (was 550_053), solids by the gallon carry no kg.
+GHANALSS_FOOD_PRICES_ROWS = 550_043
 GHANALSS_FOOD_PRICES_WAVES = ['1998-99', '2005-06', '2012-13', '2016-17']
 PANAMA_KGPRICE_ROWS = 483_661
 

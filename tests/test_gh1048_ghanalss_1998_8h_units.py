@@ -591,7 +591,7 @@ class TestHeldDataGH1048:
         assert (s["duplicate_index_rows"] == 0).all()
         assert (s["exp_wave_delta"] == 0.0).all()
         assert (s["rows_wave_after"] == 660172).all()
-        assert (s["declared_none_refused"] == 16633).all()
+        assert (s["declared_none_refused"] == 16633 + 57).all()  # GH #2793: solids by the gallon
 
         # Baseline pinned totals (levels moved by #2793; no scenario delta does).
         # The stated gallon of a liquid (ruling 2026-12-31) moved them again, from

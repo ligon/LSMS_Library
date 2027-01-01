@@ -862,6 +862,18 @@ def _apply_country_food_and_count_units(
         idx.loc[hit, "u"] = GALLON_OF_LIQUID
         out = out.copy()
         out.index = pd.MultiIndex.from_frame(idx)
+        if "Derivation" in out.columns:
+            # The wave scripts add the gallon key to the relabelled rows.
+            had = out["Derivation"].astype(object).to_numpy(copy=True)
+            had[hit] = [
+                GALLON_DERIVATION if pd.isna(v)
+                else "+".join(sorted({*str(v).split("+"), GALLON_DERIVATION}))
+                for v in had[hit]
+            ]
+            out["Derivation"] = pd.Series(
+                [None if pd.isna(v) else v for v in had],
+                index=out.index, dtype="string",
+            )
     return out.sort_index()
 
 
@@ -887,12 +899,9 @@ def _stamp_8h_farmgate(fa: pd.DataFrame) -> pd.DataFrame:
     )
     qp = q.to_numpy(dtype=float) * p.to_numpy(dtype=float)
     out["Expenditure"] = pd.array(np.where(both, qp, kept), dtype="Float64")
-    deriv = np.where(both, DERIVATION_8H, None).astype(object)
-    # GH #2793: the wave scripts add the gallon key to the relabelled rows.
-    gallon = (out.index.get_level_values("u") == GALLON_OF_LIQUID)
-    deriv[gallon & both] = "+".join(sorted((DERIVATION_8H, GALLON_DERIVATION)))
-    deriv[gallon & ~both] = GALLON_DERIVATION
-    out["Derivation"] = pd.Series(deriv, index=out.index, dtype="string")
+    out["Derivation"] = pd.Series(
+        np.where(both, DERIVATION_8H, None), index=out.index, dtype="string"
+    )
     return out[["Quantity", "Expenditure", "Price", "Derivation"]]
 
 
