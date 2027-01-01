@@ -1461,3 +1461,24 @@
         receipt are sales of unknown size, as a Yes with no amount is
       basis: modelling-choice
       evidence: "GH #2847, maintainer ruling 2026-12-31"
+
+# The households gross_crop_revenue leaves out: a deletion, so no row carries the key.
+::gross_crop_revenue::zero-beside-unknown-sale-omitted:
+  countries: [Malawi, Mali]
+  rows: 0
+  columns: [Gross_crop_revenue]
+  rule: >-
+    A household whose known sale receipts sum to 0 and which holds a sale of unknown size (as in
+    the lower-bound entry above) is not listed: its revenue is not known to be 0.  The inputs are
+    its served sale rows, with Unknown_sale naming the rule on each row of unknown size.
+    attrs['gross_crop_revenue_unknown']['zero_omitted'] counts them per wave.
+  function: lsms_library.transformations:gross_crop_revenue
+  inputs: lsms_library.crop_sale_response:omitted_inputs
+  raw_variables:
+    - the served crop_production Value_sold, Quantity_sold, Quantity and Sale_response
+  assumptions:
+    - text: >-
+        a zero beside a sale of unknown size is not a zero; a missing value is served in place of
+        an understatement
+      basis: modelling-choice
+      evidence: "GH #2847, maintainer rulings D3 and of the second round, 2026-12-31"

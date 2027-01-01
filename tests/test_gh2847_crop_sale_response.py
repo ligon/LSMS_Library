@@ -337,19 +337,60 @@ def test_the_key_is_registered_with_inputs(R):
     assert KEY not in derivations.records_for('Uganda')
 
 
-def test_a_wave_that_does_not_serve_the_marker_is_summed_as_before():
-    """A harvest with no sale record is unknown only where some row of the wave
-    carries the marker: a country without it keeps its zeros inside a pooled frame."""
+def test_a_wave_that_does_not_serve_the_marker_is_summed_as_before(R):
+    """Every rule applies only in a country and wave where some row carries the
+    marker (review G1): a country without it keeps its zeros and gets no key, alone
+    or pooled with one that serves it.  ``Feature`` gives every country the column."""
     rows = [('w', 'h', '1', 'mil', 5, 0, 0, 'gate-no'), ('w', 'h', '1', 'riz', 5, N, N, pd.NA),
             ('x', 'h', '1', 'mil', 5, 0, 0, pd.NA), ('x', 'h', '1', 'riz', 5, N, N, pd.NA),
-            ('x', 'g', '1', 'mil', 5, 2, 100, pd.NA), ('x', 'g', '1', 'riz', 5, N, N, pd.NA)]
+            ('x', 'g', '1', 'mil', 5, 2, 100, pd.NA), ('x', 'g', '1', 'riz', 5, N, N, pd.NA),
+            ('x', 'q', '1', 'mil', 5, 0, 0, pd.NA), ('x', 'q', '1', 'riz', 5, 3, N, pd.NA),
+            ('x', 'p', '1', 'mil', 5, 2, 100, pd.NA), ('x', 'p', '1', 'riz', 5, 3, N, pd.NA)]
+    alone = {('x', 'g'): 100, ('x', 'h'): 0, ('x', 'p'): 100, ('x', 'q'): 0}
     revenue = gross_crop_revenue(_production(rows))
-    assert revenue['Gross_crop_revenue'].to_dict() == {('x', 'g'): 100, ('x', 'h'): 0}
+    assert revenue['Gross_crop_revenue'].to_dict() == alone
     assert revenue['Derivation'].isna().all()
+    assert not R.unknown_sale(_production(rows[2:])).any()
     other = [('w', *row[1:]) for row in rows[2:]]
     pooled = pd.concat({'A': _production(rows[:2]), 'B': _production(other)}, names=['country'])
-    got = gross_crop_revenue(pooled)['Gross_crop_revenue']
-    assert got.to_dict() == {('B', 'w', 'g'): 100, ('B', 'w', 'h'): 0}
+    got = gross_crop_revenue(pooled)
+    assert got['Gross_crop_revenue'].to_dict() == {('B', 'w', i): v for (_, i), v in alone.items()}
+    assert got['Derivation'].isna().all()
+    # ... and the same wave of an adopter does apply them.
+    adopter = gross_crop_revenue(_production([('w', *row[1:]) for row in rows]))
+    assert adopter['Gross_crop_revenue'].droplevel('t').to_dict() == {'g': 100, 'p': 100}
+    assert adopter['Derivation'].notna().all()
+
+
+def test_the_rules_that_make_a_lower_bound_are_one_tuple(R, monkeypatch):
+    """Review G2 is with the maintainer.  As built every rule marks a positive sum
+    (option a).  Option (b), a harvest with no sale record never makes a lower bound
+    and still makes a zero missing, is that rule taken out of ``LOWER_BOUND_RULES``."""
+    assert R.LOWER_BOUND_RULES == R.UNKNOWN_RULES
+    frame = _production(D3 + [('w', 'sale+none+yes', '1', 'mil', 5, 2, 100, 'reported'),
+                              ('w', 'sale+none+yes', '1', 'riz', 5, N, N, pd.NA),
+                              ('w', 'sale+none+yes', '1', 'blé', 5, N, N, 'gate-yes-blank')])
+    built = gross_crop_revenue(frame)
+    monkeypatch.setattr(R, 'LOWER_BOUND_RULES',
+                        tuple(r for r in R.UNKNOWN_RULES if r != R.UNKNOWN_NO_RECORD))
+    option_b = gross_crop_revenue(frame)
+    pd.testing.assert_series_equal(built['Gross_crop_revenue'], option_b['Gross_crop_revenue'])
+    marked = lambda r: set(r.index[r['Derivation'].notna()].get_level_values('i'))  # noqa: E731
+    assert marked(built) - marked(option_b) == {'sale+none'}
+    assert 'sale+none+yes' in marked(option_b) and 'no+none' not in option_b.index.get_level_values('i')
+    rules = option_b.attrs['gross_crop_revenue_unknown']['rules']
+    assert 'harvest-without-sale-record' not in rules['positive_lower_bound']['w']
+    assert rules['zero_omitted'] == built.attrs['gross_crop_revenue_unknown']['rules']['zero_omitted']
+
+
+def test_the_households_left_out_are_a_registered_deletion(R):
+    """Review G3: a household left out has no row to carry a key, so the registry
+    entry is a deletion (``rows: 0``) whose inputs return its sale rows."""
+    import importlib
+    derivations = importlib.import_module('lsms_library.derivations')
+    record = derivations.framework_records()[R.OMITTED_KEY]
+    assert record['rows'] == 0 and record['countries'] == ['Malawi', 'Mali']
+    assert record.resolve('inputs') is R.omitted_inputs
 
 
 def test_the_rules_are_read_by_no_build(R):

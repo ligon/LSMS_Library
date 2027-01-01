@@ -10875,10 +10875,14 @@ def gross_crop_revenue(crop_production, *, by=None, value_col='Value_sold'):
     its gate says Yes with no amount; its gate is unanswered beside a positive
     harvest; its amount is an unknown-amount code; it records a sold quantity;
     or its crop was harvested and the household holds no sale record for that
-    crop, in a wave that serves the marker.  A group holding one:
+    crop.  Every rule applies only in a country and wave where some row carries
+    a ``Sale_response``, so a country that does not serve the marker is summed
+    as before, alone or pooled.  A group holding one:
 
     - with known receipts summing to 0 is omitted, as an all-missing group is:
-      its revenue is not known to be 0;
+      its revenue is not known to be 0 (registry key
+      ``::gross_crop_revenue::zero-beside-unknown-sale-omitted``, whose inputs
+      are the sale rows of the households left out);
     - with a positive sum is kept, and that sum is a LOWER BOUND.  Its row
       carries ``Derivation`` =
       ``::gross_crop_revenue::lower-bound-beside-unknown-sale``; the registry
@@ -10925,17 +10929,21 @@ def gross_crop_revenue(crop_production, *, by=None, value_col='Value_sold'):
                 .dropna())
     # GH #2847: a zero beside a sale of unknown size is missing; a positive sum
     # beside one is a lower bound and says so on its row.
+    from . import crop_sale_response as _sale
     from .crop_sale_response import (COLUMN as _SALE_RESPONSE, LOWER_BOUND_KEY,
                                      UNKNOWN_RULES, unknown_sale_rules)
     counts = lower = None
     if value_col == 'Value_sold' and _SALE_RESPONSE in df.columns:
         rule = pd.Series(unknown_sale_rules(df, value_col=value_col), index=df.index, dtype=object)
         order = {r: k for k, r in enumerate(UNKNOWN_RULES)}
-        rules = (rule.dropna().groupby(group_by, dropna=False)
-                 .agg(lambda r: '+'.join(sorted(set(r), key=order.get))))
-        rules = rules.reindex(total.index)
+        _join = lambda r: '+'.join(sorted(set(r), key=order.get))  # noqa: E731
+        rules = rule.dropna().groupby(group_by, dropna=False).agg(_join).reindex(total.index)
+        zero = rules.notna() & total.eq(0)
+        # A positive sum is a lower bound only through a rule of LOWER_BOUND_RULES.
+        bound = rule[rule.isin(_sale.LOWER_BOUND_RULES)]
+        bound = bound.groupby(group_by, dropna=False).agg(_join).reindex(total.index)
+        rules = rules.where(zero, bound)
         holds = rules.notna()
-        zero = holds & total.eq(0)
         lower = (holds & total.gt(0))[~zero.to_numpy()]
         wave = [n for n in group_by if n in ('country', 't')]
         _k = lambda k: '/'.join(map(str, k)) if isinstance(k, tuple) else str(k)  # noqa: E731

@@ -10718,10 +10718,10 @@ valuation do not cover Malawi.
 - A crop on several plots has several zero rows. Count households and crops,
   not rows, for a share sold.
 
-*A different rule from Mali and Niger.* The ruling of 2026-11-04 keeps "did
-not sell" missing in Mali's EHCVM waves, as in Niger. The maintainer knew of
-it and chose zero for Malawi. So =gross_crop_revenue= per household listed is
-not comparable between these countries.
+*A different rule from Niger.* Niger keeps "did not sell" missing (ruling of
+2026-11-04), so =gross_crop_revenue= per household listed is not comparable
+between Malawi and Niger. Mali serves 0 as Malawi does since GH #2847
+(2026-12-31).
 
 Pinned by =tests/test_gh2775_malawi_no_sale_all_rows.py=, which recounts the
 four earlier waves from the raw files, and
@@ -10949,6 +10949,25 @@ Each household once, under the rules its rows take:
 one maize code (an amount on a =Farm-level= row) and holds no record for
 another is not marked. A crop label on both a rainy and a tree row of one
 household (1, 4, 0, 15 and 0 household-crops by wave) is one crop to it.
+
+*Awaiting the maintainer (review of 2027-01-01, G2): the lower bounds of the
+no-record rule.* 761 of the 777 marked household-waves are marked through it
+(164, 54, 217, 175, 151). The reviewer read the raw I and Q lines: for 224 a
+No is on record for every such crop (under a sibling code of the label, or on
+Q's OTHER line for the tree classes), for 58 the sale is already in the sum,
+172 are unresolved, 69 hold only crops the sale module cannot name, and 238
+hold an askable crop with no answer. The served frame cannot tell these
+apart: the I and Q lines that match no harvest row are not served. Three
+options are open. (a) As built. (b) The rule makes a zero missing and never
+marks a positive sum: 2, 0, 0, 15 and 1 households stay marked (measured;
+=crop_sale_response.LOWER_BOUND_RULES= without the rule, no other change).
+(c) Mark only where a crop is unanswered, which needs Malawi to serve or
+count the unmatched lines. The same evidence bears on the 456 households at
+0 now missing: 174 hold a recorded No for each such crop.
+
+The households left out have a registry entry of their own, a deletion
+(=::gross_crop_revenue::zero-beside-unknown-sale-omitted=); its inputs are
+their sale rows, 2,409 for the 468.
 
 *Still open, awaiting the maintainer.* Households at 0 answering Yes to a
 dry-season sale, which the table does not serve: 210, not checked, 229, 341

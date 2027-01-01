@@ -399,7 +399,9 @@ row of that crop holds a recorded amount). A "No" on an unfinished harvest is
 a zero, and an unanswered gate with no positive harvest says nothing.
 
 - **Left out.** A household whose known receipts sum to 0 beside such a sale
-  is omitted, not listed at 0: its revenue is not known.
+  is omitted, not listed at 0: its revenue is not known. The registry entry
+  `::gross_crop_revenue::zero-beside-unknown-sale-omitted` returns the sale
+  rows of the households left out (`derivation_inputs`).
 - **A lower bound.** A household with a positive sum beside such a sale is
   kept. Its row carries `Derivation` =
   `::gross_crop_revenue::lower-bound-beside-unknown-sale`, and
@@ -409,8 +411,11 @@ a zero, and an unanswered gate with no positive harvest says nothing.
 `attrs['gross_crop_revenue_unknown']` counts both by wave (`zero_omitted`,
 `positive_lower_bound`) and, under `rules`, counts each household once under
 the rules its rows take, joined by `+`. A frame without `Sale_response` is
-summed as before and has no `Derivation` column; so is a wave of a pooled
-frame in which no row carries the marker.
+summed as before and has no `Derivation` column. Every rule applies only in a
+country and wave where some row carries the marker, so a country that does
+not serve it gets the same revenue alone or pooled with one that does.
+With `by='j'` a crop's row is marked only for an unknown sale on that crop;
+it carries no warning of the household's bound.
 
 ```python
 import lsms_library as ll

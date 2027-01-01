@@ -38,8 +38,11 @@ the audit module above and by 12 test files.
   cache moves: measured 0 of 641 tables, 0 of 2,770 wave-tables, 0 of 38
   framework fingerprints, 0 of 59 build-transform fingerprints against
   `e7fe15f03`. A test probes four edits to the revenue rules.
-- A pooled frame holds countries that do not serve the marker: the no-record
-  rule applies only in a wave where some row carries one.
+- A pooled frame holds countries that do not serve the marker, and `Feature`
+  gives them the column: EVERY rule applies only in a country and wave where
+  some row carries one (review G1; the first version gated the no-record rule
+  alone, and the sold-quantity rule reached Ethiopia, Uganda, Nigeria, Burkina
+  Faso and GhanaSPS when pooled with Mali).
 - No positive sum is omitted: total revenue and positive households are the
   plain sum's.
 
@@ -65,3 +68,18 @@ the audit module above and by 12 test files.
 ## §6 Measured (cold, served frames)
 Mali and Malawi `CONTENTS.org`, last GH #2847 entries; pinned in
 `tests/test_gh2847_revenue_unknown_sale.py`.
+
+## §7 Review of 2027-01-01
+- G1 fixed as above; pinned on the served frames by pooling Mali with each of
+  the five countries.
+- G3: the households left out are a registered deletion
+  (`::gross_crop_revenue::zero-beside-unknown-sale-omitted`, `rows: 0`,
+  `omitted_inputs`).
+- G4: `missing_codes.decoded()` is the public context for a served read inside
+  `native()`; no build callable refers to it (0 hashes moved).
+- G2 is with the maintainer. Prepared: `LOWER_BOUND_RULES` names the rules
+  that mark a positive sum. Option (b) is that tuple without
+  `UNKNOWN_NO_RECORD`: one line, plus the pins of Malawi's lower bounds
+  (2, 0, 0, 15, 1 marked in place of 166, 54, 217, 188, 152). Option (c)
+  cannot be judged on the served frame: it needs Malawi's build to serve or
+  count the I/Q lines that match no harvest row (a Malawi cache event).

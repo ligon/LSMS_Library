@@ -135,3 +135,42 @@ def test_mali_cotton_sold_with_no_receipt_is_counted_once():
     assert sorted(rule.index.get_level_values('i')) == four
     plain = gross_crop_revenue(mine.drop(columns='Sale_response'))['Gross_crop_revenue']
     assert plain.tolist() == [0, 0, 0, 0]
+
+
+def test_the_inputs_of_the_households_left_out(case):
+    """Review G3: the deletion's inputs are the sale rows of each household left out."""
+    country, rows, revenue = case
+    inputs = ll.Country(country).derivation_inputs(R.OMITTED_KEY)
+    plain = gross_crop_revenue(rows.drop(columns='Sale_response'))['Gross_crop_revenue']
+    gone = plain.index.difference(revenue.index)
+    households = inputs.reset_index()[['t', 'i']].drop_duplicates()
+    assert set(map(tuple, households.to_numpy())) == set(gone)
+    receipts = pd.to_numeric(inputs['Value_sold'], errors='coerce')
+    assert receipts.fillna(0).eq(0).all()
+    assert inputs.loc[receipts.isna(), R.UNKNOWN_SALE_COLUMN].notna().all()
+    assert inputs[R.UNKNOWN_SALE_COLUMN].notna().groupby(level=['t', 'i']).any().all()
+
+
+#: Review G1: households a pooled call dropped, and gave the key, before the fix.
+LEAKED = {'Ethiopia': (8, 28), 'Uganda': (0, 108), 'Nigeria': (0, 9), 'Burkina_Faso': (0, 8),
+          'GhanaSPS': (0, 6)}
+
+
+@pytest.mark.parametrize('other', sorted(LEAKED))
+def test_a_country_without_the_marker_is_the_same_pooled_with_mali(other):
+    """``Feature`` gives every country the column once one adopter is in the call.  A
+    country that serves no marker must get the revenue it gets alone, and no key."""
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        alone = gross_crop_revenue(ll.Country(other).crop_production())
+        pooled_rows = ll.Feature('crop_production')(['Mali', other])
+        pooled = gross_crop_revenue(pooled_rows)
+        mali = gross_crop_revenue(ll.Country('Mali').crop_production())
+    assert list(alone.columns) == ['Gross_crop_revenue']
+    assert 'Sale_response' in pooled_rows.columns
+    theirs = pooled.xs(other, level='country')
+    assert theirs['Derivation'].isna().all()
+    pd.testing.assert_frame_equal(theirs[['Gross_crop_revenue']].sort_index(), alone.sort_index(),
+                                  check_dtype=False)
+    ours = pooled.xs('Mali', level='country').sort_index()
+    pd.testing.assert_frame_equal(ours, mali.sort_index(), check_dtype=False)

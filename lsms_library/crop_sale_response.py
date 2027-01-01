@@ -92,8 +92,7 @@ UNKNOWN_QUANTITY = 'quantity-without-receipt'
 #: sit on another row (a ``Farm-level`` row) and leave its harvest rows NA; a No or
 #: a blank on another row of the crop does not explain the row (one served label can
 #: cover several crop codes, each with its own answer).  Only in a wave where some
-#: row carries a ``Sale_response``, so a country that does not serve the column is
-#: summed as before inside a pooled frame.
+#: row carries a ``Sale_response``, as every rule (:func:`unknown_sale_rules`).
 UNKNOWN_NO_RECORD = 'harvest-without-sale-record'
 #: A sale the country knows of and does not serve (:data:`UNSERVED_SALE_COLUMN`).
 UNKNOWN_UNSERVED = 'unserved'
@@ -108,6 +107,14 @@ UNSERVED_SALE_COLUMN = 'Sale_unserved'
 #: The ``Derivation`` key on a ``gross_crop_revenue`` row that is a lower bound: a
 #: positive sum of known receipts beside a sale of unknown size (D4).
 LOWER_BOUND_KEY = '::gross_crop_revenue::lower-bound-beside-unknown-sale'
+#: The registry key of the households LEFT OUT: known receipts summing to 0 beside a
+#: sale of unknown size.  A deletion (``rows: 0``): no row survives to carry it.
+OMITTED_KEY = '::gross_crop_revenue::zero-beside-unknown-sale-omitted'
+#: The rules that make a positive sum a lower bound.  A rule left out of this tuple
+#: still makes a ZERO missing and never marks a positive sum.  Awaiting the
+#: maintainer (review G2): whether :data:`UNKNOWN_NO_RECORD` belongs here.  As
+#: built it does (option a); option (b) is this tuple without it.
+LOWER_BOUND_RULES = UNKNOWN_RULES
 #: The column :func:`lower_bound_inputs` adds: the rule a row takes, NA for none.
 UNKNOWN_SALE_COLUMN = 'Unknown_sale'
 
@@ -366,16 +373,17 @@ def unknown_sale_rules(rows, *, value_col='Value_sold'):
     level = lambda c: pd.Series(np.asarray(rows.index.get_level_values(c), dtype=object))  # noqa: E731
     wave = [c for c in ('country', 't') if c in names]
     crop = next((c for c in ('j', 'crop') if c in names), None)
+    # Every rule applies only in a country and wave where some row carries a marker:
+    # a country that does not serve the column is summed as before, pooled or not.
+    marked = pd.Series(~is_(None))
+    serves = (marked.groupby([level(c).astype('string').fillna('\x00') for c in wave], sort=False)
+              .transform('any').to_numpy(dtype=bool) if wave else np.full(n, bool(marked.any())))
     no_record = np.zeros(n, dtype=bool)
     if crop is not None and 'i' in names:
-        keys = pd.DataFrame({c: level(c).astype('string').fillna('\x00') for c in wave + ['i', crop]})
+        keys = [level(c).astype('string').fillna('\x00') for c in wave + ['i', crop]]
         amount = pd.Series(is_(REPORTED, CONTRADICTS_GATE))     # a zero from a No is no amount
-        crop_has = amount.groupby([keys[c] for c in keys], sort=False).transform('any')
-        marked = pd.Series(~is_(None))
-        wave_has = (marked.groupby([keys[c] for c in wave], sort=False).transform('any')
-                    if wave else pd.Series(np.full(n, bool(marked.any()))))
-        no_record = (harvested & is_(None) & ~crop_has.to_numpy(dtype=bool)
-                     & wave_has.to_numpy(dtype=bool))
+        crop_has = amount.groupby(keys, sort=False).transform('any').to_numpy(dtype=bool)
+        no_record = harvested & is_(None) & ~crop_has
 
     tests = {
         UNKNOWN_YES_BLANK: is_(GATE_YES_BLANK),
@@ -387,7 +395,7 @@ def unknown_sale_rules(rows, *, value_col='Value_sold'):
                            if UNSERVED_SALE_COLUMN in rows.columns else np.zeros(n, dtype=bool)),
     }
     for rule in reversed(UNKNOWN_RULES):
-        out[tests[rule] & no_receipt] = rule
+        out[tests[rule] & no_receipt & serves] = rule
     return out
 
 
@@ -396,6 +404,38 @@ def unknown_sale(rows, *, value_col='Value_sold'):
     (:func:`unknown_sale_rules` names the rule)."""
     return np.array([r is not None for r in unknown_sale_rules(rows, value_col=value_col)],
                     dtype=bool)
+
+
+def _revenue_inputs(key, wave, country):
+    from . import missing_codes
+    from .country import Country
+    from .derivations import framework_records
+    from .transformations import gross_crop_revenue
+
+    frames = {}
+    for c in ([country] if country else framework_records()[key]['countries']):
+        # The inputs are SERVED rows; ``derivation_inputs`` calls this inside
+        # ``missing_codes.native()``, so the read is made decoded again.
+        with missing_codes.decoded():
+            rows = Country(c).crop_production(waves=None if wave is None else [wave])
+        revenue = gross_crop_revenue(rows)
+        by = list(revenue.index.names)
+        household = pd.MultiIndex.from_arrays([rows.index.get_level_values(x) for x in by], names=by)
+        rule = unknown_sale_rules(rows)
+        unknown = np.array([r is not None for r in rule])
+        receipt = pd.to_numeric(rows['Value_sold'], errors='coerce').notna().to_numpy()
+        if key == LOWER_BOUND_KEY:
+            chosen = revenue.index[revenue['Derivation'].eq(key).fillna(False).to_numpy(dtype=bool)]
+        else:       # left out: holds an unknown sale and a receipt, and is not listed
+            chosen = (household[unknown].unique().intersection(household[receipt].unique())
+                      .difference(revenue.index))
+        keep = household.isin(chosen) & (receipt | unknown)
+        out = rows[keep].copy()
+        out[UNKNOWN_SALE_COLUMN] = pd.array(rule[keep], dtype='string')
+        frames[c] = out
+    result = frames[country] if country else pd.concat(frames, names=['country'])
+    result.attrs['id_converted'] = True
+    return result
 
 
 def lower_bound_inputs(wave=None, country=None) -> pd.DataFrame:
@@ -408,33 +448,11 @@ def lower_bound_inputs(wave=None, country=None) -> pd.DataFrame:
     keep the served index, so they join to the revenue row on ``(t, i)``.  One
     country's rows, or every registered country's under a ``country`` level.
     """
-    from .country import Country
-    from .derivations import framework_records
-    from .transformations import gross_crop_revenue
+    return _revenue_inputs(LOWER_BOUND_KEY, wave, country)
 
-    from . import missing_codes
 
-    frames = {}
-    for c in ([country] if country else framework_records()[LOWER_BOUND_KEY]['countries']):
-        # The inputs are SERVED rows.  ``derivation_inputs`` calls this inside
-        # ``missing_codes.native()``; a table this read has to build must be built
-        # as every other read builds it, so the block is left for the read.
-        token = missing_codes._NATIVE.set(False)
-        try:
-            rows = Country(c).crop_production(waves=None if wave is None else [wave])
-        finally:
-            missing_codes._NATIVE.reset(token)
-        revenue = gross_crop_revenue(rows)
-        marked = revenue.index[revenue['Derivation'].eq(LOWER_BOUND_KEY).fillna(False)
-                               .to_numpy(dtype=bool)] if 'Derivation' in revenue else revenue.index[:0]
-        household = pd.MultiIndex.from_arrays(
-            [rows.index.get_level_values(x) for x in marked.names], names=marked.names)
-        rule = unknown_sale_rules(rows)
-        receipt = pd.to_numeric(rows['Value_sold'], errors='coerce').notna().to_numpy()
-        keep = household.isin(marked) & (receipt | np.array([r is not None for r in rule]))
-        out = rows[keep].copy()
-        out[UNKNOWN_SALE_COLUMN] = pd.array(rule[keep], dtype='string')
-        frames[c] = out
-    result = frames[country] if country else pd.concat(frames, names=['country'])
-    result.attrs['id_converted'] = True
-    return result
+def omitted_inputs(wave=None, country=None) -> pd.DataFrame:
+    """``inputs`` of :data:`OMITTED_KEY`: the served sale rows of each household left
+    out of ``gross_crop_revenue`` because its receipts sum to 0 beside a sale of
+    unknown size.  Same columns as :func:`lower_bound_inputs`."""
+    return _revenue_inputs(OMITTED_KEY, wave, country)

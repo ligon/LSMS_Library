@@ -8532,4 +8532,12 @@ Each household once, under the rules its rows take:
 Still open: nothing for Mali.  (The shared reader also reads a boolean =Sale_unserved= where a
 country serves one; Mali does not.)
 
+*Review of the second rulings (2027-01-01).*  Every rule now applies only in a country and wave
+where some row carries =Sale_response=: pooled with Mali through =Feature=, a country that serves
+no marker used to lose households through the sold-quantity rule (Ethiopia 8 at 0) and be given
+a key it has no inputs for (Uganda 108, Ethiopia 28, Nigeria 9, Burkina Faso 8, GhanaSPS 6).  The
+households left out have a registry entry of their own, a deletion,
+=::gross_crop_revenue::zero-beside-unknown-sale-omitted=, whose inputs are their sale rows
+(4,825 rows for Mali's 846).  No Mali figure above moves.
+
 Pinned by =tests/test_gh2847_revenue_unknown_sale.py= and =tests/test_gh2847_mali_no_sale.py=.
