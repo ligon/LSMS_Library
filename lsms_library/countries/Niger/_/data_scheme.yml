@@ -454,6 +454,9 @@ Data Scheme:
       type: float
       optional: true
     intercropped: bool
+    # Native 16C vague in 2021-22. Other waves and sale-only rows lack it.
+    # Group 1 has uncertain 16A/16C plot links, see #2592.
+    FieldworkGroup: {type: int, optional: true}
     HarvestStatusCode:
       type: int
       optional: true
@@ -917,6 +920,10 @@ Data Scheme:
     #          For 83 CS07 readings we infer Gramme from the quoted price
     #          and weight (GH #2335). Derivation identifies them and
     #          derivation_inputs returns the reported Kg and native answers.
+    #          GH #2636 revises separate 2014-15 full-tiya slots. In visit 2,
+    #          u is Kg or Tiya with the original Gramme in u_native. In visit 1,
+    #          the unresolved Quantity is blank with its answer in Quantity_native.
+    #          Both native columns are blank outside their respective changes.
     #
     # Both Country and Feature expose the food under `j`. Join to household
     # purchases on t, v and j, adding visit and u when relevant. Multiple
@@ -982,6 +989,12 @@ Data Scheme:
     index: (t, v, j, u, variety, visit, obs)
     Price: float
     Quantity: float
+    u_native:
+      type: str
+      optional: true
+    Quantity_native:
+      type: float
+      optional: true
     Description:
       type: str
       optional: true
