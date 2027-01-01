@@ -20,10 +20,12 @@ yield rule or by any classifier.*
   GPS-positive plots /before/ the harvest restriction.  With a positive harvest
   in kilograms under the default =yield_kg(on='plot')= ladder there are *436*
   and *919* (truth on the 436: 171 hectares, 265 acres; on all 537 it is the
-  audit's 217 / 320).  Of the 101 / 204 that drop out, 27 / 87 have a harvest
-  only in units the default ladder does not convert, and 74 / 117 have no
-  harvest row on the plot under either ladder.  Without GPS: 109 / 34 plots, of
-  which 85 / 28 have kilograms.
+  audit's 217 / 320).  Of the 101 / 204 that drop out, 27 / 87 get kilograms
+  only from the shipped factors (the side arm below).  The other 74 / 117 get
+  none under either ladder: 18 / 33 have no =crop_production= row at all, 17 /
+  45 have rows with no positive quantity, and 39 / 39 have a positive quantity
+  in a unit neither ladder converts.  Without GPS: 109 / 34 plots, of which 85 /
+  28 have kilograms.
 - /Idiosyncrasy that matters here: the default ladder converts three units./
   On Malawi, =harvest_kg(cp)= serves =Kilogramme=, =50 kg Bag= and =90 kg Bag=
   (124,032 rows, =metric=) and the 319 rows with a =Quantity_kg=; 72,657 rows
@@ -138,11 +140,12 @@ the 573, 316 decisive (55.1%), 65.8% right.  Still far from the bar.
   | 2024-25 |   238 | 0.06 [-0.07, 0.19]  | 0.17 [0.00, 0.24]                 |               0.87 |             12.88 |
   | Pooled  | 1,123 | 0.25 [0.18, 0.33]   | 0.34 [0.27, 0.43]                 |               1.10 |              4.78 |
 
-  (2013-14 has 3 plots.)  Every interval excludes both 1 and 2.  The answer
+  (2013-14 has 3 plots.)  Every interval in the table excludes both 1 and 2.  The answer
   barely moves with the size of the plot (=r= = 0.23), so the errors-in-variables
   bracket [0.25, 4.78] contains both stories and rules out neither: the slope
   cannot tell distances from areas.  2019-20 Panel is the one file with a steeper
-  line (OLS 0.79, median regression 1.06).
+  line (OLS 0.79 [0.51, 1.07], median regression 1.06): its interval includes 1,
+  the slope of an area, and excludes 2.
 - /Two readings per plot./  The square is log-nearer GPS on 880 plots (78.4%)
   and the literal reading on 243; but "nearer" is not "near": 320 squares and
   52 literal readings are within 2x.  Which is nearer is mostly arithmetic: a
@@ -207,10 +210,10 @@ under either scheme, for either code.*
 - Code 3: overall accuracy is 41-54% over five classes (the largest, =none=, is
   39.6%).  The number carries it (tree importance 0.75, the enumerator's share
   of =none= 0.22, yields 0.02); the tree with yields matches the tree without
-  (49.8 against 49.6, 53.6 against 52.7).  What the confident classifications
-  say is =none=: at 0.85 the tree classifies 155 / 174 plots at 84.5 / 85.1%,
-  and with abstention the area within 2x stays at 58 / 67 of 1,123 against 52
-  as labelled.  Using every prediction gives 26.1% / 31.0% within 2x, no better
+  (49.8 against 49.6, 53.6 against 52.7).  At 0.85 the tree classifies 155 / 174
+  plots at 84.5 / 85.1%, yet with abstention the area within 2x only moves to
+  58 / 67 of 1,123 from 52 as labelled: at most 6 / 15 confident classifications
+  name a reading that gives a usable area.  Using every prediction gives 26.1% / 31.0% within 2x, no better
   than the enumerator baseline's 30.8% on the test plots.  The yield rule over the
   label's readings is right on 27.7% of its 548 decisive plots.
 - /Applied to the plots without GPS/ (frozen best by the stated rule; neither
@@ -225,7 +228,13 @@ The rule on a crop-specific planted share (none is served on these rosters);
 unfinished harvests; whether yields on code 1 plots with the farmer's estimate
 in place of GPS would give a different reference; any model beyond the three
 named; a code 2 =none= class.  The enumerator tendency is computed once from all
-GPS plots, not inside folds.
+GPS plots, not inside folds.  District folds key on the cover page's district
+/label/, and the labels are not stable across waves (=Zomba= in 2010-11 and
+2013-14, =Zomba Non-City= from 2016-17, both in 2019-20 and 2024-25), so
+leaving one label out can leave the same district in the training folds.  Region
+is the first digit of the district code, which puts 212 plots of code 401 in a
+fourth "region".  Each of these favours the rule or the classifiers, which fail
+anyway.
 
 * 2026-12-29 -- =plot_features= self-reported units =Hectare (2)= and =Square Meters (3)= against GPS (GH #1977, pre-ruling audit)
 
