@@ -27,7 +27,8 @@ Data Scheme:
     Generation: int
     Distance: int
     Affinity: str
-    Educational Attainment: str
+    # No education column: `Educational Attainment` lives in
+    # individual_education only (ruling, GH #2845).
   individual_education:
     index: (t, i, pid)
     Educational Attainment: str
