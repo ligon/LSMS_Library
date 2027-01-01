@@ -280,6 +280,10 @@ def test_held_solid_gallons_have_no_stated_weight(served):
     _, fa, kgf = served
     solid = _u(fa) == 'Gallon'
     assert not kgf[solid]['KgFactorSource'].astype(str).eq('metric').any()
+    # Not "as before": without the alcohol rows the pooled own-production
+    # estimate for the bare label is 0.040 kg (was 0.676).  Neither is a weight.
+    assert set(kgf[solid]['KgFactorSource'].astype(str)) == {'unit_nonpurchase'}
+    assert np.allclose(kgf[solid]['kg_per_unit'], 0.04)
 
 
 @pytest.mark.requires_s3

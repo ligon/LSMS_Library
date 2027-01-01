@@ -47,10 +47,16 @@ GHANASPS_KG = 1_418_145.1441629913
 #: expenditures also enter the pooled nonpurchase evidence. Previously
 #: 10_197_726.587048467 kg, unit 798_346, unit_nonpurchase 28_789 and
 #: item_unit 529_055. The other two source counts are unchanged.
-GHANALSS_KG = 10_201_459.015610892
+#: Issue 2793, ruling 2026-12-31: a liquid by the gallon states its volume
+#: (``Gallon (4.54609 litres)``), so 1,050 own-production rows leave the
+#: inferred rungs for ``metric``: 203 from item_unit_nonpurchase (was
+#: 288_017), 847 from unit_nonpurchase (was 29_168).  The 57 solid rows left
+#: on ``Gallon`` stay on unit_nonpurchase at a new pooled factor (0.676 ->
+#: 0.040 kg).  Was 10_201_459.015610892 kg.
+GHANALSS_KG = 10_208_770.42447032
 #: ``attrs['kg_factor_sources']`` on GhanaLSS ``food_quantities``.
-GHANALSS_SOURCES = {'item_unit_nonpurchase': 288_017, 'unit': 798_779,
-                    'unit_nonpurchase': 29_168, 'item_unit': 529_088,
+GHANALSS_SOURCES = {'item_unit_nonpurchase': 287_814, 'unit': 798_779,
+                    'unit_nonpurchase': 28_321, 'item_unit': 529_088,
                     'item_unit_tight': 5_857}
 GHANASPS_SOURCES = {'item_unit_nonpurchase': 0, 'unit': 276_559,
                     'unit_nonpurchase': 0, 'item_unit': 92_331,
@@ -64,7 +70,9 @@ GHANASPS_SOURCES = {'item_unit_nonpurchase': 0, 'unit': 276_559,
 #: 2012-13, and 2016-17; -15 households in 2012-13).
 #: Issue 2793, after the 1072 exclusions above. The restored visits
 #: and pooled factors move energy from 15_455_729_146.844383 kcal.
-GHANALSS_ENERGY = 15_456_955_071.748055
+#: The stated gallon of a liquid (ruling 2026-12-31) moves it from
+#: 15_456_955_071.748055 kcal, in 237 households.
+GHANALSS_ENERGY = 15_460_446_575.19122
 # Keep the #1509 total and the #1990 oil contribution separately checkable.
 UGANDA_ENERGY = 2_065_011_048.4727514
 # GH #1990 restored 62.89 litres of oil in 2019-20. At the existing 1 kg
