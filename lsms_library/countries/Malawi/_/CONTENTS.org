@@ -11031,6 +11031,13 @@ before). No revenue value moves.
   the households left out (=::gross_crop_revenue::zero-beside-unknown-sale-omitted=,
   a deletion) are 1,869 rows for 335.
 
+*Limit, 2024-25 rainy season.* That wave's script gives the assembler only
+Module I's No lines (a positive I sale is a Farm-level row built beside it,
+GH #2775), so the sibling rule cannot see a Yes there: a crop sold under its
+own code or a sibling code could take a sibling No. It does so on 0 rows
+today (the wave's 2 keyed rows are Module P citrus; pinned in
+=tests/test_gh2775_malawi_2024_no_sales.py=). Open.
+
 *Held, open until the questionnaire is read: the tree module's OTHER line.*
 Module P lists fodder, fertiliser and fuel-wood trees (1800, 1900, 2000) that
 Module Q has no code for; Q has only OTHER (18, P's 21). Where a household

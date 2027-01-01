@@ -423,7 +423,7 @@ In Malawi the sale question is asked per crop code and one label covers
 several codes. A "No" recorded under another code of the same crop, one the
 household has no harvest row for, is served on the crop's harvest rows as a
 No, with `Malawi::crop_production::no-sale-sibling-code` in the row's
-`Derivation` (507 rows). Those households are listed at 0.
+`Derivation` (507 rows). Of the 345 household-waves holding such a row, 135 that would otherwise be left out are listed at 0, 28 that held no sale information before are listed at 0, 160 have a positive revenue and do not move, and the rest stay left out for another crop.
 
 ```python
 import lsms_library as ll
