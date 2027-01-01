@@ -224,7 +224,12 @@ def test_every_released_no_and_every_blank(harvest, sale):
 
     out = Country('Malawi').crop_production(waves=[WAVE]).reset_index()
     out = out[out.production_obs.str.startswith(f'reported:{harvest.upper()}:')]
-    zero = out[out.Sale_gate.eq('no')]
+    # GH #2847 (ruling of 2027-01-01): a No under a sibling code of the crop carries its
+    # own key and is pinned in tests/test_gh2847_malawi_sibling_code_no.py (2 tree rows).
+    sibling = out.Derivation.astype('string').str.contains(
+        'Malawi::crop_production::no-sale-sibling-code', regex=False).fillna(False).astype(bool)
+    assert int(sibling.sum()) == {'G': 0, 'P': 2}[harvest.upper()]
+    zero = out[out.Sale_gate.eq('no') & ~sibling]
     assert len(zero) == SERVED[harvest.upper()]
     ids = Country('Malawi').updated_ids.get(WAVE, {})
     expected = set(zip(no.i.map(lambda x: ids.get(x, x)), 'reported:' + harvest.upper() + ':' + no.native))

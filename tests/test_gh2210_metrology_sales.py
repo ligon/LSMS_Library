@@ -88,6 +88,9 @@ REVIEWED_OWN_SALE_KEYS = frozenset({
     "Ethiopia::crop_production::sale-quantity-in-sale-unit",
     "Ethiopia::crop_production::sect12-q7-zero-sold",
     "Tanzania::crop_production::r1-short-sale-kg-hundredfold",
+    # GH #2847 (2027-01-01): the household's own "No", recorded under a sibling code of
+    # the crop; the row holds 0 / 0 and no price.
+    "Malawi::crop_production::no-sale-sibling-code",
 })
 
 #: The columns the sale fit reads from a row.  A key touching any of them is

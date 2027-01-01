@@ -8540,4 +8540,10 @@ households left out have a registry entry of their own, a deletion,
 =::gross_crop_revenue::zero-beside-unknown-sale-omitted=, whose inputs are their sale rows
 (4,825 rows for Mali's 846).  No Mali figure above moves.
 
+*Third rulings (@ligon, 2027-01-01).*  A harvested crop with no sale record never makes a lower
+bound; it only keeps a zero from being listed (=crop_sale_response.LOWER_BOUND_RULES=).  Mali
+holds no such row (0 in every wave), so no Mali figure moves: still 5, 840, 0 and 1 households
+missing and 1, 5, 1 and 0 lower bounds (50 input rows for the 7).  The second of those rulings,
+a "No" under a sibling crop code, is Malawi's build only.  No Mali cache rebuilds for them.
+
 Pinned by =tests/test_gh2847_revenue_unknown_sale.py= and =tests/test_gh2847_mali_no_sale.py=.

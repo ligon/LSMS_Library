@@ -69,7 +69,10 @@ LABEL_KEYS = {'Malawi::crop_production::cowpea-from-crop-text'}
 # weight keys individually, retaining every row and every basis key.
 WEIGHT_KEYS = {f'Malawi::crop_production::{side}-kg-{kind}-unit-text'
                for side in ('harvest', 'sold') for kind in ('in', 'factor-of')}
-SIDE_KEYS = LABEL_KEYS | WEIGHT_KEYS
+#: Not a rung: a "No" recorded under a sibling code of the crop (GH #2847, ruling of
+#: 2027-01-01), on harvest rows the ladder put no report on.  The row holds 0 / 0.
+NO_SALE_KEYS = {'Malawi::crop_production::no-sale-sibling-code'}
+SIDE_KEYS = LABEL_KEYS | WEIGHT_KEYS | NO_SALE_KEYS
 #: Not Malawi's: the GH #1964 relabel merge's framework entry, registered for every
 #: country's crop_production and stamped only on a ``labels=`` call (its
 #: ``relabel-dedup`` twin was retired by the ruling of 2026-12-22).

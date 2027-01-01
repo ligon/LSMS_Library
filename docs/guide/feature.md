@@ -419,6 +419,12 @@ not serve it gets the same revenue alone or pooled with one that does.
 With `by='j'` a crop's row is marked only for an unknown sale on that crop;
 it carries no warning of the household's bound.
 
+In Malawi the sale question is asked per crop code and one label covers
+several codes. A "No" recorded under another code of the same crop, one the
+household has no harvest row for, is served on the crop's harvest rows as a
+No, with `Malawi::crop_production::no-sale-sibling-code` in the row's
+`Derivation` (507 rows). Those households are listed at 0.
+
 ```python
 import lsms_library as ll
 from lsms_library.transformations import gross_crop_revenue

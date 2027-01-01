@@ -10950,24 +10950,112 @@ one maize code (an amount on a =Farm-level= row) and holds no record for
 another is not marked. A crop label on both a rainy and a tree row of one
 household (1, 4, 0, 15 and 0 household-crops by wave) is one crop to it.
 
-*Awaiting the maintainer (review of 2027-01-01, G2): the lower bounds of the
-no-record rule.* 761 of the 777 marked household-waves are marked through it
-(164, 54, 217, 175, 151). The reviewer read the raw I and Q lines: for 224 a
-No is on record for every such crop (under a sibling code of the label, or on
-Q's OTHER line for the tree classes), for 58 the sale is already in the sum,
-172 are unresolved, 69 hold only crops the sale module cannot name, and 238
-hold an askable crop with no answer. The served frame cannot tell these
-apart: the I and Q lines that match no harvest row are not served. Three
-options are open. (a) As built. (b) The rule makes a zero missing and never
-marks a positive sum: 2, 0, 0, 15 and 1 households stay marked (measured;
-=crop_sale_response.LOWER_BOUND_RULES= without the rule, no other change).
-(c) Mark only where a crop is unanswered, which needs Malawi to serve or
-count the unmatched lines. The same evidence bears on the 456 households at
-0 now missing: 174 hold a recorded No for each such crop.
+*The third rulings* (@ligon, 2027-01-01, on GH #2847, after the review of that
+day). The table and the by-rule lines above are the second rulings' and are
+kept as the record of what the no-record rule did; what is served now is
+below.
 
-The households left out have a registry entry of their own, a deletion
-(=::gross_crop_revenue::zero-beside-unknown-sale-omitted=); its inputs are
-their sale rows, 2,409 for the 468.
+The review read every raw I and Q line. Of the 777 household-waves the
+no-record rule marked as lower bounds, 761 were marked through it alone, and
+for most of them the marker reflected how the modules are keyed (one label
+over several codes, tree classes Module Q cannot name), not a sale. Two
+rulings follow.
+
+1. *A harvested crop with no sale record never makes a lower bound.* It only
+   keeps a household whose receipts sum to 0 from being listed at 0
+   (=crop_sale_response.LOWER_BOUND_RULES= leaves the rule out). Lower bounds
+   are 2, 0, 0, 15 and 1 by wave again (12,640, 0, 0, 287,700 and 64,000 MWK),
+   and a household with a positive sum beside such a crop is served unmarked.
+2. *A "No" recorded under a sibling code of the same crop label answers the
+   crop.* Module I / Q asks the sale question per household and crop code, and
+   Modules G and I are keyed independently: a household harvests maize under
+   code 2 and answers No for maize under code 1, for which it has no harvest
+   row. =derive_no_sale_sibling_code= (=malawi.py=) gives the harvest row the
+   No where (a) the ladder put no report on it and its own code has no I / Q
+   line; (b) the household holds lines of the same module under other codes of
+   the row's label that it has no harvest row for; (c) every one of those
+   lines says No and records no amount. The label is the crop table's
+   (=harmonize_crop=): Maize 1-4, Tobacco 5-10, Groundnut 11-16, Rice 17-26 and
+   Citrus (tree codes 5, 10, 11). The row is served as any other No (0 / 0,
+   =Sale_gate= no, =Sale_response= =gate-no=) and carries
+   =Malawi::crop_production::no-sale-sibling-code= in =Derivation=
+   (=_/derivations.yml=; =derivation_inputs= returns the No lines: 108, 51,
+   175, 25 and 2 by wave). A No under a code the household also harvested
+   answers that code only (2013-14 =2649-001=: maize 3 harvested, the No is for
+   maize 1, also harvested; still no record).
+
+| wave    | rows with the key | households | of which with a positive revenue | crops                                      |
+|---------+-------------------+------------+----------------------------------+--------------------------------------------|
+| 2010-11 |               121 |        102 |                               45 | Maize, Groundnut, Rice                     |
+| 2013-14 |                57 |         51 |                               24 |                                            |
+| 2016-17 |               300 |        165 |                               78 |                                            |
+| 2019-20 |                27 |         25 |                               11 |                                            |
+| 2024-25 |                 2 |          2 |                                2 | Citrus (Module Q)                          |
+
+In all 507 rows (Maize 426, Groundnut 64, Rice 15, Citrus 2), 345
+household-waves. =Sale_response= is now =gate-no= on 131,569 rows (131,062
+before). No revenue value moves.
+
+=gross_crop_revenue= on the served frame, cold build, third rulings:
+
+| wave    | listed by the plain sum | at 0, missing | listed now | of which at 0 | lower bounds | their sum, MWK | mean now |
+|---------+-------------------------+---------------+------------+---------------+--------------+----------------+----------|
+| 2010-11 |                  10,254 |            62 |     10,192 |         5,235 |            2 |         12,640 |   15,191 |
+| 2013-14 |                   3,113 |            23 |      3,090 |         1,448 |            0 |              0 |   39,872 |
+| 2016-17 |                  11,740 |           112 |     11,628 |         6,352 |            0 |              0 |   56,488 |
+| 2019-20 |                  11,503 |            98 |     11,405 |         4,816 |           15 |        287,700 |   65,307 |
+| 2024-25 |                  11,668 |            40 |     11,628 |         5,201 |            1 |         64,000 |  279,642 |
+
+| wave    | missing, by rule                                                            | lower bound, by rule                           |
+|---------+-----------------------------------------------------------------------------+------------------------------------------------|
+| 2010-11 | no sale record 62                                                           | Yes without amount 1, blank beside harvest 1   |
+| 2013-14 | no sale record 20, quantity without receipt 1, both 1, Yes without amount 1 |                                                |
+| 2016-17 | no sale record 110, Yes without amount 2                                    |                                                |
+| 2019-20 | no sale record 89, blank beside harvest 8, both 1                           | blank beside harvest 13, Yes without amount 2  |
+| 2024-25 | no sale record 40                                                           | quantity without receipt 1                     |
+
+- *Returned to 0*: 40, 8, 78, 9 and 0 households (135) that the second
+  rulings left out are listed at 0 again. The reviewer counted 131 by
+  labelling each code from the harvest rows that use it; the crop table also
+  makes four rice households siblings (2010-11 =205064120311=: rice 23
+  harvested, the No is under another rice code; three more in 2016-17).
+- *Newly listed at 0*: 17, 5, 4 and 2 households (28) that held no sale
+  information at all, and so were in neither count, now hold the sibling No
+  and are listed at 0. Two more such households of 2016-17 now have a zero
+  and another crop with no record: they are counted missing (which is why
+  2016-17 falls by 76, not 78). The plain sum lists 17, 5, 6, 2 and 0 more.
+- *Still missing*: 62, 23, 112, 98 and 40 (335; 468 under the second rulings).
+- Harvest rows with no sale record: 209, 88, 343, 315 and 251 (were 327, 108,
+  629, 340, 253): Fuel Wood Trees 248, Maize 140, Groundnut 74, Nkwani 68.
+- The lower-bound inputs are 137 rows for 18 household-waves; the inputs of
+  the households left out (=::gross_crop_revenue::zero-beside-unknown-sale-omitted=,
+  a deletion) are 1,869 rows for 335.
+
+*Held, open until the questionnaire is read: the tree module's OTHER line.*
+Module P lists fodder, fertiliser and fuel-wood trees (1800, 1900, 2000) that
+Module Q has no code for; Q has only OTHER (18, P's 21). Where a household
+harvested such a tree and holds a Q OTHER line saying No that no harvested
+OTHER tree owns, the No may be its answer for that tree. Nobody has read the
+IHS questionnaires for whether Q's OTHER line is asked about those trees, so
+the line is NOT read: the catch-all codes (I 48, Q OTHER) neither give nor
+take a sibling answer (=_CATCH_ALL_SALE_CODES=), and these households stay
+missing: 0, 0, 2, 26 and 15 (43) whose only unexplained crops are such trees
+with such a No (the reviewer's 42 and 1). The one household with both kinds
+of evidence, 2019-20 panel =0743-001= (served as =206100500102=), falls on
+the missing side: its groundnut (code 13) is answered by a sibling code and
+carries the key, its fuel wood (3 pieces) is not answered, so it is not
+listed. TODO: read Module Q of the IHS3 to IHS6 questionnaires for the scope
+of OTHER; if it covers the three tree classes, serve the No on those rows
+under a key of its own and these 43 return to 0.
+
+*Not decided by these rulings*, and unchanged: the other households at 0
+beside a harvest with no sale record (the review's classes B, C1, C2: an
+unmatched line of another label, an askable crop with no answer, a crop the
+module cannot name) stay missing.
+
+*Caches.* =malawi.py= changed, so every Malawi table rebuilds once (the
+country module is in every table's hash). No other country rebuilds for the
+third rulings.
 
 *Still open, awaiting the maintainer.* Households at 0 answering Yes to a
 dry-season sale, which the table does not serve: 210, not checked, 229, 341
@@ -10975,7 +11063,8 @@ and 395 (the GH #2775 entry above; not re-measured). It needs Malawi to
 serve a boolean =Sale_unserved= on the household's rows, which
 =gross_crop_revenue= already reads when present.
 
-Pinned by =tests/test_gh2847_revenue_unknown_sale.py=.
+Pinned by =tests/test_gh2847_revenue_unknown_sale.py= and
+=tests/test_gh2847_malawi_sibling_code_no.py=.
 
 
 * 2026-12-23 -- the food scripts drop empty food lines first (GH #2398, PR #2402)

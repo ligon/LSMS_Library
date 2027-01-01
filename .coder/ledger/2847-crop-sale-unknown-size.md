@@ -77,9 +77,27 @@ Mali and Malawi `CONTENTS.org`, last GH #2847 entries; pinned in
   `omitted_inputs`).
 - G4: `missing_codes.decoded()` is the public context for a served read inside
   `native()`; no build callable refers to it (0 hashes moved).
-- G2 is with the maintainer. Prepared: `LOWER_BOUND_RULES` names the rules
-  that mark a positive sum. Option (b) is that tuple without
-  `UNKNOWN_NO_RECORD`: one line, plus the pins of Malawi's lower bounds
-  (2, 0, 0, 15, 1 marked in place of 166, 54, 217, 188, 152). Option (c)
-  cannot be judged on the served frame: it needs Malawi's build to serve or
-  count the I/Q lines that match no harvest row (a Malawi cache event).
+- G2 was ruled on 2027-01-01 (§8).
+
+## §8 Third rulings (2027-01-01)
+- **Option (b).** `LOWER_BOUND_RULES` is `UNKNOWN_RULES` without
+  `UNKNOWN_NO_RECORD`: a harvest with no sale record makes a zero missing and
+  never marks a positive sum. Malawi lower bounds 2, 0, 0, 15, 1; Mali
+  unchanged. The lower-bound inputs name only the rules of that tuple.
+- **A "No" under a sibling code answers the crop (Malawi).** Done in the
+  build, `malawi.derive_no_sale_sibling_code`, called at the end of
+  `_serve_no_sales`: the evidence (I / Q lines that match no harvest row) is
+  not on the served frame. Reuses `crop_sale_response.answers` on the key
+  `(i, label, perennial)`; `classify` / `answers` / `serve` are not edited, so
+  Mali's hashes do not move. Key `Malawi::crop_production::no-sale-sibling-code`,
+  inputs `inputs_no_sale_sibling_code` (reads the served wave rows for which
+  rows took the key, then the raw lines).
+- **Not reinvented:** the served No is the existing `gate-no` shape of GH
+  #2775 (0 / 0, `Sale_gate` no, blank coverage), so `with_sale_response`, the
+  price rule and `gross_crop_revenue` need no edit.
+- **Held:** Q's OTHER line for the tree classes Module Q cannot name; the
+  catch-all codes neither give nor take a sibling answer. 43 households stay
+  missing (Malawi `CONTENTS.org`, TODO).
+- **Label = the crop table's.** A row whose served label is not the table's
+  label for its code (crop-text relabel, raw code kept) has no sibling. The
+  reviewer labelled codes from harvest rows; the table adds 4 rice households.

@@ -800,9 +800,11 @@ def test_malawi_warm_crop_revenue_by_crop_sums_back_to_the_household():
     # quantity with no receipt) make 468 households missing (12 before): 102, 31, 188,
     # 107, 40.  Of those, 459 are still listed by crop, at 0 on their other crops; the
     # other 9 (4 of 2010-11, 5 of 2016-17) hold the unknown sale on their only crop label.
+    # Third rulings (2027-01-01): a No under a sibling crop code answers the crop, so
+    # 335 are missing (62, 23, 112, 98, 40), of which the 327 below are listed by crop.
     omitted = regrouped.index.difference(rev.index)
     assert regrouped.loc[omitted].eq(0).all()
-    assert omitted.get_level_values('t').value_counts().sort_index().tolist() == [98, 31, 183, 107, 40]
+    assert omitted.get_level_values('t').value_counts().sort_index().tolist() == [59, 23, 107, 98, 40]
     assert rev.index.difference(regrouped.index).empty
     assert regrouped.reindex(rev.index).round(4).equals(rev['Gross_crop_revenue'].round(4))
 

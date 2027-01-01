@@ -178,6 +178,13 @@ def test_the_earlier_waves_against_the_released_files(wave):
         token[0].eq('P') & token[1].eq('21'), '18')
     key = pd.Series(list(zip(out.i, token[0], code)), index=out.index)
     no = (out.Sale_gate.eq('no') & out.Sale_coverage.eq('blank')).fillna(False).astype(bool)
+    # GH #2847 (ruling of 2027-01-01): a No recorded under a SIBLING code of the crop is
+    # served too, under its own key; those rows have no line for their own code
+    # (tests/test_gh2847_malawi_sibling_code_no.py).  This test is the own-code No.
+    sibling = out.Derivation.astype('string').str.contains(
+        'Malawi::crop_production::no-sale-sibling-code', regex=False).fillna(False).astype(bool)
+    assert (no | ~sibling).all() and not key[sibling].isin(want).any()
+    no = no & ~sibling
     assert set(key[no]) == want
     # Every row of such a crop, and no other row.
     assert (no == key.isin(want)).all() and no.sum() == count
