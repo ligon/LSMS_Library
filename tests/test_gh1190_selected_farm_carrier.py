@@ -478,7 +478,7 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         '_group_sales': 'frame',
         '_sale_pieces': 'sale',
         '_sale_log_price': 'frame',
-        '_serve_no_sales': 'harv, sale_pieces',
+        '_serve_no_sales': 'harv, sale_pieces, t=None',
         # GH #2847. The cross-country sale marker, from the two diagnostics.
         'with_sale_response': 'frame',
     }

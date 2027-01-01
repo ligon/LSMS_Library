@@ -61,6 +61,13 @@ def _sales(frame):
     """Return ``(no, farm, lines)``: explicit No answers to match, Farm-level sales,
     and every I line for the gate rules (a Yes or a blank gate with no amount is
     marked on the harvest rows; a sibling Yes must be visible: GH #2847)."""
+    # Every I line, for the gate rules: the filter below drops a blank gate and a Yes
+    # with no amount (25 and 2 lines).
+    every = _sale_block(
+        frame, hhid='hhid', cropcode='crop_code', sold_flag='ag_i01',
+        qty_sold='ag_i02a', value_sold='ag_i03', unit_sold='ag_i02b',
+        condition='ag_i02c', unit_sold_text='ag_i02b_oth',
+    )
     frame = _crop_2024_reported_sales(
         frame, 'ag_i02a', 'ag_i03', 'ag_i01',
         'Malawi 2024-25 crop_production has a positive I record without Sale Yes')
@@ -72,9 +79,7 @@ def _sales(frame):
     )
     if len(sale) != len(frame):
         raise ValueError('Malawi 2024-25 crop_production lost an I record')
-    # One line per household and crop.  The gate is Yes, No or blank (25 lines hold no
-    # gate and no amount, 2 a Yes and no amount).
-    every = sale
+    # One line per household and crop: each admitted line is a sale (Yes) or a No.
     is_no = sale['Sale_gate'].eq('no').to_numpy(dtype=bool)
     no, sale = sale[is_no], sale[~is_no]
     # Use the established Farm-level shape and native quantity/value masks.
