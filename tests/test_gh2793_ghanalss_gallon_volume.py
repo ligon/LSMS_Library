@@ -1,17 +1,18 @@
-"""GH #2793: a GhanaLSS ``Gallon`` is a stated volume, not a price inference.
+"""GH #2793: a GhanaLSS ``Gallon`` of a liquid is a stated volume.
 
 Ruling (@ligon, 2026-12-31).  No ``Gallon`` is ever purchased in GhanaLSS, so
-its kilograms came from the pooled own-production rung
-(``unit_nonpurchase``): 0.676 kg per gallon, set by home-produced alcohol that
-is valued below a litre of the same item.  The country now declares the unit
-in its ``u_kg`` table (``_/categorical_mapping.org``) at the imperial gallon,
-4.54609 litres, under the library's one-litre-is-one-kilogram rule for
-``Liter``.  Which gallon is PROVISIONAL: see ``GhanaLSS/_/CONTENTS.org``.
+its kilograms came from own-production rows alone: 0.676 kg per gallon, set
+by home-produced alcohol valued below a litre of the same item.
 
-Offline tests: the declaration, its rung, its precedence over the item rung,
-a label that states its own size, ``nutrition``'s direct call, and that no
-other country gains a gallon.  Held-data tests (``requires_s3``): the served
-rows.
+The volume is stated in the served label, ``Gallon (4.54609 litres)``, which
+the library reads as it reads a litre: 1 kg per litre in the default kilogram
+mode, no kilograms under ``volume_as_mass=False``, litres in ``units='iu'``.
+No weight is declared (``u_kg`` has no gallon), so the crop and input tables
+do not move, and only liquid items are relabelled.  Which gallon is
+PROVISIONAL: see ``GhanaLSS/_/CONTENTS.org``, "A Gallon is a stated volume".
+
+Offline tests use a synthetic frame.  Held-data tests (``requires_s3``) pin
+the served rows.
 """
 from __future__ import annotations
 
@@ -22,30 +23,42 @@ import pandas as pd
 import pytest
 
 import lsms_library as ll
+from lsms_library import _food_iu
 from lsms_library.paths import countries_root
 from lsms_library.transformations import (
     food_kg_factors,
     food_quantities_from_acquired,
+    sold_kg_factors,
 )
 
 IMPERIAL_GALLON_L = 4.54609
+LABEL = 'Gallon (4.54609 litres)'
+LIQUIDS_SERVED = ('Other Alcoholic Beverages', 'Oil (palm)', 'Milk (fresh)',
+                  'Other Beverages', 'Other Oils')
+SOLIDS_SERVED = ('Egg', 'Coconut (fresh)', 'Palm Nut', 'Other Oil Seeds',
+                 'Shea Butter')
 
 
-def _nutrition_module():
-    path = countries_root() / 'GhanaLSS' / '_' / 'nutrition.py'
-    spec = importlib.util.spec_from_file_location('gh2793_gallon_nutrition', path)
+def _load(name, alias):
+    path = countries_root() / 'GhanaLSS' / '_' / name
+    spec = importlib.util.spec_from_file_location(alias, path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
 
 
+@pytest.fixture(scope='module')
+def gh():
+    return _load('ghanalss.py', 'gh2793_gallon_ghanalss')
+
+
 def _frame() -> pd.DataFrame:
-    """Own-produced drinks by the gallon priced below a litre, as in the data.
+    """Own production by the gallon, priced below a litre, as in the data.
 
     Twelve households value a gallon of ``Other Alcoholic Beverages`` at 2.0
-    and a litre of it at 3.0, so the price-ratio inference gives about
-    0.67 kg per gallon.  Palm oil by the gallon and by the litre (10 against
-    2) gives its item cell 5 kg.  Nothing on ``Gallon`` is purchased.
+    and a litre of it at 3.0 (so the price ratio gives about 0.67 kg), and
+    palm oil at 10 a gallon against 2 a litre.  One reports eggs by the
+    gallon.  Nothing on ``Gallon`` is purchased.
     """
     rows = []
     for k in range(1, 13):
@@ -54,7 +67,7 @@ def _frame() -> pd.DataFrame:
         rows.append(('2012-13', hh, 'Other Alcoholic Beverages', 'Liter', 'produced', 1, 1.0, 3.0, 3.0))
         rows.append(('2012-13', hh, 'Oil (palm)', 'Gallon', 'produced', 1, 1.0, 10.0, 10.0))
         rows.append(('2012-13', hh, 'Oil (palm)', 'Liter', 'produced', 1, 1.0, 2.0, 2.0))
-    rows.append(('2012-13', 'H01', 'Oil (palm)', 'Gallon (4 litres)', 'produced', 1, 1.0, 9.0, 9.0))
+    rows.append(('2012-13', 'H01', 'Egg', 'Gallon', 'produced', 1, 30.0, 750.0, 25.0))
     rows.append(('2012-13', 'H01', 'Milk (fresh)', 'Value', 'purchased', 1, 5.0, 5.0, np.nan))
     return pd.DataFrame(
         rows,
@@ -62,137 +75,221 @@ def _frame() -> pd.DataFrame:
     ).set_index(['t', 'i', 'j', 'u', 's', 'visit'])
 
 
-@pytest.fixture(scope='module')
-def ghana():
-    return ll.Country('GhanaLSS')
+def _u(df):
+    return df.index.get_level_values('u').astype(str)
+
+
+def _j(df):
+    return df.index.get_level_values('j').astype(str)
 
 
 # ------------------------------------------------------------------ offline
 
-def test_ghanalss_declares_the_gallon(ghana):
-    factors = ghana._unit_kg_factors()
-    assert factors.get('gallon') == pytest.approx(IMPERIAL_GALLON_L, abs=1e-9)
+def test_the_label_states_the_imperial_gallon(gh):
+    assert gh.GALLON_LITRES == pytest.approx(IMPERIAL_GALLON_L, abs=1e-9)
+    assert gh.GALLON_OF_LIQUID == LABEL
+    assert _food_iu.explicit_unit(LABEL) == ('L', pytest.approx(IMPERIAL_GALLON_L))
+    assert _food_iu.explicit_unit('Gallon') is None
 
 
-def test_without_the_declaration_the_frame_infers_a_light_gallon():
+def test_liquids_are_listed_and_solids_are_not(gh):
+    assert set(LIQUIDS_SERVED) <= set(gh.LIQUID_ITEMS)
+    assert not set(SOLIDS_SERVED) & set(gh.LIQUID_ITEMS)
+    assert len(set(gh.LIQUID_ITEMS)) == len(gh.LIQUID_ITEMS)
+
+
+def test_relabel_is_pure_and_only_for_liquids(gh):
+    fa = _frame()
+    out = gh.gallon_of_liquid_states_litres(fa, '2012-13')
+    assert len(out) == len(fa)
+    assert out.index.is_unique
+    assert np.array_equal(out.to_numpy(dtype=float), fa.to_numpy(dtype=float), equal_nan=True)
+    moved = _u(out) != _u(fa)
+    assert int(moved.sum()) == 24
+    assert set(_u(out)[moved]) == {LABEL}
+    assert set(_j(out)[moved]) == {'Other Alcoholic Beverages', 'Oil (palm)'}
+    egg = out[_j(out) == 'Egg']
+    assert list(_u(egg)) == ['Gallon']
+    assert list(_u(fa[_u(fa) == 'Liter'])) == list(_u(out[_u(out) == 'Liter']))
+
+
+def test_relabel_refuses_a_collision(gh):
+    fa = _frame()
+    twin = fa[(_u(fa) == 'Gallon') & (_j(fa) == 'Oil (palm)')].iloc[:1]
+    twin = twin.rename(index={'Gallon': LABEL}, level='u')
+    with pytest.raises(AssertionError, match='Trap 9'):
+        gh.gallon_of_liquid_states_litres(pd.concat([fa, twin]), '2012-13')
+
+
+def test_without_the_label_the_frame_infers_a_light_gallon():
     """The control: the synthetic frame reproduces the artefact."""
     kgf = food_kg_factors(_frame())
-    u = kgf.index.get_level_values('u')
-    j = kgf.index.get_level_values('j')
-    drink = kgf[(u == 'Gallon') & (j == 'Other Alcoholic Beverages')]
+    drink = kgf[(_u(kgf) == 'Gallon') & (_j(kgf) == 'Other Alcoholic Beverages')]
     assert not drink['KgFactorSource'].astype(str).eq('metric').any()
     assert drink['kg_per_unit'].dropna().lt(1.0).all()
 
 
-def test_gallon_is_served_by_the_stated_rung(ghana):
-    kgf = food_kg_factors(_frame(), unit_kg=ghana._unit_kg_factors())
-    u = kgf.index.get_level_values('u')
-    gallon = kgf[u == 'Gallon']
-    assert len(gallon) == 24
-    assert gallon['KgFactorSource'].astype(str).eq('metric').all()
-    assert np.allclose(gallon['kg_per_unit'], IMPERIAL_GALLON_L)
-    # Palm oil's own item estimate (5 kg) does not outrank the stated volume.
-    j = gallon.index.get_level_values('j')
-    assert np.allclose(gallon[j == 'Oil (palm)']['kg_per_unit'], IMPERIAL_GALLON_L)
+def test_a_liquid_gallon_is_treated_as_a_litre_in_every_mode(gh):
+    fa = gh.gallon_of_liquid_states_litres(_frame(), '2012-13')
+    # Default: a litre is a kilogram.
+    kgf = food_kg_factors(fa)
+    g = kgf[_u(kgf) == LABEL]
+    assert len(g) == 24
+    assert g['KgFactorSource'].astype(str).eq('metric').all()
+    assert np.allclose(g['kg_per_unit'], IMPERIAL_GALLON_L)
+    assert np.allclose(kgf[_u(kgf) == 'Liter']['kg_per_unit'], 1.0)
+    # volume_as_mass=False: neither a litre nor a gallon is a stated weight.
+    off = food_kg_factors(fa, volume_as_mass=False)
+    for label in (LABEL, 'Liter'):
+        rows = off[_u(off) == label]
+        assert not rows['KgFactorSource'].astype(str).eq('metric').any(), label
+    # iu: litres, exact, with or without economic equivalents.
+    for allow in (True, False):
+        iu = _food_iu.annotate_food(fa, allow_inferred=allow)
+        for label, scale in ((LABEL, IMPERIAL_GALLON_L), ('Liter', 1.0)):
+            rows = iu[_u(iu) == label]
+            assert set(rows['iu']) == {'L'}, (allow, label)
+            assert set(rows['iu_source']) == {'exact'}, (allow, label)
+            assert np.allclose(rows['Quantity_iu'], rows['Quantity'] * scale)
 
 
-def test_a_litre_is_unchanged_and_a_sized_label_keeps_its_size(ghana):
-    kgf = food_kg_factors(_frame(), unit_kg=ghana._unit_kg_factors())
-    u = kgf.index.get_level_values('u')
-    assert np.allclose(kgf[u == 'Liter']['kg_per_unit'], 1.0)
-    sized = kgf[u == 'Gallon (4 litres)']
-    assert np.allclose(sized['kg_per_unit'], 4.0)
-    assert sized['KgFactorSource'].astype(str).eq('metric').all()
+def test_a_solid_by_the_gallon_gets_no_stated_weight(gh):
+    fa = gh.gallon_of_liquid_states_litres(_frame(), '2012-13')
+    kgf = food_kg_factors(fa)
+    egg = kgf[_j(kgf) == 'Egg']
+    assert not egg['KgFactorSource'].astype(str).eq('metric').any()
+    iu = _food_iu.annotate_food(fa, allow_inferred=False)
+    assert set(iu[_j(iu) == 'Egg']['iu'].dropna()) == set()
 
 
-def test_nutrition_reads_the_declaration(ghana):
-    """``nutrition.py`` calls the transform itself, so it must pass ``unit_kg``."""
-    mod = _nutrition_module()
-    fa = _frame()
-    q = mod._quantities_from_acquired(fa, unit_kg=ghana._unit_kg_factors())
+def test_no_weight_is_declared_for_a_gallon_anywhere():
+    """No ``u_kg`` gallon: the crop and input ladders read that table."""
+    root = countries_root()
+    names = sorted(p.name for p in root.iterdir()
+                   if (p / '_' / 'data_scheme.yml').exists())
+    assert 'GhanaLSS' in names and len(names) > 30
+    with_gallon = [n for n in names
+                   if any('gal' in str(k).lower()
+                          for k in ll.Country(n)._unit_kg_factors())]
+    assert with_gallon == []
+
+
+def test_crop_sales_by_the_gallon_get_no_weight():
+    cp = pd.DataFrame(
+        {'Quantity': [np.nan], 'Quantity_sold': [150.0], 'Unit_sold': ['Gallon']},
+        index=pd.MultiIndex.from_tuples(
+            [('1987-88', 'H1', 'Farm-level', 'Cocoa')],
+            names=['t', 'i', 'plot_id', 'j']))
+    cp.attrs['unit_kg'] = {'GhanaLSS': ll.Country('GhanaLSS')._unit_kg_factors()}
+    out = sold_kg_factors(cp)
+    assert out['kg_per_sold_unit'].isna().all()
+
+
+def test_nutrition_passes_the_declared_weights_and_reads_the_label(gh):
+    """``nutrition.py`` calls the transform itself."""
+    mod = _load('nutrition.py', 'gh2793_gallon_nutrition')
+    fa = gh.gallon_of_liquid_states_litres(_frame(), '2012-13')
+    q = mod._quantities_from_acquired(fa)
     drink = q.xs('Other Alcoholic Beverages', level='j')
-    # 2 gallons and 1 litre per household.
-    assert np.allclose(drink, 2 * IMPERIAL_GALLON_L + 1.0)
-    direct = food_quantities_from_acquired(
-        fa[fa.index.get_level_values('u') != 'Value'], units='kgs',
-        unit_kg=ghana._unit_kg_factors())
-    direct = direct[direct.index.get_level_values('u') == 'kg']
-    direct = direct['Quantity'] if isinstance(direct, pd.DataFrame) else direct
-    assert float(q.sum()) == pytest.approx(float(direct.sum()))
-
-
-def test_nutrition_quantities_forward_the_country_declaration(monkeypatch):
-    mod = _nutrition_module()
+    assert np.allclose(drink, 2 * IMPERIAL_GALLON_L + 1.0)   # 2 gallons, 1 litre
     seen = {}
 
     def fake(fa, *, no_kg=(), unit_kg=None):
-        seen['unit_kg'] = unit_kg
-        seen['no_kg'] = no_kg
+        seen.update(unit_kg=unit_kg, no_kg=no_kg)
         return pd.Series(dtype=float)
 
     class Fake:
         def food_acquired(self):
-            return _frame()
+            return fa
 
         def _no_kg_factor_cells(self):
             return (('Egg', 'Single'),)
 
         def _unit_kg_factors(self):
-            return {'gallon': IMPERIAL_GALLON_L}
+            return {'quintal': 100.0}
 
-    monkeypatch.setattr(mod, '_quantities_from_acquired', fake)
-    monkeypatch.setattr(ll, 'Country', lambda name: Fake())
-    mod._quantities(None)
-    assert seen['unit_kg'] == {'gallon': IMPERIAL_GALLON_L}
-    assert seen['no_kg'] == (('Egg', 'Single'),)
+    import pytest as _pt
+    mp = _pt.MonkeyPatch()
+    try:
+        mp.setattr(mod, '_quantities_from_acquired', fake)
+        mp.setattr(ll, 'Country', lambda name: Fake())
+        mod._quantities(None)
+    finally:
+        mp.undo()
+    assert seen == {'unit_kg': {'quintal': 100.0}, 'no_kg': (('Egg', 'Single'),)}
 
 
-def test_no_other_country_declares_a_gallon():
-    """This change is GhanaLSS's alone; other gallons are a follow-up."""
-    root = countries_root()
-    others = sorted(p.name for p in root.iterdir()
-                    if (p / '_' / 'data_scheme.yml').exists() and p.name != 'GhanaLSS')
-    assert len(others) > 30
-    with_gallon = []
-    for name in others:
-        factors = ll.Country(name)._unit_kg_factors()
-        if any('gal' in str(k).lower() for k in factors):
-            with_gallon.append(name)
-    assert with_gallon == []
+def test_the_diagnostic_replica_reads_the_same_weights_as_the_country():
+    from lsms_library import _ghanalss_8h_screener_audit as audit
+    assert audit._load_unit_kg() == ll.Country('GhanaLSS')._unit_kg_factors()
 
 
 # ---------------------------------------------------------------- held data
 
 @pytest.fixture(scope='module')
-def served(ghana):
+def served():
+    ghana = ll.Country('GhanaLSS')
     fa = ghana.food_acquired()
     kgf = food_kg_factors(fa, unit_kg=ghana._unit_kg_factors(),
                           no_kg=ghana._no_kg_factor_cells())
-    return fa, kgf
+    return ghana, fa, kgf
 
 
 @pytest.mark.requires_s3
 @pytest.mark.slow
-def test_held_gallon_is_the_only_gallon_label_and_is_never_purchased(served):
-    fa, _ = served
-    u = pd.Series(fa.index.get_level_values('u').astype(str))
-    assert sorted(set(u[u.str.contains('gal', case=False)])) == ['Gallon']
-    s = fa.index.get_level_values('s')[(u == 'Gallon').to_numpy()]
-    assert set(s) == {'produced'}
+def test_held_gallon_labels_items_and_source(served):
+    _, fa, _ = served
+    u = pd.Series(_u(fa))
+    assert sorted(set(u[u.str.contains('gal', case=False)])) == ['Gallon', LABEL]
+    liquid = (u == LABEL).to_numpy()
+    solid = (u == 'Gallon').to_numpy()
+    assert int(liquid.sum()) == 1050 and int(solid.sum()) == 57
+    assert set(_j(fa)[liquid]) == set(LIQUIDS_SERVED)
+    assert set(_j(fa)[solid]) == set(SOLIDS_SERVED)
+    assert set(fa.index.get_level_values('s')[liquid | solid]) == {'produced'}
+    assert fa[liquid].groupby(level='t').size().to_dict() == {
+        '1991-92': 160, '1998-99': 354, '2005-06': 81, '2012-13': 455}
+    assert float(fa.loc[liquid, 'Quantity'].sum()) == pytest.approx(2019.82, abs=0.01)
+    assert float(fa.loc[solid, 'Quantity'].sum()) == pytest.approx(82.5, abs=0.01)
 
 
 @pytest.mark.requires_s3
 @pytest.mark.slow
-def test_held_gallon_rows_are_on_the_stated_rung(served):
-    fa, kgf = served
-    gallon = (fa.index.get_level_values('u') == 'Gallon')
-    rows = kgf[gallon]
-    assert len(rows) == 1107
+def test_held_liquid_gallons_are_litres(served):
+    ghana, fa, kgf = served
+    liquid = _u(fa) == LABEL
+    rows = kgf[liquid]
     assert rows['KgFactorSource'].astype(str).eq('metric').all()
     assert np.allclose(rows['kg_per_unit'], IMPERIAL_GALLON_L)
-    by_wave = rows.groupby(level='t').size().to_dict()
-    assert by_wave == {'1991-92': 180, '1998-99': 391, '2005-06': 81, '2012-13': 455}
-    quantity = fa.loc[gallon, 'Quantity']
-    assert float(quantity.sum()) == pytest.approx(2102.32, abs=0.01)
-    kg = float((quantity * rows['kg_per_unit']).sum())
-    assert kg == pytest.approx(2102.32 * IMPERIAL_GALLON_L, abs=0.05)
+    kg = float((fa.loc[liquid, 'Quantity'] * rows['kg_per_unit']).sum())
+    assert kg == pytest.approx(2019.82 * IMPERIAL_GALLON_L, abs=0.05)
+    off = food_kg_factors(fa, volume_as_mass=False,
+                          unit_kg=ghana._unit_kg_factors(),
+                          no_kg=ghana._no_kg_factor_cells())
+    for label in (LABEL, 'Liter'):
+        assert not off[_u(fa) == label]['KgFactorSource'].astype(str).eq('metric').any()
+    iu = ghana.food_quantities(units='iu', allow_inferred=False)
+    g = iu[_u(iu) == 'L']
+    assert 'kg' not in set(_u(iu[_j(iu) == 'Other Alcoholic Beverages']))
+    assert len(g) > 0
+
+
+@pytest.mark.requires_s3
+@pytest.mark.slow
+def test_held_solid_gallons_have_no_stated_weight(served):
+    _, fa, kgf = served
+    solid = _u(fa) == 'Gallon'
+    assert not kgf[solid]['KgFactorSource'].astype(str).eq('metric').any()
+
+
+@pytest.mark.requires_s3
+@pytest.mark.slow
+def test_held_crop_side_has_no_gallon_weight(served):
+    ghana, _, _ = served
+    cp = ghana.crop_production()
+    assert 'gallon' not in cp.attrs['unit_kg']['GhanaLSS']
+    sold = sold_kg_factors(cp)
+    gallon = (cp['Unit_sold'].astype(str) == 'Gallon').to_numpy()
+    assert int(gallon.sum()) == 7
+    assert sold['kg_per_sold_unit'].to_numpy()[gallon].tolist() != [IMPERIAL_GALLON_L] * 7
+    assert np.isnan(sold['kg_per_sold_unit'].to_numpy(dtype=float)[gallon]).all()

@@ -186,19 +186,6 @@ the table steals the name and the build reports success).
 | House Help (Non-Relative)    | Servant                  | Servant          |
 | Househelp (Other Relative)   | Servant                  | Servant          |
 
-* Unit -> kilograms (GH #2793, 2026-12-31)
-A =Gallon= is a stated volume: the imperial gallon, 4.54609 litres, at the
-library's one litre = one kilogram rule for =Liter=.  Read by
-=Country._unit_kg_factors= (keyed on the served =u=, the =unit_labels.org=
-Preferred Label) and handed to the food and crop kilogram ladders, where a
-declared factor is served as =metric= and outranks every inferred rung.
-Which gallon is PROVISIONAL: no GSS document gives its size; see CONTENTS.org,
-"A Gallon is a stated volume".  Prose stays above the =#+name:= line (Trap 4).
-#+name: u_kg
-| Unit   |      Kg |
-|--------+---------|
-| Gallon | 4.54609 |
-
 * Units (Section 9B, GLSS7 / 2016-17)
 Stata value labels for the =s9bq*c= unit columns, lifted once from the full
 =g7sec9b.dta= (the 3.2 GB dense file) via a metadata-only read so the build can

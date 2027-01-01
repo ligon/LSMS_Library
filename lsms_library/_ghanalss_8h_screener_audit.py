@@ -308,24 +308,27 @@ def _load_no_kg_cells(root: Path | None = None) -> tuple[tuple[str, str], ...]:
 
 
 def _load_unit_kg(root: Path | None = None) -> dict[str, float]:
-    """Read GhanaLSS's declared unit weights (``u_kg``) without instantiating Country.
+    """Read the unit weights GhanaLSS's ladder is handed, without Country.
 
     ``nutrition.py`` hands ``Country._unit_kg_factors()`` to the kilogram
-    ladder (GH #2793: a ``Gallon`` is a stated volume), so this replica must
-    too.  GhanaLSS has no ``u`` table of its own, so the canonical name is the
-    only key ``_unit_kg_factors`` would add.
+    ladder, so this replica must too.  That is the cross-country ``u_kg``
+    table (``lsms_library/categorical_mapping/*.org``; ``Quintal`` today)
+    with the country's own rows over it.  GhanaLSS has no ``u_kg`` table and
+    no ``u`` table, so today the result is the global rows alone.
     """
     base = Path(root) if root is not None else countries_root()
-    org = base / "GhanaLSS" / "_" / "categorical_mapping.org"
-    if not org.exists() or not re.search(
-        r"^#\+name:\s*u_kg\s*$", org.read_text(encoding="utf-8"), flags=re.M
-    ):
-        return {}
-    table = df_from_orgfile(str(org), name="u_kg")
-    return {
-        str(unit).strip().lower(): float(kg)
-        for unit, kg in zip(table["Unit"], table["Kg"])
-    }
+    here = Path(__file__).resolve().parent / "categorical_mapping"
+    files = sorted(here.glob("*.org")) + [base / "GhanaLSS" / "_" / "categorical_mapping.org"]
+    out: dict[str, float] = {}
+    for org in files:
+        if not org.exists() or not re.search(
+            r"^#\+name:\s*u_kg\s*$", org.read_text(encoding="utf-8"), flags=re.M
+        ):
+            continue
+        table = df_from_orgfile(str(org), name="u_kg")
+        for unit, kg in zip(table["Unit"], table["Kg"]):
+            out[str(unit).strip().lower()] = float(kg)
+    return out
 
 
 def _load_nutrition_tables(

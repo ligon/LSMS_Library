@@ -114,9 +114,7 @@ def test_held_country_both_waves_and_source_reconciliation():
     assert "SampleUnavailableWarning" not in load
     assert report == {
         "input_lines": 11282, "fertilizer_lines": 1091, "fertilizer_household_waves": 706,
-        # 210 since GH #2793 (2026-12-31) declared ``Gallon`` a volume: the 12
-        # fertilizer lines bought by the gallon (40 gallons) gain a mass (was 198).
-        "bag_lines": 789, "positive_fertilizer_lines_with_mass_factor": 210,
+        "bag_lines": 789, "positive_fertilizer_lines_with_mass_factor": 198,
         "nitrogen": "unavailable", "matched_input_lines": 0,
         "unmatched_fertilizer_lines": 1091, "refused_manure_lines": 443,
         "household_waves_with_omissions_and_no_result": 896,

@@ -570,17 +570,13 @@ def test_held_ghanalss_downstream_invariance_across_policy_options(ghanalss_audi
         assert rec["consumers"]["crop_expenditures_supported"] is False
         assert rec["consumers"]["seed_kg_rows"] == 0
         # seed_kg and default nitrogen_kg serve nothing here: no evidence either way
-        # GH #2793 (ruling 2026-12-31): ``Gallon`` is a declared volume, read by
-        # the crop ladder too.  12 fertilizer lines bought by the gallon (40
-        # gallons, 8 households) gain a mass: 103 -> 110 plots, 885.9 ->
-        # 922.27 kg N at the illustrative 0.20 share.
         assert rec["compared_rows"] == {
-            "seed_kg": 0, "nitrogen_kg": 0, "nitrogen_kg_explicit_fert": 110,
+            "seed_kg": 0, "nitrogen_kg": 0, "nitrogen_kg_explicit_fert": 103,
         }, opt_name
         assert rec["consumers"]["seed_partial_plots"]["lines"] == 4371
         assert rec["consumers"]["seed_partial_plots"]["plots_none"] == 2403
         assert rec["consumers"]["seed_partial_plots"]["lines_omitted"]["missing_quantity"] == 4371
         assert rec["consumers"]["seed_partial_plots"]["lines_omitted"]["missing_unit"] == 0
         assert rec["consumers"]["nitrogen_kg_rows"] == 0
-        assert rec["consumers"]["nitrogen_kg_explicit_fert_rows"] == 110
-        assert rec["consumers"]["nitrogen_kg_explicit_fert_sum"] == pytest.approx(922.26872)
+        assert rec["consumers"]["nitrogen_kg_explicit_fert_rows"] == 103
+        assert rec["consumers"]["nitrogen_kg_explicit_fert_sum"] == pytest.approx(885.9)

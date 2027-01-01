@@ -593,16 +593,14 @@ class TestHeldDataGH1048:
         assert (s["rows_wave_after"] == 660172).all()
         assert (s["declared_none_refused"] == 16633).all()
 
-        # Baseline pinned totals (levels moved by #2793; no scenario delta does).
-        # The stated Gallon (ruling 2026-12-31) moved them again, from
-        # 10,201,459.02 / 345,224.00 / 9,974,979.04; again no delta moved.
-        assert s.loc["baseline", "total_kg"] == pytest.approx(10209142.18, abs=0.05)
-        assert w.loc[("baseline", "1998-99"), "total_kg"] == pytest.approx(347907.88, abs=0.05)
+        # Baseline pinned totals (levels moved by #2793; no scenario delta does)
+        assert s.loc["baseline", "total_kg"] == pytest.approx(10201459.02, abs=0.05)
+        assert w.loc[("baseline", "1998-99"), "total_kg"] == pytest.approx(345224.00, abs=0.05)
         assert int(s.loc["baseline", "fp_kgvalue_rows"]) == 550053
         assert int(s.loc["baseline", "fp_kgprice_rows"]) == 187358
         assert int(s.loc["baseline", "fp_unitvalue_rows"]) == 568437
         assert int(s.loc["baseline", "fp_unitprice_rows"]) == 190883
-        assert s.loc["baseline", "nut_total_kg"] == pytest.approx(9982662.20, abs=0.05)
+        assert s.loc["baseline", "nut_total_kg"] == pytest.approx(9974979.04, abs=0.05)
 
         # Page-scoped p.8.17: no served row to move, so the deltas are 0 by construction
         assert int(s.loc["p817_page_scoped", "rows_moved"]) == 0
