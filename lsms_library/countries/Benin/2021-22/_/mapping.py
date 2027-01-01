@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 
 import lsms_library.local_tools as tools
+from lsms_library.derivations import union_keys as _union_keys
 # GH #2212: the `consumption` hook (ehcvm_welfare, served long), here and not in
 # the country module, so that only the waves wiring it fold it into their hashes.
 from lsms_library.consumption import ehcvm_welfare as consumption  # noqa: F401
@@ -29,38 +30,64 @@ from lsms_library.ehcvm import (  # noqa: E402
 )
 
 
+GROUP_A_KEY = 'Benin::panel_ids::same-key-roster-continuation'
+
+
 def _linked_ids():
-    '''The raw (E2_) ids the committed crosswalk links, Benin/_/updated_ids.json (GH #1705).'''
-    import json
-    from pathlib import Path
-    path = Path(__file__).resolve().parents[2] / '_' / 'updated_ids.json'
-    with open(path, encoding='utf-8') as fh:
-        return set(json.load(fh).get('2021-22', {}))
+    """Validate both Design A sources before masking on the original IDs."""
+    from lsms_library.country import _read_crosswalk_json
+    from lsms_library.paths import countries_root, data_root
+
+    paths = []
+
+    def read(name):
+        # Country.load_json_cache checks the private JSON first.
+        path = data_root('Benin') / '_' / f'{name}.json'
+        if not path.exists():
+            path = countries_root() / 'Benin' / '_' / path.name
+        paths.append(path)
+        return _read_crosswalk_json(path, name)
+
+    updated = read('updated_ids')
+    links = updated.get('2021-22')
+    if (set(updated) != {'2018-19', '2021-22'} or updated['2018-19'] or not links
+            or any(not prev.isdecimal() or cur != ID_PREFIX + prev for cur, prev in links.items())
+            or read('panel_ids') != {f'2021-22,{k}': f'2018-19,{v}' for k, v in links.items()}):
+        raise ValueError(
+            'Benin sample requires paired same-key links to 2018-19: every link must join a '
+            '2021-22 household to the 2018-19 household with the same number, in both files. '
+            f'Read {" and ".join(map(str, paths))}. Supply both files together, or remove '
+            'the private ones to use the installed links.')
+    return set(links)
 
 
 def sample(df):
-    '''The strata key (GH #1575), and `panel_weight` only on the linked households.
+    """Stamp the stratum and any roster link. Only native links keep the proxy.
 
-    No longitudinal weight is shipped: `poids` is the wave's cross-sectional weight
-    ("calculated for each household, taking into account the panel dimension", BID).
-    Ruling @ligon 2026-11-13, "NA for unlinked": `panel_weight` is `poids` on the
-    households the crosswalk links and NA on every other one (the sample()
-    convention for a household outside the panel).  It is still a cross-sectional
-    weight on the linked households: _/CONTENTS.org.
-    '''
+    The survey supplies a cross-sectional poids, with different weights for
+    Panel and Non panel in mixed clusters. The 2026-12-31 ruling leaves
+    panel_weight missing on the Non panel continuations (GH #1738).
+    """
     out = _stamp_region_milieu_stratum(df, 'Benin')
-    ids = (out.index.get_level_values('i') if 'i' in out.index.names else out['i'])
-    linked = pd.Index(ids).astype(str).isin(_linked_ids())
-    out['panel_weight'] = out['panel_weight'].where(linked)
+    ids = pd.Index(out.index.get_level_values('i') if 'i' in out.index.names else out['i'])
+    flag = out.pop('PanelHH').astype('string').str.strip()
+    if not flag.isin(['Panel', 'Non panel']).all():
+        raise ValueError('Benin sample requires a known PanelHH flag on every household')
+    if ids.has_duplicates or not ids.astype(str).str.startswith(ID_PREFIX, na=False).all():
+        raise ValueError('Benin sample requires unique raw 2021-22 household IDs')
+    linked = ids.isin(_linked_ids())
+    derived = linked & flag.eq('Non panel')
+    out.loc[derived, 'Derivation'] = out.loc[derived, 'Derivation'].map(
+        lambda key: _union_keys([key, GROUP_A_KEY]))
+    out['panel_weight'] = out['panel_weight'].where(linked & flag.eq('Panel'))
     return out
 
 
 #: `i` of this wave, as built.  6,994 of the 8,032 (grappe, menage) keys also occur in
 #: 2018-19, so the raw ids carry a prefix and cannot meet.  The link is the committed
-#: crosswalk (_/panel_ids.py, _/updated_ids.json, GH #1705): id_walk renames the 6,815
-#: linked households (PanelHH = Panel, less the 63 excepted) onto their bare 2018-19
-#: id, and every other household,
-#: the 116 recurring Non-panel keys included, keeps this prefix.  panel_ids.py relies on
+#: crosswalk (_/panel_ids.py, _/updated_ids.json, GH #1705 and #1738). Only native
+#: links and the high-confidence same-key continuations take the bare earlier ID.
+#: Every other household keeps its own prefix. panel_ids.py relies on
 #: the prefix for its no-chain / no-rename-onto-occupied guarantee: do not remove it.
 ID_PREFIX = 'E2_'
 
@@ -105,24 +132,31 @@ def roster_age(stated, day, month, year, visit):
 
 
 def household_roster(df):
-    '''Members only, with Age from the stated years, else the birth date.
-
-    s01 lists the 2018-19 roster again and asks of each person whether they are still a
-    member (s01q00aa).  The 6,138 who are not record why and when they left (s01q00b,
-    s01q00c) and no sex, relationship or age, and ehcvm_individu leaves them out, so they
-    are not served.
+    '''Flag the people s01 records as having left, including those without a coded
+    reason (GH #1565). The question is blank on some current members.
 
     s01q04a is filled on 42 of the 42,660 members and s01q03c on the other 42,618.  A
     birth date just after the interview gives a negative age, served NA, as 2018-19.
     '''
-    gone = df['StillMember'].astype('string').str.strip().str.lower().eq('non').fillna(False)
-    df = df[~gone.astype(bool)].copy()
-    # Those rows were the column's only NA, and they made it a float.  Whole numbers, as
-    # 2018-19's, so the concat does not widen that wave's column.
-    df['MonthsSpent'] = df['MonthsSpent'].astype('int64')
+    df = df.copy()
+    still = df.pop('StillMember').astype('string').str.strip().str.lower().fillna('')
+    if not still.isin(['oui', 'non', '']).all():
+        raise ValueError('Benin 2021-22 s01q00aa: unknown membership answer')
+    gone = still.eq('non').astype('boolean')
+    reason = df['DepartureReason'].astype('string').str.strip().replace('', pd.NA)
+    if (reason.notna() & ~gone).any():
+        raise ValueError('Benin 2021-22 s01q00b: reason without a departure')
+    # Even a coded refusal counts as present under #1983.
+    answered = df['MonthsSpent'].notna() | df.get('ResidenceMissingCode', False)
+    if (gone & answered).any():
+        raise ValueError('Benin 2021-22 s01q12: residence answer on a leaver')
+    df['Departed'], df['DepartureReason'] = gone, reason
+    df['MonthsSpent'] = df['MonthsSpent'].astype('Int64')
 
     df['Age'] = df.apply(lambda x: roster_age(*x['Age'], x['interview_date']), axis=1)
-    return df.drop(columns=['interview_date', 'StillMember'])
+    # A False flag alone must not save an empty row from the all-null finalizer.
+    live = df[['Sex', 'Age', 'Relationship', 'MonthsSpent']].notna().any(axis=1)
+    return df.loc[gone | live].drop(columns='interview_date')
 
 
 def cluster_features(df):
@@ -370,9 +404,8 @@ def inputs_unknown_manure_total(wave='2021-22'):
 
 
 def members(frame):
-    '''A (grappe, menage, membres__id) file without the people who have left (s01q00aa =
-    non).  s01 and s04a still list them, and s04a's answers are blank on all of them, as
-    `household_roster` drops them.'''
+    '''Keep current members for people_last7days. s04a has no answers on the
+    leavers that household_roster flags via s01q00aa (GH #1565).'''
     from pathlib import Path
 
     from lsms_library.paths import countries_root

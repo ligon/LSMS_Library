@@ -1998,9 +1998,10 @@ Part II, covers Meher and Belg output and harvest recall (see the #2316
 questionnaire review).  The wave name and the suffix 94 do not identify
 which questions and seasons went into the released totals.  That requires
 the construction notes or an equivalent reconciliation.  Since #851,
-=attrs['recall']= is absent on =crop_production=.  The 1994a
-=basis='not-recorded'= in =_/recall.yml= concerns food.  Do not scale
-the harvest to the q36 food window on this evidence.
+=attrs['recall']= is absent on =crop_production=.  The 1994a food
+record in =_/recall.yml= now cites a seven-day question in Part III
+Section 6 (PDF pp. 64 and 66, GH #1084).  This does not establish
+the harvest interval.  Do not scale harvests to the q36 food window.
 
 * 2026-12-21 — =crop_production(labels='Aggregate')=: two cereals on one key (GH #1964)
 
