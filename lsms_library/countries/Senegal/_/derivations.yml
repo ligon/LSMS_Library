@@ -1073,7 +1073,9 @@ Senegal::plot_inputs::sac-gros-read-as-kilogram:
         excludes field period as a predictor.
     - text: >-
         The rate test assumes a nominal 50 kg sack for comparison only.
-        It assigns no mass to likely sacks or ambiguous uses.
+        This key assigns no mass to likely sacks or ambiguous uses. Likely
+        sacks of mineral fertiliser get their weight from
+        Senegal::plot_inputs::fertiliser-sack-stated-50kg.
       basis: modelling-choice
       evidence: Maintainer decision on GH #2485, 2026-12-31.
   validated_against: tests/test_gh2485_senegal_2021_sac_gros.py
@@ -1104,4 +1106,45 @@ Senegal::plot_inputs::sack-priced-purchase:
         16 unresolved purchases across two different recorded use units.
   validated_against: tests/test_gh2485_senegal_2021_sac_gros.py
   contents: 'Senegal/_/CONTENTS.org, 2026-12-31, #2485'
+  since: '2026-12-31'
+
+Senegal::plot_inputs::fertiliser-sack-stated-50kg:
+  waves: ['2018-19', '2021-22']
+  columns: [u]
+  rule: >-
+    A sack of mineral fertiliser weighs 50 kg. The use unit u is served as
+    'Sac (50 kg)' on applied 16B lines of urea, phosphates, NPK and DAP and
+    other inorganic fertiliser (s16bq01 3, 4, 5, 6) with a positive quantity:
+    in 2018-19 those recorded in the unsized Sac (s16bq03b code 6, after the
+    #2214 corrections), and in 2021-22 those recorded under code 2 (Sac Gros)
+    that the #2485 classifier calls likely_sacks. Quantity stays the recorded
+    number of sacks. u_native (a 2021-22 column) keeps the recorded label; in
+    2018-19 the stated label can only have been Sac. The purchase and gift
+    columns are unchanged. Seed, organic and phytosanitary sacks, Sac moyen,
+    Sac Petit and the ambiguous Sac Gros uses keep their recorded unit and no
+    weight. One weight is served: a 100 kg sack would double the mass.
+  function: lsms_library.countries.Senegal._.s16b_2021:derive_fertiliser_sack_50kg
+  inputs: lsms_library.countries.Senegal._.senegal:inputs_fertiliser_sack_50kg
+  raw_variables: [grappe, menage, s16bq01, s16bq02, s16bq03a, s16bq03b,
+                  s16bq05, s16bq07a, s16bq07b, s16bq08, s16bq09a, s16bq09b, s16bq09c]
+  assumptions:
+    - text: The sack holds 50 kg.
+      basis: modelling-choice
+      evidence: >-
+        Maintainer ruling on GH #2485, 2026-12-31. Where the same input was
+        bought in kilograms, kilograms bought per sack used are exactly 50 on
+        504 of 657 Sac lines in 2018-19 and on 74 of 100 mineral likely sacks
+        in 2021-22 (the study's counts; on the served lines of this key, 460
+        of 554 and 77 of 100). A price-based estimate gives 44 to 47 kg, which is what the
+        same method returns for sacks labelled 50 kg in five other EHCVM
+        countries (study posted on GH #2848).
+    - text: >-
+        In 2021-22 the line is a count of sacks and not of kilograms.
+      basis: derived-from-data
+      evidence: >-
+        The likely_sacks class of the #2485 classifier
+        (lsms_library/_senegal_2021_sac_gros_audit.py), from the household's
+        own purchase, gift and parcel answers. In 2018-19 the card states Sac.
+  validated_against: tests/test_gh2485_senegal_fertiliser_sack_50kg.py
+  contents: 'Senegal/_/CONTENTS.org, 2026-12-31, "A sack of mineral fertiliser is 50 kg"'
   since: '2026-12-31'

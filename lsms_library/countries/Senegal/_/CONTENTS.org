@@ -2224,7 +2224,8 @@ Two further 2021-22 NPK uses take the 16A sack counts, corroborated by
 each purchase. One could plausibly use 100 kg sacks, which would double
 the assigned amount. Both use 50 kg here. Raw 2021-22 transport columns
 and all payments remain intact. The interpretation of =Sac Gros= on
-other 2021-22 uses is still open (GH #2485).
+other 2021-22 uses is still open (GH #2485).  [2026-12-31: ruled twice
+under #2485; see the two sections of that date below.]
 
 These are line-specific inferences. =Derivation= identifies each
 operation and =Country.derivation_inputs= returns the original answers.
@@ -2596,6 +2597,9 @@ lines (=omitted_no_unit_factor= 790 -> 299, =omitted_missing_quantity= 16 -> 507
 and 13 N-bearing fertilizer lines (577 -> 564, 1 -> 14; 2 of the 15 ambiguous
 mineral-fertilizer lines are Phosphate with 0 N share).
 Awaiting maintainer ruling under GH #2485 item 4 before changing any served unit.
+[2026-12-31: ruled.  Scenario (ii-a) is served, and for nitrogen scenario (iv)
+too, because the 129 mineral likely sacks now weigh a stated 50 kg; the seed
+and organic likely sacks do not.  See the two sections below.]
 
 * 2026-12-31 -- Senegal 16B use kilograms and a separate purchase flag (GH #2485)
 
@@ -2615,6 +2619,9 @@ change.  The other 860 uses keep =Sac Gros=, including 199 likely sacks,
 626 ambiguous uses and 35 missing quantities.  No new mass is assigned to
 any of them.  These classes remain available in
 =lsms_library._senegal_2021_sac_gros_audit.classify_sac_gros_lines=.
+[Later on 2026-12-31: a second ruling gives the 129 likely sacks of mineral
+fertiliser a stated 50 kg.  731 uses keep =Sac Gros= and no weight.  See "A
+sack of mineral fertiliser is 50 kg" below.]
 
 =Purchase_sack_price_unresolved= marks 16 mineral fertilizer purchases
 recorded in kilograms at or above 20 times their input's median price per
@@ -2633,7 +2640,8 @@ answers in file order, including blanks.  The historical sensitivity table
 above still describes the pre-ruling return.  The diagnostic calls that set
 of use units =before_2485_units=.  =current= now gives 300,673.39 kg of
 seed and 55,094.84 kg of nitrogen, scenario (ii-a).  The purchase flag has
-no effect on these totals.
+no effect on these totals.  [Later on 2026-12-31: =current= gives 63,464.84 kg
+of nitrogen; the other scenarios still start from the use card.]
 
 *The size of that movement, stated.*  =nitrogen_kg= on 2021-22 goes from
 1,033.21 to 55,094.84 kg (53 times) and =seed_kg= from 29,202.51 to
@@ -2649,6 +2657,8 @@ beside its 47 on code 1.  Reading every one of them as kilograms would give
 (urea 252, NPK 801, DAP 25, in recorded units).  =nitrogen_partial_plots=
 moves with it: 2021-22 households served 52 partial and 1,842 none before,
 394 and 1,128 now (=tests/test_gh2251_g11_partial_sum_disclosures.py=).
+[Later on 2026-12-31: 439 and 1,042, and 2018-19 is no longer unchanged; next
+section but one.]
 
 ** Reproducing the #2485 classification
 
@@ -2682,6 +2692,107 @@ one in the same order. Use the positions carrying =use-from-plot-sacks=
 for =reviewed_use_records= and those carrying =purchase-in-50kg-sacks=
 for =reviewed_purchase_records=. The default positions refer to the
 complete release before filtering. Keep =vague= for the price report.
+
+* 2026-12-31 -- A sack of mineral fertiliser is 50 kg (GH #2485, second ruling)
+
+*Ruling (@ligon, 2026-12-31).*  "A genuine large sack of mineral fertiliser is
+given a stated weight of 50 kg, labelled as derived."  It covers the mineral
+likely sacks of 2021-22 and the plain =Sac= mineral lines of 2018-19.  Seed
+sacks, =Sac moyen=, organic inputs, pesticides and the lines the classifier
+leaves ambiguous are not covered.
+
+*The idiosyncrasy.*  Senegal's 16B use card offers a sack with no size, and
+the purchase card offers no sack at all (gram, kilogram, tonne, litre, cart).
+So a household that used "2 sacks" of urea usually bought "100 Kilogramme" of
+it, and no Senegal file states what a sack weighs.  Five other EHCVM
+countries print =Sac(50kg)= on the card.
+
+*Mineral fertiliser* is =s16bq01= 3 urea, 4 phosphates, 5 NPK and 6 DAP and
+other inorganic fertiliser, in both waves: the classifier's group.  Phosphate
+has no nitrogen share but its bag is the same bag, so it is included.
+
+*What is served.*  On the lines below, =u= is =Sac (50 kg)= and =Derivation=
+carries =Senegal::plot_inputs::fertiliser-sack-stated-50kg=.  =Quantity= is
+still the number of sacks the household reported.  =nitrogen_kg= reads 50 kg
+off the label, as it does for the sized sacks of other countries.  Within
+=plot_inputs= that label occurs on these lines only.
+
+| wave | lines | urea | NPK | DAP+ | phosphate | sacks | kg at 50 | kg N |
+|-
+| 2018-19 | 632 | 255 | 260 | 65 | 52 | 3,101.1 | 155,055 | 39,994.10 |
+| 2021-22 | 129 | 57 | 59 | 9 | 4 | 625 | 31,250 | 8,370.00 |
+
+- 2018-19: applied lines with a positive quantity whose unit, after the #2214
+  corrections, is =Sac= (code 6).  The other 379 =Sac= lines keep =Sac=: seed
+  198, manure 121, compost 26, pesticide 17, fungicide 11, herbicide 6.
+- 2021-22: the lines on use code 2 (=Sac Gros=) that
+  =classify_sac_gros_lines= calls =likely_sacks=.  25 are in vague 1 and 104
+  in vague 2.  The other 70 likely sacks (organic 39, seed 30, phytosanitary
+  1), the 626 ambiguous lines and the 35 blank quantities keep =Sac Gros=:
+  731 lines.  =Sac moyen= (592) and =Sac Petit= (333) are untouched.
+
+Both counts equal the ruling's (632 and 129).
+
+*Why a label and not kilograms.*  #2214 turned 18 reviewed lines into
+kilograms (quantity times 50, unit =Kg=).  Here the quantity stays as answered
+and the unit states the weight, because that is how the other EHCVM countries'
+sized sacks are served and every transform already reads it, and because the
+answer then needs no recovery.  The original label is =u_native= in 2021-22
+(=Sac Gros=).  2018-19 has no =u_native= column; there =Sac (50 kg)= can only
+have been =Sac=.  =Country('Senegal').derivation_inputs(key)= returns the
+filed 16B answers for both waves (761 lines) on the served keys.
+
+*The purchase on the same line is not changed.*  684 of the 761 lines bought
+the input, 654 of them in =Kg=.  Kilograms bought per sack used:
+
+| wave | bought in Kg | exactly 50 | 25 | 100 | above 50 | below 20 | equal to the sack count |
+|-
+| 2018-19 | 554 | 460 | 21 | 8 | 25 | 19 | 7 |
+| 2021-22 | 100 | 77 | 7 | 2 | 3 | 7 | 7 |
+
+(The ruling quotes 504 of 657 and 74 of 100 from the study, which counted
+every input in 2018-19 and filed answers in 2021-22.)  On the 14 lines where
+kilograms bought equal the sack count, either the use is kilograms or the
+purchase is sacks.  Seven of the 2021-22 lines carry
+=Purchase_sack_price_unresolved=: the price says the purchase was sacks.
+Neither side is corrected here.
+
+*Measured, cold* (private roots, =e4ed42d73= against this change).
+
+| | 2018-19 before | after | 2021-22 before | after |
+|-
+| =nitrogen_kg= total, kg | 82,746.39 | 122,740.49 | 55,094.84 | 63,464.84 |
+| households with a row (positive) | 932 (909) | 1,318 (1,288) | 767 (759) | 853 (844) |
+| households partial / none | 477 / 1,108 | 646 / 724 | 394 / 1,128 | 439 / 1,042 |
+| fertiliser lines with no unit factor | 598 | 18 | 577 | 452 |
+
+=seed_kg= is frame-equal (381,719.10 and 300,673.39 kg).  Every other
+=plot_inputs= cell is equal: only =u= on the 761 lines and their =Derivation=
+move.  The Site Q reports on =plot_inputs= are the same three as before.
+=fertilizer_rate= raises for Senegal before and after: the table has no plot.
+
+*Rates to distrust.*  Nitrogen per hectare of the household's plots
+(=plot_features= =Area=) is above 400 kg N/ha for 61 households in 2018-19
+(47 before) and 16 in 2021-22 (11 before).  Of the 19 new ones, 10 have less
+than 0.1 ha recorded, so the area is the doubt there.  The others include
+2021-22 468011, 50 sacks of urea on 0.25 ha; 470012, 100 sacks of NPK on
+0.75 ha; 2018-19 486004, 50 sacks of urea beside a purchase of 50 kg; 316012,
+41 sacks of urea beside 1,025 kg bought.  They are served as stated.  Senegal
+declares no =comparable_sets.yml=, so the purchase-above-use screen does not
+run here, before or after.
+
+*Still without a weight.*  2021-22: =Sac moyen= mineral lines (about 26,400
+kg N at 50 kg in the study) and the 15 ambiguous mineral lines.  Both waves:
+every seed, organic and phytosanitary sack.  These are being examined with
+the price method first (GH #2848).
+
+*Cost.*  Senegal re-warms: both wave scripts, =_/s16b_2021.py= and
+=_/senegal.py= are build inputs of every table.  No other country moves.
+
+*Tests.*  =tests/test_gh2485_senegal_fertiliser_sack_50kg.py=; re-pinned:
+=test_gh2485_senegal_2021_sac_gros.py=, =test_gh2251_g11_partial_sum_disclosures.py=,
+=test_gh1482_tonne_plot_inputs_burkina_nonisa.py= (the tonne share of 2018-19
+nitrogen falls from 5.18% to 3.49% because the total rose).
 
 * 2026-12-31 -- Which S07B spellings match in 2018-19 (GH #794, #926)
 

@@ -274,6 +274,12 @@ def plot_labor_inputs(wave=None):
     return ehcvm_labor_inputs('Senegal/2018-19/Data/s16a_me_sen2018.dta', '2018-19', i)
 
 
+# The served label and input codes of _/s16b_2021.py (SACK_50KG_UNIT,
+# MINERAL_FERTILISER_CODES); the adapter loader returns callables only.
+_SACK_50KG_UNIT = 'Sac (50 kg)'
+_MINERAL_FERTILISER_CODES = (3, 4, 5, 6)
+
+
 def _sac_gros_inputs(wave, decision):
     """#2485 original 16B answers at the served key, before the country ID walk."""
     from lsms_library.missing_codes import decode
@@ -314,6 +320,7 @@ def _sac_gros_inputs(wave, decision):
     if not order.equals(chosen.index):
         raise ValueError('Senegal #2485 input replay changed source order')
     levels.loc[chosen['kg'].to_numpy(), 'u'] = 'Kg'
+    levels.loc[chosen['sack50'].to_numpy(), 'u'] = _SACK_50KG_UNIT
     columns = native_keys + ['s16bq02', 's16bq03a', 's16bq03b', 's16bq05', 's16bq07a',
                          's16bq07b', 's16bq08', 's16bq09a', 's16bq09b', 's16bq09c']
     out = raw.loc[selected, columns].copy()
@@ -340,3 +347,50 @@ def inputs_sac_gros_kilograms(wave=None):
 def inputs_sack_priced_purchase(wave=None):
     """Original 16B answers behind unresolved sack-priced purchases."""
     return _sac_gros_inputs(wave, 'unresolved')
+
+
+def _sack_50kg_inputs_2018():
+    """2018-19 `Sac` uses of mineral fertiliser, as filed, at the served key."""
+    from lsms_library.missing_codes import decode
+    from lsms_library.paths import countries_root
+    from lsms_library.s16b_corrections import correct_s16b
+
+    base = countries_root() / 'Senegal'
+    path = '2018-19/Data/s16b_me_sen2018.dta'
+    native = tools.get_dataframe(base / path, convert_categoricals=False, missing_codes=False)
+    labels = tools.get_dataframe(base / path, convert_categoricals=True, missing_codes=False)
+    codes, _, _ = decode(native, 'Senegal', path)
+    # The build selects after the reviewed #2214 corrections. Do the same.
+    codes, labels, _ = correct_s16b(codes, labels, country='Senegal', wave='2018-19')
+    selected = (codes['s16bq02'].eq(1) & codes['s16bq01'].isin(_MINERAL_FERTILISER_CODES)
+                & labels['s16bq03b'].astype('string').eq('Sac').fillna(False)
+                & pd.to_numeric(codes['s16bq03a'], errors='coerce').gt(0)).to_numpy(dtype=bool)
+    input_map = tools.get_categorical_mapping(
+        tablename='harmonize_input', idxvars='Original Label',
+        dirs=[str(base / '2018-19' / '_'), str(base / '_')],
+        **{'Preferred Label': 'Preferred Label'})
+    columns = ['grappe', 'menage', 's16bq01', 's16bq02', 's16bq03a', 's16bq03b', 's16bq05',
+               's16bq07a', 's16bq07b', 's16bq08', 's16bq09a', 's16bq09b', 's16bq09c']
+    out = native.loc[selected, columns].copy()
+    out.index = pd.MultiIndex.from_arrays([
+        ['2018-19'] * len(out),
+        [i(pd.Series(pair)) for pair in out[['grappe', 'menage']].itertuples(index=False, name=None)],
+        labels.loc[selected, 's16bq01'].astype('string').map(lambda x: input_map.get(x, x)).to_numpy(),
+        ['(not crop-specific)'] * len(out),
+        [_SACK_50KG_UNIT] * len(out),
+    ], names=['t', 'i', 'input', 'crop', 'u'])
+    if not out.index.is_unique:
+        raise ValueError('Senegal #2485 2018-19 sack replay repeats a served key')
+    return out
+
+
+def inputs_fertiliser_sack_50kg(wave=None):
+    """Original 16B answers behind the sacks of mineral fertiliser stated at 50 kg."""
+    if wave not in (None, '2018-19', '2021-22'):
+        raise KeyError(f'Senegal #2485 50 kg sacks apply to 2018-19 and 2021-22, not {wave!r}')
+    frames = []
+    if wave in (None, '2018-19'):
+        frames.append(_sack_50kg_inputs_2018())
+    if wave in (None, '2021-22'):
+        frames.append(_sac_gros_inputs('2021-22', 'sack50'))
+    return pd.concat(frames)

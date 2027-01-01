@@ -189,6 +189,12 @@ _DECISION_DIGEST = 'e2ad69e5db135e36ee1670dfe1b7f3fd72417b055768f72dbbbec91482d5
 _USE_KEY = 'Senegal::plot_inputs::sac-gros-read-as-kilogram'
 _PRICE_KEY = 'Senegal::plot_inputs::sack-priced-purchase'
 _NATIVE = ['grappe', 'menage', 's16bq01']
+# #2485, second ruling of 2026-12-31. Section 16B input codes of mineral
+# fertiliser in both waves: 3 urea, 4 phosphates, 5 NPK, 6 DAP and other
+# inorganic fertiliser. The codes are the classifier's mineral group.
+MINERAL_FERTILISER_CODES = (3, 4, 5, 6)
+SACK_50KG_KEY = 'Senegal::plot_inputs::fertiliser-sack-stated-50kg'
+SACK_50KG_UNIT = 'Sac (50 kg)'
 
 
 def _sac_gros_decisions(raw, parcels):
@@ -228,7 +234,67 @@ def _sac_gros_decisions(raw, parcels):
     decisions = raw.loc[selected, _NATIVE + ['s16bq03b']].set_index(_NATIVE)
     decisions['kg'] = (marks.to_numpy()[selected] % 4 == 1)
     decisions['unresolved'] = (marks.to_numpy()[selected] >= 4)
+    # Likely sacks of mineral fertiliser. Seed, organic and phytosanitary
+    # likely sacks and every ambiguous line stay outside.
+    decisions['sack50'] = (marks.to_numpy()[selected] % 4 == 2) & (
+        decisions.index.get_level_values('s16bq01').isin(MINERAL_FERTILISER_CODES))
     return decisions
+
+
+def _with_key(derivation, mask, key):
+    """Add a registry key to the marked rows, beside any key already there."""
+    from lsms_library.derivations import union_keys
+
+    out = derivation.astype('string').copy()
+    if mask.any():
+        out.iloc[mask] = [union_keys((value, key)) for value in out.iloc[mask]]
+    return out
+
+
+def mineral_fertiliser_sacks(input_codes, units, quantities, *, recorded_unit):
+    """Lines of mineral fertiliser with a positive quantity in ``recorded_unit``.
+
+    The 2018-19 scope of the 50 kg ruling: the card states ``Sac``. In 2021-22
+    the #2485 classifier decides which ``Sac Gros`` lines are sacks.
+    """
+    codes = pd.Series(input_codes).reset_index(drop=True)
+    unit = pd.Series(units, dtype='string').reset_index(drop=True)
+    amount = pd.to_numeric(pd.Series(quantities).reset_index(drop=True), errors='coerce')
+    return (codes.isin(MINERAL_FERTILISER_CODES) & unit.eq(recorded_unit).fillna(False)
+            & amount.gt(0).fillna(False)).to_numpy(dtype=bool)
+
+
+def derive_fertiliser_sack_50kg(frame, selected, *, recorded_unit):
+    """State 50 kg for the selected sacks of mineral fertiliser (#2485).
+
+    ``selected`` is a boolean array over the rows of ``frame``. Each selected
+    row must serve ``recorded_unit``, a positive ``Quantity`` and no earlier
+    use correction. Its ``u`` becomes ``Sac (50 kg)`` and it carries the
+    registry key. ``Quantity`` stays the recorded count of sacks, and the
+    purchase and gift columns keep their own units. One weight is served and
+    there is no option: 100 kg would double the mass.
+    """
+    selected = pd.Series(selected).to_numpy(dtype=bool)
+    if len(selected) != len(frame):
+        raise S16b2021Error('50 kg sack selection does not match the input lines')
+    out = frame.copy()
+    derivation = (out['Derivation'].astype('string').copy() if 'Derivation' in out
+                  else pd.Series(pd.NA, index=out.index, dtype='string'))
+    units = out.index.get_level_values('u')
+    chosen = derivation.iloc[selected]
+    if (not (units[selected] == recorded_unit).all()
+            or not out['Quantity'].iloc[selected].gt(0).fillna(False).all()
+            or chosen.str.contains('::plot_inputs::use-', regex=False).fillna(False).any()
+            or chosen.str.contains(SACK_50KG_KEY, regex=False).fillna(False).any()):
+        raise S16b2021Error('50 kg sack decision conflicts with the served use')
+    out['Derivation'] = _with_key(derivation, selected, SACK_50KG_KEY).array
+    out.index = pd.MultiIndex.from_arrays(
+        [units.where(~selected, SACK_50KG_UNIT) if name == 'u'
+         else out.index.get_level_values(name) for name in out.index.names],
+        names=out.index.names)
+    if not out.index.is_unique:
+        raise S16b2021Error('50 kg sack label would merge distinct input lines')
+    return out
 
 
 def derive_sac_gros(frame, raw, parcels):
@@ -236,9 +302,8 @@ def derive_sac_gros(frame, raw, parcels):
 
     Match the applied projection by native household and input. Two of the
     likely kilograms already have #2214 corrections. Keep both histories.
+    Likely sacks of mineral fertiliser are then stated at 50 kg.
     """
-    from lsms_library.derivations import union_keys
-
     decisions = _sac_gros_decisions(raw, parcels)
     native = pd.MultiIndex.from_frame(frame[_NATIVE])
     if (not native.is_unique or not decisions.index.is_unique
@@ -260,14 +325,16 @@ def derive_sac_gros(frame, raw, parcels):
     if not out.loc[suspect, 'Unit_purchased'].eq('Kg').fillna(False).all():
         raise S16b2021Error('16B purchase decision conflicts with prior unit')
 
-    derivation = out['Derivation'].astype('string').copy()
+    derivation = out['Derivation']
     for mask, key in ((kg, _USE_KEY), (suspect, _PRICE_KEY)):
-        if mask.any():
-            derivation.iloc[mask] = [union_keys((value, key)) for value in derivation.iloc[mask]]
+        derivation = _with_key(derivation, mask, key)
     out['Derivation'] = derivation.array
     out.index = pd.MultiIndex.from_arrays(
         [units.where(~kg, 'Kg') if name == 'u' else out.index.get_level_values(name)
          for name in out.index.names], names=out.index.names)
     if not out.index.is_unique:
         raise S16b2021Error('16B use unit change would merge distinct input lines')
-    return out
+    sack = aligned['sack50'].to_numpy()
+    if (sack & kg).any() or not out['u_native'].iloc[sack].eq('Sac Gros').fillna(False).all():
+        raise S16b2021Error('16B 50 kg sack decision conflicts with the use card')
+    return derive_fertiliser_sack_50kg(out, sack, recorded_unit='Sac Gros')

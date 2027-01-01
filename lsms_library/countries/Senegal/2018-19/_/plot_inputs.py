@@ -39,8 +39,25 @@ menage, NO 'E_' prefix), the input / seed-crop / unit label mappers, and
 the finishing tail.  The harmonize_input / harmonize_seed_crop tables were
 copied from Niger into Senegal's categorical_mapping.org (with the
 Senegal-specific 'Semences d'arachide' -> Arachide seed slot added).
+
+A SACK OF MINERAL FERTILISER IS STATED AT 50 KG (ruling @ligon 2026-12-31,
+GH #2485).  The use card's sixth unit is an unsized `Sac`.  An applied line of
+urea, phosphate, NPK or DAP and other inorganic fertiliser (s16bq01 3-6) with
+a positive quantity in `Sac` is served with u = 'Sac (50 kg)' under
+Senegal::plot_inputs::fertiliser-sack-stated-50kg.  Quantity stays the number
+of sacks, and in this wave the label 'Sac (50 kg)' can only have been `Sac`
+(u_native is a 2021-22 column; Country.derivation_inputs returns s16bq03b).
+Seed, organic and phytosanitary sacks keep `Sac`.  The one shared step is in
+_/s16b_2021.py, which 2021-22 uses too.
 """
+from pathlib import Path
+import sys
+
 import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / '_'))
+
+from s16b_2021 import derive_fertiliser_sack_50kg, mineral_fertiliser_sacks
 
 import lsms_library.local_tools as tools
 from lsms_library.ehcvm import served_unit_labels
@@ -199,4 +216,9 @@ assert dups.empty, (
     "(t, i, input, crop, u); distinct reported input identities collide"
 )
 df = stamp_s16b(df, reviewed, country='Senegal', wave='2018-19')
+# GH #2485.  The rows are still the applied source lines, in file order.
+assert len(df) == len(srcn), 'Senegal plot_inputs 2018-19: a source line was dropped'
+sacks = mineral_fertiliser_sacks(srcn['s16bq01'], df.index.get_level_values('u'),
+                                 srcn['s16bq03a'], recorded_unit='Sac')
+df = derive_fertiliser_sack_50kg(df, sacks, recorded_unit='Sac')
 to_parquet(df, 'plot_inputs.parquet')

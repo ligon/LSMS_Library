@@ -130,3 +130,15 @@ decoded 16B columns. Recover the #2214 row positions from its earlier
 derivation keys on this slice. The selected 16A tuples suffice to check
 the selected uses. The existing complete-source check remains necessary
 for all other uses. No production calculation or schema changes.
+
+## Second ruling, 2026-12-31: mineral fertiliser sacks at a stated 50 kg
+
+"No pricing, guessed sack capacity or new mass" above was the first ruling.
+The maintainer then ruled (GH #2485, same day) that a genuine large sack of
+mineral fertiliser is given a stated weight of 50 kg, labelled as derived:
+the 129 mineral `likely_sacks` of 2021-22 and the 632 plain `Sac` mineral
+lines of 2018-19. Served as `u = 'Sac (50 kg)'` with the recorded sack count
+under `Senegal::plot_inputs::fertiliser-sack-stated-50kg`. Seed, organic and
+phytosanitary sacks, `Sac moyen` and the ambiguous lines keep no weight. The
+classifier and its digest are unchanged. Measurements:
+`Senegal/_/CONTENTS.org`, "A sack of mineral fertiliser is 50 kg".
