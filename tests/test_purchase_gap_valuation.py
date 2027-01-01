@@ -1290,6 +1290,10 @@ def _recipients_only(real):
 
 @pytest.mark.requires_s3
 @pytest.mark.slow
+# nightly: ruling R11 on served data: three full valuation passes for each of five countries
+# (about 200 s). Per pull request the rule is pinned on invented rows in TestQuantityRule, and the
+# rung itself on served data by the other delivered tests of this file.
+@pytest.mark.nightly
 class TestQuantityRuleDelivered:
     """Ruling R11 on served data.  Three runs per country: the rule as built,
     the rule on recipients only, and no rule.  Recipients-only against no
@@ -1365,6 +1369,11 @@ class TestQuantityRuleDelivered:
 
 @pytest.mark.requires_s3
 @pytest.mark.slow
+# nightly: two named Burkina Faso bills, on one more whole-country valuation pass. Per pull
+# request: a blank bill on a positive quantity is a gap (TestGapSet), the rung fills Burkina Faso
+# 2021-22 on served data (TestDelivered), and the two bills are served NA
+# (test_gh2054_burkina_panel_amount.py).
+@pytest.mark.nightly
 def test_bf_2054_bills_are_gaps_the_rung_fills():
     """R6(iii): Burkina 2021-22's two panel last bills coded 9999 (GH #2054)
     are served NA, carry only the #876 key, and the rung fills both (V2:

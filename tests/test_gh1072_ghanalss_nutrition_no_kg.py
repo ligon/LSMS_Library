@@ -183,6 +183,12 @@ def ghanalss_bundle():
 
 @pytest.mark.requires_s3
 @pytest.mark.slow
+# nightly: two runs of the kilogram ladder on all of GhanaLSS food_acquired (about 335 s) to
+# confirm a parity. That nutrition._quantities forwards no_kg is tested per pull request without
+# data (test_quantities_forwards_country_no_kg_factor_cells), its effect on held data by the two
+# held tests below, and the cache hash by
+# test_ghanalss_nutrition_cache_hash_tracks_no_kg_factor_yml.
+@pytest.mark.nightly
 def test_held_quantities_match_country_food_quantities_on_physical_units(ghanalss_bundle):
     """On all physical-unit rows (u not in NON_PHYSICAL_UNITS), nutrition._quantities
     produces the exact same kilograms as Country.food_quantities(units='kgs')."""

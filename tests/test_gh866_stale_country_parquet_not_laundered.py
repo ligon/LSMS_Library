@@ -286,8 +286,16 @@ def private_country_root(tmp_path):
             shutil.rmtree(root, ignore_errors=True)
 
 
-@pytest.mark.parametrize("country,table", SURFACE,
-                         ids=[f"{c}/{t}" for c, t in SURFACE])
+# nightly: four of Nigeria's five rule-less cells.  The eviction does not depend
+# on the table, and all five go through one Makefile with no rule for the
+# target.  Per pull request: one rule-less cell (Nigeria/crop_production) and
+# all four mtime-skip cells, one per country Makefile that has such a rule.
+POISONED_NIGHTLY = set(RULE_LESS[1:])
+
+
+@pytest.mark.parametrize("country,table", [
+    pytest.param(c, t, marks=pytest.mark.nightly) if (c, t) in POISONED_NIGHTLY else (c, t)
+    for c, t in SURFACE], ids=[f"{c}/{t}" for c, t in SURFACE])
 def test_a_poisoned_country_parquet_is_REBUILT_not_served(country, table,
                                                           private_country_root):
     """The repro, inverted.

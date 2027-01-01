@@ -251,6 +251,11 @@ class TestAuditNsuStatedPackageWeights:
 class TestEmpiricalBurkinaFasoAndNiger:
     """Empirical GH #2086 pins on held Burkina Faso and Niger EHCVM waves."""
 
+    # nightly: table from _ehcvm_package_audit against literals; the module is in no build closure
+    # (test_audit_module_never_enters_build_fingerprint_closures) and its rules are tested per
+    # pull request in TestAuditNsuStatedPackageWeights.
+    # test_served_consumption_and_missing_bills_preserved, the check on served rows, stays.
+    @pytest.mark.nightly
     def test_burkina_faso_2x_and_20pct_discrepancies(self):
         summary = audit_country_purchase_package_weights(
             "Burkina_Faso", waves=["2018-19", "2021-22"], rel_tolerance=0.20
@@ -330,6 +335,9 @@ class TestEmpiricalBurkinaFasoAndNiger:
         assert sorted(sens_exposed.index.tolist()) == [(1, 138, 0), (12, 136, 0)]
         assert int(sens_exposed["purchase_rows_two_lot_convertible"].sum()) == 56
 
+    # nightly: as the Burkina Faso test above: audit table against literals; the served-rows test
+    # stays.
+    @pytest.mark.nightly
     def test_niger_2x_discrepancy(self):
         summary = audit_country_purchase_package_weights(
             "Niger", waves=["2018-19", "2021-22"], rel_tolerance=0.20

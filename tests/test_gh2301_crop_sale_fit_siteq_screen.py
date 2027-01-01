@@ -444,6 +444,10 @@ def _fit_screens_site_q() -> bool:
 
 
 @pytest.mark.requires_s3
+# nightly: decision numbers for open issue #2301 from _crop_sale_siteq_fit_audit (off the build
+# path, TestStaticReach). The prototype's parity with quantity_audit is asserted per pull request
+# in TestImplausibleCropSalesSynthetic.
+@pytest.mark.nightly
 class TestGH2301HeldTanzaniaSiteQSales:
     def test_tanzania_post_2270_siteq_counts_overlaps_and_fit_deltas(self):
         res = audit.audit_country_sales(
@@ -523,6 +527,9 @@ class TestGH2301HeldTanzaniaSiteQSales:
 
 
 @pytest.mark.requires_s3
+# nightly: as TestGH2301HeldTanzaniaSiteQSales: held decision numbers of an audit module off the
+# build path; the synthetic tier stays per pull request.
+@pytest.mark.nightly
 class TestGH2301HeldEHCVMSiteQSales:
     @pytest.mark.parametrize(
         "country,obs_base,qs_hi,qs_lo,sp_hi,sp_lo,ov_any,obs_all",

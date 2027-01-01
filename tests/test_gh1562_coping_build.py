@@ -471,9 +471,14 @@ def test_uganda_lone_nothing_else_is_served_as_did_nothing():
 
 
 @pytest.mark.requires_s3
-@pytest.mark.parametrize('country,n', [('Benin', 13), ('Niger', 17), ('Guinea-Bissau', 3),
-                                       ('Togo', 0),  # GH #1731: Togo's 26 are alone
-                                       ('Senegal', 0)])  # and Senegal's 65
+# nightly: the two countries with no keyed row (about 40 s each for the shocks
+# build).  Per pull request the three countries that have keyed rows keep the
+# join, and test_no_keyed_row_writes_no_derivation_column[Togo, Senegal] keeps
+# the no-keyed-row behaviour of these two hooks on invented rows.
+@pytest.mark.parametrize('country,n', [
+    ('Benin', 13), ('Niger', 17), ('Guinea-Bissau', 3),
+    pytest.param('Togo', 0, marks=pytest.mark.nightly),      # GH #1731: Togo's 26 are alone
+    pytest.param('Senegal', 0, marks=pytest.mark.nightly)])  # and Senegal's 65
 def test_option_25_key_sits_on_its_rows_and_joins_its_inputs(country, n):
     """2021-22: the option-25 key is on exactly the served rows that choose option 25
     beside a ranked strategy, and ``derivation_inputs`` -- which re-keys ``i``

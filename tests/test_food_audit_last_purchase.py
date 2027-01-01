@@ -383,6 +383,11 @@ def burkina_2021():
 
 
 @pytest.mark.requires_s3
+# nightly: a snapshot of what the food_audit screens count on the released files; the screens flag
+# and never change a served value. Per pull request the screens' rules are tested on invented rows
+# above, and on held files by the three rule tests at the end of this file (test_valued_876_...,
+# test_niger_unit_weights_...). No pull-request test repeats these counts.
+@pytest.mark.nightly
 def test_issue_2130_counts(burkina_2021):
     r = burkina_2021.rows
     sack = (r.count_equals_marking.fillna(False) & (r.s07bq01 == 3) & r.recent
@@ -403,6 +408,8 @@ def test_issue_2130_counts(burkina_2021):
 
 
 @pytest.mark.requires_s3
+# nightly: a count snapshot, as test_issue_2130_counts above.
+@pytest.mark.nightly
 def test_issue_2135_counts(burkina_2021):
     r = burkina_2021.rows
     by = burkina_2021.summary.set_index(['component', 'flag'])['rows']
@@ -424,6 +431,8 @@ def test_issue_2135_counts(burkina_2021):
 
 
 @pytest.mark.requires_s3
+# nightly: a count snapshot, as test_issue_2130_counts above.
+@pytest.mark.nightly
 def test_issue_2131_counts():
     import warnings
     from lsms_library.food_audit import ehcvm_unit_weight_spread
@@ -457,6 +466,8 @@ def test_issue_2131_counts():
     ('Burkina_Faso', '2018-19', 0, 0), ('Burkina_Faso', '2021-22', 2, 0),
     ('Mali', '2018-19', 33, 11), ('Mali', '2021-22', 21, 1),
     ('Niger', '2018-19', 0, 0), ('Niger', '2021-22', 2, 1)])
+# nightly: a count snapshot, as test_issue_2130_counts above.
+@pytest.mark.nightly
 def test_issue_2132_counts(country, wave, switches, heaps):
     r = _screen(country, wave).rows
     hit = r.cut_switch.fillna(False) & (r.purchased_remainder > 0)
@@ -495,6 +506,8 @@ TABLE = {
 
 @pytest.mark.requires_s3
 @pytest.mark.parametrize('country', sorted({k[0] for k in TABLE}))
+# nightly: a count snapshot, as test_issue_2130_counts above.
+@pytest.mark.nightly
 def test_the_cross_country_table(country):
     import warnings
     from lsms_library.food_audit import last_purchase_screen

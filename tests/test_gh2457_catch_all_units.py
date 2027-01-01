@@ -498,8 +498,20 @@ REFUSED = {('Burkina_Faso', 'food_acquired'): 1839, ('Burkina_Faso', 'crop_produ
                'Niger', 'Nigeria', 'Senegal', 'Togo')}}
 
 
+# nightly: six of the eight food_acquired cells of the served sweep, each a
+# whole-country read and a run of the kilogram ladder (about 300 s together).
+# Per pull request the sweep still runs on Mali and Uganda food_acquired and on
+# every crop_production cell, and the rule itself has the synthetic tests above.
+# The pinned counts of these six are checked nightly only.
+SWEPT_NIGHTLY = {(country, 'food_acquired') for country in (
+    'Burkina_Faso', 'Ethiopia', 'GhanaLSS', 'GhanaSPS', 'Niger', 'Nigeria')}
+assert SWEPT_NIGHTLY < set(REFUSED)
+
+
 @pytest.mark.requires_s3
-@pytest.mark.parametrize('country,table', sorted(REFUSED))
+@pytest.mark.parametrize('country,table', [
+    pytest.param(*cell, marks=pytest.mark.nightly) if cell in SWEPT_NIGHTLY else cell
+    for cell in sorted(REFUSED)])
 def test_the_served_table_averages_no_catch_all(country, table):
     """On the delivered table: no average, the pinned count, and no new label."""
     import lsms_library as ll

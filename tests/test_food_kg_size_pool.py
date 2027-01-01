@@ -503,7 +503,13 @@ class TestDelivered:
         assert got['kg_size_pooled'].all()
         assert low < got['kg_per_unit'].iloc[0] < high
 
-    @pytest.mark.parametrize('country', ['Burkina_Faso', 'Mali', 'Togo', 'Niger'])
+    # nightly: Togo, Niger and (below) Malawi each need a kilogram ladder of
+    # their own (about 35 s each).  Per pull request the same assertions run on
+    # Burkina Faso and Mali, whose ladders the named cells above already need,
+    # and on Uganda; the rule is tested on invented rows above.
+    @pytest.mark.parametrize('country', ['Burkina_Faso', 'Mali',
+                                         pytest.param('Togo', marks=pytest.mark.nightly),
+                                         pytest.param('Niger', marks=pytest.mark.nightly)])
     def test_no_sized_row_is_marked_pooled(self, ladder, country):
         f = ladder(country)
         sized = np.array([_unit_size_base(u) is not None
@@ -512,7 +518,8 @@ class TestDelivered:
         assert not f.loc[sized, 'kg_size_pooled'].any()
         assert f.loc[~sized, 'kg_size_pooled'].any()
 
-    @pytest.mark.parametrize('country', ['Uganda', 'Malawi'])
+    # nightly: Malawi; see test_no_sized_row_is_marked_pooled.  Uganda stays.
+    @pytest.mark.parametrize('country', ['Uganda', pytest.param('Malawi', marks=pytest.mark.nightly)])
     def test_a_survey_with_its_own_size_words_is_not_pooled(self, ladder, country):
         f = ladder(country)
         assert not f['kg_size_pooled'].any()

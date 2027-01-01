@@ -796,7 +796,12 @@ def _ethiopia(shipped):
         return cd, c.crop_production(), table
 
 
-@pytest.fixture(scope='module', params=[False, True], ids=['no-table', 'shipped'])
+# nightly: the held-data tests a second time, with the shipped factor table
+# passed (one more valued Ethiopia crop_disposition, about 70 s).  'no-table',
+# the default call, stays per pull request; what a passed table changes is
+# tested on invented rows above (the `shipped=` cases of `run`).
+@pytest.fixture(scope='module', params=[False, pytest.param(True, marks=pytest.mark.nightly)],
+                ids=['no-table', 'shipped'])
 def served(request):
     try:
         cd, cp, table = _ethiopia(request.param)

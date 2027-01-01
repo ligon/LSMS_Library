@@ -398,6 +398,11 @@ def held_audit():
 
 @pytest.mark.requires_s3
 @pytest.mark.filterwarnings("ignore")
+# nightly: raw 8H screener counts and counterfactuals from _ghanalss_8h_screener_audit (off the
+# build path, TestGH1145ZeroBuildClosureAndZeroHashCoupling). The served 8H derivation is checked
+# per pull request by test_ghanalss_8h_farmgate and test_ghanalss_8h_inputs; the audit logic by
+# the offline class above.
+@pytest.mark.nightly
 class TestGH1145HeldGhanaLSS8HBlankScreeners:
     @private_held_check
     def test_wave_simulation_matches_served_produced_rows_exactly(self, held_audit):

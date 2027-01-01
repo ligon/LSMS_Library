@@ -114,7 +114,12 @@ def test_a_union_keeps_the_exact_scoped_derivation(keys):
 
 
 @pytest.mark.requires_s3
-@pytest.mark.parametrize('country,wave', [('Burkina_Faso', '2014'), ('Mali', '2014-15')])
+@pytest.mark.parametrize('country,wave', [
+    # nightly: the same real-data check on a second country; it runs the kilogram
+    # ladder six times on all of Burkina Faso (about 410 s).  Mali stays per pull
+    # request, with the synthetic tests of the rule above.
+    pytest.param('Burkina_Faso', '2014', marks=pytest.mark.nightly),
+    ('Mali', '2014-15')])
 def test_source_older_factors_equal_the_no_nsu_estimate(country, wave):
     import lsms_library as ll
     c = ll.Country(country)

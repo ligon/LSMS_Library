@@ -398,7 +398,11 @@ def test_a_wave_emptied_by_the_holdout_is_no_missing_donor_table():
 # --- served -----------------------------------------------------------------
 
 @pytest.mark.requires_s3
-@pytest.mark.parametrize('country', ['Mali', 'Burkina_Faso', 'Ethiopia'])
+# nightly: Ethiopia, the third and slowest country of the same held-data check
+# (about 110 s).  Mali and Burkina Faso stay per pull request, and Ethiopia's
+# Section 12 holdout rule is tested on invented rows above.
+@pytest.mark.parametrize('country', ['Mali', 'Burkina_Faso',
+                                     pytest.param('Ethiopia', marks=pytest.mark.nightly)])
 def test_a_tenth_of_the_households_withheld(country):
     """Every source and wave partitions, the sales are served as recorded, and
     no withheld use is priced by its household's own sale."""

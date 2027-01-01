@@ -430,6 +430,11 @@ def held_audit_results():
 
 
 @pytest.mark.requires_s3
+# nightly: census counts from an audit module off the build path (TestBuildClosureIsolation). Per
+# pull request: the detection rules in TestNativeUnitMatchAndCutSwitch, and the served u in
+# test_held_served_food_acquired_u_folding_asymmetry_and_niger_preservation below. No pull-request
+# test recounts the census.
+@pytest.mark.nightly
 def test_held_58_13_7_cut_switch_census(held_audit_results):
     summary_df, _ = held_audit_results
     indexed = summary_df.set_index(["country", "wave"])
@@ -449,6 +454,9 @@ def test_held_58_13_7_cut_switch_census(held_audit_results):
 
 
 @pytest.mark.requires_s3
+# nightly: as the census above: audit measurements, with
+# test_measure_cut_price_and_weight_gap_synthetic per pull request.
+@pytest.mark.nightly
 def test_held_mali_burkina_niger_bonein_vs_boneless_price_and_weight_gaps(held_audit_results):
     _, gaps = held_audit_results
 

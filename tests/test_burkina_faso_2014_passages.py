@@ -303,6 +303,12 @@ def test_the_grain_collapse_no_longer_destroys_or_deletes(burkina):
 
 
 @_data
+# nightly: one total through a one-country Feature() call, 122 s against a 6 s Country read. Per
+# pull request the same wave total is conserved at the Country level
+# (test_nothing_is_lost_and_nothing_is_manufactured, test_per_passage_expenditure_is_recoverable),
+# and Feature's additive collapse of a dropped level is tested in test_gh1499_numeric_additive.py,
+# test_gh871_most_complete_row.py and, on GhanaLSS visits, test_gh1008_ghanalss_null_keys.py.
+@pytest.mark.nightly
 def test_feature_still_sums_the_passages_for_cross_country_work(burkina):
     """The cross-country contract is UNCHANGED: ``Feature`` drops the
     non-canonical ``visit`` level and SUMS the additive columns, exactly as it
