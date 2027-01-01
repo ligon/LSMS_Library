@@ -523,6 +523,17 @@ MINTED_UNIT_SPELLINGS = {
         'GLSS5 carries as data value label 37.  A real unit, not a '
         'missing-unit spelling; eggs on it get no inferred kg '
         '(GhanaLSS/_/no_kg_factor.yml).  Evidence: GhanaLSS/_/CONTENTS.org.'),
+    ('GhanaLSS/_/ghanalss.py', 'Gallon'): (
+        'GH #2793 (@ligon 2026-12-31): inputs_gallon_of_liquid, the '
+        'derivation_inputs callable of GhanaLSS::food_acquired::'
+        'gallon-stated-litres, puts the label the survey recorded, "Gallon", '
+        'back on the rows gallon_of_liquid_states_litres serves as '
+        '"Gallon (4.54609 litres)".  It writes it only on rows that were '
+        'recorded by the gallon: a recorded unit restored, not a fill for a '
+        'missing one.  (The served label is an f-string constant, which this '
+        'sweep does not resolve; it states its own size, so the metric rung '
+        'reads it and no price-ratio factor can attach.)  Evidence: '
+        'GhanaLSS/_/CONTENTS.org, "A Gallon is a stated volume".'),
     ('Niger/_/niger.py', 'Gramme'): (
         'GH #2335 (2026-12-27). derive_cs07_inferred_grams infers grams '
         'for 20 reviewed CS07 quotes in 2011-12 and 20 + 43 in 2014-15. '
