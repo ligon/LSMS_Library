@@ -2737,7 +2737,9 @@ Both counts equal the ruling's (632 and 129).
 kilograms (quantity times 50, unit =Kg=).  Here the quantity stays as answered
 and the unit states the weight, because that is how the other EHCVM countries'
 sized sacks are served and every transform already reads it, and because the
-answer then needs no recovery.  The original label is =u_native= in 2021-22
+answer then needs no recovery.  Spellings differ by country (Burkina Faso's
+inputs =Sac (50 kg)=, Niger's =Sac de 50 kg=, Côte d'Ivoire's =Sac(50kg)=);
+this is the spelling Senegal's own food units already use.  The original label is =u_native= in 2021-22
 (=Sac Gros=).  2018-19 has no =u_native= column; there =Sac (50 kg)= can only
 have been =Sac=.  =Country('Senegal').derivation_inputs(key)= returns the
 filed 16B answers for both waves (761 lines) on the served keys.
@@ -2750,8 +2752,10 @@ the input, 654 of them in =Kg=.  Kilograms bought per sack used:
 | 2018-19 | 554 | 460 | 21 | 8 | 25 | 19 | 7 |
 | 2021-22 | 100 | 77 | 7 | 2 | 3 | 7 | 7 |
 
-(The ruling quotes 504 of 657 and 74 of 100 from the study, which counted
-every input in 2018-19 and filed answers in 2021-22.)  On the 14 lines where
+(The ruling quotes 504 of 657 and 74 of 100 from the study.  Its 657 are the
+2018-19 =Sac= lines of every input bought in kilograms; on the served table
+511 of those are at exactly 50.  The differences of 7 and 3 lines were not
+traced.)  On the 14 lines where
 kilograms bought equal the sack count, either the use is kilograms or the
 purchase is sacks.  Seven of the 2021-22 lines carry
 =Purchase_sack_price_unresolved=: the price says the purchase was sacks.

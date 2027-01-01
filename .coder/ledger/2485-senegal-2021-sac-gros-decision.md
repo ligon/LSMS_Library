@@ -79,7 +79,7 @@ net change in use labels is 4,625. The release check binds the classes and
 purchase decisions to their source positions and native keys in one digest.
 A different membership with the same class counts requires review.
 
-The current totals are 300,673.39 kg seed and 55,094.84 kg nitrogen.
+The current totals are 300,673.39 kg seed and 55,094.84 kg nitrogen. (Nitrogen is 63,464.84 kg since the second ruling, below.)
 The prior-unit counterfactual still gives 29,202.51 and 1,033.21 kg.
 Returning only the two new fields, two new keys and the changed use unit
 to the former layout recovers the previous full-row and key digest of
