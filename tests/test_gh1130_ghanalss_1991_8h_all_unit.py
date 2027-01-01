@@ -377,7 +377,7 @@ def test_held_ghanalss_1991_8h_all_unit_anatomy_and_gss_benchmark():
     assert opt_a["valued_share_of_active_produced"] == pytest.approx(57_729 / 80_419)
     assert opt_a["stamped_price_only_rows"] == 0
     assert opt_a["produced_expenditure_sum"] == pytest.approx(23_649_916.0)
-    assert opt_a["food_prices_kgvalue_rows"] == 13_194
+    assert opt_a["food_prices_kgvalue_rows"] == 13_192  # GH #2793: solids by the gallon carry no kg
     assert opt_a["food_prices_kgvalue_sane"] is True
 
     opt_b = sim["all_units_qp"]
@@ -387,5 +387,5 @@ def test_held_ghanalss_1991_8h_all_unit_anatomy_and_gss_benchmark():
     assert opt_b["stamped_all_rows"] == 22_548
     assert opt_b["stamped_price_only_rows"] == 0
     assert opt_b["produced_expenditure_sum"] == pytest.approx(27_927_032.0)
-    assert opt_b["food_prices_kgvalue_rows"] == 18_410
+    assert opt_b["food_prices_kgvalue_rows"] == 18_408  # GH #2793, as above
     assert opt_b["food_prices_kgvalue_sane"] is True

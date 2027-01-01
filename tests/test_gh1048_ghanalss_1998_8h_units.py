@@ -596,16 +596,19 @@ class TestHeldDataGH1048:
         assert (s["duplicate_index_rows"] == 0).all()
         assert (s["exp_wave_delta"] == 0.0).all()
         assert (s["rows_wave_after"] == 660172).all()
-        assert (s["declared_none_refused"] == 16633).all()
+        assert (s["declared_none_refused"] == 16633 + 57).all()  # GH #2793: solids by the gallon
 
-        # Baseline pinned totals (levels moved by #2793; no scenario delta does)
-        assert s.loc["baseline", "total_kg"] == pytest.approx(10201459.02, abs=0.05)
-        assert w.loc[("baseline", "1998-99"), "total_kg"] == pytest.approx(345224.00, abs=0.05)
-        assert int(s.loc["baseline", "fp_kgvalue_rows"]) == 550053
-        assert int(s.loc["baseline", "fp_kgprice_rows"]) == 187358
+        # Baseline pinned totals (levels moved by #2793; no scenario delta does).
+        # The stated gallon of a liquid (ruling 2026-12-31) moved them again, from
+        # 10,201,459.02 / 345,224.00 / 9,974,979.04; again no delta moved.  The solids by
+        # the gallon then lost their 3.30 kg and 10 kgvalue / 12 kgprice rows (no-kg).
+        assert s.loc["baseline", "total_kg"] == pytest.approx(10208767.12, abs=0.05)
+        assert w.loc[("baseline", "1998-99"), "total_kg"] == pytest.approx(347751.04, abs=0.05)
+        assert int(s.loc["baseline", "fp_kgvalue_rows"]) == 550043
+        assert int(s.loc["baseline", "fp_kgprice_rows"]) == 187346
         assert int(s.loc["baseline", "fp_unitvalue_rows"]) == 568437
         assert int(s.loc["baseline", "fp_unitprice_rows"]) == 190883
-        assert s.loc["baseline", "nut_total_kg"] == pytest.approx(9974979.04, abs=0.05)
+        assert s.loc["baseline", "nut_total_kg"] == pytest.approx(9982290.45, abs=0.05)
 
         # Page-scoped p.8.17: no served row to move, so the deltas are 0 by construction
         assert int(s.loc["p817_page_scoped", "rows_moved"]) == 0
@@ -635,8 +638,8 @@ class TestHeldDataGH1048:
         for scen in ("code_11_only_single", "code_17_only_box", "p817_all_8h"):
             for other_wave in ("1991-92", "2005-06", "2012-13", "2016-17"):
                 assert w.loc[(scen, other_wave), "delta_kg"] == pytest.approx(0.0, abs=1e-6)
-            assert int(s.loc[scen, "fp_kgvalue_rows"]) == 550053
-            assert int(s.loc[scen, "fp_kgprice_rows"]) == 187358
+            assert int(s.loc[scen, "fp_kgvalue_rows"]) == 550043
+            assert int(s.loc[scen, "fp_kgprice_rows"]) == 187346
             assert int(s.loc[scen, "fp_unitvalue_rows"]) == 568437
             assert int(s.loc[scen, "fp_unitprice_rows"]) == 190883
 

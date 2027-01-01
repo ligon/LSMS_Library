@@ -906,6 +906,114 @@ def unrecorded_unit_to_count(df, wave):
     return out
 
 
+# GH #2793 (ruling @ligon, 2026-12-31): a Gallon is a stated VOLUME, not a
+# weight inferred from prices.  No Gallon is ever purchased, so its kilograms
+# came from own-production rows alone: 0.676 kg for nine items, set by
+# home-produced alcohol valued by the gallon at less than a litre.
+#
+# The volume is stated the way the library reads any stated size: in the
+# label.  ``Gallon (4.54609 litres)`` is read by the kilogram ladder and by
+# ``units='iu'`` exactly as a litre is (1 kg per litre by default, dropped
+# under ``volume_as_mass=False``, litres in ``iu``), with no weight declared
+# and no shared code.  The size is the imperial gallon.  It is the library's
+# statement, NOT the questionnaire's: every GSS form prints the bare word.
+# Evidence and its limits: CONTENTS.org, "A Gallon is a stated volume".
+#
+# Only for liquids: drinks, and oils that pour.  A "gallon" of eggs, coconuts,
+# palm nuts, oil seeds or shea butter keeps the bare label and whatever the
+# ladder infers for it; a gallon measure of a solid is not 4.5 kg.  Food only:
+# the crop and input tables do not pass through here.
+GALLON = 'Gallon'
+GALLON_LITRES = 4.54609
+GALLON_OF_LIQUID = f'{GALLON} ({GALLON_LITRES} litres)'
+#: Country ``j`` labels.  The first five are every liquid served by the
+#: gallon today (1,050 rows); the rest are listed so that a gallon of pito
+#: in a later build is not left behind.
+LIQUID_ITEMS = (
+    'Other Alcoholic Beverages', 'Oil (palm)', 'Milk (fresh)',
+    'Other Beverages', 'Other Oils',
+    'Akpeteshie', 'Beer', 'Bitters', 'Gin', 'Juice', 'Malt Drinks (bottle)',
+    'Malt Drinks (canned)', 'Milk (evaporated)', 'Oil (coconut)',
+    'Oil (groundnut)', 'Oil (palm kernel)', 'Oil (vegetable)', 'Other Drinks',
+    'Other Spirits', 'Pito', 'Soft Drinks', 'Vinegar', 'Water', 'Wine',
+)
+
+
+#: Registry key of the stated size (``_/derivations.yml``).  The number in
+#: the label is the library's, not the survey's, so the relabelled rows carry
+#: the key as well as the label.
+GALLON_DERIVATION = 'GhanaLSS::food_acquired::gallon-stated-litres'
+#: Waves that serve a liquid by the gallon today; 2016-17 records none.
+GALLON_WAVES = ('1991-92', '1998-99', '2005-06', '2012-13')
+
+
+def gallon_of_liquid_states_litres(df, wave):
+    """Serve a liquid's ``Gallon`` rows as :data:`GALLON_OF_LIQUID`.
+
+    Runs on the COUNTRY ``j`` axis (after :func:`to_country_food_labels`) and
+    on the canonical ``u``.  Relabels the ``u`` level and adds
+    :data:`GALLON_DERIVATION` to ``Derivation`` on the same rows (joined to a
+    key already there): no value moves, nothing is summed or dropped, and the
+    index must stay unique (CONTENTS.org Trap 9), which is asserted.
+    """
+    from lsms_library.derivations import union_keys
+
+    idx = df.index.to_frame(index=False)
+    hit = (idx['u'].astype('string').eq(GALLON)
+           & idx['j'].isin(LIQUID_ITEMS)).fillna(False).to_numpy()
+    if not hit.any():
+        return df
+    idx['u'] = idx['u'].astype(object)
+    idx.loc[hit, 'u'] = GALLON_OF_LIQUID
+    out = df.copy()
+    out.index = pd.MultiIndex.from_frame(idx)
+    if out.index.duplicated().any():
+        raise AssertionError(
+            f'GhanaLSS {wave}: relabelling {int(hit.sum())} liquid Gallon rows '
+            f'to {GALLON_OF_LIQUID!r} collided with an existing row on '
+            f'{list(out.index.names)} (CONTENTS.org Trap 9)')
+    had = (out['Derivation'].astype(object).to_numpy(copy=True) if 'Derivation' in out.columns
+           else np.full(len(out), None, dtype=object))
+    had[hit] = [union_keys([v, GALLON_DERIVATION]) for v in had[hit]]
+    out['Derivation'] = pd.Series(
+        [None if (v is None or v is pd.NA or (isinstance(v, float) and np.isnan(v)))
+         else v for v in had], index=out.index, dtype='string')
+    return out
+
+
+def inputs_gallon_of_liquid(wave):
+    """The rows behind :data:`GALLON_DERIVATION` as the survey records them.
+
+    The wave's relabelled ``food_acquired`` rows with ``u`` put back to the
+    recorded ``Gallon`` and the key taken off ``Derivation``: quantity, price
+    and value are the survey's and were never changed.  Same index as the
+    served rows except for ``u``.
+    """
+    import lsms_library as ll
+    from lsms_library.derivations import MULTI_SEP
+
+    if wave not in GALLON_WAVES:
+        raise ValueError(
+            f'no liquid is served by the gallon in GhanaLSS {wave!r}; the '
+            f'waves that have one are {GALLON_WAVES}')
+    fa = ll.Country('GhanaLSS').food_acquired(waves=[wave])
+    rows = fa[fa.index.get_level_values('u') == GALLON_OF_LIQUID]
+    idx = rows.index.to_frame(index=False)
+    idx['u'] = GALLON
+    out = pd.DataFrame(rows.to_numpy(), columns=rows.columns,
+                       index=pd.MultiIndex.from_frame(idx)).astype(rows.dtypes.to_dict())
+
+    def without(value):
+        if pd.isna(value):
+            return pd.NA
+        rest = [k for k in str(value).split(MULTI_SEP) if k != GALLON_DERIVATION]
+        return MULTI_SEP.join(rest) if rest else pd.NA
+
+    if 'Derivation' in out.columns:
+        out['Derivation'] = out['Derivation'].map(without).astype('string')
+    return out
+
+
 _ADDITIVE_MEASURES = ('Expenditure',)
 
 

@@ -527,7 +527,9 @@ def test_ghanalss_declares_every_egg_count_unit_no_kg():
 
     doc = yaml.safe_load((countries_root() / 'GhanaLSS' / '_' /
                           'no_kg_factor.yml').read_text())
-    (entry,) = doc['no_kg_factor']
+    entry, *gallons = doc['no_kg_factor']
+    # GH #2793: the other entries are the solids measured by the gallon.
+    assert all(e['units'] == ['Gallon'] for e in gallons)
     assert entry['item'] == 'Egg'
     assert tuple(entry['units']) == _GHANA_EGG_COUNT_UNITS
     assert entry['reason'].strip()
@@ -555,10 +557,13 @@ def test_ghanalss_eggs_are_counted_and_get_no_inferred_kilograms():
 
     q = c.food_quantities(units='kgs')
     rep = q.attrs['kg_factor_declared_none']
-    assert rep['rows_matched'] == rep['rows_refused'] == 16633, rep
+    # GH #2793: plus the 57 rows of five solids measured by the gallon.
+    assert rep['rows_matched'] == rep['rows_refused'] == 16633 + 57, rep
     assert {k: v['rows_refused'] for k, v in rep['cells'].items()} == {
         'Egg|Single': 14114, 'Egg|Piece': 714, 'Egg|Ball': 122,
-        'Egg|Pair': 5, 'Egg|Dozen': 42, 'Egg|Crate': 1636}
+        'Egg|Pair': 5, 'Egg|Dozen': 42, 'Egg|Crate': 1636,
+        'Shea Butter|Gallon': 29, 'Egg|Gallon': 10, 'Coconut (fresh)|Gallon': 10,
+        'Palm Nut|Gallon': 6, 'Other Oil Seeds|Gallon': 2}
     # The rows are carried in their native count unit, never converted.
     qj = q.index.get_level_values('j').astype(str)
     qu = q.index.get_level_values('u').astype(str)

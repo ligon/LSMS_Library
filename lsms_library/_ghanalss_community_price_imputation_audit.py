@@ -799,6 +799,7 @@ def validate_holdout_quantified_waves(
     *,
     kg_factors_df: pd.DataFrame | None = None,
     no_kg: Any = None,
+    unit_kg: Any = None,
     obs_reducer: str = "cluster_median_first",
     apply_gh826_screen: bool = True,
     exclude_clusters: Iterable[str] | None = None,
@@ -818,7 +819,7 @@ def validate_holdout_quantified_waves(
       non-metric unit.
     """
     if kg_factors_df is None:
-        kg_factors_df = tr.food_kg_factors(fa_df, no_kg=no_kg)
+        kg_factors_df = tr.food_kg_factors(fa_df, no_kg=no_kg, unit_kg=unit_kg)
     # The factors are attached by position.
     if not kg_factors_df.index.equals(fa_df.index):
         raise ValueError("kg_factors_df must have the index of fa_df, in the same order")
@@ -1001,7 +1002,9 @@ def run_ghanalss_audit(country: Any = None) -> dict[str, Any]:
     cluster_features = country.cluster_features()
     community_prices = country.community_prices()
     food_acquired = country.food_acquired()
-    kg_factors = tr.food_kg_factors(food_acquired, no_kg=country._no_kg_factor_cells())
+    kg_factors = tr.food_kg_factors(
+        food_acquired, no_kg=country._no_kg_factor_cells(),
+        unit_kg=country._unit_kg_factors())
 
     census = census_ghanalss_value_vs_community_prices(
         food_acquired, community_prices, sample, cluster_features

@@ -41,7 +41,8 @@ import mapping
 # (`cd $(@D) && python food_acquired.py`) and which every `../Data/...` read
 # in this file already assumes.
 from ghanalss import (derive_produced_farmgate_value, to_country_food_labels,
-                      unrecorded_unit_to_count)
+                      unrecorded_unit_to_count,
+                      gallon_of_liquid_states_litres)
 
 t = '2005-06'
 
@@ -253,4 +254,6 @@ fa = to_country_food_labels(fa, '2005-06')
 # fresh coconut prices like one item -> the count unit 'Single'
 # (ghanalss.UNRECORDED_UNIT_IS_COUNT).
 fa = unrecorded_unit_to_count(fa, '2005-06')
+# GH #2793: a liquid by the gallon states its volume in the label.
+fa = gallon_of_liquid_states_litres(fa, '2005-06')
 to_parquet(fa, 'food_acquired.parquet')

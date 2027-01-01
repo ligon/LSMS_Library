@@ -1031,7 +1031,8 @@ def _collapse_duplicate_index(df: pd.DataFrame, table_name: str,
     # module-level import back would cycle.
     from .country import (_audit_index_collapse, _record_grain_report,
                           most_complete_row)
-    from .derivations import COLUMN as _DERIVATION_COLUMN, union_keys_by_group
+    from .derivations import (COLUMN as _DERIVATION_COLUMN,
+                              union_keys_by_group_read as union_keys_by_group)
 
     additive = _ADDITIVE_MEASURE_COLUMNS.get(table_name)
     present = [c for c in (additive or ()) if c in df.columns]

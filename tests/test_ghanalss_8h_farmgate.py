@@ -172,6 +172,16 @@ def delivered():
         pytest.skip(f'{COUNTRY} food_acquired not buildable here: {e}')
 
 
+def _keyed(r):
+    """Rows carrying KEY, alone or joined to another key with ``+``.
+
+    GH #2793: 890 produced rows of a liquid by the gallon also carry
+    ``GhanaLSS::food_acquired::gallon-stated-litres``.
+    """
+    parts = r['Derivation'].astype('string').str.split('+', regex=False)
+    return parts.map(lambda ks: isinstance(ks, list) and KEY in ks).astype(bool)
+
+
 @pytest.mark.requires_s3
 @pytest.mark.slow
 class TestDelivered:
@@ -181,20 +191,20 @@ class TestDelivered:
         p = pd.to_numeric(r['Price'], errors='coerce')
         expect = ((r['s'] == 'produced') & q.notna() & p.notna()
                   & r['t'].isin(WAVES))
-        assert bool(((r['Derivation'] == KEY) == expect).all()), (
+        assert bool((_keyed(r) == expect).all()), (
             'the key is on rows the derivation did not compute, or missing '
             'from rows it did')
 
     def test_no_key_on_purchased_or_on_the_1980s_or_on_the_excluded_wave(self, delivered):
         r = delivered.reset_index()
-        keyed = r['Derivation'] == KEY
+        keyed = _keyed(r)
         assert int((keyed & (r['s'] == 'purchased')).sum()) == 0
         assert int((keyed & r['t'].isin(['1987-88', '1988-89'])).sum()) == 0
         assert int((keyed & (r['t'] == EXCLUDED)).sum()) == 0
 
     def test_expenditure_is_exactly_quantity_times_price(self, delivered):
         r = delivered.reset_index()
-        k = r['Derivation'] == KEY
+        k = _keyed(r)
         e = pd.to_numeric(r.loc[k, 'Expenditure'], errors='coerce')
         q = pd.to_numeric(r.loc[k, 'Quantity'], errors='coerce')
         p = pd.to_numeric(r.loc[k, 'Price'], errors='coerce')
@@ -203,7 +213,7 @@ class TestDelivered:
     def test_unstamped_produced_rows_keep_expenditure_null(self, delivered):
         """The 8.5% of 2016-17 with no Quantity must stay NaN AND unlabelled."""
         r = delivered.reset_index()
-        unstamped = ((r['s'] == 'produced') & (r['Derivation'] != KEY)
+        unstamped = ((r['s'] == 'produced') & ~_keyed(r)
                      & r['t'].isin(WAVES))
         assert int(pd.to_numeric(r.loc[unstamped, 'Expenditure'],
                                  errors='coerce').notna().sum()) == 0
@@ -231,7 +241,7 @@ class TestDelivered:
         except Exception as e:                 # pragma: no cover
             pytest.skip(f'not buildable here: {e}')
         r = fa.reset_index()
-        served = set(r[(r['Derivation'] == KEY) & (r['t'] == wave)]['i'].astype(str))
+        served = set(r[_keyed(r) & (r['t'] == wave)]['i'].astype(str))
         have = set(inp.reset_index()['i'].astype(str))
         assert served <= have, (
             f'{wave}: {len(served - have)} served household(s) absent from '
