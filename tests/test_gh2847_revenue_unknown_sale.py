@@ -33,7 +33,7 @@ LISTED = {
              '2018-19': (3101, 1869, 1, 6477000), '2021-22': (2400, 1580, 0, 0)},
     'Malawi': {'2010-11': (10192, 5235, 2, 12640), '2013-14': (3090, 1448, 0, 0),
                '2016-17': (11628, 6352, 0, 0), '2019-20': (11405, 4816, 15, 287700),
-               '2024-25': (11628, 5201, 1, 64000)},
+               '2024-25': (11628, 5201, 4, 543000)},
 }
 #: Households at 0 that are now missing, by the rules that hit them.
 OMITTED = {
@@ -44,14 +44,14 @@ OMITTED = {
                '2013-14': {NONE: 20, QTY: 1, f'{QTY}+{NONE}': 1, YES: 1},
                '2016-17': {NONE: 110, YES: 2},
                '2019-20': {NONE: 89, BLANK: 8, f'{BLANK}+{NONE}': 1},
-               '2024-25': {NONE: 40}},
+               '2024-25': {NONE: 39, BLANK: 1}},
 }
 #: Households with a positive sum beside a sale of unknown size: kept, marked.  A
 #: harvest with no sale record marks none (ruling of 2027-01-01).
 LOWER = {
     'Mali': {'2014-15': {CODED: 1}, '2017-18': {QTY: 4, BLANK: 1}, '2018-19': {QTY: 1}},
     'Malawi': {'2010-11': {YES: 1, BLANK: 1}, '2019-20': {BLANK: 13, YES: 2},
-               '2024-25': {QTY: 1}},
+               '2024-25': {QTY: 1, BLANK: 2, YES: 1}},
 }
 #: Households listed by the plain sum (no marker read): nothing but zeros leaves it.
 PLAIN = {'Mali': {'2014-15': 2289, '2017-18': 5777, '2018-19': 3101, '2021-22': 2401},

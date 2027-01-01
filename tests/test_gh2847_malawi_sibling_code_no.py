@@ -209,9 +209,10 @@ def test_the_key_is_registered(malawi):
 
 # --------------------------------------------------------------------------- served
 
-ROWS = {'2010-11': (121, 102), '2013-14': (57, 51), '2016-17': (300, 165), '2019-20': (27, 25),
-        '2024-25': (2, 2)}                       # rows carrying the key, households
-LINES = {'2010-11': 108, '2013-14': 51, '2016-17': 175, '2019-20': 25, '2024-25': 2}
+# rows carrying the key, households.  2024-25 has none: its 2 citrus rows took a No
+# recorded for a different fruit, which is not a sibling (Delta 3 H2).
+ROWS = {'2010-11': (121, 102), '2013-14': (57, 51), '2016-17': (300, 165), '2019-20': (27, 25)}
+LINES = {'2010-11': 108, '2013-14': 51, '2016-17': 175, '2019-20': 25, '2024-25': 0}
 #: Households whose receipts sum to 0 and that are listed at 0 only because of the key.
 BACK_TO_ZERO = {'2010-11': 57, '2013-14': 13, '2016-17': 82, '2019-20': 11}
 
