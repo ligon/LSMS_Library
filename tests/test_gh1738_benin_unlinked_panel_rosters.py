@@ -504,15 +504,15 @@ class TestBeninHeldDataAudit:
         assert wg["n_different_weight"] == 337
         assert wg["median_nonpanel_to_panel_ratio"] > 2.0
 
-        # The 6,815 native links alone retain the proxy after Option 1.
+        # All 6,860 links, native and inferred, have the proxy (ruling 2026-12-31).
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             samp = ll.Country("Benin").sample(waves=["2021-22"]).reset_index()
         assert len(samp) == 8032
-        assert int(samp["panel_weight"].notna().sum()) == 6815
-        assert int(samp["panel_weight"].isna().sum()) == 1217
+        assert int(samp["panel_weight"].notna().sum()) == 6860
+        assert int(samp["panel_weight"].isna().sum()) == 1172
         assert int(samp["weight"].notna().sum()) == 8032
         inferred = samp["Derivation"].eq(
             "Benin::panel_ids::same-key-roster-continuation+Benin::sample::region-milieu-stratum")
         assert int(inferred.sum()) == 45
-        assert samp.loc[inferred, "panel_weight"].isna().all()
+        assert samp.loc[inferred, "panel_weight"].notna().all()

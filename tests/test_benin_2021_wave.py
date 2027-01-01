@@ -309,8 +309,9 @@ class TestServed:
         raw = pd.Series(weights["poids"].to_numpy() / weights["poids"].mean(), index=_ids(weights))
         pd.testing.assert_series_equal(s["weight"].astype(float).sort_index(),
                                        raw.sort_index(), check_names=False)
-        # Only the native links contribute to the proxy's denominator.
-        eligible = sorted(native)
+        # Every link, native or inferred, has the proxy and counts in its mean (GH #1738).
+        eligible = sorted(linked)
+        assert len(eligible) == 6860
         on = raw.loc[eligible] / raw.loc[eligible].mean()
         pd.testing.assert_series_equal(s.loc[eligible, "panel_weight"].astype(float).sort_index(),
                                        on.sort_index(), check_names=False)

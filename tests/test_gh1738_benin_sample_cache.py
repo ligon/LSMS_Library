@@ -93,17 +93,19 @@ def sample_maps(tmp_path, monkeypatch):
 
 
 def _check(frame, slots, *, raw=False):
-    # The native link carries the proxy. Only the inferred link has a second
-    # key. Counts stay constant under the swap, so compare household by household.
+    # Both links carry the proxy. Only the inferred link has a second key.
+    # Counts stay constant under the swap, so compare household by household.
     rows = frame.reset_index().sort_values("weight")
     assert rows["t"].tolist() == [NEW] * 4
     assert rows.v.notna().all() and rows.v.nunique() == 1
     expected = [2., 3., 4., 5.]
     assert rows.weight.tolist() == pytest.approx(expected if raw else [x / 3.5 for x in expected])
-    assert rows.panel_weight.dropna().tolist() == [expected[slots[0] - 1] if raw else 1.]
+    linked = [expected[n - 1] for n in sorted(slots)]
+    scale = 1 if raw else sum(linked) / len(linked)
+    assert rows.panel_weight.dropna().tolist() == pytest.approx([x / scale for x in linked])
     assert rows["i"].tolist() == [
         ("" if not raw and n in slots else "E2_") + f"98765{n:03d}" for n in range(1, 5)]
-    assert rows.panel_weight.notna().tolist() == [n == slots[0] for n in range(1, 5)]
+    assert rows.panel_weight.notna().tolist() == [n in slots for n in range(1, 5)]
     assert rows.Derivation.tolist() == [
         f"{INFERRED}+{STRATUM}" if n == slots[1] else STRATUM for n in range(1, 5)]
 

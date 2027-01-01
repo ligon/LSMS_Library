@@ -114,8 +114,7 @@ Sampling:
         pre-loaded members found by member number 100.0% against 70.0%, and of those still
         members the same sex 98.5% against 61.6%, the birth year within one year 63.9% against
         10.9%. The 2021-22 `panel_weight` proxy remains the cross-sectional `poids` on the
-        6,815 native links alone. All 1,217 other rows, including the 45 inferred links,
-        have NA. See _/CONTENTS.org under GH #1705 and #1738.
+        6,860 linked households, native and inferred. The 1,172 others have NA. See _/CONTENTS.org under GH #1705 and #1738.
       source_type: local-documentation
       confidence: high
       source_file: 'lsms_library/countries/Benin/2021-22/Documentation/ben_ehcvm2_information_de_base_eng.pdf'

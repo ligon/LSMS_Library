@@ -31,7 +31,7 @@ farm_participation:
 #   - `i` is built as `E2_<grappe><menage:03d>`, by mapping.i, so the raw ids of the two
 #     waves cannot meet.  The link is served by the committed crosswalk, _/updated_ids.json
 #     (GH #1705 and #1738). The maps link 6,815 native panel households and 45
-#     inferred same-key continuations to their earlier IDs. Only the native links
+#     inferred same-key continuations to their earlier IDs. All 6,860
 #     receive the panel weight proxy. The other 1,172 households retain E2_ IDs.
 #   - variable names survive where meanings do not: compare labels, not names;
 #   - the files are full grids where 2018-19's held only the answered lines, and s01
@@ -72,8 +72,8 @@ sample:
         # ehcvm_welfare.hhweight on all 8,032.  No longitudinal weight is shipped, so
         # panel_weight is poids, as Togo, Niger and Mali 2021-22 -- and, since the
         # ruling of 2026-11-13 ("NA for unlinked", GH #1705), only on the households
-        # the crosswalk links under PanelHH = Panel. The Non panel roster
-        # continuations keep NA too (GH #1738, ruling 2026-12-31). It is a
+        # the crosswalk links. That includes the 45 Non panel roster
+        # continuations (GH #1738, ruling 2026-12-31). It is a
         # CROSS-SECTIONAL weight on the linked households too; do not read it as a
         # longitudinal one.
         file: ehcvm_ponderations_ben2021.dta

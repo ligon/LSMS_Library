@@ -25,7 +25,7 @@ Data Scheme:
   # written by _/panel_ids.py from both covers and rosters via `make panel-ids`
   # (design A, GH #894 / #914). The 6,815 native links exclude the 63 whose
   # entire preload left. GH #1738 adds 45 same-key inferred links, identified
-  # in sample().Derivation and without a 2021-22 panel_weight. See _/CONTENTS.org.
+  # in sample().Derivation. All 6,860 have a 2021-22 panel_weight. See _/CONTENTS.org.
   panel_ids: !make
   cluster_features:
     # GRAIN (GH #323).  The declared grain is the cluster, (t, v) -- 670
@@ -304,6 +304,21 @@ Data Scheme:
     # because a blank state is NA, never a sentinel.
     condition_native:
       type: str
+      optional: true
+    # Kilograms (GH #2767, ruling @ligon 2026-12-31).  Quantity and u stay as recorded.  Some
+    # "tonnes" and "sacks" are kilograms: where the household's own sale price shows it,
+    # Quantity_kg and Quantity_sold_kg are the two numbers, keyed number-read-as-kg; where a
+    # sale in Kg shows it, Quantity_kg only, keyed number-read-as-kg-from-kg-sale.  NA on
+    # every other row, whose kilograms follow from u; NA is not "no kilograms".  A harvest
+    # over 100 tonnes and 50 t/ha that is not corrected keeps Quantity and u and is keyed
+    # impossible-harvest-kg-withheld, and harvest_kg serves it none; a sale likewise,
+    # impossible-sale-kg-withheld.  sale-priced-like-kilograms flags a sale and changes
+    # nothing.  benin.derive_harvest_units; keys in Derivation.
+    Quantity_kg:
+      type: float
+      optional: true
+    Quantity_sold_kg:
+      type: float
       optional: true
     materialize: make
 
