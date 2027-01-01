@@ -281,7 +281,7 @@ def test_the_gate_holds_no_checkout_secret_or_permission():
         # GH #2846: the classifier's checked certificate fields, for the report.
         'CERTIFICATE': '${{ needs.classify.outputs.certificate }}',
         **{f'CERTIFICATE_{k.upper()}': '${{ needs.classify.outputs.certificate_%s }}' % k
-           for k in ('base', 'tree', 'id', 'counts')}}
+           for k in ('kind', 'base', 'onto', 'tree', 'id', 'counts')}}
 
 
 def test_credentials_reach_only_the_guarded_shard_step():

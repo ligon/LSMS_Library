@@ -58,7 +58,12 @@ jobs:
   # suite in one local run (bin/local_suite_full.sbatch).  Doubt of any kind
   # (no status, a failed lookup, another base, another tree, a poster without
   # write access, a merge that changes the dependencies or the CI machinery
-  # itself) is `full`.  For a certified commit this replaces GH #932's "full
+  # itself) is `full`.  A certificate may also be for one member of a TRAIN:
+  # several pull requests certified by one local run on the tree they give
+  # together, merged in a fixed order.  Then only the train's last tree ran the
+  # suite, and a member is covered only when development has exactly the tree
+  # the train has before it and the merge has the tree the train has after it
+  # (see the lookup below).  For a certified commit this replaces GH #932's "full
   # data validation on every ready pull request" with that local run.
   classify:
     name: Classify PR data request
@@ -72,9 +77,14 @@ jobs:
       mode: ${{ steps.event.outputs.mode }}
       head: ${{ steps.event.outputs.head }}
       base: ${{ steps.event.outputs.base }}
-      # Either `verified` with the four checked values, or `none` and nothing.
+      # Either `verified` with the checked values, or `none` and nothing.  A
+      # certificate names the development COMMIT it covers (`base`), or, for a
+      # later member of a train, the TREE development must have (`onto`): never
+      # both.  `kind` is `train` for a train member and unset otherwise.
       certificate: ${{ steps.certificate.outputs.certificate }}
+      certificate_kind: ${{ steps.certificate.outputs.certificate_kind }}
       certificate_base: ${{ steps.certificate.outputs.certificate_base }}
+      certificate_onto: ${{ steps.certificate.outputs.certificate_onto }}
       certificate_tree: ${{ steps.certificate.outputs.certificate_tree }}
       certificate_id: ${{ steps.certificate.outputs.certificate_id }}
       certificate_counts: ${{ steps.certificate.outputs.certificate_counts }}
@@ -156,6 +166,22 @@ jobs:
       # route they would have taken without this step.  It never fails the
       # job and never selects green.
       #
+      # Two forms of description, both matched in full:
+      #   v1 base=<development commit> tree=<merge tree> tests= passed= skipped=
+      #     one pull request: that tree ran the suite, merged on that commit;
+      #   v2 base=<development commit> tree=<merge tree> tests= passed= skipped=
+      #   v2 onto=<development tree>   tree=<merge tree> tests= passed= skipped=
+      #     a member of a train (scripts/certify_local.py --train).  The counts
+      #     are of the one run on the train's LAST tree; the tree named here
+      #     did not itself run the suite.  The first member names the commit
+      #     the train starts from and is bound exactly as v1 is.  A later
+      #     member lands on a merge commit GitHub has not made yet, so it names
+      #     that commit's TREE: the tree development has once the members
+      #     before it have merged in order.  Each leg compares `onto` with the
+      #     tree of its merge's development parent and `tree` with the tree of
+      #     its merge.  Nothing else is fetched or trusted: there is no list of
+      #     the train to read, each member's own two trees are in its status.
+      #
       # It has no `if`: it runs only after the event gate above succeeded, so
       # never for a fork, a draft or another base.  The description is text a
       # writer chose; it is read from the API response, matched in full
@@ -177,6 +203,8 @@ jobs:
           CONTEXT = 'local-certified'
           DESCRIPTION = re.compile(r'v1 base=([0-9a-f]{40}) tree=([0-9a-f]{40})'
                                    r' tests=([0-9]{1,6}) passed=([0-9]{1,6}) skipped=([0-9]{1,6})')
+          TRAIN = re.compile(r'v2 (?:base=([0-9a-f]{40})|onto=([0-9a-f]{40})) tree=([0-9a-f]{40})'
+                             r' tests=([0-9]{1,6}) passed=([0-9]{1,6}) skipped=([0-9]{1,6})')
           LOGIN = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?')
           WRITERS = {'admin', 'write'}
           PAGE = 100
@@ -207,9 +235,18 @@ jobs:
                   raise NoCertificate('the status is not on the head commit')
               description = newest.get('description')
               match = DESCRIPTION.fullmatch(description) if isinstance(description, str) else None
-              if match is None:
-                  raise NoCertificate('the description is not a v1 certificate')
-              base, tree, tests, passed, skipped = match.groups()
+              member = TRAIN.fullmatch(description) if isinstance(description, str) else None
+              if match is not None:
+                  base, tree, tests, passed, skipped = match.groups()
+                  named = {'certificate_base': base}
+              elif member is not None:
+                  base, onto, tree, tests, passed, skipped = member.groups()
+                  if onto == tree:
+                      raise NoCertificate('a train member that changes nothing cannot be placed')
+                  named = {'certificate_kind': 'train',
+                           **({'certificate_base': base} if onto is None else {'certificate_onto': onto})}
+              else:
+                  raise NoCertificate('the description is not a v1 or v2 certificate')
               if int(passed) == 0 or int(passed) + int(skipped) > int(tests):
                   raise NoCertificate('the certificate reports a suite that ran no test, or more than it held')
               creator = newest.get('creator')
@@ -222,7 +259,7 @@ jobs:
               if (not isinstance(user, dict) or user.get('login') != login
                       or user.get('type') != 'User' or record.get('permission') not in WRITERS):
                   raise NoCertificate('the poster has no write access to this repository')
-              return {'certificate': 'verified', 'certificate_base': base, 'certificate_tree': tree,
+              return {'certificate': 'verified', **named, 'certificate_tree': tree,
                       'certificate_id': str(newest['id']),
                       'certificate_counts': f'tests={tests} passed={passed} skipped={skipped}'}
 
@@ -354,6 +391,7 @@ jobs:
           EVENT_BASE: ${{ needs.classify.outputs.base }}
           CERTIFICATE: ${{ needs.classify.outputs.certificate }}
           CERTIFICATE_BASE: ${{ needs.classify.outputs.certificate_base }}
+          CERTIFICATE_ONTO: ${{ needs.classify.outputs.certificate_onto }}
           CERTIFICATE_TREE: ${{ needs.classify.outputs.certificate_tree }}
         run: |
           # What this step guards (GH #932): the tree tested is GitHub's merge
@@ -425,11 +463,21 @@ jobs:
           # other outcome, an error included, leaves the route at `full`.
           # `full` is also the only route it starts from: a docs-only merge
           # keeps the docs route, whose strict build no local run repeats.
+          #
+          # A later member of a train names no development commit but the TREE
+          # development must have (`onto`); the script then compares it with
+          # the tree of this merge's development parent.  A development commit
+          # whose script predates trains refuses that call, which is `full`.
           if [ "$mode" = full ] && [ "${CERTIFICATE:-}" = verified ]; then
             certified_entry=$(git --no-replace-objects ls-tree "$EXPECTED_BASE" -- .github/scripts/pr_certified_route.py)
             if [[ "$certified_entry" =~ ^100644[[:space:]]blob[[:space:]][0-9a-f]{40}[[:space:]]\.github/scripts/pr_certified_route\.py$ ]]; then
               git --no-replace-objects show --no-textconv "$EXPECTED_BASE:.github/scripts/pr_certified_route.py" > "$policy/pr_certified_route.py"
-              if bound=$(python3 -I -S -B "$policy/pr_certified_route.py" "$PWD" "$EXPECTED_MERGE" "$EXPECTED_BASE" "$EXPECTED_HEAD" "${CERTIFICATE_BASE:-}" "${CERTIFICATE_TREE:-}") \
+              if [ -n "${CERTIFICATE_ONTO:-}" ] && [ -z "${CERTIFICATE_BASE:-}" ]; then
+                binding=(train "$CERTIFICATE_ONTO" "${CERTIFICATE_TREE:-}")
+              else
+                binding=("${CERTIFICATE_BASE:-}" "${CERTIFICATE_TREE:-}")
+              fi
+              if bound=$(python3 -I -S -B "$policy/pr_certified_route.py" "$PWD" "$EXPECTED_MERGE" "$EXPECTED_BASE" "$EXPECTED_HEAD" "${binding[@]}") \
                  && [ "$bound" = "certified $EXPECTED_MERGE $EXPECTED_BASE $EXPECTED_HEAD ${CERTIFICATE_TREE:-}" ]; then
                 mode=certified
               else
@@ -650,7 +698,8 @@ jobs:
     # the classifier accepted the event, all four legs finished with success,
     # and their receipts add up to pytest's own full collection, or all four
     # took the docs route, or all four took the certified route (GH #2846) on a
-    # certificate the classifier verified.  Legs that disagree fail it.
+    # certificate the classifier verified (for one pull request, or for a member
+    # of a train).  Legs that disagree fail it.
     #
     # No concurrency group: a later event cancels the legs, and this job then
     # reports the cancellation as a failure of the older run.
@@ -676,7 +725,9 @@ jobs:
           RECEIPT_3: ${{ needs.shard.outputs.receipt_3 }}
           RECEIPT_4: ${{ needs.shard.outputs.receipt_4 }}
           CERTIFICATE: ${{ needs.classify.outputs.certificate }}
+          CERTIFICATE_KIND: ${{ needs.classify.outputs.certificate_kind }}
           CERTIFICATE_BASE: ${{ needs.classify.outputs.certificate_base }}
+          CERTIFICATE_ONTO: ${{ needs.classify.outputs.certificate_onto }}
           CERTIFICATE_TREE: ${{ needs.classify.outputs.certificate_tree }}
           CERTIFICATE_ID: ${{ needs.classify.outputs.certificate_id }}
           CERTIFICATE_COUNTS: ${{ needs.classify.outputs.certificate_counts }}
@@ -695,7 +746,11 @@ jobs:
 
               Or (GH #2846) every leg found the same verified local certificate
               to cover exactly this merge.  `certificate` is the classifier's
-              record; a certified route without it is refused.
+              record; a certified route without it is refused.  A certificate
+              names a development commit (`base`) or, as a later member of a
+              train, a development tree (`onto`): exactly one of the two.  For
+              a train member the line says that this merge's own tree did not
+              run the suite.
               """
               if classification != 'success' or request != 'validate':
                   raise ValueError('Event classification failed; no data validation claimed')
@@ -712,9 +767,18 @@ jobs:
                   if any(receipts):
                       raise ValueError('A certified run cannot carry a test receipt')
                   fields = certificate if isinstance(certificate, dict) else {}
+                  kind, base, onto = (fields.get(k) or '' for k in ('kind', 'base', 'onto'))
                   if (fields.get('certificate') != 'verified'
-                          or not all(isinstance(fields.get(k), str) and fields[k] for k in ('base', 'tree', 'id', 'counts'))):
+                          or not all(isinstance(fields.get(k), str) and fields[k] for k in ('tree', 'id', 'counts'))
+                          or not all(isinstance(value, str) for value in (kind, base, onto))
+                          or kind not in ('', 'train') or bool(base) == bool(onto) or (onto and kind != 'train')):
                       raise ValueError('A certified route needs the classifier to have verified a certificate')
+                  if kind == 'train':
+                      return ('certified route, on every shard: local certificate {id}, a member of a train '
+                              '({on}, tree {tree}); the whole suite passed in one local run on the '
+                              "train's LAST tree, {counts}; this merge's own tree did not run the suite, and "
+                              'no survey-file test ran on GitHub').format(
+                                  on=f'development {base}' if base else f'development tree {onto}', **fields)
                   return ('certified route, on every shard: local certificate {id} for this merge '
                           '(development {base}, tree {tree}; the whole suite in one local run, {counts}); '
                           'no survey-file test ran on GitHub').format(**fields)
@@ -761,7 +825,8 @@ jobs:
                       [e.get(f'ROUTE_{k}') for k in range(1, SHARDS + 1)],
                       [e.get(f'RECEIPT_{k}') for k in range(1, SHARDS + 1)],
                       {'certificate': e.get('CERTIFICATE'),
-                       **{k: e.get('CERTIFICATE_' + k.upper()) for k in ('base', 'tree', 'id', 'counts')}}))
+                       **{k: e.get('CERTIFICATE_' + k.upper())
+                          for k in ('kind', 'base', 'onto', 'tree', 'id', 'counts')}}))
               except (ValueError, KeyError, TypeError, AttributeError) as error:
                   raise SystemExit('PR data validation refused: ' + (str(error) or type(error).__name__))
           PY

@@ -6,7 +6,7 @@ pull request's head commit.  ``.github/workflows/pr-data-validation.yml`` looks
 for it and, when it covers exactly the merge GitHub built, takes the
 ``certified`` route: the four data machines confirm the certificate and stop.
 
-Three steps::
+Three steps (for several pull requests at once, see "A train" below)::
 
     scripts/certify_local.py 2850 --prepare      # build the merge commit, publish it, print the job command
     #   ... run that job (bin/local_suite_full.sbatch); or let --submit start it
@@ -55,6 +55,59 @@ tested with, and the workflow accepts it only while the merge GitHub built
 sits on that same commit.  After a merge into development, every other open
 certificate is spent: prepare, run and certify again on the new tip.
 
+**A train: several pull requests, one run.**  Because every merge spends the
+other certificates, N pull requests certified one by one cost N runs in
+series.  ``--train`` certifies an ORDERED group with one run (ruling of
+2026-12-31)::
+
+    scripts/certify_local.py --train 2851 2852 2853 --submit     # build the chain, run the suite once
+    scripts/certify_local.py --train 2851 2852 2853 --dry-run    # check the result, show the statuses
+    scripts/certify_local.py --train 2851 2852 2853              # post one status on each head
+    scripts/certify_local.py --train 2851 2852 2853 --revoke     # withdraw all of them (or one head alone)
+
+It builds development -> development + PR1 -> (development + PR1) + PR2 -> ...,
+each step with ``git merge-tree`` on a merge commit whose parents are the
+previous step and the head, as GitHub's ``--merge`` makes them, and runs the
+job ONCE, on the last tree.  Every check above applies to that run, against the
+development commit the train starts from.  The statuses::
+
+    v2 base=<development commit> tree=<tree after member 1> tests= passed= skipped=      (member 1)
+    v2 onto=<tree after member k-1> tree=<tree after member k> tests= passed= skipped=   (member k > 1)
+
+* **Only the last tree was tested.**  The trees development has between the
+  first and the last landing did not run the suite, alone or at all.  Land the
+  members in order, with ``--merge``, with nothing else merging in between, and
+  all of them: a train that stops half way leaves development on a tree no run
+  covered.  The counts in every member's status are those of the one run.
+* **What the workflow checks for a member.**  GitHub's merge commits are not
+  the local ones, so a later member cannot name the commit it lands on.  It
+  names two TREES, and the workflow compares both with what GitHub built: the
+  tree of the development commit the merge sits on (``onto``) and the tree of
+  the merge (``tree``).  Member 1 names the starting commit itself, as v1
+  does.  A member whose predecessor has not landed, or that follows a merge
+  which is no part of the train, fails the comparison and is validated in
+  full.  There is no list of the train on GitHub and nothing else to trust:
+  each status holds its own two trees, and the whole chain can be read back
+  from the members' statuses.  Order is known by tree only: if members land
+  in another order and development still arrives at a tree the train names
+  (possible when they touch different files), the next member is accepted,
+  because the merge it makes is the very tree the train planned.
+* **Refused before any run**: the same pull request or head twice, a member
+  that does not merge cleanly after those before it, a member that leaves the
+  tree unchanged or returns it to an earlier one (its place could not be told
+  by tree), and a member that changes a file the local run takes on trust
+  (``UNCERTIFIABLE`` in ``.github/scripts/pr_certified_route.py``: the later
+  members would be accepted on a run that never installed it).
+* **Each member needs a new run after the one before it has landed** (draft to
+  ready, or close and reopen): a run started earlier tested a merge onto the
+  older development and validates in full.
+* Statuses are posted last member first, so if posting stops half way the
+  members without one are validated in full before any certified member can
+  be reached.  A moved head or a moved development changes the last tree, and
+  there is then no result for it: nothing is posted.  (Members that touch
+  different files give the same last tree in any order; the statuses then
+  name the trees of the order given when posting.)
+
 **Posting starts no run.**  Certify, then open the pull request or mark it
 ready; or use "Re-run all jobs" on the workflow run.
 
@@ -80,12 +133,16 @@ SHA = re.compile(r'[0-9a-f]{40}')
 #: Must stay equal to DESCRIPTION in the workflow's certificate lookup; a test compares them.
 DESCRIPTION = re.compile(r'v1 base=([0-9a-f]{40}) tree=([0-9a-f]{40})'
                          r' tests=([0-9]{1,6}) passed=([0-9]{1,6}) skipped=([0-9]{1,6})')
+#: A member of a train.  Must stay equal to TRAIN in the workflow's lookup; a test compares them.
+TRAIN = re.compile(r'v2 (?:base=([0-9a-f]{40})|onto=([0-9a-f]{40})) tree=([0-9a-f]{40})'
+                   r' tests=([0-9]{1,6}) passed=([0-9]{1,6}) skipped=([0-9]{1,6})')
 #: GitHub truncates a status description at 140 characters.
 MAX_DESCRIPTION = 140
 RESULTS = 'full-*.result'
 JOB = 'bin/local_suite_full.sbatch'
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / '.github/workflows/pr-data-validation.yml'
+BINDING = ROOT / '.github/scripts/pr_certified_route.py'
 SHARD_CONFIG = '.github/pr_data_shards.json'
 COLLECTION_KEYS = {'commit', 'parent', 'tested', 'parent_tests'}
 RECEIPT_KEYS = {'shard', 'shards', 'files', 'tests', 'all_files', 'all_tests', 'all_names',
@@ -150,6 +207,65 @@ def merge_commit(repo, base, head):
     if not SHA.fullmatch(commit):
         raise Refused('could not build the merge commit')
     return commit, tree
+
+
+# ---- a train: several heads, merged in order ------------------------------------------
+
+def tree_of(repo, commit):
+    tree = git(repo, 'rev-parse', commit + '^{tree}')
+    if not SHA.fullmatch(tree):
+        raise Refused(f'{commit} has no tree')
+    return tree
+
+
+def on_trust():
+    """Which changed paths rule the certified route out: the workflow's own rule, not a copy."""
+    spec = importlib.util.spec_from_file_location('_pr_certified_route', BINDING)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.uncertifiable
+
+
+def train_plan(repo, base, heads):
+    """(steps, commit) for the heads merged in this order onto the development commit `base`.
+
+    `steps` is one (head, tree before, tree after) per member: the tree
+    development has when the member merges, and the tree its merge gives.
+    Each merge is built on a commit whose parents are the previous step and
+    the head, as GitHub's `--merge` makes them, so the merge bases are
+    GitHub's.  `commit` is what the job runs: the LAST tree, with `base` as
+    first parent (the job and the checks compare with the first parent) and
+    the heads, in order, as the others.
+    """
+    if len(heads) < 2:
+        raise Refused('a train has at least two members; certify one pull request without --train')
+    if len(set(heads)) != len(heads):
+        raise Refused('the train names the same head commit twice')
+    trees, tip, steps, trusted = [tree_of(repo, base)], base, [], on_trust()
+    for place, head in enumerate(heads, 1):
+        try:
+            tip, tree = merge_commit(repo, tip, head)
+        except Refused as error:
+            raise Refused(f'member {place} ({head}) cannot be merged after the members before it: {error}') from None
+        if tree in trees:
+            raise Refused(f'member {place} ({head}) leaves development on a tree it already had '
+                          '(it changes nothing, or undoes an earlier member): its place cannot be told by tree')
+        touched = trusted([path for path in git(
+            repo, 'diff', '--no-renames', '--name-only', '-z', trees[-1], tree, '--').split('\0') if path])
+        if touched:
+            raise Refused(f'member {place} ({head}) changes what the local run takes on trust ('
+                          + ' '.join(touched[:5]) + '): the members after it would be accepted on a run that '
+                          'never installed it. Land it alone, by the full route')
+        steps.append((head, trees[-1], tree))
+        trees.append(tree)
+    date = git(repo, 'show', '-s', '--format=%cI', base)
+    env = {**os.environ, **IDENTITY, 'GIT_AUTHOR_DATE': date, 'GIT_COMMITTER_DATE': date}
+    parents = [word for commit in (base, *heads) for word in ('-p', commit)]
+    commit = git(repo, 'commit-tree', trees[-1], *parents,
+                 '-m', f'Train of {len(heads)} heads onto development {base}', env=env)
+    if not SHA.fullmatch(commit):
+        raise Refused('could not build the commit of the train')
+    return steps, commit
 
 
 # ---- the result of the local run --------------------------------------------------------
@@ -321,6 +437,30 @@ def describe(base, tree, counts):
     return text
 
 
+def describe_member(base, onto, tree, counts):
+    """The status of one train member: the first names the commit, the others a tree."""
+    text = (f"v2 {'onto=' + onto if base is None else 'base=' + base} tree={tree} tests={counts['tests']}"
+            f" passed={counts['passed']} skipped={counts['skipped']}")
+    if not TRAIN.fullmatch(text) or len(text) > MAX_DESCRIPTION or onto == tree:
+        raise Refused('the certificate does not fit the v2 form')
+    return text
+
+
+def train_certificates(repo, results, heads, base):
+    """[(head, status description)] in the train's order, or Refused.
+
+    One result decides for all: the newest for the train's LAST tree, held to
+    every rule of a single certificate against the starting development commit.
+    """
+    steps, _ = train_plan(repo, base, heads)
+    counts = newest_result(results, repo, base, steps[-1][2])
+    print(f"collected {counts['tests']} tests; development {base} collects {counts['before']}; "
+          'no unchanged test file collects fewer')
+    print("the suite ran on the train's last tree only; the trees between were not tested")
+    return [(head, describe_member(None if place else base, onto, tree, counts))
+            for place, (head, onto, tree) in enumerate(steps)]
+
+
 def certificate(repo, results, head, base):
     """The status description for (head, base), or Refused."""
     tree = merge_tree(repo, base, head)
@@ -346,14 +486,18 @@ def repository(repo):
     raise Refused('no GitHub remote found; pass --repo OWNER/NAME')
 
 
-def resolve_target(target, name):
-    """A pull request number or a commit id -> the head commit to certify."""
+def resolve_target(target, name, landed=False):
+    """A pull request number or a commit id -> the head commit to certify.
+
+    `landed` (for --revoke only): the pull request need not be open, so a train
+    can be withdrawn whole after its first members have merged.
+    """
     if SHA.fullmatch(target):
         return target
     if not re.fullmatch(r'[1-9][0-9]*', target):
         raise Refused('give a pull request number or a full commit id')
     pr = gh_json(f'repos/{name}/pulls/{target}')
-    if pr.get('state') != 'open':
+    if not landed and pr.get('state') != 'open':
         raise Refused(f'pull request #{target} is not open')
     if pr['base']['ref'] != 'development' or pr['base']['repo']['full_name'] != name:
         raise Refused('only pull requests into development of this repository are certified')
@@ -397,17 +541,34 @@ def check(name, head):
         print(f'{head}: no certificate ({error}); the workflow validates in full')
         return 1
     print(f'{head}: ' + ' '.join(f'{k}={v}' for k, v in found.items()))
-    print('The route is `certified` only if the merge GitHub built sits on that development '
-          'commit, has that tree, and changes none of the files the local run takes on trust.')
+    print('The route is `certified` only if the merge GitHub built sits on that development commit '
+          '(certificate_base) or on a development commit with that tree (certificate_onto, a later member '
+          'of a train), has that tree, and changes none of the files the local run takes on trust.')
     return 0
 
 
 def prepare(repo, head, base, tag, submit, dry_run):
     """Build the merge commit, publish it where the job clones from, and name the job."""
     commit, tree = merge_commit(repo, base, head)
+    print(f'head  {head}\nbase  {base}\nmerge {commit}\ntree  {tree}')
+    return publish(repo, commit, tag, submit, dry_run)
+
+
+def prepare_train(repo, heads, base, tag, submit, dry_run):
+    """Build the chain of merges, publish the commit of its last tree, and name the one job."""
+    steps, commit = train_plan(repo, base, heads)
+    print(f'base  {base}')
+    for place, (head, onto, tree) in enumerate(steps, 1):
+        print(f'member {place}: head {head}\n          onto tree {onto}\n          tree      {tree}')
+    print(f"train {commit}\ntree  {steps[-1][2]}\nthe job runs on the last tree only; the trees between are not tested")
+    return publish(repo, commit, tag or f'train{len(heads)}-{commit[:9]}-{base[:9]}', submit, dry_run)
+
+
+def publish(repo, commit, tag, submit, dry_run):
+    if not re.fullmatch(r'[A-Za-z0-9._-]+', tag):
+        raise Refused('--tag may hold letters, digits, dot, underscore and hyphen')
     source, extra = os.environ.get('LSMS_CI_SOURCE'), shlex.split(os.environ.get('LSMS_CI_SBATCH', ''))
     job = ['sbatch', *extra, '-J', f'full-{tag}', JOB, tag, commit]
-    print(f'head  {head}\nbase  {base}\nmerge {commit}\ntree  {tree}')
     if not source:
         print('LSMS_CI_SOURCE is not set: publish the merge commit where the job clones from, then run\n  '
               + ' '.join(map(shlex.quote, job)))
@@ -417,12 +578,12 @@ def prepare(repo, head, base, tag, submit, dry_run):
         print('LSMS_CI_SOURCE is not a local directory, so nothing is published. Make the merge commit '
               'reachable from it, then run\n  ' + ' '.join(map(shlex.quote, job)))
         return 0
-    publish = ['git', '-C', str(repo), 'push', '--quiet', source, f'{commit}:refs/ci/{tag}']
+    push = ['git', '-C', str(repo), 'push', '--quiet', source, f'{commit}:refs/ci/{tag}']
     if dry_run:
-        print('dry run, nothing published or submitted. Would run:\n  ' + ' '.join(map(shlex.quote, publish))
+        print('dry run, nothing published or submitted. Would run:\n  ' + ' '.join(map(shlex.quote, push))
               + '\n  ' + ' '.join(map(shlex.quote, job)))
         return 0
-    run(*publish)
+    run(*push)
     print(f'published as refs/ci/{tag} in the job source')
     if submit:
         print(run(*job, cwd=str(ROOT)))
@@ -431,9 +592,35 @@ def prepare(repo, head, base, tag, submit, dry_run):
     return 0
 
 
+def train(args, name, heads, base):
+    """--train: prepare the one run, or post one status on every head."""
+    if args.prepare or args.submit:
+        return prepare_train(args.git_dir, heads, base, args.tag, args.submit, args.dry_run)
+    if not args.results or not Path(args.results).is_dir():
+        raise Refused('give the results directory with --results or $LSMS_CI_RESULTS')
+    members = train_certificates(args.git_dir, args.results, heads, base)
+    for place, (head, description) in enumerate(members, 1):
+        print(f'member {place}: head {head}\n          {description}')
+    # Last member first: if posting stops half way, the members left without a
+    # status are validated in full before any certified member can be reached.
+    posted = []
+    for head, description in reversed(members):
+        try:
+            post(name, head, 'success', description, args.dry_run)
+        except Refused as error:
+            raise Refused(f'{error}\nposted on {len(posted)} of {len(members)} heads (the last members); '
+                          'run the same command again, or withdraw them with --train ... --revoke') from None
+        posted.append(head)
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n', 1)[0])
-    parser.add_argument('target', help='pull request number, or the full head commit id')
+    parser.add_argument('target', nargs='+', help='pull request number, or the full head commit id; '
+                                                  'with --train, two or more, in the order they will merge')
+    parser.add_argument('--train', action='store_true',
+                        help='certify the targets together, in this order, by ONE run on the tree they give '
+                             'together; the trees development has between the landings are not tested')
     parser.add_argument('--results', default=os.environ.get('LSMS_CI_RESULTS'),
                         help='directory of full-*.result and their receipts (default: $LSMS_CI_RESULTS)')
     parser.add_argument('--repo', help='OWNER/NAME on GitHub (default: from the git remotes)')
@@ -455,17 +642,23 @@ def main(argv=None):
         name = args.repo or repository(args.git_dir)
         if not re.fullmatch(r'[\w.-]+/[\w.-]+', name):
             raise Refused('--repo must be OWNER/NAME')
-        head = resolve_target(args.target, name)
+        if len(args.target) > 1 and not args.train:
+            raise Refused('several targets are certified together only with --train, in the order they will merge')
+        if len(set(args.target)) != len(args.target):
+            raise Refused('the train names the same pull request twice')
+        heads = [resolve_target(target, name, landed=args.revoke) for target in args.target]
         if args.check:
-            return check(name, head)
+            return max(check(name, head) for head in heads)
         if args.revoke:
-            post(name, head, 'error', 'v1 revoked', args.dry_run)
+            for head in heads:
+                post(name, head, 'error', 'v1 revoked', args.dry_run)
             return 0
         base = args.base or development_tip(name)
+        if args.train:
+            return train(args, name, heads, base)
+        target, head = args.target[0], heads[0]
         if args.prepare or args.submit:
-            tag = args.tag or f"{'pr' + args.target if args.target.isdigit() else 'c'}-{head[:9]}-{base[:9]}"
-            if not re.fullmatch(r'[A-Za-z0-9._-]+', tag):
-                raise Refused('--tag may hold letters, digits, dot, underscore and hyphen')
+            tag = args.tag or f"{'pr' + target if target.isdigit() else 'c'}-{head[:9]}-{base[:9]}"
             return prepare(args.git_dir, head, base, tag, args.submit, args.dry_run)
         if not args.results or not Path(args.results).is_dir():
             raise Refused('give the results directory with --results or $LSMS_CI_RESULTS')

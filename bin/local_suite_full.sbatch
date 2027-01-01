@@ -12,7 +12,9 @@
 #
 # SHA is normally the merge commit `scripts/certify_local.py PR --prepare`
 # builds: the pull request's head merged with a named development commit, i.e.
-# the tree GitHub tests.
+# the tree GitHub tests.  For a train (`certify_local.py --train`) it is the
+# commit of the train's LAST tree, whose first parent is the development commit
+# the train starts from: the trees between are not run.
 #
 # The same as GitHub's full route:
 #   - tests/conftest.py and the root conftest.py are loaded, and the S3 reader
