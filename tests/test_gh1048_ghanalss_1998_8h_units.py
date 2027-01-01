@@ -595,11 +595,12 @@ class TestHeldDataGH1048:
 
         # Baseline pinned totals (levels moved by #2793; no scenario delta does).
         # The stated gallon of a liquid (ruling 2026-12-31) moved them again, from
-        # 10,201,459.02 / 345,224.00 / 9,974,979.04; again no delta moved.
+        # 10,201,459.02 / 345,224.00 / 9,974,979.04; again no delta moved.  The solids by
+        # the gallon then lost their 3.30 kg and 10 kgvalue / 12 kgprice rows (no-kg).
         assert s.loc["baseline", "total_kg"] == pytest.approx(10208767.12, abs=0.05)
         assert w.loc[("baseline", "1998-99"), "total_kg"] == pytest.approx(347751.04, abs=0.05)
-        assert int(s.loc["baseline", "fp_kgvalue_rows"]) == 550053
-        assert int(s.loc["baseline", "fp_kgprice_rows"]) == 187358
+        assert int(s.loc["baseline", "fp_kgvalue_rows"]) == 550043
+        assert int(s.loc["baseline", "fp_kgprice_rows"]) == 187346
         assert int(s.loc["baseline", "fp_unitvalue_rows"]) == 568437
         assert int(s.loc["baseline", "fp_unitprice_rows"]) == 190883
         assert s.loc["baseline", "nut_total_kg"] == pytest.approx(9982290.45, abs=0.05)
@@ -632,8 +633,8 @@ class TestHeldDataGH1048:
         for scen in ("code_11_only_single", "code_17_only_box", "p817_all_8h"):
             for other_wave in ("1991-92", "2005-06", "2012-13", "2016-17"):
                 assert w.loc[(scen, other_wave), "delta_kg"] == pytest.approx(0.0, abs=1e-6)
-            assert int(s.loc[scen, "fp_kgvalue_rows"]) == 550053
-            assert int(s.loc[scen, "fp_kgprice_rows"]) == 187358
+            assert int(s.loc[scen, "fp_kgvalue_rows"]) == 550043
+            assert int(s.loc[scen, "fp_kgprice_rows"]) == 187346
             assert int(s.loc[scen, "fp_unitvalue_rows"]) == 568437
             assert int(s.loc[scen, "fp_unitprice_rows"]) == 190883
 
