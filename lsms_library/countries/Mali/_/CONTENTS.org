@@ -8424,6 +8424,8 @@ are 0 and 0.
 ruling D3 a household whose total is 0 and which holds a sale of unknown size (a =Oui= with no
 amount, or an unanswered gate beside a harvest: the ruling's two cases) is missing instead.  The sum of revenue and the households with a positive revenue do not move.
 
+(First rulings, D1 to D3 alone; the figures served now are at the end of this entry.)
+
 | wave    | households before | mean before | after D1 | D3 omits | households now | mean now | positive: n, mean |
 |---------+-------------------+-------------+----------+----------+----------------+----------+-------------------|
 | 2014-15 |             2,289 |      28,126 |    2,289 |        0 |          2,289 |   28,126 | 398, 161,760      |
@@ -8463,7 +8465,7 @@ records plan a sale from stock (21%) against 198 of the 3,659 finished ones (5%)
 10% of unfinished lines answer =Oui= against 29% of finished ones.  A user who wants finished
 harvests only drops the marked rows.  Were they treated as sales of unknown size instead,
 =gross_crop_revenue= would list 4,907, 2,936 and 2,253 households in 2017-18, 2018-19 and 2021-22
-(means 42,868, 212,355 and 185,840 FCFA) in place of 4,947, 3,101 and 2,401, counting only the
+(means 42,868, 212,355 and 185,840 FCFA) in place of 4,947, 3,101 and 2,401 (the first rulings' figures), counting only the
 rows also keyed =harvest-to-date=; counting every marked row of 2021-22, 2,199 (190,404; the
 reviewer's figure).
 

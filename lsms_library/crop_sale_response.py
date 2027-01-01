@@ -412,9 +412,18 @@ def lower_bound_inputs(wave=None, country=None) -> pd.DataFrame:
     from .derivations import framework_records
     from .transformations import gross_crop_revenue
 
+    from . import missing_codes
+
     frames = {}
     for c in ([country] if country else framework_records()[LOWER_BOUND_KEY]['countries']):
-        rows = Country(c).crop_production(waves=None if wave is None else [wave])
+        # The inputs are SERVED rows.  ``derivation_inputs`` calls this inside
+        # ``missing_codes.native()``; a table this read has to build must be built
+        # as every other read builds it, so the block is left for the read.
+        token = missing_codes._NATIVE.set(False)
+        try:
+            rows = Country(c).crop_production(waves=None if wave is None else [wave])
+        finally:
+            missing_codes._NATIVE.reset(token)
         revenue = gross_crop_revenue(rows)
         marked = revenue.index[revenue['Derivation'].eq(LOWER_BOUND_KEY).fillna(False)
                                .to_numpy(dtype=bool)] if 'Derivation' in revenue else revenue.index[:0]
