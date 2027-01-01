@@ -3221,6 +3221,79 @@ def _serve_no_sales(harv, sale_pieces):
     # Transient column, consumed by ``with_sale_response``.
     other = np.isin(response, ('gate-yes-blank', 'blank')) & open_rows
     harv['_sale_key_response'] = pd.array(np.where(other, response, None), dtype='string')
+    return derive_no_sale_sibling_code(harv, lines, gate, amounts)
+
+
+#: A "No" recorded under another code of the row's crop (ruling @ligon 2027-01-01, GH #2847).
+#: Entry: `_/derivations.yml`.
+NO_SALE_SIBLING_CODE = 'Malawi::crop_production::no-sale-sibling-code'
+
+#: The catch-all codes of Modules I and Q on the shared axis (OTHER SPECIFY; the tree
+#: module's OTHER).  A No on one of them is never read as the answer for another crop:
+#: whether Q's OTHER line speaks for the fuel-wood, fodder and fertiliser trees Module Q
+#: cannot name is open until the questionnaire is read (Malawi/_/CONTENTS.org).
+_CATCH_ALL_SALE_CODES = (_CROP_OTHER_SPECIFY, 1018)
+
+
+def derive_no_sale_sibling_code(harv, lines, gate, amounts):
+    """Show a "No" recorded under a SIBLING CODE of the same crop on the crop's harvest rows.
+
+    One served crop label covers several codes (maize 1 to 4, groundnut 11 to 16), and
+    Modules G / P and I / Q are keyed independently, so a household can harvest maize
+    under code 2 and answer "No" for maize under code 1, a code it has no harvest row
+    for.  :func:`_serve_no_sales` matches on the code and leaves that row with no sale
+    record.  Ruling of 2027-01-01: the No answers the crop.
+
+    A harvest row takes the No where
+
+    - the ladder put no report on it, its own code has no I / Q line at all, and its
+      served label is the crop table's label for its code (a row relabelled from a
+      crop text, or kept under its raw code, has no sibling);
+    - the household holds lines of the same module (I for the rainy season, Q for
+      trees) under OTHER codes that map to the row's crop label and that it has NO
+      harvest row for (a No for a code the household also harvested answers that
+      code's rows, not this one's);
+    - every one of those lines says No and records no amount.
+
+    The catch-all codes (``_CATCH_ALL_SALE_CODES``) neither give nor take such an
+    answer.  The row is served as any other No (zeros, ``Sale_gate = no``, blank
+    coverage) and carries :data:`NO_SALE_SIBLING_CODE`: the attachment is a
+    construction, the answer is the survey's.  ``lines`` are the normalized sale
+    lines with ``perennial``, ``gate`` their answers (True / False / None) and
+    ``amounts`` whether each recorded an amount.
+    """
+    from lsms_library.crop_sale_response import GATE_NO, answers
+    harv = harv.copy()
+    harv['_no_sale_sibling'] = False
+    code = pd.to_numeric(lines['_crop_code'], errors='coerce').astype('Int64')
+    table = _malawi_code_map('harmonize_crop')
+    label = code.map(table).astype('string')
+    rows = pd.DataFrame({'i': harv['i'].astype('string').to_numpy(),
+                         '_crop_code': pd.to_numeric(harv['_crop_code'], errors='coerce').astype('Int64').to_numpy(),
+                         'perennial': harv['perennial'].astype('boolean').to_numpy(),
+                         'label': harv['crop'].astype('string').to_numpy()})
+    held = pd.MultiIndex.from_frame(rows[['i', '_crop_code', 'perennial']].dropna())
+    line_key = pd.MultiIndex.from_arrays([lines['i'].astype('string'), code,
+                                          lines['perennial'].astype('boolean')])
+    unowned = (~line_key.isin(held) & label.notna().to_numpy()
+               & ~code.isin(_CATCH_ALL_SALE_CODES).fillna(True).to_numpy())
+    if not unowned.any():
+        return harv
+    sibling = pd.DataFrame({'i': lines['i'].astype('string').to_numpy(), 'label': label.to_numpy(),
+                            'perennial': lines['perennial'].astype('boolean').to_numpy()})[unowned]
+    said = answers(sibling, gate[unowned], quantity=np.where(amounts[unowned], 1., np.nan))
+    said = said[said['response'].eq(GATE_NO)]           # keys come back as strings
+    no = pd.MultiIndex.from_frame(said[['i', 'label', 'perennial']].astype('string'))
+    row_key = pd.MultiIndex.from_frame(rows[['i', '_crop_code', 'perennial']])
+    open_rows = (harv['Sale_gate'].isna() & harv['_sale_key_response'].isna()
+                 & harv['Quantity_sold'].isna() & harv['Value_sold'].isna()).to_numpy()
+    own_label = rows['label'].eq(rows['_crop_code'].map(table).astype('string')).fillna(False).to_numpy()
+    at = (open_rows & ~row_key.isin(line_key) & own_label
+          & ~rows['_crop_code'].isin(_CATCH_ALL_SALE_CODES).fillna(True).to_numpy()
+          & pd.MultiIndex.from_frame(rows[['i', 'label', 'perennial']].astype('string')).isin(no))
+    harv.loc[at, ['Quantity_sold', 'Value_sold']] = 0.
+    harv.loc[at, 'Sale_gate'], harv.loc[at, 'Sale_coverage'] = 'no', 'blank'
+    harv['_no_sale_sibling'] = at
     return harv
 
 
@@ -3670,7 +3743,8 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
     harv = harv[harv['crop'].notna()]
 
     if farm is not None and len(farm):
-        harv = pd.concat([harv, farm.assign(_sale_key_response=pd.NA)[harv.columns]], ignore_index=True)
+        harv = pd.concat([harv, farm.assign(_sale_key_response=pd.NA, _no_sale_sibling=False)[harv.columns]],
+                         ignore_index=True)
 
     harv['t'] = t
 
@@ -3697,6 +3771,11 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
         harv['Derivation'] = union_derivation_key(
             harv['Derivation'], harv.pop(f'_kg_{source}').to_numpy(dtype=bool),
             UNIT_TEXT_KG_KEYS['harvest', source])
+    # GH #2847 (ruling of 2027-01-01): a No recorded under a sibling code of the crop.
+    if '_no_sale_sibling' in harv.columns:
+        harv['Derivation'] = union_derivation_key(
+            harv['Derivation'], harv.pop('_no_sale_sibling').fillna(False).to_numpy(dtype=bool),
+            NO_SALE_SIBLING_CODE)
     harv = attach_sold_kg(harv, sale_pieces).drop(columns='_crop_code')
 
     harv['Value_harvested_check'] = harvest_value_check(harv)
@@ -4336,6 +4415,60 @@ def inputs_sale_other_unit_single_row(wave):
     lines = lines.merge(rows, on=['i', '_crop_code'], how='left', validate='m:1')
     lines['crop'] = lines['served_crop'].where(lines['served_crop'].notna(), lines['crop'])
     return lines.drop(columns='served_crop').set_index(['t', 'i', 'crop', 'production_obs'])
+
+
+def _raw_sale_lines(wave):
+    """One row per raw Module I / Q line of ``wave``: the module's own columns plus ``t``,
+    ``i``, ``crop`` (the crop table's label), ``_crop_code`` (shared axis) and ``module``."""
+    if wave != '2024-25':
+        return _crop_pieces(wave)[2]
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+    root, omit, raw = countries_root() / 'Malawi' / wave, ihps24_refreshed(), []
+    for h in _CROP_2024_SOURCES:
+        for mod in ('I', 'Q'):
+            df = get_dataframe(str(root / h['dir'] / h[mod.lower()]), convert_categoricals=False)
+            df = df[~_crop_2024_ids(df, h['hhid']).isin(omit)]
+            label, code = _crop_codes(df['crop_code'], perennial=mod == 'Q')
+            names = [n for n in _SALE_RAW_VARS[mod] if n in df.columns]
+            raw.append(df[[h['hhid'], 'crop_code', *names]].assign(
+                t=wave, i=(h['prefix'] + df[h['hhid']].apply(format_id)).astype('string'),
+                crop=label, _crop_code=code, module=mod, half=h['half']))
+    return pd.concat(raw, ignore_index=True)
+
+
+def inputs_no_sale_sibling_code(wave):
+    """The raw Module I / Q lines behind :data:`NO_SALE_SIBLING_CODE` in one wave.
+
+    For every served row carrying the key: the household's lines of the row's sale
+    module (I for a rainy row, Q for a tree row) under another code of the row's crop
+    label that the household has no harvest row for.  Each says No and records no
+    amount.  Indexed ``(t, i, crop)``, so the lines join to the served rows; the code
+    the No was recorded under is the module's own crop-code column.
+    """
+    from lsms_library import missing_codes
+    from lsms_library.country import Country
+    # The served wave rows say which rows took the No; ``derivation_inputs`` calls
+    # this inside ``missing_codes.native()``, so that read is made decoded again.
+    with missing_codes.decoded():
+        served = Country('Malawi')[wave].crop_production().reset_index()
+    obs = served['production_obs'].astype('string').str.extract(r'^reported:([GP]):(\d+)')
+    served = served.assign(module=obs[0].map({'G': 'I', 'P': 'Q'}), _native=pd.to_numeric(obs[1]))
+    served = served[served['module'].notna()]
+    shared = pd.Series(pd.NA, index=served.index, dtype='Int64')
+    for module, perennial in (('I', False), ('Q', True)):
+        at = served['module'].eq(module)
+        shared[at] = _crop_codes(served.loc[at, '_native'], perennial=perennial)[1]
+    key = lambda f, cols: pd.MultiIndex.from_frame(f[cols].astype('string'))  # noqa: E731
+    took = served[served['Derivation'].astype('string').str.contains(
+        NO_SALE_SIBLING_CODE, regex=False).fillna(False)]
+    raw = _raw_sale_lines(wave)
+    raw = raw.assign(_code=pd.to_numeric(raw['_crop_code'], errors='coerce').astype('Int64'))
+    keep = (key(raw, ['i', 'module', 'crop']).isin(key(took, ['i', 'module', 'crop']))
+            & ~key(raw, ['i', 'module', '_code']).isin(
+                key(served.assign(_code=shared), ['i', 'module', '_code']))
+            & ~raw['_code'].isin(_CATCH_ALL_SALE_CODES).fillna(True).to_numpy())
+    return raw[keep].drop(columns=['_crop_code', '_code']).set_index(['t', 'i', 'crop'])
 
 
 def inputs_sale_basis_wildcard(wave):

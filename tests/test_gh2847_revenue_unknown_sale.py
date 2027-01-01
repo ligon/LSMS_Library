@@ -7,6 +7,11 @@
 3. A "No" on an unfinished harvest stays 0; an unanswered gate counts only beside a
    harvest.
 
+Rulings of 2027-01-01 (review G2): a harvested crop with no sale record never makes
+a lower bound (it only keeps a zero from being listed), and in Malawi a "No" recorded
+under a sibling code of the crop answers it (``test_gh2847_malawi_sibling_code_no.py``),
+so fewer households hold such a crop.
+
 Every household is counted once, under the rules its rows take (joined by ``+``).
 """
 import warnings
@@ -26,32 +31,31 @@ YES, BLANK, CODED, QTY, NONE = R.UNKNOWN_RULES[:5]
 LISTED = {
     'Mali': {'2014-15': (2284, 1886, 1, 465000), '2017-18': (4937, 4382, 5, 2110000),
              '2018-19': (3101, 1869, 1, 6477000), '2021-22': (2400, 1580, 0, 0)},
-    'Malawi': {'2010-11': (10135, 5178, 166, 4314355), '2013-14': (3077, 1435, 54, 3574560),
-               '2016-17': (11546, 6270, 217, 30028080), '2019-20': (11394, 4805, 188, 17306601),
-               '2024-25': (11628, 5201, 152, 90840315)},
+    'Malawi': {'2010-11': (10192, 5235, 2, 12640), '2013-14': (3090, 1448, 0, 0),
+               '2016-17': (11628, 6352, 0, 0), '2019-20': (11405, 4816, 15, 287700),
+               '2024-25': (11628, 5201, 1, 64000)},
 }
 #: Households at 0 that are now missing, by the rules that hit them.
 OMITTED = {
     'Mali': {'2014-15': {QTY: 3, CODED: 2},
              '2017-18': {YES: 784, BLANK: 38, f'{YES}+{BLANK}': 8, QTY: 10},
              '2021-22': {QTY: 1}},
-    'Malawi': {'2010-11': {NONE: 102},
-               '2013-14': {NONE: 28, QTY: 1, f'{QTY}+{NONE}': 1, YES: 1},
-               '2016-17': {NONE: 186, YES: 2},
-               '2019-20': {NONE: 98, BLANK: 8, f'{BLANK}+{NONE}': 1},
+    'Malawi': {'2010-11': {NONE: 62},
+               '2013-14': {NONE: 20, QTY: 1, f'{QTY}+{NONE}': 1, YES: 1},
+               '2016-17': {NONE: 110, YES: 2},
+               '2019-20': {NONE: 89, BLANK: 8, f'{BLANK}+{NONE}': 1},
                '2024-25': {NONE: 40}},
 }
-#: Households with a positive sum beside a sale of unknown size: kept, marked.
+#: Households with a positive sum beside a sale of unknown size: kept, marked.  A
+#: harvest with no sale record marks none (ruling of 2027-01-01).
 LOWER = {
     'Mali': {'2014-15': {CODED: 1}, '2017-18': {QTY: 4, BLANK: 1}, '2018-19': {QTY: 1}},
-    'Malawi': {'2010-11': {NONE: 164, YES: 1, BLANK: 1}, '2013-14': {NONE: 54},
-               '2016-17': {NONE: 217},
-               '2019-20': {NONE: 173, BLANK: 11, f'{BLANK}+{NONE}': 2, YES: 2},
-               '2024-25': {NONE: 151, QTY: 1}},
+    'Malawi': {'2010-11': {YES: 1, BLANK: 1}, '2019-20': {BLANK: 13, YES: 2},
+               '2024-25': {QTY: 1}},
 }
 #: Households listed by the plain sum (no marker read): nothing but zeros leaves it.
 PLAIN = {'Mali': {'2014-15': 2289, '2017-18': 5777, '2018-19': 3101, '2021-22': 2401},
-         'Malawi': {'2010-11': 10237, '2013-14': 3108, '2016-17': 11734, '2019-20': 11501,
+         'Malawi': {'2010-11': 10254, '2013-14': 3113, '2016-17': 11740, '2019-20': 11503,
                     '2024-25': 11668}}
 
 

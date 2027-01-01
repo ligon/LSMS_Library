@@ -1876,3 +1876,43 @@ Malawi::plot_inputs::written-unit:
     survey files and checked the units against the shared mass reader.
   contents: 'Malawi/_/CONTENTS.org, 2026-12-26 entry'
   since: '2026-12-26'
+
+# GH #2847, ruling of 2027-01-01: a "No" recorded under another code of the same crop.
+Malawi::crop_production::no-sale-sibling-code:
+  columns: [Quantity_sold, Value_sold, Sale_response]
+  rule: >-
+    Module I / Q asks "did you sell any?" per household and crop CODE, and one served crop label
+    covers several codes (maize 1 to 4, tobacco 5 to 10, groundnut 11 to 16, rice 17 to 26, citrus).
+    A harvest row on which the sale ladder put no report, whose own code has no I / Q line at all,
+    takes a No (Quantity_sold 0, Value_sold 0, Sale_response gate-no) where the household holds
+    lines of the row's sale module under OTHER codes of the same crop label that it has no harvest
+    row for, and every one of those lines says No and records no amount.  A No under a code the
+    household also harvested answers that code's rows only.  The catch-all codes (I 48, Q OTHER
+    18) neither give nor take such an answer, and a row whose label came from a crop text has no
+    sibling.  What is derived is the ATTACHMENT of the answer to the row; the answer is the
+    survey's.
+  function: lsms_library.countries.Malawi._.malawi:derive_no_sale_sibling_code
+  inputs: lsms_library.countries.Malawi._.malawi:inputs_no_sale_sibling_code
+  raw_variables:
+    - ag_mod_i.ag_i0b / crop_code, ag_i01, ag_i02a, ag_i03
+    - ag_mod_q.ag_q0b / crop_code, ag_q01, ag_q02a, ag_q03
+    - ag_mod_g / ag_mod_p crop codes (which codes the household has a harvest row for)
+  assumptions:
+    - text: >-
+        a household that harvested a crop under one variety code and answered the sale question
+        under another code of the same crop, for which it has no harvest, was answering for the
+        crop it harvested: Modules G and I are keyed independently and the variety code differs
+      basis: modelling-choice
+      evidence: >-
+        GH #2847, maintainer ruling 2027-01-01 (a "No" recorded under a sibling code of the same
+        crop label answers the crop); review "Delta 2", class A1, of the red team on that issue.
+    - text: >-
+        the tree module's OTHER line is NOT read as the answer for the fuel-wood, fodder and
+        fertiliser trees Module Q has no code for; those rows keep no sale record
+      basis: modelling-choice
+      evidence: >-
+        GH #2847, maintainer ruling 2027-01-01 (held until the questionnaire is read);
+        Malawi/_/CONTENTS.org.
+  validated_against: tests/test_gh2847_malawi_sibling_code_no.py
+  contents: 'Malawi/_/CONTENTS.org, GH #2847 entry of 2027-01-01'
+  since: '2027-01-01'
