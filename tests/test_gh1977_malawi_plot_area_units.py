@@ -271,7 +271,10 @@ class TestGH1977ZeroBuildClosureAndZeroHashDrift:
                         a.name == "_malawi_plot_area_unit_audit" for a in node.names
                     ):
                         importers.append(str(py.relative_to(pkg_root)))
-        assert importers == []
+        # The one importer is the sibling measurement module (the yield test of
+        # 2027-01-01), which is itself imported by nothing: pinned in
+        # tests/test_gh1977_malawi_plot_area_yield_test.py::TestZeroBuildClosure.
+        assert sorted(set(importers)) == ["_malawi_plot_area_yield_test.py"]
 
     def test_malawi_plot_features_cache_hashes_stable_and_unreferenced(self):
         mwi = ll.Country("Malawi", preload_panel_ids=False)
