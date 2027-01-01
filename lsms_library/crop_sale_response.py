@@ -9,7 +9,12 @@ D1. An explicit "No, did not sell" with no amount is served as 0 sold quantity a
     recorded.  A column marks the zeros that come from a "No".
 D2. A "No" on a crop with no served harvest row stays missing: no new row.
 D3. ``transformations.gross_crop_revenue`` is missing, not 0, for a household with a
-    "No" on one crop and a sale of unknown size on another (:data:`UNKNOWN_SALE`).
+    "No" on one crop and a sale of unknown size on another.
+D4. (Second round, same day.)  What a sale of unknown size is: :data:`UNKNOWN_RULES`.
+    A positive sum of known receipts beside one stays served, as a lower bound, and
+    that household's revenue row carries the ``Derivation`` key
+    :data:`LOWER_BOUND_KEY`.  A "No" on an unfinished harvest stays 0 under its own
+    label, and an unanswered gate is a sale of unknown size only beside a harvest.
 
 The column is ``Sale_response``.  Its spellings are ``crop_disposition.Response``'s
 (ruling 2026-12-21) plus ``not-asked`` and ``gate-no-harvest-unfinished``; a test
@@ -30,8 +35,11 @@ hash (``_build_registry.framework_imports_fingerprint``), and its warm parquets
 would keep an old spelling.  ``tests/test_gh2847_crop_sale_response.py`` pins that
 an edit here moves the hashes of Mali and of Malawi.
 
-What counts as a sale of unknown size beyond the ruling's two cases awaits the
-maintainer; each candidate is one switch below (``UNKNOWN_*``, ``OMIT_*``), all off.
+The rules of D4 are read at REVENUE time (:func:`unknown_sale_rules`), by no build:
+none of :func:`classify`, :func:`answers` and :func:`serve` refers to them, so an
+edit to them moves no cache.  Still awaiting the maintainer: a sale the table does
+not serve (Malawi's dry season), read from :data:`UNSERVED_SALE_COLUMN` where a
+country writes it; none does.
 """
 from __future__ import annotations
 
@@ -66,27 +74,42 @@ RESPONSES = (REPORTED, GATE_NO, GATE_NO_UNFINISHED, GATE_YES_BLANK, CODED, BLANK
 #: The responses that are a zero from a "No" (both sale cells 0).
 GATE_NO_RESPONSES = (GATE_NO, GATE_NO_UNFINISHED)
 
-#: A row whose sale has an unknown size whatever else the row holds (D3).  ``blank``
-#: is one only beside a positive harvest: :func:`unknown_sale`.
-UNKNOWN_SALE = (GATE_YES_BLANK,)
+# --- A sale of unknown size (rulings D3 and D4).  Each name is one rule; a row takes
+# the first that applies, and ``gross_crop_revenue`` reports a household under every
+# rule its rows take.  All need the row's receipt (``Value_sold``) to be NA.
+#: ``Sale_response`` is ``gate-yes-blank``: a Yes with no amount.
+UNKNOWN_YES_BLANK = 'gate-yes-blank'
+#: ``Sale_response`` is ``blank`` (an unanswered gate) on a row with a positive
+#: harvest ``Quantity``.  A ``blank`` with no positive harvest is NOT one.
+UNKNOWN_BLANK_HARVEST = 'blank-beside-harvest'
+#: ``Sale_response`` is ``coded``: an unknown-amount code.
+UNKNOWN_CODED_AMOUNT = 'coded'
+#: A positive ``Quantity_sold`` whose receipt is blank.
+UNKNOWN_QUANTITY = 'quantity-without-receipt'
+#: A harvested crop (``Quantity`` > 0) with no sale record: the row holds no
+#: ``Sale_response``, and no row of the household's crop holds a recorded amount
+#: (``reported`` or ``contradicts-gate``).  That last test is per household and crop because a crop's sale can
+#: sit on another row (a ``Farm-level`` row) and leave its harvest rows NA; a No or
+#: a blank on another row of the crop does not explain the row (one served label can
+#: cover several crop codes, each with its own answer).  Only in a wave where some
+#: row carries a ``Sale_response``, so a country that does not serve the column is
+#: summed as before inside a pooled frame.
+UNKNOWN_NO_RECORD = 'harvest-without-sale-record'
+#: A sale the country knows of and does not serve (:data:`UNSERVED_SALE_COLUMN`).
+UNKNOWN_UNSERVED = 'unserved'
 
-# --- Pending a ruling (GH #2847, review F2).  Each is one switch; none is on. -------
-#: A ``coded`` amount (an unknown-amount code) is a sale of unknown size.
-UNKNOWN_CODED = False
-#: A positive sold quantity whose receipt is blank is a sale of unknown size.
-UNKNOWN_QUANTITY_WITHOUT_RECEIPT = False
-#: ``blank`` is a sale of unknown size only beside a positive harvest ``Quantity``.
-#: False: every ``blank`` is one, whatever the harvest.
-UNKNOWN_BLANK_NEEDS_HARVEST = True
-#: A harvested crop (``Quantity`` > 0) with no sale record at all (``Sale_response``
-#: NA, no receipt) is a sale of unknown size.
-UNKNOWN_HARVEST_WITHOUT_SALE_RECORD = False
-#: ``gross_crop_revenue`` omits a POSITIVE total beside a sale of unknown size
-#: (False: kept as a lower bound and counted in ``positive_lower_bound``).
-OMIT_POSITIVE_BESIDE_UNKNOWN = False
+UNKNOWN_RULES = (UNKNOWN_YES_BLANK, UNKNOWN_BLANK_HARVEST, UNKNOWN_CODED_AMOUNT, UNKNOWN_QUANTITY,
+                 UNKNOWN_NO_RECORD, UNKNOWN_UNSERVED)
+
 #: A per-row boolean column a country may serve for a sale it knows of and does not
 #: serve (Malawi's dry season).  No country writes it yet; read when present.
 UNSERVED_SALE_COLUMN = 'Sale_unserved'
+
+#: The ``Derivation`` key on a ``gross_crop_revenue`` row that is a lower bound: a
+#: positive sum of known receipts beside a sale of unknown size (D4).
+LOWER_BOUND_KEY = '::gross_crop_revenue::lower-bound-beside-unknown-sale'
+#: The column :func:`lower_bound_inputs` adds: the rule a row takes, NA for none.
+UNKNOWN_SALE_COLUMN = 'Unknown_sale'
 
 #: Which answer speaks for a key whose lines differ.  ``gate-no`` is absent: it
 #: needs every line (:func:`answers`).
@@ -312,41 +335,97 @@ def serve(rows, answered, *, on, where=None, clear=(), recorded_zero='raise'):
     return out, report
 
 
-def unknown_sale(rows, *, value_col='Value_sold'):
-    """True on a row holding a sale of unknown size (D3), aligned by position.
+def unknown_sale_rules(rows, *, value_col='Value_sold'):
+    """The rule by which each row holds a sale of unknown size, or None: an object array.
 
-    The two cases the ruling names, on a row whose receipt is NA: ``Sale_response``
-    is ``gate-yes-blank`` ("Yes without amount"), or is ``blank`` on a row with a
-    positive harvest ``Quantity`` ("unanswered gate with a harvest").  A
-    ``gate-no-harvest-unfinished`` row is a 0, not an unknown.  Not counted, pending
-    a ruling, each behind a module switch that is off: a ``coded`` amount
-    (``UNKNOWN_CODED``), a sold quantity whose receipt is blank
-    (``UNKNOWN_QUANTITY_WITHOUT_RECEIPT``), a ``blank`` with no positive harvest
-    (``UNKNOWN_BLANK_NEEDS_HARVEST``), a harvested crop with no sale record
-    (``UNKNOWN_HARVEST_WITHOUT_SALE_RECORD``) and a sale the table does not serve
-    (``UNSERVED_SALE_COLUMN``, which no country writes yet).  All False on a frame
-    without the column.
+    The names are :data:`UNKNOWN_RULES`; a row takes the first that applies, and
+    none applies to a row with a receipt.  A ``gate-no-harvest-unfinished`` row is
+    a 0 and a ``blank`` with no positive harvest says nothing: neither is one.
+    ``rows`` carries its keys as index levels (``t``, ``i``, the crop as ``j`` or
+    ``crop``, ``country`` if pooled); :data:`UNKNOWN_NO_RECORD` is judged per
+    household and crop and is skipped on a frame with no crop level.  All None on
+    a frame without ``Sale_response``.
     """
     n = len(rows)
-    if COLUMN not in rows.columns or value_col not in rows.columns:
-        return np.zeros(n, dtype=bool)
+    out = np.full(n, None, dtype=object)
+    if COLUMN not in rows.columns or value_col not in rows.columns or not n:
+        return out
     response = rows[COLUMN].astype('string').to_numpy(dtype=object, na_value=None)
     no_receipt = np.isnan(_floats(rows[value_col].to_numpy(dtype=object, na_value=np.nan), n))
 
-    def positive(col):
+    def number(col):
         if col not in rows.columns:
-            return np.zeros(n, dtype=bool)
-        return np.nan_to_num(_floats(rows[col].to_numpy(dtype=object, na_value=np.nan), n)) > 0
+            return np.full(n, np.nan)
+        return _floats(rows[col].to_numpy(dtype=object, na_value=np.nan), n)
 
     is_ = lambda *rs: np.array([x in rs for x in response], dtype=bool)  # noqa: E731
-    harvested = positive('Quantity')
-    unknown = is_(*UNKNOWN_SALE) | (is_(BLANK) & (harvested | (not UNKNOWN_BLANK_NEEDS_HARVEST)))
-    if UNKNOWN_CODED:
-        unknown |= is_(CODED)
-    if UNKNOWN_QUANTITY_WITHOUT_RECEIPT:
-        unknown |= positive('Quantity_sold')
-    if UNKNOWN_HARVEST_WITHOUT_SALE_RECORD:
-        unknown |= is_(None) & harvested
-    if UNSERVED_SALE_COLUMN in rows.columns:
-        unknown |= _mask(rows[UNSERVED_SALE_COLUMN].to_numpy(dtype=object, na_value=None), n)
-    return unknown & no_receipt
+    harvested = np.nan_to_num(number('Quantity')) > 0
+    sold = number('Quantity_sold')
+
+    names = [x for x in (rows.index.names or []) if x is not None]
+    level = lambda c: pd.Series(np.asarray(rows.index.get_level_values(c), dtype=object))  # noqa: E731
+    wave = [c for c in ('country', 't') if c in names]
+    crop = next((c for c in ('j', 'crop') if c in names), None)
+    no_record = np.zeros(n, dtype=bool)
+    if crop is not None and 'i' in names:
+        keys = pd.DataFrame({c: level(c).astype('string').fillna('\x00') for c in wave + ['i', crop]})
+        amount = pd.Series(is_(REPORTED, CONTRADICTS_GATE))     # a zero from a No is no amount
+        crop_has = amount.groupby([keys[c] for c in keys], sort=False).transform('any')
+        marked = pd.Series(~is_(None))
+        wave_has = (marked.groupby([keys[c] for c in wave], sort=False).transform('any')
+                    if wave else pd.Series(np.full(n, bool(marked.any()))))
+        no_record = (harvested & is_(None) & ~crop_has.to_numpy(dtype=bool)
+                     & wave_has.to_numpy(dtype=bool))
+
+    tests = {
+        UNKNOWN_YES_BLANK: is_(GATE_YES_BLANK),
+        UNKNOWN_BLANK_HARVEST: is_(BLANK) & harvested,
+        UNKNOWN_CODED_AMOUNT: is_(CODED),
+        UNKNOWN_QUANTITY: np.nan_to_num(sold) > 0,
+        UNKNOWN_NO_RECORD: no_record,
+        UNKNOWN_UNSERVED: (_mask(rows[UNSERVED_SALE_COLUMN].to_numpy(dtype=object, na_value=None), n)
+                           if UNSERVED_SALE_COLUMN in rows.columns else np.zeros(n, dtype=bool)),
+    }
+    for rule in reversed(UNKNOWN_RULES):
+        out[tests[rule] & no_receipt] = rule
+    return out
+
+
+def unknown_sale(rows, *, value_col='Value_sold'):
+    """True on a row holding a sale of unknown size, aligned by position
+    (:func:`unknown_sale_rules` names the rule)."""
+    return np.array([r is not None for r in unknown_sale_rules(rows, value_col=value_col)],
+                    dtype=bool)
+
+
+def lower_bound_inputs(wave=None, country=None) -> pd.DataFrame:
+    """``inputs`` of :data:`LOWER_BOUND_KEY`: the served sale rows behind each lower bound.
+
+    The served ``crop_production`` rows of every household whose
+    ``gross_crop_revenue`` carries the key, limited to the rows that speak of a
+    sale: those with a receipt (they are the sum) and those holding a sale of
+    unknown size, named in ``Unknown_sale`` (NA on a row with a receipt).  The rows
+    keep the served index, so they join to the revenue row on ``(t, i)``.  One
+    country's rows, or every registered country's under a ``country`` level.
+    """
+    from .country import Country
+    from .derivations import framework_records
+    from .transformations import gross_crop_revenue
+
+    frames = {}
+    for c in ([country] if country else framework_records()[LOWER_BOUND_KEY]['countries']):
+        rows = Country(c).crop_production(waves=None if wave is None else [wave])
+        revenue = gross_crop_revenue(rows)
+        marked = revenue.index[revenue['Derivation'].eq(LOWER_BOUND_KEY).fillna(False)
+                               .to_numpy(dtype=bool)] if 'Derivation' in revenue else revenue.index[:0]
+        household = pd.MultiIndex.from_arrays(
+            [rows.index.get_level_values(x) for x in marked.names], names=marked.names)
+        rule = unknown_sale_rules(rows)
+        receipt = pd.to_numeric(rows['Value_sold'], errors='coerce').notna().to_numpy()
+        keep = household.isin(marked) & (receipt | np.array([r is not None for r in rule]))
+        out = rows[keep].copy()
+        out[UNKNOWN_SALE_COLUMN] = pd.array(rule[keep], dtype='string')
+        frames[c] = out
+    result = frames[country] if country else pd.concat(frames, names=['country'])
+    result.attrs['id_converted'] = True
+    return result

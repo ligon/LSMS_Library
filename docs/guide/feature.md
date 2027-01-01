@@ -390,13 +390,27 @@ by the interview. To leave out the households whose harvest was unfinished,
 drop the `gate-no-harvest-unfinished` rows first; Mali's `planned_crop_sales`
 says who planned to sell from stock.
 
-**Households left out.** A household whose known receipts sum to 0 and which
-holds a sale of unknown size (a `gate-yes-blank` row, or a `blank` row with a
-positive harvest `Quantity`) is omitted, not listed at 0: its revenue is not
-known. A household with a positive sum beside such a sale is kept, and that
-sum is a lower bound. `attrs['gross_crop_revenue_unknown']` counts both, by
-wave (`zero_omitted`, `positive_lower_bound`). A frame without
-`Sale_response` is summed as before.
+**A sale of unknown size.** A row with no receipt holds one where the gate
+says "Yes" with no amount (`gate-yes-blank`); the gate is unanswered beside a
+positive harvest `Quantity` (`blank`); the amount is an unknown-amount code
+(`coded`); a sold quantity is recorded; or the crop was harvested and the
+household holds no sale record for it (the row has no `Sale_response` and no
+row of that crop holds a recorded amount). A "No" on an unfinished harvest is
+a zero, and an unanswered gate with no positive harvest says nothing.
+
+- **Left out.** A household whose known receipts sum to 0 beside such a sale
+  is omitted, not listed at 0: its revenue is not known.
+- **A lower bound.** A household with a positive sum beside such a sale is
+  kept. Its row carries `Derivation` =
+  `::gross_crop_revenue::lower-bound-beside-unknown-sale`, and
+  `Country(c).derivation_inputs(key)` returns the sale rows behind it, with
+  `Unknown_sale` naming the rule on each row of unknown size.
+
+`attrs['gross_crop_revenue_unknown']` counts both by wave (`zero_omitted`,
+`positive_lower_bound`) and, under `rules`, counts each household once under
+the rules its rows take, joined by `+`. A frame without `Sale_response` is
+summed as before and has no `Derivation` column; so is a wave of a pooled
+frame in which no row carries the marker.
 
 ```python
 import lsms_library as ll
@@ -404,8 +418,13 @@ from lsms_library.transformations import gross_crop_revenue
 
 cp = ll.Country('Mali').crop_production()
 revenue = gross_crop_revenue(cp)
-revenue.attrs['gross_crop_revenue_unknown']
-# {'zero_omitted': {'2017-18': 830}, 'positive_lower_bound': {'2017-18': 1}}
+revenue.attrs['gross_crop_revenue_unknown']['zero_omitted']
+# {'2014-15': 5, '2017-18': 840, '2021-22': 1}
+revenue.attrs['gross_crop_revenue_unknown']['positive_lower_bound']
+# {'2014-15': 1, '2017-18': 5, '2018-19': 1}
+exact = revenue[revenue['Derivation'].isna()]          # drop the lower bounds
+key = '::gross_crop_revenue::lower-bound-beside-unknown-sale'
+ll.Country('Mali').derivation_inputs(key)              # 50 sale rows, 7 households
 finished = cp[cp['Sale_response'].ne('gate-no-harvest-unfinished').fillna(True)]
 ```
 

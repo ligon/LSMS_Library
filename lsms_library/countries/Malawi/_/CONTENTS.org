@@ -10884,22 +10884,79 @@ gate beside a harvest) is missing, not 0: 0, 1, 2, 9 and 0 households by
 wave. Households listed: 10,237, 3,107, 11,732, 11,492 and 11,668. Total
 revenue and the households with a positive revenue do not change.
 
-*Pending a ruling; not applied.* Two more kinds of household are listed at 0
-while holding a sale the table cannot size. Households at 0 with a harvested
-crop (=Quantity= > 0) that has no I or Q record at all (=Sale_response= NA):
-102, 29, 186, 98 and 40 by wave (=gross_crop_revenue= with the switch on; the
-reviewer counts 99 in 2019-20). Households at 0
-answering Yes to a dry-season sale, which the table does not serve: 210, not
-checked, 229, 341 and 395 (the GH #2775 entry above). The first is the switch
-=UNKNOWN_HARVEST_WITHOUT_SALE_RECORD= in =lsms_library/crop_sale_response.py=;
-the second needs Malawi to serve a boolean =Sale_unserved= on the household's
-rows, which =gross_crop_revenue= already reads when present. Also pending: a
-sold quantity with a blank receipt (2 households, 2013-14), an unanswered gate
-whatever the harvest (2 in 2010-11, 12 in 2019-20), and omitting the 17
-positive totals beside an unknown sale (2 in 2010-11, 15 in 2019-20).
-Households with a positive revenue beside an unknown sale are kept (2, 0,
-0, 15 and 0). A sold quantity whose receipt is blank is not counted as
-unknown; it would omit 2 more households of 2013-14.
+*What a sale of unknown size is: the second rulings* (@ligon, 2026-12-31, on
+GH #2847). The figures of the paragraph above are the first rulings' (D3
+alone). The questions first listed here as pending are decided, and are the
+plain rule of =lsms_library/crop_sale_response.py= (=UNKNOWN_RULES=), read by
+=gross_crop_revenue= when it is called and by no build.
+
+1. A positive sum of known receipts beside a sale of unknown size stays
+   served, as a lower bound, and the household's revenue row says so:
+   =Derivation= is =::gross_crop_revenue::lower-bound-beside-unknown-sale=
+   (=lsms_library/derivations.yml=). =Country('Malawi').derivation_inputs(key)=
+   returns the sale rows behind them: 5,114 rows for 777 household-waves,
+   4,071 with a receipt and 1,043 of unknown size, named in =Unknown_sale=.
+2. Also a sale of unknown size: a coded amount (Malawi serves none), a sold
+   quantity with a blank receipt, and *a harvested crop with no sale record*.
+3. Unchanged: an unanswered gate counts only beside a positive harvest.
+
+*A harvested crop with no sale record* is a row with =Quantity= > 0 and no
+=Sale_response=, unless a row of the same household and crop holds a recorded
+amount. That exception is needed here: a positive rainy-season sale sits on a
+=Farm-level= row ("Nothing is allocated"), so the crop's plot rows have no
+marker. Without it 1,350, 462, 1,508, 2,152 and 6,032 households with a
+positive revenue would be marked (6,032 of 2024-25's 6,427). A No on another
+row of the crop is no such exception, because one served label covers several
+crop codes, each with its own answer. The rows concerned (327, 108, 629, 340
+and 253 by wave) are mostly Maize (517), Fuel Wood Trees (248, the Module P
+codes with no Module Q line of the GH #2775 entry) and Groundnut (133).
+
+=gross_crop_revenue= on the served frame, cold build:
+
+| wave    | listed by the plain sum | at 0, now missing | listed now | of which at 0 | lower bounds | their sum, MWK | mean now |
+|---------+-------------------------+-------------------+------------+---------------+--------------+----------------+----------|
+| 2010-11 |                  10,237 |               102 |     10,135 |         5,178 |          166 |      4,314,355 |   15,277 |
+| 2013-14 |                   3,108 |                31 |      3,077 |         1,435 |           54 |      3,574,560 |   40,040 |
+| 2016-17 |                  11,734 |               188 |     11,546 |         6,270 |          217 |     30,028,080 |   56,890 |
+| 2019-20 |                  11,501 |               107 |     11,394 |         4,805 |          188 |     17,306,601 |   65,370 |
+| 2024-25 |                  11,668 |                40 |     11,628 |         5,201 |          152 |     90,840,315 |  279,642 |
+
+Each household once, under the rules its rows take:
+
+| wave    | now missing, by rule                                                        | lower bound, by rule                                             |
+|---------+-----------------------------------------------------------------------------+------------------------------------------------------------------|
+| 2010-11 | no sale record 102                                                          | no sale record 164, Yes without amount 1, blank beside harvest 1 |
+| 2013-14 | no sale record 28, quantity without receipt 1, both 1, Yes without amount 1 | no sale record 54                                                |
+| 2016-17 | no sale record 186, Yes without amount 2                                    | no sale record 217                                               |
+| 2019-20 | no sale record 98, blank beside harvest 8, both 1                           | no sale record 173, blank beside harvest 11, both 2, Yes without amount 2 |
+| 2024-25 | no sale record 40                                                           | no sale record 151, quantity without receipt 1                   |
+
+- Against the counts the ruling names (102, 29, 186, 98, 40 households at 0
+  with a harvested crop and no sale record): 102, 29, 186, 99 and 40 hold
+  one. One of 2019-20's 99 was already missing through an unanswered gate
+  beside a harvest, so 98 are newly missing: this settles the reviewer's 99
+  against 98. One of 2013-14's 29 also records a quantity with no receipt.
+- The sold quantity with a blank receipt: 2 households of 2013-14, as
+  predicted, one of them counted above.
+- Missing in all: 102, 31, 188, 107 and 40, where the first rulings gave 0,
+  1, 2, 9 and 0.
+- Lower bounds were 2, 0, 0, 15 and 0 under the first rulings. The no-record
+  rule adds almost all of the rest; a count of them was not predicted.
+- Total revenue and the households with a positive revenue do not move. No
+  served =crop_production= value moves and no cache rebuilds.
+
+*Limits.* The exception is by served crop label, so a household that sold
+one maize code (an amount on a =Farm-level= row) and holds no record for
+another is not marked. A crop label on both a rainy and a tree row of one
+household (1, 4, 0, 15 and 0 household-crops by wave) is one crop to it.
+
+*Still open, awaiting the maintainer.* Households at 0 answering Yes to a
+dry-season sale, which the table does not serve: 210, not checked, 229, 341
+and 395 (the GH #2775 entry above; not re-measured). It needs Malawi to
+serve a boolean =Sale_unserved= on the household's rows, which
+=gross_crop_revenue= already reads when present.
+
+Pinned by =tests/test_gh2847_revenue_unknown_sale.py=.
 
 
 * 2026-12-23 -- the food scripts drop empty food lines first (GH #2398, PR #2402)

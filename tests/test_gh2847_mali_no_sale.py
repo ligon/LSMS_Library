@@ -52,13 +52,16 @@ ZEROS_BEFORE = {"2014-15": (9502, 9390), "2017-18": (8864, 8806), "2018-19": (0,
 #: Totals no "No" may move (Quantity_sold, Value_sold).
 TOTALS = {"2014-15": (63935.5, 64380352.0), "2017-18": (824765.73, 210354955.0),
           "2018-19": (1731297.85, 623474428.0), "2021-22": (1348585.25, 418697975.0)}
-#: gross_crop_revenue: households listed, of which positive, mean over positives; and
-#: D3's households omitted (a zero beside a sale of unknown size) and kept as a lower
-#: bound (a positive sum beside one).
-REVENUE = {"2014-15": (2289, 398, 161760), "2017-18": (4947, 555, 379018),
-           "2018-19": (3101, 1232, 506067), "2021-22": (2401, 820, 510607)}
-D3_OMITTED = {"2017-18": 830}
-D3_LOWER_BOUND = {"2017-18": 1}
+#: gross_crop_revenue: households listed, of which positive, mean over positives; the
+#: households omitted (a zero beside a sale of unknown size) and kept as a lower bound
+#: (a positive sum beside one).  Second rulings of 2026-12-31: a coded amount, a sold
+#: quantity with no receipt and a harvested crop with no sale record are such sales
+#: too, so 5, 10 and 1 more households leave (2014-15, 2017-18, 2021-22); the counts by
+#: rule are pinned in ``tests/test_gh2847_revenue_unknown_sale.py``.
+REVENUE = {"2014-15": (2284, 398, 161760), "2017-18": (4937, 555, 379018),
+           "2018-19": (3101, 1232, 506067), "2021-22": (2400, 820, 510607)}
+D3_OMITTED = {"2014-15": 5, "2017-18": 840, "2021-22": 1}
+D3_LOWER_BOUND = {"2014-15": 1, "2017-18": 5, "2018-19": 1}
 #: Households listed under D1 alone (the plain sum): what D3 starts from.
 REVENUE_D1 = {"2014-15": 2289, "2017-18": 5777, "2018-19": 3101, "2021-22": 2401}
 
@@ -247,7 +250,9 @@ def test_revenue_counts_a_household_that_sold_nothing_and_omits_an_unknown_sale(
         assert round(wave[wave.gt(0)].mean()) == mean_positive, t
         assert wave.sum() == pytest.approx(TOTALS[t][1]), t
     unknown = revenue.attrs["gross_crop_revenue_unknown"]
-    assert unknown == {"zero_omitted": D3_OMITTED, "positive_lower_bound": D3_LOWER_BOUND}
+    assert unknown["zero_omitted"] == D3_OMITTED and unknown["positive_lower_bound"] == D3_LOWER_BOUND
+    assert revenue["Derivation"].notna().groupby(level="t").sum().to_dict() == {
+        t: D3_LOWER_BOUND.get(t, 0) for t in REVENUE}
     plain = gross_crop_revenue(frame.drop(columns="Sale_response"))["Gross_crop_revenue"]
     assert plain.groupby(level="t").size().to_dict() == REVENUE_D1
     # D3 removes zeros only.

@@ -1432,3 +1432,32 @@
         because they share the error
       basis: modelling-choice
       evidence: "GH #2395, maintainer ruling 2026-12-24; crop_expenditures.compare_rounds, 14 of 347 comparable purchase cells marked after #2479"
+
+# GH #2847 (ruling of 2026-12-31): transformations.gross_crop_revenue, calculated when asked for.
+# The key is on the household's revenue row, in the result's own `Derivation` column.
+::gross_crop_revenue::lower-bound-beside-unknown-sale:
+  countries: [Malawi, Mali]
+  columns: [Gross_crop_revenue]
+  rule: >-
+    The sum of the household's known sale receipts (Value_sold), served although the household
+    also holds a sale of unknown size, so the sum is a lower bound on its crop revenue.  A sale of
+    unknown size is a served crop_production row with no receipt on which the sale gate says Yes
+    with no amount; the gate is unanswered beside a positive harvest; the amount is an
+    unknown-amount code; a sold quantity is recorded; or the crop was harvested and the household
+    holds no sale record for it.  A household whose known receipts sum to 0 beside such a sale is
+    not listed at all.
+  function: lsms_library.transformations:gross_crop_revenue
+  inputs: lsms_library.crop_sale_response:lower_bound_inputs
+  raw_variables:
+    - the served crop_production Value_sold, Quantity_sold, Quantity and Sale_response
+  assumptions:
+    - text: >-
+        a sale of unknown size brought in no less than nothing, so the known receipts bound the
+        household's revenue from below; the bound is served, marked, in place of a missing value
+      basis: modelling-choice
+      evidence: "GH #2847, maintainer ruling 2026-12-31 (keep as a lower bound, marked per household)"
+    - text: >-
+        a harvested crop with no sale record, a coded amount and a sold quantity with a blank
+        receipt are sales of unknown size, as a Yes with no amount is
+      basis: modelling-choice
+      evidence: "GH #2847, maintainer ruling 2026-12-31"

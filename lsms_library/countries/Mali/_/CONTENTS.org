@@ -8433,9 +8433,9 @@ amount, or an unanswered gate beside a harvest: the ruling's two cases) is missi
 
 Of 2017-18's 830, 784 hold only Leger =Oui= rows of unknown size, 38 an unanswered gate beside a
 harvest, and 8 both.  One 2017-18 household with a positive revenue beside an unknown sale is
-kept: that sum is a lower bound.  *Not counted as unknown, pending a ruling* (table below): a coded
-amount and a sold quantity whose receipt is blank.  Counting them would omit 5, 10, 0 and 1
-more households (2 of 2014-15's 5 through a coded amount).
+kept: that sum is a lower bound.  A coded amount and a sold quantity whose receipt is blank were
+not counted as unknown under these first rulings; the second rulings (end of this entry) count
+them, which omits 5, 10, 0 and 1 more households (2 of 2014-15's 5 through a coded amount).
 The EAC-I and EHCVM means are now on one denominator; EHCVM is still about five times EAC-I.
 
 *=crop_disposition=.*  The two tables now agree on every 2021-22 answer: 3,928 =gate-no= and
@@ -8478,15 +8478,56 @@ planned sales is therefore not double counted, and a zero is not "will not sell"
 was renewed with them (=tests/test_gh2253_crop_make_script_pins.py=); a stale pin turns the
 reviewed prepared Make route off.  The Makefile digest did not move.
 
-*Pending a ruling* (nothing below is applied; each is one switch in
-=lsms_library/crop_sale_response.py=):
+*What a sale of unknown size is: the second rulings* (@ligon, 2026-12-31, on GH #2847).  The
+switches this entry first listed as pending are decided and are now the plain rule
+(=crop_sale_response.UNKNOWN_RULES=, read by =gross_crop_revenue= at the time of the call, by no
+build).  The revenue table above and the counts beside it are the FIRST rulings' (D1 to D3 alone);
+the served figures are the ones below.
 
-| question                                                       | switch                                 | Mali households affected, by wave |
-|----------------------------------------------------------------+----------------------------------------+-----------------------------------|
-| a coded amount is a sale of unknown size                       | =UNKNOWN_CODED=                        | 2, 0, 0, 0 omitted                |
-| a sold quantity with a blank receipt is one                    | =UNKNOWN_QUANTITY_WITHOUT_RECEIPT=     | 3, 10, 0, 1 omitted               |
-| an unanswered gate is one whatever the harvest                 | =UNKNOWN_BLANK_NEEDS_HARVEST=          | 2017-18: 1,186 omitted, not 830   |
-| a positive total beside an unknown sale is omitted, not kept   | =OMIT_POSITIVE_BESIDE_UNKNOWN=         | 0, 1, 0, 0 (1,950,000 FCFA)       |
-| a harvested crop with no sale record is one                    | =UNKNOWN_HARVEST_WITHOUT_SALE_RECORD=  | 0, 4, 0, 0 omitted                |
+1. A positive sum of known receipts beside a sale of unknown size *stays served, as a lower
+   bound*, and the household's revenue row says so: =Derivation= is
+   =::gross_crop_revenue::lower-bound-beside-unknown-sale= (registered in
+   =lsms_library/derivations.yml=; =Country('Mali').derivation_inputs(key)= returns the sale rows
+   behind each, 50 rows for the 7 households, with =Unknown_sale= naming the rule).
+2. Also a sale of unknown size: a *coded amount*, a *sold quantity with a blank receipt*, and a
+   *harvested crop with no sale record* (the row has no =Sale_response= and no row of the
+   household's crop holds a recorded amount).
+3. Unchanged: a =Non= on an unfinished harvest is 0 under its own label, and an unanswered gate
+   counts only beside a positive harvest.
 
-Each figure is =gross_crop_revenue= on the served frame with that one switch turned.
+=gross_crop_revenue= on the served frame, cold build:
+
+| wave    | listed by the plain sum | at 0, now missing | listed now | of which at 0 | lower bounds (sum, FCFA) | mean now |
+|---------+-------------------------+-------------------+------------+---------------+--------------------------+----------|
+| 2014-15 |                   2,289 |                 5 |      2,284 |         1,886 | 1 (465,000)              |   28,188 |
+| 2017-18 |                   5,777 |               840 |      4,937 |         4,382 | 5 (2,110,000)            |   42,608 |
+| 2018-19 |                   3,101 |                 0 |      3,101 |         1,869 | 1 (6,477,000)            |  201,056 |
+| 2021-22 |                   2,401 |                 1 |      2,400 |         1,580 | 0                        |  174,457 |
+
+Each household once, under the rules its rows take:
+
+| wave    | now missing, by rule                                                                   | lower bound, by rule                             |
+|---------+----------------------------------------------------------------------------------------+--------------------------------------------------|
+| 2014-15 | quantity without receipt 3, coded 2                                                    | coded 1                                          |
+| 2017-18 | Yes without amount 784, blank beside harvest 38, both 8, quantity without receipt 10   | quantity without receipt 4, blank beside harvest 1 |
+| 2018-19 |                                                                                        | quantity without receipt 1                       |
+| 2021-22 | quantity without receipt 1                                                             |                                                  |
+
+- Against the counts predicted one switch at a time: coded 2, 0, 0, 0 and quantity without
+  receipt 3, 10, 0, 1 are as predicted.  The *harvest with no sale record* count of 0, 4, 0, 0
+  adds nobody: its four 2017-18 households (=EACI17_338009=, =341009=, =373003=, =415009=) each
+  hold a =Farm-level= cotton sale with a quantity and no receipt, and are among the ten of the
+  quantity rule.  Their cotton plot rows have no marker because the crop's sale is on that
+  other row, which is why the rule asks whether the crop holds a recorded amount anywhere.
+  *No Mali household is missing or a lower bound through the no-record rule*: without that
+  test, 180 households of 2017-18 and 7 of 2021-22 with a positive revenue would be marked
+  lower bounds only because their sale sits on a =Farm-level= row.
+- Lower bounds were 0, 1, 0, 0 before the second rulings; the coded amount and the sold
+  quantities add 1, 4, 1, 0.
+- Total revenue and the households with a positive revenue do not move (no positive sum is
+  omitted).  No served =crop_production= value moves and no cache rebuilds.
+
+Still open: nothing for Mali.  (The shared reader also reads a boolean =Sale_unserved= where a
+country serves one; Mali does not.)
+
+Pinned by =tests/test_gh2847_revenue_unknown_sale.py= and =tests/test_gh2847_mali_no_sale.py=.

@@ -4,7 +4,8 @@ Rulings of 2026-12-31.  D1: an explicit No with no amount is 0 sold and 0 value 
 every served row of the crop the answer covers, marked ``Sale_response = gate-no``;
 nothing else becomes 0 and no row is created.  D2: a No with no served row writes
 nothing and is counted.  D3: ``gross_crop_revenue`` is missing, not 0, beside a sale
-of unknown size.
+of unknown size.  D4 (second round): what a sale of unknown size is; a positive sum
+beside one is kept and marked a lower bound with a registered ``Derivation`` key.
 """
 import numpy as np
 import pandas as pd
@@ -220,60 +221,146 @@ def _production(records):
     return pd.DataFrame(records, columns=cols).set_index(['t', 'i', 'plot_id', 'crop'])
 
 
-D3 = [
-    ('w', 'no', '1', 'mil', 5, 0, 0, 'gate-no'),                 # sold nothing: 0
-    ('w', 'no+yes', '1', 'mil', 5, 0, 0, 'gate-no'),             # a No and a Yes of unknown size
-    ('w', 'no+yes', '1', 'riz', 5, N, N, 'gate-yes-blank'),
-    ('w', 'no+blank', '1', 'mil', 5, 0, 0, 'gate-no'),           # a No and an unanswered gate, harvest
-    ('w', 'no+blank', '1', 'riz', 5, N, N, 'blank'),
-    ('w', 'no+blank0', '1', 'mil', 5, 0, 0, 'gate-no'),          # unanswered gate, NO harvest: stays 0
-    ('w', 'no+blank0', '1', 'riz', N, N, N, 'blank'),
-    ('w', 'no+skip', '1', 'mil', 5, 0, 0, 'gate-no'),            # a documented skip is not a sale
-    ('w', 'no+skip', '1', 'riz', N, N, N, 'not-asked'),
-    ('w', 'no+none', '1', 'mil', 5, 0, 0, 'gate-no'),            # a crop with no sale record
-    ('w', 'no+none', '1', 'riz', 5, N, N, pd.NA),
-    ('w', 'no+coded', '1', 'mil', 5, 0, 0, 'gate-no'),           # not one of the ruling's two cases
-    ('w', 'no+coded', '1', 'riz', 5, N, N, 'coded'),
-    ('w', 'no+qty', '1', 'mil', 5, 0, 0, 'gate-no'),             # a sold quantity with no receipt: nor this
-    ('w', 'no+qty', '1', 'riz', 5, 3, N, 'reported'),
-    ('w', 'sale+yes', '1', 'mil', 5, 2, 100, 'reported'),        # a positive sum is kept
-    ('w', 'sale+yes', '1', 'riz', 5, N, N, 'gate-yes-blank'),
-    ('w', 'yes', '1', 'riz', 5, N, N, 'gate-yes-blank'),         # all missing: absent, as before
-]
+KEY = '::gross_crop_revenue::lower-bound-beside-unknown-sale'
+
+# (rows, what gross_crop_revenue says of the household, the rules it is reported under)
+CASES = {
+    # --- a zero that stays a zero
+    'no': ([('1', 'mil', 5, 0, 0, 'gate-no')], 0, None),
+    'no+blank0': ([('1', 'mil', 5, 0, 0, 'gate-no'),            # unanswered gate, NO harvest
+                   ('1', 'riz', N, N, N, 'blank')], 0, None),
+    'no+skip': ([('1', 'mil', 5, 0, 0, 'gate-no'),              # a documented skip is not a sale
+                 ('1', 'riz', 5, N, N, 'not-asked')], 0, None),
+    'unfinished': ([('1', 'mil', 5, 0, 0, 'gate-no-harvest-unfinished')], 0, None),
+    'no+elsewhere': ([('1', 'mil', 5, 0, 0, 'gate-no'),         # the crop's sale is on another row
+                      ('1', 'riz', 5, N, N, pd.NA),
+                      ('Farm-level', 'riz', N, 0, 0, 'reported')], 0, None),
+    'no+unharvested': ([('1', 'mil', 5, 0, 0, 'gate-no'),       # no record, and no harvest either
+                        ('1', 'riz', 0, N, N, pd.NA), ('2', 'riz', N, N, N, pd.NA)], 0, None),
+    # --- a zero beside a sale of unknown size: missing
+    'no+yes': ([('1', 'mil', 5, 0, 0, 'gate-no'),
+                ('1', 'riz', 5, N, N, 'gate-yes-blank')], None, 'gate-yes-blank'),
+    'no+blank': ([('1', 'mil', 5, 0, 0, 'gate-no'),
+                  ('1', 'riz', 5, N, N, 'blank')], None, 'blank-beside-harvest'),
+    'no+coded': ([('1', 'mil', 5, 0, 0, 'gate-no'),
+                  ('1', 'riz', 5, N, N, 'coded')], None, 'coded'),
+    'no+qty': ([('1', 'mil', 5, 0, 0, 'gate-no'),
+                ('1', 'riz', 5, 3, N, 'reported')], None, 'quantity-without-receipt'),
+    'no+none': ([('1', 'mil', 5, 0, 0, 'gate-no'),
+                 ('1', 'riz', 5, N, N, pd.NA)], None, 'harvest-without-sale-record'),
+    'no+other-code': ([('1', 'mil', 5, 0, 0, 'gate-no'),        # one label, two crop codes: the No
+                       ('2', 'mil', 5, N, N, pd.NA)],           # on one does not explain the other
+                      None, 'harvest-without-sale-record'),
+    'no+several': ([('1', 'mil', 5, 0, 0, 'gate-no'), ('1', 'riz', 5, N, N, 'coded'),
+                    ('1', 'blé', 5, N, N, pd.NA), ('1', 'fonio', 5, N, N, 'gate-yes-blank')],
+                   None, 'gate-yes-blank+coded+harvest-without-sale-record'),
+    # --- a positive sum beside one: kept, a lower bound, marked
+    'sale+yes': ([('1', 'mil', 5, 2, 100, 'reported'),
+                  ('1', 'riz', 5, N, N, 'gate-yes-blank')], 100, 'gate-yes-blank'),
+    'sale+blank': ([('1', 'mil', 5, 2, 100, 'reported'),
+                    ('1', 'riz', 5, N, N, 'blank')], 100, 'blank-beside-harvest'),
+    'sale+coded': ([('1', 'mil', 5, 2, 100, 'reported'),
+                    ('1', 'riz', 5, N, N, 'coded')], 100, 'coded'),
+    'sale+qty': ([('1', 'mil', 5, 2, 100, 'reported'),
+                  ('1', 'riz', 5, 3, N, 'reported')], 100, 'quantity-without-receipt'),
+    'sale+none': ([('1', 'mil', 5, 2, 100, 'reported'),
+                   ('1', 'riz', 5, N, N, pd.NA)], 100, 'harvest-without-sale-record'),
+    # --- a positive sum and nothing unknown: no mark
+    'sale': ([('1', 'mil', 5, 2, 100, 'reported'), ('1', 'riz', 5, 0, 0, 'gate-no')], 100, None),
+    'sale+elsewhere': ([('1', 'mil', 5, N, N, pd.NA),
+                        ('Farm-level', 'mil', N, 2, 100, 'reported')], 100, None),
+    # --- all missing: absent, as before
+    'yes': ([('1', 'riz', 5, N, N, 'gate-yes-blank')], None, 'gate-yes-blank'),
+}
+D3 = [('w', i, *row) for i, (rows, _, _) in CASES.items() for row in rows]
+LISTED = {i: v for i, (_, v, _) in CASES.items() if v is not None}
+LOWER = {i: r for i, (_, v, r) in CASES.items() if v and r}
+OMITTED = {i: r for i, (rows, v, r) in CASES.items()
+           if v is None and any(row[4] == 0 for row in rows)}
+
+
+def _tally(rules):
+    out = {}
+    for r in rules.values():
+        out[r] = out.get(r, 0) + 1
+    return out
 
 
 def test_revenue_is_missing_beside_a_sale_of_unknown_size():
     revenue = gross_crop_revenue(_production(D3))
-    got = revenue['Gross_crop_revenue'].droplevel('t').to_dict()
-    assert got == {'no': 0, 'no+blank0': 0, 'no+skip': 0, 'no+none': 0, 'no+coded': 0, 'no+qty': 0,
-                   'sale+yes': 100}
+    assert revenue['Gross_crop_revenue'].droplevel('t').to_dict() == LISTED
     assert revenue.attrs['gross_crop_revenue_unknown'] == {
-        'zero_omitted': {'w': 2}, 'positive_lower_bound': {'w': 1}}
+        'zero_omitted': {'w': len(OMITTED)}, 'positive_lower_bound': {'w': len(LOWER)},
+        'rules': {'zero_omitted': {'w': _tally(OMITTED)},
+                  'positive_lower_bound': {'w': _tally(LOWER)}}}
 
 
-PENDING = {   # switch: (households whose 0 becomes missing, positive totals omitted)
-    'UNKNOWN_CODED': ({'no+coded'}, set()),
-    'UNKNOWN_QUANTITY_WITHOUT_RECEIPT': ({'no+qty'}, set()),
-    'UNKNOWN_BLANK_NEEDS_HARVEST': ({'no+blank0'}, set()),
-    'UNKNOWN_HARVEST_WITHOUT_SALE_RECORD': ({'no+none'}, set()),
-    'OMIT_POSITIVE_BESIDE_UNKNOWN': (set(), {'sale+yes'}),
-}
+@pytest.mark.parametrize('household', sorted(CASES))
+def test_each_rule_decides_its_own_household(R, household):
+    """One household per rule: undo a rule and its household changes sides."""
+    rows, value, rules = CASES[household]
+    frame = _production([('w', household, *row) for row in rows])
+    revenue = gross_crop_revenue(frame)
+    assert revenue['Gross_crop_revenue'].tolist() == ([] if value is None else [value])
+    got = [r for r in R.unknown_sale_rules(frame) if r is not None]
+    assert '+'.join(sorted(set(got), key=R.UNKNOWN_RULES.index)) == (rules or '')
+    assert R.unknown_sale(frame).sum() == len(got)
+    if value is not None:
+        assert revenue['Derivation'].fillna('').tolist() == [KEY if value and rules else '']
 
 
-def test_the_pending_rulings_are_off(R):
-    assert (R.UNKNOWN_CODED, R.UNKNOWN_QUANTITY_WITHOUT_RECEIPT, R.UNKNOWN_BLANK_NEEDS_HARVEST,
-            R.UNKNOWN_HARVEST_WITHOUT_SALE_RECORD, R.OMIT_POSITIVE_BESIDE_UNKNOWN) == (
-        False, False, True, False, False)
+def test_a_lower_bound_is_marked_on_its_household(R):
+    """Ruling of 2026-12-31: kept, and marked per household with a registered key."""
+    revenue = gross_crop_revenue(_production(D3))
+    assert R.LOWER_BOUND_KEY == KEY
+    assert revenue['Derivation'].dtype == 'string'
+    marked = revenue.index[revenue['Derivation'].notna()].get_level_values('i')
+    assert set(marked) == set(LOWER) and revenue['Derivation'].dropna().eq(KEY).all()
+    assert revenue.loc[revenue['Derivation'].notna(), 'Gross_crop_revenue'].gt(0).all()
+    # No positive total is omitted: the sum and the positive households are the plain sum's.
+    plain = gross_crop_revenue(_production(D3).drop(columns='Sale_response'))
+    assert revenue['Gross_crop_revenue'].sum() == plain['Gross_crop_revenue'].sum()
+    assert int(revenue['Gross_crop_revenue'].gt(0).sum()) == int(plain['Gross_crop_revenue'].gt(0).sum())
+    assert list(plain.columns) == ['Gross_crop_revenue']
 
 
-@pytest.mark.parametrize('switch', sorted(PENDING))
-def test_each_pending_ruling_is_one_switch(R, monkeypatch, switch):
-    """Review F2: every candidate awaiting the maintainer changes exactly its own case."""
-    base = set(gross_crop_revenue(_production(D3)).index.get_level_values('i'))
-    monkeypatch.setattr(R, switch, not getattr(R, switch))
-    now = set(gross_crop_revenue(_production(D3)).index.get_level_values('i'))
-    zero, positive = PENDING[switch]
-    assert base - now == zero | positive and not now - base
+def test_the_key_is_registered_with_inputs(R):
+    import importlib
+    derivations = importlib.import_module('lsms_library.derivations')
+    record = derivations.framework_records()[KEY]
+    assert record['countries'] == ['Malawi', 'Mali']
+    assert record.resolve('function') is gross_crop_revenue
+    assert record.resolve('inputs') is R.lower_bound_inputs
+    for country in record['countries']:
+        assert KEY in derivations.records_for(country, 'gross_crop_revenue')
+        assert KEY not in derivations.records_for(country, 'crop_production')
+    assert KEY not in derivations.records_for('Uganda')
+
+
+def test_a_wave_that_does_not_serve_the_marker_is_summed_as_before():
+    """A harvest with no sale record is unknown only where some row of the wave
+    carries the marker: a country without it keeps its zeros inside a pooled frame."""
+    rows = [('w', 'h', '1', 'mil', 5, 0, 0, 'gate-no'), ('w', 'h', '1', 'riz', 5, N, N, pd.NA),
+            ('x', 'h', '1', 'mil', 5, 0, 0, pd.NA), ('x', 'h', '1', 'riz', 5, N, N, pd.NA),
+            ('x', 'g', '1', 'mil', 5, 2, 100, pd.NA), ('x', 'g', '1', 'riz', 5, N, N, pd.NA)]
+    revenue = gross_crop_revenue(_production(rows))
+    assert revenue['Gross_crop_revenue'].to_dict() == {('x', 'g'): 100, ('x', 'h'): 0}
+    assert revenue['Derivation'].isna().all()
+    other = [('w', *row[1:]) for row in rows[2:]]
+    pooled = pd.concat({'A': _production(rows[:2]), 'B': _production(other)}, names=['country'])
+    got = gross_crop_revenue(pooled)['Gross_crop_revenue']
+    assert got.to_dict() == {('B', 'w', 'g'): 100, ('B', 'w', 'h'): 0}
+
+
+def test_the_rules_are_read_by_no_build(R):
+    """classify / answers / serve never name a revenue rule, so an edit to one moves no cache."""
+    import inspect
+    for f in (R.classify, R.answers, R.serve):
+        source = inspect.getsource(f)
+        assert 'UNKNOWN' not in source and 'unknown_sale' not in source and 'LOWER_BOUND' not in source
+    assert not any(hasattr(R, name) for name in (
+        'UNKNOWN_CODED', 'UNKNOWN_QUANTITY_WITHOUT_RECEIPT', 'UNKNOWN_BLANK_NEEDS_HARVEST',
+        'UNKNOWN_HARVEST_WITHOUT_SALE_RECORD', 'OMIT_POSITIVE_BESIDE_UNKNOWN'))
 
 
 def test_a_sale_the_table_does_not_serve_is_unknown_where_a_country_marks_it(R):
@@ -281,29 +368,33 @@ def test_a_sale_the_table_does_not_serve_is_unknown_where_a_country_marks_it(R):
     frame = _production([('w', 'h', '1', 'mil', 5, 0, 0, 'gate-no')])
     assert len(gross_crop_revenue(frame)) == 1
     assert len(gross_crop_revenue(frame.assign(**{R.UNSERVED_SALE_COLUMN: [False]}))) == 1
-    marked = _production([('w', 'h', '1', 'mil', 5, 0, 0, 'gate-no'), ('w', 'h', '2', 'riz', 5, N, N, pd.NA)])
+    marked = _production([('w', 'h', '1', 'mil', 5, 0, 0, 'gate-no'), ('w', 'h', '2', 'riz', N, N, N, pd.NA)])
     assert len(gross_crop_revenue(marked.assign(**{R.UNSERVED_SALE_COLUMN: [False, True]}))) == 0
 
 
 def test_revenue_by_crop_keeps_each_crops_own_zero():
-    by_crop = gross_crop_revenue(_production(D3), by='j')['Gross_crop_revenue']
-    assert by_crop.loc[('w', 'no+yes', 'mil')] == 0
-    assert ('w', 'no+yes', 'riz') not in by_crop.index
-    assert by_crop.loc[('w', 'sale+yes', 'mil')] == 100
+    by_crop = gross_crop_revenue(_production(D3), by='j')
+    revenue = by_crop['Gross_crop_revenue']
+    assert revenue.loc[('w', 'no+yes', 'mil')] == 0
+    assert ('w', 'no+yes', 'riz') not in revenue.index
+    assert revenue.loc[('w', 'sale+yes', 'mil')] == 100
+    # By crop, the unknown sale is on another crop: no group is a lower bound here.
+    assert by_crop['Derivation'].isna().all()
 
 
 def test_revenue_without_the_marker_is_the_plain_sum():
     frame = _production(D3)
     plain = gross_crop_revenue(frame.drop(columns='Sale_response'))
-    assert len(plain) == 9 and plain['Gross_crop_revenue'].eq(0).sum() == 8
-    assert 'gross_crop_revenue_unknown' not in plain.attrs
-    # D3 removes zeros only: the total and the positive households do not move.
+    assert len(plain) == len(LISTED) + len(OMITTED)
+    assert 'gross_crop_revenue_unknown' not in plain.attrs and 'Derivation' not in plain
+    # Only zeros are removed: the total and the positive households do not move.
     marked = gross_crop_revenue(frame)
-    assert marked['Gross_crop_revenue'].sum() == plain['Gross_crop_revenue'].sum() == 100
+    assert marked['Gross_crop_revenue'].sum() == plain['Gross_crop_revenue'].sum()
     assert set(marked.index) <= set(plain.index)
     # Another value column is summed as it always was.
     other = gross_crop_revenue(frame.assign(Value_harvested=frame['Value_sold']), value_col='Value_harvested')
-    assert len(other) == 9 and 'gross_crop_revenue_unknown' not in other.attrs
+    assert len(other) == len(plain) and 'gross_crop_revenue_unknown' not in other.attrs
+    assert list(other.columns) == ['Gross_crop_revenue']
 
 
 # ---------------------------------------------------------------- Malawi conforms
@@ -387,3 +478,27 @@ def test_an_edit_to_the_helper_moves_every_adopters_cache_and_no_other(R, monkey
     after = _framework_fingerprints()
     registry.clear_caches()
     assert sorted(n for n in before if before[n] != after[n]) == ADOPTERS
+
+
+@pytest.mark.parametrize('probe', ['statement in unknown_sale_rules', 'statement in lower_bound_inputs',
+                                   'rule spelling', 'key spelling'])
+def test_an_edit_to_the_revenue_rules_moves_no_cache(R, monkeypatch, probe):
+    """The rules of what a sale of unknown size is are read by ``gross_crop_revenue``
+    when it is called, never by a build: editing them re-warms nobody."""
+    import inspect
+    from lsms_library import _build_registry as registry
+    before = _framework_fingerprints()
+    if probe == 'rule spelling':
+        monkeypatch.setattr(R, 'UNKNOWN_NO_RECORD', 'no-record')
+        monkeypatch.setattr(R, 'UNKNOWN_RULES', R.UNKNOWN_RULES[:4] + ('no-record', 'unserved'))
+    elif probe == 'key spelling':
+        monkeypatch.setattr(R, 'LOWER_BOUND_KEY', '::gross_crop_revenue::probe')
+    else:
+        target = R.unknown_sale_rules if 'unknown' in probe else R.lower_bound_inputs
+        real = inspect.getsource
+        monkeypatch.setattr(inspect, 'getsource',
+                            lambda obj: (real(obj) + '\n_gh2847_probe = 1\n'
+                                         if inspect.unwrap(obj) is target else real(obj)))
+    after = _framework_fingerprints()
+    registry.clear_caches()
+    assert before == after

@@ -10869,19 +10869,31 @@ def gross_crop_revenue(crop_production, *, by=None, value_col='Value_sold'):
     dry-season sales are not served, so it does not mean the household sold
     no crops.
 
-    **A zero beside a sale of unknown size is missing (GH #2847, ruling D3).**
-    Where the frame carries ``Sale_response``, a group whose known receipts
-    sum to 0 and which holds a sale of unknown size
-    (:func:`lsms_library.crop_sale_response.unknown_sale`: a Yes with no
-    amount, or an unanswered gate beside a harvest) is omitted, as an
-    all-missing group is: its revenue is not known to be 0. A group with a
-    positive sum is kept; that sum is a lower bound. A "No" on a crop whose
-    harvest was unfinished (``gate-no-harvest-unfinished``) is a zero to date
-    and is summed as 0.
+    **A sale of unknown size (GH #2847, rulings of 2026-12-31).**  Where the
+    frame carries ``Sale_response``, a row with no receipt holds a sale of
+    unknown size if (:data:`lsms_library.crop_sale_response.UNKNOWN_RULES`)
+    its gate says Yes with no amount; its gate is unanswered beside a positive
+    harvest; its amount is an unknown-amount code; it records a sold quantity;
+    or its crop was harvested and the household holds no sale record for that
+    crop, in a wave that serves the marker.  A group holding one:
+
+    - with known receipts summing to 0 is omitted, as an all-missing group is:
+      its revenue is not known to be 0;
+    - with a positive sum is kept, and that sum is a LOWER BOUND.  Its row
+      carries ``Derivation`` =
+      ``::gross_crop_revenue::lower-bound-beside-unknown-sale``; the registry
+      entry's inputs (``Country(c).derivation_inputs(key)``) are the sale rows
+      behind it.
+
+    A "No" on a crop whose harvest was unfinished
+    (``gate-no-harvest-unfinished``) is a zero to date and is summed as 0, and
+    an unanswered gate with no positive harvest says nothing.
     ``attrs['gross_crop_revenue_unknown']`` counts both kinds per wave
-    (``zero_omitted``, ``positive_lower_bound``). A frame without the
-    column, and any ``value_col`` other than ``Value_sold``, is summed as
-    before.
+    (``zero_omitted``, ``positive_lower_bound``) and, under ``rules``, each
+    group once under the rules its rows take, joined by ``+``.  The result
+    has the ``Derivation`` column only where the frame carries
+    ``Sale_response`` and ``value_col`` is ``Value_sold``; otherwise the frame
+    is summed as before.
     """
     df = _country_index_for_transform(crop_production, 'crop_production')
     if value_col not in df.columns:
@@ -10911,26 +10923,41 @@ def gross_crop_revenue(crop_production, *, by=None, value_col='Value_sold'):
     total = (out.groupby(group_by, dropna=False)['Gross_crop_revenue']
                 .sum(min_count=1)
                 .dropna())
-    # GH #2847, ruling D3: a zero beside a sale of unknown size is not a zero.
-    from . import crop_sale_response as _sale_response
-    from .crop_sale_response import COLUMN as _SALE_RESPONSE, unknown_sale
-    counts = None
-    if value_col == 'Value_sold' and _SALE_RESPONSE in df.columns and len(total):
-        unknown = pd.Series(unknown_sale(df, value_col=value_col), index=df.index)
-        holds = unknown.groupby(group_by, dropna=False).any().reindex(total.index).fillna(False)
+    # GH #2847: a zero beside a sale of unknown size is missing; a positive sum
+    # beside one is a lower bound and says so on its row.
+    from .crop_sale_response import (COLUMN as _SALE_RESPONSE, LOWER_BOUND_KEY,
+                                     UNKNOWN_RULES, unknown_sale_rules)
+    counts = lower = None
+    if value_col == 'Value_sold' and _SALE_RESPONSE in df.columns:
+        rule = pd.Series(unknown_sale_rules(df, value_col=value_col), index=df.index, dtype=object)
+        order = {r: k for k, r in enumerate(UNKNOWN_RULES)}
+        rules = (rule.dropna().groupby(group_by, dropna=False)
+                 .agg(lambda r: '+'.join(sorted(set(r), key=order.get))))
+        rules = rules.reindex(total.index)
+        holds = rules.notna()
         zero = holds & total.eq(0)
+        lower = (holds & total.gt(0))[~zero.to_numpy()]
         wave = [n for n in group_by if n in ('country', 't')]
         _k = lambda k: '/'.join(map(str, k)) if isinstance(k, tuple) else str(k)  # noqa: E731
-        if wave:
+        if wave and len(total):
+            def _by_rule(mask):
+                out = {}
+                for key, c in rules[mask.to_numpy()].groupby(wave + [rules[mask.to_numpy()]]).size().items():
+                    out.setdefault(_k(key[:-1] if len(key) > 2 else key[0]), {})[key[-1]] = int(c)
+                return out
+            positive = holds & total.gt(0)
             counts = {
                 'zero_omitted': {_k(k): int(c) for k, c in zero.groupby(wave).sum().items() if c},
                 'positive_lower_bound': {_k(k): int(c) for k, c in
-                                         (holds & total.gt(0)).groupby(wave).sum().items() if c},
+                                         positive.groupby(wave).sum().items() if c},
+                'rules': {'zero_omitted': _by_rule(zero), 'positive_lower_bound': _by_rule(positive)},
             }
-        # Pending a ruling (review F2): the positive totals are kept unless the switch is on.
-        omit = zero | holds if _sale_response.OMIT_POSITIVE_BESIDE_UNKNOWN else zero
-        total = total[~omit.to_numpy()]
-    result = total.to_frame('Gross_crop_revenue').sort_index()
+        total = total[~zero.to_numpy()]
+    result = total.to_frame('Gross_crop_revenue')
+    if lower is not None:
+        result['Derivation'] = pd.array(np.where(lower.to_numpy(dtype=bool), LOWER_BOUND_KEY, None),
+                                        dtype='string')
+    result = result.sort_index()
     if counts is not None:
         result.attrs['gross_crop_revenue_unknown'] = counts
     return result
