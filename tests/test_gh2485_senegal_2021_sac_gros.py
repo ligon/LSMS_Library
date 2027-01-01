@@ -7,7 +7,7 @@ Two tiers:
      detection, counterfactual seed_kg/nitrogen_kg computation without input
      mutation, and the production dependency on the two frame classifiers.
   2. ``@pytest.mark.requires_s3`` held-data verification tests: pin the 5,452
-     positive ``s16bq03b == 2`` count (5,487 total raw / 860 still served as sacks), the
+     positive ``s16bq03b == 2`` count (5,487 total raw / 731 still served as ``Sac Gros``), the
      2,065 / 2,434 exact purchase match, the 1,196 mineral-fertilizer
      breakdown, the 15 uncorrected sack-priced kg purchases on ``Sac Gros``
      (16 at ``ratio >= 20``, 15 strictly ``> 20``), the 9-release cross-EHCVM
@@ -292,7 +292,12 @@ def test_reclassification_keeps_prior_keys_and_cash_and_respects_row_order(decis
     kg = new.Derivation.str.contains(adapter._USE_KEY, na=False)
     assert new.index[kg].tolist() == [12, 15, 17, 20, 22, 25]
     assert new.loc[kg, 'u'].eq('Kg').all()
-    assert new.loc[~kg, 'u'].tolist() == new.loc[~kg, 'u_native'].tolist()
+    # The mineral likely sacks (NPK 13 and 14, urea 18) are stated at 50 kg by
+    # the second ruling of 2026-12-31 (tests/test_gh2485_senegal_fertiliser_sack_50kg.py).
+    stated = new.Derivation.str.contains(adapter.SACK_50KG_KEY, na=False)
+    assert new.index[stated].tolist() == [13, 14, 18] and not (stated & kg).any()
+    assert new.loc[stated, 'u'].eq(adapter.SACK_50KG_UNIT).all()
+    assert new.loc[~kg & ~stated, 'u'].tolist() == new.loc[~kg & ~stated, 'u_native'].tolist()
     assert new.loc[12, 'Derivation'].split('+') == [before.Derivation.iloc[12], adapter._USE_KEY]
     assert set(new.loc[15, 'Derivation'].split('+')) == {adapter._USE_KEY, adapter._PRICE_KEY}
     prior = aud.apply_classification_scenario(
@@ -393,8 +398,9 @@ class TestHeldDataGH2485:
         assert c['raw_sac_gros_all'] == 5487
         assert c['raw_sac_gros_positive'] == 5452
         assert c['raw_sac_gros_missing_qty'] == 35
-        assert c['served_sac_gros_all'] == 860
-        assert c['served_sac_gros_positive'] == 825
+        # 860 and 825 until the 129 mineral likely sacks became 'Sac (50 kg)'.
+        assert c['served_sac_gros_all'] == 731
+        assert c['served_sac_gros_positive'] == 696
         assert c['mineral_sac_gros_positive'] == 1196
 
         cls = held_audit['classified']
@@ -480,9 +486,16 @@ class TestHeldDataGH2485:
         for scen in ('current', 'likely_kg_amb_unchanged', 'likely_kg_amb_na'):
             assert imp.loc[(scen, 'seed_kg'), 'n_hh_positive'] == 2212
             assert imp.loc[(scen, 'seed_kg'), 'total_kg'] == pytest.approx(300673.39, abs=0.02)
+        for scen in ('likely_kg_amb_unchanged', 'likely_kg_amb_na'):
             assert imp.loc[(scen, 'nitrogen_kg'), 'n_hh'] == 767
             assert imp.loc[(scen, 'nitrogen_kg'), 'n_hh_positive'] == 759
             assert imp.loc[(scen, 'nitrogen_kg'), 'total_kg'] == pytest.approx(55094.84, abs=0.02)
+        # Served now: the 129 mineral likely sacks at a stated 50 kg (second
+        # ruling of 2026-12-31).  The other scenarios start from the use card.
+        assert imp.loc[('current', 'nitrogen_kg'), 'n_hh'] == 853
+        assert imp.loc[('current', 'nitrogen_kg'), 'n_hh_positive'] == 844
+        assert imp.loc[('current', 'nitrogen_kg'), 'total_kg'] == pytest.approx(63464.84, abs=0.02)
+        assert imp.loc[('current', 'nitrogen_kg'), 'omitted_no_unit_factor'] == 452
 
         assert imp.loc[('likely_kg_amb_unchanged', 'seed_kg'), 'omitted_no_unit_factor'] == 790
         assert imp.loc[('likely_kg_amb_na', 'seed_kg'), 'omitted_no_unit_factor'] == 299
@@ -505,7 +518,9 @@ class TestHeldDataGH2485:
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             pi21 = ll.Country('Senegal').plot_inputs(waves=['2021-22'])
-        assert int(pd.Series(pi21.index.get_level_values('u'), dtype='string').eq('Sac Gros').sum()) == 860
+        units = pd.Series(pi21.index.get_level_values('u'), dtype='string')
+        assert int(units.eq('Sac Gros').sum()) == 731
+        assert int(units.eq(adapter.SACK_50KG_UNIT).sum()) == 129
         assert int(pi21.u_native.eq('Sac Gros').sum()) == 5487
 
     @_private
@@ -536,7 +551,10 @@ class TestHeldDataGH2485:
         purchases = held_audit['sack_priced_mineral']
         units = frame.index.get_level_values('u')
         assert set(units[native.isin(pd.MultiIndex.from_frame(
-            uses.loc[uses.classification.ne('likely_kilograms'), keys]))]) == {'Sac Gros'}
+            uses.loc[uses.classification.ne('likely_kilograms'), keys]))]) == {
+                'Sac Gros', adapter.SACK_50KG_UNIT}
+        assert set(units[native.isin(pd.MultiIndex.from_frame(
+            uses.loc[uses.classification.eq('open_ambiguous'), keys]))]) == {'Sac Gros'}
         for key, group in (
             (adapter._USE_KEY, uses.loc[uses.classification.eq('likely_kilograms')]),
             (adapter._PRICE_KEY, purchases.loc[~purchases.in_gh2214_reviewed]),

@@ -635,11 +635,14 @@ def test_senegal_held_data_7_reduction_sizing(held_sizing):
     npp = fr['numerator_nitrogen_partial_plots']
     # 2021-22 moved with GH #2485 (4,625 'Sac Gros' uses read as Kg): before it
     # the country was (984, 529, 2950) and 2021-22 was 52 partial, 1,842 none.
-    assert (npp['plots_served'], npp['plots_partial'], npp['plots_none']) == (1699, 871, 2236)
-    assert npp['by_wave']['2018-19']['plots_partial'] == 477
-    assert npp['by_wave']['2018-19']['plots_none'] == 1108
-    assert npp['by_wave']['2021-22']['plots_partial'] == 394
-    assert npp['by_wave']['2021-22']['plots_none'] == 1128
+    # Then the second #2485 ruling of 2026-12-31 stated 50 kg for 761 sacks of
+    # mineral fertiliser: before it (1699, 871, 2236), 2018-19 477 partial and
+    # 1,108 none, 2021-22 394 and 1,128.
+    assert (npp['plots_served'], npp['plots_partial'], npp['plots_none']) == (2171, 1085, 1766)
+    assert npp['by_wave']['2018-19']['plots_partial'] == 646
+    assert npp['by_wave']['2018-19']['plots_none'] == 724
+    assert npp['by_wave']['2021-22']['plots_partial'] == 439
+    assert npp['by_wave']['2021-22']['plots_none'] == 1042
 
     # 4. total_labor_days (2018-19)
     tld = sen['total_labor_days']['record']

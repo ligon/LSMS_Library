@@ -604,7 +604,8 @@ class TestHeldDataGH1482:
             ('CotedIvoire', '2021-22'): (266, 133, 17.89, 87),
             ('Benin', '2018-19'): (112, 52, 9.37, 44),
             ('Benin', '2021-22'): (157, 109, 19.70, 108),
-            ('Senegal', '2018-19'): (58, 13, 5.18, 10),
+            # 5.18 until GH #2485 stated 50 kg for 632 sacks (nitrogen 82,746 -> 122,740 kg).
+            ('Senegal', '2018-19'): (58, 13, 3.49, 10),
             ('Senegal', '2021-22'): (0, 0, 0.00, 8),
             ('Togo', '2018'): (15, 3, 0.09, 14),
             ('Togo', '2021-22'): (21, 0, 0.00, 1),
@@ -656,13 +657,16 @@ class TestHeldDataGH1482:
         assert imp.loc[('Benin', '2021-22', 'household', 'ml6_price_gated'), 'nitrogen_kg_total'] == pytest.approx(344013.68, abs=0.05)
 
         # Senegal 2018-19 & 2021-22
-        assert imp.loc[('Senegal', '2018-19', 'household', 'current'), 'nitrogen_kg_total'] == pytest.approx(82746.39, abs=0.05)
-        assert imp.loc[('Senegal', '2018-19', 'household', 'ml6_price_gated'), 'nitrogen_kg_total'] == pytest.approx(82746.39, abs=0.05)
+        # 82,746.39 until GH #2485 (second ruling, 2026-12-31) stated 50 kg for
+        # the 632 `Sac` lines of mineral fertiliser: + 39,994.10 kg.
+        assert imp.loc[('Senegal', '2018-19', 'household', 'current'), 'nitrogen_kg_total'] == pytest.approx(122740.49, abs=0.05)
+        assert imp.loc[('Senegal', '2018-19', 'household', 'ml6_price_gated'), 'nitrogen_kg_total'] == pytest.approx(122740.49, abs=0.05)
         # GH #2485 (2026-12-31) reads 4,625 'Sac Gros' uses as Kg.  Before it only
         # the 47 DAP lines on use-unit code 1 and two #2214 kilogram corrections
         # converted: 1,033.21 kg, still pinned as ``before_2485_units`` in
         # tests/test_gh2485_senegal_2021_sac_gros.py.
-        assert imp.loc[('Senegal', '2021-22', 'household', 'current'), 'nitrogen_kg_total'] == pytest.approx(55094.84, abs=0.05)
+        # Then 55,094.84; the 129 mineral likely sacks at a stated 50 kg add 8,370.
+        assert imp.loc[('Senegal', '2021-22', 'household', 'current'), 'nitrogen_kg_total'] == pytest.approx(63464.84, abs=0.05)
 
         # Togo 2018 & 2021-22
         tgo18 = s16b.loc[('Togo', '2018')]
