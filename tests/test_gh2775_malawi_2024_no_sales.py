@@ -228,7 +228,7 @@ def test_every_released_no_and_every_blank(harvest, sale):
     # own key and is pinned in tests/test_gh2847_malawi_sibling_code_no.py (2 tree rows).
     sibling = out.Derivation.astype('string').str.contains(
         'Malawi::crop_production::no-sale-sibling-code', regex=False).fillna(False).astype(bool)
-    assert int(sibling.sum()) == {'G': 0, 'P': 2}[harvest.upper()]
+    assert int(sibling.sum()) == {'G': 0, 'P': 0}[harvest.upper()]
     zero = out[out.Sale_gate.eq('no') & ~sibling]
     assert len(zero) == SERVED[harvest.upper()]
     ids = Country('Malawi').updated_ids.get(WAVE, {})

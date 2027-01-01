@@ -58,7 +58,9 @@ def _harvest(frame):
 
 
 def _sales(frame):
-    """Return ``(no, farm)``: explicit No answers to match, and Farm-level sales."""
+    """Return ``(no, farm, lines)``: explicit No answers to match, Farm-level sales,
+    and every I line for the gate rules (a Yes or a blank gate with no amount is
+    marked on the harvest rows; a sibling Yes must be visible: GH #2847)."""
     frame = _crop_2024_reported_sales(
         frame, 'ag_i02a', 'ag_i03', 'ag_i01',
         'Malawi 2024-25 crop_production has a positive I record without Sale Yes')
@@ -70,7 +72,9 @@ def _sales(frame):
     )
     if len(sale) != len(frame):
         raise ValueError('Malawi 2024-25 crop_production lost an I record')
-    # One line per household and crop, so every gate here is Yes or No.
+    # One line per household and crop.  The gate is Yes, No or blank (25 lines hold no
+    # gate and no amount, 2 a Yes and no amount).
+    every = sale
     is_no = sale['Sale_gate'].eq('no').to_numpy(dtype=bool)
     no, sale = sale[is_no], sale[~is_no]
     # Use the established Farm-level shape and native quantity/value masks.
@@ -82,7 +86,7 @@ def _sales(frame):
     farm = _label_modern_crops(farm)
     none = pd.Series(pd.NA, index=farm.index, dtype='string')
     return no, attach_sold_kg(
-        farm.assign(t=WAVE, Derivation=none, Value_harvested_check=none), [sale])
+        farm.assign(t=WAVE, Derivation=none, Value_harvested_check=none), [sale]), every
 
 
 def build_crop_production():
@@ -99,14 +103,15 @@ def build_crop_production():
         _harvest(_crop_2024_select(xs_g, 'case_id', xs_ids, prefix=CS_24)),
         _harvest(_crop_2024_select(pn_g, 'y5_hhid', pn_ids, omit=refresh)),
     ]
-    no_sales, sales = zip(
+    no_sales, sales, gate_lines = zip(
         _sales(_crop_2024_select(xs_i, 'case_id', xs_ids, prefix=CS_24)),
         _sales(_crop_2024_select(pn_i, 'y5_hhid', pn_ids, omit=refresh)),
     )
     # Only the No answers reach the harvest rows. They hold no positive amount,
     # so no sale is allocated to a plot (#1724, GH #2775).
     plot_rows = assemble_crop_production(WAVE, harvest, list(no_sales),
-                                         attach_other_unit_sales=False).reset_index()
+                                         attach_other_unit_sales=False,
+                                         gate_pieces=list(gate_lines)).reset_index()
     # Nothing about a rainy Farm-level record is a sale-ladder decision.
     # Country's historical diagnostics are left unchanged.
     plot_rows.attrs = {}

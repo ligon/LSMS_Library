@@ -123,6 +123,8 @@ def test_the_inputs_are_the_sale_rows_behind_each_lower_bound(case):
     assert inputs.loc[receipts.isna(), R.UNKNOWN_SALE_COLUMN].notna().all()
     assert inputs.loc[receipts.notna(), R.UNKNOWN_SALE_COLUMN].isna().all()
     assert inputs[R.UNKNOWN_SALE_COLUMN].notna().groupby(level=['t', 'i']).any().all()
+    # Only a rule that makes a lower bound is named (never a harvest with no sale record).
+    assert set(inputs[R.UNKNOWN_SALE_COLUMN].dropna()) <= set(R.LOWER_BOUND_RULES)
 
 
 def test_mali_cotton_sold_with_no_receipt_is_counted_once():

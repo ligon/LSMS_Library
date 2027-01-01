@@ -3174,7 +3174,7 @@ def _sold_answers(frame):
             | pd.to_numeric(frame['Value_sold'], errors='coerce').astype('float64').gt(0))
 
 
-def _serve_no_sales(harv, sale_pieces):
+def _serve_no_sales(harv, sale_pieces, t=None):
     """Show an unambiguous No on every harvest row of its household, crop and season.
 
     Ruling of 2026-12-31 (GH #2775). A household that sold none of a crop sold
@@ -3221,7 +3221,7 @@ def _serve_no_sales(harv, sale_pieces):
     # Transient column, consumed by ``with_sale_response``.
     other = np.isin(response, ('gate-yes-blank', 'blank')) & open_rows
     harv['_sale_key_response'] = pd.array(np.where(other, response, None), dtype='string')
-    return derive_no_sale_sibling_code(harv, lines, gate, amounts)
+    return derive_no_sale_sibling_code(harv, lines, gate, amounts, t)
 
 
 #: A "No" recorded under another code of the row's crop (ruling @ligon 2027-01-01, GH #2847).
@@ -3234,11 +3234,35 @@ NO_SALE_SIBLING_CODE = 'Malawi::crop_production::no-sale-sibling-code'
 #: cannot name is open until the questionnaire is read (Malawi/_/CONTENTS.org).
 _CATCH_ALL_SALE_CODES = (_CROP_OTHER_SPECIFY, 1018)
 
+_VARIETIES = {'Maize': (1, 2, 3, 4), 'Groundnut': (11, 12, 13, 14, 15, 16),
+              'Rice': (17, 18, 19, 20, 21, 22, 23, 24, 25, 26)}
+#: Sibling codes, DECLARED per wave: the codes of Modules G / I that ask about
+#: varieties of ONE crop separately.  Only a code listed here gives or takes a sibling
+#: No; a crop label that merely covers several codes does not (reading of the ruling of
+#: 2027-01-01, GH #2847 review Delta 3 H2).  Evidence: Module I's own value labels,
+#: read in each wave's file(s): 1 MAIZE LOCAL, 2 MAIZE COMPOSITE/OPV, 3 MAIZE HYBRID,
+#: 4 MAIZE HYBRID RECYCLED; 11 GROUNDNUT CHALIMBANA, 12 CG7, 13 MANI-PINTAR, 14 MAWANGA,
+#: 15 JL24, 16 OTHER GROUNDNUT (SPECIFY); 17 RICE LOCAL, 18 FAYA, 19 PUSA, 20 TCG10,
+#: 21 IET4094 (SENGA), 22 WAMBONE, 23 KILOMBERO, 24 ITA, 25 MTUPATUPA, 26 OTHER RICE
+#: (SPECIFY).  The same in all five waves (2010-11 spells RISE; 2016-17 "MAIZE: LOCAL";
+#: code 24 carries no I line in 2013-14 and 2016-17).
+_SIBLING_SALE_CODES = {wave: _VARIETIES for wave in
+                       ('2010-11', '2013-14', '2016-17', '2019-20', '2024-25')}
+#: Crop labels covering several codes that are NOT declared siblings, with the reason.
+#: A new many-code label must be put in one of the two (tests/test_gh2847_malawi_sibling_code_no.py).
+_NOT_SIBLING_SALE_LABELS = {
+    'Citrus': 'tree codes 5 ORANGE, 10 LEMON, 11 NAARTJE/TANGERINE are different fruits, not varieties',
+    'Tobacco': 'codes 5 to 10 are tobacco types; not ruled on, and no such No exists in the five waves',
+    'Other': 'the catch-all codes (I 48, Q OTHER): see _CATCH_ALL_SALE_CODES',
+}
 
-def derive_no_sale_sibling_code(harv, lines, gate, amounts):
+
+def derive_no_sale_sibling_code(harv, lines, gate, amounts, t=None):
     """Show a "No" recorded under a SIBLING CODE of the same crop on the crop's harvest rows.
 
-    One served crop label covers several codes (maize 1 to 4, groundnut 11 to 16), and
+    Varieties of one crop are asked under separate codes (maize 1 to 4, groundnut 11 to
+    16, rice 17 to 26: ``_SIBLING_SALE_CODES[t]``, declared per wave; a wave not declared
+    has no siblings, and neither has a label that merely covers several codes), and
     Modules G / P and I / Q are keyed independently, so a household can harvest maize
     under code 2 and answer "No" for maize under code 1, a code it has no harvest row
     for.  :func:`_serve_no_sales` matches on the code and leaves that row with no sale
@@ -3266,8 +3290,10 @@ def derive_no_sale_sibling_code(harv, lines, gate, amounts):
     harv = harv.copy()
     harv['_no_sale_sibling'] = False
     code = pd.to_numeric(lines['_crop_code'], errors='coerce').astype('Int64')
-    table = _malawi_code_map('harmonize_crop')
-    label = code.map(table).astype('string')
+    # Declared sibling groups only; perennial codes sit at +1000, so these are rainy codes.
+    table = {c: name for name, codes in _SIBLING_SALE_CODES.get(t, {}).items() for c in codes}
+    label = code.map(table).astype('string') if table else pd.Series(pd.NA, index=code.index, dtype='string')
+    label = label.mask(lines['perennial'].astype('boolean').fillna(True).to_numpy())
     rows = pd.DataFrame({'i': harv['i'].astype('string').to_numpy(),
                          '_crop_code': pd.to_numeric(harv['_crop_code'], errors='coerce').astype('Int64').to_numpy(),
                          'perennial': harv['perennial'].astype('boolean').to_numpy(),
@@ -3290,7 +3316,8 @@ def derive_no_sale_sibling_code(harv, lines, gate, amounts):
     own_label = rows['label'].eq(rows['_crop_code'].map(table).astype('string')).fillna(False).to_numpy()
     at = (open_rows & ~row_key.isin(line_key) & own_label
           & ~rows['_crop_code'].isin(_CATCH_ALL_SALE_CODES).fillna(True).to_numpy()
-          & pd.MultiIndex.from_frame(rows[['i', 'label', 'perennial']].astype('string')).isin(no))
+          & pd.MultiIndex.from_frame(rows.assign(label=rows['_crop_code'].map(table))[
+              ['i', 'label', 'perennial']].astype('string')).isin(no))
     harv.loc[at, ['Quantity_sold', 'Value_sold']] = 0.
     harv.loc[at, 'Sale_gate'], harv.loc[at, 'Sale_coverage'] = 'no', 'blank'
     harv['_no_sale_sibling'] = at
@@ -3568,7 +3595,7 @@ def harvest_value_check(rows):
 
 
 def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_unit_sales=True,
-                             preserve_attached_sale_masks=False):
+                             preserve_attached_sale_masks=False, gate_pieces=None):
     """Combine reshaped harvest (_harvest_block) and sale (_sale_block)
     pieces into the canonical crop_production DataFrame for wave ``t``.
 
@@ -3717,7 +3744,10 @@ def assemble_crop_production(t, harvest_pieces, sale_pieces, *, attach_other_uni
         harv.loc[retain, ['Quantity_sold', 'Value_sold', 'Unit_sold',
                           'Condition_sold', 'Sale_gate', 'Sale_coverage', '_branch']] = pd.NA
     if sale_pieces:
-        harv = _serve_no_sales(harv, sale_pieces)
+        # ``gate_pieces``: every line of the sale module, where the ladder is handed
+        # fewer (2024-25 gives it the No lines only).  The gate rules must see a Yes,
+        # a blank and an amount too (GH #2847 Delta 3 H1).
+        harv = _serve_no_sales(harv, gate_pieces if gate_pieces is not None else sale_pieces, t)
 
     # GH #637 defect A: keep each native crop coordinate instead of final
     # sum/first across codes sharing a preferred label. Same-code/unit/state

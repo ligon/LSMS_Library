@@ -43,11 +43,49 @@ def _took(rows):
                         'production_obs'])
 
 
-def test_the_table_gives_the_sibling_codes(malawi):
+def test_the_sibling_codes_are_declared_and_a_new_label_collapse_is_not_one(malawi):
+    """Siblings are varieties of ONE crop asked under separate codes, declared per wave
+    with their evidence. A crop label that covers several codes is not a sibling group
+    unless declared: every such label of the crop table is in exactly one of the two
+    lists, so a new collapse fails here instead of silently answering a crop."""
     table = malawi._malawi_code_map('harmonize_crop')
-    assert {table[c] for c in (1, 2, 3, 4)} == {MAIZE}
-    assert {table[c] for c in range(11, 17)} == {GROUNDNUT}
     assert table[48] == table[1018] == 'Other' and malawi._CATCH_ALL_SALE_CODES == (48, 1018)
+    declared = malawi._SIBLING_SALE_CODES
+    assert sorted(declared) == ['2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
+    for groups in declared.values():
+        assert groups == {'Maize': (1, 2, 3, 4), 'Groundnut': tuple(range(11, 17)),
+                          'Rice': tuple(range(17, 27))}
+        for name, codes in groups.items():      # the table agrees, code for code
+            assert {table[c] for c in codes} == {name}
+            assert sorted(c for c, v in table.items() if v == name) == list(codes)
+    codes_of = {}
+    for code, name in table.items():
+        codes_of.setdefault(name, set()).add(code)
+    many = {name for name, codes in codes_of.items() if isinstance(name, str) and len(codes) > 1}
+    siblings = set(declared['2010-11'])
+    assert not siblings & set(malawi._NOT_SIBLING_SALE_LABELS)
+    assert many == siblings | set(malawi._NOT_SIBLING_SALE_LABELS)
+
+
+def test_a_wave_or_label_not_declared_has_no_siblings(malawi, monkeypatch):
+    harvest, lines = [('h', 'R1', MAIZE, 2)], [('h', 1, 2, N, N, N)]
+    assert _took(_build(malawi, harvest, lines)) == {'reported:G:2'}
+    monkeypatch.setattr(malawi, '_SIBLING_SALE_CODES', {'2010-11': {GROUNDNUT: tuple(range(11, 17))}})
+    assert _took(_build(malawi, harvest, lines)) == set()
+    monkeypatch.setattr(malawi, '_SIBLING_SALE_CODES', {'2013-14': {MAIZE: (1, 2, 3, 4)}})
+    assert _took(_build(malawi, harvest, lines)) == set()
+
+
+def test_a_no_under_a_different_fruit_of_one_label_is_not_a_sibling(malawi):
+    """Citrus covers orange (tree code 5), lemon (10) and tangerine (11): different
+    fruits. A No for oranges does not answer the tangerines (2024-25, 2 households)."""
+    rows = _build(malawi, [('h', 'R1', MAIZE, 2)], [], trees=[('h', 'T1', 'Citrus', 1011)],
+                  tree_lines=[('h', 5, 2, N, N, N)])
+    assert _took(rows) == set()
+    assert rows.loc[rows.crop.eq('Citrus'), ['Quantity_sold', 'Value_sold', 'Sale_response']].isna().all(axis=None)
+    # Tobacco types (5 to 10) are not declared either.
+    rows = _build(malawi, [('h', 'R1', 'Tobacco', 5)], [('h', 6, 2, N, N, N)])
+    assert _took(rows) == set()
 
 
 def test_a_no_under_a_sibling_code_answers_the_crop(malawi):
@@ -83,8 +121,10 @@ def test_a_no_under_a_sibling_code_answers_the_crop(malawi):
     ([('h', 'R1', 'Crop', 2)], [('h', 1, 2, N, N, N)]),
     # the catch-all code neither takes nor gives an answer
     ([('h', 'R1', 'Other', 48)], [('h', 1018, 2, N, N, N)]),
+    # the sibling line says No and records an amount
+    ([('h', 'R1', MAIZE, 2)], [('h', 1, 2, 1, 3, 40)]),
 ], ids=['owned-code', 'yes-blank-sibling', 'blank-sibling', 'amount-sibling', 'other-crop',
-        'other-household', 'relabelled-row', 'catch-all'])
+        'other-household', 'relabelled-row', 'catch-all', 'no-with-amount-sibling'])
 def test_the_no_is_not_taken(malawi, harvest, lines):
     rows = _build(malawi, harvest, lines)
     assert _took(rows) == set()
@@ -100,13 +140,57 @@ def test_a_row_whose_own_code_has_a_line_keeps_that_answer(malawi):
     assert rows.Sale_response.tolist() == ['blank'] and rows.Value_sold.isna().all()
 
 
+def test_a_crop_sold_under_its_own_code_takes_no_sibling_no(malawi):
+    """Maize 2's own line is a sale with a receipt and no quantity: it sits on a
+    Farm-level row and the harvest row stays open. The No under maize 1 is not its answer."""
+    rows = _build(malawi, [('h', 'R1', MAIZE, 2)], [('h', 1, 2, N, N, N), ('h', 2, 1, N, N, 40)])
+    assert _took(rows) == set()
+    plot = rows[rows.plot_id.ne('Farm-level')]
+    assert plot[['Quantity_sold', 'Value_sold', 'Sale_gate', 'Sale_response']].isna().all(axis=None)
+    assert rows.loc[rows.plot_id.eq('Farm-level'), 'Value_sold'].tolist() == [40]
+
+
+def _gated(mw, harvest, lines):
+    """As 2024-25 builds its rainy rows: the ladder gets the No lines, the gate rules every line."""
+    blocks = [_harvest([(i, plot, label, code, KG, 'shelled', 10.) for i, plot, label, code in harvest])]
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        return mw.assemble_crop_production(
+            '2024-25', blocks, [_block(mw, [line for line in lines if line[2] == 2])],
+            attach_other_unit_sales=False, gate_pieces=[_block(mw, list(lines))]).reset_index()
+
+
+@pytest.mark.parametrize('line, response', [
+    (('h', 2, N, N, N, N), 'blank'), (('h', 2, 1, N, N, N), 'gate-yes-blank'),
+    (('h', 2, 2, N, N, N), 'gate-no'), (('h', 2, 1, 1, 3, 40), N)])
+def test_the_gate_lines_mark_a_blank_and_a_yes_where_the_ladder_sees_only_the_no(malawi, line, response):
+    """GH #2847 Delta 3 H1 (2024-25: 25 I lines with no gate, 2 with a Yes and no amount)."""
+    rows = _gated(malawi, [('h', 'R1', MAIZE, 2), ('h', 'R1', GROUNDNUT, 12)], [line, ('h', 12, 2, N, N, N)])
+    got = rows.loc[rows.crop.eq(MAIZE), 'Sale_response']
+    assert got.tolist() == [response] if response else got.isna().all()
+    assert rows.loc[rows.crop.eq(GROUNDNUT), 'Sale_response'].tolist() == ['gate-no']
+    assert _took(rows) == set()
+    if response != 'gate-no':
+        assert rows.loc[rows.crop.eq(MAIZE), ['Quantity_sold', 'Value_sold']].isna().all(axis=None)
+
+
+@pytest.mark.parametrize('other, takes', [
+    (('h', 4, 2, N, N, N), True), (('h', 4, 1, N, N, N), False), (('h', 4, N, N, N, N), False),
+    (('h', 4, 1, 1, 3, 40), False), (('h', 2, 1, 1, 3, 40), False)],
+    ids=['no', 'yes-blank', 'blank', 'amount', 'own-code-sold'])
+def test_a_sibling_yes_is_visible_where_the_ladder_sees_only_the_no(malawi, other, takes):
+    rows = _gated(malawi, [('h', 'R1', MAIZE, 2)], [('h', 1, 2, N, N, N), other])
+    assert _took(rows) == ({'reported:G:2'} if takes else set())
+
+
 def test_trees_are_answered_by_the_tree_module_only(malawi):
-    """Citrus covers three tree codes; a rainy-season No never answers a tree, and the
-    tree module's OTHER line never answers a tree it does not name (fuel wood, 2000)."""
+    """No tree code is a declared sibling: a No for lemons does not answer the oranges,
+    and the tree module's OTHER line never answers a tree it does not name (fuel wood, 2000)."""
     trees = [('h', 'T1', 'Citrus', 1005), ('h', 'T1', 'Fuel Wood Trees', 2000)]
     rows = _build(malawi, [('h', 'R1', MAIZE, 2)], [('h', 1, 2, N, N, N)], trees=trees,
                   tree_lines=[('h', 10, 2, N, N, N), ('h', 18, 2, N, N, N)])
-    assert _took(rows) == {'reported:G:2', 'reported:P:5'}
+    assert _took(rows) == {'reported:G:2'}
+    assert rows.loc[rows.crop.eq('Citrus'), ['Quantity_sold', 'Value_sold', 'Sale_response']].isna().all(axis=None)
     wood = rows[rows.crop.eq('Fuel Wood Trees')]
     assert wood[['Quantity_sold', 'Value_sold', 'Sale_response']].isna().all(axis=None)
     # So the household, at 0 on maize and citrus, is still not listed.
@@ -151,8 +235,8 @@ def test_served_rows_by_wave(served):
     assert {t: (len(w), w.i.nunique()) for t, w in took.groupby('t')} == ROWS
     assert took.Sale_response.eq('gate-no').all()
     assert took.Quantity_sold.eq(0).all() and took.Value_sold.eq(0).all()
-    assert took.crop.value_counts().to_dict() == {'Maize': 426, 'Groundnut': 64, 'Rice': 15, 'Citrus': 2}
-    assert rows.attrs['derivations']['Malawi'][KEY]['rows'] == 507
+    assert took.crop.value_counts().to_dict() == {'Maize': 426, 'Groundnut': 64, 'Rice': 15}
+    assert rows.attrs['derivations']['Malawi'][KEY]['rows'] == 505
 
 
 @pytest.mark.requires_s3

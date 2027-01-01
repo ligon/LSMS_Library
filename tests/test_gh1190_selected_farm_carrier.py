@@ -676,7 +676,7 @@ if wave == '2024-25':
             'inputs_sold_kg_factor_of_unit_text'}
     # GH #2847 (ruling of 2027-01-01): a "No" under a sibling code of the crop.  Called
     # only by _serve_no_sales and the registry (both exempt above by signature).
-    added|={'NO_SALE_SIBLING_CODE','_CATCH_ALL_SALE_CODES','derive_no_sale_sibling_code',
+    added|={'NO_SALE_SIBLING_CODE','_CATCH_ALL_SALE_CODES','_VARIETIES','_SIBLING_SALE_CODES','_NOT_SIBLING_SALE_LABELS','derive_no_sale_sibling_code',
             '_raw_sale_lines','inputs_no_sale_sibling_code'}
     # Undo only the two keywords and the two kg calculations in the sale block.
     # Its sale keys, recorded-amount flags and groupby must still match exactly.

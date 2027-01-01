@@ -1881,11 +1881,13 @@ Malawi::plot_inputs::written-unit:
 Malawi::crop_production::no-sale-sibling-code:
   columns: [Quantity_sold, Value_sold, Sale_response]
   rule: >-
-    Module I / Q asks "did you sell any?" per household and crop CODE, and one served crop label
-    covers several codes (maize 1 to 4, tobacco 5 to 10, groundnut 11 to 16, rice 17 to 26, citrus).
+    Module I asks "did you sell any?" per household and crop CODE, and varieties of one crop are
+    asked under separate codes: maize 1 to 4, groundnut 11 to 16, rice 17 to 26 (declared per wave
+    in malawi._SIBLING_SALE_CODES, from Module I's value labels).  Only those are sibling codes: a
+    label that merely covers several codes (Citrus: orange, lemon, tangerine; Tobacco) is not.
     A harvest row on which the sale ladder put no report, whose own code has no I / Q line at all,
     takes a No (Quantity_sold 0, Value_sold 0, Sale_response gate-no) where the household holds
-    lines of the row's sale module under OTHER codes of the same crop label that it has no harvest
+    lines of the row's sale module under OTHER declared codes of the same crop that it has no harvest
     row for, and every one of those lines says No and records no amount.  A No under a code the
     household also harvested answers that code's rows only.  The catch-all codes (I 48, Q OTHER
     18) neither give nor take such an answer, and a row whose label came from a crop text has no
@@ -1913,6 +1915,7 @@ Malawi::crop_production::no-sale-sibling-code:
       evidence: >-
         GH #2847, maintainer ruling 2027-01-01 (held until the questionnaire is read);
         Malawi/_/CONTENTS.org.
+  waves: ['2010-11', '2013-14', '2016-17', '2019-20', '2024-25']
   validated_against: tests/test_gh2847_malawi_sibling_code_no.py
   contents: 'Malawi/_/CONTENTS.org, GH #2847 entry of 2027-01-01'
   since: '2027-01-01'
