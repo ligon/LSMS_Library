@@ -797,9 +797,10 @@ Use the mark for an expensive test that need not guard every pull request: a sna
 A mark is never silent:
 
 - write it ~pytest.mark.nightly~, literally; an alias (~from pytest import mark~, ~NIGHTLY = pytest.mark.nightly~) is refused by ~tests/test_nightly_only_rule.py~;
-- the number of marked tests in each file is pinned there (~NIGHTLY_TESTS~, 102 in all) and checked against a real collection, so a new mark, or a test added to a marked class, edits the pin; ~MAX_NIGHTLY~ in ~scripts/certify_local.py~ is the same number;
+- the number of marked tests in each file is pinned there (~NIGHTLY_TESTS~, 102 in all) and checked against a real collection, so a new mark, or a test added to a marked class, edits the pin;
+- the whole collection may hold no more marked tests than ~nightly.most~ in ~.github/pr_data_shards.json~ (102): the wrapper fails a GitHub shard of a collection with more, at night and on a pull request, whether the route runs them or not and however the test came by its mark; ~MAX_NIGHTLY~ in ~scripts/certify_local.py~ is the same number, for the local run.  So one more marked test edits three lines a reviewer sees;
 - a deselected test is reported as deselected, never as skipped or passed: pytest's last line counts it, and a line beginning =nightly-only:= says how many;
-- the shard receipt counts them apart (~nightly_deselected~); each GitHub shard prints ~tests marked nightly, deselected and not run on this route: N~, and the certifier prints the number of the local run.  The receipt's ~tests~, ~all_tests~ and ~executed~ count what the route runs, and must still be equal.
+- the shard receipt counts them (~nightly_marked~, and ~nightly_deselected~ for those the route left out); each GitHub shard prints ~tests marked nightly: N, of them deselected and not run on this route: K~, and the certifier prints both numbers of the local run.  The receipt's ~tests~, ~all_tests~ and ~executed~ count what the route runs, and must still be equal.
 
 The certifier's rule that an unchanged test file may not collect fewer tests than on ~development~ compares two collections made the same way (both with the marked tests, or both without under ~--no-nightly~).
 

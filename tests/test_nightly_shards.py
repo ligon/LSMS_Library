@@ -382,6 +382,7 @@ def test_the_two_workflow_lines_really_run_and_the_verdict_adds_the_night_up(sui
     # Each receipt counts what its route left out, and the night's verdict reads it.
     assert {r['nightly_deselected'] for r in records} == {0}
     assert {r['nightly_deselected'] for r in map(json.loads, pull)} == {len(MARKED)}
+    assert {r['nightly_marked'] for r in [*records, *map(json.loads, pull)]} == {len(MARKED)}
     with pytest.raises(ValueError, match=f'Shard 1 left out {len(MARKED)} tests marked nightly'):
         _nightly_gate()('success', 'success', head, pull)
 

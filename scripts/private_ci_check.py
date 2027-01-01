@@ -84,7 +84,7 @@ _MAX_RECEIPT_BYTES = 256 * 1024
 _RECEIPT_GIT_SECONDS = 60
 _SHARD_CONFIG = ".github/pr_data_shards.json"
 _RECEIPT_COUNTS = ("shard", "shards", "tests", "executed", "marked_skips", "all_files", "all_tests",
-                   "nightly_deselected")
+                   "nightly_marked", "nightly_deselected")
 _RUNNER_FILES = ("GITHUB_OUTPUT", "GITHUB_ENV", "GITHUB_PATH", "GITHUB_STATE", "GITHUB_STEP_SUMMARY")
 _MAX_PIN_LINE = 4096
 _MAX_PIN_LOG_BYTES = 256 * 1024 * 1024
@@ -477,8 +477,15 @@ def _shard_receipt(path: Path, root: Path, revision: str | None, counts,
 
 def _undeclared_skips(receipt: dict, root: Path) -> list[str]:
     """Files that skipped more than the tested commit's configuration allows."""
-    rules = _shard_config(root, receipt["merge"]).get("skips", {})
+    config = _shard_config(root, receipt["merge"])
+    rules = config.get("skips", {})
     over = []
+    # Tests marked `nightly` in the whole collection, run on this route or not.
+    # A caller with a receipt that does not count them (an older tree) is not held to it.
+    marked, most = receipt.get("nightly_marked", 0), config.get("nightly", {}).get("most", 0)
+    if marked > most:
+        over.append(f"{marked} tests are marked nightly, {most} allowed. A new mark is recorded under "
+                    f"\"nightly\" in {_SHARD_CONFIG}: {json.dumps({'most': marked, 'why': 'the reason'})}")
     for name, (skipped, total) in receipt["skips"].items():
         rule = rules.get(name, {})
         allowed = total - rule["run"] if "run" in rule else rule.get("most", 0)
@@ -500,7 +507,8 @@ def _publish_receipt(receipt: dict) -> list[str]:
             f"tests={receipt['tests']} executed={receipt['executed']} of the full collection "
             f"files={receipt['all_files']} tests={receipt['all_tests']}",
             f"shard skips by a skip or skipif mark: {receipt['marked_skips']}",
-            f"tests marked nightly, deselected and not run on this route: {receipt['nightly_deselected']}",
+            f"tests marked nightly: {receipt['nightly_marked']}, of them deselected and not run on this "
+            f"route: {receipt['nightly_deselected']}",
             *(f"shard file {name} skipped {skipped} of {total} tests, as declared"
               for name, (skipped, total) in receipt["skips"].items()),
             *(f"shard file skipped at collection, not run: {name}" for name in receipt["collection_skips"]),

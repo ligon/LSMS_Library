@@ -57,11 +57,14 @@ line and a ``nightly-only`` line), never as skipped or passed.  ``pytest
 The deselection happens before the shard plugin (``scripts/pr_data_shards.py``)
 counts the collection, so its receipt's ``tests``, ``all_tests`` and
 ``executed`` are the set this route runs and still have to be equal.  The
-receipt counts the tests left out apart, as ``nightly_deselected``: the number
-is in each shard's public lines and in the certifier's output.  The mark is
-written ``pytest.mark.nightly`` and in no other way, and the number of marked
-tests per file is pinned (tests/test_nightly_only_rule.py), so a new mark is
-one more edited line that a reviewer sees.
+receipt counts the marked tests (``nightly_marked``) and those left out
+(``nightly_deselected``): both are in each shard's public lines and in the
+certifier's output, and a collection with more marked tests than
+``nightly.most`` in ``.github/pr_data_shards.json`` fails its shard on every
+route.  The mark is written ``pytest.mark.nightly`` and in no other way, and
+the number of marked tests per file is pinned
+(tests/test_nightly_only_rule.py), so a new mark is an edited line that a
+reviewer sees.
 
 **Collection is a dry run** (GH #719).  Under ``--collect-only`` / ``--co`` no
 purge of any tier runs, because such an invocation executes no tests and must

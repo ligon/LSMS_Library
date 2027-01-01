@@ -42,6 +42,7 @@
   "tests/test_uganda_invariance.py": ["Uganda/cluster_features", "Uganda/household_geovariables", "Uganda/household_rainfall", "Uganda/household_roster", "Uganda/housing", "Uganda/interview_date", "Uganda/labor", "Uganda/members_present_last7days", "Uganda/people_last7days"],
   "tests/test_uganda_tables.py": ["Uganda/cluster_features", "Uganda/household_roster"]
  },
+ "nightly": {"most": 102, "why": "tests marked nightly in the whole collection; tests/test_nightly_only_rule.py pins them per file"},
  "skips": {
   "tests/test_863_transforms.py": {"most": 2, "why": "not run before the split either, follow-up: reads a warm Malawi livestock and plot_features"},
   "tests/test_867_nitrogen_content.py": {"most": 1, "why": "not run before the split either, follow-up: reads a warm Ethiopia plot_inputs"},

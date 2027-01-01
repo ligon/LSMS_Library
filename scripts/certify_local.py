@@ -43,8 +43,9 @@ What a certificate attests, and what this script checks before it posts:
   job runs them by default (GitHub's pull-request shards do not), so a
   certificate normally covers MORE than GitHub's full route.  With
   ``--no-nightly`` the job leaves them out, as GitHub does; the receipt counts
-  them (``nightly_deselected``), this script prints the number before it posts
-  and refuses more than ``MAX_NIGHTLY``.  The posted description has no field
+  them (``nightly_deselected``), and this script prints the number before it
+  posts.  Either way it refuses a tree that marks more than ``MAX_NIGHTLY``
+  tests.  The posted description has no field
   for it: ``tests=`` is what ran.
 * **The commit and its collection.**  The commit the job ran is one this clone
   holds, its tree is the merge tree (the result line's ``tree=`` is not taken
@@ -172,6 +173,8 @@ WORKFLOW = ROOT / '.github/workflows/pr-data-validation.yml'
 BINDING = ROOT / '.github/scripts/pr_certified_route.py'
 SHARD_CONFIG = '.github/pr_data_shards.json'
 COLLECTION_KEYS = {'commit', 'parent', 'tested', 'parent_tests'}
+#: Absent from the receipt of a tree older than the nightly-only rule; both or neither.
+NIGHTLY_KEYS = {'nightly_marked', 'nightly_deselected'}
 RECEIPT_KEYS = {'shard', 'shards', 'files', 'tests', 'all_files', 'all_tests', 'all_names',
                 'collection_skips', 'executed', 'skips', 'failed_builds', 'marked_skips'}
 #: Recorded expectations, from GitHub's own accounting on 2026-12-31 (see
@@ -185,9 +188,11 @@ RECEIPT_KEYS = {'shard', 'shards', 'files', 'tests', 'all_files', 'all_tests', '
 #: limits (the 95 tests that skipped under LSMS_SKIP_AUTH were caught there).
 MAX_MARKED_SKIPS = 19
 #: Tests marked `nightly` (conftest.py: `runs_nightly`).  The local job runs
-#: them unless it is given `--no-nightly`; a run that left out more than this
-#: many is not certified.  tests/test_nightly_only_rule.py pins the same number
-#: against the real collection, so a new mark has to edit both.
+#: them unless it is given `--no-nightly`.  A run of a tree that marks more
+#: than this many is not certified, whether it ran them or not; the tested
+#: tree's own limit (`nightly` in .github/pr_data_shards.json) is applied as
+#: well, as on GitHub.  tests/test_nightly_only_rule.py pins the same number,
+#: so a new mark has to edit all three.
 MAX_NIGHTLY = 102
 #: GitHub's per-test time limit, in seconds.  The job's is LSMS_CI_TIMEOUT and
 #: is recorded in the result line; a run with a shorter limit, or a line that
@@ -443,17 +448,21 @@ def collection_kept(collection, receipt, repo, sha, base, steps=None, allow=()):
 def complete(result, receipt, repo):
     """Refused unless the receipt shows the whole collection ran, within the declared skips."""
     # `nightly_deselected` is absent from the receipt of a tree older than the nightly-only rule.
-    if not isinstance(receipt, dict) or set(receipt) - {'nightly_deselected'} != RECEIPT_KEYS:
+    if not isinstance(receipt, dict) or set(receipt) - NIGHTLY_KEYS != RECEIPT_KEYS:
         raise Refused('the receipt is not one the shard plugin writes')
     numbers = ('shard', 'shards', 'tests', 'all_tests', 'all_files', 'executed', 'marked_skips')
     if any(type(receipt[key]) is not int or receipt[key] < 0 for key in numbers):
         raise Refused('the receipt is malformed')
-    nightly = receipt.get('nightly_deselected')
-    if 'nightly_deselected' in receipt and (type(nightly) is not int or nightly < 0):
+    counted = set(receipt) & NIGHTLY_KEYS
+    if counted not in (set(), NIGHTLY_KEYS) or any(
+            type(receipt[key]) is not int or receipt[key] < 0 for key in counted):
         raise Refused('the receipt is malformed')
-    if nightly is not None and nightly > MAX_NIGHTLY:
-        raise Refused(f'{nightly} tests marked nightly were left out of the run; at most {MAX_NIGHTLY} '
-                      'are recorded as nightly-only (MAX_NIGHTLY)')
+    nightly, marked = receipt.get('nightly_deselected'), receipt.get('nightly_marked')
+    if counted and nightly > marked:
+        raise Refused('the receipt is malformed')
+    if counted and marked > MAX_NIGHTLY:
+        raise Refused(f'the tested tree marks {marked} tests nightly; at most {MAX_NIGHTLY} are recorded as '
+                      'nightly-only (MAX_NIGHTLY)')
     if (receipt['shard'], receipt['shards']) != (1, 1):
         raise Refused('the receipt is of one shard of several, not of the whole suite')
     if not receipt['tests'] or not (receipt['tests'] == receipt['all_tests'] == receipt['executed']):
@@ -474,7 +483,7 @@ def complete(result, receipt, repo):
             type(pair) is not list or [type(n) for n in pair] != [int, int] or not 0 < pair[0] <= pair[1]
             for pair in per_file.values()):
         raise Refused('the receipt is malformed')
-    over = skip_rules()({'merge': result['tree'], 'skips': per_file}, Path(repo))
+    over = skip_rules()({'merge': result['tree'], 'skips': per_file, 'nightly_marked': marked or 0}, Path(repo))
     if over:
         raise Refused('more tests skipped than GitHub allows:\n  ' + '\n  '.join(over))
     skipped = sum(pair[0] for pair in per_file.values()) + receipt['marked_skips']
@@ -484,7 +493,7 @@ def complete(result, receipt, repo):
         raise Refused(f"passed, skipped and xfailed add up to {result['passed'] + result['skipped'] + result['other']}"
                       f", not to the {receipt['tests']} tests collected")
     return {'tests': receipt['tests'], 'passed': result['passed'], 'skipped': skipped, 'timeout': result['timeout'],
-            'nightly': nightly}
+            'nightly': nightly, 'nightly_marked': marked}
 
 
 def nightly_line(counts):
@@ -492,11 +501,12 @@ def nightly_line(counts):
     left = counts.get('nightly')
     if left is None:
         return 'tests marked nightly: not recorded (the tested tree is older than the nightly-only rule)'
+    marked = counts['nightly_marked']
     if left == 0:
-        return ('tests marked nightly: 0 deselected; the run included every one the tree has, '
-                'and the certificate covers them')
-    return (f'tests marked nightly: {left} deselected and NOT run (--no-nightly, at most {MAX_NIGHTLY}); '
-            'the certificate does not cover them, as GitHub\'s pull-request shards do not')
+        return (f'tests marked nightly: {marked} (at most {MAX_NIGHTLY}), 0 deselected; the run included '
+                'every one, and the certificate covers them')
+    return (f'tests marked nightly: {marked} (at most {MAX_NIGHTLY}), {left} deselected and NOT run '
+            '(--no-nightly); the certificate does not cover them, as GitHub\'s pull-request shards do not')
 
 
 def read_json(path, what):

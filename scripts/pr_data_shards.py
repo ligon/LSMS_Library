@@ -37,9 +37,12 @@ To refresh a number, copy it from the public log of a passing shard ("shard file
 X skipped N of T tests"); a limit above the real count can hide a skip.  Keep one
 line per file, sorted: ``python scripts/pr_data_shards.py --format``.
 
-The receipt also counts the tests marked ``nightly`` that this route left out
+The receipt also counts the tests marked ``nightly`` in the whole collection
+(``nightly_marked``) and those of them this route left out
 (``nightly_deselected``: the rule is ``runs_nightly`` in the root conftest.py).
-They are in none of the other counts; the number is there so that it is public.
+What was left out is in none of the other counts.  ``nightly`` in the
+configuration file says how many may be marked (``most``); the wrapper refuses
+a shard of a collection with more, on every route, so a new mark edits that line.
 
 The receipt holds checked-in test file names and counts.  It never holds a
 test's parameters, output or outcome: parameter ids can carry survey values
@@ -204,19 +207,22 @@ class _Shard:
         files = {_file(item.nodeid) for item in items}
         owner = plan(files, self.shards, self.config_file)
         total = len(items)
+        # The tests marked `nightly`.  The rule in the root conftest.py (a wrapper
+        # that acts before this hook) has left them out of `items`, or kept them:
+        # `nightly_deselected` is what it left out, `nightly_marked` all of them,
+        # run here or not.  Both are of the whole collection, the same in every shard.
+        left_out = len(config.__dict__.get("_nightly_deselected", ()))
+        marked = left_out + sum(1 for item in items if item.get_closest_marker("nightly"))
         mine = [item for item in items if owner[_file(item.nodeid)] == self.shard]
         others = [item for item in items if owner[_file(item.nodeid)] != self.shard]
         items[:] = mine
         if others:
             config.hook.pytest_deselected(items=others)
-        # The tests marked `nightly` that the rule in the root conftest.py left out
-        # before this hook ran (it is a wrapper that acts first): of the whole
-        # collection, the same number in every shard.  0 where they run.
         self.collected.append({
             "files": sorted({_file(item.nodeid) for item in mine}), "tests": len(mine),
             "all_files": len(files), "all_tests": total, "all_names": names_digest(files),
             "collection_skips": sorted(self.collection_skips),
-            "nightly_deselected": len(config.__dict__.get("_nightly_deselected", ()))})
+            "nightly_marked": marked, "nightly_deselected": left_out})
 
     # tryfirst: xdist sends ``workeroutput`` from its own sessionfinish wrapper.
     @pytest.hookimpl(tryfirst=True)

@@ -159,27 +159,63 @@ def test_the_shard_receipt_counts_the_pull_request_set(suite, tmp_path):
     assert record['tests'] == record['all_tests'] == record['executed'] == len(ALWAYS)
     assert record['files'] == ['tests/test_a.py', 'tests/test_b.py'] and record['marked_skips'] == 1
     assert record['skips'] == {} and record['collection_skips'] == []
-    assert record['nightly_deselected'] == len(NIGHTLY)          # counted apart, in none of the other numbers
+    assert record['nightly_deselected'] == record['nightly_marked'] == len(NIGHTLY)   # in none of the other numbers
     assert re.match(r'4 passed, 1 skipped, 4 deselected in ', done.stdout.strip().splitlines()[-1])
     both = [shard(suite, tmp_path, k, 2)[0] for k in (1, 2)]
     assert sum(r['tests'] for r in both) == sum(r['executed'] for r in both) == len(ALWAYS)
     assert {r['all_tests'] for r in both} == {len(ALWAYS)}
     assert [r['nightly_deselected'] for r in both] == [len(NIGHTLY)] * 2     # of the whole collection, in each
+    assert [r['nightly_marked'] for r in both] == [len(NIGHTLY)] * 2
     night, _ = shard(suite, tmp_path, 1, 1, '--run-nightly')
     assert night['tests'] == night['all_tests'] == night['executed'] == len(ALWAYS + NIGHTLY)
-    assert night['nightly_deselected'] == 0
+    assert night['nightly_deselected'] == 0 and night['nightly_marked'] == len(NIGHTLY)   # run, and still counted
+    nights = [shard(suite, tmp_path, k, 2, '--run-nightly')[0] for k in (1, 2)]
+    assert [r['nightly_marked'] for r in nights] == [len(NIGHTLY)] * 2 and sum(r['tests'] for r in nights) == 9
 
 
-def test_the_count_is_in_the_shards_public_lines(suite, tmp_path):
+def _wrapper():
+    spec = importlib.util.spec_from_file_location('_wrapper_nightly', ROOT / 'scripts/private_ci_check.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_count_is_in_the_shards_public_lines(suite, tmp_path, monkeypatch):
     """What a reader of a GitHub shard's log sees, through the wrapper."""
-    wrapper = importlib.util.spec_from_file_location('_wrapper_nightly', ROOT / 'scripts/private_ci_check.py')
-    module = importlib.util.module_from_spec(wrapper)
-    wrapper.loader.exec_module(module)
-    assert 'nightly_deselected' in module._RECEIPT_COUNTS
+    monkeypatch.delenv('GITHUB_OUTPUT', raising=False)       # on a runner this would add to the REAL shard's outputs
+    module = _wrapper()
+    assert {'nightly_marked', 'nightly_deselected'} < set(module._RECEIPT_COUNTS)
     for args, left in (((), len(NIGHTLY)), (('--run-nightly',), 0)):
         record, _ = shard(suite, tmp_path, 1, 1, *args)
         lines = module._publish_receipt(record)
-        assert f'tests marked nightly, deselected and not run on this route: {left}' in lines
+        assert (f'tests marked nightly: {len(NIGHTLY)}, of them deselected and not run on this route: {left}'
+                in lines)
+
+
+@pytest.mark.parametrize('route', [(), ('--run-nightly',)], ids=['pull-request', 'night'])
+def test_one_mark_more_than_recorded_fails_the_shard_on_every_route(suite, tmp_path, route):
+    """The limit is ``nightly.most`` in the shard configuration of the tested
+    commit, applied by the wrapper where it applies the skip limits: to the
+    whole collection, whether the route runs the marked tests or not, and
+    however a test came by its mark.  The real file records the real number."""
+    module = _wrapper()
+    real = json.loads((ROOT / '.github/pr_data_shards.json').read_text(encoding='utf-8'))
+    assert real['nightly']['most'] == sum(NIGHTLY_TESTS.values()) and real['nightly']['why']
+    root = tmp_path / 'repo'
+    for name in ('tests', '.github'):
+        (root / name).mkdir(parents=True)
+    (root / 'tests/test_a.py').write_text(SUITE)
+    config = root / '.github/pr_data_shards.json'
+    record, _ = shard(suite, tmp_path, 1, 1, *route)
+    subprocess.run(['git', 'init', '-q', str(root)], check=True, capture_output=True, timeout=30)
+    for most, refused in ((len(NIGHTLY), False), (len(NIGHTLY) - 1, True), (None, True)):
+        config.write_text(json.dumps({'skips': {}, **({} if most is None else {'nightly': {'most': most}})}))
+        over = module._undeclared_skips({**record, 'merge': _commit(root, f'most {most}')}, root)
+        assert bool(over) == refused, (most, over)
+        if refused:
+            assert over == [f'{len(NIGHTLY)} tests are marked nightly, {most or 0} allowed. A new mark is recorded '
+                            f'under "nightly" in .github/pr_data_shards.json: '
+                            + json.dumps({'most': len(NIGHTLY), 'why': 'the reason'})]
 
 
 def test_the_plugins_builds_serve_the_nightly_only_job(suite, tmp_path):
@@ -326,7 +362,7 @@ def test_a_demotion_is_accepted_only_where_the_test_file_changed(tmp_path, where
 def _receipt(**changes):
     return {'shard': 1, 'shards': 1, 'files': ['tests/test_a.py'], 'tests': 50, 'all_files': 1, 'all_tests': 50,
             'all_names': 'f' * 64, 'collection_skips': [], 'executed': 50, 'skips': {}, 'failed_builds': [],
-            'marked_skips': 0, 'nightly_deselected': 0, **changes}
+            'marked_skips': 0, 'nightly_marked': 102, 'nightly_deselected': 0, **changes}
 
 
 def test_the_certifier_says_what_the_run_did_with_the_marked_tests(tmp_path):
@@ -342,22 +378,36 @@ def test_the_certifier_says_what_the_run_did_with_the_marked_tests(tmp_path):
     subprocess.run(['git', 'init', '-q', str(repo)], check=True, capture_output=True, timeout=30)
     result['tree'] = subprocess.run(['git', '-C', str(repo), 'rev-parse', _commit(repo, 'tree') + '^{tree}'],
                                     check=True, capture_output=True, text=True, timeout=30).stdout.strip()
-    assert certify.MAX_NIGHTLY == sum(NIGHTLY_TESTS.values())
+    assert certify.MAX_NIGHTLY == sum(NIGHTLY_TESTS.values()) == 102
     with_them = certify.complete(result, _receipt(), repo)
     assert with_them['nightly'] == 0 and certify.nightly_line(with_them) == (
-        'tests marked nightly: 0 deselected; the run included every one the tree has, and the certificate covers them')
-    without = certify.complete(result, _receipt(nightly_deselected=certify.MAX_NIGHTLY), repo)
+        'tests marked nightly: 102 (at most 102), 0 deselected; the run included every one, '
+        'and the certificate covers them')
+    without = certify.complete(result, _receipt(nightly_deselected=102), repo)
     assert certify.nightly_line(without).startswith(
-        f'tests marked nightly: {certify.MAX_NIGHTLY} deselected and NOT run (--no-nightly')
-    with pytest.raises(certify.Refused, match=f'{certify.MAX_NIGHTLY + 1} tests marked nightly were left out'):
-        certify.complete(result, _receipt(nightly_deselected=certify.MAX_NIGHTLY + 1), repo)
-    for bad in (-1, '0', None, True):
+        'tests marked nightly: 102 (at most 102), 102 deselected and NOT run (--no-nightly)')
+    # One mark more than recorded: refused whether the run had the marked tests or left them out ...
+    for left in (0, 103):
+        with pytest.raises(certify.Refused, match='the tested tree marks 103 tests nightly; at most 102'):
+            certify.complete(result, _receipt(nightly_marked=103, nightly_deselected=left), repo)
+    # ... and by the tested tree's own limit too, where that is lower than the certifier's.
+    config = repo / '.github/pr_data_shards.json'
+    config.write_text(json.dumps({**json.loads(config.read_text()), 'nightly': {'most': 101}}))
+    lower = {**result, 'tree': subprocess.run(
+        ['git', '-C', str(repo), 'rev-parse', _commit(repo, 'lower') + '^{tree}'],
+        check=True, capture_output=True, text=True, timeout=30).stdout.strip()}
+    with pytest.raises(certify.Refused, match='102 tests are marked nightly, 101 allowed'):
+        certify.complete(lower, _receipt(), repo)
+    for bad in ({'nightly_deselected': -1}, {'nightly_deselected': '0'}, {'nightly_deselected': None},
+                {'nightly_deselected': True}, {'nightly_marked': None}, {'nightly_marked': 1, 'nightly_deselected': 2}):
         with pytest.raises(certify.Refused, match='malformed'):
-            certify.complete(result, _receipt(nightly_deselected=bad), repo)
-    # The receipt of a tree older than the rule has no count: certified as before, and said.
-    old = _receipt()
-    del old['nightly_deselected']
+            certify.complete(result, _receipt(**bad), repo)
+    # The receipt of a tree older than the rule has neither count: certified as before, and said.
+    old = {key: value for key, value in _receipt().items() if not key.startswith('nightly')}
     assert certify.nightly_line(certify.complete(result, old, repo)).startswith('tests marked nightly: not recorded')
+    half = {key: value for key, value in _receipt().items() if key != 'nightly_marked'}
+    with pytest.raises(certify.Refused, match='malformed'):
+        certify.complete(result, half, repo)
     # Both printed before anything is posted, for one pull request and for a train.
     source = (ROOT / 'scripts/certify_local.py').read_text(encoding='utf-8')
     assert source.count('    print(nightly_line(counts))\n') == 2
