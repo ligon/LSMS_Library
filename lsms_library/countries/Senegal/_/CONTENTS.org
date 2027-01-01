@@ -2740,7 +2740,8 @@ sized sacks are served and every transform already reads it, and because the
 answer then needs no recovery.  Spellings differ by country (Burkina Faso's
 inputs =Sac (50 kg)=, Niger's =Sac de 50 kg=, Côte d'Ivoire's =Sac(50kg)=);
 this is the spelling Senegal's own food units already use.  The original label is =u_native= in 2021-22
-(=Sac Gros=).  2018-19 has no =u_native= column; there =Sac (50 kg)= can only
+(=Sac Gros=).  2018-19 has no =u_native= column (deferred: adding it changes that wave's
+column set, so both waves should gain it once, with #2848); there =Sac (50 kg)= can only
 have been =Sac=.  =Country('Senegal').derivation_inputs(key)= returns the
 filed 16B answers for both waves (761 lines) on the served keys.
 
@@ -2752,14 +2753,21 @@ the input, 654 of them in =Kg=.  Kilograms bought per sack used:
 | 2018-19 | 554 | 460 | 21 | 8 | 25 | 19 | 7 |
 | 2021-22 | 100 | 77 | 7 | 2 | 3 | 7 | 7 |
 
-(The ruling quotes 504 of 657 and 74 of 100 from the study.  Its 657 are the
-2018-19 =Sac= lines of every input bought in kilograms; on the served table
-511 of those are at exactly 50.  The differences of 7 and 3 lines were not
-traced.)  On the 14 lines where
-kilograms bought equal the sack count, either the use is kilograms or the
-purchase is sacks.  Seven of the 2021-22 lines carry
-=Purchase_sack_price_unresolved=: the price says the purchase was sacks.
-Neither side is corrected here.
+The "exactly 50" column counts the served purchase.  Seven of the 2018-19
+lines and three of the 2021-22 lines in it carry
+=Senegal::plot_inputs::purchase-in-50kg-sacks= (#2214): their filed purchase
+is the sack count, which #2214 multiplied by 50, so they are 50 by
+construction and are not evidence.  On filed answers the key's own lines are
+at exactly 50 on 453 of 554 and 74 of 100.  The ruling quotes the study's
+504 of 657 (2018-19 =Sac= lines of every input, filed answers) and 74 of
+100; both are right.
+
+On the 14 lines where kilograms bought equal the sack count, the price
+settles it (review of 2026-12-31).  Thirteen are priced per sack, 20 to 59
+times the kilogram median: the purchase was in sacks and the use stands
+(seven carry =Purchase_sack_price_unresolved= in 2021-22; six in 2018-19,
+which has no such column).  One is priced per kilogram: 2018-19 486004,
+below.  Neither side is corrected here.
 
 *Measured, cold* (private roots, =e4ed42d73= against this change).
 
@@ -2773,7 +2781,9 @@ Neither side is corrected here.
 =seed_kg= is frame-equal (381,719.10 and 300,673.39 kg).  Every other
 =plot_inputs= cell is equal: only =u= on the 761 lines and their =Derivation=
 move.  The Site Q reports on =plot_inputs= are the same three as before.
-=fertilizer_rate= raises for Senegal before and after: the table has no plot.
+=fertilizer_rate= raises a =ValueError= for Senegal by design, the same on
+the base commit: the numerator has no =plot_id= level to join area on
+(household-grain 16B; Refs #1696).
 
 *Rates to distrust.*  Nitrogen per hectare of the household's plots
 (=plot_features= =Area=) is above 400 kg N/ha for 61 households in 2018-19
@@ -2784,6 +2794,27 @@ than 0.1 ha recorded, so the area is the doubt there.  The others include
 41 sacks of urea beside 1,025 kg bought.  They are served as stated.  Senegal
 declares no =comparable_sets.yml=, so the purchase-above-use screen does not
 run here, before or after.
+
+*WAITING: three households that are probably kilograms* (review of
+2026-12-31).  They are served as 50 kg sacks under the ruling, and await a
+maintainer decision on a guard.
+
+- 2018-19 486004 (0.66 ha): 50 =Sac= of urea, bought as 50 kg for 8,000 FCFA,
+  160 FCFA/kg against a wave median of 188.5.  Served 1,150 kg N; 23 if
+  kilograms.
+- 2021-22 468011 (0.25 ha): 50 =Sac Gros= of urea, no purchase; 10,000 kg of
+  product per hectare.  1,150 kg N; 23 if kilograms.
+- 2021-22 470012 (0.75 ha): 100 =Sac Gros= of NPK, no purchase; 6,667 kg per
+  hectare.  850 kg N; 17 if kilograms.
+
+The two 2021-22 lines are likely sacks only because the parcel card repeats
+the unit; the recorded area could be the error instead.  Together they are
+2,000 of the 8,370 kg N added in 2021-22 (24%).  Guard options, none chosen:
+(1) leave unstated, and counted, a line that its own purchase or gift does not
+confirm and that at 50 kg exceeds the classifier's 600 kg of product per
+hectare (2021-22 2 lines, 2,000 kg N; 2018-19 7 lines, 1,877.5 kg N);
+(2) correct the three as reviewed lines in the #2214 manner (486004 has the
+direct evidence, the other two do not); (3) serve as ruled, with this note.
 
 *Still without a weight.*  2021-22: =Sac moyen= mineral lines (about 26,400
 kg N at 50 kg in the study) and the 15 ambiguous mineral lines.  Both waves:

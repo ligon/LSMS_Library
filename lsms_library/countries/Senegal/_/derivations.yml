@@ -1134,8 +1134,9 @@ Senegal::plot_inputs::fertiliser-sack-stated-50kg:
         Maintainer ruling on GH #2485, 2026-12-31. Where the same input was
         bought in kilograms, kilograms bought per sack used are exactly 50 on
         504 of 657 Sac lines in 2018-19 and on 74 of 100 mineral likely sacks
-        in 2021-22 (the study's counts; on the served lines of this key, 460
-        of 554 and 77 of 100). A price-based estimate gives 44 to 47 kg, which is what the
+        in 2021-22 (the study's counts, on filed answers; on the lines of this
+        key, 453 of 554 and 74 of 100. Ten more served purchases are at 50 by
+        construction, under purchase-in-50kg-sacks). A price-based estimate gives 44 to 47 kg, which is what the
         same method returns for sacks labelled 50 kg in five other EHCVM
         countries (study posted on GH #2848).
     - text: >-
