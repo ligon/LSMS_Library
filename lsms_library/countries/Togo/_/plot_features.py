@@ -6,11 +6,10 @@ This script concatenates the waves whose own metadata declares the table
 (2018, 2021-22).  ``v`` is NOT baked in — the framework joins it from
 ``sample()`` at API time.
 
-Following the Mali reference (PR #284), this does NOT apply ``id_walk``
-here.  Cached parquets store pre-transformation data; the framework runs
-``id_walk`` in ``_finalize_result`` on every read.  (Togo has no panel
-remap, but the no-id_walk convention is kept for consistency across the
-EHCVM cluster.)
+Following the Mali reference (PR #284), this script preserves the wave
+IDs. The framework applies ``id_walk`` once, giving linked households their
+2018 IDs and retaining the raw ``E2_`` prefix on unlinked households in
+2021-22 (GH #2748).
 
 A declared wave is REFUSED, not skipped, when its parquet is absent (GH
 #1736, Senegal's form of the GH #1287 refusal).  Until 2026-12-18 this

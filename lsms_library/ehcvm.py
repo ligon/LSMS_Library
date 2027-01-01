@@ -881,9 +881,15 @@ def stamp_region_milieu_stratum(df: pd.DataFrame, country: str) -> pd.DataFrame:
     return out
 
 
+# The first EHCVM round has a country-specific wave label (GH #2748).
+_PANEL_PROXY_BASELINES = {
+    "Mali": "2018-19", "Niger": "2018-19", "Senegal": "2018-19", "Togo": "2018",
+}
+
+
 def _panel_proxy_maps(country: str):
     """Choose both sample maps with load_json_cache's private precedence (#1468)."""
-    if country not in ("Mali", "Niger", "Senegal"):
+    if country not in _PANEL_PROXY_BASELINES:
         return {}
     from .paths import countries_root, data_root
 
@@ -897,9 +903,9 @@ def _panel_proxy_maps(country: str):
 
 
 def sample_with_linked_proxy(df: pd.DataFrame, country: str) -> pd.DataFrame:
-    """Stamp strata and restrict the 2021–22 proxy to links to 2018–19.
+    """Stamp strata and restrict the 2021–22 proxy to links to the first EHCVM round.
 
-    Senegal, Niger and Mali repeat a cross-sectional weight in panel_weight.
+    Senegal, Niger, Mali and Togo repeat a cross-sectional weight in panel_weight.
     Use the original IDs here, before id_walk. The rename map also assigns
     fresh IDs to unrelated households. Country normalises each weight over
     its own nonmissing values after reading the raw cache.
@@ -913,12 +919,13 @@ def sample_with_linked_proxy(df: pd.DataFrame, country: str) -> pd.DataFrame:
 
     path = _panel_proxy_maps(country)["panel_ids"]
     links = _read_crosswalk_json(path, "panel_ids")
+    target = re.compile(rf"{_PANEL_PROXY_BASELINES[country]},[^\s,]+")
     linked = set()
     for key, value in links.items():
         if key.partition(",")[0].strip() != "2021-22":  # Niger also has 2014–15 links
             continue
         source = re.fullmatch(r"2021-22,([^\s,]+)", key)
-        if not (source and isinstance(value, str) and re.fullmatch(r"2018-19,[^\s,]+", value)):
+        if not (source and isinstance(value, str) and target.fullmatch(value)):
             raise CrosswalkFormatError(f"{country}/panel_ids.json: invalid 2021-22 link")
         linked.add(source.group(1))
     if not linked:

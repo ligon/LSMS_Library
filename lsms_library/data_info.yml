@@ -2835,6 +2835,10 @@ Columns:
         partial rather than complete: a country may pin the dryness family,
         the form, or -- as Uganda does -- both.
 
+        Togo EHCVM 2021-22 records three more bare forms (GH #1697).
+        `tuber`, `pod` and `bunch` describe the harvest without implying
+        dryness or shelling.  The original answers remain in `condition_native`.
+
         `unknown_condition` is
         the sentinel for a record whose condition code is missing or
         outside the source's labelled scheme, or is a labelled answer a
@@ -2873,6 +2877,10 @@ Columns:
         shelled: []
         unshelled: []
         shell_not_applicable: []
+        # Bare forms from Togo EHCVM 2021-22 s16cq16d.
+        tuber: []
+        pod: []
+        bunch: []
         other_condition: []
         unknown_condition: []
     condition_native:
