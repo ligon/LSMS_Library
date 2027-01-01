@@ -3131,9 +3131,13 @@ area counts): 2,089 of the 4,769.55 kg.  Groundnut 12, millet 6, rice 5,
 maize 3, cowpea 2.  E.g. 563008: 100 kg of groundnut and 100 kg of maize on
 0.02 ha.  The ruling says to use them, and they are served; the key
 =seed-16c-kilograms-above-rate-ceiling= marks them.  Sack lines are not
-screened this way.  The review counted, on the first build's 44 sack lines,
-11 above the planted-area band at their 16C weight (5,200 kg), among them
-336008, 10 sacks = 500 kg of carrot seed; not re-counted on the 137.
+screened this way, and none is flagged.  The review's recount on the 137, at
+their 16C weight: 23 lines (7,125 kg) are above the planted-area band's
+ceiling (=Sac Gros= 12 / 6,400 kg, of which groundnut 418002 is 1,200; =Sac
+moyen= 9 / 650; =Sac Petit= 2 / 75); 8 lines (1,700 kg; 5 large, 3 medium)
+are above the classifier's ceiling on the farm area, the flag's own test.
+336008 (10 sacks = 500 kg of carrot seed) is among the 8 and not the 23:
+carrot has no band.
 
 ** Site Q no longer names household 404014
 
@@ -3158,7 +3162,8 @@ has no 16C crop) and 511011 (0.25 of =Combo= seed, here matched to 16C gombo,
 
 ** Labels
 
-=Sac (N kg)= is a family, not a unit: 30 distinct labels in 2021-22, each
+=Sac (N kg)= is a family, not a unit: 30 distinct labels in 2021-22 (29
+computed from 16C on the 137 weighed seed sacks, and =Sac (78 kg)=), each
 stating kilograms =_parse_explicit_metric= reads.  =Sac (50 kg)= is three
 rules' label (127 large sacks, 391 medium, 63 seed sacks weighed by 16C) and
 =Sac (25 kg)= two (10 small sacks, 15 seed sacks).  Select rows by

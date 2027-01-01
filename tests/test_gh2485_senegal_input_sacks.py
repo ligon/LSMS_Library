@@ -427,8 +427,21 @@ CROPS_16C = _crops([
     (1, 13, 1, 1, 10, 1, np.nan, 4., 2),      # 4 kg for 4 small sacks: the kilogram band
     (1, 14, 1, 1, 10, 1, np.nan, 200., 2),    # a sack weight, but round 1
     (1, 15, 1, 1, 10, 1, np.nan, 60., 2),     # 15 kg a sack: neither band
+    (1, 16, 1, 1, 10, 1, np.nan, 100., 2),    # 100 kg for 4 small sacks: 25 kg a sack
 ])
-PARCELS_16A = _parcels([(1, n, 1, 1, 1.0, 1, np.nan) for n in (6, 13, 14, 15)])
+PARCELS_16A = _parcels([(1, n, 1, 1, 1.0, 1, np.nan) for n in (6, 13, 14, 15, 16)])
+
+
+def test_seed_in_a_small_sack_is_weighed_by_16c_like_a_medium_one(monkeypatch):
+    raw = pd.DataFrame({'grappe': 1, 'menage': [16, 6, 16], 'vague': [2, 2, 2],
+                        's16bq01': [19, 19, 5], 's16bq02': 1, 's16bq03a': 4.0,
+                        's16bq03b': [4, 3, 4]})
+    marks, weight, _ = _decisions(monkeypatch, raw)
+    small = adapter._SACK_DECISIONS.index('seed16c_sack_small') + 1
+    medium = adapter._SACK_DECISIONS.index('seed16c_sack_medium') + 1
+    assert marks.tolist() == [small, medium, 2]           # the third is NPK: 25 kg stated
+    assert weight.dropna().to_dict() == {1: 25.0, 2: 50.0}
+    assert adapter._SEED_16C_SACK_UNITS['seed16c_sack_small'] == 'Sac Petit'
 
 
 def test_medium_and_small_sacks_are_mineral_fertiliser_on_the_ten_unit_card(monkeypatch):
@@ -490,6 +503,9 @@ def test_the_ruling_is_applied_in_one_pass_and_needs_section_16c():
     decided = inspect.getsource(adapter._sac_gros_decisions)
     assert 'card_sack_doubt(raw, parcels)' in decided
     assert "decisions['medium50'] &= ~decisions['card_sack_doubt']" in decided
+    assert "decisions['small25'] &= ~decisions['card_sack_doubt']" in decided
+    assert "decisions['card_sack_doubt'] = carded & (by_purchase | by_rate)[selected]" in decided
+    assert "decisions['card_sack_doubt_purchase'] = carded & by_purchase[selected]" in decided
     # 2018-19: the guard runs before the 50 kg statement (nothing else offline
     # covers that wave's script).
     early = (countries_root() / 'Senegal' / '2018-19' / '_' / 'plot_inputs.py').read_text()

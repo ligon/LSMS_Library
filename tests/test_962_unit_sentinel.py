@@ -599,7 +599,7 @@ MINTED_UNIT_SPELLINGS = {
         'mineral fertiliser (fertiliser-medium-sack-stated-50kg) and on seed '
         'sacks Section 16C weighs at 50 kg: select by Derivation, not by '
         'label.  Section 16C weights are computed labels (`sack_unit`, '
-        '"Sac (N kg)", 30 distinct in 2021-22), which this sweep cannot see: '
+        '"Sac (N kg)", 29 distinct in 2021-22), which this sweep cannot see: '
         'tests/test_gh2485_senegal_input_sacks.py checks that each states '
         'kilograms the transforms read.  Quantity stays the sack '
         'count and Derivation carries fertiliser-sack-stated-50kg.  A '
