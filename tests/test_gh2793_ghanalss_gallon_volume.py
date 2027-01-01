@@ -350,8 +350,7 @@ def test_nutrition_passes_the_declared_weights_and_reads_the_label(gh):
         def _unit_kg_factors(self):
             return {'quintal': 100.0}
 
-    import pytest as _pt
-    mp = _pt.MonkeyPatch()
+    mp = pytest.MonkeyPatch()
     try:
         mp.setattr(mod, '_quantities_from_acquired', fake)
         mp.setattr(ll, 'Country', lambda name: Fake())
