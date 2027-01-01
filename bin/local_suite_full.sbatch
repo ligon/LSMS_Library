@@ -46,9 +46,10 @@
 #     `ghanalss_audit_report` of tests/test_gh1073_ghanalss_egg_units_nokg.py
 #     takes 550-875 s here and passes on GitHub's runners, so at 600 s the
 #     thread method killed its worker in every whole-suite run.  A longer limit
-#     can only let a slow test finish; it cannot turn a failing assertion into
-#     a pass.  The result line records the limit, and the certifier refuses a
-#     run whose limit was below 600.
+#     cannot turn a failing assertion into a pass, but it can pass a test that
+#     GitHub's full route would kill at 600 s; the site accepts that where its
+#     machine is the slower one.  The result line records the limit, and the
+#     certifier refuses a run whose limit was below 600 or is not named.
 #
 # Site settings (environment; sbatch passes the submitting shell's on):
 #   LSMS_CI_RESULTS   directory for full-TAG.{result,log,prebuild.log,receipt.json,collection.json}  (required)

@@ -540,8 +540,8 @@ def certify():
 
 
 def line(sha, tree, tail='33823 passed, 3331 skipped, 4 xfailed, 1798 warnings in 2700.10s (0:45:00)',
-         rc=0, scope='scope=full', make=0, shocks=0):
-    return (f'tag {sha} rc={rc} {scope} tree={tree} prebuild make rc={make} prebuild shocks rc={shocks}  {tail}')
+         rc=0, scope='scope=full', make=0, shocks=0, limit='timeout=600'):
+    return (f'tag {sha} rc={rc} {scope} tree={tree} {limit} prebuild make rc={make} prebuild shocks rc={shocks}  {tail}')
 
 
 TESTED = {'tests/test_a.py': 400, 'tests/test_table_structure.py': 36718, 'tests/test_touched.py': 40}
@@ -1137,7 +1137,9 @@ def group(tmp_path):
                                 ('three', 'three.py', 'three = 3\n'), ('clash', 'one.py', 'one = -1\n'),
                                 ('lock', 'poetry.lock', 'relocked\n'), ('shared', 'shared.py', 'value = 1\n'),
                                 ('unshared', 'shared.py', 'value = 0\n'), ('stacked', 'stacked.py', 's = 1\n'),
-                                ('foreign', 'foreign.py', 'x = 1\n')):
+                                ('foreign', 'foreign.py', 'x = 1\n'),
+                                ('comment', 'tests/test_touched.py', 'def test_one(): pass\n# a comment\n'),
+                                ('pyproject', 'pyproject.toml', '[project]\n')):
         git(repo, 'checkout', '-q', '-b', name, heads['shared'] if name in ('unshared', 'stacked') else base)
         write(repo, path, content)
         git(repo, 'add', '--all')
@@ -1149,13 +1151,13 @@ def group(tmp_path):
     heads['two-moved'] = git(repo, 'rev-parse', 'HEAD')
     git(repo, 'checkout', '-q', 'development')
 
-    def result(tag, sha, tree, record='pass', parent=None, **line_changes):
+    def result(tag, sha, tree, record='pass', parent=None, parent_tests=None, **line_changes):
         (results / f'full-{tag}.result').write_text(line(sha, tree, **line_changes) + '\n')
         if record is not None:
             (results / f'full-{tag}.receipt.json').write_text(json.dumps(receipt()))
         first = parent or git(repo, 'rev-parse', sha + '^1')
         (results / f'full-{tag}.collection.json').write_text(json.dumps(
-            {'commit': sha, 'parent': first, 'tested': dict(TESTED), 'parent_tests': dict(TESTED)}))
+            {'commit': sha, 'parent': first, 'tested': dict(TESTED), 'parent_tests': dict(parent_tests or TESTED)}))
     return repo, results, base, heads, result
 
 
@@ -1336,6 +1338,30 @@ def test_the_script_checks_a_later_member_against_the_checkout_itself(certify, g
     write(repo, 'untracked.py', 'x = 1\n')
     dirty = subprocess.run([*command, 'train', onto, tree], capture_output=True, text=True, timeout=30)
     assert dirty.returncode == 1 and not dirty.stdout
+    (repo / 'untracked.py').unlink()
+    # A later member whose merge changes a file the local run takes on trust: both trees are the
+    # checkout's, and it is still not covered.  The certifier refuses such a train, but a status
+    # can be posted by hand, and this is the check that is enforced.
+    for name in ('pyproject', 'lock'):
+        merge, tree = github_merge(repo, landed_one, heads[name])
+        git(repo, 'checkout', '-q', '--detach', merge)
+        call = [*command[:4], merge, landed_one, heads[name], 'train', onto, tree]
+        trusted = subprocess.run(call, capture_output=True, text=True, timeout=30)
+        assert trusted.returncode == 1 and not trusted.stdout
+        assert 'changes what the local run takes on trust' in trusted.stderr
+
+
+@needs_shell
+def test_a_later_member_that_changes_a_trusted_file_is_validated_in_full(certify, group, lookup, tmp_path):
+    repo, results, base, heads, result = group
+    landed_one, before = github_merge(repo, base, heads['one'])
+    for name, expected in (('pyproject', 'mode=full'), ('lock', 'mode=full'), ('two', 'mode=certified')):
+        merge, tree = github_merge(repo, landed_one, heads[name])
+        description = f'v2 onto={before} tree={tree} {COUNTS}'
+        assert route_of(repo, tmp_path, lookup, merge, heads[name], description) == expected
+    # The first member, named by commit, is held to the same.
+    merge, tree = github_merge(repo, base, heads['pyproject'])
+    assert route_of(repo, tmp_path, lookup, merge, heads['pyproject'], f'v2 base={base} tree={tree} {COUNTS}') == 'mode=full'
 
 
 @pytest.mark.parametrize(('names', 'message'), [
@@ -1406,6 +1432,61 @@ def test_a_train_is_certified_only_by_a_complete_run_of_its_last_tree(certify, g
     elif fault == 'member-dropped': asked.pop()
     with pytest.raises(certify.Refused, match=message):
         certify.train_certificates(repo, results, asked, onto)
+
+
+def test_in_a_train_a_file_that_collects_fewer_tests_must_be_changed_by_a_member_and_named(certify, group, capsys):
+    """One member can lose tests in a file only another member touches: neither diff shows it."""
+    repo, results, base, heads, result = group
+    chosen = [heads[name] for name in ('one', 'comment', 'two')]       # `one` changes no test file
+    steps, commit = certify.train_plan(repo, base, chosen)
+    last = steps[-1][2]
+    more = dict(TESTED, **{'tests/test_touched.py': 50})               # the file collects 40 in the train
+    result('train', commit, last, parent_tests=more)
+    with pytest.raises(certify.Refused, match=r'tests/test_touched.py: 40, was 50; changed by member 2\b'):
+        certify.train_certificates(repo, results, chosen, base)
+    assert len(certify.train_certificates(repo, results, chosen, base, ('tests/test_touched.py',))) == 3
+    assert ('fewer tests collected, allowed by --allow-fewer: tests/test_touched.py: 40, was 50; changed by member 2\n'
+            in capsys.readouterr().out)
+    # The other direction: no member changes the file.  Naming it does not help.
+    others = [heads[name] for name in ('one', 'two', 'three')]
+    steps, commit = certify.train_plan(repo, base, others)
+    result('train', commit, steps[-1][2], parent_tests=more)
+    for allow in ((), ('tests/test_touched.py',)):
+        with pytest.raises(certify.Refused, match='no member changes collect fewer.*\n.*tests/test_touched.py: 40, was 50'):
+            certify.train_certificates(repo, results, others, base, allow)
+    # A file that vanished is a loss too; and a name that excuses nothing is refused.
+    result('train', commit, steps[-1][2], parent_tests=dict(TESTED, **{'tests/test_gone.py': 7}))
+    with pytest.raises(certify.Refused, match='tests/test_gone.py: 0, was 7'):
+        certify.train_certificates(repo, results, others, base)
+    result('train', commit, steps[-1][2])
+    with pytest.raises(certify.Refused, match='--allow-fewer names files that collect no fewer tests: tests/test_a.py'):
+        certify.train_certificates(repo, results, others, base, ('tests/test_a.py',))
+    # Several members change it: all are named.
+    both = [heads['comment'], heads['one'], heads['two']]
+    steps, commit = certify.train_plan(repo, base, both)
+    result('train', commit, steps[-1][2], parent_tests=more)
+    with pytest.raises(certify.Refused, match='changed by member 1\n|changed by member 1$'):
+        certify.train_certificates(repo, results, both, base)
+
+
+def test_allow_fewer_is_given_on_the_command_line_and_only_for_a_train(certify, group, monkeypatch, capsys):
+    repo, results, base, heads, result = group
+    chosen = [heads[name] for name in ('one', 'comment', 'two')]
+    steps, commit = certify.train_plan(repo, base, chosen)
+    result('train', commit, steps[-1][2], parent_tests=dict(TESTED, **{'tests/test_touched.py': 50}))
+    calls = _calls(certify, monkeypatch)
+    arguments = ['--results', str(results), '--repo', 'owner/project', '--base', base, '--git-dir', str(repo)]
+    assert certify.main(['--train', *chosen, *arguments]) == 2 and calls == []
+    assert '--allow-fewer FILE' in capsys.readouterr().err
+    assert certify.main(['--train', *chosen, *arguments, '--allow-fewer', 'tests/test_touched.py']) == 0
+    assert len(calls) == 3
+    out = capsys.readouterr().out
+    assert 'allowed by --allow-fewer: tests/test_touched.py: 40, was 50; changed by member 2' in out
+    # The one command that withdraws the train is printed with the statuses.
+    assert f"withdraw every member at once:\n  scripts/certify_local.py --train {' '.join(chosen)} --revoke" in out
+    calls.clear()
+    assert certify.main([chosen[0], *arguments, '--allow-fewer', 'tests/test_touched.py']) == 2 and calls == []
+    assert '--allow-fewer is for a train' in capsys.readouterr().err
 
 
 def _calls(certify, monkeypatch, fail_after=None):
@@ -1502,7 +1583,8 @@ def test_a_train_is_revoked_whole_or_one_head_at_a_time(certify, monkeypatch, ca
         lookup['read_certificate']([status(7, description=LATER), status(8, 'error', 'v1 revoked')], WRITER, HEAD)
     assert certify.main(['--train', *heads, '--repo', 'owner/project', '--revoke', '--dry-run']) == 0 and len(calls) == 1
     for words in ('Only the last tree was tested', 'with nothing else merging in between', 'validated in\n  full',
-                  'leaves development on a tree no run\n  covered'):
+                  'REVOKE THE WHOLE TRAIN', 'A status is a standing offer', '--allow-fewer FILE',
+                  'bin/local_suite_full.sbatch TAG <tip>', 'GitHub\'s full route would kill at 600 s'):
         assert words in certify.__doc__, words
 
 
@@ -1592,15 +1674,10 @@ def test_the_job_is_the_single_job_and_compares_with_the_first_parent():
 
 # ---- the per-test time limit is a site setting, never below GitHub's -------------------
 
-def _with_limit(text, limit):
-    return text.replace(f' tree={TREE} ', f' tree={TREE} {limit} '.replace('  ', ' '))
-
-
 @pytest.mark.parametrize(('limit', 'seconds'), [('timeout=600', 600), ('timeout=601', 601), ('timeout=1200', 1200),
-                                                ('timeout=999999', 999999), ('', 600)])
+                                                ('timeout=999999', 999999)])
 def test_a_run_with_githubs_time_limit_or_a_longer_one_is_read(certify, limit, seconds):
-    """A line without the field is of the job as first merged, which always used 600."""
-    assert certify.parse_result(_with_limit(line(HEAD, TREE), limit))['timeout'] == seconds
+    assert certify.parse_result(line(HEAD, TREE, limit=limit))['timeout'] == seconds
     assert certify.MIN_TIMEOUT == 600
     native = next(s for s in STEPS if s.get('id') == 'native_recipe')['run']
     assert f'--timeout={certify.MIN_TIMEOUT}' in native                      # GitHub's own limit
@@ -1608,19 +1685,23 @@ def test_a_run_with_githubs_time_limit_or_a_longer_one_is_read(certify, limit, s
 
 @pytest.mark.parametrize('limit', ['timeout=599', 'timeout=60', 'timeout=1', 'timeout=0', 'timeout=-1', 'timeout=',
                                    'timeout=600s', 'timeout=6e2', 'timeout=0600', 'timeout=1000000',
-                                   'timeout=600 timeout=600', 'timeout=1200 timeout=60', 'timeout=60 timeout=1200'])
-def test_a_run_with_a_shorter_or_unreadable_time_limit_is_refused(certify, limit):
+                                   'timeout=600 timeout=600', 'timeout=1200 timeout=60', 'timeout=60 timeout=1200',
+                                   # The limit must be named: a line of the job as first merged, or a field the
+                                   # reader does not know, is not read as GitHub's 600.
+                                   '', 'Timeout=30', 'TIMEOUT=600', 'timeout:600', 'xtimeout=600', '--timeout=600',
+                                   'limit=600', 'timeout=600.0', 'timeout=+600', 'timeout=inf'])
+def test_a_run_with_a_shorter_unnamed_or_unreadable_time_limit_is_refused(certify, limit):
     with pytest.raises(certify.Refused, match='time limit'):
-        certify.parse_result(_with_limit(line(HEAD, TREE), limit))
+        certify.parse_result(line(HEAD, TREE, limit=limit))
 
 
 def test_the_certifier_shows_the_limit_and_refuses_a_short_one(certify, tested, capsys):
     repo, results, base, head, moved, result = tested
     commit, tree = certify.merge_commit(repo, moved, head)
-    result('one', line(commit, tree).replace(f'tree={tree}', f'tree={tree} timeout=1200'), receipt())
+    result('one', line(commit, tree, limit='timeout=1200'), receipt())
     assert certify.certificate(repo, results, head, moved) == f'v1 base={moved} tree={tree} {COUNTS}'
     assert 'per-test time limit of the run: 1200 s (GitHub: 600 s)' in capsys.readouterr().out
-    result('one', line(commit, tree).replace(f'tree={tree}', f'tree={tree} timeout=300'), receipt())
+    result('one', line(commit, tree, limit='timeout=300'), receipt())
     _refused(certify, repo, results, head, moved, 'the per-test time limit was 300 s')
     # The limit is not part of what is posted: a status holds identities and counts only.
     assert 'timeout' not in certify.describe(BASE, TREE, {'tests': 3, 'passed': 2, 'skipped': 1, 'timeout': 1200})
@@ -1631,13 +1712,13 @@ def test_a_train_shows_the_limit_and_refuses_a_short_one(certify, group, capsys)
     chosen = [heads[name] for name in ('one', 'two', 'three')]
     steps, commit = certify.train_plan(repo, base, chosen)
     last = steps[-1][2]
-    (results / 'full-train.result').write_text(line(commit, last).replace(f'tree={last}', f'tree={last} timeout=900') + '\n')
+    (results / 'full-train.result').write_text(line(commit, last, limit='timeout=900') + '\n')
     (results / 'full-train.receipt.json').write_text(json.dumps(receipt()))
     (results / 'full-train.collection.json').write_text(json.dumps(
         {'commit': commit, 'parent': base, 'tested': dict(TESTED), 'parent_tests': dict(TESTED)}))
     assert len(certify.train_certificates(repo, results, chosen, base)) == 3
     assert 'per-test time limit of the run: 900 s' in capsys.readouterr().out
-    (results / 'full-train.result').write_text(line(commit, last).replace(f'tree={last}', f'tree={last} timeout=599') + '\n')
+    (results / 'full-train.result').write_text(line(commit, last, limit='timeout=599') + '\n')
     with pytest.raises(certify.Refused, match='the per-test time limit was 599 s'):
         certify.train_certificates(repo, results, chosen, base)
 

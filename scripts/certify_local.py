@@ -26,8 +26,10 @@ What a certificate attests, and what this script checks before it posts:
   (``bin/local_suite_full.sbatch``; its header lists what is the same and what
   is not).  The result must say ``scope=full``, ``rc=0``, both prebuild steps
   ``rc=0``, no failure and no error, and a per-test time limit of at least
-  GitHub's 600 s (a site may set a longer one, ``LSMS_CI_TIMEOUT``: that can
-  only let a slow test finish, it cannot turn a failing assertion into a pass).
+  GitHub's 600 s, named in the line.  A site may set a longer one
+  (``LSMS_CI_TIMEOUT``).  That cannot turn a failing assertion into a pass, but
+  it can pass a test that GitHub's full route would kill at 600 s: the site
+  accepts this where its machine is the slower one.
 * **Complete, by GitHub's own accounting.**  The job runs the shard plugin as
   shard 1 of 1 and leaves its receipt.  The receipt must show that every
   collected test ran (``executed == tests == all_tests``), that no table build
@@ -78,9 +80,20 @@ development commit the train starts from.  The statuses::
 
 * **Only the last tree was tested.**  The trees development has between the
   first and the last landing did not run the suite, alone or at all.  Land the
-  members in order, with ``--merge``, with nothing else merging in between, and
-  all of them: a train that stops half way leaves development on a tree no run
+  members in order, with nothing else merging in between, and all of them: a
+  train that stops half way leaves development on a tree no run
   covered.  The counts in every member's status are those of the one run.
+* **A status is a standing offer: REVOKE THE WHOLE TRAIN when it will not land
+  whole.**  A member is accepted whenever development has the tree before it,
+  whether or not the members after it ever land.  If a head moves, a member is
+  closed, GitHub calls a member conflicting, or anything else merges, the
+  members that still hold a status would carry development further along a
+  chain whose tested end will never arrive.  Withdraw them all with the one
+  command the certifier prints (``--train <heads> --revoke``; it reaches
+  members that have already merged), then certify what remains from the new
+  tip.  To test the tree development was left on:
+  ``sbatch $LSMS_CI_SBATCH -J full-TAG bin/local_suite_full.sbatch TAG <tip>``
+  (no certificate comes of it).
 * **What the workflow checks for a member.**  GitHub's merge commits are not
   the local ones, so a later member cannot name the commit it lands on.  It
   names two TREES, and the workflow compares both with what GitHub built: the
@@ -94,6 +107,11 @@ development commit the train starts from.  The statuses::
   in another order and development still arrives at a tree the train names
   (possible when they touch different files), the next member is accepted,
   because the merge it makes is the very tree the train planned.
+* **Fewer tests in a file.**  One pull request may lose tests only in a file
+  it changes.  In a train the member that changes a file need not be the one
+  that loses its tests, so every such file is refused until it is named with
+  ``--allow-fewer FILE``; it is printed with the members that change it.  A
+  file no member changes is refused whatever is named.
 * **Refused before any run**: the same pull request or head twice, a member
   that does not merge cleanly after those before it, a member that leaves the
   tree unchanged or returns it to an earlier one (its place could not be told
@@ -160,8 +178,8 @@ RECEIPT_KEYS = {'shard', 'shards', 'files', 'tests', 'all_files', 'all_tests', '
 #: limits (the 95 tests that skipped under LSMS_SKIP_AUTH were caught there).
 MAX_MARKED_SKIPS = 19
 #: GitHub's per-test time limit, in seconds.  The job's is LSMS_CI_TIMEOUT and
-#: is recorded in the result line; a run with a shorter limit is not certified.
-#: A line without the field is of the job as first merged, whose limit was 600.
+#: is recorded in the result line; a run with a shorter limit, or a line that
+#: does not name one, is not certified.
 MIN_TIMEOUT = 600
 #: The merge commit is built with a fixed identity and the base's date, so the
 #: same head and base always give the same commit id.
@@ -284,7 +302,7 @@ def count(word, tail):
 def parse_result(line):
     """One result line -> its commit, tree and counts; Refused unless it is a full pass.
 
-    ``TAG SHA rc=N scope=full tree=TREE [timeout=N] prebuild make rc=N prebuild shocks rc=N <pytest tail>``
+    ``TAG SHA rc=N scope=full tree=TREE timeout=N prebuild make rc=N prebuild shocks rc=N <pytest tail>``
     """
     fields = line.split()
     if len(fields) < 5 or not SHA.fullmatch(fields[1]) or not re.fullmatch(r'rc=-?[0-9]+', fields[2]):
@@ -297,9 +315,10 @@ def parse_result(line):
     if len(trees) != 1 or not SHA.fullmatch(trees[0]):
         raise Refused('the line does not name the tree it tested')
     limits = [field[8:] for field in fields[3:] if field.startswith('timeout=')]
-    if len(limits) > 1 or any(not re.fullmatch(r'[1-9][0-9]{0,5}', limit) for limit in limits):
-        raise Refused('the line does not name one per-test time limit')
-    limit = int(limits[0]) if limits else MIN_TIMEOUT
+    if len(limits) != 1 or not re.fullmatch(r'[1-9][0-9]{0,5}', limits[0]):
+        raise Refused('the line does not name one per-test time limit (timeout=N); a line without it is of '
+                      'an older job script')
+    limit = int(limits[0])
     if limit < MIN_TIMEOUT:
         raise Refused(f"the per-test time limit was {limit} s; GitHub's is {MIN_TIMEOUT} s, and a shorter one is not certified")
     if fields[2] != 'rc=0':
@@ -338,9 +357,48 @@ def tested_commit(repo, sha, base, tree):
         raise Refused('the commit the job ran is not a merge onto the named development commit')
 
 
-def collection_kept(collection, receipt, repo, sha, base):
+def fewer_in_a_train(repo, tested, before, steps, allow):
+    """Refused unless every test file that collects fewer tests is changed by a member AND named in `allow`.
+
+    For one pull request a file may collect fewer tests if the pull request
+    changes it: its own diff shows the loss.  In a train that excuse would come
+    from ANY member: member A can lose tests in a file that only member B
+    touches, and neither diff shows it.  Which member lost them cannot be told
+    without collecting every step.  So the loss is named, with the members
+    whose own step changes the file, and is accepted only when the certifier's
+    user names the file too (--allow-fewer).  A file no member changes is
+    refused whatever is named.
+    """
+    touched = [set(git(repo, 'diff', '--no-renames', '--name-only', '-z', onto, tree, '--').split('\0'))
+               for _, onto, tree in steps]
+    orphans, unnamed, allowed = [], [], []
+    for name, n in sorted(before.items()):
+        if tested.get(name, 0) >= n:
+            continue
+        members = [str(place) for place, paths in enumerate(touched, 1) if name in paths]
+        text = f'{name}: {tested.get(name, 0)}, was {n}'
+        if not members:
+            orphans.append(text)
+        else:
+            (allowed if name in allow else unnamed).append(f"{text}; changed by member {', '.join(members)}")
+    if orphans:
+        raise Refused('test files no member changes collect fewer tests than on development:\n  '
+                      + '\n  '.join(orphans[:20]))
+    if unnamed:
+        raise Refused('test files collect fewer tests than on development. In a train the member that changes '
+                      'a file need not be the one that loses its tests: check each, then name it with '
+                      '--allow-fewer FILE:\n  ' + '\n  '.join(unnamed[:20]))
+    idle = sorted(set(allow) - {text.split(':', 1)[0] for text in allowed})
+    if idle:
+        raise Refused('--allow-fewer names files that collect no fewer tests: ' + ' '.join(idle))
+    for text in allowed:
+        print('fewer tests collected, allowed by --allow-fewer: ' + text)
+
+
+def collection_kept(collection, receipt, repo, sha, base, steps=None, allow=()):
     """Refused if a test file the merge does not change collects fewer tests than on `base`.
 
+    With `steps` (a train) the rule is per member and by name: fewer_in_a_train.
     Returns the number of tests `base` collects.
     """
     if not isinstance(collection, dict) or set(collection) != COLLECTION_KEYS:
@@ -358,6 +416,9 @@ def collection_kept(collection, receipt, repo, sha, base):
         raise Refused('the collection record does not match the run: '
                       f"{sum(tested.values())} tests in {len(tested)} files, the run had "
                       f"{receipt['tests']} in {len(receipt['files'])}")
+    if steps is not None:
+        fewer_in_a_train(repo, tested, before, steps, allow)
+        return sum(before.values())
     changed = set(git(repo, 'diff', '--no-renames', '--name-only', '-z', base, sha, '--').split('\0'))
     lost = [f'{name}: {tested.get(name, 0)}, was {n}' for name, n in sorted(before.items())
             if tested.get(name, 0) < n and name not in changed]
@@ -415,7 +476,7 @@ def read_json(path, what):
         raise Refused(f'the {what} is not JSON') from None
 
 
-def newest_result(results, repo, base, tree):
+def newest_result(results, repo, base, tree, steps=None, allow=()):
     """The newest full-suite result naming `tree`; it must be a complete pass of that merge."""
     found = []
     for path in sorted(Path(results).glob(RESULTS)):
@@ -435,7 +496,7 @@ def newest_result(results, repo, base, tree):
         counts = complete({**result, 'tree': tree}, receipt, repo)
         collection = read_json(path.with_name(stem + '.collection.json'),
                                'collection record (a collection failed, or the commit has no parent)')
-        counts['before'] = collection_kept(collection, receipt, repo, result['sha'], base)
+        counts['before'] = collection_kept(collection, receipt, repo, result['sha'], base, steps, allow)
         return counts
     except Refused as error:
         raise Refused(f'the newest result for this tree ({name}) is not a complete pass: {error}') from None
@@ -458,16 +519,16 @@ def describe_member(base, onto, tree, counts):
     return text
 
 
-def train_certificates(repo, results, heads, base):
+def train_certificates(repo, results, heads, base, allow=()):
     """[(head, status description)] in the train's order, or Refused.
 
     One result decides for all: the newest for the train's LAST tree, held to
     every rule of a single certificate against the starting development commit.
     """
     steps, _ = train_plan(repo, base, heads)
-    counts = newest_result(results, repo, base, steps[-1][2])
+    counts = newest_result(results, repo, base, steps[-1][2], steps, allow)
     print(f"collected {counts['tests']} tests; development {base} collects {counts['before']}; "
-          'no unchanged test file collects fewer')
+          'no test file collects fewer but those named above')
     print(f"per-test time limit of the run: {counts['timeout']} s (GitHub: {MIN_TIMEOUT} s)")
     print("the suite ran on the train's last tree only; the trees between were not tested")
     return [(head, describe_member(None if place else base, onto, tree, counts))
@@ -612,7 +673,7 @@ def train(args, name, heads, base):
         return prepare_train(args.git_dir, heads, base, args.tag, args.submit, args.dry_run)
     if not args.results or not Path(args.results).is_dir():
         raise Refused('give the results directory with --results or $LSMS_CI_RESULTS')
-    members = train_certificates(args.git_dir, args.results, heads, base)
+    members = train_certificates(args.git_dir, args.results, heads, base, tuple(args.allow_fewer))
     for place, (head, description) in enumerate(members, 1):
         print(f'member {place}: head {head}\n          {description}')
     # Last member first: if posting stops half way, the members left without a
@@ -625,6 +686,11 @@ def train(args, name, heads, base):
             raise Refused(f'{error}\nposted on {len(posted)} of {len(members)} heads (the last members); '
                           'run the same command again, or withdraw them with --train ... --revoke') from None
         posted.append(head)
+    # A member's status is a standing offer: it is accepted whenever development has the tree
+    # before it, whether or not the rest of the train ever lands.
+    print('if the train will not land whole as certified (a head moves, a member is closed or conflicts, '
+          'something else merges), withdraw every member at once:\n  scripts/certify_local.py --train '
+          + ' '.join(heads) + ' --revoke')
     return 0
 
 
@@ -643,6 +709,9 @@ def main(argv=None):
     parser.add_argument('--git-dir', default='.', help='a clone holding the commits (default: .)')
     parser.add_argument('--tag', help='name of the job and its result (default: from the target and commits)')
     parser.add_argument('--dry-run', action='store_true', help='check everything, publish and post nothing')
+    parser.add_argument('--allow-fewer', action='append', default=[], metavar='FILE',
+                        help='with --train: a test file that may collect fewer tests than on development. It must '
+                             'be changed by a member; check that the member changing it is the one losing the tests')
     action = parser.add_mutually_exclusive_group()
     action.add_argument('--prepare', action='store_true',
                         help='build the merge commit, publish it to $LSMS_CI_SOURCE and print the job command')
@@ -658,6 +727,8 @@ def main(argv=None):
             raise Refused('--repo must be OWNER/NAME')
         if len(args.target) > 1 and not args.train:
             raise Refused('several targets are certified together only with --train, in the order they will merge')
+        if args.allow_fewer and not args.train:
+            raise Refused('--allow-fewer is for a train; one pull request may lose tests only in a file it changes')
         if len(set(args.target)) != len(args.target):
             raise Refused('the train names the same pull request twice')
         heads = [resolve_target(target, name, landed=args.revoke) for target in args.target]
