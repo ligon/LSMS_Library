@@ -263,6 +263,8 @@ CASES = {
                     ('1', 'riz', 5, N, N, 'coded')], 100, 'coded'),
     'sale+qty': ([('1', 'mil', 5, 2, 100, 'reported'),
                   ('1', 'riz', 5, 3, N, 'reported')], 100, 'quantity-without-receipt'),
+    # --- a positive sum beside a harvest with no sale record only: kept, NOT marked
+    #     (ruling of 2027-01-01: that rule never makes a lower bound)
     'sale+none': ([('1', 'mil', 5, 2, 100, 'reported'),
                    ('1', 'riz', 5, N, N, pd.NA)], 100, 'harvest-without-sale-record'),
     # --- a positive sum and nothing unknown: no mark
@@ -274,7 +276,7 @@ CASES = {
 }
 D3 = [('w', i, *row) for i, (rows, _, _) in CASES.items() for row in rows]
 LISTED = {i: v for i, (_, v, _) in CASES.items() if v is not None}
-LOWER = {i: r for i, (_, v, r) in CASES.items() if v and r}
+LOWER = {i: r for i, (_, v, r) in CASES.items() if v and r and r != 'harvest-without-sale-record'}
 OMITTED = {i: r for i, (rows, v, r) in CASES.items()
            if v is None and any(row[4] == 0 for row in rows)}
 
@@ -306,7 +308,7 @@ def test_each_rule_decides_its_own_household(R, household):
     assert '+'.join(sorted(set(got), key=R.UNKNOWN_RULES.index)) == (rules or '')
     assert R.unknown_sale(frame).sum() == len(got)
     if value is not None:
-        assert revenue['Derivation'].fillna('').tolist() == [KEY if value and rules else '']
+        assert revenue['Derivation'].fillna('').tolist() == [KEY if household in LOWER else '']
 
 
 def test_a_lower_bound_is_marked_on_its_household(R):
@@ -359,28 +361,33 @@ def test_a_wave_that_does_not_serve_the_marker_is_summed_as_before(R):
     # ... and the same wave of an adopter does apply them.
     adopter = gross_crop_revenue(_production([('w', *row[1:]) for row in rows]))
     assert adopter['Gross_crop_revenue'].droplevel('t').to_dict() == {'g': 100, 'p': 100}
-    assert adopter['Derivation'].notna().all()
+    # g holds only a harvest with no sale record (no lower bound); p a sold quantity too.
+    assert adopter['Derivation'].notna().droplevel('t').to_dict() == {'g': False, 'p': True}
 
 
-def test_the_rules_that_make_a_lower_bound_are_one_tuple(R, monkeypatch):
-    """Review G2 is with the maintainer.  As built every rule marks a positive sum
-    (option a).  Option (b), a harvest with no sale record never makes a lower bound
-    and still makes a zero missing, is that rule taken out of ``LOWER_BOUND_RULES``."""
-    assert R.LOWER_BOUND_RULES == R.UNKNOWN_RULES
+def test_a_harvest_with_no_sale_record_never_makes_a_lower_bound(R, monkeypatch):
+    """Ruling of 2027-01-01 (review G2, option b): a harvest with no sale record
+    makes a ZERO missing and never marks a positive sum.  The rules that mark one
+    are one tuple, ``LOWER_BOUND_RULES``; with the rule put back in it (option a,
+    as first built) exactly the household whose only unknown is that rule is marked."""
+    assert R.LOWER_BOUND_RULES == tuple(r for r in R.UNKNOWN_RULES if r != R.UNKNOWN_NO_RECORD)
     frame = _production(D3 + [('w', 'sale+none+yes', '1', 'mil', 5, 2, 100, 'reported'),
                               ('w', 'sale+none+yes', '1', 'riz', 5, N, N, pd.NA),
                               ('w', 'sale+none+yes', '1', 'blé', 5, N, N, 'gate-yes-blank')])
     built = gross_crop_revenue(frame)
-    monkeypatch.setattr(R, 'LOWER_BOUND_RULES',
-                        tuple(r for r in R.UNKNOWN_RULES if r != R.UNKNOWN_NO_RECORD))
-    option_b = gross_crop_revenue(frame)
-    pd.testing.assert_series_equal(built['Gross_crop_revenue'], option_b['Gross_crop_revenue'])
     marked = lambda r: set(r.index[r['Derivation'].notna()].get_level_values('i'))  # noqa: E731
-    assert marked(built) - marked(option_b) == {'sale+none'}
-    assert 'sale+none+yes' in marked(option_b) and 'no+none' not in option_b.index.get_level_values('i')
-    rules = option_b.attrs['gross_crop_revenue_unknown']['rules']
+    assert 'sale+none' in built.index.get_level_values('i') and 'sale+none' not in marked(built)
+    assert 'sale+none+yes' in marked(built) and 'no+none' not in built.index.get_level_values('i')
+    rules = built.attrs['gross_crop_revenue_unknown']['rules']
     assert 'harvest-without-sale-record' not in rules['positive_lower_bound']['w']
-    assert rules['zero_omitted'] == built.attrs['gross_crop_revenue_unknown']['rules']['zero_omitted']
+    assert rules['positive_lower_bound']['w']['gate-yes-blank'] >= 1
+    assert rules['zero_omitted']['w']['harvest-without-sale-record'] == _tally(OMITTED)['harvest-without-sale-record']
+    monkeypatch.setattr(R, 'LOWER_BOUND_RULES', R.UNKNOWN_RULES)
+    option_a = gross_crop_revenue(frame)
+    pd.testing.assert_series_equal(built['Gross_crop_revenue'], option_a['Gross_crop_revenue'])
+    assert marked(option_a) - marked(built) == {'sale+none'}
+    assert (option_a.attrs['gross_crop_revenue_unknown']['rules']['zero_omitted']
+            == rules['zero_omitted'])
 
 
 def test_the_households_left_out_are_a_registered_deletion(R):

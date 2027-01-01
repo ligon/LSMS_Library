@@ -403,7 +403,9 @@ a zero, and an unanswered gate with no positive harvest says nothing.
   `::gross_crop_revenue::zero-beside-unknown-sale-omitted` returns the sale
   rows of the households left out (`derivation_inputs`).
 - **A lower bound.** A household with a positive sum beside such a sale is
-  kept. Its row carries `Derivation` =
+  kept. A harvested crop with no sale record is the exception: it keeps a
+  zero from being listed and never marks a positive sum, which is served as
+  it is. Otherwise the row carries `Derivation` =
   `::gross_crop_revenue::lower-bound-beside-unknown-sale`, and
   `Country(c).derivation_inputs(key)` returns the sale rows behind it, with
   `Unknown_sale` naming the rule on each row of unknown size.

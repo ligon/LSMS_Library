@@ -111,10 +111,12 @@ LOWER_BOUND_KEY = '::gross_crop_revenue::lower-bound-beside-unknown-sale'
 #: sale of unknown size.  A deletion (``rows: 0``): no row survives to carry it.
 OMITTED_KEY = '::gross_crop_revenue::zero-beside-unknown-sale-omitted'
 #: The rules that make a positive sum a lower bound.  A rule left out of this tuple
-#: still makes a ZERO missing and never marks a positive sum.  Awaiting the
-#: maintainer (review G2): whether :data:`UNKNOWN_NO_RECORD` belongs here.  As
-#: built it does (option a); option (b) is this tuple without it.
-LOWER_BOUND_RULES = UNKNOWN_RULES
+#: still makes a ZERO missing and never marks a positive sum.  Ruling of 2027-01-01
+#: (GH #2847, review G2, option b): :data:`UNKNOWN_NO_RECORD` is left out.  A harvest
+#: with no sale record mostly reflects how a survey's modules are keyed (a crop label
+#: over several codes, a crop the sale module cannot name), so it never makes a
+#: lower bound; it only keeps a household whose receipts sum to 0 from reading 0.
+LOWER_BOUND_RULES = tuple(r for r in UNKNOWN_RULES if r != UNKNOWN_NO_RECORD)
 #: The column :func:`lower_bound_inputs` adds: the rule a row takes, NA for none.
 UNKNOWN_SALE_COLUMN = 'Unknown_sale'
 
@@ -422,6 +424,8 @@ def _revenue_inputs(key, wave, country):
         by = list(revenue.index.names)
         household = pd.MultiIndex.from_arrays([rows.index.get_level_values(x) for x in by], names=by)
         rule = unknown_sale_rules(rows)
+        if key == LOWER_BOUND_KEY:      # only the rules that make a lower bound
+            rule = np.array([r if r in LOWER_BOUND_RULES else None for r in rule], dtype=object)
         unknown = np.array([r is not None for r in rule])
         receipt = pd.to_numeric(rows['Value_sold'], errors='coerce').notna().to_numpy()
         if key == LOWER_BOUND_KEY:
