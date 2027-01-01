@@ -320,3 +320,164 @@ class TestZeroBuildClosure:
                 if any("_malawi_plot_area_yield_test" in n for n in names):
                     importers.append(str(py.relative_to(pkg_root)))
         assert importers == []
+
+
+# ---------------------------------------------------------------------------
+# Held data: the headline results (pinned AFTER the freeze commit fbbce2c2d;
+# a pin records what was measured, it is not a target)
+# ---------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def held():
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return yt.run_malawi_plot_area_yield_test()
+
+
+@pytest.mark.requires_s3
+@pytest.mark.filterwarnings("ignore")
+class TestGH1977HeldYieldTest:
+    def test_join_and_sample_sizes(self, held):
+        ck = held["checks"]
+        assert ck["n_served_owned"] == 89_996 and ck["n_joined_to_pf"] == ck["n_pf"] == 89_993
+        assert ck["n_keys_duplicated"] == 0 and ck["n_area_mismatch"] == 0
+        assert ck["n_unjoined_with_area"] == 0
+        # per-crop kilograms over Area reproduce the default yield_kg(on='plot') exactly
+        assert ck["n_yield_kg"] == ck["n_yield_reproduced"] == 71_662
+        assert ck["yield_max_rel_diff"] == 0.0
+        assert ck["kg_factor_sources"] == {"metric": 124_032, "none": 72_657, "survey_kg": 319}
+        s2, s3 = held["main"]["code2"]["summary"], held["main"]["code3"]["summary"]
+        # the request's 537 / 1,123 are GPS-positive plots BEFORE the harvest restriction
+        assert (s2["n_gps_positive_est_positive"], s2["n_test_plots"]) == (537, 436)
+        assert (s3["n_gps_positive_est_positive"], s3["n_test_plots"]) == (1_123, 919)
+        assert held["classifier"]["code2"]["class_counts"] == {"hectares": 217, "acres": 320}
+        assert s2["truth_counts"] == {"acres": 265, "hectares": 171}
+        assert held["shipped"]["code2"]["summary"]["n_test_plots"] == 463
+        assert held["shipped"]["code3"]["summary"]["n_test_plots"] == 1_006
+
+    def test_reference_spread_is_wider_than_the_hectare_acre_gap(self, held):
+        sp = held["main"]["code2"]["summary"]["spread"]
+        assert sp["n_reference_plot_crops"] == 98_843 and sp["n_cells_ge_30"] == 181
+        assert sp["scale_median"] == pytest.approx(1.0657, abs=1e-3)
+        assert sp["scale_p10"] == pytest.approx(0.828, abs=1e-3)
+        assert sp["n_cells_scale_below_gap_half"] == 0
+        assert sp["maize_scale_median"] == pytest.approx(0.950, abs=1e-3)
+        assert sp["used"]["levels"] == {"crop_wave_region": 653, "crop_wave": 10, "crop": 1}
+
+    def test_code2_bar_is_not_met(self, held):
+        s = held["main"]["code2"]["summary"]
+        p, bar = s["pooled"], s["bar"]
+        assert (p["n_with_choice"], p["n_correct"]) == (436, 307)
+        assert (p["n_decisive"], p["n_decisive_correct"]) == (216, 163)
+        assert p["wilson_lower_decisive"] == pytest.approx(0.6931, abs=1e-4)
+        assert p["rule"]["n_within_2x"] == 243 and p["rule_always"]["n_within_2x"] == 272
+        assert {b: v["n_within_2x"] for b, v in p["baselines"].items()} == {
+            "labelled": 208, "all_acres": 243, "size": 229, "enum_loo": 274, "size_alt": 229}
+        assert p["n_any_within_2x"] == 360
+        assert not bar["decisive_accuracy_ge_85"] and not bar["wilson_lower_ge_80"]
+        assert not bar["share_decisive_ge_50"] and not bar["gain_ge_5pp"]
+        assert bar["gain_over_best_baseline"] == pytest.approx(-0.0711, abs=1e-4)
+        assert not bar["no_component_below_70"] and not bar["met"]
+        assert {k: (v["n"], v["n_decisive"], v["n_decisive_correct"]) for k, v in s["by_component"].items()} == {
+            "2010-11 Full": (39, 19, 17), "2013-14 Panel": (18, 8, 3), "2016-17 CS": (92, 56, 45),
+            "2016-17 Panel": (35, 18, 13), "2019-20 CS": (107, 44, 31), "2019-20 Panel": (25, 14, 12),
+            "2024-25 CS": (107, 48, 33), "2024-25 Panel": (13, 9, 9)}
+        assert {k: (v["n"], v["n_decisive"], v["n_decisive_correct"]) for k, v in s["by_size"].items()} == {
+            "gps_lt_1_ac": (201, 94, 80), "gps_1_to_2_5_ac": (124, 64, 51), "gps_ge_2_5_ac": (111, 58, 32)}
+        assert {k: (v["n"], v["n_decisive"], v["n_decisive_correct"]) for k, v in s["by_crops"].items()} == {
+            "1": (283, 108, 83), "2": (95, 65, 47), "3+": (58, 43, 33)}
+
+    def test_code3_bar_is_not_met(self, held):
+        s = held["main"]["code3"]["summary"]
+        p, a, bar = s["pooled"], s["among_any_within_2x"], s["bar"]
+        assert (p["n_with_choice"], p["n_correct"], p["n_decisive"], p["n_decisive_correct"]) == (912, 317, 144, 28)
+        assert p["n_any_within_2x"] == 573
+        assert (a["n"], a["n_decisive"], a["n_decisive_correct"]) == (573, 60, 28)
+        assert p["rule"]["n_within_2x"] == 53 and p["baselines"]["enum_loo"]["n_within_2x"] == 283
+        assert not bar["decisive_accuracy_ge_85"] and not bar["share_decisive_ge_50"]
+        assert not bar["overall_within_2x_ge_60"] and not bar["met"]
+        # the ill-posedness declared before the data: dropping (v) lifts decisiveness, not accuracy
+        assert int(held["code3_merged"]["scored"]["decisive"].sum()) == 636
+        two = held["two_reading_agreement"]
+        assert (two["n_with_choice"], two["n_agree"], two["n_decisive"], two["n_agree_decisive"]) == (912, 775, 867, 748)
+
+    def test_no_sensitivity_arm_meets_a_bar(self, held):
+        got = {(arm, u): (held[arm][f"code{u}"]["summary"]["n_test_plots"],
+                          held[arm][f"code{u}"]["summary"]["pooled"]["n_decisive"],
+                          held[arm][f"code{u}"]["summary"]["pooled"]["n_decisive_correct"],
+                          held[arm][f"code{u}"]["summary"]["bar"]["met"])
+               for arm in ("direct_test_only", "direct_both", "shipped") for u in (2, 3)}
+        assert got == {("direct_test_only", 2): (76, 47, 35, False), ("direct_test_only", 3): (341, 41, 11, False),
+                       ("direct_both", 2): (76, 27, 21, False), ("direct_both", 3): (341, 14, 2, False),
+                       ("shipped", 2): (463, 229, 180, False), ("shipped", 3): (1_006, 161, 34, False)}
+
+    def test_frozen_rule_on_the_plots_without_gps(self, held):
+        w2, w3 = held["without_gps"]["code2"], held["without_gps"]["code3"]
+        assert (w2["n_without_gps"], w2["n_with_kg"], w2["n_decisive"]) == (109, 85, 41)
+        assert w2["decisive_choice_counts"] == {"hectares": 26, "acres": 15}
+        assert (w3["n_without_gps"], w3["n_with_kg"], w3["n_decisive"]) == (34, 28, 3)
+        assert w3["decisive_choice_counts"] == {"perimeter_4s": 2, "literal_m2": 1}
+        assert w3["yield_labelled_all"]["median"] == pytest.approx(33_541.67, abs=0.01)
+        assert w2["yield_labelled_all"]["median"] == pytest.approx(625.0)
+        assert w2["yield_rule_all"]["median"] == pytest.approx(691.89, abs=0.01)
+
+    def test_square_of_the_answer_does_not_line_up_with_gps(self, held):
+        sq = held["square"]
+        assert sq["n"] == 1_123
+        assert sq["pooled"]["squared"]["n_within_2x"] == 320 and sq["pooled"]["squared"]["n_within_1_25x"] == 117
+        assert sq["pooled"]["literal"]["n_within_2x"] == 52 and sq["pooled"]["literal"]["n_within_1_25x"] == 21
+        assert sq["pooled"]["squared"]["median"] == pytest.approx(1.0982, abs=1e-4)
+        assert sq["pooled"]["n_squared_nearer"] == 880
+        el = sq["elasticity"]["pooled"]
+        assert el["ols"]["slope"] == pytest.approx(0.2522, abs=1e-4)
+        assert (el["ols"]["lo"], el["ols"]["hi"]) == pytest.approx((0.1774, 0.3270), abs=1e-4)
+        assert el["lad"]["slope"] == pytest.approx(0.341, abs=2e-3)
+        assert el["lad"]["hi"] < 1.0 and el["ols"]["hi"] < 1.0      # neither 1 (areas) nor 2 (distances)
+        assert el["rma_slope"] == pytest.approx(1.098, abs=1e-3)
+        assert sq["elasticity"]["by_wave"]["2019-20"]["ols"]["slope"] == pytest.approx(0.4298, abs=1e-4)
+        assert sq["cut"]["full_sample_cut"] == pytest.approx(85.5)
+        assert sq["cut"]["cv_accuracy"] == pytest.approx(0.8513, abs=1e-4)
+        assert sq["cut"]["majority_class_accuracy"] == pytest.approx(0.7836, abs=1e-4)
+        assert sq["variant_ranking"] == ["side_metres", "side_yards", "side_paces", "semi_perimeter_2s",
+                                         "side_feet", "perimeter_4s", "literal_m2"]
+        assert sq["free_scale"]["share_within_2x_at_k_best"] == pytest.approx(0.3045, abs=1e-4)
+        ns = sq["number_shape"]
+        assert (ns["n_integer_ge_1"], ns["n_perfect_square"], ns["n_prime_gt_5"]) == (1_100, 116, 27)
+        assert ns["expected_share_perfect_square_smooth"] == pytest.approx(0.1222, abs=1e-4)
+        en = sq["enumerators"]
+        assert (en["n_with_ge_5"], en["n_ge5_squared_share_ge_80"], en["n_ge5_squared_share_le_20"],
+                en["n_ge5_mixed"]) == (53, 35, 3, 15)
+
+    def test_no_classifier_is_worth_proposing(self, held):
+        c2, c3 = held["classifier"]["code2"], held["classifier"]["code3"]
+        assert c2["n_folds"] == {"leave_one_component_out": 8, "leave_one_district_out": 35}
+        assert c3["n_folds"] == {"leave_one_component_out": 8, "leave_one_district_out": 37}
+        assert c3["readings"] == ["literal_m2", "square_side_m", "square_side_pace", "square_side_ft"]
+        assert c3["class_counts"] == {"literal_m2": 52, "square_side_m": 276, "square_side_pace": 200,
+                                      "square_side_ft": 150, "none": 445}
+        for c in (c2, c3):
+            assert not any(m["bar"]["met"] for m in c["models"].values())
+            for m in c["models"].values():           # nothing reaches 50% coverage at 0.85
+                for sch in m["schemes"].values():
+                    assert sch["abstain"]["0.85"]["coverage"] < 0.5
+        assert c2["best"] == {"name": "logit|all", "selected_by": "overall_accuracy"}
+        assert c3["best"] == {"name": "tree|all", "selected_by": "overall_accuracy"}
+
+        def at85(c, name):
+            return {k: (v["abstain"]["0.85"]["n_classified"], round(v["accuracy"], 4))
+                    for k, v in c["models"][name]["schemes"].items()}
+
+        assert at85(c2, "logit|all") == {"leave_one_component_out": (97, 0.6965),
+                                         "leave_one_district_out": (105, 0.6983)}
+        assert at85(c2, "logit|number") == {"leave_one_component_out": (0, 0.5791),
+                                            "leave_one_district_out": (0, 0.594)}
+        assert at85(c2, "yield_rule")["leave_one_component_out"] == (216, 0.6574)
+        assert at85(c3, "tree|all") == {"leave_one_component_out": (155, 0.4978),
+                                        "leave_one_district_out": (174, 0.5361)}
+        assert at85(c3, "yield_rule")["leave_one_component_out"] == (548, 0.268)
+        assert (c2["without_gps"]["n"], c2["without_gps"]["n_classified"]) == (109, 26)
+        assert c2["without_gps"]["classified_counts"] == {"acres": 17, "hectares": 9}
+        assert (c3["without_gps"]["n"], c3["without_gps"]["n_classified"]) == (34, 3)
+        assert c3["without_gps"]["classified_counts"] == {"none": 3}

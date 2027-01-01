@@ -1,6 +1,232 @@
 #+title: Contents
 #+TODO: TODO WAITING | DONE
 
+* 2027-01-01 -- Can yields, or any GPS-free classifier, choose a reading of code 2 / code 3 plot areas?  No (GH #1977, measurement)
+
+Requested by AgWelfare on GH #1977 (2026-12-31), with two additions from the
+maintainer (2027-01-01: is the code 3 answer a linear distance; treat the choice
+as a classification problem).  *Nothing served changes and no cache hash moves.*
+The code is =lsms_library/_malawi_plot_area_yield_test.py= (imported by no
+builder), pinned by =tests/test_gh1977_malawi_plot_area_yield_test.py=.  The
+rule, candidates, reference cells, baselines, bars, features, models and
+validation schemes were committed (=fbbce2c2d=) before anything was scored on
+held data; the module docstring holds the pre-registration verbatim.  It
+extends the 2026-12-29 audit below.  *No bar is met, for either code, by the
+yield rule or by any classifier.*
+
+** What was measured on, and what the kilograms are
+
+- /Sample./  The request's 537 code 2 and 1,123 code 3 plots are the
+  GPS-positive plots /before/ the harvest restriction.  With a positive harvest
+  in kilograms under the default =yield_kg(on='plot')= ladder there are *436*
+  and *919* (truth on the 436: 171 hectares, 265 acres; on all 537 it is the
+  audit's 217 / 320).  Of the 101 / 204 that drop out, 27 / 87 have a harvest
+  only in units the default ladder does not convert, and 74 / 117 have no
+  harvest row on the plot under either ladder.  Without GPS: 109 / 34 plots, of
+  which 85 / 28 have kilograms.
+- /Idiosyncrasy that matters here: the default ladder converts three units./
+  On Malawi, =harvest_kg(cp)= serves =Kilogramme=, =50 kg Bag= and =90 kg Bag=
+  (124,032 rows, =metric=) and the 319 rows with a =Quantity_kg=; 72,657 rows
+  (pails, ox-carts, baskets, bunches, =Unknown=) read =none= and add nothing,
+  so a plot's kilograms can be incomplete.  "Directly reported kilograms" is
+  =Kilogramme= alone: 30% of the code 2 test plot-crops and 50% of code 3's.
+  The shipped IHS5 factors (=crop_conversion_factors=) are a side arm.
+- =Farm-level= and =unknown_plot= rows name no plot and are out.  Cross-section
+  and panel households are separate wave-components (eight), and the 1,306
+  2024-25 Panel refresh copies stay out, as in the audit.  Keys join the served
+  frames through =updated_ids= (89,993 of 89,996 served-owned rows; the other
+  three have no area), and per-crop kilograms over =Area= reproduce all 71,662
+  default yields exactly.
+- /Reference./  98,843 plot-crops on 80,366 GPS-measured code 1 plots.  The
+  robust scale of log yield within crop x wave x region cells of 30 or more
+  (181 cells) has median *1.07* (p10 0.83, p90 1.36; maize 0.95); no cell is
+  below 0.45.  Hectares and acres are *0.90* log points apart, so one crop
+  separates them by 0.85 of a scale: a nearest-reading choice on one crop is
+  wrong about a third of the time (0.33 under normality) before any other noise.
+
+** Code 2 (hectares or acres): bar NOT met
+
+| 436 test plots                                   | result            | bar      |
+|--------------------------------------------------+-------------------+----------|
+| accuracy, all choices                            | 307 / 436 (70.4%) |          |
+| share decisive (margin >= 2.0)                   | 216 / 436 (49.5%) | >= 50%   |
+| accuracy among decisive                          | 163 / 216 (75.5%) | >= 85%   |
+| Wilson 95% lower bound                           | 69.3%             | >= 80%   |
+| rule within 2x of GPS (not decisive -> labelled) | 243 / 436 (55.7%) |          |
+| best baseline within 2x (enumerator)             | 274 / 436 (62.8%) |          |
+| gain over best baseline                          | -7.1 points       | >= +5    |
+| wave-components with >= 30 decisive below 70%    | 2024-25 CS 68.8%  | none     |
+
+Within 2x and median absolute log error: as labelled 47.7% / 0.74; all acres
+55.7% / 0.63; size pattern (=est < 1.0= is acres) 52.5% / 0.65 (the 2.5 cut:
+52.5% / 0.68); enumerator leave-one-out 62.8% / 0.49; the rule 55.7% / 0.61;
+the rule's choice whether decisive or not 62.4% / 0.49; the better of the two
+readings 82.6% / 0.27.
+
+| wave-component | plots | decisive | correct | GPS size bin  | plots | decisive | correct | crops used | plots | decisive | correct |
+|----------------+-------+----------+---------+---------------+-------+----------+---------+------------+-------+----------+---------|
+| 2010-11 Full   |    39 |       19 |      17 | under 1 acre  |   201 |       94 |      80 | 1          |   283 |      108 |      83 |
+| 2013-14 Panel  |    18 |        8 |       3 | 1 to 2.5      |   124 |       64 |      51 | 2          |    95 |       65 |      47 |
+| 2016-17 CS     |    92 |       56 |      45 | 2.5 and over  |   111 |       58 |      32 | 3 or more  |    58 |       43 |      33 |
+| 2016-17 Panel  |    35 |       18 |      13 |               |       |          |         |            |       |          |         |
+| 2019-20 CS     |   107 |       44 |      31 |               |       |          |         |            |       |          |         |
+| 2019-20 Panel  |    25 |       14 |      12 |               |       |          |         |            |       |          |         |
+| 2024-25 CS     |   107 |       48 |      33 |               |       |          |         |            |       |          |         |
+| 2024-25 Panel  |    13 |        9 |       9 |               |       |          |         |            |       |          |         |
+
+The rule is worst where the audit found true hectares: on plots of 2.5 acres
+and over, 32 of 58 decisive choices are right (55.2%).  More crops make a
+choice decisive more often (38% -> 74%) without making it more accurate.
+
+/Sensitivities (no bar met)./  Directly reported kilograms, test plots only:
+76 plots, 47 decisive, 35 right (74.5%).  Reference restricted too: 27
+decisive, 21 right (77.8%).  Shipped factors: 463 plots, 229 decisive, 180
+right (78.6%; Wilson 72.8%), rule 57.7% within 2x against the enumerator's 63.9%.
+
+** Code 3 (square metres): bar NOT met, and ill-posed as written
+
+Some registered candidate is within 2x of GPS on 573 of 919 test plots (62.4%),
+so 62.4% is the most any rule over these candidates could reach; the bar asks
+for 60% overall.  Among the 573: 60 decisive (10.5%; bar 50%), 28 of them right
+(46.7%; Wilson 34.6%; bar 85% / 80%).  Overall the rule is within 2x on 53 of
+919 (5.8%; as labelled 4.6%, all acres 1.7%, size pattern 4.7%, enumerator
+30.8%); its choice whether decisive or not on 317 (34.5%).  No wave-component
+has 30 decisive plots.
+
+The 2.0 margin cannot separate (ii) side in metres from (v) side in yards,
+which are 0.18 log points of area apart; this was declared before the data.
+With (v) dropped (supplementary): 636 of 919 decisive, 208 right (32.7%); among
+the 573, 316 decisive (55.1%), 65.8% right.  Still far from the bar.
+
+** The rule on the plots without GPS (=Area= is the estimate)
+
+- Code 2: 109 plots, 85 with kilograms, all with a choice, *41 decisive* (26
+  hectares, 15 acres).  Yield as labelled: median 625 kg/ha (quartiles 281,
+  1,833); with the 15 decisive acre readings applied: 692 (400, 1,833).  The 15
+  move from a median 150 to 371 kg/ha; the 26 read as hectares have a median
+  2,900 kg/ha.  A reading decided this way is the one that makes the yield
+  ordinary.
+- Code 3: 34 plots, 28 with kilograms, *3 decisive* (2 perimeter, 1 literal).
+  Yield as labelled: median 33,542 kg/ha, 21 of 28 above 10,000; unchanged by
+  three readings.  Taking every choice, decisive or not, gives a median 1,344
+  kg/ha with 2 above 10,000 -- a reading chosen /because/ it gives an ordinary
+  yield, which is the circularity the request warns of.
+
+** Is the code 3 answer a linear distance?  (GPS only, 1,123 plots)
+
+"The square of the answer" is the audit's hypothesis (ii), =square_side_m=.
+
+| wave-component | plots | est^2/m2 median | IQR           | within 1.25x | within 2x | est/m2 median | within 1.25x | within 2x | squared nearer |
+|----------------+-------+-----------------+---------------+--------------+-----------+---------------+--------------+-----------+----------------|
+| 2010-11 Full   |    13 |            0.30 | [0.00, 1.33]  |         7.7% |     15.4% |        0.0099 |         0.0% |      0.0% |          38.5% |
+| 2013-14 Panel  |     3 |           30.79 | [15.4, 51.0]  |         0.0% |      0.0% |        0.1272 |         0.0% |     33.3% |          33.3% |
+| 2016-17 CS     |   175 |            2.87 | [0.95, 10.09] |         8.0% |     22.9% |        0.0741 |         2.9% |      7.4% |          70.3% |
+| 2016-17 Panel  |    38 |            1.47 | [0.52, 14.16] |         2.6% |     26.3% |        0.0471 |         5.3% |      7.9% |          68.4% |
+| 2019-20 CS     |   427 |            1.24 | [0.38, 4.77]  |         9.4% |     29.7% |        0.0618 |         2.3% |      5.4% |          79.9% |
+| 2019-20 Panel  |   229 |            0.59 | [0.24, 1.21]  |        16.6% |     36.2% |        0.0386 |         0.0% |      1.3% |          91.7% |
+| 2024-25 CS     |   202 |            1.01 | [0.21, 7.01]  |         8.9% |     24.3% |        0.0494 |         2.0% |      4.0% |          73.8% |
+| 2024-25 Panel  |    36 |            1.02 | [0.29, 6.18]  |        13.9% |     25.0% |        0.0824 |         0.0% |      2.8% |          69.4% |
+| Pooled         | 1,123 |            1.10 | [0.31, 4.82]  |        10.4% |     28.5% |        0.0562 |         1.9% |      4.6% |          78.4% |
+
+- /Elasticity of GPS m2 with respect to the answer/ (2 = distances, 1 = areas):
+
+  | wave    | plots | OLS [HC1 95%]       | median regression [bootstrap 95%] | reduced major axis | 1 / reverse slope |
+  |---------+-------+---------------------+-----------------------------------+--------------------+-------------------|
+  | 2010-11 |    13 | 0.26 [0.02, 0.49]   | 0.09 [-0.07, 0.57]                |               0.46 |              0.81 |
+  | 2016-17 |   213 | 0.09 [-0.12, 0.30]  | 0.22 [-0.11, 0.51]                |               1.23 |             16.61 |
+  | 2019-20 |   656 | 0.43 [0.32, 0.54]   | 0.48 [0.38, 0.58]                 |               1.29 |              3.88 |
+  | 2024-25 |   238 | 0.06 [-0.07, 0.19]  | 0.17 [0.00, 0.24]                 |               0.87 |             12.88 |
+  | Pooled  | 1,123 | 0.25 [0.18, 0.33]   | 0.34 [0.27, 0.43]                 |               1.10 |              4.78 |
+
+  (2013-14 has 3 plots.)  Every interval excludes both 1 and 2.  The answer
+  barely moves with the size of the plot (=r= = 0.23), so the errors-in-variables
+  bracket [0.25, 4.78] contains both stories and rules out neither: the slope
+  cannot tell distances from areas.  2019-20 Panel is the one file with a steeper
+  line (OLS 0.79, median regression 1.06).
+- /Two readings per plot./  The square is log-nearer GPS on 880 plots (78.4%)
+  and the literal reading on 243; but "nearer" is not "near": 320 squares and
+  52 literal readings are within 2x.  Which is nearer is mostly arithmetic: a
+  plot has a median 364 m2 and the answer a median 20, so a small number can
+  only be nearer squared.
+  The GPS-free cut that best separates them is =est < 85.5= (squared below),
+  the same cut in four of five leave-one-wave-out folds (83.5 in the fifth):
+  cross-validated accuracy 85.1% against 78.4% for "always squared"; balanced
+  accuracy 70.9%.
+- /Variants of the linear story/ (share within 2x; median ratio to GPS): side
+  in metres 28.5% (1.10), yards 28.0% (0.92), paces of 0.636 m 24.3% (0.44),
+  semi-perimeter 19.3% (0.27), feet 13.4% (0.10), perimeter 10.7% (0.07),
+  literal 4.6% (0.056).  All the linear variants are one reading times a
+  constant, so they share one spread (IQR ratio 15.6); the best single scale,
+  1.17 m per unit, reaches 30.5%.  No scale of a linear reading recovers area.
+- /Products./  116 of 1,100 whole numbers are perfect squares (10.5%) against
+  12.2% expected of a smooth distribution with these magnitudes: no excess.  27
+  are primes above 5; 85.5% are multiples of 5 and 65.4% of 10.  The numbers
+  are round, not products.
+- /Enumerators and districts./  Of 53 enumerators with at least 5 such plots
+  (924 plots), 35 have the square nearer on at least 80% of their plots, 3 on
+  at most 20%, and 15 are mixed.  The top decile of 161 enumerators holds 60.0%
+  of squared-type plots, 60.1% of literal-type and 55.5% of all: no
+  concentration of one type.  Among the 14 districts with 20 or more plots the
+  squared share runs from 55.0% (Chiradzulu) to 90.5% (Zomba).
+- /Do yields agree with GPS about literal versus squared?/  On 912 plots with a
+  choice between just these two, yields agree with GPS on 775 (85.0%); on the
+  867 decisive ones, 748 (86.3%).  But yields choose the square on 113 of the
+  190 plots where GPS says literal, and the agreement is little more than both
+  preferring the square (GPS 79%, yields 89%).  It says which of two wrong
+  readings is less wrong, not the area.
+
+** As a classification problem (GPS-free features): no classifier worth proposing
+
+Labels: code 2 hectares 217 / acres 320 (537 plots).  Code 3 (1,123 plots), by
+the admission rule fixed beforehand: literal 52, side in metres 276, side in
+paces 200, side in feet 150, *none within 2x 445*.  Validation: leave one
+wave-component out (8 folds) and leave one district out (35 / 37 folds).  Bar:
+accuracy among classified (probability >= 0.85) of at least 85% with coverage
+of at least 50% under both schemes.  *No model reaches 50% coverage at 0.85
+under either scheme, for either code.*
+
+| code 2, out of sample (component / district) | accuracy, all | classified at 0.85 | accuracy among them | within 2x if every prediction is used |
+|----------------------------------------------+---------------+--------------------+---------------------+---------------------------------------|
+| always acres (majority)                      | 59.6%         |                    |                     | 57.0% (all acres: 306 / 537)          |
+| cut on the number                            | 59.6 / 59.6%  | 0 / 0              |                     | 57.0 / 57.0%                          |
+| tree, number only                            | 54.6 / 58.7%  | 2 / 9              | 50.0 / 44.4%        | 55.3 / 55.9%                          |
+| logit, number + context                      | 58.8 / 60.9%  | 39 / 32            | 71.8 / 71.9%        | 56.6 / 57.7%                          |
+| logit, + enumerator tendency                 | 68.7 / 69.1%  | 81 / 93            | 79.0 / 80.6%        | 65.2 / 64.4%                          |
+| logit, + yield quantities (all)              | 69.6 / 69.8%  | 97 / 105           | 81.4 / 81.0%        | 64.8 / 65.0%                          |
+| tree, all                                    | 66.3 / 68.5%  | 133 / 143          | 91.0 / 87.4%        | 61.8 / 63.9%                          |
+| yield rule alone (classified = decisive)     | 65.7%         | 216                | 75.5%               | 59.8%                                 |
+
+- /Which features carry it./  Code 2: the size of the number alone is no better
+  than "always acres"; the plot's and household's other answers add nothing
+  measurable; the enumerator's record on other households' measured plots adds
+  about 9 points; the yield quantities add about 1 point of accuracy beyond
+  that (69.6 against 68.7, 69.8 against 69.1), and in the tree lift the
+  confident quarter from 78-84% to 87-91% right.  So AgWelfare's question has a
+  direct answer: *yields add little beyond what is known without them, and the
+  one feature that matters is the enumerator, which needs other plots' GPS.*
+- Code 3: overall accuracy is 41-54% over five classes (the largest, =none=, is
+  39.6%).  The number carries it (tree importance 0.75, the enumerator's share
+  of =none= 0.22, yields 0.02); the tree with yields matches the tree without
+  (49.8 against 49.6, 53.6 against 52.7).  What the confident classifications
+  say is =none=: at 0.85 the tree classifies 155 / 174 plots at 84.5 / 85.1%,
+  and with abstention the area within 2x stays at 58 / 67 of 1,123 against 52
+  as labelled.  Using every prediction gives 26-31% within 2x, below the
+  enumerator baseline's 30.8% on the test plots.  The yield rule over the
+  label's readings is right on 27.7% of its 548 decisive plots.
+- /Applied to the plots without GPS/ (frozen best by the stated rule; neither
+  passed).  Code 2, logit on all features: 26 of 109 classified (17 acres, 9
+  hectares), 83 abstentions; area 333.71 -> 255.90 ha; yield median 625 -> 750
+  kg/ha on the 85 harvested.  Code 3, tree on all features: 3 of 34 classified,
+  all three =none=; no area changes.
+
+** What was not checked
+
+The rule on a crop-specific planted share (none is served on these rosters);
+unfinished harvests; whether yields on code 1 plots with the farmer's estimate
+in place of GPS would give a different reference; any model beyond the three
+named; a code 2 =none= class.  The enumerator tendency is computed once from all
+GPS plots, not inside folds.
+
 * 2026-12-29 -- =plot_features= self-reported units =Hectare (2)= and =Square Meters (3)= against GPS (GH #1977, pre-ruling audit)
 
 Pre-ruling measurement across all eight Module C files of the five built
