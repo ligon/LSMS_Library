@@ -66,7 +66,8 @@ import mapping
 # script's own directory, which is where the Makefile runs it
 # (`cd $(@D) && python food_acquired.py`) and which every `../Data/...` read
 # in this file already assumes.
-from ghanalss import to_country_food_labels, reconcile_after_crosswalk
+from ghanalss import (to_country_food_labels, reconcile_after_crosswalk,
+                      gallon_of_liquid_states_litres)
 from lsms_library.local_tools import (get_categorical_mapping, format_id,
                                       df_data_grabber, _to_numeric,
                                       to_parquet, df_from_orgfile)
@@ -218,4 +219,6 @@ if __name__=='__main__':
     # guinea corn + sorghum are one crop on two 8h lines -> one j; reduce
     # here, on the canonical grain, not in core (Trap 9).
     fa = reconcile_after_crosswalk(fa)
+    # GH #2793: a liquid by the gallon states its volume in the label.
+    fa = gallon_of_liquid_states_litres(fa, '1991-92')
     to_parquet(fa,'food_acquired.parquet')

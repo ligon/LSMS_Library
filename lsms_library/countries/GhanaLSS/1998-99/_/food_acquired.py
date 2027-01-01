@@ -44,7 +44,7 @@ import pandas as pd
 sys.path.append('../../_')
 from ghanalss import (reduce_duplicate_food_rows, derive_produced_farmgate_value,
                       to_country_food_labels, reconcile_after_crosswalk,
-                      decode_food_codes)
+                      decode_food_codes, gallon_of_liquid_states_litres)
 
 t = '1998-99'
 
@@ -235,4 +235,6 @@ fa = to_country_food_labels(fa, '1998-99')
 # guinea corn + sorghum are one crop on two 8h lines -> one j; reduce
 # here, on the canonical grain, not in core (Trap 9).
 fa = reconcile_after_crosswalk(fa)
+# GH #2793: a liquid by the gallon states its volume in the label.
+fa = gallon_of_liquid_states_litres(fa, '1998-99')
 to_parquet(fa, 'food_acquired.parquet')

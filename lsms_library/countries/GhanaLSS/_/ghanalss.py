@@ -906,6 +906,64 @@ def unrecorded_unit_to_count(df, wave):
     return out
 
 
+# GH #2793 (ruling @ligon, 2026-12-31): a Gallon is a stated VOLUME, not a
+# weight inferred from prices.  No Gallon is ever purchased, so its kilograms
+# came from own-production rows alone: 0.676 kg for nine items, set by
+# home-produced alcohol valued by the gallon at less than a litre.
+#
+# The volume is stated the way the library reads any stated size: in the
+# label.  ``Gallon (4.54609 litres)`` is read by the kilogram ladder and by
+# ``units='iu'`` exactly as a litre is (1 kg per litre by default, dropped
+# under ``volume_as_mass=False``, litres in ``iu``), with no weight declared
+# and no shared code.  The size is the imperial gallon.  It is the library's
+# statement, NOT the questionnaire's: every GSS form prints the bare word.
+# Evidence and its limits: CONTENTS.org, "A Gallon is a stated volume".
+#
+# Only for liquids: drinks, and oils that pour.  A "gallon" of eggs, coconuts,
+# palm nuts, oil seeds or shea butter keeps the bare label and whatever the
+# ladder infers for it; a gallon measure of a solid is not 4.5 kg.  Food only:
+# the crop and input tables do not pass through here.
+GALLON = 'Gallon'
+GALLON_LITRES = 4.54609
+GALLON_OF_LIQUID = f'{GALLON} ({GALLON_LITRES} litres)'
+#: Country ``j`` labels.  The first five are every liquid served by the
+#: gallon today (1,050 rows); the rest are listed so that a gallon of pito
+#: in a later build is not left behind.
+LIQUID_ITEMS = (
+    'Other Alcoholic Beverages', 'Oil (palm)', 'Milk (fresh)',
+    'Other Beverages', 'Other Oils',
+    'Akpeteshie', 'Beer', 'Bitters', 'Gin', 'Juice', 'Malt Drinks (bottle)',
+    'Malt Drinks (canned)', 'Milk (evaporated)', 'Oil (coconut)',
+    'Oil (groundnut)', 'Oil (palm kernel)', 'Oil (vegetable)', 'Other Drinks',
+    'Other Spirits', 'Pito', 'Soft Drinks', 'Vinegar', 'Water', 'Wine',
+)
+
+
+def gallon_of_liquid_states_litres(df, wave):
+    """Serve a liquid's ``Gallon`` rows as :data:`GALLON_OF_LIQUID`.
+
+    Runs on the COUNTRY ``j`` axis (after :func:`to_country_food_labels`) and
+    on the canonical ``u``.  Pure relabel of the ``u`` level: no value moves,
+    nothing is summed or dropped, and the index must stay unique (CONTENTS.org
+    Trap 9), which is asserted.
+    """
+    idx = df.index.to_frame(index=False)
+    hit = (idx['u'].astype('string').eq(GALLON)
+           & idx['j'].isin(LIQUID_ITEMS)).fillna(False).to_numpy()
+    if not hit.any():
+        return df
+    idx['u'] = idx['u'].astype(object)
+    idx.loc[hit, 'u'] = GALLON_OF_LIQUID
+    out = df.copy()
+    out.index = pd.MultiIndex.from_frame(idx)
+    if out.index.duplicated().any():
+        raise AssertionError(
+            f'GhanaLSS {wave}: relabelling {int(hit.sum())} liquid Gallon rows '
+            f'to {GALLON_OF_LIQUID!r} collided with an existing row on '
+            f'{list(out.index.names)} (CONTENTS.org Trap 9)')
+    return out
+
+
 _ADDITIVE_MEASURES = ('Expenditure',)
 
 

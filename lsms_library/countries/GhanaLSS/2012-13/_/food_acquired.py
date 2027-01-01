@@ -35,7 +35,8 @@ sys.path.append('../../_')
 # rung currently resolves to nothing; it is reserved, not dead.
 sys.path.append('../../../_/')
 from ghanalss import (decode_food_codes, derive_produced_farmgate_value,
-                      to_country_food_labels, unrecorded_unit_to_count)
+                      to_country_food_labels, unrecorded_unit_to_count,
+                      gallon_of_liquid_states_litres)
 from lsms_library.local_tools import (get_categorical_mapping, df_data_grabber,
                                        format_id, _to_numeric, to_parquet,
                                        get_dataframe, df_from_orgfile)
@@ -207,4 +208,6 @@ if __name__ == '__main__':
     # and fresh coconut prices like one item -> the count unit 'Single'
     # (ghanalss.UNRECORDED_UNIT_IS_COUNT).
     fa = unrecorded_unit_to_count(fa, '2012-13')
+    # GH #2793: a liquid by the gallon states its volume in the label.
+    fa = gallon_of_liquid_states_litres(fa, '2012-13')
     to_parquet(fa, 'food_acquired.parquet')
