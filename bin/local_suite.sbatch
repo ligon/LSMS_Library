@@ -6,6 +6,8 @@
 # The ordinary suite on ONE commit, offline: the command of CI's `unit-tests`
 # job (ci.yml), in a fresh clone with a private, empty data root and no
 # credentials, so every `requires_s3` test skips, as it does on GitHub.
+# A quick pre-check only: it is no part of a `local-certified` certificate,
+# which rests on bin/local_suite_full.sbatch alone (GH #2846).
 #
 #   sbatch -A ACCOUNT -p PARTITION [-q QOS] -J suite-TAG bin/local_suite.sbatch TAG SHA
 #

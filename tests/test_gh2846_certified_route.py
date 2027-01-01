@@ -26,9 +26,12 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / '.github/workflows/pr-data-validation.yml'
 BINDING = '.github/scripts/pr_certified_route.py'
+DOCS_LANE = '.github/scripts/pr_docs_lane.py'
+DOC = 'docs/guide/feature.md'
 CHECKOUT = '.github/scripts/pr_data_checkout.py'
 HEAD, BASE, TREE = 'a' * 40, 'b' * 40, 'c' * 40
-DESCRIPTION = f'v1 base={BASE} tree={TREE} unit=29141/9413 data=9400/12'
+COUNTS = 'tests=37158 passed=33823 skipped=3331'
+DESCRIPTION = f'v1 base={BASE} tree={TREE} {COUNTS}'
 NATIVE = ('DATA_DEPENDENCIES', 'DATA_CREDENTIALS', 'DATA_READER', 'DATA_PREBUILD', 'DATA_FINALIZE', 'DATA_RECIPE')
 
 
@@ -85,7 +88,7 @@ def lookup():
 def test_a_success_by_a_writer_on_the_head_is_a_certificate(lookup):
     assert lookup['read_certificate']([status()], WRITER, HEAD) == {
         'certificate': 'verified', 'certificate_base': BASE, 'certificate_tree': TREE,
-        'certificate_id': '7', 'certificate_counts': 'unit=29141/9413 data=9400/12'}
+        'certificate_id': '7', 'certificate_counts': COUNTS}
     assert lookup['read_certificate']([status(login='owner')], WRITER, HEAD)['certificate'] == 'verified'
 
 
@@ -106,9 +109,10 @@ def test_a_success_by_a_writer_on_the_head_is_a_certificate(lookup):
     [status(description=DESCRIPTION.replace('v1', 'v2'))],
     [status(description=DESCRIPTION.replace(BASE, 'B' * 40))],
     [status(description=DESCRIPTION.replace(TREE, 'c' * 39))],
-    [status(description=DESCRIPTION.replace('unit=29141', 'unit=0'))],
-    [status(description=DESCRIPTION.replace('data=9400', 'data=0'))],
-    [status(description=f'v1 base={BASE} tree={TREE} unit=1/1')],
+    [status(description=DESCRIPTION.replace('passed=33823', 'passed=0'))],
+    [status(description=DESCRIPTION.replace('tests=37158', 'tests=37153'))],      # more ran than were held
+    [status(description=f'v1 base={BASE} tree={TREE} tests=1 passed=1')],
+    [status(description=f'v1 base={BASE} tree={TREE} unit=29141/9413 data=9400/12')],   # the form of the first draft
     [status(identity='7')], [status(identity=None)],
     'not a list', None, {'message': 'Not Found'},
     [status(k, context='ci/other') for k in range(100)],              # a full page: the newest is not certain
@@ -123,7 +127,11 @@ def test_the_permission_record_must_be_about_the_poster(lookup):
     read, refuse = lookup['read_certificate'], lookup['NoCertificate']
     for record in ({'permission': 'write', 'user': {'login': 'another', 'type': 'User'}},
                    {'permission': 'write', 'user': {'login': 'writer', 'type': 'Bot'}},
-                   {'permission': 'write'}, {'permission': 'maintain', 'user': {'login': 'writer', 'type': 'User'}},
+                   {'permission': 'write'},
+                   # The API reports maintain as `write` and triage as `read`; anything else is unknown.
+                   {'permission': 'read', 'user': {'login': 'writer', 'type': 'User'}},
+                   {'permission': 'none', 'user': {'login': 'writer', 'type': 'User'}},
+                   {'permission': 'maintain', 'user': {'login': 'writer', 'type': 'User'}},
                    {'user': {'login': 'writer', 'type': 'User'}}, None, 'write', []):
         with pytest.raises(refuse):
             read([status()], lambda login: record, HEAD)
@@ -205,6 +213,34 @@ def test_the_certificate_must_name_this_merge_parent_and_tree():
                                            (BASE, ''), (BASE, TREE[:39]), (None, TREE), (BASE.upper(), TREE)):
         with pytest.raises(binding.Mismatch):
             binding.covers(merge, BASE, HEAD, TREE, certified_base, certified_tree)
+    # Equal is not enough: every identity must be an exact one.
+    for odd in ('', 'refs/heads/development', 'B' * 40, 'b' * 39, None):
+        with pytest.raises(binding.Mismatch):
+            binding.covers(merge, odd, HEAD, TREE, odd, TREE)
+        with pytest.raises(binding.Mismatch):
+            binding.covers(merge, BASE, HEAD, odd, BASE, odd)
+        with pytest.raises(binding.Mismatch):
+            binding.covers(odd, BASE, HEAD, TREE, BASE, TREE)
+        with pytest.raises(binding.Mismatch):
+            binding.covers(merge, BASE, odd, TREE, BASE, TREE)
+
+
+@pytest.mark.parametrize(('paths', 'refused'), [
+    (['lsms_library/country.py', 'tests/test_x.py', 'docs/guide/feature.md'], []),
+    (['pyproject.toml.orig', 'tests/conftest_helpers.py', 'github/x', 'scripts/pr_data_shards_notes.md'], []),
+    (['poetry.lock'], ['poetry.lock']), (['pyproject.toml'], ['pyproject.toml']),
+    (['tests/conftest.py'], ['tests/conftest.py']), (['conftest.py'], ['conftest.py']),
+    (['.github/workflows/ci.yml'], ['.github/workflows/ci.yml']),
+    (['.github/pr_data_shards.json'], ['.github/pr_data_shards.json']),
+    (['.github/scripts/pr_certified_route.py'], ['.github/scripts/pr_certified_route.py']),
+    (['scripts/private_ci_check.py', 'a.py'], ['scripts/private_ci_check.py']),
+    (['scripts/pr_data_shards.py'], ['scripts/pr_data_shards.py']),
+    (['scripts/certify_local.py'], ['scripts/certify_local.py']),
+    (['bin/local_suite_full.sbatch'], ['bin/local_suite_full.sbatch']),
+    (['bin/savio_venv.sh'], ['bin/savio_venv.sh']),
+])
+def test_a_merge_that_changes_what_the_local_run_trusts_is_not_certifiable(paths, refused):
+    assert _load(BINDING, 'pr_certified_route_paths').uncertifiable(paths) == refused
 
 
 STEPS = yaml.load(WORKFLOW.read_text(encoding='utf-8'), Loader=yaml.BaseLoader)['jobs']['shard']['steps']
@@ -240,8 +276,17 @@ def simulate(tmp_path, variant):
     git(repo, 'init', '-q')
     write(repo, CHECKOUT, (ROOT / CHECKOUT).read_text())
     write(repo, 'lsms_library/country.py', 'real_runtime = False\n')
+    write(repo, DOC, '# Reference\n\nExisting text.\n')
+    write(repo, 'poetry.lock', 'locked\n')
+    if variant == 'docs-only':
+        write(repo, DOCS_LANE, (ROOT / DOCS_LANE).read_text())
     if variant != 'base-without-route':
         write(repo, BINDING, (ROOT / BINDING).read_text())
+    # A development script that answers wrongly: each half of the step's check must hold alone.
+    if variant == 'right-words-but-refusing':
+        write(repo, BINDING, "import sys\nprint('certified', *sys.argv[2:5], sys.argv[6])\nraise SystemExit(1)\n")
+    elif variant == 'accepting-but-other-words':
+        write(repo, BINDING, "import sys\nprint('certified', *sys.argv[2:5])\n")
     if variant == 'base-route-is-a-link':
         (repo / BINDING).unlink()
         write(repo, 'marker_policy.py', PYTHON_MARKER)
@@ -249,7 +294,12 @@ def simulate(tmp_path, variant):
     git(repo, 'add', '--all')
     git(repo, 'commit', '-qm', 'development')
     base = git(repo, 'rev-parse', 'HEAD')
-    write(repo, 'lsms_library/country.py', 'real_runtime = True\n')
+    if variant == 'docs-only':
+        write(repo, DOC, '# Reference\n\nNew prose.\n')
+    elif variant.startswith('touches:'):
+        write(repo, variant.split(':', 1)[1], 'changed by the pull request\n')
+    else:
+        write(repo, 'lsms_library/country.py', 'real_runtime = True\n')
     if variant in ('head-replaces-route', 'base-without-route'):
         # The pull request brings its own "binding script" that accepts anything.
         write(repo, BINDING, PYTHON_MARKER + "import sys\nprint('certified', *sys.argv[2:5], sys.argv[6])\n")
@@ -283,12 +333,22 @@ def simulate(tmp_path, variant):
 @needs_shell
 @pytest.mark.parametrize(('variant', 'expected'), [
     ('certified', 'certified'),
-    ('head-replaces-route', 'certified'),       # development's script decides, not the pull request's
+    # Development's script decides, not the pull request's; and it sends a merge that changes it to `full`.
+    ('head-replaces-route', 'full'),
     ('no-certificate', 'full'), ('lookup-skipped', 'full'), ('unset', 'full'), ('unverified-fields', 'full'),
     ('wrong-base', 'full'), ('older-base', 'full'), ('wrong-tree', 'full'), ('empty-fields', 'full'),
     ('injected', 'full'),
     ('base-without-route', 'full'),             # the pull request that introduces the route
     ('base-route-is-a-link', 'full'),
+    # A docs-only merge keeps the docs route and its strict build, certificate or not.
+    ('docs-only', 'docs'),
+    ('right-words-but-refusing', 'full'), ('accepting-but-other-words', 'full'),
+    # The local run did not install from this lock, and trusts development's CI machinery.
+    ('touches:poetry.lock', 'full'), ('touches:pyproject.toml', 'full'), ('touches:tests/conftest.py', 'full'),
+    ('touches:.github/workflows/ci.yml', 'full'), ('touches:.github/pr_data_shards.json', 'full'),
+    ('touches:scripts/pr_data_shards.py', 'full'), ('touches:scripts/private_ci_check.py', 'full'),
+    ('touches:bin/local_suite_full.sbatch', 'full'), ('touches:scripts/certify_local.py', 'full'),
+    ('touches:tests/test_new.py', 'certified'),
     ('wrong-head', None),                       # the exact-checkout guard refuses first, as before
 ])
 def test_actual_route_step_certifies_only_the_exact_merge(tmp_path, variant, expected):
@@ -323,6 +383,14 @@ def test_a_changed_checkout_is_not_certified(tmp_path):
     dirty = subprocess.run(command, capture_output=True, text=True, timeout=30)
     assert dirty.returncode == 1 and not dirty.stdout
     assert binding.SHA.fullmatch(tree)
+    (repo / 'untracked.py').unlink()
+    # The script checks the checkout itself: another head, base or merge is refused here too.
+    for position in (4, 5, 6):         # merge, base, head
+        wrong = [*command[:position], 'e' * 40, *command[position + 1:]]
+        if position == 5:
+            wrong[7] = 'e' * 40            # even when the certificate names the same wrong base
+        other = subprocess.run(wrong, capture_output=True, text=True, timeout=30)
+        assert other.returncode == 1 and not other.stdout, position
 
 
 # ---- the verdict of a leg, and the required gate ----------------------------------------
@@ -396,7 +464,7 @@ def test_the_verdict_step_reads_the_new_facts_from_the_right_places():
     assert 'continue-on-error' not in str(STEPS)
 
 
-CERTIFICATE = {'certificate': 'verified', 'base': BASE, 'tree': TREE, 'id': '7', 'counts': 'unit=29141/9413 data=9400/12'}
+CERTIFICATE = {'certificate': 'verified', 'base': BASE, 'tree': TREE, 'id': '7', 'counts': COUNTS}
 
 
 def _gate(routes, receipts=('',) * 4, certificate=CERTIFICATE, classification='success', request='validate',
@@ -408,7 +476,7 @@ def _gate(routes, receipts=('',) * 4, certificate=CERTIFICATE, classification='s
 def test_the_gate_accepts_four_certified_legs_and_says_what_did_not_run():
     line = _gate(['certified'] * 4)
     assert line == (f'certified route, on every shard: local certificate 7 for this merge (development {BASE}, '
-                    f'tree {TREE}; passed/skipped unit=29141/9413 data=9400/12); no survey-file test ran on GitHub')
+                    f'tree {TREE}; the whole suite in one local run, {COUNTS}); no survey-file test ran on GitHub')
     assert _gate(['certified'] * 4, receipts=[None] * 4) == line
 
 
@@ -444,7 +512,7 @@ def test_the_gate_step_fails_closed_when_the_certificate_fields_are_missing(tmp_
     if os.name == 'nt':
         env['SystemRoot'] = os.environ['SystemRoot']
     whole = {**env, 'CERTIFICATE': 'verified', 'CERTIFICATE_BASE': BASE, 'CERTIFICATE_TREE': TREE,
-             'CERTIFICATE_ID': '7', 'CERTIFICATE_COUNTS': 'unit=1/0 data=1/0'}
+             'CERTIFICATE_ID': '7', 'CERTIFICATE_COUNTS': 'tests=1 passed=1 skipped=0'}
     for given, code in ((whole, 0), (env, 1), ({**whole, 'CERTIFICATE': 'none'}, 1)):
         run = subprocess.run([sys.executable, '-I', '-'], input=_inline_source('PR_DATA_SHARD_GATE'),
                              cwd=tmp_path, env=given, capture_output=True, encoding='utf-8', timeout=30)
@@ -470,59 +538,70 @@ def certify():
     return _load('scripts/certify_local.py', 'certify_local')
 
 
-UNIT = 'rc=0 29141 passed, 9413 skipped, 4 xfailed, 1798 warnings in 923.95s (0:15:23)'
-DATA = 'rc=0 scope=full prebuild make rc=0 prebuild shocks rc=0  9400 passed, 12 skipped in 5000.10s (1:23:20)'
+def line(sha, tree, tail='33823 passed, 3331 skipped, 4 xfailed, 1798 warnings in 2700.10s (0:45:00)',
+         rc=0, scope='scope=full', make=0, shocks=0):
+    return (f'tag {sha} rc={rc} {scope} tree={tree} prebuild make rc={make} prebuild shocks rc={shocks}  {tail}')
+
+
+def receipt(**changes):
+    """What the shard plugin writes for shard 1 of 1 of a 37,158-test collection."""
+    value = {'shard': 1, 'shards': 1, 'files': ['tests/test_a.py', 'tests/test_table_structure.py'],
+             'tests': 37158, 'all_files': 2, 'all_tests': 37158, 'all_names': 'f' * 64, 'collection_skips': [],
+             'executed': 37158, 'skips': {'tests/test_table_structure.py': [3117, 3264], 'tests/test_a.py': [195, 400]},
+             'failed_builds': [], 'marked_skips': 19}
+    value.update(changes)
+    return value
+
+
+RULES = {'skips': {'tests/test_table_structure.py': {'run': 147, 'why': 'only the Uganda prebuild is there'},
+                   'tests/test_a.py': {'most': 195, 'why': 'no microdata'}}}
 
 
 def test_the_certifier_and_the_workflow_agree_on_the_form(certify, lookup):
     assert certify.DESCRIPTION.pattern == lookup['DESCRIPTION'].pattern
     assert certify.CONTEXT == lookup['CONTEXT'] == 'local-certified'
-    text = certify.describe(BASE, TREE, {'passed': 9_999_999, 'skipped': 9_999_999},
-                            {'passed': 9_999_999, 'skipped': 9_999_999})
+    text = certify.describe(BASE, TREE, {'tests': 999_999, 'passed': 999_998, 'skipped': 1})
     assert len(text) <= certify.MAX_DESCRIPTION == 140 and lookup['DESCRIPTION'].fullmatch(text)
     assert certify.workflow_lookup()['read_certificate']([status(description=text)], WRITER, HEAD)
-
-
-@pytest.mark.parametrize(('kind', 'line', 'counts'), [
-    ('unit', 'green8 ' + HEAD + ' ' + UNIT, (29141, 9413)),
-    ('unit', 'green8 ' + HEAD + ' rc=0 scope=full 29141 passed in 9.0s', (29141, 0)),
-    ('data', 'dev ' + HEAD + ' ' + DATA, (9400, 12)),
-    ('data', 'dev ' + HEAD + ' rc=0 prebuild make rc=0 prebuild shocks rc=0  9400 passed, 12 skipped in 5s', (9400, 12)),
-])
-def test_passing_results_are_read(certify, kind, line, counts):
-    result = certify.parse_result(kind, line)
-    assert (result['sha'], result['passed'], result['skipped']) == (HEAD, *counts)
-
-
-@pytest.mark.parametrize(('kind', 'line'), [
-    ('unit', 'tag ' + HEAD + ' rc=1 3 failed, 29138 passed in 9s'),
-    ('unit', 'tag ' + HEAD + ' rc=0 3 failed, 29138 passed in 9s'),
-    ('unit', 'tag ' + HEAD + ' rc=0 29138 passed, 1 error in 9s'),
-    ('unit', 'tag ' + HEAD + ' rc=0 29138 passed, 2 errors in 9s'),
-    ('unit', 'tag ' + HEAD + ' rc=0 no tests ran in 0.1s'),
-    ('unit', 'tag ' + HEAD + ' rc=0'), ('unit', 'tag ' + HEAD), ('unit', ''),
-    ('unit', 'tag ' + HEAD[:39] + ' ' + UNIT), ('unit', 'tag ' + HEAD + ' rc=137 Killed'),
-    ('unit', 'tag ' + HEAD + ' rc=0 scope=partial 12 passed in 9s'),
-    ('data', 'tag ' + HEAD + ' ' + DATA.replace('scope=full', 'scope=partial')),
-    ('data', 'tag ' + HEAD + ' ' + DATA.replace('make rc=0', 'make rc=2')),
-    ('data', 'tag ' + HEAD + ' ' + DATA.replace('shocks rc=0', 'shocks rc=1')),
-    ('data', 'tag ' + HEAD + ' ' + UNIT),                             # an ordinary result is not a data result
-    ('data', 'tag ' + HEAD + ' ' + DATA.replace('rc=0 scope', 'rc=1 scope')),
-    ('data', 'tag ' + HEAD + ' ' + DATA.replace('9400 passed', '9399 passed, 1 failed')),
-])
-def test_everything_else_is_not_a_pass(certify, kind, line):
     with pytest.raises(certify.Refused):
-        certify.parse_result(kind, line)
+        certify.describe(BASE, TREE, {'tests': 10_000_000, 'passed': 1, 'skipped': 1})
+
+
+def test_a_full_passing_line_is_read(certify):
+    assert certify.parse_result(line(HEAD, TREE)) == {
+        'sha': HEAD, 'tree': TREE, 'passed': 33823, 'skipped': 3331, 'other': 4}
+
+
+@pytest.mark.parametrize('text', [
+    line(HEAD, TREE, rc=1), line(HEAD, TREE, rc=137), line(HEAD, TREE, make=2), line(HEAD, TREE, shocks=1),
+    line(HEAD, TREE, scope='scope=partial'),
+    line(HEAD, TREE, scope=''),                              # a line that names no scope is not full
+    line(HEAD, TREE, scope='scope=full scope=partial'), line(HEAD, TREE, scope='scope=unit'),
+    line(HEAD, TREE[:39]), line(HEAD, ''), line(HEAD[:39], TREE),
+    line(HEAD, TREE, tail='3 failed, 33820 passed, 3331 skipped in 9s'),
+    line(HEAD, TREE, tail='33823 passed, 3331 skipped, 1 error in 9s'),
+    line(HEAD, TREE, tail='33823 passed, 3331 skipped, 2 errors in 9s'),
+    line(HEAD, TREE, tail='no tests ran in 0.1s'), line(HEAD, TREE, tail=''),
+    # The lines the two earlier job scripts wrote: neither is a whole-suite result.
+    f'green8 {HEAD} rc=0 29141 passed, 9413 skipped, 4 xfailed, 1798 warnings in 923.95s (0:15:23)',
+    f'dev {HEAD} rc=0 prebuild make rc=0 prebuild shocks rc=0  9400 passed, 12 skipped in 5s',
+    f'dev {HEAD} rc=0 scope=full prebuild make rc=0 prebuild shocks rc=0  9400 passed, 12 skipped in 5s',
+    '', 'tag ' + HEAD,
+])
+def test_every_other_line_is_refused(certify, text):
+    with pytest.raises(certify.Refused):
+        certify.parse_result(text)
 
 
 @pytest.fixture
 def tested(tmp_path):
-    """development, a head that contains it, a head that does not, and result files."""
+    """development, a head, a moved development, a results directory and a writer of results."""
     repo, results = tmp_path / 'repo', tmp_path / 'results'
     repo.mkdir()
     results.mkdir()
     git(repo, 'init', '-q', '-b', 'development')
     write(repo, 'a.py', 'a = 1\n')
+    write(repo, '.github/pr_data_shards.json', json.dumps(RULES))
     git(repo, 'add', '--all')
     git(repo, 'commit', '-qm', 'development')
     base = git(repo, 'rev-parse', 'HEAD')
@@ -536,104 +615,221 @@ def tested(tmp_path):
     git(repo, 'add', '--all')
     git(repo, 'commit', '-qm', 'development moves')
     moved = git(repo, 'rev-parse', 'HEAD')
-    git(repo, 'merge', '-q', '--no-ff', '-m', 'local merge', 'topic')
-    merged = git(repo, 'rev-parse', 'HEAD')
 
-    def result(kind, tag, sha, tail):
-        (results / f"{'suite' if kind == 'unit' else 'data'}-{tag}.result").write_text(f'{tag} {sha} {tail}\n')
-    return repo, results, base, head, moved, merged, result
+    def result(tag, text, record=None):
+        (results / f'full-{tag}.result').write_text(text + '\n')
+        if record is not None:
+            (results / f'full-{tag}.receipt.json').write_text(json.dumps(record))
+    return repo, results, base, head, moved, result
 
 
-def test_the_certificate_names_the_tested_merge(certify, tested):
-    repo, results, base, head, moved, merged, result = tested
-    result('unit', 'one', head, UNIT)
-    result('data', 'one', head, DATA)
-    tree = git(repo, 'rev-parse', head + '^{tree}')
-    assert certify.certificate(repo, results, head, base) == (
-        f'v1 base={base} tree={tree} unit=29141/9413 data=9400/12')
-    # Development moved: the head alone was not tested merged with the new tip ...
-    with pytest.raises(certify.Refused, match='no unit result'):
+def test_the_merge_commit_is_githubs_merge_and_is_reproducible(certify, tested):
+    repo, results, base, head, moved, result = tested
+    commit, tree = certify.merge_commit(repo, moved, head)
+    assert git(repo, 'show', '-s', '--format=%P', commit).split() == [moved, head]     # GitHub's parent order
+    assert git(repo, 'rev-parse', commit + '^{tree}') == tree == git(repo, 'merge-tree', '--write-tree', moved, head)
+    assert sorted(git(repo, 'ls-tree', '--name-only', commit).split()) == ['.github', 'a.py', 'b.py', 'c.py']
+    assert certify.merge_commit(repo, moved, head) == (commit, tree)      # same inputs, same commit
+    assert certify.merge_commit(repo, base, head)[1] == git(repo, 'rev-parse', head + '^{tree}')
+    assert 'local-certified' in git(repo, 'show', '-s', '--format=%an %ae', commit)
+    assert git(repo, 'status', '--porcelain') == '' and git(repo, 'rev-parse', 'HEAD') == moved   # nothing checked out
+
+
+def test_the_certificate_is_for_the_merge_with_the_named_development_commit(certify, tested):
+    repo, results, base, head, moved, result = tested
+    commit, tree = certify.merge_commit(repo, moved, head)
+    # A run on the bare head tested the merge with the OLD development, not with the tip.
+    head_tree = git(repo, 'rev-parse', head + '^{tree}')
+    result('head', line(head, head_tree), receipt())
+    with pytest.raises(certify.Refused, match='no full-suite result'):
         certify.certificate(repo, results, head, moved)
-    # ... until the local merge of the two is tested.
-    result('unit', 'two', merged, UNIT)
-    with pytest.raises(certify.Refused, match='no data result'):
-        certify.certificate(repo, results, head, moved)
-    result('data', 'two', merged, DATA)
-    merged_tree = git(repo, 'rev-parse', merged + '^{tree}')
-    assert certify.certificate(repo, results, head, moved) == (
-        f'v1 base={moved} tree={merged_tree} unit=29141/9413 data=9400/12')
+    assert certify.certificate(repo, results, head, base) == f'v1 base={base} tree={head_tree} {COUNTS}'
+    result('merge', line(commit, tree), receipt())
+    assert certify.certificate(repo, results, head, moved) == f'v1 base={moved} tree={tree} {COUNTS}'
 
 
-@pytest.mark.parametrize('fault', ['unit-missing', 'data-missing', 'unit-failed', 'data-failed', 'data-partial',
-                                   'other-commit', 'newer-failure', 'too-few-unit', 'too-few-data',
-                                   'unknown-commit', 'short-sha', 'conflict'])
-def test_the_certifier_refuses(certify, tested, fault):
-    repo, results, base, head, moved, merged, result = tested
-    unit, data, unit_sha, data_sha = UNIT, DATA, head, head
-    if fault == 'unit-failed': unit = 'rc=1 1 failed, 29140 passed in 9s'
-    elif fault == 'data-failed': data = DATA.replace('rc=0 scope', 'rc=1 scope')
-    elif fault == 'data-partial': data = DATA.replace('scope=full', 'scope=partial')
-    elif fault == 'other-commit': data_sha = moved
-    elif fault == 'too-few-unit': unit = 'rc=0 12 passed in 9s'
-    elif fault == 'too-few-data': data = DATA.replace('9400 passed', '40 passed')
-    if fault != 'unit-missing': result('unit', 'one', unit_sha, unit)
-    if fault != 'data-missing': result('data', 'one', data_sha, data)
+@pytest.mark.parametrize(('fault', 'message'), [
+    ('no-result', 'no full-suite result'), ('other-tree', 'no full-suite result'),
+    ('failed', 'pytest exited'), ('partial', 'scope=full'), ('no-scope', 'scope=full'),
+    ('no-receipt', 'left no receipt'), ('bad-json', 'not JSON'), ('newer-failure', 'pytest reported'),
+    ('fewer-ran', '37000 of 37158 collected tests ran'), ('one-shard-of-four', 'one shard of several'),
+    ('deselected', '30000 of 37158'), ('failed-build', 'table build failed'),
+    ('collection-skip', 'skipped themselves at collection'),
+    ('one-more-skip', 'more tests skipped than GitHub allows'), ('undeclared-skip', 'more tests skipped'),
+    ('line-skips-differ', 'the receipt 3331'), ('does-not-add-up', 'add up to'),
+    ('marked-skip', 'skipped by a skip or skipif mark'), ('small-collection', 'only 30000 tests were collected'),
+    ('missing-key', 'not one the shard plugin writes'), ('extra-key', 'not one the shard plugin writes'),
+    ('no-rules', 'more tests skipped'),
+])
+def test_the_certifier_refuses_an_incomplete_run(certify, tested, fault, message):
+    repo, results, base, head, moved, result = tested
+    commit, tree = certify.merge_commit(repo, moved, head)
+    text, record = line(commit, tree), receipt()
+    if fault == 'other-tree': text = line(commit, git(repo, 'rev-parse', head + '^{tree}'))
+    elif fault == 'failed': text = line(commit, tree, rc=1)
+    elif fault == 'partial': text = line(commit, tree, scope='scope=partial')
+    elif fault == 'no-scope': text = line(commit, tree, scope='')
+    elif fault == 'no-receipt': record = None
+    elif fault == 'fewer-ran': record['executed'] = 37000
+    elif fault == 'one-shard-of-four': record.update(shard=1, shards=4)
+    elif fault == 'deselected': record.update(tests=30000, executed=30000)
+    elif fault == 'failed-build': record['failed_builds'] = ['Malawi/livestock']
+    elif fault == 'collection-skip': record['collection_skips'] = ['tests/test_optional.py']
+    elif fault == 'one-more-skip':
+        record['skips']['tests/test_a.py'] = [196, 400]
+        text = line(commit, tree, tail='33822 passed, 3332 skipped, 4 xfailed in 9s')
+    elif fault == 'undeclared-skip':
+        record['skips']['tests/test_b.py'] = [1, 9]
+        text = line(commit, tree, tail='33822 passed, 3332 skipped, 4 xfailed in 9s')
+    elif fault == 'line-skips-differ': text = line(commit, tree, tail='33824 passed, 3330 skipped, 4 xfailed in 9s')
+    elif fault == 'does-not-add-up': text = line(commit, tree, tail='33000 passed, 3331 skipped, 4 xfailed in 9s')
+    elif fault == 'marked-skip':
+        record['marked_skips'] = 20
+        text = line(commit, tree, tail='33822 passed, 3332 skipped, 4 xfailed in 9s')
+    elif fault == 'small-collection':
+        record.update(tests=30000, executed=30000, all_tests=30000)
+        text = line(commit, tree, tail='26665 passed, 3331 skipped, 4 xfailed in 9s')
+    elif fault == 'missing-key': del record['failed_builds']
+    elif fault == 'extra-key': record['note'] = 'x'
+    if fault != 'no-result':
+        result('one', text, record)
+    if fault == 'bad-json':
+        (results / 'full-one.receipt.json').write_text('{')
     if fault == 'newer-failure':
-        result('data', 'two', head, DATA.replace('9400 passed', '9399 passed, 1 failed'))
-        os.utime(results / 'data-two.result', (2_000_000_000, 2_000_000_000))
-    target, against = head, base
-    if fault == 'unknown-commit': target = 'e' * 40
-    elif fault == 'short-sha': target = head[:12]
-    elif fault == 'conflict':
+        result('two', line(commit, tree, tail='1 failed, 33822 passed, 3331 skipped, 4 xfailed in 9s'), receipt())
+        os.utime(results / 'full-two.result', (2_000_000_000, 2_000_000_000))
+    if fault == 'no-rules':        # a tree without the limits allows no run-time skip at all
+        git(repo, 'checkout', '-q', 'topic')
+        git(repo, 'rm', '-q', '.github/pr_data_shards.json')
+        git(repo, 'commit', '-qm', 'no limits')
+        head = git(repo, 'rev-parse', 'HEAD')
+        git(repo, 'checkout', '-q', 'development')
+        commit, tree = certify.merge_commit(repo, moved, head)
+        result('one', line(commit, tree), record)
+    with pytest.raises(certify.Refused, match=message):
+        certify.certificate(repo, results, head, moved)
+
+
+def test_the_recorded_expectations(certify):
+    assert certify.MAX_MARKED_SKIPS == 19 and certify.BASELINE_TESTS == 37_436 and certify.MIN_TESTS == 37_061
+    assert 'scripts/certify_local.py' in _load(BINDING, 'pr_certified_route_limits').UNCERTIFIABLE
+
+
+def test_the_skip_rule_is_the_one_github_applies_to_a_shard(certify):
+    """Not a copy: the certifier calls the function the output wrapper uses."""
+    module = _load('scripts/private_ci_check.py', 'private_ci_check_for_rule')
+    assert certify.skip_rules().__code__.co_code == module._undeclared_skips.__code__.co_code
+    assert certify.SHARD_CONFIG == module._SHARD_CONFIG
+
+
+@pytest.mark.parametrize('fault', ['unknown-commit', 'short-sha', 'conflict'])
+def test_the_certifier_refuses_a_merge_it_cannot_build(certify, tested, fault):
+    repo, results, base, head, moved, result = tested
+    target = {'unknown-commit': 'e' * 40, 'short-sha': head[:12]}.get(fault, head)
+    if fault == 'conflict':
         git(repo, 'checkout', '-q', '-b', 'clash', base)
         write(repo, 'c.py', 'c = 2\n')
         git(repo, 'add', '--all')
         git(repo, 'commit', '-qm', 'clash')
-        target, against = git(repo, 'rev-parse', 'HEAD'), moved
+        target = git(repo, 'rev-parse', 'HEAD')
     with pytest.raises(certify.Refused):
-        certify.certificate(repo, results, target, against)
+        certify.merge_commit(repo, moved, target)
 
 
 def test_a_dry_run_posts_nothing_and_shows_only_identities_and_counts(certify, tested, monkeypatch, capsys):
-    repo, results, base, head, moved, merged, result = tested
-    result('unit', 'one', head, UNIT)
-    result('data', 'one', head, DATA)
+    repo, results, base, head, moved, result = tested
+    commit, tree = certify.merge_commit(repo, moved, head)
+    result('one', line(commit, tree), receipt())
     calls = []
+    real = certify.run
 
-    def no_network(*args, **kwargs):
-        calls.append(args)
-        raise AssertionError('a dry run must not call out')
-    monkeypatch.setattr(certify, 'run', no_network)
-    monkeypatch.setattr(certify, 'gh_json', no_network)
-    code = certify.main([head, '--results', str(results), '--repo', 'owner/project', '--base', base,
-                         '--git-dir', str(repo), '--dry-run'])
+    def only_git(*args, **kwargs):
+        if args[0] != 'git':
+            calls.append(args)
+            raise AssertionError('a dry run must not call out')
+        return real(*args, **kwargs)
+    monkeypatch.setattr(certify, 'run', only_git)
+    monkeypatch.setattr(certify, 'gh_json', lambda *args: (_ for _ in ()).throw(AssertionError(args)))
+    arguments = [head, '--results', str(results), '--repo', 'owner/project', '--base', moved, '--git-dir', str(repo)]
+    code = certify.main([*arguments, '--dry-run'])
     out = capsys.readouterr().out
     assert code == 0 and calls == []
-    tree = git(repo, 'rev-parse', head + '^{tree}')
-    assert f"'description=v1 base={base} tree={tree} unit=29141/9413 data=9400/12'" in out
+    assert f"'description=v1 base={moved} tree={tree} {COUNTS}'" in out
     assert 'repos/owner/project/statuses/' + head in out and 'context=local-certified' in out
-    assert 'dry run, nothing posted' in out
-    # Nothing about the machine, the directories or the person.
-    for private in (str(results), str(repo), os.environ.get('USER') or 'no-user-name', 'one'):
-        assert private not in out.split('Would run:')[1].replace(head, '').replace(base, '').replace(tree, '')
-    # Without --dry-run the same call would post exactly one status.
-    monkeypatch.setattr(certify, 'run', lambda *args, **kwargs: calls.append(args) or '')
-    assert certify.main([head, '--results', str(results), '--repo', 'owner/project', '--base', base,
-                         '--git-dir', str(repo)]) == 0
+    assert 'state=success' in out and 'dry run, nothing posted' in out
+    # Nothing about the machine, the directories, the job or the person.
+    posted = out.split('Would run:')[1]
+    for private in (str(results), str(repo), os.environ.get('USER') or 'no-user-name', 'full-one'):
+        assert private not in posted
+    # Without --dry-run the same call posts exactly one status, on the head.
+    monkeypatch.setattr(certify, 'run', lambda *args, **kwargs: real(*args, **kwargs) if args[0] == 'git'
+                        else calls.append(args) or '')
+    assert certify.main(arguments) == 0
     assert calls == [('gh', 'api', '-X', 'POST', f'repos/owner/project/statuses/{head}', '-f', 'state=success',
-                      '-f', 'context=local-certified',
-                      '-f', f'description=v1 base={base} tree={tree} unit=29141/9413 data=9400/12')]
+                      '-f', 'context=local-certified', '-f', f'description=v1 base={moved} tree={tree} {COUNTS}')]
 
 
 def test_a_refusal_posts_nothing(certify, tested, monkeypatch, capsys):
-    repo, results, base, head, moved, merged, result = tested
-    result('unit', 'one', head, UNIT)                    # no survey-file result
+    repo, results, base, head, moved, result = tested
     calls = []
-    monkeypatch.setattr(certify, 'run', lambda *args, **kwargs: calls.append(args) or '')
-    code = certify.main([head, '--results', str(results), '--repo', 'owner/project', '--base', base,
+    real = certify.run
+    monkeypatch.setattr(certify, 'run', lambda *args, **kwargs: real(*args, **kwargs) if args[0] == 'git'
+                        else calls.append(args) or '')
+    code = certify.main([head, '--results', str(results), '--repo', 'owner/project', '--base', moved,
                          '--git-dir', str(repo)])
     assert code == 2 and calls == []
-    assert 'refused: no data result' in capsys.readouterr().err
+    assert 'refused: no full-suite result' in capsys.readouterr().err
+
+
+def test_revoking_posts_an_error_status_on_the_head(certify, monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(certify, 'run', lambda *args, **kwargs: calls.append(args) or '')
+    assert certify.main([HEAD, '--repo', 'owner/project', '--revoke']) == 0
+    assert calls == [('gh', 'api', '-X', 'POST', f'repos/owner/project/statuses/{HEAD}', '-f', 'state=error',
+                      '-f', 'context=local-certified', '-f', 'description=v1 revoked')]
+    # And that status is no certificate to the workflow, and outranks an older success.
+    lookup = certify.workflow_lookup()
+    with pytest.raises(lookup['NoCertificate']):
+        lookup['read_certificate']([status(7), status(8, 'error', 'v1 revoked')], WRITER, HEAD)
+    assert certify.main([HEAD, '--repo', 'owner/project', '--revoke', '--dry-run']) == 0 and len(calls) == 1
+    assert 'prospective' in certify.__doc__ and 'Re-run all jobs' in certify.__doc__
+
+
+def test_prepare_publishes_the_merge_commit_and_names_the_job(certify, tested, monkeypatch, capsys, tmp_path):
+    repo, results, base, head, moved, result = tested
+    source = tmp_path / 'source.git'
+    git(tmp_path, 'init', '-q', '--bare', str(source))
+    commit, tree = certify.merge_commit(repo, moved, head)
+    arguments = [head, '--repo', 'owner/project', '--base', moved, '--git-dir', str(repo), '--tag', 'pr17']
+    monkeypatch.setenv('LSMS_CI_SOURCE', str(source))
+    monkeypatch.setenv('LSMS_CI_SBATCH', '-A account -p partition')
+    assert certify.main([*arguments, '--prepare', '--dry-run']) == 0
+    out = capsys.readouterr().out
+    assert f'merge {commit}' in out and f'tree  {tree}' in out and 'nothing published or submitted' in out
+    assert git(source, 'for-each-ref') == ''
+    assert certify.main([*arguments, '--prepare']) == 0
+    out = capsys.readouterr().out
+    assert git(source, 'rev-parse', 'refs/ci/pr17') == commit
+    assert f'sbatch -A account -p partition -J full-pr17 bin/local_suite_full.sbatch pr17 {commit}' in out
+    # --submit starts exactly that job, on the merge commit, never on the bare head.
+    calls = []
+    real = certify.run
+    monkeypatch.setattr(certify, 'run', lambda *args, **kwargs: real(*args, **kwargs) if args[0] == 'git'
+                        else calls.append(args) or 'Submitted batch job 1')
+    assert certify.main([*arguments, '--submit']) == 0
+    assert calls == [('sbatch', '-A', 'account', '-p', 'partition', '-J', 'full-pr17',
+                      'bin/local_suite_full.sbatch', 'pr17', commit)]
+    # A remote is never pushed to, whatever the variable says.
+    for remote in ('https://github.com/owner/project.git', 'git@github.com:owner/project.git', 'ssh://host/x.git',
+                   'file://' + str(source), str(tmp_path / 'absent')):
+        monkeypatch.setenv('LSMS_CI_SOURCE', remote)
+        calls.clear()
+        monkeypatch.setattr(certify, 'run', lambda *args, **kwargs: real(*args, **kwargs)
+                            if args[:2] != ('git', '-C') or 'push' not in args else calls.append(args) or '')
+        assert certify.main([*arguments, '--prepare']) == 0 and calls == []
+        assert 'not a local directory' in capsys.readouterr().out
+    monkeypatch.delenv('LSMS_CI_SOURCE')
+    assert certify.main([*arguments, '--prepare']) == 0 and 'LSMS_CI_SOURCE is not set' in capsys.readouterr().out
 
 
 @pytest.mark.parametrize('pr', [
@@ -650,13 +846,46 @@ def test_only_an_open_same_repository_pull_request_into_development_is_certified
         certify.resolve_target('17', 'owner/project')
 
 
-def test_the_job_scripts_write_the_lines_the_certifier_reads():
-    """The two job scripts are in the repository, with no site name in them."""
-    for name, kind in (('bin/local_suite.sbatch', 'suite'), ('bin/local_suite_data.sbatch', 'data')):
-        text = (ROOT / name).read_text(encoding='utf-8')
-        assert f'"$C/{kind}-$TAG.result"' in text and 'LSMS_CI_RESULTS' in text and 'LSMS_CI_SOURCE' in text
-        assert not [line for line in text.splitlines()
-                    if line.startswith('#SBATCH') and ('account' in line or 'partition' in line or 'qos' in line)]
-        assert '/global/' not in text and 'savio3' not in text
-    data = (ROOT / 'bin/local_suite_data.sbatch').read_text(encoding='utf-8')
-    assert '--noconftest -m requires_s3' in data and 'unshare -rn' in data and 'scope=$SCOPE' in data
+JOB = (ROOT / 'bin/local_suite_full.sbatch').read_text(encoding='utf-8')
+
+
+def test_one_job_runs_the_whole_suite_as_the_full_route_does():
+    """The certificate rests on this job alone; it has no site name in it."""
+    assert not (ROOT / 'bin/local_suite_data.sbatch').exists()
+    assert not [text for text in JOB.splitlines()
+                if text.startswith('#SBATCH') and any(word in text for word in ('account', 'partition', 'qos'))]
+    assert '/global/' not in JOB and 'savio3' not in JOB and 'co_' not in JOB
+    for name in ('LSMS_CI_RESULTS', 'LSMS_CI_SOURCE', 'LSMS_CI_S3_CREDS', 'LSMS_CI_L1'):
+        assert name in JOB
+    native = next(s for s in STEPS if s.get('id') == 'native_recipe')['run']     # GitHub's full route
+    pytest_line = next(text for text in JOB.splitlines() if ' -m pytest ' in text) + next(
+        text for text in JOB.splitlines() if text.lstrip().startswith('-n "$N"'))
+    # conftest loaded, no marker selection, GitHub's plugin as the only shard, GitHub's limits.
+    assert '--noconftest' not in JOB and ' -m requires_s3' not in JOB and 'unshare' not in JOB
+    # GitHub's test step does not set it, and 95 tests skip themselves when it is set.
+    assert 'LSMS_SKIP_AUTH=' not in JOB and 'LSMS_SKIP_AUTH' not in native and 'LSMS_' not in native
+    assert '-p scripts.pr_data_shards --data-shard 1/1 --data-shard-receipt="$B/receipt.json"' in pytest_line
+    assert '--dist=loadfile --timeout=600 --timeout-method=thread' in pytest_line
+    for setting in ('LSMS_BUILD_WORKERS=1', 'OPENBLAS_NUM_THREADS=1', 'make -j4', "ll.Country('Uganda').shocks()",
+                    'install -m 600 "$CREDS" "$CONFIG/s3_creds"', 'DATA=$B/rt/home/.local/share/lsms_library',
+                    'CONFIG=$B/rt/config/lsms_library', 'XDG_CONFIG_HOME="$B/rt/config"', 'HOME="$B/rt/home"'):
+        assert setting in JOB
+    # The run's environment sets no LSMS_* variable but the one GitHub's job sets: the library
+    # finds its data root and the credentials at their default places, as on a runner, so a test
+    # that starts a child without those variables behaves as it does there.
+    import re
+    assert set(re.findall(r'\b(LSMS_[A-Z0-9_]+)=', JOB.split('E0=(env -i', 1)[1])) == {'LSMS_BUILD_WORKERS'}
+    assert '"$C/full-$TAG.result"' in JOB and '"$C/full-$TAG.receipt.json"' in JOB
+    assert 'rc=$rc scope=$SCOPE tree=$TREE' in JOB
+    assert '-p scripts.pr_data_shards' in native and '--dist=loadfile' in native and '--timeout=600' in native
+
+
+@needs_shell
+@pytest.mark.parametrize(('arguments', 'scope'), [((), 'full'), (('-k', 'togo'), 'partial'), (('tests/test_a.py',), 'partial')])
+def test_the_job_calls_a_narrowed_run_partial(arguments, scope):
+    rule = next(text for text in JOB.splitlines() if text.startswith('if [ $# -eq 0 ]'))
+    assert rule == 'if [ $# -eq 0 ]; then SCOPE=full; else SCOPE=partial; fi'
+    assert JOB.index('shift 2') < JOB.index(rule)             # after the tag and the commit are taken off
+    run = subprocess.run(['bash', '-c', rule + '; echo $SCOPE', 'job', *arguments],
+                         capture_output=True, text=True, timeout=10)
+    assert run.stdout.strip() == scope

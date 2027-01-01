@@ -54,10 +54,12 @@ jobs:
   # Three routes (the third is GH #2846), chosen by each shard for the exact
   # merge it checked out: `docs`, `full`, and `certified`.  `certified` is
   # `full` with the work already done elsewhere: the head commit carries a
-  # `local-certified` status saying that this merge passed the ordinary suite
-  # and every survey-file test on the cluster.  Doubt of any kind (no status,
-  # a failed lookup, another base, another tree, a poster without write
-  # access) is `full`.
+  # `local-certified` status saying that this merge's tree passed the whole
+  # suite in one local run (bin/local_suite_full.sbatch).  Doubt of any kind
+  # (no status, a failed lookup, another base, another tree, a poster without
+  # write access, a merge that changes the dependencies or the CI machinery
+  # itself) is `full`.  For a certified commit this replaces GH #932's "full
+  # data validation on every ready pull request" with that local run.
   classify:
     name: Classify PR data request
     if: ${{ github.event.pull_request.draft != true }}
@@ -132,8 +134,11 @@ jobs:
               print('PR data request classification: ' + decision['mode'])
           PY
           # END_PR_DATA_EVENT_GATE
-      # GH #2846.  A pull request whose exact merge passed every test on the
-      # cluster, survey-file tests included, may skip the four data machines.
+      # GH #2846.  A pull request whose exact merge passed the whole suite in
+      # one local run that follows this workflow's full route
+      # (bin/local_suite_full.sbatch: conftest, reader credentials, prebuild,
+      # the shard plugin's builds and skip accounting) may skip the four data
+      # machines.  What that run does not reproduce is listed in its header.
       # The record of that is a commit status with the context
       # `local-certified` on the head commit, posted by scripts/certify_local.py.
       # This step only LOOKS; it decides nothing about the route.  It runs
@@ -171,7 +176,7 @@ jobs:
 
           CONTEXT = 'local-certified'
           DESCRIPTION = re.compile(r'v1 base=([0-9a-f]{40}) tree=([0-9a-f]{40})'
-                                   r' unit=([0-9]{1,7})/([0-9]{1,7}) data=([0-9]{1,7})/([0-9]{1,7})')
+                                   r' tests=([0-9]{1,6}) passed=([0-9]{1,6}) skipped=([0-9]{1,6})')
           LOGIN = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?')
           WRITERS = {'admin', 'write'}
           PAGE = 100
@@ -204,9 +209,9 @@ jobs:
               match = DESCRIPTION.fullmatch(description) if isinstance(description, str) else None
               if match is None:
                   raise NoCertificate('the description is not a v1 certificate')
-              base, tree, unit, unit_skipped, data, data_skipped = match.groups()
-              if int(unit) == 0 or int(data) == 0:
-                  raise NoCertificate('the certificate reports a suite that ran no test')
+              base, tree, tests, passed, skipped = match.groups()
+              if int(passed) == 0 or int(passed) + int(skipped) > int(tests):
+                  raise NoCertificate('the certificate reports a suite that ran no test, or more than it held')
               creator = newest.get('creator')
               login = creator.get('login') if isinstance(creator, dict) else None
               if (not isinstance(login, str) or not LOGIN.fullmatch(login)
@@ -219,7 +224,7 @@ jobs:
                   raise NoCertificate('the poster has no write access to this repository')
               return {'certificate': 'verified', 'certificate_base': base, 'certificate_tree': tree,
                       'certificate_id': str(newest['id']),
-                      'certificate_counts': f'unit={unit}/{unit_skipped} data={data}/{data_skipped}'}
+                      'certificate_counts': f'tests={tests} passed={passed} skipped={skipped}'}
 
 
           class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -414,8 +419,12 @@ jobs:
           # the pull request that introduces the route cannot use it.  The
           # script (no network, no token) accepts when the certificate names
           # exactly this merge's development parent AND the tree that was
-          # tested is this merge's tree.  Every other outcome, an error
-          # included, leaves the route at `full`.
+          # tested is this merge's tree AND the merge changes none of the
+          # files the local run takes on trust (dependencies, the workflows,
+          # the shard and output scripts, conftest, the job script).  Every
+          # other outcome, an error included, leaves the route at `full`.
+          # `full` is also the only route it starts from: a docs-only merge
+          # keeps the docs route, whose strict build no local run repeats.
           if [ "$mode" = full ] && [ "${CERTIFICATE:-}" = verified ]; then
             certified_entry=$(git --no-replace-objects ls-tree "$EXPECTED_BASE" -- .github/scripts/pr_certified_route.py)
             if [[ "$certified_entry" =~ ^100644[[:space:]]blob[[:space:]][0-9a-f]{40}[[:space:]]\.github/scripts/pr_certified_route\.py$ ]]; then
@@ -707,7 +716,7 @@ jobs:
                           or not all(isinstance(fields.get(k), str) and fields[k] for k in ('base', 'tree', 'id', 'counts'))):
                       raise ValueError('A certified route needs the classifier to have verified a certificate')
                   return ('certified route, on every shard: local certificate {id} for this merge '
-                          '(development {base}, tree {tree}; passed/skipped {counts}); '
+                          '(development {base}, tree {tree}; the whole suite in one local run, {counts}); '
                           'no survey-file test ran on GitHub').format(**fields)
               if routes != ['full'] * SHARDS:
                   raise ValueError('The shards did not all report one route: ' + repr(routes))

@@ -1,51 +1,72 @@
 #!/usr/bin/env python3
-"""Certify that a pull request's exact merge passed every test locally (GH #2846).
+"""Certify that a pull request's exact merge passed the whole suite locally (GH #2846).
 
 A certificate is a commit status with the context ``local-certified`` on the
 pull request's head commit.  ``.github/workflows/pr-data-validation.yml`` looks
 for it and, when it covers exactly the merge GitHub built, takes the
-``certified`` route: the four data machines verify the certificate and stop.
+``certified`` route: the four data machines confirm the certificate and stop.
 
-What the certificate claims, and what this script checks before it posts:
+Three steps::
 
-* **the tree.**  The local suites ran on a commit whose tree is the merge of
-  the head with a named ``development`` commit (``git merge-tree``, the same
-  tree GitHub's merge has).  Usually that commit is the head itself, with
-  development already merged in.
-* **the ordinary suite** (``bin/local_suite.sbatch``) passed on that tree:
-  exit status 0, no failure, no error.
-* **the survey-file suite** (``bin/local_suite_data.sbatch``) passed on that
-  tree: both prebuild steps and pytest exited 0, the run was not narrowed, no
-  failure, no error.
+    scripts/certify_local.py 2850 --prepare      # build the merge commit, publish it, print the job command
+    #   ... run that job (bin/local_suite_full.sbatch); or let --submit start it
+    scripts/certify_local.py 2850 --dry-run      # check the result, show what would be posted
+    scripts/certify_local.py 2850                # post
 
-It refuses unless both results exist, and takes the newest result of each kind.
-The status description holds only commit and tree identities and four counts::
+    scripts/certify_local.py 2850 --check        # read-only: what would the workflow read?
+    scripts/certify_local.py 2850 --revoke       # withdraw (see below)
 
-    v1 base=<development sha> tree=<merge tree> unit=<passed>/<skipped> data=<passed>/<skipped>
+What a certificate attests, and what this script checks before it posts:
+
+* **The tree.**  The job ran on the merge of the head with a named
+  ``development`` commit: the commit ``--prepare`` builds with ``git
+  merge-tree``, whose tree is the tree of GitHub's test merge.  The result line
+  names that tree.
+* **The whole suite, as GitHub's full route runs it**, in one job
+  (``bin/local_suite_full.sbatch``; its header lists what is the same and what
+  is not).  The result must say ``scope=full``, ``rc=0``, both prebuild steps
+  ``rc=0``, no failure and no error.
+* **Complete, by GitHub's own accounting.**  The job runs the shard plugin as
+  shard 1 of 1 and leaves its receipt.  The receipt must show that every
+  collected test ran (``executed == tests == all_tests``), that no table build
+  failed, that no file skipped itself at collection, and that no file skipped
+  more tests than ``.github/pr_data_shards.json`` *of the tested tree* allows:
+  the rule ``scripts/private_ci_check.py`` applies to each GitHub shard.  The
+  result line's passed, skipped and xfailed counts must add up to the receipt's.
+  Skips by a ``skip``/``skipif`` mark may not exceed GitHub's count
+  (``MAX_MARKED_SKIPS``), and the collection may not be smaller than
+  development's was (``MIN_TESTS``).
+
+The newest result for the tree decides; an older pass does not outvote a newer
+failure, and a rerun that passes does.  The status description holds only
+identities and counts::
+
+    v1 base=<development sha> tree=<merge tree> tests=<n> passed=<n> skipped=<n>
 
 GitHub records who posted it; the workflow accepts it only from a person with
 write access.  Nothing about the machine, the paths or the person is posted.
 
-    scripts/certify_local.py 2850 --results DIR --dry-run     # show, post nothing
-    scripts/certify_local.py 2850 --results DIR               # post
-    scripts/certify_local.py 2850 --revoke                    # withdraw (posts `error`)
-    scripts/certify_local.py 2850 --check                     # what would the workflow read?
+**Development moves.**  The certificate names the development commit it was
+tested with, and the workflow accepts it only while the merge GitHub built
+sits on that same commit.  After a merge into development, every other open
+certificate is spent: prepare, run and certify again on the new tip.
 
-Development moves.  The certificate names the development commit it was tested
-with, and the workflow accepts it only while the merge GitHub built sits on
-that same commit.  After development moves, a new event (a push) validates in
-full unless the new merge is tested and certified again.
+**Posting starts no run.**  Certify, then open the pull request or mark it
+ready; or use "Re-run all jobs" on the workflow run.
 
-Posting a status starts no workflow run.  Certify first and then open the pull
-request or mark it ready; or re-run the workflow run ("Re-run all jobs").
+**--revoke is prospective.**  It posts an ``error`` status, which stops later
+lookups.  A check that is already green stays green; "Re-run all jobs" (not
+"Re-run failed jobs") or a push re-reads the status.
 """
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 import textwrap
@@ -54,118 +75,206 @@ CONTEXT = 'local-certified'
 SHA = re.compile(r'[0-9a-f]{40}')
 #: Must stay equal to DESCRIPTION in the workflow's certificate lookup; a test compares them.
 DESCRIPTION = re.compile(r'v1 base=([0-9a-f]{40}) tree=([0-9a-f]{40})'
-                         r' unit=([0-9]{1,7})/([0-9]{1,7}) data=([0-9]{1,7})/([0-9]{1,7})')
+                         r' tests=([0-9]{1,6}) passed=([0-9]{1,6}) skipped=([0-9]{1,6})')
 #: GitHub truncates a status description at 140 characters.
 MAX_DESCRIPTION = 140
-#: Fewest passed tests for a result to count as the whole suite.  Guards
-#: against certifying a run that collected almost nothing.  On development
-#: 180eb57bc (2026-12-31) the ordinary suite passed 29,141 tests.
-MIN_UNIT, MIN_DATA = 20_000, 5_000
-KINDS = {'unit': 'suite-*.result', 'data': 'data-*.result'}
-WORKFLOW = Path(__file__).resolve().parents[1] / '.github/workflows/pr-data-validation.yml'
+RESULTS = 'full-*.result'
+JOB = 'bin/local_suite_full.sbatch'
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOW = ROOT / '.github/workflows/pr-data-validation.yml'
+SHARD_CONFIG = '.github/pr_data_shards.json'
+RECEIPT_KEYS = {'shard', 'shards', 'files', 'tests', 'all_files', 'all_tests', 'all_names',
+                'collection_skips', 'executed', 'skips', 'failed_builds', 'marked_skips'}
+#: Recorded expectations, from GitHub's own accounting on 2026-12-31 (see
+#: CONTRIBUTING.org).  This file is one the workflow will not certify a change
+#: to, so a pull request that loosens them validates in full on GitHub.
+#:
+#: Tests skipped by a `skip` mark, or a `skipif` whose condition was already
+#: true at import (what the shard plugin counts apart as `marked_skips`).
+#: GitHub's four shards reported 19, and so did the local run on development.
+#: No per-file limit covers these; every other skip is held to the per-file
+#: limits (the 95 tests that skipped under LSMS_SKIP_AUTH were caught there).
+MAX_MARKED_SKIPS = 19
+#: Tests collected on development (1edf0cff1).  The suite only grows; a run
+#: that collects under 99% of this lost part of the collection.
+BASELINE_TESTS = 37_436
+MIN_TESTS = BASELINE_TESTS * 99 // 100
+#: The merge commit is built with a fixed identity and the base's date, so the
+#: same head and base always give the same commit id.
+IDENTITY = {'GIT_AUTHOR_NAME': 'local-certified', 'GIT_AUTHOR_EMAIL': 'local-certified@invalid',
+            'GIT_COMMITTER_NAME': 'local-certified', 'GIT_COMMITTER_EMAIL': 'local-certified@invalid'}
 
 
 class Refused(Exception):
     """The certificate cannot be issued; the message says why."""
 
 
-def run(*args, cwd=None):
-    done = subprocess.run(args, cwd=cwd, text=True, capture_output=True, timeout=120)
+def run(*args, cwd=None, env=None):
+    done = subprocess.run(args, cwd=cwd, env=env, text=True, capture_output=True, timeout=300)
     if done.returncode:
         raise Refused(f"{' '.join(args[:3])} ... failed: {done.stderr.strip() or done.returncode}")
     return done.stdout.strip()
 
 
-def count(word, tail):
-    found = re.search(r'(?<![\w.])([0-9]+) ' + word + r'\b', tail)
-    return int(found[1]) if found else 0
+def git(repo, *args, env=None):
+    return run('git', '-C', str(repo), *args, env=env)
 
 
-def parse_result(kind, line):
-    """One result line -> {'sha', 'passed', 'skipped'}; Refused if it is not a pass.
-
-    ``TAG SHA rc=N [scope=full|partial] [prebuild make rc=N prebuild shocks rc=N] <pytest tail>``
-    """
-    fields = line.split()
-    if len(fields) < 4 or not SHA.fullmatch(fields[1]) or not re.fullmatch(r'rc=-?[0-9]+', fields[2]):
-        raise Refused('not a result line')
-    tail = ' '.join(fields[3:])
-    if fields[2] != 'rc=0':
-        raise Refused(f'pytest exited with {fields[2]}')
-    if 'scope=partial' in fields:
-        raise Refused('the run was narrowed by extra pytest arguments')
-    if kind == 'data':
-        for step in ('make', 'shocks'):
-            if not re.search(rf'\bprebuild {step} rc=0\b', tail):
-                raise Refused(f'the {step} prebuild did not exit 0')
-    for word in ('failed', 'error', 'errors'):
-        if count(word, tail):
-            raise Refused(f'pytest reported {count(word, tail)} {word}')
-    passed = count('passed', tail)
-    if not passed:
-        raise Refused('no passed count in the result line')
-    return {'sha': fields[1], 'passed': passed, 'skipped': count('skipped', tail)}
-
-
-def tree_of(repo, commit):
-    done = subprocess.run(['git', '-C', str(repo), 'rev-parse', '--verify', '--quiet', commit + '^{tree}'],
-                          text=True, capture_output=True, timeout=60)
-    return done.stdout.strip() if done.returncode == 0 else None
-
+# ---- the merge under test ---------------------------------------------------------------
 
 def merge_tree(repo, base, head):
     """The tree of merging `head` into `base`, as GitHub's test merge has it."""
     for commit in (base, head):
-        if tree_of(repo, commit) is None:
+        if not SHA.fullmatch(commit):
+            raise Refused('expected full 40-character commit ids')
+        done = subprocess.run(['git', '-C', str(repo), 'cat-file', '-e', commit + '^{commit}'],
+                              capture_output=True, timeout=60)
+        if done.returncode:
             raise Refused(f'commit {commit} is not in this repository; fetch it first')
     done = subprocess.run(['git', '-C', str(repo), 'merge-tree', '--write-tree', base, head],
-                          text=True, capture_output=True, timeout=120)
+                          text=True, capture_output=True, timeout=300)
     tree = done.stdout.split('\n', 1)[0].strip()
     if done.returncode or not SHA.fullmatch(tree):
         raise Refused('the head does not merge cleanly with that development commit')
     return tree
 
 
-def newest_result(kind, results, repo, tree):
-    """The newest result of `kind` whose commit has `tree`; it must be a pass."""
+def merge_commit(repo, base, head):
+    """(commit, tree): the merge of `head` into `base`, parents in GitHub's order."""
+    tree = merge_tree(repo, base, head)
+    date = git(repo, 'show', '-s', '--format=%cI', base)
+    env = {**os.environ, **IDENTITY, 'GIT_AUTHOR_DATE': date, 'GIT_COMMITTER_DATE': date}
+    commit = git(repo, 'commit-tree', tree, '-p', base, '-p', head,
+                 '-m', f'Test merge of {head} into development {base}', env=env)
+    if not SHA.fullmatch(commit):
+        raise Refused('could not build the merge commit')
+    return commit, tree
+
+
+# ---- the result of the local run --------------------------------------------------------
+
+def count(word, tail):
+    found = re.search(r'(?<![\w.])([0-9]+) ' + word + r'\b', tail)
+    return int(found[1]) if found else 0
+
+
+def parse_result(line):
+    """One result line -> its commit, tree and counts; Refused unless it is a full pass.
+
+    ``TAG SHA rc=N scope=full tree=TREE prebuild make rc=N prebuild shocks rc=N <pytest tail>``
+    """
+    fields = line.split()
+    if len(fields) < 5 or not SHA.fullmatch(fields[1]) or not re.fullmatch(r'rc=-?[0-9]+', fields[2]):
+        raise Refused('not a result line')
+    tail = ' '.join(fields[3:])
+    scopes = [field for field in fields[3:] if field.startswith('scope=')]
+    if scopes != ['scope=full']:
+        raise Refused('the line does not say scope=full: the run was narrowed, or is of an older kind')
+    trees = [field[5:] for field in fields[3:] if field.startswith('tree=')]
+    if len(trees) != 1 or not SHA.fullmatch(trees[0]):
+        raise Refused('the line does not name the tree it tested')
+    if fields[2] != 'rc=0':
+        raise Refused(f'pytest exited with {fields[2]}')
+    for step in ('make', 'shocks'):
+        if len(re.findall(rf'\bprebuild {step} rc=0\b', tail)) != 1:
+            raise Refused(f'the {step} prebuild did not exit 0')
+    for word in ('failed', 'error', 'errors'):
+        if count(word, tail):
+            raise Refused(f'pytest reported {count(word, tail)} {word}')
+    passed = count('passed', tail)
+    if not passed:
+        raise Refused('no passed count in the result line')
+    return {'sha': fields[1], 'tree': trees[0], 'passed': passed, 'skipped': count('skipped', tail),
+            'other': count('xfailed', tail) + count('xpassed', tail)}
+
+
+def skip_rules():
+    """GitHub's per-file skip rule, from the script that applies it to each shard."""
+    spec = importlib.util.spec_from_file_location('_private_ci_check', ROOT / 'scripts/private_ci_check.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module._undeclared_skips
+
+
+def complete(result, receipt, repo):
+    """Refused unless the receipt shows the whole collection ran, within the declared skips."""
+    if not isinstance(receipt, dict) or set(receipt) != RECEIPT_KEYS:
+        raise Refused('the receipt is not one the shard plugin writes')
+    numbers = ('shard', 'shards', 'tests', 'all_tests', 'all_files', 'executed', 'marked_skips')
+    if any(type(receipt[key]) is not int or receipt[key] < 0 for key in numbers):
+        raise Refused('the receipt is malformed')
+    if (receipt['shard'], receipt['shards']) != (1, 1):
+        raise Refused('the receipt is of one shard of several, not of the whole suite')
+    if not receipt['tests'] or not (receipt['tests'] == receipt['all_tests'] == receipt['executed']):
+        raise Refused(f"{receipt['executed']} of {receipt['all_tests']} collected tests ran")
+    if receipt['tests'] < MIN_TESTS:
+        raise Refused(f"only {receipt['tests']} tests were collected; development held {BASELINE_TESTS}")
+    if receipt['marked_skips'] > MAX_MARKED_SKIPS:
+        raise Refused(f"{receipt['marked_skips']} tests were skipped by a skip or skipif mark; GitHub skips "
+                      f"{MAX_MARKED_SKIPS}. The log's SKIPPED lines name them (-rs)")
+    if receipt['failed_builds']:
+        raise Refused('a table build failed: ' + ', '.join(map(str, receipt['failed_builds'])))
+    if receipt['collection_skips']:
+        raise Refused('files skipped themselves at collection, so their tests ran nowhere: '
+                      + ', '.join(map(str, receipt['collection_skips'])))
+    per_file = receipt['skips']
+    if type(per_file) is not dict or any(
+            type(pair) is not list or [type(n) for n in pair] != [int, int] or not 0 < pair[0] <= pair[1]
+            for pair in per_file.values()):
+        raise Refused('the receipt is malformed')
+    over = skip_rules()({'merge': result['tree'], 'skips': per_file}, Path(repo))
+    if over:
+        raise Refused('more tests skipped than GitHub allows:\n  ' + '\n  '.join(over))
+    skipped = sum(pair[0] for pair in per_file.values()) + receipt['marked_skips']
+    if result['skipped'] != skipped:
+        raise Refused(f"the result line counts {result['skipped']} skipped tests, the receipt {skipped}")
+    if result['passed'] + result['skipped'] + result['other'] != receipt['tests']:
+        raise Refused(f"passed, skipped and xfailed add up to {result['passed'] + result['skipped'] + result['other']}"
+                      f", not to the {receipt['tests']} tests collected")
+    return {'tests': receipt['tests'], 'passed': result['passed'], 'skipped': skipped}
+
+
+def newest_result(results, repo, tree):
+    """The newest full-suite result for `tree`; it must be a complete pass."""
     found = []
-    for path in sorted(Path(results).glob(KINDS[kind])):
+    for path in sorted(Path(results).glob(RESULTS)):
         line = path.read_text(encoding='utf-8', errors='replace').strip()
-        fields = line.split()
-        if len(fields) > 1 and SHA.fullmatch(fields[1]) and tree_of(repo, fields[1]) == tree:
-            found.append((path.stat().st_mtime, path.name, line))
+        if f'tree={tree}' in line.split():
+            found.append((path.stat().st_mtime, path.name, path, line))
     if not found:
-        raise Refused(f'no {kind} result ({KINDS[kind]}) for a commit with tree {tree}')
-    _, name, line = max(found)
+        raise Refused(f'no full-suite result ({RESULTS}) for tree {tree}; run {JOB} on the merge commit')
+    _, name, path, line = max(found)
     try:
-        return parse_result(kind, line)
+        result = parse_result(line)
+        if result['tree'] != tree:
+            raise Refused('the line names another tree')
+        receipt_path = path.with_name(path.name[:-len('.result')] + '.receipt.json')
+        if not receipt_path.is_file():
+            raise Refused('the run left no receipt (the workers disagreed, or the shard plugin did not run)')
+        try:
+            receipt = json.loads(receipt_path.read_text(encoding='utf-8'))
+        except ValueError:
+            raise Refused('the receipt is not JSON') from None
+        return complete(result, receipt, repo)
     except Refused as error:
-        raise Refused(f'the newest {kind} result for this tree ({name}) is not a pass: {error}') from None
+        raise Refused(f'the newest result for this tree ({name}) is not a complete pass: {error}') from None
 
 
-def describe(base, tree, unit, data):
-    text = (f"v1 base={base} tree={tree} unit={unit['passed']}/{unit['skipped']}"
-            f" data={data['passed']}/{data['skipped']}")
+def describe(base, tree, counts):
+    text = (f"v1 base={base} tree={tree} tests={counts['tests']} passed={counts['passed']}"
+            f" skipped={counts['skipped']}")
     if not DESCRIPTION.fullmatch(text) or len(text) > MAX_DESCRIPTION:
         raise Refused('the certificate does not fit the v1 form')
     return text
 
 
-def certificate(repo, results, head, base, min_unit=MIN_UNIT, min_data=MIN_DATA):
+def certificate(repo, results, head, base):
     """The status description for (head, base), or Refused."""
-    for value in (head, base):
-        if not SHA.fullmatch(value):
-            raise Refused('expected full 40-character commit ids')
     tree = merge_tree(repo, base, head)
-    unit = newest_result('unit', results, repo, tree)
-    data = newest_result('data', results, repo, tree)
-    for kind, result, least in (('unit', unit, min_unit), ('data', data, min_data)):
-        if result['passed'] < least:
-            raise Refused(f"the {kind} result passed {result['passed']} tests; at least {least} are expected")
-    return describe(base, tree, unit, data)
+    return describe(base, tree, newest_result(results, repo, tree))
 
 
-# ---- GitHub, through the `gh` command -------------------------------------------------
+# ---- GitHub, through the `gh` command ---------------------------------------------------
 
 def gh_json(*args):
     return json.loads(run('gh', 'api', *args))
@@ -205,8 +314,7 @@ def post(name, head, state, description, dry_run):
     command = ['gh', 'api', '-X', 'POST', f'repos/{name}/statuses/{head}',
                '-f', f'state={state}', '-f', f'context={CONTEXT}', '-f', f'description={description}']
     if dry_run:
-        print('dry run, nothing posted. Would run:\n  ' + ' '.join(
-            repr(part) if ' ' in part else part for part in command))
+        print('dry run, nothing posted. Would run:\n  ' + ' '.join(map(shlex.quote, command)))
         return
     run(*command)
     print(f'posted {CONTEXT}={state} on {head}')
@@ -234,7 +342,36 @@ def check(name, head):
         return 1
     print(f'{head}: ' + ' '.join(f'{k}={v}' for k, v in found.items()))
     print('The route is `certified` only if the merge GitHub built sits on that development '
-          'commit and has that tree.')
+          'commit, has that tree, and changes none of the files the local run takes on trust.')
+    return 0
+
+
+def prepare(repo, head, base, tag, submit, dry_run):
+    """Build the merge commit, publish it where the job clones from, and name the job."""
+    commit, tree = merge_commit(repo, base, head)
+    source, extra = os.environ.get('LSMS_CI_SOURCE'), shlex.split(os.environ.get('LSMS_CI_SBATCH', ''))
+    job = ['sbatch', *extra, '-J', f'full-{tag}', JOB, tag, commit]
+    print(f'head  {head}\nbase  {base}\nmerge {commit}\ntree  {tree}')
+    if not source:
+        print('LSMS_CI_SOURCE is not set: publish the merge commit where the job clones from, then run\n  '
+              + ' '.join(map(shlex.quote, job)))
+        return 0
+    # Only ever into a repository on this machine: the merge commit is never sent to a remote.
+    if re.match(r'[A-Za-z][A-Za-z0-9+.-]*:|[^/]*@', source) or not Path(source).is_dir():
+        print('LSMS_CI_SOURCE is not a local directory, so nothing is published. Make the merge commit '
+              'reachable from it, then run\n  ' + ' '.join(map(shlex.quote, job)))
+        return 0
+    publish = ['git', '-C', str(repo), 'push', '--quiet', source, f'{commit}:refs/ci/{tag}']
+    if dry_run:
+        print('dry run, nothing published or submitted. Would run:\n  ' + ' '.join(map(shlex.quote, publish))
+              + '\n  ' + ' '.join(map(shlex.quote, job)))
+        return 0
+    run(*publish)
+    print(f'published as refs/ci/{tag} in the job source')
+    if submit:
+        print(run(*job, cwd=str(ROOT)))
+    else:
+        print('run:\n  ' + ' '.join(map(shlex.quote, job)))
     return 0
 
 
@@ -242,16 +379,20 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n', 1)[0])
     parser.add_argument('target', help='pull request number, or the full head commit id')
     parser.add_argument('--results', default=os.environ.get('LSMS_CI_RESULTS'),
-                        help='directory of suite-*.result and data-*.result (default: $LSMS_CI_RESULTS)')
+                        help='directory of full-*.result and their receipts (default: $LSMS_CI_RESULTS)')
     parser.add_argument('--repo', help='OWNER/NAME on GitHub (default: from the git remotes)')
-    parser.add_argument('--base', help='development commit the tree was tested with '
+    parser.add_argument('--base', help='development commit to test and certify with '
                                        '(default: the tip of development on GitHub now)')
     parser.add_argument('--git-dir', default='.', help='a clone holding the commits (default: .)')
-    parser.add_argument('--min-unit', type=int, default=MIN_UNIT)
-    parser.add_argument('--min-data', type=int, default=MIN_DATA)
-    parser.add_argument('--dry-run', action='store_true', help='verify everything, post nothing')
+    parser.add_argument('--tag', help='name of the job and its result (default: from the target and commits)')
+    parser.add_argument('--dry-run', action='store_true', help='check everything, publish and post nothing')
     action = parser.add_mutually_exclusive_group()
-    action.add_argument('--revoke', action='store_true', help='post an `error` status that withdraws a certificate')
+    action.add_argument('--prepare', action='store_true',
+                        help='build the merge commit, publish it to $LSMS_CI_SOURCE and print the job command')
+    action.add_argument('--submit', action='store_true', help='--prepare, then start the job with sbatch $LSMS_CI_SBATCH')
+    action.add_argument('--revoke', action='store_true',
+                        help='post an `error` status: later lookups find no certificate; a check that is '
+                             'already green stays green until "Re-run all jobs" or a push')
     action.add_argument('--check', action='store_true', help='read-only: show what the workflow would read')
     args = parser.parse_args(argv)
     try:
@@ -264,10 +405,15 @@ def main(argv=None):
         if args.revoke:
             post(name, head, 'error', 'v1 revoked', args.dry_run)
             return 0
+        base = args.base or development_tip(name)
+        if args.prepare or args.submit:
+            tag = args.tag or f"{'pr' + args.target if args.target.isdigit() else 'c'}-{head[:9]}-{base[:9]}"
+            if not re.fullmatch(r'[A-Za-z0-9._-]+', tag):
+                raise Refused('--tag may hold letters, digits, dot, underscore and hyphen')
+            return prepare(args.git_dir, head, base, tag, args.submit, args.dry_run)
         if not args.results or not Path(args.results).is_dir():
             raise Refused('give the results directory with --results or $LSMS_CI_RESULTS')
-        base = args.base or development_tip(name)
-        description = certificate(args.git_dir, args.results, head, base, args.min_unit, args.min_data)
+        description = certificate(args.git_dir, args.results, head, base)
         print(f'head {head}\n{description}')
         post(name, head, 'success', description, args.dry_run)
     except Refused as error:

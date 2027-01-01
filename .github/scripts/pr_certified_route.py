@@ -9,8 +9,14 @@ does that certificate cover exactly the merge checked out here?
 It does when both hold:
 
 * the development commit the certificate names is this merge's first parent;
-* the tree the certificate names, the tree the local suites ran on, is this
-  merge's tree.
+* the tree the certificate names, the tree the local suite ran on, is this
+  merge's tree;
+* the merge changes none of the files the local run takes on trust
+  (``UNCERTIFIABLE``).  The local job uses the site's installed environment,
+  not a fresh install from ``poetry.lock``, and the certified route skips the
+  one GitHub job that installs from the lock and reads survey files.  It also
+  relies on the workflows, the shard plugin and its limits, the output wrapper,
+  the conftests, the job script and the certifier being development's.
 
 The head needs no separate comparison: the status was read from the head
 commit, and the checkout guard below requires that commit as the merge's
@@ -26,6 +32,15 @@ import subprocess
 import sys
 
 SHA = re.compile(r"[0-9a-f]{40}")
+#: A merge that changes any of these validates in full.  Exact paths, and
+#: everything under a directory named with a trailing slash.
+UNCERTIFIABLE = (
+    "poetry.lock", "pyproject.toml", "environment-windows.yml",
+    ".github/",
+    "conftest.py", "tests/conftest.py",
+    "scripts/private_ci_check.py", "scripts/pr_data_shards.py", "scripts/certify_local.py",
+    "bin/local_suite_full.sbatch", "bin/savio_venv.sh",
+)
 
 
 class Mismatch(Exception):
@@ -63,6 +78,19 @@ def covers(merge, base, head, tree, certified_base, certified_tree):
     return True
 
 
+def uncertifiable(paths):
+    """The changed paths that rule the certified route out, sorted."""
+    return sorted(path for path in paths
+                  if any(path == rule or (rule.endswith("/") and path.startswith(rule))
+                         for rule in UNCERTIFIABLE))
+
+
+def changed_paths(repo, base, merge):
+    """Every path that differs between the development parent and the merge."""
+    raw = git(repo, "diff", "--no-renames", "--name-only", "-z", base, merge, "--")
+    return [path for path in raw.split("\0") if path]
+
+
 def main(argv):
     if len(argv) != 7:
         raise Mismatch("usage: REPO MERGE BASE HEAD CERTIFIED_BASE CERTIFIED_TREE")
@@ -74,6 +102,9 @@ def main(argv):
         raise Mismatch("the checkout differs from the merge")
     tree = git(repo, "rev-parse", "HEAD^{tree}").strip()
     covers(merge, base, head, tree, certified_base, certified_tree)
+    touched = uncertifiable(changed_paths(repo, base, merge))
+    if touched:
+        raise Mismatch("the merge changes what the local run takes on trust: " + " ".join(touched[:5]))
     return f"certified {merge} {base} {head} {tree}"
 
 
