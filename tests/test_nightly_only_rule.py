@@ -163,7 +163,7 @@ def test_the_shard_receipt_counts_the_pull_request_set(suite, tmp_path):
 
 
 def test_the_plugins_builds_serve_the_nightly_only_job(suite, tmp_path):
-    """``nightly-tests`` in ci.yml: the plugin for its builds, ``-m nightly`` for the selection."""
+    """Only the marked tests, by hand: the plugin for its builds, ``-m nightly`` for the selection."""
     done = run(suite, '-q', '-p', 'scripts.pr_data_shards', '--data-shard', '1/1', '--run-nightly', '-m', 'nightly',
                '-n', '2', '--dist=loadfile')
     assert done.returncode == 0 and re.match(r'4 passed in ', done.stdout.strip().splitlines()[-1]), done.stdout
@@ -176,22 +176,24 @@ def _runs_of(workflow, job):
                     yaml.safe_load((WORKFLOWS / workflow).read_text(encoding='utf-8'))['jobs'][job]['steps'])
 
 
-def test_no_pull_request_route_passes_the_flag_and_the_nightly_job_does():
+def test_no_pull_request_route_passes_the_flag_and_the_nightly_shards_do():
     for workflow, job in (('ci.yml', 'unit'), ('ci.yml', 'windows-smoke'), ('pr-data-validation.yml', 'shard')):
         text = _runs_of(workflow, job)
         assert 'pytest' in text and '--run-nightly' not in text and 'LSMS_RUN_NIGHTLY' not in text
         assert '--noconftest' not in text           # the rule lives in the root conftest
     assert '--run-nightly' not in JOB and 'LSMS_RUN_NIGHTLY' not in JOB and 'GITHUB_EVENT_NAME' not in JOB
     assert '--noconftest' not in JOB
-    nightly = _runs_of('ci.yml', 'nightly-tests')
-    assert ' --run-nightly -m nightly ' in nightly and '-p scripts.pr_data_shards --data-shard 1/1 ' in nightly
+    # The night is the pull request's four shards with the flag (test_nightly_shards.py pins the rest).
+    nightly = _runs_of('ci.yml', 'nightly-shard')
+    assert ' --run-nightly ' in nightly and '-p scripts.pr_data_shards --data-shard ${{ matrix.shard }}/4 ' in nightly
+    assert ' -m nightly' not in nightly             # the whole suite, not only the marked tests
     jobs = yaml.safe_load((WORKFLOWS / 'ci.yml').read_text(encoding='utf-8'))['jobs']
-    # Both nightly jobs run on the nightly cron and test `development`.
-    for name in ('data-tests', 'nightly-tests'):
-        assert "github.event.schedule == '41 10 * * *'" in jobs[name]['if']
-        assert jobs[name]['steps'][0]['with']['ref'] == "${{ github.event_name == 'schedule' && 'development' || '' }}"
-    # The whole-suite job passes no flag: on the cron the rule opens by the event itself.
+    assert "github.event.schedule == '41 10 * * *'" in jobs['nightly-ref']['if']
+    assert jobs['nightly-ref']['steps'][0]['with']['ref'] == (
+        "${{ github.event_name == 'schedule' && 'development' || '' }}")
+    # The serial whole-suite job passes no flag and no longer runs on the cron, so it never runs them.
     assert '--run-nightly' not in _runs_of('ci.yml', 'data-tests')
+    assert 'schedule' not in jobs['data-tests']['if']
 
 
 def _per_file():

@@ -39,7 +39,9 @@ on every pull-request route: the GitHub shards, the local certified job
 * ``GITHUB_EVENT_NAME`` is ``schedule``: GitHub runs a scheduled workflow from
   the DEFAULT branch's copy of the workflow file, on this branch's tests, so a
   flag added to the workflow here would not reach the nightly run until the
-  next release.
+  next release.  The nightly shards of ``ci.yml`` (``nightly-shard``: the
+  pull-request shards with ``--run-nightly``) pass the flag as well, so that a
+  manual run of them includes these tests.
 
 The mark is for an expensive test whose guard is not needed on every pull
 request: an audit snapshot off the build path, or a real-data confirmation of a
@@ -179,7 +181,7 @@ def _report_nightly(terminalreporter, config):
     if total:
         terminalreporter.write_line(
             f"nightly-only: {total} tests deselected, not run and not counted as passed; "
-            f"the nightly job runs them, and so does --run-nightly or {NIGHTLY_ENV}=1")
+            f"the nightly shards run them, and so does --run-nightly or {NIGHTLY_ENV}=1")
 
 
 def _addoption_once(parser, *names, **kwargs):
