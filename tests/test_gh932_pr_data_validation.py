@@ -245,8 +245,12 @@ def test_required_job_always_runs_under_its_name_unless_the_pr_is_a_draft():
     assert 'concurrency' not in workflow
     assert set(workflow['jobs']) == {'classify', 'shard', 'validation'}
     classify_job, validation = workflow['jobs']['classify'], workflow['jobs']['validation']
-    assert classify_job['permissions'] == {} and len(classify_job['steps']) == 1
-    assert 'uses' not in classify_job['steps'][0]
+    # GH #2846: the classifier may also READ commit statuses, in a second step
+    # that looks for a local certificate.  Still no checkout and no action.
+    assert classify_job['permissions'] == {'statuses': 'read'}
+    assert [step.get('id') for step in classify_job['steps']] == ['event', 'certificate']
+    assert all(set(step) == {'name', 'id', 'run'} | ({'env'} if step['id'] == 'certificate' else set())
+               for step in classify_job['steps'])
     # A job skipped by a conditional counts as a passing required check, so the
     # required job must run even when the classifier fails, and then fail.
     # Only the draft flag skips it, and then renames it (test_ci_draft_prs.py).
@@ -273,7 +277,11 @@ def test_the_gate_holds_no_checkout_secret_or_permission():
         'REQUEST_MODE': '${{ needs.classify.outputs.mode }}',
         'SHARDS_RESULT': '${{ needs.shard.result }}', 'MERGE': '${{ github.sha }}',
         **{f'{kind.upper()}_{k}': '${{ needs.shard.outputs.%s_%d }}' % (kind, k)
-           for kind in ('route', 'receipt') for k in range(1, 5)}}
+           for kind in ('route', 'receipt') for k in range(1, 5)},
+        # GH #2846: the classifier's checked certificate fields, for the report.
+        'CERTIFICATE': '${{ needs.classify.outputs.certificate }}',
+        **{f'CERTIFICATE_{k.upper()}': '${{ needs.classify.outputs.certificate_%s }}' % k
+           for k in ('base', 'tree', 'id', 'counts')}}
 
 
 def test_credentials_reach_only_the_guarded_shard_step():
@@ -281,7 +289,14 @@ def test_credentials_reach_only_the_guarded_shard_step():
     assert workflow['permissions'] == {}
     holders = [(name, step.get('id')) for name, job in workflow['jobs'].items()
                for step in job['steps'] if re.search(r'secrets\b|github\.token', str(step))]
-    assert holders == [('shard', 'native_credentials')]
+    # GH #2846: the classifier's lookup step holds the run's own token, with
+    # read access to statuses only; it is in a job with no checkout.  The data
+    # credentials still reach one step of the shard job, and that job no token.
+    assert holders == [('classify', 'certificate'), ('shard', 'native_credentials')]
+    assert 'secrets' not in str(workflow['jobs']['classify'])
+    assert workflow['jobs']['classify']['steps'][1]['env'] == {
+        'GH_TOKEN': '${{ github.token }}', 'HEAD_SHA': '${{ steps.event.outputs.head }}'}
+    assert 'github.token' not in str(workflow['jobs']['shard']) + str(workflow['jobs']['validation'])
     for name, job in workflow['jobs'].items():
         # Not in a job's env, outputs, strategy, container or services either.
         rest = {key: value for key, value in job.items() if key != 'steps'}
@@ -313,7 +328,10 @@ def test_each_of_four_shards_repeats_the_guards_and_keeps_its_own_outputs():
     assert 'secrets.' not in str(steps[:3])
     assert steps[-1]['if'] == '${{ always() }}'
     guarded = {step['id']: step['if'] for step in steps[3:-1] if 'if' in step}
-    assert guarded == ({key: "${{ steps.route.outputs.mode == 'docs' && matrix.shard == 1 }}"
+    # GH #2846: a certified leg installs nothing, so the two setup steps skip
+    # there; they still run on the docs and full routes.
+    assert guarded == ({key: "${{ steps.route.outputs.mode != 'certified' }}" for key in ('python', 'poetry')}
+                       | {key: "${{ steps.route.outputs.mode == 'docs' && matrix.shard == 1 }}"
                         for key in ('docs_dependencies', 'docs_recipe')}
                        | {key: "${{ steps.route.outputs.mode == 'full' }}"
                           for key in ('native_dependencies', 'native_credentials', 'native_reader',
@@ -321,7 +339,8 @@ def test_each_of_four_shards_repeats_the_guards_and_keeps_its_own_outputs():
     assert [step.get('id') for step in steps if 'secrets.' in str(step)] == ['native_credentials']
     assert 'continue-on-error' not in str(shard)
     assert steps[-1]['id'] == 'verdict'
-    assert all('.outcome' in value or value in ('${{ steps.route.outputs.mode }}', '${{ matrix.shard }}')
+    assert all('.outcome' in value or value in ('${{ steps.route.outputs.mode }}', '${{ matrix.shard }}',
+                                                '${{ needs.classify.outputs.certificate }}')
                for value in steps[-1]['env'].values())
     docs = next(step for step in steps if step.get('id') == 'docs_recipe')
     assert 'env -i HOME=' in docs['run'] and 'LSMS_SKIP_AUTH=1' in docs['run']

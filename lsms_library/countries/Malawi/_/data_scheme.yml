@@ -365,6 +365,9 @@ Data Scheme:
     # Module I sales are Farm-level, with no allocation to plots. See
     # CONTENTS.org for this wave's scope. Q uses the same-unit wildcard
     # for P, with Farm-level fallback; dry-season production is unserved.
+    # An explicit No in I or Q is matched to its harvest row in every wave
+    # (GH #2775). It records no unit, so only a harvest row without a unit
+    # is served 0/0 with Sale_gate = no. Other No answers show as missing.
     # In the four older waves, sales attach to a harvest row of single-plot
     # crops only, in the sale's OWN unit (ag_i02b / ag_q02b, GH #824).  The sale-basis
     # ladder admits exact stated condition matches, an unknown wildcard,
