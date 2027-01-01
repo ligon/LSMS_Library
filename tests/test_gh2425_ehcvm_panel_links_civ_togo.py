@@ -787,7 +787,7 @@ class TestPublicationBoundary:
         monkeypatch.setattr(audit, "run_all_audits", broken)
         case = TestHeldData()
         invalid = {"Benin": {"n_households_2018": "invented"}}
-        checks = [(reports.__wrapped__, ())]
+        checks = [(reports.__wrapped__, (_HELD_SOURCES,))]
         checks.extend((getattr(case, name), (invalid,)) for name in dir(case) if name.startswith("test_"))
         for check, args in checks:
             with pytest.raises(pytest.fail.Exception) as failure:
@@ -811,9 +811,46 @@ class TestPublicationBoundary:
         assert walked.index.equals(index[1:])
 
 
+# Every source run_all_audits reads, below countries/. The audit admits local
+# sources only and never downloads, so a data root that has not read them yet
+# (a fresh CI shard) must fetch them first through the ordinary reader, as the
+# held checks of GH #794 and #2629 do. A source the audit gains belongs here.
+_HELD_SOURCES = tuple(
+    f"{country}/{wave}/{folder}/{stem}_{suffix}{year}.dta"
+    for country, suffix, early in (
+        ("Benin", "ben", ("2018-19", "Data", "ben")),
+        ("Senegal", "sen", ("2018-19", "Data", "sen")),
+        ("Mali", "mli", ("2018-19", "Data", "mli")),
+        ("Niger", "ner", ("2018-19", "Data", "ner")),
+        ("Togo", "tgo", ("2018", "Data1", "tgo")),
+        ("CotedIvoire", "civ", ("2018-19", "Data/Menage", "CIV")),
+    )
+    for wave, folder, suffix, year in (early + ("2018",), ("2021-22", "Data", suffix, "2021"))
+    for stem in ("s00_me", "s01_me")
+) + tuple(
+    f"{country}/2021-22/Data/{stem}_{suffix}2021.dta"
+    for country, suffix, stems in (
+        ("Togo", "tgo", ("ehcvm_ponderations",)),
+        ("CotedIvoire", "civ", ("ehcvm_ponderations", "ehcvm_individu", "ehcvm_menage", "ehcvm_welfare")),
+    )
+    for stem in stems
+)
+
+
 @pytest.fixture(scope="module")
 @private_held_check
-def reports():
+def held_sources():
+    from lsms_library.local_tools import get_dataframe
+    from lsms_library.paths import countries_root
+
+    for source in _HELD_SOURCES:
+        get_dataframe(countries_root() / source, categories_only=True)
+    return _HELD_SOURCES
+
+
+@pytest.fixture(scope="module")
+@private_held_check
+def reports(held_sources):
     return audit.run_all_audits(n_permutations=3, seed=2425)
 
 
