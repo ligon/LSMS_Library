@@ -42,6 +42,9 @@ def _build(monkeypatch, raw):
         '../Data/s16b_me_sen2021.dta': raw,
         '../Data/s16a_me_sen2021.dta': pd.DataFrame(
             {'grappe': [9000], 'menage': [1], 's16aq24a': [98.]}),
+        # Section 16C, which the #2485 sack ruling reads for seed.
+        '../Data/s16c_me_sen2021.dta': pd.DataFrame(
+            {'grappe': [9000], 'menage': [1], 's16cq10a': [4.]}),
     }
     output = []
 
@@ -65,8 +68,11 @@ def _build(monkeypatch, raw):
             # No positive Sac Gros use or sack-priced purchase in this
             # invented file. Keep the release membership check live.
             mp.syspath_prepend(str(script.parents[2] / '_'))
-            mp.setattr(import_module('s16b_2021'), '_DECISION_DIGEST',
-                       sha256(bytes(len(raw))).hexdigest())
+            # Nor a sack of the later ruling: round 1 saw the five-unit
+            # card, where the NPK line's code 3 is a tonne.
+            for digest in ('_DECISION_DIGEST', '_SACK_DECISION_DIGEST'):
+                mp.setattr(import_module('s16b_2021'), digest,
+                           sha256(bytes(len(raw))).hexdigest())
             runpy.run_path(str(script), run_name='__main__')
         finally:
             for name in ('senegal', 's16b_2021'):

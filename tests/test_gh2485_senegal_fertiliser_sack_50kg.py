@@ -37,6 +37,9 @@ from lsms_library.countries.Senegal._ import s16b_2021 as adapter
 from tests.test_gh2485_senegal_2021_sac_gros import _private, _synthetic_s16b_and_s16a
 
 KEY = 'Senegal::plot_inputs::fertiliser-sack-stated-50kg'
+# The later ruling on the other sacks of 2021-22 (its own test file).
+LATER = '|'.join(('fertiliser-medium-sack-', 'fertiliser-small-sack-', 'seed-read-as-kilogram-by-',
+                  'seed-sack-', 'groundnut-seed-sack-'))
 DOUBT = 'Senegal::plot_inputs::fertiliser-sack-probable-kilograms'
 UNIT = 'Sac (50 kg)'
 INDEX = ['t', 'i', 'input', 'crop', 'u']
@@ -365,8 +368,14 @@ class TestReleasedFiles:
         flat = frame.reset_index()
         stated = flat['Derivation'].str.contains(KEY, regex=False, na=False)
         assert stated.groupby(flat['t']).sum().to_dict() == {'2018-19': 631, '2021-22': 127}
-        # The label is this derivation's and nobody else's.
-        assert np.array_equal(flat['u'].eq(UNIT).to_numpy(dtype=bool), stated.to_numpy(dtype=bool))
+        # Every stated line carries the label.  Since the ruling on the other
+        # sacks the label is also the medium sack's (393) and that of seed
+        # sacks Section 16C weighs at 50 kg (17): select by key.
+        labelled = flat['u'].eq(UNIT)
+        assert labelled[stated].all()
+        shared = flat.loc[labelled & ~stated]
+        assert len(shared) == 410 and shared['t'].eq('2021-22').all()
+        assert shared['Derivation'].str.contains(LATER).all()
         counts = flat.loc[stated].groupby(['t', 'input']).size().to_dict()
         assert counts == {
             ('2018-19', 'Urea'): 254, ('2018-19', 'NPK'): 260, ('2018-19', 'DAP'): 65,
@@ -406,13 +415,17 @@ class TestReleasedFiles:
         assert old['u_native'].isna().all()
 
         new = _flat(frame, '2021-22')
-        assert new.groupby(['u_native', 'u']).size().to_dict() == {
+        # 855 lines carry a key of the later ruling; the rest are as this
+        # ruling left them.
+        later = new['Derivation'].str.contains(LATER, na=False).to_numpy()
+        assert later.sum() == 855
+        assert new.loc[~later].groupby(['u_native', 'u']).size().to_dict() == {
             ('Autre (à spécifier)', 'Autre (à spécifier)'): 721, ('Camion benne', 'Camion benne'): 5,
             ('Charrette asine', 'Charrette asine'): 1234,
             ('Charrette bovine', 'Charrette bovine'): 70, ('Kg', 'Kg'): 890,
             ('Panier', 'Panier'): 8, ('Sac Gros', 'Kg'): 4627, ('Sac Gros', UNIT): 127,
-            ('Sac Gros', 'Sac Gros'): 733, ('Sac Petit', 'Sac Petit'): 333,
-            ('Sac moyen', 'Sac moyen'): 592, ('Seau', 'Seau'): 28}
+            ('Sac Gros', 'Sac Gros'): 281, ('Sac Petit', 'Sac Petit'): 323,
+            ('Sac moyen', 'Sac moyen'): 199, ('Seau', 'Seau'): 28}
         path = countries_root() / 'Senegal/2021-22/Data'
         raw = get_dataframe(path / 's16b_me_sen2021.dta', convert_categoricals=False)
         plots = get_dataframe(path / 's16a_me_sen2021.dta', convert_categoricals=False)
@@ -426,7 +439,7 @@ class TestReleasedFiles:
         sacks = classes.loc[classes['classification'].eq('likely_sacks')]
         assert sacks.groupby('input_group').size().to_dict() == {
             'mineral_fertilizer': 129, 'organic': 39, 'phytosanitary': 1, 'seed': 30}
-        stated = new['u'].eq(UNIT).to_numpy()
+        stated = new['Derivation'].str.contains(KEY, regex=False, na=False).to_numpy()
         doubt = new['Derivation'].str.contains(DOUBT, regex=False, na=False).to_numpy()
         assert doubt.sum() == 2 and new.loc[doubt, 'u'].eq('Sac Gros').all()
         assert np.array_equal(stated | doubt,
@@ -435,7 +448,8 @@ class TestReleasedFiles:
         others = members(sacks.loc[sacks['input_group'].ne('mineral_fertilizer')])
         ambiguous = members(classes.loc[classes['classification'].eq('open_ambiguous')])
         assert others.sum() == 70 and ambiguous.sum() == 626
-        assert new.loc[others | ambiguous, 'u'].eq('Sac Gros').all()
+        assert new.loc[(others | ambiguous) & ~later, 'u'].eq('Sac Gros').all()
+        assert ((others | ambiguous) & later).sum() == 452
         # The count of sacks is the file's answer.
         assert new.loc[stated, 'Quantity'].astype('float64').equals(
             new.loc[stated, 's16bq03a'].astype('float64'))
@@ -452,15 +466,19 @@ class TestReleasedFiles:
         # (50 x 50 x 0.46) and 2,000 kg from 2021-22 (1,150 + 100 x 50 x 0.17).
         assert (got.loc['2018-19', 'size'], positive['2018-19']) == (1318, 1288)
         assert got.loc['2018-19', 'sum'] == pytest.approx(121590.49, abs=0.02)
-        assert (got.loc['2021-22', 'size'], positive['2021-22']) == (853, 844)
-        assert got.loc['2021-22', 'sum'] == pytest.approx(61464.84, abs=0.02)
+        # 2021-22 with this ruling and the guard: 853 (844) and 61,464.84 kg.
+        # The ruling on medium and small sacks adds 26,575.50 kg.
+        assert (got.loc['2021-22', 'size'], positive['2021-22']) == (1129, 1122)
+        assert got.loc['2021-22', 'sum'] == pytest.approx(88040.34, abs=0.02)
+        assert 61464.84 + 26575.50 == pytest.approx(88040.34)
         # The increments are the sacks at 50 kg: urea 0.46, NPK 0.17, DAP 0.18.
         assert 50 * (995.5 * .46 + 1469.6 * .17 + 384.0 * .18) == pytest.approx(38844.10)
         assert 50 * (163.0 * .46 + 284.0 * .17 + 23.0 * .18) == pytest.approx(6370.0)
-        # No seed line is in scope.
+        # No seed line is in this ruling's scope.  2021-22 was 2,212 households
+        # and 300,673.39 kg until the ruling on seed sacks.
         s = seed['Seed_kg'].groupby('t').agg(['size', 'sum'])
-        assert s['size'].to_dict() == {'2018-19': 2430, '2021-22': 2212}
-        assert s['sum'].to_dict() == pytest.approx({'2018-19': 381719.10, '2021-22': 300673.39},
+        assert s['size'].to_dict() == {'2018-19': 2430, '2021-22': 2274}
+        assert s['sum'].to_dict() == pytest.approx({'2018-19': 381719.10, '2021-22': 322069.90},
                                                    abs=0.02)
 
     @_private
@@ -472,11 +490,13 @@ class TestReleasedFiles:
         # factor (2018-19); 394, 1,128 and 577 (2021-22).
         assert (waves['2018-19']['plots_partial'], waves['2018-19']['plots_none']) == (647, 724)
         assert waves['2018-19']['lines_omitted']['no_unit_factor'] == 19
-        assert (waves['2021-22']['plots_partial'], waves['2021-22']['plots_none']) == (439, 1042)
-        assert waves['2021-22']['lines_omitted']['no_unit_factor'] == 454
-        assert (record['lines'], record['lines_used']) == (7011, 3186)
+        # 2021-22 was (439, 1042) and 454, and the totals 3,186 and (2171, 1086,
+        # 1766), until medium and small sacks were given a weight.
+        assert (waves['2021-22']['plots_partial'], waves['2021-22']['plots_none']) == (597, 766)
+        assert waves['2021-22']['lines_omitted']['no_unit_factor'] == 57
+        assert (record['lines'], record['lines_used']) == (7011, 3589)
         assert (record['plots_served'], record['plots_partial'], record['plots_none']) == (
-            2171, 1086, 1766)
+            2447, 1244, 1490)
         assert record['lines_omitted']['refused_organic'] == 3338
 
     @_private
@@ -551,7 +571,7 @@ class TestReleasedFiles:
     def test_the_purchase_card_is_untouched(self, served):
         _, frame, _, _ = served
         flat = frame.reset_index()
-        stated = flat.loc[flat['u'].eq(UNIT)]
+        stated = flat.loc[flat['Derivation'].str.contains(KEY, regex=False, na=False)]
         # The purchase card has no sack: most of these lines bought kilograms.
         assert stated.groupby('t')['Unit_purchased'].apply(lambda s: s.eq('Kg').sum()).to_dict() == {
             '2018-19': 553, '2021-22': 100}

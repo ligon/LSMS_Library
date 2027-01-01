@@ -300,8 +300,9 @@ def _sac_gros_inputs(wave, decision):
     # decoded view used in production, then return the original answers.
     raw, decoded = read('b')
     parcels, evidence = read('a')
+    crops, crop_evidence = read('c')
     adapter = tools.get_formatting_functions(base / '_' / 's16b_2021.py', 's16b_2021')
-    decisions = adapter['_sac_gros_decisions'](decoded, evidence)
+    decisions = adapter['_sac_gros_decisions'](decoded, evidence, crop_evidence)
     native_keys = list(decisions.index.names)
     chosen = decisions.loc[decisions[decision]]
     selected = decoded['s16bq02'].eq(1) & pd.MultiIndex.from_frame(
@@ -321,6 +322,18 @@ def _sac_gros_inputs(wave, decision):
         raise ValueError('Senegal #2485 input replay changed source order')
     levels.loc[chosen['kg'].to_numpy(), 'u'] = 'Kg'
     levels.loc[chosen['sack50'].to_numpy(), 'u'] = _SACK_50KG_UNIT
+    # The sack ruling: the unit each decision serves.  A planted-area sack
+    # keeps the card's unit.
+    constants = adapter['sack_unit'].__globals__     # the adapter module's names
+    ruled = {'medium50': _SACK_50KG_UNIT, 'small25': constants['SACK_25KG_UNIT'],
+             'seed16c_kg': 'Kg', 'seedarea_kg': 'Kg',
+             'groundnut78': constants['GROUNDNUT_SACK_UNIT']}
+    for name, label in ruled.items():
+        levels['u'] = levels['u'].where(~chosen[name].to_numpy(), label)
+    weighed = chosen['seed16c_sack'].to_numpy()
+    levels['u'] = levels['u'].where(~weighed, pd.Series(
+        [adapter['sack_unit'](kg) if flag else None
+         for kg, flag in zip(chosen['sack_kg'], weighed)], index=levels.index))
     columns = native_keys + ['s16bq02', 's16bq03a', 's16bq03b', 's16bq05', 's16bq07a',
                          's16bq07b', 's16bq08', 's16bq09a', 's16bq09b', 's16bq09c']
     out = raw.loc[selected, columns].copy()
@@ -333,10 +346,81 @@ def _sac_gros_inputs(wave, decision):
         grouped = parcels.groupby(['grappe', 'menage'], sort=False)[fields].agg(tuple)
         aligned = grouped.reindex(pd.MultiIndex.from_frame(out[['grappe', 'menage']]))
         out[fields] = aligned.to_numpy()
+    if decision in _SEED_SACK_DECISIONS:
+        # Section 16C for the household's parcels of the crop: the answers as
+        # filed (tuples in file order) and the two numbers the rule compares.
+        wanted = constants['SEED_CROPS_16C']
+        fields = ['s16cq02', 's16cq03', 's16cq04', 's16cq07', 's16cq08', 's16cq10a', 's16cq10b']
+        by_crop = crops.groupby(['grappe', 'menage', 's16cq04'], sort=False)[fields].agg(tuple)
+        found = adapter['seed_evidence_16c'](crop_evidence, evidence)
+        keys = list(out[native_keys].itertuples(index=False, name=None))
+        filed = []
+        for grappe, menage, code in keys:
+            rows = [by_crop.loc[(grappe, menage, crop)] for crop in wanted.get(code, ())
+                    if (grappe, menage, crop) in by_crop.index]
+            filed.append([tuple(value for row in rows for value in row[field])
+                          for field in fields])
+        for position, field in enumerate(fields):
+            out[field] = [values[position] for values in filed]
+        matched = found.reindex(pd.MultiIndex.from_tuples(keys))
+        out['kg_16c'] = matched['kg16c'].to_numpy()
+        out['planted_ha_16c'] = matched['planted_ha'].to_numpy()
+        if decision == 'seed16c_sack':
+            out['sack_kg_served'] = chosen['sack_kg'].to_numpy()
+        if decision == 'groundnut78':
+            purchased, priced = constants['GROUNDNUT_SACK_SOURCES_KG']
+            out['sack_kg_from_purchases'] = purchased
+            out['sack_kg_from_prices'] = priced
+            out['sack_kg_served'] = (purchased + priced) / 2
     out.index = pd.MultiIndex.from_frame(levels)
     if not out.index.is_unique or len(out) != len(chosen):
         raise ValueError('Senegal #2485 input replay does not reproduce the selected rows')
     return out
+
+
+_SEED_SACK_DECISIONS = ('seed16c_kg', 'seed16c_sack', 'seedarea_kg', 'seedarea_sack',
+                        'groundnut78')
+
+
+def inputs_fertiliser_medium_sack_50kg(wave=None):
+    """Original 16B answers behind the medium sacks of mineral fertiliser at 50 kg."""
+    return _sac_gros_inputs(wave, 'medium50')
+
+
+def inputs_fertiliser_small_sack_25kg(wave=None):
+    """Original 16B answers behind the small sacks of mineral fertiliser at 25 kg."""
+    return _sac_gros_inputs(wave, 'small25')
+
+
+def inputs_seed_16c_kilograms(wave=None):
+    """Original 16B and 16C answers behind seed uses read as kilograms by 16C."""
+    return _sac_gros_inputs(wave, 'seed16c_kg')
+
+
+def inputs_seed_sack_weighed_by_16c(wave=None):
+    """Original 16B and 16C answers behind seed sacks weighed by 16C."""
+    return _sac_gros_inputs(wave, 'seed16c_sack')
+
+
+def inputs_seed_planted_area_kilograms(wave=None):
+    """Original 16B and 16C answers behind seed uses read as kilograms by planted area."""
+    return _sac_gros_inputs(wave, 'seedarea_kg')
+
+
+def inputs_seed_planted_area_sacks(wave=None):
+    """Original 16B and 16C answers behind seed uses the planted area reads as sacks."""
+    return _sac_gros_inputs(wave, 'seedarea_sack')
+
+
+def inputs_groundnut_seed_sack_78kg(wave=None):
+    """Original answers behind the groundnut seed sacks served at 78 kg.
+
+    The 16B line (sacks used, kilograms bought and what was paid), the
+    household's 16C seed kilograms for groundnut, and the two estimates of a
+    sack that the served weight is the mean of: 100 kg from kilograms bought
+    per sack used, 56 kg from the price estimate.
+    """
+    return _sac_gros_inputs(wave, 'groundnut78')
 
 
 def inputs_sac_gros_kilograms(wave=None):

@@ -7,7 +7,7 @@ Two tiers:
      detection, counterfactual seed_kg/nitrogen_kg computation without input
      mutation, and the production dependency on the two frame classifiers.
   2. ``@pytest.mark.requires_s3`` held-data verification tests: pin the 5,452
-     positive ``s16bq03b == 2`` count (5,487 total raw / 733 still served as ``Sac Gros``), the
+     positive ``s16bq03b == 2`` count (5,487 total raw / 289 still served as ``Sac Gros``), the
      2,065 / 2,434 exact purchase match, the 1,196 mineral-fertilizer
      breakdown, the 15 uncorrected sack-priced kg purchases on ``Sac Gros``
      (16 at ``ratio >= 20``, 15 strictly ``> 20``), the 9-release cross-EHCVM
@@ -404,8 +404,10 @@ class TestHeldDataGH2485:
         assert c['raw_sac_gros_missing_qty'] == 35
         # 860 and 825 until 127 mineral likely sacks became 'Sac (50 kg)'.  Two
         # more mineral likely sacks are probably kilograms and keep the card's unit.
-        assert c['served_sac_gros_all'] == 733
-        assert c['served_sac_gros_positive'] == 698
+        # 733 and 698 until the ruling on the other sacks (seed by 16C and
+        # planted area, groundnut at 78 kg) moved 444 lines.
+        assert c['served_sac_gros_all'] == 289
+        assert c['served_sac_gros_positive'] == 254
         assert c['mineral_sac_gros_positive'] == 1196
 
         cls = held_audit['classified']
@@ -488,7 +490,10 @@ class TestHeldDataGH2485:
         assert imp.loc[('before_2485_units', 'nitrogen_kg'), 'total_kg'] == pytest.approx(1033.21, abs=0.02)
 
         # Reclassifying likely_kilograms -> Kg (amb unchanged vs NA)
-        for scen in ('current', 'likely_kg_amb_unchanged', 'likely_kg_amb_na'):
+        # Served now, after the ruling on seed sacks (2026-12-31).
+        assert imp.loc[('current', 'seed_kg'), 'n_hh_positive'] == 2274
+        assert imp.loc[('current', 'seed_kg'), 'total_kg'] == pytest.approx(322069.90, abs=0.02)
+        for scen in ('likely_kg_amb_unchanged', 'likely_kg_amb_na'):
             assert imp.loc[(scen, 'seed_kg'), 'n_hh_positive'] == 2212
             assert imp.loc[(scen, 'seed_kg'), 'total_kg'] == pytest.approx(300673.39, abs=0.02)
         for scen in ('likely_kg_amb_unchanged', 'likely_kg_amb_na'):
@@ -497,11 +502,13 @@ class TestHeldDataGH2485:
             assert imp.loc[(scen, 'nitrogen_kg'), 'total_kg'] == pytest.approx(55094.84, abs=0.02)
         # Served now: the 129 mineral likely sacks at a stated 50 kg (second
         # ruling of 2026-12-31).  The other scenarios start from the use card.
-        assert imp.loc[('current', 'nitrogen_kg'), 'n_hh'] == 853
-        assert imp.loc[('current', 'nitrogen_kg'), 'n_hh_positive'] == 844
-        # 63,464.84 and 452 before the guard kept two probable-kilogram lines unstated.
-        assert imp.loc[('current', 'nitrogen_kg'), 'total_kg'] == pytest.approx(61464.84, abs=0.02)
-        assert imp.loc[('current', 'nitrogen_kg'), 'omitted_no_unit_factor'] == 454
+        # 63,464.84 kg (853 households, 452 lines without a factor) with the
+        # 129 sacks; 61,464.84 (853, 454) once the guard kept two of them
+        # unstated; then medium and small sacks at 50 and 25 kg.
+        assert imp.loc[('current', 'nitrogen_kg'), 'n_hh'] == 1129
+        assert imp.loc[('current', 'nitrogen_kg'), 'n_hh_positive'] == 1122
+        assert imp.loc[('current', 'nitrogen_kg'), 'total_kg'] == pytest.approx(88040.34, abs=0.02)
+        assert imp.loc[('current', 'nitrogen_kg'), 'omitted_no_unit_factor'] == 57
 
         assert imp.loc[('likely_kg_amb_unchanged', 'seed_kg'), 'omitted_no_unit_factor'] == 790
         assert imp.loc[('likely_kg_amb_na', 'seed_kg'), 'omitted_no_unit_factor'] == 299
@@ -525,8 +532,9 @@ class TestHeldDataGH2485:
             warnings.simplefilter('ignore')
             pi21 = ll.Country('Senegal').plot_inputs(waves=['2021-22'])
         units = pd.Series(pi21.index.get_level_values('u'), dtype='string')
-        assert int(units.eq('Sac Gros').sum()) == 733
-        assert int(units.eq(adapter.SACK_50KG_UNIT).sum()) == 127
+        assert int(units.eq('Sac Gros').sum()) == 289
+        # Three rules share the label: 127 large sacks, 393 medium, 17 seed.
+        assert int(units.eq(adapter.SACK_50KG_UNIT).sum()) == 537
         assert int(pi21.u_native.eq('Sac Gros').sum()) == 5487
 
     @_private
@@ -556,11 +564,19 @@ class TestHeldDataGH2485:
         uses = held_audit['classified']
         purchases = held_audit['sack_priced_mineral']
         units = frame.index.get_level_values('u')
-        assert set(units[native.isin(pd.MultiIndex.from_frame(
-            uses.loc[uses.classification.ne('likely_kilograms'), keys]))]) == {
-                'Sac Gros', adapter.SACK_50KG_UNIT}
-        assert set(units[native.isin(pd.MultiIndex.from_frame(
-            uses.loc[uses.classification.eq('open_ambiguous'), keys]))]) == {'Sac Gros'}
+        # The ruling on the other sacks (2026-12-31) decides 452 seed lines
+        # of these classes by Section 16C, planted area or the groundnut mean
+        # (427 of them ambiguous); its own tests cover them.  The rest are as
+        # the first two rulings left them.
+        later = frame.Derivation.str.contains(
+            'seed-read-as-kilogram-by-|seed-sack-|groundnut-seed-sack-', na=False).to_numpy()
+        open_lines = native.isin(pd.MultiIndex.from_frame(
+            uses.loc[uses.classification.ne('likely_kilograms'), keys]))
+        ambiguous = native.isin(pd.MultiIndex.from_frame(
+            uses.loc[uses.classification.eq('open_ambiguous'), keys]))
+        assert (later.sum(), (later & open_lines).sum(), (later & ambiguous).sum()) == (452, 452, 427)
+        assert set(units[open_lines & ~later]) == {'Sac Gros', adapter.SACK_50KG_UNIT}
+        assert set(units[ambiguous & ~later]) == {'Sac Gros'}
         for key, group in (
             (adapter._USE_KEY, uses.loc[uses.classification.eq('likely_kilograms')]),
             (adapter._PRICE_KEY, purchases.loc[~purchases.in_gh2214_reviewed]),

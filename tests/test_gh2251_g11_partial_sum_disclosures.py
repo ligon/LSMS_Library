@@ -638,12 +638,14 @@ def test_senegal_held_data_7_reduction_sizing(held_sizing):
     # Then the second #2485 ruling of 2026-12-31 stated 50 kg for 761 sacks of
     # mineral fertiliser: before it (1699, 871, 2236), 2018-19 477 partial and
     # 1,108 none, 2021-22 394 and 1,128.
-    assert (npp['plots_served'], npp['plots_partial'], npp['plots_none']) == (2171, 1086, 1766)
+    assert (npp['plots_served'], npp['plots_partial'], npp['plots_none']) == (2447, 1244, 1490)
     # 646 until the #2485 guard left household 486004's urea line unstated.
     assert npp['by_wave']['2018-19']['plots_partial'] == 647
     assert npp['by_wave']['2018-19']['plots_none'] == 724
-    assert npp['by_wave']['2021-22']['plots_partial'] == 439
-    assert npp['by_wave']['2021-22']['plots_none'] == 1042
+    # 439 and 1,042 (country (2171, 1086, 1766)) until medium and small sacks of
+    # mineral fertiliser were given 50 and 25 kg (ruling of 2026-12-31).
+    assert npp['by_wave']['2021-22']['plots_partial'] == 597
+    assert npp['by_wave']['2021-22']['plots_none'] == 766
 
     # 4. total_labor_days (2018-19)
     tld = sen['total_labor_days']['record']
