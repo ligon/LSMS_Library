@@ -144,6 +144,13 @@ def _run_script(monkeypatch, country, wave, codes, *, seed_override=None):
     monkeypatch.chdir(root / wave / '_')
     monkeypatch.syspath_prepend(str(root / '_'))
     monkeypatch.delitem(sys.modules, country.lower(), raising=False)
+    # The wave script imports its country's helpers by bare name.  Senegal
+    # and Burkina Faso each have a `_/s16b_2021.py`, and runpy shares this
+    # interpreter: a helper left in sys.modules is the wrong module for the
+    # next country's script (GH #2485).
+    helpers = {path.stem for path in (root / '_').glob('*.py')}
+    for name in helpers:
+        monkeypatch.delitem(sys.modules, name, raising=False)
     if country == 'CotedIvoire':
         # GH #2214: the country module pins seventeen lines of the released files, and a pin
         # its file does not hold raises; these source-shaped lines hold none of them.
@@ -157,6 +164,9 @@ def _run_script(monkeypatch, country, wave, codes, *, seed_override=None):
     except AssertionError:
         assert not written, 'uniqueness must be checked before the parquet write'
         raise
+    finally:
+        for name in helpers:
+            sys.modules.pop(name, None)
     assert len(written) == 1
     return written[0]
 
@@ -384,3 +394,12 @@ def test_niger_concatenator_concatenates_every_wave(monkeypatch, tmp_path):
     written = _run_niger_concatenator(monkeypatch, tmp_path, NIGER_INPUT_WAVES)
     assert len(written) == 1
     assert sorted(written[0].index.get_level_values('t')) == NIGER_INPUT_WAVES
+
+
+
+def test_running_a_wave_script_leaves_no_country_helper_importable_by_bare_name(monkeypatch):
+    # GH #2485: Senegal 2018-19 imports `s16b_2021`; Burkina Faso has a module
+    # of the same name, and got Senegal's when it ran later in the process.
+    _run_script(monkeypatch, 'Senegal', '2018-19', [15])
+    helpers = {path.stem for path in (countries_root() / 'Senegal' / '_').glob('*.py')}
+    assert 's16b_2021' in helpers and not helpers & set(sys.modules)
