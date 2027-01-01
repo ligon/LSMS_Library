@@ -575,8 +575,9 @@ jobs:
   # moved into a run that does not finish is a test nobody runs.  This job is
   # a few CPU-hours on two workers.  The shard plugin is loaded as shard 1 of 1
   # only for its `builds` (the tables some files read warm); no receipt is
-  # written and no gate reads this job.  A failure is a red scheduled run, with
-  # the failing tests' file and function names in the public log.
+  # written and no gate reads this job.  A failure is a red scheduled run with
+  # the numbers of failures and errors in the public log; which tests failed is
+  # found by running `pytest --run-nightly -m nightly` (CONTRIBUTING.org).
   nightly-tests:
     runs-on: ubuntu-latest
     env:
@@ -629,7 +630,7 @@ jobs:
         # The same private-output wrapper as data-tests.  `-m nightly` alone
         # would select nothing: the rule deselects them first unless told not to.
         run: >-
-          python scripts/private_ci_check.py --stage data-tests --junit results.xml --public-test-failures --
+          python scripts/private_ci_check.py --stage data-tests --junit results.xml --
           poetry run pytest -p scripts.pr_data_shards --data-shard 1/1 --run-nightly -m nightly
           -n 2 --dist=loadfile --tb=short --assert=plain --disable-warnings
           --timeout=600 --timeout-method=thread
