@@ -27,6 +27,8 @@ PP_COLS = (['GRAPPE', 'MENAGE', 'EXTENSION', 'AS01Q01', 'AS01Q03']
            + [f'AS02AQ{q}B' for q in range(17, 23)]
            + [f'AS02AQ23{x}' for x in 'ABCD'] + [f'AS02AQ24{x}' for x in 'ABCDE'])
 PH_COLS = (['GRAPPE', 'MENAGE', 'EXTENSION', 'AS02AQ01', 'AS02AQ03']
+           + ['AS02AQA', 'AS02AQE', 'AS02AQF', 'AS02AQG']
+           + [f'AS02AQ{q}_{page}' for q in ('01', '03') for page in ('05', '06', '07')]
            + [f'AS02AQ{q}B' for q in [*range(28, 34), *range(36, 42)]]
            + [f'AS02AQ{q}{x}' for q in (34, 35, 42, 43) for x in 'ABCDE'])
 
@@ -69,17 +71,22 @@ def _frames():
     for n, values in enumerate(CASES.values(), start=1):
         row = {c: NA for c in PH_COLS}
         row.update(GRAPPE=1, MENAGE=1, EXTENSION=0, AS02AQ01=1, AS02AQ03=n, **values)
+        for order in 'AEFG':
+            row['AS02AQ' + order] = n
+        for page in ('05', '06', '07'):
+            row['AS02AQ01_' + page], row['AS02AQ03_' + page] = 1, n
         rows.append(row)
     return pp, pd.DataFrame(rows, columns=PH_COLS)
 
 
-def _build(monkeypatch):
-    pp, ph = _frames()
+def _run_script(monkeypatch, pp, ph):
+    """Run the actual wave producer with invented passage frames only."""
     captured = {}
 
     def read(path, convert_categoricals=True, **kwargs):
         name = Path(path).name
         assert name in ('ECVMA2_AS2AP1.dta', 'ECVMA2_AS2AP2.dta'), name
+        assert not convert_categoricals
         return (pp if name.endswith('AP1.dta') else ph).copy()
 
     def write(frame, path, **kwargs):
@@ -87,12 +94,15 @@ def _build(monkeypatch):
         captured['frame'] = frame
 
     monkeypatch.chdir(ROOT / '2014-15' / '_')
-    monkeypatch.syspath_prepend(str(ROOT / '_'))
     monkeypatch.setattr(tools, 'get_dataframe', read)
     monkeypatch.setattr(tools, 'to_parquet', write)
-    runpy.run_path(str(ROOT / '2014-15' / '_' / 'plot_labor.py'))
+    runpy.run_path(str(ROOT / '2014-15' / '_' / 'plot_labor.py'), run_name='__main__')
+    return captured['frame']
+
+
+def _build(monkeypatch):
     plots = {f'1_{n}': case for n, case in enumerate(CASES, start=1)}
-    frame = captured['frame'].reset_index()
+    frame = _run_script(monkeypatch, *_frames()).reset_index()
     frame['case'] = frame['plot_id'].map(plots)
     return frame.set_index(['case', 'source'])[['PersonDays', 'Wage']]
 
@@ -116,7 +126,8 @@ def _ph_blocks(wave):
         if not (isinstance(node, ast.Call) and getattr(node.func, 'id', None) == '_rows'):
             continue
         args = node.args
-        source = args[1].id
+        source = (args[1].id.removeprefix('LABOR_SOURCE_').lower()
+                  if isinstance(args[1], ast.Name) else args[1].value)
         days = next(a for a in args if isinstance(a, ast.List))
         cols = tuple(c.value.lower() for c in days.elts)
         if int(cols[0][6:8]) < 28:  # post-planting numbering differs by wave
@@ -127,5 +138,12 @@ def _ph_blocks(wave):
 
 
 def test_post_harvest_blocks_match_2011_12():
-    assert _ph_blocks('2014-15') == _ph_blocks('2011-12')
-    assert len(_ph_blocks('2014-15')) == 5
+    # #2249 separates the two family lists before applying different
+    # reductions. All twelve cells and the four non-family blocks survive.
+    old = _ph_blocks('2011-12')
+    sow = tuple(f'as02aq{q}b' for q in range(28, 34))
+    harvest = tuple(f'as02aq{q}b' for q in range(36, 42))
+    old.remove(('family', sow + harvest, None, None))
+    assert len(old) == 4
+    assert _ph_blocks('2014-15') == old | {
+        ('family', sow, None, None), ('family', harvest, None, None)}
