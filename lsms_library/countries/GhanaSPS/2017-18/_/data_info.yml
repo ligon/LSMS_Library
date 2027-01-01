@@ -2,9 +2,9 @@ sample:
     # 00_hh_info.dta is the wave-3 household-level file: 5,669 rows, 5,669
     # distinct FPrimary -- one row per household -- and it carries `region`.
     #
-    # NO WEIGHT EXISTS for this wave either (all 100 shipped .dta files swept;
-    # only anthropometric body weight).  Wave-3 documentation is silent on
-    # weighting -- the wave ships a questionnaire and nothing else.
+    # The 2026-08-19 inventory identified no sampling or panel weight in
+    # the 100 Stata files then held. Ten later additions from Harvard
+    # Dataverse v1.2 fell outside that search (Documentation/SOURCE.org).
     #
     # Rural is NOT wired.  The only urban/rural source is rural-urban.dta, a
     # 528-row COMMUNITY lookup keyed by communitycode (with -666 sentinels)
@@ -16,6 +16,8 @@ sample:
     myvars:
         v: FPrimary
         strata: region
+        # Households sharing a sampling EA can have different recorded regions.
+        Region: region
 
 household_roster:
     # TWO-SOURCE table, same shape as 2013-14: roster + background for

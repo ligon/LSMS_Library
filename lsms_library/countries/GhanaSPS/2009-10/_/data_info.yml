@@ -18,10 +18,9 @@ sample:
     # KNOWN SOURCE DISCREPANCY: key_hhld_info.dta is NOT a superset of the
     # households in the food module.  At source level (both files use 9-digit
     # hhno), S11A.dta carries 29 hhno values absent from key_hhld_info.dta, and
-    # key_hhld_info.dta carries 35 absent from S11A.dta.  Consequence: 690 of
-    # 407,929 food_acquired rows (0.17%, 29 households) get a NULL `v` from the
-    # sample join.  This is a property of the shipped extract, not of this
-    # config -- do not "fix" it by loosening the join.
+    # key_hhld_info.dta carries 35 absent from S11A.dta. The 690 baseline
+    # food_acquired rows without a household match keep both v and the
+    # regional market missing. Preserve the exact household join.
     file: key_hhld_info.dta
     idxvars:
         i: hhno
@@ -30,7 +29,24 @@ sample:
         weight: hhweight3
         panel_weight: hhweight3
         strata: loc7
+        Region: id1
         Rural: urbrur
+
+cluster_features:
+    # Promote v after applying sample's three-digit EA formatter. A plain
+    # idxvars entry would skip it. Keep i for the within-EA consistency
+    # check in Wave.cluster_features before projecting to (t, v).
+    dfs: [df_key]
+    df_key:
+        file: key_hhld_info.dta
+        idxvars:
+            i: hhno
+        myvars:
+            v: id3
+            Region: id1
+            Rural: urbrur
+    merge_on: [i]
+    final_index: [t, v, i]
 
 household_roster:
     # S1D.dta is the wave-1 person roster: 18,889 rows, 5,009 households,

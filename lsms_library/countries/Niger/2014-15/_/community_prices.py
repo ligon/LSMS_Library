@@ -25,6 +25,8 @@ flag. Both visits drop unusable prices and missing-marker units.
 
 For 20 reviewed weights in visit 1 and 43 in visit 2, infer Gramme on the
 individual slot. Keep the shared source unit in derivation_inputs (#2335).
+Apply the separate full-tiya decision (#2636) across both visits, retaining
+the recorded basis for every revised quantity and unit.
 
 This is a CLUSTER-level feature (no household i): `v` is declared in the index
 and is NOT framework-joined.  Index = (t, v, j, u, variety, visit, obs).
@@ -38,7 +40,7 @@ sys.path.append('../../_/')
 from lsms_library.local_tools import get_dataframe, to_parquet
 from niger import (CS07_TRIPLES, _community_prices_maps,
                    _community_price_triples, _cs07_2014_visit2, _finish_community_prices,
-                   derive_cs07_inferred_grams)
+                   derive_cs07_inferred_grams, derive_cs07_tiya_weights)
 
 
 item_map, unit_map = _community_prices_maps()
@@ -59,6 +61,7 @@ second = _cs07_2014_visit2(get_dataframe(second_path, convert_categoricals=True)
                            item_map, unit_map)
 second = derive_cs07_inferred_grams(second, '2014-15')
 df = pd.concat([df, second.drop(columns='source_row')], ignore_index=True)
+df = derive_cs07_tiya_weights(df, '2014-15')
 df = _finish_community_prices(df, '2014-15')
 
 assert len(df) > 0, 'community_prices 2014-15 produced no rows'
