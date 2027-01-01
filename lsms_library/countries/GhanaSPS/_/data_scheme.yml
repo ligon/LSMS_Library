@@ -137,12 +137,11 @@ Data Scheme:
     # wave's _/data_info.yml carries the evidence and the traps.
     #
     # `weight` exists ONLY for 2009-10 (hhweight3, an expansion weight summing
-    # to 7.11M households).  Waves 2 and 3 genuinely have none -- swept all 189
-    # of their .dta files, and 2013-14's own key_hhinfo_panel.xlsx assigns the
-    # weight variables to wave 1 only.  That is a producer-side gap, not a
-    # config gap, so it cannot be closed here.
+    # to 7.11M households). The 2026-08-19 inventory identified no sampling
+    # or panel weight in 89 wave-2 and 100 wave-3 Stata files then held.
+    # Ten later wave-3 additions fell outside that search (CONTENTS.org).
     #
-    # No panel weight exists in any wave.  2009-10 is the pre-refreshment
+    # No separate panel weight is wired.  2009-10 is the pre-refreshment
     # baseline, so panel_weight repeats weight there (CLAUDE.md convention);
     # waves 2 and 3 are NaN.
     #
@@ -153,6 +152,13 @@ Data Scheme:
     weight: float
     panel_weight: float
     strata: str
+    Region: str
+    Rural: str
+
+  # Only in 2009-10 do both Region and Rural have one value per EA.
+  cluster_features:
+    index: (t, v)
+    Region: str
     Rural: str
 
   housing:
