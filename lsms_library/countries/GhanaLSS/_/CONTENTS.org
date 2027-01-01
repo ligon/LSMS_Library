@@ -1574,12 +1574,15 @@ simulations match the served =food_acquired= =s='produced'= rows with
 
 *Step 3 — Before vs after counterfactual downstream impact (4-wave pooled
 GLSS4–7 frame; =no_kg_factor.yml= applied on =food_quantities(units='kgs')=
-and omitted on =nutrition= to match =_/nutrition.py=):*
+and, since GH #1072, on =nutrition= too, to match =_/nutrition.py=):*
 
 | Counterfactual | =food_acquired= delta | =food_expenditures(purchased)= delta | =food_expenditures(total)= delta | =food_quantities(units='kgs')= delta | =nutrition= (WAFCT) delta |
 |----------------+-----------------------+--------------------------------------+----------------------------------+--------------------------------------+---------------------------|
 | Align GLSS4–6 (=1998-99=, =2005-06=, =2012-13=): === 'yes'= -> =!= 'no'= | 0 rows; 0.0 Q; 0.0 E | 0 rows; 0.0 E | 0 rows; 0.0 E | 0 rows; 0 kg rows; 0.0 kg | 0 rows; 0.0 kg; 0.0 kcal (max abs diff 0.0) |
-| Control GLSS7 (=2016-17=, #1140): === 1= -> =!= 2= | +126 rows (+108 stamped); +285.00 Q; +1,009.05 GHS E | 0 rows; 0.0 E | +38 rows; +1,009.05 GHS E | +39 rows (+38 kg rows); +241.0806 kg (0.0 kg spillover into GLSS4–6) | 0 rows; +241.0878 kg; +480,240.99 kcal (max abs diff 379,130.84) |
+| Control GLSS7 (=2016-17=, #1140): === 1= -> =!= 2= | +126 rows (+108 stamped); +285.00 Q; +1,009.05 GHS E | 0 rows; 0.0 E | +38 rows; +1,009.05 GHS E | +39 rows (+38 kg rows); +241.0806 kg (0.0 kg spillover into GLSS4–6) | 0 rows; +241.0806 kg; +480,230.19 kcal (max abs diff 379,130.84) |
+
+(Before #1072 the control's =nutrition= delta was +241.0878 kg and
++480,240.99 kcal: 0.0072 kg of eggs that =no_kg_factor.yml= refuses.)
 
 *Tier-C ruling input*: Aligning GLSS4–6 to =!= 'no'= yields *zero* change in
 any served table (=food_acquired=, =food_expenditures=, =food_quantities=, or
@@ -4099,6 +4102,53 @@ Note the =community_prices= section below says, in its own words, that the
 overlap with =food_acquired().j= /"was checked against the =harmonize_food=
 tables, not a built =food_acquired="/.  That is exactly the gap: the config was
 right and the built table did not match it.
+
+*** GLSS6 Section 8H also needs the numeric key (GH #2793, 2026-12-31)
+
+=2012-13/_/food_acquired.py= decoded own production by =Label_8h=, the
+text axis this trap warns against. The =.dta= misspells codes 91 and 92
+(=alchoholic beverages=, =non-alchoholic beverages=) and the wave's table
+does not, so every own-production line for =Other Alcoholic Beverages=
+and =Other Beverages= was dropped without a message.
+
+The script now keeps =foodcd= numeric and decodes it through =Code_8h=,
+which has one row for each of the 63 source codes. An affirmative line
+whose code is missing or unknown stops the build. The screener (=s8hq1=
+label =yes=) and the unit are still decoded with their Stata labels.
+Every item the text matched keeps its label.
+
+308 affirmative lines in 290 households carried a positive quantity.
+They restore 1,200 priced visits. Measured cold, old against new:
+
+| 2012-13                             | before        | after         | change      |
+|-------------------------------------+---------------+---------------+-------------|
+| =food_acquired= produced rows       | 197,925       | 199,125       | +1,200      |
+| produced =Expenditure= (GHS)        | 1,892,900.64  | 1,904,556.11  | +11,655.47  |
+| of which =Other Beverages=          |               |               | +7,460.64   |
+| of which =Other Alcoholic Beverages= |              |               | +4,194.83   |
+| =food_expenditures(basis='total')= rows | 512,320   | 512,628       | +308        |
+| =food_quantities()= kg              | 942,063.40    | 946,082.38    | +4,018.98   |
+| =nutrition= households              | 9,411         | 9,422         | +11         |
+| =nutrition= Energy (million kcal)   | 1,660.21      | 1,661.65      | +1.44       |
+
+All 1,200 rows are valued by =8h-farmgate=. No existing row of
+=food_acquired= or =food_expenditures= changes in any wave, and the
+default =food_expenditures()= does not change at all. Kilograms move a
+little elsewhere, through one unit. No =Gallon= is ever purchased, so its
+factor is pooled over the own-production rows of every wave
+(=unit_nonpurchase=), and 361 of the restored rows are gallons. The factor
+goes from 0.976 to 0.676 kg. In =food_quantities()= that changes 15 rows
+of 1991-92, 73 of 1998-99, 9 of 2005-06 and 7 existing rows of 2012-13
+(-35.7, -208.2, -42.7 and -16.5 kg). 2016-17 does not move.
+
+Open: a gallon of liquid weighs about 3.8 to 4.5 kg, so both factors are
+far too low. =Liter= is served by the metric rung and =Gallon= is not.
+Giving it a stated volume needs a decision (US or imperial gallon, and
+whether a "gallon" container is one).
+
+The #1145 table above was measured with the text lookup. With =Code_8h=
+the 60 blank-screener rows have 55 mapped items (was 53), and 212 explicit
+=No= rows are otherwise eligible (was 211). Both groups stay excluded.
 
 ** Trap 9: a duplicate index in =food_acquired= silently REWRITES =Price= table-wide (2026-09-05, GH #782/#323; the rewrite REMOVED 2026-12-20, ruling Q-2104 (c): last subsection)
 

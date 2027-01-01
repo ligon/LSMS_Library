@@ -262,9 +262,9 @@ def _load_wave_maps(wave: str, root: Path | None = None) -> dict[str, Any]:
             wave_dir / "categorical_mapping.org", name="harmonize_food"
         )
         f8h = (
-            wlab[["Preferred Label", "Label_8h"]]
-            .dropna(subset=["Label_8h"])
-            .set_index("Label_8h")["Preferred Label"]
+            wlab[["Preferred Label", "Code_8h"]]
+            .dropna(subset=["Code_8h"])
+            .set_index("Code_8h", verify_integrity=True)["Preferred Label"]
             .to_dict()
         )
         return {
@@ -394,11 +394,8 @@ def _decode_item_labels(
     if wave == "1998-99":
         known = {float(k): v for k, v in f8h.items()}
         wj = pd.to_numeric(df_num[item_col], errors="coerce").astype(float).map(known)
-    elif wave == "2005-06":
+    elif wave in ("2005-06", "2012-13"):
         wj = pd.to_numeric(df_num[item_col], errors="coerce").map(f8h)
-    elif wave == "2012-13":
-        src = df_cat[item_col] if df_cat is not None else df_num[item_col]
-        wj = src.astype(object).map(f8h)
     else:  # 2016-17
         wj = df_num[item_col].apply(lambda x: f8h.get(format_id(x), pd.NA))
 
@@ -997,8 +994,13 @@ def simulate_wave_produced_counterfactual(
         if sub_cat is None:
             raise ValueError("GhanaLSS 2012-13 simulation requires df_cat for labels")
         sub = sub_cat.copy()
-        sub["j"] = sub["foodcd"].astype(object).map(f8h)
-        sub = sub[sub["j"].notna() & (sub["j"] != "")].copy()
+        sub["j"] = pd.to_numeric(sub_num["foodcd"], errors="coerce").map(f8h)
+        known = sub["j"].astype("string").str.strip().fillna("").ne("")
+        # Match the GLSS6 producer on affirmative answers in both scenarios.
+        # A hypothetical blank-screen addition can still lack an item.
+        if (status.loc[keep_arr].eq("yes") & ~known).any():
+            raise ValueError("GLSS6 affirmative foodcd missing from Code_8h")
+        sub = sub[known].copy()
         sub["i"] = sub_num.loc[sub.index, "hid"]
         sub["u"] = sub["s8hq9"].astype(str)
         sub["Price"] = pd.to_numeric(sub_num.loc[sub.index, "s8hq10"], errors="coerce")
@@ -1099,6 +1101,7 @@ def compute_nutrition_from_acquired(
     fct: pd.DataFrame,
     by_wave: pd.DataFrame,
     by_label: Mapping[str, str],
+    no_kg: Sequence[tuple[str, str]] | None = None,
 ) -> tuple[pd.DataFrame, pd.Series]:
     """Reproduce ``GhanaLSS/_/nutrition.py`` in memory on a ``food_acquired`` frame."""
     u = fa.index.get_level_values("u").astype(str).str.strip().str.lower()
@@ -1116,7 +1119,7 @@ def compute_nutrition_from_acquired(
         )
         return empty_n, empty_q
 
-    q = food_quantities_from_acquired(fa_phys, units="kgs")
+    q = food_quantities_from_acquired(fa_phys, units="kgs", no_kg=no_kg)
     kg = q.index.get_level_values("u").astype(str).str.lower() == "kg"
     q = q[kg]
     q_ser = q["Quantity"] if isinstance(q, pd.DataFrame) else q
@@ -1279,7 +1282,7 @@ def _evaluate_downstream(
     }
     if fct is not None and by_wave is not None and by_label is not None:
         nut, qn = compute_nutrition_from_acquired(
-            fa, fct=fct, by_wave=by_wave, by_label=by_label
+            fa, fct=fct, by_wave=by_wave, by_label=by_label, no_kg=no_kg
         )
         out["nutrition_metrics"] = _nut_metrics(nut, qn)
         out["nutrition_frame"] = nut
