@@ -7,8 +7,8 @@ Independent Wave Leaves:
   crop_production:
     make: 551e383a8b76751827821af2c8cfb9a47202f5ec912607b4ba1e7ffd246bd777
     scripts:
-      '2018-19': d21bbf387e65ab41e5b4df41c99f977e71ddc1332cd9786dab10e22113a8ac62
-      '2021-22': 2ca79249b4f4655d724302912ba626f9765fa0af047558ee27cc82b16aafae92
+      '2018-19': f64c55df0eb1dae3ae4949b5f81b3622210fbbf1ae8a3ee61fab3bbdf64f54d1
+      '2021-22': 76f490063e584e24a468efae361db67d722b469080c59f5df335cadc48ba9018
   # GH #1831: positive EHCVM plot leaves, not 2014 EMC or the country compiler.
   plot_features:
     make: "551e383a8b76751827821af2c8cfb9a47202f5ec912607b4ba1e7ffd246bd777"
@@ -330,6 +330,9 @@ Data Scheme:
     # a harvest in Plat yorouba (code 3) has no recorded kg, including a finished
     # one-unit disposition total, emc-plate-kg fills the total from the 2014 Y09C
     # crop median (at least 30 reports, otherwise 3 kg, no state match, GH #1963).
+    # GH #1976 fills missing harvest totals at 100 kg per Sac gros (6)
+    # and 20 kg per Tine (4) in these two waves. No Sac moyen rate.
+    # harvest-container-kg retains the qualification for unshelled groundnuts.
     # harvest_kg reads Quantity_kg first (survey_kg).
     Quantity_kg:
       type: float
