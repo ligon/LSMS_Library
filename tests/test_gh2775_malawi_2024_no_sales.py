@@ -180,8 +180,14 @@ def test_a_no_never_enters_a_price_but_is_a_zero_receipt(answers):
         prices.append(median_price_valuation(d, [], item_keys=('crop', 'u'), threshold=1))
     assert prices[0]['_unit_price'].notna().any() or prices[0]['Value'].notna().any()
     pd.testing.assert_frame_equal(*prices)
-    zero = gross_crop_revenue(with_no)['Gross_crop_revenue']
+    # The zeros are receipts: the plain sum lists the household at 0.  Its unanswered
+    # gate (code 17) and its Yes with no amount (27) are now marked on their harvest
+    # rows (GH #2847 Delta 3 H1), so the marked sum leaves it out: not a known zero.
+    zero = gross_crop_revenue(with_no.drop(columns='Sale_response'))['Gross_crop_revenue']
     assert zero.xs('cs-24-xs', level='i').tolist() == [0]
+    marks = with_no.reset_index().query("i == 'cs-24-xs'").set_index('production_obs')['Sale_response']
+    assert marks['reported:G:17'] == 'blank' and marks['reported:G:27'] == 'gate-yes-blank'
+    assert 'cs-24-xs' not in gross_crop_revenue(with_no).index.get_level_values('i')
     assert 'cs-24-xs' not in gross_crop_revenue(without).index.get_level_values('i')
 
 
