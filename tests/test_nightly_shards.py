@@ -184,12 +184,14 @@ def _has_a_test_not_marked(tree):
     return False
 
 
-def test_no_test_file_is_nightly_only_so_the_night_keeps_the_pull_requests_plan():
-    """The plan is a function of the set of test files.  While every file with
-    a marked test also has one that is not, both routes collect the same files,
-    and shard K of the night owns the files shard K of a pull request owns,
-    plus their marked tests.  (A nightly-only file would still run in exactly
-    one nightly shard, see below; the two plans would then differ.)"""
+def test_every_file_with_a_marked_test_belongs_to_one_nightly_shard():
+    """The plan is a function of the set of test files, and gives every file a
+    shard.  While every file with a marked test also has one that is not, both
+    routes collect the same files, and shard K of the night owns the files shard
+    K of a pull request owns, plus their marked tests.  That is so today (no
+    file is nightly-only) and is not a rule: a nightly-only file runs in exactly
+    one nightly shard all the same (the invented suite below has one), and only
+    the two plans would differ.  This test says which case holds."""
     marked, only = [], []
     for path in sorted((ROOT / 'tests').rglob('test_*.py')):
         text = path.read_text(encoding='utf-8')
@@ -198,10 +200,17 @@ def test_no_test_file_is_nightly_only_so_the_night_keeps_the_pull_requests_plan(
         marked.append(path.name)
         if not _has_a_test_not_marked(ast.parse(text)):
             only.append(path.name)
-    assert len(marked) >= 29 and only == []
+    assert len(marked) >= 29
     files = sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / 'tests').rglob('test_*.py'))
-    owner = shards.plan(files, 4, shards.load_config())
-    assert {owner['tests/' + name] for name in marked} <= {1, 2, 3, 4}
+    config = shards.load_config()
+    night = shards.plan(files, 4, config)
+    assert all(night['tests/' + name] in {1, 2, 3, 4} for name in marked)
+    # A pull request does not collect a nightly-only file; every other file keeps its shard
+    # exactly when there is none.  With some, the plans may differ and each is still whole.
+    pull = shards.plan([name for name in files if name[len('tests/'):] not in only], 4, config)
+    if not only:
+        assert pull == night
+    assert set(pull) == set(files) - {'tests/' + name for name in only}
 
 
 # ------------------------------------------------------------------ an invented suite, really run

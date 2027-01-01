@@ -474,6 +474,7 @@ jobs:
     runs-on: ubuntu-latest
     # Apply the AGENTS.md 3b limits to both prerequisite builds and tests.
     # Keep pytest sequential below so session-order failures remain visible.
+    # (Only here: the nightly shards use two workers, like a pull request.)
     env:
       LSMS_BUILD_WORKERS: "1"
       OPENBLAS_NUM_THREADS: "1"
@@ -575,9 +576,11 @@ jobs:
   # the same steps and the same pytest line, plus `--run-nightly`.  That flag is
   # the only difference: the tests marked `nightly` (conftest.py: `runs_nightly`)
   # are deselected on every pull-request route and run here, each in the shard
-  # that owns its file.  The plan depends only on the set of test files, which
-  # the flag does not change, so shard K here owns the files shard K of a pull
-  # request owns.  tests/test_nightly_shards.py pins all of this.
+  # that owns its file.  The plan depends only on the set of test files.  No
+  # file is nightly-only today, so the flag does not change that set, and shard
+  # K here owns the files shard K of a pull request owns.  (A nightly-only file
+  # would run in exactly one shard here all the same.)
+  # tests/test_nightly_shards.py pins all of this.
   #
   # Budget: a pull-request shard took 60 to 113 minutes (job, start to end) in
   # the 68 shards of the 17 successful runs of 2026-12-31 and 2027-01-01, which
