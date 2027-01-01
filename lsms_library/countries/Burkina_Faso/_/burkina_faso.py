@@ -210,28 +210,78 @@ PLATE_UNIT = 'Plat yorouba'
 KEY_EMC_PLATE_KG = 'Burkina_Faso::crop_production::emc-plate-kg'
 
 
+# GH #1976, ruling 2026-12-31. Harvest only, with no weight for Sac moyen.
+HARVEST_CONTAINER_UNITS = {4: 'Tine', 6: 'Sac gros'}
+HARVEST_CONTAINER_KG = {'Tine': 20.0, 'Sac gros': 100.0}
+KEY_HARVEST_CONTAINER_KG = 'Burkina_Faso::crop_production::harvest-container-kg'
+# The grain on which an estimate joins its source answers. The served row also has u,
+# condition and production_obs, so uniqueness here is a property of the release.
+_CONTAINER_TRACE_LEVELS = ['t', 'i', 'plot_id', 'crop']
+
+
+def _check_crop_unit(codes, units, code, label):
+    matches = pd.to_numeric(codes, errors='coerce').eq(code).fillna(False)
+    if not np.array_equal(matches, units.eq(label).fillna(False)):
+        raise ValueError(f'Burkina Faso crop unit code {code} and {label!r} disagree')
+
+
 def check_plate_codes(codes, units):
     """Bind the #1723 crop spelling to unit code 3 in both directions, before placement."""
-    plate = pd.to_numeric(codes, errors='coerce').eq(3).fillna(False)
-    if not np.array_equal(plate, units.eq(PLATE_UNIT).fillna(False)):
-        raise ValueError(f'Burkina Faso crop unit code 3 and {PLATE_UNIT!r} disagree')
+    _check_crop_unit(codes, units, 3, PLATE_UNIT)
+
+
+def check_harvest_container_codes(codes, units):
+    """Reject changes in either direction between the harvest codes and folded labels."""
+    num = pd.to_numeric(codes, errors='coerce')
+    broken = sorted(num[num.notna() & num.mod(1).ne(0)].unique())
+    if broken:
+        raise ValueError(f'Burkina Faso crop unit codes that are not whole numbers: {broken}')
+    for code, label in HARVEST_CONTAINER_UNITS.items():
+        _check_crop_unit(codes, units, code, label)
+
+
+def _refuse_shared_trace_key(index):
+    keys = index.to_frame(index=False)[_CONTAINER_TRACE_LEVELS]
+    shared = keys[keys.duplicated(keep=False)].drop_duplicates()
+    if len(shared):
+        raise ValueError(
+            f'{KEY_HARVEST_CONTAINER_KG}: {len(shared)} plot-crop(s) hold more than one '
+            f'estimate, so their inputs would join to the wrong row, e.g. '
+            f'{shared.head(3).to_dict("records")}')
 
 
 def _plate_rates(crop):
     return crop.map(EMC_PLATE_KG).fillna(3.0)
 
 
+def _positive_kg(count, rates):
+    quantity = pd.to_numeric(count, errors='coerce').astype('float64')
+    with np.errstate(over='ignore'):
+        kg = quantity * rates
+    return kg.where(kg.gt(0) & np.isfinite(kg))
+
+
 def derive_emc_plate_kg(plates, crop):
     """Estimate a harvest or sale total in kg from a positive count of plates."""
-    quantity = pd.to_numeric(plates, errors='coerce').astype('float64')
-    with np.errstate(over='ignore'):
-        kg = quantity * _plate_rates(crop)
-    return kg.where(kg.gt(0) & np.isfinite(kg))
+    return _positive_kg(plates, _plate_rates(crop))
+
+
+def derive_harvest_container_kg(containers, container_unit):
+    """Estimate missing harvest kg using the two EHCVM rates chosen in GH #1976."""
+    return _positive_kg(containers, container_unit.map(HARVEST_CONTAINER_KG).astype('float64'))
+
+
+def _stamp_kg(out, added, key):
+    from lsms_library.derivations import union_keys
+    if 'Derivation' not in out:
+        out['Derivation'] = pd.Series(pd.NA, index=out.index, dtype='string')
+    out.loc[added, 'Derivation'] = pd.array(
+        [union_keys((prior, key)) for prior in out.loc[added, 'Derivation']], dtype='string')
+    return out
 
 
 def add_emc_plate_kg(frame):
     """Fill each role independently after unit folding, placement and recorded kg."""
-    from lsms_library.derivations import union_keys
     out = frame.copy()
     if not out.index.get_level_values('t').isin(['2018-19', '2021-22']).all():
         raise ValueError(f'{KEY_EMC_PLATE_KG} covers the two EHCVM waves only')
@@ -247,15 +297,23 @@ def add_emc_plate_kg(frame):
         estimates = derive_emc_plate_kg(out.loc[need, field], crop[need]).dropna()
         out.loc[estimates.index, target] = estimates
         added.loc[estimates.index] = True
-    if 'Derivation' not in out:
-        out['Derivation'] = pd.Series(pd.NA, index=out.index, dtype='string')
-    out.loc[added, 'Derivation'] = pd.array(
-        [union_keys((key, KEY_EMC_PLATE_KG)) for key in out.loc[added, 'Derivation']],
-        dtype='string')
-    return out
+    return _stamp_kg(out, added, KEY_EMC_PLATE_KG)
 
 
-def _plate_inputs_2018():
+def add_harvest_container_kg(frame):
+    """Fill only missing harvest totals after recorded kg, placement and plates."""
+    if not frame.index.get_level_values('t').isin(['2018-19', '2021-22']).all():
+        raise ValueError(f'{KEY_HARVEST_CONTAINER_KG} covers the two EHCVM waves only')
+    out = frame.copy()
+    units = pd.Series(out.index.get_level_values('u'), index=out.index)
+    estimates = derive_harvest_container_kg(out['Quantity'], units)
+    added = out['Quantity_kg'].isna() & estimates.notna()
+    _refuse_shared_trace_key(out.index[added])
+    out.loc[added, 'Quantity_kg'] = estimates[added]
+    return _stamp_kg(out, added, KEY_HARVEST_CONTAINER_KG)
+
+
+def _crop_kg_inputs_2018():
     """The two quantities have distinct unit codes on the same plot-crop record."""
     from lsms_library.paths import countries_root
     root = countries_root() / 'Burkina_Faso'
@@ -271,6 +329,17 @@ def _plate_inputs_2018():
     raw['plot_id'] = (raw['s16cq02'].map(tools.format_id).astype(str) + '_'
                       + raw['s16cq03'].map(tools.format_id).astype(str))
     raw['crop'] = labels['s16cq04'].astype('string').replace(crop_map)
+    # The builder's check, so that a relabelled release stops the inputs too (GH #1976).
+    unit_map = tools.get_categorical_mapping(
+        tablename='u', idxvars='Original Label', dirs=[str(root / '_') + '/'],
+        **{'Preferred Label': 'Preferred Label'})
+    check_harvest_container_codes(
+        raw['s16cq12b'], labels['s16cq12b'].astype('string').replace(unit_map))
+    return raw
+
+
+def _plate_inputs_2018():
+    raw = _crop_kg_inputs_2018()
     return pd.concat([
         raw.assign(role=role, plates=raw[qty]).loc[raw['crop'].notna() & raw[unit].eq(3)]
         for role, qty, unit in [('harvest', 's16cq12a', 's16cq12b'),
@@ -291,6 +360,30 @@ def inputs_emc_plate_kg(wave):
     raw['kg_per_plate'] = _plate_rates(raw['crop'])
     raw['t'] = wave
     return raw.set_index(['t', 'i', 'plot_id', 'crop', 'role'])
+
+
+def inputs_harvest_container_kg(wave):
+    """Original harvest answers or the single-unit dispositions behind each estimate."""
+    from lsms_library.derivations import resolve_callable
+    if wave == '2018-19':
+        raw = _crop_kg_inputs_2018()[['i', 'plot_id', 'crop', 's16cq02', 's16cq03',
+                                      's16cq04', 's16cq12a', 's16cq12b']]
+        raw = raw.loc[raw['crop'].notna()].copy()
+        raw['containers'] = raw['s16cq12a']
+        raw['container_unit'] = raw['s16cq12b'].map(HARVEST_CONTAINER_UNITS)
+    elif wave == '2021-22':
+        raw = resolve_callable(
+            'lsms_library.countries.Burkina_Faso.2021-22._.mapping:harvest_container_inputs')(
+                HARVEST_CONTAINER_UNITS)
+    else:
+        raise ValueError(f'{KEY_HARVEST_CONTAINER_KG} does not cover {wave!r}')
+    estimates = derive_harvest_container_kg(raw['containers'], raw['container_unit'])
+    raw = raw.loc[estimates.notna()].copy()
+    raw['kg_per_container'] = raw['container_unit'].map(HARVEST_CONTAINER_KG)
+    raw['t'] = wave
+    raw = raw.set_index(_CONTAINER_TRACE_LEVELS)
+    _refuse_shared_trace_key(raw.index)
+    return raw
 
 
 def plot_features_for_wave(t, source, colmap, id_fn=None):

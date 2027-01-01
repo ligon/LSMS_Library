@@ -3159,7 +3159,11 @@ Columns:
         including harvests reconstructed from single-unit dispositions
         (GH #1963). The weight is the 2014 EMC median kg per plate for
         that crop with at least 30 reports, otherwise 3 kg. The rule
-        pools harvest states.
+        pools harvest states. Those same two waves use
+        `Burkina_Faso::crop_production::harvest-container-kg` for missing
+        harvest kg at 100 kg per Sac gros and 20 kg per Tine (GH #1976).
+        Sac moyen has no such rate. Tin estimates are less reliable for
+        unshelled groundnuts. See the registry for the out-of-sample limits.
 
         Niger 2018-19 uses `Niger::crop_production::tia-grain-nsu` for
         positive Tia harvests recorded as Grain with a matching crop weight
@@ -4268,6 +4272,17 @@ Columns:
       optional: true
       additive: true
       note: The part of the input that was purchased.
+    Input_code_compromised:
+      type: bool
+      optional: true
+      note: |
+        True where the survey file has lost which input the row is about, so
+        `input` and `j` may be wrong.  The quantities and the payment are as
+        recorded.  `crop_expenditures` gives such a row no price and leaves
+        its purchase out of the prices it works out from the table; for a fit
+        made beforehand see `crop_expenditures.build`.  False means only that
+        this check was passed; NA, that it was not made, and such a row is
+        priced like any other.  First instance: Cote d'Ivoire 2021-22 (GH #2782).
   food_acquired:
     # Acquisition source 's' is an INDEX level (see Index Info above),
     # not a column.  Canonical values: purchased, produced, inkind,
