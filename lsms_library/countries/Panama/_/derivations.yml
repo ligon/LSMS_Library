@@ -1,0 +1,42 @@
+# Derivations -- served numbers in this country's tables that are NOT survey
+# answers but CONSTRUCTIONS from raw answers.  One entry per registry key; the
+# same key sits in the served table's `Derivation` column on every row it
+# produced.  Loader and field contract: lsms_library/derivations.py.
+#
+# Sibling of population.yml and recall.yml: a .yml here moves no cache hash.
+
+Panama::food_acquired::price-total-paid-over-quantity:
+  waves: ['2008']
+  columns: [Price]
+  rows: {s: purchased}
+  rule: >-
+    Price = Expenditure / Quantity: what the household paid in total for the
+    item over the last 15 days (s11a6c), divided by the quantity it bought
+    (s11a6a), per unit u.  Where several source lines share a served row
+    (producto 81, 82 and 83 are all Otros), both are summed first.  Quantity
+    and Expenditure on the row are the household's answers.  A purchase served
+    with u = 'Value' has a Price of 1.0 and no key: the unit already says its
+    Quantity is money.  1997 and 2003 compute Price the same way and are not
+    labelled.
+  function: lsms_library.countries.Panama.2008._.food_acquired:derive_price
+  inputs: lsms_library.countries.Panama.2008._.food_acquired:inputs_price
+  raw_variables: [hogar, producto, s11a6a, s11a6b, s11a6c]
+  assumptions:
+    - text: >-
+        the survey asks for no price.  Question 6 asks how much was bought in
+        the last 15 days and how much was paid in total; its columns are
+        quantity, unit, total in balboas and a tick for a supermarket.
+      basis: questionnaire
+      evidence: >-
+        2008/Documentation/hogar_V2.pdf p. 36 (S11-34), section 11 A.I
+        question 6: "¿En los últimos 15 días qué CANTIDAD de [...] COMPRARON Y
+        CUÁNTO PAGARON EN TOTAL?", columns CANTIDAD, UNIDAD, TOTAL B/., SUPER.
+        Labels in 05alimentos.dta: s11a6c "s11_a1_p6.total comprado", s11a6d
+        "s11_a1_p6.super" (1 = "si (x)").
+    - text: >-
+        purchases combined on one row are priced at total paid over total
+        quantity, not at the mean of the lines' ratios.
+      basis: modelling-choice
+      evidence: 'GH #1700, ruling @ligon 2026-12-31'
+  contents: 'Panama/_/CONTENTS.org, "2026-12-31 -- 2008 food prices are total paid over quantity (GH #1700)"'
+  since: '2026-12-31'
