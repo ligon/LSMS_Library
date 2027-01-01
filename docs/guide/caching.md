@@ -437,6 +437,27 @@ remove them. The cache under `data_root()` already has the same
 content; the warnings will stop and reads will use the canonical
 cache path.
 
+## Panel households and private crosswalks
+
+A country can use a private `panel_ids.json` or `updated_ids.json` from
+its data directory in place of the corresponding installed file. Ordinary
+table calls and `derivation_inputs()` check both files on a reused
+`Country`. Reading a map property alone can still return the last map
+loaded by that object. Use a fresh `Country` to inspect edits directly.
+
+A country cache can already contain the renamed household IDs. Producers
+can also use panel membership before aggregating across households.
+Changing or removing either private JSON file therefore invalidates the
+country tables in that panel survey. A private rename leaves the original
+wave IDs intact. The EHCVM sample also uses panel membership to build a
+wave. Finish editing both files before requesting a table.
+
+An isolated Make country build copies the selected private JSON files
+into the temporary data directory. This lets a producer apply the same
+renames as its parent. Make checks the original inputs before it promotes
+the result. A private JSON symlink is refused by the same check as other
+linked Make inputs. Use regular files for these overrides.
+
 ## Assume Cache Fresh Mode
 
 !!! note "Stored grain-audit replay (GH1066)"
@@ -462,6 +483,11 @@ normalization, and the `_join_v_from_sample` augmentation all still apply on
 read. The returned DataFrame is **not** byte-identical to the on-disk parquet
 — the parquet is closer to the raw source data, and `_finalize_result` is the
 harmonization layer applied at every read.
+
+For panel surveys, a fresh trusting reader also loads the household
+renames if a Make product still has raw identifiers. Rows already marked
+as converted keep their IDs. After editing a crosswalk, use an ordinary
+read to rebuild affected caches before trusting them again.
 
 A concrete example of that gap, worth knowing before you read a parquet
 directly: `sample.weight` and `sample.panel_weight` are stored **raw** (an
