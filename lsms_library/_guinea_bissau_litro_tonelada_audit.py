@@ -15,6 +15,10 @@ with an estimate, so a rate per hectare can be too high.
 equivalents, not densities.  Adding ``litro`` to ``KNOWN_METRIC`` and ``_FLUID_UNITS``
 is a different change and was not run.
 
+Since GH #1725 the rounded 2021-22 reports give no price evidence, so on the held
+data every ``Litro`` row reads the factor 2018-19's purchases give (1.25 kg on the
+``unit`` rung; before, 4/3 kg pooled over both waves, with 82 rows on item rungs).
+
 Rows are named by their 1-based position in the source file (``record_pos``).
 """
 from __future__ import annotations
@@ -705,7 +709,9 @@ def audit_food_litro(
       ``food_prices(units='kgvalue')`` deltas when ``'litro': 1.0`` is added,
       plus non-``Litro`` spillover verification and FAO/INFOODS physical-density
       comparison.
-    - Single-wave vs pooled ``Litro`` price-ratio factors.
+    - Single-wave vs pooled ``Litro`` price-ratio factors.  A wave whose rows all
+      carry Guinea-Bissau's rounded-quantity key has no eligible price (GH #1725), so
+      alone it gives ``kg_unit_values == []`` and every ``Litro`` row on ``none``.
     """
     if "u" not in (fa.index.names or []):
         raise ValueError("food_acquired frame must carry 'u' in its index")

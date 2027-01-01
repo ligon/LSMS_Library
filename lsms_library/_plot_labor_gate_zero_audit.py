@@ -651,6 +651,8 @@ def audit_niger_ecvma_wave(wave: str) -> list[dict]:
 
     from .countries.Niger._.niger import i as niger_i
     from .country import Country
+    from .derivations import MULTI_SEP
+    from .labor_days import GATE_ZERO
 
     root = Path(countries_root())
     if wave == "2011-12":
@@ -757,7 +759,8 @@ def audit_niger_ecvma_wave(wave: str) -> list[dict]:
         sub_served = served.xs(source, level="source")
         pd_s = pd.to_numeric(sub_served["PersonDays"], errors="coerce")
         deriv = sub_served["Derivation"].astype("string")
-        is_gz = deriv.eq("::plot_labor::gate-zero").fillna(False)
+        # A repeated Niger gate zero also carries the #2249 parcel mean.
+        is_gz = deriv.fillna("").map(lambda keys: GATE_ZERO in keys.split(MULTI_SEP))
         is_rec = pd_s.notna() & (~is_gz)
         n_gz = int(is_gz.sum())
         n_rec = int(is_rec.sum())

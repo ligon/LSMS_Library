@@ -3,7 +3,8 @@
 
 Each wave script (``Panama/<wave>/_/food_acquired.py``) emits the canonical
 long form with index ``(t, i, j, u, s)`` and columns
-``[Quantity, Expenditure, Price]`` (Phase 3 of GH #218).  ``i`` is the
+``[Quantity, Expenditure, Price]`` (Phase 3 of GH #218), plus ``Derivation``
+in 2008 (GH #1700).  ``i`` is the
 household, ``j`` the harmonized food item, ``u`` the native unit, and ``s``
 the acquisition source (``{purchased, produced, inkind, other}``).  ``v`` is
 NOT baked in -- it is joined from ``sample()`` at API time.

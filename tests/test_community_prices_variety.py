@@ -54,7 +54,6 @@ touching a 2011-12 / 2014-15 row.  s05 has no variety field (the canonical
 from __future__ import annotations
 
 import ast
-import warnings
 from pathlib import Path
 
 import pandas as pd
@@ -63,6 +62,7 @@ import yaml
 
 from lsms_library.paths import countries_root
 from lsms_library.yaml_utils import load_yaml
+from tests._cs07_checks import private_cs07_check
 
 DATA_INFO = Path(__file__).resolve().parents[1] / "lsms_library" / "data_info.yml"
 
@@ -476,15 +476,19 @@ class TestNigerQuantitySentinels:
 NIGER_CS07 = ["2011-12", "2014-15"]
 
 
+@private_cs07_check
 def _build(country):
     import lsms_library as ll
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            df = ll.Country(country).community_prices()
-    except Exception as e:  # pragma: no cover - data not available
-        pytest.skip(f"{country} community_prices not buildable here: {e}")
+        df = ll.Country(country).community_prices()
+    except Exception:  # pragma: no cover - data not available
+        if country == "Niger":
+            # A failed release check must fail the held test.
+            raise
+        pytest.skip(f"{country} community_prices not buildable here")
     if df is None or len(df) == 0:
+        if country == "Niger":
+            pytest.fail("Niger community_prices is empty")
         pytest.skip(f"{country} community_prices is empty here")
     return df
 
@@ -538,6 +542,7 @@ class TestBuilt:
         assert v.str.fullmatch(r"\d+").all(), v[~v.str.fullmatch(r"\d+")].unique()[:5]
 
     @pytest.mark.parametrize("country", sorted(DECLARED))
+    @private_cs07_check
     def test_rows_and_cells_are_the_measured_ones(self, country):
         df = _build(country)
         if country == "Niger":
@@ -545,8 +550,12 @@ class TestBuilt:
             wave = df.xs("2014-15", level="t").reset_index()
             second = wave[wave["visit"].eq(2)]
             assert len(wave) == 27709 and len(second) == 14033
-            assert len(wave.drop_duplicates(["v", "j", "u"])) == 8773
-            assert len(second.drop_duplicates(["v", "j", "u"])) == 6603
+            # #2636 revises visit-2 units. Recover the old basis alongside
+            # the effective one to distinguish changed units from lost slots.
+            for quotes, current, prior in ((wave, 8772, 8773), (second, 6602, 6603)):
+                previous = quotes.assign(u=quotes["u_native"].fillna(quotes["u"]))
+                assert len(quotes.drop_duplicates(["v", "j", "u"])) == current
+                assert len(previous.drop_duplicates(["v", "j", "u"])) == prior
             df = df[~((df.index.get_level_values("t") == "2014-15")
                       & (df.index.get_level_values("visit") == 2))]
         t = df.index.get_level_values("t")
