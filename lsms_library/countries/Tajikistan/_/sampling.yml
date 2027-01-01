@@ -1,4 +1,5 @@
-# What sample().strata contains in each wave (GH #1577).
+# What sample().strata contains in each wave (GH #1577) and sample weight
+# availability across waves (GH #792).
 Sampling:
   '1999':
     geography:
@@ -38,6 +39,13 @@ Sampling:
       note: >-
         The design describes stratification by oblast and residence.
         The sample reports settlement type separately in Rural.
+        The 2,000 households and 125 pop_pt PSUs reported for SHLDDTA.DTA
+        match the main design totals. Dangara/Varzob oversample membership
+        remains unverified. The TLSS 1999 Basic Information Document
+        (WB catalog 279, section "Weights") reports no weighting variables.
+        The 1999 household weight must remain NA. Do not substitute unit
+        weights (1.0). Later waves use wgt_nat in 2003, weight in 2007
+        and Weight in 2009 (GH #792).
 
   '2003':
     geography:

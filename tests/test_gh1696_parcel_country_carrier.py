@@ -64,8 +64,14 @@ def estate(tmp_path, monkeypatch):
     configuration = tmp_path / "config"
     for country in ("Mali", "Niger"):
         def skip_payload(_root, names):
-            return [n for n in names if Path(n).suffix in {".dta", ".sav", ".parquet"}]
+            return [n for n in names if Path(n).suffix in {".dta", ".sav", ".parquet"}
+                    or n in {"panel_ids.json", "updated_ids.json"}]
         shutil.copytree(SOURCE / country, configuration / country, ignore=skip_payload)
+        # Only generated maps may touch these invented keys. An explicit
+        # empty wave map witnesses an identity walk (ledger #2748 §4).
+        config = configuration / country / "_"
+        (config / "panel_ids.json").write_text("{}", encoding="utf-8")
+        (config / "updated_ids.json").write_text(json.dumps({WAVE: {}}), encoding="utf-8")
     monkeypatch.setenv("LSMS_COUNTRIES_ROOT", str(configuration))
     monkeypatch.setenv("LSMS_DATA_DIR", str(tmp_path / "cache"))
     monkeypatch.setenv("LSMS_BUILD_WORKERS", "1")
@@ -157,32 +163,45 @@ def test_real_country_script_consolidates_and_warm_subset_keeps_receipt(estate):
     to_parquet(payload, file, absolute_path=True,
                cache_waves=ll.Country("Mali", preload_panel_ids=False).waves)
     before = file.read_bytes()
-    current = ll.Country("Mali", preload_panel_ids=False, assume_cache_fresh=True)
     expected_raw = dict(_get(payload))
-    expected_raw.pop("raw_households_pending")
-    assert _get(current.plot_inputs(waves=[WAVE])) == expected_raw
-    _none(current.plot_inputs(waves=[LATER]))
-    loaded = ll.Country("Mali", preload_panel_ids=True, assume_cache_fresh=True)
-    first = _get(loaded.plot_inputs(waves=[WAVE]))
-    assert len(first["household_map_sha256"]) == 64
-    assert first[carrier._MAP_INJECTIVE] is True
-    assert "raw_households_pending" not in first
-    (estate / "Mali/_/updated_ids.json").write_text(json.dumps({WAVE: {"12003": "88001"}}))
-    revised = ll.Country("Mali", preload_panel_ids=True, assume_cache_fresh=True)
-    walked = revised.plot_inputs(waves=[WAVE])
-    assert walked.index.get_level_values("i").tolist() == ["88001"]
-    assert _get(walked)["household_map_sha256"] != first["household_map_sha256"]
-    assert _get(walked)[carrier._MAP_INJECTIVE] is True
-    assert _get(walked)["sha256"] == first["sha256"]
-    assert file.read_bytes() == before and _get(pd.read_parquet(file)) == _get(payload)
+    expected_raw.pop(carrier._PREWALK)
+
+    def check_readers(expected_id):
+        # Trust skips the country hash. Both readers must still apply the
+        # same walk to the original Make rows before the sample join.
+        readers = [ll.Country("Mali", preload_panel_ids=p, assume_cache_fresh=True)
+                   for p in (False, True)]
+        lazy, loaded = [reader.plot_inputs(waves=[WAVE]) for reader in readers]
+        pd.testing.assert_frame_equal(lazy, loaded, check_exact=True)
+        assert lazy.index.get_level_values("i").tolist() == [expected_id]
+        assert lazy.index.get_level_values("v").tolist() == ["101"]
+        record = _get(lazy)
+        assert record == _get(loaded)
+        assert len(record[carrier._HOUSEHOLD_MAP]) == 64
+        assert record[carrier._MAP_INJECTIVE] is True
+        assert len(record[carrier._RETURNED]) == 64
+        evidence = {carrier._HOUSEHOLD_MAP, carrier._MAP_INJECTIVE, carrier._RETURNED}
+        assert {k: v for k, v in record.items() if k not in evidence} == expected_raw
+        for reader in readers:
+            _none(reader.plot_inputs(waves=[LATER]))
+        assert file.read_bytes() == before and _get(pd.read_parquet(file)) == _get(payload)
+        return readers, record
+
+    _, first = check_readers("12003")
+    (estate / "Mali/_/updated_ids.json").write_text(
+        json.dumps({WAVE: {"12003": "88001"}}), encoding="utf-8")
+    revised, second = check_readers("88001")
+    assert second[carrier._HOUSEHOLD_MAP] != first[carrier._HOUSEHOLD_MAP]
+    assert second[carrier._RETURNED] != first[carrier._RETURNED]
 
     # A retained pending record cannot be reused to bless different keys.
     substituted = payload.rename(index={"12003": "77001"}, level="i")
     to_parquet(substituted, file, absolute_path=True,
                cache_waves=ll.Country("Mali", preload_panel_ids=False).waves)
-    stale = revised.plot_inputs(waves=[WAVE])
-    assert stale.index.get_level_values("i").tolist() == ["77001"]
-    assert _get(stale) == expected_raw
+    for reader in revised:
+        stale = reader.plot_inputs(waves=[WAVE])
+        assert stale.index.get_level_values("i").tolist() == ["77001"]
+        assert _get(stale) == expected_raw
     mistaken_sibling = _frame(WAVE, "plot_inputs", plot="4_6")
     to_parquet(mistaken_sibling, data_root("Mali") / LATER / "_/plot_inputs.parquet",
                absolute_path=True)

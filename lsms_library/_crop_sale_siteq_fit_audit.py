@@ -303,7 +303,7 @@ def _in_fit_mask(
     country: str,
 ) -> tuple[np.ndarray, np.ndarray, int]:
     """Align ``Metrology.capeau_dercon_sales`` report membership back to *df*."""
-    rows, _, pos, _, _, incomplete = fit_sales._sale_rows(df, country, None)
+    rows, _, pos, _, _, incomplete, _ = fit_sales._sale_rows(df, country, None)
     meas = fit.measurements("crop_production", role="sale")
     if len(rows) != len(meas):
         raise RuntimeError(
@@ -487,7 +487,7 @@ def compare_sale_fit_policies(
         tails=("high", "low"),
         fallback_to_harvest_u=fallback_to_harvest_u,
     )
-    _, _, sale_pos, _, _, _ = fit_sales._sale_rows(df, country, None)
+    _, _, sale_pos, *_ = fit_sales._sale_rows(df, country, None)
     clean_sale_pos = ~all_flagged.to_numpy(dtype=bool)[sale_pos]
 
     results: dict[str, dict[str, Any]] = {}

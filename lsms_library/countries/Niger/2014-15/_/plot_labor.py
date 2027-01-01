@@ -13,93 +13,143 @@ Two source files (the WB ${lab_roster} / ${lab_roster2}):
     période des récoltes").  plot = (AS02AQ01, AS02AQ03).  The mutual-aid
     outlay (34E, 42E: cash or food for helpers) is not a wage and is not read.
 
-One row per (plot, source); PersonDays summed within source (man/woman/child
-or per-member cells); Wage = cash paid to hired labor.  i from
-(GRAPPE, MENAGE, EXTENSION) via niger.i -- the full ECVMA2 household key,
-matching crop_production / sample (GH #679).  plot = "{field}_{parcel}"
-aligns with crop_production's plot key.
+One row per (plot, source). Average repeated sowing/upkeep line totals
+within a parcel and source before adding PP and harvest (GH #2249).
+Use the full ECVMA2 household key including EXTENSION (GH #679), and
+the same "{field}_{parcel}" plot_id as crop_production.
 """
-import sys
+from pathlib import Path
 
-sys.path.append('../../_/')
 import pandas as pd
 
-from lsms_library.local_tools import get_dataframe, to_parquet, format_id
-from niger import (i as niger_i, _coerce_days, _coerce_wage,
-                   _finish_plot_labor, ecvma_labor_line_keys, LABOR_SOURCE_FAMILY,
-                   LABOR_SOURCE_HIRED, LABOR_SOURCE_OTHER)
+import lsms_library.local_tools as tools
+from lsms_library.derivations import union_keys
+from lsms_library.labor_days import member_day_sum, union_line_keys
+
+# Also loaded as a derivation module. Bind the same helpers as the script,
+# independent of the caller's working directory.
+_country = tools.get_formatting_functions(
+    Path(__file__).absolute().parents[2] / '_' / 'niger.py', 'niger')
+ecvma_labor_line_keys = _country['ecvma_labor_line_keys']
+_HH = ['GRAPPE', 'MENAGE', 'EXTENSION']
+_MEAN = 'Niger::plot_labor::preharvest-parcel-mean'
 
 
-def _hh(df):
-    return df.apply(lambda r: niger_i(pd.Series([r['GRAPPE'], r['MENAGE'], r['EXTENSION']],
-                                                index=['GRAPPE', 'MENAGE', 'EXTENSION'])),
-                    axis=1)
+def _parcels(df, field, parcel):
+    # Both 2014–15 passages use the three-component ECVMA key (#679).
+    hh = df[_HH].apply(
+        lambda r: _country['i'](pd.Series(
+            [r['GRAPPE'], r['MENAGE'], r['EXTENSION']], index=_HH)),
+        axis=1)
+    plot = (df[field].map(tools.format_id).astype('string') + '_'
+            + df[parcel].map(tools.format_id).astype('string'))
+    return df.assign(t='2014-15', i=hh, plot_id=plot).set_index(['t', 'i', 'plot_id'])
 
 
-def _rows(df, source, field_col, parcel_col, day_cols,
-          gate_col=None, wage_col=None):
-    hid = _hh(df)
-    field = df[field_col].apply(format_id)
-    parcel = df[parcel_col].apply(format_id)
-    plot = field.astype('string') + '_' + parcel.astype('string')
-    days = sum(_coerce_days(df[c]).fillna(0) for c in day_cols)
-    any_reported = pd.concat([_coerce_days(df[c]).notna() for c in day_cols],
-                             axis=1).any(axis=1)
-    days = days.where(any_reported, pd.NA)
+def _rows(df, source, day_cols, gate_col=None, wage_col=None):
+    cells = [_country['_coerce_days'](df[c]) for c in day_cols]
+    days = member_day_sum(pd.concat(cells, axis=1))
+    gate = None
     if gate_col is not None:
-        gate = pd.to_numeric(df[gate_col], errors='coerce')
+        gate = pd.to_numeric(df[gate_col], errors='coerce').astype(float)
         # Rule (c), ruling Q2 (2026-12-21): a No fills 0 only where every
         # cell is blank (a gate zero); beside recorded days the days are served.
         days = days.mask(gate.eq(2) & days.isna(), 0)
-    wage = _coerce_wage(df[wage_col]) if wage_col is not None else pd.NA
-    # GH #2142: the line's registry key (niger.ecvma_labor_line_keys)
-    key = ecvma_labor_line_keys([_coerce_days(df[c]) for c in day_cols], days,
-                                df[gate_col] if gate_col is not None else None)
+    wage = (_country['_coerce_wage'](df[wage_col]) if wage_col
+            else pd.Series(index=df.index, dtype='Float64'))
+    key = ecvma_labor_line_keys(cells, days, gate)
     return pd.DataFrame({
-        'i': hid.values,
-        'plot_id': plot.values,
+        'i': df.index.get_level_values('i'),
+        'plot_id': df.index.get_level_values('plot_id'),
         'source': source,
-        'PersonDays': days.values,
-        'Wage': wage.values if wage_col is not None else pd.NA,
+        'PersonDays': days.array,
+        'Wage': wage.array,
         'Derivation': key.to_numpy(),
     })
 
 
-pp = get_dataframe('../Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2AP1.dta', convert_categoricals=False)
-ph = get_dataframe('../Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2AP2.dta', convert_categoricals=False)
+def inputs_preharvest(wave):
+    """One row per original PH order, including blanks and both stages."""
+    if wave != '2014-15':
+        raise KeyError('The ECVMA2 parcel mean applies only to Niger 2014-15')
+    path = Path(__file__).parent / '../Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2AP2.dta'
+    ph = tools.get_dataframe(path, convert_categoricals=False)
+    ids = _HH + ['AS02AQA', 'AS02AQ01', 'AS02AQ03']
+    # format_id casts numeric identifiers to integers and i defaults a
+    # missing extension to zero. Neither may merge distinct parcel reports.
+    headers = ph[ids].apply(pd.to_numeric, errors='coerce')
+    if (headers.empty or not headers.mod(1).eq(0).fillna(False).all().all()
+            or not headers['EXTENSION'].isin([0, 1, 2]).all()
+            or headers.duplicated(_HH + ['AS02AQA']).any()):
+        raise ValueError('Niger 2014-15 2A needs complete integer parcel keys and unique household orders')
+    # The order identifies the line, not a crop. Each page must refer to
+    # that same line and parcel before we can use its labour answers.
+    for page, order in zip(('05', '06', '07'), 'EFG'):
+        for original, copy in [('AS02AQA', 'AS02AQ' + order),
+                               ('AS02AQ01', 'AS02AQ01_' + page),
+                               ('AS02AQ03', 'AS02AQ03_' + page)]:
+            if not ph[original].eq(ph[copy]).fillna(False).all():
+                raise ValueError('Niger 2014-15 2A order or parcel differs across pages')
+    family = [f'AS02AQ{q}B' for q in (*range(28, 34), *range(36, 42))]
+    others = [f'AS02AQ{q}{x}' for q in (34, 35, 42, 43) for x in 'ABCD']
+    return _parcels(ph[ids + family + others + ['AS02AQ35E', 'AS02AQ43E']],
+                    'AS02AQ01', 'AS02AQ03')
 
-frames = []
-# --- post-planting (AS2AP1; plot = AS01Q01_AS01Q03) -----------------------
-frames.append(_rows(pp, LABOR_SOURCE_FAMILY, 'AS01Q01', 'AS01Q03',
-                    ['AS02AQ17B', 'AS02AQ18B', 'AS02AQ19B',
-                     'AS02AQ20B', 'AS02AQ21B', 'AS02AQ22B']))
-frames.append(_rows(pp, LABOR_SOURCE_HIRED, 'AS01Q01', 'AS01Q03',
-                    ['AS02AQ24B', 'AS02AQ24C', 'AS02AQ24D'],
-                    gate_col='AS02AQ24A', wage_col='AS02AQ24E'))
-frames.append(_rows(pp, LABOR_SOURCE_OTHER, 'AS01Q01', 'AS01Q03',
-                    ['AS02AQ23B', 'AS02AQ23C', 'AS02AQ23D'],
-                    gate_col='AS02AQ23A'))
-# --- post-harvest (AS2AP2; plot = AS02AQ01_AS02AQ03) ----------------------
-frames.append(_rows(ph, LABOR_SOURCE_FAMILY, 'AS02AQ01', 'AS02AQ03',
-                    ['AS02AQ28B', 'AS02AQ29B', 'AS02AQ30B', 'AS02AQ31B',
-                     'AS02AQ32B', 'AS02AQ33B', 'AS02AQ36B', 'AS02AQ37B',
-                     'AS02AQ38B', 'AS02AQ39B', 'AS02AQ40B', 'AS02AQ41B']))
-frames.append(_rows(ph, LABOR_SOURCE_HIRED, 'AS02AQ01', 'AS02AQ03',
-                    ['AS02AQ35B', 'AS02AQ35C', 'AS02AQ35D'],
-                    gate_col='AS02AQ35A', wage_col='AS02AQ35E'))
-frames.append(_rows(ph, LABOR_SOURCE_OTHER, 'AS02AQ01', 'AS02AQ03',
-                    ['AS02AQ34B', 'AS02AQ34C', 'AS02AQ34D'],
-                    gate_col='AS02AQ34A'))
-# --- post-harvest, harvest stage (GH #2013) --------------------------------
-frames.append(_rows(ph, LABOR_SOURCE_HIRED, 'AS02AQ01', 'AS02AQ03',
-                    ['AS02AQ43B', 'AS02AQ43C', 'AS02AQ43D'],
-                    gate_col='AS02AQ43A', wage_col='AS02AQ43E'))
-frames.append(_rows(ph, LABOR_SOURCE_OTHER, 'AS02AQ01', 'AS02AQ03',
-                    ['AS02AQ42B', 'AS02AQ42C', 'AS02AQ42D'],
-                    gate_col='AS02AQ42A'))
 
-df = pd.concat(frames, ignore_index=True)
-df = _finish_plot_labor(df, '2014-15')
+def derive_preharvest(ph):
+    """Return the sowing/upkeep contribution by parcel and labour source.
 
-assert len(df) > 0, 'plot_labor 2014-15 produced no rows'
-to_parquet(df, 'plot_labor.parquet')
+    Average each endpoint over the lines that report it. Equal totals count
+    once in the result, while A, A, B gives (2A + B)/3. A gate zero is a
+    day report only. The harvest grids on these same lines stay additive.
+    """
+    lines = pd.concat([
+        _rows(ph, 'family', ['AS02AQ28B', 'AS02AQ29B', 'AS02AQ30B',
+                             'AS02AQ31B', 'AS02AQ32B', 'AS02AQ33B']),
+        _rows(ph, 'hired', ['AS02AQ35B', 'AS02AQ35C', 'AS02AQ35D'],
+              gate_col='AS02AQ35A', wage_col='AS02AQ35E'),
+        _rows(ph, 'other', ['AS02AQ34B', 'AS02AQ34C', 'AS02AQ34D'],
+              gate_col='AS02AQ34A'),
+    ], ignore_index=True)
+    by = ['i', 'plot_id', 'source']
+    groups = lines.groupby(by, dropna=False)[['PersonDays', 'Wage']]
+    result = groups.mean()
+    result['Repeated'] = groups.count().ge(2).any(axis=1)
+    result['Derivation'] = union_line_keys(lines, by)
+    return result
+
+
+def _build():
+    pp = tools.get_dataframe('../Data/NER_2014_ECVMA-II_v02_M_STATA8/ECVMA2_AS2AP1.dta',
+                             convert_categoricals=False)
+    pp = _parcels(pp, 'AS01Q01', 'AS01Q03')
+    ph = inputs_preharvest('2014-15')
+    pre = derive_preharvest(ph)
+    lines = pd.concat([
+        _rows(pp, 'family', ['AS02AQ17B', 'AS02AQ18B', 'AS02AQ19B',
+                             'AS02AQ20B', 'AS02AQ21B', 'AS02AQ22B']),
+        _rows(pp, 'hired', ['AS02AQ24B', 'AS02AQ24C', 'AS02AQ24D'],
+              gate_col='AS02AQ24A', wage_col='AS02AQ24E'),
+        _rows(pp, 'other', ['AS02AQ23B', 'AS02AQ23C', 'AS02AQ23D'],
+              gate_col='AS02AQ23A'),
+        pre.reset_index(),
+        # Harvest, including hired 2A.43, retains every line (GH #2013).
+        _rows(ph, 'family', ['AS02AQ36B', 'AS02AQ37B', 'AS02AQ38B',
+                             'AS02AQ39B', 'AS02AQ40B', 'AS02AQ41B']),
+        _rows(ph, 'hired', ['AS02AQ43B', 'AS02AQ43C', 'AS02AQ43D'],
+              gate_col='AS02AQ43A', wage_col='AS02AQ43E'),
+        _rows(ph, 'other', ['AS02AQ42B', 'AS02AQ42C', 'AS02AQ42D'],
+              gate_col='AS02AQ42A'),
+    ], ignore_index=True)
+    df = _country['_finish_plot_labor'](lines, '2014-15')
+    # Let #2142 determine the final day origin first, including gate-only
+    # parcels. A repeated pay report can also be the only endpoint present.
+    repeated = df.index.droplevel('t').isin(pre.index[pre['Repeated']])
+    df.loc[repeated, 'Derivation'] = df.loc[repeated, 'Derivation'].map(
+        lambda key: union_keys([key, _MEAN]))
+    assert len(df) and df.index.is_unique, 'Niger 2014-15 plot_labor needs unique plot/source rows'
+    tools.to_parquet(df, 'plot_labor.parquet')
+
+
+if __name__ == '__main__':
+    _build()

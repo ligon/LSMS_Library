@@ -3181,7 +3181,12 @@ _CATEGORICAL_DOC_FILES = frozenset({'CONTENTS.org'})
 
 
 class CategoricalMappingConflictError(RuntimeError):
-    """One level declares the same table in more than one file (GH #953).
+    """A table name is declared more than once in one level or one Org file
+    (GH #953, GH #1082).
+
+    Raised both when one categorical-mapping level declares the same table in
+    more than one file (GH #953) and when a single ``.org`` file declares the
+    same ``#+name:`` more than once, exact or case-folded (GH #1082).
 
     A ``RuntimeError`` rather than a ``KeyError``/``ValueError`` on purpose:
     the cascade treats those as "not at this rung, try the next one", and a
@@ -3277,12 +3282,21 @@ def categorical_mapping_files(level: str | Path) -> list[Path]:
     return out
 
 
+def _org_name_from_line(line: str) -> str | None:
+    """Return the stripped table name from an Org ``#+name:`` line, else ``None``."""
+    s = line.strip()
+    if s.lower().startswith('#+name:'):
+        return s.split(':', 1)[1].strip()
+    return None
+
+
 def _org_declares_table(path: Path, tablename: str) -> bool:
     """True iff :func:`df_from_orgfile` would find ``#+name: tablename`` in
     *path* -- the same whole-line, case-insensitive test it uses."""
-    target = f'#+name: {tablename}'.lower()
+    target = tablename.strip().lower()
     with open(path, 'r', encoding='utf-8') as fh:
-        return any(line.strip().lower() == target for line in fh)
+        return any((decl := _org_name_from_line(line)) is not None
+                   and decl.lower() == target for line in fh)
 
 
 def categorical_level_table_file(level: str | Path, tablename: str) -> Path | None:
@@ -3548,9 +3562,10 @@ def get_categorical_mapping(fn: str = 'categorical_mapping.org', tablename: str 
     directory ``d`` in ``dirs`` the table is looked for in
     ``d/categorical_mapping.org`` *and* in any ``d/categorical_mapping/*.org``
     (matched by ``#+name:``, so the file a table sits in does not matter).  A
-    level declaring the same table twice raises
-    :class:`CategoricalMappingConflictError` -- it is never skipped, because
-    skipping it would resolve the table from a lower level.
+    level declaring the same table twice -- across files (GH #953) or within
+    one file (GH #1082) -- raises :class:`CategoricalMappingConflictError` --
+    it is never skipped, because skipping it would resolve the table from a
+    lower level.
 
     **The cross-country level is appended automatically, LAST**:
     :func:`global_categorical_level` (the package root, whose
@@ -3863,6 +3878,10 @@ def df_from_orgfile(orgfn: str | Path, name: str | None = None, set_columns: boo
     If name is None (the default), then we assume the orgtable is the very first
     thing in the file, with the possible exception of options (lines starting with #+).
 
+    Raises :class:`KeyError` if *name* is given and absent (GH #461), and
+    :class:`CategoricalMappingConflictError` if *orgfn* declares *name* more
+    than once (case-insensitively, GH #1082).
+
     Note that we assume that cells with the string '---' should be null.
 
     Ethan Ligon                                                       March 2023
@@ -3871,27 +3890,44 @@ def df_from_orgfile(orgfn: str | Path, name: str | None = None, set_columns: boo
     with open(orgfn,'r',encoding=encoding) as f:
         contents = f.readlines()
 
-    # Get indices of #+name: lines:
-    names = [i for i,s in enumerate(contents) if f'#+name: {name}'.lower()==s.strip().lower()]
-
     if name is None:
         # No table requested: the table is assumed to be the first thing in the
         # file (modulo leading #+ option lines).  This is the documented
         # default and the only case in which a missing #+name header is OK.
         start = 0
-    elif len(names)==0:
-        # A specific table was requested but does not exist.  Do NOT silently
-        # fall back to the first table in the file (GH #461): that silently
-        # mis-maps (e.g. an absent harmonize_seed_crop returning the `u` units
-        # table -> every crop labelled with a unit).  Raise a clear KeyError;
-        # both df_data_grabber and get_categorical_mapping already catch it and
-        # continue their search-path / add a contextual note.
-        raise KeyError(f'No table named {name!r} in {orgfn}.')
-    elif len(names)>1:
-        start = names[0]
-        warnings.warn(f'More than one table with {name} in {orgfn}.  Reading first one at line {start}.')
     else:
-        start = names[0]
+        # Get (0-based index, declared name) of matching #+name: lines
+        # (case-insensitive, matching all_dfs_from_orgfile and load_categorical_level).
+        target = name.strip().lower()
+        matches = [
+            (i, decl) for i, s in enumerate(contents)
+            if (decl := _org_name_from_line(s)) is not None and decl.lower() == target
+        ]
+        if len(matches) == 0:
+            # A specific table was requested but does not exist.  Do NOT silently
+            # fall back to the first table in the file (GH #461): that silently
+            # mis-maps (e.g. an absent harmonize_seed_crop returning the `u` units
+            # table -> every crop labelled with a unit).  Raise a clear KeyError;
+            # both df_data_grabber and get_categorical_mapping already catch it and
+            # continue their search-path / add a contextual note.
+            raise KeyError(f'No table named {name!r} in {orgfn}.')
+        if len(matches) > 1:
+            # Within-file duplicate #+name: (GH #1082): refuse loudly rather
+            # than returning the first copy while all_dfs_from_orgfile kept
+            # the last.  Checked before reading rows so an empty first copy
+            # plus a populated second copy raises conflict, not empty-table.
+            distinct = {decl for _, decl in matches}
+            if len(distinct) == 1:
+                detail = 'lines ' + ', '.join(str(idx + 1) for idx, _ in matches)
+            else:
+                detail = ', '.join(
+                    f'{decl!r} at line {idx + 1}' for idx, decl in matches
+                )
+            raise CategoricalMappingConflictError(
+                f"Table {name!r} is declared {len(matches)} times in {orgfn} "
+                f"({detail}).  A file must declare a table name once (GH #1082)."
+            )
+        start = matches[0][0]
 
     # Advance to line that starts table
     i = start
@@ -5945,6 +5981,10 @@ def all_dfs_from_orgfile(orgfn: str | Path, set_columns: bool = True, to_numeric
     unnamed and ``org-babel-ref-resolve`` reports "Reference not found".
     Above ``#+name:`` the table keeps its name.  The below-placement is
     therefore refused rather than ignored.
+
+    Declaring the same ``#+name:`` more than once in *orgfn* (exact or
+    case-folded) raises :class:`CategoricalMappingConflictError` (GH #1082)
+    rather than silently overwriting the earlier table with the later one.
     """
     with open(orgfn, 'r', encoding=encoding) as f:
         return _all_dfs_from_org_lines(f.readlines(), orgfn, set_columns, to_numeric)
@@ -5953,19 +5993,41 @@ def all_dfs_from_orgfile(orgfn: str | Path, set_columns: bool = True, to_numeric
 def _all_dfs_from_org_lines(contents, orgfn, set_columns, to_numeric):
     """Parse already-decoded Org input while retaining its original locator."""
     tables = {}
+    # Case-folded #+name: -> (first declared name, 1-based line) (GH #1082).
+    seen: dict[str, tuple[str, int]] = {}
     # (column, 1-based line) of a #+key: still waiting for its #+name:
     pending = None
     i = 0
     while i < len(contents):
         line = contents[i].strip()
 
-        if line.lower().startswith('#+name:'):
-            table_name = line.split(':', 1)[1].strip()
+        table_name = _org_name_from_line(line)
+        if table_name is not None:
+            name_line = i + 1
+            name_key = table_name.lower()
+            if name_key in seen:
+                first_name, first_line = seen[name_key]
+                detail = (
+                    f"{first_name!r} at line {first_line}, "
+                    f"{table_name!r} at line {name_line}"
+                    if first_name != table_name
+                    else f"lines {first_line}, {name_line}"
+                )
+                raise CategoricalMappingConflictError(
+                    f"Table {table_name!r} is declared more than once in "
+                    f"{orgfn} ({detail}).  A file must declare a table name "
+                    f"once (GH #1082)."
+                )
+            seen[name_key] = (table_name, name_line)
             key = pending[0] if pending is not None else None
             pending = None
             i += 1
-            # Skip any extra #+ lines
-            while i < len(contents) and contents[i].strip().startswith('#+'):
+            # Skip any extra #+ lines (but stop if another #+name: begins!)
+            while (
+                i < len(contents)
+                and contents[i].strip().startswith('#+')
+                and _org_name_from_line(contents[i]) is None
+            ):
                 if contents[i].strip().lower().startswith(_ORG_KEY_KEYWORD):
                     raise CategoricalKeyDeclarationError(
                         f"{orgfn}:{i + 1}: the #+key: for table "

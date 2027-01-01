@@ -3530,7 +3530,9 @@ NA, because its three answers map one to one.  Burkina Faso and Mali carry the f
 *RULED (@ligon, 2026-11-04, option (c) of #1087).*  The ECVMA second records are
 duplicate entries of one questionnaire, so a record's FIRST entry is served
 (=niger.derive_cs07_first_entry=), and the 30 slots that used to be =obs= 4-6 are
-not.  =obs= is now 1-3 in every CS07 row.  2018-19 s05 is a different mechanism (two
+not.  =obs= is 1-3 in those CS07 grids. In the additional 2014–15
+visit-2 grid, #2335 retains two forms where their status is uncertain
+and numbers the second form's slots from 4. 2018-19 s05 is a different mechanism (two
 readings per key, and 140 keys with a second record whose prices differ) and keeps
 =obs= 3 / 4.
 
@@ -3718,9 +3720,10 @@ mistake:
    on the exact same row sharing =CS07Q03 = 2= records =(400 XOF,
    2,905 g)= (137.7 XOF/kg) while slot 2 records =(450 XOF, 1 g)=.  On
    another form, =7013= records =(900 XOF, 1 g)= beside same-form
-   =7014= =(900 XOF, 2,837 g)= and =7022= =(1,000 XOF, 2,708 g)=.  In
-   visit 1, all four sites coded these cereals under =cs07q03 = 3=
-   (=tia=) with =Quantity = 1= at 700-750 XOF; across all 19,800 rows
+   =7014= =(900 XOF, 2,837 g)= and =7022= =(1,000 XOF, 2,708 g)=.  The
+   four maize quotes span three sites. In visit 1 each site has a
+   one-tiya cereal quote (=cs07q03 = 3=). Only some have a maize
+   comparison, and the varieties need not match. Across all 19,800 rows
    of =COMPRIXC07P2.dta=, =CS07Q03= takes only codes ={1, 2, 10, 90}=
    (code =3 = Tia= never occurs in visit 2).
 2. *The three =3 g= readings (varieties =7022=, =7053=) are consistent
@@ -3729,18 +3732,20 @@ mistake:
    sits beside =7053= =(350 XOF, 3,002 g)= and =7054= =(350 XOF,
    2,990 g)=; on the third, =7022= =(500 XOF, 3 g)= sits beside =7013=
    =(500 XOF, 2,900 g)= and visit-1 same-site =7022= =(600 XOF,
-   2,600 g)=.  Among visit-2 =CS07Q03 = 1= (=Kilogramme=) cereal slots,
-   71 of 103 report =Quantity = 3.0= at a median price of 450 XOF.
+   2,600 g)=. The median price across all 103 visit-2 full-tiya cereal
+   slots with =CS07Q03 = 1= (=Kilogramme=) is 450 XOF. Among the 71
+   reporting =Quantity = 3.0= the median is 350 XOF. The same-form
+   kilogram comparison supports the amount across different cereals.
 
 *Instrument note.*  Both held community questionnaires
 (=ecvma2014_quest_com_p1.pdf= p. 17; =ECVMA2_P2_Quest_COM.pdf= p. 2)
 print the same 11-code unit table (including =3 = Tia=) with a single
 shared =(7.03) Unite= column across all three =(Prix, Poids)= pairs,
 and print =vendu en vrac= for =7013, 7014, 7022, 7053, 7054=, whereas
-the attached =.dta= value labels print =vendu a la tia=.
+the attached =.dta= value labels in both visits print =vendu à la tia=.
 
-*Handling and sensitivity.*  All eight native readings remain
-unchanged in served =community_prices= pending a maintainer ruling.
+*Historical sensitivity (#2690).* Before the 31 December ruling,
+=community_prices= served all eight readings on their recorded basis.
 In a two-step full-tiya lookup (median within variety, then across
 varieties at each site, food and visit), withholding the seven visit-2
 sub-100g slots removes 4 visit-2 cells and shifts 2 surviving visit-2
@@ -3748,6 +3753,61 @@ maize cells (largest =|Delta log(price/kg)| = 7.40=, from 225,069 to
 137.69 XOF/kg on the shared-unit slot-2 cell); withholding all eight
 also removes 1 visit-1 millet cell.  The 100 g screen is review-only
 and available opt-in through =lsms_library/_niger_diagnostics.py=.
+
+** Full-tiya cereal weights after review (GH #2636)
+
+The 31 December 2026 ruling applies only to the eight reviewed 2014–15
+quotes. The site counts and peer medians above reflect the same review.
+The questionnaire records one unit for several slots. A neighboring
+weight can be valid even when that shared unit misstates this slot's
+basis. A sub-100 g reading alone never authorizes a conversion.
+
+Three =Derivation= keys distinguish the outcomes.
+- =full-tiya-kilograms= serves the reviewed visit-2 millet and sorghum
+  quotes at three kilograms each.
+- =full-tiya-bowl= serves the reviewed visit-2 maize quotes at one
+  =Tiya= each. No metric weight is imputed.
+- =full-tiya-weight-withheld= retains the visit-1 millet price and
+  recorded unit with =Quantity= missing. A decimal shift remains a
+  hypothesis.
+
+The quoted price always stays as recorded. =u_native= holds the
+original label where the unit changed and =Quantity_native= holds
+the answer where Quantity was withheld. Each full key starts with
+=Niger::community_prices::=. Its =derivation_inputs= returns native
+CS07 fields, including the shared unit, on =(t, v, variety, visit, obs)=.
+Before any caller relabels the items, the Preferred product from Q01
+must match the Q02 variety for every reviewed slot. The three-slot
+form numbering and both #2335 decisions still apply.
+
+=full_tiya_cereal_lookup= now uses the reviewed kilograms alongside
+ordinary gram readings. There are 2,070 eligible weights across 855
+site, food and visit cells in 2014–15. The native gram screen and
+withholding comparison deliberately restore the original basis to
+reproduce the earlier diagnostic. Pass Niger alone. Keep =Derivation=,
+=u_native= and =Quantity_native= with the data. A frame stripped of
+all review evidence cannot be distinguished from historical data.
+The historical =sibling_slots_n= and =sibling_max_g= pool forms for
+each site, variety and visit. For the slots on the same source row,
+use =inspect_cs07_neighbor_slots=.
+
+Run this example from the repository root in the project environment.
+The invented quote illustrates an already reviewed row. Use the keys
+supplied by =community_prices= for survey work. A price of 60 for
+three kilograms gives 20.0 per kilogram.
+
+#+begin_src sh
+python - <<'PY'
+import pandas as pd
+from lsms_library._niger_diagnostics import full_tiya_cereal_lookup
+from lsms_library.countries.Niger._.niger import CS07_TIYA_KG
+
+quote = pd.DataFrame([dict(t='2014-15', v='example', variety='7022',
+                           visit=2, obs=1, u='Kg', u_native='Gramme',
+                           Price=60., Quantity=3., Derivation=CS07_TIYA_KG)])
+print(float(full_tiya_cereal_lookup(quote).iloc[0]['price_per_kg']))
+PY
+#+end_src
 
 * 2026-12-29 -- EHCVM 2021-22 Section 16C plot-link audit for harvests and yields (GH #2592)
 
@@ -3787,6 +3847,30 @@ or plot-level yields can screen uncertain fieldwork-group-1 plot links
 opt-in via =plantings= or
 =lsms_library/_niger_diagnostics.py:niger_2021_plot_link_flags(crop_production=...)=;
 =Niger/_/data_scheme.yml= qualifies plot-match completeness accordingly.
+
+*Yield warning (decision on #2592, 2026-12-31).*  Keep the 16C
+=vague= as =FieldworkGroup= on each 2021-22 harvest line.
+=Farm-level= sales have no such group.  When supplied group 1 plots,
+=yield_kg= warns that the 16A area can refer to a different plot
+than the 16C harvest, even on keys that pass the voluntary screen.
+The check uses the supplied =plot_id= or =plot= index before joining,
+even if no yield survives.  Keep the group, wave and country identity
+when subsetting.  For a direct Wave without a country label, the
+original =production_obs= coordinate identifies the survey for this
+warning alone. A missing scalar country tag also permits this check.
+Older frames missing the group can be silent. Use the copy returned by
+=niger_2021_plot_link_flags= directly. If the whole flag block was
+appended, repeated =FieldworkGroup= columns must agree on group 1 for
+the same row. On an anonymous Wave, repeated =production_obs= levels
+must agree too. A join that renames the group columns with suffixes
+removes the evidence used by the warning.
+
+Pair tables from the same household identifier system.  Direct Wave
+keys precede the Country panel walk.  Mixing the two can pair different
+households even when country names match.  Use the same release for
+the voluntary screen and check coordinate coverage.  The warning
+leaves harvests, areas and yields unchanged.  It applies to this
+survey until a corrected release or crosswalk has been assessed.
 
 * 2026-11-04 -- plot_inputs: ECVMA's NPK is NPK 15-15-15 (GH #1445)
 
@@ -7410,13 +7494,65 @@ Both sowing/upkeep (=2.21x= SUM / =1.05x= MEAN, cluster FE) and harvest
 (=2.11x= SUM / =1.00x= MEAN, cluster FE) inflate by ~2x under SUM once cluster
 and area are controlled; unconditional harvest medians looked near 1.07x only
 because repeated-key parcels are larger (median 1.65 ha vs 1.30 ha) and sit in
-lower-intensity clusters.  A genuine crop-split minority remains on hired
-harvest (=2A.43=: =1.17x= SUM vs =0.60x= MEAN because 36 of 94 positive rows
-sit alone on one crop line while sibling lines answer No), and longitudinal
-harvest DiD under MEAN is =0.82x= (t=-1.5).  Because neither blanket SUM nor
-blanket MEAN is lossless across every parcel-block and =ECVMA_Manuel_P2.pdf=
-is not held, served =plot_labor= remains unchanged; downstream analysts can
+lower-intensity clusters.  Hired harvest (=2A.43=) gives =1.17x= under SUM
+and =0.60x= under MEAN.  Of the 94 positive hired-harvest lines on repeated
+parcels, 36 have no other positive sibling.  Sibling gates may be No or blank.
+Crop allocation is unresolved.  Longitudinal harvest DiD under MEAN is
+=0.82x= (t=-1.5).  Because neither blanket SUM nor blanket MEAN is lossless
+across every parcel-block and =ECVMA_Manuel_P2.pdf= is not held, served
+=plot_labor= remains unchanged at the time of this audit.  Analysts can
 screen or quantify sensitivity with =lsms_library/_niger_2014_2a_labour_audit.py=.
+
+* 2026-12-31 -- Repeated sowing and upkeep reports (GH #2249)
+
+The maintainer's ruling supersedes the preceding statement that served
+=plot_labor= remains unchanged for sowing and upkeep.  The 2026-12-30
+audit's SUM and MEAN comparisons remain historical controls.  The
+questionnaire does not establish how enumerators apportioned work among
+crops.  Both visits use the full household key including =EXTENSION=
+(#679).  The entry order =AS02AQA= is local to this household.
+
+For =2014-15= only, form a sowing and upkeep total on each order in
+=ECVMA2_AS2AP2=, separately for family (2A.28–33B), mutual aid (34B–D)
+and hired labour (35B–D).  Within the same =(GRAPPE, MENAGE, EXTENSION,
+AS02AQ01, AS02AQ03)= and source, average the available line totals.
+Equal reports give one parcel total.  Every valid report has equal
+weight, including ties when reports disagree.  The day codes 99 and 999
+are blanked before summing the cells.  A No over blank cells supplies
+zero days under #2142.  This zero counts even beside a positive sibling
+line.  An unanswered block supplies no observation.  The first visit
+can also carry the labelled gate code 9 (Manquant), which supplies no zero.
+
+Hired pay 35E has its own denominator.  Count a recorded zero, skip a
+blank or 999999 and never infer pay from a gate.  =Wage= uses the reported
+amount in FCFA, with no attempt to separate cash and in-kind payment.
+The mutual-aid outlays 34E and 42E remain excluded.  Add all first-visit
+contributions and all harvest contributions (36–43), including the full
+43E sum.  Whether hired harvest 43 should be flagged remains open.
+
+=Niger::plot_labor::preharvest-parcel-mean= accompanies the existing day
+origins when either mean has at least two contributions, including repeated
+gate zeros.  Count the individual keys in =Derivation= or use the summary
+in =attrs= (#2256).  The 1,137 marked rows include 379 per source with
+repeated day totals.  The pay mean has multiple reports on 85 hired rows.
+Of 15,935 served rows, 526 change in days and 77 in pay.  The plot keys,
+missingness and original #2142 origins are unchanged.
+
+The percentages in the 2026-12-30 audit describe the share of the old
+full-wave totals on the 405 repeated parcels, including the first visit.
+These parcels accounted for 16.31% of all days and 17.62% of hired pay.
+The stage ruling reduces the full-wave totals by 5.88% in days and 4.99%
+in pay, relative to #2196.
+
+=Country('Niger').derivation_inputs('Niger::plot_labor::preharvest-parcel-mean')=
+returns all 5,139 original second-visit lines with both stages, indexed by
+=(t, i, plot_id)= after household linkage.  Use =AS02AQA= within the
+household to distinguish lines, including those with no labour answer.
+The builder requires an unambiguous order and agreement of the field,
+parcel and order headers across pages.  The registered function returns
+the pre-harvest contribution and its repeat indicator.  See
+=tests/test_gh2249_niger_stage_dedup.py= and
+=.coder/ledger/2249-niger-stage-dedup.md=.
 
 * 2026-12-21 -- =plot_labor= registry keys (GH #2142; rulings G8, G9)
 

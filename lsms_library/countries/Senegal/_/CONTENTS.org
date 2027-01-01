@@ -2429,3 +2429,31 @@ lines (=omitted_no_unit_factor= 790 -> 299, =omitted_missing_quantity= 16 -> 507
 and 13 N-bearing fertilizer lines (577 -> 564, 1 -> 14; 2 of the 15 ambiguous
 mineral-fertilizer lines are Phosphate with 0 N share).
 Awaiting maintainer ruling under GH #2485 item 4 before changing any served unit.
+
+* 2026-12-31 -- Which S07B spellings match in 2018-19 (GH #794, #926)
+
+The 51 entries and 63,989 of 214,528 rows above use the historical =Ã=
+or =Â= search. On this format-115 release, 50 whole strings reverse
+strictly from Latin-1 to UTF-8 (63,420 rows). The remaining 569 match
+=Huile dâ____arachide "sÃ©gal"= → =Huile d'arachide artisanale=.
+The missing punctuation prevents whole-string reversal. The distinct
+=Viande de bÅ__uf= → =Viande de boeuf= matches another 2,503 rows outside
+that search. All 52 keys together match 66,492 source rows.
+
+The seven reversible unit keys match 41,000 rows. The soup spoon carries
+=&nbsp;= too, so count it once. Neither those seven nor the 50 reversible
+product keys have a decoded twin. S05 looks up household labels by code,
+mapping the base before adding the size. A late hook misses the product
+lookup. Preserve the spellings and the ordered =Original= conflict reports.
+
+The earlier description of neighbours' keys as “consequently *clean*”
+needs qualification. Guinea-Bissau maps products before its hook and has
+35 reversible keys plus four containing =Ã__=. Niger retains 49 spellings
+(GH #926). A hook alone says little about the keys a wave needs.
+
+The 2018-19 S05 product lookup calls =get_categorical_mapping= without a
+codec. With an ASCII default, =_s05_base= raises =UnicodeDecodeError= on
+the UTF-8 food table. An explicit UTF-8 named read agrees with the Wave
+dictionary on all 315 pairs. This is separate from the old script's
+explicit ISO-8859-1 read of =_/units.org=. That file fails strict UTF-8
+but its 61 =unitlabels= rows parse identically with ISO-8859-1 and cp1252.

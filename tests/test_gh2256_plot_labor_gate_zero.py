@@ -34,7 +34,10 @@ from lsms_library._plot_labor_gate_zero_audit import (
     policy_impact_summary,
     static_convention_table,
 )
+from lsms_library.derivations import summary_for_frame
+from lsms_library.labor_days import GATE_ZERO
 from lsms_library.paths import countries_root
+from tests._section2a_checks import private_section2a_check
 
 NAN = np.nan
 requires_s3 = pytest.mark.requires_s3
@@ -239,9 +242,12 @@ _PINNED_CENSUS: dict[tuple[str, str, str], tuple] = {
     ("Niger", "2011-12", "family"): (True, 6521, 0, 0, 0, 144, 0, 53.2656, 35.0, 53.2656, 35.0),
     ("Niger", "2011-12", "hired"):  (True, 1702, 4859, 4428, 431, 104, 0, 13.9971, 6.0, 3.6310, 0.0),
     ("Niger", "2011-12", "other"):  (True, 984, 5577, 5137, 440, 104, 0, 9.5163, 5.0, 1.4272, 0.0),
-    ("Niger", "2014-15", "family"): (True, 5315, 0, 0, 0, 308, 0, 71.8918, 48.0, 71.8918, 48.0),
-    ("Niger", "2014-15", "hired"):  (True, 1549, 3761, 2815, 946, 313, 0, 16.5048, 8.0, 4.8147, 0.0),
-    ("Niger", "2014-15", "other"):  (True, 783, 4527, 3521, 1006, 312, 1, 13.1201, 7.0, 1.9347, 0.0),
+    # Before #2249 the all-line SUM gave family mean/median 71.8918/48,
+    # hired and other means 16.5048 and 13.1201 (4.8147 and 1.9347
+    # including gate zeros). The new pre-harvest mean keeps every count.
+    ("Niger", "2014-15", "family"): (True, 5315, 0, 0, 0, 308, 0, 67.6762, 46.0, 67.6762, 46.0),
+    ("Niger", "2014-15", "hired"):  (True, 1549, 3761, 2815, 946, 313, 0, 15.4483, 8.0, 4.5065, 0.0),
+    ("Niger", "2014-15", "other"):  (True, 783, 4527, 3521, 1006, 312, 1, 12.4142, 7.0, 1.8306, 0.0),
     # --- Original #2256 EHCVM rows (Niger, Mali, Burkina Faso 2018-19) ---
     ("Niger", "2018-19", "family"): (True, 6518, 0, 166, 0, 1, 0, 64.8203, 46.0, 63.2105, 45.0),
     ("Niger", "2018-19", "hired"):  (True, 2939, 0, 3745, 0, 1, 0, 43.3590, 18.0, 19.0652, 0.0),
@@ -278,6 +284,7 @@ _PINNED_CENSUS: dict[tuple[str, str, str], tuple] = {
 
 
 @requires_s3
+@private_section2a_check
 def test_held_ecvma_ehcvm_census_pins_full_table_and_conservation():
     df = held_ecvma_ehcvm_census()
     assert len(df) == len(_PINNED_CENSUS)
@@ -352,6 +359,7 @@ def test_held_ecvma_ehcvm_census_pins_full_table_and_conservation():
         ("Togo", "2021-22"),
     ],
 )
+@private_section2a_check
 def test_served_plot_labor_matches_census_status_quo(country, wave):
     """Verify every wired wave's served plot_labor frame matches the census status quo."""
     served = ll.Country(country)[wave].grab_data("plot_labor")
@@ -361,7 +369,11 @@ def test_served_plot_labor_matches_census_status_quo(country, wave):
         sub = served.xs(source, level="source")
         pd_s = pd.to_numeric(sub["PersonDays"], errors="coerce")
         deriv = sub["Derivation"].astype("string")
-        served_gz = int(deriv.eq("::plot_labor::gate-zero").fillna(False).sum())
+        if (country, wave) == ("Niger", "2014-15"):
+            # Count a gate-zero key even beside the #2249 mean.
+            served_gz = summary_for_frame(sub, country, "plot_labor")[GATE_ZERO]["rows"]
+        else:
+            served_gz = int(deriv.eq(GATE_ZERO).fillna(False).sum())
         assert served_gz == gz, key
         assert int(pd_s.notna().sum()) == rec + gz, key
         exp_mean = p1_mean if gz > 0 else p2_mean
