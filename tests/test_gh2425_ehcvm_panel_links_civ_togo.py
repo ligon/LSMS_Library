@@ -844,7 +844,7 @@ def held_sources():
     from lsms_library.paths import countries_root
 
     for source in _HELD_SOURCES:
-        get_dataframe(countries_root() / source, categories_only=True)
+        get_dataframe(str(countries_root() / source))      # as the shard plugin fetches a source
     return _HELD_SOURCES
 
 
