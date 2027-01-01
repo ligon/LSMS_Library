@@ -220,12 +220,13 @@ class TestDelivered:
         assert n == 44_112, f'12B rows moved: {n} (44,112 measured)'
 
     @pytest.mark.parametrize('wave', WAVES)
-    def test_inputs_join_to_the_served_rows(self, wave):
+    def test_inputs_join_to_the_served_rows(self, wave, delivered):
         """Each wave composes ``i`` differently; a generic id guess does not join."""
         fn = resolve_callable(INPUTS)
-        import lsms_library as ll
+        # The module's one read of the served table (``delivered``), not a
+        # fresh all-wave read per wave: the same call, 30 s each time.
+        fa = delivered
         try:
-            fa = ll.Country(COUNTRY).food_acquired()
             inp = fn(wave)
         except Exception as e:                 # pragma: no cover
             pytest.skip(f'not buildable here: {e}')
@@ -236,6 +237,10 @@ class TestDelivered:
             f'{wave}: {len(served - have)} served household(s) absent from '
             f'derivation_inputs -- the inputs frame does not join')
 
+    # nightly: a duplicate: test_ghanalss_12b.py::test_derived_tables_survive_the_string_column
+    # asserts the same of food_expenditures, and of food_quantities too, per pull request (a
+    # candidate for retirement; not retired).
+    @pytest.mark.nightly
     def test_derived_food_tables_do_not_carry_the_column(self):
         """`Derivation` is a food_acquired column; the derived tables summarise
         it in ``attrs`` instead (CLAUDE.md, "Carriers")."""
