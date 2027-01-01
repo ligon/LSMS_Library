@@ -37,6 +37,10 @@ To refresh a number, copy it from the public log of a passing shard ("shard file
 X skipped N of T tests"); a limit above the real count can hide a skip.  Keep one
 line per file, sorted: ``python scripts/pr_data_shards.py --format``.
 
+The receipt also counts the tests marked ``nightly`` that this route left out
+(``nightly_deselected``: the rule is ``runs_nightly`` in the root conftest.py).
+They are in none of the other counts; the number is there so that it is public.
+
 The receipt holds checked-in test file names and counts.  It never holds a
 test's parameters, output or outcome: parameter ids can carry survey values
 (ledger 1294).  ``scripts/private_ci_check.py`` validates it before any of it
@@ -205,10 +209,14 @@ class _Shard:
         items[:] = mine
         if others:
             config.hook.pytest_deselected(items=others)
+        # The tests marked `nightly` that the rule in the root conftest.py left out
+        # before this hook ran (it is a wrapper that acts first): of the whole
+        # collection, the same number in every shard.  0 where they run.
         self.collected.append({
             "files": sorted({_file(item.nodeid) for item in mine}), "tests": len(mine),
             "all_files": len(files), "all_tests": total, "all_names": names_digest(files),
-            "collection_skips": sorted(self.collection_skips)})
+            "collection_skips": sorted(self.collection_skips),
+            "nightly_deselected": len(config.__dict__.get("_nightly_deselected", ()))})
 
     # tryfirst: xdist sends ``workeroutput`` from its own sessionfinish wrapper.
     @pytest.hookimpl(tryfirst=True)

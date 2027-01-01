@@ -237,7 +237,7 @@ class TestDelivered:
             f'{wave}: {len(served - have)} served household(s) absent from '
             f'derivation_inputs -- the inputs frame does not join')
 
-    # nightly: a duplicate: test_ghanalss_12b.py::test_derived_tables_survive_the_string_column
+    # nightly: a duplicate: test_ghanalss_12b.py::TestDelivered::test_derived_tables_survive_the_string_column
     # asserts the same of food_expenditures, and of food_quantities too, per pull request (a
     # candidate for retirement; not retired).
     @pytest.mark.nightly

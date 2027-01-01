@@ -126,7 +126,11 @@ def test_other_events_run_what_they_ran():
     nightly = {'nightly-ref', 'nightly-shard', 'nightly'}
     assert _runs(ci, _github('schedule', master, '41 10 * * *')) == both | {'dvc-remote-reachability'} | nightly
     assert _runs(ci, _github('schedule', master, '17 6 * * 1')) == both | {'dvc-remote-reachability'}
-    assert _runs(ci, _github('workflow_dispatch', 'refs/heads/topic')) == both | {'data-tests'} | nightly
+    # A manual run is the nightly shards; the serial six-hour job only when asked for.
+    dispatch = _github('workflow_dispatch', 'refs/heads/topic')
+    assert _runs(ci, dispatch) == both | nightly
+    assert _runs(ci, {**dispatch, 'inputs.run_serial_data_tests': False}) == both | nightly
+    assert _runs(ci, {**dispatch, 'inputs.run_serial_data_tests': True}) == both | {'data-tests'} | nightly
     assert _runs(ci, _github('merge_group', 'refs/heads/gh-readonly-queue/x')) == both | {'data-tests'}
     assert _runs(docs, _github('merge_group', 'refs/heads/gh-readonly-queue/x')) == {'documentation'}
     for context in (_github('push', dev), _github('schedule', master), _github('merge_group')):

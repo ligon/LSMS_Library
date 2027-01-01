@@ -932,9 +932,11 @@ def test_one_job_runs_the_whole_suite_as_the_full_route_does():
         assert setting in JOB
     # The run's environment sets no LSMS_* variable but the one GitHub's job sets: the library
     # finds its data root and the credentials at their default places, as on a runner, so a test
-    # that starts a child without those variables behaves as it does there.
+    # that starts a child without those variables behaves as it does there.  And LSMS_RUN_NIGHTLY:
+    # this job runs the tests marked `nightly` unless told --no-nightly (tests/test_nightly_only_rule.py).
     import re
-    assert set(re.findall(r'\b(LSMS_[A-Z0-9_]+)=', JOB.split('E0=(env -i', 1)[1])) == {'LSMS_BUILD_WORKERS'}
+    assert set(re.findall(r'\b(LSMS_[A-Z0-9_]+)=', JOB.split('E0=(env -i', 1)[1])) == {
+        'LSMS_BUILD_WORKERS', 'LSMS_RUN_NIGHTLY'}
     assert '"$C/full-$TAG.result"' in JOB and '"$C/full-$TAG.receipt.json"' in JOB
     assert 'rc=$rc scope=$SCOPE tree=$TREE' in JOB
     # The tree and the parent are read from the checkout that ran, after the commit is verified.

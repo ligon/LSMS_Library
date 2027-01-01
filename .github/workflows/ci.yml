@@ -46,6 +46,14 @@ on:
         description: Run credentialed Windows conda script builds on this ref
         type: boolean
         default: false
+      # A manual run starts the nightly shards.  The serial six-hour job is a
+      # separate choice, so that the shards can be run by hand alone:
+      #   gh workflow run ci.yml --ref BRANCH                                  (the shards)
+      #   gh workflow run ci.yml --ref BRANCH -f run_serial_data_tests=true    (and the serial job)
+      run_serial_data_tests:
+        description: Also run the serial whole-suite data-tests job (six hours) on this ref
+        type: boolean
+        default: false
 
 # One live run per ref (push) or per PR (pull_request): a new push cancels the
 # run it supersedes instead of queueing beside it.  2026-09-07: fourteen
@@ -485,8 +493,9 @@ jobs:
     # workflow. merge_group remains compatible but is unavailable on this
     # User-owned repository. It no longer runs at night: serial, it was
     # cancelled at this limit on 34 of 35 nights. See `nightly-shard` below.
+    # A manual dispatch starts it only when asked (`run_serial_data_tests`).
     if: >-
-      github.event_name == 'workflow_dispatch'
+      (github.event_name == 'workflow_dispatch' && inputs.run_serial_data_tests)
       || github.event_name == 'merge_group'
       || (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/separate_data'))
     # v0.19.0 and v0.20.0 each spent ~7 min on setup and prebuilds before
@@ -765,6 +774,10 @@ jobs:
                       raise ValueError(f'Receipt {number} belongs to another shard or commit')
                   if not r['tests'] or r['executed'] != r['tests']:
                       raise ValueError(f'Shard {number} ran {r["executed"]} of its {r["tests"]} tests')
+                  # The one line the pull-request gate does not have: the night
+                  # exists to run the tests marked `nightly`.
+                  if type(r['nightly_deselected']) is not int or r['nightly_deselected'] != 0:
+                      raise ValueError(f'Shard {number} left out {r["nightly_deselected"]} tests marked nightly')
               files = sorted(name for r in records for name in r['files'])
               if len(files) != len(set(files)):
                   raise ValueError('A test file ran in more than one shard')

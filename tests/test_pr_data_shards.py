@@ -449,7 +449,7 @@ def test_the_reason_for_a_refusal_reaches_the_annotation(suite, tmp_path):
 def _child(**changes):
     return {'failed_builds': [], 'shard': 1, 'shards': 4, 'files': ['tests/test_part0.py'], 'tests': 2, 'executed': 2,
             'marked_skips': 0, 'skips': {'tests/test_part0.py': [1, 2]}, 'collection_skips': [SKIPPED],
-            'all_files': 7, 'all_tests': 15, 'all_names': '0' * 64, **changes}
+            'all_files': 7, 'all_tests': 15, 'all_names': '0' * 64, 'nightly_deselected': 0, **changes}
 
 
 @pytest.mark.parametrize('changes', [

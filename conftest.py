@@ -30,9 +30,8 @@ Nightly-only tests
 ------------------
 A test marked ``@pytest.mark.nightly`` (a function, a class, or one
 ``pytest.param(..., marks=pytest.mark.nightly)``) is DESELECTED by default, so
-on every pull-request route: the GitHub shards, the local certified job
-(``bin/local_suite_full.sbatch``, its run and its collection record) and the
-``unit`` job.  :func:`runs_nightly` is the one rule.  It runs them when
+on GitHub's pull-request routes: the four data shards and the ``unit`` job.
+:func:`runs_nightly` is the one rule.  It runs them when
 
 * ``--run-nightly`` is given, or
 * ``LSMS_RUN_NIGHTLY`` is ``1`` / ``true`` / ``yes``, or
@@ -42,6 +41,10 @@ on every pull-request route: the GitHub shards, the local certified job
   next release.  The nightly shards of ``ci.yml`` (``nightly-shard``: the
   pull-request shards with ``--run-nightly``) pass the flag as well, so that a
   manual run of them includes these tests.
+
+The local whole-suite job (``bin/local_suite_full.sbatch``, the run a
+certificate attests) sets ``LSMS_RUN_NIGHTLY=1`` for its run and for both of
+its collection records, so it runs them; ``--no-nightly`` there leaves them out.
 
 The mark is for an expensive test whose guard is not needed on every pull
 request: an audit snapshot off the build path, or a real-data confirmation of a
@@ -53,7 +56,12 @@ line and a ``nightly-only`` line), never as skipped or passed.  ``pytest
 
 The deselection happens before the shard plugin (``scripts/pr_data_shards.py``)
 counts the collection, so its receipt's ``tests``, ``all_tests`` and
-``executed`` are the pull-request set and still have to be equal.
+``executed`` are the set this route runs and still have to be equal.  The
+receipt counts the tests left out apart, as ``nightly_deselected``: the number
+is in each shard's public lines and in the certifier's output.  The mark is
+written ``pytest.mark.nightly`` and in no other way, and the number of marked
+tests per file is pinned (tests/test_nightly_only_rule.py), so a new mark is
+one more edited line that a reviewer sees.
 
 **Collection is a dry run** (GH #719).  Under ``--collect-only`` / ``--co`` no
 purge of any tier runs, because such an invocation executes no tests and must

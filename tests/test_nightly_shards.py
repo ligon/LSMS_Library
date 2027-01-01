@@ -140,13 +140,38 @@ def test_the_nightly_cron_and_a_manual_run_start_the_shards_and_nothing_else_doe
     assert start.split() == f"github.event_name == 'workflow_dispatch' || github.event.schedule == '{CRON}'".split()
     workflow = yaml.load(CI.read_text(encoding='utf-8'), Loader=yaml.BaseLoader)
     assert {'cron': CRON} in workflow['on']['schedule']
-    # The serial job no longer runs at night, and no other job opens the rule.
+    # The serial job no longer runs at night, and a manual run starts it only when asked:
+    # `gh workflow run ci.yml --ref BRANCH` rehearses the shards alone.
     assert 'schedule' not in jobs['data-tests']['if']
+    assert jobs['data-tests']['if'].split()[:4] == [
+        "(github.event_name", '==', "'workflow_dispatch'", '&&']
+    assert jobs['data-tests']['if'].split()[4] == 'inputs.run_serial_data_tests)'
+    assert 'workflow_dispatch' not in jobs['data-tests']['if'].split('inputs.run_serial_data_tests)', 1)[1]
+    assert workflow['on']['workflow_dispatch']['inputs']['run_serial_data_tests']['default'] == 'false'
+    assert workflow['on']['workflow_dispatch']['inputs']['run_serial_data_tests']['type'] == 'boolean'
+    assert 'inputs.' not in start and all('inputs.' not in jobs[name].get('if', '')
+                                          for name in ('nightly-shard', 'nightly'))
     for name, job in jobs.items():
         text = ' '.join(step.get('run', '') for step in job['steps'])
         assert (FLAG in text) == (name == 'nightly-shard'), name
         assert 'LSMS_RUN_NIGHTLY' not in str(job), name
     assert all(FLAG not in str(job) and 'LSMS_RUN_NIGHTLY' not in str(job) for job in _jobs(PR).values())
+
+
+@pytest.mark.parametrize('path', sorted((ROOT / '.github/workflows').glob('*.y*ml')), ids=lambda path: path.name)
+def test_no_workflow_file_opens_the_rule_from_its_environment(path):
+    """``env:`` at the top of a workflow reaches every job of it, the
+    pull-request shards and ``unit`` included, and a job-by-job reading of the
+    steps does not see it.  So the whole text of every workflow file, comments
+    included, is free of the variable, and sets no event name; the one way a
+    workflow runs the marked tests is the flag on the ``nightly-shard`` line."""
+    text = path.read_text(encoding='utf-8')
+    assert 'LSMS_RUN_NIGHTLY' not in text
+    assert 'RUN_NIGHTLY' not in text.upper().replace('--RUN-NIGHTLY', '')
+    assert not re.search(r'GITHUB_EVENT_NAME\s*[:=]', text)            # read, in one place; never set
+    code = '\n'.join(line for line in text.splitlines() if not line.lstrip().startswith('#'))
+    assert code.count('--run-nightly') == (1 if path.name == 'ci.yml' else 0)
+    assert 'PYTEST_ADDOPTS' not in text and 'addopts' not in text
 
 
 def test_each_shard_has_room_and_a_hang_does_not_run_to_githubs_limit():
@@ -200,7 +225,7 @@ def test_every_file_with_a_marked_test_belongs_to_one_nightly_shard():
         marked.append(path.name)
         if not _has_a_test_not_marked(ast.parse(text)):
             only.append(path.name)
-    assert len(marked) >= 29
+    assert len(marked) == 26            # tests/test_nightly_only_rule.py pins the tests in each
     files = sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / 'tests').rglob('test_*.py'))
     config = shards.load_config()
     night = shards.plan(files, 4, config)
@@ -354,12 +379,19 @@ def test_the_two_workflow_lines_really_run_and_the_verdict_adds_the_night_up(sui
     # receipts do not pass for the night's, shard by shard.
     with pytest.raises(ValueError, match='collected different suites'):
         _nightly_gate()('success', 'success', head, [night[0], *pull[1:]])
+    # Each receipt counts what its route left out, and the night's verdict reads it.
+    assert {r['nightly_deselected'] for r in records} == {0}
+    assert {r['nightly_deselected'] for r in map(json.loads, pull)} == {len(MARKED)}
+    with pytest.raises(ValueError, match=f'Shard 1 left out {len(MARKED)} tests marked nightly'):
+        _nightly_gate()('success', 'success', head, pull)
 
 
 # ------------------------------------------------------------------ the verdict
 
 def _night(result='success', records=None, named='success', commit=MERGE):
-    receipts = [json.dumps(r) if isinstance(r, dict) else r for r in (_records() if records is None else records)]
+    # A nightly shard's receipt says that it left no marked test out; the shared cases do not carry the key.
+    receipts = [json.dumps({'nightly_deselected': 0, **r}) if isinstance(r, dict) else r
+                for r in (_records() if records is None else records)]
     return _nightly_gate()(named, result, commit, receipts)
 
 
@@ -416,6 +448,23 @@ def test_the_nightly_verdict_accepts_a_whole_night():
                         '1 files skipped at collection, not run: tests/test_plot.py')
 
 
+@pytest.mark.parametrize('left', [1, 102, None, '0', True, 'absent'])
+def test_the_nightly_verdict_refuses_a_shard_that_left_marked_tests_out(left):
+    """What the night has and the pull-request gate has not: a receipt that
+    counts deselected nightly tests, or does not say, is not a night."""
+    records = [{'nightly_deselected': 0, **r} for r in _records()]
+    if left == 'absent':
+        del records[2]['nightly_deselected']
+    else:
+        records[2]['nightly_deselected'] = left
+    answer = _answer(_nightly_gate(), named='success', result='success', commit=MERGE,
+                     receipts=[json.dumps(r) for r in records])
+    assert isinstance(answer, tuple), answer
+    if left != 'absent':
+        assert answer == ('ValueError', f'Shard 3 left out {left} tests marked nightly')
+    assert _answer(_pull, records=records) == _answer(_pull)          # the pull-request gate does not read it
+
+
 @pytest.mark.parametrize('how', [
     {'named': 'failure'}, {'named': 'skipped'}, {'named': None}, {'commit': ''}, {'commit': None},
     {'commit': 'development'}, {'commit': MERGE[:39]}, {'commit': MERGE.upper()}])
@@ -434,7 +483,7 @@ def test_the_verdict_step_fails_the_job_in_one_public_line(tmp_path):
                               capture_output=True, text=True, timeout=60)
 
     whole = {'REF_RESULT': 'success', 'SHARDS_RESULT': 'success', 'COMMIT': MERGE,
-             **{f'RECEIPT_{k}': json.dumps(r) for k, r in enumerate(_records(), 1)}}
+             **{f'RECEIPT_{k}': json.dumps({'nightly_deselected': 0, **r}) for k, r in enumerate(_records(), 1)}}
     done = step(**whole)
     assert done.returncode == 0 and done.stdout.startswith(
         f'Nightly data tests complete, commit {MERGE}, tests marked nightly included: 100 tests in 5 files')

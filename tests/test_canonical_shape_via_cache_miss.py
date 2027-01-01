@@ -115,14 +115,6 @@ pytestmark = [
 # It used to be the list of caches to CLEAR; with the private data root
 # (see the module docstring) every table is cold, so it is informational.
 # --------------------------------------------------------------------------
-# nightly: the three food targets cold-build the largest tables of the corpus
-# in a private root only to run ``validate_feature`` on them (about 480 s of
-# the file's 600).  Per pull request the three roster targets below keep
-# ``validate_feature`` on a guaranteed cold build, and every whole-suite run
-# (GitHub's and the local certified job's) starts from an empty data root, so
-# these three tables are cold-built and read by their own test files there.
-NIGHTLY = pytest.mark.nightly
-
 TARGETS_OK = [
     # PR #230: idxvars repair
     pytest.param(
@@ -140,11 +132,11 @@ TARGETS_OK = [
     # PR #242: Ethiopia + Nigeria food_expenditures s-axis restore
     pytest.param(
         "Ethiopia", "food_expenditures", ["food_acquired"],
-        id="PR242_Ethiopia_food_expenditures", marks=NIGHTLY,
+        id="PR242_Ethiopia_food_expenditures",
     ),
     pytest.param(
         "Nigeria", "food_expenditures", ["food_acquired"],
-        id="PR242_Nigeria_food_expenditures", marks=NIGHTLY,
+        id="PR242_Nigeria_food_expenditures",
     ),
     # GH #109 (resolved): GhanaLSS food_acquired is now canonicalized at the
     # wave level ([t, i, j, u, s, visit]) and concatenated at the country
@@ -153,7 +145,7 @@ TARGETS_OK = [
     # the #109 work landed (the strict xfail xpassed as designed).
     pytest.param(
         "GhanaLSS", "food_acquired", [],
-        id="GH109_GhanaLSS_food_acquired", marks=NIGHTLY,
+        id="GH109_GhanaLSS_food_acquired",
     ),
 ]
 
