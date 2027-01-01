@@ -3061,7 +3061,10 @@ Columns:
         Malawi sale responses on the lines contributing to this row (GH #2775).
         `yes` and `no` are unanimous recorded answers. `unknown` marks missing
         or unrecognized answers and `mixed` marks several response types.
-        NA means no matched sale report or a provider without this field.
+        A plain `no` (no amount recorded) is shown on every harvest row of
+        the household, crop and season, with no unit match. Other answers
+        need a match. NA means none was matched, or a provider without
+        this field.
     Sale_coverage:
       type: str
       optional: true

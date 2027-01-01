@@ -3,8 +3,8 @@
 Use the IHS6 interview for shared refreshment households and keep the
 distinct retained IHPS interviews. Dry season is not served. Only Q sales
 enter the same-unit wildcard ladder; positive I sales remain Farm-level.
-An explicit No in I or Q is matched to a harvest row as in the four earlier
-waves and served as 0/0 there (GH #2775).
+An explicit No in I or Q is served as 0/0 on every harvest row of the
+household and crop, as in the four earlier waves (GH #2775).
 Module G's ag_g13_1 is served as Value_harvested, as entered (GH #2011).
 See ledger 1724-malawi-2024-perennial-reconstruction, secs. 2-5.
 """
@@ -102,7 +102,7 @@ def build_crop_production():
         _sales(_crop_2024_select(xs_i, 'case_id', xs_ids, prefix=CS_24)),
         _sales(_crop_2024_select(pn_i, 'y5_hhid', pn_ids, omit=refresh)),
     )
-    # Only the No answers are matched to a harvest row. They hold no positive amount,
+    # Only the No answers reach the harvest rows. They hold no positive amount,
     # so no sale is allocated to a plot (#1724, GH #2775).
     plot_rows = assemble_crop_production(WAVE, harvest, list(no_sales),
                                          attach_other_unit_sales=False).reset_index()

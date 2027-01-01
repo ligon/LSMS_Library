@@ -1,8 +1,8 @@
-"""Malawi 2024-25 explicit No sale answers follow the earlier waves (GH #2775).
+"""Malawi 2024-25 explicit No sale answers follow the other waves (GH #2775).
 
-The rule of the four earlier waves: a No becomes a 0/0 pair on the one harvest
-row it matches, and a No records no unit, so that row has no unit either.
-Everything else stays missing, an unanswered question above all.
+A No becomes a 0/0 pair on every harvest row of the household and crop, the
+rule of all five waves (`test_gh2775_malawi_no_sale_all_rows.py`). Everything
+else stays missing, an unanswered question above all.
 """
 import pandas as pd
 import pytest
@@ -56,17 +56,16 @@ def _row(rows, code, module='G'):
     return rows[rows.production_obs.eq(f'reported:{module}:{code}')]
 
 
-def test_a_rainy_no_is_zero_only_where_the_earlier_waves_match_it(answers):
+def test_a_rainy_no_is_zero_on_every_harvest_row(answers):
     _, build = answers
     rows = build().reset_index()
-    for code in (1, 48):
-        row, = _row(rows, code).to_dict('records')
-        assert (row['Quantity_sold'], row['Value_sold']) == (0, 0)
-        assert (row['Sale_gate'], row['Sale_coverage']) == ('no', 'blank')
-        assert all(pd.isna(row[c]) for c in ('Unit_sold', 'Condition_sold', 'Derivation'))
-    # A harvest in a stated unit, and a crop on two plots, have no match.
-    for code in (5, 11):
-        assert _row(rows, code)[SALE].isna().all(axis=None), code
+    # Code 5 is harvested in a stated unit and code 11 on two plots.
+    for code, n in ((1, 1), (48, 1), (5, 1), (11, 2)):
+        assert len(_row(rows, code)) == n
+        for row in _row(rows, code).to_dict('records'):
+            assert (row['Quantity_sold'], row['Value_sold']) == (0, 0)
+            assert (row['Sale_gate'], row['Sale_coverage']) == ('no', 'blank')
+            assert all(pd.isna(row[c]) for c in ('Unit_sold', 'Condition_sold', 'Derivation'))
     # A No never takes a Farm-level row.
     assert rows.loc[rows.plot_id.eq('Farm-level') & rows.i.eq('cs-24-xs')].empty
 
@@ -77,7 +76,7 @@ def test_an_unanswered_question_stays_missing(answers):
     for code in (17, 27):   # blank gate, then Yes with neither amount
         assert len(_row(rows, code)) == 1
         assert _row(rows, code)[SALE].isna().all(axis=None), code
-    assert rows['Sale_gate'].value_counts().to_dict() == {'no': 2, 'yes': 2}
+    assert rows['Sale_gate'].value_counts().to_dict() == {'no': 5, 'yes': 2}
 
 
 def test_a_positive_rainy_sale_is_still_not_put_on_a_plot(answers):
@@ -106,7 +105,7 @@ def test_the_same_lines_through_the_earlier_waves_route(answers):
     key, cols = ['i', 'plot_id', 'production_obs'], SALE
     new = build().reset_index()
     old, new = (d[d.Sale_gate.eq('no')].set_index(key)[cols].sort_index() for d in (old, new))
-    assert len(new) == 2
+    assert len(new) == 5
     pd.testing.assert_frame_equal(old, new)
 
 
@@ -150,10 +149,10 @@ def test_a_perennial_no_and_a_no_for_no_crop(modern_crop, perennial_inputs):
     rows = build().reset_index()
     tree = rows[rows.perennial].set_index('production_obs')
     # Q writes cassava as 1 and P as 100; they are one crop (GH #869).
-    for obs in ('reported:P:2', 'reported:P:100'):
+    for obs in ('reported:P:2', 'reported:P:3', 'reported:P:100'):
         assert tree.loc[obs, ['Quantity_sold', 'Value_sold']].tolist() == [0, 0]
         assert tree.loc[obs, ['Sale_gate', 'Sale_coverage']].tolist() == ['no', 'blank']
-    assert tree.loc[['reported:P:3', 'reported:P:4'], SALE].isna().all(axis=None)
+    assert tree.loc[['reported:P:4'], SALE].isna().all(axis=None)
     assert tree.loc['reported:P:6', 'Value_sold'] == 30
     assert len(tree) == 5       # the two Nos with no crop code make no row
     # The wildcard's inputs are sales. A No is not one of them.
@@ -189,7 +188,7 @@ def test_a_no_never_enters_a_price_but_is_a_zero_receipt(answers):
 # --- the released files, counted without the library's crop code -------------
 
 #: Harvest rows served 0/0 from an explicit No: module G, module P.
-SERVED = {'G': 2480, 'P': 821}
+SERVED = {'G': 24986, 'P': 6687}
 
 
 def _raw(module, half):
@@ -215,30 +214,24 @@ def test_every_released_no_and_every_blank(harvest, sale):
         code = 'ag_p0c' if 'ag_p0c' in h else 'crop_code'
         h = h[h[code].notna()].assign(native=lambda d: d[code].map(format_id))
         h['crop_code'] = h[code].replace({100: 1, 21: 18} if harvest == 'p' else {})
-        h['blank_plot'] = h.gardenid.map(format_id).isna() | h.plotid.map(format_id).isna()
-        h['plot'] = h.gardenid.map(format_id) + '_' + h.plotid.map(format_id)
-        h['no_unit'] = h[f'ag_{harvest}{"13" if harvest == "g" else "09"}b'].isna()
         rows.append(h.merge(s[['i', 'crop_code', f'ag_{sale}01', f'ag_{sale}02a', f'ag_{sale}03']],
                             on=['i', 'crop_code'], how='left')
-                    [['i', 'crop_code', 'native', 'plot', 'blank_plot', 'no_unit',
-                      f'ag_{sale}01', f'ag_{sale}02a', f'ag_{sale}03']]
-                    .set_axis(['i', 'code', 'native', 'plot', 'blank_plot', 'no_unit',
-                               'gate', 'q', 'v'], axis=1))
+                    [['i', 'native', f'ag_{sale}01', f'ag_{sale}02a', f'ag_{sale}03']]
+                    .set_axis(['i', 'native', 'gate', 'q', 'v'], axis=1))
     raw = pd.concat(rows, ignore_index=True)
     assert not (raw.gate.eq(2) & (raw.q.notna() | raw.v.notna())).any()
-    raw['one'] = raw.groupby(['i', 'code'])['plot'].transform('nunique').eq(1) & ~raw.blank_plot
-    no = raw[raw.gate.eq(2) & raw.one & raw.no_unit].drop_duplicates(['i', 'native'])
+    no = raw[raw.gate.eq(2)]
 
     out = Country('Malawi').crop_production(waves=[WAVE]).reset_index()
     out = out[out.production_obs.str.startswith(f'reported:{harvest.upper()}:')]
     zero = out[out.Sale_gate.eq('no')]
-    assert len(zero) == len(no) == SERVED[harvest.upper()]
+    assert len(zero) == SERVED[harvest.upper()]
     ids = Country('Malawi').updated_ids.get(WAVE, {})
     expected = set(zip(no.i.map(lambda x: ids.get(x, x)), 'reported:' + harvest.upper() + ':' + no.native))
     assert set(zip(zero.i, zero.production_obs)) == expected
-    assert zero.Quantity_sold.eq(0).all() and zero.Value_sold.eq(0).all()
+    assert zero[['Quantity_sold', 'Value_sold']].fillna(-1).eq(0).all(axis=None)
     assert zero.Sale_coverage.eq('blank').all()
-    assert zero[['Unit_sold', 'Condition_sold', 'Derivation', 'Quantity_sold_kg']].isna().all(axis=None)
+    assert zero[['Unit_sold', 'Condition_sold', 'Quantity_sold_kg']].isna().all(axis=None)
     # No row whose crop was asked and not answered holds anything.
     blank = raw[raw.gate.isna() | (raw.gate.eq(1) & raw.q.isna() & raw.v.isna())]
     held = set(zip(out.i[out.Sale_gate.notna()], out.production_obs[out.Sale_gate.notna()]))
