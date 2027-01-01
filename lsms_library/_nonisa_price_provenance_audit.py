@@ -281,7 +281,10 @@ def summarize_price_agreement_by_wave_source(
             a6 = a4 = a2 = nv_a4 = q50 = q95 = q99 = rmax = float("nan")
             n_diff4 = 0
             n_nonval = 0
-        d_series = pd.Series(g["d"]).dropna()
+        # One count per key: two keys on a row are joined with '+' (GH #2793).
+        d_series = (pd.Series(g["d"]).dropna().astype(str)
+                    .str.split("+", regex=False).explode().str.strip())
+        d_series = d_series[d_series != ""]
         n_comp_derived = int(comp["d"].notna().sum())
         rows.append({
             "country": country,

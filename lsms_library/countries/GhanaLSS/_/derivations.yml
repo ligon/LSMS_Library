@@ -350,3 +350,66 @@ GhanaLSS::labor::5eg-hours-per-week-from-days-and-hours:
     construction has to match is established independently of it.
   contents: GhanaLSS/_/CONTENTS.org, "Section 5 carries the ANNUAL labour measure"
   since: '2026-09-16'
+
+# GH #2793 (ruling @ligon, 2026-12-31): a Gallon is a stated volume, not one
+# inferred from prices.  A liquid's Gallon rows are served under the label
+# `Gallon (4.54609 litres)`.  The size in that label is the library's, not
+# the survey's, so it is registered here and the rows carry the key as well
+# as the label.  The guide says a derivation visible in an index value is
+# exempt from the column; the registry summary counts rows off the column
+# only, and an unstamped entry would have been listed at 0 rows, so these
+# rows are stamped (scrum master, 2026-12-31; open for the maintainer).
+
+GhanaLSS::food_acquired::gallon-stated-litres:
+  waves: ['1991-92', '1998-99', '2005-06', '2012-13']
+  columns: [u]
+  rows: {u: 'Gallon (4.54609 litres)'}
+  rule: >-
+    On a row whose recorded unit is Gallon and whose item is a liquid
+    (ghanalss.LIQUID_ITEMS: oils, milk, drinks), the index value u is served
+    as 'Gallon (4.54609 litres)', the imperial gallon.  Quantity, Price and
+    Expenditure are the survey's and do not change; only the label does, and
+    the kilogram ladder then reads 4.54609 litres per gallon from it in place
+    of a weight inferred from prices.  A Gallon of a solid (shea butter, egg,
+    coconut, palm nut, oil seeds) keeps the bare label, carries no key and is
+    declared in no_kg_factor.yml.  2016-17 records no Gallon.
+  function: lsms_library.countries.GhanaLSS._.ghanalss:gallon_of_liquid_states_litres
+  inputs: lsms_library.countries.GhanaLSS._.ghanalss:inputs_gallon_of_liquid
+  raw_variables:
+    - S8H.s8hq13            # 1991-92 unit of home-produced food consumed
+    - SEC8H.s8hq9           # 1998-99
+    - sec8h.s8hq13          # 2005-06
+    - sec8h.s8hq9           # 2012-13
+  assumptions:
+    - text: >-
+        the GLSS6 (2012-13) community price questionnaire names a gallon of
+        fuel as 4.5 litres
+      basis: derived-from-data
+      evidence: >-
+        The released price file carries the item text 'ONE GALLON 4.5 LITRE'
+        (cluster 60964, 5 prices) and 98 prices under '4.5 litres'.  Read in
+        the distributed file, not in a questionnaire PDF, which is why the
+        basis is derived-from-data.  49 fuel prices per gallon over the same
+        market's price per litre: quartiles 4.67 / 4.83 / 4.85-4.88, range
+        4.49-4.88; all 49 are within 10% of 4.546, 47 within 10% of 5.0,
+        none near 3.785 or 4.0.  CONTENTS.org, GH #2793 section.
+    - text: >-
+        4.5 litres is read as the imperial gallon, 4.54609 litres
+      basis: modelling-choice
+      evidence: >-
+        No GhanaLSS document states 4.54609.  The US gallon (3.785 litres)
+        is 17% smaller; the fuel prices rule it out for fuel in 2012-13 and
+        say nothing beyond that.
+    - text: >-
+        the same size applies to a household's gallon container of oil, milk
+        or drink in every wave from 1991-92 to 2012-13
+      basis: modelling-choice
+      evidence: >-
+        Ruling @ligon 2026-12-31 (GH #2793): stated, not inferred.  No
+        document gives the size of the household container, and the food
+        data do not support one size: palm oil's price per gallon over its
+        price per litre is 3.67 in 1998-99, 10.0 in 2005-06 and 7.5 in
+        2012-13.  The size is provisional.
+  validated_against: tests/test_gh2793_ghanalss_gallon_volume.py
+  contents: 'GhanaLSS/_/CONTENTS.org, "2026-12-31 -- A Gallon is a stated volume (GH #2793)"'
+  since: '2026-12-31'

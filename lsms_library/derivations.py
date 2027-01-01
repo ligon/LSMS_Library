@@ -284,6 +284,93 @@ def union_keys_by_group(values: "pd.Series", levels, out_index) -> "pd.Series":
     return result.where(result.notna(), pd.NA)
 
 
+def union_keys_by_group_read(values: "pd.Series", levels, out_index) -> "pd.Series":
+    """:func:`union_keys_by_group` for the READ path, fast on joined values.
+
+    Same result, value for value.  :func:`union_keys_by_group` falls back to a
+    Python call per group as soon as ONE value in the frame is a joined
+    ``'a+b'`` (GH #2793: 890 such rows in GhanaLSS ``food_acquired`` made the
+    ``Feature`` collapse take 88 s where 0.7 s did before).  This one sends
+    that case to :func:`_union_keys_by_group_split`.
+
+    A separate function, and called from ``feature.py`` only, because
+    :func:`union_keys_by_group` is in the closure of the build-time collapse
+    (``country._normalize_dataframe_index``): editing it moves every build
+    fingerprint and every cache hash in the corpus (measured 2027-01-01:
+    59 of 59 and 640 of 640).  This function is in none.
+    """
+    if values.empty:
+        return union_keys_by_group(values, levels, out_index)
+    levels = list(levels)
+    nn = values[values.notna()]
+    surplus = [lvl for lvl in (nn.index.names or []) if lvl not in levels]
+    if surplus and len(nn.index.names) > len(surplus):
+        nn = nn.droplevel(surplus)
+    if nn.empty:
+        return union_keys_by_group(values, levels, out_index)
+    as_str = nn.astype(str)
+    if not bool(as_str.str.contains(MULTI_SEP, regex=False).any()):
+        # No joined value: the build-path function decides, as before.
+        return union_keys_by_group(values, levels, out_index)
+    result = _union_keys_by_group_split(nn, as_str, levels)
+    result = result.reindex(out_index).astype(object)
+    return result.where(result.notna(), pd.NA)
+
+
+def _union_keys_by_group_split(nn: "pd.Series", as_str: "pd.Series", levels) -> "pd.Series":
+    """``nn.groupby(level=levels, observed=True).agg(union_keys)``, vectorised.
+
+    For a frame where some value is already a joined ``'a+b'``.  Here the
+    values are split
+    and exploded to one row per (group, key), de-duplicated, and only the
+    groups left with two or more distinct keys are joined in Python.  Same
+    values as :func:`union_keys`: parts stripped, empty parts dropped, sorted,
+    an all-empty group ``pd.NA``; a group with a missing index key is left
+    out, as ``groupby`` leaves it out.
+    """
+    import numpy as np
+
+    index = nn.index
+    if isinstance(index, pd.MultiIndex):
+        if list(index.names) != list(levels):
+            index = index.reorder_levels(levels)
+        keep = np.ones(len(index), dtype=bool)
+        for codes in index.codes:
+            keep &= np.asarray(codes) >= 0
+    else:
+        keep = ~np.asarray(index.isna())
+    if not keep.all():
+        index, as_str = index[keep], as_str[keep]
+    group, uniques = pd.factorize(index)
+    if isinstance(index, pd.MultiIndex):
+        uniques.names = list(levels)
+    else:
+        uniques = pd.Index(uniques, name=levels[0])
+
+    split = pd.Series(as_str.to_numpy(), dtype=object).str.split(MULTI_SEP, regex=False)
+    counts = split.str.len().to_numpy()
+    parts = split.explode().str.strip()
+    long = pd.DataFrame({"g": np.repeat(group, counts), "k": parts.to_numpy()})
+    long = long[long["k"] != ""].drop_duplicates()
+    per_group = np.bincount(long["g"].to_numpy(), minlength=len(uniques))
+
+    out = np.empty(len(uniques), dtype=object)
+    out[:] = pd.NA
+    g = long["g"].to_numpy()
+    k = long["k"].to_numpy()
+    single = per_group[g] == 1
+    out[g[single]] = k[single]
+    if not single.all():
+        several = long[~single].sort_values(["g", "k"], kind="stable")
+        gs = several["g"].to_numpy()
+        ks = several["k"].to_numpy()
+        starts = np.flatnonzero(np.r_[True, gs[1:] != gs[:-1]])
+        ends = np.r_[starts[1:], len(gs)]
+        for a, b in zip(starts, ends):
+            out[gs[a]] = MULTI_SEP.join(sorted(ks[a:b]))
+    return pd.Series(out, index=uniques, dtype=object)
+
+
 # ---------------------------------------------------------------------------
 # the record
 # ---------------------------------------------------------------------------

@@ -2201,6 +2201,8 @@ unchanged, off-axis labels 9/9/30/41 -> 0.  *The one label that remains
 outside the Preferred-Label set is =Kg=, in every wave including 2016-17*:
 the parquet holds =Kilogram= and the global =categorical_mapping/u.org=
 relabels it at API time (its only scope).
+(Since GH #2793 there is a second: =Gallon (4.54609 litres)=, written by
+the wave scripts on a liquid's gallon rows; see the last section.)
 
 /Historical, and describing a deleted script -- kept for the record:/
 
@@ -4141,10 +4143,11 @@ goes from 0.976 to 0.676 kg. In =food_quantities()= that changes 15 rows
 of 1991-92, 73 of 1998-99, 9 of 2005-06 and 7 existing rows of 2012-13
 (-35.7, -208.2, -42.7 and -16.5 kg). 2016-17 does not move.
 
-Open: a gallon of liquid weighs about 3.8 to 4.5 kg, so both factors are
-far too low. =Liter= is served by the metric rung and =Gallon= is not.
-Giving it a stated volume needs a decision (US or imperial gallon, and
-whether a "gallon" container is one).
+/Resolved 2026-12-31 (ruling on GH #2793)./ Both factors were far too low.
+A =Gallon= of a liquid now states its volume in the served label (the
+imperial gallon) and is read as =Liter= is. See "A Gallon is a stated volume"
+at the end of this file; the kilograms in this section's table were measured
+before it.
 
 The #1145 table above was measured with the text lookup. With =Code_8h=
 the 60 blank-screener rows have 55 mapped items (was 53), and 212 explicit
@@ -6960,3 +6963,234 @@ imputed in local currency on the affected acquisition lines.
 
 =community_prices= keeps =Other Unit= pending review of the free
 text in =Description=.
+
+* 2026-12-31 -- A Gallon is a stated volume (GH #2793)
+
+Ruling (@ligon, 2026-12-31): a GhanaLSS =Gallon= is a known volume, not a
+weight inferred from prices.
+
+*Why.*  No =Gallon= is purchased in any wave, so its weight came from
+own-production rows alone: 0.676 kg for nine items (pooled,
+=unit_nonpurchase=) and 4.58 kg for palm oil (its own cell,
+=item_unit_nonpurchase=).  The pooled figure is set by home-produced alcohol,
+which households value by the gallon at less than a litre of the same item.
+
+*How.*  Section 8H rows of a liquid on the unit =Gallon= are served with
+=u = 'Gallon (4.54609 litres)'= (=ghanalss.gallon_of_liquid_states_litres=,
+called last in each wave's =food_acquired.py= from 1991-92 on).  The library
+reads a size in a label, so the row is treated exactly as a =Liter= row is:
+one kilogram per litre in the default kilogram mode, no stated weight under
+=volume_as_mass=False=, litres in =units='iu'= with or without inferred
+factors.  No weight is declared (there is no =u_kg= row), no shared code
+changes, and nothing outside =food_acquired= reads the label.
+
+The size in the label is the library's statement, not the questionnaire's.
+Every GSS form prints the bare word.
+
+*Liquid.*  A drink, or an oil that pours (=ghanalss.LIQUID_ITEMS=).  Of the
+ten items measured by the gallon, five are liquid: Other Alcoholic Beverages
+(753 rows), Oil (palm) (203), Milk (fresh) (61), Other Beverages (27), Other
+Oils (6): 1,050 rows.  Five are not: Shea Butter (29), Egg (10), Coconut
+(fresh) (10), Palm Nut (6), Other Oil Seeds (2): 57 rows.  Those keep
+=u = 'Gallon'=, get no stated size and no kilograms ("The rows left on
+=Gallon=", below; not all five are solids).
+
+*Which gallon.*  No GSS questionnaire, manual or code list gives the size
+(GLSS3 Part B =GALLON *15=, GLSS4 Part B pp. 8.15 and 8.17, GLSS5 Part B
+code 13, GLSS6 Part B p. 8.10 code 19).  What the survey's files say:
+
+- GLSS6 price survey, =2012-13/Data/PRICES/price_sec2.dta=, free text
+  =s2desc= on "Petrol (one litre)" and "Diesel (one litre)".  In cluster
+  60964 the collector wrote =ONE GALLON 4.5 LITRE= (two diesel prices) and
+  =ONE GALLON 4.5LITRE= (three petrol prices), at 8.00 cedis.  A further 98
+  prices in 31 clusters are quoted for "4.5 litres".
+- In the same file 49 fuel prices in 10 clusters are quoted by the gallon.
+  Against the month's median litre price their ratio runs 4.49 to 4.88
+  (median 4.83, quartiles 4.67 and 4.85 to 4.88 depending on which free-text
+  rows count as a litre price).  That excludes the US gallon (none within
+  10% of 3.785) and a 4-litre can (none), but it does not separate 4.546
+  from a 5-litre container: all 49 are within 10% of 4.546 and 47 are within
+  10% of 5.0, and the median is nearer 5.  The size rests on the collectors'
+  words, "4.5 litre", not on the ratios.
+- =2016-17/Documentation/GLSS7 Final Manual.docx=, Section 10 Part D: "Some
+  may use imperial system of measure (e.g. yards, gallons etc.) while others
+  may use metric system of measure (e.g. kilograms, litres, metres etc.)."
+
+So a fuel gallon in 2012-13 is 4.5 litres, and GSS calls the gallon an
+imperial measure.  4.54609 is the imperial gallon; the label says 4.5 (1%
+less).  /Not shown/: that the container a farm household calls a gallon is
+that size, in any wave.  The households' own Section 8H prices do not look
+like one container.  Median farmgate price per gallon over per litre, same
+item and wave (rows by the gallon, rows by the litre):
+
+| item                      | wave    | ratio | gallon rows | litre rows |
+|---------------------------+---------+-------+-------------+------------|
+| Oil (palm)                | 1998-99 |   3.7 |         116 |         43 |
+| Oil (palm)                | 2005-06 |  10.0 |          23 |          9 |
+| Oil (palm)                | 2012-13 |   7.5 |          64 |        714 |
+| Milk (fresh)              | 2005-06 |   4.7 |          37 |          1 |
+| Other Alcoholic Beverages | 1991-92 |  0.67 |         150 |         20 |
+| Other Alcoholic Beverages | 1998-99 |  0.40 |         238 |          1 |
+| Other Alcoholic Beverages | 2005-06 |   5.0 |          21 |         14 |
+| Other Alcoholic Beverages | 2012-13 |  0.58 |         344 |        100 |
+| Other Beverages           | 1991-92 |   3.0 |          10 |         30 |
+| Other Beverages           | 2012-13 |   1.5 |          17 |        249 |
+| Other Oils                | 2012-13 |    18 |           6 |          6 |
+
+Palm oil in 2005-06 and 2012-13 points to a container larger than 4.5
+litres (or to litres and gallons of different oil); alcohol to one smaller
+than a litre, which is the artefact the ruling removes.  These are prices,
+not measures.  4.54609 is kept as PROVISIONAL.  Every figure below scales
+with it: a US gallon is 16.7% less, a 4.5-litre can 1.0% less, a 5-litre can
+10.0% more, on 9,182 kg.
+
+*What moves.*  Measured cold, =3f7dcd355= against the relabel (the no-kg
+declaration, below, then takes 3.30 kg off the totals in this table).  In
+=food_acquired= 1,050 rows change =u= and nothing else; no value moves.  All
+1,050 go to the =metric= rung (847 from =unit_nonpurchase=, 203 from
+=item_unit_nonpurchase=).
+
+| wave    | liquid rows | gallons  | their kg before | after    | =food_quantities()= kg before | after         |
+|---------+-------------+----------+-----------------+----------+-------------------------------+---------------|
+| 1991-92 |         160 |    71.00 |           48.01 |   322.77 |                    252,680.29 |    252,924.52 |
+| 1998-99 |         354 |   689.92 |          586.06 | 3,136.44 |                    345,224.00 |    347,752.42 |
+| 2005-06 |          81 |   153.60 |          148.38 |   698.28 |                    730,032.40 |    730,582.30 |
+| 2012-13 |         455 | 1,105.30 |        1,035.95 | 5,024.79 |                    946,082.38 |    950,071.23 |
+| 2016-17 |           0 |          |                 |          |                  7,927,439.95 |  7,927,439.95 |
+| all     |       1,050 | 2,019.82 |        1,818.39 | 9,182.28 |                 10,201,459.02 | 10,208,770.42 |
+
+- =food_prices()=: 224 rows change (214 of them also change label), none
+  gained or lost; =units='kgprice'= 242.  2012-13 alcohol by the gallon goes
+  from 2.22 to 0.33 cedis per kg.
+- =units='unitvalue'=, =units='unitprice'= and =food_quantities(units='units')=
+  change the label on 214, 230 and 227 rows and no value.
+- =nutrition=: 237 households; energy +0.023% (15,456,955,072 to
+  15,460,446,575 kcal).
+- =units='iu'=: 227 rows move from kg to litres; litres 41,802.59 to
+  50,984.88 (+9,182.28).  With =allow_inferred=False= those 227 rows are new,
+  as litres; no kilogram row changes.  Alcohol is 9,996 L (was 2,267 L beside
+  2,459 inferred kg).
+- =volume_as_mass=False=: a liquid gallon has no stated weight, as a litre
+  has none; both fall to the inferred rungs (total +45 kg against base).
+- Both expenditure tables, =crop_production=, =plot_inputs=,
+  =community_prices=, =sold_kg_factors=, =nitrogen_kg= (default and with a
+  0.20 share) and =seed_kg= are identical.  The crop and input tables still
+  carry a bare =Gallon= (7 sales, 140 input lines, 1987-89) with no weight.
+
+*The rows left on =Gallon=.*  Ruling (@ligon, 2026-12-31, on GH #2793): all
+57 stay in gallons with no weight.  They are declared in
+=_/no_kg_factor.yml=, one entry per item, and served in their native unit
+(=KgFactorSource == 'none'=).
+
+What is there.  57 served rows, 82.5 gallons, but only 42 rows hold a
+quantity: 15 are the padded price-only rows of 1991-92 (8 on the egg line, 7
+on the coconut line; see "Produced rows are padded").  They come from 12
+household lines in 6 clusters, all Section 8H own production:
+
+| wave    | household | cluster, region    | item            | gallons | price | rows (with quantity) |
+|---------+-----------+--------------------+-----------------+---------+-------+----------------------|
+| 1991-92 | 309506    | 3095, Central      | Coconut (fresh) |       6 |    20 | 10 (3)               |
+| 1991-92 | 367907    | 3679, Northern     | Egg             |      42 |    25 | 10 (2)               |
+| 1998-99 | 465220    | 4652, Brong Ahafo  | Palm Nut        |       8 | 1,000 | 6 (6)                |
+| 1998-99 | 440811    | 4408, Eastern      | Other Oil Seeds |       1 | 7,500 | 2 (2)                |
+| 1998-99 | 485911    | 4859, Northern     | Shea Butter     |       1 |    50 | 1 (1)                |
+| 1998-99 | 7 households | 4872, Upper West | Shea Butter    |    24.5 | 1,000 | 28 (28)              |
+
+"Solids" is loose.  A Metrology study the maintainer had run (2026-12-31)
+read the five items' gallons as at least four different things:
+
+- /Egg and coconut price as a count, not a volume./  25 cedis is the price
+  of one egg (32 other egg lines at exactly 25; Northern mean 24.2 per
+  =All=) and the two quantities are 30 and 12.  20 cedis is the modal price
+  of one coconut (108 of 200 priced count lines), and both neighbours in the
+  cluster use =All= at 20.  Likeliest a count keyed as code 15 (=All= is 25).
+- /Shea butter in cluster 4872 prices as that cluster's bowl./  Seven
+  households by the gallon and seven by the bowl, every line at 1,000 cedis,
+  same quantities.  Too cheap for 4.5 litres of butter (a beer bottle of it
+  is 1,200).  One cluster: one observation of a local usage, not seven.
+- /Household 485911's shea butter is one piece./  50 cedis, against 100 for
+  a ball (=All=) in its region and 1,500 for a bowl in its cluster.
+- /Palm nut is a real container, near the American tin./  Priced at 0.89 of
+  an American tin nationally (446 lines) and 0.74 of a bowl (363).  1998-99
+  has no kilogram line for palm nuts; borrowing 1991-92's fitted tin gives
+  2.6 to 3.1 kg.  One household.
+- /"Other Oil Seeds" is most likely an oil under that code./  Its modal unit
+  is the beer bottle, which in 1998-99 is used for palm oil, coconut oil,
+  shea butter and this item and for no pulse or nut; the printed section
+  ("PULSES, NUTS AND SEED/OIL") has no code for palm kernel or groundnut oil.
+  7,500 cedis is five to six bottles.  Not shown directly, and the same code
+  also holds real seeds, so it is not in =LIQUID_ITEMS=.
+
+Metrology as shipped finds 0 observations for these rows: the waves'
+purchases are value-only (=u = 'Value'=), and it reads purchases.  The study
+adapted it by passing the 8H farmgate lines as if they were purchases; in
+kilograms that fit can say nothing defensible for any of the five.  The
+ruling records these readings here and applies none of them: each rests on
+one to seven households.  A re-read of the egg and coconut unit as =All=
+would also depend on whether =All= is a count, which is open (GH #1042).
+
+What the declaration changed.  Before GH #2793 the rows had 55.78 kg at the
+pooled 0.676 kg per gallon.  With the liquids gone from the label the only
+inferred factor left was 0.040 kg: 50 / 1,250, household 485911's shea
+butter "gallon" (the piece above) over its own chicken at 1,250 cedis per
+kilogram, which would have given the rows 3.30 kg.  Measured cold against
+the relabel alone (=7a292813d=): =food_quantities()= 10,208,770.42 to
+10,208,767.12 kg (12 served rows go from =kg= to =Gallon=);
+=unit_nonpurchase= 28,321 to 28,264 and =none= 3,709,992 to 3,710,049;
+=food_prices()= loses 10 rows, all 1998-99 (Shea Butter 8, Palm Nut 1, Other
+Oil Seeds 1), and =units='kgprice'= 12 (the same ten, and 1991-92 Egg 1 and
+Coconut 1); Shea Butter's median per kg goes from 34,546 to 250,000 cedis,
+because the eight gone were priced at 0.04 kg a gallon; =nutrition= energy
+15,460,446,575 to 15,460,431,989 kcal in 12 households;
+=kg_factor_declared_none= 16,633 to 16,690 rows.  Nothing else moves.
+
+*Disclosure.*  4.54609 is the library's number, so it is registered:
+=GhanaLSS::food_acquired::gallon-stated-litres= in =_/derivations.yml=, and
+the 1,050 relabelled rows carry the key in =Derivation= (890 of them joined
+to =8h-farmgate= with =+=; the 160 of 1991-92 carry it alone, and that wave's
+=food_acquired= parquet gains the column).  =Country.derivation_inputs(key)=
+returns the rows with =u= put back to =Gallon=.  The entry gives three
+assumptions: the fuel label "4.5 litres" (=derived-from-data=: read in the
+released price file, not in a questionnaire), reading it as the imperial
+gallon (=modelling-choice=), and applying it to household food containers in
+every wave (=modelling-choice=).  The last is the weak one: palm oil's own
+price per gallon over its price per litre is 3.67 in 1998-99, 10.0 in
+2005-06 and 7.5 in 2012-13, so the food data do not show one container, and
+the size is provisional.
+
+/A departure to know about./  The guide says a derivation visible in an
+index value (=u = 'Value'=) is exempt from =Derivation=, and that two
+carriers should not fire on one row.  Here both do.  An entry with no stamp
+would be listed at =rows: 0= in =attrs['derivations']=, which reads as "no
+row is derived this way", so the rows are stamped.  Open for the maintainer.
+
+/Reading a joined key./  =fa['Derivation'].eq(key)= undercounts once keys
+are joined: for =8h-farmgate= it gives 605,650 where
+=fa.attrs['derivations']= says 606,540.  Split first:
+
+#+begin_src python
+keys = fa['Derivation'].astype('string').str.split('+', regex=False)
+has = keys.map(lambda ks: isinstance(ks, list) and key in ks)
+#+end_src
+
+The library's own readers that compared by equality were changed to split
+(=_ghanalss_8h_screener_audit=, =_nonisa_price_provenance_audit=).
+
+/Cost in =Feature=./  The default =Feature('food_acquired')= view drops
+=visit= and unions =Derivation= over 1.1 million groups.
+=derivations.union_keys_by_group= falls back to a Python call per group as
+soon as one value holds a =+=, so the 890 joined rows made that one step
+take 88 s where 0.7 s did before (red team, on the served frame).
+=Feature= now calls =derivations.union_keys_by_group_read=, which gives the
+same values (2.4 s on the served frame).  The build-path function is
+unchanged: editing it moves every build fingerprint and cache hash in the
+corpus (measured: 59 of 59 and 640 of 640), and the read-path function moves
+none.  A country whose BUILD collapses rows carrying joined keys would still
+pay the slow path; GhanaLSS does not (its wave frames are unique).
+
+*Caches.*  =ghanalss.py= and the wave scripts are build inputs: all 22
+GhanaLSS tables rebuild once.  No other country's hash moves (0 of 618).
+
+*Replicas.*  =_/nutrition.py= calls the transform itself; it passes the
+country's declared unit weights (=unit_kg=, today only the global =Quintal=)
+beside =no_kg=, and the diagnostics that replay served kilograms do the same.

@@ -68,7 +68,8 @@ from lsms_library.transformations import U_UNKNOWN
 # (`cd $(@D) && python food_acquired.py`) and which every `../Data/...` read
 # in this file already assumes.
 sys.path.append('../../_')
-from ghanalss import derive_produced_farmgate_value, to_country_food_labels
+from ghanalss import (derive_produced_farmgate_value, to_country_food_labels,
+                      gallon_of_liquid_states_litres)
 
 t = '2016-17'
 
@@ -359,4 +360,6 @@ if __name__ == '__main__':
     # Lcp: the wave vocabulary -> the COUNTRY harmonize_food axis.
     # Pure rename; an unmapped label raises rather than passing through.
     df = to_country_food_labels(df, '2016-17')
+    # GH #2793: a liquid by the gallon states its volume in the label.
+    df = gallon_of_liquid_states_litres(df, '2016-17')
     to_parquet(df, 'food_acquired.parquet')

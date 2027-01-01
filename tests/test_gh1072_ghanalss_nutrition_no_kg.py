@@ -117,10 +117,15 @@ def test_quantities_forwards_country_no_kg_factor_cells(monkeypatch):
             calls.append('called')
             return (('Egg', 'Single'),)
 
+        def _unit_kg_factors(self):
+            # GH #2793: nutrition also forwards the declared unit weights.
+            calls.append('unit_kg')
+            return {}
+
     monkeypatch.setattr(ll, 'Country', _StubCountry)
     q = mod._quantities(countries_root())
 
-    assert calls == ['called']
+    assert sorted(calls) == ['called', 'unit_kg']
     assert ('H13', '2016-17', 'Egg') not in q.index
     assert q.loc[('H01', '2016-17', 'Rice')] == pytest.approx(2.5)
     assert q.loc[('H01', '2016-17', 'Egg')] == pytest.approx(1.0)
@@ -222,7 +227,7 @@ def test_held_quantities_match_country_food_quantities_on_physical_units(ghanals
 
     # Pre-dropping NON_PHYSICAL_UNITS leaves every physical row's kg factor unchanged.
     kgf_full = food_kg_factors(fa, unit_kg=unit_kg, no_kg=no_kg)
-    kgf_phys = food_kg_factors(fa_phys, no_kg=no_kg)
+    kgf_phys = food_kg_factors(fa_phys, unit_kg=unit_kg, no_kg=no_kg)
     assert kgf_full.loc[~is_non_phys, 'kg_per_unit'].equals(kgf_phys['kg_per_unit'])
     assert kgf_full.loc[~is_non_phys, 'KgFactorSource'].equals(kgf_phys['KgFactorSource'])
 

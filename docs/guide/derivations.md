@@ -558,6 +558,16 @@ Two rules matter to the next country that declares `Cache Dependencies`:
   entries, with their own `'in'`. A dependency reached by two paths is read
   twice.
 
+**Two keys on one row are joined with `+`**, in sorted order, so
+`df['Derivation'].eq(key)` misses a row that carries a second key (GhanaLSS
+`food_acquired`: 605,650 against the 606,540 in `attrs['derivations']`).
+Split first:
+
+```python
+keys = df['Derivation'].astype('string').str.split('+', regex=False)
+has = keys.map(lambda ks: isinstance(ks, list) and key in ks)
+```
+
 **A derivation already visible in the frame is exempt.** The column is a signal
 only if it is rare. An index value that changes the vocabulary (`u = 'Value'`,
 which says in the vocabulary that `Quantity` is a currency amount) or a per-row
