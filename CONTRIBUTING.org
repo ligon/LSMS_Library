@@ -791,6 +791,7 @@ export LSMS_CI_RESULTS=/path/to/results   # result lines, logs and receipts
 export LSMS_CI_SOURCE=/path/to/ci.git     # a LOCAL bare clone the job clones from
 export LSMS_CI_SBATCH='-A ACCOUNT -p PARTITION -o /path/to/results/slurm-%j.out'
 export LSMS_VENV_SHARE=/path/to/checkout  # Savio: the directory holding .venv.sqfs (the job's clone has none)
+export LSMS_CI_TIMEOUT=1200               # optional: per-test time limit in seconds (default 600, GitHub's)
 #+end_src
 
 To certify pull request N:
@@ -801,7 +802,7 @@ To certify pull request N:
 
 What the job runs is GitHub's full route in one leg: ~tests/conftest.py~ loaded, the S3 reader credentials present, the network on, an empty data root, the two Uganda prebuild steps, and ~scripts/pr_data_shards.py~ as shard 1 of 1, which builds the tables some test files read warm and writes the receipt GitHub's gate reads.  The certifier refuses unless the newest result for the tree says ~scope=full~, ~rc=0~, both prebuild steps 0, no failure or error, and its receipt shows that every collected test ran, no build failed, no file skipped itself at collection, no file skipped more tests than ~.github/pr_data_shards.json~ allows (the same function GitHub applies to each shard), no more than 19 tests were skipped by a mark (GitHub's count), the commit that ran is the merge onto the named ~development~ commit with the merge's tree, and no test file the merge leaves unchanged collects fewer tests than on that ~development~ commit (the job collects both).
 
-What it does not reproduce: the packages are the site's environment, not a fresh install from ~poetry.lock~; more workers; blobs from the shared cache.  So the workflow validates in full, certificate or not, any merge that changes ~poetry.lock~, ~pyproject.toml~, anything under ~.github/~, either ~conftest.py~, ~scripts/private_ci_check.py~, ~scripts/pr_data_shards.py~, ~scripts/certify_local.py~, ~bin/local_suite_full.sbatch~ or ~bin/savio_venv.sh~.  A docs-only pull request keeps its docs route.
+What it does not reproduce: the packages are the site's environment, not a fresh install from ~poetry.lock~; more workers; blobs from the shared cache; and, where the site sets ~LSMS_CI_TIMEOUT~, a longer per-test time limit than GitHub's 600 s.  (Measured 2026-12-31 on savio3: the module fixture ~ghanalss_audit_report~ of ~tests/test_gh1073_ghanalss_egg_units_nokg.py~ takes 550-875 s there and passes on GitHub's runners, so at 600 s every local whole-suite run lost a worker.  A longer limit can only let a slow test finish; it cannot turn a failing assertion into a pass.  The result line records the limit used, the certifier prints it, and it refuses a run whose limit was below 600.)  So the workflow validates in full, certificate or not, any merge that changes ~poetry.lock~, ~pyproject.toml~, anything under ~.github/~, either ~conftest.py~, ~scripts/private_ci_check.py~, ~scripts/pr_data_shards.py~, ~scripts/certify_local.py~, ~bin/local_suite_full.sbatch~ or ~bin/savio_venv.sh~.  A docs-only pull request keeps its docs route.
 
 Who and what is trusted:
 - Anyone with write access may certify (@ligon, 2026-12-31); the workflow accepts the status only from a person with write or admin permission, never from an app or a workflow token.

@@ -25,7 +25,9 @@ What a certificate attests, and what this script checks before it posts:
 * **The whole suite, as GitHub's full route runs it**, in one job
   (``bin/local_suite_full.sbatch``; its header lists what is the same and what
   is not).  The result must say ``scope=full``, ``rc=0``, both prebuild steps
-  ``rc=0``, no failure and no error.
+  ``rc=0``, no failure and no error, and a per-test time limit of at least
+  GitHub's 600 s (a site may set a longer one, ``LSMS_CI_TIMEOUT``: that can
+  only let a slow test finish, it cannot turn a failing assertion into a pass).
 * **Complete, by GitHub's own accounting.**  The job runs the shard plugin as
   shard 1 of 1 and leaves its receipt.  The receipt must show that every
   collected test ran (``executed == tests == all_tests``), that no table build
@@ -157,6 +159,10 @@ RECEIPT_KEYS = {'shard', 'shards', 'files', 'tests', 'all_files', 'all_tests', '
 #: No per-file limit covers these; every other skip is held to the per-file
 #: limits (the 95 tests that skipped under LSMS_SKIP_AUTH were caught there).
 MAX_MARKED_SKIPS = 19
+#: GitHub's per-test time limit, in seconds.  The job's is LSMS_CI_TIMEOUT and
+#: is recorded in the result line; a run with a shorter limit is not certified.
+#: A line without the field is of the job as first merged, whose limit was 600.
+MIN_TIMEOUT = 600
 #: The merge commit is built with a fixed identity and the base's date, so the
 #: same head and base always give the same commit id.
 IDENTITY = {'GIT_AUTHOR_NAME': 'local-certified', 'GIT_AUTHOR_EMAIL': 'local-certified@invalid',
@@ -278,7 +284,7 @@ def count(word, tail):
 def parse_result(line):
     """One result line -> its commit, tree and counts; Refused unless it is a full pass.
 
-    ``TAG SHA rc=N scope=full tree=TREE prebuild make rc=N prebuild shocks rc=N <pytest tail>``
+    ``TAG SHA rc=N scope=full tree=TREE [timeout=N] prebuild make rc=N prebuild shocks rc=N <pytest tail>``
     """
     fields = line.split()
     if len(fields) < 5 or not SHA.fullmatch(fields[1]) or not re.fullmatch(r'rc=-?[0-9]+', fields[2]):
@@ -290,6 +296,12 @@ def parse_result(line):
     trees = [field[5:] for field in fields[3:] if field.startswith('tree=')]
     if len(trees) != 1 or not SHA.fullmatch(trees[0]):
         raise Refused('the line does not name the tree it tested')
+    limits = [field[8:] for field in fields[3:] if field.startswith('timeout=')]
+    if len(limits) > 1 or any(not re.fullmatch(r'[1-9][0-9]{0,5}', limit) for limit in limits):
+        raise Refused('the line does not name one per-test time limit')
+    limit = int(limits[0]) if limits else MIN_TIMEOUT
+    if limit < MIN_TIMEOUT:
+        raise Refused(f"the per-test time limit was {limit} s; GitHub's is {MIN_TIMEOUT} s, and a shorter one is not certified")
     if fields[2] != 'rc=0':
         raise Refused(f'pytest exited with {fields[2]}')
     for step in ('make', 'shocks'):
@@ -302,7 +314,7 @@ def parse_result(line):
     if not passed:
         raise Refused('no passed count in the result line')
     return {'sha': fields[1], 'tree': trees[0], 'passed': passed, 'skipped': count('skipped', tail),
-            'other': count('xfailed', tail) + count('xpassed', tail)}
+            'other': count('xfailed', tail) + count('xpassed', tail), 'timeout': limit}
 
 
 def skip_rules():
@@ -391,7 +403,7 @@ def complete(result, receipt, repo):
     if result['passed'] + result['skipped'] + result['other'] != receipt['tests']:
         raise Refused(f"passed, skipped and xfailed add up to {result['passed'] + result['skipped'] + result['other']}"
                       f", not to the {receipt['tests']} tests collected")
-    return {'tests': receipt['tests'], 'passed': result['passed'], 'skipped': skipped}
+    return {'tests': receipt['tests'], 'passed': result['passed'], 'skipped': skipped, 'timeout': result['timeout']}
 
 
 def read_json(path, what):
@@ -456,6 +468,7 @@ def train_certificates(repo, results, heads, base):
     counts = newest_result(results, repo, base, steps[-1][2])
     print(f"collected {counts['tests']} tests; development {base} collects {counts['before']}; "
           'no unchanged test file collects fewer')
+    print(f"per-test time limit of the run: {counts['timeout']} s (GitHub: {MIN_TIMEOUT} s)")
     print("the suite ran on the train's last tree only; the trees between were not tested")
     return [(head, describe_member(None if place else base, onto, tree, counts))
             for place, (head, onto, tree) in enumerate(steps)]
@@ -467,6 +480,7 @@ def certificate(repo, results, head, base):
     counts = newest_result(results, repo, base, tree)
     print(f"collected {counts['tests']} tests; development {base} collects {counts['before']}; "
           'no unchanged test file collects fewer')
+    print(f"per-test time limit of the run: {counts['timeout']} s (GitHub: {MIN_TIMEOUT} s)")
     return describe(base, tree, counts)
 
 

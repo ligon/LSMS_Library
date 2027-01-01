@@ -573,7 +573,7 @@ def test_the_certifier_and_the_workflow_agree_on_the_form(certify, lookup):
 
 def test_a_full_passing_line_is_read(certify):
     assert certify.parse_result(line(HEAD, TREE)) == {
-        'sha': HEAD, 'tree': TREE, 'passed': 33823, 'skipped': 3331, 'other': 4}
+        'sha': HEAD, 'tree': TREE, 'passed': 33823, 'skipped': 3331, 'other': 4, 'timeout': 600}
 
 
 @pytest.mark.parametrize('text', [
@@ -921,7 +921,11 @@ def test_one_job_runs_the_whole_suite_as_the_full_route_does():
     # GitHub's test step does not set it, and 95 tests skip themselves when it is set.
     assert 'LSMS_SKIP_AUTH=' not in JOB and 'LSMS_SKIP_AUTH' not in native and 'LSMS_' not in native
     assert '-p scripts.pr_data_shards --data-shard 1/1 --data-shard-receipt="$B/receipt.json"' in pytest_line
-    assert '--dist=loadfile --timeout=600 --timeout-method=thread' in pytest_line
+    # GitHub's time limit unless the site sets a longer one; the result line records which.
+    assert '--dist=loadfile --timeout="$LIMIT" --timeout-method=thread' in pytest_line
+    assert 'LIMIT=${LSMS_CI_TIMEOUT:-600}; [[ "$LIMIT" =~ ^[1-9][0-9]{0,5}$ ]]\n' in JOB
+    assert JOB.count('--timeout=') == 1 and JOB.index('LIMIT=${LSMS_CI_TIMEOUT:-600}') < JOB.index('--timeout="$LIMIT"')
+    assert 'rc=$rc scope=$SCOPE tree=$TREE timeout=$LIMIT $(tr' in JOB
     for setting in ('LSMS_BUILD_WORKERS=1', 'OPENBLAS_NUM_THREADS=1', 'make -j4', "ll.Country('Uganda').shocks()",
                     'install -m 600 "$CREDS" "$CONFIG/s3_creds"', 'DATA=$B/rt/home/.local/share/lsms_library',
                     'CONFIG=$B/rt/config/lsms_library', 'XDG_CONFIG_HOME="$B/rt/config"', 'HOME="$B/rt/home"'):
@@ -1584,3 +1588,66 @@ def test_the_job_is_the_single_job_and_compares_with_the_first_parent():
     """A train needs no other job: its commit's first parent is the development commit it starts from."""
     assert 'PARENT=$(git -C "$W" rev-parse -q --verify "$SHA^1^{commit}")' in JOB
     assert "the\n# commit of the train's LAST tree, whose first parent is the development commit" in JOB
+
+
+# ---- the per-test time limit is a site setting, never below GitHub's -------------------
+
+def _with_limit(text, limit):
+    return text.replace(f' tree={TREE} ', f' tree={TREE} {limit} '.replace('  ', ' '))
+
+
+@pytest.mark.parametrize(('limit', 'seconds'), [('timeout=600', 600), ('timeout=601', 601), ('timeout=1200', 1200),
+                                                ('timeout=999999', 999999), ('', 600)])
+def test_a_run_with_githubs_time_limit_or_a_longer_one_is_read(certify, limit, seconds):
+    """A line without the field is of the job as first merged, which always used 600."""
+    assert certify.parse_result(_with_limit(line(HEAD, TREE), limit))['timeout'] == seconds
+    assert certify.MIN_TIMEOUT == 600
+    native = next(s for s in STEPS if s.get('id') == 'native_recipe')['run']
+    assert f'--timeout={certify.MIN_TIMEOUT}' in native                      # GitHub's own limit
+
+
+@pytest.mark.parametrize('limit', ['timeout=599', 'timeout=60', 'timeout=1', 'timeout=0', 'timeout=-1', 'timeout=',
+                                   'timeout=600s', 'timeout=6e2', 'timeout=0600', 'timeout=1000000',
+                                   'timeout=600 timeout=600', 'timeout=1200 timeout=60', 'timeout=60 timeout=1200'])
+def test_a_run_with_a_shorter_or_unreadable_time_limit_is_refused(certify, limit):
+    with pytest.raises(certify.Refused, match='time limit'):
+        certify.parse_result(_with_limit(line(HEAD, TREE), limit))
+
+
+def test_the_certifier_shows_the_limit_and_refuses_a_short_one(certify, tested, capsys):
+    repo, results, base, head, moved, result = tested
+    commit, tree = certify.merge_commit(repo, moved, head)
+    result('one', line(commit, tree).replace(f'tree={tree}', f'tree={tree} timeout=1200'), receipt())
+    assert certify.certificate(repo, results, head, moved) == f'v1 base={moved} tree={tree} {COUNTS}'
+    assert 'per-test time limit of the run: 1200 s (GitHub: 600 s)' in capsys.readouterr().out
+    result('one', line(commit, tree).replace(f'tree={tree}', f'tree={tree} timeout=300'), receipt())
+    _refused(certify, repo, results, head, moved, 'the per-test time limit was 300 s')
+    # The limit is not part of what is posted: a status holds identities and counts only.
+    assert 'timeout' not in certify.describe(BASE, TREE, {'tests': 3, 'passed': 2, 'skipped': 1, 'timeout': 1200})
+
+
+def test_a_train_shows_the_limit_and_refuses_a_short_one(certify, group, capsys):
+    repo, results, base, heads, result = group
+    chosen = [heads[name] for name in ('one', 'two', 'three')]
+    steps, commit = certify.train_plan(repo, base, chosen)
+    last = steps[-1][2]
+    (results / 'full-train.result').write_text(line(commit, last).replace(f'tree={last}', f'tree={last} timeout=900') + '\n')
+    (results / 'full-train.receipt.json').write_text(json.dumps(receipt()))
+    (results / 'full-train.collection.json').write_text(json.dumps(
+        {'commit': commit, 'parent': base, 'tested': dict(TESTED), 'parent_tests': dict(TESTED)}))
+    assert len(certify.train_certificates(repo, results, chosen, base)) == 3
+    assert 'per-test time limit of the run: 900 s' in capsys.readouterr().out
+    (results / 'full-train.result').write_text(line(commit, last).replace(f'tree={last}', f'tree={last} timeout=599') + '\n')
+    with pytest.raises(certify.Refused, match='the per-test time limit was 599 s'):
+        certify.train_certificates(repo, results, chosen, base)
+
+
+@needs_shell
+@pytest.mark.parametrize(('setting', 'limit'), [(None, '600'), ('1200', '1200'), ('600', '600'), ('0', None),
+                                                ('', '600'), ('12m', None), ('-1', None), ('600 -x', None)])
+def test_the_job_takes_its_time_limit_from_the_site_and_refuses_what_is_not_a_number(setting, limit):
+    rule = next(text for text in JOB.splitlines() if text.startswith('LIMIT='))
+    env = {'PATH': os.environ['PATH'], **({} if setting is None else {'LSMS_CI_TIMEOUT': setting})}
+    run = subprocess.run(['bash', '-euo', 'pipefail', '-c', rule + '; echo "$LIMIT"'], env=env,
+                         capture_output=True, text=True, timeout=10)
+    assert (run.stdout.strip() or None, run.returncode == 0) == (limit, limit is not None)
