@@ -1859,6 +1859,116 @@ Kunna, Tassa and Sini across rounds as well changes 3,510 later prices
 even though their count stays the same.  These are unweighted sensitivity
 calculations.  The whole-wave instruction and the coverage grade stand.
 
+* 2026-12-30 -- Food unit codes of 1994a, and codes above 31 in 1994b and 1995 (GH #1061)
+
+/Revised 2026-12-31: the first version said the 1994b and 1995 scheme was proved./
+Read-only audit (=lsms_library/_erhs_1994_unit_scheme_audit.py=, ledger
+=.coder/ledger/1061-erhs-1994-unit-scheme.md=).  =categorical_mapping.org= and
+=ethiopiarhs.py= are unchanged.  1994a and 1997 share numeric unit codes with
+different labels.  In 1994b and 1995, prices, villages and code counts support
+1997's scheme on selected codes.  The 1994b unit card, the match between raw and
+processed rows, and conflicting recode evidence remain to be checked.
+
+** What is known about codes above 31 in =1994b= and =1995=
+
+The residual under GH #1044 (above) says which scheme they follow "is not stated
+anywhere held".  For 1995 that is true of the data file, but not of the form.
+
+- *1995: a printed card, up to 64.*  =1995/Documentation/ERHS_hhquestionnaire_1995.pdf=
+  (Section 6, pp. 62, 64, 66, 68) prints =40 BIG MADABERIA=, =41 SMALL
+  MADABERIA=, =42 DIRIB=, =43 SAHIN/LOTERY=, ..., =52 GUCHIYE=, ..., =64 KOLELA=,
+  =95 OTHER=: 1997's codes (=ERHS_hhquestionnaire_1997.pdf= pp. 79, 82, 86).  It
+  names no code from 65 to 94 or above 95.  The 1994a form (pp. 42--48, 65--71)
+  stops at =31 OTHER=.
+- *1994b: no card read.*  Its form is not in the local cache and was not opened for
+  this audit.  GH #2340 cites that form for /food/ codes, not units.
+- *Comparisons with 1997.*  They use the same rows and a chosen list of codes, so
+  they support each other less than their number suggests.
+  - /Counts./  Codes 32--36, 38 and 39: 966 rows in 1994a, 5 in 1994b, 1 in 1995, 2
+    in 1997.  Codes 43, 51--55, 65, 66, 70, 77, 79 and 95: 0, 1,310, 1,312 and
+    1,409.  In the bulk-purchase columns (=q36_14b= in 1994a, =q36_12b= later) 42
+    rows of code 34 give way to 14, 26 and 43 rows of code 52.
+  - /Villages./  For the pairs 34/52, 82/79 and 73/80 the later waves' rows at the
+    second code sit in the same villages as 1994a's rows at the first (cosine above
+    0.99; above 0.90 for 39/43).  Code 40 has a median price of 1.23 ETB in 1994a
+    and 46.25 and 47.50 in 1994b and 1995.
+  - /Unit prices, codes 40 up, same item and code as 1997./  1994b: 72 cells, 1,002
+    rows, median ratio 1.000, 80.6% within a factor of 2.  1995: 73, 1,180, 1.167,
+    87.7%.  1994a as coded: 12 cells, 63 rows.  1994a after =Codeunit1unit1234.SPS=
+    with 40 set to 100 by hand: 57 cells, 663 rows, 0.800, 84.2%.
+  - /A label./  The =q36_2b= variable label holds a piece of a filter, with code 39
+    in =food1.dta= and codes 43 and 52 in =food2.dta=.
+
+GH #2457 reads code 95 as "Other" in both waves.  The 1995 card says so for 1995;
+for 1994b it is still an inference.  The raw Part-3 files of =_dataverse_archive=
+are not held, so whether =food1.dta= to =food3.dta= were recoded was not checked.
+=compare_raw_vs_processed_units()= is there for that check.
+
+** =1994a= (=food1.dta=) code audit: 238 labelled collisions, 54 unlabelled SPS collisions, and two codebook discrepancies
+
+=food1.dta='s own labels follow the round-1 list.  =Codeunit1unit1234.SPS= moves 29
+codes and is written for =q16_5d= (Part I, Section 6), not for the food columns;
+that it applies to them is an inference from the labels both share.
+
+- *The 7 labelled collisions (238 raw/deduped rows; 236 post-collapse served
+  rows; 546.10 ETB)*: =82 WEKET= (149 raw/deduped, 147 collapsed -- 2 repeat
+  lines sum in =Country.food_acquired=), =40 MENELIK= (54), =76 SIFET= (24),
+  =86 TCHIBIT= (7), =85 SALE= (2), =80 FOLLE= (1), =81 JEBENA= (1).
+- *54 additional unlabelled SPS-recoded colliding rows in =1994a=*: 7 codes
+  unlabelled in =food1.dta= are recoded by =Codeunit1unit1234.SPS= yet
+  currently receive 1997 labels from =harmonize_unit=:
+  - =73= (33 rows, 33/33 in PA14, 31 Tea at 0.10 ETB; SPS =73->80=
+    =Gebete/Buchu=; currently served as =Baldi=);
+  - =75= (5 rows, 4 Tella at 0.50 ETB; SPS =75->67= =Bere'lei=; currently
+    served as =Kelemeshash=);
+  - =74= (7 rows, 7/7 Kocho in PA14; SPS =74->107=; currently =Jerry can=);
+  - =67= (3 grain rows, PA10; SPS =67->105=; currently =Bere'lei=);
+  - =69= (3 Onion/Potato rows, PA5; SPS =69->101=; currently =Bilkat=);
+  - =72= (2 Tea rows, PA14; SPS =72->106=; currently =Sifir=);
+  - =41= (1 Coffee row, PA10; SPS =41->100=; currently =Small ma=).
+- *Codebook discrepancy 1 (=40=/=41= Menelik shift in =Codeunit1unit1234.SPS=)*:
+  =food1.dta= labels =40 = MENELIK= (54 rows, PA1/PA2, med 1.23 ETB, matching
+  =food4.dta= =100 = Minilik=, 54 rows in PA1, med 1.73 ETB), whereas
+  =Codeunit1unit1234.SPS= (written for =q16_5d=) recodes =(40=72)= (=Sifir=)
+  and =(41=100)= (=Minilik=).  The file's own label and
+  the villages favour =40 -> Minilik=; the script says otherwise.  For the
+  maintainer.
+- *Codebook discrepancy 2 (=42=/=43= Dirib/Sahin swap)*: both the 1995 and
+  1997 printed questionnaires list =42 DIRIB= and =43 SAHIN/LOTERY=, and
+  =Codeunit1unit1234.SPS= sends =39= (=SAHEN=, PA5) to =43= (PA5 in
+  =1994b=/=1995=/=1997=), whereas =food4.dta= and =harmonize_unit= label
+  =42 = Sahin= and =43 = Dirib=.  Flagged for a separate maintainer decision.
+
+** Sensitivity of the kilogram factors to the =1994a= labels
+
+Rebuilt from =food1.dta= with the changed codes laid over the full code map
+(keeping code =28 = Gembo=, 13 rows in =1994a=, separate from code =86 = TCHIBIT=,
+7 rows).  *A =1994a= column in =harmonize_unit= would change nothing by itself*: the
+three unit selectors in =1994a/_/data_info.yml= ask for =Code= by name.  They would
+have to name the new column, and the column would have to carry every code.
+Relabelling the 7 codes leaves =food_acquired= row counts (54,905; 13,049 in
+=1994a=) and expenditure (235,854.11 ETB) unchanged and moves inferred factors in
+later waves.  These are changes in an inference.  No weight was checked, and the
+frames were assembled by hand rather than by =Country.food_acquired()=.
+
+- *=Big mada= (code 40)*: separating =1994a='s 54 Menelik rows (~0.56 kg/u)
+  from =1994b=/=1995=/=1997='s 26 rows moves =Big mada='s inferred factor 32.1x, from =0.3333 kg/u= to =10.7143 kg/u=, adding ~+188 kg
+  in =1994b=, ~+121 kg in =1995=, and ~+127--194 kg in =1997=.
+- *=Gembo= (code 28 vs. 86)*: separating =1994a='s 7 Tchibit (Kale, 0.10 kg/u)
+  rows moves =Gembo= across all 4 waves (105 rows) by +62.4%, from
+  =0.2662 kg/u= to =0.4324 kg/u=.
+- *Factors that go*: 4 unpriced =1994a= rows (=85 Sale= 2, =80
+  Folle= 1, =81 Jebena= 1) move from =Temene=/=Gebete/Buchu=/=Jemb= factors to
+  =KgFactorSource = 'none'= (=1994a= =none=: 340 -> 344; kg rows: 12,598 ->
+  12,594).
+- *Canonical pooling vs. literal spellings*: mapping =82->Woket=,
+  =40->Minilik=, =81->Kettle/Jebena/Pot=, =85->Sale= (and =76->Sifet=,
+  =86->Tchibit=, =80->Folle=) instead of separate spellings (=Weket=,
+  =Menelik=, =Jebena=) upgrades +32 rows from =unit=-fallback to =item_unit=
+  (25,970 vs. 25,938; total converted kg = 217,230.65 vs. 217,147.88 vs.
+  baseline 216,751.39 kg).  Also fixing the 54 unlabelled SPS collisions yields
+  217,205.64 kg (+6 additional =1994a= =none= rows on unlabelled =41/67/69/72/74=).
+
 * 1994a — Horse Beans and the harvest period (GH #1882)
 
 *Beans production is unavailable in the served 1994a table.*  Leave it
@@ -2086,6 +2196,126 @@ NO 2"; columns 3 and 5 match the neighbouring mappings (=Tenure= =
 786 plot rows with =q21_7= = 1, 738 list two or more crops; of 4,436 with 2,
 1,079 do.  So 1994a's =Irrigated= True means intercropped.  Not fixed here
 (residual drafted in =.coder/ledger/sweep-framework-small-20261221.md=).
+
+* 2026-12-30 — 1994a Horse Beans, harvest windows, and the areas in =area_output_94= (GH #1882)
+
+/Revised 2026-12-31: the first version read the questionnaire's windows as the
+interval of the released totals./
+Read-only audit (=lsms_library/_erhs_1994a_horsebeans_audit.py=, ledger
+=.coder/ledger/1882-erhs-1994a-horsebeans-archive.md=).  It adds to the #1882 and
+#1964 entries above and changes no served table.  The areas in =area_output_94.tab= can
+be rebuilt from =land1all.tab=.  The production totals cannot be rebuilt from held files,
+so "Reference interval unresolved" (above) still stands for them.
+
+** Harvest windows the questionnaire asks about
+
+- *Round-1 fieldwork* (=1994a/Documentation/ERHS_hhquestionnaire_1994a.pdf=,
+  cover PDF pp. 1 and 4; =Overview and Acknowledgements and Data
+  Description.pdf=, Table 3, p. 11): instrument cover reads "JANUARY-MARCH
+  1994"; actual village fieldwork ran March–July 1994 (March–April in Debre
+  Berhan, Yetmen, Sirbana Godeti, Turfe Kechemane, Imdibir, Aze Deboa, Addado;
+  March–May in Gara Godo; April–May in Doma; May–June in Adele Keke,
+  Korodegaga; June–July in Haresaw, Geblen, Shumsha).
+- *Ethiopian Calendar conversion* (=Overview=, Sec. 2 vi, p. 5): 1 Meskerem
+  1986 EC = 11 September 1993 Gregorian.
+- *Part II, Section 4 — Meher* (=ERHS_hhquestionnaire_1994a.pdf=, PDF pp.
+  42–43, printed p. 21; source of =_dataverse_archive/r1p2s4t5.tab=):
+  - *Annual crops*: "Meher harvest 1986" (EC) = main-season harvest following
+    the 1993 Kiremt rains (August–December 1993, up to January 1994 in Addado;
+    =Overview=, Table 3, p. 11).
+  - *Permanent crops* (Coffee, Chat, Enset): "THE HARVEST DURING THE PERIOD
+    SINCE THE BEGINNING OF MESKEREM 1986" (since 11 September 1993 up to the
+    Round-1 interview in March–July 1994).
+- *Part II, Section 5 — Belg* (=ERHS_hhquestionnaire_1994a.pdf=, PDF pp.
+  44–45, printed p. 23):
+  - *Annual crops*: "Belg harvest 1985" (EC) = 1993 short-rains harvest.
+  - *Permanent crops*: "THE LAST 12 MONTHS, EXCLUDING ANY QUANTITIES MENTIONED
+    FOR MEHER HARVEST IN PREVIOUS SECTION".
+- *Part II, Section 6* (PDF pp. 46–47): recall on preceding Meher 1985 EC
+  (late 1992) and Belg 1984/85 EC for the two most important crops.
+** What the released totals say of themselves
+
+=area_output_94.tab='s file label is ="Area in hectars for selected meher crops in
+round 1, 1994"=.  The labels of later files also say Meher (=area_output_r2r3rev=:
+="Selected Meher crops, area, production and yield-- 1994-r2,1995-r3"=;
+=area_output_97= production labels: ="Meher r4"=;
+=erhs7_meher_area_output_cereals_2009=: ="Area, production and yield for selected Meher
+crops, 2009 survey"=).
+
+None names a questionnaire section, a recall window or dates.  Which crops were chosen and
+which season was counted are different things: the 1994a file holds coffee, chat and enset, which
+Section 4 asks about since Meskerem 1986 and not for one Meher harvest.  Section 4 is
+the likely source of =*prd94=.  Checking that needs =_dataverse_archive/r1p2s4t5.tab=
+or the construction notes, and neither is held.
+
+** How =*ha94= follows from =land1all.tab=, and where =*prd94= is recorded
+
+This refines the #1964 note (which reported =3,018 of 3,221= positive cells):
+
+- *Household linkage*: =area_output_94.tab= (=1,477= rows; =q1c+hhid == q1c+q5
+  == paid+hhid= on all 1,477 rows) and =land1all.tab= (=1,477= HH on =q1c+q5=)
+  share an exact =1,477 / 1,477= (100.0%) household set, matching =1,477 /
+  1,480= (99.80%, 0 unmatched) of =demo123.dta=.  In =area_output_94.tab=,
+  =_merge == 3= (1,306 HH) are households with at least one =*prd94= entry and
+  =_merge == 1= (171 HH) are land-only rows (67 with =*ha94= only, 104 with
+  neither area nor production for the 9 crops).
+- *Exact area identity (=3,230 / 3,230= to machine epsilon =<= 4.44e-16 ha=)*:
+  every non-null =*ha94= cell in =area_output_94.tab= (3,221 positive + 9 zero)
+  is the exact household sum of =land1all.tab= crop slots 1–4 (=q21_8a/bha=,
+  =q21_8c/dha=, =q21_8e/fha=, =q21_8g/hha=) across *all* =q21_2= plot-use codes
+  (1 Meher-only, 2 Belg-only, 3 Meher+Belg, 4 Grazing, 5 Fallow).  Only one
+  slot-1–4 cell is absent from =*ha94= (a Coffee row with =q21_1= NaN and
+  =area_ha = 0.0=).  Slots 5–6 (=q21_8i/jha=, =q21_8k/lha=, 7 HH-crop cells)
+  and all both-season Belg overflow slots (=q21_8m..u=, 613 entries across
+  sites 10, 12, 13, 14, 15, 16 despite the variable label "site 13 only") are
+  100% excluded from =*ha94=.
+- *Area vs production seasonal asymmetry*: because =*ha94= did not filter out
+  =q21_2 == 2= ("Cultivated land during last Belg (but not during Kiremt)"),
+  all =112 / 112= Belg-only HH-crop cells enter =*ha94= — including *69
+  Belg-only Maize households*.  Of those 69, *0 / 69
+  (0.0%) have positive =maizprd94=* (68 NaN, 1 zero), whereas *260 / 482
+  (53.9%; 299 non-null = 62.0%)* of Meher (=q21_2 in {1, 3}=) Maize households
+  carry positive =maizprd94=.  That fits production drawn from the Meher section
+  and does not establish it: 14 Belg-only cells of five other crops do have
+  production recorded.  Whether =*ha94= was meant to include Belg-only plots is not
+  stated.  *103 of
+  174* =prd_only= cells in =area_output_94.tab= — including *59 / 68*
+  =prd_only= White Teff households (concentrated in site 15) and *20 / 30*
+  =prd_only= Wheat households (site 10) — list the crop in the =q21_8m..u= slots
+  that =*ha94= leaves out.  One of those 613 entries (=q21_8m=, site 10) has crop code
+  0.5 with 3.75 ha, which names no crop.
+
+** Crop codes, pulses in the plot listing, and what is not held
+
+- *Crop code dictionary*: on the 1994a questionnaire Part II (PDF pp. 29, 31,
+  33, 35, 37, 42, 44, 46, 48), code =9= is printed =BEANS= (updated to
+  =HORSE BEANS (Bakela) 9= on the 1995 and 1997 questionnaires and labelled
+  =horse beans= in =price1234_rev.tab= =item1234=), code =13= is printed
+  =PULSES=, and code =14= is =LENTILS=.  =1994a/Documentation/Codepridp1item1234.SPS=, written for
+  =q16_5c= (Part I, Section 6) and not for the harvest item =q24_1=, leaves code
+  =9= as =9= and *collapses code =13= (=PULSES=) into =item1234 = 9= (=horse
+  beans=)* while mapping extended codes =24 -> 52= (Haricot Bean / Boloke),
+  =31 -> 40= (Chick peas), =32 -> 41= (Cow peas), =60 -> 47= (Guaya / Vetch),
+  and =64 -> 44= (Adenguare).
+- *Listed in =1994a/Data/land1all.tab=* (a crop in a plot's slot, with the area
+  given to that slot; not a harvest): code =9= (=Beans=) is in =334= main-slot plot entries across =291= households (=294= including 7
+  overflow-slot entries; =89.86 ha= across 11 PAs — 19.9% of landed households,
+  more households than served Black Teff [264] or Chat [176]).  Code =13=
+  (=Pulses=) has =53= rows / =47= HH / =8.98 ha=.  Other pulses: Haricot Bean
+  (24: 88 main / 93 union HH, 47.78 ha), Chick peas (31: 73 / 75 HH, 26.62 ha),
+  Cow peas (32: 67 HH, 25.77 ha), Lentils (14: 53 HH, 12.64 ha), Guaya (60: 35
+  HH, 11.93 ha), Adenguare (64: 3 / 9 HH, 0.31 ha).
+- *Cross-check with =1994a/Data/food1.dta=*: of =161= households reporting
+  own-produced Horse Beans (=q36_1b == 122=, =q36_3a > 0=), *116 (72.0%)*
+  list code =9= (=Beans=) in =land1all.tab= (*120 / 161 = 74.5%* list code 9
+  or 13).  That fits code =9= covering Horse Beans.  It does not show how much of
+  code =9= is Horse Beans, because the comparison starts from the households that
+  report them.
+- *Not held*: =_dataverse_archive.dvc= (md5
+  =109ab1bf475b0ae025e3ebbb5fdf83e3.dir=, 251 files) is not in the local cache, so
+  =r1p2s4t5.tab= (harvest lines for codes 9 and 13, local units) and =conv_rev.tab=
+  were not read.  The module's two raw-harvest helpers have run on synthetic frames
+  only.  Their metric factors assume =q24_1b= uses the 31-code unit card.
 
 * 2026-12-16 — 1997 food quantity with terminal nines (GH #1983, #2067)
 In =food4.dta=, =q36_3a= (=q_prod=) holds one double 99.99 among

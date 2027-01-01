@@ -17,7 +17,6 @@ reads the raw grids through ``get_dataframe`` and imports nothing from ``Niger/_
 from __future__ import annotations
 
 import os
-import warnings
 
 import pandas as pd
 import pytest
@@ -25,10 +24,14 @@ import yaml
 
 from lsms_library.derivations import records_for, resolve_callable
 from lsms_library.paths import countries_root
+from tests._cs07_checks import private_cs07_check
 
 COUNTRY = "Niger"
 KEY = "Niger::community_prices::first-entry-of-duplicate"
 GRAMS = "Niger::community_prices::inferred-grams"
+TIYA_KG = "Niger::community_prices::full-tiya-kilograms"
+TIYA_BOWL = "Niger::community_prices::full-tiya-bowl"
+TIYA_WITHHELD = "Niger::community_prices::full-tiya-weight-withheld"
 SECOND_GRID = "NER_2014_ECVMA-II_v02_M_STATA8/COMPRIXC07P2.dta"
 FLAG = "second_entry_disagrees"
 LEVELS = ["t", "v", "j", "u", "variety", "visit", "obs"]
@@ -294,14 +297,13 @@ def _disagreeing(oracle):
 
 
 @pytest.fixture(scope="module")
+@private_cs07_check
 def served():
     # No skip on a failed build: TestServed is `requires_s3`, so reaching here means
     # the data is available, and a build that raises must fail this file.
     import lsms_library as ll
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        country = ll.Country(COUNTRY)
-        df = country.community_prices()
+    country = ll.Country(COUNTRY)
+    df = country.community_prices()
     return country, df
 
 
@@ -314,6 +316,7 @@ def _original_scope(frame):
 @pytest.mark.requires_s3
 class TestServed:
     @pytest.mark.parametrize("wave", sorted(GRIDS))
+    @private_cs07_check
     def test_every_served_row_is_a_first_entry_reading(self, served, wave):
         _, df = served
         got = _original_scope(df).xs(wave, level="t").reset_index()
@@ -329,6 +332,7 @@ class TestServed:
         assert len(got) == len(first)
 
     @pytest.mark.parametrize("wave", sorted(GRIDS))
+    @private_cs07_check
     def test_the_flag_is_on_exactly_the_records_that_disagree(self, served, wave):
         _, df = served
         got = _original_scope(df).xs(wave, level="t").reset_index()
@@ -339,6 +343,7 @@ class TestServed:
         assert flagged == expected & with_rows
         assert not got[FLAG].isna().any()
 
+    @private_cs07_check
     def test_the_flag_is_na_where_second_records_are_served(self, served):
         _, df = served
         s05 = df.xs("2018-19", level="t")
@@ -346,6 +351,7 @@ class TestServed:
         assert set(s05.index.get_level_values("obs")) == {1, 2, 3, 4}
 
     @pytest.mark.parametrize("wave,counts", [("2011-12", {1: 4, 2: 16}), ("2014-15", {1: 20})])
+    @private_cs07_check
     def test_only_reviewed_kg_slots_change_unit_and_return_raw_answers(self, served, wave, counts):
         country, df = served
         assert df.attrs["derivations"][COUNTRY][GRAMS]["rows"] == 83
@@ -357,7 +363,12 @@ class TestServed:
         key = ["v", "variety", "visit", "obs"]
         rows = got.merge(first, on=key, suffixes=("", "_o"), validate="one_to_one")
         assert len(rows) == len(first) == len(got)
-        pd.testing.assert_series_equal(rows["Quantity"].astype("Float64"),
+        # #2636 retains the unresolved visit-1 answer separately.
+        withheld = rows["Derivation"].eq(TIYA_WITHHELD).fillna(False)
+        assert withheld.sum() == (1 if wave == "2014-15" else 0)
+        assert rows["Quantity"].loc[withheld].isna().all()
+        reported = rows["Quantity"].where(~withheld, rows["Quantity_native"])
+        pd.testing.assert_series_equal(reported.astype("Float64"),
                                        rows["Quantity_o"].astype("Float64"),
                                        check_names=False, check_exact=True)
         # Use the source description independently of the builder's code list.
@@ -374,7 +385,7 @@ class TestServed:
         assert not chosen[FLAG].any()
         changed = rows.index.isin(chosen.index)
         assert rows.loc[changed, "Derivation"].tolist() == [GRAMS] * 20
-        assert rows.loc[~changed, "Derivation"].isna().all()
+        assert rows.loc[~changed & ~withheld, "Derivation"].isna().all()
         assert rows.loc[changed, "u"].eq("Gramme").all()
         assert rows.loc[kg & ~changed, "u"].eq("Kg").all()
 
@@ -401,6 +412,7 @@ class TestServed:
             assert part[p].eq(part["Price"]).all()
             assert part[q].eq(part["Quantity"]).all()
 
+    @private_cs07_check
     def test_2014_visit2_keeps_every_priced_slot_and_its_original_basis(self, served):
         country, df = served
         wave = "2014-15"
@@ -459,8 +471,12 @@ class TestServed:
         changed = rows.index.isin(approved)
         assert not rows.loc[changed, "disputed"].any()
         assert rows.loc[changed, "Derivation"].tolist() == [GRAMS] * 43
-        assert rows.loc[~changed, "Derivation"].isna().all()
-        assert rows["u"].eq(rows["reported"].mask(changed, "Gramme")).all()
+        # #2636 replaces the unit only on the separately reviewed slots.
+        tiya = rows["Derivation"].isin([TIYA_KG, TIYA_BOWL])
+        assert tiya.sum() == 7 and rows["u_native"].notna().eq(tiya).all()
+        assert rows.loc[~changed & ~tiya, "Derivation"].isna().all()
+        basis = rows["u_native"].fillna(rows["u"])
+        assert basis.eq(rows["reported"].mask(changed, "Gramme")).all()
         inputs = country.derivation_inputs(GRAMS, wave=wave).xs(2, level="visit").reset_index()
         linked = rows[changed].merge(inputs, on=key, validate="one_to_one", suffixes=("", "_src"))
         assert len(linked) == len(inputs) == 43 and linked["u_src"].eq("Kg").all()
@@ -470,6 +486,7 @@ class TestServed:
         assert linked.filter(regex="^cs07q").isna().all().all()
         assert linked["CS07Q03"].eq(1).all()
 
+    @private_cs07_check
     def test_pooled_grams_inputs_preserve_each_answer(self, served):
         country, _ = served
         pooled = country.derivation_inputs(GRAMS)
@@ -483,6 +500,7 @@ class TestServed:
                                           check_dtype=False, check_exact=True)
 
     @pytest.mark.parametrize("wave", sorted(GRIDS))
+    @private_cs07_check
     def test_the_registered_inputs_are_the_slots_that_left(self, served, wave):
         country, df = served
         got = country.derivation_inputs(KEY, wave=wave).reset_index()
@@ -496,6 +514,7 @@ class TestServed:
             price_col = GRIDS[wave][1][row.slot - 1][0]
             assert float(getattr(row, price_col)) == float(want["Price"])
 
+    @private_cs07_check
     def test_the_deletion_is_disclosed_on_the_frame(self, served):
         _, df = served
         assert df.attrs["derivations"][COUNTRY][KEY]["rows"] == 0

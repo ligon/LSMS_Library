@@ -3057,6 +3057,29 @@ Columns:
       optional: true
       additive: true
       note: What the sale brought in, in local currency.
+    Sale_gate:
+      type: str
+      optional: true
+      note: >-
+        Malawi sale responses on the lines contributing to this row (GH #2775).
+        `yes` and `no` are unanimous recorded answers. `unknown` marks missing
+        or unrecognized answers and `mixed` marks several response types.
+        NA means no matched sale report or a provider without this field.
+    Sale_coverage:
+      type: str
+      optional: true
+      note: >-
+        Malawi sale amounts before summing (GH #2775). `complete` means
+        every line records two positive amounts or two zeros. `unmatched`
+        means every line records both amounts but at least one fails that
+        test, such as a positive quantity with zero receipt. `partial`
+        has a line recording both amounts and a line missing at least one.
+        `disjoint` has both totals but no line recording both.
+        `quantity_only`, `value_only` and `blank` identify the remaining
+        patterns. NA means no matched report or a provider without this
+        field. Only unanimous `no` with
+        `blank` supplies two inferred zeros. A Malawi sale price requires
+        `Sale_gate=yes`, `Sale_coverage=complete` and positive finite totals.
     Value_harvested:
       optional: true
       additive: true
@@ -4337,7 +4360,10 @@ Columns:
           'kgvalue')` divide Expenditure by Quantity and never read this
           column.  Do not count a Price as a second observation beside its
           own Expenditure and Quantity unless the country's CONTENTS.org
-          says its instrument asked for the price separately.
+          says its instrument asked for the price separately.  Panama 2008
+          marks such a ratio in `Derivation` (GH #1700).  A blank `Derivation`
+          does not show that a price was recorded: Panama 1997 and 2003
+          compute theirs too, unmarked.
         - A summed row is blank: where a frame holds a duplicate key and
           the additive collapse sums it (`Country.
           _normalize_dataframe_index`, per wave; `Feature`'s
@@ -4495,8 +4521,10 @@ Columns:
       required: true
       monetary: true
       note: |
-        The surveyed prevailing price of one unit `u` of item `j` in
-        cluster `v`.  Where the survey prices a PACKAGE whose size is
+        The surveyed price of item `j` in cluster `v`, usually for one
+        unit `u`. In Niger the quote covers `Quantity` units of `u`.
+        A missing quantity leaves the price without a measured denominator.
+        Where the survey prices a PACKAGE whose size is
         recorded beside the unit (Nigeria C8, GH #834), the served value
         is divided by the package quantity and the row re-united to the
         metric base unit, so "price of one unit u" holds; that division
@@ -4527,8 +4555,10 @@ Columns:
         numbering of the units than the file's own: Nigeria 2016Q1, whose
         household form gives most unit numbers to other containers
         (`Nigeria::community_prices::w3-c8-household-numbering`, GH #2176).
-        NA elsewhere: `u` is there the file's own label, harmonized.
-        Do not join its size word to `u`: the size is the price form's.
+        In Niger 2014–15 this field retains the original Gramme label
+        for the #2636 unit changes. Where that decision withholds the
+        quantity instead, Niger's `Quantity_native` retains the answer.
+        For Nigeria do not join the size word to `u`. It comes from the price form.
         Number 21 (520 rows) is "Mudu Medium" here and "Congo Large" on the
         household form; number 31 (703 rows) "Derica Medium" and "Mudu
         Large".  The household size is `household_label` in
