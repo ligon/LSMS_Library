@@ -23,7 +23,8 @@ the harvest and the sale on the same line, so no cross-file join is needed.
 Where Mali's file differs from Niger's: the index is (t, i, plot_id, crop, condition),
 as in Mali's EAC-I waves, with `u` a column that is NA where no unit is recorded; Niger
 indexes `u` and fills `Unknown`.  Everything else is the same rule: served as
-recorded, nothing masked, and NA rather than 0 on a line whose s16cq15 is 'Non'.
+recorded, nothing masked; a line whose s16cq15 is 'Non' is 0 sold with
+Sale_response = gate-no (GH #2847, ruling 2026-12-31; it was NA until then).
 
 s16cq12a asks the quantity ALREADY harvested.  On a line whose s16cq10 is 'Non' it
 is served as recorded and carries the window key
@@ -43,7 +44,8 @@ from lsms_library.local_tools import get_dataframe, to_parquet
 from mali import (ehcvm_crop_condition_labels, ehcvm_crop_conditions, ehcvm_crop_sold_conditions,
                   ehcvm_crop_labels, ehcvm_household_ids, ehcvm_intercropped,
                   ehcvm_plot_ids, ehcvm_unit_labels,
-                  finish_ehcvm_crop_production, stamp_harvest_to_date)
+                  finish_ehcvm_crop_production, sale_gate, serve_sale_answers,
+                  stamp_harvest_to_date)
 
 src = get_dataframe('../Data/s16c_me_mli2018.dta', convert_categoricals=True)
 src_codes = get_dataframe('../Data/s16c_me_mli2018.dta', convert_categoricals=False)
@@ -66,6 +68,25 @@ df = pd.DataFrame({
 })
 
 df = finish_ehcvm_crop_production(stamp_harvest_to_date(df), '2018-19')
+
+
+# GH #2847 (rulings D1, D2 of 2026-12-31; replaces the 2026-11-04 ruling).  16C.15 is
+# asked on the harvest line ("2=Non -> 16C.21"), so a 'Non' is 0 sold on its own row,
+# Sale_response = gate-no.  The form sends a nil harvest, and a harvest not yet begun
+# (16C.11, "Si 100% -> culture suivante"), past the gate: an unanswered gate on such a
+# line is not-asked; on any other line it would be blank (none is).  A 'Non' on an
+# unfinished harvest (16C.10) is no sale to date: 0 like any other, marked
+# gate-no-harvest-unfinished.
+finished = src['s16cq10'].astype('string').str.strip()
+skipped = (finished.eq('Recolte nulle')
+           | (finished.eq('Non') & pd.to_numeric(src_codes['s16cq11'], errors='coerce').eq(100)))
+df = serve_sale_answers(
+    df, pd.DataFrame({'i': ehcvm_household_ids(src).values,
+                      'plot_id': ehcvm_plot_ids(src).values,
+                      'crop': ehcvm_crop_labels(src['s16cq04']).values}),
+    sale_gate(src['s16cq15']), quantity=src['s16cq16a'], value=src['s16cq17'],
+    on=['i', 'plot_id', 'crop'], not_asked=skipped.fillna(False).to_numpy(),
+    unfinished=finished.eq('Non').fillna(False).to_numpy())
 
 assert len(df) == len(src), 'crop_production 2018-19 lost a source row'
 to_parquet(df, 'crop_production.parquet')

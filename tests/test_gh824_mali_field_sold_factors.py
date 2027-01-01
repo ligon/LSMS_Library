@@ -164,9 +164,14 @@ def test_existing_sale_gates_apply_to_new_factor_without_changing_quantities():
     farm = result[result.plot_id == 'Farm-level']
     assert len(farm) == 1 and farm.Quantity.isna().all() and farm.Value_sold.iloc[0] == 300
     assert farm.Quantity_sold.iloc[0] == 5 and farm.KgFactor_sold.iloc[0] == 25
+    # GH #2847 (ruling 2026-12-31): a 'Non' beside a recorded amount is served as
+    # recorded; this fragment no longer overwrites it.  A 'Non' with no amount holds
+    # nothing here and is written as 0 afterwards, by mali.serve_sale_answers.
     no = sold_fragment(sale_rows([25., 25.], answer='Non'))
-    assert no.Quantity_sold.iloc[0] == no.Value_sold.iloc[0] == 0
-    assert no.Unit_sold.isna().all() and no.KgFactor_sold.isna().all()
+    assert no.Quantity_sold.iloc[0] == 5 and no.Value_sold.iloc[0] == 300
+    plain = sold_fragment(sale_rows([np.nan, np.nan], answer='Non', unit=pd.NA,
+                                    qty=(np.nan, np.nan), value=(np.nan, np.nan)))
+    assert plain[['Quantity_sold', 'Value_sold', 'Unit_sold', 'KgFactor_sold']].isna().all().all()
     missing = sold_fragment(sale_rows([np.nan, np.nan], qty=(np.nan,np.nan), value=(np.nan,np.nan)))
     assert missing[['Quantity_sold','Value_sold','KgFactor_sold']].isna().all().all()
 

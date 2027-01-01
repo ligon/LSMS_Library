@@ -1075,6 +1075,18 @@ def native():
         yield
     finally:
         _NATIVE.reset(token)
+
+
+@contextmanager
+def decoded():
+    """Reads inside this block are decoded again, inside a :func:`native` block.
+    For an ``inputs`` callable whose inputs are SERVED rows: a table its read has
+    to build is then built as any other read builds it."""
+    token = _NATIVE.set(False)
+    try:
+        yield
+    finally:
+        _NATIVE.reset(token)
 #: Set inside :func:`collect_masks`: the decode masks of the reads made there.
 _MASKS: ContextVar = ContextVar('lsms_missing_code_masks', default=None)
 

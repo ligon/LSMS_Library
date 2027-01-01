@@ -3064,11 +3064,56 @@ Columns:
       optional: true
       additive: true
       note: What the sale brought in, in local currency.
+    Sale_response:
+      type: str
+      optional: true
+      note: |
+        What the survey holds for the sale cells (`Quantity_sold`,
+        `Value_sold`) of THIS row (GH #2847, rulings of 2026-12-31).  The one
+        sale marker every country serves; the spellings are
+        `crop_disposition`'s `Response` plus `not-asked` and
+        `gate-no-harvest-unfinished` (`lsms_library/crop_sale_response.py`):
+          reported        -- an amount is recorded on this row, 0 included;
+          gate-no         -- the "did you sell?" answer covering this row is No
+                             and no amount is recorded: both cells are 0, on
+                             every served row of the crop the answer covers
+                             (D1).  A zero that is NOT a recorded amount;
+          gate-no-harvest-unfinished -- as gate-no (both cells are 0), on a
+                             crop whose harvest was not finished at the
+                             interview: no sale TO DATE.  The household may
+                             sell later (Mali: see `planned_crop_sales`);
+          gate-yes-blank  -- Yes, and no amount recorded: a sale of unknown
+                             size; the cells are NA;
+          blank           -- the gate was asked and is unanswered; NA;
+          coded           -- the amount holds an unknown-amount code; NA;
+          not-asked       -- the form's own skip passed over the gate (a
+                             documented skip only); NA;
+          contradicts-gate-- a No beside a positive amount, or a Yes beside a
+                             recorded 0; served as recorded.
+        NA: no statement about this row -- a wave or country with no sale
+        module or not yet marked, a crop with no sale record, a blank amount
+        in a module with no gate, or a crop whose sale is served on another
+        row (`plot_id = 'Farm-level'`).  A No on a
+        crop with no served row writes nothing (D2).  No `Derivation` key is
+        added for `gate-no`: this column is the per-row disclosure (one
+        carrier per row).  `gross_crop_revenue` reads it (D3).  On a zero from
+        a No the sold unit, its state, its factor and `Quantity_sold_kg` are
+        NA: a zero claims no unit, and its kilograms are not served as 0.
+      spellings:
+        reported: []
+        gate-no: []
+        gate-no-harvest-unfinished: []
+        gate-yes-blank: []
+        blank: []
+        coded: []
+        not-asked: []
+        contradicts-gate: []
     Sale_gate:
       type: str
       optional: true
       note: >-
-        Malawi sale responses on the lines contributing to this row (GH #2775).
+        Malawi only: the sale answers on the LINES contributing to this row
+        (GH #2775).  The cross-country marker is `Sale_response`.
         `yes` and `no` are unanimous recorded answers. `unknown` marks missing
         or unrecognized answers and `mixed` marks several response types.
         A plain `no` (no amount recorded) is shown on every harvest row of
@@ -3079,7 +3124,8 @@ Columns:
       type: str
       optional: true
       note: >-
-        Malawi sale amounts before summing (GH #2775). `complete` means
+        Malawi only: the sale amounts before summing (GH #2775); the
+        cross-country marker is `Sale_response`. `complete` means
         every line records two positive amounts or two zeros. `unmatched`
         means every line records both amounts but at least one fails that
         test, such as a positive quantity with zero receipt. `partial`

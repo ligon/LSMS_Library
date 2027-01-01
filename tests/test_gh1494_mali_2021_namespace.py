@@ -268,7 +268,7 @@ def test_18_every_2021_script_and_yaml_binding_is_explicit(pure):
     crop = ast.parse((MALI / '2021-22/_/crop_production.py').read_text())
     calls = [n for n in ast.walk(crop) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
              and n.func.id in {'ehcvm_household_ids', 'ehcvm_dispositions'}]
-    assert len(calls) == 3
+    assert len(calls) == 4      # GH #2847: the sale answers' key is a fourth
     assert all(any(k.arg == 'wave' and isinstance(k.value, ast.Constant) and k.value.value == '2021-22'
                    for k in n.keywords) for n in calls)
     assert 'ehcvm_household_ids(src, wave=wave)' in (MALI / '_/mali.py').read_text()

@@ -18,7 +18,8 @@ sys.path.append('../../_/')
 from malawi import (CS_24, _CROPS_2024, _crop_2024_covers, _crop_2024_ids,
                     _crop_2024_perennial_pieces, _crop_2024_reported_sales, _crop_2024_select,
                     _farm_level_sales, _harvest_block, _sale_block,
-                    assemble_crop_production, attach_sold_kg, p_condition_labels)
+                    assemble_crop_production, attach_sold_kg, p_condition_labels,
+                    with_sale_response)
 
 
 WAVE = '2024-25'
@@ -57,7 +58,16 @@ def _harvest(frame):
 
 
 def _sales(frame):
-    """Return ``(no, farm)``: explicit No answers to match, and Farm-level sales."""
+    """Return ``(no, farm, lines)``: explicit No answers to match, Farm-level sales,
+    and every I line for the gate rules (a Yes or a blank gate with no amount is
+    marked on the harvest rows; a sibling Yes must be visible: GH #2847)."""
+    # Every I line, for the gate rules: the filter below drops a blank gate and a Yes
+    # with no amount (25 and 2 lines).
+    every = _sale_block(
+        frame, hhid='hhid', cropcode='crop_code', sold_flag='ag_i01',
+        qty_sold='ag_i02a', value_sold='ag_i03', unit_sold='ag_i02b',
+        condition='ag_i02c', unit_sold_text='ag_i02b_oth',
+    )
     frame = _crop_2024_reported_sales(
         frame, 'ag_i02a', 'ag_i03', 'ag_i01',
         'Malawi 2024-25 crop_production has a positive I record without Sale Yes')
@@ -69,7 +79,7 @@ def _sales(frame):
     )
     if len(sale) != len(frame):
         raise ValueError('Malawi 2024-25 crop_production lost an I record')
-    # One line per household and crop, so every gate here is Yes or No.
+    # One line per household and crop: each admitted line is a sale (Yes) or a No.
     is_no = sale['Sale_gate'].eq('no').to_numpy(dtype=bool)
     no, sale = sale[is_no], sale[~is_no]
     # Use the established Farm-level shape and native quantity/value masks.
@@ -81,7 +91,7 @@ def _sales(frame):
     farm = _label_modern_crops(farm)
     none = pd.Series(pd.NA, index=farm.index, dtype='string')
     return no, attach_sold_kg(
-        farm.assign(t=WAVE, Derivation=none, Value_harvested_check=none), [sale])
+        farm.assign(t=WAVE, Derivation=none, Value_harvested_check=none), [sale]), every
 
 
 def build_crop_production():
@@ -98,18 +108,22 @@ def build_crop_production():
         _harvest(_crop_2024_select(xs_g, 'case_id', xs_ids, prefix=CS_24)),
         _harvest(_crop_2024_select(pn_g, 'y5_hhid', pn_ids, omit=refresh)),
     ]
-    no_sales, sales = zip(
+    no_sales, sales, gate_lines = zip(
         _sales(_crop_2024_select(xs_i, 'case_id', xs_ids, prefix=CS_24)),
         _sales(_crop_2024_select(pn_i, 'y5_hhid', pn_ids, omit=refresh)),
     )
     # Only the No answers reach the harvest rows. They hold no positive amount,
     # so no sale is allocated to a plot (#1724, GH #2775).
     plot_rows = assemble_crop_production(WAVE, harvest, list(no_sales),
-                                         attach_other_unit_sales=False).reset_index()
+                                         attach_other_unit_sales=False,
+                                         gate_pieces=list(gate_lines)).reset_index()
     # Nothing about a rainy Farm-level record is a sale-ladder decision.
     # Country's historical diagnostics are left unchanged.
     plot_rows.attrs = {}
-    out = pd.concat([plot_rows, *(s[plot_rows.columns] for s in sales)], ignore_index=True)
+    # The Farm-level I sales are built beside the assembler, which marks its own rows
+    # with Sale_response (GH #2847): mark these the same way.
+    out = pd.concat([plot_rows, *(with_sale_response(s)[plot_rows.columns] for s in sales)],
+                    ignore_index=True)
     if len(plot_rows) != sum(map(len, harvest)):
         raise ValueError('Malawi 2024-25 crop_production changed the native record grain')
 

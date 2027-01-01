@@ -180,8 +180,14 @@ def test_a_no_never_enters_a_price_but_is_a_zero_receipt(answers):
         prices.append(median_price_valuation(d, [], item_keys=('crop', 'u'), threshold=1))
     assert prices[0]['_unit_price'].notna().any() or prices[0]['Value'].notna().any()
     pd.testing.assert_frame_equal(*prices)
-    zero = gross_crop_revenue(with_no)['Gross_crop_revenue']
+    # The zeros are receipts: the plain sum lists the household at 0.  Its unanswered
+    # gate (code 17) and its Yes with no amount (27) are now marked on their harvest
+    # rows (GH #2847 Delta 3 H1), so the marked sum leaves it out: not a known zero.
+    zero = gross_crop_revenue(with_no.drop(columns='Sale_response'))['Gross_crop_revenue']
     assert zero.xs('cs-24-xs', level='i').tolist() == [0]
+    marks = with_no.reset_index().query("i == 'cs-24-xs'").set_index('production_obs')['Sale_response']
+    assert marks['reported:G:17'] == 'blank' and marks['reported:G:27'] == 'gate-yes-blank'
+    assert 'cs-24-xs' not in gross_crop_revenue(with_no).index.get_level_values('i')
     assert 'cs-24-xs' not in gross_crop_revenue(without).index.get_level_values('i')
 
 
@@ -224,7 +230,12 @@ def test_every_released_no_and_every_blank(harvest, sale):
 
     out = Country('Malawi').crop_production(waves=[WAVE]).reset_index()
     out = out[out.production_obs.str.startswith(f'reported:{harvest.upper()}:')]
-    zero = out[out.Sale_gate.eq('no')]
+    # GH #2847 (ruling of 2027-01-01): a No under a sibling code of the crop carries its
+    # own key and is pinned in tests/test_gh2847_malawi_sibling_code_no.py (2 tree rows).
+    sibling = out.Derivation.astype('string').str.contains(
+        'Malawi::crop_production::no-sale-sibling-code', regex=False).fillna(False).astype(bool)
+    assert int(sibling.sum()) == {'G': 0, 'P': 0}[harvest.upper()]
+    zero = out[out.Sale_gate.eq('no') & ~sibling]
     assert len(zero) == SERVED[harvest.upper()]
     ids = Country('Malawi').updated_ids.get(WAVE, {})
     expected = set(zip(no.i.map(lambda x: ids.get(x, x)), 'reported:' + harvest.upper() + ':' + no.native))
@@ -234,6 +245,7 @@ def test_every_released_no_and_every_blank(harvest, sale):
     assert zero[['Unit_sold', 'Condition_sold', 'Quantity_sold_kg']].isna().all(axis=None)
     # No row whose crop was asked and not answered holds anything.
     blank = raw[raw.gate.isna() | (raw.gate.eq(1) & raw.q.isna() & raw.v.isna())]
-    held = set(zip(out.i[out.Sale_gate.notna()], out.production_obs[out.Sale_gate.notna()]))
+    answered = out.Sale_gate.notna() & ~sibling    # a sibling-code No has no line of its own
+    held = set(zip(out.i[answered], out.production_obs[answered]))
     assert len(blank) and not held & set(zip(
         blank.i.map(lambda x: ids.get(x, x)), 'reported:' + harvest.upper() + ':' + blank.native))

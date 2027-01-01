@@ -926,9 +926,10 @@ def crop_production_finalize(df):
 #   - it silently drops a crop harmonize_food does not name.  Here that raises:
 #     1,441 + 1,380 rows of 'Riz Paddy' would otherwise have vanished.
 #
-# REPORTED ONLY.  Quantity_sold / Value_sold are NA on a line the survey did not
-# record them on, 'Non' included: unlike 2017-18, nothing is filled with 0 here
-# (Niger's rule).  KgFactor_sold is NA throughout: s16cq16c / s16dq05c, "Estimation
+# REPORTED ONLY, in this function.  Quantity_sold / Value_sold are NA on a line the
+# survey did not record them on.  A 'Non' to the sale gate is written afterwards, by
+# serve_sale_answers: 0 sold, Sale_response = gate-no (GH #2847, rulings 2026-12-31,
+# replacing the 2026-11-04 ruling under which a 'Non' stayed NA here).  KgFactor_sold is NA throughout: s16cq16c / s16dq05c, "Estimation
 # Quantite totale UML en kg", are TOTALS (s16dq05c == s16dq05a on 495 of 495 rows
 # sold in Kg, and == 100 x s16dq05a on 299 of 465 sold in 100 kg sacks), the
 # shape that keeps the EAC-I tree equivalents unwired.  s16cq16c is served as the
@@ -1184,6 +1185,77 @@ def ehcvm_plot_ids(src):
     field = src['s16cq02'].apply(tools.format_id).astype('string')
     parcel = src['s16cq03'].apply(tools.format_id).astype('string')
     return field + '_' + parcel
+
+
+#: Columns a zero from a "Non" must leave NA: a sale of nothing has no unit, factor or state.
+SALE_ZERO_CLEARS = ('Unit_sold', 'KgFactor_sold', 'Quantity_sold_kg', 'Condition_sold',
+                    'condition_sold_native')
+
+
+def sale_gate(answer):
+    """A sale gate ("Une partie de la production a-t-elle été vendue?") as a nullable
+    boolean: ``Oui`` True, ``Non`` False, anything else (blank, ``Manquant``) NA."""
+    text = pd.Series(answer).astype('string').str.strip()
+    return text.map({'Oui': True, 'Non': False}).astype('boolean')
+
+
+def sale_harvest_unfinished(keys, lines, finished):
+    """True on each gate line whose crop has a harvest line answering "harvest
+    finished?" ``Non``.
+
+    ``keys`` holds the gate lines and ``lines`` the harvest lines, in the same key
+    columns, decoded alike; ``finished`` is the harvest lines' answer.  Where the gate
+    is asked once per household and crop (2017-18, 2021-22) one unfinished plot makes
+    the crop's "Non" a no-sale-to-date.  A line with a NA key part is not matched.
+    """
+    cols = list(keys.columns)
+    lines = pd.DataFrame(lines).reset_index(drop=True).astype('string')
+    unfinished = lines.loc[_unfinished(pd.Series(np.asarray(finished, dtype=object))).to_numpy()]
+    unfinished = unfinished.dropna(subset=cols)[cols].drop_duplicates()
+    found = pd.DataFrame(keys).reset_index(drop=True).astype('string').merge(
+        unfinished.assign(_unfinished=True), on=cols, how='left', validate='many_to_one')
+    return found['_unfinished'].eq(True).fillna(False).to_numpy(dtype=bool)
+
+
+def serve_sale_answers(df, keys, gate, *, quantity, value, on, where=None, not_asked=None,
+                       sentinels=False, unfinished=None):
+    """``df`` with every "Non" shown as 0 sold and ``Sale_response`` on every row
+    (GH #2847, rulings D1 and D2 of 2026-12-31; ``lsms_library.crop_sale_response``).
+
+    ``keys`` and the answers are the gate file's lines, decoded as the served rows
+    are.  With ``sentinels`` (the EAC-I waves), a quantity that is one of EAC-I's
+    "Manquant" codes (99, 9999) is served NA by ``crop_production_finalize``, so it
+    is ``coded`` here unless the line records a value; an EHCVM 99 is a quantity.  No row is added
+    and no recorded amount moves: both are asserted.  The tally rides on
+    ``attrs['sale_response']``.
+
+    ``unfinished`` marks the gate lines of a crop whose harvest was not finished at
+    the interview ("Avez-vous fini la récolte?" Non).  Their "Non" is still 0 sold
+    (the forms ask what was "déjà vendue"), marked ``gate-no-harvest-unfinished``:
+    no sale to date (ruling on review of GH #2847, 2026-12-31).
+
+    This is the ONLY step that writes a zero for a "Non": ``serve`` refuses a No key
+    whose row already holds a zero.  Every "Non" must reach a served row (D2 has no
+    case in Mali); a key that matches none, a spelling mismatch included, is refused.
+    """
+    from lsms_library.crop_sale_response import answers, serve
+    quantity = pd.to_numeric(pd.Series(np.asarray(quantity, dtype=object)), errors='coerce')
+    value = pd.to_numeric(pd.Series(np.asarray(value, dtype=object)), errors='coerce')
+    code = _is_quantity_sentinel(quantity).to_numpy(dtype=bool) & bool(sentinels)
+    answered = answers(keys, np.asarray(gate, dtype=object), quantity=quantity.mask(code),
+                       value=value, coded=code & value.isna().to_numpy(), not_asked=not_asked,
+                       unfinished=unfinished)
+    out, report = serve(df, answered, on=on, where=where, clear=SALE_ZERO_CLEARS)
+    lost = {k: n for k, n in report['answers_without_row'].items() if k.startswith('gate-no')}
+    if lost:
+        raise ValueError(f'crop_production: a "Non" matches no served row: {lost}')
+    for col in ('Quantity_sold', 'Value_sold'):
+        before = pd.to_numeric(df[col], errors='coerce').astype('float64')
+        if len(out) != len(df) or out[col].sum() != before.sum() or (
+                out.loc[before.notna().to_numpy(), col].to_numpy() != before.dropna().to_numpy()).any():
+            raise ValueError(f'crop_production: a recorded {col} moved under the sale answers')
+    out.attrs['sale_response'] = report
+    return out
 
 
 def ehcvm_is_sale(quantity, value):

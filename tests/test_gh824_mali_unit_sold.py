@@ -78,7 +78,9 @@ AUTRE_TONNE_2017 = 30
 #: plus one 'Oui' sale line that records a quantity of 0 (its value is not
 #: recorded).  At e2836e5d2 the plain `sum` served 10,460 / 10,468: 1,653 /
 #: 1,662 unrecorded sales as 0 (624 unanswered s7gq20, the rest 'Oui').
-ZERO_SOLD_2017 = {"Quantity_sold": 8807, "Value_sold": 8806}
+#: Re-pinned for GH #2847 (ruling 2026-12-31): a 'Non' is 0 on EVERY field row of its
+#: crop, so the 11,177 rows of the 4,206 'Non' records on several plots join them.
+ZERO_SOLD_2017 = {"Quantity_sold": 8807 + 11177, "Value_sold": 8806 + 11177}
 #: s7g 'Oui' rows with no quantity and no unit: every one is a Leger-
 #: questionnaire household (eaci17_s00p2.typequest), whose s7g asks 7G.20 but
 #: not 7G.21 / 7G.22 (the questionnaire hatches those columns).
@@ -146,7 +148,8 @@ class TestDeclared:
         assert "[['Quantity_sold', 'Value_sold']].sum(min_count=1)" in src
         assert "'Quantity_sold': 'sum'" not in src
         assert ".agg(" not in src            # no per-group aggregation callable
-        assert "eq('Non')" in src
+        # GH #2847: the 'Non' is written by the shared helper, from the decoded gate.
+        assert "sale_gate(s7g['s7gq20'])" in src and "serve_sale_answers(" in src
 
     def test_u_table_maps_every_sold_unit_label(self):
         """Every label the four sold-unit variables carry, except the survey's
@@ -305,7 +308,11 @@ class TestServed:
             "eq": np.where(no, 0.0, pd.to_numeric(g7["s7gq21a"], errors="coerce")),
             "ev": np.where(no, 0.0, pd.to_numeric(g7["s7gq22"], errors="coerce"))})
         x = fh.merge(sale.merge(npl, on=["i", "raw"], how="left"), on=["i", "raw"], how="left")
-        x.loc[x["np"].fillna(0) > 1, ["eq", "ev"]] = np.nan
+        # GH #2847: a 'Non' keeps its 0 on every plot; any other multi-plot answer is NA.
+        x["no"] = x["eq"].eq(0) & x["ev"].eq(0) & x["i"].notna()
+        plain_no = sale.assign(no=no)[["i", "raw", "no"]].rename(columns={"no": "said_no"})
+        x = x.merge(plain_no, on=["i", "raw"], how="left")
+        x.loc[(x["np"].fillna(0) > 1) & ~x["said_no"].fillna(False).astype(bool), ["eq", "ev"]] = np.nan
         x["t"] = "2017-18"
         x = x.dropna(subset=["crop"])[["t", "i", "plot_id", "crop", "eq", "ev"]]
         x = id_walk(x.set_index(["t", "i"]), ll.Country(COUNTRY).updated_ids).reset_index()

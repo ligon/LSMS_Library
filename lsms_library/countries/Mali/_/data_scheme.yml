@@ -256,8 +256,7 @@ Data Scheme:
     # in both waves, and on 2017-18's seasonal rows (s7fq10 = Non, GH #1756): a part of
     # the season, as recorded.  EXCLUDE plot_id == 'Farm-level'
     # for plot-grain work; KEEP it for household or crop totals: an EAC-I tree row
-    # on it carries a harvest as well as a sale.  Neither wave
-    # zero-fills a 'Non' (unlike 2017-18), and neither records planting_month,
+    # on it carries a harvest as well as a sale.  Neither wave records planting_month,
     # harvest_month or perennial, which are NA there and which Site B therefore
     # reports per wave: they remain required, for the EAC-I waves.  KgFactor_sold
     # stays NA: s16cq16c / s16dq05c are totals in kg, not per-unit factors.
@@ -288,6 +287,17 @@ Data Scheme:
     # 2017-18 UNRECORDED SALES ARE NA (ruling 2026-10-23): 0 only where
     # s7gq20 == 'Non'.  The Leger questionnaire asks 7G.20 (sold?) but not
     # 7G.21 / 7G.22, so its 'Oui' rows carry no quantity or value.
+    #
+    # "DID NOT SELL" IS 0, IN EVERY WAVE (GH #2847, rulings 2026-12-31, replacing
+    # the 2026-11-04 ruling).  A 'Non' to the sale gate (s3aq22, s7gq20, s16cq15,
+    # s16dq04) with no amount is Quantity_sold 0 and Value_sold 0 on every served
+    # row of the crop it covers, marked Sale_response = gate-no, or
+    # gate-no-harvest-unfinished where the crop's harvest was not finished at the
+    # interview (no sale to date; still 0); no row is added,
+    # and a 'Non' whose crop has no served row writes nothing.  Sale_response says
+    # what the file holds on every other row too (reported, gate-yes-blank for a
+    # 2017-18 Leger 'Oui', blank, not-asked, contradicts-gate; NA where the crop
+    # has no sale record or its sale is on a Farm-level row).
     # Built by per-wave scripts + a country-level concatenator.
     #
     # condition (GH #1436, ruling @ligon 2026-11-04) is "Etat du produit", the state
@@ -368,6 +378,10 @@ Data Scheme:
       type: str
       optional: true
     condition_sold_native:
+      type: str
+      optional: true
+    # What the file holds for this row's sale (GH #2847): gate-no marks a 0 from a 'Non'.
+    Sale_response:
       type: str
       optional: true
 

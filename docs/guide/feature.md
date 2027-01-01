@@ -365,6 +365,85 @@ fx_by_wave = ll.convert(jobs, 'FX', columns=money,
 `gross_crop_revenue` sums reported `Value_sold` by default. It does not
 estimate harvest prices or call `median_price_valuation`.
 
+**What a zero means: `Sale_response`.** Where a country serves the column
+(Mali and Malawi today), each `crop_production` row says what the survey holds
+for its sale:
+
+| `Sale_response` | sale cells | meaning |
+|---|---|---|
+| `reported` | as recorded | an amount is recorded on the row, 0 included |
+| `gate-no` | 0 and 0 | the household answered "No" to "did you sell?"; the zero is on every served row of that crop |
+| `gate-no-harvest-unfinished` | 0 and 0 | the same "No", on a crop whose harvest was not finished at the interview: no sale to date |
+| `gate-yes-blank` | missing | "Yes", and no amount recorded: a sale of unknown size |
+| `blank` | missing | the question was asked and is unanswered |
+| `coded` | missing | the amount is an unknown-amount code |
+| `not-asked` | missing | the form's own skip passed over the question |
+| `contradicts-gate` | as recorded | a "No" beside a positive amount, or a "Yes" beside a recorded 0 |
+| missing | as recorded | no statement: no sale record for the crop, a module with no such question, or the crop's sale is on another row |
+
+A "No" on a crop with no served harvest row adds no row. On a zero from a "No"
+the sold unit and `Quantity_sold_kg` are missing.
+
+So a household that sold no crop is listed by `gross_crop_revenue` at 0 and
+lowers the mean. Every sale amount, zero or positive, is what had been sold
+by the interview. To leave out the households whose harvest was unfinished,
+drop the `gate-no-harvest-unfinished` rows first; Mali's `planned_crop_sales`
+says who planned to sell from stock.
+
+**A sale of unknown size.** A row with no receipt holds one where the gate
+says "Yes" with no amount (`gate-yes-blank`); the gate is unanswered beside a
+positive harvest `Quantity` (`blank`); the amount is an unknown-amount code
+(`coded`); a sold quantity is recorded; or the crop was harvested and the
+household holds no sale record for it (the row has no `Sale_response` and no
+row of that crop holds a recorded amount). A "No" on an unfinished harvest is
+a zero, and an unanswered gate with no positive harvest says nothing.
+
+- **Left out.** A household whose known receipts sum to 0 beside such a sale
+  is omitted, not listed at 0: its revenue is not known. The registry entry
+  `::gross_crop_revenue::zero-beside-unknown-sale-omitted` returns the sale
+  rows of the households left out (`derivation_inputs`).
+- **A lower bound.** A household with a positive sum beside such a sale is
+  kept. A harvested crop with no sale record is the exception: it keeps a
+  zero from being listed and never marks a positive sum, which is served as
+  it is. Otherwise the row carries `Derivation` =
+  `::gross_crop_revenue::lower-bound-beside-unknown-sale`, and
+  `Country(c).derivation_inputs(key)` returns the sale rows behind it, with
+  `Unknown_sale` naming the rule on each row of unknown size.
+
+`attrs['gross_crop_revenue_unknown']` counts both by wave (`zero_omitted`,
+`positive_lower_bound`) and, under `rules`, counts each household once under
+the rules its rows take, joined by `+`. A frame without `Sale_response` is
+summed as before and has no `Derivation` column. Every rule applies only in a
+country and wave where some row carries the marker, so a country that does
+not serve it gets the same revenue alone or pooled with one that does.
+With `by='j'` a crop's row is marked only for an unknown sale on that crop;
+it carries no warning of the household's bound.
+
+In Malawi the sale question is asked per crop code, and varieties of one crop
+have separate codes (maize 1 to 4, groundnut 11 to 16, rice 17 to 26). A "No"
+recorded under another variety of the same crop, one the household has no
+harvest row for, is served on the crop's harvest rows as a No, with
+`Malawi::crop_production::no-sale-sibling-code` in the row's `Derivation`
+(505 rows, 343 household-waves: 158 with a positive revenue, 181 listed at 0,
+4 left out for another crop). A label that covers different crops (Citrus:
+orange, lemon, tangerine) is not read this way.
+
+```python
+import lsms_library as ll
+from lsms_library.transformations import gross_crop_revenue
+
+cp = ll.Country('Mali').crop_production()
+revenue = gross_crop_revenue(cp)
+revenue.attrs['gross_crop_revenue_unknown']['zero_omitted']
+# {'2014-15': 5, '2017-18': 840, '2021-22': 1}
+revenue.attrs['gross_crop_revenue_unknown']['positive_lower_bound']
+# {'2014-15': 1, '2017-18': 5, '2018-19': 1}
+exact = revenue[revenue['Derivation'].isna()]          # drop the lower bounds
+key = '::gross_crop_revenue::lower-bound-beside-unknown-sale'
+ll.Country('Mali').derivation_inputs(key)              # 50 sale rows, 7 households
+finished = cp[cp['Sale_response'].ne('gate-no-harvest-unfinished').fillna(True)]
+```
+
 By default, `median_price_valuation` uses the same `item_keys` to pool
 observed sale prices and to look up a price for each row being valued. When
 `condition` is one of those keys on `crop_production`, both sides use the

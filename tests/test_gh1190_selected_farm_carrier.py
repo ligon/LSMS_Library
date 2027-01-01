@@ -478,7 +478,9 @@ def test_old_helper_and_r1_r3_source_inverse_exact():
         '_group_sales': 'frame',
         '_sale_pieces': 'sale',
         '_sale_log_price': 'frame',
-        '_serve_no_sales': 'harv, sale_pieces',
+        '_serve_no_sales': 'harv, sale_pieces, t=None',
+        # GH #2847. The cross-country sale marker, from the two diagnostics.
+        'with_sale_response': 'frame',
     }
     error, = [node for node in new.body if isinstance(node, ast.ClassDef)
               and node.name == 'RefreshCoverGenerationError']
@@ -672,6 +674,10 @@ if wave == '2024-25':
             '_inputs_harvest_text_kg','_inputs_sold_text_kg','inputs_harvest_kg_in_unit_text',
             'inputs_harvest_kg_factor_of_unit_text','inputs_sold_kg_in_unit_text',
             'inputs_sold_kg_factor_of_unit_text'}
+    # GH #2847 (ruling of 2027-01-01): a "No" under a sibling code of the crop.  Called
+    # only by _serve_no_sales and the registry (both exempt above by signature).
+    added|={'NO_SALE_SIBLING_CODE','_CATCH_ALL_SALE_CODES','_VARIETIES','_SIBLING_SALE_CODES','_NOT_SIBLING_SALE_LABELS','derive_no_sale_sibling_code',
+            '_raw_sale_lines','inputs_no_sale_sibling_code'}
     # Undo only the two keywords and the two kg calculations in the sale block.
     # Its sale keys, recorded-amount flags and groupby must still match exactly.
     sale, = [n for n in new.body if getattr(n, 'name', None) == '_sale_block']
